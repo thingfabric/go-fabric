@@ -30,7 +30,7 @@ func TestPolicies(t *testing.T) {
 		if v != tc.want {
 			t.Errorf("%s %s: %v, want %v", tc.p.Name(), tc.p.(surface.Describer).Describe(), v, tc.want)
 		}
-		if (v == surface.Keep) != (reason == "") {
+		if (v == surface.Keep) != reason.IsZero() {
 			t.Errorf("%s: verdict %v with reason %q", tc.p.Name(), v, reason)
 		}
 	}

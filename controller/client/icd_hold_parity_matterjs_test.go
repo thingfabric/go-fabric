@@ -243,9 +243,9 @@ func registeredLITPair(t *testing.T) *icdPair {
 }
 
 // descriptorRead is ClientNodeInteractionIcdTest.ts:46-48.
-var descriptorRead = client.ReadRequest{ReadRequest: client.ReadPaths{
+var descriptorRead = client.ReadRequest{
 	Attributes: []client.AttributePath{client.AttributeAt(0, descriptor.ClusterID, descriptor.AttrServerList)},
-}}
+}
 
 // readAsync starts a read under the site and returns its outcome.
 func (p *icdPair) readAsync(ctx context.Context, req client.ReadRequest) <-chan error {

@@ -798,7 +798,7 @@ func caseIDM63() goCertCase {
 				if err != nil {
 					return err
 				}
-				r, err := n.Read(th.ctx, client.ReadRequest{ReadRequest: client.ReadPaths{Events: []im.ConcreteEventPath{startUpEvent}}, IncludeKnownVersions: true})
+				r, err := n.Read(th.ctx, client.ReadRequest{Events: []im.ConcreteEventPath{startUpEvent}, IncludeKnownVersions: true})
 				if err != nil {
 					return err
 				}

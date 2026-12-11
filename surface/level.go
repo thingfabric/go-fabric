@@ -121,41 +121,27 @@ func dotted(l schema.Level) ([]int, bool) {
 // levelPolicyName is the built-in level policy's name in a [Decision].
 const levelPolicyName = "level"
 
-// The level policy's reasons.
-const (
-	// ReasonFeatureSetInvalid keeps a feature the level does not know
-	// because the cluster's remaining selection fails its conformance at
-	// the pin without it.
-	ReasonFeatureSetInvalid = "kept: feature selection invalid at pin without it"
-	// ReasonSurfaceChangeSignal keeps BridgedDeviceBasicInformation's
-	// ConfigurationVersion at every level (concept v11 §D.9).
-	ReasonSurfaceChangeSignal = "kept: surface-change signal (concept v11 D.9)"
-	// ReasonServerInternal keeps an effective element the level does not
-	// know that no candidate decided: a hand-written server's own choice.
-	ReasonServerInternal = "kept: server-internal, not level-controlled"
-)
-
 // configurationVersion is BridgedDeviceBasicInformation (0x0039)'s
 // ConfigurationVersion (cluster/spec/bridgeddevicebasicinformation
 // AttrConfigurationVersion, 0x0018).
 const (
-	bdbiCluster          uint32 = 0x0039
-	configurationVersion uint32 = 0x0018
+	bdbiCluster          datatype.ClusterID = 0x0039
+	configurationVersion uint32             = 0x0018
 )
 
 // absentReason is the level policy's reason for an element the level
 // does not know; the chain rewrites it for a mandatory element to
-// "kept: mandatory at pin (absent at level <L>)".
-func absentReason(l schema.Level) string { return "absent at level " + string(l) }
+// [ReasonMandatoryAtPin].
+func absentReason(l schema.Level) Reason { return Reason{Code: ReasonAbsentAtLevel, Detail: string(l)} }
 
 // withheldReason is the reason of the keep decision on an element that
 // withholds its endpoint.
-func withheldReason(l schema.Level) string { return "withheld: absent at level " + string(l) }
+func withheldReason(l schema.Level) Reason { return Reason{Code: ReasonWithheld, Detail: string(l)} }
 
 // clusterKey is one cluster of one endpoint.
 type clusterKey struct {
 	endpoint string
-	cluster  uint32
+	cluster  datatype.ClusterID
 }
 
 // levelPolicy is the built-in policy that composes at a specification
@@ -217,7 +203,7 @@ func newLevelPolicy(level schema.Level, candidates []Element) *levelPolicy {
 // first, until the remaining selection passes spec.CheckFeatures (rule
 // 4); when none does, the cluster withholds its endpoint.
 func (p *levelPolicy) checkFeatureSet(k clusterKey, feats []Element, clusters map[clusterKey]Element) {
-	def := spec.Lookup(datatype.ClusterID(k.cluster))
+	def := spec.Lookup(k.cluster)
 	if def == nil {
 		return
 	}
@@ -254,7 +240,7 @@ func (p *levelPolicy) checkFeatureSet(k clusterKey, feats []Element, clusters ma
 		// element is made up, with the provenance of the first feature
 		// that states one, so the report that names it marshals
 		// (review II, R2-P6-err-1361).
-		el = Element{Endpoint: k.endpoint, Cluster: k.cluster, Kind: KindCluster, ID: k.cluster, Provenance: ProvenanceKitDefault}
+		el = Element{Endpoint: k.endpoint, Cluster: k.cluster, Kind: KindCluster, ID: uint32(k.cluster), Provenance: ProvenanceKitDefault}
 		for _, f := range feats {
 			if f.Provenance != 0 {
 				el.Provenance = f.Provenance
@@ -271,18 +257,18 @@ func (p *levelPolicy) checkFeatureSet(k clusterKey, feats []Element, clusters ma
 // silently; an unknown one that withholds its endpoint is kept with the
 // withheld reason, a re-added feature and ConfigurationVersion with
 // theirs, and any other is removed (the chain keeps a mandatory one).
-func (p *levelPolicy) Judge(el Element) (v Verdict, reason string) {
+func (p *levelPolicy) Judge(el Element) (v Verdict, reason Reason) {
 	if p.pin || el.Levels == 0 || el.Levels.Has(p.level) {
-		return Keep, ""
+		return Keep, Reason{}
 	}
 	if slices.Contains(p.withheld, el) {
 		return Keep, withheldReason(p.level)
 	}
 	switch {
 	case el.Kind == KindAttribute && el.Cluster == bdbiCluster && el.ID == configurationVersion:
-		return Keep, ReasonSurfaceChangeSignal
+		return Keep, Reason{Code: ReasonSurfaceChangeSignal}
 	case el.Kind == KindFeature && p.readd[el]:
-		return Keep, ReasonFeatureSetInvalid
+		return Keep, Reason{Code: ReasonFeatureSetInvalid}
 	default:
 		return Remove, absentReason(p.level)
 	}
@@ -307,7 +293,7 @@ func (p Policies) ServerInternal(ep Endpoint, decided []Element) []Decision {
 		return nil
 	}
 	type key struct {
-		cluster uint32
+		cluster datatype.ClusterID
 		kind    Kind
 		id      uint32
 	}
@@ -316,39 +302,40 @@ func (p Policies) ServerInternal(ep Endpoint, decided []Element) []Decision {
 		known[key{el.Cluster, el.Kind, el.ID}] = true
 	}
 	var out []Decision
-	add := func(cluster uint32, kind Kind, id uint32, levels schema.LevelSet) {
+	add := func(cluster datatype.ClusterID, kind Kind, id uint32, levels schema.LevelSet) {
 		if levels == 0 || levels.Has(level) || known[key{cluster, kind, id}] {
 			return
 		}
 		known[key{cluster, kind, id}] = true
 		el := Element{Endpoint: ep.Key, Cluster: cluster, Kind: kind, ID: id, Provenance: ProvenanceKitDefault, Levels: levels}
-		reason := ReasonServerInternal
+		reason := Reason{Code: ReasonServerInternal}
 		if kind == KindAttribute && cluster == bdbiCluster && id == configurationVersion {
-			reason = ReasonSurfaceChangeSignal
+			reason = Reason{Code: ReasonSurfaceChangeSignal}
 		}
 		out = append(out, Decision{Element: el, Policy: levelPolicyName, Verdict: Keep, Reason: reason})
 	}
 	for _, c := range ep.Clusters {
-		add(c.ID, KindCluster, c.ID, schema.ClusterLevels(datatype.ClusterID(c.ID)))
+		cid := datatype.ClusterID(c.ID)
+		add(cid, KindCluster, c.ID, schema.ClusterLevels(cid))
 		for x := c.FeatureMap; x != 0; x &= x - 1 {
 			b := bits.TrailingZeros32(x)
-			add(c.ID, KindFeature, uint32(1)<<b, schema.ClusterFeatureLevels(datatype.ClusterID(c.ID), uint8(b))) //nolint:gosec // G115: a bit index below 32
+			add(cid, KindFeature, uint32(1)<<b, schema.ClusterFeatureLevels(cid, uint8(b))) //nolint:gosec // G115: a bit index below 32
 		}
 		for _, id := range sortedIDs(c.Attributes) {
-			add(c.ID, KindAttribute, id, schema.ClusterAttributeLevels(datatype.ClusterID(c.ID), datatype.AttributeID(id)))
+			add(cid, KindAttribute, id, schema.ClusterAttributeLevels(cid, datatype.AttributeID(id)))
 		}
 		for _, id := range sortedIDs(append(slices.Clone(c.Accepted), c.Generated...)) {
 			var levels schema.LevelSet
 			if slices.Contains(c.Accepted, id) {
-				levels |= schema.ClusterRequestCommandLevels(datatype.ClusterID(c.ID), datatype.CommandID(id))
+				levels |= schema.ClusterRequestCommandLevels(cid, datatype.CommandID(id))
 			}
 			if slices.Contains(c.Generated, id) {
-				levels |= schema.ClusterResponseCommandLevels(datatype.ClusterID(c.ID), datatype.CommandID(id))
+				levels |= schema.ClusterResponseCommandLevels(cid, datatype.CommandID(id))
 			}
-			add(c.ID, KindCommand, id, levels)
+			add(cid, KindCommand, id, levels)
 		}
 		for _, id := range sortedIDs(c.Events) {
-			add(c.ID, KindEvent, id, schema.ClusterEventLevels(datatype.ClusterID(c.ID), datatype.EventID(id)))
+			add(cid, KindEvent, id, schema.ClusterEventLevels(cid, datatype.EventID(id)))
 		}
 	}
 	return out
@@ -373,16 +360,16 @@ func ElementLevels(el Element) schema.LevelSet {
 		if el.ID == 0 {
 			return 0
 		}
-		return schema.ClusterFeatureLevels(datatype.ClusterID(el.Cluster), uint8(bits.TrailingZeros32(el.ID))) //nolint:gosec // G115: a bit index below 32
+		return schema.ClusterFeatureLevels(el.Cluster, uint8(bits.TrailingZeros32(el.ID))) //nolint:gosec // G115: a bit index below 32
 	case KindAttribute:
-		return schema.ClusterAttributeLevels(datatype.ClusterID(el.Cluster), datatype.AttributeID(el.ID))
+		return schema.ClusterAttributeLevels(el.Cluster, datatype.AttributeID(el.ID))
 	case KindCommand:
 		// A command candidate is a request: the device layer declares its
 		// commands from the accepted ones (specserver.Selection.Commands, read as
 		// spec.Request — device/surface.go conformanceOf).
-		return schema.ClusterRequestCommandLevels(datatype.ClusterID(el.Cluster), datatype.CommandID(el.ID))
+		return schema.ClusterRequestCommandLevels(el.Cluster, datatype.CommandID(el.ID))
 	case KindEvent:
-		return schema.ClusterEventLevels(datatype.ClusterID(el.Cluster), datatype.EventID(el.ID))
+		return schema.ClusterEventLevels(el.Cluster, datatype.EventID(el.ID))
 	default:
 		return 0
 	}

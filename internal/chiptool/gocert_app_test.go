@@ -50,7 +50,7 @@ func (th *goTH) readFabrics(n *client.Node) ([]uint8, error) {
 	ctx, cancel := context.WithTimeout(th.ctx, time.Minute)
 	defer cancel()
 	p := attrPath(0, operationalcredentials.ClusterID, operationalcredentials.AttrFabrics)
-	r, err := n.Read(ctx, client.ReadRequest{ReadRequest: client.ReadPaths{Attributes: []im.ConcreteAttributePath{p}, NoFabricFilter: true}, IncludeKnownVersions: true})
+	r, err := n.Read(ctx, client.ReadRequest{Attributes: []im.ConcreteAttributePath{p}, NoFabricFilter: true, IncludeKnownVersions: true})
 	if err != nil {
 		return nil, err
 	}
@@ -193,7 +193,7 @@ func caseCADMIN117() goCertCase {
 				if werr == nil && st.Err() == nil {
 					return errors.New("TH_CR2's write of NodeLabel succeeded after its fabric was removed")
 				}
-				_, rerr := cr[1].node.Read(ctx, client.ReadRequest{ReadRequest: readOf(p), IncludeKnownVersions: true})
+				_, rerr := cr[1].node.Read(ctx, readOf(p))
 				if rerr == nil {
 					return errors.New("TH_CR2's read of NodeLabel succeeded after its fabric was removed")
 				}

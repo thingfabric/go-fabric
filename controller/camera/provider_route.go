@@ -117,15 +117,15 @@ func providerSend[R ProviderRequest](ctx context.Context, p *Provider, req R) (r
 // generic device command): it is sent as given, its error passed on, and
 // the controller's records for the session go with it, the end announced
 // as [Service.StopSession] announces one. requestedBy is the owner
-// asking. After the service's Close it is [ErrClosed], as
+// asking (the zero Owner for none). After the service's Close it is [ErrClosed], as
 // [Service.StopSession] is. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:2303-2321 at
+// packages/ws-controller/src/camera/CameraStreamManager.ts:2302-2316 at
 // 0bd06f2.
-func (p *Provider) EndSession(ctx context.Context, req wpdef.EndSessionRequest, requestedBy string) error {
+func (p *Provider) EndSession(ctx context.Context, req wpdef.EndSessionRequest, requestedBy Owner) error {
 	if p.s.isClosed() {
 		return ErrClosed
 	}
-	return p.s.m.endSessionForClient(ctx, p.t, req.WebRtcSessionId, requestedBy, func(ctx context.Context) error {
+	return p.s.m.endSessionForClient(ctx, p.t, req.WebRtcSessionId, requestedBy.name, func(ctx context.Context) error {
 		_, err := p.s.io.invoke(ctx, deviceCall{target: p.t, cluster: clusterProvider, command: callEndSession, fields: req})
 		return err
 	})

@@ -41,7 +41,7 @@ import (
 // back on them. This module's controller composes the same tree from the
 // layers below the roles (endpoint, cluster/core, cluster/camera) and
 // installs it into the client stack's Interaction Model server
-// (client/interaction, [interaction.Subscriptions.Serve]); the endpoints
+// (client/interaction, [interaction.NewServer]); the endpoints
 // are bare ([endpoint.Endpoint.IsBare]), listed here by hand. There is no
 // second node, no second socket and no second identity (ADR 0026
 // principles 1, 2 and 12; concept of issue 410).
@@ -160,7 +160,13 @@ func (c *Controller) composeTree(cfg Config, log *slog.Logger) error {
 	s.topology = &endpoint.Topology{Endpoints: append([]*endpoint.Endpoint{root}, endpoints...), VendorID: c.fabric.RootVendorID}
 	s.dispatcher = endpoint.NewTopologyDispatcher(s.topology)
 	s.dispatcher.SetACLLister(servedACL{c: c, s: s, ota: c.otaProvider != nil})
-	c.subs.Serve(interaction.ServerConfig{Dispatcher: s.dispatcher, Qualities: servedQualities{}})
+	// The tree's server takes the protocol from the registry's report-only
+	// handler (commissioner.New registered it) and hands the reports on.
+	srv, err := interaction.NewServer(c.subs, interaction.ServerConfig{Dispatcher: s.dispatcher, Qualities: servedQualities{}})
+	if err != nil {
+		return fmt.Errorf("controller: serve: %w", err)
+	}
+	srv.Register(c.mgr)
 	c.served = s
 	log.Info("controller.serve.endpoints", slog.Int("endpoints", len(s.topology.Endpoints)), slog.Bool("camera", cfg.Camera != nil), slog.Bool("ota", cfg.OTA != nil))
 	return nil

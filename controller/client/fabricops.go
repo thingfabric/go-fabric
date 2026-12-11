@@ -456,10 +456,10 @@ func (r *Registry) decommission(ctx context.Context, n *Node) (PeerAddress, erro
 		n.mu.RLock()
 		noFilter := !n.s.cacheFabricFiltered()
 		n.mu.RUnlock()
-		rep, err := n.Read(ctx, ReadRequest{ReadRequest: ReadPaths{
+		rep, err := n.Read(ctx, ReadRequest{
 			Attributes:     []AttributePath{{Endpoint: 0, Cluster: opCredsCluster, Attribute: opCredsAttrCurrentFabricIndex, HasEndpoint: true, HasCluster: true, HasAttribute: true}},
 			NoFabricFilter: noFilter,
-		}})
+		})
 		if err != nil {
 			return addr, err
 		}

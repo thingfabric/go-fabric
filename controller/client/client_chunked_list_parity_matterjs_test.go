@@ -118,7 +118,7 @@ func TestClientChunkedListParity(t *testing.T) {
 		var rep *interaction.Report
 		if err := site.Run(parityCtx(t), func(ctx context.Context) error {
 			var err error
-			rep, err = n.Read(ctx, client.ReadRequest{ReadRequest: interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{attributePath(ep, channeldef.ClusterID, channeldef.AttrChannelList)}}})
+			rep, err = n.Read(ctx, client.ReadRequest{Attributes: []im.ConcreteAttributePath{attributePath(ep, channeldef.ClusterID, channeldef.AttrChannelList)}})
 			return err
 		}); err != nil {
 			t.Fatal(err)

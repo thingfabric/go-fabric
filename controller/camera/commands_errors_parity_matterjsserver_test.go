@@ -91,7 +91,7 @@ func cmdErrRes(w, h uint16) *csdef.VideoResolutionStruct {
 func TestCommandsErrorsParseStartStreamArgsParityMatterjsServer(t *testing.T) { //nolint:maintidx // one subtest per ported case
 	t.Run("reads snake_case resolution ranges into internal hints", func(t *testing.T) {
 		a := cmdErrStarted(t, func(r *StartRequest) {
-			r.Video = &VideoBounds{MinResolution: cmdErrRes(1280, 720), MaxResolution: cmdErrRes(1920, 1080), MaxFrameRate: ptr[uint16](15)}
+			r.Video = DemandVideo(VideoBounds{MinResolution: cmdErrRes(1280, 720), MaxResolution: cmdErrRes(1920, 1080), MaxFrameRate: ptr[uint16](15)})
 		})
 		want := videoRangeBounds{minResolution: resolution{1280, 720}, maxResolution: resolution{1920, 1080}, maxFrameRate: 15}
 		if a.videoState != trackDemanded || a.video == nil || a.video.videoRangeBounds != want || a.video.overlays != (overlayBounds{}) {
@@ -125,10 +125,10 @@ func TestCommandsErrorsParseStartStreamArgsParityMatterjsServer(t *testing.T) { 
 		cmdErrRefused(t, err, "Internal")
 	})
 	t.Run("carries an explicit false through as no track", func(t *testing.T) {
-		if a := cmdErrStarted(t, func(r *StartRequest) { r.DeclineAudio = true }); a.audioState != trackDeclined || a.audio != nil {
+		if a := cmdErrStarted(t, func(r *StartRequest) { r.Audio = DeclineAudio() }); a.audioState != trackDeclined || a.audio != nil {
 			t.Fatalf("audio = %v %+v", a.audioState, a.audio)
 		}
-		if a := cmdErrStarted(t, func(r *StartRequest) { r.DeclineVideo = true }); a.videoState != trackDeclined || a.video != nil {
+		if a := cmdErrStarted(t, func(r *StartRequest) { r.Video = DeclineVideo() }); a.videoState != trackDeclined || a.video != nil {
 			t.Fatalf("video = %v %+v", a.videoState, a.video)
 		}
 	})
@@ -140,7 +140,7 @@ func TestCommandsErrorsParseStartStreamArgsParityMatterjsServer(t *testing.T) { 
 	})
 	t.Run("reads audio hints from snake_case fields", func(t *testing.T) {
 		a := cmdErrStarted(t, func(r *StartRequest) {
-			r.Audio = &AudioBounds{Codecs: []string{"OPUS"}, ChannelCount: ptr[uint8](1), SampleRate: ptr[uint32](16000), BitRate: ptr[uint32](32000)}
+			r.Audio = DemandAudio(AudioBounds{Codecs: []csdef.AudioCodecEnum{csdef.AudioCodecOpus}, ChannelCount: ptr[uint8](1), SampleRate: ptr[uint32](16000), BitRate: ptr[uint32](32000)})
 		})
 		want := &audioHints{codecs: []string{"OPUS"}, channelCount: 1, sampleRate: 16000, bitRate: 32000}
 		if a.audioState != trackDemanded || !reflect.DeepEqual(a.audio, want) {
@@ -180,7 +180,7 @@ func TestCommandsErrorsParseStartStreamArgsParityMatterjsServer(t *testing.T) { 
 	t.Run("refuses talkback true without sdp, and accepts talkback false without it", func(t *testing.T) {
 		_, err := cmdErrStart(t, func(r *StartRequest) { r.Talkback = true })
 		cmdErrRefused(t, err, "talkback without sdp")
-		if !strings.HasPrefix(err.Error(), "talkback: true requires sdp") {
+		if !strings.HasPrefix(err.Error(), "Talkback requires an Offer") {
 			t.Fatalf("message = %q", err)
 		}
 		if _, err := cmdErrStart(t, func(r *StartRequest) { r.Talkback = false }); err != nil {
@@ -189,11 +189,13 @@ func TestCommandsErrorsParseStartStreamArgsParityMatterjsServer(t *testing.T) { 
 	})
 	t.Run("reads the overlay hints, and leaves each unstated when the caller says nothing", func(t *testing.T) {
 		on, off := true, false
-		a := cmdErrStarted(t, func(r *StartRequest) { r.Video = &VideoBounds{Overlays: Overlays{Watermark: &on, OSD: &off}} })
+		a := cmdErrStarted(t, func(r *StartRequest) {
+			r.Video = DemandVideo(VideoBounds{Overlays: Overlays{Watermark: &on, OSD: &off}})
+		})
 		if a.video == nil || a.video.overlays != (overlayBounds{watermark: flagOn, osd: flagOff}) || a.video.videoRangeBounds != (videoRangeBounds{}) {
 			t.Fatalf("video = %+v", a.video)
 		}
-		a = cmdErrStarted(t, func(r *StartRequest) { r.Video = &VideoBounds{} })
+		a = cmdErrStarted(t, func(r *StartRequest) { r.Video = DemandVideo(VideoBounds{}) })
 		if a.video == nil || a.video.overlays != (overlayBounds{watermark: flagUnstated, osd: flagUnstated}) {
 			t.Fatalf("video = %+v", a.video)
 		}
@@ -243,18 +245,18 @@ func TestCommandsErrorsParseStartStreamArgsParityMatterjsServer(t *testing.T) { 
 		cmdErrRefused(t, err, "eleven ice servers")
 	})
 	t.Run("rejects an ice_transport_policy past the field's length", func(t *testing.T) {
-		_, err := cmdErrStart(t, func(r *StartRequest) { r.ICETransportPolicy = strings.Repeat("r", 17) })
-		cmdErrRefused(t, err, "ice_transport_policy")
+		_, err := cmdErrStart(t, func(r *StartRequest) { r.ICETransportPolicy = ICETransportPolicy(strings.Repeat("r", 17)) })
+		cmdErrRefused(t, err, "ICETransportPolicy")
 	})
 	// A uint16 carries no negative, fraction, NaN or infinity: 0 remains.
 	t.Run("rejects a negative, zero, fractional, NaN, or infinite max_resolution width or height hint", func(t *testing.T) {
 		for _, res := range []*csdef.VideoResolutionStruct{cmdErrRes(0, 480), cmdErrRes(640, 0)} {
-			_, err := cmdErrStart(t, func(r *StartRequest) { r.Video = &VideoBounds{MaxResolution: res} })
+			_, err := cmdErrStart(t, func(r *StartRequest) { r.Video = DemandVideo(VideoBounds{MaxResolution: res}) })
 			cmdErrRefused(t, err, "max_resolution")
 		}
 	})
 	t.Run("rejects a channel count above the eight the cluster allows, not merely a non-positive one", func(t *testing.T) {
-		_, err := cmdErrStart(t, func(r *StartRequest) { r.Audio = &AudioBounds{ChannelCount: ptr[uint8](9)} })
+		_, err := cmdErrStart(t, func(r *StartRequest) { r.Audio = DemandAudio(AudioBounds{ChannelCount: ptr[uint8](9)}) })
 		cmdErrRefused(t, err, "channel_count 9")
 	})
 	// A stated 0 is held to the model's floor of 1, as matterjs-server's
@@ -268,13 +270,13 @@ func TestCommandsErrorsParseStartStreamArgsParityMatterjsServer(t *testing.T) { 
 			field string
 			set   func(r *StartRequest)
 		}{
-			{"video.min_frame_rate", func(r *StartRequest) { r.Video = &VideoBounds{MinFrameRate: zero16} }},
-			{"video.max_frame_rate", func(r *StartRequest) { r.Video = &VideoBounds{MaxFrameRate: zero16} }},
-			{"video.min_bit_rate", func(r *StartRequest) { r.Video = &VideoBounds{MinBitRate: zero32} }},
-			{"video.max_bit_rate", func(r *StartRequest) { r.Video = &VideoBounds{MaxBitRate: zero32} }},
-			{"audio.channel_count", func(r *StartRequest) { r.Audio = &AudioBounds{ChannelCount: zero8} }},
-			{"audio.sample_rate", func(r *StartRequest) { r.Audio = &AudioBounds{SampleRate: zero32} }},
-			{"audio.bit_rate", func(r *StartRequest) { r.Audio = &AudioBounds{BitRate: zero32} }},
+			{"Video.MinFrameRate", func(r *StartRequest) { r.Video = DemandVideo(VideoBounds{MinFrameRate: zero16}) }},
+			{"Video.MaxFrameRate", func(r *StartRequest) { r.Video = DemandVideo(VideoBounds{MaxFrameRate: zero16}) }},
+			{"Video.MinBitRate", func(r *StartRequest) { r.Video = DemandVideo(VideoBounds{MinBitRate: zero32}) }},
+			{"Video.MaxBitRate", func(r *StartRequest) { r.Video = DemandVideo(VideoBounds{MaxBitRate: zero32}) }},
+			{"Audio.ChannelCount", func(r *StartRequest) { r.Audio = DemandAudio(AudioBounds{ChannelCount: zero8}) }},
+			{"Audio.SampleRate", func(r *StartRequest) { r.Audio = DemandAudio(AudioBounds{SampleRate: zero32}) }},
+			{"Audio.BitRate", func(r *StartRequest) { r.Audio = DemandAudio(AudioBounds{BitRate: zero32}) }},
 		} {
 			_, err := cmdErrStart(t, c.set)
 			cmdErrRefused(t, err, c.field+" 0")
@@ -283,8 +285,8 @@ func TestCommandsErrorsParseStartStreamArgsParityMatterjsServer(t *testing.T) { 
 			}
 		}
 		a := cmdErrStarted(t, func(r *StartRequest) {
-			r.Video = &VideoBounds{}
-			r.Audio = &AudioBounds{}
+			r.Video = DemandVideo(VideoBounds{})
+			r.Audio = DemandAudio(AudioBounds{})
 		})
 		if a.video == nil || a.video.minFrameRate != 0 || a.video.maxBitRate != 0 || a.audio == nil || a.audio.sampleRate != 0 {
 			t.Fatalf("unstated bounds: video %+v, audio %+v", a.video, a.audio)
@@ -292,17 +294,25 @@ func TestCommandsErrorsParseStartStreamArgsParityMatterjsServer(t *testing.T) { 
 	})
 	t.Run("accepts the largest value each field can carry", func(t *testing.T) {
 		a := cmdErrStarted(t, func(r *StartRequest) {
-			r.Video = &VideoBounds{MaxResolution: cmdErrRes(65535, 65535), MaxFrameRate: ptr[uint16](65535), MaxBitRate: ptr[uint32](4294967295)}
-			r.Audio = &AudioBounds{ChannelCount: ptr[uint8](8), SampleRate: ptr[uint32](4294967295)}
+			r.Video = DemandVideo(VideoBounds{MaxResolution: cmdErrRes(65535, 65535), MaxFrameRate: ptr[uint16](65535), MaxBitRate: ptr[uint32](4294967295)})
+			r.Audio = DemandAudio(AudioBounds{ChannelCount: ptr[uint8](8), SampleRate: ptr[uint32](4294967295)})
 		})
 		if a.video == nil || a.video.maxFrameRate != 65535 || a.audio == nil || a.audio.channelCount != 8 {
 			t.Fatalf("video %+v, audio %+v", a.video, a.audio)
 		}
 	})
-	t.Run("upper-cases codec hints, so a lower-case name is not a hard codec failure", func(t *testing.T) {
+	// matterjs-server upper-cases a codec name the host spells
+	// (toOptionalCodecNames, cameraCommands.ts:134-137 at 0bd06f2; its case
+	// "upper-cases codec hints, so a lower-case name is not a hard codec
+	// failure", CameraCommandsTest.ts:622-632). A typed codec has no
+	// spelling, so the case here is that each hint reaches the policy by
+	// the wire name (matterjs-server's wireNames.ts:16-26 at 0bd06f2) the
+	// device's and the offer's codecs are compared by
+	// (CameraStreamManager.ts:266, :281).
+	t.Run("names typed codec hints by their wire names", func(t *testing.T) {
 		a := cmdErrStarted(t, func(r *StartRequest) {
-			r.Video = &VideoBounds{Codecs: []string{"h265"}}
-			r.Audio = &AudioBounds{Codecs: []string{"opus"}}
+			r.Video = DemandVideo(VideoBounds{Codecs: []csdef.VideoCodecEnum{csdef.VideoCodecHevc}})
+			r.Audio = DemandAudio(AudioBounds{Codecs: []csdef.AudioCodecEnum{csdef.AudioCodecOpus}})
 		})
 		if !reflect.DeepEqual(a.videoCodecs, []string{"H265"}) || a.audio == nil || !reflect.DeepEqual(a.audio.codecs, []string{"OPUS"}) {
 			t.Fatalf("video codecs %v, audio %+v", a.videoCodecs, a.audio)

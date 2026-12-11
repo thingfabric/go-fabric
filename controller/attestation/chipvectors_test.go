@@ -93,14 +93,14 @@ func unhex(t *testing.T, s string) []byte {
 // container lengths — the reencode of AttestationCertificateProfileTest.ts
 // :79-89 at db91886c.
 func encodeDER(n derNode) []byte {
-	content := n.bytes
-	if n.tag&0x20 != 0 {
+	content := n.Bytes
+	if n.Tag&0x20 != 0 {
 		content = nil
-		for _, c := range n.elements {
+		for _, c := range n.Elements {
 			content = append(content, encodeDER(c)...)
 		}
 	}
-	return derTLV(n.tag, content...)
+	return derTLV(n.Tag, content...)
 }
 
 // derTLV is one DER element of identifier tag over the concatenated
@@ -126,7 +126,7 @@ func editTBS(t *testing.T, der []byte, edit func(tbs *[]derNode)) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	edit(&cert.elements[0].elements)
+	edit(&cert.Elements[0].Elements)
 	return encodeDER(cert)
 }
 
@@ -136,8 +136,8 @@ func editExtensions(t *testing.T, der []byte, edit func(exts *[]derNode)) []byte
 	t.Helper()
 	return editTBS(t, der, func(tbs *[]derNode) {
 		for i := range *tbs {
-			if (*tbs)[i].tag == 0xa3 {
-				edit(&(*tbs)[i].elements[0].elements)
+			if (*tbs)[i].Tag == 0xa3 {
+				edit(&(*tbs)[i].Elements[0].Elements)
 				return
 			}
 		}
@@ -150,7 +150,7 @@ func editExtensions(t *testing.T, der []byte, edit func(exts *[]derNode)) []byte
 func extensionNamed(t *testing.T, exts []derNode, oidHex string) int {
 	t.Helper()
 	for i, e := range exts {
-		if len(e.elements) > 0 && hex.EncodeToString(e.elements[0].bytes) == oidHex {
+		if len(e.Elements) > 0 && hex.EncodeToString(e.Elements[0].Bytes) == oidHex {
 			return i
 		}
 	}
@@ -164,6 +164,6 @@ func withExtensionValue(t *testing.T, der []byte, oidHex, valueHex string) []byt
 	t.Helper()
 	return editExtensions(t, der, func(exts *[]derNode) {
 		e := &(*exts)[extensionNamed(t, *exts, oidHex)]
-		e.elements[len(e.elements)-1].bytes = unhex(t, valueHex)
+		e.Elements[len(e.Elements)-1].Bytes = unhex(t, valueHex)
 	})
 }

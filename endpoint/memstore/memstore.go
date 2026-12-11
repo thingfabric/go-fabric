@@ -23,7 +23,6 @@ package memstore
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"sort"
 	"sync"
@@ -32,17 +31,10 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
-// The bounds of sqlitestore: a stored number lies in [1, 65534]; fresh
-// allocation starts at 2, after the Aggregator.
-const (
-	endpointIDMin datatype.EndpointNumber = 1
-	allocMin      uint16                  = 2
-	endpointIDMax datatype.EndpointNumber = 65534
-)
-
-// ErrEndpointsExhausted is returned when every number from 2 to 65534 is
-// held, as sqlitestore.ErrEndpointsExhausted is.
-var ErrEndpointsExhausted = errors.New("memstore: no endpoint numbers left below 65535")
+// endpointIDMin is sqlitestore's lower bound on a number placed by hand: a
+// stored number lies in [1, endpoint.LastBridgedEndpoint]; fresh allocation
+// starts at endpoint.FirstBridgedEndpoint, after the Aggregator.
+const endpointIDMin datatype.EndpointNumber = 1
 
 // Store is the in-memory [endpoint.Store]. The zero value is not usable;
 // call [New].
@@ -52,7 +44,7 @@ type Store struct {
 	byID map[datatype.EndpointNumber]string
 	// next is the allocation counter in [2, 65535], rewound only by
 	// EraseEndpoints.
-	next uint32
+	next datatype.EndpointNumber
 	// highest is the highest number a row holds, 0 for none.
 	highest datatype.EndpointNumber
 }
@@ -61,7 +53,7 @@ var _ endpoint.Store = (*Store)(nil)
 
 // New returns an empty store whose first allocated number is 2.
 func New() *Store {
-	return &Store{rows: map[string]endpoint.Record{}, byID: map[datatype.EndpointNumber]string{}, next: uint32(allocMin)}
+	return &Store{rows: map[string]endpoint.Record{}, byID: map[datatype.EndpointNumber]string{}, next: endpoint.FirstBridgedEndpoint}
 }
 
 // GetEndpoint implements [endpoint.Store].
@@ -79,7 +71,9 @@ func (s *Store) GetEndpoint(_ context.Context, key endpoint.SourceKey) (endpoint
 // UpsertEndpointAssigning implements [endpoint.Store]: a known key keeps
 // its number and takes rec's scope and device type; a new key takes
 // rec.EndpointID (lifting the counter past it) or, when that is 0, the
-// next free number from the counter, wrapping to 2 after 65534.
+// next free number from the counter, wrapping to 2 after 65534
+// ([endpoint.AllocateNumber]); a full range is
+// [endpoint.ErrEndpointsExhausted].
 func (s *Store) UpsertEndpointAssigning(_ context.Context, rec endpoint.Record) (datatype.EndpointNumber, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -90,19 +84,20 @@ func (s *Store) UpsertEndpointAssigning(_ context.Context, rec endpoint.Record) 
 		return rec.EndpointID, nil
 	}
 	if rec.EndpointID != 0 {
-		if rec.EndpointID < endpointIDMin || rec.EndpointID > endpointIDMax {
-			return 0, fmt.Errorf("memstore: endpoint id %d is outside [%d, %d]", rec.EndpointID, endpointIDMin, endpointIDMax)
+		if rec.EndpointID < endpointIDMin || rec.EndpointID > endpoint.LastBridgedEndpoint {
+			return 0, fmt.Errorf("memstore: endpoint id %d is outside [%d, %d]", rec.EndpointID, endpointIDMin, endpoint.LastBridgedEndpoint)
 		}
 		if holder, taken := s.byID[rec.EndpointID]; taken {
 			return 0, fmt.Errorf("memstore: endpoint id %d is held by %q", rec.EndpointID, holder)
 		}
-		s.next = max(s.next, uint32(rec.EndpointID)+1)
+		s.next = max(s.next, rec.EndpointID+1)
 	} else {
-		id, err := s.allocate()
+		id, err := endpoint.AllocateNumber(s.next, s.highest, s.firstFree)
 		if err != nil {
 			return 0, err
 		}
-		rec.EndpointID = datatype.EndpointNumber(id)
+		s.next = id + 1
+		rec.EndpointID = id
 	}
 	s.rows[k] = rec
 	s.byID[rec.EndpointID] = k
@@ -110,29 +105,14 @@ func (s *Store) UpsertEndpointAssigning(_ context.Context, rec endpoint.Record) 
 	return rec.EndpointID, nil
 }
 
-// allocate is sqlitestore's allocate: from max(counter, highest+1) up, then
-// from 2 up to the counter; the counter moves past the number taken.
-func (s *Store) allocate() (uint16, error) {
-	next := max(s.next, uint32(s.highest)+1)
-	id := s.firstFree(next, uint32(endpointIDMax))
-	if id == 0 {
-		id = s.firstFree(uint32(allocMin), min(next-1, uint32(endpointIDMax)))
-	}
-	if id == 0 {
-		return 0, ErrEndpointsExhausted
-	}
-	s.next = uint32(id) + 1
-	return id, nil
-}
-
 // firstFree is the lowest number in [lo, hi] no row holds, or 0.
-func (s *Store) firstFree(lo, hi uint32) uint16 {
-	for n := lo; n <= hi; n++ {
+func (s *Store) firstFree(lo, hi datatype.EndpointNumber) (datatype.EndpointNumber, error) {
+	for n := uint32(lo); n <= uint32(hi); n++ {
 		if _, taken := s.byID[datatype.EndpointNumber(n)]; !taken { //nolint:gosec // hi <= 65534
-			return uint16(n) //nolint:gosec // as above
+			return datatype.EndpointNumber(n), nil //nolint:gosec // as above
 		}
 	}
-	return 0
+	return 0, nil
 }
 
 // ListEndpoints implements [endpoint.Store]: by endpoint number ascending;
@@ -158,7 +138,7 @@ func (s *Store) EraseEndpoints(context.Context) error {
 	defer s.mu.Unlock()
 	s.rows = map[string]endpoint.Record{}
 	s.byID = map[datatype.EndpointNumber]string{}
-	s.next = uint32(allocMin)
+	s.next = endpoint.FirstBridgedEndpoint
 	s.highest = 0
 	return nil
 }

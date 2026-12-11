@@ -147,7 +147,7 @@ func (r *announceRig) since(ctx context.Context, t *testing.T) (reports int, att
 // priming report's version: true when the device answered the cluster.
 func (r *announceRig) filtered(ctx context.Context, t *testing.T) bool {
 	t.Helper()
-	rep, err := fabrictest.ReadWith(ctx, r.pair, client.ReadPaths{
+	rep, err := fabrictest.ReadWith(ctx, r.pair, client.ReadRequest{
 		Attributes:         []im.ConcreteAttributePath{{Endpoint: r.ep, HasEndpoint: true, Cluster: onoffdef.ClusterID, HasCluster: true}},
 		DataVersionFilters: []im.DataVersionFilter{{Endpoint: r.ep, Cluster: onoffdef.ClusterID, DataVersion: datatype.DataVersion(r.versions[uint32(onoffdef.ClusterID)])}},
 	})

@@ -17,7 +17,6 @@ import (
 	"os"
 
 	"thingfabric.dev/go-fabric/client/discovery"
-	"thingfabric.dev/go-fabric/controller/ble"
 	"thingfabric.dev/go-fabric/examples/reference-controller/cli"
 
 	"thingfabric.dev/go-fabric/ble/esphome"
@@ -36,7 +35,7 @@ func (d discovering) Close() error {
 }
 
 // proxies is the central over pair's proxy flags.
-func proxies(ctx context.Context, flags cli.ProxyFlags, log *slog.Logger) (ble.Central, error) {
+func proxies(ctx context.Context, flags cli.ProxyFlags, log *slog.Logger) (cli.Central, error) {
 	ps := make([]esphome.Proxy, 0, len(flags.Proxies))
 	for _, s := range flags.Proxies {
 		p, err := esphome.ParseProxy(s)
@@ -47,7 +46,11 @@ func proxies(ctx context.Context, flags cli.ProxyFlags, log *slog.Logger) (ble.C
 	}
 	opts := esphome.Options{Logger: log, ClientInfo: "go-fabric reference-controller"}
 	if !flags.Discover {
-		return esphome.NewCentral(ctx, ps, opts)
+		c, err := esphome.NewCentral(ctx, ps, opts)
+		if err != nil {
+			return nil, err
+		}
+		return c, nil
 	}
 	keys := esphome.Keys{}
 	for _, s := range flags.Keys {

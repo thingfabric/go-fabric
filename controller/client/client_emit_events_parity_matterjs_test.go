@@ -7,7 +7,6 @@ import (
 	"context"
 	"testing"
 
-	"thingfabric.dev/go-fabric/client/interaction"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/im"
@@ -34,7 +33,7 @@ func TestHostReadDoesNotEmitEvents(t *testing.T) {
 	}
 	read := make(chan result, 1)
 	go func() {
-		rep, err := n.Read(context.Background(), client.ReadRequest{ReadRequest: interaction.ReadRequest{Events: []im.ConcreteEventPath{{}}}})
+		rep, err := n.Read(context.Background(), client.ReadRequest{Events: []im.ConcreteEventPath{{}}})
 		read <- result{rep, err}
 	}()
 	m := sr.next(t)

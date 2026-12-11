@@ -379,7 +379,7 @@ func (m *manager) clientSessionID(t target, owner, key string) (uint16, bool) {
 // when the camera answers NotFound; a failed EndSession is returned, also
 // when this call joined one another path sent. An id no entry names is
 // sent all the same. requestedBy "" is a release. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:2243-2269 at
+// packages/ws-controller/src/camera/CameraStreamManager.ts:2242-2265 at
 // 0bd06f2.
 func (m *manager) stopStream(ctx context.Context, t target, id uint16, requestedBy string) (bool, error) {
 	end := sessionEnd{cause: endReleased}
@@ -392,7 +392,7 @@ func (m *manager) stopStream(ctx context.Context, t target, id uint16, requested
 // endSessionForClient is a client's own EndSession through the raw route:
 // send invokes it and its error is passed on; the end is announced as
 // stopStream does. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:2303-2321 at
+// packages/ws-controller/src/camera/CameraStreamManager.ts:2302-2316 at
 // 0bd06f2.
 func (m *manager) endSessionForClient(ctx context.Context, t target, id uint16, requestedBy string, send func(context.Context) error) error {
 	return m.sessions.endSession(ctx, t.nodeID, t.endpointID, id, stoppedBy(requestedBy), send)

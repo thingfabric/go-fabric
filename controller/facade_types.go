@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/camera"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ble"
 	"thingfabric.dev/go-fabric/controller/commissioner"
@@ -112,8 +113,12 @@ type (
 // What [Controller.Pair] and its options name.
 type (
 	// CommissioningOptions configures one commissioning
-	// ([commissioner.Options]): what [PairOptions].Edit adjusts.
+	// ([commissioner.Options]).
 	CommissioningOptions = commissioner.Options
+	// RegulatoryLocation is the regulatory location type
+	// [PairOptions].RegulatoryLocation names
+	// ([gencomm.RegulatoryLocationTypeEnum]).
+	RegulatoryLocation = gencomm.RegulatoryLocationTypeEnum
 	// AttestationPolicy decides whether commissioning proceeds on an
 	// attestation failure ([attestation.Policy]).
 	AttestationPolicy = attestation.Policy
@@ -130,6 +135,9 @@ type (
 	// acknowledges of a device's terms and conditions
 	// ([commissioner.TermsAndConditionsAcknowledgement]).
 	TermsAndConditionsAcknowledgement = commissioner.TermsAndConditionsAcknowledgement
+	// JointFabricOptions turns on Joint Commissioning for a pairing
+	// ([commissioner.JointFabricOptions], [PairOptions].JointFabric).
+	JointFabricOptions = commissioner.JointFabricOptions
 	// DiscoveryIdentifier selects the commissionable nodes a discovery
 	// looks for ([discovery.Identifier]).
 	DiscoveryIdentifier = discovery.Identifier

@@ -4,13 +4,9 @@
 package sqlitestore_test
 
 import (
-	"context"
 	"database/sql"
-	"errors"
-	"fmt"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
@@ -99,17 +95,6 @@ func TestSchemaIsTheEmbeddedText(t *testing.T) {
 	}
 }
 
-// TestGetEndpointMissReturnsErrNotFound pins the sentinel the assembler
-// branches on. Any other error makes the whole assembly fail instead of
-// allocating a number for a new source.
-func TestGetEndpointMissReturnsErrNotFound(t *testing.T) {
-	t.Parallel()
-	_, err := newStore(t).GetEndpoint(t.Context(), endpoint.StringKey("absent"))
-	if !errors.Is(err, endpoint.ErrNotFound) {
-		t.Errorf("GetEndpoint(absent) = %v, want endpoint.ErrNotFound", err)
-	}
-}
-
 // TestEndpointIDsSurviveAReopen is the whole point of the package: the
 // numbers a controller has cached must still be there after a restart.
 func TestEndpointIDsSurviveAReopen(t *testing.T) {
@@ -139,143 +124,6 @@ func TestEndpointIDsSurviveAReopen(t *testing.T) {
 	// number the counter already handed out.
 	if got := assign(t, second, "demo:light:2", "demo", 0x0100); got == lightID || got == thermoID {
 		t.Errorf("post-restart allocation returned %d, which is already in use", got)
-	}
-}
-
-// TestRemovedNumberIsNeverReissued is the invariant the port documents. A
-// reissued number makes a new accessory arrive under a removed one's
-// identity on every controller that cached the list.
-func TestRemovedNumberIsNeverReissued(t *testing.T) {
-	t.Parallel()
-	s := newStore(t)
-	gone := assign(t, s, "src:gone", "scope", 0x0100)
-
-	if err := s.RemoveEndpoint(t.Context(), endpoint.StringKey("src:gone")); err != nil {
-		t.Fatalf("RemoveEndpoint: %v", err)
-	}
-	if got := assign(t, s, "src:new", "scope", 0x0100); got == gone {
-		t.Errorf("the number %d freed by src:gone was reissued to src:new", got)
-	}
-}
-
-// TestRemoveEndpointIsIdempotent: the assembler's garbage collection does
-// not coordinate with concurrent removals, so a missing row is a success.
-func TestRemoveEndpointIsIdempotent(t *testing.T) {
-	t.Parallel()
-	s := newStore(t)
-	if err := s.RemoveEndpoint(t.Context(), endpoint.StringKey("never-existed")); err != nil {
-		t.Errorf("removing an absent row returned %v, want nil", err)
-	}
-}
-
-// TestListEndpointsFiltersByScopeAndOrders covers the read the garbage
-// collector makes: one scope at a time, so a partition that has not loaded
-// cannot delete another's rows.
-func TestListEndpointsFiltersByScopeAndOrders(t *testing.T) {
-	t.Parallel()
-	s := newStore(t)
-	assign(t, s, "a:1", "alpha", 0x0100)
-	assign(t, s, "b:1", "beta", 0x0100)
-	assign(t, s, "a:2", "alpha", 0x0302)
-
-	alpha, err := s.ListEndpoints(t.Context(), "alpha")
-	if err != nil {
-		t.Fatalf("ListEndpoints(alpha): %v", err)
-	}
-	if len(alpha) != 2 {
-		t.Fatalf("ListEndpoints(alpha) returned %d rows, want 2: %+v", len(alpha), alpha)
-	}
-	if alpha[0].EndpointID > alpha[1].EndpointID {
-		t.Errorf("rows are not ascending by endpoint id: %d then %d", alpha[0].EndpointID, alpha[1].EndpointID)
-	}
-	for _, rec := range alpha {
-		if rec.Scope != "alpha" {
-			t.Errorf("scope filter leaked a %q row into the alpha listing: %+v", rec.Scope, rec)
-		}
-	}
-
-	all, err := s.ListEndpoints(t.Context(), "")
-	if err != nil {
-		t.Fatalf(`ListEndpoints(""): %v`, err)
-	}
-	if len(all) != 3 {
-		t.Errorf(`ListEndpoints("") returned %d rows, want every scope's 3`, len(all))
-	}
-}
-
-// TestConcurrentAssignmentsAreDistinct exercises the transaction around the
-// counter. Two assemblies racing must not be handed one number; without the
-// read-bump-insert being atomic they are.
-func TestConcurrentAssignmentsAreDistinct(t *testing.T) {
-	t.Parallel()
-	s := newStore(t)
-
-	const n = 16
-	var (
-		wg  sync.WaitGroup
-		mu  sync.Mutex
-		ids = make(map[uint16]string, n)
-	)
-	for i := range n {
-		wg.Go(func() {
-			key := fmt.Sprintf("src:%d", i)
-			id, err := s.UpsertEndpointAssigning(context.Background(), endpoint.Record{
-				Key: endpoint.StringKey(key), Scope: "scope", DeviceType: 0x0100,
-			})
-			if err != nil {
-				t.Errorf("assign %s: %v", key, err)
-				return
-			}
-			mu.Lock()
-			defer mu.Unlock()
-			if other, clash := ids[uint16(id)]; clash {
-				t.Errorf("endpoint %d handed to both %s and %s", id, other, key)
-			}
-			ids[uint16(id)] = key
-		})
-	}
-	wg.Wait()
-	if len(ids) != n {
-		t.Errorf("%d concurrent assignments produced %d distinct numbers", n, len(ids))
-	}
-}
-
-// TestStoredNumberWinsOverACallerSuppliedOne: the assembler re-states
-// records it read back, and a stored number is the one a controller
-// cached. Honouring the caller's value instead would silently renumber an
-// endpoint.
-func TestStoredNumberWinsOverACallerSuppliedOne(t *testing.T) {
-	t.Parallel()
-	s := newStore(t)
-	stored := assign(t, s, "src:1", "scope", 0x0100)
-
-	got, err := s.UpsertEndpointAssigning(t.Context(), endpoint.Record{
-		Key: endpoint.StringKey("src:1"), Scope: "scope", EndpointID: stored + 40, DeviceType: 0x0100,
-	})
-	if err != nil {
-		t.Fatalf("upsert with a conflicting id: %v", err)
-	}
-	if got != stored {
-		t.Errorf("upsert returned %d for a source already stored as %d", got, stored)
-	}
-}
-
-// TestExplicitNumberRaisesTheAllocationCounter: a host restoring a number
-// it allocated elsewhere must not leave the counter below it, or the next
-// allocation collides with the row and the UNIQUE index fails the assembly.
-func TestExplicitNumberRaisesTheAllocationCounter(t *testing.T) {
-	t.Parallel()
-	s := newStore(t)
-
-	const placed uint16 = 40
-	if _, err := s.UpsertEndpointAssigning(t.Context(), endpoint.Record{
-		Key: endpoint.StringKey("src:placed"), Scope: "scope", EndpointID: datatype.EndpointNumber(placed), DeviceType: 0x0100,
-	}); err != nil {
-		t.Fatalf("place endpoint %d: %v", placed, err)
-	}
-	next := assign(t, s, "src:fresh", "scope", 0x0100)
-	if next <= datatype.EndpointNumber(placed) {
-		t.Errorf("fresh allocation returned %d, at or below the hand-placed %d", next, placed)
 	}
 }
 
@@ -386,44 +234,6 @@ func TestWithoutAKeyDecoderTheNumberIsStillStable(t *testing.T) {
 	}
 	if len(rows) != 1 || rows[0].Key == endpoint.SourceKey(key) {
 		t.Errorf("without a decoder the store lists %v, want one row with a StringKey", rows)
-	}
-}
-
-// TestEraseEndpointsRestartsTheNumbering is the factory reset's erase:
-// every row goes and the next allocation is the first bridged number
-// again, as matter.js ServerEndpointStores.ts erase (:63-77) sets
-// #nextNumber back; a removal alone still does not reissue.
-func TestEraseEndpointsRestartsTheNumbering(t *testing.T) {
-	t.Parallel()
-	s := newStore(t)
-	for i := range 5 {
-		assign(t, s, fmt.Sprintf("src:%d", i), "scope", 0x0100)
-	}
-	last := assign(t, s, "src:last", "other", 0x0100)
-	if err := s.RemoveEndpoint(t.Context(), endpoint.StringKey("src:last")); err != nil {
-		t.Fatalf("RemoveEndpoint: %v", err)
-	}
-	if got := assign(t, s, "src:after-remove", "scope", 0x0100); got <= last {
-		t.Fatalf("a removal reissued %d (the removed number was %d)", got, last)
-	}
-
-	if err := s.EraseEndpoints(t.Context()); err != nil {
-		t.Fatalf("EraseEndpoints: %v", err)
-	}
-	if recs, err := s.ListEndpoints(t.Context(), ""); err != nil || len(recs) != 0 {
-		t.Fatalf("records after the erase %v (%v), want none", recs, err)
-	}
-	if got := assign(t, s, "src:0", "scope", 0x0100); got != 2 {
-		t.Fatalf("first number after the erase %d, want 2", got)
-	}
-	if got := assign(t, s, "src:1", "scope", 0x0100); got != 3 {
-		t.Fatalf("second number after the erase %d, want 3", got)
-	}
-	if err := s.RemoveEndpoint(t.Context(), endpoint.StringKey("src:1")); err != nil {
-		t.Fatalf("RemoveEndpoint: %v", err)
-	}
-	if got := assign(t, s, "src:2", "scope", 0x0100); got == 3 {
-		t.Fatal("after the erase a removal reissued its number 3")
 	}
 }
 

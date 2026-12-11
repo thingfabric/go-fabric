@@ -594,7 +594,7 @@ var otaStateTransition = im.ConcreteEventPath{Endpoint: otaRequestorEndpoint, Cl
 
 // stateChanges reads the requestor's StateTransition events after after.
 func (th *goTH) stateChanges(n *client.Node, after uint64) ([]stateChange, error) {
-	r, err := n.Read(th.ctx, client.ReadRequest{ReadRequest: client.ReadPaths{Events: []im.ConcreteEventPath{otaStateTransition}}, IncludeKnownVersions: true})
+	r, err := n.Read(th.ctx, client.ReadRequest{Events: []im.ConcreteEventPath{otaStateTransition}, IncludeKnownVersions: true})
 	if err != nil {
 		return nil, err
 	}
@@ -1665,9 +1665,9 @@ func caseSU27() goCertCase {
 				if err := r.ready(); err != nil {
 					return err
 				}
-				rep, err := r.n.Read(th.ctx, client.ReadRequest{ReadRequest: client.ReadPaths{Events: []im.ConcreteEventPath{{
+				rep, err := r.n.Read(th.ctx, client.ReadRequest{Events: []im.ConcreteEventPath{{
 					Endpoint: otaRequestorEndpoint, Cluster: otar.ClusterID, Event: otar.EventVersionApplied, HasEndpoint: true, HasCluster: true, HasEvent: true,
-				}}}, IncludeKnownVersions: true})
+				}}, IncludeKnownVersions: true})
 				if err != nil {
 					return err
 				}

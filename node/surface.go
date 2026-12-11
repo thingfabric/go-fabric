@@ -112,7 +112,7 @@ func rootCandidates(cfg *Config) []surface.Element {
 				continue
 			}
 			out = append(out, surface.Element{
-				Cluster: uint32(cid), Kind: surface.KindFeature, ID: bit,
+				Cluster: cid, Kind: surface.KindFeature, ID: bit,
 				Provenance: surface.ProvenanceHostDeclared, Reference: surface.Reference{Ahead: row},
 			})
 		}
@@ -155,7 +155,7 @@ func composeRoot(cfg *Config) ([]surface.Decision, []surface.Element, error) {
 		if keep[e] {
 			continue
 		}
-		switch datatype.ClusterID(e.Cluster) {
+		switch e.Cluster {
 		case tsdef.ClusterID:
 			if ts, ok := cfg.TimeSynchronization.(TimeSynchronizationFeatures); ok {
 				ts.Features &^= tsdef.Feature(e.ID)
@@ -178,7 +178,7 @@ const rootNodeType datatype.DeviceTypeID = 0x0016
 // may mandate it at the pin, host-declared when the configuration adds
 // it (configured), a kit default otherwise.
 func rootClusterElement(id datatype.ClusterID, configured bool) surface.Element {
-	el := surface.Element{Cluster: uint32(id), Kind: surface.KindCluster, ID: uint32(id), Provenance: surface.ProvenanceKitDefault}
+	el := surface.Element{Cluster: id, Kind: surface.KindCluster, ID: uint32(id), Provenance: surface.ProvenanceKitDefault}
 	switch {
 	case rootMandatory(id):
 		el.Provenance, el.Mandatory = surface.ProvenanceDeviceType, true

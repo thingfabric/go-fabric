@@ -53,7 +53,7 @@ func TestServeValueThatCannotBeEncoded(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s, reg, _, _ := handlerRig(t)
 		d := failingValueDispatcher{&fakeDispatcher{sizes: map[uint32]int{20: 10}}}
-		reg.Serve(interaction.ServerConfig{Dispatcher: d, MaxPathsPerInvoke: 2, Qualities: plainQualities{}})
+		serve(t, s, reg, interaction.ServerConfig{Dispatcher: d, MaxPathsPerInvoke: 2, Qualities: plainQualities{}})
 
 		s.push(t, 0x7301, im.OpcodeReadRequest, readRequest(t, 30, 20))
 		m := expectOpcode(t, s, im.OpcodeReportData)

@@ -262,7 +262,7 @@ func TestUnitTestingListAppend(t *testing.T) {
 		if st, err = n.Write(ctx, []client.WriteRequest{{Path: p, Value: value}}, client.WriteOptions{}); err != nil {
 			return err
 		}
-		read, err = n.Read(ctx, client.ReadRequest{ReadRequest: client.ReadPaths{Attributes: []im.ConcreteAttributePath{p}}, IncludeKnownVersions: true})
+		read, err = n.Read(ctx, client.ReadRequest{Attributes: []im.ConcreteAttributePath{p}, IncludeKnownVersions: true})
 		return err
 	}); err != nil {
 		t.Fatal(err)

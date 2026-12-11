@@ -50,24 +50,15 @@ import (
 //go:embed schema.sql
 var schemaDDL string
 
-// Bounds on a stored endpoint number. The port documents the persisted
-// range as [2, 65534] (endpoint/identity.go:58, Record.EndpointID;
-// endpoint/types.go:66): 0 is the RootNode, 1 the Aggregator, 65535 is
-// reserved. Fresh allocation starts at allocMin = 2. endpointIDMin = 1
-// deliberately still admits 1 here, matching the CHECK on
+// endpointIDMin is the lower bound on a number placed by hand. The port
+// documents the persisted range as [endpoint.FirstBridgedEndpoint,
+// endpoint.LastBridgedEndpoint]: 0 is the RootNode, 1 the Aggregator,
+// 65535 is reserved, and fresh allocation starts at the first. 1 is
+// deliberately still admitted here, matching the CHECK on
 // matter_endpoints.endpoint_id in schema.sql; the assembler refuses it on
-// read. Both rise to 2 with the next migration that is needed anyway
+// read. It rises to 2 with the next migration that is needed anyway
 // (R2-P6-store-0448, the note beside the CHECK in schema.sql).
-const (
-	endpointIDMin datatype.EndpointNumber = 1
-	allocMin      uint16                  = 2
-	endpointIDMax datatype.EndpointNumber = 65534
-)
-
-// ErrEndpointsExhausted is returned when every number from 2 to 65534 is
-// held by a row. Only removing a source frees one; allocation then wraps
-// to it (matter.js ServerEndpointStores.ts #nextFreeNumber, :169-183).
-var ErrEndpointsExhausted = errors.New("sqlitestore: no endpoint numbers left below 65535")
+const endpointIDMin datatype.EndpointNumber = 1
 
 // Schema returns the DDL for the tables this package reads and writes, as
 // one SQL script. A host with its own migration tool feeds this text
@@ -253,9 +244,9 @@ func resolveID(ctx context.Context, tx txConn, rec endpoint.Record) (datatype.En
 	}
 
 	if rec.EndpointID != 0 {
-		if rec.EndpointID < endpointIDMin || rec.EndpointID > endpointIDMax {
+		if rec.EndpointID < endpointIDMin || rec.EndpointID > endpoint.LastBridgedEndpoint {
 			return 0, fmt.Errorf("sqlitestore: endpoint id %d is outside [%d, %d]",
-				rec.EndpointID, endpointIDMin, endpointIDMax)
+				rec.EndpointID, endpointIDMin, endpoint.LastBridgedEndpoint)
 		}
 		// Keep the counter above a number the caller placed by hand,
 		// otherwise the next allocation collides with it and the UNIQUE
@@ -266,29 +257,12 @@ func resolveID(ctx context.Context, tx txConn, rec endpoint.Record) (datatype.En
 		}
 		return rec.EndpointID, nil
 	}
-	return endpointNumber(allocate(ctx, tx))
+	return allocate(ctx, tx)
 }
 
-// allocate hands out the next free number and advances the counter past
-// it. Mirrors matter.js
-// packages/node/src/storage/server/ServerEndpointStores.ts at 0ceb202d:
-//
-//   - the counter is the persisted next number (:13, :37-43), lifted past
-//     the highest number a row holds — matter.js reserves every persisted
-//     number at load (:52-60) and lifts the counter past each it claims
-//     (:156-158), so a row above the counter is never reissued;
-//   - from the counter, the first number no row holds, wrapping to
-//     allocMin after endpointIDMax (#nextFreeNumber :169-181, which wraps
-//     to 1 after 0xFFFE and skips the numbers held; 1 is the Aggregator
-//     here);
-//   - [ErrEndpointsExhausted] only when a full pass finds none (:183).
-//
-// Until the top of the range is reached a removed row's number is not
-// reissued. Once a row holds the top number, the lift puts the counter
-// past it on every allocation, so the pass wraps and takes the lowest free
-// number from allocMin; matter.js keeps its in-memory counter after the
-// number it last assigned (:178) and walks on from there.
-func allocate(ctx context.Context, tx txConn) (uint16, error) {
+// allocate hands out the next free number, [endpoint.AllocateNumber] over
+// the persisted counter and the rows, and advances the counter past it.
+func allocate(ctx context.Context, tx txConn) (datatype.EndpointNumber, error) {
 	var next, highest int64
 	if err := tx.QueryRowContext(ctx,
 		`SELECT next_endpoint_id FROM matter_endpoint_allocation WHERE id = 1`).Scan(&next); err != nil {
@@ -297,31 +271,30 @@ func allocate(ctx context.Context, tx txConn) (uint16, error) {
 		}
 		return 0, fmt.Errorf("sqlitestore: read allocation counter: %w", err)
 	}
-	if next < int64(allocMin) {
-		return 0, fmt.Errorf("sqlitestore: allocation counter %d is below the first bridged endpoint %d", next, allocMin)
+	if next < int64(endpoint.FirstBridgedEndpoint) {
+		return 0, fmt.Errorf("sqlitestore: allocation counter %d is below the first bridged endpoint %d", next, endpoint.FirstBridgedEndpoint)
 	}
+	// A counter past the top allocates as one just past it: the pass wraps.
+	counter := datatype.EndpointNumber(min(next, int64(endpoint.LastBridgedEndpoint)+1)) //nolint:gosec // in [2, 65535]
 	if err := tx.QueryRowContext(ctx,
 		`SELECT COALESCE(MAX(endpoint_id), 0) FROM matter_endpoints`).Scan(&highest); err != nil {
 		return 0, fmt.Errorf("sqlitestore: read highest endpoint: %w", err)
 	}
-	next = max(next, highest+1)
-
-	id, err := firstFree(ctx, tx, next, int64(endpointIDMax))
-	if err == nil && id == 0 {
-		// The pass wraps to allocMin and ends below where it started.
-		id, err = firstFree(ctx, tx, int64(allocMin), min(next-1, int64(endpointIDMax)))
-	}
+	top, err := endpointNumber(asUint16(highest, "endpoint_id"))
 	if err != nil {
 		return 0, err
 	}
-	if id == 0 {
-		return 0, ErrEndpointsExhausted
+	id, err := endpoint.AllocateNumber(counter, top, func(lo, hi datatype.EndpointNumber) (datatype.EndpointNumber, error) {
+		return endpointNumber(firstFree(ctx, tx, lo, hi))
+	})
+	if err != nil {
+		return 0, err
 	}
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE matter_endpoint_allocation SET next_endpoint_id = ? WHERE id = 1`, id+1); err != nil {
+		`UPDATE matter_endpoint_allocation SET next_endpoint_id = ? WHERE id = 1`, int64(id)+1); err != nil {
 		return 0, fmt.Errorf("sqlitestore: advance allocation counter: %w", err)
 	}
-	return asUint16(id, "endpoint_id")
+	return id, nil
 }
 
 // firstFree returns the lowest number in [lo, hi] no row holds, or 0 when
@@ -329,7 +302,7 @@ func allocate(ctx context.Context, tx txConn) (uint16, error) {
 // free, and otherwise the successor of the first held number at or above
 // lo whose successor is free — one indexed query rather than a walk, so a
 // nearly full range costs no more than an empty one.
-func firstFree(ctx context.Context, tx txConn, lo, hi int64) (int64, error) {
+func firstFree(ctx context.Context, tx txConn, lo, hi datatype.EndpointNumber) (uint16, error) {
 	if lo > hi {
 		return 0, nil
 	}
@@ -341,20 +314,20 @@ func firstFree(ctx context.Context, tx txConn, lo, hi int64) (int64, error) {
 		   SELECT e.endpoint_id + 1 FROM matter_endpoints e
 		    WHERE e.endpoint_id >= ?1 AND e.endpoint_id < ?2
 		      AND NOT EXISTS (SELECT 1 FROM matter_endpoints f WHERE f.endpoint_id = e.endpoint_id + 1)
-		 )`, lo, hi).Scan(&id)
+		 )`, int64(lo), int64(hi)).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("sqlitestore: find a free endpoint number: %w", err)
 	}
 	if !id.Valid {
 		return 0, nil
 	}
-	return id.Int64, nil
+	return asUint16(id.Int64, "endpoint_id")
 }
 
 // raiseCounter moves the high-water mark up to floor, never down.
 func raiseCounter(ctx context.Context, tx txConn, floor int64) error {
-	if floor > int64(endpointIDMax)+1 {
-		floor = int64(endpointIDMax) + 1
+	if floor > int64(endpoint.LastBridgedEndpoint)+1 {
+		floor = int64(endpoint.LastBridgedEndpoint) + 1
 	}
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE matter_endpoint_allocation SET next_endpoint_id = ?
@@ -411,7 +384,7 @@ func (s *Store) RemoveEndpoint(ctx context.Context, key endpoint.SourceKey) erro
 }
 
 // EraseEndpoints implements [endpoint.Store]: every row goes and the
-// counter restarts at allocMin, in one BEGIN IMMEDIATE transaction (see
+// counter restarts at endpoint.FirstBridgedEndpoint, in one BEGIN IMMEDIATE transaction (see
 // [Store.UpsertEndpointAssigning] for why IMMEDIATE). The allocation row is
 // reset rather than deleted, because [allocate] reads a missing row as
 // "Apply was not run". Mirrors matter.js
@@ -438,7 +411,7 @@ func (s *Store) EraseEndpoints(ctx context.Context) error {
 		return fmt.Errorf("sqlitestore: erase endpoints: %w", err)
 	}
 	res, err := conn.ExecContext(ctx,
-		`UPDATE matter_endpoint_allocation SET next_endpoint_id = ? WHERE id = 1`, int64(allocMin))
+		`UPDATE matter_endpoint_allocation SET next_endpoint_id = ? WHERE id = 1`, int64(endpoint.FirstBridgedEndpoint))
 	if err != nil {
 		return fmt.Errorf("sqlitestore: reset allocation counter: %w", err)
 	}

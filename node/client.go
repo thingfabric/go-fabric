@@ -127,11 +127,15 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 	// interaction (NetworkClient.ts:168-210, the sustained default
 	// subscription); the reports reach the environment's subscriptions.
 	cs.subs = interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: n.cfg.Clock, Logger: n.logger})
-	cs.subs.Register(cs.exchanges)
 	// The node's endpoint tree is served on the sessions this stack opens,
 	// as on the bridge's: a peer sends its next request on the session it
 	// last received on, which may be one we opened (review II, Fable P-9).
-	cs.subs.Serve(n.clientServerConfig())
+	// The server hands the reports on to the registry.
+	srv, err := interaction.NewServer(cs.subs, n.clientServerConfig())
+	if err != nil {
+		return fail(fmt.Errorf("node: client server: %w", err))
+	}
+	srv.Register(cs.exchanges)
 	if cs.names == nil {
 		if cs.names, err = discovery.Open(n.logger); err != nil {
 			return fail(fmt.Errorf("node: client discovery: %w", err))

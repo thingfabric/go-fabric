@@ -13,7 +13,6 @@ package attestation
 
 import (
 	"bytes"
-	"encoding/asn1"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -21,6 +20,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/der"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -60,43 +60,27 @@ type declaration struct {
 }
 
 // derNode is one DER element, its content and its children when it is
-// constructed — matter.js DerNode as DerCodec.decode yields it.
-type derNode struct {
-	tag      byte // the identifier octet (class | constructed | number)
-	bytes    []byte
-	elements []derNode
-}
+// constructed — matter.js DerNode as DerCodec.decode yields it. Tag is the
+// identifier octet (class | constructed | number).
+type derNode = der.Node
+
+// attestationDERMaxNodes bounds the nodes one decode builds: half the
+// largest input the package parses, an ML-DSA attestation certificate of
+// maxPQCDERCertificateSize bytes — every element spends at least two
+// bytes, so no input within that size reaches it.
+const attestationDERMaxNodes = maxPQCDERCertificateSize / 2
+
+// attestationDecoder is the one bounded DER decoder of the package
+// (internal/der, review C #87): DER as encoding/asn1 reads it (der.Strict,
+// the rules this package read with before), no deeper than
+// der.DefaultMaxDepth levels — a certificate or a Certification
+// Declaration nests far less — and at most attestationDERMaxNodes nodes.
+var attestationDecoder = der.Decoder{Rules: der.Strict, MaxDepth: der.DefaultMaxDepth, MaxNodes: attestationDERMaxNodes}
 
 // decodeDER decodes one DER element and, for a constructed one, its
 // children.
 func decodeDER(b []byte) (derNode, error) {
-	var raw asn1.RawValue
-	if _, err := asn1.Unmarshal(b, &raw); err != nil {
-		return derNode{}, err
-	}
-	return nodeOf(raw)
-}
-
-func nodeOf(raw asn1.RawValue) (derNode, error) {
-	// The identifier octet as matter.js's DerNode._tag holds it (class,
-	// constructed bit, tag number).
-	n := derNode{tag: raw.FullBytes[0], bytes: raw.Bytes}
-	if raw.IsCompound {
-		rest := raw.Bytes
-		for len(rest) > 0 {
-			var child asn1.RawValue
-			var err error
-			if rest, err = asn1.Unmarshal(rest, &child); err != nil {
-				return derNode{}, err
-			}
-			c, err := nodeOf(child)
-			if err != nil {
-				return derNode{}, err
-			}
-			n.elements = append(n.elements, c)
-		}
-	}
-	return n, nil
+	return attestationDecoder.Decode(b)
 }
 
 // cdFormatError is matter.js CertificationDeclarationFormatError
@@ -136,10 +120,10 @@ const (
 
 // requireOID is requireOid (CertificationDeclaration.ts:66-71 at db91886c).
 func requireOID(n *derNode, want []byte, rule string) error {
-	if n == nil || n.tag != derOIDTag || !bytes.Equal(n.bytes, want) {
+	if n == nil || n.Tag != derOIDTag || !bytes.Equal(n.Bytes, want) {
 		found := "none"
-		if n != nil && n.tag == derOIDTag {
-			found = hex.EncodeToString(n.bytes)
+		if n != nil && n.Tag == derOIDTag {
+			found = hex.EncodeToString(n.Bytes)
 		}
 		return &cdFormatError{msg: rule + ", found OID " + found}
 	}
@@ -151,8 +135,8 @@ func requireOID(n *derNode, want []byte, rule string) error {
 // inspected.
 func requireAlgorithm(n *derNode, want []byte, rule string) error {
 	var oid *derNode
-	if n != nil && n.tag == derSequenceTag && len(n.elements) > 0 {
-		oid = &n.elements[0]
+	if n != nil && n.Tag == derSequenceTag && len(n.Elements) > 0 {
+		oid = &n.Elements[0]
 	}
 	return requireOID(oid, want, rule)
 }
@@ -160,10 +144,10 @@ func requireAlgorithm(n *derNode, want []byte, rule string) error {
 // requireVersion is requireVersion (:78-83 at db021da0): an INTEGER whose
 // content is the one byte want.
 func requireVersion(n *derNode, want byte, rule string) error {
-	if n.tag != derIntegerTag || !bytes.Equal(n.bytes, []byte{want}) {
+	if n.Tag != derIntegerTag || !bytes.Equal(n.Bytes, []byte{want}) {
 		found := "none"
-		if n.tag == derIntegerTag {
-			found = "0x" + hex.EncodeToString(n.bytes)
+		if n.Tag == derIntegerTag {
+			found = "0x" + hex.EncodeToString(n.Bytes)
 		}
 		return &cdFormatError{msg: rule + ", found " + found}
 	}
@@ -184,17 +168,17 @@ func parseDeclaration(b []byte) (*declaration, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(contentInfo.elements) < 2 {
+	if len(contentInfo.Elements) < 2 {
 		return nil, errors.New("attestation: invalid CMS ContentInfo structure")
 	}
-	if err := requireOID(&contentInfo.elements[0], oidPKCS7SignedData, "CMS contentType must be pkcs7-signedData"); err != nil {
+	if err := requireOID(&contentInfo.Elements[0], oidPKCS7SignedData, "CMS contentType must be pkcs7-signedData"); err != nil {
 		return nil, err
 	}
-	wrapper := contentInfo.elements[1]
-	if wrapper.tag != 0xa0 || len(wrapper.elements) < 1 {
+	wrapper := contentInfo.Elements[1]
+	if wrapper.Tag != 0xa0 || len(wrapper.Elements) < 1 {
 		return nil, errors.New("attestation: invalid CMS SignedData wrapper")
 	}
-	signedData := wrapper.elements[0].elements
+	signedData := wrapper.Elements[0].Elements
 	if len(signedData) < 4 {
 		return nil, errors.New("attestation: invalid CMS SignedData structure")
 	}
@@ -202,15 +186,15 @@ func parseDeclaration(b []byte) (*declaration, error) {
 		return nil, err
 	}
 	digestAlgorithms := signedData[1]
-	if digestAlgorithms.tag != derSetTag || len(digestAlgorithms.elements) == 0 {
+	if digestAlgorithms.Tag != derSetTag || len(digestAlgorithms.Elements) == 0 {
 		return nil, &cdFormatError{msg: "CMS digestAlgorithms must hold sha256, found none"}
 	}
-	for i := range digestAlgorithms.elements {
-		if err := requireAlgorithm(&digestAlgorithms.elements[i], oidSHA256, "CMS digestAlgorithm must be sha256"); err != nil {
+	for i := range digestAlgorithms.Elements {
+		if err := requireAlgorithm(&digestAlgorithms.Elements[i], oidSHA256, "CMS digestAlgorithm must be sha256"); err != nil {
 			return nil, err
 		}
 	}
-	encap := signedData[2].elements
+	encap := signedData[2].Elements
 	if len(encap) < 2 {
 		return nil, errors.New("attestation: invalid encapContentInfo structure")
 	}
@@ -218,28 +202,28 @@ func parseDeclaration(b []byte) (*declaration, error) {
 		return nil, err
 	}
 	eContentWrapper := encap[1]
-	if eContentWrapper.tag != 0xa0 || len(eContentWrapper.elements) < 1 {
+	if eContentWrapper.Tag != 0xa0 || len(eContentWrapper.Elements) < 1 {
 		return nil, errors.New("attestation: invalid eContent wrapper in encapContentInfo")
 	}
-	if eContentWrapper.elements[0].tag != derOctetStringTag {
+	if eContentWrapper.Elements[0].Tag != derOctetStringTag {
 		return nil, errors.New("attestation: expected OCTET STRING eContent in encapContentInfo")
 	}
-	eContent := eContentWrapper.elements[0].bytes
-	signerInfos := signedData[3].elements
+	eContent := eContentWrapper.Elements[0].Bytes
+	signerInfos := signedData[3].Elements
 	if len(signerInfos) < 1 {
 		return nil, errors.New("attestation: no SignerInfo found in SignedData")
 	}
-	signerInfo := signerInfos[0].elements
+	signerInfo := signerInfos[0].Elements
 	if len(signerInfo) < 5 {
 		return nil, errors.New("attestation: invalid SignerInfo structure")
 	}
 	if err := requireVersion(&signerInfo[0], signerInfoVersion, "CMS SignerInfo version must be 3"); err != nil {
 		return nil, err
 	}
-	if signerInfo[1].tag != 0x80 {
+	if signerInfo[1].Tag != 0x80 {
 		return nil, errors.New("attestation: expected SubjectKeyIdentifier context tag [0] in SignerInfo")
 	}
-	if n := len(signerInfo[1].bytes); n != signerSubjectKeyIDLength {
+	if n := len(signerInfo[1].Bytes); n != signerSubjectKeyIDLength {
 		return nil, &cdFormatError{msg: fmt.Sprintf("CMS SignerInfo subjectKeyIdentifier must be %d bytes, found %d", signerSubjectKeyIDLength, n)}
 	}
 	if err := requireAlgorithm(&signerInfo[2], oidSHA256, "CMS SignerInfo digestAlgorithm must be sha256"); err != nil {
@@ -248,7 +232,7 @@ func parseDeclaration(b []byte) (*declaration, error) {
 	if err := requireAlgorithm(&signerInfo[3], oidECDSAWithSHA256, "CMS SignerInfo signatureAlgorithm must be ecdsa-with-SHA256"); err != nil {
 		return nil, err
 	}
-	if signerInfo[4].tag != derOctetStringTag {
+	if signerInfo[4].Tag != derOctetStringTag {
 		return nil, errors.New("attestation: expected OCTET STRING signature in SignerInfo")
 	}
 	content, err := decodeCDContent(eContent)
@@ -257,8 +241,8 @@ func parseDeclaration(b []byte) (*declaration, error) {
 	}
 	return &declaration{
 		content:            content,
-		signerSubjectKeyID: signerInfo[1].bytes,
-		signature:          signerInfo[4].bytes,
+		signerSubjectKeyID: signerInfo[1].Bytes,
+		signature:          signerInfo[4].Bytes,
 		signedData:         eContent,
 	}, nil
 }

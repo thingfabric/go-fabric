@@ -29,7 +29,7 @@ func TestDERLongLengthNeverWraps(t *testing.T) {
 	}
 	// A long form that fits still decodes.
 	n, err := derDecode([]byte{0x04, 0x85, 0, 0, 0, 0, 5, 1, 2, 3, 4, 5})
-	if err != nil || len(n.bytes) != 5 {
-		t.Fatalf("a five-byte length of 5: %v, %d bytes", err, len(n.bytes))
+	if err != nil || len(n.Bytes) != 5 {
+		t.Fatalf("a five-byte length of 5: %v, %d bytes", err, len(n.Bytes))
 	}
 }

@@ -70,7 +70,7 @@ func TestServeInvokeLargeMessageGateParity(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			s, reg, _, _ := handlerRig(t)
 			d := &factDispatcher{}
-			reg.Serve(interaction.ServerConfig{Dispatcher: d, Qualities: plainQualities{}})
+			serve(t, s, reg, interaction.ServerConfig{Dispatcher: d, Qualities: plainQualities{}})
 			s.push(t, 0x7301, im.OpcodeInvokeRequest, provideOffer(t))
 			m := expectOpcode(t, s, im.OpcodeInvokeResponse)
 			resp := decodeInvokeResponse(t, m.payload)
@@ -89,7 +89,7 @@ func TestServeInvokeLargeMessageGateParity(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			s, reg, _, _ := handlerRig(t)
 			d := &factDispatcher{}
-			reg.Serve(interaction.ServerConfig{Dispatcher: d, Qualities: plainQualities{}})
+			serve(t, s, reg, interaction.ServerConfig{Dispatcher: d, Qualities: plainQualities{}})
 			key := bytes.Repeat([]byte{0x44}, 16)
 			ch := &tcpChannel{closed: make(chan struct{})}
 			t.Cleanup(func() { close(ch.closed) })

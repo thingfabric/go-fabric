@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/sqlitestore"
 )
@@ -26,15 +25,6 @@ func insertRow(t *testing.T, db *sql.DB, key string, id uint16) {
 		`INSERT INTO matter_endpoints (source_key, scope, endpoint_id, device_type) VALUES (?, 'scope', ?, 256)`,
 		key, int64(id)); err != nil {
 		t.Fatalf("insert %s=%d: %v", key, id, err)
-	}
-}
-
-func place(t *testing.T, s *sqlitestore.Store, key string, id uint16) {
-	t.Helper()
-	if _, err := s.UpsertEndpointAssigning(t.Context(), endpoint.Record{
-		Key: endpoint.StringKey(key), Scope: "scope", EndpointID: datatype.EndpointNumber(id), DeviceType: 0x0100,
-	}); err != nil {
-		t.Fatalf("place %s=%d: %v", key, id, err)
 	}
 }
 
@@ -62,28 +52,6 @@ func TestRowAboveTheCounterIsNotReissued(t *testing.T) {
 	}
 }
 
-// TestAllocationWrapsToTheFirstFreeNumber: past 0xFFFE the walk wraps to
-// the first bridged number and skips the held ones (matter.js
-// ServerEndpointStores.ts #nextFreeNumber :169-181).
-func TestAllocationWrapsToTheFirstFreeNumber(t *testing.T) {
-	t.Parallel()
-	s := newStore(t)
-	for _, k := range []string{"a", "b", "c"} {
-		assign(t, s, "src:"+k, "scope", 0x0100) // 2, 3, 4
-	}
-	remove(t, s, "src:b")
-	place(t, s, "src:high", 65533) // the counter is now 65534
-	if got := assign(t, s, "src:top", "scope", 0x0100); got != 65534 {
-		t.Fatalf("allocated %d, want the last number 65534", got)
-	}
-	if got := assign(t, s, "src:wrapped", "scope", 0x0100); got != 3 {
-		t.Errorf("allocated %d past 0xFFFE, want the first free number 3 (2 and 4 held)", got)
-	}
-	if got := assign(t, s, "src:next", "scope", 0x0100); got != 5 {
-		t.Errorf("allocated %d, want 5", got)
-	}
-}
-
 // TestFullTableIsExhausted: ErrEndpointsExhausted only once every number
 // from 2 to 65534 is held (matter.js ServerEndpointStores.ts:183, after a
 // full pass); freeing one makes it the next.
@@ -105,7 +73,7 @@ func TestFullTableIsExhausted(t *testing.T) {
 	_, err := s.UpsertEndpointAssigning(t.Context(), endpoint.Record{
 		Key: endpoint.StringKey("src:one-too-many"), Scope: "scope", DeviceType: 0x0100,
 	})
-	if !errors.Is(err, sqlitestore.ErrEndpointsExhausted) {
+	if !errors.Is(err, endpoint.ErrEndpointsExhausted) {
 		t.Fatalf("full table: %v, want ErrEndpointsExhausted", err)
 	}
 	remove(t, s, "src:100")

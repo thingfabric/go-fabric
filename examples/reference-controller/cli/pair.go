@@ -9,7 +9,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"os"
 	"sort"
 	"strconv"
@@ -20,7 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller"
-	"thingfabric.dev/go-fabric/controller/ble"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
@@ -251,11 +249,11 @@ func cmdPair(e *env, args []string) error { //nolint:funlen // one flag per line
 		noSubscribe := false
 		opts := controller.PairOptions{
 			AutoSubscribe: &noSubscribe, OnAttestationFailure: s.policy, WiFi: wifi, Thread: thread,
-			Edit: func(o *commissioner.Options) { o.NodeID = nodeID },
+			NodeID: nodeID,
 		}
 		over := ""
 		if useBLE {
-			var central ble.Central
+			var central Central
 			var err error
 			if pf.set() {
 				if central, err = e.proxies(ctx, pf, e.log); err != nil {
@@ -264,9 +262,7 @@ func cmdPair(e *env, args []string) error { //nolint:funlen // one flag per line
 			} else if central, err = e.central(ctx, bleAdapter); err != nil {
 				return fmt.Errorf("ble adapter %s: %w", bleAdapter, err)
 			}
-			if c, ok := central.(io.Closer); ok {
-				defer func() { _ = c.Close() }()
-			}
+			defer func() { _ = central.Close() }()
 			opts.BLE, over = central, " over BLE"
 		}
 		n, err := s.ctl.Pair(ctx, pr.code, opts)
@@ -405,9 +401,9 @@ func cmdNodes(e *env, args []string) error {
 }
 
 func readNodeLabel(ctx context.Context, n *client.Node) (string, error) {
-	rep, err := n.Read(ctx, client.ReadRequest{ReadRequest: interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{
+	rep, err := n.Read(ctx, client.ReadRequest{Attributes: []im.ConcreteAttributePath{
 		{Endpoint: 0, Cluster: basicinfo.ClusterID, Attribute: basicinfo.AttrNodeLabel, HasEndpoint: true, HasCluster: true, HasAttribute: true},
-	}}})
+	}})
 	if err != nil {
 		return "", err
 	}
@@ -436,7 +432,7 @@ func cmdNode(e *env, args []string) error {
 		}
 		ctx, cancel := e.timeoutCtx()
 		defer cancel()
-		if _, err := n.Read(ctx, client.ReadRequest{ReadRequest: interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{{}}}, IncludeKnownVersions: true}); err != nil {
+		if _, err := n.Read(ctx, client.ReadRequest{Attributes: []im.ConcreteAttributePath{{}}, IncludeKnownVersions: true}); err != nil {
 			return fmt.Errorf("read: %w", err)
 		}
 		e.printf("node %d (0x%016X) %s conformance=%s\n", id, id, n.ID(), verdict(n))

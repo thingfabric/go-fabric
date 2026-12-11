@@ -110,7 +110,7 @@ func (n *Node) syncAutoSubscribeLocked(ctx context.Context, desire *bool) error 
 		// read (packages/node/src/behavior/system/network/
 		// NetworkClient.ts:147-150 at db91886c). The caller holds subSync,
 		// so no other sync runs meanwhile.
-		if _, err := n.read(ctx, ReadRequest{ReadRequest: ReadPaths{Attributes: req.Attributes, Events: req.Events, NoFabricFilter: req.NoFabricFilter}}, true); err != nil {
+		if _, err := n.read(ctx, ReadRequest{Attributes: req.Attributes, Events: req.Events, NoFabricFilter: req.NoFabricFilter}, true); err != nil {
 			return err
 		}
 		n.mu.Lock()
@@ -533,7 +533,7 @@ func (n *Node) adoptDefaultSubscription(s *Subscription, own **Subscription, own
 func (n *Node) bootstrapRead(ctx context.Context, req SubscribePaths, emitEvents bool) error {
 	sc := newScope(req.Attributes, req.NoFabricFilter)
 	n.mu.RLock()
-	r := ReadPaths{
+	r := ReadRequest{
 		Attributes: req.Attributes, Events: req.Events, NoFabricFilter: req.NoFabricFilter,
 		EventFilters:       []EventMinimumNumber{{EventMin: n.settings.nextEventMin()}},
 		DataVersionFilters: n.s.withKnownVersions(sc, nil, false),

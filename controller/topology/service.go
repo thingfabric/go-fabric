@@ -13,7 +13,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/clock"
 	generaldiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
@@ -112,7 +111,7 @@ func (m clientMember) image() (Image, bool) { return ImageOf(m.n) }
 // read re-reads paths fabric-filtered, every value whatever the cached
 // versions (IncludeKnownVersions): the report lands in the node's image.
 func (m clientMember) read(ctx context.Context, paths []client.AttributePath) error {
-	_, err := m.n.Read(ctx, client.ReadRequest{ReadRequest: interaction.ReadRequest{Attributes: paths}, IncludeKnownVersions: true})
+	_, err := m.n.Read(ctx, client.ReadRequest{Attributes: paths, IncludeKnownVersions: true})
 	return err
 }
 

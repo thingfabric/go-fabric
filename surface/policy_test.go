@@ -56,7 +56,7 @@ func TestEvaluateZeroPoliciesKeepsEverything(t *testing.T) {
 		t.Fatalf("%d decisions for %d candidates", len(ds), len(cands))
 	}
 	for _, d := range ds {
-		if d.Verdict != surface.Keep || d.Policy != "" || d.Reason != "" {
+		if d.Verdict != surface.Keep || d.Policy != "" || d.Reason.String() != "" {
 			t.Errorf("decision %+v, want a silent Keep", d)
 		}
 	}
@@ -85,7 +85,7 @@ func TestEvaluateRemoveAndMandatory(t *testing.T) {
 	for _, d := range ds {
 		switch {
 		case d.Kind == surface.KindFeature && d.ID == 0x1:
-			if d.Verdict != surface.Keep || !strings.HasPrefix(d.Reason, "kept: mandatory at pin (surfacetest.Remove ") || d.Policy != "surfacetest.Remove" {
+			if d.Verdict != surface.Keep || !strings.HasPrefix(d.Reason.String(), "kept: mandatory at pin (surfacetest.Remove ") || d.Policy != "surfacetest.Remove" {
 				t.Errorf("mandatory feature: %+v", d)
 			}
 		case d.Kind == surface.KindFeature && d.ID == 0x4, d.Kind == surface.KindCluster && d.ID == 0x0300:
@@ -133,23 +133,26 @@ func TestEvaluateRefuse(t *testing.T) {
 type badPolicy struct{}
 
 func (badPolicy) Name() string { return "bad" }
-func (badPolicy) Judge(surface.Element) (v surface.Verdict, reason string) {
-	return surface.Verdict(9), "?"
+func (badPolicy) Judge(surface.Element) (v surface.Verdict, reason surface.Reason) {
+	return surface.Verdict(9), surface.Reason{Code: surface.ReasonCustom, Detail: "?"}
 }
 
 type explainedKeep struct{}
 
 func (explainedKeep) Name() string { return "explained" }
-func (explainedKeep) Judge(surface.Element) (v surface.Verdict, reason string) {
-	return surface.Keep, "baseline"
+
+// Judge gives text without a code: [surface.Evaluate] makes it a custom
+// reason.
+func (explainedKeep) Judge(surface.Element) (v surface.Verdict, reason surface.Reason) {
+	return surface.Keep, surface.Reason{Detail: "baseline"}
 }
 
 // warnAll flags every element without removing it.
 type warnAll struct{}
 
 func (warnAll) Name() string { return "warn-all" }
-func (warnAll) Judge(surface.Element) (v surface.Verdict, reason string) {
-	return surface.Warn, "flagged"
+func (warnAll) Judge(surface.Element) (v surface.Verdict, reason surface.Reason) {
+	return surface.Warn, surface.Reason{Code: surface.ReasonCustom, Detail: "flagged"}
 }
 
 // A Warn keeps the element — mandatory or not — and is recorded on every
@@ -165,7 +168,7 @@ func TestEvaluateWarnKeepsAndRecords(t *testing.T) {
 		t.Fatalf("%d decisions for %d candidates", len(ds), len(cands))
 	}
 	for _, d := range ds {
-		if d.Verdict != surface.Warn || d.Policy != "warn-all" || d.Reason != "flagged" {
+		if d.Verdict != surface.Warn || d.Policy != "warn-all" || d.Reason.String() != "flagged" {
 			t.Fatalf("decision %+v", d)
 		}
 	}
@@ -186,7 +189,7 @@ func TestEvaluateRejectsBadChains(t *testing.T) {
 		t.Fatalf("an unknown verdict: %v", err)
 	}
 	_, ds, err := surface.Evaluate(candidates(), surface.Policies{Custom: []surface.Policy{explainedKeep{}}})
-	if err != nil || len(ds) != len(candidates()) || ds[0].Policy != "explained" || ds[0].Reason != "baseline" {
+	if err != nil || len(ds) != len(candidates()) || ds[0].Policy != "explained" || ds[0].Reason != (surface.Reason{Code: surface.ReasonCustom, Detail: "baseline"}) {
 		t.Fatalf("a Keep with a reason is its decision: %v %+v", err, ds)
 	}
 }
@@ -219,7 +222,7 @@ func TestReportJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(string(b), `{"assembled":false,"changed":[],"decisions":[{"cluster":"0x00000000","endpoint":"light","id":"0x0100","kind":"device-type","mandatory":true,"origin":"device-type","policy":"","reason":"","reference":"","verdict":"keep"}`) {
+	if !strings.HasPrefix(string(b), `{"assembled":false,"changed":[],"decisions":[{"cluster":"0x00000000","endpoint":"light","id":"0x0100","kind":"device-type","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"}`) {
 		t.Fatalf("report JSON: %s", b)
 	}
 	var back surface.Report
@@ -234,8 +237,8 @@ func TestReportJSON(t *testing.T) {
 		t.Fatalf("report JSON lacks the extensions: %s", b)
 	}
 	c := r.Clone()
-	c.Decisions[0].Reason = "changed"
-	if r.Decisions[0].Reason == "changed" {
+	c.Decisions[0].Reason = surface.Reason{Code: surface.ReasonCustom, Detail: "changed"}
+	if r.Decisions[0].Reason.Detail == "changed" {
 		t.Fatal("Report.Clone shares the decisions")
 	}
 	for _, bad := range []string{`{"policies":"zz"}`, `{"policies":"00"}`, `{"decisions":[{"kind":"nope"}]}`, `[`} {
@@ -269,5 +272,59 @@ func TestEnumNames(t *testing.T) {
 	root := surface.Element{Kind: surface.KindCluster, ID: 0x28}
 	if root.String() != "cluster 0x0028 on the root endpoint" {
 		t.Fatalf("root element: %s", root)
+	}
+}
+
+// claimer is a host policy that returns the reason it was built with.
+type claimer struct {
+	verdict surface.Verdict
+	reason  surface.Reason
+}
+
+func (claimer) Name() string { return "claimer" }
+func (c claimer) Judge(surface.Element) (v surface.Verdict, reason surface.Reason) {
+	return c.verdict, c.reason
+}
+
+// A host policy's reason other than ReasonCustom — a built-in code, a code
+// without a name, a Detail without a code, an Overruled beside its custom
+// code — is recorded as ReasonCustom with the reason's text, so a host
+// never claims a built-in code and the report always marshals; a Remove
+// of a mandatory element records the removing reason's code as Overruled.
+func TestEvaluateAdmitsHostReasons(t *testing.T) {
+	el := surface.Element{Endpoint: "light", Cluster: 6, Kind: surface.KindAttribute, ID: 0x4000, Provenance: surface.ProvenanceHostDeclared}
+	mandatory := el
+	mandatory.Mandatory = true
+	for _, tc := range []struct {
+		name string
+		el   surface.Element
+		pol  claimer
+		want surface.Reason
+	}{
+		{"built-in code", el, claimer{surface.Warn, surface.Reason{Code: surface.ReasonAbsentAtLevel, Detail: "1.4"}}, surface.Reason{Code: surface.ReasonCustom, Detail: "absent at level 1.4"}},
+		{"code without a name", el, claimer{surface.Warn, surface.Reason{Code: 200, Detail: "x"}}, surface.Reason{Code: surface.ReasonCustom, Detail: "200: x"}},
+		{"detail without a code", el, claimer{surface.Warn, surface.Reason{Detail: "x"}}, surface.Reason{Code: surface.ReasonCustom, Detail: "x"}},
+		{"custom with overruled", el, claimer{surface.Warn, surface.Reason{Code: surface.ReasonCustom, Detail: "x", Overruled: surface.ReasonWithheld}}, surface.Reason{Code: surface.ReasonCustom, Detail: "x"}},
+		{"mandatory-at-pin claimed", el, claimer{surface.Warn, surface.Reason{Code: surface.ReasonMandatoryAtPin, Overruled: surface.ReasonCustom, Detail: "x"}}, surface.Reason{Code: surface.ReasonCustom, Detail: "kept: mandatory at pin (x)"}},
+		{"mandatory removed", mandatory, claimer{surface.Remove, surface.Reason{Code: surface.ReasonCustom, Detail: "x"}}, surface.Reason{Code: surface.ReasonMandatoryAtPin, Overruled: surface.ReasonCustom, Detail: "x"}},
+		{"mandatory removed with a built-in code", mandatory, claimer{surface.Remove, surface.Reason{Code: surface.ReasonProfileRemove, Detail: "a: r (s)"}}, surface.Reason{Code: surface.ReasonMandatoryAtPin, Overruled: surface.ReasonCustom, Detail: "removed by profile a: r (s)"}},
+	} {
+		_, ds, err := surface.Evaluate([]surface.Element{tc.el}, surface.Policies{Custom: []surface.Policy{tc.pol}})
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		var got *surface.Decision
+		for i := range ds {
+			if ds[i].Policy == "claimer" {
+				got = &ds[i]
+			}
+		}
+		if got == nil || got.Reason != tc.want {
+			t.Errorf("%s: %+v, want reason %+v", tc.name, got, tc.want)
+			continue
+		}
+		if _, err := json.Marshal(surface.Report{Decisions: ds}); err != nil {
+			t.Errorf("%s: the report does not marshal: %v", tc.name, err)
+		}
 	}
 }

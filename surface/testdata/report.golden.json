@@ -1,0 +1,312 @@
+{
+  "assembled": false,
+  "changed": [
+    {
+      "after": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "at": "2026-12-10T12:00:00Z",
+      "before": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "changes": [
+        {
+          "after": {
+            "present": true,
+            "revisions": [
+              3,
+              2
+            ]
+          },
+          "before": {
+            "present": true,
+            "revisions": [
+              3
+            ]
+          },
+          "cluster": "0x00000000",
+          "endpoint": "light",
+          "id": "0x0100",
+          "kind": "device-type"
+        },
+        {
+          "after": {
+            "positions": [
+              0
+            ],
+            "present": true
+          },
+          "before": {
+            "positions": [
+              1
+            ],
+            "present": true
+          },
+          "cluster": "0x00000000",
+          "endpoint": "light",
+          "id": "0x0013",
+          "kind": "device-type"
+        },
+        {
+          "after": {
+            "present": false
+          },
+          "before": {
+            "present": true,
+            "revisions": [
+              6
+            ]
+          },
+          "cluster": "0x00000006",
+          "endpoint": "light",
+          "id": "0x00000006",
+          "kind": "cluster"
+        },
+        {
+          "after": {
+            "present": true
+          },
+          "before": {
+            "present": false
+          },
+          "cluster": "0x00000006",
+          "endpoint": "light",
+          "id": "0x00000002",
+          "kind": "feature"
+        },
+        {
+          "after": {
+            "present": true
+          },
+          "before": {
+            "present": false
+          },
+          "cluster": "0x00000006",
+          "endpoint": "light",
+          "id": "0x00004001",
+          "kind": "attribute"
+        },
+        {
+          "after": {
+            "present": false
+          },
+          "before": {
+            "list": "accepted",
+            "present": true
+          },
+          "cluster": "0x00000006",
+          "endpoint": "light",
+          "id": "0x00000002",
+          "kind": "command"
+        },
+        {
+          "after": {
+            "list": "generated",
+            "present": true
+          },
+          "before": {
+            "present": false
+          },
+          "cluster": "0x00000006",
+          "endpoint": "light",
+          "id": "0x00000005",
+          "kind": "command"
+        },
+        {
+          "after": {
+            "present": false
+          },
+          "before": {
+            "present": true
+          },
+          "cluster": "0x00000006",
+          "endpoint": "light",
+          "id": "0x00000001",
+          "kind": "event"
+        }
+      ],
+      "endpoint": "light"
+    }
+  ],
+  "decisions": [
+    {
+      "cluster": "0x00000000",
+      "endpoint": "light",
+      "id": "0x0100",
+      "kind": "device-type",
+      "mandatory": true,
+      "origin": "device-type",
+      "policy": "",
+      "reason": {},
+      "reference": "",
+      "verdict": "keep"
+    },
+    {
+      "cluster": "0x00000201",
+      "endpoint": "light",
+      "id": "0x00000080",
+      "kind": "feature",
+      "mandatory": false,
+      "origin": "host-declared",
+      "policy": "reference",
+      "reason": {
+        "code": "extension-not-enabled",
+        "detail": "BD-X"
+      },
+      "reference": "BD-X",
+      "verdict": "refuse"
+    },
+    {
+      "cluster": "0x00000006",
+      "endpoint": "light",
+      "id": "0x00000001",
+      "kind": "feature",
+      "mandatory": false,
+      "origin": "host-declared",
+      "policy": "level",
+      "reason": {
+        "code": "absent-at-level",
+        "detail": "1.4.2"
+      },
+      "reference": "",
+      "verdict": "remove"
+    },
+    {
+      "cluster": "0x00000000",
+      "endpoint": "light",
+      "id": "0x0100",
+      "kind": "device-type",
+      "mandatory": true,
+      "origin": "device-type",
+      "policy": "level",
+      "reason": {
+        "code": "withheld",
+        "detail": "1.4.2"
+      },
+      "reference": "",
+      "verdict": "keep"
+    },
+    {
+      "cluster": "0x00000006",
+      "endpoint": "light",
+      "id": "0x00000001",
+      "kind": "feature",
+      "mandatory": false,
+      "origin": "host-declared",
+      "policy": "level",
+      "reason": {
+        "code": "feature-set-invalid"
+      },
+      "reference": "",
+      "verdict": "keep"
+    },
+    {
+      "cluster": "0x00000006",
+      "endpoint": "light",
+      "id": "0x00004000",
+      "kind": "attribute",
+      "mandatory": false,
+      "origin": "host-declared",
+      "policy": "level",
+      "reason": {
+        "code": "surface-change-signal"
+      },
+      "reference": "",
+      "verdict": "keep"
+    },
+    {
+      "cluster": "0x00000006",
+      "endpoint": "light",
+      "id": "0x00004000",
+      "kind": "attribute",
+      "mandatory": false,
+      "origin": "host-declared",
+      "policy": "level",
+      "reason": {
+        "code": "server-internal"
+      },
+      "reference": "",
+      "verdict": "keep"
+    },
+    {
+      "cluster": "0x00000006",
+      "endpoint": "light",
+      "id": "0x00004000",
+      "kind": "attribute",
+      "mandatory": false,
+      "origin": "host-declared",
+      "policy": "profile:a",
+      "reason": {
+        "code": "profile-remove",
+        "detail": "a: r1 (s1)"
+      },
+      "reference": "",
+      "verdict": "remove"
+    },
+    {
+      "cluster": "0x00000006",
+      "endpoint": "light",
+      "id": "0x00004000",
+      "kind": "attribute",
+      "mandatory": false,
+      "origin": "host-declared",
+      "policy": "profile:b",
+      "reason": {
+        "code": "profile-warn",
+        "detail": "warning (Reported) profile b: r2 (s2)"
+      },
+      "reference": "",
+      "verdict": "warn"
+    },
+    {
+      "cluster": "0x00000000",
+      "endpoint": "light",
+      "id": "0x0100",
+      "kind": "device-type",
+      "mandatory": true,
+      "origin": "device-type",
+      "policy": "level",
+      "reason": {
+        "code": "mandatory-at-pin",
+        "detail": "1.4.2",
+        "overruled": "absent-at-level"
+      },
+      "reference": "",
+      "verdict": "keep"
+    },
+    {
+      "cluster": "0x00000006",
+      "endpoint": "light",
+      "id": "0x00004000",
+      "kind": "attribute",
+      "mandatory": false,
+      "origin": "host-declared",
+      "policy": "host",
+      "reason": {
+        "code": "custom",
+        "detail": "flagged"
+      },
+      "reference": "",
+      "verdict": "warn"
+    }
+  ],
+  "effective": {
+    "endpoints": [],
+    "root": {
+      "clusters": [],
+      "deviceTypes": [],
+      "key": ""
+    }
+  },
+  "extensions": [],
+  "level": "1.4.2",
+  "level_origin": {
+    "kind": "profile",
+    "profiles": [
+      "a",
+      "b"
+    ]
+  },
+  "policies": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "profiles": [
+    "a",
+    "b"
+  ],
+  "withheld": []
+}

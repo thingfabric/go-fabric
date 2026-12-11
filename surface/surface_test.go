@@ -125,25 +125,36 @@ func TestDiff(t *testing.T) {
 	b.Endpoints = append(b.Endpoints[:1], surface.Endpoint{Key: "plug", DeviceTypes: []surface.DeviceTypeRef{{ID: 0x010A, Revision: 4}}})
 	b.Root.Clusters = nil
 	got := surface.Diff(a, b)
+	rv := func(r uint16) surface.State { return surface.State{Present: true, Revisions: []uint16{r}} }
+	on := surface.State{Present: true}
+	acc := surface.State{Present: true, List: surface.ListAccepted}
+	gen := surface.State{Present: true, List: surface.ListGenerated}
 	want := []surface.Change{
-		{Endpoint: "", Cluster: 0x001D, Kind: surface.KindCluster, ID: 0x001D, Before: "revision 3"},
-		{Endpoint: "aggregator", Kind: surface.KindDeviceType, ID: 0x000E, Before: "revision 2"},
-		{Endpoint: "light", Kind: surface.KindDeviceType, ID: 0x0100, Before: "revision 3", After: "revision 4"},
-		{Endpoint: "light", Cluster: 6, Kind: surface.KindCluster, ID: 6, Before: "revision 6", After: "revision 7"},
-		{Endpoint: "light", Cluster: 6, Kind: surface.KindFeature, ID: 0x1, Before: "set"},
-		{Endpoint: "light", Cluster: 6, Kind: surface.KindFeature, ID: 0x2, After: "set"},
-		{Endpoint: "light", Cluster: 6, Kind: surface.KindAttribute, ID: 0x4000, Before: "served"},
-		{Endpoint: "light", Cluster: 6, Kind: surface.KindAttribute, ID: 0x4001, After: "served"},
-		{Endpoint: "light", Cluster: 6, Kind: surface.KindCommand, ID: 2, Before: "accepted"},
-		{Endpoint: "light", Cluster: 6, Kind: surface.KindCommand, ID: 5, After: "generated"},
-		{Endpoint: "light", Cluster: 6, Kind: surface.KindEvent, ID: 1, After: "served"},
-		{Endpoint: "light", Cluster: 8, Kind: surface.KindCluster, ID: 8, After: "revision 5"},
-		{Endpoint: "plug", Kind: surface.KindDeviceType, ID: 0x010A, After: "revision 4"},
+		{Endpoint: "", Cluster: 0x001D, Kind: surface.KindCluster, ID: 0x001D, Before: rv(3)},
+		{Endpoint: "aggregator", Kind: surface.KindDeviceType, ID: 0x000E, Before: rv(2)},
+		{Endpoint: "light", Kind: surface.KindDeviceType, ID: 0x0100, Before: rv(3), After: rv(4)},
+		{Endpoint: "light", Cluster: 6, Kind: surface.KindCluster, ID: 6, Before: rv(6), After: rv(7)},
+		{Endpoint: "light", Cluster: 6, Kind: surface.KindFeature, ID: 0x1, Before: on},
+		{Endpoint: "light", Cluster: 6, Kind: surface.KindFeature, ID: 0x2, After: on},
+		{Endpoint: "light", Cluster: 6, Kind: surface.KindAttribute, ID: 0x4000, Before: on},
+		{Endpoint: "light", Cluster: 6, Kind: surface.KindAttribute, ID: 0x4001, After: on},
+		{Endpoint: "light", Cluster: 6, Kind: surface.KindCommand, ID: 2, Before: acc},
+		{Endpoint: "light", Cluster: 6, Kind: surface.KindCommand, ID: 5, After: gen},
+		{Endpoint: "light", Cluster: 6, Kind: surface.KindEvent, ID: 1, After: on},
+		{Endpoint: "light", Cluster: 8, Kind: surface.KindCluster, ID: 8, After: rv(5)},
+		{Endpoint: "plug", Kind: surface.KindDeviceType, ID: 0x010A, After: rv(4)},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("Diff:\n got %v\nwant %v", got, want)
 	}
 	if s := want[4].String(); !strings.Contains(s, `feature 0x1 of cluster 0x0006 on endpoint "light"`) || !strings.Contains(s, `"set" → ""`) {
 		t.Errorf("Change.String = %s", s)
+	}
+	// Each side's text, as [surface.Change.String] and the report's JSON
+	// show it.
+	for i, text := range map[int]string{0: `"revision 3" → ""`, 2: `"revision 3" → "revision 4"`, 6: `"served" → ""`, 8: `"accepted" → ""`, 9: `"" → "generated"`} {
+		if s := want[i].String(); !strings.HasSuffix(s, text) {
+			t.Errorf("Change.String = %s, want the sides %s", s, text)
+		}
 	}
 }

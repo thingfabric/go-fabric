@@ -177,9 +177,11 @@ func dumpSurface(ctx context.Context, f flags, logger *slog.Logger, passcode uin
 	return err
 }
 
-// formatSurface lays the canonical JSON out for a review diff: an object
-// or array whose members hold no object or array is written on one line,
-// compact; every other one member per line, indented by two spaces. The
+// formatSurface lays the canonical JSON out for a review diff: an array of
+// scalars and an object whose members are scalars, arrays of scalars or
+// objects of those (a decision with its reason, a change with its sides)
+// is written on one line, compact; every other one member per line,
+// indented by two spaces. The
 // key order is the canonical one (sorted) and json.Compact of the result
 // is the canonical encoding again.
 func formatSurface(compact []byte) ([]byte, error) {
@@ -247,8 +249,12 @@ func formatValue(buf *bytes.Buffer, raw json.RawMessage, indent string) error {
 }
 
 // flat reports whether raw is a scalar, an array of scalars, or an object
-// whose members are scalars and arrays of scalars: one line.
-func flat(raw json.RawMessage) bool {
+// whose members are scalars, arrays of scalars and objects of those: one
+// line.
+func flat(raw json.RawMessage) bool { return flatAt(raw, 1) }
+
+// flatAt is flat with depth levels of objects nested in an object.
+func flatAt(raw json.RawMessage, depth int) bool {
 	if len(raw) == 0 || (raw[0] != '{' && raw[0] != '[') {
 		return true
 	}
@@ -270,10 +276,10 @@ func flat(raw json.RawMessage) bool {
 	}
 	for _, v := range members {
 		t := bytes.TrimSpace(v)
-		if len(t) > 0 && t[0] == '{' {
+		if len(t) > 0 && t[0] == '{' && (depth == 0 || !flatAt(t, depth-1)) {
 			return false
 		}
-		if len(t) > 0 && t[0] == '[' && !flat(t) {
+		if len(t) > 0 && t[0] == '[' && !flatAt(t, 0) {
 			return false
 		}
 	}

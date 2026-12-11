@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/exchange"
-	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
@@ -52,10 +51,7 @@ func TestCertificateUpdateForceCloseCauseIsErrFabricChanged(t *testing.T) {
 				return !same(d.From, dev)
 			})
 			go func() {
-				_, err := p.node.Read(context.WithoutCancel(ctx), client.ReadRequest{
-					ReadRequest:          interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{{Endpoint: 0, HasEndpoint: true}}},
-					IncludeKnownVersions: true,
-				})
+				_, err := p.node.Read(context.WithoutCancel(ctx), client.ReadRequest{Attributes: []im.ConcreteAttributePath{{Endpoint: 0, HasEndpoint: true}}, IncludeKnownVersions: true})
 				readErr <- err
 			}()
 			<-sent

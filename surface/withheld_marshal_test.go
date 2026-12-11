@@ -25,12 +25,12 @@ func TestWithheldSynthesisedClusterMarshals(t *testing.T) {
 	levels := schema.Levels()
 	found := 0
 	for _, l := range levels[:len(levels)-1] {
-		for cid := range uint32(0x0600) {
-			if !schema.ClusterLevels(datatype.ClusterID(cid)).Has(l) {
+		for cid := range datatype.ClusterID(0x0600) {
+			if !schema.ClusterLevels(cid).Has(l) {
 				continue
 			}
-			for _, f := range schema.ClusterFeatures(datatype.ClusterID(cid)) {
-				if schema.ClusterFeatureLevels(datatype.ClusterID(cid), f.Bit).Has(l) {
+			for _, f := range schema.ClusterFeatures(cid) {
+				if schema.ClusterFeatureLevels(cid, f.Bit).Has(l) {
 					continue
 				}
 				el := surface.Element{Endpoint: "ep", Cluster: cid, Kind: surface.KindFeature, ID: uint32(1) << f.Bit, Provenance: surface.ProvenanceHostDeclared}

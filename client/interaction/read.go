@@ -14,8 +14,10 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// ReadRequest is a read — matter.js Read() (action/request/Read.ts:28-91)
-// with numeric paths.
+// ReadRequest is a read — matter.js ClientRead
+// (packages/protocol/src/action/client/ClientRead.ts:10-16 at db91886c):
+// a Read as Read() formulates it (action/request/Read.ts:28-91), with
+// numeric paths, the ClientRequest and includeKnownVersions.
 type ReadRequest struct {
 	// Attributes are the attribute paths, wildcards allowed.
 	Attributes []im.ConcreteAttributePath
@@ -31,6 +33,16 @@ type ReadRequest struct {
 	// NoFabricFilter reads fabric-scoped lists unfiltered; a read is
 	// fabric-filtered by default (fabricFilter = true, Read.ts:40).
 	NoFabricFilter bool
+	// IncludeKnownVersions skips the injection of the data versions the
+	// client knows, so the peer also sends the clusters it would have
+	// left out (ClientRead.ts:11-15). Only a read through a node honours
+	// it — matter.js ClientNodeInteraction.read
+	// (packages/node/src/node/client/ClientNodeInteraction.ts:92-94),
+	// here controller/client's Node.Read. [Interaction.Read] keeps no
+	// versions and sends DataVersionFilters as given, as matter.js's
+	// ClientInteraction.read does not read the field
+	// (ClientInteraction.ts:332).
+	IncludeKnownVersions bool
 	// ClientRequest names the read exchange's network profile and margin.
 	ClientRequest
 }

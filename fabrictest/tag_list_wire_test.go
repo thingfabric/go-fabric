@@ -7,7 +7,6 @@ import (
 	"context"
 	"testing"
 
-	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
@@ -52,7 +51,7 @@ func TestTagListOverTheWire(t *testing.T) {
 	// PartsList names it.
 	ctx := testContext(t)
 	err = site.Run(ctx, func(ctx context.Context) error {
-		_, err := n.Read(ctx, client.ReadRequest{ReadRequest: interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{{}}}})
+		_, err := n.Read(ctx, client.ReadRequest{Attributes: []im.ConcreteAttributePath{{}}})
 		return err
 	})
 	if err != nil {

@@ -496,6 +496,19 @@ func TestSameName(t *testing.T) {
 	if sameName([]byte{0x30, 0x81}, []byte{0x30, 0x00}) || sameNameHex("zz", "00") || sameNameHex("0", "0") {
 		t.Fatal("malformed names match")
 	}
+	// A BIT STRING attribute value compares by its content as DerCodec's
+	// DerNode holds it (_bytes), without the unused-bits octet (see content
+	// in crl.go): unused bits 0 and 1 over the same bits are the same name,
+	// different bits are not (review C, C-S3 F1).
+	bits := func(padding byte, b ...byte) []byte {
+		return enc(asn1.TagBitString, string(append([]byte{padding}, b...)))
+	}
+	if !sameName(bits(0, 0xab), bits(1, 0xab)) {
+		t.Fatal("BIT STRING attribute: the unused-bits octet decides the name")
+	}
+	if sameName(bits(0, 0xab), bits(0, 0xac)) {
+		t.Fatal("BIT STRING attribute: different bits match")
+	}
 	if !strings.HasPrefix(idText(nil), "undefined") || idText(new(datatype.VendorID(5))) != "5" {
 		t.Fatal("idText")
 	}

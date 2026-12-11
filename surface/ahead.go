@@ -5,7 +5,6 @@ package surface
 
 import (
 	"errors"
-	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -110,11 +109,11 @@ type referencePolicy struct{ enabled Extensions }
 
 func (referencePolicy) Name() string { return referencePolicyName }
 
-func (p referencePolicy) Judge(el Element) (v Verdict, reason string) {
+func (p referencePolicy) Judge(el Element) (v Verdict, reason Reason) {
 	if el.Reference.Ahead == "" || p.enabled.Has(el.Reference.Ahead) {
-		return Keep, ""
+		return Keep, Reason{}
 	}
-	return Refuse, fmt.Sprintf("ahead-of-matter.js row %s is not enabled (surface.Policies.Extensions)", el.Reference.Ahead)
+	return Refuse, Reason{Code: ReasonExtensionNotEnabled, Detail: el.Reference.Ahead}
 }
 
 // aheadText is the part of a [RefusedError]'s text that names the

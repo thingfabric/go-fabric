@@ -112,7 +112,7 @@ type Snapshot struct {
 	skipped   int
 	// vendors are the vendor list's records over the static vendors
 	// ([Snapshot.Vendors]).
-	vendors map[datatype.VendorID]Vendor
+	vendors map[datatype.VendorID]dcl.VendorInfo
 	// seed is the vendor list as the file states it ([Snapshot.VendorSeed]).
 	seed *dcl.VendorSeed
 }

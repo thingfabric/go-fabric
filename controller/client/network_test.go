@@ -337,6 +337,8 @@ func TestIncludeKnownVersions(t *testing.T) {
 		ctx := context.Background()
 		sn := newScriptedNode(t, client.NodeConfig{ID: "peer1"})
 		wildcard := interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{{}}}
+		all := wildcard
+		all.IncludeKnownVersions = true
 		read := func(req client.ReadRequest) im.ReadRequest {
 			t.Helper()
 			done := make(chan error, 1)
@@ -352,24 +354,24 @@ func TestIncludeKnownVersions(t *testing.T) {
 			}
 			return rr
 		}
-		if rr := read(client.ReadRequest{ReadRequest: wildcard}); len(rr.DataVersionFilters) != 0 {
+		if rr := read(wildcard); len(rr.DataVersionFilters) != 0 {
 			t.Fatal("filters on an empty image")
 		}
-		if rr := read(client.ReadRequest{ReadRequest: wildcard}); !hasFilter(rr.DataVersionFilters, 1, onoff.ClusterID, 5) {
+		if rr := read(wildcard); !hasFilter(rr.DataVersionFilters, 1, onoff.ClusterID, 5) {
 			t.Fatalf("no filters %+v", rr.DataVersionFilters)
 		}
-		if rr := read(client.ReadRequest{ReadRequest: wildcard, IncludeKnownVersions: true}); len(rr.DataVersionFilters) != 0 {
+		if rr := read(all); len(rr.DataVersionFilters) != 0 {
 			t.Fatal("IncludeKnownVersions sent filters")
 		}
 		unfiltered := wildcard
 		unfiltered.NoFabricFilter = true
-		if rr := read(client.ReadRequest{ReadRequest: unfiltered}); len(rr.DataVersionFilters) != 0 {
+		if rr := read(unfiltered); len(rr.DataVersionFilters) != 0 {
 			t.Fatal("an unfiltered read sent filters")
 		}
 		// Errors pass through.
 		ctxDone, cancel := context.WithCancel(ctx)
 		cancel()
-		if _, err := sn.node.Read(ctxDone, client.ReadRequest{ReadRequest: wildcard}); err == nil {
+		if _, err := sn.node.Read(ctxDone, wildcard); err == nil {
 			t.Fatal("a cancelled read succeeded")
 		}
 	})

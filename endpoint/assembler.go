@@ -554,17 +554,11 @@ func (a *Assembler) assignOrReuseID(ctx context.Context, scope string, sourceKey
 	// A Store's number is held to [Record]'s range: 0 and 1 would put a
 	// second root or Aggregator into the topology, 65535 is reserved
 	// (R2-P6-store-0448).
-	if id < recordIDMin || id > recordIDMax {
-		return 0, fmt.Errorf("endpoint: store answered endpoint id %d for %q, outside [%d, %d]", id, sourceKey.String(), recordIDMin, recordIDMax)
+	if id < FirstBridgedEndpoint || id > LastBridgedEndpoint {
+		return 0, fmt.Errorf("endpoint: store answered endpoint id %d for %q, outside [%d, %d]", id, sourceKey.String(), FirstBridgedEndpoint, LastBridgedEndpoint)
 	}
 	return id, nil
 }
-
-// recordIDMin and recordIDMax bound a stored [Record.EndpointID].
-const (
-	recordIDMin datatype.EndpointNumber = 2
-	recordIDMax datatype.EndpointNumber = 65534
-)
 
 // lookupOrAssignID is [Assembler.assignOrReuseID] before the range check.
 func (a *Assembler) lookupOrAssignID(ctx context.Context, scope string, sourceKey SourceKey, deviceType datatype.DeviceTypeID) (datatype.EndpointNumber, error) {

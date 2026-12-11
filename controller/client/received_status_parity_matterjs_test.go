@@ -39,7 +39,7 @@ func TestReceivedStatusParity(t *testing.T) {
 		var rep *interaction.Report
 		cp.run(t, func(ctx context.Context) error {
 			var err error
-			rep, err = cp.node.Read(ctx, client.ReadRequest{ReadRequest: interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{cp.lightPath(onoffdef.ClusterID, onoffdef.AttrOnOff)}}})
+			rep, err = cp.node.Read(ctx, client.ReadRequest{Attributes: []im.ConcreteAttributePath{cp.lightPath(onoffdef.ClusterID, onoffdef.AttrOnOff)}})
 			return err
 		})
 		if len(rep.Statuses) == 0 {

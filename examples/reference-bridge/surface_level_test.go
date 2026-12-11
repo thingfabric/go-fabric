@@ -43,11 +43,17 @@ func levelDump(t *testing.T, level string) surface.Report {
 	return rep
 }
 
-// levelKept are the reasons a level keeps an element it does not know.
-func levelKept(reason string) bool {
-	return strings.HasPrefix(reason, "kept: mandatory at pin (absent at level ") ||
-		reason == surface.ReasonFeatureSetInvalid || reason == surface.ReasonSurfaceChangeSignal ||
-		reason == surface.ReasonServerInternal
+// levelKept are the reasons the level policy keeps an element it does not
+// know: the level policy only removes as absent at the level, so a
+// mandatory element it removed is kept as mandatory at the pin.
+func levelKept(reason surface.Reason) bool {
+	switch reason.Code {
+	case surface.ReasonMandatoryAtPin, surface.ReasonFeatureSetInvalid,
+		surface.ReasonSurfaceChangeSignal, surface.ReasonServerInternal:
+		return true
+	default:
+		return false
+	}
 }
 
 type elementKey struct {
@@ -100,13 +106,13 @@ func TestDaemonAtEveryLevel(t *testing.T) {
 		kept := map[elementKey]bool{}
 		for _, d := range rep.Decisions {
 			if d.Policy == "level" && d.Verdict == surface.Keep && levelKept(d.Reason) {
-				kept[elementKey{d.Endpoint, datatype.ClusterID(d.Cluster), d.Kind, d.ID}] = true
+				kept[elementKey{d.Endpoint, d.Cluster, d.Kind, d.ID}] = true
 			}
 		}
 		eps := append([]surface.Endpoint{rep.Effective.Root}, rep.Effective.Endpoints...)
 		for _, ep := range eps {
 			for _, k := range servedElements(ep) {
-				el := surface.Element{Endpoint: k.endpoint, Cluster: uint32(k.cluster), Kind: k.kind, ID: k.id}
+				el := surface.Element{Endpoint: k.endpoint, Cluster: k.cluster, Kind: k.kind, ID: k.id}
 				levels := surface.ElementLevels(el)
 				if levels == 0 || levels.Has(l) || kept[k] {
 					continue
@@ -155,9 +161,9 @@ func TestSpecLevelsDocIsCurrent(t *testing.T) {
 	for _, f := range files[:len(files)-1] {
 		rep := levelDump(t, f.Matter.Revision)
 		for _, d := range rep.Decisions {
-			if d.Policy == "level" && d.Verdict == surface.Keep && d.Reason == surface.ReasonServerInternal {
+			if d.Policy == "level" && d.Verdict == surface.Keep && d.Reason.Code == surface.ReasonServerInternal {
 				internal[f.Matter.Revision] = append(internal[f.Matter.Revision], leveltable.Internal{
-					Endpoint: d.Endpoint, Cluster: d.Cluster, Kind: d.Kind.String(), ID: d.ID,
+					Endpoint: d.Endpoint, Cluster: uint32(d.Cluster), Kind: d.Kind.String(), ID: d.ID,
 				})
 			}
 		}

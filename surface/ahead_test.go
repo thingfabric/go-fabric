@@ -48,7 +48,7 @@ func TestReferencePolicyRefusesWhatIsNotEnabled(t *testing.T) {
 	}
 	for _, d := range re.Decisions {
 		if d.Policy != "reference" || d.Verdict != surface.Refuse ||
-			d.Reason != "ahead-of-matter.js row "+d.Reference.Ahead+" is not enabled (surface.Policies.Extensions)" {
+			d.Reason.String() != "ahead-of-matter.js row "+d.Reference.Ahead+" is not enabled (surface.Policies.Extensions)" {
 			t.Errorf("decision %+v", d)
 		}
 	}

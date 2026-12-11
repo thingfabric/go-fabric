@@ -83,7 +83,7 @@ func TestStringBoundsCountBytes(t *testing.T) {
 		}
 	}
 	if _, err := cmdErrStart(t, func(r *StartRequest) {
-		r.ICETransportPolicy = overBytes(iceServerLimits.maxTransportPolicyLength)
+		r.ICETransportPolicy = ICETransportPolicy(overBytes(iceServerLimits.maxTransportPolicyLength))
 	}); !errors.Is(err, ErrInvalidArgument) {
 		t.Errorf("typed ICETransportPolicy: %v, want ErrInvalidArgument", err)
 	}

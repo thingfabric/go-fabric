@@ -27,14 +27,14 @@ func TestVendors(t *testing.T) {
 		t.Fatalf("%d vendors embedded", len(vs))
 	}
 	for i := 1; i < len(vs); i++ {
-		if vs[i-1].ID >= vs[i].ID {
-			t.Fatalf("vendors out of order at %d: %d, %d", i, vs[i-1].ID, vs[i].ID)
+		if vs[i-1].VendorID >= vs[i].VendorID {
+			t.Fatalf("vendors out of order at %d: %d, %d", i, vs[i-1].VendorID, vs[i].VendorID)
 		}
 	}
-	if v, ok := s.Vendor(0xFFF1); !ok || v.Name != "Test Vendor" {
+	if v, ok := s.Vendor(0xFFF1); !ok || v.VendorName != "Test Vendor" {
 		t.Fatalf("0xFFF1: %+v (%v)", v, ok)
 	}
-	if v, ok := s.Vendor(1); !ok || v.Name == "" {
+	if v, ok := s.Vendor(1); !ok || v.VendorName == "" {
 		t.Fatalf("vendor 1: %+v (%v)", v, ok)
 	}
 	broken := fstest.MapFS{snapshot.VendorsFile: {Data: []byte(`{"expectedCount":2,"entries":[

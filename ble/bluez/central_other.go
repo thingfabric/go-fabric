@@ -13,4 +13,21 @@ import (
 
 // NewCentral returns [ErrUnsupported]: BlueZ is Linux's (ADR 0024
 // decision 6 keeps macOS and Windows out while they need cgo).
-func NewCentral(context.Context, string) (ble.Central, error) { return nil, ErrUnsupported }
+func NewCentral(context.Context, string) (*Central, error) { return nil, ErrUnsupported }
+
+// central is the central's body off Linux: there is none to construct, so
+// every method that can fail answers [ErrUnsupported]. It exists so
+// [Central] has its method set on every platform.
+type central struct{}
+
+func (*central) SetDiscoveryCallback(func(ble.Peripheral, []byte)) {}
+
+func (*central) StartScanning(context.Context) error { return ErrUnsupported }
+
+func (*central) StopScanning(context.Context) error { return ErrUnsupported }
+
+func (*central) Connect(context.Context, ble.Peripheral) (ble.Connection, error) {
+	return nil, ErrUnsupported
+}
+
+func (*central) Close() error { return nil }

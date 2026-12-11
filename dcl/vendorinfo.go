@@ -19,7 +19,7 @@ import (
 // VendorInfo is one vendor — matter.js VendorInfo
 // (packages/protocol/src/dcl/DclVendorInfoService.ts:41-48 at db021da0):
 // the ledger's vendor record normalised, an unset preferred name or
-// landing page "" (#normalizeDclVendor, :390-401).
+// landing page "" (#normalizeDclVendor, :391-403).
 type VendorInfo struct {
 	VendorID             datatype.VendorID `json:"vendorId"`
 	VendorName           string            `json:"vendorName"`
@@ -67,9 +67,15 @@ type VendorSeed struct {
 	Vendors       []VendorInfo
 }
 
-// staticVendors are the vendors known without the ledger — STATIC_VENDORS
-// (DclVendorInfoService.ts:136-158): the specification's test vendor ids
-// 0xFFF1–0xFFF4 and Nabu Casa.
+// StaticVendors are the vendors known without the ledger (staticVendors),
+// the one list the service's vendor list and controller/dcl/snapshot's
+// read (review C #87); each call returns a new slice.
+func StaticVendors() []VendorInfo { return staticVendors() }
+
+// staticVendors are the vendors known without the ledger — matter.js
+// STATIC_VENDORS (DclVendorInfoService.ts:138-159 at db91886c): the
+// specification's test vendor ids 0xFFF1–0xFFF4 and Nabu Casa. A ledger
+// record of the same id takes precedence.
 func staticVendors() []VendorInfo {
 	out := make([]VendorInfo, 0, 5)
 	for _, id := range []datatype.VendorID{0xFFF1, 0xFFF2, 0xFFF3, 0xFFF4} {

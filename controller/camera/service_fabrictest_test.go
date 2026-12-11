@@ -6,6 +6,7 @@ package camera_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"runtime"
 	"strings"
 	"sync"
@@ -128,7 +129,7 @@ func TestServiceOnTheFabric(t *testing.T) {
 	var first *camera.Session
 	run(func(ctx context.Context) (err error) {
 		offer := acceptanceOffer
-		first, err = svc.StartStream(ctx, camera.StartRequest{Node: n, Endpoint: ep, Usage: csdef.StreamUsageLiveView, Offer: &offer, Owner: "host", Key: "first"})
+		first, err = svc.StartStream(ctx, camera.StartRequest{Node: n, Endpoint: ep, Usage: csdef.StreamUsageLiveView, Offer: &offer, SessionRef: camera.SessionRef{Owner: camera.OwnerOf("host"), Key: "first"}})
 		return err
 	})
 	if first.Mode != camera.ModeProvideOffer || len(first.Streams) != 1 || first.Streams[0].Kind != camera.StreamVideo {
@@ -168,7 +169,7 @@ func TestServiceOnTheFabric(t *testing.T) {
 	var second *camera.Session
 	run(func(ctx context.Context) (err error) {
 		offer := acceptanceOffer
-		second, err = svc.StartStream(ctx, camera.StartRequest{Node: n, Endpoint: ep, Usage: csdef.StreamUsageLiveView, Offer: &offer, Owner: "host"})
+		second, err = svc.StartStream(ctx, camera.StartRequest{Node: n, Endpoint: ep, Usage: csdef.StreamUsageLiveView, Offer: &offer, SessionRef: camera.SessionRef{Owner: camera.OwnerOf("host")}})
 		return err
 	})
 	if v := second.Streams[0]; v.ID != video.ID || v.Provenance == camera.ProvenanceAllocated {
@@ -210,7 +211,7 @@ func TestServiceOnTheFabric(t *testing.T) {
 	// A codec the camera lacks.
 	run(func(ctx context.Context) error {
 		offer := acceptanceOffer
-		_, err := svc.StartStream(ctx, camera.StartRequest{Node: n, Endpoint: ep, Usage: csdef.StreamUsageLiveView, Offer: &offer, Video: &camera.VideoBounds{Codecs: []string{"AV1"}}})
+		_, err := svc.StartStream(ctx, camera.StartRequest{Node: n, Endpoint: ep, Usage: csdef.StreamUsageLiveView, Offer: &offer, Video: camera.DemandVideo(camera.VideoBounds{Codecs: []csdef.VideoCodecEnum{csdef.VideoCodecAv1}})})
 		var inc *camera.IncompatibleError
 		if !errors.As(err, &inc) || inc.Reason != camera.ReasonCodec {
 			return errors.New("want IncompatibleError codec, got " + errString(err))
@@ -255,25 +256,33 @@ func TestServiceOnTheFabric(t *testing.T) {
 			return errors.New("snapshot")
 		}
 		offer := acceptanceOffer
-		keyed, err := svc.StartStream(ctx, camera.StartRequest{Node: n, Endpoint: ep, Usage: csdef.StreamUsageLiveView, Offer: &offer, Owner: "host", Key: "keyed"})
+		keyed, err := svc.StartStream(ctx, camera.StartRequest{Node: n, Endpoint: ep, Usage: csdef.StreamUsageLiveView, Offer: &offer, SessionRef: camera.SessionRef{Owner: camera.OwnerOf("host"), Key: "keyed"}})
 		if err != nil {
 			return err
 		}
-		if ended, err := svc.StopByKey(ctx, n, ep, "host", "keyed"); err != nil || !ended || !endedWith(port, keyed.ID, 2) {
+		if ended, err := svc.StopByKey(ctx, n, ep, camera.SessionRef{Owner: camera.OwnerOf("host"), Key: "keyed"}); err != nil || !ended || !endedWith(port, keyed.ID, 2) {
 			return errors.New("StopByKey")
 		}
 		byID, err := svc.StartStream(ctx, camera.StartRequest{Node: n, Endpoint: ep, Usage: csdef.StreamUsageLiveView, Offer: &offer})
 		if err != nil {
 			return err
 		}
-		if ended, err := svc.StopSession(ctx, n, ep, byID.ID, "other"); err != nil || !ended {
+		if ended, err := svc.StopSession(ctx, n, ep, byID.ID, camera.OwnerOf("other")); err != nil || !ended {
 			return errors.New("StopSession")
 		}
-		owned, err := svc.StartStream(ctx, camera.StartRequest{Node: n, Endpoint: ep, Usage: csdef.StreamUsageLiveView, Offer: &offer, Owner: "leaving"})
+		owned, err := svc.StartStream(ctx, camera.StartRequest{Node: n, Endpoint: ep, Usage: csdef.StreamUsageLiveView, Offer: &offer, SessionRef: camera.SessionRef{Owner: camera.OwnerOf("leaving")}})
 		if err != nil {
 			return err
 		}
-		svc.Release(ctx, "leaving")
+		// Review C #161: a release names its owner; another owner's
+		// release leaves the session alone.
+		if err := svc.Release(ctx, camera.OwnerOf("stranger")); err != nil {
+			return err
+		}
+		if _, ended := port.Ended(owned.ID); ended {
+			return errors.New("the release of another owner ended the session")
+		}
+		svc.Release(ctx, camera.OwnerOf("leaving"))
 		if !endedWith(port, owned.ID, 2) {
 			return errors.New("Release")
 		}
@@ -281,11 +290,30 @@ func TestServiceOnTheFabric(t *testing.T) {
 		if err != nil {
 			return err
 		}
+		// The zero Owner is no owner, not a name: its release ends none of
+		// the sessions started without one.
+		if err := svc.Release(ctx, camera.Owner{}); err != nil {
+			return err
+		}
+		if _, ended := port.Ended(raw.ID); ended {
+			return errors.New("the release of no owner ended an ownerless session")
+		}
+		// Nor is it a key's scope (WC-161d): StopByKey of the zero Owner
+		// finds nothing, and a start with a Key but no Owner is refused.
+		if ended, err := svc.StopByKey(ctx, n, ep, camera.SessionRef{Key: "keyed"}); err != nil || ended {
+			return fmt.Errorf("StopByKey of the zero Owner = %v, %w; want false, nil", ended, err)
+		}
+		if _, ended := port.Ended(raw.ID); ended {
+			return errors.New("StopByKey of the zero Owner ended an ownerless session")
+		}
+		if _, err := svc.StartStream(ctx, camera.StartRequest{Node: n, Endpoint: ep, Usage: csdef.StreamUsageLiveView, Offer: &offer, SessionRef: camera.SessionRef{Key: "lonely"}}); !errors.Is(err, camera.ErrInvalidArgument) {
+			return fmt.Errorf("a Key without an Owner: %w; want ErrInvalidArgument", err)
+		}
 		p, err := svc.Provider(n, ep)
 		if err != nil {
 			return err
 		}
-		if err := p.EndSession(ctx, wpdef.EndSessionRequest{WebRtcSessionId: raw.ID, Reason: 4}, "host"); err != nil || !endedWith(port, raw.ID, 4) {
+		if err := p.EndSession(ctx, wpdef.EndSessionRequest{WebRtcSessionId: raw.ID, Reason: 4}, camera.OwnerOf("host")); err != nil || !endedWith(port, raw.ID, 4) {
 			return errors.New("Provider.EndSession")
 		}
 		return svc.ReleaseStream(ctx, n, ep, camera.StreamSnapshot, snap.StreamID)

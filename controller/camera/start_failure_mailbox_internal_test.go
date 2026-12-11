@@ -51,7 +51,7 @@ func TestFailedStartReleasesItsSignals(t *testing.T) {
 		return numbering(r)
 	})
 	offer := videoOffer
-	_, err := s.StartStream(t.Context(), StartRequest{Node: cmdErrNode(t), Endpoint: datatype.EndpointNumber(tEndpoint), Usage: csdef.StreamUsageLiveView, Offer: &offer, DeclineAudio: true, Owner: "conn-1", Key: "k"})
+	_, err := s.StartStream(t.Context(), StartRequest{Node: cmdErrNode(t), Endpoint: datatype.EndpointNumber(tEndpoint), Usage: csdef.StreamUsageLiveView, Offer: &offer, Audio: DeclineAudio(), SessionRef: SessionRef{Owner: OwnerOf("conn-1"), Key: "k"}})
 	if err == nil {
 		t.Fatal("the stopped start succeeded")
 	}

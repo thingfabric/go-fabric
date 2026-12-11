@@ -65,7 +65,7 @@ func (b *boundFixture) overflowed(t *testing.T) {
 	defer cancel()
 	select {
 	case e := <-b.ended:
-		if e.Cause != EndSignalOverflow || e.SessionID != 42 || e.Owner != "conn-1" {
+		if e.Cause != EndSignalOverflow || e.SessionID != 42 || e.Owner != OwnerOf("conn-1") {
 			t.Fatalf("end = %+v, want session 42 of conn-1 ended as %s", e, EndSignalOverflow)
 		}
 	case <-ctx.Done():

@@ -275,8 +275,8 @@ func (n *Node) announceSurface(ctx context.Context) {
 		n.recordChange(change)
 		announced = append(announced, change)
 		lines := make([]string, 0, len(d.changes))
-		for _, ch := range d.changes {
-			lines = append(lines, ch.String())
+		for i := range d.changes {
+			lines = append(lines, d.changes[i].String())
 		}
 		n.logger.Info("surface changed",
 			slog.String("key", d.key),
@@ -373,11 +373,12 @@ func configurationVersionCarrier(topo *endpoint.Topology, ep *endpoint.Endpoint)
 // FeatureMap or one of its lists. A device type change names none.
 func changedClusters(changes []surface.Change) []datatype.ClusterID {
 	var out []datatype.ClusterID
-	for _, ch := range changes {
-		if ch.Kind == surface.KindDeviceType || slices.Contains(out, datatype.ClusterID(ch.Cluster)) {
+	for i := range changes {
+		ch := &changes[i]
+		if ch.Kind == surface.KindDeviceType || slices.Contains(out, ch.Cluster) {
 			continue
 		}
-		out = append(out, datatype.ClusterID(ch.Cluster))
+		out = append(out, ch.Cluster)
 	}
 	slices.Sort(out)
 	return out

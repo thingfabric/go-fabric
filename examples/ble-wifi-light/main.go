@@ -109,13 +109,11 @@ func main() {
 // run opens the two radios, builds the node on them and runs it until ctx
 // ends.
 func run(ctx context.Context, o options, out io.Writer) error {
-	radio, err := bluez.NewPeripheral(ctx, o.adapter) // ctx bounds the opening; the radio lives until Close
+	radio, err := bluez.NewPeripheral(ctx, bluez.PeripheralOptions{Adapter: o.adapter}) // ctx bounds the opening; the radio lives until Close
 	if err != nil {
 		return fmt.Errorf("bluetooth adapter %s: %w", o.adapter, err)
 	}
-	if c, ok := radio.(io.Closer); ok {
-		defer func() { _ = c.Close() }()
-	}
+	defer func() { _ = radio.Close() }()
 	var wifi contract.WiFiDriver
 	if !o.noWiFi {
 		d, err := wpasupplicant.New(ctx, wpasupplicant.Options{Interface: o.wifiInterface})

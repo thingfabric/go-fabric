@@ -47,13 +47,13 @@ func TestCallsAfterCloseAreRefused(t *testing.T) {
 	if _, _, err := p.ProvideOffer(t.Context(), offer); !errors.Is(err, ErrClosed) {
 		t.Errorf("Provider.ProvideOffer after Close = %v, want ErrClosed", err)
 	}
-	if err := p.EndSession(t.Context(), wpdef.EndSessionRequest{WebRtcSessionId: 42}, "conn-2"); !errors.Is(err, ErrClosed) {
+	if err := p.EndSession(t.Context(), wpdef.EndSessionRequest{WebRtcSessionId: 42}, OwnerOf("conn-2")); !errors.Is(err, ErrClosed) {
 		t.Errorf("Provider.EndSession after Close = %v, want ErrClosed", err)
 	}
 	if _, err := x.s.Snapshot(t.Context(), SnapshotRequest{Node: node, Endpoint: datatype.EndpointNumber(tEndpoint)}); !errors.Is(err, ErrClosed) {
 		t.Errorf("Snapshot after Close = %v, want ErrClosed", err)
 	}
-	if _, err := x.s.StopSession(t.Context(), node, datatype.EndpointNumber(tEndpoint), 42, "conn-2"); !errors.Is(err, ErrClosed) {
+	if _, err := x.s.StopSession(t.Context(), node, datatype.EndpointNumber(tEndpoint), 42, OwnerOf("conn-2")); !errors.Is(err, ErrClosed) {
 		t.Errorf("StopSession after Close = %v, want ErrClosed", err)
 	}
 	if _, err := x.s.Capabilities(t.Context(), node, datatype.EndpointNumber(tEndpoint)); !errors.Is(err, ErrClosed) {
@@ -62,7 +62,7 @@ func TestCallsAfterCloseAreRefused(t *testing.T) {
 	if err := x.s.ReleaseStream(t.Context(), node, datatype.EndpointNumber(tEndpoint), StreamVideo, 1); !errors.Is(err, ErrClosed) {
 		t.Errorf("ReleaseStream after Close = %v, want ErrClosed", err)
 	}
-	if _, err := x.s.StopByKey(t.Context(), node, datatype.EndpointNumber(tEndpoint), "conn-1", "a"); !errors.Is(err, ErrClosed) {
+	if _, err := x.s.StopByKey(t.Context(), node, datatype.EndpointNumber(tEndpoint), SessionRef{Owner: OwnerOf("conn-1"), Key: "a"}); !errors.Is(err, ErrClosed) {
 		t.Errorf("StopByKey after Close = %v, want ErrClosed", err)
 	}
 	if _, err := sess.Stop(t.Context()); !errors.Is(err, ErrClosed) {
@@ -74,7 +74,7 @@ func TestCallsAfterCloseAreRefused(t *testing.T) {
 	if err := sess.ProvideICECandidates(t.Context(), []wpdef.ICECandidateStruct{{Candidate: "candidate:1 1 UDP 1 192.0.2.1 9 typ host"}}); !errors.Is(err, ErrClosed) {
 		t.Errorf("Session.ProvideICECandidates after Close = %v, want ErrClosed", err)
 	}
-	x.s.Release(t.Context(), "conn-1")
+	x.s.Release(t.Context(), OwnerOf("conn-1"))
 	if got := io.recorded()[sentBefore:]; len(got) != 0 {
 		t.Errorf("sent after Close: %+v", got)
 	}

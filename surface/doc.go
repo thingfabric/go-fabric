@@ -62,7 +62,7 @@
 // release tags), which the device layer and the node copy into each
 // candidate's [Element].Levels. At a level below the pin it removes an
 // optional element the level does not know, keeps one the pin mandates
-// ("kept: mandatory at pin (absent at level <L>)"), re-adds features
+// ([ReasonMandatoryAtPin]), re-adds features
 // whose removal would leave a selection the pin's conformance rejects,
 // never removes BridgedDeviceBasicInformation's ConfigurationVersion, and
 // withholds an endpoint whose device type or mandated cluster the level

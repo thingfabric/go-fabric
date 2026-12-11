@@ -5,8 +5,11 @@ package surface
 
 import (
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // SurfaceChange is one announced change of an endpoint's served surface
@@ -34,14 +37,48 @@ type (
 		Endpoint string       `json:"endpoint"`
 	}
 	wireChange struct {
-		After    string `json:"after"`
-		Before   string `json:"before"`
-		Cluster  id32   `json:"cluster"`
-		Endpoint string `json:"endpoint"`
-		ID       kindID `json:"id"`
-		Kind     Kind   `json:"kind"`
+		After    *wireState `json:"after"`
+		Before   *wireState `json:"before"`
+		Cluster  id32       `json:"cluster"`
+		Endpoint string     `json:"endpoint"`
+		ID       kindID     `json:"id"`
+		Kind     Kind       `json:"kind"`
+	}
+	// wireState is a [State]: {"list", "positions", "present",
+	// "revisions"}, present always there, the others left out when empty.
+	wireState struct {
+		List      CommandList `json:"list,omitempty"`
+		Positions []int       `json:"positions,omitempty"`
+		Present   bool        `json:"present"`
+		Revisions []uint16    `json:"revisions,omitempty"`
 	}
 )
+
+func stateWire(s State) *wireState {
+	return &wireState{Present: s.Present, List: s.List, Revisions: s.Revisions, Positions: s.Positions}
+}
+
+// UnmarshalJSON reads the object and rejects the text form a report held
+// before review #127; an unknown list fails its
+// [CommandList.UnmarshalText].
+func (w *wireState) UnmarshalJSON(b []byte) error {
+	if err := structured(b, "before/after"); err != nil {
+		return err
+	}
+	type plain wireState
+	return json.Unmarshal(b, (*plain)(w))
+}
+
+func (w *wireState) value() State {
+	s := State{Present: w.Present, List: w.List}
+	if len(w.Revisions) > 0 {
+		s.Revisions = w.Revisions
+	}
+	if len(w.Positions) > 0 {
+		s.Positions = w.Positions
+	}
+	return s
+}
 
 func (c SurfaceChange) wire() wireSurfaceChange {
 	w := wireSurfaceChange{
@@ -49,10 +86,11 @@ func (c SurfaceChange) wire() wireSurfaceChange {
 		Before: hex.EncodeToString(c.Before[:]), After: hex.EncodeToString(c.After[:]),
 		Changes: make([]wireChange, 0, len(c.Changes)),
 	}
-	for _, ch := range c.Changes {
+	for i := range c.Changes {
+		ch := &c.Changes[i]
 		w.Changes = append(w.Changes, wireChange{
 			Endpoint: ch.Endpoint, Cluster: id32(ch.Cluster), Kind: ch.Kind, ID: idOf(ch.Kind, ch.ID),
-			Before: ch.Before, After: ch.After,
+			Before: stateWire(ch.Before), After: stateWire(ch.After),
 		})
 	}
 	return w
@@ -70,10 +108,17 @@ func (w wireSurfaceChange) value() (SurfaceChange, error) {
 		}
 		copy(d.dst[:], b)
 	}
-	for _, ch := range w.Changes {
+	for i := range w.Changes {
+		ch := &w.Changes[i]
+		if err := required(ch.Before, "before"); err != nil {
+			return SurfaceChange{}, err
+		}
+		if err := required(ch.After, "after"); err != nil {
+			return SurfaceChange{}, err
+		}
 		c.Changes = append(c.Changes, Change{
-			Endpoint: ch.Endpoint, Cluster: uint32(ch.Cluster), Kind: ch.Kind, ID: ch.ID.v,
-			Before: ch.Before, After: ch.After,
+			Endpoint: ch.Endpoint, Cluster: datatype.ClusterID(ch.Cluster), Kind: ch.Kind, ID: ch.ID.v,
+			Before: ch.Before.value(), After: ch.After.value(),
 		})
 	}
 	return c, nil

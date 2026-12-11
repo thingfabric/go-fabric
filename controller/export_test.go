@@ -9,6 +9,14 @@ import (
 	"thingfabric.dev/go-fabric/transport/tcp"
 )
 
+// WithCommissioningEdit is opts with edit adjusting the commissioner's
+// options last, after Pair set them: a package test's seam in place of a
+// field of the API (review C #82).
+func WithCommissioningEdit(opts PairOptions, edit func(*CommissioningOptions)) PairOptions {
+	opts.editForTest = edit
+	return opts
+}
+
 // CloseBegun reports whether a Close of c has begun.
 func CloseBegun(c *Controller) bool {
 	c.closeMu.RLock()

@@ -18,7 +18,6 @@ import (
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/cluster/valve"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -168,7 +167,7 @@ func TestAheadThermostatEnabled(t *testing.T) {
 		}
 		tagged := false
 		for _, dec := range rep.Decisions {
-			if dec.Kind == surface.KindFeature && datatype.ClusterID(dec.Cluster) == thermostatdef.ClusterID && dec.ID == uint32(r.feature) {
+			if dec.Kind == surface.KindFeature && dec.Cluster == thermostatdef.ClusterID && dec.ID == uint32(r.feature) {
 				tagged = dec.Reference.Ahead == r.row && dec.Verdict == surface.Keep
 			}
 		}

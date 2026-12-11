@@ -11,6 +11,7 @@ package surfacetest
 import (
 	"fmt"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/surfaceseam"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -19,7 +20,7 @@ import (
 // every value; the zero Match matches every element of its kind.
 type Match struct {
 	Endpoint string
-	Cluster  uint32
+	Cluster  datatype.ClusterID
 	ID       uint32
 }
 
@@ -71,11 +72,11 @@ func (p policy) Describe() string {
 }
 
 // Judge implements [surface.Policy].
-func (p policy) Judge(e surface.Element) (v surface.Verdict, reason string) {
+func (p policy) Judge(e surface.Element) (v surface.Verdict, reason surface.Reason) {
 	if p.verdict == surface.Keep || e.Kind != p.kind || !p.match.matches(e) {
-		return surface.Keep, ""
+		return surface.Keep, surface.Reason{}
 	}
-	return p.verdict, fmt.Sprintf("%s %s", p.name, p.Describe())
+	return p.verdict, surface.Reason{Code: surface.ReasonCustom, Detail: fmt.Sprintf("%s %s", p.name, p.Describe())}
 }
 
 // WithProfiles returns p with profiles known beside the register's

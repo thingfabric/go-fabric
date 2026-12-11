@@ -831,10 +831,11 @@ func (c *ICDClient) registerClient(ctx context.Context, req icddef.RegisterClien
 
 // readPeerFabrics reads the peer's Fabrics unfiltered (IcdClient.ts:726-732).
 func (c *ICDClient) readPeerFabrics(ctx context.Context) ([]fabricDescriptor, error) {
-	rep, err := c.n.Read(withoutICDHold(ctx), ReadRequest{ReadRequest: ReadPaths{
-		Attributes:     []AttributePath{AttributeAt(0, opCredsCluster, opCredsAttrFabrics)},
-		NoFabricFilter: true,
-	}, IncludeKnownVersions: true})
+	rep, err := c.n.Read(withoutICDHold(ctx), ReadRequest{
+		Attributes:           []AttributePath{AttributeAt(0, opCredsCluster, opCredsAttrFabrics)},
+		NoFabricFilter:       true,
+		IncludeKnownVersions: true,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -1314,9 +1315,10 @@ func (c *ICDClient) logAutoFailure(err error) {
 
 // readOperatingMode reads OperatingMode fresh from the peer.
 func (c *ICDClient) readOperatingMode(ctx context.Context) (uint64, error) {
-	rep, err := c.n.Read(withoutICDHold(ctx), ReadRequest{ReadRequest: ReadPaths{
-		Attributes: []AttributePath{AttributeAt(0, icddef.ClusterID, icddef.AttrOperatingMode)},
-	}, IncludeKnownVersions: true})
+	rep, err := c.n.Read(withoutICDHold(ctx), ReadRequest{
+		Attributes:           []AttributePath{AttributeAt(0, icddef.ClusterID, icddef.AttrOperatingMode)},
+		IncludeKnownVersions: true,
+	})
 	if err != nil {
 		return 0, err
 	}
@@ -1334,10 +1336,11 @@ func (c *ICDClient) dslsPeerHasRegistrations(ctx context.Context) (bool, error) 
 	if c.n.icdImage().features&icddef.FeatureDynamicSitLitSupport == 0 {
 		return false, nil
 	}
-	rep, err := c.n.Read(withoutICDHold(ctx), ReadRequest{ReadRequest: ReadPaths{
-		Attributes:     []AttributePath{AttributeAt(0, icddef.ClusterID, icddef.AttrRegisteredClients)},
-		NoFabricFilter: true,
-	}, IncludeKnownVersions: true})
+	rep, err := c.n.Read(withoutICDHold(ctx), ReadRequest{
+		Attributes:           []AttributePath{AttributeAt(0, icddef.ClusterID, icddef.AttrRegisteredClients)},
+		NoFabricFilter:       true,
+		IncludeKnownVersions: true,
+	})
 	if err != nil {
 		return false, err
 	}

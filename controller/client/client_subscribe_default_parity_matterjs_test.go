@@ -443,7 +443,7 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 		}
 		fp.switchOn(t)
 		fp.run(t, func(ctx context.Context) error {
-			_, err := fp.node.Read(ctx, client.ReadRequest{ReadRequest: client.ReadPaths{Attributes: []client.AttributePath{clusterPath(fp.lightEP, onoffdef.ClusterID)}}, IncludeKnownVersions: true})
+			_, err := fp.node.Read(ctx, client.ReadRequest{Attributes: []client.AttributePath{clusterPath(fp.lightEP, onoffdef.ClusterID)}, IncludeKnownVersions: true})
 			return err
 		})
 		if v := fp.onOffOf(fp.node); v != true {
@@ -469,7 +469,7 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 		}
 		// Started: it reads (ClientNode's lifecycle Active).
 		fp.run(t, func(ctx context.Context) error {
-			_, err := n.Read(ctx, client.ReadRequest{ReadRequest: client.ReadPaths{Attributes: []client.AttributePath{clusterPath(0, basicinfo.ClusterID)}}})
+			_, err := n.Read(ctx, client.ReadRequest{Attributes: []client.AttributePath{clusterPath(0, basicinfo.ClusterID)}})
 			return err
 		})
 		if client.CacheFabricFiltered(n) {

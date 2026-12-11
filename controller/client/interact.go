@@ -28,17 +28,6 @@ var (
 	ErrMalformedRequest = interaction.ErrMalformedRequest
 )
 
-// ReadRequest is a read through the node — matter.js ClientRead
-// (packages/protocol/src/action/client/ClientRead.ts:15 at db91886c): the
-// paths and filters it sends ([ReadPaths], embedded as ReadRequest, its
-// fields promoted) and IncludeKnownVersions.
-type ReadRequest struct {
-	interaction.ReadRequest
-	// IncludeKnownVersions skips the version filters, so the peer sends
-	// every value (ClientRead.ts:12).
-	IncludeKnownVersions bool
-}
-
 // SubscribeRequest is a subscription through the node — matter.js
 // ClientSubscribe with ClientNodeInteraction's includeKnownVersions
 // (packages/node/src/node/client/ClientNodeInteraction.ts:111-124 at
@@ -53,11 +42,14 @@ type SubscribeRequest struct {
 }
 
 // Read reads from the peer and applies the report to the image —
-// ClientNodeInteraction.read (ClientNodeInteraction.ts:91-112): unless
-// IncludeKnownVersions, and when the read has the default subscription's
-// fabric filter (:103-106), the cached versions go along as filters, none
-// for a cluster with a changes-omitted attribute (:107) and none for a
-// cluster the caller filters ([structure.withKnownVersions]). The caller
+// ClientNodeInteraction.read (ClientNodeInteraction.ts:80-99 at db91886c):
+// unless IncludeKnownVersions (:92-94), and when the read has the fabric
+// filter of the cached data (injectVersionFilters,
+// ClientStructure.ts:302-304), the cached versions go along as filters,
+// none for a cluster with a changes-omitted attribute
+// (ClientStructure.ts:327, refreshChangesOmitted set at
+// ClientNodeInteraction.ts:93) and none for a cluster the caller filters
+// (ClientStructure.ts:326, [structure.withKnownVersions]). The caller
 // gets the report as the peer sent it, its chunks merged.
 //
 // A host's read returns its events in the Report only: they reach neither
@@ -70,11 +62,11 @@ func (n *Node) Read(ctx context.Context, req ReadRequest) (*Report, error) {
 
 // read is Read with mutate's emitEvents (ClientStructure.ts:412).
 func (n *Node) read(ctx context.Context, req ReadRequest, emitEvents bool) (*Report, error) {
-	r := req.ReadRequest
+	r := req
 	n.routeICD(&r.ClientRequest)
 	sc := newScope(r.Attributes, r.NoFabricFilter)
 	n.mu.RLock()
-	if !req.IncludeKnownVersions {
+	if !r.IncludeKnownVersions {
 		r.DataVersionFilters = n.s.withKnownVersions(sc, r.DataVersionFilters, true)
 	}
 	// The read records versions only while its epoch stays current

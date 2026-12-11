@@ -310,7 +310,7 @@ func cmdGroupSend(e *env, args []string) error {
 // Groupcast (0x0065), the Matter 1.5 group membership cluster.
 func servesGroupcast(ctx context.Context, n *client.Node) (bool, error) {
 	path := im.ConcreteAttributePath{Endpoint: 0, Cluster: descdef.ClusterID, Attribute: descdef.AttrServerList, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	rep, err := n.Read(ctx, client.ReadRequest{ReadRequest: interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{path}}, IncludeKnownVersions: true})
+	rep, err := n.Read(ctx, client.ReadRequest{Attributes: []im.ConcreteAttributePath{path}, IncludeKnownVersions: true})
 	if err != nil {
 		return false, err
 	}

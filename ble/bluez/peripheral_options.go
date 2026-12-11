@@ -5,8 +5,8 @@ package bluez
 
 import "log/slog"
 
-// PeripheralOptions configures [NewPeripheralWithOptions]. The zero value
-// is [NewPeripheral] on hci0.
+// PeripheralOptions configures [NewPeripheral]. The zero value is the
+// peripheral on hci0 logging to slog.Default().
 type PeripheralOptions struct {
 	// Adapter is the BlueZ adapter ("" is hci0).
 	Adapter string

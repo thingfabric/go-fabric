@@ -103,7 +103,7 @@ func TestFetch(t *testing.T) {
 	if paas, cds := s.Len(); paas != 1 || cds != 1 {
 		t.Fatalf("loaded %d PAAs, %d CD signers", paas, cds)
 	}
-	if v, ok := s.Vendor(0x1234); !ok || v.Name != "Lamps Inc" || v.CompanyLegalName != "Lamps Incorporated" {
+	if v, ok := s.Vendor(0x1234); !ok || v.VendorName != "Lamps Inc" || v.CompanyLegalName != "Lamps Incorporated" {
 		t.Fatalf("vendor 0x1234: %+v (%v)", v, ok)
 	}
 	if seed := s.VendorSeed(); seed == nil || seed.ExpectedCount != 1 || len(seed.Vendors) != 1 {

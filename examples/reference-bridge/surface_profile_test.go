@@ -57,7 +57,7 @@ func profileRows(rep surface.Report) []surface.Decision {
 func TestDaemonProfileAppleHome(t *testing.T) {
 	base := profileDump(t, "", true)
 	rep := profileDump(t, "apple-home", true)
-	if !slices.Equal(rep.Profiles, []string{"apple-home"}) || rep.LevelOrigin != "pin" || rep.Level != surface.PinLevel() {
+	if !slices.Equal(rep.Profiles, []string{"apple-home"}) || rep.LevelOrigin.String() != "pin" || rep.Level != surface.PinLevel() {
 		t.Fatalf("head: profiles %v, level %s from %s", rep.Profiles, rep.Level, rep.LevelOrigin)
 	}
 	rows := profileRows(rep)
@@ -66,7 +66,7 @@ func TestDaemonProfileAppleHome(t *testing.T) {
 	}
 	d := rows[0]
 	if d.Policy != "profile:apple-home" || d.Verdict != surface.Warn || d.Cluster != 0x0201 || d.Kind != surface.KindFeature || d.ID != 0x80 ||
-		!strings.HasPrefix(d.Reason, "warning (Reported) profile apple-home: ") {
+		!strings.HasPrefix(d.Reason.String(), "warning (Reported) profile apple-home: ") {
 		t.Fatalf("decision %+v", d)
 	}
 	if rep.Effective.Digest() != base.Effective.Digest() {
@@ -89,11 +89,11 @@ func TestProfileFlag(t *testing.T) {
 		t.Fatalf("unknown profile: %v", err)
 	}
 	p, err := surfacePolicies(flags{profiles: " apple-home , alexa,"})
-	if err != nil || !slices.Equal(p.Profiles, []string{"apple-home", "alexa"}) || p.LevelOrigin() != "pin" {
+	if err != nil || !slices.Equal(p.Profiles, []string{"apple-home", "alexa"}) || p.LevelOrigin().String() != "pin" {
 		t.Fatalf("%+v %v", p, err)
 	}
 	p, err = surfacePolicies(flags{profiles: "apple-home", specLevel: "1.4"})
-	if err != nil || p.EffectiveLevel() != "1.4" || p.LevelOrigin() != "explicit" {
+	if err != nil || p.EffectiveLevel() != "1.4" || p.LevelOrigin().String() != "explicit" {
 		t.Fatalf("%+v %v", p, err)
 	}
 	if _, err := surfacePolicies(flags{specLevel: "0.9", profiles: "apple-home"}); !strings.HasPrefix(err.Error(), "--spec-level: ") {

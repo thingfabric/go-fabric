@@ -23,7 +23,7 @@ func TestNewRefusesASecondServiceOverOneController(t *testing.T) {
 	d.startService()
 	var tracked *Session
 	d.run(func(ctx context.Context) (err error) {
-		tracked, err = d.svc.StartStream(ctx, StartRequest{Node: d.n, Endpoint: d.ep, Usage: csdef.StreamUsageLiveView, DeclineVideo: true, Owner: "host-a", Key: "a"})
+		tracked, err = d.svc.StartStream(ctx, StartRequest{Node: d.n, Endpoint: d.ep, Usage: csdef.StreamUsageLiveView, Video: DeclineVideo(), SessionRef: SessionRef{Owner: OwnerOf("host-a"), Key: "a"}})
 		return err
 	})
 	if svc, err := New(context.Background(), d.c, Config{}); !errors.Is(err, ErrServiceInUse) || !errors.Is(err, ErrInvalidArgument) {
