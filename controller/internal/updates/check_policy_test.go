@@ -30,11 +30,11 @@ func policyManager(t *testing.T, policy softwareupdate.CheckPolicy, imgs *softwa
 		t.Fatal(err)
 	}
 	checks, queries = &atomic.Int64{}, &atomic.Int64{}
-	m.check = func(context.Context) error {
+	m.seams().check = func(context.Context) error {
 		checks.Add(1)
 		return nil
 	}
-	m.query = func(context.Context, *client.Node, bool) ([]softwareupdate.PeerUpdate, bool, error) {
+	m.seams().query = func(context.Context, *client.Node, bool) ([]softwareupdate.PeerUpdate, bool, error) {
 		queries.Add(1)
 		return nil, true, nil
 	}

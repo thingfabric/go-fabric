@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package updates
+
+import (
+	"context"
+
+	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/client/exchange"
+	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/datatype"
+)
+
+// deps is what the manager reaches outside its own state: its update
+// check and product query, the registry's view of a peer's node, the
+// AnnounceOTAProvider invoke and the BDX responder's "ota" transfers. The
+// manager runs on [liveDeps]; a test replaces single operations before the
+// manager runs, as matter.js's OtaTest replaces BdxProtocol.sessionFor,
+// disablePeerForScope and announceOtaProvider (review #84).
+type deps interface {
+	// checkUpdates is a timer's update check (checkForUpdates).
+	checkUpdates(ctx context.Context) error
+	// queryProducts is QueryUpdates' product query (queryUpdates).
+	queryProducts(ctx context.Context, only *client.Node, includeStored bool) ([]softwareupdate.PeerUpdate, bool, error)
+	// observeEvent sees every event emit queues, on the emitting goroutine,
+	// before the observers take it — for an UpdateTransferProgress with
+	// m.mu held, so it must not call into the manager.
+	observeEvent(ev softwareupdate.UpdateEvent)
+	// nodesPresent answers, from one read of the registry, whether a node has
+	// a peer's address.
+	nodesPresent() func(exchange.PeerAddress) bool
+	// nodePresent answers it for one peer by one lookup.
+	nodePresent(p exchange.PeerAddress) bool
+	// nodeBasicInformation is the node's cached Basic Information.
+	nodeBasicInformation(p exchange.PeerAddress) (basicinfo.State, bool)
+	// nodeOTARequestor is the node's OTA requestor endpoint, vendor and
+	// product: found false without a node, applicable false while the
+	// node is not applicable for updates.
+	nodeOTARequestor(p exchange.PeerAddress) (endpoint datatype.EndpointNumber, vid datatype.VendorID, pid uint16, found, applicable bool)
+	// announceProvider sends AnnounceOTAProvider (UpdateAvailable) to the node's
+	// requestor endpoint under ctx, the announcement's abort.
+	announceProvider(ctx context.Context, a *announcements, p exchange.PeerAddress, endpoint datatype.EndpointNumber) error
+	// transferOf is the node's running "ota" transfer on r, nil without.
+	transferOf(p exchange.PeerAddress, r *bdx.Responder) bdxTransfer
+	// admissionOf is the node's running "ota" transfer for the admission
+	// of a query, nil without.
+	admissionOf(p exchange.PeerAddress) admissionTransfer
+	// disablePeer disables the node for the "ota" scope and closes its
+	// transfer.
+	disablePeer(p exchange.PeerAddress) error
+}
+
+// liveDeps is the production [deps] of a manager: its registry and its
+// BDX responder.
+type liveDeps struct{ m *Manager }
+
+func (d liveDeps) checkUpdates(ctx context.Context) error { return d.m.checkForUpdates(ctx) }
+
+func (d liveDeps) queryProducts(ctx context.Context, only *client.Node, includeStored bool) ([]softwareupdate.PeerUpdate, bool, error) {
+	return d.m.queryUpdates(ctx, only, includeStored)
+}
+
+func (liveDeps) observeEvent(softwareupdate.UpdateEvent) {}
+
+func (d liveDeps) nodesPresent() func(exchange.PeerAddress) bool { return d.m.registryPresence() }
+
+func (d liveDeps) nodePresent(p exchange.PeerAddress) bool { return d.m.nodeAt(p) != nil }
+
+func (d liveDeps) nodeBasicInformation(p exchange.PeerAddress) (basicinfo.State, bool) {
+	return d.m.registryBasicInformationOf(p)
+}
+
+func (d liveDeps) nodeOTARequestor(p exchange.PeerAddress) (datatype.EndpointNumber, datatype.VendorID, uint16, bool, bool) {
+	return d.m.registryOTARequestor(p)
+}
+
+func (d liveDeps) announceProvider(ctx context.Context, a *announcements, p exchange.PeerAddress, endpoint datatype.EndpointNumber) error {
+	return d.m.registryAnnounce(ctx, a, p, endpoint)
+}
+
+func (liveDeps) transferOf(p exchange.PeerAddress, r *bdx.Responder) bdxTransfer {
+	return responderSession(p, r)
+}
+
+func (d liveDeps) admissionOf(p exchange.PeerAddress) admissionTransfer {
+	return d.m.responderAdmission(p)
+}
+
+func (d liveDeps) disablePeer(p exchange.PeerAddress) error { return d.m.responderDisable(p) }

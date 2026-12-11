@@ -1,0 +1,475 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+// The queue entries' state: version changes, failure, completion, events.
+
+package updates
+
+import (
+	"log/slog"
+	"slices"
+	"time"
+
+	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/peer"
+	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/datatype"
+)
+
+func (m *Manager) indexOfLocked(p exchange.PeerAddress) int {
+	return slices.IndexFunc(m.queue, func(e *queueEntry) bool { return e.peer == p })
+}
+
+// entryOfLocked is the node's queue entry, nil for none (#entryFor,
+// SoftwareUpdateManager.ts:595-597 at db91886c).
+func (m *Manager) entryOfLocked(p exchange.PeerAddress) *queueEntry {
+	if i := m.indexOfLocked(p); i >= 0 {
+		return m.queue[i]
+	}
+	return nil
+}
+
+// onSoftwareVersionChanged is #onSoftwareVersionChanged: a startUp of the
+// reboot the provider already handled is suppressed; a version below the
+// target after a startUp of an applying update fails it; a version at or
+// above the target completes it; a version below resets an update that is
+// underway, and the queue runs.
+//
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1035-1089 at db91886c
+// (#onSoftwareVersionChanged).
+func (m *Manager) onSoftwareVersionChanged(p exchange.PeerAddress, newVersion uint32, isStartUp bool) {
+	m.mu.Lock()
+	if isStartUp {
+		if suppressed, ok := m.startUpSuppress[p]; ok {
+			delete(m.startUpSuppress, p)
+			var current datatype.SessionID
+			var have bool
+			if m.cfg.SessionID != nil {
+				m.mu.Unlock()
+				current, have = m.cfg.SessionID(p)
+				m.mu.Lock()
+			}
+			if have && current == suppressed {
+				m.mu.Unlock()
+				return
+			}
+		}
+	}
+	e := m.entryOfLocked(p)
+	if e == nil {
+		m.mu.Unlock()
+		return
+	}
+	previous, target := e.phase.status(), e.TargetSoftwareVersion
+	if newVersion < target && isStartUp && previous != nil && *previous == mattercore.OTAUpdateApplying {
+		m.log.Warn("ota.manager.apply_failed_reboot", slog.String("node", peerString(p)),
+			slog.Uint64("version", uint64(newVersion)), slog.Uint64("target", uint64(target)))
+		m.failUpdateLocked(e)
+		m.unlock()
+		return
+	}
+	if newVersion >= target {
+		m.log.Info("ota.manager.updated", slog.String("node", peerString(p)), slog.Uint64("version", uint64(newVersion)))
+		m.completeUpdateLocked(e, newVersion)
+		m.unlock()
+		return
+	}
+	m.log.Info("ota.manager.below_target", slog.String("node", peerString(p)),
+		slog.Uint64("version", uint64(newVersion)), slog.Uint64("target", uint64(target)))
+	// An announcing entry was already restarted, as by the other event of
+	// the same reboot (SoftwareUpdateManager.ts:1081 at db91886c).
+	if e.phase.underway() {
+		m.log.Info("ota.manager.version_change_clears_progress", slog.String("node", peerString(p)))
+		m.resetEntryProgressLocked(e)
+	}
+	m.requestQueueRunLocked()
+	m.unlock()
+}
+
+// onSubscribedAfterApply is #onSubscribedAfterApply
+// (SoftwareUpdateManager.ts:1091-1118 at db91886c): an
+// Applying update whose node reports a version below the target over a
+// subscription established after its restart deadline did not apply.
+func (m *Manager) onSubscribedAfterApply(p exchange.PeerAddress, n *client.Node) {
+	if st, ok := basicInformation(n); ok {
+		m.subscribedAfterApply(p, st.SoftwareVersion)
+	}
+}
+
+// subscribedAfterApply is onSubscribedAfterApply over the version the
+// node reports: an update in progress whose attempt applies, resubscribed
+// after its restart deadline below the target, failed.
+//
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1091-1118 at db91886c
+// (#onSubscribedAfterApply).
+func (m *Manager) subscribedAfterApply(p exchange.PeerAddress, version uint32) {
+	m.mu.Lock()
+	e := m.entryOfLocked(p)
+	if e == nil || e.phase.state != phaseProgress {
+		m.mu.Unlock()
+		return
+	}
+	ph := e.phase
+	var since time.Time
+	var delay time.Duration
+	if ph.attempt != nil {
+		since, delay = ph.attempt.LastActivity(), ph.attempt.ApplyDelay()
+	}
+	if s := ph.status(); s == nil || *s != mattercore.OTAUpdateApplying ||
+		m.clock.Now().Before(since.Add(peer.RebootReturnTimeout(delay))) || version >= e.TargetSoftwareVersion {
+		m.mu.Unlock()
+		return
+	}
+	m.log.Warn("ota.manager.apply_failed_resubscribed", slog.String("node", peerString(p)), slog.Uint64("version", uint64(version)))
+	m.failUpdateLocked(e)
+	m.unlock()
+}
+
+// failUpdateLocked marks the entry's update failed and runs the queue on:
+// the announcement is aborted, the startUp suppression dropped, the attempt
+// the entry follows Cancelled when it applies and ended, and the entry
+// waits as queued. Without a consent the entry leaves with updateFailed;
+// else the first failure of the consent's version sets failedAt and
+// reports updateFailed, a later one of that version is not reported again,
+// a failure of another version is, and the entry takes the consent's
+// version. m.mu is held.
+//
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1142-1174 at db91886c
+// (#failUpdate).
+func (m *Manager) failUpdateLocked(e *queueEntry) {
+	p, failed, ph := e.peer, e.Target, e.phase
+	m.abortAnnouncementLocked(e)
+	delete(m.startUpSuppress, p)
+	if ph.state == phaseProgress && ph.attempt != nil {
+		if ph.attempt.Status() == mattercore.OTAUpdateApplying {
+			m.attempts.SetStatus(ph.attempt, mattercore.OTAUpdateCancelled, 0)
+		}
+		m.attempts.End(ph.attempt)
+	}
+	e.phase = &updatePhase{state: phaseQueued}
+	if c := m.consents[p]; c == nil {
+		m.dequeueLocked(e, softwareupdate.UpdateFailed, softwareupdate.ErrNotApplied)
+	} else {
+		if c.TargetSoftwareVersion != failed.TargetSoftwareVersion || c.failedAt.IsZero() {
+			m.postOutcomeLocked(softwareupdate.UpdateFailed, p, failed, softwareupdate.ErrNotApplied)
+		}
+		e.progressEnded = true
+		if c.TargetSoftwareVersion == failed.TargetSoftwareVersion && c.failedAt.IsZero() {
+			c.failedAt = m.clock.Now()
+			m.consentsDirty = true
+			m.scheduleExpiryLocked()
+		}
+		m.retargetLocked(e)
+	}
+	m.requestQueueRunLocked()
+}
+
+// scheduleExpiryLocked starts the timer for the next failed consent to
+// expire, or stops it when no consent failed. m.mu is held.
+//
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1176-1190 at db91886c
+// (#scheduleExpiry).
+func (m *Manager) scheduleExpiryLocked() {
+	if m.expiryTimer != nil {
+		m.expiryTimer.Stop()
+		m.expiryTimer = nil
+	}
+	m.expiryGen++
+	if m.closed {
+		return
+	}
+	var next time.Time
+	for _, c := range m.consents {
+		if !c.failedAt.IsZero() && (next.IsZero() || c.failedAt.Before(next)) {
+			next = c.failedAt
+		}
+	}
+	if next.IsZero() {
+		return
+	}
+	gen := m.expiryGen
+	delay := max(0, next.Add(failedUpdateRetention).Sub(m.clock.Now()))
+	m.expiryTimer = m.clock.AfterFunc(delay, func() { m.expireFailedUpdates(gen) })
+}
+
+// expireFailedUpdates removes the consents whose update failed
+// [failedUpdateRetention] ago; their entries leave the queue without an
+// event, as updateFailed reported the failure. An attempt keeps the apply
+// right its offer gave. Each removed consent is reported as
+// [UpdateConsentChanged] (Go-only).
+//
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1192-1214 at db91886c
+// (#expireFailedUpdates).
+func (m *Manager) expireFailedUpdates(gen uint64) {
+	m.mu.Lock()
+	if gen != m.expiryGen || m.closed {
+		m.mu.Unlock()
+		return
+	}
+	m.expiryTimer = nil
+	now := m.clock.Now()
+	for p, c := range m.consents {
+		if c.failedAt.IsZero() || c.failedAt.Add(failedUpdateRetention).After(now) {
+			continue
+		}
+		m.log.Info("ota.manager.failed_update_expired", slog.String("node", peerString(p)))
+		delete(m.consents, p)
+		m.consentsDirty = true
+		m.postConsentChangedLocked(p, c.Target, false)
+		if e := m.entryOfLocked(p); e != nil {
+			m.dequeueLocked(e, 0, nil)
+		}
+	}
+	m.scheduleExpiryLocked()
+	m.requestQueueRunLocked()
+	m.unlock()
+}
+
+// completeUpdateLocked removes the entry as done, with the consent when
+// its version is at or below completed, ends the node's attempts up to that
+// version, and queues the consent's version when it is higher. m.mu is
+// held.
+//
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1120-1140 at db91886c
+// (#completeUpdate).
+func (m *Manager) completeUpdateLocked(e *queueEntry, completed uint32) {
+	p := e.peer
+	m.forgetKnownLocked(p)
+	m.dequeueLocked(e, softwareupdate.UpdateDone, nil)
+	if c := m.consents[p]; c != nil && c.TargetSoftwareVersion <= completed {
+		delete(m.consents, p)
+		m.consentsDirty = true
+		m.scheduleExpiryLocked()
+	}
+	for _, a := range m.attempts.Of(mattercore.OTAPeer{FabricIndex: p.FabricIndex, NodeID: p.NodeID}) {
+		if v, ok := a.Version(); ok && v <= completed {
+			m.attempts.EndAttempt(a)
+		}
+	}
+	m.queueUpdateLocked(p, e.endpoint, e.VendorID, e.ProductID)
+}
+
+// resetEntryProgressLocked unlinks the entry from its attempt and lets it
+// wait for the next one as queued, reset now, and take the consent's
+// version (#retarget). m.mu is held.
+//
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:475-480 at db91886c
+// (#resetEntryProgress).
+func (m *Manager) resetEntryProgressLocked(e *queueEntry) {
+	m.abortAnnouncementLocked(e)
+	e.phase = &updatePhase{state: phaseQueued, resetAt: m.clock.Now()}
+	m.retargetLocked(e)
+}
+
+// retargetLocked lets an entry that follows no attempt take the version of
+// the peer's consent: one whose version changes waits as queued again, its
+// announcement aborted. Without a consent the entry leaves the queue with
+// updateFailed. A changed target reports [UpdateQueued] (Go-only). m.mu is
+// held.
+//
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:482-507 at db91886c
+// (#retarget).
+func (m *Manager) retargetLocked(e *queueEntry) {
+	if e.phase.state == phaseProgress {
+		return
+	}
+	c := m.consents[e.peer]
+	if c == nil {
+		m.dequeueLocked(e, softwareupdate.UpdateFailed, softwareupdate.ErrUpdateCancelled)
+		return
+	}
+	e.VendorID, e.ProductID = c.VendorID, c.ProductID
+	e.MaxBDXBlockSize, e.BDXAdditionalMrpDelay = c.MaxBDXBlockSize, c.BDXAdditionalMrpDelay
+	if c.TargetSoftwareVersion == e.TargetSoftwareVersion {
+		return
+	}
+	m.log.Info("ota.manager.retarget", slog.String("node", peerString(e.peer)),
+		slog.Uint64("from", uint64(e.TargetSoftwareVersion)), slog.Uint64("to", uint64(c.TargetSoftwareVersion)))
+	e.TargetSoftwareVersion = c.TargetSoftwareVersion
+	m.abortAnnouncementLocked(e)
+	e.phase = &updatePhase{state: phaseQueued}
+	m.newUpdateLocked(e, true)
+}
+
+// newUpdateLocked starts a new report cycle of the entry's Go-only events:
+// the marks of [UpdateTransferStarted] and [UpdateTransferProgress] are
+// cleared, so the next Downloading reports the transfer started again and
+// its progress follows, and queued reports [UpdateQueued]. An entry whose
+// attempt applies keeps progressEnded, so no progress follows its
+// [UpdateApplying]. m.mu is held.
+func (m *Manager) newUpdateLocked(e *queueEntry, queued bool) {
+	e.transferStarted, e.progressAt, e.progressLast = false, time.Time{}, 0
+	if !e.phase.applying() {
+		e.progressEnded = false
+	}
+	if !queued {
+		return
+	}
+	p, t := e.peer, e.Target
+	m.postEventLocked(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateQueued, Peer: p, Target: t})
+}
+
+// isFailedLocked reports an entry that waits as failed: the update to the
+// version of the peer's consent failed since the consent was given. It is
+// not announced and not listed; an entry in progress is never failed.
+//
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:509-515 at db91886c
+// (#isFailed).
+func (m *Manager) isFailedLocked(e *queueEntry) bool {
+	c := m.consents[e.peer]
+	return e.phase.state != phaseProgress && c != nil && !c.failedAt.IsZero()
+}
+
+// targetOfLocked is the version of the peer's consent for the product, also
+// while the update to it counts as failed.
+//
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:517-523 at db91886c
+// (#targetOf).
+func (m *Manager) targetOfLocked(p exchange.PeerAddress, vid datatype.VendorID, pid uint16) (uint32, bool) {
+	if c := m.consents[p]; c != nil && c.VendorID == vid && c.ProductID == pid {
+		return c.TargetSoftwareVersion, true
+	}
+	return 0, false
+}
+
+// dequeueLocked removes the entry from the queue, with its announcement and
+// its startUp suppression, and reports kind for it — [UpdateDone],
+// [UpdateFailed] with err, or nothing for 0. It is the only way an entry
+// leaves the queue. m.mu is held.
+//
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:525-537 at db91886c
+// (#dequeue).
+func (m *Manager) dequeueLocked(e *queueEntry, kind softwareupdate.UpdateEventKind, err error) {
+	m.abortAnnouncementLocked(e)
+	delete(m.startUpSuppress, e.peer)
+	m.queue = slices.DeleteFunc(m.queue, func(x *queueEntry) bool { return x == e })
+	if kind != 0 {
+		m.postOutcomeLocked(kind, e.peer, e.Target, err)
+	}
+}
+
+// abortAnnouncementLocked ends a running announcement of the entry early;
+// its result is ignored anyway (#abortAnnouncement,
+// SoftwareUpdateManager.ts:590-593 at db91886c).
+func (m *Manager) abortAnnouncementLocked(e *queueEntry) {
+	if e.announcement != nil {
+		e.announcement.abort(errAnnouncementAborted)
+	}
+}
+
+// postOutcomeLocked queues [UpdateDone] or [UpdateFailed] of the peer,
+// emitted once the change ends (#queueEvent,
+// SoftwareUpdateManager.ts:563-569 at db91886c).
+func (m *Manager) postOutcomeLocked(kind softwareupdate.UpdateEventKind, p exchange.PeerAddress, t softwareupdate.Target, err error) {
+	m.postEventLocked(softwareupdate.UpdateEvent{Kind: kind, Peer: p, Target: t, Err: err})
+}
+
+// postUpdateAvailableLocked queues updateAvailable of the peer
+// (requestConsentForUpdate, SoftwareUpdateManager.ts:1252-1259 at
+// db91886c).
+func (m *Manager) postUpdateAvailableLocked(p exchange.PeerAddress, details softwareupdate.SoftwareUpdateInfo, t softwareupdate.Target) {
+	m.postEventLocked(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateAvailable, Peer: p, Target: t, Info: details})
+}
+
+// postConsentChangedLocked queues [UpdateConsentChanged] (Go-only).
+func (m *Manager) postConsentChangedLocked(p exchange.PeerAddress, t softwareupdate.Target, consented bool) {
+	m.postEventLocked(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateConsentChanged, Peer: p, Target: t, Consented: consented})
+}
+
+// requestQueueRunLocked has the running change end with a queue run
+// (#triggerQueuedUpdate).
+func (m *Manager) requestQueueRunLocked() { m.queueRunPending = true }
+
+// touchLocked records that a change gave p state (seq, touched). m.mu is
+// held.
+func (m *Manager) touchLocked(p exchange.PeerAddress) {
+	m.seq++
+	m.touched[p] = m.seq
+}
+
+// readPresenceLocked reads the registry with m.mu released and returns, with
+// m.mu held again, which peers are gone as of that read: no node has the
+// address, and no change gave the peer state after the read began. m.mu
+// is held on entry and on return.
+func (m *Manager) readPresenceLocked() (gone func(exchange.PeerAddress) bool) {
+	snap := m.seq
+	m.mu.Unlock()
+	present := m.presence()
+	m.mu.Lock()
+	return func(p exchange.PeerAddress) bool { return !present(p) && m.touched[p] <= snap }
+}
+
+// unlock ends a change of the manager's state (#mutate,
+// SoftwareUpdateManager.ts:539-561 at db91886c): the attempts the rules
+// ended reset the entries that followed them (#endAttempt,
+// SoftwareUpdateManager.ts:1216-1227 at db91886c), a queue run the change
+// asked for runs — it reads the registry outside m.mu, so m.mu is released
+// for that read (readPresenceLocked). The change's events are emitted —
+// appended to the observers' queue, which takes their own lock and never
+// blocks — before each release of m.mu, so they are queued in the order
+// the changes held m.mu, whatever runs between a release and the next
+// change: a synchronous Save cannot let a later change's events overtake
+// them (the order [controller.SoftwareUpdates].Observe promises). The
+// saves and the other post-work run once m.mu is released, on the
+// caller.
+func (m *Manager) unlock() {
+	var post []func()
+	for {
+		m.resetEndedLocked()
+		if !m.queueRunPending {
+			break
+		}
+		m.queueRunPending = false
+		m.emitEventsLocked()
+		post = append(post, m.post...)
+		m.post = nil
+		m.runQueueLocked(m.readPresenceLocked())
+	}
+	m.emitEventsLocked()
+	post = append(post, m.post...)
+	m.post = nil
+	save, saveKnown := m.takeConsentSaveLocked(), m.takeAvailableSaveLocked()
+	m.mu.Unlock()
+	if save != nil {
+		save()
+	}
+	if saveKnown != nil {
+		saveKnown()
+	}
+	for _, fn := range post {
+		fn()
+	}
+}
+
+// postEventLocked records ev, an event of the running change; unlock
+// emits it. m.mu is held.
+func (m *Manager) postEventLocked(ev softwareupdate.UpdateEvent) {
+	m.events = append(m.events, ev)
+}
+
+// emitEventsLocked emits the running change's events, in order. m.mu is
+// held: emit only appends to the observers' queue.
+func (m *Manager) emitEventsLocked() {
+	for i := range m.events {
+		m.emit(m.events[i])
+	}
+	clear(m.events)
+	m.events = m.events[:0]
+}
+
+// resetEndedLocked resets the entries linked to the attempts the rules
+// ended since the last call (#endAttempt, SoftwareUpdateManager.ts:1216-1227
+// at db91886c), except while updates are suppressed. m.mu is held.
+func (m *Manager) resetEndedLocked() {
+	for _, a := range m.attempts.TakeEnded() {
+		if m.suppress {
+			continue
+		}
+		if e := m.linkedEntryLocked(a); e != nil {
+			m.log.Info("ota.manager.attempt_ended_reset", slog.String("node", peerString(e.peer)), slog.String("attempt", a.String()))
+			m.resetEntryProgressLocked(e)
+		}
+	}
+}

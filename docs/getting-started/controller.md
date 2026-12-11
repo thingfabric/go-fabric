@@ -1051,7 +1051,7 @@ same stored images: production ones always, test-net ones with
 two switches are independent — `AllowTestImages` alone no longer offers a
 local image; matter.js's `allowTestOtaImages` is both of them on.
 
-*Source: `controller/internal/updates/manager.go` (`updatePhase`, `unlock`, `runAnnouncement`), `controller/softwareupdate/images.go` (`applicable`).*
+*Source: `controller/internal/updates/manager.go` (`updatePhase`), `manager_entries.go` (`unlock`), `manager_queue.go` (`runAnnouncement`), `controller/softwareupdate/images.go` (`applicable`).*
 
 ```go
 images := softwareupdate.NewImages(softwareupdate.ImagesConfig{})

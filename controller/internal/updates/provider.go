@@ -200,9 +200,12 @@ func (s providerPorts) AdmitQuery(_ context.Context, op mattercore.OTAPeer, sess
 // admissionTransferOf is the node's running "ota" transfer, as an untyped
 // nil when none runs.
 func (m *Manager) admissionTransferOf(p exchange.PeerAddress) admissionTransfer {
-	if m.admitTransfer != nil {
-		return m.admitTransfer(p)
-	}
+	return m.deps.admissionOf(p)
+}
+
+// responderAdmission is admissionTransferOf from the BDX responder
+// (liveDeps).
+func (m *Manager) responderAdmission(p exchange.PeerAddress) admissionTransfer {
 	r := m.bdxResponder()
 	if r == nil {
 		return nil
@@ -217,9 +220,12 @@ func (m *Manager) admissionTransferOf(p exchange.PeerAddress) admissionTransfer 
 // cancelTransferForRestart cancels the node's transfer for its restart
 // (SoftwareUpdateManager.ts:1863-1872 at db91886c), outside m.mu.
 func (m *Manager) cancelTransferForRestart(p exchange.PeerAddress) error {
-	if m.disableTransfer != nil {
-		return m.disableTransfer(p)
-	}
+	return m.deps.disablePeer(p)
+}
+
+// responderDisable disables p for the "ota" scope and closes its transfer
+// on the BDX responder (liveDeps).
+func (m *Manager) responderDisable(p exchange.PeerAddress) error {
 	if r := m.bdxResponder(); r != nil {
 		return r.DisablePeerForScope(bdx.Peer{FabricIndex: p.FabricIndex, NodeID: p.NodeID}, "ota", true)
 	}

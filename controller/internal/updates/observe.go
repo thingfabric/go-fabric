@@ -54,9 +54,7 @@ func (m *Manager) Observe(fn func(softwareupdate.UpdateEvent)) (stop func()) {
 // emit queues ev for the observers; with none, or once closed, it is
 // dropped.
 func (m *Manager) emit(ev softwareupdate.UpdateEvent) {
-	if m.emitted != nil {
-		m.emitted(ev)
-	}
+	m.deps.observeEvent(ev)
 	o := &m.obs
 	o.mu.Lock()
 	defer o.mu.Unlock()

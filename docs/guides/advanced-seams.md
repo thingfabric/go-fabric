@@ -343,7 +343,7 @@ implements `BlobStreamer` promotes it, and the embedding type's own `Put`
 and `Get` are then bypassed for image files. A blob that implements
 `io.Closer` is closed by the BDX server when its transfer ends.
 
-*Source: `controller/ota.go`, `controller/ota_provider.go`, `controller/software_updates.go`, `controller/internal/updates/manager.go`, `controller/internal/updates/provider.go`.*
+*Source: `controller/ota.go`, `controller/ota_provider.go`, `controller/software_updates.go`, `controller/internal/updates/manager.go` (and its `manager_*.go`), `controller/internal/updates/provider.go`.*
 
 ## `controller/topology`
 
