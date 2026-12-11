@@ -6,13 +6,94 @@
 > module's root; the decision itself is unchanged.
 
 
-- **Status**: accepted (defer with plan)
+- **Status**: accepted (defer with plan); amended 2026-12-11 — the
+  decomposition is decided (owner decision E4 of the architecture review),
+  see the amendment below; the original decision stays as history
 - **Date**: 2026-06-15
 - **Related**:
   `bridge/bridge.go`,
   the analysis item Area 7 [W2]/[P2] in
   [`notes/audits/architecture-analysis-2026-06-15.md`](https://github.com/SukramJ/openccu-loom/blob/main/notes/audits/architecture-analysis-2026-06-15.md) (OpenCCU-Loom),
   [matter.js as the Matter gold standard](../../CLAUDE.md)
+
+## Amendment of 2026-12-11 — the decomposition is decided
+
+Owner decision E4 of the architecture review
+([`notes/review/architecture-review.md`](../../notes/review/architecture-review.md),
+finding 61), review wave C, charge 5. The deferral below rested on three
+premises; two of them no longer hold, and the step plan's mechanics are
+replaced.
+
+**The premises, measured again** (at `1f6c1747f`; a field is a name in
+`type Bridge struct`, counted by `TestBridgeFieldCount`):
+
+- 46 fields then, **121** now. The largest files of the package are
+  `bridge.go` (3766 lines), `subscribe.go` (3591) and `securechannel.go`
+  (3435).
+- "The fields are largely references to already-separate types" no longer
+  holds: 51 of the 121 fields are the Bridge's own state, in six cohesive
+  groups, each touched mostly from one or two files and guarded by a lock
+  of its own or by `b.mu` — not references.
+- "Validation tooling is not available here" no longer holds: matter.js is
+  checked out at the pin (`parity/schema.json` → `matter.sourceCommit`),
+  and the chip-tool suite runs in CI
+  ([`chiptool.yml`](../../.github/workflows/chiptool.yml)).
+
+**The cut.** Not the two facades of the original proposal
+(`CommissioningSession`, `IMEngine`), but six state components, each an
+unexported type of package `bridge` held as one named field of the Bridge,
+with its own lock and a method set:
+
+| Component | State | Lock | matter.js counterpart |
+| --- | --- | --- | --- |
+| `groupMembership` | the eight `group…` fields of the multicast membership reconciler | its own mutex (the former `groupNetMu`) | `ServerGroupNetworking`, held by `ServerNetworkRuntime` |
+| `sessionRoutes` | session → peer address, connection routes, route owners | its own mutex (the former `routeBindMu`) | the route belongs to the session (`Session.ts` `#channel`) |
+| `reporter` | the per-subscription report state (report-counter and exchange owners, send-error counts, quiet terminations, subject access, the emit lock, the chunk timeout override, the subscription targets) | its leaf locks; no new lock | the report state lives in `ServerSubscription` (`#sendUpdateErrorCounter`, `#currentSendExchange`) |
+| `changeWiring` | the host-listener wiring: unsubscribers, rewire and quiet-path state, listener generation and manager, the invoke-commit and write-hold tables | its own mutex for the three fields `b.mu` guarded; `rewireMu` and `quietMu` stay | the chain from a datasource commit to the node-wide `attrsChanged` observable (`ServerBehaviorBacking.ts:168-173` → `ProtocolService.ts:129-139`), which a `ServerSubscription` attaches itself to (`ServerSubscription.ts:752-756`) |
+| `scRouter` | the CASE Sigma1 records, the PASE claim, the optional PASE provider slot | its own mutex | `SecureChannelProtocol` holding the PASE and CASE handlers; the running PASE's state in `PaseServer`. The Sigma1 records have no counterpart: matter.js's CASE server has no replay step |
+| `commissioningGate` | the commissioning window, failed attempts and lockout, the PASE close maps | its own mutex for lockout and close maps; the attempt mutex and the atomics stay | `DeviceCommissioner` (window, fail-safe, the failed-attempt count on its window object); the timed lockout has no counterpart |
+
+matter.js paths are under `packages/` at `db91886c`. The ports, the
+lifecycle, the assembly and the advertisement stay with the Bridge: that
+is the composition root's role, as `ServerNetworkRuntime` is matter.js's.
+
+**Mechanics.** No embedded sub-struct with field promotion (step 1 of the
+old plan): promotion keeps every call site unchanged, and with it the
+access from everywhere — the opposite of the goal. A component is a named
+field, and `TestBridgeComponentStateIsPrivate`
+(`bridge/bridge_components_guard_test.go`) fails on a field access to a
+component from outside the files listed for it, tests included. Each
+component is moved in one commit (fields into the type, accesses through
+it, lock unchanged) and, where its state was under `b.mu`, switched to its
+own lock in a second commit; the two kinds are never mixed.
+
+**Rules**, normative for every component:
+
+1. Lock order is `b.mu` → component lock, never the reverse. A component
+   lock is a leaf: nothing of the Bridge and no port is called under it,
+   and component locks are not nested in one another.
+2. Ports stay slots of the Bridge under `b.mu`. A component receives a
+   port as an argument of the call or as a pointer set at `Start`, never
+   through `b.mu` from inside its own lock; a required port is fixed from
+   `Start` on, so reading the pointer and reading the component's state
+   need not share a lock.
+3. Calls back into the Bridge go through a narrow unexported interface per
+   component, which the Bridge implements; the component calls it without
+   holding its own lock.
+4. The public surface does not change: public methods stay on `*Bridge`
+   and delegate.
+
+**Validation.** Instead of "the chip-tool brief after each step": every
+commit builds and passes `go test -race` on `bridge`, `node` and the
+reference bridge, `make lint`, `cover-check`, `reachability-check`,
+`cite-check` and an empty `apidiff-check`; the lock-switching commits on
+the secure-channel path run their tests with `-count=5`, and the chip-tool
+suite runs on the pull request in CI. `TestBridgeFieldCount` and
+`TestBridgeFileLines` hold the measured field count and largest file as
+ratchets, lowered in the commit that moves them.
+
+**Non-goals.** No new public surface, no split into packages in this
+step (a later ADR), no change of behaviour.
 
 ## Context
 
