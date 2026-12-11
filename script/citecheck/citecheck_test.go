@@ -364,7 +364,7 @@ const citecheckDriftRatchet = 386
 // citation read lifted endpoint/allocate.go and
 // controller/client/interact.go to the pin (measured by make cite-report
 // on the charge-2 integration).
-const citecheckOffPinRatchet = 3093
+const citecheckOffPinRatchet = 3091
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

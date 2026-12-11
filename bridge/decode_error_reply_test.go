@@ -80,8 +80,8 @@ func TestUnsupportedOpcodeOpeningAnExchangeIsAnsweredInvalidAction(t *testing.T)
 
 // TestInvokePathWithoutClusterOrCommandIsInvalidAction pins Fable's S of
 // review C-G3: a CommandPathIB without its cluster or its command answers
-// StatusResponse(InvalidAction) — matter.js validates TlvCommandPath's
-// mandatory fields (packages/types/src/protocol/types/TlvCommandPath.ts:17-18
+// StatusResponse(InvalidAction) — matter.js declares both mandatory
+// (TlvField, packages/types/src/protocol/types/TlvCommandPath.ts:17-18
 // at db91886c) and connectedhomeip answers InvalidAction
 // (src/app/CommandHandlerImpl.cpp:282, :340-341 at 6170af84). It was
 // FAILURE before.

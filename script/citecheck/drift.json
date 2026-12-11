@@ -64,7 +64,7 @@
   },
   {
     "file": "binding/manager.go",
-    "line": 80,
+    "line": 79,
     "citation": "BindingManager.ts:333",
     "resolved": "packages/node/src/behaviors/binding/BindingManager.ts",
     "identifier": "forAddress",
@@ -73,7 +73,7 @@
   },
   {
     "file": "binding/manager.go",
-    "line": 511,
+    "line": 512,
     "citation": "BindingManager.ts:147-157",
     "resolved": "packages/node/src/behaviors/binding/BindingManager.ts",
     "identifier": "sourceEndpoint",
@@ -82,7 +82,7 @@
   },
   {
     "file": "binding/manager.go",
-    "line": 590,
+    "line": 591,
     "citation": "BindingManager.ts:513-520",
     "resolved": "packages/node/src/behaviors/binding/BindingManager.ts",
     "identifier": "#scheduleGroupRecheck",
@@ -724,7 +724,7 @@
   },
   {
     "file": "client/interaction/client_interaction_invoke_parity_matterjs_test.go",
-    "line": 334,
+    "line": 335,
     "citation": "ClientInteractionInvokeTest.ts:812-818",
     "resolved": "packages/protocol/test/action/client/ClientInteractionInvokeTest.ts",
     "identifier": "InteractionModelRevision",
@@ -787,7 +787,7 @@
   },
   {
     "file": "client/interaction/invoke.go",
-    "line": 149,
+    "line": 153,
     "citation": "InteractionMessenger.ts:1227-1250",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "StatusResponse",
@@ -796,7 +796,7 @@
   },
   {
     "file": "client/interaction/invoke.go",
-    "line": 384,
+    "line": 392,
     "citation": "InteractionMessenger.ts:1440-1452",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "sendTimedRequest",
@@ -805,7 +805,7 @@
   },
   {
     "file": "client/interaction/invoke_batcher_parity_matterjs_test.go",
-    "line": 396,
+    "line": 397,
     "citation": "ClientInteraction.ts:186",
     "resolved": "packages/protocol/src/action/client/ClientInteraction.ts",
     "identifier": "isBatchable",
@@ -814,7 +814,7 @@
   },
   {
     "file": "client/interaction/invoke_request_parity_matterjs_test.go",
-    "line": 172,
+    "line": 171,
     "citation": "InvokeTest.ts:142",
     "resolved": "packages/protocol/test/action/request/InvokeTest.ts",
     "identifier": "suppressResponse",
@@ -823,7 +823,7 @@
   },
   {
     "file": "client/interaction/invoke_request_parity_matterjs_test.go",
-    "line": 183,
+    "line": 182,
     "citation": "InvokeTest.ts:146",
     "resolved": "packages/protocol/test/action/request/InvokeTest.ts",
     "identifier": "suppressResponse",
@@ -832,7 +832,7 @@
   },
   {
     "file": "client/interaction/invoke_request_parity_matterjs_test.go",
-    "line": 191,
+    "line": 190,
     "citation": "InvokeTest.ts:150-152",
     "resolved": "packages/protocol/test/action/request/InvokeTest.ts",
     "identifier": "timedRequest",
@@ -841,7 +841,7 @@
   },
   {
     "file": "client/interaction/invoke_request_parity_matterjs_test.go",
-    "line": 199,
+    "line": 198,
     "citation": "InvokeTest.ts:157",
     "resolved": "packages/protocol/test/action/request/InvokeTest.ts",
     "identifier": "timedRequest",
@@ -2233,7 +2233,7 @@
   },
   {
     "file": "controller/client/window.go",
-    "line": 158,
+    "line": 157,
     "citation": "CommissioningClient.ts:486-497",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "openBasicCommissioningWindow",
@@ -2270,7 +2270,7 @@
   },
   {
     "file": "controller/commissioner/commissioner.go",
-    "line": 469,
+    "line": 468,
     "citation": "NodeSession.ts:349-352",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "initiateForceClose",
@@ -2552,7 +2552,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 1328,
+    "line": 1323,
     "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:425-459",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "db021da0",
@@ -3020,7 +3020,7 @@
   },
   {
     "file": "node/ota_parity_matterjs_test.go",
-    "line": 646,
+    "line": 645,
     "citation": "OtaTest.ts:583-598",
     "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
     "identifier": "BusyOtaProviderServer",
