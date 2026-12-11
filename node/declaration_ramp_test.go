@@ -14,14 +14,12 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
-	"thingfabric.dev/go-fabric/datatype"
 
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -114,10 +112,6 @@ var (
 	_ levelcontroldef.NativeSwitcher  = switcherRamp{}
 	_ levelcontroldef.NativePersister = persistRamp{}
 )
-
-func levelCmd(ep datatype.EndpointNumber, cmd datatype.CommandID) im.ConcreteCommandPath {
-	return im.ConcreteCommandPath{Endpoint: ep, Cluster: levelcontroldef.ClusterID, Command: cmd}
-}
 
 // TestDeclaredRampDimmer is #228 for a light: a DimmableLight declared
 // with Ramp ramps the device, and MoveToLevelWithOnOff switches the

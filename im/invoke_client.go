@@ -45,7 +45,7 @@ func MarshalInvokeRequestTLVWith(enc *tlv.Encoder, req InvokeRequest, fieldsWrit
 	enc.StartArray(tlv.ContextTag(tagInvokeReqInvokeRequests))
 	for _, inv := range req.Invokes {
 		enc.StartStruct(tlv.AnonymousTag())
-		inv.Path.MarshalTLV(enc, tlv.ContextTag(tagCmdDataPath))
+		marshalCommandPath(enc, tlv.ContextTag(tagCmdDataPath), inv.Path)
 		fieldsWriter(enc, tlv.ContextTag(tagCmdDataFields), inv.Fields)
 		if inv.HasCommandRef {
 			enc.PutUint(tlv.ContextTag(tagCmdDataRef), uint64(inv.CommandRef))

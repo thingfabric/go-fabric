@@ -109,7 +109,7 @@ func HandleGroupInvoke(ctx context.Context, d GroupDispatcher, subject contract.
 		return GroupInvokeReport{Status: StatusSuccess}
 	}
 	inv := req.Invokes[0]
-	path := inv.Path.(WildcardCommandPath) //nolint:forcetypeassert // checked above
+	path, _ := inv.Path.(WildcardCommandPath) // checked above
 	report := GroupInvokeReport{Status: StatusSuccess, Processed: true, Requested: []WildcardCommandPath{path}}
 	if len(subject.Group.Endpoints) == 0 {
 		return report // "No endpoints mapped to group, skipping wildcard invoke"

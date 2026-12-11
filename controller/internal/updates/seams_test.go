@@ -101,7 +101,7 @@ func (d *testDeps) nodeBasicInformation(p exchange.PeerAddress) (basicinfo.State
 	return d.live.nodeBasicInformation(p)
 }
 
-func (d *testDeps) nodeOTARequestor(p exchange.PeerAddress) (datatype.EndpointNumber, datatype.VendorID, uint16, bool, bool) {
+func (d *testDeps) nodeOTARequestor(p exchange.PeerAddress) (endpoint datatype.EndpointNumber, vid datatype.VendorID, pid uint16, found, applicable bool) {
 	if d.node != nil {
 		v, ok := d.node(p)
 		if !ok {

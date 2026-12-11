@@ -73,7 +73,7 @@ func (d liveDeps) nodeBasicInformation(p exchange.PeerAddress) (basicinfo.State,
 	return d.m.registryBasicInformationOf(p)
 }
 
-func (d liveDeps) nodeOTARequestor(p exchange.PeerAddress) (datatype.EndpointNumber, datatype.VendorID, uint16, bool, bool) {
+func (d liveDeps) nodeOTARequestor(p exchange.PeerAddress) (endpoint datatype.EndpointNumber, vid datatype.VendorID, pid uint16, found, applicable bool) {
 	return d.m.registryOTARequestor(p)
 }
 

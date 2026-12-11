@@ -190,10 +190,6 @@ func (p *thermostatPair) secondPeer(t *testing.T) *fabrictest.Pair {
 	return q
 }
 
-func (p *thermostatPair) commandPath(cmd datatype.CommandID) im.ConcreteCommandPath {
-	return im.ConcreteCommandPath{Endpoint: p.ep, Cluster: tdef.ClusterID, Command: cmd}
-}
-
 func (p *thermostatPair) attrPath(attr datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: p.ep, Cluster: tdef.ClusterID, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
