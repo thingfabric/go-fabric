@@ -234,7 +234,7 @@ const (
 
 // AccessControlEntryChangedEvent is the payload for event 0x0000 on
 // cluster 0x001F. Mirrors Matter §9.10.7.1 and matter.js
-// packages/model/src/standard/elements/access-control.element.ts:62-74.
+// packages/model/src/standard/elements/access-control.element.ts:72-85 at db91886c.
 // Priority: Info (MatterEventPriorityInfo).
 //
 // AdminNodeID and AdminPasscodeID are both nullable (quality X): the
@@ -252,7 +252,7 @@ type AccessControlEntryChangedEvent struct {
 
 // AccessControlExtensionChangedEvent is the payload for event 0x0001
 // on cluster 0x001F. Mirrors Matter §9.10.7.2 and matter.js
-// packages/model/src/standard/elements/access-control.element.ts:84-98
+// packages/model/src/standard/elements/access-control.element.ts:87-103 at db91886c
 // (same field set as AccessControlEntryChanged, but LatestValue is an
 // AccessControlExtensionStruct). Priority: Info
 // (MatterEventPriorityInfo).
@@ -983,7 +983,7 @@ func (a *AccessControl) writeACL(ctx context.Context, value any) ([]datatype.Att
 
 // validateACLEntries is the ACL write's validation of the written entries.
 func (a *AccessControl) validateACLEntries(entries []store.ACLEntry) error {
-	// Validation — Mirrors chip src/access/AccessControl.cpp:680-764
+	// Validation — Mirrors chip src/access/AccessControl.cpp:681-763 at 6170af84
 	// Entry::IsValid() and matter.js packages/node/src/behaviors/
 	// access-control/AccessControlServer.ts:165-265. Rules:
 	//   1. AccessControlEntriesPerFabric (≤ 4 entries on this fabric).
@@ -994,16 +994,16 @@ func (a *AccessControl) validateACLEntries(entries []store.ACLEntry) error {
 	//   5. Group-AuthMode entries must NOT carry Administer privilege.
 	//   6. CASE-AuthMode: each non-zero subject must be a valid CASE
 	//      NodeID (operational range) or CASE Auth Tag.
-	//      Mirrors chip AccessControl.cpp:735 IsValidCaseNodeId check.
+	//      Mirrors chip AccessControl.cpp:736 at 6170af84 IsValidCaseNodeId check.
 	//   7. Group-AuthMode: each subject must be a valid Group NodeID
 	//      (0xFFFF_FFFF_FFFF_FF00 .. 0xFFFF_FFFF_FFFF_FFFF range).
-	//      Mirrors chip AccessControl.cpp:735 IsValidGroupNodeId check.
+	//      Mirrors chip AccessControl.cpp:736 at 6170af84 IsValidGroupNodeId check.
 	//   8. Target ClusterId must be ≤ 0xFFFF_FFFF (Matter §7.18.2.4).
-	//      Mirrors chip AccessControl.cpp:746 IsValidClusterId.
+	//      Mirrors chip AccessControl.cpp:747 at 6170af84 IsValidClusterId.
 	//   9. Target EndpointId must be ≤ 0xFFFE (0xFFFF is wildcard/invalid).
-	//      Mirrors chip AccessControl.cpp:747 IsValidEndpointId.
+	//      Mirrors chip AccessControl.cpp:748 at 6170af84 IsValidEndpointId.
 	//  10. Target DeviceTypeId must be ≤ 0xFFFF_FFFF.
-	//      Mirrors chip AccessControl.cpp:748 IsValidDeviceTypeId.
+	//      Mirrors chip AccessControl.cpp:749 at 6170af84 IsValidDeviceTypeId.
 	//  11. DeviceType and Endpoint on the same Target are mutually exclusive.
 	//  12. At least one of (Cluster, Endpoint, DeviceType) must be set on each Target.
 	// Limit failures → ResourceExhausted; semantic failures →
@@ -1013,7 +1013,7 @@ func (a *AccessControl) validateACLEntries(entries []store.ACLEntry) error {
 	// per-fabric limit — the FabricIndex a client puts on the wire is
 	// raw input, not a scope. matter.js reaches the same count through
 	// its fabric-scoped write machinery, which has already stamped the
-	// accessing fabric before AccessControlServer.ts:186-189 filters on
+	// accessing fabric before AccessControlServer.ts:178-181 at db91886c filters on
 	// it; counting the client's own value here instead let a list of
 	// entries tagged with a foreign index pass the limit and then be
 	// stored, all of them, on the writer's fabric.
@@ -1063,7 +1063,7 @@ func (a *AccessControl) validateACLEntry(i int, e store.ACLEntry) error {
 // validateACLSubjects validates the subjects of the written entry i.
 func validateACLSubjects(i int, e store.ACLEntry) error {
 	// Subject range validation per AuthMode.
-	// Mirrors chip src/access/AccessControl.cpp:735 IsValidCaseNodeId /
+	// Mirrors chip src/access/AccessControl.cpp:736 at 6170af84 IsValidCaseNodeId /
 	// IsValidGroupNodeId per-subject checks inside Entry::IsValid().
 	for j, subj := range e.Subjects {
 		if subj == 0 {
@@ -1103,7 +1103,7 @@ func validateACLTargets(i int, e store.ACLEntry) error {
 		// packages/node/src/behaviors/access-control/AccessControlServer.ts:254-265 at db91886c
 		// (ClusterId.isValid / EndpointNumber.isValid / DeviceTypeId.isValid,
 		// each throwing ConstraintError). Cross-check chip
-		// AccessControl.cpp:746-748 IsValidClusterId / IsValidEndpointId /
+		// AccessControl.cpp:747-749 at 6170af84 IsValidClusterId / IsValidEndpointId /
 		// IsValidDeviceTypeId guards in Entry::IsValid().
 		if t.Cluster != nil && !aclIsValidClusterID(*t.Cluster) {
 			return spec.Errorf(im.StatusConstraintError, "core: AccessControl.ACL[%d].Targets[%d] write: constraint error: Cluster 0x%08X is not a valid ClusterId", i, j, *t.Cluster)
@@ -1257,7 +1257,7 @@ func (a *AccessControl) writeExtension(ctx context.Context, value any) ([]dataty
 	}
 	stamped := stageExtension(entries, fabric)
 	// The read of the held entries, the comparison and the store are
-	// one step under writeMu, as for Acl above: entries equal to the
+	// one step under writeMu, as for the ACL in commitACL: entries equal to the
 	// held ones are neither persisted nor stored, advance no version
 	// and fire no event (Datasource.ts:1476-1492 at db021da0).
 	a.writeMu.Lock()
@@ -1379,7 +1379,7 @@ func (a *AccessControl) commitExtension(ctx context.Context, fabric datatype.Fab
 func (a *AccessControl) notifyExtensionChanged(ctx context.Context, fabric datatype.FabricIndex, c extensionCommit, stamped []acldef.AccessControlExtensionStruct) {
 	emitter, endpoint, oldExtensions := c.emitter, c.endpoint, c.oldExtensions
 	// Emit AccessControlExtensionChanged per Matter §9.10.7.2, the
-	// same way the ACL write emits AccessControlEntryChanged above:
+	// same way notifyACLChanged emits AccessControlEntryChanged:
 	// one event per write, ChangeType derived from the per-fabric
 	// list-length delta, LatestValue=nil for a bulk-replace (spec
 	// quality X — permitted to omit) unless exactly one entry is

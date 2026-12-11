@@ -87,6 +87,39 @@ func TestChunkedWriteIsAuthorizedOnce(t *testing.T) {
 	}
 }
 
+// TestChunkedWriteIsAuthorizedOnceAcrossMessages pins that the
+// authorize-once rule of [TestChunkedWriteIsAuthorizedOnce] carries over
+// the chunks of one write interaction: the REPLACE-ALL in a message that
+// announces more and the append in the next message, both under the
+// interaction's [WriteTransaction], are authorized once — the append is
+// not refused by the ACL its own replace emptied (TC-ACL-2.6, 2.8).
+func TestChunkedWriteIsAuthorizedOnceAcrossMessages(t *testing.T) {
+	t.Parallel()
+	acl := ConcreteAttributePath{Endpoint: 0, Cluster: 0x001F, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+	appendPath := acl
+	appendPath.ListAppend = true
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x77})
+	ctx = WithWriteTransaction(ctx, NewWriteTransaction(&WriteHolds{}))
+
+	d := &lockoutACL{}
+	first := HandleWrite(ctx, d, contract.SubjectOf(ctx), WriteRequest{
+		MoreChunkedMessages: true,
+		Writes:              []AttributeWrite{{Path: acl, Value: AttributeValue{Value: []int{}}}},
+	}).Response
+	if len(first.Responses) != 1 || first.Responses[0].Status.Status != StatusSuccess {
+		t.Fatalf("chunk 1 (REPLACE-ALL): %+v, want one Success", first.Responses)
+	}
+	second := HandleWrite(ctx, d, contract.SubjectOf(ctx), WriteRequest{
+		Writes: []AttributeWrite{{Path: appendPath, Value: AttributeValue{Value: 1}}},
+	}).Response
+	if len(second.Responses) != 1 || second.Responses[0].Status.Status != StatusSuccess {
+		t.Fatalf("chunk 2 (append): %+v, want one Success: the append was authorized again against the emptied ACL", second.Responses)
+	}
+	if d.writes != 2 {
+		t.Errorf("%d writes reached the dispatcher, want the replace and its append", d.writes)
+	}
+}
+
 // TestListAppendWriteMark pins the list-append write mark.
 func TestListAppendWriteMark(t *testing.T) {
 	t.Parallel()

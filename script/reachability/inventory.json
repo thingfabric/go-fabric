@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11525,
+  "entry_points": 11526,
   "initializers": 399,
   "entry_packages": [
     ".",
@@ -321,9 +321,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27965,
+    "total_exported": 27966,
     "reachable": 21517,
-    "whitelisted": 6429,
+    "whitelisted": 6430,
     "unreachable": 19
   },
   "by_package": [
@@ -33769,6 +33769,13 @@
     },
     {
       "package": "im",
+      "identifier": "TestChunkedWriteIsAuthorizedOnceAcrossMessages",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "im/write_chunked_acl_test.go",
+      "line": 96
+    },
+    {
+      "package": "im",
       "identifier": "TestClientDecodersKeepTheWholeRange",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/client_decode_range_parity_matterjs_test.go",
@@ -34703,7 +34710,7 @@
       "identifier": "TestListAppendWriteMark",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/write_chunked_acl_test.go",
-      "line": 91
+      "line": 124
     },
     {
       "package": "im",

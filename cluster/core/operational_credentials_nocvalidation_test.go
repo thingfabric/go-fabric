@@ -119,8 +119,11 @@ func TestAddNOC_SameFabricIDAndRootTwiceRejectedAsFabricConflict(t *testing.T) {
 // UpdateNOC validates the new NOC's chain against the fabric's STORED
 // root — a NOC signed by an unrelated root fails chain verification and
 // is rejected with NodeOperationalCertStatusInvalidNoc. Mirrors matter.js
-// FailsafeContext.ts:216-223 buildUpdatedFabric → Fabric.ts:541-579
-// setOperationalCert and chip FabricTable.cpp:854-882.
+// FailsafeContext.ts:220-226 buildUpdatedFabric → Fabric.ts:588-590
+// updateOperationalCert, which verifies the NOC against the fabric's own
+// root (#verifyOperationalCert, :607-636), the error mapped to InvalidNoc
+// (OperationalCredentialsServer.ts:185-194), all at db91886c; and chip
+// FabricTable.cpp:854-882 at 6170af84.
 func TestUpdateNOC_SignedByDifferentRootRejectedAsInvalidNOC(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

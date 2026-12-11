@@ -79,7 +79,7 @@ type OperationalCredentials struct {
 	// attestation material; attestationProvider is nil once resolved.
 	attestationMu       sync.Mutex
 	attestationProvider func(ctx context.Context) (OpcredsAttestation, error)
-	onFabricInstalled   func(ctx context.Context, fabricIndex datatype.FabricIndex, fabricID datatype.FabricID, nodeID datatype.NodeID, rootPublicKey []byte)
+	onFabricInstalled   fabricInstalledHook
 	// fabricLeaving are the callbacks of a fabric about to be removed
 	// ([OperationalCredentials.OnFabricLeaving]), in registration order.
 	fabricLeaving fabricHooks
@@ -2504,6 +2504,10 @@ func verifyAddNOCCert(req addNOCRequest, pendingKey, root, rootDER []byte, exist
 	return addNOCValidated{noc: noc, root: root, rootDER: rootDER}, nil, nil
 }
 
+// fabricInstalledHook is the host's hook a committed AddNOC calls with
+// the installed fabric ([OpcredsConfig].OnFabricInstalled).
+type fabricInstalledHook func(ctx context.Context, fabricIndex datatype.FabricIndex, fabricID datatype.FabricID, nodeID datatype.NodeID, rootPublicKey []byte)
+
 // addNOCStaged is what AddNOC's staging hands its commit: the pending row's
 // index and record and the default ACL entry it installed.
 type addNOCStaged struct {
@@ -2641,7 +2645,7 @@ func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequ
 // commitAddNOC makes the staged fabric the fail-safe context's subject,
 // re-arms the fail-safe onto it and advances the DataVersion; it returns
 // the fabric-installed hook to notify.
-func (o *OperationalCredentials) commitAddNOC(idx datatype.FabricIndex) func(ctx context.Context, fabricIndex datatype.FabricIndex, fabricID datatype.FabricID, nodeID datatype.NodeID, rootPublicKey []byte) {
+func (o *OperationalCredentials) commitAddNOC(idx datatype.FabricIndex) fabricInstalledHook {
 	o.mu.Lock()
 	// The fail-safe context's subject: the row CommissioningComplete
 	// commits. It also marks that a NOC command was invoked, so a
@@ -2673,7 +2677,7 @@ func (o *OperationalCredentials) commitAddNOC(idx datatype.FabricIndex) func(ctx
 
 // notifyAddNOC tells the host of the installed fabric and moves the PASE
 // session the AddNOC arrived on onto it.
-func (o *OperationalCredentials) notifyAddNOC(ctx context.Context, s addNOCStaged, hook func(ctx context.Context, fabricIndex datatype.FabricIndex, fabricID datatype.FabricID, nodeID datatype.NodeID, rootPublicKey []byte)) {
+func (o *OperationalCredentials) notifyAddNOC(ctx context.Context, s addNOCStaged, hook fabricInstalledHook) {
 	idx, rec := s.idx, s.rec
 	if hook != nil {
 		hook(ctx, idx, rec.FabricID, rec.NodeID, rec.RootPublicKey)
@@ -2689,8 +2693,8 @@ func (o *OperationalCredentials) notifyAddNOC(ctx context.Context, s addNOCStage
 	// which answers InvalidAuthentication (TC-CGEN-2.4). matter.js
 	// OperationalCredentialsServer.addNoc sets `session.fabric = fabric`
 	// for a PASE session, chip calls SecureSession::AdoptFabricIndex.
-	if s := contract.CommissioningSessionFromContext(ctx); s != nil {
-		if err := s.AdoptFabric(idx); err != nil {
+	if sess := contract.CommissioningSessionFromContext(ctx); sess != nil {
+		if err := sess.AdoptFabric(idx); err != nil {
 			o.logger().Warn("matter.opcreds.addnoc.adopt_refused",
 				slog.Int("fabric_index", int(idx)), slog.Any("err", err))
 		}

@@ -1289,7 +1289,7 @@
   },
   {
     "file": "cluster/core/operational_credentials_nocvalidation_test.go",
-    "line": 158,
+    "line": 161,
     "citation": "Fabric.ts:614-616",
     "resolved": "packages/protocol/src/fabric/Fabric.ts",
     "at": "db021da0",

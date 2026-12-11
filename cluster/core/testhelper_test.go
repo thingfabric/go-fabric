@@ -831,7 +831,7 @@ func issueCSRPendingPubKey(ctx context.Context, t *testing.T, oc *core.Operation
 	}
 	csrResp, ok := resp.(opcredsdef.CsrResponse)
 	if !ok {
-		t.Fatalf("CSRRequest response type = %T, want core.CSRResponse", resp)
+		t.Fatalf("CSRRequest response type = %T, want opcredsdef.CsrResponse", resp)
 	}
 	raw, _ := extractPendingCSRPubKey(t, csrResp.NocsrElements)
 	return raw
