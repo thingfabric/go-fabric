@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -24,7 +24,7 @@ func TestRestoreAppliesStartUpOnOffToTheRestoredOnOff(t *testing.T) {
 		t.Helper()
 		s, err := onoff.New(onoff.Config{
 			Features: onoffdef.FeatureLighting, Bridged: bridged,
-			Initial: map[datatype.AttributeID]any{onoffdef.AttrOnOff: false, onoffdef.AttrStartUpOnOff: toggle},
+			Initial: onoffdef.Patch{OnOff: new(false), StartUpOnOff: new(spec.ValueOf(onoffdef.StartUpOnOffEnum(toggle)))},
 		})
 		if err != nil {
 			t.Fatal(err)

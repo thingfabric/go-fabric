@@ -6,7 +6,6 @@ package device
 import (
 	"errors"
 	"fmt"
-	"maps"
 
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -113,8 +112,7 @@ func newAvStreamServer(b defaultBuild) (contract.ClusterServer, error) {
 		Video: d.VideoStreamPort, Audio: d.AudioStreamPort, Snapshot: d.SnapshotStreamPort, Capture: d.SnapshotCapturePort,
 	}
 	configFrom(&cfg, b.def, b.initial)
-	cfg.Initial = maps.Clone(b.initial)
-	clear(b.initial)
+	configFrom(&cfg.Initial, b.def, b.initial)
 	srv, err := camera.NewAvStream(cfg)
 	if errors.Is(err, camera.ErrAvStreamConfig) || errors.Is(err, camera.ErrNoStreamPort) {
 		return nil, notServed(err)

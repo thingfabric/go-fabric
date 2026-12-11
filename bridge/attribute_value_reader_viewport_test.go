@@ -11,7 +11,6 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/camera"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -48,9 +47,9 @@ func TestAttributeValueReader_Viewport(t *testing.T) {
 	sensor := csdef.VideoSensorParamsStruct{SensorWidth: 1920, SensorHeight: 1080, MaxFps: 30}
 	srv, err := camera.NewAvStream(camera.AvStreamConfig{
 		Features: csdef.FeatureVideo, Video: viewportPorts{},
-		Initial: map[datatype.AttributeID]any{
-			csdef.AttrVideoSensorParams:     sensor,
-			csdef.AttrMinViewportResolution: csdef.VideoResolutionStruct{Width: 640, Height: 360},
+		Initial: csdef.Patch{
+			VideoSensorParams:     new(sensor),
+			MinViewportResolution: new(csdef.VideoResolutionStruct{Width: 640, Height: 360}),
 		},
 	})
 	if err != nil {

@@ -106,11 +106,12 @@ type Config struct {
 	Sink Sink
 	// Initial holds the values the server starts with — the persisted
 	// OnOff and StartUpOnOff (quality N), say — checked against the
-	// model. A served attribute it leaves out starts at false / 0 / null
+	// model; setting an attribute the selection does not serve is refused.
+	// A served attribute it leaves out starts at false / 0 / null
 	// (OnOff, GlobalSceneControl, OnTime and OffWaitTime; StartUpOnOff),
 	// the values matter.js's logic reads an unset attribute as
 	// (OnOffServer.ts:39, :105, :132, :159).
-	Initial map[datatype.AttributeID]any
+	Initial onoffdef.Patch
 	// BootReason optionally returns the node's GeneralDiagnostics
 	// BootReason; StartUpOnOff is not applied after a software update
 	// (OnOffServer.ts:36, #getBootReason :324-329, at db021da0). nil
@@ -243,9 +244,7 @@ func New(cfg Config) (*Server, error) {
 		initial[onoffdef.AttrOffWaitTime] = uint16(0)
 		initial[onoffdef.AttrStartUpOnOff] = nil
 	}
-	for id, v := range cfg.Initial {
-		initial[id] = v
-	}
+	maps.Copy(initial, cfg.Initial.AttributeValues())
 	if err := srv.SetAttributes(specbase.Values(initial)); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidConfig, err)
 	}

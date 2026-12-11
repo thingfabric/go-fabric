@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/device"
 
@@ -611,7 +612,7 @@ func TestBootReason(t *testing.T) {
 		t.Helper()
 		srv, err := onoff.New(onoff.Config{
 			Features: onoffdef.FeatureLighting, BootReason: n.BootReason,
-			Initial: map[datatype.AttributeID]any{onoffdef.AttrStartUpOnOff: onoffdef.StartUpOnOffOn},
+			Initial: onoffdef.Patch{StartUpOnOff: new(spec.ValueOf(onoffdef.StartUpOnOffOn))},
 		})
 		if err != nil {
 			t.Fatal(err)
