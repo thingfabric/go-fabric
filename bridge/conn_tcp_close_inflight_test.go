@@ -94,7 +94,7 @@ func testTCPCloseInFlight(t *testing.T, resume func(b *Bridge, c *tcp.Conn, rout
 	// handleTCPClose runs on the connection's reader once it returns,
 	// and marks nothing a test could wait on but the route's removal.
 	pollWall(t, "the close-time eviction", func() bool {
-		_, ok := b.connRoutes.Load(server)
+		_, ok := b.routes.loadConn(server)
 		return !ok
 	})
 
@@ -104,10 +104,10 @@ func testTCPCloseInFlight(t *testing.T, resume func(b *Bridge, c *tcp.Conn, rout
 	recvWall(t, handled, "the handler never returned")
 
 	h.awaitRegistryClose(uint16(harnessLocalSessionID))
-	if _, ok := b.sessionPeerAddrs.Load(harnessLocalSessionID); ok {
+	if _, ok := b.routes.loadPeer(harnessLocalSessionID); ok {
 		t.Fatal("evicted session still has a route")
 	}
-	if _, ok := b.connRoutes.Load(server); ok {
+	if _, ok := b.routes.loadConn(server); ok {
 		t.Fatal("the closed connection's route outlived the close")
 	}
 }

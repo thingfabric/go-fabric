@@ -2015,10 +2015,8 @@ func (b *Bridge) currentPeerAddr(sessionID datatype.SessionID, fallback net.Addr
 	if sessionID == 0 {
 		return fallback
 	}
-	if raw, ok := b.sessionPeerAddrs.Load(sessionID); ok {
-		if addr, ok := raw.(net.Addr); ok && !isNilRoute(addr) {
-			return addr
-		}
+	if addr, ok := b.routes.peerAddr(sessionID); ok && !isNilRoute(addr) {
+		return addr
 	}
 	return fallback
 }

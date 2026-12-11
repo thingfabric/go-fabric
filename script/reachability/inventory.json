@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11553,
+  "entry_points": 11554,
   "initializers": 399,
   "entry_packages": [
     ".",
@@ -321,9 +321,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28345,
+    "total_exported": 28346,
     "reachable": 21881,
-    "whitelisted": 6445,
+    "whitelisted": 6446,
     "unreachable": 19
   },
   "by_package": [
@@ -407,7 +407,7 @@
       "package": "bridge",
       "identifier": "Bridge.ControllerRTT",
       "file": "bridge/bridge.go",
-      "line": 3741,
+      "line": 3710,
       "kind": "method"
     },
     {
@@ -1558,28 +1558,28 @@
       "identifier": "TestBridgeComponentStateGuardReportsForeignAccess",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bridge_components_guard_test.go",
-      "line": 59
+      "line": 60
     },
     {
       "package": "bridge",
       "identifier": "TestBridgeComponentStateIsPrivate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bridge_components_guard_test.go",
-      "line": 48
+      "line": 49
     },
     {
       "package": "bridge",
       "identifier": "TestBridgeFieldCount",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bridge_components_guard_test.go",
-      "line": 103
+      "line": 104
     },
     {
       "package": "bridge",
       "identifier": "TestBridgeFileLines",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bridge_components_guard_test.go",
-      "line": 124
+      "line": 125
     },
     {
       "package": "bridge",
@@ -8195,6 +8195,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_session_params_test.go",
       "line": 52
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestSessionRoutesUnderWriterPressure",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/session_routes_test.go",
+      "line": 37
     },
     {
       "package": "bridge",

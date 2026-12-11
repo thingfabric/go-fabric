@@ -35,8 +35,8 @@ func TestLivePeerSessionNewestByPeerActivity(t *testing.T) {
 			t.Fatal(err)
 		}
 		udp := &net.UDPAddr{IP: net.IPv6loopback, Port: 5541}
-		dev.br.sessionPeerAddrs.Store(olderSID, udp)
-		dev.br.sessionPeerAddrs.Store(newerSID, udp)
+		dev.br.routes.storePeer(olderSID, udp)
+		dev.br.routes.storePeer(newerSID, udp)
 
 		// The peer sends on the session with the lower id.
 		advance(time.Millisecond)
@@ -66,7 +66,7 @@ func TestLivePeerSessionNewestByPeerActivity(t *testing.T) {
 		// The newer-id session moves onto a TCP connection: it is the one a
 		// Large Message request takes, although the peer sent on the other
 		// one last.
-		dev.br.sessionPeerAddrs.Store(newerSID, dev.br.routeFor(&fakeConn{}))
+		dev.br.routes.storePeer(newerSID, dev.br.routeFor(&fakeConn{}))
 		s, ok = dev.br.LivePeerSession(resumeFabricIndex, datatype.NodeID(resumeCtrlNode), PeerSessionRequirement{LargeMessage: true})
 		if !ok || s.link.sessionID != newerSID || s.transport() != "tcp" {
 			t.Fatalf("Large Message session = %+v, %v; want %#x over tcp", s, ok, newerSID)

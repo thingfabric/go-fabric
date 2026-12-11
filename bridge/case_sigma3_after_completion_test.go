@@ -141,7 +141,7 @@ func prepareCASE(t *testing.T, r *unsecuredRig, clk clock.Clock) *completedCase 
 // route is the established session's UDP route.
 func (c *completedCase) route(t *testing.T) string {
 	t.Helper()
-	v, ok := c.r.b.sessionPeerAddrs.Load(completedCaseSessionID)
+	v, ok := c.r.b.routes.loadPeer(completedCaseSessionID)
 	if !ok {
 		t.Fatal("the established session has no route")
 	}
@@ -616,8 +616,8 @@ func TestSigma1AgainAfterCompletionBeginsAfresh(t *testing.T) {
 				t.Fatalf("route %T", route)
 			}
 			holds := func() int {
-				c.r.b.routeBindMu.Lock()
-				defer c.r.b.routeBindMu.Unlock()
+				c.r.b.routes.lock()
+				defer c.r.b.routes.unlock()
 				return len(r.handshakes)
 			}
 			for i, step := range []struct {

@@ -45,8 +45,8 @@ func TestEvictedCASEResponderReleasesOnlyItsOwnConnectionHold(t *testing.T) {
 			}
 		}
 		held := func(r *connRoute) int {
-			b.routeBindMu.Lock()
-			defer b.routeBindMu.Unlock()
+			b.routes.lock()
+			defer b.routes.unlock()
 			return r.liveHandshakesLocked(time.Now())
 		}
 		for _, p := range peers {

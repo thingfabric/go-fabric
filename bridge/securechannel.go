@@ -3166,10 +3166,8 @@ func (b *Bridge) handleSecureChannelStatusReport(src net.Addr, requestHdr *messa
 // skips the notification (best-effort, matching the try/catch around
 // matter.js ExchangeManager.ts:790-800 #sendCloseSession at db91886c).
 func (b *Bridge) resolveSessionPeerAddr(sessionID datatype.SessionID) net.Addr {
-	if raw, ok := b.sessionPeerAddrs.Load(sessionID); ok {
-		if addr, ok := raw.(net.Addr); ok && !isNilRoute(addr) {
-			return addr
-		}
+	if addr, ok := b.routes.peerAddr(sessionID); ok && !isNilRoute(addr) {
+		return addr
 	}
 	var addr net.Addr
 	b.routing.subTargets.Range(func(_, v any) bool {

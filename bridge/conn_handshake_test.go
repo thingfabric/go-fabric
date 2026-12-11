@@ -70,7 +70,7 @@ func TestTCPHandshakeHoldsConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitReply(t, "TCP", replies)
-	raw, ok := h.bridge.sessionPeerAddrs.Load(harnessLocalSessionID)
+	raw, ok := h.bridge.routes.loadPeer(harnessLocalSessionID)
 	first, _ := raw.(*connRoute)
 	if !ok || first == nil {
 		t.Fatalf("the first session is bound to %v, want the connection", raw)
@@ -93,14 +93,14 @@ func TestTCPHandshakeHoldsConnection(t *testing.T) {
 	if got := scOpcodeOf(t, waitReply(t, "TCP", replies)); mrp.SCOpcode(got) != mrp.SCOpcodeStatusReport {
 		t.Fatalf("Sigma3 answered with opcode %#x", got)
 	}
-	raw, ok = h.bridge.sessionPeerAddrs.Load(established)
+	raw, ok = h.bridge.routes.loadPeer(established)
 	route, _ := raw.(*connRoute)
 	if !ok || route == nil {
 		t.Fatalf("the established session is bound to %v, want the connection", raw)
 	}
-	h.bridge.routeBindMu.Lock()
+	h.bridge.routes.lock()
 	sessions, handshakes := route.sessions, len(route.handshakes)
-	h.bridge.routeBindMu.Unlock()
+	h.bridge.routes.unlock()
 	if sessions != 1 || handshakes != 0 {
 		t.Fatalf("connection counts %d sessions and %d handshakes, want 1 and 0", sessions, handshakes)
 	}
@@ -155,8 +155,8 @@ func TestHandshakeHoldLifecycle(t *testing.T) {
 			t.Fatalf("route %T", route)
 		}
 		held := func() int {
-			b.routeBindMu.Lock()
-			defer b.routeBindMu.Unlock()
+			b.routes.lock()
+			defer b.routes.unlock()
 			return r.liveHandshakesLocked(time.Now())
 		}
 		failure := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
@@ -198,12 +198,12 @@ func TestHandshakeHoldLifecycle(t *testing.T) {
 
 		// A PASE hold past the pairing timeout no longer counts; a CASE one
 		// still does.
-		b.routeBindMu.Lock()
+		b.routes.lock()
 		r.handshakes = map[datatype.ExchangeID]handshakeHold{
 			6: {pase: true, since: time.Now().Add(-pasePairingTimeout - time.Second)},
 			7: {pase: false, since: time.Now().Add(-pasePairingTimeout - time.Second)},
 		}
-		b.routeBindMu.Unlock()
+		b.routes.unlock()
 		if n := held(); n != 1 {
 			t.Fatalf("%d live holds, want the CASE one", n)
 		}
@@ -211,9 +211,9 @@ func TestHandshakeHoldLifecycle(t *testing.T) {
 		// The last session goes while the CASE hold is live: the route stays.
 		b.bindSessionRoute(0x0901, route)
 		b.unbindSessionRoute(0x0901)
-		b.routeBindMu.Lock()
+		b.routes.lock()
 		sessions := r.sessions
-		b.routeBindMu.Unlock()
+		b.routes.unlock()
 		if sessions != 0 {
 			t.Fatalf("route counts %d sessions", sessions)
 		}
@@ -265,8 +265,8 @@ func TestSuccessStatusReportKeepsTheHandshakeHold(t *testing.T) {
 			t.Fatalf("route %T", route)
 		}
 		held := func() int {
-			b.routeBindMu.Lock()
-			defer b.routeBindMu.Unlock()
+			b.routes.lock()
+			defer b.routes.unlock()
 			return r.liveHandshakesLocked(time.Now())
 		}
 		key := HandshakeKey{InitiatorNodeID: 0x5A5B, ExchangeID: 4}

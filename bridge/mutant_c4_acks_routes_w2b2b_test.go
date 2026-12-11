@@ -63,7 +63,7 @@ func TestDuplicateAckRouteIsTheExchangesW2B2b(t *testing.T) {
 	exchangeRoute := &net.UDPAddr{IP: net.IPv6loopback, Port: 1111}
 	sessionRoute := &net.UDPAddr{IP: net.IPv6loopback, Port: 2222}
 	b.routing.exchangeSrcs.Store(mrp.ExchangeKey{SessionID: 5, ExchangeID: 9, Initiator: false}, exchangeReplyTarget{src: exchangeRoute})
-	b.sessionPeerAddrs.Store(datatype.SessionID(5), net.Addr(sessionRoute))
+	b.routes.storePeer(datatype.SessionID(5), net.Addr(sessionRoute))
 
 	got := b.inboundAckRoute(&net.UDPAddr{IP: net.IPv6loopback, Port: 3333}, &message.Header{SessionID: 5}, message.ProtocolHeader{ExchangeID: 9, Initiator: true}, true)
 	if got != net.Addr(exchangeRoute) {

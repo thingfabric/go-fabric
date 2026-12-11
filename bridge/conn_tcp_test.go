@@ -244,7 +244,7 @@ func TestTCPRequestRepliedOnSameConnWithoutMRP(t *testing.T) {
 	if n := h.bridge.runAckPumpOnce(time.Now().Add(time.Hour)); n != 0 {
 		t.Fatalf("ack pump emitted %d standalone acks for TCP traffic", n)
 	}
-	raw, ok := h.bridge.sessionPeerAddrs.Load(harnessLocalSessionID)
+	raw, ok := h.bridge.routes.loadPeer(harnessLocalSessionID)
 	if !ok {
 		t.Fatal("session not bound to the connection")
 	}
@@ -266,11 +266,11 @@ func TestTCPConnectionDropEvictsBoundSessions(t *testing.T) {
 	_ = conn.Close(context.Background())
 
 	h.awaitRegistryClose(uint16(harnessLocalSessionID))
-	if _, ok := h.bridge.sessionPeerAddrs.Load(harnessLocalSessionID); ok {
+	if _, ok := h.bridge.routes.loadPeer(harnessLocalSessionID); ok {
 		t.Fatal("evicted session still has a route")
 	}
 	n := 0
-	h.bridge.connRoutes.Range(func(_, _ any) bool { n++; return true })
+	h.bridge.routes.rangeConns(func(_, _ any) bool { n++; return true })
 	if n != 0 {
 		t.Fatalf("%d connection routes left after the drop", n)
 	}
@@ -288,7 +288,7 @@ func TestTCPConnClosedWhenLastSessionGoes(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitReply(t, "TCP", replies)
-	raw, ok := h.bridge.sessionPeerAddrs.Load(harnessLocalSessionID)
+	raw, ok := h.bridge.routes.loadPeer(harnessLocalSessionID)
 	if !ok {
 		t.Fatal("session not bound to the connection")
 	}
@@ -301,9 +301,9 @@ func TestTCPConnClosedWhenLastSessionGoes(t *testing.T) {
 	const second = harnessLocalSessionID + 1
 	h.bridge.bindSessionRoute(second, route)
 	h.bridge.bindSessionRoute(harnessLocalSessionID, route)
-	h.bridge.routeBindMu.Lock()
+	h.bridge.routes.lock()
 	n := route.sessions
-	h.bridge.routeBindMu.Unlock()
+	h.bridge.routes.unlock()
 	if n != 2 {
 		t.Fatalf("connection counts %d sessions, want 2", n)
 	}
@@ -324,7 +324,7 @@ func TestTCPConnClosedWhenLastSessionGoes(t *testing.T) {
 	recvWall(t, conn.Closed(), "the peer's side of the connection closing")
 	pollWall(t, "no connection route after the close", func() bool {
 		n := 0
-		h.bridge.connRoutes.Range(func(_, _ any) bool { n++; return true })
+		h.bridge.routes.rangeConns(func(_, _ any) bool { n++; return true })
 		return n == 0
 	})
 }
@@ -456,18 +456,18 @@ func TestBindSessionRouteNeverSwitchesTransport(t *testing.T) {
 
 		b.bindSessionRoute(sid, udpA)
 		b.bindSessionRoute(sid, udpB)
-		if got, _ := b.sessionPeerAddrs.Load(sid); got != net.Addr(udpB) {
+		if got, _ := b.routes.loadPeer(sid); got != net.Addr(udpB) {
 			t.Fatalf("UDP rebinding lost: %v", got)
 		}
 		b.bindSessionRoute(sid, route)
-		if got, _ := b.sessionPeerAddrs.Load(sid); got != net.Addr(udpB) {
+		if got, _ := b.routes.loadPeer(sid); got != net.Addr(udpB) {
 			t.Fatalf("UDP session moved to TCP: %v", got)
 		}
 
-		b.sessionPeerAddrs.Delete(sid)
+		b.routes.deletePeer(sid)
 		b.bindSessionRoute(sid, route)
 		b.bindSessionRoute(sid, udpA)
-		if got, _ := b.sessionPeerAddrs.Load(sid); got != route {
+		if got, _ := b.routes.loadPeer(sid); got != route {
 			t.Fatalf("TCP session moved to UDP: %v", got)
 		}
 
@@ -480,7 +480,7 @@ func TestBindSessionRouteNeverSwitchesTransport(t *testing.T) {
 		lookup.session = next
 		lookup.mu.Unlock()
 		b.bindSessionRoute(sid, udpA)
-		if got, _ := b.sessionPeerAddrs.Load(sid); got != net.Addr(udpA) {
+		if got, _ := b.routes.loadPeer(sid); got != net.Addr(udpA) {
 			t.Fatalf("reused id kept the old session's route: %v", got)
 		}
 	})
@@ -577,8 +577,8 @@ func TestReboundSessionMovesItsConnectionCount(t *testing.T) {
 			t.Fatal("routes are not connection routes")
 		}
 		count := func(r *connRoute) int {
-			b.routeBindMu.Lock()
-			defer b.routeBindMu.Unlock()
+			b.routes.lock()
+			defer b.routes.unlock()
 			return r.sessions
 		}
 		b.bindSessionRoute(sid, routeA)
@@ -609,8 +609,8 @@ func TestHandshakeHoldNeedsAConnection(t *testing.T) {
 		r := &connRoute{}
 		b.holdHandshake(r, HandshakeKey{InitiatorNodeID: 0x5A5A, ExchangeID: 1}, false)
 		b.holdHandshake((*connRoute)(nil), HandshakeKey{InitiatorNodeID: 0x5A5A, ExchangeID: 1}, false) // a nil route: nothing to hold, no panic
-		b.routeBindMu.Lock()
-		defer b.routeBindMu.Unlock()
+		b.routes.lock()
+		defer b.routes.unlock()
 		if len(r.handshakes) != 0 {
 			t.Fatalf("a route without a connection holds %d handshakes", len(r.handshakes))
 		}

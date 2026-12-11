@@ -185,8 +185,8 @@ func (c *caseOverConn) holds(t *testing.T) int {
 	if !ok {
 		t.Fatalf("route %T", c.route)
 	}
-	c.r.b.routeBindMu.Lock()
-	defer c.r.b.routeBindMu.Unlock()
+	c.r.b.routes.lock()
+	defer c.r.b.routes.unlock()
 	return len(r.handshakes)
 }
 

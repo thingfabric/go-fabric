@@ -937,10 +937,10 @@ func TestResumeBindsTheSessionItsSigma1Established(t *testing.T) {
 				t.Fatal(err)
 			}
 			p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
-			if raw, ok := r.b.sessionPeerAddrs.Load(datatype.SessionID(other)); ok {
+			if raw, ok := r.b.routes.loadPeer(datatype.SessionID(other)); ok {
 				t.Fatalf("the resume's source %v is bound as the route of session %#x, which the resume did not establish", raw, other)
 			}
-			raw, ok := r.b.sessionPeerAddrs.Load(datatype.SessionID(resumed))
+			raw, ok := r.b.routes.loadPeer(datatype.SessionID(resumed))
 			if addr, _ := raw.(net.Addr); !ok || addr == nil || addr.String() != p.conn.LocalAddr().String() {
 				t.Fatalf("the resumed session %#x is bound to %v, want the resume's source %v", resumed, raw, p.conn.LocalAddr())
 			}
@@ -960,10 +960,10 @@ func TestResumeBindsTheSessionItsSigma1Established(t *testing.T) {
 		if got := scOpcodeOf(t, waitReply(t, "TCP", replies)); mrp.SCOpcode(got) != mrp.SCOpcodeSigma2Resume {
 			t.Fatalf("Sigma1 answered with opcode %#x, want Sigma2_Resume", got)
 		}
-		if raw, ok := h.bridge.sessionPeerAddrs.Load(datatype.SessionID(other)); ok {
+		if raw, ok := h.bridge.routes.loadPeer(datatype.SessionID(other)); ok {
 			t.Fatalf("the resume's connection %v is bound as the route of session %#x, which the resume did not establish", raw, other)
 		}
-		raw, ok := h.bridge.sessionPeerAddrs.Load(datatype.SessionID(resumed))
+		raw, ok := h.bridge.routes.loadPeer(datatype.SessionID(resumed))
 		if route, _ := raw.(*connRoute); !ok || route == nil {
 			t.Fatalf("the resumed session %#x is bound to %v, want the resume's connection", resumed, raw)
 		}

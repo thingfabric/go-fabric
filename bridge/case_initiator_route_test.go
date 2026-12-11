@@ -37,7 +37,7 @@ func TestInitiatedSessionKeepsItsTransport(t *testing.T) {
 		sid := s.link.sessionID
 		conn := dev.br.routeFor(&fakeConn{})
 		dev.br.bindSessionRoute(sid, conn)
-		raw, _ := dev.br.sessionPeerAddrs.Load(sid)
+		raw, _ := dev.br.routes.loadPeer(sid)
 		if _, udp := raw.(*net.UDPAddr); !udp {
 			t.Fatalf("the initiated session's route is %v (%T), want its UDP address", raw, raw)
 		}

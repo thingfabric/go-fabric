@@ -339,7 +339,7 @@ func TestResolveSessionPeerAddr_FallbackChain(t *testing.T) {
 		_, exchAddr := openPeerSocket(t, nw)
 
 		// SC-learned record for session 41.
-		b.sessionPeerAddrs.Store(datatype.SessionID(41), scAddr)
+		b.routes.storePeer(datatype.SessionID(41), scAddr)
 		// Subscription target for session 42.
 		b.routing.subTargets.Store(uint32(7), subTarget{src: subAddr, sessionID: 42})
 		// Owed-ack exchange record for session 43.
@@ -525,7 +525,7 @@ func TestSendCloseSessionReport_ForgetsPeerAddrEvenWhenTheFarewellFails(t *testi
 		_, peerAddr := openPeerSocket(t, nw)
 
 		const sessionID datatype.SessionID = 51
-		b.sessionPeerAddrs.Store(sessionID, peerAddr)
+		b.routes.storePeer(sessionID, peerAddr)
 
 		key := make([]byte, 16)
 		sess, err := channel.New(channel.Config{
@@ -540,7 +540,7 @@ func TestSendCloseSessionReport_ForgetsPeerAddrEvenWhenTheFarewellFails(t *testi
 
 		b.sendCloseSessionReport(sessionID, sess)
 
-		if _, ok := b.sessionPeerAddrs.Load(sessionID); ok {
+		if _, ok := b.routes.loadPeer(sessionID); ok {
 			t.Error("peer address for the closed session survived the failed farewell")
 		}
 	})

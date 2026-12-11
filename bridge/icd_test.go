@@ -130,8 +130,8 @@ func TestICDSeams(t *testing.T) {
 			b.sessions = icdLookup{}
 			b.mu.Unlock()
 			addr := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
-			b.sessionPeerAddrs.Store(datatype.SessionID(7), addr)
-			b.sessionPeerAddrs.Store(datatype.SessionID(8), &net.UDPAddr{IP: net.IPv6loopback, Port: 5541})
+			b.routes.storePeer(datatype.SessionID(7), addr)
+			b.routes.storePeer(datatype.SessionID(8), &net.UDPAddr{IP: net.IPv6loopback, Port: 5541})
 			if got := b.PeerSessionAddress(1, 0x1234); got != addr {
 				t.Fatalf("address %v", got)
 			}
@@ -187,11 +187,11 @@ func TestPeerSessionAddressIsPerFabric(t *testing.T) {
 	for range 8 {
 		table := sessionTable{7: {1, node}, 8: {2, node}}
 		b := &Bridge{}
-		b.sessionPeerAddrs.Store(datatype.SessionID(7), a1)
-		b.sessionPeerAddrs.Store(datatype.SessionID(8), a2)
+		b.routes.storePeer(datatype.SessionID(7), a1)
+		b.routes.storePeer(datatype.SessionID(8), a2)
 		for id := uint16(20); id < 36; id++ {
 			table[datatype.SessionID(id)] = tableSession{2, node}
-			b.sessionPeerAddrs.Store(datatype.SessionID(id), (*net.UDPAddr)(nil))
+			b.routes.storePeer(datatype.SessionID(id), (*net.UDPAddr)(nil))
 		}
 		b.sessions = table
 		if got := b.PeerSessionAddress(1, node); got != a1 {

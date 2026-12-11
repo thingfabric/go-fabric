@@ -155,7 +155,7 @@ func (b *Bridge) PeerSessionAddress(fabricIndex datatype.FabricIndex, nodeID dat
 	b.mu.RUnlock()
 	var found *net.UDPAddr
 	udp := func(id datatype.SessionID) bool {
-		raw, _ := b.sessionPeerAddrs.Load(id)
+		raw, _ := b.routes.peerAddr(id)
 		addr, ok := raw.(*net.UDPAddr)
 		if !ok || addr == nil {
 			return false
@@ -178,7 +178,7 @@ func (b *Bridge) PeerSessionAddress(fabricIndex datatype.FabricIndex, nodeID dat
 		}
 		return nil
 	}
-	b.sessionPeerAddrs.Range(func(sid datatype.SessionID, v any) bool {
+	b.routes.rangePeers(func(sid datatype.SessionID, v net.Addr) bool {
 		addr, ok := v.(*net.UDPAddr)
 		if !ok || addr == nil {
 			return true

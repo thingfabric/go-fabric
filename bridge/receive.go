@@ -617,10 +617,8 @@ func (b *Bridge) inboundAckRoute(src net.Addr, hdr *message.Header, proto messag
 	if target, ok := b.replyRoute(key); ok && !isNilRoute(target.src) {
 		return target.src
 	}
-	if raw, ok := b.sessionPeerAddrs.Load(hdr.SessionID); ok {
-		if addr, ok := raw.(net.Addr); ok && !isNilRoute(addr) {
-			return addr
-		}
+	if addr, ok := b.routes.peerAddr(hdr.SessionID); ok && !isNilRoute(addr) {
+		return addr
 	}
 	return nil
 }

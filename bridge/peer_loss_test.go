@@ -78,8 +78,8 @@ func TestInitiatedExchangePeerLoss_ForceClosesPeerSessions(t *testing.T) {
 		if _, err := openAt(dev.sessions, responderSID, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0B02, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
-		dev.br.sessionPeerAddrs.Store(initiatorSID, peerAddr)
-		dev.br.sessionPeerAddrs.Store(responderSID, peerAddr)
+		dev.br.routes.storePeer(initiatorSID, peerAddr)
+		dev.br.routes.storePeer(responderSID, peerAddr)
 
 		link, ok := dev.br.existingPeerSession(resumeFabricIndex, datatype.NodeID(resumeCtrlNode))
 		if !ok {
@@ -211,7 +211,7 @@ func newChunkedReportPeer(t *testing.T, base uint16) *chunkedReportPeer {
 		if _, err := openAt(dev.sessions, s.sid, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(s.peer), s.sid+0x100, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
-		dev.br.sessionPeerAddrs.Store(s.sid, peerAddr)
+		dev.br.routes.storePeer(s.sid, peerAddr)
 	}
 	sub, err := dev.subs.Subscribe(subscription.SubscribeArgs{
 		FabricIndex: resumeFabricIndex, PeerNodeID: datatype.NodeID(resumeCtrlNode), SessionID: p.reportSID,

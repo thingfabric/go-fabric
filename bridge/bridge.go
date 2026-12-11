@@ -1007,41 +1007,10 @@ type Bridge struct {
 	registryCloseStop func()
 	registryGen       uint64
 
-	// sessionPeerAddrs remembers the last authenticated UDP source
-	// address per secure session (sessionID → *net.UDPAddr), fed by
-	// the receive pipeline for every datagram with a new message counter
-	// that decrypts under the session. The outbound CloseSession sender
-	// and the ongoing subscription reporters route on it; matter.js keeps
-	// the equivalent association on the session itself via its
-	// MessageChannel (packages/protocol/src/session/Session.ts,
-	// `get channel()`) and refreshes it from a non-duplicate initiator
-	// message that opens a new exchange (ExchangeManager.ts:480-486 at
-	// db021da0; by_design BD-chip-SessionRouteByNewCounter).
-	// Entries are dropped on an inbound CloseSession and on every
-	// graceful close the operational manager notifies. Teardown paths
-	// that skip that notifier (fabric removal, NOC rotation, manager
-	// shutdown) leave the entry behind until the id is reused: the
-	// id space is uint16 and the next session that draws the same id
-	// overwrites it on its first authenticated datagram, so the map
-	// stays bounded and cannot outlive a reuse.
-	sessionPeerAddrs sessionMap
-
-	// connRoutes maps each connection a message arrived on (a
-	// transport.Conn other than the UDP adapter) to its one reply route,
-	// so the sessions bound to it can be found when it drops
-	// (conn.go evictConn).
-	connRoutes sync.Map
-
-	// sessionRouteOwners remembers, per session id, the session object
-	// its sessionPeerAddrs entry was bound under, so a reused id is
-	// told apart from the session that still holds it
-	// (conn.go bindSessionRoute).
-	sessionRouteOwners sessionMap
-
-	// routeBindMu serialises the session-route bindings with the
-	// per-connection session counts they keep (conn.go
-	// bindSessionRoute, unbindSessionRoute).
-	routeBindMu sync.Mutex
+	// routes is the session route table ([sessionRoutes]): the reply
+	// route of every secure session and of every connection, a state
+	// component with its own lock.
+	routes sessionRoutes
 
 	// tcpListener accepts the inbound TCP connections when
 	// Config.TCP.Incoming is set; nil otherwise. tcpServeDone closes
@@ -2306,7 +2275,7 @@ func (b *Bridge) notifyFabricSessionsClosing(fabricIndex datatype.FabricIndex, e
 		return
 	}
 	var sids []datatype.SessionID
-	b.sessionPeerAddrs.Range(func(sid datatype.SessionID, _ any) bool {
+	b.routes.rangePeers(func(sid datatype.SessionID, _ net.Addr) bool {
 		if sid != datatype.UnsecuredSessionID && sid != exceptSessionID {
 			sids = append(sids, sid)
 		}

@@ -49,7 +49,7 @@ func newHeardRig(t *testing.T) *heardRig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dev.br.sessionPeerAddrs.Store(sid, peerAddr)
+	dev.br.routes.storePeer(sid, peerAddr)
 	link, ok := dev.br.existingPeerSession(resumeFabricIndex, datatype.NodeID(resumeCtrlNode))
 	if !ok {
 		t.Fatal("no session to open the exchange on")

@@ -206,24 +206,24 @@ func TestFailureReportOfAnotherInitiatorKeepsTheHold(t *testing.T) {
 		hdr := &message.Header{MessageCounter: 5, HasSourceNodeID: true, SourceNodeID: 0x2222}
 		proto := message.ProtocolHeader{Initiator: true, Opcode: uint8(mrp.SCOpcodeStatusReport), ExchangeID: key.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID}
 		_ = b.dispatchSecureChannel(route, hdr, proto, failure)
-		b.routeBindMu.Lock()
+		b.routes.lock()
 		_, held := r.handshakes[key.ExchangeID]
-		b.routeBindMu.Unlock()
+		b.routes.unlock()
 		if !held {
 			t.Fatal("a failure report of another initiator released the hold")
 		}
 		b.settleHandshake(route, HandshakeKey{InitiatorNodeID: 0x2222, ExchangeID: key.ExchangeID}, nil, mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: failure}, nil)
-		b.routeBindMu.Lock()
+		b.routes.lock()
 		_, held = r.handshakes[key.ExchangeID]
-		b.routeBindMu.Unlock()
+		b.routes.unlock()
 		if !held {
 			t.Fatal("a step of another initiator's handshake released the hold")
 		}
 		hdr.SourceNodeID = uint64(key.InitiatorNodeID)
 		_ = b.dispatchSecureChannel(route, hdr, proto, failure)
-		b.routeBindMu.Lock()
+		b.routes.lock()
 		_, held = r.handshakes[key.ExchangeID]
-		b.routeBindMu.Unlock()
+		b.routes.unlock()
 		if held {
 			t.Fatal("the hold's own failure report did not release it")
 		}
