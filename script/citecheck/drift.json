@@ -886,7 +886,7 @@
   },
   {
     "file": "client/interaction/read.go",
-    "line": 29,
+    "line": 31,
     "citation": "InteractionMessenger.ts:998-1050",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "DataVersionFilters",
@@ -895,7 +895,7 @@
   },
   {
     "file": "client/interaction/read.go",
-    "line": 109,
+    "line": 121,
     "citation": "InteractionMessenger.ts:1006-1009",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "dataVersionFilters",
@@ -904,7 +904,7 @@
   },
   {
     "file": "client/interaction/read.go",
-    "line": 114,
+    "line": 126,
     "citation": "InteractionMessenger.ts:998-1050",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "#shortenDataVersionFilters",
@@ -967,17 +967,7 @@
   },
   {
     "file": "client/interaction/server.go",
-    "line": 29,
-    "citation": "InteractionServer.ts:302-304",
-    "resolved": "packages/node/src/node/server/InteractionServer.ts",
-    "at": "db021da0",
-    "identifier": "onNewExchange",
-    "nearest": 249,
-    "occurrences": 2
-  },
-  {
-    "file": "client/interaction/server.go",
-    "line": 218,
+    "line": 275,
     "citation": "AttributeReadResponse.ts:160-162",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
     "at": "db021da0",
@@ -987,7 +977,7 @@
   },
   {
     "file": "client/interaction/server_test.go",
-    "line": 423,
+    "line": 482,
     "citation": "InteractionMessenger.ts:458-460",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "db021da0",

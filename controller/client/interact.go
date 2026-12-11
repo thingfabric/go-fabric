@@ -43,10 +43,13 @@ type SubscribeRequest struct {
 
 // Read reads from the peer and applies the report to the image —
 // ClientNodeInteraction.read (ClientNodeInteraction.ts:80-99 at db91886c):
-// unless IncludeKnownVersions (:92-94), and when the read has the default subscription's
-// fabric filter (:103-106), the cached versions go along as filters, none
-// for a cluster with a changes-omitted attribute (:107) and none for a
-// cluster the caller filters ([structure.withKnownVersions]). The caller
+// unless IncludeKnownVersions (:92-94), and when the read has the fabric
+// filter of the cached data (injectVersionFilters,
+// ClientStructure.ts:302-304), the cached versions go along as filters,
+// none for a cluster with a changes-omitted attribute
+// (ClientStructure.ts:327, refreshChangesOmitted set at
+// ClientNodeInteraction.ts:93) and none for a cluster the caller filters
+// (ClientStructure.ts:326, [structure.withKnownVersions]). The caller
 // gets the report as the peer sent it, its chunks merged.
 //
 // A host's read returns its events in the Report only: they reach neither

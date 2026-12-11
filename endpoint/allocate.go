@@ -35,7 +35,7 @@ var ErrEndpointsExhausted = errors.New("endpoint: no endpoint numbers left below
 // AllocateNumber returns it unchecked. A firstFree error is returned as
 // is, with no number. The store persists the returned number plus one as its counter. Mirrors
 // matter.js packages/node/src/storage/server/ServerEndpointStores.ts at
-// 0ceb202d:
+// db91886c:
 //
 //   - the counter is the persisted next number (:13, :37-43), lifted past
 //     the highest number a row holds — matter.js reserves every persisted

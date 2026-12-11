@@ -780,7 +780,7 @@ func (b VideoBounds) hints() (*videoHints, []string, error) {
 
 // hints converts the audio values. Mirrors matterjs-server
 // packages/ws-controller/src/camera/cameraCommands.ts parseAudioHints
-// (:409-425) at 0bd06f2.
+// (:409-424) at 0bd06f2.
 func (b AudioBounds) hints() (*audioHints, error) {
 	r := cameraFieldRanges
 	channelCount, err := checkRange(b.ChannelCount, "Audio.ChannelCount", r.channelCount)

@@ -208,7 +208,13 @@ import (
 // The C-S2 final citation read lifts transport/mrp/ack.go's
 // MessageExchange.ts:428-433 to :514-523 at the pin, which closes its
 // drift row: 389.
-const citecheckDriftRatchet = 389
+// Review wave C, charge 2 (C-B, C-U, C-G3, C-S3 on one branch): C-G3's
+// IM server moves client/interaction/server.go's InteractionServer.ts
+// onNewExchange citation off the drift rows, and the final citation read
+// names handleRequest's `default` case in client/interaction/handler.go,
+// which keeps its row out: 388 (measured by make cite-report on the
+// charge-2 integration).
+const citecheckDriftRatchet = 388
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
@@ -343,7 +349,14 @@ const citecheckDriftRatchet = 389
 // 3106 after review wave C, PR C-S1: its fix round lifted citations in
 // secure/sigma, bridge/handlers.go and client/handshake/server.go to the
 // pin, four fewer off-pin (measured on the charge-1 integration).
-const citecheckOffPinRatchet = 3106
+// 3097 after review wave C, charge 2: C-G3's fix round lifted its
+// reference lines to the pin (3106 -> 3102 on its branch), C-S3 moved
+// snapshot.Vendor's and upperCodecs' citations with StaticVendors and
+// lifted its fix round's pins, C-B's AllocateNumber and the final
+// citation read lifted endpoint/allocate.go and
+// controller/client/interact.go to the pin (measured by make cite-report
+// on the charge-2 integration).
+const citecheckOffPinRatchet = 3097
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

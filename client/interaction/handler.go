@@ -38,7 +38,8 @@ func (r *Subscriptions) Register(mgr *exchange.Manager) {
 //     matter.js installs the handler only into an InteractionServer
 //     (Peers.ts:594-595), which keeps every such message — with the
 //     status InteractionServerMessenger gives a message type it does not
-//     know (InteractionMessenger.ts:416-420);
+//     know (the `default` case of handleRequest,
+//     InteractionMessenger.ts:416-420);
 //   - while the registry is blocked a report is answered
 //     InvalidSubscription (:33-43);
 //   - a report without a subscription id is answered InvalidSubscription
