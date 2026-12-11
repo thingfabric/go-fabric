@@ -269,6 +269,18 @@ G = Fable-Gegenread vor Merge.
 | WC-161c | SessionRef in den Typen (C-S3, #161) | eigene Felder / eingebettet | eingebettet | ein Begriff überall; Lesezugriffe `x.Owner`/`x.Key` bleiben | gering |
 | WC-161d | Schlüssel ohne Besitzer (C-S3, #161, Fix-Runde N2) | — | beides: ein `Key` ohne `Owner` wird mit `ErrInvalidArgument` abgelehnt, und `StopByKey` des Null-Owners gibt false | im Bericht nicht ausgeführt; eine besitzerlose Session hat damit keinen Schlüssel und endet über ihre Id oder `Close` (fable-final-2b.md §2) | nicht im Bericht |
 | WC-C-S3-N3 | DER-Länge mit mehr als 8 Längen-Oktetten (C-S3, #87, Fix-Runde N3) | — | Fehler (`der.ErrLengthOctets`) | im Bericht nicht ausgeführt | nicht im Bericht |
+| WC-763a | Mechanik des Store-Snapshots (#763, Owner: Pflicht für v0.38.0) | `VACUUM INTO` / Online-Backup-API | `VACUUM INTO` auf einer gepoolten Verbindung | eine Lesetransaktion, Writer warten unter busy_timeout statt neu zu starten; Kopie kompaktiert, also kein Rest gelöschter Zeilen (Erase-Versprechen `store/doc.go`); SQLite 3.54.1 in modernc v1.64.0 gemessen | gering (intern) |
+| WC-763b | Schreiben der Kopie (#763) | direkt / Temp-Datei + rename | Temp-Datei im Zielverzeichnis (0600), fsync, rename, Verzeichnis-fsync (nicht unter Windows) | ein Backup sieht nie eine halbe Datei | gering |
+| WC-763c | Schnitt (#763) | Primitive je Store / eine Fassade je Rolle | beides: `store.Snapshot(ctx, db, path)`, `node.Node.SnapshotStore`, `controller.Controller.SnapshotStore` | go-fabric-server sichert beide Stores; der Controller im selben PR | gering (additiv) |
+| WC-763d | Restore-API (#763) | eigene Funktion / Cookbook-Rezept | Rezept in `docs/guides/persistence.md` (Snapshot, Exclude, Adopt vor `node.New`); Supervisor-Semantik als vom Host zu prüfen | ein umbenannter Snapshot ist ein Store; keine zweite Öffnungsform | gering |
+| WC-763e | Form der Primitive (#763) | Funktion / Methoden je Store-Typ / beides | Funktion über `*sql.DB` | eine Primitive für jedes SQLite-Handle (Credentials, Endpoints, Controller, Host-`StoreDB`) | additiv umkehrbar |
+| WC-763f | Fassade bei Credentials-/Endpoints-Override (#763) | nur die DB kopieren / verweigern | `node.ErrSnapshotUnsupported` | eine Kopie ohne Fabrics oder Endpoint-Nummern wäre still unvollständig; der Host hat `store.Snapshot` | Verhaltensänderung |
+| WC-763g | Lifecycle während des Snapshots (#763) | ohne Gate / Lifecycle-Slot | Lifecycle-Slot | kein Rennen mit dem Stop, der die Datei schließt; ein Stop wartet die Snapshot-Dauer ab | gering (intern) |
+| WC-763h | Nach Stop (#763) | beide verweigern / StorePath `ErrStopped`, StoreDB erlaubt | StorePath `ErrStopped`, StoreDB erlaubt | die StorePath-Datei ist zu, das StoreDB-Handle gehört dem Host | gering |
+| WC-763i | Controller nach Close (#763) | erlauben / `ErrClosed` | `ErrClosed` | die Regel „jede Methode nach Close“ bleibt ausnahmslos | gering |
+| WC-763j | Ziel = Live-Datei (#763) | kein Schutz / `store.ErrSnapshotTarget` | `ErrSnapshotTarget` (`PRAGMA database_list` + `os.SameFile`) | das rename ersetzte sonst den Live-Store unter offenen Verbindungen | additiv |
+| WC-763k | Dateiname im Rezept (#763) | `*.db` / außerhalb der Exclude-Muster | `node.snapshot` | `backup_exclude: *.db` schlösse ihn sonst aus | Doku |
+| WC-764a | Pin der matter-hub-Zitate im Daemon-Guide (#764) | t0bst4r@`bf6af34d` mit Owner / RiDDiX@`664575af` | RiDDiX `664575af` (go-ha2fabric-Pin), Owner im Zitat; §3 um die Custom-VendorId und UniqueID ergänzt | `bf6af34d` gibt es nur im archivierten t0bst4r-Repo (Fable, `.git/wave-c/fable-764.md`) | Doku |
 
 ## 5. Kritische Entscheidungen für den Owner
 
