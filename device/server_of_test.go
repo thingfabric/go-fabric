@@ -55,3 +55,22 @@ func TestServerOf(t *testing.T) {
 		t.Errorf("hooks on a server of another cluster: %v, want ErrWrongCluster", err)
 	}
 }
+
+// valueTyped is a typed server whose ClusterID has a value receiver.
+type valueTyped struct{ specserver.Wrapper }
+
+func (valueTyped) ClusterID() datatype.ClusterID { return onoffdef.ClusterID }
+
+// TestServerOfValueReceiver (review C-G2 N6): ServerOf reads the cluster
+// of a typed server whose ClusterID has a value receiver without going
+// through a nil pointer.
+func TestServerOfValueReceiver(t *testing.T) {
+	t.Parallel()
+	d, err := NewOnOffLight(context.Background(), testOptions("server-of-value"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := ServerOf[valueTyped](d.Device); err != nil || s.Underlying() != d.Server(onoffdef.ClusterID) {
+		t.Errorf("ServerOf with a value receiver: %v, %v", s, err)
+	}
+}

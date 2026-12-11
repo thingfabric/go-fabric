@@ -50,13 +50,32 @@ func (s portSource) FanState() fanState {
 }
 
 // ApplyFanSettings implements [source]: the settings as a Patch, a
-// null setting as its spec.NullOf.
+// null setting as its spec.NullOf. The patch holds copies: the server
+// reads its settings after the port returned (MatterWrite), so the host
+// gets none of its pointers.
 func (s portSource) ApplyFanSettings(ctx context.Context, set settings) error {
 	return s.p.ApplyFanSettings(ctx, fandef.Patch{
-		FanMode:        set.FanMode,
-		PercentSetting: (*spec.Nullable[uint8])(set.PercentSetting),
-		SpeedSetting:   (*spec.Nullable[uint8])(set.SpeedSetting),
+		FanMode:        copyOf(set.FanMode),
+		PercentSetting: nullableCopy(set.PercentSetting),
+		SpeedSetting:   nullableCopy(set.SpeedSetting),
 	})
+}
+
+// copyOf is a pointer to a copy of what p points to; nil for nil.
+func copyOf[T any](p *T) *T {
+	if p == nil {
+		return nil
+	}
+	c := *p
+	return &c
+}
+
+// nullableCopy is a setting as a Patch field: a copy, nil for nil.
+func nullableCopy(v *setting) *spec.Nullable[uint8] {
+	if v == nil {
+		return nil
+	}
+	return &spec.Nullable[uint8]{Value: v.Value, Null: v.Null}
 }
 
 // SetRockSetting implements [rockSetter].

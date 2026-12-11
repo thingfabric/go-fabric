@@ -6,11 +6,10 @@
 package examples_test
 
 import (
+	"go/ast"
 	"go/parser"
 	"go/token"
-	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -75,9 +74,13 @@ func TestSmallExamplesImportTheFacadeOnly(t *testing.T) {
 
 // TestExamplesReachServersWithoutAssertions (review findings #45, #102):
 // the examples reach a server's behaviour through its device's typed
-// accessor — Set, Get, the handlers and Host — never by asserting the
-// kit's server type on Underlying() or Device.Server: an assertion
+// accessor — Set, Get, the handlers and Host — never by asserting a type
+// on what Underlying() or a Server(id) call returns: an assertion
 // compiles against one server and breaks when the device mounts another.
+// The check reads the syntax tree, so an assertion is found however the
+// call is spelled or wrapped across lines; one made in two steps, through
+// a variable that holds the server, it does not see — it has no type
+// information — and review holds that form.
 func TestExamplesReachServersWithoutAssertions(t *testing.T) {
 	t.Parallel()
 	files, err := filepath.Glob(filepath.Join("*", "*.go"))
@@ -88,22 +91,31 @@ func TestExamplesReachServersWithoutAssertions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertion := regexp.MustCompile(`(Underlying\(\)|\.Server\([^()]*\))\.\(`)
 	checked := 0
 	for _, f := range append(files, more...) {
 		if strings.HasSuffix(f, "_test.go") {
 			continue
 		}
-		src, err := os.ReadFile(f)
+		fset := token.NewFileSet()
+		parsed, err := parser.ParseFile(fset, f, nil, parser.SkipObjectResolution)
 		if err != nil {
 			t.Fatal(err)
 		}
 		checked++
-		for i, line := range strings.Split(string(src), "\n") {
-			if assertion.MatchString(line) {
-				t.Errorf("%s:%d asserts a server's type: %s", f, i+1, strings.TrimSpace(line))
+		ast.Inspect(parsed, func(n ast.Node) bool {
+			ta, ok := n.(*ast.TypeAssertExpr)
+			if !ok || ta.Type == nil {
+				return true
 			}
-		}
+			call, ok := ast.Unparen(ta.X).(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			if sel, ok := call.Fun.(*ast.SelectorExpr); ok && (sel.Sel.Name == "Underlying" || sel.Sel.Name == "Server") {
+				t.Errorf("%s asserts a type on %s()", fset.Position(ta.Pos()), sel.Sel.Name)
+			}
+			return true
+		})
 	}
 	if checked == 0 {
 		t.Fatal("no example files checked")

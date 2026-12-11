@@ -6,6 +6,7 @@ package spec
 import (
 	"fmt"
 
+	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -68,11 +69,11 @@ func ListElements(v Encodable) (elements []Node, isList bool, err error) {
 	v.EncodeTLV(enc, tlv.AnonymousTag())
 	b, err := enc.Bytes()
 	if err != nil {
-		return nil, false, fmt.Errorf("spec: encode value: %w", err)
+		return nil, false, fmt.Errorf("spec: encode value: %w: %w", im.ErrUnencodableValue, err)
 	}
 	n, err := ReadElement(tlv.NewDecoder(b))
 	if err != nil {
-		return nil, false, fmt.Errorf("spec: encode value: %w", err)
+		return nil, false, fmt.Errorf("spec: encode value: %w: %w", im.ErrUnencodableValue, err)
 	}
 	if n.El.Type != tlv.TypeArray {
 		return nil, false, nil

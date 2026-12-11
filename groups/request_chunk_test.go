@@ -5,6 +5,7 @@ package groups
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -77,5 +78,23 @@ func TestSenderWriteListChunked(t *testing.T) {
 	}
 	if w := write(path, RequestOptions{DisableListChunking: true}); len(w.Writes) != 1 {
 		t.Fatalf("DisableListChunking: %d writes", len(w.Writes))
+	}
+}
+
+// TestSenderWriteRefusesAValueOfNoElement (review C-G2 M1): a value whose
+// EncodeTLV writes no element — a spec.Nullable of a map — is
+// im.ErrUnencodableValue, never a WriteRequest whose AttributeDataIB has
+// no Data.
+func TestSenderWriteRefusesAValueOfNoElement(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	m, _, _ := senderSetup(t)
+	s, err := m.Sender(ctx, 1, 257)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := im.ConcreteAttributePath{Cluster: 0x0006, Attribute: 0x4001, HasCluster: true, HasAttribute: true}
+	if err := s.Write(ctx, path, spec.ValueOf(map[string]int{"a": 1}), RequestOptions{}); !errors.Is(err, im.ErrUnencodableValue) {
+		t.Errorf("a value of no element: %v, want ErrUnencodableValue", err)
 	}
 }

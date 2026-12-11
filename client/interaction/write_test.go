@@ -222,6 +222,12 @@ func TestWriteMalformed(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
+	// A value whose EncodeTLV writes no element (C-G2 M1): refused as
+	// unencodable, never sent as an AttributeDataIB without Data.
+	noElement := []interaction.WriteRequest{{Path: attrPath(1, 6, 0), Value: spec.ValueOf(map[string]int{"a": 1})}}
+	if _, err := c.Write(context.Background(), noElement, interaction.WriteOptions{}); !errors.Is(err, im.ErrUnencodableValue) {
+		t.Errorf("a value of no element: %v, want ErrUnencodableValue", err)
+	}
 }
 
 // TestRawRoundTrip: a node tree written through Raw reads back the same —

@@ -32,7 +32,8 @@ func ServerOf[S any, P interface {
 	*S
 	specserver.Typed
 }](d *Device) (P, error) {
-	id := P(nil).ClusterID()
+	var zero S
+	id := P(&zero).ClusterID() // a value receiver too: never through a nil pointer
 	if d == nil {
 		return nil, fmt.Errorf("%w: cluster 0x%04X on no device", ErrClusterNotServed, id)
 	}

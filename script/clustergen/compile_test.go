@@ -212,7 +212,7 @@ func TestEveryClusterGeneratesAndCompiles(t *testing.T) {
 	if err := os.MkdirAll(bin, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	env := append(os.Environ(), "GOWORK=off", "GOFLAGS=")
+	env := append(os.Environ(), "GOWORK=off", "GOFLAGS=", "GOPROXY=off")
 	for _, args := range [][]string{
 		append([]string{"build", "-overlay", overlayFile}, pkgs...),
 		append([]string{"test", "-c", "-vet=off", "-overlay", overlayFile, "-o", bin + string(filepath.Separator), "./" + virtual + "/fixtures"}, pkgs...),

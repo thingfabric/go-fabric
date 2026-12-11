@@ -35,8 +35,10 @@ type Queue interface {
 }
 
 // Typed is a generated typed server (*<cluster>def.Server): the cluster it
-// types, and the [Wrapper] it embeds — so no other type implements it.
-// device.ServerOf takes it as the type of the server it returns.
+// types, and the [Wrapper] it embeds. Its unexported method keeps a type
+// that does not embed a Wrapper out; it is meant for the generated
+// servers, which device.ServerOf takes as the type of the server it
+// returns.
 type Typed interface {
 	// ClusterID is the cluster the typed server types.
 	ClusterID() datatype.ClusterID
