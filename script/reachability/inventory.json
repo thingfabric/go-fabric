@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11556,
+  "entry_points": 11558,
   "initializers": 399,
   "entry_packages": [
     ".",
@@ -321,9 +321,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28348,
+    "total_exported": 28350,
     "reachable": 21881,
-    "whitelisted": 6448,
+    "whitelisted": 6450,
     "unreachable": 19
   },
   "by_package": [
@@ -9588,6 +9588,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/log_redact_test.go",
       "line": 110
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestValueWriterCaseSamples",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/value_writer_cases_test.go",
+      "line": 270
     },
     {
       "package": "bridge",
@@ -32709,6 +32716,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/area_closure_test.go",
       "line": 40
+    },
+    {
+      "package": "examples/reference-bridge",
+      "identifier": "TestValueWriterCasesOfTheFleet",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "examples/reference-bridge/value_writer_cases_test.go",
+      "line": 226
     },
     {
       "package": "examples/reference-bridge",

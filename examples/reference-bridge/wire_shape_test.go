@@ -120,9 +120,16 @@ func TestFleetWireShapes(t *testing.T) {
 	}
 	check("at start")
 
-	// A list or struct attribute that starts null or empty takes its
-	// richer shape from a test event trigger: fire the ones that fill
-	// them (the CHIP apps' triggers the daemon answers) and read again.
+	fireFleetTriggers(t, f, br)
+	check("after the triggers")
+}
+
+// fireFleetTriggers fires the test event triggers that give a list or
+// struct attribute that starts null or empty its richer shape (the CHIP
+// apps' triggers the daemon answers), so a second read of the fleet sees
+// the filled values.
+func fireFleetTriggers(t *testing.T, f *fleet, br *matterbridge.Bridge) {
+	t.Helper()
 	tariff := mountedEndpoint(t, br, "demo:tariff:1")
 	meter := mountedEndpoint(t, br, "demo:electricalmeter:1")
 	for _, trigger := range []uint64{
@@ -142,5 +149,4 @@ func TestFleetWireShapes(t *testing.T) {
 	if err := f.contact.config.Underlying().(contract.TestEventTriggerHandler).HandleTestEventTrigger(context.Background(), boolcfg.TriggerSensorTrigger); err != nil {
 		t.Fatalf("SensorTrigger: %v", err)
 	}
-	check("after the triggers")
 }
