@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11520,
-  "initializers": 398,
+  "entry_points": 11525,
+  "initializers": 399,
   "entry_packages": [
     ".",
     "bdx",
@@ -321,9 +321,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28009,
-    "reachable": 21564,
-    "whitelisted": 6426,
+    "total_exported": 28013,
+    "reachable": 21565,
+    "whitelisted": 6429,
     "unreachable": 19
   },
   "by_package": [
@@ -15078,6 +15078,13 @@
       "line": 36
     },
     {
+      "package": "cluster/fan",
+      "identifier": "TestPortGetsCopies",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/fan/port_copy_internal_test.go",
+      "line": 26
+    },
+    {
       "package": "cluster/filter",
       "identifier": "TestMatterNow",
       "reason": "auto-whitelist:pattern=test-file",
@@ -29345,6 +29352,13 @@
     },
     {
       "package": "device",
+      "identifier": "TestServerOfValueReceiver",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "device/server_of_test.go",
+      "line": 67
+    },
+    {
+      "package": "device",
       "identifier": "TestServiceAreaStartsInTheDeclaredArea",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/declared_coverage_test.go",
@@ -33485,7 +33499,14 @@
       "identifier": "TestSenderWriteListChunked",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/request_chunk_test.go",
-      "line": 32
+      "line": 33
+    },
+    {
+      "package": "groups",
+      "identifier": "TestSenderWriteRefusesAValueOfNoElement",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "groups/request_chunk_test.go",
+      "line": 88
     },
     {
       "package": "groups",
