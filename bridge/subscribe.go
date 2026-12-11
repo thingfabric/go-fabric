@@ -17,14 +17,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	booleanstate "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	"thingfabric.dev/go-fabric/internal/sessionturn"
 
 	clusterpkg "thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	eemdef "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
-	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	psdef "thingfabric.dev/go-fabric/cluster/spec/powersource"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -2887,8 +2885,6 @@ func (t *invokeCommitTable) advanceAtEnd(endpoint datatype.EndpointNumber, clust
 // (Datasource.ts:679-688). Review II, R2-P4-nv-05b, R2-P4-dr-sub-03.
 func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Manager, ep *endpointpkg.Endpoint, notifier contract.ChangeNotifier, pathSet []im.ConcreteAttributePath) {
 	epID := ep.ID
-	boolState := newBooleanStateEvents(b, ep, pathSet)
-	occupancy := newOccupancyEvents(b, ep, pathSet)
 	energy := newElectricalEnergyEvents(b, ep, notifier)
 	var quiet []*quietPath
 	direct := make([]im.ConcreteAttributePath, 0, len(pathSet))
@@ -2902,8 +2898,6 @@ func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Man
 	values := set.pathValuesFor(ep, direct)
 	set.add(notifier.OnMatterValueChanged(func() {
 		defer energy.check()
-		defer occupancy.check()
-		defer boolState.check()
 		// Only the attributes whose value moved are reported, and only
 		// their clusters' DataVersions advance: matter.js Datasource
 		// compares the new state with the old one and broadcasts the
@@ -3320,162 +3314,6 @@ func filterPathsByNotifierCluster(notifier contract.ChangeNotifier, paths []im.C
 	return out
 }
 
-// booleanStateEvents emits BooleanState.StateChange when an endpoint's
-// StateValue changes: matter.js BooleanStateServer enables the ChangeEvent
-// feature by default and emits the event on stateValue$Changed
-// (packages/node/src/behaviors/boolean-state/BooleanStateServer.ts). The
-// value is a host measurement, so the change is observed here, where the
-// host's notification arrives.
-type booleanStateEvents struct {
-	b  *Bridge
-	ep *endpointpkg.Endpoint
-	// mu guards last and orders the readings (check, changed).
-	mu   sync.Mutex
-	last *bool
-}
-
-// newBooleanStateEvents returns nil when the notifier does not cover
-// BooleanState.StateValue, or when the endpoint's BooleanState server
-// holds the value and emits StateChange itself
-// (measurement.HeldBooleanState, the device kit's default).
-func newBooleanStateEvents(b *Bridge, ep *endpointpkg.Endpoint, pathSet []im.ConcreteAttributePath) *booleanStateEvents {
-	for _, srv := range endpointpkg.ClusterServers(ep) {
-		if _, held := srv.(*measurement.HeldBooleanState); held {
-			return nil
-		}
-	}
-	for _, p := range pathSet {
-		if p.Cluster == booleanstate.ClusterID && p.Attribute == 0x0000 {
-			e := &booleanStateEvents{b: b, ep: ep}
-			if v, ok := e.read(); ok {
-				e.last = &v
-			}
-			return e
-		}
-	}
-	return nil
-}
-
-// read is the reading the source took: an unobserved source, which reads
-// false on the wire, has taken none and is neither emitted nor remembered
-// (measurement.BooleanStateServer.ObservedStateValue). A BooleanState
-// server of another type is read as it answers on the wire.
-//
-//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
-func (e *booleanStateEvents) read() (value, ok bool) {
-	for _, srv := range endpointpkg.ClusterServers(e.ep) {
-		if s, projected := srv.(*measurement.BooleanStateServer); projected {
-			return s.ObservedStateValue()
-		}
-		if srv.MatterDescribe().ID == booleanstate.ClusterID {
-			v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
-			bv, isBool := v.(bool)
-			return bv, ok && isBool
-		}
-	}
-	return false, false
-}
-
-// check reads, compares, remembers and emits under e.mu: two
-// notifications that overlap store the latest reading last and emit in
-// the order they read (review II, R2-P1-req2-10).
-func (e *booleanStateEvents) check() {
-	if e == nil {
-		return
-	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	v, ok := e.read()
-	if !ok {
-		return
-	}
-	changed := e.last == nil || *e.last != v
-	e.last = &v
-	if changed {
-		e.b.MatterEmitEvent(e.ep.ID, booleanstate.ClusterID, 0x00,
-			booleanstate.StateChangeEvent{StateValue: v}, contract.EventPriorityInfo)
-	}
-}
-
-// occupancyEvents emits OccupancySensing.OccupancyChanged when the
-// Occupancy of an endpoint's measurement-projected server changes and the
-// server lists the event — the OccupancyEvent feature of its selection.
-// matter.js emits it on occupancy$Changed when that feature is set
-// (packages/node/src/behaviors/occupancy-sensing/OccupancySensingServer.ts:67-74,
-// :88-90 at db021da0); the projected server does not outlive a request,
-// so the change is observed here, where the host's notification arrives,
-// as for BooleanState's StateChange. The device kit's server
-// (sensing.Occupancy) emits the event itself and is no
-// measurement.OccupancySensingServer.
-type occupancyEvents struct {
-	b  *Bridge
-	ep *endpointpkg.Endpoint
-	// mu guards last and orders the readings (check, changed).
-	mu   sync.Mutex
-	last *uint8
-}
-
-// newOccupancyEvents returns nil when the notifier does not cover
-// OccupancySensing.Occupancy or the endpoint's projected server does not
-// list OccupancyChanged.
-func newOccupancyEvents(b *Bridge, ep *endpointpkg.Endpoint, pathSet []im.ConcreteAttributePath) *occupancyEvents {
-	srv := projectedOccupancy(ep)
-	if srv == nil || !slices.Contains(srv.MatterDescribe().Events, occdef.EventOccupancyChanged) {
-		return nil
-	}
-	for _, p := range pathSet {
-		if p.Cluster == occdef.ClusterID && p.Attribute == 0x0000 {
-			e := &occupancyEvents{b: b, ep: ep}
-			if v, ok := e.read(); ok {
-				e.last = &v
-			}
-			return e
-		}
-	}
-	return nil
-}
-
-// projectedOccupancy is the endpoint's measurement-projected
-// OccupancySensing server, nil without one.
-func projectedOccupancy(ep *endpointpkg.Endpoint) *measurement.OccupancySensingServer {
-	for _, srv := range endpointpkg.ClusterServers(ep) {
-		if s, ok := srv.(*measurement.OccupancySensingServer); ok {
-			return s
-		}
-	}
-	return nil
-}
-
-// read is the reading the source took: an unobserved source, which reads 0
-// on the wire, has taken none and is neither emitted nor remembered.
-func (e *occupancyEvents) read() (uint8, bool) {
-	srv := projectedOccupancy(e.ep)
-	if srv == nil {
-		return 0, false
-	}
-	return srv.ObservedOccupancy()
-}
-
-// check is [booleanStateEvents.check] for Occupancy: read, compare,
-// remember and emit under e.mu (review II, R2-P1-req2-10).
-func (e *occupancyEvents) check() {
-	if e == nil {
-		return
-	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	v, ok := e.read()
-	if !ok {
-		return
-	}
-	changed := e.last == nil || *e.last != v
-	e.last = &v
-	if changed {
-		e.b.MatterEmitEvent(e.ep.ID, occdef.ClusterID, occdef.EventOccupancyChanged,
-			occdef.OccupancyChangedEvent{Occupancy: occdef.OccupancyBitmap(v)}, contract.EventPriorityInfo)
-	}
-}
-
 // electricalEnergyEvents emits ElectricalEnergyMeasurement's
 // CumulativeEnergyMeasured when the CumulativeEnergyImported of an
 // endpoint's measurement-projected server changes to a value: matter.js
@@ -3486,8 +3324,8 @@ func (e *occupancyEvents) check() {
 // (src/app/clusters/electrical-energy-measurement-server/
 // ElectricalEnergyMeasurementCluster.cpp:442-469 at 6170af84). The
 // projected server does not outlive a request and keeps no reading, so
-// the change is observed here, where the host's notification arrives, as
-// for OccupancyChanged (review II, R2-P4-nv-05a).
+// the change is observed here, where the host's notification arrives
+// (review II, R2-P4-nv-05a).
 type electricalEnergyEvents struct {
 	b  *Bridge
 	ep *endpointpkg.Endpoint
@@ -3531,8 +3369,8 @@ func (e *electricalEnergyEvents) read() (int64, bool) {
 	return 0, false
 }
 
-// check is [booleanStateEvents.check] for CumulativeEnergyImported: read,
-// compare, remember and emit under e.mu. A reading that becomes null emits
+// check emits CumulativeEnergyMeasured when CumulativeEnergyImported
+// changed: read, compare, remember and emit under e.mu. A reading that becomes null emits
 // nothing and is not remembered, as connectedhomeip skips a null snapshot.
 func (e *electricalEnergyEvents) check() {
 	if e == nil {

@@ -319,7 +319,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 			t.Parallel()
 			c := onlineEvents(t, basicConfig())
 			c.record()
-			c.srv.SetSystemMode(uint8(tdef.SystemModeHeat))
+			c.srv.SetSystemMode(tdef.SystemModeHeat)
 			got := c.rec.of(uint32(tdef.EventSystemModeChange))
 			if len(got) != 1 {
 				t.Fatalf("SystemModeChange %+v, want one", got)
@@ -333,7 +333,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 			t.Parallel()
 			c := onlineEvents(t, basicConfig())
 			c.record()
-			c.srv.SetSystemMode(uint8(tdef.SystemModeAuto))
+			c.srv.SetSystemMode(tdef.SystemModeAuto)
 			if got := c.rec.of(uint32(tdef.EventSystemModeChange)); len(got) != 0 {
 				t.Fatalf("SystemModeChange %+v, want none", got)
 			}
@@ -364,7 +364,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 			c := onlineEvents(t, basicConfig())
 			c.record()
 			for range 2 {
-				if err := c.srv.SetThermostatRunningMode(uint8(tdef.ThermostatRunningModeHeat)); err != nil {
+				if err := c.srv.SetThermostatRunningMode(tdef.ThermostatRunningModeHeat); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -395,11 +395,11 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 
 		t.Run("generates RunningStateChange with previous and current state", func(t *testing.T) {
 			t.Parallel()
-			state := uint16(0)
+			state := tdef.RelayStateBitmap(0)
 			c := onlineEvents(t, basicConfig(func(cfg *thermo.ThermostatConfig) { cfg.ThermostatRunningState = &state }))
 			c.record()
-			c.srv.SetThermostatRunningState(uint16(tdef.RelayStateHeat))
-			c.srv.SetThermostatRunningState(uint16(tdef.RelayStateHeat))
+			c.srv.SetThermostatRunningState(tdef.RelayStateHeat)
+			c.srv.SetThermostatRunningState(tdef.RelayStateHeat)
 			got := c.rec.of(uint32(tdef.EventRunningStateChange))
 			if len(got) != 1 {
 				t.Fatalf("RunningStateChange %+v, want one", got)

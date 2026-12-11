@@ -2,18 +2,18 @@
 // Copyright (C) 2026 SukramJ.
 
 // A port of matter.js packages/node/test/behaviors/occupancy-sensing/OccupancySensingServerTest.ts
-// at 862ad75f on the measurement-projected server; the emission of
+// at 862ad75f on the server the measurement class materialises; the emission of
 // OccupancyChanged is bridge:TestOccupancyChangedEvent here and
 // cluster/sensing:TestOccupancySensingServerParityMatterJS on the device
 // kit's server.
 //
 // matter.js builds OccupancySensingServer.with("Radar") for the first two
-// cases; the projected server takes the source's detector selection
+// cases; the materialised server takes the source's detector selection
 // (contract.OccupancySelection), so they run on Radar. The defaults case
 // asserts the HoldTime-dependent PirUnoccupiedToOccupiedThreshold absent:
 // matter.js clears every HoldTime dependent when HoldTime is unset
 // (OccupancySensingServer.ts initialize, holdTimeDependencies), and the
-// projected server serves no HoldTime and none of its dependents. The
+// materialised server serves no HoldTime and none of its dependents. The
 // third case's PirOccupancySensing is the projection's default selection,
 // PassiveInfrared with OccupancyEvent (:15).
 package measurement_test
@@ -40,7 +40,7 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 	// it.
 	t.Run("instantiates", func(t *testing.T) {
 		t.Parallel()
-		s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: src}))
+		s := mustServer(measurement.SourcedOccupancy(src))
 		if v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), occdef.AttrOccupancySensorType); !ok || v != uint8(occdef.OccupancySensorTypeEnumPir) {
 			t.Errorf("OccupancySensorType %v, %v, want Pir", v, ok)
 		}
@@ -49,7 +49,7 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 	// :25-31.
 	t.Run("chooses correct defaults", func(t *testing.T) {
 		t.Parallel()
-		s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: src}))
+		s := mustServer(measurement.SourcedOccupancy(src))
 		if slices.Contains(s.MatterDescribe().Attributes, occdef.AttrPirUnoccupiedToOccupiedThreshold) {
 			t.Error("AttributeList holds PirUnoccupiedToOccupiedThreshold without HoldTime")
 		}
@@ -59,11 +59,11 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 	})
 
 	// :33-54: the default selection is PassiveInfrared with OccupancyEvent,
-	// so the server advertises the feature and lists the event the bridge
-	// emits on each change.
+	// so the server advertises the feature and lists the event it emits
+	// on each change (TestSourcedServersEmitOncePerChange).
 	t.Run("emits OccupancyChanged when occupancy changes and the OccupancyEvent feature is enabled", func(t *testing.T) {
 		t.Parallel()
-		s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{class: contract.MeasurementOccupancy, val: false, obs: true}}))
+		s := mustServer(measurement.SourcedOccupancy(fakeBool{class: contract.MeasurementOccupancy, val: false, obs: true}))
 		fm, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 		if fm != uint32(occdef.FeaturePassiveInfrared|occdef.FeatureOccupancyEvent) {
 			t.Errorf("FeatureMap %v, want PassiveInfrared|OccupancyEvent", fm)

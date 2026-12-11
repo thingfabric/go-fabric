@@ -50,6 +50,10 @@ type OccupancyConfig struct {
 	// Clock is the device's clock: the hold timer; nil is the system
 	// clock.
 	Clock clock.Clock
+	// Source, optional, is the reading Occupancy follows: the host's
+	// classified data point ([contract.MeasurementOccupancy]) in place of
+	// the host's own Set. See [Occupancy] for when it is read.
+	Source contract.BoolMeasurementSource
 }
 
 // Occupancy implements [contract.ClusterServer] for OccupancySensing: the
@@ -85,6 +89,17 @@ type OccupancyConfig struct {
 // [AmbientContext], the host persists it here: a change is reported
 // through the server's change notification (the typed OnChanged), and
 // [OccupancyConfig].HoldTime restores it.
+//
+// With an [OccupancyConfig].Source the server is the one the measurement
+// class Occupancy materialises: Occupancy starts at the source's reading
+// (occupied when it reads true, unoccupied while it observes none), and
+// while the bridge serves the server (from MatterStart to MatterClose)
+// every notification of a source that is a [contract.ChangeNotifier]
+// stores the source's reading as the host's Set does, through the hold
+// timer when HoldTime is served. OccupancyChanged follows the attribute,
+// as without a source. The description marks the server as one the
+// endpoint keeps ([contract.ClusterDescription].KeepInstance), so the
+// value held survives every materialisation.
 type Occupancy struct {
 	*specserver.Elements
 	specserver.SelfHeld
@@ -92,6 +107,7 @@ type Occupancy struct {
 	srv   *specserver.Server
 	clock clock.Clock
 	event bool // OCCEVENT
+	feed  sourceFeed
 
 	// mu guards endpoint, hold, limits, holdTime, timer, started, gen,
 	// pending and publishing.
@@ -215,8 +231,15 @@ func NewOccupancy(cfg OccupancyConfig) (*Occupancy, error) {
 	// SelectDefaultValue, Pir (0), as the kit's generated default does
 	// (device fillSelectDefaults).
 	kind, bitmap, _, _ := OccupancySensorTypeFor(cfg.Features)
+	var occupancy occdef.OccupancyBitmap
+	if cfg.Source != nil {
+		if occupiedOf(cfg.Source) {
+			occupancy = occdef.OccupancyOccupied
+		}
+		o.feed = sourceFeed{src: cfg.Source, store: func() { o.setOccupancy(nil, occupiedOf(cfg.Source)) }}
+	}
 	initial := map[datatype.AttributeID]any{
-		occdef.AttrOccupancy:                 occdef.OccupancyBitmap(0),
+		occdef.AttrOccupancy:                 occupancy,
 		occdef.AttrOccupancySensorType:       kind,
 		occdef.AttrOccupancySensorTypeBitmap: bitmap,
 	}
@@ -626,6 +649,7 @@ func (o *Occupancy) Close() { _ = o.MatterClose(context.Background()) }
 // src/app/clusters/occupancy-sensor-server/OccupancySensingCluster.cpp:127-134
 // at 6170af84 (Shutdown: CancelTimer).
 func (o *Occupancy) MatterClose(ctx context.Context) error {
+	o.feed.stop()
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.stopLocked()
@@ -634,4 +658,35 @@ func (o *Occupancy) MatterClose(ctx context.Context) error {
 
 // MatterStart implements [contract.Lifecycle]: Occupancy arms nothing ahead;
 // the work MatterClose ends starts with the command or report that needs it.
-func (*Occupancy) MatterStart(context.Context) error { return nil }
+// With a source it stores the source's reading and follows the source's
+// notifications until MatterClose. Idempotent: the bridge starts the
+// servers it serves at every reassembly.
+func (o *Occupancy) MatterStart(context.Context) error {
+	o.feed.start()
+	return nil
+}
+
+// occupiedOf is whether src reads occupied: false while it observes none,
+// as Occupancy is not nullable.
+func occupiedOf(src contract.BoolMeasurementSource) bool {
+	v, observed := src.MatterBoolValue()
+	return v && observed
+}
+
+// MatterDescribe implements [contract.ClusterServer]: with a source the
+// description marks the server as one the endpoint keeps
+// ([contract.ClusterDescription].KeepInstance) — Occupancy is state of its
+// own, and the event follows its changes.
+func (o *Occupancy) MatterDescribe() contract.ClusterDescription {
+	d := o.Elements.MatterDescribe()
+	d.KeepInstance = o.feed.src != nil
+	return d
+}
+
+// OnAttributeReport implements [contract.AttributeReportNotifier]: the
+// changes as they are reported, so the bridge settles a change it saw
+// already through the notification of the endpoint's source (one change,
+// one DataVersion advance).
+func (o *Occupancy) OnAttributeReport(cb func(change contract.Change)) (unsubscribe func()) {
+	return o.srv.OnAttributeReport(cb)
+}

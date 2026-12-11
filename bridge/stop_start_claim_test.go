@@ -20,17 +20,19 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// countingContact is a contact source that counts the callbacks the bridge
-// has registered with it and not unregistered.
-type countingContact struct{ live atomic.Int32 }
+// countingSensor is a temperature source that counts the callbacks the
+// bridge has registered with it and not unregistered. Its server reads it
+// on every read and registers no callback of its own, so every callback
+// counted is the bridge's.
+type countingSensor struct{ live atomic.Int32 }
 
-func (*countingContact) MatterMeasurementClass() contract.MeasurementClass {
-	return contract.MeasurementContact
+func (*countingSensor) MatterMeasurementClass() contract.MeasurementClass {
+	return contract.MeasurementTemperature
 }
 
-func (*countingContact) MatterBoolValue() (value, observed bool) { return false, true }
+func (*countingSensor) MatterFloatValue() (float64, bool) { return 20, true }
 
-func (s *countingContact) OnMatterValueChanged(func()) func() {
+func (s *countingSensor) OnMatterValueChanged(func()) func() {
 	s.live.Add(1)
 	var once sync.Once
 	return func() { once.Do(func() { s.live.Add(-1) }) }
@@ -61,15 +63,15 @@ func (h heldPaseHandler) ProcessPBKDFParamRequest([]byte) (mrp.HandshakeReply, e
 func TestStartDuringStopIsRefused(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		src := &countingContact{}
+		src := &countingSensor{}
 		asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		b, nw := newStartedBridgeWithSnapshotterNet(t, func(ctx context.Context) (*endpoint.Topology, error) {
 			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-				StableKey: endpoint.StringKey("contact"), DeviceType: 0x0015,
-				FriendlyName: "Contact", Measurement: src,
+				StableKey: endpoint.StringKey("temp"), DeviceType: 0x0302,
+				FriendlyName: "Temperature", Measurement: src,
 			}}}})
 		})
 		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))

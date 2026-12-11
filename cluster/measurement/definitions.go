@@ -7,7 +7,6 @@ import (
 	"fmt"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
-	booldef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	eemdef "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
 	epmdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
 	flowdef "thingfabric.dev/go-fabric/cluster/spec/flowmeasurement"
@@ -36,11 +35,6 @@ var (
 	illuminanceInst = mustInstance(illdef.Definition, specserver.Selection{Attributes: []datatype.AttributeID{illdef.AttrTolerance}})
 	pressureInst    = mustInstance(prsdef.Definition, specserver.Selection{Attributes: []datatype.AttributeID{prsdef.AttrTolerance}})
 	flowInst        = mustInstance(flowdef.Definition, specserver.Selection{Attributes: []datatype.AttributeID{flowdef.AttrTolerance}})
-
-	// CHGEVENT: the StateChange event is emitted on every StateValue
-	// change, the feature matter.js BooleanStateServer enables by
-	// default; it makes the event mandatory.
-	booleanStateInst = mustInstance(booldef.Definition, specserver.Selection{Features: uint32(booldef.FeatureChangeEvent)})
 
 	// BAT; BatPercentRemaining ("[BAT]") only with a percentage source.
 	powerSourceInst      = mustInstance(psdef.Definition, specserver.Selection{Features: pwrFeatureBAT})

@@ -305,7 +305,8 @@ func (s *ThermostatServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 // ThermostatClusterBase::SetRunningMode refuses it
 // (ThermostatClusterBase.cpp:213-252 at 6170af84). A server that does not
 // serve the attribute refuses with UnsupportedAttribute.
-func (s *ThermostatServer) SetThermostatRunningMode(mode uint8) error {
+func (s *ThermostatServer) SetThermostatRunningMode(m tdef.ThermostatRunningModeEnum) error {
+	mode := uint8(m)
 	if !s.inst.Serves(tdef.AttrThermostatRunningMode) {
 		return spec.Errorf(im.StatusUnsupportedAttribute, "thermo: ThermostatRunningMode needs the Events and AutoMode features")
 	}

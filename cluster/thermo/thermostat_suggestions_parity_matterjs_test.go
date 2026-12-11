@@ -214,7 +214,7 @@ func suggestionsConfig(clk *suggestClock, edit ...func(*thermo.ThermostatConfig)
 		{PresetScenario: tdef.PresetScenarioOccupied, NumberOfPresets: 5},
 		{PresetScenario: tdef.PresetScenarioUnoccupied, NumberOfPresets: 5},
 	}
-	off := uint8(tdef.TemperatureSetpointHoldSetpointHoldOff)
+	off := tdef.TemperatureSetpointHoldSetpointHoldOff
 	cfg.TemperatureSetpointHold = &off
 	cfg.Clock = clk
 	for _, e := range edit {
@@ -1407,7 +1407,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			// Each attribute of a Write commits on its own, the setpoint
 			// first, so the setpoint write belongs to the hold.
 			p, _ := commissionedSuggestions(t, func(cfg *thermo.ThermostatConfig) {
-				on := uint8(tdef.TemperatureSetpointHoldSetpointHoldOn)
+				on := tdef.TemperatureSetpointHoldSetpointHoldOn
 				cfg.TemperatureSetpointHold = &on
 			})
 			ctx := parityCtx(t)

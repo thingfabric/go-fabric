@@ -201,13 +201,13 @@ type ThermostatConfig struct {
 	// leaves it unset, :372-379). A controller's write of the hold reaches
 	// the [Sink]; the device's own change comes back through
 	// [ThermostatServer.SetTemperatureSetpointHold].
-	TemperatureSetpointHold *uint8
+	TemperatureSetpointHold *tdef.TemperatureSetpointHoldEnum
 	// ThermostatRunningState serves the optional, read-only
 	// ThermostatRunningState attribute (RelayStateBitmap: Heat, Cool, Fan
 	// and their stages) starting at the bitmap given; nil does not serve
 	// it. The device reports changes through
 	// [ThermostatServer.SetThermostatRunningState].
-	ThermostatRunningState *uint16
+	ThermostatRunningState *tdef.RelayStateBitmap
 	// ScheduleTypes, NumberOfSchedules, NumberOfScheduleTransitions and
 	// NumberOfScheduleTransitionPerDay (nil for no per-day limit) configure
 	// MatterScheduleConfiguration (MSCH): the schedule types the device
@@ -689,16 +689,16 @@ func (s *ThermostatServer) initOccupancy(occupied *bool) {
 // an attribute is implemented when its state is not undefined).
 func (s *ThermostatServer) initOptional(cfg ThermostatConfig) error {
 	if h := cfg.TemperatureSetpointHold; h != nil {
-		if _, err := s.inst.CheckSet(thermoAttrTemperatureSetpointHold, *h, specserver.LocalRead(s)); err != nil {
+		if _, err := s.inst.CheckSet(thermoAttrTemperatureSetpointHold, uint8(*h), specserver.LocalRead(s)); err != nil {
 			return fmt.Errorf("thermo: TemperatureSetpointHold %d: %w", *h, err)
 		}
-		s.hold = *h
+		s.hold = uint8(*h)
 	}
 	if r := cfg.ThermostatRunningState; r != nil {
-		if _, err := s.inst.CheckSet(thermoAttrThermostatRunningState, *r, specserver.LocalRead(s)); err != nil {
+		if _, err := s.inst.CheckSet(thermoAttrThermostatRunningState, uint16(*r), specserver.LocalRead(s)); err != nil {
 			return fmt.Errorf("thermo: ThermostatRunningState 0x%04X: %w", *r, err)
 		}
-		s.runningState = *r
+		s.runningState = uint16(*r)
 	}
 	return nil
 }
@@ -784,7 +784,8 @@ func (s *ThermostatServer) SetMeasuredTemperature(t *int16) error {
 // EmergencyHeat without HEAT, Cool or Precooling without COOL —
 // thermostat-cluster.element.ts SystemModeEnum) cannot be served: it is
 // refused with [specserver.ErrInvalidValue] and the stored mode kept.
-func (s *ThermostatServer) SetSystemMode(mode uint8) error {
+func (s *ThermostatServer) SetSystemMode(m tdef.SystemModeEnum) error {
+	mode := uint8(m)
 	if _, err := s.inst.ValidateWrite(thermoAttrSystemMode, mode, nil); err != nil {
 		return fmt.Errorf("%w: thermo: SystemMode %d: %w", specserver.ErrInvalidValue, mode, err)
 	}
@@ -813,7 +814,8 @@ func (s *ThermostatServer) SetSystemMode(mode uint8) error {
 // hold ([ThermostatConfig.TemperatureSetpointHold] nil), or a value
 // outside TemperatureSetpointHoldEnum, changes nothing and is the error
 // ([specserver.ErrNotServed], [specserver.ErrInvalidValue]).
-func (s *ThermostatServer) SetTemperatureSetpointHold(hold uint8) error {
+func (s *ThermostatServer) SetTemperatureSetpointHold(h tdef.TemperatureSetpointHoldEnum) error {
+	hold := uint8(h)
 	if _, err := s.inst.CheckSet(thermoAttrTemperatureSetpointHold, hold, specserver.LocalRead(s)); err != nil {
 		return fmt.Errorf("thermo: TemperatureSetpointHold %d: %w", hold, err)
 	}
@@ -835,7 +837,8 @@ func (s *ThermostatServer) SetTemperatureSetpointHold(hold uint8) error {
 // ([ThermostatConfig.ThermostatRunningState] nil), or a bitmap with a bit
 // RelayStateBitmap does not define, changes nothing and is the error
 // ([specserver.ErrNotServed], [specserver.ErrInvalidValue]).
-func (s *ThermostatServer) SetThermostatRunningState(state uint16) error {
+func (s *ThermostatServer) SetThermostatRunningState(r tdef.RelayStateBitmap) error {
+	state := uint16(r)
 	if _, err := s.inst.CheckSet(thermoAttrThermostatRunningState, state, specserver.LocalRead(s)); err != nil {
 		return fmt.Errorf("thermo: ThermostatRunningState 0x%X: %w", state, err)
 	}

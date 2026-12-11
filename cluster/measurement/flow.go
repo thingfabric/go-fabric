@@ -49,7 +49,9 @@ const (
 // The revision is read from the generated schema rather than restated,
 // so the next snapshot regeneration moves it without a second edit.
 type FlowServer struct {
-	contract.DataVersionTracker
+	// dv is the server's own DataVersion ([contract.ClusterDataVersion]);
+	// unexported, so Bump is no method of the server (review #23).
+	dv  contract.DataVersionTracker
 	src contract.FloatMeasurementSource
 }
 
@@ -78,7 +80,7 @@ func FlowRevision() uint16 {
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *FlowServer) MatterDataVersion() datatype.DataVersion { return s.Current() }
+func (s *FlowServer) MatterDataVersion() datatype.DataVersion { return s.dv.Current() }
 
 // MatterRead resolves an attribute by ID against the underlying source.
 func (s *FlowServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {

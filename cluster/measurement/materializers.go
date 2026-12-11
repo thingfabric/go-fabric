@@ -32,6 +32,9 @@ package measurement
 import (
 	"fmt"
 
+	"thingfabric.dev/go-fabric/cluster/sensing"
+	bsdef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
+	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	switchcluster "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 
 	switchserver "thingfabric.dev/go-fabric/cluster/switch"
@@ -91,18 +94,19 @@ func init() {
 	))
 	concentrationMaterializers() // the seven further concentration kinds (concentration.go)
 
-	booleanState := boolServer(
-		func(b contract.BoolMeasurementSource) (contract.ClusterServer, error) {
-			return served(NewBooleanState(BooleanStateConfig{Source: b}))
-		},
-	)
+	// The boolean classes materialise the one server of their cluster,
+	// which holds the attribute and emits its event on a change of it
+	// (review #99): the source's readings are stored into it
+	// ([HeldBooleanStateConfig].Source, [sensing.OccupancyConfig].Source),
+	// and the endpoint keeps the instance.
+	booleanState := boolServer(func(b contract.BoolMeasurementSource) (contract.ClusterServer, error) {
+		return served(sourcedBooleanState(b))
+	})
 	setMaterializer(contract.MeasurementContact, booleanState)
 	setMaterializer(contract.MeasurementLeak, booleanState)
-	setMaterializer(contract.MeasurementOccupancy, boolServer(
-		func(b contract.BoolMeasurementSource) (contract.ClusterServer, error) {
-			return served(NewOccupancySensing(OccupancySensingConfig{Source: b}))
-		},
-	))
+	setMaterializer(contract.MeasurementOccupancy, boolServer(func(b contract.BoolMeasurementSource) (contract.ClusterServer, error) {
+		return served(sourcedOccupancy(b))
+	}))
 
 	setMaterializer(contract.MeasurementBattery, powerSourceServers)
 	setMaterializer(contract.MeasurementElectrical, electricalSensorServers)
@@ -151,6 +155,25 @@ func boolServer(build func(b contract.BoolMeasurementSource) (contract.ClusterSe
 		}
 		return []contract.ClusterServer{srv}
 	}
+}
+
+// sourcedBooleanState is the BooleanState server of the Contact and Leak
+// classes: the held server with ChangeEvent — the feature matter.js
+// BooleanStateServer enables by default — whose StateValue follows b.
+func sourcedBooleanState(b contract.BoolMeasurementSource) (*HeldBooleanState, error) {
+	return NewHeldBooleanState(HeldBooleanStateConfig{Features: bsdef.FeatureChangeEvent, Source: b})
+}
+
+// sourcedOccupancy is the OccupancySensing server of the Occupancy class:
+// cluster/sensing's server, with the features of the selection b states
+// ([OccupancyFeatures]), whose Occupancy follows b. HoldTime is not
+// served.
+func sourcedOccupancy(b contract.BoolMeasurementSource) (*sensing.Occupancy, error) {
+	var sel contract.OccupancySelection
+	if ss, ok := b.(contract.OccupancySelectionSource); ok {
+		sel = ss.MatterOccupancySelection()
+	}
+	return sensing.NewOccupancy(sensing.OccupancyConfig{Features: occdef.Feature(OccupancyFeatures(sel)), Source: b})
 }
 
 // airQualityServers pairs the mandatory AirQualityServer with a

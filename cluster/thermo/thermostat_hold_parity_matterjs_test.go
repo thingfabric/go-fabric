@@ -39,7 +39,7 @@ func newHoldThermostat(t *testing.T, sink thermo.Sink) *thermo.ThermostatServer 
 	t.Helper()
 	cfg := thermo.DefaultThermostatConfig()
 	cfg.Sink = sink
-	hold, running := uint8(tdef.TemperatureSetpointHoldSetpointHoldOff), uint16(0)
+	hold, running := tdef.TemperatureSetpointHoldSetpointHoldOff, tdef.RelayStateBitmap(0)
 	cfg.TemperatureSetpointHold, cfg.ThermostatRunningState = &hold, &running
 	srv, err := thermo.NewThermostat(cfg)
 	if err != nil {
@@ -133,13 +133,13 @@ func TestTemperatureSetpointHoldServedOnRequest(t *testing.T) {
 func TestNewRefusesAnInitialHoldOutsideItsType(t *testing.T) {
 	t.Parallel()
 	cfg := thermo.DefaultThermostatConfig()
-	bad := uint8(2)
+	bad := tdef.TemperatureSetpointHoldEnum(2)
 	cfg.TemperatureSetpointHold = &bad
 	if _, err := thermo.NewThermostat(cfg); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("hold 2: %v, want specserver.ErrInvalidValue", err)
 	}
 	cfg = thermo.DefaultThermostatConfig()
-	reserved := uint16(1 << 7)
+	reserved := tdef.RelayStateBitmap(1 << 7)
 	cfg.ThermostatRunningState = &reserved
 	if _, err := thermo.NewThermostat(cfg); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("running state 0x0080: %v, want specserver.ErrInvalidValue", err)
@@ -280,17 +280,17 @@ func TestInboundHoldAndRunningState(t *testing.T) {
 	srv := newHoldThermostat(t, sink)
 	rec := recordHoldChanges(t, srv)
 
-	srv.SetTemperatureSetpointHold(uint8(tdef.TemperatureSetpointHoldSetpointHoldOn))
-	srv.SetTemperatureSetpointHold(uint8(tdef.TemperatureSetpointHoldSetpointHoldOn)) // unchanged: not reported
-	srv.SetTemperatureSetpointHold(2)                                                 // outside the enum: ignored
-	heating := uint16(tdef.RelayStateHeat | tdef.RelayStateHeatStage2)
+	srv.SetTemperatureSetpointHold(tdef.TemperatureSetpointHoldSetpointHoldOn)
+	srv.SetTemperatureSetpointHold(tdef.TemperatureSetpointHoldSetpointHoldOn) // unchanged: not reported
+	srv.SetTemperatureSetpointHold(2)                                          // outside the enum: ignored
+	heating := tdef.RelayStateHeat | tdef.RelayStateHeatStage2
 	srv.SetThermostatRunningState(heating)
 	srv.SetThermostatRunningState(1 << 7) // reserved bit: ignored
 
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrTemperatureSetpointHold); v != uint8(1) {
 		t.Errorf("TemperatureSetpointHold = %v, want SetpointHoldOn", v)
 	}
-	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrThermostatRunningState); v != heating {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrThermostatRunningState); v != uint16(heating) {
 		t.Errorf("ThermostatRunningState = %v, want 0x%04X", v, heating)
 	}
 	if n := len(sink.recorded()); n != 0 {

@@ -33,11 +33,11 @@ func TestEventsNeedTEVT(t *testing.T) {
 	}
 	v := int16(2100)
 	srv.SetLocalTemperature(&v)
-	srv.SetSystemMode(uint8(tdef.SystemModeCool))
+	srv.SetSystemMode(tdef.SystemModeCool)
 	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedHeatingSetpoint, int16(2100)); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetThermostatRunningMode(uint8(tdef.ThermostatRunningModeHeat)); !isStatus(err, im.StatusUnsupportedAttribute) {
+	if err := srv.SetThermostatRunningMode(tdef.ThermostatRunningModeHeat); !isStatus(err, im.StatusUnsupportedAttribute) {
 		t.Errorf("SetThermostatRunningMode without TEVT: %v, want UnsupportedAttribute", err)
 	}
 	wantIDs(t, rec.take())
@@ -71,11 +71,11 @@ func TestEventListFollowsTheSelection(t *testing.T) {
 func TestEventsOnlyForAChange(t *testing.T) {
 	t.Parallel()
 	srv, rec := tevtServer(t, featAutoTEVT)
-	srv.SetSystemMode(uint8(tdef.SystemModeAuto)) // the default
+	srv.SetSystemMode(tdef.SystemModeAuto) // the default
 	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedHeatingSetpoint, int16(2000)); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetThermostatRunningMode(uint8(tdef.ThermostatRunningModeOff)); err != nil {
+	if err := srv.SetThermostatRunningMode(tdef.ThermostatRunningModeOff); err != nil {
 		t.Fatal(err)
 	}
 	srv.SetLocalTemperature(nil) // null, as it starts
