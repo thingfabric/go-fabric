@@ -52,16 +52,16 @@ func TestCommissioningCompleteEndsTheWindow(t *testing.T) {
 			// CASE session CommissioningComplete arrives. An arm over CASE
 			// while the window is open is BusyWithOtherAdmin (#4602).
 			pase := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModePASE})
-			if r, err := gc.MatterInvoke(pase, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || r.(core.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
+			if r, err := gc.MatterInvoke(pase, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || r.(gencommdef.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 				t.Fatalf("ArmFailSafe over PASE: %v %+v", err, r)
 			}
 			gcRole.Control().SetCurrentFabric(1)
 			fabric := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 			resp, err := gc.MatterInvoke(fabric, 0x04, nil)
-			if err != nil || resp.(core.CommissioningCompleteResponse).ErrorCode != gencommdef.CommissioningErrorOk {
+			if err != nil || resp.(gencommdef.CommissioningCompleteResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 				t.Fatalf("CommissioningComplete: %v %+v", err, resp)
 			}
-			if s := w.CurrentWindow().Status; s != core.WindowStatusClosed {
+			if s := w.CurrentWindow().Status; s != admincommdef.CommissioningWindowStatusWindowNotOpen {
 				t.Fatalf("window-first=%v: window status %v after CommissioningComplete, want closed", windowFirst, s)
 			}
 			if err := w.OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {

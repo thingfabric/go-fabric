@@ -86,7 +86,7 @@ func TestArmFailSafeRefusesASubjectThatIsNoPeer(t *testing.T) {
 		t.Fatal("a subject that is no peer armed the fail-safe")
 	}
 	resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
-	if err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
+	if err != nil || resp.(gencommdef.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ArmFailSafe over PASE = %#v, %v; want OK", resp, err)
 	}
 	if !gc.FailSafeArmed() {
@@ -142,7 +142,7 @@ func TestFabricScopedCommandsOfASubjectThatIsNoPeer(t *testing.T) {
 			t.Errorf("AddGroup by %s = %v, want UnsupportedAccess", name, err)
 		}
 		resp, err := gc.MatterInvoke(ctx, 0x04, nil)
-		if r, ok := resp.(core.CommissioningCompleteResponse); err != nil || !ok || r.ErrorCode != gencommdef.CommissioningErrorInvalidAuthentication {
+		if r, ok := resp.(gencommdef.CommissioningCompleteResponse); err != nil || !ok || r.ErrorCode != gencommdef.CommissioningErrorInvalidAuthentication {
 			t.Errorf("CommissioningComplete by %s = %#v, %v; want InvalidAuthentication", name, resp, err)
 		}
 	}

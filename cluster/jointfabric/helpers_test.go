@@ -14,6 +14,8 @@ import (
 	"sync"
 	"testing"
 
+	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
@@ -126,9 +128,9 @@ func (w *fakeWindow) CurrentWindow() core.WindowStatusSnapshot {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.open {
-		return core.WindowStatusSnapshot{Status: core.WindowStatusEnhanced}
+		return core.WindowStatusSnapshot{Status: admdef.CommissioningWindowStatusEnhancedWindowOpen}
 	}
-	return core.WindowStatusSnapshot{Status: core.WindowStatusClosed, AdminFabricIsNull: true, AdminVendorIsNull: true}
+	return core.WindowStatusSnapshot{Status: admdef.CommissioningWindowStatusWindowNotOpen, AdminFabricIsNull: true, AdminVendorIsNull: true}
 }
 
 func (w *fakeWindow) OpenWindow(_ context.Context, p core.OpenWindowParams) error {

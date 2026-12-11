@@ -65,7 +65,7 @@ func armOver(ctx context.Context, t *testing.T, gc *core.GeneralCommissioning, e
 	if err != nil {
 		t.Fatal(err)
 	}
-	if code := resp.(core.ArmFailSafeResponse).ErrorCode; code != gencommdef.CommissioningErrorOk {
+	if code := resp.(gencommdef.ArmFailSafeResponse).ErrorCode; code != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ArmFailSafe(%d) = %d", expiry, code)
 	}
 }
@@ -132,7 +132,7 @@ func TestGeneralCommissioning_FailSafeAttemptTracker(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if code := resp.(core.ArmFailSafeResponse).ErrorCode; code != gencommdef.CommissioningErrorBusyWithOtherAdmin {
+		if code := resp.(gencommdef.ArmFailSafeResponse).ErrorCode; code != gencommdef.CommissioningErrorBusyWithOtherAdmin {
 			t.Fatalf("ArmFailSafe over CASE = %d, want BusyWithOtherAdmin", code)
 		}
 		if got := log.get(); len(got) != 0 {

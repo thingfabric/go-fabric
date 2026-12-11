@@ -113,7 +113,7 @@ func TestAddNOC_ReplaceACLFailure_CleansUpGroupKeys(t *testing.T) {
 	if !ok {
 		t.Fatalf("AddNOC response type = %T, want NOCResponse", resp)
 	}
-	if nocResp.StatusCode == core.NOCStatusOK {
+	if nocResp.StatusCode == opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatal("AddNOC: expected failure (ReplaceACL injected error), got OK")
 	}
 
@@ -198,7 +198,7 @@ func TestAddNOC_UpsertIdentityFailure_RevertsViaCanonicalHelper(t *testing.T) {
 	if !ok {
 		t.Fatalf("AddNOC response type = %T, want NOCResponse", resp)
 	}
-	if nocResp.StatusCode == core.NOCStatusOK {
+	if nocResp.StatusCode == opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatal("AddNOC: expected failure (UpsertIdentity injected error), got OK")
 	}
 
@@ -273,7 +273,7 @@ func TestAddNOC_InvalidCaseAdminSubject_PersistsNothing(t *testing.T) {
 			if !ok {
 				t.Fatalf("AddNOC response type = %T, want NOCResponse", resp)
 			}
-			if nocResp.StatusCode != core.NOCStatusInvalidAdminSubject {
+			if nocResp.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidAdminSubject {
 				t.Fatalf("AddNOC StatusCode = %v, want InvalidAdminSubject", nocResp.StatusCode)
 			}
 
@@ -338,7 +338,7 @@ func TestAddNOC_VersionedCASEAuthTagSubjectIsAccepted(t *testing.T) {
 	if !ok {
 		t.Fatalf("AddNOC response type = %T, want NOCResponse", resp)
 	}
-	if nocResp.StatusCode != core.NOCStatusOK {
+	if nocResp.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("AddNOC StatusCode = %v (%s), want OK for a versioned CAT subject", nocResp.StatusCode, nocResp.DebugText)
 	}
 
@@ -406,7 +406,7 @@ func TestAddNOC_IPKKeySetWriteFailure_FailsAndRollsBack(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddNOC: unexpected IM error: %v", err)
 	}
-	if noc, ok := resp.(core.NOCResponse); !ok || noc.StatusCode != core.NOCStatusInvalidNOC {
+	if noc, ok := resp.(core.NOCResponse); !ok || noc.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNoc {
 		t.Fatalf("AddNOC = %#v, want NOCResponse InvalidNOC", resp)
 	}
 	fabrics, err := inner.ListFabrics(ctx)

@@ -36,6 +36,8 @@ import (
 	"testing"
 	"time"
 
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
@@ -283,7 +285,7 @@ func TestGroupcastMulticastPolicyOrderingParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := updateNOC(t, g.pair, g.pair.Controller.Fabric().FabricID, fabrics[0].NodeID); got != uint64(core.NOCStatusOK) {
+		if got := updateNOC(t, g.pair, g.pair.Controller.Fabric().FabricID, fabrics[0].NodeID); got != uint64(opcredsdef.NodeOperationalCertStatusOk) {
 			t.Fatalf("UpdateNOC StatusCode %d, want Ok", got)
 		}
 		if got := g.address(t, 0x0001); !got.Equal(groups.IANAGroupcastAddress) {

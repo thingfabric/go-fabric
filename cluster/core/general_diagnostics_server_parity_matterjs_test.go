@@ -40,7 +40,7 @@ func gdDevice(t *testing.T, key []byte) (g *core.GeneralDiagnostics, triggered *
 	t.Helper()
 	triggered = &[]uint64{}
 	g = mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{
-		BootReason: core.BootReasonPowerOnReboot, TestEnableKey: key,
+		BootReason: gendiagdef.BootReasonPowerOnReboot, TestEnableKey: key,
 		TestEventTriggers: triggerFunc(func(_ context.Context, trigger uint64) error {
 			if trigger != gdSupportedTrigger {
 				return errors.New("unsupported trigger")
@@ -54,7 +54,7 @@ func gdDevice(t *testing.T, key []byte) (g *core.GeneralDiagnostics, triggered *
 
 // gdKeyOnly is the server with key and no trigger handler.
 func gdKeyOnly(key []byte) (*core.GeneralDiagnostics, error) {
-	return core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot, TestEnableKey: key})
+	return core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot, TestEnableKey: key})
 }
 
 func gdStatus(t *testing.T, err error) im.StatusCode {

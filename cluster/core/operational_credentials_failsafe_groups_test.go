@@ -64,7 +64,7 @@ func TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut(t *testing.T) {
 		CaseAdminSubject: 0x0001_0203_0405_0607,
 		AdminVendorId:    0x1234,
 	})
-	if err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
+	if err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("AddNOC: %+v, %v", resp, err)
 	}
 	idx := resp.(core.NOCResponse).FabricIndex

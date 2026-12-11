@@ -532,18 +532,6 @@ func (g *GeneralCommissioning) OnAttributeChange(cb func(change contract.Change)
 	return g.changes.OnAttributeChange(cb)
 }
 
-// ArmFailSafeResponse mirrors Matter §11.10.6.3.
-type ArmFailSafeResponse struct {
-	ErrorCode gencommdef.CommissioningErrorEnum
-	DebugText string
-}
-
-// CommissioningCompleteResponse mirrors Matter §11.10.6.7.
-type CommissioningCompleteResponse struct {
-	ErrorCode gencommdef.CommissioningErrorEnum
-	DebugText string
-}
-
 // MatterInvoke implements [contract.ClusterServer].
 func (g *GeneralCommissioning) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	cmdName := gencommCmdName(cmdID)
@@ -743,7 +731,7 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 		if hook != nil {
 			hook(ctx, expiredFabric)
 		}
-		return ArmFailSafeResponse{ErrorCode: gencommdef.CommissioningErrorOk}, nil
+		return gencommdef.ArmFailSafeResponse{ErrorCode: gencommdef.CommissioningErrorOk}, nil
 	}
 	// ExpiryLengthSeconds is not bounded by FailSafeExpiryLengthSeconds: matter.js
 	// arms or extends with the value as sent
@@ -769,7 +757,7 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 		// BusyWithOtherAdmin (GeneralCommissioningServer.ts:122-129 at
 		// db91886c; e.g. "FailSafe already expired.",
 		// packages/protocol/src/common/FailsafeTimer.ts:50).
-		return ArmFailSafeResponse{
+		return gencommdef.ArmFailSafeResponse{
 			ErrorCode: gencommdef.CommissioningErrorBusyWithOtherAdmin,
 			DebugText: fmt.Sprintf("cumulative fail-safe cap of %d s exceeded", g.cumulativeFailSafeMaxSec),
 		}, nil
@@ -813,7 +801,7 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 	// commissioning (:113).
 	g.mu.Unlock()
 	unlocked = true
-	return ArmFailSafeResponse{ErrorCode: gencommdef.CommissioningErrorOk}, nil
+	return gencommdef.ArmFailSafeResponse{ErrorCode: gencommdef.CommissioningErrorOk}, nil
 }
 
 // judgeAndStartLocked judges the arm (judgeArmLocked) and, for an arm
@@ -842,7 +830,7 @@ func (g *GeneralCommissioning) judgeAndStartLocked(ctx context.Context, subject 
 // fail-safe from sessFabric ([failSafeHolder]): the BusyWithOtherAdmin
 // answer and true when the arm or disarm is refused, else false. Caller
 // holds g.mu.
-func (g *GeneralCommissioning) judgeArmLocked(subject contract.Subject, sessFabric datatype.FabricIndex) (ArmFailSafeResponse, bool) {
+func (g *GeneralCommissioning) judgeArmLocked(subject contract.Subject, sessFabric datatype.FabricIndex) (gencommdef.ArmFailSafeResponse, bool) {
 	// (a) A session that is not PASE may not arm the fail-safe while a
 	// commissioning window is open and the fail-safe is not yet armed: the
 	// short window is reserved for the PASE commissioner. Mirrors matter.js
@@ -856,7 +844,7 @@ func (g *GeneralCommissioning) judgeArmLocked(subject contract.Subject, sessFabr
 	// paths without it fall through (no window means no reservation to
 	// protect).
 	if !g.failSafeArmed && !subject.IsPASE() && g.sessions != nil && g.sessions.CommissioningWindowOpen() {
-		return ArmFailSafeResponse{
+		return gencommdef.ArmFailSafeResponse{
 			ErrorCode: gencommdef.CommissioningErrorBusyWithOtherAdmin,
 			DebugText: "cannot arm fail-safe over CASE while a commissioning window is open",
 		}, true
@@ -871,12 +859,12 @@ func (g *GeneralCommissioning) judgeArmLocked(subject contract.Subject, sessFabr
 	// FailsafeTimer.reArm (FailsafeTimer.ts:53-57): a fabricIndex mismatch
 	// throws, which GeneralCommissioningServer maps to BusyWithOtherAdmin.
 	if g.failSafeArmed && g.failSafeFabricIndex != sessFabric {
-		return ArmFailSafeResponse{
+		return gencommdef.ArmFailSafeResponse{
 			ErrorCode: gencommdef.CommissioningErrorBusyWithOtherAdmin,
 			DebugText: fmt.Sprintf("fail-safe owned by fabric %d; requesting fabric %d rejected", g.failSafeFabricIndex, sessFabric),
 		}, true
 	}
-	return ArmFailSafeResponse{}, false
+	return gencommdef.ArmFailSafeResponse{}, false
 }
 
 // failSafeWatch is one expiry watcher: its timer and the channel that
@@ -1158,7 +1146,7 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 	g.mu.Lock()
 	if sessFabric == 0 || subject.AuthMode != datatype.AuthModeCASE {
 		g.mu.Unlock()
-		return CommissioningCompleteResponse{
+		return gencommdef.CommissioningCompleteResponse{
 			ErrorCode: gencommdef.CommissioningErrorInvalidAuthentication,
 			DebugText: "Command must be executed over CASE session.",
 		}, nil, nil
@@ -1167,7 +1155,7 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 	// this hold is not committed either; the watcher rolls it back.
 	if !g.failSafeArmed || !g.failSafeExpiresAt.After(g.clock.Now()) {
 		g.mu.Unlock()
-		return CommissioningCompleteResponse{
+		return gencommdef.CommissioningCompleteResponse{
 			ErrorCode: gencommdef.CommissioningErrorNoFailSafe,
 			DebugText: "fail-safe not armed",
 		}, nil, nil
@@ -1191,7 +1179,7 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 	// arrives, the window belongs to the fabric AddNOC created.
 	if sessFabric != g.failSafeFabricIndex {
 		g.mu.Unlock()
-		return CommissioningCompleteResponse{
+		return gencommdef.CommissioningCompleteResponse{
 			ErrorCode: gencommdef.CommissioningErrorInvalidAuthentication,
 			DebugText: fmt.Sprintf("session fabric %d != failsafe fabric %d", sessFabric, g.failSafeFabricIndex),
 		}, nil, nil
@@ -1201,7 +1189,7 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 	// general_commissioning_tc.go).
 	if code := g.termsGateLocked(); code != gencommdef.CommissioningErrorOk {
 		g.mu.Unlock()
-		return CommissioningCompleteResponse{ErrorCode: code, DebugText: "terms and conditions not accepted"}, nil, nil
+		return gencommdef.CommissioningCompleteResponse{ErrorCode: code, DebugText: "terms and conditions not accepted"}, nil, nil
 	}
 	termsWritten := false
 	if g.tcTouched && g.tcTemporal != nil {
@@ -1247,7 +1235,7 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 	// (commissioning window mutex, mDNS unpublish, …) — and after the
 	// commit's hold is released.
 	g.mu.Unlock()
-	return CommissioningCompleteResponse{ErrorCode: gencommdef.CommissioningErrorOk}, func() {
+	return gencommdef.CommissioningCompleteResponse{ErrorCode: gencommdef.CommissioningErrorOk}, func() {
 		// The window's end and the PASE sessions' clearing are deferred,
 		// in that order, so they run after the commissioning-complete
 		// callbacks whatever those do — the fail-safe is already disarmed

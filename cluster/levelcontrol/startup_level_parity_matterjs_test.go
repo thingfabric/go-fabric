@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	gddef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
@@ -24,14 +26,14 @@ import (
 func TestParityMatterJS_StartUpCurrentLevel(t *testing.T) {
 	t.Parallel()
 	u8 := func(v uint8) *uint8 { return &v }
-	const softwareUpdate, powerOn = 5, 1 // BootReasonEnum.SoftwareUpdateCompleted, PowerOnReboot
+	const softwareUpdate, powerOn = gddef.BootReasonSoftwareUpdateCompleted, gddef.BootReasonPowerOnReboot
 	for _, c := range []struct {
 		name     string
 		features lvldef.Feature
 		current  *uint8
 		startUp  *uint8
 		bridged  bool
-		boot     uint8
+		boot     gddef.BootReasonEnum
 		want     any
 	}{
 		{"0 is MinLevel", lvldef.FeatureLighting, u8(200), u8(0), false, 0, uint8(1)},

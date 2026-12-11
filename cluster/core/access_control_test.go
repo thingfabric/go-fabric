@@ -489,12 +489,12 @@ func TestAccessControl_ACLWriteEmitsEntryChanged(t *testing.T) {
 		existingCount int
 		newCount      int
 		pase          bool
-		want          []uint8
+		want          []acldef.ChangeTypeEnum
 	}{
-		{"empty_store_write_one_entry_added", 0, 1, false, []uint8{core.AccessControlChangeTypeAdded}},
-		{"two_entry_store_write_one_entry_removed", 2, 1, false, []uint8{core.AccessControlChangeTypeChanged, core.AccessControlChangeTypeRemoved}},
-		{"two_entry_store_write_two_entries_changed", 2, 2, false, []uint8{core.AccessControlChangeTypeChanged, core.AccessControlChangeTypeChanged}},
-		{"one_entry_store_write_three_entries_over_pase", 1, 3, true, []uint8{core.AccessControlChangeTypeChanged, core.AccessControlChangeTypeAdded, core.AccessControlChangeTypeAdded}},
+		{"empty_store_write_one_entry_added", 0, 1, false, []acldef.ChangeTypeEnum{acldef.ChangeTypeAdded}},
+		{"two_entry_store_write_one_entry_removed", 2, 1, false, []acldef.ChangeTypeEnum{acldef.ChangeTypeChanged, acldef.ChangeTypeRemoved}},
+		{"two_entry_store_write_two_entries_changed", 2, 2, false, []acldef.ChangeTypeEnum{acldef.ChangeTypeChanged, acldef.ChangeTypeChanged}},
+		{"one_entry_store_write_three_entries_over_pase", 1, 3, true, []acldef.ChangeTypeEnum{acldef.ChangeTypeChanged, acldef.ChangeTypeAdded, acldef.ChangeTypeAdded}},
 	}
 
 	for _, tc := range tests {
@@ -1231,7 +1231,7 @@ func TestAccessControl_ACLAppendEmitsAddedOnly(t *testing.T) {
 	if len(emitter.events) != 1 {
 		t.Fatalf("an append emitted %d events, want 1 (Added)", len(emitter.events))
 	}
-	if ev := emitter.events[0].data.(core.AccessControlEntryChangedEvent); ev.ChangeType != core.AccessControlChangeTypeAdded || ev.LatestValue.Privilege != 3 {
+	if ev := emitter.events[0].data.(core.AccessControlEntryChangedEvent); ev.ChangeType != acldef.ChangeTypeAdded || ev.LatestValue.Privilege != 3 {
 		t.Fatalf("event %+v, want Added for the appended entry", ev)
 	}
 }

@@ -11,6 +11,8 @@ import (
 	"sync"
 	"time"
 
+	gddef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
@@ -25,7 +27,7 @@ import (
 // BootReasonEnum.SoftwareUpdateCompleted (generaldiagnostics definition,
 // value 5); matter.js does not apply StartUpOnOff after it
 // (OnOffServer.ts:36).
-const bootReasonSoftwareUpdateCompleted = 5
+const bootReasonSoftwareUpdateCompleted = gddef.BootReasonSoftwareUpdateCompleted
 
 // tickPeriod is the period of both countdown timers: matter.js
 // Time.getPeriodicTimer(…, Millis(100), …) (OnOffServer.ts:230-234,
@@ -116,7 +118,7 @@ type Config struct {
 	// BootReason; StartUpOnOff is not applied after a software update
 	// (OnOffServer.ts:36, #getBootReason :324-329, at db021da0). nil
 	// applies it.
-	BootReason func() uint8
+	BootReason func() gddef.BootReasonEnum
 	// TimeSource paces the OnTime / OffWaitTime countdown and the scene
 	// transitions; nil is [clock.System].
 	TimeSource clock.Clock

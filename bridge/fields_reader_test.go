@@ -107,7 +107,7 @@ func TestRewriteInvokeResponseCommand_ArmFailSafeResponse(t *testing.T) {
 	t.Parallel()
 	ent := &im.InvokeResponseEntry{
 		IsStatus: false,
-		Response: mattercore.ArmFailSafeResponse{},
+		Response: gencommdef.ArmFailSafeResponse{},
 	}
 	ent.Path.Command = 0x00 // request command ID
 	rewriteInvokeResponseCommand(ent)
@@ -133,7 +133,7 @@ func TestRewriteInvokeResponseCommand_CommissioningCompleteResponse(t *testing.T
 	t.Parallel()
 	ent := &im.InvokeResponseEntry{
 		IsStatus: false,
-		Response: mattercore.CommissioningCompleteResponse{},
+		Response: gencommdef.CommissioningCompleteResponse{},
 	}
 	ent.Path.Command = 0x04
 	rewriteInvokeResponseCommand(ent)
@@ -146,7 +146,7 @@ func TestRewriteInvokeResponseCommand_AttestationResponse(t *testing.T) {
 	t.Parallel()
 	ent := &im.InvokeResponseEntry{
 		IsStatus: false,
-		Response: mattercore.AttestationResponse{},
+		Response: opcredsdef.AttestationResponse{},
 	}
 	ent.Path.Command = 0x00
 	rewriteInvokeResponseCommand(ent)
@@ -172,7 +172,7 @@ func TestRewriteInvokeResponseCommand_CSRResponse(t *testing.T) {
 	t.Parallel()
 	ent := &im.InvokeResponseEntry{
 		IsStatus: false,
-		Response: mattercore.CSRResponse{},
+		Response: opcredsdef.CsrResponse{},
 	}
 	ent.Path.Command = 0x04
 	rewriteInvokeResponseCommand(ent)

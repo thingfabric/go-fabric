@@ -9,6 +9,8 @@ import (
 	"slices"
 	"testing"
 
+	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -109,8 +111,8 @@ func TestAdmComm_Read_WindowStatus_NoController_ReturnsClosed(t *testing.T) {
 	if !ok {
 		t.Fatal("MatterRead(WindowStatus) returned ok=false")
 	}
-	if status, _ := v.(uint8); status != uint8(core.WindowStatusClosed) {
-		t.Errorf("WindowStatus (no controller) = %v, want %v (Closed)", v, uint8(core.WindowStatusClosed))
+	if status, _ := v.(uint8); status != uint8(admdef.CommissioningWindowStatusWindowNotOpen) {
+		t.Errorf("WindowStatus (no controller) = %v, want %v (Closed)", v, uint8(admdef.CommissioningWindowStatusWindowNotOpen))
 	}
 }
 
@@ -152,7 +154,7 @@ func TestAdmComm_Read_WindowStatus_WithController_Enhanced(t *testing.T) {
 	ac := newAdmComm()
 	ctrl := &fakeWindowController{
 		snapshot: core.WindowStatusSnapshot{
-			Status:            core.WindowStatusEnhanced,
+			Status:            admdef.CommissioningWindowStatusEnhancedWindowOpen,
 			AdminFabricIsNull: true,
 			AdminVendorIsNull: true,
 		},
@@ -163,8 +165,8 @@ func TestAdmComm_Read_WindowStatus_WithController_Enhanced(t *testing.T) {
 	if !ok {
 		t.Fatal("MatterRead(WindowStatus) returned ok=false")
 	}
-	if status, _ := v.(uint8); status != uint8(core.WindowStatusEnhanced) {
-		t.Errorf("WindowStatus = %v, want %v (Enhanced)", v, uint8(core.WindowStatusEnhanced))
+	if status, _ := v.(uint8); status != uint8(admdef.CommissioningWindowStatusEnhancedWindowOpen) {
+		t.Errorf("WindowStatus = %v, want %v (Enhanced)", v, uint8(admdef.CommissioningWindowStatusEnhancedWindowOpen))
 	}
 }
 
@@ -173,7 +175,7 @@ func TestAdmComm_Read_AdminFabricIndex_NotNull_ReturnsFabricIndex(t *testing.T) 
 	ac := newAdmComm()
 	ctrl := &fakeWindowController{
 		snapshot: core.WindowStatusSnapshot{
-			Status:            core.WindowStatusEnhanced,
+			Status:            admdef.CommissioningWindowStatusEnhancedWindowOpen,
 			AdminFabricIndex:  7,
 			AdminFabricIsNull: false,
 			AdminVendorIsNull: true,
@@ -195,7 +197,7 @@ func TestAdmComm_Read_AdminVendorID_NotNull_ReturnsVendorID(t *testing.T) {
 	ac := newAdmComm()
 	ctrl := &fakeWindowController{
 		snapshot: core.WindowStatusSnapshot{
-			Status:            core.WindowStatusEnhanced,
+			Status:            admdef.CommissioningWindowStatusEnhancedWindowOpen,
 			AdminFabricIsNull: true,
 			AdminVendorID:     0x1234,
 			AdminVendorIsNull: false,
@@ -324,7 +326,7 @@ func TestAdmComm_Invoke_RevokeCommissioning_WithController_ForwardsCall(t *testi
 	ctrl := &fakeWindowController{}
 	ac.SetControllerForTest(ctrl)
 
-	// fakeWindowController defaults to WindowStatusClosed, so the wire
+	// fakeWindowController defaults to CommissioningWindowStatusWindowNotOpen, so the wire
 	// handler forwards to the controller for the unconditional PASE-close
 	// (Matter §11.19.8.3 Step 1) and then surfaces ErrAdmCommWindowNotOpen
 	// (Step 2). The Forwards-Call invariant is the call
@@ -680,7 +682,7 @@ func TestAdmComm_Invoke_OpenWindow_BusyBeatsMalformedPAKE(t *testing.T) {
 	}
 
 	ac = newAdmComm()
-	ctrl = &fakeWindowController{snapshot: core.WindowStatusSnapshot{Status: core.WindowStatusEnhanced, AdminFabricIndex: 2, AdminVendorID: 0xFFF1}}
+	ctrl = &fakeWindowController{snapshot: core.WindowStatusSnapshot{Status: admdef.CommissioningWindowStatusEnhancedWindowOpen, AdminFabricIndex: 2, AdminVendorID: 0xFFF1}}
 	ac.SetControllerForTest(ctrl)
 	_, err = ac.MatterInvoke(caseCtx, admCommCmdOpenWindow, malformed())
 	if !errors.Is(err, core.ErrAdmCommBusy) {
@@ -724,13 +726,13 @@ func TestAdmComm_DataVersionFollowsTheWindow(t *testing.T) {
 	if v := a.MatterDataVersion(); v <= 1 {
 		t.Fatalf("DataVersion without a controller = %d, the sentinel", v)
 	}
-	ctl := &fakeWindowController{snapshot: core.WindowStatusSnapshot{Status: core.WindowStatusClosed, AdminFabricIsNull: true, AdminVendorIsNull: true}}
+	ctl := &fakeWindowController{snapshot: core.WindowStatusSnapshot{Status: admdef.CommissioningWindowStatusWindowNotOpen, AdminFabricIsNull: true, AdminVendorIsNull: true}}
 	a.SetControllerForTest(ctl)
 	v1 := a.MatterDataVersion()
 	if v2 := a.MatterDataVersion(); v2 != v1 {
 		t.Errorf("unchanged window moved the version %d → %d", v1, v2)
 	}
-	ctl.snapshot = core.WindowStatusSnapshot{Status: core.WindowStatusEnhanced, AdminFabricIndex: 1, AdminVendorID: 0xFFF1}
+	ctl.snapshot = core.WindowStatusSnapshot{Status: admdef.CommissioningWindowStatusEnhancedWindowOpen, AdminFabricIndex: 1, AdminVendorID: 0xFFF1}
 	if v3 := a.MatterDataVersion(); v3 == v1 {
 		t.Error("an opened window kept the version")
 	}
@@ -813,7 +815,7 @@ func TestAdmComm_OpenWindow_PinDB021da0Cases(t *testing.T) {
 
 	// An enhanced open over an administrator's basic window: Busy.
 	ac = newAdmComm()
-	ctrl = &fakeWindowController{snapshot: core.WindowStatusSnapshot{Status: core.WindowStatusBasic, AdminFabricIndex: 2}}
+	ctrl = &fakeWindowController{snapshot: core.WindowStatusSnapshot{Status: admdef.CommissioningWindowStatusBasicWindowOpen, AdminFabricIndex: 2}}
 	ac.SetControllerForTest(ctrl)
 	if _, err := ac.MatterInvoke(caseCtx, admCommCmdOpenWindow, params(97, 16, 1000)); !errors.Is(err, core.ErrAdmCommBusy) {
 		t.Errorf("over a basic window: %v, want ErrAdmCommBusy", err)

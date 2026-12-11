@@ -31,13 +31,13 @@ func TestWireCommissioned_ArmFailSafeOverCASEWhileWindowOpen(t *testing.T) {
 		t.Fatal(err)
 	}
 	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2})
-	arm := func() core.ArmFailSafeResponse {
+	arm := func() gencommdef.ArmFailSafeResponse {
 		t.Helper()
 		resp, err := gc.MatterInvoke(caseCtx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
 		if err != nil {
 			t.Fatal(err)
 		}
-		return resp.(core.ArmFailSafeResponse)
+		return resp.(gencommdef.ArmFailSafeResponse)
 	}
 	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {
 		t.Fatal(err)

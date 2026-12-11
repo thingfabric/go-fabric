@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/device"
@@ -622,7 +624,7 @@ func TestBootReason(t *testing.T) {
 	t.Run("unset is Unspecified", func(t *testing.T) {
 		t.Parallel()
 		n := newNode(t, minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db"))))
-		if got := n.BootReason(); got != mattercore.BootReasonUnspecified {
+		if got := n.BootReason(); got != gendiagdef.BootReasonUnspecified {
 			t.Errorf("BootReason %d, want Unspecified", got)
 		}
 		if !startUpApplied(t, n) {
@@ -632,28 +634,28 @@ func TestBootReason(t *testing.T) {
 	t.Run("the host's value", func(t *testing.T) {
 		t.Parallel()
 		cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-		cfg.BootReason = mattercore.BootReasonSoftwareReset
-		if got := newNode(t, cfg).BootReason(); got != mattercore.BootReasonSoftwareReset {
+		cfg.BootReason = gendiagdef.BootReasonSoftwareReset
+		if got := newNode(t, cfg).BootReason(); got != gendiagdef.BootReasonSoftwareReset {
 			t.Errorf("BootReason %d, want SoftwareReset", got)
 		}
-		cfg.BootReason = mattercore.BootReasonSoftwareReset + 1
+		cfg.BootReason = gendiagdef.BootReasonSoftwareReset + 1
 		if err := cfg.Validate(); !errors.Is(err, node.ErrInvalidConfig) {
 			t.Errorf("BootReason 7 passed Validate: %v", err)
 		}
 	})
 	for name, tc := range map[string]struct {
 		recorded uint32
-		want     uint8
+		want     gendiagdef.BootReasonEnum
 	}{
-		"a start into the recorded update": {1, mattercore.BootReasonSoftwareUpdate},
-		"a start that did not reach it":    {2, mattercore.BootReasonPowerOnReboot},
+		"a start into the recorded update": {1, gendiagdef.BootReasonSoftwareUpdateCompleted},
+		"a start that did not reach it":    {2, gendiagdef.BootReasonPowerOnReboot},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			path := filepath.Join(t.TempDir(), "node.db")
 			cfg := minimalConfig(openDB(t, path))
 			cfg.OTA = &node.OTAConfig{Dir: filepath.Join(t.TempDir(), "ota"), Applier: newInPlaceOTAApplier()}
-			cfg.BootReason = mattercore.BootReasonPowerOnReboot
+			cfg.BootReason = gendiagdef.BootReasonPowerOnReboot
 			n := newNode(t, cfg)
 			state := fmt.Sprintf(`{"activeOtaProviders":[],"updateInProgressDetails":{"newSoftwareVersion":%d}}`, tc.recorded)
 			if err := n.Store().SaveOTARequestorState(t.Context(), []byte(state)); err != nil {
@@ -667,7 +669,7 @@ func TestBootReason(t *testing.T) {
 			if got := m.BootReason(); got != tc.want {
 				t.Errorf("BootReason %d, want %d", got, tc.want)
 			}
-			if got, want := startUpApplied(t, m), tc.want != mattercore.BootReasonSoftwareUpdate; got != want {
+			if got, want := startUpApplied(t, m), tc.want != gendiagdef.BootReasonSoftwareUpdateCompleted; got != want {
 				t.Errorf("StartUpOnOff applied %v, want %v", got, want)
 			}
 		})
@@ -842,7 +844,7 @@ func TestNetworkInterfacesFollowTheRootNetworkAndTheAdvertiser(t *testing.T) {
 		t.Parallel()
 		n := newNode(t, minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db"))))
 		for _, e := range read(t, n) {
-			if e.InterfaceType != mattercore.InterfaceTypeEthernet || !e.IsOperational {
+			if e.InterfaceType != gendiagdef.InterfaceTypeEthernet || !e.IsOperational {
 				t.Errorf("%s: InterfaceType %d, IsOperational %v; want Ethernet, operational", e.Name, e.InterfaceType, e.IsOperational)
 			}
 		}
@@ -854,7 +856,7 @@ func TestNetworkInterfacesFollowTheRootNetworkAndTheAdvertiser(t *testing.T) {
 		cfg.Network.MDNS = node.MDNSResponder{Interfaces: []string{"gf-absent0"}} // the node's own advertiser
 		n := newNode(t, cfg)
 		for _, e := range read(t, n) {
-			if e.InterfaceType != mattercore.InterfaceTypeWiFi || e.IsOperational {
+			if e.InterfaceType != gendiagdef.InterfaceTypeWiFi || e.IsOperational {
 				t.Errorf("%s: InterfaceType %d, IsOperational %v; want WiFi, not operational", e.Name, e.InterfaceType, e.IsOperational)
 			}
 		}

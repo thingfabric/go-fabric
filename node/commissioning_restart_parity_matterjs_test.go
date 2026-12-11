@@ -20,8 +20,9 @@ import (
 	"errors"
 	"testing"
 
+	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+
 	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -72,14 +73,14 @@ func TestCommissioningRestart(t *testing.T) {
 			t.Fatalf("openEnhancedCommissioningWindow: %v", err)
 		}
 
-		var status core.CommissioningWindowStatus
+		var status admdef.CommissioningWindowStatusEnum
 		if err := p.Device.Act(func(n *node.Node) error {
 			status = n.Bridge().CommissioningWindow().CurrentWindow().Status
 			return nil
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if status != core.WindowStatusEnhanced {
+		if status != admdef.CommissioningWindowStatusEnhancedWindowOpen {
 			t.Errorf("AdministratorCommissioning WindowStatus %v, want EnhancedWindowOpen", status)
 		}
 	})

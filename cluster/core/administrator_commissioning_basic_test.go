@@ -75,7 +75,7 @@ func TestAdmComm_Basic_OpenBasicWindow_GatesLikeTheEnhancedCommand(t *testing.T)
 	// An administrator's open enhanced window: Busy
 	// (AdministratorCommissioningServerTest.ts:457-463 at db021da0).
 	ac = newBasicAdmComm()
-	ac.SetControllerForTest(&fakeWindowController{snapshot: core.WindowStatusSnapshot{Status: core.WindowStatusEnhanced, AdminFabricIndex: 2}})
+	ac.SetControllerForTest(&fakeWindowController{snapshot: core.WindowStatusSnapshot{Status: admdef.CommissioningWindowStatusEnhancedWindowOpen, AdminFabricIndex: 2}})
 	if _, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), admCommCmdOpenBasicWindow, req); !errors.Is(err, core.ErrAdmCommBusy) {
 		t.Errorf("window open: %v, want ErrAdmCommBusy", err)
 	}

@@ -58,7 +58,7 @@ func TestAdmComm_FailSafeArmedBusyOrder(t *testing.T) {
 		{"OpenCommissioningWindow", admCommCmdOpenWindow, badEnhanced},
 		{"OpenBasicCommissioningWindow", admCommCmdOpenBasicWindow, badBasic},
 	} {
-		newServer := func(armed bool, window core.CommissioningWindowStatus) (*core.AdministratorCommissioning, *fakeWindowController, *int) {
+		newServer := func(armed bool, window admdef.CommissioningWindowStatusEnum) (*core.AdministratorCommissioning, *fakeWindowController, *int) {
 			calls := new(int)
 			ac := core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{
 				BasicCommissioning: true,
@@ -70,7 +70,7 @@ func TestAdmComm_FailSafeArmedBusyOrder(t *testing.T) {
 		}
 
 		// No fabric before Busy: the probe is not consulted.
-		ac, ctrl, calls := newServer(true, core.WindowStatusEnhanced)
+		ac, ctrl, calls := newServer(true, admdef.CommissioningWindowStatusEnhancedWindowOpen)
 		if _, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.cmd, tc.fields); !errors.Is(err, core.ErrAdmCommPakeParameter) {
 			t.Errorf("%s, no fabric, armed: %v, want ErrAdmCommPakeParameter", tc.name, err)
 		}
@@ -79,7 +79,7 @@ func TestAdmComm_FailSafeArmedBusyOrder(t *testing.T) {
 		}
 
 		// Armed fail-safe before the open window and the parameters.
-		ac, ctrl, calls = newServer(true, core.WindowStatusClosed)
+		ac, ctrl, calls = newServer(true, admdef.CommissioningWindowStatusWindowNotOpen)
 		if _, err := ac.MatterInvoke(caseSubject(1), tc.cmd, tc.fields); !errors.Is(err, core.ErrAdmCommBusy) {
 			t.Errorf("%s, armed, bad parameters: %v, want ErrAdmCommBusy", tc.name, err)
 		}
@@ -88,7 +88,7 @@ func TestAdmComm_FailSafeArmedBusyOrder(t *testing.T) {
 		}
 
 		// Disarmed, window open: Busy, before the parameters.
-		ac, ctrl, _ = newServer(false, core.WindowStatusBasic)
+		ac, ctrl, _ = newServer(false, admdef.CommissioningWindowStatusBasicWindowOpen)
 		if _, err := ac.MatterInvoke(caseSubject(1), tc.cmd, tc.fields); !errors.Is(err, core.ErrAdmCommBusy) {
 			t.Errorf("%s, window open, bad parameters: %v, want ErrAdmCommBusy", tc.name, err)
 		}

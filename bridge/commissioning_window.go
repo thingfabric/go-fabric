@@ -14,6 +14,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -724,7 +726,7 @@ func (w *CommissioningWindow) currentWindowLocked() core.WindowStatusSnapshot {
 		// The node's own window is not an administrator's: matter.js keeps
 		// AdministratorCommissioning state.windowStatus for those only.
 		return core.WindowStatusSnapshot{
-			Status:            core.WindowStatusClosed,
+			Status:            admdef.CommissioningWindowStatusWindowNotOpen,
 			AdminFabricIsNull: true,
 			AdminVendorIsNull: true,
 		}
@@ -734,9 +736,9 @@ func (w *CommissioningWindow) currentWindowLocked() core.WindowStatusSnapshot {
 	// (#windowOpened) sets state.windowStatus to what its caller passes:
 	// BasicWindowOpen (2) for a basic window (:126) and EnhancedWindowOpen
 	// (1) for an enhanced one (:108-112).
-	status := core.WindowStatusEnhanced
+	status := admdef.CommissioningWindowStatusEnhancedWindowOpen
 	if w.isBasicWindow {
-		status = core.WindowStatusBasic
+		status = admdef.CommissioningWindowStatusBasicWindowOpen
 	}
 	snap := core.WindowStatusSnapshot{
 		Status: status,

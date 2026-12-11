@@ -19,6 +19,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -54,7 +56,7 @@ func openedWindow(t *testing.T, b *Bridge) *CommissioningWindow {
 	}); err != nil {
 		t.Fatalf("OpenWindow: unexpected error: %v", err)
 	}
-	if got := w.CurrentWindow().Status; got != core.WindowStatusEnhanced {
+	if got := w.CurrentWindow().Status; got != admdef.CommissioningWindowStatusEnhancedWindowOpen {
 		t.Fatalf("precondition: window Status = %v, want Enhanced (open)", got)
 	}
 	return w
@@ -75,7 +77,7 @@ func TestBridge_PaseFailures_RevokesWindowAtCap(t *testing.T) {
 			b.recordFailedAttempt(attemptPASEPairing)
 		}
 
-		if got := w.CurrentWindow().Status; got != core.WindowStatusClosed {
+		if got := w.CurrentWindow().Status; got != admdef.CommissioningWindowStatusWindowNotOpen {
 			t.Errorf("Status after %d failures = %v, want Closed (revoked)", paseMaxErrors, got)
 		}
 		// Every failure counts, the cap engages one lockout.
@@ -100,7 +102,7 @@ func TestBridge_PaseFailures_BelowCapKeepsWindowOpen(t *testing.T) {
 			b.recordFailedAttempt(attemptPASEPairing)
 		}
 
-		if got := w.CurrentWindow().Status; got != core.WindowStatusEnhanced {
+		if got := w.CurrentWindow().Status; got != admdef.CommissioningWindowStatusEnhancedWindowOpen {
 			t.Errorf("Status after %d failures = %v, want Enhanced (still open)", paseMaxErrors-1, got)
 		}
 	})
@@ -125,7 +127,7 @@ func TestBridge_PaseFailures_ResetGivesFreshBudget(t *testing.T) {
 			b.recordFailedAttempt(attemptPASEPairing)
 		}
 
-		if got := w.CurrentWindow().Status; got != core.WindowStatusEnhanced {
+		if got := w.CurrentWindow().Status; got != admdef.CommissioningWindowStatusEnhancedWindowOpen {
 			t.Errorf("Status after reset + %d more failures = %v, want Enhanced (fresh budget, still open)", paseMaxErrors-1, got)
 		}
 	})
@@ -174,7 +176,7 @@ func TestBridge_PaseLockoutClosesOnlyTheWindow(t *testing.T) {
 		b.recordFailedAttempt(attemptPASEPairing)
 	}
 
-	if got := w.CurrentWindow().Status; got != core.WindowStatusClosed {
+	if got := w.CurrentWindow().Status; got != admdef.CommissioningWindowStatusWindowNotOpen {
 		t.Errorf("window Status = %v, want Closed (ended by the cap)", got)
 	}
 	if !b.paseLockedOut() {
@@ -279,7 +281,7 @@ func TestBridge_PaseLockout_SurvivesInternalRestore(t *testing.T) {
 		}
 		// The window is revoked; the lockout, not the (now closed) window, is
 		// what holds PASE shut.
-		if got := w.CurrentWindow().Status; got != core.WindowStatusClosed {
+		if got := w.CurrentWindow().Status; got != admdef.CommissioningWindowStatusWindowNotOpen {
 			t.Errorf("window Status = %v, want Closed (revoked by the cap)", got)
 		}
 		// The backoff streak must survive too — a streak reset to 0 by the

@@ -28,6 +28,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/failsafetest"
 
@@ -93,7 +95,7 @@ func (r *attemptRig) arm(ctx context.Context, t *testing.T, expiry uint16) genco
 	if err != nil {
 		t.Fatalf("ArmFailSafe(%d): %v", expiry, err)
 	}
-	return resp.(core.ArmFailSafeResponse).ErrorCode
+	return resp.(gencommdef.ArmFailSafeResponse).ErrorCode
 }
 
 // abandon is one abandoned commissioning attempt: the commissioner's PASE
@@ -229,7 +231,7 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 			if err != nil {
 				t.Fatalf("CommissioningComplete: %v", err)
 			}
-			if code := resp.(core.CommissioningCompleteResponse).ErrorCode; code != gencommdef.CommissioningErrorOk {
+			if code := resp.(gencommdef.CommissioningCompleteResponse).ErrorCode; code != gencommdef.CommissioningErrorOk {
 				t.Fatalf("CommissioningComplete = %d, want OK", code)
 			}
 			if r.w.IsOpen() {
@@ -251,11 +253,11 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 			for range paseMaxErrors - 1 {
 				r.b.recordFailedAttempt(attemptPASEPairing)
 			}
-			if got := r.w.CurrentWindow().Status; got != core.WindowStatusEnhanced {
+			if got := r.w.CurrentWindow().Status; got != admdef.CommissioningWindowStatusEnhancedWindowOpen {
 				t.Fatalf("Status after %d failed pairings = %v, want Enhanced", paseMaxErrors-1, got)
 			}
 			r.b.recordFailedAttempt(attemptPASEPairing)
-			if got := r.w.CurrentWindow().Status; got != core.WindowStatusClosed {
+			if got := r.w.CurrentWindow().Status; got != admdef.CommissioningWindowStatusWindowNotOpen {
 				t.Fatalf("Status after the twentieth failed pairing = %v, want Closed", got)
 			}
 		})
@@ -405,7 +407,7 @@ func TestAdministratorCommissioningAttemptLimitParity(t *testing.T) {
 			for range paseMaxErrors - 1 {
 				r.abandon(t)
 			}
-			if got := r.w.CurrentWindow().Status; got != core.WindowStatusEnhanced {
+			if got := r.w.CurrentWindow().Status; got != admdef.CommissioningWindowStatusEnhancedWindowOpen {
 				t.Fatalf("Status after %d attempts = %v, want Enhanced", paseMaxErrors-1, got)
 			}
 			if code := r.arm(paseCtx(), t, 60); code != gencommdef.CommissioningErrorOk {
@@ -417,7 +419,7 @@ func TestAdministratorCommissioningAttemptLimitParity(t *testing.T) {
 				}
 				t.Fatalf("RevokeCommissioning: %v", err)
 			}
-			if got := r.w.CurrentWindow(); got.Status != core.WindowStatusClosed {
+			if got := r.w.CurrentWindow(); got.Status != admdef.CommissioningWindowStatusWindowNotOpen {
 				t.Fatalf("Status after the revoke = %v, want Closed", got.Status)
 			}
 			if got := r.attempts(); got != 0 && !r.b.paseLockedOut() {

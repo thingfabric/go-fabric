@@ -34,10 +34,11 @@ import (
 	"sync"
 	"testing"
 
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/binding"
-	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
@@ -395,7 +396,7 @@ func TestBindingManagerNodeParityMatterJS(t *testing.T) {
 	// device closed the session UpdateNOC came on.
 	replace := func(t *testing.T, b *bqSwitch) {
 		t.Helper()
-		if got := updateNOC(t, b.pair, b.pair.Controller.Fabric().FabricID, b.nodeID); got != uint64(core.NOCStatusOK) {
+		if got := updateNOC(t, b.pair, b.pair.Controller.Fabric().FabricID, b.nodeID); got != uint64(opcredsdef.NodeOperationalCertStatusOk) {
 			t.Fatalf("UpdateNOC StatusCode %d, want Ok", got)
 		}
 		fabrictestseam.PairOf(b.pair).Peer().Disconnect(parityCtx(t), errors.New("UpdateNOC closed the fabric's sessions"))

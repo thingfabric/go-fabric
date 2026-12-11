@@ -86,7 +86,7 @@ func testRefusedAddNOCKeepsCommitted(t *testing.T, inner restartStore, crashAfte
 	st.fail.Store(true)
 	resp, err := oc.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{NocValue: noc, IpkValue: make([]byte, 16), CaseAdminSubject: 0xABCD, AdminVendorId: 0x1234})
 	st.fail.Store(false)
-	if nr, _ := resp.(core.NOCResponse); err == nil && nr.StatusCode == core.NOCStatusOK {
+	if nr, _ := resp.(core.NOCResponse); err == nil && nr.StatusCode == opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("AddNOC of a committed fabric's pair answered OK")
 	}
 	restartOpcreds(t, inner)
@@ -156,14 +156,14 @@ func TestOpcreds_RestartAfterFailedUpdateNOCAndAddNOC_RevertsBoth(t *testing.T) 
 			st.fail.Store(true)
 			resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw})
 			st.fail.Store(false)
-			if nr, _ := resp.(core.NOCResponse); err != nil || nr.StatusCode != core.NOCStatusInvalidNOC {
+			if nr, _ := resp.(core.NOCResponse); err != nil || nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNoc {
 				t.Fatalf("UpdateNOC with a failing node id write: %+v, %v; want InvalidNOC", resp, err)
 			}
 			if after, _ := inner.GetIdentity(ctx, idx); !bytes.Equal(after.NOC, before.NOC) {
 				t.Fatal("the failed UpdateNOC changed the identity")
 			}
 			resp, err = oc.MatterInvoke(fabCtx, 0x06, prepareAddNOC(fabCtx, t, oc))
-			if nr, _ := resp.(core.NOCResponse); err != nil || nr.StatusCode != core.NOCStatusOK {
+			if nr, _ := resp.(core.NOCResponse); err != nil || nr.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 				t.Fatalf("AddNOC after the failed UpdateNOC: %+v, %v; want OK", resp, err)
 			}
 			if fabrics, _ := inner.ListFabrics(ctx); len(fabrics) != 2 {

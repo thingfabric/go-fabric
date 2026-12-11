@@ -13,6 +13,8 @@ import (
 	"slices"
 	"testing"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
@@ -201,7 +203,7 @@ func TestOpcreds_AttestationRequest_ValidNonce(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AttestationRequest: %v", err)
 	}
-	if _, ok := resp.(core.AttestationResponse); !ok {
+	if _, ok := resp.(opcredsdef.AttestationResponse); !ok {
 		t.Fatalf("expected AttestationResponse, got %T", resp)
 	}
 }
@@ -263,7 +265,7 @@ func TestOpcreds_CSRRequest_SetsPendingKey(t *testing.T) {
 		t.Fatalf("CSRRequest: %v", err)
 	}
 	// After CSRRequest, AddNOC without trusted root should return MissingCsr=false
-	// (the CSR was issued), but without trusted root → NOCStatusInvalidNOC.
+	// (the CSR was issued), but without trusted root → NodeOperationalCertStatusInvalidNoc.
 	resp, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), 0x06, opcredsdef.AddNocRequest{
 		IpkValue:      make([]byte, 16),
 		AdminVendorId: 0xFFF1,
@@ -273,7 +275,7 @@ func TestOpcreds_CSRRequest_SetsPendingKey(t *testing.T) {
 	}
 	nr := resp.(core.NOCResponse)
 	// Should not be MissingCsr since we issued a CSR.
-	if nr.StatusCode == core.NOCStatusMissingCsr {
+	if nr.StatusCode == opcredsdef.NodeOperationalCertStatusMissingCsr {
 		t.Fatalf("StatusCode = MissingCsr after CSRRequest was issued")
 	}
 }
@@ -302,8 +304,8 @@ func TestOpcreds_AddNOC_WithoutCSR(t *testing.T) {
 		t.Fatalf("AddNOC without CSR: %v", err)
 	}
 	nr := resp.(core.NOCResponse)
-	if nr.StatusCode != core.NOCStatusMissingCsr {
-		t.Fatalf("StatusCode = %d, want NOCStatusMissingCsr (%d)", nr.StatusCode, core.NOCStatusMissingCsr)
+	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusMissingCsr {
+		t.Fatalf("StatusCode = %d, want NodeOperationalCertStatusMissingCsr (%d)", nr.StatusCode, opcredsdef.NodeOperationalCertStatusMissingCsr)
 	}
 }
 
@@ -314,7 +316,7 @@ func TestOpcreds_AddNOC_WithoutTrustedRoot(t *testing.T) {
 	// Issue CSR first.
 	_, _ = oc.MatterInvoke(sessionChallengeCtx(context.Background()), 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32)})
 
-	// No trusted root → NOCStatusInvalidNOC.
+	// No trusted root → NodeOperationalCertStatusInvalidNoc.
 	resp, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), 0x06, opcredsdef.AddNocRequest{
 		IpkValue:      make([]byte, 16),
 		AdminVendorId: 0xFFF1,
@@ -323,8 +325,8 @@ func TestOpcreds_AddNOC_WithoutTrustedRoot(t *testing.T) {
 		t.Fatalf("AddNOC without trusted root: %v", err)
 	}
 	nr := resp.(core.NOCResponse)
-	if nr.StatusCode != core.NOCStatusInvalidNOC {
-		t.Fatalf("StatusCode = %d, want NOCStatusInvalidNOC (%d)", nr.StatusCode, core.NOCStatusInvalidNOC)
+	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNoc {
+		t.Fatalf("StatusCode = %d, want NodeOperationalCertStatusInvalidNoc (%d)", nr.StatusCode, opcredsdef.NodeOperationalCertStatusInvalidNoc)
 	}
 }
 
@@ -374,7 +376,7 @@ func TestOpcreds_AddNOC_CSRSessionBindsEvenWhenAddNOCNamesNoSession(t *testing.T
 		if err != nil {
 			t.Fatalf("%s: AddNOC: %v", tc.name, err)
 		}
-		if got := resp.(core.NOCResponse).StatusCode == core.NOCStatusMissingCsr; got != tc.want {
+		if got := resp.(core.NOCResponse).StatusCode == opcredsdef.NodeOperationalCertStatusMissingCsr; got != tc.want {
 			t.Errorf("%s: MissingCsr = %v, want %v (status %d)", tc.name, got, tc.want, resp.(core.NOCResponse).StatusCode)
 		}
 	}
@@ -425,7 +427,7 @@ func TestOpcreds_CSRBindsToTheSessionIdentity(t *testing.T) {
 				if err != nil {
 					t.Fatalf("%s: AddNOC: %v", tc.name, err)
 				}
-				if got := resp.(core.NOCResponse).StatusCode == core.NOCStatusMissingCsr; got != tc.want {
+				if got := resp.(core.NOCResponse).StatusCode == opcredsdef.NodeOperationalCertStatusMissingCsr; got != tc.want {
 					t.Errorf("%s: MissingCsr = %v, want %v (status %d)", tc.name, got, tc.want, resp.(core.NOCResponse).StatusCode)
 				}
 			}
@@ -470,7 +472,7 @@ func TestOpcreds_UpdateNOCConsumesTheCSRFromAnySessionOfTheFabric(t *testing.T) 
 			t.Parallel()
 			oc, fabCtx, _ := setup(t)
 			resp, err := oc.MatterInvoke(on(fabCtx), 0x07, opcredsdef.UpdateNocRequest{NocValue: []byte{0x15, 0x18}})
-			if nr, ok := resp.(core.NOCResponse); err == nil && ok && nr.StatusCode == core.NOCStatusMissingCsr {
+			if nr, ok := resp.(core.NOCResponse); err == nil && ok && nr.StatusCode == opcredsdef.NodeOperationalCertStatusMissingCsr {
 				t.Errorf("UpdateNOC from another session of the fabric refused as MissingCsr (%s)", nr.DebugText)
 			}
 		})
@@ -513,11 +515,11 @@ func TestWithInvokeSessionTakesPointersOnly(t *testing.T) {
 	}
 	add := opcredsdef.AddNocRequest{IpkValue: make([]byte, 16), AdminVendorId: 0xFFF1}
 	resp, err := oc.MatterInvoke(core.WithInvokeSession(core.WithInvokeSessionID(overPASE(context.Background()), 8), []byte{2}), 0x06, add)
-	if err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusMissingCsr {
+	if err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusMissingCsr {
 		t.Errorf("AddNOC from another id: %v, %v; want MissingCsr", resp, err)
 	}
 	resp, err = oc.MatterInvoke(core.WithInvokeSessionID(overPASE(context.Background()), 9), 0x06, add)
-	if err != nil || resp.(core.NOCResponse).StatusCode == core.NOCStatusMissingCsr {
+	if err != nil || resp.(core.NOCResponse).StatusCode == opcredsdef.NodeOperationalCertStatusMissingCsr {
 		t.Errorf("AddNOC from the CSR's id: %v, %v; want past the session check", resp, err)
 	}
 }
@@ -541,8 +543,8 @@ func TestOpcreds_RemoveFabric_NotExisting(t *testing.T) {
 		t.Fatalf("RemoveFabric non-existing: %v", err)
 	}
 	nr := resp.(core.NOCResponse)
-	if nr.StatusCode != core.NOCStatusInvalidFabricIndex {
-		t.Fatalf("StatusCode = %d, want NOCStatusInvalidFabricIndex (%d)", nr.StatusCode, core.NOCStatusInvalidFabricIndex)
+	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidFabricIndex {
+		t.Fatalf("StatusCode = %d, want NodeOperationalCertStatusInvalidFabricIndex (%d)", nr.StatusCode, opcredsdef.NodeOperationalCertStatusInvalidFabricIndex)
 	}
 }
 
@@ -585,8 +587,8 @@ func TestOpcreds_AddTrustedRoot_Accepts(t *testing.T) {
 // TestOpcreds_AddNOC_NeedsRootThenCSR exercises the commissioning
 // state machine in matter.js's order (OperationalCredentialsServer.ts:233-245
 // at db021da0) — AddNOC without a trusted root fails fast with
-// NOCStatusInvalidNOC, CSR or not; with the root but without a prior
-// CSRRequest it fails with NOCStatusMissingCsr. Both signal via
+// NodeOperationalCertStatusInvalidNoc, CSR or not; with the root but without a prior
+// CSRRequest it fails with NodeOperationalCertStatusMissingCsr. Both signal via
 // NOCResponse.StatusCode, not via the error channel.
 func TestOpcreds_AddNOC_NeedsRootThenCSR(t *testing.T) {
 	t.Parallel()
@@ -594,7 +596,7 @@ func TestOpcreds_AddNOC_NeedsRootThenCSR(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	rootRaw, nocRaw, _ := buildTestNOCAndRoot(t)
 
-	// AddNOC before root and CSR → NOCStatusInvalidNOC.
+	// AddNOC before root and CSR → NodeOperationalCertStatusInvalidNoc.
 	resp, err := oc.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{
 		NocValue:      nocRaw,
 		IpkValue:      make([]byte, 16),
@@ -603,15 +605,15 @@ func TestOpcreds_AddNOC_NeedsRootThenCSR(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddNOC (no root): %v", err)
 	}
-	if got := resp.(core.NOCResponse).StatusCode; got != core.NOCStatusInvalidNOC {
-		t.Fatalf("StatusCode = %d, want NOCStatusInvalidNOC (%d)", got, core.NOCStatusInvalidNOC)
+	if got := resp.(core.NOCResponse).StatusCode; got != opcredsdef.NodeOperationalCertStatusInvalidNoc {
+		t.Fatalf("StatusCode = %d, want NodeOperationalCertStatusInvalidNoc (%d)", got, opcredsdef.NodeOperationalCertStatusInvalidNoc)
 	}
 
 	if _, err := oc.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: rootRaw}); err != nil {
 		t.Fatalf("AddTrustedRootCertificate: %v", err)
 	}
 
-	// AddNOC with the root but before CSR → NOCStatusMissingCsr.
+	// AddNOC with the root but before CSR → NodeOperationalCertStatusMissingCsr.
 	resp, err = oc.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{
 		NocValue:      nocRaw,
 		IpkValue:      make([]byte, 16),
@@ -620,8 +622,8 @@ func TestOpcreds_AddNOC_NeedsRootThenCSR(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddNOC (pre-CSR): %v", err)
 	}
-	if got := resp.(core.NOCResponse).StatusCode; got != core.NOCStatusMissingCsr {
-		t.Fatalf("StatusCode = %d, want NOCStatusMissingCsr (%d)", got, core.NOCStatusMissingCsr)
+	if got := resp.(core.NOCResponse).StatusCode; got != opcredsdef.NodeOperationalCertStatusMissingCsr {
+		t.Fatalf("StatusCode = %d, want NodeOperationalCertStatusMissingCsr (%d)", got, opcredsdef.NodeOperationalCertStatusMissingCsr)
 	}
 }
 
@@ -659,7 +661,7 @@ func TestAddNOC_InstallsIPKInGroupKeyManagement(t *testing.T) {
 	// Real commissioning flow: mint the root, install it, issue a CSR,
 	// and mint the NOC over the CSR's actual pending key — a NOC signed
 	// over an unrelated key (the old fixture behaviour) is rejected with
-	// NOCStatusInvalidPublicKey before AddNOC ever reaches the
+	// NodeOperationalCertStatusInvalidPublicKey before AddNOC ever reaches the
 	// GroupKeyManagement write this test asserts on.
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -693,7 +695,7 @@ func TestAddNOC_InstallsIPKInGroupKeyManagement(t *testing.T) {
 		t.Fatalf("AddNOC: %v", err)
 	}
 	nr := resp.(core.NOCResponse)
-	if nr.StatusCode != core.NOCStatusOK {
+	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("AddNOC StatusCode = %d (%s), want OK", nr.StatusCode, nr.DebugText)
 	}
 
@@ -755,9 +757,9 @@ func TestAddNOC_RejectsMismatchedCSRSession(t *testing.T) {
 		t.Fatalf("AddNOC (mismatched session): %v", err)
 	}
 	nr := resp.(core.NOCResponse)
-	if nr.StatusCode != core.NOCStatusMissingCsr {
-		t.Errorf("AddNOC mismatched session: StatusCode = %d, want NOCStatusMissingCsr (%d)",
-			nr.StatusCode, core.NOCStatusMissingCsr)
+	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusMissingCsr {
+		t.Errorf("AddNOC mismatched session: StatusCode = %d, want NodeOperationalCertStatusMissingCsr (%d)",
+			nr.StatusCode, opcredsdef.NodeOperationalCertStatusMissingCsr)
 	}
 
 	// AddNOC on the SAME session (42) must succeed (or at least not be
@@ -774,7 +776,7 @@ func TestAddNOC_RejectsMismatchedCSRSession(t *testing.T) {
 	}
 	nr2 := resp2.(core.NOCResponse)
 	// The session-mismatch guard must NOT fire for the same session.
-	if nr2.StatusCode == core.NOCStatusMissingCsr {
+	if nr2.StatusCode == opcredsdef.NodeOperationalCertStatusMissingCsr {
 		t.Errorf("AddNOC same session: got MissingCsr — session binding incorrectly rejected matching session")
 	}
 }
@@ -805,7 +807,7 @@ func TestRemoveFabric_FiresCleanupCallbacks(t *testing.T) {
 
 	// Drive a full commissioning sequence to install a fabric — a NOC
 	// signed over an unrelated key (the old fixture behaviour) is
-	// rejected with NOCStatusInvalidPublicKey before AddNOC ever installs
+	// rejected with NodeOperationalCertStatusInvalidPublicKey before AddNOC ever installs
 	// a fabric to remove.
 	_, _, installedFabric := commissionTestFabric(ctx, t, oc)
 
@@ -815,7 +817,7 @@ func TestRemoveFabric_FiresCleanupCallbacks(t *testing.T) {
 		t.Fatalf("RemoveFabric: %v", err)
 	}
 	rmNR := rmResp.(core.NOCResponse)
-	if rmNR.StatusCode != core.NOCStatusOK {
+	if rmNR.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("RemoveFabric StatusCode = %d, want OK", rmNR.StatusCode)
 	}
 
@@ -1039,7 +1041,7 @@ func TestUpdateNOC_FiresOnFabricUpdatedHook(t *testing.T) {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
 	nr := resp.(core.NOCResponse)
-	if nr.StatusCode != core.NOCStatusOK {
+	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("UpdateNOC StatusCode = %d (%s), want OK", nr.StatusCode, nr.DebugText)
 	}
 
@@ -1557,7 +1559,7 @@ func TestAddNOC_ReportsTheAdminEntryToAccessControl(t *testing.T) {
 		CaseAdminSubject: 112233,
 		AdminVendorId:    0xFFF1,
 	})
-	if err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
+	if err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("AddNOC: %v %+v", err, resp)
 	}
 	emitter.mu.Lock()
@@ -1566,7 +1568,7 @@ func TestAddNOC_ReportsTheAdminEntryToAccessControl(t *testing.T) {
 		t.Fatalf("emitted %d events, want one AccessControlEntryChanged", len(emitter.events))
 	}
 	ev, ok := emitter.events[0].data.(core.AccessControlEntryChangedEvent)
-	if !ok || ev.ChangeType != core.AccessControlChangeTypeAdded || ev.AdminNodeID != nil ||
+	if !ok || ev.ChangeType != acldef.ChangeTypeAdded || ev.AdminNodeID != nil ||
 		ev.AdminPasscodeID == nil || *ev.AdminPasscodeID != 0 || ev.LatestValue == nil ||
 		len(ev.LatestValue.Subjects.Value) != 1 || ev.LatestValue.Subjects.Value[0] != 112233 {
 		t.Fatalf("event %+v, want Added by passcode 0 with the admin entry", emitter.events[0].data)

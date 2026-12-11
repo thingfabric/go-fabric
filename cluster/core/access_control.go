@@ -232,18 +232,6 @@ const (
 	accessControlAuxiliaryACLMaxEntries                       = 2000
 )
 
-// ChangeType constants for [AccessControlEntryChangedEvent], mirroring
-// Matter §9.10.4.2 ChangeTypeEnum and matter.js
-// packages/model/src/standard/elements/access-control.element.ts:35-39.
-const (
-	// AccessControlChangeTypeChanged signals an existing entry was modified.
-	AccessControlChangeTypeChanged uint8 = 0
-	// AccessControlChangeTypeAdded signals a new entry was inserted.
-	AccessControlChangeTypeAdded uint8 = 1
-	// AccessControlChangeTypeRemoved signals an entry was deleted.
-	AccessControlChangeTypeRemoved uint8 = 2
-)
-
 // AccessControlEntryChangedEvent is the payload for event 0x0000 on
 // cluster 0x001F. Mirrors Matter §9.10.7.1 and matter.js
 // packages/model/src/standard/elements/access-control.element.ts:62-74.
@@ -255,9 +243,9 @@ const (
 // set to nil for bulk-replace operations where per-entry diffing is
 // ambiguous.
 type AccessControlEntryChangedEvent struct {
-	AdminNodeID     *datatype.NodeID                 // nullable; nil = "not tracked"
-	AdminPasscodeID *uint16                          // nullable; nil = "not tracked"
-	ChangeType      uint8                            // AccessControlChangeType{Changed,Added,Removed}
+	AdminNodeID     *datatype.NodeID // nullable; nil = "not tracked"
+	AdminPasscodeID *uint16          // nullable; nil = "not tracked"
+	ChangeType      acldef.ChangeTypeEnum
 	LatestValue     *acldef.AccessControlEntryStruct // nullable; nil for bulk-replace
 	FabricIndex     datatype.FabricIndex
 }
@@ -272,9 +260,9 @@ type AccessControlEntryChangedEvent struct {
 // AdminNodeID and AdminPasscodeID are both nullable (quality X) and set
 // as in [AccessControlEntryChangedEvent].
 type AccessControlExtensionChangedEvent struct {
-	AdminNodeID     *datatype.NodeID                     // nullable; nil = "not tracked"
-	AdminPasscodeID *uint16                              // nullable; nil = "not tracked"
-	ChangeType      uint8                                // AccessControlChangeType{Changed,Added,Removed}
+	AdminNodeID     *datatype.NodeID // nullable; nil = "not tracked"
+	AdminPasscodeID *uint16          // nullable; nil = "not tracked"
+	ChangeType      acldef.ChangeTypeEnum
 	LatestValue     *acldef.AccessControlExtensionStruct // nullable; nil for bulk-replace
 	FabricIndex     datatype.FabricIndex
 }
@@ -1145,7 +1133,7 @@ func (a *AccessControl) MatterWrite(ctx context.Context, attrID datatype.Attribu
 		// empty.
 		if emitter != nil {
 			nodeID, passcodeID := aclAdminFromContext(ctx)
-			emit := func(changeType uint8, latest store.ACLEntry) {
+			emit := func(changeType acldef.ChangeTypeEnum, latest store.ACLEntry) {
 				v := aclEntryStruct(latest)
 				emitter.MatterEmitEvent(endpoint, accessControlClusterID, accessControlEventEntryChanged,
 					AccessControlEntryChangedEvent{
@@ -1169,14 +1157,14 @@ func (a *AccessControl) MatterWrite(ctx context.Context, attrID datatype.Attribu
 				i = len(oldEntries)
 			}
 			for ; i < len(out); i++ {
-				changeType := AccessControlChangeTypeChanged
+				changeType := acldef.ChangeTypeChanged
 				if i >= len(oldEntries) {
-					changeType = AccessControlChangeTypeAdded
+					changeType = acldef.ChangeTypeAdded
 				}
 				emit(changeType, out[i])
 			}
 			for j := len(oldEntries) - 1; j >= i; j-- {
-				emit(AccessControlChangeTypeRemoved, oldEntries[j])
+				emit(acldef.ChangeTypeRemoved, oldEntries[j])
 			}
 		}
 		return []datatype.AttributeID{attrID}, nil
@@ -1285,20 +1273,20 @@ func (a *AccessControl) MatterWrite(ctx context.Context, attrID datatype.Attribu
 		// quality X — permitted to omit) unless exactly one entry is
 		// involved on either side of the change.
 		if emitter != nil {
-			changeType := AccessControlChangeTypeChanged
+			changeType := acldef.ChangeTypeChanged
 			switch {
 			case len(stamped) > len(oldExtensions):
-				changeType = AccessControlChangeTypeAdded
+				changeType = acldef.ChangeTypeAdded
 			case len(stamped) < len(oldExtensions):
-				changeType = AccessControlChangeTypeRemoved
+				changeType = acldef.ChangeTypeRemoved
 			}
 			extNodeID, extPasscodeID := aclAdminFromContext(ctx)
 			var latest *acldef.AccessControlExtensionStruct
 			switch {
-			case changeType == AccessControlChangeTypeRemoved && len(oldExtensions) > 0:
+			case changeType == acldef.ChangeTypeRemoved && len(oldExtensions) > 0:
 				v := oldExtensions[0]
 				latest = &v
-			case changeType != AccessControlChangeTypeRemoved && len(stamped) > 0:
+			case changeType != acldef.ChangeTypeRemoved && len(stamped) > 0:
 				v := stamped[0]
 				latest = &v
 			}
@@ -1621,7 +1609,7 @@ func (a *AccessControl) NotifyAdminEntryInstalled(entry contract.ACLEntry) {
 	emitter.MatterEmitEvent(endpoint, accessControlClusterID, accessControlEventEntryChanged,
 		AccessControlEntryChangedEvent{
 			AdminPasscodeID: &zero,
-			ChangeType:      AccessControlChangeTypeAdded,
+			ChangeType:      acldef.ChangeTypeAdded,
 			LatestValue:     &v,
 			FabricIndex:     entry.FabricIndex,
 		}, contract.EventPriorityInfo)

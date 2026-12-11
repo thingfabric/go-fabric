@@ -7,13 +7,11 @@ import (
 	"context"
 	"testing"
 
-	"thingfabric.dev/go-fabric/contract"
-
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -52,7 +50,7 @@ func TestResponseCheckReachesEveryServer(t *testing.T) {
 		{"Groups AddGroup, no response", groupsdef.ClusterID, groupsdef.CmdAddGroup, nil, im.StatusFailure},
 		{"Groups AddGroup, a nil generated response", groupsdef.ClusterID, groupsdef.CmdAddGroup, (*groupsdef.AddGroupResponse)(nil), im.StatusFailure},
 		{"Groups AddGroup, the generated response", groupsdef.ClusterID, groupsdef.CmdAddGroup, groupsdef.AddGroupResponse{GroupId: 1}, im.StatusSuccess},
-		{"GeneralCommissioning ArmFailSafe, the hand response (not judged)", gencommdef.ClusterID, gencommdef.CmdArmFailSafe, mattercore.ArmFailSafeResponse{}, im.StatusSuccess},
+		{"GeneralCommissioning ArmFailSafe, the hand response (not judged)", gencommdef.ClusterID, gencommdef.CmdArmFailSafe, gencommdef.ArmFailSafeResponse{}, im.StatusSuccess},
 		{"Groups AddGroup, NoResponse", groupsdef.ClusterID, groupsdef.CmdAddGroup, im.NoResponse{}, im.StatusSuccess},
 		{"GeneralCommissioning CommissioningComplete, no response", gencommdef.ClusterID, gencommdef.CmdCommissioningComplete, nil, im.StatusFailure},
 	} {

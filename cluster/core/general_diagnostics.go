@@ -54,19 +54,9 @@ type NetworkInterfaceStruct struct {
 	// address bytes for every active address on the interface.
 	IPv4Addresses [][]byte
 	IPv6Addresses [][]byte
-	// InterfaceType is the matter.js InterfaceTypeEnum:
-	// 0 Unspecified, 1 WiFi, 2 Ethernet, 3 Cellular, 4 Thread.
-	InterfaceType uint8
+	// InterfaceType is the interface's InterfaceTypeEnum.
+	InterfaceType gendiagdef.InterfaceTypeEnum
 }
-
-// InterfaceType enum values per Matter §11.12.5.1.
-const (
-	InterfaceTypeUnspecified uint8 = 0
-	InterfaceTypeWiFi        uint8 = 1
-	InterfaceTypeEthernet    uint8 = 2
-	InterfaceTypeCellular    uint8 = 3
-	InterfaceTypeThread      uint8 = 4
-)
 
 // GeneralDiagnostics implements the Matter GeneralDiagnostics cluster
 // (0x0033) per Matter 1.6.1 §11.12. Mandatory on
@@ -86,7 +76,7 @@ type GeneralDiagnostics struct {
 
 	clock      clock.Clock
 	startTime  time.Time
-	bootReason uint8
+	bootReason gendiagdef.BootReasonEnum
 
 	// The persisted counters ([GeneralDiagnosticsConfig].RebootCount and
 	// OperationalTime). baseOperationalTime is the operational time
@@ -184,17 +174,6 @@ type GeneralDiagnostics struct {
 	// and AdvertisedInterfaces), fixed at construction.
 	ifaceRules networkInterfaceRules
 }
-
-// BootReason values per Matter §11.12.5.4.
-const (
-	BootReasonUnspecified      uint8 = 0
-	BootReasonPowerOnReboot    uint8 = 1
-	BootReasonBrownOutReset    uint8 = 2
-	BootReasonSoftwareWatchdog uint8 = 3
-	BootReasonHardwareWatchdog uint8 = 4
-	BootReasonSoftwareUpdate   uint8 = 5
-	BootReasonSoftwareReset    uint8 = 6
-)
 
 // Cluster ID, revision, attribute, command and event ids: the generated
 // definition's (cluster/spec/generaldiagnostics, ADR 0013, from matter.js
@@ -308,9 +287,9 @@ type GeneralDiagnosticsFeatures struct {
 // configuration.
 type GeneralDiagnosticsConfig struct {
 	// BootReason is the BootReason attribute, supplied by the host's
-	// bootstrap (typically [BootReasonPowerOnReboot] for a cold start, or
-	// [BootReasonSoftwareUpdate] after an OTA).
-	BootReason uint8
+	// bootstrap (typically [gendiagdef.BootReasonPowerOnReboot] for a cold
+	// start, or [gendiagdef.BootReasonSoftwareUpdateCompleted] after an OTA).
+	BootReason gendiagdef.BootReasonEnum
 	// Features is the feature selection — matter.js
 	// GeneralDiagnosticsServer.with(…). nil is matter.js's default
 	// selection, DataModelTest (GeneralDiagnosticsServer.ts:51-52,
@@ -340,10 +319,11 @@ type GeneralDiagnosticsConfig struct {
 
 	// NetworkInterfaceType is the InterfaceType every entry of
 	// NetworkInterfaces carries: the type of the root's
-	// NetworkCommissioning server (InterfaceTypeWiFi for one with the
-	// Wi-Fi feature, InterfaceTypeThread for Thread); zero
-	// (InterfaceTypeUnspecified) is InterfaceTypeEthernet.
-	NetworkInterfaceType uint8
+	// NetworkCommissioning server ([gendiagdef.InterfaceTypeWiFi] for one
+	// with the Wi-Fi feature, [gendiagdef.InterfaceTypeThread] for Thread);
+	// the zero value ([gendiagdef.InterfaceTypeUnspecified]) is
+	// [gendiagdef.InterfaceTypeEthernet].
+	NetworkInterfaceType gendiagdef.InterfaceTypeEnum
 	// AdvertisedInterfaces names the host interfaces the node's DNS-SD
 	// advertiser is restricted to: an entry of NetworkInterfaces is
 	// IsOperational when its name is one of them, and every entry is
@@ -948,7 +928,7 @@ func (l NetworkInterfaceList) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 			HardwareAddress:                 n.HardwareAddress,
 			IPv4Addresses:                   n.IPv4Addresses,
 			IPv6Addresses:                   n.IPv6Addresses,
-			Type:                            gendiagdef.InterfaceTypeEnum(n.InterfaceType),
+			Type:                            n.InterfaceType,
 		}
 	}
 	out.EncodeTLV(enc, tag)
@@ -1010,7 +990,7 @@ func (g *GeneralDiagnostics) EmitBootReason() {
 	g.logger().Info("matter.general_diagnostics.emit_bootreason",
 		slog.Any("endpoint", endpoint), slog.Any("boot_reason", bootReason))
 	emitter.MatterEmitEvent(endpoint, gendiagClusterID, gendiagEventBootReason,
-		gendiagdef.BootReasonEvent{BootReason: gendiagdef.BootReasonEnum(bootReason)},
+		gendiagdef.BootReasonEvent{BootReason: bootReason},
 		g.def().EventPriority(gendiagEventBootReason))
 }
 
@@ -1104,16 +1084,16 @@ func enumerateNetworkInterfaces(rules networkInterfaceRules) []NetworkInterfaceS
 // every entry operational.
 type networkInterfaceRules struct {
 	// interfaceType is InterfaceType for every entry; zero is Ethernet.
-	interfaceType uint8
+	interfaceType gendiagdef.InterfaceTypeEnum
 	// advertised are the interfaces the advertiser is restricted to;
 	// empty is every interface.
 	advertised []string
 }
 
 // typeOf is the InterfaceType of every entry.
-func (r networkInterfaceRules) typeOf() uint8 {
-	if r.interfaceType == InterfaceTypeUnspecified {
-		return InterfaceTypeEthernet
+func (r networkInterfaceRules) typeOf() gendiagdef.InterfaceTypeEnum {
+	if r.interfaceType == gendiagdef.InterfaceTypeUnspecified {
+		return gendiagdef.InterfaceTypeEthernet
 	}
 	return r.interfaceType
 }

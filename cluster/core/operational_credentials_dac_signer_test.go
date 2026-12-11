@@ -65,14 +65,14 @@ func TestOpcredsDACSigner_OpaqueSignerAttests(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AttestationRequest: %v", err)
 	}
-	ar := resp.(core.AttestationResponse)
+	ar := resp.(opcredsdef.AttestationResponse)
 	verify(t, ar.AttestationElements, ar.AttestationSignature)
 	resp, err = oc.MatterInvoke(ctx, 0x04, opcredsdef.CsrRequestRequest{CsrNonce: bytes.Repeat([]byte{0x42}, 32)})
 	if err != nil {
 		t.Fatalf("CSRRequest: %v", err)
 	}
-	cr := resp.(core.CSRResponse)
-	verify(t, cr.NOCSRElements, cr.AttestationSignature)
+	cr := resp.(opcredsdef.CsrResponse)
+	verify(t, cr.NocsrElements, cr.AttestationSignature)
 }
 
 // TestOpcredsDACSigner_RefusesANonP256Signer: a DAC signer whose public

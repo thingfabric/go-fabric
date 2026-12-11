@@ -61,11 +61,7 @@ var handResponses = []struct {
 	request string
 	resp    any
 }{
-	{0x0030, "ArmFailSafe", mattercore.ArmFailSafeResponse{}},
-	{0x0030, "CommissioningComplete", mattercore.CommissioningCompleteResponse{}},
-	{0x003E, "AttestationRequest", mattercore.AttestationResponse{}},
 	{0x003E, "CertificateChainRequest", mattercore.CertificateChainResponse{}},
-	{0x003E, "CsrRequest", mattercore.CSRResponse{}},
 	{0x003E, "AddNoc", mattercore.NOCResponse{FabricIndex: 1}},
 	{0x003E, "UpdateNoc", mattercore.NOCResponse{FabricIndex: 1}},
 	{0x003E, "UpdateFabricLabel", mattercore.NOCResponse{FabricIndex: 1}},

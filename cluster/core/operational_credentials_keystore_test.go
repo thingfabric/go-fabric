@@ -122,7 +122,7 @@ func TestOpcredsKeystore_UpdateNOCExpiryRestoresTheKey(t *testing.T) {
 			fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 			nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID)
 			resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw})
-			if err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
+			if err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 				t.Fatalf("UpdateNOC = %+v, %v", resp, err)
 			}
 			newPub := nocPublicKey(ctx, t, st, idx)
@@ -161,7 +161,7 @@ func TestOpcredsKeystore_RestartWithAPendingKey(t *testing.T) {
 			oldPub := nocPublicKey(ctx, t, st, committed)
 			fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: committed, FabricFiltered: true})
 			nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID)
-			if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
+			if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 				t.Fatalf("UpdateNOC = %+v, %v", resp, err)
 			}
 			restarted := restartOpcreds(t, st)
@@ -199,7 +199,7 @@ func TestOpcredsKeystore_DisarmDrawsANewPair(t *testing.T) {
 	arm := func(seconds uint16) {
 		t.Helper()
 		resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
-		if err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
+		if err != nil || resp.(gencommdef.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 			t.Fatalf("ArmFailSafe(%d) = %+v, %v", seconds, resp, err)
 		}
 	}
@@ -243,11 +243,11 @@ func TestOpcredsKeystore_DisarmDrawsANewPair(t *testing.T) {
 		}
 		return resp.(core.NOCResponse)
 	}
-	if got := add(first); got.StatusCode != core.NOCStatusInvalidPublicKey {
+	if got := add(first); got.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidPublicKey {
 		t.Fatalf("AddNOC over the old pair = %d (%s), want InvalidPublicKey", got.StatusCode, got.DebugText)
 	}
 	got := add(second)
-	if got.StatusCode != core.NOCStatusOK {
+	if got.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("AddNOC over the new pair = %d (%s)", got.StatusCode, got.DebugText)
 	}
 	if s := r.oc.Keystore().Signer(got.FabricIndex); signsWith(t, s, first) || !signsWith(t, s, second) {
@@ -419,7 +419,7 @@ func TestOpcredsKeystore_HostKeystoreKeepsTheKey(t *testing.T) {
 			}
 			fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 			nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID)
-			if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
+			if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 				t.Fatalf("UpdateNOC = %+v, %v", resp, err)
 			}
 			emptyKey("UpdateNOC")
@@ -497,7 +497,7 @@ func TestOpcredsKeystore_CSRForAnotherTargetDrawsANewPair(t *testing.T) {
 		t.Fatal("a CSRRequest back to UpdateNOC answered over an earlier pair")
 	}
 	nocRaw := buildCoreSignedCertForPubKey(t, back, false, rootPriv, testDefaultFabricID, testDefaultNodeID)
-	if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
+	if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("UpdateNOC over the last pair = %+v, %v", resp, err)
 	}
 	if !signsWith(t, ks.Signer(idx), back) {
@@ -555,7 +555,7 @@ func TestOpcredsKeystore_CommitRefusedDeletesTheFabric(t *testing.T) {
 					commitForTest(t, oc)
 					fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 					nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID)
-					if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
+					if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 						t.Fatalf("UpdateNOC = %+v, %v", resp, err)
 					}
 				}
@@ -664,7 +664,7 @@ func TestOpcredsKeystore_HostKeystoreUpdateRollbackOnASealedStore(t *testing.T) 
 	oldNOC := nocPublicKey(ctx, t, st, idx)
 	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 	nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID)
-	if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
+	if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("UpdateNOC = %+v, %v", resp, err)
 	}
 	oc.OnFailSafeExpiry(ctx, idx)
@@ -802,12 +802,12 @@ func TestOpcredsKeystore_ActivateErrorsMapAsChip(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		err  error
-		want uint8
+		want opcredsdef.NodeOperationalCertStatusEnum
 	}{
-		{contract.ErrKeystorePublicKey, core.NOCStatusInvalidPublicKey},
-		{contract.ErrKeystoreState, core.NOCStatusMissingCsr},
-		{contract.ErrKeystoreFabric, core.NOCStatusInvalidFabricIndex},
-		{errKeystoreDown, core.NOCStatusInvalidNOC},
+		{contract.ErrKeystorePublicKey, opcredsdef.NodeOperationalCertStatusInvalidPublicKey},
+		{contract.ErrKeystoreState, opcredsdef.NodeOperationalCertStatusMissingCsr},
+		{contract.ErrKeystoreFabric, opcredsdef.NodeOperationalCertStatusInvalidFabricIndex},
+		{errKeystoreDown, opcredsdef.NodeOperationalCertStatusInvalidNoc},
 	} {
 		t.Run(tc.err.Error(), func(t *testing.T) {
 			t.Parallel()

@@ -174,7 +174,7 @@ func TestHostCannotReplaceTheFacadesFailSafe(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 	for _, seconds := range []uint16{60, 0} {
 		raw, err := gc.MatterInvoke(ctx, gencommdef.CmdArmFailSafe, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
-		if resp, ok := raw.(mattercore.ArmFailSafeResponse); err != nil || !ok || resp.ErrorCode != gencommdef.CommissioningErrorOk {
+		if resp, ok := raw.(gencommdef.ArmFailSafeResponse); err != nil || !ok || resp.ErrorCode != gencommdef.CommissioningErrorOk {
 			t.Fatalf("ArmFailSafe(%d) = %#v, %v; want OK", seconds, raw, err)
 		}
 	}

@@ -93,7 +93,7 @@ func TestUpdateFabricLabelCheckAndWriteAreOneStepA1(t *testing.T) {
 	<-first.done
 	<-second.done
 
-	statuses := map[uint8]int{}
+	statuses := map[opcredsdef.NodeOperationalCertStatusEnum]int{}
 	for _, r := range []*invokeA1{first, second} {
 		noc, ok := r.resp.(core.NOCResponse)
 		if r.err != nil || !ok {
@@ -101,7 +101,7 @@ func TestUpdateFabricLabelCheckAndWriteAreOneStepA1(t *testing.T) {
 		}
 		statuses[noc.StatusCode]++
 	}
-	if statuses[core.NOCStatusOK] != 1 || statuses[core.NOCStatusLabelConflict] != 1 {
+	if statuses[opcredsdef.NodeOperationalCertStatusOk] != 1 || statuses[opcredsdef.NodeOperationalCertStatusLabelConflict] != 1 {
 		t.Errorf("two concurrent relabels to %q answered %v, want one OK and one LabelConflict", label, statuses)
 	}
 	fabrics, err := st.fakeStore.ListFabrics(ctx)

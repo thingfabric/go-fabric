@@ -249,7 +249,7 @@ func TestGencomm_ArmFailSafe_Disarm(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ArmFailSafe disarm: %v", err)
 	}
-	r := resp.(core.ArmFailSafeResponse)
+	r := resp.(gencommdef.ArmFailSafeResponse)
 	if r.ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ErrorCode = %d, want OK", r.ErrorCode)
 	}
@@ -269,7 +269,7 @@ func TestGencomm_ArmFailSafe_Arms(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ArmFailSafe arm: %v", err)
 	}
-	r := resp.(core.ArmFailSafeResponse)
+	r := resp.(gencommdef.ArmFailSafeResponse)
 	if r.ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ErrorCode = %d, want OK", r.ErrorCode)
 	}
@@ -299,7 +299,7 @@ func TestGencomm_ArmFailSafe_AboveMax_ArmsToTheCumulativeLimit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ArmFailSafe above max: unexpected error: %v", err)
 	}
-	if r := resp.(core.ArmFailSafeResponse); r.ErrorCode != gencommdef.CommissioningErrorOk {
+	if r := resp.(gencommdef.ArmFailSafeResponse); r.ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ErrorCode = %d, want OK", r.ErrorCode)
 	}
 	clk.Advance(999 * time.Second)
@@ -350,7 +350,7 @@ func TestGencomm_ArmFailSafe_OnExpired_Hook(t *testing.T) {
 		if err != nil {
 			t.Fatalf("ArmFailSafe: %v", err)
 		}
-		if resp.(core.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
+		if resp.(gencommdef.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 			t.Fatalf("ErrorCode != OK")
 		}
 
@@ -393,7 +393,7 @@ func TestGencomm_ArmFailSafe_DisarmFiresRevertHook(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ArmFailSafe disarm: %v", err)
 	}
-	if resp.(core.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
+	if resp.(gencommdef.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("disarm ErrorCode != OK")
 	}
 	if gc.FailSafeArmed() {
@@ -526,7 +526,7 @@ func TestGencomm_ArmFailSafe_ReArm_ExtendsWindow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("re-arm ArmFailSafe: %v", err)
 	}
-	if resp.(core.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
+	if resp.(gencommdef.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("re-arm ErrorCode != OK")
 	}
 	if !gc.FailSafeArmed() {
@@ -626,7 +626,7 @@ func TestGencomm_CommissioningComplete_AcceptsAfterSetCurrentFabricReArm(t *test
 	if err != nil {
 		t.Fatalf("CommissioningComplete(hub2): %v", err)
 	}
-	completion, ok := resp.(core.CommissioningCompleteResponse)
+	completion, ok := resp.(gencommdef.CommissioningCompleteResponse)
 	if !ok {
 		t.Fatalf("response: got %T, want CommissioningCompleteResponse", resp)
 	}
@@ -661,7 +661,7 @@ func TestGencomm_CommissioningComplete_RejectsWithoutReArm(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CommissioningComplete: %v", err)
 	}
-	completion, ok := resp.(core.CommissioningCompleteResponse)
+	completion, ok := resp.(gencommdef.CommissioningCompleteResponse)
 	if !ok {
 		t.Fatalf("response: got %T, want CommissioningCompleteResponse", resp)
 	}
@@ -766,7 +766,7 @@ func TestGencomm_CommissioningComplete_NoFailSafe(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CommissioningComplete (no fail-safe): %v", err)
 	}
-	r := resp.(core.CommissioningCompleteResponse)
+	r := resp.(gencommdef.CommissioningCompleteResponse)
 	if r.ErrorCode != gencommdef.CommissioningErrorNoFailSafe {
 		t.Fatalf("ErrorCode = %d, want NoFailSafe", r.ErrorCode)
 	}
@@ -792,7 +792,7 @@ func TestGencomm_CommissioningComplete_AfterArmFailSafe(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CommissioningComplete: %v", err)
 	}
-	r := resp.(core.CommissioningCompleteResponse)
+	r := resp.(gencommdef.CommissioningCompleteResponse)
 	if r.ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ErrorCode = %d, want OK", r.ErrorCode)
 	}
@@ -821,7 +821,7 @@ func TestGencomm_CommissioningComplete_PASESession_Rejected(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CommissioningComplete (PASE): %v", err)
 	}
-	r := resp.(core.CommissioningCompleteResponse)
+	r := resp.(gencommdef.CommissioningCompleteResponse)
 	if r.ErrorCode != gencommdef.CommissioningErrorInvalidAuthentication {
 		t.Fatalf("ErrorCode = %d, want InvalidAuthentication", r.ErrorCode)
 	}
@@ -851,7 +851,7 @@ func TestGencomm_CommissioningComplete_FabricMismatch_Rejected(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CommissioningComplete (fabric mismatch): %v", err)
 	}
-	r := resp.(core.CommissioningCompleteResponse)
+	r := resp.(gencommdef.CommissioningCompleteResponse)
 	if r.ErrorCode != gencommdef.CommissioningErrorInvalidAuthentication {
 		t.Fatalf("ErrorCode = %d, want InvalidAuthentication", r.ErrorCode)
 	}
@@ -883,7 +883,7 @@ func TestGencomm_CommissioningComplete_BreadcrumbReset(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CommissioningComplete: %v", err)
 	}
-	if resp.(core.CommissioningCompleteResponse).ErrorCode != gencommdef.CommissioningErrorOk {
+	if resp.(gencommdef.CommissioningCompleteResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ErrorCode != OK")
 	}
 	v, _ = gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
@@ -1146,7 +1146,7 @@ func TestArmFailSafe_ReArmExtendsWithoutResettingState(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if r := resp.(core.ArmFailSafeResponse); r.ErrorCode != gencommdef.CommissioningErrorOk {
+		if r := resp.(gencommdef.ArmFailSafeResponse); r.ErrorCode != gencommdef.CommissioningErrorOk {
 			t.Fatalf("ArmFailSafe(%d): %v", seconds, r.ErrorCode)
 		}
 	}
@@ -1279,7 +1279,7 @@ func TestGencomm_ArmFailSafeZeroLeavesTheBreadcrumb(t *testing.T) {
 	arm := func(seconds uint16, crumb uint64) {
 		t.Helper()
 		resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds, Breadcrumb: crumb})
-		if err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
+		if err != nil || resp.(gencommdef.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 			t.Fatalf("ArmFailSafe(%d, %d) = %+v, %v", seconds, crumb, resp, err)
 		}
 	}
@@ -1469,7 +1469,7 @@ func TestGeneralCommissioningExpiresWithoutHooks(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CommissioningComplete: %v", err)
 	}
-	if code := resp.(core.CommissioningCompleteResponse).ErrorCode; code != gencommdef.CommissioningErrorNoFailSafe {
+	if code := resp.(gencommdef.CommissioningCompleteResponse).ErrorCode; code != gencommdef.CommissioningErrorNoFailSafe {
 		t.Fatalf("CommissioningComplete after expiry ErrorCode = %d, want NoFailSafe", code)
 	}
 	fab2 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2})
@@ -1477,7 +1477,7 @@ func TestGeneralCommissioningExpiresWithoutHooks(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ArmFailSafe(fabric 2): %v", err)
 	}
-	if code := resp.(core.ArmFailSafeResponse).ErrorCode; code != gencommdef.CommissioningErrorOk {
+	if code := resp.(gencommdef.ArmFailSafeResponse).ErrorCode; code != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ArmFailSafe from another fabric after expiry ErrorCode = %d, want OK", code)
 	}
 }

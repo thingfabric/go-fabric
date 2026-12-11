@@ -6,6 +6,8 @@ package core_test
 import (
 	"testing"
 
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -23,13 +25,13 @@ func TestCoreResponsesDecodeByTheirDefinitions(t *testing.T) {
 	t.Parallel()
 	start := uint64(7)
 	for _, r := range []spec.ResponsePayload{
-		core.ArmFailSafeResponse{ErrorCode: gencommdef.CommissioningErrorOk},
+		gencommdef.ArmFailSafeResponse{ErrorCode: gencommdef.CommissioningErrorOk},
 		gencommdef.SetRegulatoryConfigResponse{},
-		core.CommissioningCompleteResponse{DebugText: "ok"},
-		core.AttestationResponse{AttestationElements: []byte{1}, AttestationSignature: make([]byte, 64)},
+		gencommdef.CommissioningCompleteResponse{DebugText: "ok"},
+		opcredsdef.AttestationResponse{AttestationElements: []byte{1}, AttestationSignature: make([]byte, 64)},
 		core.CertificateChainResponse{Certificate: []byte{1}},
-		core.CSRResponse{NOCSRElements: []byte{1}, AttestationSignature: make([]byte, 64)},
-		core.NOCResponse{StatusCode: core.NOCStatusOK, FabricIndex: 1},
+		opcredsdef.CsrResponse{NocsrElements: []byte{1}, AttestationSignature: make([]byte, 64)},
+		core.NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusOk, FabricIndex: 1},
 		core.SignVidVerificationResponse{FabricIndex: 1, FabricBindingVersion: 1, Signature: make([]byte, 64)},
 		core.KeySetReadResponse{GroupKeySet: core.GroupKeySetStruct{GroupKeySetID: 1, EpochStartTime0: start, EpochKey0: make([]byte, 16)}},
 		core.KeySetReadAllIndicesResponse{GroupKeySetIDs: []uint16{0, 1}},

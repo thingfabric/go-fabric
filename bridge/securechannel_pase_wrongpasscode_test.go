@@ -28,7 +28,7 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/cluster/core"
+	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -158,13 +158,13 @@ func TestDispatchSecureChannel_WrongPasscodePake3_CountsAndRevokesWindowAtCap(t 
 		if got := b.failedAttempts.Load(); got != int32(paseMaxErrors-1) {
 			t.Fatalf("failedAttempts = %d after %d wrong-passcode attempts, want %d — each wrong-passcode Pake3 must reach recordFailedAttempt", got, paseMaxErrors-1, paseMaxErrors-1)
 		}
-		if got := w.CurrentWindow().Status; got != core.WindowStatusEnhanced {
+		if got := w.CurrentWindow().Status; got != admdef.CommissioningWindowStatusEnhancedWindowOpen {
 			t.Fatalf("window after %d wrong-passcode attempts = %v, want still Enhanced (open)", paseMaxErrors-1, got)
 		}
 
 		// The paseMaxErrors-th genuine failure trips the cap and revokes.
 		drive()
-		if got := w.CurrentWindow().Status; got != core.WindowStatusClosed {
+		if got := w.CurrentWindow().Status; got != admdef.CommissioningWindowStatusWindowNotOpen {
 			t.Fatalf("window after %d wrong-passcode attempts = %v, want Closed (revoked) — the wrong-passcode Pake3 must reach the brute-force cap", paseMaxErrors, got)
 		}
 	})

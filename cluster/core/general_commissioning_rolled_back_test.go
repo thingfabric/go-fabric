@@ -70,7 +70,7 @@ func TestGencomm_FailSafeRolledBackHook(t *testing.T) {
 		if err != nil {
 			t.Fatalf("ArmFailSafe(%d): %v", seconds, err)
 		}
-		if a := resp.(core.ArmFailSafeResponse); a.ErrorCode != gencommdef.CommissioningErrorOk {
+		if a := resp.(gencommdef.ArmFailSafeResponse); a.ErrorCode != gencommdef.CommissioningErrorOk {
 			t.Fatalf("ArmFailSafe(%d) ErrorCode = %d, want OK", seconds, a.ErrorCode)
 		}
 	}

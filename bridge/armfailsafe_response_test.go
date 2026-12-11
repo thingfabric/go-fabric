@@ -11,8 +11,6 @@ import (
 	"testing"
 
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
-
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -46,7 +44,7 @@ func TestArmFailSafe_ResponseRoundtrip(t *testing.T) {
 		{
 			name:       "ArmFailSafe request=0x00 → response=0x01",
 			requestCmd: 0x00,
-			response:   mattercore.ArmFailSafeResponse{ErrorCode: gencommdef.CommissioningErrorOk},
+			response:   gencommdef.ArmFailSafeResponse{ErrorCode: gencommdef.CommissioningErrorOk},
 			wantCmdID:  0x01,
 		},
 		{
@@ -58,7 +56,7 @@ func TestArmFailSafe_ResponseRoundtrip(t *testing.T) {
 		{
 			name:       "CommissioningComplete request=0x04 → response=0x05",
 			requestCmd: 0x04,
-			response:   mattercore.CommissioningCompleteResponse{ErrorCode: gencommdef.CommissioningErrorOk},
+			response:   gencommdef.CommissioningCompleteResponse{ErrorCode: gencommdef.CommissioningErrorOk},
 			wantCmdID:  0x05,
 		},
 	}

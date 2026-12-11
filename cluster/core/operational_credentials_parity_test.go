@@ -314,7 +314,7 @@ func TestParityFabricManager_OpcredsRemoveFabricHookFires(t *testing.T) {
 		t.Fatalf("MatterInvoke RemoveFabric: %v", err)
 	}
 	nocResp := resp.(core.NOCResponse)
-	if nocResp.StatusCode != core.NOCStatusOK {
+	if nocResp.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("RemoveFabric status=%d, want OK", nocResp.StatusCode)
 	}
 	if hookFabricIndex != idx {
@@ -323,7 +323,7 @@ func TestParityFabricManager_OpcredsRemoveFabricHookFires(t *testing.T) {
 }
 
 // TestParityFabricManager_OpcredsRemoveFabricMissReturnsInvalidFabricIndex
-// verifies that RemoveFabric on a non-existent index returns NOCStatusInvalidFabricIndex.
+// verifies that RemoveFabric on a non-existent index returns NodeOperationalCertStatusInvalidFabricIndex.
 //
 // Mirrors matter.js packages/protocol/src/fabric/FabricManager.ts removeFabric
 // error path (InvalidFabricIndex status code).
@@ -337,8 +337,8 @@ func TestParityFabricManager_OpcredsRemoveFabricMissReturnsInvalidFabricIndex(t 
 		t.Fatalf("MatterInvoke RemoveFabric: %v", err)
 	}
 	nocResp := resp.(core.NOCResponse)
-	if nocResp.StatusCode != core.NOCStatusInvalidFabricIndex {
-		t.Errorf("StatusCode=%d, want NOCStatusInvalidFabricIndex (%d)", nocResp.StatusCode, core.NOCStatusInvalidFabricIndex)
+	if nocResp.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidFabricIndex {
+		t.Errorf("StatusCode=%d, want NodeOperationalCertStatusInvalidFabricIndex (%d)", nocResp.StatusCode, opcredsdef.NodeOperationalCertStatusInvalidFabricIndex)
 	}
 }
 
@@ -555,7 +555,7 @@ func TestParityOpcreds_AddNOCReservedAdminVendorIDIsInvalidCommand(t *testing.T)
 			t.Fatalf("VID 0x%04X: AddNOC error %v, want the guard passed", vid, invokeErr)
 		}
 		// No trusted root: the next guard, addNoc's first in-band check.
-		if nr := resp.(core.NOCResponse); nr.StatusCode != core.NOCStatusInvalidNOC {
+		if nr := resp.(core.NOCResponse); nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNoc {
 			t.Errorf("VID 0x%04X: StatusCode = %d, want InvalidNOC (the next guard)", vid, nr.StatusCode)
 		}
 	}
@@ -597,9 +597,9 @@ func TestParityOpcreds_NonOperationalNOCNodeIDIsInvalidNodeOpID(t *testing.T) {
 		if err != nil {
 			t.Fatalf("node 0x%016X: AddNOC: %v", nodeID, err)
 		}
-		if nr := resp.(core.NOCResponse); nr.StatusCode != core.NOCStatusInvalidNodeOpID {
+		if nr := resp.(core.NOCResponse); nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNodeOpId {
 			t.Errorf("node 0x%016X: AddNOC StatusCode = %d (%s), want InvalidNodeOpId (%d)",
-				nodeID, nr.StatusCode, nr.DebugText, core.NOCStatusInvalidNodeOpID)
+				nodeID, nr.StatusCode, nr.DebugText, opcredsdef.NodeOperationalCertStatusInvalidNodeOpId)
 		}
 		if fabrics, _ := s.ListFabrics(ctx); len(fabrics) != 0 {
 			t.Errorf("node 0x%016X: %d fabrics stored after a refused AddNOC, want 0", nodeID, len(fabrics))
@@ -615,9 +615,9 @@ func TestParityOpcreds_NonOperationalNOCNodeIDIsInvalidNodeOpID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
-	if nr := resp.(core.NOCResponse); nr.StatusCode != core.NOCStatusInvalidNodeOpID {
+	if nr := resp.(core.NOCResponse); nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNodeOpId {
 		t.Errorf("UpdateNOC StatusCode = %d (%s), want InvalidNodeOpId (%d)",
-			nr.StatusCode, nr.DebugText, core.NOCStatusInvalidNodeOpID)
+			nr.StatusCode, nr.DebugText, opcredsdef.NodeOperationalCertStatusInvalidNodeOpId)
 	}
 }
 
@@ -713,7 +713,7 @@ func TestParityOpcreds_UpdateNOCFailSafeFabricAndRoot(t *testing.T) {
 		if err != nil {
 			t.Fatalf("UpdateNOC: %v", err)
 		}
-		if nr, ok := resp.(core.NOCResponse); !ok || nr.StatusCode != core.NOCStatusMissingCsr {
+		if nr, ok := resp.(core.NOCResponse); !ok || nr.StatusCode != opcredsdef.NodeOperationalCertStatusMissingCsr {
 			t.Errorf("UpdateNOC after AddTrustedRootCertificate = %+v, want MissingCsr", resp)
 		}
 	})
@@ -797,8 +797,8 @@ func TestParityOpcreds_UpdateFabricLabelConflictsOnTheEmptyLabel(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UpdateFabricLabel(\"\"): %v", err)
 	}
-	if got := resp.(core.NOCResponse).StatusCode; got != core.NOCStatusLabelConflict {
-		t.Fatalf("UpdateFabricLabel(\"\") while fabric 1 holds \"\": StatusCode %d, want LabelConflict (%d)", got, core.NOCStatusLabelConflict)
+	if got := resp.(core.NOCResponse).StatusCode; got != opcredsdef.NodeOperationalCertStatusLabelConflict {
+		t.Fatalf("UpdateFabricLabel(\"\") while fabric 1 holds \"\": StatusCode %d, want LabelConflict (%d)", got, opcredsdef.NodeOperationalCertStatusLabelConflict)
 	}
 	if rec, _ := s.GetFabric(ctx, idx2); rec.Label != "two" {
 		t.Fatalf("label after the conflict = %q, want %q", rec.Label, "two")
@@ -878,7 +878,7 @@ func TestParityOpcreds_AddNOCChecksInMatterJSOrder(t *testing.T) {
 	t.Run("no trusted root before a missing CSR", func(t *testing.T) {
 		t.Parallel()
 		oc, _ := opcredsWithFakeStore(t)
-		if got := addNOC(t, oc, make([]byte, 10), 0xABCD); got.StatusCode != core.NOCStatusInvalidNOC {
+		if got := addNOC(t, oc, make([]byte, 10), 0xABCD); got.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNoc {
 			t.Fatalf("AddNOC without root and CSR: StatusCode %d (%s), want InvalidNOC", got.StatusCode, got.DebugText)
 		}
 	})
@@ -897,7 +897,7 @@ func TestParityOpcreds_AddNOCChecksInMatterJSOrder(t *testing.T) {
 		if err != nil {
 			t.Fatalf("AddNOC after a CSR for UpdateNOC, no root: IM error %v, want NOCResponse InvalidNOC", err)
 		}
-		if got := resp.(core.NOCResponse); got.StatusCode != core.NOCStatusInvalidNOC {
+		if got := resp.(core.NOCResponse); got.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNoc {
 			t.Fatalf("AddNOC after a CSR for UpdateNOC, no root: StatusCode %d (%s), want InvalidNOC", got.StatusCode, got.DebugText)
 		}
 	})
@@ -915,7 +915,7 @@ func TestParityOpcreds_AddNOCChecksInMatterJSOrder(t *testing.T) {
 		rootPriv := addRoot(t, oc)
 		pub := issueCSRPendingPubKey(ctx, t, oc, false)
 		noc := buildCoreSignedCertForPubKey(t, pub, false, rootPriv, testDefaultFabricID, testDefaultNodeID)
-		if got := addNOC(t, oc, noc, 0); got.StatusCode != core.NOCStatusTableFull {
+		if got := addNOC(t, oc, noc, 0); got.StatusCode != opcredsdef.NodeOperationalCertStatusTableFull {
 			t.Fatalf("AddNOC on a full table with CaseAdminSubject 0: StatusCode %d (%s), want TableFull", got.StatusCode, got.DebugText)
 		}
 	})
@@ -935,7 +935,7 @@ func TestParityOpcreds_AddNOCChecksInMatterJSOrder(t *testing.T) {
 		}
 		// Another key, signed by a root the fail-safe does not hold.
 		noc := buildCoreSignedCertForPubKey(t, marshalTestPub(otherKey), false, otherRoot, testDefaultFabricID, testDefaultNodeID)
-		if got := addNOC(t, oc, noc, 0xABCD); got.StatusCode != core.NOCStatusInvalidPublicKey {
+		if got := addNOC(t, oc, noc, 0xABCD); got.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidPublicKey {
 			t.Fatalf("AddNOC for another key under another root: StatusCode %d (%s), want InvalidPublicKey", got.StatusCode, got.DebugText)
 		}
 	})
@@ -951,7 +951,7 @@ func TestParityOpcreds_AddNOCChecksInMatterJSOrder(t *testing.T) {
 				t.Fatal(err)
 			}
 			noc := withCATs(t, buildCoreSignedCertForPubKey(t, marshalTestPub(otherKey), false, rootPriv, testDefaultFabricID, testDefaultNodeID), cats)
-			if got := addNOC(t, oc, noc, 0xABCD); got.StatusCode != core.NOCStatusInvalidNOC {
+			if got := addNOC(t, oc, noc, 0xABCD); got.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNoc {
 				t.Errorf("AddNOC for another key with %s: StatusCode %d (%s), want InvalidNOC", name, got.StatusCode, got.DebugText)
 			}
 		}
@@ -1014,17 +1014,17 @@ func TestParityOpcreds_UpdateNOCChecksInMatterJSOrder(t *testing.T) {
 		fabricID datatype.FabricID // its subject's fabric id
 		nodeID   datatype.NodeID   // its subject's node id
 		cats     []uint32
-		want     uint8
+		want     opcredsdef.NodeOperationalCertStatusEnum
 	}{
-		{"another key under another root", true, false, testDefaultFabricID, testDefaultNodeID, nil, core.NOCStatusInvalidPublicKey},
-		{"another key with a non-operational node id", true, true, testDefaultFabricID, nonOperational, nil, core.NOCStatusInvalidPublicKey},
-		{"another key for another fabric", true, true, testDefaultFabricID + 1, testDefaultNodeID, nil, core.NOCStatusInvalidPublicKey},
-		{"another key with a CAT identifier twice", true, true, testDefaultFabricID, testDefaultNodeID, badNOCCATs["an identifier twice"], core.NOCStatusInvalidNOC},
-		{"another key with four CATs", true, true, testDefaultFabricID, testDefaultNodeID, badNOCCATs["four tags"], core.NOCStatusInvalidNOC},
-		{"another key with a CAT of version 0", true, true, testDefaultFabricID, testDefaultNodeID, badNOCCATs["a tag of version 0"], core.NOCStatusInvalidNOC},
-		{"the pending key under another root", false, false, testDefaultFabricID, testDefaultNodeID, nil, core.NOCStatusInvalidNOC},
-		{"the pending key with a non-operational node id", false, true, testDefaultFabricID, nonOperational, nil, core.NOCStatusInvalidNodeOpID},
-		{"the pending key for another fabric", false, true, testDefaultFabricID + 1, testDefaultNodeID, nil, core.NOCStatusInvalidNOC},
+		{"another key under another root", true, false, testDefaultFabricID, testDefaultNodeID, nil, opcredsdef.NodeOperationalCertStatusInvalidPublicKey},
+		{"another key with a non-operational node id", true, true, testDefaultFabricID, nonOperational, nil, opcredsdef.NodeOperationalCertStatusInvalidPublicKey},
+		{"another key for another fabric", true, true, testDefaultFabricID + 1, testDefaultNodeID, nil, opcredsdef.NodeOperationalCertStatusInvalidPublicKey},
+		{"another key with a CAT identifier twice", true, true, testDefaultFabricID, testDefaultNodeID, badNOCCATs["an identifier twice"], opcredsdef.NodeOperationalCertStatusInvalidNoc},
+		{"another key with four CATs", true, true, testDefaultFabricID, testDefaultNodeID, badNOCCATs["four tags"], opcredsdef.NodeOperationalCertStatusInvalidNoc},
+		{"another key with a CAT of version 0", true, true, testDefaultFabricID, testDefaultNodeID, badNOCCATs["a tag of version 0"], opcredsdef.NodeOperationalCertStatusInvalidNoc},
+		{"the pending key under another root", false, false, testDefaultFabricID, testDefaultNodeID, nil, opcredsdef.NodeOperationalCertStatusInvalidNoc},
+		{"the pending key with a non-operational node id", false, true, testDefaultFabricID, nonOperational, nil, opcredsdef.NodeOperationalCertStatusInvalidNodeOpId},
+		{"the pending key for another fabric", false, true, testDefaultFabricID + 1, testDefaultNodeID, nil, opcredsdef.NodeOperationalCertStatusInvalidNoc},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

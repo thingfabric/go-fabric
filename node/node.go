@@ -19,6 +19,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/client/discovery"
@@ -180,7 +182,7 @@ type Node struct {
 	// (health.go).
 	healthMu   sync.Mutex
 	health     *healthProbe
-	bootReason uint8
+	bootReason gendiagdef.BootReasonEnum
 	persisted  persisted
 	// endpoints is the endpoint-level persistence the facade's assembler
 	// and Aggregator use: Config.EndpointState, else persisted.
@@ -2030,7 +2032,7 @@ func (n *Node) advertisedInterfaces() []string {
 // requestor recorded. A host passes it to a lighting OnOff server it builds
 // (onoff.Config.BootReason), which skips StartUpOnOff after a software
 // update (OnOffServer.ts:33-37, :324-329 at db021da0).
-func (n *Node) BootReason() uint8 { return n.bootReason }
+func (n *Node) BootReason() gendiagdef.BootReasonEnum { return n.bootReason }
 
 // Store returns the credential store the node runs on.
 func (n *Node) Store() StorePort { return n.st }

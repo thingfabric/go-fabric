@@ -52,7 +52,7 @@ func TestFailedAddNOCAcksOnlyItsOwnOwedEvent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r, ok := resp.(core.NOCResponse); !ok || r.StatusCode == core.NOCStatusOK {
+	if r, ok := resp.(core.NOCResponse); !ok || r.StatusCode == opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("AddNOC = %+v, want the injected failure", resp)
 	}
 	owed, err := inner.OwedFabricEvents(ctx)

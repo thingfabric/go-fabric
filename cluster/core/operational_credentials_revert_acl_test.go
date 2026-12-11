@@ -118,7 +118,7 @@ func TestPin_RevertAddNOC_ACLCleanup(t *testing.T) {
 	if !ok {
 		t.Fatalf("AddNOC response type = %T, want core.NOCResponse", resp)
 	}
-	if nocResp.StatusCode == core.NOCStatusOK {
+	if nocResp.StatusCode == opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatal("AddNOC: expected failure (injected UpsertIdentity error), got OK")
 	}
 

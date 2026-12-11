@@ -150,7 +150,7 @@ func TestGeneralDiagnosticsMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
 	key := []byte("0123456789abcdef")
 	g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{
-		BootReason: BootReasonPowerOnReboot, TestEnableKey: key, TestEventTriggers: acceptTriggers{},
+		BootReason: gendiagdef.BootReasonPowerOnReboot, TestEnableKey: key, TestEventTriggers: acceptTriggers{},
 	}))
 	spectest.CheckServer(t, g, gendiagdef.Definition, uint32(gendiagdef.FeatureDataModelTest))
 

@@ -45,9 +45,10 @@ import (
 	"testing"
 	"time"
 
+	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
@@ -59,13 +60,13 @@ import (
 // windowStatusOf is DeviceCommissioner.windowStatus: WindowNotOpen,
 // EnhancedWindowOpen or BasicWindowOpen, the node's own window reading
 // BasicWindowOpen.
-func windowStatusOf(d *fabrictest.Device) core.CommissioningWindowStatus {
+func windowStatusOf(d *fabrictest.Device) admdef.CommissioningWindowStatusEnum {
 	w := d.Node().Bridge().CommissioningWindow()
 	switch {
 	case !w.IsOpen():
-		return core.WindowStatusClosed
+		return admdef.CommissioningWindowStatusWindowNotOpen
 	case w.IsOwnWindow():
-		return core.WindowStatusBasic
+		return admdef.CommissioningWindowStatusBasicWindowOpen
 	default:
 		return w.CurrentWindow().Status
 	}
@@ -153,11 +154,11 @@ func TestCommissioningWindowLifetime(t *testing.T) {
 		openOwnWindow(t, p.Device)
 
 		site.Fake().Advance(15*time.Minute - time.Second)
-		if got := windowStatusOf(p.Device); got != core.WindowStatusBasic {
+		if got := windowStatusOf(p.Device); got != admdef.CommissioningWindowStatusBasicWindowOpen {
 			t.Errorf("15 min - 1 s after the restart: %v, want BasicWindowOpen", got)
 		}
 		site.Fake().Advance(2 * time.Second)
-		if got := windowStatusOf(p.Device); got != core.WindowStatusClosed {
+		if got := windowStatusOf(p.Device); got != admdef.CommissioningWindowStatusWindowNotOpen {
 			t.Errorf("15 min + 1 s after the restart: %v, want WindowNotOpen", got)
 		}
 	})
@@ -181,7 +182,7 @@ func TestCommissioningWindowLifetime(t *testing.T) {
 			t.Fatalf("restart: %v", err)
 		}
 
-		if got := windowStatusOf(p.Device); got != core.WindowStatusBasic {
+		if got := windowStatusOf(p.Device); got != admdef.CommissioningWindowStatusBasicWindowOpen {
 			t.Errorf("after the restart: %v, want BasicWindowOpen", got)
 		}
 	})
@@ -272,7 +273,7 @@ func TestCommissioningWindowLifetime(t *testing.T) {
 		if got != 1 {
 			t.Errorf("the close callback ran %d times, want once", got)
 		}
-		if got := windowStatusOf(p.Device); got != core.WindowStatusBasic {
+		if got := windowStatusOf(p.Device); got != admdef.CommissioningWindowStatusBasicWindowOpen {
 			t.Errorf("after the close: %v, want BasicWindowOpen (the callback's window)", got)
 		}
 	})
@@ -290,7 +291,7 @@ func TestCommissioningWindowLifetime(t *testing.T) {
 		if !errors.Is(err, bridge.ErrAdministratorWindowOpen) {
 			t.Errorf("the node's own open = %v, want ErrAdministratorWindowOpen", err)
 		}
-		if got := windowStatusOf(p.Device); got != core.WindowStatusEnhanced {
+		if got := windowStatusOf(p.Device); got != admdef.CommissioningWindowStatusEnhancedWindowOpen {
 			t.Errorf("window %v, want EnhancedWindowOpen", got)
 		}
 	})

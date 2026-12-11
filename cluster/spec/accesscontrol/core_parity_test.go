@@ -26,16 +26,4 @@ func TestCoreServerMatchesDefinition(t *testing.T) {
 		t.Fatal(err)
 	}
 	spectest.CheckHandWrittenServer(t, srv, accesscontrol.Definition)
-	for _, c := range []struct {
-		name      string
-		got, want uint8
-	}{
-		{"ChangeType Changed", core.AccessControlChangeTypeChanged, uint8(accesscontrol.ChangeTypeChanged)},
-		{"ChangeType Added", core.AccessControlChangeTypeAdded, uint8(accesscontrol.ChangeTypeAdded)},
-		{"ChangeType Removed", core.AccessControlChangeTypeRemoved, uint8(accesscontrol.ChangeTypeRemoved)},
-	} {
-		if c.got != c.want {
-			t.Errorf("%s: server 0x%02X, definition 0x%02X", c.name, c.got, c.want)
-		}
-	}
 }

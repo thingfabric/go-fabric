@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 
+	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -105,8 +107,8 @@ type Config struct {
 	OTA *OTAConfig
 	// BootReason is the GeneralDiagnostics BootReason this start reports
 	// (the BootReason event [Node.Start] emits, [Node.BootReason]): a
-	// BootReasonEnum value of cluster/core (mattercore.BootReasonUnspecified
-	// … BootReasonSoftwareReset). The zero value is Unspecified, matter.js's
+	// generated BootReasonEnum value (gendiagdef.BootReasonUnspecified …
+	// BootReasonSoftwareReset). The zero value is Unspecified, matter.js's
 	// default (GeneralDiagnosticsServer.ts:417-420 at db021da0, `bootReason
 	// ?? BootReason.Unspecified`). A start into the version an update of
 	// the node's own OTA requestor installed is SoftwareUpdateCompleted
@@ -114,7 +116,7 @@ type Config struct {
 	// progress names the version that now runs, the record the requestor
 	// reports VersionApplied on (OtaSoftwareUpdateRequestorServer.ts:255-280
 	// at db91886c).
-	BootReason uint8
+	BootReason gendiagdef.BootReasonEnum
 	// ICD makes the node an intermittently connected device: ICD
 	// Management on the root, Check-Ins to its registered clients, the
 	// ICD advertisement ([ICDConfig], [Node.ICD]). nil, the default, is a
@@ -1156,7 +1158,7 @@ func (c *Config) Validate() error {
 	default:
 		errs = append(errs, fmt.Errorf("node: DeviceTypeValidation %d is not a mode; it must be one of warn, strict, off", int(c.DeviceTypeValidation)))
 	}
-	if c.BootReason > mattercore.BootReasonSoftwareReset {
+	if c.BootReason > gendiagdef.BootReasonSoftwareReset {
 		errs = append(errs, fmt.Errorf("node: BootReason %d is not a BootReasonEnum value", c.BootReason))
 	}
 	if cm.LocationCapability > gencommdef.RegulatoryLocationTypeIndoorOutdoor {
