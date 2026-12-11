@@ -67,8 +67,7 @@ func TestRootReadersFollowTheNodesUTC(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	set := time.Now().Add(time.Hour)
-	res, err := fabrictest.Invoke(ctx, pair, im.ConcreteCommandPath{Endpoint: 0, Cluster: tsdef.ClusterID, Command: tsdef.CmdSetUtcTime},
-		tsdef.SetUtcTimeRequest{UtcTime: uint64(set.UnixMicro() - 946684800_000_000), Granularity: tsdef.GranularityMillisecondsGranularity}) //nolint:gosec // after the epoch
+	res, err := fabrictest.Invoke(ctx, pair, 0, tsdef.SetUtcTimeRequest{UtcTime: uint64(set.UnixMicro() - 946684800_000_000), Granularity: tsdef.GranularityMillisecondsGranularity}) //nolint:gosec // after the epoch
 	if err != nil || res.Status != im.StatusSuccess {
 		t.Fatalf("SetUTCTime: %+v %v", res, err)
 	}
@@ -100,8 +99,7 @@ func TestRootReadersFollowTheNodesUTC(t *testing.T) {
 	}
 
 	// DiagnosticLogs' UTCTimeStamp.
-	res, err = fabrictest.Invoke(ctx, pair, im.ConcreteCommandPath{Endpoint: 0, Cluster: diaglogsdef.ClusterID, Command: diaglogsdef.CmdRetrieveLogsRequest},
-		diaglogsdef.RetrieveLogsRequestRequest{Intent: diaglogsdef.IntentEndUserSupport, RequestedProtocol: diaglogsdef.TransferProtocolResponsePayload})
+	res, err = fabrictest.Invoke(ctx, pair, 0, diaglogsdef.RetrieveLogsRequestRequest{Intent: diaglogsdef.IntentEndUserSupport, RequestedProtocol: diaglogsdef.TransferProtocolResponsePayload})
 	if err != nil || res.Status != im.StatusSuccess || !res.HasFields {
 		t.Fatalf("RetrieveLogs: %+v %v", res, err)
 	}

@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 
+	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/store"
 
@@ -103,7 +105,7 @@ type RootClusters struct {
 	fabrics *fabricCountCache
 	// bootReason is the GeneralDiagnostics BootReason of this start
 	// (startBootReason).
-	bootReason uint8
+	bootReason gendiagdef.BootReasonEnum
 }
 
 // startBootReason is the BootReason of this start: SoftwareUpdateCompleted
@@ -115,7 +117,7 @@ type RootClusters struct {
 // (OtaSoftwareUpdateRequestorServer.ts:153-155 at db91886c); the node has
 // the record and states it. A record that cannot be read is logged and
 // leaves the configured value.
-func startBootReason(ctx context.Context, d rootDeps, basicInfo *BasicInformationServer) uint8 {
+func startBootReason(ctx context.Context, d rootDeps, basicInfo *BasicInformationServer) gendiagdef.BootReasonEnum {
 	if d.cfg.OTA == nil || d.st == nil {
 		return d.bootReason
 	}
@@ -125,7 +127,7 @@ func startBootReason(ctx context.Context, d rootDeps, basicInfo *BasicInformatio
 		return d.bootReason
 	}
 	if applied {
-		return mattercore.BootReasonSoftwareUpdate
+		return gendiagdef.BootReasonSoftwareUpdateCompleted
 	}
 	return d.bootReason
 }
@@ -137,7 +139,7 @@ func (r *RootClusters) Servers() []contract.ClusterServer { return slices.Clone(
 type rootDeps struct {
 	cfg        *Config
 	logger     *slog.Logger
-	bootReason uint8
+	bootReason gendiagdef.BootReasonEnum
 	st         StorePort
 	groups     *groups.Manager
 	connector  mattercore.OtaProviderConnector
@@ -750,7 +752,7 @@ func (d rootDeps) networkCommissioning(ctx context.Context, cfg *Config, r *Root
 // and calls the interfaces the node's own advertiser is restricted to the
 // operational ones (:496-503). TimeSnapshot's PosixTimeMs reads ts's UTC
 // when the root mounts one.
-func (d rootDeps) generalDiagnostics(ctx context.Context, cfg *Config, bootReason uint8, ts *TimeSynchronizationServer) (*GeneralDiagnosticsServer, error) {
+func (d rootDeps) generalDiagnostics(ctx context.Context, cfg *Config, bootReason gendiagdef.BootReasonEnum, ts *TimeSynchronizationServer) (*GeneralDiagnosticsServer, error) {
 	reboots, err := countBoot(ctx, d.st)
 	if err != nil {
 		return nil, err
@@ -769,7 +771,7 @@ func (d rootDeps) generalDiagnostics(ctx context.Context, cfg *Config, bootReaso
 		TestEventTriggers:      d.testEventTriggers,
 	}
 	if cfg.Network.WiFi != nil {
-		gc.NetworkInterfaceType = mattercore.InterfaceTypeWiFi
+		gc.NetworkInterfaceType = gendiagdef.InterfaceTypeWiFi
 	}
 	if ts != nil {
 		gc.UTCClock = ts.UTC

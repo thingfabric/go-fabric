@@ -67,11 +67,11 @@ func TestEachPathClearsThePendingCredentialState(t *testing.T) {
 				}
 				node.WithoutFailSafeHooks(&cfg, without)
 				status := pendingCSRAfter(t, newNode(t, cfg).Root(), tc.end == expire)
-				if wired && status != mattercore.NOCStatusMissingCsr {
+				if wired && status != opcredsdef.NodeOperationalCertStatusMissingCsr {
 					t.Fatalf("AddNOC under the next fail-safe = status %d, want MissingCsr (%d): the path left the finished commissioning's CSR pending",
-						status, mattercore.NOCStatusMissingCsr)
+						status, opcredsdef.NodeOperationalCertStatusMissingCsr)
 				}
-				if !wired && status == mattercore.NOCStatusMissingCsr {
+				if !wired && status == opcredsdef.NodeOperationalCertStatusMissingCsr {
 					t.Fatal("AddNOC under the next fail-safe answered MissingCsr with the path unwired: another path cleared the CSR, the scenario does not see this one")
 				}
 			})
@@ -84,7 +84,7 @@ func TestEachPathClearsThePendingCredentialState(t *testing.T) {
 // CommissioningComplete or by its expiry, arms the next one as a PASE
 // establishment does, gives it a trusted root and answers the status of an
 // AddNOC under it: MissingCsr when the CSR was cleared.
-func pendingCSRAfter(t *testing.T, root *node.RootClusters, expire bool) uint8 {
+func pendingCSRAfter(t *testing.T, root *node.RootClusters, expire bool) opcredsdef.NodeOperationalCertStatusEnum {
 	t.Helper()
 	ctx := contract.WithSubject(t.Context(), contract.InternalSubject())
 	const fabric = 1
@@ -104,7 +104,7 @@ func pendingCSRAfter(t *testing.T, root *node.RootClusters, expire bool) uint8 {
 		if err != nil {
 			t.Fatalf("CommissioningComplete: %v", err)
 		}
-		if resp, ok := raw.(mattercore.CommissioningCompleteResponse); !ok || resp.ErrorCode != gencommdef.CommissioningErrorOk {
+		if resp, ok := raw.(gencommdef.CommissioningCompleteResponse); !ok || resp.ErrorCode != gencommdef.CommissioningErrorOk {
 			t.Fatalf("CommissioningComplete = %#v, want ErrorCode OK", raw)
 		}
 	}

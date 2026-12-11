@@ -24,7 +24,7 @@ import (
 // the bridge's listeners; the call numbered hold (1-based) waits until
 // release closes, after closing entered.
 type heldSnapshotter struct {
-	src              *countingContact
+	src              *countingSensor
 	asm              *endpoint.Assembler
 	hold             int
 	entered, release chan struct{}
@@ -39,7 +39,7 @@ func newHeldSnapshotter(t *testing.T, hold int) *heldSnapshotter {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &heldSnapshotter{src: &countingContact{}, asm: asm, hold: hold, entered: make(chan struct{}), release: make(chan struct{})}
+	return &heldSnapshotter{src: &countingSensor{}, asm: asm, hold: hold, entered: make(chan struct{}), release: make(chan struct{})}
 }
 
 func (h *heldSnapshotter) snapshot(ctx context.Context) (*endpoint.Topology, error) {
@@ -52,8 +52,8 @@ func (h *heldSnapshotter) snapshot(ctx context.Context) (*endpoint.Topology, err
 		<-h.release
 	}
 	return h.asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-		StableKey: endpoint.StringKey("contact"), DeviceType: 0x0015,
-		FriendlyName: "Contact", Measurement: h.src,
+		StableKey: endpoint.StringKey("temp"), DeviceType: 0x0302,
+		FriendlyName: "Temperature", Measurement: h.src,
 	}}}})
 }
 
@@ -223,7 +223,7 @@ func TestStopWithDoneContextTearsDown(t *testing.T) {
 // once armed, its next registration closes entered and waits for release
 // — a host notifier that blocks while the bridge registers with it.
 type gatedContact struct {
-	countingContact
+	countingSensor
 	armed            atomic.Bool
 	entered, release chan struct{}
 }
@@ -233,7 +233,7 @@ func (s *gatedContact) OnMatterValueChanged(fn func()) func() {
 		close(s.entered)
 		<-s.release
 	}
-	return s.countingContact.OnMatterValueChanged(fn)
+	return s.countingSensor.OnMatterValueChanged(fn)
 }
 
 // TestReassembleStraddlingARestartKeepsTheNewRunsListeners (review II,
@@ -256,8 +256,8 @@ func TestReassembleStraddlingARestartKeepsTheNewRunsListeners(t *testing.T) {
 		}
 		snap := func(ctx context.Context) (*endpoint.Topology, error) {
 			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-				StableKey: endpoint.StringKey("contact"), DeviceType: 0x0015,
-				FriendlyName: "Contact", Measurement: src,
+				StableKey: endpoint.StringKey("temp"), DeviceType: 0x0302,
+				FriendlyName: "Temperature", Measurement: src,
 			}}}})
 		}
 		b := newStartedBridgeWithSnapshotter(t, snap)

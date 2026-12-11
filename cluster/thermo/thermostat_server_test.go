@@ -366,7 +366,7 @@ func TestHostSettersReturnTheirRefusal(t *testing.T) {
 		want error
 	}{
 		{"SetOccupiedCoolingSetpoint without COOL", func() error { return srv.SetOccupiedCoolingSetpoint(2600) }, specserver.ErrNotServed},
-		{"SetSystemMode Cool without COOL", func() error { return srv.SetSystemMode(uint8(tdef.SystemModeCool)) }, specserver.ErrInvalidValue},
+		{"SetSystemMode Cool without COOL", func() error { return srv.SetSystemMode(tdef.SystemModeCool) }, specserver.ErrInvalidValue},
 		{"SetTemperatureSetpointHold unserved", func() error { return srv.SetTemperatureSetpointHold(0) }, specserver.ErrNotServed},
 		{"SetThermostatRunningState unserved", func() error { return srv.SetThermostatRunningState(1) }, specserver.ErrNotServed},
 		{"SetOccupied without OCC", func() error { return srv.SetOccupied(true) }, specserver.ErrNotServed},

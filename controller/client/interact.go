@@ -5,12 +5,14 @@ package client
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"sync"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The errors of a request the controller refuses before it sends
@@ -247,7 +249,7 @@ func (n *Node) observeRequest(r SubscribePaths) {
 // node a [Registry] holds before it is commissioned: it has no peer yet.
 
 // Write writes to the peer — ClientNodeInteraction.write
-// (ClientNodeInteraction.ts:175-186). The image changes when the peer
+// (ClientNodeInteraction.ts:188-199 at db91886c). The image changes when the peer
 // reports the new value, not through the write (matter.js's RemoteWriter
 // settles the values the peer accepts in the cache, and a declined
 // attribute rolls the transaction back, RemoteWriteParticipant.ts:59-110;
@@ -284,9 +286,15 @@ func routeInvoke(r *interaction.ClientRequest) {
 	}
 }
 
-// Invoke invokes a command on the peer — ClientNodeInteraction.invoke
-// (ClientNodeInteraction.ts:197-224).
-func (n *Node) Invoke(ctx context.Context, path CommandPath, fields spec.Encodable, opts InvokeOptions) (Result, error) {
+// Invoke invokes the command req names on endpoint ep of the peer —
+// ClientNodeInteraction.invoke (ClientNodeInteraction.ts:212-225 at
+// db91886c). req is a generated <Command>Request or a
+// [spec.CustomRequest]; the path is derived from ep and req
+// ([interaction.Interaction.Invoke]).
+func (n *Node) Invoke(ctx context.Context, ep datatype.EndpointNumber, req spec.RequestPayload, opts InvokeOptions) (Result, error) {
+	if req == nil {
+		return Result{}, interaction.ErrNoCommands // before the ICD hold
+	}
 	ia, err := n.interaction()
 	if err != nil {
 		return Result{}, err
@@ -295,7 +303,7 @@ func (n *Node) Invoke(ctx context.Context, path CommandPath, fields spec.Encodab
 		return Result{}, err
 	}
 	routeInvoke(&opts.ClientRequest)
-	res, err := ia.Invoke(ctx, path, fields, opts)
+	res, err := ia.Invoke(ctx, ep, req, opts)
 	if err == nil {
 		n.noteICDActive()
 	}
@@ -313,6 +321,14 @@ func (n *Node) Invoke(ctx context.Context, path CommandPath, fields spec.Encodab
 // exchange failure is the error and the Err of each of its commands'
 // Results; the Results of the other batches stand.
 func (n *Node) InvokeBatch(ctx context.Context, cmds []CommandRequest, opts InvokeOptions) ([]Result, error) {
+	for i, c := range cmds {
+		if c.Request == nil {
+			return nil, fmt.Errorf("%w: command %d has no request", interaction.ErrNoCommands, i) // before the ICD hold
+		}
+	}
+	if len(cmds) == 0 {
+		return nil, interaction.ErrNoCommands
+	}
 	ia, err := n.interaction()
 	if err != nil {
 		return nil, err

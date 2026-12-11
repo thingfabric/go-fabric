@@ -256,7 +256,7 @@ func TestDeviceReasonsKeepTheThermostatOffTheSuggestion(t *testing.T) {
 	if got := srv.ActivePresetHandle(); got != nil {
 		t.Errorf("ActivePresetHandle %q while the device does not follow", got)
 	}
-	srv.SetTemperatureSetpointHold(uint8(tdef.TemperatureSetpointHoldSetpointHoldOn))
+	srv.SetTemperatureSetpointHold(tdef.TemperatureSetpointHoldSetpointHoldOn)
 	clk.Advance(0)
 	if r := readReason(t, srv); r == nil || *r != uint16(schedule|tdef.ThermostatSuggestionNotFollowingReasonOngoingHold) {
 		t.Errorf("reason %v, want Schedule and OngoingHold", r)
@@ -268,7 +268,7 @@ func TestDeviceReasonsKeepTheThermostatOffTheSuggestion(t *testing.T) {
 	if r := readReason(t, srv); r == nil || *r != uint16(tdef.ThermostatSuggestionNotFollowingReasonOngoingHold) {
 		t.Errorf("reason %v, want OngoingHold", r)
 	}
-	srv.SetTemperatureSetpointHold(uint8(tdef.TemperatureSetpointHoldSetpointHoldOff))
+	srv.SetTemperatureSetpointHold(tdef.TemperatureSetpointHoldSetpointHoldOff)
 	clk.Advance(0)
 	if r := readReason(t, srv); r != nil {
 		t.Errorf("reason %d, want null", *r)
@@ -381,7 +381,7 @@ func TestSuggestionConfiguration(t *testing.T) {
 	if _, ok := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrThermostatSuggestions); ok {
 		t.Error("ThermostatSuggestions served without TSUGGEST")
 	}
-	plain.SetTemperatureSetpointHold(uint8(tdef.TemperatureSetpointHoldSetpointHoldOn)) // arms nothing
+	plain.SetTemperatureSetpointHold(tdef.TemperatureSetpointHoldSetpointHoldOn) // arms nothing
 	if n := plainClk.Pending(); n != 0 {
 		t.Errorf("%d timers armed by a thermostat without TSUGGEST", n)
 	}

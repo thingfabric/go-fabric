@@ -29,6 +29,8 @@ import (
 	"testing"
 	"time"
 
+	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/store"
 
@@ -112,7 +114,7 @@ func onlineDevice(t *testing.T) (*fabrictest.Site, *fabrictest.Device) {
 // counting, the stepped wall clock elapses less.
 func TestGeneralDiagnosticsUpTimeCountsAcrossABackwardWallClockStep(t *testing.T) {
 	t.Parallel()
-	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot}))
 	step := -2 * time.Hour
 	if got := g.UpTimeFrom(5*time.Minute, 5*time.Minute+step); got != 300*time.Second {
 		t.Errorf("UpTime after the step = %v, want 300s", got)

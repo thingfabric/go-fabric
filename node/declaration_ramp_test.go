@@ -14,14 +14,12 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
-	"thingfabric.dev/go-fabric/datatype"
 
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -115,10 +113,6 @@ var (
 	_ levelcontroldef.NativePersister = persistRamp{}
 )
 
-func levelCmd(ep datatype.EndpointNumber, cmd datatype.CommandID) im.ConcreteCommandPath {
-	return im.ConcreteCommandPath{Endpoint: ep, Cluster: levelcontroldef.ClusterID, Command: cmd}
-}
-
 // TestDeclaredRampDimmer is #228 for a light: a DimmableLight declared
 // with Ramp ramps the device, and MoveToLevelWithOnOff switches the
 // sibling OnOff server on — the host implements no On/Off port.
@@ -139,8 +133,7 @@ func TestDeclaredRampDimmer(t *testing.T) {
 	if minLevel := light.LevelControl().Get().MinLevel; minLevel != levelcontroldef.LightingLevelMin {
 		t.Errorf("MinLevel %d under Lighting, want %d", minLevel, levelcontroldef.LightingLevelMin)
 	}
-	if _, err := fabrictest.Invoke(ctx, pair, levelCmd(ep, levelcontroldef.CmdMoveToLevelWithOnOff),
-		levelcontroldef.MoveToLevelWithOnOffRequest{Level: 200}); err != nil {
+	if _, err := fabrictest.Invoke(ctx, pair, ep, levelcontroldef.MoveToLevelWithOnOffRequest{Level: 200}); err != nil {
 		t.Fatal(err)
 	}
 	if got := ramp.seen(); !slices.ContainsFunc(got, func(c rampCall) bool { return c.method == "Ramp" && c.level == 200 && c.withOnOff }) {
@@ -175,15 +168,13 @@ func TestDeclaredRampVolume(t *testing.T) {
 	if minLevel := speaker.LevelControl().Get().MinLevel; minLevel != levelcontroldef.LevelMin {
 		t.Errorf("MinLevel %d without Lighting, want %d", minLevel, levelcontroldef.LevelMin)
 	}
-	if _, err := fabrictest.Invoke(ctx, pair, levelCmd(ep, levelcontroldef.CmdMove),
-		levelcontroldef.MoveRequest{MoveMode: levelcontroldef.MoveModeUp, Rate: spec.ValueOf(uint8(10)), OptionsMask: 1, OptionsOverride: 1}); err != nil {
+	if _, err := fabrictest.Invoke(ctx, pair, ep, levelcontroldef.MoveRequest{MoveMode: levelcontroldef.MoveModeUp, Rate: spec.ValueOf(uint8(10)), OptionsMask: 1, OptionsOverride: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if got := base.seen(); len(got) != 1 || got[0].method != "MoveLevel" || got[0].withOnOff {
 		t.Errorf("Move: the ramp saw %+v, want MoveLevel alone", got)
 	}
-	if _, err := fabrictest.Invoke(ctx, pair, levelCmd(ep, levelcontroldef.CmdMoveToLevelWithOnOff),
-		levelcontroldef.MoveToLevelWithOnOffRequest{Level: 120}); err != nil {
+	if _, err := fabrictest.Invoke(ctx, pair, ep, levelcontroldef.MoveToLevelWithOnOffRequest{Level: 120}); err != nil {
 		t.Fatal(err)
 	}
 	got := base.seen()[1:]
@@ -284,15 +275,13 @@ func TestDeclaredRampWithoutOnOffFeature(t *testing.T) {
 		f := v
 		t.Fatalf("FeatureMap %#x selects OO; the test needs a selection without it", f)
 	}
-	if _, err := fabrictest.Invoke(ctx, pair, levelCmd(ep, levelcontroldef.CmdMoveToLevel),
-		levelcontroldef.MoveToLevelRequest{Level: 80}); err != nil {
+	if _, err := fabrictest.Invoke(ctx, pair, ep, levelcontroldef.MoveToLevelRequest{Level: 80}); err != nil {
 		t.Fatal(err)
 	}
 	if got := ramp.seen(); len(got) != 1 || got[0].method != "Ramp" || got[0].level != 80 {
 		t.Errorf("MoveToLevel with OnOff off: the ramp saw %+v, want a Ramp to 80 (no gate without OO)", got)
 	}
-	if _, err := fabrictest.Invoke(ctx, pair, levelCmd(ep, levelcontroldef.CmdMoveToLevelWithOnOff),
-		levelcontroldef.MoveToLevelWithOnOffRequest{Level: 120}); err != nil {
+	if _, err := fabrictest.Invoke(ctx, pair, ep, levelcontroldef.MoveToLevelWithOnOffRequest{Level: 120}); err != nil {
 		t.Fatal(err)
 	}
 	if speaker.OnOff().Get().OnOff {

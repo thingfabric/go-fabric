@@ -61,7 +61,7 @@ func TestQueryUpdatesNamesTheFailedProducts(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)
 	failed := productCheckFailed(0xFFF1, 0x8000, 1, []prepared{{peer: testPeer}}, softwareupdate.ErrOTA)
-	r.m.query = func(context.Context, *client.Node, bool) ([]softwareupdate.PeerUpdate, bool, error) {
+	r.m.seams().query = func(context.Context, *client.Node, bool) ([]softwareupdate.PeerUpdate, bool, error) {
 		return []softwareupdate.PeerUpdate{{Peer: exchange.PeerAddress{FabricIndex: 1, NodeID: 0x33}}}, true, errors.Join(failed)
 	}
 	got, err := r.m.QueryUpdates(context.Background(), nil, true)

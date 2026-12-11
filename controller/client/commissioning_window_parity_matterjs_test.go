@@ -26,11 +26,11 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/setup"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -248,7 +248,7 @@ func TestCommissioningWindowParityMatterJS(t *testing.T) {
 		addr, _ := wp.node.PeerAddress()
 		admin := wp.deviceFabric(t, addr.NodeID)
 		otherFabric := wp.deviceFabric(t, op.Address.NodeID)
-		_, _ = fabrictest.Invoke(windowCtx(t), op, im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x003E, Command: 0x0A}, removeFabric(otherFabric))
+		_, _ = fabrictest.Invoke(windowCtx(t), op, 0, spec.CustomRequest{Cluster: 0x003E, Command: 0x0A, Fields: removeFabric(otherFabric)})
 		if err := wp.site.Eventually(windowCtx(t), "the other fabric removed", func() bool {
 			fabrics, err := wp.pair.Device.Node().FabricInfos(windowCtx(t))
 			return err == nil && len(fabrics) == 1

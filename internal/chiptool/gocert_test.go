@@ -901,8 +901,8 @@ func attrPath(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datat
 	return im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
-func cmdPath(ep datatype.EndpointNumber, cluster datatype.ClusterID, cmd datatype.CommandID) client.CommandPath {
-	return client.CommandPath{Endpoint: ep, Cluster: cluster, Command: cmd}
+func cmdPath(ep datatype.EndpointNumber, cluster datatype.ClusterID, cmd datatype.CommandID) im.ConcreteCommandPath {
+	return im.ConcreteCommandPath{Endpoint: ep, Cluster: cluster, Command: cmd}
 }
 
 // read reads attribute paths through n.
@@ -951,10 +951,10 @@ func (th *goTH) write(n *client.Node, p im.ConcreteAttributePath, v spec.Encodab
 // statusField it also holds the response's status field (tag 0) to 0, as
 // tc-support.ts invokeCommand does for a response that carries one
 // (:1646-1659).
-func (th *goTH) invoke(n *client.Node, p client.CommandPath, fields spec.Encodable, statusField bool, opts client.InvokeOptions) (client.Result, error) {
+func (th *goTH) invoke(n *client.Node, p im.ConcreteCommandPath, fields spec.Encodable, statusField bool, opts client.InvokeOptions) (client.Result, error) {
 	ctx, cancel := context.WithTimeout(th.ctx, time.Minute)
 	defer cancel()
-	r, err := n.Invoke(ctx, p, fields, opts)
+	r, err := n.Invoke(ctx, p.Endpoint, spec.CustomRequest{Cluster: p.Cluster, Command: p.Command, Fields: fields}, opts)
 	if err != nil {
 		return r, fmt.Errorf("invoke 0x%04X/0x%02X on endpoint %d: %w", p.Cluster, p.Command, p.Endpoint, err)
 	}

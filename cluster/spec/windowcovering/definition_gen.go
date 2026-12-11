@@ -290,6 +290,11 @@ func (v UpOrOpenRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *UpOrOpenRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "UpOrOpen") }
 
+// RequestCommand implements spec.RequestPayload.
+func (UpOrOpenRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdUpOrOpen
+}
+
 // DownOrCloseRequest is the DownOrClose command payload.
 type DownOrCloseRequest struct{}
 
@@ -302,6 +307,11 @@ func (v DownOrCloseRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *DownOrCloseRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "DownOrClose") }
 
+// RequestCommand implements spec.RequestPayload.
+func (DownOrCloseRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdDownOrClose
+}
+
 // StopMotionRequest is the StopMotion command payload.
 type StopMotionRequest struct{}
 
@@ -313,6 +323,11 @@ func (v StopMotionRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 // DecodeTLV decodes the structure n into v.
 func (v *StopMotionRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "StopMotion") }
+
+// RequestCommand implements spec.RequestPayload.
+func (StopMotionRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdStopMotion
+}
 
 // GoToLiftPercentageRequest is the GoToLiftPercentage command payload.
 type GoToLiftPercentageRequest struct {
@@ -333,6 +348,11 @@ func (v *GoToLiftPercentageRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (GoToLiftPercentageRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdGoToLiftPercentage
+}
+
 // GoToTiltPercentageRequest is the GoToTiltPercentage command payload.
 type GoToTiltPercentageRequest struct {
 	TiltPercent100thsValue uint16 // 0: percent100ths, M, desc
@@ -350,6 +370,11 @@ func (v *GoToTiltPercentageRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "GoToTiltPercentage",
 		spec.Bind(0, "TiltPercent100thsValue", true, &v.TiltPercent100thsValue, spec.DecodeUintIn[uint16](16, 0, 10000)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (GoToTiltPercentageRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdGoToTiltPercentage
 }
 
 func decodeUpOrOpenRequest(n spec.Node) (any, error) { return spec.DecodeStruct[UpOrOpenRequest](n) }

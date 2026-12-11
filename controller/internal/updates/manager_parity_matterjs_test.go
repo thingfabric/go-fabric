@@ -66,7 +66,7 @@ func newManagerRig(t *testing.T, edit func(*Config)) *managerRig {
 	}
 	// The events as the change emits them, where the hooks the manager's
 	// Config carried before ran (updateDone, updateFailed).
-	m.emitted = r.record
+	m.seams().emitted = r.record
 	// The manager online without its timers (#nodeOnline's suppressUpdates
 	// lifted); no announcements to send.
 	m.mu.Lock()
@@ -75,7 +75,7 @@ func newManagerRig(t *testing.T, edit func(*Config)) *managerRig {
 	// testPeer's node: present, applicable on endpoint 0, the test product
 	// at version 0, as OtaTest's device (initSiteWithoutTestImages).
 	r.basic = basicinfo.State{VendorId: 0xFFF1, ProductId: 0x8001}
-	m.node = r.nodeOf
+	m.seams().node = r.nodeOf
 	t.Cleanup(m.Close)
 	r.m = m
 	return r

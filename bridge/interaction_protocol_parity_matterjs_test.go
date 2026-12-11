@@ -161,7 +161,7 @@ func encodeInvokeEntries(t *testing.T, suppress bool, ep datatype.EndpointNumber
 	enc.StartArray(tlv.ContextTag(2))
 	for _, e := range entries {
 		enc.StartStruct(tlv.AnonymousTag())
-		im.ConcreteCommandPath{Endpoint: ep, Cluster: 0x0006, Command: e.cmd, HasEndpoint: true, HasCluster: true, HasCommand: true}.MarshalTLV(enc, tlv.ContextTag(0))
+		im.ConcreteCommandPath{Endpoint: ep, Cluster: 0x0006, Command: e.cmd}.MarshalTLV(enc, tlv.ContextTag(0))
 		if e.fields {
 			enc.StartStruct(tlv.ContextTag(1))
 			_ = enc.EndContainer()
@@ -286,10 +286,10 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			src := net.ParseIP("fd00::7")
-			path := im.ConcreteCommandPath{Cluster: 6, Command: 1, HasCluster: true, HasCommand: true}
-			ran := im.InvokeResult{Path: im.ConcreteCommandPath{Endpoint: 3, Cluster: 6, Command: 1, HasEndpoint: true, HasCluster: true, HasCommand: true}, Status: im.StatusBusy}
+			path := im.WildcardCommandPath{Cluster: 6, Command: 1}
+			ran := im.InvokeResult{Path: im.ConcreteCommandPath{Endpoint: 3, Cluster: 6, Command: 1}, Status: im.StatusBusy}
 			evs := invokeOutcomeEvents(&groups.Message{FabricIndex: 1, GroupID: 7, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{3}}, src,
-				im.GroupInvokeReport{Processed: true, Requested: []im.ConcreteCommandPath{path}, Dispatched: []im.InvokeResult{ran}})
+				im.GroupInvokeReport{Processed: true, Requested: []im.WildcardCommandPath{path}, Dispatched: []im.InvokeResult{ran}})
 			if len(evs) != 1 || evs[0].AccessAllowed == nil || !*evs[0].AccessAllowed {
 				t.Fatalf("events %+v, want one with AccessAllowed true", evs)
 			}

@@ -177,6 +177,11 @@ func (v RequestCommissioningApprovalRequest) Clone() RequestCommissioningApprova
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (RequestCommissioningApprovalRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRequestCommissioningApproval
+}
+
 // CommissionNodeRequest is the CommissionNode command payload.
 type CommissionNodeRequest struct {
 	RequestId              uint64 // 0: uint64, M
@@ -197,6 +202,11 @@ func (v *CommissionNodeRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(0, "RequestId", true, &v.RequestId, spec.DecodeUint[uint64](64)),
 		spec.Bind(1, "ResponseTimeoutSeconds", true, &v.ResponseTimeoutSeconds, spec.DecodeUintIn[uint16](16, 30, 120)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (CommissionNodeRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdCommissionNode
 }
 
 // ReverseOpenCommissioningWindowResponse is the ReverseOpenCommissioningWindow command payload.

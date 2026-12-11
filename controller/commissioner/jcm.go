@@ -447,7 +447,7 @@ type flowSigner struct{ f *flow }
 
 // SignVIDVerification implements [jcm.Signer].
 func (s flowSigner) SignVIDVerification(ctx context.Context, fabricIndex datatype.FabricIndex, challenge []byte) (opcredsdef.SignVidVerificationResponse, []byte, error) {
-	res, err := s.f.invoke(ctx, opCredsCluster, opcredsdef.CmdSignVidVerificationRequest, opcredsdef.SignVidVerificationRequestRequest{FabricIndex: fabricIndex, ClientChallenge: challenge}, false)
+	res, err := s.f.invoke(ctx, opcredsdef.SignVidVerificationRequestRequest{FabricIndex: fabricIndex, ClientChallenge: challenge}, false)
 	if err != nil {
 		return opcredsdef.SignVidVerificationResponse{}, nil, err
 	}

@@ -136,6 +136,11 @@ func (v SetCookingParametersRequest) Clone() SetCookingParametersRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SetCookingParametersRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetCookingParameters
+}
+
 // AddMoreTimeRequest is the AddMoreTime command payload.
 type AddMoreTimeRequest struct {
 	TimeToAdd uint32 // 0: elapsed-s, M, 1 to maxCookTime
@@ -153,6 +158,11 @@ func (v *AddMoreTimeRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AddMoreTime",
 		spec.Bind(0, "TimeToAdd", true, &v.TimeToAdd, spec.DecodeUintIn[uint32](32, 1, 4294967295)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (AddMoreTimeRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAddMoreTime
 }
 
 func decodeSetCookingParametersRequest(n spec.Node) (any, error) {

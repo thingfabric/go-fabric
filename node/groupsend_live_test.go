@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/onoff"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
@@ -37,7 +38,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/groups"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
@@ -292,14 +292,14 @@ func TestLiveGroupSend(t *testing.T) {
 		"receiver KeySetWrite": {rxCtl, 0x003F, keySetWrite},
 		"sender KeySetWrite":   {txCtl, 0x003F, keySetWrite},
 	} {
-		if _, err := step.c.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: step.cluster, Command: 0x00}, step.fields, interaction.InvokeOptions{}); err != nil {
+		if _, err := step.c.Invoke(ctx, 0, spec.CustomRequest{Cluster: step.cluster, Command: 0x00, Fields: step.fields}, interaction.InvokeOptions{}); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
 	}
-	if _, err := rxCtl.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0065, Command: 0x00}, joinGroup([]datatype.EndpointNumber{datatype.EndpointNumber(plugEP)}, true), interaction.InvokeOptions{}); err != nil {
+	if _, err := rxCtl.Invoke(ctx, 0, spec.CustomRequest{Cluster: 0x0065, Command: 0x00, Fields: joinGroup([]datatype.EndpointNumber{datatype.EndpointNumber(plugEP)}, true)}, interaction.InvokeOptions{}); err != nil {
 		t.Fatalf("receiver JoinGroup: %v", err)
 	}
-	if _, err := txCtl.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0065, Command: 0x00}, joinGroup(nil, false), interaction.InvokeOptions{}); err != nil {
+	if _, err := txCtl.Invoke(ctx, 0, spec.CustomRequest{Cluster: 0x0065, Command: 0x00, Fields: joinGroup(nil, false)}, interaction.InvokeOptions{}); err != nil {
 		t.Fatalf("sender JoinGroup (sender-only): %v", err)
 	}
 
@@ -334,9 +334,9 @@ func TestLiveGroupSend(t *testing.T) {
 	if s.NodeID() != 0x4322 || s.KeySetID() != groupLiveKeySet || !s.Address().Equal(groups.IANAGroupcastAddress) {
 		t.Fatalf("sender session: node %#x key set %#x address %s", s.NodeID(), s.KeySetID(), s.Address())
 	}
-	toggle := im.ConcreteCommandPath{Cluster: 0x0006, Command: 0x02}
+	toggle := spec.CustomRequest{Cluster: 0x0006, Command: 0x02}
 	for i, want := range []bool{true, false} {
-		if err := s.Invoke(ctx, toggle, nil, groups.RequestOptions{}); err != nil {
+		if err := s.Invoke(ctx, toggle, groups.RequestOptions{}); err != nil {
 			t.Fatalf("Toggle %d: %v", i, err)
 		}
 		waitLive(t, fmt.Sprintf("toggle %d reaching the receiver's plug", i), func() bool { return plug.OnOff() == want })
@@ -347,7 +347,7 @@ func TestLiveGroupSend(t *testing.T) {
 	if !group.Equal(groups.IANAGroupcastAddress) || port != 5540 {
 		t.Errorf("sent to [%s]:%d, want [ff05::fa]:5540 (IanaAddr policy, the standard port)", group, port)
 	}
-	if err := s.Invoke(ctx, toggle, nil, groups.RequestOptions{Timed: true}); err == nil {
+	if err := s.Invoke(ctx, toggle, groups.RequestOptions{Timed: true}); err == nil {
 		t.Error("a timed group invoke went out")
 	}
 }

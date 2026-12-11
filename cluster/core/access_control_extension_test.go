@@ -220,10 +220,10 @@ func TestAccessControl_ExtensionWriteEmitsExtensionChanged(t *testing.T) {
 	got := append([]recordedEvent(nil), emitter.events...)
 	emitter.mu.Unlock()
 
-	wantChangeTypes := []uint8{
-		core.AccessControlChangeTypeAdded,
-		core.AccessControlChangeTypeChanged,
-		core.AccessControlChangeTypeRemoved,
+	wantChangeTypes := []acldef.ChangeTypeEnum{
+		acldef.ChangeTypeAdded,
+		acldef.ChangeTypeChanged,
+		acldef.ChangeTypeRemoved,
 	}
 	// LatestValue is the entry written, or for a removal the entry removed
 	// (R2-P5-tmut-18: the selection of the entry by change type was held

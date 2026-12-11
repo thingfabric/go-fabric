@@ -7,7 +7,10 @@ import (
 	"testing"
 	"time"
 
+	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -44,10 +47,10 @@ func TestCommissioningWindowLifetime_AdministratorBasicWindow(t *testing.T) {
 	}}})
 	openOwnWindow(t, p.Device)
 
-	if _, err := fabrictest.InvokeTimed(parityCtx(t), p, openBasicCommissioningWindowPath, openBasicWindowRequest{timeout: 180}); err != nil {
+	if _, err := fabrictest.InvokeTimed(parityCtx(t), p, openBasicCommissioningWindowPath.Endpoint, spec.CustomRequest{Cluster: openBasicCommissioningWindowPath.Cluster, Command: openBasicCommissioningWindowPath.Command, Fields: openBasicWindowRequest{timeout: 180}}); err != nil {
 		t.Fatalf("OpenBasicCommissioningWindow: %v", err)
 	}
-	if got := windowStatusOf(p.Device); got != core.WindowStatusBasic {
+	if got := windowStatusOf(p.Device); got != admdef.CommissioningWindowStatusBasicWindowOpen {
 		t.Errorf("window status %v, want BasicWindowOpen", got)
 	}
 	var cluster core.WindowStatusSnapshot
@@ -57,7 +60,7 @@ func TestCommissioningWindowLifetime_AdministratorBasicWindow(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if cluster.Status != core.WindowStatusBasic || cluster.AdminFabricIsNull {
+	if cluster.Status != admdef.CommissioningWindowStatusBasicWindowOpen || cluster.AdminFabricIsNull {
 		t.Errorf("cluster window %+v, want BasicWindowOpen by the administrator's fabric", cluster)
 	}
 	// The facade names it so, not WindowEnhanced (issue 539).
@@ -73,7 +76,7 @@ func TestCommissioningWindowLifetime_AdministratorBasicWindow(t *testing.T) {
 	}
 
 	site.Fake().Advance(181 * time.Second)
-	if got := windowStatusOf(p.Device); got != core.WindowStatusClosed {
+	if got := windowStatusOf(p.Device); got != admdef.CommissioningWindowStatusWindowNotOpen {
 		t.Errorf("181 s later: %v, want WindowNotOpen", got)
 	}
 }

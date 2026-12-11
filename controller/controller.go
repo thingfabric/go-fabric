@@ -131,6 +131,22 @@ type Config struct {
 	VendorID datatype.VendorID
 	// Label is our fabric's label on its first run.
 	Label string
+	// FabricID is our fabric's id on its first run; 0 draws one at
+	// random. A loaded fabric keeps its own, and a non-zero FabricID that
+	// differs from it fails New (commissioner.ErrFabricMismatch).
+	FabricID datatype.FabricID
+	// RootNodeID is our node id on our fabric on its first run, the
+	// CaseAdminSubject of the nodes we commission; 0 draws one at random.
+	// A loaded fabric keeps its own, and a non-zero RootNodeID that
+	// differs from it fails New (commissioner.ErrFabricMismatch).
+	RootNodeID datatype.NodeID
+	// CATs are the CASE Authenticated Tags of our own NOC, issued anew on
+	// every start (commissioner.FabricConfig.CATs); nil is none.
+	CATs []uint32
+	// IntermediateCA has our certificate authority issue NOCs under an
+	// ICAC (a 3-tier PKI, ca.Config.IntermediateCA) on its first run; a
+	// stored authority must have been made the same way.
+	IntermediateCA bool
 	// Logger receives the stack's logs; nil is slog.Default().
 	Logger *slog.Logger
 	// Node configures every client node of the registry (client.Config;
@@ -495,15 +511,20 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 		return nil, err
 	}
 	keep := ca.SettingStore{Settings: c.st} // "controller.ca" and "controller.ca.fabric"
-	authority, err := ca.New(ctx, ca.Config{Store: keep, Clock: clk, RootSigner: cfg.CAKey})
+	authority, err := ca.New(ctx, ca.Config{Store: keep, Clock: clk, RootSigner: cfg.CAKey, IntermediateCA: cfg.IntermediateCA})
 	if err != nil {
 		return nil, err
 	}
-	fcfg := commissioner.FabricConfig{VendorID: vendor, Label: cfg.Label, Store: keep, FabricID: datatype.FabricID(max(random(), 1)), RootNodeID: datatype.NodeID(random()%0xFFFF_FFEF_FFFF_FFFF + 1), Logger: log}
+	fcfg := commissioner.FabricConfig{
+		VendorID: vendor, Label: cfg.Label, Store: keep, CATs: cfg.CATs, Logger: log,
+		FabricID:   cmp.Or(cfg.FabricID, datatype.FabricID(max(random(), 1))),
+		RootNodeID: cmp.Or(cfg.RootNodeID, datatype.NodeID(random()%0xFFFF_FFEF_FFFF_FFFF+1)),
+	}
 	if _, found, err := keep.LoadFabric(ctx); err != nil {
 		return nil, err
 	} else if found {
-		fcfg.FabricID, fcfg.RootNodeID = 0, 0 // the stored record decides
+		// The stored record decides; an id the host names must match it.
+		fcfg.FabricID, fcfg.RootNodeID = cfg.FabricID, cfg.RootNodeID
 	}
 	// The operational key is rotated on every start, as matter.js's
 	// controller does for the fabric it keeps itself (FabricAuthority

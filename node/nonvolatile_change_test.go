@@ -41,7 +41,7 @@ var nvHeat = nvCase{key: "thermo", build: nvDevice(device.NewThermostat, thermos
 // nvRaise invokes SetpointRaiseLower(Heat, +1 °C) on ep.
 func nvRaise(t *testing.T, n *node.Node, ep datatype.EndpointNumber) {
 	t.Helper()
-	res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Invoke(t.Context(), contract.InternalSubject(), im.ConcreteCommandPath{Endpoint: ep, Cluster: thermostatdef.ClusterID, Command: thermostatdef.CmdSetpointRaiseLower, HasEndpoint: true}, thermostatdef.SetpointRaiseLowerRequest{Mode: thermostatdef.SetpointRaiseLowerModeHeat, Amount: 10})
+	res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Invoke(t.Context(), contract.InternalSubject(), im.ConcreteCommandPath{Endpoint: ep, Cluster: thermostatdef.ClusterID, Command: thermostatdef.CmdSetpointRaiseLower}, thermostatdef.SetpointRaiseLowerRequest{Mode: thermostatdef.SetpointRaiseLowerModeHeat, Amount: 10})
 	if res.Status != im.StatusSuccess {
 		t.Fatalf("SetpointRaiseLower: %v", res.Status)
 	}

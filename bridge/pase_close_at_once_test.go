@@ -215,7 +215,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 				Opcode: im.OpcodeInvokeRequest, ExchangeID: datatype.ExchangeID(exchange), Initiator: true, NeedsAck: true,
 			}, payload), peerAddr)
 		}
-		ccPath := im.ConcreteCommandPath{Endpoint: 0, Cluster: generalCommissioningClusterID, Command: 0x04, HasEndpoint: true}
+		ccPath := im.ConcreteCommandPath{Endpoint: 0, Cluster: generalCommissioningClusterID, Command: 0x04}
 
 		// The commissioner's CommissioningComplete over PASE is refused and
 		// answered on the PASE session (the bridge learns its route), which

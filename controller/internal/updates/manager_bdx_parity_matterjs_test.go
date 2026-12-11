@@ -61,7 +61,7 @@ func (f *fakeTransfer) add(v uint64) {
 
 // withTransfer makes f the running transfer of testPeer.
 func (r *managerRig) withTransfer(f *fakeTransfer) {
-	r.m.bdxSession = func(p exchange.PeerAddress) bdxTransfer {
+	r.m.seams().bdxSession = func(p exchange.PeerAddress) bdxTransfer {
 		if p == testPeer {
 			return f
 		}

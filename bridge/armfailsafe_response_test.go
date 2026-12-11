@@ -11,8 +11,6 @@ import (
 	"testing"
 
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
-
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -46,19 +44,19 @@ func TestArmFailSafe_ResponseRoundtrip(t *testing.T) {
 		{
 			name:       "ArmFailSafe request=0x00 → response=0x01",
 			requestCmd: 0x00,
-			response:   mattercore.ArmFailSafeResponse{ErrorCode: gencommdef.CommissioningErrorOk},
+			response:   gencommdef.ArmFailSafeResponse{ErrorCode: gencommdef.CommissioningErrorOk},
 			wantCmdID:  0x01,
 		},
 		{
 			name:       "SetRegulatoryConfig request=0x02 → response=0x03",
 			requestCmd: 0x02,
-			response:   mattercore.SetRegulatoryConfigResponse{ErrorCode: gencommdef.CommissioningErrorOk},
+			response:   gencommdef.SetRegulatoryConfigResponse{ErrorCode: gencommdef.CommissioningErrorOk},
 			wantCmdID:  0x03,
 		},
 		{
 			name:       "CommissioningComplete request=0x04 → response=0x05",
 			requestCmd: 0x04,
-			response:   mattercore.CommissioningCompleteResponse{ErrorCode: gencommdef.CommissioningErrorOk},
+			response:   gencommdef.CommissioningCompleteResponse{ErrorCode: gencommdef.CommissioningErrorOk},
 			wantCmdID:  0x05,
 		},
 	}
@@ -71,12 +69,9 @@ func TestArmFailSafe_ResponseRoundtrip(t *testing.T) {
 			// the request command ID verbatim (the unfixed behaviour).
 			ent := im.InvokeResponseEntry{
 				Path: im.ConcreteCommandPath{
-					Cluster:     0x0030,
-					HasCluster:  true,
-					Command:     datatype.CommandID(tc.requestCmd), // ← bug: request ID
-					HasCommand:  true,
-					Endpoint:    0,
-					HasEndpoint: true,
+					Cluster:  0x0030,
+					Command:  datatype.CommandID(tc.requestCmd), // ← bug: request ID
+					Endpoint: 0,
 				},
 				Response:    tc.response,
 				HasResponse: true,
@@ -107,10 +102,8 @@ func TestRewriteInvokeResponseCommand_StatusEntryUnchanged(t *testing.T) {
 
 	ent := im.InvokeResponseEntry{
 		Path: im.ConcreteCommandPath{
-			Cluster:    0x0030,
-			HasCluster: true,
-			Command:    requestCmdID,
-			HasCommand: true,
+			Cluster: 0x0030,
+			Command: requestCmdID,
 		},
 		IsStatus: true,
 		Status:   im.StatusIB{Status: im.StatusUnsupportedCommand},
@@ -134,10 +127,8 @@ func TestRewriteInvokeResponseCommand_NilResponseUnchanged(t *testing.T) {
 
 	ent := im.InvokeResponseEntry{
 		Path: im.ConcreteCommandPath{
-			Cluster:    0x0030,
-			HasCluster: true,
-			Command:    requestCmdID,
-			HasCommand: true,
+			Cluster: 0x0030,
+			Command: requestCmdID,
 		},
 		Response:    nil,
 		HasResponse: false,

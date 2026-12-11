@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/client/interaction"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/im"
@@ -23,12 +25,12 @@ func TestInvokeBatchSplitsRefLessParity(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)
 	c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
-	on := im.ConcreteCommandPath{Endpoint: 1, Cluster: 0x0006, Command: 1, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	on := im.ConcreteCommandPath{Endpoint: 1, Cluster: 0x0006, Command: 1}
 	off := on
 	off.Command = 0
 	done := make(chan batchResult, 1)
 	go func() {
-		res, err := c.InvokeBatch(context.Background(), []interaction.CommandRequest{{Path: on}, {Path: off}}, 1, interaction.InvokeOptions{})
+		res, err := c.InvokeBatch(context.Background(), []interaction.CommandRequest{{Endpoint: 1, Request: onoffdef.OnRequest{}}, {Endpoint: 1, Request: onoffdef.OffRequest{}}}, 1, interaction.InvokeOptions{})
 		done <- batchResult{res, err}
 	}()
 	for range 2 {
@@ -39,11 +41,11 @@ func TestInvokeBatchSplitsRefLessParity(t *testing.T) {
 		}
 		p := parsed.Invokes[0].Path
 		status := im.StatusSuccess
-		if p.Command == 0 {
+		if p.CommandID() == 0 {
 			status = im.StatusBusy
 		}
 		s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeInvokeResponse, invokeResponse(t, false,
-			im.InvokeResponseEntry{Path: p, IsStatus: true, Status: im.StatusIB{Status: status}}))
+			im.InvokeResponseEntry{Path: p.(im.ConcreteCommandPath), IsStatus: true, Status: im.StatusIB{Status: status}}))
 	}
 	r := await(t, done)
 	if r.err != nil || len(r.res) != 2 || r.res[0].Status != im.StatusSuccess || r.res[1].Status != im.StatusBusy {
@@ -51,7 +53,7 @@ func TestInvokeBatchSplitsRefLessParity(t *testing.T) {
 	}
 
 	go func() {
-		res, err := c.InvokeBatch(context.Background(), []interaction.CommandRequest{{Path: on}, {Path: off}}, 10, interaction.InvokeOptions{})
+		res, err := c.InvokeBatch(context.Background(), []interaction.CommandRequest{{Endpoint: 1, Request: onoffdef.OnRequest{}}, {Endpoint: 1, Request: onoffdef.OffRequest{}}}, 10, interaction.InvokeOptions{})
 		done <- batchResult{res, err}
 	}()
 	req := s.next(t)

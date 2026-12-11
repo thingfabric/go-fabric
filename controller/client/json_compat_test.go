@@ -257,7 +257,7 @@ func TestJSONOnASite(t *testing.T) {
 	}
 	var rep *client.Report
 	if err := site.Run(ctx, func(ctx context.Context) error {
-		if _, err := n.Invoke(ctx, client.CommandAt(ep, onoffdef.ClusterID, onoffdef.CmdOn), on, client.InvokeOptions{}); err != nil {
+		if _, err := n.Invoke(ctx, ep, client.CustomRequest{Cluster: onoffdef.ClusterID, Command: onoffdef.CmdOn, Fields: on}, client.InvokeOptions{}); err != nil {
 			return err
 		}
 		st, err := n.Write(ctx, []client.WriteRequest{{Path: client.AttributeAt(ep, onoffdef.ClusterID, onoffdef.AttrOnTime), Value: onTime}}, client.WriteOptions{})

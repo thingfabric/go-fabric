@@ -32,11 +32,10 @@ func (noResponseInvoker) Invoke(_ context.Context, subject contract.Subject, p i
 // endpoints 0 and 1 and answers each with im.NoResponse.
 type wildcardNoResponseInvoker struct{ noResponseInvoker }
 
-func (wildcardNoResponseInvoker) InvokeAuthorized(_ context.Context, subject contract.Subject, p im.ConcreteCommandPath, _ any, _ im.CommandAuthorizer) []im.InvokeResult {
+func (wildcardNoResponseInvoker) InvokeAuthorized(_ context.Context, subject contract.Subject, p im.WildcardCommandPath, _ any, _ im.CommandAuthorizer) []im.InvokeResult {
 	out := make([]im.InvokeResult, 0, 2)
 	for _, ep := range []uint16{0, 1} {
-		q := p
-		q.Endpoint, q.HasEndpoint = datatype.EndpointNumber(ep), true
+		q := p.At(datatype.EndpointNumber(ep))
 		out = append(out, im.InvokeResult{Path: q, Status: im.StatusSuccess, Response: im.NoResponse{}})
 	}
 	return out
@@ -59,9 +58,11 @@ func TestInvokeAnsweredWithNothingSendsNoResponse(t *testing.T) {
 			inBubble(t, func(t *testing.T) {
 				b, nw := newStartedBridgeNet(t)
 				peerConn, peerAddr := newSubscribeTestPeer(t, nw)
-				req := im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: im.ConcreteCommandPath{
-					Endpoint: 0, Cluster: 0x0031, Command: 0x06, HasEndpoint: !tc.wildcard, HasCluster: true, HasCommand: true,
-				}}}}
+				var path im.CommandPath = im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0031, Command: 0x06}
+				if tc.wildcard {
+					path = im.WildcardCommandPath{Cluster: 0x0031, Command: 0x06}
+				}
+				req := im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: path}}}
 				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeInvokeRequest, ExchangeID: 0x31, Initiator: true}
 				attachPASETestPeer(t, b)
 				if err := b.dispatchInvokeRequest(context.Background(), peerAddr, &message.Header{SessionID: paseTestSessionID, MessageCounter: 7, HasSourceNodeID: true, SourceNodeID: 0x1234}, proto, wildcardNoResponseInvoker{}, req); err != nil {

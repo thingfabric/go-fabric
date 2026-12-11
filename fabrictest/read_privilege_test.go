@@ -87,7 +87,7 @@ func TestViewSubjectReadsNoAttributeAboveItsReadPrivilege(t *testing.T) {
 	// The administrator registers a Check-In client, so RegisteredClients
 	// holds an entry of the fabric.
 	reg := icd.RegisterClientRequest{CheckInNodeId: 0xC0FFEE, MonitoredSubject: 0xC0FFEE, Key: bytes.Repeat([]byte{7}, 16)}
-	if _, err := fabrictest.Invoke(ctx, p, im.ConcreteCommandPath{Endpoint: 0, Cluster: icd.ClusterID, Command: icd.CmdRegisterClient}, reg); err != nil {
+	if _, err := fabrictest.Invoke(ctx, p, 0, reg); err != nil {
 		t.Fatalf("RegisterClient: %v", err)
 	}
 	if err := p.Grant(ctx, datatype.PrivilegeView); err != nil {

@@ -86,7 +86,7 @@ func TestPin_AddNOC_LengthCap(t *testing.T) {
 			if !ok {
 				t.Fatalf("AddNOC response type = %T, want core.NOCResponse", resp)
 			}
-			if nocResp.StatusCode != core.NOCStatusInvalidNOC || nocResp.DebugText != "no trusted root" {
+			if nocResp.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNoc || nocResp.DebugText != "no trusted root" {
 				t.Errorf("AddNOC at the cap = %d %q, want InvalidNOC \"no trusted root\"", nocResp.StatusCode, nocResp.DebugText)
 			}
 		})

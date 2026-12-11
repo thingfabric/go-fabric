@@ -11,8 +11,8 @@ import "testing"
 func TestValidateInvokeBatchWithin(t *testing.T) {
 	t.Parallel()
 	batch := InvokeRequest{Invokes: []CommandInvocation{
-		{Path: ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: 0, HasEndpoint: true, HasCluster: true, HasCommand: true}, CommandRef: 1, HasCommandRef: true},
-		{Path: ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: 1, HasEndpoint: true, HasCluster: true, HasCommand: true}, CommandRef: 2, HasCommandRef: true},
+		{Path: ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: 0}, CommandRef: 1, HasCommandRef: true},
+		{Path: ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: 1}, CommandRef: 2, HasCommandRef: true},
 	}}
 	for _, tc := range []struct {
 		maxPaths int

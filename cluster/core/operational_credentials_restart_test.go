@@ -512,7 +512,7 @@ func TestOpcreds_LegacyMarkerRolledBackAtStart(t *testing.T) {
 			}
 			fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fab.FabricIndex, FabricFiltered: true})
 			nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID+7)
-			if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
+			if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 				t.Fatalf("UpdateNOC: %+v, %v", resp, err)
 			}
 			commitForTest(t, oc) // the upgrade marked the row committed

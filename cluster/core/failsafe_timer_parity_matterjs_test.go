@@ -59,7 +59,7 @@ func (f *failsafeTimerFixture) arm(ctx context.Context, t *testing.T, seconds ui
 	if err != nil {
 		t.Fatalf("ArmFailSafe(%d): %v", seconds, err)
 	}
-	if code := resp.(core.ArmFailSafeResponse).ErrorCode; code != gencommdef.CommissioningErrorOk {
+	if code := resp.(gencommdef.ArmFailSafeResponse).ErrorCode; code != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ArmFailSafe(%d) ErrorCode = %d, want OK", seconds, code)
 	}
 	for range 1000 {
@@ -105,7 +105,7 @@ func TestFailsafeTimerVerifyExpiryHandling(t *testing.T) {
 		if err != nil {
 			t.Fatalf("ArmFailSafe(0): %v", err)
 		}
-		if code := resp.(core.ArmFailSafeResponse).ErrorCode; code != gencommdef.CommissioningErrorOk {
+		if code := resp.(gencommdef.ArmFailSafeResponse).ErrorCode; code != gencommdef.CommissioningErrorOk {
 			t.Fatalf("ArmFailSafe(0) ErrorCode = %d, want OK", code)
 		}
 		// Directly: the callback ran before the invoke returned.
@@ -150,7 +150,7 @@ func TestFailsafeTimerVerifyExpiryHandling(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CommissioningComplete: %v", err)
 		}
-		if code := resp.(core.CommissioningCompleteResponse).ErrorCode; code != gencommdef.CommissioningErrorOk {
+		if code := resp.(gencommdef.CommissioningCompleteResponse).ErrorCode; code != gencommdef.CommissioningErrorOk {
 			t.Fatalf("CommissioningComplete ErrorCode = %d, want OK", code)
 		}
 		f.wantNotExpired(t)

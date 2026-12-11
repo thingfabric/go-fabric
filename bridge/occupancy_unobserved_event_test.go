@@ -5,6 +5,8 @@ package bridge
 
 import (
 	"context"
+	"fmt"
+	"slices"
 	"sync"
 	"testing"
 
@@ -23,6 +25,9 @@ type observedOccupancy struct {
 	cbs      []func()
 	value    bool
 	observed bool
+	// reverse tells the subscribers in the reverse order of their
+	// subscriptions: the server's own subscription before the bridge's.
+	reverse bool
 }
 
 func (*observedOccupancy) MatterMeasurementClass() contract.MeasurementClass {
@@ -46,24 +51,38 @@ func (s *observedOccupancy) set(value, observed bool) {
 	s.mu.Lock()
 	s.value, s.observed = value, observed
 	cbs := append([]func(){}, s.cbs...)
+	if s.reverse {
+		slices.Reverse(cbs)
+	}
 	s.mu.Unlock()
 	for _, cb := range cbs {
 		cb()
 	}
 }
 
-// TestOccupancyChangedEventFollowsObservedReadings: OccupancyChanged
-// follows the readings the source takes. A source that loses its
-// observation reads 0 on the wire but emits no event and is not
-// remembered, so an observation that differs from the last one taken —
-// the first one included — emits the event. matter.js emits on
-// occupancy$Changed, a change of a value the application set
-// (packages/node/src/behaviors/occupancy-sensing/OccupancySensingServer.ts:66-69,
-// :88-90 at db021da0); an unobserved source sets none.
-func TestOccupancyChangedEventFollowsObservedReadings(t *testing.T) {
+// TestOccupancyChangedEventFollowsTheAttribute: OccupancyChanged follows
+// Occupancy, the attribute the materialised server holds, and nothing
+// else (review #99). A reading equal to Occupancy — the first observed
+// unoccupied included — emits nothing; a source that loses its
+// observation reads unoccupied, which changes Occupancy from occupied and
+// emits OccupancyChanged like any other change. matter.js emits on
+// occupancy$Changed
+// (packages/node/src/behaviors/occupancy-sensing/OccupancySensingServer.ts:67-69,
+// :88-90 at db91886c).
+func TestOccupancyChangedEventFollowsTheAttribute(t *testing.T) {
 	t.Parallel()
+	for _, reverse := range []bool{false, true} {
+		t.Run(fmt.Sprintf("reverse=%v", reverse), func(t *testing.T) {
+			t.Parallel()
+			followOccupancyAttribute(t, reverse)
+		})
+	}
+}
+
+func followOccupancyAttribute(t *testing.T, reverse bool) {
+	t.Helper()
 	inBubble(t, func(t *testing.T) {
-		src := &observedOccupancy{}
+		src := &observedOccupancy{reverse: reverse}
 		asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 		if err != nil {
 			t.Fatal(err)
@@ -81,22 +100,36 @@ func TestOccupancyChangedEventFollowsObservedReadings(t *testing.T) {
 			ep = e.ID
 		}
 		count := func() int { return len(b.EventLog().Query(ep, 0x0406, 0x00, 0)) }
+		version := func() datatype.DataVersion { return b.Topology().FindByID(ep).ClusterDataVersion(0x0406) }
+		last := 0
 		for i, step := range []struct {
 			what            string
 			value, observed bool
 			want            int
 		}{
-			{"the first observed reading, unoccupied", false, true, 1},
-			{"occupied", true, true, 2},
+			{"the first observed reading, unoccupied", false, true, 0},
+			{"occupied", true, true, 1},
 			{"the reading lost", false, false, 2},
-			{"unoccupied observed again", false, true, 3},
-			{"the reading lost again", true, false, 3},
-			{"unoccupied, as last observed", false, true, 3},
+			{"unoccupied observed again", false, true, 2},
+			{"the reading lost again", true, false, 2},
+			{"occupied observed", true, true, 3},
 		} {
+			before := version()
 			src.set(step.value, step.observed)
 			if n := count(); n != step.want {
 				t.Fatalf("step %d, %s: %d OccupancyChanged events, want %d", i, step.what, n, step.want)
 			}
+			// One change of the attribute, one DataVersion advance: the
+			// source's notification and the server's own change report
+			// are settled against each other.
+			want := datatype.DataVersion(0)
+			if step.want != last {
+				want = 1
+			}
+			if advanced := version() - before; advanced != want {
+				t.Fatalf("step %d, %s: DataVersion advanced by %d, want %d", i, step.what, advanced, want)
+			}
+			last = step.want
 		}
 	})
 }

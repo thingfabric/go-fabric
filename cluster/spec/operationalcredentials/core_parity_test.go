@@ -28,23 +28,4 @@ func TestCoreServerMatchesDefinition(t *testing.T) {
 		t.Fatal(err)
 	}
 	spectest.CheckHandWrittenServer(t, srv, operationalcredentials.Definition)
-	for _, c := range []struct {
-		name      string
-		got, want uint8
-	}{
-		{"Ok", core.NOCStatusOK, uint8(operationalcredentials.NodeOperationalCertStatusOk)},
-		{"InvalidPublicKey", core.NOCStatusInvalidPublicKey, uint8(operationalcredentials.NodeOperationalCertStatusInvalidPublicKey)},
-		{"InvalidNodeOpId", core.NOCStatusInvalidNodeOpID, uint8(operationalcredentials.NodeOperationalCertStatusInvalidNodeOpId)},
-		{"InvalidNoc", core.NOCStatusInvalidNOC, uint8(operationalcredentials.NodeOperationalCertStatusInvalidNoc)},
-		{"MissingCsr", core.NOCStatusMissingCsr, uint8(operationalcredentials.NodeOperationalCertStatusMissingCsr)},
-		{"TableFull", core.NOCStatusTableFull, uint8(operationalcredentials.NodeOperationalCertStatusTableFull)},
-		{"InvalidAdminSubject", core.NOCStatusInvalidAdminSubject, uint8(operationalcredentials.NodeOperationalCertStatusInvalidAdminSubject)},
-		{"FabricConflict", core.NOCStatusFabricConflict, uint8(operationalcredentials.NodeOperationalCertStatusFabricConflict)},
-		{"LabelConflict", core.NOCStatusLabelConflict, uint8(operationalcredentials.NodeOperationalCertStatusLabelConflict)},
-		{"InvalidFabricIndex", core.NOCStatusInvalidFabricIndex, uint8(operationalcredentials.NodeOperationalCertStatusInvalidFabricIndex)},
-	} {
-		if c.got != c.want {
-			t.Errorf("NodeOperationalCertStatus %s: server %d, definition %d", c.name, c.got, c.want)
-		}
-	}
 }

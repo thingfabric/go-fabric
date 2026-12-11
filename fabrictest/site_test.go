@@ -128,16 +128,16 @@ func TestCommissionedPair(t *testing.T) {
 		t.Fatalf("unknown attribute read: %v", err)
 	}
 	toggle := im.ConcreteCommandPath{Endpoint: ep, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdToggle}
-	if res, err := fabrictest.Invoke(ctx, p, toggle, nil); err != nil || res.Status != im.StatusSuccess {
+	if res, err := fabrictest.Invoke(ctx, p, toggle.Endpoint, spec.CustomRequest{Cluster: toggle.Cluster, Command: toggle.Command}); err != nil || res.Status != im.StatusSuccess {
 		t.Fatalf("Toggle: %+v, %v", res, err)
 	}
-	if res, err := fabrictest.InvokeTimed(ctx, p, toggle, nil); err != nil || res.Status != im.StatusSuccess {
+	if res, err := fabrictest.InvokeTimed(ctx, p, toggle.Endpoint, spec.CustomRequest{Cluster: toggle.Cluster, Command: toggle.Command}); err != nil || res.Status != im.StatusSuccess {
 		t.Fatalf("timed Toggle: %+v, %v", res, err)
 	}
 	if d, err := fabrictest.Read(ctx, p, onOffPath(ep)); err != nil || d.Value.El.Bool {
 		t.Fatalf("OnOff after two toggles: %+v, %v", d, err)
 	}
-	if _, err := fabrictest.Invoke(ctx, p, im.ConcreteCommandPath{Endpoint: ep, Cluster: onoffdef.ClusterID, Command: 0x77}, nil); !errors.As(err, &se) {
+	if _, err := fabrictest.Invoke(ctx, p, ep, spec.CustomRequest{Cluster: onoffdef.ClusterID, Command: 0x77}); !errors.As(err, &se) {
 		t.Fatalf("unknown command: %v", err)
 	}
 	if ix, err := fabrictestseam.PairOf(p).Connect(ctx); err != nil || ix != fabrictestseam.PairOf(p).Interaction() {

@@ -82,7 +82,7 @@ func (r failSafeRig) armAndAddNOC(ctx context.Context, t *testing.T) datatype.Fa
 	if err != nil {
 		t.Fatalf("ArmFailSafe: %v", err)
 	}
-	if code := resp.(core.ArmFailSafeResponse).ErrorCode; code != gencommdef.CommissioningErrorOk {
+	if code := resp.(gencommdef.ArmFailSafeResponse).ErrorCode; code != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ArmFailSafe ErrorCode = %d", code)
 	}
 	_, _, idx := commissionTestFabric(ctx, t, r.oc)
@@ -97,7 +97,7 @@ func (r failSafeRig) commissioningComplete(ctx context.Context, t *testing.T, id
 	if err != nil {
 		return false
 	}
-	return resp.(core.CommissioningCompleteResponse).ErrorCode == gencommdef.CommissioningErrorOk
+	return resp.(gencommdef.CommissioningCompleteResponse).ErrorCode == gencommdef.CommissioningErrorOk
 }
 
 // TestGencomm_CommissioningCompleteCommitsThePendingNOCOrFails pins core2
@@ -234,13 +234,13 @@ func TestGencomm_AGroupSubjectHoldsNoFailSafe(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	st := newRowStore(memstore.New())
 	r := newRowRig(t, st, nil)
-	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
+	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(gencommdef.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ArmFailSafe: %+v, %v", resp, err)
 	}
 	_, _, idx := commissionTestFabric(ctx, t, r.oc)
 	group := contract.Subject{AuthMode: datatype.AuthModeGroup, Fabric: idx}
 	resp, err := r.gc.MatterInvoke(contract.WithSubject(ctx, group), 0x04, nil)
-	if err != nil || resp.(core.CommissioningCompleteResponse).ErrorCode != gencommdef.CommissioningErrorInvalidAuthentication {
+	if err != nil || resp.(gencommdef.CommissioningCompleteResponse).ErrorCode != gencommdef.CommissioningErrorInvalidAuthentication {
 		t.Fatalf("CommissioningComplete from a group = %+v, %v; want InvalidAuthentication", resp, err)
 	}
 	if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 1 || fabrics[0].Pending == mstore.FabricCommitted {

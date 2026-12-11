@@ -37,7 +37,7 @@ func readFields(t *testing.T, cluster datatype.ClusterID, command datatype.Comma
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := commandFieldsReader(im.ConcreteCommandPath{Cluster: cluster, Command: command}, dec, opener)
+	got, err := commandFieldsReader(im.WildcardCommandPath{Cluster: cluster, Command: command}, dec, opener)
 	if err != nil {
 		t.Fatalf("cluster 0x%04X command 0x%02X: %v", cluster, command, err)
 	}
@@ -94,7 +94,7 @@ func TestCommandFieldsReader_DefinitionFirst(t *testing.T) {
 	raw, _ := enc.Bytes()
 	dec := tlv.NewDecoder(raw)
 	opener, _ := dec.Next()
-	got, err := commandFieldsReader(im.ConcreteCommandPath{Cluster: 0x0030, Command: 0x00}, dec, opener)
+	got, err := commandFieldsReader(im.WildcardCommandPath{Cluster: 0x0030, Command: 0x00}, dec, opener)
 	if _, ok := got.(gencommdef.ArmFailSafeRequest); err != nil || !ok {
 		t.Errorf("ArmFailSafe: %T, %v; want the cluster/core request of the hand-written reader", got, err)
 	}

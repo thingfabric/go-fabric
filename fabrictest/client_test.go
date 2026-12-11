@@ -18,7 +18,6 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -66,7 +65,7 @@ func TestDeviceClientStackOnTheSite(t *testing.T) {
 	}
 	ia := interaction.ForPeer(p, interaction.Config{Clock: site.Clock()})
 	err = site.Run(ctx, func(ctx context.Context) error {
-		_, err := ia.Invoke(ctx, im.ConcreteCommandPath{Endpoint: ep, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdToggle}, nil, interaction.InvokeOptions{})
+		_, err := ia.Invoke(ctx, ep, onoffdef.ToggleRequest{}, interaction.InvokeOptions{})
 		return err
 	})
 	if err != nil {

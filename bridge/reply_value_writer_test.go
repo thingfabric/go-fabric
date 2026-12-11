@@ -14,6 +14,8 @@ import (
 	"errors"
 	"testing"
 
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 
@@ -28,6 +30,8 @@ import (
 	mattermeasure "thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -193,7 +197,7 @@ func TestDefaultAttributeValueWriter_NetworkInterfaceStruct_NullableNil(t *testi
 			HardwareAddress: []byte{0x00, 0x1A, 0x2B, 0x3C, 0x4D, 0x5E},
 			IPv4Addresses:   [][]byte{{192, 168, 1, 1}},
 			IPv6Addresses:   [][]byte{{0xFE, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}},
-			InterfaceType:   mattercore.InterfaceTypeEthernet,
+			InterfaceType:   gendiagdef.InterfaceTypeEthernet,
 		},
 	}
 	verifyNonEmpty(t, "[]NetworkInterfaceStruct (nullable nil)", callAttributeWriter(im.AttributeValue{Value: v}))
@@ -211,7 +215,7 @@ func TestDefaultAttributeValueWriter_NetworkInterfaceStruct_NullableSet(t *testi
 			OffPremiseServicesReachableIPv4: &trueBool,
 			OffPremiseServicesReachableIPv6: &falseBool,
 			HardwareAddress:                 []byte{0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF},
-			InterfaceType:                   mattercore.InterfaceTypeWiFi,
+			InterfaceType:                   gendiagdef.InterfaceTypeWiFi,
 		},
 	}
 	verifyNonEmpty(t, "[]NetworkInterfaceStruct (nullable set)", callAttributeWriter(im.AttributeValue{Value: v}))
@@ -419,7 +423,7 @@ func TestDefaultAttributeValueWriter_LeaveEvent(t *testing.T) {
 
 func TestDefaultAttributeValueWriter_BootReasonEvent(t *testing.T) {
 	t.Parallel()
-	verifyNonEmpty(t, "BootReasonEvent", callAttributeWriter(im.AttributeValue{Value: mattercore.BootReasonEvent{BootReason: 2}}))
+	verifyNonEmpty(t, "BootReasonEvent", callAttributeWriter(im.AttributeValue{Value: gendiagdef.BootReasonEvent{BootReason: gendiagdef.BootReasonBrownOutReset}}))
 }
 
 func TestDefaultAttributeValueWriter_ReachableChangedEvent(t *testing.T) {
@@ -434,7 +438,7 @@ func TestDefaultAttributeValueWriter_AccessControlEntryChangedEvent_NilLatestVal
 	v := mattercore.AccessControlEntryChangedEvent{
 		AdminNodeID:     &nodeID,
 		AdminPasscodeID: &passcodeID,
-		ChangeType:      mattercore.AccessControlChangeTypeAdded,
+		ChangeType:      acldef.ChangeTypeAdded,
 		LatestValue:     nil,
 		FabricIndex:     1,
 	}
@@ -447,7 +451,7 @@ func TestDefaultAttributeValueWriter_AccessControlEntryChangedEvent_WithLatestVa
 	v := mattercore.AccessControlEntryChangedEvent{
 		AdminNodeID:     nil,
 		AdminPasscodeID: nil,
-		ChangeType:      mattercore.AccessControlChangeTypeChanged,
+		ChangeType:      acldef.ChangeTypeChanged,
 		LatestValue:     lv,
 		FabricIndex:     1,
 	}
@@ -464,7 +468,7 @@ func TestDefaultAttributeValueWriter_AccessControlEntryChangedEvent_WithTargets(
 		{Cluster: spec.NullOf[datatype.ClusterID](), Endpoint: spec.NullOf[datatype.EndpointNumber](), DeviceType: spec.NullOf[datatype.DeviceTypeID]()},
 	}), FabricIndex: 2}
 	v := mattercore.AccessControlEntryChangedEvent{
-		ChangeType:  mattercore.AccessControlChangeTypeRemoved,
+		ChangeType:  acldef.ChangeTypeRemoved,
 		LatestValue: lv,
 		FabricIndex: 2,
 	}
@@ -486,7 +490,7 @@ func TestDefaultAttributeValueWriter_AccessControlExtensionChangedEvent_NilLates
 	v := mattercore.AccessControlExtensionChangedEvent{
 		AdminNodeID:     &nodeID,
 		AdminPasscodeID: &passcodeID,
-		ChangeType:      mattercore.AccessControlChangeTypeAdded,
+		ChangeType:      acldef.ChangeTypeAdded,
 		LatestValue:     nil,
 		FabricIndex:     1,
 	}
@@ -510,7 +514,7 @@ func TestDefaultAttributeValueWriter_AccessControlExtensionChangedEvent_WithLate
 		FabricIndex: 1,
 	}
 	v := mattercore.AccessControlExtensionChangedEvent{
-		ChangeType:  mattercore.AccessControlChangeTypeChanged,
+		ChangeType:  acldef.ChangeTypeChanged,
 		LatestValue: lv,
 		FabricIndex: 1,
 	}
@@ -530,22 +534,22 @@ func callCommandWriter(v any) *tlv.Encoder {
 
 func TestDefaultCommandFieldsWriter_ArmFailSafeResponse(t *testing.T) {
 	t.Parallel()
-	verifyNonEmpty(t, "ArmFailSafeResponse", callCommandWriter(mattercore.ArmFailSafeResponse{ErrorCode: 0, DebugText: "ok"}))
+	verifyNonEmpty(t, "ArmFailSafeResponse", callCommandWriter(gencommdef.ArmFailSafeResponse{ErrorCode: 0, DebugText: "ok"}))
 }
 
 func TestDefaultCommandFieldsWriter_SetRegulatoryConfigResponse(t *testing.T) {
 	t.Parallel()
-	verifyNonEmpty(t, "SetRegulatoryConfigResponse", callCommandWriter(mattercore.SetRegulatoryConfigResponse{ErrorCode: 1}))
+	verifyNonEmpty(t, "SetRegulatoryConfigResponse", callCommandWriter(gencommdef.SetRegulatoryConfigResponse{ErrorCode: 1}))
 }
 
 func TestDefaultCommandFieldsWriter_CommissioningCompleteResponse(t *testing.T) {
 	t.Parallel()
-	verifyNonEmpty(t, "CommissioningCompleteResponse", callCommandWriter(mattercore.CommissioningCompleteResponse{}))
+	verifyNonEmpty(t, "CommissioningCompleteResponse", callCommandWriter(gencommdef.CommissioningCompleteResponse{}))
 }
 
 func TestDefaultCommandFieldsWriter_AttestationResponse(t *testing.T) {
 	t.Parallel()
-	v := mattercore.AttestationResponse{
+	v := opcredsdef.AttestationResponse{
 		AttestationElements:  []byte{0xAA},
 		AttestationSignature: []byte{0xBB},
 	}
@@ -559,8 +563,8 @@ func TestDefaultCommandFieldsWriter_CertificateChainResponse(t *testing.T) {
 
 func TestDefaultCommandFieldsWriter_CSRResponse(t *testing.T) {
 	t.Parallel()
-	v := mattercore.CSRResponse{
-		NOCSRElements:        []byte{0xDD},
+	v := opcredsdef.CsrResponse{
+		NocsrElements:        []byte{0xDD},
 		AttestationSignature: []byte{0xEE},
 	}
 	verifyNonEmpty(t, "CSRResponse", callCommandWriter(v))

@@ -53,7 +53,7 @@ func TestSetTargetsEleventhTargetIsServerJudged(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			fields, ok, err := decodeByDefinition(im.ConcreteCommandPath{Cluster: evse.ClusterID, Command: evse.CmdSetTargets}, dec, el)
+			fields, ok, err := decodeByDefinition(im.WildcardCommandPath{Cluster: evse.ClusterID, Command: evse.CmdSetTargets}, dec, el)
 			if !ok || err != nil {
 				t.Fatalf("decodeByDefinition: ok %t, %v; want the request decoded for the server", ok, err)
 			}

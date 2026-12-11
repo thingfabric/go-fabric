@@ -59,7 +59,7 @@ func TestZeroSubjectIsRefusedByTheDispatcher(t *testing.T) {
 			if res := d.Invoke(ctx, zero, cmd, nil); res.Status != im.StatusUnsupportedAccess {
 				t.Errorf("Invoke = %+v, want UnsupportedAccess", res)
 			}
-			wildcard := im.ConcreteCommandPath{Cluster: 0x0006, Command: 0x02, HasCluster: true, HasCommand: true}
+			wildcard := im.WildcardCommandPath{Cluster: 0x0006, Command: 0x02}
 			for _, res := range d.InvokeAuthorized(ctx, zero, wildcard, nil, nil) {
 				if res.Status != im.StatusUnsupportedAccess {
 					t.Errorf("InvokeAuthorized = %+v, want UnsupportedAccess or nothing", res)

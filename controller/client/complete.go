@@ -135,7 +135,7 @@ func (r *Registry) complete(ctx context.Context, n *Node, addr PeerAddress, o Co
 	if err := n.Start(ctx); err != nil {
 		return nil, err
 	}
-	res, err := n.Invoke(ctx, CommandAt(0, gencomm.ClusterID, gencomm.CmdCommissioningComplete), gencomm.CommissioningCompleteRequest{},
+	res, err := n.Invoke(ctx, 0, gencomm.CommissioningCompleteRequest{},
 		InvokeOptions{ExtendedFailSafeTimeout: true})
 	if err != nil {
 		if se, ok := asStatusError(err); ok {

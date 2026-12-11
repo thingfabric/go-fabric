@@ -107,36 +107,37 @@ func readFeatureMap(t *testing.T, b *Bridge, ep datatype.EndpointNumber) (uint32
 // TestPathValuesReportOnlyMovedAttributes pins the change filter behind a
 // source's notification: matter.js Datasource broadcasts only the
 // properties whose value changed, so an unchanged attribute is not
-// reported again (TC-FAN-3.2 counts the FanMode reports).
+// reported again (TC-FAN-3.2 counts the FanMode reports). The source is a
+// temperature reading, whose server reads it on every read.
 func TestPathValuesReportOnlyMovedAttributes(t *testing.T) {
 	t.Parallel()
-	src := &fakeContact{}
+	src := &fakeTempSource{value: 20}
 	asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	topo, err := asm.Assemble(context.Background(), []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-		StableKey: endpoint.StringKey("contact"), DeviceType: 0x0015,
-		FriendlyName: "Contact", Measurement: src,
+		StableKey: endpoint.StringKey("temp"), DeviceType: 0x0302,
+		FriendlyName: "Temperature", Measurement: src,
 	}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	ep := topo.Bridged()[0]
-	state := im.ConcreteAttributePath{Endpoint: ep.ID, Cluster: 0x0045, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	missing := im.ConcreteAttributePath{Endpoint: ep.ID, Cluster: 0x0045, Attribute: 0x7777, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	v := newPathValues(ep, []im.ConcreteAttributePath{state, missing})
+	measured := im.ConcreteAttributePath{Endpoint: ep.ID, Cluster: 0x0402, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+	missing := im.ConcreteAttributePath{Endpoint: ep.ID, Cluster: 0x0402, Attribute: 0x7777, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+	v := newPathValues(ep, []im.ConcreteAttributePath{measured, missing})
 	if got := v.changed(); len(got) != 1 || got[0] != missing {
 		t.Fatalf("nothing moved: %v, want only the unreadable path", got)
 	}
 	src.mu.Lock()
-	src.value = true
+	src.value = 21
 	src.mu.Unlock()
-	if got := v.changed(); len(got) != 2 || got[0] != state {
-		t.Fatalf("StateValue moved: %v, want it reported", got)
+	if got := v.changed(); len(got) != 2 || got[0] != measured {
+		t.Fatalf("MeasuredValue moved: %v, want it reported", got)
 	}
 	if got := v.changed(); len(got) != 1 {
-		t.Fatalf("after the report: %v, want StateValue quiet again", got)
+		t.Fatalf("after the report: %v, want MeasuredValue quiet again", got)
 	}
 }
 
@@ -150,7 +151,7 @@ func (*fakeOccupancy) MatterMeasurementClass() contract.MeasurementClass {
 
 // TestOccupancyChangedEvent ports matter.js
 // packages/node/test/behaviors/occupancy-sensing/OccupancySensingServerTest.ts:33-54
-// at db91886c on the measurement-projected server: with the OccupancyEvent
+// at db91886c on the server the measurement class materialises: with the OccupancyEvent
 // feature an Occupancy change emits OccupancyChanged (event 0x00) carrying
 // the new bitmap; a notification that does not change it emits nothing;
 // a selection without the feature emits nothing.

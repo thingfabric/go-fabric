@@ -838,6 +838,11 @@ func (v LockDoorRequest) Clone() LockDoorRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (LockDoorRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdLockDoor
+}
+
 // UnlockDoorRequest is the UnlockDoor command payload.
 type UnlockDoorRequest struct {
 	PinCode *[]byte // 0: octstr, [COTA & PIN]
@@ -879,6 +884,11 @@ func (v UnlockDoorRequest) Clone() UnlockDoorRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (UnlockDoorRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdUnlockDoor
+}
+
 // ToggleRequest is the Toggle command payload.
 type ToggleRequest struct{}
 
@@ -890,6 +900,11 @@ func (v ToggleRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 // DecodeTLV decodes the structure n into v.
 func (v *ToggleRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "Toggle") }
+
+// RequestCommand implements spec.RequestPayload.
+func (ToggleRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdToggle
+}
 
 // UnlockWithTimeoutRequest is the UnlockWithTimeout command payload.
 type UnlockWithTimeoutRequest struct {
@@ -935,6 +950,11 @@ func (v UnlockWithTimeoutRequest) Clone() UnlockWithTimeoutRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (UnlockWithTimeoutRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdUnlockWithTimeout
+}
+
 // SetWeekDayScheduleRequest is the SetWeekDaySchedule command payload.
 type SetWeekDayScheduleRequest struct {
 	WeekDayIndex uint8          // 0: uint8, M, 1 to numberOfWeekDaySchedulesSupportedPerUser
@@ -972,6 +992,11 @@ func (v *SetWeekDayScheduleRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SetWeekDayScheduleRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetWeekDaySchedule
+}
+
 // GetWeekDayScheduleRequest is the GetWeekDaySchedule command payload.
 type GetWeekDayScheduleRequest struct {
 	WeekDayIndex uint8  // 0: uint8, M, 1 to numberOfWeekDaySchedulesSupportedPerUser
@@ -994,6 +1019,11 @@ func (v *GetWeekDayScheduleRequest) DecodeTLV(n spec.Node) error {
 		// UserIndex: the constraint "1 to numberOfTotalUsersSupported" is the server's to judge (matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1518-1526 at db91886c).
 		spec.Bind(1, "UserIndex", true, &v.UserIndex, spec.DecodeUint[uint16](16)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (GetWeekDayScheduleRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdGetWeekDaySchedule
 }
 
 // GetWeekDayScheduleResponse is the GetWeekDayScheduleResponse command payload.
@@ -1106,6 +1136,11 @@ func (v *ClearWeekDayScheduleRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ClearWeekDayScheduleRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdClearWeekDaySchedule
+}
+
 // SetYearDayScheduleRequest is the SetYearDaySchedule command payload.
 type SetYearDayScheduleRequest struct {
 	YearDayIndex   uint8  // 0: uint8, M, 1 to numberOfYearDaySchedulesSupportedPerUser
@@ -1134,6 +1169,11 @@ func (v *SetYearDayScheduleRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SetYearDayScheduleRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetYearDaySchedule
+}
+
 // GetYearDayScheduleRequest is the GetYearDaySchedule command payload.
 type GetYearDayScheduleRequest struct {
 	YearDayIndex uint8  // 0: uint8, M, 1 to numberOfYearDaySchedulesSupportedPerUser
@@ -1156,6 +1196,11 @@ func (v *GetYearDayScheduleRequest) DecodeTLV(n spec.Node) error {
 		// UserIndex: the constraint "1 to numberOfTotalUsersSupported" is the server's to judge (matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1518-1526 at db91886c).
 		spec.Bind(1, "UserIndex", true, &v.UserIndex, spec.DecodeUint[uint16](16)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (GetYearDayScheduleRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdGetYearDaySchedule
 }
 
 // GetYearDayScheduleResponse is the GetYearDayScheduleResponse command payload.
@@ -1238,6 +1283,11 @@ func (v *ClearYearDayScheduleRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ClearYearDayScheduleRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdClearYearDaySchedule
+}
+
 // SetHolidayScheduleRequest is the SetHolidaySchedule command payload.
 type SetHolidayScheduleRequest struct {
 	HolidayIndex   uint8             // 0: uint8, M, 1 to numberOfHolidaySchedulesSupported
@@ -1266,6 +1316,11 @@ func (v *SetHolidayScheduleRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SetHolidayScheduleRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetHolidaySchedule
+}
+
 // GetHolidayScheduleRequest is the GetHolidaySchedule command payload.
 type GetHolidayScheduleRequest struct {
 	HolidayIndex uint8 // 0: uint8, M, 1 to numberOfHolidaySchedulesSupported
@@ -1284,6 +1339,11 @@ func (v *GetHolidayScheduleRequest) DecodeTLV(n spec.Node) error {
 		// HolidayIndex: the constraint "1 to numberOfHolidaySchedulesSupported" is the server's to judge (matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1518-1526 at db91886c).
 		spec.Bind(0, "HolidayIndex", true, &v.HolidayIndex, spec.DecodeUint[uint8](8)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (GetHolidayScheduleRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdGetHolidaySchedule
 }
 
 // GetHolidayScheduleResponse is the GetHolidayScheduleResponse command payload.
@@ -1370,6 +1430,11 @@ func (v *ClearHolidayScheduleRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ClearHolidayScheduleRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdClearHolidaySchedule
+}
+
 // SetUserRequest is the SetUser command payload.
 type SetUserRequest struct {
 	OperationType  DataOperationTypeEnum             // 0: DataOperationTypeEnum, M, add, modify
@@ -1407,6 +1472,11 @@ func (v *SetUserRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SetUserRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetUser
+}
+
 // GetUserRequest is the GetUser command payload.
 type GetUserRequest struct {
 	UserIndex uint16 // 0: uint16, M, 1 to numberOfTotalUsersSupported
@@ -1424,6 +1494,11 @@ func (v *GetUserRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "GetUser",
 		spec.Bind(0, "UserIndex", true, &v.UserIndex, spec.DecodeUintIn[uint16](16, 1, 65535)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (GetUserRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdGetUser
 }
 
 // GetUserResponse is the GetUserResponse command payload.
@@ -1512,6 +1587,11 @@ func (v *ClearUserRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ClearUserRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdClearUser
+}
+
 // SetCredentialRequest is the SetCredential command payload.
 type SetCredentialRequest struct {
 	OperationType  DataOperationTypeEnum         // 0: DataOperationTypeEnum, M, add, modify
@@ -1560,6 +1640,11 @@ func (v SetCredentialRequest) Clone() SetCredentialRequest {
 		return out
 	}(v.CredentialData)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (SetCredentialRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetCredential
 }
 
 // SetCredentialResponse is the SetCredentialResponse command payload.
@@ -1624,6 +1709,11 @@ func (v *GetCredentialStatusRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "GetCredentialStatus",
 		spec.Bind(0, "Credential", true, &v.Credential, spec.DecodeStruct[CredentialStruct]),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (GetCredentialStatusRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdGetCredentialStatus
 }
 
 // GetCredentialStatusResponse is the GetCredentialStatusResponse command payload.
@@ -1713,6 +1803,11 @@ func (v *ClearCredentialRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ClearCredentialRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdClearCredential
+}
+
 // UnboltDoorRequest is the UnboltDoor command payload.
 type UnboltDoorRequest struct {
 	PinCode *[]byte // 0: octstr, [COTA & PIN]
@@ -1752,6 +1847,11 @@ func (v UnboltDoorRequest) Clone() UnboltDoorRequest {
 		return &x
 	}(v.PinCode)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (UnboltDoorRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdUnboltDoor
 }
 
 // SetAliroReaderConfigRequest is the SetAliroReaderConfig command payload.
@@ -1828,6 +1928,11 @@ func (v SetAliroReaderConfigRequest) Clone() SetAliroReaderConfigRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SetAliroReaderConfigRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetAliroReaderConfig
+}
+
 // ClearAliroReaderConfigRequest is the ClearAliroReaderConfig command payload.
 type ClearAliroReaderConfigRequest struct{}
 
@@ -1840,6 +1945,11 @@ func (v ClearAliroReaderConfigRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) 
 // DecodeTLV decodes the structure n into v.
 func (v *ClearAliroReaderConfigRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "ClearAliroReaderConfig")
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (ClearAliroReaderConfigRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdClearAliroReaderConfig
 }
 
 // DoorLockAlarmEvent is the DoorLockAlarm event payload.

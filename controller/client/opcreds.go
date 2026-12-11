@@ -142,6 +142,11 @@ func sameFabric(rootPublicKey []byte, fabricID datatype.FabricID, f fabricDescri
 // removeFabricRequest is RemoveFabric {[0] FabricIndex}.
 type removeFabricRequest uint8
 
+// RequestCommand implements [spec.RequestPayload].
+func (removeFabricRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return opCredsCluster, opCredsCmdRemoveFabric
+}
+
 func (r removeFabricRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	enc.PutUint(tlv.ContextTag(0), uint64(r))
@@ -150,6 +155,11 @@ func (r removeFabricRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 // updateFabricLabelRequest is UpdateFabricLabel {[0] Label}.
 type updateFabricLabelRequest string
+
+// RequestCommand implements [spec.RequestPayload].
+func (updateFabricLabelRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return opCredsCluster, opCredsCmdUpdateFabricLabel
+}
 
 func (r updateFabricLabelRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
@@ -181,8 +191,4 @@ func nocResponseOf(res Result) (nocResponse, error) {
 		return r, fmt.Errorf("client: NocResponse: %w", err)
 	}
 	return r, nil
-}
-
-func opCredsCommand(cmd datatype.CommandID) CommandPath {
-	return CommandPath{Endpoint: 0, Cluster: opCredsCluster, Command: cmd}
 }

@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/netwatch"
@@ -55,10 +57,10 @@ func networkInterfacesDevice(t *testing.T) (*GeneralDiagnostics, *fakeInterfaces
 func networkInterfacesDeviceWith(t *testing.T, cfg GeneralDiagnosticsConfig) (*GeneralDiagnostics, *fakeInterfaces, *clocktest.Fake) {
 	t.Helper()
 	clk := clocktest.New(time.Unix(1_000_000, 0))
-	cfg.BootReason, cfg.Clock = BootReasonPowerOnReboot, clk
+	cfg.BootReason, cfg.Clock = gendiagdef.BootReasonPowerOnReboot, clk
 	g := mustNew(NewGeneralDiagnostics(cfg))
 	ifaces := &fakeInterfaces{list: []NetworkInterfaceStruct{{
-		Name: "eth0", IsOperational: true, InterfaceType: InterfaceTypeEthernet,
+		Name: "eth0", IsOperational: true, InterfaceType: gendiagdef.InterfaceTypeEthernet,
 		HardwareAddress: []byte{0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0x01},
 		IPv4Addresses:   [][]byte{net.ParseIP("10.0.0.2").To4()},
 		IPv6Addresses:   [][]byte{net.ParseIP("fe80::1").To16()},
@@ -167,14 +169,14 @@ func TestGeneralDiagnosticsNetworkInterfacesSelection(t *testing.T) {
 
 	iface := func(name string, operational bool, lastMACByte byte) NetworkInterfaceStruct {
 		return NetworkInterfaceStruct{
-			Name: name, IsOperational: operational, InterfaceType: InterfaceTypeEthernet,
+			Name: name, IsOperational: operational, InterfaceType: gendiagdef.InterfaceTypeEthernet,
 			HardwareAddress: []byte{0xaa, 0xbb, 0xcc, 0xdd, 0xee, lastMACByte},
 			IPv6Addresses:   [][]byte{net.ParseIP("fe80::1").To16()},
 		}
 	}
 	read := func(t *testing.T, candidates []NetworkInterfaceStruct) []string {
 		t.Helper()
-		g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot}))
+		g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot}))
 		g.interfaces = func() []NetworkInterfaceStruct { return candidates }
 		v, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), gendiagAttrNetworkInterfaces)
 		if !ok {
@@ -282,8 +284,8 @@ func TestGeneralDiagnosticsNetworkInterfacesTypeAndOperational(t *testing.T) {
 
 	t.Run("by default every entry is Ethernet and operational", func(t *testing.T) {
 		t.Parallel()
-		for _, e := range read(t, mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot}))) {
-			if e.InterfaceType != InterfaceTypeEthernet || !e.IsOperational {
+		for _, e := range read(t, mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot}))) {
+			if e.InterfaceType != gendiagdef.InterfaceTypeEthernet || !e.IsOperational {
 				t.Errorf("%s: InterfaceType %d, IsOperational %v; want Ethernet, operational", e.Name, e.InterfaceType, e.IsOperational)
 			}
 		}
@@ -291,20 +293,20 @@ func TestGeneralDiagnosticsNetworkInterfacesTypeAndOperational(t *testing.T) {
 
 	t.Run("a Wi-Fi node restricted to one interface", func(t *testing.T) {
 		t.Parallel()
-		host := read(t, mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot})))
+		host := read(t, mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot})))
 		if len(host) == 0 {
 			t.Skip("the host has no interface NetworkInterfaces lists")
 		}
 		advertised := host[len(host)-1].Name
 		g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{
-			BootReason: BootReasonPowerOnReboot, NetworkInterfaceType: InterfaceTypeWiFi, AdvertisedInterfaces: []string{advertised},
+			BootReason: gendiagdef.BootReasonPowerOnReboot, NetworkInterfaceType: gendiagdef.InterfaceTypeWiFi, AdvertisedInterfaces: []string{advertised},
 		}))
 		list := read(t, g)
 		if len(list) == 0 || list[0].Name != advertised {
 			t.Errorf("first entry %v, want the advertised %q first", list, advertised)
 		}
 		for _, e := range list {
-			if e.InterfaceType != InterfaceTypeWiFi || e.IsOperational != (e.Name == advertised) {
+			if e.InterfaceType != gendiagdef.InterfaceTypeWiFi || e.IsOperational != (e.Name == advertised) {
 				t.Errorf("%s: InterfaceType %d, IsOperational %v; want WiFi, operational only for %q", e.Name, e.InterfaceType, e.IsOperational, advertised)
 			}
 		}

@@ -342,7 +342,7 @@ func TestNegativeTimedTimeoutIsRefused(t *testing.T) {
 		if !errors.Is(err, interaction.ErrMalformedRequest) {
 			t.Errorf("write with TimedTimeout %v: %v, want ErrMalformedRequest", timeout, err)
 		}
-		_, err = c.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: 1}, nil, interaction.InvokeOptions{Timed: true, TimedTimeout: timeout})
+		_, err = c.Invoke(ctx, 1, spec.CustomRequest{Cluster: 6, Command: 1}, interaction.InvokeOptions{Timed: true, TimedTimeout: timeout})
 		if !errors.Is(err, interaction.ErrMalformedRequest) {
 			t.Errorf("invoke with TimedTimeout %v: %v, want ErrMalformedRequest", timeout, err)
 		}

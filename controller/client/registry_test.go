@@ -235,17 +235,17 @@ func invokeOf(t *testing.T, m msg) (uint32, spec.Node) {
 	if m.proto.Opcode != im.OpcodeInvokeRequest {
 		t.Fatalf("opcode 0x%02X, want an InvokeRequest", m.proto.Opcode)
 	}
-	req, err := im.UnmarshalInvokeRequestTLV(tlv.NewDecoder(m.payload), func(_ im.ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+	req, err := im.UnmarshalInvokeRequestTLV(tlv.NewDecoder(m.payload), func(_ im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
 		return spec.ReadContainer(dec, el)
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(req.Invokes) != 1 || req.Invokes[0].Path.Cluster != opCreds {
+	if len(req.Invokes) != 1 || req.Invokes[0].Path.ClusterID() != opCreds {
 		t.Fatalf("invoke %+v", req)
 	}
 	fields, _ := req.Invokes[0].Fields.(spec.Node)
-	return uint32(req.Invokes[0].Path.Command), fields
+	return uint32(req.Invokes[0].Path.CommandID()), fields
 }
 
 // answerCurrentFabricIndex answers the decommission's read of

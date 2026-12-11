@@ -37,7 +37,7 @@ func remoteCtx(fabric datatype.FabricIndex, node datatype.NodeID) context.Contex
 	ctx = im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) im.StatusCode {
 		return im.StatusSuccess
 	})
-	return im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdAtomicRequest, HasEndpoint: true})
+	return im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdAtomicRequest})
 }
 
 // memoryPresetStore is a PresetStore in memory; fail refuses saves.

@@ -248,11 +248,11 @@ func TestPressureServer_MatterRead_VeryLowPressure(t *testing.T) {
 	_ = v
 }
 
-// ── BooleanStateServer global attributes ────────────────────────────────────
+// ── BooleanState global attributes ────────────────────────────────────
 
 func TestBooleanStateServer_MatterRead_FeatureMap(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewBooleanState(measurement.BooleanStateConfig{Source: fakeBool{class: contract.MeasurementContact, val: true, obs: true}}))
+	s := mustServer(measurement.SourcedBooleanState(fakeBool{class: contract.MeasurementContact, val: true, obs: true}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrGlobalFeatureMap)
 	if !ok || v == nil {
 		t.Fatalf("FeatureMap: got (%v, %v)", v, ok)
@@ -263,7 +263,7 @@ func TestBooleanStateServer_MatterRead_FeatureMap(t *testing.T) {
 // server advertises, makes it mandatory ("CHGEVENT, O").
 func TestBooleanStateServer_MatterEvents(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewBooleanState(measurement.BooleanStateConfig{Source: fakeBool{class: contract.MeasurementContact, val: true, obs: true}}))
+	s := mustServer(measurement.SourcedBooleanState(fakeBool{class: contract.MeasurementContact, val: true, obs: true}))
 	if got := s.MatterDescribe().Events; len(got) != 1 || got[0] != booldef.EventStateChange {
 		t.Fatalf("description Events = %v, want [StateChange]", got)
 	}
@@ -271,7 +271,7 @@ func TestBooleanStateServer_MatterEvents(t *testing.T) {
 
 func TestBooleanStateServer_MatterRead_ClusterRevision(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewBooleanState(measurement.BooleanStateConfig{Source: fakeBool{class: contract.MeasurementContact, val: true, obs: true}}))
+	s := mustServer(measurement.SourcedBooleanState(fakeBool{class: contract.MeasurementContact, val: true, obs: true}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrGlobalClusterRevision)
 	if !ok || v == nil {
 		t.Fatalf("ClusterRevision: got (%v, %v)", v, ok)
@@ -280,18 +280,18 @@ func TestBooleanStateServer_MatterRead_ClusterRevision(t *testing.T) {
 
 func TestBooleanStateServer_MatterRead_Unknown(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewBooleanState(measurement.BooleanStateConfig{Source: fakeBool{class: contract.MeasurementContact, val: true, obs: true}}))
+	s := mustServer(measurement.SourcedBooleanState(fakeBool{class: contract.MeasurementContact, val: true, obs: true}))
 	_, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x9999)
 	if ok {
 		t.Fatal("unknown attr: want ok=false")
 	}
 }
 
-// ── OccupancySensingServer ──────────────────────────────────────────────────
+// ── OccupancySensing ──────────────────────────────────────────────────
 
 func TestOccupancySensingServer_MatterRead_Unobserved(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{class: contract.MeasurementOccupancy, val: false, obs: false}}))
+	s := mustServer(measurement.SourcedOccupancy(fakeBool{class: contract.MeasurementOccupancy, val: false, obs: false}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000) // attrOccupancy, not nullable
 	if !ok || v != uint8(0) {
 		t.Fatalf("unobserved: want (0, true), got (%v, %v)", v, ok)
@@ -300,7 +300,7 @@ func TestOccupancySensingServer_MatterRead_Unobserved(t *testing.T) {
 
 func TestOccupancySensingServer_MatterRead_OccupancySensorType(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true}}))
+	s := mustServer(measurement.SourcedOccupancy(fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001) // attrOccupancySensorType
 	if !ok || v == nil {
 		t.Fatalf("OccupancySensorType: got (%v, %v)", v, ok)
@@ -309,7 +309,7 @@ func TestOccupancySensingServer_MatterRead_OccupancySensorType(t *testing.T) {
 
 func TestOccupancySensingServer_MatterRead_OccupancySensorBmp(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true}}))
+	s := mustServer(measurement.SourcedOccupancy(fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002) // attrOccupancySensorBmp
 	if !ok || v == nil {
 		t.Fatalf("OccupancySensorBmp: got (%v, %v)", v, ok)
@@ -318,7 +318,7 @@ func TestOccupancySensingServer_MatterRead_OccupancySensorBmp(t *testing.T) {
 
 func TestOccupancySensingServer_MatterRead_ClusterRevision(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true}}))
+	s := mustServer(measurement.SourcedOccupancy(fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrGlobalClusterRevision)
 	if !ok || v == nil {
 		t.Fatalf("ClusterRevision: got (%v, %v)", v, ok)
@@ -327,7 +327,7 @@ func TestOccupancySensingServer_MatterRead_ClusterRevision(t *testing.T) {
 
 func TestOccupancySensingServer_MatterWrite_ReadOnly(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true}}))
+	s := mustServer(measurement.SourcedOccupancy(fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true}))
 	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, nil); err == nil {
 		t.Error("MatterWrite: want non-nil error")
 	}
@@ -335,7 +335,7 @@ func TestOccupancySensingServer_MatterWrite_ReadOnly(t *testing.T) {
 
 func TestOccupancySensingServer_MatterInvoke_Rejected(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true}}))
+	s := mustServer(measurement.SourcedOccupancy(fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true}))
 	_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
 	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
 		t.Errorf("MatterInvoke: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
@@ -344,7 +344,7 @@ func TestOccupancySensingServer_MatterInvoke_Rejected(t *testing.T) {
 
 func TestOccupancySensingServer_MatterReportable_NonEmpty(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true}}))
+	s := mustServer(measurement.SourcedOccupancy(fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true}))
 	if len(s.MatterDescribe().Reportable) == 0 {
 		t.Error("description Reportable: want non-empty")
 	}
@@ -352,7 +352,7 @@ func TestOccupancySensingServer_MatterReportable_NonEmpty(t *testing.T) {
 
 func TestOccupancySensingServer_MatterAttributes_NonEmpty(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true}}))
+	s := mustServer(measurement.SourcedOccupancy(fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true}))
 	if len(s.MatterDescribe().Attributes) == 0 {
 		t.Error("description Attributes: want non-empty")
 	}
@@ -395,7 +395,7 @@ func TestPowerSourceServer_MatterRead_BatReplacementNeeded_Unobserved(t *testing
 	}
 }
 
-// ── OccupancySensingServer: FeatureMap attribute ──────────────────────────────
+// ── OccupancySensing: FeatureMap attribute ──────────────────────────────
 
 // TestOccupancySensingServer_MatterRead_FeatureMap pins the advertised
 // sensor-type feature to PIR. matter.js
@@ -407,7 +407,7 @@ func TestPowerSourceServer_MatterRead_BatReplacementNeeded_Unobserved(t *testing
 // from the FeatureMap.
 func TestOccupancySensingServer_MatterRead_FeatureMap(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true}}))
+	s := mustServer(measurement.SourcedOccupancy(fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrGlobalFeatureMap)
 	if !ok || v == nil {
 		t.Fatalf("OccupancySensing FeatureMap: got (%v, %v)", v, ok)

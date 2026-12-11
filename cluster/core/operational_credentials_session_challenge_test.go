@@ -64,7 +64,7 @@ func TestOpcredsSignaturesNeedTheSessionChallenge(t *testing.T) {
 		if err != nil {
 			t.Fatalf("AttestationRequest with the session challenge: %v", err)
 		}
-		r := resp.(core.AttestationResponse)
+		r := resp.(opcredsdef.AttestationResponse)
 		verifyDAC(t, dac, r.AttestationElements, r.AttestationSignature)
 	})
 
@@ -81,8 +81,8 @@ func TestOpcredsSignaturesNeedTheSessionChallenge(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CSRRequest with the session challenge: %v", err)
 		}
-		r := resp.(core.CSRResponse)
-		verifyDAC(t, dac, r.NOCSRElements, r.AttestationSignature)
+		r := resp.(opcredsdef.CsrResponse)
+		verifyDAC(t, dac, r.NocsrElements, r.AttestationSignature)
 	})
 
 	t.Run("SignVIDVerificationRequest", func(t *testing.T) {

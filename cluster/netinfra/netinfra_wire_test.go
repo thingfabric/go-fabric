@@ -49,7 +49,7 @@ func TestNetinfraOverTheWire(t *testing.T) {
 		t.Fatal("no nim endpoint")
 	}
 
-	res, err := fabrictest.Invoke(ctx, pair, client.CommandAt(ep, wdef.ClusterID, wdef.CmdNetworkPassphraseRequest), wdef.NetworkPassphraseRequestRequest{})
+	res, err := fabrictest.Invoke(ctx, pair, ep, wdef.NetworkPassphraseRequestRequest{})
 	mustT(t, err)
 	var pass wdef.NetworkPassphraseResponse
 	mustT(t, pass.DecodeTLV(res.Fields))
@@ -57,13 +57,12 @@ func TestNetinfraOverTheWire(t *testing.T) {
 		t.Error("NetworkPassphraseResponse does not carry the passphrase")
 	}
 
-	add := client.CommandAt(ep, tdir.ClusterID, tdir.CmdAddNetwork)
-	_, err = fabrictest.InvokeUntimed(ctx, pair, add, tdir.AddNetworkRequest{OperationalDataset: dataset1})
+	_, err = fabrictest.InvokeUntimed(ctx, pair, ep, tdir.AddNetworkRequest{OperationalDataset: dataset1})
 	var se *client.StatusError
 	if !errors.As(err, &se) || se.Status != im.StatusNeedsTimedInteraction {
 		t.Errorf("untimed AddNetwork: %v, want NEEDS_TIMED_INTERACTION", err)
 	}
-	_, err = fabrictest.InvokeTimed(ctx, pair, add, tdir.AddNetworkRequest{OperationalDataset: dataset1})
+	_, err = fabrictest.InvokeTimed(ctx, pair, ep, tdir.AddNetworkRequest{OperationalDataset: dataset1})
 	mustT(t, err)
 
 	pref := client.AttributeAt(ep, tdir.ClusterID, tdir.AttrPreferredExtendedPanId)
@@ -73,7 +72,7 @@ func TestNetinfraOverTheWire(t *testing.T) {
 		t.Errorf("write of an unknown network: %v, want CONSTRAINT_ERROR", err)
 	}
 
-	res, err = fabrictest.Invoke(ctx, pair, client.CommandAt(ep, tdir.ClusterID, tdir.CmdGetOperationalDataset), tdir.GetOperationalDatasetRequest{ExtendedPanId: exPanID1})
+	res, err = fabrictest.Invoke(ctx, pair, ep, tdir.GetOperationalDatasetRequest{ExtendedPanId: exPanID1})
 	mustT(t, err)
 	var ds tdir.OperationalDatasetResponse
 	mustT(t, ds.DecodeTLV(res.Fields))

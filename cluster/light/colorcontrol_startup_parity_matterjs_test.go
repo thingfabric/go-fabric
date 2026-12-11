@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"testing"
 
+	gddef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/light"
@@ -51,10 +53,10 @@ func TestStartUpColorTemperatureMiredsIsApplied(t *testing.T) {
 			c.StartUpColorTemperatureMireds, c.Bridged = u16(250), true
 		}, untouched},
 		{"after a software update", func(c *light.Config) {
-			c.StartUpColorTemperatureMireds, c.BootReason = u16(250), func() uint8 { return uint8(5) }
+			c.StartUpColorTemperatureMireds, c.BootReason = u16(250), func() gddef.BootReasonEnum { return gddef.BootReasonSoftwareUpdateCompleted }
 		}, untouched},
 		{"another boot reason", func(c *light.Config) {
-			c.StartUpColorTemperatureMireds, c.BootReason = u16(250), func() uint8 { return uint8(1) }
+			c.StartUpColorTemperatureMireds, c.BootReason = u16(250), func() gddef.BootReasonEnum { return gddef.BootReasonPowerOnReboot }
 		}, "mode 2 enhanced 2 mireds 250"},
 	} {
 		cfg := base

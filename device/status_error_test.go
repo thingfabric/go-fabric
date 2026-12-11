@@ -60,7 +60,7 @@ func TestHostStatusError(t *testing.T) {
 		{onoffdef.CmdOn, onoffdef.OnRequest{}, im.StatusFailure, &clusterStatus},
 		{onoffdef.CmdOff, onoffdef.OffRequest{}, im.StatusFailure, nil},
 	} {
-		_, err := fabrictest.Invoke(ctx, pair, client.CommandAt(ep, onoffdef.ClusterID, tc.cmd), tc.fields)
+		_, err := fabrictest.Invoke(ctx, pair, ep, spec.CustomRequest{Cluster: onoffdef.ClusterID, Command: tc.cmd, Fields: tc.fields})
 		var se *client.StatusError
 		if !errors.As(err, &se) || se.Status != tc.status || (se.ClusterStatus == nil) != (tc.clusterStatus == nil) ||
 			(se.ClusterStatus != nil && *se.ClusterStatus != *tc.clusterStatus) {

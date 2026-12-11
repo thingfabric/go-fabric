@@ -4,7 +4,6 @@
 package core
 
 import (
-	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
@@ -22,59 +21,6 @@ import (
 // per-type switch outside this package knows a core response. The bytes
 // are the ones the bridge's switch wrote before.
 
-// putErrorCodeResponse writes the shape the three GeneralCommissioning
-// responses share: [0] enum8 ErrorCode, [1] string DebugText.
-func putErrorCodeResponse(enc *tlv.Encoder, tag tlv.Tag, code gencommdef.CommissioningErrorEnum, debug string) {
-	enc.StartStruct(tag)
-	enc.PutUint(tlv.ContextTag(0), uint64(code))
-	enc.PutUTF8(tlv.ContextTag(1), debug)
-	_ = enc.EndContainer()
-}
-
-// EncodeTLV implements spec.Encodable.
-func (r ArmFailSafeResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	putErrorCodeResponse(enc, tag, r.ErrorCode, r.DebugText)
-}
-
-// ResponseCommand implements spec.ResponsePayload.
-func (ArmFailSafeResponse) ResponseCommand() (datatype.ClusterID, datatype.CommandID) {
-	return gencommdef.ClusterID, gencommdef.CmdArmFailSafeResponse
-}
-
-// EncodeTLV implements spec.Encodable.
-func (r SetRegulatoryConfigResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	putErrorCodeResponse(enc, tag, r.ErrorCode, r.DebugText)
-}
-
-// ResponseCommand implements spec.ResponsePayload.
-func (SetRegulatoryConfigResponse) ResponseCommand() (datatype.ClusterID, datatype.CommandID) {
-	return gencommdef.ClusterID, gencommdef.CmdSetRegulatoryConfigResponse
-}
-
-// EncodeTLV implements spec.Encodable.
-func (r CommissioningCompleteResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	putErrorCodeResponse(enc, tag, r.ErrorCode, r.DebugText)
-}
-
-// ResponseCommand implements spec.ResponsePayload.
-func (CommissioningCompleteResponse) ResponseCommand() (datatype.ClusterID, datatype.CommandID) {
-	return gencommdef.ClusterID, gencommdef.CmdCommissioningCompleteResponse
-}
-
-// EncodeTLV implements spec.Encodable: [0] AttestationElements,
-// [1] AttestationSignature.
-func (r AttestationResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	enc.StartStruct(tag)
-	enc.PutOctets(tlv.ContextTag(0), r.AttestationElements)
-	enc.PutOctets(tlv.ContextTag(1), r.AttestationSignature)
-	_ = enc.EndContainer()
-}
-
-// ResponseCommand implements spec.ResponsePayload.
-func (AttestationResponse) ResponseCommand() (datatype.ClusterID, datatype.CommandID) {
-	return opcredsdef.ClusterID, opcredsdef.CmdAttestationResponse
-}
-
 // EncodeTLV implements spec.Encodable: [0] Certificate.
 func (r CertificateChainResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
@@ -85,20 +31,6 @@ func (r CertificateChainResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // ResponseCommand implements spec.ResponsePayload.
 func (CertificateChainResponse) ResponseCommand() (datatype.ClusterID, datatype.CommandID) {
 	return opcredsdef.ClusterID, opcredsdef.CmdCertificateChainResponse
-}
-
-// EncodeTLV implements spec.Encodable: [0] NOCSRElements,
-// [1] AttestationSignature.
-func (r CSRResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	enc.StartStruct(tag)
-	enc.PutOctets(tlv.ContextTag(0), r.NOCSRElements)
-	enc.PutOctets(tlv.ContextTag(1), r.AttestationSignature)
-	_ = enc.EndContainer()
-}
-
-// ResponseCommand implements spec.ResponsePayload.
-func (CSRResponse) ResponseCommand() (datatype.ClusterID, datatype.CommandID) {
-	return opcredsdef.ClusterID, opcredsdef.CmdCsrResponse
 }
 
 // EncodeTLV implements spec.Encodable: [0] StatusCode, [1] FabricIndex

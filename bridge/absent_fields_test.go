@@ -38,7 +38,7 @@ func TestAbsentCommandFieldsDecodeAsEmpty(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			path := im.ConcreteCommandPath{Endpoint: 1, HasEndpoint: true, Cluster: c.cluster, Command: c.cmd}
+			path := im.ConcreteCommandPath{Endpoint: 1, Cluster: c.cluster, Command: c.cmd}
 			decode := func(fields bool) im.CommandInvocation {
 				enc := tlv.NewEncoder()
 				im.MarshalInvokeRequestTLV(enc, im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: path}}}, func(enc *tlv.Encoder, tag tlv.Tag, _ any) {

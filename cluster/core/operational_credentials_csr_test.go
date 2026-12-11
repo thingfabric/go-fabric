@@ -88,12 +88,12 @@ func TestCSRRequest_AttestationChallengeBound(t *testing.T) {
 		t.Fatalf("CSRRequest MatterInvoke: %v", err)
 	}
 
-	csrResp, ok := resp.(core.CSRResponse)
+	csrResp, ok := resp.(opcredsdef.CsrResponse)
 	if !ok {
 		t.Fatalf("expected CSRResponse, got %T", resp)
 	}
 
-	if len(csrResp.NOCSRElements) == 0 {
+	if len(csrResp.NocsrElements) == 0 {
 		t.Fatal("NOCSRElements is empty")
 	}
 	if len(csrResp.AttestationSignature) != 64 {
@@ -103,7 +103,7 @@ func TestCSRRequest_AttestationChallengeBound(t *testing.T) {
 	// Verify: signature = ECDSA-SHA256( SHA-256(NOCSRElements || knownChallenge) )
 	// This is Matter §11.18.4.7 — both sides hash the concatenation.
 	h := sha256.New()
-	h.Write(csrResp.NOCSRElements)
+	h.Write(csrResp.NocsrElements)
 	h.Write(knownChallenge)
 	digest := h.Sum(nil)
 
@@ -144,7 +144,7 @@ func TestCSRRequest_AttestationChallenge_NilDACKey(t *testing.T) {
 		t.Fatalf("CSRRequest (nil DAC): %v", err)
 	}
 
-	csrResp, ok := resp.(core.CSRResponse)
+	csrResp, ok := resp.(opcredsdef.CsrResponse)
 	if !ok {
 		t.Fatalf("expected CSRResponse, got %T", resp)
 	}
@@ -184,11 +184,11 @@ func TestCSRRequest_AttestationChallenge_DefensiveCopy(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CSRRequest: %v", err)
 	}
-	csrResp := resp.(core.CSRResponse)
+	csrResp := resp.(opcredsdef.CsrResponse)
 
 	// Verify against the snapshot (original un-mutated challenge).
 	h := sha256.New()
-	h.Write(csrResp.NOCSRElements)
+	h.Write(csrResp.NocsrElements)
 	h.Write(snapshot)
 	digest := h.Sum(nil)
 
@@ -242,7 +242,7 @@ func TestAttestationProvider_IncompleteMaterialIsRetried(t *testing.T) {
 	if calls != 2 {
 		t.Fatalf("the provider was called %d times, want 2", calls)
 	}
-	if sig := resp.(core.AttestationResponse).AttestationSignature; bytes.Equal(sig, make([]byte, 64)) {
+	if sig := resp.(opcredsdef.AttestationResponse).AttestationSignature; bytes.Equal(sig, make([]byte, 64)) {
 		t.Fatal("the AttestationResponse carries the zero signature stub")
 	}
 }

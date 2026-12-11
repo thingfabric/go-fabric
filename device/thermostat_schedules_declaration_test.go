@@ -58,7 +58,7 @@ func TestThermostatDeclaresSchedules(t *testing.T) {
 	if len(st.Schedules) != 1 || st.Schedules[0].BuiltIn.Null || st.Schedules[0].BuiltIn.Value {
 		t.Fatalf("schedules %+v, want the declared one, its null BuiltIn false", st.Schedules)
 	}
-	ctx := im.WithCommandPath(context.Background(), im.ConcreteCommandPath{Endpoint: 1, Cluster: thermostatdef.ClusterID, Command: thermostatdef.CmdSetActiveScheduleRequest, HasEndpoint: true})
+	ctx := im.WithCommandPath(context.Background(), im.ConcreteCommandPath{Endpoint: 1, Cluster: thermostatdef.ClusterID, Command: thermostatdef.CmdSetActiveScheduleRequest})
 	if _, err := srv.Underlying().MatterInvoke(ctx, thermostatdef.CmdSetActiveScheduleRequest, thermostatdef.SetActiveScheduleRequestRequest{ScheduleHandle: []byte{0x01}}); err != nil {
 		t.Fatal(err)
 	}

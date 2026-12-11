@@ -53,7 +53,7 @@ func TestArmFailSafeWhileWindowOpenAsksIsPASE(t *testing.T) {
 			if err != nil {
 				t.Fatalf("ArmFailSafe: %v", err)
 			}
-			if got := resp.(core.ArmFailSafeResponse).ErrorCode; got != tc.want {
+			if got := resp.(gencommdef.ArmFailSafeResponse).ErrorCode; got != tc.want {
 				t.Fatalf("ErrorCode = %d, want %d", got, tc.want)
 			}
 			if gc.FailSafeArmed() != tc.armed {

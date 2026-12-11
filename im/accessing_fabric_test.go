@@ -37,14 +37,13 @@ func (d *grantingDispatcher) Invoke(ctx context.Context, subject contract.Subjec
 }
 
 // InvokeAuthorized expands a wildcard-endpoint command to endpoints 2 and 3.
-func (d *grantingDispatcher) InvokeAuthorized(ctx context.Context, subject contract.Subject, p ConcreteCommandPath, f any, authorize CommandAuthorizer) []InvokeResult {
+func (d *grantingDispatcher) InvokeAuthorized(ctx context.Context, subject contract.Subject, p WildcardCommandPath, f any, authorize CommandAuthorizer) []InvokeResult {
 	var out []InvokeResult
 	for _, ep := range []uint16{2, 3} {
 		if !authorize(datatype.EndpointNumber(ep), p.Cluster, p.Command).IsSuccess() {
 			continue
 		}
-		at := p
-		at.Endpoint, at.HasEndpoint = datatype.EndpointNumber(ep), true
+		at := p.At(datatype.EndpointNumber(ep))
 		out = append(out, d.Invoke(ctx, subject, at, f))
 	}
 	return out
@@ -125,7 +124,7 @@ func TestGatesTreatAnUnresolvableFabricAsNoFabric(t *testing.T) {
 		// access check).
 		d := &grantingDispatcher{}
 		resp := HandleInvokeRequest(pase, d, contract.SubjectOf(pase), InvokeRequest{Invokes: []CommandInvocation{{
-			Path: ConcreteCommandPath{Endpoint: 0, Cluster: datatype.ClusterID(groupKeyManagement), Command: datatype.CommandID(keySetRead), HasEndpoint: true, HasCluster: true, HasCommand: true},
+			Path: ConcreteCommandPath{Endpoint: 0, Cluster: datatype.ClusterID(groupKeyManagement), Command: datatype.CommandID(keySetRead)},
 		}}})
 		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != StatusUnsupportedAccess || len(d.invoked) != 0 {
 			t.Errorf("fabric %d, PASE: KeySetRead answered %+v and ran %v, want UnsupportedAccess and no dispatch", index, resp.Responses, d.invoked)
@@ -140,7 +139,7 @@ func TestGatesTreatAnUnresolvableFabricAsNoFabric(t *testing.T) {
 		// access-control source is not asked at all.
 		d = &grantingDispatcher{}
 		resp = HandleInvokeRequest(cas, d, contract.SubjectOf(cas), InvokeRequest{Invokes: []CommandInvocation{{
-			Path: ConcreteCommandPath{Endpoint: 2, Cluster: datatype.ClusterID(onOff), Command: datatype.CommandID(toggle), HasEndpoint: true, HasCluster: true, HasCommand: true},
+			Path: ConcreteCommandPath{Endpoint: 2, Cluster: datatype.ClusterID(onOff), Command: datatype.CommandID(toggle)},
 		}}})
 		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != StatusUnsupportedAccess || len(d.invoked) != 0 || len(d.checked) != 0 {
 			t.Errorf("fabric %d, not PASE: Toggle answered %+v, ran %v, asked the ACL for %v; want UnsupportedAccess, no dispatch, no ACL lookup", index, resp.Responses, d.invoked, d.checked)
@@ -201,14 +200,14 @@ func TestGatesPassAnAccessingFabric(t *testing.T) {
 
 		d := &grantingDispatcher{}
 		resp := HandleInvokeRequest(pase, d, contract.SubjectOf(pase), InvokeRequest{Invokes: []CommandInvocation{{
-			Path: ConcreteCommandPath{Endpoint: 0, Cluster: 0x003F, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true},
+			Path: ConcreteCommandPath{Endpoint: 0, Cluster: 0x003F, Command: 0x01},
 		}}})
 		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != StatusSuccess || len(d.invoked) != 1 {
 			t.Errorf("fabric %d, PASE after AddNOC: KeySetRead answered %+v, ran %v", index, resp.Responses, d.invoked)
 		}
 		d = &grantingDispatcher{}
 		resp = HandleInvokeRequest(cas, d, contract.SubjectOf(cas), InvokeRequest{Invokes: []CommandInvocation{{
-			Path: ConcreteCommandPath{Endpoint: 2, Cluster: 0x0006, Command: 0x02, HasEndpoint: true, HasCluster: true, HasCommand: true},
+			Path: ConcreteCommandPath{Endpoint: 2, Cluster: 0x0006, Command: 0x02},
 		}}})
 		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != StatusSuccess || len(d.invoked) != 1 || len(d.checked) == 0 || d.checked[0] != index {
 			t.Errorf("fabric %d, CASE: Toggle answered %+v, ran %v, asked the ACL for %v", index, resp.Responses, d.invoked, d.checked)

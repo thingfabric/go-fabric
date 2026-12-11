@@ -300,6 +300,11 @@ func (v InstantActionRequest) Clone() InstantActionRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (InstantActionRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdInstantAction
+}
+
 // InstantActionWithTransitionRequest is the InstantActionWithTransition command payload.
 type InstantActionWithTransitionRequest struct {
 	ActionId       uint16  // 0: uint16, M
@@ -340,6 +345,11 @@ func (v InstantActionWithTransitionRequest) Clone() InstantActionWithTransitionR
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (InstantActionWithTransitionRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdInstantActionWithTransition
+}
+
 // StartActionRequest is the StartAction command payload.
 type StartActionRequest struct {
 	ActionId uint16  // 0: uint16, M
@@ -375,6 +385,11 @@ func (v StartActionRequest) Clone() StartActionRequest {
 		return &x
 	}(v.InvokeId)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (StartActionRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdStartAction
 }
 
 // StartActionWithDurationRequest is the StartActionWithDuration command payload.
@@ -417,6 +432,11 @@ func (v StartActionWithDurationRequest) Clone() StartActionWithDurationRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (StartActionWithDurationRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdStartActionWithDuration
+}
+
 // StopActionRequest is the StopAction command payload.
 type StopActionRequest struct {
 	ActionId uint16  // 0: uint16, M
@@ -454,6 +474,11 @@ func (v StopActionRequest) Clone() StopActionRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (StopActionRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdStopAction
+}
+
 // PauseActionRequest is the PauseAction command payload.
 type PauseActionRequest struct {
 	ActionId uint16  // 0: uint16, M
@@ -489,6 +514,11 @@ func (v PauseActionRequest) Clone() PauseActionRequest {
 		return &x
 	}(v.InvokeId)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (PauseActionRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdPauseAction
 }
 
 // PauseActionWithDurationRequest is the PauseActionWithDuration command payload.
@@ -531,6 +561,11 @@ func (v PauseActionWithDurationRequest) Clone() PauseActionWithDurationRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (PauseActionWithDurationRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdPauseActionWithDuration
+}
+
 // ResumeActionRequest is the ResumeAction command payload.
 type ResumeActionRequest struct {
 	ActionId uint16  // 0: uint16, M
@@ -568,6 +603,11 @@ func (v ResumeActionRequest) Clone() ResumeActionRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ResumeActionRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdResumeAction
+}
+
 // EnableActionRequest is the EnableAction command payload.
 type EnableActionRequest struct {
 	ActionId uint16  // 0: uint16, M
@@ -603,6 +643,11 @@ func (v EnableActionRequest) Clone() EnableActionRequest {
 		return &x
 	}(v.InvokeId)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (EnableActionRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdEnableAction
 }
 
 // EnableActionWithDurationRequest is the EnableActionWithDuration command payload.
@@ -645,6 +690,11 @@ func (v EnableActionWithDurationRequest) Clone() EnableActionWithDurationRequest
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (EnableActionWithDurationRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdEnableActionWithDuration
+}
+
 // DisableActionRequest is the DisableAction command payload.
 type DisableActionRequest struct {
 	ActionId uint16  // 0: uint16, M
@@ -680,6 +730,11 @@ func (v DisableActionRequest) Clone() DisableActionRequest {
 		return &x
 	}(v.InvokeId)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (DisableActionRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdDisableAction
 }
 
 // DisableActionWithDurationRequest is the DisableActionWithDuration command payload.
@@ -720,6 +775,11 @@ func (v DisableActionWithDurationRequest) Clone() DisableActionWithDurationReque
 		return &x
 	}(v.InvokeId)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (DisableActionWithDurationRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdDisableActionWithDuration
 }
 
 // StateChangedEvent is the StateChanged event payload.

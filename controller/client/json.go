@@ -42,10 +42,18 @@ type (
 	// it with [DecodeJSON], or decode it with a generated <cluster>def
 	// package's StateFrom.
 	Value = spec.Node
-	// Encodable is a value a write or an invoke sends: a generated request
-	// or struct, a scalar spec.Value, a null spec.NullOf, or what
-	// [EncodeJSON] returns.
+	// Encodable is a value a write sends, or the fields of a
+	// [CustomRequest]: a generated struct, a scalar spec.Value, a null
+	// spec.NullOf, or what [EncodeJSON] returns.
 	Encodable = spec.Encodable
+	// RequestPayload is what an invoke sends ([Node.Invoke]): a request
+	// that names its cluster and command — a generated <Command>Request,
+	// or a [CustomRequest].
+	RequestPayload = spec.RequestPayload
+	// CustomRequest is a request the generated packages do not carry: the
+	// cluster, the command and the fields, for example what [EncodeJSON]
+	// returns for a [CommandField].
+	CustomRequest = spec.CustomRequest
 )
 
 // Form is how [DecodeJSON] keys a struct.

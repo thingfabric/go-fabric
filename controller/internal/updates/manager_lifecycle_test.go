@@ -62,7 +62,7 @@ func startedManager(t *testing.T, log *slog.Logger, check func(ctx context.Conte
 	if err != nil {
 		t.Fatal(err)
 	}
-	m.check = check
+	m.seams().check = check
 	m.Start()
 	return m, clk
 }
@@ -232,7 +232,7 @@ func TestQueryUpdatesReturnsTheProductFailures(t *testing.T) {
 	r := newManagerRig(t, nil)
 	first, second := errors.New("product fff1-8000 failed"), errors.New("product fff1-8001 failed")
 	found := []softwareupdate.PeerUpdate{{Peer: testPeer}}
-	r.m.query = func(context.Context, *client.Node, bool) ([]softwareupdate.PeerUpdate, bool, error) {
+	r.m.seams().query = func(context.Context, *client.Node, bool) ([]softwareupdate.PeerUpdate, bool, error) {
 		return found, true, errors.Join(first, second)
 	}
 	got, err := r.m.QueryUpdates(context.Background(), nil, true)
@@ -242,7 +242,7 @@ func TestQueryUpdatesReturnsTheProductFailures(t *testing.T) {
 	if err := r.m.CheckForUpdates(context.Background()); !errors.Is(err, first) || !errors.Is(err, second) {
 		t.Fatalf("CheckForUpdates = %v; want both failures", err)
 	}
-	r.m.query = func(context.Context, *client.Node, bool) ([]softwareupdate.PeerUpdate, bool, error) {
+	r.m.seams().query = func(context.Context, *client.Node, bool) ([]softwareupdate.PeerUpdate, bool, error) {
 		return found, true, nil
 	}
 	if _, err := r.m.QueryUpdates(context.Background(), nil, true); err != nil {

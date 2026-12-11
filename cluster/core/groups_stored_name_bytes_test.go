@@ -48,8 +48,7 @@ func TestStoredGroupNameOverSixteenBytesIsServed(t *testing.T) {
 	}
 
 	res, err := fabrictest.Invoke(ctx, pair,
-		im.ConcreteCommandPath{Endpoint: ep, Cluster: groupsdef.ClusterID, Command: groupsdef.CmdViewGroup},
-		groupsdef.ViewGroupRequest{GroupId: 0x0101})
+		ep, groupsdef.ViewGroupRequest{GroupId: 0x0101})
 	if err != nil {
 		t.Fatalf("ViewGroup answered with a status: %v", err)
 	}

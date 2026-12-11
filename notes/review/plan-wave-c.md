@@ -299,6 +299,25 @@ G = Fable-Gegenread vor Merge.
 | G2-12 | Flake `TestSnapshotWritersDoNotFail/rollback` (aus #765) | busy_timeout erhöhen / Sleep / weniger, verteilte Snapshots | ein Snapshot je zehn Fabrics im Rollback-Modus | prüft die Aussage (ein Snapshot je Backup), nicht den Scheduler | gering |
 | WC-PR2 | Schnitt der restlichen C-Einheiten (Owner-Wizard 2026-12-11) | ein PR / zwei Charge-PRs / ein PR je Einheit | zwei Charge-PRs: Charge 4 = C-M + C-G3-Rest + C-E1 + C-E2 + #28 Teil 2; Charge 5 = C-E3 (ADR-0005-Amendment zuerst) + C-Z; C-G2 vorher allein | reviewbar und grün, ein Fehler blockiert nicht die Welle | gering |
 | WC-28c–f | #28-Rest (Folge-PR, Teil 1 18a6d43df) | — | Teil 1 ohne `node/`/`cluster/spec` (SetRegulatoryConfigResponse, BootReasonEvent, CertificateChainType); Teil 2 in Charge 4; `node.Config.BootReason`/`Node.BootReason()` werden `gendiagdef.BootReasonEnum` (WC-28f) | Muster WC-28b; kein `uint8(...)` beim Host | mittel (loom ~24 Stellen) |
+| WC-M1 | Contact/Leak/Occupancy ohne Zwillinge (C-M, #99) | Materialiser entfernen (Planwortlaut) / Materialiser bauen den zustandsbehafteten Server mit `Source` | letzteres | erfüllt „nur zustandsbehaftet“ (Owner 2026-12-10); Entfernen ließe loom-Binärsensoren still ohne Cluster | mittel |
+| WC-M2 | Wer trägt den Lesewert in den Server (C-M) | Bridge / Server abonniert die Quelle zwischen `MatterStart` und `MatterClose` | Server | „dumb bridge“ | gering |
+| WC-M3 | Unbeobachteter Wert (C-M) | false / letzter Wert / Rohwert | false (`value && observed`) als Regel des Mess-Ports; `L01-D09` ergänzt (Fable: keine Abweichung von matter.js, das „beobachtet“ nicht kennt) | Draht unverändert; Event genau bei Attributänderung | gering |
+| WC-M4–M9 | Einzelheiten C-M | — | Occupancy als `AttributeReportNotifier`; `sourceFeed` je Paket kopiert; #38 Ablage intern `uint`, Grenze typisiert; #91-Test als Ratchet (11 offene Einbetter → Folge-Issue); `KeepInstance` nur mit `Source` | siehe `.git/wave-c/report-cm.md` | gering |
+| WC-M10 | Gehaltene Instanz bei zwei Topologien (C-M, Review H1) | letzte Materialisierung / neueste Assemblierung | neueste Assemblierung (`Endpoint.gen`/`keptGen`); abgelöste Topologie schreibt `kept` nie zurück | beendet Leak und Einfrieren bei ersetzter Quelle (gemessen) | mittel |
+| WC-M11 | Wer schließt eine ersetzte gehaltene Instanz (C-M) | Endpoint sofort / Bridge-Abgleich | Bridge über `endpoint.Endpoint.TakeRetiredServers` (additiv) | der Lebenszyklus gehört der Bridge | gering |
+| WC-M12 | `stop` wartet auf laufende Speicherung (C-M) | warten / `gen`-Wache + Occupancy-`closed` | nicht warten | ein Listener, der schließt, würde blockieren | gering |
+| WC-M13 | Reihenfolge in `reconcileServer` (C-M) | Start vor Emitter / Emitter und Endpoint vor Start | Emitter vor Start | ein beim Start gespeicherter Wert erreicht sonst kein EventLog | gering |
+| WC-M14 | Snapshot-Lasttests aus #765 (C-M) | Sleep / Wartezeit messen / weniger Konkurrenz, strikte Abwechslung | Rollback mit einem Writer; node abwechselnd, höchstens 12 Snapshots | prüft die Behauptung, nicht die Fairness von SQLite; 15/15 unter Last | gering |
+| WC-28g–i | #28 Teil 2 | — | `NOCResponse` bleibt handgeschrieben (Optionalität ungleich), `StatusCode` typisiert; lokale `bootReasonSoftwareUpdateCompleted` typisiert; Hand-gegen-generiert-Schleifen entfallen | ~60 Rückgabestellen auf dem Sicherheitspfad unberührt | mittel |
+| WC-E1a/b | C-E1 (#67, #72) | — | ctx als Parameter (endpoint) bzw. kurzlebig im `writeHandler` (im); Validierung feiner geschnitten, alle fünf `nolint` fallen | verhaltensneutral (Opus + Fable: keine Lockerung) | gering |
+| WC-48a–e | C-G3 #48 | — | `spec.RequestPayload.RequestCommand()`; `spec.CustomRequest` für Vendor/JSON; `bridgetest.Session.Invoke` bleibt Pfad+Felder; Kamera wickelt an der Grenze ein; `client.CommandPath`/`CommandAt` entfernt | ein Wert für Pfad und Payload; kein Deprecation-Fenster | mittel |
+| WC-104a–d | C-G3 #104 | — | `im.CommandPath` versiegelt über `ConcreteCommandPath`/`WildcardCommandPath`; Antwort ohne Endpoint als Endpoint 0 (`BD-Matter-Client-ResponseWithoutEndpoint`); Name `WildcardCommandPath` | getrennte Typen statt `Has*` | mittel |
+| WC-G3-K | Wildcard-Invoke bei Dispatcher ohne Expansion (Fable KRITISCH latent, Opus M1) | Endpoint 0 / nirgends | nirgends, keine Antwort (fail-closed wie matter.js `CommandInvokeResponse.ts:344-347`) | stellt die frühere Ablehnung wieder her | gering |
+| WC-G3-S | Pfad ohne Cluster/Kommando | FAILURE (bisher) / InvalidAction | InvalidAction wie matter.js und chip (`### Fixed`) | Statuscode der Referenzen | gering |
+| WC-G3-N | nil-Pfad einer `CommandInvocation` | Panic / InvalidAction / überspringen | `ValidateInvokeBatch` InvalidAction, `HandleInvokeRequest` überspringt | nur programmatisch | gering |
+| WC-105a–e | C-G3 #105 | — | `client.UpdateFabricScopedList[T,P]`; `specbase.FabricIndexFieldID`; bedingter Write mit DataVersion aus dem Read (Ahead of matter.js, `BD-Matter-ClientFabricListConditionalWrite`, Fable-Marker `RemoteWriter.ts:132-139`); unbekannte Felder dokumentiert statt erhalten | Fehler statt stillem Lost Update | gering |
+| WC-84a/b | C-E2 #84 | — | `deps`-Interface mit Operationen auf Manager-Ebene; `manager.go` in 7 Dateien | verhaltensneutral | gering |
+| WC-101a | C-E2 #101, erster Teil | interner Seam / öffentliche Optionen | `controller.Config.FabricID`, `RootNodeID`, `CATs`, `IntermediateCA` öffentlich; Rest (Accessor-Seam, Registry-Hook/Observe, SQLite-Temp-DB je Site, Ausgangsverdrahtung) als eigener Brief | sauberer Teilstand statt halbem Umbau | gering |
 
 ## 5. Kritische Entscheidungen für den Owner
 
@@ -321,8 +340,8 @@ Sonst keine. Bedingt kritisch, je nach Faktnotiz:
   Eintrag → dann Wizard-Schritt, sonst nicht.
   **Entschieden (Owner 2026-12-10, nach F-99): nur zustandsbehaftet** — WC-99 gilt; F-99 (`.git/wave-c/fact-99-48-105.md`)
   bestätigt: Event nur bei Wertänderung wie matter.js (`BooleanStateServer.ts:20-28`, `OccupancySensingServer.ts:68-69`)
-  und chip; `BD-Matter-BooleanState-EventFollowsReadings` wird in C-M geschlossen, Bool-Materialiser
-  (`materializers.go:96`, `:103`) entfällt (Bruch).
+  und chip; `BD-Matter-BooleanState-EventFollowsReadings` wird in C-M geschlossen. Umgesetzt (WC-M1): die Zwillinge
+  entfallen (Bruch), die Bool-Materialiser bleiben und bauen den einen zustandsbehafteten Server mit `Source`.
 - **F-105:** verlangt der Helfer ein Schreibverhalten auf ACL-Listen, das von matter.js abweicht → Wizard-Schritt. **Geklärt (F-105): keine Abweichung, kein Wizard.**
 
 **O2 — #87: Behält die Attestierung die neue DER-Grenze (Tiefe ≤ 32, höchstens 5120 Knoten), die matter.js nicht hat?**

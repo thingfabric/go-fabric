@@ -218,6 +218,11 @@ func (v *ChangeToModeRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ChangeToModeRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdChangeToMode
+}
+
 func decodeChangeToModeRequest(n spec.Node) (any, error) {
 	return spec.DecodeStruct[ChangeToModeRequest](n)
 }

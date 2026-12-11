@@ -34,7 +34,7 @@ var _ TimedCommandProvider = (*timedProviderDispatcher)(nil)
 // interaction passes the same command through to the server.
 func TestHandleInvokeRequest_TimedFromProvider(t *testing.T) {
 	t.Parallel()
-	path := ConcreteCommandPath{Endpoint: 1, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	path := ConcreteCommandPath{Endpoint: 1, Cluster: 0x0006, Command: 0x01}
 	req := InvokeRequest{Invokes: []CommandInvocation{{Path: path}}}
 
 	d := &timedProviderDispatcher{timed: map[uint32]bool{0x01: true}}
@@ -57,7 +57,7 @@ func TestHandleInvokeRequest_TimedFromProvider(t *testing.T) {
 	// A provider that says "not timed" wins over the schema table too:
 	// AdministratorCommissioning.OpenCommissioningWindow is timed in the
 	// schema, but the gate takes the resolved server's answer.
-	acPath := ConcreteCommandPath{Endpoint: 0, Cluster: 0x003C, Command: 0x00, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	acPath := ConcreteCommandPath{Endpoint: 0, Cluster: 0x003C, Command: 0x00}
 	resp = HandleInvokeRequest(unchecked(), d, func() contract.Subject { s := contract.SubjectOf(unchecked()); s.Timed = false; return s }(), InvokeRequest{Invokes: []CommandInvocation{{Path: acPath}}})
 	if len(resp.Responses) == 1 && resp.Responses[0].IsStatus && resp.Responses[0].Status.Status == StatusNeedsTimedInteraction {
 		t.Errorf("provider answered not-timed, gate still answered NEEDS_TIMED_INTERACTION")
@@ -69,7 +69,7 @@ func TestHandleInvokeRequest_TimedFromProvider(t *testing.T) {
 // (0x0099/0x02) is "T" in the snapshot.
 func TestHandleInvokeRequest_TimedSchemaFallback(t *testing.T) {
 	t.Parallel()
-	path := ConcreteCommandPath{Endpoint: 1, Cluster: 0x0099, Command: 0x02, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	path := ConcreteCommandPath{Endpoint: 1, Cluster: 0x0099, Command: 0x02}
 	d := &invokeCountingDispatcher{}
 	resp := HandleInvokeRequest(unchecked(), d, func() contract.Subject { s := contract.SubjectOf(unchecked()); s.Timed = false; return s }(), InvokeRequest{Invokes: []CommandInvocation{{Path: path}}})
 	if len(resp.Responses) != 1 || !resp.Responses[0].IsStatus || resp.Responses[0].Status.Status != StatusNeedsTimedInteraction {

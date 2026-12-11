@@ -171,8 +171,11 @@ func TestStopUnsubscribesTheHostNotifiers(t *testing.T) {
 		if err := b.Stop(ctx); err != nil {
 			t.Fatalf("Stop: %v", err)
 		}
-		if n := src.unsubs.Load(); n != 1 {
-			t.Errorf("unsubscribe calls after Stop = %d, want 1 — the host's notifier still calls into a stopped bridge", n)
+		// Two listeners: the bridge's and the one the materialised
+		// BooleanState server registers to store the readings, which its
+		// MatterClose ends.
+		if n := src.unsubs.Load(); n != 2 {
+			t.Errorf("unsubscribe calls after Stop = %d, want 2 — the host's notifier still calls into a stopped bridge", n)
 		}
 	})
 }

@@ -51,7 +51,7 @@ func TestKitDefaultsOverTheWire(t *testing.T) {
 
 	// OnOff Toggle.
 	toggle := im.ConcreteCommandPath{Endpoint: lightEP, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdToggle}
-	if res, err := fabrictest.Invoke(ctx, pair, toggle, nil); err != nil || res.Status != im.StatusSuccess {
+	if res, err := fabrictest.Invoke(ctx, pair, toggle.Endpoint, spec.CustomRequest{Cluster: toggle.Cluster, Command: toggle.Command}); err != nil || res.Status != im.StatusSuccess {
 		t.Fatalf("Toggle: %+v, %v", res, err)
 	}
 	if got, err := fabrictest.Read(ctx, pair, attributePath(lightEP, onoffdef.ClusterID, onoffdef.AttrOnOff)); err != nil || !got.Value.El.Bool {
@@ -62,7 +62,7 @@ func TestKitDefaultsOverTheWire(t *testing.T) {
 	// stub before this wave.
 	move := im.ConcreteCommandPath{Endpoint: lightEP, Cluster: lvldef.ClusterID, Command: lvldef.CmdMoveToLevel}
 	req := lvldef.MoveToLevelRequest{Level: 100, TransitionTime: spec.ValueOf(uint16(0))}
-	if res, err := fabrictest.Invoke(ctx, pair, move, req); err != nil || res.Status != im.StatusSuccess {
+	if res, err := fabrictest.Invoke(ctx, pair, move.Endpoint, spec.CustomRequest{Cluster: move.Cluster, Command: move.Command, Fields: req}); err != nil || res.Status != im.StatusSuccess {
 		t.Fatalf("MoveToLevel: %+v, %v", res, err)
 	}
 	if got, err := fabrictest.Read(ctx, pair, attributePath(lightEP, lvldef.ClusterID, lvldef.AttrCurrentLevel)); err != nil || got.Value.El.Uint != 100 {

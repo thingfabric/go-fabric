@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster/core"
 )
@@ -198,7 +200,7 @@ func TestCommissioningWindow_InstallError_RevokesAndReturnsError(t *testing.T) {
 		t.Errorf("OpenWindow error = %v, want wrapping %v", err, installErr)
 	}
 
-	if snap := w.CurrentWindow(); snap.Status != core.WindowStatusClosed {
+	if snap := w.CurrentWindow(); snap.Status != admdef.CommissioningWindowStatusWindowNotOpen {
 		t.Errorf("Status after install error = %v, want Closed", snap.Status)
 	}
 }

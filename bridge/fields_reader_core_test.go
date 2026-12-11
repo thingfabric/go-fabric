@@ -39,7 +39,7 @@ func readCoreFields(t *testing.T, cluster datatype.ClusterID, cmd datatype.Comma
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := commandFieldsReader(im.ConcreteCommandPath{Cluster: cluster, Command: cmd}, dec, opener)
+	v, err := commandFieldsReader(im.WildcardCommandPath{Cluster: cluster, Command: cmd}, dec, opener)
 	if err != nil {
 		t.Fatalf("0x%04X/0x%02X: %v", cluster, cmd, err)
 	}
@@ -138,7 +138,7 @@ func TestCoreRequestTruncatedIsMalformed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = commandFieldsReader(im.ConcreteCommandPath{Cluster: opcredsdef.ClusterID, Command: opcredsdef.CmdAddNoc}, dec, opener)
+	_, err = commandFieldsReader(im.WildcardCommandPath{Cluster: opcredsdef.ClusterID, Command: opcredsdef.CmdAddNoc}, dec, opener)
 	if err == nil {
 		t.Fatal("a truncated AddNOC decoded")
 	}

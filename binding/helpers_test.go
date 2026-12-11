@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // logEntry is one captured log record.
@@ -286,7 +285,7 @@ type fakeGroupTarget struct {
 	group       datatype.GroupID
 }
 
-func (fakeGroupTarget) Invoke(context.Context, im.ConcreteCommandPath, spec.Encodable) error {
+func (fakeGroupTarget) Invoke(context.Context, spec.RequestPayload) error {
 	return nil
 }
 

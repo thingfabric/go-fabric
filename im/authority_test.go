@@ -50,7 +50,7 @@ func (d authorityProbeACL) CheckACL(_ context.Context, subject contract.Subject,
 // stop at the accessing-fabric gate first (TestFabricScopedInvokeNeedsAFabric).
 func probeInvoke(ctx context.Context, d Dispatcher) StatusCode {
 	resp := HandleInvokeRequest(ctx, d, contract.SubjectOf(ctx), InvokeRequest{Invokes: []CommandInvocation{{
-		Path: ConcreteCommandPath{Endpoint: 0, Cluster: 0x0065, Command: 0x02, HasEndpoint: true, HasCluster: true, HasCommand: true},
+		Path: ConcreteCommandPath{Endpoint: 0, Cluster: 0x0065, Command: 0x02},
 	}}})
 	return resp.Responses[0].Status.Status
 }
@@ -66,7 +66,7 @@ func TestFabricScopedInvokeNeedsAFabric(t *testing.T) {
 	invoke := func(ctx context.Context, cluster datatype.ClusterID, command datatype.CommandID) StatusCode {
 		d := &authorityProbe{}
 		resp := HandleInvokeRequest(ctx, d, contract.SubjectOf(ctx), InvokeRequest{Invokes: []CommandInvocation{{
-			Path: ConcreteCommandPath{Endpoint: 0, Cluster: cluster, Command: command, HasEndpoint: true, HasCluster: true, HasCommand: true},
+			Path: ConcreteCommandPath{Endpoint: 0, Cluster: cluster, Command: command},
 		}}})
 		return resp.Responses[0].Status.Status
 	}
@@ -145,7 +145,7 @@ func TestGroupInvokeReport(t *testing.T) {
 	t.Parallel()
 	toggle := wildcardInvoke(6, 2)
 	concrete := toggle
-	concrete.Path.Endpoint, concrete.Path.HasEndpoint = 2, true
+	concrete.Path = WildcardCommandPath{Cluster: 6, Command: 2}.At(2)
 
 	d := &groupFakeDispatcher{deny: map[uint16]bool{3: true}}
 	r := HandleGroupInvoke(groupCtx(2, 3), d, contract.SubjectOf(groupCtx(2, 3)), InvokeRequest{Invokes: []CommandInvocation{toggle}}, nil)
@@ -176,7 +176,7 @@ func TestGroupInvokeReport(t *testing.T) {
 	invokedBefore := len(d.invoked)
 	r = HandleGroupInvoke(groupCtx(2, 3), d, contract.SubjectOf(groupCtx(2, 3)), InvokeRequest{Invokes: []CommandInvocation{bad}}, nil)
 	if !r.Processed || r.Status != StatusConstraintError || len(r.Dispatched) != 1 ||
-		r.Dispatched[0].Path.Endpoint != 2 || !r.Dispatched[0].Path.HasEndpoint || r.Dispatched[0].Status != StatusConstraintError {
+		r.Dispatched[0].Path.Endpoint != 2 || r.Dispatched[0].Status != StatusConstraintError {
 		t.Errorf("rejected fields: %+v", r)
 	}
 	if len(d.invoked) != invokedBefore {

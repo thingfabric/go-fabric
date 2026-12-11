@@ -75,7 +75,7 @@ func TestInvokeRequest_NonEmptyFieldsDecodes(t *testing.T) {
 	// CommandFieldsReader: recognises cluster=0x0006 command=0x01 and drains
 	// the container before returning a non-nil onFields{}.
 	fieldsReader := im.CommandFieldsReader(func(
-		path im.ConcreteCommandPath,
+		path im.CommandPath,
 		dec *tlv.Decoder,
 		_ tlv.Element,
 	) (any, error) {
@@ -106,7 +106,7 @@ func TestInvokeRequest_NonEmptyFieldsDecodes(t *testing.T) {
 				}
 			}
 		}
-		if path.Cluster == 0x0006 && path.Command == 0x01 {
+		if path.ClusterID() == 0x0006 && path.CommandID() == 0x01 {
 			return onFields{Parsed: true}, nil
 		}
 		return nil, nil
@@ -122,9 +122,9 @@ func TestInvokeRequest_NonEmptyFieldsDecodes(t *testing.T) {
 	}
 
 	inv := req.Invokes[0]
-	if inv.Path.Cluster != 0x0006 || inv.Path.Command != 0x01 {
+	if inv.Path.ClusterID() != 0x0006 || inv.Path.CommandID() != 0x01 {
 		t.Errorf("path: cluster=%#x cmd=%#x, want cluster=0x0006 cmd=0x01",
-			inv.Path.Cluster, inv.Path.Command)
+			inv.Path.ClusterID(), inv.Path.CommandID())
 	}
 
 	// ADR-0013 D#6 invariant: Fields must be non-nil when the reader

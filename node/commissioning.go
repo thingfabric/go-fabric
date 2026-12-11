@@ -12,9 +12,10 @@ import (
 	"sync"
 	"time"
 
+	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/spake2"
@@ -202,7 +203,7 @@ func (h *commissioningHost) transition(ctx context.Context, window *bridge.Commi
 		h.logger.Info("commissioning.own_window.open", slog.Int("discriminator", int(adv.Discriminator)))
 		return false
 	}
-	if snap.Status == core.WindowStatusEnhanced && window.HasSuppliedVerifier() {
+	if snap.Status == admdef.CommissioningWindowStatusEnhancedWindowOpen && window.HasSuppliedVerifier() {
 		adv := h.advertisement()
 		adv.Discriminator = window.Discriminator()
 		adv.CommissioningMode = 2 // §4.3.1.3 CM=2: enhanced window opened by an admin
@@ -222,7 +223,7 @@ func (h *commissioningHost) transition(ctx context.Context, window *bridge.Commi
 		h.logger.Info("commissioning.window.open", slog.Int("discriminator", int(adv.Discriminator)))
 		return false
 	}
-	if snap.Status == core.WindowStatusBasic {
+	if snap.Status == admdef.CommissioningWindowStatusBasicWindowOpen {
 		// An administrator's basic window (OpenBasicCommissioningWindow,
 		// the BC feature): PASE with the configured passcode and the
 		// commissionable record under the configured discriminator, CM=1
@@ -239,7 +240,7 @@ func (h *commissioningHost) transition(ctx context.Context, window *bridge.Commi
 		h.logger.Info("commissioning.basic_window.open", slog.Int("discriminator", int(h.advert.Discriminator)))
 		return false
 	}
-	if snap.Status == core.WindowStatusClosed {
+	if snap.Status == admdef.CommissioningWindowStatusWindowNotOpen {
 		// No window: no PASE acceptor and no commissionable record
 		// (matter.js #closeWindow: removePaseCommissioner,
 		// exitCommissioningMode).
@@ -455,7 +456,7 @@ func (h *commissioningHost) snapshot(window *bridge.CommissioningWindow) WindowS
 	if snap.Open {
 		snap.OpenedAt, snap.Deadline, snap.Timeout = st.OpenedAt, st.Deadline, st.Timeout
 		switch {
-		case !snap.Own && snap.Administrator.Status == core.WindowStatusBasic:
+		case !snap.Own && snap.Administrator.Status == admdef.CommissioningWindowStatusBasicWindowOpen:
 			snap.Kind = WindowAdministratorBasic
 		case !snap.Own:
 			snap.Kind = WindowEnhanced

@@ -29,12 +29,12 @@ func (c *changingOccupancy) MatterOccupancySelection() contract.OccupancySelecti
 // TestOccupancySelectionIsResolvedAtConstruction holds the server's
 // FeatureMap to the selection its source stated at construction: the
 // FeatureMap is fixed (quality F), and the selection is resolved — and a
-// refused one would fail — in NewOccupancySensing, never at a read.
+// refused one would fail — when the server is built, never at a read.
 func TestOccupancySelectionIsResolvedAtConstruction(t *testing.T) {
 	t.Parallel()
 	src := &changingOccupancy{}
 	src.detectors.Store(uint32(occdef.FeatureRadar))
-	srv, err := measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: src})
+	srv, err := measurement.SourcedOccupancy(src)
 	if err != nil {
 		t.Fatal(err)
 	}

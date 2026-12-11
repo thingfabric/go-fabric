@@ -60,7 +60,7 @@ func TestThreadBorderRouterOverTheWire(t *testing.T) {
 		t.Fatal("no tbr endpoint")
 	}
 
-	res, err := fabrictest.Invoke(ctx, pair, client.CommandAt(ep, tbrm.ClusterID, tbrm.CmdGetActiveDatasetRequest), tbrm.GetActiveDatasetRequestRequest{})
+	res, err := fabrictest.Invoke(ctx, pair, ep, tbrm.GetActiveDatasetRequestRequest{})
 	mustT(t, err)
 	var ds tbrm.DatasetResponse
 	mustT(t, ds.DecodeTLV(res.Fields))
@@ -68,20 +68,19 @@ func TestThreadBorderRouterOverTheWire(t *testing.T) {
 		t.Errorf("active dataset %x, want empty", ds.Dataset)
 	}
 
-	set := client.CommandAt(ep, tbrm.ClusterID, tbrm.CmdSetActiveDatasetRequest)
 	crumb := uint64(7)
 	req := tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset, Breadcrumb: &crumb}
 	var se *client.StatusError
-	if _, err := fabrictest.InvokeUntimed(ctx, pair, set, req); !errors.As(err, &se) || se.Status != im.StatusNeedsTimedInteraction {
+	if _, err := fabrictest.InvokeUntimed(ctx, pair, ep, req); !errors.As(err, &se) || se.Status != im.StatusNeedsTimedInteraction {
 		t.Errorf("untimed SetActiveDatasetRequest: %v, want NEEDS_TIMED_INTERACTION", err)
 	}
-	if _, err := fabrictest.InvokeTimed(ctx, pair, set, req); !errors.As(err, &se) || se.Status != im.StatusFailsafeRequired {
+	if _, err := fabrictest.InvokeTimed(ctx, pair, ep, req); !errors.As(err, &se) || se.Status != im.StatusFailsafeRequired {
 		t.Errorf("unarmed SetActiveDatasetRequest: %v, want FAILSAFE_REQUIRED", err)
 	}
 
-	_, err = fabrictest.Invoke(ctx, pair, client.CommandAt(0, gcdef.ClusterID, gcdef.CmdArmFailSafe), gcdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 1})
+	_, err = fabrictest.Invoke(ctx, pair, 0, gcdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 1})
 	mustT(t, err)
-	if _, err := fabrictest.InvokeTimed(ctx, pair, set, req); err != nil {
+	if _, err := fabrictest.InvokeTimed(ctx, pair, ep, req); err != nil {
 		t.Fatalf("armed SetActiveDatasetRequest: %v", err)
 	}
 	if !bytes.Equal(fake.Active(), chipDataset) || fake.State() != "leader" {
@@ -98,11 +97,11 @@ func TestThreadBorderRouterOverTheWire(t *testing.T) {
 		t.Errorf("management %+v", st)
 	}
 	// A second activation finds the dataset configured (:223-230).
-	if _, err := fabrictest.InvokeTimed(ctx, pair, set, req); !errors.As(err, &se) || se.Status != im.StatusInvalidInState {
+	if _, err := fabrictest.InvokeTimed(ctx, pair, ep, req); !errors.As(err, &se) || se.Status != im.StatusInvalidInState {
 		t.Errorf("second SetActiveDatasetRequest: %v, want INVALID_IN_STATE", err)
 	}
 
-	_, err = fabrictest.Invoke(ctx, pair, client.CommandAt(0, gcdef.ClusterID, gcdef.CmdCommissioningComplete), gcdef.CommissioningCompleteRequest{})
+	_, err = fabrictest.Invoke(ctx, pair, 0, gcdef.CommissioningCompleteRequest{})
 	mustT(t, err)
 
 	mustT(t, diag.Refresh(ctx))
@@ -113,7 +112,7 @@ func TestThreadBorderRouterOverTheWire(t *testing.T) {
 		t.Errorf("diagnostics %+v", st)
 	}
 
-	res, err = fabrictest.Invoke(ctx, pair, client.CommandAt(ep, ncdef.ClusterID, ncdef.CmdScanNetworks), ncdef.ScanNetworksRequest{})
+	res, err = fabrictest.Invoke(ctx, pair, ep, ncdef.ScanNetworksRequest{})
 	mustT(t, err)
 	var scan ncdef.ScanNetworksResponse
 	mustT(t, scan.DecodeTLV(res.Fields))
@@ -143,9 +142,9 @@ func TestThreadBorderRouterFailSafeExpiryOverTheWire(t *testing.T) {
 		Bridged: []node.Endpoint{fabrictest.Endpoint("tbr", 0x0091, mgmt)},
 	}})
 	ep, _ := pair.Device.EndpointOf("tbr")
-	_, err = fabrictest.Invoke(ctx, pair, client.CommandAt(0, gcdef.ClusterID, gcdef.CmdArmFailSafe), gcdef.ArmFailSafeRequest{ExpiryLengthSeconds: 1})
+	_, err = fabrictest.Invoke(ctx, pair, 0, gcdef.ArmFailSafeRequest{ExpiryLengthSeconds: 1})
 	mustT(t, err)
-	_, err = fabrictest.InvokeTimed(ctx, pair, client.CommandAt(ep, tbrm.ClusterID, tbrm.CmdSetActiveDatasetRequest), tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset})
+	_, err = fabrictest.InvokeTimed(ctx, pair, ep, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset})
 	var se *client.StatusError
 	if !errors.As(err, &se) || se.Status != im.StatusTimeout {
 		t.Errorf("SetActiveDatasetRequest past the fail-safe: %v, want TIMEOUT", err)

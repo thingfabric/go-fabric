@@ -111,7 +111,7 @@ func TestPASEAdoptedSessionKeepsAdministerOnWrite(t *testing.T) {
 func TestPASEAdoptedSessionKeepsAdministerOnInvoke(t *testing.T) {
 	d := &paseAdoptedACLDispatcher{fakeDispatcher{invokeStat: StatusSuccess}}
 	req := InvokeRequest{Invokes: []CommandInvocation{{
-		Path: ConcreteCommandPath{Endpoint: 0, HasEndpoint: true, Cluster: 0x003F, HasCluster: true, Command: 0x0000, HasCommand: true},
+		Path: ConcreteCommandPath{Endpoint: 0, Cluster: 0x003F, Command: 0x0000},
 	}}}
 
 	ir := HandleInvokeRequest(paseAdoptedCtx(2), d, contract.SubjectOf(paseAdoptedCtx(2)), req)

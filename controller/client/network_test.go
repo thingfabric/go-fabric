@@ -426,7 +426,7 @@ func TestWriteAndInvokeForward(t *testing.T) {
 		}
 		invoked := make(chan error, 1)
 		go func() {
-			_, err := sn.node.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 1, Cluster: onoff.ClusterID, Command: onoff.CmdToggle}, nil, interaction.InvokeOptions{})
+			_, err := sn.node.Invoke(ctx, 1, onoff.ToggleRequest{}, interaction.InvokeOptions{})
 			invoked <- err
 		}()
 		inv := sn.next(t)

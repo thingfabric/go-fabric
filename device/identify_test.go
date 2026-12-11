@@ -68,20 +68,19 @@ func TestIdentifyReachesTheHost(t *testing.T) {
 		}
 		return uint16(v.Value.El.Uint) //nolint:gosec // a uint16 attribute
 	}
-	if _, err := fabrictest.Invoke(ctx, pair, client.CommandAt(ep, identifydef.ClusterID, identifydef.CmdIdentify), identifydef.IdentifyRequest{IdentifyTime: 30}); err != nil {
+	if _, err := fabrictest.Invoke(ctx, pair, ep, identifydef.IdentifyRequest{IdentifyTime: 30}); err != nil {
 		t.Fatal(err)
 	}
 	if got := identifyTime(); got == 0 || got > 30 {
 		t.Fatalf("IdentifyTime %d after Identify(30)", got)
 	}
-	if _, err := fabrictest.Invoke(ctx, pair, client.CommandAt(ep, identifydef.ClusterID, identifydef.CmdTriggerEffect),
-		identifydef.TriggerEffectRequest{EffectIdentifier: identifydef.EffectIdentifierBlink, EffectVariant: identifydef.EffectVariantDefault}); err != nil {
+	if _, err := fabrictest.Invoke(ctx, pair, ep, identifydef.TriggerEffectRequest{EffectIdentifier: identifydef.EffectIdentifierBlink, EffectVariant: identifydef.EffectVariantDefault}); err != nil {
 		t.Fatal(err)
 	}
 	mu.Lock()
 	refuse = true
 	mu.Unlock()
-	_, err = fabrictest.Invoke(ctx, pair, client.CommandAt(ep, identifydef.ClusterID, identifydef.CmdIdentify), identifydef.IdentifyRequest{IdentifyTime: 0})
+	_, err = fabrictest.Invoke(ctx, pair, ep, identifydef.IdentifyRequest{IdentifyTime: 0})
 	var se *client.StatusError
 	if !errors.As(err, &se) || se.Status != im.StatusBusy {
 		t.Fatalf("a refused Identify: %v, want BUSY", err)

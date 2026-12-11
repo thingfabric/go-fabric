@@ -59,8 +59,8 @@ func TestUnmarshalInvokeRequest_NilFieldsReader(t *testing.T) {
 		t.Fatalf("Invokes: got %d, want 1", len(req.Invokes))
 	}
 	inv := req.Invokes[0]
-	if inv.Path.Cluster != 0x30 || inv.Path.Command != 0x00 {
-		t.Errorf("path: cluster=%x cmd=%x, want cluster=0x30 cmd=0x00", inv.Path.Cluster, inv.Path.Command)
+	if inv.Path.ClusterID() != 0x30 || inv.Path.CommandID() != 0x00 {
+		t.Errorf("path: cluster=%x cmd=%x, want cluster=0x30 cmd=0x00", inv.Path.ClusterID(), inv.Path.CommandID())
 	}
 	// Fields are skipped when the reader is nil — the decoder must
 	// not panic AND must not surface an error; the path-only Invoke

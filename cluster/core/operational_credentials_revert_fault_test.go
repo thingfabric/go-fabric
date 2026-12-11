@@ -110,7 +110,7 @@ func updateInFailSafe(ctx context.Context, t *testing.T, oc *core.OperationalCre
 	before := readCredentials(ctx, t, st, idx)
 	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 	nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID+7)
-	if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
+	if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("UpdateNOC: %+v, %v", resp, err)
 	}
 	if _, err := oc.MatterInvoke(fabCtx, 0x0C, opcredsdef.SetVidVerificationStatementRequest{VendorId: new(datatype.VendorID(0x1235)), VidVerificationStatement: new(bytes.Repeat([]byte{7}, 85))}); err != nil {

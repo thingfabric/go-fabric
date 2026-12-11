@@ -43,7 +43,7 @@ func dispatched(t *testing.T, srv contract.ClusterServer, attrID datatype.Attrib
 	if len(results) != 1 {
 		t.Fatalf("cluster 0x%04X: %d write results", cluster, len(results))
 	}
-	r := d.Invoke(ctx, contract.SubjectOf(ctx), im.ConcreteCommandPath{Endpoint: 2, Cluster: cluster, Command: cmdID, HasEndpoint: true}, nil)
+	r := d.Invoke(ctx, contract.SubjectOf(ctx), im.ConcreteCommandPath{Endpoint: 2, Cluster: cluster, Command: cmdID}, nil)
 	return results[0].Status, r.Status
 }
 

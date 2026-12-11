@@ -16,7 +16,7 @@ func absentFieldsRequest(t *testing.T) []byte {
 	t.Helper()
 	enc := tlv.NewEncoder()
 	im.MarshalInvokeRequestTLV(enc, im.InvokeRequest{Invokes: []im.CommandInvocation{{
-		Path: im.ConcreteCommandPath{Endpoint: 1, HasEndpoint: true, Cluster: 0x0003, Command: 0x00},
+		Path: im.ConcreteCommandPath{Endpoint: 1, Cluster: 0x0003, Command: 0x00},
 	}}}, func(*tlv.Encoder, tlv.Tag, any) {})
 	wire, err := enc.Bytes()
 	if err != nil {
@@ -39,9 +39,9 @@ func TestAbsentCommandFieldsReadAsAnEmptyStructure(t *testing.T) {
 	wire := absentFieldsRequest(t)
 
 	calls := 0
-	refuse := func(path im.ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+	refuse := func(path im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
 		calls++
-		if path.Cluster != 0x0003 || el.Type != tlv.TypeStructure || !el.IsContainer {
+		if path.ClusterID() != 0x0003 || el.Type != tlv.TypeStructure || !el.IsContainer {
 			t.Errorf("reader got path %+v, element %+v; want the command's path and a structure", path, el)
 		}
 		return nil, &im.FieldError{Status: im.StatusInvalidCommand, Reason: "missing"}
@@ -54,7 +54,7 @@ func TestAbsentCommandFieldsReadAsAnEmptyStructure(t *testing.T) {
 		t.Errorf("reader calls %d, %+v; want one call and INVALID_COMMAND", calls, req.Invokes[0])
 	}
 
-	value := func(_ im.ConcreteCommandPath, dec *tlv.Decoder, _ tlv.Element) (any, error) {
+	value := func(_ im.CommandPath, dec *tlv.Decoder, _ tlv.Element) (any, error) {
 		if next, err := dec.Next(); err != nil || !next.IsEndContainer {
 			t.Errorf("the structure is not empty: %+v, %v", next, err)
 		}

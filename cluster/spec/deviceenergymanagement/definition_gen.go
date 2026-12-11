@@ -811,6 +811,11 @@ func (v *PowerAdjustRequestRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (PowerAdjustRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdPowerAdjustRequest
+}
+
 // CancelPowerAdjustRequestRequest is the CancelPowerAdjustRequest command payload.
 type CancelPowerAdjustRequestRequest struct{}
 
@@ -823,6 +828,11 @@ func (v CancelPowerAdjustRequestRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag
 // DecodeTLV decodes the structure n into v.
 func (v *CancelPowerAdjustRequestRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "CancelPowerAdjustRequest")
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (CancelPowerAdjustRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdCancelPowerAdjustRequest
 }
 
 // StartTimeAdjustRequestRequest is the StartTimeAdjustRequest command payload.
@@ -847,6 +857,11 @@ func (v *StartTimeAdjustRequestRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (StartTimeAdjustRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdStartTimeAdjustRequest
+}
+
 // PauseRequestRequest is the PauseRequest command payload.
 type PauseRequestRequest struct {
 	Duration uint32              // 0: elapsed-s, M, desc
@@ -869,6 +884,11 @@ func (v *PauseRequestRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (PauseRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdPauseRequest
+}
+
 // ResumeRequestRequest is the ResumeRequest command payload.
 type ResumeRequestRequest struct{}
 
@@ -881,6 +901,11 @@ func (v ResumeRequestRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *ResumeRequestRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "ResumeRequest")
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (ResumeRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdResumeRequest
 }
 
 // ModifyForecastRequestRequest is the ModifyForecastRequest command payload.
@@ -926,6 +951,11 @@ func (v ModifyForecastRequestRequest) Clone() ModifyForecastRequestRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ModifyForecastRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdModifyForecastRequest
+}
+
 // RequestConstraintBasedForecastRequest is the RequestConstraintBasedForecast command payload.
 type RequestConstraintBasedForecastRequest struct {
 	Constraints []ConstraintsStruct // 0: list[ConstraintsStruct], M, max 10
@@ -966,6 +996,11 @@ func (v RequestConstraintBasedForecastRequest) Clone() RequestConstraintBasedFor
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (RequestConstraintBasedForecastRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRequestConstraintBasedForecast
+}
+
 // CancelRequestRequest is the CancelRequest command payload.
 type CancelRequestRequest struct{}
 
@@ -978,6 +1013,11 @@ func (v CancelRequestRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *CancelRequestRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "CancelRequest")
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (CancelRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdCancelRequest
 }
 
 // PowerAdjustStartEvent is the PowerAdjustStart event payload.

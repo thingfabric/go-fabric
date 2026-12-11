@@ -19,9 +19,9 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/im"
 
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -471,7 +471,7 @@ func TestFailSafeOfTheLastFabricEndsWithIt(t *testing.T) {
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
 	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 	n, c, s := commissioned(t, cfg)
-	if _, err := s.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: gencommdef.ClusterID, Command: gencommdef.CmdArmFailSafe, HasEndpoint: true, HasCluster: true, HasCommand: true},
+	if _, err := s.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: gencommdef.ClusterID, Command: gencommdef.CmdArmFailSafe},
 		gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}.EncodeTLV); err != nil {
 		t.Fatalf("ArmFailSafe: %v", err)
 	}

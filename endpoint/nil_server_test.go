@@ -44,7 +44,7 @@ func TestNilClusterServerIsDroppedEverywhere(t *testing.T) {
 	ctx := context.Background()
 	other := uint32(0xFFF1FC99)
 	cmd := func(e uint16) im.ConcreteCommandPath {
-		return im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(e), Cluster: datatype.ClusterID(other), HasEndpoint: true, HasCluster: true, HasCommand: true}
+		return im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(e), Cluster: datatype.ClusterID(other)}
 	}
 	attr := func(e uint16) im.ConcreteAttributePath {
 		return im.ConcreteAttributePath{Endpoint: datatype.EndpointNumber(e), Cluster: datatype.ClusterID(other), HasEndpoint: true, HasCluster: true, HasAttribute: true}
@@ -81,9 +81,11 @@ func TestNilClusterServerIsDroppedEverywhere(t *testing.T) {
 			"IsTimedCommand":     func() { d.IsTimedCommand(datatype.EndpointNumber(e), datatype.ClusterID(other), 0) },
 			"CurrentDataVersion": func() { d.CurrentDataVersion(ctx, datatype.EndpointNumber(e), datatype.ClusterID(other)) },
 			"Invoke":             func() { d.Invoke(ctx, contract.InternalSubject(), cmd(e), nil) },
-			"InvokeAuthorized":   func() { d.InvokeAuthorized(ctx, contract.InternalSubject(), cmd(e), nil, allowCmd) },
+			"InvokeAuthorized": func() {
+				d.InvokeAuthorized(ctx, contract.InternalSubject(), im.WildcardCommandPath{Cluster: datatype.ClusterID(other)}, nil, allowCmd)
+			},
 			"CommandTargets": func() {
-				d.CommandTargets(im.ConcreteCommandPath{Cluster: datatype.ClusterID(other), HasCluster: true, HasCommand: true}, allowCmd)
+				d.CommandTargets(im.WildcardCommandPath{Cluster: datatype.ClusterID(other)}, allowCmd)
 			},
 			"CommandPathStatus": func() { d.CommandPathStatus(cmd(e)) },
 			"EventPathStatus": func() {

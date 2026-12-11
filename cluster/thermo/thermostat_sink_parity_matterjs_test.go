@@ -277,7 +277,7 @@ func TestInboundSettersDoNotCallTheSink(t *testing.T) {
 	})
 	defer unsub()
 
-	srv.SetSystemMode(uint8(tdef.SystemModeHeat))
+	srv.SetSystemMode(tdef.SystemModeHeat)
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrSystemMode); v != uint8(tdef.SystemModeHeat) {
 		t.Errorf("SystemMode = %v, want Heat", v)
 	}
@@ -310,7 +310,7 @@ func TestInboundSettersDoNotCallTheSink(t *testing.T) {
 func TestInboundSystemModeTheSelectionCannotServe(t *testing.T) {
 	t.Parallel()
 	srv := newHeatOnly()
-	srv.SetSystemMode(uint8(tdef.SystemModeCool))
+	srv.SetSystemMode(tdef.SystemModeCool)
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrSystemMode); v != uint8(tdef.SystemModeHeat) {
 		t.Errorf("SystemMode = %v, want Heat kept", v)
 	}

@@ -5,13 +5,13 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 
-	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
@@ -19,98 +19,37 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/tlv"
 )
 
-// entryNode is v, an entry of a fabric-scoped list in its generated
-// type, as the TLV node appendToList adds: its FabricIndex (254) left out,
-// which the device fills in from the accessing fabric.
-func entryNode(v spec.Encodable) (spec.Node, error) {
-	enc := tlv.NewEncoder()
-	v.EncodeTLV(enc, tlv.AnonymousTag())
-	b, err := enc.Bytes()
-	if err != nil {
-		return spec.Node{}, err
-	}
-	n, err := spec.ReadElement(tlv.NewDecoder(b))
-	if err != nil {
-		return spec.Node{}, err
-	}
-	n.Children = slices.DeleteFunc(n.Children, func(c spec.Node) bool {
-		return c.El.Tag.Kind == tlv.TagKindContext && c.El.Tag.Number == fabricIndexTag
+// appendEntry adds v to a fabric-scoped list attribute (Binding, ACL,
+// GroupKeyMap) through the client's typed read-modify-write
+// ([client.UpdateFabricScopedList]): the fabric's entries read, v appended,
+// the list written back without any FabricIndex, which the device fills
+// in. present, when set, reports an existing entry that already is the one
+// to add: the list is then left as it is.
+func appendEntry[T spec.Encodable, P interface {
+	*T
+	DecodeTLV(spec.Node) error
+}](ctx context.Context, n *client.Node, path im.ConcreteAttributePath, v T, present func(T) bool) error {
+	err := client.UpdateFabricScopedList[T, P](ctx, n, path, func(es []T) ([]T, error) {
+		if present != nil && slices.ContainsFunc(es, present) {
+			return nil, errPresent
+		}
+		return append(es, v), nil
 	})
-	return n, nil
-}
-
-// fabricIndexTag is the field of a fabric-scoped struct the device sets.
-const fabricIndexTag = 254
-
-// appendEntry is appendToList of v in its generated type.
-func appendEntry(ctx context.Context, n *client.Node, path im.ConcreteAttributePath, v spec.Encodable, present func(spec.Node) bool) error {
-	entry, err := entryNode(v)
-	if err != nil {
-		return err
+	if errors.Is(err, errPresent) {
+		return nil
 	}
-	return appendToList(ctx, n, path, entry, present)
+	return err
 }
+
+// errPresent ends an [appendEntry] whose entry is there already.
+var errPresent = errors.New("the entry is present")
 
 // listPath is the path of a list attribute 0x0000 (Binding, ACL,
 // GroupKeyMap — each its cluster's first attribute).
 func listPath(ep datatype.EndpointNumber, cluster datatype.ClusterID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-}
-
-// appendToList reads a fabric-scoped list attribute (our fabric's entries),
-// appends entry and writes the list back — the whole list in one write
-// (DisableListChunking, as node/binding_live_test.go's Binding write).
-//
-// present, when set, reports an existing entry that already is the one
-// to add: the list is then left as it is.
-func appendToList(ctx context.Context, n *client.Node, path im.ConcreteAttributePath, entry spec.Node, present func(spec.Node) bool) error {
-	rep, err := n.Read(ctx, client.ReadRequest{Attributes: []im.ConcreteAttributePath{path}, IncludeKnownVersions: true})
-	if err != nil {
-		return err
-	}
-	list, err := readList(rep, path)
-	if err != nil {
-		return err
-	}
-	if present != nil {
-		for _, c := range list.Children {
-			if present(c) {
-				return nil
-			}
-		}
-	}
-	entry.El.Tag = tlv.AnonymousTag()
-	list.Children = append(list.Children, entry)
-	st, err := n.Write(ctx, []interaction.WriteRequest{{Path: path, Value: interaction.Raw(list)}}, interaction.WriteOptions{DisableListChunking: true})
-	if err != nil {
-		return err
-	}
-	return st.Err()
-}
-
-// readList is the list a read of path reported, as a new array to extend.
-// A read without the list — a status in its place, or neither a value nor
-// a status (an empty report, an entry the assembler dropped as malformed),
-// or a value that is not a list — is an error: appendToList must not take
-// it for an empty list and write its one entry as the whole list, which
-// for the ACL replaces this fabric's every entry (R2-C2-err-2652).
-func readList(rep *interaction.Report, path im.ConcreteAttributePath) (spec.Node, error) {
-	v, ok := rep.Value(path.Endpoint, path.Cluster, path.Attribute)
-	switch {
-	case ok && v.El.IsContainer:
-	case len(rep.Statuses) > 0:
-		return spec.Node{}, fmt.Errorf("read: %s", rep.Statuses[0].Status)
-	case ok:
-		return spec.Node{}, fmt.Errorf("read %v: the value is not a list", path)
-	default:
-		return spec.Node{}, fmt.Errorf("read %v: the report carries no value for it", path)
-	}
-	list := spec.Node{El: tlv.Element{Tag: tlv.AnonymousTag(), Type: tlv.TypeArray, IsContainer: true}}
-	list.Children = append(list.Children, v.Children...)
-	return list, nil
 }
 
 // cmdBind writes a Binding entry on the source node's endpoint and what
@@ -203,10 +142,10 @@ func bindGroup(ctx context.Context, e *env, s *stack, src *client.Node, srcEP da
 	if err != nil {
 		return err
 	}
-	if err := invokeOK(ctx, src, gkmdef.ClusterID, keySetWrite(g.KeySetID, key)); err != nil {
+	if err := invokeOK(ctx, src, keySetWrite(g.KeySetID, key)); err != nil {
 		return fmt.Errorf("KeySetWrite: %w", err)
 	}
-	if err := appendEntry(ctx, src, listPath(0, gkmdef.ClusterID), gkmdef.GroupKeyMapStruct{GroupId: gid, GroupKeySetId: g.KeySetID}, mapsGroup(uint64(gid))); err != nil {
+	if err := appendEntry(ctx, src, listPath(0, gkmdef.ClusterID), gkmdef.GroupKeyMapStruct{GroupId: gid, GroupKeySetId: g.KeySetID}, mapsGroup(gid)); err != nil {
 		return fmt.Errorf("GroupKeyMap: %w", err)
 	}
 	if err := appendEntry(ctx, src, listPath(srcEP, bindingdef.ClusterID), bindingdef.TargetStruct{Group: &gid}, nil); err != nil {
@@ -220,13 +159,6 @@ func bindGroup(ctx context.Context, e *env, s *stack, src *client.Node, srcEP da
 // mapsGroup reports a GroupKeyMap entry of the group: a group maps to one
 // key set per fabric, so a second entry is refused (Groupcast JoinGroup
 // may have written it already).
-func mapsGroup(gid uint64) func(spec.Node) bool {
-	return func(n spec.Node) bool {
-		for _, c := range n.Children {
-			if c.El.Tag.Kind == tlv.TagKindContext && c.El.Tag.Number == 1 && c.El.Uint == gid {
-				return true
-			}
-		}
-		return false
-	}
+func mapsGroup(gid datatype.GroupID) func(gkmdef.GroupKeyMapStruct) bool {
+	return func(e gkmdef.GroupKeyMapStruct) bool { return e.GroupId == gid }
 }

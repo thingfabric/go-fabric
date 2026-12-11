@@ -126,6 +126,11 @@ func (v NavigateTargetRequest) Clone() NavigateTargetRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (NavigateTargetRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdNavigateTarget
+}
+
 // NavigateTargetResponse is the NavigateTargetResponse command payload.
 type NavigateTargetResponse struct {
 	Status StatusEnum // 0: StatusEnum, M

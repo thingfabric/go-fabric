@@ -97,7 +97,7 @@ func (r *Registry) pushLabel(ctx context.Context, n *Node) error {
 	if own == nil || own.Label == label {
 		return nil
 	}
-	res, err := n.Invoke(ctx, opCredsCommand(opCredsCmdUpdateFabricLabel), updateFabricLabelRequest(label), InvokeOptions{})
+	res, err := n.Invoke(ctx, 0, updateFabricLabelRequest(label), InvokeOptions{})
 	if err != nil {
 		return err
 	}

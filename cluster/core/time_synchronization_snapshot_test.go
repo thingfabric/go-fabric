@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -22,7 +24,7 @@ import (
 // TC-DGGEN-2.4 fails a node that reports one without it.
 func TestTimeSnapshotPosixFollowsTimeSynchronization(t *testing.T) {
 	t.Parallel()
-	g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot}))
+	g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot}))
 	snap := func() TimeSnapshotResponse {
 		t.Helper()
 		v, err := g.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), gendiagCmdTimeSnapshot, nil)
@@ -34,12 +36,12 @@ func TestTimeSnapshotPosixFollowsTimeSynchronization(t *testing.T) {
 	if r := snap(); r.PosixTimeMs != nil {
 		t.Errorf("without TimeSynchronization PosixTimeMs = %d, want null", *r.PosixTimeMs)
 	}
-	g = mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot, UTCClock: func() (time.Time, bool) { return time.Time{}, false }}))
+	g = mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot, UTCClock: func() (time.Time, bool) { return time.Time{}, false }}))
 	if r := snap(); r.PosixTimeMs != nil {
 		t.Error("with a null UTCTime PosixTimeMs is set")
 	}
 	ts := mustNew(NewTimeSynchronization(TimeSynchronizationConfig{}))
-	g = mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot, UTCClock: ts.UTC}))
+	g = mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot, UTCClock: ts.UTC}))
 	before := time.Now().UnixMilli()
 	r := snap()
 	if r.PosixTimeMs == nil || int64(*r.PosixTimeMs) < before || int64(*r.PosixTimeMs) > time.Now().UnixMilli() {

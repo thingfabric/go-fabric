@@ -34,7 +34,7 @@ func TestGeneralDiagnosticsFaultsChangedWhileAttaching(t *testing.T) {
 	t.Parallel()
 	sensor := uint8(gendiagdef.HardwareFaultSensor)
 	host := &lateFaultHost{late: contract.Faults{Hardware: []uint8{sensor}}}
-	g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot, Faults: host}))
+	g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot, Faults: host}))
 	t.Cleanup(g.Stop)
 	settle(t, g)
 	if got := readFaults(t, g, gendiagAttrActiveHardwareFaults); !slices.Equal(got, []uint8{sensor}) {

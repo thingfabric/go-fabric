@@ -236,7 +236,7 @@ func (fabricChangedError) Is(target error) bool { return target == ErrFabricChan
 // disconnect is the peer's Disconnect; opened, when set, sees each
 // interaction the update binds to a session.
 type nocUpdateSeam struct {
-	invoke                 func(ctx context.Context, ia *interaction.Interaction, path im.ConcreteCommandPath, fields spec.Encodable, opts interaction.InvokeOptions) (interaction.Result, error)
+	invoke                 func(ctx context.Context, ia *interaction.Interaction, ep datatype.EndpointNumber, req spec.RequestPayload, opts interaction.InvokeOptions) (interaction.Result, error)
 	read                   func(ctx context.Context, ia *interaction.Interaction, paths []im.ConcreteAttributePath) ([]spec.Node, []bool, error)
 	connect                func(ctx context.Context, p *peer.Peer, opts peer.ConnectOptions) (*exchange.Session, error)
 	deleteResumptionRecord func(ctx context.Context, a exchange.PeerAddress) error
@@ -248,8 +248,8 @@ type nocUpdateSeam struct {
 // defaultNOCUpdateSeam is the seam of c without a test's replacement.
 func (c *Commissioner) defaultNOCUpdateSeam() nocUpdateSeam {
 	return nocUpdateSeam{
-		invoke: func(ctx context.Context, ia *interaction.Interaction, path im.ConcreteCommandPath, fields spec.Encodable, opts interaction.InvokeOptions) (interaction.Result, error) {
-			return ia.Invoke(ctx, path, fields, opts)
+		invoke: func(ctx context.Context, ia *interaction.Interaction, ep datatype.EndpointNumber, req spec.RequestPayload, opts interaction.InvokeOptions) (interaction.Result, error) {
+			return ia.Invoke(ctx, ep, req, opts)
 		},
 		read: func(ctx context.Context, ia *interaction.Interaction, paths []im.ConcreteAttributePath) ([]spec.Node, []bool, error) {
 			report, err := ia.Read(ctx, interaction.ReadRequest{Attributes: paths})
@@ -634,9 +634,8 @@ type installed struct {
 
 // invoke sends one command on the root endpoint over ia, under a context
 // no cancel ends (W3).
-func (u *nocUpdate) invoke(ctx context.Context, ia *interaction.Interaction, cluster datatype.ClusterID, command datatype.CommandID, fields spec.Encodable, extended bool) (interaction.Result, error) {
-	path := im.ConcreteCommandPath{Endpoint: rootEndpoint, Cluster: cluster, Command: command, HasEndpoint: true, HasCluster: true, HasCommand: true}
-	return u.seam.invoke(context.WithoutCancel(ctx), ia, path, fields, interaction.InvokeOptions{ExtendedFailSafeTimeout: extended})
+func (u *nocUpdate) invoke(ctx context.Context, ia *interaction.Interaction, req spec.RequestPayload, extended bool) (interaction.Result, error) {
+	return u.seam.invoke(context.WithoutCancel(ctx), ia, rootEndpoint, req, interaction.InvokeOptions{ExtendedFailSafeTimeout: extended})
 }
 
 // responseOf decodes a command's response fields; a bare success status
@@ -722,7 +721,7 @@ func (u *nocUpdate) installNewCertificate(ctx context.Context, s adminSession) i
 	if v := u.fabric.CA.ICACCert(); v != nil {
 		icac = &v
 	}
-	res, err := u.invoke(ctx, s.ia, opCredsCluster, opcredsdef.CmdUpdateNoc, opcredsdef.UpdateNocRequest{NocValue: nocValue, IcacValue: icac}, true)
+	res, err := u.invoke(ctx, s.ia, opcredsdef.UpdateNocRequest{NocValue: nocValue, IcacValue: icac}, true)
 	var nr nocResponse
 	if err == nil {
 		err = responseOf(res, "UpdateNOC", func(n spec.Node) (err error) {
@@ -773,8 +772,7 @@ func (u *nocUpdate) installNewCertificate(ctx context.Context, s adminSession) i
 // and a NOC for the CSR's key with the peer's node id, the fabric id and
 // the previous NOC's CASE Authenticated Tags (:465-475).
 func (u *nocUpdate) issueCertificate(ctx context.Context, s adminSession, cats []uint32) (noc, operationalKey []byte, err error) {
-	res, err := u.invoke(ctx, s.ia, opCredsCluster, opcredsdef.CmdCertificateChainRequest,
-		opcredsdef.CertificateChainRequestRequest{CertificateType: opcredsdef.CertificateChainTypeDacCertificate}, true)
+	res, err := u.invoke(ctx, s.ia, opcredsdef.CertificateChainRequestRequest{CertificateType: opcredsdef.CertificateChainTypeDacCertificate}, true)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -794,7 +792,7 @@ func (u *nocUpdate) issueCertificate(ctx context.Context, s adminSession, cats [
 		return nil, nil, err
 	}
 	forUpdate := true
-	res, err = u.invoke(ctx, s.ia, opCredsCluster, opcredsdef.CmdCsrRequest, opcredsdef.CsrRequestRequest{CsrNonce: nonce, IsForUpdateNoc: &forUpdate}, true)
+	res, err = u.invoke(ctx, s.ia, opcredsdef.CsrRequestRequest{CsrNonce: nonce, IsForUpdateNoc: &forUpdate}, true)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -826,7 +824,7 @@ func (u *nocUpdate) issueCertificate(ctx context.Context, s adminSession, cats [
 // no extended response timeout.
 func (u *nocUpdate) armFailsafe(ctx context.Context, ia *interaction.Interaction, fabricIndex datatype.FabricIndex) error {
 	expiry := uint16((u.failsafe + time.Second - 1) / time.Second) //nolint:gosec // bounded by MaxCertificateUpdateFailsafe
-	res, err := u.invoke(ctx, ia, gencomm.ClusterID, gencomm.CmdArmFailSafe, gencomm.ArmFailSafeRequest{ExpiryLengthSeconds: expiry, Breadcrumb: u.breadcrumb}, false)
+	res, err := u.invoke(ctx, ia, gencomm.ArmFailSafeRequest{ExpiryLengthSeconds: expiry, Breadcrumb: u.breadcrumb}, false)
 	if err != nil {
 		return err
 	}
@@ -856,7 +854,7 @@ func (u *nocUpdate) armFailsafe(ctx context.Context, ia *interaction.Interaction
 // delays the rollback until the fail-safe expires. Mirrors matter.js
 // OperationalCertificateUpdate.ts:879-907 at db91886c (disarmFailsafe).
 func (u *nocUpdate) disarmFailsafe(ctx context.Context, ia *interaction.Interaction) bool {
-	res, err := u.invoke(ctx, ia, gencomm.ClusterID, gencomm.CmdArmFailSafe, gencomm.ArmFailSafeRequest{}, false)
+	res, err := u.invoke(ctx, ia, gencomm.ArmFailSafeRequest{}, false)
 	var resp gencomm.ArmFailSafeResponse
 	if err == nil {
 		err = responseOf(res, "ArmFailSafe", resp.DecodeTLV)
@@ -993,7 +991,7 @@ func (u *nocUpdate) completeUpdate(ctx context.Context, cert installed, timeout 
 // Mirrors matter.js OperationalCertificateUpdate.ts:630-651 at db91886c
 // (commissioningComplete).
 func (u *nocUpdate) commissioningComplete(ctx context.Context, ia *interaction.Interaction) (resp gencomm.CommissioningCompleteResponse, refusal, err error) {
-	res, err := u.invoke(ctx, ia, gencomm.ClusterID, gencomm.CmdCommissioningComplete, gencomm.CommissioningCompleteRequest{}, true)
+	res, err := u.invoke(ctx, ia, gencomm.CommissioningCompleteRequest{}, true)
 	if err == nil {
 		err = responseOf(res, "CommissioningComplete", resp.DecodeTLV)
 	}

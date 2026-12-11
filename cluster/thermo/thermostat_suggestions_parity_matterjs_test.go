@@ -214,7 +214,7 @@ func suggestionsConfig(clk *suggestClock, edit ...func(*thermo.ThermostatConfig)
 		{PresetScenario: tdef.PresetScenarioOccupied, NumberOfPresets: 5},
 		{PresetScenario: tdef.PresetScenarioUnoccupied, NumberOfPresets: 5},
 	}
-	off := uint8(tdef.TemperatureSetpointHoldSetpointHoldOff)
+	off := tdef.TemperatureSetpointHoldSetpointHoldOff
 	cfg.TemperatureSetpointHold = &off
 	cfg.Clock = clk
 	for _, e := range edit {
@@ -1372,8 +1372,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			if h := p.srv.ActivePresetHandle(); !bytes.Equal(h, presetB) {
 				t.Fatalf("ActivePresetHandle %x, want %x", h, presetB)
 			}
-			if _, err := fabrictest.Invoke(ctx, p.pair, p.commandPath(tdef.CmdSetActivePresetRequest),
-				tdef.SetActivePresetRequestRequest{PresetHandle: spec.ValueOf(presetA)}); err != nil {
+			if _, err := fabrictest.Invoke(ctx, p.pair, p.ep, tdef.SetActivePresetRequestRequest{PresetHandle: spec.ValueOf(presetA)}); err != nil {
 				t.Fatal(err)
 			}
 			if r := readReason(t, p.srv); r == nil || *r != 0 {
@@ -1383,8 +1382,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 				t.Errorf("ActivePresetHandle %x, want %x", h, presetA)
 			}
 
-			if _, err := fabrictest.Invoke(ctx, p.pair, p.commandPath(tdef.CmdRemoveThermostatSuggestion),
-				tdef.RemoveThermostatSuggestionRequest{UniqueId: id}); err != nil {
+			if _, err := fabrictest.Invoke(ctx, p.pair, p.ep, tdef.RemoveThermostatSuggestionRequest{UniqueId: id}); err != nil {
 				t.Fatal(err)
 			}
 			p.invokeAdd(ctx, t, presetB, nil)
@@ -1407,7 +1405,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			// Each attribute of a Write commits on its own, the setpoint
 			// first, so the setpoint write belongs to the hold.
 			p, _ := commissionedSuggestions(t, func(cfg *thermo.ThermostatConfig) {
-				on := uint8(tdef.TemperatureSetpointHoldSetpointHoldOn)
+				on := tdef.TemperatureSetpointHoldSetpointHoldOn
 				cfg.TemperatureSetpointHold = &on
 			})
 			ctx := parityCtx(t)
@@ -1490,7 +1488,7 @@ func (p *thermostatPair) invokeAdd(ctx context.Context, t *testing.T, handle []b
 	if effective != nil {
 		req.EffectiveTime = spec.ValueOf(*effective)
 	}
-	r, err := fabrictest.Invoke(ctx, p.pair, p.commandPath(tdef.CmdAddThermostatSuggestion), req)
+	r, err := fabrictest.Invoke(ctx, p.pair, p.ep, spec.CustomRequest{Cluster: tdef.ClusterID, Command: tdef.CmdAddThermostatSuggestion, Fields: req})
 	if err != nil {
 		t.Fatal(err)
 	}

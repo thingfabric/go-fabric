@@ -93,7 +93,7 @@ func TestUpdateFabricLabelStoreFailureIsFailure(t *testing.T) {
 	}
 	// The store working again: the label is written.
 	resp, err := oc.MatterInvoke(fabricCtx(1), 0x09, opcredsdef.UpdateFabricLabelRequest{Label: "kitchen"})
-	if nr, ok := resp.(core.NOCResponse); err != nil || !ok || nr.StatusCode != core.NOCStatusOK {
+	if nr, ok := resp.(core.NOCResponse); err != nil || !ok || nr.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("UpdateFabricLabel = %#v, %v, want OK", resp, err)
 	}
 }

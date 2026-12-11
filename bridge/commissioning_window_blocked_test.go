@@ -34,7 +34,7 @@ func TestCommissioningWindow_BlockEndsACommissioningAfterTheWindowClosed(t *test
 	if err := w.OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 180}); err != nil {
 		t.Fatal(err)
 	}
-	if resp, err := gc.MatterInvoke(contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.AuthMode = datatype.AuthModePASE; return s }()), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 900}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
+	if resp, err := gc.MatterInvoke(contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.AuthMode = datatype.AuthModePASE; return s }()), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 900}); err != nil || resp.(gencommdef.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ArmFailSafe over PASE: %+v, %v", resp, err)
 	}
 	clk.Advance(181 * time.Second)

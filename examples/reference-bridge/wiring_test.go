@@ -78,7 +78,7 @@ func TestCommissioningCompleteClearsThePendingCredentialState(t *testing.T) {
 		if err != nil {
 			t.Fatalf("ArmFailSafe: %v", err)
 		}
-		if resp, ok := raw.(mattercore.ArmFailSafeResponse); !ok || resp.ErrorCode != gencommdef.CommissioningErrorOk {
+		if resp, ok := raw.(gencommdef.ArmFailSafeResponse); !ok || resp.ErrorCode != gencommdef.CommissioningErrorOk {
 			t.Fatalf("ArmFailSafe = %#v, want ErrorCode OK", raw)
 		}
 	}
@@ -96,7 +96,7 @@ func TestCommissioningCompleteClearsThePendingCredentialState(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CommissioningComplete: %v", err)
 	}
-	if resp, ok := raw.(mattercore.CommissioningCompleteResponse); !ok || resp.ErrorCode != gencommdef.CommissioningErrorOk {
+	if resp, ok := raw.(gencommdef.CommissioningCompleteResponse); !ok || resp.ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("CommissioningComplete = %#v, want ErrorCode OK", raw)
 	}
 
@@ -126,11 +126,11 @@ func TestCommissioningCompleteClearsThePendingCredentialState(t *testing.T) {
 	if !ok {
 		t.Fatalf("AddNOC returned %T, want NOCResponse", raw)
 	}
-	if resp.StatusCode != mattercore.NOCStatusMissingCsr {
+	if resp.StatusCode != opcredsdef.NodeOperationalCertStatusMissingCsr {
 		t.Fatalf("AddNOC after CommissioningComplete = status %d (%q), want MissingCsr (%d): the finished "+
 			"commissioning's CSR survived Complete and the next fail-safe's start — neither the role's commit "+
 			"(CommitFailSafe) nor its start (PrepareFreshFailSafe) dropped the pending state",
-			resp.StatusCode, resp.DebugText, mattercore.NOCStatusMissingCsr)
+			resp.StatusCode, resp.DebugText, opcredsdef.NodeOperationalCertStatusMissingCsr)
 	}
 }
 

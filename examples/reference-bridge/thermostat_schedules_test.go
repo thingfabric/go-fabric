@@ -45,7 +45,7 @@ func TestDemoThermostatSchedulesAreGated(t *testing.T) {
 	if len(st.Schedules) != 1 || st.ActiveScheduleHandle == nil || !bytes.Equal(*st.ActiveScheduleHandle, weekdaysHandle) {
 		t.Fatalf("schedules %+v active %v, want the active built-in week program", st.Schedules, st.ActiveScheduleHandle)
 	}
-	ctx := im.WithCommandPath(context.Background(), im.ConcreteCommandPath{Endpoint: 1, Cluster: thermostatdef.ClusterID, Command: thermostatdef.CmdSetActiveScheduleRequest, HasEndpoint: true})
+	ctx := im.WithCommandPath(context.Background(), im.ConcreteCommandPath{Endpoint: 1, Cluster: thermostatdef.ClusterID, Command: thermostatdef.CmdSetActiveScheduleRequest})
 	if _, err := srv.Underlying().MatterInvoke(ctx, thermostatdef.CmdSetActiveScheduleRequest, thermostatdef.SetActiveScheduleRequestRequest{ScheduleHandle: weekdaysHandle}); err != nil {
 		t.Errorf("SetActiveScheduleRequest: %v", err)
 	}

@@ -69,25 +69,28 @@ func TestSnapshotStoreUnderWriteLoad(t *testing.T) {
 		mu.Unlock()
 	}
 	stop := make(chan struct{})
-	progress := make(chan struct{}, 1)
+	saved := make(chan struct{})
+	taken := make(chan struct{})
 	dir := t.TempDir()
+	// The snapshots and the persisted subscriptions take turns: one save,
+	// then one snapshot, and so on, beside the commissioning and the label
+	// writes, until maxSnaps snapshots are taken. Two loops back to back —
+	// a writer saving without a pause, snapshots without a gap — kept the
+	// rollback-journal file's lock taken almost without a break; on a
+	// loaded machine the commissioning's writes then waited past the busy
+	// timeout, a wall-clock wait under which the site's fake clock moved on
+	// (review C-M): a test of the scheduler, not of the claim that a
+	// snapshot fails no write. In turns, each write of the load waits for
+	// one snapshot or one save at most.
+	const maxSnaps = 12
 	wg.Add(2)
 	go func() { // the snapshots
 		defer wg.Done()
-		// Until the load ends, so the snapshots cover the commissioning's
-		// steps and the label writes; each after 25 subscriptions saved
-		// since the last (no wall-clock wait). Snapshots back to back hold
-		// the rollback-journal file's lock almost without a gap: on a
-		// loaded machine a writer then waits past its busy timeout (store's
-		// TestSnapshotWritersDoNotFail), and a device write that waits a
-		// wall-clock second lets the site's fake clock move on under the
-		// commissioning (measured under make race: the commissioner
-		// retried and found its own fabric).
-		for i := 0; ; i++ {
+		for i := range maxSnaps {
 			select {
 			case <-stop:
 				return
-			case <-progress:
+			case <-saved:
 			}
 			path := filepath.Join(dir, fmt.Sprintf("snap-%d.db", i))
 			if err := live.SnapshotStore(ctx, path); err != nil {
@@ -97,26 +100,29 @@ func TestSnapshotStoreUnderWriteLoad(t *testing.T) {
 			mu.Lock()
 			snaps = append(snaps, path)
 			mu.Unlock()
+			select {
+			case <-stop:
+				return
+			case taken <- struct{}{}:
+			}
 		}
 	}()
 	go func() { // persisted subscriptions, as the node saves them
 		defer wg.Done()
 		for id := uint32(1); ; id++ {
-			select {
-			case <-stop:
-				return
-			default:
-			}
 			if err := live.Store().SaveServerSubscription(ctx, id%8+1, 1, 112233, []byte{byte(id)}); err != nil {
 				fail(fmt.Errorf("SaveServerSubscription: %w", err))
 				return
 			}
-			if id%25 != 0 {
-				continue
+			select {
+			case <-stop:
+				return
+			case saved <- struct{}{}:
 			}
 			select {
-			case progress <- struct{}{}:
-			default:
+			case <-stop:
+				return
+			case <-taken:
 			}
 		}
 	}()

@@ -146,9 +146,7 @@ func TestCommissioningCompleteThroughTheBridgeClosesThePASESessions(t *testing.T
 		}
 		request := encryptIMFromPeer(t, peerSess, datatype.SessionID(caseSession), message.ProtocolHeader{
 			Opcode: im.OpcodeInvokeRequest, ExchangeID: exchangeID, Initiator: true, NeedsAck: true,
-		}, encodeInvokeRequestSuppress(t, false, im.ConcreteCommandPath{
-			Endpoint: 0, Cluster: 0x0030, Command: 0x04, HasEndpoint: true,
-		}))
+		}, encodeInvokeRequestSuppress(t, false, im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0030, Command: 0x04}))
 		if err := b.dispatch(context.Background(), request, peerAddr); err != nil {
 			t.Fatalf("dispatch of CommissioningComplete: %v", err)
 		}

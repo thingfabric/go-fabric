@@ -11,8 +11,9 @@ import (
 	"sync/atomic"
 	"testing"
 
+	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+
 	"thingfabric.dev/go-fabric/bridge"
-	"thingfabric.dev/go-fabric/cluster/core"
 )
 
 // ─── fakeEphemeralProvider ────────────────────────────────────────────────────
@@ -202,7 +203,7 @@ func TestCommissioningWindowOpener_Ephemeral_ProviderErrorNoSwap(t *testing.T) {
 	}
 
 	snap := w.CurrentWindow()
-	if snap.Status != core.WindowStatusClosed {
+	if snap.Status != admdef.CommissioningWindowStatusWindowNotOpen {
 		t.Errorf("window status = %v after provider error, want Closed", snap.Status)
 	}
 

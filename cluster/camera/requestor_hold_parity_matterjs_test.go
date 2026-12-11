@@ -582,13 +582,10 @@ func TestParityMatterJS_RequestorHeldSignalsOverTheWire(t *testing.T) {
 		t.Helper()
 		upsert(t, r, makeSession(withID(id), withPeer(ctrl), withFabric(uint8(own))))
 	}
-	path := func(cmd datatype.CommandID) im.ConcreteCommandPath {
-		return im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(ep), Cluster: wrdef.ClusterID, Command: cmd, HasEndpoint: true}
-	}
 	invoke := func(cmd datatype.CommandID, fields spec.Encodable) <-chan error {
 		out := make(chan error, 1)
 		go func() {
-			res, err := fabrictest.Invoke(ctx, pair, path(cmd), fields)
+			res, err := fabrictest.Invoke(ctx, pair, datatype.EndpointNumber(ep), spec.CustomRequest{Cluster: wrdef.ClusterID, Command: cmd, Fields: fields})
 			if err == nil && res.Status != im.StatusSuccess {
 				err = fmt.Errorf("status %s", res.Status)
 			}

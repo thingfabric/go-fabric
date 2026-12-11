@@ -26,7 +26,7 @@
 //	ep, _ := pair.Device.EndpointOf("plug:1")
 //	// onoffdef is thingfabric.dev/go-fabric/cluster/spec/onoff, client
 //	// thingfabric.dev/go-fabric/controller/client
-//	res, err := fabrictest.Invoke(ctx, pair, client.CommandAt(ep, onoffdef.ClusterID, onoffdef.CmdToggle), nil)
+//	res, err := fabrictest.Invoke(ctx, pair, ep, onoffdef.ToggleRequest{})
 //
 // What runs:
 //

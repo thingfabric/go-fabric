@@ -36,7 +36,7 @@ func TestTimeSynchronizationFeaturesOnTheWire(t *testing.T) {
 		return im.ConcreteCommandPath{Endpoint: 0, Cluster: tsdef.ClusterID, Command: datatype.CommandID(id)}
 	}
 	berlin := "Europe/Berlin"
-	res, err := fabrictest.Invoke(ctx, pair, cmd(uint32(tsdef.CmdSetTimeZone)), tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{Offset: 3600, Name: &berlin}}})
+	res, err := fabrictest.Invoke(ctx, pair, cmd(uint32(tsdef.CmdSetTimeZone)).Endpoint, spec.CustomRequest{Cluster: cmd(uint32(tsdef.CmdSetTimeZone)).Cluster, Command: cmd(uint32(tsdef.CmdSetTimeZone)).Command, Fields: tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{Offset: 3600, Name: &berlin}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestTimeSynchronizationFeaturesOnTheWire(t *testing.T) {
 		t.Fatalf("SetTimeZone answered %+v, want SetTimeZoneResponse", res)
 	}
 	h := uint64(time.Hour / time.Microsecond)
-	res, err = fabrictest.Invoke(ctx, pair, cmd(uint32(tsdef.CmdSetTimeZone)), tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{}, {ValidAt: h}, {ValidAt: 2 * h}}})
+	res, err = fabrictest.Invoke(ctx, pair, cmd(uint32(tsdef.CmdSetTimeZone)).Endpoint, spec.CustomRequest{Cluster: cmd(uint32(tsdef.CmdSetTimeZone)).Cluster, Command: cmd(uint32(tsdef.CmdSetTimeZone)).Command, Fields: tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{}, {ValidAt: h}, {ValidAt: 2 * h}}}})
 	// The request's own constraint ("1 to 2", time-synchronization.element.ts)
 	// refuses the list before the handler, CONSTRAINT_ERROR; chip's handler
 	// answers RESOURCE_EXHAUSTED for it (:1168-1171), which the server's
@@ -52,9 +52,9 @@ func TestTimeSynchronizationFeaturesOnTheWire(t *testing.T) {
 	if res.Status != im.StatusConstraintError {
 		t.Fatalf("three time zones answered %+v %v, want ConstraintError", res, err)
 	}
-	res, err = fabrictest.Invoke(ctx, pair, cmd(uint32(tsdef.CmdSetTrustedTimeSource)), tsdef.SetTrustedTimeSourceRequest{
+	res, err = fabrictest.Invoke(ctx, pair, cmd(uint32(tsdef.CmdSetTrustedTimeSource)).Endpoint, spec.CustomRequest{Cluster: cmd(uint32(tsdef.CmdSetTrustedTimeSource)).Cluster, Command: cmd(uint32(tsdef.CmdSetTrustedTimeSource)).Command, Fields: tsdef.SetTrustedTimeSourceRequest{
 		TrustedTimeSource: spec.ValueOf(tsdef.FabricScopedTrustedTimeSourceStruct{NodeId: pair.Controller.Fabric().RootNodeID, Endpoint: 0}),
-	})
+	}})
 	if err != nil || res.Status != im.StatusSuccess {
 		t.Fatalf("SetTrustedTimeSource: %+v %v", res, err)
 	}

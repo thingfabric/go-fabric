@@ -485,7 +485,7 @@ func (r *Registry) decommission(ctx context.Context, n *Node) (PeerAddress, erro
 	}()
 	r.log.Debug("matter.controller.client.registry.removing_fabric", slog.String("node", n.ID()), slog.String("peer", former), slog.Int("fabric_index", int(fabricIndex)))
 	invoke := func(fabricIndex datatype.FabricIndex) (Result, error) {
-		return n.Invoke(ctx, opCredsCommand(opCredsCmdRemoveFabric), removeFabricRequest(fabricIndex), InvokeOptions{})
+		return n.Invoke(ctx, 0, removeFabricRequest(fabricIndex), InvokeOptions{})
 	}
 	r.mu.Lock()
 	patch := r.removeFabric

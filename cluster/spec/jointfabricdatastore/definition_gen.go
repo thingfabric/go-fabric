@@ -870,6 +870,11 @@ func (v AddKeySetRequest) Clone() AddKeySetRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (AddKeySetRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAddKeySet
+}
+
 // UpdateKeySetRequest is the UpdateKeySet command payload.
 type UpdateKeySetRequest struct {
 	GroupKeySet DatastoreGroupKeySetStruct // 0: DatastoreGroupKeySetStruct, M
@@ -898,6 +903,11 @@ func (v UpdateKeySetRequest) Clone() UpdateKeySetRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (UpdateKeySetRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdUpdateKeySet
+}
+
 // RemoveKeySetRequest is the RemoveKeySet command payload.
 type RemoveKeySetRequest struct {
 	GroupKeySetId uint16 // 0: uint16, M
@@ -915,6 +925,11 @@ func (v *RemoveKeySetRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveKeySet",
 		spec.Bind(0, "GroupKeySetId", true, &v.GroupKeySetId, spec.DecodeUint[uint16](16)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (RemoveKeySetRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRemoveKeySet
 }
 
 // AddGroupRequest is the AddGroup command payload.
@@ -951,6 +966,11 @@ func (v *AddGroupRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (AddGroupRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAddGroup
+}
+
 // UpdateGroupRequest is the UpdateGroup command payload.
 type UpdateGroupRequest struct {
 	GroupId         datatype.GroupID                                        // 0: group-id, M
@@ -985,6 +1005,11 @@ func (v *UpdateGroupRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (UpdateGroupRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdUpdateGroup
+}
+
 // RemoveGroupRequest is the RemoveGroup command payload.
 type RemoveGroupRequest struct {
 	GroupId datatype.GroupID // 0: group-id, M
@@ -1002,6 +1027,11 @@ func (v *RemoveGroupRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveGroup",
 		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (RemoveGroupRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRemoveGroup
 }
 
 // AddAdminRequest is the AddAdmin command payload.
@@ -1046,6 +1076,11 @@ func (v AddAdminRequest) Clone() AddAdminRequest {
 		return out
 	}(v.Icac)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (AddAdminRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAddAdmin
 }
 
 // UpdateAdminRequest is the UpdateAdmin command payload.
@@ -1102,6 +1137,11 @@ func (v UpdateAdminRequest) Clone() UpdateAdminRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (UpdateAdminRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdUpdateAdmin
+}
+
 // RemoveAdminRequest is the RemoveAdmin command payload.
 type RemoveAdminRequest struct {
 	NodeId datatype.NodeID // 0: node-id, M
@@ -1119,6 +1159,11 @@ func (v *RemoveAdminRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveAdmin",
 		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (RemoveAdminRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRemoveAdmin
 }
 
 // AddPendingNodeRequest is the AddPendingNode command payload.
@@ -1143,6 +1188,11 @@ func (v *AddPendingNodeRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (AddPendingNodeRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAddPendingNode
+}
+
 // RefreshNodeRequest is the RefreshNode command payload.
 type RefreshNodeRequest struct {
 	NodeId datatype.NodeID // 0: node-id, M
@@ -1160,6 +1210,11 @@ func (v *RefreshNodeRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RefreshNode",
 		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (RefreshNodeRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRefreshNode
 }
 
 // UpdateNodeRequest is the UpdateNode command payload.
@@ -1184,6 +1239,11 @@ func (v *UpdateNodeRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (UpdateNodeRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdUpdateNode
+}
+
 // RemoveNodeRequest is the RemoveNode command payload.
 type RemoveNodeRequest struct {
 	NodeId datatype.NodeID // 0: node-id, M
@@ -1201,6 +1261,11 @@ func (v *RemoveNodeRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveNode",
 		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (RemoveNodeRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRemoveNode
 }
 
 // UpdateEndpointForNodeRequest is the UpdateEndpointForNode command payload.
@@ -1228,6 +1293,11 @@ func (v *UpdateEndpointForNodeRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (UpdateEndpointForNodeRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdUpdateEndpointForNode
+}
+
 // AddGroupIdToEndpointForNodeRequest is the AddGroupIdToEndpointForNode command payload.
 type AddGroupIdToEndpointForNodeRequest struct {
 	NodeId     datatype.NodeID         // 0: node-id, M
@@ -1253,6 +1323,11 @@ func (v *AddGroupIdToEndpointForNodeRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (AddGroupIdToEndpointForNodeRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAddGroupIdToEndpointForNode
+}
+
 // RemoveGroupIdFromEndpointForNodeRequest is the RemoveGroupIdFromEndpointForNode command payload.
 type RemoveGroupIdFromEndpointForNodeRequest struct {
 	NodeId     datatype.NodeID         // 0: node-id, M
@@ -1276,6 +1351,11 @@ func (v *RemoveGroupIdFromEndpointForNodeRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(1, "EndpointId", true, &v.EndpointId, spec.DecodeUint[datatype.EndpointNumber](16)),
 		spec.Bind(2, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (RemoveGroupIdFromEndpointForNodeRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRemoveGroupIdFromEndpointForNode
 }
 
 // AddBindingToEndpointForNodeRequest is the AddBindingToEndpointForNode command payload.
@@ -1312,6 +1392,11 @@ func (v AddBindingToEndpointForNodeRequest) Clone() AddBindingToEndpointForNodeR
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (AddBindingToEndpointForNodeRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAddBindingToEndpointForNode
+}
+
 // RemoveBindingFromEndpointForNodeRequest is the RemoveBindingFromEndpointForNode command payload.
 type RemoveBindingFromEndpointForNodeRequest struct {
 	ListId     uint16                  // 0: uint16, M
@@ -1335,6 +1420,11 @@ func (v *RemoveBindingFromEndpointForNodeRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(1, "EndpointId", true, &v.EndpointId, spec.DecodeUint[datatype.EndpointNumber](16)),
 		spec.Bind(2, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (RemoveBindingFromEndpointForNodeRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRemoveBindingFromEndpointForNode
 }
 
 // AddAclToNodeRequest is the AddAclToNode command payload.
@@ -1368,6 +1458,11 @@ func (v AddAclToNodeRequest) Clone() AddAclToNodeRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (AddAclToNodeRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAddAclToNode
+}
+
 // RemoveAclFromNodeRequest is the RemoveAclFromNode command payload.
 type RemoveAclFromNodeRequest struct {
 	ListId uint16          // 0: uint16, M
@@ -1388,6 +1483,11 @@ func (v *RemoveAclFromNodeRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(0, "ListId", true, &v.ListId, spec.DecodeUint[uint16](16)),
 		spec.Bind(1, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (RemoveAclFromNodeRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRemoveAclFromNode
 }
 
 func decodeAddKeySetRequest(n spec.Node) (any, error) { return spec.DecodeStruct[AddKeySetRequest](n) }

@@ -16,8 +16,9 @@ import (
 	"testing"
 	"time"
 
+	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
-	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
@@ -226,7 +227,7 @@ func TestObserverOnWindowTransition(t *testing.T) {
 	if !opened.snap.Open || !opened.snap.Own || opened.snap.CommissioningMode != 1 || opened.snap.Discriminator != 3840 {
 		t.Errorf("open transition %+v, want the own window, CM=1, discriminator 3840", opened.snap)
 	}
-	if opened.snap.Administrator.Status != core.WindowStatusClosed {
+	if opened.snap.Administrator.Status != admdef.CommissioningWindowStatusWindowNotOpen {
 		t.Errorf("open transition administrator status %d, want WindowNotOpen for the own window", opened.snap.Administrator.Status)
 	}
 	if !opened.record {

@@ -34,8 +34,7 @@ func TestPlugToggles(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	toggle := client.CommandAt(ep, onoffdef.ClusterID, onoffdef.CmdToggle)
-	if _, err := fabrictest.Invoke(ctx, pair, toggle, nil); err != nil {
+	if _, err := fabrictest.Invoke(ctx, pair, ep, onoffdef.ToggleRequest{}); err != nil {
 		t.Fatal(err)
 	}
 	values, err := fabrictest.ReadCluster(ctx, pair, ep, onoffdef.ClusterID)

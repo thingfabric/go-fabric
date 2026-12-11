@@ -311,6 +311,11 @@ func (v PlayRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *PlayRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "Play") }
 
+// RequestCommand implements spec.RequestPayload.
+func (PlayRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdPlay
+}
+
 // PauseRequest is the Pause command payload.
 type PauseRequest struct{}
 
@@ -322,6 +327,11 @@ func (v PauseRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 // DecodeTLV decodes the structure n into v.
 func (v *PauseRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "Pause") }
+
+// RequestCommand implements spec.RequestPayload.
+func (PauseRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdPause
+}
 
 // StopRequest is the Stop command payload.
 type StopRequest struct{}
@@ -335,6 +345,11 @@ func (v StopRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *StopRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "Stop") }
 
+// RequestCommand implements spec.RequestPayload.
+func (StopRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdStop
+}
+
 // StartOverRequest is the StartOver command payload.
 type StartOverRequest struct{}
 
@@ -346,6 +361,11 @@ func (v StartOverRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 // DecodeTLV decodes the structure n into v.
 func (v *StartOverRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "StartOver") }
+
+// RequestCommand implements spec.RequestPayload.
+func (StartOverRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdStartOver
+}
 
 // PreviousRequest is the Previous command payload.
 type PreviousRequest struct{}
@@ -359,6 +379,11 @@ func (v PreviousRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *PreviousRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "Previous") }
 
+// RequestCommand implements spec.RequestPayload.
+func (PreviousRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdPrevious
+}
+
 // NextRequest is the Next command payload.
 type NextRequest struct{}
 
@@ -370,6 +395,11 @@ func (v NextRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 // DecodeTLV decodes the structure n into v.
 func (v *NextRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "Next") }
+
+// RequestCommand implements spec.RequestPayload.
+func (NextRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdNext
+}
 
 // RewindRequest is the Rewind command payload.
 type RewindRequest struct {
@@ -403,6 +433,11 @@ func (v RewindRequest) Clone() RewindRequest {
 		return &x
 	}(v.AudioAdvanceUnmuted)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (RewindRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRewind
 }
 
 // FastForwardRequest is the FastForward command payload.
@@ -439,6 +474,11 @@ func (v FastForwardRequest) Clone() FastForwardRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (FastForwardRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdFastForward
+}
+
 // SkipForwardRequest is the SkipForward command payload.
 type SkipForwardRequest struct {
 	DeltaPositionMilliseconds uint64 // 0: uint64, M
@@ -458,6 +498,11 @@ func (v *SkipForwardRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SkipForwardRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSkipForward
+}
+
 // SkipBackwardRequest is the SkipBackward command payload.
 type SkipBackwardRequest struct {
 	DeltaPositionMilliseconds uint64 // 0: uint64, M
@@ -475,6 +520,11 @@ func (v *SkipBackwardRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "SkipBackward",
 		spec.Bind(0, "DeltaPositionMilliseconds", true, &v.DeltaPositionMilliseconds, spec.DecodeUint[uint64](64)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (SkipBackwardRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSkipBackward
 }
 
 // PlaybackResponse is the PlaybackResponse command payload.
@@ -538,6 +588,11 @@ func (v *SeekRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SeekRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSeek
+}
+
 // ActivateAudioTrackRequest is the ActivateAudioTrack command payload.
 type ActivateAudioTrackRequest struct {
 	TrackId          string                // 0: string, M, max 32
@@ -575,6 +630,11 @@ func (v ActivateAudioTrackRequest) Clone() ActivateAudioTrackRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ActivateAudioTrackRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdActivateAudioTrack
+}
+
 // ActivateTextTrackRequest is the ActivateTextTrack command payload.
 type ActivateTextTrackRequest struct {
 	TrackId string // 0: string, M, max 32
@@ -594,6 +654,11 @@ func (v *ActivateTextTrackRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ActivateTextTrackRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdActivateTextTrack
+}
+
 // DeactivateTextTrackRequest is the DeactivateTextTrack command payload.
 type DeactivateTextTrackRequest struct{}
 
@@ -606,6 +671,11 @@ func (v DeactivateTextTrackRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *DeactivateTextTrackRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "DeactivateTextTrack")
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (DeactivateTextTrackRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdDeactivateTextTrack
 }
 
 // StateChangedEvent is the StateChanged event payload.

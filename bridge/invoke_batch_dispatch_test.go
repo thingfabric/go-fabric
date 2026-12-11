@@ -124,8 +124,8 @@ func TestDispatchInvokeRequest_BatchMissingCommandRef_RejectsInvalidAction(t *te
 		// guard (not the timed gate) is what rejects the request.
 		payload := encodeInvokeRequestSuppress(
 			t, false,
-			im.ConcreteCommandPath{Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true},
-			im.ConcreteCommandPath{Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x00, HasEndpoint: true, HasCluster: true, HasCommand: true},
+			im.ConcreteCommandPath{Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x01},
+			im.ConcreteCommandPath{Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x00},
 		)
 		buf := secureTestDatagram(t, b, proto, payload)
 
@@ -159,10 +159,7 @@ func TestDispatchInvokeRequest_BatchExceedsMaxPaths_RejectsInvalidAction(t *test
 		paths := make([]im.ConcreteCommandPath, im.DefaultMaxPathsPerInvoke+1)
 		for i := range paths {
 			//nolint:gosec // test fixture, bounded by im.DefaultMaxPathsPerInvoke.
-			paths[i] = im.ConcreteCommandPath{
-				Endpoint: datatype.EndpointNumber(i + 1), Cluster: 0x0006, Command: 0x01,
-				HasEndpoint: true, HasCluster: true, HasCommand: true,
-			}
+			paths[i] = im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(i + 1), Cluster: 0x0006, Command: 0x01}
 		}
 		// Every path carries a distinct CommandRef so a rejection can only be
 		// attributed to the path-count check, not the separate
@@ -196,7 +193,7 @@ func TestDispatchInvokeRequest_SuppressResponseStatusOnly_SendsNothing(t *testin
 		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
 		payload := encodeInvokeRequestSuppress(
 			t, true,
-			im.ConcreteCommandPath{Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x00, HasEndpoint: true, HasCluster: true, HasCommand: true},
+			im.ConcreteCommandPath{Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x00},
 		)
 		buf := secureTestDatagram(t, b, proto, payload)
 
@@ -214,7 +211,7 @@ func TestDispatchInvokeRequest_SuppressResponseStatusOnly_StillDrivesSideEffects
 	t.Parallel()
 	payload := encodeInvokeRequestSuppress(
 		t, true,
-		im.ConcreteCommandPath{Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x00, HasEndpoint: true, HasCluster: true, HasCommand: true},
+		im.ConcreteCommandPath{Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x00},
 	)
 	dec := tlv.NewDecoder(payload)
 	req, err := im.UnmarshalInvokeRequestTLV(dec, nil)

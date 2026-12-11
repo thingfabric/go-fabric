@@ -20,14 +20,14 @@ import (
 // the wildcard expansion can keep a command from running on it.
 type timedWildcardDispatcher struct {
 	grantingDispatcher
-	timedCmd *ConcreteCommandPath
+	timedCmd *WildcardCommandPath
 }
 
 func (d *timedWildcardDispatcher) IsTimedCommand(_ datatype.EndpointNumber, cluster datatype.ClusterID, cmd datatype.CommandID) bool {
 	return d.timedCmd != nil && d.timedCmd.Cluster == cluster && d.timedCmd.Command == cmd
 }
 
-func (d *timedWildcardDispatcher) CommandTargets(p ConcreteCommandPath, authorize CommandAuthorizer) []datatype.EndpointNumber {
+func (d *timedWildcardDispatcher) CommandTargets(p WildcardCommandPath, authorize CommandAuthorizer) []datatype.EndpointNumber {
 	var out []datatype.EndpointNumber
 	for _, ep := range []datatype.EndpointNumber{2, 3} {
 		if authorize(ep, p.Cluster, p.Command).IsSuccess() {
@@ -43,7 +43,7 @@ type plainWildcardDispatcher struct {
 	grantingDispatcher
 }
 
-func (d *plainWildcardDispatcher) CommandTargets(p ConcreteCommandPath, authorize CommandAuthorizer) []datatype.EndpointNumber {
+func (d *plainWildcardDispatcher) CommandTargets(p WildcardCommandPath, authorize CommandAuthorizer) []datatype.EndpointNumber {
 	var out []datatype.EndpointNumber
 	for _, ep := range []datatype.EndpointNumber{2, 3} {
 		if authorize(ep, p.Cluster, p.Command).IsSuccess() {
@@ -88,7 +88,7 @@ func TestWildcardInvokeSkipsTimedCommandWithoutTimedRequest(t *testing.T) {
 	}{
 		{"timed in the schema", wildcardInvoke(datatype.ClusterID(adminCommissioning), datatype.CommandID(openCommissioningWindow)), func() dispatcher { return &plainWildcardDispatcher{} }},
 		{"timed in the server's model", wildcardInvoke(datatype.ClusterID(onOff), datatype.CommandID(toggle)), func() dispatcher {
-			return &timedWildcardDispatcher{timedCmd: &ConcreteCommandPath{Cluster: datatype.ClusterID(onOff), Command: datatype.CommandID(toggle)}}
+			return &timedWildcardDispatcher{timedCmd: &WildcardCommandPath{Cluster: datatype.ClusterID(onOff), Command: datatype.CommandID(toggle)}}
 		}},
 	}
 	session := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x77})

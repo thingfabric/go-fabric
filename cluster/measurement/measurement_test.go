@@ -470,12 +470,12 @@ func TestPressureServerMaxMeasuredValueIs32766(t *testing.T) {
 	}
 }
 
-// --- BooleanStateServer ---
+// --- BooleanState (the materialised HeldBooleanState) ---
 
 // TestBooleanStateServerTrue verifies that StateValue=true is passed through and cluster attrs are correct.
 func TestBooleanStateServerTrue(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewBooleanState(measurement.BooleanStateConfig{Source: fakeBool{val: true, obs: true}}))
+	s := mustServer(measurement.SourcedBooleanState(fakeBool{val: true, obs: true}))
 
 	if got := s.MatterDescribe().ID; got != booldef.ClusterID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, booldef.ClusterID)
@@ -501,7 +501,7 @@ func TestBooleanStateServerTrue(t *testing.T) {
 // TestBooleanStateServerFalse verifies that StateValue=false is passed through correctly.
 func TestBooleanStateServerFalse(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewBooleanState(measurement.BooleanStateConfig{Source: fakeBool{val: false, obs: true}}))
+	s := mustServer(measurement.SourcedBooleanState(fakeBool{val: false, obs: true}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("ok = false")
@@ -514,22 +514,22 @@ func TestBooleanStateServerFalse(t *testing.T) {
 // TestBooleanStateServerUnobserved verifies that an unobserved source returns (false, true).
 // BooleanState.StateValue has no quality X (not nullable) — TLV-null for a non-nullable bool
 // causes chip CHIP Error 0x26. Defaults to false (safe-state) before the first CCU push.
-// matter.js packages/model/src/standard/elements/boolean-state.element.ts:29.
+// matter.js packages/model/src/standard/elements/boolean-state.element.ts:24 at db91886c.
 func TestBooleanStateServerUnobserved(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewBooleanState(measurement.BooleanStateConfig{Source: fakeBool{val: true, obs: false}}))
+	s := mustServer(measurement.SourcedBooleanState(fakeBool{val: true, obs: false}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok || v != false {
 		t.Errorf("want (false, true) — non-nullable default, got (%v, %v)", v, ok)
 	}
 }
 
-// --- OccupancySensingServer ---
+// --- OccupancySensing (the materialised sensing.Occupancy) ---
 
 // TestOccupancyServerOccupied verifies that occupied=true maps to uint8(1) and cluster attrs are correct.
 func TestOccupancyServerOccupied(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{val: true, obs: true}}))
+	s := mustServer(measurement.SourcedOccupancy(fakeBool{val: true, obs: true}))
 
 	if got := s.MatterDescribe().ID; got != occdef.ClusterID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, occdef.ClusterID)
@@ -555,7 +555,7 @@ func TestOccupancyServerOccupied(t *testing.T) {
 // TestOccupancyServerUnoccupied verifies that occupied=false maps to uint8(0).
 func TestOccupancyServerUnoccupied(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{val: false, obs: true}}))
+	s := mustServer(measurement.SourcedOccupancy(fakeBool{val: false, obs: true}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("ok = false")
@@ -568,7 +568,7 @@ func TestOccupancyServerUnoccupied(t *testing.T) {
 // TestOccupancyServerSensorType verifies that OccupancySensorType (0x0001) reports PIR (uint8(0)).
 func TestOccupancyServerSensorType(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{val: true, obs: true}}))
+	s := mustServer(measurement.SourcedOccupancy(fakeBool{val: true, obs: true}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 	if !ok {
 		t.Fatal("MatterRead(0x0001) ok = false")
@@ -581,7 +581,7 @@ func TestOccupancyServerSensorType(t *testing.T) {
 // TestOccupancyServerSensorBitmap verifies that OccupancySensorTypeBitmap (0x0002) has PIR bit set.
 func TestOccupancyServerSensorBitmap(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{val: true, obs: true}}))
+	s := mustServer(measurement.SourcedOccupancy(fakeBool{val: true, obs: true}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
 	if !ok {
 		t.Fatal("MatterRead(0x0002) ok = false")
@@ -597,7 +597,7 @@ func TestOccupancyServerSensorBitmap(t *testing.T) {
 // on the optional HoldTime (0x3) attribute, which the bridge does not serve.
 func TestOccupancyServerPIRDelayNotAdvertised(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{val: true, obs: true}}))
+	s := mustServer(measurement.SourcedOccupancy(fakeBool{val: true, obs: true}))
 	if _, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0010); ok {
 		t.Error("0x0010 must not be served — it is deprecated + HoldTime-gated, and HoldTime is not implemented")
 	}
@@ -1839,19 +1839,19 @@ func TestPressureServer_DataVersion_StartsNonZero(t *testing.T) {
 
 func TestBooleanStateServer_DataVersion_StartsNonZero(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewBooleanState(measurement.BooleanStateConfig{Source: fakeBool{val: false, obs: true}}))
+	s := mustServer(measurement.SourcedBooleanState(fakeBool{val: false, obs: true}))
 	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
-		t.Errorf("BooleanStateServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
+		t.Errorf("BooleanState MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
 	}
 }
 
 func TestOccupancySensingServer_DataVersion_StartsNonZero(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{val: false, obs: true}}))
+	s := mustServer(measurement.SourcedOccupancy(fakeBool{val: false, obs: true}))
 	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
-		t.Errorf("OccupancySensingServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
+		t.Errorf("OccupancySensing MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
 	}
 }
 
@@ -2053,11 +2053,11 @@ func TestPressureServer_MatterAttributes_NonEmpty(t *testing.T) {
 	}
 }
 
-// ─── BooleanStateServer ────────────────────────────────────────────────────
+// ─── BooleanState ────────────────────────────────────────────────────
 
 func TestBooleanStateServer_MatterWrite_ReadOnly(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewBooleanState(measurement.BooleanStateConfig{Source: fakeBool{val: true, obs: true}}))
+	s := mustServer(measurement.SourcedBooleanState(fakeBool{val: true, obs: true}))
 	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, nil); err == nil {
 		t.Error("MatterWrite: want non-nil error")
 	}
@@ -2065,7 +2065,7 @@ func TestBooleanStateServer_MatterWrite_ReadOnly(t *testing.T) {
 
 func TestBooleanStateServer_MatterInvoke_Rejected(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewBooleanState(measurement.BooleanStateConfig{Source: fakeBool{val: true, obs: true}}))
+	s := mustServer(measurement.SourcedBooleanState(fakeBool{val: true, obs: true}))
 	_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
 	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
 		t.Errorf("MatterInvoke: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
@@ -2074,7 +2074,7 @@ func TestBooleanStateServer_MatterInvoke_Rejected(t *testing.T) {
 
 func TestBooleanStateServer_MatterReportable_ContainsStateValue(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewBooleanState(measurement.BooleanStateConfig{Source: fakeBool{val: true, obs: true}}))
+	s := mustServer(measurement.SourcedBooleanState(fakeBool{val: true, obs: true}))
 	found := false
 	for _, id := range s.MatterDescribe().Reportable {
 		if id == 0x0000 {
@@ -2088,7 +2088,7 @@ func TestBooleanStateServer_MatterReportable_ContainsStateValue(t *testing.T) {
 
 func TestBooleanStateServer_MatterAttributes_NonEmpty(t *testing.T) {
 	t.Parallel()
-	s := mustServer(measurement.NewBooleanState(measurement.BooleanStateConfig{Source: fakeBool{val: true, obs: true}}))
+	s := mustServer(measurement.SourcedBooleanState(fakeBool{val: true, obs: true}))
 	if len(s.MatterDescribe().Attributes) == 0 {
 		t.Error("description Attributes: want non-empty")
 	}

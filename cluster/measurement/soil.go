@@ -69,7 +69,9 @@ type SoilMoistureSource interface {
 // Model unit: percent. The reading is rounded to the attribute's whole
 // percent (type "percent", uint8).
 type SoilMeasurementServer struct {
-	contract.DataVersionTracker
+	// dv is the server's own DataVersion ([contract.ClusterDataVersion]);
+	// unexported, so Bump is no method of the server (review #23).
+	dv     contract.DataVersionTracker
 	src    SoilMoistureSource
 	limits soildef.MeasurementAccuracyStruct
 
@@ -110,7 +112,7 @@ func NewSoilMeasurement(cfg SoilMeasurementConfig) (*SoilMeasurementServer, erro
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *SoilMeasurementServer) MatterDataVersion() datatype.DataVersion { return s.Current() }
+func (s *SoilMeasurementServer) MatterDataVersion() datatype.DataVersion { return s.dv.Current() }
 
 // MatterRead resolves an attribute by ID (SoilMeasurementCluster.cpp
 // ReadAttribute :33-49).

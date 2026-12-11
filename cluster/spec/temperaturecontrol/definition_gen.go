@@ -102,6 +102,11 @@ func (v SetTemperatureRequest) Clone() SetTemperatureRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SetTemperatureRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetTemperature
+}
+
 func decodeSetTemperatureRequest(n spec.Node) (any, error) {
 	return spec.DecodeStruct[SetTemperatureRequest](n)
 }

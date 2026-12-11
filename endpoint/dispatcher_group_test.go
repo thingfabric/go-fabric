@@ -105,21 +105,20 @@ func TestInvokeAuthorizedExpandsToHostingEndpoints(t *testing.T) {
 	}
 	topo := &Topology{Endpoints: []*Endpoint{{ID: 0}, {ID: 1}, mk(2, []datatype.CommandID{2}), mk(3, []datatype.CommandID{0}), mk(4, []datatype.CommandID{2}), mk(5, []datatype.CommandID{2})}}
 	d := NewTopologyDispatcher(topo)
-	path := im.ConcreteCommandPath{Cluster: 0x0006, Command: 2, HasCluster: true, HasCommand: true}
+	path := im.WildcardCommandPath{Cluster: 0x0006, Command: 2}
 	res := d.InvokeAuthorized(context.Background(), contract.InternalSubject(), path, nil, func(ep datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.CommandID) im.StatusCode {
 		if ep == 5 {
 			return im.StatusUnsupportedAccess
 		}
 		return im.StatusSuccess
 	})
-	if !slices.Equal(invoked, []uint16{2, 4}) || len(res) != 2 || res[0].Path.Endpoint != 2 || !res[0].Path.HasEndpoint {
+	if !slices.Equal(invoked, []uint16{2, 4}) || len(res) != 2 || res[0].Path.Endpoint != 2 {
 		t.Fatalf("invoked %v (results %+v), want endpoints 2 and 4", invoked, res)
 	}
 	// A concrete path goes through Invoke.
 	invoked = nil
-	concrete := path
-	concrete.Endpoint, concrete.HasEndpoint = 4, true
-	if res := d.InvokeAuthorized(context.Background(), contract.InternalSubject(), concrete, nil, nil); len(res) != 1 || !slices.Equal(invoked, []uint16{4}) {
+	concrete := path.At(4)
+	if res := d.Invoke(context.Background(), contract.InternalSubject(), concrete, nil); res.Status != im.StatusSuccess || !slices.Equal(invoked, []uint16{4}) {
 		t.Fatalf("concrete path: %+v / %v", res, invoked)
 	}
 }

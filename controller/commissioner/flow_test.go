@@ -71,7 +71,6 @@ func reportOf(cluster datatype.ClusterID, attribute datatype.AttributeID, value 
 }
 
 func invokeResponseOf(path im.ConcreteCommandPath, fields spec.Encodable) []byte {
-	path.HasEndpoint, path.HasCluster, path.HasCommand = true, true, true
 	return encodeTLV(func(e *tlv.Encoder) {
 		im.InvokeResponse{Responses: []im.InvokeResponseEntry{{Path: path, HasResponse: true, Response: fields}}}.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v any) {
 			v.(spec.Encodable).EncodeTLV(e, tag)
@@ -81,14 +80,14 @@ func invokeResponseOf(path im.ConcreteCommandPath, fields spec.Encodable) []byte
 
 // decodeInvoke decodes an InvokeRequest's single command and its fields.
 func decodeInvoke(payload []byte) (im.ConcreteCommandPath, spec.Node, error) {
-	req, err := im.UnmarshalInvokeRequestTLV(tlv.NewDecoder(payload), func(_ im.ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+	req, err := im.UnmarshalInvokeRequestTLV(tlv.NewDecoder(payload), func(_ im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
 		return spec.ReadContainer(dec, el)
 	})
 	if err != nil || len(req.Invokes) != 1 {
 		return im.ConcreteCommandPath{}, spec.Node{}, errors.New("not one command")
 	}
 	n, _ := req.Invokes[0].Fields.(spec.Node)
-	return req.Invokes[0].Path, n, nil
+	return req.Invokes[0].Path.(im.ConcreteCommandPath), n, nil
 }
 
 func (d *failsafeDevice) handle(req imRequest) (opcode uint8, payload []byte, ok bool) {

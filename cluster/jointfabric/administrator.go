@@ -10,6 +10,8 @@ import (
 	"slices"
 	"sync"
 
+	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+
 	"thingfabric.dev/go-fabric/client/jcm"
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -431,7 +433,7 @@ func windowOpen(w core.WindowController) bool {
 	if r, ok := w.(core.AnyWindowReporter); ok {
 		return r.IsOpen()
 	}
-	return w.CurrentWindow().Status != core.WindowStatusClosed
+	return w.CurrentWindow().Status != admdef.CommissioningWindowStatusWindowNotOpen
 }
 
 // openJointCommissioningWindow opens the joint commissioning window: the

@@ -34,7 +34,7 @@ func attestationRequestFrom(fields any) (attestationRequest, bool) {
 
 func certificateChainRequestFrom(fields any) (certificateChainRequest, bool) {
 	r, ok := specserver.RequestOf[opcredsdef.CertificateChainRequestRequest](fields)
-	return certificateChainRequest{CertificateType: uint8(r.CertificateType)}, ok
+	return certificateChainRequest{CertificateType: r.CertificateType}, ok
 }
 
 func csrRequestFrom(fields any) (csrRequest, bool) {

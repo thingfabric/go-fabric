@@ -51,7 +51,7 @@ func TestGencomm_ReArmKeepsOneExpiryWatcher(t *testing.T) {
 			if err != nil {
 				t.Fatalf("ArmFailSafe: %v", err)
 			}
-			if r := resp.(core.ArmFailSafeResponse); r.ErrorCode != gencommdef.CommissioningErrorOk {
+			if r := resp.(gencommdef.ArmFailSafeResponse); r.ErrorCode != gencommdef.CommissioningErrorOk {
 				t.Fatalf("ArmFailSafe ErrorCode = %d, want OK", r.ErrorCode)
 			}
 		}

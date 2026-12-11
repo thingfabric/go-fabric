@@ -140,9 +140,7 @@ func (e *eventRecorder) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.Cl
 }
 
 func invokeSetActiveSchedule(srv *thermo.ThermostatServer, handle []byte) error {
-	ctx := im.WithCommandPath(context.Background(), im.ConcreteCommandPath{
-		Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdSetActiveScheduleRequest, HasEndpoint: true,
-	})
+	ctx := im.WithCommandPath(context.Background(), im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdSetActiveScheduleRequest})
 	_, err := srv.MatterInvoke(ctx, tdef.CmdSetActiveScheduleRequest, tdef.SetActiveScheduleRequestRequest{ScheduleHandle: handle})
 	return err
 }

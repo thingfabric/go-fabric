@@ -29,7 +29,7 @@ import (
 // failsafeContextBuildFabric sends AddNOC under an armed fail-safe with a
 // pending CSR and a trusted root, an empty NOC (FailsafeContextTest.ts:83)
 // and caseAdminSubject, and returns the response status.
-func failsafeContextBuildFabric(t *testing.T, caseAdminSubject uint64) uint8 {
+func failsafeContextBuildFabric(t *testing.T, caseAdminSubject uint64) opcredsdef.NodeOperationalCertStatusEnum {
 	t.Helper()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
@@ -68,7 +68,7 @@ func TestFailsafeContextBuildFabric(t *testing.T) {
 
 	t.Run("refuses a CAT admin subject with version 0", func(t *testing.T) {
 		t.Parallel()
-		if got := failsafeContextBuildFabric(t, 0xffff_fffd_0001_0000); got != core.NOCStatusInvalidAdminSubject {
+		if got := failsafeContextBuildFabric(t, 0xffff_fffd_0001_0000); got != opcredsdef.NodeOperationalCertStatusInvalidAdminSubject {
 			t.Fatalf("status = %d, want InvalidAdminSubject", got)
 		}
 	})
@@ -77,14 +77,14 @@ func TestFailsafeContextBuildFabric(t *testing.T) {
 		t.Parallel()
 		// The empty NOC still fails, only not for the subject.
 		got := failsafeContextBuildFabric(t, 0xffff_fffd_0001_0001)
-		if got == core.NOCStatusOK || got == core.NOCStatusInvalidAdminSubject {
+		if got == opcredsdef.NodeOperationalCertStatusOk || got == opcredsdef.NodeOperationalCertStatusInvalidAdminSubject {
 			t.Fatalf("status = %d, want an error other than InvalidAdminSubject", got)
 		}
 	})
 
 	t.Run("refuses an admin subject that is neither an operational node ID nor a CAT", func(t *testing.T) {
 		t.Parallel()
-		if got := failsafeContextBuildFabric(t, 0xffff_ffff_0000_0001); got != core.NOCStatusInvalidAdminSubject {
+		if got := failsafeContextBuildFabric(t, 0xffff_ffff_0000_0001); got != opcredsdef.NodeOperationalCertStatusInvalidAdminSubject {
 			t.Fatalf("status = %d, want InvalidAdminSubject", got)
 		}
 	})

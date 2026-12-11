@@ -80,7 +80,7 @@ func paseCtx() context.Context {
 }
 
 func cmdAt(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, command datatype.CommandID) im.ConcreteCommandPath {
-	return im.ConcreteCommandPath{Endpoint: endpoint, Cluster: cluster, Command: command, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	return im.ConcreteCommandPath{Endpoint: endpoint, Cluster: cluster, Command: command}
 }
 
 func invokeStatus(ctx context.Context, t *testing.T, d im.Dispatcher, p im.ConcreteCommandPath) im.StatusCode {
@@ -139,7 +139,7 @@ func TestInvokeExistenceBeforeFlagGatesParity(t *testing.T) {
 func TestWildcardInvokeUndecodableFieldsParity(t *testing.T) {
 	t.Parallel()
 	const onOff, off = uint32(0x0006), uint32(0x00)
-	wild := im.ConcreteCommandPath{Cluster: datatype.ClusterID(onOff), Command: datatype.CommandID(off), HasCluster: true, HasCommand: true}
+	wild := im.WildcardCommandPath{Cluster: datatype.ClusterID(onOff), Command: datatype.CommandID(off)}
 	inv := im.CommandInvocation{Path: wild, DecodeStatus: im.StatusInvalidCommand, CommandRef: 4, HasCommandRef: true}
 
 	srv := &gateServer{id: onOff, attrs: []datatype.AttributeID{0x0000}, vals: map[datatype.AttributeID]any{}}

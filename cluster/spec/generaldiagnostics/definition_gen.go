@@ -376,6 +376,11 @@ func (v TestEventTriggerRequest) Clone() TestEventTriggerRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (TestEventTriggerRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdTestEventTrigger
+}
+
 // TimeSnapshotRequest is the TimeSnapshot command payload.
 type TimeSnapshotRequest struct{}
 
@@ -388,6 +393,11 @@ func (v TimeSnapshotRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *TimeSnapshotRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "TimeSnapshot")
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (TimeSnapshotRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdTimeSnapshot
 }
 
 // TimeSnapshotResponse is the TimeSnapshotResponse command payload.
@@ -456,6 +466,11 @@ func (v PayloadTestRequestRequest) Clone() PayloadTestRequestRequest {
 		return out
 	}(v.EnableKey)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (PayloadTestRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdPayloadTestRequest
 }
 
 // PayloadTestResponse is the PayloadTestResponse command payload.

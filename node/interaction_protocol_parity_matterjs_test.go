@@ -286,7 +286,7 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 	t.Run("invoke command with empty args", func(t *testing.T) {
 		t.Parallel()
 		m := newMockPair(t, mockOptions{light: true})
-		if _, err := fabrictest.Invoke(parityCtx(t), m.pair, cmdPath(m.lightEP, onoff.ClusterID, onoff.CmdOn), nil); err != nil {
+		if _, err := fabrictest.Invoke(parityCtx(t), m.pair, cmdPath(m.lightEP, onoff.ClusterID, onoff.CmdOn).Endpoint, spec.CustomRequest{Cluster: cmdPath(m.lightEP, onoff.ClusterID, onoff.CmdOn).Cluster, Command: cmdPath(m.lightEP, onoff.ClusterID, onoff.CmdOn).Command}); err != nil {
 			t.Fatal(err)
 		}
 		if !onOffOf(t, m) {
@@ -299,7 +299,7 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 	t.Run("invalid invoke command", func(t *testing.T) {
 		t.Parallel()
 		m := newMockPair(t, mockOptions{light: true})
-		_, err := fabrictest.Invoke(parityCtx(t), m.pair, cmdPath(m.lightEP, onoff.ClusterID, 0x10), nil)
+		_, err := fabrictest.Invoke(parityCtx(t), m.pair, cmdPath(m.lightEP, onoff.ClusterID, 0x10).Endpoint, spec.CustomRequest{Cluster: cmdPath(m.lightEP, onoff.ClusterID, 0x10).Cluster, Command: cmdPath(m.lightEP, onoff.ClusterID, 0x10).Command})
 		var se *interaction.StatusError
 		if !errors.As(err, &se) || se.Status != im.StatusUnsupportedCommand {
 			t.Fatalf("invoke: %v, want UNSUPPORTED_COMMAND", err)
@@ -314,8 +314,8 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 		t.Parallel()
 		m := newMockPair(t, mockOptions{light: true})
 		results := invokeBatch(t, m, []interaction.CommandRequest{
-			{Path: cmdPath(m.lightEP, onoff.ClusterID, onoff.CmdOn)},
-			{Path: cmdPath(m.lightEP, onoff.ClusterID, onoff.CmdOff)},
+			{Endpoint: m.lightEP, Request: onoff.OnRequest{}},
+			{Endpoint: m.lightEP, Request: onoff.OffRequest{}},
 		})
 		if len(results) != 2 || results[0].Status != im.StatusSuccess || results[1].Status != im.StatusSuccess {
 			t.Fatalf("results %+v, want two successes", results)
@@ -329,7 +329,7 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 	t.Run("invoke command with with timed interaction success", func(t *testing.T) {
 		t.Parallel()
 		m := newMockPair(t, mockOptions{light: true})
-		if _, err := fabrictest.InvokeTimed(parityCtx(t), m.pair, cmdPath(m.lightEP, onoff.ClusterID, onoff.CmdOn), nil); err != nil {
+		if _, err := fabrictest.InvokeTimed(parityCtx(t), m.pair, cmdPath(m.lightEP, onoff.ClusterID, onoff.CmdOn).Endpoint, spec.CustomRequest{Cluster: cmdPath(m.lightEP, onoff.ClusterID, onoff.CmdOn).Cluster, Command: cmdPath(m.lightEP, onoff.ClusterID, onoff.CmdOn).Command}); err != nil {
 			t.Fatal(err)
 		}
 		if !onOffOf(t, m) {
@@ -350,7 +350,7 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 		if err := m.pair.Device.Act(func(n *node.Node) error { return n.OpenOwnWindow(ctx, 3*time.Minute) }); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := fabrictest.InvokeTimed(ctx, m.pair, cmdPath(0, admincomm.ClusterID, admincomm.CmdRevokeCommissioning), nil); err != nil {
+		if _, err := fabrictest.InvokeTimed(ctx, m.pair, cmdPath(0, admincomm.ClusterID, admincomm.CmdRevokeCommissioning).Endpoint, spec.CustomRequest{Cluster: cmdPath(0, admincomm.ClusterID, admincomm.CmdRevokeCommissioning).Cluster, Command: cmdPath(0, admincomm.ClusterID, admincomm.CmdRevokeCommissioning).Command}); err != nil {
 			t.Fatal(err)
 		}
 	})

@@ -70,12 +70,12 @@ func encodeTwoCommandInvoke(t *testing.T) []byte {
 // :509-546 (validation failure → CommandStatusIB) at db021da0.
 func TestInvokeRequest_TypedFieldsRejectBecomesPerCommandStatus(t *testing.T) {
 	t.Parallel()
-	reader := func(path ConcreteCommandPath, dec *tlv.Decoder, _ tlv.Element) (any, error) {
+	reader := func(path CommandPath, dec *tlv.Decoder, _ tlv.Element) (any, error) {
 		el, err := dec.Next() // first field only; the rest must be drained by the IM layer
 		if err != nil {
 			return nil, err
 		}
-		if path.Command == 1 && el.Uint > 0xFFFF {
+		if path.CommandID() == 1 && el.Uint > 0xFFFF {
 			return nil, constraintFieldsError{}
 		}
 		if err := skipContainer(dec); err != nil {
@@ -115,7 +115,7 @@ func TestInvokeRequest_TypedFieldsRejectBecomesPerCommandStatus(t *testing.T) {
 // request, exactly as before.
 func TestInvokeRequest_UntypedFieldsErrorStillFailsTheRequest(t *testing.T) {
 	t.Parallel()
-	reader := func(_ ConcreteCommandPath, _ *tlv.Decoder, _ tlv.Element) (any, error) {
+	reader := func(_ CommandPath, _ *tlv.Decoder, _ tlv.Element) (any, error) {
 		return nil, errors.New("garbled")
 	}
 	if _, err := UnmarshalInvokeRequestTLV(tlv.NewDecoder(encodeTwoCommandInvoke(t)), reader); !errors.Is(err, ErrInvalidInvokeRequest) {
@@ -140,7 +140,7 @@ var _ FieldsContainerConsumed = consumedFieldsError{}
 // the batch must still decode, each with the reader's status.
 func TestInvokeRequest_ConsumedContainerRejectIsNotDrainedTwice(t *testing.T) {
 	t.Parallel()
-	reader := func(_ ConcreteCommandPath, dec *tlv.Decoder, _ tlv.Element) (any, error) {
+	reader := func(_ CommandPath, dec *tlv.Decoder, _ tlv.Element) (any, error) {
 		for {
 			el, err := dec.Next()
 			if err != nil {
@@ -159,7 +159,7 @@ func TestInvokeRequest_ConsumedContainerRejectIsNotDrainedTwice(t *testing.T) {
 		t.Fatalf("decoded %d invokes, want 2", len(req.Invokes))
 	}
 	for i, inv := range req.Invokes {
-		if inv.DecodeStatus != StatusInvalidCommand || inv.Path.Command != datatype.CommandID(i+1) {
+		if inv.DecodeStatus != StatusInvalidCommand || inv.Path.CommandID() != datatype.CommandID(i+1) {
 			t.Errorf("invoke %d = %+v, want InvalidCommand on command %d", i, inv, i+1)
 		}
 	}

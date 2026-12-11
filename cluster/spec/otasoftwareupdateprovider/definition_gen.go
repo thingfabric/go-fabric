@@ -182,6 +182,11 @@ func (v QueryImageRequest) Clone() QueryImageRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (QueryImageRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdQueryImage
+}
+
 // QueryImageResponse is the QueryImageResponse command payload.
 type QueryImageResponse struct {
 	Status                StatusEnum // 0: StatusEnum, M
@@ -336,6 +341,11 @@ func (v ApplyUpdateRequestRequest) Clone() ApplyUpdateRequestRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ApplyUpdateRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdApplyUpdateRequest
+}
+
 // ApplyUpdateResponse is the ApplyUpdateResponse command payload.
 type ApplyUpdateResponse struct {
 	Action            ApplyUpdateActionEnum // 0: ApplyUpdateActionEnum, M
@@ -399,6 +409,11 @@ func (v NotifyUpdateAppliedRequest) Clone() NotifyUpdateAppliedRequest {
 		return out
 	}(v.UpdateToken)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (NotifyUpdateAppliedRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdNotifyUpdateApplied
 }
 
 func decodeQueryImageRequest(n spec.Node) (any, error) {

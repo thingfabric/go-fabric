@@ -51,7 +51,7 @@ func (d *groupFakeDispatcher) Invoke(_ context.Context, subject contract.Subject
 	return InvokeResult{Path: p}
 }
 
-func (d *groupFakeDispatcher) InvokeAuthorized(_ context.Context, subject contract.Subject, p ConcreteCommandPath, _ any, authorize CommandAuthorizer) []InvokeResult {
+func (d *groupFakeDispatcher) InvokeAuthorized(_ context.Context, subject contract.Subject, p WildcardCommandPath, _ any, authorize CommandAuthorizer) []InvokeResult {
 	var out []InvokeResult
 	for _, ep := range []uint16{0, 2, 3, 4} {
 		if ep == 0 || p.Cluster != 6 || p.Command > 2 {
@@ -63,7 +63,7 @@ func (d *groupFakeDispatcher) InvokeAuthorized(_ context.Context, subject contra
 		d.mu.Lock()
 		d.invoked = append(d.invoked, ep)
 		d.mu.Unlock()
-		out = append(out, InvokeResult{Path: p})
+		out = append(out, InvokeResult{Path: p.At(datatype.EndpointNumber(ep))})
 	}
 	return out
 }
@@ -125,16 +125,17 @@ func groupCtx(endpoints ...datatype.EndpointNumber) context.Context {
 }
 
 func wildcardInvoke(cluster datatype.ClusterID, cmd datatype.CommandID) CommandInvocation {
-	return CommandInvocation{Path: ConcreteCommandPath{Cluster: cluster, Command: cmd, HasCluster: true, HasCommand: true}}
+	return CommandInvocation{Path: WildcardCommandPath{Cluster: cluster, Command: cmd}}
 }
 
 func TestGroupInvokeParityMatterJS(t *testing.T) {
 	t.Parallel()
 	toggle := wildcardInvoke(6, 2)
 	concrete := toggle
-	concrete.Path.Endpoint, concrete.Path.HasEndpoint = 2, true
-	noCommand := toggle
-	noCommand.Path.HasCommand = false
+	concrete.Path = WildcardCommandPath{Cluster: 6, Command: 2}.At(2)
+	// "#processWildcard: clusterId and commandId are required" is the
+	// decoder's: a CommandPathIB without its command never decodes
+	// (TestCommandPathDecodesIntoItsType, review #104).
 
 	cases := []struct {
 		name    string
@@ -147,7 +148,6 @@ func TestGroupInvokeParityMatterJS(t *testing.T) {
 	}{
 		{"handleInvokeRequest: a TimedRequest flag mismatches the absent timed interaction", InvokeRequest{TimedRequest: true, Invokes: []CommandInvocation{toggle}}, []datatype.EndpointNumber{2}, nil, nil, StatusTimedRequestMismatch, nil},
 		{"process: group commands cannot be concrete paths", InvokeRequest{Invokes: []CommandInvocation{concrete}}, []datatype.EndpointNumber{2}, nil, nil, StatusInvalidAction, nil},
-		{"#processWildcard: clusterId and commandId are required", InvokeRequest{Invokes: []CommandInvocation{noCommand}}, []datatype.EndpointNumber{2}, nil, nil, StatusInvalidAction, nil},
 		{"process: a wildcard path must not share the message", InvokeRequest{Invokes: []CommandInvocation{toggle, toggle}}, []datatype.EndpointNumber{2}, nil, nil, StatusInvalidAction, nil},
 		{"#processWildcard: no member endpoints, nothing runs", InvokeRequest{Invokes: []CommandInvocation{toggle}}, nil, nil, nil, StatusSuccess, nil},
 		{"#wildcardEndpoints: only member endpoints", InvokeRequest{Invokes: []CommandInvocation{toggle}}, []datatype.EndpointNumber{2, 4}, nil, nil, StatusSuccess, []uint16{2, 4}},

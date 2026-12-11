@@ -117,7 +117,7 @@ func (tp *tcpPair) peer(t *testing.T) *peer.Peer {
 func (tp *tcpPair) toggle(t *testing.T) {
 	t.Helper()
 	tp.run(t, func(ctx context.Context) error {
-		_, err := tp.n.Invoke(ctx, client.CommandAt(tp.ep, onoffdef.ClusterID, onoffdef.CmdToggle), nil, client.InvokeOptions{})
+		_, err := tp.n.Invoke(ctx, tp.ep, onoffdef.ToggleRequest{}, client.InvokeOptions{})
 		return err
 	})
 }

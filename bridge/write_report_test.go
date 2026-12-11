@@ -220,7 +220,7 @@ func TestCommandChangedAttributeReachesASubscriber(t *testing.T) {
 
 		d := &invokeChangeDispatcher{}
 		req := im.InvokeRequest{Invokes: []im.CommandInvocation{{
-			Path: im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0030, Command: 0x00, HasEndpoint: true, HasCluster: true, HasCommand: true},
+			Path: im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0030, Command: 0x00},
 		}}}
 		before := b.snapshotInvokedClusters(context.Background(), d, req)
 		_ = im.HandleInvokeRequest(context.Background(), d, contract.Subject{AuthMode: datatype.AuthModePASE}, req)

@@ -97,8 +97,7 @@ func TestControllerServesTheCameraRequestor(t *testing.T) {
 	origin := controller.CameraControllerEndpoint
 	var session uint16
 	run(func(ctx context.Context) error {
-		res, err := n.Invoke(ctx, client.CommandPath{Endpoint: ep, Cluster: wpdef.ClusterID, Command: wpdef.CmdProvideOffer},
-			wpdef.ProvideOfferRequest{WebRtcSessionId: spec.Nullable[uint16]{Null: true}, Sdp: "v=0 offer", StreamUsage: &usage, OriginatingEndpointId: &origin, VideoStreamId: &spec.Nullable[uint16]{Null: true}},
+		res, err := n.Invoke(ctx, ep, wpdef.ProvideOfferRequest{WebRtcSessionId: spec.Nullable[uint16]{Null: true}, Sdp: "v=0 offer", StreamUsage: &usage, OriginatingEndpointId: &origin, VideoStreamId: &spec.Nullable[uint16]{Null: true}},
 			client.InvokeOptions{})
 		if err != nil {
 			return err

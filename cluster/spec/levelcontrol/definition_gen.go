@@ -149,6 +149,11 @@ func (v *MoveToLevelRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (MoveToLevelRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdMoveToLevel
+}
+
 // MoveRequest is the Move command payload.
 type MoveRequest struct {
 	MoveMode        MoveModeEnum         // 0: MoveModeEnum, M, desc
@@ -175,6 +180,11 @@ func (v *MoveRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(2, "OptionsMask", true, &v.OptionsMask, spec.DecodeUint[OptionsBitmap](8)),
 		spec.Bind(3, "OptionsOverride", true, &v.OptionsOverride, spec.DecodeUint[OptionsBitmap](8)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (MoveRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdMove
 }
 
 // StepRequest is the Step command payload.
@@ -208,6 +218,11 @@ func (v *StepRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (StepRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdStep
+}
+
 // StopRequest is the Stop command payload.
 type StopRequest struct {
 	OptionsMask     OptionsBitmap // 0: OptionsBitmap, M, desc
@@ -228,6 +243,11 @@ func (v *StopRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(0, "OptionsMask", true, &v.OptionsMask, spec.DecodeUint[OptionsBitmap](8)),
 		spec.Bind(1, "OptionsOverride", true, &v.OptionsOverride, spec.DecodeUint[OptionsBitmap](8)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (StopRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdStop
 }
 
 // MoveToLevelWithOnOffRequest is the MoveToLevelWithOnOff command payload.
@@ -258,6 +278,11 @@ func (v *MoveToLevelWithOnOffRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (MoveToLevelWithOnOffRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdMoveToLevelWithOnOff
+}
+
 // MoveWithOnOffRequest is the MoveWithOnOff command payload.
 type MoveWithOnOffRequest struct {
 	MoveMode        MoveModeEnum         // 0: MoveModeEnum, M, desc
@@ -284,6 +309,11 @@ func (v *MoveWithOnOffRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(2, "OptionsMask", true, &v.OptionsMask, spec.DecodeUint[OptionsBitmap](8)),
 		spec.Bind(3, "OptionsOverride", true, &v.OptionsOverride, spec.DecodeUint[OptionsBitmap](8)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (MoveWithOnOffRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdMoveWithOnOff
 }
 
 // StepWithOnOffRequest is the StepWithOnOff command payload.
@@ -317,6 +347,11 @@ func (v *StepWithOnOffRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (StepWithOnOffRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdStepWithOnOff
+}
+
 // StopWithOnOffRequest is the StopWithOnOff command payload.
 type StopWithOnOffRequest struct {
 	OptionsMask     OptionsBitmap // 0: OptionsBitmap, M, desc
@@ -339,6 +374,11 @@ func (v *StopWithOnOffRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (StopWithOnOffRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdStopWithOnOff
+}
+
 // MoveToClosestFrequencyRequest is the MoveToClosestFrequency command payload.
 type MoveToClosestFrequencyRequest struct {
 	Frequency uint16 // 0: uint16, M
@@ -356,6 +396,11 @@ func (v *MoveToClosestFrequencyRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "MoveToClosestFrequency",
 		spec.Bind(0, "Frequency", true, &v.Frequency, spec.DecodeUint[uint16](16)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (MoveToClosestFrequencyRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdMoveToClosestFrequency
 }
 
 func decodeMoveToLevelRequest(n spec.Node) (any, error) {

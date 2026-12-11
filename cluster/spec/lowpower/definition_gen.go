@@ -44,6 +44,11 @@ func (v SleepRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *SleepRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "Sleep") }
 
+// RequestCommand implements spec.RequestPayload.
+func (SleepRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSleep
+}
+
 func decodeSleepRequest(n spec.Node) (any, error) { return spec.DecodeStruct[SleepRequest](n) }
 
 // Definition is the LowPower cluster definition.

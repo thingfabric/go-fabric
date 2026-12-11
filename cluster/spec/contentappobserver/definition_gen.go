@@ -85,6 +85,11 @@ func (v ContentAppMessageRequest) Clone() ContentAppMessageRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ContentAppMessageRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdContentAppMessage
+}
+
 // ContentAppMessageResponse is the ContentAppMessageResponse command payload.
 type ContentAppMessageResponse struct {
 	Status       StatusEnum // 0: StatusEnum, M

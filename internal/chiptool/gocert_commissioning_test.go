@@ -464,7 +464,7 @@ func checkWindowNotOpen(th *goTH, n *client.Node, who string) error {
 func revoke(th *goTH, n *client.Node, timeout time.Duration) error {
 	ctx, cancel := context.WithTimeout(th.ctx, timeout)
 	defer cancel()
-	_, err := n.Invoke(ctx, cmdPath(0, admincomm.ClusterID, admincomm.CmdRevokeCommissioning), nil,
+	_, err := n.Invoke(ctx, cmdPath(0, admincomm.ClusterID, admincomm.CmdRevokeCommissioning).Endpoint, spec.CustomRequest{Cluster: cmdPath(0, admincomm.ClusterID, admincomm.CmdRevokeCommissioning).Cluster, Command: cmdPath(0, admincomm.ClusterID, admincomm.CmdRevokeCommissioning).Command},
 		client.InvokeOptions{Timed: true, TimedTimeout: revokeTimedTimeout})
 	return err
 }

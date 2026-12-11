@@ -111,7 +111,7 @@ func armStep(f *flow) step {
 
 func regulatoryStep(f *flow) step {
 	return step{11, 1, "command", func(ctx context.Context) (stepResult, error) {
-		_, err := f.invoke(ctx, gencomm.ClusterID, gencomm.CmdSetRegulatoryConfig, gencomm.SetRegulatoryConfigRequest{CountryCode: "XX", Breadcrumb: f.breadcrumb()}, false)
+		_, err := f.invoke(ctx, gencomm.SetRegulatoryConfigRequest{CountryCode: "XX", Breadcrumb: f.breadcrumb()}, false)
 		return stepSuccess, err
 	}}
 }

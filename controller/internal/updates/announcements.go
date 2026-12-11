@@ -234,7 +234,7 @@ func (a *announcements) announceOtaProvider(ctx context.Context, n *client.Node,
 	req := otareq.AnnounceOtaProviderRequest{
 		ProviderNodeId: providerNodeID, VendorId: a.m.cfg.VendorID, AnnouncementReason: reason, Endpoint: providerEndpoint,
 	}
-	_, err := n.Invoke(ctx, client.CommandAt(endpoint, otareq.ClusterID, otareq.CmdAnnounceOtaProvider), req, client.InvokeOptions{})
+	_, err := n.Invoke(ctx, endpoint, req, client.InvokeOptions{})
 	return err
 }
 

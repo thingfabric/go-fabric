@@ -301,6 +301,11 @@ func (v PresentMessagesRequestRequest) Clone() PresentMessagesRequestRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (PresentMessagesRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdPresentMessagesRequest
+}
+
 // CancelMessagesRequestRequest is the CancelMessagesRequest command payload.
 type CancelMessagesRequestRequest struct {
 	MessageIds [][]byte // 0: list[MessageID], M, max 8
@@ -343,6 +348,11 @@ func (v CancelMessagesRequestRequest) Clone() CancelMessagesRequestRequest {
 		return out
 	}(v.MessageIds)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (CancelMessagesRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdCancelMessagesRequest
 }
 
 // MessageQueuedEvent is the MessageQueued event payload.

@@ -48,10 +48,7 @@ func TestDispatchInvoke_ExistenceBeforePayload(t *testing.T) {
 			enc.PutBool(tlv.ContextTag(1), false)
 			enc.StartArray(tlv.ContextTag(2))
 			enc.StartStruct(tlv.AnonymousTag())
-			im.ConcreteCommandPath{
-				Endpoint: c.endpoint, Cluster: tdef.ClusterID, Command: tdef.CmdSetpointRaiseLower,
-				HasEndpoint: true, HasCluster: true, HasCommand: true,
-			}.MarshalTLV(enc, tlv.ContextTag(0))
+			im.ConcreteCommandPath{Endpoint: c.endpoint, Cluster: tdef.ClusterID, Command: tdef.CmdSetpointRaiseLower}.MarshalTLV(enc, tlv.ContextTag(0))
 			enc.StartStruct(tlv.ContextTag(1)) // CommandFields
 			enc.PutUTF8(tlv.ContextTag(0), "heat")
 			enc.PutInt(tlv.ContextTag(1), 5)

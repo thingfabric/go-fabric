@@ -63,7 +63,7 @@ const matterDeviceTypeBridgedNode datatype.DeviceTypeID = 0x0013
 //
 // Result is a fresh slice on every call; callers may mutate or
 // append without affecting subsequent invocations.
-func ClusterServers(ep *Endpoint) []contract.ClusterServer { //nolint:funlen // wire/dispatch table over many attribute/opcode cases
+func ClusterServers(ep *Endpoint) []contract.ClusterServer {
 	if ep == nil {
 		return nil
 	}
@@ -80,7 +80,25 @@ func ClusterServers(ep *Endpoint) []contract.ClusterServer { //nolint:funlen // 
 		// at 0bd06f2). It carries no bridged-device identity.
 		return ep.AttachedClusterServers()
 	}
+	inner, ok := ep.innerClusterServers()
+	if !ok {
+		return nil
+	}
+	// Group membership is stack state: the stack's Groups server goes
+	// first, ahead of the source's own clusters (see mountGroups).
+	inner = mountGroups(ep, ep.identifyServer(), inner)
+	inner = mountScenes(ep, inner)
+	inner = mountBinding(ep, inner)
+	if ep.Part {
+		return partClusterServers(ep, inner)
+	}
+	return bridgedClusterServers(ep, inner)
+}
 
+// innerClusterServers is the cluster surface the endpoint's source and its
+// materialisers hand over, before the stack's clusters are mounted; false
+// when the endpoint contributes no cluster surface at all.
+func (ep *Endpoint) innerClusterServers() ([]contract.ClusterServer, bool) {
 	// Source / measurement-driven cluster servers come first so the
 	// dispatcher's wildcard read enumerates them in the same order
 	// across calls.
@@ -108,18 +126,16 @@ func ClusterServers(ep *Endpoint) []contract.ClusterServer { //nolint:funlen // 
 		// still must not panic mid-dispatch. A source that serves no
 		// cluster of its own is a composed device whose device type
 		// mandates none (an Oven: its cavity is a part) and still gets the
-		// bridged node's surface below.
-		return nil
+		// bridged node's surface (bridgedClusterServers).
+		return nil, false
 	}
-	// Group membership is stack state: the stack's Groups server goes
-	// first, ahead of the source's own clusters (see mountGroups).
-	inner = mountGroups(ep, ep.identifyServer(), inner)
-	inner = mountScenes(ep, inner)
-	inner = mountBinding(ep, inner)
-	if ep.Part {
-		return partClusterServers(ep, inner)
-	}
+	return inner, true
+}
 
+// bridgedClusterServers is the surface of a bridged endpoint that is no
+// part: Identify, the inner servers, its Descriptor and its
+// BridgedDeviceBasicInformation server.
+func bridgedClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contract.ClusterServer {
 	// Spec §9.5 + §9.13: every bridged endpoint MUST advertise both
 	// the Descriptor cluster (DeviceTypeList containing BridgedNode +
 	// the primary type, plus a populated ServerList) and the

@@ -67,7 +67,6 @@ func reportOfMany(vs ...netValue) []byte {
 }
 
 func invokeStatusOf(path im.ConcreteCommandPath, st im.StatusCode) []byte {
-	path.HasEndpoint, path.HasCluster, path.HasCommand = true, true, true
 	return encodeTLV(func(e *tlv.Encoder) {
 		im.InvokeResponse{Responses: []im.InvokeResponseEntry{{Path: path, IsStatus: true, Status: im.StatusIB{Status: st}}}}.MarshalTLV(e, nil)
 	})

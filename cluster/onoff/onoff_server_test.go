@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	gddef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -131,14 +133,14 @@ func statusOf(err error) im.StatusCode {
 // LT nothing is applied.
 func TestStartUpOnOff(t *testing.T) {
 	t.Parallel()
-	sw := uint8(5) // GeneralDiagnostics BootReason SoftwareUpdateCompleted
-	power := uint8(1)
+	sw := gddef.BootReasonSoftwareUpdateCompleted
+	power := gddef.BootReasonPowerOnReboot
 	cases := []struct {
 		name    string
 		feat    onoffdef.Feature
 		initial bool
 		startUp any
-		boot    *uint8
+		boot    *gddef.BootReasonEnum
 		bridged bool
 		want    bool
 	}{
@@ -169,7 +171,7 @@ func TestStartUpOnOff(t *testing.T) {
 			cfg := onoff.Config{Features: c.feat, Initial: initial, TimeSource: newFakeClock(), Bridged: c.bridged}
 			if c.boot != nil {
 				b := *c.boot
-				cfg.BootReason = func() uint8 { return b }
+				cfg.BootReason = func() gddef.BootReasonEnum { return b }
 			}
 			srv, err := onoff.New(cfg)
 			if err != nil {

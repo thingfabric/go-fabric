@@ -427,6 +427,11 @@ func (v ResetCountsRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *ResetCountsRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "ResetCounts") }
 
+// RequestCommand implements spec.RequestPayload.
+func (ResetCountsRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdResetCounts
+}
+
 // ConnectionStatusEvent is the ConnectionStatus event payload.
 type ConnectionStatusEvent struct {
 	ConnectionStatus ConnectionStatusEnum // 0: ConnectionStatusEnum, M

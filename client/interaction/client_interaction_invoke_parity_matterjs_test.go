@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -35,13 +36,13 @@ const (
 )
 
 func ciPath(ep datatype.EndpointNumber, cmd datatype.CommandID) im.ConcreteCommandPath {
-	return im.ConcreteCommandPath{Endpoint: ep, Cluster: ciOnOffCluster, Command: cmd, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	return im.ConcreteCommandPath{Endpoint: ep, Cluster: ciOnOffCluster, Command: cmd}
 }
 
 func ciInvoke(ctx context.Context, c *interaction.Interaction, path im.ConcreteCommandPath, opts interaction.InvokeOptions) <-chan invokeResult {
 	ch := make(chan invokeResult, 1)
 	go func() {
-		res, err := c.Invoke(ctx, path, nil, opts)
+		res, err := c.Invoke(ctx, path.Endpoint, spec.CustomRequest{Cluster: path.Cluster, Command: path.Command}, opts)
 		ch <- invokeResult{res, err}
 	}()
 	return ch
@@ -67,7 +68,7 @@ func ciRefLess(t *testing.T, s *scripted, m msg) im.InvokeRequest {
 	req := ciRequest(t, m)
 	entries := make([]im.InvokeResponseEntry, 0, len(req.Invokes))
 	for _, inv := range req.Invokes {
-		entries = append(entries, im.InvokeResponseEntry{Path: inv.Path, IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess}})
+		entries = append(entries, im.InvokeResponseEntry{Path: inv.Path.(im.ConcreteCommandPath), IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess}})
 	}
 	s.reply(t, m, im.InteractionModelProtocolID, im.OpcodeInvokeResponse, invokeResponse(t, false, entries...))
 	return req
@@ -181,7 +182,7 @@ func TestClientInteractionInvokeCommandRefWireHandling(t *testing.T) {
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
-		if _, err := c.Invoke(ctx, ciPath(1, ciOff), nil, interaction.InvokeOptions{}); !errors.Is(err, context.Canceled) {
+		if _, err := c.Invoke(ctx, 1, spec.CustomRequest{Cluster: ciOnOffCluster, Command: ciOff}, interaction.InvokeOptions{}); !errors.Is(err, context.Canceled) {
 			t.Fatalf("err %v, want context.Canceled", err)
 		}
 		ciNothingSent(t, s)
@@ -194,7 +195,7 @@ func TestClientInteractionInvokeCommandRefWireHandling(t *testing.T) {
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		ctx, cancel := context.WithDeadline(context.Background(), time.Unix(0, 0))
 		defer cancel()
-		if _, err := c.Invoke(ctx, ciPath(1, ciOff), nil, interaction.InvokeOptions{}); !errors.Is(err, context.DeadlineExceeded) {
+		if _, err := c.Invoke(ctx, 1, spec.CustomRequest{Cluster: ciOnOffCluster, Command: ciOff}, interaction.InvokeOptions{}); !errors.Is(err, context.DeadlineExceeded) {
 			t.Fatalf("err %v, want context.DeadlineExceeded", err)
 		}
 		ciNothingSent(t, s)
@@ -246,7 +247,7 @@ func TestClientInteractionInvokeLargeMessageInference(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
-		provideOffer := im.ConcreteCommandPath{Endpoint: 2, Cluster: 0x0553, Command: 0x02, HasEndpoint: true, HasCluster: true, HasCommand: true}
+		provideOffer := im.ConcreteCommandPath{Endpoint: 2, Cluster: 0x0553, Command: 0x02}
 		opts := interaction.InvokeOptions{}
 		done := ciInvoke(context.Background(), c, provideOffer, opts)
 		req := ciRefLess(t, s, s.next(t))

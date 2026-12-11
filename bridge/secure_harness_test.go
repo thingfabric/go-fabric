@@ -296,7 +296,7 @@ func (h *secureHarness) invoke(endpoint datatype.EndpointNumber, cluster datatyp
 	enc.PutBool(tlv.ContextTag(1), false) // TimedRequest
 	enc.StartArray(tlv.ContextTag(2))
 	enc.StartStruct(tlv.AnonymousTag())
-	im.ConcreteCommandPath{Endpoint: endpoint, Cluster: cluster, Command: command, HasEndpoint: true, HasCluster: true, HasCommand: true}.MarshalTLV(enc, tlv.ContextTag(0))
+	im.ConcreteCommandPath{Endpoint: endpoint, Cluster: cluster, Command: command}.MarshalTLV(enc, tlv.ContextTag(0))
 	enc.StartStruct(tlv.ContextTag(1))
 	if fields != nil {
 		fields(enc)

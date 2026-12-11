@@ -254,22 +254,22 @@ func TestPathParity_CommandPathExpansion(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name        string
-		path        ConcreteCommandPath
+		path        CommandPath
 		expectError bool
 	}{
 		{
 			name: "full concrete",
 			path: ConcreteCommandPath{
-				Endpoint: 1, HasEndpoint: true,
-				Cluster: 0x0006, HasCluster: true,
-				Command: 0x01, HasCommand: true,
+				Endpoint: 1,
+				Cluster:  0x0006,
+				Command:  0x01,
 			},
 		},
 		{
 			name: "group invoke (no endpoint)",
-			path: ConcreteCommandPath{
-				Cluster: 0x0006, HasCluster: true,
-				Command: 0x01, HasCommand: true,
+			path: WildcardCommandPath{
+				Cluster: 0x0006,
+				Command: 0x01,
 			},
 		},
 	}

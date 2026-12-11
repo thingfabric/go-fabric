@@ -53,6 +53,11 @@ func (v *NetworkPassphraseRequestRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "NetworkPassphraseRequest")
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (NetworkPassphraseRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdNetworkPassphraseRequest
+}
+
 // NetworkPassphraseResponse is the NetworkPassphraseResponse command payload.
 type NetworkPassphraseResponse struct {
 	Passphrase []byte // 0: octstr, M, max 64

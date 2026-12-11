@@ -33,11 +33,11 @@ func TestEventsNeedTEVT(t *testing.T) {
 	}
 	v := int16(2100)
 	srv.SetLocalTemperature(&v)
-	srv.SetSystemMode(uint8(tdef.SystemModeCool))
+	srv.SetSystemMode(tdef.SystemModeCool)
 	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedHeatingSetpoint, int16(2100)); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetThermostatRunningMode(uint8(tdef.ThermostatRunningModeHeat)); !isStatus(err, im.StatusUnsupportedAttribute) {
+	if err := srv.SetThermostatRunningMode(tdef.ThermostatRunningModeHeat); !isStatus(err, im.StatusUnsupportedAttribute) {
 		t.Errorf("SetThermostatRunningMode without TEVT: %v, want UnsupportedAttribute", err)
 	}
 	wantIDs(t, rec.take())
@@ -71,11 +71,11 @@ func TestEventListFollowsTheSelection(t *testing.T) {
 func TestEventsOnlyForAChange(t *testing.T) {
 	t.Parallel()
 	srv, rec := tevtServer(t, featAutoTEVT)
-	srv.SetSystemMode(uint8(tdef.SystemModeAuto)) // the default
+	srv.SetSystemMode(tdef.SystemModeAuto) // the default
 	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedHeatingSetpoint, int16(2000)); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetThermostatRunningMode(uint8(tdef.ThermostatRunningModeOff)); err != nil {
+	if err := srv.SetThermostatRunningMode(tdef.ThermostatRunningModeOff); err != nil {
 		t.Fatal(err)
 	}
 	srv.SetLocalTemperature(nil) // null, as it starts
@@ -127,7 +127,7 @@ func TestSetpointChangeEvents(t *testing.T) {
 func TestEventsOfCommandsAndHostSets(t *testing.T) {
 	t.Parallel()
 	srv, rec := tevtServer(t, featAutoTEVT)
-	ctx := im.WithCommandPath(context.Background(), im.ConcreteCommandPath{Endpoint: 7, Cluster: tdef.ClusterID, Command: tdef.CmdSetpointRaiseLower, HasEndpoint: true})
+	ctx := im.WithCommandPath(context.Background(), im.ConcreteCommandPath{Endpoint: 7, Cluster: tdef.ClusterID, Command: tdef.CmdSetpointRaiseLower})
 	if _, err := srv.MatterInvoke(ctx, tdef.CmdSetpointRaiseLower, tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeHeat, Amount: 10}); err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +160,7 @@ func TestDirectSetpointWriteClearsThePresetWithAnEvent(t *testing.T) {
 	srv := mustNew(t, cfg)
 	rec := &payloadRecorder{}
 	srv.SetMatterEventEmitter(rec)
-	ctx := im.WithCommandPath(context.Background(), im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdSetActivePresetRequest, HasEndpoint: true})
+	ctx := im.WithCommandPath(context.Background(), im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdSetActivePresetRequest})
 	if _, err := srv.MatterInvoke(ctx, tdef.CmdSetActivePresetRequest, tdef.SetActivePresetRequestRequest{PresetHandle: spec.ValueOf([]byte{0x01})}); err != nil {
 		t.Fatal(err)
 	}

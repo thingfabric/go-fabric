@@ -51,15 +51,15 @@ import (
 // Usage:
 //
 //	type MyCluster struct {
-//	    contract.DataVersionTracker
+//	    dv contract.DataVersionTracker // unexported: Bump is no method of the server
 //	    // ...
 //	}
 //
-//	func (c *MyCluster) MatterDataVersion() datatype.DataVersion { return c.DataVersionTracker.Current() }
+//	func (c *MyCluster) MatterDataVersion() datatype.DataVersion { return c.dv.Current() }
 //
 //	func (c *MyCluster) MatterWrite(...) error {
 //	    // do mutation; when it changed a value:
-//	    c.DataVersionTracker.Bump()
+//	    c.dv.Bump()
 //	    return nil
 //	}
 type DataVersionTracker struct {

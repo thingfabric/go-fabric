@@ -197,8 +197,7 @@ func use(ctx context.Context, n *client.Node) error {
 	if info, _ := basicinfo.StateFrom(n.Endpoint(0).Cluster(basicinfo.ClusterID)); info.NodeLabel != "" {
 		fmt.Printf("NodeLabel: %s\n", info.NodeLabel)
 	}
-	toggle := client.CommandAt(1, onoffdef.ClusterID, onoffdef.CmdToggle)
-	if _, err := n.Invoke(ctx, toggle, onoffdef.ToggleRequest{}, client.InvokeOptions{}); err != nil {
+	if _, err := n.Invoke(ctx, 1, onoffdef.ToggleRequest{}, client.InvokeOptions{}); err != nil {
 		return err
 	}
 	sub, err := n.Subscribe(ctx, client.SubscribeRequest{SubscribeRequest: client.SubscribePaths{
@@ -624,9 +623,9 @@ starts from what the last one saw.
 
 All four go through the node and its CASE session. The peer set
 establishes CASE when no session is live. Their types are
-`controller/client`'s own: `AttributePath`, `CommandPath`, `EventPath`
-(built with `client.AttributeAt`, `client.ClusterAt`, `client.CommandAt`,
-`client.EventAt`), `ReadRequest`, `SubscribeRequest`, `Report`,
+`controller/client`'s own: `AttributePath`, `EventPath` (built with
+`client.AttributeAt`, `client.ClusterAt`, `client.EventAt`), the
+generated requests or a `CustomRequest` for an invoke, `ReadRequest`, `SubscribeRequest`, `Report`,
 `WriteRequest`, `InvokeOptions`, `Result` and `StatusError`. Each type's
 doc comment names the fields a host sets.
 
@@ -643,8 +642,19 @@ doc comment names the fields a host sets.
   only, and the image follows when the peer reports the new value. A write
   that does not fit one message goes in chunks, each answered by its own
   WriteResponse, the statuses concatenated; a timed write must fit one.
-- **Invoke.** `Node.Invoke` takes the command path and the generated
-  request type (`onoffdef.ToggleRequest{}`).
+  A fabric-scoped list (ACL, Binding, GroupKeyMap) is changed with
+  `client.UpdateFabricScopedList(ctx, n, path, update)`: it reads the
+  fabric's entries in their generated type, hands them to `update` and
+  writes the result back without any `FabricIndex`, which the device
+  fills in. The device replaces only this fabric's entries, so the list
+  `update` returns is the fabric's whole list — for the ACL it keeps the
+  administrator's entry. Read and write are two interactions, not one.
+- **Invoke.** `Node.Invoke` takes the endpoint and the request: the
+  generated request type (`onoffdef.ToggleRequest{}`), which names its
+  cluster and command, so the path is derived from it and cannot name
+  another command. A command the generated packages do not carry (a
+  vendor cluster, fields from `client.EncodeJSON`) goes as a
+  `client.CustomRequest{Cluster, Command, Fields}`.
   `InvokeOptions{Timed: true}` sends a TimedRequest first.
 - **Subscribe.** `Node.Subscribe` takes a `client.SubscribeRequest`, which
   embeds the paths as `ReadRequest` does (`req.Attributes = …`, or
@@ -923,7 +933,7 @@ command's context abandons that command only; the batch's exchange stops
 once every command in it is abandoned.
 
 `Node.InvokeBatch(ctx, []client.CommandRequest, opts)` sends several
-commands and returns one `Result` per command, in their order. The
+commands (each an `Endpoint` and a `Request`) and returns one `Result` per command, in their order. The
 commands go in batches of the peer's `Node.MaxPathsPerInvoke()` (its
 session parameters; 1 when it reported none), each batch on an exchange of
 its own, in parallel, as matter.js splits an invoke. A command's own status
@@ -1041,7 +1051,7 @@ same stored images: production ones always, test-net ones with
 two switches are independent — `AllowTestImages` alone no longer offers a
 local image; matter.js's `allowTestOtaImages` is both of them on.
 
-*Source: `controller/internal/updates/manager.go` (`updatePhase`, `unlock`, `runAnnouncement`), `controller/softwareupdate/images.go` (`applicable`).*
+*Source: `controller/internal/updates/manager.go` (`updatePhase`), `manager_entries.go` (`unlock`), `manager_queue.go` (`runAnnouncement`), `controller/softwareupdate/images.go` (`applicable`).*
 
 ```go
 images := softwareupdate.NewImages(softwareupdate.ImagesConfig{})

@@ -781,6 +781,6 @@ func (t nodeTopology) HasGroupKey(fabricIndex datatype.FabricIndex, groupID data
 // groupTarget adapts a [groups.Sender] to [binding.GroupTarget].
 type groupTarget struct{ s *groups.Sender }
 
-func (g groupTarget) Invoke(ctx context.Context, path im.ConcreteCommandPath, fields spec.Encodable) error {
-	return g.s.Invoke(ctx, path, fields, groups.RequestOptions{})
+func (g groupTarget) Invoke(ctx context.Context, req spec.RequestPayload) error {
+	return g.s.Invoke(ctx, req, groups.RequestOptions{})
 }

@@ -119,6 +119,11 @@ func (v *IdentifyRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (IdentifyRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdIdentify
+}
+
 // TriggerEffectRequest is the TriggerEffect command payload.
 type TriggerEffectRequest struct {
 	EffectIdentifier EffectIdentifierEnum // 0: EffectIdentifierEnum, M, desc
@@ -141,6 +146,11 @@ func (v *TriggerEffectRequest) DecodeTLV(n spec.Node) error {
 		// EffectVariant: the constraint "desc" is the server's to judge (matter.js packages/node/src/behaviors/identify/IdentifyServer.ts:162-166 at db91886c).
 		spec.Bind(1, "EffectVariant", true, &v.EffectVariant, spec.DecodeUint[EffectVariantEnum](8)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (TriggerEffectRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdTriggerEffect
 }
 
 func decodeIdentifyRequest(n spec.Node) (any, error) { return spec.DecodeStruct[IdentifyRequest](n) }

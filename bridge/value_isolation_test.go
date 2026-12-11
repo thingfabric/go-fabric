@@ -361,7 +361,7 @@ func TestHostEncoderFailureCostsItsCommandW625(t *testing.T) {
 				peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 				cmd := func(id uint32, ref uint16) im.CommandInvocation {
 					return im.CommandInvocation{
-						Path:       im.ConcreteCommandPath{Endpoint: 1, Cluster: 0xFFF1FC01, Command: datatype.CommandID(id), HasEndpoint: true, HasCluster: true, HasCommand: true},
+						Path:       im.ConcreteCommandPath{Endpoint: 1, Cluster: 0xFFF1FC01, Command: datatype.CommandID(id)},
 						CommandRef: ref, HasCommandRef: true,
 					}
 				}
@@ -422,7 +422,7 @@ func TestChunkInvokeResponseRunsTheWriterOnce(t *testing.T) {
 	entries := make([]im.InvokeResponseEntry, 0, 3)
 	for i := range 3 {
 		entries = append(entries, im.InvokeResponseEntry{
-			Path:     im.ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: datatype.CommandID(i), HasEndpoint: true, HasCluster: true, HasCommand: true},
+			Path:     im.ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: datatype.CommandID(i)},
 			Response: countingResponseW625{calls: &calls, n: 700}, HasResponse: true,
 			CommandRef: uint16(i), HasCommandRef: true,
 		})
@@ -567,7 +567,7 @@ func TestFailingResponseInAChunkedBatchW625(t *testing.T) {
 	t.Parallel()
 	var calls atomic.Int32
 	path := func(cmd datatype.CommandID) im.ConcreteCommandPath {
-		return im.ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: cmd, HasEndpoint: true, HasCluster: true, HasCommand: true}
+		return im.ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: cmd}
 	}
 	req := im.InvokeRequest{Invokes: []im.CommandInvocation{
 		{Path: path(1), CommandRef: 1, HasCommandRef: true},

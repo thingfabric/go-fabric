@@ -169,7 +169,7 @@ type Config struct {
 	// BootReason optionally returns the node's GeneralDiagnostics
 	// BootReason; StartUpColorTemperatureMireds is not applied after a
 	// software update (ColorControlServer.ts:379). nil applies it.
-	BootReason func() uint8
+	BootReason func() gddef.BootReasonEnum
 	// Bridged marks a server on an endpoint under the Aggregator: matter.js
 	// does not apply StartUpColorTemperatureMireds there
 	// (ColorControlServer.ts:380, `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
@@ -512,7 +512,7 @@ func (s *ColorControlServer) RestoreAttributes(patch specserver.Patch) error {
 
 // bootReasonSoftwareUpdateCompleted is GeneralDiagnostics
 // BootReasonEnum.SoftwareUpdateCompleted.
-const bootReasonSoftwareUpdateCompleted = uint8(gddef.BootReasonSoftwareUpdateCompleted)
+const bootReasonSoftwareUpdateCompleted = gddef.BootReasonSoftwareUpdateCompleted
 
 // initialMode resolves cfg.InitialColorMode against the features.
 func (s *ColorControlServer) initialMode() (ccdef.EnhancedColorModeEnum, error) {

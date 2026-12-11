@@ -28,7 +28,7 @@ type invokeResult struct {
 func invokeAsync(c *interaction.Interaction, path im.ConcreteCommandPath, fields spec.Encodable, opts interaction.InvokeOptions) <-chan invokeResult {
 	ch := make(chan invokeResult, 1)
 	go func() {
-		res, err := c.Invoke(context.Background(), path, fields, opts)
+		res, err := c.Invoke(context.Background(), path.Endpoint, spec.CustomRequest{Cluster: path.Cluster, Command: path.Command, Fields: fields}, opts)
 		ch <- invokeResult{res, err}
 	}()
 	return ch
@@ -99,7 +99,7 @@ func TestInvokeChunkedResponse(t *testing.T) {
 		if err != nil || len(parsed.Invokes) != 1 || parsed.Invokes[0].HasCommandRef || parsed.TimedRequest {
 			t.Fatalf("request %+v (%v)", parsed, err)
 		}
-		path := im.ConcreteCommandPath{Endpoint: 0, Cluster: gencomm.ClusterID, Command: gencomm.CmdArmFailSafeResponse, HasEndpoint: true, HasCluster: true, HasCommand: true}
+		path := im.ConcreteCommandPath{Endpoint: 0, Cluster: gencomm.ClusterID, Command: gencomm.CmdArmFailSafeResponse}
 		s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeInvokeResponse, invokeResponse(t, true,
 			im.InvokeResponseEntry{Path: path, HasResponse: true, Response: gencomm.ArmFailSafeResponse{ErrorCode: gencomm.CommissioningErrorBusyWithOtherAdmin, DebugText: "busy"}}))
 		status := s.next(t)
@@ -128,7 +128,7 @@ func TestInvokeStatuses(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		cs := uint8(3)
-		path := im.ConcreteCommandPath{Cluster: gencomm.ClusterID, Command: gencomm.CmdArmFailSafe, HasEndpoint: true, HasCluster: true, HasCommand: true}
+		path := im.ConcreteCommandPath{Cluster: gencomm.ClusterID, Command: gencomm.CmdArmFailSafe}
 		rows := []struct {
 			name   string
 			opcode uint8
@@ -484,7 +484,7 @@ func TestInvokeResponseArrived(t *testing.T) {
 		}}
 		done = invokeAsync(c, armPath, gencomm.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 1}, opts)
 		req := s.next(t)
-		path := im.ConcreteCommandPath{Endpoint: 0, Cluster: gencomm.ClusterID, Command: gencomm.CmdArmFailSafeResponse, HasEndpoint: true, HasCluster: true, HasCommand: true}
+		path := im.ConcreteCommandPath{Endpoint: 0, Cluster: gencomm.ClusterID, Command: gencomm.CmdArmFailSafeResponse}
 		s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeInvokeResponse, invokeResponse(t, true,
 			im.InvokeResponseEntry{Path: path, HasResponse: true, Response: gencomm.ArmFailSafeResponse{DebugText: "first"}}))
 		status := s.next(t)
@@ -520,11 +520,11 @@ func TestInvokeResultCarriesTheResponsePath(t *testing.T) {
 	t.Parallel()
 	for name, entry := range map[string]im.InvokeResponseEntry{
 		"status": {
-			Path:     im.ConcreteCommandPath{Endpoint: 3, Cluster: 0x0006, Command: 1, HasEndpoint: true, HasCluster: true, HasCommand: true},
+			Path:     im.ConcreteCommandPath{Endpoint: 3, Cluster: 0x0006, Command: 1},
 			IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess},
 		},
 		"response command": {
-			Path:        im.ConcreteCommandPath{Endpoint: 0, Cluster: gencomm.ClusterID, Command: gencomm.CmdArmFailSafeResponse, HasEndpoint: true, HasCluster: true, HasCommand: true},
+			Path:        im.ConcreteCommandPath{Endpoint: 0, Cluster: gencomm.ClusterID, Command: gencomm.CmdArmFailSafeResponse},
 			HasResponse: true, Response: gencomm.ArmFailSafeResponse{},
 		},
 	} {

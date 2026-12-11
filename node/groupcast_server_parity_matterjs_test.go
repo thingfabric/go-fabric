@@ -36,6 +36,8 @@ import (
 	"testing"
 	"time"
 
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
@@ -48,7 +50,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/groups"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -283,7 +284,7 @@ func TestGroupcastMulticastPolicyOrderingParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := updateNOC(t, g.pair, g.pair.Controller.Fabric().FabricID, fabrics[0].NodeID); got != uint64(core.NOCStatusOK) {
+		if got := updateNOC(t, g.pair, g.pair.Controller.Fabric().FabricID, fabrics[0].NodeID); got != uint64(opcredsdef.NodeOperationalCertStatusOk) {
 			t.Fatalf("UpdateNOC StatusCode %d, want Ok", got)
 		}
 		if got := g.address(t, 0x0001); !got.Equal(groups.IANAGroupcastAddress) {
@@ -667,13 +668,11 @@ func TestGroupcastAuxiliaryAccessUpdatedAdminParityMatterJS(t *testing.T) {
 		}
 		ctx := parityCtx(t)
 		key, aux, policy := gcTestKey, true, groupcast.MulticastAddrPolicyEnum(groups.PolicyIanaAddr)
-		if _, err := fabrictest.Invoke(ctx, g.pair, im.ConcreteCommandPath{Endpoint: 0, Cluster: groupcast.ClusterID, Command: groupcast.CmdJoinGroup},
-			groupcast.JoinGroupRequest{GroupId: 0x0101, Endpoints: []datatype.EndpointNumber{ep}, KeySetId: 1, Key: &key, UseAuxiliaryAcl: &aux, McastAddrPolicy: &policy}); err != nil {
+		if _, err := fabrictest.Invoke(ctx, g.pair, 0, groupcast.JoinGroupRequest{GroupId: 0x0101, Endpoints: []datatype.EndpointNumber{ep}, KeySetId: 1, Key: &key, UseAuxiliaryAcl: &aux, McastAddrPolicy: &policy}); err != nil {
 			t.Fatalf("JoinGroup over CASE: %v", err)
 		}
 		seen := len(auxiliaryAccessUpdated(g.dev.Node()))
-		if _, err := fabrictest.Invoke(ctx, g.pair, im.ConcreteCommandPath{Endpoint: ep, Cluster: specgroups.ClusterID, Command: specgroups.CmdRemoveAllGroups},
-			specgroups.RemoveAllGroupsRequest{}); err != nil {
+		if _, err := fabrictest.Invoke(ctx, g.pair, ep, specgroups.RemoveAllGroupsRequest{}); err != nil {
 			t.Fatalf("RemoveAllGroups over CASE: %v", err)
 		}
 		admins := auxiliaryAccessUpdated(g.dev.Node())[seen:]

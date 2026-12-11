@@ -107,7 +107,7 @@ func TestRewriteInvokeResponseCommand_ArmFailSafeResponse(t *testing.T) {
 	t.Parallel()
 	ent := &im.InvokeResponseEntry{
 		IsStatus: false,
-		Response: mattercore.ArmFailSafeResponse{},
+		Response: gencommdef.ArmFailSafeResponse{},
 	}
 	ent.Path.Command = 0x00 // request command ID
 	rewriteInvokeResponseCommand(ent)
@@ -120,7 +120,7 @@ func TestRewriteInvokeResponseCommand_SetRegulatoryConfigResponse(t *testing.T) 
 	t.Parallel()
 	ent := &im.InvokeResponseEntry{
 		IsStatus: false,
-		Response: mattercore.SetRegulatoryConfigResponse{},
+		Response: gencommdef.SetRegulatoryConfigResponse{},
 	}
 	ent.Path.Command = 0x02
 	rewriteInvokeResponseCommand(ent)
@@ -133,7 +133,7 @@ func TestRewriteInvokeResponseCommand_CommissioningCompleteResponse(t *testing.T
 	t.Parallel()
 	ent := &im.InvokeResponseEntry{
 		IsStatus: false,
-		Response: mattercore.CommissioningCompleteResponse{},
+		Response: gencommdef.CommissioningCompleteResponse{},
 	}
 	ent.Path.Command = 0x04
 	rewriteInvokeResponseCommand(ent)
@@ -146,7 +146,7 @@ func TestRewriteInvokeResponseCommand_AttestationResponse(t *testing.T) {
 	t.Parallel()
 	ent := &im.InvokeResponseEntry{
 		IsStatus: false,
-		Response: mattercore.AttestationResponse{},
+		Response: opcredsdef.AttestationResponse{},
 	}
 	ent.Path.Command = 0x00
 	rewriteInvokeResponseCommand(ent)
@@ -172,7 +172,7 @@ func TestRewriteInvokeResponseCommand_CSRResponse(t *testing.T) {
 	t.Parallel()
 	ent := &im.InvokeResponseEntry{
 		IsStatus: false,
-		Response: mattercore.CSRResponse{},
+		Response: opcredsdef.CsrResponse{},
 	}
 	ent.Path.Command = 0x04
 	rewriteInvokeResponseCommand(ent)
@@ -546,7 +546,7 @@ func TestCommandFieldsReader_SetRegulatoryConfig(t *testing.T) {
 // commandFieldsReader does: through the generated definition, with the
 // fallbacks of the omitted fields.
 func decodeMoveToLevel(dec *tlv.Decoder) (lvldef.MoveToLevelRequest, error) {
-	fields, ok, err := decodeByDefinition(im.ConcreteCommandPath{Cluster: lvldef.ClusterID, Command: lvldef.CmdMoveToLevel}, dec, structOpener)
+	fields, ok, err := decodeByDefinition(im.WildcardCommandPath{Cluster: lvldef.ClusterID, Command: lvldef.CmdMoveToLevel}, dec, structOpener)
 	if !ok {
 		return lvldef.MoveToLevelRequest{}, errors.New("no definition decodes MoveToLevel")
 	}

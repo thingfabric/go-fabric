@@ -162,7 +162,7 @@ func TestDeclarationConsumer(t *testing.T) {
 	mu.Unlock()
 
 	toggle := im.ConcreteCommandPath{Endpoint: lightEP, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdToggle}
-	if _, err := fabrictest.Invoke(ctx, pair, toggle, nil); err != nil {
+	if _, err := fabrictest.Invoke(ctx, pair, toggle.Endpoint, spec.CustomRequest{Cluster: toggle.Cluster, Command: toggle.Command}); err != nil {
 		t.Fatal(err)
 	}
 	// Inline: the handler ran before the Toggle's response.

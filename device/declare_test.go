@@ -122,7 +122,7 @@ func TestDeclareOverTheWire(t *testing.T) {
 	}
 	// Handle replaces Toggle: the host's handler ran, the state stayed.
 	toggle := im.ConcreteCommandPath{Endpoint: lightEP, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdToggle}
-	if _, err := fabrictest.Invoke(ctx, pair, toggle, nil); err != nil {
+	if _, err := fabrictest.Invoke(ctx, pair, toggle.Endpoint, spec.CustomRequest{Cluster: toggle.Cluster, Command: toggle.Command}); err != nil {
 		t.Fatal(err)
 	}
 	mu.Lock()
@@ -133,7 +133,7 @@ func TestDeclareOverTheWire(t *testing.T) {
 	}
 	// The port: Off reaches the Sink before it is stored.
 	off := im.ConcreteCommandPath{Endpoint: lightEP, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdOff}
-	if _, err := fabrictest.Invoke(ctx, pair, off, nil); err != nil {
+	if _, err := fabrictest.Invoke(ctx, pair, off.Endpoint, spec.CustomRequest{Cluster: off.Cluster, Command: off.Command}); err != nil {
 		t.Fatal(err)
 	}
 	if calls := sink.calls(); len(calls) != 1 || calls[0] || light.OnOff().Get().OnOff {

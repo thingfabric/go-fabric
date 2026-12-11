@@ -121,10 +121,7 @@ func TestDispatchInvokeRequest_ReplyIsMRPReliable(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
-		payload := encodeTimedTestInvokeRequest(t, false, im.ConcreteCommandPath{
-			Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x0, // OnOff.Off — not timed-required.
-			HasEndpoint: true, HasCluster: true, HasCommand: true,
-		})
+		payload := encodeTimedTestInvokeRequest(t, false, im.ConcreteCommandPath{Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x0}) // OnOff.Off — not timed-required.
 		got := dispatchReliabilityTestRequest(t, proto, payload)
 		rproto := decodeReliabilityTestReply(t, got, im.OpcodeInvokeResponse)
 

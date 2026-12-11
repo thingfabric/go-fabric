@@ -783,6 +783,11 @@ func (v AllocatePushTransportRequest) Clone() AllocatePushTransportRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (AllocatePushTransportRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAllocatePushTransport
+}
+
 // AllocatePushTransportResponse is the AllocatePushTransportResponse command payload.
 type AllocatePushTransportResponse struct {
 	TransportConfiguration TransportConfigurationStruct // 0: TransportConfigurationStruct, M
@@ -835,6 +840,11 @@ func (v *DeallocatePushTransportRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (DeallocatePushTransportRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdDeallocatePushTransport
+}
+
 // ModifyPushTransportRequest is the ModifyPushTransport command payload.
 type ModifyPushTransportRequest struct {
 	ConnectionId     uint16                 // 0: PushTransportConnectionID, M, 0 to 65534
@@ -866,6 +876,11 @@ func (v ModifyPushTransportRequest) Clone() ModifyPushTransportRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ModifyPushTransportRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdModifyPushTransport
+}
+
 // SetTransportStatusRequest is the SetTransportStatus command payload.
 type SetTransportStatusRequest struct {
 	ConnectionId    spec.Nullable[uint16] // 0: PushTransportConnectionID, M, X
@@ -886,6 +901,11 @@ func (v *SetTransportStatusRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(0, "ConnectionId", true, &v.ConnectionId, spec.DecodeNullable(spec.DecodeUint[uint16](16))),
 		spec.Bind(1, "TransportStatus", true, &v.TransportStatus, spec.DecodeUint[TransportStatusEnum](8)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (SetTransportStatusRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetTransportStatus
 }
 
 // ManuallyTriggerTransportRequest is the ManuallyTriggerTransport command payload.
@@ -945,6 +965,11 @@ func (v ManuallyTriggerTransportRequest) Clone() ManuallyTriggerTransportRequest
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ManuallyTriggerTransportRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdManuallyTriggerTransport
+}
+
 // FindTransportRequest is the FindTransport command payload.
 type FindTransportRequest struct {
 	ConnectionId spec.Nullable[uint16] // 0: PushTransportConnectionID, M, X
@@ -962,6 +987,11 @@ func (v *FindTransportRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "FindTransport",
 		spec.Bind(0, "ConnectionId", true, &v.ConnectionId, spec.DecodeNullable(spec.DecodeUint[uint16](16))),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (FindTransportRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdFindTransport
 }
 
 // FindTransportResponse is the FindTransportResponse command payload.

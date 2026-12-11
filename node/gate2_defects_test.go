@@ -298,7 +298,7 @@ func TestLevelControlChangesReachHostAndSubscriber(t *testing.T) {
 
 			// (b) a controller's MoveToLevel.
 			move := im.ConcreteCommandPath{Endpoint: ep, Cluster: levelcontroldef.ClusterID, Command: levelcontroldef.CmdMoveToLevel}
-			if _, err := fabrictest.Invoke(ctx, pair, move, levelcontroldef.MoveToLevelRequest{Level: 200}); err != nil {
+			if _, err := fabrictest.Invoke(ctx, pair, move.Endpoint, spec.CustomRequest{Cluster: move.Cluster, Command: move.Command, Fields: levelcontroldef.MoveToLevelRequest{Level: 200}}); err != nil {
 				t.Fatal(err)
 			}
 			want = append(want, levelSeen{200, contract.OriginCommand})
@@ -328,7 +328,7 @@ func TestLevelControlTransitionReachesHostAndSubscriber(t *testing.T) {
 	reports := subscribeLevel(t, pair, ep)
 	move := im.ConcreteCommandPath{Endpoint: ep, Cluster: levelcontroldef.ClusterID, Command: levelcontroldef.CmdMoveToLevel}
 	// 2 s
-	if _, err := fabrictest.Invoke(ctx, pair, move, levelcontroldef.MoveToLevelRequest{Level: 200, TransitionTime: spec.ValueOf(uint16(20))}); err != nil {
+	if _, err := fabrictest.Invoke(ctx, pair, move.Endpoint, spec.CustomRequest{Cluster: move.Cluster, Command: move.Command, Fields: levelcontroldef.MoveToLevelRequest{Level: 200, TransitionTime: spec.ValueOf(uint16(20))}}); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, site, "the transition's end", func() bool {

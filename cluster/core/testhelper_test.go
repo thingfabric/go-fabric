@@ -706,7 +706,7 @@ func buildCoreSignedCertForSubject(t *testing.T, pub []byte, isRoot bool, signer
 // chained to rootRaw, but its embedded public key never matches
 // whatever AddNOC/UpdateNOC currently holds as the pending key. That
 // makes this fixture correct for exactly one purpose: exercising the
-// NOCStatusInvalidPublicKey rejection path (chip
+// NodeOperationalCertStatusInvalidPublicKey rejection path (chip
 // FabricTable.cpp:890 / matter.js Fabric.ts:614-616 at db021da0). Tests that need
 // a NOC that actually installs must mint over the cluster's real
 // pending key instead — see [commissionTestFabric],
@@ -829,11 +829,11 @@ func issueCSRPendingPubKey(ctx context.Context, t *testing.T, oc *core.Operation
 	if err != nil {
 		t.Fatalf("CSRRequest(IsForUpdateNOC=%v): %v", forUpdate, err)
 	}
-	csrResp, ok := resp.(core.CSRResponse)
+	csrResp, ok := resp.(opcredsdef.CsrResponse)
 	if !ok {
-		t.Fatalf("CSRRequest response type = %T, want core.CSRResponse", resp)
+		t.Fatalf("CSRRequest response type = %T, want opcredsdef.CsrResponse", resp)
 	}
-	raw, _ := extractPendingCSRPubKey(t, csrResp.NOCSRElements)
+	raw, _ := extractPendingCSRPubKey(t, csrResp.NocsrElements)
 	return raw
 }
 
@@ -842,7 +842,7 @@ func issueCSRPendingPubKey(ctx context.Context, t *testing.T, oc *core.Operation
 // over the CSR's actual pending public key — against oc, and returns
 // the trust root (raw Matter Certificate TLV bytes + private key) plus
 // the FabricIndex AddNOC installed. Fails the test immediately if
-// AddNOC does not return NOCStatusOK, so callers can treat the return
+// AddNOC does not return NodeOperationalCertStatusOk, so callers can treat the return
 // values as a successfully committed fabric.
 func commissionTestFabric(ctx context.Context, t *testing.T, oc *core.OperationalCredentials) (rootRaw []byte, rootPriv *ecdsa.PrivateKey, fabricIndex datatype.FabricIndex) {
 	t.Helper()
@@ -877,7 +877,7 @@ func commissionTestFabric(ctx context.Context, t *testing.T, oc *core.Operationa
 	if !ok {
 		t.Fatalf("AddNOC response type = %T, want core.NOCResponse", resp)
 	}
-	if nr.StatusCode != core.NOCStatusOK {
+	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("AddNOC StatusCode = %d (%s), want OK", nr.StatusCode, nr.DebugText)
 	}
 	return rootRaw, rootPriv, nr.FabricIndex

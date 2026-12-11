@@ -227,6 +227,11 @@ func (v ProvisionRootCertificateRequest) Clone() ProvisionRootCertificateRequest
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ProvisionRootCertificateRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdProvisionRootCertificate
+}
+
 // ProvisionRootCertificateResponse is the ProvisionRootCertificateResponse command payload.
 type ProvisionRootCertificateResponse struct {
 	Caid uint16 // 0: TLSCAID, M, 0 to 65534
@@ -268,6 +273,11 @@ func (v *FindRootCertificateRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "FindRootCertificate",
 		spec.Bind(0, "Caid", true, &v.Caid, spec.DecodeNullable(spec.DecodeUint[uint16](16))),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (FindRootCertificateRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdFindRootCertificate
 }
 
 // FindRootCertificateResponse is the FindRootCertificateResponse command payload.
@@ -347,6 +357,11 @@ func (v LookupRootCertificateRequest) Clone() LookupRootCertificateRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (LookupRootCertificateRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdLookupRootCertificate
+}
+
 // LookupRootCertificateResponse is the LookupRootCertificateResponse command payload.
 type LookupRootCertificateResponse struct {
 	Caid uint16 // 0: TLSCAID, M, 0 to 65534
@@ -390,6 +405,11 @@ func (v *RemoveRootCertificateRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (RemoveRootCertificateRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRemoveRootCertificate
+}
+
 // ClientCsrRequest is the ClientCsr command payload.
 type ClientCsrRequest struct {
 	Nonce []byte                // 0: octstr, M, 32
@@ -426,6 +446,11 @@ func (v ClientCsrRequest) Clone() ClientCsrRequest {
 		return out
 	}(v.Nonce)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (ClientCsrRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdClientCsr
 }
 
 // ClientCsrResponse is the ClientCsrResponse command payload.
@@ -540,6 +565,11 @@ func (v ProvisionClientCertificateRequest) Clone() ProvisionClientCertificateReq
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ProvisionClientCertificateRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdProvisionClientCertificate
+}
+
 // FindClientCertificateRequest is the FindClientCertificate command payload.
 type FindClientCertificateRequest struct {
 	Ccdid spec.Nullable[uint16] // 0: TLSCCDID, M, X
@@ -557,6 +587,11 @@ func (v *FindClientCertificateRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "FindClientCertificate",
 		spec.Bind(0, "Ccdid", true, &v.Ccdid, spec.DecodeNullable(spec.DecodeUint[uint16](16))),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (FindClientCertificateRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdFindClientCertificate
 }
 
 // FindClientCertificateResponse is the FindClientCertificateResponse command payload.
@@ -636,6 +671,11 @@ func (v LookupClientCertificateRequest) Clone() LookupClientCertificateRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (LookupClientCertificateRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdLookupClientCertificate
+}
+
 // LookupClientCertificateResponse is the LookupClientCertificateResponse command payload.
 type LookupClientCertificateResponse struct {
 	Ccdid uint16 // 0: TLSCCDID, M, 0 to 65534
@@ -677,6 +717,11 @@ func (v *RemoveClientCertificateRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveClientCertificate",
 		spec.Bind(0, "Ccdid", true, &v.Ccdid, spec.DecodeUintIn[uint16](16, 0, 65534)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (RemoveClientCertificateRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRemoveClientCertificate
 }
 
 func decodeProvisionRootCertificateRequest(n spec.Node) (any, error) {

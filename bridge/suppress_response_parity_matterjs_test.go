@@ -27,7 +27,7 @@ import (
 // before dispatch; with SuppressResponse the bridge sends nothing, without
 // it the error StatusResponse goes out as before.
 
-func encodeInvokeWith(t *testing.T, suppress, timed bool, paths ...im.ConcreteCommandPath) []byte {
+func encodeInvokeWith(t *testing.T, suppress, timed bool, paths ...im.CommandPath) []byte {
 	t.Helper()
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
@@ -97,7 +97,7 @@ func TestParityMatterJS_SuppressResponseSuppressesErrorStatuses(t *testing.T) {
 				// (CommandInvokeResponse.ts #processConcrete).
 				name: "batch reject", opcode: im.OpcodeInvokeRequest,
 				payload: func(s bool) []byte {
-					return encodeInvokeWith(t, s, false, path, im.ConcreteCommandPath{Endpoint: 2, Cluster: 0x0006, Command: 0x02})
+					return encodeInvokeWith(t, s, false, path, im.WildcardCommandPath{Cluster: 0x0006, Command: 0x02})
 				},
 				status: im.StatusInvalidAction,
 			},
@@ -114,9 +114,9 @@ func TestParityMatterJS_SuppressResponseSuppressesErrorStatuses(t *testing.T) {
 				// MaxPathsPerInvoke is InvalidAction.
 				name: "too many paths", opcode: im.OpcodeInvokeRequest,
 				payload: func(s bool) []byte {
-					paths := make([]im.ConcreteCommandPath, im.DefaultMaxPathsPerInvoke+1)
+					paths := make([]im.CommandPath, im.DefaultMaxPathsPerInvoke+1)
 					for i := range paths {
-						paths[i] = im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(i), Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}
+						paths[i] = im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(i), Cluster: 0x0006, Command: 0x01}
 					}
 					return encodeInvokeWith(t, s, false, paths...)
 				},
@@ -198,7 +198,7 @@ func unreadableSuppressResponse() []byte {
 func TestSuppressResponseErrorPathsParityMatterJS(t *testing.T) {
 	t.Parallel()
 	nodeLabel := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0028, Attribute: 5, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	onOff := im.ConcreteCommandPath{Endpoint: 1, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	onOff := im.ConcreteCommandPath{Endpoint: 1, Cluster: 0x0006, Command: 0x01}
 
 	// SuppressResponseTest.ts:220-228: the TimedRequest window expired
 	// before the suppressed invoke — TIMEOUT, not sent. The window is
@@ -292,7 +292,7 @@ func TestSuppressResponseErrorPathsParityMatterJS(t *testing.T) {
 // is due when the request ends, not when the grace runs out.
 func TestSuppressedRequestAcknowledgedParity(t *testing.T) {
 	t.Parallel()
-	onOff := im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	onOff := im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0006, Command: 0x01}
 	write := func(more, suppress bool, path im.ConcreteAttributePath) []byte {
 		return writeRequestBytes(t, im.WriteRequest{MoreChunkedMessages: more, SuppressResponse: suppress, Writes: []im.AttributeWrite{
 			{Path: path, Value: im.AttributeValue{Value: uint16(5)}},

@@ -27,7 +27,7 @@ import (
 // Bq/m³, the unit the model carries for radon.
 const concUnitBecquerelPerCubicMeter = uint8(radondef.MeasurementUnitBqm3)
 
-// Each server inherits [contract.DataVersionTracker] via concentrationServer.
+// Each server keeps its DataVersion in concentrationServer ([contract.DataVersionTracker]).
 var (
 	_ contract.ClusterDataVersion = (*COConcentrationServer)(nil)
 	_ contract.ClusterDataVersion = (*NO2ConcentrationServer)(nil)

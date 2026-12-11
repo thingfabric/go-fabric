@@ -24,7 +24,6 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -47,12 +46,9 @@ func TestScenesManagementServerAddAndRecallOnOff(t *testing.T) {
 		t.Fatal("no light endpoint")
 	}
 	ctx := context.Background()
-	scenes := func(cmd datatype.CommandID) im.ConcreteCommandPath {
-		return im.ConcreteCommandPath{Endpoint: ep, Cluster: scenesdef.ClusterID, Command: cmd}
-	}
 
 	// Ensure off.
-	if _, err := fabrictest.Invoke(ctx, pair, im.ConcreteCommandPath{Endpoint: ep, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdOff}, nil); err != nil {
+	if _, err := fabrictest.Invoke(ctx, pair, ep, onoffdef.OffRequest{}); err != nil {
 		t.Fatalf("Off: %v", err)
 	}
 
@@ -62,7 +58,7 @@ func TestScenesManagementServerAddAndRecallOnOff(t *testing.T) {
 		transition uint32
 		name       string
 	}{{1, 1000, "Scene1"}, {2, 60_000_000, "Scene2"}} {
-		res, err := fabrictest.Invoke(ctx, pair, scenes(scenesdef.CmdAddScene), scenesdef.AddSceneRequest{
+		res, err := fabrictest.Invoke(ctx, pair, ep, scenesdef.AddSceneRequest{
 			GroupId: 0, SceneId: s.id, TransitionTime: s.transition, SceneName: s.name,
 			ExtensionFieldSetStructs: []scenesdef.ExtensionFieldSetStruct{{
 				ClusterId:          onoffdef.ClusterID,
@@ -81,7 +77,7 @@ func TestScenesManagementServerAddAndRecallOnOff(t *testing.T) {
 		}
 	}
 
-	if _, err := fabrictest.Invoke(ctx, pair, scenes(scenesdef.CmdRecallScene), scenesdef.RecallSceneRequest{GroupId: 0, SceneId: 1}); err != nil {
+	if _, err := fabrictest.Invoke(ctx, pair, ep, scenesdef.RecallSceneRequest{GroupId: 0, SceneId: 1}); err != nil {
 		t.Fatalf("RecallScene: %v", err)
 	}
 	site.Fake().Advance(1500 * time.Millisecond)

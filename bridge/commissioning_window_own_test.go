@@ -11,6 +11,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 
@@ -36,7 +38,7 @@ func TestOwnWindow_OpenReadsNotOpenButIsOpen(t *testing.T) {
 		if !w.IsOpen() || !w.IsOwnWindow() {
 			t.Fatalf("IsOpen=%v IsOwnWindow=%v after OpenOwnWindow", w.IsOpen(), w.IsOwnWindow())
 		}
-		if snap := w.CurrentWindow(); snap.Status != core.WindowStatusClosed || !snap.AdminFabricIsNull || !snap.AdminVendorIsNull {
+		if snap := w.CurrentWindow(); snap.Status != admdef.CommissioningWindowStatusWindowNotOpen || !snap.AdminFabricIsNull || !snap.AdminVendorIsNull {
 			t.Fatalf("CurrentWindow = %+v; the node's own window reads WindowNotOpen", snap)
 		}
 		if got := w.RequestedDurationSeconds(); got != 0xFFFF {
@@ -107,7 +109,7 @@ func TestOwnWindow_AdministratorReplacesIt(t *testing.T) {
 		if err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 180}); err != nil {
 			t.Fatalf("an administrator's window must replace the node's own, got %v", err)
 		}
-		if w.IsOwnWindow() || w.CurrentWindow().Status != core.WindowStatusEnhanced {
+		if w.IsOwnWindow() || w.CurrentWindow().Status != admdef.CommissioningWindowStatusEnhancedWindowOpen {
 			t.Fatalf("after replacement: own=%v status=%v", w.IsOwnWindow(), w.CurrentWindow().Status)
 		}
 		// The replaced window's timer must not close the administrator's.

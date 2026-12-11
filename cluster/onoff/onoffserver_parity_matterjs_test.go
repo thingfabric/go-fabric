@@ -28,6 +28,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/onoff"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -247,7 +248,7 @@ func testOffOnlyCommands(t *testing.T) {
 		{onoffdef.CmdToggle, im.StatusUnsupportedCommand},
 		{onoffdef.CmdOff, im.StatusSuccess},
 	} {
-		_, err := fabrictest.Invoke(ctx, p, im.ConcreteCommandPath{Endpoint: ep, Cluster: onoffdef.ClusterID, Command: c.cmd}, nil)
+		_, err := fabrictest.Invoke(ctx, p, ep, spec.CustomRequest{Cluster: onoffdef.ClusterID, Command: c.cmd})
 		got := im.StatusSuccess
 		var se *interaction.StatusError
 		switch {

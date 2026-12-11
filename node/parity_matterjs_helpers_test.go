@@ -342,7 +342,7 @@ func rawInvoke(t *testing.T, p *fabrictest.Pair, req im.InvokeRequest) rawAnswer
 		}
 		out.status = &sr.Status
 	case im.OpcodeInvokeResponse:
-		out.resp, err = im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(msg.Payload), func(_ im.ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+		out.resp, err = im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(msg.Payload), func(_ im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
 			if !el.IsContainer {
 				return el, nil
 			}
@@ -359,9 +359,9 @@ func rawInvoke(t *testing.T, p *fabrictest.Pair, req im.InvokeRequest) rawAnswer
 
 // cmdPath is a concrete command path; wildcardCmd one without endpoint.
 func cmdPath(ep datatype.EndpointNumber, cluster datatype.ClusterID, cmd datatype.CommandID) im.ConcreteCommandPath {
-	return im.ConcreteCommandPath{Endpoint: ep, Cluster: cluster, Command: cmd, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	return im.ConcreteCommandPath{Endpoint: ep, Cluster: cluster, Command: cmd}
 }
 
-func wildcardCmd(cluster datatype.ClusterID, cmd datatype.CommandID) im.ConcreteCommandPath {
-	return im.ConcreteCommandPath{Cluster: cluster, Command: cmd, HasCluster: true, HasCommand: true}
+func wildcardCmd(cluster datatype.ClusterID, cmd datatype.CommandID) im.WildcardCommandPath {
+	return im.WildcardCommandPath{Cluster: cluster, Command: cmd}
 }

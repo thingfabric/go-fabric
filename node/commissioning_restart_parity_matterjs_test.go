@@ -20,8 +20,10 @@ import (
 	"errors"
 	"testing"
 
+	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+
 	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -62,7 +64,7 @@ func TestCommissioningRestart(t *testing.T) {
 		stopStart(t, p.Device)
 
 		revoke := im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x003C, Command: 0x02}
-		if _, err := fabrictest.InvokeTimed(parityCtx(t), p, revoke, nil); err != nil {
+		if _, err := fabrictest.InvokeTimed(parityCtx(t), p, revoke.Endpoint, spec.CustomRequest{Cluster: revoke.Cluster, Command: revoke.Command}); err != nil {
 			var se *interaction.StatusError
 			if !errors.As(err, &se) || se.ClusterStatus == nil || *se.ClusterStatus != 0x04 { // WindowNotOpen
 				t.Fatalf("the pre-emptive revoke: %v", err)
@@ -72,14 +74,14 @@ func TestCommissioningRestart(t *testing.T) {
 			t.Fatalf("openEnhancedCommissioningWindow: %v", err)
 		}
 
-		var status core.CommissioningWindowStatus
+		var status admdef.CommissioningWindowStatusEnum
 		if err := p.Device.Act(func(n *node.Node) error {
 			status = n.Bridge().CommissioningWindow().CurrentWindow().Status
 			return nil
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if status != core.WindowStatusEnhanced {
+		if status != admdef.CommissioningWindowStatusEnhancedWindowOpen {
 			t.Errorf("AdministratorCommissioning WindowStatus %v, want EnhancedWindowOpen", status)
 		}
 	})

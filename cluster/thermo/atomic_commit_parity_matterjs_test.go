@@ -83,7 +83,7 @@ func peerContext() context.Context {
 	ctx = im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) im.StatusCode {
 		return im.StatusSuccess
 	})
-	return im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdAtomicRequest, HasEndpoint: true})
+	return im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdAtomicRequest})
 }
 
 func atomicAs(t *testing.T, s *ThermostatServer, requestType uint8, attrs []datatype.AttributeID) tdef.AtomicResponse {

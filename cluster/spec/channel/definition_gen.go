@@ -775,6 +775,11 @@ func (v *ChangeChannelRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ChangeChannelRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdChangeChannel
+}
+
 // ChangeChannelResponse is the ChangeChannelResponse command payload.
 type ChangeChannelResponse struct {
 	Status StatusEnum // 0: StatusEnum, M, desc
@@ -839,6 +844,11 @@ func (v *ChangeChannelByNumberRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ChangeChannelByNumberRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdChangeChannelByNumber
+}
+
 // SkipChannelRequest is the SkipChannel command payload.
 type SkipChannelRequest struct {
 	Count int16 // 0: int16, M
@@ -856,6 +866,11 @@ func (v *SkipChannelRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "SkipChannel",
 		spec.Bind(0, "Count", true, &v.Count, spec.DecodeInt[int16](16)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (SkipChannelRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSkipChannel
 }
 
 // GetProgramGuideRequest is the GetProgramGuide command payload.
@@ -959,6 +974,11 @@ func (v GetProgramGuideRequest) Clone() GetProgramGuideRequest {
 		return &x
 	}(v.Data)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (GetProgramGuideRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdGetProgramGuide
 }
 
 // ProgramGuideResponse is the ProgramGuideResponse command payload.
@@ -1071,6 +1091,11 @@ func (v RecordProgramRequest) Clone() RecordProgramRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (RecordProgramRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRecordProgram
+}
+
 // CancelRecordProgramRequest is the CancelRecordProgram command payload.
 type CancelRecordProgramRequest struct {
 	ProgramIdentifier  string                  // 0: string, M, max 255
@@ -1133,6 +1158,11 @@ func (v CancelRecordProgramRequest) Clone() CancelRecordProgramRequest {
 		return &x
 	}(v.Data)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (CancelRecordProgramRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdCancelRecordProgram
 }
 
 func decodeChangeChannelRequest(n spec.Node) (any, error) {

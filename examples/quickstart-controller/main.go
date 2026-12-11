@@ -108,8 +108,7 @@ func use(ctx context.Context, n *client.Node) error {
 	if info, _ := basicinfo.StateFrom(n.Endpoint(0).Cluster(basicinfo.ClusterID)); info.NodeLabel != "" {
 		fmt.Printf("NodeLabel: %s\n", info.NodeLabel)
 	}
-	toggle := client.CommandAt(1, onoffdef.ClusterID, onoffdef.CmdToggle)
-	if _, err := n.Invoke(ctx, toggle, onoffdef.ToggleRequest{}, client.InvokeOptions{}); err != nil {
+	if _, err := n.Invoke(ctx, 1, onoffdef.ToggleRequest{}, client.InvokeOptions{}); err != nil {
 		return err
 	}
 	sub, err := n.Subscribe(ctx, client.SubscribeRequest{SubscribeRequest: client.SubscribePaths{

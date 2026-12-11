@@ -88,7 +88,7 @@ func TestScenesMountWiresLevelControlScenesPort(t *testing.T) {
 		if cmd == lvldef.CmdMoveToLevelWithOnOff {
 			req = lvldef.MoveToLevelWithOnOffRequest{Level: 200, TransitionTime: spec.ValueOf(uint16(0))}
 		}
-		res := d.Invoke(ctx, contract.SubjectOf(ctx), im.ConcreteCommandPath{Endpoint: 7, HasEndpoint: true, Cluster: 0x0008, Command: cmd}, req)
+		res := d.Invoke(ctx, contract.SubjectOf(ctx), im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0008, Command: cmd}, req)
 		if res.Status != im.StatusSuccess {
 			t.Fatalf("command 0x%02X: status 0x%02X", cmd, uint8(res.Status))
 		}

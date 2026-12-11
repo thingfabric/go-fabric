@@ -36,8 +36,8 @@ func commandDataIB(enc *tlv.Encoder, tag tlv.Tag, fieldsFirst bool) {
 // fieldsReaderSeeing returns a CommandFieldsReader that records the path
 // it was handed in seen and returns the structure's one value.
 func fieldsReaderSeeing(seen *ConcreteCommandPath) CommandFieldsReader {
-	return func(path ConcreteCommandPath, dec *tlv.Decoder, _ tlv.Element) (any, error) {
-		*seen = path
+	return func(path CommandPath, dec *tlv.Decoder, _ tlv.Element) (any, error) {
+		*seen = path.(ConcreteCommandPath)
 		var v uint64
 		for {
 			el, err := dec.Next()
@@ -84,7 +84,7 @@ func TestCommandFieldsAreDecodedWithTheFinalPath(t *testing.T) {
 		}
 		got := req.Invokes[0]
 		if seen.Endpoint != want.Endpoint || seen.Cluster != want.Cluster || seen.Command != want.Command ||
-			got.Path.Endpoint != want.Endpoint || got.Fields != uint64(7) {
+			got.Path != CommandPath(want) || got.Fields != uint64(7) {
 			t.Errorf("request, fieldsFirst=%v: reader saw %+v, invoke %+v", fieldsFirst, seen, got)
 		}
 

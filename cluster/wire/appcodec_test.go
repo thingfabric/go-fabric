@@ -309,7 +309,7 @@ func TestAppCodecCommandFieldsReader(t *testing.T) {
 	// A command no definition decodes takes the generic map.
 	b = buildPayload(t, func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(3), 33) })
 	dec, el = openFirst(t, b)
-	fields, err = wire.CommandFieldsReader(im.ConcreteCommandPath{Cluster: 0xFFF1FC01, Command: 1}, dec, el)
+	fields, err = wire.CommandFieldsReader(im.WildcardCommandPath{Cluster: 0xFFF1FC01, Command: 1}, dec, el)
 	if err != nil {
 		t.Fatalf("generic: %v", err)
 	}

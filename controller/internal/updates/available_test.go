@@ -107,11 +107,11 @@ func (r *availableRig) start(t *testing.T) (*Manager, *kindLog) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m.node = r.node
-	m.announce = func(context.Context, exchange.PeerAddress, datatype.EndpointNumber) error { return nil }
+	m.seams().node = r.node
+	m.seams().announce = func(context.Context, exchange.PeerAddress, datatype.EndpointNumber) error { return nil }
 	t.Cleanup(m.Close)
 	l := &kindLog{}
-	m.emitted = l.add
+	m.seams().emitted = l.add
 	m.Start()
 	return m, l
 }

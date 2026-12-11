@@ -282,7 +282,7 @@ func invokeDecoded(ctx context.Context, n *client.Node, endpoint datatype.Endpoi
 }
 
 func invokeDecodedWith(ctx context.Context, n *client.Node, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, command datatype.CommandID, fields spec.Encodable, opts client.InvokeOptions) (any, error) {
-	res, err := n.Invoke(ctx, client.CommandPath{Endpoint: endpoint, Cluster: cluster, Command: command}, fields, opts)
+	res, err := n.Invoke(ctx, endpoint, spec.CustomRequest{Cluster: cluster, Command: command, Fields: fields}, opts)
 	if err != nil {
 		return nil, err
 	}

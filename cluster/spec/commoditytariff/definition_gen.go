@@ -928,6 +928,11 @@ func (v *GetTariffComponentRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (GetTariffComponentRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdGetTariffComponent
+}
+
 // GetTariffComponentResponse is the GetTariffComponentResponse command payload.
 type GetTariffComponentResponse struct {
 	Label           spec.Nullable[string] // 0: string, M, max 128, X
@@ -992,6 +997,11 @@ func (v *GetDayEntryRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "GetDayEntry",
 		spec.Bind(0, "DayEntryId", true, &v.DayEntryId, spec.DecodeUint[uint32](32)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (GetDayEntryRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdGetDayEntry
 }
 
 // GetDayEntryResponse is the GetDayEntryResponse command payload.

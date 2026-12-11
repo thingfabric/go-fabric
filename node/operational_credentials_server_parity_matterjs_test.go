@@ -44,12 +44,13 @@ import (
 	"testing"
 	"time"
 
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 
 	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/datatype"
@@ -111,7 +112,7 @@ func imStatus(t *testing.T, err error) im.StatusCode {
 // invokeOC invokes an OperationalCredentials command on the root.
 func invokeOC(t *testing.T, p *fabrictest.Pair, cmd datatype.CommandID, fields spec.Encodable) (interaction.Result, error) {
 	t.Helper()
-	return fabrictest.Invoke(parityCtx(t), p, im.ConcreteCommandPath{Endpoint: 0, Cluster: ocCluster, Command: cmd}, fields)
+	return fabrictest.Invoke(parityCtx(t), p, 0, spec.CustomRequest{Cluster: ocCluster, Command: cmd, Fields: fields})
 }
 
 // nocStatus is a NOCResponse's StatusCode.
@@ -131,8 +132,7 @@ func nocStatus(t *testing.T, res interaction.Result, err error) uint64 {
 // FAILSAFE_LENGTH_S, breadcrumb: 1 }).
 func armFailSafe(t *testing.T, p *fabrictest.Pair) {
 	t.Helper()
-	res, err := fabrictest.Invoke(parityCtx(t), p, im.ConcreteCommandPath{Endpoint: 0, Cluster: gcCluster, Command: gcArmFailSafe},
-		gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: failsafeLengthS, Breadcrumb: 1})
+	res, err := fabrictest.Invoke(parityCtx(t), p, 0, spec.CustomRequest{Cluster: gcCluster, Command: gcArmFailSafe, Fields: gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: failsafeLengthS, Breadcrumb: 1}})
 	if err != nil {
 		t.Fatalf("ArmFailSafe: %v", err)
 	}
@@ -264,17 +264,17 @@ func TestOperationalCredentialsAddNOCCertificateChecks(t *testing.T) {
 	}
 
 	t.Run("answers InvalidNodeOpId for a NOC whose node ID is outside the operational range", func(t *testing.T) {
-		if got := addNOCStatus(t, 0xFFFF_FFFF_0000_0001, 100); got != uint64(core.NOCStatusInvalidNodeOpID) {
-			t.Errorf("StatusCode %d, want InvalidNodeOpId (%d)", got, core.NOCStatusInvalidNodeOpID)
+		if got := addNOCStatus(t, 0xFFFF_FFFF_0000_0001, 100); got != uint64(opcredsdef.NodeOperationalCertStatusInvalidNodeOpId) {
+			t.Errorf("StatusCode %d, want InvalidNodeOpId (%d)", got, opcredsdef.NodeOperationalCertStatusInvalidNodeOpId)
 		}
 	})
 	t.Run("answers InvalidAdminSubject for a CAT admin subject with version 0", func(t *testing.T) {
-		if got := addNOCStatus(t, 1, 0xFFFF_FFFD_0001_0000); got != uint64(core.NOCStatusInvalidAdminSubject) {
-			t.Errorf("StatusCode %d, want InvalidAdminSubject (%d)", got, core.NOCStatusInvalidAdminSubject)
+		if got := addNOCStatus(t, 1, 0xFFFF_FFFD_0001_0000); got != uint64(opcredsdef.NodeOperationalCertStatusInvalidAdminSubject) {
+			t.Errorf("StatusCode %d, want InvalidAdminSubject (%d)", got, opcredsdef.NodeOperationalCertStatusInvalidAdminSubject)
 		}
 	})
 	t.Run("adds the fabric for a valid NOC and admin subject", func(t *testing.T) {
-		if got := addNOCStatus(t, 1, 100); got != uint64(core.NOCStatusOK) {
+		if got := addNOCStatus(t, 1, 100); got != uint64(opcredsdef.NodeOperationalCertStatusOk) {
 			t.Errorf("StatusCode %d, want Ok", got)
 		}
 	})
@@ -483,7 +483,7 @@ func TestOperationalCredentialsUpdateNOC(t *testing.T) {
 			t.Fatalf("before UpdateNOC the device holds %v, want the IANA address", dev.MulticastGroups())
 		}
 
-		if got := updateNOC(t, g.pair, g.pair.Controller.Fabric().FabricID, g.nodeID); got != uint64(core.NOCStatusOK) {
+		if got := updateNOC(t, g.pair, g.pair.Controller.Fabric().FabricID, g.nodeID); got != uint64(opcredsdef.NodeOperationalCertStatusOk) {
 			t.Fatalf("UpdateNOC StatusCode %d, want Ok", got)
 		}
 
@@ -515,7 +515,7 @@ func TestOperationalCredentialsUpdateNOC(t *testing.T) {
 		dev := g.pair.Device
 		previous := identity(t, dev, g.fabric)
 
-		if got := updateNOC(t, g.pair, g.pair.Controller.Fabric().FabricID, g.nodeID); got != uint64(core.NOCStatusOK) {
+		if got := updateNOC(t, g.pair, g.pair.Controller.Fabric().FabricID, g.nodeID); got != uint64(opcredsdef.NodeOperationalCertStatusOk) {
 			t.Fatalf("UpdateNOC StatusCode %d, want Ok", got)
 		}
 		if bytes.Equal(identity(t, dev, g.fabric).NOC, previous.NOC) {
@@ -565,8 +565,8 @@ func TestOperationalCredentialsUpdateNOC(t *testing.T) {
 
 		got := updateNOC(t, p, fabrics[0].FabricID+1, fabrics[0].NodeID)
 
-		if got != uint64(core.NOCStatusInvalidNOC) {
-			t.Errorf("UpdateNOC StatusCode %d, want InvalidNOC (%d)", got, core.NOCStatusInvalidNOC)
+		if got != uint64(opcredsdef.NodeOperationalCertStatusInvalidNoc) {
+			t.Errorf("UpdateNOC StatusCode %d, want InvalidNOC (%d)", got, opcredsdef.NodeOperationalCertStatusInvalidNoc)
 		}
 		after, err := p.Device.Node().FabricInfos(context.Background())
 		if err != nil || len(after) != 1 || !sameFabric(after[0], fabrics[0]) {

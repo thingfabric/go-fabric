@@ -23,12 +23,12 @@ import (
 // VerificationKey); a command without fields decodes to nil. ok is
 // false, and nothing is read, for a cluster or command no registered
 // definition decodes.
-func decodeByDefinition(path im.ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (fields any, ok bool, err error) {
-	def := spec.Lookup(path.Cluster)
+func decodeByDefinition(path im.CommandPath, dec *tlv.Decoder, el tlv.Element) (fields any, ok bool, err error) {
+	def := spec.Lookup(path.ClusterID())
 	if def == nil {
 		return nil, false, nil
 	}
-	cmd := def.Command(path.Command, spec.Request)
+	cmd := def.Command(path.CommandID(), spec.Request)
 	if cmd == nil || cmd.Decode == nil {
 		return nil, false, nil
 	}
@@ -85,8 +85,8 @@ type commandKey struct {
 
 // withFallbacks is n with every omitted field of [requestFallbacks] for
 // the command added as its fallback value; n itself is not changed.
-func withFallbacks(path im.ConcreteCommandPath, n spec.Node) spec.Node {
-	fbs := requestFallbacks[commandKey{path.Cluster, path.Command}]
+func withFallbacks(path im.CommandPath, n spec.Node) spec.Node {
+	fbs := requestFallbacks[commandKey{path.ClusterID(), path.CommandID()}]
 	if len(fbs) == 0 || n.El.Type != tlv.TypeStructure {
 		return n
 	}

@@ -284,8 +284,7 @@ func (s *otaSite) requestor() *mattercore.OTASoftwareUpdateRequestor {
 // provider, reason reason.
 func (s *otaSite) announce(t *testing.T, reason otadef.AnnouncementReasonEnum) error {
 	t.Helper()
-	_, err := fabrictest.Invoke(parityCtx(t), s.reqPair, im.ConcreteCommandPath{Endpoint: 0, Cluster: otadef.ClusterID, Command: otadef.CmdAnnounceOtaProvider},
-		otadef.AnnounceOtaProviderRequest{ProviderNodeId: s.provNodeID, VendorId: 0xFFF1, AnnouncementReason: reason, Endpoint: datatype.EndpointNumber(s.provEP)})
+	_, err := fabrictest.Invoke(parityCtx(t), s.reqPair, 0, otadef.AnnounceOtaProviderRequest{ProviderNodeId: s.provNodeID, VendorId: 0xFFF1, AnnouncementReason: reason, Endpoint: datatype.EndpointNumber(s.provEP)})
 	return err
 }
 

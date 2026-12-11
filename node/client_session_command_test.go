@@ -12,12 +12,12 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
 	"thingfabric.dev/go-fabric/node"
 )
@@ -122,8 +122,7 @@ func TestCommandOnAClientSessionGetsItsResponse(t *testing.T) {
 	t.Run("RemoveFabric", func(t *testing.T) {
 		p, ctlAddr := controllerOnClientSession(t)
 		fabric := oneFabric(t, p.Device)
-		res, err := fabrictest.Invoke(parityCtx(t), p, im.ConcreteCommandPath{Endpoint: 0, Cluster: ocCluster, Command: opcreds.CmdRemoveFabric},
-			opcreds.RemoveFabricRequest{FabricIndex: fabric.FabricIndex})
+		res, err := fabrictest.Invoke(parityCtx(t), p, 0, spec.CustomRequest{Cluster: ocCluster, Command: opcreds.CmdRemoveFabric, Fields: opcreds.RemoveFabricRequest{FabricIndex: fabric.FabricIndex}})
 		if status := nocStatus(t, res, err); status != 0 {
 			t.Fatalf("RemoveFabric StatusCode %d, want Ok", status)
 		}

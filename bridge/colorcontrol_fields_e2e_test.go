@@ -30,7 +30,7 @@ func readColorFields(t *testing.T, command datatype.CommandID, fields func(*tlv.
 	if err != nil {
 		t.Fatalf("dec.Next (opener): %v", err)
 	}
-	return commandFieldsReader(im.ConcreteCommandPath{Cluster: ccdef.ClusterID, Command: command}, dec, opener)
+	return commandFieldsReader(im.WildcardCommandPath{Cluster: ccdef.ClusterID, Command: command}, dec, opener)
 }
 
 // TestCommandFieldsReader_ColorControl_MoveToHueAndSaturation proves that a

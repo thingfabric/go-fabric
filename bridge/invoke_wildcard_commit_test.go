@@ -25,17 +25,13 @@ type wildcardInvoker struct {
 	targets []datatype.EndpointNumber
 }
 
-func (d *wildcardInvoker) InvokeAuthorized(ctx context.Context, subject contract.Subject, p im.ConcreteCommandPath, fields any, authorize im.CommandAuthorizer) []im.InvokeResult {
-	if p.HasEndpoint {
-		return []im.InvokeResult{d.Invoke(ctx, subject, p, fields)}
-	}
+func (d *wildcardInvoker) InvokeAuthorized(ctx context.Context, subject contract.Subject, p im.WildcardCommandPath, fields any, authorize im.CommandAuthorizer) []im.InvokeResult {
 	var out []im.InvokeResult
 	for _, e := range d.targets {
 		if authorize != nil && !authorize(e, p.Cluster, p.Command).IsSuccess() {
 			continue
 		}
-		q := p
-		q.Endpoint, q.HasEndpoint = e, true
+		q := p.At(e)
 		out = append(out, d.Invoke(ctx, subject, q, fields))
 	}
 	return out
@@ -47,9 +43,13 @@ func (d *wildcardInvoker) CheckACL(context.Context, contract.Subject, datatype.E
 	return im.StatusSuccess
 }
 
-func (d *wildcardInvoker) CommandTargets(im.ConcreteCommandPath, im.CommandAuthorizer) []datatype.EndpointNumber {
+func (d *wildcardInvoker) CommandTargets(im.WildcardCommandPath, im.CommandAuthorizer) []datatype.EndpointNumber {
 	return d.targets
 }
+
+// The fake is a CommandTargeter: an optional interface, held here so a
+// signature change cannot drop it silently.
+var _ im.CommandTargeter = (*wildcardInvoker)(nil)
 
 // TestWildcardAndGroupInvokeChangesReachASubscriber (R2-P6-par-0401): a
 // command whose path names no endpoint — a unicast wildcard-endpoint
@@ -80,7 +80,10 @@ func TestWildcardAndGroupInvokeChangesReachASubscriber(t *testing.T) {
 				}
 				v0 := topoEP.ClusterDataVersion(0x0030)
 				d := &wildcardInvoker{targets: []datatype.EndpointNumber{7}}
-				path := im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0030, Command: 0x00, HasEndpoint: mode == "concrete", HasCluster: true, HasCommand: true}
+				var path im.CommandPath = im.WildcardCommandPath{Cluster: 0x0030, Command: 0x00}
+				if mode == "concrete" {
+					path = im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0030, Command: 0x00}
+				}
 				req := im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: path}}}
 				ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: 1, NodeID: 1})
 				switch mode {
@@ -122,7 +125,7 @@ func TestInvokeCommitAdvancesWithoutAManager(t *testing.T) {
 		topoEP := b.Topology().FindByID(7)
 		v0 := topoEP.ClusterDataVersion(0x0030)
 		d := &invokeChangeDispatcher{}
-		req := im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0030, HasEndpoint: true, HasCluster: true, HasCommand: true}}}}
+		req := im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0030}}}}
 		before := b.snapshotInvokedClusters(context.Background(), d, req)
 		_ = im.HandleInvokeRequest(context.Background(), d, contract.Subject{AuthMode: datatype.AuthModePASE}, req)
 		attachSpied(b, nil)

@@ -182,6 +182,11 @@ func (v *ArmFailSafeRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ArmFailSafeRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdArmFailSafe
+}
+
 // ArmFailSafeResponse is the ArmFailSafeResponse command payload.
 type ArmFailSafeResponse struct {
 	ErrorCode CommissioningErrorEnum // 0: CommissioningErrorEnum, M
@@ -235,6 +240,11 @@ func (v *SetRegulatoryConfigRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SetRegulatoryConfigRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetRegulatoryConfig
+}
+
 // SetRegulatoryConfigResponse is the SetRegulatoryConfigResponse command payload.
 type SetRegulatoryConfigResponse struct {
 	ErrorCode CommissioningErrorEnum // 0: CommissioningErrorEnum, M
@@ -274,6 +284,11 @@ func (v CommissioningCompleteRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *CommissioningCompleteRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "CommissioningComplete")
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (CommissioningCompleteRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdCommissioningComplete
 }
 
 // CommissioningCompleteResponse is the CommissioningCompleteResponse command payload.
@@ -323,6 +338,11 @@ func (v *SetTcAcknowledgementsRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(0, "TcVersion", true, &v.TcVersion, spec.DecodeUint[uint16](16)),
 		spec.Bind(1, "TcUserResponse", true, &v.TcUserResponse, spec.DecodeUint[uint16](16)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (SetTcAcknowledgementsRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetTcAcknowledgements
 }
 
 // SetTcAcknowledgementsResponse is the SetTcAcknowledgementsResponse command payload.

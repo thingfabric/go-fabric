@@ -78,7 +78,7 @@ func invokeRequestLenW2B2a(t *testing.T, fields octetsW2B2a) int {
 	t.Helper()
 	enc := tlv.NewEncoder()
 	im.MarshalInvokeRequestTLV(enc, im.InvokeRequest{Invokes: []im.CommandInvocation{{
-		Path:   im.ConcreteCommandPath{Endpoint: 1, Cluster: 0x0029, Command: 0x00, HasEndpoint: true, HasCluster: true, HasCommand: true},
+		Path:   im.ConcreteCommandPath{Endpoint: 1, Cluster: 0x0029, Command: 0x00},
 		Fields: fields,
 	}}}, func(enc *tlv.Encoder, tag tlv.Tag, v any) { fields.EncodeTLV(enc, tag) })
 	raw, err := enc.Bytes()

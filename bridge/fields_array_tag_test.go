@@ -35,7 +35,7 @@ func TestCommandFieldsWithATaggedArrayElementAreInvalidCommand(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = commandFieldsReader(im.ConcreteCommandPath{Cluster: mattercore.GroupcastClusterID, Command: datatype.CommandID(cmd)}, dec, open)
+		_, err = commandFieldsReader(im.WildcardCommandPath{Cluster: mattercore.GroupcastClusterID, Command: datatype.CommandID(cmd)}, dec, open)
 		if err == nil {
 			t.Fatalf("command %d: the fields were accepted", cmd)
 		}

@@ -121,7 +121,7 @@ func decodeCommandFields(t *testing.T, cluster datatype.ClusterID, command datat
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	got, err := commandFieldsReader(im.ConcreteCommandPath{Cluster: cluster, Command: command}, dec, open)
+	got, err := commandFieldsReader(im.WildcardCommandPath{Cluster: cluster, Command: command}, dec, open)
 	if err != nil {
 		t.Fatalf("commandFieldsReader: %v", err)
 	}

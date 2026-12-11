@@ -29,7 +29,7 @@ import (
 
 // TestAddNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey verifies that
 // AddNOC rejects a NOC minted over a key other than the pending CSR key
-// with NOCStatusInvalidPublicKey. Mirrors matter.js Fabric.ts:614-616 at db021da0
+// with NodeOperationalCertStatusInvalidPublicKey. Mirrors matter.js Fabric.ts:614-616 at db021da0
 // (PublicKeyError → InvalidPublicKey) and chip FabricTable.cpp:890
 // `existingOpKey->Pubkey().Matches(nocPubKey)`.
 func TestAddNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey(t *testing.T) {
@@ -61,15 +61,15 @@ func TestAddNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey(t *testing.T) {
 		t.Fatalf("AddNOC: %v", err)
 	}
 	nr := resp.(core.NOCResponse)
-	if nr.StatusCode != core.NOCStatusInvalidPublicKey {
-		t.Fatalf("StatusCode = %d (%s), want NOCStatusInvalidPublicKey (%d)",
-			nr.StatusCode, nr.DebugText, core.NOCStatusInvalidPublicKey)
+	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidPublicKey {
+		t.Fatalf("StatusCode = %d (%s), want NodeOperationalCertStatusInvalidPublicKey (%d)",
+			nr.StatusCode, nr.DebugText, opcredsdef.NodeOperationalCertStatusInvalidPublicKey)
 	}
 }
 
 // TestAddNOC_SameFabricIDAndRootTwiceRejectedAsFabricConflict verifies
 // that installing a second NOC for the same (FabricID, RootPublicKey)
-// pair is rejected with NOCStatusFabricConflict, even from a fresh
+// pair is rejected with NodeOperationalCertStatusFabricConflict, even from a fresh
 // FailSafe/CSR cycle. Mirrors matter.js FailsafeContext.ts:244-248
 // (globalId hash over fabricId + root public key) and chip's
 // pre-AddFabric duplicate check.
@@ -109,18 +109,21 @@ func TestAddNOC_SameFabricIDAndRootTwiceRejectedAsFabricConflict(t *testing.T) {
 		t.Fatalf("AddNOC (round 2): %v", err)
 	}
 	nr := resp.(core.NOCResponse)
-	if nr.StatusCode != core.NOCStatusFabricConflict {
-		t.Fatalf("StatusCode = %d (%s), want NOCStatusFabricConflict (%d)",
-			nr.StatusCode, nr.DebugText, core.NOCStatusFabricConflict)
+	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusFabricConflict {
+		t.Fatalf("StatusCode = %d (%s), want NodeOperationalCertStatusFabricConflict (%d)",
+			nr.StatusCode, nr.DebugText, opcredsdef.NodeOperationalCertStatusFabricConflict)
 	}
 }
 
 // TestUpdateNOC_SignedByDifferentRootRejectedAsInvalidNOC verifies that
 // UpdateNOC validates the new NOC's chain against the fabric's STORED
 // root — a NOC signed by an unrelated root fails chain verification and
-// is rejected with NOCStatusInvalidNOC. Mirrors matter.js
-// FailsafeContext.ts:216-223 buildUpdatedFabric → Fabric.ts:541-579
-// setOperationalCert and chip FabricTable.cpp:854-882.
+// is rejected with NodeOperationalCertStatusInvalidNoc. Mirrors matter.js
+// FailsafeContext.ts:220-226 buildUpdatedFabric → Fabric.ts:588-590
+// updateOperationalCert, which verifies the NOC against the fabric's own
+// root (#verifyOperationalCert, :607-636), the error mapped to InvalidNoc
+// (OperationalCredentialsServer.ts:185-194), all at db91886c; and chip
+// FabricTable.cpp:854-882 at 6170af84.
 func TestUpdateNOC_SignedByDifferentRootRejectedAsInvalidNOC(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -146,9 +149,9 @@ func TestUpdateNOC_SignedByDifferentRootRejectedAsInvalidNOC(t *testing.T) {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
 	nr := resp.(core.NOCResponse)
-	if nr.StatusCode != core.NOCStatusInvalidNOC {
-		t.Fatalf("StatusCode = %d (%s), want NOCStatusInvalidNOC (%d)",
-			nr.StatusCode, nr.DebugText, core.NOCStatusInvalidNOC)
+	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNoc {
+		t.Fatalf("StatusCode = %d (%s), want NodeOperationalCertStatusInvalidNoc (%d)",
+			nr.StatusCode, nr.DebugText, opcredsdef.NodeOperationalCertStatusInvalidNoc)
 	}
 }
 
@@ -197,9 +200,9 @@ func TestUpdateNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey(t *testing.T) {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
 	nr := resp.(core.NOCResponse)
-	if nr.StatusCode != core.NOCStatusInvalidPublicKey {
-		t.Fatalf("StatusCode = %d (%s), want NOCStatusInvalidPublicKey (%d)",
-			nr.StatusCode, nr.DebugText, core.NOCStatusInvalidPublicKey)
+	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidPublicKey {
+		t.Fatalf("StatusCode = %d (%s), want NodeOperationalCertStatusInvalidPublicKey (%d)",
+			nr.StatusCode, nr.DebugText, opcredsdef.NodeOperationalCertStatusInvalidPublicKey)
 	}
 }
 
@@ -229,9 +232,9 @@ func TestUpdateNOC_DifferentFabricIDRejectedAsInvalidNOC(t *testing.T) {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
 	nr := resp.(core.NOCResponse)
-	if nr.StatusCode != core.NOCStatusInvalidNOC {
-		t.Fatalf("StatusCode = %d (%s), want NOCStatusInvalidNOC (%d)",
-			nr.StatusCode, nr.DebugText, core.NOCStatusInvalidNOC)
+	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNoc {
+		t.Fatalf("StatusCode = %d (%s), want NodeOperationalCertStatusInvalidNoc (%d)",
+			nr.StatusCode, nr.DebugText, opcredsdef.NodeOperationalCertStatusInvalidNoc)
 	}
 }
 
@@ -282,7 +285,7 @@ func TestUpdateNOC_NewNodeIDUpdatesStoreAndFiresWithdraw(t *testing.T) {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
 	nr := resp.(core.NOCResponse)
-	if nr.StatusCode != core.NOCStatusOK {
+	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("UpdateNOC StatusCode = %d (%s), want OK", nr.StatusCode, nr.DebugText)
 	}
 
@@ -354,7 +357,7 @@ func TestRemoveFabric_WithdrawsTheRemovedFabricOnly(t *testing.T) {
 		t.Fatalf("RemoveFabric: %v", err)
 	}
 	nr := resp.(core.NOCResponse)
-	if nr.StatusCode != core.NOCStatusOK {
+	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("RemoveFabric StatusCode = %d, want OK", nr.StatusCode)
 	}
 
@@ -423,7 +426,7 @@ func TestUpdateNOC_RevertedOnFailSafeExpiry(t *testing.T) {
 		t.Helper()
 		nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, nodeID)
 		resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw})
-		if err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
+		if err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 			t.Fatalf("UpdateNOC: %v %+v", err, resp)
 		}
 	}

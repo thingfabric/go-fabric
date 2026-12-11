@@ -156,9 +156,10 @@ func readDelayReportData(dec *tlv.Decoder, el tlv.Element) (*DelayReportData, er
 	}
 }
 
-// CommandInvocation is one entry in InvokeRequests.
+// CommandInvocation is one entry in InvokeRequests. Path is a
+// [ConcreteCommandPath] or a [WildcardCommandPath]; it must be set.
 type CommandInvocation struct {
-	Path          ConcreteCommandPath
+	Path          CommandPath
 	Fields        any // cluster-native struct produced by [CommandFieldsReader]
 	CommandRef    uint16
 	HasCommandRef bool
@@ -189,7 +190,7 @@ type CommandInvocation struct {
 
 // CommandFieldsReader extracts the cluster-native fields struct from
 // the TLV stream. The IM layer does not own cluster-native decoding;
-// the implementation switches on `path.Cluster` / `path.Command` and
+// the implementation switches on `path.ClusterID()` / `path.CommandID()` and
 // pulls elements from `dec` until the matching EndContainer arrives.
 //
 // `el` is the FIELDS container's opening element (TLV TypeStructure);
@@ -209,7 +210,7 @@ type CommandInvocation struct {
 // mandatory field found missing — has consumed it already; such an error
 // also implements [FieldsContainerConsumed] so the container is not
 // drained twice.
-type CommandFieldsReader func(path ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (any, error)
+type CommandFieldsReader func(path CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error)
 
 // FieldsContainerConsumed is implemented by a [CommandFieldsReader] reject
 // returned after the reader consumed the fields container's EndContainer.
@@ -528,27 +529,40 @@ func skipNonStructFields(dec *tlv.Decoder, el tlv.Element) (bool, error) {
 	return true, nil
 }
 
-func readCommandPathFields(dec *tlv.Decoder) (ConcreteCommandPath, error) {
+func readCommandPathFields(dec *tlv.Decoder) (CommandPath, error) {
 	var p ConcreteCommandPath
+	var hasEndpoint, hasCluster, hasCommand bool
 	var later laterErrors
 	for {
 		el, err := dec.Next()
 		if err != nil {
-			return ConcreteCommandPath{}, err
+			return nil, err
 		}
 		if el.IsEndContainer {
 			if later.first != nil {
-				return ConcreteCommandPath{}, later.first
+				return nil, later.first
 			}
-			if !p.HasCluster || !p.HasCommand {
-				return ConcreteCommandPath{}, fmt.Errorf("%w: missing cluster/command", ErrInvalidPath)
+			// Cluster and Command are mandatory: matter.js
+			// packages/types/src/protocol/types/TlvCommandPath.ts:17-18 at
+			// db91886c (TlvField). A path without one answers InvalidAction
+			// ([ErrMissingField]), found when the request is validated, as
+			// connectedhomeip answers it (src/app/CommandHandlerImpl.cpp:282,
+			// :340-341 at 6170af84).
+			if !hasCluster {
+				return nil, fmt.Errorf("%w: %w", ErrInvalidPath, missingField(tagCmdPathCluster, "CommandPathIB.Cluster"))
+			}
+			if !hasCommand {
+				return nil, fmt.Errorf("%w: %w", ErrInvalidPath, missingField(tagCmdPathCommand, "CommandPathIB.Command"))
+			}
+			if !hasEndpoint {
+				return WildcardCommandPath{Cluster: p.Cluster, Command: p.Command}, nil
 			}
 			return p, nil
 		}
 		// A non-context member refuses the path, as for every path list
 		// ([readAttributePathField]; TlvCommandPath.ts:14 is a TlvTaggedList).
 		if err := contextMember(el); err != nil {
-			return ConcreteCommandPath{}, fmt.Errorf("%w: %w", ErrInvalidPath, err)
+			return nil, fmt.Errorf("%w: %w", ErrInvalidPath, err)
 		}
 		// Type- and range-checked, never masked (review 2026-11
 		// W2-wire-03): matter.js
@@ -558,19 +572,19 @@ func readCommandPathFields(dec *tlv.Decoder) (ConcreteCommandPath, error) {
 		switch uint8(el.Tag.Number & 0xFF) {
 		case tagCmdPathEndpoint:
 			p.Endpoint, err = idField[datatype.EndpointNumber](el)
-			p.HasEndpoint = true
+			hasEndpoint = true
 		case tagCmdPathCluster:
 			p.Cluster, err = idField[datatype.ClusterID](el)
-			p.HasCluster = true
+			hasCluster = true
 		case tagCmdPathCommand:
 			p.Command, err = idField[datatype.CommandID](el)
-			p.HasCommand = true
+			hasCommand = true
 		default:
 			err = skipField(dec, el)
 		}
 		if err != nil {
 			if err := later.keep(fmt.Errorf("%w: %w", ErrInvalidPath, err)); err != nil {
-				return ConcreteCommandPath{}, err
+				return nil, err
 			}
 		}
 	}
@@ -638,7 +652,13 @@ func ValidateInvokeBatch(req InvokeRequest, maxPaths int) StatusCode {
 	seenRefs := make(map[uint16]struct{}, len(req.Invokes))
 	for i := range req.Invokes {
 		inv := req.Invokes[i]
-		if !inv.Path.HasEndpoint {
+		if inv.Path == nil {
+			// No path: no command to run or to answer (set programmatically
+			// only; the decoder always yields one).
+			return StatusInvalidAction
+		}
+		p, concrete := inv.Path.(ConcreteCommandPath)
+		if !concrete {
 			// Wildcard-endpoint invoke: legal only as the sole command.
 			if multiple {
 				return StatusInvalidAction
@@ -648,7 +668,7 @@ func ValidateInvokeBatch(req InvokeRequest, maxPaths int) StatusCode {
 		if multiple && !inv.HasCommandRef {
 			return StatusInvalidAction
 		}
-		key := [3]uint32{uint32(inv.Path.Endpoint), uint32(inv.Path.Cluster), uint32(inv.Path.Command)}
+		key := [3]uint32{uint32(p.Endpoint), uint32(p.Cluster), uint32(p.Command)}
 		if _, dup := seenPaths[key]; dup {
 			return StatusInvalidAction
 		}
@@ -707,10 +727,11 @@ func (ent InvokeResponseEntry) marshal(enc *tlv.Encoder, fieldsWriter CommandFie
 	_ = enc.EndContainer()
 }
 
-// pathStatusEntry is the CommandStatusIB answering inv with status.
-func pathStatusEntry(inv CommandInvocation, status StatusCode) InvokeResponseEntry {
+// pathStatusEntry is the CommandStatusIB answering the command of the
+// concrete path p with status.
+func pathStatusEntry(inv CommandInvocation, p ConcreteCommandPath, status StatusCode) InvokeResponseEntry {
 	return InvokeResponseEntry{
-		Path:          ConcreteCommandPath{Endpoint: inv.Path.Endpoint, Cluster: inv.Path.Cluster, Command: inv.Path.Command, HasEndpoint: true, HasCluster: true, HasCommand: true},
+		Path:          p,
 		CommandRef:    inv.CommandRef,
 		HasCommandRef: inv.HasCommandRef,
 		IsStatus:      true,
@@ -775,12 +796,13 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 		// Large Message quality :384-386, its fabric scope :388-390, its
 		// timed quality :392-394) at db021da0. It answered
 		// UNSUPPORTED_ENDPOINT.
-		if wild, ok := d.(AuthorizingInvoker); ok && !inv.Path.HasEndpoint {
+		wp, isWildcard := inv.Path.(WildcardCommandPath)
+		if wild, ok := d.(AuthorizingInvoker); ok && isWildcard {
 			if !inv.DecodeStatus.IsSuccess() {
-				ir.Responses = append(ir.Responses, undecodedWildcardEntries(ctx, wild, g, inv)...)
+				ir.Responses = append(ir.Responses, undecodedWildcardEntries(ctx, wild, g, inv, wp)...)
 				continue
 			}
-			for _, res := range wild.InvokeAuthorized(ctx, subject, inv.Path, inv.Fields, g.wildcardTarget) {
+			for _, res := range wild.InvokeAuthorized(ctx, subject, wp, inv.Fields, g.wildcardTarget) {
 				if res.Status == StatusSuccess && isNoResponse(res.Response) {
 					// Answered with nothing at this endpoint ([NoResponse]),
 					// as a concrete command below (Fable's read of sub
@@ -791,8 +813,16 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 			}
 			continue
 		}
-		if status := g.concrete(inv); !status.IsSuccess() {
-			ir.Responses = append(ir.Responses, pathStatusEntry(inv, status))
+		at, isConcrete := inv.Path.(ConcreteCommandPath)
+		if !isConcrete {
+			// d expands no wildcard endpoint ([AuthorizingInvoker]): the
+			// command runs on no endpoint and nothing answers it — never on
+			// endpoint 0. A nil path (set programmatically only) is skipped
+			// alike.
+			continue
+		}
+		if status := g.concrete(at); !status.IsSuccess() {
+			ir.Responses = append(ir.Responses, pathStatusEntry(inv, at, status))
 			continue
 		}
 		// Fields the reader rejected never reach the cluster server: the
@@ -800,10 +830,10 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 		// an out-of-range value), the way matter.js answers a failed
 		// requestTlv.validate (CommandInvokeResponse.ts:484-487, :509-546).
 		if !inv.DecodeStatus.IsSuccess() {
-			ir.Responses = append(ir.Responses, pathStatusEntry(inv, inv.DecodeStatus))
+			ir.Responses = append(ir.Responses, pathStatusEntry(inv, at, inv.DecodeStatus))
 			continue
 		}
-		res := d.Invoke(ctx, subject, inv.Path, inv.Fields)
+		res := d.Invoke(ctx, subject, at, inv.Fields)
 		if res.Status == StatusSuccess && isNoResponse(res.Response) {
 			// The handler answers the command with nothing ([NoResponse]).
 			continue
@@ -823,15 +853,13 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 // at db021da0 (#processEndpointForWildcard selects the endpoints first) and
 // :484-487, :509-546 (#invokeCommand validates per endpoint and adds the
 // failure as that endpoint's status); no target, no status.
-func undecodedWildcardEntries(ctx context.Context, wild AuthorizingInvoker, g *invokeGate, inv CommandInvocation) []InvokeResponseEntry {
+func undecodedWildcardEntries(ctx context.Context, wild AuthorizingInvoker, g *invokeGate, inv CommandInvocation, path WildcardCommandPath) []InvokeResponseEntry {
 	var out []InvokeResponseEntry
-	wild.InvokeAuthorized(ctx, g.subject, inv.Path, nil, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID) StatusCode {
+	wild.InvokeAuthorized(ctx, g.subject, path, nil, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID) StatusCode {
 		if status := g.wildcardTarget(endpoint, clusterID, commandID); !status.IsSuccess() {
 			return status
 		}
-		at := inv
-		at.Path.Endpoint, at.Path.HasEndpoint = endpoint, true
-		out = append(out, pathStatusEntry(at, inv.DecodeStatus))
+		out = append(out, pathStatusEntry(inv, path.At(endpoint), inv.DecodeStatus))
 		return inv.DecodeStatus
 	})
 	return out
@@ -850,16 +878,16 @@ func DispatchEndpoints(ctx context.Context, d Dispatcher, subject contract.Subje
 	g := newInvokeGate(ctx, d, subject)
 	out := map[datatype.EndpointNumber]bool{}
 	for _, inv := range req.Invokes {
-		if !inv.Path.HasEndpoint {
+		if wp, ok := inv.Path.(WildcardCommandPath); ok {
 			if t, ok := d.(CommandTargeter); ok {
-				for _, ep := range t.CommandTargets(inv.Path, g.wildcardTarget) {
+				for _, ep := range t.CommandTargets(wp, g.wildcardTarget) {
 					out[ep] = true
 				}
 			}
 			continue
 		}
-		if g.concrete(inv).IsSuccess() {
-			out[inv.Path.Endpoint] = true
+		if at, ok := inv.Path.(ConcreteCommandPath); ok && g.concrete(at).IsSuccess() {
+			out[at.Endpoint] = true
 		}
 	}
 	return out
@@ -869,7 +897,7 @@ func DispatchEndpoints(ctx context.Context, d Dispatcher, subject contract.Subje
 // name the endpoints a wildcard-endpoint command would run on, without
 // running it: those [AuthorizingInvoker.InvokeAuthorized] dispatches to.
 type CommandTargeter interface {
-	CommandTargets(path ConcreteCommandPath, authorize CommandAuthorizer) []datatype.EndpointNumber
+	CommandTargets(path WildcardCommandPath, authorize CommandAuthorizer) []datatype.EndpointNumber
 }
 
 // invokeGate holds what an invoke is checked against before a command is
@@ -906,13 +934,9 @@ func (g *invokeGate) refusesLargeMessage(clusterID datatype.ClusterID, commandID
 }
 
 // isTimed reports whether the command needs a timed interaction: the
-// resolved server answers from its model first ([TimedCommandProvider]),
-// the generated schema table otherwise.
+// resolved server answers from its model ([TimedCommandProvider]).
 func (g *invokeGate) isTimed(p ConcreteCommandPath) bool {
-	if p.HasEndpoint {
-		return g.timedProvider.IsTimedCommand(p.Endpoint, p.Cluster, p.Command)
-	}
-	return schema.IsTimedInvoke(p.Cluster, p.Command)
+	return g.timedProvider.IsTimedCommand(p.Endpoint, p.Cluster, p.Command)
 }
 
 // invokePrivilege returns the minimum privilege needed to invoke the
@@ -925,7 +949,7 @@ func (g *invokeGate) invokePrivilege(p ConcreteCommandPath) datatype.Privilege {
 
 // concrete returns Success when the command of a concrete path may be
 // dispatched, otherwise the status its path answers.
-func (g *invokeGate) concrete(inv CommandInvocation) StatusCode {
+func (g *invokeGate) concrete(at ConcreteCommandPath) StatusCode {
 	// ACL gate. PASE skips ACL: commissioning invokes arrive before
 	// the fabric's ACL entry exists (fabricIndex==0) and continue
 	// over the same PASE channel after AddNOC adopted it onto the
@@ -938,7 +962,7 @@ func (g *invokeGate) concrete(inv CommandInvocation) StatusCode {
 	// administrative command.
 	// No fabric and not PASE fails closed (checkSubjectACL).
 	if !g.pase {
-		if status := checkSubjectACL(g.ctx, g.aclChecker, g.subject, inv.Path.Endpoint, inv.Path.Cluster, g.invokePrivilege(inv.Path)); !status.IsSuccess() {
+		if status := checkSubjectACL(g.ctx, g.aclChecker, g.subject, at.Endpoint, at.Cluster, g.invokePrivilege(at)); !status.IsSuccess() {
 			return status
 		}
 	}
@@ -956,10 +980,8 @@ func (g *invokeGate) concrete(inv CommandInvocation) StatusCode {
 	// matter.js's Operate pass. A payload a generated decoder refused on a
 	// cluster the endpoint does not serve still answers UnsupportedCluster
 	// (TC-IDM-1.2).
-	if inv.Path.HasEndpoint {
-		if status := g.pathChecker.CommandPathStatus(inv.Path); !status.IsSuccess() {
-			return status
-		}
+	if status := g.pathChecker.CommandPathStatus(at); !status.IsSuccess() {
+		return status
 	}
 	// A Large Message command ("L") on a session that carries no large
 	// messages answers InvalidTransportType for its path, after the
@@ -969,7 +991,7 @@ func (g *invokeGate) concrete(inv CommandInvocation) StatusCode {
 	// at db021da0 (existence :263-271, privilege :273-279, fabric scope
 	// :287-290, timed :292); connectedhomeip CheckCommandFlags
 	// (src/app/InteractionModelEngine.cpp:1875-1884 at 6170af84).
-	if g.refusesLargeMessage(inv.Path.Cluster, inv.Path.Command) {
+	if g.refusesLargeMessage(at.Cluster, at.Command) {
 		return StatusInvalidTransportType
 	}
 	// A fabric-scoped command needs an accessing fabric: invoked on a
@@ -979,13 +1001,13 @@ func (g *invokeGate) concrete(inv CommandInvocation) StatusCode {
 	// packages/protocol/src/action/server/CommandInvokeResponse.ts:287-290
 	// at db021da0 (`limits.fabricScoped && !this.session.fabric`). Found by
 	// the CHIP Python harness: TC-IDM-1.2 step 5 sends KeySetRead over PASE.
-	if !HasAccessingFabric(g.fabricIndex) && schema.IsFabricScopedInvoke(inv.Path.Cluster, inv.Path.Command) {
+	if !HasAccessingFabric(g.fabricIndex) && schema.IsFabricScopedInvoke(at.Cluster, at.Command) {
 		return StatusUnsupportedAccess
 	}
 	// A timed-required command ("T") outside a timed interaction answers
 	// NeedsTimedInteraction for its own path, after the access and
 	// fabric checks — matter.js CommandInvokeResponse.ts:292-295.
-	if !g.timed && g.isTimed(inv.Path) {
+	if !g.timed && g.isTimed(at) {
 		return StatusNeedsTimedInteraction
 	}
 	return StatusSuccess
@@ -996,7 +1018,7 @@ func (g *invokeGate) concrete(inv CommandInvocation) StatusCode {
 // session, its fabric scope and its timed quality at the endpoint (#wildcardTargetOf,
 // CommandInvokeResponse.ts:367-398 at db021da0).
 func (g *invokeGate) wildcardTarget(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID) StatusCode {
-	at := ConcreteCommandPath{Endpoint: endpoint, Cluster: clusterID, Command: commandID, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	at := ConcreteCommandPath{Endpoint: endpoint, Cluster: clusterID, Command: commandID}
 	if !g.pase {
 		if status := checkSubjectACL(g.ctx, g.aclChecker, g.subject, endpoint, clusterID, g.invokePrivilege(at)); !status.IsSuccess() {
 			return status

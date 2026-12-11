@@ -593,7 +593,7 @@ type WritePersister interface {
 // wildcard-endpoint write can be authorized, since the requested path
 // names no endpoint. authorize may be nil, which dispatches without a
 // gate.
-func (d *TopologyDispatcher) WriteAuthorized(ctx context.Context, subject contract.Subject, path im.ConcreteAttributePath, value im.AttributeValue, authorize im.WriteAuthorizer) []im.WriteResult { //nolint:gocyclo,gocognit,funlen // the write path's ordered checks (matter.js AttributeWriteResponse), one branch per status
+func (d *TopologyDispatcher) WriteAuthorized(ctx context.Context, subject contract.Subject, path im.ConcreteAttributePath, value im.AttributeValue, authorize im.WriteAuthorizer) []im.WriteResult {
 	if refusesSubject(subject) {
 		return []im.WriteResult{{Path: path, Status: im.StatusUnsupportedAccess}}
 	}
@@ -602,241 +602,82 @@ func (d *TopologyDispatcher) WriteAuthorized(ctx context.Context, subject contra
 	if len(endpoints) == 0 {
 		return []im.WriteResult{{Path: path, Status: im.StatusUnsupportedEndpoint}}
 	}
-	wildcardEndpoint := !path.HasEndpoint
+	w := &attributeWrite{d: d, path: path, value: value, authorize: authorize, wildcardEndpoint: !path.HasEndpoint}
 	// Whether the write runs inside a valid timed interaction. A peer's
 	// subject states it ([contract.Subject.Timed]); the node itself is not
 	// asked for one.
-	timed, timedKnown := subject.Timed, subject.IsPeer()
+	w.timed, w.timedKnown = subject.Timed, subject.IsPeer()
 	var results []im.WriteResult
 	for _, ep := range endpoints {
-		ePath := path
-		ePath.Endpoint = ep.ID
-		ePath.HasEndpoint = true
+		results = w.writeEndpoint(ctx, results, ep)
+	}
+	return results
+}
 
-		servers := d.serversFor(ep, path)
-		if len(servers) == 0 {
-			// Wildcard endpoint expansion: skip endpoints that don't
-			// host the requested cluster (Matter §4.5.4). Concrete
-			// endpoint addressing keeps the explicit error surface.
-			if wildcardEndpoint {
-				continue
-			}
-			results = append(results, im.WriteResult{Path: ePath, Status: im.StatusUnsupportedCluster})
-			continue
+// attributeWrite is one write request on its way through
+// [TopologyDispatcher.WriteAuthorized]: the requested path and value and
+// what every resolved location is judged against. Each location passes
+// the named gates in order — [attributeWrite.attributeGate] (the attribute
+// exists and is writable), [attributeWrite.accessGate] (timed, accessing
+// fabric, access control) — before [attributeWrite.apply] writes it.
+type attributeWrite struct {
+	d         *TopologyDispatcher
+	path      im.ConcreteAttributePath
+	value     im.AttributeValue
+	authorize im.WriteAuthorizer
+	// wildcardEndpoint is a request path without an endpoint.
+	wildcardEndpoint bool
+	// timed and timedKnown: whether the write runs inside a valid timed
+	// interaction, and whether that is asked at all.
+	timed, timedKnown bool
+}
+
+// writeGate is a gate's verdict on one resolved attribute: stop ends the
+// attribute's write, and report says whether status is answered for it (a
+// wildcard path skips the attribute without a status).
+type writeGate struct {
+	stop   bool
+	report bool
+	status im.StatusCode
+}
+
+// refuseWrite is the verdict that ends an attribute's write with status,
+// answered when report.
+func refuseWrite(status im.StatusCode, report bool) writeGate {
+	return writeGate{stop: true, report: report, status: status}
+}
+
+// concrete is a request path naming its endpoint and its attribute, the
+// paths a refusal is answered for.
+func (w *attributeWrite) concrete() bool {
+	return !w.wildcardEndpoint && w.path.HasAttribute
+}
+
+// writeEndpoint writes the request at every matching server and attribute
+// of ep and appends the answered results.
+func (w *attributeWrite) writeEndpoint(ctx context.Context, results []im.WriteResult, ep *Endpoint) []im.WriteResult {
+	ePath := w.path
+	ePath.Endpoint = ep.ID
+	ePath.HasEndpoint = true
+
+	servers := w.d.serversFor(ep, w.path)
+	if len(servers) == 0 {
+		// Wildcard endpoint expansion: skip endpoints that don't
+		// host the requested cluster (Matter §4.5.4). Concrete
+		// endpoint addressing keeps the explicit error surface.
+		if w.wildcardEndpoint {
+			return results
 		}
-		for _, srv := range servers {
-			cPath := ePath
-			cPath.Cluster = srv.MatterDescribe().ID
-			cPath.HasCluster = true
+		return append(results, im.WriteResult{Path: ePath, Status: im.StatusUnsupportedCluster})
+	}
+	for _, srv := range servers {
+		cPath := ePath
+		cPath.Cluster = srv.MatterDescribe().ID
+		cPath.HasCluster = true
 
-			attrs := d.attributesFor(srv, path)
-			for _, attrID := range attrs {
-				aPath := cPath
-				aPath.Attribute = attrID
-				aPath.HasAttribute = true
-
-				// Read-only-attribute write gate (Matter §8.6). matter.js
-				// rejects a WriteRequest to a non-writable attribute BEFORE
-				// any behavior runs, so the write never reaches the cluster
-				// server (and, downstream, the host). The writability verdict
-				// is schema.AttributeWritable's, generated from the effective
-				// access of every attribute of every snapshot cluster. A
-				// concrete path is answered with UNSUPPORTED_WRITE (mirrors
-				// packages/protocol/src/action/server/AttributeWriteResponse.ts:231-234
-				// at db021da0, `if (!limits.writable) … return
-				// this.#asStatus(path, Status.UnsupportedWrite)`; chip
-				// src/app/WriteHandler.cpp:790-791 at 6170af84); a wildcard
-				// path silently skips the attribute (mirrors
-				// AttributeWriteResponse.ts:331-333 at db021da0,
-				// `if (!attribute.limits.writable) return;`). An attribute
-				// without a read-only record — a writable one, one of a
-				// cluster the snapshot does not have (known == false) — falls
-				// through unchanged.
-				// An attribute the cluster does not implement answers
-				// UNSUPPORTED_ATTRIBUTE before its writability is
-				// considered — matter.js AttributeWriteResponse.ts:227-229
-				// (`if (!attribute) … Status.UnsupportedAttribute`), ahead of
-				// the UnsupportedWrite check at :231-234. Found by the CHIP
-				// Python harness (TC-IDM-3.2 step 3 writes a spec attribute
-				// the DUT does not list).
-				// The global attributes (GeneratedCommandList … ClusterRevision)
-				// exist on every cluster and are never writable: UNSUPPORTED_WRITE
-				// on a concrete path, skipped on a wildcard one — matter.js
-				// models them read-only like any other attribute
-				// (AttributeWriteResponse.ts:231-234). They used to reach the
-				// cluster server, which answered Failure or
-				// UNSUPPORTED_ATTRIBUTE (TC-ACE-2.2).
-				if isGlobalAttribute(attrID) {
-					if !wildcardEndpoint && path.HasAttribute {
-						results = append(results, im.WriteResult{Path: aPath, Status: im.StatusUnsupportedWrite})
-					}
-					continue
-				}
-				if path.HasAttribute && !attributeListed(srv, attrID) {
-					if !wildcardEndpoint {
-						results = append(results, im.WriteResult{Path: aPath, Status: im.StatusUnsupportedAttribute})
-					}
-					continue
-				}
-				if writable, known := schema.AttributeWritable(cPath.Cluster, attrID); known && !writable {
-					// "Concrete" means endpoint AND cluster AND attribute are
-					// all named — the split matter.js makes before it picks a
-					// write path (AttributeWriteResponse.ts:68). A wildcard
-					// endpoint is a wildcard path even with a concrete
-					// attribute, and reporting a status per resolved endpoint
-					// would both diverge from the spec and enumerate which
-					// endpoints host the cluster to a peer whose authorization
-					// the gate below has not evaluated yet.
-					if !wildcardEndpoint && path.HasAttribute {
-						results = append(results, im.WriteResult{Path: aPath, Status: im.StatusUnsupportedWrite})
-					}
-					continue
-				}
-
-				// An attribute with the timed access quality outside a
-				// timed interaction (the check below the access gate).
-				timedRefused := timedKnown && !timed && d.isTimedWrite(aPath.Cluster, aPath.Attribute)
-				// The accessing-fabric gate of a fabric-scoped attribute
-				// (RW-i3): a request without an accessing fabric does not
-				// write it, for every server, a declarer's attribute
-				// included — im's gate knows only the snapshot's.
-				// matter.js answers it after the timed check
-				// (AttributeWriteResponse.ts:248-251 at db021da0).
-				scope := fabricScopeFor(ctx, srv, attrID)
-				noFabric := scope != nil && !im.HasAccessingFabric(scope.Fabric)
-				// A path whose value im's authorizer ends the interaction
-				// at — a numeric ListIndex, a value its type cannot decode
-				// (im.UndecodableValue) — meets the timed and fabric checks
-				// before authorize, so the gate fires where the value would
-				// be written, which matter.js does in writeValue
-				// (packages/protocol/src/action/server/AttributeWriteResponse.ts:243-251,
-				// :343-345 before :419-429 at db021da0). The order against
-				// the access check is kept: on a concrete path im decided
-				// access before dispatch and the authorizer is the gate
-				// alone, on a wildcard path every refusal skips the
-				// attribute without a status.
-				gated := (path.HasListIndex && !path.ListAppend) || im.IsUndecodable(value)
-				if gated && (timedRefused || noFabric) {
-					if !wildcardEndpoint && path.HasAttribute {
-						status := im.StatusNeedsTimedInteraction
-						if !timedRefused {
-							status = im.StatusUnsupportedAccess
-						}
-						results = append(results, im.WriteResult{Path: aPath, Status: status})
-					}
-					continue
-				}
-
-				// Access-control gate at the RESOLVED location, evaluated
-				// after the writability verdict and before the value is
-				// applied — the order matter.js uses in
-				// ../matter.js/packages/protocol/src/action/server/AttributeWriteResponse.ts:324-343
-				// (`if (!attribute.limits.writable) return;` then
-				// `session.authorityAt(attribute.limits.writeLevel, location)`).
-				// A denied wildcard-endpoint location is skipped silently so
-				// the response discloses only authorized endpoints; a denied
-				// concrete path keeps the explicit status.
-				if authorize != nil {
-					if status := authorize(aPath.Endpoint, aPath.Cluster, aPath.Attribute); !status.IsSuccess() {
-						if path.HasEndpoint {
-							results = append(results, im.WriteResult{Path: aPath, Status: status})
-						}
-						continue
-					}
-				}
-
-				// An attribute with the timed access quality outside a
-				// timed interaction, after the access gate: a concrete path
-				// answers NEEDS_TIMED_INTERACTION, a wildcard one skips the
-				// attribute. Mirrors matter.js
-				// packages/protocol/src/action/server/AttributeWriteResponse.ts:243-247
-				// (`if (limits.timed && !this.session.timed) … Status.NeedsTimedInteraction`)
-				// and :343-345 for the wildcard path; chip
-				// src/app/WriteHandler.cpp:798-802.
-				if timedRefused {
-					if !wildcardEndpoint && path.HasAttribute {
-						results = append(results, im.WriteResult{Path: aPath, Status: im.StatusNeedsTimedInteraction})
-					}
-					continue
-				}
-				if noFabric {
-					if !wildcardEndpoint && path.HasAttribute {
-						results = append(results, im.WriteResult{Path: aPath, Status: im.StatusUnsupportedAccess})
-					}
-					continue
-				}
-				// A value its attribute's type cannot decode reaches no
-				// server (owner decision 161). Behind im's gate this place
-				// is not reached; a caller without one gets FAILURE for
-				// the path.
-				if im.IsUndecodable(value) {
-					results = append(results, im.WriteResult{Path: aPath, Status: im.StatusFailure})
-					continue
-				}
-
-				writeCtx := ctx
-				// The value written at this location: the request's own
-				// value, or for an ADD this location's list with the
-				// request's element appended. Every resolved location
-				// starts from the request's value — a group ADD appends
-				// the same element on every member endpoint, as
-				// connectedhomeip gives every mapped endpoint a fresh
-				// reader over the request's data
-				// (src/app/WriteHandler.cpp:555-559 at 6170af84).
-				v := value
-				if path.ListAppend {
-					merged, status := appendListValue(ctx, srv, attrID, value)
-					if status != im.StatusSuccess {
-						results = append(results, im.WriteResult{Path: aPath, Status: status})
-						continue
-					}
-					v = merged
-					// The server sees the whole list; the mark tells it
-					// only the last element is new (AccessControl reports
-					// just that one as Added).
-					writeCtx = im.WithListAppendWrite(ctx)
-				}
-				// Every entry of a written fabric-scoped value carries the
-				// accessing fabric, whatever the request wrote
-				// (R2-P6-acl-0402). matter.js injects
-				// the accessing fabric into every decoded write value
-				// ("We always inject the current fabricIndex for writes",
-				// packages/protocol/src/action/server/AttributeWriteResponse.ts:477-484
-				// at db91886c) before the behaviour sees it.
-				if scope != nil {
-					v.Value = stampAccessingFabric(v.Value, scope.Fabric)
-				}
-				// The written value against the cluster's definition,
-				// before any server runs (owner decision 64): what
-				// matter.js validates as the value enters the behavior's
-				// state (packages/node/src/behavior/state/managed/Datasource.ts:667-676
-				// at db021da0), for every server with a generated
-				// definition, the hand-written ones included.
-				if status := writtenHeld(srv, attrID, v); !status.IsSuccess() {
-					results = append(results, im.WriteResult{Path: aPath, Status: status})
-					continue
-				}
-				res := d.writeStored(writeCtx, ep, srv, aPath, v)
-				// A successful write that changed the cluster advances the
-				// endpoint-hosted DataVersion once, so DataVersionFilters
-				// miss and subscribers see the change; one that changed
-				// nothing leaves it, as matter.js advances a datasource's
-				// version once per commit, only when a value changed
-				// (packages/node/src/behavior/state/managed/Datasource.ts:1456-1457
-				// at db021da0, an equal value no change at :1476-1481). The
-				// verdict is the server's ([writeOne], res.Commit); a server
-				// without one changed the written attribute. A root or
-				// Aggregator server with a tracker of its own advances it
-				// inside the same write, on the same verdict. A write of
-				// key-held state through an instance the key no longer
-				// serves advances the served instance's version as well
-				// ([endpointState.bumpWritten], R5-conc-5107).
-				if res.Status == im.StatusSuccess {
-					changed := res.Commit == nil || len(res.Commit.Changed) > 0
-					if _, own := ownDataVersion(ep, srv); changed && !own {
-						ep.endpointState().bumpWritten(cPath.Cluster)
-					}
-				}
+		attrs := w.d.attributesFor(srv, w.path)
+		for _, attrID := range attrs {
+			if res, report := w.writeAttribute(ctx, ep, srv, cPath, attrID); report {
 				results = append(results, res)
 			}
 		}
@@ -844,20 +685,231 @@ func (d *TopologyDispatcher) WriteAuthorized(ctx context.Context, subject contra
 	return results
 }
 
+// writeAttribute runs one resolved attribute through the gates and, past
+// them, writes it; report says whether the result is answered.
+func (w *attributeWrite) writeAttribute(ctx context.Context, ep *Endpoint, srv contract.ClusterServer, cPath im.ConcreteAttributePath, attrID datatype.AttributeID) (res im.WriteResult, report bool) {
+	aPath := cPath
+	aPath.Attribute = attrID
+	aPath.HasAttribute = true
+	if g := w.attributeGate(srv, cPath.Cluster, attrID); g.stop {
+		return im.WriteResult{Path: aPath, Status: g.status}, g.report
+	}
+	g, scope := w.accessGate(ctx, srv, aPath)
+	if g.stop {
+		return im.WriteResult{Path: aPath, Status: g.status}, g.report
+	}
+	return w.apply(ctx, ep, srv, aPath, scope), true
+}
+
+// attributeGate is the existence and writability gate of one resolved
+// attribute.
+func (w *attributeWrite) attributeGate(srv contract.ClusterServer, clusterID datatype.ClusterID, attrID datatype.AttributeID) writeGate {
+	// Read-only-attribute write gate (Matter §8.6). matter.js
+	// rejects a WriteRequest to a non-writable attribute BEFORE
+	// any behavior runs, so the write never reaches the cluster
+	// server (and, downstream, the host). The writability verdict
+	// is schema.AttributeWritable's, generated from the effective
+	// access of every attribute of every snapshot cluster. A
+	// concrete path is answered with UNSUPPORTED_WRITE (mirrors
+	// packages/protocol/src/action/server/AttributeWriteResponse.ts:231-234
+	// at db021da0, `if (!limits.writable) … return
+	// this.#asStatus(path, Status.UnsupportedWrite)`; chip
+	// src/app/WriteHandler.cpp:790-791 at 6170af84); a wildcard
+	// path silently skips the attribute (mirrors
+	// AttributeWriteResponse.ts:331-333 at db021da0,
+	// `if (!attribute.limits.writable) return;`). An attribute
+	// without a read-only record — a writable one, one of a
+	// cluster the snapshot does not have (known == false) — falls
+	// through unchanged.
+	// An attribute the cluster does not implement answers
+	// UNSUPPORTED_ATTRIBUTE before its writability is
+	// considered — matter.js AttributeWriteResponse.ts:227-229
+	// (`if (!attribute) … Status.UnsupportedAttribute`), ahead of
+	// the UnsupportedWrite check at :231-234. Found by the CHIP
+	// Python harness (TC-IDM-3.2 step 3 writes a spec attribute
+	// the DUT does not list).
+	// The global attributes (GeneratedCommandList … ClusterRevision)
+	// exist on every cluster and are never writable: UNSUPPORTED_WRITE
+	// on a concrete path, skipped on a wildcard one — matter.js
+	// models them read-only like any other attribute
+	// (AttributeWriteResponse.ts:231-234). They used to reach the
+	// cluster server, which answered Failure or
+	// UNSUPPORTED_ATTRIBUTE (TC-ACE-2.2).
+	if isGlobalAttribute(attrID) {
+		return refuseWrite(im.StatusUnsupportedWrite, w.concrete())
+	}
+	if w.path.HasAttribute && !attributeListed(srv, attrID) {
+		return refuseWrite(im.StatusUnsupportedAttribute, !w.wildcardEndpoint)
+	}
+	if writable, known := schema.AttributeWritable(clusterID, attrID); known && !writable {
+		// "Concrete" means endpoint AND cluster AND attribute are
+		// all named — the split matter.js makes before it picks a
+		// write path (AttributeWriteResponse.ts:68). A wildcard
+		// endpoint is a wildcard path even with a concrete
+		// attribute, and reporting a status per resolved endpoint
+		// would both diverge from the spec and enumerate which
+		// endpoints host the cluster to a peer whose authorization
+		// the gate below has not evaluated yet.
+		return refuseWrite(im.StatusUnsupportedWrite, w.concrete())
+	}
+	return writeGate{}
+}
+
+// accessGate is the timed, accessing-fabric and access-control gate of
+// one resolved attribute, in matter.js's order; it returns the attribute's
+// fabric scope for [attributeWrite.apply].
+func (w *attributeWrite) accessGate(ctx context.Context, srv contract.ClusterServer, aPath im.ConcreteAttributePath) (writeGate, *im.FabricScope) {
+	// An attribute with the timed access quality outside a
+	// timed interaction (the check below the access gate).
+	timedRefused := w.timedKnown && !w.timed && w.d.isTimedWrite(aPath.Cluster, aPath.Attribute)
+	// The accessing-fabric gate of a fabric-scoped attribute
+	// (RW-i3): a request without an accessing fabric does not
+	// write it, for every server, a declarer's attribute
+	// included — im's gate knows only the snapshot's.
+	// matter.js answers it after the timed check
+	// (AttributeWriteResponse.ts:248-251 at db021da0).
+	scope := fabricScopeFor(ctx, srv, aPath.Attribute)
+	noFabric := scope != nil && !im.HasAccessingFabric(scope.Fabric)
+	// A path whose value im's authorizer ends the interaction
+	// at — a numeric ListIndex, a value its type cannot decode
+	// (im.UndecodableValue) — meets the timed and fabric checks
+	// before authorize, so the gate fires where the value would
+	// be written, which matter.js does in writeValue
+	// (packages/protocol/src/action/server/AttributeWriteResponse.ts:243-251,
+	// :343-345 before :419-429 at db021da0). The order against
+	// the access check is kept: on a concrete path im decided
+	// access before dispatch and the authorizer is the gate
+	// alone, on a wildcard path every refusal skips the
+	// attribute without a status.
+	gated := (w.path.HasListIndex && !w.path.ListAppend) || im.IsUndecodable(w.value)
+	if gated && (timedRefused || noFabric) {
+		status := im.StatusNeedsTimedInteraction
+		if !timedRefused {
+			status = im.StatusUnsupportedAccess
+		}
+		return refuseWrite(status, w.concrete()), scope
+	}
+
+	// Access-control gate at the RESOLVED location, evaluated
+	// after the writability verdict and before the value is
+	// applied — the order matter.js uses in
+	// ../matter.js/packages/protocol/src/action/server/AttributeWriteResponse.ts:324-343
+	// (`if (!attribute.limits.writable) return;` then
+	// `session.authorityAt(attribute.limits.writeLevel, location)`).
+	// A denied wildcard-endpoint location is skipped silently so
+	// the response discloses only authorized endpoints; a denied
+	// concrete path keeps the explicit status.
+	if w.authorize != nil {
+		if status := w.authorize(aPath.Endpoint, aPath.Cluster, aPath.Attribute); !status.IsSuccess() {
+			return refuseWrite(status, w.path.HasEndpoint), scope
+		}
+	}
+
+	// An attribute with the timed access quality outside a
+	// timed interaction, after the access gate: a concrete path
+	// answers NEEDS_TIMED_INTERACTION, a wildcard one skips the
+	// attribute. Mirrors matter.js
+	// packages/protocol/src/action/server/AttributeWriteResponse.ts:243-247
+	// (`if (limits.timed && !this.session.timed) … Status.NeedsTimedInteraction`)
+	// and :343-345 for the wildcard path; chip
+	// src/app/WriteHandler.cpp:798-802.
+	if timedRefused {
+		return refuseWrite(im.StatusNeedsTimedInteraction, w.concrete()), scope
+	}
+	if noFabric {
+		return refuseWrite(im.StatusUnsupportedAccess, w.concrete()), scope
+	}
+	return writeGate{}, scope
+}
+
+// apply writes the value at one resolved attribute every gate passed: it
+// stages the value written there (an ADD's merged list, the accessing
+// fabric stamped), holds it against the cluster's definition, commits it
+// through the server and advances the endpoint's DataVersion on a change.
+func (w *attributeWrite) apply(ctx context.Context, ep *Endpoint, srv contract.ClusterServer, aPath im.ConcreteAttributePath, scope *im.FabricScope) im.WriteResult {
+	attrID := aPath.Attribute
+	// A value its attribute's type cannot decode reaches no
+	// server (owner decision 161). Behind im's gate this place
+	// is not reached; a caller without one gets FAILURE for
+	// the path.
+	if im.IsUndecodable(w.value) {
+		return im.WriteResult{Path: aPath, Status: im.StatusFailure}
+	}
+
+	writeCtx := ctx
+	// The value written at this location: the request's own
+	// value, or for an ADD this location's list with the
+	// request's element appended. Every resolved location
+	// starts from the request's value — a group ADD appends
+	// the same element on every member endpoint, as
+	// connectedhomeip gives every mapped endpoint a fresh
+	// reader over the request's data
+	// (src/app/WriteHandler.cpp:555-559 at 6170af84).
+	v := w.value
+	if w.path.ListAppend {
+		merged, status := appendListValue(ctx, srv, attrID, w.value)
+		if status != im.StatusSuccess {
+			return im.WriteResult{Path: aPath, Status: status}
+		}
+		v = merged
+		// The server sees the whole list; the mark tells it
+		// only the last element is new (AccessControl reports
+		// just that one as Added).
+		writeCtx = im.WithListAppendWrite(ctx)
+	}
+	// Every entry of a written fabric-scoped value carries the
+	// accessing fabric, whatever the request wrote
+	// (R2-P6-acl-0402). matter.js injects
+	// the accessing fabric into every decoded write value
+	// ("We always inject the current fabricIndex for writes",
+	// packages/protocol/src/action/server/AttributeWriteResponse.ts:477-484
+	// at db91886c) before the behaviour sees it.
+	if scope != nil {
+		v.Value = stampAccessingFabric(v.Value, scope.Fabric)
+	}
+	// The written value against the cluster's definition,
+	// before any server runs (owner decision 64): what
+	// matter.js validates as the value enters the behavior's
+	// state (packages/node/src/behavior/state/managed/Datasource.ts:667-676
+	// at db021da0), for every server with a generated
+	// definition, the hand-written ones included.
+	if status := writtenHeld(srv, attrID, v); !status.IsSuccess() {
+		return im.WriteResult{Path: aPath, Status: status}
+	}
+	res := w.d.writeStored(writeCtx, ep, srv, aPath, v)
+	// A successful write that changed the cluster advances the
+	// endpoint-hosted DataVersion once, so DataVersionFilters
+	// miss and subscribers see the change; one that changed
+	// nothing leaves it, as matter.js advances a datasource's
+	// version once per commit, only when a value changed
+	// (packages/node/src/behavior/state/managed/Datasource.ts:1456-1457
+	// at db021da0, an equal value no change at :1476-1481). The
+	// verdict is the server's ([writeOne], res.Commit); a server
+	// without one changed the written attribute. A root or
+	// Aggregator server with a tracker of its own advances it
+	// inside the same write, on the same verdict. A write of
+	// key-held state through an instance the key no longer
+	// serves advances the served instance's version as well
+	// ([endpointState.bumpWritten], R5-conc-5107).
+	if res.Status == im.StatusSuccess {
+		changed := res.Commit == nil || len(res.Commit.Changed) > 0
+		if _, own := ownDataVersion(ep, srv); changed && !own {
+			ep.endpointState().bumpWritten(aPath.Cluster)
+		}
+	}
+	return res
+}
+
 // Invoke implements [im.Dispatcher]. It dispatches a concrete command
-// path and returns exactly one [im.InvokeResult]; a path without an
-// endpoint is answered UnsupportedEndpoint here. A wildcard-endpoint
-// command — a group command's only shape — goes through
-// [TopologyDispatcher.InvokeAuthorized] instead, which dispatches it to
-// every endpoint that hosts the cluster (R2-P6-doc-0407).
+// path and returns exactly one [im.InvokeResult]. A wildcard-endpoint
+// command — a group command's only shape, an [im.WildcardCommandPath] —
+// goes through [TopologyDispatcher.InvokeAuthorized] instead, which
+// dispatches it to every endpoint that hosts the cluster (R2-P6-doc-0407).
 func (d *TopologyDispatcher) Invoke(ctx context.Context, subject contract.Subject, path im.ConcreteCommandPath, fields any) im.InvokeResult {
 	if refusesSubject(subject) {
 		return im.InvokeResult{Path: path, Status: im.StatusUnsupportedAccess}
 	}
 	ctx = contract.WithSubject(ctx, subject)
-	if !path.HasEndpoint {
-		return im.InvokeResult{Path: path, Status: im.StatusUnsupportedEndpoint}
-	}
 	ep := d.topology.FindByID(path.Endpoint)
 	if ep == nil {
 		return im.InvokeResult{Path: path, Status: im.StatusUnsupportedEndpoint}
@@ -945,15 +997,14 @@ func (d *TopologyDispatcher) EventPathStatus(path im.ConcreteEventPath) im.Statu
 // CommandInvokeResponse #processWildcard / #wildcardTargetOf, which skip an
 // endpoint lacking the cluster or command and one the session may not
 // invoke there.
-func (d *TopologyDispatcher) InvokeAuthorized(ctx context.Context, subject contract.Subject, path im.ConcreteCommandPath, fields any, authorize im.CommandAuthorizer) []im.InvokeResult {
-	if path.HasEndpoint || refusesSubject(subject) {
-		return []im.InvokeResult{d.Invoke(ctx, subject, path, fields)}
+func (d *TopologyDispatcher) InvokeAuthorized(ctx context.Context, subject contract.Subject, path im.WildcardCommandPath, fields any, authorize im.CommandAuthorizer) []im.InvokeResult {
+	if refusesSubject(subject) {
+		return []im.InvokeResult{d.Invoke(ctx, subject, path.At(0), fields)}
 	}
 	ctx = contract.WithSubject(ctx, subject)
 	var results []im.InvokeResult
 	for _, t := range d.commandTargets(path, authorize) {
-		ePath := path
-		ePath.Endpoint, ePath.HasEndpoint = t.ep.ID, true
+		ePath := path.At(t.ep.ID)
 		invokeCtx := contract.WithOrigin(im.WithCommandPath(ctx, ePath), contract.OriginCommand)
 		resp, err := invokeHeld(invokeCtx, t.srv, path.Command, fields, d.responseWriter())
 		res := im.InvokeResult{Path: ePath, Response: resp, Status: im.StatusSuccess}
@@ -975,7 +1026,7 @@ func (d *TopologyDispatcher) InvokeAuthorized(ctx context.Context, subject contr
 // CommandTargets implements [im.CommandTargeter]: the endpoints
 // [TopologyDispatcher.InvokeAuthorized] would run the wildcard-endpoint
 // command path on, in ascending order, without running it.
-func (d *TopologyDispatcher) CommandTargets(path im.ConcreteCommandPath, authorize im.CommandAuthorizer) []datatype.EndpointNumber {
+func (d *TopologyDispatcher) CommandTargets(path im.WildcardCommandPath, authorize im.CommandAuthorizer) []datatype.EndpointNumber {
 	targets := d.commandTargets(path, authorize)
 	out := make([]datatype.EndpointNumber, 0, len(targets))
 	for _, t := range targets {
@@ -994,7 +1045,7 @@ type commandTarget struct {
 // every endpoint hosting the cluster whose server accepts the command (a
 // server that lists no accepted commands answers for itself) and that
 // authorize admits — matter.js CommandInvokeResponse #wildcardTargetOf.
-func (d *TopologyDispatcher) commandTargets(path im.ConcreteCommandPath, authorize im.CommandAuthorizer) []commandTarget {
+func (d *TopologyDispatcher) commandTargets(path im.WildcardCommandPath, authorize im.CommandAuthorizer) []commandTarget {
 	var out []commandTarget
 	for _, ep := range d.resolveEndpoints(im.ConcreteAttributePath{}) {
 		for _, srv := range d.servers(ep) {

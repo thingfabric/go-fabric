@@ -43,7 +43,7 @@ type HeldConfig struct {
 	// BootReason is the node's GeneralDiagnostics BootReason
 	// (BootReasonEnum); SoftwareUpdateCompleted (5) skips
 	// StartUpCurrentLevel, and the zero value, Unspecified, applies it.
-	BootReason uint8
+	BootReason gddef.BootReasonEnum
 	// Bridged marks a server on an endpoint under the Aggregator, where
 	// matter.js does not apply StartUpCurrentLevel
 	// (`!this.endpoint.ownerOfType(AggregatorEndpoint)`, :224); the device
@@ -115,7 +115,7 @@ func newHeldServer(cfg HeldConfig) (*Server, error) {
 
 // bootReasonSoftwareUpdateCompleted is GeneralDiagnostics
 // BootReasonEnum.SoftwareUpdateCompleted.
-const bootReasonSoftwareUpdateCompleted = uint8(gddef.BootReasonSoftwareUpdateCompleted)
+const bootReasonSoftwareUpdateCompleted = gddef.BootReasonSoftwareUpdateCompleted
 
 // RestoreAttributes implements [specserver.Restorer]: the values a store
 // kept across a restart, set as [Server.SetAttributes] sets them, and then

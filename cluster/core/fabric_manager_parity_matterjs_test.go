@@ -166,7 +166,7 @@ func TestFabricManagerReplacingFabrics(t *testing.T) {
 			aclSeen, _ = r.fs.ListACL(ctx, idx)
 		})
 
-		if nr := r.replace(t, r.rootPriv, testDefaultNodeID+1); nr.StatusCode != core.NOCStatusOK {
+		if nr := r.replace(t, r.rootPriv, testDefaultNodeID+1); nr.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 			t.Fatalf("UpdateNOC = %d (%s), want OK", nr.StatusCode, nr.DebugText)
 		}
 
@@ -190,7 +190,7 @@ func TestFabricManagerReplacingFabrics(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if nr := r.replace(t, r.rootPriv, testDefaultNodeID+1); nr.StatusCode != core.NOCStatusOK {
+		if nr := r.replace(t, r.rootPriv, testDefaultNodeID+1); nr.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 			t.Fatalf("UpdateNOC = %d (%s), want OK", nr.StatusCode, nr.DebugText)
 		}
 		if err := r.fs.RemoveGroupKeyMapping(ctx, r.idx, fabricManagerGroup); err != nil {
@@ -220,7 +220,7 @@ func TestFabricManagerReplacingFabrics(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if nr := r.replace(t, other, testDefaultNodeID); nr.StatusCode == core.NOCStatusOK {
+		if nr := r.replace(t, other, testDefaultNodeID); nr.StatusCode == opcredsdef.NodeOperationalCertStatusOk {
 			t.Fatal("UpdateNOC from another root accepted")
 		}
 		if after, _ := r.fs.GetIdentity(ctx, r.idx); !bytes.Equal(after.NOC, before.NOC) {

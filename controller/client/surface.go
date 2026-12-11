@@ -28,8 +28,6 @@ type (
 	// path's Has… flags say which of its fields are set, a field left
 	// unset being a wildcard.
 	AttributePath = im.ConcreteAttributePath
-	// CommandPath is a concrete command path ([CommandAt]).
-	CommandPath = im.ConcreteCommandPath
 	// EventPath is a concrete event path ([EventAt]).
 	EventPath = im.ConcreteEventPath
 	// DataVersionFilter skips a cluster whose DataVersion the caller
@@ -96,8 +94,8 @@ type (
 	// WriteStatuses are a write's answers, one per path; Err is the first
 	// that is not Success, as a *StatusError.
 	WriteStatuses = interaction.WriteStatuses
-	// CommandRequest is one command of [Node.InvokeBatch]: its Path and
-	// its request Fields (a generated request's value, nil for none).
+	// CommandRequest is one command of [Node.InvokeBatch]: its Endpoint
+	// and its Request, which names the cluster and the command.
 	CommandRequest = interaction.CommandRequest
 	// InvokeOptions are an invoke's options: Timed (a TimedRequest first;
 	// a command schema.IsTimedInvoke names is timed without it), TimedTimeout,
@@ -139,11 +137,6 @@ func AttributeAt(ep datatype.EndpointNumber, cluster datatype.ClusterID, attribu
 // the read a generated <cluster>def.StateFrom takes.
 func ClusterAt(ep datatype.EndpointNumber, cluster datatype.ClusterID) AttributePath {
 	return AttributePath{Endpoint: ep, Cluster: cluster, HasEndpoint: true, HasCluster: true}
-}
-
-// CommandAt is the path of a command of a cluster of an endpoint.
-func CommandAt(ep datatype.EndpointNumber, cluster datatype.ClusterID, command datatype.CommandID) CommandPath {
-	return CommandPath{Endpoint: ep, Cluster: cluster, Command: command, HasEndpoint: true, HasCluster: true, HasCommand: true}
 }
 
 // EventAt is the path of an event of a cluster of an endpoint.

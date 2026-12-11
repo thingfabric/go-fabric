@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -26,7 +28,7 @@ func TestAttachWindowControllerIsOnce(t *testing.T) {
 	if err := ac.AttachWindowController(nil); err == nil {
 		t.Fatal("a nil controller was attached")
 	}
-	first := &fakeWindowController{snapshot: core.WindowStatusSnapshot{Status: core.WindowStatusEnhanced, AdminFabricIndex: 2}}
+	first := &fakeWindowController{snapshot: core.WindowStatusSnapshot{Status: admdef.CommissioningWindowStatusEnhancedWindowOpen, AdminFabricIndex: 2}}
 	second := &fakeWindowController{}
 	if err := ac.AttachWindowController(first); err != nil {
 		t.Fatal(err)

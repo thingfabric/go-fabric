@@ -179,7 +179,7 @@ with `node.ErrInvalidConfig` when any check fails. It checks:
   its advertiser; `TimeSynchronizationOff`, `TimeSynchronizationFeatures`)
   or nil, never a pointer to one — the alternatives exclude each other by
   type;
-- `BootReason` is a BootReasonEnum value;
+- `BootReason` is a value of the generated `BootReasonEnum` (`cluster/spec/generaldiagnostics`);
 - `Health.Interval` and `Network.InterfaceCheck` are not below 1 s when
   positive (`Health.Interval` not negative; a negative `InterfaceCheck` turns
   the check off);

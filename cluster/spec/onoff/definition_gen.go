@@ -149,6 +149,11 @@ func (v OffRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *OffRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "Off") }
 
+// RequestCommand implements spec.RequestPayload.
+func (OffRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdOff
+}
+
 // OnRequest is the On command payload.
 type OnRequest struct{}
 
@@ -161,6 +166,11 @@ func (v OnRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *OnRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "On") }
 
+// RequestCommand implements spec.RequestPayload.
+func (OnRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdOn
+}
+
 // ToggleRequest is the Toggle command payload.
 type ToggleRequest struct{}
 
@@ -172,6 +182,11 @@ func (v ToggleRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 // DecodeTLV decodes the structure n into v.
 func (v *ToggleRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "Toggle") }
+
+// RequestCommand implements spec.RequestPayload.
+func (ToggleRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdToggle
+}
 
 // OffWithEffectRequest is the OffWithEffect command payload.
 type OffWithEffectRequest struct {
@@ -195,6 +210,11 @@ func (v *OffWithEffectRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (OffWithEffectRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdOffWithEffect
+}
+
 // OnWithRecallGlobalSceneRequest is the OnWithRecallGlobalScene command payload.
 type OnWithRecallGlobalSceneRequest struct{}
 
@@ -207,6 +227,11 @@ func (v OnWithRecallGlobalSceneRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag)
 // DecodeTLV decodes the structure n into v.
 func (v *OnWithRecallGlobalSceneRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "OnWithRecallGlobalScene")
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (OnWithRecallGlobalSceneRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdOnWithRecallGlobalScene
 }
 
 // OnWithTimedOffRequest is the OnWithTimedOff command payload.
@@ -232,6 +257,11 @@ func (v *OnWithTimedOffRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(1, "OnTime", true, &v.OnTime, spec.DecodeUintIn[uint16](16, 0, 65534)),
 		spec.Bind(2, "OffWaitTime", true, &v.OffWaitTime, spec.DecodeUintIn[uint16](16, 0, 65534)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (OnWithTimedOffRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdOnWithTimedOff
 }
 
 func decodeOffRequest(n spec.Node) (any, error) { return spec.DecodeStruct[OffRequest](n) }

@@ -50,7 +50,7 @@ func TestInboundSetpointReconcileRefusalIsErrSetpoints(t *testing.T) {
 func TestSetpointHoldOutsideTheEnumIsRefused(t *testing.T) {
 	t.Parallel()
 	cfg := DefaultThermostatConfig()
-	off := uint8(tdef.TemperatureSetpointHoldSetpointHoldOff)
+	off := tdef.TemperatureSetpointHoldSetpointHoldOff
 	cfg.TemperatureSetpointHold = &off
 	srv := mustServer(NewThermostat(cfg))
 	if err := srv.SetTemperatureSetpointHold(1); err != nil {

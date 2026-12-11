@@ -14,3 +14,10 @@ func HasBuiltinMaterializer(class contract.MeasurementClass) bool {
 
 // WhToMilliWattHours exposes the energy conversion's bounds to the tests.
 var WhToMilliWattHours = whToMilliWattHours
+
+// SourcedBooleanState and SourcedOccupancy build the servers the boolean
+// measurement classes materialise, typed, for the external tests.
+var (
+	SourcedBooleanState = sourcedBooleanState
+	SourcedOccupancy    = sourcedOccupancy
+)

@@ -149,6 +149,11 @@ func (v *ResetWatermarksRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "ResetWatermarks")
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ResetWatermarksRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdResetWatermarks
+}
+
 // SoftwareFaultEvent is the SoftwareFault event payload.
 type SoftwareFaultEvent struct {
 	Id             uint64  // 0: uint64, M

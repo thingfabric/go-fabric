@@ -230,7 +230,7 @@ func (s *Session) Invoke(ctx context.Context, path im.ConcreteCommandPath, field
 	if fields != nil {
 		payload = encodable(fields)
 	}
-	res, err := s.ix.Invoke(ctx, path, payload, interaction.InvokeOptions{})
+	res, err := s.ix.Invoke(ctx, path.Endpoint, spec.CustomRequest{Cluster: path.Cluster, Command: path.Command, Fields: payload}, interaction.InvokeOptions{})
 	var se *interaction.StatusError
 	if err != nil && (!errors.As(err, &se) || res.Status == im.StatusSuccess) {
 		// Not a CommandStatusIB: interaction.Invoke returns the result of

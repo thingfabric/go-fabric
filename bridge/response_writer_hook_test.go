@@ -61,12 +61,7 @@ var handResponses = []struct {
 	request string
 	resp    any
 }{
-	{0x0030, "ArmFailSafe", mattercore.ArmFailSafeResponse{}},
-	{0x0030, "SetRegulatoryConfig", mattercore.SetRegulatoryConfigResponse{}},
-	{0x0030, "CommissioningComplete", mattercore.CommissioningCompleteResponse{}},
-	{0x003E, "AttestationRequest", mattercore.AttestationResponse{}},
 	{0x003E, "CertificateChainRequest", mattercore.CertificateChainResponse{}},
-	{0x003E, "CsrRequest", mattercore.CSRResponse{}},
 	{0x003E, "AddNoc", mattercore.NOCResponse{FabricIndex: 1}},
 	{0x003E, "UpdateNoc", mattercore.NOCResponse{FabricIndex: 1}},
 	{0x003E, "UpdateFabricLabel", mattercore.NOCResponse{FabricIndex: 1}},
@@ -157,7 +152,7 @@ func TestHandWrittenResponseIsJudgedAsTheBridgeWritesIt(t *testing.T) {
 				if set {
 					d.SetResponseWriter(write)
 				}
-				path := im.ConcreteCommandPath{Endpoint: 2, HasEndpoint: true, Cluster: c.cluster, Command: req.ID}
+				path := im.ConcreteCommandPath{Endpoint: 2, Cluster: c.cluster, Command: req.ID}
 				return d.Invoke(context.Background(), contract.InternalSubject(), path, generated).Status
 			}
 			if st := invoke(defaultCommandFieldsWriter, true); st != im.StatusSuccess {

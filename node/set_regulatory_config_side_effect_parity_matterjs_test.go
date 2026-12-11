@@ -17,6 +17,7 @@ package node_test
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -37,7 +38,7 @@ func TestSetRegulatoryConfigSideEffectParity(t *testing.T) {
 			t.Fatal(err)
 		}
 		// FAILSAFE_LENGTH_S (packages/node/src/testing/node-helpers.ts:104).
-		if _, err := fabrictest.Invoke(ctx, p, cmdPath(0, gencomm.ClusterID, gencomm.CmdArmFailSafe), gencomm.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 1}); err != nil {
+		if _, err := fabrictest.Invoke(ctx, p, cmdPath(0, gencomm.ClusterID, gencomm.CmdArmFailSafe).Endpoint, spec.CustomRequest{Cluster: cmdPath(0, gencomm.ClusterID, gencomm.CmdArmFailSafe).Cluster, Command: cmdPath(0, gencomm.ClusterID, gencomm.CmdArmFailSafe).Command, Fields: gencomm.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 1}}); err != nil {
 			t.Fatal(err)
 		}
 		location := attrPath(0, basicinfo.ClusterID, basicinfo.AttrLocation)
@@ -47,9 +48,9 @@ func TestSetRegulatoryConfigSideEffectParity(t *testing.T) {
 		}
 		// Outdoor is invalid for an Indoor-only capability; DE differs from
 		// the default to exercise the location write.
-		res, err := fabrictest.Invoke(ctx, p, cmdPath(0, gencomm.ClusterID, gencomm.CmdSetRegulatoryConfig), gencomm.SetRegulatoryConfigRequest{
+		res, err := fabrictest.Invoke(ctx, p, cmdPath(0, gencomm.ClusterID, gencomm.CmdSetRegulatoryConfig).Endpoint, spec.CustomRequest{Cluster: cmdPath(0, gencomm.ClusterID, gencomm.CmdSetRegulatoryConfig).Cluster, Command: cmdPath(0, gencomm.ClusterID, gencomm.CmdSetRegulatoryConfig).Command, Fields: gencomm.SetRegulatoryConfigRequest{
 			NewRegulatoryConfig: gencomm.RegulatoryLocationTypeOutdoor, CountryCode: "DE", Breadcrumb: 2,
-		})
+		}})
 		if err != nil {
 			t.Fatal(err)
 		}

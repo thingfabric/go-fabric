@@ -412,7 +412,7 @@ func (d *deferHost) toggle(t *testing.T, ep datatype.EndpointNumber, delay *im.D
 	d.invoke(t, cmdPath(ep, onoffdef.ClusterID, onoffdef.CmdToggle), delay)
 }
 
-func (d *deferHost) invoke(t *testing.T, path im.ConcreteCommandPath, delay *im.DelayReportData) {
+func (d *deferHost) invoke(t *testing.T, path im.CommandPath, delay *im.DelayReportData) {
 	t.Helper()
 	if a := rawInvoke(t, d.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: path}}, DelayReportData: delay}); a.status != nil {
 		t.Fatalf("invoke: StatusResponse 0x%02x", uint8(*a.status))

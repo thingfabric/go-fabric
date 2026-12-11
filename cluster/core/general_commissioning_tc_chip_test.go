@@ -166,7 +166,7 @@ func armFailSafe(ctx context.Context, t *testing.T, gc *core.GeneralCommissionin
 	if err != nil {
 		t.Fatalf("ArmFailSafe: %v", err)
 	}
-	if code := resp.(core.ArmFailSafeResponse).ErrorCode; code != gencommdef.CommissioningErrorOk {
+	if code := resp.(gencommdef.ArmFailSafeResponse).ErrorCode; code != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ArmFailSafe: error code %d", code)
 	}
 }
@@ -177,7 +177,7 @@ func commissioningComplete(ctx context.Context, t *testing.T, gc *core.GeneralCo
 	if err != nil {
 		t.Fatalf("CommissioningComplete: %v", err)
 	}
-	return resp.(core.CommissioningCompleteResponse).ErrorCode
+	return resp.(gencommdef.CommissioningCompleteResponse).ErrorCode
 }
 
 // Without the requirement the surface is the one of before: no feature,

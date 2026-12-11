@@ -41,7 +41,7 @@ func fabricTestSetLabel(t *testing.T, label string) (string, error) {
 	}
 	resp, ierr := oc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx}), 0x09, opcredsdef.UpdateFabricLabelRequest{Label: label})
 	if ierr == nil {
-		if noc, ok := resp.(core.NOCResponse); !ok || noc.StatusCode != core.NOCStatusOK {
+		if noc, ok := resp.(core.NOCResponse); !ok || noc.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 			t.Fatalf("UpdateFabricLabel(%q) = %#v, want OK", label, resp)
 		}
 	}

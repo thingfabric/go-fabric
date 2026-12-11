@@ -39,12 +39,14 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 
 	"thingfabric.dev/go-fabric/binding"
@@ -154,7 +156,7 @@ func (b *bqSwitch) awaitResolution(t *testing.T, h *bqHost) binding.Resolution {
 
 // onPath is OnOffClient.on on a group: the cluster and the command, no
 // endpoint.
-var onPath = im.ConcreteCommandPath{Cluster: onoffdef.ClusterID, Command: 0x01}
+var onPath = onoffdef.OnRequest{}
 
 // TestBindingIntegrationParityMatterJS ports the group kind of the
 // describe "Binding integration" (BindingIntegrationTest.ts:57-601).
@@ -174,7 +176,7 @@ func TestBindingIntegrationParityMatterJS(t *testing.T) {
 			t.Errorf("the group's endpoint is %d, want the source endpoint %d", r.Endpoint, b.eps[0])
 		}
 		// `typeof commands.on === "function"`: the group target sends On.
-		if err := r.Group.Invoke(parityCtx(t), onPath, nil); err != nil {
+		if err := r.Group.Invoke(parityCtx(t), onPath); err != nil {
 			t.Errorf("On through the group: %v", err)
 		}
 		b.writeBinding(t, 0)
@@ -200,7 +202,7 @@ func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 		mark := b.log.mark()
 		b.provisionKey(t, bqGroup, bqKeySet)
 		r := b.bindGroup(t, h)
-		if err := r.Group.Invoke(parityCtx(t), onPath, nil); err != nil {
+		if err := r.Group.Invoke(parityCtx(t), onPath); err != nil {
 			t.Fatalf("On: %v", err)
 		}
 		if r.Peer != nil || r.Interaction != nil {
@@ -217,7 +219,7 @@ func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 		b.provisionKey(t, bqGroup, bqKeySet)
 		r := b.bindGroup(t, h)
 		sent := recordGroupDatagrams(t, b.site)
-		if err := r.Group.Invoke(parityCtx(t), onPath, nil); err != nil {
+		if err := r.Group.Invoke(parityCtx(t), onPath); err != nil {
 			t.Fatalf("On: %v", err)
 		}
 		invokes := b.sentInvokes(t, sent)
@@ -228,8 +230,8 @@ func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 		if len(req.Invokes) != 1 {
 			t.Fatalf("%d commands in the invoke, want 1", len(req.Invokes))
 		}
-		path := req.Invokes[0].Path
-		if path.HasEndpoint || path.Cluster != onoffdef.ClusterID || path.Command != 0x01 {
+		path, wildcard := req.Invokes[0].Path.(im.WildcardCommandPath)
+		if !wildcard || path.Cluster != onoffdef.ClusterID || path.Command != 0x01 {
 			t.Errorf("command path %+v, want OnOff.on without an endpoint", path)
 		}
 		if !req.SuppressResponse {
@@ -244,7 +246,7 @@ func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 		b, h := groupSwitch(t)
 		b.provisionKey(t, bqGroup, bqKeySet)
 		r := b.bindGroup(t, h)
-		if err := r.Group.Invoke(parityCtx(t), onPath, nil); err != nil {
+		if err := r.Group.Invoke(parityCtx(t), onPath); err != nil {
 			t.Fatalf("On: %v", err)
 		}
 		found := false
@@ -272,7 +274,7 @@ func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := s.Invoke(parityCtx(t), onPath, nil, groups.RequestOptions{Timed: true}); !errors.Is(err, groups.ErrInvalidGroupOperation) {
+		if err := s.Invoke(parityCtx(t), onPath, groups.RequestOptions{Timed: true}); !errors.Is(err, groups.ErrInvalidGroupOperation) {
 			t.Fatalf("timed group invoke: %v, want ErrInvalidGroupOperation", err)
 		}
 		if got := sent.all(); len(got) != 0 {
@@ -286,8 +288,7 @@ func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 		b, h := groupSwitch(t)
 		b.provisionKey(t, bqGroup, bqKeySet)
 		r := b.bindGroup(t, h)
-		addGroup := im.ConcreteCommandPath{Cluster: specgroups.ClusterID, Command: specgroups.CmdAddGroup}
-		if err := r.Group.Invoke(parityCtx(t), addGroup, specgroups.AddGroupRequest{GroupId: 7, GroupName: ""}); err != nil {
+		if err := r.Group.Invoke(parityCtx(t), specgroups.AddGroupRequest{GroupId: 7, GroupName: ""}); err != nil {
 			t.Fatalf("AddGroup through the group: %v", err)
 		}
 	})
@@ -303,7 +304,7 @@ func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 		b.provisionKey(t, bqGroup, bqKeySet)
 		r := b.awaitResolution(t, h)
 		sent := recordGroupDatagrams(t, b.site)
-		if err := r.Group.Invoke(parityCtx(t), onPath, nil); err != nil {
+		if err := r.Group.Invoke(parityCtx(t), onPath); err != nil {
 			t.Fatalf("On: %v", err)
 		}
 		if got := b.sentInvokes(t, sent); len(got) != 1 {
@@ -327,19 +328,22 @@ func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 	})
 
 	// :838-855. "Invoking a concrete command on a group address is not
-	// supported." is groups.ErrInvalidGroupOperation with that text.
+	// supported." Here a group invoke cannot name an endpoint at all:
+	// GroupTarget.Invoke takes the request alone, which names the cluster
+	// and the command (review #48), so the refusal is the compiler's.
 	t.Run("refuses a group invoke that names an endpoint", func(t *testing.T) {
-		b, h := groupSwitch(t)
-		b.provisionKey(t, bqGroup, bqKeySet)
-		r := b.bindGroup(t, h)
-		sent := recordGroupDatagrams(t, b.site)
-		concrete := im.ConcreteCommandPath{Endpoint: 1, HasEndpoint: true, Cluster: onoffdef.ClusterID, Command: 0x01}
-		err := r.Group.Invoke(parityCtx(t), concrete, nil)
-		if !errors.Is(err, groups.ErrInvalidGroupOperation) || !strings.Contains(err.Error(), "invoking a concrete command on a group address is not supported") {
-			t.Fatalf("group invoke naming an endpoint: %v, want ErrInvalidGroupOperation", err)
+		m, ok := reflect.TypeFor[binding.GroupTarget]().MethodByName("Invoke")
+		if !ok {
+			t.Fatal("GroupTarget has no Invoke")
 		}
-		if got := sent.all(); len(got) != 0 {
-			t.Errorf("%d datagrams sent for a refused invoke", len(got))
+		want := []reflect.Type{reflect.TypeFor[context.Context](), reflect.TypeFor[spec.RequestPayload]()}
+		if m.Type.NumIn() != len(want) {
+			t.Fatalf("GroupTarget.Invoke takes %d arguments, want %d (no endpoint)", m.Type.NumIn(), len(want))
+		}
+		for i, w := range want {
+			if m.Type.In(i) != w {
+				t.Errorf("GroupTarget.Invoke argument %d is %v, want %v", i, m.Type.In(i), w)
+			}
 		}
 	})
 }

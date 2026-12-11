@@ -73,7 +73,7 @@ func (p *otaProviderPeer) handleSecure(hdr *message.Header, proto message.Protoc
 }
 
 func (p *otaProviderPeer) answerInvoke(hdr *message.Header, proto message.ProtocolHeader, payload []byte) {
-	req, err := im.UnmarshalInvokeRequestTLV(tlv.NewDecoder(payload), func(_ im.ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+	req, err := im.UnmarshalInvokeRequestTLV(tlv.NewDecoder(payload), func(_ im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
 		return spec.ReadContainer(dec, el)
 	})
 	if err != nil || len(req.Invokes) != 1 {
@@ -82,9 +82,9 @@ func (p *otaProviderPeer) answerInvoke(hdr *message.Header, proto message.Protoc
 	}
 	inv := req.Invokes[0]
 	fields := inv.Fields.(spec.Node) //nolint:forcetypeassert // the reader above returns a Node
-	path := im.ConcreteCommandPath{Endpoint: 0, Cluster: provdef.ClusterID, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	path := im.ConcreteCommandPath{Endpoint: 0, Cluster: provdef.ClusterID}
 	var resp im.InvokeResponseEntry
-	switch inv.Path.Command {
+	switch inv.Path.CommandID() {
 	case provdef.CmdQueryImage:
 		q, _ := spec.DecodeStruct[provdef.QueryImageRequest](fields)
 		p.mu.Lock()
@@ -111,7 +111,7 @@ func (p *otaProviderPeer) answerInvoke(hdr *message.Header, proto message.Protoc
 		path.Command = provdef.CmdNotifyUpdateApplied
 		resp = im.InvokeResponseEntry{Path: path, IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess}}
 	default:
-		p.t.Errorf("provider: command %d", inv.Path.Command)
+		p.t.Errorf("provider: command %d", inv.Path.CommandID())
 		return
 	}
 	enc := tlv.NewEncoder()

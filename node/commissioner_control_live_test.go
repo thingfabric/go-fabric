@@ -291,8 +291,7 @@ func TestLiveCommissionerControl(t *testing.T) {
 	defer sub.Close()
 
 	label := "Test Ecosystem"
-	res, err := ctlA.Invoke(ctx, im.ConcreteCommandPath{Endpoint: epA, Cluster: commctrldef.ClusterID, Command: commctrldef.CmdRequestCommissioningApproval},
-		commctrldef.RequestCommissioningApprovalRequest{RequestId: ccRequestID, VendorId: 0xFFF1, ProductId: 0x8001, Label: &label}, interaction.InvokeOptions{})
+	res, err := ctlA.Invoke(ctx, epA, commctrldef.RequestCommissioningApprovalRequest{RequestId: ccRequestID, VendorId: 0xFFF1, ProductId: 0x8001, Label: &label}, interaction.InvokeOptions{})
 	if err != nil || res.Status != im.StatusSuccess {
 		t.Fatalf("RequestCommissioningApproval: %+v %v", res, err)
 	}
@@ -312,8 +311,7 @@ func TestLiveCommissionerControl(t *testing.T) {
 		t.Fatalf("approver asked %+v", asked)
 	}
 
-	res, err = ctlA.Invoke(ctx, im.ConcreteCommandPath{Endpoint: epA, Cluster: commctrldef.ClusterID, Command: commctrldef.CmdCommissionNode},
-		commctrldef.CommissionNodeRequest{RequestId: ccRequestID, ResponseTimeoutSeconds: 60}, interaction.InvokeOptions{})
+	res, err = ctlA.Invoke(ctx, epA, commctrldef.CommissionNodeRequest{RequestId: ccRequestID, ResponseTimeoutSeconds: 60}, interaction.InvokeOptions{})
 	if err != nil || res.Command != commctrldef.CmdReverseOpenCommissioningWindow || !res.HasFields {
 		t.Fatalf("CommissionNode: %+v %v", res, err)
 	}
@@ -323,11 +321,10 @@ func TestLiveCommissionerControl(t *testing.T) {
 	}
 
 	// The controller opens B's window with A's parameters.
-	if _, err := ctlB.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: admincommdef.ClusterID, Command: admincommdef.CmdOpenCommissioningWindow},
-		admincommdef.OpenCommissioningWindowRequest{
-			CommissioningTimeout: 180, PakePasscodeVerifier: win.PakePasscodeVerifier,
-			Discriminator: win.Discriminator, Iterations: win.Iterations, Salt: win.Salt,
-		}, interaction.InvokeOptions{Timed: true, TimedTimeout: 5 * time.Second}); err != nil {
+	if _, err := ctlB.Invoke(ctx, 0, admincommdef.OpenCommissioningWindowRequest{
+		CommissioningTimeout: 180, PakePasscodeVerifier: win.PakePasscodeVerifier,
+		Discriminator: win.Discriminator, Iterations: win.Iterations, Salt: win.Salt,
+	}, interaction.InvokeOptions{Timed: true, TimedTimeout: 5 * time.Second}); err != nil {
 		t.Fatalf("OpenCommissioningWindow on B: %v", err)
 	}
 
@@ -360,8 +357,7 @@ func TestLiveCommissionerControl(t *testing.T) {
 	// A's request is closed: CommissionNode with it fails, a new request
 	// is taken.
 	waitLive(t, "A taking a new request", func() bool {
-		res, err = ctlA.Invoke(ctx, im.ConcreteCommandPath{Endpoint: epA, Cluster: commctrldef.ClusterID, Command: commctrldef.CmdRequestCommissioningApproval},
-			commctrldef.RequestCommissioningApprovalRequest{RequestId: ccRequestID + 1, VendorId: 0xFFF1, ProductId: 0x8001}, interaction.InvokeOptions{})
+		res, err = ctlA.Invoke(ctx, epA, commctrldef.RequestCommissioningApprovalRequest{RequestId: ccRequestID + 1, VendorId: 0xFFF1, ProductId: 0x8001}, interaction.InvokeOptions{})
 		return err == nil && res.Status == im.StatusSuccess
 	})
 }

@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/controller/commissioner"
@@ -185,7 +186,7 @@ func TestServerNodeParity(t *testing.T) {
 		p := site.CommissionedPair(fabrictest.PairOptions{})
 		ctx := parityCtx(t)
 		idx := fabricIndexOf(t, p)
-		if _, err := fabrictest.Invoke(ctx, p, cmdPath(0, opCredsClusterID, opCredsCmdRemoveFabric), removeFabricFields{idx}); err != nil {
+		if _, err := fabrictest.Invoke(ctx, p, cmdPath(0, opCredsClusterID, opCredsCmdRemoveFabric).Endpoint, spec.CustomRequest{Cluster: cmdPath(0, opCredsClusterID, opCredsCmdRemoveFabric).Cluster, Command: cmdPath(0, opCredsClusterID, opCredsCmdRemoveFabric).Command, Fields: removeFabricFields{idx}}); err != nil {
 			t.Logf("RemoveFabric answered %v (the session goes with the fabric)", err)
 		}
 		if err := site.Eventually(ctx, "the node decommissioned", func() bool {
@@ -264,7 +265,7 @@ func TestServerNodeParity(t *testing.T) {
 		if a, b := eventsOfFabric(n, first, leave), eventsOfFabric(n, second, leave); a != 1 || b != 1 {
 			t.Fatalf("fabric-scoped events %d, %d, want 1 each", a, b)
 		}
-		if _, err := fabrictest.Invoke(ctx, p, cmdPath(0, opCredsClusterID, opCredsCmdRemoveFabric), removeFabricFields{first}); err != nil {
+		if _, err := fabrictest.Invoke(ctx, p, cmdPath(0, opCredsClusterID, opCredsCmdRemoveFabric).Endpoint, spec.CustomRequest{Cluster: cmdPath(0, opCredsClusterID, opCredsCmdRemoveFabric).Cluster, Command: cmdPath(0, opCredsClusterID, opCredsCmdRemoveFabric).Command, Fields: removeFabricFields{first}}); err != nil {
 			t.Logf("RemoveFabric answered %v", err)
 		}
 		if err := site.Eventually(ctx, "the first fabric removed", func() bool {
@@ -291,11 +292,11 @@ func TestServerNodeParity(t *testing.T) {
 			ctx := parityCtx(t)
 			// The second fabric's session arms the fail-safe
 			// (FAILSAFE_LENGTH_S, node-helpers.ts:104).
-			if _, err := fabrictest.Invoke(ctx, p2, cmdPath(0, gencommClusterID, 0x00), armFailSafeFields{60, 1}); err != nil {
+			if _, err := fabrictest.Invoke(ctx, p2, cmdPath(0, gencommClusterID, 0x00).Endpoint, spec.CustomRequest{Cluster: cmdPath(0, gencommClusterID, 0x00).Cluster, Command: cmdPath(0, gencommClusterID, 0x00).Command, Fields: armFailSafeFields{60, 1}}); err != nil {
 				t.Fatal(err)
 			}
 			first := fabricIndexOf(t, p)
-			if _, err := fabrictest.Invoke(ctx, p, cmdPath(0, opCredsClusterID, opCredsCmdRemoveFabric), removeFabricFields{first}); err != nil {
+			if _, err := fabrictest.Invoke(ctx, p, cmdPath(0, opCredsClusterID, opCredsCmdRemoveFabric).Endpoint, spec.CustomRequest{Cluster: cmdPath(0, opCredsClusterID, opCredsCmdRemoveFabric).Cluster, Command: cmdPath(0, opCredsClusterID, opCredsCmdRemoveFabric).Command, Fields: removeFabricFields{first}}); err != nil {
 				t.Logf("RemoveFabric answered %v", err)
 			}
 			if err := site.Eventually(ctx, "the first fabric removed", func() bool {

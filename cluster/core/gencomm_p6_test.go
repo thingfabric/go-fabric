@@ -28,7 +28,7 @@ func TestDisarmOfAnUnarmedFailSafeKeepsTheDataVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r, ok := resp.(core.ArmFailSafeResponse); !ok || r.ErrorCode != gencommdef.CommissioningErrorOk {
+	if r, ok := resp.(gencommdef.ArmFailSafeResponse); !ok || r.ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ArmFailSafe(0) not armed = %#v, want OK", resp)
 	}
 	if v := gc.MatterDataVersion(); v != v0 {

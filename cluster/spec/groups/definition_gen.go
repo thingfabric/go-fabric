@@ -174,6 +174,11 @@ func (v *AddGroupRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (AddGroupRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAddGroup
+}
+
 // AddGroupResponse is the AddGroupResponse command payload.
 type AddGroupResponse struct {
 	Status  Status           // 0: status, M, desc
@@ -218,6 +223,11 @@ func (v *ViewGroupRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "ViewGroup",
 		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUintIn[datatype.GroupID](16, 1, 65535)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (ViewGroupRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdViewGroup
 }
 
 // ViewGroupResponse is the ViewGroupResponse command payload.
@@ -285,6 +295,11 @@ func (v GetGroupMembershipRequest) Clone() GetGroupMembershipRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (GetGroupMembershipRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdGetGroupMembership
+}
+
 // GetGroupMembershipResponse is the GetGroupMembershipResponse command payload.
 type GetGroupMembershipResponse struct {
 	Capacity  spec.Nullable[uint8] // 0: uint8, M, X
@@ -347,6 +362,11 @@ func (v *RemoveGroupRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (RemoveGroupRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRemoveGroup
+}
+
 // RemoveGroupResponse is the RemoveGroupResponse command payload.
 type RemoveGroupResponse struct {
 	Status  Status           // 0: status, M, desc
@@ -388,6 +408,11 @@ func (v *RemoveAllGroupsRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveAllGroups")
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (RemoveAllGroupsRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRemoveAllGroups
+}
+
 // AddGroupIfIdentifyingRequest is the AddGroupIfIdentifying command payload.
 type AddGroupIfIdentifyingRequest struct {
 	GroupId   datatype.GroupID // 0: group-id, M, min 1
@@ -410,6 +435,11 @@ func (v *AddGroupIfIdentifyingRequest) DecodeTLV(n spec.Node) error {
 		// GroupName: the constraint "max 16" is the server's to judge (matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at db021da0).
 		spec.Bind(1, "GroupName", true, &v.GroupName, spec.DecodeString),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (AddGroupIfIdentifyingRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAddGroupIfIdentifying
 }
 
 func decodeAddGroupRequest(n spec.Node) (any, error) { return spec.DecodeStruct[AddGroupRequest](n) }

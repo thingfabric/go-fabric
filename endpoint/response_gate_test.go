@@ -7,13 +7,11 @@ import (
 	"context"
 	"testing"
 
-	"thingfabric.dev/go-fabric/contract"
-
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -52,20 +50,20 @@ func TestResponseCheckReachesEveryServer(t *testing.T) {
 		{"Groups AddGroup, no response", groupsdef.ClusterID, groupsdef.CmdAddGroup, nil, im.StatusFailure},
 		{"Groups AddGroup, a nil generated response", groupsdef.ClusterID, groupsdef.CmdAddGroup, (*groupsdef.AddGroupResponse)(nil), im.StatusFailure},
 		{"Groups AddGroup, the generated response", groupsdef.ClusterID, groupsdef.CmdAddGroup, groupsdef.AddGroupResponse{GroupId: 1}, im.StatusSuccess},
-		{"GeneralCommissioning ArmFailSafe, the hand response (not judged)", gencommdef.ClusterID, gencommdef.CmdArmFailSafe, mattercore.ArmFailSafeResponse{}, im.StatusSuccess},
+		{"GeneralCommissioning ArmFailSafe, the hand response (not judged)", gencommdef.ClusterID, gencommdef.CmdArmFailSafe, gencommdef.ArmFailSafeResponse{}, im.StatusSuccess},
 		{"Groups AddGroup, NoResponse", groupsdef.ClusterID, groupsdef.CmdAddGroup, im.NoResponse{}, im.StatusSuccess},
 		{"GeneralCommissioning CommissioningComplete, no response", gencommdef.ClusterID, gencommdef.CmdCommissioningComplete, nil, im.StatusFailure},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			srv := answeringServer{handFormServer{uint32(c.cluster)}, c.resp}
 			d := gateDispatcher(t, datatype.PrivilegeAdminister, srv)
-			path := im.ConcreteCommandPath{Endpoint: 2, HasEndpoint: true, Cluster: c.cluster, Command: c.cmd}
+			path := im.ConcreteCommandPath{Endpoint: 2, Cluster: c.cluster, Command: c.cmd}
 			// A request the gate passes on to the server.
 			req := opcredsdef.CertificateChainRequestRequest{CertificateType: 1}
 			if res := d.Invoke(caseCtx(false), contract.SubjectOf(caseCtx(false)), path, req); res.Status != c.status {
 				t.Errorf("Invoke: %v, want %v", res.Status, c.status)
 			}
-			if res := d.InvokeAuthorized(caseCtx(false), contract.SubjectOf(caseCtx(false)), im.ConcreteCommandPath{Cluster: c.cluster, Command: c.cmd}, req, nil); len(res) != 1 || res[0].Status != c.status {
+			if res := d.InvokeAuthorized(caseCtx(false), contract.SubjectOf(caseCtx(false)), im.WildcardCommandPath{Cluster: c.cluster, Command: c.cmd}, req, nil); len(res) != 1 || res[0].Status != c.status {
 				t.Errorf("InvokeAuthorized (wildcard, group): %+v, want one %v", res, c.status)
 			}
 			if err := responseHeld(context.Background(), srv, c.cmd, nil, c.resp, nil); specserver.StatusOf(err) != c.status {

@@ -54,7 +54,7 @@ func tsuggestConfig(clk *suggestClock, edit ...func(*thermo.ThermostatConfig)) t
 		{PresetHandle: spec.ValueOf(handleB), PresetScenario: tdef.PresetScenarioUserDefined, HeatingSetpoint: &warm, CoolingSetpoint: &cool, BuiltIn: spec.ValueOf(false)},
 		{PresetHandle: spec.ValueOf(handleC), PresetScenario: tdef.PresetScenarioUnoccupied, HeatingSetpoint: &heat, CoolingSetpoint: &cool, BuiltIn: spec.ValueOf(true)},
 	}
-	off := uint8(tdef.TemperatureSetpointHoldSetpointHoldOff)
+	off := tdef.TemperatureSetpointHoldSetpointHoldOff
 	cfg.TemperatureSetpointHold = &off
 	cfg.Clock = clk
 	for _, e := range edit {

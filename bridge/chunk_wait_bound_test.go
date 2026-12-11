@@ -328,8 +328,8 @@ func TestChunkWaitsBoundTheBatchInvoke(t *testing.T) {
 			defer b.routing.chunkWaits.mu.Unlock()
 			return b.routing.chunkWaits.n[paseTestSessionID]
 		}
-		on := im.ConcreteCommandPath{Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}
-		off := im.ConcreteCommandPath{Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x00, HasEndpoint: true, HasCluster: true, HasCommand: true}
+		on := im.ConcreteCommandPath{Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x01}
+		off := im.ConcreteCommandPath{Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x00}
 		invoke := func(exchange datatype.ExchangeID, payload []byte) uint8 {
 			t.Helper()
 			proto := headerBytes(message.ProtocolHeader{

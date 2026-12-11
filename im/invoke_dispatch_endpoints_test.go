@@ -54,7 +54,7 @@ func (*gateDispatcher) MinInvokePrivilege(_ datatype.EndpointNumber, cluster dat
 	return 3
 }
 
-func (d *gateDispatcher) targets(p ConcreteCommandPath, authorize CommandAuthorizer) []datatype.EndpointNumber {
+func (d *gateDispatcher) targets(p WildcardCommandPath, authorize CommandAuthorizer) []datatype.EndpointNumber {
 	var out []datatype.EndpointNumber
 	for _, ep := range []datatype.EndpointNumber{1, 2} {
 		if p.Cluster == 0x0006 && authorize(ep, p.Cluster, p.Command).IsSuccess() {
@@ -64,16 +64,15 @@ func (d *gateDispatcher) targets(p ConcreteCommandPath, authorize CommandAuthori
 	return out
 }
 
-func (d *gateDispatcher) CommandTargets(p ConcreteCommandPath, authorize CommandAuthorizer) []datatype.EndpointNumber {
+func (d *gateDispatcher) CommandTargets(p WildcardCommandPath, authorize CommandAuthorizer) []datatype.EndpointNumber {
 	return d.targets(p, authorize)
 }
 
-func (d *gateDispatcher) InvokeAuthorized(ctx context.Context, subject contract.Subject, p ConcreteCommandPath, fields any, authorize CommandAuthorizer) []InvokeResult {
+func (d *gateDispatcher) InvokeAuthorized(ctx context.Context, subject contract.Subject, p WildcardCommandPath, fields any, authorize CommandAuthorizer) []InvokeResult {
 	targets := d.targets(p, authorize)
 	out := make([]InvokeResult, 0, len(targets))
 	for _, ep := range targets {
-		at := p
-		at.Endpoint, at.HasEndpoint = ep, true
+		at := p.At(ep)
 		out = append(out, d.Invoke(ctx, subject, at, fields))
 	}
 	return out
@@ -96,7 +95,10 @@ func TestDispatchEndpoints(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x55})
 	d := &gateDispatcher{}
 	cmd := func(ep datatype.EndpointNumber, has bool, cluster datatype.ClusterID, command datatype.CommandID) CommandInvocation {
-		return CommandInvocation{Path: ConcreteCommandPath{Endpoint: ep, Cluster: cluster, Command: command, HasEndpoint: has, HasCluster: true, HasCommand: true}}
+		if !has {
+			return CommandInvocation{Path: WildcardCommandPath{Cluster: cluster, Command: command}}
+		}
+		return CommandInvocation{Path: ConcreteCommandPath{Endpoint: ep, Cluster: cluster, Command: command}}
 	}
 	got := DispatchEndpoints(ctx, d, contract.SubjectOf(ctx), InvokeRequest{Invokes: []CommandInvocation{
 		cmd(1, true, 0x0006, 1),  // dispatched

@@ -224,6 +224,11 @@ func (v StepRequest) Clone() StepRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (StepRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdStep
+}
+
 func decodeStepRequest(n spec.Node) (any, error) { return spec.DecodeStruct[StepRequest](n) }
 
 // Definition is the FanControl cluster definition.

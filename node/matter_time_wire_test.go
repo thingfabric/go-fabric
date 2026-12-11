@@ -99,8 +99,7 @@ func TestOneMatterTimePerNode(t *testing.T) {
 	valveEP, _ := waterValve.EndpointNumber()
 
 	suggest := func() (im.StatusCode, error) {
-		res, err := fabrictest.Invoke(ctx, pair, im.ConcreteCommandPath{Endpoint: tstatEP, Cluster: thermostatdef.ClusterID, Command: thermostatdef.CmdAddThermostatSuggestion},
-			thermostatdef.AddThermostatSuggestionRequest{PresetHandle: handle, EffectiveTime: spec.Nullable[uint32]{Null: true}, ExpirationInMinutes: 30})
+		res, err := fabrictest.Invoke(ctx, pair, tstatEP, thermostatdef.AddThermostatSuggestionRequest{PresetHandle: handle, EffectiveTime: spec.Nullable[uint32]{Null: true}, ExpirationInMinutes: 30})
 		return res.Status, err
 	}
 	autoClose := func() tlv.Element {
@@ -113,8 +112,7 @@ func TestOneMatterTimePerNode(t *testing.T) {
 	}
 	autoCloseAfterOpen := func() tlv.Element {
 		t.Helper()
-		res, err := fabrictest.Invoke(ctx, pair, im.ConcreteCommandPath{Endpoint: valveEP, Cluster: valvedef.ClusterID, Command: valvedef.CmdOpen},
-			valvedef.OpenRequest{OpenDuration: &spec.Nullable[uint32]{Value: 600}})
+		res, err := fabrictest.Invoke(ctx, pair, valveEP, valvedef.OpenRequest{OpenDuration: &spec.Nullable[uint32]{Value: 600}})
 		if err != nil || res.Status != im.StatusSuccess {
 			t.Fatalf("Open: %+v %v", res, err)
 		}
@@ -122,8 +120,7 @@ func TestOneMatterTimePerNode(t *testing.T) {
 	}
 	setUTC := func(at time.Time) {
 		t.Helper()
-		res, err := fabrictest.Invoke(ctx, pair, im.ConcreteCommandPath{Endpoint: 0, Cluster: tsdef.ClusterID, Command: tsdef.CmdSetUtcTime},
-			tsdef.SetUtcTimeRequest{UtcTime: uint64(at.UnixMicro() - 946684800_000_000), Granularity: tsdef.GranularityMillisecondsGranularity}) //nolint:gosec // after the epoch
+		res, err := fabrictest.Invoke(ctx, pair, 0, tsdef.SetUtcTimeRequest{UtcTime: uint64(at.UnixMicro() - 946684800_000_000), Granularity: tsdef.GranularityMillisecondsGranularity}) //nolint:gosec // after the epoch
 		if err != nil || res.Status != im.StatusSuccess {
 			t.Fatalf("SetUTCTime: %+v %v", res, err)
 		}

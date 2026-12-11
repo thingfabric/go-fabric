@@ -45,7 +45,7 @@ func MarshalInvokeRequestTLVWith(enc *tlv.Encoder, req InvokeRequest, fieldsWrit
 	enc.StartArray(tlv.ContextTag(tagInvokeReqInvokeRequests))
 	for _, inv := range req.Invokes {
 		enc.StartStruct(tlv.AnonymousTag())
-		inv.Path.MarshalTLV(enc, tlv.ContextTag(tagCmdDataPath))
+		marshalCommandPath(enc, tlv.ContextTag(tagCmdDataPath), inv.Path)
 		fieldsWriter(enc, tlv.ContextTag(tagCmdDataFields), inv.Fields)
 		if inv.HasCommandRef {
 			enc.PutUint(tlv.ContextTag(tagCmdDataRef), uint64(inv.CommandRef))
@@ -219,7 +219,7 @@ func readInvokeResponseIB(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (e
 					ErrInvalidInvokeRequest, inv.Path, inv.fieldsReject)
 			}
 			discard = inv.absentFieldsRejected
-			ent.Path, ent.Response, ent.HasResponse = inv.Path, inv.Fields, inv.Fields != nil
+			ent.Path, ent.Response, ent.HasResponse = responsePath(inv.Path), inv.Fields, inv.Fields != nil
 			ent.CommandRef, ent.HasCommandRef = inv.CommandRef, inv.HasCommandRef
 			members++
 		case tagInvokeRespCommandStatus:
@@ -269,7 +269,7 @@ func readCommandStatusIB(dec *tlv.Decoder, ent *InvokeResponseEntry) error {
 			if err != nil {
 				return err
 			}
-			ent.Path, sawPath = p, true
+			ent.Path, sawPath = responsePath(p), true
 		case tagCmdStatusStatus:
 			if !el.IsContainer || el.Type != tlv.TypeStructure {
 				return fmt.Errorf("%w: StatusIB not struct", ErrInvalidStatusIB)
@@ -340,4 +340,25 @@ func readStatusIBFields(dec *tlv.Decoder, st *StatusIB) error {
 			}
 		}
 	}
+}
+
+// responsePath is the path of a response entry. An entry whose path names
+// no endpoint is accepted and read on endpoint 0: matter.js decodes the
+// response with the endpoint optional
+// (packages/types/src/protocol/types/TlvCommandPath.ts:16,
+// packages/protocol/src/interaction/InteractionMessenger.ts:1286 at
+// db91886c) and copies the path into its result unchecked
+// (packages/protocol/src/action/client/ClientInteraction.ts:595-599,
+// :624-628), the answer matched to its command by position or CommandRef
+// (:556-557, :609-610), never by this path. connectedhomeip refuses the
+// whole response (src/app/CommandSender.cpp:428, :441, :472 at 6170af84).
+// Endpoint 0 stands where matter.js's result holds no endpoint.
+func responsePath(p CommandPath) ConcreteCommandPath {
+	switch p := p.(type) {
+	case ConcreteCommandPath:
+		return p
+	case WildcardCommandPath:
+		return p.At(0)
+	}
+	return ConcreteCommandPath{}
 }

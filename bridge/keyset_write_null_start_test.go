@@ -46,7 +46,7 @@ func TestKeySetWriteKeepsANullStartTimeApartFromZero(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		f, err := commandFieldsReader(im.ConcreteCommandPath{Cluster: gkmdef.ClusterID, Command: gkmdef.CmdKeySetWrite, HasCluster: true, HasCommand: true}, dec, open)
+		f, err := commandFieldsReader(im.WildcardCommandPath{Cluster: gkmdef.ClusterID, Command: gkmdef.CmdKeySetWrite}, dec, open)
 		if err != nil {
 			t.Fatalf("null start %v: %v", nullStart, err)
 		}

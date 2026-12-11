@@ -132,8 +132,8 @@ func (r *persistRig) manager(t *testing.T) *Manager {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m.node = r.nodeOf
-	m.announce = func(context.Context, exchange.PeerAddress, datatype.EndpointNumber) error { return nil }
+	m.seams().node = r.nodeOf
+	m.seams().announce = func(context.Context, exchange.PeerAddress, datatype.EndpointNumber) error { return nil }
 	r.store.mu.Lock()
 	r.store.m = m
 	r.store.mu.Unlock()

@@ -64,7 +64,7 @@
   },
   {
     "file": "binding/manager.go",
-    "line": 80,
+    "line": 79,
     "citation": "BindingManager.ts:333",
     "resolved": "packages/node/src/behaviors/binding/BindingManager.ts",
     "identifier": "forAddress",
@@ -73,7 +73,7 @@
   },
   {
     "file": "binding/manager.go",
-    "line": 511,
+    "line": 512,
     "citation": "BindingManager.ts:147-157",
     "resolved": "packages/node/src/behaviors/binding/BindingManager.ts",
     "identifier": "sourceEndpoint",
@@ -82,7 +82,7 @@
   },
   {
     "file": "binding/manager.go",
-    "line": 590,
+    "line": 591,
     "citation": "BindingManager.ts:513-520",
     "resolved": "packages/node/src/behaviors/binding/BindingManager.ts",
     "identifier": "#scheduleGroupRecheck",
@@ -187,7 +187,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 3280,
+    "line": 3304,
     "citation": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:243",
     "resolved": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts",
     "at": "db91886c",
@@ -207,7 +207,7 @@
   },
   {
     "file": "bridge/commissioning_window.go",
-    "line": 1244,
+    "line": 1246,
     "citation": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts:524",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "randomBytes",
@@ -331,7 +331,7 @@
   },
   {
     "file": "bridge/subscribe.go",
-    "line": 72,
+    "line": 70,
     "citation": "MRP.ts:100-108",
     "resolved": "packages/protocol/src/protocol/MRP.ts",
     "at": "db021da0",
@@ -341,7 +341,7 @@
   },
   {
     "file": "bridge/subscribe.go",
-    "line": 2372,
+    "line": 2370,
     "citation": "packages/node/src/behavior/state/managed/Datasource.ts:776-796",
     "resolved": "packages/node/src/behavior/state/managed/Datasource.ts",
     "identifier": "onChange",
@@ -724,7 +724,7 @@
   },
   {
     "file": "client/interaction/client_interaction_invoke_parity_matterjs_test.go",
-    "line": 334,
+    "line": 335,
     "citation": "ClientInteractionInvokeTest.ts:812-818",
     "resolved": "packages/protocol/test/action/client/ClientInteractionInvokeTest.ts",
     "identifier": "InteractionModelRevision",
@@ -787,7 +787,7 @@
   },
   {
     "file": "client/interaction/invoke.go",
-    "line": 149,
+    "line": 153,
     "citation": "InteractionMessenger.ts:1227-1250",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "StatusResponse",
@@ -796,7 +796,7 @@
   },
   {
     "file": "client/interaction/invoke.go",
-    "line": 384,
+    "line": 392,
     "citation": "InteractionMessenger.ts:1440-1452",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "sendTimedRequest",
@@ -805,7 +805,7 @@
   },
   {
     "file": "client/interaction/invoke_batcher_parity_matterjs_test.go",
-    "line": 396,
+    "line": 397,
     "citation": "ClientInteraction.ts:186",
     "resolved": "packages/protocol/src/action/client/ClientInteraction.ts",
     "identifier": "isBatchable",
@@ -814,7 +814,7 @@
   },
   {
     "file": "client/interaction/invoke_request_parity_matterjs_test.go",
-    "line": 172,
+    "line": 171,
     "citation": "InvokeTest.ts:142",
     "resolved": "packages/protocol/test/action/request/InvokeTest.ts",
     "identifier": "suppressResponse",
@@ -823,7 +823,7 @@
   },
   {
     "file": "client/interaction/invoke_request_parity_matterjs_test.go",
-    "line": 183,
+    "line": 182,
     "citation": "InvokeTest.ts:146",
     "resolved": "packages/protocol/test/action/request/InvokeTest.ts",
     "identifier": "suppressResponse",
@@ -832,7 +832,7 @@
   },
   {
     "file": "client/interaction/invoke_request_parity_matterjs_test.go",
-    "line": 191,
+    "line": 190,
     "citation": "InvokeTest.ts:150-152",
     "resolved": "packages/protocol/test/action/request/InvokeTest.ts",
     "identifier": "timedRequest",
@@ -841,7 +841,7 @@
   },
   {
     "file": "client/interaction/invoke_request_parity_matterjs_test.go",
-    "line": 199,
+    "line": 198,
     "citation": "InvokeTest.ts:157",
     "resolved": "packages/protocol/test/action/request/InvokeTest.ts",
     "identifier": "timedRequest",
@@ -1159,17 +1159,8 @@
     "occurrences": 1
   },
   {
-    "file": "cluster/core/access_control.go",
-    "line": 237,
-    "citation": "packages/model/src/standard/elements/access-control.element.ts:35-39",
-    "resolved": "packages/model/src/standard/elements/access-control.element.ts",
-    "identifier": "ChangeTypeEnum",
-    "nearest": 82,
-    "occurrences": 3
-  },
-  {
     "file": "cluster/core/administrator_commissioning_test.go",
-    "line": 351,
+    "line": 353,
     "citation": "AdministratorCommissioningServer.ts:176-180",
     "resolved": "packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts",
     "identifier": "adminFabricIndex",
@@ -1178,7 +1169,7 @@
   },
   {
     "file": "cluster/core/administrator_commissioning_test.go",
-    "line": 381,
+    "line": 383,
     "citation": "AdministratorCommissioningServer.ts:176-180",
     "resolved": "packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts",
     "identifier": "rootVendorId",
@@ -1289,7 +1280,7 @@
   },
   {
     "file": "cluster/core/operational_credentials.go",
-    "line": 371,
+    "line": 372,
     "citation": "Fabric.ts:548",
     "resolved": "packages/protocol/src/fabric/Fabric.ts",
     "identifier": "UpdateNOC",
@@ -1298,7 +1289,7 @@
   },
   {
     "file": "cluster/core/operational_credentials_nocvalidation_test.go",
-    "line": 158,
+    "line": 161,
     "citation": "Fabric.ts:614-616",
     "resolved": "packages/protocol/src/fabric/Fabric.ts",
     "at": "db021da0",
@@ -1741,7 +1732,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1254,
+    "line": 1257,
     "citation": "ThermostatServer.ts:1104",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "b25ed960",
@@ -1751,7 +1742,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1538,
+    "line": 1541,
     "citation": "thermostat-cluster.element.ts:510-514",
     "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
     "identifier": "SetpointRaiseLowerModeEnum",
@@ -1760,7 +1751,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1684,
+    "line": 1687,
     "citation": "ThermostatServer.ts:219-220",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "db021da0",
@@ -2242,7 +2233,7 @@
   },
   {
     "file": "controller/client/window.go",
-    "line": 158,
+    "line": 157,
     "citation": "CommissioningClient.ts:486-497",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "openBasicCommissioningWindow",
@@ -2279,7 +2270,7 @@
   },
   {
     "file": "controller/commissioner/commissioner.go",
-    "line": 469,
+    "line": 468,
     "citation": "NodeSession.ts:349-352",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "initiateForceClose",
@@ -2551,7 +2542,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 712,
+    "line": 778,
     "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:243-251",
     "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
     "at": "db021da0",
@@ -2561,7 +2552,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 1272,
+    "line": 1323,
     "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:425-459",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "db021da0",
@@ -2862,7 +2853,7 @@
   },
   {
     "file": "im/write.go",
-    "line": 573,
+    "line": 640,
     "citation": "AttributeWriteResponse.ts:355-358",
     "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
     "identifier": "isHeldByOtherWrite",
@@ -2952,7 +2943,7 @@
   },
   {
     "file": "node/commissioning.go",
-    "line": 699,
+    "line": 700,
     "citation": "packages/protocol/src/protocol/DeviceCommissioner.ts:236-256",
     "resolved": "packages/protocol/src/protocol/DeviceCommissioner.ts",
     "identifier": "commissioningConfig",
@@ -2961,7 +2952,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 49,
+    "line": 51,
     "citation": "packages/node/src/node/ServerNode.ts:107-127",
     "resolved": "packages/node/src/node/ServerNode.ts",
     "identifier": "commissioning",
@@ -2970,7 +2961,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 53,
+    "line": 55,
     "citation": "NetworkServer.ts:202-223",
     "resolved": "packages/node/src/behavior/system/network/NetworkServer.ts",
     "at": "db91886c",
@@ -2980,7 +2971,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 115,
+    "line": 117,
     "citation": "OtaSoftwareUpdateRequestorServer.ts:255-280",
     "resolved": "packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts",
     "at": "db91886c",
@@ -2990,7 +2981,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 313,
+    "line": 315,
     "citation": "NetworkServer.ts:202-223",
     "resolved": "packages/node/src/behavior/system/network/NetworkServer.ts",
     "at": "db91886c",
@@ -3010,7 +3001,7 @@
   },
   {
     "file": "node/node_test.go",
-    "line": 824,
+    "line": 826,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "db021da0",
@@ -3029,7 +3020,7 @@
   },
   {
     "file": "node/ota_parity_matterjs_test.go",
-    "line": 646,
+    "line": 645,
     "citation": "OtaTest.ts:583-598",
     "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
     "identifier": "BusyOtaProviderServer",
@@ -3047,7 +3038,7 @@
   },
   {
     "file": "node/root.go",
-    "line": 746,
+    "line": 748,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "db021da0",

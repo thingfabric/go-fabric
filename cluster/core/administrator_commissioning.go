@@ -92,19 +92,6 @@ func mustAdmCommInstance(features uint32) *specserver.Elements {
 	return inst
 }
 
-// CommissioningWindowStatus mirrors the Matter §11.19.6.1 enum.
-type CommissioningWindowStatus uint8
-
-// CommissioningWindowStatus values.
-const (
-	// WindowStatusClosed — no commissioning window open.
-	WindowStatusClosed CommissioningWindowStatus = 0
-	// WindowStatusEnhanced — enhanced (verifier-driven) window open.
-	WindowStatusEnhanced CommissioningWindowStatus = 1
-	// WindowStatusBasic — basic-commissioning-method window open.
-	WindowStatusBasic CommissioningWindowStatus = 2
-)
-
 // WindowController is the bridge-side surface
 // AdministratorCommissioning routes its commands through. The host
 // wires this to the bridge's commissioning window
@@ -139,7 +126,7 @@ type AnyWindowReporter interface {
 // while no window is open or the window was opened by a non-fabric
 // (commissioning-mode) caller.
 type WindowStatusSnapshot struct {
-	Status            CommissioningWindowStatus
+	Status            admdef.CommissioningWindowStatusEnum
 	AdminFabricIndex  datatype.FabricIndex
 	AdminFabricIsNull bool
 	AdminVendorID     datatype.VendorID
@@ -362,7 +349,7 @@ func (a *AdministratorCommissioning) MatterRead(ctx context.Context, attrID data
 		snap = c.CurrentWindow()
 	} else {
 		snap = WindowStatusSnapshot{
-			Status:            WindowStatusClosed,
+			Status:            admdef.CommissioningWindowStatusWindowNotOpen,
 			AdminFabricIsNull: true,
 			AdminVendorIsNull: true,
 		}
@@ -420,7 +407,7 @@ func assertNoCommissioningInProgress(c WindowController, failSafeCheck func() bo
 	if c == nil {
 		return errAdmCommBusy
 	}
-	if c.CurrentWindow().Status != WindowStatusClosed {
+	if c.CurrentWindow().Status != admdef.CommissioningWindowStatusWindowNotOpen {
 		return errAdmCommBusy
 	}
 	return nil
@@ -522,7 +509,7 @@ func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID dat
 		// 9397828d): a controller that reports it through
 		// [AnyWindowReporter] has it closed here, not answered
 		// WindowNotOpen.
-		wasOpen := c.CurrentWindow().Status != WindowStatusClosed
+		wasOpen := c.CurrentWindow().Status != admdef.CommissioningWindowStatusWindowNotOpen
 		if r, ok := c.(AnyWindowReporter); ok {
 			wasOpen = r.IsOpen()
 		}

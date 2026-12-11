@@ -35,12 +35,25 @@ type keptServer struct {
 // materialiser of slot just built from src — by the instance the endpoint
 // keeps for that slot and cluster when it was built from the same source,
 // and keeps the new one otherwise. A kept server of the slot whose cluster
-// the materialiser no longer builds is dropped. Safe for concurrent use:
+// the materialiser no longer builds is dropped. A kept server that is
+// replaced or dropped is retired: the bridge takes it and closes it
+// ([Endpoint.TakeRetiredServers]), so a server that follows its source
+// stops following it.
+//
+// The endpoint of the newest assembly decides: an endpoint of an older
+// one that shares the state — the superseded topology, still serving a
+// read during a reassembly — is handed the kept instance when its source
+// is the kept one's, and otherwise the instance it just built, unkept; it
+// never replaces what the newer endpoint keeps. Safe for concurrent use:
 // two dispatches that materialise at once hand out the same instance.
 func (e *Endpoint) keepStateful(slot keptSlot, src any, built []contract.ClusterServer) []contract.ClusterServer {
 	st := e.endpointState()
 	st.instMu.Lock()
 	defer st.instMu.Unlock()
+	superseded := e.gen < st.keptGen
+	if !superseded {
+		st.keptGen = e.gen
+	}
 	seen := map[datatype.ClusterID]struct{}{}
 	for i, s := range built {
 		if s == nil || !s.MatterDescribe().KeepInstance {
@@ -48,21 +61,50 @@ func (e *Endpoint) keepStateful(slot keptSlot, src any, built []contract.Cluster
 		}
 		key := keptKey{slot: slot, cluster: s.MatterDescribe().ID}
 		seen[key.cluster] = struct{}{}
-		if k, ok := st.kept[key]; ok && sameSource(k.src, src) {
+		k, ok := st.kept[key]
+		if ok && sameSource(k.src, src) {
 			built[i] = k.srv
 			continue
+		}
+		if superseded {
+			continue
+		}
+		if ok {
+			st.retired = append(st.retired, k.srv)
 		}
 		if st.kept == nil {
 			st.kept = map[keptKey]keptServer{}
 		}
 		st.kept[key] = keptServer{src: src, srv: s}
 	}
-	for key := range st.kept {
+	if superseded {
+		return built
+	}
+	for key, k := range st.kept {
 		if _, ok := seen[key.cluster]; key.slot == slot && !ok {
+			st.retired = append(st.retired, k.srv)
 			delete(st.kept, key)
 		}
 	}
 	return built
+}
+
+// TakeRetiredServers returns, and forgets, the servers the endpoint kept
+// and no longer hands out: a kept instance a new source under the same key
+// replaced, or one whose cluster the materialiser no longer builds
+// ([contract.ClusterDescription].KeepInstance). The bridge closes each
+// ([contract.Lifecycle]) when it brings its servers in line with the
+// topology it serves, as it closes a server a reassembly dropped.
+func (e *Endpoint) TakeRetiredServers() []contract.ClusterServer {
+	if e == nil {
+		return nil
+	}
+	st := e.endpointState()
+	st.instMu.Lock()
+	defer st.instMu.Unlock()
+	out := st.retired
+	st.retired = nil
+	return out
 }
 
 // sameSource reports whether a and b are the same materialisation source.

@@ -219,7 +219,10 @@ import (
 // to the pin, closes its drift row — not a chip line, which citecheck
 // does not count: 387 (measured by make cite-report on the charge-3
 // integration).
-const citecheckDriftRatchet = 387
+// Review wave C, charge 4 (#28 rest): the ChangeType constants of
+// cluster/core/access_control.go leave with their matter.js model
+// citation, which closes its drift row: 386.
+const citecheckDriftRatchet = 386
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
@@ -361,7 +364,7 @@ const citecheckDriftRatchet = 387
 // citation read lifted endpoint/allocate.go and
 // controller/client/interact.go to the pin (measured by make cite-report
 // on the charge-2 integration).
-const citecheckOffPinRatchet = 3096
+const citecheckOffPinRatchet = 3091
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

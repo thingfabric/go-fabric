@@ -56,7 +56,7 @@ func encodeArmFailSafe(t *testing.T, expirySeconds uint16) []byte {
 	enc.PutBool(tlv.ContextTag(1), false) // TimedRequest
 	enc.StartArray(tlv.ContextTag(2))
 	enc.StartStruct(tlv.AnonymousTag())
-	im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0030, Command: 0x00, HasEndpoint: true, HasCluster: true, HasCommand: true}.MarshalTLV(enc, tlv.ContextTag(0))
+	im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0030, Command: 0x00}.MarshalTLV(enc, tlv.ContextTag(0))
 	enc.StartStruct(tlv.ContextTag(1))
 	enc.PutUint16(tlv.ContextTag(0), expirySeconds)
 	enc.PutUint(tlv.ContextTag(1), 1)

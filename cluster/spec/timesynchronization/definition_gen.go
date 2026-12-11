@@ -355,6 +355,11 @@ func (v SetUtcTimeRequest) Clone() SetUtcTimeRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SetUtcTimeRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetUtcTime
+}
+
 // SetTrustedTimeSourceRequest is the SetTrustedTimeSource command payload.
 type SetTrustedTimeSourceRequest struct {
 	TrustedTimeSource spec.Nullable[FabricScopedTrustedTimeSourceStruct] // 0: FabricScopedTrustedTimeSourceStruct, M, X
@@ -372,6 +377,11 @@ func (v *SetTrustedTimeSourceRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "SetTrustedTimeSource",
 		spec.Bind(0, "TrustedTimeSource", true, &v.TrustedTimeSource, spec.DecodeNullable(spec.DecodeStruct[FabricScopedTrustedTimeSourceStruct])),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (SetTrustedTimeSourceRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetTrustedTimeSource
 }
 
 // SetTimeZoneRequest is the SetTimeZone command payload.
@@ -409,6 +419,11 @@ func (v SetTimeZoneRequest) Clone() SetTimeZoneRequest {
 		return out
 	}(v.TimeZone)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (SetTimeZoneRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetTimeZone
 }
 
 // SetTimeZoneResponse is the SetTimeZoneResponse command payload.
@@ -470,6 +485,11 @@ func (v SetDstOffsetRequest) Clone() SetDstOffsetRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SetDstOffsetRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetDstOffset
+}
+
 // SetDefaultNtpRequest is the SetDefaultNtp command payload.
 type SetDefaultNtpRequest struct {
 	DefaultNtp spec.Nullable[string] // 0: string, M, max 128, X
@@ -487,6 +507,11 @@ func (v *SetDefaultNtpRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "SetDefaultNtp",
 		spec.Bind(0, "DefaultNtp", true, &v.DefaultNtp, spec.DecodeNullable(spec.DecodeStringIn(0, 128))),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (SetDefaultNtpRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetDefaultNtp
 }
 
 // DstTableEmptyEvent is the DstTableEmpty event payload.

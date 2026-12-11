@@ -75,8 +75,7 @@ func invokeAddGroup(t *testing.T, groupID datatype.GroupID, groupName string) (s
 		t.Fatal("no light endpoint")
 	}
 	res, err := fabrictest.Invoke(context.Background(), pair,
-		im.ConcreteCommandPath{Endpoint: ep, Cluster: groupsdef.ClusterID, Command: groupsdef.CmdAddGroup},
-		groupsdef.AddGroupRequest{GroupId: groupID, GroupName: groupName})
+		ep, groupsdef.AddGroupRequest{GroupId: groupID, GroupName: groupName})
 	if err != nil {
 		t.Fatalf("AddGroup answered with a status, not a command response: %v", err)
 	}

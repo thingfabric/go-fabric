@@ -362,25 +362,54 @@ type WriteOutcome struct {
 // transport that reports the written attributes to its subscribers, or settles a host's notifications
 // against the write, reads which attributes changed from
 // [WriteResult.Commit].
-func HandleWrite(ctx context.Context, d Dispatcher, subject contract.Subject, req WriteRequest) WriteOutcome { //nolint:gocyclo,gocognit,funlen // the write interaction's per-path gates in matter.js order
-	fabricIndex, _ := subject.AccessingFabric()
-	pase := subject.IsPASE()
-	var aclChecker ACLChecker = d
-	authWriter, hasAuthWriter := d.(AuthorizingWriter)
-	// PASE skips ACL: commissioning writes arrive before the fabric's ACL
-	// entry exists, and the commissioner keeps writing (AccessControl.ACL
-	// above all) over the same PASE channel after AddNOC adopted it onto
-	// the new fabric — hence the auth-mode term. Without a fabric and
-	// without PASE the gate stays active and fails closed
-	// (checkSubjectACL).
-	aclActive := !pase
+func HandleWrite(ctx context.Context, d Dispatcher, subject contract.Subject, req WriteRequest) WriteOutcome {
+	h := newWriteHandler(ctx, d, subject, req)
+	defer func() { h.tx.lastWritten = h.lastWritten }()
+	for _, w := range req.Writes {
+		if h.writeElement(w) == elementEnd {
+			break
+		}
+	}
+	// The chunk's writes are done: a chunk that announces more keeps only
+	// the hold of its last accepted attribute, the interaction's final
+	// message releases every hold (InteractionServer.ts:555-560
+	// releaseHeldPaths(previousProcessedAttributePath), :469 the disposal).
+	// An interaction that ended at an element releases every hold too: the
+	// error leaves handleWriteRequest through the same disposal.
+	if req.MoreChunkedMessages && h.wr.Status.IsSuccess() {
+		h.tx.releaseHolds(h.tx.lastQueued)
+	} else {
+		h.tx.releaseHolds(nil)
+	}
+	return WriteOutcome{Response: h.wr, Results: h.applied}
+}
 
+// writeHandler is one write interaction on its way through [HandleWrite]:
+// what every element is judged against and the response assembled so far.
+// Each element passes the named steps in order —
+// [writeHandler.interactionGate] (BUSY, the path's shape, the node it
+// names), [writeHandler.accessGate] (ACL, accessing fabric, the chunked
+// write's hold, DataVersion) — before [writeHandler.dispatch] writes it
+// and [writeHandler.record] answers it.
+type writeHandler struct {
+	ctx         context.Context
+	d           Dispatcher
+	subject     contract.Subject
+	req         WriteRequest
+	fabricIndex datatype.FabricIndex
+	localNodeID datatype.NodeID
+	aclChecker  ACLChecker
+	authWriter  AuthorizingWriter
+	// hasAuthWriter says whether d authorizes every location a wildcard
+	// resolves to.
+	hasAuthWriter bool
+	aclActive     bool
 	// writePrivilege returns the minimum privilege needed to write the
 	// given resolved (endpoint, cluster, attribute), Operate (3) — the
 	// Matter §9.10.4.4 default write privilege — for an attribute without
 	// an elevated requirement ([AttributeWritePrivilegeProvider]).
-	writePrivilege := d.MinWritePrivilege
-
+	writePrivilege func(datatype.EndpointNumber, datatype.ClusterID, datatype.AttributeID) datatype.Privilege
+	tx             *WriteTransaction
 	// lastWritten is the concrete attribute the previous data element of
 	// this request was written to successfully. A data element for the
 	// same attribute right after it is not re-authorized: chip
@@ -391,256 +420,284 @@ func HandleWrite(ctx context.Context, d Dispatcher, subject contract.Subject, re
 	// who rewrites the ACL in chunks loses the write to its own empty
 	// replace (TC-ACL-2.6, 2.8). matter.js checks every element
 	// (BD-Matter-ChunkedWriteAuthorizedOnce).
-	tx := writeTransactionFromContext(ctx)
-	// authorizeWildcard gates each location a wildcard-endpoint write
-	// resolves to: an attribute another interaction holds is skipped
-	// (AttributeWriteResponse.ts:355-358), then the ACL decides.
-	authorizeWildcard := func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) StatusCode {
-		if tx.heldByOther(fabricIndex, endpoint, clusterID, attrID) {
-			return StatusBusy
-		}
-		if !aclActive {
-			return StatusSuccess
-		}
-		return checkSubjectACL(ctx, aclChecker, subject, endpoint, clusterID, writePrivilege(endpoint, clusterID, attrID))
+	lastWritten *ConcreteAttributePath
+	wr          WriteResponse
+	applied     []WriteResult
+}
+
+// elementStep is a step's verdict on one write element.
+type elementStep int
+
+const (
+	// elementNext: the element passed the step; the next step follows.
+	elementNext elementStep = iota
+	// elementDone: the element is answered or dropped; the next element
+	// follows.
+	elementDone
+	// elementEnd: the interaction ends at the element, with wr.Status.
+	elementEnd
+)
+
+// newWriteHandler sets up the interaction's handler: the subject's accessing
+// fabric, whether the ACL gate is active, the write transaction.
+func newWriteHandler(ctx context.Context, d Dispatcher, subject contract.Subject, req WriteRequest) *writeHandler {
+	fabricIndex, _ := subject.AccessingFabric()
+	pase := subject.IsPASE()
+	h := &writeHandler{ctx: ctx, d: d, subject: subject, req: req, fabricIndex: fabricIndex, localNodeID: subject.LocalNodeID}
+	h.aclChecker = d
+	h.authWriter, h.hasAuthWriter = d.(AuthorizingWriter)
+	// PASE skips ACL: commissioning writes arrive before the fabric's ACL
+	// entry exists, and the commissioner keeps writing (AccessControl.ACL
+	// above all) over the same PASE channel after AddNOC adopted it onto
+	// the new fabric — hence the auth-mode term. Without a fabric and
+	// without PASE the gate stays active and fails closed
+	// (checkSubjectACL).
+	h.aclActive = !pase
+	h.writePrivilege = d.MinWritePrivilege
+	h.tx = writeTransactionFromContext(ctx)
+	h.lastWritten = h.tx.lastWritten
+	return h
+}
+
+// authorizeWildcard gates each location a wildcard-endpoint write
+// resolves to: an attribute another interaction holds is skipped
+// (AttributeWriteResponse.ts:355-358), then the ACL decides.
+func (h *writeHandler) authorizeWildcard(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) StatusCode {
+	if h.tx.heldByOther(h.fabricIndex, endpoint, clusterID, attrID) {
+		return StatusBusy
 	}
-	lastWritten := tx.lastWritten
-	defer func() { tx.lastWritten = lastWritten }()
-	localNodeID := subject.LocalNodeID
-	var (
-		wr      WriteResponse
-		applied []WriteResult
-	)
-	for _, w := range req.Writes {
-		// The interaction's BUSY checks come first (busyBefore).
-		if tx.busyBefore(w.Path, fabricIndex) {
-			wr.Responses = append(wr.Responses, AttributeStatus{
-				Path:   w.Path,
-				Status: StatusIB{Status: StatusBusy},
-			})
-			continue
-		}
-		// WildcardPathFlags belong to Read and Subscribe only: a write path
-		// that carries them ends the interaction with InvalidAction when it
-		// is reached, the elements before it written. Mirrors matter.js
-		// packages/protocol/src/action/server/AttributeWriteResponse.ts:59-66
-		// at db021da0 ("WildcardPathFlags are not allowed in write
-		// interactions"), the first check of each element of process(),
-		// which runs after the interaction's BUSY checks
-		// (packages/node/src/node/server/InteractionServer.ts:505-531).
-		if w.Path.WildcardPathFlags != 0 {
-			wr.Status = StatusInvalidAction
-			break
-		}
-		// A path that names another node is not written. A wildcard path
-		// — one without its endpoint, cluster or attribute — is dropped
-		// without a status (matter.js
-		// packages/protocol/src/action/server/AttributeWriteResponse.ts:121-123
-		// at db021da0, #processWildcard); a concrete one answers
-		// UnsupportedNode below, once the interaction has accepted it.
-		// The node is this node's id on the session's fabric
-		// ([contract.Subject.LocalNodeID]; DataResponse.ts:54-63).
-		otherNode := w.Path.HasNode && w.Path.Node != localNodeID
-		if otherNode && (!w.Path.HasEndpoint || !w.Path.HasCluster || !w.Path.HasAttribute) {
-			continue
-		}
-		// A write path MUST name a concrete cluster and attribute. Matter
-		// reserves wildcards for Read/Subscribe; a wildcard-attribute write
-		// has no per-attribute privilege to gate on, so it would apply one
-		// value — under one flat Operate check — to every attribute the
-		// cluster exposes, AccessControl.ACL included. matter.js refuses
-		// such a path with a StatusResponse of INVALID_ACTION for the whole
-		// write (packages/protocol/src/action/server/AttributeWriteResponse.ts:278-285
-		// "Wildcard path write must specify a clusterId and attributeId",
-		// :305-312 "Wildcard path write must specify an attributeId"); this
-		// side answers the path alone and goes on — an open finding
-		// (notes/parity/matter_behaviour_findings.md, brief BI).
-		if !w.Path.HasCluster || !w.Path.HasAttribute {
-			wr.Responses = append(wr.Responses, AttributeStatus{
-				Path:   w.Path,
-				Status: StatusIB{Status: StatusInvalidAction},
-			})
-			continue
-		}
-		// A concrete path this interaction accepts becomes the marker a
-		// following ADD is checked against (matter.js
-		// InteractionServer.ts:533-537 at db021da0); it is held only once
-		// the access checks below have granted the write ([WriteTransaction.hold]).
-		tx.accept(w.Path, fabricIndex)
-		// A concrete path naming another node: UnsupportedNode, the first
-		// check of #writeConcrete (AttributeWriteResponse.ts:171-173).
-		if otherNode {
-			wr.Responses = append(wr.Responses, AttributeStatus{
-				Path:   w.Path,
-				Status: StatusIB{Status: StatusUnsupportedNode},
-			})
-			continue
-		}
-		// ACL gate for a concrete path. The required privilege is
-		// per-attribute (AccessControl.ACL → Administer,
-		// BasicInformation.NodeLabel → Manage) rather than a flat Operate,
-		// so an Operate-only subject cannot escalate via a privileged
-		// write. A wildcard-endpoint path is authorized further down, at
-		// every endpoint it resolves to.
-		sameAsLast := lastWritten != nil && w.Path.HasEndpoint &&
-			lastWritten.Endpoint == w.Path.Endpoint && lastWritten.Cluster == w.Path.Cluster && lastWritten.Attribute == w.Path.Attribute
-		if !sameAsLast {
-			lastWritten = nil
-		}
-		if aclActive && w.Path.HasEndpoint && !sameAsLast {
-			priv := writePrivilege(w.Path.Endpoint, w.Path.Cluster, w.Path.Attribute)
-			if status := checkSubjectACL(ctx, aclChecker, subject, w.Path.Endpoint, w.Path.Cluster, priv); !status.IsSuccess() {
-				wr.Responses = append(wr.Responses, AttributeStatus{
-					Path:   w.Path,
-					Status: StatusIB{Status: status},
-				})
-				continue
-			}
-		}
-		// A fabric-scoped attribute needs an accessing fabric: without one
-		// the write is refused here, before a cluster server sees it — after
-		// the existence, writability, privilege and timed answers, before
-		// the DataVersion. Mirrors matter.js
-		// packages/protocol/src/action/server/AttributeWriteResponse.ts:248-251
-		// at db021da0 (`limits.fabricScoped && !this.session.fabric` →
-		// Status.UnsupportedAccess); chip src/app/WriteHandler.cpp:804-812
-		// at 6170af84 answers the same status, for a fabric-scoped list.
-		// A PASE session has no fabric until the commissioning gives it one
-		// (OperationalCredentialsServer.ts:280-282 at db021da0, `session.fabric
-		// = fabric`; chip OperationalCredentialsCluster.cpp:543-546
-		// AdoptFabricIndex), so the implicit Administer of the commissioning
-		// channel does not pass this gate. matter.js's wildcard path
-		// (AttributeWriteResponse.ts:326-361) carries no such check and
-		// leaves the write to its behaviours; here the attribute is skipped,
-		// as that path skips whatever its other gates refuse — the cluster
-		// servers' own refusals remain behind both.
-		if !HasAccessingFabric(fabricIndex) && schema.IsFabricScopedWrite(w.Path.Cluster, w.Path.Attribute) {
-			if !w.Path.HasEndpoint {
-				continue
-			}
-			if reachesWriteGates(ctx, d, subject, w.Path) {
-				wr.Responses = append(wr.Responses, AttributeStatus{
-					Path:   w.Path,
-					Status: StatusIB{Status: StatusUnsupportedAccess},
-				})
-				continue
-			}
-		}
-		// The hold of a chunked write is taken here, once the subject's
-		// access to write the path is granted and before the write is
-		// applied: a path the ACL or the accessing-fabric gate refuses
-		// holds nothing. matter.js takes the hold before the batch that
-		// checks access (InteractionServer.ts:536-543, :548 at db021da0);
-		// this order departs from it (review II, owner decision 52;
-		// BD-chip-ChunkedWritesBounded). Another interaction that took the
-		// hold since busyBefore makes the path BUSY.
-		if !tx.hold(w.Path, fabricIndex, req.MoreChunkedMessages) {
-			wr.Responses = append(wr.Responses, AttributeStatus{
-				Path:   w.Path,
-				Status: StatusIB{Status: StatusBusy},
-			})
-			continue
-		}
-		// A DataVersion on a wildcard-endpoint path is ignored: Matter
-		// §8.9.2.8.1 forbids a client to send one (the controller refuses
-		// to, client/interaction/write.go formulateWrite), and the
-		// server stays lenient — matter.js writes a wildcard path without
-		// looking at the version (packages/protocol/src/action/server/AttributeWriteResponse.ts:67-71
-		// at db021da0, "dataVersion silently ignored for Wildcard";
-		// AttributeWriteResponseTest.ts "writes version mismatch wildcard
-		// attribute where mismatch got ignored"). It used to be refused with
-		// InvalidAction, after the client-side guard.
-		//
-		// DataVersion mismatch check on a concrete endpoint. Mirrors
-		// matter.js AttributeWriteResponse.ts:254-257 and chip
-		// WriteHandler.cpp DataVersion guard: a DataVersion that is present
-		// is compared, 0 included.
-		if namesStaleDataVersion(ctx, d, subject, w) {
-			wr.Responses = append(wr.Responses, AttributeStatus{
-				Path:   w.Path,
-				Status: StatusIB{Status: StatusDataVersionMismatch},
-			})
-			continue
-		}
-		// Dispatch. A wildcard-endpoint write expands inside the
-		// dispatcher and mutates state as it goes, so every resolved
-		// location has to be authorized there — a check on the returned
-		// results would run after the value already landed. Mirrors
-		// matter.js AttributeWriteResponse.ts:324-343.
-		//
-		// A wildcard write skips, silently, an attribute another
-		// interaction's chunked write holds (matter.js
-		// AttributeWriteResponse.ts:355-358 isHeldByOtherWrite).
-		//
-		// A path with a numeric ListIndex, and a value its attribute's type
-		// cannot decode, is never written: where its value would be written
-		// — past every other gate, the dispatcher's existence, writability,
-		// access, timed and fabric checks included — the interaction ends
-		// ([valueGate]).
-		var results []WriteResult
-		gate := valueGateFor(w)
-		switch {
-		case w.Path.HasEndpoint && gate != nil && hasAuthWriter:
-			results = authWriter.WriteAuthorized(ctx, subject, w.Path, w.Value, gate.wrap(nil))
-		case gate != nil && !hasAuthWriter:
-			// No dispatcher gate to wait for: the element ends here.
-			gate.reached = true
-		case w.Path.HasEndpoint:
-			results = d.Write(ctx, subject, w.Path, w.Value)
-		case hasAuthWriter && gate != nil:
-			results = authWriter.WriteAuthorized(ctx, subject, w.Path, w.Value, gate.wrap(authorizeWildcard))
-		case hasAuthWriter:
-			results = authWriter.WriteAuthorized(ctx, subject, w.Path, w.Value, authorizeWildcard)
-		case !aclActive:
-			results = d.Write(ctx, subject, w.Path, w.Value)
-		default:
-			// ACL enforcement is on but this dispatcher cannot authorize
-			// the endpoints a wildcard resolves to. Fail closed rather
-			// than write everywhere on the strength of one check against
-			// a zero-value endpoint.
-			wr.Responses = append(wr.Responses, AttributeStatus{
-				Path:   w.Path,
-				Status: StatusIB{Status: StatusUnsupportedAccess},
-			})
-			continue
-		}
-		if gate != nil && gate.reached {
-			wr.Status = gate.status
-			break
-		}
-		lastWritten = nil
-		if w.Path.HasEndpoint && len(results) > 0 && allSucceeded(results) {
-			p := w.Path
-			lastWritten = &p
-		}
-		for _, res := range results {
-			// When a cluster-specific status is conveyed, the outer global
-			// status MUST be FAILURE (not a more specific global code).
-			// Mirrors matter.js
-			// packages/protocol/src/action/server/AttributeWriteResponse.ts:387-390
-			// at db021da0 (#3988, Matter §7.10.7).
-			if res.HasClusterStatus && res.Status != StatusSuccess {
-				res.Status = StatusFailure
-			}
-			applied = append(applied, res)
-			wr.Responses = append(wr.Responses, AttributeStatus{
-				Path:   res.Path,
-				Status: StatusIB{Status: res.Status, ClusterStatus: res.ClusterStatus, HasClusterStatus: res.HasClusterStatus},
-			})
+	if !h.aclActive {
+		return StatusSuccess
+	}
+	return checkSubjectACL(h.ctx, h.aclChecker, h.subject, endpoint, clusterID, h.writePrivilege(endpoint, clusterID, attrID))
+}
+
+// answer answers the element at path with status.
+func (h *writeHandler) answer(path ConcreteAttributePath, status StatusCode) elementStep {
+	h.wr.Responses = append(h.wr.Responses, AttributeStatus{
+		Path:   path,
+		Status: StatusIB{Status: status},
+	})
+	return elementDone
+}
+
+// writeElement runs one data element through the steps.
+func (h *writeHandler) writeElement(w AttributeWrite) elementStep {
+	if s := h.interactionGate(w); s != elementNext {
+		return s
+	}
+	if s := h.accessGate(w); s != elementNext {
+		return s
+	}
+	return h.dispatch(w)
+}
+
+// interactionGate is the element's BUSY check, the checks of its path's
+// shape and of the node it names, and the interaction's acceptance of it.
+func (h *writeHandler) interactionGate(w AttributeWrite) elementStep {
+	// The interaction's BUSY checks come first (busyBefore).
+	if h.tx.busyBefore(w.Path, h.fabricIndex) {
+		return h.answer(w.Path, StatusBusy)
+	}
+	// WildcardPathFlags belong to Read and Subscribe only: a write path
+	// that carries them ends the interaction with InvalidAction when it
+	// is reached, the elements before it written. Mirrors matter.js
+	// packages/protocol/src/action/server/AttributeWriteResponse.ts:59-66
+	// at db021da0 ("WildcardPathFlags are not allowed in write
+	// interactions"), the first check of each element of process(),
+	// which runs after the interaction's BUSY checks
+	// (packages/node/src/node/server/InteractionServer.ts:505-531).
+	if w.Path.WildcardPathFlags != 0 {
+		h.wr.Status = StatusInvalidAction
+		return elementEnd
+	}
+	// A path that names another node is not written. A wildcard path
+	// — one without its endpoint, cluster or attribute — is dropped
+	// without a status (matter.js
+	// packages/protocol/src/action/server/AttributeWriteResponse.ts:121-123
+	// at db021da0, #processWildcard); a concrete one answers
+	// UnsupportedNode below, once the interaction has accepted it.
+	// The node is this node's id on the session's fabric
+	// ([contract.Subject.LocalNodeID]; DataResponse.ts:54-63).
+	otherNode := w.Path.HasNode && w.Path.Node != h.localNodeID
+	if otherNode && (!w.Path.HasEndpoint || !w.Path.HasCluster || !w.Path.HasAttribute) {
+		return elementDone
+	}
+	// A write path MUST name a concrete cluster and attribute. Matter
+	// reserves wildcards for Read/Subscribe; a wildcard-attribute write
+	// has no per-attribute privilege to gate on, so it would apply one
+	// value — under one flat Operate check — to every attribute the
+	// cluster exposes, AccessControl.ACL included. matter.js refuses
+	// such a path with a StatusResponse of INVALID_ACTION for the whole
+	// write (packages/protocol/src/action/server/AttributeWriteResponse.ts:278-285
+	// "Wildcard path write must specify a clusterId and attributeId",
+	// :305-312 "Wildcard path write must specify an attributeId"); this
+	// side answers the path alone and goes on — an open finding
+	// (notes/parity/matter_behaviour_findings.md, brief BI).
+	if !w.Path.HasCluster || !w.Path.HasAttribute {
+		return h.answer(w.Path, StatusInvalidAction)
+	}
+	// A concrete path this interaction accepts becomes the marker a
+	// following ADD is checked against (matter.js
+	// InteractionServer.ts:533-537 at db021da0); it is held only once
+	// the access checks below have granted the write ([WriteTransaction.hold]).
+	h.tx.accept(w.Path, h.fabricIndex)
+	// A concrete path naming another node: UnsupportedNode, the first
+	// check of #writeConcrete (AttributeWriteResponse.ts:171-173).
+	if otherNode {
+		return h.answer(w.Path, StatusUnsupportedNode)
+	}
+	return elementNext
+}
+
+// accessGate is the element's ACL and accessing-fabric gate, the chunked
+// write's hold and the DataVersion check.
+func (h *writeHandler) accessGate(w AttributeWrite) elementStep {
+	// ACL gate for a concrete path. The required privilege is
+	// per-attribute (AccessControl.ACL → Administer,
+	// BasicInformation.NodeLabel → Manage) rather than a flat Operate,
+	// so an Operate-only subject cannot escalate via a privileged
+	// write. A wildcard-endpoint path is authorized further down, at
+	// every endpoint it resolves to.
+	sameAsLast := h.lastWritten != nil && w.Path.HasEndpoint &&
+		h.lastWritten.Endpoint == w.Path.Endpoint && h.lastWritten.Cluster == w.Path.Cluster && h.lastWritten.Attribute == w.Path.Attribute
+	if !sameAsLast {
+		h.lastWritten = nil
+	}
+	if h.aclActive && w.Path.HasEndpoint && !sameAsLast {
+		priv := h.writePrivilege(w.Path.Endpoint, w.Path.Cluster, w.Path.Attribute)
+		if status := checkSubjectACL(h.ctx, h.aclChecker, h.subject, w.Path.Endpoint, w.Path.Cluster, priv); !status.IsSuccess() {
+			return h.answer(w.Path, status)
 		}
 	}
-	// The chunk's writes are done: a chunk that announces more keeps only
-	// the hold of its last accepted attribute, the interaction's final
-	// message releases every hold (InteractionServer.ts:555-560
-	// releaseHeldPaths(previousProcessedAttributePath), :469 the disposal).
-	// An interaction that ended at an element releases every hold too: the
-	// error leaves handleWriteRequest through the same disposal.
-	if req.MoreChunkedMessages && wr.Status.IsSuccess() {
-		tx.releaseHolds(tx.lastQueued)
-	} else {
-		tx.releaseHolds(nil)
+	// A fabric-scoped attribute needs an accessing fabric: without one
+	// the write is refused here, before a cluster server sees it — after
+	// the existence, writability, privilege and timed answers, before
+	// the DataVersion. Mirrors matter.js
+	// packages/protocol/src/action/server/AttributeWriteResponse.ts:248-251
+	// at db021da0 (`limits.fabricScoped && !this.session.fabric` →
+	// Status.UnsupportedAccess); chip src/app/WriteHandler.cpp:804-812
+	// at 6170af84 answers the same status, for a fabric-scoped list.
+	// A PASE session has no fabric until the commissioning gives it one
+	// (OperationalCredentialsServer.ts:280-282 at db021da0, `session.fabric
+	// = fabric`; chip OperationalCredentialsCluster.cpp:543-546
+	// AdoptFabricIndex), so the implicit Administer of the commissioning
+	// channel does not pass this gate. matter.js's wildcard path
+	// (AttributeWriteResponse.ts:326-361) carries no such check and
+	// leaves the write to its behaviours; here the attribute is skipped,
+	// as that path skips whatever its other gates refuse — the cluster
+	// servers' own refusals remain behind both.
+	if !HasAccessingFabric(h.fabricIndex) && schema.IsFabricScopedWrite(w.Path.Cluster, w.Path.Attribute) {
+		if !w.Path.HasEndpoint {
+			return elementDone
+		}
+		if reachesWriteGates(h.ctx, h.d, h.subject, w.Path) {
+			return h.answer(w.Path, StatusUnsupportedAccess)
+		}
 	}
-	return WriteOutcome{Response: wr, Results: applied}
+	// The hold of a chunked write is taken here, once the subject's
+	// access to write the path is granted and before the write is
+	// applied: a path the ACL or the accessing-fabric gate refuses
+	// holds nothing. matter.js takes the hold before the batch that
+	// checks access (InteractionServer.ts:536-543, :548 at db021da0);
+	// this order departs from it (review II, owner decision 52;
+	// BD-chip-ChunkedWritesBounded). Another interaction that took the
+	// hold since busyBefore makes the path BUSY.
+	if !h.tx.hold(w.Path, h.fabricIndex, h.req.MoreChunkedMessages) {
+		return h.answer(w.Path, StatusBusy)
+	}
+	// A DataVersion on a wildcard-endpoint path is ignored: Matter
+	// §8.9.2.8.1 forbids a client to send one (the controller refuses
+	// to, client/interaction/write.go formulateWrite), and the
+	// server stays lenient — matter.js writes a wildcard path without
+	// looking at the version (packages/protocol/src/action/server/AttributeWriteResponse.ts:67-71
+	// at db021da0, "dataVersion silently ignored for Wildcard";
+	// AttributeWriteResponseTest.ts "writes version mismatch wildcard
+	// attribute where mismatch got ignored"). It used to be refused with
+	// InvalidAction, after the client-side guard.
+	//
+	// DataVersion mismatch check on a concrete endpoint. Mirrors
+	// matter.js AttributeWriteResponse.ts:254-257 and chip
+	// WriteHandler.cpp DataVersion guard: a DataVersion that is present
+	// is compared, 0 included.
+	if namesStaleDataVersion(h.ctx, h.d, h.subject, w) {
+		return h.answer(w.Path, StatusDataVersionMismatch)
+	}
+	return elementNext
+}
+
+// dispatch writes the element through the dispatcher and records its
+// results.
+func (h *writeHandler) dispatch(w AttributeWrite) elementStep {
+	// Dispatch. A wildcard-endpoint write expands inside the
+	// dispatcher and mutates state as it goes, so every resolved
+	// location has to be authorized there — a check on the returned
+	// results would run after the value already landed. Mirrors
+	// matter.js AttributeWriteResponse.ts:324-343.
+	//
+	// A wildcard write skips, silently, an attribute another
+	// interaction's chunked write holds (matter.js
+	// AttributeWriteResponse.ts:355-358 isHeldByOtherWrite).
+	//
+	// A path with a numeric ListIndex, and a value its attribute's type
+	// cannot decode, is never written: where its value would be written
+	// — past every other gate, the dispatcher's existence, writability,
+	// access, timed and fabric checks included — the interaction ends
+	// ([valueGate]).
+	var results []WriteResult
+	gate := valueGateFor(w)
+	switch {
+	case w.Path.HasEndpoint && gate != nil && h.hasAuthWriter:
+		results = h.authWriter.WriteAuthorized(h.ctx, h.subject, w.Path, w.Value, gate.wrap(nil))
+	case gate != nil && !h.hasAuthWriter:
+		// No dispatcher gate to wait for: the element ends here.
+		gate.reached = true
+	case w.Path.HasEndpoint:
+		results = h.d.Write(h.ctx, h.subject, w.Path, w.Value)
+	case h.hasAuthWriter && gate != nil:
+		results = h.authWriter.WriteAuthorized(h.ctx, h.subject, w.Path, w.Value, gate.wrap(h.authorizeWildcard))
+	case h.hasAuthWriter:
+		results = h.authWriter.WriteAuthorized(h.ctx, h.subject, w.Path, w.Value, h.authorizeWildcard)
+	case !h.aclActive:
+		results = h.d.Write(h.ctx, h.subject, w.Path, w.Value)
+	default:
+		// ACL enforcement is on but this dispatcher cannot authorize
+		// the endpoints a wildcard resolves to. Fail closed rather
+		// than write everywhere on the strength of one check against
+		// a zero-value endpoint.
+		return h.answer(w.Path, StatusUnsupportedAccess)
+	}
+	if gate != nil && gate.reached {
+		h.wr.Status = gate.status
+		return elementEnd
+	}
+	h.record(w, results)
+	return elementDone
+}
+
+// record answers the element's results and notes whether it was written
+// successfully.
+func (h *writeHandler) record(w AttributeWrite, results []WriteResult) {
+	h.lastWritten = nil
+	if w.Path.HasEndpoint && len(results) > 0 && allSucceeded(results) {
+		p := w.Path
+		h.lastWritten = &p
+	}
+	for _, res := range results {
+		// When a cluster-specific status is conveyed, the outer global
+		// status MUST be FAILURE (not a more specific global code).
+		// Mirrors matter.js
+		// packages/protocol/src/action/server/AttributeWriteResponse.ts:387-390
+		// at db021da0 (#3988, Matter §7.10.7).
+		if res.HasClusterStatus && res.Status != StatusSuccess {
+			res.Status = StatusFailure
+		}
+		h.applied = append(h.applied, res)
+		h.wr.Responses = append(h.wr.Responses, AttributeStatus{
+			Path:   res.Path,
+			Status: StatusIB{Status: res.Status, ClusterStatus: res.ClusterStatus, HasClusterStatus: res.HasClusterStatus},
+		})
+	}
 }
 
 // valueGate ends a write interaction at the point a path's value would be

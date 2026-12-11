@@ -127,6 +127,11 @@ func (v *SelectOutputRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SelectOutputRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSelectOutput
+}
+
 // RenameOutputRequest is the RenameOutput command payload.
 type RenameOutputRequest struct {
 	Index uint8  // 0: uint8, M
@@ -147,6 +152,11 @@ func (v *RenameOutputRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(0, "Index", true, &v.Index, spec.DecodeUint[uint8](8)),
 		spec.Bind(1, "Name", true, &v.Name, spec.DecodeStringIn(0, 32)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (RenameOutputRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRenameOutput
 }
 
 func decodeSelectOutputRequest(n spec.Node) (any, error) {

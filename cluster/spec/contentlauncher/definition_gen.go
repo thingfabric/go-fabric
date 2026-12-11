@@ -650,6 +650,11 @@ func (v LaunchContentRequest) Clone() LaunchContentRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (LaunchContentRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdLaunchContent
+}
+
 // LaunchUrlRequest is the LaunchUrl command payload.
 type LaunchUrlRequest struct {
 	ContentUrl          string                     // 0: string, M, max 8192
@@ -705,6 +710,11 @@ func (v LaunchUrlRequest) Clone() LaunchUrlRequest {
 		return &x
 	}(v.PlaybackPreferences)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (LaunchUrlRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdLaunchUrl
 }
 
 // LauncherResponse is the LauncherResponse command payload.

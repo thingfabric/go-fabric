@@ -227,6 +227,11 @@ func (v *ChangeToModeRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ChangeToModeRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdChangeToMode
+}
+
 // ChangeToModeResponse is the ChangeToModeResponse command payload.
 type ChangeToModeResponse struct {
 	Status     ModeChangeStatus // 0: ModeChangeStatus, M, desc

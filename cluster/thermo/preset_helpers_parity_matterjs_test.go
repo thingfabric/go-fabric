@@ -190,10 +190,6 @@ func (p *thermostatPair) secondPeer(t *testing.T) *fabrictest.Pair {
 	return q
 }
 
-func (p *thermostatPair) commandPath(cmd datatype.CommandID) im.ConcreteCommandPath {
-	return im.ConcreteCommandPath{Endpoint: p.ep, Cluster: tdef.ClusterID, Command: cmd, HasEndpoint: true}
-}
-
 func (p *thermostatPair) attrPath(attr datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: p.ep, Cluster: tdef.ClusterID, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
@@ -203,7 +199,7 @@ func timeoutMs(ms uint16) *uint16 { return &ms }
 
 // atomicRequest invokes AtomicRequest from q.
 func (p *thermostatPair) atomicRequest(ctx context.Context, q *fabrictest.Pair, requestType uint8, attrs []datatype.AttributeID, timeout *uint16) (interaction.Result, error) {
-	return fabrictest.Invoke(ctx, q, p.commandPath(tdef.CmdAtomicRequest), tdef.AtomicRequestRequest{
+	return fabrictest.Invoke(ctx, q, p.ep, tdef.AtomicRequestRequest{
 		RequestType: requestType, AttributeRequests: attrs, Timeout: timeout,
 	})
 }

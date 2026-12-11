@@ -192,7 +192,7 @@ func TestColorControlRequestsRefusedAsMatterJS(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = commandFieldsReader(im.ConcreteCommandPath{Cluster: ccdef.ClusterID, Command: tc.cmd}, dec, open)
+			_, err = commandFieldsReader(im.WildcardCommandPath{Cluster: ccdef.ClusterID, Command: tc.cmd}, dec, open)
 			var sce im.StatusCodeError
 			if err == nil || !errors.As(err, &sce) || sce.MatterStatusCode() != tc.want {
 				t.Fatalf("err = %v, want status %v", err, tc.want)

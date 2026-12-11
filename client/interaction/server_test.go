@@ -167,7 +167,7 @@ func servedAttr(id uint32) im.ConcreteAttributePath {
 }
 
 func servedCmd(id uint32) im.ConcreteCommandPath {
-	return im.ConcreteCommandPath{Endpoint: 1, Cluster: servedCluster, Command: datatype.CommandID(id), HasEndpoint: true, HasCluster: true, HasCommand: true}
+	return im.ConcreteCommandPath{Endpoint: 1, Cluster: servedCluster, Command: datatype.CommandID(id)}
 }
 
 func readRequest(t *testing.T, attrs ...datatype.AttributeID) []byte {
@@ -225,7 +225,7 @@ func decodeReport(t *testing.T, b []byte) im.ReportData {
 // (R2-C2-wire-0551, decision 531).
 func decodeInvokeResponse(t *testing.T, b []byte) im.InvokeResponse {
 	t.Helper()
-	resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(b), func(_ im.ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+	resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(b), func(_ im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
 		return spec.ReadContainer(dec, el)
 	})
 	if err != nil {
@@ -524,7 +524,7 @@ func TestServeInvoke(t *testing.T) {
 		s, _, d := serverRig(t, 0)
 
 		add := im.InvokeRequest{Invokes: []im.CommandInvocation{{
-			Path:   im.ConcreteCommandPath{Endpoint: 1, Cluster: groups.ClusterID, Command: groups.CmdAddGroup, HasEndpoint: true, HasCluster: true, HasCommand: true},
+			Path:   im.ConcreteCommandPath{Endpoint: 1, Cluster: groups.ClusterID, Command: groups.CmdAddGroup},
 			Fields: groups.AddGroupRequest{GroupId: 1, GroupName: "a"},
 		}}}
 		s.push(t, 0x7241, im.OpcodeInvokeRequest, encode(t, func(e *tlv.Encoder) { im.MarshalInvokeRequestTLV(e, add, wire.CommandFieldsWriter) }))

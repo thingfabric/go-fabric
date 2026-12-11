@@ -201,6 +201,11 @@ func (v AnnounceOtaProviderRequest) Clone() AnnounceOtaProviderRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (AnnounceOtaProviderRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAnnounceOtaProvider
+}
+
 // StateTransitionEvent is the StateTransition event payload.
 type StateTransitionEvent struct {
 	PreviousState         UpdateStateEnum       // 0: UpdateStateEnum, M

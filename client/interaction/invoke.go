@@ -112,15 +112,16 @@ type Result struct {
 	Status im.StatusCode
 	// ClusterStatus is the cluster-specific status, nil when absent.
 	ClusterStatus *uint8
-	// Path is the path of the entry that answered, as the peer stated it:
-	// for a response command its endpoint, cluster and response command
+	// Path is the path of the entry that answered, as the peer stated it
+	// — an entry that names no endpoint reads as endpoint 0 ([im]
+	// responsePath): for a response command its endpoint, cluster and response command
 	// id, for a status the command's endpoint, cluster and command id. The
 	// answer is matched to its command by position, or by CommandRef in a
 	// batch, never by this path, so a caller that must know the answer is
 	// the command's own compares it with the request's. connectedhomeip
 	// hands the response's path to its caller
 	// (src/app/CommandSender.cpp:509-513 at 6170af84), as matter.js copies
-	// it into its result (ClientInteraction.ts:574-578 at db021da0)
+	// it into its result (ClientInteraction.ts:595-599 at db91886c)
 	// (review II, R2-P6-wire-2153).
 	Path im.ConcreteCommandPath
 	// Err is set on a Result of [Interaction.InvokeBatch] whose command
@@ -130,9 +131,12 @@ type Result struct {
 	Err error
 }
 
-// Invoke invokes one command on a fresh exchange and returns the peer's
-// answer; a status other than Success is a *StatusError. fields is the
-// request payload (a generated request's value), nil for an empty one.
+// Invoke invokes one command on endpoint ep of the peer and returns the
+// peer's answer; a status other than Success is a *StatusError. req is the
+// request — a generated <Command>Request, or a [spec.CustomRequest] — and
+// names the cluster and the command; the path is derived from it and ep
+// ([CommandRequest.Path]), so path and payload cannot disagree. A nil req
+// is [ErrNoCommands].
 // Mirrors matter.js ClientInteraction.#invokeSingle
 // (ClientInteraction.ts:487-527) with InteractionClientMessenger
 // .sendInvokeCommand (interaction/InteractionMessenger.ts:1206-1253) at
@@ -158,13 +162,17 @@ type Result struct {
 // then differ from the call order (ClientInteraction.ts:703-714).
 //
 // Errors of the exchange layer pass through unchanged.
-func (c *Interaction) Invoke(ctx context.Context, path im.ConcreteCommandPath, fields spec.Encodable, opts InvokeOptions) (Result, error) {
-	path.HasEndpoint, path.HasCluster, path.HasCommand = true, true, true
+func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, req spec.RequestPayload, opts InvokeOptions) (Result, error) {
+	if req == nil {
+		return Result{}, ErrNoCommands
+	}
+	cmd := CommandRequest{Endpoint: ep, Request: req}
+	path := cmd.Path()
 	opts = opts.inferLargeMessage(path)
 	// Batching buys nothing when the peer takes one path per invoke
 	// (ClientInteraction.ts:723-730).
 	if c.maxPathsPerInvoke() > 1 && batchable(path, opts) {
-		res, answered, err := c.invokeBatched(ctx, CommandRequest{Path: path, Fields: fields}, opts)
+		res, answered, err := c.invokeBatched(ctx, cmd, opts)
 		switch {
 		case err != nil:
 			return Result{}, err
@@ -175,7 +183,7 @@ func (c *Interaction) Invoke(ctx context.Context, path im.ConcreteCommandPath, f
 		}
 		return res, nil
 	}
-	entries, err := c.exchangeInvoke(ctx, []im.CommandInvocation{{Path: path, Fields: fields}}, opts)
+	entries, err := c.exchangeInvoke(ctx, []im.CommandInvocation{{Path: path, Fields: req}}, opts)
 	if err != nil || opts.SuppressResponse {
 		return Result{}, err
 	}
@@ -229,7 +237,7 @@ func (o InvokeOptions) timedFor(invokes ...im.CommandInvocation) bool {
 		return true
 	}
 	for _, inv := range invokes {
-		if schema.IsTimedInvoke(inv.Path.Cluster, inv.Path.Command) {
+		if schema.IsTimedInvoke(inv.Path.ClusterID(), inv.Path.CommandID()) {
 			return true
 		}
 	}
@@ -308,8 +316,8 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, invokes []im.CommandIn
 		return nil, err
 	}
 	for _, inv := range invokes {
-		path := inv.Path
-		c.log.Debug("matter.controller.interaction.invoke", slog.Uint64("endpoint", uint64(path.Endpoint)), slog.Uint64("cluster", uint64(path.Cluster)), slog.Uint64("command", uint64(path.Command)))
+		path, _ := inv.Path.(im.ConcreteCommandPath)
+		c.log.Debug("matter.controller.interaction.invoke", slog.Uint64("endpoint", uint64(path.Endpoint)), slog.Uint64("cluster", uint64(inv.Path.ClusterID())), slog.Uint64("command", uint64(inv.Path.CommandID())))
 	}
 	if opts.SuppressResponse {
 		// A suppressed invoke expects an acknowledgement only; a message in
@@ -372,7 +380,7 @@ func resultOf(e im.InvokeResponseEntry) Result {
 }
 
 // readFields keeps a response command's fields as a node tree.
-func readFields(_ im.ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+func readFields(_ im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
 	if el.IsContainer {
 		return spec.ReadContainer(dec, el)
 	}

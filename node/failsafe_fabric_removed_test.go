@@ -6,6 +6,7 @@ package node_test
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
@@ -44,7 +45,7 @@ func TestFailSafeOfARemovedFabricEndsWithIt(t *testing.T) {
 
 			arm := func(p *fabrictest.Pair, seconds uint16) {
 				t.Helper()
-				if _, err := fabrictest.Invoke(ctx, p, cmdPath(0, gencomm.ClusterID, gencomm.CmdArmFailSafe), gencomm.ArmFailSafeRequest{ExpiryLengthSeconds: seconds, Breadcrumb: 1}); err != nil {
+				if _, err := fabrictest.Invoke(ctx, p, cmdPath(0, gencomm.ClusterID, gencomm.CmdArmFailSafe).Endpoint, spec.CustomRequest{Cluster: cmdPath(0, gencomm.ClusterID, gencomm.CmdArmFailSafe).Cluster, Command: cmdPath(0, gencomm.ClusterID, gencomm.CmdArmFailSafe).Command, Fields: gencomm.ArmFailSafeRequest{ExpiryLengthSeconds: seconds, Breadcrumb: 1}}); err != nil {
 					t.Fatalf("ArmFailSafe(%d): %v", seconds, err)
 				}
 			}
@@ -56,7 +57,7 @@ func TestFailSafeOfARemovedFabricEndsWithIt(t *testing.T) {
 			if fabric, armed := failSafe(); !armed || fabric != ai {
 				t.Fatalf("A's ArmFailSafe(900): fail-safe fabric %d armed %v, want fabric %d", fabric, armed, ai)
 			}
-			if _, err := fabrictest.Invoke(ctx, tc.remover(a, b), cmdPath(0, opcreds.ClusterID, opcreds.CmdRemoveFabric), opcreds.RemoveFabricRequest{FabricIndex: ai}); err != nil {
+			if _, err := fabrictest.Invoke(ctx, tc.remover(a, b), cmdPath(0, opcreds.ClusterID, opcreds.CmdRemoveFabric).Endpoint, spec.CustomRequest{Cluster: cmdPath(0, opcreds.ClusterID, opcreds.CmdRemoveFabric).Cluster, Command: cmdPath(0, opcreds.ClusterID, opcreds.CmdRemoveFabric).Command, Fields: opcreds.RemoveFabricRequest{FabricIndex: ai}}); err != nil {
 				t.Logf("RemoveFabric(A): %v", err) // A removing itself may lose the answer with its session
 			}
 			if fabrics, _ := dev.Node().FabricInfos(ctx); len(fabrics) != 1 || fabrics[0].FabricIndex != bi {
