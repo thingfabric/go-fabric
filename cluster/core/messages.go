@@ -168,8 +168,10 @@ type messagesInFlight struct {
 	// presented and complete are what the host reported of the message
 	// while its present was still at the presenter — [Messages.Presented]
 	// and [Messages.Complete] from inside PresentMessage, or from a timer
-	// it armed — applied once the message is queued, and dropped with a
-	// present that queues nothing (review finding #17).
+	// it armed — applied once the message is queued. A present the
+	// presenter refuses applies them to the message of its id still
+	// queued, which the display keeps showing; any other present that
+	// queues nothing drops them (review finding #17).
 	presented bool
 	complete  *MessageOutcome
 }
@@ -409,6 +411,7 @@ func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req
 			return m.takeDown(ctx, flight, messagesStatus(err))
 		}
 		m.endFlightLocked(flight)
+		m.applyRefusedMarksLocked(flight)
 		m.unlock()
 		return messagesStatus(err)
 	}
@@ -454,6 +457,31 @@ func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req
 		m.completeLocked(msg.MessageId, *flight.complete)
 	}
 	return nil
+}
+
+// applyRefusedMarksLocked applies what the host reported while a refused
+// present was at the presenter to the message of its id still queued under
+// its fabric index: the presenter kept showing that message, so the report
+// was of it (review finding #17). A refused present of an id nothing
+// queues drops its marks, and so does one whose id another present still
+// at the presenter may queue: that present carries the same marks and owns
+// the report. Called after endFlightLocked, with mu held.
+func (m *Messages) applyRefusedMarksLocked(flight *messagesInFlight) {
+	if !flight.presented && flight.complete == nil {
+		return
+	}
+	if i := m.indexLocked(flight.id); i < 0 || m.messages[i].FabricIndex != flight.fabric {
+		return
+	}
+	if m.markFlightsLocked(flight.id, func(*messagesInFlight) {}) {
+		return
+	}
+	if flight.presented {
+		m.presentedLocked(flight.id)
+	}
+	if flight.complete != nil {
+		m.completeLocked(flight.id, *flight.complete)
+	}
 }
 
 // takeDown answers a present whose message is not queued: the presenter
@@ -696,9 +724,12 @@ func (m *Messages) unlock() {
 // ActiveMessageIds and MessagePresented is emitted. A message whose
 // present is still at the presenter — the host reports it from inside
 // PresentMessage, or from a timer PresentMessage armed — is marked
-// presented once it is queued, also when it re-presents a queued id; a
-// present that queues nothing drops the mark. An id neither queued nor at the presenter, or presented already,
-// changes nothing and answers false.
+// presented once it is queued, also when it re-presents a queued id. A
+// re-present the presenter refuses marks the queued message instead — the
+// display keeps showing it — unless another present of the id is still at
+// the presenter; any other present that queues nothing drops the mark. An
+// id neither queued nor at the presenter, or presented already, changes
+// nothing and answers false.
 func (m *Messages) Presented(id []byte) bool {
 	m.mu.Lock()
 	defer m.unlock()
@@ -735,8 +766,11 @@ type MessageOutcome struct {
 // its Duration over: it leaves the queue and, when presented,
 // MessageComplete is emitted with outcome. A message whose present is
 // still at the presenter completes once it is queued, as [Messages.Presented]
-// is applied then; a present that queues nothing drops it. An id neither
-// queued nor at the presenter answers false.
+// is applied then. A re-present the presenter refuses completes the queued
+// message instead — the display kept showing it — unless another present
+// of the id is still at the presenter; any other present that queues
+// nothing drops the completion. An id neither queued nor at the presenter
+// answers false.
 func (m *Messages) Complete(id []byte, outcome MessageOutcome) bool {
 	m.mu.Lock()
 	defer m.unlock()

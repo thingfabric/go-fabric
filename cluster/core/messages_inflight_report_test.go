@@ -50,7 +50,8 @@ func newReportingMessages(t *testing.T, d *reportingDisplay) *msgEvents {
 // host's Presented and Complete while its PresentMessage still runs are
 // taken and applied once the message is queued — Presented makes the
 // message active with one MessagePresented, Complete takes it out of the
-// queue again — and a present the presenter refuses applies nothing.
+// queue again — and a present the presenter refuses applies nothing to a
+// new id, and applies to the queued message when it re-presents one.
 func TestMessagesReportFromInsidePresentMessage(t *testing.T) {
 	t.Parallel()
 	read := func(m *mattercore.Messages, attr datatype.AttributeID) any {
@@ -163,6 +164,39 @@ func TestMessagesReportFromInsidePresentMessage(t *testing.T) {
 			}
 		})
 	}
+
+	// A re-present the presenter refuses: the display kept showing the
+	// queued message, so the host's Complete from inside the refused
+	// PresentMessage completes that message rather than being dropped.
+	t.Run("re-present refused, complete of the old", func(t *testing.T) {
+		t.Parallel()
+		d := &reportingDisplay{report: func(*mattercore.Messages, []byte) bool { return true }}
+		ev := newReportingMessages(t, d)
+		if err := decodeAndInvoke(t, d.srv, msgCtx(1, true), messagesdef.CmdPresentMessagesRequest, presentRequest(id, "old")); err != nil {
+			t.Fatal(err)
+		}
+		if !d.srv.Presented(id) {
+			t.Fatal("Presented of the queued message answered false")
+		}
+		d.report = func(m *mattercore.Messages, id []byte) bool { return m.Complete(id, mattercore.MessageOutcome{}) }
+		d.err = errors.New("display busy")
+		n := len(ev.ids)
+		if err := decodeAndInvoke(t, d.srv, msgCtx(1, true), messagesdef.CmdPresentMessagesRequest, presentRequest(id, "new")); err == nil {
+			t.Fatal("a refused re-present succeeded")
+		}
+		if !d.reported[len(d.reported)-1] {
+			t.Fatal("Complete from inside the refused re-present answered false")
+		}
+		msgs := read(d.srv, messagesdef.AttrMessages).(spec.List[messagesdef.MessageStruct])
+		active := read(d.srv, messagesdef.AttrActiveMessageIds).([][]byte)
+		if len(msgs) != 0 || len(active) != 0 {
+			t.Fatalf("Messages %+v, active %v: want the old message completed", msgs, active)
+		}
+		want := []datatype.EventID{messagesdef.EventMessageComplete}
+		if !slices.Equal(ev.ids[n:], want) {
+			t.Fatalf("events %v, want %v", ev.ids[n:], want)
+		}
+	})
 
 	t.Run("not at the presenter", func(t *testing.T) {
 		t.Parallel()

@@ -874,8 +874,8 @@ func (s *ICDManagement) sendCheckIns(ctx context.Context) {
 // #onFabricDeleted); the store's fabric cascade has removed the rows
 // already. The error is a refused clear of the stored registrations: the
 // caller logs it ([contract.FabricScopedState]), and as memory no longer
-// holds the fabric, nothing retries it — the store's fabric cascade is
-// what removes the rows.
+// holds the fabric, nothing retries it in this run — the store's fabric
+// cascade is what removes the rows.
 func (s *ICDManagement) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	s.cmdMu.Lock()
 	defer s.cmdMu.Unlock()
