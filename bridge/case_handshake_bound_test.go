@@ -36,9 +36,9 @@ func TestSigma1RecordsAreBounded(t *testing.T) {
 			}
 		}
 		b.mu.RLock()
-		held := len(b.sigma1Replied)
-		_, oldest := b.sigma1Replied[HandshakeKey{InitiatorNodeID: 0x1000, ExchangeID: 1}]
-		_, newest := b.sigma1Replied[HandshakeKey{InitiatorNodeID: datatype.NodeID(0x1000 + maxCaseHandshakes + extra - 1), ExchangeID: 1}]
+		held := b.sc.recordCount()
+		_, oldest := b.sc.recordOf(HandshakeKey{InitiatorNodeID: 0x1000, ExchangeID: 1})
+		_, newest := b.sc.recordOf(HandshakeKey{InitiatorNodeID: datatype.NodeID(0x1000 + maxCaseHandshakes + extra - 1), ExchangeID: 1})
 		b.mu.RUnlock()
 		if held > maxCaseHandshakes {
 			t.Fatalf("the bridge holds %d Sigma1 records, want at most %d", held, maxCaseHandshakes)
@@ -110,7 +110,7 @@ func TestSigma1WithoutHandshakeStateLeavesNoRecord(t *testing.T) {
 				}
 				_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma1, 5, false, 0), []byte{0x01})
 				b.mu.RLock()
-				_, held := b.sigma1Replied[scKey(5)]
+				_, held := b.sc.recordOf(scKey(5))
 				b.mu.RUnlock()
 				if held {
 					t.Fatal("a Sigma1 that left no handshake state left its record")
@@ -139,7 +139,7 @@ func TestSigma1ThatBeginsNothingTakesNoRecordsPlace(t *testing.T) {
 		held := func() bool {
 			b.mu.RLock()
 			defer b.mu.RUnlock()
-			_, ok := b.sigma1Replied[oldest]
+			_, ok := b.sc.recordOf(oldest)
 			return ok
 		}
 
@@ -156,7 +156,7 @@ func TestSigma1ThatBeginsNothingTakesNoRecordsPlace(t *testing.T) {
 			t.Fatal(err)
 		}
 		b.mu.RLock()
-		n := len(b.sigma1Replied)
+		n := b.sc.recordCount()
 		b.mu.RUnlock()
 		if held() || n > maxCaseHandshakes {
 			t.Fatalf("a Sigma1 that began a handshake at the bound: the oldest record held %v, %d records, want it gone and at most %d", held(), n, maxCaseHandshakes)

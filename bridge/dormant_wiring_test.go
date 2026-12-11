@@ -222,13 +222,13 @@ func TestForgetSigma1Replied_ClearsEntry(t *testing.T) {
 	// Simulate a Sigma1-replied entry for an exchange whose Sigma3 never
 	// arrived (aborted handshake).
 	b.mu.Lock()
-	b.sigma1Replied[onExchange(42)] = sigma1Record{hash: [32]byte{0xAB}}
+	b.sc.putRecord(onExchange(42), sigma1Record{hash: [32]byte{0xAB}})
 	b.mu.Unlock()
 
 	b.ForgetSigma1Replied(onExchange(42))
 
 	b.mu.Lock()
-	_, present := b.sigma1Replied[onExchange(42)]
+	_, present := b.sc.recordOf(onExchange(42))
 	b.mu.Unlock()
 	if present {
 		t.Error("sigma1Replied[onExchange(42)] still present after ForgetSigma1Replied")
@@ -251,7 +251,7 @@ func TestPerExchangeCaseProvider_EvictHookForgetsSigma1(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 	b.mu.Lock()
-	b.sigma1Replied[onExchange(99)] = sigma1Record{hash: [32]byte{0xCD}}
+	b.sc.putRecord(onExchange(99), sigma1Record{hash: [32]byte{0xCD}})
 	b.mu.Unlock()
 
 	provider := NewPerExchangeCaseProvider(func() *CaseAdapter { return &CaseAdapter{} })
@@ -263,7 +263,7 @@ func TestPerExchangeCaseProvider_EvictHookForgetsSigma1(t *testing.T) {
 	provider.Reset()
 
 	b.mu.Lock()
-	_, present := b.sigma1Replied[onExchange(99)]
+	_, present := b.sc.recordOf(onExchange(99))
 	b.mu.Unlock()
 	if present {
 		t.Error("sigma1Replied[onExchange(99)] still present after evict hook fired")

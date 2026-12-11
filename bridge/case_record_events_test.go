@@ -78,7 +78,7 @@ var caseKey = HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiat
 func recordDeadline(b *Bridge, key HandshakeKey) clock.Timer {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
-	return b.sigma1Replied[key].deadline
+	return b.sc.recordAt(key).deadline
 }
 
 // expectEnded fails t unless the handshake's record and adapter are gone
@@ -668,7 +668,7 @@ func TestCASEReplacedRecordsDeadlineEndsNothing(t *testing.T) {
 		clk := newFakeClock()
 		c := beginCASEOn(t, clk)
 		c.r.b.mu.RLock()
-		old := c.r.b.sigma1Replied[caseKey]
+		old, _ := c.r.b.sc.recordOf(caseKey)
 		c.r.b.mu.RUnlock()
 		if old.deadline == nil || old.adapter == nil {
 			t.Fatalf("the begun record has deadline %v and adapter %v, want both", old.deadline, old.adapter)
@@ -811,7 +811,7 @@ func TestCASERecordEndRaces(t *testing.T) {
 			clk := newFakeClock()
 			c := beginCASEOn(t, clk)
 			c.r.b.mu.RLock()
-			seq := c.r.b.sigma1Replied[caseKey].seq
+			seq := c.r.b.sc.recordAt(caseKey).seq
 			c.r.b.mu.RUnlock()
 			var wg sync.WaitGroup
 			wg.Go(func() { c.r.b.unsecuredReplyAcknowledged(caseKey) })
@@ -831,7 +831,7 @@ func TestCASERecordEndRaces(t *testing.T) {
 				t.Fatal(err)
 			}
 			c.r.b.mu.RLock()
-			seq := c.r.b.sigma1Replied[caseKey].seq
+			seq := c.r.b.sc.recordAt(caseKey).seq
 			c.r.b.mu.RUnlock()
 			var wg sync.WaitGroup
 			wg.Go(func() {
@@ -861,7 +861,7 @@ func TestCASERecordEndRaces(t *testing.T) {
 				t.Fatal(err)
 			}
 			c.r.b.mu.RLock()
-			rec := c.r.b.sigma1Replied[caseKey]
+			rec, _ := c.r.b.sc.recordOf(caseKey)
 			c.r.b.mu.RUnlock()
 			var wg sync.WaitGroup
 			wg.Go(func() { c.r.b.endSigma1Record(caseKey, rec) })
@@ -886,7 +886,7 @@ func TestCASERecordEndRaces(t *testing.T) {
 				c.r.b.ForgetSigma1Replied(k)
 			})
 			c.r.b.mu.RLock()
-			rec := c.r.b.sigma1Replied[caseKey]
+			rec, _ := c.r.b.sc.recordOf(caseKey)
 			c.r.b.mu.RUnlock()
 			if !c.r.b.endSigma1Record(caseKey, rec) {
 				t.Fatal("the record did not end")
@@ -916,7 +916,7 @@ func TestCASERecordEndRaces(t *testing.T) {
 			clk := newFakeClock()
 			c := beginCASEOn(t, clk)
 			c.r.b.mu.RLock()
-			rec := c.r.b.sigma1Replied[caseKey]
+			rec, _ := c.r.b.sc.recordOf(caseKey)
 			c.r.b.mu.RUnlock()
 			c.r.b.endSigma1Record(caseKey, rec)
 			// The fresh adapter's Sigma1 is judged — its record made, with
@@ -996,7 +996,7 @@ func TestCASERecordEndRaces(t *testing.T) {
 			c := beginCASEOn(t, clk)
 			clk.Advance(time.Second)
 			c.r.b.mu.RLock()
-			seq := c.r.b.sigma1Replied[caseKey].seq
+			seq := c.r.b.sc.recordAt(caseKey).seq
 			c.r.b.mu.RUnlock()
 			var wg sync.WaitGroup
 			wg.Go(func() { c.provider.reapLocked(time.Millisecond) })

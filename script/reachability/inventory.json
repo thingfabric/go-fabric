@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11563,
+  "entry_points": 11564,
   "initializers": 399,
   "entry_packages": [
     ".",
@@ -321,9 +321,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28354,
+    "total_exported": 28355,
     "reachable": 21881,
-    "whitelisted": 6454,
+    "whitelisted": 6455,
     "unreachable": 19
   },
   "by_package": [
@@ -407,7 +407,7 @@
       "package": "bridge",
       "identifier": "Bridge.ControllerRTT",
       "file": "bridge/bridge.go",
-      "line": 3601,
+      "line": 3548,
       "kind": "method"
     },
     {
@@ -1558,28 +1558,28 @@
       "identifier": "TestBridgeComponentStateGuardReportsForeignAccess",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bridge_components_guard_test.go",
-      "line": 62
+      "line": 63
     },
     {
       "package": "bridge",
       "identifier": "TestBridgeComponentStateIsPrivate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bridge_components_guard_test.go",
-      "line": 51
+      "line": 52
     },
     {
       "package": "bridge",
       "identifier": "TestBridgeFieldCount",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bridge_components_guard_test.go",
-      "line": 106
+      "line": 107
     },
     {
       "package": "bridge",
       "identifier": "TestBridgeFileLines",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bridge_components_guard_test.go",
-      "line": 127
+      "line": 128
     },
     {
       "package": "bridge",
@@ -7901,6 +7901,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/rx_warn_limit_test.go",
       "line": 37
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestSCRouterDeadlineCallsTheHost",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/sc_router_test.go",
+      "line": 34
     },
     {
       "package": "bridge",

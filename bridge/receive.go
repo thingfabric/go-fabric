@@ -592,8 +592,7 @@ func (b *Bridge) unsecuredExchangeLive(key HandshakeKey) bool {
 	}
 	b.mu.RLock()
 	tracker := b.outboundReliable
-	pase := !b.paseInFlightSince.IsZero() && b.paseInFlight == key &&
-		b.clk().Now().Sub(b.paseInFlightSince) <= pasePairingTimeout
+	pase := b.sc.paseClaimLive(key, b.clk().Now())
 	b.mu.RUnlock()
 	if pase {
 		return true

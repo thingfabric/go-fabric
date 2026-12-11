@@ -286,7 +286,7 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 					t.Fatalf("handlePase: %v", err)
 				}
 				r.b.mu.Lock()
-				r.b.paseInFlightSince = r.b.paseInFlightSince.Add(-pasePairingTimeout - time.Second)
+				r.b.sc.agePaseClaim(-pasePairingTimeout - time.Second)
 				r.b.mu.Unlock()
 				if !r.b.claimPaseInFlight(c.next) {
 					t.Fatal("the slot was not free after the pairing timeout")

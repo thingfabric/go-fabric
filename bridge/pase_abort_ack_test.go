@@ -94,7 +94,7 @@ func TestSecureStatusReportDoesNotAbortPASE(t *testing.T) {
 		inFlight := func() bool {
 			b.mu.Lock()
 			defer b.mu.Unlock()
-			return !b.paseInFlightSince.IsZero() && b.paseInFlight == key
+			return b.sc.paseClaimNamed(key)
 		}
 		failure := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 		proto := message.ProtocolHeader{ProtocolID: mrp.SecureChannelProtocolID, Opcode: uint8(mrp.SCOpcodeStatusReport), ExchangeID: key.ExchangeID}

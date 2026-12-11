@@ -623,7 +623,7 @@ func TestSigma1Replied_PrunedOnSigma3(t *testing.T) {
 			t.Fatalf("sigma1: %v", err)
 		}
 		b.mu.RLock()
-		_, present := b.sigma1Replied[scKey(datatype.ExchangeID(exch))]
+		_, present := b.sc.recordOf(scKey(datatype.ExchangeID(exch)))
 		b.mu.RUnlock()
 		if !present {
 			t.Fatal("sigma1Replied[onExchange(77)] should be populated after Sigma1 dispatch")
@@ -634,7 +634,7 @@ func TestSigma1Replied_PrunedOnSigma3(t *testing.T) {
 			t.Fatalf("sigma3: %v", err)
 		}
 		b.mu.RLock()
-		_, stillPresent := b.sigma1Replied[scKey(datatype.ExchangeID(exch))]
+		_, stillPresent := b.sc.recordOf(scKey(datatype.ExchangeID(exch)))
 		b.mu.RUnlock()
 		if stillPresent {
 			t.Error("sigma1Replied[onExchange(77)] should be absent after Sigma3 — forgetSigma1Replied was not called")
@@ -661,7 +661,7 @@ func TestPerExchangeCaseProvider_OnEvictPrunesSigma1Replied(t *testing.T) {
 		const exch = uint16(88)
 		// Simulate: Sigma1 arrived, populating sigma1Replied.
 		b.mu.Lock()
-		b.sigma1Replied[onExchange(datatype.ExchangeID(exch))] = sigma1Record{hash: [32]byte{0xAB}}
+		b.sc.putRecord(onExchange(datatype.ExchangeID(exch)), sigma1Record{hash: [32]byte{0xAB}})
 		b.mu.Unlock()
 		// Also simulate a stale caseEntry in the provider (as if Sigma1 triggered
 		// Resolve but Sigma3 never came).
@@ -674,7 +674,7 @@ func TestPerExchangeCaseProvider_OnEvictPrunesSigma1Replied(t *testing.T) {
 
 		// The onEvict callback must have been called → sigma1Replied pruned.
 		b.mu.RLock()
-		_, present := b.sigma1Replied[onExchange(datatype.ExchangeID(exch))]
+		_, present := b.sc.recordOf(onExchange(datatype.ExchangeID(exch)))
 		b.mu.RUnlock()
 		if present {
 			t.Error("sigma1Replied[onExchange(88)] should be absent after TTL-reap eviction — eviction observer not fired")

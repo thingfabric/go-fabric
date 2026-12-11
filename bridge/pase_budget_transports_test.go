@@ -179,7 +179,7 @@ func paseFailureSettled(t *testing.T, b *Bridge, n int32, after string) {
 	t.Helper()
 	pollWall(t, fmt.Sprintf("failure %d counted and its claim released %s", n, after), func() bool {
 		b.mu.Lock()
-		free := b.paseInFlightSince.IsZero()
+		free := !b.sc.paseClaimHeld()
 		b.mu.Unlock()
 		return free && b.failedAttempts.Load() == n
 	})

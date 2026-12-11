@@ -579,7 +579,6 @@ type Bridge struct {
 	// `examples/device-bridge-onoff/src/BridgedDevicesNode.ts`.
 	aggregatorClusters []contract.ClusterServer
 	sessions           SessionLookup
-	paseProvider       PaseHandlerProvider // optional; without one every PASE opcode is refused
 	caseProvider       CaseHandlerProvider // required at Start; detached, every CASE opcode is refused
 	// caseEvictStop removes [Bridge.ForgetSigma1Replied] from the attached
 	// CASE provider's eviction observers; caseProviderGen counts the
@@ -652,41 +651,10 @@ type Bridge struct {
 	// pad, the inbound-activity hook and the advertisement source.
 	icd icdPorts
 
-	// sigma1Replied tracks the SHA-256 hash of the Sigma1 payload we
-	// already produced a Sigma2 reply for, keyed by the handshake
-	// (initiator node id and exchange id, [HandshakeKey]). Apple
-	// iOS multicasts the same Sigma1 onto IPv4 + IPv6-LL + IPv6-Global
-	// simultaneously, so the same exchange receives 5 identical Sigma1
-	// datagrams in rapid succession. Bug A (sigma.Responder mutex +
-	// equality cache) ensures every parallel handler invocation returns
-	// byte-identical Sigma2 bytes — but `sendReply` still fires for
-	// every invocation, putting 5 Sigma2 datagrams on the wire. Apple
-	// processes the first, advances to AwaitingStatusReport, sends
-	// Sigma3, and then receives our late Sigma2 copies in state 3 with
-	// `CASESession.cpp:2507: CHIP Error 0x0000002A: Invalid message
-	// type` → commissioning aborts with "General error: 42".
-	//
-	// This map gates `sendReply` in the SC-router's Sigma1 branch: the
-	// first Sigma1 arrival on an exchange records its payload hash and
-	// fires the reply; subsequent arrivals on the same exchange with
-	// matching hash log + drop. Sigma3 receive forgets the exchange so
-	// re-use under the same exchange-id-after-rollover stays correct —
-	// for a completed handshake, once its record ends
-	// ([Bridge.sigma3Handled]).
-	// The gate is this module's own: matter.js's CASE server has no
-	// replay step (its entry points are onNewExchange and #handleSigma1,
-	// packages/protocol/src/session/case/CaseServer.ts:62-65, :104-148
-	// at db91886c). A retransmitted Sigma1 meets its exchange layer,
-	// where a duplicate is acknowledged
-	// (packages/protocol/src/protocol/MessageExchange.ts:514-524; the
-	// retransmission sent in the acknowledgement's place is for BDX
-	// alone, :593-596), and a message whose id the pending reply
-	// acknowledges gets that reply again (:525-533).
-	sigma1Replied map[HandshakeKey]sigma1Record
-	// sigma1Seq numbers the Sigma1 records in the order they were made,
-	// for the oldest to lose its place past [maxCaseHandshakes]; guarded
-	// by mu.
-	sigma1Seq uint64
+	// sc is the SecureChannel router's state ([scRouter]): the CASE
+	// responder's Sigma1 records, the single-active-PASE claim and the PASE
+	// acceptor slot; a state component.
+	sc scRouter
 
 	// eventLog is the persistent (in-process lifetime) event buffer.
 	// Every call to [Bridge.EmitEvent] appends to this log in addition
@@ -755,27 +723,6 @@ type Bridge struct {
 	// continues at full rate). An operator-initiated fresh window open
 	// leaves the flag clear and still starts with a clean budget.
 	preserveLockoutOnReset atomic.Bool
-
-	// paseInFlight / paseInFlightSince implement the
-	// single-active-PASE invariant (Matter §4.13.1): while one PASE
-	// handshake is in progress the bridge SHALL NOT accept another —
-	// otherwise a second commissioner's PBKDFParamRequest silently
-	// replaces the first one's in-flight verifier state. Guarded by
-	// b.mu; zero key + zero time = idle. The claim names the handshake
-	// — initiator and exchange — so a message of another initiator on the
-	// same exchange id is not the claimed handshake. An abandoned handshake
-	// self-expires after [pasePairingTimeout] so a crashed
-	// commissioner cannot lock pairing out for the whole window.
-	// Mirrors matter.js PaseServer.ts:80-86 onNewExchange (reject
-	// while a pairing messenger / timer is active) + :127 the 60 s
-	// pairing timer.
-	paseInFlight      HandshakeKey
-	paseInFlightSince time.Time
-	// paseBusyRecorded is set once a PBKDFParamRequest refused for the
-	// current claim was recorded into the diagnostics ring
-	// ([Bridge.firstBusyOfClaim]); claimPase clears it when it hands the
-	// slot to a new claim. Guarded by b.mu. R3-bound-3451.
-	paseBusyRecorded bool
 
 	// paseClosing names the PASE sessions whose close the bridge has
 	// scheduled and not yet run ([Bridge.paseSessionsCloser]): they are
@@ -988,9 +935,9 @@ func New(snap Snapshotter, advertiser mdns.Advertiser, cfg Config, logger *slog.
 		sessions:       noopSessionLookup{},
 		groupMessaging: noopGroupMessaging{},
 		eventLog:       im.NewEventLog(),
-		sigma1Replied:  make(map[HandshakeKey]sigma1Record),
 	}
 	br.eventLog.SetClock(br.clock)
+	br.sc.init()
 	if err := br.seedCounters(); err != nil {
 		return nil, err
 	}
