@@ -80,6 +80,4 @@ func NewDimmerSwitch(ctx context.Context, opts Options, decls ...Declaration) (*
 }
 
 // Binding is the device's typed Binding server; the type mandates it.
-func (d *DimmerSwitch) Binding() *bindingdef.Server {
-	return bindingdef.WrapOn(d.Server(0x001E), d.queue)
-}
+func (d *DimmerSwitch) Binding() *bindingdef.Server { return accessor[bindingdef.Server](d.Device) }

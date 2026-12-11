@@ -59,5 +59,5 @@ func NewHumiditySensor(ctx context.Context, opts Options, decls ...Declaration) 
 
 // RelativeHumidityMeasurement is the device's typed RelativeHumidityMeasurement server; the type mandates it.
 func (d *HumiditySensor) RelativeHumidityMeasurement() *relativehumiditymeasurementdef.Server {
-	return relativehumiditymeasurementdef.WrapOn(d.Server(0x0405), d.queue)
+	return accessor[relativehumiditymeasurementdef.Server](d.Device)
 }

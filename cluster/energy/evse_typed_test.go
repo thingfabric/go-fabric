@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // TestTypedEvseServer drives the self-held EnergyEvse server through its
@@ -24,7 +25,7 @@ func TestTypedEvseServer(t *testing.T) {
 	t.Parallel()
 	srv, _, _ := newEvse(t, evsedef.FeatureChargingPreferences|evsedef.FeatureSoCReporting)
 	basicFunctionality(t, srv)
-	s := evsedef.Wrap(srv)
+	s := wrapseam.Wrap[evsedef.Server](srv)
 	changes := 0
 	defer s.OnChanged(func(evsedef.State, contract.Change) { changes++ })()
 

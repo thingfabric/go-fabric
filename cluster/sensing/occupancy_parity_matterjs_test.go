@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 
 	"thingfabric.dev/go-fabric/cluster/sensing"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
@@ -25,7 +26,7 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 	t.Run("instantiates", func(t *testing.T) {
 		o, _ := newOcc(t, sensing.OccupancyConfig{Features: occdef.FeatureRadar, Clock: newFake()})
 		pir := occdef.OccupancySensorTypeEnumPir
-		if err := occdef.Wrap(o).Set(occdef.Patch{OccupancySensorType: &pir}); err != nil {
+		if err := wrapseam.Wrap[occdef.Server](o).Set(occdef.Patch{OccupancySensorType: &pir}); err != nil {
 			t.Fatal(err)
 		}
 	})

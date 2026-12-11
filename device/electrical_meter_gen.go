@@ -65,15 +65,15 @@ func NewElectricalMeter(ctx context.Context, opts Options, decls ...Declaration)
 
 // ElectricalPowerMeasurement is the device's typed ElectricalPowerMeasurement server; the type mandates it.
 func (d *ElectricalMeter) ElectricalPowerMeasurement() *electricalpowermeasurementdef.Server {
-	return electricalpowermeasurementdef.WrapOn(d.Server(0x0090), d.queue)
+	return accessor[electricalpowermeasurementdef.Server](d.Device)
 }
 
 // ElectricalEnergyMeasurement is the device's typed ElectricalEnergyMeasurement server; the type mandates it.
 func (d *ElectricalMeter) ElectricalEnergyMeasurement() *electricalenergymeasurementdef.Server {
-	return electricalenergymeasurementdef.WrapOn(d.Server(0x0091), d.queue)
+	return accessor[electricalenergymeasurementdef.Server](d.Device)
 }
 
 // CommodityMetering is the device's typed CommodityMetering server, nil until a declaration mounts it.
 func (d *ElectricalMeter) CommodityMetering() *commoditymeteringdef.Server {
-	return commoditymeteringdef.WrapOn(d.Server(0x0B07), d.queue)
+	return accessor[commoditymeteringdef.Server](d.Device)
 }

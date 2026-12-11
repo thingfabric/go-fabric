@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 func alarm[T any](v T) *T { return &v }
@@ -32,7 +33,7 @@ func TestTypedAlarmBaseServer(t *testing.T) {
 	em := &emitter{}
 	srv.SetMatterEventEmitter(em)
 	srv.SetEndpoint(0) // mounted, as the bridge mounts it (EmitEvent needs the endpoint)
-	s := dwa.Wrap(srv)
+	s := wrapseam.Wrap[dwa.Server](srv)
 	var changed [][]datatype.AttributeID
 	defer s.OnChanged(func(_ dwa.State, change contract.Change) { ids := change.Attributes; changed = append(changed, ids) })()
 

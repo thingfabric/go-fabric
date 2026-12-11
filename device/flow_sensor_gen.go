@@ -59,5 +59,5 @@ func NewFlowSensor(ctx context.Context, opts Options, decls ...Declaration) (*Fl
 
 // FlowMeasurement is the device's typed FlowMeasurement server; the type mandates it.
 func (d *FlowSensor) FlowMeasurement() *flowmeasurementdef.Server {
-	return flowmeasurementdef.WrapOn(d.Server(0x0404), d.queue)
+	return accessor[flowmeasurementdef.Server](d.Device)
 }

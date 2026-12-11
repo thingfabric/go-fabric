@@ -59,5 +59,5 @@ func NewPressureSensor(ctx context.Context, opts Options, decls ...Declaration) 
 
 // PressureMeasurement is the device's typed PressureMeasurement server; the type mandates it.
 func (d *PressureSensor) PressureMeasurement() *pressuremeasurementdef.Server {
-	return pressuremeasurementdef.WrapOn(d.Server(0x0403), d.queue)
+	return accessor[pressuremeasurementdef.Server](d.Device)
 }

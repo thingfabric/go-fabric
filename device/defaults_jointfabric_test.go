@@ -11,6 +11,7 @@ import (
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // fakeDatastoreSync answers every push and fetch empty.
@@ -117,7 +118,7 @@ func TestJointFabricKit(t *testing.T) {
 	if err := ds.AddPendingNode(t.Context(), 1, "n"); err != nil {
 		t.Fatal(err)
 	}
-	if got := dsdef.WrapOn(d.Server(dsdef.ClusterID), nil).Get().NodeList; len(got) != 1 {
+	if got := wrapseam.Wrap[dsdef.Server](d.Server(dsdef.ClusterID)).Get().NodeList; len(got) != 1 {
 		t.Fatalf("typed NodeList = %v", got)
 	}
 }

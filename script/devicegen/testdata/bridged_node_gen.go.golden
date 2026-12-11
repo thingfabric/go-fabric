@@ -74,20 +74,20 @@ func NewBridgedNode(ctx context.Context, opts Options, decls ...Declaration) (*B
 
 // PowerSourceConfiguration is the device's typed PowerSourceConfiguration server, nil until a declaration mounts it.
 func (d *BridgedNode) PowerSourceConfiguration() *powersourceconfigurationdef.Server {
-	return powersourceconfigurationdef.WrapOn(d.Server(0x002E), d.queue)
+	return accessor[powersourceconfigurationdef.Server](d.Device)
 }
 
 // PowerSource is the device's typed PowerSource server, nil until a declaration mounts it.
 func (d *BridgedNode) PowerSource() *powersourcedef.Server {
-	return powersourcedef.WrapOn(d.Server(0x002F), d.queue)
+	return accessor[powersourcedef.Server](d.Device)
 }
 
 // AdministratorCommissioning is the device's typed AdministratorCommissioning server, nil until a declaration mounts it.
 func (d *BridgedNode) AdministratorCommissioning() *administratorcommissioningdef.Server {
-	return administratorcommissioningdef.WrapOn(d.Server(0x003C), d.queue)
+	return accessor[administratorcommissioningdef.Server](d.Device)
 }
 
 // EcosystemInformation is the device's typed EcosystemInformation server, nil until a declaration mounts it.
 func (d *BridgedNode) EcosystemInformation() *ecosysteminformationdef.Server {
-	return ecosysteminformationdef.WrapOn(d.Server(0x0750), d.queue)
+	return accessor[ecosysteminformationdef.Server](d.Device)
 }

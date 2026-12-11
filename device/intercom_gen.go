@@ -89,20 +89,20 @@ func NewIntercom(ctx context.Context, opts Options, decls ...Declaration) (*Inte
 
 // CameraAvStreamManagement is the device's typed CameraAvStreamManagement server; the type mandates it.
 func (d *Intercom) CameraAvStreamManagement() *cameraavstreammanagementdef.Server {
-	return cameraavstreammanagementdef.WrapOn(d.Server(0x0551), d.queue)
+	return accessor[cameraavstreammanagementdef.Server](d.Device)
 }
 
 // WebRtcTransportProvider is the device's typed WebRtcTransportProvider server; the type mandates it.
 func (d *Intercom) WebRtcTransportProvider() *webrtctransportproviderdef.Server {
-	return webrtctransportproviderdef.WrapOn(d.Server(0x0553), d.queue)
+	return accessor[webrtctransportproviderdef.Server](d.Device)
 }
 
 // WebRtcTransportRequestor is the device's typed WebRtcTransportRequestor server; the type mandates it.
 func (d *Intercom) WebRtcTransportRequestor() *webrtctransportrequestordef.Server {
-	return webrtctransportrequestordef.WrapOn(d.Server(0x0554), d.queue)
+	return accessor[webrtctransportrequestordef.Server](d.Device)
 }
 
 // CameraAvSettingsUserLevelManagement is the device's typed CameraAvSettingsUserLevelManagement server, nil until a declaration mounts it.
 func (d *Intercom) CameraAvSettingsUserLevelManagement() *cameraavsettingsuserlevelmanagementdef.Server {
-	return cameraavsettingsuserlevelmanagementdef.WrapOn(d.Server(0x0552), d.queue)
+	return accessor[cameraavsettingsuserlevelmanagementdef.Server](d.Device)
 }

@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 func ptrTo[T any](v T) *T { return &v }
@@ -33,7 +34,7 @@ func TestTypedLaundryWasherControls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := lwc.Wrap(srv)
+	s := wrapseam.Wrap[lwc.Server](srv)
 	changes := 0
 	defer s.OnChanged(func(lwc.State, contract.Change) { changes++ })()
 	if err := s.Set(lwc.Patch{SpinSpeedCurrent: ptrTo(spec.ValueOf(uint8(2))), NumberOfRinses: ptrTo(lwc.NumberOfRinsesExtra)}); err != nil {
@@ -71,7 +72,7 @@ func TestTypedLaundryDryerControls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := ldc.Wrap(srv)
+	s := wrapseam.Wrap[ldc.Server](srv)
 	if err := s.Set(ldc.Patch{SelectedDrynessLevel: ptrTo(spec.ValueOf(ldc.DrynessLevelExtra))}); err != nil {
 		t.Fatal(err)
 	}

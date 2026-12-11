@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 func typedPtr[T any](v T) *T { return &v }
@@ -33,7 +34,7 @@ func TestTypedCommodityPriceServer(t *testing.T) {
 	em := &emitter{}
 	srv.SetMatterEventEmitter(em)
 	srv.SetEndpoint(0) // mounted, as the bridge mounts it (EmitEvent needs the endpoint)
-	s := cp.Wrap(srv)
+	s := wrapseam.Wrap[cp.Server](srv)
 	changes := 0
 	defer s.OnChanged(func(cp.State, contract.Change) { changes++ })()
 
@@ -85,7 +86,7 @@ func TestTypedGridConditionsServer(t *testing.T) {
 	em := &emitter{}
 	srv.SetMatterEventEmitter(em)
 	srv.SetEndpoint(0) // mounted, as the bridge mounts it (EmitEvent needs the endpoint)
-	s := egc.Wrap(srv)
+	s := wrapseam.Wrap[egc.Server](srv)
 	c := egc.ElectricalGridConditionsStruct{PeriodStart: 1, PeriodEnd: spec.NullOf[uint32](), GridCarbonLevel: egc.ThreeLevelHigh}
 	if err := s.Set(egc.Patch{CurrentConditions: new(spec.ValueOf(c)), LocalGenerationAvailable: typedPtr(spec.ValueOf(true))}); err != nil {
 		t.Fatal(err)

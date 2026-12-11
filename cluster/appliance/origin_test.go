@@ -10,6 +10,7 @@ import (
 	mwo "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // TestMicrowaveOvenControlOrigins is the origin audit of the
@@ -26,7 +27,7 @@ func TestMicrowaveOvenControlOrigins(t *testing.T) {
 	},
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if err := mwo.Wrap(srv).Set(mwo.Patch{CookTime: ptr(uint32(120))}); err != nil {
+			if err := wrapseam.Wrap[mwo.Server](srv).Set(mwo.Patch{CookTime: ptr(uint32(120))}); err != nil {
 				tb.Fatal(err)
 			}
 		}},

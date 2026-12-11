@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -138,7 +139,7 @@ func TestOnChangedAsyncDrainsAtStop(t *testing.T) {
 		t.Errorf("after Stop the queue delivered %v and %v, want every change in order", typed, untyped)
 	}
 	// A server wrapped outside a device has no queue: it delivers nothing.
-	onoffdef.Wrap(light.Server(onoffdef.ClusterID)).OnChangedAsync(func(onoffdef.State, contract.Change) {
+	wrapseam.Wrap[onoffdef.Server](light.Server(onoffdef.ClusterID)).OnChangedAsync(func(onoffdef.State, contract.Change) {
 		t.Error("OnChangedAsync without the device's queue delivered")
 	})
 	if err := light.OnOff().Set(onoffdef.Patch{OnOff: new(true)}); err != nil {

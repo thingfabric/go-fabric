@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // TestControlChangesOrigin is the origin audit of the ClosureControl
@@ -34,7 +35,7 @@ func TestControlChangesOrigin(t *testing.T) {
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			moving := closuredef.MainStateMoving
-			if err := closuredef.Wrap(srv).Set(closuredef.Patch{MainState: &moving}); err != nil {
+			if err := wrapseam.Wrap[closuredef.Server](srv).Set(closuredef.Patch{MainState: &moving}); err != nil {
 				tb.Fatal(err)
 			}
 		}},
@@ -60,7 +61,7 @@ func TestControlTyped(t *testing.T) {
 	srv := mustServer(closure.NewControl((&recordingHandlers{}).config()))
 	rec := &eventLog{}
 	srv.SetMatterEventEmitter(rec)
-	typed := closuredef.Wrap(srv)
+	typed := wrapseam.Wrap[closuredef.Server](srv)
 	closed := closuredef.CurrentPositionFullyClosed
 	stopped := closuredef.MainStateStopped
 	if err := typed.Set(closuredef.Patch{
@@ -117,7 +118,7 @@ func TestControlEngage(t *testing.T) {
 	}
 	rec := &eventLog{}
 	srv.SetMatterEventEmitter(rec)
-	typed := closuredef.Wrap(srv)
+	typed := wrapseam.Wrap[closuredef.Server](srv)
 	off, moving := closuredef.MainStateDisengaged, closuredef.MainStateMoving
 	if err := typed.Set(closuredef.Patch{MainState: &off}); err != nil {
 		t.Fatal(err)
@@ -149,7 +150,7 @@ func TestDimensionChangesOrigin(t *testing.T) {
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			st := cd.DimensionStateStruct{Position: pos(0), Latch: latch(true)}
-			if err := cd.Wrap(srv).Set(cd.Patch{CurrentState: new(spec.ValueOf(st))}); err != nil {
+			if err := wrapseam.Wrap[cd.Server](srv).Set(cd.Patch{CurrentState: new(spec.ValueOf(st))}); err != nil {
 				tb.Fatal(err)
 			}
 		}},
@@ -173,7 +174,7 @@ func TestDimensionChangesOrigin(t *testing.T) {
 func TestDimensionTyped(t *testing.T) {
 	t.Parallel()
 	srv := newDimension(t, chipPanel(&panel{}))
-	typed := cd.Wrap(srv)
+	typed := wrapseam.Wrap[cd.Server](srv)
 	st := cd.DimensionStateStruct{Position: pos(2000), Latch: latch(false)}
 	units := cd.UnitRangeStruct{Min: 0, Max: 5000}
 	limits := cd.RangePercent100thsStruct{Min: 1000, Max: 9000}

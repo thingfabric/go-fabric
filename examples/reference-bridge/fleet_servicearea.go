@@ -78,7 +78,7 @@ func (a *vacuumArea) declaration() device.Declaration {
 // every Progress entry Skipped.
 func (a *vacuumArea) bind(d *device.RoboticVacuumCleaner) {
 	a.mu.Lock()
-	a.srv, a.run = sadef.WrapOn(d.Server(sadef.ClusterID), nil), d.RvcRunMode()
+	a.srv, a.run = d.ServiceArea(), d.RvcRunMode()
 	a.mu.Unlock()
 	a.run.OnChanged(func(st rvcrdef.State, change contract.Change) {
 		if slices.Contains(change.Attributes, rvcrdef.AttrCurrentMode) && st.CurrentMode == rvcIdle {

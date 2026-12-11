@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	epmdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
@@ -32,7 +33,7 @@ func TestATypedPatchListIsStoredAsItsList(t *testing.T) {
 		MeasurementType: epmdef.MeasurementTypeActivePower, Measured: true, MinMeasuredValue: -10, MaxMeasuredValue: 10,
 		AccuracyRanges: []epmdef.MeasurementAccuracyRangeStruct{{RangeMin: -10, RangeMax: 10, FixedMax: &fixed}},
 	}}
-	if err := epmdef.Wrap(srv).Set(epmdef.Patch{Accuracy: &accuracy}); err != nil {
+	if err := wrapseam.Wrap[epmdef.Server](srv).Set(epmdef.Patch{Accuracy: &accuracy}); err != nil {
 		t.Fatal(err)
 	}
 	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), epmdef.AttrAccuracy)
@@ -53,7 +54,7 @@ func TestATypedPatchListIsStoredAsItsList(t *testing.T) {
 	if !bytes.Equal(got, want) {
 		t.Errorf("written % X, want the list's % X", got, want)
 	}
-	if st := epmdef.Wrap(srv).Get(); len(st.Accuracy) != 1 || st.Accuracy[0].AccuracyRanges[0].RangeMax != 10 {
+	if st := wrapseam.Wrap[epmdef.Server](srv).Get(); len(st.Accuracy) != 1 || st.Accuracy[0].AccuracyRanges[0].RangeMax != 10 {
 		t.Errorf("Get reads Accuracy back as %+v", st.Accuracy)
 	}
 }

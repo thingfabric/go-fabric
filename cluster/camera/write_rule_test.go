@@ -10,6 +10,7 @@ import (
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // TestAvStreamViewportRuleSurvivesHostVeto: the server's own Viewport rule
@@ -22,7 +23,7 @@ func TestAvStreamViewportRuleSurvivesHostVeto(t *testing.T) {
 	bad := csdef.ViewportStruct{X2: 1280, Y2: 960}
 	wantCode(t, "before OnWrite", writeStream(a, csdef.AttrViewport, bad), im.StatusConstraintError)
 	calls := 0
-	typed := csdef.Wrap(a)
+	typed := wrapseam.Wrap[csdef.Server](a)
 	if err := typed.OnWrite(func(context.Context, csdef.State, datatype.AttributeID) error { calls++; return nil }); err != nil {
 		t.Fatal(err)
 	}

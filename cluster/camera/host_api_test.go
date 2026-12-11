@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // TestAvSettingsHostAPI covers the host's side of the camera settings: the
@@ -75,7 +76,7 @@ func TestAvSettingsHostAPI(t *testing.T) { //nolint:funlen // one subtest per ho
 		changes := 0
 		unsubscribe := a.OnAttributeChange(func(contract.Change) { changes++ })
 		defer unsubscribe()
-		w := avdef.Wrap(a)
+		w := wrapseam.Wrap[avdef.Server](a)
 		zoomMax := uint8(50)
 		presets := []avdef.MPTZPresetStruct{{PresetId: 1, Name: "door", Settings: avdef.MPTZStruct{Pan: ptr(int16(0)), Tilt: ptr(int16(0)), Zoom: ptr(uint8(1))}}}
 		streams := []avdef.DPTZStruct{{VideoStreamId: 4, Viewport: fullHD}}
@@ -105,7 +106,7 @@ func TestAvSettingsHostAPI(t *testing.T) { //nolint:funlen // one subtest per ho
 func TestChimeHostAPI(t *testing.T) {
 	m := newMockChime()
 	c := newChime(t, m)
-	w := chimedef.Wrap(c)
+	w := wrapseam.Wrap[chimedef.Server](c)
 	v := c.MatterDataVersion()
 	two, off := uint8(2), false
 	if err := w.Set(chimedef.Patch{SelectedChime: &two, Enabled: &off}); err != nil {
@@ -136,7 +137,7 @@ func TestChimeHostAPI(t *testing.T) {
 // without a peer's node session.
 func TestRequestorHostAPI(t *testing.T) {
 	r := newRequestor(t, nil)
-	w := wrdef.Wrap(r)
+	w := wrapseam.Wrap[wrdef.Server](r)
 	v := r.MatterDataVersion()
 	list := []wrdef.WebRTCSessionStruct{makeSession(withFabric(1)), makeSession(withFabric(2))}
 	if err := w.Set(wrdef.Patch{CurrentSessions: &list}); err != nil {

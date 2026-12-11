@@ -175,9 +175,9 @@ func (d *demoEnergyTariff) device(opts device.Options) (*device.ElectricalEnergy
 		return withheldOr(dev, err)
 	}
 	d.mu.Lock()
-	d.price = cp.WrapOn(dev.Server(cp.ClusterID), nil)
-	d.grid = egc.WrapOn(dev.Server(egc.ClusterID), nil)
-	d.tariff = ct.WrapOn(dev.Server(ct.ClusterID), nil)
+	d.price = dev.CommodityPrice()
+	d.grid = dev.ElectricalGridConditions()
+	d.tariff = dev.CommodityTariff()
 	d.mu.Unlock()
 	return dev, nil
 }
@@ -709,7 +709,7 @@ func (m *demoElectricalMeter) device(opts device.Options) (*device.ElectricalMet
 		return nil, err
 	}
 	m.mu.Lock()
-	m.metering = commtr.WrapOn(meter.Server(commtr.ClusterID), nil)
+	m.metering = meter.CommodityMetering()
 	m.mu.Unlock()
 	// The fake readings land on both endpoints that carry the measurement
 	// clusters: the meter's, which TC-EEM-2.2 and TC-EPM-2.2 read, and its

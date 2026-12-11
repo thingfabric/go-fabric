@@ -59,5 +59,5 @@ func NewOtaRequestor(ctx context.Context, opts Options, decls ...Declaration) (*
 
 // OtaSoftwareUpdateRequestor is the device's typed OtaSoftwareUpdateRequestor server; the type mandates it.
 func (d *OtaRequestor) OtaSoftwareUpdateRequestor() *otasoftwareupdaterequestordef.Server {
-	return otasoftwareupdaterequestordef.WrapOn(d.Server(0x002A), d.queue)
+	return accessor[otasoftwareupdaterequestordef.Server](d.Device)
 }

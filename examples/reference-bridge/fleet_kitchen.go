@@ -293,8 +293,9 @@ func (c *demoOvenCavity) declarations() []device.Declaration {
 
 // bind keeps the cavity's device for its commands and reports.
 func (c *demoOvenCavity) bind(d *device.Device) {
+	ops, _ := device.ServerOf[ovendef.Server](d)
 	c.mu.Lock()
-	c.dev, c.ops = d, ovendef.WrapOn(d.Server(ovendef.ClusterID), nil)
+	c.dev, c.ops = d, ops
 	c.mu.Unlock()
 }
 

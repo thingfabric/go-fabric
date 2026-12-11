@@ -70,15 +70,15 @@ func NewElectricalEnergyTariff(ctx context.Context, opts Options, decls ...Decla
 
 // CommodityPrice is the device's typed CommodityPrice server, nil until a declaration mounts it.
 func (d *ElectricalEnergyTariff) CommodityPrice() *commoditypricedef.Server {
-	return commoditypricedef.WrapOn(d.Server(0x0095), d.queue)
+	return accessor[commoditypricedef.Server](d.Device)
 }
 
 // ElectricalGridConditions is the device's typed ElectricalGridConditions server, nil until a declaration mounts it.
 func (d *ElectricalEnergyTariff) ElectricalGridConditions() *electricalgridconditionsdef.Server {
-	return electricalgridconditionsdef.WrapOn(d.Server(0x00A0), d.queue)
+	return accessor[electricalgridconditionsdef.Server](d.Device)
 }
 
 // CommodityTariff is the device's typed CommodityTariff server, nil until a declaration mounts it.
 func (d *ElectricalEnergyTariff) CommodityTariff() *commoditytariffdef.Server {
-	return commoditytariffdef.WrapOn(d.Server(0x0700), d.queue)
+	return accessor[commoditytariffdef.Server](d.Device)
 }

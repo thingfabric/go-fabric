@@ -58,4 +58,4 @@ func NewCooktop(ctx context.Context, opts Options, decls ...Declaration) (*Cookt
 }
 
 // OnOff is the device's typed OnOff server; the type mandates it.
-func (d *Cooktop) OnOff() *onoffdef.Server { return onoffdef.WrapOn(d.Server(0x0006), d.queue) }
+func (d *Cooktop) OnOff() *onoffdef.Server { return accessor[onoffdef.Server](d.Device) }

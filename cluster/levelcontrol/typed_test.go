@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // typedOnOff is the endpoint's On/Off state a held server couples to: it
@@ -63,7 +64,7 @@ func heldServer(t *testing.T, onOff *typedOnOff) (typed *lvldef.Server, srv *lev
 	if err != nil {
 		t.Fatal(err)
 	}
-	return lvldef.Wrap(srv), srv
+	return wrapseam.Wrap[lvldef.Server](srv), srv
 }
 
 func levelOf(st lvldef.State) int {
@@ -242,7 +243,7 @@ func TestHeldTypedHandleEmitOnWrite(t *testing.T) {
 // level is the port's, so the host's Set of CurrentLevel is refused.
 func TestPortServerDoesNotHoldCurrentLevel(t *testing.T) {
 	t.Parallel()
-	s := lvldef.Wrap(mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: &fakeHost{}})))
+	s := wrapseam.Wrap[lvldef.Server](mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: &fakeHost{}})))
 	if err := s.Set(lvldef.Patch{CurrentLevel: ptr(spec.ValueOf(uint8(3)))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("CurrentLevel over a port: %v", err)
 	}

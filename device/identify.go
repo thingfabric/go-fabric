@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // The endpoint assembler mounts Identify on every bridged endpoint and
@@ -83,7 +84,13 @@ func newIdentifyHandlers(s *settings) (*specserver.Server, error) {
 // server the endpoint assembler mounts for the device. It is not that
 // server: IdentifyTime and its countdown stay the assembler's, and a write
 // veto (OnWrite) is not honoured.
-func (d *Device) Identify() *identifydef.Server { return identifydef.Wrap(d.identify) }
+func (d *Device) Identify() *identifydef.Server {
+	if d.identify == nil {
+		return nil
+	}
+	s, _ := wrapseam.Of[identifydef.Server](d.identify, nil)
+	return s
+}
 
 // MatterIdentify implements [contract.IdentifyHandler]: the host's
 // HandleIdentify, when installed.

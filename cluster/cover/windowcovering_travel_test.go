@@ -16,6 +16,7 @@ import (
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // TestParityMatterJS_WindowCovering_TravellingMovement mirrors matter.js
@@ -111,7 +112,7 @@ func TestTravelFromAPositionTheHostMadeUnknown(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		const step = 950 * time.Millisecond
 		srv := mustServer(cover.New(cover.Config{Features: 0b101, InitialPositionPercent100ths: 10000, MoveStep: step}))
-		typed := wcdef.Wrap(srv)
+		typed := wrapseam.Wrap[wcdef.Server](srv)
 		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 		if _, err := srv.MatterInvoke(ctx, wcdef.CmdUpOrOpen, nil); err != nil {
 			t.Fatal(err)

@@ -75,20 +75,20 @@ func NewSnapshotCamera(ctx context.Context, opts Options, decls ...Declaration) 
 
 // CameraAvStreamManagement is the device's typed CameraAvStreamManagement server; the type mandates it.
 func (d *SnapshotCamera) CameraAvStreamManagement() *cameraavstreammanagementdef.Server {
-	return cameraavstreammanagementdef.WrapOn(d.Server(0x0551), d.queue)
+	return accessor[cameraavstreammanagementdef.Server](d.Device)
 }
 
 // OccupancySensing is the device's typed OccupancySensing server, nil until a declaration mounts it.
 func (d *SnapshotCamera) OccupancySensing() *occupancysensingdef.Server {
-	return occupancysensingdef.WrapOn(d.Server(0x0406), d.queue)
+	return accessor[occupancysensingdef.Server](d.Device)
 }
 
 // ZoneManagement is the device's typed ZoneManagement server, nil until a declaration mounts it.
 func (d *SnapshotCamera) ZoneManagement() *zonemanagementdef.Server {
-	return zonemanagementdef.WrapOn(d.Server(0x0550), d.queue)
+	return accessor[zonemanagementdef.Server](d.Device)
 }
 
 // CameraAvSettingsUserLevelManagement is the device's typed CameraAvSettingsUserLevelManagement server, nil until a declaration mounts it.
 func (d *SnapshotCamera) CameraAvSettingsUserLevelManagement() *cameraavsettingsuserlevelmanagementdef.Server {
-	return cameraavsettingsuserlevelmanagementdef.WrapOn(d.Server(0x0552), d.queue)
+	return accessor[cameraavsettingsuserlevelmanagementdef.Server](d.Device)
 }

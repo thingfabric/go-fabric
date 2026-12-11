@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 type nopEmitter struct{ n int }
@@ -41,7 +42,7 @@ func TestTypedOnOffServer(t *testing.T) {
 	t.Parallel()
 	sink := &recSink{}
 	srv := lightingServer(t, sink)
-	s := onoffdef.Wrap(srv)
+	s := wrapseam.Wrap[onoffdef.Server](srv)
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	var changed [][]datatype.AttributeID
 	defer s.OnChanged(func(_ onoffdef.State, change contract.Change) {
@@ -117,7 +118,7 @@ func TestHandleRefusesAnUnacceptedCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := onoffdef.Wrap(srv).HandleToggle(func(context.Context, onoffdef.ToggleRequest) (struct{}, error) { return struct{}{}, nil }); !errors.Is(err, specserver.ErrNotAccepted) {
+	if err := wrapseam.Wrap[onoffdef.Server](srv).HandleToggle(func(context.Context, onoffdef.ToggleRequest) (struct{}, error) { return struct{}{}, nil }); !errors.Is(err, specserver.ErrNotAccepted) {
 		t.Errorf("Toggle with OFFONLY: %v", err)
 	}
 }

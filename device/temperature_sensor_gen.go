@@ -67,10 +67,10 @@ func NewTemperatureSensor(ctx context.Context, opts Options, decls ...Declaratio
 
 // TemperatureMeasurement is the device's typed TemperatureMeasurement server; the type mandates it.
 func (d *TemperatureSensor) TemperatureMeasurement() *temperaturemeasurementdef.Server {
-	return temperaturemeasurementdef.WrapOn(d.Server(0x0402), d.queue)
+	return accessor[temperaturemeasurementdef.Server](d.Device)
 }
 
 // ThermostatUserInterfaceConfiguration is the device's typed ThermostatUserInterfaceConfiguration server, nil until a declaration mounts it.
 func (d *TemperatureSensor) ThermostatUserInterfaceConfiguration() *thermostatuserinterfaceconfigurationdef.Server {
-	return thermostatuserinterfaceconfigurationdef.WrapOn(d.Server(0x0204), d.queue)
+	return accessor[thermostatuserinterfaceconfigurationdef.Server](d.Device)
 }

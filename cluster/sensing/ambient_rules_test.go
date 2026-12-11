@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // TestAmbientContextConfigRefusals: no detection feature (:52-54), a
@@ -330,7 +331,7 @@ func TestAmbientContextSupportedDuplicates(t *testing.T) {
 	if err := set(c, def.Patch{AmbientContextTypeSupported: &ok}); err != nil {
 		t.Errorf("two known tags: %v", err)
 	}
-	if def.Wrap(c).Host() == nil {
+	if wrapseam.Wrap[def.Server](c).Host() == nil {
 		t.Error("no Host")
 	}
 }

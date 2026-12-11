@@ -83,30 +83,30 @@ func NewTemperatureControlledCabinet(ctx context.Context, opts Options, decls ..
 
 // TemperatureControl is the device's typed TemperatureControl server; the type mandates it.
 func (d *TemperatureControlledCabinet) TemperatureControl() *temperaturecontroldef.Server {
-	return temperaturecontroldef.WrapOn(d.Server(0x0056), d.queue)
+	return accessor[temperaturecontroldef.Server](d.Device)
 }
 
 // TemperatureMeasurement is the device's typed TemperatureMeasurement server, nil until a declaration mounts it.
 func (d *TemperatureControlledCabinet) TemperatureMeasurement() *temperaturemeasurementdef.Server {
-	return temperaturemeasurementdef.WrapOn(d.Server(0x0402), d.queue)
+	return accessor[temperaturemeasurementdef.Server](d.Device)
 }
 
 // RefrigeratorAndTemperatureControlledCabinetMode is the device's typed RefrigeratorAndTemperatureControlledCabinetMode server, nil until a declaration mounts it.
 func (d *TemperatureControlledCabinet) RefrigeratorAndTemperatureControlledCabinetMode() *refrigeratorandtemperaturecontrolledcabinetmodedef.Server {
-	return refrigeratorandtemperaturecontrolledcabinetmodedef.WrapOn(d.Server(0x0052), d.queue)
+	return accessor[refrigeratorandtemperaturecontrolledcabinetmodedef.Server](d.Device)
 }
 
 // OvenMode is the device's typed OvenMode server, nil until a declaration mounts it.
 func (d *TemperatureControlledCabinet) OvenMode() *ovenmodedef.Server {
-	return ovenmodedef.WrapOn(d.Server(0x0049), d.queue)
+	return accessor[ovenmodedef.Server](d.Device)
 }
 
 // OvenCavityOperationalState is the device's typed OvenCavityOperationalState server, nil until a declaration mounts it.
 func (d *TemperatureControlledCabinet) OvenCavityOperationalState() *ovencavityoperationalstatedef.Server {
-	return ovencavityoperationalstatedef.WrapOn(d.Server(0x0048), d.queue)
+	return accessor[ovencavityoperationalstatedef.Server](d.Device)
 }
 
 // TemperatureAlarm is the device's typed TemperatureAlarm server, nil until a declaration mounts it.
 func (d *TemperatureControlledCabinet) TemperatureAlarm() *temperaturealarmdef.Server {
-	return temperaturealarmdef.WrapOn(d.Server(0x0064), d.queue)
+	return accessor[temperaturealarmdef.Server](d.Device)
 }

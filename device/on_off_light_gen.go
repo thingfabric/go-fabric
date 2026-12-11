@@ -93,9 +93,9 @@ func NewOnOffLight(ctx context.Context, opts Options, decls ...Declaration) (*On
 }
 
 // OnOff is the device's typed OnOff server; the type mandates it.
-func (d *OnOffLight) OnOff() *onoffdef.Server { return onoffdef.WrapOn(d.Server(0x0006), d.queue) }
+func (d *OnOffLight) OnOff() *onoffdef.Server { return accessor[onoffdef.Server](d.Device) }
 
 // LevelControl is the device's typed LevelControl server, nil until a declaration mounts it.
 func (d *OnOffLight) LevelControl() *levelcontroldef.Server {
-	return levelcontroldef.WrapOn(d.Server(0x0008), d.queue)
+	return accessor[levelcontroldef.Server](d.Device)
 }

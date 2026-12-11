@@ -68,10 +68,10 @@ func NewWaterFreezeDetector(ctx context.Context, opts Options, decls ...Declarat
 
 // BooleanState is the device's typed BooleanState server; the type mandates it.
 func (d *WaterFreezeDetector) BooleanState() *booleanstatedef.Server {
-	return booleanstatedef.WrapOn(d.Server(0x0045), d.queue)
+	return accessor[booleanstatedef.Server](d.Device)
 }
 
 // BooleanStateConfiguration is the device's typed BooleanStateConfiguration server, nil until a declaration mounts it.
 func (d *WaterFreezeDetector) BooleanStateConfiguration() *booleanstateconfigurationdef.Server {
-	return booleanstateconfigurationdef.WrapOn(d.Server(0x0080), d.queue)
+	return accessor[booleanstateconfigurationdef.Server](d.Device)
 }

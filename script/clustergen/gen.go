@@ -2244,6 +2244,7 @@ func (g *generator) test() ([]byte, error) {
 	w.p("import (")
 	if !g.definitionOnly {
 		w.p("\t\"context\"")
+		w.p("\t\"errors\"")
 	}
 	w.p("\t\"testing\"")
 	w.p("")
@@ -2252,6 +2253,7 @@ func (g *generator) test() ([]byte, error) {
 	if !g.definitionOnly {
 		w.p("\t\"thingfabric.dev/go-fabric/cluster/specserver\"")
 		w.p("\t\"thingfabric.dev/go-fabric/contract\"")
+		w.p("\t\"thingfabric.dev/go-fabric/internal/wrapseam\"")
 	}
 	w.p(")")
 	w.p("")

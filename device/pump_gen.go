@@ -108,29 +108,29 @@ func NewPump(ctx context.Context, opts Options, decls ...Declaration) (*Pump, er
 }
 
 // OnOff is the device's typed OnOff server; the type mandates it.
-func (d *Pump) OnOff() *onoffdef.Server { return onoffdef.WrapOn(d.Server(0x0006), d.queue) }
+func (d *Pump) OnOff() *onoffdef.Server { return accessor[onoffdef.Server](d.Device) }
 
 // PumpConfigurationAndControl is the device's typed PumpConfigurationAndControl server; the type mandates it.
 func (d *Pump) PumpConfigurationAndControl() *pumpconfigurationandcontroldef.Server {
-	return pumpconfigurationandcontroldef.WrapOn(d.Server(0x0200), d.queue)
+	return accessor[pumpconfigurationandcontroldef.Server](d.Device)
 }
 
 // LevelControl is the device's typed LevelControl server, nil until a declaration mounts it.
 func (d *Pump) LevelControl() *levelcontroldef.Server {
-	return levelcontroldef.WrapOn(d.Server(0x0008), d.queue)
+	return accessor[levelcontroldef.Server](d.Device)
 }
 
 // TemperatureMeasurement is the device's typed TemperatureMeasurement server, nil until a declaration mounts it.
 func (d *Pump) TemperatureMeasurement() *temperaturemeasurementdef.Server {
-	return temperaturemeasurementdef.WrapOn(d.Server(0x0402), d.queue)
+	return accessor[temperaturemeasurementdef.Server](d.Device)
 }
 
 // PressureMeasurement is the device's typed PressureMeasurement server, nil until a declaration mounts it.
 func (d *Pump) PressureMeasurement() *pressuremeasurementdef.Server {
-	return pressuremeasurementdef.WrapOn(d.Server(0x0403), d.queue)
+	return accessor[pressuremeasurementdef.Server](d.Device)
 }
 
 // FlowMeasurement is the device's typed FlowMeasurement server, nil until a declaration mounts it.
 func (d *Pump) FlowMeasurement() *flowmeasurementdef.Server {
-	return flowmeasurementdef.WrapOn(d.Server(0x0404), d.queue)
+	return accessor[flowmeasurementdef.Server](d.Device)
 }

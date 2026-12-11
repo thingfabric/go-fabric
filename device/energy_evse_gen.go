@@ -69,15 +69,15 @@ func NewEnergyEvse(ctx context.Context, opts Options, decls ...Declaration) (*En
 
 // EnergyEvse is the device's typed EnergyEvse server; the type mandates it.
 func (d *EnergyEvse) EnergyEvse() *energyevsedef.Server {
-	return energyevsedef.WrapOn(d.Server(0x0099), d.queue)
+	return accessor[energyevsedef.Server](d.Device)
 }
 
 // EnergyEvseMode is the device's typed EnergyEvseMode server; the type mandates it.
 func (d *EnergyEvse) EnergyEvseMode() *energyevsemodedef.Server {
-	return energyevsemodedef.WrapOn(d.Server(0x009D), d.queue)
+	return accessor[energyevsemodedef.Server](d.Device)
 }
 
 // TemperatureMeasurement is the device's typed TemperatureMeasurement server, nil until a declaration mounts it.
 func (d *EnergyEvse) TemperatureMeasurement() *temperaturemeasurementdef.Server {
-	return temperaturemeasurementdef.WrapOn(d.Server(0x0402), d.queue)
+	return accessor[temperaturemeasurementdef.Server](d.Device)
 }

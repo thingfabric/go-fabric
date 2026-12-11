@@ -17,9 +17,9 @@ type serverType struct {
 // typedServer is the typed server script/clustergen generates beside the
 // definition of the cluster pkg (cluster/spec/<pkg>/server_gen.go), the
 // type of every accessor (ADR 0018, decisions of wave 6, 2 and 3; brief BT
-// and its addendum): <pkg>def.Wrap wraps whichever server the device
-// mounts, the generated specserver.Server or a self-held one (onoff.Server,
-// core.Binding, core.EcosystemInformation).
+// and its addendum), bound by the device's accessor (device.ServerOf) to
+// whichever server the device mounts, the generated specserver.Server or a
+// self-held one (onoff.Server, core.Binding, core.EcosystemInformation).
 func typedServer(pkg string) serverType {
 	return serverType{Type: "*" + pkg + "def.Server", Import: "thingfabric.dev/go-fabric/cluster/spec/" + pkg, Alias: pkg + "def"}
 }

@@ -11,6 +11,7 @@ import (
 	bsdef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // TestEmitEventNeedsTheEndpoint: EmitEvent before the server knows its
@@ -27,7 +28,7 @@ func TestEmitEventNeedsTheEndpoint(t *testing.T) {
 	}
 	em := &emitter{}
 	srv.SetMatterEventEmitter(em)
-	typed := bsdef.Wrap(srv)
+	typed := wrapseam.Wrap[bsdef.Server](srv)
 	if err := srv.EmitEvent(bsdef.EventStateChange, bsdef.StateChangeEvent{StateValue: true}); !errors.Is(err, specserver.ErrNotMounted) {
 		t.Fatalf("EmitEvent before SetEndpoint: %v, want ErrNotMounted", err)
 	}

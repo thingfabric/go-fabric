@@ -12,6 +12,7 @@ import (
 	acsdef "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // acsType is ContactSensor with AmbientContextSensing as an optional
@@ -65,12 +66,12 @@ func TestAmbientContextKit(t *testing.T) {
 	if srv == nil || srv.HoldTime() != 30 {
 		t.Fatalf("server %T, HoldTime from Initial", d.Server(acsdef.ClusterID))
 	}
-	host := acsdef.Wrap(srv).Host()
+	host := wrapseam.Wrap[acsdef.Server](srv).Host()
 	tags := []acsdef.Semtag{{MfgCode: srv.ObjectCountConfig().CountingObject.MfgCode, NamespaceId: acsdef.NamespaceIdentifiedHumanActivity, Tag: 1}}
 	if err := host.AddDetection(acsdef.AmbientContextTypeStruct{AmbientContextSensed: &tags}); err != nil {
 		t.Fatal(err)
 	}
-	if !acsdef.Wrap(srv).Get().HumanActivityDetected {
+	if !wrapseam.Wrap[acsdef.Server](srv).Get().HumanActivityDetected {
 		t.Error("not detected")
 	}
 
@@ -117,7 +118,7 @@ func TestOccupancyKit(t *testing.T) {
 			t.Errorf("attribute 0x%04X not served", id)
 		}
 	}
-	st := occdef.Wrap(srv).Get()
+	st := wrapseam.Wrap[occdef.Server](srv).Get()
 	if st.HoldTimeLimits != limits || st.PirOccupiedToUnoccupiedDelay != 10 || st.OccupancySensorType != occdef.OccupancySensorTypeEnumPir {
 		t.Errorf("state %+v", st)
 	}

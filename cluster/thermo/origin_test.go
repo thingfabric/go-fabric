@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	tc "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // TestTemperatureControlOrigins is the origin audit of the
@@ -25,7 +26,7 @@ func TestTemperatureControlOrigins(t *testing.T) {
 	},
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if err := tc.Wrap(srv).Set(tc.Patch{TemperatureSetpoint: ptr(int16(-1500))}); err != nil {
+			if err := wrapseam.Wrap[tc.Server](srv).Set(tc.Patch{TemperatureSetpoint: ptr(int16(-1500))}); err != nil {
 				tb.Fatal(err)
 			}
 		}},

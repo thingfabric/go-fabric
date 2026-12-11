@@ -105,56 +105,52 @@ func NewBasicVideoPlayer(ctx context.Context, opts Options, decls ...Declaration
 }
 
 // OnOff is the device's typed OnOff server; the type mandates it.
-func (d *BasicVideoPlayer) OnOff() *onoffdef.Server {
-	return onoffdef.WrapOn(d.Server(0x0006), d.queue)
-}
+func (d *BasicVideoPlayer) OnOff() *onoffdef.Server { return accessor[onoffdef.Server](d.Device) }
 
 // MediaPlayback is the device's typed MediaPlayback server; the type mandates it.
 func (d *BasicVideoPlayer) MediaPlayback() *mediaplaybackdef.Server {
-	return mediaplaybackdef.WrapOn(d.Server(0x0506), d.queue)
+	return accessor[mediaplaybackdef.Server](d.Device)
 }
 
 // KeypadInput is the device's typed KeypadInput server; the type mandates it.
 func (d *BasicVideoPlayer) KeypadInput() *keypadinputdef.Server {
-	return keypadinputdef.WrapOn(d.Server(0x0509), d.queue)
+	return accessor[keypadinputdef.Server](d.Device)
 }
 
 // Messages is the device's typed Messages server, nil until a declaration mounts it.
 func (d *BasicVideoPlayer) Messages() *messagesdef.Server {
-	return messagesdef.WrapOn(d.Server(0x0097), d.queue)
+	return accessor[messagesdef.Server](d.Device)
 }
 
 // WakeOnLan is the device's typed WakeOnLan server, nil until a declaration mounts it.
 func (d *BasicVideoPlayer) WakeOnLan() *wakeonlandef.Server {
-	return wakeonlandef.WrapOn(d.Server(0x0503), d.queue)
+	return accessor[wakeonlandef.Server](d.Device)
 }
 
 // Channel is the device's typed Channel server, nil until a declaration mounts it.
-func (d *BasicVideoPlayer) Channel() *channeldef.Server {
-	return channeldef.WrapOn(d.Server(0x0504), d.queue)
-}
+func (d *BasicVideoPlayer) Channel() *channeldef.Server { return accessor[channeldef.Server](d.Device) }
 
 // TargetNavigator is the device's typed TargetNavigator server, nil until a declaration mounts it.
 func (d *BasicVideoPlayer) TargetNavigator() *targetnavigatordef.Server {
-	return targetnavigatordef.WrapOn(d.Server(0x0505), d.queue)
+	return accessor[targetnavigatordef.Server](d.Device)
 }
 
 // MediaInput is the device's typed MediaInput server, nil until a declaration mounts it.
 func (d *BasicVideoPlayer) MediaInput() *mediainputdef.Server {
-	return mediainputdef.WrapOn(d.Server(0x0507), d.queue)
+	return accessor[mediainputdef.Server](d.Device)
 }
 
 // LowPower is the device's typed LowPower server, nil until a declaration mounts it.
 func (d *BasicVideoPlayer) LowPower() *lowpowerdef.Server {
-	return lowpowerdef.WrapOn(d.Server(0x0508), d.queue)
+	return accessor[lowpowerdef.Server](d.Device)
 }
 
 // AudioOutput is the device's typed AudioOutput server, nil until a declaration mounts it.
 func (d *BasicVideoPlayer) AudioOutput() *audiooutputdef.Server {
-	return audiooutputdef.WrapOn(d.Server(0x050B), d.queue)
+	return accessor[audiooutputdef.Server](d.Device)
 }
 
 // ContentControl is the device's typed ContentControl server, nil until a declaration mounts it.
 func (d *BasicVideoPlayer) ContentControl() *contentcontroldef.Server {
-	return contentcontroldef.WrapOn(d.Server(0x050F), d.queue)
+	return accessor[contentcontroldef.Server](d.Device)
 }

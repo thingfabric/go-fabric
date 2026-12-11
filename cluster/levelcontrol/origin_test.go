@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // The origin audits of the LevelControl server (gate-2 consumer, defects 1
@@ -56,7 +57,7 @@ func TestHeldLevelControlOrigins(t *testing.T) {
 	},
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Attributes: []datatype.AttributeID{lvldef.AttrCurrentLevel}, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if err := lvldef.Wrap(srv).Set(lvldef.Patch{CurrentLevel: ptr(spec.ValueOf(uint8(20)))}); err != nil {
+			if err := wrapseam.Wrap[lvldef.Server](srv).Set(lvldef.Patch{CurrentLevel: ptr(spec.ValueOf(uint8(20)))}); err != nil {
 				tb.Fatal(err)
 			}
 		}},

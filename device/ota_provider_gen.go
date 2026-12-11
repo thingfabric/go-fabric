@@ -58,5 +58,5 @@ func NewOtaProvider(ctx context.Context, opts Options, decls ...Declaration) (*O
 
 // OtaSoftwareUpdateProvider is the device's typed OtaSoftwareUpdateProvider server; the type mandates it.
 func (d *OtaProvider) OtaSoftwareUpdateProvider() *otasoftwareupdateproviderdef.Server {
-	return otasoftwareupdateproviderdef.WrapOn(d.Server(0x0029), d.queue)
+	return accessor[otasoftwareupdateproviderdef.Server](d.Device)
 }

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -28,7 +29,7 @@ func TestEmitEventOnTheMountedEndpoint(t *testing.T) {
 	log := &eventLog{}
 	srv.SetMatterEventEmitter(log)
 	srv.SetEndpoint(6)
-	if err := valvedef.Wrap(srv).RecordValveFault(valvedef.ValveFaultEvent{}); err != nil {
+	if err := wrapseam.Wrap[valvedef.Server](srv).RecordValveFault(valvedef.ValveFaultEvent{}); err != nil {
 		t.Fatal(err)
 	}
 	if got := log.all(); len(got) != 1 || got[0].endpoint != 6 {

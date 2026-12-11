@@ -53,5 +53,5 @@ func NewPowerSource(ctx context.Context, opts Options, decls ...Declaration) (*P
 
 // PowerSource is the device's typed PowerSource server; the type mandates it.
 func (d *PowerSource) PowerSource() *powersourcedef.Server {
-	return powersourcedef.WrapOn(d.Server(0x002F), d.queue)
+	return accessor[powersourcedef.Server](d.Device)
 }

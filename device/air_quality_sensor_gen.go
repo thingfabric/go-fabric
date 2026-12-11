@@ -119,65 +119,65 @@ func NewAirQualitySensor(ctx context.Context, opts Options, decls ...Declaration
 
 // AirQuality is the device's typed AirQuality server; the type mandates it.
 func (d *AirQualitySensor) AirQuality() *airqualitydef.Server {
-	return airqualitydef.WrapOn(d.Server(0x005B), d.queue)
+	return accessor[airqualitydef.Server](d.Device)
 }
 
 // TemperatureMeasurement is the device's typed TemperatureMeasurement server, nil until a declaration mounts it.
 func (d *AirQualitySensor) TemperatureMeasurement() *temperaturemeasurementdef.Server {
-	return temperaturemeasurementdef.WrapOn(d.Server(0x0402), d.queue)
+	return accessor[temperaturemeasurementdef.Server](d.Device)
 }
 
 // RelativeHumidityMeasurement is the device's typed RelativeHumidityMeasurement server, nil until a declaration mounts it.
 func (d *AirQualitySensor) RelativeHumidityMeasurement() *relativehumiditymeasurementdef.Server {
-	return relativehumiditymeasurementdef.WrapOn(d.Server(0x0405), d.queue)
+	return accessor[relativehumiditymeasurementdef.Server](d.Device)
 }
 
 // CarbonMonoxideConcentrationMeasurement is the device's typed CarbonMonoxideConcentrationMeasurement server, nil until a declaration mounts it.
 func (d *AirQualitySensor) CarbonMonoxideConcentrationMeasurement() *carbonmonoxideconcentrationmeasurementdef.Server {
-	return carbonmonoxideconcentrationmeasurementdef.WrapOn(d.Server(0x040C), d.queue)
+	return accessor[carbonmonoxideconcentrationmeasurementdef.Server](d.Device)
 }
 
 // CarbonDioxideConcentrationMeasurement is the device's typed CarbonDioxideConcentrationMeasurement server, nil until a declaration mounts it.
 func (d *AirQualitySensor) CarbonDioxideConcentrationMeasurement() *carbondioxideconcentrationmeasurementdef.Server {
-	return carbondioxideconcentrationmeasurementdef.WrapOn(d.Server(0x040D), d.queue)
+	return accessor[carbondioxideconcentrationmeasurementdef.Server](d.Device)
 }
 
 // NitrogenDioxideConcentrationMeasurement is the device's typed NitrogenDioxideConcentrationMeasurement server, nil until a declaration mounts it.
 func (d *AirQualitySensor) NitrogenDioxideConcentrationMeasurement() *nitrogendioxideconcentrationmeasurementdef.Server {
-	return nitrogendioxideconcentrationmeasurementdef.WrapOn(d.Server(0x0413), d.queue)
+	return accessor[nitrogendioxideconcentrationmeasurementdef.Server](d.Device)
 }
 
 // OzoneConcentrationMeasurement is the device's typed OzoneConcentrationMeasurement server, nil until a declaration mounts it.
 func (d *AirQualitySensor) OzoneConcentrationMeasurement() *ozoneconcentrationmeasurementdef.Server {
-	return ozoneconcentrationmeasurementdef.WrapOn(d.Server(0x0415), d.queue)
+	return accessor[ozoneconcentrationmeasurementdef.Server](d.Device)
 }
 
 // Pm25ConcentrationMeasurement is the device's typed Pm25ConcentrationMeasurement server, nil until a declaration mounts it.
 func (d *AirQualitySensor) Pm25ConcentrationMeasurement() *pm25concentrationmeasurementdef.Server {
-	return pm25concentrationmeasurementdef.WrapOn(d.Server(0x042A), d.queue)
+	return accessor[pm25concentrationmeasurementdef.Server](d.Device)
 }
 
 // FormaldehydeConcentrationMeasurement is the device's typed FormaldehydeConcentrationMeasurement server, nil until a declaration mounts it.
 func (d *AirQualitySensor) FormaldehydeConcentrationMeasurement() *formaldehydeconcentrationmeasurementdef.Server {
-	return formaldehydeconcentrationmeasurementdef.WrapOn(d.Server(0x042B), d.queue)
+	return accessor[formaldehydeconcentrationmeasurementdef.Server](d.Device)
 }
 
 // Pm1ConcentrationMeasurement is the device's typed Pm1ConcentrationMeasurement server, nil until a declaration mounts it.
 func (d *AirQualitySensor) Pm1ConcentrationMeasurement() *pm1concentrationmeasurementdef.Server {
-	return pm1concentrationmeasurementdef.WrapOn(d.Server(0x042C), d.queue)
+	return accessor[pm1concentrationmeasurementdef.Server](d.Device)
 }
 
 // Pm10ConcentrationMeasurement is the device's typed Pm10ConcentrationMeasurement server, nil until a declaration mounts it.
 func (d *AirQualitySensor) Pm10ConcentrationMeasurement() *pm10concentrationmeasurementdef.Server {
-	return pm10concentrationmeasurementdef.WrapOn(d.Server(0x042D), d.queue)
+	return accessor[pm10concentrationmeasurementdef.Server](d.Device)
 }
 
 // TotalVolatileOrganicCompoundsConcentrationMeasurement is the device's typed TotalVolatileOrganicCompoundsConcentrationMeasurement server, nil until a declaration mounts it.
 func (d *AirQualitySensor) TotalVolatileOrganicCompoundsConcentrationMeasurement() *totalvolatileorganiccompoundsconcentrationmeasurementdef.Server {
-	return totalvolatileorganiccompoundsconcentrationmeasurementdef.WrapOn(d.Server(0x042E), d.queue)
+	return accessor[totalvolatileorganiccompoundsconcentrationmeasurementdef.Server](d.Device)
 }
 
 // RadonConcentrationMeasurement is the device's typed RadonConcentrationMeasurement server, nil until a declaration mounts it.
 func (d *AirQualitySensor) RadonConcentrationMeasurement() *radonconcentrationmeasurementdef.Server {
-	return radonconcentrationmeasurementdef.WrapOn(d.Server(0x042F), d.queue)
+	return accessor[radonconcentrationmeasurementdef.Server](d.Device)
 }

@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // originOf records the origin of every change the server reports.
@@ -35,7 +36,7 @@ func TestTheChangesOrigin(t *testing.T) {
 	}{
 		{"host set", func(t *testing.T, srv *opstate.Server) {
 			t.Helper()
-			if err := opdef.Wrap(srv).Set(opdef.Patch{OperationalState: &running}); err != nil {
+			if err := wrapseam.Wrap[opdef.Server](srv).Set(opdef.Patch{OperationalState: &running}); err != nil {
 				t.Fatal(err)
 			}
 		}, []contract.Change{{Attributes: []datatype.AttributeID{opdef.AttrOperationalState}, Origin: contract.OriginHostSet}}},
@@ -92,7 +93,7 @@ func TestTypedServer(t *testing.T) {
 		cfg.CurrentPhase = &zero
 	})
 	srv.SetMatterEventEmitter(rec)
-	typed := opdef.Wrap(srv)
+	typed := wrapseam.Wrap[opdef.Server](srv)
 	// Record<Event> before the endpoint is known: ErrNotMounted.
 	if err := typed.RecordOperationCompletion(opdef.OperationCompletionEvent{}); !errors.Is(err, specserver.ErrNotMounted) {
 		t.Errorf("RecordOperationCompletion before mounting: %v, want ErrNotMounted", err)

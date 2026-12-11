@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 
 	"thingfabric.dev/go-fabric/cluster/modeselect"
 	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
@@ -30,7 +31,7 @@ func TestModeSelectOrigins(t *testing.T) {
 	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
 
 	mode := uint8(1)
-	if err := msdef.Wrap(srv).Set(msdef.Patch{CurrentMode: &mode}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := wrapseam.Wrap[msdef.Server](srv).Set(msdef.Patch{CurrentMode: &mode}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("host set: %v, want ErrNotHeld", err)
 	}
 	if _, err := srv.MatterInvoke(ctx, msdef.CmdChangeToMode, msdef.ChangeToModeRequest{NewMode: 1}); err != nil || len(src.changed) != 1 {

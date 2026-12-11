@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // newHoldThermostat is a HEAT+COOL+AUTO thermostat serving the hold (off)
@@ -314,7 +315,7 @@ func TestInboundHoldAndRunningState(t *testing.T) {
 func TestTypedSetOfHoldAndRunningState(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{err: errors.New("must not be called")}
-	typed := tdef.Wrap(newHoldThermostat(t, sink))
+	typed := wrapseam.Wrap[tdef.Server](newHoldThermostat(t, sink))
 	on := tdef.TemperatureSetpointHoldSetpointHoldOn
 	minutes := uint16(45)
 	cooling := tdef.RelayStateCool | tdef.RelayStateFan

@@ -59,5 +59,5 @@ func NewLightSensor(ctx context.Context, opts Options, decls ...Declaration) (*L
 
 // IlluminanceMeasurement is the device's typed IlluminanceMeasurement server; the type mandates it.
 func (d *LightSensor) IlluminanceMeasurement() *illuminancemeasurementdef.Server {
-	return illuminancemeasurementdef.WrapOn(d.Server(0x0400), d.queue)
+	return accessor[illuminancemeasurementdef.Server](d.Device)
 }

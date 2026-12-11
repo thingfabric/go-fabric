@@ -91,15 +91,15 @@ func NewThermostat(ctx context.Context, opts Options, decls ...Declaration) (*Th
 
 // Thermostat is the device's typed Thermostat server; the type mandates it.
 func (d *Thermostat) Thermostat() *thermostatdef.Server {
-	return thermostatdef.WrapOn(d.Server(0x0201), d.queue)
+	return accessor[thermostatdef.Server](d.Device)
 }
 
 // EnergyPreference is the device's typed EnergyPreference server, nil until a declaration mounts it.
 func (d *Thermostat) EnergyPreference() *energypreferencedef.Server {
-	return energypreferencedef.WrapOn(d.Server(0x009B), d.queue)
+	return accessor[energypreferencedef.Server](d.Device)
 }
 
 // ThermostatUserInterfaceConfiguration is the device's typed ThermostatUserInterfaceConfiguration server, nil until a declaration mounts it.
 func (d *Thermostat) ThermostatUserInterfaceConfiguration() *thermostatuserinterfaceconfigurationdef.Server {
-	return thermostatuserinterfaceconfigurationdef.WrapOn(d.Server(0x0204), d.queue)
+	return accessor[thermostatuserinterfaceconfigurationdef.Server](d.Device)
 }

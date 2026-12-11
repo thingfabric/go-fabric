@@ -59,5 +59,5 @@ func NewGenericSwitch(ctx context.Context, opts Options, decls ...Declaration) (
 
 // Switch is the device's typed Switch server; the type mandates it.
 func (d *GenericSwitch) Switch() *switchclusterdef.Server {
-	return switchclusterdef.WrapOn(d.Server(0x003B), d.queue)
+	return accessor[switchclusterdef.Server](d.Device)
 }

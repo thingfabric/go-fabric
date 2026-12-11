@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // fullColorControl is a ColorControl server with every feature, under
@@ -27,7 +28,7 @@ func fullColorControl(t *testing.T) (*ccdef.Server, *light.ColorControlServer) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return ccdef.Wrap(srv), srv
+	return wrapseam.Wrap[ccdef.Server](srv), srv
 }
 
 // TestColorControlSetStartUpMireds: StartUpColorTemperatureMireds is the

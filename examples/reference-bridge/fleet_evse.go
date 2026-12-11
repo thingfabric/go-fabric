@@ -504,7 +504,7 @@ func (d *demoDem) device(opts device.Options) (*device.DeviceEnergyManagement, e
 		return nil, err
 	}
 	d.mu.Lock()
-	d.srv = dem.WrapOn(dev.Server(dem.ClusterID), nil)
+	d.srv = dev.DeviceEnergyManagement()
 	d.mu.Unlock()
 	return dev, nil
 }

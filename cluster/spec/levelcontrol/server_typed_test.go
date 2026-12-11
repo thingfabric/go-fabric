@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -35,7 +36,7 @@ func typedServer(t *testing.T) *levelcontroldef.Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return levelcontroldef.Wrap(srv)
+	return wrapseam.Wrap[levelcontroldef.Server](srv)
 }
 
 func TestTypedSetGetOnChanged(t *testing.T) {
@@ -185,7 +186,7 @@ func TestTypedOnWrite(t *testing.T) {
 func TestTypedOverTheSelfHeldServer(t *testing.T) {
 	t.Parallel()
 	inner := typedServer(t).Underlying()
-	s := levelcontroldef.Wrap(struct{ contract.ClusterServer }{inner})
+	s := wrapseam.Wrap[levelcontroldef.Server](struct{ contract.ClusterServer }{inner})
 	if got := s.Get(); got.MinLevel != 10 || got.MaxLevel != 200 {
 		t.Errorf("Get through MatterRead: %+v", got)
 	}

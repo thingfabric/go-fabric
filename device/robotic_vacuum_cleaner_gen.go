@@ -78,20 +78,20 @@ func NewRoboticVacuumCleaner(ctx context.Context, opts Options, decls ...Declara
 
 // RvcRunMode is the device's typed RvcRunMode server; the type mandates it.
 func (d *RoboticVacuumCleaner) RvcRunMode() *rvcrunmodedef.Server {
-	return rvcrunmodedef.WrapOn(d.Server(0x0054), d.queue)
+	return accessor[rvcrunmodedef.Server](d.Device)
 }
 
 // RvcOperationalState is the device's typed RvcOperationalState server; the type mandates it.
 func (d *RoboticVacuumCleaner) RvcOperationalState() *rvcoperationalstatedef.Server {
-	return rvcoperationalstatedef.WrapOn(d.Server(0x0061), d.queue)
+	return accessor[rvcoperationalstatedef.Server](d.Device)
 }
 
 // RvcCleanMode is the device's typed RvcCleanMode server, nil until a declaration mounts it.
 func (d *RoboticVacuumCleaner) RvcCleanMode() *rvccleanmodedef.Server {
-	return rvccleanmodedef.WrapOn(d.Server(0x0055), d.queue)
+	return accessor[rvccleanmodedef.Server](d.Device)
 }
 
 // ServiceArea is the device's typed ServiceArea server, nil until a declaration mounts it.
 func (d *RoboticVacuumCleaner) ServiceArea() *serviceareadef.Server {
-	return serviceareadef.WrapOn(d.Server(0x0150), d.queue)
+	return accessor[serviceareadef.Server](d.Device)
 }

@@ -20,6 +20,7 @@ import (
 	whm "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // TestWaterHeaterManagementOrigins is the origin audit of the
@@ -35,7 +36,7 @@ func TestWaterHeaterManagementOrigins(t *testing.T) {
 	},
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if err := whm.Wrap(srv).Set(whm.Patch{TankPercentage: typedPtr(uint8(80))}); err != nil {
+			if err := wrapseam.Wrap[whm.Server](srv).Set(whm.Patch{TankPercentage: typedPtr(uint8(80))}); err != nil {
 				tb.Fatal(err)
 			}
 		}},
@@ -70,7 +71,7 @@ func TestCommodityTariffOrigins(t *testing.T) {
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			tariff := sample2()
-			err := ct.Wrap(srv).Set(ct.Patch{
+			err := wrapseam.Wrap[ct.Server](srv).Set(ct.Patch{
 				TariffInfo:                 new(spec.NullableOf(tariff.TariffInfo)),
 				TariffUnit:                 new(spec.NullableOf(tariff.TariffUnit)),
 				StartDate:                  new(spec.NullableOf(tariff.StartDate)),
@@ -113,7 +114,7 @@ func TestDeviceEnergyManagementOrigins(t *testing.T) {
 	},
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if err := dem.Wrap(srv).Set(dem.Patch{AbsMaxPower: typedPtr(int64(9000000))}); err != nil {
+			if err := wrapseam.Wrap[dem.Server](srv).Set(dem.Patch{AbsMaxPower: typedPtr(int64(9000000))}); err != nil {
 				tb.Fatal(err)
 			}
 		}},
@@ -150,7 +151,7 @@ func TestEnergyPreferenceOrigins(t *testing.T) {
 	},
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if err := ep.Wrap(srv).Set(ep.Patch{CurrentEnergyBalance: typedPtr(uint8(1))}); err != nil {
+			if err := wrapseam.Wrap[ep.Server](srv).Set(ep.Patch{CurrentEnergyBalance: typedPtr(uint8(1))}); err != nil {
 				tb.Fatal(err)
 			}
 		}},

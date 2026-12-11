@@ -66,5 +66,5 @@ func NewClosure(ctx context.Context, opts Options, decls ...Declaration) (*Closu
 
 // ClosureControl is the device's typed ClosureControl server; the type mandates it.
 func (d *Closure) ClosureControl() *closurecontroldef.Server {
-	return closurecontroldef.WrapOn(d.Server(0x0104), d.queue)
+	return accessor[closurecontroldef.Server](d.Device)
 }

@@ -122,6 +122,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/valve"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // hostCase is one kit server of the device's defaults and the decision on
@@ -162,13 +163,13 @@ var hostCases = map[uint32]hostCase{
 	uint32(h_onoff.ClusterID): {kit: kitOf[*onoff.Server](), covered: []string{"OnOff", "Set", "SetAttributesFrom", "SetScenes"}},
 	uint32(h_level.ClusterID): {kit: kitOf[*levelcontrol.Server](), covered: []string{"SetScenes"}},
 	// Binding: Persist is the node's wiring.
-	uint32(h_binding.ClusterID): {kit: kitOf[*core.Binding](), host: hostOf[h_binding.Host](h_binding.Wrap), covered: []string{"Persist", "SetFabricSource"}},
-	uint32(h_switch.ClusterID):  {kit: kitOf[*switchserver.Server](), host: hostOf[h_switch.Host](h_switch.Wrap), covered: []string{"CurrentPosition", "Endpoint"}},
-	uint32(h_lock.ClusterID):    {kit: kitOf[*lock.DoorLockServer](), host: hostOf[h_lock.Host](h_lock.Wrap), covered: []string{"ReportAlarm", "SetLockState", "User"}},
+	uint32(h_binding.ClusterID): {kit: kitOf[*core.Binding](), host: hostOf[h_binding.Host](wrapseam.Wrap[h_binding.Server, *h_binding.Server]), covered: []string{"Persist", "SetFabricSource"}},
+	uint32(h_switch.ClusterID):  {kit: kitOf[*switchserver.Server](), host: hostOf[h_switch.Host](wrapseam.Wrap[h_switch.Server, *h_switch.Server]), covered: []string{"CurrentPosition", "Endpoint"}},
+	uint32(h_lock.ClusterID):    {kit: kitOf[*lock.DoorLockServer](), host: hostOf[h_lock.Host](wrapseam.Wrap[h_lock.Server, *h_lock.Server]), covered: []string{"ReportAlarm", "SetLockState", "User"}},
 	uint32(h_wc.ClusterID):      {kit: kitOf[*cover.WindowCoveringServer](), covered: []string{"SetCurrentPosition", "SetOperationalStatus", "SetTargetPosition"}},
 	// Thermostat and Valve: AttachMatterTime and RequiresMatterTime are the
 	// node's wiring.
-	uint32(h_thermostat.ClusterID): {kit: kitOf[*thermo.ThermostatServer](), host: hostOf[h_thermostat.Host](h_thermostat.Wrap), covered: []string{
+	uint32(h_thermostat.ClusterID): {kit: kitOf[*thermo.ThermostatServer](), host: hostOf[h_thermostat.Host](wrapseam.Wrap[h_thermostat.Server, *h_thermostat.Server]), covered: []string{
 		"ActivePresetHandle", "ActiveScheduleHandle", "AttachMatterTime", "CurrentSuggestion", "Presets", "RequiresMatterTime", "Schedules",
 		"SetAbsoluteSetpointLimit", "SetActivePresetHandle", "SetActiveScheduleHandle", "SetLocalTemperature",
 		"SetOccupiedCoolingSetpoint", "SetOccupiedHeatingSetpoint", "SetPresets", "SetSchedules",
@@ -176,21 +177,21 @@ var hostCases = map[uint32]hostCase{
 		"Suggestions",
 	}},
 	uint32(h_color.ClusterID):  {kit: kitOf[*light.ColorControlServer](), covered: []string{"Color", "Set", "SetColorWriter", "SetScenes", "SetWriter", "SyncColorTemperatureWithLevel"}},
-	uint32(h_eco.ClusterID):    {kit: kitOf[*core.EcosystemInformation](), host: hostOf[h_eco.Host](h_eco.Wrap)},
+	uint32(h_eco.ClusterID):    {kit: kitOf[*core.EcosystemInformation](), host: hostOf[h_eco.Host](wrapseam.Wrap[h_eco.Server, *h_eco.Server])},
 	uint32(h_fixed.ClusterID):  {kit: kitOf[*specserver.Server]()},
 	uint32(h_user.ClusterID):   {kit: kitOf[*specserver.Server]()},
 	uint32(h_fan.ClusterID):    {kit: kitOf[*fan.Server]()},
-	uint32(h_wifi.ClusterID):   {kit: kitOf[*netinfra.WiFiManagementServer](), host: hostOf[h_wifi.Host](h_wifi.Wrap), covered: []string{"HasNetworkCredentials", "SSID"}},
-	uint32(h_tdir.ClusterID):   {kit: kitOf[*netinfra.ThreadDirectoryServer](), host: hostOf[h_tdir.Host](h_tdir.Wrap), covered: []string{"SetPreferredExtendedPanID"}},
+	uint32(h_wifi.ClusterID):   {kit: kitOf[*netinfra.WiFiManagementServer](), host: hostOf[h_wifi.Host](wrapseam.Wrap[h_wifi.Server, *h_wifi.Server]), covered: []string{"HasNetworkCredentials", "SSID"}},
+	uint32(h_tdir.ClusterID):   {kit: kitOf[*netinfra.ThreadDirectoryServer](), host: hostOf[h_tdir.Host](wrapseam.Wrap[h_tdir.Server, *h_tdir.Server]), covered: []string{"SetPreferredExtendedPanID"}},
 	uint32(h_washer.ClusterID): {kit: kitOf[*appliance.WasherServer](), covered: []string{"NumberOfRinses", "SetNumberOfRinses", "SetSpinSpeedCurrent", "SpinSpeedCurrent"}},
-	uint32(h_rfa.ClusterID):    {kit: kitOf[*alarmbase.Server](), host: hostOf[h_rfa.Host](h_rfa.Wrap), covered: alarmBaseCovered},
-	uint32(h_dwa.ClusterID):    {kit: kitOf[*alarmbase.Server](), host: hostOf[h_dwa.Host](h_dwa.Wrap), covered: alarmBaseCovered},
-	uint32(h_ta.ClusterID):     {kit: kitOf[*alarmbase.Server](), host: hostOf[h_ta.Host](h_ta.Wrap), covered: alarmBaseCovered},
+	uint32(h_rfa.ClusterID):    {kit: kitOf[*alarmbase.Server](), host: hostOf[h_rfa.Host](wrapseam.Wrap[h_rfa.Server, *h_rfa.Server]), covered: alarmBaseCovered},
+	uint32(h_dwa.ClusterID):    {kit: kitOf[*alarmbase.Server](), host: hostOf[h_dwa.Host](wrapseam.Wrap[h_dwa.Server, *h_dwa.Server]), covered: alarmBaseCovered},
+	uint32(h_ta.ClusterID):     {kit: kitOf[*alarmbase.Server](), host: hostOf[h_ta.Host](wrapseam.Wrap[h_ta.Server, *h_ta.Server]), covered: alarmBaseCovered},
 	uint32(h_hepa.ClusterID):   {kit: kitOf[*filter.Server](), covered: filterCovered},
 	uint32(h_acf.ClusterID):    {kit: kitOf[*filter.Server](), covered: filterCovered},
-	uint32(h_bsc.ClusterID):    {kit: kitOf[*boolcfg.Server](), host: hostOf[h_bsc.Host](h_bsc.Wrap), covered: []string{"ClearAllAlarms", "SetAlarmsActive", "SetAllEnabledAlarmsActive", "SetCurrentSensitivityLevel", "State"}},
+	uint32(h_bsc.ClusterID):    {kit: kitOf[*boolcfg.Server](), host: hostOf[h_bsc.Host](wrapseam.Wrap[h_bsc.Server, *h_bsc.Server]), covered: []string{"ClearAllAlarms", "SetAlarmsActive", "SetAllEnabledAlarmsActive", "SetCurrentSensitivityLevel", "State"}},
 	uint32(h_price.ClusterID):  {kit: kitOf[*energy.CommodityPriceServer](), covered: []string{"CurrentPrice", "SetCurrency", "SetCurrentPrice", "SetForecast", "SetTariffUnit"}},
-	uint32(h_evse.ClusterID): {kit: kitOf[*energy.EvseServer](), host: hostOf[h_evse.Host](h_evse.Wrap), covered: []string{
+	uint32(h_evse.ClusterID): {kit: kitOf[*energy.EvseServer](), host: hostOf[h_evse.Host](wrapseam.Wrap[h_evse.Server, *h_evse.Server]), covered: []string{
 		"BatteryCapacity", "CircuitCapacity", "FaultState", "MaximumChargeCurrent", "MaximumDischargeCurrent", "SessionID",
 		"SetBatteryCapacity", "SetChargeSchedule", "SetCircuitCapacity", "SetStateOfCharge", "SetUserMaximumChargeCurrent",
 		"SetVehicleID", "State", "StateOfCharge", "SupplyState", "UserMaximumChargeCurrent",
@@ -201,34 +202,34 @@ var hostCases = map[uint32]hostCase{
 	// The camera servers (cluster/camera). HoldUnknownSignals is the kit's
 	// own (decision 744: wrdef.Host stays unchanged), not reached through
 	// the facade yet.
-	uint32(h_wr.ClusterID): {kit: kitOf[*camera.Requestor](), host: hostOf[h_wr.Host](h_wr.Wrap), covered: []string{"Sessions"}, deferred: []string{"HoldUnknownSignals"}},
+	uint32(h_wr.ClusterID): {kit: kitOf[*camera.Requestor](), host: hostOf[h_wr.Host](wrapseam.Wrap[h_wr.Server, *h_wr.Server]), covered: []string{"Sessions"}, deferred: []string{"HoldUnknownSignals"}},
 	// The Thread border router (cluster/threadbr): BorderRouter is the
 	// host's own port, the fail-safe methods the node's wiring.
-	uint32(h_tbrm.ClusterID): {kit: kitOf[*threadbr.ManagementServer](), host: hostOf[h_tbrm.Host](h_tbrm.Wrap), covered: []string{
+	uint32(h_tbrm.ClusterID): {kit: kitOf[*threadbr.ManagementServer](), host: hostOf[h_tbrm.Host](wrapseam.Wrap[h_tbrm.Server, *h_tbrm.Server]), covered: []string{
 		"AttachFailSafe", "BorderRouter", "OnCommissioningComplete", "OnFailSafeExpired",
 	}},
-	uint32(h_tnd.ClusterID):   {kit: kitOf[*threadbr.DiagnosticsServer](), host: hostOf[h_tnd.Host](h_tnd.Wrap)},
-	uint32(h_chime.ClusterID): {kit: kitOf[*camera.Chime](), host: hostOf[h_chime.Host](h_chime.Wrap), covered: []string{"Enabled", "SelectedChime"}},
-	uint32(h_av.ClusterID): {kit: kitOf[*camera.AvSettings](), host: hostOf[h_av.Host](h_av.Wrap), covered: []string{
+	uint32(h_tnd.ClusterID):   {kit: kitOf[*threadbr.DiagnosticsServer](), host: hostOf[h_tnd.Host](wrapseam.Wrap[h_tnd.Server, *h_tnd.Server])},
+	uint32(h_chime.ClusterID): {kit: kitOf[*camera.Chime](), host: hostOf[h_chime.Host](wrapseam.Wrap[h_chime.Server, *h_chime.Server]), covered: []string{"Enabled", "SelectedChime"}},
+	uint32(h_av.ClusterID): {kit: kitOf[*camera.AvSettings](), host: hostOf[h_av.Host](wrapseam.Wrap[h_av.Server, *h_av.Server]), covered: []string{
 		"MovementState", "NextPresetID", "Position", "Presets", "SetPosition", "Streams",
 	}},
-	uint32(h_cs.ClusterID): {kit: kitOf[*camera.AvStream](), host: hostOf[h_cs.Host](h_cs.Wrap), covered: []string{"AudioStreams", "PrivacyModes", "SnapshotStreams", "StreamUsagePriorities", "SupportedStreamUsages", "VideoStreams"}},
-	uint32(h_zm.ClusterID): {kit: kitOf[*camera.Zones](), host: hostOf[h_zm.Host](h_zm.Wrap), covered: []string{"MaxZones", "Sensitivity", "SetSensitivity", "TriggerFor", "TriggerList", "ZoneList"}},
-	uint32(h_wp.ClusterID): {kit: kitOf[*camera.Provider](), host: hostOf[h_wp.Host](h_wp.Wrap), covered: []string{"Sessions", "AttachPeerConnector", "Offer", "Answer", "IceCandidates", "End", "EndLostPeer"}},
-	uint32(h_pa.ClusterID): {kit: kitOf[*camera.PushTransport](), host: hostOf[h_pa.Host](h_pa.Wrap), covered: []string{"AttachTLS", "Close", "Connections"}},
+	uint32(h_cs.ClusterID): {kit: kitOf[*camera.AvStream](), host: hostOf[h_cs.Host](wrapseam.Wrap[h_cs.Server, *h_cs.Server]), covered: []string{"AudioStreams", "PrivacyModes", "SnapshotStreams", "StreamUsagePriorities", "SupportedStreamUsages", "VideoStreams"}},
+	uint32(h_zm.ClusterID): {kit: kitOf[*camera.Zones](), host: hostOf[h_zm.Host](wrapseam.Wrap[h_zm.Server, *h_zm.Server]), covered: []string{"MaxZones", "Sensitivity", "SetSensitivity", "TriggerFor", "TriggerList", "ZoneList"}},
+	uint32(h_wp.ClusterID): {kit: kitOf[*camera.Provider](), host: hostOf[h_wp.Host](wrapseam.Wrap[h_wp.Server, *h_wp.Server]), covered: []string{"Sessions", "AttachPeerConnector", "Offer", "Answer", "IceCandidates", "End", "EndLostPeer"}},
+	uint32(h_pa.ClusterID): {kit: kitOf[*camera.PushTransport](), host: hostOf[h_pa.Host](wrapseam.Wrap[h_pa.Server, *h_pa.Server]), covered: []string{"AttachTLS", "Close", "Connections"}},
 	// AmbientContextSensing (cluster/sensing): HoldTime and
 	// ObjectCountConfig are what Get reads.
 	// The Joint Fabric servers (cluster/jointfabric): the datastore's
 	// getters are what Get reads, OnFabricRemoved and the Attach and
 	// fail-safe methods the node's wiring.
-	uint32(h_jfds.ClusterID): {kit: kitOf[*jointfabric.Datastore](), host: hostOf[h_jfds.Host](h_jfds.Wrap), covered: []string{
+	uint32(h_jfds.ClusterID): {kit: kitOf[*jointfabric.Datastore](), host: hostOf[h_jfds.Host](wrapseam.Wrap[h_jfds.Server, *h_jfds.Server]), covered: []string{
 		"AdminList", "AnchorNodeID", "AnchorRootCA", "AnchorVendorID", "AttachNode", "EndpointBindingList", "EndpointGroupIDList", "FriendlyName",
 		"GroupKeySetList", "GroupList", "NodeACLList", "NodeEndpointList", "NodeKeySetList", "NodeList", "Status",
 	}},
-	uint32(h_jfa.ClusterID): {kit: kitOf[*jointfabric.Administrator](), host: hostOf[h_jfa.Host](h_jfa.Wrap), covered: []string{
+	uint32(h_jfa.ClusterID): {kit: kitOf[*jointfabric.Administrator](), host: hostOf[h_jfa.Host](wrapseam.Wrap[h_jfa.Server, *h_jfa.Server]), covered: []string{
 		"AttachCommissionerReach", "AttachFailSafe", "AttachNode", "OnCommissioningComplete", "OnFailSafeExpired",
 	}},
-	uint32(h_acs.ClusterID): {kit: kitOf[*sensing.AmbientContext](), host: hostOf[h_acs.Host](h_acs.Wrap), covered: []string{"HoldTime", "ObjectCountConfig"}},
+	uint32(h_acs.ClusterID): {kit: kitOf[*sensing.AmbientContext](), host: hostOf[h_acs.Host](wrapseam.Wrap[h_acs.Server, *h_acs.Server]), covered: []string{"HoldTime", "ObjectCountConfig"}},
 	// OccupancySensing (cluster/sensing): HoldTime is what Get reads,
 	// Close the quiesce.
 	uint32(h_occ.ClusterID): {kit: kitOf[*sensing.Occupancy](), covered: []string{"Close", "HoldTime"}},
@@ -249,7 +250,7 @@ var hostCases = map[uint32]hostCase{
 	uint32(h_pump.ClusterID):     {kit: kitOf[*pump.Server](), covered: []string{"Endpoint", "SupportsControlMode", "SupportsOperationMode"}},
 	uint32(h_valve.ClusterID):    {kit: kitOf[*valve.Server](), covered: []string{"AttachMatterTime", "FeatureMap", "RequiresMatterTime"}},
 	uint32(h_ms.ClusterID):       {kit: kitOf[*modeselect.Server]()},
-	uint32(h_sa.ClusterID): {kit: kitOf[*servicearea.Server](), host: hostOf[h_sa.Host](h_sa.Wrap), covered: []string{
+	uint32(h_sa.ClusterID): {kit: kitOf[*servicearea.Server](), host: hostOf[h_sa.Host](wrapseam.Wrap[h_sa.Server, *h_sa.Server]), covered: []string{
 		"SetCurrentArea", "SetEstimatedEndTime", "SetProgress", "SetSelectedAreas", "SetSupportedAreas", "SetSupportedMaps",
 	}},
 	uint32(h_ccl.ClusterID):  {kit: kitOf[*closure.ControlServer](), covered: []string{"FeatureMap", "ReportError", "SetCurrentLatch", "SetCurrentPosition", "SetCurrentSpeed", "SetEngaged", "SetErrorList", "SetMainState"}},
@@ -260,13 +261,13 @@ var hostCases = map[uint32]hostCase{
 	uint32(h_whmg.ClusterID): {kit: kitOf[*energy.WaterHeaterManagementServer](), covered: []string{
 		"BoostState", "EndBoost", "SetEstimatedHeatRequired", "SetHeatDemand", "SetTankPercentage", "SetTankVolume", "State",
 	}},
-	uint32(h_dem.ClusterID): {kit: kitOf[*energy.DeviceEnergyManagementServer](), host: hostOf[h_dem.Host](h_dem.Wrap), covered: []string{
+	uint32(h_dem.ClusterID): {kit: kitOf[*energy.DeviceEnergyManagementServer](), host: hostOf[h_dem.Host](wrapseam.Wrap[h_dem.Server, *h_dem.Server]), covered: []string{
 		"AbsMaxPower", "AbsMinPower", "EsaState", "Forecast", "OptOutState", "PowerAdjustmentCapability",
 		"SetAbsMaxPower", "SetAbsMinPower", "SetEsaState", "SetForecast", "SetOptOutState", "SetPowerAdjustmentCapability",
 	}},
 	uint32(h_ldc.ClusterID):    {kit: kitOf[*appliance.DryerServer](), covered: []string{"SelectedDrynessLevel", "SetSelectedDrynessLevel"}},
-	uint32(h_smoke.ClusterID):  {kit: kitOf[*alarm.Server](), host: hostOf[h_smoke.Host](h_smoke.Wrap), covered: []string{"ExpressedStateOf"}},
-	uint32(h_tariff.ClusterID): {kit: kitOf[*energy.CommodityTariffServer](), host: hostOf[h_tariff.Host](h_tariff.Wrap), covered: []string{"ClearTariff", "UpdateTariff"}},
+	uint32(h_smoke.ClusterID):  {kit: kitOf[*alarm.Server](), host: hostOf[h_smoke.Host](wrapseam.Wrap[h_smoke.Server, *h_smoke.Server]), covered: []string{"ExpressedStateOf"}},
+	uint32(h_tariff.ClusterID): {kit: kitOf[*energy.CommodityTariffServer](), host: hostOf[h_tariff.Host](wrapseam.Wrap[h_tariff.Server, *h_tariff.Server]), covered: []string{"ClearTariff", "UpdateTariff"}},
 	uint32(h_ep.ClusterID):     {kit: kitOf[*energy.PreferenceServer](), covered: []string{"CurrentEnergyBalance", "CurrentLowPowerModeSensitivity"}},
 	uint32(h_bs.ClusterID):     {kit: kitOf[*measurement.HeldBooleanState]()},
 	// The ModeBase derivations (cluster/modebase).
@@ -408,17 +409,19 @@ func TestEveryKitServerHasItsHostDecided(t *testing.T) {
 	}
 }
 
-// TestHostIsTheKitServer: a typed server's Host is the kit's server it
-// wraps, and nil over a host's own server.
+// TestHostIsTheKitServer: the kit's server implements its cluster's Host,
+// so a typed server's Host is the kit's server it is bound to, and nil
+// over a host's own server. (A typed server is bound to a built server
+// only, one that describes its cluster: the zero kit server is held to
+// the Host interface by its type.)
 func TestHostIsTheKitServer(t *testing.T) {
 	t.Parallel()
 	for id, c := range hostCases {
 		if c.host == nil {
 			continue
 		}
-		kit := reflect.New(c.kit.Elem()).Interface().(contract.ClusterServer)
-		if got := c.host.of(kit); got != any(kit) {
-			t.Errorf("cluster 0x%04X: Host %v, want the kit's %T", id, got, kit)
+		if !c.kit.Implements(c.host.typ) {
+			t.Errorf("cluster 0x%04X: the kit's %v does not implement %v", id, c.kit, c.host.typ)
 		}
 		if got := c.host.of(ownServer{id: id}); got != nil {
 			t.Errorf("cluster 0x%04X: Host over a host's own server is %T", id, got)

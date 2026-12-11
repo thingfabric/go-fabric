@@ -783,7 +783,7 @@ func (r *demoFridge) device(opts device.Options) (*device.Refrigerator, error) {
 		return nil, err
 	}
 	r.mu.Lock()
-	r.alarm = rfadef.WrapOn(fridge.Server(rfadef.ClusterID), nil)
+	r.alarm = fridge.RefrigeratorAlarm()
 	r.mu.Unlock()
 	cabinet, err := device.NewTemperatureControlledCabinet(context.Background(), partOf(opts, "demo:fridge:cabinet", conditionCooler), r.cabinet.declarations()...)
 	if err != nil {

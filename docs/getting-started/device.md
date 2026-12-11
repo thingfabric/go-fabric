@@ -371,7 +371,13 @@ Declaring an optional cluster of the device type mounts it, even an empty
 `<cluster>def.Declare{}`; Groups and ScenesManagement are then the
 assembler's. A sensor's measurement cluster is declared the same way —
 `temperaturemeasurementdef.Declare{Initial: …}` — and your reading reaches
-it through the accessor's `Set`. Which clusters each device type mandates,
+it through the accessor's `Set`. Every typed server comes from its
+device: the accessor of the device type (`light.OnOff()`), or, on a device
+held as its `*device.Device` (a part, a device of either of two types),
+`device.ServerOf[onoffdef.Server](d)`, which answers
+`device.ErrClusterNotServed` for a cluster the device does not serve.
+There is no function that wraps a server by hand, so a typed server is
+always bound to a server of its own cluster. Which clusters each device type mandates,
 with the features and attribute constraints it requires, is listed in the
 [device-type reference](../reference/device-types.md); `go doc
 thingfabric.dev/go-fabric/device` lists every typed cluster package.

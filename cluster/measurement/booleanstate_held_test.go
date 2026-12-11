@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // stateEvents records the StateChange events emitted.
@@ -43,7 +44,7 @@ func TestHeldBooleanStateEmitsStateChange(t *testing.T) {
 	ev := &stateEvents{}
 	srv.SetMatterEventEmitter(ev)
 	srv.SetEndpoint(7)
-	typed := bsdef.Wrap(srv)
+	typed := wrapseam.Wrap[bsdef.Server](srv)
 	for _, v := range []bool{true, true, false} {
 		if err := typed.Set(bsdef.Patch{StateValue: &v}); err != nil {
 			t.Fatal(err)
@@ -60,7 +61,7 @@ func TestHeldBooleanStateEmitsStateChange(t *testing.T) {
 	quiet := &stateEvents{}
 	plain.SetMatterEventEmitter(quiet)
 	on := true
-	if err := bsdef.Wrap(plain).Set(bsdef.Patch{StateValue: &on}); err != nil {
+	if err := wrapseam.Wrap[bsdef.Server](plain).Set(bsdef.Patch{StateValue: &on}); err != nil {
 		t.Fatal(err)
 	}
 	if len(quiet.values) != 0 {
@@ -192,7 +193,7 @@ func TestHeldBooleanStateOrigin(t *testing.T) {
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			on := true
-			if err := bsdef.Wrap(srv).Set(bsdef.Patch{StateValue: &on}); err != nil {
+			if err := wrapseam.Wrap[bsdef.Server](srv).Set(bsdef.Patch{StateValue: &on}); err != nil {
 				tb.Fatal(err)
 			}
 		}},
@@ -232,7 +233,7 @@ func TestHeldBooleanStateEventCarriesItsChange(t *testing.T) {
 	ev := &lockedEvents{}
 	srv.SetMatterEventEmitter(ev)
 	srv.SetEndpoint(1)
-	typed := bsdef.Wrap(srv)
+	typed := wrapseam.Wrap[bsdef.Server](srv)
 	var wg sync.WaitGroup
 	for _, v := range []bool{true, false} {
 		wg.Add(1)
@@ -266,7 +267,7 @@ func TestHeldBooleanStateListenerSetsAgain(t *testing.T) {
 	ev := &lockedEvents{}
 	srv.SetMatterEventEmitter(ev)
 	srv.SetEndpoint(1)
-	typed := bsdef.Wrap(srv)
+	typed := wrapseam.Wrap[bsdef.Server](srv)
 	srv.OnAttributeChange(func(c contract.Change) {
 		if v, _ := srv.Value(bsdef.AttrStateValue); v == true {
 			off := false

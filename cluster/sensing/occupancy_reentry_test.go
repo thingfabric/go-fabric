@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // returns runs f and fails the test when it has not returned within ten
@@ -71,7 +72,7 @@ func TestOccupancyListenerSetsTheServerAgain(t *testing.T) {
 		})
 		occ := occdef.OccupancyOccupied
 		var err error
-		returns(t, "host report", func() { err = occdef.Wrap(o).Set(occdef.Patch{Occupancy: &occ}) })
+		returns(t, "host report", func() { err = wrapseam.Wrap[occdef.Server](o).Set(occdef.Patch{Occupancy: &occ}) })
 		if err != nil {
 			t.Fatal(err)
 		}

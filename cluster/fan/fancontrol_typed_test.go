@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // TestTypedFanServer drives fan.Server through its typed server: Get reads
@@ -27,7 +28,7 @@ func TestTypedFanServer(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{st: fandef.State{FanMode: fandef.FanModeLow, PercentSetting: u8(30), PercentCurrent: 30}}
 	srv := newFull(t, d)
-	s := fandef.Wrap(srv)
+	s := wrapseam.Wrap[fandef.Server](srv)
 
 	if st := s.Get(); st.FanMode != fandef.FanModeLow || st.PercentSetting == nil || *st.PercentSetting != 30 || st.SpeedMax != 10 {
 		t.Errorf("state %+v", st)

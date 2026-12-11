@@ -492,7 +492,7 @@ func (v *nonVolatile) storeLabel(ctx context.Context, k *nvKey, key string) {
 		k.owed, k.labelSrv = false, nil
 		return
 	}
-	b, err := json.Marshal(userlabeldef.Wrap(srv).Get().LabelList)
+	b, err := json.Marshal(specserver.StateOf[userlabeldef.State](srv).LabelList)
 	if err == nil {
 		err = v.n.persisted.st.SetSetting(ctx, store.Setting(key), string(b))
 	}

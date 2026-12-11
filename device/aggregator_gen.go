@@ -62,11 +62,9 @@ func NewAggregator(ctx context.Context, opts Options, decls ...Declaration) (*Ag
 }
 
 // Actions is the device's typed Actions server, nil until a declaration mounts it.
-func (d *Aggregator) Actions() *actionsdef.Server {
-	return actionsdef.WrapOn(d.Server(0x0025), d.queue)
-}
+func (d *Aggregator) Actions() *actionsdef.Server { return accessor[actionsdef.Server](d.Device) }
 
 // CommissionerControl is the device's typed CommissionerControl server, nil until a declaration mounts it.
 func (d *Aggregator) CommissionerControl() *commissionercontroldef.Server {
-	return commissionercontroldef.WrapOn(d.Server(0x0751), d.queue)
+	return accessor[commissionercontroldef.Server](d.Device)
 }

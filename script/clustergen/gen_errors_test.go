@@ -176,13 +176,14 @@ func TestGenerateShapes(t *testing.T) {
 		"func (s *Server) HandlePing(fn func(ctx context.Context, req PingRequest) (struct{}, error)) error",
 		"func (s *Server) HandleAsk(fn func(ctx context.Context, req AskRequest) (PairResponseCommand, error)) error",
 		"func (s *Server) RecordEv(data EvEvent) error {", "return em.EmitEvent(EventEv, data)",
-		"type Server struct{ specserver.Wrapper }", "func Wrap(srv contract.ClusterServer) *Server",
+		"type Server struct{ specserver.Wrapper }", "func (*Server) ClusterID() datatype.ClusterID { return ClusterID }",
+		"s, err := wrapseam.Of[Server](srv, nil)",
 	} {
 		if !strings.Contains(hull, want) {
 			t.Errorf("server lacks %q", want)
 		}
 	}
-	for _, unwanted := range []string{"HandlePair", "Untyped any", "Scoped []Pair", "func (s *Server) EmitEv(", "Null []datatype.AttributeID", "Commands []datatype.CommandID", "Events []datatype.EventID"} {
+	for _, unwanted := range []string{"HandlePair", "Untyped any", "Scoped []Pair", "func (s *Server) EmitEv(", "Null []datatype.AttributeID", "Commands []datatype.CommandID", "Events []datatype.EventID", "func Wrap(", "func WrapOn("} {
 		if strings.Contains(hull, unwanted) {
 			t.Errorf("server has %q", unwanted)
 		}

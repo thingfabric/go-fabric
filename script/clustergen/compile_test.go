@@ -4,6 +4,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -112,12 +113,22 @@ func TestMatterJSFixtures(t *testing.T) {
 `
 
 // TestEveryClusterGeneratesAndCompiles generates every cluster of the
-// snapshot into a scratch module that replaces this one, vets it — which
-// compiles every package, its typed server and its generated test — and
-// runs the generated tests of the clusters matter.js wire fixtures exist
-// for, together with a test that round-trips each fixture through the
-// generated codecs. (The committed packages run their generated tests,
-// TestTypedServer among them, in the module's own suite.)
+// snapshot into a scratch directory, builds every package and compiles
+// its generated test, and runs the generated tests of the clusters
+// matter.js wire fixtures exist for, together with a test that
+// round-trips each fixture through the generated codecs. (The committed
+// packages run their generated tests, TestTypedServer among them, in the
+// module's own suite.)
+//
+// The scratch packages are this module's packages: a generated package
+// binds its typed server through the module's internal seam
+// (internal/wrapseam, review finding #102), which a package of another
+// module may not import. They reach the go tool through an overlay under
+// script/clustergen/testdata/gentest — files the go tool reads from the
+// scratch directory and that never exist in the checkout, so a test that
+// walks the tree in parallel never sees them. The go tool cannot vet a
+// package that exists only in an overlay (vet changes into the package's
+// directory); the module's own `go vet ./...` vets the committed ones.
 func TestEveryClusterGeneratesAndCompiles(t *testing.T) {
 	if testing.Short() {
 		t.Skip("compiles every cluster; skipped in -short")
@@ -127,7 +138,8 @@ func TestEveryClusterGeneratesAndCompiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := t.TempDir()
+	scratch := t.TempDir()
+	dir := filepath.Join(scratch, "gentest")
 	if err := run([]string{"-all", "-out", dir}, &strings.Builder{}); err != nil {
 		t.Fatal(err)
 	}
@@ -152,45 +164,74 @@ func TestEveryClusterGeneratesAndCompiles(t *testing.T) {
 			t.Errorf("%s has no %s: %v", e.Name(), file, err)
 		}
 	}
-	goMod := fmt.Sprintf("module gentest\n\ngo 1.27.2\n\nrequire thingfabric.dev/go-fabric v0.0.0\n\nreplace thingfabric.dev/go-fabric => %s\n", root)
-	sum, err := os.ReadFile(filepath.Join(root, "go.sum"))
+	const virtual = "script/clustergen/testdata/gentest"
+	var imports strings.Builder
+	for _, p := range fixtureClusters {
+		fmt.Fprintf(&imports, "\t_ \"thingfabric.dev/go-fabric/%s/%s\"\n", virtual, p)
+	}
+	fixtures := filepath.Join(dir, "fixtures", "fixtures_test.go")
+	if err := os.MkdirAll(filepath.Dir(fixtures), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	src := fmt.Sprintf(fixtureTest, imports.String(), filepath.Join(root, "bridge", "testdata", "application-wire-fixtures.json"))
+	if err := os.WriteFile(fixtures, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// The overlay: every generated file under its virtual path.
+	replace := map[string]string{}
+	var pkgs []string
+	pkgEntries, err := os.ReadDir(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var imports strings.Builder
-	for _, p := range fixtureClusters {
-		fmt.Fprintf(&imports, "\t_ \"gentest/%s\"\n", p)
-	}
-	files := map[string]string{
-		"go.mod":                    goMod,
-		"go.sum":                    string(sum),
-		"fixtures/fixtures_test.go": fmt.Sprintf(fixtureTest, imports.String(), filepath.Join(root, "bridge", "testdata", "application-wire-fixtures.json")),
-	}
-	for name, content := range files {
-		path := filepath.Join(dir, name)
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	for _, e := range pkgEntries {
+		files, err := os.ReadDir(filepath.Join(dir, e.Name()))
+		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-			t.Fatal(err)
+		for _, f := range files {
+			replace[filepath.Join(root, virtual, e.Name(), f.Name())] = filepath.Join(dir, e.Name(), f.Name())
 		}
+		if e.Name() != "fixtures" { // a test only
+			pkgs = append(pkgs, "./"+virtual+"/"+e.Name())
+		}
+	}
+	overlay, err := json.Marshal(struct{ Replace map[string]string }{replace})
+	if err != nil {
+		t.Fatal(err)
+	}
+	overlayFile := filepath.Join(scratch, "overlay.json")
+	if err := os.WriteFile(overlayFile, overlay, 0o600); err != nil {
+		t.Fatal(err)
 	}
 	gotool, err := exec.LookPath("go")
 	if err != nil {
 		t.Skip("no go tool on PATH")
 	}
-	env := append(os.Environ(), "GOFLAGS=-mod=mod", "GOPROXY=off", "GOWORK=off")
-	test := make([]string, 0, 3+len(fixtureClusters))
-	test = append(test, "test", "-count=1", "./fixtures")
-	for _, p := range fixtureClusters {
-		test = append(test, "./"+p)
+	bin := filepath.Join(scratch, "bin")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
 	}
-	for _, args := range [][]string{{"vet", "./..."}, test} {
+	env := append(os.Environ(), "GOWORK=off", "GOFLAGS=")
+	for _, args := range [][]string{
+		append([]string{"build", "-overlay", overlayFile}, pkgs...),
+		append([]string{"test", "-c", "-vet=off", "-overlay", overlayFile, "-o", bin + string(filepath.Separator), "./" + virtual + "/fixtures"}, pkgs...),
+	} {
 		cmd := exec.CommandContext(t.Context(), gotool, args...) //nolint:gosec // the go tool of this toolchain, fixed arguments
-		cmd.Dir = dir
+		cmd.Dir = root
 		cmd.Env = env
 		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("go %s: %v\n%s", strings.Join(args, " "), err, out)
+			t.Fatalf("go %s: %v\n%s", args[0], err, out)
+		}
+	}
+	// The fixture round trip and the generated tests of the fixture
+	// clusters, run from the scratch directory (the packages' own
+	// directories exist only in the overlay).
+	for _, p := range append([]string{"fixtures"}, fixtureClusters...) {
+		cmd := exec.CommandContext(t.Context(), filepath.Join(bin, p+".test"), "-test.count=1") //nolint:gosec // a test binary this test compiled
+		cmd.Dir = scratch
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%s: %v\n%s", p, err, out)
 		}
 	}
 }

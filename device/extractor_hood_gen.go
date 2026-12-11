@@ -68,15 +68,15 @@ func NewExtractorHood(ctx context.Context, opts Options, decls ...Declaration) (
 
 // FanControl is the device's typed FanControl server; the type mandates it.
 func (d *ExtractorHood) FanControl() *fancontroldef.Server {
-	return fancontroldef.WrapOn(d.Server(0x0202), d.queue)
+	return accessor[fancontroldef.Server](d.Device)
 }
 
 // HepaFilterMonitoring is the device's typed HepaFilterMonitoring server, nil until a declaration mounts it.
 func (d *ExtractorHood) HepaFilterMonitoring() *hepafiltermonitoringdef.Server {
-	return hepafiltermonitoringdef.WrapOn(d.Server(0x0071), d.queue)
+	return accessor[hepafiltermonitoringdef.Server](d.Device)
 }
 
 // ActivatedCarbonFilterMonitoring is the device's typed ActivatedCarbonFilterMonitoring server, nil until a declaration mounts it.
 func (d *ExtractorHood) ActivatedCarbonFilterMonitoring() *activatedcarbonfiltermonitoringdef.Server {
-	return activatedcarbonfiltermonitoringdef.WrapOn(d.Server(0x0072), d.queue)
+	return accessor[activatedcarbonfiltermonitoringdef.Server](d.Device)
 }

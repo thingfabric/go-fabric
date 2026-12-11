@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // TestTypedSetRules: every rule of the host's Set — the served attributes,
@@ -21,7 +22,7 @@ import (
 func TestTypedSetRules(t *testing.T) {
 	t.Parallel()
 	srv, em := newServer(t, full(nil))
-	s := def.Wrap(srv)
+	s := wrapseam.Wrap[def.Server](srv)
 	if err := srv.SetAttributes(specbase.Values{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("an unserved attribute: %v", err)
 	}
@@ -58,7 +59,7 @@ func TestTypedSetRules(t *testing.T) {
 	narrow := full(nil)
 	narrow.AlarmsSupported, narrow.AlarmsEnabled = def.AlarmModeVisual, def.AlarmModeVisual
 	srv2, _ := newServer(t, narrow)
-	if err := def.Wrap(srv2).Set(def.Patch{AlarmsEnabled: pv(def.AlarmModeAudible)}); !errors.Is(err, boolcfg.ErrInvalidConfig) {
+	if err := wrapseam.Wrap[def.Server](srv2).Set(def.Patch{AlarmsEnabled: pv(def.AlarmModeAudible)}); !errors.Is(err, boolcfg.ErrInvalidConfig) {
 		t.Errorf("AlarmsEnabled outside AlarmsSupported: %v", err)
 	}
 }

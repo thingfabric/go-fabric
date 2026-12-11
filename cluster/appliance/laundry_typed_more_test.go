@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 
 	"thingfabric.dev/go-fabric/cluster/appliance"
 	ldc "thingfabric.dev/go-fabric/cluster/spec/laundrydryercontrols"
@@ -40,7 +41,7 @@ func TestTypedLaundrySetRefusals(t *testing.T) {
 	if err := dryer.SetAttributes(specbase.Values{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("an unserved attribute: %v", err)
 	}
-	s := ldc.Wrap(dryer)
+	s := wrapseam.Wrap[ldc.Server](dryer)
 	if err := s.Set(ldc.Patch{SupportedDrynessLevels: ptrTo([]ldc.DrynessLevelEnum{ldc.DrynessLevelLow})}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("SupportedDrynessLevels: %v", err)
 	}
@@ -61,7 +62,7 @@ func TestTypedWasherConfiguredLists(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := lwc.Wrap(washer)
+	s := wrapseam.Wrap[lwc.Server](washer)
 	if err := s.Set(lwc.Patch{SpinSpeeds: ptrTo([]string{"400", "800"}), SupportedRinses: ptrTo([]lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal})}); err != nil {
 		t.Errorf("the configured lists themselves: %v", err)
 	}

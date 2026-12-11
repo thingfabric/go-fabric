@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 func ptrOf[T any](v T) *T { return &v }
@@ -29,7 +30,7 @@ func typedThermostat(t *testing.T) *tdef.Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return tdef.Wrap(srv)
+	return wrapseam.Wrap[tdef.Server](srv)
 }
 
 func TestThermostatTypedSetGetOnChanged(t *testing.T) {
@@ -151,7 +152,7 @@ func TestThermostatTypedSetPresets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := tdef.Wrap(srv)
+	s := wrapseam.Wrap[tdef.Server](srv)
 
 	// A handle the old list does not hold is refused (NOT_FOUND), and the
 	// patch's LocalTemperature is not stored.

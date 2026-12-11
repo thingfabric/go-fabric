@@ -63,15 +63,15 @@ func NewElectricalSensor(ctx context.Context, opts Options, decls ...Declaration
 
 // PowerTopology is the device's typed PowerTopology server; the type mandates it.
 func (d *ElectricalSensor) PowerTopology() *powertopologydef.Server {
-	return powertopologydef.WrapOn(d.Server(0x009C), d.queue)
+	return accessor[powertopologydef.Server](d.Device)
 }
 
 // ElectricalPowerMeasurement is the device's typed ElectricalPowerMeasurement server, nil until a declaration mounts it.
 func (d *ElectricalSensor) ElectricalPowerMeasurement() *electricalpowermeasurementdef.Server {
-	return electricalpowermeasurementdef.WrapOn(d.Server(0x0090), d.queue)
+	return accessor[electricalpowermeasurementdef.Server](d.Device)
 }
 
 // ElectricalEnergyMeasurement is the device's typed ElectricalEnergyMeasurement server, nil until a declaration mounts it.
 func (d *ElectricalSensor) ElectricalEnergyMeasurement() *electricalenergymeasurementdef.Server {
-	return electricalenergymeasurementdef.WrapOn(d.Server(0x0091), d.queue)
+	return accessor[electricalenergymeasurementdef.Server](d.Device)
 }

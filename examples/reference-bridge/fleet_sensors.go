@@ -627,7 +627,7 @@ func (c *demoContactSensor) device(opts device.Options) (*device.ContactSensor, 
 	state := d.BooleanState()
 	c.bind(func(v bool) error { return state.Set(bsdef.Patch{StateValue: &v}) })
 	c.mu.Lock()
-	c.config = bscdef.WrapOn(d.Server(bscdef.ClusterID), nil)
+	c.config = d.BooleanStateConfiguration()
 	c.mu.Unlock()
 	return d, nil
 }

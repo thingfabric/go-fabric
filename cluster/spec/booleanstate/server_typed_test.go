@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 type emitted struct {
@@ -41,7 +42,7 @@ func TestTypedRecord(t *testing.T) {
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
 	srv.SetEndpoint(3)
-	s := booleanstatedef.Wrap(srv)
+	s := wrapseam.Wrap[booleanstatedef.Server](srv)
 	if err := s.RecordStateChange(booleanstatedef.StateChangeEvent{StateValue: true}); err != nil {
 		t.Fatal(err)
 	}
@@ -56,10 +57,10 @@ func TestTypedRecord(t *testing.T) {
 	}
 	plain.SetMatterEventEmitter(rec)
 	plain.SetEndpoint(3)
-	if err := booleanstatedef.Wrap(plain).RecordStateChange(booleanstatedef.StateChangeEvent{}); !errors.Is(err, specserver.ErrNotEmitted) {
+	if err := wrapseam.Wrap[booleanstatedef.Server](plain).RecordStateChange(booleanstatedef.StateChangeEvent{}); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("an event outside the EventList: %v", err)
 	}
-	if err := booleanstatedef.Wrap(struct{ contract.ClusterServer }{srv}).RecordStateChange(booleanstatedef.StateChangeEvent{}); !errors.Is(err, specserver.ErrNoEvents) {
+	if err := wrapseam.Wrap[booleanstatedef.Server](struct{ contract.ClusterServer }{srv}).RecordStateChange(booleanstatedef.StateChangeEvent{}); !errors.Is(err, specserver.ErrNoEvents) {
 		t.Errorf("a server without EmitEvent: %v", err)
 	}
 }

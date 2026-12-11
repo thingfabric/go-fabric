@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	commtr "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // TestTypedCommodityMeteringServer: Set keeps the setters' rules — a
@@ -22,7 +23,7 @@ func TestTypedCommodityMeteringServer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := commtr.Wrap(srv)
+	s := wrapseam.Wrap[commtr.Server](srv)
 	one := []commtr.MeteredQuantityStruct{{TariffComponentIds: []uint32{1}, Quantity: 5}}
 	if err := s.Set(commtr.Patch{MeteredQuantity: new(spec.ValueOf(one))}); !errors.Is(err, energy.ErrMeteringNoMaximum) {
 		t.Errorf("without a maximum: %v", err)

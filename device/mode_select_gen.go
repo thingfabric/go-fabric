@@ -53,5 +53,5 @@ func NewModeSelect(ctx context.Context, opts Options, decls ...Declaration) (*Mo
 
 // ModeSelect is the device's typed ModeSelect server; the type mandates it.
 func (d *ModeSelect) ModeSelect() *modeselectdef.Server {
-	return modeselectdef.WrapOn(d.Server(0x0050), d.queue)
+	return accessor[modeselectdef.Server](d.Device)
 }

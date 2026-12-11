@@ -71,15 +71,15 @@ func NewWaterHeater(ctx context.Context, opts Options, decls ...Declaration) (*W
 
 // WaterHeaterManagement is the device's typed WaterHeaterManagement server; the type mandates it.
 func (d *WaterHeater) WaterHeaterManagement() *waterheatermanagementdef.Server {
-	return waterheatermanagementdef.WrapOn(d.Server(0x0094), d.queue)
+	return accessor[waterheatermanagementdef.Server](d.Device)
 }
 
 // WaterHeaterMode is the device's typed WaterHeaterMode server; the type mandates it.
 func (d *WaterHeater) WaterHeaterMode() *waterheatermodedef.Server {
-	return waterheatermodedef.WrapOn(d.Server(0x009E), d.queue)
+	return accessor[waterheatermodedef.Server](d.Device)
 }
 
 // Thermostat is the device's typed Thermostat server; the type mandates it.
 func (d *WaterHeater) Thermostat() *thermostatdef.Server {
-	return thermostatdef.WrapOn(d.Server(0x0201), d.queue)
+	return accessor[thermostatdef.Server](d.Device)
 }

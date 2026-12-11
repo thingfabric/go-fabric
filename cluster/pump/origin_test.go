@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -29,7 +30,7 @@ func TestPumpOrigins(t *testing.T) {
 	srv := newFull(t, d)
 
 	mode := pumpdef.OperationModeMaximum
-	if err := pumpdef.Wrap(srv).Set(pumpdef.Patch{OperationMode: &mode}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := wrapseam.Wrap[pumpdef.Server](srv).Set(pumpdef.Patch{OperationMode: &mode}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("host set: %v, want ErrNotHeld", err)
 	}
 	if _, err := srv.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(pumpdef.OperationModeMaximum)); err != nil || d.st.OperationMode != pumpdef.OperationModeMaximum {

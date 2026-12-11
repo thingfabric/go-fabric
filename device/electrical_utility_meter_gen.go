@@ -54,5 +54,5 @@ func NewElectricalUtilityMeter(ctx context.Context, opts Options, decls ...Decla
 
 // MeterIdentification is the device's typed MeterIdentification server; the type mandates it.
 func (d *ElectricalUtilityMeter) MeterIdentification() *meteridentificationdef.Server {
-	return meteridentificationdef.WrapOn(d.Server(0x0B06), d.queue)
+	return accessor[meteridentificationdef.Server](d.Device)
 }

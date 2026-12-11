@@ -11,6 +11,7 @@ import (
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // TestServiceAreaOrigins is the origin audit of the ServiceArea server:
@@ -25,7 +26,7 @@ func TestServiceAreaOrigins(t *testing.T) {
 	},
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if err := sa.Wrap(srv).Set(sa.Patch{CurrentArea: ptr(spec.ValueOf(uint32(7)))}); err != nil {
+			if err := wrapseam.Wrap[sa.Server](srv).Set(sa.Patch{CurrentArea: ptr(spec.ValueOf(uint32(7)))}); err != nil {
 				tb.Fatal(err)
 			}
 		}},
