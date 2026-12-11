@@ -12,7 +12,6 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	gcdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	ncdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
@@ -69,20 +68,19 @@ func TestThreadBorderRouterOverTheWire(t *testing.T) {
 		t.Errorf("active dataset %x, want empty", ds.Dataset)
 	}
 
-	set := client.CommandAt(ep, tbrm.ClusterID, tbrm.CmdSetActiveDatasetRequest)
 	crumb := uint64(7)
 	req := tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset, Breadcrumb: &crumb}
 	var se *client.StatusError
-	if _, err := fabrictest.InvokeUntimed(ctx, pair, set.Endpoint, spec.CustomRequest{Cluster: set.Cluster, Command: set.Command, Fields: req}); !errors.As(err, &se) || se.Status != im.StatusNeedsTimedInteraction {
+	if _, err := fabrictest.InvokeUntimed(ctx, pair, ep, req); !errors.As(err, &se) || se.Status != im.StatusNeedsTimedInteraction {
 		t.Errorf("untimed SetActiveDatasetRequest: %v, want NEEDS_TIMED_INTERACTION", err)
 	}
-	if _, err := fabrictest.InvokeTimed(ctx, pair, set.Endpoint, spec.CustomRequest{Cluster: set.Cluster, Command: set.Command, Fields: req}); !errors.As(err, &se) || se.Status != im.StatusFailsafeRequired {
+	if _, err := fabrictest.InvokeTimed(ctx, pair, ep, req); !errors.As(err, &se) || se.Status != im.StatusFailsafeRequired {
 		t.Errorf("unarmed SetActiveDatasetRequest: %v, want FAILSAFE_REQUIRED", err)
 	}
 
 	_, err = fabrictest.Invoke(ctx, pair, 0, gcdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 1})
 	mustT(t, err)
-	if _, err := fabrictest.InvokeTimed(ctx, pair, set.Endpoint, spec.CustomRequest{Cluster: set.Cluster, Command: set.Command, Fields: req}); err != nil {
+	if _, err := fabrictest.InvokeTimed(ctx, pair, ep, req); err != nil {
 		t.Fatalf("armed SetActiveDatasetRequest: %v", err)
 	}
 	if !bytes.Equal(fake.Active(), chipDataset) || fake.State() != "leader" {
@@ -99,7 +97,7 @@ func TestThreadBorderRouterOverTheWire(t *testing.T) {
 		t.Errorf("management %+v", st)
 	}
 	// A second activation finds the dataset configured (:223-230).
-	if _, err := fabrictest.InvokeTimed(ctx, pair, set.Endpoint, spec.CustomRequest{Cluster: set.Cluster, Command: set.Command, Fields: req}); !errors.As(err, &se) || se.Status != im.StatusInvalidInState {
+	if _, err := fabrictest.InvokeTimed(ctx, pair, ep, req); !errors.As(err, &se) || se.Status != im.StatusInvalidInState {
 		t.Errorf("second SetActiveDatasetRequest: %v, want INVALID_IN_STATE", err)
 	}
 

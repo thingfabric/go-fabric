@@ -342,8 +342,23 @@ func readStatusIBFields(dec *tlv.Decoder, st *StatusIB) error {
 	}
 }
 
-// responsePath is the path of a response entry: an InvokeResponse names
-// its command's endpoint, and an entry whose path names none is read on
-// endpoint 0, as before the two path types (review #104) — the answer is
-// matched to its command by position or CommandRef, never by this path.
-func responsePath(p CommandPath) ConcreteCommandPath { return dispatchPath(p) }
+// responsePath is the path of a response entry. An entry whose path names
+// no endpoint is accepted and read on endpoint 0: matter.js decodes the
+// response with the endpoint optional
+// (packages/types/src/protocol/types/TlvCommandPath.ts:16,
+// packages/protocol/src/interaction/InteractionMessenger.ts:1286 at
+// db91886c) and copies the path into its result unchecked
+// (packages/protocol/src/action/client/ClientInteraction.ts:595-599,
+// :624-628), the answer matched to its command by position or CommandRef
+// (:556-557, :609-610), never by this path. connectedhomeip refuses the
+// whole response (src/app/CommandSender.cpp:428, :441, :472 at 6170af84).
+// Endpoint 0 stands where matter.js's result holds no endpoint.
+func responsePath(p CommandPath) ConcreteCommandPath {
+	switch p := p.(type) {
+	case ConcreteCommandPath:
+		return p
+	case WildcardCommandPath:
+		return p.At(0)
+	}
+	return ConcreteCommandPath{}
+}

@@ -623,9 +623,9 @@ starts from what the last one saw.
 
 All four go through the node and its CASE session. The peer set
 establishes CASE when no session is live. Their types are
-`controller/client`'s own: `AttributePath`, `CommandPath`, `EventPath`
-(built with `client.AttributeAt`, `client.ClusterAt`, `client.CommandAt`,
-`client.EventAt`), `ReadRequest`, `SubscribeRequest`, `Report`,
+`controller/client`'s own: `AttributePath`, `EventPath` (built with
+`client.AttributeAt`, `client.ClusterAt`, `client.EventAt`), the
+generated requests or a `CustomRequest` for an invoke, `ReadRequest`, `SubscribeRequest`, `Report`,
 `WriteRequest`, `InvokeOptions`, `Result` and `StatusError`. Each type's
 doc comment names the fields a host sets.
 

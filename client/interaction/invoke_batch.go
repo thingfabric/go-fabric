@@ -32,8 +32,11 @@ type CommandRequest struct {
 }
 
 // Path is the command path r is invoked on: its endpoint, and the cluster
-// and command its request names.
+// and command its request names; without a request, the endpoint alone.
 func (r CommandRequest) Path() im.ConcreteCommandPath {
+	if r.Request == nil {
+		return im.ConcreteCommandPath{Endpoint: r.Endpoint}
+	}
 	cluster, command := r.Request.RequestCommand()
 	return im.ConcreteCommandPath{Endpoint: r.Endpoint, Cluster: cluster, Command: command}
 }

@@ -255,7 +255,9 @@ type Dispatcher interface {
 	// cluster-native struct for the command's request payload (or
 	// nil for parameterless commands). The response value is the
 	// cluster-native struct for the command's response (or nil for
-	// status-only commands).
+	// status-only commands). path is always concrete: a wildcard-endpoint
+	// command reaches a dispatcher only through [AuthorizingInvoker], and
+	// one that is no AuthorizingInvoker never runs it.
 	Invoke(ctx context.Context, subject contract.Subject, path ConcreteCommandPath, fields any) InvokeResult
 }
 

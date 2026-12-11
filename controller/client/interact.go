@@ -5,6 +5,7 @@ package client
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"sync"
 
@@ -291,6 +292,9 @@ func routeInvoke(r *interaction.ClientRequest) {
 // [spec.CustomRequest]; the path is derived from ep and req
 // ([interaction.Interaction.Invoke]).
 func (n *Node) Invoke(ctx context.Context, ep datatype.EndpointNumber, req spec.RequestPayload, opts InvokeOptions) (Result, error) {
+	if req == nil {
+		return Result{}, interaction.ErrNoCommands // before the ICD hold
+	}
 	ia, err := n.interaction()
 	if err != nil {
 		return Result{}, err
@@ -317,6 +321,14 @@ func (n *Node) Invoke(ctx context.Context, ep datatype.EndpointNumber, req spec.
 // exchange failure is the error and the Err of each of its commands'
 // Results; the Results of the other batches stand.
 func (n *Node) InvokeBatch(ctx context.Context, cmds []CommandRequest, opts InvokeOptions) ([]Result, error) {
+	for i, c := range cmds {
+		if c.Request == nil {
+			return nil, fmt.Errorf("%w: command %d has no request", interaction.ErrNoCommands, i) // before the ICD hold
+		}
+	}
+	if len(cmds) == 0 {
+		return nil, interaction.ErrNoCommands
+	}
 	ia, err := n.interaction()
 	if err != nil {
 		return nil, err

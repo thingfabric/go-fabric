@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/netinfra"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	tdir "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory"
 	wdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkmanagement"
 	"thingfabric.dev/go-fabric/controller/client"
@@ -58,13 +57,12 @@ func TestNetinfraOverTheWire(t *testing.T) {
 		t.Error("NetworkPassphraseResponse does not carry the passphrase")
 	}
 
-	add := client.CommandAt(ep, tdir.ClusterID, tdir.CmdAddNetwork)
-	_, err = fabrictest.InvokeUntimed(ctx, pair, add.Endpoint, spec.CustomRequest{Cluster: add.Cluster, Command: add.Command, Fields: tdir.AddNetworkRequest{OperationalDataset: dataset1}})
+	_, err = fabrictest.InvokeUntimed(ctx, pair, ep, tdir.AddNetworkRequest{OperationalDataset: dataset1})
 	var se *client.StatusError
 	if !errors.As(err, &se) || se.Status != im.StatusNeedsTimedInteraction {
 		t.Errorf("untimed AddNetwork: %v, want NEEDS_TIMED_INTERACTION", err)
 	}
-	_, err = fabrictest.InvokeTimed(ctx, pair, add.Endpoint, spec.CustomRequest{Cluster: add.Cluster, Command: add.Command, Fields: tdir.AddNetworkRequest{OperationalDataset: dataset1}})
+	_, err = fabrictest.InvokeTimed(ctx, pair, ep, tdir.AddNetworkRequest{OperationalDataset: dataset1})
 	mustT(t, err)
 
 	pref := client.AttributeAt(ep, tdir.ClusterID, tdir.AttrPreferredExtendedPanId)

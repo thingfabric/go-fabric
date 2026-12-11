@@ -261,7 +261,7 @@ func TestHandleInvokeRequestSuccessWithResponse(t *testing.T) {
 	}
 	req := InvokeRequest{
 		Invokes: []CommandInvocation{
-			{Path: WildcardCommandPath{Cluster: 0x0006, Command: 1}},
+			{Path: ConcreteCommandPath{Cluster: 0x0006, Command: 1}},
 		},
 	}
 	ir := HandleInvokeRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
@@ -281,7 +281,7 @@ func TestHandleInvokeRequestStatusOnlySuccess(t *testing.T) {
 	d := &fakeDispatcher{invokeStat: StatusSuccess}
 	req := InvokeRequest{
 		Invokes: []CommandInvocation{
-			{Path: WildcardCommandPath{Cluster: 0x0006, Command: 0}},
+			{Path: ConcreteCommandPath{Cluster: 0x0006, Command: 0}},
 		},
 	}
 	ir := HandleInvokeRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
@@ -299,7 +299,7 @@ func TestHandleInvokeRequestFailureProducesStatusIB(t *testing.T) {
 	d := &fakeDispatcher{invokeStat: StatusUnsupportedCommand}
 	req := InvokeRequest{
 		Invokes: []CommandInvocation{
-			{Path: WildcardCommandPath{Cluster: 0x0006, Command: 0xFF}},
+			{Path: ConcreteCommandPath{Cluster: 0x0006, Command: 0xFF}},
 		},
 	}
 	ir := HandleInvokeRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
@@ -391,7 +391,7 @@ func TestHandleInvokeRequest_CommandRef_AbsentWhenNotInRequest(t *testing.T) {
 	t.Parallel()
 
 	d := &fakeDispatcher{invokeStat: StatusSuccess}
-	path := WildcardCommandPath{Cluster: 0x0006, Command: 0x01}
+	path := ConcreteCommandPath{Cluster: 0x0006, Command: 0x01}
 
 	t.Run("absent_in_request_absent_in_response", func(t *testing.T) {
 		t.Parallel()

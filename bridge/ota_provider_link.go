@@ -256,8 +256,8 @@ func (s *PeerSession) Invoke(ctx context.Context, endpoint datatype.EndpointNumb
 // whatever path it names: the response is attributed to the one request,
 // as matter.js attributes the response of a single command by its
 // singleCommandRef and only logs its path
-// (packages/protocol/src/action/client/ClientInteraction.ts:513, :538-539
-// at db021da0). Comparing the path would be ahead of matter.js (review
+// (packages/protocol/src/action/client/ClientInteraction.ts:531, :556-557
+// at db91886c). Comparing the path would be ahead of matter.js (review
 // II, R2-P6-err-0313).
 func decodeInvokeResult(payload []byte, commandID datatype.CommandID) (*spec.Node, error) {
 	resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(payload), func(_ im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {

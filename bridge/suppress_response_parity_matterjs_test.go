@@ -27,7 +27,7 @@ import (
 // before dispatch; with SuppressResponse the bridge sends nothing, without
 // it the error StatusResponse goes out as before.
 
-func encodeInvokeWith(t *testing.T, suppress, timed bool, paths ...im.ConcreteCommandPath) []byte {
+func encodeInvokeWith(t *testing.T, suppress, timed bool, paths ...im.CommandPath) []byte {
 	t.Helper()
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
@@ -97,7 +97,7 @@ func TestParityMatterJS_SuppressResponseSuppressesErrorStatuses(t *testing.T) {
 				// (CommandInvokeResponse.ts #processConcrete).
 				name: "batch reject", opcode: im.OpcodeInvokeRequest,
 				payload: func(s bool) []byte {
-					return encodeInvokeWith(t, s, false, path, im.ConcreteCommandPath{Endpoint: 2, Cluster: 0x0006, Command: 0x02})
+					return encodeInvokeWith(t, s, false, path, im.WildcardCommandPath{Cluster: 0x0006, Command: 0x02})
 				},
 				status: im.StatusInvalidAction,
 			},
@@ -114,7 +114,7 @@ func TestParityMatterJS_SuppressResponseSuppressesErrorStatuses(t *testing.T) {
 				// MaxPathsPerInvoke is InvalidAction.
 				name: "too many paths", opcode: im.OpcodeInvokeRequest,
 				payload: func(s bool) []byte {
-					paths := make([]im.ConcreteCommandPath, im.DefaultMaxPathsPerInvoke+1)
+					paths := make([]im.CommandPath, im.DefaultMaxPathsPerInvoke+1)
 					for i := range paths {
 						paths[i] = im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(i), Cluster: 0x0006, Command: 0x01}
 					}

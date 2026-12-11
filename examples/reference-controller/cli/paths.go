@@ -173,6 +173,9 @@ func (p path) commandPath(group bool) (datatype.EndpointNumber, spec.CustomReque
 	if !p.hasCluster || p.element == "" || (!group && !p.hasEP) {
 		return 0, spec.CustomRequest{}, nil, errors.New("a command path is concrete: <endpoint>/<Cluster>/<Command>")
 	}
+	if group && p.hasEP {
+		return 0, spec.CustomRequest{}, nil, errors.New("a group command names no endpoint: <Cluster>/<Command>")
+	}
 	req := spec.CustomRequest{Cluster: p.cluster}
 	if n, err := parseU32(p.element); err == nil {
 		req.Command = datatype.CommandID(n)

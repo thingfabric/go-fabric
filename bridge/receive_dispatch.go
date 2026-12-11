@@ -905,6 +905,10 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	// reply.
 	reqPaths := make([]string, 0, len(req.Invokes))
 	for _, ir := range req.Invokes {
+		if ir.Path == nil {
+			reqPaths = append(reqPaths, "no path")
+			continue
+		}
 		at, _ := ir.Path.(im.ConcreteCommandPath)
 		reqPaths = append(reqPaths, fmt.Sprintf("ep=%d cl=0x%04X cmd=0x%X", at.Endpoint, ir.Path.ClusterID(), ir.Path.CommandID()))
 	}

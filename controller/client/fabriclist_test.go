@@ -13,7 +13,11 @@ import (
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/node"
 )
 
 // TestUpdateFabricScopedList (review #105): the typed read-modify-write
@@ -115,3 +119,72 @@ func TestUpdateFabricScopedList(t *testing.T) {
 }
 
 var errStop = errors.New("stop")
+
+// TestUpdateFabricScopedListIsConditional (review C-G3 N3): the write
+// carries the DataVersion the read reported, so a change another write
+// made in between is refused with DATA_VERSION_MISMATCH rather than
+// overwritten; a Binding list goes in chunks and is replaced whole; a
+// path that names no attribute, and a read of a scalar, write nothing.
+func TestUpdateFabricScopedListIsConditional(t *testing.T) {
+	t.Parallel()
+	sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: device.StringKey("switch"), Name: "switch"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	site := fabrictest.NewSite(t, fabrictest.Options{})
+	pair := site.UncommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Bridged: []node.Endpoint{sw}}})
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	n, err := pair.Controller.CommissionNode(ctx, pair.Device, client.CommissionOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ep, _ := sw.EndpointNumber()
+	binding := client.AttributeAt(ep, bindingdef.ClusterID, bindingdef.AttrBinding)
+	target := func(e datatype.EndpointNumber) bindingdef.TargetStruct {
+		node := datatype.NodeID(0x77)
+		return bindingdef.TargetStruct{Node: &node, Endpoint: &e}
+	}
+	add := func(es []bindingdef.TargetStruct, e datatype.EndpointNumber) []bindingdef.TargetStruct {
+		return append(es, target(e))
+	}
+	// Two entries through the chunked write.
+	if err := client.UpdateFabricScopedList(ctx, n, binding, func(es []bindingdef.TargetStruct) ([]bindingdef.TargetStruct, error) {
+		return add(add(es, 1), 2), nil
+	}); err != nil {
+		t.Fatalf("chunked write: %v", err)
+	}
+	// A change between the read and the write: the conditional write fails.
+	err = client.UpdateFabricScopedList(ctx, n, binding, func(es []bindingdef.TargetStruct) ([]bindingdef.TargetStruct, error) {
+		if err := client.UpdateFabricScopedList(ctx, n, binding, func(inner []bindingdef.TargetStruct) ([]bindingdef.TargetStruct, error) {
+			return add(inner, 3), nil
+		}); err != nil {
+			t.Fatalf("the interleaved write: %v", err)
+		}
+		return add(es, 4), nil
+	})
+	if se, ok := errors.AsType[*client.StatusError](err); !ok || se.Status != im.StatusDataVersionMismatch {
+		t.Fatalf("the stale write: %v, want DATA_VERSION_MISMATCH", err)
+	}
+	var got []bindingdef.TargetStruct
+	_ = client.UpdateFabricScopedList(ctx, n, binding, func(es []bindingdef.TargetStruct) ([]bindingdef.TargetStruct, error) {
+		got = es
+		return nil, errStop
+	})
+	if len(got) != 3 || *got[2].Endpoint != 3 {
+		t.Fatalf("Binding %+v, want the entries 1, 2 and the interleaved 3", got)
+	}
+
+	// No attribute named, and a scalar read: nothing written.
+	if err := client.UpdateFabricScopedList(ctx, n, client.ClusterAt(ep, bindingdef.ClusterID), func(es []bindingdef.TargetStruct) ([]bindingdef.TargetStruct, error) {
+		return es, nil
+	}); !errors.Is(err, client.ErrMalformedRequest) {
+		t.Errorf("cluster path: %v, want ErrMalformedRequest", err)
+	}
+	revision := client.AttributeAt(ep, bindingdef.ClusterID, 0xFFFD)
+	if err := client.UpdateFabricScopedList(ctx, n, revision, func(es []bindingdef.TargetStruct) ([]bindingdef.TargetStruct, error) {
+		return es, nil
+	}); !errors.Is(err, client.ErrNoList) {
+		t.Errorf("scalar: %v, want ErrNoList", err)
+	}
+}

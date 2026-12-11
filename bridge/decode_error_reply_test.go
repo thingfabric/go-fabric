@@ -77,3 +77,39 @@ func TestUnsupportedOpcodeOpeningAnExchangeIsAnsweredInvalidAction(t *testing.T)
 		}
 	})
 }
+
+// TestInvokePathWithoutClusterOrCommandIsInvalidAction pins Fable's S of
+// review C-G3: a CommandPathIB without its cluster or its command answers
+// StatusResponse(InvalidAction) — matter.js validates TlvCommandPath's
+// mandatory fields (packages/types/src/protocol/types/TlvCommandPath.ts:17-18
+// at db91886c) and connectedhomeip answers InvalidAction
+// (src/app/CommandHandlerImpl.cpp:282, :340-341 at 6170af84). It was
+// FAILURE before.
+func TestInvokePathWithoutClusterOrCommandIsInvalidAction(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		const sessionID datatype.SessionID = 95
+		b, nw := newStartedBridgeNet(t)
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
+		for i, path := range [][]byte{
+			{0x37, 0x00, 0x24, 0x00, 0x01, 0x24, 0x02, 0x01, 0x18}, // endpoint, command, no cluster
+			{0x37, 0x00, 0x24, 0x00, 0x01, 0x24, 0x01, 0x06, 0x18}, // endpoint, cluster, no command
+		} {
+			// InvokeRequest {0: false, 1: false, 2: [{0: path, 1: {}}]}
+			payload := []byte{0x15, 0x28, 0x00, 0x28, 0x01, 0x36, 0x02, 0x15}
+			payload = append(payload, path...)
+			payload = append(payload, 0x35, 0x01, 0x18, 0x18, 0x18, 0x18)
+			request := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
+				Opcode: im.OpcodeInvokeRequest, ExchangeID: datatype.ExchangeID(0x2500 + uint16(i)), Initiator: true,
+			}, payload)
+			_ = b.dispatch(context.Background(), request, peerAddr)
+			proto, body, ok := readOneIMDatagram(t, peerConn, peerSess, 2*time.Second)
+			if !ok || proto.Opcode != im.OpcodeStatusResponse {
+				t.Fatalf("path %d: no StatusResponse (got %#x, %v)", i, proto.Opcode, ok)
+			}
+			if status := decodeStatusResponseCode(t, body); status != im.StatusInvalidAction {
+				t.Errorf("path %d: status = %v, want InvalidAction", i, status)
+			}
+		}
+	})
+}

@@ -41,13 +41,26 @@ var ErrNoList = errors.New("client: the read reported no list")
 //     must keep the administrator's own entry, or the fabric locks itself
 //     out.
 //
-// The read and the write are two interactions: an entry another client
-// writes in between is overwritten. A read that reports no list for path
-// is [ErrNoList]; a write status other than Success is its error.
+// The read and the write are two interactions. The write is conditional on
+// the cluster's DataVersion the read reported, so a change another client
+// made in between is not overwritten: the device refuses the write with
+// DATA_VERSION_MISMATCH, the call's error, and the caller reads again (a
+// report without a DataVersion writes unconditionally). For a list that
+// goes in chunks, only the REPLACE-ALL and the appends together are the
+// new list: they travel in one WriteRequest, which the device applies in
+// order, not as one transaction. An entry's fields its generated type does
+// not carry (a newer revision's) are not written back.
+//
+// path names one attribute of one endpoint ([ErrMalformedRequest]
+// otherwise). A read that reports no list for path is [ErrNoList]; a write
+// status other than Success is its error.
 func UpdateFabricScopedList[T spec.Encodable, P interface {
 	*T
 	DecodeTLV(spec.Node) error
 }](ctx context.Context, n *Node, path AttributePath, update func(entries []T) ([]T, error)) error {
+	if !path.HasEndpoint || !path.HasCluster || !path.HasAttribute {
+		return fmt.Errorf("%w: a fabric-scoped list update needs a concrete attribute path, not %v", ErrMalformedRequest, path)
+	}
 	rep, err := n.Read(ctx, ReadRequest{Attributes: []AttributePath{path}, IncludeKnownVersions: true})
 	if err != nil {
 		return err
@@ -80,7 +93,15 @@ func UpdateFabricScopedList[T spec.Encodable, P interface {
 		}
 		list.Children = append(list.Children, node)
 	}
-	st, err := n.Write(ctx, []WriteRequest{{Path: path, Value: interaction.Raw(list)}}, WriteOptions{})
+	w := WriteRequest{Path: path, Value: interaction.Raw(list)}
+	for _, a := range rep.Attributes {
+		if a.Path.Endpoint == path.Endpoint && a.Path.Cluster == path.Cluster && a.Path.Attribute == path.Attribute && a.DataVersion != 0 {
+			version := a.DataVersion
+			w.DataVersion = &version
+			break
+		}
+	}
+	st, err := n.Write(ctx, []WriteRequest{w}, WriteOptions{})
 	if err != nil {
 		return err
 	}

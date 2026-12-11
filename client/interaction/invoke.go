@@ -112,15 +112,16 @@ type Result struct {
 	Status im.StatusCode
 	// ClusterStatus is the cluster-specific status, nil when absent.
 	ClusterStatus *uint8
-	// Path is the path of the entry that answered, as the peer stated it:
-	// for a response command its endpoint, cluster and response command
+	// Path is the path of the entry that answered, as the peer stated it
+	// — an entry that names no endpoint reads as endpoint 0 ([im]
+	// responsePath): for a response command its endpoint, cluster and response command
 	// id, for a status the command's endpoint, cluster and command id. The
 	// answer is matched to its command by position, or by CommandRef in a
 	// batch, never by this path, so a caller that must know the answer is
 	// the command's own compares it with the request's. connectedhomeip
 	// hands the response's path to its caller
 	// (src/app/CommandSender.cpp:509-513 at 6170af84), as matter.js copies
-	// it into its result (ClientInteraction.ts:574-578 at db021da0)
+	// it into its result (ClientInteraction.ts:595-599 at db91886c)
 	// (review II, R2-P6-wire-2153).
 	Path im.ConcreteCommandPath
 	// Err is set on a Result of [Interaction.InvokeBatch] whose command

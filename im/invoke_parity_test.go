@@ -171,7 +171,7 @@ func TestInvokeParity_HandlerEmptyDataMsg_TimedMismatch(t *testing.T) {
 		req := InvokeRequest{
 			TimedRequest: false, // message says non-timed
 			Invokes: []CommandInvocation{
-				{Path: WildcardCommandPath{Cluster: 0x0006, Command: 0x00}},
+				{Path: ConcreteCommandPath{Cluster: 0x0006, Command: 0x00}},
 			},
 		}
 		// Simulate "transaction requires timed" by having the dispatcher
@@ -222,8 +222,8 @@ func TestInvokeParity_CommandSender_ExtendableCallbackBatchCommandRefEcho(t *tes
 	}
 	req := InvokeRequest{
 		Invokes: []CommandInvocation{
-			{Path: WildcardCommandPath{Cluster: 0x0006, Command: 0x01}, CommandRef: ref1, HasCommandRef: true},
-			{Path: WildcardCommandPath{Cluster: 0x0006, Command: 0x02}, CommandRef: ref2, HasCommandRef: true},
+			{Path: ConcreteCommandPath{Cluster: 0x0006, Command: 0x01}, CommandRef: ref1, HasCommandRef: true},
+			{Path: ConcreteCommandPath{Cluster: 0x0006, Command: 0x02}, CommandRef: ref2, HasCommandRef: true},
 		},
 	}
 	ir := HandleInvokeRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
@@ -288,9 +288,9 @@ func TestInvokeParity_CommandHandler_FillsUpResponse(t *testing.T) {
 	d := &fakeDispatcher{invokeStat: StatusSuccess}
 	req := InvokeRequest{
 		Invokes: []CommandInvocation{
-			{Path: WildcardCommandPath{Cluster: 0x0006, Command: 0x00}},
-			{Path: WildcardCommandPath{Cluster: 0x0006, Command: 0x01}},
-			{Path: WildcardCommandPath{Cluster: 0x0006, Command: 0x02}},
+			{Path: ConcreteCommandPath{Cluster: 0x0006, Command: 0x00}},
+			{Path: ConcreteCommandPath{Cluster: 0x0006, Command: 0x01}},
+			{Path: ConcreteCommandPath{Cluster: 0x0006, Command: 0x02}},
 		},
 	}
 	ir := HandleInvokeRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
