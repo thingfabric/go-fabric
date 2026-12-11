@@ -101,6 +101,9 @@ bytes may remain in the file until `store.Scrub` of it succeeds, which the
 host can run again once the reader is gone. Copies the module does not see — the
 flash controller's wear-levelled blocks, file-system snapshots, the free
 blocks of a deleted journal, backups — are outside what it can promise.
+A snapshot the module writes (`store.Snapshot`, `Node.SnapshotStore`) is
+the database rebuilt without its free pages: it holds no erased byte at
+the moment it is taken, and it is a copy like any other from then on.
 An endpoint store the host supplies (the `Endpoints` of `node.StorePath`, `node.StoreDB` or `node.StorePorts`) on a
 database file of its own is erased row by row and not scrubbed: scrubbing
 that file is the host's (`store.Scrub`).

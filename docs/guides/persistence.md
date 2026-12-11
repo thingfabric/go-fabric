@@ -426,7 +426,10 @@ The schemas are independent and can be applied in either order.
 
 ## Backup
 
-The module ships no backup tool. What a backup has to respect:
+The module writes a consistent copy of a running store
+(`node.Node.SnapshotStore`, `controller.Controller.SnapshotStore`,
+`store.Snapshot`, [below](#hot-backup-of-a-running-node)); it ships no
+backup tool around it. What a backup has to respect:
 
 - **The file holds private keys.** The node's operational keys — unless
   a host's operational keystore (`node.Config.OperationalKeystore`) keeps
@@ -436,12 +439,70 @@ The module ships no backup tool. What a backup has to respect:
   [sealing at rest](../security.md#sealing-at-rest)). The store's documentation leaves file-system protection to the
   operator. Protect the database and every copy of it like the keys — and,
   under a sealer, keep the sealing key out of the backup.
-- **Copy a consistent state.** Stop the node first, or use SQLite's own
-  online mechanisms (`VACUUM INTO`, the backup API). Copying the file of a
-  running node can catch a write half-done.
+- **Copy a consistent state.** Stop the node first, or back up the
+  snapshot the node writes ([hot backup](#hot-backup-of-a-running-node)).
+  Copying the file of a running node can catch a write half-done.
 - **Run one copy at a time.** A restored database is the same node: the
   same fabrics, the same operational identity. Two running copies answer
   as one node under one identity.
 
 *Source: `store/doc.go` (package doc, Secrets at rest), `store/schema.sql` (`matter_node_identities`), `store/seal.go` (`NewSealed`), `examples/reference-controller/README.md` (The database).*
+
+### Hot backup of a running node
+
+`node.Node.SnapshotStore(ctx, path)` writes a consistent copy of the
+node's store to `path` while the node runs; `controller.Controller.SnapshotStore`
+does the same for a controller's database, and `store.Snapshot(ctx, db, path)`
+for any SQLite handle a host holds. What the copy is:
+
+- **One moment.** The copy is SQLite's `VACUUM INTO` on one connection of
+  the store's pool: one read transaction, so the file holds the whole
+  database as of one moment — the credential store (fabrics, operational
+  keys, ACL, groups, persisted subscriptions, settings) and the endpoint
+  numbers, which share the file.
+- **No writer fails.** Under the write-ahead log the node's writers commit
+  while the snapshot reads; in the rollback-journal mode (the `StorePath`
+  default) a commit waits for the read to end under the 5 s busy timeout
+  `store.OpenSQLite` sets. A commissioning, a label write or a persisted
+  subscription during the snapshot does not fail
+  (`TestSnapshotStoreUnderWriteLoad`, `TestSnapshotWritersDoNotFail`).
+- **Compacted.** The copy is the database rebuilt without its free pages:
+  it holds no bytes of rows deleted before it.
+- **Sealed stays sealed.** A store under `Sealer` is copied as it is; the
+  copy opens only with the same sealer (`node.ErrUnseal` under another).
+- **Atomic.** The copy is written to a temporary file beside `path`
+  (`<name>.tmp-<random>`, mode `0600`), synced, renamed onto `path` —
+  replacing a file there — and the directory synced. A reader of `path`
+  sees the former file or the whole copy. A failure removes the temporary
+  file. The directory must exist; `path` must not be the store's own file
+  (`store.ErrSnapshotTarget`).
+- **Which stores.** `StorePath` and `StoreDB` without overrides; on a
+  `StoreDB` the snapshot only reads the host's handle. A `StorePorts` node,
+  or one with a `Credentials` or `Endpoints` override, keeps its state
+  elsewhere and is `node.ErrSnapshotUnsupported`: the host backs those
+  stores up itself. A `StorePath` node after `Stop` has closed its file
+  (`node.ErrStopped`); back up the stopped file directly.
+
+The recipe for a host whose supervisor copies a data directory while the
+daemon runs (a Home Assistant add-on with a hot backup, say):
+
+1. **Snapshot before the copy.** The host's pre-backup hook asks the
+   running daemon for the snapshot, `SnapshotStore` into a file in the
+   backed-up directory under a name the exclusion below does not match
+   (`node.snapshot`, and a second one for a controller's database).
+2. **Exclude the live files.** The backup leaves out the live store and
+   its companions: `*.db`, `*-wal`, `*-shm`, `*-journal`.
+3. **Adopt the snapshot at start.** At start, before `node.New`, a host
+   that finds no live store but a snapshot renames the snapshot to the
+   store's path, and the node starts on it with the fabrics, keys and
+   endpoint numbers of the moment of the snapshot. A live store that is
+   there wins; a stale snapshot beside it is overwritten by the next
+   backup. There is no restore call: the snapshot is a store.
+
+What the supervisor does around these steps — when its pre-backup hook
+runs, how its exclusion patterns match, whether a restore empties the
+directory first — is the supervisor's, and is to be verified with it by
+the host; this guide states nothing about it.
+
+*Source: `store/snapshot.go` (`Snapshot`, `ErrSnapshotTarget`), `node/snapshot.go` (`Node.SnapshotStore`, `ErrSnapshotUnsupported`), `controller/snapshot.go` (`Controller.SnapshotStore`), `store/snapshot_test.go`, `node/snapshot_test.go`.*
 

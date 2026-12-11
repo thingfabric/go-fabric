@@ -274,6 +274,11 @@ Assistant add-on, a service unit. go-fabric ships none of these. What the
 node needs from that packaging:
 
 - the store file on persistent storage, since losing it unpairs the bridge;
+- a backup that does not stop the daemon copies the snapshot the running
+  node writes (`node.Node.SnapshotStore` from the packaging's pre-backup
+  hook), excludes the live store files and renames the snapshot into place
+  at start when the live file is missing — the persistence guide's
+  [hot backup](persistence.md#hot-backup-of-a-running-node) recipe;
 - UDP 5540 and mDNS on the controllers' LAN, which in a container means
   host networking;
 - IPv6 on that LAN.

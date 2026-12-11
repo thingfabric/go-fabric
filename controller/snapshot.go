@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package controller
+
+import (
+	"context"
+	"fmt"
+
+	"thingfabric.dev/go-fabric/store"
+)
+
+// SnapshotStore writes a consistent copy of the controller's database
+// ([Config].DB: the fabric, the CA, the paired nodes) to path, for a hot
+// backup of a running controller. It is store.Snapshot on that database:
+// one read transaction, the controller's writers wait under the busy
+// timeout instead of failing, the copy is compacted (no bytes of deleted
+// rows), a database sealed with [Config].Sealer stays sealed in the copy
+// and opens only with the same sealer, and the file appears at path
+// atomically, replacing one that is there. A controller built on the
+// copy — renamed into place before [New] — has the fabric and the nodes
+// of the moment of the snapshot. Once Close has begun it returns an error
+// wrapping [ErrClosed]; the database stays the host's, which may copy it
+// with store.Snapshot itself.
+func (c *Controller) SnapshotStore(ctx context.Context, path string) error {
+	if _, ok := c.open(); !ok {
+		return ErrClosed
+	}
+	if err := store.Snapshot(ctx, c.db, path); err != nil {
+		return fmt.Errorf("controller: snapshot the store: %w", err)
+	}
+	return nil
+}

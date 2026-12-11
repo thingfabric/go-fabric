@@ -54,9 +54,10 @@ So the operator's rules are the persistence guide's
   SQLite gives its `-wal` and `-shm` files the same mode; an existing file
   keeps its mode, and a host that opens its own handle (`StoreDB`) sets the
   mode itself;
-- back it up consistently — stop the node, or copy it with SQLite's own
-  online mechanisms (`VACUUM INTO`, the backup API), never a plain copy of
-  the file under a running node;
+- back it up consistently — stop the node, or back up the snapshot a
+  running node writes (`Node.SnapshotStore`, the persistence guide's
+  [hot backup](persistence.md#hot-backup-of-a-running-node)), never a plain
+  copy of the file under a running node;
 - run one copy at a time: a restored file is the same node, and two running
   copies answer as one node under one identity.
 
