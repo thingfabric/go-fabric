@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureMetadata)
+	for _, f := range []spec.FeatureBit{FeatureMetadata} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[StreamUsageEnum](t, StreamUsageEnumDef, StreamUsageInternal, StreamUsageRecording, StreamUsageAnalysis, StreamUsageLiveView)
 	spectest.CheckEnum[WebRTCEndReasonEnum](t, WebRTCEndReasonEnumDef, WebRTCEndReasonIceFailed, WebRTCEndReasonIceTimeout, WebRTCEndReasonUserHangup, WebRTCEndReasonUserBusy, WebRTCEndReasonReplaced, WebRTCEndReasonNoUserMedia, WebRTCEndReasonInviteTimeout, WebRTCEndReasonAnsweredElsewhere, WebRTCEndReasonOutOfResources, WebRTCEndReasonMediaTimeout, WebRTCEndReasonLowPower, WebRTCEndReasonPrivacyMode, WebRTCEndReasonUnknownReason)
 }

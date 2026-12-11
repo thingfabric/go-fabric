@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeaturePerZoneSensitivity, FeatureMetadata)
+	for _, f := range []spec.FeatureBit{FeaturePerZoneSensitivity, FeatureMetadata} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[CMAFInterfaceEnum](t, CMAFInterfaceEnumDef, CMAFInterfaceInterface1, CMAFInterfaceInterface2Dash, CMAFInterfaceInterface2Hls)
 	spectest.CheckEnum[ContainerFormatEnum](t, ContainerFormatEnumDef, ContainerFormatCmaf)
 	spectest.CheckEnum[IngestMethodsEnum](t, IngestMethodsEnumDef, IngestMethodsCmafIngest)

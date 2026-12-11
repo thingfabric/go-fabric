@@ -31,8 +31,6 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[uint32](t, Definition)
-	spectest.CheckEnum[operationalstate.ErrorStateEnum](t, operationalstate.ErrorStateEnumDef, operationalstate.ErrorStateNoError, operationalstate.ErrorStateUnableToStartOrResume, operationalstate.ErrorStateUnableToCompleteOperation, operationalstate.ErrorStateCommandInvalidInState)
-	spectest.CheckEnum[operationalstate.OperationalStateEnum](t, operationalstate.OperationalStateEnumDef, operationalstate.OperationalStateStopped, operationalstate.OperationalStateRunning, operationalstate.OperationalStatePaused, operationalstate.OperationalStateError)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated

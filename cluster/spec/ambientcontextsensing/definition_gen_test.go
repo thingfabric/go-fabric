@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureHumanActivity, FeatureObjectCounting, FeatureObjectIdentification, FeatureSoundIdentification, FeaturePredictedActivity)
+	for _, f := range []spec.FeatureBit{FeatureHumanActivity, FeatureObjectCounting, FeatureObjectIdentification, FeatureSoundIdentification, FeaturePredictedActivity} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[Namespace](t, NamespaceDef, NamespaceCommonClosure, NamespaceCommonCompassDirection, NamespaceCommonCompassLocation, NamespaceCommonDirection, NamespaceCommonLevel, NamespaceCommonLocation, NamespaceCommonNumber, NamespaceCommonPosition, NamespaceElectricalMeasurement, NamespaceCommodityTariffChronology, NamespaceCommodityTariffCommodity, NamespaceLaundry, NamespacePowerSource, NamespaceCommonAreaNamespace, NamespaceCommonLandmarkNamespace, NamespaceCommonRelativePosition, NamespaceCommodityTariffFlow, NamespaceRefrigerator, NamespaceRoomAirConditioner, NamespaceSwitches, NamespaceClosure, NamespaceClosurePanel, NamespaceClosureCovering, NamespaceClosureWindow, NamespaceClosureCabinet, NamespaceIdentifiedObject, NamespaceIdentifiedSound, NamespaceIdentifiedHumanActivity)
 }
 

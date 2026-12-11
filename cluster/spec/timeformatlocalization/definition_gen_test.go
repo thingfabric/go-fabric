@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureCalendarFormat)
+	for _, f := range []spec.FeatureBit{FeatureCalendarFormat} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[CalendarTypeEnum](t, CalendarTypeEnumDef, CalendarTypeBuddhist, CalendarTypeChinese, CalendarTypeCoptic, CalendarTypeEthiopian, CalendarTypeGregorian, CalendarTypeHebrew, CalendarTypeIndian, CalendarTypeIslamic, CalendarTypeJapanese, CalendarTypeKorean, CalendarTypePersian, CalendarTypeTaiwanese, CalendarTypeUseActiveLocale)
 	spectest.CheckEnum[HourFormatEnum](t, HourFormatEnumDef, HourFormatV12Hr, HourFormatV24Hr, HourFormatUseActiveLocale)
 }

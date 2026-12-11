@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureConstantPressure, FeatureCompensatedPressure, FeatureConstantFlow, FeatureConstantSpeed, FeatureConstantTemperature, FeatureAutomatic, FeatureLocalOperation)
+	for _, f := range []spec.FeatureBit{FeatureConstantPressure, FeatureCompensatedPressure, FeatureConstantFlow, FeatureConstantSpeed, FeatureConstantTemperature, FeatureAutomatic, FeatureLocalOperation} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[ControlModeEnum](t, ControlModeEnumDef, ControlModeConstantSpeed, ControlModeConstantPressure, ControlModeProportionalPressure, ControlModeConstantFlow, ControlModeConstantTemperature, ControlModeAutomatic)
 	spectest.CheckEnum[OperationModeEnum](t, OperationModeEnumDef, OperationModeNormal, OperationModeMinimum, OperationModeMaximum, OperationModeLocal)
 	spectest.CheckBitmap[PumpStatusBitmap](t, PumpStatusBitmapDef, PumpStatusDeviceFault, PumpStatusSupplyFault, PumpStatusSpeedLow, PumpStatusSpeedHigh, PumpStatusLocalOverride, PumpStatusRunning, PumpStatusRemotePressure, PumpStatusRemoteFlow, PumpStatusRemoteTemperature)

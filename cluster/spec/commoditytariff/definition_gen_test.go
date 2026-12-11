@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeaturePricing, FeatureFriendlyCredit, FeatureAuxiliaryLoad, FeaturePeakPeriod, FeaturePowerThreshold, FeatureRandomization)
+	for _, f := range []spec.FeatureBit{FeaturePricing, FeatureFriendlyCredit, FeatureAuxiliaryLoad, FeaturePeakPeriod, FeaturePowerThreshold, FeatureRandomization} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[AuxiliaryLoadSettingEnum](t, AuxiliaryLoadSettingEnumDef, AuxiliaryLoadSettingOff, AuxiliaryLoadSettingOn, AuxiliaryLoadSettingNone)
 	spectest.CheckEnum[BlockModeEnum](t, BlockModeEnumDef, BlockModeNoBlock, BlockModeCombined, BlockModeIndividual)
 	spectest.CheckEnum[DayEntryRandomizationTypeEnum](t, DayEntryRandomizationTypeEnumDef, DayEntryRandomizationTypeNone, DayEntryRandomizationTypeFixed, DayEntryRandomizationTypeRandom, DayEntryRandomizationTypeRandomPositive, DayEntryRandomizationTypeRandomNegative)

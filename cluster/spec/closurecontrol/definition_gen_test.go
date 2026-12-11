@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeaturePositioning, FeatureMotionLatching, FeatureInstantaneous, FeatureSpeed, FeatureVentilation, FeaturePedestrian, FeatureCalibration, FeatureProtection, FeatureManuallyOperable)
+	for _, f := range []spec.FeatureBit{FeaturePositioning, FeatureMotionLatching, FeatureInstantaneous, FeatureSpeed, FeatureVentilation, FeaturePedestrian, FeatureCalibration, FeatureProtection, FeatureManuallyOperable} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[ClosureErrorEnum](t, ClosureErrorEnumDef, ClosureErrorPhysicallyBlocked, ClosureErrorBlockedBySensor, ClosureErrorTemperatureLimited, ClosureErrorMaintenanceRequired, ClosureErrorInternalInterference)
 	spectest.CheckEnum[CurrentPositionEnum](t, CurrentPositionEnumDef, CurrentPositionFullyClosed, CurrentPositionFullyOpened, CurrentPositionPartiallyOpened, CurrentPositionOpenedForPedestrian, CurrentPositionOpenedForVentilation, CurrentPositionOpenedAtSignature)
 	spectest.CheckBitmap[LatchControlModesBitmap](t, LatchControlModesBitmapDef, LatchControlModesRemoteLatching, LatchControlModesRemoteUnlatching)

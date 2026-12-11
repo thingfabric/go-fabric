@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureHeating, FeatureCooling, FeatureOccupancy, FeatureSetback, FeatureAutoMode, FeatureLocalTemperatureNotExposed, FeatureMatterScheduleConfiguration, FeaturePresets, FeatureEvents, FeatureThermostatSuggestions)
+	for _, f := range []spec.FeatureBit{FeatureHeating, FeatureCooling, FeatureOccupancy, FeatureSetback, FeatureAutoMode, FeatureLocalTemperatureNotExposed, FeatureMatterScheduleConfiguration, FeaturePresets, FeatureEvents, FeatureThermostatSuggestions} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[ACCapacityFormatEnum](t, ACCapacityFormatEnumDef, ACCapacityFormatBtUh)
 	spectest.CheckEnum[ACCompressorTypeEnum](t, ACCompressorTypeEnumDef, ACCompressorTypeUnknown, ACCompressorTypeT1, ACCompressorTypeT2, ACCompressorTypeT3)
 	spectest.CheckBitmap[ACErrorCodeBitmap](t, ACErrorCodeBitmapDef, ACErrorCodeCompressorFail, ACErrorCodeRoomSensorFail, ACErrorCodeOutdoorSensorFail, ACErrorCodeCoilSensorFail, ACErrorCodeFanFail)

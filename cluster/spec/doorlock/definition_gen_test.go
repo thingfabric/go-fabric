@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeaturePinCredential, FeatureRfidCredential, FeatureFingerCredentials, FeatureWeekDayAccessSchedules, FeatureDoorPositionSensor, FeatureFaceCredentials, FeatureCredentialOverTheAirAccess, FeatureUser, FeatureYearDayAccessSchedules, FeatureHolidaySchedules, FeatureUnbolting, FeatureAliroProvisioning, FeatureAliroBleuwb)
+	for _, f := range []spec.FeatureBit{FeaturePinCredential, FeatureRfidCredential, FeatureFingerCredentials, FeatureWeekDayAccessSchedules, FeatureDoorPositionSensor, FeatureFaceCredentials, FeatureCredentialOverTheAirAccess, FeatureUser, FeatureYearDayAccessSchedules, FeatureHolidaySchedules, FeatureUnbolting, FeatureAliroProvisioning, FeatureAliroBleuwb} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[AlarmCodeEnum](t, AlarmCodeEnumDef, AlarmCodeLockJammed, AlarmCodeLockFactoryReset, AlarmCodeLockRadioPowerCycled, AlarmCodeWrongCodeEntryLimit, AlarmCodeFrontEsceutcheonRemoved, AlarmCodeDoorForcedOpen, AlarmCodeDoorAjar, AlarmCodeForcedUser)
 	spectest.CheckBitmap[AlarmMaskBitmap](t, AlarmMaskBitmapDef, AlarmMaskLockJammed, AlarmMaskLockFactoryReset, AlarmMaskLockRadioPowerCycled, AlarmMaskWrongCodeEntryLimit, AlarmMaskFrontEscutcheonRemoved, AlarmMaskDoorForcedOpen)
 	spectest.CheckBitmap[ConfigurationRegisterBitmap](t, ConfigurationRegisterBitmapDef, ConfigurationRegisterLocalProgramming, ConfigurationRegisterKeypadInterface, ConfigurationRegisterRemoteInterface, ConfigurationRegisterSoundVolume, ConfigurationRegisterAutoRelockTime, ConfigurationRegisterLedSettings)

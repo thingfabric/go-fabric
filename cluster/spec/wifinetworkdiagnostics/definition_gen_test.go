@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeaturePacketCounts, FeatureErrorCounts)
+	for _, f := range []spec.FeatureBit{FeaturePacketCounts, FeatureErrorCounts} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[AssociationFailureCauseEnum](t, AssociationFailureCauseEnumDef, AssociationFailureCauseUnknown, AssociationFailureCauseAssociationFailed, AssociationFailureCauseAuthenticationFailed, AssociationFailureCauseSsidNotFound)
 	spectest.CheckEnum[ConnectionStatusEnum](t, ConnectionStatusEnumDef, ConnectionStatusConnected, ConnectionStatusNotConnected)
 	spectest.CheckEnum[SecurityTypeEnum](t, SecurityTypeEnumDef, SecurityTypeUnspecified, SecurityTypeNone, SecurityTypeWep, SecurityTypeWpa, SecurityTypeWpa2, SecurityTypeWpa3)

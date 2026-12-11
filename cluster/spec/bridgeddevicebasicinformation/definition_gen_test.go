@@ -31,8 +31,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureBridgedIcdSupport)
-	spectest.CheckEnum[basicinformation.ColorEnum](t, basicinformation.ColorEnumDef, basicinformation.ColorBlack, basicinformation.ColorNavy, basicinformation.ColorGreen, basicinformation.ColorTeal, basicinformation.ColorMaroon, basicinformation.ColorPurple, basicinformation.ColorOlive, basicinformation.ColorGray, basicinformation.ColorBlue, basicinformation.ColorLime, basicinformation.ColorAqua, basicinformation.ColorRed, basicinformation.ColorFuchsia, basicinformation.ColorYellow, basicinformation.ColorWhite, basicinformation.ColorNickel, basicinformation.ColorChrome, basicinformation.ColorBrass, basicinformation.ColorCopper, basicinformation.ColorSilver, basicinformation.ColorGold)
-	spectest.CheckEnum[basicinformation.ProductFinishEnum](t, basicinformation.ProductFinishEnumDef, basicinformation.ProductFinishOther, basicinformation.ProductFinishMatte, basicinformation.ProductFinishSatin, basicinformation.ProductFinishPolished, basicinformation.ProductFinishRugged, basicinformation.ProductFinishFabric)
+	for _, f := range []spec.FeatureBit{FeatureBridgedIcdSupport} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated

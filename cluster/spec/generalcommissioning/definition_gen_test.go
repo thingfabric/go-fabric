@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureTermsAndConditions, FeatureNetworkRecovery)
+	for _, f := range []spec.FeatureBit{FeatureTermsAndConditions, FeatureNetworkRecovery} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[CommissioningErrorEnum](t, CommissioningErrorEnumDef, CommissioningErrorOk, CommissioningErrorValueOutsideRange, CommissioningErrorInvalidAuthentication, CommissioningErrorNoFailSafe, CommissioningErrorBusyWithOtherAdmin, CommissioningErrorRequiredTcNotAccepted, CommissioningErrorTcAcknowledgementsNotReceived, CommissioningErrorTcMinVersionNotMet)
 	spectest.CheckEnum[NetworkRecoveryReasonEnum](t, NetworkRecoveryReasonEnumDef, NetworkRecoveryReasonUnspecified, NetworkRecoveryReasonAuth, NetworkRecoveryReasonVisibility)
 	spectest.CheckEnum[RegulatoryLocationTypeEnum](t, RegulatoryLocationTypeEnumDef, RegulatoryLocationTypeIndoor, RegulatoryLocationTypeOutdoor, RegulatoryLocationTypeIndoorOutdoor)

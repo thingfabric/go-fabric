@@ -2329,7 +2329,18 @@ func (g *generator) constantsTest(w *writer) {
 		featureType = "uint32"
 	}
 	w.p("\tspectest.CheckFeatures[%s](%s)", featureType, strings.Join(features, ", "))
+	if len(g.c.Features) > 0 {
+		// #40: every Feature is a spec.FeatureBit of this cluster.
+		w.p("\tfor _, f := range []spec.FeatureBit{%s} {", strings.Join(features[2:], ", "))
+		w.p("\t\tif f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {")
+		w.p("\t\t\tt.Errorf(\"feature 0x%%X: mask 0x%%X, cluster 0x%%X\", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())")
+		w.p("\t\t}")
+		w.p("\t}")
+	}
 	for _, di := range g.dataList {
+		if di.alias != "" {
+			continue // the base package's test holds it (#103)
+		}
 		args := []string{"t", di.goName + "Def"}
 		switch di.kind {
 		case kindEnum:

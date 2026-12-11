@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureEnergyManagement, FeatureTankPercent)
+	for _, f := range []spec.FeatureBit{FeatureEnergyManagement, FeatureTankPercent} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[BoostStateEnum](t, BoostStateEnumDef, BoostStateInactive, BoostStateActive)
 	spectest.CheckBitmap[WaterHeaterHeatSourceBitmap](t, WaterHeaterHeatSourceBitmapDef, WaterHeaterHeatSourceImmersionElement1, WaterHeaterHeatSourceImmersionElement2, WaterHeaterHeatSourceHeatPump, WaterHeaterHeatSourceBoiler, WaterHeaterHeatSourceOther)
 }

@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureContentSearch, FeatureUrlPlayback, FeatureAdvancedSeek, FeatureTextTracks, FeatureAudioTracks)
+	for _, f := range []spec.FeatureBit{FeatureContentSearch, FeatureUrlPlayback, FeatureAdvancedSeek, FeatureTextTracks, FeatureAudioTracks} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[MetricTypeEnum](t, MetricTypeEnumDef, MetricTypePixels, MetricTypePercentage)
 	spectest.CheckEnum[ParameterEnum](t, ParameterEnumDef, ParameterActor, ParameterChannel, ParameterCharacter, ParameterDirector, ParameterEvent, ParameterFranchise, ParameterGenre, ParameterLeague, ParameterPopularity, ParameterProvider, ParameterSport, ParameterSportsTeam, ParameterType, ParameterVideo, ParameterSeason, ParameterEpisode, ParameterAny)
 	spectest.CheckEnum[StatusEnum](t, StatusEnumDef, StatusSuccess, StatusUrlNotAvailable, StatusAuthFailed, StatusTextTrackNotAvailable, StatusAudioTrackNotAvailable)

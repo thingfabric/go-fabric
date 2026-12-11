@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureOther, FeaturePassiveInfrared, FeatureUltrasonic, FeaturePhysicalContact, FeatureActiveInfrared, FeatureRadar, FeatureRfSensing, FeatureVision, FeatureOccupancyEvent)
+	for _, f := range []spec.FeatureBit{FeatureOther, FeaturePassiveInfrared, FeatureUltrasonic, FeaturePhysicalContact, FeatureActiveInfrared, FeatureRadar, FeatureRfSensing, FeatureVision, FeatureOccupancyEvent} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckBitmap[OccupancyBitmap](t, OccupancyBitmapDef, OccupancyOccupied)
 	spectest.CheckBitmap[OccupancySensorTypeBitmap](t, OccupancySensorTypeBitmapDef, OccupancySensorTypeBitmapPir, OccupancySensorTypeBitmapUltrasonic, OccupancySensorTypeBitmapPhysicalContact)
 	spectest.CheckEnum[OccupancySensorTypeEnum](t, OccupancySensorTypeEnumDef, OccupancySensorTypeEnumPir, OccupancySensorTypeEnumUltrasonic, OccupancySensorTypeEnumPirAndUltrasonic, OccupancySensorTypeEnumPhysicalContact)

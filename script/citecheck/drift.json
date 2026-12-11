@@ -147,7 +147,7 @@
   },
   {
     "file": "bridge/attribute_value_reader_listappend_test.go",
-    "line": 100,
+    "line": 101,
     "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:463-470",
     "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
     "at": "db91886c",
@@ -1539,7 +1539,7 @@
   },
   {
     "file": "cluster/spec/conformance.go",
-    "line": 103,
+    "line": 71,
     "citation": "packages/model/src/aspects/Conformance.ts:995-997",
     "resolved": "packages/model/src/aspects/Conformance.ts",
     "identifier": "computeApplicability",
@@ -1558,7 +1558,7 @@
   },
   {
     "file": "cluster/spec/features.go",
-    "line": 232,
+    "line": 233,
     "citation": "conformance-compiler.ts:857-858",
     "resolved": "packages/node/src/behavior/state/validation/conformance-compiler.ts",
     "identifier": "addEnumMemberValidation",
@@ -1567,7 +1567,7 @@
   },
   {
     "file": "cluster/specserver/value_validator_parity_matterjs_test.go",
-    "line": 28,
+    "line": 30,
     "citation": "state/validation/ValueValidatorTest.ts:136-162",
     "resolved": "packages/node/test/behavior/state/validation/ValueValidatorTest.ts",
     "identifier": "bitmapCluster",
@@ -1576,7 +1576,7 @@
   },
   {
     "file": "cluster/specserver/value_validator_parity_matterjs_test.go",
-    "line": 56,
+    "line": 58,
     "citation": "state/validation/ValueValidatorTest.ts:47-52",
     "resolved": "packages/node/test/behavior/state/validation/ValueValidatorTest.ts",
     "identifier": "multiA",
@@ -2014,7 +2014,7 @@
   },
   {
     "file": "controller/client/endpoint.go",
-    "line": 49,
+    "line": 50,
     "citation": "ClientStructure.ts:1020-1033",
     "resolved": "packages/node/src/node/client/ClientStructure.ts",
     "identifier": "#endpointFor",
@@ -2023,7 +2023,7 @@
   },
   {
     "file": "controller/client/endpoint.go",
-    "line": 61,
+    "line": 62,
     "citation": "ClientStructure.ts:858-905",
     "resolved": "packages/node/src/node/client/ClientStructure.ts",
     "identifier": "DeviceType",
@@ -2032,7 +2032,7 @@
   },
   {
     "file": "controller/client/endpoint.go",
-    "line": 77,
+    "line": 78,
     "citation": "packages/node/src/node/client/ClientStructure.ts:871-897",
     "resolved": "packages/node/src/node/client/ClientStructure.ts",
     "identifier": "#node",
@@ -2590,7 +2590,7 @@
   },
   {
     "file": "examples/reference-bridge/unit_testing.go",
-    "line": 42,
+    "line": 43,
     "citation": "unit-testing-cluster.ts:66-70",
     "resolved": "support/chip-testing/src/cert/unit-testing-cluster.ts",
     "at": "db91886c",
@@ -3104,7 +3104,7 @@
   },
   {
     "file": "script/devicegen/gen.go",
-    "line": 374,
+    "line": 378,
     "citation": "support/codegen/src/endpoints/ClusterRequirements.ts:169-187",
     "resolved": "support/codegen/src/endpoints/ClusterRequirements.ts",
     "at": "db91886c",

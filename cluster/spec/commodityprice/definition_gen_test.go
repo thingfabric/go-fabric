@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureForecasting)
+	for _, f := range []spec.FeatureBit{FeatureForecasting} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[TariffPriceTypeEnum](t, TariffPriceTypeEnumDef, TariffPriceTypeStandard, TariffPriceTypeCritical, TariffPriceTypeVirtual, TariffPriceTypeIncentive, TariffPriceTypeIncentiveSignal)
 	spectest.CheckBitmap[CommodityPriceDetailBitmap](t, CommodityPriceDetailBitmapDef, CommodityPriceDetailDescription, CommodityPriceDetailComponents)
 	spectest.CheckEnum[TariffUnitEnum](t, TariffUnitEnumDef, TariffUnitKWh, TariffUnitKVAh)

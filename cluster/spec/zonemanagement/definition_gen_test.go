@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureTwoDimensionalCartesianZone, FeaturePerZoneSensitivity, FeatureUserDefined, FeatureFocusZones)
+	for _, f := range []spec.FeatureBit{FeatureTwoDimensionalCartesianZone, FeaturePerZoneSensitivity, FeatureUserDefined, FeatureFocusZones} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[ZoneUseEnum](t, ZoneUseEnumDef, ZoneUseMotion, ZoneUsePrivacy, ZoneUseFocus)
 	spectest.CheckEnum[ZoneEventStoppedReasonEnum](t, ZoneEventStoppedReasonEnumDef, ZoneEventStoppedReasonActionStopped, ZoneEventStoppedReasonTimeout)
 	spectest.CheckEnum[ZoneEventTriggeredReasonEnum](t, ZoneEventTriggeredReasonEnumDef, ZoneEventTriggeredReasonMotion)

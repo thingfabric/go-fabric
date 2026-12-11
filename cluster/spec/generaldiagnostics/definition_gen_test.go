@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureDataModelTest)
+	for _, f := range []spec.FeatureBit{FeatureDataModelTest} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[BootReasonEnum](t, BootReasonEnumDef, BootReasonUnspecified, BootReasonPowerOnReboot, BootReasonBrownOutReset, BootReasonSoftwareWatchdogReset, BootReasonHardwareWatchdogReset, BootReasonSoftwareUpdateCompleted, BootReasonSoftwareReset)
 	spectest.CheckEnum[HardwareFaultEnum](t, HardwareFaultEnumDef, HardwareFaultUnspecified, HardwareFaultRadio, HardwareFaultSensor, HardwareFaultResettableOverTemp, HardwareFaultNonResettableOverTemp, HardwareFaultPowerSource, HardwareFaultVisualDisplayFault, HardwareFaultAudioOutputFault, HardwareFaultUserInterfaceFault, HardwareFaultNonVolatileMemoryError, HardwareFaultTamperDetected)
 	spectest.CheckEnum[InterfaceTypeEnum](t, InterfaceTypeEnumDef, InterfaceTypeUnspecified, InterfaceTypeWiFi, InterfaceTypeEthernet, InterfaceTypeCellular, InterfaceTypeThread)

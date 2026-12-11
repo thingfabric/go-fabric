@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureLift, FeatureTilt, FeaturePositionAwareLift, FeaturePositionAwareTilt)
+	for _, f := range []spec.FeatureBit{FeatureLift, FeatureTilt, FeaturePositionAwareLift, FeaturePositionAwareTilt} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckBitmap[ConfigStatusBitmap](t, ConfigStatusBitmapDef, ConfigStatusOperational, ConfigStatusOnlineReserved, ConfigStatusLiftMovementReversed, ConfigStatusLiftPositionAware, ConfigStatusTiltPositionAware, ConfigStatusLiftEncoderControlled, ConfigStatusTiltEncoderControlled)
 	spectest.CheckEnum[EndProductTypeEnum](t, EndProductTypeEnumDef, EndProductTypeRollerShade, EndProductTypeRomanShade, EndProductTypeBalloonShade, EndProductTypeWovenWood, EndProductTypePleatedShade, EndProductTypeCellularShade, EndProductTypeLayeredShade, EndProductTypeLayeredShade2D, EndProductTypeSheerShade, EndProductTypeTiltOnlyInteriorBlind, EndProductTypeInteriorBlind, EndProductTypeVerticalBlindStripCurtain, EndProductTypeInteriorVenetianBlind, EndProductTypeExteriorVenetianBlind, EndProductTypeLateralLeftCurtain, EndProductTypeLateralRightCurtain, EndProductTypeCentralCurtain, EndProductTypeRollerShutter, EndProductTypeExteriorVerticalScreen, EndProductTypeAwningTerracePatio, EndProductTypeAwningVerticalScreen, EndProductTypeTiltOnlyPergola, EndProductTypeSwingingShutter, EndProductTypeSlidingShutter, EndProductTypeUnknown)
 	spectest.CheckBitmap[ModeBitmap](t, ModeBitmapDef, ModeMotorDirectionReversed, ModeCalibrationMode, ModeMaintenanceMode, ModeLedFeedback)

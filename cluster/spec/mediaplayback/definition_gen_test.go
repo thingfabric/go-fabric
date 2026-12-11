@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureAdvancedSeek, FeatureVariableSpeed, FeatureTextTracks, FeatureAudioTracks, FeatureAudioAdvance)
+	for _, f := range []spec.FeatureBit{FeatureAdvancedSeek, FeatureVariableSpeed, FeatureTextTracks, FeatureAudioTracks, FeatureAudioAdvance} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[CharacteristicEnum](t, CharacteristicEnumDef, CharacteristicForcedSubtitles, CharacteristicDescribesVideo, CharacteristicEasyToRead, CharacteristicFrameBased, CharacteristicMainProgram, CharacteristicOriginalContent, CharacteristicVoiceOverTranslation, CharacteristicCaption, CharacteristicSubtitle, CharacteristicAlternate, CharacteristicSupplementary, CharacteristicCommentary, CharacteristicDubbedTranslation, CharacteristicDescription, CharacteristicMetadata, CharacteristicEnhancedAudioIntelligibility, CharacteristicEmergency, CharacteristicKaraoke)
 	spectest.CheckEnum[PlaybackStateEnum](t, PlaybackStateEnumDef, PlaybackStatePlaying, PlaybackStatePaused, PlaybackStateNotPlaying, PlaybackStateBuffering)
 	spectest.CheckEnum[StatusEnum](t, StatusEnumDef, StatusSuccess, StatusInvalidStateForCommand, StatusNotAllowed, StatusNotActive, StatusSpeedOutOfRange, StatusSeekOutOfRange)

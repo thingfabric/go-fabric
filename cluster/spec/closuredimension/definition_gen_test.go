@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeaturePositioning, FeatureMotionLatching, FeatureUnit, FeatureLimitation, FeatureSpeed, FeatureTranslation, FeatureRotation, FeatureModulation)
+	for _, f := range []spec.FeatureBit{FeaturePositioning, FeatureMotionLatching, FeatureUnit, FeatureLimitation, FeatureSpeed, FeatureTranslation, FeatureRotation, FeatureModulation} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[ClosureUnitEnum](t, ClosureUnitEnumDef, ClosureUnitMillimeter, ClosureUnitDegree)
 	spectest.CheckEnum[ThreeLevelAutoEnum](t, ThreeLevelAutoEnumDef, ThreeLevelAutoAuto, ThreeLevelAutoLow, ThreeLevelAutoMedium, ThreeLevelAutoHigh)
 	spectest.CheckBitmap[LatchControlModesBitmap](t, LatchControlModesBitmapDef, LatchControlModesRemoteLatching, LatchControlModesRemoteUnlatching)

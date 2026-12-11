@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureScreenTime, FeaturePinManagement, FeatureBlockUnrated, FeatureOnDemandContentRating, FeatureScheduledContentRating, FeatureBlockChannels, FeatureBlockApplications, FeatureBlockContentTimeWindow)
+	for _, f := range []spec.FeatureBit{FeatureScreenTime, FeaturePinManagement, FeatureBlockUnrated, FeatureOnDemandContentRating, FeatureScheduledContentRating, FeatureBlockChannels, FeatureBlockApplications, FeatureBlockContentTimeWindow} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckBitmap[DayOfWeekBitmap](t, DayOfWeekBitmapDef, DayOfWeekSunday, DayOfWeekMonday, DayOfWeekTuesday, DayOfWeekWednesday, DayOfWeekThursday, DayOfWeekFriday, DayOfWeekSaturday)
 	spectest.CheckEnum[StatusCodeEnum](t, StatusCodeEnumDef, StatusCodeInvalidPinCode, StatusCodeInvalidRating, StatusCodeInvalidChannel, StatusCodeChannelAlreadyExist, StatusCodeChannelNotExist, StatusCodeUnidentifiableApplication, StatusCodeApplicationAlreadyExist, StatusCodeApplicationNotExist, StatusCodeTimeWindowAlreadyExist, StatusCodeTimeWindowNotExist)
 }

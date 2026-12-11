@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureHueSaturation, FeatureEnhancedHue, FeatureColorLoop, FeatureXy, FeatureColorTemperature)
+	for _, f := range []spec.FeatureBit{FeatureHueSaturation, FeatureEnhancedHue, FeatureColorLoop, FeatureXy, FeatureColorTemperature} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckBitmap[ColorCapabilitiesBitmap](t, ColorCapabilitiesBitmapDef, ColorCapabilitiesHueSaturation, ColorCapabilitiesEnhancedHue, ColorCapabilitiesColorLoop, ColorCapabilitiesXy, ColorCapabilitiesColorTemperature)
 	spectest.CheckEnum[ColorLoopActionEnum](t, ColorLoopActionEnumDef, ColorLoopActionDeactivate, ColorLoopActionActivateFromColorLoopStartEnhancedHue, ColorLoopActionActivateFromEnhancedCurrentHue)
 	spectest.CheckEnum[ColorLoopDirectionEnum](t, ColorLoopDirectionEnumDef, ColorLoopDirectionDecrement, ColorLoopDirectionIncrement)

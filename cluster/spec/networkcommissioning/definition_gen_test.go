@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureWiFiNetworkInterface, FeatureThreadNetworkInterface, FeatureEthernetNetworkInterface)
+	for _, f := range []spec.FeatureBit{FeatureWiFiNetworkInterface, FeatureThreadNetworkInterface, FeatureEthernetNetworkInterface} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[NetworkCommissioningStatusEnum](t, NetworkCommissioningStatusEnumDef, NetworkCommissioningStatusSuccess, NetworkCommissioningStatusOutOfRange, NetworkCommissioningStatusBoundsExceeded, NetworkCommissioningStatusNetworkIdNotFound, NetworkCommissioningStatusDuplicateNetworkId, NetworkCommissioningStatusNetworkNotFound, NetworkCommissioningStatusRegulatoryError, NetworkCommissioningStatusAuthFailure, NetworkCommissioningStatusUnsupportedSecurity, NetworkCommissioningStatusOtherConnectionFailure, NetworkCommissioningStatusIpv6Failed, NetworkCommissioningStatusIpBindFailed, NetworkCommissioningStatusUnknownError)
 	spectest.CheckBitmap[ThreadCapabilitiesBitmap](t, ThreadCapabilitiesBitmapDef, ThreadCapabilitiesIsBorderRouterCapable, ThreadCapabilitiesIsRouterCapable, ThreadCapabilitiesIsSleepyEndDeviceCapable, ThreadCapabilitiesIsFullThreadDevice, ThreadCapabilitiesIsSynchronizedSleepyEndDeviceCapable)
 	spectest.CheckEnum[WiFiBandEnum](t, WiFiBandEnumDef, WiFiBandV2G4, WiFiBandV3G65, WiFiBandV5G, WiFiBandV6G, WiFiBandV60G, WiFiBandV1G)

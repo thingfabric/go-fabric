@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureTimeSync, FeatureLevel)
+	for _, f := range []spec.FeatureBit{FeatureTimeSync, FeatureLevel} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[StatusCodeEnum](t, StatusCodeEnumDef, StatusCodeFailureDueToFault)
 	spectest.CheckBitmap[ValveFaultBitmap](t, ValveFaultBitmapDef, ValveFaultGeneralFault, ValveFaultBlocked, ValveFaultLeaking, ValveFaultNotConnected, ValveFaultShortCircuit, ValveFaultCurrentExceeded)
 	spectest.CheckEnum[ValveStateEnum](t, ValveStateEnumDef, ValveStateClosed, ValveStateOpen, ValveStateTransitioning)

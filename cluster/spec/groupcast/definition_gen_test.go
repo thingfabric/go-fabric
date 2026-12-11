@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureListener, FeatureSender, FeaturePerGroup)
+	for _, f := range []spec.FeatureBit{FeatureListener, FeatureSender, FeaturePerGroup} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[GroupcastTestingEnum](t, GroupcastTestingEnumDef, GroupcastTestingDisableTesting, GroupcastTestingEnableListenerTesting, GroupcastTestingEnableSenderTesting)
 	spectest.CheckEnum[GroupcastTestResultEnum](t, GroupcastTestResultEnumDef, GroupcastTestResultSuccess, GroupcastTestResultGeneralError, GroupcastTestResultMessageReplay, GroupcastTestResultFailedAuth, GroupcastTestResultNoAvailableKey, GroupcastTestResultSendFailure)
 	spectest.CheckEnum[MulticastAddrPolicyEnum](t, MulticastAddrPolicyEnumDef, MulticastAddrPolicyIanaAddr, MulticastAddrPolicyPerGroup)

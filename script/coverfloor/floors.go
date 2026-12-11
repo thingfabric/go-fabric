@@ -334,6 +334,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/script/fabricscopecheck", min: 0, unmeasurable: true, why: "doc and test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/slogkeys", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/refusalcheck", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
+	{pkg: "thingfabric.dev/go-fabric/script/schemaconst", min: 94, why: "wave C, C-G1: the constant and identifier readers against fixture files; 94.2 measured"},
 	{pkg: "thingfabric.dev/go-fabric/script/quiescecheck", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/assertcheck", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/closecheck", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},

@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureSelectWhileRunning, FeatureProgressReporting, FeatureMaps)
+	for _, f := range []spec.FeatureBit{FeatureSelectWhileRunning, FeatureProgressReporting, FeatureMaps} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[OperationalStatusEnum](t, OperationalStatusEnumDef, OperationalStatusPending, OperationalStatusOperating, OperationalStatusSkipped, OperationalStatusCompleted)
 	spectest.CheckEnum[SelectAreasStatus](t, SelectAreasStatusDef, SelectAreasStatusSuccess, SelectAreasStatusUnsupportedArea, SelectAreasStatusInvalidInMode, SelectAreasStatusInvalidSet)
 	spectest.CheckEnum[SkipAreaStatus](t, SkipAreaStatusDef, SkipAreaStatusSuccess, SkipAreaStatusInvalidAreaList, SkipAreaStatusInvalidInMode, SkipAreaStatusInvalidSkippedArea)
