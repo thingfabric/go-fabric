@@ -227,22 +227,22 @@ G = Fable-Gegenread vor Merge.
 | WC-127d | Grund eines Hosts ohne Code (C-U, #127) | — | `ReasonCustom` mit dem Text als Detail; `Evaluate` lässt nur Custom-Gründe eines Hosts durch und macht jeden anderen zu `{Custom, r.String()}` (Fix-Runde M1) | im Bericht nicht ausgeführt | nicht im Bericht |
 | WC-127e | Cluster im Identitätstupel einer Änderung (C-U, #127) | `uint32` / `datatype.ClusterID` | `datatype.ClusterID`; `Change.ID` bleibt `uint32` | im Bericht nicht ausgeführt | nicht im Bericht |
 | WC-127f | Nullwert von `LevelOrigin` (C-U, #127) | — | Nullwert = `LevelOriginPin` | im Bericht nicht ausgeführt | nicht im Bericht |
-| WC-127g | (C-U, #127) | — | — | im Bericht nur als Nummer genannt, Inhalt nicht ausgeführt | nicht im Bericht |
-| WC-127h | (C-U, #127) | — | — | im Bericht nur als Nummer genannt, Inhalt nicht ausgeführt | nicht im Bericht |
+| WC-127g | Wie trägt MandatoryAtPin den überstimmten Grund? (C-U, #127) | Text im Detail / `Overruled ReasonCode` | `Overruled` plus inneres Detail, `String()` wortgleich | der Leser verzweigt auf den Code, nicht auf Text | API-Feld entfernen |
+| WC-127h | Alte Reports einlesen (C-U, #127) | konvertieren / still Nullwert / Fehler | klarer Fehler, auch bei fehlenden Objekten und widersprüchlichen Feldern | kein Nullwert, der wie Daten aussieht; ein Report lässt sich neu erzeugen | Konverter ergänzen |
 | WC-G3-1 | Wie `interaction.NewServer` die Registry bekommt (C-G3, #80) | Config-Feld / Positionsargument | `NewServer(reports *Subscriptions, cfg)`, `reports` Pflicht (nil = Fehler) | im Bericht nicht ausgeführt | nicht im Bericht |
 | WC-G3-2 | Leere `ServerConfig` und Deinstallation des Servers (C-G3, #80) | — | Config ohne Dispatcher/Dispatch = Fehler; deinstalliert wird über `Subscriptions.Register(mgr)` | im Bericht nicht ausgeführt | nicht im Bericht |
 | WC-G3-3 | Nicht bediente erste Nachricht eines Exchanges (C-G3, #80) | — | an die Registry delegiert (`reports.HandleExchange`, dort InvalidAction) | im Bericht nicht ausgeführt; Fable (fable-cg3.md:42): auf dem Draht unverändert | nicht im Bericht |
 | WC-G3-4 | `client.ReadRequest` (C-G3, #81) | eigener Typ, der `interaction.ReadRequest` einbettet / Alias | Alias auf `interaction.ReadRequest` | ADR 0025 P3 (so im Bericht) | nicht im Bericht |
-| WC-82b | (C-S3, #82) | — | — | im Bericht nur als Nummer genannt, Inhalt nicht ausgeführt; der Bericht nennt daneben den Test-Seam `editForTest` + `export_test.go` `WithCommissioningEdit` (Abweichung vom Plan: kein `internal/`-Paket), Zuordnung nicht belegt | nicht im Bericht |
-| WC-82c | (C-S3, #82) | — | — | im Bericht nur als Nummer genannt, Inhalt nicht ausgeführt | nicht im Bericht |
+| WC-82b | Welche Felder ersetzen `Edit`? (C-S3, #82) | nur NodeID / NodeID + Regulatory / alle Optionen | NodeID + RegulatoryLocation + RegulatoryCountryCode (erweitert durch WC-82d) | NodeID war der einzige Nutzer im Modul; Regulatory ist je Gerät sinnvoll | gering |
+| WC-82c | Form des Test-Seams (C-S3, #82) | `internal/`-Paket / `export_test.go` + unexportiertes Feld | `export_test.go` (`editForTest`, `WithCommissioningEdit`) | Muster des Pakets, keine API- oder Testfläche | gering |
 | WC-82d | Welche Commissioning-Felder `PairOptions` trägt (C-S3, #82, Fix-Runde) | — | CATs, JointFabric, PASETimeout, CASEConnectionTimeout, CASEConnectionTiming als Felder; Finalize und ClaimNodeIDAfterPASE ausgeschlossen | im Bericht nicht ausgeführt | nicht im Bericht |
-| WC-87c | (C-S3, #87) | — | — | im Bericht nur als Nummer genannt, Inhalt nicht ausgeführt | nicht im Bericht |
-| WC-87d | (C-S3, #87) | — | — | im Bericht nur als Nummer genannt, Inhalt nicht ausgeführt | nicht im Bericht |
-| WC-87e | (C-S3, #87) | — | — | im Bericht nur als Nummer genannt, Inhalt nicht ausgeführt | nicht im Bericht |
-| WC-37b | (C-S3, #37) | — | — | im Bericht nur als Nummer genannt, Inhalt nicht ausgeführt; Fable (fable-cs3.md:116) ordnet die typisierten Codecs WC-37b/c zu: ein Host kann keinen Codec-Namen mehr nennen, den die Enum nicht kennt (matterjs-server reicht jeden String durch) | nicht im Bericht |
-| WC-37c | (C-S3, #37) | — | — | siehe WC-37b | nicht im Bericht |
-| WC-161b | (C-S3, #161) | — | — | im Bericht nur als Nummer genannt, Inhalt nicht ausgeführt | nicht im Bericht |
-| WC-161c | (C-S3, #161) | — | — | im Bericht nur als Nummer genannt, Inhalt nicht ausgeführt | nicht im Bericht |
+| WC-87c | Ein Decoder bei zwei Lesarten (C-S3, #87) | eine Lesart für beide (Lockerung der Attestierung) / Regelsätze | `Strict`/`Lenient` mit gemeinsamen Grenzen | Sicherheitspfad nur verschärfen; Neutralität per Differential-Fuzz belegt | gering |
+| WC-87d | Knotenbudget der Attestierung (C-S3, #87) | freie Zahl / abgeleitet | `maxPQCDERCertificateSize/2` | lehnt keinen gültigen Eingang ab und begrenzt die Allokation (Owner-Entscheid O2: Grenze behalten) | gering |
+| WC-87e | Statische Vendor-Liste (C-S3, #87) | doppelt / `dcl.StaticVendors()` | exportierter Wrapper über das zitierte `staticVendors` | eine Liste; das Zitat bleibt am Bezeichner | gering |
+| WC-37b | ICETransportPolicy (C-S3, #37) | uint8-Enum / String-Typ + Konstanten | String-Typ | neutral (wird wie angegeben gesendet); go-fabric-server reicht den String durch | gering |
+| WC-37c | Form der Kamera-Spur (C-S3, #37) | Enum + Bounds-Feld / opaker Wert mit Konstruktoren | opaker Wert (`DemandVideo`/`DeclineVideo` …) | nur so ist „abgelehnt und begrenzt zugleich“ nicht darstellbar; typisierte Codecs nennen keine Namen außerhalb der Enum (fable-cs3.md) | mittel (Bruch) |
+| WC-161b | Form von Owner (C-S3, #161) | `type Owner string` / Struct + `OwnerOf` | Struct | `""` ist kein Name mehr; der Null-Owner ist ein eigener Wert | mittel (Bruch) |
+| WC-161c | SessionRef in den Typen (C-S3, #161) | eigene Felder / eingebettet | eingebettet | ein Begriff überall; Lesezugriffe `x.Owner`/`x.Key` bleiben | gering |
 | WC-161d | Schlüssel ohne Besitzer (C-S3, #161, Fix-Runde N2) | — | beides: ein `Key` ohne `Owner` wird mit `ErrInvalidArgument` abgelehnt, und `StopByKey` des Null-Owners gibt false | im Bericht nicht ausgeführt; eine besitzerlose Session hat damit keinen Schlüssel und endet über ihre Id oder `Close` (fable-final-2b.md §2) | nicht im Bericht |
 | WC-C-S3-N3 | DER-Länge mit mehr als 8 Längen-Oktetten (C-S3, #87, Fix-Runde N3) | — | Fehler (`der.ErrLengthOctets`) | im Bericht nicht ausgeführt | nicht im Bericht |
 
