@@ -207,7 +207,7 @@
   },
   {
     "file": "bridge/commissioning_window.go",
-    "line": 1244,
+    "line": 1246,
     "citation": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts:524",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "randomBytes",
@@ -1159,17 +1159,8 @@
     "occurrences": 1
   },
   {
-    "file": "cluster/core/access_control.go",
-    "line": 237,
-    "citation": "packages/model/src/standard/elements/access-control.element.ts:35-39",
-    "resolved": "packages/model/src/standard/elements/access-control.element.ts",
-    "identifier": "ChangeTypeEnum",
-    "nearest": 82,
-    "occurrences": 3
-  },
-  {
     "file": "cluster/core/administrator_commissioning_test.go",
-    "line": 351,
+    "line": 353,
     "citation": "AdministratorCommissioningServer.ts:176-180",
     "resolved": "packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts",
     "identifier": "adminFabricIndex",
@@ -1178,7 +1169,7 @@
   },
   {
     "file": "cluster/core/administrator_commissioning_test.go",
-    "line": 381,
+    "line": 383,
     "citation": "AdministratorCommissioningServer.ts:176-180",
     "resolved": "packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts",
     "identifier": "rootVendorId",
@@ -2551,7 +2542,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 712,
+    "line": 778,
     "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:243-251",
     "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
     "at": "db021da0",
@@ -2561,7 +2552,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 1272,
+    "line": 1328,
     "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:425-459",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "db021da0",
@@ -2862,7 +2853,7 @@
   },
   {
     "file": "im/write.go",
-    "line": 573,
+    "line": 640,
     "citation": "AttributeWriteResponse.ts:355-358",
     "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
     "identifier": "isHeldByOtherWrite",
@@ -2952,7 +2943,7 @@
   },
   {
     "file": "node/commissioning.go",
-    "line": 699,
+    "line": 700,
     "citation": "packages/protocol/src/protocol/DeviceCommissioner.ts:236-256",
     "resolved": "packages/protocol/src/protocol/DeviceCommissioner.ts",
     "identifier": "commissioningConfig",
@@ -2961,7 +2952,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 49,
+    "line": 51,
     "citation": "packages/node/src/node/ServerNode.ts:107-127",
     "resolved": "packages/node/src/node/ServerNode.ts",
     "identifier": "commissioning",
@@ -2970,7 +2961,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 53,
+    "line": 55,
     "citation": "NetworkServer.ts:202-223",
     "resolved": "packages/node/src/behavior/system/network/NetworkServer.ts",
     "at": "db91886c",
@@ -2980,7 +2971,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 115,
+    "line": 117,
     "citation": "OtaSoftwareUpdateRequestorServer.ts:255-280",
     "resolved": "packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts",
     "at": "db91886c",
@@ -2990,7 +2981,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 313,
+    "line": 315,
     "citation": "NetworkServer.ts:202-223",
     "resolved": "packages/node/src/behavior/system/network/NetworkServer.ts",
     "at": "db91886c",
@@ -3010,7 +3001,7 @@
   },
   {
     "file": "node/node_test.go",
-    "line": 824,
+    "line": 826,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "db021da0",
@@ -3047,7 +3038,7 @@
   },
   {
     "file": "node/root.go",
-    "line": 746,
+    "line": 748,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "db021da0",

@@ -2216,40 +2216,19 @@ func hkdfSHA256(ikm, salt, info []byte, length int) ([]byte, error) {
 	return hkdfPkg.Key(sha256.New, ikm, salt, string(info), length)
 }
 
-func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (any, error) { //nolint:funlen,gocyclo // single-purpose NOC install handler with many validation/crypto branches
+// handleAddNOC answers AddNOC in named steps: the request's own checks
+// ([validateAddNOCRequest]), the fail-safe gate, the validation against the
+// fail-safe's state ([OperationalCredentials.validateAddNOC]), the staging
+// of the uncommitted fabric ([OperationalCredentials.stageAddNOC]), its
+// commit ([OperationalCredentials.commitAddNOC]) and the notification
+// ([OperationalCredentials.notifyAddNOC]).
+func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (any, error) {
 	req, ok := addNOCRequestFrom(fields)
 	if !ok {
 		return nil, fmt.Errorf("%w: AddNOCRequest expected, got %T", errOpcredsInvalidArg, fields)
 	}
-	// The request's length constraints come first: IpkValue "16",
-	// NocValue and IcacValue "max 400" (matter.js db021da0
-	// packages/model/src/standard/elements/operational-credentials.element.ts:96-98),
-	// which matter.js's request validation refuses with ConstraintError
-	// before addNoc runs (packages/protocol/src/action/server/
-	// CommandInvokeResponse.ts:484-487) — before the AdminVendorId and the
-	// fail-safe checks of the handler. chip answers a wrong IPK length
-	// INVALID_COMMAND (OperationalCredentialsCluster.cpp:469 at 6170af84);
-	// matter.js wins (review 2026-11 W3-clusec-07).
-	if len(req.IPKValue) != 16 {
-		return nil, spec.Errorf(im.StatusConstraintError, "core: AddNOC IPKValue of %d bytes, want 16", len(req.IPKValue))
-	}
-	if len(req.NOCValue) > 400 {
-		return nil, spec.Errorf(im.StatusConstraintError, "core: AddNOC NOCValue of %d bytes, over 400", len(req.NOCValue))
-	}
-	if len(req.ICACValue) > 400 {
-		return nil, spec.Errorf(im.StatusConstraintError, "core: AddNOC ICACValue of %d bytes, over 400", len(req.ICACValue))
-	}
-	// A reserved AdminVendorId is an IM-level InvalidCommand, checked
-	// before the fail-safe and every other guard of the handler. Mirrors matter.js
-	// 0ceb202d packages/node/src/behaviors/operational-credentials/
-	// OperationalCredentialsServer.ts:217-222 (`if
-	// (!VendorId.isOperational(adminVendorId)) throw new
-	// StatusResponseError(…, Status.InvalidCommand)`) and chip 6170af84
-	// OperationalCredentialsCluster.cpp:470 (`VerifyOrExit(
-	// IsVendorIdValidOperationally(adminVendorId), errorStatus =
-	// Status::InvalidCommand)`).
-	if !isOperationalAdminVendorID(req.AdminVendorID) {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "core: AdminVendorId 0x%04X is reserved", req.AdminVendorID)
+	if err := validateAddNOCRequest(req); err != nil {
+		return nil, err
 	}
 	// From the fail-safe check to the last write, one with the commit and
 	// the rollback (nocMu). The rollbacks the command settles at its entry
@@ -2261,6 +2240,70 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 		o.nocMu.Unlock()
 		o.reportRolledBack(ctx, settledAdded, settledUpdated)
 	}()
+	if err := o.addNOCFailSafeGate(ctx); err != nil {
+		return nil, err
+	}
+	// A row still pending is no command's of this fail-safe (none
+	// succeeded in it): an earlier rollback could not land. It goes first,
+	// so the TableFull guard and the conflict check below see the table as
+	// it is once it landed (review II, R2-P1-rw-01).
+	settledAdded, settledUpdated, _ = o.rollbackPendingLocked(ctx)
+	v, reject, err := o.validateAddNOC(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	if reject != nil {
+		return *reject, nil
+	}
+	s, reject := o.stageAddNOC(ctx, req, v)
+	if reject != nil {
+		return *reject, nil
+	}
+	o.adminEntryInstalled.Emit(o.logger(), observerPanic, "admin_entry_installed", contractACLEntry(s.adminEntry))
+	hook := o.commitAddNOC(s.idx)
+	o.notifyAddNOC(ctx, s, hook)
+	return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusOk, FabricIndex: s.idx}, nil
+}
+
+// validateAddNOCRequest is the AddNOC request's own checks, ahead of the
+// fail-safe: its length constraints and its AdminVendorId.
+func validateAddNOCRequest(req addNOCRequest) error {
+	// The request's length constraints come first: IpkValue "16",
+	// NocValue and IcacValue "max 400" (matter.js db021da0
+	// packages/model/src/standard/elements/operational-credentials.element.ts:96-98),
+	// which matter.js's request validation refuses with ConstraintError
+	// before addNoc runs (packages/protocol/src/action/server/
+	// CommandInvokeResponse.ts:484-487) — before the AdminVendorId and the
+	// fail-safe checks of the handler. chip answers a wrong IPK length
+	// INVALID_COMMAND (OperationalCredentialsCluster.cpp:469 at 6170af84);
+	// matter.js wins (review 2026-11 W3-clusec-07).
+	if len(req.IPKValue) != 16 {
+		return spec.Errorf(im.StatusConstraintError, "core: AddNOC IPKValue of %d bytes, want 16", len(req.IPKValue))
+	}
+	if len(req.NOCValue) > 400 {
+		return spec.Errorf(im.StatusConstraintError, "core: AddNOC NOCValue of %d bytes, over 400", len(req.NOCValue))
+	}
+	if len(req.ICACValue) > 400 {
+		return spec.Errorf(im.StatusConstraintError, "core: AddNOC ICACValue of %d bytes, over 400", len(req.ICACValue))
+	}
+	// A reserved AdminVendorId is an IM-level InvalidCommand, checked
+	// before the fail-safe and every other guard of the handler. Mirrors matter.js
+	// 0ceb202d packages/node/src/behaviors/operational-credentials/
+	// OperationalCredentialsServer.ts:217-222 (`if
+	// (!VendorId.isOperational(adminVendorId)) throw new
+	// StatusResponseError(…, Status.InvalidCommand)`) and chip 6170af84
+	// OperationalCredentialsCluster.cpp:470 (`VerifyOrExit(
+	// IsVendorIdValidOperationally(adminVendorId), errorStatus =
+	// Status::InvalidCommand)`).
+	if !isOperationalAdminVendorID(req.AdminVendorID) {
+		return spec.Errorf(im.StatusInvalidCommand, "core: AdminVendorId 0x%04X is reserved", req.AdminVendorID)
+	}
+	return nil
+}
+
+// addNOCFailSafeGate is AddNOC's fail-safe gate: an armed fail-safe in
+// which no NOC command ran yet. The caller holds nocMu.
+func (o *OperationalCredentials) addNOCFailSafeGate(ctx context.Context) error {
 	// Matter §11.18.6.8 requires Status::FailsafeRequired when AddNOC is
 	// invoked outside an armed FailSafe window. Mirrors chip
 	// operational-credentials-server.cpp:399 and matter.js
@@ -2270,7 +2313,7 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 	nocInvoked := o.pendingFabric != 0
 	o.mu.RUnlock()
 	if o.failSafeRequired(ctx) {
-		return nil, errOpcredsFailsafeRequired
+		return errOpcredsFailsafeRequired
 	}
 	// A second AddNOC — or one after UpdateNOC — in the same fail-safe
 	// context is an IM-level ConstraintError. Mirrors matter.js
@@ -2278,13 +2321,24 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 	// undefined` → StatusResponseError(ConstraintError)); TC-OPCREDS-3.1
 	// step 25.
 	if nocInvoked {
-		return nil, spec.Errorf(im.StatusConstraintError, "core: AddNOC illegal after AddNOC/UpdateNOC in same FailSafe context")
+		return spec.Errorf(im.StatusConstraintError, "core: AddNOC illegal after AddNOC/UpdateNOC in same FailSafe context")
 	}
-	// A row still pending is no command's of this fail-safe (none
-	// succeeded in it): an earlier rollback could not land. It goes first,
-	// so the TableFull guard and the conflict check below see the table as
-	// it is once it landed (review II, R2-P1-rw-01).
-	settledAdded, settledUpdated, _ = o.rollbackPendingLocked(ctx)
+	return nil
+}
+
+// addNOCValidated is what AddNOC's validation hands its staging: the
+// decoded NOC and the fail-safe's trusted root.
+type addNOCValidated struct {
+	noc     *mattercert.Certificate
+	root    []byte
+	rootDER []byte
+}
+
+// validateAddNOC is AddNOC's validation against the fail-safe's state: its
+// trusted root and CSR, the fabric table's capacity and the
+// CaseAdminSubject, then the certificates ([OperationalCredentials.verifyAddNOCCert]).
+// A rejection answered in band is the NOCResponse; nothing is written.
+func (o *OperationalCredentials) validateAddNOC(ctx context.Context, req addNOCRequest) (addNOCValidated, *NOCResponse, error) {
 	// Mirrors matter.js db021da0 packages/node/src/behaviors/
 	// operational-credentials/OperationalCredentialsServer.ts:233-260 and
 	// FailsafeContext.ts:236-240 / Fabric.ts:614-624. Guard order: trust
@@ -2325,16 +2379,16 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 	supportedFabrics := o.supportedFabrics
 	o.mu.Unlock()
 	if len(root) == 0 {
-		return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: "no trusted root"}, nil
+		return addNOCValidated{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: "no trusted root"}, nil
 	}
 	if pendingKey == nil {
-		return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusMissingCsr, DebugText: "CSR not issued"}, nil
+		return addNOCValidated{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusMissingCsr, DebugText: "CSR not issued"}, nil
 	}
 	// Session mismatch: the AddNOC session must be the CSR's, strictly —
 	// a CSR on one session is consumed from no other, whichever stack
 	// holds either (review II, Fable R2-1).
 	if addNOCSession != pendingCSRSession {
-		return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusMissingCsr, DebugText: "CSR not found in failsafe context"}, nil
+		return addNOCValidated{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusMissingCsr, DebugText: "CSR not found in failsafe context"}, nil
 	}
 	// A CSR issued with IsForUpdateNOC=true must NOT be consumed by AddNOC
 	// — that would let a commissioner update an existing fabric's NOC via
@@ -2345,7 +2399,7 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 	// StatusResponseError("AddNoc is illegal after CsrRequest for UpdateNOC
 	// in same failsafe context", Status.ConstraintError)).
 	if pendingForUpdate {
-		return nil, spec.Errorf(im.StatusConstraintError, "core: AddNOC illegal after CSRRequest for UpdateNOC in same FailSafe context")
+		return addNOCValidated{}, nil, spec.Errorf(im.StatusConstraintError, "core: AddNOC illegal after CSRRequest for UpdateNOC in same FailSafe context")
 	}
 	// TableFull-Guard before persisting (matter.js
 	// OperationalCredentialsServer.ts:254-260), and before the fabric is
@@ -2360,10 +2414,10 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 	// the IM layer answers FAILURE).
 	existing, lerr := o.store.ListFabrics(ctx)
 	if lerr != nil {
-		return nil, fmt.Errorf("core: AddNOC: list fabrics: %w", lerr)
+		return addNOCValidated{}, nil, fmt.Errorf("core: AddNOC: list fabrics: %w", lerr)
 	}
 	if uint8(len(existing)) >= supportedFabrics { //nolint:gosec // ListFabrics returns ≤ supportedFabrics by spec; see #20
-		return NOCResponse{
+		return addNOCValidated{}, &NOCResponse{
 			StatusCode: opcredsdef.NodeOperationalCertStatusTableFull,
 			DebugText:  fmt.Sprintf("fabric table at capacity (%d/%d)", len(existing), supportedFabrics),
 		}, nil
@@ -2394,9 +2448,15 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 	// controller can ever rewrite, because every round-trip of the ACL
 	// attribute rejects it.
 	if !aclIsValidCASESubject(req.CaseAdminSubject) {
-		return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidAdminSubject, DebugText: "CaseAdminSubject is not a valid operational node ID or CASE auth tag"}, nil
+		return addNOCValidated{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidAdminSubject, DebugText: "CaseAdminSubject is not a valid operational node ID or CASE auth tag"}, nil
 	}
+	return verifyAddNOCCert(req, pendingKey, root, rootDER, existing)
+}
 
+// verifyAddNOCCert is AddNOC's judgement of the certificates: the NOC, its
+// key against the fail-safe's, its chain against the trusted root, and
+// whether its fabric is installed already.
+func verifyAddNOCCert(req addNOCRequest, pendingKey, root, rootDER []byte, existing []store.FabricRecord) (addNOCValidated, *NOCResponse, error) {
 	// The NOC is decoded, its CASE Authenticated Tags judged, and its
 	// public key compared with the fail-safe's key pair before the chain
 	// is verified: a NOC for another key is InvalidPublicKey whatever its
@@ -2409,16 +2469,16 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 	// ValidationError → InvalidNOC, OperationalCredentialsServer.ts:184-192).
 	noc, err := mattercert.Decode(req.NOCValue)
 	if err != nil {
-		return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: err.Error()}, nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
+		return addNOCValidated{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: err.Error()}, nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
 	}
 	if !noc.IsNOC() {
-		return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: "not a NOC"}, nil
+		return addNOCValidated{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: "not a NOC"}, nil
 	}
 	if err := noc.CheckCASEAuthTags(); err != nil {
-		return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: err.Error()}, nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
+		return addNOCValidated{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: err.Error()}, nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
 	}
 	if !nocKeyIsPendingKey(noc, pendingKey) {
-		return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidPublicKey, DebugText: "NOC public key does not match pending CSR key"}, nil
+		return addNOCValidated{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidPublicKey, DebugText: "NOC public key does not match pending CSR key"}, nil
 	}
 
 	// Verify the NOC chain against the pending trust root. The verifier
@@ -2429,18 +2489,34 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 	// matter.js Fabric.ts:618-624 (icaCert.verify, nocCert.verify).
 	verifier, verr := nocVerifier(rootDER, root)
 	if verr != nil {
-		return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: "trust root invalid: " + verr.Error()}, nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
+		return addNOCValidated{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: "trust root invalid: " + verr.Error()}, nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
 	}
 	if _, verr := verifier.Verify(req.NOCValue, req.ICACValue); verr != nil {
-		return nocVerificationFailure(verr), nil
+		resp := nocVerificationFailure(verr)
+		return addNOCValidated{}, &resp, nil
 	}
 	if fabricInstalled(existing, noc.Subject.MatterFabricID, root) {
-		return NOCResponse{
+		return addNOCValidated{}, &NOCResponse{
 			StatusCode: opcredsdef.NodeOperationalCertStatusFabricConflict,
 			DebugText:  fmt.Sprintf("fabric 0x%016X already commissioned under this root", noc.Subject.MatterFabricID),
 		}, nil
 	}
+	return addNOCValidated{noc: noc, root: root, rootDER: rootDER}, nil, nil
+}
 
+// addNOCStaged is what AddNOC's staging hands its commit: the pending row's
+// index and record and the default ACL entry it installed.
+type addNOCStaged struct {
+	idx        datatype.FabricIndex
+	rec        store.FabricRecord
+	adminEntry store.ACLEntry
+}
+
+// stageAddNOC writes the fabric uncommitted: the pending row, the identity,
+// the IPK key set, the default ACL entry and the activated key. A failing
+// step rolls the row back and answers the NOCResponse.
+func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequest, v addNOCValidated) (addNOCStaged, *NOCResponse) {
+	noc, root, rootDER := v.noc, v.root, v.rootDER
 	rec := store.FabricRecord{
 		FabricID:      noc.Subject.MatterFabricID,
 		NodeID:        noc.Subject.MatterNodeID,
@@ -2474,7 +2550,7 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 	rec.Pending = store.FabricPendingAdd
 	idx, err := o.store.AddFabric(ctx, rec)
 	if err != nil {
-		return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusFabricConflict, DebugText: err.Error()}, nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
+		return addNOCStaged{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusFabricConflict, DebugText: err.Error()}
 	}
 
 	identity := store.IdentityRecord{
@@ -2486,7 +2562,7 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 	}
 	if err := o.store.UpsertIdentity(ctx, identity); err != nil {
 		o.rollbackFailedNOC(ctx, idx, store.FabricPendingAdd)
-		return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: err.Error()}, nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
+		return addNOCStaged{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: err.Error()}
 	}
 
 	// Install the IPK as epoch key in GroupKeyManagement KeySetID=0 per
@@ -2525,7 +2601,7 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 			slog.Int("fabric_index", int(idx)),
 			slog.Any("err", err))
 		o.rollbackFailedNOC(ctx, idx, store.FabricPendingAdd)
-		return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: err.Error()}, nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode
+		return addNOCStaged{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: err.Error()}
 	}
 
 	// Per Matter Core §11.18.6.8.1 the AddNOC implementation MUST
@@ -2546,7 +2622,7 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 	}}
 	if err := o.store.ReplaceACL(ctx, idx, defaultACL); err != nil {
 		o.rollbackFailedNOC(ctx, idx, store.FabricPendingAdd)
-		return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: err.Error()}, nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode
+		return addNOCStaged{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: err.Error()}
 	}
 
 	// The key signs for the fabric from here, before it is committed:
@@ -2557,11 +2633,15 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 	// key pending and unbound for a retry in this fail-safe.
 	if resp, failed := o.activateKey(ctx, idx, noc.PublicKey); failed {
 		o.rollbackFailedNOC(ctx, idx, store.FabricPendingAdd)
-		return resp, nil
+		return addNOCStaged{}, &resp
 	}
+	return addNOCStaged{idx: idx, rec: rec, adminEntry: defaultACL[0]}, nil
+}
 
-	o.adminEntryInstalled.Emit(o.logger(), observerPanic, "admin_entry_installed", contractACLEntry(defaultACL[0]))
-
+// commitAddNOC makes the staged fabric the fail-safe context's subject,
+// re-arms the fail-safe onto it and advances the DataVersion; it returns
+// the fabric-installed hook to notify.
+func (o *OperationalCredentials) commitAddNOC(idx datatype.FabricIndex) func(ctx context.Context, fabricIndex datatype.FabricIndex, fabricID datatype.FabricID, nodeID datatype.NodeID, rootPublicKey []byte) {
 	o.mu.Lock()
 	// The fail-safe context's subject: the row CommissioningComplete
 	// commits. It also marks that a NOC command was invoked, so a
@@ -2588,7 +2668,13 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 	// Bump DataVersion after successful AddNOC — fabric list changed.
 	// Must happen AFTER all store writes succeed (AddFabric + UpsertIdentity + ReplaceACL).
 	o.dataVersion.Bump()
+	return hook
+}
 
+// notifyAddNOC tells the host of the installed fabric and moves the PASE
+// session the AddNOC arrived on onto it.
+func (o *OperationalCredentials) notifyAddNOC(ctx context.Context, s addNOCStaged, hook func(ctx context.Context, fabricIndex datatype.FabricIndex, fabricID datatype.FabricID, nodeID datatype.NodeID, rootPublicKey []byte)) {
+	idx, rec := s.idx, s.rec
 	if hook != nil {
 		hook(ctx, idx, rec.FabricID, rec.NodeID, rec.RootPublicKey)
 	}
@@ -2609,8 +2695,6 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 				slog.Int("fabric_index", int(idx)), slog.Any("err", err))
 		}
 	}
-
-	return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusOk, FabricIndex: idx}, nil
 }
 
 // nocKeyIsPendingKey reports whether the NOC's subject public key is the

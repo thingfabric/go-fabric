@@ -7,8 +7,8 @@ Entry points: 11525 across 316 test packages, and 399 package initializers.
 
 | Metric | Count |
 |---|---|
-| Total exported | 28013 |
-| Reached by a test | 21565 |
+| Total exported | 27965 |
+| Reached by a test | 21517 |
 | Whitelisted | 6429 |
 | **Unreached** | **19** |
 
@@ -35,7 +35,7 @@ Entry points: 11525 across 316 test packages, and 399 package initializers.
 | bdx | ServerSession.Scope | bdx/responder.go | 566 |
 | bridge | Bridge.ControllerRTT | bridge/bridge.go | 3737 |
 | client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 261 |
-| cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 736 |
+| cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 717 |
 | cluster/jointfabric | Datastore.ForceAddNodeKeySetEntry | cluster/jointfabric/datastore_ops.go | 1055 |
 | cluster/jointfabric | Datastore.FriendlyName | cluster/jointfabric/datastore.go | 655 |
 | cluster/jointfabric | Datastore.SetAnchorVendorID | cluster/jointfabric/datastore.go | 756 |
