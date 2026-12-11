@@ -33,7 +33,8 @@ type MessagePresenter interface {
 	// refuses the command (a [im.StatusCodeError] with its status, any
 	// other with FAILURE) and nothing is queued. The host reports what
 	// becomes of the message with [Messages.Presented] and
-	// [Messages.Complete].
+	// [Messages.Complete], from inside PresentMessage as well: a report
+	// before the message is queued is applied once it is.
 	PresentMessage(ctx context.Context, msg messagesdef.MessageStruct) error
 	// CancelMessage takes a queued or presented message down: at a
 	// CancelMessagesRequest, and for every queued message of a fabric
@@ -164,6 +165,13 @@ type messagesInFlight struct {
 	// display down in that take-down's place (R3-conc-3101, R3-conc-3102).
 	inherits   bool
 	takingDown chan struct{}
+	// presented and complete are what the host reported of the message
+	// while its present was still at the presenter — [Messages.Presented]
+	// and [Messages.Complete] from inside PresentMessage, or from a timer
+	// it armed — applied once the message is queued, and dropped with a
+	// present that queues nothing (review finding #17).
+	presented bool
+	complete  *MessageOutcome
 }
 
 // beginFlightLocked records an id at the presenter; endFlightLocked takes
@@ -437,6 +445,14 @@ func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req
 	m.messages = append(m.messages, msg)
 	m.changedLocked(messagesdef.AttrMessages, messagesdef.AttrActiveMessageIds)
 	m.emitLocked(messagesdef.EventMessageQueued, messagesdef.MessageQueuedEvent{MessageId: slices.Clone(msg.MessageId), FabricIndex: fabric})
+	// What the host reported while the presenter had the message applies
+	// now, in the order a display reports it: presented, then complete.
+	if flight.presented {
+		m.presentedLocked(msg.MessageId)
+	}
+	if flight.complete != nil {
+		m.completeLocked(msg.MessageId, *flight.complete)
+	}
 	return nil
 }
 
@@ -677,11 +693,23 @@ func (m *Messages) unlock() {
 }
 
 // Presented records that the display shows the message id now: it joins
-// ActiveMessageIds and MessagePresented is emitted. An id not queued, or
-// presented already, changes nothing and answers false.
+// ActiveMessageIds and MessagePresented is emitted. A message whose
+// present is still at the presenter — the host reports it from inside
+// PresentMessage, or from a timer PresentMessage armed — is marked
+// presented once it is queued; a present that queues nothing drops the
+// mark. An id neither queued nor at the presenter, or presented already,
+// changes nothing and answers false.
 func (m *Messages) Presented(id []byte) bool {
 	m.mu.Lock()
 	defer m.unlock()
+	if m.indexLocked(id) < 0 {
+		return m.markFlightsLocked(id, func(f *messagesInFlight) { f.presented = true })
+	}
+	return m.presentedLocked(id)
+}
+
+// presentedLocked is [Messages.Presented] of a queued id. Caller holds mu.
+func (m *Messages) presentedLocked(id []byte) bool {
 	i := m.indexLocked(id)
 	if i < 0 || slices.ContainsFunc(m.active, func(a []byte) bool { return bytes.Equal(a, id) }) {
 		return false
@@ -702,10 +730,35 @@ type MessageOutcome struct {
 
 // Complete records that the message id is done — confirmed, answered, or
 // its Duration over: it leaves the queue and, when presented,
-// MessageComplete is emitted with outcome. An id not queued answers false.
+// MessageComplete is emitted with outcome. A message whose present is
+// still at the presenter completes once it is queued, as [Messages.Presented]
+// is applied then; a present that queues nothing drops it. An id neither
+// queued nor at the presenter answers false.
 func (m *Messages) Complete(id []byte, outcome MessageOutcome) bool {
 	m.mu.Lock()
 	defer m.unlock()
+	if m.indexLocked(id) < 0 {
+		return m.markFlightsLocked(id, func(f *messagesInFlight) { f.complete = &outcome })
+	}
+	return m.completeLocked(id, outcome)
+}
+
+// markFlightsLocked applies mark to every present of id still at the
+// presenter that may queue it — neither cancelled, removed nor taking its
+// message down — and reports whether there was one. Caller holds mu.
+func (m *Messages) markFlightsLocked(id []byte, mark func(*messagesInFlight)) bool {
+	marked := false
+	for _, f := range m.inFlight {
+		if f.present && !f.cancelled && !f.removed && f.takingDown == nil && bytes.Equal(f.id, id) {
+			mark(f)
+			marked = true
+		}
+	}
+	return marked
+}
+
+// completeLocked is [Messages.Complete] of a queued id. Caller holds mu.
+func (m *Messages) completeLocked(id []byte, outcome MessageOutcome) bool {
 	i := m.indexLocked(id)
 	if i < 0 {
 		return false

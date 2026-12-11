@@ -61,7 +61,7 @@ func TestCancelledMessageIsNotCompleted(t *testing.T) {
 		t.Fatalf("the cancelled message completed %d times", completed)
 	}
 
-	// The cancel lands while the presentation waits for the server.
+	// The cancel lands while the presentation reports to the server.
 	p.presented = func(id []byte) bool {
 		if err := p.CancelMessage(ctx, id); err != nil {
 			t.Error(err)

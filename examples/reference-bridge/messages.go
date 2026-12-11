@@ -26,10 +26,6 @@ import (
 // matterEpoch is the Matter epoch, 2000-01-01T00:00:00Z (epoch-s).
 var matterEpoch = time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
 
-// presentRetry is how often a presentation waits for the server to queue
-// the message the presenter accepted (PresentMessage runs before it).
-const presentRetry = 10 * time.Millisecond
-
 // tvMessages is the presenter.
 type tvMessages struct {
 	logger *slog.Logger
@@ -79,16 +75,13 @@ func (p *tvMessages) PresentMessage(_ context.Context, msg msgdef.MessageStruct)
 		if !taken {
 			return
 		}
-		for range 100 {
-			if p.presented(id) {
-				break
-			}
-			time.Sleep(presentRetry)
-		}
+		// The server takes the report while its present is still at the
+		// presenter, and applies it once it queued the message.
+		p.presented(id)
 		p.mu.Lock()
 		defer p.mu.Unlock()
-		// The wait released p.mu: a cancel or a newer presentation of
-		// the id in it replaced this one.
+		// The report ran without p.mu: a cancel or a newer presentation
+		// of the id meanwhile replaced this one.
 		if !t.latestLocked(gen) {
 			return
 		}

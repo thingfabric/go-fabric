@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package core_test
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+
+	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	messagesdef "thingfabric.dev/go-fabric/cluster/spec/messages"
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+)
+
+// reportingDisplay is a MessagePresenter that reports what becomes of a
+// message from inside PresentMessage, as a display that shows a message at
+// once does, then answers err.
+type reportingDisplay struct {
+	srv      *mattercore.Messages
+	report   func(srv *mattercore.Messages, id []byte) bool
+	err      error
+	reported []bool
+}
+
+func (d *reportingDisplay) PresentMessage(_ context.Context, msg messagesdef.MessageStruct) error {
+	d.reported = append(d.reported, d.report(d.srv, msg.MessageId))
+	return d.err
+}
+
+func (d *reportingDisplay) CancelMessage(context.Context, []byte) error { return nil }
+
+func newReportingMessages(t *testing.T, d *reportingDisplay) *msgEvents {
+	t.Helper()
+	m, err := mattercore.NewMessages(mattercore.MessagesConfig{Presenter: d})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev := &msgEvents{}
+	m.SetMatterEventEmitter(ev)
+	m.SetEndpoint(1)
+	d.srv = m
+	return ev
+}
+
+// TestMessagesReportFromInsidePresentMessage (review finding #17): the
+// host's Presented and Complete while its PresentMessage still runs are
+// taken and applied once the message is queued — Presented makes the
+// message active with one MessagePresented, Complete takes it out of the
+// queue again — and a present the presenter refuses applies nothing.
+func TestMessagesReportFromInsidePresentMessage(t *testing.T) {
+	t.Parallel()
+	read := func(m *mattercore.Messages, attr datatype.AttributeID) any {
+		v, _ := m.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
+		return v
+	}
+	id := messageID(5)
+
+	t.Run("presented", func(t *testing.T) {
+		t.Parallel()
+		d := &reportingDisplay{report: (*mattercore.Messages).Presented}
+		ev := newReportingMessages(t, d)
+		if err := decodeAndInvoke(t, d.srv, msgCtx(1, true), messagesdef.CmdPresentMessagesRequest, presentRequest(id, "now")); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(d.reported, []bool{true}) {
+			t.Fatalf("Presented from inside PresentMessage answered %v, want true", d.reported)
+		}
+		if v := read(d.srv, messagesdef.AttrActiveMessageIds).([][]byte); len(v) != 1 {
+			t.Fatalf("ActiveMessageIds %v, want the message", v)
+		}
+		want := []datatype.EventID{messagesdef.EventMessageQueued, messagesdef.EventMessagePresented}
+		if !slices.Equal(ev.ids, want) {
+			t.Fatalf("events %v, want %v", ev.ids, want)
+		}
+		if d.srv.Presented(id) {
+			t.Fatal("a second Presented of the active message answered true")
+		}
+	})
+
+	t.Run("complete", func(t *testing.T) {
+		t.Parallel()
+		d := &reportingDisplay{report: func(m *mattercore.Messages, id []byte) bool {
+			return m.Presented(id) && m.Complete(id, mattercore.MessageOutcome{})
+		}}
+		ev := newReportingMessages(t, d)
+		if err := decodeAndInvoke(t, d.srv, msgCtx(1, true), messagesdef.CmdPresentMessagesRequest, presentRequest(id, "brief")); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(d.reported, []bool{true}) {
+			t.Fatalf("the reports from inside PresentMessage answered %v, want true", d.reported)
+		}
+		if v := read(d.srv, messagesdef.AttrMessages).(spec.List[messagesdef.MessageStruct]); len(v) != 0 {
+			t.Fatalf("Messages %+v, want the completed message gone", v)
+		}
+		want := []datatype.EventID{messagesdef.EventMessageQueued, messagesdef.EventMessagePresented, messagesdef.EventMessageComplete}
+		if !slices.Equal(ev.ids, want) {
+			t.Fatalf("events %v, want %v", ev.ids, want)
+		}
+	})
+
+	t.Run("refused", func(t *testing.T) {
+		t.Parallel()
+		d := &reportingDisplay{report: (*mattercore.Messages).Presented, err: errors.New("display off")}
+		ev := newReportingMessages(t, d)
+		if err := decodeAndInvoke(t, d.srv, msgCtx(1, true), messagesdef.CmdPresentMessagesRequest, presentRequest(id, "never")); err == nil {
+			t.Fatal("a refused present succeeded")
+		}
+		if v := read(d.srv, messagesdef.AttrActiveMessageIds).([][]byte); len(v) != 0 {
+			t.Fatalf("ActiveMessageIds %v after a refused present", v)
+		}
+		if len(ev.ids) != 0 {
+			t.Fatalf("events %v after a refused present, want none", ev.ids)
+		}
+		if d.srv.Presented(id) {
+			t.Fatal("Presented of a refused message answered true afterwards")
+		}
+	})
+
+	t.Run("not at the presenter", func(t *testing.T) {
+		t.Parallel()
+		d := &reportingDisplay{report: (*mattercore.Messages).Presented}
+		newReportingMessages(t, d)
+		if d.srv.Presented(id) || d.srv.Complete(id, mattercore.MessageOutcome{}) {
+			t.Fatal("a report of an id neither queued nor at the presenter answered true")
+		}
+	})
+}
