@@ -465,44 +465,79 @@ for any SQLite handle a host holds. What the copy is:
   default) a commit waits for the read to end under the 5 s busy timeout
   `store.OpenSQLite` sets. A commissioning, a label write or a persisted
   subscription during the snapshot does not fail
-  (`TestSnapshotStoreUnderWriteLoad`, `TestSnapshotWritersDoNotFail`).
+  (`TestSnapshotStoreUnderWriteLoad`, `TestSnapshotWritersDoNotFail`). That
+  holds when every connection of the pool has a busy timeout and the pool
+  has a connection for a writer beside the snapshot's: a `StoreDB` handle
+  the host limited to one open connection (`SetMaxOpenConns(1)`) makes a
+  writer wait for the pool until its context ends.
 - **Compacted.** The copy is the database rebuilt without its free pages:
   it holds no bytes of rows deleted before it.
 - **Sealed stays sealed.** A store under `Sealer` is copied as it is; the
   copy opens only with the same sealer (`node.ErrUnseal` under another).
 - **Atomic.** The copy is written to a temporary file beside `path`
-  (`<name>.tmp-<random>`, mode `0600`), synced, renamed onto `path` —
+  (`<name>.tmp-<digits>`, mode `0600`), synced, renamed onto `path` —
   replacing a file there — and the directory synced. A reader of `path`
-  sees the former file or the whole copy. A failure removes the temporary
-  file. The directory must exist; `path` must not be the store's own file
-  (`store.ErrSnapshotTarget`).
+  sees the former file or the whole copy. A failure before the rename
+  removes the temporary file and leaves `path` as it was; a failure of the
+  directory's sync comes after the rename, and the copy is then at `path`,
+  complete, with only its directory entry perhaps not yet on the disk.
+  Temporary files of `path` that a process killed during a snapshot left
+  behind are removed by the next snapshot of the same `path`; run one
+  snapshot of a path at a time (the node's own calls are serialised). The
+  directory must exist.
+- **Never onto the store.** A `path` that names the store's file or one of
+  its companions (`-wal`, `-shm`, `-journal`) — also through a symbolic
+  link or a relative path — is `store.ErrSnapshotTarget`.
 - **Which stores.** `StorePath` and `StoreDB` without overrides; on a
   `StoreDB` the snapshot only reads the host's handle. A `StorePorts` node,
   or one with a `Credentials` or `Endpoints` override, keeps its state
   elsewhere and is `node.ErrSnapshotUnsupported`: the host backs those
   stores up itself. A `StorePath` node after `Stop` has closed its file
   (`node.ErrStopped`); back up the stopped file directly.
+- **Lifecycle.** `SnapshotStore` waits for a `Start`, `Stop` or
+  `FactoryReset` in progress, and a `Stop` waits for a snapshot. Called
+  from a callback the node runs inside `Stop` or `FactoryReset`, it waits
+  for the lifecycle that waits for the callback and returns only when its
+  context ends.
+
+**The copy is outside the erase promise.** A snapshot is a copy like any
+backup: `Node.FactoryReset` and `Controller.Erase` erase the store, not a
+snapshot of it, and the fabrics and keys in a snapshot that is left lying
+around survive the reset. A host that resets a node deletes its snapshots
+itself.
 
 The recipe for a host whose supervisor copies a data directory while the
-daemon runs (a Home Assistant add-on with a hot backup, say):
+daemon runs (a Home Assistant add-on with a hot backup, say). The snapshot
+exists only while a backup runs:
 
 1. **Snapshot before the copy.** The host's pre-backup hook asks the
    running daemon for the snapshot, `SnapshotStore` into a file in the
    backed-up directory under a name the exclusion below does not match
    (`node.snapshot`, and a second one for a controller's database).
 2. **Exclude the live files.** The backup leaves out the live store and
-   its companions: `*.db`, `*-wal`, `*-shm`, `*-journal`.
-3. **Adopt the snapshot at start.** At start, before `node.New`, a host
-   that finds no live store but a snapshot renames the snapshot to the
-   store's path, and the node starts on it with the fabrics, keys and
-   endpoint numbers of the moment of the snapshot. A live store that is
-   there wins; a stale snapshot beside it is overwritten by the next
-   backup. There is no restore call: the snapshot is a store.
+   its companions: `*.db`, `*-wal`, `*-shm`, `*-journal`. It contains the
+   snapshot and not the live store.
+3. **Delete the snapshot after the copy.** The host's post-backup hook
+   removes the snapshot, so no copy of the keys stays beside the live
+   store and a later reset leaves none behind.
+4. **Adopt the snapshot at start, only after a restore.** The one state in
+   which a snapshot lies in the directory without a live store is a
+   restored backup. At start, before `node.New`, a host that finds that
+   state renames the snapshot to the store's path, and the node starts on
+   it with the fabrics, keys and endpoint numbers of the moment of the
+   snapshot. A live store that is there wins, and a snapshot beside it is
+   a leftover (a post-backup hook that did not run): delete it, do not
+   adopt it. There is no restore call: the snapshot is a store.
 
-What the supervisor does around these steps — when its pre-backup hook
-runs, how its exclusion patterns match, whether a restore empties the
-directory first — is the supervisor's, and is to be verified with it by
-the host; this guide states nothing about it.
+Adoption is also why the post-backup deletion matters: whoever removes
+only the live store files — by hand, to reset the node — and leaves a
+snapshot behind brings the old fabrics and keys back at the next start,
+because the host then adopts the snapshot as if a restore had happened.
+
+What the supervisor does around these steps — when its pre- and
+post-backup hooks run, how its exclusion patterns match, whether a
+restore empties the directory first — is the supervisor's, and is to be
+verified with it by the host; this guide states nothing about it.
 
 *Source: `store/snapshot.go` (`Snapshot`, `ErrSnapshotTarget`), `node/snapshot.go` (`Node.SnapshotStore`, `ErrSnapshotUnsupported`), `controller/snapshot.go` (`Controller.SnapshotStore`), `store/snapshot_test.go`, `node/snapshot_test.go`.*
 

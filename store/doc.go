@@ -105,5 +105,6 @@
 // snapshots, backups — are beyond what the store can promise; the one copy
 // the store writes itself, [Snapshot] (a consistent copy of the running
 // database for a hot backup), is the database rebuilt without its free
-// pages, so it holds none of the bytes erased or deleted before it.
+// pages, so it holds none of the bytes erased or deleted before it; once
+// written it is such a copy, and a later Erase does not reach it.
 package store

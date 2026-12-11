@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
@@ -35,11 +36,13 @@ func TestSnapshotStoreUnderWriteLoad(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	site := fabrictest.NewSite(t, fabrictest.Options{StoreOnDisk: true})
-	keys := []string{"plug:1", "plug:2", "plug:3"}
-	plugs := make([]node.Endpoint, 0, len(keys))
-	for _, k := range keys {
+	// plug:2 is removed below: the live numbers have a gap, so a node
+	// that allocated afresh would number the rest otherwise.
+	plugs := make([]node.Endpoint, 0, 4)
+	for _, k := range []string{"plug:1", "plug:2", "plug:3", "plug:4"} {
 		plugs = append(plugs, newPlug(t, k))
 	}
+	keys := []string{"plug:1", "plug:3", "plug:4"}
 	dev := site.AddDevice(fabrictest.Topology{Bridged: plugs})
 	pairA, err := site.AddController(fabrictest.ControllerOptions{}).Commission(ctx, dev, fabrictest.CommissionOptions{})
 	if err != nil {
@@ -50,6 +53,9 @@ func TestSnapshotStoreUnderWriteLoad(t *testing.T) {
 	}
 	ctrlB := site.AddController(fabrictest.ControllerOptions{FabricID: 2})
 	live := dev.Node()
+	if err := dev.Act(func(n *node.Node) error { return n.Aggregator().Remove(ctx, endpoint.StringKey("plug:2")) }); err != nil {
+		t.Fatalf("remove plug:2: %v", err)
+	}
 
 	var (
 		wg    sync.WaitGroup
@@ -139,6 +145,9 @@ func TestSnapshotStoreUnderWriteLoad(t *testing.T) {
 		}
 		liveEndpoints[k] = ep
 	}
+	if liveEndpoints["plug:1"]+1 >= liveEndpoints["plug:3"] || liveEndpoints["plug:3"] >= liveEndpoints["plug:4"] {
+		t.Fatalf("live endpoint numbers %v: want plug:1 < plug:3 < plug:4 with a gap after plug:1", liveEndpoints)
+	}
 	// A node is started on at most a dozen of them, evenly spread, and on
 	// the final one.
 	step := max(1, len(snaps)/12)
@@ -173,7 +182,9 @@ func TestSnapshotStoreUnderWriteLoad(t *testing.T) {
 				t.Errorf("snapshot %d: fabric %d key differs from the live one (%v)", i, f.FabricIndex, err)
 			}
 		}
-		for _, k := range keys {
+		// In the reverse order: a number the store did not keep would
+		// differ from the live one for each of them.
+		for _, k := range []string{"plug:4", "plug:3", "plug:1"} {
 			if err := n.Aggregator().Add(ctx, newPlug(t, k)); err != nil {
 				t.Fatal(err)
 			}
@@ -181,8 +192,12 @@ func TestSnapshotStoreUnderWriteLoad(t *testing.T) {
 		if err := n.Start(ctx); err != nil {
 			t.Fatalf("snapshot %d: Start: %v", i, err)
 		}
-		for _, ep := range n.Bridge().Topology().Bridged() {
-			if want := liveEndpoints[ep.SourceKey.String()]; ep.ID != want {
+		bridged := n.Bridge().Topology().Bridged()
+		if len(bridged) != len(keys) {
+			t.Errorf("snapshot %d: %d bridged endpoints, want %d", i, len(bridged), len(keys))
+		}
+		for _, ep := range bridged {
+			if want, ok := liveEndpoints[ep.SourceKey.String()]; !ok || ep.ID != want {
 				t.Errorf("snapshot %d: %s on endpoint %d, want %d", i, ep.SourceKey, ep.ID, want)
 			}
 		}

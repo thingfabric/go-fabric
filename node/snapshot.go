@@ -30,15 +30,28 @@ var ErrSnapshotUnsupported = errors.New("node: the store is not one SQLite datab
 // [Sealer], and the file appears at path atomically, replacing one that
 // is there. A node started on the copy — renamed into place before
 // [New] — has the fabrics, keys and endpoint numbers of the moment of
-// the snapshot.
+// the snapshot. The copy is the host's from then on: [Node.FactoryReset]
+// erases the store, not a snapshot of it.
+//
+// That no writer fails holds for a [StorePath] node (store.OpenSQLite
+// puts the busy timeout on every connection) and for a [StoreDB] handle
+// whose every connection has a busy timeout and whose pool has a
+// connection beside the snapshot's: on a handle limited to one open
+// connection (sql.DB.SetMaxOpenConns(1)) a writer waits for the pool
+// until its ctx ends.
 //
 // It runs on a built node, started or not, and waits for a Start, Stop or
 // FactoryReset in progress (a Stop waits for it in turn); a ctx that ends
-// first is its error. A [StorePath] node after Stop has closed its file:
-// the error wraps [ErrStopped]. On a [StoreDB] node it reads the host's
-// handle while the host keeps it open. A store that is not one SQLite
-// database of the node's is [ErrSnapshotUnsupported]; a path that names
-// the store's own file is store.ErrSnapshotTarget.
+// first is its error. Called from a callback the node runs inside Stop or
+// FactoryReset — an observer, a host hook — it waits for the lifecycle
+// that waits for the callback, and returns only when its ctx ends. A
+// [StorePath] node after Stop has closed its file: the error wraps
+// [ErrStopped]. On a [StoreDB] node it reads the host's handle while the
+// host keeps it open. A store that is not one SQLite database of the
+// node's is [ErrSnapshotUnsupported]; a path that names the store's own
+// file or one of its companions (-wal, -shm, -journal) is
+// store.ErrSnapshotTarget. An error from the sync of path's directory
+// comes after the rename: the copy is then at path.
 func (n *Node) SnapshotStore(ctx context.Context, path string) error {
 	if err := n.enterLifecycle(ctx); err != nil {
 		return err

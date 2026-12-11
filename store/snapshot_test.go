@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -372,5 +374,179 @@ func TestSnapshotTargetPaths(t *testing.T) {
 	var x int
 	if err := copied.QueryRowContext(ctx, `SELECT x FROM t`).Scan(&x); err != nil || x != 42 {
 		t.Errorf("the in-memory database's copy: %d, %v; want 42", x, err)
+	}
+}
+
+// TestSnapshotRefusesCompanions (#763): the database's -wal, -shm and
+// -journal are ErrSnapshotTarget whether they exist (WAL mode, the -wal
+// and -shm are there) or not (the -journal of a WAL database), and so is
+// the database reached through a symbolic link to it or to its directory.
+func TestSnapshotRefusesCompanions(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	liveDir := t.TempDir()
+	live := filepath.Join(liveDir, "matter.db")
+	db, err := store.OpenSQLite(live, walMode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := store.Apply(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(live + "-wal"); err != nil {
+		t.Fatalf("the -wal of the WAL database: %v", err)
+	}
+	links := t.TempDir()
+	fileLink := filepath.Join(links, "link.db")
+	dirLink := filepath.Join(links, "dir")
+	if err := os.Symlink(live, fileLink); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(liveDir, dirLink); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{
+		live + "-wal", live + "-shm", live + "-journal",
+		fileLink, filepath.Join(dirLink, "matter.db"), filepath.Join(dirLink, "matter.db-journal"),
+	} {
+		if err := store.Snapshot(ctx, db, path); !errors.Is(err, store.ErrSnapshotTarget) {
+			t.Errorf("Snapshot onto %s = %v, want ErrSnapshotTarget", path, err)
+		}
+	}
+	if _, err := os.Stat(live + "-journal"); !os.IsNotExist(err) {
+		t.Errorf("a -journal appeared beside the WAL database: %v", err)
+	}
+	if left := tmpFiles(t, liveDir); len(left) != 0 {
+		t.Errorf("temporary files left beside the store: %v", left)
+	}
+	// A path in the linked directory that is no companion is copied.
+	if err := store.Snapshot(ctx, db, filepath.Join(dirLink, "backup.snapshot")); err != nil {
+		t.Errorf("Snapshot through the linked directory: %v", err)
+	}
+}
+
+// TestSnapshotRelativePath (#763): a relative path is the store's own
+// file or a companion when it names one from the working directory, and a
+// relative backup path is written there. Not parallel: it changes the
+// working directory.
+func TestSnapshotRelativePath(t *testing.T) {
+	ctx := t.Context()
+	dir := t.TempDir()
+	t.Chdir(dir)
+	db, err := store.OpenSQLite("matter.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := store.Apply(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"matter.db", "./matter.db", "matter.db-journal", filepath.Join("..", filepath.Base(dir), "matter.db-wal")} {
+		if err := store.Snapshot(ctx, db, path); !errors.Is(err, store.ErrSnapshotTarget) {
+			t.Errorf("Snapshot onto %s = %v, want ErrSnapshotTarget", path, err)
+		}
+	}
+	if err := store.Snapshot(ctx, db, "backup.snapshot"); err != nil {
+		t.Fatalf("Snapshot to a relative path: %v", err)
+	}
+	if _, err := store.New(openSnapshot(t, filepath.Join(dir, "backup.snapshot"))).ListFabrics(ctx); err != nil {
+		t.Errorf("the relative snapshot does not open: %v", err)
+	}
+}
+
+// TestSnapshotRemovesLeftovers (#763): the temporary files of the path a
+// process that died during a snapshot left behind are removed by the next
+// snapshot of the path; another path's, names that only look like one and
+// a directory stay.
+func TestSnapshotRemovesLeftovers(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := openFileDB(t, t.TempDir())
+	dir := t.TempDir()
+	for _, name := range []string{"backup.snapshot.tmp-123", "backup.snapshot.tmp-4567"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("half"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	kept := make([]string, 0, 4)
+	kept = append(kept, "other.snapshot.tmp-1", "backup.snapshot.tmp-notmine", "backup.snapshot.tmp-")
+	for _, name := range kept {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(dir, "backup.snapshot.tmp-9"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	kept = append(kept, "backup.snapshot.tmp-9")
+	if err := store.Snapshot(ctx, db, filepath.Join(dir, "backup.snapshot")); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make([]string, 0, len(entries))
+	for _, e := range entries {
+		got = append(got, e.Name())
+	}
+	want := append([]string{"backup.snapshot"}, kept...)
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("directory after the snapshot = %v, want %v", got, want)
+	}
+}
+
+// TestSnapshotCancelledDuringTheCopy (#763): a ctx that ends while the
+// copy waits for a lock — another connection holds the database in an
+// exclusive transaction — ends the snapshot with its error (modernc.org/sqlite
+// interrupts the statement), leaves the
+// path as it was and no temporary file.
+func TestSnapshotCancelledDuringTheCopy(t *testing.T) {
+	t.Parallel()
+	live := filepath.Join(t.TempDir(), "matter.db")
+	db, err := store.OpenSQLite(live)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := store.Apply(t.Context(), db); err != nil {
+		t.Fatal(err)
+	}
+	holder, err := store.OpenSQLite(live)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = holder.Close() })
+	conn, err := holder.Conn(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	if _, err := conn.ExecContext(t.Context(), `BEGIN EXCLUSIVE`); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = conn.ExecContext(context.Background(), `ROLLBACK`) })
+	dir := t.TempDir()
+	path := filepath.Join(dir, "backup.snapshot")
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- store.Snapshot(ctx, db, path) }()
+	// The snapshot is in the copy once its temporary file exists: the
+	// target check and the leftovers come before it.
+	for len(tmpFiles(t, dir)) == 0 {
+		runtime.Gosched()
+	}
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Errorf("Snapshot cancelled during the copy = %v, want context.Canceled", err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("the path after the cancelled copy: %v, want none", err)
+	}
+	if left := tmpFiles(t, dir); len(left) != 0 {
+		t.Errorf("temporary files left: %v", left)
 	}
 }

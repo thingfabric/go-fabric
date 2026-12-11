@@ -19,9 +19,15 @@ import (
 // and opens only with the same sealer, and the file appears at path
 // atomically, replacing one that is there. A controller built on the
 // copy — renamed into place before [New] — has the fabric and the nodes
-// of the moment of the snapshot. Once Close has begun it returns an error
-// wrapping [ErrClosed]; the database stays the host's, which may copy it
-// with store.Snapshot itself.
+// of the moment of the snapshot; [Controller.Erase] erases the database,
+// not a copy of it. That no writer fails needs a busy timeout on every
+// connection of [Config].DB ([OpenDB] sets it) and a pool with a
+// connection beside the snapshot's. A path that names the database's own
+// file or one of its companions is store.ErrSnapshotTarget; an error from
+// the sync of path's directory comes after the rename, the copy is then
+// at path. Once Close has begun it returns an error wrapping [ErrClosed];
+// the database stays the host's, which may copy it with store.Snapshot
+// itself.
 func (c *Controller) SnapshotStore(ctx context.Context, path string) error {
 	if _, ok := c.open(); !ok {
 		return ErrClosed
