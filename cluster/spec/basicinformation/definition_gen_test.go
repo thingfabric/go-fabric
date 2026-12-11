@@ -203,7 +203,7 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
 		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
 	}
-	if decl := (Declare{Events: Events{StartUp: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventStartUp {
+	if decl := (Declare{Events: Events{StartUp: true, ShutDown: true, Leave: true, ReachableChanged: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 4 || decl.Elements.Events[0] != EventStartUp {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

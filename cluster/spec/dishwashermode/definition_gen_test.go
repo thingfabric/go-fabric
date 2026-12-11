@@ -98,8 +98,17 @@ func TestTypedServer(t *testing.T) {
 		StartUpMode:    new(spec.Nullable[uint8]),
 		OnMode:         new(spec.Nullable[uint8]),
 	}
-	if v, ok := (Patch{StartUpMode: spectest.Ptr(spec.NullOf[uint8]())}).AttributeValues()[AttrStartUpMode]; !ok || v != nil {
-		t.Errorf("the null of StartUpMode is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		StartUpMode: spectest.Ptr(spec.NullOf[uint8]()),
+		OnMode:      spectest.Ptr(spec.NullOf[uint8]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrStartUpMode,
+		AttrOnMode,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.

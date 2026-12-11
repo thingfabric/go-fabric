@@ -138,7 +138,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{QueryImage: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdQueryImage {
+	if decl := (Declare{Commands: Commands{QueryImage: true, ApplyUpdateRequest: true, NotifyUpdateApplied: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Elements.Commands[0] != CmdQueryImage {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

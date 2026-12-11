@@ -100,8 +100,15 @@ func TestTypedServer(t *testing.T) {
 		CatalogList: new([]uint16),
 		CurrentApp:  new(spec.Nullable[ApplicationEPStruct]),
 	}
-	if v, ok := (Patch{CurrentApp: spectest.Ptr(spec.NullOf[ApplicationEPStruct]())}).AttributeValues()[AttrCurrentApp]; !ok || v != nil {
-		t.Errorf("the null of CurrentApp is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		CurrentApp: spectest.Ptr(spec.NullOf[ApplicationEPStruct]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrCurrentApp,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -177,7 +184,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{LaunchApp: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdLaunchApp {
+	if decl := (Declare{Commands: Commands{LaunchApp: true, StopApp: true, HideApp: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Elements.Commands[0] != CmdLaunchApp {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

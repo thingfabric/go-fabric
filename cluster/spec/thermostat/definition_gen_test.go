@@ -220,8 +220,47 @@ func TestTypedServer(t *testing.T) {
 		CurrentThermostatSuggestion:            new(spec.Nullable[ThermostatSuggestionStruct]),
 		ThermostatSuggestionNotFollowingReason: new(spec.Nullable[ThermostatSuggestionNotFollowingReasonBitmap]),
 	}
-	if v, ok := (Patch{LocalTemperature: spectest.Ptr(spec.NullOf[int16]())}).AttributeValues()[AttrLocalTemperature]; !ok || v != nil {
-		t.Errorf("the null of LocalTemperature is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		LocalTemperature:                       spectest.Ptr(spec.NullOf[int16]()),
+		OutdoorTemperature:                     spectest.Ptr(spec.NullOf[int16]()),
+		TemperatureSetpointHoldDuration:        spectest.Ptr(spec.NullOf[uint16]()),
+		SetpointChangeAmount:                   spectest.Ptr(spec.NullOf[int16]()),
+		OccupiedSetback:                        spectest.Ptr(spec.NullOf[uint8]()),
+		OccupiedSetbackMin:                     spectest.Ptr(spec.NullOf[uint8]()),
+		OccupiedSetbackMax:                     spectest.Ptr(spec.NullOf[uint8]()),
+		UnoccupiedSetback:                      spectest.Ptr(spec.NullOf[uint8]()),
+		UnoccupiedSetbackMin:                   spectest.Ptr(spec.NullOf[uint8]()),
+		UnoccupiedSetbackMax:                   spectest.Ptr(spec.NullOf[uint8]()),
+		AcCoilTemperature:                      spectest.Ptr(spec.NullOf[int16]()),
+		NumberOfScheduleTransitionPerDay:       spectest.Ptr(spec.NullOf[uint8]()),
+		ActivePresetHandle:                     spectest.Ptr(spec.NullOf[[]byte]()),
+		ActiveScheduleHandle:                   spectest.Ptr(spec.NullOf[[]byte]()),
+		SetpointHoldExpiryTimestamp:            spectest.Ptr(spec.NullOf[uint32]()),
+		CurrentThermostatSuggestion:            spectest.Ptr(spec.NullOf[ThermostatSuggestionStruct]()),
+		ThermostatSuggestionNotFollowingReason: spectest.Ptr(spec.NullOf[ThermostatSuggestionNotFollowingReasonBitmap]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrLocalTemperature,
+		AttrOutdoorTemperature,
+		AttrTemperatureSetpointHoldDuration,
+		AttrSetpointChangeAmount,
+		AttrOccupiedSetback,
+		AttrOccupiedSetbackMin,
+		AttrOccupiedSetbackMax,
+		AttrUnoccupiedSetback,
+		AttrUnoccupiedSetbackMin,
+		AttrUnoccupiedSetbackMax,
+		AttrAcCoilTemperature,
+		AttrNumberOfScheduleTransitionPerDay,
+		AttrActivePresetHandle,
+		AttrActiveScheduleHandle,
+		AttrSetpointHoldExpiryTimestamp,
+		AttrCurrentThermostatSuggestion,
+		AttrThermostatSuggestionNotFollowingReason,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -422,10 +461,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 6 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{SetpointRaiseLower: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdSetpointRaiseLower {
+	if decl := (Declare{Commands: Commands{SetpointRaiseLower: true, SetActiveScheduleRequest: true, SetActivePresetRequest: true, AddThermostatSuggestion: true, RemoveThermostatSuggestion: true, AtomicRequest: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 6 || decl.Elements.Commands[0] != CmdSetpointRaiseLower {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: Events{SystemModeChange: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventSystemModeChange {
+	if decl := (Declare{Events: Events{SystemModeChange: true, LocalTemperatureChange: true, OccupancyChange: true, SetpointChange: true, RunningStateChange: true, RunningModeChange: true, ActiveScheduleChange: true, ActivePresetChange: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 8 || decl.Elements.Events[0] != EventSystemModeChange {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

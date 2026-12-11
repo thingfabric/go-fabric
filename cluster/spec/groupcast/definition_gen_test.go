@@ -196,7 +196,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 5 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{JoinGroup: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdJoinGroup {
+	if decl := (Declare{Commands: Commands{JoinGroup: true, LeaveGroup: true, UpdateGroupKey: true, ConfigureAuxiliaryAcl: true, GroupcastTesting: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 5 || decl.Elements.Commands[0] != CmdJoinGroup {
 		t.Error("Declare: an optional command not among the elements")
 	}
 	if decl := (Declare{Events: Events{GroupcastTesting: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventGroupcastTesting {

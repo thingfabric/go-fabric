@@ -140,8 +140,43 @@ func TestTypedServer(t *testing.T) {
 		SessionEnergyCharged:     new(spec.Nullable[int64]),
 		SessionEnergyDischarged:  new(spec.Nullable[int64]),
 	}
-	if v, ok := (Patch{State: spectest.Ptr(spec.NullOf[StateEnum]())}).AttributeValues()[AttrState]; !ok || v != nil {
-		t.Errorf("the null of State is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		State:                    spectest.Ptr(spec.NullOf[StateEnum]()),
+		ChargingEnabledUntil:     spectest.Ptr(spec.NullOf[uint32]()),
+		DischargingEnabledUntil:  spectest.Ptr(spec.NullOf[uint32]()),
+		NextChargeStartTime:      spectest.Ptr(spec.NullOf[uint32]()),
+		NextChargeTargetTime:     spectest.Ptr(spec.NullOf[uint32]()),
+		NextChargeRequiredEnergy: spectest.Ptr(spec.NullOf[int64]()),
+		NextChargeTargetSoC:      spectest.Ptr(spec.NullOf[uint8]()),
+		ApproximateEvEfficiency:  spectest.Ptr(spec.NullOf[uint16]()),
+		StateOfCharge:            spectest.Ptr(spec.NullOf[uint8]()),
+		BatteryCapacity:          spectest.Ptr(spec.NullOf[int64]()),
+		VehicleId:                spectest.Ptr(spec.NullOf[string]()),
+		SessionId:                spectest.Ptr(spec.NullOf[uint32]()),
+		SessionDuration:          spectest.Ptr(spec.NullOf[uint32]()),
+		SessionEnergyCharged:     spectest.Ptr(spec.NullOf[int64]()),
+		SessionEnergyDischarged:  spectest.Ptr(spec.NullOf[int64]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrState,
+		AttrChargingEnabledUntil,
+		AttrDischargingEnabledUntil,
+		AttrNextChargeStartTime,
+		AttrNextChargeTargetTime,
+		AttrNextChargeRequiredEnergy,
+		AttrNextChargeTargetSoC,
+		AttrApproximateEvEfficiency,
+		AttrStateOfCharge,
+		AttrBatteryCapacity,
+		AttrVehicleId,
+		AttrSessionId,
+		AttrSessionDuration,
+		AttrSessionEnergyCharged,
+		AttrSessionEnergyDischarged,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -278,10 +313,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 7 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{Disable: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdDisable {
+	if decl := (Declare{Commands: Commands{Disable: true, EnableCharging: true, EnableDischarging: true, StartDiagnostics: true, SetTargets: true, GetTargets: true, ClearTargets: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 7 || decl.Elements.Commands[0] != CmdDisable {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: Events{EvConnected: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventEvConnected {
+	if decl := (Declare{Events: Events{EvConnected: true, EvNotDetected: true, EnergyTransferStarted: true, EnergyTransferStopped: true, Fault: true, Rfid: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 6 || decl.Elements.Events[0] != EventEvConnected {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

@@ -123,8 +123,17 @@ func TestTypedServer(t *testing.T) {
 		Lineup:         new(spec.Nullable[LineupInfoStruct]),
 		CurrentChannel: new(spec.Nullable[ChannelInfoStruct]),
 	}
-	if v, ok := (Patch{Lineup: spectest.Ptr(spec.NullOf[LineupInfoStruct]())}).AttributeValues()[AttrLineup]; !ok || v != nil {
-		t.Errorf("the null of Lineup is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		Lineup:         spectest.Ptr(spec.NullOf[LineupInfoStruct]()),
+		CurrentChannel: spectest.Ptr(spec.NullOf[ChannelInfoStruct]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrLineup,
+		AttrCurrentChannel,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -224,7 +233,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 6 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{ChangeChannel: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdChangeChannel {
+	if decl := (Declare{Commands: Commands{ChangeChannel: true, ChangeChannelByNumber: true, SkipChannel: true, GetProgramGuide: true, RecordProgram: true, CancelRecordProgram: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 6 || decl.Elements.Commands[0] != CmdChangeChannel {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

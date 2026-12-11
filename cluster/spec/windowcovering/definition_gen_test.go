@@ -111,8 +111,25 @@ func TestTypedServer(t *testing.T) {
 		Mode:                             new(ModeBitmap),
 		SafetyStatus:                     new(SafetyStatusBitmap),
 	}
-	if v, ok := (Patch{CurrentPositionLiftPercentage: spectest.Ptr(spec.NullOf[uint8]())}).AttributeValues()[AttrCurrentPositionLiftPercentage]; !ok || v != nil {
-		t.Errorf("the null of CurrentPositionLiftPercentage is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		CurrentPositionLiftPercentage:    spectest.Ptr(spec.NullOf[uint8]()),
+		CurrentPositionTiltPercentage:    spectest.Ptr(spec.NullOf[uint8]()),
+		TargetPositionLiftPercent100ths:  spectest.Ptr(spec.NullOf[uint16]()),
+		TargetPositionTiltPercent100ths:  spectest.Ptr(spec.NullOf[uint16]()),
+		CurrentPositionLiftPercent100ths: spectest.Ptr(spec.NullOf[uint16]()),
+		CurrentPositionTiltPercent100ths: spectest.Ptr(spec.NullOf[uint16]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrCurrentPositionLiftPercentage,
+		AttrCurrentPositionTiltPercentage,
+		AttrTargetPositionLiftPercent100ths,
+		AttrTargetPositionTiltPercent100ths,
+		AttrCurrentPositionLiftPercent100ths,
+		AttrCurrentPositionTiltPercent100ths,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -208,7 +225,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 5 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{UpOrOpen: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdUpOrOpen {
+	if decl := (Declare{Commands: Commands{UpOrOpen: true, DownOrClose: true, StopMotion: true, GoToLiftPercentage: true, GoToTiltPercentage: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 5 || decl.Elements.Commands[0] != CmdUpOrOpen {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

@@ -96,8 +96,19 @@ func TestTypedServer(t *testing.T) {
 		CarrierDetect:  new(spec.Nullable[bool]),
 		TimeSinceReset: new(uint64),
 	}
-	if v, ok := (Patch{PhyRate: spectest.Ptr(spec.NullOf[PHYRateEnum]())}).AttributeValues()[AttrPhyRate]; !ok || v != nil {
-		t.Errorf("the null of PhyRate is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		PhyRate:       spectest.Ptr(spec.NullOf[PHYRateEnum]()),
+		FullDuplex:    spectest.Ptr(spec.NullOf[bool]()),
+		CarrierDetect: spectest.Ptr(spec.NullOf[bool]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrPhyRate,
+		AttrFullDuplex,
+		AttrCarrierDetect,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.

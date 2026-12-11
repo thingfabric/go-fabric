@@ -206,8 +206,23 @@ func TestTypedServer(t *testing.T) {
 		NumberOfAliroCredentialIssuerKeysSupported:         new(uint16),
 		NumberOfAliroEndpointKeysSupported:                 new(uint16),
 	}
-	if v, ok := (Patch{LockState: spectest.Ptr(spec.NullOf[LockStateEnum]())}).AttributeValues()[AttrLockState]; !ok || v != nil {
-		t.Errorf("the null of LockState is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		LockState:                  spectest.Ptr(spec.NullOf[LockStateEnum]()),
+		DoorState:                  spectest.Ptr(spec.NullOf[DoorStateEnum]()),
+		AliroReaderVerificationKey: spectest.Ptr(spec.NullOf[[]byte]()),
+		AliroReaderGroupIdentifier: spectest.Ptr(spec.NullOf[[]byte]()),
+		AliroGroupResolvingKey:     spectest.Ptr(spec.NullOf[[]byte]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrLockState,
+		AttrDoorState,
+		AttrAliroReaderVerificationKey,
+		AttrAliroReaderGroupIdentifier,
+		AttrAliroGroupResolvingKey,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -444,10 +459,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 22 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{LockDoor: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdLockDoor {
+	if decl := (Declare{Commands: Commands{LockDoor: true, UnlockDoor: true, Toggle: true, UnlockWithTimeout: true, SetWeekDaySchedule: true, GetWeekDaySchedule: true, ClearWeekDaySchedule: true, SetYearDaySchedule: true, GetYearDaySchedule: true, ClearYearDaySchedule: true, SetHolidaySchedule: true, GetHolidaySchedule: true, ClearHolidaySchedule: true, SetUser: true, GetUser: true, ClearUser: true, SetCredential: true, GetCredentialStatus: true, ClearCredential: true, UnboltDoor: true, SetAliroReaderConfig: true, ClearAliroReaderConfig: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 22 || decl.Elements.Commands[0] != CmdLockDoor {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: Events{DoorLockAlarm: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventDoorLockAlarm {
+	if decl := (Declare{Events: Events{DoorLockAlarm: true, DoorStateChange: true, LockOperation: true, LockOperationError: true, LockUserChange: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 5 || decl.Elements.Events[0] != EventDoorLockAlarm {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

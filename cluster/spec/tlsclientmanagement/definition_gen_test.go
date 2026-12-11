@@ -175,7 +175,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{ProvisionEndpoint: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdProvisionEndpoint {
+	if decl := (Declare{Commands: Commands{ProvisionEndpoint: true, FindEndpoint: true, RemoveEndpoint: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Elements.Commands[0] != CmdProvisionEndpoint {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

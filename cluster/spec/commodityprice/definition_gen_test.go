@@ -108,8 +108,17 @@ func TestTypedServer(t *testing.T) {
 		CurrentPrice:  new(spec.Nullable[CommodityPriceStruct]),
 		PriceForecast: new([]CommodityPriceStruct),
 	}
-	if v, ok := (Patch{Currency: spectest.Ptr(spec.NullOf[Currency]())}).AttributeValues()[AttrCurrency]; !ok || v != nil {
-		t.Errorf("the null of Currency is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		Currency:     spectest.Ptr(spec.NullOf[Currency]()),
+		CurrentPrice: spectest.Ptr(spec.NullOf[CommodityPriceStruct]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrCurrency,
+		AttrCurrentPrice,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -198,7 +207,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{GetDetailedPriceRequest: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdGetDetailedPriceRequest {
+	if decl := (Declare{Commands: Commands{GetDetailedPriceRequest: true, GetDetailedForecastRequest: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Elements.Commands[0] != CmdGetDetailedPriceRequest {
 		t.Error("Declare: an optional command not among the elements")
 	}
 	if decl := (Declare{Events: Events{PriceChange: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventPriceChange {

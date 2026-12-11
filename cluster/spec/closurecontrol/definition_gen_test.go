@@ -112,8 +112,19 @@ func TestTypedServer(t *testing.T) {
 		OverallTargetState:  new(spec.Nullable[OverallTargetStateStruct]),
 		LatchControlModes:   new(LatchControlModesBitmap),
 	}
-	if v, ok := (Patch{CountdownTime: spectest.Ptr(spec.NullOf[uint32]())}).AttributeValues()[AttrCountdownTime]; !ok || v != nil {
-		t.Errorf("the null of CountdownTime is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		CountdownTime:       spectest.Ptr(spec.NullOf[uint32]()),
+		OverallCurrentState: spectest.Ptr(spec.NullOf[OverallCurrentStateStruct]()),
+		OverallTargetState:  spectest.Ptr(spec.NullOf[OverallTargetStateStruct]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrCountdownTime,
+		AttrOverallCurrentState,
+		AttrOverallTargetState,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -210,10 +221,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{Stop: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdStop {
+	if decl := (Declare{Commands: Commands{Stop: true, MoveTo: true, Calibrate: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Elements.Commands[0] != CmdStop {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: Events{OperationalError: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventOperationalError {
+	if decl := (Declare{Events: Events{OperationalError: true, MovementCompleted: true, EngageStateChanged: true, SecureStateChanged: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 4 || decl.Elements.Events[0] != EventOperationalError {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

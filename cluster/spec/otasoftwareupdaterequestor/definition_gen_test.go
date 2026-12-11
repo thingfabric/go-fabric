@@ -93,8 +93,15 @@ func TestTypedServer(t *testing.T) {
 		UpdateState:         new(UpdateStateEnum),
 		UpdateStateProgress: new(spec.Nullable[uint8]),
 	}
-	if v, ok := (Patch{UpdateStateProgress: spectest.Ptr(spec.NullOf[uint8]())}).AttributeValues()[AttrUpdateStateProgress]; !ok || v != nil {
-		t.Errorf("the null of UpdateStateProgress is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		UpdateStateProgress: spectest.Ptr(spec.NullOf[uint8]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrUpdateStateProgress,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -172,7 +179,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := (Declare{Commands: Commands{AnnounceOtaProvider: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdAnnounceOtaProvider {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: Events{StateTransition: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventStateTransition {
+	if decl := (Declare{Events: Events{StateTransition: true, VersionApplied: true, DownloadError: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 3 || decl.Elements.Events[0] != EventStateTransition {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

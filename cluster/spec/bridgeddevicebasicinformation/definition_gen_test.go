@@ -233,7 +233,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := (Declare{Commands: Commands{KeepActive: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdKeepActive {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: Events{StartUp: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventStartUp {
+	if decl := (Declare{Events: Events{StartUp: true, ShutDown: true, Leave: true, ReachableChanged: true, ActiveChanged: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 5 || decl.Elements.Events[0] != EventStartUp {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

@@ -102,8 +102,17 @@ func TestTypedServer(t *testing.T) {
 		ActiveDatasetTimestamp:  new(spec.Nullable[uint64]),
 		PendingDatasetTimestamp: new(spec.Nullable[uint64]),
 	}
-	if v, ok := (Patch{ActiveDatasetTimestamp: spectest.Ptr(spec.NullOf[uint64]())}).AttributeValues()[AttrActiveDatasetTimestamp]; !ok || v != nil {
-		t.Errorf("the null of ActiveDatasetTimestamp is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		ActiveDatasetTimestamp:  spectest.Ptr(spec.NullOf[uint64]()),
+		PendingDatasetTimestamp: spectest.Ptr(spec.NullOf[uint64]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrActiveDatasetTimestamp,
+		AttrPendingDatasetTimestamp,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -195,7 +204,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 4 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{GetActiveDatasetRequest: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdGetActiveDatasetRequest {
+	if decl := (Declare{Commands: Commands{GetActiveDatasetRequest: true, GetPendingDatasetRequest: true, SetActiveDatasetRequest: true, SetPendingDatasetRequest: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 4 || decl.Elements.Commands[0] != CmdGetActiveDatasetRequest {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

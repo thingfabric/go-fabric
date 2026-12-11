@@ -195,7 +195,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{RegisterClient: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdRegisterClient {
+	if decl := (Declare{Commands: Commands{RegisterClient: true, UnregisterClient: true, StayActiveRequest: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Elements.Commands[0] != CmdRegisterClient {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

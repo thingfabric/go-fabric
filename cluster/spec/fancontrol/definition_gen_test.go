@@ -105,8 +105,17 @@ func TestTypedServer(t *testing.T) {
 		WindSetting:      new(WindBitmap),
 		AirflowDirection: new(AirflowDirectionEnum),
 	}
-	if v, ok := (Patch{PercentSetting: spectest.Ptr(spec.NullOf[uint8]())}).AttributeValues()[AttrPercentSetting]; !ok || v != nil {
-		t.Errorf("the null of PercentSetting is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		PercentSetting: spectest.Ptr(spec.NullOf[uint8]()),
+		SpeedSetting:   spectest.Ptr(spec.NullOf[uint8]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrPercentSetting,
+		AttrSpeedSetting,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.

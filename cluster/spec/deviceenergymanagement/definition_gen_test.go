@@ -133,8 +133,17 @@ func TestTypedServer(t *testing.T) {
 		Forecast:                  new(spec.Nullable[ForecastStruct]),
 		OptOutState:               new(OptOutStateEnum),
 	}
-	if v, ok := (Patch{PowerAdjustmentCapability: spectest.Ptr(spec.NullOf[PowerAdjustCapabilityStruct]())}).AttributeValues()[AttrPowerAdjustmentCapability]; !ok || v != nil {
-		t.Errorf("the null of PowerAdjustmentCapability is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		PowerAdjustmentCapability: spectest.Ptr(spec.NullOf[PowerAdjustCapabilityStruct]()),
+		Forecast:                  spectest.Ptr(spec.NullOf[ForecastStruct]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrPowerAdjustmentCapability,
+		AttrForecast,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -253,10 +262,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 8 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{PowerAdjustRequest: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdPowerAdjustRequest {
+	if decl := (Declare{Commands: Commands{PowerAdjustRequest: true, CancelPowerAdjustRequest: true, StartTimeAdjustRequest: true, PauseRequest: true, ResumeRequest: true, ModifyForecastRequest: true, RequestConstraintBasedForecast: true, CancelRequest: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 8 || decl.Elements.Commands[0] != CmdPowerAdjustRequest {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: Events{PowerAdjustStart: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventPowerAdjustStart {
+	if decl := (Declare{Events: Events{PowerAdjustStart: true, PowerAdjustEnd: true, Paused: true, Resumed: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 4 || decl.Elements.Events[0] != EventPowerAdjustStart {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

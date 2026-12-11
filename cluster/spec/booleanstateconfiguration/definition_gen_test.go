@@ -188,10 +188,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{SuppressAlarm: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdSuppressAlarm {
+	if decl := (Declare{Commands: Commands{SuppressAlarm: true, EnableDisableAlarm: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Elements.Commands[0] != CmdSuppressAlarm {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: Events{AlarmsStateChanged: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventAlarmsStateChanged {
+	if decl := (Declare{Events: Events{AlarmsStateChanged: true, SensorFault: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 2 || decl.Elements.Events[0] != EventAlarmsStateChanged {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

@@ -497,12 +497,20 @@ func (g *generator) serverTest(w *writer) { //nolint:funlen // one generated tes
 		w.p("\tif decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != %d || decl.Attach(srv) == nil {", len(cmds))
 		w.p("\t\tt.Error(\"Declare: every handler accepted by the empty definition\")")
 		w.p("\t}")
-		w.p("\tif decl := (Declare{Commands: Commands{%s: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != %s {", strings.TrimPrefix(cmds[0].cmdID, "Cmd"), cmds[0].cmdID)
+		sel := make([]string, len(cmds))
+		for i, hc := range cmds {
+			sel[i] = strings.TrimPrefix(hc.cmdID, "Cmd") + ": true"
+		}
+		w.p("\tif decl := (Declare{Commands: Commands{%s}}).ClusterDeclaration(); len(decl.Elements.Commands) != %d || decl.Elements.Commands[0] != %s {", strings.Join(sel, ", "), len(cmds), cmds[0].cmdID)
 		w.p("\t\tt.Error(\"Declare: an optional command not among the elements\")")
 		w.p("\t}")
 	}
 	if evs := g.hullEvents(); len(evs) > 0 {
-		w.p("\tif decl := (Declare{Events: Events{%s: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != %s {", strings.TrimPrefix(evs[0].eventID, "Event"), evs[0].eventID)
+		sel := make([]string, len(evs))
+		for i, he := range evs {
+			sel[i] = strings.TrimPrefix(he.eventID, "Event") + ": true"
+		}
+		w.p("\tif decl := (Declare{Events: Events{%s}}).ClusterDeclaration(); len(decl.Elements.Events) != %d || decl.Elements.Events[0] != %s {", strings.Join(sel, ", "), len(evs), evs[0].eventID)
 		w.p("\t\tt.Error(\"Declare: an optional event not among the elements\")")
 		w.p("\t}")
 	}
@@ -609,6 +617,34 @@ func (g *generator) patchValues(w *writer, fields []hullField) {
 	w.p("")
 }
 
+// patchNullsTest renders the generated test's check that the null of
+// every nullable attribute is stored as nil.
+func patchNullsTest(w *writer, fields []hullField) {
+	var nulls []hullField
+	for _, f := range fields {
+		if f.nullable {
+			nulls = append(nulls, f)
+		}
+	}
+	if len(nulls) > 0 {
+		// The null of every nullable attribute: stored as nil.
+		w.p("\tnulls := (Patch{")
+		for _, f := range nulls {
+			w.p("\t\t%s: spectest.Ptr(spec.NullOf[%s]()),", f.goName, f.base)
+		}
+		w.p("\t}).AttributeValues()")
+		w.p("\tfor _, id := range []datatype.AttributeID{")
+		for _, f := range nulls {
+			w.p("\t\tAttr%s,", f.goName)
+		}
+		w.p("\t} {")
+		w.p("\t\tif v, ok := nulls[id]; !ok || v != nil {")
+		w.p("\t\t\tt.Errorf(\"the null of 0x%%04X is stored as %%v (%%v), want nil\", id, v, ok)")
+		w.p("\t\t}")
+		w.p("\t}")
+	}
+}
+
 // patchValuesTest renders the generated test's check of
 // Patch.AttributeValues: every field set gives one value each, a list of
 // a structure is stored as its spec.List, and the null of a nullable
@@ -630,16 +666,7 @@ func (g *generator) patchValuesTest(w *writer) {
 	}
 	want := len(fields)
 	w.p("\t}")
-	for _, f := range fields {
-		if !f.nullable {
-			continue
-		}
-		// The null of a nullable attribute: stored as nil.
-		w.p("\tif v, ok := (Patch{%s: spectest.Ptr(spec.NullOf[%s]())}).AttributeValues()[Attr%s]; !ok || v != nil {", f.goName, f.base, f.goName)
-		w.p("\t\tt.Errorf(\"the null of %s is stored as %%v (%%v), want nil\", v, ok)", f.goName)
-		w.p("\t}")
-		break
-	}
+	patchNullsTest(w, fields)
 	w.p("\tvalues := full.AttributeValues()")
 	w.p("\t// The stored values read back into a State, field by field.")
 	w.p("\tvar back State")

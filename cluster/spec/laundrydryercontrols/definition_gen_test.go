@@ -77,8 +77,15 @@ func TestTypedServer(t *testing.T) {
 		SupportedDrynessLevels: new([]DrynessLevelEnum),
 		SelectedDrynessLevel:   new(spec.Nullable[DrynessLevelEnum]),
 	}
-	if v, ok := (Patch{SelectedDrynessLevel: spectest.Ptr(spec.NullOf[DrynessLevelEnum]())}).AttributeValues()[AttrSelectedDrynessLevel]; !ok || v != nil {
-		t.Errorf("the null of SelectedDrynessLevel is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		SelectedDrynessLevel: spectest.Ptr(spec.NullOf[DrynessLevelEnum]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrSelectedDrynessLevel,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.

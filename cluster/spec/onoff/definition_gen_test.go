@@ -101,8 +101,15 @@ func TestTypedServer(t *testing.T) {
 		OffWaitTime:        new(uint16),
 		StartUpOnOff:       new(spec.Nullable[StartUpOnOffEnum]),
 	}
-	if v, ok := (Patch{StartUpOnOff: spectest.Ptr(spec.NullOf[StartUpOnOffEnum]())}).AttributeValues()[AttrStartUpOnOff]; !ok || v != nil {
-		t.Errorf("the null of StartUpOnOff is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		StartUpOnOff: spectest.Ptr(spec.NullOf[StartUpOnOffEnum]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrStartUpOnOff,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -193,7 +200,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 6 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{Off: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdOff {
+	if decl := (Declare{Commands: Commands{Off: true, On: true, Toggle: true, OffWithEffect: true, OnWithRecallGlobalScene: true, OnWithTimedOff: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 6 || decl.Elements.Commands[0] != CmdOff {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

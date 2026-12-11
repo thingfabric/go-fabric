@@ -237,7 +237,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 9 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{ProvisionRootCertificate: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdProvisionRootCertificate {
+	if decl := (Declare{Commands: Commands{ProvisionRootCertificate: true, FindRootCertificate: true, LookupRootCertificate: true, RemoveRootCertificate: true, ClientCsr: true, ProvisionClientCertificate: true, FindClientCertificate: true, LookupClientCertificate: true, RemoveClientCertificate: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 9 || decl.Elements.Commands[0] != CmdProvisionRootCertificate {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

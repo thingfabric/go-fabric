@@ -174,7 +174,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{SetCookingParameters: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdSetCookingParameters {
+	if decl := (Declare{Commands: Commands{SetCookingParameters: true, AddMoreTime: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Elements.Commands[0] != CmdSetCookingParameters {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

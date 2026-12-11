@@ -117,8 +117,19 @@ func TestTypedServer(t *testing.T) {
 		ModulationType:       new(ModulationTypeEnum),
 		LatchControlModes:    new(LatchControlModesBitmap),
 	}
-	if v, ok := (Patch{CurrentState: spectest.Ptr(spec.NullOf[DimensionStateStruct]())}).AttributeValues()[AttrCurrentState]; !ok || v != nil {
-		t.Errorf("the null of CurrentState is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		CurrentState: spectest.Ptr(spec.NullOf[DimensionStateStruct]()),
+		TargetState:  spectest.Ptr(spec.NullOf[DimensionStateStruct]()),
+		UnitRange:    spectest.Ptr(spec.NullOf[UnitRangeStruct]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrCurrentState,
+		AttrTargetState,
+		AttrUnitRange,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -200,7 +211,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{SetTarget: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdSetTarget {
+	if decl := (Declare{Commands: Commands{SetTarget: true, Step: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Elements.Commands[0] != CmdSetTarget {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

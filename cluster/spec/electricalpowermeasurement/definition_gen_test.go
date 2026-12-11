@@ -119,8 +119,43 @@ func TestTypedServer(t *testing.T) {
 		PowerFactor:              new(spec.Nullable[int64]),
 		NeutralCurrent:           new(spec.Nullable[int64]),
 	}
-	if v, ok := (Patch{Voltage: spectest.Ptr(spec.NullOf[int64]())}).AttributeValues()[AttrVoltage]; !ok || v != nil {
-		t.Errorf("the null of Voltage is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		Voltage:          spectest.Ptr(spec.NullOf[int64]()),
+		ActiveCurrent:    spectest.Ptr(spec.NullOf[int64]()),
+		ReactiveCurrent:  spectest.Ptr(spec.NullOf[int64]()),
+		ApparentCurrent:  spectest.Ptr(spec.NullOf[int64]()),
+		ActivePower:      spectest.Ptr(spec.NullOf[int64]()),
+		ReactivePower:    spectest.Ptr(spec.NullOf[int64]()),
+		ApparentPower:    spectest.Ptr(spec.NullOf[int64]()),
+		RmsVoltage:       spectest.Ptr(spec.NullOf[int64]()),
+		RmsCurrent:       spectest.Ptr(spec.NullOf[int64]()),
+		RmsPower:         spectest.Ptr(spec.NullOf[int64]()),
+		Frequency:        spectest.Ptr(spec.NullOf[int64]()),
+		HarmonicCurrents: spectest.Ptr(spec.NullOf[[]HarmonicMeasurementStruct]()),
+		HarmonicPhases:   spectest.Ptr(spec.NullOf[[]HarmonicMeasurementStruct]()),
+		PowerFactor:      spectest.Ptr(spec.NullOf[int64]()),
+		NeutralCurrent:   spectest.Ptr(spec.NullOf[int64]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrVoltage,
+		AttrActiveCurrent,
+		AttrReactiveCurrent,
+		AttrApparentCurrent,
+		AttrActivePower,
+		AttrReactivePower,
+		AttrApparentPower,
+		AttrRmsVoltage,
+		AttrRmsCurrent,
+		AttrRmsPower,
+		AttrFrequency,
+		AttrHarmonicCurrents,
+		AttrHarmonicPhases,
+		AttrPowerFactor,
+		AttrNeutralCurrent,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.

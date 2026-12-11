@@ -342,7 +342,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 20 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{AddKeySet: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdAddKeySet {
+	if decl := (Declare{Commands: Commands{AddKeySet: true, UpdateKeySet: true, RemoveKeySet: true, AddGroup: true, UpdateGroup: true, RemoveGroup: true, AddAdmin: true, UpdateAdmin: true, RemoveAdmin: true, AddPendingNode: true, RefreshNode: true, UpdateNode: true, RemoveNode: true, UpdateEndpointForNode: true, AddGroupIdToEndpointForNode: true, RemoveGroupIdFromEndpointForNode: true, AddBindingToEndpointForNode: true, RemoveBindingFromEndpointForNode: true, AddAclToNode: true, RemoveAclFromNode: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 20 || decl.Elements.Commands[0] != CmdAddKeySet {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

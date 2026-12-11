@@ -111,8 +111,17 @@ func TestTypedServer(t *testing.T) {
 		NetworkRecoveryReason:        new(spec.Nullable[NetworkRecoveryReasonEnum]),
 		IsCommissioningWithoutPower:  new(bool),
 	}
-	if v, ok := (Patch{TcUpdateDeadline: spectest.Ptr(spec.NullOf[uint32]())}).AttributeValues()[AttrTcUpdateDeadline]; !ok || v != nil {
-		t.Errorf("the null of TcUpdateDeadline is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		TcUpdateDeadline:      spectest.Ptr(spec.NullOf[uint32]()),
+		NetworkRecoveryReason: spectest.Ptr(spec.NullOf[NetworkRecoveryReasonEnum]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrTcUpdateDeadline,
+		AttrNetworkRecoveryReason,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -218,7 +227,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 4 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{ArmFailSafe: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdArmFailSafe {
+	if decl := (Declare{Commands: Commands{ArmFailSafe: true, SetRegulatoryConfig: true, CommissioningComplete: true, SetTcAcknowledgements: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 4 || decl.Elements.Commands[0] != CmdArmFailSafe {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

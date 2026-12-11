@@ -97,8 +97,15 @@ func TestTypedServer(t *testing.T) {
 		ThreadNetworks:         new([]ThreadNetworkStruct),
 		ThreadNetworkTableSize: new(uint8),
 	}
-	if v, ok := (Patch{PreferredExtendedPanId: spectest.Ptr(spec.NullOf[[]byte]())}).AttributeValues()[AttrPreferredExtendedPanId]; !ok || v != nil {
-		t.Errorf("the null of PreferredExtendedPanId is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		PreferredExtendedPanId: spectest.Ptr(spec.NullOf[[]byte]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrPreferredExtendedPanId,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -176,7 +183,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{AddNetwork: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdAddNetwork {
+	if decl := (Declare{Commands: Commands{AddNetwork: true, RemoveNetwork: true, GetOperationalDataset: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Elements.Commands[0] != CmdAddNetwork {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

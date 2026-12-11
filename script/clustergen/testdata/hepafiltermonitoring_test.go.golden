@@ -97,8 +97,15 @@ func TestTypedServer(t *testing.T) {
 		LastChangedTime:        new(spec.Nullable[uint32]),
 		ReplacementProductList: new([]ReplacementProductStruct),
 	}
-	if v, ok := (Patch{LastChangedTime: spectest.Ptr(spec.NullOf[uint32]())}).AttributeValues()[AttrLastChangedTime]; !ok || v != nil {
-		t.Errorf("the null of LastChangedTime is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		LastChangedTime: spectest.Ptr(spec.NullOf[uint32]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrLastChangedTime,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.

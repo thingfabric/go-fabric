@@ -227,10 +227,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 5 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{CreateTwoDCartesianZone: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdCreateTwoDCartesianZone {
+	if decl := (Declare{Commands: Commands{CreateTwoDCartesianZone: true, UpdateTwoDCartesianZone: true, RemoveZone: true, CreateOrUpdateTrigger: true, RemoveTrigger: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 5 || decl.Elements.Commands[0] != CmdCreateTwoDCartesianZone {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: Events{ZoneTriggered: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventZoneTriggered {
+	if decl := (Declare{Events: Events{ZoneTriggered: true, ZoneStopped: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 2 || decl.Elements.Events[0] != EventZoneTriggered {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

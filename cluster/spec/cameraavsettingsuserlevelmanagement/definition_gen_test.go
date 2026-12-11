@@ -224,7 +224,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 7 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{MptzSetPosition: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdMptzSetPosition {
+	if decl := (Declare{Commands: Commands{MptzSetPosition: true, MptzRelativeMove: true, MptzMoveToPreset: true, MptzSavePreset: true, MptzRemovePreset: true, DptzSetViewport: true, DptzRelativeMove: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 7 || decl.Elements.Commands[0] != CmdMptzSetPosition {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

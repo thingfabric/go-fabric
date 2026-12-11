@@ -167,8 +167,35 @@ func TestTypedServer(t *testing.T) {
 		CoupleColorTempToLevelMinMireds: new(uint16),
 		StartUpColorTemperatureMireds:   new(spec.Nullable[uint16]),
 	}
-	if v, ok := (Patch{NumberOfPrimaries: spectest.Ptr(spec.NullOf[uint8]())}).AttributeValues()[AttrNumberOfPrimaries]; !ok || v != nil {
-		t.Errorf("the null of NumberOfPrimaries is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		NumberOfPrimaries:             spectest.Ptr(spec.NullOf[uint8]()),
+		Primary1Intensity:             spectest.Ptr(spec.NullOf[uint8]()),
+		Primary2Intensity:             spectest.Ptr(spec.NullOf[uint8]()),
+		Primary3Intensity:             spectest.Ptr(spec.NullOf[uint8]()),
+		Primary4Intensity:             spectest.Ptr(spec.NullOf[uint8]()),
+		Primary5Intensity:             spectest.Ptr(spec.NullOf[uint8]()),
+		Primary6Intensity:             spectest.Ptr(spec.NullOf[uint8]()),
+		ColorPointRIntensity:          spectest.Ptr(spec.NullOf[uint8]()),
+		ColorPointGIntensity:          spectest.Ptr(spec.NullOf[uint8]()),
+		ColorPointBIntensity:          spectest.Ptr(spec.NullOf[uint8]()),
+		StartUpColorTemperatureMireds: spectest.Ptr(spec.NullOf[uint16]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrNumberOfPrimaries,
+		AttrPrimary1Intensity,
+		AttrPrimary2Intensity,
+		AttrPrimary3Intensity,
+		AttrPrimary4Intensity,
+		AttrPrimary5Intensity,
+		AttrPrimary6Intensity,
+		AttrColorPointRIntensity,
+		AttrColorPointGIntensity,
+		AttrColorPointBIntensity,
+		AttrStartUpColorTemperatureMireds,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -359,7 +386,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 19 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{MoveToHue: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdMoveToHue {
+	if decl := (Declare{Commands: Commands{MoveToHue: true, MoveHue: true, StepHue: true, MoveToSaturation: true, MoveSaturation: true, StepSaturation: true, MoveToHueAndSaturation: true, MoveToColor: true, MoveColor: true, StepColor: true, MoveToColorTemperature: true, EnhancedMoveToHue: true, EnhancedMoveHue: true, EnhancedStepHue: true, EnhancedMoveToHueAndSaturation: true, ColorLoopSet: true, StopMoveStep: true, MoveColorTemperature: true, StepColorTemperature: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 19 || decl.Elements.Commands[0] != CmdMoveToHue {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

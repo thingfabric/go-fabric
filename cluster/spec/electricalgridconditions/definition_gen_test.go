@@ -93,8 +93,17 @@ func TestTypedServer(t *testing.T) {
 		CurrentConditions:        new(spec.Nullable[ElectricalGridConditionsStruct]),
 		ForecastConditions:       new([]ElectricalGridConditionsStruct),
 	}
-	if v, ok := (Patch{LocalGenerationAvailable: spectest.Ptr(spec.NullOf[bool]())}).AttributeValues()[AttrLocalGenerationAvailable]; !ok || v != nil {
-		t.Errorf("the null of LocalGenerationAvailable is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		LocalGenerationAvailable: spectest.Ptr(spec.NullOf[bool]()),
+		CurrentConditions:        spectest.Ptr(spec.NullOf[ElectricalGridConditionsStruct]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrLocalGenerationAvailable,
+		AttrCurrentConditions,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.

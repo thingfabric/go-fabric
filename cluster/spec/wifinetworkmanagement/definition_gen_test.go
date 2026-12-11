@@ -88,8 +88,17 @@ func TestTypedServer(t *testing.T) {
 		Ssid:                new(spec.Nullable[[]byte]),
 		PassphraseSurrogate: new(spec.Nullable[uint64]),
 	}
-	if v, ok := (Patch{Ssid: spectest.Ptr(spec.NullOf[[]byte]())}).AttributeValues()[AttrSsid]; !ok || v != nil {
-		t.Errorf("the null of Ssid is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		Ssid:                spectest.Ptr(spec.NullOf[[]byte]()),
+		PassphraseSurrogate: spectest.Ptr(spec.NullOf[uint64]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrSsid,
+		AttrPassphraseSurrogate,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.

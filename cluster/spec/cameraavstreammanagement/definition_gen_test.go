@@ -359,7 +359,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 10 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{AudioStreamAllocate: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdAudioStreamAllocate {
+	if decl := (Declare{Commands: Commands{AudioStreamAllocate: true, AudioStreamDeallocate: true, VideoStreamAllocate: true, VideoStreamModify: true, VideoStreamDeallocate: true, SnapshotStreamAllocate: true, SnapshotStreamModify: true, SnapshotStreamDeallocate: true, SetStreamPriorities: true, CaptureSnapshot: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 10 || decl.Elements.Commands[0] != CmdAudioStreamAllocate {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

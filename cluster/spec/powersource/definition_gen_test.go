@@ -133,8 +133,29 @@ func TestTypedServer(t *testing.T) {
 		ActiveBatChargeFaults:       new([]BatChargeFaultEnum),
 		EndpointList:                new([]datatype.EndpointNumber),
 	}
-	if v, ok := (Patch{WiredAssessedInputVoltage: spectest.Ptr(spec.NullOf[uint32]())}).AttributeValues()[AttrWiredAssessedInputVoltage]; !ok || v != nil {
-		t.Errorf("the null of WiredAssessedInputVoltage is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		WiredAssessedInputVoltage:   spectest.Ptr(spec.NullOf[uint32]()),
+		WiredAssessedInputFrequency: spectest.Ptr(spec.NullOf[uint16]()),
+		WiredAssessedCurrent:        spectest.Ptr(spec.NullOf[uint32]()),
+		BatVoltage:                  spectest.Ptr(spec.NullOf[uint32]()),
+		BatPercentRemaining:         spectest.Ptr(spec.NullOf[uint8]()),
+		BatTimeRemaining:            spectest.Ptr(spec.NullOf[uint32]()),
+		BatTimeToFullCharge:         spectest.Ptr(spec.NullOf[uint32]()),
+		BatChargingCurrent:          spectest.Ptr(spec.NullOf[uint32]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrWiredAssessedInputVoltage,
+		AttrWiredAssessedInputFrequency,
+		AttrWiredAssessedCurrent,
+		AttrBatVoltage,
+		AttrBatPercentRemaining,
+		AttrBatTimeRemaining,
+		AttrBatTimeToFullCharge,
+		AttrBatChargingCurrent,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -234,7 +255,7 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
 		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
 	}
-	if decl := (Declare{Events: Events{WiredFaultChange: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventWiredFaultChange {
+	if decl := (Declare{Events: Events{WiredFaultChange: true, BatFaultChange: true, BatChargeFaultChange: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 3 || decl.Elements.Events[0] != EventWiredFaultChange {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

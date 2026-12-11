@@ -106,8 +106,39 @@ func TestTypedServer(t *testing.T) {
 		CurrentMaxRate:         new(spec.Nullable[uint64]),
 		OverrunCount:           new(spec.Nullable[uint64]),
 	}
-	if v, ok := (Patch{Bssid: spectest.Ptr(spec.NullOf[[]byte]())}).AttributeValues()[AttrBssid]; !ok || v != nil {
-		t.Errorf("the null of Bssid is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		Bssid:                  spectest.Ptr(spec.NullOf[[]byte]()),
+		SecurityType:           spectest.Ptr(spec.NullOf[SecurityTypeEnum]()),
+		WiFiVersion:            spectest.Ptr(spec.NullOf[WiFiVersionEnum]()),
+		ChannelNumber:          spectest.Ptr(spec.NullOf[uint16]()),
+		Rssi:                   spectest.Ptr(spec.NullOf[int8]()),
+		BeaconLostCount:        spectest.Ptr(spec.NullOf[uint32]()),
+		BeaconRxCount:          spectest.Ptr(spec.NullOf[uint32]()),
+		PacketMulticastRxCount: spectest.Ptr(spec.NullOf[uint32]()),
+		PacketMulticastTxCount: spectest.Ptr(spec.NullOf[uint32]()),
+		PacketUnicastRxCount:   spectest.Ptr(spec.NullOf[uint32]()),
+		PacketUnicastTxCount:   spectest.Ptr(spec.NullOf[uint32]()),
+		CurrentMaxRate:         spectest.Ptr(spec.NullOf[uint64]()),
+		OverrunCount:           spectest.Ptr(spec.NullOf[uint64]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrBssid,
+		AttrSecurityType,
+		AttrWiFiVersion,
+		AttrChannelNumber,
+		AttrRssi,
+		AttrBeaconLostCount,
+		AttrBeaconRxCount,
+		AttrPacketMulticastRxCount,
+		AttrPacketMulticastTxCount,
+		AttrPacketUnicastRxCount,
+		AttrPacketUnicastTxCount,
+		AttrCurrentMaxRate,
+		AttrOverrunCount,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -201,7 +232,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := (Declare{Commands: Commands{ResetCounts: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdResetCounts {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: Events{Disconnection: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventDisconnection {
+	if decl := (Declare{Events: Events{Disconnection: true, AssociationFailure: true, ConnectionStatus: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 3 || decl.Elements.Events[0] != EventDisconnection {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

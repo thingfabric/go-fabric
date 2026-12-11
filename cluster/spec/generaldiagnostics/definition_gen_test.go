@@ -229,10 +229,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{TestEventTrigger: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdTestEventTrigger {
+	if decl := (Declare{Commands: Commands{TestEventTrigger: true, TimeSnapshot: true, PayloadTestRequest: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Elements.Commands[0] != CmdTestEventTrigger {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: Events{HardwareFaultChange: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventHardwareFaultChange {
+	if decl := (Declare{Events: Events{HardwareFaultChange: true, RadioFaultChange: true, NetworkFaultChange: true, BootReason: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 4 || decl.Elements.Events[0] != EventHardwareFaultChange {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

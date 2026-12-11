@@ -105,8 +105,29 @@ func TestTypedServer(t *testing.T) {
 		ValveFault:          new(ValveFaultBitmap),
 		LevelStep:           new(uint8),
 	}
-	if v, ok := (Patch{OpenDuration: spectest.Ptr(spec.NullOf[uint32]())}).AttributeValues()[AttrOpenDuration]; !ok || v != nil {
-		t.Errorf("the null of OpenDuration is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		OpenDuration:        spectest.Ptr(spec.NullOf[uint32]()),
+		DefaultOpenDuration: spectest.Ptr(spec.NullOf[uint32]()),
+		AutoCloseTime:       spectest.Ptr(spec.NullOf[uint64]()),
+		RemainingDuration:   spectest.Ptr(spec.NullOf[uint32]()),
+		CurrentState:        spectest.Ptr(spec.NullOf[ValveStateEnum]()),
+		TargetState:         spectest.Ptr(spec.NullOf[ValveStateEnum]()),
+		CurrentLevel:        spectest.Ptr(spec.NullOf[uint8]()),
+		TargetLevel:         spectest.Ptr(spec.NullOf[uint8]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrOpenDuration,
+		AttrDefaultOpenDuration,
+		AttrAutoCloseTime,
+		AttrRemainingDuration,
+		AttrCurrentState,
+		AttrTargetState,
+		AttrCurrentLevel,
+		AttrTargetLevel,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -196,10 +217,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{Open: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdOpen {
+	if decl := (Declare{Commands: Commands{Open: true, Close: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Elements.Commands[0] != CmdOpen {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: Events{ValveStateChanged: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventValveStateChanged {
+	if decl := (Declare{Events: Events{ValveStateChanged: true, ValveFault: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 2 || decl.Elements.Events[0] != EventValveStateChanged {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

@@ -99,8 +99,15 @@ func TestTypedServer(t *testing.T) {
 	full := Patch{
 		AdministratorFabricIndex: new(spec.Nullable[datatype.FabricIndex]),
 	}
-	if v, ok := (Patch{AdministratorFabricIndex: spectest.Ptr(spec.NullOf[datatype.FabricIndex]())}).AttributeValues()[AttrAdministratorFabricIndex]; !ok || v != nil {
-		t.Errorf("the null of AdministratorFabricIndex is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		AdministratorFabricIndex: spectest.Ptr(spec.NullOf[datatype.FabricIndex]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrAdministratorFabricIndex,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -191,7 +198,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 6 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{IcaccsrRequest: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdIcaccsrRequest {
+	if decl := (Declare{Commands: Commands{IcaccsrRequest: true, AddIcac: true, OpenJointCommissioningWindow: true, TransferAnchorRequest: true, TransferAnchorComplete: true, AnnounceJointFabricAdministrator: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 6 || decl.Elements.Commands[0] != CmdIcaccsrRequest {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

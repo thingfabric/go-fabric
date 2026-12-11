@@ -88,8 +88,15 @@ func TestTypedServer(t *testing.T) {
 		SoilMoistureMeasurementLimits: new(MeasurementAccuracyStruct),
 		SoilMoistureMeasuredValue:     new(spec.Nullable[uint8]),
 	}
-	if v, ok := (Patch{SoilMoistureMeasuredValue: spectest.Ptr(spec.NullOf[uint8]())}).AttributeValues()[AttrSoilMoistureMeasuredValue]; !ok || v != nil {
-		t.Errorf("the null of SoilMoistureMeasuredValue is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		SoilMoistureMeasuredValue: spectest.Ptr(spec.NullOf[uint8]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrSoilMoistureMeasuredValue,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.

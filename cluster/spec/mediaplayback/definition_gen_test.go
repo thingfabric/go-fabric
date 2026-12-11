@@ -130,8 +130,31 @@ func TestTypedServer(t *testing.T) {
 		ActiveTextTrack:      new(spec.Nullable[TrackStruct]),
 		AvailableTextTracks:  new(spec.Nullable[[]TrackStruct]),
 	}
-	if v, ok := (Patch{StartTime: spectest.Ptr(spec.NullOf[uint64]())}).AttributeValues()[AttrStartTime]; !ok || v != nil {
-		t.Errorf("the null of StartTime is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		StartTime:            spectest.Ptr(spec.NullOf[uint64]()),
+		Duration:             spectest.Ptr(spec.NullOf[uint64]()),
+		SampledPosition:      spectest.Ptr(spec.NullOf[PlaybackPositionStruct]()),
+		SeekRangeEnd:         spectest.Ptr(spec.NullOf[uint64]()),
+		SeekRangeStart:       spectest.Ptr(spec.NullOf[uint64]()),
+		ActiveAudioTrack:     spectest.Ptr(spec.NullOf[TrackStruct]()),
+		AvailableAudioTracks: spectest.Ptr(spec.NullOf[[]TrackStruct]()),
+		ActiveTextTrack:      spectest.Ptr(spec.NullOf[TrackStruct]()),
+		AvailableTextTracks:  spectest.Ptr(spec.NullOf[[]TrackStruct]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrStartTime,
+		AttrDuration,
+		AttrSampledPosition,
+		AttrSeekRangeEnd,
+		AttrSeekRangeStart,
+		AttrActiveAudioTrack,
+		AttrAvailableAudioTracks,
+		AttrActiveTextTrack,
+		AttrAvailableTextTracks,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -271,7 +294,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 14 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{Play: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdPlay {
+	if decl := (Declare{Commands: Commands{Play: true, Pause: true, Stop: true, StartOver: true, Previous: true, Next: true, Rewind: true, FastForward: true, SkipForward: true, SkipBackward: true, Seek: true, ActivateAudioTrack: true, ActivateTextTrack: true, DeactivateTextTrack: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 14 || decl.Elements.Commands[0] != CmdPlay {
 		t.Error("Declare: an optional command not among the elements")
 	}
 	if decl := (Declare{Events: Events{StateChanged: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventStateChanged {

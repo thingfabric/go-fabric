@@ -112,8 +112,17 @@ func TestTypedServer(t *testing.T) {
 		EstimatedEndTime: new(spec.Nullable[uint32]),
 		Progress:         new([]ProgressStruct),
 	}
-	if v, ok := (Patch{CurrentArea: spectest.Ptr(spec.NullOf[uint32]())}).AttributeValues()[AttrCurrentArea]; !ok || v != nil {
-		t.Errorf("the null of CurrentArea is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		CurrentArea:      spectest.Ptr(spec.NullOf[uint32]()),
+		EstimatedEndTime: spectest.Ptr(spec.NullOf[uint32]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrCurrentArea,
+		AttrEstimatedEndTime,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -203,7 +212,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{SelectAreas: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdSelectAreas {
+	if decl := (Declare{Commands: Commands{SelectAreas: true, SkipArea: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Elements.Commands[0] != CmdSelectAreas {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

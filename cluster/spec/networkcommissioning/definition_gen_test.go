@@ -125,8 +125,19 @@ func TestTypedServer(t *testing.T) {
 		SupportedThreadFeatures: new(ThreadCapabilitiesBitmap),
 		ThreadVersion:           new(uint16),
 	}
-	if v, ok := (Patch{LastNetworkingStatus: spectest.Ptr(spec.NullOf[NetworkCommissioningStatusEnum]())}).AttributeValues()[AttrLastNetworkingStatus]; !ok || v != nil {
-		t.Errorf("the null of LastNetworkingStatus is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		LastNetworkingStatus:  spectest.Ptr(spec.NullOf[NetworkCommissioningStatusEnum]()),
+		LastNetworkId:         spectest.Ptr(spec.NullOf[[]byte]()),
+		LastConnectErrorValue: spectest.Ptr(spec.NullOf[int32]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrLastNetworkingStatus,
+		AttrLastNetworkId,
+		AttrLastConnectErrorValue,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -249,7 +260,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 6 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{ScanNetworks: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdScanNetworks {
+	if decl := (Declare{Commands: Commands{ScanNetworks: true, AddOrUpdateWiFiNetwork: true, AddOrUpdateThreadNetwork: true, RemoveNetwork: true, ConnectNetwork: true, ReorderNetwork: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 6 || decl.Elements.Commands[0] != CmdScanNetworks {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

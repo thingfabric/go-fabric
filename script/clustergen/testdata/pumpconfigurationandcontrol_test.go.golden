@@ -129,8 +129,49 @@ func TestTypedServer(t *testing.T) {
 		ControlMode:            new(ControlModeEnum),
 		AlarmMask:              new(uint16),
 	}
-	if v, ok := (Patch{MaxPressure: spectest.Ptr(spec.NullOf[int16]())}).AttributeValues()[AttrMaxPressure]; !ok || v != nil {
-		t.Errorf("the null of MaxPressure is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		MaxPressure:            spectest.Ptr(spec.NullOf[int16]()),
+		MaxSpeed:               spectest.Ptr(spec.NullOf[uint16]()),
+		MaxFlow:                spectest.Ptr(spec.NullOf[uint16]()),
+		MinConstPressure:       spectest.Ptr(spec.NullOf[int16]()),
+		MaxConstPressure:       spectest.Ptr(spec.NullOf[int16]()),
+		MinCompPressure:        spectest.Ptr(spec.NullOf[int16]()),
+		MaxCompPressure:        spectest.Ptr(spec.NullOf[int16]()),
+		MinConstSpeed:          spectest.Ptr(spec.NullOf[uint16]()),
+		MaxConstSpeed:          spectest.Ptr(spec.NullOf[uint16]()),
+		MinConstFlow:           spectest.Ptr(spec.NullOf[uint16]()),
+		MaxConstFlow:           spectest.Ptr(spec.NullOf[uint16]()),
+		MinConstTemp:           spectest.Ptr(spec.NullOf[int16]()),
+		MaxConstTemp:           spectest.Ptr(spec.NullOf[int16]()),
+		Capacity:               spectest.Ptr(spec.NullOf[int16]()),
+		Speed:                  spectest.Ptr(spec.NullOf[uint16]()),
+		LifetimeRunningHours:   spectest.Ptr(spec.NullOf[uint32]()),
+		Power:                  spectest.Ptr(spec.NullOf[uint32]()),
+		LifetimeEnergyConsumed: spectest.Ptr(spec.NullOf[uint32]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrMaxPressure,
+		AttrMaxSpeed,
+		AttrMaxFlow,
+		AttrMinConstPressure,
+		AttrMaxConstPressure,
+		AttrMinCompPressure,
+		AttrMaxCompPressure,
+		AttrMinConstSpeed,
+		AttrMaxConstSpeed,
+		AttrMinConstFlow,
+		AttrMaxConstFlow,
+		AttrMinConstTemp,
+		AttrMaxConstTemp,
+		AttrCapacity,
+		AttrSpeed,
+		AttrLifetimeRunningHours,
+		AttrPower,
+		AttrLifetimeEnergyConsumed,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -279,7 +320,7 @@ func TestTypedServer(t *testing.T) {
 		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
 	}
 	var _ StateSource = d.StateSource
-	if decl := (Declare{Events: Events{SupplyVoltageLow: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventSupplyVoltageLow {
+	if decl := (Declare{Events: Events{SupplyVoltageLow: true, SupplyVoltageHigh: true, PowerMissingPhase: true, SystemPressureLow: true, SystemPressureHigh: true, DryRunning: true, MotorTemperatureHigh: true, PumpMotorFatalFailure: true, ElectronicTemperatureHigh: true, PumpBlocked: true, SensorFailure: true, ElectronicNonFatalFailure: true, ElectronicFatalFailure: true, GeneralFault: true, Leakage: true, AirDetection: true, TurbineOperation: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 17 || decl.Elements.Events[0] != EventSupplyVoltageLow {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

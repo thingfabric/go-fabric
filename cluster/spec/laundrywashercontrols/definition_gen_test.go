@@ -84,8 +84,15 @@ func TestTypedServer(t *testing.T) {
 		NumberOfRinses:   new(NumberOfRinsesEnum),
 		SupportedRinses:  new([]NumberOfRinsesEnum),
 	}
-	if v, ok := (Patch{SpinSpeedCurrent: spectest.Ptr(spec.NullOf[uint8]())}).AttributeValues()[AttrSpinSpeedCurrent]; !ok || v != nil {
-		t.Errorf("the null of SpinSpeedCurrent is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		SpinSpeedCurrent: spectest.Ptr(spec.NullOf[uint8]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrSpinSpeedCurrent,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.

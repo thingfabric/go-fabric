@@ -94,8 +94,17 @@ func TestTypedServer(t *testing.T) {
 		AdminFabricIndex: new(spec.Nullable[datatype.FabricIndex]),
 		AdminVendorId:    new(spec.Nullable[datatype.VendorID]),
 	}
-	if v, ok := (Patch{AdminFabricIndex: spectest.Ptr(spec.NullOf[datatype.FabricIndex]())}).AttributeValues()[AttrAdminFabricIndex]; !ok || v != nil {
-		t.Errorf("the null of AdminFabricIndex is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		AdminFabricIndex: spectest.Ptr(spec.NullOf[datatype.FabricIndex]()),
+		AdminVendorId:    spectest.Ptr(spec.NullOf[datatype.VendorID]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrAdminFabricIndex,
+		AttrAdminVendorId,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -171,7 +180,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{OpenCommissioningWindow: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdOpenCommissioningWindow {
+	if decl := (Declare{Commands: Commands{OpenCommissioningWindow: true, OpenBasicCommissioningWindow: true, RevokeCommissioning: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Elements.Commands[0] != CmdOpenCommissioningWindow {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

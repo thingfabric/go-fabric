@@ -111,8 +111,25 @@ func TestTypedServer(t *testing.T) {
 		DefaultMoveRate:     new(spec.Nullable[uint8]),
 		StartUpCurrentLevel: new(spec.Nullable[uint8]),
 	}
-	if v, ok := (Patch{CurrentLevel: spectest.Ptr(spec.NullOf[uint8]())}).AttributeValues()[AttrCurrentLevel]; !ok || v != nil {
-		t.Errorf("the null of CurrentLevel is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		CurrentLevel:        spectest.Ptr(spec.NullOf[uint8]()),
+		OnLevel:             spectest.Ptr(spec.NullOf[uint8]()),
+		OnTransitionTime:    spectest.Ptr(spec.NullOf[uint16]()),
+		OffTransitionTime:   spectest.Ptr(spec.NullOf[uint16]()),
+		DefaultMoveRate:     spectest.Ptr(spec.NullOf[uint8]()),
+		StartUpCurrentLevel: spectest.Ptr(spec.NullOf[uint8]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrCurrentLevel,
+		AttrOnLevel,
+		AttrOnTransitionTime,
+		AttrOffTransitionTime,
+		AttrDefaultMoveRate,
+		AttrStartUpCurrentLevel,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -225,7 +242,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 9 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{MoveToLevel: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdMoveToLevel {
+	if decl := (Declare{Commands: Commands{MoveToLevel: true, Move: true, Step: true, Stop: true, MoveToLevelWithOnOff: true, MoveWithOnOff: true, StepWithOnOff: true, StopWithOnOff: true, MoveToClosestFrequency: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 9 || decl.Elements.Commands[0] != CmdMoveToLevel {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

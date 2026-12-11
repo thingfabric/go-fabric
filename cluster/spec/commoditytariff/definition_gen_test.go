@@ -158,8 +158,51 @@ func TestTypedServer(t *testing.T) {
 		DefaultRandomizationOffset: new(spec.Nullable[int16]),
 		DefaultRandomizationType:   new(spec.Nullable[DayEntryRandomizationTypeEnum]),
 	}
-	if v, ok := (Patch{TariffInfo: spectest.Ptr(spec.NullOf[TariffInformationStruct]())}).AttributeValues()[AttrTariffInfo]; !ok || v != nil {
-		t.Errorf("the null of TariffInfo is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		TariffInfo:                 spectest.Ptr(spec.NullOf[TariffInformationStruct]()),
+		TariffUnit:                 spectest.Ptr(spec.NullOf[TariffUnitEnum]()),
+		StartDate:                  spectest.Ptr(spec.NullOf[uint32]()),
+		DayEntries:                 spectest.Ptr(spec.NullOf[[]DayEntryStruct]()),
+		DayPatterns:                spectest.Ptr(spec.NullOf[[]DayPatternStruct]()),
+		CalendarPeriods:            spectest.Ptr(spec.NullOf[[]CalendarPeriodStruct]()),
+		IndividualDays:             spectest.Ptr(spec.NullOf[[]DayStruct]()),
+		CurrentDay:                 spectest.Ptr(spec.NullOf[DayStruct]()),
+		NextDay:                    spectest.Ptr(spec.NullOf[DayStruct]()),
+		CurrentDayEntry:            spectest.Ptr(spec.NullOf[DayEntryStruct]()),
+		CurrentDayEntryDate:        spectest.Ptr(spec.NullOf[uint32]()),
+		NextDayEntry:               spectest.Ptr(spec.NullOf[DayEntryStruct]()),
+		NextDayEntryDate:           spectest.Ptr(spec.NullOf[uint32]()),
+		TariffComponents:           spectest.Ptr(spec.NullOf[[]TariffComponentStruct]()),
+		TariffPeriods:              spectest.Ptr(spec.NullOf[[]TariffPeriodStruct]()),
+		CurrentTariffComponents:    spectest.Ptr(spec.NullOf[[]TariffComponentStruct]()),
+		NextTariffComponents:       spectest.Ptr(spec.NullOf[[]TariffComponentStruct]()),
+		DefaultRandomizationOffset: spectest.Ptr(spec.NullOf[int16]()),
+		DefaultRandomizationType:   spectest.Ptr(spec.NullOf[DayEntryRandomizationTypeEnum]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrTariffInfo,
+		AttrTariffUnit,
+		AttrStartDate,
+		AttrDayEntries,
+		AttrDayPatterns,
+		AttrCalendarPeriods,
+		AttrIndividualDays,
+		AttrCurrentDay,
+		AttrNextDay,
+		AttrCurrentDayEntry,
+		AttrCurrentDayEntryDate,
+		AttrNextDayEntry,
+		AttrNextDayEntryDate,
+		AttrTariffComponents,
+		AttrTariffPeriods,
+		AttrCurrentTariffComponents,
+		AttrNextTariffComponents,
+		AttrDefaultRandomizationOffset,
+		AttrDefaultRandomizationType,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -280,7 +323,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{GetTariffComponent: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdGetTariffComponent {
+	if decl := (Declare{Commands: Commands{GetTariffComponent: true, GetDayEntry: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Elements.Commands[0] != CmdGetTariffComponent {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

@@ -110,8 +110,23 @@ func TestTypedServer(t *testing.T) {
 		PeriodicEnergyExported:   new(spec.Nullable[EnergyMeasurementStruct]),
 		CumulativeEnergyReset:    new(spec.Nullable[CumulativeEnergyResetStruct]),
 	}
-	if v, ok := (Patch{CumulativeEnergyImported: spectest.Ptr(spec.NullOf[EnergyMeasurementStruct]())}).AttributeValues()[AttrCumulativeEnergyImported]; !ok || v != nil {
-		t.Errorf("the null of CumulativeEnergyImported is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		CumulativeEnergyImported: spectest.Ptr(spec.NullOf[EnergyMeasurementStruct]()),
+		CumulativeEnergyExported: spectest.Ptr(spec.NullOf[EnergyMeasurementStruct]()),
+		PeriodicEnergyImported:   spectest.Ptr(spec.NullOf[EnergyMeasurementStruct]()),
+		PeriodicEnergyExported:   spectest.Ptr(spec.NullOf[EnergyMeasurementStruct]()),
+		CumulativeEnergyReset:    spectest.Ptr(spec.NullOf[CumulativeEnergyResetStruct]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrCumulativeEnergyImported,
+		AttrCumulativeEnergyExported,
+		AttrPeriodicEnergyImported,
+		AttrPeriodicEnergyExported,
+		AttrCumulativeEnergyReset,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -181,7 +196,7 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
 		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
 	}
-	if decl := (Declare{Events: Events{CumulativeEnergyMeasured: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventCumulativeEnergyMeasured {
+	if decl := (Declare{Events: Events{CumulativeEnergyMeasured: true, PeriodicEnergyMeasured: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 2 || decl.Elements.Events[0] != EventCumulativeEnergyMeasured {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

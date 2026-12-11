@@ -88,8 +88,21 @@ func TestTypedServer(t *testing.T) {
 		TariffUnit:               new(spec.Nullable[TariffUnitEnum]),
 		MaximumMeteredQuantities: new(spec.Nullable[uint16]),
 	}
-	if v, ok := (Patch{MeteredQuantity: spectest.Ptr(spec.NullOf[[]MeteredQuantityStruct]())}).AttributeValues()[AttrMeteredQuantity]; !ok || v != nil {
-		t.Errorf("the null of MeteredQuantity is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		MeteredQuantity:          spectest.Ptr(spec.NullOf[[]MeteredQuantityStruct]()),
+		MeteredQuantityTimestamp: spectest.Ptr(spec.NullOf[uint32]()),
+		TariffUnit:               spectest.Ptr(spec.NullOf[TariffUnitEnum]()),
+		MaximumMeteredQuantities: spectest.Ptr(spec.NullOf[uint16]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrMeteredQuantity,
+		AttrMeteredQuantityTimestamp,
+		AttrTariffUnit,
+		AttrMaximumMeteredQuantities,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.

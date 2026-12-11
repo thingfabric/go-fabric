@@ -246,7 +246,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := (Declare{Commands: Commands{SelfTestRequest: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdSelfTestRequest {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: Events{SmokeAlarm: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventSmokeAlarm {
+	if decl := (Declare{Events: Events{SmokeAlarm: true, CoAlarm: true, LowBattery: true, HardwareFault: true, EndOfService: true, SelfTestComplete: true, AlarmMuted: true, MuteEnded: true, InterconnectSmokeAlarm: true, InterconnectCoAlarm: true, AllClear: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 11 || decl.Elements.Events[0] != EventSmokeAlarm {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

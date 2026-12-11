@@ -33,8 +33,8 @@ import (
 // build defect and panics. Installed by package specserver's init.
 var Bind func(typed any, srv contract.ClusterServer, queue any) error
 
-// Typed is a generated typed server: the cluster it types.
-type Typed interface {
+// typed is a generated typed server: the cluster it types.
+type typed interface {
 	ClusterID() datatype.ClusterID
 }
 
@@ -43,7 +43,7 @@ type Typed interface {
 // srv, specserver.ErrWrongCluster for a server of another cluster.
 func Of[T any, P interface {
 	*T
-	Typed
+	typed
 }](srv contract.ClusterServer, queue any) (P, error) {
 	if srv == nil {
 		return nil, nil
@@ -59,7 +59,7 @@ func Of[T any, P interface {
 // typed server's cluster: it panics on a server of another cluster.
 func Wrap[T any, P interface {
 	*T
-	Typed
+	typed
 }](srv contract.ClusterServer) P {
 	p, err := Of[T, P](srv, nil)
 	if err != nil {

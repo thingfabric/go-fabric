@@ -125,8 +125,21 @@ func TestTypedServer(t *testing.T) {
 		DstOffsetListMaxSize: new(uint8),
 		SupportsDnsResolve:   new(bool),
 	}
-	if v, ok := (Patch{UtcTime: spectest.Ptr(spec.NullOf[uint64]())}).AttributeValues()[AttrUtcTime]; !ok || v != nil {
-		t.Errorf("the null of UtcTime is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		UtcTime:           spectest.Ptr(spec.NullOf[uint64]()),
+		TrustedTimeSource: spectest.Ptr(spec.NullOf[TrustedTimeSourceStruct]()),
+		DefaultNtp:        spectest.Ptr(spec.NullOf[string]()),
+		LocalTime:         spectest.Ptr(spec.NullOf[uint64]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrUtcTime,
+		AttrTrustedTimeSource,
+		AttrDefaultNtp,
+		AttrLocalTime,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -251,10 +264,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 5 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{SetUtcTime: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdSetUtcTime {
+	if decl := (Declare{Commands: Commands{SetUtcTime: true, SetTrustedTimeSource: true, SetTimeZone: true, SetDstOffset: true, SetDefaultNtp: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 5 || decl.Elements.Commands[0] != CmdSetUtcTime {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: Events{DstTableEmpty: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventDstTableEmpty {
+	if decl := (Declare{Events: Events{DstTableEmpty: true, DstStatus: true, TimeZoneStatus: true, TimeFailure: true, MissingTrustedTimeSource: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 5 || decl.Elements.Events[0] != EventDstTableEmpty {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

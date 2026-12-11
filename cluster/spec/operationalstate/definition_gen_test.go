@@ -104,8 +104,19 @@ func TestTypedServer(t *testing.T) {
 		OperationalState:     new(OperationalStateEnum),
 		OperationalError:     new(ErrorStateStruct),
 	}
-	if v, ok := (Patch{PhaseList: spectest.Ptr(spec.NullOf[[]string]())}).AttributeValues()[AttrPhaseList]; !ok || v != nil {
-		t.Errorf("the null of PhaseList is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		PhaseList:     spectest.Ptr(spec.NullOf[[]string]()),
+		CurrentPhase:  spectest.Ptr(spec.NullOf[uint8]()),
+		CountdownTime: spectest.Ptr(spec.NullOf[uint32]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrPhaseList,
+		AttrCurrentPhase,
+		AttrCountdownTime,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -211,10 +222,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 4 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{Pause: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdPause {
+	if decl := (Declare{Commands: Commands{Pause: true, Stop: true, Start: true, Resume: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 4 || decl.Elements.Commands[0] != CmdPause {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: Events{OperationalError: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventOperationalError {
+	if decl := (Declare{Events: Events{OperationalError: true, OperationCompletion: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 2 || decl.Elements.Events[0] != EventOperationalError {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

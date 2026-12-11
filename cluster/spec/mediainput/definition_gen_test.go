@@ -175,7 +175,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 4 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: Commands{SelectInput: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdSelectInput {
+	if decl := (Declare{Commands: Commands{SelectInput: true, ShowInputStatus: true, HideInputStatus: true, RenameInput: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 4 || decl.Elements.Commands[0] != CmdSelectInput {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

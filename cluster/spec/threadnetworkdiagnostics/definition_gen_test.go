@@ -168,8 +168,51 @@ func TestTypedServer(t *testing.T) {
 		ExtAddress:                        new(spec.Nullable[uint64]),
 		Rloc16:                            new(spec.Nullable[uint16]),
 	}
-	if v, ok := (Patch{Channel: spectest.Ptr(spec.NullOf[uint16]())}).AttributeValues()[AttrChannel]; !ok || v != nil {
-		t.Errorf("the null of Channel is stored as %v (%v), want nil", v, ok)
+	nulls := (Patch{
+		Channel:                      spectest.Ptr(spec.NullOf[uint16]()),
+		RoutingRole:                  spectest.Ptr(spec.NullOf[RoutingRoleEnum]()),
+		NetworkName:                  spectest.Ptr(spec.NullOf[string]()),
+		PanId:                        spectest.Ptr(spec.NullOf[uint16]()),
+		ExtendedPanId:                spectest.Ptr(spec.NullOf[uint64]()),
+		MeshLocalPrefix:              spectest.Ptr(spec.NullOf[[]byte]()),
+		PartitionId:                  spectest.Ptr(spec.NullOf[uint32]()),
+		Weighting:                    spectest.Ptr(spec.NullOf[uint16]()),
+		DataVersion:                  spectest.Ptr(spec.NullOf[uint16]()),
+		StableDataVersion:            spectest.Ptr(spec.NullOf[uint16]()),
+		LeaderRouterId:               spectest.Ptr(spec.NullOf[uint8]()),
+		ActiveTimestamp:              spectest.Ptr(spec.NullOf[uint64]()),
+		PendingTimestamp:             spectest.Ptr(spec.NullOf[uint64]()),
+		Delay:                        spectest.Ptr(spec.NullOf[uint32]()),
+		SecurityPolicy:               spectest.Ptr(spec.NullOf[SecurityPolicy]()),
+		ChannelPage0Mask:             spectest.Ptr(spec.NullOf[[]byte]()),
+		OperationalDatasetComponents: spectest.Ptr(spec.NullOf[OperationalDatasetComponents]()),
+		ExtAddress:                   spectest.Ptr(spec.NullOf[uint64]()),
+		Rloc16:                       spectest.Ptr(spec.NullOf[uint16]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrChannel,
+		AttrRoutingRole,
+		AttrNetworkName,
+		AttrPanId,
+		AttrExtendedPanId,
+		AttrMeshLocalPrefix,
+		AttrPartitionId,
+		AttrWeighting,
+		AttrDataVersion,
+		AttrStableDataVersion,
+		AttrLeaderRouterId,
+		AttrActiveTimestamp,
+		AttrPendingTimestamp,
+		AttrDelay,
+		AttrSecurityPolicy,
+		AttrChannelPage0Mask,
+		AttrOperationalDatasetComponents,
+		AttrExtAddress,
+		AttrRloc16,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -317,7 +360,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := (Declare{Commands: Commands{ResetCounts: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdResetCounts {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: Events{ConnectionStatus: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventConnectionStatus {
+	if decl := (Declare{Events: Events{ConnectionStatus: true, NetworkFaultChange: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 2 || decl.Elements.Events[0] != EventConnectionStatus {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }
