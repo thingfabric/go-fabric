@@ -11,13 +11,13 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 | Resolved: exact path from a tree root (packages/, support/, examples/) | 3536 |
 | Resolved: unique suffix | 253 |
 | Resolved: unique basename | 8293 |
-| Checked at their own `at <sha>`, the pin | 2514 |
+| Checked at their own `at <sha>`, the pin | 2515 |
 | **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 3097 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 668 |
 | Drift-checked (the sentence names a name the file contains) | 5453 |
 | Hard-checked only | 6629 |
 | **Hard errors** | 0 |
-| **Drift** | 388 |
+| **Drift** | 387 |
 
 ## Off the pin, by commit
 
@@ -37,13 +37,13 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 
 | Reference | Count |
 |---|---|
-| A .ts file named without a line part | 2756 |
+| A .ts file named without a line part | 2754 |
 | … whose sentence names another matter.js commit | 605 |
 | A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 624 |
 | … checked at another matter.js commit | 313 |
 | … with a hard error at the commit it was checked at | 3 |
 | A bare line part after a .ts citation or after no file (not checked) | 3263 |
-| A chip citation (a chip source in a sentence naming chip or connectedhomeip) | 1894 |
+| A chip citation (a chip source in a sentence naming chip or connectedhomeip) | 1892 |
 | … naming a commit that is no matter.js commit | 957 |
 | … at a commit other than the harness commit `6170af84` (Makefile CHIP_TEST_IMAGE_COMMIT) | 5 |
 
