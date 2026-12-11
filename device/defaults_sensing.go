@@ -16,7 +16,7 @@ import (
 // It needs no port — chip's delegate is the server's own state and the
 // device's clock — so it is the default wherever a device type lists the
 // cluster, with the declaration's feature selection and its Initial as
-// the configuration ([configFrom]); a selection without HA, OC, OI or AUD
+// the configuration ([take], configfill_gen.go); a selection without HA, OC, OI or AUD
 // keeps the generated server. No device type at the pin lists the cluster
 // as a server: matter.js has it only as the thermostat's client
 // (AmbientContextSensingClient, packages/node/src/devices/thermostat.ts:133-138
@@ -41,7 +41,7 @@ func newAmbientContextServer(b defaultBuild) (contract.ClusterServer, error) {
 		Clock:            b.clock,
 	}
 	selection := cfg
-	configFrom(&cfg, b.def, b.initial)
+	fillSensingAmbientContextConfig(&cfg, b.initial)
 	srv, err := sensing.NewAmbientContext(cfg)
 	if err != nil {
 		return nil, sensingError(err, func() error { _, err := sensing.NewAmbientContext(selection); return err })
@@ -65,7 +65,7 @@ func newOccupancyServer(b defaultBuild) (contract.ClusterServer, error) {
 		Clock: b.clock,
 	}
 	selection := cfg
-	configFrom(&cfg, b.def, b.initial)
+	fillSensingOccupancyConfig(&cfg, b.initial)
 	srv, err := sensing.NewOccupancy(cfg)
 	if err != nil {
 		return nil, sensingError(err, func() error { _, err := sensing.NewOccupancy(selection); return err })

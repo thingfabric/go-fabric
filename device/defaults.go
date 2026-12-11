@@ -205,6 +205,15 @@ func buildOrder(reqs []ClusterRequirement) []int {
 	return append(order, last...)
 }
 
+// cluster is the cluster b builds a server of; 0 for a build without a
+// definition (a test's).
+func (b defaultBuild) cluster() datatype.ClusterID {
+	if b.def == nil {
+		return 0
+	}
+	return b.def.ID
+}
+
 // newBindingServer is the module's Binding server ([core.NewBinding]), the
 // default matter.js mounts where the device type — or Base, for a type
 // that would miss it — mandates Binding
@@ -454,7 +463,7 @@ func newWindowCoveringServer(b defaultBuild) (contract.ClusterServer, error) {
 	// covering starts at is the current and the target position. Without
 	// one the position is unknown and reads null, matter.js's default
 	// (window-covering-cluster.element.ts:71-72, :75-76 at db021da0).
-	configFrom(&cfg, b.def, b.initial)
+	fillCoverConfig(&cfg, b.initial)
 	if v, ok := consumeMax(b.initial, wcdef.AttrCurrentPositionLiftPercent100ths, math.MaxUint16); ok {
 		cfg.InitialPositionPercent100ths = uint16(v) //nolint:gosec // consumeMax held it to 0xFFFF
 		delete(b.initial, wcdef.AttrTargetPositionLiftPercent100ths)
@@ -510,7 +519,7 @@ func newThermostatServer(b defaultBuild) (contract.ClusterServer, error) {
 	// (ScheduleTypes, the three counts, Schedules, ActiveScheduleHandle) are
 	// the server's configuration; the setpoints it starts with are too, under their
 	// Config names.
-	configFrom(&cfg, b.def, b.initial)
+	fillThermostatConfig(&cfg, b.initial)
 	for id, dst := range map[datatype.AttributeID]*int16{
 		thermostatdef.AttrOccupiedHeatingSetpoint: &cfg.InitialHeatingSetpoint,
 		thermostatdef.AttrOccupiedCoolingSetpoint: &cfg.InitialCoolingSetpoint,
@@ -554,7 +563,7 @@ func newDoorLockServer(b defaultBuild) (contract.ClusterServer, error) {
 	// The lock's capacities and policies (the user and credential counts,
 	// the PIN lengths, WrongCodeEntryLimit, AutoRelockTime, …) are its
 	// configuration.
-	configFrom(&cfg, b.def, b.initial)
+	fillLockConfig(&cfg, b.initial)
 	srv, err := lock.New(b.ctx, cfg)
 	if errors.Is(err, lock.ErrConfig) {
 		return nil, notServed(err)
@@ -567,7 +576,7 @@ func newDoorLockServer(b defaultBuild) (contract.ClusterServer, error) {
 // the declaration's Initial.
 func newSwitchServer(b defaultBuild) (contract.ClusterServer, error) {
 	cfg := switchserver.Config{Features: switchdef.Feature(b.opts.Features), Clock: b.clock}
-	configFrom(&cfg, b.def, b.initial)
+	fillSwitchserverConfig(&cfg, b.initial)
 	return switchserver.New(cfg)
 }
 

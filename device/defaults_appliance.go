@@ -45,7 +45,7 @@ import (
 // features serve keeps the generated server.
 func alarmServer(b defaultBuild) (contract.ClusterServer, error) {
 	var in alarmInitial
-	configFrom(&in, b.def, b.initial)
+	fillAlarmInitial(&in, b.cluster(), b.initial)
 	commands, delegate := slices.Clone(b.opts.Commands), alarmDelegateOf(b.ports)
 	var (
 		srv *alarmbase.Server
@@ -85,7 +85,7 @@ func alarmServer(b defaultBuild) (contract.ClusterServer, error) {
 }
 
 // alarmInitial are the alarm bitmaps of an AlarmBase derivation's
-// Initial, by attribute name (configFrom).
+// Initial (fillAlarmInitial).
 type alarmInitial struct{ Supported, Latch, Mask, State uint32 }
 
 // alarmDelegateOf is the Delegate an AlarmBase derivation's declaration
@@ -139,7 +139,7 @@ func newBooleanStateConfigurationServer(b defaultBuild) (contract.ClusterServer,
 	}
 	// The sensitivity levels and the alarms the sensor supports are its
 	// configuration.
-	configFrom(&cfg, b.def, b.initial)
+	fillBoolcfgConfig(&cfg, b.initial)
 	srv, err := boolcfg.New(cfg)
 	if errors.Is(err, boolcfg.ErrInvalidConfig) {
 		return nil, notServed(err)
@@ -164,7 +164,7 @@ func filterServer(build func(filter.Config) (*filter.Server, error)) serverFacto
 			Resetter: resetter, LastChangedTimeWriter: writer,
 			Clock: b.clock,
 		}
-		configFrom(&cfg, b.def, b.initial)
+		fillFilterConfig(&cfg, b.cluster(), b.initial)
 		// ReplacementProductList is Config.ReplacementProducts.
 		if v, ok := b.initial[hepadef.AttrReplacementProductList]; ok {
 			if c, ok := spec.Convert(v, reflect.TypeFor[[]hepadef.ReplacementProductStruct]()); ok && c.IsValid() {
@@ -209,7 +209,7 @@ func filterPortsOf(ports any) (filter.Resetter, filter.LastChangedTimeWriter) {
 // server.
 func newLaundryWasherControlsServer(b defaultBuild) (contract.ClusterServer, error) {
 	cfg := appliance.WasherConfig{Features: washerdef.Feature(b.opts.Features)}
-	configFrom(&cfg, b.def, b.initial)
+	fillApplianceWasherConfig(&cfg, b.initial)
 	srv, err := appliance.NewLaundryWasherControls(cfg)
 	if errors.Is(err, appliance.ErrLaundryValue) {
 		return nil, notServed(err)
