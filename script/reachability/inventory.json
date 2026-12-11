@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11560,
+  "entry_points": 11563,
   "initializers": 399,
   "entry_packages": [
     ".",
@@ -321,9 +321,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28351,
+    "total_exported": 28354,
     "reachable": 21881,
-    "whitelisted": 6451,
+    "whitelisted": 6454,
     "unreachable": 19
   },
   "by_package": [
@@ -6326,6 +6326,27 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_transcript_after_refusal_test.go",
       "line": 89
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestPaseFailureOfAReplacedWindowAfterReattach",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/pase_failure_replaced_window_test.go",
+      "line": 79
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestPaseFailureOfAReplacedWindowInFlight",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/pase_failure_replaced_window_test.go",
+      "line": 127
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestPaseFailureOfAReplacedWindowWithoutReattach",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/pase_failure_replaced_window_test.go",
+      "line": 39
     },
     {
       "package": "bridge",
