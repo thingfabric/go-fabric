@@ -19,8 +19,8 @@ import (
 // a controller's write runs, so it advances the cluster's DataVersion
 // once. It ends where a change reaches the subscription manager
 // (OnAttributeChanged). Its fields are touched only in the files
-// TestBridgeComponentStateIsPrivate lists for it — the wiring of
-// subscribe.go and write_hold.go until they are split — and elsewhere
+// TestBridgeComponentStateIsPrivate lists for it — this file and the
+// wiring, subscribe_wiring.go — and elsewhere
 // through its methods; the fields mu guards only through the methods of
 // this file.
 //
@@ -180,3 +180,7 @@ func (w *changeWiring) beginInvoke(key invokedCluster) { w.invokeCommits.begin(k
 func (w *changeWiring) endInvoke(key invokedCluster) (held []datatype.AttributeID, advance bool) {
 	return w.invokeCommits.end(key)
 }
+
+// holds returns the table that holds a controller's write's changes
+// ([writeHoldTable]), which locks itself.
+func (w *changeWiring) holds() *writeHoldTable { return &w.writeHolds }

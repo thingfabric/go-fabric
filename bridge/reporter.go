@@ -13,8 +13,8 @@ import (
 // owes its subscription, its exchange, its send-error count, the
 // subject's access state, the event-emit lock and the routing target of
 // every live subscription. Its fields are touched only in the files
-// TestBridgeComponentStateIsPrivate lists for it — the report path of
-// subscribe.go and supersession.go until they are split — and elsewhere
+// TestBridgeComponentStateIsPrivate lists for it — this file and the
+// report path, subscribe_report.go — and elsewhere
 // through its methods. Its locks are leaves: nothing of the Bridge and
 // no port is called while one is held, except the subscription fan-out
 // that emitMu serialises by design ([Bridge.EmitEvent]).
@@ -106,3 +106,53 @@ func (r *reporter) storeTarget(subID uint32, t subTarget) { r.targets.Store(subI
 // rangeTargets calls f for every live subscription's ID and routing
 // target until f returns false.
 func (r *reporter) rangeTargets(f func(subID, target any) bool) { r.targets.Range(f) }
+
+// chunkTimeout returns the per-chunk bound a test pinned, zero when none
+// is ([Bridge.chunkStatusResponseTimeout]).
+func (r *reporter) chunkTimeout() time.Duration { return r.chunkTimeoutOverride }
+
+// terminatingQuietly reports whether a refused flush report is terminating
+// subscription subID at this moment ([Bridge.closeRefusedFlush]).
+func (r *reporter) terminatingQuietly(subID uint32) bool {
+	_, quiet := r.quietTerminations.Load(subID)
+	return quiet
+}
+
+// dropTarget drops subID's routing target ([Bridge.releaseSubscriptionRouting]).
+func (r *reporter) dropTarget(subID uint32) { r.targets.Delete(subID) }
+
+// dropAccess drops what [Bridge.subjectReadsNothing] last found for subID.
+func (r *reporter) dropAccess(subID uint32) { r.access.Delete(subID) }
+
+// dropCountersOf reclaims the in-flight report counters of subID:
+// counterOwner is keyed by (session, counter), so the owning subscription
+// is only visible in the value — a scan is the only way to reclaim the
+// counters of a subscription whose peer never acknowledges them.
+func (r *reporter) dropCountersOf(subID uint32) {
+	r.counterOwner.Range(func(key, value any) bool {
+		if owed, ok := value.(*owedReport); ok && owed.subID == subID {
+			r.counterOwner.Delete(key)
+		}
+		return true
+	})
+}
+
+// withEmitLock runs f under emitMu, which makes an event's append and its
+// subscription fan-out one step ([Bridge.recordAndFanOut]).
+func (r *reporter) withEmitLock(f func()) {
+	r.emitMu.Lock()
+	defer r.emitMu.Unlock()
+	f()
+}
+
+// withUpdateLock runs f under updateMu, which guards every change of
+// sendErrorCount ([Bridge.followMovedSession]).
+func (r *reporter) withUpdateLock(f func()) {
+	r.updateMu.Lock()
+	defer r.updateMu.Unlock()
+	f()
+}
+
+// clearSendErrorsLocked starts subID's count of failed updates again. The
+// caller holds updateMu.
+func (r *reporter) clearSendErrorsLocked(subID uint32) { r.sendErrorCount.Delete(subID) }

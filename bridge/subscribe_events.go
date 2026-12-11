@@ -212,8 +212,13 @@ func (b *Bridge) EmitEvent(endpoint datatype.EndpointNumber, cluster datatype.Cl
 // under emitMu, and returns the record as the log stamped it (its number
 // and timestamp).
 func (b *Bridge) recordAndFanOut(m *subscription.Manager, rec im.EventRecord) im.EventRecord {
-	b.reports.emitMu.Lock()
-	defer b.reports.emitMu.Unlock()
+	var out im.EventRecord
+	b.reports.withEmitLock(func() { out = b.fanOutLocked(m, rec) })
+	return out
+}
+
+// fanOutLocked is [Bridge.recordAndFanOut] under emitMu.
+func (b *Bridge) fanOutLocked(m *subscription.Manager, rec im.EventRecord) im.EventRecord {
 	rec = b.eventLog.AppendRecord(rec)
 	if m == nil {
 		return rec

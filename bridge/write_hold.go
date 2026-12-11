@@ -520,7 +520,7 @@ func (w phasedWriter) WriteAuthorized(ctx context.Context, subject contract.Subj
 // ([Bridge.holdWrite]).
 func (b *Bridge) applyWriteHeld(ctx context.Context, d im.Dispatcher, req im.WriteRequest) (out im.WriteOutcome) {
 	if td, ok := d.(*endpointpkg.TopologyDispatcher); ok {
-		d = phasedWriter{TopologyDispatcher: td, holds: &b.wiring.writeHolds}
+		d = phasedWriter{TopologyDispatcher: td, holds: b.wiring.holds()}
 	}
 	b.holdWrite(writeScopeOf(req), func() []im.WriteResult {
 		out = im.HandleWrite(ctx, d, contract.SubjectOf(ctx), req)
@@ -535,7 +535,7 @@ func (b *Bridge) applyWriteHeld(ctx context.Context, d im.Dispatcher, req im.Wri
 // ([im.WriteResult.Commit]) — after a panic too, with an empty record, so
 // no hold outlives its write.
 func (b *Bridge) holdWrite(scope writeScope, run func() []im.WriteResult) {
-	b.wiring.writeHolds.begin(scope)
+	b.wiring.holds().begin(scope)
 	var results []im.WriteResult
 	defer func() { b.settleWrite(scope, recordOf(results)) }()
 	results = run()
@@ -571,7 +571,7 @@ func (b *Bridge) holdWrite(scope writeScope, run func() []im.WriteResult) {
 // that moved leaves a notification's change of it to be advanced and
 // reported here.
 func (b *Bridge) settleWrite(scope writeScope, rec writeRecord) {
-	held := b.wiring.writeHolds.end(scope, rec)
+	held := b.wiring.holds().end(scope, rec)
 	b.wiring.currentSet().rememberWritten(rec.changed)
 	for epID, h := range held {
 		// The clusters of this endpoint advanced already, per attribute

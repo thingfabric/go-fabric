@@ -86,8 +86,8 @@ const (
 // A test may pin the bound through reporter.chunkTimeoutOverride;
 // zero means derive it.
 func (b *Bridge) chunkStatusResponseTimeout(route net.Addr, sessionID datatype.SessionID) time.Duration {
-	if b.reports.chunkTimeoutOverride > 0 {
-		return b.reports.chunkTimeoutOverride
+	if d := b.reports.chunkTimeout(); d > 0 {
+		return d
 	}
 	if r, ok := route.(*connRoute); ok && r != nil && r.conn != nil && r.conn.Reliable() {
 		return max(chunkStatusResponseReliable, chunkStatusResponseExpectedProcessing) + chunkStatusResponseBuffer
@@ -226,7 +226,7 @@ func (b *Bridge) AttachSubscriptionManager(m *subscription.Manager) error {
 		// has no announced service left and starts nothing either.
 		m.SetOnSubscriptionTerminated(func(subID uint32, fabricIndex datatype.FabricIndex) {
 			b.forgetPersistedSubscription(subID)
-			if _, quiet := b.reports.quietTerminations.Load(subID); quiet {
+			if b.reports.terminatingQuietly(subID) {
 				return
 			}
 			b.triggerSessionReannounce(fabricIndex)
@@ -267,20 +267,11 @@ func (b *Bridge) sendSubscriptionReport(ctx context.Context, sub *subscription.S
 // subscription from within a bridge call).
 func (b *Bridge) releaseSubscriptionRouting(subID uint32) {
 	b.closePrimingAbort(subID)
-	b.reports.targets.Delete(subID)
+	b.reports.dropTarget(subID)
 	b.resetFailedUpdates(subID)
-	b.reports.access.Delete(subID)
+	b.reports.dropAccess(subID)
 	b.forgetReportExchange(subID)
-	// reportCounterOwner is keyed by (session, counter), so the owning
-	// subscription is only visible in the value — a scan is the only
-	// way to reclaim the in-flight report counters of a subscription
-	// whose peer never ACKs them.
-	b.reports.counterOwner.Range(func(key, value any) bool {
-		if owed, ok := value.(*owedReport); ok && owed.subID == subID {
-			b.reports.counterOwner.Delete(key)
-		}
-		return true
-	})
+	b.reports.dropCountersOf(subID)
 }
 
 // currentPeerAddr returns the last authenticated source address seen on

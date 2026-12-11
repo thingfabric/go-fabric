@@ -62,14 +62,14 @@ func (b *Bridge) SessionSuperseded(olderID, newerID datatype.SessionID) {
 		m.CloseSession(newerID)
 		return
 	}
-	b.reports.updateMu.Lock()
 	var moved int
-	for _, subID := range ids {
-		if b.followMovedSessionLocked(m, subID) {
-			moved++
+	b.reports.withUpdateLock(func() {
+		for _, subID := range ids {
+			if b.followMovedSessionLocked(m, subID) {
+				moved++
+			}
 		}
-	}
-	b.reports.updateMu.Unlock()
+	})
 	if moved > 0 && b.logger != nil {
 		b.logger.Debug("matter.subscribe.session_superseded",
 			slog.Int("from_session_id", int(olderID)),
@@ -178,9 +178,7 @@ func (b *Bridge) followMovedSession(m *subscription.Manager, subID uint32) {
 	if m == nil {
 		return
 	}
-	b.reports.updateMu.Lock()
-	defer b.reports.updateMu.Unlock()
-	b.followMovedSessionLocked(m, subID)
+	b.reports.withUpdateLock(func() { b.followMovedSessionLocked(m, subID) })
 }
 
 // followMovedSessionLocked re-points subID's route at the session the
@@ -192,7 +190,7 @@ func (b *Bridge) followMovedSessionLocked(m *subscription.Manager, subID uint32)
 	if err != nil {
 		return false
 	}
-	raw, ok := b.reports.targets.Load(subID)
+	raw, ok := b.reports.loadTarget(subID)
 	if !ok {
 		return false
 	}
@@ -201,10 +199,10 @@ func (b *Bridge) followMovedSessionLocked(m *subscription.Manager, subID uint32)
 	if !ok || current == target.sessionID {
 		return false
 	}
-	b.reports.targets.Store(subID, b.supersededTarget(target, current))
+	b.reports.storeTarget(subID, b.supersededTarget(target, current))
 	// Failures on the former session say nothing about the new one
 	// (matter.js ServerSubscription.ts:830-831 at db91886c).
-	b.reports.sendErrorCount.Delete(subID)
+	b.reports.clearSendErrorsLocked(subID)
 	return true
 }
 
@@ -231,7 +229,7 @@ func (b *Bridge) requeueLeftSession(sub *subscription.Subscription, owed *owedRe
 // packages/node/src/node/server/ServerSubscription.ts:569-577 at db91886c
 // (sentOn !== this.session).
 func (b *Bridge) leftSession(subID uint32, sessionID datatype.SessionID) bool {
-	raw, ok := b.reports.targets.Load(subID)
+	raw, ok := b.reports.loadTarget(subID)
 	if !ok {
 		return false
 	}
