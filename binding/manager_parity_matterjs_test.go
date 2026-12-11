@@ -111,17 +111,17 @@ func switchHarness(t *testing.T, clients []datatype.ClusterID, listening bool, m
 
 // selfEntry is makeSelfBindingEntry: our node, the endpoint, no cluster.
 func selfEntry(endpoint datatype.EndpointNumber) bindingdef.TargetStruct {
-	return bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(parityNode)), Endpoint: new(datatype.EndpointNumber(endpoint))}
+	return bindingdef.TargetStruct{FabricIndex: 1, Node: new(parityNode), Endpoint: new(endpoint)}
 }
 
 // remoteEntry is a remote node's endpoint 1, no cluster.
 func remoteEntry(node datatype.NodeID) bindingdef.TargetStruct {
-	return bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(node)), Endpoint: new(datatype.EndpointNumber(1))}
+	return bindingdef.TargetStruct{FabricIndex: 1, Node: new(node), Endpoint: new(datatype.EndpointNumber(1))}
 }
 
 // groupEntry is the case's groupEntry: the group, nothing else.
 func groupEntry(group datatype.GroupID) bindingdef.TargetStruct {
-	return bindingdef.TargetStruct{FabricIndex: 1, Group: new(datatype.GroupID(group))}
+	return bindingdef.TargetStruct{FabricIndex: 1, Group: new(group)}
 }
 
 // once registers an observer of established that takes one resolution and
@@ -233,7 +233,7 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 	t.Run("rejects entry whose cluster filter is not in source's declared clientClusters", func(t *testing.T) {
 		t.Parallel()
 		h := switchHarness(t, switchClients(t), true, nil)
-		h.m.Register(datatype.EndpointNumber(paritySwitchEP), bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(parityNode)), Endpoint: new(datatype.EndpointNumber(paritySwitchEP)), Cluster: new(datatype.ClusterID(0x1234))})
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), bindingdef.TargetStruct{FabricIndex: 1, Node: new(parityNode), Endpoint: new(datatype.EndpointNumber(paritySwitchEP)), Cluster: new(datatype.ClusterID(0x1234))})
 		h.flush()
 		if got := h.takeEstablished(); len(got) != 0 {
 			t.Fatalf("established %+v", got)
@@ -248,7 +248,7 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 	t.Run("kind=server rejects when target endpoint lacks the cluster server", func(t *testing.T) {
 		t.Parallel()
 		h := switchHarness(t, switchClients(t), true, nil)
-		h.m.Register(datatype.EndpointNumber(paritySwitchEP), bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(parityNode)), Endpoint: new(datatype.EndpointNumber(paritySwitchEP)), Cluster: new(datatype.ClusterID(clOnOff))})
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), bindingdef.TargetStruct{FabricIndex: 1, Node: new(parityNode), Endpoint: new(datatype.EndpointNumber(paritySwitchEP)), Cluster: new(clOnOff)})
 		h.flush()
 		if got := h.takeEstablished(); len(got) != 0 {
 			t.Fatalf("established %+v", got)
@@ -267,7 +267,7 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 		h.topo.mu.Lock()
 		h.topo.servers[paritySwitchEP] = append(h.topo.servers[paritySwitchEP], clOnOff)
 		h.topo.mu.Unlock()
-		h.m.Register(datatype.EndpointNumber(paritySwitchEP), bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(parityNode)), Endpoint: new(datatype.EndpointNumber(paritySwitchEP)), Cluster: new(datatype.ClusterID(clOnOff))})
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), bindingdef.TargetStruct{FabricIndex: 1, Node: new(parityNode), Endpoint: new(datatype.EndpointNumber(paritySwitchEP)), Cluster: new(clOnOff)})
 		h.flush()
 		got := h.takeEstablished()
 		if len(got) != 1 || got[0].Kind != KindServer || got[0].Endpoint != datatype.EndpointNumber(paritySwitchEP) {
@@ -632,7 +632,7 @@ func TestBindingManagerWithoutObserverParityMatterJS(t *testing.T) {
 		if got, want := h.log.reasons(slog.LevelWarn), []string{"Self-binding to non-existent endpoint"}; !slices.Equal(got, want) {
 			t.Fatalf("warnings %q, want %q", got, want)
 		}
-		h.m.Register(datatype.EndpointNumber(paritySwitchEP), bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(parityNode + 1))})
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), bindingdef.TargetStruct{FabricIndex: 1, Node: new(parityNode + 1)})
 		h.flush()
 		want := []string{"Self-binding to non-existent endpoint", "Client binding entry missing endpoint"}
 		if got := h.log.reasons(slog.LevelWarn); !slices.Equal(got, want) {

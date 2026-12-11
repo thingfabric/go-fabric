@@ -680,7 +680,7 @@ func TestGencomm_SetRegulatoryConfig_ValidIndoor(t *testing.T) {
 	})
 	resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x02,
 		gencommdef.SetRegulatoryConfigRequest{
-			NewRegulatoryConfig: gencommdef.RegulatoryLocationTypeEnum(gencommdef.RegulatoryLocationTypeIndoor),
+			NewRegulatoryConfig: gencommdef.RegulatoryLocationTypeIndoor,
 			CountryCode:         "DE",
 			Breadcrumb:          1,
 		})
@@ -705,7 +705,7 @@ func TestGencomm_SetRegulatoryConfig_EmptyCountryCodeAccepted(t *testing.T) {
 	})
 	resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x02,
 		gencommdef.SetRegulatoryConfigRequest{
-			NewRegulatoryConfig: gencommdef.RegulatoryLocationTypeEnum(gencommdef.RegulatoryLocationTypeIndoor),
+			NewRegulatoryConfig: gencommdef.RegulatoryLocationTypeIndoor,
 			CountryCode:         "",
 		})
 	if err != nil {
@@ -724,7 +724,7 @@ func TestGencomm_SetRegulatoryConfig_ThreeCharCountryCode_ValueOutsideRange(t *t
 	})
 	resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x02,
 		gencommdef.SetRegulatoryConfigRequest{
-			NewRegulatoryConfig: gencommdef.RegulatoryLocationTypeEnum(gencommdef.RegulatoryLocationTypeIndoor),
+			NewRegulatoryConfig: gencommdef.RegulatoryLocationTypeIndoor,
 			CountryCode:         "DEU",
 		})
 	if err != nil {

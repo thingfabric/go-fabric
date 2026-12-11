@@ -138,7 +138,7 @@ func groupSwitch(t *testing.T) (*bqSwitch, *bqHost) {
 // (writeGroupBinding and awaitResolution, :641-671).
 func (b *bqSwitch) bindGroup(t *testing.T, h *bqHost) binding.Resolution {
 	t.Helper()
-	b.writeBinding(t, 0, bindingdef.TargetStruct{Group: new(datatype.GroupID(bqGroup))})
+	b.writeBinding(t, 0, bindingdef.TargetStruct{Group: new(bqGroup)})
 	return b.awaitResolution(t, h)
 }
 
@@ -295,7 +295,7 @@ func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 	// :795-818.
 	t.Run("resolves a group binding written before the sender holds the group's key once it does, and sends", func(t *testing.T) {
 		b, h := groupSwitch(t)
-		b.writeBinding(t, 0, bindingdef.TargetStruct{Group: new(datatype.GroupID(bqGroup))})
+		b.writeBinding(t, 0, bindingdef.TargetStruct{Group: new(bqGroup)})
 		b.waitReason(t, slog.LevelInfo, "Group binding waits for the fabric to hold a key for the group")
 		if got := h.takeEstablished(); len(got) != 0 {
 			t.Fatalf("established %+v before the key", got)
@@ -401,7 +401,7 @@ func boundLight(t *testing.T) *boundLightSite {
 		return !s.isolated || (!d.From.IP.Equal(lightAddr) && !d.To.IP.Equal(lightAddr))
 	})
 	t.Cleanup(func() { b.site.Net().Filter(nil) })
-	b.writeBinding(t, 0, bindingdef.TargetStruct{Node: new(datatype.NodeID(lf.NodeID)), Endpoint: new(datatype.EndpointNumber(s.lightEp))})
+	b.writeBinding(t, 0, bindingdef.TargetStruct{Node: new(lf.NodeID), Endpoint: new(s.lightEp)})
 	b.eventually(t, "the client binding resolved", func() bool { return len(h.takeEstablished()) > 0 })
 	s.res = h.takeEstablished()[0]
 	if s.res.Kind != binding.KindClient || s.res.Interaction == nil {

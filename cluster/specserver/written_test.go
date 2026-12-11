@@ -21,10 +21,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// unmappedForm is a hand-written form whose declaration leaves a field of
-// its definition struct out.
-type unmappedForm struct{ A uint8 }
-
 // TestCheckWrittenHoldsTheValueToTheDefinition: CheckWrite judges a
 // controller's written value by the attribute's definition before any
 // server runs — a bound naming a sibling attribute, an "in" constraint,

@@ -305,10 +305,5 @@ func coreEntries(b interface {
 	Entries() []bindingdef.TargetStruct
 },
 ) []bindingdef.TargetStruct {
-	entries := b.Entries()
-	out := make([]bindingdef.TargetStruct, 0, len(entries))
-	for _, t := range entries {
-		out = append(out, t)
-	}
-	return out
+	return b.Entries()
 }

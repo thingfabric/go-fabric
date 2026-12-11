@@ -300,7 +300,7 @@ func (b *bqSwitch) waitReason(t *testing.T, level slog.Level, reason string) {
 
 // selfBinding is an entry naming our node and endpoint, no cluster.
 func (b *bqSwitch) selfBinding(ep datatype.EndpointNumber) bindingdef.TargetStruct {
-	return bindingdef.TargetStruct{Node: new(datatype.NodeID(b.nodeID)), Endpoint: new(datatype.EndpointNumber(ep))}
+	return bindingdef.TargetStruct{Node: new(b.nodeID), Endpoint: new(ep)}
 }
 
 // TestBindingManagerNodeParityMatterJS ports the cases of the describe

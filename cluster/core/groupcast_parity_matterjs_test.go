@@ -170,7 +170,6 @@ func (f *gcFixture) invoke(ctx context.Context, cmd datatype.CommandID, fields a
 var testKey = make([]byte, 16)
 
 func boolp(v bool) *bool    { return &v }
-func u8p(v uint8) *uint8    { return &v }
 func u16p(v uint16) *uint16 { return &v }
 
 func (f *gcFixture) join(ctx context.Context, t *testing.T, req groupcastdef.JoinGroupRequest) {

@@ -447,7 +447,7 @@ func TestLiveBinding(t *testing.T) {
 		for _, id := range entries {
 			node, ep, cl := id, targets[id].ep, onoffdef.ClusterID
 			list = append(list, bindingdef.TargetStruct{Node: &node, Endpoint: &ep, Cluster: &cl})
-			local = append(local, bindingdef.TargetStruct{Node: new(datatype.NodeID(id)), Endpoint: new(datatype.EndpointNumber(ep)), Cluster: new(datatype.ClusterID(cl))})
+			local = append(local, bindingdef.TargetStruct{Node: new(id), Endpoint: new(ep), Cluster: new(cl)})
 		}
 		st, err := commissioned[bindDUT].Write(ctx, []interaction.WriteRequest{{
 			Path: attrPath(switchEP, bindingdef.ClusterID, bindingdef.AttrBinding), Value: list,
@@ -522,7 +522,7 @@ func TestLiveBinding(t *testing.T) {
 	// the group's sender and, finding none, drops the entry.
 	const group, keySet = datatype.GroupID(0x0101), uint16(0x01A1)
 	if _, err := b.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: dutFabric}), bindingdef.AttrBinding, []bindingdef.TargetStruct{
-		{Node: new(datatype.NodeID(bindTH2)), Endpoint: new(datatype.EndpointNumber(targets[bindTH2].ep)), Cluster: new(datatype.ClusterID(onoffdef.ClusterID))}, {Group: new(datatype.GroupID(group))},
+		{Node: new(bindTH2), Endpoint: new(targets[bindTH2].ep), Cluster: new(onoffdef.ClusterID)}, {Group: new(group)},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -594,12 +594,7 @@ func coreEntries(b interface {
 	Entries() []bindingdef.TargetStruct
 },
 ) []bindingdef.TargetStruct {
-	entries := b.Entries()
-	out := make([]bindingdef.TargetStruct, 0, len(entries))
-	for _, t := range entries {
-		out = append(out, t)
-	}
-	return out
+	return b.Entries()
 }
 
 // entryNode is the node an entry names, 0 for a group entry.
