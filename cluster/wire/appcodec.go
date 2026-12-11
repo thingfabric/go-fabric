@@ -110,8 +110,9 @@ func ResponseCommandOf(ent *im.InvokeResponseEntry) {
 }
 
 // EncodeApplicationValue encodes v when it is a [spec.Encodable], a list of
-// them, a list of strings or a list of scalars, and reports whether it did.
-// A typed nil pointer is encoded as a TLV null.
+// them, a list of strings, of octet strings or of scalars, or an empty
+// []any, and reports whether it did. A typed nil pointer is encoded as a
+// TLV null.
 func EncodeApplicationValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool {
 	if valueenc.IsNilPointer(v) {
 		enc.PutNull(tag)
@@ -120,6 +121,21 @@ func EncodeApplicationValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool {
 	switch x := v.(type) {
 	case []string:
 		spec.PutList(spec.PutString)(enc, tag, x)
+	case [][]byte:
+		// A list of octet strings: OperationalCredentials'
+		// TrustedRootCertificates, list[octstr] in the generated codec.
+		spec.PutList(spec.PutBytes)(enc, tag, x)
+	case []any:
+		// An empty list a server surfaces as []any{} (the fallback value
+		// of an empty list attribute, device/defaults_fallback.go): a
+		// present, empty value, never a null. An item of type any carries
+		// no encoding, so a non-empty one is not encoded and its path
+		// answers FAILURE rather than with a list that misstates it.
+		if len(x) != 0 {
+			return false
+		}
+		enc.StartArray(tag)
+		_ = enc.EndContainer()
 	case spec.Encodable:
 		x.EncodeTLV(enc, tag)
 	default:

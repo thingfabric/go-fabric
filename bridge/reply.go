@@ -14,7 +14,7 @@ import (
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
-	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+	"thingfabric.dev/go-fabric/cluster/wire"
 
 	"thingfabric.dev/go-fabric/datatype"
 
@@ -22,7 +22,6 @@ import (
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	matterlock "thingfabric.dev/go-fabric/cluster/lock"
-	mattermeasure "thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
@@ -730,16 +729,23 @@ func AttributeValueTLV(v any) ([]byte, error) {
 }
 
 // defaultAttributeValueWriter is the wire writer the bridge plugs
-// into [im.ReportData.MarshalTLV]. It type-switches on the
-// cluster-native Go value and emits the matching TLV element. A nil or
-// null value is a TLV null; a value of a type it does not know is
-// [im.ErrUnencodableValue], and the path answers FAILURE.
+// into [im.ReportData.MarshalTLV]. A nil or null value is a TLV null; the
+// report chunker's own resolved elements are written back verbatim; the
+// hand-written encoders of residualValue take the values cluster/wire
+// does not encode, or not with the bytes the bridge writes; every other
+// value goes to cluster/wire's [wire.AttributeValueWriter] — the scalars,
+// every value of a generated definition ([spec.Encodable]) and lists of
+// either — the writer the client stack's Interaction Model server uses
+// too, so both roles write the same bytes for the same value. A value of
+// a type no writer knows is [im.ErrUnencodableValue], and the path
+// answers FAILURE.
 //
-// Coverage matches the cluster-native types every cluster server in
-// cluster/{core,measurement,...} returns from
-// MatterRead. Add a case here when a new cluster server starts
-// returning a richer type (struct, list, …).
-func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error { //nolint:gocognit,gocyclo,funlen // wire/dispatch table over many attribute/opcode cases
+// The case list is measured, not maintained by hand: bridge's
+// TestValueWriterCaseSamples holds every case of residualValue to a value
+// cluster/wire writes otherwise or refuses, and the reference daemon's
+// TestValueWriterCasesOfTheFleet records which case each attribute takes
+// (review finding #26).
+func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 	if v.IsNull || v.Value == nil || valueenc.IsNilPointer(v.Value) {
 		// A nil pointer is a null value too: a server answering a
 		// nullable struct attribute with a nil *T of a generated struct
@@ -748,17 +754,7 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		enc.PutNull(tag)
 		return nil
 	}
-	// Width selection: each Go uint/int type maps to a Matter spec
-	// type with a fixed wire width. matter.js's TlvCodec validates the
-	// width (per the cluster schema's typeLength), and Apple Home's
-	// HAP service mapper rejects an attribute whose declared type is
-	// `uint16`/`uint32` if the encoded TLV uses TypeUnsignedInt1.
-	// Root cause: BasicInformation / BridgedDeviceBasicInformation
-	// HardwareVersion (uint16) and SoftwareVersion (uint32) values of 1
-	// were emitted as 1-byte uints by the magnitude-driven `PutUint(uint64)`
-	// path; Apple
-	// silently rejects the topology and sends RemoveFabric.
-	switch x := idvalue.Plain(v.Value).(type) {
+	switch x := v.Value.(type) {
 	case rawListValue:
 		enc.StartArray(tag)
 		for _, m := range x {
@@ -769,79 +765,33 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		_ = enc.PutRawElement(tag, x)
 	case rawEncodedValue:
 		_ = enc.PutRawElement(tag, x)
-	case bool:
-		enc.PutBool(tag, x)
-	// Integers at the smallest width that holds the value, as matter.js's
-	// TlvUInt/TlvInt encode (packages/types/src/tlv/TlvNumber.ts at
-	// 0ceb202d); a reader accepts any width (Matter Core §A.11.1). The
-	// hand-written encoders above keep their widths where a controller
-	// finding is recorded (by_design.md).
-	case uint8:
-		enc.PutUint(tag, uint64(x))
-	case uint16:
-		enc.PutUint(tag, uint64(x))
-	case uint32:
-		enc.PutUint(tag, uint64(x))
-	case uint64:
-		enc.PutUint(tag, x)
-	case int8:
-		enc.PutInt(tag, int64(x))
-	case int16:
-		enc.PutInt(tag, int64(x))
-	case int32:
-		enc.PutInt(tag, int64(x))
-	case int64:
-		enc.PutInt(tag, x)
-	case float32:
-		enc.PutFloat32(tag, x)
-	case float64:
-		enc.PutFloat64(tag, x)
-	case string:
-		enc.PutUTF8(tag, x)
-	case tlv.BoundedString:
-		// Cluster servers that declare a maximum byte length for a UTF-8
-		// attribute return BoundedString from MatterRead so the encoder
-		// applies the Matter-spec bound at encode time (trim + log on
-		// overflow). See Encoder.PutUTF8Bounded.
-		enc.PutUTF8Bounded(tag, x.Value, x.MaxBytes)
-	case []byte:
-		enc.PutOctets(tag, x)
+	default:
+		if residualValue(enc, tag, v.Value) {
+			return nil
+		}
+		return wire.AttributeValueWriter(enc, tag, v)
+	}
+	return nil
+}
+
+// residualValue writes the values the bridge encodes by hand and reports
+// whether it did: the cluster/core and lock types that carry no encoder of
+// their own (no generated definition behind them, review WC-E3-N10), and
+// the lists and structs whose integers keep a fixed width
+// (notes/parity/by_design.md BD-Matter-FixedWidthStructs). Every other
+// value reports false and goes to cluster/wire.
+func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocognit,gocyclo,funlen // one case per hand-written wire shape
+	switch x := idvalue.Plain(v).(type) {
 	case mattercore.BasicCommissioningInfoStruct:
 		// GeneralCommissioning attribute 0x0001 (Matter §11.10.5.3).
 		// Two uint16 fields under context tags 0 / 1 — encode at the
 		// declared width so the wire shape matches the spec table.
 		// PutUint(auto) would have downsized values < 256 to uint8 and
 		// the IM decoder rejects the type/length mismatch.
+		// Fixed width: notes/parity/by_design.md BD-Matter-FixedWidthStructs.
 		enc.StartStruct(tag)
 		enc.PutUint16(tlv.ContextTag(0), x.FailSafeExpiryLengthSeconds)
 		enc.PutUint16(tlv.ContextTag(1), x.MaxCumulativeFailsafeSeconds)
-		_ = enc.EndContainer()
-	case []acldef.AccessControlEntryStruct:
-		// AccessControl.acl (Matter §9.10.4.4), and AuxiliaryAcl (0x0007),
-		// whose entries carry [5] AuxiliaryType. TLV array of
-		// AccessControlEntryStruct; each entry is a struct with
-		// context-tagged fields:
-		//   [1] privilege  enum8
-		//   [2] auth-mode  enum8
-		//   [3] subjects   nullable list of uint64
-		//   [4] targets    nullable list of struct{ [0] cluster, [1] endpoint, [2] device-type }
-		//   [254] fabric-index uint8
-		// Apple Home's first post-CASE read targets this attribute;
-		// returning `null` (the previous default-writer fall-through)
-		// surfaces as ACCESS_DENIED on every follow-up read and Apple
-		// tears the fabric down via RemoveFabric.
-		// The dispatcher withholds another fabric's fabric-sensitive
-		// fields from a request (im.MaskFabricScoped).
-		enc.StartArray(tag)
-		for _, e := range x {
-			enc.StartStruct(tlv.AnonymousTag())
-			encodeACLEntryFields(enc, e)
-			if e.AuxiliaryType != nil {
-				enc.PutUint(tlv.ContextTag(5), uint64(*e.AuxiliaryType))
-			}
-			enc.PutUint(tlv.ContextTag(254), uint64(e.FabricIndex))
-			_ = enc.EndContainer()
-		}
 		_ = enc.EndContainer()
 	case []mattercore.GroupcastMembershipStruct:
 		// Groupcast.Membership (0x0065:0x0000), MembershipStruct:
@@ -925,49 +875,6 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 			_ = enc.EndContainer()
 		}
 		_ = enc.EndContainer()
-	case [][]byte:
-		// OperationalCredentials.TrustedRootCertificates (Matter
-		// §11.18.5.x): list of octet_string<400>. Also covers any
-		// other list-of-octets attribute.
-		enc.StartArray(tag)
-		for _, b := range x {
-			enc.PutOctets(tlv.AnonymousTag(), b)
-		}
-		_ = enc.EndContainer()
-	case []acldef.AccessControlExtensionStruct:
-		// AccessControl.Extension (Matter §9.10.4.6). fabric-sensitive
-		// list of AccessControlExtensionStruct:
-		//   [1]   Data        octet_string<128>
-		//   [254] FabricIndex fabric_idx (uint8)
-		// Mirrors matter.js access-control.element.ts
-		// AccessControlExtensionStruct (Data id 0x1, FabricIndex id
-		// 0xfe). A Go type switch matches the exact dynamic type, so
-		// this concrete slice never fell into the `[]any` case below —
-		// without this case every read/subscribe of 0x001F:0x0001 fell
-		// through to `default:` and returned TLV null regardless of
-		// what AccessControl.MatterWrite had stored.
-		// The dispatcher scopes the fields (im.MaskFabricScoped).
-		enc.StartArray(tag)
-		for _, e := range x {
-			enc.StartStruct(tlv.AnonymousTag())
-			enc.PutOctets(tlv.ContextTag(1), e.Data)
-			enc.PutUint(tlv.ContextTag(254), uint64(e.FabricIndex))
-			_ = enc.EndContainer()
-		}
-		_ = enc.EndContainer()
-	case []any:
-		// Empty list pass-through for a cluster that surfaces an
-		// empty-list attribute as `[]any{}` (e.g. ScenesManagement,
-		// OTASoftwareUpdateRequestor). Returning `null` here would
-		// parse as "missing", whereas an empty array is a present,
-		// empty value. Arbitrary `any` items are not encoded: a
-		// non-empty one is unencodable, and its path answers FAILURE
-		// rather than an empty list that misstates the value (E6).
-		if len(x) > 0 {
-			return fmt.Errorf("%w: %T of %d", im.ErrUnencodableValue, x, len(x))
-		}
-		enc.StartArray(tag)
-		_ = enc.EndContainer()
 	case []uint32:
 		// list of cluster / attribute / command / event IDs. Covers the
 		// universal global attributes the dispatcher synthesises
@@ -983,6 +890,7 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		// (globals like 0xFFFC FeatureMap) inside the same Array makes
 		// Apple's decoder reject the whole list. Use the explicit-width
 		// helper so every entry rides as uint32.
+		// Fixed width: notes/parity/by_design.md BD-Matter-FixedWidthStructs.
 		enc.StartArray(tag)
 		for _, id := range x {
 			enc.PutUint32(tlv.AnonymousTag(), id)
@@ -993,6 +901,7 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		// (0x001D:0x0003) — the root endpoint enumerates every bridged
 		// endpoint here. Spec type: `TlvEndpointNumber = TlvUInt16`.
 		// Same explicit-width rationale as the []uint32 case above.
+		// Fixed width: notes/parity/by_design.md BD-Matter-FixedWidthStructs.
 		enc.StartArray(tag)
 		for _, id := range x {
 			enc.PutUint16(tlv.AnonymousTag(), id)
@@ -1012,21 +921,6 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 			enc.StartStruct(tlv.AnonymousTag())
 			enc.PutOctets(tlv.ContextTag(0), ni.NetworkID)
 			enc.PutBool(tlv.ContextTag(1), ni.Connected)
-			_ = enc.EndContainer()
-		}
-		_ = enc.EndContainer()
-	case []gkmdef.GroupKeyMapStruct:
-		// GroupKeyManagement.GroupKeyMap (Matter §11.2.10.5.1).
-		// fabric-sensitive list of struct{ GroupId u16, GroupKeySetId
-		// u16, FabricIndex u8 }. Every integer at its smallest width,
-		// as matter.js's TlvUInt16 writes it (pinned by the
-		// group_key_map fixture in testdata/groupcast-wire-fixtures.json).
-		enc.StartArray(tag)
-		for _, m := range x {
-			enc.StartStruct(tlv.AnonymousTag())
-			enc.PutUint(tlv.ContextTag(1), uint64(m.GroupId))
-			enc.PutUint(tlv.ContextTag(2), uint64(m.GroupKeySetId))
-			enc.PutUint(tlv.ContextTag(254), uint64(m.FabricIndex))
 			_ = enc.EndContainer()
 		}
 		_ = enc.EndContainer()
@@ -1082,6 +976,7 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		// (e.g. ContactSensor, Thermostat). DeviceType is spec
 		// `TlvUInt32`, Revision is `TlvUInt16` — explicit widths
 		// required for Apple's strict decoder.
+		// Fixed width: notes/parity/by_design.md BD-Matter-FixedWidthStructs.
 		enc.StartArray(tag)
 		for _, dt := range x {
 			enc.StartStruct(tlv.AnonymousTag())
@@ -1090,13 +985,6 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 			_ = enc.EndContainer()
 		}
 		_ = enc.EndContainer()
-	case []mattermeasure.AccuracyStruct:
-		// ElectricalPowerMeasurement.Accuracy (0x0090:0x0002) and
-		// ElectricalEnergyMeasurement.Accuracy (0x0091:0x0000): a list of
-		// MeasurementAccuracyStruct, encoded by the generated codec
-		// (measurement.AccuracyList). EnergyMeasurementStruct is the
-		// generated struct itself and takes the spec.Encodable case below.
-		mattermeasure.AccuracyList(x).EncodeTLV(enc, tag)
 	case matterlock.LockOperationEvent:
 		// DoorLock §5.2.10.3 LockOperation. Field tags per matter.js
 		// door-lock-cluster.element.ts:181-195:
@@ -1203,31 +1091,12 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		}
 		enc.PutUint(tlv.ContextTag(254), uint64(x.FabricIndex))
 		_ = enc.EndContainer()
+	case []mattercore.SceneInfoStruct:
+		encodeSceneInfoList(enc, tag, x)
 	default:
-		if encodeApplicationValue(enc, tag, v.Value) {
-			return nil
-		}
-		if list, isSceneInfo := v.Value.([]mattercore.SceneInfoStruct); isSceneInfo {
-			encodeSceneInfoList(enc, tag, list)
-			return nil
-		}
-		// Cluster server returned a Go value the writer does not
-		// handle — a struct or a list of a type with no EncodeTLV; a
-		// plain slice of an Encodable type took encodeApplicationValue's
-		// general slice rule above. The value is unencodable: the path
-		// answers FAILURE and the failure is logged where the report is
-		// built (reportEncodeFailureLogger), never a null in the value's
-		// place (E6, by_design.md BD-Matter-UnencodableValueIsAFailure).
-		// Only the Go type is named, never the value: it may be a
-		// credential.
-		// A named scalar without EncodeTLV — a host's enum or bitmap —
-		// is written as the value of its kind (A5).
-		if valueenc.PutScalarKind(enc, tag, v.Value) {
-			return nil
-		}
-		return fmt.Errorf("%w: %T", im.ErrUnencodableValue, v.Value)
+		return false
 	}
-	return nil
+	return true
 }
 
 // defaultCommandFieldsWriter is the wire writer the bridge plugs
@@ -1244,7 +1113,7 @@ func defaultCommandFieldsWriter(enc *tlv.Encoder, tag tlv.Tag, v any) {
 		// back verbatim.
 		_ = enc.PutRawElement(tag, x)
 	default:
-		if encodeApplicationResponse(enc, tag, v) {
+		if wire.EncodeApplicationResponse(enc, tag, v) {
 			return
 		}
 		// Status-only command — emit empty struct as the TLV

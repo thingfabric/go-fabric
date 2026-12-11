@@ -24,6 +24,17 @@
     },
     {
       "case": "default",
+      "type": "[][]uint8",
+      "attributes": 1,
+      "wire": {
+        "equal": 1
+      },
+      "paths": [
+        "0x003E/0x0004"
+      ]
+    },
+    {
+      "case": "default",
       "type": "[]string",
       "attributes": 4,
       "wire": {
@@ -38,13 +49,25 @@
     },
     {
       "case": "default",
-      "type": "[]thingfabric.dev/go-fabric/cluster/core.SceneInfoStruct",
-      "attributes": 1,
+      "type": "[]thingfabric.dev/go-fabric/cluster/spec/accesscontrol.AccessControlEntryStruct",
+      "attributes": 2,
       "wire": {
-        "unencodable": 1
+        "equal": 2
       },
       "paths": [
-        "0x0062/0x0002"
+        "0x001F/0x0000",
+        "0x001F/0x0007"
+      ]
+    },
+    {
+      "case": "default",
+      "type": "[]thingfabric.dev/go-fabric/cluster/spec/accesscontrol.AccessControlExtensionStruct",
+      "attributes": 1,
+      "wire": {
+        "equal": 1
+      },
+      "paths": [
+        "0x001F/0x0001"
       ]
     },
     {
@@ -89,6 +112,17 @@
       },
       "paths": [
         "0x009D/0x0000"
+      ]
+    },
+    {
+      "case": "default",
+      "type": "[]thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement.GroupKeyMapStruct",
+      "attributes": 1,
+      "wire": {
+        "equal": 1
+      },
+      "paths": [
+        "0x003F/0x0000"
       ]
     },
     {
@@ -190,6 +224,65 @@
       "paths": [
         "0x009E/0x0000"
       ]
+    },
+    {
+      "case": "default",
+      "type": "[]uint8",
+      "attributes": 1,
+      "wire": {
+        "equal": 1
+      },
+      "paths": [
+        "0x0031/0x0006"
+      ]
+    },
+    {
+      "case": "default",
+      "type": "bool",
+      "attributes": 19,
+      "wire": {
+        "equal": 19
+      }
+    },
+    {
+      "case": "default",
+      "type": "float32",
+      "attributes": 32,
+      "wire": {
+        "equal": 32
+      }
+    },
+    {
+      "case": "default",
+      "type": "int16",
+      "attributes": 20,
+      "wire": {
+        "equal": 20
+      }
+    },
+    {
+      "case": "default",
+      "type": "int64",
+      "attributes": 11,
+      "wire": {
+        "equal": 11
+      }
+    },
+    {
+      "case": "default",
+      "type": "int8",
+      "attributes": 1,
+      "wire": {
+        "equal": 1
+      }
+    },
+    {
+      "case": "default",
+      "type": "string",
+      "attributes": 10,
+      "wire": {
+        "equal": 10
+      }
     },
     {
       "case": "default",
@@ -740,229 +833,7 @@
       ]
     },
     {
-      "case": "defaultAttributeValueWriter: [][]byte",
-      "type": "[][]uint8",
-      "attributes": 1,
-      "wire": {
-        "unencodable": 1
-      },
-      "paths": [
-        "0x003E/0x0004"
-      ]
-    },
-    {
-      "case": "defaultAttributeValueWriter: []acldef.AccessControlEntryStruct",
-      "type": "[]thingfabric.dev/go-fabric/cluster/spec/accesscontrol.AccessControlEntryStruct",
-      "attributes": 2,
-      "wire": {
-        "equal": 2
-      },
-      "paths": [
-        "0x001F/0x0000",
-        "0x001F/0x0007"
-      ]
-    },
-    {
-      "case": "defaultAttributeValueWriter: []acldef.AccessControlExtensionStruct",
-      "type": "[]thingfabric.dev/go-fabric/cluster/spec/accesscontrol.AccessControlExtensionStruct",
-      "attributes": 1,
-      "wire": {
-        "equal": 1
-      },
-      "paths": [
-        "0x001F/0x0001"
-      ]
-    },
-    {
-      "case": "defaultAttributeValueWriter: []byte",
-      "type": "[]uint8",
-      "attributes": 1,
-      "wire": {
-        "equal": 1
-      },
-      "paths": [
-        "0x0031/0x0006"
-      ]
-    },
-    {
-      "case": "defaultAttributeValueWriter: []descdef.DeviceTypeStruct",
-      "type": "[]thingfabric.dev/go-fabric/cluster/spec/descriptor.DeviceTypeStruct",
-      "attributes": 1,
-      "wire": {
-        "differs": 1
-      },
-      "paths": [
-        "0x001D/0x0000"
-      ]
-    },
-    {
-      "case": "defaultAttributeValueWriter: []gkmdef.GroupKeyMapStruct",
-      "type": "[]thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement.GroupKeyMapStruct",
-      "attributes": 1,
-      "wire": {
-        "equal": 1
-      },
-      "paths": [
-        "0x003F/0x0000"
-      ]
-    },
-    {
-      "case": "defaultAttributeValueWriter: []mattercore.FabricDescriptorStruct",
-      "type": "[]thingfabric.dev/go-fabric/cluster/core.FabricDescriptorStruct",
-      "attributes": 1,
-      "wire": {
-        "unencodable": 1
-      },
-      "paths": [
-        "0x003E/0x0001"
-      ]
-    },
-    {
-      "case": "defaultAttributeValueWriter: []mattercore.GroupInfoMapStruct",
-      "type": "[]thingfabric.dev/go-fabric/cluster/core.GroupInfoMapStruct",
-      "attributes": 1,
-      "wire": {
-        "unencodable": 1
-      },
-      "paths": [
-        "0x003F/0x0001"
-      ]
-    },
-    {
-      "case": "defaultAttributeValueWriter: []mattercore.GroupcastMembershipStruct",
-      "type": "[]thingfabric.dev/go-fabric/cluster/core.GroupcastMembershipStruct",
-      "attributes": 1,
-      "wire": {
-        "unencodable": 1
-      },
-      "paths": [
-        "0x0065/0x0000"
-      ]
-    },
-    {
-      "case": "defaultAttributeValueWriter: []mattercore.NOCStruct",
-      "type": "[]thingfabric.dev/go-fabric/cluster/core.NOCStruct",
-      "attributes": 1,
-      "wire": {
-        "unencodable": 1
-      },
-      "paths": [
-        "0x003E/0x0000"
-      ]
-    },
-    {
-      "case": "defaultAttributeValueWriter: []mattercore.NetworkInfoStruct",
-      "type": "[]thingfabric.dev/go-fabric/cluster/core.NetworkInfoStruct",
-      "attributes": 1,
-      "wire": {
-        "unencodable": 1
-      },
-      "paths": [
-        "0x0031/0x0001"
-      ]
-    },
-    {
-      "case": "defaultAttributeValueWriter: []mattercore.NetworkInterfaceStruct",
-      "type": "[]thingfabric.dev/go-fabric/cluster/core.NetworkInterfaceStruct",
-      "attributes": 1,
-      "wire": {
-        "unencodable": 1
-      },
-      "paths": [
-        "0x0033/0x0000"
-      ]
-    },
-    {
-      "case": "defaultAttributeValueWriter: []uint16",
-      "type": "[]uint16",
-      "attributes": 3,
-      "wire": {
-        "differs": 3
-      },
-      "paths": [
-        "0x001D/0x0003",
-        "0x002E/0x0000",
-        "0x002F/0x001F"
-      ]
-    },
-    {
-      "case": "defaultAttributeValueWriter: []uint32",
-      "type": "[]uint32",
-      "attributes": 285,
-      "wire": {
-        "differs": 168,
-        "equal": 117
-      },
-      "paths": [
-        "*/0xFFF8",
-        "*/0xFFF9",
-        "*/0xFFFB",
-        "0x001D/0x0001",
-        "0x001D/0x0002",
-        "0x0150/0x0002"
-      ]
-    },
-    {
-      "case": "defaultAttributeValueWriter: bool",
-      "type": "bool",
-      "attributes": 19,
-      "wire": {
-        "equal": 19
-      }
-    },
-    {
-      "case": "defaultAttributeValueWriter: float32",
-      "type": "float32",
-      "attributes": 32,
-      "wire": {
-        "equal": 32
-      }
-    },
-    {
-      "case": "defaultAttributeValueWriter: int16",
-      "type": "int16",
-      "attributes": 20,
-      "wire": {
-        "equal": 20
-      }
-    },
-    {
-      "case": "defaultAttributeValueWriter: int64",
-      "type": "int64",
-      "attributes": 11,
-      "wire": {
-        "equal": 11
-      }
-    },
-    {
-      "case": "defaultAttributeValueWriter: int8",
-      "type": "int8",
-      "attributes": 1,
-      "wire": {
-        "equal": 1
-      }
-    },
-    {
-      "case": "defaultAttributeValueWriter: mattercore.BasicCommissioningInfoStruct",
-      "type": "thingfabric.dev/go-fabric/cluster/core.BasicCommissioningInfoStruct",
-      "attributes": 1,
-      "wire": {
-        "unencodable": 1
-      },
-      "paths": [
-        "0x0030/0x0001"
-      ]
-    },
-    {
-      "case": "defaultAttributeValueWriter: string",
-      "type": "string",
-      "attributes": 10,
-      "wire": {
-        "equal": 10
-      }
-    },
-    {
-      "case": "defaultAttributeValueWriter: tlv.BoundedString",
+      "case": "default",
       "type": "thingfabric.dev/go-fabric/tlv.BoundedString",
       "attributes": 7,
       "wire": {
@@ -979,7 +850,7 @@
       ]
     },
     {
-      "case": "defaultAttributeValueWriter: uint16",
+      "case": "default",
       "type": "uint16",
       "attributes": 156,
       "wire": {
@@ -987,7 +858,7 @@
       }
     },
     {
-      "case": "defaultAttributeValueWriter: uint32",
+      "case": "default",
       "type": "uint32",
       "attributes": 122,
       "wire": {
@@ -995,7 +866,7 @@
       }
     },
     {
-      "case": "defaultAttributeValueWriter: uint64",
+      "case": "default",
       "type": "uint64",
       "attributes": 5,
       "wire": {
@@ -1003,27 +874,152 @@
       }
     },
     {
-      "case": "defaultAttributeValueWriter: uint8",
+      "case": "default",
       "type": "uint8",
       "attributes": 165,
       "wire": {
         "equal": 165
       }
+    },
+    {
+      "case": "residualValue: []descdef.DeviceTypeStruct",
+      "type": "[]thingfabric.dev/go-fabric/cluster/spec/descriptor.DeviceTypeStruct",
+      "attributes": 1,
+      "wire": {
+        "differs": 1
+      },
+      "paths": [
+        "0x001D/0x0000"
+      ]
+    },
+    {
+      "case": "residualValue: []mattercore.FabricDescriptorStruct",
+      "type": "[]thingfabric.dev/go-fabric/cluster/core.FabricDescriptorStruct",
+      "attributes": 1,
+      "wire": {
+        "unencodable": 1
+      },
+      "paths": [
+        "0x003E/0x0001"
+      ]
+    },
+    {
+      "case": "residualValue: []mattercore.GroupInfoMapStruct",
+      "type": "[]thingfabric.dev/go-fabric/cluster/core.GroupInfoMapStruct",
+      "attributes": 1,
+      "wire": {
+        "unencodable": 1
+      },
+      "paths": [
+        "0x003F/0x0001"
+      ]
+    },
+    {
+      "case": "residualValue: []mattercore.GroupcastMembershipStruct",
+      "type": "[]thingfabric.dev/go-fabric/cluster/core.GroupcastMembershipStruct",
+      "attributes": 1,
+      "wire": {
+        "unencodable": 1
+      },
+      "paths": [
+        "0x0065/0x0000"
+      ]
+    },
+    {
+      "case": "residualValue: []mattercore.NOCStruct",
+      "type": "[]thingfabric.dev/go-fabric/cluster/core.NOCStruct",
+      "attributes": 1,
+      "wire": {
+        "unencodable": 1
+      },
+      "paths": [
+        "0x003E/0x0000"
+      ]
+    },
+    {
+      "case": "residualValue: []mattercore.NetworkInfoStruct",
+      "type": "[]thingfabric.dev/go-fabric/cluster/core.NetworkInfoStruct",
+      "attributes": 1,
+      "wire": {
+        "unencodable": 1
+      },
+      "paths": [
+        "0x0031/0x0001"
+      ]
+    },
+    {
+      "case": "residualValue: []mattercore.NetworkInterfaceStruct",
+      "type": "[]thingfabric.dev/go-fabric/cluster/core.NetworkInterfaceStruct",
+      "attributes": 1,
+      "wire": {
+        "unencodable": 1
+      },
+      "paths": [
+        "0x0033/0x0000"
+      ]
+    },
+    {
+      "case": "residualValue: []mattercore.SceneInfoStruct",
+      "type": "[]thingfabric.dev/go-fabric/cluster/core.SceneInfoStruct",
+      "attributes": 1,
+      "wire": {
+        "unencodable": 1
+      },
+      "paths": [
+        "0x0062/0x0002"
+      ]
+    },
+    {
+      "case": "residualValue: []uint16",
+      "type": "[]uint16",
+      "attributes": 3,
+      "wire": {
+        "differs": 3
+      },
+      "paths": [
+        "0x001D/0x0003",
+        "0x002E/0x0000",
+        "0x002F/0x001F"
+      ]
+    },
+    {
+      "case": "residualValue: []uint32",
+      "type": "[]uint32",
+      "attributes": 285,
+      "wire": {
+        "differs": 168,
+        "equal": 117
+      },
+      "paths": [
+        "*/0xFFF8",
+        "*/0xFFF9",
+        "*/0xFFFB",
+        "0x001D/0x0001",
+        "0x001D/0x0002",
+        "0x0150/0x0002"
+      ]
+    },
+    {
+      "case": "residualValue: mattercore.BasicCommissioningInfoStruct",
+      "type": "thingfabric.dev/go-fabric/cluster/core.BasicCommissioningInfoStruct",
+      "attributes": 1,
+      "wire": {
+        "unencodable": 1
+      },
+      "paths": [
+        "0x0030/0x0001"
+      ]
     }
   ],
   "unreached": [
     "defaultAttributeValueWriter: rawListValue",
     "defaultAttributeValueWriter: rawListMember",
     "defaultAttributeValueWriter: rawEncodedValue",
-    "defaultAttributeValueWriter: int32",
-    "defaultAttributeValueWriter: float64",
-    "defaultAttributeValueWriter: []any",
-    "defaultAttributeValueWriter: []bindingdef.TargetStruct",
-    "defaultAttributeValueWriter: []mattermeasure.AccuracyStruct",
-    "defaultAttributeValueWriter: matterlock.LockOperationEvent",
-    "defaultAttributeValueWriter: mattercore.AccessControlEntryChangedEvent",
-    "defaultAttributeValueWriter: mattercore.AuxiliaryAccessUpdatedEvent",
-    "defaultAttributeValueWriter: mattercore.GroupcastTestingEvent",
-    "defaultAttributeValueWriter: mattercore.AccessControlExtensionChangedEvent"
+    "residualValue: []bindingdef.TargetStruct",
+    "residualValue: matterlock.LockOperationEvent",
+    "residualValue: mattercore.AccessControlEntryChangedEvent",
+    "residualValue: mattercore.AuxiliaryAccessUpdatedEvent",
+    "residualValue: mattercore.GroupcastTestingEvent",
+    "residualValue: mattercore.AccessControlExtensionChangedEvent"
   ]
 }

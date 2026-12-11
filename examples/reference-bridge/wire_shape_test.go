@@ -23,14 +23,11 @@ import (
 )
 
 // writerEncodes reports whether the bridge's attribute value writer
-// (bridge/reply.go defaultAttributeValueWriter, with encodeApplicationValue
-// in bridge/application_values.go and encodeScenesResponse) encodes a
-// non-null value of v's type as itself. Every other type falls to the
-// writer's default arm and goes on the wire as null (reply.go, "Cluster
-// server returned a Go value the writer does not handle"). The writer is
-// unexported; this list transcribes its type switch, and
-// TestFleetWireShapes's report asks for an exported predicate instead
-// (notes/briefs/reports/O.md).
+// (bridge/reply.go defaultAttributeValueWriter: its hand-written
+// residualValue cases, then cluster/wire.AttributeValueWriter) encodes a
+// non-null value of v's type as itself, through the exported predicate
+// bridge.EncodesAttributeValue. A value of a type no writer knows is
+// unencodable, and its path answers FAILURE.
 func writerEncodes(v any) bool { return matterbridge.EncodesAttributeValue(v) }
 
 // schemaNullable maps cluster id → attribute id → the attribute's

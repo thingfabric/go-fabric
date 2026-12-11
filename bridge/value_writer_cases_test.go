@@ -27,8 +27,11 @@ import (
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	doorlockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	opcreddef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
@@ -163,80 +166,78 @@ func ptr[T any](v T) *T { return &v }
 // with small integers, so that a fixed-width encoding and the smallest
 // width give different bytes.
 func writerCaseSamples() []any {
-	aux := acldef.AccessControlAuxiliaryTypeGroupcast
-	entry := acldef.AccessControlEntryStruct{
-		Privilege: acldef.AccessControlEntryPrivilegeAdminister, AuthMode: acldef.AccessControlEntryAuthModeEnum(2),
-		Subjects: spec.Nullable[[]uint64]{Value: []uint64{0x11, 0x1122334455}},
-		Targets: spec.Nullable[[]acldef.AccessControlTargetStruct]{Value: []acldef.AccessControlTargetStruct{
-			{Cluster: spec.Nullable[datatype.ClusterID]{Value: 6}, Endpoint: spec.Nullable[datatype.EndpointNumber]{Null: true}, DeviceType: spec.Nullable[datatype.DeviceTypeID]{Value: 0x100}},
-		}},
-		AuxiliaryType: &aux, FabricIndex: 1,
-	}
-	ext := acldef.AccessControlExtensionStruct{Data: []byte{0x15, 0x18}, FabricIndex: 1}
+	entry, ext := aclSamples()
 	return []any{
 		reportchunk.List{{0x04, 0x05}},
 		reportchunk.Member{0x04, 0x05},
 		reportchunk.Encoded{0x04, 0x05},
-		true, uint8(1), uint16(1), uint32(1), uint64(1), int8(-1), int16(-1), int32(-1), int64(-1),
-		float32(1.5), float64(1.5), "a",
-		tlv.BoundedString{Value: "abc", MaxBytes: 2},
-		[]byte{1, 2},
 		mattercore.BasicCommissioningInfoStruct{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 200},
-		[]acldef.AccessControlEntryStruct{entry, {Privilege: 1, AuthMode: 2, Subjects: spec.Nullable[[]uint64]{Null: true}, Targets: spec.Nullable[[]acldef.AccessControlTargetStruct]{Null: true}, FabricIndex: 2}},
 		[]mattercore.GroupcastMembershipStruct{{GroupID: 1, Endpoints: []datatype.EndpointNumber{1, 2}, KeySetID: ptr[uint16](3), HasAuxiliaryACL: true, McastAddrPolicy: 1, FabricIndex: 1}},
 		[]mattercore.NetworkInterfaceStruct{{Name: "en0", IsOperational: true, HardwareAddress: []byte{1, 2, 3, 4, 5, 6}, IPv4Addresses: [][]byte{{10, 0, 0, 1}}, IPv6Addresses: [][]byte{make([]byte, 16)}, InterfaceType: gendiagdef.InterfaceTypeWiFi}},
 		[]mattercore.FabricDescriptorStruct{{RootPublicKey: []byte{4, 1}, VendorID: 0xF1, FabricID: 1, NodeID: 2, Label: "x", FabricIndex: 1}},
 		[]mattercore.NOCStruct{{NOC: []byte{1}, ICAC: []byte{2}, FabricIndex: 1}},
-		[][]byte{{1, 2}, {3}},
-		[]acldef.AccessControlExtensionStruct{ext},
-		[]any{},
 		[]uint32{0x28, 0xFFFC},
 		[]uint16{1, 2},
 		[]mattercore.NetworkInfoStruct{{NetworkID: []byte("eth0"), Connected: true}},
-		[]gkmdef.GroupKeyMapStruct{{GroupId: 1, GroupKeySetId: 2, FabricIndex: 1}},
 		[]mattercore.GroupInfoMapStruct{{GroupID: 1, Endpoints: []datatype.EndpointNumber{1}, GroupName: "g", FabricIndex: 1}},
 		[]bindingdef.TargetStruct{{Node: ptr[datatype.NodeID](1), Endpoint: ptr[datatype.EndpointNumber](1), Cluster: ptr[datatype.ClusterID](6), FabricIndex: 1}, {Group: ptr[datatype.GroupID](1), FabricIndex: 1}},
 		[]descdef.DeviceTypeStruct{{DeviceType: 0x0E, Revision: 1}},
-		[]mattermeasure.AccuracyStruct{{MeasurementType: 5, Measured: true, MinMeasuredValue: -1, MaxMeasuredValue: 1, AccuracyRanges: []mattermeasure.AccuracyRangeStruct{{RangeMin: -1, RangeMax: 1, FixedMax: 1}}}},
 		matterlock.LockOperationEvent{LockOperationType: 1, OperationSource: 2, UserIndex: ptr[uint16](1), FabricIndex: ptr[datatype.FabricIndex](1), SourceNode: ptr[datatype.NodeID](1)},
 		mattercore.AccessControlEntryChangedEvent{AdminNodeID: ptr[datatype.NodeID](1), AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &entry, FabricIndex: 1},
 		mattercore.AuxiliaryAccessUpdatedEvent{AdminNodeID: ptr[datatype.NodeID](1), FabricIndex: 1},
 		mattercore.GroupcastTestingEvent{SourceIPAddress: make([]byte, 16), GroupID: ptr[datatype.GroupID](1), AccessAllowed: ptr(true), GroupcastTestResult: 1, FabricIndex: 1},
 		mattercore.AccessControlExtensionChangedEvent{AdminNodeID: ptr[datatype.NodeID](1), AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &ext, FabricIndex: 1},
+		[]mattercore.SceneInfoStruct{{SceneCount: 1, CurrentScene: 1, CurrentGroup: 1, SceneValid: true, RemainingCapacity: 3, FabricIndex: 1}},
 	}
 }
 
-// writerCaseVerdicts is what cluster/wire's AttributeValueWriter does
-// with each case's filled sample, against the bridge's writer: "equal"
-// bytes, "differs", or "unencodable" (wire refuses it). It is the
-// measured state, by the case's spelling in reply.go.
-var writerCaseVerdicts = map[string]string{
-	"rawListValue": "unencodable", "rawListMember": "differs", "rawEncodedValue": "differs",
-	"bool": "equal", "uint8": "equal", "uint16": "equal", "uint32": "equal", "uint64": "equal",
-	"int8": "equal", "int16": "equal", "int32": "equal", "int64": "equal",
-	"float32": "equal", "float64": "equal", "string": "equal", "tlv.BoundedString": "equal", "[]byte": "equal",
-	"mattercore.BasicCommissioningInfoStruct":       "unencodable",
-	"[]acldef.AccessControlEntryStruct":             "equal",
-	"[]mattercore.GroupcastMembershipStruct":        "unencodable",
-	"[]mattercore.NetworkInterfaceStruct":           "unencodable",
-	"[]mattercore.FabricDescriptorStruct":           "unencodable",
-	"[]mattercore.NOCStruct":                        "unencodable",
-	"[][]byte":                                      "unencodable",
-	"[]acldef.AccessControlExtensionStruct":         "equal",
-	"[]any":                                         "unencodable",
-	"[]uint32":                                      "differs",
-	"[]uint16":                                      "differs",
-	"[]mattercore.NetworkInfoStruct":                "unencodable",
-	"[]gkmdef.GroupKeyMapStruct":                    "equal",
-	"[]mattercore.GroupInfoMapStruct":               "unencodable",
-	"[]bindingdef.TargetStruct":                     "differs",
-	"[]descdef.DeviceTypeStruct":                    "differs",
-	"[]mattermeasure.AccuracyStruct":                "equal",
-	"matterlock.LockOperationEvent":                 "unencodable",
-	"mattercore.AccessControlEntryChangedEvent":     "unencodable",
-	"mattercore.AuxiliaryAccessUpdatedEvent":        "unencodable",
-	"mattercore.GroupcastTestingEvent":              "unencodable",
-	"mattercore.AccessControlExtensionChangedEvent": "unencodable",
+// aclSamples are a filled AccessControl entry — its [5] AuxiliaryType set,
+// a null target field among them — and a filled extension.
+func aclSamples() (acldef.AccessControlEntryStruct, acldef.AccessControlExtensionStruct) {
+	aux := acldef.AccessControlAuxiliaryTypeGroupcast
+	return acldef.AccessControlEntryStruct{
+			Privilege: acldef.AccessControlEntryPrivilegeAdminister, AuthMode: acldef.AccessControlEntryAuthModeEnum(2),
+			Subjects: spec.Nullable[[]uint64]{Value: []uint64{0x11, 0x1122334455}},
+			Targets: spec.Nullable[[]acldef.AccessControlTargetStruct]{Value: []acldef.AccessControlTargetStruct{
+				{Cluster: spec.Nullable[datatype.ClusterID]{Value: 6}, Endpoint: spec.Nullable[datatype.EndpointNumber]{Null: true}, DeviceType: spec.Nullable[datatype.DeviceTypeID]{Value: 0x100}},
+			}},
+			AuxiliaryType: &aux, FabricIndex: 1,
+		},
+		acldef.AccessControlExtensionStruct{Data: []byte{0x15, 0x18}, FabricIndex: 1}
+}
+
+// passThroughSamples are values no case of the writer takes, which go to
+// cluster/wire: the former cases the writer handed over (#26) — the
+// scalars, the AccessControl and GroupKeyMap lists, the Accuracy list, the
+// list of octet strings and the empty []any — and a sample of generated
+// values: structs, a spec.List, an event, an enum, a bitmap and lists of
+// them.
+func passThroughSamples() []any {
+	entry, ext := aclSamples()
+	return []any{
+		true, uint8(1), uint16(1), uint32(1), uint64(1), int8(-1), int16(-1), int32(-1), int64(-1),
+		float32(1.5), float64(1.5), "a",
+		tlv.BoundedString{Value: "abc", MaxBytes: 2},
+		[]byte{1, 2},
+		datatype.VendorID(0xF1), datatype.NodeID(1),
+		[]acldef.AccessControlEntryStruct{entry, {Privilege: 1, AuthMode: 2, Subjects: spec.Nullable[[]uint64]{Null: true}, Targets: spec.Nullable[[]acldef.AccessControlTargetStruct]{Null: true}, FabricIndex: 2}},
+		[]acldef.AccessControlExtensionStruct{ext},
+		[]gkmdef.GroupKeyMapStruct{{GroupId: 1, GroupKeySetId: 2, FabricIndex: 1}},
+		[]mattermeasure.AccuracyStruct{{MeasurementType: 5, Measured: true, MinMeasuredValue: -1, MaxMeasuredValue: 1, AccuracyRanges: []mattermeasure.AccuracyRangeStruct{{RangeMin: -1, RangeMax: 1, FixedMax: 1}}}},
+		[][]byte{{1, 2}, {3}},
+		[]any{},
+		[]string{"a", "b"},
+		descdef.Semtag{MfgCode: spec.Nullable[datatype.VendorID]{Null: true}, NamespaceId: 7, Tag: 1},
+		[]descdef.Semtag{{MfgCode: spec.Nullable[datatype.VendorID]{Value: 0xF1}, NamespaceId: 7, Tag: 2}},
+		spec.List[gkmdef.GroupKeyMapStruct]{{GroupId: 1, GroupKeySetId: 1, FabricIndex: 1}},
+		spec.List[bindingdef.TargetStruct]{{Group: ptr[datatype.GroupID](1), FabricIndex: 1}},
+		opcreddef.FabricDescriptorStruct{RootPublicKey: []byte{4}, VendorId: 0xF1, FabricId: 1, NodeId: 1, Label: "x", FabricIndex: 1},
+		gendiagdef.NetworkInterface{Name: "en0", IsOperational: true, OffPremiseServicesReachableIPv4: spec.Nullable[bool]{Null: true}, OffPremiseServicesReachableIPv6: spec.Nullable[bool]{Null: true}, HardwareAddress: make([]byte, 6), Type: gendiagdef.InterfaceTypeWiFi},
+		doorlockdef.LockOperationEvent{LockOperationType: 1, OperationSource: 2, UserIndex: spec.Nullable[uint16]{Value: 1}, FabricIndex: spec.Nullable[datatype.FabricIndex]{Null: true}, SourceNode: spec.Nullable[datatype.NodeID]{Value: 1}},
+		acldef.AccessControlEntryChangedEvent{ChangeType: acldef.ChangeTypeAdded, FabricIndex: 1},
+		onoffdef.StartUpOnOffEnum(2), onoffdef.Feature(1),
+		[]onoffdef.StartUpOnOffEnum{0, 2},
+	}
 }
 
 // wireVerdict encodes v with the bridge's writer and with cluster/wire's
@@ -259,48 +260,56 @@ func wireVerdict(t *testing.T, v any) (verdict string, bridgeOut, wireOut []byte
 	return "equal", bridgeOut, wireOut
 }
 
-// TestValueWriterCaseSamples is review finding #26's byte comparison with
-// filled values: one sample per case of the bridge's attribute value
-// writer — the case list parsed from reply.go, so a case without a sample
-// or a sample without a case fails — encoded by the bridge's writer and
-// by cluster/wire.AttributeValueWriter, against the verdict recorded for
-// the case. TestValueWriterCasesOfTheFleet (examples/reference-bridge)
-// measures which case the reference daemon's attributes take; an empty
-// list there shows no byte difference, a filled sample here does.
+// TestValueWriterCaseSamples is review finding #26's guard on the
+// writer's hand-written cases, with filled values: one sample per case of
+// the bridge's attribute value writer — the case list parsed from
+// reply.go, so a case without a sample or a sample without a case fails.
+// A case of residualValue must encode its sample otherwise than
+// cluster/wire.AttributeValueWriter, or be refused there: a case that
+// writes cluster/wire's bytes is redundant and goes, so the list only
+// shrinks. Every pass-through sample, which no case takes, encodes with
+// the same bytes in both writers. The report chunker's own cases are the
+// bridge's and compared with nothing. TestValueWriterCasesOfTheFleet
+// (examples/reference-bridge) measures which case the reference daemon's
+// attributes take.
 func TestValueWriterCaseSamples(t *testing.T) {
 	cases := readWriterCases(t)
 	samples := map[string]any{}
 	for _, v := range writerCaseSamples() {
 		samples[canonOf(reflect.TypeOf(idvalue.Plain(v)))] = v
 	}
-	seen, spelled := map[string]bool{}, map[string]bool{}
+	seen := map[string]bool{}
 	var got []string
 	for _, c := range cases {
-		seen[c.canon], spelled[c.expr] = true, true
+		seen[c.canon] = true
 		v, ok := samples[c.canon]
 		if !ok {
 			t.Errorf("case %s (%s): no sample in writerCaseSamples", c.expr, c.fn)
 			continue
 		}
-		verdict, b, w := wireVerdict(t, v)
-		want, recorded := writerCaseVerdicts[c.expr]
-		if !recorded {
-			t.Errorf("case %s: no verdict in writerCaseVerdicts (measured %q)", c.expr, verdict)
-		} else if verdict != want {
-			t.Errorf("case %s: cluster/wire %s, recorded %s\n bridge % X\n   wire % X", c.expr, verdict, want, b, w)
+		if c.fn != "residualValue" {
+			continue
 		}
-		got = append(got, fmt.Sprintf("%s=%s", c.expr, verdict))
+		verdict, b, w := wireVerdict(t, v)
+		if verdict == "equal" {
+			t.Errorf("case %s: cluster/wire writes the same bytes (% X); the case is redundant, delete it", c.expr, b)
+		}
+		got = append(got, fmt.Sprintf("%s=%s (bridge % X, wire % X)", c.expr, verdict, b, w))
 	}
 	for k := range samples {
 		if !seen[k] {
 			t.Errorf("sample %s: no case of that type in reply.go", k)
 		}
 	}
-	for expr := range writerCaseVerdicts {
-		if !spelled[expr] {
-			t.Errorf("writerCaseVerdicts names %s, which is no case of reply.go", expr)
+	for _, v := range passThroughSamples() {
+		if seen[canonOf(reflect.TypeOf(idvalue.Plain(v)))] {
+			t.Errorf("pass-through sample %T: a case of reply.go takes it", v)
+			continue
+		}
+		if verdict, b, w := wireVerdict(t, v); verdict != "equal" {
+			t.Errorf("pass-through sample %T: cluster/wire %s\n bridge % X\n   wire % X", v, verdict, b, w)
 		}
 	}
 	sort.Strings(got)
-	t.Logf("verdicts:\n%s", strings.Join(got, "\n"))
+	t.Logf("residual cases:\n%s", strings.Join(got, "\n"))
 }

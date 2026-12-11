@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11558,
+  "entry_points": 11559,
   "initializers": 399,
   "entry_packages": [
     ".",
@@ -9594,7 +9594,7 @@
       "identifier": "TestValueWriterCaseSamples",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/value_writer_cases_test.go",
-      "line": 270
+      "line": 275
     },
     {
       "package": "bridge",
@@ -32169,7 +32169,7 @@
       "identifier": "TestFleetWireShapes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/wire_shape_test.go",
-      "line": 78
+      "line": 75
     },
     {
       "package": "examples/reference-bridge",
