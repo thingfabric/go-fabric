@@ -1289,7 +1289,7 @@
   },
   {
     "file": "cluster/core/groupcast_parity_matterjs_test.go",
-    "line": 271,
+    "line": 270,
     "citation": "GroupcastServer.ts:206-209",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "identifier": "groupProperties",
