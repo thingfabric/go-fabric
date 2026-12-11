@@ -331,7 +331,7 @@
   },
   {
     "file": "bridge/subscribe.go",
-    "line": 72,
+    "line": 70,
     "citation": "MRP.ts:100-108",
     "resolved": "packages/protocol/src/protocol/MRP.ts",
     "at": "db021da0",
@@ -341,7 +341,7 @@
   },
   {
     "file": "bridge/subscribe.go",
-    "line": 2372,
+    "line": 2370,
     "citation": "packages/node/src/behavior/state/managed/Datasource.ts:776-796",
     "resolved": "packages/node/src/behavior/state/managed/Datasource.ts",
     "identifier": "onChange",
@@ -1732,7 +1732,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1254,
+    "line": 1257,
     "citation": "ThermostatServer.ts:1104",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "b25ed960",
@@ -1742,7 +1742,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1538,
+    "line": 1541,
     "citation": "thermostat-cluster.element.ts:510-514",
     "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
     "identifier": "SetpointRaiseLowerModeEnum",
@@ -1751,7 +1751,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1684,
+    "line": 1687,
     "citation": "ThermostatServer.ts:219-220",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "db021da0",
