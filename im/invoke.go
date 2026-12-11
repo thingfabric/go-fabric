@@ -821,7 +821,7 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 			// alike.
 			continue
 		}
-		if status := g.concrete(inv, at); !status.IsSuccess() {
+		if status := g.concrete(at); !status.IsSuccess() {
 			ir.Responses = append(ir.Responses, pathStatusEntry(inv, at, status))
 			continue
 		}
@@ -886,7 +886,7 @@ func DispatchEndpoints(ctx context.Context, d Dispatcher, subject contract.Subje
 			}
 			continue
 		}
-		if at, ok := inv.Path.(ConcreteCommandPath); ok && g.concrete(inv, at).IsSuccess() {
+		if at, ok := inv.Path.(ConcreteCommandPath); ok && g.concrete(at).IsSuccess() {
 			out[at.Endpoint] = true
 		}
 	}
@@ -949,7 +949,7 @@ func (g *invokeGate) invokePrivilege(p ConcreteCommandPath) datatype.Privilege {
 
 // concrete returns Success when the command of a concrete path may be
 // dispatched, otherwise the status its path answers.
-func (g *invokeGate) concrete(inv CommandInvocation, at ConcreteCommandPath) StatusCode {
+func (g *invokeGate) concrete(at ConcreteCommandPath) StatusCode {
 	// ACL gate. PASE skips ACL: commissioning invokes arrive before
 	// the fabric's ACL entry exists (fabricIndex==0) and continue
 	// over the same PASE channel after AddNOC adopted it onto the
