@@ -288,11 +288,15 @@ func TestTimeSyncFabricRemoved(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTrustedTimeSource, tsdef.SetTrustedTimeSourceRequest{TrustedTimeSource: spec.ValueOf(tsdef.FabricScopedTrustedTimeSourceStruct{NodeId: 5, Endpoint: 0})}); err != nil {
 		t.Fatal(err)
 	}
-	srv.FabricRemoved(context.Background(), 1)
+	if err := srv.MatterDropFabric(context.Background(), 1); err != nil {
+		t.Fatalf("MatterDropFabric: %v", err)
+	}
 	if _, ok := srv.TrustedTimeSource(); !ok {
 		t.Fatal("another fabric's removal cleared the source")
 	}
-	srv.FabricRemoved(context.Background(), 3)
+	if err := srv.MatterDropFabric(context.Background(), 3); err != nil {
+		t.Fatalf("MatterDropFabric: %v", err)
+	}
 	if _, ok := srv.TrustedTimeSource(); ok {
 		t.Fatal("the source's fabric was removed and it stayed")
 	}

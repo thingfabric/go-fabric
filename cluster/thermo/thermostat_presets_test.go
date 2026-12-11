@@ -264,7 +264,9 @@ func TestAtomicRequestRefusals(t *testing.T) {
 	if _, err := atomic(peer, beginWrite, presets, timeoutMs(5000)); err != nil {
 		t.Fatal(err)
 	}
-	srv.MatterFabricRemoved(1)
+	if err := srv.MatterDropFabric(context.Background(), 1); err != nil {
+		t.Fatalf("MatterDropFabric: %v", err)
+	}
 	if r, err := atomic(other, beginWrite, presets, timeoutMs(5000)); err != nil || r.StatusCode != tdef.StatusSuccess {
 		t.Errorf("BeginWrite after the holder's fabric left %+v, %v, want SUCCESS", r, err)
 	}

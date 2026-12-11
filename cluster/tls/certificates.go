@@ -811,18 +811,6 @@ func (c *CertificateManagement) removeClient(ctx context.Context, fields any) (a
 	return nil, nil
 }
 
-// MatterFabricRemoved drops the removed fabric's certificates and their
-// keys. Mirrors chip OnFabricRemoved (:571-575) and
-// CertificateTableImpl::RemoveFabric (CertificateTableImpl.cpp:572-599).
-func (c *CertificateManagement) MatterFabricRemoved(fabricIndex datatype.FabricIndex) {
-	c.FabricRemoved(context.Background(), fabricIndex)
-}
-
-// FabricRemoved is [CertificateManagement.MatterFabricRemoved] on ctx.
-func (c *CertificateManagement) FabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
-	_ = c.MatterDropFabric(ctx, fabricIndex)
-}
-
 // MatterHeldFabrics implements [contract.FabricScopedState]: the fabrics
 // of the root and client certificates.
 func (c *CertificateManagement) MatterHeldFabrics() []datatype.FabricIndex {
@@ -846,9 +834,11 @@ func appendFabric(fabrics []datatype.FabricIndex, f datatype.FabricIndex) []data
 	return append(fabrics, f)
 }
 
-// MatterDropFabric implements [contract.FabricScopedState]: the fabric's
-// certificates and their keys leave ([CertificateManagement.MatterFabricRemoved]);
-// the error is the store's.
+// MatterDropFabric implements [contract.FabricScopedState], the one way
+// a removed fabric leaves the server: the fabric's certificates and their
+// keys leave; the error is the store's. Mirrors chip OnFabricRemoved
+// (:571-575) and CertificateTableImpl::RemoveFabric
+// (CertificateTableImpl.cpp:572-599).
 func (c *CertificateManagement) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	var dropped []uint16
 	var err error

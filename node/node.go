@@ -938,7 +938,6 @@ func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricInd
 	if log := n.br.EventLog(); log != nil {
 		log.DropFabric(fabricIndex)
 	}
-	n.fabricRemovedParticipants(ctx, fabricIndex)
 	// The last fabric's removal resets the terms-and-conditions acceptance
 	// (GeneralCommissioningCluster.cpp:357-374 at 6170af84).
 	if srv := n.root.GeneralCommissioning; srv != nil {

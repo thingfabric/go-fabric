@@ -757,20 +757,13 @@ func (s *ThermostatServer) pendingAtomicValue(ctx context.Context, attrID dataty
 	return st.staged(attrID)
 }
 
-// MatterFabricRemoved closes the atomic writes of fabricIndex's peers —
-// matter.js AtomicWriteHandler observes FabricManager.events.deleting
-// (AtomicWriteHandler.ts:75, :378-388). The node reaches it through
-// [ThermostatServer.MatterDropFabric], the [contract.FabricScopedState]
-// port it calls on every server when a fabric is removed.
-func (s *ThermostatServer) MatterFabricRemoved(fabricIndex datatype.FabricIndex) {
-	s.atomic.closeFabric(fabricIndex, s.logger())
-}
-
-// MatterDropFabric implements [contract.FabricScopedState]: the atomic
-// writes of fabricIndex's peers close ([ThermostatServer.MatterFabricRemoved]).
+// MatterDropFabric implements [contract.FabricScopedState], the port the
+// node calls on every server when a fabric is removed: the atomic writes
+// of fabricIndex's peers close — matter.js AtomicWriteHandler observes
+// FabricManager.events.deleting (AtomicWriteHandler.ts:75, :378-388).
 // They live in memory only, so it never fails.
 func (s *ThermostatServer) MatterDropFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
-	s.MatterFabricRemoved(fabricIndex)
+	s.atomic.closeFabric(fabricIndex, s.logger())
 	return nil
 }
 

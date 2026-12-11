@@ -5230,10 +5230,9 @@ by peer, endpoint and cluster (`:393-420`), and closes them when the
 peer's fabric is deleted (`FabricManager.events.deleting`, `:75`,
 `:378-388`). The Go port is per server: `cluster/thermo/atomic.go`
 (`atomicWrites`) holds the states of its own endpoint and cluster, and
-the bridge tells every cluster server of a device endpoint about a
-removed fabric through the unexported `fabricRemovalObserver`
-(`MatterFabricRemoved`), as it tells the endpoints to forget their
-scenes. The Thermostat is the one user of atomic writes in both stacks,
+the node tells every cluster server about a removed fabric through the
+`contract.FabricScopedState` port (`MatterDropFabric`, review finding
+#93). The Thermostat is the one user of atomic writes in both stacks,
 so the keying is the same; a handler per node would need a registry in
 `contract/`, which names host types only. The timeout is a timer and a
 deadline (`atomicWriteState.live`): a request right after the timeout

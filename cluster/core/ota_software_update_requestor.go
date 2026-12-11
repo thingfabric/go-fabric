@@ -890,7 +890,7 @@ func (r *OTASoftwareUpdateRequestor) markActiveOtaProviderNoUpdate(ctx context.C
 	r.persist(ctx)
 }
 
-// FabricRemoved drops the removed fabric's DefaultOTAProviders entries, as
+// MatterDropFabric drops the removed fabric's DefaultOTAProviders entries, as
 // the removal of a fabric drops every fabric-scoped entry it owned. The
 // store's rows go with the fabric's own row. Its active providers, the
 // provider an announcement of it selected and its announcements deferred
@@ -900,13 +900,14 @@ func (r *OTASoftwareUpdateRequestor) markActiveOtaProviderNoUpdate(ctx context.C
 // no fabric-removal handling, OtaSoftwareUpdateRequestorServer.ts:109-116
 // at db91886c). An update in progress keeps its provider location: the
 // apply it names is already under way.
-func (r *OTASoftwareUpdateRequestor) FabricRemoved(fabricIndex datatype.FabricIndex) {
-	_ = r.fabricRemoved(context.Background(), fabricIndex)
-}
-
-// fabricRemoved is FabricRemoved with ctx for the store; the error is a
-// refused save of the state without the fabric, which stays owed.
-func (r *OTASoftwareUpdateRequestor) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) error {
+//
+// It implements [contract.FabricScopedState], the one way a removed fabric
+// leaves the server. The error is a refused save of the state without the
+// fabric's active providers, which stays owed:
+// [OTASoftwareUpdateRequestor.MatterHeldFabrics] lists the fabric until a
+// save lands, and the next drop of it saves again even though memory no
+// longer changes (review II, R4-store-4102).
+func (r *OTASoftwareUpdateRequestor) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	r.mu.Lock()
 	kept := r.defaults[:0:0]
 	for _, d := range r.defaults {
@@ -938,16 +939,6 @@ func (r *OTASoftwareUpdateRequestor) fabricRemoved(ctx context.Context, fabricIn
 		return fmt.Errorf("core: OTA requestor: store the state without fabric %d: %w", fabricIndex, err)
 	}
 	return nil
-}
-
-// MatterDropFabric implements [contract.FabricScopedState]:
-// [OTASoftwareUpdateRequestor.FabricRemoved]. A drop whose save of the
-// state without the fabric's active providers the store refuses answers
-// that error and stays owed: [OTASoftwareUpdateRequestor.MatterHeldFabrics]
-// lists the fabric until a save lands, and the next drop of it saves
-// again even though memory no longer changes (review II, R4-store-4102).
-func (r *OTASoftwareUpdateRequestor) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
-	return r.fabricRemoved(ctx, fabricIndex)
 }
 
 // MatterHeldFabrics implements [contract.FabricScopedState]: the fabrics

@@ -918,13 +918,8 @@ func (d *Datastore) SetStatus(ctx context.Context, state dsdef.DatastoreStateEnu
 	})
 }
 
-// OnFabricRemoved is [Datastore.MatterDropFabric] without its error. The
-// node reaches the datastore through [contract.FabricScopedState] alone.
-func (d *Datastore) OnFabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
-	_ = d.MatterDropFabric(ctx, fabricIndex)
-}
-
-// MatterDropFabric implements [contract.FabricScopedState]: the anchor
+// MatterDropFabric implements [contract.FabricScopedState], the one way
+// a removed fabric leaves the datastore: the anchor
 // fabric's removal wipes the datastore and the anchor; any other fabric's
 // leaves it. A refresh or a push in flight then calls no port and commits
 // nothing more. A second call, from the administrator's forward or the
