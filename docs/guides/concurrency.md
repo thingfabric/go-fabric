@@ -54,7 +54,7 @@ no host holds counted work in hand and no goroutine of the process is
 working — the
 [Testing in process](testing-in-process.md) guide.
 
-*Source: `transport/udp/listener.go` (`Listener.Serve`), `bridge/bridge.go` (`Bridge.Start`, `startAckPump`), `bridge/ackpump.go` (`ackPumpInterval`, `runAckPump`), `im/subscription/manager.go` (`DefaultTickInterval`, `Manager.Start`), `im/subscription/engine.go` (`Manager.tick`), `secure/operational/manager.go` (`SessionIdleTimeout`, `Manager.StartReaper`), `node/security.go` (`security.start`), `bridge/pase_provider.go` and `bridge/case_provider.go` (`StartReaper`), `node/node.go` (`operationalTimeInterval`, `ErrStopped`), `node/node.go` (`Node.observedFabricRemoved`), `node/reannounce.go`, `mdns/announce.go`, `bridge/reannounce.go` (`triggerSessionReannounce`), `bridge/bdx_responder.go` (`goResponder`), `binding/manager.go` (`Manager.startWorker`), `node/client.go` (`newClientStack`), `node/node.go` (the `Node` struct), `clock/clock.go`, `node/config.go` (`Config.Clock`), `endpoint/assembler.go` (`Config.Clock`), `node/root.go` (`buildAggregatorClusters`), `device/device.go` (`deviceClock`), `fabrictest/site.go` (`Run`).*
+*Source: `transport/udp/listener.go` (`Listener.Serve`), `bridge/bridge_lifecycle.go` (`Bridge.Start`, `startAckPump`), `bridge/ackpump.go` (`ackPumpInterval`, `runAckPump`), `im/subscription/manager.go` (`DefaultTickInterval`, `Manager.Start`), `im/subscription/engine.go` (`Manager.tick`), `secure/operational/manager.go` (`SessionIdleTimeout`, `Manager.StartReaper`), `node/security.go` (`security.start`), `bridge/pase_provider.go` and `bridge/case_provider.go` (`StartReaper`), `node/node.go` (`operationalTimeInterval`, `ErrStopped`), `node/node.go` (`Node.observedFabricRemoved`), `node/reannounce.go`, `mdns/announce.go`, `bridge/reannounce.go` (`triggerSessionReannounce`), `bridge/bdx_responder.go` (`goResponder`), `binding/manager.go` (`Manager.startWorker`), `node/client.go` (`newClientStack`), `node/node.go` (the `Node` struct), `clock/clock.go`, `node/config.go` (`Config.Clock`), `endpoint/assembler.go` (`Config.Clock`), `node/root.go` (`buildAggregatorClusters`), `device/device.go` (`deviceClock`), `fabrictest/site.go` (`Run`).*
 
 ## Dispatch and ordering
 
@@ -176,7 +176,7 @@ and `Forget` from one goroutine, or serialise them yourself.
 The `Snapshotter` of a host with its own topology is called at `Start` and
 on every `Reassemble`, and its result is never cached.
 
-*Source: `node/aggregator.go` (`Aggregator.Add`, `Remove`), `node/reserve.go` (`Aggregator.Forget`), `bridge/bridge.go` (`Snapshotter`, `Bridge.Reassemble`).*
+*Source: `node/aggregator.go` (`Aggregator.Add`, `Remove`), `node/reserve.go` (`Aggregator.Forget`), `bridge/bridge.go` (`Snapshotter`), `bridge/bridge_lifecycle.go` (`Bridge.Reassemble`).*
 
 ## Contexts and shutdown
 

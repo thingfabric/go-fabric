@@ -407,7 +407,7 @@
       "package": "bridge",
       "identifier": "Bridge.ControllerRTT",
       "file": "bridge/bridge.go",
-      "line": 3491,
+      "line": 1279,
       "kind": "method"
     },
     {

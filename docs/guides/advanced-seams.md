@@ -118,7 +118,7 @@ itself instead of `node.New` takes over the whole order: `Bridge.Start`
 refuses to run until every required port is attached (the error names
 each missing one, and wraps `bridge.ErrPortMissing`).
 
-*Source: `node/node.go` (`Node.Bridge`), `node/security.go` (`wireSecurity`: the close observers' order), `bridge/bridge.go` (`AttachACLLister`: fixed from `Start` on, `ErrRequiredPortFixed`; `Start`, `missingRequiredPorts`; `Reassemble`, `SetOnReassembled`, `Topology`, `EventLog`, `ControllerRTT`), `bridge/securechannel.go` (`AttachCaseHandlerProvider`), `bridge/session_close.go` (`AttachSessionRegistry`), `endpoint/types.go` (`SetReachable`, `Device`).*
+*Source: `node/node.go` (`Node.Bridge`), `node/security.go` (`wireSecurity`: the close observers' order), `bridge/bridge_attach.go` (`AttachACLLister`: fixed from `Start` on, `ErrRequiredPortFixed`; `SetOnReassembled`), `bridge/bridge_lifecycle.go` (`Start`, `missingRequiredPorts`; `Reassemble`), `bridge/bridge.go` (`Topology`, `EventLog`, `ControllerRTT`), `bridge/securechannel.go` (`AttachCaseHandlerProvider`), `bridge/session_close.go` (`AttachSessionRegistry`), `endpoint/types.go` (`SetReachable`, `Device`).*
 
 ## `endpoint`
 
