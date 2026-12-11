@@ -469,7 +469,10 @@ for any SQLite handle a host holds. What the copy is:
   holds when every connection of the pool has a busy timeout and the pool
   has a connection for a writer beside the snapshot's: a `StoreDB` handle
   the host limited to one open connection (`SetMaxOpenConns(1)`) makes a
-  writer wait for the pool until its context ends.
+  writer wait for the pool until its context ends. In the rollback-journal
+  mode a writer's wait is bounded by the busy timeout: snapshots taken back
+  to back without a gap can keep a writer past it on a loaded machine
+  (measured under `make race`); a backup takes one snapshot.
 - **Compacted.** The copy is the database rebuilt without its free pages:
   it holds no bytes of rows deleted before it.
 - **Sealed stays sealed.** A store under `Sealer` is copied as it is; the

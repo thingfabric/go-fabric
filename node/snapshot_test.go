@@ -69,17 +69,25 @@ func TestSnapshotStoreUnderWriteLoad(t *testing.T) {
 		mu.Unlock()
 	}
 	stop := make(chan struct{})
+	progress := make(chan struct{}, 1)
 	dir := t.TempDir()
 	wg.Add(2)
 	go func() { // the snapshots
 		defer wg.Done()
-		// Back to back until the load ends, so the snapshots cover the
-		// commissioning's steps and the label writes (no wall-clock wait).
+		// Until the load ends, so the snapshots cover the commissioning's
+		// steps and the label writes; each after 25 subscriptions saved
+		// since the last (no wall-clock wait). Snapshots back to back hold
+		// the rollback-journal file's lock almost without a gap: on a
+		// loaded machine a writer then waits past its busy timeout (store's
+		// TestSnapshotWritersDoNotFail), and a device write that waits a
+		// wall-clock second lets the site's fake clock move on under the
+		// commissioning (measured under make race: the commissioner
+		// retried and found its own fabric).
 		for i := 0; ; i++ {
 			select {
 			case <-stop:
 				return
-			default:
+			case <-progress:
 			}
 			path := filepath.Join(dir, fmt.Sprintf("snap-%d.db", i))
 			if err := live.SnapshotStore(ctx, path); err != nil {
@@ -102,6 +110,13 @@ func TestSnapshotStoreUnderWriteLoad(t *testing.T) {
 			if err := live.Store().SaveServerSubscription(ctx, id%8+1, 1, 112233, []byte{byte(id)}); err != nil {
 				fail(fmt.Errorf("SaveServerSubscription: %w", err))
 				return
+			}
+			if id%25 != 0 {
+				continue
+			}
+			select {
+			case progress <- struct{}{}:
+			default:
 			}
 		}
 	}()

@@ -44,7 +44,11 @@ const tmpInfix = ".tmp-"
 // its ctx ends): under the write-ahead log the writer commits while the
 // snapshot reads, and in a rollback-journal mode its commit waits for the
 // read to end under the busy timeout — the snapshot of a store of a
-// node's size ends well inside it (TestSnapshotWritersDoNotFail). VACUUM
+// node's size ends well inside it (TestSnapshotWritersDoNotFail). The
+// writer's wait is bounded by that timeout, so in a rollback-journal
+// mode snapshots taken back to back without a gap can keep a writer past
+// it on a loaded machine (measured: SQLITE_BUSY under make race); a
+// backup takes one. VACUUM
 // INTO writes the database rebuilt, without its free pages, so the copy
 // holds no bytes of rows deleted before it — those of a factory reset's
 // erase or of a sealing's clear values among them ([Store.Erase],

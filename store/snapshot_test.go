@@ -131,6 +131,13 @@ func TestSnapshotWritersDoNotFail(t *testing.T) {
 				mu.Unlock()
 			}
 			stop := make(chan struct{})
+			// progress paces the snapshots: the next one waits for a
+			// fabric committed after the last. Snapshots back to back
+			// hold a rollback-journal database's lock without a gap and
+			// can keep a writer waiting past its busy timeout on a loaded
+			// machine (measured under make race), which is not the case
+			// the claim covers: a backup takes one snapshot.
+			progress := make(chan struct{}, 1)
 			wg.Add(2)
 			go func() {
 				defer wg.Done()
@@ -139,6 +146,10 @@ func TestSnapshotWritersDoNotFail(t *testing.T) {
 					if _, err := s.AddFabric(ctx, newFabricRecord(0, seed)); err != nil {
 						fail(fmt.Errorf("AddFabric %d: %w", seed, err))
 						return
+					}
+					select {
+					case progress <- struct{}{}:
+					default:
 					}
 				}
 			}()
@@ -169,7 +180,7 @@ func TestSnapshotWritersDoNotFail(t *testing.T) {
 				select {
 				case <-stop:
 					done = true
-				default:
+				case <-progress:
 				}
 				if done {
 					break
