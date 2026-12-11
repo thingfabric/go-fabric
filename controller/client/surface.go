@@ -83,9 +83,9 @@ type (
 	EventStatus = interaction.EventStatus
 
 	// WriteRequest is one attribute write: Path, Value (a spec.Encodable:
-	// a generated struct or request, a spec.List, or a scalar spec.Value
-	// such as spec.Uint8(20) and spec.Null[uint16]()) and DataVersion (nil
-	// for an unconditional write).
+	// a generated struct or request, a spec.List, a scalar spec.Value
+	// such as spec.Uint8(20), or the null spec.NullOf[uint16]()) and
+	// DataVersion (nil for an unconditional write).
 	WriteRequest = interaction.WriteRequest
 	// WriteOptions are a write's options: Timed (a TimedRequest first,
 	// for an attribute that needs one), TimedTimeout, SuppressResponse,

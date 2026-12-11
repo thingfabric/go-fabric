@@ -636,8 +636,9 @@ doc comment names the fields a host sets.
   as filters, so the peer sends only clusters that changed.
 - **Write.** `Node.Write` takes `client.WriteRequest`s, each a path and a
   value. The value is a generated struct or request, a `spec.List`, or a
-  scalar `spec.Value`: `spec.Int16(2250)`, `spec.Uint8(20)`,
-  `spec.Uint(onoffdef.StartUpOnOffToggle)`, `spec.Null[uint16]()`.
+  scalar `spec.Value` (`spec.Int16(2250)`, `spec.Uint8(20)`,
+  `spec.Uint(onoffdef.StartUpOnOffToggle)`), or the null of a nullable
+  attribute, `spec.NullOf[uint16]()`.
   `DataVersion` makes a write conditional. The write goes to the peer
   only, and the image follows when the peer reports the new value. A write
   that does not fit one message goes in chunks, each answered by its own

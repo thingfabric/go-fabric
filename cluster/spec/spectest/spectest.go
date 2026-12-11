@@ -312,7 +312,7 @@ func RoundTripAttribute(tb testing.TB, def *spec.Cluster, attrID datatype.Attrib
 	if a.Quality.Nullable && a.Decode != nil {
 		// The null of a nullable attribute decodes to nil, not to a
 		// half-filled generated value.
-		if got, err := a.Decode(Decode(tb, Encode(tb, spec.Null[bool]()))); got != nil || err != nil {
+		if got, err := a.Decode(Decode(tb, Encode(tb, spec.NullOf[bool]()))); got != nil || err != nil {
 			tb.Errorf("%s: null decodes to %v, %v; want nil", def.Name+"."+a.Name, got, err)
 		}
 	}

@@ -205,6 +205,7 @@ func TestWriteSuppressed(t *testing.T) {
 // (Write.ts:64-69, :105-107, :114-121).
 func TestWriteMalformed(t *testing.T) {
 	t.Parallel()
+	var zeroValue spec.Value[uint16]
 	s := newScripted(t)
 	c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 	v := datatype.DataVersion(1)
@@ -214,6 +215,8 @@ func TestWriteMalformed(t *testing.T) {
 		"wildcard with version": {{Path: im.ConcreteAttributePath{Cluster: 6, Attribute: 0, HasCluster: true, HasAttribute: true}, Value: value, DataVersion: &v}},
 		"no attribute":          {{Path: im.ConcreteAttributePath{Endpoint: 1, Cluster: 6, HasEndpoint: true, HasCluster: true}, Value: value}},
 		"no value":              {{Path: attrPath(1, 6, 0)}},
+		// The zero spec.Value is no value (#89): nil, never a null.
+		"zero spec.Value": {{Path: attrPath(1, 6, 0), Value: zeroValue}},
 	} {
 		if _, err := c.Write(context.Background(), writes, interaction.WriteOptions{}); !errors.Is(err, interaction.ErrMalformedRequest) {
 			t.Errorf("%s: %v", name, err)

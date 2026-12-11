@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/valueenc"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -323,12 +324,36 @@ func DecodeOptional[T any](d Decoder[T]) Decoder[*T] {
 }
 
 // Nullable is a value that may be null: Null true is the null, Null false
-// the Value. The zero value is not null — it is the zero T (a
-// Nullable[uint16]{} encodes 0, not null); [NullOf] is the null and
-// [ValueOf] a value.
+// the Value. It is the one nullable form of the module — a field of a
+// generated struct, a nullable attribute of a generated Patch, the null a
+// controller writes. The zero value is not null — it is the zero T (a
+// Nullable[uint16]{} encodes 0, not null), as the zero of a field that is
+// not nullable; [NullOf] is the null and [ValueOf] a value.
 type Nullable[T any] struct {
 	Value T
 	Null  bool
+}
+
+// EncodeTLV implements [Encodable], so a controller writes a null as
+// spec.NullOf[uint16](): TLV null for the null; a value as its own
+// EncodeTLV when it has one (a generated struct, a [Value]), an octet
+// string as one, and a scalar — bool, an integer, an enum or bitmap of a
+// generated package, a float, a string — as the value of its kind at the
+// smallest width that holds it, as [Value] writes it. A value of another
+// kind (a list, a map) writes nothing: write a list as its [List].
+func (n Nullable[T]) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
+	if n.Null {
+		enc.PutNull(tag)
+		return
+	}
+	switch v := any(n.Value).(type) {
+	case Encodable:
+		v.EncodeTLV(enc, tag)
+	case []byte:
+		enc.PutOctets(tag, v)
+	default:
+		valueenc.PutScalarKind(enc, tag, v)
+	}
 }
 
 // nullable is a [Nullable] of any T, for the struct and list checks.
