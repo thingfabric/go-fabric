@@ -190,10 +190,22 @@ func checkEffective(tb testing.TB, what string, eff *paritytest.Effective, c spe
 	}
 	var want spec.Access
 	if eff.Access != nil {
-		want = spec.Access{
-			RW: rws[eff.Access.RW], Read: privileges[eff.Access.ReadPriv], Write: privileges[eff.Access.WritePriv],
-			Fabric: fabrics[eff.Access.Fabric], Timed: eff.Access.Timed,
+		// A letter the tables do not know is the check's failure, not a
+		// zero value that would match an unstated access.
+		letter := func(kind, l string, known bool) {
+			if l != "" && !known {
+				tb.Errorf("%s: snapshot access %s %q is none this check knows", what, kind, l)
+			}
 		}
+		rw, ok := rws[eff.Access.RW]
+		letter("rw", eff.Access.RW, ok)
+		read, ok := privileges[eff.Access.ReadPriv]
+		letter("read privilege", eff.Access.ReadPriv, ok)
+		write, ok := privileges[eff.Access.WritePriv]
+		letter("write privilege", eff.Access.WritePriv, ok)
+		fabric, ok := fabrics[eff.Access.Fabric]
+		letter("fabric", eff.Access.Fabric, ok)
+		want = spec.Access{RW: rw, Read: read, Write: write, Fabric: fabric, Timed: eff.Access.Timed}
 	}
 	if a != want {
 		tb.Errorf("%s: access %+v, snapshot %+v", what, a, want)

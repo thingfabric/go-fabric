@@ -62,6 +62,60 @@ func TestDerivedDatatypeAliasesTheBaseWhenUnchanged(t *testing.T) {
 	}
 }
 
+// TestSameAsBaseFollowsEveryReference: the comparison reaches a
+// redeclared enum through a list entry and through a nested struct, ends
+// on a self-referencing struct and on a diamond (two fields naming one
+// type), and passes over a null field.
+func TestSameAsBaseFollowsEveryReference(t *testing.T) {
+	t.Parallel()
+	const (
+		e    = `{"name":"E","type":"enum8","metatype":"enum","primitive":"uint8","fields":[{"id":0,"name":"A"}]}`
+		eMod = `{"name":"E","type":"enum8","metatype":"enum","primitive":"uint8","fields":[{"id":0,"name":"A"},{"id":64,"name":"B"}]}`
+		ref  = `{"id":%d,"name":"%s","type":"%s","metatype":"%s","scope":"cluster"}`
+	)
+	field := func(id int, name, typ, meta string) string { return fmt.Sprintf(ref, id, name, typ, meta) }
+	list := `{"name":"L","type":"struct","metatype":"object","fields":[{"id":0,"name":"Items","type":"list","metatype":"array","entry":{"type":"E","metatype":"enum","primitive":"uint8","scope":"cluster"}}]}`
+	s1 := `{"name":"S","type":"struct","metatype":"object","fields":[` + field(0, "Id", "E", "enum") + `]}`
+	nested := `{"name":"N","type":"struct","metatype":"object","fields":[` + field(0, "Inner", "S", "object") + `]}`
+	self := `{"name":"R","type":"struct","metatype":"object","fields":[{"id":0,"name":"Next","type":"list","metatype":"array","entry":{"type":"R","metatype":"object","scope":"cluster"}}]}`
+	diamond := `{"name":"D","type":"struct","metatype":"object","fields":[` + field(0, "A", "S", "object") + `,` + field(1, "B", "N", "object") + `]}`
+	withNull := `{"name":"Z","type":"struct","metatype":"object","fields":[null,` + field(1, "Id", "E", "enum") + `]}`
+	all := []string{list, s1, nested, self, diamond, withNull}
+	build := func(baseE, ownE string) *generator {
+		types := func(enum string) string { return enum + "," + strings.Join(all, ",") }
+		snap, err := parseSnapshot([]byte(`{"matter":{"revision":"1.6.1","sourceCommit":"0123456789"},"clusters":[` +
+			`{"id":96,"name":"OperationalState","attributes":[],"commands":[],"events":[],"datatypes":[` + types(baseE) + `]},` +
+			`{"id":97,"name":"D","base":"OperationalState","attributes":[],"commands":[],"events":[],"datatypes":[` + types(ownE) + `]}]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		g := &generator{snap: snap}
+		g.c, g.base = snap.cluster("D"), snap.cluster("OperationalState")
+		return g
+	}
+	same := build(e, e)
+	for _, name := range []string{"E", "L", "S", "N", "R", "D", "Z"} {
+		if !same.sameAsBase(name, map[string]bool{}) {
+			t.Errorf("unchanged %s is not the base's", name)
+		}
+	}
+	redeclared := build(e, eMod)
+	for _, name := range []string{"E", "L", "S", "N", "D", "Z"} {
+		if redeclared.sameAsBase(name, map[string]bool{}) {
+			t.Errorf("%s, which reaches the redeclared E, is the base's", name)
+		}
+	}
+	if !redeclared.sameAsBase("R", map[string]bool{}) {
+		t.Error("R names nothing redeclared, yet is not the base's")
+	}
+	if (&generator{snap: same.snap, c: same.c}).sameAsBase("E", map[string]bool{}) {
+		t.Error("a cluster without a base shares a type")
+	}
+	if same.sameAsBase("Missing", map[string]bool{}) {
+		t.Error("a datatype the snapshot lacks is the base's")
+	}
+}
+
 // TestDerivedPackageNamesTheBaseType: the derived package declares
 // nothing of a datatype its base declares unchanged — no type, no
 // constants, no descriptor — and names the base package's wherever it

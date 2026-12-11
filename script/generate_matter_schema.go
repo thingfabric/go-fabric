@@ -361,8 +361,12 @@ type snapshot struct {
 func main() {
 	// -root runs the generator over another tree holding parity/schema.json
 	// and schema/ (schema/generator_test.go: a synthetic snapshot); the
-	// default is this module.
-	rootFlag := flag.String("root", "", "the tree to read parity/schema.json from and write schema/ into (default: this module)")
+	// default is this module. The schema constants the snapshot values are
+	// stated as (schema/devicetype_requirements.go) and the identifiers a
+	// condition constant must not take are always read from this module,
+	// never from -root: they are the generator's vocabulary, not the
+	// tree's input.
+	rootFlag := flag.String("root", "", "the tree to read parity/schema.json from and write schema/ into (default: this module); the schema constants are read from this module either way")
 	flag.Parse()
 	modRoot, err := moduleRoot()
 	if err != nil {

@@ -150,7 +150,7 @@ func newLockFixture(t *testing.T, cfg lock.Config) *lockFixture {
 	site := fabrictest.NewSite(t, fabrictest.Options{Logger: slog.New(slog.DiscardHandler)})
 	hw := &testHardware{}
 	cfg.Clock = site.Clock()
-	if cfg.Hardware == nil {
+	if cfg.Hardware == nil && cfg.Source == nil {
 		cfg.Hardware = hw
 	}
 	srv, err := lock.New(context.Background(), cfg)
