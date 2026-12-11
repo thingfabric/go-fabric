@@ -99,9 +99,8 @@ func (e *Encoder) PutNull(tag Tag) {
 // db91886c), and chip's TLVReader accepts any width of the right sign
 // (src/lib/core/TLVReader.cpp:240-255). A fixed width is a deliberate,
 // documented divergence for a controller that rejected a narrower one
-// (notes/parity/by_design.md L5-Apple-Width,
-// BD-Matter-FixedWidthStructs); every other value goes through the
-// smallest-fit [Encoder.PutUint] / [Encoder.PutInt].
+// (notes/parity/by_design.md L5-Apple-Width); every other value goes
+// through the smallest-fit [Encoder.PutUint] / [Encoder.PutInt].
 func (e *Encoder) PutUint16(tag Tag, v uint16) {
 	e.writeControlAndTag(TypeUnsignedInt2, tag)
 	e.buf = binary.LittleEndian.AppendUint16(e.buf, v)

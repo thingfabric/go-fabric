@@ -12,7 +12,6 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
-	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/cluster/wire"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -775,22 +774,19 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 
 // residualValue writes the values the bridge encodes by hand and reports
 // whether it did: the cluster/core and lock types that carry no encoder of
-// their own (no generated definition behind them, review WC-E3-N10), and
-// the lists and structs whose integers keep a fixed width
-// (notes/parity/by_design.md BD-Matter-FixedWidthStructs). Every other
-// value reports false and goes to cluster/wire.
+// their own (no generated definition behind them, review WC-E3-N10). Every
+// integer is written at the smallest width that holds it, as cluster/wire's
+// generated codecs write it. Every other value reports false and goes to
+// cluster/wire.
 func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocognit,gocyclo,funlen // one case per hand-written wire shape
 	switch x := idvalue.Plain(v).(type) {
 	case mattercore.BasicCommissioningInfoStruct:
 		// GeneralCommissioning attribute 0x0001 (Matter §11.10.5.3).
-		// Two uint16 fields under context tags 0 / 1 — encode at the
-		// declared width so the wire shape matches the spec table.
-		// PutUint(auto) would have downsized values < 256 to uint8 and
-		// the IM decoder rejects the type/length mismatch.
-		// Fixed width: notes/parity/by_design.md BD-Matter-FixedWidthStructs.
+		// Two uint16 fields under context tags 0 / 1, each at the
+		// smallest width that holds it, as every integer of the writer.
 		enc.StartStruct(tag)
-		enc.PutUint16(tlv.ContextTag(0), x.FailSafeExpiryLengthSeconds)
-		enc.PutUint16(tlv.ContextTag(1), x.MaxCumulativeFailsafeSeconds)
+		enc.PutUint(tlv.ContextTag(0), uint64(x.FailSafeExpiryLengthSeconds))
+		enc.PutUint(tlv.ContextTag(1), uint64(x.MaxCumulativeFailsafeSeconds))
 		_ = enc.EndContainer()
 	case []mattercore.GroupcastMembershipStruct:
 		// Groupcast.Membership (0x0065:0x0000), MembershipStruct:
@@ -874,38 +870,6 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 			_ = enc.EndContainer()
 		}
 		_ = enc.EndContainer()
-	case []uint32:
-		// list of cluster / attribute / command / event IDs. Covers the
-		// universal global attributes the dispatcher synthesises
-		// (Matter §7.13.2) — `AttributeList` (0xFFFB),
-		// `AcceptedCommandList` (0xFFF9), `GeneratedCommandList`
-		// (0xFFF8), `EventList` (0xFFFA) — plus Descriptor.ServerList
-		// (0x001D:0x0001) and Descriptor.ClientList (0x001D:0x0002).
-		//
-		// Spec types: AttributeId / ClusterId / EventId / CommandId are
-		// all `TlvUInt32`. Apple Home's MTRDevice IM-decoder is strict
-		// on element width — mixing TypeUnsignedInt1 (cluster IDs ≤
-		// 0xFF like 0x28 BasicInformation) with TypeUnsignedInt2
-		// (globals like 0xFFFC FeatureMap) inside the same Array makes
-		// Apple's decoder reject the whole list. Use the explicit-width
-		// helper so every entry rides as uint32.
-		// Fixed width: notes/parity/by_design.md BD-Matter-FixedWidthStructs.
-		enc.StartArray(tag)
-		for _, id := range x {
-			enc.PutUint32(tlv.AnonymousTag(), id)
-		}
-		_ = enc.EndContainer()
-	case []uint16:
-		// list of endpoint IDs. Used by Descriptor.PartsList
-		// (0x001D:0x0003) — the root endpoint enumerates every bridged
-		// endpoint here. Spec type: `TlvEndpointNumber = TlvUInt16`.
-		// Same explicit-width rationale as the []uint32 case above.
-		// Fixed width: notes/parity/by_design.md BD-Matter-FixedWidthStructs.
-		enc.StartArray(tag)
-		for _, id := range x {
-			enc.PutUint16(tlv.AnonymousTag(), id)
-		}
-		_ = enc.EndContainer()
 	case []mattercore.NetworkInfoStruct:
 		// NetworkCommissioning.Networks (Matter §11.9.6.2). list of
 		// struct{ NetworkID octet_string<32>, Connected bool }.
@@ -940,24 +904,6 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 			_ = enc.EndContainer()
 			enc.PutUTF8(tlv.ContextTag(3), m.GroupName)
 			enc.PutUint(tlv.ContextTag(254), uint64(m.FabricIndex))
-			_ = enc.EndContainer()
-		}
-		_ = enc.EndContainer()
-	case []descdef.DeviceTypeStruct:
-		// Descriptor.DeviceTypeList (Matter §9.5.5.1). list of struct{
-		//   [0] DeviceType uint32 (vendor + device-type ID),
-		//   [1] Revision   uint16
-		// }. Mandatory on every endpoint; Apple Home's HAP-mapper
-		// keys on this list to pick the HomeKit service template
-		// (e.g. ContactSensor, Thermostat). DeviceType is spec
-		// `TlvUInt32`, Revision is `TlvUInt16` — explicit widths
-		// required for Apple's strict decoder.
-		// Fixed width: notes/parity/by_design.md BD-Matter-FixedWidthStructs.
-		enc.StartArray(tag)
-		for _, dt := range x {
-			enc.StartStruct(tlv.AnonymousTag())
-			enc.PutUint32(tlv.ContextTag(0), uint32(dt.DeviceType))
-			enc.PutUint16(tlv.ContextTag(1), dt.Revision)
 			_ = enc.EndContainer()
 		}
 		_ = enc.EndContainer()

@@ -83,6 +83,17 @@
     },
     {
       "case": "default",
+      "type": "[]thingfabric.dev/go-fabric/cluster/spec/descriptor.DeviceTypeStruct",
+      "attributes": 1,
+      "wire": {
+        "equal": 1
+      },
+      "paths": [
+        "0x001D/0x0000"
+      ]
+    },
+    {
+      "case": "default",
       "type": "[]thingfabric.dev/go-fabric/cluster/spec/descriptor.Semtag",
       "attributes": 1,
       "wire": {
@@ -223,6 +234,35 @@
       },
       "paths": [
         "0x009E/0x0000"
+      ]
+    },
+    {
+      "case": "default",
+      "type": "[]uint16",
+      "attributes": 3,
+      "wire": {
+        "equal": 3
+      },
+      "paths": [
+        "0x001D/0x0003",
+        "0x002E/0x0000",
+        "0x002F/0x001F"
+      ]
+    },
+    {
+      "case": "default",
+      "type": "[]uint32",
+      "attributes": 285,
+      "wire": {
+        "equal": 285
+      },
+      "paths": [
+        "*/0xFFF8",
+        "*/0xFFF9",
+        "*/0xFFFB",
+        "0x001D/0x0001",
+        "0x001D/0x0002",
+        "0x0150/0x0002"
       ]
     },
     {
@@ -882,17 +922,6 @@
       }
     },
     {
-      "case": "residualValue: []descdef.DeviceTypeStruct",
-      "type": "[]thingfabric.dev/go-fabric/cluster/spec/descriptor.DeviceTypeStruct",
-      "attributes": 1,
-      "wire": {
-        "differs": 1
-      },
-      "paths": [
-        "0x001D/0x0000"
-      ]
-    },
-    {
       "case": "residualValue: []mattercore.FabricDescriptorStruct",
       "type": "[]thingfabric.dev/go-fabric/cluster/core.FabricDescriptorStruct",
       "attributes": 1,
@@ -967,36 +996,6 @@
       },
       "paths": [
         "0x0062/0x0002"
-      ]
-    },
-    {
-      "case": "residualValue: []uint16",
-      "type": "[]uint16",
-      "attributes": 3,
-      "wire": {
-        "differs": 3
-      },
-      "paths": [
-        "0x001D/0x0003",
-        "0x002E/0x0000",
-        "0x002F/0x001F"
-      ]
-    },
-    {
-      "case": "residualValue: []uint32",
-      "type": "[]uint32",
-      "attributes": 285,
-      "wire": {
-        "differs": 168,
-        "equal": 117
-      },
-      "paths": [
-        "*/0xFFF8",
-        "*/0xFFF9",
-        "*/0xFFFB",
-        "0x001D/0x0001",
-        "0x001D/0x0002",
-        "0x0150/0x0002"
       ]
     },
     {

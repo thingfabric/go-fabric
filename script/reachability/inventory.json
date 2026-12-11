@@ -7529,7 +7529,7 @@
       "identifier": "TestResidualIntegersAtTheSmallestWidth",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/value_writer_cases_test.go",
-      "line": 323
+      "line": 324
     },
     {
       "package": "bridge",
@@ -9601,7 +9601,7 @@
       "identifier": "TestValueWriterCaseSamples",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/value_writer_cases_test.go",
-      "line": 275
+      "line": 276
     },
     {
       "package": "bridge",

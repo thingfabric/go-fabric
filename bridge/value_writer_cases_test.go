@@ -176,11 +176,8 @@ func writerCaseSamples() []any {
 		[]mattercore.NetworkInterfaceStruct{{Name: "en0", IsOperational: true, HardwareAddress: []byte{1, 2, 3, 4, 5, 6}, IPv4Addresses: [][]byte{{10, 0, 0, 1}}, IPv6Addresses: [][]byte{make([]byte, 16)}, InterfaceType: gendiagdef.InterfaceTypeWiFi}},
 		[]mattercore.FabricDescriptorStruct{{RootPublicKey: []byte{4, 1}, VendorID: 0xF1, FabricID: 1, NodeID: 2, Label: "x", FabricIndex: 1}},
 		[]mattercore.NOCStruct{{NOC: []byte{1}, ICAC: []byte{2}, FabricIndex: 1}},
-		[]uint32{0x28, 0xFFFC},
-		[]uint16{1, 2},
 		[]mattercore.NetworkInfoStruct{{NetworkID: []byte("eth0"), Connected: true}},
 		[]mattercore.GroupInfoMapStruct{{GroupID: 1, Endpoints: []datatype.EndpointNumber{1}, GroupName: "g", FabricIndex: 1}},
-		[]descdef.DeviceTypeStruct{{DeviceType: 0x0E, Revision: 1}},
 		matterlock.LockOperationEvent{LockOperationType: 1, OperationSource: 2, UserIndex: ptr[uint16](1), FabricIndex: ptr[datatype.FabricIndex](1), SourceNode: ptr[datatype.NodeID](1)},
 		mattercore.AccessControlEntryChangedEvent{AdminNodeID: ptr[datatype.NodeID](1), AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &entry, FabricIndex: 1},
 		mattercore.AuxiliaryAccessUpdatedEvent{AdminNodeID: ptr[datatype.NodeID](1), FabricIndex: 1},
@@ -208,7 +205,8 @@ func aclSamples() (acldef.AccessControlEntryStruct, acldef.AccessControlExtensio
 // passThroughSamples are values no case of the writer takes, which go to
 // cluster/wire: the former cases the writer handed over (#26) — the
 // scalars, the AccessControl and GroupKeyMap lists, the Accuracy list, the
-// list of octet strings, the empty []any and the Binding list — and a sample of generated
+// list of octet strings, the empty []any, the Binding list, the lists of
+// IDs and endpoint numbers and the DeviceTypeList — and a sample of generated
 // values: structs, a spec.List, an event, an enum, a bitmap and lists of
 // them.
 func passThroughSamples() []any {
@@ -237,6 +235,9 @@ func passThroughSamples() []any {
 		acldef.AccessControlEntryChangedEvent{ChangeType: acldef.ChangeTypeAdded, FabricIndex: 1},
 		onoffdef.StartUpOnOffEnum(2), onoffdef.Feature(1),
 		[]onoffdef.StartUpOnOffEnum{0, 2},
+		[]uint32{0x28, 0xFFFC},
+		[]uint16{1, 2},
+		[]descdef.DeviceTypeStruct{{DeviceType: 0x0E, Revision: 1}},
 	}
 }
 
