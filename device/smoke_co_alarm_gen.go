@@ -79,20 +79,20 @@ func NewSmokeCoAlarm(ctx context.Context, opts Options, decls ...Declaration) (*
 
 // SmokeCoAlarm is the device's typed SmokeCoAlarm server; the type mandates it.
 func (d *SmokeCoAlarm) SmokeCoAlarm() *smokecoalarmdef.Server {
-	return smokecoalarmdef.WrapOn(d.Server(0x005C), d.queue)
+	return accessor[smokecoalarmdef.Server](d.Device)
 }
 
 // RelativeHumidityMeasurement is the device's typed RelativeHumidityMeasurement server, nil until a declaration mounts it.
 func (d *SmokeCoAlarm) RelativeHumidityMeasurement() *relativehumiditymeasurementdef.Server {
-	return relativehumiditymeasurementdef.WrapOn(d.Server(0x0405), d.queue)
+	return accessor[relativehumiditymeasurementdef.Server](d.Device)
 }
 
 // TemperatureMeasurement is the device's typed TemperatureMeasurement server, nil until a declaration mounts it.
 func (d *SmokeCoAlarm) TemperatureMeasurement() *temperaturemeasurementdef.Server {
-	return temperaturemeasurementdef.WrapOn(d.Server(0x0402), d.queue)
+	return accessor[temperaturemeasurementdef.Server](d.Device)
 }
 
 // CarbonMonoxideConcentrationMeasurement is the device's typed CarbonMonoxideConcentrationMeasurement server, nil until a declaration mounts it.
 func (d *SmokeCoAlarm) CarbonMonoxideConcentrationMeasurement() *carbonmonoxideconcentrationmeasurementdef.Server {
-	return carbonmonoxideconcentrationmeasurementdef.WrapOn(d.Server(0x040C), d.queue)
+	return accessor[carbonmonoxideconcentrationmeasurementdef.Server](d.Device)
 }

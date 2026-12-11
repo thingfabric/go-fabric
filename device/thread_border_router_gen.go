@@ -64,15 +64,15 @@ func NewThreadBorderRouter(ctx context.Context, opts Options, decls ...Declarati
 
 // ThreadNetworkDiagnostics is the device's typed ThreadNetworkDiagnostics server; the type mandates it.
 func (d *ThreadBorderRouter) ThreadNetworkDiagnostics() *threadnetworkdiagnosticsdef.Server {
-	return threadnetworkdiagnosticsdef.WrapOn(d.Server(0x0035), d.queue)
+	return accessor[threadnetworkdiagnosticsdef.Server](d.Device)
 }
 
 // ThreadBorderRouterManagement is the device's typed ThreadBorderRouterManagement server; the type mandates it.
 func (d *ThreadBorderRouter) ThreadBorderRouterManagement() *threadborderroutermanagementdef.Server {
-	return threadborderroutermanagementdef.WrapOn(d.Server(0x0452), d.queue)
+	return accessor[threadborderroutermanagementdef.Server](d.Device)
 }
 
 // ThreadNetworkDirectory is the device's typed ThreadNetworkDirectory server, nil until a declaration mounts it.
 func (d *ThreadBorderRouter) ThreadNetworkDirectory() *threadnetworkdirectorydef.Server {
-	return threadnetworkdirectorydef.WrapOn(d.Server(0x0453), d.queue)
+	return accessor[threadnetworkdirectorydef.Server](d.Device)
 }

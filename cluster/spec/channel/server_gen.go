@@ -8,11 +8,13 @@ package channel
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // State is the typed state of the Channel cluster: one field per attribute
@@ -59,12 +61,12 @@ func (st State) Clone() State {
 
 // Patch is a change to the Channel state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	ChannelList    *[]ChannelInfoStruct   // attribute 0x0000
-	Lineup         *LineupInfoStruct      // attribute 0x0001
-	CurrentChannel *ChannelInfoStruct     // attribute 0x0002
-	Null           []datatype.AttributeID // attribute ids set to null
+	ChannelList    *[]ChannelInfoStruct              // attribute 0x0000
+	Lineup         *spec.Nullable[LineupInfoStruct]  // attribute 0x0001
+	CurrentChannel *spec.Nullable[ChannelInfoStruct] // attribute 0x0002
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -95,20 +97,25 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.ChannelList != nil {
 		v[AttrChannelList] = spec.List[ChannelInfoStruct](*p.ChannelList)
 	}
 	if p.Lineup != nil {
-		v[AttrLineup] = *p.Lineup
+		if p.Lineup.Null {
+			v[AttrLineup] = nil
+		} else {
+			v[AttrLineup] = p.Lineup.Value
+		}
 	}
 	if p.CurrentChannel != nil {
-		v[AttrCurrentChannel] = *p.CurrentChannel
-	}
-	for _, id := range p.Null {
-		v[id] = nil
+		if p.CurrentChannel.Null {
+			v[AttrCurrentChannel] = nil
+		} else {
+			v[AttrCurrentChannel] = p.CurrentChannel.Value
+		}
 	}
 	return v
 }
@@ -118,23 +125,13 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 // state, typed change reports, a write veto, typed command handlers and
 // typed events. It adds no behavior: each method reaches the server's
 // own. It is not a contract.ClusterServer: mount the underlying server,
-// not this one.
+// not this one. A device hands it out — the typed accessor of the
+// cluster on its device type, device.ServerOf on any device — bound to
+// the server the device mounts for the cluster.
 type Server struct{ specserver.Wrapper }
 
-// Wrap returns srv as the typed server; nil for nil. A typed server is
-// no contract.ClusterServer, so it is never wrapped twice. Its
-// asynchronous callbacks need a queue: WrapOn.
-func Wrap(srv contract.ClusterServer) *Server { return WrapOn(srv, nil) }
-
-// WrapOn is Wrap with the queue the typed server's asynchronous
-// callbacks (OnChangedAsync) run on — a device's, which its typed
-// accessors pass; nil for a nil srv.
-func WrapOn(srv contract.ClusterServer, q specserver.Queue) *Server {
-	if srv == nil {
-		return nil
-	}
-	return &Server{specserver.NewWrapperOn(srv, q)}
-}
+// ClusterID implements specserver.Typed: the cluster the typed server types.
+func (*Server) ClusterID() datatype.ClusterID { return ClusterID }
 
 // Set applies p through the server's SetAttributes: every value is
 // checked, and all of them are stored or none; specserver.ErrNotSettable for
@@ -164,10 +161,10 @@ func (s *Server) MarkChanged(attrIDs ...datatype.AttributeID) error {
 
 // OnChangedAsync is OnChanged with fn queued: the state and the change
 // are taken when the server reports it, and fn runs later on the
-// device's goroutine, one call after the other. A server wrapped
-// outside a device (Wrap) has no queue and delivers nothing, as a
-// device not added delivers nothing. It returns the unsubscribe
-// function.
+// device's goroutine, one call after the other. A typed server outside
+// a device's accessors — a declaration's hook — has no queue and
+// delivers nothing, as a device not added delivers nothing. It returns
+// the unsubscribe function.
 func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {
 	return specserver.OnChangedAsync(s.Wrapper, fn)
 }
@@ -264,6 +261,42 @@ type Channels interface {
 	SkipChannel(ctx context.Context, st *State, req SkipChannelRequest) error
 }
 
+// Commands selects optional commands of the Channel cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	ChangeChannel         bool
+	ChangeChannelByNumber bool
+	SkipChannel           bool
+	GetProgramGuide       bool
+	RecordProgram         bool
+	CancelRecordProgram   bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.ChangeChannel {
+		ids = append(ids, CmdChangeChannel)
+	}
+	if c.ChangeChannelByNumber {
+		ids = append(ids, CmdChangeChannelByNumber)
+	}
+	if c.SkipChannel {
+		ids = append(ids, CmdSkipChannel)
+	}
+	if c.GetProgramGuide {
+		ids = append(ids, CmdGetProgramGuide)
+	}
+	if c.RecordProgram {
+		ids = append(ids, CmdRecordProgram)
+	}
+	if c.CancelRecordProgram {
+		ids = append(ids, CmdCancelRecordProgram)
+	}
+	return ids
+}
+
 // Declare is the declaration of the Channel cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -286,7 +319,7 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -328,7 +361,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
 	if d.HandleChangeChannel != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdChangeChannel)
 		decl.Attach = d.attach
@@ -362,9 +395,13 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 }
 
 // attach installs the declaration's veto and handlers on srv; the
-// error names each one the server refused.
+// error names each one the server refused, and a server of another
+// cluster is refused whole (specserver.ErrWrongCluster).
 func (d Declare) attach(srv contract.ClusterServer) error {
-	s := Wrap(srv)
+	s, err := wrapseam.Of[Server](srv, nil)
+	if err != nil {
+		return fmt.Errorf("%s: %w", Name, err)
+	}
 	var errs []error
 	if d.OnWrite != nil {
 		errs = append(errs, specserver.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))

@@ -137,17 +137,17 @@ func (w *demoWasher) device(opts device.Options) (*device.LaundryWasher, error) 
 	d, err := device.NewLaundryWasher(context.Background(), opts,
 		opdef.Declare{
 			CommandHandler: w,
-			Commands:       []datatype.CommandID{opdef.CmdPause, opdef.CmdResume, opdef.CmdStart, opdef.CmdStop},
-			Events:         []datatype.EventID{opdef.EventOperationCompletion},
+			Commands:       opdef.Commands{Pause: true, Resume: true, Start: true, Stop: true},
+			Events:         opdef.Events{OperationCompletion: true},
 			Initial: opdef.Patch{
-				OperationalStateList: &states, OperationalState: &stopped, PhaseList: &phases, CurrentPhase: &phase,
-				Null: []datatype.AttributeID{opdef.AttrCountdownTime},
+				OperationalStateList: &states, OperationalState: &stopped, PhaseList: new(spec.ValueOf(phases)), CurrentPhase: new(spec.ValueOf(phase)),
+				CountdownTime: new(spec.NullOf[uint32]()),
 			},
 		},
 		lwmdef.Declare{ModeChanger: w, Initial: lwmdef.Patch{SupportedModes: &modes, CurrentMode: &current}},
 		lwcdef.Declare{
 			Features: lwcdef.FeatureSpin | lwcdef.FeatureRinse,
-			Initial:  lwcdef.Patch{SpinSpeeds: &speeds, SpinSpeedCurrent: &spin, SupportedRinses: &rinses, NumberOfRinses: &rinse},
+			Initial:  lwcdef.Patch{SpinSpeeds: &speeds, SpinSpeedCurrent: new(spec.ValueOf(spin)), SupportedRinses: &rinses, NumberOfRinses: &rinse},
 			// The washer takes every spin speed and rinse count the server
 			// lets through.
 			OnWrite: func(_ context.Context, next lwcdef.State, attrID datatype.AttributeID) error {
@@ -182,10 +182,7 @@ func (w *demoWasher) server() *opdef.Server {
 
 // setCountdown sets CountdownTime; nil is null.
 func (w *demoWasher) setCountdown(seconds *uint32) error {
-	if seconds == nil {
-		return w.server().Set(opdef.Patch{Null: []datatype.AttributeID{opdef.AttrCountdownTime}})
-	}
-	return w.server().Set(opdef.Patch{CountdownTime: seconds})
+	return w.server().Set(opdef.Patch{CountdownTime: new(spec.NullableOf(seconds))})
 }
 
 // Pause, Stop, Start and Resume implement [opdef.CommandHandler]. The
@@ -478,7 +475,7 @@ func (v *demoVacuum) declarations() []device.Declaration {
 	return []device.Declaration{
 		rvcopdef.Declare{
 			CommandHandler: v,
-			Commands:       []datatype.CommandID{rvcopdef.CmdPause, rvcopdef.CmdResume, rvcopdef.CmdGoHome},
+			Commands:       rvcopdef.Commands{Pause: true, Resume: true, GoHome: true},
 			Initial:        rvcopdef.Patch{OperationalStateList: &states, OperationalState: &stopped},
 		},
 		rvcrdef.Declare{ModeChanger: rvcRunChanger{v}, Initial: rvcrdef.Patch{SupportedModes: &runModes, CurrentMode: &idle}},
@@ -786,7 +783,7 @@ func (r *demoFridge) device(opts device.Options) (*device.Refrigerator, error) {
 		return nil, err
 	}
 	r.mu.Lock()
-	r.alarm = rfadef.WrapOn(fridge.Server(rfadef.ClusterID), nil)
+	r.alarm = fridge.RefrigeratorAlarm()
 	r.mu.Unlock()
 	cabinet, err := device.NewTemperatureControlledCabinet(context.Background(), partOf(opts, "demo:fridge:cabinet", conditionCooler), r.cabinet.declarations()...)
 	if err != nil {

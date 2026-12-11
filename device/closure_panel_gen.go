@@ -60,5 +60,5 @@ func NewClosurePanel(ctx context.Context, opts Options, decls ...Declaration) (*
 
 // ClosureDimension is the device's typed ClosureDimension server; the type mandates it.
 func (d *ClosurePanel) ClosureDimension() *closuredimensiondef.Server {
-	return closuredimensiondef.WrapOn(d.Server(0x0105), d.queue)
+	return accessor[closuredimensiondef.Server](d.Device)
 }

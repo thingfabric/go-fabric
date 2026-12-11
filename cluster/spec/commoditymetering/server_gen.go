@@ -8,11 +8,13 @@ package commoditymetering
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // State is the typed state of the CommodityMetering cluster: one field per attribute
@@ -73,13 +75,13 @@ func (st State) Clone() State {
 
 // Patch is a change to the CommodityMetering state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	MeteredQuantity          *[]MeteredQuantityStruct // attribute 0x0000
-	MeteredQuantityTimestamp *uint32                  // attribute 0x0001
-	TariffUnit               *TariffUnitEnum          // attribute 0x0002
-	MaximumMeteredQuantities *uint16                  // attribute 0x0003
-	Null                     []datatype.AttributeID   // attribute ids set to null
+	MeteredQuantity          *spec.Nullable[[]MeteredQuantityStruct] // attribute 0x0000
+	MeteredQuantityTimestamp *spec.Nullable[uint32]                  // attribute 0x0001
+	TariffUnit               *spec.Nullable[TariffUnitEnum]          // attribute 0x0002
+	MaximumMeteredQuantities *spec.Nullable[uint16]                  // attribute 0x0003
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -113,23 +115,36 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.MeteredQuantity != nil {
-		v[AttrMeteredQuantity] = spec.List[MeteredQuantityStruct](*p.MeteredQuantity)
+		if p.MeteredQuantity.Null {
+			v[AttrMeteredQuantity] = nil
+		} else {
+			v[AttrMeteredQuantity] = spec.List[MeteredQuantityStruct](p.MeteredQuantity.Value)
+		}
 	}
 	if p.MeteredQuantityTimestamp != nil {
-		v[AttrMeteredQuantityTimestamp] = *p.MeteredQuantityTimestamp
+		if p.MeteredQuantityTimestamp.Null {
+			v[AttrMeteredQuantityTimestamp] = nil
+		} else {
+			v[AttrMeteredQuantityTimestamp] = p.MeteredQuantityTimestamp.Value
+		}
 	}
 	if p.TariffUnit != nil {
-		v[AttrTariffUnit] = *p.TariffUnit
+		if p.TariffUnit.Null {
+			v[AttrTariffUnit] = nil
+		} else {
+			v[AttrTariffUnit] = p.TariffUnit.Value
+		}
 	}
 	if p.MaximumMeteredQuantities != nil {
-		v[AttrMaximumMeteredQuantities] = *p.MaximumMeteredQuantities
-	}
-	for _, id := range p.Null {
-		v[id] = nil
+		if p.MaximumMeteredQuantities.Null {
+			v[AttrMaximumMeteredQuantities] = nil
+		} else {
+			v[AttrMaximumMeteredQuantities] = p.MaximumMeteredQuantities.Value
+		}
 	}
 	return v
 }
@@ -139,23 +154,13 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 // state, typed change reports, a write veto, typed command handlers and
 // typed events. It adds no behavior: each method reaches the server's
 // own. It is not a contract.ClusterServer: mount the underlying server,
-// not this one.
+// not this one. A device hands it out — the typed accessor of the
+// cluster on its device type, device.ServerOf on any device — bound to
+// the server the device mounts for the cluster.
 type Server struct{ specserver.Wrapper }
 
-// Wrap returns srv as the typed server; nil for nil. A typed server is
-// no contract.ClusterServer, so it is never wrapped twice. Its
-// asynchronous callbacks need a queue: WrapOn.
-func Wrap(srv contract.ClusterServer) *Server { return WrapOn(srv, nil) }
-
-// WrapOn is Wrap with the queue the typed server's asynchronous
-// callbacks (OnChangedAsync) run on — a device's, which its typed
-// accessors pass; nil for a nil srv.
-func WrapOn(srv contract.ClusterServer, q specserver.Queue) *Server {
-	if srv == nil {
-		return nil
-	}
-	return &Server{specserver.NewWrapperOn(srv, q)}
-}
+// ClusterID implements specserver.Typed: the cluster the typed server types.
+func (*Server) ClusterID() datatype.ClusterID { return ClusterID }
 
 // Set applies p through the server's SetAttributes: every value is
 // checked, and all of them are stored or none; specserver.ErrNotSettable for
@@ -185,10 +190,10 @@ func (s *Server) MarkChanged(attrIDs ...datatype.AttributeID) error {
 
 // OnChangedAsync is OnChanged with fn queued: the state and the change
 // are taken when the server reports it, and fn runs later on the
-// device's goroutine, one call after the other. A server wrapped
-// outside a device (Wrap) has no queue and delivers nothing, as a
-// device not added delivers nothing. It returns the unsubscribe
-// function.
+// device's goroutine, one call after the other. A typed server outside
+// a device's accessors — a declaration's hook — has no queue and
+// delivers nothing, as a device not added delivers nothing. It returns
+// the unsubscribe function.
 func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {
 	return specserver.OnChangedAsync(s.Wrapper, fn)
 }
@@ -239,9 +244,13 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 }
 
 // attach installs the declaration's veto and handlers on srv; the
-// error names each one the server refused.
+// error names each one the server refused, and a server of another
+// cluster is refused whole (specserver.ErrWrongCluster).
 func (d Declare) attach(srv contract.ClusterServer) error {
-	s := Wrap(srv)
+	s, err := wrapseam.Of[Server](srv, nil)
+	if err != nil {
+		return fmt.Errorf("%s: %w", Name, err)
+	}
 	var errs []error
 	if d.OnWrite != nil {
 		errs = append(errs, specserver.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))

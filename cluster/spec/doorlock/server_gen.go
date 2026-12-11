@@ -8,11 +8,13 @@ package doorlock
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -179,12 +181,13 @@ func (st State) Clone() State {
 
 // Patch is a change to the DoorLock state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	LockState                                          *LockStateEnum                  // attribute 0x0000
+	LockState                                          *spec.Nullable[LockStateEnum]   // attribute 0x0000
 	LockType                                           *LockTypeEnum                   // attribute 0x0001
 	ActuatorEnabled                                    *bool                           // attribute 0x0002
-	DoorState                                          *DoorStateEnum                  // attribute 0x0003
+	DoorState                                          *spec.Nullable[DoorStateEnum]   // attribute 0x0003
 	DoorOpenEvents                                     *uint32                         // attribute 0x0004
 	DoorClosedEvents                                   *uint32                         // attribute 0x0005
 	OpenPeriod                                         *uint16                         // attribute 0x0006
@@ -217,16 +220,15 @@ type Patch struct {
 	SendPinOverTheAir                                  *bool                           // attribute 0x0032
 	RequirePinForRemoteOperation                       *bool                           // attribute 0x0033
 	ExpiringUserTimeout                                *uint16                         // attribute 0x0035
-	AliroReaderVerificationKey                         *[]byte                         // attribute 0x0080
-	AliroReaderGroupIdentifier                         *[]byte                         // attribute 0x0081
+	AliroReaderVerificationKey                         *spec.Nullable[[]byte]          // attribute 0x0080
+	AliroReaderGroupIdentifier                         *spec.Nullable[[]byte]          // attribute 0x0081
 	AliroReaderGroupSubIdentifier                      *[]byte                         // attribute 0x0082
 	AliroExpeditedTransactionSupportedProtocolVersions *[][]byte                       // attribute 0x0083
-	AliroGroupResolvingKey                             *[]byte                         // attribute 0x0084
+	AliroGroupResolvingKey                             *spec.Nullable[[]byte]          // attribute 0x0084
 	AliroSupportedBleuwbProtocolVersions               *[][]byte                       // attribute 0x0085
 	AliroBleAdvertisingVersion                         *uint8                          // attribute 0x0086
 	NumberOfAliroCredentialIssuerKeysSupported         *uint16                         // attribute 0x0087
 	NumberOfAliroEndpointKeysSupported                 *uint16                         // attribute 0x0088
-	Null                                               []datatype.AttributeID          // attribute ids set to null
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -383,11 +385,15 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.LockState != nil {
-		v[AttrLockState] = *p.LockState
+		if p.LockState.Null {
+			v[AttrLockState] = nil
+		} else {
+			v[AttrLockState] = p.LockState.Value
+		}
 	}
 	if p.LockType != nil {
 		v[AttrLockType] = *p.LockType
@@ -396,7 +402,11 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrActuatorEnabled] = *p.ActuatorEnabled
 	}
 	if p.DoorState != nil {
-		v[AttrDoorState] = *p.DoorState
+		if p.DoorState.Null {
+			v[AttrDoorState] = nil
+		} else {
+			v[AttrDoorState] = p.DoorState.Value
+		}
 	}
 	if p.DoorOpenEvents != nil {
 		v[AttrDoorOpenEvents] = *p.DoorOpenEvents
@@ -495,10 +505,18 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrExpiringUserTimeout] = *p.ExpiringUserTimeout
 	}
 	if p.AliroReaderVerificationKey != nil {
-		v[AttrAliroReaderVerificationKey] = *p.AliroReaderVerificationKey
+		if p.AliroReaderVerificationKey.Null {
+			v[AttrAliroReaderVerificationKey] = nil
+		} else {
+			v[AttrAliroReaderVerificationKey] = p.AliroReaderVerificationKey.Value
+		}
 	}
 	if p.AliroReaderGroupIdentifier != nil {
-		v[AttrAliroReaderGroupIdentifier] = *p.AliroReaderGroupIdentifier
+		if p.AliroReaderGroupIdentifier.Null {
+			v[AttrAliroReaderGroupIdentifier] = nil
+		} else {
+			v[AttrAliroReaderGroupIdentifier] = p.AliroReaderGroupIdentifier.Value
+		}
 	}
 	if p.AliroReaderGroupSubIdentifier != nil {
 		v[AttrAliroReaderGroupSubIdentifier] = *p.AliroReaderGroupSubIdentifier
@@ -507,7 +525,11 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrAliroExpeditedTransactionSupportedProtocolVersions] = *p.AliroExpeditedTransactionSupportedProtocolVersions
 	}
 	if p.AliroGroupResolvingKey != nil {
-		v[AttrAliroGroupResolvingKey] = *p.AliroGroupResolvingKey
+		if p.AliroGroupResolvingKey.Null {
+			v[AttrAliroGroupResolvingKey] = nil
+		} else {
+			v[AttrAliroGroupResolvingKey] = p.AliroGroupResolvingKey.Value
+		}
 	}
 	if p.AliroSupportedBleuwbProtocolVersions != nil {
 		v[AttrAliroSupportedBleuwbProtocolVersions] = *p.AliroSupportedBleuwbProtocolVersions
@@ -521,9 +543,6 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	if p.NumberOfAliroEndpointKeysSupported != nil {
 		v[AttrNumberOfAliroEndpointKeysSupported] = *p.NumberOfAliroEndpointKeysSupported
 	}
-	for _, id := range p.Null {
-		v[id] = nil
-	}
 	return v
 }
 
@@ -532,23 +551,13 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 // state, typed change reports, a write veto, typed command handlers and
 // typed events. It adds no behavior: each method reaches the server's
 // own. It is not a contract.ClusterServer: mount the underlying server,
-// not this one.
+// not this one. A device hands it out — the typed accessor of the
+// cluster on its device type, device.ServerOf on any device — bound to
+// the server the device mounts for the cluster.
 type Server struct{ specserver.Wrapper }
 
-// Wrap returns srv as the typed server; nil for nil. A typed server is
-// no contract.ClusterServer, so it is never wrapped twice. Its
-// asynchronous callbacks need a queue: WrapOn.
-func Wrap(srv contract.ClusterServer) *Server { return WrapOn(srv, nil) }
-
-// WrapOn is Wrap with the queue the typed server's asynchronous
-// callbacks (OnChangedAsync) run on — a device's, which its typed
-// accessors pass; nil for a nil srv.
-func WrapOn(srv contract.ClusterServer, q specserver.Queue) *Server {
-	if srv == nil {
-		return nil
-	}
-	return &Server{specserver.NewWrapperOn(srv, q)}
-}
+// ClusterID implements specserver.Typed: the cluster the typed server types.
+func (*Server) ClusterID() datatype.ClusterID { return ClusterID }
 
 // Set applies p through the server's SetAttributes: every value is
 // checked, and all of them are stored or none; specserver.ErrNotSettable for
@@ -578,10 +587,10 @@ func (s *Server) MarkChanged(attrIDs ...datatype.AttributeID) error {
 
 // OnChangedAsync is OnChanged with fn queued: the state and the change
 // are taken when the server reports it, and fn runs later on the
-// device's goroutine, one call after the other. A server wrapped
-// outside a device (Wrap) has no queue and delivers nothing, as a
-// device not added delivers nothing. It returns the unsubscribe
-// function.
+// device's goroutine, one call after the other. A typed server outside
+// a device's accessors — a declaration's hook — has no queue and
+// delivers nothing, as a device not added delivers nothing. It returns
+// the unsubscribe function.
 func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {
 	return specserver.OnChangedAsync(s.Wrapper, fn)
 }
@@ -922,6 +931,138 @@ type AuthStore interface {
 	SaveDoorLockAuth(ctx context.Context, endpointKey string, auth store.DoorLockAuth) error
 }
 
+// Commands selects optional commands of the DoorLock cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	LockDoor               bool
+	UnlockDoor             bool
+	Toggle                 bool
+	UnlockWithTimeout      bool
+	SetWeekDaySchedule     bool
+	GetWeekDaySchedule     bool
+	ClearWeekDaySchedule   bool
+	SetYearDaySchedule     bool
+	GetYearDaySchedule     bool
+	ClearYearDaySchedule   bool
+	SetHolidaySchedule     bool
+	GetHolidaySchedule     bool
+	ClearHolidaySchedule   bool
+	SetUser                bool
+	GetUser                bool
+	ClearUser              bool
+	SetCredential          bool
+	GetCredentialStatus    bool
+	ClearCredential        bool
+	UnboltDoor             bool
+	SetAliroReaderConfig   bool
+	ClearAliroReaderConfig bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.LockDoor {
+		ids = append(ids, CmdLockDoor)
+	}
+	if c.UnlockDoor {
+		ids = append(ids, CmdUnlockDoor)
+	}
+	if c.Toggle {
+		ids = append(ids, CmdToggle)
+	}
+	if c.UnlockWithTimeout {
+		ids = append(ids, CmdUnlockWithTimeout)
+	}
+	if c.SetWeekDaySchedule {
+		ids = append(ids, CmdSetWeekDaySchedule)
+	}
+	if c.GetWeekDaySchedule {
+		ids = append(ids, CmdGetWeekDaySchedule)
+	}
+	if c.ClearWeekDaySchedule {
+		ids = append(ids, CmdClearWeekDaySchedule)
+	}
+	if c.SetYearDaySchedule {
+		ids = append(ids, CmdSetYearDaySchedule)
+	}
+	if c.GetYearDaySchedule {
+		ids = append(ids, CmdGetYearDaySchedule)
+	}
+	if c.ClearYearDaySchedule {
+		ids = append(ids, CmdClearYearDaySchedule)
+	}
+	if c.SetHolidaySchedule {
+		ids = append(ids, CmdSetHolidaySchedule)
+	}
+	if c.GetHolidaySchedule {
+		ids = append(ids, CmdGetHolidaySchedule)
+	}
+	if c.ClearHolidaySchedule {
+		ids = append(ids, CmdClearHolidaySchedule)
+	}
+	if c.SetUser {
+		ids = append(ids, CmdSetUser)
+	}
+	if c.GetUser {
+		ids = append(ids, CmdGetUser)
+	}
+	if c.ClearUser {
+		ids = append(ids, CmdClearUser)
+	}
+	if c.SetCredential {
+		ids = append(ids, CmdSetCredential)
+	}
+	if c.GetCredentialStatus {
+		ids = append(ids, CmdGetCredentialStatus)
+	}
+	if c.ClearCredential {
+		ids = append(ids, CmdClearCredential)
+	}
+	if c.UnboltDoor {
+		ids = append(ids, CmdUnboltDoor)
+	}
+	if c.SetAliroReaderConfig {
+		ids = append(ids, CmdSetAliroReaderConfig)
+	}
+	if c.ClearAliroReaderConfig {
+		ids = append(ids, CmdClearAliroReaderConfig)
+	}
+	return ids
+}
+
+// Events selects optional events of the DoorLock cluster a Declare emits
+// beyond the ones its selection mandates: one field per event of
+// [Definition].
+type Events struct {
+	DoorLockAlarm      bool
+	DoorStateChange    bool
+	LockOperation      bool
+	LockOperationError bool
+	LockUserChange     bool
+}
+
+// ids returns the events e selects, in the definition's order.
+func (e Events) ids() []datatype.EventID {
+	var ids []datatype.EventID
+	if e.DoorLockAlarm {
+		ids = append(ids, EventDoorLockAlarm)
+	}
+	if e.DoorStateChange {
+		ids = append(ids, EventDoorStateChange)
+	}
+	if e.LockOperation {
+		ids = append(ids, EventLockOperation)
+	}
+	if e.LockOperationError {
+		ids = append(ids, EventLockOperationError)
+	}
+	if e.LockUserChange {
+		ids = append(ids, EventLockUserChange)
+	}
+	return ids
+}
+
 // Declare is the declaration of the DoorLock cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -944,10 +1085,10 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// Events are optional events the server emits beyond the ones the
 	// selection mandates (Server.Record<Event>).
-	Events []datatype.EventID
+	Events Events
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -1039,8 +1180,8 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
-	decl.Elements.Events = append(decl.Elements.Events, d.Events...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
+	decl.Elements.Events = append(decl.Elements.Events, d.Events.ids()...)
 	if d.HandleLockDoor != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdLockDoor)
 		decl.Attach = d.attach
@@ -1138,9 +1279,13 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 }
 
 // attach installs the declaration's veto and handlers on srv; the
-// error names each one the server refused.
+// error names each one the server refused, and a server of another
+// cluster is refused whole (specserver.ErrWrongCluster).
 func (d Declare) attach(srv contract.ClusterServer) error {
-	s := Wrap(srv)
+	s, err := wrapseam.Of[Server](srv, nil)
+	if err != nil {
+		return fmt.Errorf("%s: %w", Name, err)
+	}
 	var errs []error
 	if d.OnWrite != nil {
 		errs = append(errs, specserver.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))

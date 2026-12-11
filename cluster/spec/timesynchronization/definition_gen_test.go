@@ -7,6 +7,7 @@ package timesynchronization
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 var _ = spec.Register
@@ -85,36 +87,59 @@ func TestCloneIsDeep(t *testing.T) {
 // TestTypedServer drives every method of the typed server once.
 func TestTypedServer(t *testing.T) {
 	t.Parallel()
-	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
-		t.Error("Wrap(nil) is not nil")
+	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
+		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
 	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Wrap(srv)
-	if s.Underlying() != srv {
+	s := wrapseam.Wrap[Server](srv)
+	if s.Underlying() != srv || s.ClusterID() != ClusterID {
 		t.Error("the typed server does not hold its server")
+	}
+	// A server of another cluster is refused, never typed as this one.
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
 	if err := s.Set(Patch{}); err != nil {
 		t.Error(err)
 	}
 	_ = s.Get()
 	full := Patch{
-		UtcTime:              new(uint64),
+		UtcTime:              new(spec.Nullable[uint64]),
 		Granularity:          new(GranularityEnum),
 		TimeSource:           new(TimeSourceEnum),
-		TrustedTimeSource:    new(TrustedTimeSourceStruct),
-		DefaultNtp:           new(string),
+		TrustedTimeSource:    new(spec.Nullable[TrustedTimeSourceStruct]),
+		DefaultNtp:           new(spec.Nullable[string]),
 		TimeZone:             new([]TimeZoneStruct),
 		DstOffset:            new([]DSTOffsetStruct),
-		LocalTime:            new(uint64),
+		LocalTime:            new(spec.Nullable[uint64]),
 		TimeZoneDatabase:     new(TimeZoneDatabaseEnum),
 		NtpServerAvailable:   new(bool),
 		TimeZoneListMaxSize:  new(uint8),
 		DstOffsetListMaxSize: new(uint8),
 		SupportsDnsResolve:   new(bool),
-		Null:                 []datatype.AttributeID{0xFFFFFFFF},
+	}
+	nulls := (Patch{
+		UtcTime:           spectest.Ptr(spec.NullOf[uint64]()),
+		TrustedTimeSource: spectest.Ptr(spec.NullOf[TrustedTimeSourceStruct]()),
+		DefaultNtp:        spectest.Ptr(spec.NullOf[string]()),
+		LocalTime:         spectest.Ptr(spec.NullOf[uint64]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrUtcTime,
+		AttrTrustedTimeSource,
+		AttrDefaultNtp,
+		AttrLocalTime,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -124,14 +149,14 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		UtcTime:              spectest.Ptr(uint64(1)),
+		UtcTime:              spectest.Ptr(spec.ValueOf(uint64(1))),
 		Granularity:          spectest.Ptr(GranularityEnum(0)),
 		TimeSource:           spectest.Ptr(TimeSourceEnum(0)),
-		TrustedTimeSource:    spectest.Ptr(TrustedTimeSourceStruct{FabricIndex: datatype.FabricIndex(1), NodeId: datatype.NodeID(1), Endpoint: datatype.EndpointNumber(1)}),
-		DefaultNtp:           spectest.Ptr("x"),
+		TrustedTimeSource:    spectest.Ptr(spec.ValueOf(TrustedTimeSourceStruct{FabricIndex: datatype.FabricIndex(1), NodeId: datatype.NodeID(1), Endpoint: datatype.EndpointNumber(1)})),
+		DefaultNtp:           spectest.Ptr(spec.ValueOf("x")),
 		TimeZone:             spectest.Ptr([]TimeZoneStruct{TimeZoneStruct{Offset: int32(1), ValidAt: uint64(1), Name: spectest.Ptr("x")}}),
 		DstOffset:            spectest.Ptr([]DSTOffsetStruct{DSTOffsetStruct{Offset: int32(1), ValidStarting: uint64(1), ValidUntil: spec.ValueOf(uint64(1))}}),
-		LocalTime:            spectest.Ptr(uint64(1)),
+		LocalTime:            spectest.Ptr(spec.ValueOf(uint64(1))),
 		TimeZoneDatabase:     spectest.Ptr(TimeZoneDatabaseEnum(0)),
 		NtpServerAvailable:   spectest.Ptr(true),
 		TimeZoneListMaxSize:  spectest.Ptr(uint8(1)),
@@ -153,8 +178,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 13 {
 		t.Errorf("StateFrom(nil): %v absent, want all 13", absent)
 	}
-	if len(values) != 14 {
-		t.Errorf("a patch of every field sets %d values, want 14", len(values))
+	if len(values) != 13 {
+		t.Errorf("a patch of every field sets %d values, want 13", len(values))
 	}
 	if _, ok := values[AttrTimeZone].(spec.List[TimeZoneStruct]); !ok {
 		t.Errorf("TimeZone is stored as %T, want its spec.List", values[AttrTimeZone])
@@ -187,8 +212,8 @@ func TestTypedServer(t *testing.T) {
 	if err := s.HandleSetDefaultNtp(func(context.Context, SetDefaultNtpRequest) (struct{}, error) { return struct{}{}, nil }); err == nil {
 		t.Error("HandleSetDefaultNtp: a command the server does not accept was registered")
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.RecordDstTableEmpty(DstTableEmptyEvent{})     // not in the empty definition's EventList: refused
+	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
+	_ = s.RecordDstTableEmpty(DstTableEmptyEvent{})                      // not in the empty definition's EventList: refused
 	if err := bare.RecordDstTableEmpty(DstTableEmptyEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordDstTableEmpty on a server without EmitEvent: %v", err)
 	}
@@ -223,6 +248,9 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
 	}
+	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
+	}
 	// Every handler declared: each is installed, and refused by the
 	// empty definition's AcceptedCommandList.
 	all := d
@@ -236,10 +264,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 5 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdSetUtcTime}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{SetUtcTime: true, SetTrustedTimeSource: true, SetTimeZone: true, SetDstOffset: true, SetDefaultNtp: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 5 || decl.Elements.Commands[0] != CmdSetUtcTime {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: []datatype.EventID{EventDstTableEmpty}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: Events{DstTableEmpty: true, DstStatus: true, TimeZoneStatus: true, TimeFailure: true, MissingTrustedTimeSource: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 5 || decl.Elements.Events[0] != EventDstTableEmpty {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

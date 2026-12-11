@@ -7,6 +7,7 @@ package windowcovering
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 var _ = spec.Register
@@ -70,16 +72,24 @@ func TestCloneIsDeep(t *testing.T) {
 // TestTypedServer drives every method of the typed server once.
 func TestTypedServer(t *testing.T) {
 	t.Parallel()
-	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
-		t.Error("Wrap(nil) is not nil")
+	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
+		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
 	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Wrap(srv)
-	if s.Underlying() != srv {
+	s := wrapseam.Wrap[Server](srv)
+	if s.Underlying() != srv || s.ClusterID() != ClusterID {
 		t.Error("the typed server does not hold its server")
+	}
+	// A server of another cluster is refused, never typed as this one.
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
 	if err := s.Set(Patch{}); err != nil {
 		t.Error(err)
@@ -90,17 +100,36 @@ func TestTypedServer(t *testing.T) {
 		NumberOfActuationsLift:           new(uint16),
 		NumberOfActuationsTilt:           new(uint16),
 		ConfigStatus:                     new(ConfigStatusBitmap),
-		CurrentPositionLiftPercentage:    new(uint8),
-		CurrentPositionTiltPercentage:    new(uint8),
+		CurrentPositionLiftPercentage:    new(spec.Nullable[uint8]),
+		CurrentPositionTiltPercentage:    new(spec.Nullable[uint8]),
 		OperationalStatus:                new(OperationalStatusBitmap),
-		TargetPositionLiftPercent100ths:  new(uint16),
-		TargetPositionTiltPercent100ths:  new(uint16),
+		TargetPositionLiftPercent100ths:  new(spec.Nullable[uint16]),
+		TargetPositionTiltPercent100ths:  new(spec.Nullable[uint16]),
 		EndProductType:                   new(EndProductTypeEnum),
-		CurrentPositionLiftPercent100ths: new(uint16),
-		CurrentPositionTiltPercent100ths: new(uint16),
+		CurrentPositionLiftPercent100ths: new(spec.Nullable[uint16]),
+		CurrentPositionTiltPercent100ths: new(spec.Nullable[uint16]),
 		Mode:                             new(ModeBitmap),
 		SafetyStatus:                     new(SafetyStatusBitmap),
-		Null:                             []datatype.AttributeID{0xFFFFFFFF},
+	}
+	nulls := (Patch{
+		CurrentPositionLiftPercentage:    spectest.Ptr(spec.NullOf[uint8]()),
+		CurrentPositionTiltPercentage:    spectest.Ptr(spec.NullOf[uint8]()),
+		TargetPositionLiftPercent100ths:  spectest.Ptr(spec.NullOf[uint16]()),
+		TargetPositionTiltPercent100ths:  spectest.Ptr(spec.NullOf[uint16]()),
+		CurrentPositionLiftPercent100ths: spectest.Ptr(spec.NullOf[uint16]()),
+		CurrentPositionTiltPercent100ths: spectest.Ptr(spec.NullOf[uint16]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrCurrentPositionLiftPercentage,
+		AttrCurrentPositionTiltPercentage,
+		AttrTargetPositionLiftPercent100ths,
+		AttrTargetPositionTiltPercent100ths,
+		AttrCurrentPositionLiftPercent100ths,
+		AttrCurrentPositionTiltPercent100ths,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -114,14 +143,14 @@ func TestTypedServer(t *testing.T) {
 		NumberOfActuationsLift:           spectest.Ptr(uint16(1)),
 		NumberOfActuationsTilt:           spectest.Ptr(uint16(1)),
 		ConfigStatus:                     spectest.Ptr(ConfigStatusBitmap(1 << 0)),
-		CurrentPositionLiftPercentage:    spectest.Ptr(uint8(1)),
-		CurrentPositionTiltPercentage:    spectest.Ptr(uint8(1)),
+		CurrentPositionLiftPercentage:    spectest.Ptr(spec.ValueOf(uint8(1))),
+		CurrentPositionTiltPercentage:    spectest.Ptr(spec.ValueOf(uint8(1))),
 		OperationalStatus:                spectest.Ptr(OperationalStatusBitmap(1 << 0)),
-		TargetPositionLiftPercent100ths:  spectest.Ptr(uint16(1)),
-		TargetPositionTiltPercent100ths:  spectest.Ptr(uint16(1)),
+		TargetPositionLiftPercent100ths:  spectest.Ptr(spec.ValueOf(uint16(1))),
+		TargetPositionTiltPercent100ths:  spectest.Ptr(spec.ValueOf(uint16(1))),
 		EndProductType:                   spectest.Ptr(EndProductTypeEnum(0)),
-		CurrentPositionLiftPercent100ths: spectest.Ptr(uint16(1)),
-		CurrentPositionTiltPercent100ths: spectest.Ptr(uint16(1)),
+		CurrentPositionLiftPercent100ths: spectest.Ptr(spec.ValueOf(uint16(1))),
+		CurrentPositionTiltPercent100ths: spectest.Ptr(spec.ValueOf(uint16(1))),
 		Mode:                             spectest.Ptr(ModeBitmap(1 << 0)),
 		SafetyStatus:                     spectest.Ptr(SafetyStatusBitmap(1 << 0)),
 	}
@@ -140,8 +169,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 14 {
 		t.Errorf("StateFrom(nil): %v absent, want all 14", absent)
 	}
-	if len(values) != 15 {
-		t.Errorf("a patch of every field sets %d values, want 15", len(values))
+	if len(values) != 14 {
+		t.Errorf("a patch of every field sets %d values, want 14", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -181,6 +210,9 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
 	}
+	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
+	}
 	var _ Mover = d.Mover
 	// Every handler declared: each is installed, and refused by the
 	// empty definition's AcceptedCommandList.
@@ -193,7 +225,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 5 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdUpOrOpen}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{UpOrOpen: true, DownOrClose: true, StopMotion: true, GoToLiftPercentage: true, GoToTiltPercentage: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 5 || decl.Elements.Commands[0] != CmdUpOrOpen {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

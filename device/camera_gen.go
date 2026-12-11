@@ -100,35 +100,35 @@ func NewCamera(ctx context.Context, opts Options, decls ...Declaration) (*Camera
 
 // CameraAvStreamManagement is the device's typed CameraAvStreamManagement server; the type mandates it.
 func (d *Camera) CameraAvStreamManagement() *cameraavstreammanagementdef.Server {
-	return cameraavstreammanagementdef.WrapOn(d.Server(0x0551), d.queue)
+	return accessor[cameraavstreammanagementdef.Server](d.Device)
 }
 
 // WebRtcTransportProvider is the device's typed WebRtcTransportProvider server; the type mandates it.
 func (d *Camera) WebRtcTransportProvider() *webrtctransportproviderdef.Server {
-	return webrtctransportproviderdef.WrapOn(d.Server(0x0553), d.queue)
+	return accessor[webrtctransportproviderdef.Server](d.Device)
 }
 
 // WebRtcTransportRequestor is the device's typed WebRtcTransportRequestor server, nil until a declaration mounts it.
 func (d *Camera) WebRtcTransportRequestor() *webrtctransportrequestordef.Server {
-	return webrtctransportrequestordef.WrapOn(d.Server(0x0554), d.queue)
+	return accessor[webrtctransportrequestordef.Server](d.Device)
 }
 
 // PushAvStreamTransport is the device's typed PushAvStreamTransport server, nil until a declaration mounts it.
 func (d *Camera) PushAvStreamTransport() *pushavstreamtransportdef.Server {
-	return pushavstreamtransportdef.WrapOn(d.Server(0x0555), d.queue)
+	return accessor[pushavstreamtransportdef.Server](d.Device)
 }
 
 // CameraAvSettingsUserLevelManagement is the device's typed CameraAvSettingsUserLevelManagement server, nil until a declaration mounts it.
 func (d *Camera) CameraAvSettingsUserLevelManagement() *cameraavsettingsuserlevelmanagementdef.Server {
-	return cameraavsettingsuserlevelmanagementdef.WrapOn(d.Server(0x0552), d.queue)
+	return accessor[cameraavsettingsuserlevelmanagementdef.Server](d.Device)
 }
 
 // ZoneManagement is the device's typed ZoneManagement server, nil until a declaration mounts it.
 func (d *Camera) ZoneManagement() *zonemanagementdef.Server {
-	return zonemanagementdef.WrapOn(d.Server(0x0550), d.queue)
+	return accessor[zonemanagementdef.Server](d.Device)
 }
 
 // OccupancySensing is the device's typed OccupancySensing server, nil until a declaration mounts it.
 func (d *Camera) OccupancySensing() *occupancysensingdef.Server {
-	return occupancysensingdef.WrapOn(d.Server(0x0406), d.queue)
+	return accessor[occupancysensingdef.Server](d.Device)
 }

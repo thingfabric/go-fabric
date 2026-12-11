@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 
 	"thingfabric.dev/go-fabric/cluster/filter"
 	carbon "thingfabric.dev/go-fabric/cluster/spec/activatedcarbonfiltermonitoring"
@@ -27,7 +28,7 @@ func TestTypedSetRefusalsAndFixedValues(t *testing.T) {
 	if err := srv.SetAttributes(specbase.Values{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("an unserved attribute: %v", err)
 	}
-	s := hepa.Wrap(srv)
+	s := wrapseam.Wrap[hepa.Server](srv)
 	own := s.Get().DegradationDirection
 	if err := s.Set(hepa.Patch{DegradationDirection: &own}); err != nil {
 		t.Errorf("the configured DegradationDirection itself: %v", err)
@@ -49,7 +50,7 @@ func TestTypedChangeIndicationNeedsItsFeature(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := hepa.Wrap(srv).Set(hepa.Patch{ChangeIndication: ptrOf(hepa.ChangeIndicationWarning)}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := wrapseam.Wrap[hepa.Server](srv).Set(hepa.Patch{ChangeIndication: ptrOf(hepa.ChangeIndicationWarning)}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("Warning without WRN: %v", err)
 	}
 }
@@ -68,7 +69,7 @@ func TestTypedReplacementProductList(t *testing.T) {
 		t.Errorf("the stored list as a plain slice: %v", err)
 	}
 	other := []hepa.ReplacementProductStruct{{ProductIdentifierType: hepa.ProductIdentifierTypeUpc, ProductIdentifierValue: "000000000000"}}
-	if err := hepa.Wrap(srv).Set(hepa.Patch{ReplacementProductList: &other}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := wrapseam.Wrap[hepa.Server](srv).Set(hepa.Patch{ReplacementProductList: &other}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("another list: %v", err)
 	}
 
@@ -83,7 +84,7 @@ func TestTypedReplacementProductList(t *testing.T) {
 	for i, p := range products {
 		same[i] = carbon.ReplacementProductStruct{ProductIdentifierType: carbon.ProductIdentifierTypeEnum(p.ProductIdentifierType), ProductIdentifierValue: p.ProductIdentifierValue}
 	}
-	if err := carbon.Wrap(carbonSrv).Set(carbon.Patch{ReplacementProductList: &same}); err != nil {
+	if err := wrapseam.Wrap[carbon.Server](carbonSrv).Set(carbon.Patch{ReplacementProductList: &same}); err != nil {
 		t.Errorf("ActivatedCarbon's own list: %v", err)
 	}
 	// The plain slice a host's untyped Set hands over is the same list.

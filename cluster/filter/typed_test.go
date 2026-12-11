@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 func ptrOf[T any](v T) *T { return &v }
@@ -25,7 +26,7 @@ func TestTypedFilterServer(t *testing.T) {
 	t.Parallel()
 	h := &host{}
 	srv := full(t, h)
-	s := hepa.Wrap(srv)
+	s := wrapseam.Wrap[hepa.Server](srv)
 	var changed [][]datatype.AttributeID
 	defer s.OnChanged(func(_ hepa.State, change contract.Change) { ids := change.Attributes; changed = append(changed, ids) })()
 

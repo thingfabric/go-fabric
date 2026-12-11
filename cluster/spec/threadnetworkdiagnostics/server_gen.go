@@ -8,11 +8,13 @@ package threadnetworkdiagnostics
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // State is the typed state of the ThreadNetworkDiagnostics cluster: one field per attribute
@@ -268,74 +270,74 @@ func (st State) Clone() State {
 
 // Patch is a change to the ThreadNetworkDiagnostics state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	Channel                           *uint16                       // attribute 0x0000
-	RoutingRole                       *RoutingRoleEnum              // attribute 0x0001
-	NetworkName                       *string                       // attribute 0x0002
-	PanId                             *uint16                       // attribute 0x0003
-	ExtendedPanId                     *uint64                       // attribute 0x0004
-	MeshLocalPrefix                   *[]byte                       // attribute 0x0005
-	OverrunCount                      *uint64                       // attribute 0x0006
-	NeighborTable                     *[]NeighborTableStruct        // attribute 0x0007
-	RouteTable                        *[]RouteTableStruct           // attribute 0x0008
-	PartitionId                       *uint32                       // attribute 0x0009
-	Weighting                         *uint16                       // attribute 0x000A
-	DataVersion                       *uint16                       // attribute 0x000B
-	StableDataVersion                 *uint16                       // attribute 0x000C
-	LeaderRouterId                    *uint8                        // attribute 0x000D
-	DetachedRoleCount                 *uint16                       // attribute 0x000E
-	ChildRoleCount                    *uint16                       // attribute 0x000F
-	RouterRoleCount                   *uint16                       // attribute 0x0010
-	LeaderRoleCount                   *uint16                       // attribute 0x0011
-	AttachAttemptCount                *uint16                       // attribute 0x0012
-	PartitionIdChangeCount            *uint16                       // attribute 0x0013
-	BetterPartitionAttachAttemptCount *uint16                       // attribute 0x0014
-	ParentChangeCount                 *uint16                       // attribute 0x0015
-	TxTotalCount                      *uint32                       // attribute 0x0016
-	TxUnicastCount                    *uint32                       // attribute 0x0017
-	TxBroadcastCount                  *uint32                       // attribute 0x0018
-	TxAckRequestedCount               *uint32                       // attribute 0x0019
-	TxAckedCount                      *uint32                       // attribute 0x001A
-	TxNoAckRequestedCount             *uint32                       // attribute 0x001B
-	TxDataCount                       *uint32                       // attribute 0x001C
-	TxDataPollCount                   *uint32                       // attribute 0x001D
-	TxBeaconCount                     *uint32                       // attribute 0x001E
-	TxBeaconRequestCount              *uint32                       // attribute 0x001F
-	TxOtherCount                      *uint32                       // attribute 0x0020
-	TxRetryCount                      *uint32                       // attribute 0x0021
-	TxDirectMaxRetryExpiryCount       *uint32                       // attribute 0x0022
-	TxIndirectMaxRetryExpiryCount     *uint32                       // attribute 0x0023
-	TxErrCcaCount                     *uint32                       // attribute 0x0024
-	TxErrAbortCount                   *uint32                       // attribute 0x0025
-	TxErrBusyChannelCount             *uint32                       // attribute 0x0026
-	RxTotalCount                      *uint32                       // attribute 0x0027
-	RxUnicastCount                    *uint32                       // attribute 0x0028
-	RxBroadcastCount                  *uint32                       // attribute 0x0029
-	RxDataCount                       *uint32                       // attribute 0x002A
-	RxDataPollCount                   *uint32                       // attribute 0x002B
-	RxBeaconCount                     *uint32                       // attribute 0x002C
-	RxBeaconRequestCount              *uint32                       // attribute 0x002D
-	RxOtherCount                      *uint32                       // attribute 0x002E
-	RxAddressFilteredCount            *uint32                       // attribute 0x002F
-	RxDestAddrFilteredCount           *uint32                       // attribute 0x0030
-	RxDuplicatedCount                 *uint32                       // attribute 0x0031
-	RxErrNoFrameCount                 *uint32                       // attribute 0x0032
-	RxErrUnknownNeighborCount         *uint32                       // attribute 0x0033
-	RxErrInvalidSrcAddrCount          *uint32                       // attribute 0x0034
-	RxErrSecCount                     *uint32                       // attribute 0x0035
-	RxErrFcsCount                     *uint32                       // attribute 0x0036
-	RxErrOtherCount                   *uint32                       // attribute 0x0037
-	ActiveTimestamp                   *uint64                       // attribute 0x0038
-	PendingTimestamp                  *uint64                       // attribute 0x0039
-	Delay                             *uint32                       // attribute 0x003A
-	SecurityPolicy                    *SecurityPolicy               // attribute 0x003B
-	ChannelPage0Mask                  *[]byte                       // attribute 0x003C
-	OperationalDatasetComponents      *OperationalDatasetComponents // attribute 0x003D
-	ActiveNetworkFaultsList           *[]NetworkFaultEnum           // attribute 0x003E
-	ExtAddress                        *uint64                       // attribute 0x003F
-	Rloc16                            *uint16                       // attribute 0x0040
-	Null                              []datatype.AttributeID        // attribute ids set to null
+	Channel                           *spec.Nullable[uint16]                       // attribute 0x0000
+	RoutingRole                       *spec.Nullable[RoutingRoleEnum]              // attribute 0x0001
+	NetworkName                       *spec.Nullable[string]                       // attribute 0x0002
+	PanId                             *spec.Nullable[uint16]                       // attribute 0x0003
+	ExtendedPanId                     *spec.Nullable[uint64]                       // attribute 0x0004
+	MeshLocalPrefix                   *spec.Nullable[[]byte]                       // attribute 0x0005
+	OverrunCount                      *uint64                                      // attribute 0x0006
+	NeighborTable                     *[]NeighborTableStruct                       // attribute 0x0007
+	RouteTable                        *[]RouteTableStruct                          // attribute 0x0008
+	PartitionId                       *spec.Nullable[uint32]                       // attribute 0x0009
+	Weighting                         *spec.Nullable[uint16]                       // attribute 0x000A
+	DataVersion                       *spec.Nullable[uint16]                       // attribute 0x000B
+	StableDataVersion                 *spec.Nullable[uint16]                       // attribute 0x000C
+	LeaderRouterId                    *spec.Nullable[uint8]                        // attribute 0x000D
+	DetachedRoleCount                 *uint16                                      // attribute 0x000E
+	ChildRoleCount                    *uint16                                      // attribute 0x000F
+	RouterRoleCount                   *uint16                                      // attribute 0x0010
+	LeaderRoleCount                   *uint16                                      // attribute 0x0011
+	AttachAttemptCount                *uint16                                      // attribute 0x0012
+	PartitionIdChangeCount            *uint16                                      // attribute 0x0013
+	BetterPartitionAttachAttemptCount *uint16                                      // attribute 0x0014
+	ParentChangeCount                 *uint16                                      // attribute 0x0015
+	TxTotalCount                      *uint32                                      // attribute 0x0016
+	TxUnicastCount                    *uint32                                      // attribute 0x0017
+	TxBroadcastCount                  *uint32                                      // attribute 0x0018
+	TxAckRequestedCount               *uint32                                      // attribute 0x0019
+	TxAckedCount                      *uint32                                      // attribute 0x001A
+	TxNoAckRequestedCount             *uint32                                      // attribute 0x001B
+	TxDataCount                       *uint32                                      // attribute 0x001C
+	TxDataPollCount                   *uint32                                      // attribute 0x001D
+	TxBeaconCount                     *uint32                                      // attribute 0x001E
+	TxBeaconRequestCount              *uint32                                      // attribute 0x001F
+	TxOtherCount                      *uint32                                      // attribute 0x0020
+	TxRetryCount                      *uint32                                      // attribute 0x0021
+	TxDirectMaxRetryExpiryCount       *uint32                                      // attribute 0x0022
+	TxIndirectMaxRetryExpiryCount     *uint32                                      // attribute 0x0023
+	TxErrCcaCount                     *uint32                                      // attribute 0x0024
+	TxErrAbortCount                   *uint32                                      // attribute 0x0025
+	TxErrBusyChannelCount             *uint32                                      // attribute 0x0026
+	RxTotalCount                      *uint32                                      // attribute 0x0027
+	RxUnicastCount                    *uint32                                      // attribute 0x0028
+	RxBroadcastCount                  *uint32                                      // attribute 0x0029
+	RxDataCount                       *uint32                                      // attribute 0x002A
+	RxDataPollCount                   *uint32                                      // attribute 0x002B
+	RxBeaconCount                     *uint32                                      // attribute 0x002C
+	RxBeaconRequestCount              *uint32                                      // attribute 0x002D
+	RxOtherCount                      *uint32                                      // attribute 0x002E
+	RxAddressFilteredCount            *uint32                                      // attribute 0x002F
+	RxDestAddrFilteredCount           *uint32                                      // attribute 0x0030
+	RxDuplicatedCount                 *uint32                                      // attribute 0x0031
+	RxErrNoFrameCount                 *uint32                                      // attribute 0x0032
+	RxErrUnknownNeighborCount         *uint32                                      // attribute 0x0033
+	RxErrInvalidSrcAddrCount          *uint32                                      // attribute 0x0034
+	RxErrSecCount                     *uint32                                      // attribute 0x0035
+	RxErrFcsCount                     *uint32                                      // attribute 0x0036
+	RxErrOtherCount                   *uint32                                      // attribute 0x0037
+	ActiveTimestamp                   *spec.Nullable[uint64]                       // attribute 0x0038
+	PendingTimestamp                  *spec.Nullable[uint64]                       // attribute 0x0039
+	Delay                             *spec.Nullable[uint32]                       // attribute 0x003A
+	SecurityPolicy                    *spec.Nullable[SecurityPolicy]               // attribute 0x003B
+	ChannelPage0Mask                  *spec.Nullable[[]byte]                       // attribute 0x003C
+	OperationalDatasetComponents      *spec.Nullable[OperationalDatasetComponents] // attribute 0x003D
+	ActiveNetworkFaultsList           *[]NetworkFaultEnum                          // attribute 0x003E
+	ExtAddress                        *spec.Nullable[uint64]                       // attribute 0x003F
+	Rloc16                            *spec.Nullable[uint16]                       // attribute 0x0040
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -552,26 +554,50 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.Channel != nil {
-		v[AttrChannel] = *p.Channel
+		if p.Channel.Null {
+			v[AttrChannel] = nil
+		} else {
+			v[AttrChannel] = p.Channel.Value
+		}
 	}
 	if p.RoutingRole != nil {
-		v[AttrRoutingRole] = *p.RoutingRole
+		if p.RoutingRole.Null {
+			v[AttrRoutingRole] = nil
+		} else {
+			v[AttrRoutingRole] = p.RoutingRole.Value
+		}
 	}
 	if p.NetworkName != nil {
-		v[AttrNetworkName] = *p.NetworkName
+		if p.NetworkName.Null {
+			v[AttrNetworkName] = nil
+		} else {
+			v[AttrNetworkName] = p.NetworkName.Value
+		}
 	}
 	if p.PanId != nil {
-		v[AttrPanId] = *p.PanId
+		if p.PanId.Null {
+			v[AttrPanId] = nil
+		} else {
+			v[AttrPanId] = p.PanId.Value
+		}
 	}
 	if p.ExtendedPanId != nil {
-		v[AttrExtendedPanId] = *p.ExtendedPanId
+		if p.ExtendedPanId.Null {
+			v[AttrExtendedPanId] = nil
+		} else {
+			v[AttrExtendedPanId] = p.ExtendedPanId.Value
+		}
 	}
 	if p.MeshLocalPrefix != nil {
-		v[AttrMeshLocalPrefix] = *p.MeshLocalPrefix
+		if p.MeshLocalPrefix.Null {
+			v[AttrMeshLocalPrefix] = nil
+		} else {
+			v[AttrMeshLocalPrefix] = p.MeshLocalPrefix.Value
+		}
 	}
 	if p.OverrunCount != nil {
 		v[AttrOverrunCount] = *p.OverrunCount
@@ -583,19 +609,39 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrRouteTable] = spec.List[RouteTableStruct](*p.RouteTable)
 	}
 	if p.PartitionId != nil {
-		v[AttrPartitionId] = *p.PartitionId
+		if p.PartitionId.Null {
+			v[AttrPartitionId] = nil
+		} else {
+			v[AttrPartitionId] = p.PartitionId.Value
+		}
 	}
 	if p.Weighting != nil {
-		v[AttrWeighting] = *p.Weighting
+		if p.Weighting.Null {
+			v[AttrWeighting] = nil
+		} else {
+			v[AttrWeighting] = p.Weighting.Value
+		}
 	}
 	if p.DataVersion != nil {
-		v[AttrDataVersion] = *p.DataVersion
+		if p.DataVersion.Null {
+			v[AttrDataVersion] = nil
+		} else {
+			v[AttrDataVersion] = p.DataVersion.Value
+		}
 	}
 	if p.StableDataVersion != nil {
-		v[AttrStableDataVersion] = *p.StableDataVersion
+		if p.StableDataVersion.Null {
+			v[AttrStableDataVersion] = nil
+		} else {
+			v[AttrStableDataVersion] = p.StableDataVersion.Value
+		}
 	}
 	if p.LeaderRouterId != nil {
-		v[AttrLeaderRouterId] = *p.LeaderRouterId
+		if p.LeaderRouterId.Null {
+			v[AttrLeaderRouterId] = nil
+		} else {
+			v[AttrLeaderRouterId] = p.LeaderRouterId.Value
+		}
 	}
 	if p.DetachedRoleCount != nil {
 		v[AttrDetachedRoleCount] = *p.DetachedRoleCount
@@ -724,34 +770,63 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrRxErrOtherCount] = *p.RxErrOtherCount
 	}
 	if p.ActiveTimestamp != nil {
-		v[AttrActiveTimestamp] = *p.ActiveTimestamp
+		if p.ActiveTimestamp.Null {
+			v[AttrActiveTimestamp] = nil
+		} else {
+			v[AttrActiveTimestamp] = p.ActiveTimestamp.Value
+		}
 	}
 	if p.PendingTimestamp != nil {
-		v[AttrPendingTimestamp] = *p.PendingTimestamp
+		if p.PendingTimestamp.Null {
+			v[AttrPendingTimestamp] = nil
+		} else {
+			v[AttrPendingTimestamp] = p.PendingTimestamp.Value
+		}
 	}
 	if p.Delay != nil {
-		v[AttrDelay] = *p.Delay
+		if p.Delay.Null {
+			v[AttrDelay] = nil
+		} else {
+			v[AttrDelay] = p.Delay.Value
+		}
 	}
 	if p.SecurityPolicy != nil {
-		v[AttrSecurityPolicy] = *p.SecurityPolicy
+		if p.SecurityPolicy.Null {
+			v[AttrSecurityPolicy] = nil
+		} else {
+			v[AttrSecurityPolicy] = p.SecurityPolicy.Value
+		}
 	}
 	if p.ChannelPage0Mask != nil {
-		v[AttrChannelPage0Mask] = *p.ChannelPage0Mask
+		if p.ChannelPage0Mask.Null {
+			v[AttrChannelPage0Mask] = nil
+		} else {
+			v[AttrChannelPage0Mask] = p.ChannelPage0Mask.Value
+		}
 	}
 	if p.OperationalDatasetComponents != nil {
-		v[AttrOperationalDatasetComponents] = *p.OperationalDatasetComponents
+		if p.OperationalDatasetComponents.Null {
+			v[AttrOperationalDatasetComponents] = nil
+		} else {
+			v[AttrOperationalDatasetComponents] = p.OperationalDatasetComponents.Value
+		}
 	}
 	if p.ActiveNetworkFaultsList != nil {
 		v[AttrActiveNetworkFaultsList] = *p.ActiveNetworkFaultsList
 	}
 	if p.ExtAddress != nil {
-		v[AttrExtAddress] = *p.ExtAddress
+		if p.ExtAddress.Null {
+			v[AttrExtAddress] = nil
+		} else {
+			v[AttrExtAddress] = p.ExtAddress.Value
+		}
 	}
 	if p.Rloc16 != nil {
-		v[AttrRloc16] = *p.Rloc16
-	}
-	for _, id := range p.Null {
-		v[id] = nil
+		if p.Rloc16.Null {
+			v[AttrRloc16] = nil
+		} else {
+			v[AttrRloc16] = p.Rloc16.Value
+		}
 	}
 	return v
 }
@@ -761,23 +836,13 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 // state, typed change reports, a write veto, typed command handlers and
 // typed events. It adds no behavior: each method reaches the server's
 // own. It is not a contract.ClusterServer: mount the underlying server,
-// not this one.
+// not this one. A device hands it out — the typed accessor of the
+// cluster on its device type, device.ServerOf on any device — bound to
+// the server the device mounts for the cluster.
 type Server struct{ specserver.Wrapper }
 
-// Wrap returns srv as the typed server; nil for nil. A typed server is
-// no contract.ClusterServer, so it is never wrapped twice. Its
-// asynchronous callbacks need a queue: WrapOn.
-func Wrap(srv contract.ClusterServer) *Server { return WrapOn(srv, nil) }
-
-// WrapOn is Wrap with the queue the typed server's asynchronous
-// callbacks (OnChangedAsync) run on — a device's, which its typed
-// accessors pass; nil for a nil srv.
-func WrapOn(srv contract.ClusterServer, q specserver.Queue) *Server {
-	if srv == nil {
-		return nil
-	}
-	return &Server{specserver.NewWrapperOn(srv, q)}
-}
+// ClusterID implements specserver.Typed: the cluster the typed server types.
+func (*Server) ClusterID() datatype.ClusterID { return ClusterID }
 
 // Set applies p through the server's SetAttributes: every value is
 // checked, and all of them are stored or none; specserver.ErrNotSettable for
@@ -807,10 +872,10 @@ func (s *Server) MarkChanged(attrIDs ...datatype.AttributeID) error {
 
 // OnChangedAsync is OnChanged with fn queued: the state and the change
 // are taken when the server reports it, and fn runs later on the
-// device's goroutine, one call after the other. A server wrapped
-// outside a device (Wrap) has no queue and delivers nothing, as a
-// device not added delivers nothing. It returns the unsubscribe
-// function.
+// device's goroutine, one call after the other. A typed server outside
+// a device's accessors — a declaration's hook — has no queue and
+// delivers nothing, as a device not added delivers nothing. It returns
+// the unsubscribe function.
 func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {
 	return specserver.OnChangedAsync(s.Wrapper, fn)
 }
@@ -876,6 +941,42 @@ func (s *Server) Host() Host {
 	return h
 }
 
+// Commands selects optional commands of the ThreadNetworkDiagnostics cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	ResetCounts bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.ResetCounts {
+		ids = append(ids, CmdResetCounts)
+	}
+	return ids
+}
+
+// Events selects optional events of the ThreadNetworkDiagnostics cluster a Declare emits
+// beyond the ones its selection mandates: one field per event of
+// [Definition].
+type Events struct {
+	ConnectionStatus   bool
+	NetworkFaultChange bool
+}
+
+// ids returns the events e selects, in the definition's order.
+func (e Events) ids() []datatype.EventID {
+	var ids []datatype.EventID
+	if e.ConnectionStatus {
+		ids = append(ids, EventConnectionStatus)
+	}
+	if e.NetworkFaultChange {
+		ids = append(ids, EventNetworkFaultChange)
+	}
+	return ids
+}
+
 // Declare is the declaration of the ThreadNetworkDiagnostics cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -898,10 +999,10 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// Events are optional events the server emits beyond the ones the
 	// selection mandates (Server.Record<Event>).
-	Events []datatype.EventID
+	Events Events
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -926,8 +1027,8 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
-	decl.Elements.Events = append(decl.Elements.Events, d.Events...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
+	decl.Elements.Events = append(decl.Elements.Events, d.Events.ids()...)
 	if d.HandleResetCounts != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdResetCounts)
 		decl.Attach = d.attach
@@ -941,9 +1042,13 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 }
 
 // attach installs the declaration's veto and handlers on srv; the
-// error names each one the server refused.
+// error names each one the server refused, and a server of another
+// cluster is refused whole (specserver.ErrWrongCluster).
 func (d Declare) attach(srv contract.ClusterServer) error {
-	s := Wrap(srv)
+	s, err := wrapseam.Of[Server](srv, nil)
+	if err != nil {
+		return fmt.Errorf("%s: %w", Name, err)
+	}
 	var errs []error
 	if d.OnWrite != nil {
 		errs = append(errs, specserver.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))

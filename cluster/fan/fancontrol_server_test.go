@@ -53,14 +53,14 @@ func (d *device) FanState() fandef.State {
 	return d.st
 }
 
-func settingOf(v *uint8, attr datatype.AttributeID, null []datatype.AttributeID) *fanSetting {
+func settingOf(v *spec.Nullable[uint8]) *fanSetting {
 	switch {
-	case slices.Contains(null, attr):
-		return &fanSetting{Null: true}
-	case v != nil:
-		return &fanSetting{Value: *v}
-	default:
+	case v == nil:
 		return nil
+	case v.Null:
+		return &fanSetting{Null: true}
+	default:
+		return &fanSetting{Value: v.Value}
 	}
 }
 
@@ -85,8 +85,8 @@ func (d *device) ApplyFanSettings(_ context.Context, p fandef.Patch) error {
 		return nil
 	}
 	s := fanSettings{
-		FanMode: p.FanMode, PercentSetting: settingOf(p.PercentSetting, fandef.AttrPercentSetting, p.Null),
-		SpeedSetting: settingOf(p.SpeedSetting, fandef.AttrSpeedSetting, p.Null),
+		FanMode: p.FanMode, PercentSetting: settingOf(p.PercentSetting),
+		SpeedSetting: settingOf(p.SpeedSetting),
 	}
 	d.applied = append(d.applied, s)
 	if s.FanMode != nil {

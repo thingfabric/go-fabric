@@ -7,6 +7,7 @@ package electricalenergymeasurement
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 var _ = spec.Register
@@ -77,16 +79,24 @@ func TestCloneIsDeep(t *testing.T) {
 // TestTypedServer drives every method of the typed server once.
 func TestTypedServer(t *testing.T) {
 	t.Parallel()
-	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
-		t.Error("Wrap(nil) is not nil")
+	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
+		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
 	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Wrap(srv)
-	if s.Underlying() != srv {
+	s := wrapseam.Wrap[Server](srv)
+	if s.Underlying() != srv || s.ClusterID() != ClusterID {
 		t.Error("the typed server does not hold its server")
+	}
+	// A server of another cluster is refused, never typed as this one.
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
 	if err := s.Set(Patch{}); err != nil {
 		t.Error(err)
@@ -94,12 +104,29 @@ func TestTypedServer(t *testing.T) {
 	_ = s.Get()
 	full := Patch{
 		Accuracy:                 new(MeasurementAccuracyStruct),
-		CumulativeEnergyImported: new(EnergyMeasurementStruct),
-		CumulativeEnergyExported: new(EnergyMeasurementStruct),
-		PeriodicEnergyImported:   new(EnergyMeasurementStruct),
-		PeriodicEnergyExported:   new(EnergyMeasurementStruct),
-		CumulativeEnergyReset:    new(CumulativeEnergyResetStruct),
-		Null:                     []datatype.AttributeID{0xFFFFFFFF},
+		CumulativeEnergyImported: new(spec.Nullable[EnergyMeasurementStruct]),
+		CumulativeEnergyExported: new(spec.Nullable[EnergyMeasurementStruct]),
+		PeriodicEnergyImported:   new(spec.Nullable[EnergyMeasurementStruct]),
+		PeriodicEnergyExported:   new(spec.Nullable[EnergyMeasurementStruct]),
+		CumulativeEnergyReset:    new(spec.Nullable[CumulativeEnergyResetStruct]),
+	}
+	nulls := (Patch{
+		CumulativeEnergyImported: spectest.Ptr(spec.NullOf[EnergyMeasurementStruct]()),
+		CumulativeEnergyExported: spectest.Ptr(spec.NullOf[EnergyMeasurementStruct]()),
+		PeriodicEnergyImported:   spectest.Ptr(spec.NullOf[EnergyMeasurementStruct]()),
+		PeriodicEnergyExported:   spectest.Ptr(spec.NullOf[EnergyMeasurementStruct]()),
+		CumulativeEnergyReset:    spectest.Ptr(spec.NullOf[CumulativeEnergyResetStruct]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrCumulativeEnergyImported,
+		AttrCumulativeEnergyExported,
+		AttrPeriodicEnergyImported,
+		AttrPeriodicEnergyExported,
+		AttrCumulativeEnergyReset,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -110,11 +137,11 @@ func TestTypedServer(t *testing.T) {
 	// device reads from the same stored values.
 	sample := Patch{
 		Accuracy:                 spectest.Ptr(MeasurementAccuracyStruct{MeasurementType: MeasurementTypeEnum(0), Measured: true, MinMeasuredValue: int64(1), MaxMeasuredValue: int64(1), AccuracyRanges: []MeasurementAccuracyRangeStruct{MeasurementAccuracyRangeStruct{RangeMin: int64(1), RangeMax: int64(1), PercentMax: spectest.Ptr(uint16(1)), PercentMin: spectest.Ptr(uint16(1)), PercentTypical: spectest.Ptr(uint16(1)), FixedMax: spectest.Ptr(uint64(1)), FixedMin: spectest.Ptr(uint64(1)), FixedTypical: spectest.Ptr(uint64(1))}}}),
-		CumulativeEnergyImported: spectest.Ptr(EnergyMeasurementStruct{Energy: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), ApparentEnergy: spectest.Ptr(int64(1)), ReactiveEnergy: spectest.Ptr(int64(1))}),
-		CumulativeEnergyExported: spectest.Ptr(EnergyMeasurementStruct{Energy: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), ApparentEnergy: spectest.Ptr(int64(1)), ReactiveEnergy: spectest.Ptr(int64(1))}),
-		PeriodicEnergyImported:   spectest.Ptr(EnergyMeasurementStruct{Energy: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), ApparentEnergy: spectest.Ptr(int64(1)), ReactiveEnergy: spectest.Ptr(int64(1))}),
-		PeriodicEnergyExported:   spectest.Ptr(EnergyMeasurementStruct{Energy: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), ApparentEnergy: spectest.Ptr(int64(1)), ReactiveEnergy: spectest.Ptr(int64(1))}),
-		CumulativeEnergyReset:    spectest.Ptr(CumulativeEnergyResetStruct{ImportedResetTimestamp: spectest.Ptr(spec.ValueOf(uint32(1))), ExportedResetTimestamp: spectest.Ptr(spec.ValueOf(uint32(1))), ImportedResetSystime: spectest.Ptr(spec.ValueOf(uint64(1))), ExportedResetSystime: spectest.Ptr(spec.ValueOf(uint64(1)))}),
+		CumulativeEnergyImported: spectest.Ptr(spec.ValueOf(EnergyMeasurementStruct{Energy: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), ApparentEnergy: spectest.Ptr(int64(1)), ReactiveEnergy: spectest.Ptr(int64(1))})),
+		CumulativeEnergyExported: spectest.Ptr(spec.ValueOf(EnergyMeasurementStruct{Energy: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), ApparentEnergy: spectest.Ptr(int64(1)), ReactiveEnergy: spectest.Ptr(int64(1))})),
+		PeriodicEnergyImported:   spectest.Ptr(spec.ValueOf(EnergyMeasurementStruct{Energy: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), ApparentEnergy: spectest.Ptr(int64(1)), ReactiveEnergy: spectest.Ptr(int64(1))})),
+		PeriodicEnergyExported:   spectest.Ptr(spec.ValueOf(EnergyMeasurementStruct{Energy: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), ApparentEnergy: spectest.Ptr(int64(1)), ReactiveEnergy: spectest.Ptr(int64(1))})),
+		CumulativeEnergyReset:    spectest.Ptr(spec.ValueOf(CumulativeEnergyResetStruct{ImportedResetTimestamp: spectest.Ptr(spec.ValueOf(uint32(1))), ExportedResetTimestamp: spectest.Ptr(spec.ValueOf(uint32(1))), ImportedResetSystime: spectest.Ptr(spec.ValueOf(uint64(1))), ExportedResetSystime: spectest.Ptr(spec.ValueOf(uint64(1)))})),
 	}
 	stored := sample.AttributeValues()
 	var device State
@@ -131,8 +158,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 6 {
 		t.Errorf("StateFrom(nil): %v absent, want all 6", absent)
 	}
-	if len(values) != 7 {
-		t.Errorf("a patch of every field sets %d values, want 7", len(values))
+	if len(values) != 6 {
+		t.Errorf("a patch of every field sets %d values, want 6", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -142,7 +169,7 @@ func TestTypedServer(t *testing.T) {
 	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv})                   // no EmitEvent
+	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv})  // no EmitEvent
 	_ = s.RecordCumulativeEnergyMeasured(CumulativeEnergyMeasuredEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordCumulativeEnergyMeasured(CumulativeEnergyMeasuredEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordCumulativeEnergyMeasured on a server without EmitEvent: %v", err)
@@ -166,7 +193,10 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
 	}
-	if decl := (Declare{Events: []datatype.EventID{EventCumulativeEnergyMeasured}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
+	}
+	if decl := (Declare{Events: Events{CumulativeEnergyMeasured: true, PeriodicEnergyMeasured: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 2 || decl.Elements.Events[0] != EventCumulativeEnergyMeasured {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

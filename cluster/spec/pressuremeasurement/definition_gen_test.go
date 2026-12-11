@@ -7,6 +7,7 @@ package pressuremeasurement
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 var _ = spec.Register
@@ -52,32 +54,59 @@ func TestCloneIsDeep(t *testing.T) {
 // TestTypedServer drives every method of the typed server once.
 func TestTypedServer(t *testing.T) {
 	t.Parallel()
-	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
-		t.Error("Wrap(nil) is not nil")
+	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
+		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
 	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Wrap(srv)
-	if s.Underlying() != srv {
+	s := wrapseam.Wrap[Server](srv)
+	if s.Underlying() != srv || s.ClusterID() != ClusterID {
 		t.Error("the typed server does not hold its server")
+	}
+	// A server of another cluster is refused, never typed as this one.
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
 	if err := s.Set(Patch{}); err != nil {
 		t.Error(err)
 	}
 	_ = s.Get()
 	full := Patch{
-		MeasuredValue:    new(int16),
-		MinMeasuredValue: new(int16),
-		MaxMeasuredValue: new(int16),
+		MeasuredValue:    new(spec.Nullable[int16]),
+		MinMeasuredValue: new(spec.Nullable[int16]),
+		MaxMeasuredValue: new(spec.Nullable[int16]),
 		Tolerance:        new(uint16),
-		ScaledValue:      new(int16),
-		MinScaledValue:   new(int16),
-		MaxScaledValue:   new(int16),
+		ScaledValue:      new(spec.Nullable[int16]),
+		MinScaledValue:   new(spec.Nullable[int16]),
+		MaxScaledValue:   new(spec.Nullable[int16]),
 		ScaledTolerance:  new(uint16),
 		Scale:            new(int8),
-		Null:             []datatype.AttributeID{0xFFFFFFFF},
+	}
+	nulls := (Patch{
+		MeasuredValue:    spectest.Ptr(spec.NullOf[int16]()),
+		MinMeasuredValue: spectest.Ptr(spec.NullOf[int16]()),
+		MaxMeasuredValue: spectest.Ptr(spec.NullOf[int16]()),
+		ScaledValue:      spectest.Ptr(spec.NullOf[int16]()),
+		MinScaledValue:   spectest.Ptr(spec.NullOf[int16]()),
+		MaxScaledValue:   spectest.Ptr(spec.NullOf[int16]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrMeasuredValue,
+		AttrMinMeasuredValue,
+		AttrMaxMeasuredValue,
+		AttrScaledValue,
+		AttrMinScaledValue,
+		AttrMaxScaledValue,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -87,13 +116,13 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		MeasuredValue:    spectest.Ptr(int16(1)),
-		MinMeasuredValue: spectest.Ptr(int16(1)),
-		MaxMeasuredValue: spectest.Ptr(int16(1)),
+		MeasuredValue:    spectest.Ptr(spec.ValueOf(int16(1))),
+		MinMeasuredValue: spectest.Ptr(spec.ValueOf(int16(1))),
+		MaxMeasuredValue: spectest.Ptr(spec.ValueOf(int16(1))),
 		Tolerance:        spectest.Ptr(uint16(1)),
-		ScaledValue:      spectest.Ptr(int16(1)),
-		MinScaledValue:   spectest.Ptr(int16(1)),
-		MaxScaledValue:   spectest.Ptr(int16(1)),
+		ScaledValue:      spectest.Ptr(spec.ValueOf(int16(1))),
+		MinScaledValue:   spectest.Ptr(spec.ValueOf(int16(1))),
+		MaxScaledValue:   spectest.Ptr(spec.ValueOf(int16(1))),
 		ScaledTolerance:  spectest.Ptr(uint16(1)),
 		Scale:            spectest.Ptr(int8(1)),
 	}
@@ -112,8 +141,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 9 {
 		t.Errorf("StateFrom(nil): %v absent, want all 9", absent)
 	}
-	if len(values) != 10 {
-		t.Errorf("a patch of every field sets %d values, want 10", len(values))
+	if len(values) != 9 {
+		t.Errorf("a patch of every field sets %d values, want 9", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -137,5 +166,8 @@ func TestTypedServer(t *testing.T) {
 	}
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
+	}
+	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
 	}
 }

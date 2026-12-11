@@ -75,7 +75,7 @@ func TestPumpSpeedLimitsWithoutAuto(t *testing.T) {
 	lo, hi := uint16(500), uint16(3200)
 	d, err := newWith(PumpType(), testOptions("pump"), pumpdef.Declare{
 		Features: pumpdef.FeatureConstantSpeed, StateSource: fakePump{},
-		Initial: pumpdef.Patch{MinConstSpeed: &lo, MaxConstSpeed: &hi},
+		Initial: pumpdef.Patch{MinConstSpeed: new(spec.ValueOf(lo)), MaxConstSpeed: new(spec.ValueOf(hi))},
 	})
 	if err != nil {
 		t.Fatal(err)

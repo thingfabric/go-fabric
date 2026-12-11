@@ -64,10 +64,10 @@ func NewSoilSensor(ctx context.Context, opts Options, decls ...Declaration) (*So
 
 // SoilMeasurement is the device's typed SoilMeasurement server; the type mandates it.
 func (d *SoilSensor) SoilMeasurement() *soilmeasurementdef.Server {
-	return soilmeasurementdef.WrapOn(d.Server(0x0430), d.queue)
+	return accessor[soilmeasurementdef.Server](d.Device)
 }
 
 // TemperatureMeasurement is the device's typed TemperatureMeasurement server, nil until a declaration mounts it.
 func (d *SoilSensor) TemperatureMeasurement() *temperaturemeasurementdef.Server {
-	return temperaturemeasurementdef.WrapOn(d.Server(0x0402), d.queue)
+	return accessor[temperaturemeasurementdef.Server](d.Device)
 }

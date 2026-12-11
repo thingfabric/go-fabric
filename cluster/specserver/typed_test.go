@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // hepaState and hepaPatch have the shape script/clustergen generates for
@@ -286,8 +287,14 @@ func (n *valueNotifier) OnMatterValueChanged(cb func()) func() {
 func TestWrapper(t *testing.T) {
 	t.Parallel()
 	b := &bare{}
-	if specserver.NewWrapper(b).Underlying() != contract.ClusterServer(b) {
+	srv := hepaServer(t, specserver.Config{})
+	if wrapseam.Wrap[hepa.Server](srv).Underlying() != contract.ClusterServer(srv) {
 		t.Error("the wrapper does not hold its server")
+	}
+	// A server of another cluster is never bound to the typed server
+	// (review finding #102).
+	if s, err := wrapseam.Of[hepa.Server](b, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("a server of another cluster bound: %v, %v", s, err)
 	}
 	server := reflect.TypeFor[contract.ClusterServer]()
 	for _, typ := range []reflect.Type{reflect.TypeFor[specserver.Wrapper](), reflect.TypeFor[*specserver.Wrapper]()} {

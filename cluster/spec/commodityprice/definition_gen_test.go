@@ -7,6 +7,7 @@ package commodityprice
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 var _ = spec.Register
@@ -77,16 +79,24 @@ func TestCloneIsDeep(t *testing.T) {
 // TestTypedServer drives every method of the typed server once.
 func TestTypedServer(t *testing.T) {
 	t.Parallel()
-	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
-		t.Error("Wrap(nil) is not nil")
+	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
+		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
 	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Wrap(srv)
-	if s.Underlying() != srv {
+	s := wrapseam.Wrap[Server](srv)
+	if s.Underlying() != srv || s.ClusterID() != ClusterID {
 		t.Error("the typed server does not hold its server")
+	}
+	// A server of another cluster is refused, never typed as this one.
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
 	if err := s.Set(Patch{}); err != nil {
 		t.Error(err)
@@ -94,10 +104,21 @@ func TestTypedServer(t *testing.T) {
 	_ = s.Get()
 	full := Patch{
 		TariffUnit:    new(TariffUnitEnum),
-		Currency:      new(Currency),
-		CurrentPrice:  new(CommodityPriceStruct),
+		Currency:      new(spec.Nullable[Currency]),
+		CurrentPrice:  new(spec.Nullable[CommodityPriceStruct]),
 		PriceForecast: new([]CommodityPriceStruct),
-		Null:          []datatype.AttributeID{0xFFFFFFFF},
+	}
+	nulls := (Patch{
+		Currency:     spectest.Ptr(spec.NullOf[Currency]()),
+		CurrentPrice: spectest.Ptr(spec.NullOf[CommodityPriceStruct]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrCurrency,
+		AttrCurrentPrice,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -108,8 +129,8 @@ func TestTypedServer(t *testing.T) {
 	// device reads from the same stored values.
 	sample := Patch{
 		TariffUnit:    spectest.Ptr(TariffUnitEnum(0)),
-		Currency:      spectest.Ptr(Currency{Currency: uint16(1), DecimalPoints: uint8(1)}),
-		CurrentPrice:  spectest.Ptr(CommodityPriceStruct{PeriodStart: uint32(1), PeriodEnd: spec.ValueOf(uint32(1)), Price: spectest.Ptr(int64(1)), PriceLevel: spectest.Ptr(int16(1)), Description: spectest.Ptr("x"), Components: spectest.Ptr([]CommodityPriceComponentStruct{CommodityPriceComponentStruct{Price: int64(1), Source: TariffPriceTypeEnum(0), Description: spectest.Ptr("x"), TariffComponentId: spectest.Ptr(uint32(1))}})}),
+		Currency:      spectest.Ptr(spec.ValueOf(Currency{Currency: uint16(1), DecimalPoints: uint8(1)})),
+		CurrentPrice:  spectest.Ptr(spec.ValueOf(CommodityPriceStruct{PeriodStart: uint32(1), PeriodEnd: spec.ValueOf(uint32(1)), Price: spectest.Ptr(int64(1)), PriceLevel: spectest.Ptr(int16(1)), Description: spectest.Ptr("x"), Components: spectest.Ptr([]CommodityPriceComponentStruct{CommodityPriceComponentStruct{Price: int64(1), Source: TariffPriceTypeEnum(0), Description: spectest.Ptr("x"), TariffComponentId: spectest.Ptr(uint32(1))}})})),
 		PriceForecast: spectest.Ptr([]CommodityPriceStruct{CommodityPriceStruct{PeriodStart: uint32(1), PeriodEnd: spec.ValueOf(uint32(1)), Price: spectest.Ptr(int64(1)), PriceLevel: spectest.Ptr(int16(1)), Description: spectest.Ptr("x"), Components: spectest.Ptr([]CommodityPriceComponentStruct{CommodityPriceComponentStruct{Price: int64(1), Source: TariffPriceTypeEnum(0), Description: spectest.Ptr("x"), TariffComponentId: spectest.Ptr(uint32(1))}})}}),
 	}
 	stored := sample.AttributeValues()
@@ -127,8 +148,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 4 {
 		t.Errorf("StateFrom(nil): %v absent, want all 4", absent)
 	}
-	if len(values) != 5 {
-		t.Errorf("a patch of every field sets %d values, want 5", len(values))
+	if len(values) != 4 {
+		t.Errorf("a patch of every field sets %d values, want 4", len(values))
 	}
 	if _, ok := values[AttrPriceForecast].(spec.List[CommodityPriceStruct]); !ok {
 		t.Errorf("PriceForecast is stored as %T, want its spec.List", values[AttrPriceForecast])
@@ -151,8 +172,8 @@ func TestTypedServer(t *testing.T) {
 	}); err == nil {
 		t.Error("HandleGetDetailedForecastRequest: a command the server does not accept was registered")
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.RecordPriceChange(PriceChangeEvent{})         // not in the empty definition's EventList: refused
+	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
+	_ = s.RecordPriceChange(PriceChangeEvent{})                          // not in the empty definition's EventList: refused
 	if err := bare.RecordPriceChange(PriceChangeEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordPriceChange on a server without EmitEvent: %v", err)
 	}
@@ -171,6 +192,9 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
 	}
+	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
+	}
 	// Every handler declared: each is installed, and refused by the
 	// empty definition's AcceptedCommandList.
 	all := d
@@ -183,10 +207,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdGetDetailedPriceRequest}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{GetDetailedPriceRequest: true, GetDetailedForecastRequest: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Elements.Commands[0] != CmdGetDetailedPriceRequest {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: []datatype.EventID{EventPriceChange}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: Events{PriceChange: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventPriceChange {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

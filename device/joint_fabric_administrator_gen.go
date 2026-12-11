@@ -59,10 +59,10 @@ func NewJointFabricAdministrator(ctx context.Context, opts Options, decls ...Dec
 
 // JointFabricDatastore is the device's typed JointFabricDatastore server; the type mandates it.
 func (d *JointFabricAdministrator) JointFabricDatastore() *jointfabricdatastoredef.Server {
-	return jointfabricdatastoredef.WrapOn(d.Server(0x0752), d.queue)
+	return accessor[jointfabricdatastoredef.Server](d.Device)
 }
 
 // JointFabricAdministrator is the device's typed JointFabricAdministrator server; the type mandates it.
 func (d *JointFabricAdministrator) JointFabricAdministrator() *jointfabricadministratordef.Server {
-	return jointfabricadministratordef.WrapOn(d.Server(0x0753), d.queue)
+	return accessor[jointfabricadministratordef.Server](d.Device)
 }

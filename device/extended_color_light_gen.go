@@ -105,16 +105,14 @@ func NewExtendedColorLight(ctx context.Context, opts Options, decls ...Declarati
 }
 
 // OnOff is the device's typed OnOff server; the type mandates it.
-func (d *ExtendedColorLight) OnOff() *onoffdef.Server {
-	return onoffdef.WrapOn(d.Server(0x0006), d.queue)
-}
+func (d *ExtendedColorLight) OnOff() *onoffdef.Server { return accessor[onoffdef.Server](d.Device) }
 
 // LevelControl is the device's typed LevelControl server; the type mandates it.
 func (d *ExtendedColorLight) LevelControl() *levelcontroldef.Server {
-	return levelcontroldef.WrapOn(d.Server(0x0008), d.queue)
+	return accessor[levelcontroldef.Server](d.Device)
 }
 
 // ColorControl is the device's typed ColorControl server; the type mandates it.
 func (d *ExtendedColorLight) ColorControl() *colorcontroldef.Server {
-	return colorcontroldef.WrapOn(d.Server(0x0300), d.queue)
+	return accessor[colorcontroldef.Server](d.Device)
 }

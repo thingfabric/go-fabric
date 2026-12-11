@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	descriptordef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	epmdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
 	psdef "thingfabric.dev/go-fabric/cluster/spec/powersource"
@@ -31,7 +32,7 @@ import (
 func TestBridgedDeviceDeclaresPowerSource(t *testing.T) {
 	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "light"},
 		psdef.Declare{Features: psdef.FeatureBattery, Initial: psdef.Patch{
-			Order: new(uint8(0)), BatReplacementNeeded: new(false), BatPercentRemaining: new(uint8(160)),
+			Order: new(uint8(0)), BatReplacementNeeded: new(false), BatPercentRemaining: new(spec.ValueOf(uint8(160))),
 		}})
 	if err != nil {
 		t.Fatal(err)
@@ -78,7 +79,7 @@ func TestBridgedDeviceDeclaresPowerSource(t *testing.T) {
 	}
 
 	if err := pair.Device.Act(func(*node.Node) error {
-		return light.PowerSource().Set(psdef.Patch{BatPercentRemaining: new(uint8(40))})
+		return light.PowerSource().Set(psdef.Patch{BatPercentRemaining: new(spec.ValueOf(uint8(40)))})
 	}); err != nil {
 		t.Fatal(err)
 	}

@@ -69,10 +69,10 @@ func NewWaterValve(ctx context.Context, opts Options, decls ...Declaration) (*Wa
 
 // ValveConfigurationAndControl is the device's typed ValveConfigurationAndControl server; the type mandates it.
 func (d *WaterValve) ValveConfigurationAndControl() *valveconfigurationandcontroldef.Server {
-	return valveconfigurationandcontroldef.WrapOn(d.Server(0x0081), d.queue)
+	return accessor[valveconfigurationandcontroldef.Server](d.Device)
 }
 
 // FlowMeasurement is the device's typed FlowMeasurement server, nil until a declaration mounts it.
 func (d *WaterValve) FlowMeasurement() *flowmeasurementdef.Server {
-	return flowmeasurementdef.WrapOn(d.Server(0x0404), d.queue)
+	return accessor[flowmeasurementdef.Server](d.Device)
 }

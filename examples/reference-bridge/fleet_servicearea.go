@@ -13,7 +13,6 @@ import (
 	rvcrdef "thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	sadef "thingfabric.dev/go-fabric/cluster/spec/servicearea"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 )
 
@@ -69,7 +68,7 @@ func (a *vacuumArea) declaration() device.Declaration {
 		Selector: a, Skipper: a,
 		Initial: sadef.Patch{
 			SupportedMaps: &maps, SupportedAreas: &areas,
-			Null: []datatype.AttributeID{sadef.AttrCurrentArea, sadef.AttrEstimatedEndTime}, // served, null
+			CurrentArea: new(spec.NullOf[uint32]()), EstimatedEndTime: new(spec.NullOf[uint32]()), // served, null
 		},
 	}
 }
@@ -79,7 +78,7 @@ func (a *vacuumArea) declaration() device.Declaration {
 // every Progress entry Skipped.
 func (a *vacuumArea) bind(d *device.RoboticVacuumCleaner) {
 	a.mu.Lock()
-	a.srv, a.run = sadef.WrapOn(d.Server(sadef.ClusterID), nil), d.RvcRunMode()
+	a.srv, a.run = d.ServiceArea(), d.RvcRunMode()
 	a.mu.Unlock()
 	a.run.OnChanged(func(st rvcrdef.State, change contract.Change) {
 		if slices.Contains(change.Attributes, rvcrdef.AttrCurrentMode) && st.CurrentMode == rvcIdle {

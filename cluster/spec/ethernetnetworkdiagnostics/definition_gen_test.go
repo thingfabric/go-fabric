@@ -7,6 +7,7 @@ package ethernetnetworkdiagnostics
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 var _ = spec.Register
@@ -60,32 +62,53 @@ func TestCloneIsDeep(t *testing.T) {
 // TestTypedServer drives every method of the typed server once.
 func TestTypedServer(t *testing.T) {
 	t.Parallel()
-	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
-		t.Error("Wrap(nil) is not nil")
+	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
+		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
 	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Wrap(srv)
-	if s.Underlying() != srv {
+	s := wrapseam.Wrap[Server](srv)
+	if s.Underlying() != srv || s.ClusterID() != ClusterID {
 		t.Error("the typed server does not hold its server")
+	}
+	// A server of another cluster is refused, never typed as this one.
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
 	if err := s.Set(Patch{}); err != nil {
 		t.Error(err)
 	}
 	_ = s.Get()
 	full := Patch{
-		PhyRate:        new(PHYRateEnum),
-		FullDuplex:     new(bool),
+		PhyRate:        new(spec.Nullable[PHYRateEnum]),
+		FullDuplex:     new(spec.Nullable[bool]),
 		PacketRxCount:  new(uint64),
 		PacketTxCount:  new(uint64),
 		TxErrCount:     new(uint64),
 		CollisionCount: new(uint64),
 		OverrunCount:   new(uint64),
-		CarrierDetect:  new(bool),
+		CarrierDetect:  new(spec.Nullable[bool]),
 		TimeSinceReset: new(uint64),
-		Null:           []datatype.AttributeID{0xFFFFFFFF},
+	}
+	nulls := (Patch{
+		PhyRate:       spectest.Ptr(spec.NullOf[PHYRateEnum]()),
+		FullDuplex:    spectest.Ptr(spec.NullOf[bool]()),
+		CarrierDetect: spectest.Ptr(spec.NullOf[bool]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrPhyRate,
+		AttrFullDuplex,
+		AttrCarrierDetect,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -95,14 +118,14 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		PhyRate:        spectest.Ptr(PHYRateEnum(0)),
-		FullDuplex:     spectest.Ptr(true),
+		PhyRate:        spectest.Ptr(spec.ValueOf(PHYRateEnum(0))),
+		FullDuplex:     spectest.Ptr(spec.ValueOf(true)),
 		PacketRxCount:  spectest.Ptr(uint64(1)),
 		PacketTxCount:  spectest.Ptr(uint64(1)),
 		TxErrCount:     spectest.Ptr(uint64(1)),
 		CollisionCount: spectest.Ptr(uint64(1)),
 		OverrunCount:   spectest.Ptr(uint64(1)),
-		CarrierDetect:  spectest.Ptr(true),
+		CarrierDetect:  spectest.Ptr(spec.ValueOf(true)),
 		TimeSinceReset: spectest.Ptr(uint64(1)),
 	}
 	stored := sample.AttributeValues()
@@ -120,8 +143,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 9 {
 		t.Errorf("StateFrom(nil): %v absent, want all 9", absent)
 	}
-	if len(values) != 10 {
-		t.Errorf("a patch of every field sets %d values, want 10", len(values))
+	if len(values) != 9 {
+		t.Errorf("a patch of every field sets %d values, want 9", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -149,6 +172,9 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
 	}
+	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
+	}
 	// Every handler declared: each is installed, and refused by the
 	// empty definition's AcceptedCommandList.
 	all := d
@@ -156,7 +182,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdResetCounts}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{ResetCounts: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdResetCounts {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

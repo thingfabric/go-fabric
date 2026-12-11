@@ -7,6 +7,7 @@ package threadnetworkdiagnostics
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 var _ = spec.Register
@@ -73,16 +75,24 @@ func TestCloneIsDeep(t *testing.T) {
 // TestTypedServer drives every method of the typed server once.
 func TestTypedServer(t *testing.T) {
 	t.Parallel()
-	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
-		t.Error("Wrap(nil) is not nil")
+	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
+		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
 	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Wrap(srv)
-	if s.Underlying() != srv {
+	s := wrapseam.Wrap[Server](srv)
+	if s.Underlying() != srv || s.ClusterID() != ClusterID {
 		t.Error("the typed server does not hold its server")
+	}
+	// A server of another cluster is refused, never typed as this one.
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
 	if s.Host() != nil {
 		t.Error("the generated server has the kit server's host methods")
@@ -92,20 +102,20 @@ func TestTypedServer(t *testing.T) {
 	}
 	_ = s.Get()
 	full := Patch{
-		Channel:                           new(uint16),
-		RoutingRole:                       new(RoutingRoleEnum),
-		NetworkName:                       new(string),
-		PanId:                             new(uint16),
-		ExtendedPanId:                     new(uint64),
-		MeshLocalPrefix:                   new([]byte),
+		Channel:                           new(spec.Nullable[uint16]),
+		RoutingRole:                       new(spec.Nullable[RoutingRoleEnum]),
+		NetworkName:                       new(spec.Nullable[string]),
+		PanId:                             new(spec.Nullable[uint16]),
+		ExtendedPanId:                     new(spec.Nullable[uint64]),
+		MeshLocalPrefix:                   new(spec.Nullable[[]byte]),
 		OverrunCount:                      new(uint64),
 		NeighborTable:                     new([]NeighborTableStruct),
 		RouteTable:                        new([]RouteTableStruct),
-		PartitionId:                       new(uint32),
-		Weighting:                         new(uint16),
-		DataVersion:                       new(uint16),
-		StableDataVersion:                 new(uint16),
-		LeaderRouterId:                    new(uint8),
+		PartitionId:                       new(spec.Nullable[uint32]),
+		Weighting:                         new(spec.Nullable[uint16]),
+		DataVersion:                       new(spec.Nullable[uint16]),
+		StableDataVersion:                 new(spec.Nullable[uint16]),
+		LeaderRouterId:                    new(spec.Nullable[uint8]),
 		DetachedRoleCount:                 new(uint16),
 		ChildRoleCount:                    new(uint16),
 		RouterRoleCount:                   new(uint16),
@@ -148,16 +158,61 @@ func TestTypedServer(t *testing.T) {
 		RxErrSecCount:                     new(uint32),
 		RxErrFcsCount:                     new(uint32),
 		RxErrOtherCount:                   new(uint32),
-		ActiveTimestamp:                   new(uint64),
-		PendingTimestamp:                  new(uint64),
-		Delay:                             new(uint32),
-		SecurityPolicy:                    new(SecurityPolicy),
-		ChannelPage0Mask:                  new([]byte),
-		OperationalDatasetComponents:      new(OperationalDatasetComponents),
+		ActiveTimestamp:                   new(spec.Nullable[uint64]),
+		PendingTimestamp:                  new(spec.Nullable[uint64]),
+		Delay:                             new(spec.Nullable[uint32]),
+		SecurityPolicy:                    new(spec.Nullable[SecurityPolicy]),
+		ChannelPage0Mask:                  new(spec.Nullable[[]byte]),
+		OperationalDatasetComponents:      new(spec.Nullable[OperationalDatasetComponents]),
 		ActiveNetworkFaultsList:           new([]NetworkFaultEnum),
-		ExtAddress:                        new(uint64),
-		Rloc16:                            new(uint16),
-		Null:                              []datatype.AttributeID{0xFFFFFFFF},
+		ExtAddress:                        new(spec.Nullable[uint64]),
+		Rloc16:                            new(spec.Nullable[uint16]),
+	}
+	nulls := (Patch{
+		Channel:                      spectest.Ptr(spec.NullOf[uint16]()),
+		RoutingRole:                  spectest.Ptr(spec.NullOf[RoutingRoleEnum]()),
+		NetworkName:                  spectest.Ptr(spec.NullOf[string]()),
+		PanId:                        spectest.Ptr(spec.NullOf[uint16]()),
+		ExtendedPanId:                spectest.Ptr(spec.NullOf[uint64]()),
+		MeshLocalPrefix:              spectest.Ptr(spec.NullOf[[]byte]()),
+		PartitionId:                  spectest.Ptr(spec.NullOf[uint32]()),
+		Weighting:                    spectest.Ptr(spec.NullOf[uint16]()),
+		DataVersion:                  spectest.Ptr(spec.NullOf[uint16]()),
+		StableDataVersion:            spectest.Ptr(spec.NullOf[uint16]()),
+		LeaderRouterId:               spectest.Ptr(spec.NullOf[uint8]()),
+		ActiveTimestamp:              spectest.Ptr(spec.NullOf[uint64]()),
+		PendingTimestamp:             spectest.Ptr(spec.NullOf[uint64]()),
+		Delay:                        spectest.Ptr(spec.NullOf[uint32]()),
+		SecurityPolicy:               spectest.Ptr(spec.NullOf[SecurityPolicy]()),
+		ChannelPage0Mask:             spectest.Ptr(spec.NullOf[[]byte]()),
+		OperationalDatasetComponents: spectest.Ptr(spec.NullOf[OperationalDatasetComponents]()),
+		ExtAddress:                   spectest.Ptr(spec.NullOf[uint64]()),
+		Rloc16:                       spectest.Ptr(spec.NullOf[uint16]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrChannel,
+		AttrRoutingRole,
+		AttrNetworkName,
+		AttrPanId,
+		AttrExtendedPanId,
+		AttrMeshLocalPrefix,
+		AttrPartitionId,
+		AttrWeighting,
+		AttrDataVersion,
+		AttrStableDataVersion,
+		AttrLeaderRouterId,
+		AttrActiveTimestamp,
+		AttrPendingTimestamp,
+		AttrDelay,
+		AttrSecurityPolicy,
+		AttrChannelPage0Mask,
+		AttrOperationalDatasetComponents,
+		AttrExtAddress,
+		AttrRloc16,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -167,20 +222,20 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		Channel:                           spectest.Ptr(uint16(1)),
-		RoutingRole:                       spectest.Ptr(RoutingRoleEnum(0)),
-		NetworkName:                       spectest.Ptr("x"),
-		PanId:                             spectest.Ptr(uint16(1)),
-		ExtendedPanId:                     spectest.Ptr(uint64(1)),
-		MeshLocalPrefix:                   spectest.Ptr([]byte{1}),
+		Channel:                           spectest.Ptr(spec.ValueOf(uint16(1))),
+		RoutingRole:                       spectest.Ptr(spec.ValueOf(RoutingRoleEnum(0))),
+		NetworkName:                       spectest.Ptr(spec.ValueOf("x")),
+		PanId:                             spectest.Ptr(spec.ValueOf(uint16(1))),
+		ExtendedPanId:                     spectest.Ptr(spec.ValueOf(uint64(1))),
+		MeshLocalPrefix:                   spectest.Ptr(spec.ValueOf([]byte{1})),
 		OverrunCount:                      spectest.Ptr(uint64(1)),
 		NeighborTable:                     spectest.Ptr([]NeighborTableStruct{NeighborTableStruct{ExtAddress: uint64(1), Age: uint32(1), Rloc16: uint16(1), LinkFrameCounter: uint32(1), MleFrameCounter: uint32(1), Lqi: uint8(1), AverageRssi: spec.ValueOf(int8(0)), LastRssi: spec.ValueOf(int8(0)), FrameErrorRate: uint8(1), MessageErrorRate: uint8(1), RxOnWhenIdle: true, FullThreadDevice: true, FullNetworkData: true, IsChild: true}}),
 		RouteTable:                        spectest.Ptr([]RouteTableStruct{RouteTableStruct{ExtAddress: uint64(1), Rloc16: uint16(1), RouterId: uint8(1), NextHop: uint8(1), PathCost: uint8(1), LqiIn: uint8(1), LqiOut: uint8(1), Age: uint8(1), Allocated: true, LinkEstablished: true}}),
-		PartitionId:                       spectest.Ptr(uint32(1)),
-		Weighting:                         spectest.Ptr(uint16(1)),
-		DataVersion:                       spectest.Ptr(uint16(1)),
-		StableDataVersion:                 spectest.Ptr(uint16(1)),
-		LeaderRouterId:                    spectest.Ptr(uint8(1)),
+		PartitionId:                       spectest.Ptr(spec.ValueOf(uint32(1))),
+		Weighting:                         spectest.Ptr(spec.ValueOf(uint16(1))),
+		DataVersion:                       spectest.Ptr(spec.ValueOf(uint16(1))),
+		StableDataVersion:                 spectest.Ptr(spec.ValueOf(uint16(1))),
+		LeaderRouterId:                    spectest.Ptr(spec.ValueOf(uint8(1))),
 		DetachedRoleCount:                 spectest.Ptr(uint16(1)),
 		ChildRoleCount:                    spectest.Ptr(uint16(1)),
 		RouterRoleCount:                   spectest.Ptr(uint16(1)),
@@ -223,15 +278,15 @@ func TestTypedServer(t *testing.T) {
 		RxErrSecCount:                     spectest.Ptr(uint32(1)),
 		RxErrFcsCount:                     spectest.Ptr(uint32(1)),
 		RxErrOtherCount:                   spectest.Ptr(uint32(1)),
-		ActiveTimestamp:                   spectest.Ptr(uint64(1)),
-		PendingTimestamp:                  spectest.Ptr(uint64(1)),
-		Delay:                             spectest.Ptr(uint32(1)),
-		SecurityPolicy:                    spectest.Ptr(SecurityPolicy{RotationTime: uint16(1), Flags: uint16(1)}),
-		ChannelPage0Mask:                  spectest.Ptr([]byte{1, 1, 1, 1}),
-		OperationalDatasetComponents:      spectest.Ptr(OperationalDatasetComponents{ActiveTimestampPresent: true, PendingTimestampPresent: true, MasterKeyPresent: true, NetworkNamePresent: true, ExtendedPanIdPresent: true, MeshLocalPrefixPresent: true, DelayPresent: true, PanIdPresent: true, ChannelPresent: true, PskcPresent: true, SecurityPolicyPresent: true, ChannelMaskPresent: true}),
+		ActiveTimestamp:                   spectest.Ptr(spec.ValueOf(uint64(1))),
+		PendingTimestamp:                  spectest.Ptr(spec.ValueOf(uint64(1))),
+		Delay:                             spectest.Ptr(spec.ValueOf(uint32(1))),
+		SecurityPolicy:                    spectest.Ptr(spec.ValueOf(SecurityPolicy{RotationTime: uint16(1), Flags: uint16(1)})),
+		ChannelPage0Mask:                  spectest.Ptr(spec.ValueOf([]byte{1, 1, 1, 1})),
+		OperationalDatasetComponents:      spectest.Ptr(spec.ValueOf(OperationalDatasetComponents{ActiveTimestampPresent: true, PendingTimestampPresent: true, MasterKeyPresent: true, NetworkNamePresent: true, ExtendedPanIdPresent: true, MeshLocalPrefixPresent: true, DelayPresent: true, PanIdPresent: true, ChannelPresent: true, PskcPresent: true, SecurityPolicyPresent: true, ChannelMaskPresent: true})),
 		ActiveNetworkFaultsList:           spectest.Ptr([]NetworkFaultEnum{NetworkFaultEnum(0)}),
-		ExtAddress:                        spectest.Ptr(uint64(1)),
-		Rloc16:                            spectest.Ptr(uint16(1)),
+		ExtAddress:                        spectest.Ptr(spec.ValueOf(uint64(1))),
+		Rloc16:                            spectest.Ptr(spec.ValueOf(uint16(1))),
 	}
 	stored := sample.AttributeValues()
 	var device State
@@ -248,8 +303,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 65 {
 		t.Errorf("StateFrom(nil): %v absent, want all 65", absent)
 	}
-	if len(values) != 66 {
-		t.Errorf("a patch of every field sets %d values, want 66", len(values))
+	if len(values) != 65 {
+		t.Errorf("a patch of every field sets %d values, want 65", len(values))
 	}
 	if _, ok := values[AttrNeighborTable].(spec.List[NeighborTableStruct]); !ok {
 		t.Errorf("NeighborTable is stored as %T, want its spec.List", values[AttrNeighborTable])
@@ -268,8 +323,8 @@ func TestTypedServer(t *testing.T) {
 	if err := s.HandleResetCounts(func(context.Context, ResetCountsRequest) (struct{}, error) { return struct{}{}, nil }); err == nil {
 		t.Error("HandleResetCounts: a command the server does not accept was registered")
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv})   // no EmitEvent
-	_ = s.RecordConnectionStatus(ConnectionStatusEvent{}) // not in the empty definition's EventList: refused
+	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
+	_ = s.RecordConnectionStatus(ConnectionStatusEvent{})                // not in the empty definition's EventList: refused
 	if err := bare.RecordConnectionStatus(ConnectionStatusEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordConnectionStatus on a server without EmitEvent: %v", err)
 	}
@@ -292,6 +347,9 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
 	}
+	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
+	}
 	// Every handler declared: each is installed, and refused by the
 	// empty definition's AcceptedCommandList.
 	all := d
@@ -299,10 +357,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdResetCounts}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{ResetCounts: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdResetCounts {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: []datatype.EventID{EventConnectionStatus}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: Events{ConnectionStatus: true, NetworkFaultChange: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 2 || decl.Elements.Events[0] != EventConnectionStatus {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

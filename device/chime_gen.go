@@ -57,4 +57,4 @@ func NewChime(ctx context.Context, opts Options, decls ...Declaration) (*Chime, 
 }
 
 // Chime is the device's typed Chime server; the type mandates it.
-func (d *Chime) Chime() *chimedef.Server { return chimedef.WrapOn(d.Server(0x0556), d.queue) }
+func (d *Chime) Chime() *chimedef.Server { return accessor[chimedef.Server](d.Device) }

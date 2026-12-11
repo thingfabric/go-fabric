@@ -6,8 +6,8 @@ package fan
 import (
 	"context"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
-	"thingfabric.dev/go-fabric/datatype"
 )
 
 // portSource is the host port in the generated types — fandef.StateSource
@@ -50,24 +50,32 @@ func (s portSource) FanState() fanState {
 }
 
 // ApplyFanSettings implements [source]: the settings as a Patch, a
-// null setting in Null.
+// null setting as its spec.NullOf. The patch holds copies: the server
+// reads its settings after the port returned (MatterWrite), so the host
+// gets none of its pointers.
 func (s portSource) ApplyFanSettings(ctx context.Context, set settings) error {
-	p := fandef.Patch{FanMode: set.FanMode}
-	setting := func(v *setting, attr datatype.AttributeID) *uint8 {
-		switch {
-		case v == nil:
-			return nil
-		case v.Null:
-			p.Null = append(p.Null, attr)
-			return nil
-		default:
-			value := v.Value
-			return &value
-		}
+	return s.p.ApplyFanSettings(ctx, fandef.Patch{
+		FanMode:        copyOf(set.FanMode),
+		PercentSetting: nullableCopy(set.PercentSetting),
+		SpeedSetting:   nullableCopy(set.SpeedSetting),
+	})
+}
+
+// copyOf is a pointer to a copy of what p points to; nil for nil.
+func copyOf[T any](p *T) *T {
+	if p == nil {
+		return nil
 	}
-	p.PercentSetting = setting(set.PercentSetting, fandef.AttrPercentSetting)
-	p.SpeedSetting = setting(set.SpeedSetting, fandef.AttrSpeedSetting)
-	return s.p.ApplyFanSettings(ctx, p)
+	c := *p
+	return &c
+}
+
+// nullableCopy is a setting as a Patch field: a copy, nil for nil.
+func nullableCopy(v *setting) *spec.Nullable[uint8] {
+	if v == nil {
+		return nil
+	}
+	return &spec.Nullable[uint8]{Value: v.Value, Null: v.Null}
 }
 
 // SetRockSetting implements [rockSetter].

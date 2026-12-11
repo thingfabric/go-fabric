@@ -58,6 +58,4 @@ func NewDoorLock(ctx context.Context, opts Options, decls ...Declaration) (*Door
 }
 
 // DoorLock is the device's typed DoorLock server; the type mandates it.
-func (d *DoorLock) DoorLock() *doorlockdef.Server {
-	return doorlockdef.WrapOn(d.Server(0x0101), d.queue)
-}
+func (d *DoorLock) DoorLock() *doorlockdef.Server { return accessor[doorlockdef.Server](d.Device) }

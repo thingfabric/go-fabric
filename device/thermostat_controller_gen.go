@@ -69,5 +69,5 @@ func NewThermostatController(ctx context.Context, opts Options, decls ...Declara
 
 // Binding is the device's typed Binding server; the type mandates it.
 func (d *ThermostatController) Binding() *bindingdef.Server {
-	return bindingdef.WrapOn(d.Server(0x001E), d.queue)
+	return accessor[bindingdef.Server](d.Device)
 }

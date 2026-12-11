@@ -7,6 +7,7 @@ package valveconfigurationandcontrol
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 var _ = spec.Register
@@ -67,34 +69,65 @@ func TestCloneIsDeep(t *testing.T) {
 // TestTypedServer drives every method of the typed server once.
 func TestTypedServer(t *testing.T) {
 	t.Parallel()
-	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
-		t.Error("Wrap(nil) is not nil")
+	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
+		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
 	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Wrap(srv)
-	if s.Underlying() != srv {
+	s := wrapseam.Wrap[Server](srv)
+	if s.Underlying() != srv || s.ClusterID() != ClusterID {
 		t.Error("the typed server does not hold its server")
+	}
+	// A server of another cluster is refused, never typed as this one.
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
 	if err := s.Set(Patch{}); err != nil {
 		t.Error(err)
 	}
 	_ = s.Get()
 	full := Patch{
-		OpenDuration:        new(uint32),
-		DefaultOpenDuration: new(uint32),
-		AutoCloseTime:       new(uint64),
-		RemainingDuration:   new(uint32),
-		CurrentState:        new(ValveStateEnum),
-		TargetState:         new(ValveStateEnum),
-		CurrentLevel:        new(uint8),
-		TargetLevel:         new(uint8),
+		OpenDuration:        new(spec.Nullable[uint32]),
+		DefaultOpenDuration: new(spec.Nullable[uint32]),
+		AutoCloseTime:       new(spec.Nullable[uint64]),
+		RemainingDuration:   new(spec.Nullable[uint32]),
+		CurrentState:        new(spec.Nullable[ValveStateEnum]),
+		TargetState:         new(spec.Nullable[ValveStateEnum]),
+		CurrentLevel:        new(spec.Nullable[uint8]),
+		TargetLevel:         new(spec.Nullable[uint8]),
 		DefaultOpenLevel:    new(uint8),
 		ValveFault:          new(ValveFaultBitmap),
 		LevelStep:           new(uint8),
-		Null:                []datatype.AttributeID{0xFFFFFFFF},
+	}
+	nulls := (Patch{
+		OpenDuration:        spectest.Ptr(spec.NullOf[uint32]()),
+		DefaultOpenDuration: spectest.Ptr(spec.NullOf[uint32]()),
+		AutoCloseTime:       spectest.Ptr(spec.NullOf[uint64]()),
+		RemainingDuration:   spectest.Ptr(spec.NullOf[uint32]()),
+		CurrentState:        spectest.Ptr(spec.NullOf[ValveStateEnum]()),
+		TargetState:         spectest.Ptr(spec.NullOf[ValveStateEnum]()),
+		CurrentLevel:        spectest.Ptr(spec.NullOf[uint8]()),
+		TargetLevel:         spectest.Ptr(spec.NullOf[uint8]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrOpenDuration,
+		AttrDefaultOpenDuration,
+		AttrAutoCloseTime,
+		AttrRemainingDuration,
+		AttrCurrentState,
+		AttrTargetState,
+		AttrCurrentLevel,
+		AttrTargetLevel,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -104,14 +137,14 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		OpenDuration:        spectest.Ptr(uint32(1)),
-		DefaultOpenDuration: spectest.Ptr(uint32(1)),
-		AutoCloseTime:       spectest.Ptr(uint64(1)),
-		RemainingDuration:   spectest.Ptr(uint32(1)),
-		CurrentState:        spectest.Ptr(ValveStateEnum(0)),
-		TargetState:         spectest.Ptr(ValveStateEnum(0)),
-		CurrentLevel:        spectest.Ptr(uint8(1)),
-		TargetLevel:         spectest.Ptr(uint8(1)),
+		OpenDuration:        spectest.Ptr(spec.ValueOf(uint32(1))),
+		DefaultOpenDuration: spectest.Ptr(spec.ValueOf(uint32(1))),
+		AutoCloseTime:       spectest.Ptr(spec.ValueOf(uint64(1))),
+		RemainingDuration:   spectest.Ptr(spec.ValueOf(uint32(1))),
+		CurrentState:        spectest.Ptr(spec.ValueOf(ValveStateEnum(0))),
+		TargetState:         spectest.Ptr(spec.ValueOf(ValveStateEnum(0))),
+		CurrentLevel:        spectest.Ptr(spec.ValueOf(uint8(1))),
+		TargetLevel:         spectest.Ptr(spec.ValueOf(uint8(1))),
 		DefaultOpenLevel:    spectest.Ptr(uint8(1)),
 		ValveFault:          spectest.Ptr(ValveFaultBitmap(1 << 0)),
 		LevelStep:           spectest.Ptr(uint8(1)),
@@ -131,8 +164,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 11 {
 		t.Errorf("StateFrom(nil): %v absent, want all 11", absent)
 	}
-	if len(values) != 12 {
-		t.Errorf("a patch of every field sets %d values, want 12", len(values))
+	if len(values) != 11 {
+		t.Errorf("a patch of every field sets %d values, want 11", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -148,8 +181,8 @@ func TestTypedServer(t *testing.T) {
 	if err := s.HandleClose(func(context.Context, CloseRequest) (struct{}, error) { return struct{}{}, nil }); err == nil {
 		t.Error("HandleClose: a command the server does not accept was registered")
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv})     // no EmitEvent
-	_ = s.RecordValveStateChanged(ValveStateChangedEvent{}) // not in the empty definition's EventList: refused
+	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
+	_ = s.RecordValveStateChanged(ValveStateChangedEvent{})              // not in the empty definition's EventList: refused
 	if err := bare.RecordValveStateChanged(ValveStateChangedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordValveStateChanged on a server without EmitEvent: %v", err)
 	}
@@ -172,6 +205,9 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
 	}
+	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
+	}
 	var _ StateSource = d.StateSource
 	// Every handler declared: each is installed, and refused by the
 	// empty definition's AcceptedCommandList.
@@ -181,10 +217,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdOpen}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{Open: true, Close: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Elements.Commands[0] != CmdOpen {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: []datatype.EventID{EventValveStateChanged}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: Events{ValveStateChanged: true, ValveFault: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 2 || decl.Elements.Events[0] != EventValveStateChanged {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

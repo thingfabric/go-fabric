@@ -7,6 +7,7 @@ package nitrogendioxideconcentrationmeasurement
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 var _ = spec.Register
@@ -55,34 +57,59 @@ func TestCloneIsDeep(t *testing.T) {
 // TestTypedServer drives every method of the typed server once.
 func TestTypedServer(t *testing.T) {
 	t.Parallel()
-	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
-		t.Error("Wrap(nil) is not nil")
+	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
+		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
 	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Wrap(srv)
-	if s.Underlying() != srv {
+	s := wrapseam.Wrap[Server](srv)
+	if s.Underlying() != srv || s.ClusterID() != ClusterID {
 		t.Error("the typed server does not hold its server")
+	}
+	// A server of another cluster is refused, never typed as this one.
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
 	if err := s.Set(Patch{}); err != nil {
 		t.Error(err)
 	}
 	_ = s.Get()
 	full := Patch{
-		MeasuredValue:              new(float32),
-		MinMeasuredValue:           new(float32),
-		MaxMeasuredValue:           new(float32),
-		PeakMeasuredValue:          new(float32),
+		MeasuredValue:              new(spec.Nullable[float32]),
+		MinMeasuredValue:           new(spec.Nullable[float32]),
+		MaxMeasuredValue:           new(spec.Nullable[float32]),
+		PeakMeasuredValue:          new(spec.Nullable[float32]),
 		PeakMeasuredValueWindow:    new(uint32),
-		AverageMeasuredValue:       new(float32),
+		AverageMeasuredValue:       new(spec.Nullable[float32]),
 		AverageMeasuredValueWindow: new(uint32),
 		Uncertainty:                new(float32),
 		MeasurementUnit:            new(MeasurementUnitEnum),
 		MeasurementMedium:          new(MeasurementMediumEnum),
 		LevelValue:                 new(LevelValueEnum),
-		Null:                       []datatype.AttributeID{0xFFFFFFFF},
+	}
+	nulls := (Patch{
+		MeasuredValue:        spectest.Ptr(spec.NullOf[float32]()),
+		MinMeasuredValue:     spectest.Ptr(spec.NullOf[float32]()),
+		MaxMeasuredValue:     spectest.Ptr(spec.NullOf[float32]()),
+		PeakMeasuredValue:    spectest.Ptr(spec.NullOf[float32]()),
+		AverageMeasuredValue: spectest.Ptr(spec.NullOf[float32]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrMeasuredValue,
+		AttrMinMeasuredValue,
+		AttrMaxMeasuredValue,
+		AttrPeakMeasuredValue,
+		AttrAverageMeasuredValue,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -92,12 +119,12 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		MeasuredValue:              spectest.Ptr(float32(1.5)),
-		MinMeasuredValue:           spectest.Ptr(float32(1.5)),
-		MaxMeasuredValue:           spectest.Ptr(float32(1.5)),
-		PeakMeasuredValue:          spectest.Ptr(float32(1.5)),
+		MeasuredValue:              spectest.Ptr(spec.ValueOf(float32(1.5))),
+		MinMeasuredValue:           spectest.Ptr(spec.ValueOf(float32(1.5))),
+		MaxMeasuredValue:           spectest.Ptr(spec.ValueOf(float32(1.5))),
+		PeakMeasuredValue:          spectest.Ptr(spec.ValueOf(float32(1.5))),
 		PeakMeasuredValueWindow:    spectest.Ptr(uint32(1)),
-		AverageMeasuredValue:       spectest.Ptr(float32(1.5)),
+		AverageMeasuredValue:       spectest.Ptr(spec.ValueOf(float32(1.5))),
 		AverageMeasuredValueWindow: spectest.Ptr(uint32(1)),
 		Uncertainty:                spectest.Ptr(float32(1.5)),
 		MeasurementUnit:            spectest.Ptr(MeasurementUnitEnum(0)),
@@ -119,8 +146,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 11 {
 		t.Errorf("StateFrom(nil): %v absent, want all 11", absent)
 	}
-	if len(values) != 12 {
-		t.Errorf("a patch of every field sets %d values, want 12", len(values))
+	if len(values) != 11 {
+		t.Errorf("a patch of every field sets %d values, want 11", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -144,5 +171,8 @@ func TestTypedServer(t *testing.T) {
 	}
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
+	}
+	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
 	}
 }

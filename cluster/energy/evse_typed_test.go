@@ -8,10 +8,12 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	evsedef "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // TestTypedEvseServer drives the self-held EnergyEvse server through its
@@ -23,11 +25,11 @@ func TestTypedEvseServer(t *testing.T) {
 	t.Parallel()
 	srv, _, _ := newEvse(t, evsedef.FeatureChargingPreferences|evsedef.FeatureSoCReporting)
 	basicFunctionality(t, srv)
-	s := evsedef.Wrap(srv)
+	s := wrapseam.Wrap[evsedef.Server](srv)
 	changes := 0
 	defer s.OnChanged(func(evsedef.State, contract.Change) { changes++ })()
 
-	if err := s.Set(evsedef.Patch{CircuitCapacity: typedPtr(int64(16000)), StateOfCharge: typedPtr(uint8(40))}); err != nil {
+	if err := s.Set(evsedef.Patch{CircuitCapacity: typedPtr(int64(16000)), StateOfCharge: typedPtr(spec.ValueOf(uint8(40)))}); err != nil {
 		t.Fatal(err)
 	}
 	if st := s.Get(); st.CircuitCapacity != 16000 || st.StateOfCharge == nil || *st.StateOfCharge != 40 || changes == 0 {

@@ -96,40 +96,38 @@ func NewContentApp(ctx context.Context, opts Options, decls ...Declaration) (*Co
 
 // KeypadInput is the device's typed KeypadInput server; the type mandates it.
 func (d *ContentApp) KeypadInput() *keypadinputdef.Server {
-	return keypadinputdef.WrapOn(d.Server(0x0509), d.queue)
+	return accessor[keypadinputdef.Server](d.Device)
 }
 
 // ApplicationLauncher is the device's typed ApplicationLauncher server; the type mandates it.
 func (d *ContentApp) ApplicationLauncher() *applicationlauncherdef.Server {
-	return applicationlauncherdef.WrapOn(d.Server(0x050C), d.queue)
+	return accessor[applicationlauncherdef.Server](d.Device)
 }
 
 // ApplicationBasic is the device's typed ApplicationBasic server; the type mandates it.
 func (d *ContentApp) ApplicationBasic() *applicationbasicdef.Server {
-	return applicationbasicdef.WrapOn(d.Server(0x050D), d.queue)
+	return accessor[applicationbasicdef.Server](d.Device)
 }
 
 // Channel is the device's typed Channel server, nil until a declaration mounts it.
-func (d *ContentApp) Channel() *channeldef.Server {
-	return channeldef.WrapOn(d.Server(0x0504), d.queue)
-}
+func (d *ContentApp) Channel() *channeldef.Server { return accessor[channeldef.Server](d.Device) }
 
 // TargetNavigator is the device's typed TargetNavigator server, nil until a declaration mounts it.
 func (d *ContentApp) TargetNavigator() *targetnavigatordef.Server {
-	return targetnavigatordef.WrapOn(d.Server(0x0505), d.queue)
+	return accessor[targetnavigatordef.Server](d.Device)
 }
 
 // MediaPlayback is the device's typed MediaPlayback server, nil until a declaration mounts it.
 func (d *ContentApp) MediaPlayback() *mediaplaybackdef.Server {
-	return mediaplaybackdef.WrapOn(d.Server(0x0506), d.queue)
+	return accessor[mediaplaybackdef.Server](d.Device)
 }
 
 // ContentLauncher is the device's typed ContentLauncher server, nil until a declaration mounts it.
 func (d *ContentApp) ContentLauncher() *contentlauncherdef.Server {
-	return contentlauncherdef.WrapOn(d.Server(0x050A), d.queue)
+	return accessor[contentlauncherdef.Server](d.Device)
 }
 
 // AccountLogin is the device's typed AccountLogin server, nil until a declaration mounts it.
 func (d *ContentApp) AccountLogin() *accountlogindef.Server {
-	return accountlogindef.WrapOn(d.Server(0x050E), d.queue)
+	return accessor[accountlogindef.Server](d.Device)
 }

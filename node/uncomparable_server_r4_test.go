@@ -6,10 +6,10 @@ package node_test
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	fancontroldef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/datatype"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -60,7 +60,7 @@ func testUncomparableRootServer(t *testing.T, mk func(*specserver.Server) contra
 	cfg.Store = node.StorePorts{Credentials: mem, Endpoints: epmem.New()}
 	srv, err := specserver.New(fancontroldef.Definition, specserver.Selection{}, specserver.Config{Initial: fancontroldef.Patch{
 		FanMode: new(fancontroldef.FanModeEnum), FanModeSequence: new(fancontroldef.FanModeSequenceEnum),
-		PercentCurrent: new(uint8), Null: []datatype.AttributeID{fancontroldef.AttrPercentSetting},
+		PercentCurrent: new(uint8), PercentSetting: new(spec.NullOf[uint8]()),
 	}.AttributeValues()})
 	if err != nil {
 		t.Fatal(err)

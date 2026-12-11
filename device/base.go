@@ -153,7 +153,7 @@ func (s *settings) names(id datatype.ClusterID) bool {
 // it (fixedlabeldef.Declare); nil when the device does not mount it. Its
 // …Async callbacks run on the device's goroutine.
 func (d *Device) FixedLabel() *fixedlabeldef.Server {
-	return fixedlabeldef.WrapOn(d.Server(fixedlabeldef.ClusterID), d.queue)
+	return accessor[fixedlabeldef.Server](d)
 }
 
 // PowerSource is the device's typed PowerSource server — a cluster the
@@ -164,7 +164,7 @@ func (d *Device) FixedLabel() *fixedlabeldef.Server {
 // endpoint unless the declaration's Initial names others. Its …Async
 // callbacks run on the device's goroutine.
 func (d *Device) PowerSource() *powersourcedef.Server {
-	return powersourcedef.WrapOn(d.Server(powersourcedef.ClusterID), d.queue)
+	return accessor[powersourcedef.Server](d)
 }
 
 // UserLabel is the device's typed UserLabel server — a cluster the Base
@@ -173,5 +173,5 @@ func (d *Device) PowerSource() *powersourcedef.Server {
 // controller's write reaches its OnChanged; a node keeps the list in its
 // store under the device's stable key.
 func (d *Device) UserLabel() *userlabeldef.Server {
-	return userlabeldef.WrapOn(d.Server(userlabeldef.ClusterID), d.queue)
+	return accessor[userlabeldef.Server](d)
 }

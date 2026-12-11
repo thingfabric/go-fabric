@@ -67,15 +67,15 @@ func NewRefrigerator(ctx context.Context, opts Options, decls ...Declaration) (*
 
 // RefrigeratorAndTemperatureControlledCabinetMode is the device's typed RefrigeratorAndTemperatureControlledCabinetMode server, nil until a declaration mounts it.
 func (d *Refrigerator) RefrigeratorAndTemperatureControlledCabinetMode() *refrigeratorandtemperaturecontrolledcabinetmodedef.Server {
-	return refrigeratorandtemperaturecontrolledcabinetmodedef.WrapOn(d.Server(0x0052), d.queue)
+	return accessor[refrigeratorandtemperaturecontrolledcabinetmodedef.Server](d.Device)
 }
 
 // RefrigeratorAlarm is the device's typed RefrigeratorAlarm server, nil until a declaration mounts it.
 func (d *Refrigerator) RefrigeratorAlarm() *refrigeratoralarmdef.Server {
-	return refrigeratoralarmdef.WrapOn(d.Server(0x0057), d.queue)
+	return accessor[refrigeratoralarmdef.Server](d.Device)
 }
 
 // ActivatedCarbonFilterMonitoring is the device's typed ActivatedCarbonFilterMonitoring server, nil until a declaration mounts it.
 func (d *Refrigerator) ActivatedCarbonFilterMonitoring() *activatedcarbonfiltermonitoringdef.Server {
-	return activatedcarbonfiltermonitoringdef.WrapOn(d.Server(0x0072), d.queue)
+	return accessor[activatedcarbonfiltermonitoringdef.Server](d.Device)
 }

@@ -17,16 +17,15 @@ import (
 // db021da0, Matter 1.6.1 § 10.6.4.3.1, § 10.7.6.2).
 
 // writeValue encodes an AttributeDataIB's Data: a [spec.Encodable]
-// value, and nothing else — any other value is [im.ErrUnencodableValue],
-// so the write fails instead of sending an AttributeDataIB without its
-// value.
+// value that writes exactly one element ([spec.EncodeElement]), and
+// nothing else — any other value is [im.ErrUnencodableValue], so the
+// write fails instead of sending an AttributeDataIB without its value.
 func writeValue(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 	value, ok := v.Value.(spec.Encodable)
 	if !ok {
 		return fmt.Errorf("%w: %T", im.ErrUnencodableValue, v.Value)
 	}
-	value.EncodeTLV(e, tag)
-	return nil
+	return spec.EncodeElement(e, tag, value)
 }
 
 // encodeWrite encodes req, its flags as how says. The chunking measures

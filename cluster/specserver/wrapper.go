@@ -4,7 +4,11 @@
 package specserver
 
 import (
+	"fmt"
+
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // Wrapper holds the server of a generated typed server (<cluster>def.Server
@@ -12,7 +16,10 @@ import (
 // [Server] or a self-held one, and the queue its asynchronous callbacks
 // run on. It exposes the server and nothing else — the typed server is not
 // a contract.ClusterServer and cannot be mounted by mistake. Mount the
-// underlying server, not the typed one.
+// underlying server, not the typed one. A typed server is bound to its
+// server by the device that serves it (device.ServerOf and the accessor
+// of each declared cluster), never by the host: the binding checks that
+// the server serves the typed server's cluster ([ErrWrongCluster]).
 type Wrapper struct {
 	srv   contract.ClusterServer
 	queue Queue
@@ -27,14 +34,39 @@ type Queue interface {
 	Enqueue(fn func())
 }
 
-// NewWrapper returns a wrapper holding srv, without a queue: the
-// asynchronous callbacks of its typed server deliver nothing.
-func NewWrapper(srv contract.ClusterServer) Wrapper { return Wrapper{srv: srv} }
+// Typed is a generated typed server (*<cluster>def.Server): the cluster it
+// types, and the [Wrapper] it embeds. Its unexported method keeps a type
+// that does not embed a Wrapper out; it is meant for the generated
+// servers, which device.ServerOf takes as the type of the server it
+// returns.
+type Typed interface {
+	// ClusterID is the cluster the typed server types.
+	ClusterID() datatype.ClusterID
+	wrapper() *Wrapper
+}
 
-// NewWrapperOn returns a wrapper holding srv whose asynchronous callbacks
-// run on q.
-func NewWrapperOn(srv contract.ClusterServer, q Queue) Wrapper {
-	return Wrapper{srv: srv, queue: q}
+// wrapper implements [Typed] for the generated server that embeds w.
+//
+//nolint:unused // called through Typed by bind; the linter does not follow the promotion into the generated servers
+func (w *Wrapper) wrapper() *Wrapper { return w }
+
+func init() { wrapseam.Bind = bind }
+
+// bind binds typed to srv and its asynchronous callbacks to queue (a
+// [Queue], nil for none): [ErrWrongCluster], and nothing bound, for a
+// server of another cluster (internal/wrapseam.Bind).
+func bind(typed any, srv contract.ClusterServer, queue any) error {
+	t, ok := typed.(Typed)
+	if !ok {
+		panic(fmt.Sprintf("specserver: %T is no generated typed server", typed))
+	}
+	if got := srv.MatterDescribe().ID; got != t.ClusterID() {
+		return fmt.Errorf("%w: a server of cluster 0x%04X for the typed server of cluster 0x%04X", ErrWrongCluster, got, t.ClusterID())
+	}
+	q, _ := queue.(Queue)
+	w := t.wrapper()
+	w.srv, w.queue = srv, q
+	return nil
 }
 
 // Underlying returns the server the wrapper holds.

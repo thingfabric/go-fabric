@@ -10,12 +10,12 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/energy"
+	"thingfabric.dev/go-fabric/cluster/spec"
 
 	mtrid "thingfabric.dev/go-fabric/cluster/spec/meteridentification"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	whmgdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
 	whmdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 )
 
@@ -303,7 +303,7 @@ func (w *demoWaterHeater) reportLocked() {
 		slog.Warn("waterheater.tank", slog.String("device", w.name), slog.Any("err", err))
 	}
 	water := w.water
-	if err := w.thermo.Set(thermostatdef.Patch{LocalTemperature: &water}); err != nil {
+	if err := w.thermo.Set(thermostatdef.Patch{LocalTemperature: new(spec.ValueOf(water))}); err != nil {
 		slog.Warn("waterheater.temperature", slog.String("device", w.name), slog.Any("err", err))
 	}
 }
@@ -383,7 +383,7 @@ func newDemoMeter(name string) *demoMeter { return &demoMeter{name: name} }
 func (m *demoMeter) device(opts device.Options) (*device.ElectricalUtilityMeter, error) {
 	serial := "DEMO-0001"
 	d, err := device.NewElectricalUtilityMeter(context.Background(), opts, mtrid.Declare{Initial: mtrid.Patch{
-		MeterSerialNumber: &serial, Null: []datatype.AttributeID{mtrid.AttrMeterType, mtrid.AttrPointOfDelivery},
+		MeterSerialNumber: new(spec.ValueOf(serial)), MeterType: new(spec.NullOf[mtrid.MeterTypeEnum]()), PointOfDelivery: new(spec.NullOf[string]()),
 	}})
 	if err != nil {
 		return withheldOr(d, err)
@@ -397,16 +397,10 @@ func (m *demoMeter) device(opts device.Options) (*device.ElectricalUtilityMeter,
 // identification is the Patch that sets the three identifying attributes
 // to st's (nil to null).
 func identification(st mtrid.State) mtrid.Patch {
-	p := mtrid.Patch{MeterType: st.MeterType, PointOfDelivery: st.PointOfDelivery, MeterSerialNumber: st.MeterSerialNumber}
-	for id, v := range map[datatype.AttributeID]bool{
-		mtrid.AttrMeterType: st.MeterType == nil, mtrid.AttrPointOfDelivery: st.PointOfDelivery == nil,
-		mtrid.AttrMeterSerialNumber: st.MeterSerialNumber == nil,
-	} {
-		if v {
-			p.Null = append(p.Null, id)
-		}
+	return mtrid.Patch{
+		MeterType: new(spec.NullableOf(st.MeterType)), PointOfDelivery: new(spec.NullableOf(st.PointOfDelivery)),
+		MeterSerialNumber: new(spec.NullableOf(st.MeterSerialNumber)),
 	}
-	return p
 }
 
 // The MeterIdentification test event triggers (connectedhomeip

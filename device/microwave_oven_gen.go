@@ -79,20 +79,20 @@ func NewMicrowaveOven(ctx context.Context, opts Options, decls ...Declaration) (
 
 // OperationalState is the device's typed OperationalState server; the type mandates it.
 func (d *MicrowaveOven) OperationalState() *operationalstatedef.Server {
-	return operationalstatedef.WrapOn(d.Server(0x0060), d.queue)
+	return accessor[operationalstatedef.Server](d.Device)
 }
 
 // MicrowaveOvenMode is the device's typed MicrowaveOvenMode server; the type mandates it.
 func (d *MicrowaveOven) MicrowaveOvenMode() *microwaveovenmodedef.Server {
-	return microwaveovenmodedef.WrapOn(d.Server(0x005E), d.queue)
+	return accessor[microwaveovenmodedef.Server](d.Device)
 }
 
 // MicrowaveOvenControl is the device's typed MicrowaveOvenControl server; the type mandates it.
 func (d *MicrowaveOven) MicrowaveOvenControl() *microwaveovencontroldef.Server {
-	return microwaveovencontroldef.WrapOn(d.Server(0x005F), d.queue)
+	return accessor[microwaveovencontroldef.Server](d.Device)
 }
 
 // FanControl is the device's typed FanControl server, nil until a declaration mounts it.
 func (d *MicrowaveOven) FanControl() *fancontroldef.Server {
-	return fancontroldef.WrapOn(d.Server(0x0202), d.queue)
+	return accessor[fancontroldef.Server](d.Device)
 }

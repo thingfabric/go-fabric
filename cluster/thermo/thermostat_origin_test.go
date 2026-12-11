@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // TestThermostatOrigins is the origin audit of the Thermostat server
@@ -33,7 +34,7 @@ func TestThermostatOrigins(t *testing.T) {
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Attributes: []datatype.AttributeID{tdef.AttrOccupiedHeatingSetpoint}, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			sp := int16(2100)
-			if err := tdef.Wrap(srv).Set(tdef.Patch{OccupiedHeatingSetpoint: &sp}); err != nil {
+			if err := wrapseam.Wrap[tdef.Server](srv).Set(tdef.Patch{OccupiedHeatingSetpoint: &sp}); err != nil {
 				tb.Fatal(err)
 			}
 		}},

@@ -151,95 +151,93 @@ type RootNode struct{ *Device }
 
 // BasicInformation is the device's typed BasicInformation server; the type mandates it.
 func (d *RootNode) BasicInformation() *basicinformationdef.Server {
-	return basicinformationdef.WrapOn(d.Server(0x0028), d.queue)
+	return accessor[basicinformationdef.Server](d.Device)
 }
 
 // GeneralCommissioning is the device's typed GeneralCommissioning server; the type mandates it.
 func (d *RootNode) GeneralCommissioning() *generalcommissioningdef.Server {
-	return generalcommissioningdef.WrapOn(d.Server(0x0030), d.queue)
+	return accessor[generalcommissioningdef.Server](d.Device)
 }
 
 // GeneralDiagnostics is the device's typed GeneralDiagnostics server; the type mandates it.
 func (d *RootNode) GeneralDiagnostics() *generaldiagnosticsdef.Server {
-	return generaldiagnosticsdef.WrapOn(d.Server(0x0033), d.queue)
+	return accessor[generaldiagnosticsdef.Server](d.Device)
 }
 
 // AdministratorCommissioning is the device's typed AdministratorCommissioning server; the type mandates it.
 func (d *RootNode) AdministratorCommissioning() *administratorcommissioningdef.Server {
-	return administratorcommissioningdef.WrapOn(d.Server(0x003C), d.queue)
+	return accessor[administratorcommissioningdef.Server](d.Device)
 }
 
 // LocalizationConfiguration is the device's typed LocalizationConfiguration server, nil until a declaration mounts it.
 func (d *RootNode) LocalizationConfiguration() *localizationconfigurationdef.Server {
-	return localizationconfigurationdef.WrapOn(d.Server(0x002B), d.queue)
+	return accessor[localizationconfigurationdef.Server](d.Device)
 }
 
 // TimeFormatLocalization is the device's typed TimeFormatLocalization server, nil until a declaration mounts it.
 func (d *RootNode) TimeFormatLocalization() *timeformatlocalizationdef.Server {
-	return timeformatlocalizationdef.WrapOn(d.Server(0x002C), d.queue)
+	return accessor[timeformatlocalizationdef.Server](d.Device)
 }
 
 // UnitLocalization is the device's typed UnitLocalization server, nil until a declaration mounts it.
 func (d *RootNode) UnitLocalization() *unitlocalizationdef.Server {
-	return unitlocalizationdef.WrapOn(d.Server(0x002D), d.queue)
+	return accessor[unitlocalizationdef.Server](d.Device)
 }
 
 // PowerSourceConfiguration is the device's typed PowerSourceConfiguration server, nil until a declaration mounts it.
 func (d *RootNode) PowerSourceConfiguration() *powersourceconfigurationdef.Server {
-	return powersourceconfigurationdef.WrapOn(d.Server(0x002E), d.queue)
+	return accessor[powersourceconfigurationdef.Server](d.Device)
 }
 
 // NetworkCommissioning is the device's typed NetworkCommissioning server, nil until a declaration mounts it.
 func (d *RootNode) NetworkCommissioning() *networkcommissioningdef.Server {
-	return networkcommissioningdef.WrapOn(d.Server(0x0031), d.queue)
+	return accessor[networkcommissioningdef.Server](d.Device)
 }
 
 // DiagnosticLogs is the device's typed DiagnosticLogs server, nil until a declaration mounts it.
 func (d *RootNode) DiagnosticLogs() *diagnosticlogsdef.Server {
-	return diagnosticlogsdef.WrapOn(d.Server(0x0032), d.queue)
+	return accessor[diagnosticlogsdef.Server](d.Device)
 }
 
 // SoftwareDiagnostics is the device's typed SoftwareDiagnostics server, nil until a declaration mounts it.
 func (d *RootNode) SoftwareDiagnostics() *softwarediagnosticsdef.Server {
-	return softwarediagnosticsdef.WrapOn(d.Server(0x0034), d.queue)
+	return accessor[softwarediagnosticsdef.Server](d.Device)
 }
 
 // ThreadNetworkDiagnostics is the device's typed ThreadNetworkDiagnostics server, nil until a declaration mounts it.
 func (d *RootNode) ThreadNetworkDiagnostics() *threadnetworkdiagnosticsdef.Server {
-	return threadnetworkdiagnosticsdef.WrapOn(d.Server(0x0035), d.queue)
+	return accessor[threadnetworkdiagnosticsdef.Server](d.Device)
 }
 
 // WiFiNetworkDiagnostics is the device's typed WiFiNetworkDiagnostics server, nil until a declaration mounts it.
 func (d *RootNode) WiFiNetworkDiagnostics() *wifinetworkdiagnosticsdef.Server {
-	return wifinetworkdiagnosticsdef.WrapOn(d.Server(0x0036), d.queue)
+	return accessor[wifinetworkdiagnosticsdef.Server](d.Device)
 }
 
 // EthernetNetworkDiagnostics is the device's typed EthernetNetworkDiagnostics server, nil until a declaration mounts it.
 func (d *RootNode) EthernetNetworkDiagnostics() *ethernetnetworkdiagnosticsdef.Server {
-	return ethernetnetworkdiagnosticsdef.WrapOn(d.Server(0x0037), d.queue)
+	return accessor[ethernetnetworkdiagnosticsdef.Server](d.Device)
 }
 
 // TimeSynchronization is the device's typed TimeSynchronization server, nil until a declaration mounts it.
 func (d *RootNode) TimeSynchronization() *timesynchronizationdef.Server {
-	return timesynchronizationdef.WrapOn(d.Server(0x0038), d.queue)
+	return accessor[timesynchronizationdef.Server](d.Device)
 }
 
 // IcdManagement is the device's typed IcdManagement server, nil until a declaration mounts it.
 func (d *RootNode) IcdManagement() *icdmanagementdef.Server {
-	return icdmanagementdef.WrapOn(d.Server(0x0046), d.queue)
+	return accessor[icdmanagementdef.Server](d.Device)
 }
 
 // Groupcast is the device's typed Groupcast server, nil until a declaration mounts it.
-func (d *RootNode) Groupcast() *groupcastdef.Server {
-	return groupcastdef.WrapOn(d.Server(0x0065), d.queue)
-}
+func (d *RootNode) Groupcast() *groupcastdef.Server { return accessor[groupcastdef.Server](d.Device) }
 
 // TlsCertificateManagement is the device's typed TlsCertificateManagement server, nil until a declaration mounts it.
 func (d *RootNode) TlsCertificateManagement() *tlscertificatemanagementdef.Server {
-	return tlscertificatemanagementdef.WrapOn(d.Server(0x0801), d.queue)
+	return accessor[tlscertificatemanagementdef.Server](d.Device)
 }
 
 // TlsClientManagement is the device's typed TlsClientManagement server, nil until a declaration mounts it.
 func (d *RootNode) TlsClientManagement() *tlsclientmanagementdef.Server {
-	return tlsclientmanagementdef.WrapOn(d.Server(0x0802), d.queue)
+	return accessor[tlsclientmanagementdef.Server](d.Device)
 }

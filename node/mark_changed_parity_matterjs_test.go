@@ -31,6 +31,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/onoff"
@@ -176,7 +177,7 @@ func TestMarkChangedParityMatterJS(t *testing.T) {
 			t.Fatal("the source's change moved the data version")
 		}
 		// The typed route: onoffdef.Server.MarkChanged reaches the same.
-		if err := onoffdef.Wrap(c.srv).MarkChanged(onoffdef.AttrOnOff); err != nil {
+		if err := wrapseam.Wrap[onoffdef.Server](c.srv).MarkChanged(onoffdef.AttrOnOff); err != nil {
 			t.Fatal(err)
 		}
 		if got := c.srv.MatterDataVersion(); got != before+1 {

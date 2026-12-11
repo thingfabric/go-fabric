@@ -7,6 +7,7 @@ package networkcommissioning
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 var _ = spec.Register
@@ -87,16 +89,24 @@ func TestCloneIsDeep(t *testing.T) {
 // TestTypedServer drives every method of the typed server once.
 func TestTypedServer(t *testing.T) {
 	t.Parallel()
-	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
-		t.Error("Wrap(nil) is not nil")
+	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
+		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
 	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Wrap(srv)
-	if s.Underlying() != srv {
+	s := wrapseam.Wrap[Server](srv)
+	if s.Underlying() != srv || s.ClusterID() != ClusterID {
 		t.Error("the typed server does not hold its server")
+	}
+	// A server of another cluster is refused, never typed as this one.
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
 	if err := s.Set(Patch{}); err != nil {
 		t.Error(err)
@@ -108,13 +118,26 @@ func TestTypedServer(t *testing.T) {
 		ScanMaxTimeSeconds:      new(uint8),
 		ConnectMaxTimeSeconds:   new(uint8),
 		InterfaceEnabled:        new(bool),
-		LastNetworkingStatus:    new(NetworkCommissioningStatusEnum),
-		LastNetworkId:           new([]byte),
-		LastConnectErrorValue:   new(int32),
+		LastNetworkingStatus:    new(spec.Nullable[NetworkCommissioningStatusEnum]),
+		LastNetworkId:           new(spec.Nullable[[]byte]),
+		LastConnectErrorValue:   new(spec.Nullable[int32]),
 		SupportedWiFiBands:      new([]WiFiBandEnum),
 		SupportedThreadFeatures: new(ThreadCapabilitiesBitmap),
 		ThreadVersion:           new(uint16),
-		Null:                    []datatype.AttributeID{0xFFFFFFFF},
+	}
+	nulls := (Patch{
+		LastNetworkingStatus:  spectest.Ptr(spec.NullOf[NetworkCommissioningStatusEnum]()),
+		LastNetworkId:         spectest.Ptr(spec.NullOf[[]byte]()),
+		LastConnectErrorValue: spectest.Ptr(spec.NullOf[int32]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrLastNetworkingStatus,
+		AttrLastNetworkId,
+		AttrLastConnectErrorValue,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -129,9 +152,9 @@ func TestTypedServer(t *testing.T) {
 		ScanMaxTimeSeconds:      spectest.Ptr(uint8(1)),
 		ConnectMaxTimeSeconds:   spectest.Ptr(uint8(1)),
 		InterfaceEnabled:        spectest.Ptr(true),
-		LastNetworkingStatus:    spectest.Ptr(NetworkCommissioningStatusEnum(0)),
-		LastNetworkId:           spectest.Ptr([]byte{1}),
-		LastConnectErrorValue:   spectest.Ptr(int32(1)),
+		LastNetworkingStatus:    spectest.Ptr(spec.ValueOf(NetworkCommissioningStatusEnum(0))),
+		LastNetworkId:           spectest.Ptr(spec.ValueOf([]byte{1})),
+		LastConnectErrorValue:   spectest.Ptr(spec.ValueOf(int32(1))),
 		SupportedWiFiBands:      spectest.Ptr([]WiFiBandEnum{WiFiBandEnum(0)}),
 		SupportedThreadFeatures: spectest.Ptr(ThreadCapabilitiesBitmap(1 << 0)),
 		ThreadVersion:           spectest.Ptr(uint16(1)),
@@ -151,8 +174,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 11 {
 		t.Errorf("StateFrom(nil): %v absent, want all 11", absent)
 	}
-	if len(values) != 12 {
-		t.Errorf("a patch of every field sets %d values, want 12", len(values))
+	if len(values) != 11 {
+		t.Errorf("a patch of every field sets %d values, want 11", len(values))
 	}
 	if _, ok := values[AttrNetworks].(spec.List[NetworkInfoStruct]); !ok {
 		t.Errorf("Networks is stored as %T, want its spec.List", values[AttrNetworks])
@@ -210,6 +233,9 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
 	}
+	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
+	}
 	// Every handler declared: each is installed, and refused by the
 	// empty definition's AcceptedCommandList.
 	all := d
@@ -234,7 +260,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 6 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdScanNetworks}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{ScanNetworks: true, AddOrUpdateWiFiNetwork: true, AddOrUpdateThreadNetwork: true, RemoveNetwork: true, ConnectNetwork: true, ReorderNetwork: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 6 || decl.Elements.Commands[0] != CmdScanNetworks {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

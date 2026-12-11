@@ -7,6 +7,7 @@ package wifinetworkdiagnostics
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 var _ = spec.Register
@@ -66,36 +68,77 @@ func TestCloneIsDeep(t *testing.T) {
 // TestTypedServer drives every method of the typed server once.
 func TestTypedServer(t *testing.T) {
 	t.Parallel()
-	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
-		t.Error("Wrap(nil) is not nil")
+	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
+		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
 	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Wrap(srv)
-	if s.Underlying() != srv {
+	s := wrapseam.Wrap[Server](srv)
+	if s.Underlying() != srv || s.ClusterID() != ClusterID {
 		t.Error("the typed server does not hold its server")
+	}
+	// A server of another cluster is refused, never typed as this one.
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
 	if err := s.Set(Patch{}); err != nil {
 		t.Error(err)
 	}
 	_ = s.Get()
 	full := Patch{
-		Bssid:                  new([]byte),
-		SecurityType:           new(SecurityTypeEnum),
-		WiFiVersion:            new(WiFiVersionEnum),
-		ChannelNumber:          new(uint16),
-		Rssi:                   new(int8),
-		BeaconLostCount:        new(uint32),
-		BeaconRxCount:          new(uint32),
-		PacketMulticastRxCount: new(uint32),
-		PacketMulticastTxCount: new(uint32),
-		PacketUnicastRxCount:   new(uint32),
-		PacketUnicastTxCount:   new(uint32),
-		CurrentMaxRate:         new(uint64),
-		OverrunCount:           new(uint64),
-		Null:                   []datatype.AttributeID{0xFFFFFFFF},
+		Bssid:                  new(spec.Nullable[[]byte]),
+		SecurityType:           new(spec.Nullable[SecurityTypeEnum]),
+		WiFiVersion:            new(spec.Nullable[WiFiVersionEnum]),
+		ChannelNumber:          new(spec.Nullable[uint16]),
+		Rssi:                   new(spec.Nullable[int8]),
+		BeaconLostCount:        new(spec.Nullable[uint32]),
+		BeaconRxCount:          new(spec.Nullable[uint32]),
+		PacketMulticastRxCount: new(spec.Nullable[uint32]),
+		PacketMulticastTxCount: new(spec.Nullable[uint32]),
+		PacketUnicastRxCount:   new(spec.Nullable[uint32]),
+		PacketUnicastTxCount:   new(spec.Nullable[uint32]),
+		CurrentMaxRate:         new(spec.Nullable[uint64]),
+		OverrunCount:           new(spec.Nullable[uint64]),
+	}
+	nulls := (Patch{
+		Bssid:                  spectest.Ptr(spec.NullOf[[]byte]()),
+		SecurityType:           spectest.Ptr(spec.NullOf[SecurityTypeEnum]()),
+		WiFiVersion:            spectest.Ptr(spec.NullOf[WiFiVersionEnum]()),
+		ChannelNumber:          spectest.Ptr(spec.NullOf[uint16]()),
+		Rssi:                   spectest.Ptr(spec.NullOf[int8]()),
+		BeaconLostCount:        spectest.Ptr(spec.NullOf[uint32]()),
+		BeaconRxCount:          spectest.Ptr(spec.NullOf[uint32]()),
+		PacketMulticastRxCount: spectest.Ptr(spec.NullOf[uint32]()),
+		PacketMulticastTxCount: spectest.Ptr(spec.NullOf[uint32]()),
+		PacketUnicastRxCount:   spectest.Ptr(spec.NullOf[uint32]()),
+		PacketUnicastTxCount:   spectest.Ptr(spec.NullOf[uint32]()),
+		CurrentMaxRate:         spectest.Ptr(spec.NullOf[uint64]()),
+		OverrunCount:           spectest.Ptr(spec.NullOf[uint64]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrBssid,
+		AttrSecurityType,
+		AttrWiFiVersion,
+		AttrChannelNumber,
+		AttrRssi,
+		AttrBeaconLostCount,
+		AttrBeaconRxCount,
+		AttrPacketMulticastRxCount,
+		AttrPacketMulticastTxCount,
+		AttrPacketUnicastRxCount,
+		AttrPacketUnicastTxCount,
+		AttrCurrentMaxRate,
+		AttrOverrunCount,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -105,19 +148,19 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		Bssid:                  spectest.Ptr([]byte{1, 1, 1, 1, 1, 1}),
-		SecurityType:           spectest.Ptr(SecurityTypeEnum(0)),
-		WiFiVersion:            spectest.Ptr(WiFiVersionEnum(0)),
-		ChannelNumber:          spectest.Ptr(uint16(1)),
-		Rssi:                   spectest.Ptr(int8(0)),
-		BeaconLostCount:        spectest.Ptr(uint32(1)),
-		BeaconRxCount:          spectest.Ptr(uint32(1)),
-		PacketMulticastRxCount: spectest.Ptr(uint32(1)),
-		PacketMulticastTxCount: spectest.Ptr(uint32(1)),
-		PacketUnicastRxCount:   spectest.Ptr(uint32(1)),
-		PacketUnicastTxCount:   spectest.Ptr(uint32(1)),
-		CurrentMaxRate:         spectest.Ptr(uint64(1)),
-		OverrunCount:           spectest.Ptr(uint64(1)),
+		Bssid:                  spectest.Ptr(spec.ValueOf([]byte{1, 1, 1, 1, 1, 1})),
+		SecurityType:           spectest.Ptr(spec.ValueOf(SecurityTypeEnum(0))),
+		WiFiVersion:            spectest.Ptr(spec.ValueOf(WiFiVersionEnum(0))),
+		ChannelNumber:          spectest.Ptr(spec.ValueOf(uint16(1))),
+		Rssi:                   spectest.Ptr(spec.ValueOf(int8(0))),
+		BeaconLostCount:        spectest.Ptr(spec.ValueOf(uint32(1))),
+		BeaconRxCount:          spectest.Ptr(spec.ValueOf(uint32(1))),
+		PacketMulticastRxCount: spectest.Ptr(spec.ValueOf(uint32(1))),
+		PacketMulticastTxCount: spectest.Ptr(spec.ValueOf(uint32(1))),
+		PacketUnicastRxCount:   spectest.Ptr(spec.ValueOf(uint32(1))),
+		PacketUnicastTxCount:   spectest.Ptr(spec.ValueOf(uint32(1))),
+		CurrentMaxRate:         spectest.Ptr(spec.ValueOf(uint64(1))),
+		OverrunCount:           spectest.Ptr(spec.ValueOf(uint64(1))),
 	}
 	stored := sample.AttributeValues()
 	var device State
@@ -134,8 +177,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 13 {
 		t.Errorf("StateFrom(nil): %v absent, want all 13", absent)
 	}
-	if len(values) != 14 {
-		t.Errorf("a patch of every field sets %d values, want 14", len(values))
+	if len(values) != 13 {
+		t.Errorf("a patch of every field sets %d values, want 13", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -148,8 +191,8 @@ func TestTypedServer(t *testing.T) {
 	if err := s.HandleResetCounts(func(context.Context, ResetCountsRequest) (struct{}, error) { return struct{}{}, nil }); err == nil {
 		t.Error("HandleResetCounts: a command the server does not accept was registered")
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.RecordDisconnection(DisconnectionEvent{})     // not in the empty definition's EventList: refused
+	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
+	_ = s.RecordDisconnection(DisconnectionEvent{})                      // not in the empty definition's EventList: refused
 	if err := bare.RecordDisconnection(DisconnectionEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordDisconnection on a server without EmitEvent: %v", err)
 	}
@@ -176,6 +219,9 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
 	}
+	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
+	}
 	// Every handler declared: each is installed, and refused by the
 	// empty definition's AcceptedCommandList.
 	all := d
@@ -183,10 +229,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdResetCounts}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{ResetCounts: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdResetCounts {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: []datatype.EventID{EventDisconnection}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: Events{Disconnection: true, AssociationFailure: true, ConnectionStatus: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 3 || decl.Elements.Events[0] != EventDisconnection {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

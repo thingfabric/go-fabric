@@ -64,10 +64,10 @@ func NewDeviceEnergyManagement(ctx context.Context, opts Options, decls ...Decla
 
 // DeviceEnergyManagement is the device's typed DeviceEnergyManagement server; the type mandates it.
 func (d *DeviceEnergyManagement) DeviceEnergyManagement() *deviceenergymanagementdef.Server {
-	return deviceenergymanagementdef.WrapOn(d.Server(0x0098), d.queue)
+	return accessor[deviceenergymanagementdef.Server](d.Device)
 }
 
 // DeviceEnergyManagementMode is the device's typed DeviceEnergyManagementMode server, nil until a declaration mounts it.
 func (d *DeviceEnergyManagement) DeviceEnergyManagementMode() *deviceenergymanagementmodedef.Server {
-	return deviceenergymanagementmodedef.WrapOn(d.Server(0x009F), d.queue)
+	return accessor[deviceenergymanagementmodedef.Server](d.Device)
 }

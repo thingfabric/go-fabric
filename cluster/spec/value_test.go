@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -36,7 +37,8 @@ func directTLV(t *testing.T, put func(*tlv.Encoder)) []byte {
 }
 
 // TestValueEncodes: each constructor writes what the encoder writes for
-// its Go type, and the null (and the zero Value) TLV null.
+// its Go type, and the null of a write — spec.NullOf, the one nullable
+// form — TLV null.
 func TestValueEncodes(t *testing.T) {
 	t.Parallel()
 	a := tlv.AnonymousTag()
@@ -60,19 +62,25 @@ func TestValueEncodes(t *testing.T) {
 		{"Float64", spec.Float64(2.5), func(e *tlv.Encoder) { e.PutFloat64(a, 2.5) }},
 		{"String", spec.String("x"), func(e *tlv.Encoder) { e.PutUTF8(a, "x") }},
 		{"Bytes", spec.Bytes([]byte{1, 2}), func(e *tlv.Encoder) { e.PutOctets(a, []byte{1, 2}) }},
-		{"Null", spec.Null[uint16](), func(e *tlv.Encoder) { e.PutNull(a) }},
-		{"zero", spec.Value[uint16]{}, func(e *tlv.Encoder) { e.PutNull(a) }},
+		{"NullOf", spec.NullOf[uint16](), func(e *tlv.Encoder) { e.PutNull(a) }},
+		{"ValueOf", spec.ValueOf(uint16(300)), func(e *tlv.Encoder) { e.PutUint(a, 300) }},
+		{"ValueOf enum", spec.ValueOf(enum8(2)), func(e *tlv.Encoder) { e.PutUint(a, 2) }},
+		{"ValueOf int", spec.ValueOf(int16(-2)), func(e *tlv.Encoder) { e.PutInt(a, -2) }},
+		{"ValueOf bytes", spec.ValueOf([]byte{1}), func(e *tlv.Encoder) { e.PutOctets(a, []byte{1}) }},
+		{"ValueOf Value", spec.ValueOf(spec.Uint8(7)), func(e *tlv.Encoder) { e.PutUint(a, 7) }},
 	}
 	for _, c := range cases {
 		if got, want := valueTLV(t, c.v), directTLV(t, c.want); !bytes.Equal(got, want) {
 			t.Errorf("%s: % X, want % X", c.name, got, want)
 		}
 	}
-	if v, ok := spec.Uint16(5).Get(); !ok || v != 5 || spec.Uint16(5).IsNull() {
-		t.Errorf("Uint16(5).Get() = %v, %v", v, ok)
+	if v := spec.Uint16(5).Get(); v != 5 {
+		t.Errorf("Uint16(5).Get() = %v", v)
 	}
-	if _, ok := spec.Null[uint16]().Get(); ok || !spec.Null[uint16]().IsNull() {
-		t.Error("Null is a value")
+	// The zero Value is no value: nil, which a write refuses.
+	var zero spec.Value[uint16]
+	if enc := spec.Encodable(zero); enc != nil {
+		t.Errorf("the zero Value is %v, want nil", enc)
 	}
 }
 
@@ -101,7 +109,7 @@ func TestDecodeAttribute(t *testing.T) {
 	if v, err := spec.DecodeAttribute(def, 1, node(valueTLV(t, spec.Uint8(20)))); err != nil || v != uint64(20) {
 		t.Errorf("Level: %v, %v", v, err)
 	}
-	if v, err := spec.DecodeAttribute(def, 1, node(valueTLV(t, spec.Null[uint8]()))); err != nil || v != nil {
+	if v, err := spec.DecodeAttribute(def, 1, node(valueTLV(t, spec.NullOf[uint8]()))); err != nil || v != nil {
 		t.Errorf("null: %v, %v", v, err)
 	}
 	if _, err := spec.DecodeAttribute(def, 7, node(valueTLV(t, spec.Uint8(1)))); !errors.Is(err, spec.ErrUntyped) {
@@ -153,4 +161,78 @@ func TestStateFrom(t *testing.T) {
 	if _, absent := spec.StateFrom[probeState](def, nil); len(absent) != 2 {
 		t.Errorf("nil values: absent %v", absent)
 	}
+}
+
+// octets is a named octet string a host may hold.
+type octets []byte
+
+// TestNullableEncodesEveryValueItHolds (review C-G2 M1): a non-null
+// spec.Nullable writes what a generated struct's nullable field holds —
+// a list of scalars, of structs, of nullables (a nil pointer element as
+// null), a named octet string, a pointer — as one element each; a value
+// no rule covers writes nothing, and spec.EncodeElement refuses it, as it
+// refuses a value of more than one element.
+func TestNullableEncodesEveryValueItHolds(t *testing.T) {
+	t.Parallel()
+	a := tlv.AnonymousTag()
+	five := uint16(5)
+	cases := []struct {
+		name string
+		v    spec.Encodable
+		want func(*tlv.Encoder)
+	}{
+		{"scalar list", spec.ValueOf([]uint16{1, 2}), func(e *tlv.Encoder) {
+			e.StartArray(a)
+			e.PutUint(a, 1)
+			e.PutUint(a, 2)
+			_ = e.EndContainer()
+		}},
+		{"string list", spec.ValueOf([]string{"x"}), func(e *tlv.Encoder) {
+			e.StartArray(a)
+			e.PutUTF8(a, "x")
+			_ = e.EndContainer()
+		}},
+		{"struct list", spec.ValueOf([]spec.Nullable[uint8]{spec.ValueOf(uint8(7)), spec.NullOf[uint8]()}), func(e *tlv.Encoder) {
+			e.StartArray(a)
+			e.PutUint(a, 7)
+			e.PutNull(a)
+			_ = e.EndContainer()
+		}},
+		{"pointer list", spec.ValueOf([]*uint16{&five, nil}), func(e *tlv.Encoder) {
+			e.StartArray(a)
+			e.PutUint(a, 5)
+			e.PutNull(a)
+			_ = e.EndContainer()
+		}},
+		{"named octets", spec.ValueOf(octets{1, 2}), func(e *tlv.Encoder) { e.PutOctets(a, []byte{1, 2}) }},
+		{"pointer", spec.ValueOf(&five), func(e *tlv.Encoder) { e.PutUint(a, 5) }},
+		{"nil pointer", spec.ValueOf((*uint16)(nil)), func(e *tlv.Encoder) { e.PutNull(a) }},
+	}
+	for _, c := range cases {
+		if got, want := valueTLV(t, c.v), directTLV(t, c.want); !bytes.Equal(got, want) {
+			t.Errorf("%s: % X, want % X", c.name, got, want)
+		}
+		enc := tlv.NewEncoder()
+		if err := spec.EncodeElement(enc, a, c.v); err != nil {
+			t.Errorf("%s: EncodeElement: %v", c.name, err)
+		}
+	}
+	for name, v := range map[string]spec.Encodable{
+		"map":          spec.ValueOf(map[string]int{"a": 1}),
+		"list of maps": spec.ValueOf([]map[string]int{{"a": 1}}),
+		"struct":       spec.ValueOf(struct{ A int }{1}),
+		"two elements": twoElements{},
+	} {
+		if err := spec.EncodeElement(tlv.NewEncoder(), a, v); !errors.Is(err, im.ErrUnencodableValue) {
+			t.Errorf("%s: EncodeElement %v, want ErrUnencodableValue", name, err)
+		}
+	}
+}
+
+// twoElements writes two elements where one is asked for.
+type twoElements struct{}
+
+func (twoElements) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
+	enc.PutBool(tag, true)
+	enc.PutBool(tlv.AnonymousTag(), false)
 }

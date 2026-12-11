@@ -7,6 +7,7 @@ package servicearea
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 var _ = spec.Register
@@ -76,16 +78,24 @@ func TestCloneIsDeep(t *testing.T) {
 // TestTypedServer drives every method of the typed server once.
 func TestTypedServer(t *testing.T) {
 	t.Parallel()
-	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
-		t.Error("Wrap(nil) is not nil")
+	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
+		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
 	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Wrap(srv)
-	if s.Underlying() != srv {
+	s := wrapseam.Wrap[Server](srv)
+	if s.Underlying() != srv || s.ClusterID() != ClusterID {
 		t.Error("the typed server does not hold its server")
+	}
+	// A server of another cluster is refused, never typed as this one.
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
 	if s.Host() != nil {
 		t.Error("the generated server has the kit server's host methods")
@@ -98,10 +108,21 @@ func TestTypedServer(t *testing.T) {
 		SupportedAreas:   new([]AreaStruct),
 		SupportedMaps:    new([]MapStruct),
 		SelectedAreas:    new([]uint32),
-		CurrentArea:      new(uint32),
-		EstimatedEndTime: new(uint32),
+		CurrentArea:      new(spec.Nullable[uint32]),
+		EstimatedEndTime: new(spec.Nullable[uint32]),
 		Progress:         new([]ProgressStruct),
-		Null:             []datatype.AttributeID{0xFFFFFFFF},
+	}
+	nulls := (Patch{
+		CurrentArea:      spectest.Ptr(spec.NullOf[uint32]()),
+		EstimatedEndTime: spectest.Ptr(spec.NullOf[uint32]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrCurrentArea,
+		AttrEstimatedEndTime,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -114,8 +135,8 @@ func TestTypedServer(t *testing.T) {
 		SupportedAreas:   spectest.Ptr([]AreaStruct{AreaStruct{AreaId: uint32(1), MapId: spec.ValueOf(uint32(1)), AreaInfo: AreaInfoStruct{LocationInfo: spec.ValueOf(Locationdesc{LocationName: "x", FloorNumber: spec.ValueOf(int16(1)), AreaType: spec.ValueOf(uint8(1))}), LandmarkInfo: spec.ValueOf(LandmarkInfoStruct{LandmarkTag: uint8(1), RelativePositionTag: spec.ValueOf(uint8(1))})}}}),
 		SupportedMaps:    spectest.Ptr([]MapStruct{MapStruct{MapId: uint32(1), Name: "x"}}),
 		SelectedAreas:    spectest.Ptr([]uint32{uint32(1)}),
-		CurrentArea:      spectest.Ptr(uint32(1)),
-		EstimatedEndTime: spectest.Ptr(uint32(1)),
+		CurrentArea:      spectest.Ptr(spec.ValueOf(uint32(1))),
+		EstimatedEndTime: spectest.Ptr(spec.ValueOf(uint32(1))),
 		Progress:         spectest.Ptr([]ProgressStruct{ProgressStruct{AreaId: uint32(1), Status: OperationalStatusEnum(0), TotalOperationalTime: spectest.Ptr(spec.ValueOf(uint32(1))), EstimatedTime: spectest.Ptr(spec.ValueOf(uint32(1)))}}),
 	}
 	stored := sample.AttributeValues()
@@ -133,8 +154,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 6 {
 		t.Errorf("StateFrom(nil): %v absent, want all 6", absent)
 	}
-	if len(values) != 7 {
-		t.Errorf("a patch of every field sets %d values, want 7", len(values))
+	if len(values) != 6 {
+		t.Errorf("a patch of every field sets %d values, want 6", len(values))
 	}
 	if _, ok := values[AttrSupportedAreas].(spec.List[AreaStruct]); !ok {
 		t.Errorf("SupportedAreas is stored as %T, want its spec.List", values[AttrSupportedAreas])
@@ -176,6 +197,9 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
 	}
+	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
+	}
 	var _ Selector = d.Selector
 	var _ Skipper = d.Skipper
 	// Every handler declared: each is installed, and refused by the
@@ -188,7 +212,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdSelectAreas}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{SelectAreas: true, SkipArea: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Elements.Commands[0] != CmdSelectAreas {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

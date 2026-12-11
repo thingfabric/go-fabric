@@ -15,7 +15,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"sync"
 	"testing"
 
@@ -315,17 +314,19 @@ func (d *fanDevice) ApplyFanSettings(_ context.Context, p fandef.Patch) error {
 		d.st.FanMode = *p.FanMode
 	}
 	switch {
-	case slices.Contains(p.Null, fandef.AttrPercentSetting):
+	case p.PercentSetting == nil:
+	case p.PercentSetting.Null:
 		d.st.PercentSetting = nil
-	case p.PercentSetting != nil:
-		v := *p.PercentSetting
+	default:
+		v := p.PercentSetting.Value
 		d.st.PercentSetting = &v
 	}
 	switch {
-	case slices.Contains(p.Null, fandef.AttrSpeedSetting):
+	case p.SpeedSetting == nil:
+	case p.SpeedSetting.Null:
 		d.st.SpeedSetting = nil
-	case p.SpeedSetting != nil:
-		v := *p.SpeedSetting
+	default:
+		v := p.SpeedSetting.Value
 		d.st.SpeedSetting = &v
 	}
 	return nil

@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // TestTheChangesOrigin is the origin audit of the ModeBase server: a
@@ -28,7 +29,7 @@ func TestTheChangesOrigin(t *testing.T) {
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			one := uint8(1)
-			if err := rvcrunmode.Wrap(srv).Set(rvcrunmode.Patch{CurrentMode: &one}); err != nil {
+			if err := wrapseam.Wrap[rvcrunmode.Server](srv).Set(rvcrunmode.Patch{CurrentMode: &one}); err != nil {
 				tb.Fatal(err)
 			}
 		}},
@@ -52,7 +53,7 @@ func TestTypedServer(t *testing.T) {
 	t.Parallel()
 	c := &changer{}
 	srv := newRun(t, c)
-	typed := rvcrunmode.Wrap(srv)
+	typed := wrapseam.Wrap[rvcrunmode.Server](srv)
 	if st := typed.Get(); len(st.SupportedModes) != len(runModes) || len(st.SupportedModes[0].ModeTags) != 1 {
 		t.Errorf("SupportedModes read back as %+v", st.SupportedModes)
 	}

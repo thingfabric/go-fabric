@@ -67,10 +67,10 @@ func NewIrrigationSystem(ctx context.Context, opts Options, decls ...Declaration
 
 // OperationalState is the device's typed OperationalState server, nil until a declaration mounts it.
 func (d *IrrigationSystem) OperationalState() *operationalstatedef.Server {
-	return operationalstatedef.WrapOn(d.Server(0x0060), d.queue)
+	return accessor[operationalstatedef.Server](d.Device)
 }
 
 // FlowMeasurement is the device's typed FlowMeasurement server, nil until a declaration mounts it.
 func (d *IrrigationSystem) FlowMeasurement() *flowmeasurementdef.Server {
-	return flowmeasurementdef.WrapOn(d.Server(0x0404), d.queue)
+	return accessor[flowmeasurementdef.Server](d.Device)
 }

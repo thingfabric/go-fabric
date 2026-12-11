@@ -7,6 +7,7 @@ package closuredimension
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 var _ = spec.Register
@@ -78,35 +80,56 @@ func TestCloneIsDeep(t *testing.T) {
 // TestTypedServer drives every method of the typed server once.
 func TestTypedServer(t *testing.T) {
 	t.Parallel()
-	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
-		t.Error("Wrap(nil) is not nil")
+	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
+		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
 	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Wrap(srv)
-	if s.Underlying() != srv {
+	s := wrapseam.Wrap[Server](srv)
+	if s.Underlying() != srv || s.ClusterID() != ClusterID {
 		t.Error("the typed server does not hold its server")
+	}
+	// A server of another cluster is refused, never typed as this one.
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
 	if err := s.Set(Patch{}); err != nil {
 		t.Error(err)
 	}
 	_ = s.Get()
 	full := Patch{
-		CurrentState:         new(DimensionStateStruct),
-		TargetState:          new(DimensionStateStruct),
+		CurrentState:         new(spec.Nullable[DimensionStateStruct]),
+		TargetState:          new(spec.Nullable[DimensionStateStruct]),
 		Resolution:           new(uint16),
 		StepValue:            new(uint16),
 		Unit:                 new(ClosureUnitEnum),
-		UnitRange:            new(UnitRangeStruct),
+		UnitRange:            new(spec.Nullable[UnitRangeStruct]),
 		LimitRange:           new(RangePercent100thsStruct),
 		TranslationDirection: new(TranslationDirectionEnum),
 		RotationAxis:         new(RotationAxisEnum),
 		Overflow:             new(OverflowEnum),
 		ModulationType:       new(ModulationTypeEnum),
 		LatchControlModes:    new(LatchControlModesBitmap),
-		Null:                 []datatype.AttributeID{0xFFFFFFFF},
+	}
+	nulls := (Patch{
+		CurrentState: spectest.Ptr(spec.NullOf[DimensionStateStruct]()),
+		TargetState:  spectest.Ptr(spec.NullOf[DimensionStateStruct]()),
+		UnitRange:    spectest.Ptr(spec.NullOf[UnitRangeStruct]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrCurrentState,
+		AttrTargetState,
+		AttrUnitRange,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -116,12 +139,12 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		CurrentState:         spectest.Ptr(DimensionStateStruct{Position: spectest.Ptr(spec.ValueOf(uint16(1))), Latch: spectest.Ptr(spec.ValueOf(true)), Speed: spectest.Ptr(ThreeLevelAutoEnum(0))}),
-		TargetState:          spectest.Ptr(DimensionStateStruct{Position: spectest.Ptr(spec.ValueOf(uint16(1))), Latch: spectest.Ptr(spec.ValueOf(true)), Speed: spectest.Ptr(ThreeLevelAutoEnum(0))}),
+		CurrentState:         spectest.Ptr(spec.ValueOf(DimensionStateStruct{Position: spectest.Ptr(spec.ValueOf(uint16(1))), Latch: spectest.Ptr(spec.ValueOf(true)), Speed: spectest.Ptr(ThreeLevelAutoEnum(0))})),
+		TargetState:          spectest.Ptr(spec.ValueOf(DimensionStateStruct{Position: spectest.Ptr(spec.ValueOf(uint16(1))), Latch: spectest.Ptr(spec.ValueOf(true)), Speed: spectest.Ptr(ThreeLevelAutoEnum(0))})),
 		Resolution:           spectest.Ptr(uint16(1)),
 		StepValue:            spectest.Ptr(uint16(1)),
 		Unit:                 spectest.Ptr(ClosureUnitEnum(0)),
-		UnitRange:            spectest.Ptr(UnitRangeStruct{Min: int16(1), Max: int16(1)}),
+		UnitRange:            spectest.Ptr(spec.ValueOf(UnitRangeStruct{Min: int16(1), Max: int16(1)})),
 		LimitRange:           spectest.Ptr(RangePercent100thsStruct{Min: uint16(1), Max: uint16(1)}),
 		TranslationDirection: spectest.Ptr(TranslationDirectionEnum(0)),
 		RotationAxis:         spectest.Ptr(RotationAxisEnum(0)),
@@ -144,8 +167,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 12 {
 		t.Errorf("StateFrom(nil): %v absent, want all 12", absent)
 	}
-	if len(values) != 13 {
-		t.Errorf("a patch of every field sets %d values, want 13", len(values))
+	if len(values) != 12 {
+		t.Errorf("a patch of every field sets %d values, want 12", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -176,6 +199,9 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
 	}
+	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
+	}
 	var _ DimensionHandler = d.DimensionHandler
 	// Every handler declared: each is installed, and refused by the
 	// empty definition's AcceptedCommandList.
@@ -185,7 +211,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdSetTarget}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{SetTarget: true, Step: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Elements.Commands[0] != CmdSetTarget {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

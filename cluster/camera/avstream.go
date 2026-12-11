@@ -69,7 +69,7 @@ type AvStreamConfig struct {
 	// and limits (MaxConcurrentEncoders … MaxNetworkBandwidth,
 	// SupportedStreamUsages) and the settings the host persisted — set
 	// as [AvStream.SetAttributes] sets them.
-	Initial map[datatype.AttributeID]any
+	Initial csdef.Patch
 	// StreamUsagePriorities is the ranked list of stream usages; nil
 	// starts with SupportedStreamUsages, as chip's InitArguments pass the
 	// same list for both.
@@ -184,8 +184,8 @@ func NewAvStream(cfg AvStreamConfig) (*AvStream, error) {
 	if err := srv.SetAttributes(specbase.Values(a.served(chipDefaults()))); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrAvStreamConfig, err)
 	}
-	if len(cfg.Initial) > 0 {
-		if err := a.SetAttributes(specbase.Values(cfg.Initial)); err != nil {
+	if initial := cfg.Initial.AttributeValues(); len(initial) > 0 {
+		if err := a.SetAttributes(specbase.Values(initial)); err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrAvStreamConfig, err)
 		}
 	}

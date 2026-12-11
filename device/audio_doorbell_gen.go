@@ -102,30 +102,28 @@ func NewAudioDoorbell(ctx context.Context, opts Options, decls ...Declaration) (
 
 // Switch is the device's typed Switch server; the type mandates it.
 func (d *AudioDoorbell) Switch() *switchclusterdef.Server {
-	return switchclusterdef.WrapOn(d.Server(0x003B), d.queue)
+	return accessor[switchclusterdef.Server](d.Device)
 }
 
 // CameraAvStreamManagement is the device's typed CameraAvStreamManagement server; the type mandates it.
 func (d *AudioDoorbell) CameraAvStreamManagement() *cameraavstreammanagementdef.Server {
-	return cameraavstreammanagementdef.WrapOn(d.Server(0x0551), d.queue)
+	return accessor[cameraavstreammanagementdef.Server](d.Device)
 }
 
 // WebRtcTransportProvider is the device's typed WebRtcTransportProvider server; the type mandates it.
 func (d *AudioDoorbell) WebRtcTransportProvider() *webrtctransportproviderdef.Server {
-	return webrtctransportproviderdef.WrapOn(d.Server(0x0553), d.queue)
+	return accessor[webrtctransportproviderdef.Server](d.Device)
 }
 
 // Binding is the device's typed Binding server; the type mandates it.
-func (d *AudioDoorbell) Binding() *bindingdef.Server {
-	return bindingdef.WrapOn(d.Server(0x001E), d.queue)
-}
+func (d *AudioDoorbell) Binding() *bindingdef.Server { return accessor[bindingdef.Server](d.Device) }
 
 // WebRtcTransportRequestor is the device's typed WebRtcTransportRequestor server, nil until a declaration mounts it.
 func (d *AudioDoorbell) WebRtcTransportRequestor() *webrtctransportrequestordef.Server {
-	return webrtctransportrequestordef.WrapOn(d.Server(0x0554), d.queue)
+	return accessor[webrtctransportrequestordef.Server](d.Device)
 }
 
 // PushAvStreamTransport is the device's typed PushAvStreamTransport server, nil until a declaration mounts it.
 func (d *AudioDoorbell) PushAvStreamTransport() *pushavstreamtransportdef.Server {
-	return pushavstreamtransportdef.WrapOn(d.Server(0x0555), d.queue)
+	return accessor[pushavstreamtransportdef.Server](d.Device)
 }

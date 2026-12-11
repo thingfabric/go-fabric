@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"sync"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	dwadef "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
 	ldcdef "thingfabric.dev/go-fabric/cluster/spec/laundrydryercontrols"
 	mwocdef "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
@@ -161,11 +162,11 @@ func (d *demoDishwasher) device(opts device.Options) (*device.Dishwasher, error)
 	dev, err := device.NewDishwasher(context.Background(), opts,
 		opdef.Declare{
 			CommandHandler: opCycleOn(d.name, &d.ops),
-			Commands:       []datatype.CommandID{opdef.CmdStart, opdef.CmdStop},
+			Commands:       opdef.Commands{Start: true, Stop: true},
 			Initial:        opdef.Patch{OperationalStateList: cycleStates(), OperationalState: &stopped},
 		},
 		dwadef.Declare{
-			Features: dwadef.FeatureReset, Delegate: d, Commands: []datatype.CommandID{dwadef.CmdModifyEnabledAlarms},
+			Features: dwadef.FeatureReset, Delegate: d, Commands: dwadef.Commands{ModifyEnabledAlarms: true},
 			Initial: dwadef.Patch{Supported: &supported, Latch: &latch, Mask: &mask},
 		})
 	if err != nil {
@@ -278,9 +279,9 @@ func (c *demoOvenCavity) declarations() []device.Declaration {
 		ovenmdef.Declare{ModeChanger: c, Initial: ovenmdef.Patch{SupportedModes: &modes, CurrentMode: &bake}},
 		ovendef.Declare{
 			CommandHandler: c.cycle(),
-			Commands:       []datatype.CommandID{ovendef.CmdStart, ovendef.CmdStop},
+			Commands:       ovendef.Commands{Start: true, Stop: true},
 			Initial: ovendef.Patch{
-				OperationalStateList: ovenCavityStates(), OperationalState: &stopped, PhaseList: &phases, CurrentPhase: &phase,
+				OperationalStateList: ovenCavityStates(), OperationalState: &stopped, PhaseList: new(spec.ValueOf(phases)), CurrentPhase: new(spec.ValueOf(phase)),
 			},
 		},
 		tcdef.Declare{
@@ -292,8 +293,9 @@ func (c *demoOvenCavity) declarations() []device.Declaration {
 
 // bind keeps the cavity's device for its commands and reports.
 func (c *demoOvenCavity) bind(d *device.Device) {
+	ops, _ := device.ServerOf[ovendef.Server](d)
 	c.mu.Lock()
-	c.dev, c.ops = d, ovendef.WrapOn(d.Server(ovendef.ClusterID), nil)
+	c.dev, c.ops = d, ops
 	c.mu.Unlock()
 }
 
@@ -404,12 +406,12 @@ func (m *demoMicrowave) device(opts device.Options) (*device.MicrowaveOven, erro
 	d, err := device.NewMicrowaveOven(context.Background(), opts,
 		opdef.Declare{
 			CommandHandler: m,
-			Commands:       []datatype.CommandID{opdef.CmdPause, opdef.CmdResume, opdef.CmdStart, opdef.CmdStop},
+			Commands:       opdef.Commands{Pause: true, Resume: true, Start: true, Stop: true},
 			Initial:        opdef.Patch{OperationalStateList: &states, OperationalState: &stopped},
 		},
 		mwomdef.Declare{Initial: mwomdef.Patch{SupportedModes: &modes, CurrentMode: &normal}},
 		mwocdef.Declare{
-			Features: mwocdef.FeaturePowerAsNumber, Oven: m, Commands: []datatype.CommandID{mwocdef.CmdAddMoreTime},
+			Features: mwocdef.FeaturePowerAsNumber, Oven: m, Commands: mwocdef.Commands{AddMoreTime: true},
 			Initial: mwocdef.Patch{MaxCookTime: &maxCook, PowerSetting: &power},
 		})
 	if err != nil {
@@ -466,7 +468,7 @@ func (m *demoMicrowave) SetCookingParameters(_ context.Context, mode uint8, cook
 func (m *demoMicrowave) ModifyCookTime(_ context.Context, cookTime uint32) error {
 	slog.Info("microwave.cook_time", slog.String("device", m.name), slog.Uint64("cook_time", uint64(cookTime)))
 	if m.OperationalState() == uint8(opdef.OperationalStateRunning) {
-		return m.oven().OperationalState().Set(opdef.Patch{CountdownTime: &cookTime})
+		return m.oven().OperationalState().Set(opdef.Patch{CountdownTime: new(spec.ValueOf(cookTime))})
 	}
 	return nil
 }
@@ -474,7 +476,7 @@ func (m *demoMicrowave) ModifyCookTime(_ context.Context, cookTime uint32) error
 // run starts cooking for cookTime seconds.
 func (m *demoMicrowave) run(cookTime uint32) error {
 	running := opdef.OperationalStateRunning
-	return m.oven().OperationalState().Set(opdef.Patch{OperationalState: &running, CountdownTime: &cookTime})
+	return m.oven().OperationalState().Set(opdef.Patch{OperationalState: &running, CountdownTime: new(spec.ValueOf(cookTime))})
 }
 
 // Pause, Stop, Start and Resume implement [opdef.CommandHandler].
@@ -513,7 +515,7 @@ func (m *demoMicrowave) operate(_ context.Context, cmd datatype.CommandID) (opde
 	case opdef.CmdStop:
 		running := m.OperationalState() != uint8(opdef.OperationalStateStopped)
 		stopped := opdef.OperationalStateStopped
-		err = ops.Set(opdef.Patch{OperationalState: &stopped, Null: []datatype.AttributeID{opdef.AttrCountdownTime}})
+		err = ops.Set(opdef.Patch{OperationalState: &stopped, CountdownTime: new(spec.NullOf[uint32]())})
 		if err == nil && running {
 			err = mountedOnly(ops.RecordOperationCompletion(opdef.OperationCompletionEvent{CompletionErrorCode: uint8(opdef.ErrorStateNoError)}))
 		}
@@ -547,11 +549,11 @@ func (d *demoDryer) device(opts device.Options) (*device.LaundryDryer, error) {
 	dev, err := device.NewLaundryDryer(context.Background(), opts,
 		opdef.Declare{
 			CommandHandler: opCycleOn(d.name, &d.ops),
-			Commands:       []datatype.CommandID{opdef.CmdStart, opdef.CmdStop},
+			Commands:       opdef.Commands{Start: true, Stop: true},
 			Initial:        opdef.Patch{OperationalStateList: cycleStates(), OperationalState: &stopped},
 		},
 		ldcdef.Declare{
-			Initial: ldcdef.Patch{SupportedDrynessLevels: &levels, SelectedDrynessLevel: &normal},
+			Initial: ldcdef.Patch{SupportedDrynessLevels: &levels, SelectedDrynessLevel: new(spec.ValueOf(normal))},
 			// The dryer takes every level the server lets through.
 			OnWrite: func(_ context.Context, next ldcdef.State, _ datatype.AttributeID) error {
 				v := -1

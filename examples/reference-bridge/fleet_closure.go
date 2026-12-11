@@ -87,7 +87,7 @@ func (g *demoGarage) device(opts device.Options) (*device.Closure, error) {
 		Mover:    g,
 		Initial: ccldef.Patch{
 			MainState:           &stopped,
-			OverallCurrentState: &ccldef.OverallCurrentStateStruct{Position: &spec.Nullable[ccldef.CurrentPositionEnum]{Value: closed}},
+			OverallCurrentState: new(spec.ValueOf(ccldef.OverallCurrentStateStruct{Position: &spec.Nullable[ccldef.CurrentPositionEnum]{Value: closed}})),
 		},
 	}
 	if opts.Surface.Extensions.Has(closureRow) {
@@ -95,8 +95,8 @@ func (g *demoGarage) device(opts device.Options) (*device.Closure, error) {
 		// latched closure, and an unlatched one needs no preparation.
 		auto := ccldef.ThreeLevelAutoAuto
 		decl.Features |= ccldef.FeatureMotionLatching | ccldef.FeatureSpeed | ccldef.FeatureCalibration
-		decl.Initial.OverallCurrentState.Latch = &spec.Nullable[bool]{Value: false}
-		decl.Initial.OverallCurrentState.Speed = &auto
+		decl.Initial.OverallCurrentState.Value.Latch = &spec.Nullable[bool]{Value: false}
+		decl.Initial.OverallCurrentState.Value.Speed = &auto
 	}
 	d, err := device.NewClosure(context.Background(), opts, decl)
 	if err != nil {
@@ -122,7 +122,7 @@ func (g *demoGarage) report(pos *ccldef.CurrentPositionEnum, state *ccldef.MainS
 	if pos != nil {
 		current.Position = &spec.Nullable[ccldef.CurrentPositionEnum]{Value: *pos}
 	}
-	if err := g.server().Set(ccldef.Patch{OverallCurrentState: current, MainState: state}); err != nil {
+	if err := g.server().Set(ccldef.Patch{OverallCurrentState: new(spec.ValueOf(*current)), MainState: state}); err != nil {
 		slog.Warn("garage.report", slog.String("device", g.name), slog.Any("err", err))
 	}
 }
@@ -238,7 +238,7 @@ func (g *demoGarage) finish(gen uint64, arrival *ccldef.CurrentPositionEnum) boo
 		current.Speed = speed
 	}
 	stopped := ccldef.MainStateStopped
-	if err := srv.Set(ccldef.Patch{OverallCurrentState: current, MainState: &stopped}); err != nil {
+	if err := srv.Set(ccldef.Patch{OverallCurrentState: new(spec.ValueOf(*current)), MainState: &stopped}); err != nil {
 		slog.Warn("garage.report", slog.String("device", g.name), slog.Any("err", err))
 	}
 	return true
@@ -390,21 +390,21 @@ func (p *demoPanel) device(opts device.Options) (*device.ClosurePanel, error) {
 		DimensionHandler: p,
 		Initial: cdim.Patch{
 			Resolution: &resolution, StepValue: &step, Unit: &unit,
-			UnitRange:         &cdim.UnitRangeStruct{Min: 0, Max: 10000},
+			UnitRange:         new(spec.ValueOf(cdim.UnitRangeStruct{Min: 0, Max: 10000})),
 			LimitRange:        &cdim.RangePercent100thsStruct{Min: 0, Max: percent100thsMax},
 			RotationAxis:      &axis,
 			Overflow:          &overflow,
 			LatchControlModes: &latching,
-			CurrentState: &cdim.DimensionStateStruct{
+			CurrentState: new(spec.ValueOf(cdim.DimensionStateStruct{
 				Position: &spec.Nullable[uint16]{Value: percent100thsMax},
 				Latch:    &spec.Nullable[bool]{Value: true},
 				Speed:    &auto,
-			},
-			TargetState: &cdim.DimensionStateStruct{
+			})),
+			TargetState: new(spec.ValueOf(cdim.DimensionStateStruct{
 				Position: &spec.Nullable[uint16]{Null: true},
 				Latch:    &spec.Nullable[bool]{Null: true},
 				Speed:    &auto,
-			},
+			})),
 		},
 	})
 	if err != nil {
@@ -443,7 +443,7 @@ func (p *demoPanel) start(stepBy uint16) {
 
 // setCurrent records the panel's current state.
 func (p *demoPanel) setCurrent(srv *cdim.Server, cur *cdim.DimensionStateStruct) {
-	if err := srv.Set(cdim.Patch{CurrentState: cur}); err != nil {
+	if err := srv.Set(cdim.Patch{CurrentState: new(spec.NullableOf(cur))}); err != nil {
 		slog.Warn("panel.state", slog.String("device", p.name), slog.Any("err", err))
 	}
 }

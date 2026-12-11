@@ -7,6 +7,7 @@ package electricalgridconditions
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 var _ = spec.Register
@@ -63,26 +65,45 @@ func TestCloneIsDeep(t *testing.T) {
 // TestTypedServer drives every method of the typed server once.
 func TestTypedServer(t *testing.T) {
 	t.Parallel()
-	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
-		t.Error("Wrap(nil) is not nil")
+	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
+		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
 	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Wrap(srv)
-	if s.Underlying() != srv {
+	s := wrapseam.Wrap[Server](srv)
+	if s.Underlying() != srv || s.ClusterID() != ClusterID {
 		t.Error("the typed server does not hold its server")
+	}
+	// A server of another cluster is refused, never typed as this one.
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
 	if err := s.Set(Patch{}); err != nil {
 		t.Error(err)
 	}
 	_ = s.Get()
 	full := Patch{
-		LocalGenerationAvailable: new(bool),
-		CurrentConditions:        new(ElectricalGridConditionsStruct),
+		LocalGenerationAvailable: new(spec.Nullable[bool]),
+		CurrentConditions:        new(spec.Nullable[ElectricalGridConditionsStruct]),
 		ForecastConditions:       new([]ElectricalGridConditionsStruct),
-		Null:                     []datatype.AttributeID{0xFFFFFFFF},
+	}
+	nulls := (Patch{
+		LocalGenerationAvailable: spectest.Ptr(spec.NullOf[bool]()),
+		CurrentConditions:        spectest.Ptr(spec.NullOf[ElectricalGridConditionsStruct]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrLocalGenerationAvailable,
+		AttrCurrentConditions,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -92,8 +113,8 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		LocalGenerationAvailable: spectest.Ptr(true),
-		CurrentConditions:        spectest.Ptr(ElectricalGridConditionsStruct{PeriodStart: uint32(1), PeriodEnd: spec.ValueOf(uint32(1)), GridCarbonIntensity: int16(1), GridCarbonLevel: ThreeLevelEnum(0), LocalCarbonIntensity: int16(1), LocalCarbonLevel: ThreeLevelEnum(0)}),
+		LocalGenerationAvailable: spectest.Ptr(spec.ValueOf(true)),
+		CurrentConditions:        spectest.Ptr(spec.ValueOf(ElectricalGridConditionsStruct{PeriodStart: uint32(1), PeriodEnd: spec.ValueOf(uint32(1)), GridCarbonIntensity: int16(1), GridCarbonLevel: ThreeLevelEnum(0), LocalCarbonIntensity: int16(1), LocalCarbonLevel: ThreeLevelEnum(0)})),
 		ForecastConditions:       spectest.Ptr([]ElectricalGridConditionsStruct{ElectricalGridConditionsStruct{PeriodStart: uint32(1), PeriodEnd: spec.ValueOf(uint32(1)), GridCarbonIntensity: int16(1), GridCarbonLevel: ThreeLevelEnum(0), LocalCarbonIntensity: int16(1), LocalCarbonLevel: ThreeLevelEnum(0)}}),
 	}
 	stored := sample.AttributeValues()
@@ -111,8 +132,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 3 {
 		t.Errorf("StateFrom(nil): %v absent, want all 3", absent)
 	}
-	if len(values) != 4 {
-		t.Errorf("a patch of every field sets %d values, want 4", len(values))
+	if len(values) != 3 {
+		t.Errorf("a patch of every field sets %d values, want 3", len(values))
 	}
 	if _, ok := values[AttrForecastConditions].(spec.List[ElectricalGridConditionsStruct]); !ok {
 		t.Errorf("ForecastConditions is stored as %T, want its spec.List", values[AttrForecastConditions])
@@ -125,7 +146,7 @@ func TestTypedServer(t *testing.T) {
 	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv})                   // no EmitEvent
+	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv})  // no EmitEvent
 	_ = s.RecordCurrentConditionsChanged(CurrentConditionsChangedEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordCurrentConditionsChanged(CurrentConditionsChangedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordCurrentConditionsChanged on a server without EmitEvent: %v", err)
@@ -145,7 +166,10 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
 	}
-	if decl := (Declare{Events: []datatype.EventID{EventCurrentConditionsChanged}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
+	}
+	if decl := (Declare{Events: Events{CurrentConditionsChanged: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventCurrentConditionsChanged {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

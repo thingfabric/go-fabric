@@ -7,6 +7,7 @@ package mediaplayback
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 var _ = spec.Register
@@ -92,16 +94,24 @@ func TestCloneIsDeep(t *testing.T) {
 // TestTypedServer drives every method of the typed server once.
 func TestTypedServer(t *testing.T) {
 	t.Parallel()
-	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
-		t.Error("Wrap(nil) is not nil")
+	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
+		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
 	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Wrap(srv)
-	if s.Underlying() != srv {
+	s := wrapseam.Wrap[Server](srv)
+	if s.Underlying() != srv || s.ClusterID() != ClusterID {
 		t.Error("the typed server does not hold its server")
+	}
+	// A server of another cluster is refused, never typed as this one.
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
 	if err := s.Set(Patch{}); err != nil {
 		t.Error(err)
@@ -109,17 +119,42 @@ func TestTypedServer(t *testing.T) {
 	_ = s.Get()
 	full := Patch{
 		CurrentState:         new(PlaybackStateEnum),
-		StartTime:            new(uint64),
-		Duration:             new(uint64),
-		SampledPosition:      new(PlaybackPositionStruct),
+		StartTime:            new(spec.Nullable[uint64]),
+		Duration:             new(spec.Nullable[uint64]),
+		SampledPosition:      new(spec.Nullable[PlaybackPositionStruct]),
 		PlaybackSpeed:        new(float32),
-		SeekRangeEnd:         new(uint64),
-		SeekRangeStart:       new(uint64),
-		ActiveAudioTrack:     new(TrackStruct),
-		AvailableAudioTracks: new([]TrackStruct),
-		ActiveTextTrack:      new(TrackStruct),
-		AvailableTextTracks:  new([]TrackStruct),
-		Null:                 []datatype.AttributeID{0xFFFFFFFF},
+		SeekRangeEnd:         new(spec.Nullable[uint64]),
+		SeekRangeStart:       new(spec.Nullable[uint64]),
+		ActiveAudioTrack:     new(spec.Nullable[TrackStruct]),
+		AvailableAudioTracks: new(spec.Nullable[[]TrackStruct]),
+		ActiveTextTrack:      new(spec.Nullable[TrackStruct]),
+		AvailableTextTracks:  new(spec.Nullable[[]TrackStruct]),
+	}
+	nulls := (Patch{
+		StartTime:            spectest.Ptr(spec.NullOf[uint64]()),
+		Duration:             spectest.Ptr(spec.NullOf[uint64]()),
+		SampledPosition:      spectest.Ptr(spec.NullOf[PlaybackPositionStruct]()),
+		SeekRangeEnd:         spectest.Ptr(spec.NullOf[uint64]()),
+		SeekRangeStart:       spectest.Ptr(spec.NullOf[uint64]()),
+		ActiveAudioTrack:     spectest.Ptr(spec.NullOf[TrackStruct]()),
+		AvailableAudioTracks: spectest.Ptr(spec.NullOf[[]TrackStruct]()),
+		ActiveTextTrack:      spectest.Ptr(spec.NullOf[TrackStruct]()),
+		AvailableTextTracks:  spectest.Ptr(spec.NullOf[[]TrackStruct]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrStartTime,
+		AttrDuration,
+		AttrSampledPosition,
+		AttrSeekRangeEnd,
+		AttrSeekRangeStart,
+		AttrActiveAudioTrack,
+		AttrAvailableAudioTracks,
+		AttrActiveTextTrack,
+		AttrAvailableTextTracks,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -130,16 +165,16 @@ func TestTypedServer(t *testing.T) {
 	// device reads from the same stored values.
 	sample := Patch{
 		CurrentState:         spectest.Ptr(PlaybackStateEnum(0)),
-		StartTime:            spectest.Ptr(uint64(1)),
-		Duration:             spectest.Ptr(uint64(1)),
-		SampledPosition:      spectest.Ptr(PlaybackPositionStruct{UpdatedAt: uint64(1), Position: spec.ValueOf(uint64(1))}),
+		StartTime:            spectest.Ptr(spec.ValueOf(uint64(1))),
+		Duration:             spectest.Ptr(spec.ValueOf(uint64(1))),
+		SampledPosition:      spectest.Ptr(spec.ValueOf(PlaybackPositionStruct{UpdatedAt: uint64(1), Position: spec.ValueOf(uint64(1))})),
 		PlaybackSpeed:        spectest.Ptr(float32(1.5)),
-		SeekRangeEnd:         spectest.Ptr(uint64(1)),
-		SeekRangeStart:       spectest.Ptr(uint64(1)),
-		ActiveAudioTrack:     spectest.Ptr(TrackStruct{Id: "x", TrackAttributes: TrackAttributesStruct{LanguageCode: "x", Characteristics: spectest.Ptr(spec.ValueOf([]CharacteristicEnum{CharacteristicEnum(0)})), DisplayName: spectest.Ptr(spec.ValueOf("x"))}}),
-		AvailableAudioTracks: spectest.Ptr([]TrackStruct{TrackStruct{Id: "x", TrackAttributes: TrackAttributesStruct{LanguageCode: "x", Characteristics: spectest.Ptr(spec.ValueOf([]CharacteristicEnum{CharacteristicEnum(0)})), DisplayName: spectest.Ptr(spec.ValueOf("x"))}}}),
-		ActiveTextTrack:      spectest.Ptr(TrackStruct{Id: "x", TrackAttributes: TrackAttributesStruct{LanguageCode: "x", Characteristics: spectest.Ptr(spec.ValueOf([]CharacteristicEnum{CharacteristicEnum(0)})), DisplayName: spectest.Ptr(spec.ValueOf("x"))}}),
-		AvailableTextTracks:  spectest.Ptr([]TrackStruct{TrackStruct{Id: "x", TrackAttributes: TrackAttributesStruct{LanguageCode: "x", Characteristics: spectest.Ptr(spec.ValueOf([]CharacteristicEnum{CharacteristicEnum(0)})), DisplayName: spectest.Ptr(spec.ValueOf("x"))}}}),
+		SeekRangeEnd:         spectest.Ptr(spec.ValueOf(uint64(1))),
+		SeekRangeStart:       spectest.Ptr(spec.ValueOf(uint64(1))),
+		ActiveAudioTrack:     spectest.Ptr(spec.ValueOf(TrackStruct{Id: "x", TrackAttributes: TrackAttributesStruct{LanguageCode: "x", Characteristics: spectest.Ptr(spec.ValueOf([]CharacteristicEnum{CharacteristicEnum(0)})), DisplayName: spectest.Ptr(spec.ValueOf("x"))}})),
+		AvailableAudioTracks: spectest.Ptr(spec.ValueOf([]TrackStruct{TrackStruct{Id: "x", TrackAttributes: TrackAttributesStruct{LanguageCode: "x", Characteristics: spectest.Ptr(spec.ValueOf([]CharacteristicEnum{CharacteristicEnum(0)})), DisplayName: spectest.Ptr(spec.ValueOf("x"))}}})),
+		ActiveTextTrack:      spectest.Ptr(spec.ValueOf(TrackStruct{Id: "x", TrackAttributes: TrackAttributesStruct{LanguageCode: "x", Characteristics: spectest.Ptr(spec.ValueOf([]CharacteristicEnum{CharacteristicEnum(0)})), DisplayName: spectest.Ptr(spec.ValueOf("x"))}})),
+		AvailableTextTracks:  spectest.Ptr(spec.ValueOf([]TrackStruct{TrackStruct{Id: "x", TrackAttributes: TrackAttributesStruct{LanguageCode: "x", Characteristics: spectest.Ptr(spec.ValueOf([]CharacteristicEnum{CharacteristicEnum(0)})), DisplayName: spectest.Ptr(spec.ValueOf("x"))}}})),
 	}
 	stored := sample.AttributeValues()
 	var device State
@@ -156,8 +191,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 11 {
 		t.Errorf("StateFrom(nil): %v absent, want all 11", absent)
 	}
-	if len(values) != 12 {
-		t.Errorf("a patch of every field sets %d values, want 12", len(values))
+	if len(values) != 11 {
+		t.Errorf("a patch of every field sets %d values, want 11", len(values))
 	}
 	if _, ok := values[AttrAvailableAudioTracks].(spec.List[TrackStruct]); !ok {
 		t.Errorf("AvailableAudioTracks is stored as %T, want its spec.List", values[AttrAvailableAudioTracks])
@@ -215,8 +250,8 @@ func TestTypedServer(t *testing.T) {
 	if err := s.HandleDeactivateTextTrack(func(context.Context, DeactivateTextTrackRequest) (struct{}, error) { return struct{}{}, nil }); err == nil {
 		t.Error("HandleDeactivateTextTrack: a command the server does not accept was registered")
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.RecordStateChanged(StateChangedEvent{})       // not in the empty definition's EventList: refused
+	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
+	_ = s.RecordStateChanged(StateChangedEvent{})                        // not in the empty definition's EventList: refused
 	if err := bare.RecordStateChanged(StateChangedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordStateChanged on a server without EmitEvent: %v", err)
 	}
@@ -234,6 +269,9 @@ func TestTypedServer(t *testing.T) {
 	}
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
+	}
+	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
 	}
 	var _ Playback = d.Playback
 	// Every handler declared: each is installed, and refused by the
@@ -256,10 +294,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 14 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdPlay}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{Play: true, Pause: true, Stop: true, StartOver: true, Previous: true, Next: true, Rewind: true, FastForward: true, SkipForward: true, SkipBackward: true, Seek: true, ActivateAudioTrack: true, ActivateTextTrack: true, DeactivateTextTrack: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 14 || decl.Elements.Commands[0] != CmdPlay {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: []datatype.EventID{EventStateChanged}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: Events{StateChanged: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventStateChanged {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

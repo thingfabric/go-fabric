@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 
 	ccldef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
@@ -29,7 +30,7 @@ func TestGarageAheadFeatures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fm := ccldef.Wrap(plain.Server(ccldef.ClusterID)).Get(); fm.LatchControlModes != 0 {
+	if fm := wrapseam.Wrap[ccldef.Server](plain.Server(ccldef.ClusterID)).Get(); fm.LatchControlModes != 0 {
 		t.Errorf("plain garage serves LatchControlModes %v", fm.LatchControlModes)
 	}
 	synctest.Test(t, func(t *testing.T) {

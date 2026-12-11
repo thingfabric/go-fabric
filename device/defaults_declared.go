@@ -7,10 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 	"reflect"
 	"slices"
-	"strings"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -53,7 +51,7 @@ import (
 // preference, MicrowaveOvenMode) is the kit's once the declaration's
 // Initial holds what it needs. Each takes its configuration — the
 // attributes its Config names — from the declaration's Initial
-// ([configFrom]); a server whose state is its port's (the pump, the
+// ([take], configfill_gen.go); a server whose state is its port's (the pump, the
 // valve, ModeSelect, SmokeCoAlarm) takes no initial value beyond it.
 
 func init() {
@@ -85,26 +83,20 @@ func init() {
 // kTimerPollIntervalInSec).
 const tariffSyncInterval = 30 * time.Second
 
-// configFrom fills the fields of the configuration struct cfg points to
-// that are named as an attribute of def (the name compared without case)
-// from initial — the attribute's value converted to the field's type
-// ([spec.Convert]) — and removes each attribute it took. A field no
-// attribute names, and a value its field cannot hold, are left alone.
-func configFrom(cfg any, def *spec.Cluster, initial map[datatype.AttributeID]any) {
-	rv := reflect.ValueOf(cfg).Elem()
-	for _, id := range slices.Sorted(maps.Keys(initial)) {
-		a := def.Attribute(id)
-		if a == nil {
-			continue
-		}
-		f := rv.FieldByNameFunc(func(n string) bool { return strings.EqualFold(n, a.Name) })
-		if !f.IsValid() || !f.CanSet() {
-			continue
-		}
-		if c, ok := spec.Convert(initial[id], f.Type()); ok && c.IsValid() {
-			f.Set(c)
-			delete(initial, id)
-		}
+// take sets *dst from initial's value of id — converted to dst's type
+// ([spec.Convert]) — and removes the attribute from initial; an absent id,
+// and a value dst cannot hold, leave both alone. The generated fill
+// functions (configfill_gen.go, script/devicegen's configs table) call it
+// for each configuration field a default server takes from its
+// declaration's Initial.
+func take[T any](initial map[datatype.AttributeID]any, id datatype.AttributeID, dst *T) {
+	v, ok := initial[id]
+	if !ok {
+		return
+	}
+	if c, ok := spec.Convert(v, reflect.TypeFor[T]()); ok && c.IsValid() {
+		reflect.ValueOf(dst).Elem().Set(c)
+		delete(initial, id)
 	}
 }
 
@@ -128,7 +120,7 @@ func newPumpServer(b defaultBuild) (contract.ClusterServer, error) {
 	// A limit the declaration's Initial sets is in the selection whether
 	// its own feature mandates it or AUTO offers it ("SPD, [AUTO]"); the
 	// server counts it toward AUTO's group only under AUTO.
-	configFrom(&cfg.Limits, b.def, b.initial)
+	fillPumpLimits(&cfg.Limits, b.initial)
 	hostState(b.initial)
 	return pump.New(cfg)
 }
@@ -149,7 +141,7 @@ func newValveServer(b defaultBuild) (contract.ClusterServer, error) {
 		Features: valvedef.Feature(b.opts.Features), Attributes: slices.Clone(b.opts.Attributes),
 		Logger: b.logger,
 	}
-	configFrom(&cfg, b.def, b.initial)
+	fillValveConfig(&cfg, b.initial)
 	hostState(b.initial)
 	srv, err := valve.New(cfg)
 	if errors.Is(err, valve.ErrSelection) {
@@ -189,7 +181,7 @@ func newServiceAreaServer(b defaultBuild) (contract.ClusterServer, error) {
 			cfg.InitialCurrentArea = &id
 		}
 	}
-	configFrom(&cfg, b.def, b.initial)
+	fillServiceareaConfig(&cfg, b.initial)
 	return servicearea.New(cfg)
 }
 
@@ -219,7 +211,7 @@ func newClosureDimensionServer(b defaultBuild) (contract.ClusterServer, error) {
 		Features: cddef.Feature(b.opts.Features), Handler: d.DimensionHandler,
 		Clock: b.clock,
 	}
-	configFrom(&cfg, b.def, b.initial)
+	fillClosureDimensionConfig(&cfg, b.initial)
 	return closure.NewDimension(cfg)
 }
 
@@ -234,7 +226,7 @@ func newTemperatureControlServer(b defaultBuild) (contract.ClusterServer, error)
 	cfg := thermo.TemperatureControlConfig{
 		Features: tcdef.Feature(b.opts.Features), Setter: d.TemperatureSetter,
 	}
-	configFrom(&cfg, b.def, b.initial)
+	fillThermoTemperatureControlConfig(&cfg, b.initial)
 	return thermo.NewTemperatureControl(cfg)
 }
 
@@ -250,7 +242,7 @@ func newMicrowaveControlServer(b defaultBuild) (contract.ClusterServer, error) {
 		Features: mwocdef.Feature(b.opts.Features), Oven: d.Oven,
 		Commands: slices.Clone(b.opts.Commands),
 	}
-	configFrom(&cfg, b.def, b.initial)
+	fillApplianceMicrowaveConfig(&cfg, b.initial)
 	return appliance.NewMicrowaveOvenControl(cfg)
 }
 
@@ -280,7 +272,7 @@ func newWaterHeaterServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("waterheatermanagement: %w", errNoPort))
 	}
 	cfg := energy.WaterHeaterConfig{Features: whmgdef.Feature(b.opts.Features), Booster: d.Booster}
-	configFrom(&cfg, b.def, b.initial)
+	fillEnergyWaterHeaterConfig(&cfg, b.initial)
 	return energy.NewWaterHeaterManagement(cfg)
 }
 
@@ -295,7 +287,7 @@ func newDeviceEnergyManagementServer(b defaultBuild) (contract.ClusterServer, er
 	cfg := energy.DeviceEnergyConfig{
 		Features: demdef.Feature(b.opts.Features), Manager: d.DemManager, Clock: b.clock,
 	}
-	configFrom(&cfg, b.def, b.initial)
+	fillEnergyDeviceEnergyConfig(&cfg, b.initial)
 	return energy.NewDeviceEnergyManagement(cfg)
 }
 
@@ -308,7 +300,7 @@ func newDryerControlsServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(errors.New("device: laundrydryercontrols: the declaration's Initial carries no SupportedDrynessLevels"))
 	}
 	cfg := appliance.DryerConfig{}
-	configFrom(&cfg, b.def, b.initial)
+	fillApplianceDryerConfig(&cfg, b.initial)
 	return appliance.NewLaundryDryerControls(cfg)
 }
 
@@ -385,7 +377,7 @@ func newBooleanStateServer(b defaultBuild) (contract.ClusterServer, error) {
 // generated server.
 func newEnergyPreferenceServer(b defaultBuild) (contract.ClusterServer, error) {
 	cfg := energy.PreferenceConfig{Features: epdef.Feature(b.opts.Features)}
-	configFrom(&cfg, b.def, b.initial)
+	fillEnergyPreferenceConfig(&cfg, b.initial)
 	srv, err := energy.NewEnergyPreference(cfg)
 	if err != nil {
 		return nil, notServed(err)

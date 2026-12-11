@@ -6,7 +6,6 @@ package device
 import (
 	"errors"
 	"fmt"
-	"maps"
 
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -28,7 +27,7 @@ import (
 // declaration carries one; Chime and CameraAvSettingsUserLevelManagement
 // run on the ports their declarations carry and keep the generated server
 // without them. Each takes the values the host persisted from the
-// declaration's Initial ([configFrom]). CameraAvStreamManagement and
+// declaration's Initial ([take], configfill_gen.go). CameraAvStreamManagement and
 // ZoneManagement (brief 26-A2) run on the ports their declarations carry
 // — a stream port per feature, the ZonePort — and keep the generated
 // server without them. WebRtcTransportProvider and PushAvStreamTransport
@@ -93,7 +92,7 @@ func newAvSettingsServer(b defaultBuild) (contract.ClusterServer, error) {
 		Features:   avdef.Feature(b.opts.Features),
 		Mechanical: d.MechanicalPTZ, Digital: d.DigitalPTZ,
 	}
-	configFrom(&cfg, b.def, b.initial)
+	fillCameraAvSettingsConfig(&cfg, b.initial)
 	srv, err := camera.NewAvSettings(cfg)
 	if errors.Is(err, camera.ErrAvSettingsConfig) || errors.Is(err, camera.ErrNoMechanicalPTZ) || errors.Is(err, camera.ErrNoDigitalPTZ) {
 		return nil, notServed(err)
@@ -112,9 +111,8 @@ func newAvStreamServer(b defaultBuild) (contract.ClusterServer, error) {
 		Features: csdef.Feature(b.opts.Features), Attributes: b.opts.Attributes,
 		Video: d.VideoStreamPort, Audio: d.AudioStreamPort, Snapshot: d.SnapshotStreamPort, Capture: d.SnapshotCapturePort,
 	}
-	configFrom(&cfg, b.def, b.initial)
-	cfg.Initial = maps.Clone(b.initial)
-	clear(b.initial)
+	fillCameraAvStreamConfig(&cfg, b.initial)
+	fillAvStreamInitial(&cfg.Initial, b.initial)
 	srv, err := camera.NewAvStream(cfg)
 	if errors.Is(err, camera.ErrAvStreamConfig) || errors.Is(err, camera.ErrNoStreamPort) {
 		return nil, notServed(err)
@@ -131,7 +129,7 @@ func newZonesServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("zone management: %w", errNoPort))
 	}
 	cfg := camera.ZonesConfig{Features: zmdef.Feature(b.opts.Features), Port: d.ZonePort}
-	configFrom(&cfg, b.def, b.initial)
+	fillCameraZonesConfig(&cfg, b.initial)
 	srv, err := camera.NewZones(cfg)
 	if errors.Is(err, camera.ErrZonesConfig) {
 		return nil, notServed(err)

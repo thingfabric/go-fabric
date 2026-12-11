@@ -7,6 +7,7 @@ package commoditytariff
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 var _ = spec.Register
@@ -109,16 +111,24 @@ func TestCloneIsDeep(t *testing.T) {
 // TestTypedServer drives every method of the typed server once.
 func TestTypedServer(t *testing.T) {
 	t.Parallel()
-	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
-		t.Error("Wrap(nil) is not nil")
+	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
+		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
 	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Wrap(srv)
-	if s.Underlying() != srv {
+	s := wrapseam.Wrap[Server](srv)
+	if s.Underlying() != srv || s.ClusterID() != ClusterID {
 		t.Error("the typed server does not hold its server")
+	}
+	// A server of another cluster is refused, never typed as this one.
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
 	if s.Host() != nil {
 		t.Error("the generated server has the kit server's host methods")
@@ -128,26 +138,71 @@ func TestTypedServer(t *testing.T) {
 	}
 	_ = s.Get()
 	full := Patch{
-		TariffInfo:                 new(TariffInformationStruct),
-		TariffUnit:                 new(TariffUnitEnum),
-		StartDate:                  new(uint32),
-		DayEntries:                 new([]DayEntryStruct),
-		DayPatterns:                new([]DayPatternStruct),
-		CalendarPeriods:            new([]CalendarPeriodStruct),
-		IndividualDays:             new([]DayStruct),
-		CurrentDay:                 new(DayStruct),
-		NextDay:                    new(DayStruct),
-		CurrentDayEntry:            new(DayEntryStruct),
-		CurrentDayEntryDate:        new(uint32),
-		NextDayEntry:               new(DayEntryStruct),
-		NextDayEntryDate:           new(uint32),
-		TariffComponents:           new([]TariffComponentStruct),
-		TariffPeriods:              new([]TariffPeriodStruct),
-		CurrentTariffComponents:    new([]TariffComponentStruct),
-		NextTariffComponents:       new([]TariffComponentStruct),
-		DefaultRandomizationOffset: new(int16),
-		DefaultRandomizationType:   new(DayEntryRandomizationTypeEnum),
-		Null:                       []datatype.AttributeID{0xFFFFFFFF},
+		TariffInfo:                 new(spec.Nullable[TariffInformationStruct]),
+		TariffUnit:                 new(spec.Nullable[TariffUnitEnum]),
+		StartDate:                  new(spec.Nullable[uint32]),
+		DayEntries:                 new(spec.Nullable[[]DayEntryStruct]),
+		DayPatterns:                new(spec.Nullable[[]DayPatternStruct]),
+		CalendarPeriods:            new(spec.Nullable[[]CalendarPeriodStruct]),
+		IndividualDays:             new(spec.Nullable[[]DayStruct]),
+		CurrentDay:                 new(spec.Nullable[DayStruct]),
+		NextDay:                    new(spec.Nullable[DayStruct]),
+		CurrentDayEntry:            new(spec.Nullable[DayEntryStruct]),
+		CurrentDayEntryDate:        new(spec.Nullable[uint32]),
+		NextDayEntry:               new(spec.Nullable[DayEntryStruct]),
+		NextDayEntryDate:           new(spec.Nullable[uint32]),
+		TariffComponents:           new(spec.Nullable[[]TariffComponentStruct]),
+		TariffPeriods:              new(spec.Nullable[[]TariffPeriodStruct]),
+		CurrentTariffComponents:    new(spec.Nullable[[]TariffComponentStruct]),
+		NextTariffComponents:       new(spec.Nullable[[]TariffComponentStruct]),
+		DefaultRandomizationOffset: new(spec.Nullable[int16]),
+		DefaultRandomizationType:   new(spec.Nullable[DayEntryRandomizationTypeEnum]),
+	}
+	nulls := (Patch{
+		TariffInfo:                 spectest.Ptr(spec.NullOf[TariffInformationStruct]()),
+		TariffUnit:                 spectest.Ptr(spec.NullOf[TariffUnitEnum]()),
+		StartDate:                  spectest.Ptr(spec.NullOf[uint32]()),
+		DayEntries:                 spectest.Ptr(spec.NullOf[[]DayEntryStruct]()),
+		DayPatterns:                spectest.Ptr(spec.NullOf[[]DayPatternStruct]()),
+		CalendarPeriods:            spectest.Ptr(spec.NullOf[[]CalendarPeriodStruct]()),
+		IndividualDays:             spectest.Ptr(spec.NullOf[[]DayStruct]()),
+		CurrentDay:                 spectest.Ptr(spec.NullOf[DayStruct]()),
+		NextDay:                    spectest.Ptr(spec.NullOf[DayStruct]()),
+		CurrentDayEntry:            spectest.Ptr(spec.NullOf[DayEntryStruct]()),
+		CurrentDayEntryDate:        spectest.Ptr(spec.NullOf[uint32]()),
+		NextDayEntry:               spectest.Ptr(spec.NullOf[DayEntryStruct]()),
+		NextDayEntryDate:           spectest.Ptr(spec.NullOf[uint32]()),
+		TariffComponents:           spectest.Ptr(spec.NullOf[[]TariffComponentStruct]()),
+		TariffPeriods:              spectest.Ptr(spec.NullOf[[]TariffPeriodStruct]()),
+		CurrentTariffComponents:    spectest.Ptr(spec.NullOf[[]TariffComponentStruct]()),
+		NextTariffComponents:       spectest.Ptr(spec.NullOf[[]TariffComponentStruct]()),
+		DefaultRandomizationOffset: spectest.Ptr(spec.NullOf[int16]()),
+		DefaultRandomizationType:   spectest.Ptr(spec.NullOf[DayEntryRandomizationTypeEnum]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrTariffInfo,
+		AttrTariffUnit,
+		AttrStartDate,
+		AttrDayEntries,
+		AttrDayPatterns,
+		AttrCalendarPeriods,
+		AttrIndividualDays,
+		AttrCurrentDay,
+		AttrNextDay,
+		AttrCurrentDayEntry,
+		AttrCurrentDayEntryDate,
+		AttrNextDayEntry,
+		AttrNextDayEntryDate,
+		AttrTariffComponents,
+		AttrTariffPeriods,
+		AttrCurrentTariffComponents,
+		AttrNextTariffComponents,
+		AttrDefaultRandomizationOffset,
+		AttrDefaultRandomizationType,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -157,25 +212,25 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		TariffInfo:                 spectest.Ptr(TariffInformationStruct{TariffLabel: spec.ValueOf("x"), ProviderName: spec.ValueOf("x"), Currency: spectest.Ptr(spec.ValueOf(Currency{Currency: uint16(1), DecimalPoints: uint8(1)})), BlockMode: spec.ValueOf(BlockModeEnum(0))}),
-		TariffUnit:                 spectest.Ptr(TariffUnitEnum(0)),
-		StartDate:                  spectest.Ptr(uint32(1)),
-		DayEntries:                 spectest.Ptr([]DayEntryStruct{DayEntryStruct{DayEntryId: uint32(1), StartTime: uint16(1), Duration: spectest.Ptr(uint16(1)), RandomizationOffset: spectest.Ptr(int16(1)), RandomizationType: spectest.Ptr(DayEntryRandomizationTypeEnum(0))}}),
-		DayPatterns:                spectest.Ptr([]DayPatternStruct{DayPatternStruct{DayPatternId: uint32(1), DaysOfWeek: DayPatternDayOfWeekBitmap(1 << 0), DayEntryIds: []uint32{uint32(1)}}}),
-		CalendarPeriods:            spectest.Ptr([]CalendarPeriodStruct{CalendarPeriodStruct{StartDate: spec.ValueOf(uint32(1)), DayPatternIds: []uint32{uint32(1)}}}),
-		IndividualDays:             spectest.Ptr([]DayStruct{DayStruct{Date: uint32(1), DayType: DayTypeEnum(0), DayEntryIds: []uint32{uint32(1)}}}),
-		CurrentDay:                 spectest.Ptr(DayStruct{Date: uint32(1), DayType: DayTypeEnum(0), DayEntryIds: []uint32{uint32(1)}}),
-		NextDay:                    spectest.Ptr(DayStruct{Date: uint32(1), DayType: DayTypeEnum(0), DayEntryIds: []uint32{uint32(1)}}),
-		CurrentDayEntry:            spectest.Ptr(DayEntryStruct{DayEntryId: uint32(1), StartTime: uint16(1), Duration: spectest.Ptr(uint16(1)), RandomizationOffset: spectest.Ptr(int16(1)), RandomizationType: spectest.Ptr(DayEntryRandomizationTypeEnum(0))}),
-		CurrentDayEntryDate:        spectest.Ptr(uint32(1)),
-		NextDayEntry:               spectest.Ptr(DayEntryStruct{DayEntryId: uint32(1), StartTime: uint16(1), Duration: spectest.Ptr(uint16(1)), RandomizationOffset: spectest.Ptr(int16(1)), RandomizationType: spectest.Ptr(DayEntryRandomizationTypeEnum(0))}),
-		NextDayEntryDate:           spectest.Ptr(uint32(1)),
-		TariffComponents:           spectest.Ptr([]TariffComponentStruct{TariffComponentStruct{TariffComponentId: uint32(1), Price: spectest.Ptr(spec.ValueOf(TariffPriceStruct{PriceType: TariffPriceTypeEnum(0), Price: spectest.Ptr(int64(1)), PriceLevel: spectest.Ptr(int16(1))})), FriendlyCredit: spectest.Ptr(true), AuxiliaryLoad: spectest.Ptr(AuxiliaryLoadSwitchSettingsStruct{Number: uint8(1), RequiredState: AuxiliaryLoadSettingEnum(0)}), PeakPeriod: spectest.Ptr(PeakPeriodStruct{Severity: PeakPeriodSeverityEnum(0), PeakPeriod: uint16(1)}), PowerThreshold: spectest.Ptr(PowerThresholdStruct{PowerThreshold: spectest.Ptr(int64(1)), ApparentPowerThreshold: spectest.Ptr(int64(1)), PowerThresholdSource: spec.ValueOf(PowerThresholdSourceEnum(0))}), Threshold: spec.ValueOf(int64(1)), Label: spectest.Ptr(spec.ValueOf("x")), Predicted: spectest.Ptr(true)}}),
-		TariffPeriods:              spectest.Ptr([]TariffPeriodStruct{TariffPeriodStruct{Label: spec.ValueOf("x"), DayEntryIds: []uint32{uint32(1)}, TariffComponentIds: []uint32{uint32(1)}}}),
-		CurrentTariffComponents:    spectest.Ptr([]TariffComponentStruct{TariffComponentStruct{TariffComponentId: uint32(1), Price: spectest.Ptr(spec.ValueOf(TariffPriceStruct{PriceType: TariffPriceTypeEnum(0), Price: spectest.Ptr(int64(1)), PriceLevel: spectest.Ptr(int16(1))})), FriendlyCredit: spectest.Ptr(true), AuxiliaryLoad: spectest.Ptr(AuxiliaryLoadSwitchSettingsStruct{Number: uint8(1), RequiredState: AuxiliaryLoadSettingEnum(0)}), PeakPeriod: spectest.Ptr(PeakPeriodStruct{Severity: PeakPeriodSeverityEnum(0), PeakPeriod: uint16(1)}), PowerThreshold: spectest.Ptr(PowerThresholdStruct{PowerThreshold: spectest.Ptr(int64(1)), ApparentPowerThreshold: spectest.Ptr(int64(1)), PowerThresholdSource: spec.ValueOf(PowerThresholdSourceEnum(0))}), Threshold: spec.ValueOf(int64(1)), Label: spectest.Ptr(spec.ValueOf("x")), Predicted: spectest.Ptr(true)}}),
-		NextTariffComponents:       spectest.Ptr([]TariffComponentStruct{TariffComponentStruct{TariffComponentId: uint32(1), Price: spectest.Ptr(spec.ValueOf(TariffPriceStruct{PriceType: TariffPriceTypeEnum(0), Price: spectest.Ptr(int64(1)), PriceLevel: spectest.Ptr(int16(1))})), FriendlyCredit: spectest.Ptr(true), AuxiliaryLoad: spectest.Ptr(AuxiliaryLoadSwitchSettingsStruct{Number: uint8(1), RequiredState: AuxiliaryLoadSettingEnum(0)}), PeakPeriod: spectest.Ptr(PeakPeriodStruct{Severity: PeakPeriodSeverityEnum(0), PeakPeriod: uint16(1)}), PowerThreshold: spectest.Ptr(PowerThresholdStruct{PowerThreshold: spectest.Ptr(int64(1)), ApparentPowerThreshold: spectest.Ptr(int64(1)), PowerThresholdSource: spec.ValueOf(PowerThresholdSourceEnum(0))}), Threshold: spec.ValueOf(int64(1)), Label: spectest.Ptr(spec.ValueOf("x")), Predicted: spectest.Ptr(true)}}),
-		DefaultRandomizationOffset: spectest.Ptr(int16(1)),
-		DefaultRandomizationType:   spectest.Ptr(DayEntryRandomizationTypeEnum(0)),
+		TariffInfo:                 spectest.Ptr(spec.ValueOf(TariffInformationStruct{TariffLabel: spec.ValueOf("x"), ProviderName: spec.ValueOf("x"), Currency: spectest.Ptr(spec.ValueOf(Currency{Currency: uint16(1), DecimalPoints: uint8(1)})), BlockMode: spec.ValueOf(BlockModeEnum(0))})),
+		TariffUnit:                 spectest.Ptr(spec.ValueOf(TariffUnitEnum(0))),
+		StartDate:                  spectest.Ptr(spec.ValueOf(uint32(1))),
+		DayEntries:                 spectest.Ptr(spec.ValueOf([]DayEntryStruct{DayEntryStruct{DayEntryId: uint32(1), StartTime: uint16(1), Duration: spectest.Ptr(uint16(1)), RandomizationOffset: spectest.Ptr(int16(1)), RandomizationType: spectest.Ptr(DayEntryRandomizationTypeEnum(0))}})),
+		DayPatterns:                spectest.Ptr(spec.ValueOf([]DayPatternStruct{DayPatternStruct{DayPatternId: uint32(1), DaysOfWeek: DayPatternDayOfWeekBitmap(1 << 0), DayEntryIds: []uint32{uint32(1)}}})),
+		CalendarPeriods:            spectest.Ptr(spec.ValueOf([]CalendarPeriodStruct{CalendarPeriodStruct{StartDate: spec.ValueOf(uint32(1)), DayPatternIds: []uint32{uint32(1)}}})),
+		IndividualDays:             spectest.Ptr(spec.ValueOf([]DayStruct{DayStruct{Date: uint32(1), DayType: DayTypeEnum(0), DayEntryIds: []uint32{uint32(1)}}})),
+		CurrentDay:                 spectest.Ptr(spec.ValueOf(DayStruct{Date: uint32(1), DayType: DayTypeEnum(0), DayEntryIds: []uint32{uint32(1)}})),
+		NextDay:                    spectest.Ptr(spec.ValueOf(DayStruct{Date: uint32(1), DayType: DayTypeEnum(0), DayEntryIds: []uint32{uint32(1)}})),
+		CurrentDayEntry:            spectest.Ptr(spec.ValueOf(DayEntryStruct{DayEntryId: uint32(1), StartTime: uint16(1), Duration: spectest.Ptr(uint16(1)), RandomizationOffset: spectest.Ptr(int16(1)), RandomizationType: spectest.Ptr(DayEntryRandomizationTypeEnum(0))})),
+		CurrentDayEntryDate:        spectest.Ptr(spec.ValueOf(uint32(1))),
+		NextDayEntry:               spectest.Ptr(spec.ValueOf(DayEntryStruct{DayEntryId: uint32(1), StartTime: uint16(1), Duration: spectest.Ptr(uint16(1)), RandomizationOffset: spectest.Ptr(int16(1)), RandomizationType: spectest.Ptr(DayEntryRandomizationTypeEnum(0))})),
+		NextDayEntryDate:           spectest.Ptr(spec.ValueOf(uint32(1))),
+		TariffComponents:           spectest.Ptr(spec.ValueOf([]TariffComponentStruct{TariffComponentStruct{TariffComponentId: uint32(1), Price: spectest.Ptr(spec.ValueOf(TariffPriceStruct{PriceType: TariffPriceTypeEnum(0), Price: spectest.Ptr(int64(1)), PriceLevel: spectest.Ptr(int16(1))})), FriendlyCredit: spectest.Ptr(true), AuxiliaryLoad: spectest.Ptr(AuxiliaryLoadSwitchSettingsStruct{Number: uint8(1), RequiredState: AuxiliaryLoadSettingEnum(0)}), PeakPeriod: spectest.Ptr(PeakPeriodStruct{Severity: PeakPeriodSeverityEnum(0), PeakPeriod: uint16(1)}), PowerThreshold: spectest.Ptr(PowerThresholdStruct{PowerThreshold: spectest.Ptr(int64(1)), ApparentPowerThreshold: spectest.Ptr(int64(1)), PowerThresholdSource: spec.ValueOf(PowerThresholdSourceEnum(0))}), Threshold: spec.ValueOf(int64(1)), Label: spectest.Ptr(spec.ValueOf("x")), Predicted: spectest.Ptr(true)}})),
+		TariffPeriods:              spectest.Ptr(spec.ValueOf([]TariffPeriodStruct{TariffPeriodStruct{Label: spec.ValueOf("x"), DayEntryIds: []uint32{uint32(1)}, TariffComponentIds: []uint32{uint32(1)}}})),
+		CurrentTariffComponents:    spectest.Ptr(spec.ValueOf([]TariffComponentStruct{TariffComponentStruct{TariffComponentId: uint32(1), Price: spectest.Ptr(spec.ValueOf(TariffPriceStruct{PriceType: TariffPriceTypeEnum(0), Price: spectest.Ptr(int64(1)), PriceLevel: spectest.Ptr(int16(1))})), FriendlyCredit: spectest.Ptr(true), AuxiliaryLoad: spectest.Ptr(AuxiliaryLoadSwitchSettingsStruct{Number: uint8(1), RequiredState: AuxiliaryLoadSettingEnum(0)}), PeakPeriod: spectest.Ptr(PeakPeriodStruct{Severity: PeakPeriodSeverityEnum(0), PeakPeriod: uint16(1)}), PowerThreshold: spectest.Ptr(PowerThresholdStruct{PowerThreshold: spectest.Ptr(int64(1)), ApparentPowerThreshold: spectest.Ptr(int64(1)), PowerThresholdSource: spec.ValueOf(PowerThresholdSourceEnum(0))}), Threshold: spec.ValueOf(int64(1)), Label: spectest.Ptr(spec.ValueOf("x")), Predicted: spectest.Ptr(true)}})),
+		NextTariffComponents:       spectest.Ptr(spec.ValueOf([]TariffComponentStruct{TariffComponentStruct{TariffComponentId: uint32(1), Price: spectest.Ptr(spec.ValueOf(TariffPriceStruct{PriceType: TariffPriceTypeEnum(0), Price: spectest.Ptr(int64(1)), PriceLevel: spectest.Ptr(int16(1))})), FriendlyCredit: spectest.Ptr(true), AuxiliaryLoad: spectest.Ptr(AuxiliaryLoadSwitchSettingsStruct{Number: uint8(1), RequiredState: AuxiliaryLoadSettingEnum(0)}), PeakPeriod: spectest.Ptr(PeakPeriodStruct{Severity: PeakPeriodSeverityEnum(0), PeakPeriod: uint16(1)}), PowerThreshold: spectest.Ptr(PowerThresholdStruct{PowerThreshold: spectest.Ptr(int64(1)), ApparentPowerThreshold: spectest.Ptr(int64(1)), PowerThresholdSource: spec.ValueOf(PowerThresholdSourceEnum(0))}), Threshold: spec.ValueOf(int64(1)), Label: spectest.Ptr(spec.ValueOf("x")), Predicted: spectest.Ptr(true)}})),
+		DefaultRandomizationOffset: spectest.Ptr(spec.ValueOf(int16(1))),
+		DefaultRandomizationType:   spectest.Ptr(spec.ValueOf(DayEntryRandomizationTypeEnum(0))),
 	}
 	stored := sample.AttributeValues()
 	var device State
@@ -192,8 +247,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 19 {
 		t.Errorf("StateFrom(nil): %v absent, want all 19", absent)
 	}
-	if len(values) != 20 {
-		t.Errorf("a patch of every field sets %d values, want 20", len(values))
+	if len(values) != 19 {
+		t.Errorf("a patch of every field sets %d values, want 19", len(values))
 	}
 	if _, ok := values[AttrDayEntries].(spec.List[DayEntryStruct]); !ok {
 		t.Errorf("DayEntries is stored as %T, want its spec.List", values[AttrDayEntries])
@@ -252,6 +307,9 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
 	}
+	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
+	}
 	var _ TimeSource = d.TimeSource
 	// Every handler declared: each is installed, and refused by the
 	// empty definition's AcceptedCommandList.
@@ -265,7 +323,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdGetTariffComponent}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{GetTariffComponent: true, GetDayEntry: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Elements.Commands[0] != CmdGetTariffComponent {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

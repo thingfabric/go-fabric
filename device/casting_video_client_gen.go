@@ -113,10 +113,10 @@ func NewCastingVideoClient(ctx context.Context, opts Options, decls ...Declarati
 
 // Binding is the device's typed Binding server; the type mandates it.
 func (d *CastingVideoClient) Binding() *bindingdef.Server {
-	return bindingdef.WrapOn(d.Server(0x001E), d.queue)
+	return accessor[bindingdef.Server](d.Device)
 }
 
 // ContentAppObserver is the device's typed ContentAppObserver server, nil until a declaration mounts it.
 func (d *CastingVideoClient) ContentAppObserver() *contentappobserverdef.Server {
-	return contentappobserverdef.WrapOn(d.Server(0x0510), d.queue)
+	return accessor[contentappobserverdef.Server](d.Device)
 }

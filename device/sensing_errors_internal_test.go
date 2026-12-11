@@ -46,16 +46,16 @@ func TestSensingValueErrorIsAConfigurationError(t *testing.T) {
 	}
 }
 
-// TestConfigFromLeavesAValueItsFieldCannotHold (R2-C2-api-1351): a host
+// TestConfigFillLeavesAValueItsFieldCannotHold (R2-C2-api-1351): a host
 // Initial out of range for its configuration field is left alone, as
-// configFrom's doc says — not stored wrapped and consumed. Before,
+// take's doc says — not stored wrapped and consumed. Before,
 // SimultaneousDetectionLimit 0xFFFF became 255 in a uint8 field and was
 // deleted from Initial.
-func TestConfigFromLeavesAValueItsFieldCannotHold(t *testing.T) {
+func TestConfigFillLeavesAValueItsFieldCannotHold(t *testing.T) {
 	t.Parallel()
 	var cfg struct{ SimultaneousDetectionLimit uint8 }
 	initial := map[datatype.AttributeID]any{acsdef.AttrSimultaneousDetectionLimit: uint16(0xFFFF)}
-	configFrom(&cfg, acsdef.Definition, initial)
+	take(initial, acsdef.AttrSimultaneousDetectionLimit, &cfg.SimultaneousDetectionLimit)
 	if cfg.SimultaneousDetectionLimit != 0 {
 		t.Errorf("field = %d, want 0 (left alone)", cfg.SimultaneousDetectionLimit)
 	}
@@ -63,7 +63,7 @@ func TestConfigFromLeavesAValueItsFieldCannotHold(t *testing.T) {
 		t.Error("the value its field cannot hold was consumed from Initial")
 	}
 	initial[acsdef.AttrSimultaneousDetectionLimit] = uint16(7)
-	configFrom(&cfg, acsdef.Definition, initial)
+	take(initial, acsdef.AttrSimultaneousDetectionLimit, &cfg.SimultaneousDetectionLimit)
 	if _, ok := initial[acsdef.AttrSimultaneousDetectionLimit]; cfg.SimultaneousDetectionLimit != 7 || ok {
 		t.Errorf("a value that fits: field %d, consumed %v; want 7, true", cfg.SimultaneousDetectionLimit, !ok)
 	}

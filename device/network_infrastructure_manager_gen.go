@@ -71,20 +71,20 @@ func NewNetworkInfrastructureManager(ctx context.Context, opts Options, decls ..
 
 // ThreadNetworkDiagnostics is the device's typed ThreadNetworkDiagnostics server; the type mandates it.
 func (d *NetworkInfrastructureManager) ThreadNetworkDiagnostics() *threadnetworkdiagnosticsdef.Server {
-	return threadnetworkdiagnosticsdef.WrapOn(d.Server(0x0035), d.queue)
+	return accessor[threadnetworkdiagnosticsdef.Server](d.Device)
 }
 
 // WiFiNetworkManagement is the device's typed WiFiNetworkManagement server; the type mandates it.
 func (d *NetworkInfrastructureManager) WiFiNetworkManagement() *wifinetworkmanagementdef.Server {
-	return wifinetworkmanagementdef.WrapOn(d.Server(0x0451), d.queue)
+	return accessor[wifinetworkmanagementdef.Server](d.Device)
 }
 
 // ThreadBorderRouterManagement is the device's typed ThreadBorderRouterManagement server; the type mandates it.
 func (d *NetworkInfrastructureManager) ThreadBorderRouterManagement() *threadborderroutermanagementdef.Server {
-	return threadborderroutermanagementdef.WrapOn(d.Server(0x0452), d.queue)
+	return accessor[threadborderroutermanagementdef.Server](d.Device)
 }
 
 // ThreadNetworkDirectory is the device's typed ThreadNetworkDirectory server; the type mandates it.
 func (d *NetworkInfrastructureManager) ThreadNetworkDirectory() *threadnetworkdirectorydef.Server {
-	return threadnetworkdirectorydef.WrapOn(d.Server(0x0453), d.queue)
+	return accessor[threadnetworkdirectorydef.Server](d.Device)
 }

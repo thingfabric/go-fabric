@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 func pv[T any](v T) *T { return &v }
@@ -24,7 +25,7 @@ func pv[T any](v T) *T { return &v }
 func TestTypedBooleanStateConfiguration(t *testing.T) {
 	t.Parallel()
 	srv, em := newServer(t, full(nil))
-	s := def.Wrap(srv)
+	s := wrapseam.Wrap[def.Server](srv)
 	var changed int
 	defer s.OnChanged(func(def.State, contract.Change) { changed++ })()
 

@@ -7,6 +7,7 @@ package doorlock
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 var _ = spec.Register
@@ -131,16 +133,24 @@ func TestCloneIsDeep(t *testing.T) {
 // TestTypedServer drives every method of the typed server once.
 func TestTypedServer(t *testing.T) {
 	t.Parallel()
-	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
-		t.Error("Wrap(nil) is not nil")
+	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
+		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
 	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Wrap(srv)
-	if s.Underlying() != srv {
+	s := wrapseam.Wrap[Server](srv)
+	if s.Underlying() != srv || s.ClusterID() != ClusterID {
 		t.Error("the typed server does not hold its server")
+	}
+	// A server of another cluster is refused, never typed as this one.
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
 	if s.Host() != nil {
 		t.Error("the generated server has the kit server's host methods")
@@ -150,10 +160,10 @@ func TestTypedServer(t *testing.T) {
 	}
 	_ = s.Get()
 	full := Patch{
-		LockState:                                new(LockStateEnum),
+		LockState:                                new(spec.Nullable[LockStateEnum]),
 		LockType:                                 new(LockTypeEnum),
 		ActuatorEnabled:                          new(bool),
-		DoorState:                                new(DoorStateEnum),
+		DoorState:                                new(spec.Nullable[DoorStateEnum]),
 		DoorOpenEvents:                           new(uint32),
 		DoorClosedEvents:                         new(uint32),
 		OpenPeriod:                               new(uint16),
@@ -186,16 +196,33 @@ func TestTypedServer(t *testing.T) {
 		SendPinOverTheAir:                        new(bool),
 		RequirePinForRemoteOperation:             new(bool),
 		ExpiringUserTimeout:                      new(uint16),
-		AliroReaderVerificationKey:               new([]byte),
-		AliroReaderGroupIdentifier:               new([]byte),
+		AliroReaderVerificationKey:               new(spec.Nullable[[]byte]),
+		AliroReaderGroupIdentifier:               new(spec.Nullable[[]byte]),
 		AliroReaderGroupSubIdentifier:            new([]byte),
 		AliroExpeditedTransactionSupportedProtocolVersions: new([][]byte),
-		AliroGroupResolvingKey:                             new([]byte),
+		AliroGroupResolvingKey:                             new(spec.Nullable[[]byte]),
 		AliroSupportedBleuwbProtocolVersions:               new([][]byte),
 		AliroBleAdvertisingVersion:                         new(uint8),
 		NumberOfAliroCredentialIssuerKeysSupported:         new(uint16),
 		NumberOfAliroEndpointKeysSupported:                 new(uint16),
-		Null:                                               []datatype.AttributeID{0xFFFFFFFF},
+	}
+	nulls := (Patch{
+		LockState:                  spectest.Ptr(spec.NullOf[LockStateEnum]()),
+		DoorState:                  spectest.Ptr(spec.NullOf[DoorStateEnum]()),
+		AliroReaderVerificationKey: spectest.Ptr(spec.NullOf[[]byte]()),
+		AliroReaderGroupIdentifier: spectest.Ptr(spec.NullOf[[]byte]()),
+		AliroGroupResolvingKey:     spectest.Ptr(spec.NullOf[[]byte]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrLockState,
+		AttrDoorState,
+		AttrAliroReaderVerificationKey,
+		AttrAliroReaderGroupIdentifier,
+		AttrAliroGroupResolvingKey,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -205,10 +232,10 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		LockState:                                spectest.Ptr(LockStateEnum(0)),
+		LockState:                                spectest.Ptr(spec.ValueOf(LockStateEnum(0))),
 		LockType:                                 spectest.Ptr(LockTypeEnum(0)),
 		ActuatorEnabled:                          spectest.Ptr(true),
-		DoorState:                                spectest.Ptr(DoorStateEnum(0)),
+		DoorState:                                spectest.Ptr(spec.ValueOf(DoorStateEnum(0))),
 		DoorOpenEvents:                           spectest.Ptr(uint32(1)),
 		DoorClosedEvents:                         spectest.Ptr(uint32(1)),
 		OpenPeriod:                               spectest.Ptr(uint16(1)),
@@ -241,11 +268,11 @@ func TestTypedServer(t *testing.T) {
 		SendPinOverTheAir:                        spectest.Ptr(true),
 		RequirePinForRemoteOperation:             spectest.Ptr(true),
 		ExpiringUserTimeout:                      spectest.Ptr(uint16(1)),
-		AliroReaderVerificationKey:               spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}),
-		AliroReaderGroupIdentifier:               spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}),
+		AliroReaderVerificationKey:               spectest.Ptr(spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1})),
+		AliroReaderGroupIdentifier:               spectest.Ptr(spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1})),
 		AliroReaderGroupSubIdentifier:            spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}),
 		AliroExpeditedTransactionSupportedProtocolVersions: spectest.Ptr([][]byte{[]byte{1}}),
-		AliroGroupResolvingKey:                             spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}),
+		AliroGroupResolvingKey:                             spectest.Ptr(spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1})),
 		AliroSupportedBleuwbProtocolVersions:               spectest.Ptr([][]byte{[]byte{1}}),
 		AliroBleAdvertisingVersion:                         spectest.Ptr(uint8(1)),
 		NumberOfAliroCredentialIssuerKeysSupported:         spectest.Ptr(uint16(1)),
@@ -266,8 +293,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 45 {
 		t.Errorf("StateFrom(nil): %v absent, want all 45", absent)
 	}
-	if len(values) != 46 {
-		t.Errorf("a patch of every field sets %d values, want 46", len(values))
+	if len(values) != 45 {
+		t.Errorf("a patch of every field sets %d values, want 45", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -353,8 +380,8 @@ func TestTypedServer(t *testing.T) {
 	if err := s.HandleClearAliroReaderConfig(func(context.Context, ClearAliroReaderConfigRequest) (struct{}, error) { return struct{}{}, nil }); err == nil {
 		t.Error("HandleClearAliroReaderConfig: a command the server does not accept was registered")
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.RecordDoorLockAlarm(DoorLockAlarmEvent{})     // not in the empty definition's EventList: refused
+	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
+	_ = s.RecordDoorLockAlarm(DoorLockAlarmEvent{})                      // not in the empty definition's EventList: refused
 	if err := bare.RecordDoorLockAlarm(DoorLockAlarmEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordDoorLockAlarm on a server without EmitEvent: %v", err)
 	}
@@ -388,6 +415,9 @@ func TestTypedServer(t *testing.T) {
 	}
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
+	}
+	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
 	}
 	var _ StateSource = d.StateSource
 	var _ AuthStore = d.AuthStore
@@ -429,10 +459,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 22 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdLockDoor}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{LockDoor: true, UnlockDoor: true, Toggle: true, UnlockWithTimeout: true, SetWeekDaySchedule: true, GetWeekDaySchedule: true, ClearWeekDaySchedule: true, SetYearDaySchedule: true, GetYearDaySchedule: true, ClearYearDaySchedule: true, SetHolidaySchedule: true, GetHolidaySchedule: true, ClearHolidaySchedule: true, SetUser: true, GetUser: true, ClearUser: true, SetCredential: true, GetCredentialStatus: true, ClearCredential: true, UnboltDoor: true, SetAliroReaderConfig: true, ClearAliroReaderConfig: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 22 || decl.Elements.Commands[0] != CmdLockDoor {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: []datatype.EventID{EventDoorLockAlarm}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: Events{DoorLockAlarm: true, DoorStateChange: true, LockOperation: true, LockOperationError: true, LockUserChange: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 5 || decl.Elements.Events[0] != EventDoorLockAlarm {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

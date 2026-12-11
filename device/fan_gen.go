@@ -69,9 +69,7 @@ func NewFan(ctx context.Context, opts Options, decls ...Declaration) (*Fan, erro
 }
 
 // FanControl is the device's typed FanControl server; the type mandates it.
-func (d *Fan) FanControl() *fancontroldef.Server {
-	return fancontroldef.WrapOn(d.Server(0x0202), d.queue)
-}
+func (d *Fan) FanControl() *fancontroldef.Server { return accessor[fancontroldef.Server](d.Device) }
 
 // OnOff is the device's typed OnOff server, nil until a declaration mounts it.
-func (d *Fan) OnOff() *onoffdef.Server { return onoffdef.WrapOn(d.Server(0x0006), d.queue) }
+func (d *Fan) OnOff() *onoffdef.Server { return accessor[onoffdef.Server](d.Device) }

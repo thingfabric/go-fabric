@@ -162,26 +162,28 @@ func TestGenerateShapes(t *testing.T) {
 			t.Errorf("test lacks %q", want)
 		}
 	}
-	// The typed server: a nullable attribute a pointer in State and in
-	// Patch with Null, a list a slice, a struct its type, a fabric-scoped
+	// The typed server: a nullable attribute a pointer in State and a
+	// spec.Nullable in Patch, a list a slice, a struct its type, a fabric-scoped
 	// and an untyped attribute left out and named, a command with a
 	// response and one answered by status, an event.
 	hull := strings.Join(strings.Fields(string(o.Server)), " ") // gofmt's column alignment aside
 	for _, want := range []string{
 		"Level *uint8 // attribute 0x0005", "Anon []AnonEntry // attribute 0x0000", "Rec Pair // attribute 0x0002",
-		"Anon *[]AnonEntry // attribute 0x0000", "Null []datatype.AttributeID", "spec.Assign(&st.Level, v)",
+		"Anon *[]AnonEntry // attribute 0x0000", "Level *spec.Nullable[uint8] // attribute 0x0005", "spec.Assign(&st.Level, v)",
+		"type Commands struct { Ping bool Ask bool }", "type Events struct { Ev bool }", "Commands Commands", "Events Events",
 		"// - Untyped (0x0003): its type is one the generator maps to any.",
 		"// - Scoped (0x0006): fabric-scoped: specserver.New refuses to serve it.",
 		"func (s *Server) HandlePing(fn func(ctx context.Context, req PingRequest) (struct{}, error)) error",
 		"func (s *Server) HandleAsk(fn func(ctx context.Context, req AskRequest) (PairResponseCommand, error)) error",
 		"func (s *Server) RecordEv(data EvEvent) error {", "return em.EmitEvent(EventEv, data)",
-		"type Server struct{ specserver.Wrapper }", "func Wrap(srv contract.ClusterServer) *Server",
+		"type Server struct{ specserver.Wrapper }", "func (*Server) ClusterID() datatype.ClusterID { return ClusterID }",
+		"s, err := wrapseam.Of[Server](srv, nil)",
 	} {
 		if !strings.Contains(hull, want) {
 			t.Errorf("server lacks %q", want)
 		}
 	}
-	for _, unwanted := range []string{"HandlePair", "Untyped any", "Scoped []Pair", "func (s *Server) EmitEv("} {
+	for _, unwanted := range []string{"HandlePair", "Untyped any", "Scoped []Pair", "func (s *Server) EmitEv(", "Null []datatype.AttributeID", "Commands []datatype.CommandID", "Events []datatype.EventID", "func Wrap(", "func WrapOn("} {
 		if strings.Contains(hull, unwanted) {
 			t.Errorf("server has %q", unwanted)
 		}
@@ -192,7 +194,7 @@ func TestGenerateShapes(t *testing.T) {
 func TestGenerateHullRejects(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, cluster, want string }{
-		{"attribute named Null", `{"id":1,"name":"A","attributes":[{"id":0,"name":"Null","effective":{"type":"bool","metatype":"boolean"}}],"commands":[],"events":[]}`, "Patch.Null"},
+		{"datatype named Commands", `{"id":1,"name":"A","attributes":[],"commands":[],"events":[],"datatypes":[{"name":"Commands","type":"enum8","metatype":"enum","primitive":"uint8","fields":[]}]}`, "collides"},
 		{"datatype named State", `{"id":1,"name":"A","attributes":[],"commands":[],"events":[],"datatypes":[{"name":"State","type":"enum8","metatype":"enum","primitive":"uint8","fields":[]}]}`, "collides"},
 	} {
 		if _, err := generate(synthetic(t, tc.cluster), "A"); err == nil || !strings.Contains(err.Error(), tc.want) {

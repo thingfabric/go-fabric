@@ -96,10 +96,10 @@ func NewMountedDimmableLoadControl(ctx context.Context, opts Options, decls ...D
 
 // OnOff is the device's typed OnOff server; the type mandates it.
 func (d *MountedDimmableLoadControl) OnOff() *onoffdef.Server {
-	return onoffdef.WrapOn(d.Server(0x0006), d.queue)
+	return accessor[onoffdef.Server](d.Device)
 }
 
 // LevelControl is the device's typed LevelControl server; the type mandates it.
 func (d *MountedDimmableLoadControl) LevelControl() *levelcontroldef.Server {
-	return levelcontroldef.WrapOn(d.Server(0x0008), d.queue)
+	return accessor[levelcontroldef.Server](d.Device)
 }

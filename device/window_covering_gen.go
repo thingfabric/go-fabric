@@ -64,5 +64,5 @@ func NewWindowCovering(ctx context.Context, opts Options, decls ...Declaration) 
 
 // WindowCovering is the device's typed WindowCovering server; the type mandates it.
 func (d *WindowCovering) WindowCovering() *windowcoveringdef.Server {
-	return windowcoveringdef.WrapOn(d.Server(0x0102), d.queue)
+	return accessor[windowcoveringdef.Server](d.Device)
 }

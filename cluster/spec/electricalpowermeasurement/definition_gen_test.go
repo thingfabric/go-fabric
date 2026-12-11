@@ -7,6 +7,7 @@ package electricalpowermeasurement
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 var _ = spec.Register
@@ -73,16 +75,24 @@ func TestCloneIsDeep(t *testing.T) {
 // TestTypedServer drives every method of the typed server once.
 func TestTypedServer(t *testing.T) {
 	t.Parallel()
-	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
-		t.Error("Wrap(nil) is not nil")
+	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
+		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
 	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Wrap(srv)
-	if s.Underlying() != srv {
+	s := wrapseam.Wrap[Server](srv)
+	if s.Underlying() != srv || s.ClusterID() != ClusterID {
 		t.Error("the typed server does not hold its server")
+	}
+	// A server of another cluster is refused, never typed as this one.
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
 	if err := s.Set(Patch{}); err != nil {
 		t.Error(err)
@@ -93,22 +103,59 @@ func TestTypedServer(t *testing.T) {
 		NumberOfMeasurementTypes: new(uint8),
 		Accuracy:                 new([]MeasurementAccuracyStruct),
 		Ranges:                   new([]MeasurementRangeStruct),
-		Voltage:                  new(int64),
-		ActiveCurrent:            new(int64),
-		ReactiveCurrent:          new(int64),
-		ApparentCurrent:          new(int64),
-		ActivePower:              new(int64),
-		ReactivePower:            new(int64),
-		ApparentPower:            new(int64),
-		RmsVoltage:               new(int64),
-		RmsCurrent:               new(int64),
-		RmsPower:                 new(int64),
-		Frequency:                new(int64),
-		HarmonicCurrents:         new([]HarmonicMeasurementStruct),
-		HarmonicPhases:           new([]HarmonicMeasurementStruct),
-		PowerFactor:              new(int64),
-		NeutralCurrent:           new(int64),
-		Null:                     []datatype.AttributeID{0xFFFFFFFF},
+		Voltage:                  new(spec.Nullable[int64]),
+		ActiveCurrent:            new(spec.Nullable[int64]),
+		ReactiveCurrent:          new(spec.Nullable[int64]),
+		ApparentCurrent:          new(spec.Nullable[int64]),
+		ActivePower:              new(spec.Nullable[int64]),
+		ReactivePower:            new(spec.Nullable[int64]),
+		ApparentPower:            new(spec.Nullable[int64]),
+		RmsVoltage:               new(spec.Nullable[int64]),
+		RmsCurrent:               new(spec.Nullable[int64]),
+		RmsPower:                 new(spec.Nullable[int64]),
+		Frequency:                new(spec.Nullable[int64]),
+		HarmonicCurrents:         new(spec.Nullable[[]HarmonicMeasurementStruct]),
+		HarmonicPhases:           new(spec.Nullable[[]HarmonicMeasurementStruct]),
+		PowerFactor:              new(spec.Nullable[int64]),
+		NeutralCurrent:           new(spec.Nullable[int64]),
+	}
+	nulls := (Patch{
+		Voltage:          spectest.Ptr(spec.NullOf[int64]()),
+		ActiveCurrent:    spectest.Ptr(spec.NullOf[int64]()),
+		ReactiveCurrent:  spectest.Ptr(spec.NullOf[int64]()),
+		ApparentCurrent:  spectest.Ptr(spec.NullOf[int64]()),
+		ActivePower:      spectest.Ptr(spec.NullOf[int64]()),
+		ReactivePower:    spectest.Ptr(spec.NullOf[int64]()),
+		ApparentPower:    spectest.Ptr(spec.NullOf[int64]()),
+		RmsVoltage:       spectest.Ptr(spec.NullOf[int64]()),
+		RmsCurrent:       spectest.Ptr(spec.NullOf[int64]()),
+		RmsPower:         spectest.Ptr(spec.NullOf[int64]()),
+		Frequency:        spectest.Ptr(spec.NullOf[int64]()),
+		HarmonicCurrents: spectest.Ptr(spec.NullOf[[]HarmonicMeasurementStruct]()),
+		HarmonicPhases:   spectest.Ptr(spec.NullOf[[]HarmonicMeasurementStruct]()),
+		PowerFactor:      spectest.Ptr(spec.NullOf[int64]()),
+		NeutralCurrent:   spectest.Ptr(spec.NullOf[int64]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrVoltage,
+		AttrActiveCurrent,
+		AttrReactiveCurrent,
+		AttrApparentCurrent,
+		AttrActivePower,
+		AttrReactivePower,
+		AttrApparentPower,
+		AttrRmsVoltage,
+		AttrRmsCurrent,
+		AttrRmsPower,
+		AttrFrequency,
+		AttrHarmonicCurrents,
+		AttrHarmonicPhases,
+		AttrPowerFactor,
+		AttrNeutralCurrent,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -122,21 +169,21 @@ func TestTypedServer(t *testing.T) {
 		NumberOfMeasurementTypes: spectest.Ptr(uint8(1)),
 		Accuracy:                 spectest.Ptr([]MeasurementAccuracyStruct{MeasurementAccuracyStruct{MeasurementType: MeasurementTypeEnum(0), Measured: true, MinMeasuredValue: int64(1), MaxMeasuredValue: int64(1), AccuracyRanges: []MeasurementAccuracyRangeStruct{MeasurementAccuracyRangeStruct{RangeMin: int64(1), RangeMax: int64(1), PercentMax: spectest.Ptr(uint16(1)), PercentMin: spectest.Ptr(uint16(1)), PercentTypical: spectest.Ptr(uint16(1)), FixedMax: spectest.Ptr(uint64(1)), FixedMin: spectest.Ptr(uint64(1)), FixedTypical: spectest.Ptr(uint64(1))}}}}),
 		Ranges:                   spectest.Ptr([]MeasurementRangeStruct{MeasurementRangeStruct{MeasurementType: MeasurementTypeEnum(0), Min: int64(1), Max: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), MinTimestamp: spectest.Ptr(uint32(1)), MaxTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), MinSystime: spectest.Ptr(uint64(1)), MaxSystime: spectest.Ptr(uint64(1))}}),
-		Voltage:                  spectest.Ptr(int64(1)),
-		ActiveCurrent:            spectest.Ptr(int64(1)),
-		ReactiveCurrent:          spectest.Ptr(int64(1)),
-		ApparentCurrent:          spectest.Ptr(int64(1)),
-		ActivePower:              spectest.Ptr(int64(1)),
-		ReactivePower:            spectest.Ptr(int64(1)),
-		ApparentPower:            spectest.Ptr(int64(1)),
-		RmsVoltage:               spectest.Ptr(int64(1)),
-		RmsCurrent:               spectest.Ptr(int64(1)),
-		RmsPower:                 spectest.Ptr(int64(1)),
-		Frequency:                spectest.Ptr(int64(1)),
-		HarmonicCurrents:         spectest.Ptr([]HarmonicMeasurementStruct{HarmonicMeasurementStruct{Order: uint8(1), Measurement: spec.ValueOf(int64(1))}}),
-		HarmonicPhases:           spectest.Ptr([]HarmonicMeasurementStruct{HarmonicMeasurementStruct{Order: uint8(1), Measurement: spec.ValueOf(int64(1))}}),
-		PowerFactor:              spectest.Ptr(int64(1)),
-		NeutralCurrent:           spectest.Ptr(int64(1)),
+		Voltage:                  spectest.Ptr(spec.ValueOf(int64(1))),
+		ActiveCurrent:            spectest.Ptr(spec.ValueOf(int64(1))),
+		ReactiveCurrent:          spectest.Ptr(spec.ValueOf(int64(1))),
+		ApparentCurrent:          spectest.Ptr(spec.ValueOf(int64(1))),
+		ActivePower:              spectest.Ptr(spec.ValueOf(int64(1))),
+		ReactivePower:            spectest.Ptr(spec.ValueOf(int64(1))),
+		ApparentPower:            spectest.Ptr(spec.ValueOf(int64(1))),
+		RmsVoltage:               spectest.Ptr(spec.ValueOf(int64(1))),
+		RmsCurrent:               spectest.Ptr(spec.ValueOf(int64(1))),
+		RmsPower:                 spectest.Ptr(spec.ValueOf(int64(1))),
+		Frequency:                spectest.Ptr(spec.ValueOf(int64(1))),
+		HarmonicCurrents:         spectest.Ptr(spec.ValueOf([]HarmonicMeasurementStruct{HarmonicMeasurementStruct{Order: uint8(1), Measurement: spec.ValueOf(int64(1))}})),
+		HarmonicPhases:           spectest.Ptr(spec.ValueOf([]HarmonicMeasurementStruct{HarmonicMeasurementStruct{Order: uint8(1), Measurement: spec.ValueOf(int64(1))}})),
+		PowerFactor:              spectest.Ptr(spec.ValueOf(int64(1))),
+		NeutralCurrent:           spectest.Ptr(spec.ValueOf(int64(1))),
 	}
 	stored := sample.AttributeValues()
 	var device State
@@ -153,8 +200,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 19 {
 		t.Errorf("StateFrom(nil): %v absent, want all 19", absent)
 	}
-	if len(values) != 20 {
-		t.Errorf("a patch of every field sets %d values, want 20", len(values))
+	if len(values) != 19 {
+		t.Errorf("a patch of every field sets %d values, want 19", len(values))
 	}
 	if _, ok := values[AttrAccuracy].(spec.List[MeasurementAccuracyStruct]); !ok {
 		t.Errorf("Accuracy is stored as %T, want its spec.List", values[AttrAccuracy])
@@ -176,8 +223,8 @@ func TestTypedServer(t *testing.T) {
 	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv})                 // no EmitEvent
-	_ = s.RecordMeasurementPeriodRanges(MeasurementPeriodRangesEvent{}) // not in the empty definition's EventList: refused
+	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
+	_ = s.RecordMeasurementPeriodRanges(MeasurementPeriodRangesEvent{})  // not in the empty definition's EventList: refused
 	if err := bare.RecordMeasurementPeriodRanges(MeasurementPeriodRangesEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordMeasurementPeriodRanges on a server without EmitEvent: %v", err)
 	}
@@ -196,7 +243,10 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
 	}
-	if decl := (Declare{Events: []datatype.EventID{EventMeasurementPeriodRanges}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
+	}
+	if decl := (Declare{Events: Events{MeasurementPeriodRanges: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventMeasurementPeriodRanges {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

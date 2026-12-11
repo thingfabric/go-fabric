@@ -777,9 +777,9 @@ func (s *dimmer) device(opts device.Options) (*device.Device, error) {
 		}
 		d = sp.Device
 	}
-	srv := onoffdef.Wrap(d.Server(onoffdef.ClusterID))
-	if srv == nil {
-		return nil, fmt.Errorf("%s: no default OnOff server", s.name)
+	srv, err := device.ServerOf[onoffdef.Server](d)
+	if err != nil {
+		return nil, fmt.Errorf("%s: no default OnOff server: %w", s.name, err)
 	}
 	s.mu.Lock()
 	s.onOff = srv

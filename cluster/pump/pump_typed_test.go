@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // TestTypedPumpServer drives pump.Server through its typed server: Get
@@ -28,7 +29,7 @@ func TestTypedPumpServer(t *testing.T) {
 	d := &device{st: pumpdef.State{OperationMode: pumpdef.OperationModeNormal}}
 	srv := newFull(t, d)
 	srv.SetEndpoint(3)
-	s := pumpdef.Wrap(srv)
+	s := wrapseam.Wrap[pumpdef.Server](srv)
 
 	if st := s.Get(); st.MaxPressure == nil || *st.MaxPressure != 1000 || st.OperationMode != pumpdef.OperationModeNormal {
 		t.Errorf("state %+v", st)

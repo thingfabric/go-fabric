@@ -10,10 +10,12 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/cover"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 func ptrOf[T any](v T) *T { return &v }
@@ -26,7 +28,7 @@ func typedCovering(t *testing.T) *wcdef.Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return wcdef.Wrap(srv)
+	return wrapseam.Wrap[wcdef.Server](srv)
 }
 
 func TestWindowCoveringTypedSetGetOnChanged(t *testing.T) {
@@ -40,8 +42,8 @@ func TestWindowCoveringTypedSetGetOnChanged(t *testing.T) {
 	defer unsubscribe()
 
 	if err := s.Set(wcdef.Patch{
-		CurrentPositionLiftPercent100ths: ptrOf(uint16(2500)),
-		TargetPositionLiftPercent100ths:  ptrOf(uint16(2500)),
+		CurrentPositionLiftPercent100ths: ptrOf(spec.ValueOf(uint16(2500))),
+		TargetPositionLiftPercent100ths:  ptrOf(spec.ValueOf(uint16(2500))),
 		OperationalStatus:                ptrOf(wcdef.OperationalStatusBitmap(0)),
 	}); err != nil {
 		t.Fatal(err)
@@ -70,7 +72,7 @@ func TestWindowCoveringTypedSetGetOnChanged(t *testing.T) {
 
 	for name, p := range map[string]wcdef.Patch{
 		"ConfigStatus (derived)": {ConfigStatus: ptrOf(wcdef.ConfigStatusBitmap(0))},
-		"Percentage (derived)":   {CurrentPositionLiftPercentage: ptrOf(uint8(10))},
+		"Percentage (derived)":   {CurrentPositionLiftPercentage: ptrOf(spec.ValueOf(uint8(10)))},
 		"another Type":           {Type: ptrOf(wcdef.TypeShutter)},
 	} {
 		if err := s.Set(p); !errors.Is(err, specserver.ErrNotHeld) && !errors.Is(err, specserver.ErrInvalidValue) {

@@ -141,7 +141,8 @@ func sendTo(ctx context.Context, r binding.Resolution, cmd datatype.CommandID) e
 // the resolutions of every entry for OnOff (or for no cluster), waiting
 // until each resolved, at most [lightSwitchResolutionTimeout].
 func (s *demoLightSwitch) resolveTargets(ctx context.Context, ep datatype.EndpointNumber) ([]binding.Resolution, error) {
-	b, ok := s.dev.Server(bindingdef.ClusterID).(*mattercore.Binding)
+	b := s.dev.Binding().Host()
+	ok := b != nil
 	s.mu.Lock()
 	attached := s.attached
 	s.mu.Unlock()

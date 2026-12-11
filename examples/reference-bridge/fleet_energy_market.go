@@ -162,10 +162,10 @@ func (d *demoEnergyTariff) device(opts device.Options) (*device.ElectricalEnergy
 	dev, err := device.NewElectricalEnergyTariff(context.Background(), opts,
 		cp.Declare{
 			Features: cp.FeatureForecasting,
-			Commands: []datatype.CommandID{cp.CmdGetDetailedPriceRequest, cp.CmdGetDetailedForecastRequest},
-			Initial:  cp.Patch{Currency: &currency},
+			Commands: cp.Commands{GetDetailedPriceRequest: true, GetDetailedForecastRequest: true},
+			Initial:  cp.Patch{Currency: new(spec.ValueOf(currency))},
 		},
-		egc.Declare{Features: egc.FeatureForecasting, Initial: egc.Patch{LocalGenerationAvailable: &available}},
+		egc.Declare{Features: egc.FeatureForecasting, Initial: egc.Patch{LocalGenerationAvailable: new(spec.ValueOf(available))}},
 		ct.Declare{
 			Features: ct.FeaturePricing | ct.FeatureFriendlyCredit | ct.FeatureAuxiliaryLoad |
 				ct.FeaturePeakPeriod | ct.FeaturePowerThreshold | ct.FeatureRandomization,
@@ -175,9 +175,9 @@ func (d *demoEnergyTariff) device(opts device.Options) (*device.ElectricalEnergy
 		return withheldOr(dev, err)
 	}
 	d.mu.Lock()
-	d.price = cp.WrapOn(dev.Server(cp.ClusterID), nil)
-	d.grid = egc.WrapOn(dev.Server(egc.ClusterID), nil)
-	d.tariff = ct.WrapOn(dev.Server(ct.ClusterID), nil)
+	d.price = dev.CommodityPrice()
+	d.grid = dev.ElectricalGridConditions()
+	d.tariff = dev.CommodityTariff()
 	d.mu.Unlock()
 	return dev, nil
 }
@@ -193,7 +193,7 @@ func (d *demoEnergyTariff) setPriceUpdate() {
 		Price: &amount, PriceLevel: ptr(int16(3)), Description: ptr(priceDescription(amount)),
 		Components: ptr(priceComponents(amount)),
 	}
-	if err := d.price.Set(cp.Patch{CurrentPrice: &p}); err != nil {
+	if err := d.price.Set(cp.Patch{CurrentPrice: new(spec.ValueOf(p))}); err != nil {
 		slog.Warn("tariff.price", slog.String("device", d.name), slog.Any("err", err))
 	}
 }
@@ -266,7 +266,7 @@ func (d *demoEnergyTariff) setGridCurrentConditions() {
 		GridCarbonIntensity: 230, GridCarbonLevel: egc.ThreeLevelMedium,
 		LocalCarbonIntensity: 0, LocalCarbonLevel: egc.ThreeLevelLow,
 	}
-	if err := d.grid.Set(egc.Patch{CurrentConditions: &c}); err != nil {
+	if err := d.grid.Set(egc.Patch{CurrentConditions: new(spec.ValueOf(c))}); err != nil {
 		slog.Warn("tariff.grid", slog.String("device", d.name), slog.Any("err", err))
 	}
 }
@@ -340,7 +340,7 @@ func (d *demoEnergyTariff) testEventTrigger(trigger uint64) bool {
 		d.setTariffDataUpdated()
 	case triggerTariffDataClear: // :286-291
 		// Every tariff attribute null is the server's ClearTariff.
-		if err := d.tariff.Set(ct.Patch{Null: tariffAttributes}); err != nil {
+		if err := d.tariff.Set(tariffCleared); err != nil {
 			slog.Warn("tariff.clear", slog.String("device", d.name), slog.Any("err", err))
 		}
 	case triggerTariffTimeShift24h:
@@ -364,11 +364,14 @@ type tariffPreset struct {
 	testTimestamp int64
 }
 
-// tariffAttributes are the eleven attributes a tariff sets.
-var tariffAttributes = []datatype.AttributeID{
-	ct.AttrTariffUnit, ct.AttrStartDate, ct.AttrDefaultRandomizationOffset, ct.AttrDefaultRandomizationType,
-	ct.AttrTariffInfo, ct.AttrDayEntries, ct.AttrDayPatterns, ct.AttrTariffComponents, ct.AttrTariffPeriods,
-	ct.AttrIndividualDays, ct.AttrCalendarPeriods,
+// tariffCleared sets the eleven attributes a tariff sets to null.
+var tariffCleared = ct.Patch{
+	TariffUnit: new(spec.NullOf[ct.TariffUnitEnum]()), StartDate: new(spec.NullOf[uint32]()),
+	DefaultRandomizationOffset: new(spec.NullOf[int16]()), DefaultRandomizationType: new(spec.NullOf[ct.DayEntryRandomizationTypeEnum]()),
+	TariffInfo: new(spec.NullOf[ct.TariffInformationStruct]()), DayEntries: new(spec.NullOf[[]ct.DayEntryStruct]()),
+	DayPatterns: new(spec.NullOf[[]ct.DayPatternStruct]()), TariffComponents: new(spec.NullOf[[]ct.TariffComponentStruct]()),
+	TariffPeriods: new(spec.NullOf[[]ct.TariffPeriodStruct]()), IndividualDays: new(spec.NullOf[[]ct.DayStruct]()),
+	CalendarPeriods: new(spec.NullOf[[]ct.CalendarPeriodStruct]()),
 }
 
 // tariffPresets are kTariffPresets (CommodityTariffSamples.h:373-415):
@@ -418,8 +421,8 @@ func tariffSamplePeriod(label string, dayEntries []uint32, components ...uint32)
 // 376-379, :397-400).
 func tariffSampleHead() ct.Patch {
 	return ct.Patch{
-		TariffUnit: ptr(ct.TariffUnitKWh), StartDate: ptr(uint32(0)),
-		DefaultRandomizationOffset: ptr(int16(0)), DefaultRandomizationType: ptr(ct.DayEntryRandomizationTypeNone),
+		TariffUnit: ptr(spec.ValueOf(ct.TariffUnitKWh)), StartDate: ptr(spec.ValueOf(uint32(0))),
+		DefaultRandomizationOffset: ptr(spec.ValueOf(int16(0))), DefaultRandomizationType: ptr(spec.ValueOf(ct.DayEntryRandomizationTypeNone)),
 	}
 }
 
@@ -428,35 +431,35 @@ func tariffSampleHead() ct.Patch {
 // one Holiday, two components without thresholds, five periods.
 func tariffSample1() ct.Patch {
 	t := tariffSampleHead()
-	t.TariffInfo = &ct.TariffInformationStruct{ // :33-40
+	t.TariffInfo = new(spec.ValueOf(ct.TariffInformationStruct{ // :33-40
 		TariffLabel: spec.ValueOf("Full Tariff One"), ProviderName: spec.ValueOf("Default Provider"),
 		Currency:  ptr(spec.ValueOf(ct.Currency{Currency: 120, DecimalPoints: 0})),
 		BlockMode: spec.ValueOf(ct.BlockModeNoBlock),
-	}
-	t.DayEntries = &[]ct.DayEntryStruct{ // :47-123
+	}))
+	t.DayEntries = new(spec.ValueOf([]ct.DayEntryStruct{ // :47-123
 		tariffDayEntry(10, 0, 240), tariffDayEntry(11, 240, 240), tariffDayEntry(12, 480, 240), tariffDayEntry(13, 720, 240),
 		tariffDayEntry(14, 960, 240), tariffDayEntry(15, 1200, 240), tariffDayEntry(16, 1440, 60),
 		tariffDayEntry(20, 0, 240), tariffDayEntry(21, 240, 240), tariffDayEntry(22, 480, 240), tariffDayEntry(23, 720, 240),
 		tariffDayEntry(24, 960, 240), tariffDayEntry(25, 1200, 240), tariffDayEntry(26, 1440, 60),
 		tariffDayEntry(30, 0, 1500),
-	}
-	t.DayPatterns = &[]ct.DayPatternStruct{ // :126-131
+	}))
+	t.DayPatterns = new(spec.ValueOf([]ct.DayPatternStruct{ // :126-131
 		{DayPatternId: 0, DaysOfWeek: 0x55, DayEntryIds: []uint32{10, 11, 12, 13, 14, 15, 16}},
 		{DayPatternId: 1, DaysOfWeek: 0x2A, DayEntryIds: []uint32{20, 21, 22, 23, 24, 25, 26}},
-	}
-	t.CalendarPeriods = &[]ct.CalendarPeriodStruct{{StartDate: spec.ValueOf(uint32(0)), DayPatternIds: []uint32{0, 1}}} // :136-137
-	t.IndividualDays = &[]ct.DayStruct{{Date: 1745427104, DayType: ct.DayTypeHoliday, DayEntryIds: []uint32{30}}}       // :139-141
-	t.TariffComponents = &[]ct.TariffComponentStruct{                                                                   // :143-178
+	}))
+	t.CalendarPeriods = new(spec.ValueOf([]ct.CalendarPeriodStruct{{StartDate: spec.ValueOf(uint32(0)), DayPatternIds: []uint32{0, 1}}})) // :136-137
+	t.IndividualDays = new(spec.ValueOf([]ct.DayStruct{{Date: 1745427104, DayType: ct.DayTypeHoliday, DayEntryIds: []uint32{30}}}))       // :139-141
+	t.TariffComponents = new(spec.ValueOf([]ct.TariffComponentStruct{                                                                     // :143-178
 		tariffSampleComponent(10, 15, 1, 2400000, spec.NullOf[int64](), "Tariff Component 1"),
 		tariffSampleComponent(20, 20, 0, 4800000, spec.NullOf[int64](), "Tariff Component 2"),
-	}
-	t.TariffPeriods = &[]ct.TariffPeriodStruct{ // :180-207
+	}))
+	t.TariffPeriods = new(spec.ValueOf([]ct.TariffPeriodStruct{ // :180-207
 		tariffSamplePeriod("Period 1", []uint32{10, 14, 21, 25}, 10),
 		tariffSamplePeriod("Period 2", []uint32{11, 15, 22, 26}, 20),
 		tariffSamplePeriod("Period 3", []uint32{12, 16, 23}, 10),
 		tariffSamplePeriod("Period 4", []uint32{13, 20, 24}, 20),
 		tariffSamplePeriod("Period 5", []uint32{30}, 10),
-	}
+	}))
 	return t
 }
 
@@ -465,29 +468,29 @@ func tariffSample1() ct.Patch {
 // Combined, three periods, no individual days.
 func tariffSample2() ct.Patch {
 	t := tariffSampleHead()
-	t.TariffInfo = &ct.TariffInformationStruct{ // :215-222
+	t.TariffInfo = new(spec.ValueOf(ct.TariffInformationStruct{ // :215-222
 		TariffLabel: spec.ValueOf("Full Tariff Two"), ProviderName: spec.ValueOf("Example Provider"),
 		Currency:  ptr(spec.ValueOf(ct.Currency{Currency: 200, DecimalPoints: 1})),
 		BlockMode: spec.ValueOf(ct.BlockModeCombined),
-	}
-	t.DayEntries = &[]ct.DayEntryStruct{ // :227-263
+	}))
+	t.DayEntries = new(spec.ValueOf([]ct.DayEntryStruct{ // :227-263
 		tariffDayEntry(10, 0, 240), tariffDayEntry(11, 240, 240), tariffDayEntry(12, 480, 240), tariffDayEntry(13, 720, 240),
 		tariffDayEntry(14, 960, 240), tariffDayEntry(15, 1200, 240), tariffDayEntry(16, 1440, 60),
-	}
-	t.DayPatterns = &[]ct.DayPatternStruct{{DayPatternId: 0, DaysOfWeek: 0x7F, DayEntryIds: []uint32{10, 11, 12, 13, 14, 15, 16}}} // :266-268
-	t.CalendarPeriods = &[]ct.CalendarPeriodStruct{{StartDate: spec.ValueOf(uint32(0)), DayPatternIds: []uint32{0}}}               // :273-275
-	third := tariffSampleComponent(30, 50, 0, 3200000, spec.ValueOf(int64(320)), "Tariff Component 3")                             // :313-329
+	}))
+	t.DayPatterns = new(spec.ValueOf([]ct.DayPatternStruct{{DayPatternId: 0, DaysOfWeek: 0x7F, DayEntryIds: []uint32{10, 11, 12, 13, 14, 15, 16}}})) // :266-268
+	t.CalendarPeriods = new(spec.ValueOf([]ct.CalendarPeriodStruct{{StartDate: spec.ValueOf(uint32(0)), DayPatternIds: []uint32{0}}}))               // :273-275
+	third := tariffSampleComponent(30, 50, 0, 3200000, spec.ValueOf(int64(320)), "Tariff Component 3")                                               // :313-329
 	third.FriendlyCredit, third.Predicted = ptr(true), ptr(true)
-	t.TariffComponents = &[]ct.TariffComponentStruct{ // :278-330
+	t.TariffComponents = new(spec.ValueOf([]ct.TariffComponentStruct{ // :278-330
 		tariffSampleComponent(10, 15, 1, 2400000, spec.ValueOf(int64(120)), "Tariff Component 1"),
 		tariffSampleComponent(20, 20, 0, 4800000, spec.ValueOf(int64(240)), "Tariff Component 2"),
 		third,
-	}
-	t.TariffPeriods = &[]ct.TariffPeriodStruct{ // :332-350
+	}))
+	t.TariffPeriods = new(spec.ValueOf([]ct.TariffPeriodStruct{ // :332-350
 		tariffSamplePeriod("Period 1", []uint32{10, 13, 16}, 10),
 		tariffSamplePeriod("Period 2", []uint32{11, 14}, 20),
 		tariffSamplePeriod("Period 3", []uint32{12, 15}, 30),
-	}
+	}))
 	return t
 }
 
@@ -538,9 +541,10 @@ var meteredQuantitySamples = [2][]commtr.MeteredQuantityStruct{
 	},
 }
 
-// meteringAttributes are the four CommodityMetering attributes.
-var meteringAttributes = []datatype.AttributeID{
-	commtr.AttrMeteredQuantity, commtr.AttrMeteredQuantityTimestamp, commtr.AttrTariffUnit, commtr.AttrMaximumMeteredQuantities,
+// meteringCleared sets the four CommodityMetering attributes to null.
+var meteringCleared = commtr.Patch{
+	MeteredQuantity: new(spec.NullOf[[]commtr.MeteredQuantityStruct]()), MeteredQuantityTimestamp: new(spec.NullOf[uint32]()),
+	TariffUnit: new(spec.NullOf[commtr.TariffUnitEnum]()), MaximumMeteredQuantities: new(spec.NullOf[uint16]()),
 }
 
 // update is TestDataManager::Update (:241-249): save the attributes on
@@ -572,8 +576,8 @@ func (m *demoElectricalMeter) update() {
 	// ("max maximumMeteredQuantities"), as the app's setters run in that
 	// order.
 	maximum := uint16(len(sample)) //nolint:gosec // two or three
-	m.log(m.metering.Set(commtr.Patch{MaximumMeteredQuantities: &maximum}))
-	m.log(m.metering.Set(commtr.Patch{MeteredQuantity: &sample, MeteredQuantityTimestamp: &ts, TariffUnit: &unit}))
+	m.log(m.metering.Set(commtr.Patch{MaximumMeteredQuantities: new(spec.ValueOf(maximum))}))
+	m.log(m.metering.Set(commtr.Patch{MeteredQuantity: new(spec.ValueOf(sample)), MeteredQuantityTimestamp: new(spec.ValueOf(ts)), TariffUnit: new(spec.ValueOf(unit))}))
 }
 
 // clear is TestDataManager::Clear (:251-255): ClearAttributes nulls the
@@ -586,7 +590,7 @@ func (m *demoElectricalMeter) clear() {
 		return
 	}
 	m.unit = nil
-	m.log(m.metering.Set(commtr.Patch{Null: meteringAttributes}))
+	m.log(m.metering.Set(meteringCleared))
 }
 
 func (m *demoElectricalMeter) log(err error) {
@@ -705,7 +709,7 @@ func (m *demoElectricalMeter) device(opts device.Options) (*device.ElectricalMet
 		return nil, err
 	}
 	m.mu.Lock()
-	m.metering = commtr.WrapOn(meter.Server(commtr.ClusterID), nil)
+	m.metering = meter.CommodityMetering()
 	m.mu.Unlock()
 	// The fake readings land on both endpoints that carry the measurement
 	// clusters: the meter's, which TC-EEM-2.2 and TC-EPM-2.2 read, and its
@@ -847,7 +851,7 @@ func (r *fakeReadings) readLocked() {
 		r.exported += period
 	}
 
-	if err := r.target.power.Set(epmdef.Patch{ActivePower: &power, Voltage: &voltage, ActiveCurrent: &current}); err != nil {
+	if err := r.target.power.Set(epmdef.Patch{ActivePower: new(spec.ValueOf(power)), Voltage: new(spec.ValueOf(voltage)), ActiveCurrent: new(spec.ValueOf(current))}); err != nil {
 		slog.Warn("meter.fakereadings", slog.String("cluster", "power"), slog.Any("err", err))
 	}
 	r.snapshot(matterEpochNow())
@@ -879,7 +883,7 @@ func (r *fakeReadings) readLocked() {
 // Matter epoch seconds, the attribute's epoch-s type.
 func (r *fakeReadings) snapshot(now uint32) {
 	imported := eemdef.EnergyMeasurementStruct{Energy: r.imported, EndTimestamp: &now}
-	if err := r.target.energy.Set(eemdef.Patch{CumulativeEnergyImported: &imported}); err != nil {
+	if err := r.target.energy.Set(eemdef.Patch{CumulativeEnergyImported: new(spec.ValueOf(imported))}); err != nil {
 		slog.Warn("meter.fakereadings", slog.String("cluster", "energy"), slog.Any("err", err))
 		return
 	}
@@ -942,12 +946,13 @@ func electricalDeclarations() []device.Declaration {
 			Features: epmdef.FeatureAlternatingCurrent,
 			Initial: epmdef.Patch{
 				PowerMode: &mode, NumberOfMeasurementTypes: &types, Accuracy: &power,
-				Null: []datatype.AttributeID{epmdef.AttrActivePower, epmdef.AttrVoltage, epmdef.AttrActiveCurrent, epmdef.AttrFrequency},
+				ActivePower: new(spec.NullOf[int64]()), Voltage: new(spec.NullOf[int64]()),
+				ActiveCurrent: new(spec.NullOf[int64]()), Frequency: new(spec.NullOf[int64]()),
 			},
 		},
 		eemdef.Declare{
 			Features: eemdef.FeatureImportedEnergy | eemdef.FeatureCumulativeEnergy,
-			Initial:  eemdef.Patch{Accuracy: &energyAccuracy, Null: []datatype.AttributeID{eemdef.AttrCumulativeEnergyImported}},
+			Initial:  eemdef.Patch{Accuracy: &energyAccuracy, CumulativeEnergyImported: new(spec.NullOf[eemdef.EnergyMeasurementStruct]())},
 		},
 	}
 }

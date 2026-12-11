@@ -81,6 +81,4 @@ func NewOnOffSensor(ctx context.Context, opts Options, decls ...Declaration) (*O
 }
 
 // Binding is the device's typed Binding server; the type mandates it.
-func (d *OnOffSensor) Binding() *bindingdef.Server {
-	return bindingdef.WrapOn(d.Server(0x001E), d.queue)
-}
+func (d *OnOffSensor) Binding() *bindingdef.Server { return accessor[bindingdef.Server](d.Device) }

@@ -7,6 +7,7 @@ package pumpconfigurationandcontrol
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 var _ = spec.Register
@@ -78,47 +80,98 @@ func TestCloneIsDeep(t *testing.T) {
 // TestTypedServer drives every method of the typed server once.
 func TestTypedServer(t *testing.T) {
 	t.Parallel()
-	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
-		t.Error("Wrap(nil) is not nil")
+	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
+		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
 	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Wrap(srv)
-	if s.Underlying() != srv {
+	s := wrapseam.Wrap[Server](srv)
+	if s.Underlying() != srv || s.ClusterID() != ClusterID {
 		t.Error("the typed server does not hold its server")
+	}
+	// A server of another cluster is refused, never typed as this one.
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
 	if err := s.Set(Patch{}); err != nil {
 		t.Error(err)
 	}
 	_ = s.Get()
 	full := Patch{
-		MaxPressure:            new(int16),
-		MaxSpeed:               new(uint16),
-		MaxFlow:                new(uint16),
-		MinConstPressure:       new(int16),
-		MaxConstPressure:       new(int16),
-		MinCompPressure:        new(int16),
-		MaxCompPressure:        new(int16),
-		MinConstSpeed:          new(uint16),
-		MaxConstSpeed:          new(uint16),
-		MinConstFlow:           new(uint16),
-		MaxConstFlow:           new(uint16),
-		MinConstTemp:           new(int16),
-		MaxConstTemp:           new(int16),
+		MaxPressure:            new(spec.Nullable[int16]),
+		MaxSpeed:               new(spec.Nullable[uint16]),
+		MaxFlow:                new(spec.Nullable[uint16]),
+		MinConstPressure:       new(spec.Nullable[int16]),
+		MaxConstPressure:       new(spec.Nullable[int16]),
+		MinCompPressure:        new(spec.Nullable[int16]),
+		MaxCompPressure:        new(spec.Nullable[int16]),
+		MinConstSpeed:          new(spec.Nullable[uint16]),
+		MaxConstSpeed:          new(spec.Nullable[uint16]),
+		MinConstFlow:           new(spec.Nullable[uint16]),
+		MaxConstFlow:           new(spec.Nullable[uint16]),
+		MinConstTemp:           new(spec.Nullable[int16]),
+		MaxConstTemp:           new(spec.Nullable[int16]),
 		PumpStatus:             new(PumpStatusBitmap),
 		EffectiveOperationMode: new(OperationModeEnum),
 		EffectiveControlMode:   new(ControlModeEnum),
-		Capacity:               new(int16),
-		Speed:                  new(uint16),
-		LifetimeRunningHours:   new(uint32),
-		Power:                  new(uint32),
-		LifetimeEnergyConsumed: new(uint32),
+		Capacity:               new(spec.Nullable[int16]),
+		Speed:                  new(spec.Nullable[uint16]),
+		LifetimeRunningHours:   new(spec.Nullable[uint32]),
+		Power:                  new(spec.Nullable[uint32]),
+		LifetimeEnergyConsumed: new(spec.Nullable[uint32]),
 		OperationMode:          new(OperationModeEnum),
 		ControlMode:            new(ControlModeEnum),
 		AlarmMask:              new(uint16),
-		Null:                   []datatype.AttributeID{0xFFFFFFFF},
+	}
+	nulls := (Patch{
+		MaxPressure:            spectest.Ptr(spec.NullOf[int16]()),
+		MaxSpeed:               spectest.Ptr(spec.NullOf[uint16]()),
+		MaxFlow:                spectest.Ptr(spec.NullOf[uint16]()),
+		MinConstPressure:       spectest.Ptr(spec.NullOf[int16]()),
+		MaxConstPressure:       spectest.Ptr(spec.NullOf[int16]()),
+		MinCompPressure:        spectest.Ptr(spec.NullOf[int16]()),
+		MaxCompPressure:        spectest.Ptr(spec.NullOf[int16]()),
+		MinConstSpeed:          spectest.Ptr(spec.NullOf[uint16]()),
+		MaxConstSpeed:          spectest.Ptr(spec.NullOf[uint16]()),
+		MinConstFlow:           spectest.Ptr(spec.NullOf[uint16]()),
+		MaxConstFlow:           spectest.Ptr(spec.NullOf[uint16]()),
+		MinConstTemp:           spectest.Ptr(spec.NullOf[int16]()),
+		MaxConstTemp:           spectest.Ptr(spec.NullOf[int16]()),
+		Capacity:               spectest.Ptr(spec.NullOf[int16]()),
+		Speed:                  spectest.Ptr(spec.NullOf[uint16]()),
+		LifetimeRunningHours:   spectest.Ptr(spec.NullOf[uint32]()),
+		Power:                  spectest.Ptr(spec.NullOf[uint32]()),
+		LifetimeEnergyConsumed: spectest.Ptr(spec.NullOf[uint32]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrMaxPressure,
+		AttrMaxSpeed,
+		AttrMaxFlow,
+		AttrMinConstPressure,
+		AttrMaxConstPressure,
+		AttrMinCompPressure,
+		AttrMaxCompPressure,
+		AttrMinConstSpeed,
+		AttrMaxConstSpeed,
+		AttrMinConstFlow,
+		AttrMaxConstFlow,
+		AttrMinConstTemp,
+		AttrMaxConstTemp,
+		AttrCapacity,
+		AttrSpeed,
+		AttrLifetimeRunningHours,
+		AttrPower,
+		AttrLifetimeEnergyConsumed,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -128,27 +181,27 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		MaxPressure:            spectest.Ptr(int16(1)),
-		MaxSpeed:               spectest.Ptr(uint16(1)),
-		MaxFlow:                spectest.Ptr(uint16(1)),
-		MinConstPressure:       spectest.Ptr(int16(1)),
-		MaxConstPressure:       spectest.Ptr(int16(1)),
-		MinCompPressure:        spectest.Ptr(int16(1)),
-		MaxCompPressure:        spectest.Ptr(int16(1)),
-		MinConstSpeed:          spectest.Ptr(uint16(1)),
-		MaxConstSpeed:          spectest.Ptr(uint16(1)),
-		MinConstFlow:           spectest.Ptr(uint16(1)),
-		MaxConstFlow:           spectest.Ptr(uint16(1)),
-		MinConstTemp:           spectest.Ptr(int16(1)),
-		MaxConstTemp:           spectest.Ptr(int16(1)),
+		MaxPressure:            spectest.Ptr(spec.ValueOf(int16(1))),
+		MaxSpeed:               spectest.Ptr(spec.ValueOf(uint16(1))),
+		MaxFlow:                spectest.Ptr(spec.ValueOf(uint16(1))),
+		MinConstPressure:       spectest.Ptr(spec.ValueOf(int16(1))),
+		MaxConstPressure:       spectest.Ptr(spec.ValueOf(int16(1))),
+		MinCompPressure:        spectest.Ptr(spec.ValueOf(int16(1))),
+		MaxCompPressure:        spectest.Ptr(spec.ValueOf(int16(1))),
+		MinConstSpeed:          spectest.Ptr(spec.ValueOf(uint16(1))),
+		MaxConstSpeed:          spectest.Ptr(spec.ValueOf(uint16(1))),
+		MinConstFlow:           spectest.Ptr(spec.ValueOf(uint16(1))),
+		MaxConstFlow:           spectest.Ptr(spec.ValueOf(uint16(1))),
+		MinConstTemp:           spectest.Ptr(spec.ValueOf(int16(1))),
+		MaxConstTemp:           spectest.Ptr(spec.ValueOf(int16(1))),
 		PumpStatus:             spectest.Ptr(PumpStatusBitmap(1 << 0)),
 		EffectiveOperationMode: spectest.Ptr(OperationModeEnum(0)),
 		EffectiveControlMode:   spectest.Ptr(ControlModeEnum(0)),
-		Capacity:               spectest.Ptr(int16(1)),
-		Speed:                  spectest.Ptr(uint16(1)),
-		LifetimeRunningHours:   spectest.Ptr(uint32(1)),
-		Power:                  spectest.Ptr(uint32(1)),
-		LifetimeEnergyConsumed: spectest.Ptr(uint32(1)),
+		Capacity:               spectest.Ptr(spec.ValueOf(int16(1))),
+		Speed:                  spectest.Ptr(spec.ValueOf(uint16(1))),
+		LifetimeRunningHours:   spectest.Ptr(spec.ValueOf(uint32(1))),
+		Power:                  spectest.Ptr(spec.ValueOf(uint32(1))),
+		LifetimeEnergyConsumed: spectest.Ptr(spec.ValueOf(uint32(1))),
 		OperationMode:          spectest.Ptr(OperationModeEnum(0)),
 		ControlMode:            spectest.Ptr(ControlModeEnum(0)),
 		AlarmMask:              spectest.Ptr(uint16(1)),
@@ -168,8 +221,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 24 {
 		t.Errorf("StateFrom(nil): %v absent, want all 24", absent)
 	}
-	if len(values) != 25 {
-		t.Errorf("a patch of every field sets %d values, want 25", len(values))
+	if len(values) != 24 {
+		t.Errorf("a patch of every field sets %d values, want 24", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -179,8 +232,8 @@ func TestTypedServer(t *testing.T) {
 	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv})   // no EmitEvent
-	_ = s.RecordSupplyVoltageLow(SupplyVoltageLowEvent{}) // not in the empty definition's EventList: refused
+	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
+	_ = s.RecordSupplyVoltageLow(SupplyVoltageLowEvent{})                // not in the empty definition's EventList: refused
 	if err := bare.RecordSupplyVoltageLow(SupplyVoltageLowEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordSupplyVoltageLow on a server without EmitEvent: %v", err)
 	}
@@ -263,8 +316,11 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
 	}
+	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
+	}
 	var _ StateSource = d.StateSource
-	if decl := (Declare{Events: []datatype.EventID{EventSupplyVoltageLow}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: Events{SupplyVoltageLow: true, SupplyVoltageHigh: true, PowerMissingPhase: true, SystemPressureLow: true, SystemPressureHigh: true, DryRunning: true, MotorTemperatureHigh: true, PumpMotorFatalFailure: true, ElectronicTemperatureHigh: true, PumpBlocked: true, SensorFailure: true, ElectronicNonFatalFailure: true, ElectronicFatalFailure: true, GeneralFault: true, Leakage: true, AirDetection: true, TurbineOperation: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 17 || decl.Elements.Events[0] != EventSupplyVoltageLow {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

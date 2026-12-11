@@ -10,10 +10,12 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 type nopEmitter struct{ n int }
@@ -40,7 +42,7 @@ func TestTypedOnOffServer(t *testing.T) {
 	t.Parallel()
 	sink := &recSink{}
 	srv := lightingServer(t, sink)
-	s := onoffdef.Wrap(srv)
+	s := wrapseam.Wrap[onoffdef.Server](srv)
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	var changed [][]datatype.AttributeID
 	defer s.OnChanged(func(_ onoffdef.State, change contract.Change) {
@@ -57,7 +59,7 @@ func TestTypedOnOffServer(t *testing.T) {
 	if len(changed) != 1 || !slices.Contains(changed[0], onoffdef.AttrOnOff) || len(sink.calls) != 0 {
 		t.Errorf("changes %v, sink %v", changed, sink.calls)
 	}
-	if err := s.Set(onoffdef.Patch{OffWaitTime: new(uint16(1)), StartUpOnOff: new(onoffdef.StartUpOnOffEnum(9))}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := s.Set(onoffdef.Patch{OffWaitTime: new(uint16(1)), StartUpOnOff: new(spec.ValueOf(onoffdef.StartUpOnOffEnum(9)))}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("an out-of-range StartUpOnOff: %v", err)
 	}
 	if st := s.Get(); st.OffWaitTime != 0 {
@@ -116,7 +118,7 @@ func TestHandleRefusesAnUnacceptedCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := onoffdef.Wrap(srv).HandleToggle(func(context.Context, onoffdef.ToggleRequest) (struct{}, error) { return struct{}{}, nil }); !errors.Is(err, specserver.ErrNotAccepted) {
+	if err := wrapseam.Wrap[onoffdef.Server](srv).HandleToggle(func(context.Context, onoffdef.ToggleRequest) (struct{}, error) { return struct{}{}, nil }); !errors.Is(err, specserver.ErrNotAccepted) {
 		t.Errorf("Toggle with OFFONLY: %v", err)
 	}
 }

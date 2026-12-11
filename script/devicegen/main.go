@@ -166,7 +166,11 @@ func (g *generator) all() ([]*output, error) {
 	if err != nil {
 		return nil, err
 	}
-	return append(files, reg, test, doc, hosts), nil
+	fills, err := g.generateConfigFills()
+	if err != nil {
+		return nil, err
+	}
+	return append(files, reg, test, doc, hosts, fills), nil
 }
 
 // write puts one file in place, touching it only when its content changed.

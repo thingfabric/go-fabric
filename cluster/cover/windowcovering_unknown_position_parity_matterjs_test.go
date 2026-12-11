@@ -32,6 +32,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/cover"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -49,7 +50,7 @@ func TestParityMatterJS_WindowCoveringSetNullPosition(t *testing.T) {
 	var changes [][]datatype.AttributeID
 	unsubscribe := s.OnChanged(func(_ wcdef.State, change contract.Change) { changes = append(changes, change.Attributes) })
 	defer unsubscribe()
-	if err := s.Set(wcdef.Patch{Null: []datatype.AttributeID{wcdef.AttrCurrentPositionLiftPercent100ths}}); err != nil {
+	if err := s.Set(wcdef.Patch{CurrentPositionLiftPercent100ths: new(spec.NullOf[uint16]())}); err != nil {
 		t.Fatalf("a null current position: %v", err)
 	}
 	st := s.Get()
@@ -64,7 +65,7 @@ func TestParityMatterJS_WindowCoveringSetNullPosition(t *testing.T) {
 		t.Errorf("changes %v, want [%v]", changes, want)
 	}
 	// Null again changes nothing.
-	if err := s.Set(wcdef.Patch{Null: []datatype.AttributeID{wcdef.AttrCurrentPositionLiftPercent100ths}}); err != nil {
+	if err := s.Set(wcdef.Patch{CurrentPositionLiftPercent100ths: new(spec.NullOf[uint16]())}); err != nil {
 		t.Fatal(err)
 	}
 	if len(changes) != 1 {

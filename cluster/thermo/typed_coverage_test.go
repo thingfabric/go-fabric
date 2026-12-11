@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // TestTemperatureControlSetAttributesApplies: the device's own setpoint
@@ -139,7 +140,7 @@ func TestThermostatSetAttributesStoresTheRemainingAttributes(t *testing.T) {
 	t.Parallel()
 
 	srv := thermostatServer(t, nil)
-	s := tdef.Wrap(srv)
+	s := wrapseam.Wrap[tdef.Server](srv)
 	cur, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrControlSequenceOfOperation)
 	if err := srv.SetAttributes(specbase.Values{
 		tdef.AttrLocalTemperatureCalibration: int8(-5),
@@ -187,7 +188,7 @@ func TestThermostatSetAttributesOccupancyAndUnoccupiedSetpoints(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("SetAttributes: %v", err)
 	}
-	st := tdef.Wrap(srv).Get()
+	st := wrapseam.Wrap[tdef.Server](srv).Get()
 	if st.OccupiedHeatingSetpoint != 2100 || st.OccupiedCoolingSetpoint != 2700 ||
 		st.UnoccupiedHeatingSetpoint != 1500 ||
 		st.UnoccupiedCoolingSetpoint != 2900 {
@@ -218,7 +219,7 @@ func TestThermostatSetAttributesHoldsTheLimits(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			srv := thermostatServer(t, nil)
-			before := tdef.Wrap(srv).Get()
+			before := wrapseam.Wrap[tdef.Server](srv).Get()
 			err := srv.SetAttributes(specbase.Values(c.values))
 			if specserver.StatusOf(err) != im.StatusConstraintError {
 				t.Fatalf("SetAttributes: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
@@ -226,7 +227,7 @@ func TestThermostatSetAttributesHoldsTheLimits(t *testing.T) {
 			if c.want != nil && !errors.Is(err, c.want) {
 				t.Errorf("SetAttributes = %v, want %v", err, c.want)
 			}
-			after := tdef.Wrap(srv).Get()
+			after := wrapseam.Wrap[tdef.Server](srv).Get()
 			if after.OccupiedHeatingSetpoint != before.OccupiedHeatingSetpoint || after.OccupiedCoolingSetpoint != before.OccupiedCoolingSetpoint ||
 				after.MinHeatSetpointLimit != before.MinHeatSetpointLimit {
 				t.Errorf("a refused Set stored %+v", after)

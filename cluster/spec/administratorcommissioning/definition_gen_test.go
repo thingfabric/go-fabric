@@ -7,6 +7,7 @@ package administratorcommissioning
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 var _ = spec.Register
@@ -64,16 +66,24 @@ func TestCloneIsDeep(t *testing.T) {
 // TestTypedServer drives every method of the typed server once.
 func TestTypedServer(t *testing.T) {
 	t.Parallel()
-	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
-		t.Error("Wrap(nil) is not nil")
+	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
+		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
 	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Wrap(srv)
-	if s.Underlying() != srv {
+	s := wrapseam.Wrap[Server](srv)
+	if s.Underlying() != srv || s.ClusterID() != ClusterID {
 		t.Error("the typed server does not hold its server")
+	}
+	// A server of another cluster is refused, never typed as this one.
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
 	if err := s.Set(Patch{}); err != nil {
 		t.Error(err)
@@ -81,9 +91,20 @@ func TestTypedServer(t *testing.T) {
 	_ = s.Get()
 	full := Patch{
 		WindowStatus:     new(CommissioningWindowStatusEnum),
-		AdminFabricIndex: new(datatype.FabricIndex),
-		AdminVendorId:    new(datatype.VendorID),
-		Null:             []datatype.AttributeID{0xFFFFFFFF},
+		AdminFabricIndex: new(spec.Nullable[datatype.FabricIndex]),
+		AdminVendorId:    new(spec.Nullable[datatype.VendorID]),
+	}
+	nulls := (Patch{
+		AdminFabricIndex: spectest.Ptr(spec.NullOf[datatype.FabricIndex]()),
+		AdminVendorId:    spectest.Ptr(spec.NullOf[datatype.VendorID]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrAdminFabricIndex,
+		AttrAdminVendorId,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -94,8 +115,8 @@ func TestTypedServer(t *testing.T) {
 	// device reads from the same stored values.
 	sample := Patch{
 		WindowStatus:     spectest.Ptr(CommissioningWindowStatusEnum(0)),
-		AdminFabricIndex: spectest.Ptr(datatype.FabricIndex(1)),
-		AdminVendorId:    spectest.Ptr(datatype.VendorID(1)),
+		AdminFabricIndex: spectest.Ptr(spec.ValueOf(datatype.FabricIndex(1))),
+		AdminVendorId:    spectest.Ptr(spec.ValueOf(datatype.VendorID(1))),
 	}
 	stored := sample.AttributeValues()
 	var device State
@@ -112,8 +133,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 3 {
 		t.Errorf("StateFrom(nil): %v absent, want all 3", absent)
 	}
-	if len(values) != 4 {
-		t.Errorf("a patch of every field sets %d values, want 4", len(values))
+	if len(values) != 3 {
+		t.Errorf("a patch of every field sets %d values, want 3", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -147,6 +168,9 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
 	}
+	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
+	}
 	// Every handler declared: each is installed, and refused by the
 	// empty definition's AcceptedCommandList.
 	all := d
@@ -156,7 +180,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdOpenCommissioningWindow}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{OpenCommissioningWindow: true, OpenBasicCommissioningWindow: true, RevokeCommissioning: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Elements.Commands[0] != CmdOpenCommissioningWindow {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

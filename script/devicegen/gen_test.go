@@ -393,7 +393,7 @@ func TestSyntheticElements(t *testing.T) {
 		`Conditions: []schema.Condition{schema.ConditionActive}`,
 		`ID: 0x001D, Name: "Descriptor"`,
 		`Definition: cdef.Definition`,
-		`func (d *T) C() *cdef.Server { return cdef.WrapOn(d.Server(0x0001), d.queue) }`,
+		`func (d *T) C() *cdef.Server { return accessor[cdef.Server](d.Device) }`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("generated source lacks %q:\n%s", want, src)

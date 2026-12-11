@@ -381,6 +381,8 @@ nothing breaks.
 | `….Underlying().(*energy.DeviceEnergyManagementServer).Close()` | `d.DeviceEnergyManagement().Host().Close()` |
 | a kit server's setter the typed `Set` reaches (`thermo.ThermostatServer.SetPresets`, `appliance.MicrowaveServer.SetCookTime`, …) | `Set(Patch{…})` |
 | `….Underlying().(*core.Binding).Entries()` | `d.Binding().Host().Entries()` |
+| `….Underlying().(*camera.Provider).Sessions()`, `.Answer(…)`, `.End(…)` | `d.WebRtcTransportProvider().Host().Sessions()`, `.Answer(…)`, `.End(…)` |
+| `….Underlying().(*camera.AvStream).PrivacyModes()` | `d.CameraAvStreamManagement().Host().PrivacyModes()` |
 | `….Underlying().(contract.SwitchPositionSink).SetRawPosition(p)` | `d.Switch().Host().SetRawPosition(p)` |
 
 Two signatures change with it (breaks):
@@ -489,7 +491,7 @@ stops importing `client/interaction`, `im` and `tlv` this way:
 | `interaction.ReadRequest`, `SubscribeRequest`, `WriteRequest`, `WriteOptions`, `InvokeOptions`, `Report`, `AttributeData`, `EventData`, `Subscription`, `Result`, `StatusError` | `client.ReadRequest` (one type with `IncludeKnownVersions` since review wave C), `client.SubscribeRequest`, … — the same names in `controller/client`; in a test the same names in `fabrictest` (`fabrictest.ReadWith` takes a `client.ReadRequest`) |
 | `im.ConcreteAttributePath{…, HasEndpoint: true, HasCluster: true, HasAttribute: true}`, `im.ConcreteCommandPath`, `im.ConcreteEventPath` | `client.AttributeAt(ep, cluster, attr)`, `client.ClusterAt(ep, cluster)`, `client.CommandAt`, `client.EventAt`; the types are `client.AttributePath`, `CommandPath`, `EventPath` |
 | `handshake.PeerAddress`, `discovery.Device`, `discovery.SupportedTransports`, `peer.Timing`, `sessionparams.Parameters` | `client.PeerAddress`, `client.Device`, `client.SupportedTransports`, `client.Timing`, `client.SessionParameters` |
-| a hand-written `spec.Encodable` over `tlv.Encoder` for a scalar write | `spec.Uint8(20)`, `spec.Int16(2250)`, `spec.Uint(onoffdef.StartUpOnOffToggle)`, `spec.String("x")`, `spec.Null[uint16]()` |
+| a hand-written `spec.Encodable` over `tlv.Encoder` for a scalar write | `spec.Uint8(20)`, `spec.Int16(2250)`, `spec.Uint(onoffdef.StartUpOnOffToggle)`, `spec.String("x")`, `spec.NullOf[uint16]()` |
 | `Cluster.Decoded(attr)` compared with a widened integer (`== uint64(20)`) | `<cluster>def.StateFrom(ep.Cluster(<cluster>def.ClusterID))`: the generated `State`, every field in its own type, and the attributes the image lacks; `StateFrom(report.Values(ep, cluster))` for one report |
 | `got.Value.El.Bool` on `fabrictest.Read` | `fabrictest.ReadCluster(ctx, pair, ep, cluster)` and the generated `StateFrom` |
 | the nine-package controller stack (`store`, `ca`, `commissioner`, `transport/udp`, `client/exchange`, `client/discovery`, `client/peer`, `client/interaction`, `controller/client`) | `controller.New(ctx, controller.Config{DB, Attestation, …})`, `Controller.Pair(ctx, code, …)`, `Controller.Nodes`, `Controller.Close` |
@@ -520,7 +522,7 @@ changes are the rows marked *changed*.
 | a host called `OperationalCredentials.PrepareFreshFailSafe`, `CommitFailSafe`, `OnFailSafeExpiry` or `ClearPendingState`, `GeneralCommissioning.Close`, `AdministratorCommissioning.SetController`/`SetIsFailSafeArmed`/`SetFabricCounter`/`SetVendorIDResolver`, or `CommissioningWindow.SetFailSafeChecker`/`SetFailSafeExpirer` | none: these are the control's (`FailSafeControl.PrepareCredentials`, `CommitCredentials`, `RollBackCredentials`, `Close`), AdministratorCommissioning's configuration and its once-attached window controller, and the window's construction (`bridge.CommissioningWindowConfig`); `Bridge.AttachCommissioningWindow` is fixed from `Start` |
 | `OperationalCredentials.SetOnFabricLeaving`, `SetOnFabricChanged`, `SetOnAdminEntryInstalled` | `OnFabricLeaving`, `OnFabricChanged`, `OnAdminEntryInstalled`: each adds a callback after the facade's and returns its stop |
 | *changed:* a server built with `spec.NewServer` and an optional command in `Options.Commands` without a handler | `NewServer` refuses it (`spec.ErrMissingHandler`): pass the handler in `ServerConfig.Handlers`, or set `Unimplemented` to register it later with `Handle` |
-| *changed:* a `Declare{Commands: […]}` on a cluster the device serves with its generated default server, without the command's `Handle<Command>` field | `device.New` refuses it (`ErrConfiguration`); set the handler — on a kit server, the declared port carries it |
+| *changed:* a `Declare{Commands: Commands{…}}` on a cluster the device serves with its generated default server, without the command's `Handle<Command>` field | `device.New` refuses it (`ErrConfiguration`); set the handler — on a kit server, the declared port carries it |
 | `bridge.Bridge.AttachRootPartsListProvider`, `AttachAggregatorPartsListProvider` | removed: `Bridge.Start` and every cluster attach install the live PartsList of both itself |
 | `bridge.Bridge.AttachPaseHandler`, `AttachCaseHandler` | `AttachPaseHandlerProvider`, `AttachCaseHandlerProvider` with a provider that returns the one handler for every handshake |
 | `bridge.Bridge.SubscriptionPersistenceEnabled`, `FormerSubscriptionCount` | `bridgetest.SubscriptionPersistence(b)` in a test |

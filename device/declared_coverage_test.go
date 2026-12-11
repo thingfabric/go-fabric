@@ -39,15 +39,15 @@ import (
 	"thingfabric.dev/go-fabric/internal/deviceseam"
 )
 
-// TestConfigFromLeavesWhatNoAttributeNames: an attribute the definition
+// TestConfigFillLeavesWhatNoAttributeNames: an attribute the definition
 // does not have stays in Initial, as does one the configuration has no
 // field for.
-func TestConfigFromLeavesWhatNoAttributeNames(t *testing.T) {
+func TestConfigFillLeavesWhatNoAttributeNames(t *testing.T) {
 	t.Parallel()
 
 	initial := map[datatype.AttributeID]any{0xFFFE: uint8(1)}
 	var cfg servicearea.Config
-	configFrom(&cfg, sadef.Definition, initial)
+	fillServiceareaConfig(&cfg, initial)
 	if _, ok := initial[0xFFFE]; !ok {
 		t.Error("an unknown attribute was consumed")
 	}

@@ -79,18 +79,18 @@ func NewAirPurifier(ctx context.Context, opts Options, decls ...Declaration) (*A
 
 // FanControl is the device's typed FanControl server; the type mandates it.
 func (d *AirPurifier) FanControl() *fancontroldef.Server {
-	return fancontroldef.WrapOn(d.Server(0x0202), d.queue)
+	return accessor[fancontroldef.Server](d.Device)
 }
 
 // OnOff is the device's typed OnOff server, nil until a declaration mounts it.
-func (d *AirPurifier) OnOff() *onoffdef.Server { return onoffdef.WrapOn(d.Server(0x0006), d.queue) }
+func (d *AirPurifier) OnOff() *onoffdef.Server { return accessor[onoffdef.Server](d.Device) }
 
 // HepaFilterMonitoring is the device's typed HepaFilterMonitoring server, nil until a declaration mounts it.
 func (d *AirPurifier) HepaFilterMonitoring() *hepafiltermonitoringdef.Server {
-	return hepafiltermonitoringdef.WrapOn(d.Server(0x0071), d.queue)
+	return accessor[hepafiltermonitoringdef.Server](d.Device)
 }
 
 // ActivatedCarbonFilterMonitoring is the device's typed ActivatedCarbonFilterMonitoring server, nil until a declaration mounts it.
 func (d *AirPurifier) ActivatedCarbonFilterMonitoring() *activatedcarbonfiltermonitoringdef.Server {
-	return activatedcarbonfiltermonitoringdef.WrapOn(d.Server(0x0072), d.queue)
+	return accessor[activatedcarbonfiltermonitoringdef.Server](d.Device)
 }

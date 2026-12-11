@@ -122,7 +122,7 @@ The helpers' types are the controller role's own, in `controller/client`
 wave v0.36.0 — so a test names no package below the facade;
 paths are built with `client.AttributeAt`, `client.ClusterAt` and
 `client.CommandAt`, a scalar to write with `spec.Uint8(20)`,
-`spec.Int16(2250)` or `spec.Null[uint16]()`. The typed read of a cluster
+`spec.Int16(2250)` or `spec.NullOf[uint16]()`. The typed read of a cluster
 is `ReadCluster` with the generated `StateFrom`, which fills the same
 `State` the device's typed server reads.
 

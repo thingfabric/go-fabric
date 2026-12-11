@@ -82,23 +82,23 @@ func NewLaundryDryer(ctx context.Context, opts Options, decls ...Declaration) (*
 
 // OperationalState is the device's typed OperationalState server; the type mandates it.
 func (d *LaundryDryer) OperationalState() *operationalstatedef.Server {
-	return operationalstatedef.WrapOn(d.Server(0x0060), d.queue)
+	return accessor[operationalstatedef.Server](d.Device)
 }
 
 // LaundryWasherMode is the device's typed LaundryWasherMode server, nil until a declaration mounts it.
 func (d *LaundryDryer) LaundryWasherMode() *laundrywashermodedef.Server {
-	return laundrywashermodedef.WrapOn(d.Server(0x0051), d.queue)
+	return accessor[laundrywashermodedef.Server](d.Device)
 }
 
 // OnOff is the device's typed OnOff server, nil until a declaration mounts it.
-func (d *LaundryDryer) OnOff() *onoffdef.Server { return onoffdef.WrapOn(d.Server(0x0006), d.queue) }
+func (d *LaundryDryer) OnOff() *onoffdef.Server { return accessor[onoffdef.Server](d.Device) }
 
 // LaundryDryerControls is the device's typed LaundryDryerControls server, nil until a declaration mounts it.
 func (d *LaundryDryer) LaundryDryerControls() *laundrydryercontrolsdef.Server {
-	return laundrydryercontrolsdef.WrapOn(d.Server(0x004A), d.queue)
+	return accessor[laundrydryercontrolsdef.Server](d.Device)
 }
 
 // TemperatureControl is the device's typed TemperatureControl server, nil until a declaration mounts it.
 func (d *LaundryDryer) TemperatureControl() *temperaturecontroldef.Server {
-	return temperaturecontroldef.WrapOn(d.Server(0x0056), d.queue)
+	return accessor[temperaturecontroldef.Server](d.Device)
 }

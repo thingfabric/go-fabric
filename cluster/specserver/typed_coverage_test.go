@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // inlineQueue is a Queue that keeps what it is handed and runs it on
@@ -115,9 +116,13 @@ func TestWrapperOnAQueueRunsTheAsynchronousCallbacks(t *testing.T) {
 	srv := hepaServer(t, specserver.Config{})
 	var states []hepaState
 
-	specserver.OnChangedAsync(specserver.NewWrapper(srv), func(hepaState, contract.Change) { t.Error("delivered without a queue") })()
+	specserver.OnChangedAsync(wrapseam.Wrap[hepa.Server](srv).Wrapper, func(hepaState, contract.Change) { t.Error("delivered without a queue") })()
 	q := &inlineQueue{}
-	w := specserver.NewWrapperOn(srv, q)
+	typed, err := wrapseam.Of[hepa.Server](srv, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := typed.Wrapper
 	if w.Underlying() != contract.ClusterServer(srv) {
 		t.Error("the wrapper does not hold its server")
 	}

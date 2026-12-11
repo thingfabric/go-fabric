@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 func ptrOf[T any](v T) *T { return &v }
@@ -29,7 +30,7 @@ func typedColorControl(t *testing.T) *ccdef.Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return ccdef.Wrap(srv)
+	return wrapseam.Wrap[ccdef.Server](srv)
 }
 
 func TestColorControlTypedSetGetOnChanged(t *testing.T) {

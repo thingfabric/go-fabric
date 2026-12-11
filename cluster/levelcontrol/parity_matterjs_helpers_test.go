@@ -87,7 +87,7 @@ func newNodeLight(t *testing.T, o nodeLightOptions) *nodeLight {
 	}
 	d := newDevice(o.level, o.on)
 	d.onLevel, d.options = o.onLevel, o.options
-	onOffSrv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Initial: map[datatype.AttributeID]any{onoffdef.AttrOnOff: o.on}, Bridged: true, TimeSource: site.Clock()})
+	onOffSrv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Initial: onoffdef.Patch{OnOff: new(o.on)}, Bridged: true, TimeSource: site.Clock()})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -105,16 +105,14 @@ func NewColorTemperatureLight(ctx context.Context, opts Options, decls ...Declar
 }
 
 // OnOff is the device's typed OnOff server; the type mandates it.
-func (d *ColorTemperatureLight) OnOff() *onoffdef.Server {
-	return onoffdef.WrapOn(d.Server(0x0006), d.queue)
-}
+func (d *ColorTemperatureLight) OnOff() *onoffdef.Server { return accessor[onoffdef.Server](d.Device) }
 
 // LevelControl is the device's typed LevelControl server; the type mandates it.
 func (d *ColorTemperatureLight) LevelControl() *levelcontroldef.Server {
-	return levelcontroldef.WrapOn(d.Server(0x0008), d.queue)
+	return accessor[levelcontroldef.Server](d.Device)
 }
 
 // ColorControl is the device's typed ColorControl server; the type mandates it.
 func (d *ColorTemperatureLight) ColorControl() *colorcontroldef.Server {
-	return colorcontroldef.WrapOn(d.Server(0x0300), d.queue)
+	return accessor[colorcontroldef.Server](d.Device)
 }

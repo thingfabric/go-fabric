@@ -68,20 +68,20 @@ func NewSecondaryNetworkInterface(ctx context.Context, opts Options, decls ...De
 
 // NetworkCommissioning is the device's typed NetworkCommissioning server; the type mandates it.
 func (d *SecondaryNetworkInterface) NetworkCommissioning() *networkcommissioningdef.Server {
-	return networkcommissioningdef.WrapOn(d.Server(0x0031), d.queue)
+	return accessor[networkcommissioningdef.Server](d.Device)
 }
 
 // ThreadNetworkDiagnostics is the device's typed ThreadNetworkDiagnostics server, nil until a declaration mounts it.
 func (d *SecondaryNetworkInterface) ThreadNetworkDiagnostics() *threadnetworkdiagnosticsdef.Server {
-	return threadnetworkdiagnosticsdef.WrapOn(d.Server(0x0035), d.queue)
+	return accessor[threadnetworkdiagnosticsdef.Server](d.Device)
 }
 
 // WiFiNetworkDiagnostics is the device's typed WiFiNetworkDiagnostics server, nil until a declaration mounts it.
 func (d *SecondaryNetworkInterface) WiFiNetworkDiagnostics() *wifinetworkdiagnosticsdef.Server {
-	return wifinetworkdiagnosticsdef.WrapOn(d.Server(0x0036), d.queue)
+	return accessor[wifinetworkdiagnosticsdef.Server](d.Device)
 }
 
 // EthernetNetworkDiagnostics is the device's typed EthernetNetworkDiagnostics server, nil until a declaration mounts it.
 func (d *SecondaryNetworkInterface) EthernetNetworkDiagnostics() *ethernetnetworkdiagnosticsdef.Server {
-	return ethernetnetworkdiagnosticsdef.WrapOn(d.Server(0x0037), d.queue)
+	return accessor[ethernetnetworkdiagnosticsdef.Server](d.Device)
 }

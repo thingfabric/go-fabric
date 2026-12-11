@@ -504,7 +504,7 @@ func (d *demoDem) device(opts device.Options) (*device.DeviceEnergyManagement, e
 		return nil, err
 	}
 	d.mu.Lock()
-	d.srv = dem.WrapOn(dev.Server(dem.ClusterID), nil)
+	d.srv = dev.DeviceEnergyManagement()
 	d.mu.Unlock()
 	return dev, nil
 }
@@ -677,7 +677,7 @@ func (d *demoDem) conform(f dem.ForecastStruct) dem.ForecastStruct {
 
 func (d *demoDem) setForecast(f *dem.ForecastStruct) {
 	conformed := d.conform(*f)
-	if err := d.srv.Set(dem.Patch{Forecast: &conformed}); err != nil {
+	if err := d.srv.Set(dem.Patch{Forecast: new(spec.ValueOf(conformed))}); err != nil {
 		slog.Warn("evse.dem.forecast", slog.String("device", d.name), slog.Any("err", err))
 	}
 }
@@ -703,7 +703,7 @@ func (d *demoDem) setCapability(minPower, maxPower int64, minDuration, maxDurati
 		PowerAdjustCapability: spec.ValueOf([]dem.PowerAdjustStruct{{MinPower: minPower, MaxPower: maxPower, MinDuration: minDuration, MaxDuration: maxDuration}}),
 		Cause:                 dem.PowerAdjustReasonNoAdjustment,
 	}
-	if err := d.srv.Set(dem.Patch{PowerAdjustmentCapability: c}); err != nil {
+	if err := d.srv.Set(dem.Patch{PowerAdjustmentCapability: new(spec.ValueOf(*c))}); err != nil {
 		slog.Warn("evse.dem.capability", slog.String("device", d.name), slog.Any("err", err))
 	}
 }

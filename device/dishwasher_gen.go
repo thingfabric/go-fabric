@@ -82,23 +82,23 @@ func NewDishwasher(ctx context.Context, opts Options, decls ...Declaration) (*Di
 
 // OperationalState is the device's typed OperationalState server; the type mandates it.
 func (d *Dishwasher) OperationalState() *operationalstatedef.Server {
-	return operationalstatedef.WrapOn(d.Server(0x0060), d.queue)
+	return accessor[operationalstatedef.Server](d.Device)
 }
 
 // OnOff is the device's typed OnOff server, nil until a declaration mounts it.
-func (d *Dishwasher) OnOff() *onoffdef.Server { return onoffdef.WrapOn(d.Server(0x0006), d.queue) }
+func (d *Dishwasher) OnOff() *onoffdef.Server { return accessor[onoffdef.Server](d.Device) }
 
 // TemperatureControl is the device's typed TemperatureControl server, nil until a declaration mounts it.
 func (d *Dishwasher) TemperatureControl() *temperaturecontroldef.Server {
-	return temperaturecontroldef.WrapOn(d.Server(0x0056), d.queue)
+	return accessor[temperaturecontroldef.Server](d.Device)
 }
 
 // DishwasherMode is the device's typed DishwasherMode server, nil until a declaration mounts it.
 func (d *Dishwasher) DishwasherMode() *dishwashermodedef.Server {
-	return dishwashermodedef.WrapOn(d.Server(0x0059), d.queue)
+	return accessor[dishwashermodedef.Server](d.Device)
 }
 
 // DishwasherAlarm is the device's typed DishwasherAlarm server, nil until a declaration mounts it.
 func (d *Dishwasher) DishwasherAlarm() *dishwasheralarmdef.Server {
-	return dishwasheralarmdef.WrapOn(d.Server(0x005D), d.queue)
+	return accessor[dishwasheralarmdef.Server](d.Device)
 }

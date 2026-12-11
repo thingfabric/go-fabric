@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/media"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	logindef "thingfabric.dev/go-fabric/cluster/spec/accountlogin"
 	basicdef "thingfabric.dev/go-fabric/cluster/spec/applicationbasic"
 	launcherdef "thingfabric.dev/go-fabric/cluster/spec/applicationlauncher"
@@ -24,6 +25,7 @@ import (
 	woldef "thingfabric.dev/go-fabric/cluster/spec/wakeonlan"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // server is an origin audit's constructor: a fresh server per case from
@@ -90,7 +92,7 @@ func TestChangesOrigin(t *testing.T) {
 			return media.NewPlayback(media.PlaybackConfig{Port: &basicTransport{}})
 		}),
 			spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: act(func(srv contract.ClusterServer) error {
-				return mpdef.Wrap(srv).Set(mpdef.Patch{CurrentState: &paused})
+				return wrapseam.Wrap[mpdef.Server](srv).Set(mpdef.Patch{CurrentState: &paused})
 			})},
 			spectest.OriginCase{Name: "command", Want: contract.OriginCommand, Act: invokeOK(mpdef.CmdPause, mpdef.PauseRequest{})},
 			refusedWrite(mpdef.AttrCurrentState, uint8(1)),
@@ -103,7 +105,7 @@ func TestChangesOrigin(t *testing.T) {
 			return media.NewContentLauncher(media.ContentLauncherConfig{Port: &protocols{}, Features: launchdef.FeatureUrlPlayback})
 		}),
 			spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: act(func(srv contract.ClusterServer) error {
-				return launchdef.Wrap(srv).Set(launchdef.Patch{SupportedStreamingProtocols: &hls})
+				return wrapseam.Wrap[launchdef.Server](srv).Set(launchdef.Patch{SupportedStreamingProtocols: &hls})
 			})},
 			spectest.OriginCase{Name: "command", Want: contract.OriginCommand, Act: invokeOK(launchdef.CmdLaunchUrl, launchdef.LaunchUrlRequest{ContentUrl: "https://example"})},
 			refusedWrite(launchdef.AttrSupportedStreamingProtocols, uint32(1)),
@@ -120,7 +122,7 @@ func TestChangesOrigin(t *testing.T) {
 			})
 		}),
 			spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: act(func(srv contract.ClusterServer) error {
-				return launcherdef.Wrap(srv).Set(launcherdef.Patch{CatalogList: &catalogs})
+				return wrapseam.Wrap[launcherdef.Server](srv).Set(launcherdef.Patch{CatalogList: &catalogs})
 			})},
 			spectest.OriginCase{Name: "command", Want: contract.OriginCommand, Act: invokeOK(launcherdef.CmdLaunchApp, launcherdef.LaunchAppRequest{Application: exampleApp})},
 			refusedWrite(launcherdef.AttrCatalogList, []uint16{1}),
@@ -131,7 +133,7 @@ func TestChangesOrigin(t *testing.T) {
 		t.Parallel()
 		spectest.CheckOrigins(t, server(func() (contract.ClusterServer, error) { return newApp(t), nil }),
 			spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: act(func(srv contract.ClusterServer) error {
-				return basicdef.Wrap(srv).Set(basicdef.Patch{Status: &hidden})
+				return wrapseam.Wrap[basicdef.Server](srv).Set(basicdef.Patch{Status: &hidden})
 			})},
 			refusedWrite(basicdef.AttrStatus, uint8(1)),
 		)
@@ -145,7 +147,7 @@ func TestChangesOrigin(t *testing.T) {
 			}})
 		}),
 			spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: act(func(srv contract.ClusterServer) error {
-				return inputdef.Wrap(srv).Set(inputdef.Patch{CurrentInput: &two})
+				return wrapseam.Wrap[inputdef.Server](srv).Set(inputdef.Patch{CurrentInput: &two})
 			})},
 			spectest.OriginCase{Name: "command", Want: contract.OriginCommand, Act: invokeOK(inputdef.CmdSelectInput, inputdef.SelectInputRequest{Index: 2})},
 			refusedWrite(inputdef.AttrCurrentInput, uint8(2)),
@@ -157,7 +159,7 @@ func TestChangesOrigin(t *testing.T) {
 			return media.NewOutputs(media.OutputsConfig{Port: &outputs{}, Initial: outputdef.State{OutputList: hdmiOutputs(), CurrentOutput: 1}})
 		}),
 			spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: act(func(srv contract.ClusterServer) error {
-				return outputdef.Wrap(srv).Set(outputdef.Patch{CurrentOutput: &two})
+				return wrapseam.Wrap[outputdef.Server](srv).Set(outputdef.Patch{CurrentOutput: &two})
 			})},
 			spectest.OriginCase{Name: "command", Want: contract.OriginCommand, Act: invokeOK(outputdef.CmdSelectOutput, outputdef.SelectOutputRequest{Index: 2})},
 			refusedWrite(outputdef.AttrCurrentOutput, uint8(2)),
@@ -173,7 +175,7 @@ func TestChangesOrigin(t *testing.T) {
 			})
 		}),
 			spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: act(func(srv contract.ClusterServer) error {
-				return channeldef.Wrap(srv).Set(channeldef.Patch{CurrentChannel: &list[1]})
+				return wrapseam.Wrap[channeldef.Server](srv).Set(channeldef.Patch{CurrentChannel: new(spec.ValueOf(list[1]))})
 			})},
 			spectest.OriginCase{Name: "command", Want: contract.OriginCommand, Act: invokeOK(channeldef.CmdSkipChannel, channeldef.SkipChannelRequest{Count: 1})},
 			refusedWrite(channeldef.AttrChannelList, []channeldef.ChannelInfoStruct{}),
@@ -183,7 +185,7 @@ func TestChangesOrigin(t *testing.T) {
 		t.Parallel()
 		spectest.CheckOrigins(t, server(func() (contract.ClusterServer, error) { return newTargets(t), nil }),
 			spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: act(func(srv contract.ClusterServer) error {
-				return targetdef.Wrap(srv).Set(targetdef.Patch{CurrentTarget: &two})
+				return wrapseam.Wrap[targetdef.Server](srv).Set(targetdef.Patch{CurrentTarget: &two})
 			})},
 			spectest.OriginCase{Name: "command", Want: contract.OriginCommand, Act: invokeOK(targetdef.CmdNavigateTarget, targetdef.NavigateTargetRequest{Target: 1})},
 			refusedWrite(targetdef.AttrCurrentTarget, uint8(1)),
@@ -196,7 +198,7 @@ func TestChangesOrigin(t *testing.T) {
 			return media.NewWakeOnLan(media.WakeOnLanConfig{Attributes: []datatype.AttributeID{woldef.AttrMacAddress}})
 		}),
 			spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: act(func(srv contract.ClusterServer) error {
-				return woldef.Wrap(srv).Set(woldef.Patch{MacAddress: &mac})
+				return wrapseam.Wrap[woldef.Server](srv).Set(woldef.Patch{MacAddress: &mac})
 			})},
 			refusedWrite(woldef.AttrMacAddress, mac),
 		)
@@ -208,7 +210,7 @@ func TestChangesOrigin(t *testing.T) {
 			return media.NewContentControl(media.ContentControlConfig{Port: &onOffParental{}})
 		}),
 			spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: act(func(srv contract.ClusterServer) error {
-				return ccdef.Wrap(srv).Set(ccdef.Patch{Enabled: &on})
+				return wrapseam.Wrap[ccdef.Server](srv).Set(ccdef.Patch{Enabled: &on})
 			})},
 			spectest.OriginCase{Name: "command", Want: contract.OriginCommand, Act: invokeOK(ccdef.CmdEnable, ccdef.EnableRequest{})},
 			refusedWrite(ccdef.AttrEnabled, true),
@@ -265,7 +267,7 @@ func TestTypedSetReachesCommands(t *testing.T) {
 	t.Parallel()
 	srv := newTargets(t)
 	list := []targetdef.TargetInfoStruct{{Identifier: 1, Name: "home"}, {Identifier: 2, Name: "settings"}, {Identifier: 3, Name: "guide"}}
-	if err := targetdef.Wrap(srv).Set(targetdef.Patch{TargetList: &list}); err != nil {
+	if err := wrapseam.Wrap[targetdef.Server](srv).Set(targetdef.Patch{TargetList: &list}); err != nil {
 		t.Fatal(err)
 	}
 	resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), targetdef.CmdNavigateTarget, targetdef.NavigateTargetRequest{Target: 3})
@@ -275,7 +277,7 @@ func TestTypedSetReachesCommands(t *testing.T) {
 	if r, _ := resp.(targetdef.NavigateTargetResponse); r.Status != targetdef.StatusSuccess {
 		t.Errorf("NavigateTarget 3 after the Set: %+v, want Success", resp)
 	}
-	st := targetdef.Wrap(srv).Get()
+	st := wrapseam.Wrap[targetdef.Server](srv).Get()
 	if st.CurrentTarget != 3 || len(st.TargetList) != 3 {
 		t.Errorf("state after the command: %+v", st)
 	}

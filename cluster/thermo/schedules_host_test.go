@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // TestSchedulesFromTheDevice: the device's schedules — configured or
@@ -161,11 +162,11 @@ func TestSchedulePortConfirmsACommit(t *testing.T) {
 // are the configuration's.
 func TestTypedSetOfSchedules(t *testing.T) {
 	t.Parallel()
-	typed := tdef.Wrap(newMSCH(t, mschConfig(withSchedules(builtInSchedule(0x07)))))
+	typed := wrapseam.Wrap[tdef.Server](newMSCH(t, mschConfig(withSchedules(builtInSchedule(0x07)))))
 	list := []tdef.ScheduleStruct{builtInSchedule(0x07)}
 	list[0].Transitions[0].TransitionTime = 60
 	active := []byte{0x07}
-	if err := typed.Set(tdef.Patch{Schedules: &list, ActiveScheduleHandle: &active}); err != nil {
+	if err := typed.Set(tdef.Patch{Schedules: &list, ActiveScheduleHandle: new(spec.ValueOf(active))}); err != nil {
 		t.Fatal(err)
 	}
 	st := typed.Get()

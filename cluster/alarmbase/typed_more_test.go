@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 
 	"thingfabric.dev/go-fabric/cluster/alarmbase"
 	dwa "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
@@ -30,7 +31,7 @@ func TestTypedSetRefusals(t *testing.T) {
 	if err := srv.SetAttributes(specbase.Values{0x7F: uint32(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("an unserved attribute: %v", err)
 	}
-	s := dwa.Wrap(srv)
+	s := wrapseam.Wrap[dwa.Server](srv)
 	if err := s.Set(dwa.Patch{Latch: alarm(dwa.AlarmBitmap(0x2))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Latch 0x2: %v", err)
 	}
@@ -54,7 +55,7 @@ func TestTypedSetThresholds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := tma.Wrap(srv)
+	s := wrapseam.Wrap[tma.Server](srv)
 	if err := s.Set(tma.Patch{MajorOverTemperatureThreshold: alarm(int16(6000))}); err != nil {
 		t.Fatal(err)
 	}

@@ -7,10 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"reflect"
 	"unicode/utf8"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/valueenc"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -323,12 +325,105 @@ func DecodeOptional[T any](d Decoder[T]) Decoder[*T] {
 }
 
 // Nullable is a value that may be null: Null true is the null, Null false
-// the Value. The zero value is not null — it is the zero T (a
-// Nullable[uint16]{} encodes 0, not null); [NullOf] is the null and
-// [ValueOf] a value.
+// the Value. It is the one nullable form of the module — a field of a
+// generated struct, a nullable attribute of a generated Patch, the null a
+// controller writes. The zero value is not null — it is the zero T (a
+// Nullable[uint16]{} encodes 0, not null), as the zero of a field that is
+// not nullable; [NullOf] is the null and [ValueOf] a value.
 type Nullable[T any] struct {
 	Value T
 	Null  bool
+}
+
+// EncodeTLV implements [Encodable], so a controller writes a null as
+// spec.NullOf[uint16](): TLV null for the null, and a value as
+// [encodeNullableValue] writes it — every value a generated struct's nullable
+// field holds (a generated struct, a list of them or of scalars, an octet
+// string, a scalar). A value no rule covers (a map, a struct without
+// EncodeTLV) writes nothing, and a writer that takes one element
+// ([EncodeElement]) refuses it.
+func (n Nullable[T]) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
+	if n.Null {
+		enc.PutNull(tag)
+		return
+	}
+	encodeNullableValue(enc, tag, reflect.ValueOf(any(n.Value)))
+}
+
+// encodeNullableValue writes v under tag and reports whether a rule covered it:
+// its own EncodeTLV (a generated struct, a [Value], a [Nullable]); an
+// octet string, named or not; a scalar — bool, an integer, an enum or
+// bitmap of a generated package, a float, a string — at the smallest
+// width that holds it, as [Value] writes it; a list as a TLV array of its
+// elements, each by the same rules, a nil pointer or interface element as
+// null; a pointer as what it points to, nil as null.
+func encodeNullableValue(enc *tlv.Encoder, tag tlv.Tag, v reflect.Value) bool {
+	if !v.IsValid() {
+		return false
+	}
+	if v.CanInterface() {
+		if e, ok := v.Interface().(Encodable); ok {
+			if (v.Kind() == reflect.Pointer || v.Kind() == reflect.Interface) && v.IsNil() {
+				enc.PutNull(tag)
+				return true
+			}
+			e.EncodeTLV(enc, tag)
+			return true
+		}
+	}
+	switch v.Kind() {
+	case reflect.Pointer, reflect.Interface:
+		if v.IsNil() {
+			enc.PutNull(tag)
+			return true
+		}
+		return encodeNullableValue(enc, tag, v.Elem())
+	case reflect.Slice:
+		if v.Type().Elem().Kind() == reflect.Uint8 {
+			enc.PutOctets(tag, v.Bytes())
+			return true
+		}
+		mark := enc.Mark()
+		enc.StartArray(tag)
+		for i := range v.Len() {
+			if !encodeNullableValue(enc, tlv.AnonymousTag(), v.Index(i)) {
+				_ = enc.Rewind(mark) // nothing of the list stays
+				return false
+			}
+		}
+		_ = enc.EndContainer()
+		return true
+	default:
+		return valueenc.PutScalarKind(enc, tag, v.Interface())
+	}
+}
+
+// EncodeElement writes v under tag as exactly one TLV element — the Data
+// of an AttributeDataIB a write sends: a value whose EncodeTLV writes no
+// element, or more than one, is [im.ErrUnencodableValue] and nothing is
+// written, so a write never sends an AttributeDataIB without its value.
+func EncodeElement(enc *tlv.Encoder, tag tlv.Tag, v Encodable) error {
+	scratch := tlv.NewEncoder()
+	v.EncodeTLV(scratch, tlv.AnonymousTag())
+	b, err := scratch.Bytes()
+	if err == nil && len(b) == 0 {
+		err = errors.New("spec: no element")
+	}
+	if err == nil {
+		dec := tlv.NewDecoder(b)
+		if _, err = ReadElement(dec); err == nil {
+			if _, next := dec.Next(); next == nil {
+				err = errors.New("spec: more than one element")
+			}
+		}
+	}
+	if err == nil {
+		err = enc.PutRawElement(tag, b)
+	}
+	if err != nil {
+		return fmt.Errorf("%w: %T: %w", im.ErrUnencodableValue, v, err)
+	}
+	return nil
 }
 
 // nullable is a [Nullable] of any T, for the struct and list checks.
@@ -342,6 +437,17 @@ func NullOf[T any]() Nullable[T] { return Nullable[T]{Null: true} }
 
 // ValueOf returns a non-null T.
 func ValueOf[T any](v T) Nullable[T] { return Nullable[T]{Value: v} }
+
+// NullableOf returns the Nullable of a value held behind a pointer, as a
+// generated State holds a nullable attribute: the null for nil, the value
+// p points to otherwise — so a State's field sets a Patch's,
+// new(spec.NullableOf(state.Field)).
+func NullableOf[T any](p *T) Nullable[T] {
+	if p == nil {
+		return NullOf[T]()
+	}
+	return ValueOf(*p)
+}
 
 // DecodeNullable decodes a nullable value: TLV null, or what d decodes.
 func DecodeNullable[T any](d Decoder[T]) Decoder[Nullable[T]] {

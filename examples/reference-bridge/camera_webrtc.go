@@ -19,7 +19,6 @@ import (
 	"strings"
 	"time"
 
-	"thingfabric.dev/go-fabric/cluster/camera"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -121,10 +120,12 @@ func (c *demoCamera) lifeContext() context.Context {
 	return c.life
 }
 
-// provider is the camera's WebRtcTransportProvider kit server.
-func (c *demoCamera) provider() (*camera.Provider, bool) {
-	p, ok := c.camera.WebRtcTransportProvider().Underlying().(*camera.Provider)
-	return p, ok
+// provider is the camera's WebRtcTransportProvider kit server, through
+// its typed server's Host.
+func (c *demoCamera) provider() (*wpdef.Server, wpdef.Host, bool) {
+	srv := c.camera.WebRtcTransportProvider()
+	host := srv.Host()
+	return srv, host, host != nil
 }
 
 // acquireStreams is AcquireAudioVideoStreams
@@ -220,7 +221,7 @@ func (c *demoCamera) answerOffer(ctx context.Context, id uint16, offer string) {
 		c.logger.Info("camerasim.answer", slog.Uint64("session", uint64(id)), slog.Any("err", err))
 		return
 	}
-	provider, ok := c.provider()
+	srv, provider, ok := c.provider()
 	if !ok {
 		c.logger.Debug("camerasim.answer.stopped", slog.Uint64("session", uint64(id)), slog.String("reason", "no WebRtcTransportProvider kit server"))
 		return
@@ -228,7 +229,7 @@ func (c *demoCamera) answerOffer(ctx context.Context, id uint16, offer string) {
 	ctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	stop := context.AfterFunc(c.lifeContext(), cancel) //nolint:contextcheck // the daemon's life ends the send, not the request's
 	changed := make(chan struct{}, 1)
-	unsubscribe := provider.OnAttributeChange(func(contract.Change) {
+	unsubscribe := specserver.Changes(srv.Underlying(), func(contract.Change) {
 		select {
 		case changed <- struct{}{}:
 		default:
@@ -297,7 +298,7 @@ func (c *demoCamera) answerOffer(ctx context.Context, id uint16, offer string) {
 // a requestor that reads the counts after End sees them released either
 // way. [camera.Provider.End] takes the session out of CurrentSessions.
 func (c *demoCamera) livestreamPrivacyOn() {
-	provider, ok := c.provider()
+	_, provider, ok := c.provider()
 	if !ok {
 		return
 	}

@@ -56,12 +56,12 @@ func TestDeclaredCommandNeedsAHandler(t *testing.T) {
 		return d.Server(opdef.ClusterID).MatterDescribe().AcceptedCommands
 	}
 
-	_, err := build(opdef.Declare{Commands: []datatype.CommandID{opdef.CmdPause}})
+	_, err := build(opdef.Declare{Commands: opdef.Commands{Pause: true}})
 	if !errors.Is(err, device.ErrConfiguration) || !strings.Contains(err.Error(), "Pause (0x00)") {
 		t.Errorf("Pause declared without a handler = %v, want ErrConfiguration naming Pause (0x00)", err)
 	}
 
-	d, err := build(opdef.Declare{Commands: []datatype.CommandID{opdef.CmdPause}, HandlePause: func(context.Context, opdef.PauseRequest) (opdef.OperationalCommandResponse, error) {
+	d, err := build(opdef.Declare{Commands: opdef.Commands{Pause: true}, HandlePause: func(context.Context, opdef.PauseRequest) (opdef.OperationalCommandResponse, error) {
 		return opdef.OperationalCommandResponse{}, nil
 	}})
 	if err != nil {
@@ -78,7 +78,7 @@ func TestDeclaredCommandNeedsAHandler(t *testing.T) {
 		states = append(states, opdef.OperationalStateStruct{OperationalStateId: id})
 	}
 	d, err = build(opdef.Declare{
-		Commands: []datatype.CommandID{opdef.CmdPause, opdef.CmdResume}, CommandHandler: opPort{},
+		Commands: opdef.Commands{Pause: true, Resume: true}, CommandHandler: opPort{},
 		Initial: opdef.Patch{OperationalStateList: &states},
 	})
 	if err != nil {

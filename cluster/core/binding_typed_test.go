@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
@@ -30,7 +31,7 @@ import (
 func TestTypedBindingServer(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
-	s := bindingdef.Wrap(b)
+	s := wrapseam.Wrap[bindingdef.Server](b)
 	var changes []string
 	stop := b.OnChange(func(fabric datatype.FabricIndex, added, removed []bindingdef.TargetStruct) {
 		for _, a := range added {

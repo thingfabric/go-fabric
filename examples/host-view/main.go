@@ -17,6 +17,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
@@ -42,7 +43,7 @@ type bridge struct {
 func newBridge(ctx context.Context, switched func(on bool)) (*bridge, error) {
 	light, err := device.NewDimmableLight(ctx, device.Options{StableKey: key("light"), Name: "Kitchen light"},
 		onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(false)}},
-		levelcontroldef.Declare{Initial: levelcontroldef.Patch{CurrentLevel: new(uint8(128))}})
+		levelcontroldef.Declare{Initial: levelcontroldef.Patch{CurrentLevel: new(spec.ValueOf(uint8(128)))}})
 	if err != nil {
 		return nil, err
 	}

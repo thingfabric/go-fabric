@@ -88,6 +88,9 @@ var (
 	ErrNoEvents = errors.New("specserver: the server emits no events (no Emit)")
 	// ErrNoWriteVeto: the server is no [BeforeWriteSetter].
 	ErrNoWriteVeto = errors.New("specserver: the server takes no write veto (no SetBeforeWrite)")
+	// ErrWrongCluster is a server bound to the typed server of another
+	// cluster: a declaration's hooks on a server of another cluster.
+	ErrWrongCluster = errors.New("specserver: the server serves another cluster than the typed server")
 )
 
 // Patch is a generated Patch: AttributeValues returns the

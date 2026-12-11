@@ -63,14 +63,14 @@ func NewCookSurface(ctx context.Context, opts Options, decls ...Declaration) (*C
 }
 
 // OnOff is the device's typed OnOff server, nil until a declaration mounts it.
-func (d *CookSurface) OnOff() *onoffdef.Server { return onoffdef.WrapOn(d.Server(0x0006), d.queue) }
+func (d *CookSurface) OnOff() *onoffdef.Server { return accessor[onoffdef.Server](d.Device) }
 
 // TemperatureControl is the device's typed TemperatureControl server, nil until a declaration mounts it.
 func (d *CookSurface) TemperatureControl() *temperaturecontroldef.Server {
-	return temperaturecontroldef.WrapOn(d.Server(0x0056), d.queue)
+	return accessor[temperaturecontroldef.Server](d.Device)
 }
 
 // TemperatureMeasurement is the device's typed TemperatureMeasurement server, nil until a declaration mounts it.
 func (d *CookSurface) TemperatureMeasurement() *temperaturemeasurementdef.Server {
-	return temperaturemeasurementdef.WrapOn(d.Server(0x0402), d.queue)
+	return accessor[temperaturemeasurementdef.Server](d.Device)
 }

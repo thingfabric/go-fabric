@@ -86,5 +86,5 @@ func NewCameraController(ctx context.Context, opts Options, decls ...Declaration
 
 // WebRtcTransportRequestor is the device's typed WebRtcTransportRequestor server; the type mandates it.
 func (d *CameraController) WebRtcTransportRequestor() *webrtctransportrequestordef.Server {
-	return webrtctransportrequestordef.WrapOn(d.Server(0x0554), d.queue)
+	return accessor[webrtctransportrequestordef.Server](d.Device)
 }

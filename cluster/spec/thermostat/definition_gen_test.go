@@ -7,6 +7,7 @@ package thermostat
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 var _ = spec.Register
@@ -129,16 +131,24 @@ func TestCloneIsDeep(t *testing.T) {
 // TestTypedServer drives every method of the typed server once.
 func TestTypedServer(t *testing.T) {
 	t.Parallel()
-	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
-		t.Error("Wrap(nil) is not nil")
+	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
+		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
 	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Wrap(srv)
-	if s.Underlying() != srv {
+	s := wrapseam.Wrap[Server](srv)
+	if s.Underlying() != srv || s.ClusterID() != ClusterID {
 		t.Error("the typed server does not hold its server")
+	}
+	// A server of another cluster is refused, never typed as this one.
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
 	if s.Host() != nil {
 		t.Error("the generated server has the kit server's host methods")
@@ -148,8 +158,8 @@ func TestTypedServer(t *testing.T) {
 	}
 	_ = s.Get()
 	full := Patch{
-		LocalTemperature:                       new(int16),
-		OutdoorTemperature:                     new(int16),
+		LocalTemperature:                       new(spec.Nullable[int16]),
+		OutdoorTemperature:                     new(spec.Nullable[int16]),
 		Occupancy:                              new(OccupancyBitmap),
 		AbsMinHeatSetpointLimit:                new(int16),
 		AbsMaxHeatSetpointLimit:                new(int16),
@@ -173,18 +183,18 @@ func TestTypedServer(t *testing.T) {
 		SystemMode:                             new(SystemModeEnum),
 		ThermostatRunningMode:                  new(ThermostatRunningModeEnum),
 		TemperatureSetpointHold:                new(TemperatureSetpointHoldEnum),
-		TemperatureSetpointHoldDuration:        new(uint16),
+		TemperatureSetpointHoldDuration:        new(spec.Nullable[uint16]),
 		ThermostatProgrammingOperationMode:     new(ProgrammingOperationModeBitmap),
 		ThermostatRunningState:                 new(RelayStateBitmap),
 		SetpointChangeSource:                   new(SetpointChangeSourceEnum),
-		SetpointChangeAmount:                   new(int16),
+		SetpointChangeAmount:                   new(spec.Nullable[int16]),
 		SetpointChangeSourceTimestamp:          new(uint32),
-		OccupiedSetback:                        new(uint8),
-		OccupiedSetbackMin:                     new(uint8),
-		OccupiedSetbackMax:                     new(uint8),
-		UnoccupiedSetback:                      new(uint8),
-		UnoccupiedSetbackMin:                   new(uint8),
-		UnoccupiedSetbackMax:                   new(uint8),
+		OccupiedSetback:                        new(spec.Nullable[uint8]),
+		OccupiedSetbackMin:                     new(spec.Nullable[uint8]),
+		OccupiedSetbackMax:                     new(spec.Nullable[uint8]),
+		UnoccupiedSetback:                      new(spec.Nullable[uint8]),
+		UnoccupiedSetbackMin:                   new(spec.Nullable[uint8]),
+		UnoccupiedSetbackMax:                   new(spec.Nullable[uint8]),
 		EmergencyHeatDelta:                     new(uint8),
 		AcType:                                 new(ACTypeEnum),
 		AcCapacity:                             new(uint16),
@@ -192,24 +202,65 @@ func TestTypedServer(t *testing.T) {
 		AcCompressorType:                       new(ACCompressorTypeEnum),
 		AcErrorCode:                            new(ACErrorCodeBitmap),
 		AcLouverPosition:                       new(ACLouverPositionEnum),
-		AcCoilTemperature:                      new(int16),
+		AcCoilTemperature:                      new(spec.Nullable[int16]),
 		AcCapacityFormat:                       new(ACCapacityFormatEnum),
 		PresetTypes:                            new([]PresetTypeStruct),
 		ScheduleTypes:                          new([]ScheduleTypeStruct),
 		NumberOfPresets:                        new(uint8),
 		NumberOfSchedules:                      new(uint8),
 		NumberOfScheduleTransitions:            new(uint8),
-		NumberOfScheduleTransitionPerDay:       new(uint8),
-		ActivePresetHandle:                     new([]byte),
-		ActiveScheduleHandle:                   new([]byte),
+		NumberOfScheduleTransitionPerDay:       new(spec.Nullable[uint8]),
+		ActivePresetHandle:                     new(spec.Nullable[[]byte]),
+		ActiveScheduleHandle:                   new(spec.Nullable[[]byte]),
 		Presets:                                new([]PresetStruct),
 		Schedules:                              new([]ScheduleStruct),
-		SetpointHoldExpiryTimestamp:            new(uint32),
+		SetpointHoldExpiryTimestamp:            new(spec.Nullable[uint32]),
 		MaxThermostatSuggestions:               new(uint8),
 		ThermostatSuggestions:                  new([]ThermostatSuggestionStruct),
-		CurrentThermostatSuggestion:            new(ThermostatSuggestionStruct),
-		ThermostatSuggestionNotFollowingReason: new(ThermostatSuggestionNotFollowingReasonBitmap),
-		Null:                                   []datatype.AttributeID{0xFFFFFFFF},
+		CurrentThermostatSuggestion:            new(spec.Nullable[ThermostatSuggestionStruct]),
+		ThermostatSuggestionNotFollowingReason: new(spec.Nullable[ThermostatSuggestionNotFollowingReasonBitmap]),
+	}
+	nulls := (Patch{
+		LocalTemperature:                       spectest.Ptr(spec.NullOf[int16]()),
+		OutdoorTemperature:                     spectest.Ptr(spec.NullOf[int16]()),
+		TemperatureSetpointHoldDuration:        spectest.Ptr(spec.NullOf[uint16]()),
+		SetpointChangeAmount:                   spectest.Ptr(spec.NullOf[int16]()),
+		OccupiedSetback:                        spectest.Ptr(spec.NullOf[uint8]()),
+		OccupiedSetbackMin:                     spectest.Ptr(spec.NullOf[uint8]()),
+		OccupiedSetbackMax:                     spectest.Ptr(spec.NullOf[uint8]()),
+		UnoccupiedSetback:                      spectest.Ptr(spec.NullOf[uint8]()),
+		UnoccupiedSetbackMin:                   spectest.Ptr(spec.NullOf[uint8]()),
+		UnoccupiedSetbackMax:                   spectest.Ptr(spec.NullOf[uint8]()),
+		AcCoilTemperature:                      spectest.Ptr(spec.NullOf[int16]()),
+		NumberOfScheduleTransitionPerDay:       spectest.Ptr(spec.NullOf[uint8]()),
+		ActivePresetHandle:                     spectest.Ptr(spec.NullOf[[]byte]()),
+		ActiveScheduleHandle:                   spectest.Ptr(spec.NullOf[[]byte]()),
+		SetpointHoldExpiryTimestamp:            spectest.Ptr(spec.NullOf[uint32]()),
+		CurrentThermostatSuggestion:            spectest.Ptr(spec.NullOf[ThermostatSuggestionStruct]()),
+		ThermostatSuggestionNotFollowingReason: spectest.Ptr(spec.NullOf[ThermostatSuggestionNotFollowingReasonBitmap]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrLocalTemperature,
+		AttrOutdoorTemperature,
+		AttrTemperatureSetpointHoldDuration,
+		AttrSetpointChangeAmount,
+		AttrOccupiedSetback,
+		AttrOccupiedSetbackMin,
+		AttrOccupiedSetbackMax,
+		AttrUnoccupiedSetback,
+		AttrUnoccupiedSetbackMin,
+		AttrUnoccupiedSetbackMax,
+		AttrAcCoilTemperature,
+		AttrNumberOfScheduleTransitionPerDay,
+		AttrActivePresetHandle,
+		AttrActiveScheduleHandle,
+		AttrSetpointHoldExpiryTimestamp,
+		AttrCurrentThermostatSuggestion,
+		AttrThermostatSuggestionNotFollowingReason,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -219,8 +270,8 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		LocalTemperature:                       spectest.Ptr(int16(1)),
-		OutdoorTemperature:                     spectest.Ptr(int16(1)),
+		LocalTemperature:                       spectest.Ptr(spec.ValueOf(int16(1))),
+		OutdoorTemperature:                     spectest.Ptr(spec.ValueOf(int16(1))),
 		Occupancy:                              spectest.Ptr(OccupancyBitmap(1 << 0)),
 		AbsMinHeatSetpointLimit:                spectest.Ptr(int16(1)),
 		AbsMaxHeatSetpointLimit:                spectest.Ptr(int16(1)),
@@ -244,18 +295,18 @@ func TestTypedServer(t *testing.T) {
 		SystemMode:                             spectest.Ptr(SystemModeEnum(0)),
 		ThermostatRunningMode:                  spectest.Ptr(ThermostatRunningModeEnum(0)),
 		TemperatureSetpointHold:                spectest.Ptr(TemperatureSetpointHoldEnum(0)),
-		TemperatureSetpointHoldDuration:        spectest.Ptr(uint16(1)),
+		TemperatureSetpointHoldDuration:        spectest.Ptr(spec.ValueOf(uint16(1))),
 		ThermostatProgrammingOperationMode:     spectest.Ptr(ProgrammingOperationModeBitmap(1 << 0)),
 		ThermostatRunningState:                 spectest.Ptr(RelayStateBitmap(1 << 0)),
 		SetpointChangeSource:                   spectest.Ptr(SetpointChangeSourceEnum(0)),
-		SetpointChangeAmount:                   spectest.Ptr(int16(1)),
+		SetpointChangeAmount:                   spectest.Ptr(spec.ValueOf(int16(1))),
 		SetpointChangeSourceTimestamp:          spectest.Ptr(uint32(1)),
-		OccupiedSetback:                        spectest.Ptr(uint8(1)),
-		OccupiedSetbackMin:                     spectest.Ptr(uint8(1)),
-		OccupiedSetbackMax:                     spectest.Ptr(uint8(1)),
-		UnoccupiedSetback:                      spectest.Ptr(uint8(1)),
-		UnoccupiedSetbackMin:                   spectest.Ptr(uint8(1)),
-		UnoccupiedSetbackMax:                   spectest.Ptr(uint8(1)),
+		OccupiedSetback:                        spectest.Ptr(spec.ValueOf(uint8(1))),
+		OccupiedSetbackMin:                     spectest.Ptr(spec.ValueOf(uint8(1))),
+		OccupiedSetbackMax:                     spectest.Ptr(spec.ValueOf(uint8(1))),
+		UnoccupiedSetback:                      spectest.Ptr(spec.ValueOf(uint8(1))),
+		UnoccupiedSetbackMin:                   spectest.Ptr(spec.ValueOf(uint8(1))),
+		UnoccupiedSetbackMax:                   spectest.Ptr(spec.ValueOf(uint8(1))),
 		EmergencyHeatDelta:                     spectest.Ptr(uint8(1)),
 		AcType:                                 spectest.Ptr(ACTypeEnum(0)),
 		AcCapacity:                             spectest.Ptr(uint16(1)),
@@ -263,23 +314,23 @@ func TestTypedServer(t *testing.T) {
 		AcCompressorType:                       spectest.Ptr(ACCompressorTypeEnum(0)),
 		AcErrorCode:                            spectest.Ptr(ACErrorCodeBitmap(1 << 0)),
 		AcLouverPosition:                       spectest.Ptr(ACLouverPositionEnum(1)),
-		AcCoilTemperature:                      spectest.Ptr(int16(1)),
+		AcCoilTemperature:                      spectest.Ptr(spec.ValueOf(int16(1))),
 		AcCapacityFormat:                       spectest.Ptr(ACCapacityFormatEnum(0)),
 		PresetTypes:                            spectest.Ptr([]PresetTypeStruct{PresetTypeStruct{PresetScenario: PresetScenarioEnum(1), NumberOfPresets: uint8(1), PresetTypeFeatures: PresetTypeFeaturesBitmap(1 << 0)}}),
 		ScheduleTypes:                          spectest.Ptr([]ScheduleTypeStruct{ScheduleTypeStruct{SystemMode: SystemModeEnum(0), NumberOfSchedules: uint8(1), ScheduleTypeFeatures: ScheduleTypeFeaturesBitmap(1 << 0)}}),
 		NumberOfPresets:                        spectest.Ptr(uint8(1)),
 		NumberOfSchedules:                      spectest.Ptr(uint8(1)),
 		NumberOfScheduleTransitions:            spectest.Ptr(uint8(1)),
-		NumberOfScheduleTransitionPerDay:       spectest.Ptr(uint8(1)),
-		ActivePresetHandle:                     spectest.Ptr([]byte{1}),
-		ActiveScheduleHandle:                   spectest.Ptr([]byte{1}),
+		NumberOfScheduleTransitionPerDay:       spectest.Ptr(spec.ValueOf(uint8(1))),
+		ActivePresetHandle:                     spectest.Ptr(spec.ValueOf([]byte{1})),
+		ActiveScheduleHandle:                   spectest.Ptr(spec.ValueOf([]byte{1})),
 		Presets:                                spectest.Ptr([]PresetStruct{PresetStruct{PresetHandle: spec.ValueOf([]byte{1}), PresetScenario: PresetScenarioEnum(1), Name: spectest.Ptr(spec.ValueOf("x")), CoolingSetpoint: spectest.Ptr(int16(1)), HeatingSetpoint: spectest.Ptr(int16(1)), BuiltIn: spec.ValueOf(true)}}),
 		Schedules:                              spectest.Ptr([]ScheduleStruct{ScheduleStruct{ScheduleHandle: spec.ValueOf([]byte{1}), SystemMode: SystemModeEnum(0), Name: spectest.Ptr("x"), PresetHandle: spectest.Ptr([]byte{1}), Transitions: []ScheduleTransitionStruct{ScheduleTransitionStruct{DayOfWeek: ScheduleDayOfWeekBitmap(1 << 0), TransitionTime: uint16(1), PresetHandle: spectest.Ptr([]byte{1}), SystemMode: spectest.Ptr(SystemModeEnum(0)), CoolingSetpoint: spectest.Ptr(int16(1)), HeatingSetpoint: spectest.Ptr(int16(1))}}, BuiltIn: spec.ValueOf(true)}}),
-		SetpointHoldExpiryTimestamp:            spectest.Ptr(uint32(1)),
+		SetpointHoldExpiryTimestamp:            spectest.Ptr(spec.ValueOf(uint32(1))),
 		MaxThermostatSuggestions:               spectest.Ptr(uint8(5)),
 		ThermostatSuggestions:                  spectest.Ptr([]ThermostatSuggestionStruct{ThermostatSuggestionStruct{UniqueId: uint8(1), PresetHandle: []byte{1}, EffectiveTime: uint32(1), ExpirationTime: uint32(1)}}),
-		CurrentThermostatSuggestion:            spectest.Ptr(ThermostatSuggestionStruct{UniqueId: uint8(1), PresetHandle: []byte{1}, EffectiveTime: uint32(1), ExpirationTime: uint32(1)}),
-		ThermostatSuggestionNotFollowingReason: spectest.Ptr(ThermostatSuggestionNotFollowingReasonBitmap(1 << 0)),
+		CurrentThermostatSuggestion:            spectest.Ptr(spec.ValueOf(ThermostatSuggestionStruct{UniqueId: uint8(1), PresetHandle: []byte{1}, EffectiveTime: uint32(1), ExpirationTime: uint32(1)})),
+		ThermostatSuggestionNotFollowingReason: spectest.Ptr(spec.ValueOf(ThermostatSuggestionNotFollowingReasonBitmap(1 << 0))),
 	}
 	stored := sample.AttributeValues()
 	var device State
@@ -296,8 +347,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 61 {
 		t.Errorf("StateFrom(nil): %v absent, want all 61", absent)
 	}
-	if len(values) != 62 {
-		t.Errorf("a patch of every field sets %d values, want 62", len(values))
+	if len(values) != 61 {
+		t.Errorf("a patch of every field sets %d values, want 61", len(values))
 	}
 	if _, ok := values[AttrPresetTypes].(spec.List[PresetTypeStruct]); !ok {
 		t.Errorf("PresetTypes is stored as %T, want its spec.List", values[AttrPresetTypes])
@@ -342,8 +393,8 @@ func TestTypedServer(t *testing.T) {
 	if err := s.HandleAtomicRequest(func(context.Context, AtomicRequestRequest) (AtomicResponse, error) { return AtomicResponse{}, nil }); err == nil {
 		t.Error("HandleAtomicRequest: a command the server does not accept was registered")
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv})   // no EmitEvent
-	_ = s.RecordSystemModeChange(SystemModeChangeEvent{}) // not in the empty definition's EventList: refused
+	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
+	_ = s.RecordSystemModeChange(SystemModeChangeEvent{})                // not in the empty definition's EventList: refused
 	if err := bare.RecordSystemModeChange(SystemModeChangeEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordSystemModeChange on a server without EmitEvent: %v", err)
 	}
@@ -390,6 +441,9 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
 	}
+	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
+	}
 	var _ Sink = d.Sink
 	var _ PresetStore = d.PresetStore
 	var _ SchedulePort = d.SchedulePort
@@ -407,10 +461,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 6 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdSetpointRaiseLower}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{SetpointRaiseLower: true, SetActiveScheduleRequest: true, SetActivePresetRequest: true, AddThermostatSuggestion: true, RemoveThermostatSuggestion: true, AtomicRequest: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 6 || decl.Elements.Commands[0] != CmdSetpointRaiseLower {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: []datatype.EventID{EventSystemModeChange}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: Events{SystemModeChange: true, LocalTemperatureChange: true, OccupancyChange: true, SetpointChange: true, RunningStateChange: true, RunningModeChange: true, ActiveScheduleChange: true, ActivePresetChange: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 8 || decl.Elements.Events[0] != EventSystemModeChange {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

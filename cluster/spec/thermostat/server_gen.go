@@ -8,11 +8,13 @@ package thermostat
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // State is the typed state of the Thermostat cluster: one field per attribute
@@ -272,70 +274,70 @@ func (st State) Clone() State {
 
 // Patch is a change to the Thermostat state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	LocalTemperature                       *int16                                        // attribute 0x0000
-	OutdoorTemperature                     *int16                                        // attribute 0x0001
-	Occupancy                              *OccupancyBitmap                              // attribute 0x0002
-	AbsMinHeatSetpointLimit                *int16                                        // attribute 0x0003
-	AbsMaxHeatSetpointLimit                *int16                                        // attribute 0x0004
-	AbsMinCoolSetpointLimit                *int16                                        // attribute 0x0005
-	AbsMaxCoolSetpointLimit                *int16                                        // attribute 0x0006
-	PiCoolingDemand                        *uint8                                        // attribute 0x0007
-	PiHeatingDemand                        *uint8                                        // attribute 0x0008
-	HvacSystemTypeConfiguration            *HVACSystemTypeBitmap                         // attribute 0x0009
-	LocalTemperatureCalibration            *int8                                         // attribute 0x0010
-	OccupiedCoolingSetpoint                *int16                                        // attribute 0x0011
-	OccupiedHeatingSetpoint                *int16                                        // attribute 0x0012
-	UnoccupiedCoolingSetpoint              *int16                                        // attribute 0x0013
-	UnoccupiedHeatingSetpoint              *int16                                        // attribute 0x0014
-	MinHeatSetpointLimit                   *int16                                        // attribute 0x0015
-	MaxHeatSetpointLimit                   *int16                                        // attribute 0x0016
-	MinCoolSetpointLimit                   *int16                                        // attribute 0x0017
-	MaxCoolSetpointLimit                   *int16                                        // attribute 0x0018
-	MinSetpointDeadBand                    *int8                                         // attribute 0x0019
-	RemoteSensing                          *RemoteSensingBitmap                          // attribute 0x001A
-	ControlSequenceOfOperation             *ControlSequenceOfOperationEnum               // attribute 0x001B
-	SystemMode                             *SystemModeEnum                               // attribute 0x001C
-	ThermostatRunningMode                  *ThermostatRunningModeEnum                    // attribute 0x001E
-	TemperatureSetpointHold                *TemperatureSetpointHoldEnum                  // attribute 0x0023
-	TemperatureSetpointHoldDuration        *uint16                                       // attribute 0x0024
-	ThermostatProgrammingOperationMode     *ProgrammingOperationModeBitmap               // attribute 0x0025
-	ThermostatRunningState                 *RelayStateBitmap                             // attribute 0x0029
-	SetpointChangeSource                   *SetpointChangeSourceEnum                     // attribute 0x0030
-	SetpointChangeAmount                   *int16                                        // attribute 0x0031
-	SetpointChangeSourceTimestamp          *uint32                                       // attribute 0x0032
-	OccupiedSetback                        *uint8                                        // attribute 0x0034
-	OccupiedSetbackMin                     *uint8                                        // attribute 0x0035
-	OccupiedSetbackMax                     *uint8                                        // attribute 0x0036
-	UnoccupiedSetback                      *uint8                                        // attribute 0x0037
-	UnoccupiedSetbackMin                   *uint8                                        // attribute 0x0038
-	UnoccupiedSetbackMax                   *uint8                                        // attribute 0x0039
-	EmergencyHeatDelta                     *uint8                                        // attribute 0x003A
-	AcType                                 *ACTypeEnum                                   // attribute 0x0040
-	AcCapacity                             *uint16                                       // attribute 0x0041
-	AcRefrigerantType                      *ACRefrigerantTypeEnum                        // attribute 0x0042
-	AcCompressorType                       *ACCompressorTypeEnum                         // attribute 0x0043
-	AcErrorCode                            *ACErrorCodeBitmap                            // attribute 0x0044
-	AcLouverPosition                       *ACLouverPositionEnum                         // attribute 0x0045
-	AcCoilTemperature                      *int16                                        // attribute 0x0046
-	AcCapacityFormat                       *ACCapacityFormatEnum                         // attribute 0x0047
-	PresetTypes                            *[]PresetTypeStruct                           // attribute 0x0048
-	ScheduleTypes                          *[]ScheduleTypeStruct                         // attribute 0x0049
-	NumberOfPresets                        *uint8                                        // attribute 0x004A
-	NumberOfSchedules                      *uint8                                        // attribute 0x004B
-	NumberOfScheduleTransitions            *uint8                                        // attribute 0x004C
-	NumberOfScheduleTransitionPerDay       *uint8                                        // attribute 0x004D
-	ActivePresetHandle                     *[]byte                                       // attribute 0x004E
-	ActiveScheduleHandle                   *[]byte                                       // attribute 0x004F
-	Presets                                *[]PresetStruct                               // attribute 0x0050
-	Schedules                              *[]ScheduleStruct                             // attribute 0x0051
-	SetpointHoldExpiryTimestamp            *uint32                                       // attribute 0x0052
-	MaxThermostatSuggestions               *uint8                                        // attribute 0x0053
-	ThermostatSuggestions                  *[]ThermostatSuggestionStruct                 // attribute 0x0054
-	CurrentThermostatSuggestion            *ThermostatSuggestionStruct                   // attribute 0x0055
-	ThermostatSuggestionNotFollowingReason *ThermostatSuggestionNotFollowingReasonBitmap // attribute 0x0056
-	Null                                   []datatype.AttributeID                        // attribute ids set to null
+	LocalTemperature                       *spec.Nullable[int16]                                        // attribute 0x0000
+	OutdoorTemperature                     *spec.Nullable[int16]                                        // attribute 0x0001
+	Occupancy                              *OccupancyBitmap                                             // attribute 0x0002
+	AbsMinHeatSetpointLimit                *int16                                                       // attribute 0x0003
+	AbsMaxHeatSetpointLimit                *int16                                                       // attribute 0x0004
+	AbsMinCoolSetpointLimit                *int16                                                       // attribute 0x0005
+	AbsMaxCoolSetpointLimit                *int16                                                       // attribute 0x0006
+	PiCoolingDemand                        *uint8                                                       // attribute 0x0007
+	PiHeatingDemand                        *uint8                                                       // attribute 0x0008
+	HvacSystemTypeConfiguration            *HVACSystemTypeBitmap                                        // attribute 0x0009
+	LocalTemperatureCalibration            *int8                                                        // attribute 0x0010
+	OccupiedCoolingSetpoint                *int16                                                       // attribute 0x0011
+	OccupiedHeatingSetpoint                *int16                                                       // attribute 0x0012
+	UnoccupiedCoolingSetpoint              *int16                                                       // attribute 0x0013
+	UnoccupiedHeatingSetpoint              *int16                                                       // attribute 0x0014
+	MinHeatSetpointLimit                   *int16                                                       // attribute 0x0015
+	MaxHeatSetpointLimit                   *int16                                                       // attribute 0x0016
+	MinCoolSetpointLimit                   *int16                                                       // attribute 0x0017
+	MaxCoolSetpointLimit                   *int16                                                       // attribute 0x0018
+	MinSetpointDeadBand                    *int8                                                        // attribute 0x0019
+	RemoteSensing                          *RemoteSensingBitmap                                         // attribute 0x001A
+	ControlSequenceOfOperation             *ControlSequenceOfOperationEnum                              // attribute 0x001B
+	SystemMode                             *SystemModeEnum                                              // attribute 0x001C
+	ThermostatRunningMode                  *ThermostatRunningModeEnum                                   // attribute 0x001E
+	TemperatureSetpointHold                *TemperatureSetpointHoldEnum                                 // attribute 0x0023
+	TemperatureSetpointHoldDuration        *spec.Nullable[uint16]                                       // attribute 0x0024
+	ThermostatProgrammingOperationMode     *ProgrammingOperationModeBitmap                              // attribute 0x0025
+	ThermostatRunningState                 *RelayStateBitmap                                            // attribute 0x0029
+	SetpointChangeSource                   *SetpointChangeSourceEnum                                    // attribute 0x0030
+	SetpointChangeAmount                   *spec.Nullable[int16]                                        // attribute 0x0031
+	SetpointChangeSourceTimestamp          *uint32                                                      // attribute 0x0032
+	OccupiedSetback                        *spec.Nullable[uint8]                                        // attribute 0x0034
+	OccupiedSetbackMin                     *spec.Nullable[uint8]                                        // attribute 0x0035
+	OccupiedSetbackMax                     *spec.Nullable[uint8]                                        // attribute 0x0036
+	UnoccupiedSetback                      *spec.Nullable[uint8]                                        // attribute 0x0037
+	UnoccupiedSetbackMin                   *spec.Nullable[uint8]                                        // attribute 0x0038
+	UnoccupiedSetbackMax                   *spec.Nullable[uint8]                                        // attribute 0x0039
+	EmergencyHeatDelta                     *uint8                                                       // attribute 0x003A
+	AcType                                 *ACTypeEnum                                                  // attribute 0x0040
+	AcCapacity                             *uint16                                                      // attribute 0x0041
+	AcRefrigerantType                      *ACRefrigerantTypeEnum                                       // attribute 0x0042
+	AcCompressorType                       *ACCompressorTypeEnum                                        // attribute 0x0043
+	AcErrorCode                            *ACErrorCodeBitmap                                           // attribute 0x0044
+	AcLouverPosition                       *ACLouverPositionEnum                                        // attribute 0x0045
+	AcCoilTemperature                      *spec.Nullable[int16]                                        // attribute 0x0046
+	AcCapacityFormat                       *ACCapacityFormatEnum                                        // attribute 0x0047
+	PresetTypes                            *[]PresetTypeStruct                                          // attribute 0x0048
+	ScheduleTypes                          *[]ScheduleTypeStruct                                        // attribute 0x0049
+	NumberOfPresets                        *uint8                                                       // attribute 0x004A
+	NumberOfSchedules                      *uint8                                                       // attribute 0x004B
+	NumberOfScheduleTransitions            *uint8                                                       // attribute 0x004C
+	NumberOfScheduleTransitionPerDay       *spec.Nullable[uint8]                                        // attribute 0x004D
+	ActivePresetHandle                     *spec.Nullable[[]byte]                                       // attribute 0x004E
+	ActiveScheduleHandle                   *spec.Nullable[[]byte]                                       // attribute 0x004F
+	Presets                                *[]PresetStruct                                              // attribute 0x0050
+	Schedules                              *[]ScheduleStruct                                            // attribute 0x0051
+	SetpointHoldExpiryTimestamp            *spec.Nullable[uint32]                                       // attribute 0x0052
+	MaxThermostatSuggestions               *uint8                                                       // attribute 0x0053
+	ThermostatSuggestions                  *[]ThermostatSuggestionStruct                                // attribute 0x0054
+	CurrentThermostatSuggestion            *spec.Nullable[ThermostatSuggestionStruct]                   // attribute 0x0055
+	ThermostatSuggestionNotFollowingReason *spec.Nullable[ThermostatSuggestionNotFollowingReasonBitmap] // attribute 0x0056
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -540,14 +542,22 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.LocalTemperature != nil {
-		v[AttrLocalTemperature] = *p.LocalTemperature
+		if p.LocalTemperature.Null {
+			v[AttrLocalTemperature] = nil
+		} else {
+			v[AttrLocalTemperature] = p.LocalTemperature.Value
+		}
 	}
 	if p.OutdoorTemperature != nil {
-		v[AttrOutdoorTemperature] = *p.OutdoorTemperature
+		if p.OutdoorTemperature.Null {
+			v[AttrOutdoorTemperature] = nil
+		} else {
+			v[AttrOutdoorTemperature] = p.OutdoorTemperature.Value
+		}
 	}
 	if p.Occupancy != nil {
 		v[AttrOccupancy] = *p.Occupancy
@@ -619,7 +629,11 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrTemperatureSetpointHold] = *p.TemperatureSetpointHold
 	}
 	if p.TemperatureSetpointHoldDuration != nil {
-		v[AttrTemperatureSetpointHoldDuration] = *p.TemperatureSetpointHoldDuration
+		if p.TemperatureSetpointHoldDuration.Null {
+			v[AttrTemperatureSetpointHoldDuration] = nil
+		} else {
+			v[AttrTemperatureSetpointHoldDuration] = p.TemperatureSetpointHoldDuration.Value
+		}
 	}
 	if p.ThermostatProgrammingOperationMode != nil {
 		v[AttrThermostatProgrammingOperationMode] = *p.ThermostatProgrammingOperationMode
@@ -631,28 +645,56 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrSetpointChangeSource] = *p.SetpointChangeSource
 	}
 	if p.SetpointChangeAmount != nil {
-		v[AttrSetpointChangeAmount] = *p.SetpointChangeAmount
+		if p.SetpointChangeAmount.Null {
+			v[AttrSetpointChangeAmount] = nil
+		} else {
+			v[AttrSetpointChangeAmount] = p.SetpointChangeAmount.Value
+		}
 	}
 	if p.SetpointChangeSourceTimestamp != nil {
 		v[AttrSetpointChangeSourceTimestamp] = *p.SetpointChangeSourceTimestamp
 	}
 	if p.OccupiedSetback != nil {
-		v[AttrOccupiedSetback] = *p.OccupiedSetback
+		if p.OccupiedSetback.Null {
+			v[AttrOccupiedSetback] = nil
+		} else {
+			v[AttrOccupiedSetback] = p.OccupiedSetback.Value
+		}
 	}
 	if p.OccupiedSetbackMin != nil {
-		v[AttrOccupiedSetbackMin] = *p.OccupiedSetbackMin
+		if p.OccupiedSetbackMin.Null {
+			v[AttrOccupiedSetbackMin] = nil
+		} else {
+			v[AttrOccupiedSetbackMin] = p.OccupiedSetbackMin.Value
+		}
 	}
 	if p.OccupiedSetbackMax != nil {
-		v[AttrOccupiedSetbackMax] = *p.OccupiedSetbackMax
+		if p.OccupiedSetbackMax.Null {
+			v[AttrOccupiedSetbackMax] = nil
+		} else {
+			v[AttrOccupiedSetbackMax] = p.OccupiedSetbackMax.Value
+		}
 	}
 	if p.UnoccupiedSetback != nil {
-		v[AttrUnoccupiedSetback] = *p.UnoccupiedSetback
+		if p.UnoccupiedSetback.Null {
+			v[AttrUnoccupiedSetback] = nil
+		} else {
+			v[AttrUnoccupiedSetback] = p.UnoccupiedSetback.Value
+		}
 	}
 	if p.UnoccupiedSetbackMin != nil {
-		v[AttrUnoccupiedSetbackMin] = *p.UnoccupiedSetbackMin
+		if p.UnoccupiedSetbackMin.Null {
+			v[AttrUnoccupiedSetbackMin] = nil
+		} else {
+			v[AttrUnoccupiedSetbackMin] = p.UnoccupiedSetbackMin.Value
+		}
 	}
 	if p.UnoccupiedSetbackMax != nil {
-		v[AttrUnoccupiedSetbackMax] = *p.UnoccupiedSetbackMax
+		if p.UnoccupiedSetbackMax.Null {
+			v[AttrUnoccupiedSetbackMax] = nil
+		} else {
+			v[AttrUnoccupiedSetbackMax] = p.UnoccupiedSetbackMax.Value
+		}
 	}
 	if p.EmergencyHeatDelta != nil {
 		v[AttrEmergencyHeatDelta] = *p.EmergencyHeatDelta
@@ -676,7 +718,11 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrAcLouverPosition] = *p.AcLouverPosition
 	}
 	if p.AcCoilTemperature != nil {
-		v[AttrAcCoilTemperature] = *p.AcCoilTemperature
+		if p.AcCoilTemperature.Null {
+			v[AttrAcCoilTemperature] = nil
+		} else {
+			v[AttrAcCoilTemperature] = p.AcCoilTemperature.Value
+		}
 	}
 	if p.AcCapacityFormat != nil {
 		v[AttrAcCapacityFormat] = *p.AcCapacityFormat
@@ -697,13 +743,25 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrNumberOfScheduleTransitions] = *p.NumberOfScheduleTransitions
 	}
 	if p.NumberOfScheduleTransitionPerDay != nil {
-		v[AttrNumberOfScheduleTransitionPerDay] = *p.NumberOfScheduleTransitionPerDay
+		if p.NumberOfScheduleTransitionPerDay.Null {
+			v[AttrNumberOfScheduleTransitionPerDay] = nil
+		} else {
+			v[AttrNumberOfScheduleTransitionPerDay] = p.NumberOfScheduleTransitionPerDay.Value
+		}
 	}
 	if p.ActivePresetHandle != nil {
-		v[AttrActivePresetHandle] = *p.ActivePresetHandle
+		if p.ActivePresetHandle.Null {
+			v[AttrActivePresetHandle] = nil
+		} else {
+			v[AttrActivePresetHandle] = p.ActivePresetHandle.Value
+		}
 	}
 	if p.ActiveScheduleHandle != nil {
-		v[AttrActiveScheduleHandle] = *p.ActiveScheduleHandle
+		if p.ActiveScheduleHandle.Null {
+			v[AttrActiveScheduleHandle] = nil
+		} else {
+			v[AttrActiveScheduleHandle] = p.ActiveScheduleHandle.Value
+		}
 	}
 	if p.Presets != nil {
 		v[AttrPresets] = spec.List[PresetStruct](*p.Presets)
@@ -712,7 +770,11 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrSchedules] = spec.List[ScheduleStruct](*p.Schedules)
 	}
 	if p.SetpointHoldExpiryTimestamp != nil {
-		v[AttrSetpointHoldExpiryTimestamp] = *p.SetpointHoldExpiryTimestamp
+		if p.SetpointHoldExpiryTimestamp.Null {
+			v[AttrSetpointHoldExpiryTimestamp] = nil
+		} else {
+			v[AttrSetpointHoldExpiryTimestamp] = p.SetpointHoldExpiryTimestamp.Value
+		}
 	}
 	if p.MaxThermostatSuggestions != nil {
 		v[AttrMaxThermostatSuggestions] = *p.MaxThermostatSuggestions
@@ -721,13 +783,18 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrThermostatSuggestions] = spec.List[ThermostatSuggestionStruct](*p.ThermostatSuggestions)
 	}
 	if p.CurrentThermostatSuggestion != nil {
-		v[AttrCurrentThermostatSuggestion] = *p.CurrentThermostatSuggestion
+		if p.CurrentThermostatSuggestion.Null {
+			v[AttrCurrentThermostatSuggestion] = nil
+		} else {
+			v[AttrCurrentThermostatSuggestion] = p.CurrentThermostatSuggestion.Value
+		}
 	}
 	if p.ThermostatSuggestionNotFollowingReason != nil {
-		v[AttrThermostatSuggestionNotFollowingReason] = *p.ThermostatSuggestionNotFollowingReason
-	}
-	for _, id := range p.Null {
-		v[id] = nil
+		if p.ThermostatSuggestionNotFollowingReason.Null {
+			v[AttrThermostatSuggestionNotFollowingReason] = nil
+		} else {
+			v[AttrThermostatSuggestionNotFollowingReason] = p.ThermostatSuggestionNotFollowingReason.Value
+		}
 	}
 	return v
 }
@@ -737,23 +804,13 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 // state, typed change reports, a write veto, typed command handlers and
 // typed events. It adds no behavior: each method reaches the server's
 // own. It is not a contract.ClusterServer: mount the underlying server,
-// not this one.
+// not this one. A device hands it out — the typed accessor of the
+// cluster on its device type, device.ServerOf on any device — bound to
+// the server the device mounts for the cluster.
 type Server struct{ specserver.Wrapper }
 
-// Wrap returns srv as the typed server; nil for nil. A typed server is
-// no contract.ClusterServer, so it is never wrapped twice. Its
-// asynchronous callbacks need a queue: WrapOn.
-func Wrap(srv contract.ClusterServer) *Server { return WrapOn(srv, nil) }
-
-// WrapOn is Wrap with the queue the typed server's asynchronous
-// callbacks (OnChangedAsync) run on — a device's, which its typed
-// accessors pass; nil for a nil srv.
-func WrapOn(srv contract.ClusterServer, q specserver.Queue) *Server {
-	if srv == nil {
-		return nil
-	}
-	return &Server{specserver.NewWrapperOn(srv, q)}
-}
+// ClusterID implements specserver.Typed: the cluster the typed server types.
+func (*Server) ClusterID() datatype.ClusterID { return ClusterID }
 
 // Set applies p through the server's SetAttributes: every value is
 // checked, and all of them are stored or none; specserver.ErrNotSettable for
@@ -783,10 +840,10 @@ func (s *Server) MarkChanged(attrIDs ...datatype.AttributeID) error {
 
 // OnChangedAsync is OnChanged with fn queued: the state and the change
 // are taken when the server reports it, and fn runs later on the
-// device's goroutine, one call after the other. A server wrapped
-// outside a device (Wrap) has no queue and delivers nothing, as a
-// device not added delivers nothing. It returns the unsubscribe
-// function.
+// device's goroutine, one call after the other. A typed server outside
+// a device's accessors — a declaration's hook — has no queue and
+// delivers nothing, as a device not added delivers nothing. It returns
+// the unsubscribe function.
 func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {
 	return specserver.OnChangedAsync(s.Wrapper, fn)
 }
@@ -1038,6 +1095,86 @@ type SchedulePort interface {
 	CommitSchedules(ctx context.Context, schedules []ScheduleStruct) error
 }
 
+// Commands selects optional commands of the Thermostat cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	SetpointRaiseLower         bool
+	SetActiveScheduleRequest   bool
+	SetActivePresetRequest     bool
+	AddThermostatSuggestion    bool
+	RemoveThermostatSuggestion bool
+	AtomicRequest              bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.SetpointRaiseLower {
+		ids = append(ids, CmdSetpointRaiseLower)
+	}
+	if c.SetActiveScheduleRequest {
+		ids = append(ids, CmdSetActiveScheduleRequest)
+	}
+	if c.SetActivePresetRequest {
+		ids = append(ids, CmdSetActivePresetRequest)
+	}
+	if c.AddThermostatSuggestion {
+		ids = append(ids, CmdAddThermostatSuggestion)
+	}
+	if c.RemoveThermostatSuggestion {
+		ids = append(ids, CmdRemoveThermostatSuggestion)
+	}
+	if c.AtomicRequest {
+		ids = append(ids, CmdAtomicRequest)
+	}
+	return ids
+}
+
+// Events selects optional events of the Thermostat cluster a Declare emits
+// beyond the ones its selection mandates: one field per event of
+// [Definition].
+type Events struct {
+	SystemModeChange       bool
+	LocalTemperatureChange bool
+	OccupancyChange        bool
+	SetpointChange         bool
+	RunningStateChange     bool
+	RunningModeChange      bool
+	ActiveScheduleChange   bool
+	ActivePresetChange     bool
+}
+
+// ids returns the events e selects, in the definition's order.
+func (e Events) ids() []datatype.EventID {
+	var ids []datatype.EventID
+	if e.SystemModeChange {
+		ids = append(ids, EventSystemModeChange)
+	}
+	if e.LocalTemperatureChange {
+		ids = append(ids, EventLocalTemperatureChange)
+	}
+	if e.OccupancyChange {
+		ids = append(ids, EventOccupancyChange)
+	}
+	if e.SetpointChange {
+		ids = append(ids, EventSetpointChange)
+	}
+	if e.RunningStateChange {
+		ids = append(ids, EventRunningStateChange)
+	}
+	if e.RunningModeChange {
+		ids = append(ids, EventRunningModeChange)
+	}
+	if e.ActiveScheduleChange {
+		ids = append(ids, EventActiveScheduleChange)
+	}
+	if e.ActivePresetChange {
+		ids = append(ids, EventActivePresetChange)
+	}
+	return ids
+}
+
 // Declare is the declaration of the Thermostat cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -1060,10 +1197,10 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// Events are optional events the server emits beyond the ones the
 	// selection mandates (Server.Record<Event>).
-	Events []datatype.EventID
+	Events Events
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -1109,8 +1246,8 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
-	decl.Elements.Events = append(decl.Elements.Events, d.Events...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
+	decl.Elements.Events = append(decl.Elements.Events, d.Events.ids()...)
 	if d.HandleSetpointRaiseLower != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdSetpointRaiseLower)
 		decl.Attach = d.attach
@@ -1144,9 +1281,13 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 }
 
 // attach installs the declaration's veto and handlers on srv; the
-// error names each one the server refused.
+// error names each one the server refused, and a server of another
+// cluster is refused whole (specserver.ErrWrongCluster).
 func (d Declare) attach(srv contract.ClusterServer) error {
-	s := Wrap(srv)
+	s, err := wrapseam.Of[Server](srv, nil)
+	if err != nil {
+		return fmt.Errorf("%s: %w", Name, err)
+	}
 	var errs []error
 	if d.OnWrite != nil {
 		errs = append(errs, specserver.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))

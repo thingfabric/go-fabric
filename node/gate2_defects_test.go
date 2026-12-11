@@ -161,7 +161,7 @@ type dimmable struct {
 
 func newDimmable(t *testing.T, src *heldLevelSource, transitions bool) *dimmable {
 	t.Helper()
-	decl := levelcontroldef.Declare{Initial: levelcontroldef.Patch{CurrentLevel: new(uint8(10))}, Transitions: transitions}
+	decl := levelcontroldef.Declare{Initial: levelcontroldef.Patch{CurrentLevel: new(spec.ValueOf(uint8(10)))}, Transitions: transitions}
 	if src != nil {
 		decl = levelcontroldef.Declare{LevelSource: src, Transitions: transitions}
 	}
@@ -196,7 +196,7 @@ func (d *dimmable) hostSet(level uint8) error {
 		d.src.set(level)
 		return nil
 	}
-	return d.light.LevelControl().Set(levelcontroldef.Patch{CurrentLevel: &level})
+	return d.light.LevelControl().Set(levelcontroldef.Patch{CurrentLevel: new(spec.ValueOf(level))})
 }
 
 // reportedLevels collects the CurrentLevel values a subscription reports
@@ -401,7 +401,7 @@ func TestThermostatControllerWriteReachesOnChanged(t *testing.T) {
 	thermo, err := device.NewThermostat(context.Background(), device.Options{StableKey: endpoint.StringKey("thermo"), Name: "Living room"},
 		thermostatdef.Declare{
 			Features: thermostatdef.FeatureHeating,
-			Initial:  thermostatdef.Patch{LocalTemperature: new(int16(1950)), OccupiedHeatingSetpoint: new(int16(2000))},
+			Initial:  thermostatdef.Patch{LocalTemperature: new(spec.ValueOf(int16(1950))), OccupiedHeatingSetpoint: new(int16(2000))},
 			Sink:     heat,
 		})
 	if err != nil {

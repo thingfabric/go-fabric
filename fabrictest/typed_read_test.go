@@ -44,14 +44,14 @@ func TestTypedReadOverTheWire(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	light, err := device.NewDimmableLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "Hall light"},
 		onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(true)}},
-		levelcontroldef.Declare{Initial: levelcontroldef.Patch{CurrentLevel: new(uint8(42))}})
+		levelcontroldef.Declare{Initial: levelcontroldef.Patch{CurrentLevel: new(spec.ValueOf(uint8(42)))}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	thermo, err := device.NewThermostat(context.Background(), device.Options{StableKey: device.StringKey("thermo"), Name: "Living room"},
 		thermostatdef.Declare{
 			Features: thermostatdef.FeatureHeating,
-			Initial:  thermostatdef.Patch{LocalTemperature: new(int16(1950)), OccupiedHeatingSetpoint: new(int16(2100))},
+			Initial:  thermostatdef.Patch{LocalTemperature: new(spec.ValueOf(int16(1950))), OccupiedHeatingSetpoint: new(int16(2100))},
 			Sink:     nullSink{},
 		})
 	if err != nil {

@@ -7,6 +7,7 @@ package powersource
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 var _ = spec.Register
@@ -74,16 +76,24 @@ func TestCloneIsDeep(t *testing.T) {
 // TestTypedServer drives every method of the typed server once.
 func TestTypedServer(t *testing.T) {
 	t.Parallel()
-	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
-		t.Error("Wrap(nil) is not nil")
+	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
+		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
 	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Wrap(srv)
-	if s.Underlying() != srv {
+	s := wrapseam.Wrap[Server](srv)
+	if s.Underlying() != srv || s.ClusterID() != ClusterID {
 		t.Error("the typed server does not hold its server")
+	}
+	// A server of another cluster is refused, never typed as this one.
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
 	if err := s.Set(Patch{}); err != nil {
 		t.Error(err)
@@ -93,17 +103,17 @@ func TestTypedServer(t *testing.T) {
 		Status:                      new(PowerSourceStatusEnum),
 		Order:                       new(uint8),
 		Description:                 new(string),
-		WiredAssessedInputVoltage:   new(uint32),
-		WiredAssessedInputFrequency: new(uint16),
+		WiredAssessedInputVoltage:   new(spec.Nullable[uint32]),
+		WiredAssessedInputFrequency: new(spec.Nullable[uint16]),
 		WiredCurrentType:            new(WiredCurrentTypeEnum),
-		WiredAssessedCurrent:        new(uint32),
+		WiredAssessedCurrent:        new(spec.Nullable[uint32]),
 		WiredNominalVoltage:         new(uint32),
 		WiredMaximumCurrent:         new(uint32),
 		WiredPresent:                new(bool),
 		ActiveWiredFaults:           new([]WiredFaultEnum),
-		BatVoltage:                  new(uint32),
-		BatPercentRemaining:         new(uint8),
-		BatTimeRemaining:            new(uint32),
+		BatVoltage:                  new(spec.Nullable[uint32]),
+		BatPercentRemaining:         new(spec.Nullable[uint8]),
+		BatTimeRemaining:            new(spec.Nullable[uint32]),
 		BatChargeLevel:              new(BatChargeLevelEnum),
 		BatReplacementNeeded:        new(bool),
 		BatReplaceability:           new(BatReplaceabilityEnum),
@@ -117,12 +127,35 @@ func TestTypedServer(t *testing.T) {
 		BatCapacity:                 new(uint32),
 		BatQuantity:                 new(uint8),
 		BatChargeState:              new(BatChargeStateEnum),
-		BatTimeToFullCharge:         new(uint32),
+		BatTimeToFullCharge:         new(spec.Nullable[uint32]),
 		BatFunctionalWhileCharging:  new(bool),
-		BatChargingCurrent:          new(uint32),
+		BatChargingCurrent:          new(spec.Nullable[uint32]),
 		ActiveBatChargeFaults:       new([]BatChargeFaultEnum),
 		EndpointList:                new([]datatype.EndpointNumber),
-		Null:                        []datatype.AttributeID{0xFFFFFFFF},
+	}
+	nulls := (Patch{
+		WiredAssessedInputVoltage:   spectest.Ptr(spec.NullOf[uint32]()),
+		WiredAssessedInputFrequency: spectest.Ptr(spec.NullOf[uint16]()),
+		WiredAssessedCurrent:        spectest.Ptr(spec.NullOf[uint32]()),
+		BatVoltage:                  spectest.Ptr(spec.NullOf[uint32]()),
+		BatPercentRemaining:         spectest.Ptr(spec.NullOf[uint8]()),
+		BatTimeRemaining:            spectest.Ptr(spec.NullOf[uint32]()),
+		BatTimeToFullCharge:         spectest.Ptr(spec.NullOf[uint32]()),
+		BatChargingCurrent:          spectest.Ptr(spec.NullOf[uint32]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrWiredAssessedInputVoltage,
+		AttrWiredAssessedInputFrequency,
+		AttrWiredAssessedCurrent,
+		AttrBatVoltage,
+		AttrBatPercentRemaining,
+		AttrBatTimeRemaining,
+		AttrBatTimeToFullCharge,
+		AttrBatChargingCurrent,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -135,17 +168,17 @@ func TestTypedServer(t *testing.T) {
 		Status:                      spectest.Ptr(PowerSourceStatusEnum(0)),
 		Order:                       spectest.Ptr(uint8(1)),
 		Description:                 spectest.Ptr("x"),
-		WiredAssessedInputVoltage:   spectest.Ptr(uint32(1)),
-		WiredAssessedInputFrequency: spectest.Ptr(uint16(1)),
+		WiredAssessedInputVoltage:   spectest.Ptr(spec.ValueOf(uint32(1))),
+		WiredAssessedInputFrequency: spectest.Ptr(spec.ValueOf(uint16(1))),
 		WiredCurrentType:            spectest.Ptr(WiredCurrentTypeEnum(0)),
-		WiredAssessedCurrent:        spectest.Ptr(uint32(1)),
+		WiredAssessedCurrent:        spectest.Ptr(spec.ValueOf(uint32(1))),
 		WiredNominalVoltage:         spectest.Ptr(uint32(1)),
 		WiredMaximumCurrent:         spectest.Ptr(uint32(1)),
 		WiredPresent:                spectest.Ptr(true),
 		ActiveWiredFaults:           spectest.Ptr([]WiredFaultEnum{WiredFaultEnum(0)}),
-		BatVoltage:                  spectest.Ptr(uint32(1)),
-		BatPercentRemaining:         spectest.Ptr(uint8(1)),
-		BatTimeRemaining:            spectest.Ptr(uint32(1)),
+		BatVoltage:                  spectest.Ptr(spec.ValueOf(uint32(1))),
+		BatPercentRemaining:         spectest.Ptr(spec.ValueOf(uint8(1))),
+		BatTimeRemaining:            spectest.Ptr(spec.ValueOf(uint32(1))),
 		BatChargeLevel:              spectest.Ptr(BatChargeLevelEnum(0)),
 		BatReplacementNeeded:        spectest.Ptr(true),
 		BatReplaceability:           spectest.Ptr(BatReplaceabilityEnum(0)),
@@ -159,9 +192,9 @@ func TestTypedServer(t *testing.T) {
 		BatCapacity:                 spectest.Ptr(uint32(1)),
 		BatQuantity:                 spectest.Ptr(uint8(1)),
 		BatChargeState:              spectest.Ptr(BatChargeStateEnum(0)),
-		BatTimeToFullCharge:         spectest.Ptr(uint32(1)),
+		BatTimeToFullCharge:         spectest.Ptr(spec.ValueOf(uint32(1))),
 		BatFunctionalWhileCharging:  spectest.Ptr(true),
-		BatChargingCurrent:          spectest.Ptr(uint32(1)),
+		BatChargingCurrent:          spectest.Ptr(spec.ValueOf(uint32(1))),
 		ActiveBatChargeFaults:       spectest.Ptr([]BatChargeFaultEnum{BatChargeFaultEnum(0)}),
 		EndpointList:                spectest.Ptr([]datatype.EndpointNumber{datatype.EndpointNumber(1)}),
 	}
@@ -180,8 +213,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 32 {
 		t.Errorf("StateFrom(nil): %v absent, want all 32", absent)
 	}
-	if len(values) != 33 {
-		t.Errorf("a patch of every field sets %d values, want 33", len(values))
+	if len(values) != 32 {
+		t.Errorf("a patch of every field sets %d values, want 32", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -191,8 +224,8 @@ func TestTypedServer(t *testing.T) {
 	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv})   // no EmitEvent
-	_ = s.RecordWiredFaultChange(WiredFaultChangeEvent{}) // not in the empty definition's EventList: refused
+	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
+	_ = s.RecordWiredFaultChange(WiredFaultChangeEvent{})                // not in the empty definition's EventList: refused
 	if err := bare.RecordWiredFaultChange(WiredFaultChangeEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordWiredFaultChange on a server without EmitEvent: %v", err)
 	}
@@ -219,7 +252,10 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
 	}
-	if decl := (Declare{Events: []datatype.EventID{EventWiredFaultChange}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
+	}
+	if decl := (Declare{Events: Events{WiredFaultChange: true, BatFaultChange: true, BatChargeFaultChange: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 3 || decl.Elements.Events[0] != EventWiredFaultChange {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

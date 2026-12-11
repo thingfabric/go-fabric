@@ -64,10 +64,10 @@ func NewOccupancySensor(ctx context.Context, opts Options, decls ...Declaration)
 
 // OccupancySensing is the device's typed OccupancySensing server; the type mandates it.
 func (d *OccupancySensor) OccupancySensing() *occupancysensingdef.Server {
-	return occupancysensingdef.WrapOn(d.Server(0x0406), d.queue)
+	return accessor[occupancysensingdef.Server](d.Device)
 }
 
 // BooleanStateConfiguration is the device's typed BooleanStateConfiguration server, nil until a declaration mounts it.
 func (d *OccupancySensor) BooleanStateConfiguration() *booleanstateconfigurationdef.Server {
-	return booleanstateconfigurationdef.WrapOn(d.Server(0x0080), d.queue)
+	return accessor[booleanstateconfigurationdef.Server](d.Device)
 }

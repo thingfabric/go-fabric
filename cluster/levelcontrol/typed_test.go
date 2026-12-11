@@ -15,11 +15,13 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // typedOnOff is the endpoint's On/Off state a held server couples to: it
@@ -62,7 +64,7 @@ func heldServer(t *testing.T, onOff *typedOnOff) (typed *lvldef.Server, srv *lev
 	if err != nil {
 		t.Fatal(err)
 	}
-	return lvldef.Wrap(srv), srv
+	return wrapseam.Wrap[lvldef.Server](srv), srv
 }
 
 func levelOf(st lvldef.State) int {
@@ -80,7 +82,7 @@ func TestHeldTypedSetGetOnChanged(t *testing.T) {
 	var changed [][]datatype.AttributeID
 	defer s.OnChanged(func(_ lvldef.State, change contract.Change) { ids := change.Attributes; changed = append(changed, ids) })()
 
-	if err := s.Set(lvldef.Patch{CurrentLevel: ptr(uint8(100)), OnLevel: ptr(uint8(50))}); err != nil {
+	if err := s.Set(lvldef.Patch{CurrentLevel: ptr(spec.ValueOf(uint8(100))), OnLevel: ptr(spec.ValueOf(uint8(50)))}); err != nil {
 		t.Fatal(err)
 	}
 	st := s.Get()
@@ -102,7 +104,7 @@ func TestHeldTypedSetGetOnChanged(t *testing.T) {
 		t.Errorf("RemainingTime: %v", err)
 	}
 	// All or nothing: a refused value leaves the other one unset.
-	if err := s.Set(lvldef.Patch{CurrentLevel: ptr(uint8(30)), MinLevel: ptr(uint8(5))}); err == nil || levelOf(s.Get()) != 100 {
+	if err := s.Set(lvldef.Patch{CurrentLevel: ptr(spec.ValueOf(uint8(30))), MinLevel: ptr(uint8(5))}); err == nil || levelOf(s.Get()) != 100 {
 		t.Errorf("a refused patch: %v, level %d", err, levelOf(s.Get()))
 	}
 }
@@ -129,7 +131,7 @@ func TestHeldServerRunsTheCommands(t *testing.T) {
 	// Off, OnLevel 80: MoveToLevelWithOnOff to 150 switches on (OnLevel
 	// applied by the coupling) and ends at 150.
 	_ = onOff.SetOnOff(ctx, false)
-	if err := s.Set(lvldef.Patch{OnLevel: ptr(uint8(80))}); err != nil {
+	if err := s.Set(lvldef.Patch{OnLevel: ptr(spec.ValueOf(uint8(80)))}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := srv.MatterInvoke(ctx, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 150}); err != nil {
@@ -148,7 +150,7 @@ func TestHeldServerFollowsOnOff(t *testing.T) {
 	onOff := &typedOnOff{}
 	s, _ := heldServer(t, onOff)
 	ctx := context.Background()
-	if err := s.Set(lvldef.Patch{CurrentLevel: ptr(uint8(10))}); err != nil {
+	if err := s.Set(lvldef.Patch{CurrentLevel: ptr(spec.ValueOf(uint8(10)))}); err != nil {
 		t.Fatal(err)
 	}
 	_ = onOff.SetOnOff(ctx, true)
@@ -156,7 +158,7 @@ func TestHeldServerFollowsOnOff(t *testing.T) {
 		t.Errorf("null OnLevel: level %d", levelOf(s.Get()))
 	}
 	_ = onOff.SetOnOff(ctx, false)
-	if err := s.Set(lvldef.Patch{OnLevel: ptr(uint8(90))}); err != nil {
+	if err := s.Set(lvldef.Patch{OnLevel: ptr(spec.ValueOf(uint8(90)))}); err != nil {
 		t.Fatal(err)
 	}
 	_ = onOff.SetOnOff(ctx, true)
@@ -241,8 +243,8 @@ func TestHeldTypedHandleEmitOnWrite(t *testing.T) {
 // level is the port's, so the host's Set of CurrentLevel is refused.
 func TestPortServerDoesNotHoldCurrentLevel(t *testing.T) {
 	t.Parallel()
-	s := lvldef.Wrap(mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: &fakeHost{}})))
-	if err := s.Set(lvldef.Patch{CurrentLevel: ptr(uint8(3))}); !errors.Is(err, specserver.ErrNotHeld) {
+	s := wrapseam.Wrap[lvldef.Server](mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: &fakeHost{}})))
+	if err := s.Set(lvldef.Patch{CurrentLevel: ptr(spec.ValueOf(uint8(3)))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("CurrentLevel over a port: %v", err)
 	}
 }

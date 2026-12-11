@@ -108,41 +108,39 @@ func NewRoomAirConditioner(ctx context.Context, opts Options, decls ...Declarati
 }
 
 // OnOff is the device's typed OnOff server; the type mandates it.
-func (d *RoomAirConditioner) OnOff() *onoffdef.Server {
-	return onoffdef.WrapOn(d.Server(0x0006), d.queue)
-}
+func (d *RoomAirConditioner) OnOff() *onoffdef.Server { return accessor[onoffdef.Server](d.Device) }
 
 // Thermostat is the device's typed Thermostat server; the type mandates it.
 func (d *RoomAirConditioner) Thermostat() *thermostatdef.Server {
-	return thermostatdef.WrapOn(d.Server(0x0201), d.queue)
+	return accessor[thermostatdef.Server](d.Device)
 }
 
 // HepaFilterMonitoring is the device's typed HepaFilterMonitoring server, nil until a declaration mounts it.
 func (d *RoomAirConditioner) HepaFilterMonitoring() *hepafiltermonitoringdef.Server {
-	return hepafiltermonitoringdef.WrapOn(d.Server(0x0071), d.queue)
+	return accessor[hepafiltermonitoringdef.Server](d.Device)
 }
 
 // ActivatedCarbonFilterMonitoring is the device's typed ActivatedCarbonFilterMonitoring server, nil until a declaration mounts it.
 func (d *RoomAirConditioner) ActivatedCarbonFilterMonitoring() *activatedcarbonfiltermonitoringdef.Server {
-	return activatedcarbonfiltermonitoringdef.WrapOn(d.Server(0x0072), d.queue)
+	return accessor[activatedcarbonfiltermonitoringdef.Server](d.Device)
 }
 
 // FanControl is the device's typed FanControl server, nil until a declaration mounts it.
 func (d *RoomAirConditioner) FanControl() *fancontroldef.Server {
-	return fancontroldef.WrapOn(d.Server(0x0202), d.queue)
+	return accessor[fancontroldef.Server](d.Device)
 }
 
 // ThermostatUserInterfaceConfiguration is the device's typed ThermostatUserInterfaceConfiguration server, nil until a declaration mounts it.
 func (d *RoomAirConditioner) ThermostatUserInterfaceConfiguration() *thermostatuserinterfaceconfigurationdef.Server {
-	return thermostatuserinterfaceconfigurationdef.WrapOn(d.Server(0x0204), d.queue)
+	return accessor[thermostatuserinterfaceconfigurationdef.Server](d.Device)
 }
 
 // TemperatureMeasurement is the device's typed TemperatureMeasurement server, nil until a declaration mounts it.
 func (d *RoomAirConditioner) TemperatureMeasurement() *temperaturemeasurementdef.Server {
-	return temperaturemeasurementdef.WrapOn(d.Server(0x0402), d.queue)
+	return accessor[temperaturemeasurementdef.Server](d.Device)
 }
 
 // RelativeHumidityMeasurement is the device's typed RelativeHumidityMeasurement server, nil until a declaration mounts it.
 func (d *RoomAirConditioner) RelativeHumidityMeasurement() *relativehumiditymeasurementdef.Server {
-	return relativehumiditymeasurementdef.WrapOn(d.Server(0x0405), d.queue)
+	return accessor[relativehumiditymeasurementdef.Server](d.Device)
 }

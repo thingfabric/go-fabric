@@ -61,6 +61,15 @@ type hullField struct {
 	list string
 }
 
+// patchType is the type of f's Patch field behind its pointer: the
+// attribute's type, a spec.Nullable of it for a nullable attribute.
+func (f hullField) patchType() string {
+	if f.nullable {
+		return "spec.Nullable[" + f.base + "]"
+	}
+	return f.base
+}
+
 // hullOmitted is an attribute the hull's State leaves out.
 type hullOmitted struct {
 	a   *element
@@ -153,16 +162,9 @@ func (g *generator) server() ([]byte, error) {
 	fields, omitted := g.hullAttributes()
 	cmds := g.hullCommands()
 	events := g.hullEvents()
-	nullable := false
-	for _, f := range fields {
-		nullable = nullable || f.nullable
-		if f.goName == "Null" {
-			return nil, fmt.Errorf("attribute %s collides with Patch.Null", f.a.Name)
-		}
-	}
 	c := g.c
 	if g.definitionOnly {
-		return g.stateOnly(fields, omitted, nullable)
+		return g.stateOnly(fields, omitted)
 	}
 	w := &writer{}
 	w.WriteString(header)
@@ -171,40 +173,32 @@ func (g *generator) server() ([]byte, error) {
 	w.p("import (")
 	w.p("\t\"context\"")
 	w.p("\t\"errors\"")
+	w.p("\t\"fmt\"")
 	w.p("")
 	w.p("\t\"thingfabric.dev/go-fabric/cluster/spec\"")
 	w.p("\t\"thingfabric.dev/go-fabric/cluster/specserver\"")
 	w.p("\t\"thingfabric.dev/go-fabric/contract\"")
+	w.p("\t\"thingfabric.dev/go-fabric/internal/wrapseam\"")
 	for _, imp := range hostImports(c.Name) {
 		w.p("\t%q", imp)
 	}
 	w.p(")")
 	w.p("")
 
-	g.stateTypes(w, fields, omitted, nullable)
+	g.stateTypes(w, fields, omitted)
 
 	w.p("// Server is the typed %s server over the cluster's server — the", c.Name)
 	w.p("// generated specserver.Server or a self-held one (Underlying) — with a typed")
 	w.p("// state, typed change reports, a write veto, typed command handlers and")
 	w.p("// typed events. It adds no behavior: each method reaches the server's")
 	w.p("// own. It is not a contract.ClusterServer: mount the underlying server,")
-	w.p("// not this one.")
+	w.p("// not this one. A device hands it out — the typed accessor of the")
+	w.p("// cluster on its device type, device.ServerOf on any device — bound to")
+	w.p("// the server the device mounts for the cluster.")
 	w.p("type Server struct{ specserver.Wrapper }")
 	w.p("")
-	w.p("// Wrap returns srv as the typed server; nil for nil. A typed server is")
-	w.p("// no contract.ClusterServer, so it is never wrapped twice. Its")
-	w.p("// asynchronous callbacks need a queue: WrapOn.")
-	w.p("func Wrap(srv contract.ClusterServer) *Server { return WrapOn(srv, nil) }")
-	w.p("")
-	w.p("// WrapOn is Wrap with the queue the typed server's asynchronous")
-	w.p("// callbacks (OnChangedAsync) run on — a device's, which its typed")
-	w.p("// accessors pass; nil for a nil srv.")
-	w.p("func WrapOn(srv contract.ClusterServer, q specserver.Queue) *Server {")
-	w.p("\tif srv == nil {")
-	w.p("\t\treturn nil")
-	w.p("\t}")
-	w.p("\treturn &Server{specserver.NewWrapperOn(srv, q)}")
-	w.p("}")
+	w.p("// ClusterID implements specserver.Typed: the cluster the typed server types.")
+	w.p("func (*Server) ClusterID() datatype.ClusterID { return ClusterID }")
 	w.p("")
 	w.p("// Set applies p through the server's SetAttributes: every value is")
 	w.p("// checked, and all of them are stored or none; specserver.ErrNotSettable for")
@@ -234,10 +228,10 @@ func (g *generator) server() ([]byte, error) {
 	w.p("")
 	w.p("// OnChangedAsync is OnChanged with fn queued: the state and the change")
 	w.p("// are taken when the server reports it, and fn runs later on the")
-	w.p("// device's goroutine, one call after the other. A server wrapped")
-	w.p("// outside a device (Wrap) has no queue and delivers nothing, as a")
-	w.p("// device not added delivers nothing. It returns the unsubscribe")
-	w.p("// function.")
+	w.p("// device's goroutine, one call after the other. A typed server outside")
+	w.p("// a device's accessors — a declaration's hook — has no queue and")
+	w.p("// delivers nothing, as a device not added delivers nothing. It returns")
+	w.p("// the unsubscribe function.")
 	w.p("func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {")
 	w.p("\treturn specserver.OnChangedAsync(s.Wrapper, fn)")
 	w.p("}")
@@ -294,7 +288,7 @@ func (g *generator) server() ([]byte, error) {
 // stateTypes renders State and Patch with their value conversions —
 // the part of server_gen.go a definition-only cluster's state_gen.go
 // holds too.
-func (g *generator) stateTypes(w *writer, fields []hullField, omitted []hullOmitted, nullable bool) {
+func (g *generator) stateTypes(w *writer, fields []hullField, omitted []hullOmitted) {
 	c := g.c
 	w.p("// State is the typed state of the %s cluster: one field per attribute", c.Name)
 	w.p("// of [Definition], a nullable one a pointer (nil for null), a list a")
@@ -326,20 +320,21 @@ func (g *generator) stateTypes(w *writer, fields []hullField, omitted []hullOmit
 
 	w.p("// Patch is a change to the %s state: each non-nil field is set, the", c.Name)
 	w.p("// others are left as they are.")
-	if nullable {
-		w.p("// Null lists the nullable attributes the patch sets to null.")
+	for _, f := range fields {
+		if f.nullable {
+			w.p("// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the")
+			w.p("// attribute to null, spec.ValueOf to a value.")
+			break
+		}
 	}
 	w.p("type Patch struct {")
 	for _, f := range fields {
-		w.p("\t%s *%s // attribute 0x%04X", f.goName, f.base, f.a.ID)
-	}
-	if nullable {
-		w.p("\tNull []datatype.AttributeID // attribute ids set to null")
+		w.p("\t%s *%s // attribute 0x%04X", f.goName, f.patchType(), f.a.ID)
 	}
 	w.p("}")
 	w.p("")
 	g.stateValues(w, fields)
-	g.patchValues(w, fields, nullable)
+	g.patchValues(w, fields)
 }
 
 // stateClone renders State.Clone, on every State whatever its fields
@@ -370,9 +365,9 @@ func (g *generator) stateClone(w *writer, fields []hullField) {
 // stateOnly renders state_gen.go, the typed state of a definition-only
 // cluster (the definitionOnly list): State, Patch and StateFrom — what a
 // controller reads and writes the cluster typed through — and no Server,
-// Wrap or Declare, since a hand-written server of this module serves the
+// or Declare, since a hand-written server of this module serves the
 // cluster (ADR 0013, amendment of 2026-10-25).
-func (g *generator) stateOnly(fields []hullField, omitted []hullOmitted, nullable bool) ([]byte, error) {
+func (g *generator) stateOnly(fields []hullField, omitted []hullOmitted) ([]byte, error) {
 	if ps := ports[g.c.Name]; len(ps.ports) > 0 || len(ps.types) > 0 || len(ps.imports) > 0 {
 		return nil, fmt.Errorf("definition-only cluster %s has declared ports", g.c.Name)
 	}
@@ -385,7 +380,7 @@ func (g *generator) stateOnly(fields []hullField, omitted []hullOmitted, nullabl
 	w.p("")
 	w.p("import \"thingfabric.dev/go-fabric/cluster/spec\"")
 	w.p("")
-	g.stateTypes(w, fields, omitted, nullable)
+	g.stateTypes(w, fields, omitted)
 	out, err := formatGo(w.Bytes(), g.aliasImports()...)
 	if err != nil {
 		return nil, fmt.Errorf("gofmt state: %w\n%s", err, w.String())
@@ -414,16 +409,24 @@ func (g *generator) serverTest(w *writer) { //nolint:funlen // one generated tes
 	w.p("// TestTypedServer drives every method of the typed server once.")
 	w.p("func TestTypedServer(t *testing.T) {")
 	w.p("\tt.Parallel()")
-	w.p("\tif Wrap(nil) != nil || WrapOn(nil, nil) != nil {")
-	w.p("\t\tt.Error(\"Wrap(nil) is not nil\")")
+	w.p("\tif s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {")
+	w.p("\t\tt.Errorf(\"a typed server of no server: %%v, %%v\", s, err)")
 	w.p("\t}")
 	w.p("\tsrv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})")
 	w.p("\tif err != nil {")
 	w.p("\t\tt.Fatal(err)")
 	w.p("\t}")
-	w.p("\ts := Wrap(srv)")
-	w.p("\tif s.Underlying() != srv {")
+	w.p("\ts := wrapseam.Wrap[Server](srv)")
+	w.p("\tif s.Underlying() != srv || s.ClusterID() != ClusterID {")
 	w.p("\t\tt.Error(\"the typed server does not hold its server\")")
+	w.p("\t}")
+	w.p("\t// A server of another cluster is refused, never typed as this one.")
+	w.p("\tother, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})")
+	w.p("\tif err != nil {")
+	w.p("\t\tt.Fatal(err)")
+	w.p("\t}")
+	w.p("\tif s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {")
+	w.p("\t\tt.Errorf(\"a server of another cluster typed: %%v, %%v\", s, err)")
 	w.p("\t}")
 	if _, ok := hosts[g.c.Name]; ok {
 		w.p("\tif s.Host() != nil {")
@@ -451,7 +454,7 @@ func (g *generator) serverTest(w *writer) { //nolint:funlen // one generated tes
 		w.p("\t}")
 	}
 	if len(g.hullEvents()) > 0 {
-		w.p("\tbare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent")
+		w.p("\tbare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent")
 	}
 	for _, he := range g.hullEvents() {
 		w.p("\t_ = s.%s(%s{}) // not in the empty definition's EventList: refused", he.record, he.payload)
@@ -476,6 +479,9 @@ func (g *generator) serverTest(w *writer) { //nolint:funlen // one generated tes
 	w.p("\tif err := decl.Attach(srv); err != nil {")
 	w.p("\t\tt.Error(err)")
 	w.p("\t}")
+	w.p("\tif err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {")
+	w.p("\t\tt.Errorf(\"Declare: hooks on a server of another cluster: %%v\", err)")
+	w.p("\t}")
 	for _, port := range ports[g.c.Name].ports {
 		if !port.optional {
 			w.p("\tvar _ %s = d.%s", port.name, port.fieldName())
@@ -491,12 +497,20 @@ func (g *generator) serverTest(w *writer) { //nolint:funlen // one generated tes
 		w.p("\tif decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != %d || decl.Attach(srv) == nil {", len(cmds))
 		w.p("\t\tt.Error(\"Declare: every handler accepted by the empty definition\")")
 		w.p("\t}")
-		w.p("\tif decl := (Declare{Commands: []datatype.CommandID{%s}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {", cmds[0].cmdID)
+		sel := make([]string, len(cmds))
+		for i, hc := range cmds {
+			sel[i] = strings.TrimPrefix(hc.cmdID, "Cmd") + ": true"
+		}
+		w.p("\tif decl := (Declare{Commands: Commands{%s}}).ClusterDeclaration(); len(decl.Elements.Commands) != %d || decl.Elements.Commands[0] != %s {", strings.Join(sel, ", "), len(cmds), cmds[0].cmdID)
 		w.p("\t\tt.Error(\"Declare: an optional command not among the elements\")")
 		w.p("\t}")
 	}
 	if evs := g.hullEvents(); len(evs) > 0 {
-		w.p("\tif decl := (Declare{Events: []datatype.EventID{%s}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {", evs[0].eventID)
+		sel := make([]string, len(evs))
+		for i, he := range evs {
+			sel[i] = strings.TrimPrefix(he.eventID, "Event") + ": true"
+		}
+		w.p("\tif decl := (Declare{Events: Events{%s}}).ClusterDeclaration(); len(decl.Elements.Events) != %d || decl.Elements.Events[0] != %s {", strings.Join(sel, ", "), len(evs), evs[0].eventID)
 		w.p("\t\tt.Error(\"Declare: an optional event not among the elements\")")
 		w.p("\t}")
 	}
@@ -572,24 +586,30 @@ func (g *generator) stateFrom(w *writer) {
 // values, a list of a generated struct as its spec.List — the stored form
 // the attribute writer encodes, set where the entry type is known rather
 // than discovered by reflection where the value is written.
-func (g *generator) patchValues(w *writer, fields []hullField, nullable bool) {
+func (g *generator) patchValues(w *writer, fields []hullField) {
 	w.p("// AttributeValues implements specserver.Patch: the attributes p sets,")
 	w.p("// by id, in their stored form — a list of a structure as its")
-	w.p("// spec.List — and nil for each id in Null.")
+	w.p("// spec.List, the null of a nullable attribute as nil.")
 	w.p("func (p Patch) AttributeValues() map[datatype.AttributeID]any {")
 	w.p("	v := map[datatype.AttributeID]any{}")
 	for _, f := range fields {
-		w.p("	if p.%s != nil {", f.goName)
-		if f.list != "" {
-			w.p("		v[Attr%s] = spec.List[%s](*p.%s)", f.goName, f.list, f.goName)
-		} else {
-			w.p("		v[Attr%s] = *p.%s", f.goName, f.goName)
+		val := "*p." + f.goName
+		if f.nullable {
+			val = "p." + f.goName + ".Value"
 		}
-		w.p("	}")
-	}
-	if nullable {
-		w.p("	for _, id := range p.Null {")
-		w.p("		v[id] = nil")
+		if f.list != "" {
+			val = "spec.List[" + f.list + "](" + val + ")"
+		}
+		w.p("	if p.%s != nil {", f.goName)
+		if f.nullable {
+			w.p("		if p.%s.Null {", f.goName)
+			w.p("			v[Attr%s] = nil", f.goName)
+			w.p("		} else {")
+			w.p("			v[Attr%s] = %s", f.goName, val)
+			w.p("		}")
+		} else {
+			w.p("		v[Attr%s] = %s", f.goName, val)
+		}
 		w.p("	}")
 	}
 	w.p("	return v")
@@ -597,15 +617,40 @@ func (g *generator) patchValues(w *writer, fields []hullField, nullable bool) {
 	w.p("")
 }
 
+// patchNullsTest renders the generated test's check that the null of
+// every nullable attribute is stored as nil.
+func patchNullsTest(w *writer, fields []hullField) {
+	var nulls []hullField
+	for _, f := range fields {
+		if f.nullable {
+			nulls = append(nulls, f)
+		}
+	}
+	if len(nulls) > 0 {
+		// The null of every nullable attribute: stored as nil.
+		w.p("\tnulls := (Patch{")
+		for _, f := range nulls {
+			w.p("\t\t%s: spectest.Ptr(spec.NullOf[%s]()),", f.goName, f.base)
+		}
+		w.p("\t}).AttributeValues()")
+		w.p("\tfor _, id := range []datatype.AttributeID{")
+		for _, f := range nulls {
+			w.p("\t\tAttr%s,", f.goName)
+		}
+		w.p("\t} {")
+		w.p("\t\tif v, ok := nulls[id]; !ok || v != nil {")
+		w.p("\t\t\tt.Errorf(\"the null of 0x%%04X is stored as %%v (%%v), want nil\", id, v, ok)")
+		w.p("\t\t}")
+		w.p("\t}")
+	}
+}
+
 // patchValuesTest renders the generated test's check of
 // Patch.AttributeValues: every field set gives one value each, a list of
-// a structure is stored as its spec.List, and Null adds its ids.
+// a structure is stored as its spec.List, and the null of a nullable
+// attribute is stored as nil.
 func (g *generator) patchValuesTest(w *writer) {
 	fields, _ := g.hullAttributes()
-	nullable := false
-	for _, f := range fields {
-		nullable = nullable || f.nullable
-	}
 	if len(fields) == 0 {
 		w.p("\tif got := (Patch{}).AttributeValues(); len(got) != 0 {")
 		w.p("\t\tt.Errorf(\"an empty patch sets %%v\", got)")
@@ -617,14 +662,11 @@ func (g *generator) patchValuesTest(w *writer) {
 	}
 	w.p("\tfull := Patch{")
 	for _, f := range fields {
-		w.p("\t\t%s: new(%s),", f.goName, f.base)
+		w.p("\t\t%s: new(%s),", f.goName, f.patchType())
 	}
 	want := len(fields)
-	if nullable {
-		w.p("\t\tNull: []datatype.AttributeID{0xFFFFFFFF},")
-		want++
-	}
 	w.p("\t}")
+	patchNullsTest(w, fields)
 	w.p("\tvalues := full.AttributeValues()")
 	w.p("\t// The stored values read back into a State, field by field.")
 	w.p("\tvar back State")
@@ -634,7 +676,11 @@ func (g *generator) patchValuesTest(w *writer) {
 	w.p("\t// device reads from the same stored values.")
 	w.p("\tsample := Patch{")
 	for _, f := range fields {
-		w.p("\t\t%s: spectest.Ptr(%s),", f.goName, g.sampleType(g.attrType[f.a.ID], &f.a.Effective.value, 0))
+		sample := g.sampleType(g.attrType[f.a.ID], &f.a.Effective.value, 0)
+		if f.nullable {
+			sample = "spec.ValueOf(" + sample + ")"
+		}
+		w.p("\t\t%s: spectest.Ptr(%s),", f.goName, sample)
 	}
 	w.p("\t}")
 	w.p("\tstored := sample.AttributeValues()")

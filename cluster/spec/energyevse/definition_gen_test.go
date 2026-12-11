@@ -7,6 +7,7 @@ package energyevse
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 var _ = spec.Register
@@ -87,16 +89,24 @@ func TestCloneIsDeep(t *testing.T) {
 // TestTypedServer drives every method of the typed server once.
 func TestTypedServer(t *testing.T) {
 	t.Parallel()
-	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
-		t.Error("Wrap(nil) is not nil")
+	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
+		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
 	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Wrap(srv)
-	if s.Underlying() != srv {
+	s := wrapseam.Wrap[Server](srv)
+	if s.Underlying() != srv || s.ClusterID() != ClusterID {
 		t.Error("the typed server does not hold its server")
+	}
+	// A server of another cluster is refused, never typed as this one.
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
 	if s.Host() != nil {
 		t.Error("the generated server has the kit server's host methods")
@@ -106,30 +116,67 @@ func TestTypedServer(t *testing.T) {
 	}
 	_ = s.Get()
 	full := Patch{
-		State:                    new(StateEnum),
+		State:                    new(spec.Nullable[StateEnum]),
 		SupplyState:              new(SupplyStateEnum),
 		FaultState:               new(FaultStateEnum),
-		ChargingEnabledUntil:     new(uint32),
-		DischargingEnabledUntil:  new(uint32),
+		ChargingEnabledUntil:     new(spec.Nullable[uint32]),
+		DischargingEnabledUntil:  new(spec.Nullable[uint32]),
 		CircuitCapacity:          new(int64),
 		MinimumChargeCurrent:     new(int64),
 		MaximumChargeCurrent:     new(int64),
 		MaximumDischargeCurrent:  new(int64),
 		UserMaximumChargeCurrent: new(int64),
 		RandomizationDelayWindow: new(uint32),
-		NextChargeStartTime:      new(uint32),
-		NextChargeTargetTime:     new(uint32),
-		NextChargeRequiredEnergy: new(int64),
-		NextChargeTargetSoC:      new(uint8),
-		ApproximateEvEfficiency:  new(uint16),
-		StateOfCharge:            new(uint8),
-		BatteryCapacity:          new(int64),
-		VehicleId:                new(string),
-		SessionId:                new(uint32),
-		SessionDuration:          new(uint32),
-		SessionEnergyCharged:     new(int64),
-		SessionEnergyDischarged:  new(int64),
-		Null:                     []datatype.AttributeID{0xFFFFFFFF},
+		NextChargeStartTime:      new(spec.Nullable[uint32]),
+		NextChargeTargetTime:     new(spec.Nullable[uint32]),
+		NextChargeRequiredEnergy: new(spec.Nullable[int64]),
+		NextChargeTargetSoC:      new(spec.Nullable[uint8]),
+		ApproximateEvEfficiency:  new(spec.Nullable[uint16]),
+		StateOfCharge:            new(spec.Nullable[uint8]),
+		BatteryCapacity:          new(spec.Nullable[int64]),
+		VehicleId:                new(spec.Nullable[string]),
+		SessionId:                new(spec.Nullable[uint32]),
+		SessionDuration:          new(spec.Nullable[uint32]),
+		SessionEnergyCharged:     new(spec.Nullable[int64]),
+		SessionEnergyDischarged:  new(spec.Nullable[int64]),
+	}
+	nulls := (Patch{
+		State:                    spectest.Ptr(spec.NullOf[StateEnum]()),
+		ChargingEnabledUntil:     spectest.Ptr(spec.NullOf[uint32]()),
+		DischargingEnabledUntil:  spectest.Ptr(spec.NullOf[uint32]()),
+		NextChargeStartTime:      spectest.Ptr(spec.NullOf[uint32]()),
+		NextChargeTargetTime:     spectest.Ptr(spec.NullOf[uint32]()),
+		NextChargeRequiredEnergy: spectest.Ptr(spec.NullOf[int64]()),
+		NextChargeTargetSoC:      spectest.Ptr(spec.NullOf[uint8]()),
+		ApproximateEvEfficiency:  spectest.Ptr(spec.NullOf[uint16]()),
+		StateOfCharge:            spectest.Ptr(spec.NullOf[uint8]()),
+		BatteryCapacity:          spectest.Ptr(spec.NullOf[int64]()),
+		VehicleId:                spectest.Ptr(spec.NullOf[string]()),
+		SessionId:                spectest.Ptr(spec.NullOf[uint32]()),
+		SessionDuration:          spectest.Ptr(spec.NullOf[uint32]()),
+		SessionEnergyCharged:     spectest.Ptr(spec.NullOf[int64]()),
+		SessionEnergyDischarged:  spectest.Ptr(spec.NullOf[int64]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrState,
+		AttrChargingEnabledUntil,
+		AttrDischargingEnabledUntil,
+		AttrNextChargeStartTime,
+		AttrNextChargeTargetTime,
+		AttrNextChargeRequiredEnergy,
+		AttrNextChargeTargetSoC,
+		AttrApproximateEvEfficiency,
+		AttrStateOfCharge,
+		AttrBatteryCapacity,
+		AttrVehicleId,
+		AttrSessionId,
+		AttrSessionDuration,
+		AttrSessionEnergyCharged,
+		AttrSessionEnergyDischarged,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -139,29 +186,29 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		State:                    spectest.Ptr(StateEnum(0)),
+		State:                    spectest.Ptr(spec.ValueOf(StateEnum(0))),
 		SupplyState:              spectest.Ptr(SupplyStateEnum(0)),
 		FaultState:               spectest.Ptr(FaultStateEnum(0)),
-		ChargingEnabledUntil:     spectest.Ptr(uint32(1)),
-		DischargingEnabledUntil:  spectest.Ptr(uint32(1)),
+		ChargingEnabledUntil:     spectest.Ptr(spec.ValueOf(uint32(1))),
+		DischargingEnabledUntil:  spectest.Ptr(spec.ValueOf(uint32(1))),
 		CircuitCapacity:          spectest.Ptr(int64(1)),
 		MinimumChargeCurrent:     spectest.Ptr(int64(1)),
 		MaximumChargeCurrent:     spectest.Ptr(int64(1)),
 		MaximumDischargeCurrent:  spectest.Ptr(int64(1)),
 		UserMaximumChargeCurrent: spectest.Ptr(int64(1)),
 		RandomizationDelayWindow: spectest.Ptr(uint32(1)),
-		NextChargeStartTime:      spectest.Ptr(uint32(1)),
-		NextChargeTargetTime:     spectest.Ptr(uint32(1)),
-		NextChargeRequiredEnergy: spectest.Ptr(int64(1)),
-		NextChargeTargetSoC:      spectest.Ptr(uint8(1)),
-		ApproximateEvEfficiency:  spectest.Ptr(uint16(1)),
-		StateOfCharge:            spectest.Ptr(uint8(1)),
-		BatteryCapacity:          spectest.Ptr(int64(1)),
-		VehicleId:                spectest.Ptr("x"),
-		SessionId:                spectest.Ptr(uint32(1)),
-		SessionDuration:          spectest.Ptr(uint32(1)),
-		SessionEnergyCharged:     spectest.Ptr(int64(1)),
-		SessionEnergyDischarged:  spectest.Ptr(int64(1)),
+		NextChargeStartTime:      spectest.Ptr(spec.ValueOf(uint32(1))),
+		NextChargeTargetTime:     spectest.Ptr(spec.ValueOf(uint32(1))),
+		NextChargeRequiredEnergy: spectest.Ptr(spec.ValueOf(int64(1))),
+		NextChargeTargetSoC:      spectest.Ptr(spec.ValueOf(uint8(1))),
+		ApproximateEvEfficiency:  spectest.Ptr(spec.ValueOf(uint16(1))),
+		StateOfCharge:            spectest.Ptr(spec.ValueOf(uint8(1))),
+		BatteryCapacity:          spectest.Ptr(spec.ValueOf(int64(1))),
+		VehicleId:                spectest.Ptr(spec.ValueOf("x")),
+		SessionId:                spectest.Ptr(spec.ValueOf(uint32(1))),
+		SessionDuration:          spectest.Ptr(spec.ValueOf(uint32(1))),
+		SessionEnergyCharged:     spectest.Ptr(spec.ValueOf(int64(1))),
+		SessionEnergyDischarged:  spectest.Ptr(spec.ValueOf(int64(1))),
 	}
 	stored := sample.AttributeValues()
 	var device State
@@ -178,8 +225,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 23 {
 		t.Errorf("StateFrom(nil): %v absent, want all 23", absent)
 	}
-	if len(values) != 24 {
-		t.Errorf("a patch of every field sets %d values, want 24", len(values))
+	if len(values) != 23 {
+		t.Errorf("a patch of every field sets %d values, want 23", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -210,8 +257,8 @@ func TestTypedServer(t *testing.T) {
 	if err := s.HandleClearTargets(func(context.Context, ClearTargetsRequest) (struct{}, error) { return struct{}{}, nil }); err == nil {
 		t.Error("HandleClearTargets: a command the server does not accept was registered")
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.RecordEvConnected(EvConnectedEvent{})         // not in the empty definition's EventList: refused
+	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
+	_ = s.RecordEvConnected(EvConnectedEvent{})                          // not in the empty definition's EventList: refused
 	if err := bare.RecordEvConnected(EvConnectedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordEvConnected on a server without EmitEvent: %v", err)
 	}
@@ -250,6 +297,9 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
 	}
+	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
+	}
 	// Every handler declared: each is installed, and refused by the
 	// empty definition's AcceptedCommandList.
 	all := d
@@ -263,10 +313,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 7 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdDisable}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{Disable: true, EnableCharging: true, EnableDischarging: true, StartDiagnostics: true, SetTargets: true, GetTargets: true, ClearTargets: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 7 || decl.Elements.Commands[0] != CmdDisable {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: []datatype.EventID{EventEvConnected}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: Events{EvConnected: true, EvNotDetected: true, EnergyTransferStarted: true, EnergyTransferStopped: true, Fault: true, Rfid: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 6 || decl.Elements.Events[0] != EventEvConnected {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

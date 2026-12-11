@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 
 	"thingfabric.dev/go-fabric/cluster/closure"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -545,7 +546,7 @@ func TestClosureControlHostSettersReturnTheirRefusal(t *testing.T) {
 		}
 	}
 	calibrating := closuredef.MainStateCalibrating
-	if err := closuredef.Wrap(s).Set(closuredef.Patch{MainState: &calibrating}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := wrapseam.Wrap[closuredef.Server](s).Set(closuredef.Patch{MainState: &calibrating}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("Wrap.Set MainState Calibrating without CL: %v, want ErrInvalidValue", err)
 	}
 	speedy := mustServer(closure.NewControl(closure.ControlConfig{Features: closuredef.FeaturePositioning | closuredef.FeatureSpeed, Mover: &fullMover{}}))

@@ -182,7 +182,7 @@ func generate(snap *snapshot, name string) (out *output, err error) {
 	if c.Base != "" && slices.Contains(committed, c.Base) {
 		g.base = snap.cluster(c.Base)
 	}
-	for _, id := range []string{"ClusterID", "Name", "Revision", "Definition", "Feature", "State", "Patch", "Server", "Wrap", "WrapOn", "Declare"} {
+	for _, id := range []string{"ClusterID", "Name", "Revision", "Definition", "Feature", "State", "Patch", "Server", "Declare", "Commands", "Events"} {
 		g.used[id] = "package identifier"
 	}
 	if err := g.collect(); err != nil {
@@ -2244,6 +2244,7 @@ func (g *generator) test() ([]byte, error) {
 	w.p("import (")
 	if !g.definitionOnly {
 		w.p("\t\"context\"")
+		w.p("\t\"errors\"")
 	}
 	w.p("\t\"testing\"")
 	w.p("")
@@ -2252,6 +2253,7 @@ func (g *generator) test() ([]byte, error) {
 	if !g.definitionOnly {
 		w.p("\t\"thingfabric.dev/go-fabric/cluster/specserver\"")
 		w.p("\t\"thingfabric.dev/go-fabric/contract\"")
+		w.p("\t\"thingfabric.dev/go-fabric/internal/wrapseam\"")
 	}
 	w.p(")")
 	w.p("")

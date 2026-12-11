@@ -575,7 +575,7 @@ func (g *generator) body(m *typeModel, imports map[string]string) ([]byte, error
 		} else {
 			fmt.Fprintf(&w, "\n// %s is the device's typed %s server, nil until a declaration mounts it.\n", method, cr.def.Name)
 		}
-		fmt.Fprintf(&w, "func (d *%s) %s() %s { return %s.WrapOn(d.Server(0x%04X), d.queue) }\n", n, method, acc.Type, acc.Alias, cr.def.ID)
+		fmt.Fprintf(&w, "func (d *%s) %s() %s { return accessor[%s.Server](d.Device) }\n", n, method, acc.Type, acc.Alias)
 	}
 	return w.Bytes(), nil
 }

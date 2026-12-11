@@ -73,8 +73,8 @@ func NewDoorbell(ctx context.Context, opts Options, decls ...Declaration) (*Door
 
 // Switch is the device's typed Switch server; the type mandates it.
 func (d *Doorbell) Switch() *switchclusterdef.Server {
-	return switchclusterdef.WrapOn(d.Server(0x003B), d.queue)
+	return accessor[switchclusterdef.Server](d.Device)
 }
 
 // Binding is the device's typed Binding server; the type mandates it.
-func (d *Doorbell) Binding() *bindingdef.Server { return bindingdef.WrapOn(d.Server(0x001E), d.queue) }
+func (d *Doorbell) Binding() *bindingdef.Server { return accessor[bindingdef.Server](d.Device) }

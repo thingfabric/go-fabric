@@ -31,7 +31,7 @@ import (
 // keeps the generated server without one; ApplicationBasic and WakeOnLan
 // need none, and are the kit's once the declaration's Initial holds what
 // they need. Each takes its state from the declaration's Initial
-// ([configFrom]) over the device type's defaults. A port whose server
+// ([take], configfill_gen.go) over the device type's defaults. A port whose server
 // refuses the declaration — a list the state needs and the Initial does
 // not give, a feature whose commands the port does not implement — is a
 // configuration error rather than the generated server: the host declared
@@ -69,7 +69,7 @@ func newMediaPlaybackServer(b defaultBuild) (contract.ClusterServer, error) {
 	cfg := media.PlaybackConfig{
 		Port: d.Playback, Features: mpdef.Feature(b.opts.Features), Events: slices.Clone(b.opts.Events),
 	}
-	configFrom(&cfg.Initial, b.def, b.initial)
+	fillMediaplaybackState(&cfg.Initial, b.initial)
 	return media.NewPlayback(cfg)
 }
 
@@ -91,7 +91,7 @@ func newContentLauncherServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("contentlauncher: %w", errNoPort))
 	}
 	cfg := media.ContentLauncherConfig{Port: d.ContentLauncher, Features: launchdef.Feature(b.opts.Features)}
-	configFrom(&cfg.Initial, b.def, b.initial)
+	fillContentlauncherState(&cfg.Initial, b.initial)
 	return media.NewContentLauncher(cfg)
 }
 
@@ -105,7 +105,7 @@ func newApplicationLauncherServer(b defaultBuild) (contract.ClusterServer, error
 	cfg := media.AppLauncherConfig{
 		Port: d.AppLauncher, Features: launcherdef.Feature(b.opts.Features), Attributes: slices.Clone(b.opts.Attributes),
 	}
-	configFrom(&cfg.Initial, b.def, b.initial)
+	fillApplicationlauncherState(&cfg.Initial, b.initial)
 	return media.NewAppLauncher(cfg)
 }
 
@@ -117,7 +117,7 @@ func newMediaInputServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("mediainput: %w", errNoPort))
 	}
 	cfg := media.InputsConfig{Port: d.Inputs, Features: inputdef.Feature(b.opts.Features)}
-	configFrom(&cfg.Initial, b.def, b.initial)
+	fillMediainputState(&cfg.Initial, b.initial)
 	return media.NewInputs(cfg)
 }
 
@@ -129,7 +129,7 @@ func newAudioOutputServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("audiooutput: %w", errNoPort))
 	}
 	cfg := media.OutputsConfig{Port: d.Outputs, Features: outputdef.Feature(b.opts.Features)}
-	configFrom(&cfg.Initial, b.def, b.initial)
+	fillAudiooutputState(&cfg.Initial, b.initial)
 	return media.NewOutputs(cfg)
 }
 
@@ -143,7 +143,7 @@ func newChannelServer(b defaultBuild) (contract.ClusterServer, error) {
 	cfg := media.ChannelsConfig{
 		Port: d.Channels, Features: channeldef.Feature(b.opts.Features), Attributes: slices.Clone(b.opts.Attributes),
 	}
-	configFrom(&cfg.Initial, b.def, b.initial)
+	fillChannelState(&cfg.Initial, b.initial)
 	return media.NewChannels(cfg)
 }
 
@@ -157,7 +157,7 @@ func newTargetNavigatorServer(b defaultBuild) (contract.ClusterServer, error) {
 	cfg := media.TargetsConfig{
 		Port: d.Targets, Attributes: slices.Clone(b.opts.Attributes), Events: slices.Clone(b.opts.Events),
 	}
-	configFrom(&cfg.Initial, b.def, b.initial)
+	fillTargetnavigatorState(&cfg.Initial, b.initial)
 	return media.NewTargets(cfg)
 }
 
@@ -185,7 +185,7 @@ func newAccountLoginServer(b defaultBuild) (contract.ClusterServer, error) {
 // ([media.NewWakeOnLan]), its state from the declaration's Initial.
 func newWakeOnLanServer(b defaultBuild) (contract.ClusterServer, error) {
 	cfg := media.WakeOnLanConfig{Attributes: slices.Clone(b.opts.Attributes)}
-	configFrom(&cfg.Initial, b.def, b.initial)
+	fillWakeonlanState(&cfg.Initial, b.initial)
 	return media.NewWakeOnLan(cfg)
 }
 
@@ -195,7 +195,7 @@ func newWakeOnLanServer(b defaultBuild) (contract.ClusterServer, error) {
 // server until then.
 func newApplicationBasicServer(b defaultBuild) (contract.ClusterServer, error) {
 	cfg := media.AppBasicConfig{Attributes: slices.Clone(b.opts.Attributes)}
-	configFrom(&cfg.Initial, b.def, b.initial)
+	fillAppBasicState(&cfg.Initial, b.initial)
 	srv, err := media.NewAppBasic(cfg)
 	if errors.Is(err, media.ErrMissingState) {
 		return nil, notServed(err)
@@ -212,6 +212,6 @@ func newContentControlServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("contentcontrol: %w", errNoPort))
 	}
 	cfg := media.ContentControlConfig{Port: d.ContentControl, Features: ccdef.Feature(b.opts.Features)}
-	configFrom(&cfg.Initial, b.def, b.initial)
+	fillContentcontrolState(&cfg.Initial, b.initial)
 	return media.NewContentControl(cfg)
 }

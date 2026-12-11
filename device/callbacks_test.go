@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
@@ -16,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -89,7 +91,9 @@ func TestOnChangedReportsTheOrigin(t *testing.T) {
 	if err := fabrictest.Write(ctx, pair, attrPath(ep, lvldef.ClusterID, lvldef.AttrOnLevel), uintValue(10)); err != nil {
 		t.Fatal(err)
 	}
-	if err := pair.Device.Act(func(*node.Node) error { return light.LevelControl().Set(lvldef.Patch{OnLevel: new(uint8(20))}) }); err != nil {
+	if err := pair.Device.Act(func(*node.Node) error {
+		return light.LevelControl().Set(lvldef.Patch{OnLevel: new(spec.ValueOf(uint8(20)))})
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := level.get(), []contract.Origin{contract.OriginControllerWrite, contract.OriginHostSet}; !slices.Equal(got, want) {
@@ -135,7 +139,7 @@ func TestOnChangedAsyncDrainsAtStop(t *testing.T) {
 		t.Errorf("after Stop the queue delivered %v and %v, want every change in order", typed, untyped)
 	}
 	// A server wrapped outside a device has no queue: it delivers nothing.
-	onoffdef.Wrap(light.Server(onoffdef.ClusterID)).OnChangedAsync(func(onoffdef.State, contract.Change) {
+	wrapseam.Wrap[onoffdef.Server](light.Server(onoffdef.ClusterID)).OnChangedAsync(func(onoffdef.State, contract.Change) {
 		t.Error("OnChangedAsync without the device's queue delivered")
 	})
 	if err := light.OnOff().Set(onoffdef.Patch{OnOff: new(true)}); err != nil {

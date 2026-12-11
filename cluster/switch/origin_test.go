@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // TestSwitchOrigins is the origin audit of the Switch server: the host's
@@ -30,7 +31,7 @@ func TestSwitchOrigins(t *testing.T) {
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			one := uint8(1)
-			if err := swdef.Wrap(srv).Set(swdef.Patch{CurrentPosition: &one}); err != nil {
+			if err := wrapseam.Wrap[swdef.Server](srv).Set(swdef.Patch{CurrentPosition: &one}); err != nil {
 				tb.Fatal(err)
 			}
 		}},

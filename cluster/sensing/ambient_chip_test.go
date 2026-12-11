@@ -34,6 +34,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // allFeatures is kFeaturesAllForACSTest (:49-51) without SensorFusion.
@@ -96,7 +97,7 @@ func read[T any](t *testing.T, c *sensing.AmbientContext, id uint32) T {
 	return out
 }
 
-func set(c *sensing.AmbientContext, p def.Patch) error { return def.Wrap(c).Set(p) }
+func set(c *sensing.AmbientContext, p def.Patch) error { return wrapseam.Wrap[def.Server](c).Set(p) }
 
 // statusOf is the IM status an error answers, SUCCESS for none.
 func statusOf(err error) im.StatusCode {

@@ -7,6 +7,7 @@ package levelcontrol
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 var _ = spec.Register
@@ -70,23 +72,31 @@ func TestCloneIsDeep(t *testing.T) {
 // TestTypedServer drives every method of the typed server once.
 func TestTypedServer(t *testing.T) {
 	t.Parallel()
-	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
-		t.Error("Wrap(nil) is not nil")
+	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
+		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
 	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Wrap(srv)
-	if s.Underlying() != srv {
+	s := wrapseam.Wrap[Server](srv)
+	if s.Underlying() != srv || s.ClusterID() != ClusterID {
 		t.Error("the typed server does not hold its server")
+	}
+	// A server of another cluster is refused, never typed as this one.
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
 	if err := s.Set(Patch{}); err != nil {
 		t.Error(err)
 	}
 	_ = s.Get()
 	full := Patch{
-		CurrentLevel:        new(uint8),
+		CurrentLevel:        new(spec.Nullable[uint8]),
 		RemainingTime:       new(uint16),
 		MinLevel:            new(uint8),
 		MaxLevel:            new(uint8),
@@ -95,12 +105,31 @@ func TestTypedServer(t *testing.T) {
 		MaxFrequency:        new(uint16),
 		Options:             new(OptionsBitmap),
 		OnOffTransitionTime: new(uint16),
-		OnLevel:             new(uint8),
-		OnTransitionTime:    new(uint16),
-		OffTransitionTime:   new(uint16),
-		DefaultMoveRate:     new(uint8),
-		StartUpCurrentLevel: new(uint8),
-		Null:                []datatype.AttributeID{0xFFFFFFFF},
+		OnLevel:             new(spec.Nullable[uint8]),
+		OnTransitionTime:    new(spec.Nullable[uint16]),
+		OffTransitionTime:   new(spec.Nullable[uint16]),
+		DefaultMoveRate:     new(spec.Nullable[uint8]),
+		StartUpCurrentLevel: new(spec.Nullable[uint8]),
+	}
+	nulls := (Patch{
+		CurrentLevel:        spectest.Ptr(spec.NullOf[uint8]()),
+		OnLevel:             spectest.Ptr(spec.NullOf[uint8]()),
+		OnTransitionTime:    spectest.Ptr(spec.NullOf[uint16]()),
+		OffTransitionTime:   spectest.Ptr(spec.NullOf[uint16]()),
+		DefaultMoveRate:     spectest.Ptr(spec.NullOf[uint8]()),
+		StartUpCurrentLevel: spectest.Ptr(spec.NullOf[uint8]()),
+	}).AttributeValues()
+	for _, id := range []datatype.AttributeID{
+		AttrCurrentLevel,
+		AttrOnLevel,
+		AttrOnTransitionTime,
+		AttrOffTransitionTime,
+		AttrDefaultMoveRate,
+		AttrStartUpCurrentLevel,
+	} {
+		if v, ok := nulls[id]; !ok || v != nil {
+			t.Errorf("the null of 0x%04X is stored as %v (%v), want nil", id, v, ok)
+		}
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -110,7 +139,7 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		CurrentLevel:        spectest.Ptr(uint8(1)),
+		CurrentLevel:        spectest.Ptr(spec.ValueOf(uint8(1))),
 		RemainingTime:       spectest.Ptr(uint16(1)),
 		MinLevel:            spectest.Ptr(uint8(1)),
 		MaxLevel:            spectest.Ptr(uint8(1)),
@@ -119,11 +148,11 @@ func TestTypedServer(t *testing.T) {
 		MaxFrequency:        spectest.Ptr(uint16(1)),
 		Options:             spectest.Ptr(OptionsBitmap(1 << 0)),
 		OnOffTransitionTime: spectest.Ptr(uint16(1)),
-		OnLevel:             spectest.Ptr(uint8(1)),
-		OnTransitionTime:    spectest.Ptr(uint16(1)),
-		OffTransitionTime:   spectest.Ptr(uint16(1)),
-		DefaultMoveRate:     spectest.Ptr(uint8(1)),
-		StartUpCurrentLevel: spectest.Ptr(uint8(1)),
+		OnLevel:             spectest.Ptr(spec.ValueOf(uint8(1))),
+		OnTransitionTime:    spectest.Ptr(spec.ValueOf(uint16(1))),
+		OffTransitionTime:   spectest.Ptr(spec.ValueOf(uint16(1))),
+		DefaultMoveRate:     spectest.Ptr(spec.ValueOf(uint8(1))),
+		StartUpCurrentLevel: spectest.Ptr(spec.ValueOf(uint8(1))),
 	}
 	stored := sample.AttributeValues()
 	var device State
@@ -140,8 +169,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 14 {
 		t.Errorf("StateFrom(nil): %v absent, want all 14", absent)
 	}
-	if len(values) != 15 {
-		t.Errorf("a patch of every field sets %d values, want 15", len(values))
+	if len(values) != 14 {
+		t.Errorf("a patch of every field sets %d values, want 14", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -193,6 +222,9 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
 	}
+	if err := decl.Attach(other); !errors.Is(err, specserver.ErrWrongCluster) {
+		t.Errorf("Declare: hooks on a server of another cluster: %v", err)
+	}
 	var _ LevelSource = d.LevelSource
 	var _ NativeRamp = d.Ramp
 	// Every handler declared: each is installed, and refused by the
@@ -210,7 +242,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 9 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdMoveToLevel}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{MoveToLevel: true, Move: true, Step: true, Stop: true, MoveToLevelWithOnOff: true, MoveWithOnOff: true, StepWithOnOff: true, StopWithOnOff: true, MoveToClosestFrequency: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 9 || decl.Elements.Commands[0] != CmdMoveToLevel {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

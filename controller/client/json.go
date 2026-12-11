@@ -43,7 +43,8 @@ type (
 	// package's StateFrom.
 	Value = spec.Node
 	// Encodable is a value a write or an invoke sends: a generated request
-	// or struct, a scalar spec.Value, or what [EncodeJSON] returns.
+	// or struct, a scalar spec.Value, a null spec.NullOf, or what
+	// [EncodeJSON] returns.
 	Encodable = spec.Encodable
 )
 

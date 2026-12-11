@@ -29,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
 // occLimits is a HoldTimeLimits value.
@@ -62,14 +63,14 @@ func setOccupied(t *testing.T, o *sensing.Occupancy, occupied bool) {
 	if occupied {
 		bitmap = occdef.OccupancyOccupied
 	}
-	if err := occdef.Wrap(o).Set(occdef.Patch{Occupancy: &bitmap}); err != nil {
+	if err := wrapseam.Wrap[occdef.Server](o).Set(occdef.Patch{Occupancy: &bitmap}); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func occupied(t *testing.T, o *sensing.Occupancy) bool {
 	t.Helper()
-	return occdef.Wrap(o).Get().Occupancy&occdef.OccupancyOccupied != 0
+	return wrapseam.Wrap[occdef.Server](o).Get().Occupancy&occdef.OccupancyOccupied != 0
 }
 
 func readU16(t *testing.T, o *sensing.Occupancy, id uint32) uint16 {
@@ -83,7 +84,7 @@ func readU16(t *testing.T, o *sensing.Occupancy, id uint32) uint16 {
 }
 
 func setHoldTime(o *sensing.Occupancy, h uint16) error {
-	return occdef.Wrap(o).Set(occdef.Patch{HoldTime: &h})
+	return wrapseam.Wrap[occdef.Server](o).Set(occdef.Patch{HoldTime: &h})
 }
 
 func writeU16(o *sensing.Occupancy, id uint32, v uint16) error {
@@ -397,7 +398,7 @@ func TestOccupancySensorTypeFromFeatures(t *testing.T) {
 		{occdef.FeatureRadar, occdef.OccupancySensorTypeEnumPir, 0},
 	} {
 		o, _ := newOcc(t, sensing.OccupancyConfig{Features: c.f, Clock: newFake()})
-		st := occdef.Wrap(o).Get()
+		st := wrapseam.Wrap[occdef.Server](o).Get()
 		if kind, bitmap := st.OccupancySensorType, st.OccupancySensorTypeBitmap; kind != c.kind || bitmap != c.bitmap {
 			t.Errorf("features 0x%X: type %v bitmap %v, want %v %v", uint32(c.f), kind, bitmap, c.kind, c.bitmap)
 		}
