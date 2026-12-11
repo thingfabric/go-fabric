@@ -48,7 +48,7 @@ const generalCommissioningClusterID datatype.ClusterID = 0x0030
 // armed in, when that window is still open; one armed with no window open,
 // or whose window closed or was replaced since, is not counted. Mirrors
 // matter.js packages/protocol/src/protocol/DeviceCommissioner.ts:160-174 at
-// b25ed960 (beginTimed: the window captured at the context's start, counted
+// db91886c (beginTimed: the window captured at the context's start, counted
 // when the context is destroyed) and :181-184 (#countFailedAttempt returns
 // when `this.#window !== window`). A successful commissioning is excluded by
 // order there (FailsafeContext.ts:152 emits commissioned, which closes the
