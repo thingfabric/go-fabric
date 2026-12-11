@@ -877,17 +877,17 @@ func (s *Server) Host() Host {
 }
 
 // StateSource is the lock's actuator: it reports whether the bolt is
-// jammed and locked, and LockInvoke runs a lock operation the kit's
-// DoorLock server admitted (cluster/lock StateSource). The server
-// reads LockState from it at every read and stores none: IsJammed
-// true is NotFullyLocked, IsLocked's observed false (the lock's state
-// is not known) is a null LockState, else locked is Locked or
-// Unlocked; after LockInvoke the next read asks IsLocked again.
-// Without one the server keeps its own lock state.
+// jammed and locked, and LockDoor, UnlockDoor and UnboltDoor run a
+// lock operation the kit's DoorLock server admitted (cluster/lock
+// StateSource). The server reads LockState from it at every read
+// and stores none: IsJammed true is NotFullyLocked, IsLocked's
+// observed false (the lock's state is not known) is a null
+// LockState, else locked is Locked or Unlocked; after an operation
+// the next read asks IsLocked again. Without one the server keeps
+// its own lock state.
 //
-// cmdID is [CmdLockDoor], [CmdUnlockDoor] or [CmdUnboltDoor];
 // UnlockWithTimeout and an auto-relock arrive as UnlockDoor and
-// LockDoor. LockInvoke is not called for a request without an
+// LockDoor. No operation is called for a request without an
 // accessing fabric or one the authorization refuses, and a source
 // that also implements cluster/lock's LockOperationHandler is called
 // through HandleLockOperation instead. A returned error fails the
@@ -897,11 +897,16 @@ func (s *Server) Host() Host {
 // The implementation owns the southbound urgency of the write it
 // performs: the cluster contract carries no priority, so a host
 // whose command queue ranks by urgency names the value it wants
-// inside LockInvoke.
+// inside the operation.
 type StateSource interface {
 	IsJammed() bool
 	IsLocked() (locked, observed bool)
-	LockInvoke(ctx context.Context, cmdID datatype.CommandID) error
+	// LockDoor performs the LockDoor command.
+	LockDoor(ctx context.Context) error
+	// UnlockDoor performs the UnlockDoor command.
+	UnlockDoor(ctx context.Context) error
+	// UnboltDoor performs the UnboltDoor command.
+	UnboltDoor(ctx context.Context) error
 }
 
 // AuthStore persists the lock's users, credentials and schedules

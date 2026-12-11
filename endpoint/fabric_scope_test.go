@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // scopeServer serves one list attribute and declares the scope it is
@@ -126,9 +127,9 @@ func TestSpecInstanceDeclaresItsDefinitionsScope(t *testing.T) {
 	}}
 	list := spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "E", Kind: spec.KindStruct, Struct: entry}}}
 	def := &spec.Cluster{ID: 0xFFF1FC02, Name: "Vendor", Revision: 1, Attributes: []spec.Attribute{
-		{ID: 0x0000, Name: "Scoped", Type: list, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Access: spec.Access{RW: "R", Read: spec.PrivilegeView, Fabric: "F"}},
-		{ID: 0x0001, Name: "Sensitive", Type: list, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Access: spec.Access{RW: "R", Read: spec.PrivilegeView, Fabric: "S"}},
-		{ID: 0x0002, Name: "Plain", Type: list, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Access: spec.Access{RW: "R", Read: spec.PrivilegeView}},
+		{ID: 0x0000, Name: "Scoped", Type: list, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Access: spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView, Fabric: spec.FabricScoped}},
+		{ID: 0x0001, Name: "Sensitive", Type: list, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Access: spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView, Fabric: spec.FabricSensitive}},
+		{ID: 0x0002, Name: "Plain", Type: list, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Access: spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView}},
 	}}
 	inst, err := specserver.NewElements(def, specserver.Selection{})
 	if err != nil {

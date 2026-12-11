@@ -365,6 +365,44 @@ those.**
 
 The migration list below states the end state of this wave.
 
+## Amendment of 2026-12-11 — a written value is the generated struct
+
+Review wave C, PR C-K (review finding #39; owner decision of 2026-12-10,
+which supersedes the field-map part of owner decision 64): **a hand-written
+server takes a written value in its cluster's generated struct, and the
+dispatcher's check reads it by the generated names; the declared field map
+is gone.**
+
+- **The Written values bullet of the amendment of 2026-11-14 is amended.**
+  The AccessControl Acl and Extension entries and a GroupKeyMap entry are
+  the generated structs (`acldef.AccessControlEntryStruct`,
+  `acldef.AccessControlExtensionStruct`, `gkmdef.GroupKeyMapStruct`): the
+  bridge hands the list its generated decoder returns to the server as it
+  is, and `specserver.MapFields`, `specserver.FieldMap` and
+  `specserver.VerifyFieldMaps` are removed. The check itself is unchanged:
+  the dispatcher holds every written value to the definition before the
+  server runs (`specserver.CheckWrite`), reading its fields by the names
+  the generator writes; a `specserver.DefinitionFormer` still gives the
+  generated form of a value that is not one.
+- **The hand-written second types are removed** — `core.AccessControlEntryStruct`,
+  `core.ACLTargetStruct`, `core.AccessControlExtensionEntry`,
+  `core.GroupKeyMapStruct`, and with them `core.AccessControlAuxiliaryEntryStruct`:
+  AuxiliaryAcl serves `acldef.AccessControlEntryStruct` entries whose
+  AuxiliaryType is set. The AccessControl server reads a written entry as
+  the store keeps it — a null or an empty subject or target list matches
+  every subject or target, a target's null field is absent — as the
+  bridge's conversion read it before, and its read answers an empty list
+  as null, as before. The wire bytes of every read, report and event are
+  unchanged.
+- **Why.** The rule of the amendment of 2026-12-06 — the generated
+  definition is the one source — reaches the write forms: a mapping by
+  name that does not exist can neither go stale nor be forgotten, and the
+  server, the bridge and the check read one type.
+
+Not covered: the name matching of `spec.Convert` (`cluster/spec/convert.go`,
+`convertStruct`), which seven callers outside these forms still use; it is
+counted again after the clustergen waves.
+
 ## Migration list
 
 Every cluster server in the module, whether it is a candidate for its

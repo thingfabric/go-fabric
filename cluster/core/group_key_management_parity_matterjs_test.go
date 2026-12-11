@@ -107,21 +107,21 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 		cases := []struct {
 			name string
 			max  uint16
-			list []core.GroupKeyMapStruct
+			list []gkmdef.GroupKeyMapStruct
 			want im.StatusCode
 		}{
-			{"group id 0 is not operational", 0, []core.GroupKeyMapStruct{{GroupID: 0, GroupKeySetID: 1}}, im.StatusInvalidAction},
-			{"universal group id is not operational", 0, []core.GroupKeyMapStruct{{GroupID: 0xFF00, GroupKeySetID: 1}}, im.StatusInvalidAction},
-			{"duplicate group id", 0, []core.GroupKeyMapStruct{{GroupID: 5, GroupKeySetID: 1}, {GroupID: 5, GroupKeySetID: 2}}, im.StatusConstraintError},
-			{"more groups than maxGroupsPerFabric", 1, []core.GroupKeyMapStruct{{GroupID: 5, GroupKeySetID: 1}, {GroupID: 6, GroupKeySetID: 1}}, im.StatusResourceExhausted},
-			{"application group ids within the cap", 2, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 1}, {GroupID: 0xFEFF, GroupKeySetID: 1}}, im.StatusSuccess},
+			{"group id 0 is not operational", 0, []gkmdef.GroupKeyMapStruct{{GroupId: 0, GroupKeySetId: 1}}, im.StatusInvalidAction},
+			{"universal group id is not operational", 0, []gkmdef.GroupKeyMapStruct{{GroupId: 0xFF00, GroupKeySetId: 1}}, im.StatusInvalidAction},
+			{"duplicate group id", 0, []gkmdef.GroupKeyMapStruct{{GroupId: 5, GroupKeySetId: 1}, {GroupId: 5, GroupKeySetId: 2}}, im.StatusConstraintError},
+			{"more groups than maxGroupsPerFabric", 1, []gkmdef.GroupKeyMapStruct{{GroupId: 5, GroupKeySetId: 1}, {GroupId: 6, GroupKeySetId: 1}}, im.StatusResourceExhausted},
+			{"application group ids within the cap", 2, []gkmdef.GroupKeyMapStruct{{GroupId: 1, GroupKeySetId: 1}, {GroupId: 0xFEFF, GroupKeySetId: 1}}, im.StatusSuccess},
 			// GroupKeyMapStruct.GroupKeySetId carries "1 to 65535"
 			// (group-key-management.element.ts:109); matter.js validates
 			// every entry as the list accepts it (ListManager.ts:379-386),
 			// before the $Changing reactor runs #validateGroupKeyMap, so the
 			// key set's ConstraintError wins over the other entries' rules.
-			{"key set 0 (the IPK) cannot be mapped", 0, []core.GroupKeyMapStruct{{GroupID: 5, GroupKeySetID: 0}}, im.StatusConstraintError},
-			{"key set constraint before the group id rule", 0, []core.GroupKeyMapStruct{{GroupID: 0, GroupKeySetID: 1}, {GroupID: 5, GroupKeySetID: 0}}, im.StatusConstraintError},
+			{"key set 0 (the IPK) cannot be mapped", 0, []gkmdef.GroupKeyMapStruct{{GroupId: 5, GroupKeySetId: 0}}, im.StatusConstraintError},
+			{"key set constraint before the group id rule", 0, []gkmdef.GroupKeyMapStruct{{GroupId: 0, GroupKeySetId: 1}, {GroupId: 5, GroupKeySetId: 0}}, im.StatusConstraintError},
 		}
 		for _, tc := range cases {
 			fs := newFakeStore()
@@ -189,10 +189,10 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs})
 		keySet(t, gkm, 1)
 		noFabric := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE})
-		for _, list := range [][]core.GroupKeyMapStruct{
+		for _, list := range [][]gkmdef.GroupKeyMapStruct{
 			{},
-			{{GroupID: 5, GroupKeySetID: 1}},
-			{{GroupID: 5, GroupKeySetID: 1, FabricIndex: 1}},
+			{{GroupId: 5, GroupKeySetId: 1}},
+			{{GroupId: 5, GroupKeySetId: 1, FabricIndex: 1}},
 		} {
 			if got := gkmStatus(t, func() error { _, err := gkm.MatterWrite(noFabric, 0x0000, list); return err }()); got != im.StatusUnsupportedAccess {
 				t.Errorf("GroupKeyMap write %+v without accessing fabric: status %v, want UnsupportedAccess", list, got)
@@ -208,7 +208,7 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 		fs := newFakeStore()
 		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs})
 		if got := gkmStatus(t, func() error {
-			_, err := gkm.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, []core.GroupKeyMapStruct{})
+			_, err := gkm.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, []gkmdef.GroupKeyMapStruct{})
 			return err
 		}()); got != im.StatusUnsupportedAccess {
 			t.Errorf("local GroupKeyMap write without a fabric: status %v, want UnsupportedAccess", got)

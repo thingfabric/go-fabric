@@ -524,7 +524,7 @@ type Host interface {
 	SetAnchorVendorID(ctx context.Context, vendorID datatype.VendorID) error
 	SetAnchorFabricIndex(ctx context.Context, fabricIndex datatype.FabricIndex) error
 	SetFriendlyName(ctx context.Context, name string) error
-	SetStatus(ctx context.Context, state DatastoreStateEnum, updateTimestamp uint32, failureCode uint8) error
+	SetStatus(ctx context.Context, state DatastoreStateEnum, updateTimestamp uint32, failureCode Status) error
 	// AnchorFabricIndex is the Joint Fabric's index on this node.
 	AnchorFabricIndex() datatype.FabricIndex
 	// AddPendingNode, UpdateNode, RemoveNode and RefreshNode keep the

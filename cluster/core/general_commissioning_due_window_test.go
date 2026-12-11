@@ -99,13 +99,13 @@ func TestGencomm_ArmOverADueWindowFromASurvivingSessionArms(t *testing.T) {
 		t.Fatal("CommissioningComplete failed")
 	}
 	defer func() { _ = r.gc.Ctl().ArmFailSafeFor(ctx, 0, 0) }()
-	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ArmFailSafe over PASE: %+v, %v", resp, err)
 	}
 
 	clk.StepWall(61 * time.Second)
 	resp, err := r.gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
-	if err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+	if err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ArmFailSafe over CASE of the committed fabric: %+v, %v; want OK", resp, err)
 	}
 	if fabric, armed := r.gc.FailSafeFabric(); !armed || fabric != idx {
@@ -130,8 +130,8 @@ func TestGencomm_CommissioningCompleteOnADueWindowCommitsNothing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CommissioningComplete: %v", err)
 	}
-	if code := resp.(core.CommissioningCompleteResponse).ErrorCode; code != core.CommissioningErrorNoFailSafe {
-		t.Fatalf("CommissioningComplete on a due window: ErrorCode %d, want NoFailSafe (%d)", code, core.CommissioningErrorNoFailSafe)
+	if code := resp.(core.CommissioningCompleteResponse).ErrorCode; code != gencommdef.CommissioningErrorNoFailSafe {
+		t.Fatalf("CommissioningComplete on a due window: ErrorCode %d, want NoFailSafe (%d)", code, gencommdef.CommissioningErrorNoFailSafe)
 	}
 	if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 0 {
 		t.Fatalf("%d fabric(s) after a CommissioningComplete on a due window, want the AddNOC rolled back", len(fabrics))
@@ -162,7 +162,7 @@ func TestGencomm_PASEAutoArmReArmsThePASEFailSafe(t *testing.T) {
 			t.Parallel()
 			clk := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
 			gc := newGencomm(t, core.GeneralCommissioningConfig{Clock: clk})
-			if resp, err := gc.MatterInvoke(c.ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 900, Breadcrumb: 7}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+			if resp, err := gc.MatterInvoke(c.ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 900, Breadcrumb: 7}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 				t.Fatalf("ArmFailSafe: %+v, %v", resp, err)
 			}
 			defer func() { _ = gc.Ctl().ArmFailSafeFor(context.Background(), 0, 0) }()

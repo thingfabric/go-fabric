@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -441,18 +442,62 @@ func bindingKey(ep *endpoint.Endpoint) string {
 }
 
 // storedBinding is one Binding entry as the store keeps it; an absent
-// field is its zero (core.TargetStruct's sentinels).
+// field is its zero.
 type storedBinding struct {
 	Node        datatype.NodeID         `json:"node,omitempty"`
 	Group       datatype.GroupID        `json:"group,omitempty"`
 	Endpoint    datatype.EndpointNumber `json:"endpoint,omitempty"`
 	Cluster     datatype.ClusterID      `json:"cluster,omitempty"`
 	FabricIndex datatype.FabricIndex    `json:"fabricIndex"`
-	// EndpointPresent / ClusterPresent keep a target naming endpoint 0
-	// or cluster 0 (core.TargetStruct's presence flags); absent in a list
+	// NodePresent / EndpointPresent / ClusterPresent keep a target naming
+	// node 0, endpoint 0, or cluster 0 or 0xFFFFFFFF; absent in a list
 	// stored before they existed, which then reads as before.
+	NodePresent     bool `json:"nodePresent,omitempty"`
 	EndpointPresent bool `json:"endpointPresent,omitempty"`
 	ClusterPresent  bool `json:"clusterPresent,omitempty"`
+}
+
+// storedClusterAbsent is the Cluster an earlier store wrote for an absent
+// cluster; a stored entry carrying it without ClusterPresent reads as
+// naming none.
+const storedClusterAbsent datatype.ClusterID = 0xFFFFFFFF
+
+// target is the stored entry in the generated form: a field whose presence
+// flag is set is present; without the flag a zero Node, Group, Endpoint or
+// Cluster, and a Cluster of storedClusterAbsent, is absent.
+func (e storedBinding) target() bindingdef.TargetStruct {
+	t := bindingdef.TargetStruct{FabricIndex: e.FabricIndex}
+	if e.Node != 0 || e.NodePresent {
+		t.Node = &e.Node
+	}
+	if e.Group != 0 {
+		t.Group = &e.Group
+	}
+	if e.Endpoint != 0 || e.EndpointPresent {
+		t.Endpoint = &e.Endpoint
+	}
+	if e.ClusterPresent || (e.Cluster != 0 && e.Cluster != storedClusterAbsent) {
+		t.Cluster = &e.Cluster
+	}
+	return t
+}
+
+// storeBinding is the entry as the store keeps it ([storedBinding]).
+func storeBinding(t bindingdef.TargetStruct) storedBinding {
+	e := storedBinding{FabricIndex: t.FabricIndex}
+	if t.Node != nil {
+		e.Node, e.NodePresent = *t.Node, *t.Node == 0
+	}
+	if t.Group != nil {
+		e.Group = *t.Group
+	}
+	if t.Endpoint != nil {
+		e.Endpoint, e.EndpointPresent = *t.Endpoint, *t.Endpoint == 0
+	}
+	if t.Cluster != nil {
+		e.Cluster, e.ClusterPresent = *t.Cluster, *t.Cluster == 0 || *t.Cluster == storedClusterAbsent
+	}
+	return e
 }
 
 // bindingConfig keeps the Binding list of the endpoint under key in the
@@ -472,7 +517,7 @@ func (p persisted) bindingConfig(ctx context.Context, key string) mattercore.Bin
 	}
 	return mattercore.BindingConfig{
 		Fabrics: fabrics,
-		Load: func() ([]mattercore.TargetStruct, error) {
+		Load: func() ([]bindingdef.TargetStruct, error) {
 			v, ok, err := p.st.GetSetting(ctx, store.Setting(key))
 			if err != nil || !ok {
 				return nil, err
@@ -484,16 +529,16 @@ func (p persisted) bindingConfig(ctx context.Context, key string) mattercore.Bin
 				p.logger.Warn("binding.restore", slog.String("key", key), slog.Any("err", err))
 				return nil, nil
 			}
-			out := make([]mattercore.TargetStruct, 0, len(stored))
+			out := make([]bindingdef.TargetStruct, 0, len(stored))
 			for _, e := range stored {
-				out = append(out, mattercore.TargetStruct{Node: e.Node, Group: e.Group, Endpoint: e.Endpoint, Cluster: e.Cluster, FabricIndex: e.FabricIndex, EndpointPresent: e.EndpointPresent, ClusterPresent: e.ClusterPresent})
+				out = append(out, e.target())
 			}
 			return out, nil
 		},
-		Save: func(list []mattercore.TargetStruct) error {
+		Save: func(list []bindingdef.TargetStruct) error {
 			stored := make([]storedBinding, 0, len(list))
 			for _, e := range list {
-				stored = append(stored, storedBinding{Node: e.Node, Group: e.Group, Endpoint: e.Endpoint, Cluster: e.Cluster, FabricIndex: e.FabricIndex, EndpointPresent: e.HasEndpoint() && e.Endpoint == 0, ClusterPresent: e.HasCluster() && e.Cluster == 0})
+				stored = append(stored, storeBinding(e))
 			}
 			b, err := json.Marshal(stored)
 			if err == nil {

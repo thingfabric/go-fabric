@@ -107,7 +107,7 @@ func (r *recorder) IceCandidates(context.Context, wrdef.WebRTCSessionStruct, []w
 	r.ice++
 }
 
-func (r *recorder) End(_ context.Context, s wrdef.WebRTCSessionStruct, _ uint8) {
+func (r *recorder) End(_ context.Context, s wrdef.WebRTCSessionStruct, _ wrdef.WebRTCEndReasonEnum) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.ends = append(r.ends, s)

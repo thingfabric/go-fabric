@@ -3488,7 +3488,7 @@ state only (`ColorControlServer.ts:1454-1540`), and a command whose
 movement the writer refuses rolls the switch back as matter.js's
 transaction rolls back a command that throws.
 
-### BD-Matter-DoorLock-HostFailureStatus — a failed `LockInvoke` answers the error's own IM status; matter.js answers FAILURE
+### BD-Matter-DoorLock-HostFailureStatus — a failed `StateSource` operation (`LockDoor`, `UnlockDoor`, `UnboltDoor`) answers the error's own IM status; matter.js answers FAILURE
 
 matter.js's `#actuate` calls the `handleLockOperation` hook and, when it
 throws, emits LockOperationError with the reason `hardwareFailureReason`
@@ -5225,15 +5225,12 @@ transaction.
 ### BD-Matter-Thermostat-AtomicWritesPerServer — each Thermostat server holds its own atomic writes
 
 matter.js keeps one `AtomicWriteHandler` per node environment
-(`AtomicWriteHandler.ts:70-89`, `Environmental.create`), its states keyed
+(`AtomicWriteHandler.ts:70-89` at 862ad75f, `Environmental.create`), its states keyed
 by peer, endpoint and cluster (`:393-420`), and closes them when the
 peer's fabric is deleted (`FabricManager.events.deleting`, `:75`,
 `:378-388`). The Go port is per server: `cluster/thermo/atomic.go`
 (`atomicWrites`) holds the states of its own endpoint and cluster, and
-the bridge tells every cluster server of a device endpoint about a
-removed fabric through the unexported `fabricRemovalObserver`
-(`MatterFabricRemoved`), as it tells the endpoints to forget their
-scenes. The Thermostat is the one user of atomic writes in both stacks,
+the node — or the bridge, for a host that runs it without the node — tells every cluster server that implements `contract.FabricScopedState` about a removed fabric (`MatterDropFabric`, the one removal entry since review finding #93). The Thermostat is the one user of atomic writes in both stacks,
 so the keying is the same; a handler per node would need a registry in
 `contract/`, which names host types only. The timeout is a timer and a
 deadline (`atomicWriteState.live`): a request right after the timeout
@@ -5284,7 +5281,7 @@ matter.js's DoorLockServer owns `lockState` and moves the hardware through
 server keeps that mode for a server without `StateSource`
 (`lock.Config.Hardware`, `lock.LockOperationHandler`); with a
 `StateSource` it answers LockState from the host and moves the lock
-through `LockInvoke`, reporting the attribute after the host moved — the
+through `LockDoor` / `UnlockDoor` / `UnboltDoor`, reporting the attribute after the host moved — the
 rich-model rule of `contract/`: the host's device model is the truth of
 the lock's position.
 

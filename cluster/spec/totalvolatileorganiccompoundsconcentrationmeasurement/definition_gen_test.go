@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureNumericMeasurement, FeatureLevelIndication, FeatureMediumLevel, FeatureCriticalLevel, FeaturePeakMeasurement, FeatureAverageMeasurement)
+	for _, f := range []spec.FeatureBit{FeatureNumericMeasurement, FeatureLevelIndication, FeatureMediumLevel, FeatureCriticalLevel, FeaturePeakMeasurement, FeatureAverageMeasurement} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[LevelValueEnum](t, LevelValueEnumDef, LevelValueUnknown, LevelValueLow, LevelValueMedium, LevelValueHigh, LevelValueCritical)
 	spectest.CheckEnum[MeasurementMediumEnum](t, MeasurementMediumEnumDef, MeasurementMediumAir, MeasurementMediumWater, MeasurementMediumSoil)
 	spectest.CheckEnum[MeasurementUnitEnum](t, MeasurementUnitEnumDef, MeasurementUnitPpm, MeasurementUnitPpb, MeasurementUnitPpt, MeasurementUnitMgm3, MeasurementUnitUgm3, MeasurementUnitNgm3, MeasurementUnitPm3, MeasurementUnitBqm3)

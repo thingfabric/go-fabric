@@ -19,7 +19,19 @@ import (
 // opPort is an OperationalState host port: every command succeeds.
 type opPort struct{}
 
-func (opPort) HandleOperationalCommand(context.Context, datatype.CommandID) (opdef.ErrorStateStruct, error) {
+func (opPort) Pause(context.Context) (opdef.ErrorStateStruct, error) {
+	return opdef.ErrorStateStruct{}, nil
+}
+
+func (opPort) Stop(context.Context) (opdef.ErrorStateStruct, error) {
+	return opdef.ErrorStateStruct{}, nil
+}
+
+func (opPort) Start(context.Context) (opdef.ErrorStateStruct, error) {
+	return opdef.ErrorStateStruct{}, nil
+}
+
+func (opPort) Resume(context.Context) (opdef.ErrorStateStruct, error) {
 	return opdef.ErrorStateStruct{}, nil
 }
 

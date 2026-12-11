@@ -253,6 +253,10 @@ func TestGeneratorStatesTheEnumsAndRefusesAnUnknownValue(t *testing.T) {
 		"device classification":  {strings.Replace(base, `"classification":"simple"`, `"classification":"novel"`, 1), "novel"},
 		"cluster classification": {strings.Replace(base, `"classification":"application"`, `"classification":"novel"`, 1), "novel"},
 		"condition name":         {strings.Replace(base, `"conditions":[]`, `"conditions":["Not an identifier"]`, 1), "identifier"},
+		// A condition whose constant would take an identifier the package
+		// declares (wave C, N3): ConditionScopeOf beside func ScopeOf
+		// would not compile, so the generator names the clash.
+		"condition constant": {strings.Replace(base, `"conditions":[]`, `"conditions":["ScopeOf"]`, 1), "already declares"},
 		"conformance node": {strings.Replace(base, `"requirements":[]}}]`,
 			`"requirements":[{"element":"serverCluster","name":"A","id":6,"conformance":{"text":"?","ast":{"type":"novel"}}}]}}]`, 1), "novel"},
 	} {

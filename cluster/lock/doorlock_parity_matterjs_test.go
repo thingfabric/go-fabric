@@ -279,3 +279,16 @@ func TestParityMatterJS_DoorLock_OperatingModeWritable(t *testing.T) {
 		t.Error("a non-numeric OperatingMode was accepted")
 	}
 }
+
+// The StateSource operations, recorded as the command each one is.
+func (s *stubSource) LockDoor(ctx context.Context) error {
+	return s.LockInvoke(ctx, lockdef.CmdLockDoor)
+}
+
+func (s *stubSource) UnlockDoor(ctx context.Context) error {
+	return s.LockInvoke(ctx, lockdef.CmdUnlockDoor)
+}
+
+func (s *stubSource) UnboltDoor(ctx context.Context) error {
+	return s.LockInvoke(ctx, lockdef.CmdUnboltDoor)
+}

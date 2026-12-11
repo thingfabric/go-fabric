@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/internal/failsafetest"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -65,7 +67,7 @@ func TestFabriclessPASESessionReadsNoFabricSensitiveData(t *testing.T) {
 		// The existing controller writes its Extension over its CASE session;
 		// that write is also what the old fall-back read answered with.
 		if _, err := acl.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: h.fabric, FabricFiltered: true}), 0x0001,
-			[]mattercore.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}}}); err != nil {
+			[]acldef.AccessControlExtensionStruct{{Data: []byte{0x17, 0x18}}}); err != nil {
 			t.Fatal(err)
 		}
 

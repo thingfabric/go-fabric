@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	eem "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
@@ -108,17 +109,17 @@ type conformanceProbeStruct struct {
 }
 
 func conformanceProbeDefinition() *spec.Cluster {
-	rw := spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate}
+	rw := spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate}
 	u8 := spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}
 	return &spec.Cluster{
 		ID: 0xFFF1FC01, Name: "Probe", Revision: 1,
-		Features: []spec.Feature{{Name: "LT", Title: "Lift", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}}},
+		Features: []spec.Feature{{Name: "LT", Title: "Lift", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}}},
 		Attributes: []spec.Attribute{
-			{ID: 0, Name: "A", Type: u8, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Access: rw},
+			{ID: 0, Name: "A", Type: u8, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Access: rw},
 			{ID: 2, Name: "C", Type: spec.Type{Name: "ProbeStruct", Kind: spec.KindStruct, Struct: &spec.Struct{Name: "ProbeStruct", Fields: []spec.Field{
-				{ID: 0, Name: "A", Type: u8, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "B", Type: u8, Conformance: spec.Conformance{Text: "LT", Op: spec.ConfName, Name: "LT"}},
-			}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Access: rw},
+				{ID: 0, Name: "A", Type: u8, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "B", Type: u8, Conformance: spec.Conformance{Text: "LT", Op: schema.ConfName, Name: "LT"}},
+			}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Access: rw},
 		},
 	}
 }

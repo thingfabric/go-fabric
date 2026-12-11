@@ -8,6 +8,9 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -49,16 +52,16 @@ func wantStoreFailure(t *testing.T, what string, err error) {
 func TestACLStoreHostStatusIsFailure(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, FabricFiltered: true})
-	ext := func(t *testing.T) []core.AccessControlExtensionEntry {
+	ext := func(t *testing.T) []acldef.AccessControlExtensionStruct {
 		t.Helper()
-		return []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t), FabricIndex: 2}}
+		return []acldef.AccessControlExtensionStruct{{Data: encodeExtensionTLV(t), FabricIndex: 2}}
 	}
 
 	t.Run("fabric list on a write", func(t *testing.T) {
 		t.Parallel()
 		st, ac := heldExtensionStore(t)
 		st.listErr = errHostBusy
-		_, err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{})
+		_, err := ac.MatterWrite(ctx, 0x0001, []acldef.AccessControlExtensionStruct{})
 		wantStoreFailure(t, "Extension write over a failing fabric list", err)
 	})
 	t.Run("ACL write", func(t *testing.T) {
@@ -69,15 +72,15 @@ func TestACLStoreHostStatusIsFailure(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		entry := core.AccessControlEntryStruct{Privilege: 5, AuthMode: 2, Subjects: []uint64{0x1122}, FabricIndex: 2}
-		_, err = ac.MatterWrite(ctx, 0x0000, []core.AccessControlEntryStruct{entry})
+		entry := acldef.AccessControlEntryStruct{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{0x1122}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 2}
+		_, err = ac.MatterWrite(ctx, 0x0000, []acldef.AccessControlEntryStruct{entry})
 		wantStoreFailure(t, "ACL write", err)
 	})
 	t.Run("Extension persist", func(t *testing.T) {
 		t.Parallel()
 		st, ac := heldExtensionStore(t)
 		st.setErr = errHostBusy
-		_, err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{})
+		_, err := ac.MatterWrite(ctx, 0x0001, []acldef.AccessControlExtensionStruct{})
 		wantStoreFailure(t, "Extension write", err)
 	})
 	t.Run("owed clear before an Extension write", func(t *testing.T) {

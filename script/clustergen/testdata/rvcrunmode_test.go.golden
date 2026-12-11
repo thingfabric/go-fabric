@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureOnOff, FeatureDirectModeChange)
+	for _, f := range []spec.FeatureBit{FeatureOnOff, FeatureDirectModeChange} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[ModeChangeStatus](t, ModeChangeStatusDef, ModeChangeStatusSuccess, ModeChangeStatusUnsupportedMode, ModeChangeStatusGenericFailure, ModeChangeStatusInvalidInMode, ModeChangeStatusStuck, ModeChangeStatusDustBinMissing, ModeChangeStatusDustBinFull, ModeChangeStatusWaterTankEmpty, ModeChangeStatusWaterTankMissing, ModeChangeStatusWaterTankLidOpen, ModeChangeStatusMopCleaningPadMissing, ModeChangeStatusBatteryLow)
 	spectest.CheckEnum[ModeTag](t, ModeTagDef, ModeTagAuto, ModeTagQuick, ModeTagQuiet, ModeTagLowNoise, ModeTagLowEnergy, ModeTagVacation, ModeTagMin, ModeTagMax, ModeTagNight, ModeTagDay, ModeTagIdle, ModeTagCleaning, ModeTagMapping)
 }

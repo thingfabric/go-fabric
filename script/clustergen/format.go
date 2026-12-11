@@ -9,33 +9,47 @@ import (
 	"go/format"
 	"go/parser"
 	"go/token"
+	"path"
 
 	"golang.org/x/tools/go/ast/astutil"
 )
 
-// datatypeImport is the package of the Matter identifier types the
-// generated code names (ClusterID, AttributeID, ..., wave v0.36.0).
-const datatypeImport = "thingfabric.dev/go-fabric/datatype"
+// autoImports are the packages the generated code names whose need
+// follows from the cluster's ids, field types and conformance, which no
+// template knows up front: the Matter identifier types (ClusterID,
+// AttributeID, ..., wave v0.36.0) and the conformance node types (N1).
+var autoImports = map[string]string{
+	"datatype": "thingfabric.dev/go-fabric/datatype",
+	"schema":   "thingfabric.dev/go-fabric/schema",
+}
 
-// formatGo gofmts generated source and, when the source names the datatype
-// package, adds its import: whether a file needs it follows from the
-// cluster's ids and field types, which no template knows up front.
-func formatGo(src []byte) ([]byte, error) {
+// formatGo gofmts generated source and adds the import of each
+// [autoImports] package, and of each extra path, the source names.
+func formatGo(src []byte, extra ...string) ([]byte, error) {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "", src, parser.ParseComments)
 	if err != nil {
 		return format.Source(src)
 	}
-	uses := false
+	uses := map[string]bool{}
 	ast.Inspect(f, func(n ast.Node) bool {
 		if sel, ok := n.(*ast.SelectorExpr); ok {
-			if id, ok := sel.X.(*ast.Ident); ok && id.Name == "datatype" && id.Obj == nil {
-				uses = true
+			if id, ok := sel.X.(*ast.Ident); ok && id.Obj == nil {
+				uses[id.Name] = true
 			}
 		}
-		return !uses
+		return true
 	})
-	if !uses || !astutil.AddImport(fset, f, datatypeImport) {
+	paths := make([]string, 0, 2+len(extra))
+	paths = append(paths, autoImports["datatype"], autoImports["schema"])
+	paths = append(paths, extra...)
+	added := false
+	for _, p := range paths {
+		if uses[path.Base(p)] && astutil.AddImport(fset, f, p) {
+			added = true
+		}
+	}
+	if !added {
 		return format.Source(src)
 	}
 	var buf bytes.Buffer

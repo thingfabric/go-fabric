@@ -16,6 +16,7 @@ package meteridentification
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -43,6 +44,12 @@ const (
 	FeaturePowerThreshold Feature = 1 << 0 // PWRTHLD, O
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the MeterIdentification cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // MeterTypeEnum is the MeterTypeEnum enum8.
 type MeterTypeEnum uint8
 
@@ -55,9 +62,9 @@ const (
 
 // MeterTypeEnumDef describes MeterTypeEnum.
 var MeterTypeEnumDef = &spec.Enum{Name: "MeterTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Utility", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Private", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Generic", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Utility", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Private", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Generic", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // PowerThresholdStruct is the PowerThresholdStruct struct.
@@ -109,9 +116,9 @@ func (v PowerThresholdStruct) Clone() PowerThresholdStruct {
 
 // PowerThresholdStructDef describes PowerThresholdStruct.
 var PowerThresholdStructDef = &spec.Struct{Name: "PowerThresholdStruct", Fields: []spec.Field{
-	{ID: 0, Name: "PowerThreshold", Type: spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "O.b", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-	{ID: 1, Name: "ApparentPowerThreshold", Type: spec.Type{Name: "power-mVA", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "O.b", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-	{ID: 2, Name: "PowerThresholdSource", Type: spec.Type{Name: "PowerThresholdSourceEnum", Kind: spec.KindEnum, Bits: 8, Enum: PowerThresholdSourceEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+	{ID: 0, Name: "PowerThreshold", Type: spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "O.b", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+	{ID: 1, Name: "ApparentPowerThreshold", Type: spec.Type{Name: "power-mVA", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "O.b", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+	{ID: 2, Name: "PowerThresholdSource", Type: spec.Type{Name: "PowerThresholdSourceEnum", Kind: spec.KindEnum, Bits: 8, Enum: PowerThresholdSourceEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 }}
 
 // PowerThresholdSourceEnum is the PowerThresholdSourceEnum enum8.
@@ -126,9 +133,9 @@ const (
 
 // PowerThresholdSourceEnumDef describes PowerThresholdSourceEnum.
 var PowerThresholdSourceEnumDef = &spec.Enum{Name: "PowerThresholdSourceEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Contract", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Regulator", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Equipment", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Contract", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Regulator", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Equipment", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 func decodeAttrPowerThreshold(n spec.Node) (any, error) {
@@ -142,45 +149,45 @@ func decodeAttrPowerThreshold(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "PWRTHLD", Title: "PowerThreshold", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+		{Name: "PWRTHLD", Title: "PowerThreshold", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrMeterType, Name: "MeterType",
 			Type:        spec.Type{Name: "MeterTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: MeterTypeEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 		},
 		{
 			ID: AttrPointOfDelivery, Name: "PointOfDelivery",
 			Type:        spec.Type{Name: "string", Kind: spec.KindString},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}},
 		},
 		{
 			ID: AttrMeterSerialNumber, Name: "MeterSerialNumber",
 			Type:        spec.Type{Name: "string", Kind: spec.KindString},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}},
 		},
 		{
 			ID: AttrProtocolVersion, Name: "ProtocolVersion",
 			Type:        spec.Type{Name: "string", Kind: spec.KindString},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}},
 		},
 		{
 			ID: AttrPowerThreshold, Name: "PowerThreshold",
 			Type:        spec.Type{Name: "PowerThresholdStruct", Kind: spec.KindStruct, Struct: PowerThresholdStructDef},
-			Conformance: spec.Conformance{Text: "PWRTHLD", Op: spec.ConfName, Name: "PWRTHLD"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "PWRTHLD", Op: schema.ConfName, Name: "PWRTHLD"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Decode:      decodeAttrPowerThreshold,
 		},

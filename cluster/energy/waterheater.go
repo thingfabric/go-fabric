@@ -263,7 +263,7 @@ func (s *WaterHeaterManagementServer) boost(ctx context.Context, fields any) (an
 // (WaterHeaterManagementCluster.cpp:153-189).
 func (s *WaterHeaterManagementServer) checkBoost(info whm.WaterHeaterBoostInfoStruct) error {
 	invalid := func(msg string) error { return spec.Errorf(im.StatusInvalidCommand, "%s", "energy: Boost: "+msg) }
-	if !s.HasFeature("TP") {
+	if !s.HasFeature(whm.FeatureTankPercent) {
 		if info.TargetPercentage != nil || info.TargetReheat != nil {
 			return invalid("TargetPercentage or TargetReheat without the TankPercent feature") // :185-189
 		}

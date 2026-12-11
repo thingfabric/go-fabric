@@ -16,6 +16,7 @@ package onoff
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -55,6 +56,12 @@ const (
 	FeatureOffOnly           Feature = 1 << 2 // OFFONLY, [!(LT | DF)]
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the OnOff cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // DelayedAllOffEffectVariantEnum is the DelayedAllOffEffectVariantEnum enum8.
 type DelayedAllOffEffectVariantEnum uint8
 
@@ -67,9 +74,9 @@ const (
 
 // DelayedAllOffEffectVariantEnumDef describes DelayedAllOffEffectVariantEnum.
 var DelayedAllOffEffectVariantEnumDef = &spec.Enum{Name: "DelayedAllOffEffectVariantEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "DelayedOffFastFade", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "NoFade", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "DelayedOffSlowFade", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "DelayedOffFastFade", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "NoFade", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "DelayedOffSlowFade", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // DyingLightEffectVariantEnum is the DyingLightEffectVariantEnum enum8.
@@ -82,7 +89,7 @@ const (
 
 // DyingLightEffectVariantEnumDef describes DyingLightEffectVariantEnum.
 var DyingLightEffectVariantEnumDef = &spec.Enum{Name: "DyingLightEffectVariantEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "DyingLightFadeOff", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "DyingLightFadeOff", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // EffectIdentifierEnum is the EffectIdentifierEnum enum8.
@@ -96,8 +103,8 @@ const (
 
 // EffectIdentifierEnumDef describes EffectIdentifierEnum.
 var EffectIdentifierEnumDef = &spec.Enum{Name: "EffectIdentifierEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "DelayedAllOff", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "DyingLight", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "DelayedAllOff", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "DyingLight", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // OnOffControlBitmap is the OnOffControlBitmap map8.
@@ -110,7 +117,7 @@ const (
 
 // OnOffControlBitmapDef describes OnOffControlBitmap.
 var OnOffControlBitmapDef = &spec.Bitmap{Name: "OnOffControlBitmap", Bits: 8, Members: []spec.BitmapMember{
-	{Name: "AcceptOnlyWhenOn", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Name: "AcceptOnlyWhenOn", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // StartUpOnOffEnum is the StartUpOnOffEnum enum8.
@@ -125,9 +132,9 @@ const (
 
 // StartUpOnOffEnumDef describes StartUpOnOffEnum.
 var StartUpOnOffEnumDef = &spec.Enum{Name: "StartUpOnOffEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Off", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "On", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Toggle", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Off", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "On", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Toggle", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // OffRequest is the Off command payload.
@@ -249,41 +256,41 @@ func decodeOnWithTimedOffRequest(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "LT", Title: "Lighting", Bit: 0, Conformance: spec.Conformance{Text: "[!OFFONLY]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "OFFONLY"}}}}}},
-		{Name: "DF", Title: "DeadFrontBehavior", Bit: 1, Conformance: spec.Conformance{Text: "[!OFFONLY]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "OFFONLY"}}}}}},
-		{Name: "OFFONLY", Title: "OffOnly", Bit: 2, Conformance: spec.Conformance{Text: "[!(LT | DF)]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LT"}, {Op: spec.ConfName, Name: "DF"}}}}}}}},
+		{Name: "LT", Title: "Lighting", Bit: 0, Conformance: spec.Conformance{Text: "[!OFFONLY]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OFFONLY"}}}}}},
+		{Name: "DF", Title: "DeadFrontBehavior", Bit: 1, Conformance: spec.Conformance{Text: "[!OFFONLY]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OFFONLY"}}}}}},
+		{Name: "OFFONLY", Title: "OffOnly", Bit: 2, Conformance: spec.Conformance{Text: "[!(LT | DF)]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LT"}, {Op: schema.ConfName, Name: "DF"}}}}}}}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrOnOff, Name: "OnOff",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true, Scene: true},
 		},
 		{
 			ID: AttrGlobalSceneControl, Name: "GlobalSceneControl",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "LT", Op: spec.ConfName, Name: "LT"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "LT", Op: schema.ConfName, Name: "LT"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrOnTime, Name: "OnTime",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "LT", Op: spec.ConfName, Name: "LT"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "LT", Op: schema.ConfName, Name: "LT"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 		},
 		{
 			ID: AttrOffWaitTime, Name: "OffWaitTime",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "LT", Op: spec.ConfName, Name: "LT"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "LT", Op: schema.ConfName, Name: "LT"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 		},
 		{
 			ID: AttrStartUpOnOff, Name: "StartUpOnOff",
 			Type:        spec.Type{Name: "StartUpOnOffEnum", Kind: spec.KindEnum, Bits: 8, Enum: StartUpOnOffEnumDef},
-			Conformance: spec.Conformance{Text: "LT", Op: spec.ConfName, Name: "LT"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "LT", Op: schema.ConfName, Name: "LT"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{Nullable: true, NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 		},
@@ -292,51 +299,51 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdOff, Name: "Off", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodeOffRequest,
 		},
 		{
 			ID: CmdOn, Name: "On", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "!OFFONLY", Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "OFFONLY"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "!OFFONLY", Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OFFONLY"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodeOnRequest,
 		},
 		{
 			ID: CmdToggle, Name: "Toggle", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "!OFFONLY", Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "OFFONLY"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "!OFFONLY", Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OFFONLY"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodeToggleRequest,
 		},
 		{
 			ID: CmdOffWithEffect, Name: "OffWithEffect", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "LT", Op: spec.ConfName, Name: "LT"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "LT", Op: schema.ConfName, Name: "LT"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "EffectIdentifier", Type: spec.Type{Name: "EffectIdentifierEnum", Kind: spec.KindEnum, Bits: 8, Enum: EffectIdentifierEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 1, Name: "EffectVariant", Type: spec.Type{Name: "enum8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "EffectIdentifier", Type: spec.Type{Name: "EffectIdentifierEnum", Kind: spec.KindEnum, Bits: 8, Enum: EffectIdentifierEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 1, Name: "EffectVariant", Type: spec.Type{Name: "enum8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeOffWithEffectRequest,
 		},
 		{
 			ID: CmdOnWithRecallGlobalScene, Name: "OnWithRecallGlobalScene", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "LT", Op: spec.ConfName, Name: "LT"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "LT", Op: schema.ConfName, Name: "LT"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodeOnWithRecallGlobalSceneRequest,
 		},
 		{
 			ID: CmdOnWithTimedOff, Name: "OnWithTimedOff", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "LT", Op: spec.ConfName, Name: "LT"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "LT", Op: schema.ConfName, Name: "LT"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "OnOffControl", Type: spec.Type{Name: "OnOffControlBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OnOffControlBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 1", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 1}}},
-				{ID: 1, Name: "OnTime", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 65534", Max: &spec.Bound{Int: 65534}}},
-				{ID: 2, Name: "OffWaitTime", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 65534", Max: &spec.Bound{Int: 65534}}},
+				{ID: 0, Name: "OnOffControl", Type: spec.Type{Name: "OnOffControlBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OnOffControlBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 1", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 1}}},
+				{ID: 1, Name: "OnTime", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 65534", Max: &spec.Bound{Int: 65534}}},
+				{ID: 2, Name: "OffWaitTime", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 65534", Max: &spec.Bound{Int: 65534}}},
 			},
 			Decode: decodeOnWithTimedOffRequest,
 		},

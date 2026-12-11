@@ -16,6 +16,7 @@ package contentlauncher
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -51,6 +52,12 @@ const (
 	FeatureAudioTracks   Feature = 1 << 4 // AT, O
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the ContentLauncher cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // AdditionalInfoStruct is the AdditionalInfoStruct struct.
 type AdditionalInfoStruct struct {
 	Name  string // 0: string, M, max 256
@@ -75,8 +82,8 @@ func (v *AdditionalInfoStruct) DecodeTLV(n spec.Node) error {
 
 // AdditionalInfoStructDef describes AdditionalInfoStruct.
 var AdditionalInfoStructDef = &spec.Struct{Name: "AdditionalInfoStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
-	{ID: 1, Name: "Value", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8192", Max: &spec.Bound{Int: 8192}}},
+	{ID: 0, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
+	{ID: 1, Name: "Value", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8192", Max: &spec.Bound{Int: 8192}}},
 }}
 
 // BrandingInformationStruct is the BrandingInformationStruct struct.
@@ -158,12 +165,12 @@ func (v BrandingInformationStruct) Clone() BrandingInformationStruct {
 
 // BrandingInformationStructDef describes BrandingInformationStruct.
 var BrandingInformationStructDef = &spec.Struct{Name: "BrandingInformationStruct", Fields: []spec.Field{
-	{ID: 0, Name: "ProviderName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
-	{ID: 1, Name: "Background", Type: spec.Type{Name: "StyleInformationStruct", Kind: spec.KindStruct, Struct: StyleInformationStructDef}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{ID: 2, Name: "Logo", Type: spec.Type{Name: "StyleInformationStruct", Kind: spec.KindStruct, Struct: StyleInformationStructDef}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{ID: 3, Name: "ProgressBar", Type: spec.Type{Name: "StyleInformationStruct", Kind: spec.KindStruct, Struct: StyleInformationStructDef}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{ID: 4, Name: "Splash", Type: spec.Type{Name: "StyleInformationStruct", Kind: spec.KindStruct, Struct: StyleInformationStructDef}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{ID: 5, Name: "Watermark", Type: spec.Type{Name: "StyleInformationStruct", Kind: spec.KindStruct, Struct: StyleInformationStructDef}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+	{ID: 0, Name: "ProviderName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
+	{ID: 1, Name: "Background", Type: spec.Type{Name: "StyleInformationStruct", Kind: spec.KindStruct, Struct: StyleInformationStructDef}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{ID: 2, Name: "Logo", Type: spec.Type{Name: "StyleInformationStruct", Kind: spec.KindStruct, Struct: StyleInformationStructDef}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{ID: 3, Name: "ProgressBar", Type: spec.Type{Name: "StyleInformationStruct", Kind: spec.KindStruct, Struct: StyleInformationStructDef}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{ID: 4, Name: "Splash", Type: spec.Type{Name: "StyleInformationStruct", Kind: spec.KindStruct, Struct: StyleInformationStructDef}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{ID: 5, Name: "Watermark", Type: spec.Type{Name: "StyleInformationStruct", Kind: spec.KindStruct, Struct: StyleInformationStructDef}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
 // StyleInformationStruct is the StyleInformationStruct struct.
@@ -222,9 +229,9 @@ func (v StyleInformationStruct) Clone() StyleInformationStruct {
 
 // StyleInformationStructDef describes StyleInformationStruct.
 var StyleInformationStructDef = &spec.Struct{Name: "StyleInformationStruct", Fields: []spec.Field{
-	{ID: 0, Name: "ImageUrl", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "max 8192", Max: &spec.Bound{Int: 8192}}},
-	{ID: 1, Name: "Color", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "7, 9", Parts: []spec.Constraint{{Text: "7", Value: &spec.Bound{Int: 7}}, {Text: "9", Value: &spec.Bound{Int: 9}}}}},
-	{ID: 2, Name: "Size", Type: spec.Type{Name: "DimensionStruct", Kind: spec.KindStruct, Struct: DimensionStructDef}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+	{ID: 0, Name: "ImageUrl", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 8192", Max: &spec.Bound{Int: 8192}}},
+	{ID: 1, Name: "Color", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "7, 9", Parts: []spec.Constraint{{Text: "7", Value: &spec.Bound{Int: 7}}, {Text: "9", Value: &spec.Bound{Int: 9}}}}},
+	{ID: 2, Name: "Size", Type: spec.Type{Name: "DimensionStruct", Kind: spec.KindStruct, Struct: DimensionStructDef}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
 // DimensionStruct is the DimensionStruct struct.
@@ -254,9 +261,9 @@ func (v *DimensionStruct) DecodeTLV(n spec.Node) error {
 
 // DimensionStructDef describes DimensionStruct.
 var DimensionStructDef = &spec.Struct{Name: "DimensionStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Width", Type: spec.Type{Name: "double", Kind: spec.KindFloat64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "Height", Type: spec.Type{Name: "double", Kind: spec.KindFloat64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 2, Name: "Metric", Type: spec.Type{Name: "MetricTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: MetricTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{ID: 0, Name: "Width", Type: spec.Type{Name: "double", Kind: spec.KindFloat64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "Height", Type: spec.Type{Name: "double", Kind: spec.KindFloat64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "Metric", Type: spec.Type{Name: "MetricTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: MetricTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // MetricTypeEnum is the MetricTypeEnum enum8.
@@ -270,8 +277,8 @@ const (
 
 // MetricTypeEnumDef describes MetricTypeEnum.
 var MetricTypeEnumDef = &spec.Enum{Name: "MetricTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Pixels", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Percentage", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Pixels", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Percentage", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ContentSearchStruct is the ContentSearchStruct struct.
@@ -313,7 +320,7 @@ func (v ContentSearchStruct) Clone() ContentSearchStruct {
 
 // ContentSearchStructDef describes ContentSearchStruct.
 var ContentSearchStructDef = &spec.Struct{Name: "ContentSearchStruct", Fields: []spec.Field{
-	{ID: 0, Name: "ParameterList", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ParameterStruct", Kind: spec.KindStruct, Struct: ParameterStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{ID: 0, Name: "ParameterList", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ParameterStruct", Kind: spec.KindStruct, Struct: ParameterStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ParameterStruct is the ParameterStruct struct.
@@ -365,9 +372,9 @@ func (v ParameterStruct) Clone() ParameterStruct {
 
 // ParameterStructDef describes ParameterStruct.
 var ParameterStructDef = &spec.Struct{Name: "ParameterStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Type", Type: spec.Type{Name: "ParameterEnum", Kind: spec.KindEnum, Bits: 8, Enum: ParameterEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "Value", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 1024", Max: &spec.Bound{Int: 1024}}},
-	{ID: 2, Name: "ExternalIdList", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AdditionalInfoStruct", Kind: spec.KindStruct, Struct: AdditionalInfoStructDef}}}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Default: spec.EmptyListDefault{}},
+	{ID: 0, Name: "Type", Type: spec.Type{Name: "ParameterEnum", Kind: spec.KindEnum, Bits: 8, Enum: ParameterEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "Value", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 1024", Max: &spec.Bound{Int: 1024}}},
+	{ID: 2, Name: "ExternalIdList", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AdditionalInfoStruct", Kind: spec.KindStruct, Struct: AdditionalInfoStructDef}}}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Default: spec.EmptyListDefault{}},
 }}
 
 // ParameterEnum is the ParameterEnum enum8.
@@ -396,23 +403,23 @@ const (
 
 // ParameterEnumDef describes ParameterEnum.
 var ParameterEnumDef = &spec.Enum{Name: "ParameterEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Actor", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Channel", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Character", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "Director", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "Event", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 5, Name: "Franchise", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 6, Name: "Genre", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 7, Name: "League", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 8, Name: "Popularity", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 9, Name: "Provider", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 10, Name: "Sport", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 11, Name: "SportsTeam", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 12, Name: "Type", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 13, Name: "Video", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 14, Name: "Season", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 15, Name: "Episode", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 16, Name: "Any", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+	{Value: 0, Name: "Actor", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Channel", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Character", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Director", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "Event", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 5, Name: "Franchise", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 6, Name: "Genre", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 7, Name: "League", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 8, Name: "Popularity", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 9, Name: "Provider", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 10, Name: "Sport", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 11, Name: "SportsTeam", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 12, Name: "Type", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 13, Name: "Video", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 14, Name: "Season", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 15, Name: "Episode", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 16, Name: "Any", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
 // PlaybackPreferencesStruct is the PlaybackPreferencesStruct struct.
@@ -480,9 +487,9 @@ func (v PlaybackPreferencesStruct) Clone() PlaybackPreferencesStruct {
 
 // PlaybackPreferencesStructDef describes PlaybackPreferencesStruct.
 var PlaybackPreferencesStructDef = &spec.Struct{Name: "PlaybackPreferencesStruct", Fields: []spec.Field{
-	{ID: 0, Name: "PlaybackPosition", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "AS", Op: spec.ConfName, Name: "AS"}, Quality: spec.Quality{Nullable: true}},
-	{ID: 1, Name: "TextTrack", Type: spec.Type{Name: "TrackPreferenceStruct", Kind: spec.KindStruct, Struct: TrackPreferenceStructDef}, Conformance: spec.Conformance{Text: "TT", Op: spec.ConfName, Name: "TT"}, Quality: spec.Quality{Nullable: true}},
-	{ID: 2, Name: "AudioTracks", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TrackPreferenceStruct", Kind: spec.KindStruct, Struct: TrackPreferenceStructDef}}}, Conformance: spec.Conformance{Text: "AT", Op: spec.ConfName, Name: "AT"}, Quality: spec.Quality{Nullable: true}},
+	{ID: 0, Name: "PlaybackPosition", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"}, Quality: spec.Quality{Nullable: true}},
+	{ID: 1, Name: "TextTrack", Type: spec.Type{Name: "TrackPreferenceStruct", Kind: spec.KindStruct, Struct: TrackPreferenceStructDef}, Conformance: spec.Conformance{Text: "TT", Op: schema.ConfName, Name: "TT"}, Quality: spec.Quality{Nullable: true}},
+	{ID: 2, Name: "AudioTracks", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TrackPreferenceStruct", Kind: spec.KindStruct, Struct: TrackPreferenceStructDef}}}, Conformance: spec.Conformance{Text: "AT", Op: schema.ConfName, Name: "AT"}, Quality: spec.Quality{Nullable: true}},
 }}
 
 // TrackPreferenceStruct is the TrackPreferenceStruct struct.
@@ -541,9 +548,9 @@ func (v TrackPreferenceStruct) Clone() TrackPreferenceStruct {
 
 // TrackPreferenceStructDef describes TrackPreferenceStruct.
 var TrackPreferenceStructDef = &spec.Struct{Name: "TrackPreferenceStruct", Fields: []spec.Field{
-	{ID: 0, Name: "LanguageCode", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
-	{ID: 1, Name: "Characteristics", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MediaPlayback.CharacteristicEnum", Kind: spec.KindUint, Bits: 8}}}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
-	{ID: 2, Name: "AudioOutputIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "AT", Op: spec.ConfName, Name: "AT"}, Quality: spec.Quality{Nullable: true}},
+	{ID: 0, Name: "LanguageCode", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
+	{ID: 1, Name: "Characteristics", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MediaPlayback.CharacteristicEnum", Kind: spec.KindUint, Bits: 8}}}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
+	{ID: 2, Name: "AudioOutputIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "AT", Op: schema.ConfName, Name: "AT"}, Quality: spec.Quality{Nullable: true}},
 }}
 
 // StatusEnum is the StatusEnum enum8.
@@ -560,11 +567,11 @@ const (
 
 // StatusEnumDef describes StatusEnum.
 var StatusEnumDef = &spec.Enum{Name: "StatusEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Success", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "UrlNotAvailable", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "AuthFailed", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "TextTrackNotAvailable", Conformance: spec.Conformance{Text: "TT", Op: spec.ConfName, Name: "TT"}},
-	{Value: 4, Name: "AudioTrackNotAvailable", Conformance: spec.Conformance{Text: "AT", Op: spec.ConfName, Name: "AT"}},
+	{Value: 0, Name: "Success", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "UrlNotAvailable", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "AuthFailed", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "TextTrackNotAvailable", Conformance: spec.Conformance{Text: "TT", Op: schema.ConfName, Name: "TT"}},
+	{Value: 4, Name: "AudioTrackNotAvailable", Conformance: spec.Conformance{Text: "AT", Op: schema.ConfName, Name: "AT"}},
 }}
 
 // SupportedProtocolsBitmap is the SupportedProtocolsBitmap map32.
@@ -578,8 +585,8 @@ const (
 
 // SupportedProtocolsBitmapDef describes SupportedProtocolsBitmap.
 var SupportedProtocolsBitmapDef = &spec.Bitmap{Name: "SupportedProtocolsBitmap", Bits: 32, Members: []spec.BitmapMember{
-	{Name: "Dash", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "Hls", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Name: "Dash", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Hls", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // LaunchContentRequest is the LaunchContent command payload.
@@ -754,18 +761,18 @@ func decodeLauncherResponse(n spec.Node) (any, error) { return spec.DecodeStruct
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "CS", Title: "ContentSearch", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "UP", Title: "UrlPlayback", Bit: 1, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "AS", Title: "AdvancedSeek", Bit: 2, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "TT", Title: "TextTracks", Bit: 3, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "AT", Title: "AudioTracks", Bit: 4, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+		{Name: "CS", Title: "ContentSearch", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "UP", Title: "UrlPlayback", Bit: 1, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "AS", Title: "AdvancedSeek", Bit: 2, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "TT", Title: "TextTracks", Bit: 3, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "AT", Title: "AudioTracks", Bit: 4, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrAcceptHeader, Name: "AcceptHeader",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "string", Kind: spec.KindString}}},
-			Conformance: spec.Conformance{Text: "UP", Op: spec.ConfName, Name: "UP"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "UP", Op: schema.ConfName, Name: "UP"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "max 100[max 1024]", Max: &spec.Bound{Int: 100}, Entry: &spec.Constraint{Text: "max 1024", Max: &spec.Bound{Int: 1024}}},
 			Default:     spec.EmptyListDefault{},
@@ -773,8 +780,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrSupportedStreamingProtocols, Name: "SupportedStreamingProtocols",
 			Type:        spec.Type{Name: "SupportedProtocolsBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: SupportedProtocolsBitmapDef},
-			Conformance: spec.Conformance{Text: "UP", Op: spec.ConfName, Name: "UP"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "UP", Op: schema.ConfName, Name: "UP"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Default:     float64(0),
 		},
@@ -783,37 +790,37 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdLaunchContent, Name: "LaunchContent", Direction: spec.Request,
 			Response:    "LauncherResponse",
-			Conformance: spec.Conformance{Text: "CS", Op: spec.ConfName, Name: "CS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "CS", Op: schema.ConfName, Name: "CS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Search", Type: spec.Type{Name: "ContentSearchStruct", Kind: spec.KindStruct, Struct: ContentSearchStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 1, Name: "AutoPlay", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 2, Name: "Data", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-				{ID: 3, Name: "PlaybackPreferences", Type: spec.Type{Name: "PlaybackPreferencesStruct", Kind: spec.KindStruct, Struct: PlaybackPreferencesStructDef}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-				{ID: 4, Name: "UseCurrentContext", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: true},
+				{ID: 0, Name: "Search", Type: spec.Type{Name: "ContentSearchStruct", Kind: spec.KindStruct, Struct: ContentSearchStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 1, Name: "AutoPlay", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 2, Name: "Data", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+				{ID: 3, Name: "PlaybackPreferences", Type: spec.Type{Name: "PlaybackPreferencesStruct", Kind: spec.KindStruct, Struct: PlaybackPreferencesStructDef}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+				{ID: 4, Name: "UseCurrentContext", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: true},
 			},
 			Decode: decodeLaunchContentRequest,
 		},
 		{
 			ID: CmdLaunchUrl, Name: "LaunchUrl", Direction: spec.Request,
 			Response:    "LauncherResponse",
-			Conformance: spec.Conformance{Text: "UP", Op: spec.ConfName, Name: "UP"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "UP", Op: schema.ConfName, Name: "UP"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ContentUrl", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8192", Max: &spec.Bound{Int: 8192}}},
-				{ID: 1, Name: "DisplayString", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
-				{ID: 2, Name: "BrandingInformation", Type: spec.Type{Name: "BrandingInformationStruct", Kind: spec.KindStruct, Struct: BrandingInformationStructDef}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-				{ID: 3, Name: "PlaybackPreferences", Type: spec.Type{Name: "PlaybackPreferencesStruct", Kind: spec.KindStruct, Struct: PlaybackPreferencesStructDef}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+				{ID: 0, Name: "ContentUrl", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8192", Max: &spec.Bound{Int: 8192}}},
+				{ID: 1, Name: "DisplayString", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
+				{ID: 2, Name: "BrandingInformation", Type: spec.Type{Name: "BrandingInformationStruct", Kind: spec.KindStruct, Struct: BrandingInformationStructDef}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+				{ID: 3, Name: "PlaybackPreferences", Type: spec.Type{Name: "PlaybackPreferencesStruct", Kind: spec.KindStruct, Struct: PlaybackPreferencesStructDef}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 			},
 			Decode: decodeLaunchUrlRequest,
 		},
 		{
 			ID: CmdLauncherResponse, Name: "LauncherResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "CS | UP", Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "CS"}, {Op: spec.ConfName, Name: "UP"}}},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "CS | UP", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "CS"}, {Op: schema.ConfName, Name: "UP"}}},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Status", Type: spec.Type{Name: "StatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: StatusEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "Data", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+				{ID: 0, Name: "Status", Type: spec.Type{Name: "StatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: StatusEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "Data", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 			},
 			Decode: decodeLauncherResponse,
 		},

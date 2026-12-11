@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureAudio, FeatureVideo, FeatureSnapshot, FeaturePrivacy, FeatureSpeaker, FeatureImageControl, FeatureWatermark, FeatureOnScreenDisplay, FeatureLocalStorage, FeatureHighDynamicRange, FeatureNightVision)
+	for _, f := range []spec.FeatureBit{FeatureAudio, FeatureVideo, FeatureSnapshot, FeaturePrivacy, FeatureSpeaker, FeatureImageControl, FeatureWatermark, FeatureOnScreenDisplay, FeatureLocalStorage, FeatureHighDynamicRange, FeatureNightVision} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[AudioCodecEnum](t, AudioCodecEnumDef, AudioCodecOpus, AudioCodecAacLc)
 	spectest.CheckEnum[StreamUsageEnum](t, StreamUsageEnumDef, StreamUsageInternal, StreamUsageRecording, StreamUsageAnalysis, StreamUsageLiveView)
 	spectest.CheckEnum[ImageCodecEnum](t, ImageCodecEnumDef, ImageCodecJpeg, ImageCodecHeic)

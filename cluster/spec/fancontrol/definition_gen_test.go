@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureMultiSpeed, FeatureAuto, FeatureRocking, FeatureWind, FeatureStep, FeatureAirflowDirection)
+	for _, f := range []spec.FeatureBit{FeatureMultiSpeed, FeatureAuto, FeatureRocking, FeatureWind, FeatureStep, FeatureAirflowDirection} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[AirflowDirectionEnum](t, AirflowDirectionEnumDef, AirflowDirectionForward, AirflowDirectionReverse)
 	spectest.CheckEnum[FanModeEnum](t, FanModeEnumDef, FanModeOff, FanModeLow, FanModeMedium, FanModeHigh, FanModeOn, FanModeAuto, FanModeSmart)
 	spectest.CheckEnum[FanModeSequenceEnum](t, FanModeSequenceEnumDef, FanModeSequenceOffLowMedHigh, FanModeSequenceOffLowHigh, FanModeSequenceOffLowMedHighAuto, FanModeSequenceOffLowHighAuto, FanModeSequenceOffHighAuto, FanModeSequenceOffHigh)

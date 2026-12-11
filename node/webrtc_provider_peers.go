@@ -198,7 +198,7 @@ func (n *Node) endLostPeer(addr exchange.PeerAddress) {
 			if q.testBeforeEnd != nil {
 				q.testBeforeEnd(addr)
 			}
-			count, ran, err := p.EndLostPeer(n.life, addr.FabricIndex, addr.NodeID, uint8(wpdef.WebRTCEndReasonUnknownReason), gone)
+			count, ran, err := p.EndLostPeer(n.life, addr.FabricIndex, addr.NodeID, wpdef.WebRTCEndReasonUnknownReason, gone)
 			if err != nil {
 				n.logger.Warn("matter.camera.peer_gone.end_failed",
 					slog.Int("fabric_index", int(addr.FabricIndex)), slog.Uint64("node_id", uint64(addr.NodeID)), slog.Any("err", err))

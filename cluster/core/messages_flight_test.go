@@ -139,16 +139,18 @@ func TestMessagesCancelDuringRepresentWins(t *testing.T) {
 }
 
 // TestMessagesRepresentRechecksTheBound (R2-C2-conc-1201): a re-present
-// whose message left the queue while the presenter had it (here the
-// host's Complete) and whose slot another present took answers
-// RESOURCE_EXHAUSTED and takes its message down, rather than queue a
-// ninth.
+// whose message left the queue while the presenter had it and whose slot
+// another present took answers RESOURCE_EXHAUSTED and takes its message
+// down, rather than queue a ninth. The host's Complete no longer takes the
+// queued message out during its re-present — it is the re-present's
+// (review finding #17) — so the queue drops it directly here, the guard
+// staying defensive.
 func TestMessagesRepresentRechecksTheBound(t *testing.T) {
 	t.Parallel()
 	m, p, done := fullQueueWithBlockedRepresent(t)
-	if !m.Complete(flightID(1), MessageOutcome{}) {
-		t.Fatal("Complete of a queued id answered false")
-	}
+	m.mu.Lock()
+	m.removeLocked(m.indexLocked(flightID(1)))
+	m.unlock()
 	if _, err := m.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), messagesdef.CmdPresentMessagesRequest, flightReq(10)); err != nil {
 		t.Fatalf("present 10: %v", err)
 	}

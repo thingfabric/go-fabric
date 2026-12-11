@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	demdef "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
@@ -36,7 +38,7 @@ func TestCheckFeatures(t *testing.T) {
 			t.Errorf("0b%06b: %v, want %v", tc.features, err, tc.want)
 		}
 	}
-	mandatory := &spec.Cluster{Name: "M", Features: []spec.Feature{{Name: "M", Title: "Must", Conformance: op(spec.ConfMandatory)}}}
+	mandatory := &spec.Cluster{Name: "M", Features: []spec.Feature{{Name: "M", Title: "Must", Conformance: op(schema.ConfMandatory)}}}
 	if err := spec.CheckFeatures(mandatory, 0); !errors.Is(err, spec.ErrFeatureSelection) {
 		t.Errorf("mandatory feature left out: %v", err)
 	}
@@ -97,11 +99,11 @@ func TestDefinitionLookups(t *testing.T) {
 	if bm.Defined() != 0b11101 {
 		t.Errorf("Defined 0b%b", bm.Defined())
 	}
-	a := spec.Access{RW: "R[W]"}
-	if !a.Readable() || !a.Writable() || a.ReadPrivilege() != spec.PrivilegeView || a.WritePrivilege() != spec.PrivilegeOperate {
+	a := spec.Access{RW: spec.RWReadOptionalWrite}
+	if !a.Readable() || !a.Writable() || a.ReadPrivilege() != datatype.PrivilegeView || a.WritePrivilege() != datatype.PrivilegeOperate {
 		t.Error("Access defaults")
 	}
-	if (spec.Access{RW: "W"}).Readable() || (spec.Access{RW: "R"}).Writable() {
+	if (spec.Access{RW: spec.RWWrite}).Readable() || (spec.Access{RW: spec.RWRead}).Writable() {
 		t.Error("Access rw")
 	}
 	if spec.Lookup(rvcrunmode.ClusterID) != rvcrunmode.Definition || spec.Lookup(0xFFFFFF) != nil {
@@ -118,10 +120,10 @@ func TestEnumSupportedRanges(t *testing.T) {
 	t.Parallel()
 	e := &spec.Enum{Name: "E", Bits: 8, Values: []spec.EnumValue{
 		{Value: 0, Name: "Zero"},
-		{Value: 130, Name: "Named", Conformance: spec.Conformance{Text: "X", Op: spec.ConfDisallowed}},
+		{Value: 130, Name: "Named", Conformance: spec.Conformance{Text: "X", Op: schema.ConfDisallowed}},
 	}, Ranges: []spec.EnumRange{
 		{Name: "Mfg", Min: 128, Max: 191},
-		{Name: "Gone", Min: 200, Max: 210, Conformance: spec.Conformance{Text: "X", Op: spec.ConfDisallowed}},
+		{Name: "Gone", Min: 200, Max: 210, Conformance: spec.Conformance{Text: "X", Op: schema.ConfDisallowed}},
 	}}
 	ctx := spec.Context(rvcrunmode.Definition, 0)
 	for v, want := range map[uint64]bool{0: true, 127: false, 128: true, 191: true, 192: false, 130: false, 205: false} {
@@ -142,30 +144,30 @@ func TestEnumSupportedRanges(t *testing.T) {
 var testCluster = &spec.Cluster{
 	ID: 0xFFF1_FC01, Name: "Test", Revision: 3,
 	Features: []spec.Feature{
-		{Name: "AA", Title: "Alpha", Bit: 0, Conformance: spec.Conformance{Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true}, Args: []spec.Conformance{op(spec.ConfOptional)}}},
-		{Name: "BB", Title: "Beta", Bit: 1, Conformance: spec.Conformance{Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true}, Args: []spec.Conformance{op(spec.ConfOptional)}}},
-		{Name: "CC", Title: "Gamma", Bit: 2, Conformance: op(spec.ConfOptionalIf, name("AA"))},
-		{Name: "DD", Title: "Delta", Bit: 3, Conformance: op(spec.ConfDisallowed)},
-		{Name: "EE", Title: "Epsilon", Bit: 4, Conformance: spec.Conformance{Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1}, Args: []spec.Conformance{op(spec.ConfOptional)}}},
-		{Name: "FF", Title: "Zeta", Bit: 5, Conformance: spec.Conformance{Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1}, Args: []spec.Conformance{op(spec.ConfOptional)}}},
+		{Name: "AA", Title: "Alpha", Bit: 0, Conformance: spec.Conformance{Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true}, Args: []spec.Conformance{op(schema.ConfOptional)}}},
+		{Name: "BB", Title: "Beta", Bit: 1, Conformance: spec.Conformance{Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true}, Args: []spec.Conformance{op(schema.ConfOptional)}}},
+		{Name: "CC", Title: "Gamma", Bit: 2, Conformance: op(schema.ConfOptionalIf, name("AA"))},
+		{Name: "DD", Title: "Delta", Bit: 3, Conformance: op(schema.ConfDisallowed)},
+		{Name: "EE", Title: "Epsilon", Bit: 4, Conformance: spec.Conformance{Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1}, Args: []spec.Conformance{op(schema.ConfOptional)}}},
+		{Name: "FF", Title: "Zeta", Bit: 5, Conformance: spec.Conformance{Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1}, Args: []spec.Conformance{op(schema.ConfOptional)}}},
 	},
 	Attributes: []spec.Attribute{
-		{ID: 0, Name: "Mandatory", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(spec.ConfMandatory), Access: spec.Access{RW: "R", Read: spec.PrivilegeView}},
-		{ID: 1, Name: "Optional", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(spec.ConfOptional), Access: spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeManage}},
+		{ID: 0, Name: "Mandatory", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(schema.ConfMandatory), Access: spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView}},
+		{ID: 1, Name: "Optional", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(schema.ConfOptional), Access: spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage}},
 		{ID: 2, Name: "Gated", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: name("CC"), Quality: spec.Quality{Fixed: true}},
-		{ID: 3, Name: "Disallowed", Conformance: op(spec.ConfDisallowed)},
+		{ID: 3, Name: "Disallowed", Conformance: op(schema.ConfDisallowed)},
 	},
 	Commands: []spec.Command{
-		{ID: 0, Name: "Go", Direction: spec.Request, Response: "GoResponse", Conformance: op(spec.ConfMandatory), Access: spec.Access{Write: spec.PrivilegeAdminister, Timed: true}},
-		{ID: 1, Name: "GoResponse", Direction: spec.Response, Conformance: op(spec.ConfMandatory)},
-		{ID: 2, Name: "Maybe", Direction: spec.Request, Response: "GoResponse", Conformance: op(spec.ConfOptional)},
-		{ID: 3, Name: "Stop", Direction: spec.Request, Response: "status", Conformance: op(spec.ConfOptional)},
-		{ID: 4, Name: "Never", Direction: spec.Request, Conformance: op(spec.ConfDisallowed)},
-		{ID: 5, Name: "Unanswered", Direction: spec.Request, Response: "Missing", Conformance: op(spec.ConfOptional)},
+		{ID: 0, Name: "Go", Direction: spec.Request, Response: "GoResponse", Conformance: op(schema.ConfMandatory), Access: spec.Access{Write: datatype.PrivilegeAdminister, Timed: true}},
+		{ID: 1, Name: "GoResponse", Direction: spec.Response, Conformance: op(schema.ConfMandatory)},
+		{ID: 2, Name: "Maybe", Direction: spec.Request, Response: "GoResponse", Conformance: op(schema.ConfOptional)},
+		{ID: 3, Name: "Stop", Direction: spec.Request, Response: "status", Conformance: op(schema.ConfOptional)},
+		{ID: 4, Name: "Never", Direction: spec.Request, Conformance: op(schema.ConfDisallowed)},
+		{ID: 5, Name: "Unanswered", Direction: spec.Request, Response: "Missing", Conformance: op(schema.ConfOptional)},
 	},
 	Events: []spec.Event{
-		{ID: 0, Name: "Always", Priority: spec.PriorityCritical, Conformance: op(spec.ConfMandatory)},
-		{ID: 1, Name: "Sometimes", Priority: spec.PriorityDebug, Conformance: op(spec.ConfOptional)},
-		{ID: 2, Name: "Gone", Conformance: op(spec.ConfDeprecated)},
+		{ID: 0, Name: "Always", Priority: spec.PriorityCritical, Conformance: op(schema.ConfMandatory)},
+		{ID: 1, Name: "Sometimes", Priority: spec.PriorityDebug, Conformance: op(schema.ConfOptional)},
+		{ID: 2, Name: "Gone", Conformance: op(schema.ConfDeprecated)},
 	},
 }

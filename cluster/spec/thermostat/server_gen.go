@@ -1013,9 +1013,9 @@ type SetpointChange struct {
 // Thermostat server admitted; an error answers its status,
 // FAILURE without one, and stores nothing (cluster/thermo Sink).
 type Sink interface {
-	SetSystemMode(ctx context.Context, mode uint8) error
+	SetSystemMode(ctx context.Context, mode SystemModeEnum) error
 	SetSetpoint(ctx context.Context, attrID datatype.AttributeID, value int16, companions []SetpointChange) error
-	SetTemperatureSetpointHold(ctx context.Context, hold uint8) error
+	SetTemperatureSetpointHold(ctx context.Context, hold TemperatureSetpointHoldEnum) error
 }
 
 // PresetStore persists the presets (their TLV encoding) and the

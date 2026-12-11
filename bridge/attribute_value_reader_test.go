@@ -11,10 +11,11 @@ package bridge
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
-
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 )
 
 // advanceToContent advances dec past the first element and returns the element.
@@ -200,7 +201,7 @@ func TestSkipContainerTLV_NestedContainers(t *testing.T) {
 
 // ─── attributeValueReader ────────────────────────────────────────────────────
 
-func buildACLArrayTLV(entries []mattercore.AccessControlEntryStruct) []byte {
+func buildACLArrayTLV(entries []acldef.AccessControlEntryStruct) []byte {
 	enc := tlv.NewEncoder()
 	enc.StartArray(tlv.AnonymousTag())
 	for _, e := range entries {
@@ -227,8 +228,8 @@ func TestAttributeValueReader_ACLCluster(t *testing.T) {
 		HasCluster: true, HasAttribute: true,
 		Cluster: 0x001F, Attribute: 0x0000,
 	}
-	raw := buildACLArrayTLV([]mattercore.AccessControlEntryStruct{
-		{Privilege: 3, AuthMode: 1},
+	raw := buildACLArrayTLV([]acldef.AccessControlEntryStruct{
+		{Privilege: 3, AuthMode: 1, Subjects: spec.NullOf[[]uint64](), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct]()},
 	})
 	dec := tlv.NewDecoder(raw)
 	el := advanceToContent(t, dec)
@@ -237,7 +238,7 @@ func TestAttributeValueReader_ACLCluster(t *testing.T) {
 	if err != nil {
 		t.Fatalf("attributeValueReader: %v", err)
 	}
-	list, ok := av.Value.([]mattercore.AccessControlEntryStruct)
+	list, ok := av.Value.([]acldef.AccessControlEntryStruct)
 	if !ok || len(list) != 1 {
 		t.Errorf("expected 1-entry ACL list, got %v", av.Value)
 	}

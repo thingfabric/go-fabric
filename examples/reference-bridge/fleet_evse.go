@@ -233,9 +233,9 @@ func (e *demoEvse) device(opts device.Options) (*device.EnergyEvse, error) {
 
 // ChangeToMode implements [evsemdef.ModeChanger]: every supported mode is
 // taken (energy-evse-mode.cpp:37-40).
-func (e *demoEvse) ChangeToMode(_ context.Context, newMode uint8) (status uint8, text string, err error) {
+func (e *demoEvse) ChangeToMode(_ context.Context, newMode uint8) (status evsemdef.ModeChangeStatus, text string, err error) {
 	slog.Info("evse.mode", slog.String("device", e.name), slog.Int("mode", int(newMode)))
-	return uint8(evsemdef.ModeChangeStatusSuccess), "", nil
+	return evsemdef.ModeChangeStatusSuccess, "", nil
 }
 
 // EvseEnergyMeter implements [energy.EvseHost]: the app's meter readings
@@ -325,7 +325,7 @@ func (e *demoEvse) findNextTarget(dayMap uint8, minutesNow uint16, allowPast boo
 // computation did not use.
 func (e *demoEvse) requiredEnergy(soc **uint8, added **int64) int64 {
 	if *soc != nil {
-		if e.evse.HasFeature("SOC") {
+		if e.evse.HasFeature(evse.FeatureSoCReporting) {
 			vehicle, capacity := e.evse.StateOfCharge(), e.evse.BatteryCapacity()
 			if vehicle != nil && capacity != nil { // :217-230
 				*added = nil
@@ -560,9 +560,9 @@ func (d *demoDem) RequestConstraintBasedForecast(context.Context, []dem.Constrai
 
 // ChangeToMode implements [demmdef.ModeChanger]: every supported mode is
 // taken (device-energy-management-mode.cpp:46-50).
-func (d *demoDem) ChangeToMode(_ context.Context, newMode uint8) (status uint8, text string, err error) {
+func (d *demoDem) ChangeToMode(_ context.Context, newMode uint8) (status demmdef.ModeChangeStatus, text string, err error) {
 	slog.Info("evse.dem.mode", slog.String("device", d.name), slog.Int("mode", int(newMode)))
-	return uint8(demmdef.ModeChangeStatusSuccess), "", nil
+	return demmdef.ModeChangeStatusSuccess, "", nil
 }
 
 // matterEpochNow is the host clock in Matter epoch seconds

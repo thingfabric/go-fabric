@@ -17,6 +17,9 @@ import (
 	"context"
 	"testing"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -30,13 +33,13 @@ import (
 // reply.go's []GroupKeyMapStruct case and matter.js
 // group-key-management.element.ts:106-111 (GroupId [1], GroupKeySetId [2],
 // FabricIndex [254]).
-func buildGroupKeyMapArrayTLV(entries []mattercore.GroupKeyMapStruct) []byte {
+func buildGroupKeyMapArrayTLV(entries []gkmdef.GroupKeyMapStruct) []byte {
 	enc := tlv.NewEncoder()
 	enc.StartArray(tlv.AnonymousTag())
 	for _, m := range entries {
 		enc.StartStruct(tlv.AnonymousTag())
-		enc.PutUint16(tlv.ContextTag(1), uint16(m.GroupID))
-		enc.PutUint16(tlv.ContextTag(2), m.GroupKeySetID)
+		enc.PutUint16(tlv.ContextTag(1), uint16(m.GroupId))
+		enc.PutUint16(tlv.ContextTag(2), m.GroupKeySetId)
 		enc.PutUint(tlv.ContextTag(254), uint64(m.FabricIndex))
 		_ = enc.EndContainer()
 	}
@@ -50,7 +53,7 @@ func buildGroupKeyMapArrayTLV(entries []mattercore.GroupKeyMapStruct) []byte {
 
 // buildExtensionArrayTLV mirrors matter.js access-control.element.ts:204-208
 // (Data [1] octstr, FabricIndex [254]).
-func buildExtensionArrayTLV(entries []mattercore.AccessControlExtensionEntry) []byte {
+func buildExtensionArrayTLV(entries []acldef.AccessControlExtensionStruct) []byte {
 	enc := tlv.NewEncoder()
 	enc.StartArray(tlv.AnonymousTag())
 	for _, e := range entries {
@@ -81,8 +84,8 @@ func TestAttributeValueReader_GroupKeyMap_DecodesAndClusterAccepts(t *testing.T)
 		HasCluster: true, HasAttribute: true,
 		Cluster: 0x003F, Attribute: 0x0000,
 	}
-	raw := buildGroupKeyMapArrayTLV([]mattercore.GroupKeyMapStruct{
-		{GroupID: 0x0007, GroupKeySetID: 0x002A, FabricIndex: fabric},
+	raw := buildGroupKeyMapArrayTLV([]gkmdef.GroupKeyMapStruct{
+		{GroupId: 0x0007, GroupKeySetId: 0x002A, FabricIndex: fabric},
 	})
 	dec := tlv.NewDecoder(raw)
 	el := advanceToContent(t, dec)
@@ -91,11 +94,11 @@ func TestAttributeValueReader_GroupKeyMap_DecodesAndClusterAccepts(t *testing.T)
 	if err != nil {
 		t.Fatalf("attributeValueReader: %v", err)
 	}
-	list, ok := av.Value.([]mattercore.GroupKeyMapStruct)
+	list, ok := av.Value.([]gkmdef.GroupKeyMapStruct)
 	if !ok {
 		t.Fatalf("decoded to %T (want []GroupKeyMapStruct); a nil value fails the cluster type assertion → FAILURE", av.Value)
 	}
-	if len(list) != 1 || list[0].GroupID != 0x0007 || list[0].GroupKeySetID != 0x002A || list[0].FabricIndex != fabric {
+	if len(list) != 1 || list[0].GroupId != 0x0007 || list[0].GroupKeySetId != 0x002A || list[0].FabricIndex != fabric {
 		t.Fatalf("decoded entry mismatch: %+v", list)
 	}
 
@@ -113,7 +116,7 @@ func TestAttributeValueReader_GroupKeyMap_DecodesAndClusterAccepts(t *testing.T)
 // write-decode path for AccessControl.Extension (0x001F/0x0001).
 //
 // Bite check: deleting the Extension case from attributeValueReader makes
-// av.Value nil, the []AccessControlExtensionEntry assertion fail, and the
+// av.Value nil, the []AccessControlExtensionStruct assertion fail, and the
 // write reject.
 func TestAttributeValueReader_Extension_DecodesAndClusterAccepts(t *testing.T) {
 	t.Parallel()
@@ -136,7 +139,7 @@ func TestAttributeValueReader_Extension_DecodesAndClusterAccepts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("dataEnc.Bytes: %v", err)
 	}
-	raw := buildExtensionArrayTLV([]mattercore.AccessControlExtensionEntry{
+	raw := buildExtensionArrayTLV([]acldef.AccessControlExtensionStruct{
 		{Data: data, FabricIndex: fabric},
 	})
 	dec := tlv.NewDecoder(raw)
@@ -146,9 +149,9 @@ func TestAttributeValueReader_Extension_DecodesAndClusterAccepts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("attributeValueReader: %v", err)
 	}
-	list, ok := av.Value.([]mattercore.AccessControlExtensionEntry)
+	list, ok := av.Value.([]acldef.AccessControlExtensionStruct)
 	if !ok {
-		t.Fatalf("decoded to %T (want []AccessControlExtensionEntry); a nil value fails the cluster type assertion → FAILURE", av.Value)
+		t.Fatalf("decoded to %T (want []AccessControlExtensionStruct); a nil value fails the cluster type assertion → FAILURE", av.Value)
 	}
 	if len(list) != 1 || !bytes.Equal(list[0].Data, data) {
 		t.Fatalf("decoded entry mismatch: %+v", list)

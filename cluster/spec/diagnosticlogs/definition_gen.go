@@ -16,6 +16,7 @@ package diagnosticlogs
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -44,9 +45,9 @@ const (
 
 // IntentEnumDef describes IntentEnum.
 var IntentEnumDef = &spec.Enum{Name: "IntentEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "EndUserSupport", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "NetworkDiag", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "CrashLogs", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "EndUserSupport", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "NetworkDiag", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "CrashLogs", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // StatusEnum is the StatusEnum enum8.
@@ -63,11 +64,11 @@ const (
 
 // StatusEnumDef describes StatusEnum.
 var StatusEnumDef = &spec.Enum{Name: "StatusEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Success", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Exhausted", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "NoLogs", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "Busy", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "Denied", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Success", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Exhausted", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "NoLogs", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Busy", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "Denied", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // TransferProtocolEnum is the TransferProtocolEnum enum8.
@@ -81,8 +82,8 @@ const (
 
 // TransferProtocolEnumDef describes TransferProtocolEnum.
 var TransferProtocolEnumDef = &spec.Enum{Name: "TransferProtocolEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "ResponsePayload", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Bdx", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "ResponsePayload", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Bdx", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // RetrieveLogsRequestRequest is the RetrieveLogsRequest command payload.
@@ -203,24 +204,24 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdRetrieveLogsRequest, Name: "RetrieveLogsRequest", Direction: spec.Request,
 			Response:    "RetrieveLogsResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Intent", Type: spec.Type{Name: "IntentEnum", Kind: spec.KindEnum, Bits: 8, Enum: IntentEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "RequestedProtocol", Type: spec.Type{Name: "TransferProtocolEnum", Kind: spec.KindEnum, Bits: 8, Enum: TransferProtocolEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 2, Name: "TransferFileDesignator", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
+				{ID: 0, Name: "Intent", Type: spec.Type{Name: "IntentEnum", Kind: spec.KindEnum, Bits: 8, Enum: IntentEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "RequestedProtocol", Type: spec.Type{Name: "TransferProtocolEnum", Kind: spec.KindEnum, Bits: 8, Enum: TransferProtocolEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "TransferFileDesignator", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
 			},
 			Decode: decodeRetrieveLogsRequestRequest,
 		},
 		{
 			ID: CmdRetrieveLogsResponse, Name: "RetrieveLogsResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Status", Type: spec.Type{Name: "StatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: StatusEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "LogContent", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 1024", Max: &spec.Bound{Int: 1024}}},
-				{ID: 2, Name: "UtcTimeStamp", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-				{ID: 3, Name: "TimeSinceBoot", Type: spec.Type{Name: "systime-us", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+				{ID: 0, Name: "Status", Type: spec.Type{Name: "StatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: StatusEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "LogContent", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 1024", Max: &spec.Bound{Int: 1024}}},
+				{ID: 2, Name: "UtcTimeStamp", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+				{ID: 3, Name: "TimeSinceBoot", Type: spec.Type{Name: "systime-us", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 			},
 			Decode: decodeRetrieveLogsResponse,
 		},

@@ -807,18 +807,16 @@ func (t *TimeSynchronization) handleSetTrustedTimeSource(ctx context.Context, fi
 	return nil
 }
 
-// FabricRemoved is chip's OnFabricRemoved (:1020-1028): a trusted time
-// source of the removed fabric is cleared, with MissingTrustedTimeSource.
-func (t *TimeSynchronization) FabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
-	_ = t.fabricRemoved(ctx, fabricIndex)
-}
-
-// fabricRemoved is FabricRemoved, answering a refused store. A source of
-// the removed fabric that the store still holds — its clear, or a later
-// source's store, was refused — is stored over again with what memory
-// serves, so the reconcile's next drop retries it (review II,
-// R4-store-4151).
-func (t *TimeSynchronization) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) error {
+// MatterDropFabric implements [contract.FabricScopedState], the one way
+// a removed fabric leaves the server. It is chip's OnFabricRemoved
+// (:1020-1028): a trusted time source of the removed fabric is cleared,
+// with MissingTrustedTimeSource. A source of the removed fabric that the
+// store still holds — its clear, or a later source's store, was refused —
+// is stored over again with what memory serves, so the reconcile's next
+// drop retries it (review II, R4-store-4151). A drop whose store the store
+// refuses answers that error, and the fabric stays listed as held until a
+// store of the source lands.
+func (t *TimeSynchronization) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	if !t.has(timesyncdef.FeatureTimeSyncClient) || fabricIndex == 0 {
 		return nil
 	}
@@ -849,14 +847,6 @@ func (t *TimeSynchronization) fabricRemoved(ctx context.Context, fabricIndex dat
 	t.flush(contract.OriginHostSet, &p)
 	t.requestTime() // SetTrustedTimeSource, :584-587
 	return err
-}
-
-// MatterDropFabric implements [contract.FabricScopedState]:
-// [TimeSynchronization.FabricRemoved]. A drop whose store the store
-// refuses answers that error, and the fabric stays listed as held until a
-// store of the source lands (review II, R4-store-4151).
-func (t *TimeSynchronization) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
-	return t.fabricRemoved(ctx, fabricIndex)
 }
 
 // MatterHeldFabrics implements [contract.FabricScopedState]: the fabric

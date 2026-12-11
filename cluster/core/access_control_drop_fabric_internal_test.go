@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -42,7 +44,7 @@ func (p *extensionSettingProbe) SetSetting(context.Context, store.SettingKey, st
 // removed fabric's entry behind (review II, phase 4, R2-P4-fr-ver-05).
 func TestDropFabricClearsTheExtensionUnderTheWriteMutex(t *testing.T) {
 	t.Parallel()
-	a := &AccessControl{extensions: map[datatype.FabricIndex][]AccessControlExtensionEntry{1: {{FabricIndex: 1}}}}
+	a := &AccessControl{extensions: map[datatype.FabricIndex][]acldef.AccessControlExtensionStruct{1: {{FabricIndex: 1}}}}
 	probe := &extensionSettingProbe{a: a}
 	a.store = probe
 	if err := a.MatterDropFabric(context.Background(), 1); err != nil {

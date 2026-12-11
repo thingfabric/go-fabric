@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+
 	"thingfabric.dev/go-fabric/bridge"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/dcl"
@@ -111,8 +113,8 @@ func TestFacadeCommissioningBounds(t *testing.T) {
 		node.PBKDFSaltMin != spake2.PBKDFMinSaltSize || node.PBKDFSaltMax != spake2.PBKDFMaxSaltSize {
 		t.Fatal("a node commissioning bound differs from its source")
 	}
-	if node.RegulatoryIndoor != mattercore.RegulatoryIndoor || node.RegulatoryOutdoor != mattercore.RegulatoryOutdoor ||
-		node.RegulatoryIndoorOutdoor != mattercore.RegulatoryIndoorOutdoor {
+	if node.RegulatoryIndoor != gencommdef.RegulatoryLocationTypeIndoor || node.RegulatoryOutdoor != gencommdef.RegulatoryLocationTypeOutdoor ||
+		node.RegulatoryIndoorOutdoor != gencommdef.RegulatoryLocationTypeIndoorOutdoor {
 		t.Fatal("a regulatory location differs from cluster/core's")
 	}
 	if got, want := node.SoftwareVersionFromString("v1.2.3"), mattercore.SoftwareVersionFromString("v1.2.3"); got != want {

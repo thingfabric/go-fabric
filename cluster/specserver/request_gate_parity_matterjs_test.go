@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // collectorRequest is the record of
@@ -32,16 +33,16 @@ func collectorCluster() *spec.Cluster {
 	ab := &spec.Enum{Name: "AB", Bits: 8, Values: []spec.EnumValue{{Value: 0, Name: "A"}, {Value: 1, Name: "B"}}}
 	return &spec.Cluster{
 		ID: 0xFFF1_FC0D, Name: "Test", Revision: 1,
-		Features: []spec.Feature{{Name: "F", Title: "Feature", Bit: 0, Conformance: op(spec.ConfOptional)}},
+		Features: []spec.Feature{{Name: "F", Title: "Feature", Bit: 0, Conformance: op(schema.ConfOptional)}},
 		Commands: []spec.Command{{
-			ID: 0, Name: "Request", Direction: spec.Request, Response: "status", Conformance: op(spec.ConfMandatory),
-			Access: spec.Access{Write: spec.PrivilegeOperate}, Decode: decodesAs[collectorRequest](),
+			ID: 0, Name: "Request", Direction: spec.Request, Response: "status", Conformance: op(schema.ConfMandatory),
+			Access: spec.Access{Write: datatype.PrivilegeOperate}, Decode: decodesAs[collectorRequest](),
 			Fields: []spec.Field{
-				{ID: 0, Name: "Num", Type: spec.Type{Kind: spec.KindInt, Bits: 8}, Conformance: op(spec.ConfMandatory), Constraint: spec.Constraint{Text: "max 5", Max: &spec.Bound{Int: 5}}},
-				{ID: 1, Name: "Mode", Type: spec.Type{Kind: spec.KindEnum, Bits: 8, Enum: ab}, Conformance: spec.Conformance{Text: "F", Op: spec.ConfName, Name: "F"}},
+				{ID: 0, Name: "Num", Type: spec.Type{Kind: spec.KindInt, Bits: 8}, Conformance: op(schema.ConfMandatory), Constraint: spec.Constraint{Text: "max 5", Max: &spec.Bound{Int: 5}}},
+				{ID: 1, Name: "Mode", Type: spec.Type{Kind: spec.KindEnum, Bits: 8, Enum: ab}, Conformance: spec.Conformance{Text: "F", Op: schema.ConfName, Name: "F"}},
 				{
 					ID: 2, Name: "Modes", Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Kind: spec.KindEnum, Bits: 8, Enum: ab}}},
-					Conformance: op(spec.ConfMandatory), Constraint: spec.Constraint{Text: "max 1", Max: &spec.Bound{Int: 1}},
+					Conformance: op(schema.ConfMandatory), Constraint: spec.Constraint{Text: "max 1", Max: &spec.Bound{Int: 1}},
 				},
 			},
 		}},
@@ -114,22 +115,22 @@ type gateRequest struct {
 // as command 1 with INVALID_COMMAND.
 func gateCluster() *spec.Cluster {
 	ab := &spec.Enum{Name: "AB", Bits: 8, Values: []spec.EnumValue{{Value: 0, Name: "A"}, {Value: 1, Name: "B"}}}
-	gated := &spec.Enum{Name: "Gated", Bits: 8, Values: []spec.EnumValue{{Value: 0, Name: "A"}, {Value: 1, Name: "B", Conformance: spec.Conformance{Text: "F", Op: spec.ConfName, Name: "F"}}}}
+	gated := &spec.Enum{Name: "Gated", Bits: 8, Values: []spec.EnumValue{{Value: 0, Name: "A"}, {Value: 1, Name: "B", Conformance: spec.Conformance{Text: "F", Op: schema.ConfName, Name: "F"}}}}
 	free := &spec.Enum{Name: "Free", Bits: 8}
 	flags := &spec.Bitmap{Name: "Flags", Bits: 8, Members: []spec.BitmapMember{{Name: "One", Bit: 0, Width: 1}}}
 	fields := []spec.Field{
-		{ID: 0, Name: "Flags", Type: spec.Type{Kind: spec.KindBitmap, Bits: 8, Bitmap: flags}, Conformance: op(spec.ConfMandatory)},
-		{ID: 1, Name: "Mode", Type: spec.Type{Kind: spec.KindEnum, Bits: 8, Enum: ab}, Conformance: op(spec.ConfMandatory)},
-		{ID: 2, Name: "Gated", Type: spec.Type{Kind: spec.KindEnum, Bits: 8, Enum: gated}, Conformance: op(spec.ConfMandatory)},
-		{ID: 3, Name: "Free", Type: spec.Type{Kind: spec.KindEnum, Bits: 8, Enum: free}, Conformance: op(spec.ConfMandatory)},
+		{ID: 0, Name: "Flags", Type: spec.Type{Kind: spec.KindBitmap, Bits: 8, Bitmap: flags}, Conformance: op(schema.ConfMandatory)},
+		{ID: 1, Name: "Mode", Type: spec.Type{Kind: spec.KindEnum, Bits: 8, Enum: ab}, Conformance: op(schema.ConfMandatory)},
+		{ID: 2, Name: "Gated", Type: spec.Type{Kind: spec.KindEnum, Bits: 8, Enum: gated}, Conformance: op(schema.ConfMandatory)},
+		{ID: 3, Name: "Free", Type: spec.Type{Kind: spec.KindEnum, Bits: 8, Enum: free}, Conformance: op(schema.ConfMandatory)},
 	}
 	return &spec.Cluster{
 		ID: 0xFFF1_FC0E, Name: "Gate", Revision: 1,
-		Features: []spec.Feature{{Name: "F", Title: "Feature", Bit: 0, Conformance: op(spec.ConfOptional)}},
+		Features: []spec.Feature{{Name: "F", Title: "Feature", Bit: 0, Conformance: op(schema.ConfOptional)}},
 		Commands: []spec.Command{
-			{ID: 0, Name: "Plain", Direction: spec.Request, Decode: decodesAs[gateRequest](), Response: "status", Conformance: op(spec.ConfMandatory), Access: spec.Access{Write: spec.PrivilegeOperate}, Fields: fields},
+			{ID: 0, Name: "Plain", Direction: spec.Request, Decode: decodesAs[gateRequest](), Response: "status", Conformance: op(schema.ConfMandatory), Access: spec.Access{Write: datatype.PrivilegeOperate}, Fields: fields},
 			{
-				ID: 1, Name: "Refused", Direction: spec.Request, Decode: decodesAs[gateRequest](), Response: "status", Conformance: op(spec.ConfMandatory), Access: spec.Access{Write: spec.PrivilegeOperate}, Fields: fields,
+				ID: 1, Name: "Refused", Direction: spec.Request, Decode: decodesAs[gateRequest](), Response: "status", Conformance: op(schema.ConfMandatory), Access: spec.Access{Write: datatype.PrivilegeOperate}, Fields: fields,
 				Check: spec.RequestCheck{Refusal: im.StatusInvalidCommand},
 			},
 		},

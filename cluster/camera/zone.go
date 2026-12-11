@@ -465,7 +465,7 @@ func zoneRequestOf[T any](fields any, name string) (T, error) {
 // (CONSTRAINT_ERROR). Mirrors matter.js ZoneManagementServer.ts:199-203 at
 // db91886c (#assertFocusSupported).
 func (z *Zones) assertFocusSupported(zone zmdef.TwoDCartesianZoneStruct) error {
-	if zone.Use == zmdef.ZoneUseFocus && !z.HasFeature("FOCUSZONES") {
+	if zone.Use == zmdef.ZoneUseFocus && !z.HasFeature(zmdef.FeatureFocusZones) {
 		return spec.Errorf(im.StatusConstraintError, "ZoneManagement: a Focus zone without FOCUSZONES")
 	}
 	return nil
@@ -622,7 +622,7 @@ func (z *Zones) validateTrigger(t zmdef.ZoneTriggerControlStruct) error {
 	switch {
 	case t.InitialDuration < 1, t.AugmentationDuration > t.InitialDuration, t.MaxDuration < t.InitialDuration: // :135-139
 		return spec.Errorf(im.StatusConstraintError, "ZoneManagement: trigger durations %d/%d/%d", t.InitialDuration, t.AugmentationDuration, t.MaxDuration)
-	case z.HasFeature("PERZONESENS") != (t.Sensitivity != nil): // :141-147
+	case z.HasFeature(zmdef.FeaturePerZoneSensitivity) != (t.Sensitivity != nil): // :141-147
 		return spec.Errorf(im.StatusInvalidCommand, "ZoneManagement: trigger Sensitivity does not match PERZONESENS")
 	case t.Sensitivity != nil && (*t.Sensitivity < 1 || *t.Sensitivity > z.cfg.SensitivityMax): // :148-152
 		return spec.Errorf(im.StatusConstraintError, "ZoneManagement: trigger Sensitivity %d outside 1 to %d", *t.Sensitivity, z.cfg.SensitivityMax)

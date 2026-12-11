@@ -16,6 +16,7 @@ package timeformatlocalization
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Cluster identity.
@@ -40,6 +41,12 @@ const (
 	FeatureCalendarFormat Feature = 1 << 0 // CALFMT, O
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the TimeFormatLocalization cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // CalendarTypeEnum is the CalendarTypeEnum enum8.
 type CalendarTypeEnum uint8
 
@@ -62,19 +69,19 @@ const (
 
 // CalendarTypeEnumDef describes CalendarTypeEnum.
 var CalendarTypeEnumDef = &spec.Enum{Name: "CalendarTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Buddhist", Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-	{Value: 1, Name: "Chinese", Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-	{Value: 2, Name: "Coptic", Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-	{Value: 3, Name: "Ethiopian", Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-	{Value: 4, Name: "Gregorian", Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-	{Value: 5, Name: "Hebrew", Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-	{Value: 6, Name: "Indian", Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-	{Value: 7, Name: "Islamic", Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-	{Value: 8, Name: "Japanese", Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-	{Value: 9, Name: "Korean", Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-	{Value: 10, Name: "Persian", Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-	{Value: 11, Name: "Taiwanese", Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-	{Value: 255, Name: "UseActiveLocale", Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
+	{Value: 0, Name: "Buddhist", Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+	{Value: 1, Name: "Chinese", Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+	{Value: 2, Name: "Coptic", Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+	{Value: 3, Name: "Ethiopian", Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+	{Value: 4, Name: "Gregorian", Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+	{Value: 5, Name: "Hebrew", Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+	{Value: 6, Name: "Indian", Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+	{Value: 7, Name: "Islamic", Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+	{Value: 8, Name: "Japanese", Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+	{Value: 9, Name: "Korean", Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+	{Value: 10, Name: "Persian", Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+	{Value: 11, Name: "Taiwanese", Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+	{Value: 255, Name: "UseActiveLocale", Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
 }}
 
 // HourFormatEnum is the HourFormatEnum enum8.
@@ -89,38 +96,38 @@ const (
 
 // HourFormatEnumDef describes HourFormatEnum.
 var HourFormatEnumDef = &spec.Enum{Name: "HourFormatEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "12Hr", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "24Hr", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 255, Name: "UseActiveLocale", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "12Hr", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "24Hr", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 255, Name: "UseActiveLocale", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // Definition is the TimeFormatLocalization cluster definition.
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "CALFMT", Title: "CalendarFormat", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+		{Name: "CALFMT", Title: "CalendarFormat", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrHourFormat, Name: "HourFormat",
 			Type:        spec.Type{Name: "HourFormatEnum", Kind: spec.KindEnum, Bits: 8, Enum: HourFormatEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrActiveCalendarType, Name: "ActiveCalendarType",
 			Type:        spec.Type{Name: "CalendarTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: CalendarTypeEnumDef},
-			Conformance: spec.Conformance{Text: "CALFMT", Op: spec.ConfName, Name: "CALFMT"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "CALFMT", Op: schema.ConfName, Name: "CALFMT"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "in supportedCalendarTypes", In: "supportedCalendarTypes"},
 		},
 		{
 			ID: AttrSupportedCalendarTypes, Name: "SupportedCalendarTypes",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CalendarTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: CalendarTypeEnumDef}}},
-			Conformance: spec.Conformance{Text: "CALFMT", Op: spec.ConfName, Name: "CALFMT"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "CALFMT", Op: schema.ConfName, Name: "CALFMT"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 		},

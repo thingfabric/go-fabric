@@ -182,7 +182,7 @@ type bqSwitch struct {
 	nodeID   datatype.NodeID
 	switches []*device.OnOffLightSwitch
 	eps      []datatype.EndpointNumber
-	keyMap   []core.GroupKeyMapStruct
+	keyMap   []gkmdef.GroupKeyMapStruct
 }
 
 // bqOptions shapes a bqSwitch.
@@ -250,10 +250,10 @@ func newBQSwitch(t *testing.T, o bqOptions) *bqSwitch {
 
 // writeBinding sets the Binding list of switch i locally —
 // `agent.get(BindingServer).state.binding = [...]` — on the fabric.
-func (b *bqSwitch) writeBinding(t *testing.T, i int, entries ...core.TargetStruct) {
+func (b *bqSwitch) writeBinding(t *testing.T, i int, entries ...bindingdef.TargetStruct) {
 	t.Helper()
 	if entries == nil {
-		entries = []core.TargetStruct{}
+		entries = []bindingdef.TargetStruct{}
 	}
 	if err := b.dev.Act(func(*node.Node) error {
 		_, err := b.switches[i].Binding().Underlying().MatterWrite(contract.WithSubject(parityCtx(t), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: b.fabric}), bindingdef.AttrBinding, entries)
@@ -267,7 +267,7 @@ func (b *bqSwitch) writeBinding(t *testing.T, i int, entries ...core.TargetStruc
 // group mapped to it in GroupKeyMap, on the root's GroupKeyManagement.
 func (b *bqSwitch) provisionKey(t *testing.T, group datatype.GroupID, keySet uint16) {
 	t.Helper()
-	b.keyMap = append(b.keyMap, core.GroupKeyMapStruct{GroupID: group, GroupKeySetID: keySet, FabricIndex: b.fabric})
+	b.keyMap = append(b.keyMap, gkmdef.GroupKeyMapStruct{GroupId: group, GroupKeySetId: keySet, FabricIndex: b.fabric})
 	if err := b.dev.Act(func(n *node.Node) error {
 		gkm := n.Root().GroupKeyManagement
 		if _, err := gkm.MatterInvoke(adminContext(b.fabric), 0x00, gkmdef.KeySetWriteRequest{GroupKeySet: gkmdef.GroupKeySetStruct{
@@ -299,8 +299,8 @@ func (b *bqSwitch) waitReason(t *testing.T, level slog.Level, reason string) {
 }
 
 // selfBinding is an entry naming our node and endpoint, no cluster.
-func (b *bqSwitch) selfBinding(ep datatype.EndpointNumber) core.TargetStruct {
-	return core.TargetStruct{Node: b.nodeID, Endpoint: ep, EndpointPresent: true}
+func (b *bqSwitch) selfBinding(ep datatype.EndpointNumber) bindingdef.TargetStruct {
+	return bindingdef.TargetStruct{Node: new(b.nodeID), Endpoint: new(ep)}
 }
 
 // TestBindingManagerNodeParityMatterJS ports the cases of the describe
@@ -360,8 +360,8 @@ func TestBindingManagerNodeParityMatterJS(t *testing.T) {
 		b := newBQSwitch(t, bqOptions{switches: 2})
 		h := observeBindings(b.dev.Node().Bindings())
 		b.provisionKey(t, 7, bqKeySet)
-		b.writeBinding(t, 0, core.TargetStruct{Group: 7})
-		b.writeBinding(t, 1, core.TargetStruct{Group: 7})
+		b.writeBinding(t, 0, bindingdef.TargetStruct{Group: new(datatype.GroupID(7))})
+		b.writeBinding(t, 1, bindingdef.TargetStruct{Group: new(datatype.GroupID(7))})
 		b.eventually(t, "both group bindings established", func() bool { return len(h.takeEstablished()) == 2 })
 		got := h.takeEstablished()
 		if got[0].Kind != binding.KindGroup || got[1].Kind != binding.KindGroup {
@@ -382,7 +382,7 @@ func TestBindingManagerNodeParityMatterJS(t *testing.T) {
 		b := newBQSwitch(t, bqOptions{})
 		h := observeBindings(b.dev.Node().Bindings())
 		entry := b.selfBinding(b.eps[0])
-		entry.Cluster = 0x0006
+		entry.Cluster = new(datatype.ClusterID(0x0006))
 		b.writeBinding(t, 0, entry)
 		b.waitReason(t, slog.LevelWarn, "Self-binding references cluster not installed as server on target endpoint")
 		if got := h.takeEstablished(); len(got) != 0 {
@@ -412,7 +412,7 @@ func TestBindingManagerNodeParityMatterJS(t *testing.T) {
 	t.Run("kind=group resolves on a key provisioned after its fabric was replaced", func(t *testing.T) {
 		b := newBQSwitch(t, bqOptions{})
 		h := observeBindings(b.dev.Node().Bindings())
-		b.writeBinding(t, 0, core.TargetStruct{Group: 46})
+		b.writeBinding(t, 0, bindingdef.TargetStruct{Group: new(datatype.GroupID(46))})
 		b.waitReason(t, slog.LevelInfo, "Group binding waits for the fabric to hold a key for the group")
 		if got := h.takeEstablished(); len(got) != 0 {
 			t.Fatalf("established %+v before the key", got)
@@ -435,7 +435,7 @@ func TestBindingManagerNodeParityMatterJS(t *testing.T) {
 	t.Run("kind=group resolves on a key provisioned through the fabric object a replacement superseded", func(t *testing.T) {
 		b := newBQSwitch(t, bqOptions{})
 		h := observeBindings(b.dev.Node().Bindings())
-		b.writeBinding(t, 0, core.TargetStruct{Group: 45})
+		b.writeBinding(t, 0, bindingdef.TargetStruct{Group: new(datatype.GroupID(45))})
 		b.waitReason(t, slog.LevelInfo, "Group binding waits for the fabric to hold a key for the group")
 		replace(t, b)
 		res, err := fabrictest.Invoke(parityCtx(t), b.pair, im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x003F, Command: 0x00}, keySetWrite{id: bqKeySet})

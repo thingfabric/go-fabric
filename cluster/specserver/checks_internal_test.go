@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 type nested struct {
@@ -31,11 +32,11 @@ func TestStructAndListChecks(t *testing.T) {
 		{ID: 3, Name: "free-form", Type: spec.Type{Kind: spec.KindAny}},
 	}}
 	def := &spec.Cluster{ID: 0xFFF1_FC01, Name: "Synthetic", Revision: 1, Attributes: []spec.Attribute{
-		{ID: 0, Name: "Nested", Type: spec.Type{Kind: spec.KindStruct, Struct: st}, Conformance: spec.Conformance{Op: spec.ConfMandatory}},
-		{ID: 1, Name: "Bytes", Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Kind: spec.KindUint, Bits: 8}}}, Conformance: spec.Conformance{Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "all[min 1]", Entry: &spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}}},
-		{ID: 2, Name: "Untyped", Type: spec.Type{Kind: spec.KindList}, Conformance: spec.Conformance{Op: spec.ConfMandatory}},
-		{ID: 3, Name: "Opaque", Type: spec.Type{Kind: spec.KindStruct}, Conformance: spec.Conformance{Op: spec.ConfMandatory}},
-		{ID: 4, Name: "Missing", Type: spec.Type{Kind: spec.KindStruct, Struct: &spec.Struct{Fields: []spec.Field{{Name: "absent", Type: spec.Type{Kind: spec.KindBool}}}}}, Conformance: spec.Conformance{Op: spec.ConfMandatory}},
+		{ID: 0, Name: "Nested", Type: spec.Type{Kind: spec.KindStruct, Struct: st}, Conformance: spec.Conformance{Op: schema.ConfMandatory}},
+		{ID: 1, Name: "Bytes", Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Kind: spec.KindUint, Bits: 8}}}, Conformance: spec.Conformance{Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "all[min 1]", Entry: &spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}}},
+		{ID: 2, Name: "Untyped", Type: spec.Type{Kind: spec.KindList}, Conformance: spec.Conformance{Op: schema.ConfMandatory}},
+		{ID: 3, Name: "Opaque", Type: spec.Type{Kind: spec.KindStruct}, Conformance: spec.Conformance{Op: schema.ConfMandatory}},
+		{ID: 4, Name: "Missing", Type: spec.Type{Kind: spec.KindStruct, Struct: &spec.Struct{Fields: []spec.Field{{Name: "absent", Type: spec.Type{Kind: spec.KindBool}}}}}, Conformance: spec.Conformance{Op: schema.ConfMandatory}},
 	}}
 	inst, err := NewElements(def, Selection{})
 	if err != nil {

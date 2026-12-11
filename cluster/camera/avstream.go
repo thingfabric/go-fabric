@@ -866,7 +866,7 @@ func (a *AvStream) prioritised(u csdef.StreamUsageEnum) bool {
 // WatermarkEnabled exactly with WMARK and OSDEnabled exactly with OSD
 // (:2076, :2081, :2374, :2379).
 func (a *AvStream) optionalFieldsMatch(watermark, osd *bool) bool {
-	return a.HasFeature("WMARK") == (watermark != nil) && a.HasFeature("OSD") == (osd != nil)
+	return a.HasFeature(csdef.FeatureWatermark) == (watermark != nil) && a.HasFeature(csdef.FeatureOnScreenDisplay) == (osd != nil)
 }
 
 // videoStreamAllocate carries out VideoStreamAllocate. Mirrors chip
@@ -965,9 +965,9 @@ func narrowVideoStream(s *csdef.VideoStreamStruct, r csdef.VideoStreamStruct) bo
 // is given, each INVALID_COMMAND otherwise (:2191-2218, :2501-2529).
 func (a *AvStream) modifyFields(watermark, osd *bool) error {
 	switch {
-	case watermark != nil && !a.HasFeature("WMARK"):
+	case watermark != nil && !a.HasFeature(csdef.FeatureWatermark):
 		return spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: WatermarkEnabled without WMARK")
-	case osd != nil && !a.HasFeature("OSD"):
+	case osd != nil && !a.HasFeature(csdef.FeatureOnScreenDisplay):
 		return spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: OSDEnabled without OSD")
 	case watermark == nil && osd == nil:
 		return spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: neither WatermarkEnabled nor OSDEnabled")

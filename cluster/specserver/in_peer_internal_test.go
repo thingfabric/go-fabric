@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestInPeerReadsTheSiblingSet: an "in" constraint admits a value that
@@ -53,8 +54,8 @@ func testCluster() *spec.Cluster {
 		ID: 0xFFF1_FC01, Name: "CoverageTest", Revision: 1,
 		Attributes: []spec.Attribute{{
 			ID: 0, Name: "Sibling", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead},
 		}},
 	}
 }

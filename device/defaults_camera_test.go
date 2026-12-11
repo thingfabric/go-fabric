@@ -127,7 +127,8 @@ func (fakeProvider) ProvideAnswer(context.Context, uint16, string) error { retur
 func (fakeProvider) ProvideIceCandidates(context.Context, uint16, []wpdef.ICECandidateStruct) error {
 	return nil
 }
-func (fakeProvider) EndSession(context.Context, uint16, uint8) error { return nil }
+
+func (fakeProvider) EndSession(context.Context, uint16, wpdef.WebRTCEndReasonEnum) error { return nil }
 
 type fakePush struct{}
 

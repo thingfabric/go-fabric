@@ -65,7 +65,7 @@ func (p *devPort) ProvideIceCandidates(context.Context, uint16, []wpdef.ICECandi
 	return nil
 }
 
-func (p *devPort) EndSession(_ context.Context, id uint16, _ uint8) error {
+func (p *devPort) EndSession(_ context.Context, id uint16, _ wpdef.WebRTCEndReasonEnum) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.log = append(p.log, fmt.Sprintf("endSession:%d", id))

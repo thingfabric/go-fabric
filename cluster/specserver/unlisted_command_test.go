@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -23,9 +24,9 @@ import (
 var unlistedCluster = &spec.Cluster{
 	ID: 0xFFF1_FC05, Name: "Unlisted", Revision: 1,
 	Commands: []spec.Command{
-		{ID: 0, Name: "Mandatory", Direction: spec.Request, Response: "status", Conformance: op(spec.ConfMandatory), Access: spec.Access{Write: spec.PrivilegeOperate}},
-		{ID: 1, Name: "Optional", Direction: spec.Request, Response: "OptionalResponse", Conformance: op(spec.ConfOptional), Access: spec.Access{Write: spec.PrivilegeOperate}},
-		{ID: 0x10, Name: "OptionalResponse", Direction: spec.Response, Conformance: op(spec.ConfMandatory)},
+		{ID: 0, Name: "Mandatory", Direction: spec.Request, Response: "status", Conformance: op(schema.ConfMandatory), Access: spec.Access{Write: datatype.PrivilegeOperate}},
+		{ID: 1, Name: "Optional", Direction: spec.Request, Response: "OptionalResponse", Conformance: op(schema.ConfOptional), Access: spec.Access{Write: datatype.PrivilegeOperate}},
+		{ID: 0x10, Name: "OptionalResponse", Direction: spec.Response, Conformance: op(schema.ConfMandatory)},
 	},
 }
 

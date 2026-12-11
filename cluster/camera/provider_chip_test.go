@@ -81,7 +81,7 @@ func (m *mockProvider) ProvideIceCandidates(context.Context, uint16, []wpdef.ICE
 	return m.err
 }
 
-func (m *mockProvider) EndSession(_ context.Context, id uint16, _ uint8) error {
+func (m *mockProvider) EndSession(_ context.Context, id uint16, _ wpdef.WebRTCEndReasonEnum) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.ended = append(m.ended, id)

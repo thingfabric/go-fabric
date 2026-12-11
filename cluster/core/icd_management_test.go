@@ -304,7 +304,9 @@ func TestICDManagementRegistrationLifecycle(t *testing.T) {
 		if err := st.RemoveFabric(t.Context(), 2); err != nil {
 			t.Fatal(err)
 		}
-		again.FabricRemoved(t.Context(), 2)
+		if err := again.MatterDropFabric(t.Context(), 2); err != nil {
+			t.Fatalf("MatterDropFabric: %v", err)
+		}
 		if got := again.Registrations(2); len(got) != 0 {
 			t.Fatalf("fabric 2 kept %+v", got)
 		}

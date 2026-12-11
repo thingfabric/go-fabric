@@ -27,6 +27,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureCacheAndSync, FeatureGroupcast)
+	for _, f := range []spec.FeatureBit{FeatureCacheAndSync, FeatureGroupcast} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[GroupKeyMulticastPolicyEnum](t, GroupKeyMulticastPolicyEnumDef, GroupKeyMulticastPolicyPerGroupId, GroupKeyMulticastPolicyAllNodes)
 	spectest.CheckEnum[GroupKeySecurityPolicyEnum](t, GroupKeySecurityPolicyEnumDef, GroupKeySecurityPolicyTrustFirst, GroupKeySecurityPolicyCacheAndSync)
 }

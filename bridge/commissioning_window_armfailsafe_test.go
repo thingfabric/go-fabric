@@ -42,13 +42,13 @@ func TestWireCommissioned_ArmFailSafeOverCASEWhileWindowOpen(t *testing.T) {
 	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {
 		t.Fatal(err)
 	}
-	if r := arm(); r.ErrorCode != core.CommissioningErrorBusyWithOtherAdmin {
+	if r := arm(); r.ErrorCode != gencommdef.CommissioningErrorBusyWithOtherAdmin {
 		t.Fatalf("CASE ArmFailSafe while a window is open: %+v, want BusyWithOtherAdmin", r)
 	}
 	if err := w.RevokeWindow(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if r := arm(); r.ErrorCode != core.CommissioningErrorOK {
+	if r := arm(); r.ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("CASE ArmFailSafe with the window closed: %+v, want OK", r)
 	}
 }

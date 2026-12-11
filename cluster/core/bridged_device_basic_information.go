@@ -15,6 +15,7 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -79,7 +80,7 @@ type BridgedDeviceBasicInformation struct {
 	productID         uint16
 	productLabel      string
 	productURL        string
-	productAppearance *bdbidef.ProductAppearanceStruct
+	productAppearance *bidef.ProductAppearanceStruct
 	hardwareVersion   uint16
 	hardwareString    string
 	softwareVersion   uint32
@@ -181,7 +182,7 @@ type BridgedConfig struct {
 	ProductURL   string
 	// ProductAppearance is served when not nil (an optional attribute,
 	// Rev >= v2); a null PrimaryColor is served as null.
-	ProductAppearance  *bdbidef.ProductAppearanceStruct
+	ProductAppearance  *bidef.ProductAppearanceStruct
 	HardwareVersion    uint16
 	HardwareVersionStr string
 	SoftwareVersion    uint32

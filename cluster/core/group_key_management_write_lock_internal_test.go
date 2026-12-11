@@ -8,6 +8,8 @@ import (
 	"sync"
 	"testing"
 
+	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -78,7 +80,7 @@ func TestGroupKeyMapEveryWriterHoldsWriteMu(t *testing.T) {
 		{"Groupcast unbinds", func() error { return g.removeGroupKeyMapping(ctx, fabric, 0x0101) }},
 		{"controller writes the attribute", func() error {
 			_, err := g.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x0000,
-				[]GroupKeyMapStruct{{GroupID: 0x0102, GroupKeySetID: 7, FabricIndex: fabric}})
+				[]gkmdef.GroupKeyMapStruct{{GroupId: 0x0102, GroupKeySetId: 7, FabricIndex: fabric}})
 			return err
 		}},
 	}

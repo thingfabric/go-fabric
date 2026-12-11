@@ -290,7 +290,7 @@ func nonVolatileKept(clusterID datatype.ClusterID, attrID datatype.AttributeID) 
 		return false
 	}
 	a := def.Attribute(attrID)
-	if a == nil || !a.Quality.NonVolatile || a.Access.Fabric == "F" {
+	if a == nil || !a.Quality.NonVolatile || a.Access.Fabric == spec.FabricScoped {
 		return false
 	}
 	return !keptElsewhere[clusterAttribute{clusterID, attrID}] && !keptElsewhereClusters[clusterID]

@@ -7,6 +7,10 @@ import (
 	"context"
 	"testing"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
+	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -32,29 +36,29 @@ func TestAccessControlReadWithoutSubjectShowsNoEntry(t *testing.T) {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
 	local, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
-	if !ok || len(local.([]core.AccessControlEntryStruct)) == 0 {
+	if !ok || len(local.([]acldef.AccessControlEntryStruct)) == 0 {
 		t.Fatalf("local Acl read = %v (%v), want the seeded entries", local, ok)
 	}
 	v, ok := ac.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("Acl read without a subject: ok=false, want an empty list")
 	}
-	if got := v.([]core.AccessControlEntryStruct); len(got) != 0 {
+	if got := v.([]acldef.AccessControlEntryStruct); len(got) != 0 {
 		t.Fatalf("Acl read without a subject = %+v, want no entry", got)
 	}
 	// Extension: one entry, written on fabric 1.
 	case1 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0xCAFE, FabricFiltered: true})
-	if _, err := ac.MatterWrite(case1, 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t), FabricIndex: 1}}); err != nil {
+	if _, err := ac.MatterWrite(case1, 0x0001, []acldef.AccessControlExtensionStruct{{Data: encodeExtensionTLV(t), FabricIndex: 1}}); err != nil {
 		t.Fatalf("Extension write on fabric 1: %v", err)
 	}
-	if v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001); !ok || len(v.([]core.AccessControlExtensionEntry)) != 1 {
+	if v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001); !ok || len(v.([]acldef.AccessControlExtensionStruct)) != 1 {
 		t.Fatalf("local Extension read = %v (%v), want the written entry", v, ok)
 	}
 	v, ok = ac.MatterRead(context.Background(), 0x0001)
 	if !ok {
 		t.Fatal("Extension read without a subject: ok=false, want an empty list")
 	}
-	if got := v.([]core.AccessControlExtensionEntry); len(got) != 0 {
+	if got := v.([]acldef.AccessControlExtensionStruct); len(got) != 0 {
 		t.Fatalf("Extension read without a subject = %+v, want no entry", got)
 	}
 }
@@ -65,20 +69,20 @@ func TestBindingReadWithoutSubjectShowsNoEntry(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
 	local := contract.WithSubject(context.Background(), contract.InternalSubject())
-	if _, err := b.MatterWrite(local, 0x0000, []core.TargetStruct{
-		{Node: 1, Endpoint: 2, Cluster: 0x0006, FabricIndex: 1},
-		{Node: 3, Endpoint: 4, Cluster: 0x0006, FabricIndex: 2},
+	if _, err := b.MatterWrite(local, 0x0000, []bindingdef.TargetStruct{
+		{Node: new(datatype.NodeID(1)), Endpoint: new(datatype.EndpointNumber(2)), Cluster: new(datatype.ClusterID(0x0006)), FabricIndex: 1},
+		{Node: new(datatype.NodeID(3)), Endpoint: new(datatype.EndpointNumber(4)), Cluster: new(datatype.ClusterID(0x0006)), FabricIndex: 2},
 	}); err != nil {
 		t.Fatalf("local MatterWrite: %v", err)
 	}
-	if v, ok := b.MatterRead(local, 0x0000); !ok || len(v.([]core.TargetStruct)) != 2 {
+	if v, ok := b.MatterRead(local, 0x0000); !ok || len(v.([]bindingdef.TargetStruct)) != 2 {
 		t.Fatalf("local Binding read = %v (%v), want both entries", v, ok)
 	}
 	v, ok := b.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("Binding read without a subject: ok=false, want an empty list")
 	}
-	if got := v.([]core.TargetStruct); len(got) != 0 {
+	if got := v.([]bindingdef.TargetStruct); len(got) != 0 {
 		t.Fatalf("Binding read without a subject = %+v, want no entry", got)
 	}
 }

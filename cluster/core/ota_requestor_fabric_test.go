@@ -4,6 +4,7 @@
 package core
 
 import (
+	"context"
 	"encoding/json"
 	"slices"
 	"testing"
@@ -68,7 +69,9 @@ func TestOTARequestor_FabricRemovalDropsItsProviders(t *testing.T) {
 	h.r.mu.Unlock()
 	announce(t, h, 2, 0x23)
 	announce(t, h, 1, 0x12)
-	h.r.FabricRemoved(2)
+	if err := h.r.MatterDropFabric(context.Background(), 2); err != nil {
+		t.Fatalf("MatterDropFabric: %v", err)
+	}
 	if n := h.activeOf(2); n != 0 {
 		t.Errorf("%d active providers of the removed fabric", n)
 	}

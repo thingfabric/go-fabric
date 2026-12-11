@@ -133,7 +133,7 @@ func TestBridgedDeviceBasicInformationMatchesTheGeneratedDefinition(t *testing.T
 		NodeLabel: "Lamp", UniqueID: "u1", VendorName: "V", VendorID: 0x1234, ProductName: "P", ProductID: 1,
 		HardwareVersion: 1, HardwareVersionStr: "1", SoftwareVersion: 1, SoftwareVersionStr: "1",
 		ManufacturingDate: "20260101", PartNumber: "PN", ProductURL: "https://example.org", ProductLabel: "L",
-		SerialNumber: "S", ProductAppearance: &bdbidef.ProductAppearanceStruct{Finish: 2, PrimaryColor: spec.ValueOf[bdbidef.ColorEnum](3)},
+		SerialNumber: "S", ProductAppearance: &bidef.ProductAppearanceStruct{Finish: 2, PrimaryColor: spec.ValueOf[bidef.ColorEnum](3)},
 	})
 	if err != nil {
 		t.Fatal(err)

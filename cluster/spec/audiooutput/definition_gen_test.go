@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureNameUpdates)
+	for _, f := range []spec.FeatureBit{FeatureNameUpdates} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[OutputTypeEnum](t, OutputTypeEnumDef, OutputTypeHdmi, OutputTypeBt, OutputTypeOptical, OutputTypeHeadphone, OutputTypeInternal, OutputTypeOther)
 }
 

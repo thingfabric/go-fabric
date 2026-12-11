@@ -15,6 +15,7 @@ import (
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Parity with matter.js
@@ -33,15 +34,15 @@ func veCluster(t *testing.T, commands, attributes map[string]veElement) *spec.Cl
 	def := &spec.Cluster{
 		ID: 0xFFF1_FC01, Name: "TestCluster", Revision: 1,
 		Features: []spec.Feature{
-			{Name: "FT", Title: "Feature", Bit: 0, Conformance: op(spec.ConfOptional)},
-			{Name: "OT", Title: "Other", Bit: 1, Conformance: op(spec.ConfOptional)},
+			{Name: "FT", Title: "Feature", Bit: 0, Conformance: op(schema.ConfOptional)},
+			{Name: "OT", Title: "Other", Bit: 1, Conformance: op(schema.ConfOptional)},
 		},
 	}
 	for _, n := range sortedKeys(attributes) {
 		e := attributes[n]
 		def.Attributes = append(def.Attributes, spec.Attribute{
 			ID: datatype.AttributeID(e.id), Name: n, Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: specConformance(t, e.conformance),
-			Access: spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Access: spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		})
 	}
 	for _, n := range sortedKeys(commands) {
@@ -50,7 +51,7 @@ func veCluster(t *testing.T, commands, attributes map[string]veElement) *spec.Cl
 		if e.response {
 			dir = spec.Response
 		}
-		c := spec.Command{ID: datatype.CommandID(e.id), Name: n, Direction: dir, Conformance: specConformance(t, e.conformance), Access: spec.Access{Write: spec.PrivilegeOperate}}
+		c := spec.Command{ID: datatype.CommandID(e.id), Name: n, Direction: dir, Conformance: specConformance(t, e.conformance), Access: spec.Access{Write: datatype.PrivilegeOperate}}
 		if !e.response {
 			c.Response = "status"
 		}
@@ -253,7 +254,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 		t.Parallel()
 		def := veCluster(t, map[string]veElement{"IllegalCommand": {id: 0xFFF1_0100, conformance: "O"}},
 			map[string]veElement{"IllegalAttribute": {id: 0xFFF1_5000, conformance: "O"}})
-		def.Events = []spec.Event{{ID: 0xFFF1_0100, Name: "IllegalEvent", Priority: spec.PriorityInfo, Conformance: op(spec.ConfOptional)}}
+		def.Events = []spec.Event{{ID: 0xFFF1_0100, Name: "IllegalEvent", Priority: spec.PriorityInfo, Conformance: op(schema.ConfOptional)}}
 		_, err := specserver.NewElements(def, specserver.Selection{})
 		if !errors.Is(err, spec.ErrIllegalID) {
 			t.Fatalf("err = %v, want ErrIllegalID", err)

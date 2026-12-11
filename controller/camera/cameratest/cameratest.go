@@ -145,7 +145,7 @@ func (c *Camera) IceCandidates(ctx context.Context, sessionID uint16, candidates
 }
 
 // End ends the session from the camera's side with reason.
-func (c *Camera) End(ctx context.Context, sessionID uint16, reason uint8) error {
+func (c *Camera) End(ctx context.Context, sessionID uint16, reason wpdef.WebRTCEndReasonEnum) error {
 	return c.provider.End(ctx, sessionID, reason)
 }
 
@@ -177,7 +177,7 @@ const (
 type Port struct {
 	mu      sync.Mutex
 	offers  []wpdef.OfferArgs
-	ends    map[uint16]uint8
+	ends    map[uint16]wpdef.WebRTCEndReasonEnum
 	cands   map[uint16][]wpdef.ICECandidateStruct
 	answers map[uint16]string
 	nextID  uint16
@@ -195,7 +195,7 @@ type Port struct {
 // NewPort returns an empty port.
 func NewPort() *Port {
 	return &Port{
-		nextID: 10, ends: map[uint16]uint8{}, cands: map[uint16][]wpdef.ICECandidateStruct{},
+		nextID: 10, ends: map[uint16]wpdef.WebRTCEndReasonEnum{}, cands: map[uint16][]wpdef.ICECandidateStruct{},
 		answers: map[uint16]string{}, refuse: map[Op]error{}, afterErrs: map[uint16]error{},
 	}
 }
@@ -288,7 +288,7 @@ func (p *Port) LastOffer() wpdef.OfferArgs {
 }
 
 // Ended is the reason the session was ended with, false while it is not.
-func (p *Port) Ended(sessionID uint16) (reason uint8, ended bool) {
+func (p *Port) Ended(sessionID uint16) (reason wpdef.WebRTCEndReasonEnum, ended bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	reason, ended = p.ends[sessionID]
@@ -411,7 +411,7 @@ func (p *Port) ProvideIceCandidates(_ context.Context, id uint16, c []wpdef.ICEC
 }
 
 // EndSession implements the WebRTC provider port.
-func (p *Port) EndSession(_ context.Context, id uint16, reason uint8) error {
+func (p *Port) EndSession(_ context.Context, id uint16, reason wpdef.WebRTCEndReasonEnum) error {
 	if err := p.refused(OpEndSession); err != nil {
 		return err
 	}

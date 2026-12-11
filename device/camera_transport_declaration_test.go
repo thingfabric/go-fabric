@@ -34,7 +34,10 @@ func (transportPorts) ProvideAnswer(context.Context, uint16, string) error { ret
 func (transportPorts) ProvideIceCandidates(context.Context, uint16, []wpdef.ICECandidateStruct) error {
 	return nil
 }
-func (transportPorts) EndSession(context.Context, uint16, uint8) error { return nil }
+
+func (transportPorts) EndSession(context.Context, uint16, wpdef.WebRTCEndReasonEnum) error {
+	return nil
+}
 
 func (transportPorts) AllocatePushTransport(context.Context, uint16, datatype.FabricIndex, padef.TransportOptionsStruct, padef.TLSCredentials) error {
 	return nil

@@ -435,12 +435,14 @@ var operationalCommands = portSet{ports: []portDecl{{
 	name: "CommandHandler",
 	doc: []string{
 		"CommandHandler performs a command the kit's server accepted and",
-		"checked against the state (cluster/opstate): it moves",
-		"OperationalState through the device's typed Set and returns the",
-		"ErrorStateStruct the response reports, the zero value for",
-		"NoError; an error answers its status, FAILURE without one.",
+		"checked against the state (cluster/opstate), one method per",
+		"command the cluster defines: it moves OperationalState through the",
+		"device's typed Set and returns the ErrorStateStruct the response",
+		"reports, the zero value for NoError; an error answers its status,",
+		"FAILURE without one. A command the declaration does not accept",
+		"(Declare.Commands) is never called.",
 	},
-	methods: []string{"HandleOperationalCommand(ctx context.Context, cmdID datatype.CommandID) (ErrorStateStruct, error)"},
+	commands: &commandMethods{sig: "(ctx context.Context) (ErrorStateStruct, error)"},
 }}}
 
 // alarmDelegate is the port of the three AlarmBase derivations: the one
@@ -455,8 +457,8 @@ var alarmDelegate = portSet{ports: []portDecl{{
 		"Without one every command is accepted (cluster/alarmbase).",
 	},
 	methods: []string{
-		"ModifyEnabledAlarms(ctx context.Context, mask uint32) error",
-		"ResetAlarms(ctx context.Context, alarms uint32) error",
+		"ModifyEnabledAlarms(ctx context.Context, mask AlarmBitmap) error",
+		"ResetAlarms(ctx context.Context, alarms AlarmBitmap) error",
 	},
 }}}
 

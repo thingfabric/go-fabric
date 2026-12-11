@@ -16,6 +16,7 @@ package tlscertificatemanagement
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -102,9 +103,9 @@ func (v TLSCertStruct) Clone() TLSCertStruct {
 
 // TLSCertStructDef describes TLSCertStruct.
 var TLSCertStructDef = &spec.Struct{Name: "TLSCertStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Caid", Type: spec.Type{Name: "TLSCAID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
-	{ID: 1, Name: "Certificate", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "max 3000", Max: &spec.Bound{Int: 3000}}},
-	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
+	{ID: 0, Name: "Caid", Type: spec.Type{Name: "TLSCAID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
+	{ID: 1, Name: "Certificate", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 3000", Max: &spec.Bound{Int: 3000}}},
+	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
 
 // TLSClientCertificateDetailStruct is the TLSClientCertificateDetailStruct struct.
@@ -182,10 +183,10 @@ func (v TLSClientCertificateDetailStruct) Clone() TLSClientCertificateDetailStru
 
 // TLSClientCertificateDetailStructDef describes TLSClientCertificateDetailStruct.
 var TLSClientCertificateDetailStructDef = &spec.Struct{Name: "TLSClientCertificateDetailStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Ccdid", Type: spec.Type{Name: "TLSCCDID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
-	{ID: 1, Name: "ClientCertificate", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 3000", Max: &spec.Bound{Int: 3000}}},
-	{ID: 2, Name: "IntermediateCertificates", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}}}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "max 10[max 3000]", Max: &spec.Bound{Int: 10}, Entry: &spec.Constraint{Text: "max 3000", Max: &spec.Bound{Int: 3000}}}},
-	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
+	{ID: 0, Name: "Ccdid", Type: spec.Type{Name: "TLSCCDID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
+	{ID: 1, Name: "ClientCertificate", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 3000", Max: &spec.Bound{Int: 3000}}},
+	{ID: 2, Name: "IntermediateCertificates", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}}}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 10[max 3000]", Max: &spec.Bound{Int: 10}, Entry: &spec.Constraint{Text: "max 3000", Max: &spec.Bound{Int: 3000}}}},
+	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
 
 // ProvisionRootCertificateRequest is the ProvisionRootCertificate command payload.
@@ -753,16 +754,16 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMaxRootCertificates, Name: "MaxRootCertificates",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "5 to 254", Min: &spec.Bound{Int: 5}, Max: &spec.Bound{Int: 254}},
 		},
 		{
 			ID: AttrProvisionedRootCertificates, Name: "ProvisionedRootCertificates",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TLSCertStruct", Kind: spec.KindStruct, Struct: TLSCertStructDef}, FabricSensitive: true}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView, Fabric: "S"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView, Fabric: spec.FabricSensitive},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "max maxRootCertificates", Max: &spec.Bound{Ref: "maxRootCertificates"}},
 			Decode:      decodeAttrProvisionedRootCertificates,
@@ -770,16 +771,16 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMaxClientCertificates, Name: "MaxClientCertificates",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "2 to 254", Min: &spec.Bound{Int: 2}, Max: &spec.Bound{Int: 254}},
 		},
 		{
 			ID: AttrProvisionedClientCertificates, Name: "ProvisionedClientCertificates",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TLSClientCertificateDetailStruct", Kind: spec.KindStruct, Struct: TLSClientCertificateDetailStructDef}, FabricSensitive: true}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView, Fabric: "S"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView, Fabric: spec.FabricSensitive},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "max maxClientCertificates", Max: &spec.Bound{Ref: "maxClientCertificates"}},
 			Decode:      decodeAttrProvisionedClientCertificates,
@@ -789,150 +790,150 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdProvisionRootCertificate, Name: "ProvisionRootCertificate", Direction: spec.Request,
 			Response:    "ProvisionRootCertificateResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Certificate", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 3000", Max: &spec.Bound{Int: 3000}}},
-				{ID: 1, Name: "Caid", Type: spec.Type{Name: "TLSCAID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 0, Name: "Certificate", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 3000", Max: &spec.Bound{Int: 3000}}},
+				{ID: 1, Name: "Caid", Type: spec.Type{Name: "TLSCAID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 			},
 			Decode: decodeProvisionRootCertificateRequest,
 		},
 		{
 			ID: CmdProvisionRootCertificateResponse, Name: "ProvisionRootCertificateResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Caid", Type: spec.Type{Name: "TLSCAID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
+				{ID: 0, Name: "Caid", Type: spec.Type{Name: "TLSCAID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
 			},
 			Decode: decodeProvisionRootCertificateResponse,
 		},
 		{
 			ID: CmdFindRootCertificate, Name: "FindRootCertificate", Direction: spec.Request,
 			Response:    "FindRootCertificateResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Caid", Type: spec.Type{Name: "TLSCAID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 0, Name: "Caid", Type: spec.Type{Name: "TLSCAID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 			},
 			Decode: decodeFindRootCertificateRequest,
 		},
 		{
 			ID: CmdFindRootCertificateResponse, Name: "FindRootCertificateResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "CertificateDetails", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TLSCertStruct", Kind: spec.KindStruct, Struct: TLSCertStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxRootCertificates", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxRootCertificates"}}},
+				{ID: 0, Name: "CertificateDetails", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TLSCertStruct", Kind: spec.KindStruct, Struct: TLSCertStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxRootCertificates", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxRootCertificates"}}},
 			},
 			Decode: decodeFindRootCertificateResponse,
 		},
 		{
 			ID: CmdLookupRootCertificate, Name: "LookupRootCertificate", Direction: spec.Request,
 			Response:    "LookupRootCertificateResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Fingerprint", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
+				{ID: 0, Name: "Fingerprint", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
 			},
 			Decode: decodeLookupRootCertificateRequest,
 		},
 		{
 			ID: CmdLookupRootCertificateResponse, Name: "LookupRootCertificateResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Caid", Type: spec.Type{Name: "TLSCAID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
+				{ID: 0, Name: "Caid", Type: spec.Type{Name: "TLSCAID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
 			},
 			Decode: decodeLookupRootCertificateResponse,
 		},
 		{
 			ID: CmdRemoveRootCertificate, Name: "RemoveRootCertificate", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Caid", Type: spec.Type{Name: "TLSCAID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
+				{ID: 0, Name: "Caid", Type: spec.Type{Name: "TLSCAID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
 			},
 			Decode: decodeRemoveRootCertificateRequest,
 		},
 		{
 			ID: CmdClientCsr, Name: "ClientCsr", Direction: spec.Request,
 			Response:    "ClientCsrResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Nonce", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "32", Value: &spec.Bound{Int: 32}}},
-				{ID: 1, Name: "Ccdid", Type: spec.Type{Name: "TLSCCDID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
+				{ID: 0, Name: "Nonce", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "32", Value: &spec.Bound{Int: 32}}},
+				{ID: 1, Name: "Ccdid", Type: spec.Type{Name: "TLSCCDID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
 			},
 			Decode: decodeClientCsrRequest,
 		},
 		{
 			ID: CmdClientCsrResponse, Name: "ClientCsrResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Ccdid", Type: spec.Type{Name: "TLSCCDID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
-				{ID: 1, Name: "Csr", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 3000", Max: &spec.Bound{Int: 3000}}},
-				{ID: 2, Name: "NonceSignature", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 128", Max: &spec.Bound{Int: 128}}},
+				{ID: 0, Name: "Ccdid", Type: spec.Type{Name: "TLSCCDID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
+				{ID: 1, Name: "Csr", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 3000", Max: &spec.Bound{Int: 3000}}},
+				{ID: 2, Name: "NonceSignature", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 128", Max: &spec.Bound{Int: 128}}},
 			},
 			Decode: decodeClientCsrResponse,
 		},
 		{
 			ID: CmdProvisionClientCertificate, Name: "ProvisionClientCertificate", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Ccdid", Type: spec.Type{Name: "TLSCCDID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
-				{ID: 1, Name: "ClientCertificate", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 3000", Max: &spec.Bound{Int: 3000}}},
-				{ID: 2, Name: "IntermediateCertificates", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 10[max 3000]", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 10}, Entry: &spec.Constraint{Text: "max 3000", Max: &spec.Bound{Int: 3000}}}},
+				{ID: 0, Name: "Ccdid", Type: spec.Type{Name: "TLSCCDID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
+				{ID: 1, Name: "ClientCertificate", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 3000", Max: &spec.Bound{Int: 3000}}},
+				{ID: 2, Name: "IntermediateCertificates", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 10[max 3000]", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 10}, Entry: &spec.Constraint{Text: "max 3000", Max: &spec.Bound{Int: 3000}}}},
 			},
 			Decode: decodeProvisionClientCertificateRequest,
 		},
 		{
 			ID: CmdFindClientCertificate, Name: "FindClientCertificate", Direction: spec.Request,
 			Response:    "FindClientCertificateResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Ccdid", Type: spec.Type{Name: "TLSCCDID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 0, Name: "Ccdid", Type: spec.Type{Name: "TLSCCDID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 			},
 			Decode: decodeFindClientCertificateRequest,
 		},
 		{
 			ID: CmdFindClientCertificateResponse, Name: "FindClientCertificateResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "CertificateDetails", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TLSClientCertificateDetailStruct", Kind: spec.KindStruct, Struct: TLSClientCertificateDetailStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxClientCertificates", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxClientCertificates"}}},
+				{ID: 0, Name: "CertificateDetails", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TLSClientCertificateDetailStruct", Kind: spec.KindStruct, Struct: TLSClientCertificateDetailStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxClientCertificates", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxClientCertificates"}}},
 			},
 			Decode: decodeFindClientCertificateResponse,
 		},
 		{
 			ID: CmdLookupClientCertificate, Name: "LookupClientCertificate", Direction: spec.Request,
 			Response:    "LookupClientCertificateResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Fingerprint", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
+				{ID: 0, Name: "Fingerprint", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
 			},
 			Decode: decodeLookupClientCertificateRequest,
 		},
 		{
 			ID: CmdLookupClientCertificateResponse, Name: "LookupClientCertificateResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Ccdid", Type: spec.Type{Name: "TLSCCDID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
+				{ID: 0, Name: "Ccdid", Type: spec.Type{Name: "TLSCCDID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
 			},
 			Decode: decodeLookupClientCertificateResponse,
 		},
 		{
 			ID: CmdRemoveClientCertificate, Name: "RemoveClientCertificate", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Ccdid", Type: spec.Type{Name: "TLSCCDID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
+				{ID: 0, Name: "Ccdid", Type: spec.Type{Name: "TLSCCDID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
 			},
 			Decode: decodeRemoveClientCertificateRequest,
 		},

@@ -109,7 +109,7 @@ func TestGencomm_CompleteHookPanicStillEndsTheWindowAndClosesPASE(t *testing.T) 
 	st := memstore.New()
 	var logged bytes.Buffer
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability:          core.RegulatoryIndoor,
+		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 		FailSafeExpiryLengthSeconds: 900,
 		Settings:                    st,
 		Logger:                      slog.New(slog.NewTextHandler(&logged, nil)),

@@ -249,7 +249,9 @@ func (p *testCameraPort) ProvideIceCandidates(context.Context, uint16, []wpdef.I
 	return nil
 }
 
-func (p *testCameraPort) EndSession(context.Context, uint16, uint8) error { return nil }
+func (p *testCameraPort) EndSession(context.Context, uint16, wpdef.WebRTCEndReasonEnum) error {
+	return nil
+}
 
 func (p *testCameraPort) VideoStreamAllocate(_ context.Context, args csdef.VideoStreamStruct) (uint16, error) {
 	return args.VideoStreamId, nil

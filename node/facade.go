@@ -8,6 +8,8 @@ import (
 	"database/sql"
 	"fmt"
 
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 
@@ -156,14 +158,14 @@ const (
 	PBKDFSaltMax = spake2.PBKDFMaxSaltSize
 )
 
-// The RegulatoryLocationTypeEnum values (mattercore.RegulatoryIndoor, …).
+// The values of the generated [gencommdef.RegulatoryLocationTypeEnum].
 // [Commissioning].LocationCapability takes RegulatoryOutdoor or
 // RegulatoryIndoorOutdoor; RegulatoryIndoor is its zero value and reads as
 // the default, IndoorOutdoor — Indoor is [Commissioning].IndoorOnly.
 const (
-	RegulatoryIndoor        = mattercore.RegulatoryIndoor
-	RegulatoryOutdoor       = mattercore.RegulatoryOutdoor
-	RegulatoryIndoorOutdoor = mattercore.RegulatoryIndoorOutdoor
+	RegulatoryIndoor        = gencommdef.RegulatoryLocationTypeIndoor
+	RegulatoryOutdoor       = gencommdef.RegulatoryLocationTypeOutdoor
+	RegulatoryIndoorOutdoor = gencommdef.RegulatoryLocationTypeIndoorOutdoor
 )
 
 // SoftwareVersionFromString maps a version string such as "1.4.2" to the

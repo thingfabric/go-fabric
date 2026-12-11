@@ -15,7 +15,6 @@ import (
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 )
 
@@ -225,15 +224,25 @@ func (l *demoLock) IsLocked() (locked, observed bool) {
 	return l.locked, true
 }
 
-// LockInvoke implements [lockdef.StateSource]. A jammed bolt refuses to
+// LockDoor implements [lockdef.StateSource]. A jammed bolt refuses to
 // move.
-func (l *demoLock) LockInvoke(_ context.Context, cmdID datatype.CommandID) error {
+func (l *demoLock) LockDoor(context.Context) error { return l.move(true) }
+
+// UnlockDoor implements [lockdef.StateSource], as LockDoor.
+func (l *demoLock) UnlockDoor(context.Context) error { return l.move(false) }
+
+// UnboltDoor implements [lockdef.StateSource]: the demo lock has no latch
+// beside its bolt, so unbolting unlocks.
+func (l *demoLock) UnboltDoor(context.Context) error { return l.move(false) }
+
+// move drives the bolt to locked or unlocked.
+func (l *demoLock) move(lock bool) error {
 	l.mu.Lock()
 	if l.jammed {
 		l.mu.Unlock()
 		return fmt.Errorf("lock %s: bolt jammed", l.name)
 	}
-	l.locked = cmdID == lockdef.CmdLockDoor
+	l.locked = lock
 	locked := l.locked
 	l.mu.Unlock()
 	slog.Info("lock.set", slog.String("device", l.name), slog.Bool("locked", locked))

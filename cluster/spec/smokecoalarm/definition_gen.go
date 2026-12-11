@@ -16,6 +16,7 @@ package smokecoalarm
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -73,6 +74,12 @@ const (
 	FeatureCoAlarm    Feature = 1 << 1 // CO, O.a+
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the SmokeCoAlarm cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // AlarmStateEnum is the AlarmStateEnum enum8.
 type AlarmStateEnum uint8
 
@@ -85,9 +92,9 @@ const (
 
 // AlarmStateEnumDef describes AlarmStateEnum.
 var AlarmStateEnumDef = &spec.Enum{Name: "AlarmStateEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Normal", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Warning", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 2, Name: "Critical", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Normal", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Warning", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 2, Name: "Critical", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ContaminationStateEnum is the ContaminationStateEnum enum8.
@@ -103,10 +110,10 @@ const (
 
 // ContaminationStateEnumDef describes ContaminationStateEnum.
 var ContaminationStateEnumDef = &spec.Enum{Name: "ContaminationStateEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Normal", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Low", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 2, Name: "Warning", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 3, Name: "Critical", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Normal", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Low", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 2, Name: "Warning", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 3, Name: "Critical", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // EndOfServiceEnum is the EndOfServiceEnum enum8.
@@ -120,8 +127,8 @@ const (
 
 // EndOfServiceEnumDef describes EndOfServiceEnum.
 var EndOfServiceEnumDef = &spec.Enum{Name: "EndOfServiceEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Normal", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Expired", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Normal", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Expired", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ExpressedStateEnum is the ExpressedStateEnum enum8.
@@ -143,16 +150,16 @@ const (
 
 // ExpressedStateEnumDef describes ExpressedStateEnum.
 var ExpressedStateEnumDef = &spec.Enum{Name: "ExpressedStateEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Normal", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "SmokeAlarm", Conformance: spec.Conformance{Text: "SMOKE", Op: spec.ConfName, Name: "SMOKE"}},
-	{Value: 2, Name: "CoAlarm", Conformance: spec.Conformance{Text: "CO", Op: spec.ConfName, Name: "CO"}},
-	{Value: 3, Name: "BatteryAlert", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "Testing", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 5, Name: "HardwareFault", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 6, Name: "EndOfService", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 7, Name: "InterconnectSmoke", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 8, Name: "InterconnectCo", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 9, Name: "Inoperative", Conformance: spec.Conformance{Text: "[Rev >= v2]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfRevision, Rev: 2}}}},
+	{Value: 0, Name: "Normal", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "SmokeAlarm", Conformance: spec.Conformance{Text: "SMOKE", Op: schema.ConfName, Name: "SMOKE"}},
+	{Value: 2, Name: "CoAlarm", Conformance: spec.Conformance{Text: "CO", Op: schema.ConfName, Name: "CO"}},
+	{Value: 3, Name: "BatteryAlert", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "Testing", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 5, Name: "HardwareFault", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 6, Name: "EndOfService", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 7, Name: "InterconnectSmoke", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 8, Name: "InterconnectCo", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 9, Name: "Inoperative", Conformance: spec.Conformance{Text: "[Rev >= v2]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfRevision, Rev: 2}}}},
 }}
 
 // MuteStateEnum is the MuteStateEnum enum8.
@@ -166,8 +173,8 @@ const (
 
 // MuteStateEnumDef describes MuteStateEnum.
 var MuteStateEnumDef = &spec.Enum{Name: "MuteStateEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "NotMuted", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Muted", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "NotMuted", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Muted", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // SensitivityEnum is the SensitivityEnum enum8.
@@ -182,9 +189,9 @@ const (
 
 // SensitivityEnumDef describes SensitivityEnum.
 var SensitivityEnumDef = &spec.Enum{Name: "SensitivityEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "High", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 1, Name: "Standard", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Low", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+	{Value: 0, Name: "High", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 1, Name: "Standard", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Low", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
 // SelfTestRequestRequest is the SelfTestRequest command payload.
@@ -412,101 +419,101 @@ func decodeAllClearEvent(n spec.Node) (any, error) { return spec.DecodeStruct[Al
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "SMOKE", Title: "SmokeAlarm", Bit: 0, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-		{Name: "CO", Title: "CoAlarm", Bit: 1, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
+		{Name: "SMOKE", Title: "SmokeAlarm", Bit: 0, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "CO", Title: "CoAlarm", Bit: 1, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrExpressedState, Name: "ExpressedState",
 			Type:        spec.Type{Name: "ExpressedStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ExpressedStateEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrSmokeState, Name: "SmokeState",
 			Type:        spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmStateEnumDef},
-			Conformance: spec.Conformance{Text: "SMOKE", Op: spec.ConfName, Name: "SMOKE"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "SMOKE", Op: schema.ConfName, Name: "SMOKE"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrCoState, Name: "CoState",
 			Type:        spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmStateEnumDef},
-			Conformance: spec.Conformance{Text: "CO", Op: spec.ConfName, Name: "CO"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "CO", Op: schema.ConfName, Name: "CO"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrBatteryAlert, Name: "BatteryAlert",
 			Type:        spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmStateEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrDeviceMuted, Name: "DeviceMuted",
 			Type:        spec.Type{Name: "MuteStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: MuteStateEnumDef},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrTestInProgress, Name: "TestInProgress",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrHardwareFaultAlert, Name: "HardwareFaultAlert",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrEndOfServiceAlert, Name: "EndOfServiceAlert",
 			Type:        spec.Type{Name: "EndOfServiceEnum", Kind: spec.KindEnum, Bits: 8, Enum: EndOfServiceEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrInterconnectSmokeAlarm, Name: "InterconnectSmokeAlarm",
 			Type:        spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmStateEnumDef},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrInterconnectCoAlarm, Name: "InterconnectCoAlarm",
 			Type:        spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmStateEnumDef},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrContaminationState, Name: "ContaminationState",
 			Type:        spec.Type{Name: "ContaminationStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ContaminationStateEnumDef},
-			Conformance: spec.Conformance{Text: "[SMOKE]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "SMOKE"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "[SMOKE]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "SMOKE"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrSmokeSensitivityLevel, Name: "SmokeSensitivityLevel",
 			Type:        spec.Type{Name: "SensitivityEnum", Kind: spec.KindEnum, Bits: 8, Enum: SensitivityEnumDef},
-			Conformance: spec.Conformance{Text: "[SMOKE]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "SMOKE"}}},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "[SMOKE]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "SMOKE"}}},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 		},
 		{
 			ID: AttrExpiryDate, Name: "ExpiryDate",
 			Type:        spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrUnmounted, Name: "Unmounted",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "[Rev >= v2]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfRevision, Rev: 2}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "[Rev >= v2]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfRevision, Rev: 2}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Default:     false,
 		},
 	},
@@ -514,91 +521,91 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdSelfTestRequest, Name: "SelfTestRequest", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodeSelfTestRequestRequest,
 		},
 	},
 	Events: []spec.Event{
 		{
 			ID: EventSmokeAlarm, Name: "SmokeAlarm", Priority: spec.PriorityCritical,
-			Conformance: spec.Conformance{Text: "SMOKE", Op: spec.ConfName, Name: "SMOKE"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "SMOKE", Op: schema.ConfName, Name: "SMOKE"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "AlarmSeverityLevel", Type: spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "AlarmSeverityLevel", Type: spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeSmokeAlarmEvent,
 		},
 		{
 			ID: EventCoAlarm, Name: "CoAlarm", Priority: spec.PriorityCritical,
-			Conformance: spec.Conformance{Text: "CO", Op: spec.ConfName, Name: "CO"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "CO", Op: schema.ConfName, Name: "CO"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "AlarmSeverityLevel", Type: spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "AlarmSeverityLevel", Type: spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeCoAlarmEvent,
 		},
 		{
 			ID: EventLowBattery, Name: "LowBattery", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "AlarmSeverityLevel", Type: spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "AlarmSeverityLevel", Type: spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeLowBatteryEvent,
 		},
 		{
 			ID: EventHardwareFault, Name: "HardwareFault", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeHardwareFaultEvent,
 		},
 		{
 			ID: EventEndOfService, Name: "EndOfService", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeEndOfServiceEvent,
 		},
 		{
 			ID: EventSelfTestComplete, Name: "SelfTestComplete", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeSelfTestCompleteEvent,
 		},
 		{
 			ID: EventAlarmMuted, Name: "AlarmMuted", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeAlarmMutedEvent,
 		},
 		{
 			ID: EventMuteEnded, Name: "MuteEnded", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeMuteEndedEvent,
 		},
 		{
 			ID: EventInterconnectSmokeAlarm, Name: "InterconnectSmokeAlarm", Priority: spec.PriorityCritical,
-			Conformance: spec.Conformance{Text: "[SMOKE]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "SMOKE"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "[SMOKE]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "SMOKE"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "AlarmSeverityLevel", Type: spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "AlarmSeverityLevel", Type: spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeInterconnectSmokeAlarmEvent,
 		},
 		{
 			ID: EventInterconnectCoAlarm, Name: "InterconnectCoAlarm", Priority: spec.PriorityCritical,
-			Conformance: spec.Conformance{Text: "[CO]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "CO"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "[CO]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "CO"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "AlarmSeverityLevel", Type: spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "AlarmSeverityLevel", Type: spec.Type{Name: "AlarmStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: AlarmStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeInterconnectCoAlarmEvent,
 		},
 		{
 			ID: EventAllClear, Name: "AllClear", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeAllClearEvent,
 		},
 	},

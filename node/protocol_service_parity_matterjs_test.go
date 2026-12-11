@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/onoff"
@@ -147,10 +148,10 @@ var testClusterDef = &spec.Cluster{
 	ID: testClusterID, Name: "TestCluster", Revision: 1,
 	Commands: []spec.Command{
 		{
-			ID: 1, Name: "TestRequest", Direction: spec.Request, Response: "TestResponse", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
+			ID: 1, Name: "TestRequest", Direction: spec.Request, Response: "TestResponse", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Enable", Type: spec.Type{Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "Value", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}},
+				{ID: 0, Name: "Enable", Type: spec.Type{Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "Value", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}},
 			},
 			// The decoder clustergen emits for these fields: a Go
 			// definition holds a request field's bound in its decoder
@@ -166,15 +167,15 @@ var testClusterDef = &spec.Cluster{
 			},
 		},
 		{
-			ID: 1, Name: "TestResponse", Direction: spec.Response, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
+			ID: 1, Name: "TestResponse", Direction: spec.Response, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
 			// The response's generated form is testResponse: the response
 			// check judges a payload of the definition's own type only
 			// (decision 339, A3).
 			Decode: func(spec.Node) (any, error) { return testResponse{}, nil },
 			Fields: []spec.Field{
 				{ID: 0, Name: "Result", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{
-					Text: "TestRequest.Enable", Op: spec.ConfDot,
-					Args: []spec.Conformance{{Op: spec.ConfName, Name: "TestRequest"}, {Op: spec.ConfName, Name: "Enable"}},
+					Text: "TestRequest.Enable", Op: schema.ConfDot,
+					Args: []spec.Conformance{{Op: schema.ConfName, Name: "TestRequest"}, {Op: schema.ConfName, Name: "Enable"}},
 				}},
 			},
 		},

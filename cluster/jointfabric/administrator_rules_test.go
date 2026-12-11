@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/jcm"
@@ -256,7 +257,7 @@ func TestTransferAnchorAnswersSuccess(t *testing.T) {
 // TestAnchorOnCommissioningComplete: a fabric with the administrator and
 // anchor CATs becomes AdministratorFabricIndex and the datastore's anchor
 // (JFAManager.cpp:95-157); its removal, as the node tells it (the
-// administrator's OnFabricRemoved, the datastore's MatterDropFabric),
+// administrator's MatterDropFabric, the datastore's MatterDropFabric),
 // wipes the datastore and sets the attribute null.
 func TestAnchorOnCommissioningComplete(t *testing.T) {
 	ctx := t.Context()
@@ -275,7 +276,18 @@ func TestAnchorOnCommissioningComplete(t *testing.T) {
 		t.Fatalf("anchor %d %#x %#x", d.AnchorFabricIndex(), d.AnchorNodeID(), d.AnchorVendorID())
 	}
 	mustOK(t, d.AddPendingNode(ctx, 9, "n"))
-	fx.a.OnFabricRemoved(ctx, 4)
+	// The administrator is a contract.FabricScopedState: the node's drop
+	// and reconcile reach it, and it states the anchor fabric as held
+	// (review finding #93).
+	if held := fx.a.MatterHeldFabrics(); !slices.Contains(held, 4) {
+		t.Fatalf("MatterHeldFabrics %v, want the anchor fabric 4", held)
+	}
+	if err := fx.a.MatterDropFabric(ctx, 4); err != nil {
+		t.Fatalf("MatterDropFabric: %v", err)
+	}
+	if held := fx.a.MatterHeldFabrics(); slices.Contains(held, 4) {
+		t.Fatalf("MatterHeldFabrics %v after the drop of fabric 4", held)
+	}
 	mustOK(t, d.MatterDropFabric(ctx, 4))
 	if len(d.NodeList()) != 0 || d.AnchorFabricIndex() != 0 {
 		t.Fatal("the anchor fabric's removal left the datastore")

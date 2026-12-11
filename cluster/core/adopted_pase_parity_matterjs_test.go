@@ -38,11 +38,11 @@ func TestArmFailSafeWhileWindowOpenAsksIsPASE(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		subject contract.Subject
-		want    uint8
+		want    gencommdef.CommissioningErrorEnum
 		armed   bool
 	}{
-		{"PASE adopted onto fabric 1", adoptedPASE(), core.CommissioningErrorOK, true},
-		{"CASE of fabric 1", contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 7}, core.CommissioningErrorBusyWithOtherAdmin, false},
+		{"PASE adopted onto fabric 1", adoptedPASE(), gencommdef.CommissioningErrorOk, true},
+		{"CASE of fabric 1", contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 7}, gencommdef.CommissioningErrorBusyWithOtherAdmin, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/specjson"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/valuejson"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 
 	// Every generated cluster package, registered for the sweep below.
@@ -239,7 +240,7 @@ func checkCommand(t *testing.T, def *spec.Cluster, c *spec.Command) bool {
 			if !present || string(member) != "null" {
 				t.Errorf("%s.%s.%s: %s, want null", def.Name, c.Name, m.Name, raw)
 			}
-		case m.Conformance.Op != spec.ConfMandatory:
+		case m.Conformance.Op != schema.ConfMandatory:
 			if present {
 				t.Errorf("%s.%s.%s: %s, want the absent optional member left out", def.Name, c.Name, m.Name, raw)
 			}
@@ -269,7 +270,7 @@ func seed(fields []spec.Field, ones bool) map[string]any {
 		switch {
 		case m.Quality.Nullable:
 			out[spec.PropertyName(m.Name)] = nil
-		case m.Conformance.Op == spec.ConfMandatory && ones:
+		case m.Conformance.Op == schema.ConfMandatory && ones:
 			if v, ok := sample(m.Type, m.Constraint); ok {
 				out[spec.PropertyName(m.Name)] = v
 			}

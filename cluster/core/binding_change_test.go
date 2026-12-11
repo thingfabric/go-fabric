@@ -33,7 +33,7 @@ func (r *changeRecorder) fn(fabric datatype.FabricIndex, added, removed []bindin
 	keys := func(l []bindingdef.TargetStruct) []string {
 		out := make([]string, 0, len(l))
 		for _, t := range l {
-			out = append(out, core.TargetFromDef(t).Key())
+			out = append(out, core.BindingKey(t))
 		}
 		return out
 	}
@@ -56,21 +56,21 @@ func fabricCtx(fabric datatype.FabricIndex) context.Context {
 	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric})
 }
 
-// TestBindingKey pins TargetStruct.Key to matter.js BindingManager.entryKey
+// TestBindingKey pins BindingKey to matter.js BindingManager.entryKey
 // (BindingManager.ts:714-718): fabric/node/group/endpoint/cluster, an
 // absent field empty.
 func TestBindingKey(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		t    core.TargetStruct
+		t    bindingdef.TargetStruct
 		want string
 	}{
-		{core.TargetStruct{FabricIndex: 1, Node: 2, Endpoint: 1, Cluster: 6}, "1/2//1/6"},
-		{core.TargetStruct{FabricIndex: 3, Group: 0x10}, "3//16//"},
-		{core.TargetStruct{FabricIndex: 1, Node: 2, Endpoint: 1, Cluster: 0xFFFFFFFF}, "1/2//1/"},
+		{bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(6))}, "1/2//1/6"},
+		{bindingdef.TargetStruct{FabricIndex: 3, Group: new(datatype.GroupID(0x10))}, "3//16//"},
+		{bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1))}, "1/2//1/"},
 	}
 	for _, c := range cases {
-		if got := c.t.Key(); got != c.want {
+		if got := core.BindingKey(c.t); got != c.want {
 			t.Errorf("%+v: %q, want %q", c.t, got, c.want)
 		}
 	}
@@ -86,18 +86,18 @@ func TestBindingOnChange(t *testing.T) {
 	r := &changeRecorder{}
 	stop := b.OnChange(r.fn)
 	ctx := fabricCtx(1)
-	e1 := core.TargetStruct{Node: 2, Endpoint: 1, Cluster: 6}
-	e2 := core.TargetStruct{Node: 3, Endpoint: 2, Cluster: 6}
+	e1 := bindingdef.TargetStruct{Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(6))}
+	e2 := bindingdef.TargetStruct{Node: new(datatype.NodeID(3)), Endpoint: new(datatype.EndpointNumber(2)), Cluster: new(datatype.ClusterID(6))}
 
 	// Add two.
-	if _, err := b.MatterWrite(ctx, 0, []core.TargetStruct{e1, e2}); err != nil {
+	if _, err := b.MatterWrite(ctx, 0, []bindingdef.TargetStruct{e1, e2}); err != nil {
 		t.Fatal(err)
 	}
 	if got := r.take(); !slices.EqualFunc(got, []bindingChange{{1, []string{"1/2//1/6", "1/3//2/6"}, nil}}, eqChange) {
 		t.Fatalf("add: %+v", got)
 	}
 	// The same list again: nothing changed.
-	if _, err := b.MatterWrite(ctx, 0, []core.TargetStruct{e1, e2}); err != nil {
+	if _, err := b.MatterWrite(ctx, 0, []bindingdef.TargetStruct{e1, e2}); err != nil {
 		t.Fatal(err)
 	}
 	if got := r.take(); len(got) != 0 {
@@ -105,8 +105,8 @@ func TestBindingOnChange(t *testing.T) {
 	}
 	// Remove one, change the other (its endpoint): remove + add.
 	e1b := e1
-	e1b.Endpoint = 3
-	if _, err := b.MatterWrite(ctx, 0, []core.TargetStruct{e1b}); err != nil {
+	e1b.Endpoint = new(datatype.EndpointNumber(3))
+	if _, err := b.MatterWrite(ctx, 0, []bindingdef.TargetStruct{e1b}); err != nil {
 		t.Fatal(err)
 	}
 	if got := r.take(); !slices.EqualFunc(got, []bindingChange{{1, []string{"1/2//3/6"}, []string{"1/2//1/6", "1/3//2/6"}}}, eqChange) {
@@ -114,7 +114,7 @@ func TestBindingOnChange(t *testing.T) {
 	}
 	// A refused write (a session without a fabric, a value of the wrong
 	// type) leaves the list and tells nobody.
-	if _, err := b.MatterWrite(fabricCtx(0), 0, []core.TargetStruct{e2}); err == nil {
+	if _, err := b.MatterWrite(fabricCtx(0), 0, []bindingdef.TargetStruct{e2}); err == nil {
 		t.Fatal("a write without a fabric succeeded")
 	}
 	if _, err := b.MatterWrite(ctx, 0, "nope"); err == nil {
@@ -123,11 +123,11 @@ func TestBindingOnChange(t *testing.T) {
 	if got := r.take(); len(got) != 0 {
 		t.Fatalf("a refused write reported %+v", got)
 	}
-	if got := coreEntries(b); len(got) != 1 || got[0].Key() != "1/2//3/6" {
+	if got := coreEntries(b); len(got) != 1 || core.BindingKey(got[0]) != "1/2//3/6" {
 		t.Fatalf("entries after refused writes %+v", got)
 	}
 	stop()
-	if _, err := b.MatterWrite(ctx, 0, []core.TargetStruct{}); err != nil {
+	if _, err := b.MatterWrite(ctx, 0, []bindingdef.TargetStruct{}); err != nil {
 		t.Fatal(err)
 	}
 	if got := r.take(); len(got) != 0 {
@@ -149,20 +149,20 @@ func TestBindingFabricScopedWrite(t *testing.T) {
 	b := sourcedBinding()
 	r := &changeRecorder{}
 	b.OnChange(r.fn)
-	if _, err := b.MatterWrite(fabricCtx(1), 0, []core.TargetStruct{{Node: 2, Endpoint: 1, FabricIndex: 9}}); err != nil {
+	if _, err := b.MatterWrite(fabricCtx(1), 0, []bindingdef.TargetStruct{{Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1)), FabricIndex: 9}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.MatterWrite(fabricCtx(2), 0, []core.TargetStruct{{Group: 7}}); err != nil {
+	if _, err := b.MatterWrite(fabricCtx(2), 0, []bindingdef.TargetStruct{{Group: new(datatype.GroupID(7))}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.MatterWrite(fabricCtx(1), 0, []core.TargetStruct{{Node: 4, Endpoint: 1}}); err != nil {
+	if _, err := b.MatterWrite(fabricCtx(1), 0, []bindingdef.TargetStruct{{Node: new(datatype.NodeID(4)), Endpoint: new(datatype.EndpointNumber(1))}}); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"2//7//", "1/4//1/"}
 	entries := coreEntries(b)
 	got := make([]string, 0, len(entries))
 	for _, e := range entries {
-		got = append(got, e.Key())
+		got = append(got, core.BindingKey(e))
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("entries %v, want %v", got, want)
@@ -175,19 +175,19 @@ func TestBindingFabricScopedWrite(t *testing.T) {
 		t.Fatalf("changes %+v", ch)
 	}
 	var sce im.StatusCodeError
-	if _, err := b.MatterWrite(fabricCtx(0), 0, []core.TargetStruct{}); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedAccess {
+	if _, err := b.MatterWrite(fabricCtx(0), 0, []bindingdef.TargetStruct{}); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedAccess {
 		t.Fatalf("no-fabric write: %v", err)
 	}
 	v, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, FabricFiltered: true}), 0)
-	if l := v.([]core.TargetStruct); len(l) != 1 || l[0].Group != 7 {
+	if l := v.([]bindingdef.TargetStruct); len(l) != 1 || *l[0].Group != 7 {
 		t.Fatalf("filtered read %+v", l)
 	}
 	v, _ = b.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2}), 0)
-	if l := v.([]core.TargetStruct); len(l) != 2 {
+	if l := v.([]bindingdef.TargetStruct); len(l) != 2 {
 		t.Fatalf("unfiltered read %+v", l)
 	}
 	// A local write (no request) replaces every fabric's entries.
-	if _, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0, []core.TargetStruct{{Node: 5, Endpoint: 1, FabricIndex: 3}}); err != nil {
+	if _, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0, []bindingdef.TargetStruct{{Node: new(datatype.NodeID(5)), Endpoint: new(datatype.EndpointNumber(1)), FabricIndex: 3}}); err != nil {
 		t.Fatal(err)
 	}
 	if ch := r.take(); !slices.EqualFunc(ch, []bindingChange{
@@ -209,7 +209,7 @@ func TestBindingGeneratedValue(t *testing.T) {
 	if _, err := b.MatterWrite(fabricCtx(4), 0, []bindingdef.TargetStruct{{Node: &node, Endpoint: &ep, Cluster: &cl}}); err != nil {
 		t.Fatal(err)
 	}
-	if got := coreEntries(b); len(got) != 1 || got[0] != (core.TargetStruct{Node: 2, Endpoint: 1, Cluster: 6, FabricIndex: 4}) {
+	if got := coreEntries(b); len(got) != 1 || core.BindingKey(got[0]) != "4/2//1/6" {
 		t.Fatalf("entries %+v", got)
 	}
 	zero := datatype.GroupID(0)
@@ -225,10 +225,10 @@ func TestBindingGeneratedValue(t *testing.T) {
 func TestBindingRemoveFabric(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
-	if _, err := b.MatterWrite(fabricCtx(1), 0, []core.TargetStruct{{Node: 2, Endpoint: 1}}); err != nil {
+	if _, err := b.MatterWrite(fabricCtx(1), 0, []bindingdef.TargetStruct{{Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1))}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.MatterWrite(fabricCtx(2), 0, []core.TargetStruct{{Group: 3}}); err != nil {
+	if _, err := b.MatterWrite(fabricCtx(2), 0, []bindingdef.TargetStruct{{Group: new(datatype.GroupID(3))}}); err != nil {
 		t.Fatal(err)
 	}
 	r := &changeRecorder{}
@@ -270,9 +270,9 @@ func TestBindingOrigins(t *testing.T) {
 		got = nil
 		return out
 	}
-	e1 := core.TargetStruct{Node: 2, Endpoint: 1, Cluster: 6}
+	e1 := bindingdef.TargetStruct{Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(6))}
 	ctx := contract.WithOrigin(fabricCtx(1), contract.OriginControllerWrite)
-	if _, err := b.MatterWrite(ctx, 0, []core.TargetStruct{e1}); err != nil {
+	if _, err := b.MatterWrite(ctx, 0, []bindingdef.TargetStruct{e1}); err != nil {
 		t.Fatal(err)
 	}
 	want := func(step string, origin contract.Origin) {
@@ -282,14 +282,14 @@ func TestBindingOrigins(t *testing.T) {
 		}
 	}
 	want("controller write", contract.OriginControllerWrite)
-	if _, err := b.MatterWrite(ctx, 0, []core.TargetStruct{e1}); err != nil {
+	if _, err := b.MatterWrite(ctx, 0, []bindingdef.TargetStruct{e1}); err != nil {
 		t.Fatal(err)
 	}
 	if c := take(); len(c) != 0 {
 		t.Errorf("the same list again: %+v", c)
 	}
-	e2 := core.TargetStruct{Node: 3, Endpoint: 2, Cluster: 6, FabricIndex: 2}
-	if err := b.SetAttributes(specbase.Values{bindingdef.AttrBinding: []core.TargetStruct{{Node: 2, Endpoint: 1, Cluster: 6, FabricIndex: 1}, e2}}); err != nil {
+	e2 := bindingdef.TargetStruct{Node: new(datatype.NodeID(3)), Endpoint: new(datatype.EndpointNumber(2)), Cluster: new(datatype.ClusterID(6)), FabricIndex: 2}
+	if err := b.SetAttributes(specbase.Values{bindingdef.AttrBinding: []bindingdef.TargetStruct{{Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(6)), FabricIndex: 1}, e2}}); err != nil {
 		t.Fatal(err)
 	}
 	want("host set", contract.OriginHostSet)
@@ -300,15 +300,10 @@ func TestBindingOrigins(t *testing.T) {
 }
 
 // coreEntries is b's entries in core's presence-flag form, for comparing
-// with core.TargetStruct literals.
+// with bindingdef.TargetStruct literals.
 func coreEntries(b interface {
 	Entries() []bindingdef.TargetStruct
 },
-) []core.TargetStruct {
-	entries := b.Entries()
-	out := make([]core.TargetStruct, 0, len(entries))
-	for _, t := range entries {
-		out = append(out, core.TargetFromDef(t))
-	}
-	return out
+) []bindingdef.TargetStruct {
+	return b.Entries()
 }

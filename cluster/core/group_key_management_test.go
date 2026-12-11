@@ -126,7 +126,7 @@ func TestGKM_ReadGroupKeyMapInitiallyEmpty(t *testing.T) {
 	if !ok {
 		t.Fatal("GroupKeyMap: ok=false")
 	}
-	mappings := v.([]core.GroupKeyMapStruct)
+	mappings := v.([]gkmdef.GroupKeyMapStruct)
 	if len(mappings) != 0 {
 		t.Fatalf("GroupKeyMap initial len=%d, want 0", len(mappings))
 	}
@@ -319,9 +319,9 @@ func TestGKM_WriteGroupKeyMap(t *testing.T) {
 	gkm := newGKM(t)
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2})
 
-	mappings := []core.GroupKeyMapStruct{
-		{GroupID: 100, GroupKeySetID: 1, FabricIndex: 2},
-		{GroupID: 200, GroupKeySetID: 2, FabricIndex: 2},
+	mappings := []gkmdef.GroupKeyMapStruct{
+		{GroupId: 100, GroupKeySetId: 1, FabricIndex: 2},
+		{GroupId: 200, GroupKeySetId: 2, FabricIndex: 2},
 	}
 	if _, err := gkm.MatterWrite(ctx, 0x0000, mappings); err != nil {
 		t.Fatalf("MatterWrite GroupKeyMap: %v", err)
@@ -331,7 +331,7 @@ func TestGKM_WriteGroupKeyMap(t *testing.T) {
 	if !ok {
 		t.Fatal("GroupKeyMap: ok=false after write")
 	}
-	got := v.([]core.GroupKeyMapStruct)
+	got := v.([]gkmdef.GroupKeyMapStruct)
 	if len(got) != 2 {
 		t.Fatalf("GroupKeyMap len=%d, want 2", len(got))
 	}
@@ -357,9 +357,9 @@ func TestGKM_WriteGroupKeyMap_StampsTheAccessingFabric(t *testing.T) {
 	gkm := newGKM(t)
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 
-	mappings := []core.GroupKeyMapStruct{
-		{GroupID: 100, GroupKeySetID: 1, FabricIndex: 2}, // foreign index on the wire
-		{GroupID: 200, GroupKeySetID: 1, FabricIndex: 0}, // field omitted on the wire
+	mappings := []gkmdef.GroupKeyMapStruct{
+		{GroupId: 100, GroupKeySetId: 1, FabricIndex: 2}, // foreign index on the wire
+		{GroupId: 200, GroupKeySetId: 1, FabricIndex: 0}, // field omitted on the wire
 	}
 	if _, err := gkm.MatterWrite(ctx, 0x0000, mappings); err != nil {
 		t.Fatalf("MatterWrite GroupKeyMap with client-supplied FabricIndex: %v", err)
@@ -369,13 +369,13 @@ func TestGKM_WriteGroupKeyMap_StampsTheAccessingFabric(t *testing.T) {
 	if !ok {
 		t.Fatal("GroupKeyMap: ok=false after write")
 	}
-	got := v.([]core.GroupKeyMapStruct)
+	got := v.([]gkmdef.GroupKeyMapStruct)
 	if len(got) != 2 {
 		t.Fatalf("GroupKeyMap len=%d, want 2 (both entries stored on the accessing fabric)", len(got))
 	}
 	for _, m := range got {
 		if m.FabricIndex != 1 {
-			t.Errorf("GroupID %d stored with FabricIndex %d, want 1 (the accessing fabric)", m.GroupID, m.FabricIndex)
+			t.Errorf("GroupID %d stored with FabricIndex %d, want 1 (the accessing fabric)", m.GroupId, m.FabricIndex)
 		}
 	}
 }
@@ -761,8 +761,8 @@ func TestGKM_MatterReadFiltered_GroupKeyMap_FabricScoped(t *testing.T) {
 		t.Fatalf("KeySetWrite fabric 2: %v", err)
 	}
 	// Write GroupKeyMap for fabric 2 using MatterWrite.
-	if _, err := gkm.MatterWrite(ctx2, 0x0000, []core.GroupKeyMapStruct{
-		{GroupID: 10, GroupKeySetID: 1, FabricIndex: 2},
+	if _, err := gkm.MatterWrite(ctx2, 0x0000, []gkmdef.GroupKeyMapStruct{
+		{GroupId: 10, GroupKeySetId: 1, FabricIndex: 2},
 	}); err != nil {
 		t.Fatalf("MatterWrite GroupKeyMap fabric 2: %v", err)
 	}
@@ -778,8 +778,8 @@ func TestGKM_MatterReadFiltered_GroupKeyMap_FabricScoped(t *testing.T) {
 	if _, err := gkm.MatterInvoke(ctx3, 0x00, ksBuf3); err != nil {
 		t.Fatalf("KeySetWrite fabric 3: %v", err)
 	}
-	if _, err := gkm.MatterWrite(ctx3, 0x0000, []core.GroupKeyMapStruct{
-		{GroupID: 20, GroupKeySetID: 2, FabricIndex: 3},
+	if _, err := gkm.MatterWrite(ctx3, 0x0000, []gkmdef.GroupKeyMapStruct{
+		{GroupId: 20, GroupKeySetId: 2, FabricIndex: 3},
 	}); err != nil {
 		t.Fatalf("MatterWrite GroupKeyMap fabric 3: %v", err)
 	}
@@ -789,11 +789,11 @@ func TestGKM_MatterReadFiltered_GroupKeyMap_FabricScoped(t *testing.T) {
 	if !ok {
 		t.Fatal("MatterReadFiltered fabric 2 GroupKeyMap: ok=false")
 	}
-	list2, isSlice := v2.([]core.GroupKeyMapStruct)
+	list2, isSlice := v2.([]gkmdef.GroupKeyMapStruct)
 	if !isSlice {
 		t.Fatalf("MatterReadFiltered returned %T, want []GroupKeyMapStruct", v2)
 	}
-	if len(list2) != 1 || list2[0].GroupID != 10 {
+	if len(list2) != 1 || list2[0].GroupId != 10 {
 		t.Errorf("fabric 2: got %v, want [{GroupID:10 ...}]", list2)
 	}
 
@@ -802,8 +802,8 @@ func TestGKM_MatterReadFiltered_GroupKeyMap_FabricScoped(t *testing.T) {
 	if !ok {
 		t.Fatal("MatterReadFiltered fabric 3 GroupKeyMap: ok=false")
 	}
-	list3 := v3.([]core.GroupKeyMapStruct)
-	if len(list3) != 1 || list3[0].GroupID != 20 {
+	list3 := v3.([]gkmdef.GroupKeyMapStruct)
+	if len(list3) != 1 || list3[0].GroupId != 20 {
 		t.Errorf("fabric 3: got %v, want [{GroupID:20 ...}]", list3)
 	}
 }
@@ -818,7 +818,7 @@ func TestGKM_MatterRead_GroupKeyMap_FabricZeroFallback(t *testing.T) {
 	if !ok {
 		t.Fatal("MatterRead GroupKeyMap: ok=false")
 	}
-	list, isSlice := v.([]core.GroupKeyMapStruct)
+	list, isSlice := v.([]gkmdef.GroupKeyMapStruct)
 	if !isSlice {
 		t.Fatalf("MatterRead returned %T, want []GroupKeyMapStruct", v)
 	}
@@ -891,16 +891,16 @@ func TestGKM_WriteGroupKeyMapRemovesDroppedBindings(t *testing.T) {
 	gkm := newGKM(t)
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2})
 
-	initial := []core.GroupKeyMapStruct{
-		{GroupID: 100, GroupKeySetID: 1, FabricIndex: 2},
-		{GroupID: 200, GroupKeySetID: 2, FabricIndex: 2},
+	initial := []gkmdef.GroupKeyMapStruct{
+		{GroupId: 100, GroupKeySetId: 1, FabricIndex: 2},
+		{GroupId: 200, GroupKeySetId: 2, FabricIndex: 2},
 	}
 	if _, err := gkm.MatterWrite(ctx, 0x0000, initial); err != nil {
 		t.Fatalf("MatterWrite GroupKeyMap (initial): %v", err)
 	}
 
 	// Controller unbinds group 100 by writing a shortened list.
-	shortened := []core.GroupKeyMapStruct{{GroupID: 200, GroupKeySetID: 2, FabricIndex: 2}}
+	shortened := []gkmdef.GroupKeyMapStruct{{GroupId: 200, GroupKeySetId: 2, FabricIndex: 2}}
 	if _, err := gkm.MatterWrite(ctx, 0x0000, shortened); err != nil {
 		t.Fatalf("MatterWrite GroupKeyMap (shortened): %v", err)
 	}
@@ -909,17 +909,17 @@ func TestGKM_WriteGroupKeyMapRemovesDroppedBindings(t *testing.T) {
 	if !ok {
 		t.Fatal("GroupKeyMap: ok=false after write")
 	}
-	got := v.([]core.GroupKeyMapStruct)
-	if len(got) != 1 || got[0].GroupID != 200 {
+	got := v.([]gkmdef.GroupKeyMapStruct)
+	if len(got) != 1 || got[0].GroupId != 200 {
 		t.Fatalf("GroupKeyMap = %+v, want exactly the written binding for group 200", got)
 	}
 
 	// An empty write clears the whole fabric-scoped list.
-	if _, err := gkm.MatterWrite(ctx, 0x0000, []core.GroupKeyMapStruct{}); err != nil {
+	if _, err := gkm.MatterWrite(ctx, 0x0000, []gkmdef.GroupKeyMapStruct{}); err != nil {
 		t.Fatalf("MatterWrite GroupKeyMap (empty): %v", err)
 	}
 	v, _ = gkm.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, FabricFiltered: true}), 0x0000)
-	if got := v.([]core.GroupKeyMapStruct); len(got) != 0 {
+	if got := v.([]gkmdef.GroupKeyMapStruct); len(got) != 0 {
 		t.Fatalf("GroupKeyMap after empty write = %+v, want empty", got)
 	}
 }
@@ -955,7 +955,7 @@ func TestGKM_StoredMappingToKeySet0_DroppedAtConstruction(t *testing.T) {
 	}
 	fctx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: true})
 	v, _ := gkm.MatterRead(fctx, 0x0000)
-	if got, want := v.([]core.GroupKeyMapStruct), []core.GroupKeyMapStruct{{GroupID: 0x0103, GroupKeySetID: 5, FabricIndex: fabric}}; !slices.Equal(got, want) {
+	if got, want := v.([]gkmdef.GroupKeyMapStruct), []gkmdef.GroupKeyMapStruct{{GroupId: 0x0103, GroupKeySetId: 5, FabricIndex: fabric}}; !slices.Equal(got, want) {
 		t.Errorf("GroupKeyMap %+v, want %+v (the mapping to key set 0 is not served)", got, want)
 	}
 	if !strings.Contains(logs.String(), "group_id=258") || !strings.Contains(logs.String(), "fabric_index="+strconv.Itoa(int(fabric))) {
@@ -963,7 +963,7 @@ func TestGKM_StoredMappingToKeySet0_DroppedAtConstruction(t *testing.T) {
 	}
 	// An append: the dispatcher writes the fabric's entries as read plus
 	// the new one.
-	appended := append(v.([]core.GroupKeyMapStruct), core.GroupKeyMapStruct{GroupID: 0x0104, GroupKeySetID: 5})
+	appended := append(v.([]gkmdef.GroupKeyMapStruct), gkmdef.GroupKeyMapStruct{GroupId: 0x0104, GroupKeySetId: 5})
 	if _, err := gkm.MatterWrite(fctx, 0x0000, appended); err != nil {
 		t.Fatalf("append after the restart: %v", err)
 	}

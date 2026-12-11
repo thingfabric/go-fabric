@@ -11,6 +11,9 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -47,11 +50,10 @@ func (s *upsertIdentityFailStore) UpsertIdentity(_ context.Context, _ mstore.Ide
 // fails during ReplaceACL, all group-key-set rows written for the pending
 // fabric (specifically the IPK epoch-key in KeySetID=0) are removed.
 //
-// Without the explicit RemoveGroupKeysByFabric call in the rollback path,
-// the group-key rows for the failed fabric index persist in non-SQL store
-// implementations (those that have no FK CASCADE), polluting the group-key
-// table with orphaned key material tied to a fabric that never completed
-// commissioning.
+// The rollback removes the fabric, and the removal takes the fabric's
+// group-key rows with it in every store — the cascade the store.Fabrics
+// port requires (review finding #143) — so no orphaned key material stays
+// tied to a fabric that never completed commissioning.
 func TestAddNOC_ReplaceACLFailure_CleansUpGroupKeys(t *testing.T) {
 	t.Parallel()
 
@@ -355,14 +357,9 @@ func TestAddNOC_VersionedCASEAuthTagSubjectIsAccepted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	wire := make([]core.AccessControlEntryStruct, 0, len(entries))
+	wire := make([]acldef.AccessControlEntryStruct, 0, len(entries))
 	for _, e := range entries {
-		wire = append(wire, core.AccessControlEntryStruct{
-			Privilege:   e.Privilege,
-			AuthMode:    e.AuthMode,
-			Subjects:    e.Subjects,
-			FabricIndex: e.FabricIndex,
-		})
+		wire = append(wire, acldef.AccessControlEntryStruct{Privilege: acldef.AccessControlEntryPrivilegeEnum(e.Privilege), AuthMode: acldef.AccessControlEntryAuthModeEnum(e.AuthMode), Subjects: spec.ValueOf(e.Subjects), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: e.FabricIndex})
 	}
 	local := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if _, err := ac.MatterWrite(local, 0x0000, wire); err != nil {

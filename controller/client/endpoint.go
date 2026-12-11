@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	fabricdevice "thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // UnknownDeviceType is the device type of an endpoint whose Descriptor has
@@ -36,7 +37,7 @@ type Endpoint struct {
 	deviceType     datatype.DeviceTypeID
 	deviceRevision uint16
 	hasRevision    bool
-	classification string
+	classification schema.DeviceClass
 	name           string
 
 	owner, pendingOwner *Endpoint
@@ -50,7 +51,7 @@ type Endpoint struct {
 // "Unknown", of the unknown device type and revision, classified simple
 // (EndpointType.ts:31).
 func newEndpoint(mu *sync.RWMutex, number datatype.EndpointNumber) *Endpoint {
-	return &Endpoint{mu: mu, number: number, deviceType: UnknownDeviceType, classification: "simple", name: "Unknown", clusters: map[datatype.ClusterID]*Cluster{}}
+	return &Endpoint{mu: mu, number: number, deviceType: UnknownDeviceType, classification: schema.DeviceClassSimple, name: "Unknown", clusters: map[datatype.ClusterID]*Cluster{}}
 }
 
 // Number is the endpoint number.
@@ -92,9 +93,10 @@ func (e *Endpoint) DeviceRevision() (revision uint16, ok bool) {
 	return e.deviceRevision, e.hasRevision
 }
 
-// Classification is the device type's classification ("simple", "utility",
-// "node", …).
-func (e *Endpoint) Classification() string {
+// Classification is the device type's classification
+// (schema.DeviceClassSimple, schema.DeviceClassUtility,
+// schema.DeviceClassNode, …).
+func (e *Endpoint) Classification() schema.DeviceClass {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	return e.classification

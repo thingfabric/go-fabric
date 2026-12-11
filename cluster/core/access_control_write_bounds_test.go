@@ -9,9 +9,11 @@ import (
 	"fmt"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/contract"
 
-	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -27,12 +29,18 @@ import (
 // holds the coarse shape.
 func TestACLWriteRejectsInvalidTargetIDs(t *testing.T) {
 	t.Parallel()
-	ep := func(v datatype.EndpointNumber) core.ACLTargetStruct { return core.ACLTargetStruct{Endpoint: &v} }
-	cl := func(v datatype.ClusterID) core.ACLTargetStruct { return core.ACLTargetStruct{Cluster: &v} }
-	dt := func(v datatype.DeviceTypeID) core.ACLTargetStruct { return core.ACLTargetStruct{DeviceType: &v} }
+	ep := func(v datatype.EndpointNumber) acldef.AccessControlTargetStruct {
+		return acldef.AccessControlTargetStruct{Cluster: spec.NullOf[datatype.ClusterID](), Endpoint: spec.ValueOf(v), DeviceType: spec.NullOf[datatype.DeviceTypeID]()}
+	}
+	cl := func(v datatype.ClusterID) acldef.AccessControlTargetStruct {
+		return acldef.AccessControlTargetStruct{Cluster: spec.ValueOf(v), Endpoint: spec.NullOf[datatype.EndpointNumber](), DeviceType: spec.NullOf[datatype.DeviceTypeID]()}
+	}
+	dt := func(v datatype.DeviceTypeID) acldef.AccessControlTargetStruct {
+		return acldef.AccessControlTargetStruct{Cluster: spec.NullOf[datatype.ClusterID](), Endpoint: spec.NullOf[datatype.EndpointNumber](), DeviceType: spec.ValueOf(v)}
+	}
 	cases := []struct {
 		name   string
-		target core.ACLTargetStruct
+		target acldef.AccessControlTargetStruct
 		ok     bool
 	}{
 		{"endpoint 0xFFFE", ep(0xFFFE), true},
@@ -56,13 +64,7 @@ func TestACLWriteRejectsInvalidTargetIDs(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			ac := newAccessControl(t)
-			err := writeACL(ac, []core.AccessControlEntryStruct{{
-				Privilege:   5, // Administer
-				AuthMode:    2, // CASE
-				Subjects:    []uint64{1},
-				Targets:     []core.ACLTargetStruct{tc.target},
-				FabricIndex: 1,
-			}})
+			err := writeACL(ac, []acldef.AccessControlEntryStruct{{Privilege: 5, AuthMode: acldef.AccessControlEntryAuthModeEnum(2 /* Administer */), Subjects: spec.ValueOf([]uint64{1} /* CASE */), Targets: spec.ValueOf([]acldef.AccessControlTargetStruct{tc.target}), FabricIndex: 1}})
 			switch {
 			case tc.ok && err != nil:
 				t.Fatalf("write refused: %v", err)
@@ -114,7 +116,7 @@ func TestACLExtensionDataBounds(t *testing.T) {
 			t.Parallel()
 			ac := newAccessControl(t)
 			data := tc.data
-			_, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0001, []core.AccessControlExtensionEntry{{Data: data}})
+			_, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0001, []acldef.AccessControlExtensionStruct{{Data: data}})
 			switch {
 			case tc.ok && err != nil:
 				t.Fatalf("Data %s refused: %v", fmt.Sprintf("% X", data), err)

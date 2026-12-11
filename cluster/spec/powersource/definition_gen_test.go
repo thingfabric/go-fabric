@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureWired, FeatureBattery, FeatureRechargeable, FeatureReplaceable)
+	for _, f := range []spec.FeatureBit{FeatureWired, FeatureBattery, FeatureRechargeable, FeatureReplaceable} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[BatApprovedChemistryEnum](t, BatApprovedChemistryEnumDef, BatApprovedChemistryUnspecified, BatApprovedChemistryAlkaline, BatApprovedChemistryLithiumCarbonFluoride, BatApprovedChemistryLithiumChromiumOxide, BatApprovedChemistryLithiumCopperOxide, BatApprovedChemistryLithiumIronDisulfide, BatApprovedChemistryLithiumManganeseDioxide, BatApprovedChemistryLithiumThionylChloride, BatApprovedChemistryMagnesium, BatApprovedChemistryMercuryOxide, BatApprovedChemistryNickelOxyhydride, BatApprovedChemistrySilverOxide, BatApprovedChemistryZincAir, BatApprovedChemistryZincCarbon, BatApprovedChemistryZincChloride, BatApprovedChemistryZincManganeseDioxide, BatApprovedChemistryLeadAcid, BatApprovedChemistryLithiumCobaltOxide, BatApprovedChemistryLithiumIon, BatApprovedChemistryLithiumIonPolymer, BatApprovedChemistryLithiumIronPhosphate, BatApprovedChemistryLithiumSulfur, BatApprovedChemistryLithiumTitanate, BatApprovedChemistryNickelCadmium, BatApprovedChemistryNickelHydrogen, BatApprovedChemistryNickelIron, BatApprovedChemistryNickelMetalHydride, BatApprovedChemistryNickelZinc, BatApprovedChemistrySilverZinc, BatApprovedChemistrySodiumIon, BatApprovedChemistrySodiumSulfur, BatApprovedChemistryZincBromide, BatApprovedChemistryZincCerium)
 	spectest.CheckEnum[BatChargeFaultEnum](t, BatChargeFaultEnumDef, BatChargeFaultUnspecified, BatChargeFaultAmbientTooHot, BatChargeFaultAmbientTooCold, BatChargeFaultBatteryTooHot, BatChargeFaultBatteryTooCold, BatChargeFaultBatteryAbsent, BatChargeFaultBatteryOverVoltage, BatChargeFaultBatteryUnderVoltage, BatChargeFaultChargerOverVoltage, BatChargeFaultChargerUnderVoltage, BatChargeFaultSafetyTimeout)
 	spectest.CheckEnum[BatChargeLevelEnum](t, BatChargeLevelEnumDef, BatChargeLevelOk, BatChargeLevelWarning, BatChargeLevelCritical)

@@ -382,19 +382,14 @@ type StoreFacade interface {
 	// Matter §11.18.6.8.6 and chip
 	// operational-credentials-server.cpp:484-496.
 	UpsertGroupKeySet(ctx context.Context, rec store.GroupKeySet) error
-	// RemoveGroupKeysByFabric erases all group-key-set rows for the
-	// given fabric.
-	RemoveGroupKeysByFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error
 	// UpdateFabricVendorVerification is SetVIDVerificationStatement's one
 	// write of the vendor id and the VID verification data; the data is
 	// part of the fabric row ([store.FabricRecord].VIDVerificationStatement,
 	// .VVSC), so it leaves with the row and a pending UpdateNOC's rollback
-	// drops what its window wrote. UpdateFabricVendorID and
-	// UpdateFabricVIDVerification restore what an UpdateNOC of a release
-	// before v8 replaced (operational_credentials_pending.go).
+	// drops what its window wrote. It also restores, in the same one
+	// write, what an UpdateNOC of a release before v8 replaced
+	// (operational_credentials_pending.go).
 	UpdateFabricVendorVerification(ctx context.Context, fabricIndex datatype.FabricIndex, u store.FabricVendorUpdate) error
-	UpdateFabricVendorID(ctx context.Context, fabricIndex datatype.FabricIndex, vendorID datatype.VendorID) error
-	UpdateFabricVIDVerification(ctx context.Context, fabricIndex datatype.FabricIndex, statement, vvsc []byte) error
 	// UpdateFabricCredentials, CommitFabric and RollbackFabric move a
 	// fabric row's commit state ([store.Fabrics]): UpdateNOC's one write,
 	// CommissioningComplete's commit and the rollback of a fail-safe's

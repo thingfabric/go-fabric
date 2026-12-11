@@ -7,7 +7,8 @@ import (
 	"reflect"
 	"testing"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
+
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
@@ -126,10 +127,7 @@ func TestAccessControlWritesDecodeThroughTheirDefinitions(t *testing.T) {
 
 	good := writeValueOf(t, acl, list(func(enc *tlv.Encoder) { entry(enc, 5, okSubject, okTarget) }))
 	cl := datatype.ClusterID(6)
-	want := []mattercore.AccessControlEntryStruct{{
-		Privilege: 5, AuthMode: 2, Subjects: []uint64{0x1122},
-		Targets: []mattercore.ACLTargetStruct{{Cluster: &cl}}, FabricIndex: 1,
-	}}
+	want := []acldef.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{0x1122}), Targets: spec.ValueOf([]acldef.AccessControlTargetStruct{{Cluster: spec.ValueOf(cl), Endpoint: spec.NullOf[datatype.EndpointNumber](), DeviceType: spec.NullOf[datatype.DeviceTypeID]()}}), FabricIndex: 1}}
 	if !reflect.DeepEqual(good.Value, want) {
 		t.Errorf("a well-formed ACL decoded to %#v, want %#v", good.Value, want)
 	}
@@ -189,7 +187,7 @@ func TestAccessControlWritesDecodeThroughTheirDefinitions(t *testing.T) {
 		enc.PutUint(tlv.ContextTag(2), 7)
 		_ = enc.EndContainer()
 	}))
-	if want := []mattercore.GroupKeyMapStruct{{GroupID: 0x0101, GroupKeySetID: 7, FabricIndex: 1}}; !reflect.DeepEqual(gkmOK.Value, want) {
+	if want := []gkmdef.GroupKeyMapStruct{{GroupId: 0x0101, GroupKeySetId: 7, FabricIndex: 1}}; !reflect.DeepEqual(gkmOK.Value, want) {
 		t.Errorf("a well-formed GroupKeyMap decoded to %#v, want %#v", gkmOK.Value, want)
 	}
 }
@@ -231,8 +229,9 @@ func TestCoreListWriteChoosesByClusterAndAttribute(t *testing.T) {
 }
 
 // TestACLEmptyListsDecodeAsNull: an ACL entry's empty Subjects or Targets
-// list decodes as a null one — nil, which matches every subject or target
-// (R2-P6-test-0812).
+// list decodes as the wire gave it — an empty list, or null — and the
+// AccessControl server stores both as null, which matches every subject or
+// target (R2-P6-test-0812; cluster/core TestACLWriteEmptyListsStoreAsNull).
 func TestACLEmptyListsDecodeAsNull(t *testing.T) {
 	t.Parallel()
 	for _, empty := range []bool{true, false} {
@@ -253,12 +252,12 @@ func TestACLEmptyListsDecodeAsNull(t *testing.T) {
 			_ = enc.EndContainer()
 			_ = enc.EndContainer()
 		})
-		l, ok := av.Value.([]mattercore.AccessControlEntryStruct)
+		l, ok := av.Value.([]acldef.AccessControlEntryStruct)
 		if !ok || len(l) != 1 {
 			t.Fatalf("empty=%v: decoded to %#v", empty, av.Value)
 		}
-		if l[0].Subjects != nil || l[0].Targets != nil {
-			t.Errorf("empty=%v: Subjects %#v, Targets %#v; want both nil", empty, l[0].Subjects, l[0].Targets)
+		if l[0].Subjects.Null == empty || len(l[0].Subjects.Value) != 0 || l[0].Targets.Null == empty || len(l[0].Targets.Value) != 0 {
+			t.Errorf("empty=%v: Subjects %#v, Targets %#v; want both as the wire gave them", empty, l[0].Subjects, l[0].Targets)
 		}
 	}
 }

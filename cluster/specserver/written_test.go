@@ -7,10 +7,10 @@ import (
 	"context"
 	"errors"
 	"reflect"
-	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bscdef "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
@@ -21,26 +21,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
-
-// unmappedForm is a hand-written form whose declaration leaves a field of
-// its definition struct out.
-type unmappedForm struct{ A uint8 }
-
-// TestVerifyFieldMapsNamesAMissingField: a MapFields declaration that
-// leaves a definition field without a Go field fails VerifyFieldMaps,
-// naming the field.
-func TestVerifyFieldMapsNamesAMissingField(t *testing.T) {
-	t.Parallel()
-	s := &spec.Struct{Name: "Form", Fields: []spec.Field{
-		{ID: 0, Name: "A", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}},
-		{ID: 1, Name: "B", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}},
-	}}
-	specserver.MapFields[unmappedForm](s, specserver.FieldMap{"A": "A"})
-	err := specserver.VerifyFieldMaps()
-	if err == nil || !strings.Contains(err.Error(), "Form.B") {
-		t.Fatalf("VerifyFieldMaps = %v, want it to name Form.B", err)
-	}
-}
 
 // TestCheckWrittenHoldsTheValueToTheDefinition: CheckWrite judges a
 // controller's written value by the attribute's definition before any
@@ -102,13 +82,13 @@ type conformedRecord struct {
 func conformedCluster() *spec.Cluster {
 	u8 := spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}
 	rec := &spec.Struct{Name: "Rec", Fields: []spec.Field{
-		{ID: 0, Name: "A", Type: u8, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-		{ID: 1, Name: "B", Type: u8, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+		{ID: 0, Name: "A", Type: u8, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+		{ID: 1, Name: "B", Type: u8, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 	}}
 	return &spec.Cluster{ID: 0xFFF1FC02, Name: "Conformed", Revision: 1, Attributes: []spec.Attribute{{
 		ID: 0, Name: "Record", Type: spec.Type{Name: "Rec", Kind: spec.KindStruct, Struct: rec},
-		Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-		Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+		Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+		Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 	}}}
 }
 

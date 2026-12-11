@@ -16,6 +16,7 @@ package cameraavstreammanagement
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -108,6 +109,12 @@ const (
 	FeatureNightVision      Feature = 1 << 10 // NV, [VDO | SNP]
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the CameraAvStreamManagement cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // AudioCapabilitiesStruct is the AudioCapabilitiesStruct struct.
 type AudioCapabilitiesStruct struct {
 	MaxNumberOfChannels  uint8            // 0: uint8, M, min 1
@@ -170,10 +177,10 @@ func (v AudioCapabilitiesStruct) Clone() AudioCapabilitiesStruct {
 
 // AudioCapabilitiesStructDef describes AudioCapabilitiesStruct.
 var AudioCapabilitiesStructDef = &spec.Struct{Name: "AudioCapabilitiesStruct", Fields: []spec.Field{
-	{ID: 0, Name: "MaxNumberOfChannels", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-	{ID: 1, Name: "SupportedCodecs", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AudioCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: AudioCodecEnumDef}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-	{ID: 2, Name: "SupportedSampleRates", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-	{ID: 3, Name: "SupportedBitDepths", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 0, Name: "MaxNumberOfChannels", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 1, Name: "SupportedCodecs", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AudioCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: AudioCodecEnumDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 2, Name: "SupportedSampleRates", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 3, Name: "SupportedBitDepths", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 }}
 
 // AudioCodecEnum is the AudioCodecEnum enum8.
@@ -187,8 +194,8 @@ const (
 
 // AudioCodecEnumDef describes AudioCodecEnum.
 var AudioCodecEnumDef = &spec.Enum{Name: "AudioCodecEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Opus", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "AacLc", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+	{Value: 0, Name: "Opus", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "AacLc", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
 // AudioStreamStruct is the AudioStreamStruct struct.
@@ -233,14 +240,14 @@ func (v *AudioStreamStruct) DecodeTLV(n spec.Node) error {
 
 // AudioStreamStructDef describes AudioStreamStruct.
 var AudioStreamStructDef = &spec.Struct{Name: "AudioStreamStruct", Fields: []spec.Field{
-	{ID: 0, Name: "AudioStreamId", Type: spec.Type{Name: "AudioStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 2, Name: "AudioCodec", Type: spec.Type{Name: "AudioCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: AudioCodecEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 3, Name: "ChannelCount", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 8", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 8}}},
-	{ID: 4, Name: "SampleRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-	{ID: 5, Name: "BitRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-	{ID: 6, Name: "BitDepth", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "8, 16, 24, 32", Parts: []spec.Constraint{{Text: "8", Value: &spec.Bound{Int: 8}}, {Text: "16", Value: &spec.Bound{Int: 16}}, {Text: "24", Value: &spec.Bound{Int: 24}}, {Text: "32", Value: &spec.Bound{Int: 32}}}}},
-	{ID: 7, Name: "ReferenceCount", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{ID: 0, Name: "AudioStreamId", Type: spec.Type{Name: "AudioStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "AudioCodec", Type: spec.Type{Name: "AudioCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: AudioCodecEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 3, Name: "ChannelCount", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 8", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 8}}},
+	{ID: 4, Name: "SampleRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 5, Name: "BitRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 6, Name: "BitDepth", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "8, 16, 24, 32", Parts: []spec.Constraint{{Text: "8", Value: &spec.Bound{Int: 8}}, {Text: "16", Value: &spec.Bound{Int: 16}}, {Text: "24", Value: &spec.Bound{Int: 24}}, {Text: "32", Value: &spec.Bound{Int: 32}}}}},
+	{ID: 7, Name: "ReferenceCount", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // StreamUsageEnum is the StreamUsageEnum enum8.
@@ -256,10 +263,10 @@ const (
 
 // StreamUsageEnumDef describes StreamUsageEnum.
 var StreamUsageEnumDef = &spec.Enum{Name: "StreamUsageEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Internal", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Recording", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 2, Name: "Analysis", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 3, Name: "LiveView", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Internal", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Recording", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 2, Name: "Analysis", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 3, Name: "LiveView", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // AVMetadataStruct is the AVMetadataStruct struct.
@@ -335,10 +342,10 @@ func (v AVMetadataStruct) Clone() AVMetadataStruct {
 
 // AVMetadataStructDef describes AVMetadataStruct.
 var AVMetadataStructDef = &spec.Struct{Name: "AVMetadataStruct", Fields: []spec.Field{
-	{ID: 1, Name: "UtcTime", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-	{ID: 2, Name: "MotionZonesActive", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ZoneManagement.ZoneID", Kind: spec.KindUint, Bits: 16}}}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-	{ID: 3, Name: "BlackAndWhiteActive", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{ID: 4, Name: "UserDefined", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
+	{ID: 1, Name: "UtcTime", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+	{ID: 2, Name: "MotionZonesActive", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ZoneManagement.ZoneID", Kind: spec.KindUint, Bits: 16}}}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 3, Name: "BlackAndWhiteActive", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{ID: 4, Name: "UserDefined", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
 }}
 
 // ImageCodecEnum is the ImageCodecEnum enum8.
@@ -352,8 +359,8 @@ const (
 
 // ImageCodecEnumDef describes ImageCodecEnum.
 var ImageCodecEnumDef = &spec.Enum{Name: "ImageCodecEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Jpeg", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Heic", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+	{Value: 0, Name: "Jpeg", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Heic", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
 // RateDistortionTradeOffPointsStruct is the RateDistortionTradeOffPointsStruct struct.
@@ -383,9 +390,9 @@ func (v *RateDistortionTradeOffPointsStruct) DecodeTLV(n spec.Node) error {
 
 // RateDistortionTradeOffPointsStructDef describes RateDistortionTradeOffPointsStruct.
 var RateDistortionTradeOffPointsStructDef = &spec.Struct{Name: "RateDistortionTradeOffPointsStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Codec", Type: spec.Type{Name: "VideoCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: VideoCodecEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "Resolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 2, Name: "MinBitRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 0, Name: "Codec", Type: spec.Type{Name: "VideoCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: VideoCodecEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "Resolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "MinBitRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 }}
 
 // VideoCodecEnum is the VideoCodecEnum enum8.
@@ -401,10 +408,10 @@ const (
 
 // VideoCodecEnumDef describes VideoCodecEnum.
 var VideoCodecEnumDef = &spec.Enum{Name: "VideoCodecEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "H264", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Hevc", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 2, Name: "Vvc", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 3, Name: "Av1", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+	{Value: 0, Name: "H264", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Hevc", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 2, Name: "Vvc", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 3, Name: "Av1", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
 // VideoResolutionStruct is the VideoResolutionStruct struct.
@@ -431,8 +438,8 @@ func (v *VideoResolutionStruct) DecodeTLV(n spec.Node) error {
 
 // VideoResolutionStructDef describes VideoResolutionStruct.
 var VideoResolutionStructDef = &spec.Struct{Name: "VideoResolutionStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Width", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-	{ID: 1, Name: "Height", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 0, Name: "Width", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 1, Name: "Height", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 }}
 
 // SnapshotCapabilitiesStruct is the SnapshotCapabilitiesStruct struct.
@@ -483,11 +490,11 @@ func (v SnapshotCapabilitiesStruct) Clone() SnapshotCapabilitiesStruct {
 
 // SnapshotCapabilitiesStructDef describes SnapshotCapabilitiesStruct.
 var SnapshotCapabilitiesStructDef = &spec.Struct{Name: "SnapshotCapabilitiesStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Resolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "MaxFrameRate", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-	{ID: 2, Name: "ImageCodec", Type: spec.Type{Name: "ImageCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: ImageCodecEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 3, Name: "RequiresEncodedPixels", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 4, Name: "RequiresHardwareEncoder", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "RequiresEncodedPixels == true", Op: spec.ConfEq, Args: []spec.Conformance{{Op: spec.ConfName, Name: "RequiresEncodedPixels"}, {Op: spec.ConfValue, Value: "true"}}}},
+	{ID: 0, Name: "Resolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "MaxFrameRate", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 2, Name: "ImageCodec", Type: spec.Type{Name: "ImageCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: ImageCodecEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 3, Name: "RequiresEncodedPixels", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 4, Name: "RequiresHardwareEncoder", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "RequiresEncodedPixels == true", Op: schema.ConfEq, Args: []spec.Conformance{{Op: schema.ConfName, Name: "RequiresEncodedPixels"}, {Op: schema.ConfValue, Value: "true"}}}},
 }}
 
 // SnapshotStreamStruct is the SnapshotStreamStruct struct.
@@ -563,17 +570,17 @@ func (v SnapshotStreamStruct) Clone() SnapshotStreamStruct {
 
 // SnapshotStreamStructDef describes SnapshotStreamStruct.
 var SnapshotStreamStructDef = &spec.Struct{Name: "SnapshotStreamStruct", Fields: []spec.Field{
-	{ID: 0, Name: "SnapshotStreamId", Type: spec.Type{Name: "SnapshotStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "ImageCodec", Type: spec.Type{Name: "ImageCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: ImageCodecEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 2, Name: "FrameRate", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-	{ID: 3, Name: "MinResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 4, Name: "MaxResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 5, Name: "Quality", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 100", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 100}}},
-	{ID: 6, Name: "ReferenceCount", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 7, Name: "EncodedPixels", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 8, Name: "HardwareEncoder", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 9, Name: "WatermarkEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "WMARK", Op: spec.ConfName, Name: "WMARK"}},
-	{ID: 10, Name: "OsdEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "OSD", Op: spec.ConfName, Name: "OSD"}},
+	{ID: 0, Name: "SnapshotStreamId", Type: spec.Type{Name: "SnapshotStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "ImageCodec", Type: spec.Type{Name: "ImageCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: ImageCodecEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "FrameRate", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 3, Name: "MinResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 4, Name: "MaxResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 5, Name: "Quality", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 100", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 100}}},
+	{ID: 6, Name: "ReferenceCount", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 7, Name: "EncodedPixels", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 8, Name: "HardwareEncoder", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 9, Name: "WatermarkEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "WMARK", Op: schema.ConfName, Name: "WMARK"}},
+	{ID: 10, Name: "OsdEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "OSD", Op: schema.ConfName, Name: "OSD"}},
 }}
 
 // TriStateAutoEnum is the TriStateAutoEnum enum8.
@@ -588,9 +595,9 @@ const (
 
 // TriStateAutoEnumDef describes TriStateAutoEnum.
 var TriStateAutoEnumDef = &spec.Enum{Name: "TriStateAutoEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Off", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "On", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Auto", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Off", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "On", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Auto", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // TwoWayTalkSupportTypeEnum is the TwoWayTalkSupportTypeEnum enum8.
@@ -605,9 +612,9 @@ const (
 
 // TwoWayTalkSupportTypeEnumDef describes TwoWayTalkSupportTypeEnum.
 var TwoWayTalkSupportTypeEnumDef = &spec.Enum{Name: "TwoWayTalkSupportTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "NotSupported", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "HalfDuplex", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "FullDuplex", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "NotSupported", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "HalfDuplex", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "FullDuplex", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // VideoSensorParamsStruct is the VideoSensorParamsStruct struct.
@@ -655,10 +662,10 @@ func (v VideoSensorParamsStruct) Clone() VideoSensorParamsStruct {
 
 // VideoSensorParamsStructDef describes VideoSensorParamsStruct.
 var VideoSensorParamsStructDef = &spec.Struct{Name: "VideoSensorParamsStruct", Fields: []spec.Field{
-	{ID: 0, Name: "SensorWidth", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 64", Min: &spec.Bound{Int: 64}}},
-	{ID: 1, Name: "SensorHeight", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 64", Min: &spec.Bound{Int: 64}}},
-	{ID: 2, Name: "MaxFps", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-	{ID: 3, Name: "MaxHdrfps", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "HDR", Op: spec.ConfName, Name: "HDR"}, Constraint: spec.Constraint{Text: "1 to maxFps", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxFps"}}},
+	{ID: 0, Name: "SensorWidth", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 64", Min: &spec.Bound{Int: 64}}},
+	{ID: 1, Name: "SensorHeight", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 64", Min: &spec.Bound{Int: 64}}},
+	{ID: 2, Name: "MaxFps", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 3, Name: "MaxHdrfps", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "HDR", Op: schema.ConfName, Name: "HDR"}, Constraint: spec.Constraint{Text: "1 to maxFps", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxFps"}}},
 }}
 
 // VideoStreamStruct is the VideoStreamStruct struct.
@@ -740,19 +747,19 @@ func (v VideoStreamStruct) Clone() VideoStreamStruct {
 
 // VideoStreamStructDef describes VideoStreamStruct.
 var VideoStreamStructDef = &spec.Struct{Name: "VideoStreamStruct", Fields: []spec.Field{
-	{ID: 0, Name: "VideoStreamId", Type: spec.Type{Name: "VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 2, Name: "VideoCodec", Type: spec.Type{Name: "VideoCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: VideoCodecEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 3, Name: "MinFrameRate", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxFrameRate", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxFrameRate"}}},
-	{ID: 4, Name: "MaxFrameRate", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-	{ID: 5, Name: "MinResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 6, Name: "MaxResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 7, Name: "MinBitRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxBitRate", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxBitRate"}}},
-	{ID: 8, Name: "MaxBitRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-	{ID: 9, Name: "KeyFrameInterval", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65500", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65500}}},
-	{ID: 10, Name: "WatermarkEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "WMARK", Op: spec.ConfName, Name: "WMARK"}, Default: false},
-	{ID: 11, Name: "OsdEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "OSD", Op: spec.ConfName, Name: "OSD"}, Default: false},
-	{ID: 12, Name: "ReferenceCount", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Default: float64(0)},
+	{ID: 0, Name: "VideoStreamId", Type: spec.Type{Name: "VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "VideoCodec", Type: spec.Type{Name: "VideoCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: VideoCodecEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 3, Name: "MinFrameRate", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxFrameRate", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxFrameRate"}}},
+	{ID: 4, Name: "MaxFrameRate", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 5, Name: "MinResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 6, Name: "MaxResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 7, Name: "MinBitRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxBitRate", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxBitRate"}}},
+	{ID: 8, Name: "MaxBitRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 9, Name: "KeyFrameInterval", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65500", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65500}}},
+	{ID: 10, Name: "WatermarkEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "WMARK", Op: schema.ConfName, Name: "WMARK"}, Default: false},
+	{ID: 11, Name: "OsdEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "OSD", Op: schema.ConfName, Name: "OSD"}, Default: false},
+	{ID: 12, Name: "ReferenceCount", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: float64(0)},
 }}
 
 // ViewportStruct is the ViewportStruct struct.
@@ -785,10 +792,10 @@ func (v *ViewportStruct) DecodeTLV(n spec.Node) error {
 
 // ViewportStructDef describes ViewportStruct.
 var ViewportStructDef = &spec.Struct{Name: "ViewportStruct", Fields: []spec.Field{
-	{ID: 0, Name: "X1", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "Y1", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 2, Name: "X2", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 3, Name: "Y2", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{ID: 0, Name: "X1", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "Y1", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "X2", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 3, Name: "Y2", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ThreeLevelAutoEnum is the ThreeLevelAutoEnum enum8.
@@ -804,10 +811,10 @@ const (
 
 // ThreeLevelAutoEnumDef describes ThreeLevelAutoEnum.
 var ThreeLevelAutoEnumDef = &spec.Enum{Name: "ThreeLevelAutoEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Auto", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Low", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Medium", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "High", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Auto", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Low", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Medium", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "High", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // AudioStreamAllocateRequest is the AudioStreamAllocate command payload.
@@ -1405,327 +1412,327 @@ func decodeAttrViewport(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "ADO", Title: "Audio", Bit: 0, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-		{Name: "VDO", Title: "Video", Bit: 1, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-		{Name: "SNP", Title: "Snapshot", Bit: 2, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-		{Name: "PRIV", Title: "Privacy", Bit: 3, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "SPKR", Title: "Speaker", Bit: 4, Conformance: spec.Conformance{Text: "[ADO]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "ADO"}}}},
-		{Name: "ICTL", Title: "ImageControl", Bit: 5, Conformance: spec.Conformance{Text: "[VDO | SNP]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "VDO"}, {Op: spec.ConfName, Name: "SNP"}}}}}},
-		{Name: "WMARK", Title: "Watermark", Bit: 6, Conformance: spec.Conformance{Text: "[VDO | SNP]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "VDO"}, {Op: spec.ConfName, Name: "SNP"}}}}}},
-		{Name: "OSD", Title: "OnScreenDisplay", Bit: 7, Conformance: spec.Conformance{Text: "[VDO | SNP]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "VDO"}, {Op: spec.ConfName, Name: "SNP"}}}}}},
-		{Name: "STOR", Title: "LocalStorage", Bit: 8, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "HDR", Title: "HighDynamicRange", Bit: 9, Conformance: spec.Conformance{Text: "[VDO | SNP]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "VDO"}, {Op: spec.ConfName, Name: "SNP"}}}}}},
-		{Name: "NV", Title: "NightVision", Bit: 10, Conformance: spec.Conformance{Text: "[VDO | SNP]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "VDO"}, {Op: spec.ConfName, Name: "SNP"}}}}}},
+		{Name: "ADO", Title: "Audio", Bit: 0, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "VDO", Title: "Video", Bit: 1, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "SNP", Title: "Snapshot", Bit: 2, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "PRIV", Title: "Privacy", Bit: 3, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "SPKR", Title: "Speaker", Bit: 4, Conformance: spec.Conformance{Text: "[ADO]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "ADO"}}}},
+		{Name: "ICTL", Title: "ImageControl", Bit: 5, Conformance: spec.Conformance{Text: "[VDO | SNP]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "VDO"}, {Op: schema.ConfName, Name: "SNP"}}}}}},
+		{Name: "WMARK", Title: "Watermark", Bit: 6, Conformance: spec.Conformance{Text: "[VDO | SNP]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "VDO"}, {Op: schema.ConfName, Name: "SNP"}}}}}},
+		{Name: "OSD", Title: "OnScreenDisplay", Bit: 7, Conformance: spec.Conformance{Text: "[VDO | SNP]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "VDO"}, {Op: schema.ConfName, Name: "SNP"}}}}}},
+		{Name: "STOR", Title: "LocalStorage", Bit: 8, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "HDR", Title: "HighDynamicRange", Bit: 9, Conformance: spec.Conformance{Text: "[VDO | SNP]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "VDO"}, {Op: schema.ConfName, Name: "SNP"}}}}}},
+		{Name: "NV", Title: "NightVision", Bit: 10, Conformance: spec.Conformance{Text: "[VDO | SNP]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "VDO"}, {Op: schema.ConfName, Name: "SNP"}}}}}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrMaxConcurrentEncoders, Name: "MaxConcurrentEncoders",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "VDO | SNP", Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "VDO"}, {Op: spec.ConfName, Name: "SNP"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "VDO | SNP", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "VDO"}, {Op: schema.ConfName, Name: "SNP"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrMaxEncodedPixelRate, Name: "MaxEncodedPixelRate",
 			Type:        spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "VDO | SNP", Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "VDO"}, {Op: spec.ConfName, Name: "SNP"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "VDO | SNP", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "VDO"}, {Op: schema.ConfName, Name: "SNP"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrVideoSensorParams, Name: "VideoSensorParams",
 			Type:        spec.Type{Name: "VideoSensorParamsStruct", Kind: spec.KindStruct, Struct: VideoSensorParamsStructDef},
-			Conformance: spec.Conformance{Text: "VDO", Op: spec.ConfName, Name: "VDO"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "VDO", Op: schema.ConfName, Name: "VDO"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Decode:      decodeAttrVideoSensorParams,
 		},
 		{
 			ID: AttrNightVisionUsesInfrared, Name: "NightVisionUsesInfrared",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "NV", Op: spec.ConfName, Name: "NV"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "NV", Op: schema.ConfName, Name: "NV"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrMinViewportResolution, Name: "MinViewportResolution",
 			Type:        spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef},
-			Conformance: spec.Conformance{Text: "VDO", Op: spec.ConfName, Name: "VDO"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "VDO", Op: schema.ConfName, Name: "VDO"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Decode:      decodeAttrMinViewportResolution,
 		},
 		{
 			ID: AttrRateDistortionTradeOffPoints, Name: "RateDistortionTradeOffPoints",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "RateDistortionTradeOffPointsStruct", Kind: spec.KindStruct, Struct: RateDistortionTradeOffPointsStructDef}}},
-			Conformance: spec.Conformance{Text: "VDO", Op: spec.ConfName, Name: "VDO"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "VDO", Op: schema.ConfName, Name: "VDO"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Decode:      decodeAttrRateDistortionTradeOffPoints,
 		},
 		{
 			ID: AttrMaxContentBufferSize, Name: "MaxContentBufferSize",
 			Type:        spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrMicrophoneCapabilities, Name: "MicrophoneCapabilities",
 			Type:        spec.Type{Name: "AudioCapabilitiesStruct", Kind: spec.KindStruct, Struct: AudioCapabilitiesStructDef},
-			Conformance: spec.Conformance{Text: "ADO", Op: spec.ConfName, Name: "ADO"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "ADO", Op: schema.ConfName, Name: "ADO"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Decode:      decodeAttrMicrophoneCapabilities,
 		},
 		{
 			ID: AttrSpeakerCapabilities, Name: "SpeakerCapabilities",
 			Type:        spec.Type{Name: "AudioCapabilitiesStruct", Kind: spec.KindStruct, Struct: AudioCapabilitiesStructDef},
-			Conformance: spec.Conformance{Text: "SPKR", Op: spec.ConfName, Name: "SPKR"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "SPKR", Op: schema.ConfName, Name: "SPKR"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Decode:      decodeAttrSpeakerCapabilities,
 		},
 		{
 			ID: AttrTwoWayTalkSupport, Name: "TwoWayTalkSupport",
 			Type:        spec.Type{Name: "TwoWayTalkSupportTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: TwoWayTalkSupportTypeEnumDef},
-			Conformance: spec.Conformance{Text: "SPKR", Op: spec.ConfName, Name: "SPKR"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "SPKR", Op: schema.ConfName, Name: "SPKR"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrSnapshotCapabilities, Name: "SnapshotCapabilities",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "SnapshotCapabilitiesStruct", Kind: spec.KindStruct, Struct: SnapshotCapabilitiesStructDef}}},
-			Conformance: spec.Conformance{Text: "SNP", Op: spec.ConfName, Name: "SNP"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "SNP", Op: schema.ConfName, Name: "SNP"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Decode:      decodeAttrSnapshotCapabilities,
 		},
 		{
 			ID: AttrMaxNetworkBandwidth, Name: "MaxNetworkBandwidth",
 			Type:        spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrCurrentFrameRate, Name: "CurrentFrameRate",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "VDO", Op: spec.ConfName, Name: "VDO"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "VDO", Op: schema.ConfName, Name: "VDO"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrHdrModeEnabled, Name: "HdrModeEnabled",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "HDR", Op: spec.ConfName, Name: "HDR"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "HDR", Op: schema.ConfName, Name: "HDR"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrSupportedStreamUsages, Name: "SupportedStreamUsages",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrAllocatedVideoStreams, Name: "AllocatedVideoStreams",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "VideoStreamStruct", Kind: spec.KindStruct, Struct: VideoStreamStructDef}}},
-			Conformance: spec.Conformance{Text: "VDO", Op: spec.ConfName, Name: "VDO"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "VDO", Op: schema.ConfName, Name: "VDO"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Decode:      decodeAttrAllocatedVideoStreams,
 		},
 		{
 			ID: AttrAllocatedAudioStreams, Name: "AllocatedAudioStreams",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AudioStreamStruct", Kind: spec.KindStruct, Struct: AudioStreamStructDef}}},
-			Conformance: spec.Conformance{Text: "ADO", Op: spec.ConfName, Name: "ADO"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "ADO", Op: schema.ConfName, Name: "ADO"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Decode:      decodeAttrAllocatedAudioStreams,
 		},
 		{
 			ID: AttrAllocatedSnapshotStreams, Name: "AllocatedSnapshotStreams",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "SnapshotStreamStruct", Kind: spec.KindStruct, Struct: SnapshotStreamStructDef}}},
-			Conformance: spec.Conformance{Text: "SNP", Op: spec.ConfName, Name: "SNP"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "SNP", Op: schema.ConfName, Name: "SNP"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Decode:      decodeAttrAllocatedSnapshotStreams,
 		},
 		{
 			ID: AttrStreamUsagePriorities, Name: "StreamUsagePriorities",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrSoftRecordingPrivacyModeEnabled, Name: "SoftRecordingPrivacyModeEnabled",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "PRIV", Op: spec.ConfName, Name: "PRIV"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "PRIV", Op: schema.ConfName, Name: "PRIV"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrSoftLivestreamPrivacyModeEnabled, Name: "SoftLivestreamPrivacyModeEnabled",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "PRIV", Op: spec.ConfName, Name: "PRIV"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "PRIV", Op: schema.ConfName, Name: "PRIV"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrHardPrivacyModeOn, Name: "HardPrivacyModeOn",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Default:     false,
 		},
 		{
 			ID: AttrNightVision, Name: "NightVision",
 			Type:        spec.Type{Name: "TriStateAutoEnum", Kind: spec.KindEnum, Bits: 8, Enum: TriStateAutoEnumDef},
-			Conformance: spec.Conformance{Text: "NV", Op: spec.ConfName, Name: "NV"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "NV", Op: schema.ConfName, Name: "NV"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrNightVisionIllum, Name: "NightVisionIllum",
 			Type:        spec.Type{Name: "TriStateAutoEnum", Kind: spec.KindEnum, Bits: 8, Enum: TriStateAutoEnumDef},
-			Conformance: spec.Conformance{Text: "[NV]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "NV"}}},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "[NV]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "NV"}}},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrViewport, Name: "Viewport",
 			Type:        spec.Type{Name: "ViewportStruct", Kind: spec.KindStruct, Struct: ViewportStructDef},
-			Conformance: spec.Conformance{Text: "VDO", Op: spec.ConfName, Name: "VDO"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "VDO", Op: schema.ConfName, Name: "VDO"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Decode:      decodeAttrViewport,
 		},
 		{
 			ID: AttrSpeakerMuted, Name: "SpeakerMuted",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "SPKR", Op: spec.ConfName, Name: "SPKR"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "SPKR", Op: schema.ConfName, Name: "SPKR"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrSpeakerVolumeLevel, Name: "SpeakerVolumeLevel",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "SPKR", Op: spec.ConfName, Name: "SPKR"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "SPKR", Op: schema.ConfName, Name: "SPKR"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "speakerMinLevel to speakerMaxLevel", Min: &spec.Bound{Ref: "speakerMinLevel"}, Max: &spec.Bound{Ref: "speakerMaxLevel"}},
 		},
 		{
 			ID: AttrSpeakerMaxLevel, Name: "SpeakerMaxLevel",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "SPKR", Op: spec.ConfName, Name: "SPKR"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "SPKR", Op: schema.ConfName, Name: "SPKR"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Constraint:  spec.Constraint{Text: "speakerMinLevel to 254", Min: &spec.Bound{Ref: "speakerMinLevel"}, Max: &spec.Bound{Int: 254}},
 		},
 		{
 			ID: AttrSpeakerMinLevel, Name: "SpeakerMinLevel",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "SPKR", Op: spec.ConfName, Name: "SPKR"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "SPKR", Op: schema.ConfName, Name: "SPKR"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Constraint:  spec.Constraint{Text: "max speakerMaxLevel", Max: &spec.Bound{Ref: "speakerMaxLevel"}},
 		},
 		{
 			ID: AttrMicrophoneMuted, Name: "MicrophoneMuted",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "ADO", Op: spec.ConfName, Name: "ADO"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "ADO", Op: schema.ConfName, Name: "ADO"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrMicrophoneVolumeLevel, Name: "MicrophoneVolumeLevel",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "ADO", Op: spec.ConfName, Name: "ADO"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "ADO", Op: schema.ConfName, Name: "ADO"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "microphoneMinLevel to microphoneMaxLevel", Min: &spec.Bound{Ref: "microphoneMinLevel"}, Max: &spec.Bound{Ref: "microphoneMaxLevel"}},
 		},
 		{
 			ID: AttrMicrophoneMaxLevel, Name: "MicrophoneMaxLevel",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "ADO", Op: spec.ConfName, Name: "ADO"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "ADO", Op: schema.ConfName, Name: "ADO"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Constraint:  spec.Constraint{Text: "microphoneMinLevel to 254", Min: &spec.Bound{Ref: "microphoneMinLevel"}, Max: &spec.Bound{Int: 254}},
 		},
 		{
 			ID: AttrMicrophoneMinLevel, Name: "MicrophoneMinLevel",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "ADO", Op: spec.ConfName, Name: "ADO"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "ADO", Op: schema.ConfName, Name: "ADO"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Constraint:  spec.Constraint{Text: "max microphoneMaxLevel", Max: &spec.Bound{Ref: "microphoneMaxLevel"}},
 		},
 		{
 			ID: AttrMicrophoneAgcEnabled, Name: "MicrophoneAgcEnabled",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "[ADO]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "ADO"}}},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "[ADO]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "ADO"}}},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Default:     true,
 		},
 		{
 			ID: AttrImageRotation, Name: "ImageRotation",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "[ICTL].b+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "ICTL"}}}}},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "[ICTL].b+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "ICTL"}}}}},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "max 359", Max: &spec.Bound{Int: 359}},
 		},
 		{
 			ID: AttrImageFlipHorizontal, Name: "ImageFlipHorizontal",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "[ICTL].b+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "ICTL"}}}}},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "[ICTL].b+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "ICTL"}}}}},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Default:     false,
 		},
 		{
 			ID: AttrImageFlipVertical, Name: "ImageFlipVertical",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "[ICTL].b+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "ICTL"}}}}},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "[ICTL].b+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "ICTL"}}}}},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Default:     false,
 		},
 		{
 			ID: AttrLocalVideoRecordingEnabled, Name: "LocalVideoRecordingEnabled",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "VDO & STOR", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "VDO"}, {Op: spec.ConfName, Name: "STOR"}}},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "VDO & STOR", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "VDO"}, {Op: schema.ConfName, Name: "STOR"}}},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrLocalSnapshotRecordingEnabled, Name: "LocalSnapshotRecordingEnabled",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "SNP & STOR", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "SNP"}, {Op: spec.ConfName, Name: "STOR"}}},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "SNP & STOR", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "SNP"}, {Op: schema.ConfName, Name: "STOR"}}},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrStatusLightEnabled, Name: "StatusLightEnabled",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Default:     true,
 		},
 		{
 			ID: AttrStatusLightBrightness, Name: "StatusLightBrightness",
 			Type:        spec.Type{Name: "ThreeLevelAutoEnum", Kind: spec.KindEnum, Bits: 8, Enum: ThreeLevelAutoEnumDef},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrImageRotationDiscreteAngles, Name: "ImageRotationDiscreteAngles",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "P, [Rev >= v2 & ICTL & !ImageRotation].b+", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfRevision, Rev: 2}, {Op: spec.ConfName, Name: "ICTL"}}}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "ImageRotation"}}}}}}}}}}},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "P, [Rev >= v2 & ICTL & !ImageRotation].b+", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfRevision, Rev: 2}, {Op: schema.ConfName, Name: "ICTL"}}}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "ImageRotation"}}}}}}}}}}},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "0, 90, 180, 270", Parts: []spec.Constraint{{Text: "0", Value: &spec.Bound{Int: 0}}, {Text: "90", Value: &spec.Bound{Int: 90}}, {Text: "180", Value: &spec.Bound{Int: 180}}, {Text: "270", Value: &spec.Bound{Int: 270}}}},
 			Default:     float64(0),
@@ -1735,164 +1742,164 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdAudioStreamAllocate, Name: "AudioStreamAllocate", Direction: spec.Request,
 			Response:    "AudioStreamAllocateResponse",
-			Conformance: spec.Conformance{Text: "ADO", Op: spec.ConfName, Name: "ADO"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "ADO", Op: schema.ConfName, Name: "ADO"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "recording, analysis, liveView", Parts: []spec.Constraint{{Text: "recording", Value: &spec.Bound{Ref: "recording"}}, {Text: "analysis", Value: &spec.Bound{Ref: "analysis"}}, {Text: "liveView", Value: &spec.Bound{Ref: "liveView"}}}}},
-				{ID: 1, Name: "AudioCodec", Type: spec.Type{Name: "AudioCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: AudioCodecEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 2, Name: "ChannelCount", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 8", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 8}}},
-				{ID: 3, Name: "SampleRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-				{ID: 4, Name: "BitRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-				{ID: 5, Name: "BitDepth", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "8, 16, 24, 32", Parts: []spec.Constraint{{Text: "8", Value: &spec.Bound{Int: 8}}, {Text: "16", Value: &spec.Bound{Int: 16}}, {Text: "24", Value: &spec.Bound{Int: 24}}, {Text: "32", Value: &spec.Bound{Int: 32}}}}},
+				{ID: 0, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "recording, analysis, liveView", Parts: []spec.Constraint{{Text: "recording", Value: &spec.Bound{Ref: "recording"}}, {Text: "analysis", Value: &spec.Bound{Ref: "analysis"}}, {Text: "liveView", Value: &spec.Bound{Ref: "liveView"}}}}},
+				{ID: 1, Name: "AudioCodec", Type: spec.Type{Name: "AudioCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: AudioCodecEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "ChannelCount", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 8", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 8}}},
+				{ID: 3, Name: "SampleRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+				{ID: 4, Name: "BitRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+				{ID: 5, Name: "BitDepth", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "8, 16, 24, 32", Parts: []spec.Constraint{{Text: "8", Value: &spec.Bound{Int: 8}}, {Text: "16", Value: &spec.Bound{Int: 16}}, {Text: "24", Value: &spec.Bound{Int: 24}}, {Text: "32", Value: &spec.Bound{Int: 32}}}}},
 			},
 			Decode: decodeAudioStreamAllocateRequest,
 		},
 		{
 			ID: CmdAudioStreamAllocateResponse, Name: "AudioStreamAllocateResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "ADO", Op: spec.ConfName, Name: "ADO"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "ADO", Op: schema.ConfName, Name: "ADO"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "AudioStreamId", Type: spec.Type{Name: "AudioStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "AudioStreamId", Type: spec.Type{Name: "AudioStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeAudioStreamAllocateResponse,
 		},
 		{
 			ID: CmdAudioStreamDeallocate, Name: "AudioStreamDeallocate", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "ADO", Op: spec.ConfName, Name: "ADO"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "ADO", Op: schema.ConfName, Name: "ADO"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "AudioStreamId", Type: spec.Type{Name: "AudioStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "AudioStreamId", Type: spec.Type{Name: "AudioStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeAudioStreamDeallocateRequest,
 		},
 		{
 			ID: CmdVideoStreamAllocate, Name: "VideoStreamAllocate", Direction: spec.Request,
 			Response:    "VideoStreamAllocateResponse",
-			Conformance: spec.Conformance{Text: "VDO", Op: spec.ConfName, Name: "VDO"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "VDO", Op: schema.ConfName, Name: "VDO"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "recording, analysis, liveView", Parts: []spec.Constraint{{Text: "recording", Value: &spec.Bound{Ref: "recording"}}, {Text: "analysis", Value: &spec.Bound{Ref: "analysis"}}, {Text: "liveView", Value: &spec.Bound{Ref: "liveView"}}}}},
-				{ID: 1, Name: "VideoCodec", Type: spec.Type{Name: "VideoCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: VideoCodecEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 2, Name: "MinFrameRate", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxFrameRate", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxFrameRate"}}},
-				{ID: 3, Name: "MaxFrameRate", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-				{ID: 4, Name: "MinResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 5, Name: "MaxResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 6, Name: "MinBitRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxBitRate", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxBitRate"}}},
-				{ID: 7, Name: "MaxBitRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-				{ID: 8, Name: "KeyFrameInterval", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65500", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65500}}},
-				{ID: 9, Name: "WatermarkEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "WMARK", Op: spec.ConfName, Name: "WMARK"}},
-				{ID: 10, Name: "OsdEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "OSD", Op: spec.ConfName, Name: "OSD"}},
+				{ID: 0, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "recording, analysis, liveView", Parts: []spec.Constraint{{Text: "recording", Value: &spec.Bound{Ref: "recording"}}, {Text: "analysis", Value: &spec.Bound{Ref: "analysis"}}, {Text: "liveView", Value: &spec.Bound{Ref: "liveView"}}}}},
+				{ID: 1, Name: "VideoCodec", Type: spec.Type{Name: "VideoCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: VideoCodecEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "MinFrameRate", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxFrameRate", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxFrameRate"}}},
+				{ID: 3, Name: "MaxFrameRate", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+				{ID: 4, Name: "MinResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 5, Name: "MaxResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 6, Name: "MinBitRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxBitRate", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxBitRate"}}},
+				{ID: 7, Name: "MaxBitRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+				{ID: 8, Name: "KeyFrameInterval", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65500", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65500}}},
+				{ID: 9, Name: "WatermarkEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "WMARK", Op: schema.ConfName, Name: "WMARK"}},
+				{ID: 10, Name: "OsdEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "OSD", Op: schema.ConfName, Name: "OSD"}},
 			},
 			Decode: decodeVideoStreamAllocateRequest,
 		},
 		{
 			ID: CmdVideoStreamAllocateResponse, Name: "VideoStreamAllocateResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "VDO", Op: spec.ConfName, Name: "VDO"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "VDO", Op: schema.ConfName, Name: "VDO"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "VideoStreamId", Type: spec.Type{Name: "VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "VideoStreamId", Type: spec.Type{Name: "VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeVideoStreamAllocateResponse,
 		},
 		{
 			ID: CmdVideoStreamModify, Name: "VideoStreamModify", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "VDO & (WMARK | OSD)", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "VDO"}, {Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "WMARK"}, {Op: spec.ConfName, Name: "OSD"}}}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "VDO & (WMARK | OSD)", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "VDO"}, {Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "WMARK"}, {Op: schema.ConfName, Name: "OSD"}}}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "VideoStreamId", Type: spec.Type{Name: "VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "WatermarkEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "[WMARK].d+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "d", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "WMARK"}}}}}},
-				{ID: 2, Name: "OsdEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "[OSD].d+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "d", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "OSD"}}}}}},
+				{ID: 0, Name: "VideoStreamId", Type: spec.Type{Name: "VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "WatermarkEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "[WMARK].d+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "d", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "WMARK"}}}}}},
+				{ID: 2, Name: "OsdEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "[OSD].d+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "d", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OSD"}}}}}},
 			},
 			Decode: decodeVideoStreamModifyRequest,
 		},
 		{
 			ID: CmdVideoStreamDeallocate, Name: "VideoStreamDeallocate", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "VDO", Op: spec.ConfName, Name: "VDO"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "VDO", Op: schema.ConfName, Name: "VDO"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "VideoStreamId", Type: spec.Type{Name: "VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "VideoStreamId", Type: spec.Type{Name: "VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeVideoStreamDeallocateRequest,
 		},
 		{
 			ID: CmdSnapshotStreamAllocate, Name: "SnapshotStreamAllocate", Direction: spec.Request,
 			Response:    "SnapshotStreamAllocateResponse",
-			Conformance: spec.Conformance{Text: "SNP", Op: spec.ConfName, Name: "SNP"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "SNP", Op: schema.ConfName, Name: "SNP"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ImageCodec", Type: spec.Type{Name: "ImageCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: ImageCodecEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "MaxFrameRate", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-				{ID: 2, Name: "MinResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 3, Name: "MaxResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 4, Name: "Quality", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 100", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 100}}},
-				{ID: 5, Name: "WatermarkEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "WMARK", Op: spec.ConfName, Name: "WMARK"}},
-				{ID: 6, Name: "OsdEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "OSD", Op: spec.ConfName, Name: "OSD"}},
+				{ID: 0, Name: "ImageCodec", Type: spec.Type{Name: "ImageCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: ImageCodecEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "MaxFrameRate", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+				{ID: 2, Name: "MinResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 3, Name: "MaxResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 4, Name: "Quality", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 100", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 100}}},
+				{ID: 5, Name: "WatermarkEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "WMARK", Op: schema.ConfName, Name: "WMARK"}},
+				{ID: 6, Name: "OsdEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "OSD", Op: schema.ConfName, Name: "OSD"}},
 			},
 			Decode: decodeSnapshotStreamAllocateRequest,
 		},
 		{
 			ID: CmdSnapshotStreamAllocateResponse, Name: "SnapshotStreamAllocateResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "SNP", Op: spec.ConfName, Name: "SNP"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "SNP", Op: schema.ConfName, Name: "SNP"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "SnapshotStreamId", Type: spec.Type{Name: "SnapshotStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "SnapshotStreamId", Type: spec.Type{Name: "SnapshotStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeSnapshotStreamAllocateResponse,
 		},
 		{
 			ID: CmdSnapshotStreamModify, Name: "SnapshotStreamModify", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "SNP & (WMARK | OSD)", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "SNP"}, {Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "WMARK"}, {Op: spec.ConfName, Name: "OSD"}}}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "SNP & (WMARK | OSD)", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "SNP"}, {Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "WMARK"}, {Op: schema.ConfName, Name: "OSD"}}}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "SnapshotStreamId", Type: spec.Type{Name: "SnapshotStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "WatermarkEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "[WMARK].c+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "c", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "WMARK"}}}}}},
-				{ID: 2, Name: "OsdEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "[OSD].c+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "c", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "OSD"}}}}}},
+				{ID: 0, Name: "SnapshotStreamId", Type: spec.Type{Name: "SnapshotStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "WatermarkEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "[WMARK].c+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "c", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "WMARK"}}}}}},
+				{ID: 2, Name: "OsdEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "[OSD].c+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "c", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OSD"}}}}}},
 			},
 			Decode: decodeSnapshotStreamModifyRequest,
 		},
 		{
 			ID: CmdSnapshotStreamDeallocate, Name: "SnapshotStreamDeallocate", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "SNP", Op: spec.ConfName, Name: "SNP"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "SNP", Op: schema.ConfName, Name: "SNP"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "SnapshotStreamId", Type: spec.Type{Name: "SnapshotStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "SnapshotStreamId", Type: spec.Type{Name: "SnapshotStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeSnapshotStreamDeallocateRequest,
 		},
 		{
 			ID: CmdSetStreamPriorities, Name: "SetStreamPriorities", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "StreamPriorities", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}, Relaxed: "connectedhomeip src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp:2577-2585 at 6170af84 (BD-chip-CameraAvStreamManagement-RulesInServer)"}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "StreamPriorities", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}, Relaxed: "connectedhomeip src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp:2577-2585 at 6170af84 (BD-chip-CameraAvStreamManagement-RulesInServer)"}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeSetStreamPrioritiesRequest,
 		},
 		{
 			ID: CmdCaptureSnapshot, Name: "CaptureSnapshot", Direction: spec.Request,
 			Response:    "CaptureSnapshotResponse",
-			Conformance: spec.Conformance{Text: "SNP", Op: spec.ConfName, Name: "SNP"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "SNP", Op: schema.ConfName, Name: "SNP"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "SnapshotStreamId", Type: spec.Type{Name: "SnapshotStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 1, Name: "RequestedResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "SnapshotStreamId", Type: spec.Type{Name: "SnapshotStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 1, Name: "RequestedResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeCaptureSnapshotRequest,
 		},
 		{
 			ID: CmdCaptureSnapshotResponse, Name: "CaptureSnapshotResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "SNP", Op: spec.ConfName, Name: "SNP"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "SNP", Op: schema.ConfName, Name: "SNP"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Data", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "ImageCodec", Type: spec.Type{Name: "ImageCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: ImageCodecEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 2, Name: "Resolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "Data", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "ImageCodec", Type: spec.Type{Name: "ImageCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: ImageCodecEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "Resolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeCaptureSnapshotResponse,
 		},

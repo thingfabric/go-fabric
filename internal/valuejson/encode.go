@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Encode encodes raw, a JSON value of f in the form [Decode] renders, into
@@ -62,7 +63,7 @@ func prepareJSON(t spec.Type, v any, fill bool) any {
 				out[k] = val
 				continue
 			}
-			if val == nil && !f.Quality.Nullable && f.Conformance.Op != spec.ConfMandatory {
+			if val == nil && !f.Quality.Nullable && f.Conformance.Op != schema.ConfMandatory {
 				continue
 			}
 			out[k] = prepareJSON(f.Type, val, fill)
@@ -70,7 +71,7 @@ func prepareJSON(t spec.Type, v any, fill bool) any {
 		if fill {
 			for i := range t.Struct.Fields {
 				f := &t.Struct.Fields[i]
-				if f.Conformance.Op != spec.ConfMandatory || hasMember(m, f) {
+				if f.Conformance.Op != schema.ConfMandatory || hasMember(m, f) {
 					continue
 				}
 				if fb, ok := mandatoryFallback(f); ok {
@@ -140,7 +141,7 @@ func mandatoryFallback(f *spec.Field) (any, bool) {
 		out := map[string]any{}
 		for i := range f.Type.Struct.Fields {
 			m := &f.Type.Struct.Fields[i]
-			if m.Conformance.Op != spec.ConfMandatory {
+			if m.Conformance.Op != schema.ConfMandatory {
 				continue
 			}
 			v, ok := mandatoryFallback(m)

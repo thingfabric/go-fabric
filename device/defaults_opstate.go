@@ -15,7 +15,6 @@ import (
 	ovendef "thingfabric.dev/go-fabric/cluster/spec/ovencavityoperationalstate"
 	rvcopdef "thingfabric.dev/go-fabric/cluster/spec/rvcoperationalstate"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The OperationalState derivations' server ([opstate]) on the declared
@@ -27,53 +26,120 @@ import (
 // OperationCompletion event from the selection.
 
 func init() {
-	selfHeldDefaults[opdef.ClusterID] = opstateServer(opstate.NewOperationalState, func(p any) opstate.CommandHandler {
-		if d, _ := p.(opdef.Declare); d.CommandHandler != nil {
-			return opHandler[opdef.ErrorStateStruct]{d.CommandHandler}
-		}
+	selfHeldDefaults[opdef.ClusterID] = opstateServer(opstate.NewOperationalState, opstateHandler)
+	selfHeldDefaults[rvcopdef.ClusterID] = opstateServer(opstate.NewRvcOperationalState, rvcOpstateHandler)
+	selfHeldDefaults[ovendef.ClusterID] = opstateServer(opstate.NewOvenCavityOperationalState, ovenOpstateHandler)
+}
+
+// opstateHandler is the OperationalState declaration's CommandHandler as
+// the server's, nil without one.
+func opstateHandler(p any) opstate.CommandHandler {
+	d, _ := p.(opdef.Declare)
+	h := d.CommandHandler
+	if h == nil {
 		return nil
-	})
-	selfHeldDefaults[rvcopdef.ClusterID] = opstateServer(opstate.NewRvcOperationalState, func(p any) opstate.CommandHandler {
-		if d, _ := p.(rvcopdef.Declare); d.CommandHandler != nil {
-			return opHandler[rvcopdef.ErrorStateStruct]{d.CommandHandler}
+	}
+	return opHandler(func(ctx context.Context, cmd opstate.Command) (opstate.ErrorState, error) {
+		switch cmd {
+		case opstate.CommandPause:
+			return opCall(ctx, h.Pause)
+		case opstate.CommandStop:
+			return opCall(ctx, h.Stop)
+		case opstate.CommandStart:
+			return opCall(ctx, h.Start)
+		case opstate.CommandResume:
+			return opCall(ctx, h.Resume)
+		default:
+			return opstate.ErrorState{}, errOpCommand(cmd)
 		}
-		return nil
-	})
-	selfHeldDefaults[ovendef.ClusterID] = opstateServer(opstate.NewOvenCavityOperationalState, func(p any) opstate.CommandHandler {
-		if d, _ := p.(ovendef.Declare); d.CommandHandler != nil {
-			return opHandler[ovendef.ErrorStateStruct]{d.CommandHandler}
-		}
-		return nil
 	})
 }
 
-// opPort is a derivation's declared CommandHandler, answering with its
-// own generated ErrorStateStruct E.
-type opPort[E any] interface {
-	HandleOperationalCommand(ctx context.Context, cmdID datatype.CommandID) (E, error)
+// rvcOpstateHandler is the RvcOperationalState declaration's
+// CommandHandler as the server's, nil without one.
+func rvcOpstateHandler(p any) opstate.CommandHandler {
+	d, _ := p.(rvcopdef.Declare)
+	h := d.CommandHandler
+	if h == nil {
+		return nil
+	}
+	return opHandler(func(ctx context.Context, cmd opstate.Command) (opstate.ErrorState, error) {
+		switch cmd {
+		case opstate.CommandPause:
+			return rvcCall(ctx, h.Pause)
+		case opstate.CommandResume:
+			return rvcCall(ctx, h.Resume)
+		case opstate.CommandGoHome:
+			return rvcCall(ctx, h.GoHome)
+		default:
+			return opstate.ErrorState{}, errOpCommand(cmd)
+		}
+	})
 }
 
-// opHandler is an opPort as the [opstate.CommandHandler] the server calls.
-type opHandler[E any] struct{ p opPort[E] }
+// ovenOpstateHandler is the OvenCavityOperationalState declaration's
+// CommandHandler as the server's, nil without one. Its ErrorStateStruct
+// is OperationalState's (#103).
+func ovenOpstateHandler(p any) opstate.CommandHandler {
+	d, _ := p.(ovendef.Declare)
+	h := d.CommandHandler
+	if h == nil {
+		return nil
+	}
+	return opHandler(func(ctx context.Context, cmd opstate.Command) (opstate.ErrorState, error) {
+		switch cmd {
+		case opstate.CommandStop:
+			return opCall(ctx, h.Stop)
+		case opstate.CommandStart:
+			return opCall(ctx, h.Start)
+		default:
+			return opstate.ErrorState{}, errOpCommand(cmd)
+		}
+	})
+}
+
+// opHandler is a derivation's declared CommandHandler — one method per
+// command (#47) — as the [opstate.CommandHandler] the server calls: the
+// server's command picks the method.
+type opHandler func(ctx context.Context, cmd opstate.Command) (opstate.ErrorState, error)
 
 // HandleOperationalCommand implements [opstate.CommandHandler].
-func (h opHandler[E]) HandleOperationalCommand(ctx context.Context, cmd opstate.Command) (opstate.ErrorState, error) {
-	e, err := h.p.HandleOperationalCommand(ctx, opCommandIDs[cmd])
+func (h opHandler) HandleOperationalCommand(ctx context.Context, cmd opstate.Command) (opstate.ErrorState, error) {
+	return h(ctx, cmd)
+}
+
+// opCall and rvcCall run one method of a declared CommandHandler and
+// convert the ErrorStateStruct it returns — OperationalState's (which
+// OvenCavityOperationalState shares) or RvcOperationalState's own.
+func opCall(ctx context.Context, method func(context.Context) (opdef.ErrorStateStruct, error)) (opstate.ErrorState, error) {
+	e, err := method(ctx)
 	if err != nil {
 		return opstate.ErrorState{}, err
 	}
-	rv := reflect.ValueOf(e)
-	return opstate.ErrorState{
-		ID:      opstate.ErrorID(uintField(rv, "ErrorStateId")), //nolint:gosec // the generated field is a uint8 enum
-		Label:   stringField(rv, "ErrorStateLabel"),
-		Details: stringField(rv, "ErrorStateDetails"),
-	}, nil
+	return opstate.ErrorState{ID: opstate.ErrorID(e.ErrorStateId), Label: deref(e.ErrorStateLabel), Details: deref(e.ErrorStateDetails)}, nil
 }
 
-// opCommandIDs are the command ids of [opstate.Command]'s bits.
-var opCommandIDs = map[opstate.Command]datatype.CommandID{
-	opstate.CommandPause: opdef.CmdPause, opstate.CommandStop: opdef.CmdStop, opstate.CommandStart: opdef.CmdStart,
-	opstate.CommandResume: opdef.CmdResume, opstate.CommandGoHome: rvcopdef.CmdGoHome,
+func rvcCall(ctx context.Context, method func(context.Context) (rvcopdef.ErrorStateStruct, error)) (opstate.ErrorState, error) {
+	e, err := method(ctx)
+	if err != nil {
+		return opstate.ErrorState{}, err
+	}
+	return opstate.ErrorState{ID: opstate.ErrorID(e.ErrorStateId), Label: deref(e.ErrorStateLabel), Details: deref(e.ErrorStateDetails)}, nil
+}
+
+// errOpCommand is the error of a command the derivation does not define:
+// the server accepts none (opstate.ErrCommandNotAllowed), so it is not
+// reached.
+func errOpCommand(cmd opstate.Command) error {
+	return fmt.Errorf("device: operational command %d is none the cluster defines", cmd)
+}
+
+// deref is *p, "" for nil.
+func deref(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
 }
 
 // opstateServer is the factory of a derivation's server.

@@ -7,6 +7,10 @@ import (
 	"context"
 	"testing"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
+	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec/messages"
 	"thingfabric.dev/go-fabric/contract"
@@ -35,7 +39,7 @@ func casePeer() context.Context {
 // TestBindingWriteHandBuiltSubjectHasNoFabric: binding.go writeChanged.
 func TestBindingWriteHandBuiltSubjectHasNoFabric(t *testing.T) {
 	t.Parallel()
-	entries := []core.TargetStruct{{Node: 1, Endpoint: 2, Cluster: 0x0006, FabricIndex: 1}}
+	entries := []bindingdef.TargetStruct{{Node: new(datatype.NodeID(1)), Endpoint: new(datatype.EndpointNumber(2)), Cluster: new(datatype.ClusterID(0x0006)), FabricIndex: 1}}
 	if _, err := sourcedBinding().MatterWrite(handBuilt(), 0x0000, entries); statusOf(err) != im.StatusUnsupportedAccess {
 		t.Fatalf("Binding write by a hand-built subject = %v, want UnsupportedAccess", err)
 	}
@@ -53,7 +57,7 @@ func TestAccessControlWriteHandBuiltSubjectHasNoFabric(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ext := []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t), FabricIndex: 1}}
+	ext := []acldef.AccessControlExtensionStruct{{Data: encodeExtensionTLV(t), FabricIndex: 1}}
 	if _, err := ac.MatterWrite(handBuilt(), 0x0001, ext); statusOf(err) != im.StatusUnsupportedAccess {
 		t.Fatalf("Extension write by a hand-built subject = %v, want UnsupportedAccess", err)
 	}

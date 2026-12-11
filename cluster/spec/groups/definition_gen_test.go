@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureGroupNames)
+	for _, f := range []spec.FeatureBit{FeatureGroupNames} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckBitmap[NameSupportBitmap](t, NameSupportBitmapDef, NameSupportGroupNames)
 	spectest.CheckEnum[Status](t, StatusDef, StatusSuccess, StatusFailure, StatusInvalidSubscription, StatusUnsupportedAccess, StatusUnsupportedEndpoint, StatusInvalidAction, StatusUnsupportedCommand, StatusInvalidCommand, StatusUnsupportedAttribute, StatusConstraintError, StatusUnsupportedWrite, StatusResourceExhausted, StatusNotFound, StatusInvalidDataType, StatusUnsupportedRead, StatusDataVersionMismatch, StatusTimeout, StatusUnsupportedNode, StatusBusy, StatusAccessRestricted, StatusUnsupportedCluster, StatusNeedsTimedInteraction, StatusUnsupportedEvent, StatusPathsExhausted, StatusTimedRequestMismatch, StatusFailsafeRequired, StatusInvalidInState, StatusNoCommandResponse, StatusTermsAndConditionsChanged, StatusMaintenanceRequired, StatusDynamicConstraintError, StatusAlreadyExists, StatusInvalidTransportType)
 }

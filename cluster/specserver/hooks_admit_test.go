@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // hooksAdmitDefinition states one request whose mandatory field the
@@ -19,8 +20,8 @@ func hooksAdmitDefinition() *spec.Cluster {
 	return &spec.Cluster{
 		ID: 0xFFF1FC0A, Name: "HooksAdmit", Revision: 1,
 		Commands: []spec.Command{{
-			ID: 1, Name: "Req", Direction: spec.Request, Decode: decodesAs[ctReq](), Response: "status", Conformance: op(spec.ConfMandatory),
-			Fields: []spec.Field{{ID: 0, Name: "Enable", Type: spec.Type{Kind: spec.KindBool}, Conformance: op(spec.ConfMandatory)}},
+			ID: 1, Name: "Req", Direction: spec.Request, Decode: decodesAs[ctReq](), Response: "status", Conformance: op(schema.ConfMandatory),
+			Fields: []spec.Field{{ID: 0, Name: "Enable", Type: spec.Type{Kind: spec.KindBool}, Conformance: op(schema.ConfMandatory)}},
 			Check:  spec.RequestCheck{Refusal: im.StatusInvalidCommand},
 		}},
 	}

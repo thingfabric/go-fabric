@@ -39,6 +39,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/chipdm"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // confField is a Fields entry (validation-test-utils.ts:21-40) or a
@@ -84,7 +85,7 @@ func toSpecConformance(c *chipdm.Conf) spec.Conformance {
 	if c == nil {
 		return spec.Conformance{}
 	}
-	out := spec.Conformance{Op: spec.ConformanceOp(c.Op), Rev: c.Rev}
+	out := spec.Conformance{Op: schema.ConformanceOp(c.Op), Rev: c.Rev}
 	switch c.Op {
 	case "name":
 		out.Name = c.Atom
@@ -223,10 +224,10 @@ func confCluster(t *testing.T, features []struct{ Name, Title string }, fields [
 	}
 	def := &spec.Cluster{
 		ID: 0xFFF1FC01, Name: "Test", Revision: 1,
-		Attributes: []spec.Attribute{{ID: 0, Name: "Record", Conformance: spec.Conformance{Op: spec.ConfMandatory}, Type: spec.Type{Name: "Test", Kind: spec.KindStruct, Struct: s}}},
+		Attributes: []spec.Attribute{{ID: 0, Name: "Record", Conformance: spec.Conformance{Op: schema.ConfMandatory}, Type: spec.Type{Name: "Test", Kind: spec.KindStruct, Struct: s}}},
 	}
 	for i, f := range features {
-		def.Features = append(def.Features, spec.Feature{Name: f.Name, Title: f.Title, Bit: uint(i), Conformance: spec.Conformance{Op: spec.ConfOptional}})
+		def.Features = append(def.Features, spec.Feature{Name: f.Name, Title: f.Title, Bit: uint(i), Conformance: spec.Conformance{Op: schema.ConfOptional}})
 	}
 	if extra != nil {
 		extra(def)
@@ -327,7 +328,7 @@ func TestConformanceParityMatterJS(t *testing.T) {
 		// counterpart of outerResolve is the cluster's attribute ExtValue,
 		// read through peers.
 		def := confCluster(t, nil, []confField{{Name: "Dependent", Type: "uint8", Conformance: "ExtValue"}}, func(def *spec.Cluster) {
-			def.Attributes = append(def.Attributes, spec.Attribute{ID: 1, Name: "ExtValue", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: spec.ConfOptional}})
+			def.Attributes = append(def.Attributes, spec.Attribute{ID: 1, Name: "ExtValue", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfOptional}})
 		})
 		extValue := func(v any, ok bool) specserver.Siblings {
 			return func(attrID datatype.AttributeID) (any, bool) {

@@ -14,7 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
-	"thingfabric.dev/go-fabric/cluster/core"
+	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -49,8 +49,8 @@ func (m *Manager) entryAttrs(it *item) []any {
 	e := it.entry
 	return []any{
 		slog.Int("source_endpoint", int(it.source)), slog.Int("fabric_index", int(e.FabricIndex)),
-		slog.Uint64("node_id", uint64(e.Node)), slog.Int("group_id", int(e.Group)),
-		slog.Int("endpoint", int(e.Endpoint)), slog.Uint64("cluster", uint64(e.Cluster)),
+		slog.Uint64("node_id", uint64(valueOf(e.Node))), slog.Int("group_id", int(valueOf(e.Group))),
+		slog.Int("endpoint", int(valueOf(e.Endpoint))), slog.Uint64("cluster", uint64(valueOf(e.Cluster))),
 	}
 }
 
@@ -75,8 +75,8 @@ func (m *Manager) resolveAndEmit(it *item) {
 	topo := m.cfg.Topology
 	res := Resolution{Entry: e, SourceEndpoint: it.source, Clients: clients}
 	switch {
-	case e.HasGroup(): // :308-321
-		if !topo.HasGroupKey(e.FabricIndex, e.Group) {
+	case e.Group != nil: // :308-321
+		if !topo.HasGroupKey(e.FabricIndex, valueOf(e.Group)) {
 			m.info("binding.group.waiting", reasonGroupWaitsForKey, it)
 			return
 		}
@@ -87,19 +87,19 @@ func (m *Manager) resolveAndEmit(it *item) {
 		res.Kind, res.Group, res.Endpoint = KindGroup, target, it.source
 		// An unregister or a withdrawn key may have come in meanwhile
 		// (:348-351).
-		if !m.isRegisteredGroup(it) || !topo.HasGroupKey(e.FabricIndex, e.Group) {
+		if !m.isRegisteredGroup(it) || !topo.HasGroupKey(e.FabricIndex, valueOf(e.Group)) {
 			return
 		}
 		m.emitEstablished(it, res)
 	case isOurNode: // :322-328
-		res.Kind, res.Endpoint = KindServer, e.Endpoint
+		res.Kind, res.Endpoint = KindServer, valueOf(e.Endpoint)
 		m.emitEstablished(it, res)
 	default: // :329-345
 		if m.cfg.Peers == nil {
 			m.drop(reasonClientStackDisabled, it)
 			return
 		}
-		addr := exchange.PeerAddress{FabricIndex: e.FabricIndex, NodeID: e.Node}
+		addr := exchange.PeerAddress{FabricIndex: e.FabricIndex, NodeID: valueOf(e.Node)}
 		// Has then For are two calls — client/peer.Set offers no atomic
 		// "for, and did you create it": a host that adds the node's peer
 		// between them has it counted as the manager's, whose release then
@@ -110,13 +110,13 @@ func (m *Manager) resolveAndEmit(it *item) {
 		p, err := m.cfg.Peers.For(addr)
 		if err != nil || p == nil {
 			if err == nil {
-				err = fmt.Errorf("binding: no peer for %d:%d", e.FabricIndex, e.Node)
+				err = fmt.Errorf("binding: no peer for %d:%d", e.FabricIndex, valueOf(e.Node))
 			}
 			m.drop(reasonClientPeerFailed, it, slog.Any("err", err))
 			return
 		}
 		m.trackCreated(addr, p, creates)
-		res.Kind, res.Peer, res.Endpoint = KindClient, p, e.Endpoint
+		res.Kind, res.Peer, res.Endpoint = KindClient, p, valueOf(e.Endpoint)
 		res.Interaction = interaction.ForPeer(p, m.cfg.Interaction)
 		m.establishClientKind(it, res)
 	}
@@ -129,18 +129,18 @@ func (m *Manager) resolveAndEmit(it *item) {
 func (m *Manager) admit(it *item) (clients []datatype.ClusterID, isOurNode, ok bool) {
 	e := it.entry
 	topo := m.cfg.Topology
-	hasNode, hasGroup := e.HasNode(), e.HasGroup()
+	hasNode, hasGroup := e.Node != nil, e.Group != nil
 	if hasNode == hasGroup { // :258-263
 		m.drop(reasonNodeXorGroup, it)
 		return nil, false, false
 	}
 	clients, unbindable := selectClientClusters(topo.ClientClusters(it.source), e) // :265-272
 	if len(clients) == 0 {
-		m.drop(ignoredEntryReason(it.source, e.Cluster, e.HasCluster(), unbindable), it)
+		m.drop(ignoredEntryReason(it.source, valueOf(e.Cluster), e.Cluster != nil, unbindable), it)
 		return nil, false, false
 	}
 	ourID, fabricKnown := topo.NodeID(e.FabricIndex)
-	isOurNode = hasNode && fabricKnown && ourID == e.Node // :274, :645-650
+	isOurNode = hasNode && fabricKnown && ourID == valueOf(e.Node) // :274, :645-650
 	switch {
 	case hasGroup: // :275-282
 		if !fabricKnown {
@@ -151,15 +151,15 @@ func (m *Manager) admit(it *item) (clients []datatype.ClusterID, isOurNode, ok b
 			return nil, false, false
 		}
 	case isOurNode: // :283-297
-		if !e.HasEndpoint() || !topo.HasEndpoint(e.Endpoint) {
+		if e.Endpoint == nil || !topo.HasEndpoint(valueOf(e.Endpoint)) {
 			m.drop(reasonSelfNoEndpoint, it)
 			return nil, false, false
 		}
-		if e.HasCluster() && !topo.HasServer(e.Endpoint, e.Cluster) {
+		if e.Cluster != nil && !topo.HasServer(valueOf(e.Endpoint), valueOf(e.Cluster)) {
 			m.drop(reasonSelfNoServer, it)
 			return nil, false, false
 		}
-	case !e.HasEndpoint(): // :298-301
+	case e.Endpoint == nil: // :298-301
 		m.drop(reasonClientNoEndpoint, it)
 		return nil, false, false
 	}
@@ -170,9 +170,9 @@ func (m *Manager) admit(it *item) (clients []datatype.ClusterID, isOurNode, ok b
 // of the cluster the entry names, or all without one, split into the
 // bindable ones and those left out as not bindable — matter.js
 // #selectClientClusters (BindingManager.ts:556-577).
-func selectClientClusters(declared []datatype.ClusterID, e core.TargetStruct) (clients, unbindable []datatype.ClusterID) {
+func selectClientClusters(declared []datatype.ClusterID, e bindingdef.TargetStruct) (clients, unbindable []datatype.ClusterID) {
 	for _, c := range declared {
-		if e.HasCluster() && c != e.Cluster {
+		if e.Cluster != nil && c != valueOf(e.Cluster) {
 			continue
 		}
 		if schema.ClusterBindable(c) {
@@ -270,7 +270,7 @@ func (m *Manager) resolveGroup(it *item) (GroupTarget, bool) {
 		m.drop(reasonGroupPeerFailed, it, slog.Any("err", errNoGroupSender))
 		return nil, false
 	}
-	target, err := m.cfg.Groups.Sender(m.life, it.entry.FabricIndex, it.entry.Group)
+	target, err := m.cfg.Groups.Sender(m.life, it.entry.FabricIndex, valueOf(it.entry.Group))
 	if err != nil || target == nil {
 		if err == nil {
 			err = errNoGroupTarget
@@ -322,7 +322,7 @@ func (m *Manager) recheckGroups(fabricIndex datatype.FabricIndex) {
 		return strings.Compare(a.key, b.key)
 	})
 	for _, it := range items {
-		if m.isRegisteredGroup(it) && m.cfg.Topology.HasGroupKey(fabricIndex, it.entry.Group) {
+		if m.isRegisteredGroup(it) && m.cfg.Topology.HasGroupKey(fabricIndex, valueOf(it.entry.Group)) {
 			m.resolveAndEmit(it)
 		}
 	}
@@ -340,7 +340,7 @@ func (m *Manager) establishClientKind(it *item, res Resolution) {
 	// lifetime, in a period no release ends.
 	period := &bindingPeriod{ctx: m.life}
 	m.stateMu.Lock()
-	addr := exchange.PeerAddress{FabricIndex: it.entry.FabricIndex, NodeID: it.entry.Node}
+	addr := exchange.PeerAddress{FabricIndex: it.entry.FabricIndex, NodeID: valueOf(it.entry.Node)}
 	if c := m.created[addr]; c != nil && c.peer == p && c.period != nil {
 		period = c.period
 	}
@@ -654,4 +654,13 @@ func (realLink) release(ctx context.Context, p *peer.Peer) {
 
 func (realLink) observe(p *peer.Peer, sessionAdded func()) func() {
 	return p.OnSessionAdded(func(*exchange.Session) { sessionAdded() })
+}
+
+// valueOf is the value of an optional entry field, its zero when absent.
+func valueOf[T any](p *T) T {
+	if p == nil {
+		var zero T
+		return zero
+	}
+	return *p
 }

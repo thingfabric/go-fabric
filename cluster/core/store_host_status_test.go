@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/contract"
@@ -80,7 +82,7 @@ func TestStoreHostStatusOnSecurityPathsIsFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ext := []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t), FabricIndex: 1}}
+	ext := []acldef.AccessControlExtensionStruct{{Data: encodeExtensionTLV(t), FabricIndex: 1}}
 	_, err = ac.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0001, ext)
 	wantStoreFailure(t, "Extension write over an unreadable stored Extension", err)
 }

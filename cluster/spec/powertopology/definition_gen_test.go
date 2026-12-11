@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureNodeTopology, FeatureTreeTopology, FeatureSetTopology, FeatureDynamicPowerFlow)
+	for _, f := range []spec.FeatureBit{FeatureNodeTopology, FeatureTreeTopology, FeatureSetTopology, FeatureDynamicPowerFlow} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy

@@ -9,10 +9,15 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"path/filepath"
+	"reflect"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
+
+	"thingfabric.dev/go-fabric/script/schemaconst"
 )
 
 // globalAttributeFloor is the lowest global attribute id; the globals are
@@ -104,6 +109,10 @@ type dataInfo struct {
 	kind   kind
 	bits   int
 	fields []*fieldInfo // struct fields
+	// alias is the package of the base cluster whose same-named type
+	// this one is (#103, [generator.sameAsBase]); empty for a type of its
+	// own.
+	alias string
 }
 
 // payload is a struct type the package declares for a command or event
@@ -143,6 +152,11 @@ type generator struct {
 	// definition and a typed state, no generated server and no Declare
 	// (a hand-written server in this module serves it).
 	definitionOnly bool
+	// base is the cluster the cluster derives from when that is a cluster
+	// of the snapshot with a committed package (OperationalState for
+	// RvcOperationalState); nil otherwise (ModeBase is no cluster of the
+	// snapshot).
+	base *cluster
 }
 
 // generate produces the package of cluster name.
@@ -164,6 +178,9 @@ func generate(snap *snapshot, name string) (out *output, err error) {
 		snap: snap, c: c, pkg: packageName(c.Name),
 		used: map[string]string{}, data: map[string]*dataInfo{}, attrType: map[uint32]typeInfo{},
 		attrRelaxed: map[uint32]string{}, definitionOnly: slices.Contains(definitionOnly, c.Name),
+	}
+	if c.Base != "" && slices.Contains(committed, c.Base) {
+		g.base = snap.cluster(c.Base)
 	}
 	for _, id := range []string{"ClusterID", "Name", "Revision", "Definition", "Feature", "State", "Patch", "Server", "Wrap", "WrapOn", "Declare"} {
 		g.used[id] = "package identifier"
@@ -303,7 +320,12 @@ func (g *generator) declare(d *datatype) (*dataInfo, error) {
 		return nil, nil
 	}
 	di := &dataInfo{dt: d, goName: exportName(d.Name), kind: k, bits: primitiveBits(d.Primitive)}
-	if err := g.claim(di.goName, "datatype "+d.Name); err != nil {
+	if g.sameAsBase(d.Name, map[string]bool{}) {
+		// The base package declares it, under the one name (#103): the
+		// package names it there and declares nothing of it.
+		di.alias = packageName(g.base.Name)
+		di.goName = di.alias + "." + di.goName
+	} else if err := g.claim(di.goName, "datatype "+d.Name); err != nil {
 		return nil, err
 	}
 	g.data[d.Name] = di
@@ -316,6 +338,85 @@ func (g *generator) declare(d *datatype) (*dataInfo, error) {
 		di.fields = fields
 	}
 	return di, nil
+}
+
+// sameAsBase reports whether the cluster's datatype name is its base
+// cluster's datatype of that name unchanged (#103): both stated in the
+// snapshot, their JSON objects equal key for key, and every datatype of
+// the cluster a field names — through list entries too — the same in turn.
+// Then the derivation did not redeclare it, and the package names the
+// base package's type instead of declaring a second one (fact note
+// F-103: OvenCavityOperationalState's four datatypes; RvcOperationalState
+// redeclares its enums, and so its structs differ through them). A name
+// alone decides nothing: RvcOperationalState's ErrorStateEnum shares the
+// base's name, not its values.
+func (g *generator) sameAsBase(name string, seen map[string]bool) bool {
+	if g.base == nil {
+		return false
+	}
+	if seen[name] {
+		return true
+	}
+	seen[name] = true
+	own, base := datatypeNamed(g.c.Datatypes, name), datatypeNamed(g.base.Datatypes, name)
+	if own == nil || base == nil || !sameJSON(own.raw, base.raw) {
+		return false
+	}
+	var refs func(vs []*value) bool
+	refs = func(vs []*value) bool {
+		for _, v := range vs {
+			if v == nil {
+				continue
+			}
+			if datatypeNamed(g.c.Datatypes, v.Type) != nil && !g.sameAsBase(v.Type, seen) {
+				return false
+			}
+			if v.Entry != nil && !refs([]*value{v.Entry}) {
+				return false
+			}
+			if !refs(v.Fields) {
+				return false
+			}
+		}
+		return true
+	}
+	return refs(own.Fields)
+}
+
+// datatypeNamed is the datatype of dts named name, nil when none is.
+func datatypeNamed(dts []*datatype, name string) *datatype {
+	for _, d := range dts {
+		if d.Name == name {
+			return d
+		}
+	}
+	return nil
+}
+
+// sameJSON reports whether two JSON documents decode to the same value.
+func sameJSON(a, b json.RawMessage) bool {
+	if len(a) == 0 || len(b) == 0 {
+		return false
+	}
+	var va, vb any
+	if json.Unmarshal(a, &va) != nil || json.Unmarshal(b, &vb) != nil {
+		return false
+	}
+	return reflect.DeepEqual(va, vb)
+}
+
+// aliasImports are the base packages the cluster's aliased datatypes name.
+func (g *generator) aliasImports() []string {
+	var out []string
+	for _, di := range g.dataList {
+		if di.alias != "" {
+			path := "thingfabric.dev/go-fabric/cluster/spec/" + di.alias
+			if !slices.Contains(out, path) {
+				out = append(out, path)
+			}
+		}
+	}
+	return out
 }
 
 // collect resolves every datatype and payload the package declares.
@@ -745,6 +846,14 @@ func (g *generator) source() ([]byte, error) {
 		}
 		w.p(")")
 		w.p("")
+		// #40: the feature a server asks about is the typed constant
+		// (spec.FeatureBit), never a name.
+		w.p("// FeatureMask implements spec.FeatureBit.")
+		w.p("func (f Feature) FeatureMask() uint32 { return uint32(f) }")
+		w.p("")
+		w.p("// FeatureCluster implements spec.FeatureBit: the %s cluster.", c.Name)
+		w.p("func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }")
+		w.p("")
 	}
 
 	for _, di := range g.dataList {
@@ -778,7 +887,7 @@ func (g *generator) source() ([]byte, error) {
 	g.writeDefinition(w)
 	w.p("func init() { spec.Register(Definition) }")
 
-	out, err := formatGo(w.Bytes())
+	out, err := formatGo(w.Bytes(), g.aliasImports()...)
 	if err != nil {
 		return nil, fmt.Errorf("gofmt: %w\n%s", err, w.String())
 	}
@@ -912,6 +1021,9 @@ func qualityText(q map[string]bool) string {
 //nolint:funlen // a template: one section per datatype kind
 func (g *generator) writeDatatype(w *writer, di *dataInfo) error {
 	d := di.dt
+	if di.alias != "" {
+		return nil // the base package's (#103)
+	}
 	switch di.kind {
 	case kindEnum:
 		w.p("// %s is the %s %s.", di.goName, d.Name, d.Type)
@@ -1548,8 +1660,31 @@ func (g *generator) fieldLiteral(f *fieldInfo) string {
 }
 
 var privilegeLiteral = map[string]string{
-	"V": "spec.PrivilegeView", "P": "spec.PrivilegeProxyView", "O": "spec.PrivilegeOperate",
-	"M": "spec.PrivilegeManage", "A": "spec.PrivilegeAdminister",
+	"V": "datatype.PrivilegeView", "P": "datatype.PrivilegeProxyView", "O": "datatype.PrivilegeOperate",
+	"M": "datatype.PrivilegeManage", "A": "datatype.PrivilegeAdminister",
+}
+
+// rwLiteral and fabricLiteral are the spec.RW and spec.FabricAccess
+// constants of the snapshot's "rw" and "fabric" letters (#40).
+var (
+	rwLiteral = map[string]string{
+		"R": "spec.RWRead", "W": "spec.RWWrite", "RW": "spec.RWReadWrite", "R[W]": "spec.RWReadOptionalWrite",
+	}
+	fabricLiteral = map[string]string{"F": "spec.FabricScoped", "S": "spec.FabricSensitive"}
+)
+
+// accessConst is the constant of a stated access letter, "" for none; a
+// letter the table does not know fails the generation ([renderError]), as
+// an unknown privilege does.
+func accessConst(table map[string]string, what, letter string) string {
+	if letter == "" {
+		return ""
+	}
+	c, ok := table[letter]
+	if !ok {
+		panic(renderError{fmt.Errorf("access %s %q is not one this generator knows", what, letter)})
+	}
+	return c
 }
 
 // privilegeOf is a privilege letter's literal, "" for none. A letter it
@@ -1572,8 +1707,8 @@ func accessLiteral(a *access) string {
 		return ""
 	}
 	var parts []string
-	if a.RW != "" {
-		parts = append(parts, fmt.Sprintf("RW: %q", a.RW))
+	if rw := accessConst(rwLiteral, "rw", a.RW); rw != "" {
+		parts = append(parts, "RW: "+rw)
 	}
 	if p := privilegeOf(a.ReadPriv); p != "" {
 		parts = append(parts, "Read: "+p)
@@ -1581,8 +1716,8 @@ func accessLiteral(a *access) string {
 	if p := privilegeOf(a.WritePriv); p != "" {
 		parts = append(parts, "Write: "+p)
 	}
-	if a.Fabric != "" {
-		parts = append(parts, fmt.Sprintf("Fabric: %q", a.Fabric))
+	if f := accessConst(fabricLiteral, "fabric", a.Fabric); f != "" {
+		parts = append(parts, "Fabric: "+f)
 	}
 	if a.Timed {
 		parts = append(parts, "Timed: true")
@@ -1986,14 +2121,17 @@ func within(where string) {
 	panic(r)
 }
 
-var opLiteral = map[string]string{
-	"M": "spec.ConfMandatory", "O": "spec.ConfOptional", "P": "spec.ConfProvisional", "D": "spec.ConfDeprecated",
-	"X": "spec.ConfDisallowed", "Z": "spec.ConfObsolete", "empty": "spec.ConfEmpty", "desc": "spec.ConfDesc",
-	"name": "spec.ConfName", "value": "spec.ConfValue", "choice": "spec.ConfChoice", "otherwise": "spec.ConfOtherwise",
-	"optionalIf": "spec.ConfOptionalIf", "revision": "spec.ConfRevision", "!": "spec.ConfNot", "==": "spec.ConfEq",
-	"!=": "spec.ConfNe", "|": "spec.ConfOr", "^": "spec.ConfXor", "&": "spec.ConfAnd", ".": "spec.ConfDot",
-	">": "spec.ConfGt", "<": "spec.ConfLt", ">=": "spec.ConfGte", "<=": "spec.ConfLte",
-}
+// conformanceOps are schema.ConformanceOp's constants keyed by the
+// snapshot's node type, read from the constants themselves
+// (schema/devicetype_requirements.go) so no second table restates them
+// (wave C, N1); a node type without a constant fails the generation.
+var conformanceOps = sync.OnceValues(func() (map[string]string, error) {
+	root, err := moduleRoot()
+	if err != nil {
+		return nil, err
+	}
+	return schemaconst.Of(filepath.Join(root, "schema", "devicetype_requirements.go"), "ConformanceOp")
+})
 
 // astLiteral renders the fields of one AST node (without the braces).
 //
@@ -2006,11 +2144,15 @@ func astLiteral(raw json.RawMessage) (string, error) {
 	if err := json.Unmarshal(raw, &node); err != nil {
 		return "", err
 	}
-	op, ok := opLiteral[node.Type]
+	ops, err := conformanceOps()
+	if err != nil {
+		return "", err
+	}
+	op, ok := ops[node.Type]
 	if !ok {
 		return "", fmt.Errorf("unknown conformance node %q", node.Type)
 	}
-	parts := []string{"Op: " + op}
+	parts := []string{"Op: schema." + op}
 	child := func(r json.RawMessage) (string, error) {
 		body, err := astLiteral(r)
 		if err != nil {
@@ -2155,7 +2297,7 @@ func (g *generator) test() ([]byte, error) {
 	} else {
 		g.serverTest(w)
 	}
-	out, err := formatGo(w.Bytes())
+	out, err := formatGo(w.Bytes(), g.aliasImports()...)
 	if err != nil {
 		return nil, fmt.Errorf("gofmt test: %w\n%s", err, w.String())
 	}
@@ -2187,7 +2329,18 @@ func (g *generator) constantsTest(w *writer) {
 		featureType = "uint32"
 	}
 	w.p("\tspectest.CheckFeatures[%s](%s)", featureType, strings.Join(features, ", "))
+	if len(g.c.Features) > 0 {
+		// #40: every Feature is a spec.FeatureBit of this cluster.
+		w.p("\tfor _, f := range []spec.FeatureBit{%s} {", strings.Join(features[2:], ", "))
+		w.p("\t\tif f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {")
+		w.p("\t\t\tt.Errorf(\"feature 0x%%X: mask 0x%%X, cluster 0x%%X\", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())")
+		w.p("\t\t}")
+		w.p("\t}")
+	}
 	for _, di := range g.dataList {
+		if di.alias != "" {
+			continue // the base package's test holds it (#103)
+		}
 		args := []string{"t", di.goName + "Def"}
 		switch di.kind {
 		case kindEnum:

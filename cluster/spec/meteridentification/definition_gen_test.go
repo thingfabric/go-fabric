@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeaturePowerThreshold)
+	for _, f := range []spec.FeatureBit{FeaturePowerThreshold} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[MeterTypeEnum](t, MeterTypeEnumDef, MeterTypeUtility, MeterTypePrivate, MeterTypeGeneric)
 	spectest.CheckEnum[PowerThresholdSourceEnum](t, PowerThresholdSourceEnumDef, PowerThresholdSourceContract, PowerThresholdSourceRegulator, PowerThresholdSourceEquipment)
 }

@@ -10,6 +10,9 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
@@ -142,13 +145,13 @@ func TestAccessControlEnsureEntryUnderAControllerWrite(t *testing.T) {
 	ctx := context.Background()
 	for range 50 {
 		r := newEnsureRig(t)
-		admin := AccessControlEntryStruct{Privilege: 5, AuthMode: 2, Subjects: []uint64{0x1001}, FabricIndex: r.committed}
-		ctrl := AccessControlEntryStruct{Privilege: 3, AuthMode: 2, Subjects: []uint64{0x2002}, FabricIndex: r.committed}
+		admin := acldef.AccessControlEntryStruct{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{0x1001}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: r.committed}
+		ctrl := acldef.AccessControlEntryStruct{Privilege: 3, AuthMode: 2, Subjects: spec.ValueOf([]uint64{0x2002}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: r.committed}
 		node := operateEntry(r.committed, 1, 0x0029)
 		var wg sync.WaitGroup
 		var werr, eerr error
 		wg.Go(func() {
-			_, werr = r.a.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: r.committed, FabricFiltered: true}), accessControlAttrACL, []AccessControlEntryStruct{admin, ctrl})
+			_, werr = r.a.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: r.committed, FabricFiltered: true}), accessControlAttrACL, []acldef.AccessControlEntryStruct{admin, ctrl})
 		})
 		wg.Go(func() { _, eerr = r.a.EnsureEntry(ctx, contractACLEntry(node)) })
 		wg.Wait()
@@ -159,13 +162,13 @@ func TestAccessControlEnsureEntryUnderAControllerWrite(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got := make([]AccessControlEntryStruct, 0, len(acl))
+		got := make([]acldef.AccessControlEntryStruct, 0, len(acl))
 		for _, e := range acl {
 			s := aclEntryStruct(e)
 			got = append(got, s)
 		}
-		writeFirst := []AccessControlEntryStruct{admin, ctrl, aclEntryStruct(node)}
-		ensureFirst := []AccessControlEntryStruct{admin, ctrl}
+		writeFirst := []acldef.AccessControlEntryStruct{admin, ctrl, aclEntryStruct(node)}
+		ensureFirst := []acldef.AccessControlEntryStruct{admin, ctrl}
 		if !reflect.DeepEqual(got, writeFirst) && !reflect.DeepEqual(got, ensureFirst) {
 			t.Fatalf("ACL after a concurrent write and EnsureEntry = %+v; want one of the serial orders", got)
 		}

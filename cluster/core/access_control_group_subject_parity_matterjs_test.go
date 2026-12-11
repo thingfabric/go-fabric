@@ -7,7 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 )
 
 // TestAccessControlGroupSubjectsAreGroupIDs pins the Group auth mode's
@@ -33,9 +34,9 @@ func TestAccessControlGroupSubjectsAreGroupIDs(t *testing.T) {
 	}
 	for _, tc := range cases {
 		ac := newAccessControl(t)
-		err := writeACL(ac, []core.AccessControlEntryStruct{
-			{Privilege: 5, AuthMode: 2, Subjects: []uint64{0x1B669}, FabricIndex: 1},
-			{Privilege: 3, AuthMode: 3, Subjects: []uint64{tc.subject}, FabricIndex: 1},
+		err := writeACL(ac, []acldef.AccessControlEntryStruct{
+			{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{0x1B669}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1},
+			{Privilege: 3, AuthMode: 3, Subjects: spec.ValueOf([]uint64{tc.subject}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1},
 		})
 		switch {
 		case tc.ok && err != nil:

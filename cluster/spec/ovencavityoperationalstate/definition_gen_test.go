@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -30,25 +31,23 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[uint32](t, Definition)
-	spectest.CheckEnum[ErrorStateEnum](t, ErrorStateEnumDef, ErrorStateNoError, ErrorStateUnableToStartOrResume, ErrorStateUnableToCompleteOperation, ErrorStateCommandInvalidInState)
-	spectest.CheckEnum[OperationalStateEnum](t, OperationalStateEnumDef, OperationalStateStopped, OperationalStateRunning, OperationalStatePaused, OperationalStateError)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTrip(t, ErrorStateStruct{ErrorStateId: ErrorStateEnum(0), ErrorStateLabel: spectest.Ptr("x"), ErrorStateDetails: spectest.Ptr("x")}, spec.DecodeStruct[ErrorStateStruct])
-	spectest.RoundTrip(t, OperationalStateStruct{OperationalStateId: OperationalStateEnum(0), OperationalStateLabel: spectest.Ptr("x")}, spec.DecodeStruct[OperationalStateStruct])
+	spectest.RoundTrip(t, operationalstate.ErrorStateStruct{ErrorStateId: operationalstate.ErrorStateEnum(0), ErrorStateLabel: spectest.Ptr("x"), ErrorStateDetails: spectest.Ptr("x")}, spec.DecodeStruct[operationalstate.ErrorStateStruct])
+	spectest.RoundTrip(t, operationalstate.OperationalStateStruct{OperationalStateId: operationalstate.OperationalStateEnum(0), OperationalStateLabel: spectest.Ptr("x")}, spec.DecodeStruct[operationalstate.OperationalStateStruct])
 	spectest.RoundTripCommand(t, Definition, CmdPause, spec.Request, PauseRequest{})
 	spectest.RoundTripCommand(t, Definition, CmdStop, spec.Request, StopRequest{})
 	spectest.RoundTripCommand(t, Definition, CmdStart, spec.Request, StartRequest{})
 	spectest.RoundTripCommand(t, Definition, CmdResume, spec.Request, ResumeRequest{})
-	spectest.RoundTripCommand(t, Definition, CmdOperationalCommandResponse, spec.Response, OperationalCommandResponse{CommandResponseState: ErrorStateStruct{ErrorStateId: ErrorStateEnum(0), ErrorStateLabel: spectest.Ptr("x"), ErrorStateDetails: spectest.Ptr("x")}})
-	spectest.RoundTripEvent(t, Definition, EventOperationalError, OperationalErrorEvent{ErrorState: ErrorStateStruct{ErrorStateId: ErrorStateEnum(0), ErrorStateLabel: spectest.Ptr("x"), ErrorStateDetails: spectest.Ptr("x")}})
+	spectest.RoundTripCommand(t, Definition, CmdOperationalCommandResponse, spec.Response, OperationalCommandResponse{CommandResponseState: operationalstate.ErrorStateStruct{ErrorStateId: operationalstate.ErrorStateEnum(0), ErrorStateLabel: spectest.Ptr("x"), ErrorStateDetails: spectest.Ptr("x")}})
+	spectest.RoundTripEvent(t, Definition, EventOperationalError, OperationalErrorEvent{ErrorState: operationalstate.ErrorStateStruct{ErrorStateId: operationalstate.ErrorStateEnum(0), ErrorStateLabel: spectest.Ptr("x"), ErrorStateDetails: spectest.Ptr("x")}})
 	spectest.RoundTripEvent(t, Definition, EventOperationCompletion, OperationCompletionEvent{CompletionErrorCode: uint8(1), TotalOperationalTime: spectest.Ptr(spec.ValueOf(uint32(1))), PausedTime: spectest.Ptr(spec.ValueOf(uint32(1)))})
-	spectest.RoundTripAttribute(t, Definition, AttrOperationalStateList, spec.List[OperationalStateStruct]([]OperationalStateStruct{OperationalStateStruct{OperationalStateId: OperationalStateEnum(0), OperationalStateLabel: spectest.Ptr("x")}}))
-	spectest.RoundTripAttribute(t, Definition, AttrOperationalError, ErrorStateStruct{ErrorStateId: ErrorStateEnum(0), ErrorStateLabel: spectest.Ptr("x"), ErrorStateDetails: spectest.Ptr("x")})
+	spectest.RoundTripAttribute(t, Definition, AttrOperationalStateList, spec.List[operationalstate.OperationalStateStruct]([]operationalstate.OperationalStateStruct{operationalstate.OperationalStateStruct{OperationalStateId: operationalstate.OperationalStateEnum(0), OperationalStateLabel: spectest.Ptr("x")}}))
+	spectest.RoundTripAttribute(t, Definition, AttrOperationalError, operationalstate.ErrorStateStruct{ErrorStateId: operationalstate.ErrorStateEnum(0), ErrorStateLabel: spectest.Ptr("x"), ErrorStateDetails: spectest.Ptr("x")})
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy
@@ -58,8 +57,8 @@ func TestCloneIsDeep(t *testing.T) {
 	t.Parallel()
 	for _, check := range []func(testing.TB){
 		spectest.CheckClone[State],
-		spectest.CheckClone[ErrorStateStruct],
-		spectest.CheckClone[OperationalStateStruct],
+		spectest.CheckClone[operationalstate.ErrorStateStruct],
+		spectest.CheckClone[operationalstate.OperationalStateStruct],
 		spectest.CheckClone[OperationalCommandResponse],
 		spectest.CheckClone[OperationalErrorEvent],
 		spectest.CheckClone[OperationCompletionEvent],
@@ -90,9 +89,9 @@ func TestTypedServer(t *testing.T) {
 		PhaseList:            new([]string),
 		CurrentPhase:         new(uint8),
 		CountdownTime:        new(uint32),
-		OperationalStateList: new([]OperationalStateStruct),
-		OperationalState:     new(OperationalStateEnum),
-		OperationalError:     new(ErrorStateStruct),
+		OperationalStateList: new([]operationalstate.OperationalStateStruct),
+		OperationalState:     new(operationalstate.OperationalStateEnum),
+		OperationalError:     new(operationalstate.ErrorStateStruct),
 		Null:                 []datatype.AttributeID{0xFFFFFFFF},
 	}
 	values := full.AttributeValues()
@@ -106,9 +105,9 @@ func TestTypedServer(t *testing.T) {
 		PhaseList:            spectest.Ptr([]string{"x"}),
 		CurrentPhase:         spectest.Ptr(uint8(1)),
 		CountdownTime:        spectest.Ptr(uint32(1)),
-		OperationalStateList: spectest.Ptr([]OperationalStateStruct{OperationalStateStruct{OperationalStateId: OperationalStateEnum(0), OperationalStateLabel: spectest.Ptr("x")}}),
-		OperationalState:     spectest.Ptr(OperationalStateEnum(0)),
-		OperationalError:     spectest.Ptr(ErrorStateStruct{ErrorStateId: ErrorStateEnum(0), ErrorStateLabel: spectest.Ptr("x"), ErrorStateDetails: spectest.Ptr("x")}),
+		OperationalStateList: spectest.Ptr([]operationalstate.OperationalStateStruct{operationalstate.OperationalStateStruct{OperationalStateId: operationalstate.OperationalStateEnum(0), OperationalStateLabel: spectest.Ptr("x")}}),
+		OperationalState:     spectest.Ptr(operationalstate.OperationalStateEnum(0)),
+		OperationalError:     spectest.Ptr(operationalstate.ErrorStateStruct{ErrorStateId: operationalstate.ErrorStateEnum(0), ErrorStateLabel: spectest.Ptr("x"), ErrorStateDetails: spectest.Ptr("x")}),
 	}
 	stored := sample.AttributeValues()
 	var device State
@@ -128,7 +127,7 @@ func TestTypedServer(t *testing.T) {
 	if len(values) != 7 {
 		t.Errorf("a patch of every field sets %d values, want 7", len(values))
 	}
-	if _, ok := values[AttrOperationalStateList].(spec.List[OperationalStateStruct]); !ok {
+	if _, ok := values[AttrOperationalStateList].(spec.List[operationalstate.OperationalStateStruct]); !ok {
 		t.Errorf("OperationalStateList is stored as %T, want its spec.List", values[AttrOperationalStateList])
 	}
 	s.OnChanged(func(State, contract.Change) {})()

@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
 
@@ -18,21 +20,21 @@ import (
 // owedBindingStore is a stored Binding list whose next save fails on
 // request.
 type owedBindingStore struct {
-	stored   []TargetStruct
+	stored   []bindingdef.TargetStruct
 	failNext bool
 	saves    int
 }
 
 func (s *owedBindingStore) config() BindingConfig {
 	return BindingConfig{
-		Load: func() ([]TargetStruct, error) { return s.stored, nil },
-		Save: func(l []TargetStruct) error {
+		Load: func() ([]bindingdef.TargetStruct, error) { return s.stored, nil },
+		Save: func(l []bindingdef.TargetStruct) error {
 			s.saves++
 			if s.failNext {
 				s.failNext = false
 				return errors.New("store down")
 			}
-			s.stored = append([]TargetStruct{}, l...)
+			s.stored = append([]bindingdef.TargetStruct{}, l...)
 			return nil
 		},
 	}
@@ -57,7 +59,7 @@ func TestBindingDropOwesAFailedSave(t *testing.T) {
 	ctx := context.Background()
 	s := &owedBindingStore{}
 	b := persistedBinding(t, s)
-	if err := b.SetAttributes(specbase.Values{bindingAttrBinding: []TargetStruct{{Node: 0x1234, Endpoint: 1, FabricIndex: 3}}}); err != nil {
+	if err := b.SetAttributes(specbase.Values{bindingAttrBinding: []bindingdef.TargetStruct{{Node: new(datatype.NodeID(0x1234)), Endpoint: new(datatype.EndpointNumber(1)), FabricIndex: 3}}}); err != nil {
 		t.Fatal(err)
 	}
 	s.failNext = true
@@ -91,13 +93,13 @@ func TestBindingWriteSettlesAnOwedSave(t *testing.T) {
 	ctx := context.Background()
 	s := &owedBindingStore{}
 	b := persistedBinding(t, s)
-	kept := TargetStruct{Node: 0x55, Endpoint: 1, FabricIndex: 1}
-	if err := b.SetAttributes(specbase.Values{bindingAttrBinding: []TargetStruct{kept, {Node: 0x1234, Endpoint: 1, FabricIndex: 3}}}); err != nil {
+	kept := bindingdef.TargetStruct{Node: new(datatype.NodeID(0x55)), Endpoint: new(datatype.EndpointNumber(1)), FabricIndex: 1}
+	if err := b.SetAttributes(specbase.Values{bindingAttrBinding: []bindingdef.TargetStruct{kept, {Node: new(datatype.NodeID(0x1234)), Endpoint: new(datatype.EndpointNumber(1)), FabricIndex: 3}}}); err != nil {
 		t.Fatal(err)
 	}
 	s.failNext = true
 	_ = b.MatterDropFabric(ctx, 3)
-	if err := b.SetAttributes(specbase.Values{bindingAttrBinding: []TargetStruct{kept}}); err != nil {
+	if err := b.SetAttributes(specbase.Values{bindingAttrBinding: []bindingdef.TargetStruct{kept}}); err != nil {
 		t.Fatal(err)
 	}
 	if held := persistedBinding(t, s).MatterHeldFabrics(); len(held) != 1 || held[0] != 1 {
@@ -123,17 +125,17 @@ func (p owedFabrics) ListFabrics(context.Context) ([]store.FabricRecord, error) 
 // entries before replace and returned there without the settle.
 func TestBindingUnchangedWritesSettleAnOwedSave(t *testing.T) {
 	t.Parallel()
-	kept := TargetStruct{Node: 0x55, Endpoint: 1, FabricIndex: 1}
+	kept := bindingdef.TargetStruct{Node: new(datatype.NodeID(0x55)), Endpoint: new(datatype.EndpointNumber(1)), FabricIndex: 1}
 	routes := map[string]func(ctx context.Context, b *Binding) error{
 		"SetAttributes": func(_ context.Context, b *Binding) error {
-			return b.SetAttributes(specbase.Values{bindingAttrBinding: []TargetStruct{kept}})
+			return b.SetAttributes(specbase.Values{bindingAttrBinding: []bindingdef.TargetStruct{kept}})
 		},
 		"local MatterWrite": func(ctx context.Context, b *Binding) error {
-			_, err := b.MatterWrite(ctx, bindingAttrBinding, []TargetStruct{kept})
+			_, err := b.MatterWrite(ctx, bindingAttrBinding, []bindingdef.TargetStruct{kept})
 			return err
 		},
 		"request write of the remaining fabric": func(ctx context.Context, b *Binding) error {
-			_, err := b.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), bindingAttrBinding, []TargetStruct{kept})
+			_, err := b.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), bindingAttrBinding, []bindingdef.TargetStruct{kept})
 			return err
 		},
 	}
@@ -148,7 +150,7 @@ func TestBindingUnchangedWritesSettleAnOwedSave(t *testing.T) {
 			if err := b.Persist(cfg); err != nil {
 				t.Fatal(err)
 			}
-			if err := b.SetAttributes(specbase.Values{bindingAttrBinding: []TargetStruct{kept, {Node: 0x1234, Endpoint: 1, FabricIndex: 3}}}); err != nil {
+			if err := b.SetAttributes(specbase.Values{bindingAttrBinding: []bindingdef.TargetStruct{kept, {Node: new(datatype.NodeID(0x1234)), Endpoint: new(datatype.EndpointNumber(1)), FabricIndex: 3}}}); err != nil {
 				t.Fatal(err)
 			}
 			s.failNext = true
@@ -184,7 +186,7 @@ func TestBindingIndexReuseAfterTwoFailedDrops(t *testing.T) {
 	fail := 0
 	cfg := s.config()
 	inner := cfg.Save
-	cfg.Save = func(l []TargetStruct) error {
+	cfg.Save = func(l []bindingdef.TargetStruct) error {
 		if fail > 0 {
 			fail--
 			return errors.New("store down")
@@ -196,7 +198,7 @@ func TestBindingIndexReuseAfterTwoFailedDrops(t *testing.T) {
 	if err := b.Persist(cfg); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.SetAttributes(specbase.Values{bindingAttrBinding: []TargetStruct{{Node: 0x1234, Endpoint: 1, FabricIndex: 3}}}); err != nil {
+	if err := b.SetAttributes(specbase.Values{bindingAttrBinding: []bindingdef.TargetStruct{{Node: new(datatype.NodeID(0x1234)), Endpoint: new(datatype.EndpointNumber(1)), FabricIndex: 3}}}); err != nil {
 		t.Fatal(err)
 	}
 	fail = 2
@@ -206,7 +208,7 @@ func TestBindingIndexReuseAfterTwoFailedDrops(t *testing.T) {
 	if err := b.MatterDropFabric(ctx, 3); err == nil {
 		t.Fatal("the install's drop answered nil")
 	}
-	if _, err := b.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 3, FabricFiltered: true}), bindingAttrBinding, []TargetStruct{}); err != nil {
+	if _, err := b.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 3, FabricFiltered: true}), bindingAttrBinding, []bindingdef.TargetStruct{}); err != nil {
 		t.Fatal(err)
 	}
 	if held := persistedBinding(t, s).MatterHeldFabrics(); len(held) != 0 {

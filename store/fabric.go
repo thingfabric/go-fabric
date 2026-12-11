@@ -74,8 +74,7 @@ type FabricRecord struct {
 // operational identity's NOC, ICAC and private key and the node id the new
 // NOC carries. The IPK, the root, the fabric id, the vendor id and the VID
 // verification data are not part of it: an UpdateNOC keeps them, and
-// [Fabrics.UpdateFabricVendorID] and [Fabrics.UpdateFabricVIDVerification]
-// write them.
+// [Fabrics.UpdateFabricVendorVerification] writes them.
 type FabricCredentials struct {
 	// NOC is the new Node Operational Certificate; it must not be empty.
 	NOC []byte
@@ -314,27 +313,6 @@ WHERE fabric_index = ?`, label, fabricIndex)
 	return nil
 }
 
-// UpdateFabricVendorID rewrites the vendor id of fabricIndex — the
-// VendorID a SetVIDVerificationStatement supplies, which matter.js
-// Fabric.updateVendorVerificationData stores as the fabric's rootVendorId.
-// Returns [ErrFabricNotFound] when no row exists.
-func (s *Store) UpdateFabricVendorID(ctx context.Context, fabricIndex datatype.FabricIndex, vendorID datatype.VendorID) error {
-	res, err := s.db.ExecContext(ctx, `
-UPDATE matter_fabrics SET vendor_id = ?, updated_at = CURRENT_TIMESTAMP
-WHERE fabric_index = ?`, vendorID, fabricIndex)
-	if err != nil {
-		return fmt.Errorf("store: update fabric vendor id: %w", err)
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("store: update fabric vendor id: rows affected: %w", err)
-	}
-	if n == 0 {
-		return ErrFabricNotFound
-	}
-	return nil
-}
-
 // UpdateFabricNodeID rewrites the operational NodeID for fabricIndex.
 // UpdateNOC installs a NOC that may carry a new NodeID for the same
 // fabric; the stored row must follow so destinationID resolution and
@@ -352,26 +330,6 @@ WHERE fabric_index = ?`, uint64ToBE(uint64(nodeID)), fabricIndex)
 	n, err := res.RowsAffected()
 	if err != nil {
 		return fmt.Errorf("store: update fabric node id: rows affected: %w", err)
-	}
-	if n == 0 {
-		return ErrFabricNotFound
-	}
-	return nil
-}
-
-// UpdateFabricVIDVerification implements [Fabrics]: one UPDATE of the
-// row's live vid_statement and vvsc; the prior_* columns of a pending
-// update are not touched.
-func (s *Store) UpdateFabricVIDVerification(ctx context.Context, fabricIndex datatype.FabricIndex, statement, vvsc []byte) error {
-	res, err := s.db.ExecContext(ctx, `
-UPDATE matter_fabrics SET vid_statement = ?, vvsc = ?, updated_at = CURRENT_TIMESTAMP
-WHERE fabric_index = ?`, noneIfEmpty(statement), noneIfEmpty(vvsc), fabricIndex)
-	if err != nil {
-		return fmt.Errorf("store: update fabric VID verification: %w", err)
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("store: update fabric VID verification: rows affected: %w", err)
 	}
 	if n == 0 {
 		return ErrFabricNotFound

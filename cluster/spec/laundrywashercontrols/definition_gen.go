@@ -16,6 +16,7 @@ package laundrywashercontrols
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Cluster identity.
@@ -42,6 +43,12 @@ const (
 	FeatureRinse Feature = 1 << 1 // RINSE, O.a+
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the LaundryWasherControls cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // NumberOfRinsesEnum is the NumberOfRinsesEnum enum8.
 type NumberOfRinsesEnum uint8
 
@@ -55,48 +62,48 @@ const (
 
 // NumberOfRinsesEnumDef describes NumberOfRinsesEnum.
 var NumberOfRinsesEnumDef = &spec.Enum{Name: "NumberOfRinsesEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "None", Conformance: spec.Conformance{Text: "RINSE", Op: spec.ConfName, Name: "RINSE"}},
-	{Value: 1, Name: "Normal", Conformance: spec.Conformance{Text: "RINSE", Op: spec.ConfName, Name: "RINSE"}},
-	{Value: 2, Name: "Extra", Conformance: spec.Conformance{Text: "RINSE", Op: spec.ConfName, Name: "RINSE"}},
-	{Value: 3, Name: "Max", Conformance: spec.Conformance{Text: "RINSE", Op: spec.ConfName, Name: "RINSE"}},
+	{Value: 0, Name: "None", Conformance: spec.Conformance{Text: "RINSE", Op: schema.ConfName, Name: "RINSE"}},
+	{Value: 1, Name: "Normal", Conformance: spec.Conformance{Text: "RINSE", Op: schema.ConfName, Name: "RINSE"}},
+	{Value: 2, Name: "Extra", Conformance: spec.Conformance{Text: "RINSE", Op: schema.ConfName, Name: "RINSE"}},
+	{Value: 3, Name: "Max", Conformance: spec.Conformance{Text: "RINSE", Op: schema.ConfName, Name: "RINSE"}},
 }}
 
 // Definition is the LaundryWasherControls cluster definition.
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "SPIN", Title: "Spin", Bit: 0, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-		{Name: "RINSE", Title: "Rinse", Bit: 1, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
+		{Name: "SPIN", Title: "Spin", Bit: 0, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "RINSE", Title: "Rinse", Bit: 1, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrSpinSpeeds, Name: "SpinSpeeds",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "string", Kind: spec.KindString}}},
-			Conformance: spec.Conformance{Text: "SPIN", Op: spec.ConfName, Name: "SPIN"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "SPIN", Op: schema.ConfName, Name: "SPIN"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 16[max 64]", Max: &spec.Bound{Int: 16}, Entry: &spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
 		},
 		{
 			ID: AttrSpinSpeedCurrent, Name: "SpinSpeedCurrent",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "SPIN", Op: spec.ConfName, Name: "SPIN"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "SPIN", Op: schema.ConfName, Name: "SPIN"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "max 15", Max: &spec.Bound{Int: 15}},
 		},
 		{
 			ID: AttrNumberOfRinses, Name: "NumberOfRinses",
 			Type:        spec.Type{Name: "NumberOfRinsesEnum", Kind: spec.KindEnum, Bits: 8, Enum: NumberOfRinsesEnumDef},
-			Conformance: spec.Conformance{Text: "RINSE", Op: spec.ConfName, Name: "RINSE"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "RINSE", Op: schema.ConfName, Name: "RINSE"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Relaxed:     "connectedhomeip src/app/clusters/laundry-washer-controls-server/LaundryWasherControlsCluster.cpp:132-145 at 6170af84 (owner decision 69)",
 		},
 		{
 			ID: AttrSupportedRinses, Name: "SupportedRinses",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NumberOfRinsesEnum", Kind: spec.KindEnum, Bits: 8, Enum: NumberOfRinsesEnumDef}}},
-			Conformance: spec.Conformance{Text: "RINSE", Op: spec.ConfName, Name: "RINSE"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "RINSE", Op: schema.ConfName, Name: "RINSE"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}},
 		},
 	},

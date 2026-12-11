@@ -16,6 +16,7 @@ package energypreference
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -43,6 +44,12 @@ const (
 	FeatureEnergyBalance           Feature = 1 << 0 // BALA, O.a+
 	FeatureLowPowerModeSensitivity Feature = 1 << 1 // LPMS, O.a+
 )
+
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the EnergyPreference cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
 
 // BalanceStruct is the BalanceStruct struct.
 type BalanceStruct struct {
@@ -83,8 +90,8 @@ func (v BalanceStruct) Clone() BalanceStruct {
 
 // BalanceStructDef describes BalanceStruct.
 var BalanceStructDef = &spec.Struct{Name: "BalanceStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Step", Type: spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Fixed: true}, Constraint: spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}}},
-	{ID: 1, Name: "Label", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Quality: spec.Quality{Fixed: true}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
+	{ID: 0, Name: "Step", Type: spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Fixed: true}, Constraint: spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}}},
+	{ID: 1, Name: "Label", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Fixed: true}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
 }}
 
 // EnergyPriorityEnum is the EnergyPriorityEnum enum8.
@@ -100,10 +107,10 @@ const (
 
 // EnergyPriorityEnumDef describes EnergyPriorityEnum.
 var EnergyPriorityEnumDef = &spec.Enum{Name: "EnergyPriorityEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Comfort", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Speed", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Efficiency", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "WaterConsumption", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Comfort", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Speed", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Efficiency", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "WaterConsumption", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 func decodeAttrEnergyBalances(n spec.Node) (any, error) {
@@ -120,15 +127,15 @@ func decodeAttrLowPowerModeSensitivities(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "BALA", Title: "EnergyBalance", Bit: 0, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-		{Name: "LPMS", Title: "LowPowerModeSensitivity", Bit: 1, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
+		{Name: "BALA", Title: "EnergyBalance", Bit: 0, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "LPMS", Title: "LowPowerModeSensitivity", Bit: 1, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrEnergyBalances, Name: "EnergyBalances",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "BalanceStruct", Kind: spec.KindStruct, Struct: BalanceStructDef}}},
-			Conformance: spec.Conformance{Text: "BALA", Op: spec.ConfName, Name: "BALA"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "BALA", Op: schema.ConfName, Name: "BALA"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "2 to 10", Min: &spec.Bound{Int: 2}, Max: &spec.Bound{Int: 10}},
 			Decode:      decodeAttrEnergyBalances,
@@ -136,23 +143,23 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrCurrentEnergyBalance, Name: "CurrentEnergyBalance",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "BALA", Op: spec.ConfName, Name: "BALA"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "BALA", Op: schema.ConfName, Name: "BALA"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrEnergyPriorities, Name: "EnergyPriorities",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "EnergyPriorityEnum", Kind: spec.KindEnum, Bits: 8, Enum: EnergyPriorityEnumDef}}},
-			Conformance: spec.Conformance{Text: "BALA", Op: spec.ConfName, Name: "BALA"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "BALA", Op: schema.ConfName, Name: "BALA"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "2", Value: &spec.Bound{Int: 2}},
 		},
 		{
 			ID: AttrLowPowerModeSensitivities, Name: "LowPowerModeSensitivities",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "BalanceStruct", Kind: spec.KindStruct, Struct: BalanceStructDef}}},
-			Conformance: spec.Conformance{Text: "LPMS", Op: spec.ConfName, Name: "LPMS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "LPMS", Op: schema.ConfName, Name: "LPMS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "2 to 10", Min: &spec.Bound{Int: 2}, Max: &spec.Bound{Int: 10}},
 			Decode:      decodeAttrLowPowerModeSensitivities,
@@ -160,8 +167,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrCurrentLowPowerModeSensitivity, Name: "CurrentLowPowerModeSensitivity",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "LPMS", Op: spec.ConfName, Name: "LPMS"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "LPMS", Op: schema.ConfName, Name: "LPMS"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 	},

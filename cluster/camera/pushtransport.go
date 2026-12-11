@@ -364,7 +364,7 @@ func (p *PushTransport) validateOptions(o padef.TransportOptionsStruct) error {
 // validateTrigger is the trigger part of ValidateIncomingTransportOptions
 // (:463-596). The model has no AmbientContext trigger (chip's :533-539).
 func (p *PushTransport) validateTrigger(t padef.TransportTriggerOptionsStruct) error {
-	perZone := p.HasFeature("PERZONESENS")
+	perZone := p.HasFeature(padef.FeaturePerZoneSensitivity)
 	if t.TriggerType > maxTriggerType { // :465-466
 		return pushf(im.StatusConstraintError, "TriggerType %d", t.TriggerType)
 	}
@@ -436,7 +436,7 @@ func (p *PushTransport) validateContainer(c padef.ContainerOptionsStruct) error 
 		return pushf(im.StatusConstraintError, "SegmentDuration %d", o.SegmentDuration)
 	case o.ChunkDuration > o.SegmentDuration/2: // :638
 		return pushf(im.StatusConstraintError, "ChunkDuration %d", o.ChunkDuration)
-	case !p.HasFeature("METADATA") && o.MetadataEnabled != nil: // :644-646
+	case !p.HasFeature(padef.FeatureMetadata) && o.MetadataEnabled != nil: // :644-646
 		return pushf(im.StatusInvalidCommand, "MetadataEnabled without METADATA")
 	}
 	return nil

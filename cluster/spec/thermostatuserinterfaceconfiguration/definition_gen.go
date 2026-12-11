@@ -16,6 +16,7 @@ package thermostatuserinterfaceconfiguration
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Cluster identity.
@@ -47,12 +48,12 @@ const (
 
 // KeypadLockoutEnumDef describes KeypadLockoutEnum.
 var KeypadLockoutEnumDef = &spec.Enum{Name: "KeypadLockoutEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "NoLockout", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Lockout1", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Lockout2", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "Lockout3", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "Lockout4", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 5, Name: "Lockout5", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "NoLockout", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Lockout1", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Lockout2", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Lockout3", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "Lockout4", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 5, Name: "Lockout5", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ScheduleProgrammingVisibilityEnum is the ScheduleProgrammingVisibilityEnum enum8.
@@ -66,8 +67,8 @@ const (
 
 // ScheduleProgrammingVisibilityEnumDef describes ScheduleProgrammingVisibilityEnum.
 var ScheduleProgrammingVisibilityEnumDef = &spec.Enum{Name: "ScheduleProgrammingVisibilityEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "ScheduleProgrammingPermitted", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "ScheduleProgrammingDenied", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "ScheduleProgrammingPermitted", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "ScheduleProgrammingDenied", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // TemperatureDisplayModeEnum is the TemperatureDisplayModeEnum enum8.
@@ -81,8 +82,8 @@ const (
 
 // TemperatureDisplayModeEnumDef describes TemperatureDisplayModeEnum.
 var TemperatureDisplayModeEnumDef = &spec.Enum{Name: "TemperatureDisplayModeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Celsius", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Fahrenheit", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Celsius", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Fahrenheit", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // Definition is the ThermostatUserInterfaceConfiguration cluster definition.
@@ -92,20 +93,20 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrTemperatureDisplayMode, Name: "TemperatureDisplayMode",
 			Type:        spec.Type{Name: "TemperatureDisplayModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: TemperatureDisplayModeEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 		},
 		{
 			ID: AttrKeypadLockout, Name: "KeypadLockout",
 			Type:        spec.Type{Name: "KeypadLockoutEnum", Kind: spec.KindEnum, Bits: 8, Enum: KeypadLockoutEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 		},
 		{
 			ID: AttrScheduleProgrammingVisibility, Name: "ScheduleProgrammingVisibility",
 			Type:        spec.Type{Name: "ScheduleProgrammingVisibilityEnum", Kind: spec.KindEnum, Bits: 8, Enum: ScheduleProgrammingVisibilityEnumDef},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Default:     float64(0),
 		},
 	},

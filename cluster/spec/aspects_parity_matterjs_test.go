@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Parity with matter.js packages/model/test/aspects at 862ad75f — the
@@ -34,10 +36,10 @@ func TestConformanceApplicabilityParityMatterJS(t *testing.T) {
 		}
 		return f
 	}
-	m, o, p, x, z, d := op(spec.ConfMandatory), op(spec.ConfOptional), op(spec.ConfProvisional), op(spec.ConfDisallowed), op(spec.ConfObsolete), op(spec.ConfDeprecated)
+	m, o, p, x, z, d := op(schema.ConfMandatory), op(schema.ConfOptional), op(schema.ConfProvisional), op(schema.ConfDisallowed), op(schema.ConfObsolete), op(schema.ConfDeprecated)
 	aa, bb := name("AA"), name("BB")
-	or := func(cs ...spec.Conformance) spec.Conformance { return op(spec.ConfOtherwise, cs...) }
-	eq := op(spec.ConfEq, name("SomeField"), name("SomeValue"))
+	or := func(cs ...spec.Conformance) spec.Conformance { return op(schema.ConfOtherwise, cs...) }
+	eq := op(schema.ConfEq, name("SomeField"), name("SomeValue"))
 	for _, c := range []struct {
 		it   string
 		c    spec.Conformance
@@ -56,18 +58,18 @@ func TestConformanceApplicabilityParityMatterJS(t *testing.T) {
 		{"makes a standalone provisional element optional", p, ctx(), opt},
 		{"caps an intended mandatory conformance at optional", or(p, m), ctx(), opt},
 		{"caps an intended feature conformance at optional: P, AA", or(p, aa), ctx("AA"), opt},
-		{"caps an intended feature conformance at optional: P, AA & BB", or(p, op(spec.ConfAnd, aa, bb)), ctx("AA", "BB"), opt},
+		{"caps an intended feature conformance at optional: P, AA & BB", or(p, op(schema.ConfAnd, aa, bb)), ctx("AA", "BB"), opt},
 		{"excludes an intended feature conformance whose feature is unsupported: P, AA", or(p, aa), ctx(), none},
-		{"excludes an intended feature conformance whose feature is unsupported: P, AA & BB", or(p, op(spec.ConfAnd, aa, bb)), ctx("AA"), none},
+		{"excludes an intended feature conformance whose feature is unsupported: P, AA & BB", or(p, op(schema.ConfAnd, aa, bb)), ctx("AA"), none},
 		{"leaves an intended optional conformance optional: P, O", or(p, o), ctx(), opt},
-		{"leaves an intended optional conformance optional: P, [AA & BB]", or(p, op(spec.ConfOptionalIf, op(spec.ConfAnd, aa, bb))), ctx("AA", "BB"), opt},
-		{"leaves an intended conditional conformance conditional", or(p, op(spec.ConfDesc)), ctx(), cond},
+		{"leaves an intended optional conformance optional: P, [AA & BB]", or(p, op(schema.ConfOptionalIf, op(schema.ConfAnd, aa, bb))), ctx("AA", "BB"), opt},
+		{"leaves an intended conditional conformance conditional", or(p, op(schema.ConfDesc)), ctx(), cond},
 		{"does not cap a mandatory term preceding the provisional term", or(aa, p), ctx("AA"), mand},
 		{"leaves a term that compares a value conditional: ==", eq, ctx(), cond},
-		{"leaves a term that compares a value conditional: Rev", spec.Conformance{Op: spec.ConfRevision, Rev: 3}, ctx(), cond},
-		{"leaves a term that compares a value conditional: == & !AA", op(spec.ConfAnd, eq, op(spec.ConfNot, aa)), ctx(), cond},
-		{"leaves a term that compares a value conditional: == & AA", op(spec.ConfAnd, eq, aa), ctx("AA"), cond},
-		{"leaves a term that compares a value conditional: !(==)", op(spec.ConfNot, eq), ctx(), cond},
+		{"leaves a term that compares a value conditional: Rev", spec.Conformance{Op: schema.ConfRevision, Rev: 3}, ctx(), cond},
+		{"leaves a term that compares a value conditional: == & !AA", op(schema.ConfAnd, eq, op(schema.ConfNot, aa)), ctx(), cond},
+		{"leaves a term that compares a value conditional: == & AA", op(schema.ConfAnd, eq, aa), ctx("AA"), cond},
+		{"leaves a term that compares a value conditional: !(==)", op(schema.ConfNot, eq), ctx(), cond},
 	} {
 		if got := c.c.Applicability(c.f); got != c.want {
 			t.Errorf("%s: applicability %d, want %d", c.it, got, c.want)
@@ -81,8 +83,8 @@ func TestConformanceApplicabilityParityMatterJS(t *testing.T) {
 	}{
 		{"makes a deprecated element optional", d, ctx(), opt},
 		{"makes an obsolete element optional", z, ctx(), opt},
-		{"decides a list ending in deprecated by the terms before it: [AA], D", or(op(spec.ConfOptionalIf, aa), d), ctx(), none},
-		{"decides a list ending in deprecated by the terms before it: [AA], D supported", or(op(spec.ConfOptionalIf, aa), d), ctx("AA"), opt},
+		{"decides a list ending in deprecated by the terms before it: [AA], D", or(op(schema.ConfOptionalIf, aa), d), ctx(), none},
+		{"decides a list ending in deprecated by the terms before it: [AA], D supported", or(op(schema.ConfOptionalIf, aa), d), ctx("AA"), opt},
 		{"decides a list ending in deprecated by the terms before it: AA, D", or(aa, d), ctx(), none},
 		{"decides a list ending in deprecated by the terms before it: AA, D supported", or(aa, d), ctx("AA"), mand},
 		{"decides a list ending in deprecated by the terms before it: SomeField, D", or(name("SomeField"), d), ctx(), cond},
@@ -121,10 +123,10 @@ func TestAccessParityMatterJS(t *testing.T) {
 		readable bool
 		writable bool
 	}{
-		{"set by R", spec.Access{RW: "R"}, true, false},
-		{"set by R (R F A)", spec.Access{RW: "R", Fabric: "F", Read: spec.PrivilegeAdminister}, true, false},
-		{"set by W", spec.Access{RW: "W"}, false, true},
-		{"set by W (W F A)", spec.Access{RW: "W", Fabric: "F", Write: spec.PrivilegeAdminister}, false, true},
+		{"set by R", spec.Access{RW: spec.RWRead}, true, false},
+		{"set by R (R F A)", spec.Access{RW: spec.RWRead, Fabric: spec.FabricScoped, Read: datatype.PrivilegeAdminister}, true, false},
+		{"set by W", spec.Access{RW: spec.RWWrite}, false, true},
+		{"set by W (W F A)", spec.Access{RW: spec.RWWrite, Fabric: spec.FabricScoped, Write: datatype.PrivilegeAdminister}, false, true},
 	} {
 		if got := c.a.Readable(); got != c.readable {
 			t.Errorf("readable %s: %t, want %t", c.it, got, c.readable)
@@ -149,20 +151,20 @@ func TestRequirementApplicabilityParityMatterJS(t *testing.T) {
 		}
 		return f
 	}
-	or := func(cs ...spec.Conformance) spec.Conformance { return op(spec.ConfOr, cs...) }
+	or := func(cs ...spec.Conformance) spec.Conformance { return op(schema.ConfOr, cs...) }
 	for _, c := range []struct {
 		it   string
 		c    spec.Conformance
 		f    features
 		want spec.Applicability
 	}{
-		{"makes a mandatory requirement mandatory", op(spec.ConfMandatory), known(), spec.ApplicabilityMandatory},
-		{"makes a disallowed requirement inapplicable", op(spec.ConfDisallowed), known(), spec.ApplicabilityNone},
+		{"makes a mandatory requirement mandatory", op(schema.ConfMandatory), known(), spec.ApplicabilityMandatory},
+		{"makes a disallowed requirement inapplicable", op(schema.ConfDisallowed), known(), spec.ApplicabilityNone},
 		{"applies a satisfied name", or(name("Sit"), name("Lit")), known("Sit"), spec.ApplicabilityMandatory},
 		{"does not apply an unsatisfied name", or(name("Sit"), name("Lit")), known(), spec.ApplicabilityNone},
 		{"leaves a name it cannot judge conditional", name("Ethernet"), features{"Sit": false}, spec.ApplicabilityConditional},
-		{"leaves desc conditional", op(spec.ConfDesc), known(), spec.ApplicabilityConditional},
-		{"keeps an optional fallback optional", op(spec.ConfOtherwise, name("Cooler"), op(spec.ConfOptional)), known(), spec.ApplicabilityOptional},
+		{"leaves desc conditional", op(schema.ConfDesc), known(), spec.ApplicabilityConditional},
+		{"keeps an optional fallback optional", op(schema.ConfOtherwise, name("Cooler"), op(schema.ConfOptional)), known(), spec.ApplicabilityOptional},
 	} {
 		if got := c.c.Applicability(c.f); got != c.want {
 			t.Errorf("%s: applicability %d, want %d", c.it, got, c.want)
@@ -180,17 +182,17 @@ func TestRequirementApplicabilityParityMatterJS(t *testing.T) {
 // inherits the write of its "RW VM" attribute.
 func TestEffectiveAccessParityMatterJS(t *testing.T) {
 	t.Parallel()
-	administered := spec.Access{RW: "R", Read: spec.PrivilegeAdminister}
-	if administered.Writable() || administered.ReadPrivilege() != spec.PrivilegeAdminister {
+	administered := spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister}
+	if administered.Writable() || administered.ReadPrivilege() != datatype.PrivilegeAdminister {
 		t.Error("does not grant write to an attribute that states only a privilege")
 	}
-	if (spec.Access{Write: spec.PrivilegeOperate}).WritePrivilege() != spec.PrivilegeOperate {
+	if (spec.Access{Write: datatype.PrivilegeOperate}).WritePrivilege() != datatype.PrivilegeOperate {
 		t.Error("retains the invoke privilege of a command that states only a privilege")
 	}
-	if !(spec.Access{RW: "RW"}).Writable() {
+	if !(spec.Access{RW: spec.RWReadWrite}).Writable() {
 		t.Error("grants write to an attribute that states no access at all")
 	}
-	if !(spec.Access{RW: "RW", Fabric: "S", Read: spec.PrivilegeView, Write: spec.PrivilegeManage}).Writable() {
+	if !(spec.Access{RW: spec.RWReadWrite, Fabric: spec.FabricSensitive, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage}).Writable() {
 		t.Error("inherits read and write into a nested value that states only fabric access")
 	}
 }

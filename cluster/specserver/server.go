@@ -311,7 +311,7 @@ func New(def *spec.Cluster, opts Selection, cfg Config) (*Server, error) {
 		return nil, err
 	}
 	for _, id := range inst.attrs {
-		if a := def.Attribute(id); a.Access.Fabric == "F" {
+		if a := def.Attribute(id); a.Access.Fabric == spec.FabricScoped {
 			return nil, fmt.Errorf("%w: %s attribute %s", ErrFabricScoped, def.Name, a.Name)
 		}
 	}

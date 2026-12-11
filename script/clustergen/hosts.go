@@ -483,7 +483,7 @@ func (g *generator) hostInterface(w *writer) {
 	}
 	w.p("type Host interface {")
 	for _, m := range h.methods {
-		w.p("\t%s", m)
+		w.p("\t%s", g.qualify(m))
 	}
 	w.p("}")
 	w.p("")

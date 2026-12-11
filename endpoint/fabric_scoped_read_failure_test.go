@@ -20,6 +20,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+
 	"thingfabric.dev/go-fabric/internal/failsafetest"
 
 	"thingfabric.dev/go-fabric/cluster"
@@ -192,15 +195,15 @@ func fabricsOfList(t *testing.T, v any) []uint8 {
 	t.Helper()
 	var out []uint8
 	switch x := v.(type) {
-	case []mattercore.AccessControlEntryStruct:
+	case []acldef.AccessControlEntryStruct:
 		for _, e := range x {
 			out = append(out, uint8(e.FabricIndex))
 		}
-	case []mattercore.AccessControlExtensionEntry:
+	case []acldef.AccessControlExtensionStruct:
 		for _, e := range x {
 			out = append(out, uint8(e.FabricIndex))
 		}
-	case []mattercore.GroupKeyMapStruct:
+	case []gkmdef.GroupKeyMapStruct:
 		for _, e := range x {
 			out = append(out, uint8(e.FabricIndex))
 		}

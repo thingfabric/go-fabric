@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureChargingPreferences, FeatureSoCReporting, FeaturePlugAndCharge, FeatureRfid, FeatureV2X)
+	for _, f := range []spec.FeatureBit{FeatureChargingPreferences, FeatureSoCReporting, FeaturePlugAndCharge, FeatureRfid, FeatureV2X} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckBitmap[TargetDayOfWeekBitmap](t, TargetDayOfWeekBitmapDef, TargetDayOfWeekSunday, TargetDayOfWeekMonday, TargetDayOfWeekTuesday, TargetDayOfWeekWednesday, TargetDayOfWeekThursday, TargetDayOfWeekFriday, TargetDayOfWeekSaturday)
 	spectest.CheckEnum[EnergyTransferStoppedReasonEnum](t, EnergyTransferStoppedReasonEnumDef, EnergyTransferStoppedReasonEvStopped, EnergyTransferStoppedReasonEvseStopped, EnergyTransferStoppedReasonOther)
 	spectest.CheckEnum[FaultStateEnum](t, FaultStateEnumDef, FaultStateNoError, FaultStateMeterFailure, FaultStateOverVoltage, FaultStateUnderVoltage, FaultStateOverCurrent, FaultStateContactWetFailure, FaultStateContactDryFailure, FaultStateGroundFault, FaultStatePowerLoss, FaultStatePowerQuality, FaultStatePilotShortCircuit, FaultStateEmergencyStop, FaultStateEvDisconnected, FaultStateWrongPowerSupply, FaultStateLiveNeutralSwap, FaultStateOverTemperature, FaultStateOther)

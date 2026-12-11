@@ -194,7 +194,9 @@ func TestAdministratorFabricIndexAfterRemoval(t *testing.T) {
 	if got := fx.a.administratorFabricIndex(); got != 4 {
 		t.Fatalf("AdministratorFabricIndex %d", got)
 	}
-	fx.a.OnFabricRemoved(ctx, 4)
+	if err := fx.a.MatterDropFabric(ctx, 4); err != nil {
+		t.Fatalf("MatterDropFabric: %v", err)
+	}
 	mustOK(t, d.MatterDropFabric(ctx, 4))
 	if got := fx.a.administratorFabricIndex(); got != 0 {
 		t.Fatalf("AdministratorFabricIndex %d after its fabric's removal", got)
@@ -209,7 +211,9 @@ func TestAdministratorFabricIndexAfterRemoval(t *testing.T) {
 		t.Fatalf("after the next anchor: AdministratorFabricIndex %d, datastore anchor %d", got, d.AnchorFabricIndex())
 	}
 	// Another fabric's removal leaves the attribute.
-	fx.a.OnFabricRemoved(ctx, 3)
+	if err := fx.a.MatterDropFabric(ctx, 3); err != nil {
+		t.Fatalf("MatterDropFabric: %v", err)
+	}
 	if got := fx.a.administratorFabricIndex(); got != 5 {
 		t.Fatalf("AdministratorFabricIndex %d after fabric 3's removal", got)
 	}
@@ -269,7 +273,9 @@ func TestRemovalReachesTheDatastoreIdempotently(t *testing.T) {
 	mustOK(t, d.SetAnchorFabricIndex(ctx, 4))
 	mustOK(t, d.AddPendingNode(ctx, 9, "n"))
 	fx := newAdminFixture(t, AdministratorConfig{Datastore: d})
-	fx.a.OnFabricRemoved(ctx, 4)
+	if err := fx.a.MatterDropFabric(ctx, 4); err != nil {
+		t.Fatalf("MatterDropFabric: %v", err)
+	}
 	if len(d.NodeList()) != 0 || d.AnchorFabricIndex() != 0 {
 		t.Fatal("the administrator's removal left the datastore")
 	}
@@ -685,14 +691,18 @@ func TestRefusedWipeSurvivesLaterRefusedSaves(t *testing.T) {
 	}
 	t.Run("the forward", func(t *testing.T) {
 		d, _ := refusingWipe(t)
-		d.OnFabricRemoved(ctx, 4)
-		wiped(t, d, "OnFabricRemoved(4)")
+		if err := d.MatterDropFabric(ctx, 4); !errors.Is(err, ErrStore) {
+			t.Fatalf("MatterDropFabric over a refusing store: %v", err)
+		}
+		wiped(t, d, "MatterDropFabric(4)")
 	})
 	t.Run("the administrator's forward", func(t *testing.T) {
 		d, _ := refusingWipe(t)
 		fx := newAdminFixture(t, AdministratorConfig{Datastore: d})
-		fx.a.OnFabricRemoved(ctx, 4)
-		wiped(t, d, "Administrator.OnFabricRemoved(4)")
+		if err := fx.a.MatterDropFabric(ctx, 4); !errors.Is(err, ErrStore) {
+			t.Fatalf("MatterDropFabric over a refusing store: %v", err)
+		}
+		wiped(t, d, "Administrator.MatterDropFabric(4)")
 	})
 	t.Run("another change", func(t *testing.T) {
 		d, st := refusingWipe(t)

@@ -58,7 +58,7 @@ type attemptRig struct {
 func newAttemptRig(t *testing.T, b *Bridge) *attemptRig {
 	t.Helper()
 	gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 900,
+		LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 900,
 	})
 	ac, err := core.NewAdministratorCommissioning(core.AdministratorCommissioningConfig{FailSafeArmed: gc.FailSafeArmed})
 	if err != nil {
@@ -87,7 +87,7 @@ func caseCtx() context.Context {
 }
 
 // arm invokes ArmFailSafe(expiry) on ctx and returns its error code.
-func (r *attemptRig) arm(ctx context.Context, t *testing.T, expiry uint16) uint8 {
+func (r *attemptRig) arm(ctx context.Context, t *testing.T, expiry uint16) gencommdef.CommissioningErrorEnum {
 	t.Helper()
 	resp, err := r.gc.MatterInvoke(ctx, gencommCmdArmFailSafeID, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: expiry})
 	if err != nil {
@@ -101,10 +101,10 @@ func (r *attemptRig) arm(ctx context.Context, t *testing.T, expiry uint16) uint8
 // CommissioningComplete (ArmFailSafe 0 over the same session).
 func (r *attemptRig) abandon(t *testing.T) {
 	t.Helper()
-	if code := r.arm(paseCtx(), t, 60); code != core.CommissioningErrorOK {
+	if code := r.arm(paseCtx(), t, 60); code != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ArmFailSafe(60) over PASE = %d, want OK", code)
 	}
-	if code := r.arm(paseCtx(), t, 0); code != core.CommissioningErrorOK {
+	if code := r.arm(paseCtx(), t, 0); code != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ArmFailSafe(0) over PASE = %d, want OK", code)
 	}
 }
@@ -221,7 +221,7 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			r := newAttemptRig(t, newUnstartedBridge(t))
 			r.openOwn(t)
-			if code := r.arm(paseCtx(), t, 60); code != core.CommissioningErrorOK {
+			if code := r.arm(paseCtx(), t, 60); code != gencommdef.CommissioningErrorOk {
 				t.Fatalf("ArmFailSafe(60) over PASE = %d", code)
 			}
 			r.fs.SetCurrentFabric(1) // AddNOC re-stamps the fail-safe
@@ -229,7 +229,7 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 			if err != nil {
 				t.Fatalf("CommissioningComplete: %v", err)
 			}
-			if code := resp.(core.CommissioningCompleteResponse).ErrorCode; code != core.CommissioningErrorOK {
+			if code := resp.(core.CommissioningCompleteResponse).ErrorCode; code != gencommdef.CommissioningErrorOk {
 				t.Fatalf("CommissioningComplete = %d, want OK", code)
 			}
 			if r.w.IsOpen() {
@@ -269,11 +269,11 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 			r := newAttemptRig(t, newUnstartedBridge(t))
 			// A standing acceptor answers PASE with no window open (owner
 			// decision O-5).
-			if code := r.arm(paseCtx(), t, 60); code != core.CommissioningErrorOK {
+			if code := r.arm(paseCtx(), t, 60); code != gencommdef.CommissioningErrorOk {
 				t.Fatalf("ArmFailSafe(60) over PASE = %d", code)
 			}
 			r.openOwn(t) // a window opening later does not adopt it
-			if code := r.arm(paseCtx(), t, 0); code != core.CommissioningErrorOK {
+			if code := r.arm(paseCtx(), t, 0); code != gencommdef.CommissioningErrorOk {
 				t.Fatalf("ArmFailSafe(0) = %d", code)
 			}
 			if got := r.attempts(); got != 0 {
@@ -288,17 +288,17 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 			r := newAttemptRig(t, newUnstartedBridge(t))
 			r.openOwn(t)
 			// With a window open the CASE arm is refused (GeneralCommissioningServer.ts:82-88) …
-			if code := r.arm(caseCtx(), t, 60); code != core.CommissioningErrorBusyWithOtherAdmin {
+			if code := r.arm(caseCtx(), t, 60); code != gencommdef.CommissioningErrorBusyWithOtherAdmin {
 				t.Fatalf("ArmFailSafe(60) over CASE with a window open = %d, want BusyWithOtherAdmin", code)
 			}
 			if err := r.w.RevokeWindow(context.Background()); err != nil {
 				t.Fatal(err)
 			}
 			// … and without one it arms in no window.
-			if code := r.arm(caseCtx(), t, 60); code != core.CommissioningErrorOK {
+			if code := r.arm(caseCtx(), t, 60); code != gencommdef.CommissioningErrorOk {
 				t.Fatalf("ArmFailSafe(60) over CASE = %d, want OK", code)
 			}
-			if code := r.arm(caseCtx(), t, 0); code != core.CommissioningErrorOK {
+			if code := r.arm(caseCtx(), t, 0); code != gencommdef.CommissioningErrorOk {
 				t.Fatalf("ArmFailSafe(0) over CASE = %d", code)
 			}
 			if got := r.attempts(); got != 0 {
@@ -312,11 +312,11 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			r := newAttemptRig(t, newUnstartedBridge(t))
 			r.openOwn(t)
-			if code := r.arm(paseCtx(), t, 60); code != core.CommissioningErrorOK {
+			if code := r.arm(paseCtx(), t, 60); code != gencommdef.CommissioningErrorOk {
 				t.Fatalf("ArmFailSafe(60) = %d", code)
 			}
 			r.openOwn(t) // restarted: a new window
-			if code := r.arm(paseCtx(), t, 0); code != core.CommissioningErrorOK {
+			if code := r.arm(paseCtx(), t, 0); code != gencommdef.CommissioningErrorOk {
 				t.Fatalf("ArmFailSafe(0) = %d", code)
 			}
 			if got := r.attempts(); got != 0 {
@@ -344,7 +344,7 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			r := newAttemptRig(t, newUnstartedBridge(t))
 			r.openOwn(t)
-			if code := r.arm(paseCtx(), t, 60); code != core.CommissioningErrorOK {
+			if code := r.arm(paseCtx(), t, 60); code != gencommdef.CommissioningErrorOk {
 				t.Fatalf("ArmFailSafe(60) = %d", code)
 			}
 			// node.Node's stop: the server closes, then the fail-safe
@@ -408,7 +408,7 @@ func TestAdministratorCommissioningAttemptLimitParity(t *testing.T) {
 			if got := r.w.CurrentWindow().Status; got != core.WindowStatusEnhanced {
 				t.Fatalf("Status after %d attempts = %v, want Enhanced", paseMaxErrors-1, got)
 			}
-			if code := r.arm(paseCtx(), t, 60); code != core.CommissioningErrorOK {
+			if code := r.arm(paseCtx(), t, 60); code != gencommdef.CommissioningErrorOk {
 				t.Fatalf("ArmFailSafe(60) = %d", code)
 			}
 			if _, err := r.ac.MatterInvoke(caseCtx(), admcommCmdRevokeCommissioningID, nil); err != nil {

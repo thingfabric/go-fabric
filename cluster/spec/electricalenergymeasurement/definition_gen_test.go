@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureImportedEnergy, FeatureExportedEnergy, FeatureCumulativeEnergy, FeaturePeriodicEnergy, FeatureApparentEnergy, FeatureReactiveEnergy)
+	for _, f := range []spec.FeatureBit{FeatureImportedEnergy, FeatureExportedEnergy, FeatureCumulativeEnergy, FeaturePeriodicEnergy, FeatureApparentEnergy, FeatureReactiveEnergy} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[MeasurementTypeEnum](t, MeasurementTypeEnumDef, MeasurementTypeUnspecified, MeasurementTypeVoltage, MeasurementTypeActiveCurrent, MeasurementTypeReactiveCurrent, MeasurementTypeApparentCurrent, MeasurementTypeActivePower, MeasurementTypeReactivePower, MeasurementTypeApparentPower, MeasurementTypeRmsVoltage, MeasurementTypeRmsCurrent, MeasurementTypeRmsPower, MeasurementTypeFrequency, MeasurementTypePowerFactor, MeasurementTypeNeutralCurrent, MeasurementTypeElectricalEnergy, MeasurementTypeReactiveEnergy, MeasurementTypeApparentEnergy)
 }
 

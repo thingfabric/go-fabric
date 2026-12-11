@@ -16,6 +16,7 @@ package tlsclientmanagement
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -117,13 +118,13 @@ func (v TLSEndpointStruct) Clone() TLSEndpointStruct {
 
 // TLSEndpointStructDef describes TLSEndpointStruct.
 var TLSEndpointStructDef = &spec.Struct{Name: "TLSEndpointStruct", Fields: []spec.Field{
-	{ID: 0, Name: "EndpointId", Type: spec.Type{Name: "TLSEndpointID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
-	{ID: 1, Name: "Hostname", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "4 to 253", Min: &spec.Bound{Int: 4}, Max: &spec.Bound{Int: 253}}},
-	{ID: 2, Name: "Port", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 65535", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 65535}}},
-	{ID: 3, Name: "Caid", Type: spec.Type{Name: "TlsCertificateManagement.TLSCAID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
-	{ID: 4, Name: "Ccdid", Type: spec.Type{Name: "TlsCertificateManagement.TLSCCDID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-	{ID: 5, Name: "ReferenceCount", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
+	{ID: 0, Name: "EndpointId", Type: spec.Type{Name: "TLSEndpointID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
+	{ID: 1, Name: "Hostname", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "4 to 253", Min: &spec.Bound{Int: 4}, Max: &spec.Bound{Int: 253}}},
+	{ID: 2, Name: "Port", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 65535", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 65535}}},
+	{ID: 3, Name: "Caid", Type: spec.Type{Name: "TlsCertificateManagement.TLSCAID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
+	{ID: 4, Name: "Ccdid", Type: spec.Type{Name: "TlsCertificateManagement.TLSCCDID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+	{ID: 5, Name: "ReferenceCount", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
 
 // ProvisionEndpointRequest is the ProvisionEndpoint command payload.
@@ -300,16 +301,16 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMaxProvisioned, Name: "MaxProvisioned",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "5 to 254", Min: &spec.Bound{Int: 5}, Max: &spec.Bound{Int: 254}},
 		},
 		{
 			ID: AttrProvisionedEndpoints, Name: "ProvisionedEndpoints",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TLSEndpointStruct", Kind: spec.KindStruct, Struct: TLSEndpointStructDef}, FabricSensitive: true}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView, Fabric: "S"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView, Fabric: spec.FabricSensitive},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Decode:      decodeAttrProvisionedEndpoints,
@@ -319,51 +320,51 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdProvisionEndpoint, Name: "ProvisionEndpoint", Direction: spec.Request,
 			Response:    "ProvisionEndpointResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Hostname", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "4 to 253", Min: &spec.Bound{Int: 4}, Max: &spec.Bound{Int: 253}}},
-				{ID: 1, Name: "Port", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 65535", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 65535}}},
-				{ID: 2, Name: "Caid", Type: spec.Type{Name: "TlsCertificateManagement.TLSCAID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
-				{ID: 3, Name: "Ccdid", Type: spec.Type{Name: "TlsCertificateManagement.TLSCCDID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 4, Name: "EndpointId", Type: spec.Type{Name: "TLSEndpointID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 0, Name: "Hostname", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "4 to 253", Min: &spec.Bound{Int: 4}, Max: &spec.Bound{Int: 253}}},
+				{ID: 1, Name: "Port", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 65535", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 65535}}},
+				{ID: 2, Name: "Caid", Type: spec.Type{Name: "TlsCertificateManagement.TLSCAID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
+				{ID: 3, Name: "Ccdid", Type: spec.Type{Name: "TlsCertificateManagement.TLSCCDID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 4, Name: "EndpointId", Type: spec.Type{Name: "TLSEndpointID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 			},
 			Decode: decodeProvisionEndpointRequest,
 		},
 		{
 			ID: CmdProvisionEndpointResponse, Name: "ProvisionEndpointResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "EndpointId", Type: spec.Type{Name: "TLSEndpointID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
+				{ID: 0, Name: "EndpointId", Type: spec.Type{Name: "TLSEndpointID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
 			},
 			Decode: decodeProvisionEndpointResponse,
 		},
 		{
 			ID: CmdFindEndpoint, Name: "FindEndpoint", Direction: spec.Request,
 			Response:    "FindEndpointResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "EndpointId", Type: spec.Type{Name: "TLSEndpointID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
+				{ID: 0, Name: "EndpointId", Type: spec.Type{Name: "TLSEndpointID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
 			},
 			Decode: decodeFindEndpointRequest,
 		},
 		{
 			ID: CmdFindEndpointResponse, Name: "FindEndpointResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Endpoint", Type: spec.Type{Name: "TLSEndpointStruct", Kind: spec.KindStruct, Struct: TLSEndpointStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "none"}},
+				{ID: 0, Name: "Endpoint", Type: spec.Type{Name: "TLSEndpointStruct", Kind: spec.KindStruct, Struct: TLSEndpointStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "none"}},
 			},
 			Decode: decodeFindEndpointResponse,
 		},
 		{
 			ID: CmdRemoveEndpoint, Name: "RemoveEndpoint", Direction: spec.Request,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "EndpointId", Type: spec.Type{Name: "TLSEndpointID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
+				{ID: 0, Name: "EndpointId", Type: spec.Type{Name: "TLSEndpointID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
 			},
 			Decode: decodeRemoveEndpointRequest,
 		},

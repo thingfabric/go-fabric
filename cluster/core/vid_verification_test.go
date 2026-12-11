@@ -20,23 +20,7 @@ import (
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	mstore "thingfabric.dev/go-fabric/store"
 )
-
-// vendorUpdatingStore adds the vendor-id capability to the fake store.
-type vendorUpdatingStore struct{ *fakeStore }
-
-func (s vendorUpdatingStore) UpdateFabricVendorID(_ context.Context, idx datatype.FabricIndex, vid datatype.VendorID) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	f, ok := s.fabrics[idx]
-	if !ok {
-		return mstore.ErrFabricNotFound
-	}
-	f.VendorID = vid
-	s.fabrics[idx] = f
-	return nil
-}
 
 func vidStatusOf(t *testing.T, err error) im.StatusCode {
 	t.Helper()
@@ -57,7 +41,7 @@ func TestSetVidVerificationStatementParityMatterJS(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	fs := newFakeStore()
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: vendorUpdatingStore{fs}, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -54,9 +54,9 @@ func TestFabricSensitiveListsFindsTheMarkedEntryFields(t *testing.T) {
 	// A struct attribute, a list of scalars and a list without "S" fields
 	// are none.
 	def := &spec.Cluster{Name: "X", Attributes: []spec.Attribute{
-		{ID: 1, Access: spec.Access{Fabric: "F"}, Type: spec.Type{Kind: spec.KindStruct}},
-		{ID: 2, Access: spec.Access{Fabric: "F"}, Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Type: spec.Type{Kind: spec.KindUint}}}},
-		{ID: 3, Access: spec.Access{Fabric: "F"}, Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: &spec.Struct{Fields: []spec.Field{{ID: 254}}}}}}},
+		{ID: 1, Access: spec.Access{Fabric: spec.FabricScoped}, Type: spec.Type{Kind: spec.KindStruct}},
+		{ID: 2, Access: spec.Access{Fabric: spec.FabricScoped}, Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Type: spec.Type{Kind: spec.KindUint}}}},
+		{ID: 3, Access: spec.Access{Fabric: spec.FabricScoped}, Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: &spec.Struct{Fields: []spec.Field{{ID: 254}}}}}}},
 		{ID: 4, Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: icddef.MonitoringRegistrationStructDef}}}},
 	}}
 	if got := spectest.FabricSensitiveLists(def); len(got) != 0 {
@@ -70,7 +70,7 @@ func TestCheckWithheld(t *testing.T) {
 	// No list of the model is fabric-sensitive ("S") with an entry struct
 	// that has "S" fields; this one is RegisteredClients made so.
 	sensitive := spectest.FabricSensitiveLists(&spec.Cluster{Name: "X", Attributes: []spec.Attribute{{
-		ID: 9, Name: "Y", Access: spec.Access{RW: "R", Fabric: "S"},
+		ID: 9, Name: "Y", Access: spec.Access{RW: spec.RWRead, Fabric: spec.FabricSensitive},
 		Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: icddef.MonitoringRegistrationStructDef}}},
 	}}})
 	if len(sensitive) != 1 {

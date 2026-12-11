@@ -71,7 +71,7 @@ func (p *racePort) Answer(_ context.Context, s wrdef.WebRTCSessionStruct, sdp st
 func (p *racePort) IceCandidates(context.Context, wrdef.WebRTCSessionStruct, []wrdef.ICECandidateStruct) {
 }
 
-func (p *racePort) End(context.Context, wrdef.WebRTCSessionStruct, uint8) {}
+func (p *racePort) End(context.Context, wrdef.WebRTCSessionStruct, wrdef.WebRTCEndReasonEnum) {}
 
 func (p *racePort) Refused(_ context.Context, _ wrdef.Signal, id uint16, _ datatype.FabricIndex, _ datatype.NodeID) {
 	p.mu.Lock()

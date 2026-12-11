@@ -9,6 +9,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestRevisionConditionResolvesAgainstTheDefinition: "Rev >= vN" is
@@ -21,7 +22,7 @@ import (
 // (IllegalFeatureCombinations.ts:441-443, 464-468).
 func TestRevisionConditionResolvesAgainstTheDefinition(t *testing.T) {
 	t.Parallel()
-	rev7 := spec.Conformance{Op: spec.ConfRevision, Rev: 7}
+	rev7 := spec.Conformance{Op: schema.ConfRevision, Rev: 7}
 	cases := []struct {
 		name     string
 		c        spec.Conformance
@@ -31,11 +32,11 @@ func TestRevisionConditionResolvesAgainstTheDefinition(t *testing.T) {
 		{"Rev >= v7 on v7", rev7, 7, spec.ApplicabilityMandatory},
 		{"Rev >= v7 on v8", rev7, 8, spec.ApplicabilityMandatory},
 		{"Rev >= v7 on v6", rev7, 6, spec.ApplicabilityNone},
-		{"Rev >= v7, O on v7", op(spec.ConfOtherwise, rev7, op(spec.ConfOptional)), 7, spec.ApplicabilityMandatory},
-		{"Rev >= v7, O on v6", op(spec.ConfOtherwise, rev7, op(spec.ConfOptional)), 6, spec.ApplicabilityOptional},
-		{"[Rev >= v7] on v7", op(spec.ConfOptionalIf, rev7), 7, spec.ApplicabilityOptional},
-		{"[Rev >= v7] on v6", op(spec.ConfOptionalIf, rev7), 6, spec.ApplicabilityNone},
-		{"Rev >= v1 on unset revision", spec.Conformance{Op: spec.ConfRevision, Rev: 1}, 0, spec.ApplicabilityMandatory},
+		{"Rev >= v7, O on v7", op(schema.ConfOtherwise, rev7, op(schema.ConfOptional)), 7, spec.ApplicabilityMandatory},
+		{"Rev >= v7, O on v6", op(schema.ConfOtherwise, rev7, op(schema.ConfOptional)), 6, spec.ApplicabilityOptional},
+		{"[Rev >= v7] on v7", op(schema.ConfOptionalIf, rev7), 7, spec.ApplicabilityOptional},
+		{"[Rev >= v7] on v6", op(schema.ConfOptionalIf, rev7), 6, spec.ApplicabilityNone},
+		{"Rev >= v1 on unset revision", spec.Conformance{Op: schema.ConfRevision, Rev: 1}, 0, spec.ApplicabilityMandatory},
 	}
 	for _, tc := range cases {
 		def := &spec.Cluster{Name: "Synthetic", Revision: tc.revision}
@@ -44,7 +45,7 @@ func TestRevisionConditionResolvesAgainstTheDefinition(t *testing.T) {
 		}
 		// Without a revision the condition stays conditional
 		// (Conformance.ts computeApplicability).
-		if got := tc.c.Applicability(features{}); tc.c.Op == spec.ConfRevision && got != spec.ApplicabilityConditional {
+		if got := tc.c.Applicability(features{}); tc.c.Op == schema.ConfRevision && got != spec.ApplicabilityConditional {
 			t.Errorf("%s without a revision: %v", tc.name, got)
 		}
 	}
@@ -60,9 +61,9 @@ func TestRevisionConditionResolvesAgainstTheDefinition(t *testing.T) {
 		served   bool
 		refused  bool
 	}{
-		{"Rev >= v7, O on v7", op(spec.ConfOtherwise, rev7, op(spec.ConfOptional)), 7, false, true, false},
-		{"Rev >= v7, O on v6", op(spec.ConfOtherwise, rev7, op(spec.ConfOptional)), 6, false, false, false},
-		{"Rev >= v7, O on v6 declared", op(spec.ConfOtherwise, rev7, op(spec.ConfOptional)), 6, true, true, false},
+		{"Rev >= v7, O on v7", op(schema.ConfOtherwise, rev7, op(schema.ConfOptional)), 7, false, true, false},
+		{"Rev >= v7, O on v6", op(schema.ConfOtherwise, rev7, op(schema.ConfOptional)), 6, false, false, false},
+		{"Rev >= v7, O on v6 declared", op(schema.ConfOtherwise, rev7, op(schema.ConfOptional)), 6, true, true, false},
 		{"Rev >= v7 on v6 declared", rev7, 6, true, false, true},
 	} {
 		def := &spec.Cluster{ID: 0xFFF1_FC01, Name: "Synthetic", Revision: tc.revision, Attributes: []spec.Attribute{attr(tc.c)}}
@@ -83,7 +84,7 @@ func TestRevisionConditionResolvesAgainstTheDefinition(t *testing.T) {
 	// A feature whose conformance is "[Rev >= v7]" stays selectable — and
 	// unselected — below the revision.
 	def := &spec.Cluster{Name: "Synthetic", Revision: 6, Features: []spec.Feature{
-		{Name: "FT", Title: "Feature", Bit: 0, Conformance: op(spec.ConfOptionalIf, rev7)},
+		{Name: "FT", Title: "Feature", Bit: 0, Conformance: op(schema.ConfOptionalIf, rev7)},
 	}}
 	for _, sel := range []uint32{0, 1} {
 		if err := spec.CheckFeatures(def, sel); err != nil {

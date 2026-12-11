@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	basicdef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
@@ -532,7 +534,7 @@ type Commissioning struct {
 	// `default: 2`, RegulatoryConfig defaulting to it) — so
 	// [RegulatoryIndoor], which is 0, reads as the default here; a node
 	// that supports indoor operation alone sets [Commissioning].IndoorOnly.
-	LocationCapability uint8
+	LocationCapability gencommdef.RegulatoryLocationTypeEnum
 	// IndoorOnly states LocationCapability Indoor: SetRegulatoryConfig then
 	// admits Indoor alone. It excludes a non-zero LocationCapability.
 	IndoorOnly bool
@@ -629,12 +631,12 @@ const (
 // GeneralCommissioning serves: Indoor with IndoorOnly, IndoorOutdoor for the
 // zero value (matter.js's model default,
 // general-commissioning.element.ts:35-38 at db91886c), else the value set.
-func (c Commissioning) locationCapability() uint8 {
+func (c Commissioning) locationCapability() gencommdef.RegulatoryLocationTypeEnum {
 	switch {
 	case c.IndoorOnly:
-		return mattercore.RegulatoryIndoor
-	case c.LocationCapability == mattercore.RegulatoryIndoor:
-		return mattercore.RegulatoryIndoorOutdoor
+		return gencommdef.RegulatoryLocationTypeIndoor
+	case c.LocationCapability == gencommdef.RegulatoryLocationTypeIndoor:
+		return gencommdef.RegulatoryLocationTypeIndoorOutdoor
 	}
 	return c.LocationCapability
 }
@@ -1157,10 +1159,10 @@ func (c *Config) Validate() error {
 	if c.BootReason > mattercore.BootReasonSoftwareReset {
 		errs = append(errs, fmt.Errorf("node: BootReason %d is not a BootReasonEnum value", c.BootReason))
 	}
-	if cm.LocationCapability > mattercore.RegulatoryIndoorOutdoor {
+	if cm.LocationCapability > gencommdef.RegulatoryLocationTypeIndoorOutdoor {
 		errs = append(errs, fmt.Errorf("node: LocationCapability %d is not a RegulatoryLocationTypeEnum value", cm.LocationCapability))
 	}
-	if cm.IndoorOnly && cm.LocationCapability != mattercore.RegulatoryIndoor {
+	if cm.IndoorOnly && cm.LocationCapability != gencommdef.RegulatoryLocationTypeIndoor {
 		errs = append(errs, fmt.Errorf("node: Commissioning.IndoorOnly excludes LocationCapability %d", cm.LocationCapability))
 	}
 	errs = append(errs, cm.onboardingErrors()...)

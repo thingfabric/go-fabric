@@ -116,9 +116,10 @@ cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
   the node runs: the event is acknowledged once the queued hooks ran, and
   the callback queue never drops an owed event's hook or its
   acknowledgement.
-  While an update is pending, `UpdateFabricVendorID`, `UpdateFabricNodeID`
-  and `UpdateFabricVIDVerification` change the live values only. Each of
-  these is one atomic write, and the state is on disk with the row, so a
+  While an update is pending, `UpdateFabricVendorVerification` (the vendor
+  id and the VID verification data, both or neither) and
+  `UpdateFabricNodeID` change the live values only. Each of these is one
+  atomic write, and the state is on disk with the row, so a
   restart finds it. Readers see a pending row like any other.
 - **Monotonic counters.** The fabric index comes from a counter that only
   moves forward, wraps after 254 and skips occupied indexes, so a removed
@@ -264,7 +265,7 @@ with its value, in the same transaction, when the value is deleted.
 | `icd_management.key` (`store.SettingICDKey`) | `store` | the key a store without a sealer seals the ICD registrations' keys with; created with the first registration. A store from `store.NewSealed` creates none (its sealer seals the ICD keys) and seals one an earlier store left |
 | `door_lock.saved:<key>` | `store` | a lock endpoint's records were saved at least once |
 | `access_control.extension.<fabric>` | `cluster/core` | AccessControl's Extension list per fabric |
-| `matter.fabric.<fabric>.vid.statement`, `matter.fabric.<fabric>.vid.vvsc` | `cluster/core` (releases before v8) | the VID verification statement and VVSC per fabric, hex, as releases before v8 kept them; the data now lives in `matter_fabrics` (`UpdateFabricVIDVerification`), `store.Upgrade` moves every such key into its fabric's columns and deletes it, and nothing writes the keys any more |
+| `matter.fabric.<fabric>.vid.statement`, `matter.fabric.<fabric>.vid.vvsc` | `cluster/core` (releases before v8) | the VID verification statement and VVSC per fabric, hex, as releases before v8 kept them; the data now lives in `matter_fabrics` (`UpdateFabricVendorVerification`), `store.Upgrade` moves every such key into its fabric's columns and deletes it, and nothing writes the keys any more |
 | `operational_credentials.pending_noc`, `operational_credentials.pending_noc_update` | `cluster/core` (releases before v8) | what an AddNOC (the first key) or an UpdateNOC (the second) of a release before v8 wrote that CommissioningComplete had not committed, as JSON. Since v8 the fabric row carries that state itself (`matter_fabrics.pending`): an AddNOC inserts its row pending, an UpdateNOC marks it pending with the values it replaced, CommissioningComplete commits it with one write, and a fail-safe's end, a fresh arm and every start roll back each row still pending. A start that finds one of the two keys — a database such a release left in the middle of a commissioning — rolls back exactly what that release's start rolled back (an AddNOC's fabric by its index, or, when the index was never written, the fabric with that id and root key only if it has no identity yet; an UpdateNOC's replaced credentials when the fabric still carries the marker's id and root key) and clears the key; nothing else reads or writes them |
 | `basic_information.surface_digest` | the facade | the root's effective surface digest, against which a surface change raises ConfigurationVersion; a change's digests are stored in one write with the ConfigurationVersions it raised, so a refused write stores neither and the next start announces the change again |
 | `bridged_surface_digest.<key>`, `bridged_surface_digest.@<endpoint>` | the facade | a bridged endpoint's (or an unkeyed endpoint's) effective surface digest |

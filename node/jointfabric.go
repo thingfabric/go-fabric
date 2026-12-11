@@ -4,12 +4,8 @@
 package node
 
 import (
-	"context"
-
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/jointfabric"
-	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
@@ -24,21 +20,9 @@ type nodeServicesParticipant interface {
 	AttachNode(fabrics jointfabric.FabricTable, window core.WindowController)
 }
 
-// fabricRemovedParticipant is a cluster server of an endpoint that drops
-// what it holds of a removed fabric: the Joint Fabric servers, which
-// connectedhomeip tells through the FabricTable delegate
-// (JointFabricDatastore.h:323-338, JointFabricAdministrator.h:60-66). A
-// server that is also a [contract.FabricScopedState] — the Datastore — is
-// told through that path alone, so it hears of a removal once
-// (R2-P6-err-1120).
-type fabricRemovedParticipant interface {
-	OnFabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex)
-}
-
 // attachNodeServices hands the topology's participants the node's store
-// and its commissioning window, and records the fabric-removal ones.
+// and its commissioning window.
 func (n *Node) attachNodeServices(t *endpoint.Topology) {
-	var removed []fabricRemovedParticipant
 	for _, ep := range t.Endpoints {
 		if ep == nil {
 			continue
@@ -52,25 +36,6 @@ func (n *Node) attachNodeServices(t *endpoint.Topology) {
 			if p, ok := srv.(commissionerReachParticipant); ok && n.client != nil {
 				p.AttachCommissionerReach(commissionerReach{n: n})
 			}
-			if p, ok := srv.(fabricRemovedParticipant); ok {
-				if _, scoped := srv.(contract.FabricScopedState); !scoped {
-					removed = append(removed, p)
-				}
-			}
 		}
-	}
-	n.failSafe.mu.Lock()
-	n.failSafe.removed = removed
-	n.failSafe.mu.Unlock()
-}
-
-// fabricRemovedParticipants tells the topology's participants of a
-// removed fabric.
-func (n *Node) fabricRemovedParticipants(ctx context.Context, fabricIndex datatype.FabricIndex) {
-	n.failSafe.mu.Lock()
-	ps := append([]fabricRemovedParticipant(nil), n.failSafe.removed...)
-	n.failSafe.mu.Unlock()
-	for _, p := range ps {
-		p.OnFabricRemoved(ctx, fabricIndex)
 	}
 }

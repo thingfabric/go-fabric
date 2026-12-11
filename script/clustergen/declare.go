@@ -5,6 +5,8 @@ package main
 
 import (
 	"fmt"
+	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -59,6 +61,52 @@ type portDecl struct {
 	// optional marks an optional interface of another port, found on it by
 	// type assertion: it gets no Declare field.
 	optional bool
+	// commands, when set, adds one method per command after methods
+	// (#47): a port that performs commands takes each as its own method,
+	// never a command id to dispatch on.
+	commands *commandMethods
+}
+
+// commandMethods states a port's methods of one per command: each is
+// named as the command, its signature sig follows the name.
+type commandMethods struct {
+	sig string // "(ctx context.Context) error"
+	// names are the commands, each checked against the snapshot; empty
+	// is every request command of the cluster whose conformance is not
+	// "X", the snapshot's set.
+	names []string
+}
+
+// commandMethodLines are the method lines of cm for cluster c: a doc line
+// and the method of each command. A named command the snapshot does not
+// give c as a request, or gives it conformance "X", fails the generation.
+func commandMethodLines(c *cluster, cm *commandMethods) []string {
+	allowed := func(e *element) bool {
+		return e.Effective.Direction == "request" && (e.Effective.Conformance == nil || e.Effective.Conformance.Text != "X")
+	}
+	var names []string
+	if len(cm.names) == 0 {
+		for _, e := range c.Commands {
+			if allowed(e) {
+				names = append(names, e.Name)
+			}
+		}
+	}
+	for _, n := range cm.names {
+		i := slices.IndexFunc(c.Commands, func(e *element) bool { return e.Name == n })
+		if i < 0 || !allowed(c.Commands[i]) {
+			panic(renderError{fmt.Errorf("port method %s: no request command %s of conformance other than X", n, n)})
+		}
+		names = append(names, n)
+	}
+	if len(names) == 0 {
+		panic(renderError{fmt.Errorf("a per-command port of %s with no command", c.Name)})
+	}
+	out := make([]string, 0, 2*len(names))
+	for _, n := range names {
+		out = append(out, fmt.Sprintf("// %s performs the %s command.", exportName(n), n), exportName(n)+cm.sig)
+	}
+	return out
 }
 
 // fieldName is the Declare field that carries the port.
@@ -97,13 +145,14 @@ var modeChanger = portSet{ports: []portDecl{{
 	name: "ModeChanger",
 	doc: []string{
 		"ModeChanger moves the device to a supported mode other than the",
-		"current one: status 0 (Success) makes newMode the CurrentMode, any",
-		"other ModeChangeStatus is the response's with text for the user; an",
+		"current one: ModeChangeStatusSuccess makes newMode the CurrentMode,",
+		"any other ModeChangeStatus — the cluster's or a manufacturer's",
+		"code — is the response's with text for the user; an",
 		"error answers its status, FAILURE without one. The kit's ModeBase",
 		"server runs on it",
 		"(cluster/modebase).",
 	},
-	methods: []string{"ChangeToMode(ctx context.Context, newMode uint8) (status uint8, text string, err error)"},
+	methods: []string{"ChangeToMode(ctx context.Context, newMode uint8) (status ModeChangeStatus, text string, err error)"},
 }}}
 
 // ports are the host ports of the clusters whose kit server needs one to
@@ -277,17 +326,17 @@ var ports = map[string]portSet{
 		// whole contract.
 		doc: []string{
 			"StateSource is the lock's actuator: it reports whether the bolt is",
-			"jammed and locked, and LockInvoke runs a lock operation the kit's",
-			"DoorLock server admitted (cluster/lock StateSource). The server",
-			"reads LockState from it at every read and stores none: IsJammed",
-			"true is NotFullyLocked, IsLocked's observed false (the lock's state",
-			"is not known) is a null LockState, else locked is Locked or",
-			"Unlocked; after LockInvoke the next read asks IsLocked again.",
-			"Without one the server keeps its own lock state.",
+			"jammed and locked, and LockDoor, UnlockDoor and UnboltDoor run a",
+			"lock operation the kit's DoorLock server admitted (cluster/lock",
+			"StateSource). The server reads LockState from it at every read",
+			"and stores none: IsJammed true is NotFullyLocked, IsLocked's",
+			"observed false (the lock's state is not known) is a null",
+			"LockState, else locked is Locked or Unlocked; after an operation",
+			"the next read asks IsLocked again. Without one the server keeps",
+			"its own lock state.",
 			"",
-			"cmdID is [CmdLockDoor], [CmdUnlockDoor] or [CmdUnboltDoor];",
 			"UnlockWithTimeout and an auto-relock arrive as UnlockDoor and",
-			"LockDoor. LockInvoke is not called for a request without an",
+			"LockDoor. No operation is called for a request without an",
 			"accessing fabric or one the authorization refuses, and a source",
 			"that also implements cluster/lock's LockOperationHandler is called",
 			"through HandleLockOperation instead. A returned error fails the",
@@ -297,13 +346,13 @@ var ports = map[string]portSet{
 			"The implementation owns the southbound urgency of the write it",
 			"performs: the cluster contract carries no priority, so a host",
 			"whose command queue ranks by urgency names the value it wants",
-			"inside LockInvoke.",
+			"inside the operation.",
 		},
 		methods: []string{
 			"IsJammed() bool",
 			"IsLocked() (locked, observed bool)",
-			"LockInvoke(ctx context.Context, cmdID datatype.CommandID) error",
 		},
+		commands: &commandMethods{sig: "(ctx context.Context) error", names: []string{"LockDoor", "UnlockDoor", "UnboltDoor"}},
 	}, {
 		name: "AuthStore",
 		doc: []string{
@@ -346,9 +395,9 @@ var ports = map[string]portSet{
 				"FAILURE without one, and stores nothing (cluster/thermo Sink).",
 			},
 			methods: []string{
-				"SetSystemMode(ctx context.Context, mode uint8) error",
+				"SetSystemMode(ctx context.Context, mode SystemModeEnum) error",
 				"SetSetpoint(ctx context.Context, attrID datatype.AttributeID, value int16, companions []SetpointChange) error",
-				"SetTemperatureSetpointHold(ctx context.Context, hold uint8) error",
+				"SetTemperatureSetpointHold(ctx context.Context, hold TemperatureSetpointHoldEnum) error",
 			},
 		}, {
 			name: "PresetStore",
@@ -468,7 +517,12 @@ func (g *generator) declaration(w *writer, cmds []hullCommand) {
 		}
 		w.p("type %s interface {", p.name)
 		for _, m := range p.methods {
-			w.p("\t%s", m)
+			w.p("\t%s", g.qualify(m))
+		}
+		if p.commands != nil {
+			for _, m := range commandMethodLines(c, p.commands) {
+				w.p("\t%s", g.qualify(m))
+			}
 		}
 		w.p("}")
 		w.p("")
@@ -628,4 +682,19 @@ func mergeHosts(dst, table map[string]hostDecl, file string) {
 		}
 		dst[name] = h
 	}
+}
+
+// qualify names, in a hand-written port or host line, each datatype the
+// base package declares for the cluster (#103) by its package: a line
+// stating ErrorStateStruct reads operationalstate.ErrorStateStruct in
+// OvenCavityOperationalState's package.
+func (g *generator) qualify(line string) string {
+	for _, di := range g.dataList {
+		if di.alias == "" {
+			continue
+		}
+		local := strings.TrimPrefix(di.goName, di.alias+".")
+		line = regexp.MustCompile(`(^|[^.\w])`+regexp.QuoteMeta(local)+`\b`).ReplaceAllString(line, "${1}"+di.goName)
+	}
+	return line
 }

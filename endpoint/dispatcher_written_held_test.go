@@ -8,7 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
+
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	basicdef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
@@ -61,8 +62,8 @@ func (s *heldStub) MatterInvoke(context.Context, datatype.CommandID, any) (any, 
 // (packages/node/src/behavior/state/managed/Datasource.ts:667-676 at
 // db021da0; the enum validator
 // packages/node/src/behavior/state/validation/ValueValidator.ts:167-179,
-// the constraint validator's ConstraintError). A hand-written server's own write form is
-// read through its declared field map (specserver.MapFields).
+// the constraint validator's ConstraintError). A hand-written server takes
+// the generated write form, read by the generated names (review finding #39).
 func TestWrittenValueIsHeldByTheDefinition(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -89,17 +90,17 @@ func TestWrittenValueIsHeldByTheDefinition(t *testing.T) {
 		},
 		{
 			// GroupKeySetId "1 to 65535" (group-key-management.element.ts:109),
-			// read from the hand-written form; its FabricIndex 0 is the
+			// read from the generated form; its FabricIndex 0 is the
 			// accessing fabric's to fill and not judged
 			// (AttributeWriteResponse.ts:466-472).
-			name:   "a hand-written form: GroupKeyMap mapping key set 0",
+			name:   "the generated form: GroupKeyMap mapping key set 0",
 			srv:    &heldStub{id: uint32(gkmdef.ClusterID), attrs: []datatype.AttributeID{gkmdef.AttrGroupKeyMap}},
-			attrID: gkmdef.AttrGroupKeyMap, value: []mattercore.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 0}}, want: im.StatusConstraintError,
+			attrID: gkmdef.AttrGroupKeyMap, value: []gkmdef.GroupKeyMapStruct{{GroupId: 1, GroupKeySetId: 0}}, want: im.StatusConstraintError,
 		},
 		{
-			name:   "a hand-written form within the model: GroupKeyMap mapping key set 1",
+			name:   "the generated form within the model: GroupKeyMap mapping key set 1",
 			srv:    &heldStub{id: uint32(gkmdef.ClusterID), attrs: []datatype.AttributeID{gkmdef.AttrGroupKeyMap}},
-			attrID: gkmdef.AttrGroupKeyMap, value: []mattercore.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 1}}, want: im.StatusSuccess,
+			attrID: gkmdef.AttrGroupKeyMap, value: []gkmdef.GroupKeyMapStruct{{GroupId: 1, GroupKeySetId: 1}}, want: im.StatusSuccess,
 		},
 		{
 			// ProxyView's conformance is "D", which matter.js compiles as
@@ -107,12 +108,12 @@ func TestWrittenValueIsHeldByTheDefinition(t *testing.T) {
 			// 16 writes it and expects SUCCESS.
 			name:   "an ACL entry with the deprecated ProxyView privilege",
 			srv:    &heldStub{id: uint32(acldef.ClusterID), attrs: []datatype.AttributeID{acldef.AttrAcl}},
-			attrID: acldef.AttrAcl, value: []mattercore.AccessControlEntryStruct{{Privilege: 2, AuthMode: 2}}, want: im.StatusSuccess,
+			attrID: acldef.AttrAcl, value: []acldef.AccessControlEntryStruct{{Privilege: 2, AuthMode: 2, Subjects: spec.NullOf[[]uint64](), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct]()}}, want: im.StatusSuccess,
 		},
 		{
 			name:   "an ACL entry with privilege 6",
 			srv:    &heldStub{id: uint32(acldef.ClusterID), attrs: []datatype.AttributeID{acldef.AttrAcl}},
-			attrID: acldef.AttrAcl, value: []mattercore.AccessControlEntryStruct{{Privilege: 6, AuthMode: 2}}, want: im.StatusConstraintError,
+			attrID: acldef.AttrAcl, value: []acldef.AccessControlEntryStruct{{Privilege: 6, AuthMode: 2, Subjects: spec.NullOf[[]uint64](), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct]()}}, want: im.StatusConstraintError,
 		},
 	}
 	for _, tc := range cases {
@@ -146,16 +147,6 @@ func TestWrittenValueIsHeldOnAGenericServer(t *testing.T) {
 	res := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, occdef.ClusterID, occdef.AttrPirUnoccupiedToOccupiedThreshold), im.AttributeValue{Value: uint64(0)})
 	if len(res) != 1 || res[0].Status != im.StatusConstraintError {
 		t.Fatalf("results %+v, want CONSTRAINT_ERROR", res)
-	}
-}
-
-// TestHandWrittenFormsMapEveryDefinitionField: every hand-written write
-// form a server declares (specserver.MapFields) names a Go field for every field
-// of its definition struct.
-func TestHandWrittenFormsMapEveryDefinitionField(t *testing.T) {
-	t.Parallel()
-	if err := specserver.VerifyFieldMaps(); err != nil {
-		t.Fatal(err)
 	}
 }
 

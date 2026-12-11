@@ -160,7 +160,7 @@ func TestOvenCavityCommands(t *testing.T) {
 	if err := srv.SetOperationalState(opstate.StateStopped); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrOperationalError); v.(ovendef.ErrorStateStruct).ErrorStateId != 0 {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrOperationalError); v.(opdef.ErrorStateStruct).ErrorStateId != 0 {
 		t.Errorf("error %v not cleared", v)
 	}
 }

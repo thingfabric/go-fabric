@@ -284,7 +284,7 @@ func (g *generator) server() ([]byte, error) {
 	w.p("")
 	g.declaration(w, cmds)
 
-	out, err := formatGo(w.Bytes())
+	out, err := formatGo(w.Bytes(), g.aliasImports()...)
 	if err != nil {
 		return nil, fmt.Errorf("gofmt server: %w\n%s", err, w.String())
 	}
@@ -386,7 +386,7 @@ func (g *generator) stateOnly(fields []hullField, omitted []hullOmitted, nullabl
 	w.p("import \"thingfabric.dev/go-fabric/cluster/spec\"")
 	w.p("")
 	g.stateTypes(w, fields, omitted, nullable)
-	out, err := formatGo(w.Bytes())
+	out, err := formatGo(w.Bytes(), g.aliasImports()...)
 	if err != nil {
 		return nil, fmt.Errorf("gofmt state: %w\n%s", err, w.String())
 	}

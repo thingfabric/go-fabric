@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureCheckInProtocolSupport, FeatureUserActiveModeTrigger, FeatureLongIdleTimeSupport, FeatureDynamicSitLitSupport)
+	for _, f := range []spec.FeatureBit{FeatureCheckInProtocolSupport, FeatureUserActiveModeTrigger, FeatureLongIdleTimeSupport, FeatureDynamicSitLitSupport} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[ClientTypeEnum](t, ClientTypeEnumDef, ClientTypePermanent, ClientTypeEphemeral)
 	spectest.CheckEnum[OperatingModeEnum](t, OperatingModeEnumDef, OperatingModeSit, OperatingModeLit)
 	spectest.CheckBitmap[UserActiveModeTriggerBitmap](t, UserActiveModeTriggerBitmapDef, UserActiveModeTriggerPowerCycle, UserActiveModeTriggerSettingsMenu, UserActiveModeTriggerCustomInstruction, UserActiveModeTriggerDeviceManual, UserActiveModeTriggerActuateSensor, UserActiveModeTriggerActuateSensorSeconds, UserActiveModeTriggerActuateSensorTimes, UserActiveModeTriggerActuateSensorLightsBlink, UserActiveModeTriggerResetButton, UserActiveModeTriggerResetButtonLightsBlink, UserActiveModeTriggerResetButtonSeconds, UserActiveModeTriggerResetButtonTimes, UserActiveModeTriggerSetupButton, UserActiveModeTriggerSetupButtonSeconds, UserActiveModeTriggerSetupButtonLightsBlink, UserActiveModeTriggerSetupButtonTimes, UserActiveModeTriggerAppDefinedButton)

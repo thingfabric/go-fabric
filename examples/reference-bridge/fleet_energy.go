@@ -140,9 +140,9 @@ func (w *demoWaterHeater) device(opts device.Options) (*device.WaterHeater, erro
 
 // ChangeToMode implements [whmdef.ModeChanger]: every supported mode is
 // taken, as the app's mode delegate takes it (water-heater-mode.cpp:39-42).
-func (w *demoWaterHeater) ChangeToMode(_ context.Context, newMode uint8) (status uint8, text string, err error) {
+func (w *demoWaterHeater) ChangeToMode(_ context.Context, newMode uint8) (status whmdef.ModeChangeStatus, text string, err error) {
 	slog.Info("waterheater.mode", slog.String("device", w.name), slog.Int("mode", int(newMode)))
-	return uint8(whmdef.ModeChangeStatusSuccess), "", nil
+	return whmdef.ModeChangeStatusSuccess, "", nil
 }
 
 // Boost implements [whmgdef.Booster]: the app's HandleBoost

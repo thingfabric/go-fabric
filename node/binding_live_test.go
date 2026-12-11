@@ -224,13 +224,13 @@ type bindHost struct {
 
 func (h *bindHost) onEstablished(r binding.Resolution) {
 	h.mu.Lock()
-	h.established[r.Entry.Node] = r
+	h.established[entryNode(r.Entry)] = r
 	h.mu.Unlock()
 }
 
 func (h *bindHost) onRemoved(r binding.Resolution) {
 	h.mu.Lock()
-	delete(h.established, r.Entry.Node)
+	delete(h.established, entryNode(r.Entry))
 	h.removed = append(h.removed, r)
 	h.mu.Unlock()
 }
@@ -267,7 +267,7 @@ func (h *bindHost) switchCommand(ctx context.Context, t *testing.T, cmd datatype
 		}
 		res, err := r.Interaction.Invoke(ctx, im.ConcreteCommandPath{Endpoint: r.Endpoint, Cluster: onoffdef.ClusterID, Command: cmd}, nil, interaction.InvokeOptions{})
 		if err != nil || res.Status != im.StatusSuccess {
-			t.Fatalf("command 0x%02X to node %d: %+v %v", cmd, r.Entry.Node, res, err)
+			t.Fatalf("command 0x%02X to node %d: %+v %v", cmd, *r.Entry.Node, res, err)
 		}
 	}
 }
@@ -443,11 +443,11 @@ func TestLiveBinding(t *testing.T) {
 	writeBinding := func(entries ...datatype.NodeID) {
 		t.Helper()
 		list := make(spec.List[bindingdef.TargetStruct], 0, len(entries))
-		local := make([]mattercore.TargetStruct, 0, len(entries))
+		local := make([]bindingdef.TargetStruct, 0, len(entries))
 		for _, id := range entries {
 			node, ep, cl := id, targets[id].ep, onoffdef.ClusterID
 			list = append(list, bindingdef.TargetStruct{Node: &node, Endpoint: &ep, Cluster: &cl})
-			local = append(local, mattercore.TargetStruct{Node: id, Endpoint: ep, Cluster: cl})
+			local = append(local, bindingdef.TargetStruct{Node: new(id), Endpoint: new(ep), Cluster: new(cl)})
 		}
 		st, err := commissioned[bindDUT].Write(ctx, []interaction.WriteRequest{{
 			Path: attrPath(switchEP, bindingdef.ClusterID, bindingdef.AttrBinding), Value: list,
@@ -505,7 +505,7 @@ func TestLiveBinding(t *testing.T) {
 	host.mu.Lock()
 	removed := slices.Clone(host.removed)
 	host.mu.Unlock()
-	if len(removed) != 1 || removed[0].Entry.Node != bindTH3 || removed[0].Kind != binding.KindClient {
+	if len(removed) != 1 || *removed[0].Entry.Node != bindTH3 || removed[0].Kind != binding.KindClient {
 		t.Fatalf("removed %+v", removed)
 	}
 
@@ -521,8 +521,8 @@ func TestLiveBinding(t *testing.T) {
 	// TH1 has written a key set and mapped the group, the manager asks for
 	// the group's sender and, finding none, drops the entry.
 	const group, keySet = datatype.GroupID(0x0101), uint16(0x01A1)
-	if _, err := b.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: dutFabric}), bindingdef.AttrBinding, []mattercore.TargetStruct{
-		{Node: bindTH2, Endpoint: targets[bindTH2].ep, Cluster: onoffdef.ClusterID}, {Group: group},
+	if _, err := b.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: dutFabric}), bindingdef.AttrBinding, []bindingdef.TargetStruct{
+		{Node: new(bindTH2), Endpoint: new(targets[bindTH2].ep), Cluster: new(onoffdef.ClusterID)}, {Group: new(group)},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -566,7 +566,7 @@ func TestLiveBinding(t *testing.T) {
 	if err := restarted.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := coreEntries(sw2.Binding().Host()); len(got) != 2 || got[0].Node != bindTH2 || got[1].Group != group || got[0].FabricIndex != dutFabric {
+	if got := coreEntries(sw2.Binding().Host()); len(got) != 2 || *got[0].Node != bindTH2 || *got[1].Group != group || got[0].FabricIndex != dutFabric {
 		t.Fatalf("the restored Binding list %+v", got)
 	}
 	again := &bindHost{established: map[datatype.NodeID]binding.Resolution{}}
@@ -579,7 +579,7 @@ func TestLiveBinding(t *testing.T) {
 	host2 := &bindHost{established: map[datatype.NodeID]binding.Resolution{}}
 	for _, r := range again.resolutions() {
 		if r.Kind == binding.KindClient {
-			host2.established[r.Entry.Node] = r
+			host2.established[entryNode(r.Entry)] = r
 		}
 	}
 	host2.switchCommand(ctx, t, 0x01) // On
@@ -589,15 +589,18 @@ func TestLiveBinding(t *testing.T) {
 }
 
 // coreEntries is b's entries in core's presence-flag form, for comparing
-// with core.TargetStruct literals.
+// with bindingdef.TargetStruct literals.
 func coreEntries(b interface {
 	Entries() []bindingdef.TargetStruct
 },
-) []mattercore.TargetStruct {
-	entries := b.Entries()
-	out := make([]mattercore.TargetStruct, 0, len(entries))
-	for _, t := range entries {
-		out = append(out, mattercore.TargetFromDef(t))
+) []bindingdef.TargetStruct {
+	return b.Entries()
+}
+
+// entryNode is the node an entry names, 0 for a group entry.
+func entryNode(e bindingdef.TargetStruct) datatype.NodeID {
+	if e.Node == nil {
+		return 0
 	}
-	return out
+	return *e.Node
 }

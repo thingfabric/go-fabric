@@ -93,7 +93,7 @@ type CameraSignal struct {
 	// Candidates are the ICECandidates command's candidates.
 	Candidates []wrdef.ICECandidateStruct
 	// Reason is the End command's reason.
-	Reason uint8
+	Reason wrdef.WebRTCEndReasonEnum
 	// Refused is the command of a CameraSignalRefused.
 	Refused wrdef.Signal
 }
@@ -281,7 +281,7 @@ func (p cameraPort) IceCandidates(_ context.Context, session wrdef.WebRTCSession
 	p.s.emit(CameraSignal{Kind: CameraSignalICECandidates, Session: session, Candidates: candidates})
 }
 
-func (p cameraPort) End(_ context.Context, session wrdef.WebRTCSessionStruct, reason uint8) {
+func (p cameraPort) End(_ context.Context, session wrdef.WebRTCSessionStruct, reason wrdef.WebRTCEndReasonEnum) {
 	p.s.emit(CameraSignal{Kind: CameraSignalEnd, Session: session, Reason: reason})
 }
 

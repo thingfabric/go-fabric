@@ -127,7 +127,8 @@ WebRtcTransportRequestor through `camera.Provider`:
   candidates the camera gathered. An empty list is refused with
   `camera.ErrNoICECandidates` before anything is sent; a candidate whose
   `SdpMid` is empty goes as null, as connectedhomeip sends it.
-- `Provider.End(ctx, sessionID, reason)` tells the requestor the camera
+- `Provider.End(ctx, sessionID, reason)` — `reason` a
+  `webrtctransportprovider.WebRTCEndReasonEnum` — tells the requestor the camera
   ended the session and removes the session from `CurrentSessions`,
   whether or not the command reached the peer — also on a provider without
   a peer connector, which sends nothing and returns

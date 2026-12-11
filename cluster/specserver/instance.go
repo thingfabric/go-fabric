@@ -165,11 +165,11 @@ func (i *Elements) Definition() *spec.Cluster { return i.def }
 // FeatureMap returns the FeatureMap.
 func (i *Elements) FeatureMap() uint32 { return i.features }
 
-// HasFeature reports whether the feature named name (short name or title)
-// is selected.
-func (i *Elements) HasFeature(name string) bool {
-	f := i.def.Feature(name)
-	return f != nil && i.features&f.Mask() != 0
+// HasFeature reports whether f — the cluster's generated Feature constant
+// (onoff.FeatureLighting) — is selected; with several bits, whether any
+// of them is. A Feature of another cluster is never selected.
+func (i *Elements) HasFeature(f spec.FeatureBit) bool {
+	return f.FeatureCluster() == i.def.ID && i.features&f.FeatureMask() != 0
 }
 
 // Revision returns the ClusterRevision.
@@ -203,13 +203,13 @@ func (i *Elements) describe() contract.ClusterDescription {
 		if !a.Quality.Fixed {
 			d.Reportable = append(d.Reportable, id)
 		}
-		if p := datatype.Privilege(a.Access.ReadPrivilege()); p > datatype.PrivilegeView {
+		if p := a.Access.ReadPrivilege(); p > datatype.PrivilegeView {
 			if d.ReadPrivilege == nil {
 				d.ReadPrivilege = map[datatype.AttributeID]datatype.Privilege{}
 			}
 			d.ReadPrivilege[id] = p
 		}
-		if p := datatype.Privilege(a.Access.WritePrivilege()); a.Access.Writable() && p > datatype.PrivilegeOperate {
+		if p := a.Access.WritePrivilege(); a.Access.Writable() && p > datatype.PrivilegeOperate {
 			if d.WritePrivilege == nil {
 				d.WritePrivilege = map[datatype.AttributeID]datatype.Privilege{}
 			}
@@ -228,7 +228,7 @@ func (i *Elements) describe() contract.ClusterDescription {
 	}
 	for _, id := range i.accepted {
 		c := i.def.Command(id, spec.Request)
-		if p := datatype.Privilege(c.Access.WritePrivilege()); p > datatype.PrivilegeOperate {
+		if p := c.Access.WritePrivilege(); p > datatype.PrivilegeOperate {
 			if d.InvokePrivilege == nil {
 				d.InvokePrivilege = map[datatype.CommandID]datatype.Privilege{}
 			}

@@ -155,9 +155,9 @@ func TestEmptySelectionIsNone(t *testing.T) {
 // stubSourceFull is a locked, observed StateSource.
 type stubSourceFull struct{}
 
-func (stubSourceFull) IsJammed() bool                                       { return false }
-func (stubSourceFull) IsLocked() (locked, observed bool)                    { return true, true }
-func (stubSourceFull) LockInvoke(context.Context, datatype.CommandID) error { return nil }
+func (stubSourceFull) IsJammed() bool                                         { return false }
+func (stubSourceFull) IsLocked() (locked, observed bool)                      { return true, true }
+func (r stubSourceFull) LockInvoke(context.Context, datatype.CommandID) error { return nil }
 
 // TestLockCommandPinIsCheckedWithoutCOTA holds that the PINCode of a lock
 // command is authorized whatever the features: on a USR|PIN lock without
@@ -192,4 +192,17 @@ func TestLockCommandPinIsCheckedWithoutCOTA(t *testing.T) {
 	if len(ev.operations) != 1 || ev.operations[0].UserIndex.Null || ev.operations[0].UserIndex.Value != 1 {
 		t.Errorf("LockOperation after the right PIN = %+v, want UserIndex 1", ev.operations)
 	}
+}
+
+// The StateSource operations, recorded as the command each one is.
+func (r stubSourceFull) LockDoor(ctx context.Context) error {
+	return r.LockInvoke(ctx, lockdef.CmdLockDoor)
+}
+
+func (r stubSourceFull) UnlockDoor(ctx context.Context) error {
+	return r.LockInvoke(ctx, lockdef.CmdUnlockDoor)
+}
+
+func (r stubSourceFull) UnboltDoor(ctx context.Context) error {
+	return r.LockInvoke(ctx, lockdef.CmdUnboltDoor)
 }

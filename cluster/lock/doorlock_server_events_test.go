@@ -362,3 +362,16 @@ func TestDoorLockServer_MatterEvents_AdvertisesThreeEvents(t *testing.T) {
 		t.Errorf("description Events missing ids: %v", want)
 	}
 }
+
+// The StateSource operations, recorded as the command each one is.
+func (s *eventTestSource) LockDoor(ctx context.Context) error {
+	return s.LockInvoke(ctx, lockdef.CmdLockDoor)
+}
+
+func (s *eventTestSource) UnlockDoor(ctx context.Context) error {
+	return s.LockInvoke(ctx, lockdef.CmdUnlockDoor)
+}
+
+func (s *eventTestSource) UnboltDoor(ctx context.Context) error {
+	return s.LockInvoke(ctx, lockdef.CmdUnboltDoor)
+}

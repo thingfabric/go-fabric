@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -65,6 +66,12 @@ const (
 	FeatureModulation     Feature = 1 << 7 // MD, [PS].b
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the ClosureDimension cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // ClosureUnitEnum is the ClosureUnitEnum enum8.
 type ClosureUnitEnum uint8
 
@@ -76,8 +83,8 @@ const (
 
 // ClosureUnitEnumDef describes ClosureUnitEnum.
 var ClosureUnitEnumDef = &spec.Enum{Name: "ClosureUnitEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Millimeter", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Degree", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Millimeter", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Degree", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // DimensionStateStruct is the DimensionStateStruct struct.
@@ -136,9 +143,9 @@ func (v DimensionStateStruct) Clone() DimensionStateStruct {
 
 // DimensionStateStructDef describes DimensionStateStruct.
 var DimensionStateStructDef = &spec.Struct{Name: "DimensionStateStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Position", Type: spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "PS", Op: spec.ConfName, Name: "PS"}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true, Max: &spec.Bound{Int: 10000}}, Default: spec.NullDefault{}},
-	{ID: 1, Name: "Latch", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "LT", Op: spec.ConfName, Name: "LT"}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: spec.NullDefault{}},
-	{ID: 2, Name: "Speed", Type: spec.Type{Name: "ThreeLevelAutoEnum", Kind: spec.KindEnum, Bits: 8, Enum: ThreeLevelAutoEnumDef}, Conformance: spec.Conformance{Text: "SP", Op: spec.ConfName, Name: "SP"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+	{ID: 0, Name: "Position", Type: spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "PS", Op: schema.ConfName, Name: "PS"}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true, Max: &spec.Bound{Int: 10000}}, Default: spec.NullDefault{}},
+	{ID: 1, Name: "Latch", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "LT", Op: schema.ConfName, Name: "LT"}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: spec.NullDefault{}},
+	{ID: 2, Name: "Speed", Type: spec.Type{Name: "ThreeLevelAutoEnum", Kind: spec.KindEnum, Bits: 8, Enum: ThreeLevelAutoEnumDef}, Conformance: spec.Conformance{Text: "SP", Op: schema.ConfName, Name: "SP"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 }}
 
 // ThreeLevelAutoEnum is the ThreeLevelAutoEnum enum8.
@@ -154,10 +161,10 @@ const (
 
 // ThreeLevelAutoEnumDef describes ThreeLevelAutoEnum.
 var ThreeLevelAutoEnumDef = &spec.Enum{Name: "ThreeLevelAutoEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Auto", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Low", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Medium", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "High", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Auto", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Low", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Medium", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "High", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // LatchControlModesBitmap is the LatchControlModesBitmap map8.
@@ -171,8 +178,8 @@ const (
 
 // LatchControlModesBitmapDef describes LatchControlModesBitmap.
 var LatchControlModesBitmapDef = &spec.Bitmap{Name: "LatchControlModesBitmap", Bits: 8, Members: []spec.BitmapMember{
-	{Name: "RemoteLatching", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "LT", Op: spec.ConfName, Name: "LT"}},
-	{Name: "RemoteUnlatching", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "LT", Op: spec.ConfName, Name: "LT"}},
+	{Name: "RemoteLatching", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "LT", Op: schema.ConfName, Name: "LT"}},
+	{Name: "RemoteUnlatching", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "LT", Op: schema.ConfName, Name: "LT"}},
 }}
 
 // ModulationTypeEnum is the ModulationTypeEnum enum8.
@@ -189,11 +196,11 @@ const (
 
 // ModulationTypeEnumDef describes ModulationTypeEnum.
 var ModulationTypeEnumDef = &spec.Enum{Name: "ModulationTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "SlatsOrientation", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "SlatsOpenwork", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "StripesAlignment", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "Opacity", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "Ventilation", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "SlatsOrientation", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "SlatsOpenwork", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "StripesAlignment", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Opacity", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "Ventilation", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // OverflowEnum is the OverflowEnum enum8.
@@ -216,17 +223,17 @@ const (
 
 // OverflowEnumDef describes OverflowEnum.
 var OverflowEnumDef = &spec.Enum{Name: "OverflowEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "NoOverflow", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Inside", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Outside", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "TopInside", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "TopOutside", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 5, Name: "BottomInside", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 6, Name: "BottomOutside", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 7, Name: "LeftInside", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 8, Name: "LeftOutside", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 9, Name: "RightInside", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 10, Name: "RightOutside", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "NoOverflow", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Inside", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Outside", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "TopInside", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "TopOutside", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 5, Name: "BottomInside", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 6, Name: "BottomOutside", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 7, Name: "LeftInside", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 8, Name: "LeftOutside", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 9, Name: "RightInside", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 10, Name: "RightOutside", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // RangePercent100thsStruct is the RangePercent100thsStruct struct.
@@ -253,8 +260,8 @@ func (v *RangePercent100thsStruct) DecodeTLV(n spec.Node) error {
 
 // RangePercent100thsStructDef describes RangePercent100thsStruct.
 var RangePercent100thsStructDef = &spec.Struct{Name: "RangePercent100thsStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Min", Type: spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 10000", Max: &spec.Bound{Int: 10000}}},
-	{ID: 1, Name: "Max", Type: spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "Min to 100%", Min: &spec.Bound{Ref: "min"}, Max: &spec.Bound{Int: 10000}}},
+	{ID: 0, Name: "Min", Type: spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 10000", Max: &spec.Bound{Int: 10000}}},
+	{ID: 1, Name: "Max", Type: spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "Min to 100%", Min: &spec.Bound{Ref: "min"}, Max: &spec.Bound{Int: 10000}}},
 }}
 
 // RotationAxisEnum is the RotationAxisEnum enum8.
@@ -277,17 +284,17 @@ const (
 
 // RotationAxisEnumDef describes RotationAxisEnum.
 var RotationAxisEnumDef = &spec.Enum{Name: "RotationAxisEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Left", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "CenteredVertical", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "LeftAndRight", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "Right", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "Top", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 5, Name: "CenteredHorizontal", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 6, Name: "TopAndBottom", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 7, Name: "Bottom", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 8, Name: "LeftBarrier", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 9, Name: "LeftAndRightBarriers", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 10, Name: "RightBarrier", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Left", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "CenteredVertical", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "LeftAndRight", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Right", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "Top", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 5, Name: "CenteredHorizontal", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 6, Name: "TopAndBottom", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 7, Name: "Bottom", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 8, Name: "LeftBarrier", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 9, Name: "LeftAndRightBarriers", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 10, Name: "RightBarrier", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // StepDirectionEnum is the StepDirectionEnum enum8.
@@ -301,8 +308,8 @@ const (
 
 // StepDirectionEnumDef describes StepDirectionEnum.
 var StepDirectionEnumDef = &spec.Enum{Name: "StepDirectionEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Decrease", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Increase", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Decrease", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Increase", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // TranslationDirectionEnum is the TranslationDirectionEnum enum8.
@@ -326,18 +333,18 @@ const (
 
 // TranslationDirectionEnumDef describes TranslationDirectionEnum.
 var TranslationDirectionEnumDef = &spec.Enum{Name: "TranslationDirectionEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Downward", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Upward", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "VerticalMask", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "VerticalSymmetry", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "Leftward", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 5, Name: "Rightward", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 6, Name: "HorizontalMask", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 7, Name: "HorizontalSymmetry", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 8, Name: "Forward", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 9, Name: "Backward", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 10, Name: "DepthMask", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 11, Name: "DepthSymmetry", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Downward", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Upward", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "VerticalMask", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "VerticalSymmetry", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "Leftward", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 5, Name: "Rightward", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 6, Name: "HorizontalMask", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 7, Name: "HorizontalSymmetry", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 8, Name: "Forward", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 9, Name: "Backward", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 10, Name: "DepthMask", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 11, Name: "DepthSymmetry", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // UnitRangeStruct is the UnitRangeStruct struct.
@@ -364,8 +371,8 @@ func (v *UnitRangeStruct) DecodeTLV(n spec.Node) error {
 
 // UnitRangeStructDef describes UnitRangeStruct.
 var UnitRangeStructDef = &spec.Struct{Name: "UnitRangeStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Min", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "Max", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "Min to 32767", Min: &spec.Bound{Ref: "min"}, Max: &spec.Bound{Int: 32767}}},
+	{ID: 0, Name: "Min", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "Max", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "Min to 32767", Min: &spec.Bound{Ref: "min"}, Max: &spec.Bound{Int: 32767}}},
 }}
 
 // SetTargetRequest is the SetTarget command payload.
@@ -495,21 +502,21 @@ func decodeAttrLimitRange(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "PS", Title: "Positioning", Bit: 0, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-		{Name: "LT", Title: "MotionLatching", Bit: 1, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-		{Name: "UT", Title: "Unit", Bit: 2, Conformance: spec.Conformance{Text: "[PS]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "PS"}}}},
-		{Name: "LM", Title: "Limitation", Bit: 3, Conformance: spec.Conformance{Text: "[PS]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "PS"}}}},
-		{Name: "SP", Title: "Speed", Bit: 4, Conformance: spec.Conformance{Text: "[PS]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "PS"}}}},
-		{Name: "TR", Title: "Translation", Bit: 5, Conformance: spec.Conformance{Text: "[PS].b", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "PS"}}}}}},
-		{Name: "RO", Title: "Rotation", Bit: 6, Conformance: spec.Conformance{Text: "[PS].b", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "PS"}}}}}},
-		{Name: "MD", Title: "Modulation", Bit: 7, Conformance: spec.Conformance{Text: "[PS].b", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "PS"}}}}}},
+		{Name: "PS", Title: "Positioning", Bit: 0, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "LT", Title: "MotionLatching", Bit: 1, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "UT", Title: "Unit", Bit: 2, Conformance: spec.Conformance{Text: "[PS]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PS"}}}},
+		{Name: "LM", Title: "Limitation", Bit: 3, Conformance: spec.Conformance{Text: "[PS]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PS"}}}},
+		{Name: "SP", Title: "Speed", Bit: 4, Conformance: spec.Conformance{Text: "[PS]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PS"}}}},
+		{Name: "TR", Title: "Translation", Bit: 5, Conformance: spec.Conformance{Text: "[PS].b", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PS"}}}}}},
+		{Name: "RO", Title: "Rotation", Bit: 6, Conformance: spec.Conformance{Text: "[PS].b", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PS"}}}}}},
+		{Name: "MD", Title: "Modulation", Bit: 7, Conformance: spec.Conformance{Text: "[PS].b", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PS"}}}}}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrCurrentState, Name: "CurrentState",
 			Type:          spec.Type{Name: "DimensionStateStruct", Kind: spec.KindStruct, Struct: DimensionStateStructDef},
-			Conformance:   spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:        spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance:   spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Nullable: true, Quieter: true},
 			Constraint:    spec.Constraint{Text: "desc", Desc: true},
 			Default:       spec.NullDefault{},
@@ -519,8 +526,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrTargetState, Name: "TargetState",
 			Type:        spec.Type{Name: "DimensionStateStruct", Kind: spec.KindStruct, Struct: DimensionStateStructDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Default:     spec.NullDefault{},
@@ -529,8 +536,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrResolution, Name: "Resolution",
 			Type:        spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "PS", Op: spec.ConfName, Name: "PS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "PS", Op: schema.ConfName, Name: "PS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "0.01% to 10000", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 10000}},
 			Default:     float64(1),
@@ -538,8 +545,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrStepValue, Name: "StepValue",
 			Type:        spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "PS", Op: spec.ConfName, Name: "PS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "PS", Op: schema.ConfName, Name: "PS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "0.01% to 10000", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 10000}},
 			Default:     float64(1),
@@ -547,15 +554,15 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrUnit, Name: "Unit",
 			Type:        spec.Type{Name: "ClosureUnitEnum", Kind: spec.KindEnum, Bits: 8, Enum: ClosureUnitEnumDef},
-			Conformance: spec.Conformance{Text: "UT", Op: spec.ConfName, Name: "UT"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "UT", Op: schema.ConfName, Name: "UT"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrUnitRange, Name: "UnitRange",
 			Type:        spec.Type{Name: "UnitRangeStruct", Kind: spec.KindStruct, Struct: UnitRangeStructDef},
-			Conformance: spec.Conformance{Text: "UT", Op: spec.ConfName, Name: "UT"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "UT", Op: schema.ConfName, Name: "UT"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Default:     spec.NullDefault{},
@@ -564,44 +571,44 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrLimitRange, Name: "LimitRange",
 			Type:        spec.Type{Name: "RangePercent100thsStruct", Kind: spec.KindStruct, Struct: RangePercent100thsStructDef},
-			Conformance: spec.Conformance{Text: "LM", Op: spec.ConfName, Name: "LM"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "LM", Op: schema.ConfName, Name: "LM"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Decode:      decodeAttrLimitRange,
 		},
 		{
 			ID: AttrTranslationDirection, Name: "TranslationDirection",
 			Type:        spec.Type{Name: "TranslationDirectionEnum", Kind: spec.KindEnum, Bits: 8, Enum: TranslationDirectionEnumDef},
-			Conformance: spec.Conformance{Text: "TR", Op: spec.ConfName, Name: "TR"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "TR", Op: schema.ConfName, Name: "TR"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrRotationAxis, Name: "RotationAxis",
 			Type:        spec.Type{Name: "RotationAxisEnum", Kind: spec.KindEnum, Bits: 8, Enum: RotationAxisEnumDef},
-			Conformance: spec.Conformance{Text: "RO", Op: spec.ConfName, Name: "RO"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "RO", Op: schema.ConfName, Name: "RO"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrOverflow, Name: "Overflow",
 			Type:        spec.Type{Name: "OverflowEnum", Kind: spec.KindEnum, Bits: 8, Enum: OverflowEnumDef},
-			Conformance: spec.Conformance{Text: "RO", Op: spec.ConfName, Name: "RO"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "RO", Op: schema.ConfName, Name: "RO"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrModulationType, Name: "ModulationType",
 			Type:        spec.Type{Name: "ModulationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ModulationTypeEnumDef},
-			Conformance: spec.Conformance{Text: "MD", Op: spec.ConfName, Name: "MD"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "MD", Op: schema.ConfName, Name: "MD"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrLatchControlModes, Name: "LatchControlModes",
 			Type:        spec.Type{Name: "LatchControlModesBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: LatchControlModesBitmapDef},
-			Conformance: spec.Conformance{Text: "LT", Op: spec.ConfName, Name: "LT"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "LT", Op: schema.ConfName, Name: "LT"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 	},
@@ -609,24 +616,24 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdSetTarget, Name: "SetTarget", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate, Timed: true},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Timed: true},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Position", Type: spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}, Constraint: spec.Constraint{Text: "max 10000", Max: &spec.Bound{Int: 10000}}},
-				{ID: 1, Name: "Latch", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-				{ID: 2, Name: "Speed", Type: spec.Type{Name: "ThreeLevelAutoEnum", Kind: spec.KindEnum, Bits: 8, Enum: ThreeLevelAutoEnumDef}, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}, Default: float64(0)},
+				{ID: 0, Name: "Position", Type: spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}, Constraint: spec.Constraint{Text: "max 10000", Max: &spec.Bound{Int: 10000}}},
+				{ID: 1, Name: "Latch", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+				{ID: 2, Name: "Speed", Type: spec.Type{Name: "ThreeLevelAutoEnum", Kind: spec.KindEnum, Bits: 8, Enum: ThreeLevelAutoEnumDef}, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}, Default: float64(0)},
 			},
 			Decode: decodeSetTargetRequest,
 		},
 		{
 			ID: CmdStep, Name: "Step", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "PS", Op: spec.ConfName, Name: "PS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate, Timed: true},
+			Conformance: spec.Conformance{Text: "PS", Op: schema.ConfName, Name: "PS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Timed: true},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Direction", Type: spec.Type{Name: "StepDirectionEnum", Kind: spec.KindEnum, Bits: 8, Enum: StepDirectionEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "NumberOfSteps", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-				{ID: 2, Name: "Speed", Type: spec.Type{Name: "ThreeLevelAutoEnum", Kind: spec.KindEnum, Bits: 8, Enum: ThreeLevelAutoEnumDef}, Conformance: spec.Conformance{Text: "[SP]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "SP"}}}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: float64(0)},
+				{ID: 0, Name: "Direction", Type: spec.Type{Name: "StepDirectionEnum", Kind: spec.KindEnum, Bits: 8, Enum: StepDirectionEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "NumberOfSteps", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+				{ID: 2, Name: "Speed", Type: spec.Type{Name: "ThreeLevelAutoEnum", Kind: spec.KindEnum, Bits: 8, Enum: ThreeLevelAutoEnumDef}, Conformance: spec.Conformance{Text: "[SP]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "SP"}}}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: float64(0)},
 			},
 			Decode: decodeStepRequest,
 		},

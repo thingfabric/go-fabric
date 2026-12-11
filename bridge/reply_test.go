@@ -20,6 +20,8 @@ import (
 	"slices"
 	"testing"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -898,31 +900,31 @@ func TestFabricDescriptorStruct_VidVerificationStatement_TLVPresentWhenSet(t *te
 	}
 }
 
-// ─── AccessControlExtensionEntry TLV encoding ────────────────────────────────
+// ─── AccessControlExtensionStruct TLV encoding ────────────────────────────────
 
-// TestDefaultAttrWriter_AccessControlExtensionEntry_EmptyList verifies that
+// TestDefaultAttrWriter_AccessControlExtensionStruct_EmptyList verifies that
 // an empty AccessControl.Extension list encodes as a present, empty TLV
 // array rather than falling through the type switch's default case to
 // TLV null — a null reads as "attribute missing" to a controller, an
 // empty array reads as "attribute present, no entries".
-func TestDefaultAttrWriter_AccessControlExtensionEntry_EmptyList(t *testing.T) {
+func TestDefaultAttrWriter_AccessControlExtensionStruct_EmptyList(t *testing.T) {
 	t.Parallel()
-	el := encodeOne(t, im.AttributeValue{Value: []mattercore.AccessControlExtensionEntry{}})
+	el := encodeOne(t, im.AttributeValue{Value: []acldef.AccessControlExtensionStruct{}})
 	if el.Type != tlv.TypeArray || !el.IsContainer {
 		t.Fatalf("want TypeArray/IsContainer for empty list, got type=0x%02X isContainer=%v isNull=%v", el.Type, el.IsContainer, el.IsNull)
 	}
 }
 
-// TestDefaultAttrWriter_AccessControlExtensionEntry_PopulatedList verifies
+// TestDefaultAttrWriter_AccessControlExtensionStruct_PopulatedList verifies
 // that a populated AccessControl.Extension list round-trips its Data
 // (context tag 1) and FabricIndex (context tag 254) fields — the shape
 // AccessControlExtensionStruct declares in matter.js
-// access-control.element.ts. Before the []mattercore.AccessControlExtensionEntry
+// access-control.element.ts. Before the []acldef.AccessControlExtensionStruct
 // case existed, the type switch fell through to `default:` and every read
 // of this attribute returned TLV null regardless of what was stored.
-func TestDefaultAttrWriter_AccessControlExtensionEntry_PopulatedList(t *testing.T) {
+func TestDefaultAttrWriter_AccessControlExtensionStruct_PopulatedList(t *testing.T) {
 	t.Parallel()
-	entries := []mattercore.AccessControlExtensionEntry{
+	entries := []acldef.AccessControlExtensionStruct{
 		{Data: []byte{0xAB, 0xCD, 0xEF}, FabricIndex: 3},
 	}
 	enc := tlv.NewEncoder()

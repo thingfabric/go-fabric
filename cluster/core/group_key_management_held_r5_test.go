@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -37,7 +39,7 @@ func TestGroupKeyManagementHeldMarkFromReadAndWrite(t *testing.T) {
 		attrGKM                       = groupKeyMgmtAttrGroupKeyMap
 		otherFab uint8                = 1
 	)
-	rows := []GroupKeyMapStruct{{GroupID: groupID, GroupKeySetID: keySet, FabricIndex: f}}
+	rows := []gkmdef.GroupKeyMapStruct{{GroupId: groupID, GroupKeySetId: keySet, FabricIndex: f}}
 	wctx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: f, FabricFiltered: true})
 	newStore := func(t *testing.T) *memstore.Store {
 		t.Helper()
@@ -99,7 +101,7 @@ func TestGroupKeyManagementHeldMarkFromReadAndWrite(t *testing.T) {
 		if _, err := g.MatterWrite(wctx, attrGKM, rows); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := g.MatterWrite(wctx, attrGKM, []GroupKeyMapStruct{}); err != nil {
+		if _, err := g.MatterWrite(wctx, attrGKM, []gkmdef.GroupKeyMapStruct{}); err != nil {
 			t.Fatal(err)
 		}
 		// The empty list cleared the mark: nothing shrinks at a drop.

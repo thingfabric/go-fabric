@@ -47,7 +47,7 @@ func (*lostCameraPortC5) ProvideIceCandidates(context.Context, uint16, []wpdef.I
 	return nil
 }
 
-func (p *lostCameraPortC5) EndSession(_ context.Context, id uint16, _ uint8) error {
+func (p *lostCameraPortC5) EndSession(_ context.Context, id uint16, _ wpdef.WebRTCEndReasonEnum) error {
 	p.mu.Lock()
 	p.ended = append(p.ended, id)
 	p.mu.Unlock()
@@ -80,7 +80,8 @@ func (r *silentRequestorC5) Answer(ctx context.Context, _ wrdef.WebRTCSessionStr
 func (*silentRequestorC5) IceCandidates(context.Context, wrdef.WebRTCSessionStruct, []wrdef.ICECandidateStruct) {
 }
 
-func (*silentRequestorC5) End(context.Context, wrdef.WebRTCSessionStruct, uint8) {}
+func (*silentRequestorC5) End(context.Context, wrdef.WebRTCSessionStruct, wrdef.WebRTCEndReasonEnum) {
+}
 
 func (r *silentRequestorC5) free() { r.once.Do(func() { close(r.release) }) }
 

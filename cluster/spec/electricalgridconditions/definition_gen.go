@@ -16,6 +16,7 @@ package electricalgridconditions
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -45,6 +46,12 @@ type Feature uint32
 const (
 	FeatureForecasting Feature = 1 << 0 // FORE, O
 )
+
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the ElectricalGridConditions cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
 
 // ElectricalGridConditionsStruct is the ElectricalGridConditionsStruct struct.
 type ElectricalGridConditionsStruct struct {
@@ -82,12 +89,12 @@ func (v *ElectricalGridConditionsStruct) DecodeTLV(n spec.Node) error {
 
 // ElectricalGridConditionsStructDef describes ElectricalGridConditionsStruct.
 var ElectricalGridConditionsStructDef = &spec.Struct{Name: "ElectricalGridConditionsStruct", Fields: []spec.Field{
-	{ID: 0, Name: "PeriodStart", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "PeriodEnd", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "min periodStart + 1", Min: &spec.Bound{Expr: "{\"type\":\"+\",\"lhs\":{\"type\":\"reference\",\"name\":\"periodStart\"},\"rhs\":1}"}}},
-	{ID: 2, Name: "GridCarbonIntensity", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 3, Name: "GridCarbonLevel", Type: spec.Type{Name: "ThreeLevelEnum", Kind: spec.KindEnum, Bits: 8, Enum: ThreeLevelEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 4, Name: "LocalCarbonIntensity", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 5, Name: "LocalCarbonLevel", Type: spec.Type{Name: "ThreeLevelEnum", Kind: spec.KindEnum, Bits: 8, Enum: ThreeLevelEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{ID: 0, Name: "PeriodStart", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "PeriodEnd", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "min periodStart + 1", Min: &spec.Bound{Expr: "{\"type\":\"+\",\"lhs\":{\"type\":\"reference\",\"name\":\"periodStart\"},\"rhs\":1}"}}},
+	{ID: 2, Name: "GridCarbonIntensity", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 3, Name: "GridCarbonLevel", Type: spec.Type{Name: "ThreeLevelEnum", Kind: spec.KindEnum, Bits: 8, Enum: ThreeLevelEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 4, Name: "LocalCarbonIntensity", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 5, Name: "LocalCarbonLevel", Type: spec.Type{Name: "ThreeLevelEnum", Kind: spec.KindEnum, Bits: 8, Enum: ThreeLevelEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ThreeLevelEnum is the ThreeLevelEnum enum8.
@@ -102,9 +109,9 @@ const (
 
 // ThreeLevelEnumDef describes ThreeLevelEnum.
 var ThreeLevelEnumDef = &spec.Enum{Name: "ThreeLevelEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Low", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Medium", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "High", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Low", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Medium", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "High", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // CurrentConditionsChangedEvent is the CurrentConditionsChanged event payload.
@@ -146,29 +153,29 @@ func decodeAttrForecastConditions(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "FORE", Title: "Forecasting", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+		{Name: "FORE", Title: "Forecasting", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrLocalGenerationAvailable, Name: "LocalGenerationAvailable",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Quality:     spec.Quality{Nullable: true},
 		},
 		{
 			ID: AttrCurrentConditions, Name: "CurrentConditions",
 			Type:        spec.Type{Name: "ElectricalGridConditionsStruct", Kind: spec.KindStruct, Struct: ElectricalGridConditionsStructDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Decode:      decodeAttrCurrentConditions,
 		},
 		{
 			ID: AttrForecastConditions, Name: "ForecastConditions",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ElectricalGridConditionsStruct", Kind: spec.KindStruct, Struct: ElectricalGridConditionsStructDef}}},
-			Conformance: spec.Conformance{Text: "FORE", Op: spec.ConfName, Name: "FORE"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "FORE", Op: schema.ConfName, Name: "FORE"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 56", Max: &spec.Bound{Int: 56}},
 			Decode:      decodeAttrForecastConditions,
 		},
@@ -176,10 +183,10 @@ var Definition = &spec.Cluster{
 	Events: []spec.Event{
 		{
 			ID: EventCurrentConditionsChanged, Name: "CurrentConditionsChanged", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "CurrentConditions", Type: spec.Type{Name: "ElectricalGridConditionsStruct", Kind: spec.KindStruct, Struct: ElectricalGridConditionsStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 0, Name: "CurrentConditions", Type: spec.Type{Name: "ElectricalGridConditionsStruct", Kind: spec.KindStruct, Struct: ElectricalGridConditionsStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 			},
 			Decode: decodeCurrentConditionsChangedEvent,
 		},

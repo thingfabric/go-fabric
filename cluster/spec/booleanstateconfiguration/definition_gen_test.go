@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureVisual, FeatureAudible, FeatureAlarmSuppress, FeatureSensitivityLevel, FeatureFaultEvents)
+	for _, f := range []spec.FeatureBit{FeatureVisual, FeatureAudible, FeatureAlarmSuppress, FeatureSensitivityLevel, FeatureFaultEvents} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckBitmap[AlarmModeBitmap](t, AlarmModeBitmapDef, AlarmModeVisual, AlarmModeAudible)
 	spectest.CheckBitmap[SensorFaultBitmap](t, SensorFaultBitmapDef, SensorFaultGeneralFault)
 }

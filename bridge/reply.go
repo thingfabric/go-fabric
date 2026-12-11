@@ -10,7 +10,11 @@ import (
 	"log/slog"
 	"net"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 
 	"thingfabric.dev/go-fabric/datatype"
 
@@ -812,8 +816,9 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		enc.PutUint16(tlv.ContextTag(0), x.FailSafeExpiryLengthSeconds)
 		enc.PutUint16(tlv.ContextTag(1), x.MaxCumulativeFailsafeSeconds)
 		_ = enc.EndContainer()
-	case []mattercore.AccessControlEntryStruct:
-		// AccessControl.acl (Matter §9.10.4.4). TLV array of
+	case []acldef.AccessControlEntryStruct:
+		// AccessControl.acl (Matter §9.10.4.4), and AuxiliaryAcl (0x0007),
+		// whose entries carry [5] AuxiliaryType. TLV array of
 		// AccessControlEntryStruct; each entry is a struct with
 		// context-tagged fields:
 		//   [1] privilege  enum8
@@ -835,19 +840,6 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 				enc.PutUint(tlv.ContextTag(5), uint64(*e.AuxiliaryType))
 			}
 			enc.PutUint(tlv.ContextTag(254), uint64(e.FabricIndex))
-			_ = enc.EndContainer()
-		}
-		_ = enc.EndContainer()
-	case []mattercore.AccessControlAuxiliaryEntryStruct:
-		// AccessControl.AuxiliaryAcl (0x0007): AccessControlEntryStruct
-		// with [5] AuxiliaryType. The dispatcher scopes the fields
-		// (im.MaskFabricScoped).
-		enc.StartArray(tag)
-		for _, e := range x {
-			enc.StartStruct(tlv.AnonymousTag())
-			encodeACLEntryFields(enc, e.Entry)
-			enc.PutUint(tlv.ContextTag(5), uint64(e.AuxiliaryType))
-			enc.PutUint(tlv.ContextTag(254), uint64(e.Entry.FabricIndex))
 			_ = enc.EndContainer()
 		}
 		_ = enc.EndContainer()
@@ -942,7 +934,7 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 			enc.PutOctets(tlv.AnonymousTag(), b)
 		}
 		_ = enc.EndContainer()
-	case []mattercore.AccessControlExtensionEntry:
+	case []acldef.AccessControlExtensionStruct:
 		// AccessControl.Extension (Matter §9.10.4.6). fabric-sensitive
 		// list of AccessControlExtensionStruct:
 		//   [1]   Data        octet_string<128>
@@ -1023,7 +1015,7 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 			_ = enc.EndContainer()
 		}
 		_ = enc.EndContainer()
-	case []mattercore.GroupKeyMapStruct:
+	case []gkmdef.GroupKeyMapStruct:
 		// GroupKeyManagement.GroupKeyMap (Matter §11.2.10.5.1).
 		// fabric-sensitive list of struct{ GroupId u16, GroupKeySetId
 		// u16, FabricIndex u8 }. Every integer at its smallest width,
@@ -1032,8 +1024,8 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		enc.StartArray(tag)
 		for _, m := range x {
 			enc.StartStruct(tlv.AnonymousTag())
-			enc.PutUint(tlv.ContextTag(1), uint64(m.GroupID))
-			enc.PutUint(tlv.ContextTag(2), uint64(m.GroupKeySetID))
+			enc.PutUint(tlv.ContextTag(1), uint64(m.GroupId))
+			enc.PutUint(tlv.ContextTag(2), uint64(m.GroupKeySetId))
 			enc.PutUint(tlv.ContextTag(254), uint64(m.FabricIndex))
 			_ = enc.EndContainer()
 		}
@@ -1058,23 +1050,24 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 			_ = enc.EndContainer()
 		}
 		_ = enc.EndContainer()
-	case []mattercore.TargetStruct:
+	case []bindingdef.TargetStruct:
 		// Binding.Binding (Matter §9.6.5.1). list of struct{ Node u64,
-		// Group u16, Endpoint u16, Cluster u32, FabricIndex u8 }.
+		// Group u16, Endpoint u16, Cluster u32, FabricIndex u8 }, each
+		// optional field at its fixed width and only when present.
 		enc.StartArray(tag)
 		for _, t := range x {
 			enc.StartStruct(tlv.AnonymousTag())
-			if t.Node != 0 {
-				enc.PutUint64(tlv.ContextTag(1), uint64(t.Node))
+			if t.Node != nil {
+				enc.PutUint64(tlv.ContextTag(1), uint64(*t.Node))
 			}
-			if t.Group != 0 {
-				enc.PutUint16(tlv.ContextTag(2), uint16(t.Group))
+			if t.Group != nil {
+				enc.PutUint16(tlv.ContextTag(2), uint16(*t.Group))
 			}
-			if t.HasEndpoint() {
-				enc.PutUint16(tlv.ContextTag(3), uint16(t.Endpoint))
+			if t.Endpoint != nil {
+				enc.PutUint16(tlv.ContextTag(3), uint16(*t.Endpoint))
 			}
-			if t.HasCluster() {
-				enc.PutUint32(tlv.ContextTag(4), uint32(t.Cluster))
+			if t.Cluster != nil {
+				enc.PutUint32(tlv.ContextTag(4), uint32(*t.Cluster))
 			}
 			enc.PutUint(tlv.ContextTag(254), uint64(t.FabricIndex))
 			_ = enc.EndContainer()
@@ -1155,42 +1148,7 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		if x.LatestValue != nil {
 			lv := *x.LatestValue
 			enc.StartStruct(tlv.ContextTag(4))
-			enc.PutUint(tlv.ContextTag(1), uint64(lv.Privilege))
-			enc.PutUint(tlv.ContextTag(2), uint64(lv.AuthMode))
-			if lv.Subjects == nil {
-				enc.PutNull(tlv.ContextTag(3))
-			} else {
-				enc.StartArray(tlv.ContextTag(3))
-				for _, s := range lv.Subjects {
-					enc.PutUint(tlv.AnonymousTag(), s)
-				}
-				_ = enc.EndContainer()
-			}
-			if lv.Targets == nil {
-				enc.PutNull(tlv.ContextTag(4))
-			} else {
-				enc.StartArray(tlv.ContextTag(4))
-				for _, t := range lv.Targets {
-					enc.StartStruct(tlv.AnonymousTag())
-					if t.Cluster != nil {
-						enc.PutUint(tlv.ContextTag(0), uint64(*t.Cluster))
-					} else {
-						enc.PutNull(tlv.ContextTag(0))
-					}
-					if t.Endpoint != nil {
-						enc.PutUint(tlv.ContextTag(1), uint64(*t.Endpoint))
-					} else {
-						enc.PutNull(tlv.ContextTag(1))
-					}
-					if t.DeviceType != nil {
-						enc.PutUint(tlv.ContextTag(2), uint64(*t.DeviceType))
-					} else {
-						enc.PutNull(tlv.ContextTag(2))
-					}
-					_ = enc.EndContainer()
-				}
-				_ = enc.EndContainer()
-			}
+			encodeACLEntryFields(enc, lv)
 			enc.PutUint(tlv.ContextTag(254), uint64(lv.FabricIndex))
 			_ = enc.EndContainer()
 		} else {
@@ -1309,44 +1267,42 @@ func debugReplyError(logger *slog.Logger, stage string, src net.Addr, err error)
 		slog.Any("err", err))
 }
 
-// encodeACLEntryFields writes fields 1-4 of an AccessControlEntryStruct.
-func encodeACLEntryFields(enc *tlv.Encoder, e mattercore.AccessControlEntryStruct) {
+// encodeACLEntryFields writes fields 1-4 of an AccessControlEntryStruct:
+// a null Subjects or Targets, and a target's null field, as TLV null.
+func encodeACLEntryFields(enc *tlv.Encoder, e acldef.AccessControlEntryStruct) {
 	enc.PutUint(tlv.ContextTag(1), uint64(e.Privilege))
 	enc.PutUint(tlv.ContextTag(2), uint64(e.AuthMode))
-	if e.Subjects == nil {
+	if e.Subjects.Null {
 		enc.PutNull(tlv.ContextTag(3))
 	} else {
 		enc.StartArray(tlv.ContextTag(3))
-		for _, s := range e.Subjects {
+		for _, s := range e.Subjects.Value {
 			enc.PutUint(tlv.AnonymousTag(), s)
 		}
 		_ = enc.EndContainer()
 	}
-	if e.Targets == nil {
+	if e.Targets.Null {
 		enc.PutNull(tlv.ContextTag(4))
 		return
 	}
 	enc.StartArray(tlv.ContextTag(4))
-	for _, t := range e.Targets {
+	for _, t := range e.Targets.Value {
 		enc.StartStruct(tlv.AnonymousTag())
-		if t.Cluster != nil {
-			enc.PutUint(tlv.ContextTag(0), uint64(*t.Cluster))
-		} else {
-			enc.PutNull(tlv.ContextTag(0))
-		}
-		if t.Endpoint != nil {
-			enc.PutUint(tlv.ContextTag(1), uint64(*t.Endpoint))
-		} else {
-			enc.PutNull(tlv.ContextTag(1))
-		}
-		if t.DeviceType != nil {
-			enc.PutUint(tlv.ContextTag(2), uint64(*t.DeviceType))
-		} else {
-			enc.PutNull(tlv.ContextTag(2))
-		}
+		putNullableUint(enc, tlv.ContextTag(0), t.Cluster)
+		putNullableUint(enc, tlv.ContextTag(1), t.Endpoint)
+		putNullableUint(enc, tlv.ContextTag(2), t.DeviceType)
 		_ = enc.EndContainer()
 	}
 	_ = enc.EndContainer()
+}
+
+// putNullableUint writes v at tag at its smallest width, or TLV null.
+func putNullableUint[T ~uint16 | ~uint32](enc *tlv.Encoder, tag tlv.Tag, v spec.Nullable[T]) {
+	if v.Null {
+		enc.PutNull(tag)
+		return
+	}
+	enc.PutUint(tag, uint64(v.Value))
 }
 
 // encodeGroupcastTestingEvent writes the Groupcast GroupcastTesting event

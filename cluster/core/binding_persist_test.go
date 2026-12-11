@@ -6,9 +6,13 @@ package core_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"sync"
 	"testing"
+
+	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 )
@@ -16,18 +20,18 @@ import (
 // bindingStore is a stored Binding list.
 type bindingStore struct {
 	mu      sync.Mutex
-	list    []core.TargetStruct
+	list    []bindingdef.TargetStruct
 	saves   int
 	failing bool
 }
 
-func (s *bindingStore) load() ([]core.TargetStruct, error) {
+func (s *bindingStore) load() ([]bindingdef.TargetStruct, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.list), nil
 }
 
-func (s *bindingStore) save(l []core.TargetStruct) error {
+func (s *bindingStore) save(l []bindingdef.TargetStruct) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.failing {
@@ -35,12 +39,12 @@ func (s *bindingStore) save(l []core.TargetStruct) error {
 	}
 	s.list, s.saves = slices.Clone(l), s.saves+1
 	if s.list == nil {
-		s.list = []core.TargetStruct{}
+		s.list = []bindingdef.TargetStruct{}
 	}
 	return nil
 }
 
-func (s *bindingStore) stored() []core.TargetStruct {
+func (s *bindingStore) stored() []bindingdef.TargetStruct {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.list)
@@ -63,14 +67,14 @@ func TestBindingPersist(t *testing.T) {
 	if err := b.Persist(st.config()); err != nil {
 		t.Fatal(err)
 	}
-	entries := []core.TargetStruct{{Node: 2, Endpoint: 1, Cluster: 6}}
+	entries := []bindingdef.TargetStruct{{Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(6))}}
 	if _, err := b.MatterWrite(fabricCtx(1), 0, entries); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.MatterWrite(fabricCtx(2), 0, []core.TargetStruct{{Group: 3}}); err != nil {
+	if _, err := b.MatterWrite(fabricCtx(2), 0, []bindingdef.TargetStruct{{Group: new(datatype.GroupID(3))}}); err != nil {
 		t.Fatal(err)
 	}
-	if got := st.stored(); len(got) != 2 || got[0].FabricIndex != 1 || got[1].Group != 3 {
+	if got := st.stored(); len(got) != 2 || got[0].FabricIndex != 1 || *got[1].Group != 3 {
 		t.Fatalf("stored %+v", got)
 	}
 
@@ -80,7 +84,7 @@ func TestBindingPersist(t *testing.T) {
 	if err := restarted.Persist(st.config()); err != nil {
 		t.Fatal(err)
 	}
-	if got := coreEntries(restarted); !slices.Equal(got, st.stored()) {
+	if got := coreEntries(restarted); !reflect.DeepEqual(got, st.stored()) {
 		t.Fatalf("restored %+v, stored %+v", got, st.stored())
 	}
 
@@ -104,7 +108,7 @@ func TestBindingPersist(t *testing.T) {
 	if _, err := kept.MatterWrite(fabricCtx(1), 0, entries); err != nil {
 		t.Fatal(err)
 	}
-	if err := kept.Persist(core.BindingConfig{Load: func() ([]core.TargetStruct, error) { return nil, nil }}); err != nil {
+	if err := kept.Persist(core.BindingConfig{Load: func() ([]bindingdef.TargetStruct, error) { return nil, nil }}); err != nil {
 		t.Fatal(err)
 	}
 	if len(coreEntries(kept)) != 1 {
@@ -112,7 +116,7 @@ func TestBindingPersist(t *testing.T) {
 	}
 	r := &changeRecorder{}
 	kept.OnChange(r.fn)
-	if err := kept.Persist(core.BindingConfig{Load: func() ([]core.TargetStruct, error) { return []core.TargetStruct{}, nil }}); err != nil {
+	if err := kept.Persist(core.BindingConfig{Load: func() ([]bindingdef.TargetStruct, error) { return []bindingdef.TargetStruct{}, nil }}); err != nil {
 		t.Fatal(err)
 	}
 	if len(coreEntries(kept)) != 0 || len(r.take()) != 1 {
@@ -131,12 +135,12 @@ func TestBindingPersistFailures(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
 	if err := b.Persist(core.BindingConfig{
-		Load: func() ([]core.TargetStruct, error) { return nil, errors.New("corrupt") },
-		Save: func([]core.TargetStruct) error { t.Error("Save installed by a failed Persist"); return nil },
+		Load: func() ([]bindingdef.TargetStruct, error) { return nil, errors.New("corrupt") },
+		Save: func([]bindingdef.TargetStruct) error { t.Error("Save installed by a failed Persist"); return nil },
 	}); err == nil {
 		t.Fatal("a failed Load restored")
 	}
-	if _, err := b.MatterWrite(fabricCtx(1), 0, []core.TargetStruct{{Node: 2, Endpoint: 1}}); err != nil {
+	if _, err := b.MatterWrite(fabricCtx(1), 0, []bindingdef.TargetStruct{{Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1))}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -147,10 +151,10 @@ func TestBindingPersistFailures(t *testing.T) {
 	st.failing = true
 	r := &changeRecorder{}
 	b.OnChange(r.fn)
-	if _, err := b.MatterWrite(fabricCtx(1), 0, []core.TargetStruct{{Node: 3, Endpoint: 1}}); err == nil {
+	if _, err := b.MatterWrite(fabricCtx(1), 0, []bindingdef.TargetStruct{{Node: new(datatype.NodeID(3)), Endpoint: new(datatype.EndpointNumber(1))}}); err == nil {
 		t.Fatal("a write whose save failed committed")
 	}
-	if got := coreEntries(b); len(got) != 1 || got[0].Node != 2 || len(r.take()) != 0 {
+	if got := coreEntries(b); len(got) != 1 || *got[0].Node != 2 || len(r.take()) != 0 {
 		t.Fatalf("a refused write changed the list: %+v", got)
 	}
 	// The drop answers the failed save and still drops the entries.

@@ -56,7 +56,7 @@ func TestVocabularyHelpers(t *testing.T) {
 	if VendorPrefix(0xFFF1_FC01) != 0xFFF1 || VendorPrefix(0x0006) != 0 {
 		t.Error("VendorPrefix")
 	}
-	if !(&Attribute{Access: Access{RW: "RW"}}).Writable() || (&Attribute{Access: Access{RW: "RW"}, Quality: Quality{Fixed: true}}).Writable() || (&Attribute{Access: Access{RW: "R"}}).Writable() {
+	if !(&Attribute{Access: Access{RW: RWReadWrite}}).Writable() || (&Attribute{Access: Access{RW: RWReadWrite}, Quality: Quality{Fixed: true}}).Writable() || (&Attribute{Access: Access{RW: RWRead}}).Writable() {
 		t.Error("Writable")
 	}
 	if (&Cluster{}).ResponseOf(nil) != nil {

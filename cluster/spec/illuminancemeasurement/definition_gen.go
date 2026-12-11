@@ -16,6 +16,7 @@ package illuminancemeasurement
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Cluster identity.
@@ -45,10 +46,10 @@ const (
 
 // LightSensorTypeEnumDef describes LightSensorTypeEnum.
 var LightSensorTypeEnumDef = &spec.Enum{Name: "LightSensorTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Photodiode", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Cmos", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Photodiode", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Cmos", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }, Ranges: []spec.EnumRange{
-	{Name: "Ms", Min: 64, Max: 254, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+	{Name: "Ms", Min: 64, Max: 254, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
 // Definition is the IlluminanceMeasurement cluster definition.
@@ -58,40 +59,40 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMeasuredValue, Name: "MeasuredValue",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "0, minMeasuredValue to maxMeasuredValue", Parts: []spec.Constraint{{Text: "0", Value: &spec.Bound{Int: 0}}, {Text: "minMeasuredValue to maxMeasuredValue", Min: &spec.Bound{Ref: "minMeasuredValue"}, Max: &spec.Bound{Ref: "maxMeasuredValue"}}}},
 		},
 		{
 			ID: AttrMinMeasuredValue, Name: "MinMeasuredValue",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
 			Constraint:  spec.Constraint{Text: "1 to 65533", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 65533}},
 		},
 		{
 			ID: AttrMaxMeasuredValue, Name: "MaxMeasuredValue",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
 			Constraint:  spec.Constraint{Text: "min minMeasuredValue + 1", Min: &spec.Bound{Expr: "{\"type\":\"+\",\"lhs\":{\"type\":\"reference\",\"name\":\"minMeasuredValue\"},\"rhs\":1}"}},
 		},
 		{
 			ID: AttrTolerance, Name: "Tolerance",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "max 2048", Max: &spec.Bound{Int: 2048}},
 		},
 		{
 			ID: AttrLightSensorType, Name: "LightSensorType",
 			Type:        spec.Type{Name: "LightSensorTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: LightSensorTypeEnumDef},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
 			Default:     spec.NullDefault{},
 		},

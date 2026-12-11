@@ -12,12 +12,13 @@ import (
 	"testing"
 	"time"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 
 	"thingfabric.dev/go-fabric/device"
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
-	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -133,14 +134,14 @@ func TestRemoveFabricDropsTheExtensionEntry(t *testing.T) {
 	fi := c.FabricIndex()
 	ac := n.Root().AccessControl
 	data := []byte{0x17, 0x18} // an anonymous list, then its end
-	if _, err := ac.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fi, FabricFiltered: true}), 0x0001, []core.AccessControlExtensionEntry{{Data: data}}); err != nil {
+	if _, err := ac.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fi, FabricFiltered: true}), 0x0001, []acldef.AccessControlExtensionStruct{{Data: data}}); err != nil {
 		t.Fatalf("write Extension: %v", err)
 	}
 	if err := n.RemoveFabric(ctx, fi); err != nil {
 		t.Fatalf("RemoveFabric: %v", err)
 	}
 	v, _ := ac.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fi + 1}), 0x0001)
-	if got, _ := v.([]core.AccessControlExtensionEntry); len(got) != 0 {
+	if got, _ := v.([]acldef.AccessControlExtensionStruct); len(got) != 0 {
 		t.Errorf("unfiltered Extension after RemoveFabric(%d) = %+v, want none", fi, got)
 	}
 	if err := n.Stop(ctx); err != nil {

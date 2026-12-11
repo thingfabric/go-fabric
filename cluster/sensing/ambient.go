@@ -466,9 +466,9 @@ func invalid(format string, args ...any) error {
 func (c *AmbientContext) checkSupported(list []def.Semtag) error {
 	seen := map[[2]uint8]bool{}
 	for _, t := range list {
-		enabled := t.NamespaceId == def.NamespaceIdentifiedHumanActivity && c.HasFeature("HA") ||
-			t.NamespaceId == def.NamespaceIdentifiedObject && c.HasFeature("OI") ||
-			t.NamespaceId == def.NamespaceIdentifiedSound && c.HasFeature("AUD")
+		enabled := t.NamespaceId == def.NamespaceIdentifiedHumanActivity && c.HasFeature(def.FeatureHumanActivity) ||
+			t.NamespaceId == def.NamespaceIdentifiedObject && c.HasFeature(def.FeatureObjectIdentification) ||
+			t.NamespaceId == def.NamespaceIdentifiedSound && c.HasFeature(def.FeatureSoundIdentification)
 		if !enabled { // :748
 			return invalid("AmbientContextTypeSupported tag %d/%d outside the selected features", t.NamespaceId, t.Tag)
 		}
@@ -515,11 +515,11 @@ func (c *AmbientContext) checkPredicted(list []def.PredictedActivityStruct) erro
 				var ok bool
 				switch t.NamespaceId {
 				case def.NamespaceIdentifiedObject:
-					ok = c.HasFeature("OI")
+					ok = c.HasFeature(def.FeatureObjectIdentification)
 				case def.NamespaceIdentifiedSound:
-					ok = c.HasFeature("AUD")
+					ok = c.HasFeature(def.FeatureSoundIdentification)
 				case def.NamespaceIdentifiedHumanActivity:
-					ok = c.HasFeature("HA")
+					ok = c.HasFeature(def.FeatureHumanActivity)
 				default: // :874-875
 				}
 				if !ok {
@@ -527,7 +527,7 @@ func (c *AmbientContext) checkPredicted(list []def.PredictedActivityStruct) erro
 				}
 			}
 		}
-		if c.HasFeature("OC") && p.CrowdCount != nil { // :880-888
+		if c.HasFeature(def.FeatureObjectCounting) && p.CrowdCount != nil { // :880-888
 			if n := *p.CrowdCount; n < minCrowdCount || n > maxCrowdCount {
 				return invalid("PredictedActivity %d CrowdCount %d outside %d..%d", i, n, minCrowdCount, maxCrowdCount)
 			}
@@ -737,7 +737,7 @@ func (c *AmbientContext) AddDetection(d def.AmbientContextTypeStruct) error {
 // count again changes nothing. Mirrors chip SetObjectCount (.cpp:369-385)
 // and SendDetectStartEvent (:566-582).
 func (c *AmbientContext) SetObjectCount(count uint16) error {
-	if !c.HasFeature("OC") || !c.HasFeature("OI") { // :371
+	if !c.HasFeature(def.FeatureObjectCounting) || !c.HasFeature(def.FeatureObjectIdentification) { // :371
 		return fmt.Errorf("%w: ObjectCount needs OC and OI", ErrNotSupported)
 	}
 	if count < minObjectCount { // :373

@@ -16,6 +16,7 @@ package messages
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -56,6 +57,12 @@ const (
 	FeatureProtectedMessages    Feature = 1 << 3 // PROT, O
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the Messages cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // FutureMessagePreferenceEnum is the FutureMessagePreferenceEnum enum8.
 type FutureMessagePreferenceEnum uint8
 
@@ -70,11 +77,11 @@ const (
 
 // FutureMessagePreferenceEnumDef describes FutureMessagePreferenceEnum.
 var FutureMessagePreferenceEnumDef = &spec.Enum{Name: "FutureMessagePreferenceEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Allowed", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Increased", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Reduced", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "Disallowed", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "Banned", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Allowed", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Increased", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Reduced", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Disallowed", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "Banned", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // MessageControlBitmap is the MessageControlBitmap map16.
@@ -91,11 +98,11 @@ const (
 
 // MessageControlBitmapDef describes MessageControlBitmap.
 var MessageControlBitmapDef = &spec.Bitmap{Name: "MessageControlBitmap", Bits: 16, Members: []spec.BitmapMember{
-	{Name: "ConfirmationRequired", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "CONF", Op: spec.ConfName, Name: "CONF"}},
-	{Name: "ResponseRequired", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "RESP", Op: spec.ConfName, Name: "RESP"}},
-	{Name: "ReplyMessage", Bit: 2, Width: 1, Conformance: spec.Conformance{Text: "RPLY", Op: spec.ConfName, Name: "RPLY"}},
-	{Name: "MessageConfirmed", Bit: 3, Width: 1, Conformance: spec.Conformance{Text: "CONF", Op: spec.ConfName, Name: "CONF"}},
-	{Name: "MessageProtected", Bit: 4, Width: 1, Conformance: spec.Conformance{Text: "PROT", Op: spec.ConfName, Name: "PROT"}},
+	{Name: "ConfirmationRequired", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "CONF", Op: schema.ConfName, Name: "CONF"}},
+	{Name: "ResponseRequired", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "RESP", Op: schema.ConfName, Name: "RESP"}},
+	{Name: "ReplyMessage", Bit: 2, Width: 1, Conformance: spec.Conformance{Text: "RPLY", Op: schema.ConfName, Name: "RPLY"}},
+	{Name: "MessageConfirmed", Bit: 3, Width: 1, Conformance: spec.Conformance{Text: "CONF", Op: schema.ConfName, Name: "CONF"}},
+	{Name: "MessageProtected", Bit: 4, Width: 1, Conformance: spec.Conformance{Text: "PROT", Op: schema.ConfName, Name: "PROT"}},
 }}
 
 // MessagePriorityEnum is the MessagePriorityEnum enum8.
@@ -111,10 +118,10 @@ const (
 
 // MessagePriorityEnumDef describes MessagePriorityEnum.
 var MessagePriorityEnumDef = &spec.Enum{Name: "MessagePriorityEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Low", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Medium", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "High", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "Critical", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Low", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Medium", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "High", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Critical", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // MessageResponseOptionStruct is the MessageResponseOptionStruct struct.
@@ -141,8 +148,8 @@ func (v *MessageResponseOptionStruct) DecodeTLV(n spec.Node) error {
 
 // MessageResponseOptionStructDef describes MessageResponseOptionStruct.
 var MessageResponseOptionStructDef = &spec.Struct{Name: "MessageResponseOptionStruct", Fields: []spec.Field{
-	{ID: 0, Name: "MessageResponseId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-	{ID: 1, Name: "Label", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
+	{ID: 0, Name: "MessageResponseId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 1, Name: "Label", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
 }}
 
 // MessageStruct is the MessageStruct struct.
@@ -217,14 +224,14 @@ func (v MessageStruct) Clone() MessageStruct {
 
 // MessageStructDef describes MessageStruct.
 var MessageStructDef = &spec.Struct{Name: "MessageStruct", Fields: []spec.Field{
-	{ID: 0, Name: "MessageId", Type: spec.Type{Name: "MessageID", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, FabricSensitive: true},
-	{ID: 1, Name: "Priority", Type: spec.Type{Name: "MessagePriorityEnum", Kind: spec.KindEnum, Bits: 8, Enum: MessagePriorityEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, FabricSensitive: true},
-	{ID: 2, Name: "MessageControl", Type: spec.Type{Name: "MessageControlBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: MessageControlBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, FabricSensitive: true},
-	{ID: 3, Name: "StartTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}, FabricSensitive: true},
-	{ID: 4, Name: "Duration", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}, FabricSensitive: true},
-	{ID: 5, Name: "MessageText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}, FabricSensitive: true},
-	{ID: 6, Name: "Responses", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MessageResponseOptionStruct", Kind: spec.KindStruct, Struct: MessageResponseOptionStructDef}, FabricSensitive: true}}, Conformance: spec.Conformance{Text: "RESP", Op: spec.ConfName, Name: "RESP"}, Constraint: spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}}, FabricSensitive: true},
-	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
+	{ID: 0, Name: "MessageId", Type: spec.Type{Name: "MessageID", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, FabricSensitive: true},
+	{ID: 1, Name: "Priority", Type: spec.Type{Name: "MessagePriorityEnum", Kind: spec.KindEnum, Bits: 8, Enum: MessagePriorityEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
+	{ID: 2, Name: "MessageControl", Type: spec.Type{Name: "MessageControlBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: MessageControlBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
+	{ID: 3, Name: "StartTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, FabricSensitive: true},
+	{ID: 4, Name: "Duration", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, FabricSensitive: true},
+	{ID: 5, Name: "MessageText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}, FabricSensitive: true},
+	{ID: 6, Name: "Responses", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MessageResponseOptionStruct", Kind: spec.KindStruct, Struct: MessageResponseOptionStructDef}, FabricSensitive: true}}, Conformance: spec.Conformance{Text: "RESP", Op: schema.ConfName, Name: "RESP"}, Constraint: spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}}, FabricSensitive: true},
+	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
 
 // PresentMessagesRequestRequest is the PresentMessagesRequest command payload.
@@ -504,25 +511,25 @@ func decodeAttrMessages(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "CONF", Title: "ReceivedConfirmation", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "RESP", Title: "ConfirmationResponse", Bit: 1, Conformance: spec.Conformance{Text: "[CONF]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "CONF"}}}},
-		{Name: "RPLY", Title: "ConfirmationReply", Bit: 2, Conformance: spec.Conformance{Text: "[CONF]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "CONF"}}}},
-		{Name: "PROT", Title: "ProtectedMessages", Bit: 3, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+		{Name: "CONF", Title: "ReceivedConfirmation", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "RESP", Title: "ConfirmationResponse", Bit: 1, Conformance: spec.Conformance{Text: "[CONF]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "CONF"}}}},
+		{Name: "RPLY", Title: "ConfirmationReply", Bit: 2, Conformance: spec.Conformance{Text: "[CONF]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "CONF"}}}},
+		{Name: "PROT", Title: "ProtectedMessages", Bit: 3, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrMessages, Name: "Messages",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MessageStruct", Kind: spec.KindStruct, Struct: MessageStructDef}}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView, Fabric: spec.FabricScoped},
 			Constraint:  spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}},
 			Decode:      decodeAttrMessages,
 		},
 		{
 			ID: AttrActiveMessageIds, Name: "ActiveMessageIds",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MessageID", Kind: spec.KindBytes}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}},
 		},
 	},
@@ -530,26 +537,26 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdPresentMessagesRequest, Name: "PresentMessagesRequest", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "MessageId", Type: spec.Type{Name: "MessageID", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}},
-				{ID: 1, Name: "Priority", Type: spec.Type{Name: "MessagePriorityEnum", Kind: spec.KindEnum, Bits: 8, Enum: MessagePriorityEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 2, Name: "MessageControl", Type: spec.Type{Name: "MessageControlBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: MessageControlBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 3, Name: "StartTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 4, Name: "Duration", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 5, Name: "MessageText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
-				{ID: 6, Name: "Responses", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MessageResponseOptionStruct", Kind: spec.KindStruct, Struct: MessageResponseOptionStructDef}}}, Conformance: spec.Conformance{Text: "RESP", Op: spec.ConfName, Name: "RESP"}, Constraint: spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}}},
+				{ID: 0, Name: "MessageId", Type: spec.Type{Name: "MessageID", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}},
+				{ID: 1, Name: "Priority", Type: spec.Type{Name: "MessagePriorityEnum", Kind: spec.KindEnum, Bits: 8, Enum: MessagePriorityEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "MessageControl", Type: spec.Type{Name: "MessageControlBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: MessageControlBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 3, Name: "StartTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 4, Name: "Duration", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 5, Name: "MessageText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
+				{ID: 6, Name: "Responses", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MessageResponseOptionStruct", Kind: spec.KindStruct, Struct: MessageResponseOptionStructDef}}}, Conformance: spec.Conformance{Text: "RESP", Op: schema.ConfName, Name: "RESP"}, Constraint: spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}}},
 			},
 			Decode: decodePresentMessagesRequestRequest,
 		},
 		{
 			ID: CmdCancelMessagesRequest, Name: "CancelMessagesRequest", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "MessageIds", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MessageID", Kind: spec.KindBytes}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}},
+				{ID: 0, Name: "MessageIds", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MessageID", Kind: spec.KindBytes}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}},
 			},
 			Decode: decodeCancelMessagesRequestRequest,
 		},
@@ -557,34 +564,34 @@ var Definition = &spec.Cluster{
 	Events: []spec.Event{
 		{
 			ID: EventMessageQueued, Name: "MessageQueued", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView, Fabric: "S"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView, Fabric: spec.FabricSensitive},
 			Fields: []spec.Field{
-				{ID: 0, Name: "MessageId", Type: spec.Type{Name: "MessageID", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, FabricSensitive: true},
-				{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
+				{ID: 0, Name: "MessageId", Type: spec.Type{Name: "MessageID", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, FabricSensitive: true},
+				{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 			},
 			Decode: decodeMessageQueuedEvent,
 		},
 		{
 			ID: EventMessagePresented, Name: "MessagePresented", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView, Fabric: "S"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView, Fabric: spec.FabricSensitive},
 			Fields: []spec.Field{
-				{ID: 0, Name: "MessageId", Type: spec.Type{Name: "MessageID", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, FabricSensitive: true},
-				{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
+				{ID: 0, Name: "MessageId", Type: spec.Type{Name: "MessageID", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, FabricSensitive: true},
+				{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 			},
 			Decode: decodeMessagePresentedEvent,
 		},
 		{
 			ID: EventMessageComplete, Name: "MessageComplete", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView, Fabric: "S"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView, Fabric: spec.FabricSensitive},
 			Fields: []spec.Field{
-				{ID: 0, Name: "MessageId", Type: spec.Type{Name: "MessageID", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, FabricSensitive: true},
-				{ID: 1, Name: "ResponseId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "RESP", Op: spec.ConfName, Name: "RESP"}, Quality: spec.Quality{Nullable: true}, FabricSensitive: true},
-				{ID: 2, Name: "Reply", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "RPLY", Op: spec.ConfName, Name: "RPLY"}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}, FabricSensitive: true},
-				{ID: 3, Name: "FutureMessagesPreference", Type: spec.Type{Name: "FutureMessagePreferenceEnum", Kind: spec.KindEnum, Bits: 8, Enum: FutureMessagePreferenceEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}, FabricSensitive: true},
-				{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
+				{ID: 0, Name: "MessageId", Type: spec.Type{Name: "MessageID", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, FabricSensitive: true},
+				{ID: 1, Name: "ResponseId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "RESP", Op: schema.ConfName, Name: "RESP"}, Quality: spec.Quality{Nullable: true}, FabricSensitive: true},
+				{ID: 2, Name: "Reply", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "RPLY", Op: schema.ConfName, Name: "RPLY"}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}, FabricSensitive: true},
+				{ID: 3, Name: "FutureMessagesPreference", Type: spec.Type{Name: "FutureMessagePreferenceEnum", Kind: spec.KindEnum, Bits: 8, Enum: FutureMessagePreferenceEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, FabricSensitive: true},
+				{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 			},
 			Decode: decodeMessageCompleteEvent,
 		},

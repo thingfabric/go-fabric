@@ -235,7 +235,7 @@ func New(cfg Config) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidConfig, err)
 	}
-	s.Elements, s.srv, s.lighting = srv.Elements, srv, srv.HasFeature("LT")
+	s.Elements, s.srv, s.lighting = srv.Elements, srv, srv.HasFeature(onoffdef.FeatureLighting)
 	initial := map[datatype.AttributeID]any{onoffdef.AttrOnOff: false}
 	if s.lighting {
 		initial[onoffdef.AttrGlobalSceneControl] = false

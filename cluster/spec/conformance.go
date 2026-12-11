@@ -3,39 +3,7 @@
 
 package spec
 
-// ConformanceOp is the type of a conformance AST node, matter.js's
-// Conformance.Flag, Conformance.Special and Conformance.Operator values
-// verbatim (packages/model/src/aspects/Conformance.ts).
-type ConformanceOp string
-
-// Conformance node types.
-const (
-	ConfMandatory   ConformanceOp = "M"
-	ConfOptional    ConformanceOp = "O"
-	ConfProvisional ConformanceOp = "P"
-	ConfDeprecated  ConformanceOp = "D"
-	ConfDisallowed  ConformanceOp = "X"
-	ConfObsolete    ConformanceOp = "Z"
-	ConfEmpty       ConformanceOp = "empty"
-	ConfDesc        ConformanceOp = "desc"
-	ConfName        ConformanceOp = "name"
-	ConfValue       ConformanceOp = "value"
-	ConfChoice      ConformanceOp = "choice"
-	ConfOtherwise   ConformanceOp = "otherwise"
-	ConfOptionalIf  ConformanceOp = "optionalIf"
-	ConfRevision    ConformanceOp = "revision"
-	ConfNot         ConformanceOp = "!"
-	ConfEq          ConformanceOp = "=="
-	ConfNe          ConformanceOp = "!="
-	ConfOr          ConformanceOp = "|"
-	ConfXor         ConformanceOp = "^"
-	ConfAnd         ConformanceOp = "&"
-	ConfDot         ConformanceOp = "."
-	ConfGt          ConformanceOp = ">"
-	ConfLt          ConformanceOp = "<"
-	ConfGte         ConformanceOp = ">="
-	ConfLte         ConformanceOp = "<="
-)
+import "thingfabric.dev/go-fabric/schema"
 
 // Choice is the parameter of a choice node ("O.a+"): the choice group,
 // how many of its members to pick, and whether more or fewer are allowed.
@@ -52,15 +20,15 @@ type Choice struct {
 type Conformance struct {
 	// Text is the expression as matter.js prints it; set on the root only.
 	Text string
-	Op   ConformanceOp
-	// Name is the referenced name of a ConfName node (a feature, or
+	Op   schema.ConformanceOp
+	// Name is the referenced name of a schema.ConfName node (a feature, or
 	// another element or field).
 	Name string
-	// Value is the JSON text of a ConfValue node's value.
+	// Value is the JSON text of a schema.ConfValue node's value.
 	Value string
-	// Rev is the revision of a ConfRevision node ("Rev >= v3").
+	// Rev is the revision of a schema.ConfRevision node ("Rev >= v3").
 	Rev int
-	// Choice is the parameter of a ConfChoice node.
+	// Choice is the parameter of a schema.ConfChoice node.
 	Choice *Choice
 	// Args are the operands: the terms of an otherwise list, [lhs, rhs] of
 	// a binary operator, the single operand of "!", an optionalIf or a
@@ -107,7 +75,7 @@ type RevisionContext interface {
 	Revision() uint16
 }
 
-// revisionApplicability decides a ConfRevision node: Mandatory where the
+// revisionApplicability decides a schema.ConfRevision node: Mandatory where the
 // context's revision reaches c.Rev, None below it, Conditional without a
 // revision.
 func revisionApplicability(c Conformance, ctx FeatureContext) Applicability {
@@ -130,14 +98,14 @@ func revisionApplicability(c Conformance, ctx FeatureContext) Applicability {
 // mandatory (ValueModel.mandatory, which TlvOfModel encodes as TlvField).
 func (c Conformance) IsMandatory() bool {
 	switch c.Op {
-	case ConfMandatory:
+	case schema.ConfMandatory:
 		return true
-	case ConfOtherwise:
+	case schema.ConfOtherwise:
 		for _, t := range c.Args {
 			switch t.Op {
-			case ConfProvisional:
+			case schema.ConfProvisional:
 				return false
-			case ConfMandatory:
+			case schema.ConfMandatory:
 				return true
 			default:
 			}
@@ -148,7 +116,7 @@ func (c Conformance) IsMandatory() bool {
 }
 
 // IsDisallowed reports a bare "X".
-func (c Conformance) IsDisallowed() bool { return c.Op == ConfDisallowed }
+func (c Conformance) IsDisallowed() bool { return c.Op == schema.ConfDisallowed }
 
 // Applicability mirrors Conformance.applicabilityFor (computeApplicability
 // in packages/model/src/aspects/Conformance.ts) for a server: deprecated
@@ -167,17 +135,17 @@ func (c Conformance) ApplicabilityDeprecatedOptional(ctx FeatureContext) Applica
 }
 
 func (c Conformance) applicability(ctx FeatureContext, deprecatedIsOptional bool) Applicability {
-	if c.Op == ConfOtherwise {
+	if c.Op == schema.ConfOtherwise {
 		fallback := ApplicabilityNone
 		provisional := false
 		for i, node := range c.Args {
-			if node.Op == ConfProvisional {
+			if node.Op == schema.ConfProvisional {
 				provisional = true
 				continue
 			}
 			// A trailing "D" announces a future deprecation; the terms
 			// before it decide.
-			if node.Op == ConfDeprecated && i == len(c.Args)-1 {
+			if node.Op == schema.ConfDeprecated && i == len(c.Args)-1 {
 				continue
 			}
 			switch assessOuter(node, ctx, deprecatedIsOptional) {
@@ -202,30 +170,30 @@ func (c Conformance) applicability(ctx FeatureContext, deprecatedIsOptional bool
 
 func assessOuter(c Conformance, ctx FeatureContext, deprecatedIsOptional bool) Applicability {
 	switch c.Op {
-	case ConfChoice:
+	case schema.ConfChoice:
 		// Choice conformance is ignored for these purposes.
 		return assessOuter(arg(c), ctx, deprecatedIsOptional)
-	case ConfOptional, ConfEmpty, "":
+	case schema.ConfOptional, schema.ConfEmpty, "":
 		return ApplicabilityOptional
-	case ConfOptionalIf:
+	case schema.ConfOptionalIf:
 		if a := assessInner(arg(c), ctx); a != ApplicabilityMandatory {
 			return a
 		}
 		return ApplicabilityOptional
-	case ConfDisallowed:
+	case schema.ConfDisallowed:
 		return ApplicabilityNone
-	case ConfDeprecated, ConfObsolete:
+	case schema.ConfDeprecated, schema.ConfObsolete:
 		if deprecatedIsOptional {
 			return ApplicabilityOptional
 		}
 		return ApplicabilityNone
-	case ConfProvisional:
+	case schema.ConfProvisional:
 		return ApplicabilityOptional
-	case ConfMandatory:
+	case schema.ConfMandatory:
 		return ApplicabilityMandatory
-	case ConfDesc:
+	case schema.ConfDesc:
 		return ApplicabilityConditional
-	case ConfRevision:
+	case schema.ConfRevision:
 		return revisionApplicability(c, ctx)
 	default:
 		return assessInner(c, ctx)
@@ -234,7 +202,7 @@ func assessOuter(c Conformance, ctx FeatureContext, deprecatedIsOptional bool) A
 
 func assessInner(c Conformance, ctx FeatureContext) Applicability {
 	switch c.Op {
-	case ConfName:
+	case schema.ConfName:
 		if ctx.Defined(c.Name) {
 			if ctx.Supported(c.Name) {
 				return ApplicabilityMandatory
@@ -243,7 +211,7 @@ func assessInner(c Conformance, ctx FeatureContext) Applicability {
 		}
 		// A field or element name: indeterminate here.
 		return ApplicabilityConditional
-	case ConfNot:
+	case schema.ConfNot:
 		switch assessInner(arg(c), ctx) {
 		case ApplicabilityNone:
 			return ApplicabilityMandatory
@@ -252,7 +220,7 @@ func assessInner(c Conformance, ctx FeatureContext) Applicability {
 		default:
 			return ApplicabilityConditional
 		}
-	case ConfAnd:
+	case schema.ConfAnd:
 		lhs, rhs := assessInner(lhsOf(c), ctx), assessInner(rhsOf(c), ctx)
 		switch {
 		case lhs == ApplicabilityNone || rhs == ApplicabilityNone:
@@ -261,9 +229,9 @@ func assessInner(c Conformance, ctx FeatureContext) Applicability {
 			return ApplicabilityConditional
 		}
 		return ApplicabilityMandatory
-	case ConfRevision:
+	case schema.ConfRevision:
 		return revisionApplicability(c, ctx)
-	case ConfOr:
+	case schema.ConfOr:
 		lhs, rhs := assessInner(lhsOf(c), ctx), assessInner(rhsOf(c), ctx)
 		switch {
 		case lhs == ApplicabilityNone && rhs == ApplicabilityNone:
@@ -281,7 +249,7 @@ func assessInner(c Conformance, ctx FeatureContext) Applicability {
 
 func arg(c Conformance) Conformance {
 	if len(c.Args) == 0 {
-		return Conformance{Op: ConfEmpty}
+		return Conformance{Op: schema.ConfEmpty}
 	}
 	return c.Args[0]
 }
@@ -290,7 +258,7 @@ func lhsOf(c Conformance) Conformance { return arg(c) }
 
 func rhsOf(c Conformance) Conformance {
 	if len(c.Args) < 2 {
-		return Conformance{Op: ConfEmpty}
+		return Conformance{Op: schema.ConfEmpty}
 	}
 	return c.Args[1]
 }
@@ -299,10 +267,10 @@ func rhsOf(c Conformance) Conformance {
 // one of its otherwise terms ("O.a+", "[LEV].b"), with the expression it
 // qualifies.
 func (c Conformance) choiceOf() (*Choice, Conformance, bool) {
-	if c.Op == ConfChoice && c.Choice != nil {
+	if c.Op == schema.ConfChoice && c.Choice != nil {
 		return c.Choice, arg(c), true
 	}
-	if c.Op == ConfOtherwise {
+	if c.Op == schema.ConfOtherwise {
 		for _, t := range c.Args {
 			if ch, expr, ok := t.choiceOf(); ok {
 				return ch, expr, true

@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -98,7 +99,7 @@ func dropFirstMandatory(resp *spec.Command) im.CommandFieldsWriter {
 		open, _ := dec.Next()
 		n, _ := spec.ReadContainer(dec, open)
 		for fi := range resp.Fields {
-			if resp.Fields[fi].Conformance.Op != spec.ConfMandatory {
+			if resp.Fields[fi].Conformance.Op != schema.ConfMandatory {
 				continue
 			}
 			kept := n.Children[:0:0]

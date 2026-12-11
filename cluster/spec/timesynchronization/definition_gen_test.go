@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureTimeZone, FeatureNtpClient, FeatureNtpServer, FeatureTimeSyncClient)
+	for _, f := range []spec.FeatureBit{FeatureTimeZone, FeatureNtpClient, FeatureNtpServer, FeatureTimeSyncClient} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[GranularityEnum](t, GranularityEnumDef, GranularityNoTimeGranularity, GranularityMinutesGranularity, GranularitySecondsGranularity, GranularityMillisecondsGranularity, GranularityMicrosecondsGranularity)
 	spectest.CheckEnum[StatusCodeEnum](t, StatusCodeEnumDef, StatusCodeTimeNotAccepted)
 	spectest.CheckEnum[TimeSourceEnum](t, TimeSourceEnumDef, TimeSourceNone, TimeSourceUnknown, TimeSourceAdmin, TimeSourceNodeTimeCluster, TimeSourceNonMatterSntp, TimeSourceNonMatterNtp, TimeSourceMatterSntp, TimeSourceMatterNtp, TimeSourceMixedNtp, TimeSourceNonMatterSntpnts, TimeSourceNonMatterNtpnts, TimeSourceMatterSntpnts, TimeSourceMatterNtpnts, TimeSourceMixedNtpnts, TimeSourceCloudSource, TimeSourcePtp, TimeSourceGnss)

@@ -9,6 +9,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -95,8 +96,8 @@ var unitTestingDefinition = unitTestingCluster()
 // no privilege stated, so View to read and Operate to write — and not
 // nonvolatile.
 func unitTestingCluster() *spec.Cluster {
-	mandatory := spec.Conformance{Text: "M", Op: spec.ConfMandatory}
-	rw := spec.Access{RW: "RW"}
+	mandatory := spec.Conformance{Text: "M", Op: schema.ConfMandatory}
+	rw := spec.Access{RW: spec.RWReadWrite}
 	u8 := spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}
 	octets := spec.Type{Name: "octstr", Kind: spec.KindBytes}
 	simpleEnum := &spec.Enum{Name: "SimpleEnum", Bits: 8, Values: []spec.EnumValue{

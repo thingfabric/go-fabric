@@ -16,6 +16,7 @@ package booleanstate
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -44,6 +45,12 @@ const (
 	FeatureChangeEvent Feature = 1 << 0 // CHGEVENT, [Rev >= v3]
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the BooleanState cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // StateChangeEvent is the StateChange event payload.
 type StateChangeEvent struct {
 	StateValue bool // 0: bool, M
@@ -69,23 +76,23 @@ func decodeStateChangeEvent(n spec.Node) (any, error) { return spec.DecodeStruct
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "CHGEVENT", Title: "ChangeEvent", Bit: 0, Conformance: spec.Conformance{Text: "[Rev >= v3]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfRevision, Rev: 3}}}},
+		{Name: "CHGEVENT", Title: "ChangeEvent", Bit: 0, Conformance: spec.Conformance{Text: "[Rev >= v3]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfRevision, Rev: 3}}}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrStateValue, Name: "StateValue",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 	},
 	Events: []spec.Event{
 		{
 			ID: EventStateChange, Name: "StateChange", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "CHGEVENT, O", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfName, Name: "CHGEVENT"}, {Op: spec.ConfOptional}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "CHGEVENT, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfName, Name: "CHGEVENT"}, {Op: schema.ConfOptional}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "StateValue", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "StateValue", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeStateChangeEvent,
 		},

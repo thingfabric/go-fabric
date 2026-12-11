@@ -241,7 +241,7 @@ func fullConfig(edit ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig 
 // refusingSink refuses every change a controller asks for.
 type refusingSink struct{}
 
-func (refusingSink) SetSystemMode(context.Context, uint8) error {
+func (refusingSink) SetSystemMode(context.Context, tdef.SystemModeEnum) error {
 	return errors.New("abandon the write")
 }
 
@@ -249,7 +249,7 @@ func (refusingSink) SetSetpoint(context.Context, datatype.AttributeID, int16, []
 	return errors.New("abandon the write")
 }
 
-func (refusingSink) SetTemperatureSetpointHold(context.Context, uint8) error {
+func (refusingSink) SetTemperatureSetpointHold(context.Context, tdef.TemperatureSetpointHoldEnum) error {
 	return errors.New("abandon the write")
 }
 

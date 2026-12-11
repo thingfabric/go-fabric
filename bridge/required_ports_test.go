@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -155,7 +157,7 @@ func TestStartRequiresTheSessionDescriptorResolver(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		gc, _ := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 600})
+		gc, _ := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600})
 		if err := b.AttachRootClusters([]contract.ClusterServer{gc}); err != nil {
 			t.Fatal(err)
 		}
@@ -379,7 +381,7 @@ func TestStartRefusesARootGeneralCommissioningTheSnapshotPublished(t *testing.T)
 		}
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			gc, _ := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 600})
+			gc, _ := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600})
 			opened := 0
 			snap := func(ctx context.Context) (*endpoint.Topology, error) {
 				topo, err := emptySnapshotter(ctx)

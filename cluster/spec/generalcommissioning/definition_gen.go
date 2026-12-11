@@ -16,6 +16,7 @@ package generalcommissioning
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -64,6 +65,12 @@ const (
 	FeatureNetworkRecovery    Feature = 1 << 1 // NR, P, O
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the GeneralCommissioning cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // BasicCommissioningInfo is the BasicCommissioningInfo struct.
 type BasicCommissioningInfo struct {
 	FailSafeExpiryLengthSeconds  uint16 // 0: uint16, M
@@ -88,8 +95,8 @@ func (v *BasicCommissioningInfo) DecodeTLV(n spec.Node) error {
 
 // BasicCommissioningInfoDef describes BasicCommissioningInfo.
 var BasicCommissioningInfoDef = &spec.Struct{Name: "BasicCommissioningInfo", Fields: []spec.Field{
-	{ID: 0, Name: "FailSafeExpiryLengthSeconds", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "MaxCumulativeFailsafeSeconds", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+	{ID: 0, Name: "FailSafeExpiryLengthSeconds", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "MaxCumulativeFailsafeSeconds", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 }}
 
 // CommissioningErrorEnum is the CommissioningErrorEnum enum8.
@@ -109,14 +116,14 @@ const (
 
 // CommissioningErrorEnumDef describes CommissioningErrorEnum.
 var CommissioningErrorEnumDef = &spec.Enum{Name: "CommissioningErrorEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Ok", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "ValueOutsideRange", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "InvalidAuthentication", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "NoFailSafe", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "BusyWithOtherAdmin", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 5, Name: "RequiredTcNotAccepted", Conformance: spec.Conformance{Text: "TC", Op: spec.ConfName, Name: "TC"}},
-	{Value: 6, Name: "TcAcknowledgementsNotReceived", Conformance: spec.Conformance{Text: "TC", Op: spec.ConfName, Name: "TC"}},
-	{Value: 7, Name: "TcMinVersionNotMet", Conformance: spec.Conformance{Text: "TC", Op: spec.ConfName, Name: "TC"}},
+	{Value: 0, Name: "Ok", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "ValueOutsideRange", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "InvalidAuthentication", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "NoFailSafe", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "BusyWithOtherAdmin", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 5, Name: "RequiredTcNotAccepted", Conformance: spec.Conformance{Text: "TC", Op: schema.ConfName, Name: "TC"}},
+	{Value: 6, Name: "TcAcknowledgementsNotReceived", Conformance: spec.Conformance{Text: "TC", Op: schema.ConfName, Name: "TC"}},
+	{Value: 7, Name: "TcMinVersionNotMet", Conformance: spec.Conformance{Text: "TC", Op: schema.ConfName, Name: "TC"}},
 }}
 
 // NetworkRecoveryReasonEnum is the NetworkRecoveryReasonEnum enum8.
@@ -131,9 +138,9 @@ const (
 
 // NetworkRecoveryReasonEnumDef describes NetworkRecoveryReasonEnum.
 var NetworkRecoveryReasonEnumDef = &spec.Enum{Name: "NetworkRecoveryReasonEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Unspecified", Conformance: spec.Conformance{Text: "P, M", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfMandatory}}}},
-	{Value: 1, Name: "Auth", Conformance: spec.Conformance{Text: "P, M", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfMandatory}}}},
-	{Value: 2, Name: "Visibility", Conformance: spec.Conformance{Text: "P, M", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfMandatory}}}},
+	{Value: 0, Name: "Unspecified", Conformance: spec.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}},
+	{Value: 1, Name: "Auth", Conformance: spec.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}},
+	{Value: 2, Name: "Visibility", Conformance: spec.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}},
 }}
 
 // RegulatoryLocationTypeEnum is the RegulatoryLocationTypeEnum enum8.
@@ -148,9 +155,9 @@ const (
 
 // RegulatoryLocationTypeEnumDef describes RegulatoryLocationTypeEnum.
 var RegulatoryLocationTypeEnumDef = &spec.Enum{Name: "RegulatoryLocationTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Indoor", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Outdoor", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "IndoorOutdoor", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Indoor", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Outdoor", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "IndoorOutdoor", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ArmFailSafeRequest is the ArmFailSafe command payload.
@@ -382,22 +389,22 @@ func decodeAttrBasicCommissioningInfo(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "TC", Title: "TermsAndConditions", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "NR", Title: "NetworkRecovery", Bit: 1, Conformance: spec.Conformance{Text: "P, O", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfOptional}}}},
+		{Name: "TC", Title: "TermsAndConditions", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "NR", Title: "NetworkRecovery", Bit: 1, Conformance: spec.Conformance{Text: "P, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOptional}}}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrBreadcrumb, Name: "Breadcrumb",
 			Type:        spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeAdminister},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeAdminister},
 			Default:     float64(0),
 		},
 		{
 			ID: AttrBasicCommissioningInfo, Name: "BasicCommissioningInfo",
 			Type:        spec.Type{Name: "BasicCommissioningInfo", Kind: spec.KindStruct, Struct: BasicCommissioningInfoDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Decode:      decodeAttrBasicCommissioningInfo,
@@ -405,67 +412,67 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrRegulatoryConfig, Name: "RegulatoryConfig",
 			Type:        spec.Type{Name: "RegulatoryLocationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: RegulatoryLocationTypeEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Default:     spec.UnresolvedDefault{Kind: "reference", Name: "LocationCapability"},
 		},
 		{
 			ID: AttrLocationCapability, Name: "LocationCapability",
 			Type:        spec.Type{Name: "RegulatoryLocationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: RegulatoryLocationTypeEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Default:     float64(2),
 		},
 		{
 			ID: AttrSupportsConcurrentConnection, Name: "SupportsConcurrentConnection",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Default:     true,
 		},
 		{
 			ID: AttrTcAcceptedVersion, Name: "TcAcceptedVersion",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "TC", Op: spec.ConfName, Name: "TC"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister},
+			Conformance: spec.Conformance{Text: "TC", Op: schema.ConfName, Name: "TC"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrTcMinRequiredVersion, Name: "TcMinRequiredVersion",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "TC", Op: spec.ConfName, Name: "TC"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister},
+			Conformance: spec.Conformance{Text: "TC", Op: schema.ConfName, Name: "TC"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrTcAcknowledgements, Name: "TcAcknowledgements",
 			Type:        spec.Type{Name: "map16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "TC", Op: spec.ConfName, Name: "TC"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister},
+			Conformance: spec.Conformance{Text: "TC", Op: schema.ConfName, Name: "TC"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrTcAcknowledgementsRequired, Name: "TcAcknowledgementsRequired",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "TC", Op: spec.ConfName, Name: "TC"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister},
+			Conformance: spec.Conformance{Text: "TC", Op: schema.ConfName, Name: "TC"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{NonVolatile: true},
 			Default:     true,
 		},
 		{
 			ID: AttrTcUpdateDeadline, Name: "TcUpdateDeadline",
 			Type:        spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "TC", Op: spec.ConfName, Name: "TC"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister},
+			Conformance: spec.Conformance{Text: "TC", Op: schema.ConfName, Name: "TC"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{Nullable: true, NonVolatile: true},
 		},
 		{
 			ID: AttrRecoveryIdentifier, Name: "RecoveryIdentifier",
 			Type:        spec.Type{Name: "octstr", Kind: spec.KindBytes},
-			Conformance: spec.Conformance{Text: "P, NR", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfName, Name: "NR"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "P, NR", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfName, Name: "NR"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "8", Value: &spec.Bound{Int: 8}},
 			Default:     spec.UnresolvedDefault{Kind: "bytes"},
@@ -473,16 +480,16 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrNetworkRecoveryReason, Name: "NetworkRecoveryReason",
 			Type:        spec.Type{Name: "NetworkRecoveryReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: NetworkRecoveryReasonEnumDef},
-			Conformance: spec.Conformance{Text: "P, NR", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfName, Name: "NR"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "P, NR", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfName, Name: "NR"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{Nullable: true},
 			Default:     spec.NullDefault{},
 		},
 		{
 			ID: AttrIsCommissioningWithoutPower, Name: "IsCommissioningWithoutPower",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Default:     false,
 		},
 	},
@@ -490,80 +497,80 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdArmFailSafe, Name: "ArmFailSafe", Direction: spec.Request,
 			Response:    "ArmFailSafeResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ExpiryLengthSeconds", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Default: float64(900)},
-				{ID: 1, Name: "Breadcrumb", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "ExpiryLengthSeconds", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: float64(900)},
+				{ID: 1, Name: "Breadcrumb", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeArmFailSafeRequest,
 		},
 		{
 			ID: CmdArmFailSafeResponse, Name: "ArmFailSafeResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ErrorCode", Type: spec.Type{Name: "CommissioningErrorEnum", Kind: spec.KindEnum, Bits: 8, Enum: CommissioningErrorEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Default: float64(0)},
-				{ID: 1, Name: "DebugText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 128", Max: &spec.Bound{Int: 128}}},
+				{ID: 0, Name: "ErrorCode", Type: spec.Type{Name: "CommissioningErrorEnum", Kind: spec.KindEnum, Bits: 8, Enum: CommissioningErrorEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: float64(0)},
+				{ID: 1, Name: "DebugText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 128", Max: &spec.Bound{Int: 128}}},
 			},
 			Decode: decodeArmFailSafeResponse,
 		},
 		{
 			ID: CmdSetRegulatoryConfig, Name: "SetRegulatoryConfig", Direction: spec.Request,
 			Response:    "SetRegulatoryConfigResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "NewRegulatoryConfig", Type: spec.Type{Name: "RegulatoryLocationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: RegulatoryLocationTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Relaxed: "matter.js packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:288-289 at db91886c"},
-				{ID: 1, Name: "CountryCode", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "2", Value: &spec.Bound{Int: 2}}},
-				{ID: 2, Name: "Breadcrumb", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "NewRegulatoryConfig", Type: spec.Type{Name: "RegulatoryLocationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: RegulatoryLocationTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Relaxed: "matter.js packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:288-289 at db91886c"},
+				{ID: 1, Name: "CountryCode", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "2", Value: &spec.Bound{Int: 2}}},
+				{ID: 2, Name: "Breadcrumb", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeSetRegulatoryConfigRequest,
 		},
 		{
 			ID: CmdSetRegulatoryConfigResponse, Name: "SetRegulatoryConfigResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ErrorCode", Type: spec.Type{Name: "CommissioningErrorEnum", Kind: spec.KindEnum, Bits: 8, Enum: CommissioningErrorEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Default: float64(0)},
-				{ID: 1, Name: "DebugText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "ErrorCode", Type: spec.Type{Name: "CommissioningErrorEnum", Kind: spec.KindEnum, Bits: 8, Enum: CommissioningErrorEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: float64(0)},
+				{ID: 1, Name: "DebugText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeSetRegulatoryConfigResponse,
 		},
 		{
 			ID: CmdCommissioningComplete, Name: "CommissioningComplete", Direction: spec.Request,
 			Response:    "CommissioningCompleteResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Fabric: spec.FabricScoped},
 			Decode:      decodeCommissioningCompleteRequest,
 		},
 		{
 			ID: CmdCommissioningCompleteResponse, Name: "CommissioningCompleteResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ErrorCode", Type: spec.Type{Name: "CommissioningErrorEnum", Kind: spec.KindEnum, Bits: 8, Enum: CommissioningErrorEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Default: float64(0)},
-				{ID: 1, Name: "DebugText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "ErrorCode", Type: spec.Type{Name: "CommissioningErrorEnum", Kind: spec.KindEnum, Bits: 8, Enum: CommissioningErrorEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: float64(0)},
+				{ID: 1, Name: "DebugText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeCommissioningCompleteResponse,
 		},
 		{
 			ID: CmdSetTcAcknowledgements, Name: "SetTcAcknowledgements", Direction: spec.Request,
 			Response:    "SetTcAcknowledgementsResponse",
-			Conformance: spec.Conformance{Text: "TC", Op: spec.ConfName, Name: "TC"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister},
+			Conformance: spec.Conformance{Text: "TC", Op: schema.ConfName, Name: "TC"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "TcVersion", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "TcUserResponse", Type: spec.Type{Name: "map16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "TcVersion", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "TcUserResponse", Type: spec.Type{Name: "map16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeSetTcAcknowledgementsRequest,
 		},
 		{
 			ID: CmdSetTcAcknowledgementsResponse, Name: "SetTcAcknowledgementsResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "TC", Op: spec.ConfName, Name: "TC"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "TC", Op: schema.ConfName, Name: "TC"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ErrorCode", Type: spec.Type{Name: "CommissioningErrorEnum", Kind: spec.KindEnum, Bits: 8, Enum: CommissioningErrorEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Default: float64(0)},
+				{ID: 0, Name: "ErrorCode", Type: spec.Type{Name: "CommissioningErrorEnum", Kind: spec.KindEnum, Bits: 8, Enum: CommissioningErrorEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: float64(0)},
 			},
 			Decode: decodeSetTcAcknowledgementsResponse,
 		},

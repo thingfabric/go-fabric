@@ -294,12 +294,19 @@ func (s *Server) RecordOperationCompletion(data OperationCompletionEvent) error 
 }
 
 // CommandHandler performs a command the kit's server accepted and
-// checked against the state (cluster/opstate): it moves
-// OperationalState through the device's typed Set and returns the
-// ErrorStateStruct the response reports, the zero value for
-// NoError; an error answers its status, FAILURE without one.
+// checked against the state (cluster/opstate), one method per
+// command the cluster defines: it moves OperationalState through the
+// device's typed Set and returns the ErrorStateStruct the response
+// reports, the zero value for NoError; an error answers its status,
+// FAILURE without one. A command the declaration does not accept
+// (Declare.Commands) is never called.
 type CommandHandler interface {
-	HandleOperationalCommand(ctx context.Context, cmdID datatype.CommandID) (ErrorStateStruct, error)
+	// Pause performs the Pause command.
+	Pause(ctx context.Context) (ErrorStateStruct, error)
+	// Resume performs the Resume command.
+	Resume(ctx context.Context) (ErrorStateStruct, error)
+	// GoHome performs the GoHome command.
+	GoHome(ctx context.Context) (ErrorStateStruct, error)
 }
 
 // Declare is the declaration of the RvcOperationalState cluster on a device:

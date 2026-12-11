@@ -55,8 +55,8 @@ type GeneralCommissioning struct {
 	log *slog.Logger
 
 	breadcrumb                   uint64
-	regulatoryConfig             uint8
-	locationCapability           uint8
+	regulatoryConfig             gencommdef.RegulatoryLocationTypeEnum
+	locationCapability           gencommdef.RegulatoryLocationTypeEnum
 	supportsConcurrentConnection bool
 
 	// FailSafe state.
@@ -166,25 +166,6 @@ type GeneralCommissioning struct {
 	sessions contract.CommissioningSessions
 }
 
-// RegulatoryLocationTypeEnum values per Matter §11.10.5.2.
-const (
-	RegulatoryIndoor        uint8 = 0
-	RegulatoryOutdoor       uint8 = 1
-	RegulatoryIndoorOutdoor uint8 = 2
-)
-
-// CommissioningErrorEnum values per Matter §11.10.5.1.
-const (
-	CommissioningErrorOK                            uint8 = 0
-	CommissioningErrorValueOutsideRange             uint8 = 1
-	CommissioningErrorInvalidAuthentication         uint8 = 2
-	CommissioningErrorNoFailSafe                    uint8 = 3
-	CommissioningErrorBusyWithOtherAdmin            uint8 = 4
-	CommissioningErrorRequiredTCNotAccepted         uint8 = 5
-	CommissioningErrorTCAcknowledgementsNotReceived uint8 = 6
-	CommissioningErrorTCMinVersionNotMet            uint8 = 7
-)
-
 // Cluster ID, revision, attribute and command ids: the generated
 // definition's (cluster/spec/generalcommissioning, ADR 0013, from matter.js
 // general-commissioning.element.ts). The lists, the read, write and invoke
@@ -228,7 +209,7 @@ var errGencommInvalidValue error = spec.Errorf(im.StatusInvalidDataType, "core: 
 type GeneralCommissioningConfig struct {
 	// LocationCapability is the fixed regulatory capability (Indoor /
 	// Outdoor / IndoorOutdoor) the bridge supports.
-	LocationCapability uint8
+	LocationCapability gencommdef.RegulatoryLocationTypeEnum
 	// SupportsConcurrentConnection reports whether the device can be
 	// commissioned over one channel while keeping another active.
 	// go-fabric answers "true" — the bridge runs over Ethernet.
@@ -289,7 +270,7 @@ func NewGeneralCommissioning(cfg GeneralCommissioningConfig) (*GeneralCommission
 	if cfg.FailSafeContext == nil {
 		return nil, errNoFailSafeContext
 	}
-	if cfg.LocationCapability > RegulatoryIndoorOutdoor {
+	if cfg.LocationCapability > gencommdef.RegulatoryLocationTypeIndoorOutdoor {
 		return nil, fmt.Errorf("core: GeneralCommissioning LocationCapability=%d", cfg.LocationCapability)
 	}
 	// Mirrors matter.js packages/node/src/behaviors/general-commissioning/
@@ -553,19 +534,19 @@ func (g *GeneralCommissioning) OnAttributeChange(cb func(change contract.Change)
 
 // ArmFailSafeResponse mirrors Matter §11.10.6.3.
 type ArmFailSafeResponse struct {
-	ErrorCode uint8
+	ErrorCode gencommdef.CommissioningErrorEnum
 	DebugText string
 }
 
 // SetRegulatoryConfigResponse mirrors Matter §11.10.6.5.
 type SetRegulatoryConfigResponse struct {
-	ErrorCode uint8
+	ErrorCode gencommdef.CommissioningErrorEnum
 	DebugText string
 }
 
 // CommissioningCompleteResponse mirrors Matter §11.10.6.7.
 type CommissioningCompleteResponse struct {
-	ErrorCode uint8
+	ErrorCode gencommdef.CommissioningErrorEnum
 	DebugText string
 }
 
@@ -768,7 +749,7 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 		if hook != nil {
 			hook(ctx, expiredFabric)
 		}
-		return ArmFailSafeResponse{ErrorCode: CommissioningErrorOK}, nil
+		return ArmFailSafeResponse{ErrorCode: gencommdef.CommissioningErrorOk}, nil
 	}
 	// ExpiryLengthSeconds is not bounded by FailSafeExpiryLengthSeconds: matter.js
 	// arms or extends with the value as sent
@@ -795,7 +776,7 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 		// db91886c; e.g. "FailSafe already expired.",
 		// packages/protocol/src/common/FailsafeTimer.ts:50).
 		return ArmFailSafeResponse{
-			ErrorCode: CommissioningErrorBusyWithOtherAdmin,
+			ErrorCode: gencommdef.CommissioningErrorBusyWithOtherAdmin,
 			DebugText: fmt.Sprintf("cumulative fail-safe cap of %d s exceeded", g.cumulativeFailSafeMaxSec),
 		}, nil
 	}
@@ -838,7 +819,7 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 	// commissioning (:113).
 	g.mu.Unlock()
 	unlocked = true
-	return ArmFailSafeResponse{ErrorCode: CommissioningErrorOK}, nil
+	return ArmFailSafeResponse{ErrorCode: gencommdef.CommissioningErrorOk}, nil
 }
 
 // judgeAndStartLocked judges the arm (judgeArmLocked) and, for an arm
@@ -882,7 +863,7 @@ func (g *GeneralCommissioning) judgeArmLocked(subject contract.Subject, sessFabr
 	// protect).
 	if !g.failSafeArmed && !subject.IsPASE() && g.sessions != nil && g.sessions.CommissioningWindowOpen() {
 		return ArmFailSafeResponse{
-			ErrorCode: CommissioningErrorBusyWithOtherAdmin,
+			ErrorCode: gencommdef.CommissioningErrorBusyWithOtherAdmin,
 			DebugText: "cannot arm fail-safe over CASE while a commissioning window is open",
 		}, true
 	}
@@ -897,7 +878,7 @@ func (g *GeneralCommissioning) judgeArmLocked(subject contract.Subject, sessFabr
 	// throws, which GeneralCommissioningServer maps to BusyWithOtherAdmin.
 	if g.failSafeArmed && g.failSafeFabricIndex != sessFabric {
 		return ArmFailSafeResponse{
-			ErrorCode: CommissioningErrorBusyWithOtherAdmin,
+			ErrorCode: gencommdef.CommissioningErrorBusyWithOtherAdmin,
 			DebugText: fmt.Sprintf("fail-safe owned by fabric %d; requesting fabric %d rejected", g.failSafeFabricIndex, sessFabric),
 		}, true
 	}
@@ -1059,23 +1040,22 @@ func (g *GeneralCommissioning) handleSetRegulatoryConfig(fields any) (any, error
 	if !ok {
 		return nil, fmt.Errorf("%w: SetRegulatoryConfigRequest expected, got %T", errGencommInvalidArg, fields)
 	}
-	// The server reads the location as the uint8 its attributes hold. The
-	// definition held CountryCode to its length before the server runs; the
+	// The definition held CountryCode to its length before the server runs; the
 	// server checks it again and does not store it.
 	req := struct {
-		NewRegulatoryConfig uint8
+		NewRegulatoryConfig gencommdef.RegulatoryLocationTypeEnum
 		CountryCode         string
 		Breadcrumb          uint64
-	}{uint8(in.NewRegulatoryConfig), in.CountryCode, in.Breadcrumb}
-	if req.NewRegulatoryConfig > RegulatoryIndoorOutdoor {
+	}{in.NewRegulatoryConfig, in.CountryCode, in.Breadcrumb}
+	if req.NewRegulatoryConfig > gencommdef.RegulatoryLocationTypeIndoorOutdoor {
 		return SetRegulatoryConfigResponse{
-			ErrorCode: CommissioningErrorValueOutsideRange,
+			ErrorCode: gencommdef.CommissioningErrorValueOutsideRange,
 			DebugText: fmt.Sprintf("NewRegulatoryConfig=%d", req.NewRegulatoryConfig),
 		}, nil
 	}
 	if req.CountryCode != "" && len(req.CountryCode) != 2 {
 		return SetRegulatoryConfigResponse{
-			ErrorCode: CommissioningErrorValueOutsideRange,
+			ErrorCode: gencommdef.CommissioningErrorValueOutsideRange,
 			DebugText: fmt.Sprintf("CountryCode length=%d (want 0 or 2)", len(req.CountryCode)),
 		}, nil
 	}
@@ -1087,9 +1067,9 @@ func (g *GeneralCommissioning) handleSetRegulatoryConfig(fields any) (any, error
 	g.mu.RLock()
 	capability := g.locationCapability
 	g.mu.RUnlock()
-	if capability != RegulatoryIndoorOutdoor && req.NewRegulatoryConfig != capability {
+	if capability != gencommdef.RegulatoryLocationTypeIndoorOutdoor && req.NewRegulatoryConfig != capability {
 		return SetRegulatoryConfigResponse{
-			ErrorCode: CommissioningErrorValueOutsideRange,
+			ErrorCode: gencommdef.CommissioningErrorValueOutsideRange,
 			DebugText: fmt.Sprintf("NewRegulatoryConfig=%d not allowed by LocationCapability=%d", req.NewRegulatoryConfig, capability),
 		}, nil
 	}
@@ -1101,7 +1081,7 @@ func (g *GeneralCommissioning) handleSetRegulatoryConfig(fields any) (any, error
 	// GeneralCommissioningServer.ts state.regulatoryConfig mutation.
 	g.dataVersion.Bump()
 	g.mu.Unlock()
-	return SetRegulatoryConfigResponse{ErrorCode: CommissioningErrorOK}, nil
+	return SetRegulatoryConfigResponse{ErrorCode: gencommdef.CommissioningErrorOk}, nil
 }
 
 // handleCommissioningComplete answers CommissioningComplete; completed,
@@ -1185,7 +1165,7 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 	if sessFabric == 0 || subject.AuthMode != datatype.AuthModeCASE {
 		g.mu.Unlock()
 		return CommissioningCompleteResponse{
-			ErrorCode: CommissioningErrorInvalidAuthentication,
+			ErrorCode: gencommdef.CommissioningErrorInvalidAuthentication,
 			DebugText: "Command must be executed over CASE session.",
 		}, nil, nil
 	}
@@ -1194,7 +1174,7 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 	if !g.failSafeArmed || !g.failSafeExpiresAt.After(g.clock.Now()) {
 		g.mu.Unlock()
 		return CommissioningCompleteResponse{
-			ErrorCode: CommissioningErrorNoFailSafe,
+			ErrorCode: gencommdef.CommissioningErrorNoFailSafe,
 			DebugText: "fail-safe not armed",
 		}, nil, nil
 	}
@@ -1218,14 +1198,14 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 	if sessFabric != g.failSafeFabricIndex {
 		g.mu.Unlock()
 		return CommissioningCompleteResponse{
-			ErrorCode: CommissioningErrorInvalidAuthentication,
+			ErrorCode: gencommdef.CommissioningErrorInvalidAuthentication,
 			DebugText: fmt.Sprintf("session fabric %d != failsafe fabric %d", sessFabric, g.failSafeFabricIndex),
 		}, nil, nil
 	}
 	// The terms-and-conditions gate, then the commit of a tentative
 	// acceptance (chip GeneralCommissioningCluster.cpp:476-525 at 6170af84;
 	// general_commissioning_tc.go).
-	if code := g.termsGateLocked(); code != CommissioningErrorOK {
+	if code := g.termsGateLocked(); code != gencommdef.CommissioningErrorOk {
 		g.mu.Unlock()
 		return CommissioningCompleteResponse{ErrorCode: code, DebugText: "terms and conditions not accepted"}, nil, nil
 	}
@@ -1273,7 +1253,7 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 	// (commissioning window mutex, mDNS unpublish, …) — and after the
 	// commit's hold is released.
 	g.mu.Unlock()
-	return CommissioningCompleteResponse{ErrorCode: CommissioningErrorOK}, func() {
+	return CommissioningCompleteResponse{ErrorCode: gencommdef.CommissioningErrorOk}, func() {
 		// The window's end and the PASE sessions' clearing are deferred,
 		// in that order, so they run after the commissioning-complete
 		// callbacks whatever those do — the fail-safe is already disarmed

@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -87,7 +88,7 @@ func TestCheckDefinition(t *testing.T) {
 		{"attribute type", func(c *spec.Cluster) { c.Attributes[1].Type.Name = "uint16" }, "type"},
 		{"attribute quality", func(c *spec.Cluster) { c.Attributes[1].Quality.Fixed = true }, "quality fixed"},
 		{"attribute conformance", func(c *spec.Cluster) { c.Attributes[1].Conformance.Text = "O" }, "conformance"},
-		{"attribute access", func(c *spec.Cluster) { c.Attributes[1].Access.Write = spec.PrivilegeManage }, "access"},
+		{"attribute access", func(c *spec.Cluster) { c.Attributes[1].Access.Write = datatype.PrivilegeManage }, "access"},
 		{"extra attribute", func(c *spec.Cluster) { c.Attributes = append(c.Attributes, spec.Attribute{ID: 99}) }, "attributes, snapshot"},
 		{"command missing", func(c *spec.Cluster) { c.Commands = c.Commands[1:] }, "command 0x00"},
 		{"command response", func(c *spec.Cluster) { c.Commands[0].Response = "x" }, "response"},
@@ -189,17 +190,17 @@ func (f *fake) MatterDescribe() contract.ClusterDescription {
 
 var serverDef = &spec.Cluster{
 	ID: 0xFFF1_FC03, Name: "Server", Revision: 2,
-	Features: []spec.Feature{{Name: "F", Title: "Feat", Bit: 0, Conformance: spec.Conformance{Op: spec.ConfOptional}}},
+	Features: []spec.Feature{{Name: "F", Title: "Feat", Bit: 0, Conformance: spec.Conformance{Op: schema.ConfOptional}}},
 	Attributes: []spec.Attribute{
-		{ID: 0, Name: "RO", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: spec.ConfMandatory}, Access: spec.Access{RW: "R"}},
-		{ID: 1, Name: "RW", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: spec.ConfMandatory}, Access: spec.Access{RW: "RW", Write: spec.PrivilegeManage}},
-		{ID: 2, Name: "Never", Conformance: spec.Conformance{Op: spec.ConfDisallowed}},
+		{ID: 0, Name: "RO", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfMandatory}, Access: spec.Access{RW: spec.RWRead}},
+		{ID: 1, Name: "RW", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfMandatory}, Access: spec.Access{RW: spec.RWReadWrite, Write: datatype.PrivilegeManage}},
+		{ID: 2, Name: "Never", Conformance: spec.Conformance{Op: schema.ConfDisallowed}},
 	},
 	Commands: []spec.Command{
-		{ID: 0, Name: "Do", Direction: spec.Request, Response: "DoResponse", Conformance: spec.Conformance{Op: spec.ConfMandatory}},
-		{ID: 1, Name: "DoResponse", Direction: spec.Response, Conformance: spec.Conformance{Op: spec.ConfMandatory}},
+		{ID: 0, Name: "Do", Direction: spec.Request, Response: "DoResponse", Conformance: spec.Conformance{Op: schema.ConfMandatory}},
+		{ID: 1, Name: "DoResponse", Direction: spec.Response, Conformance: spec.Conformance{Op: schema.ConfMandatory}},
 	},
-	Events: []spec.Event{{ID: 0, Name: "Happened", Conformance: spec.Conformance{Op: spec.ConfMandatory}}},
+	Events: []spec.Event{{ID: 0, Name: "Happened", Conformance: spec.Conformance{Op: schema.ConfMandatory}}},
 }
 
 func TestCheckServer(t *testing.T) {

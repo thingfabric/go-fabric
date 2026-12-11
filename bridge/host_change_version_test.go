@@ -139,9 +139,11 @@ type movingLock struct {
 	unlocked atomic.Bool
 }
 
-func (*movingLock) IsJammed() bool                                       { return false }
-func (l *movingLock) IsLocked() (locked, observed bool)                  { return !l.unlocked.Load(), true }
-func (*movingLock) LockInvoke(context.Context, datatype.CommandID) error { return nil }
+func (*movingLock) IsJammed() bool                      { return false }
+func (l *movingLock) IsLocked() (locked, observed bool) { return !l.unlocked.Load(), true }
+func (*movingLock) LockDoor(context.Context) error      { return nil }
+func (*movingLock) UnlockDoor(context.Context) error    { return nil }
+func (*movingLock) UnboltDoor(context.Context) error    { return nil }
 
 func (l *movingLock) set(locked bool) func() {
 	return func() {

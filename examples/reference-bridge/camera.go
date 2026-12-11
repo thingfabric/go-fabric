@@ -834,7 +834,7 @@ func (camProviderPort) ProvideIceCandidates(context.Context, uint16, []wpdef.ICE
 // (webrtc-provider-manager.cpp:618-629, :1032). The server calls it for
 // the EndSession command, a session CurrentSessions refused, a removed
 // fabric and a gone peer.
-func (p camProviderPort) EndSession(_ context.Context, id uint16, _ uint8) error {
+func (p camProviderPort) EndSession(_ context.Context, id uint16, _ wpdef.WebRTCEndReasonEnum) error {
 	p.c.sessionEnded(id)
 	return nil
 }

@@ -16,6 +16,7 @@ package binding
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -100,11 +101,11 @@ func (v TargetStruct) Clone() TargetStruct {
 
 // TargetStructDef describes TargetStruct.
 var TargetStructDef = &spec.Struct{Name: "TargetStruct", Fields: []spec.Field{
-	{ID: 1, Name: "Node", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "Endpoint", Op: spec.ConfName, Name: "Endpoint"}},
-	{ID: 2, Name: "Group", Type: spec.Type{Name: "group-id", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "!Endpoint", Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "Endpoint"}}}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-	{ID: 3, Name: "Endpoint", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "!Group", Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "Group"}}}},
-	{ID: 4, Name: "Cluster", Type: spec.Type{Name: "cluster-id", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
+	{ID: 1, Name: "Node", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "Endpoint", Op: schema.ConfName, Name: "Endpoint"}},
+	{ID: 2, Name: "Group", Type: spec.Type{Name: "group-id", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "!Endpoint", Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "Endpoint"}}}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 3, Name: "Endpoint", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "!Group", Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "Group"}}}},
+	{ID: 4, Name: "Cluster", Type: spec.Type{Name: "cluster-id", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
 
 func decodeAttrBinding(n spec.Node) (any, error) {
@@ -119,8 +120,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrBinding, Name: "Binding",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TargetStruct", Kind: spec.KindStruct, Struct: TargetStructDef}}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeManage, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage, Fabric: spec.FabricScoped},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Default:     spec.EmptyListDefault{},

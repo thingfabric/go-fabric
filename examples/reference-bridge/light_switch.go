@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -165,7 +164,7 @@ func (s *demoLightSwitch) resolveTargets(ctx context.Context, ep datatype.Endpoi
 			if e.Cluster != nil && *e.Cluster != onoff.ClusterID {
 				continue
 			}
-			key := defEntryKey(e)
+			key := entryKey(e)
 			if r, ok := resolved[key]; ok {
 				targets = append(targets, r)
 			} else {
@@ -187,45 +186,10 @@ func (s *demoLightSwitch) resolveTargets(ctx context.Context, ep datatype.Endpoi
 }
 
 // entryKey identifies a binding entry by every field that makes it a
-// distinct target (entryKey, LightSwitchTestInstance.ts:65-68).
-func entryKey(e mattercore.TargetStruct) string {
-	return keyOf(e.FabricIndex, e.Node != 0, e.Node, e.Group != 0, e.Group, e.Endpoint != 0 || e.EndpointPresent, e.Endpoint,
-		e.Cluster != 0 || e.ClusterPresent, e.Cluster)
-}
-
-func defEntryKey(e bindingdef.TargetStruct) string {
-	var nodeID datatype.NodeID
-	var (
-		group datatype.GroupID
-		ep    datatype.EndpointNumber
-	)
-	var cluster datatype.ClusterID
-	if e.Node != nil {
-		nodeID = *e.Node
-	}
-	if e.Group != nil {
-		group = *e.Group
-	}
-	if e.Endpoint != nil {
-		ep = *e.Endpoint
-	}
-	if e.Cluster != nil {
-		cluster = *e.Cluster
-	}
-	return keyOf(e.FabricIndex, e.Node != nil, nodeID, e.Group != nil, group, e.Endpoint != nil, ep, e.Cluster != nil, cluster)
-}
-
-func keyOf(fabric datatype.FabricIndex, hasNode bool, nodeID datatype.NodeID, hasGroup bool, group datatype.GroupID, hasEP bool, ep datatype.EndpointNumber, hasCluster bool, cluster datatype.ClusterID) string {
-	field := func(has bool, v uint64) string {
-		if !has {
-			return ""
-		}
-		return strconv.FormatUint(v, 10)
-	}
-	return strings.Join([]string{
-		strconv.Itoa(int(fabric)), field(hasNode, uint64(nodeID)), field(hasGroup, uint64(group)), field(hasEP, uint64(ep)), field(hasCluster, uint64(cluster)),
-	}, "/")
-}
+// distinct target (entryKey, LightSwitchTestInstance.ts:65-68): fabric,
+// node, group, endpoint and cluster, an absent field empty
+// ([mattercore.BindingKey]).
+func entryKey(e bindingdef.TargetStruct) string { return mattercore.BindingKey(e) }
 
 // attachLightSwitch observes the node's binding manager for the switch,
 // as the cert light switch observes its BindingServer's established and

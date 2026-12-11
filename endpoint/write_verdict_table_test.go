@@ -93,17 +93,17 @@ func verdictCases() []verdictCase {
 			t.Helper()
 			s, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: &memACL{}})
 			return must(t, s, err)
-		}, acldef.AttrAcl, []mattercore.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: []uint64{0x112233}}}},
+		}, acldef.AttrAcl, []acldef.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{0x112233}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct]()}}},
 		{"core.AccessControl", true, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
 			s, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: &memACL{}})
 			return must(t, s, err)
-		}, acldef.AttrExtension, []mattercore.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}}}},
+		}, acldef.AttrExtension, []acldef.AccessControlExtensionStruct{{Data: []byte{0x17, 0x18}}}},
 		{"core.GroupKeyManagement", true, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
 			s, err := mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{Store: &memGroupKeys{}})
 			return must(t, s, err)
-		}, gkmdef.AttrGroupKeyMap, []mattercore.GroupKeyMapStruct{{GroupID: 0x0100, GroupKeySetID: 1}}},
+		}, gkmdef.AttrGroupKeyMap, []gkmdef.GroupKeyMapStruct{{GroupId: 0x0100, GroupKeySetId: 1}}},
 		{"core.OTASoftwareUpdateRequestor", true, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
 			s, err := mattercore.NewOTASoftwareUpdateRequestor(mattercore.OTARequestorConfig{

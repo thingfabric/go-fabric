@@ -259,8 +259,12 @@ func TestDependencyAndFabricRemoval(t *testing.T) {
 	if got := certs.MatterHeldFabrics(); len(got) != 1 || got[0] != datatype.FabricIndex(testFabric) {
 		t.Fatalf("certificates held %v, want [%d]", got, testFabric)
 	}
-	m.MatterFabricRemoved(datatype.FabricIndex(testFabric))     // TLSClientManagementCluster.cpp:272-275
-	certs.MatterFabricRemoved(datatype.FabricIndex(testFabric)) // TLSCertificateManagementCluster.cpp:571-575
+	if err := m.MatterDropFabric(context.Background(), datatype.FabricIndex(testFabric)); err != nil { // TLSClientManagementCluster.cpp:272-275
+		t.Fatalf("MatterDropFabric: %v", err)
+	}
+	if err := certs.MatterDropFabric(context.Background(), datatype.FabricIndex(testFabric)); err != nil { // TLSCertificateManagementCluster.cpp:571-575
+		t.Fatalf("MatterDropFabric: %v", err)
+	}
 	if len(m.MatterHeldFabrics()) != 0 || len(certs.MatterHeldFabrics()) != 0 {
 		t.Fatal("a server still holds the removed fabric")
 	}

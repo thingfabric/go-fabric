@@ -42,16 +42,43 @@ var errNoPort = errors.New("device: the declaration carries no host port for the
 
 func init() {
 	for id, f := range map[datatype.ClusterID]serverFactory{
-		lwmdef.ClusterID:   modeServer(modebase.NewLaundryWasherMode, func(p any) modePort { d, _ := p.(lwmdef.Declare); return d.ModeChanger }),
-		dwmdef.ClusterID:   modeServer(modebase.NewDishwasherMode, func(p any) modePort { d, _ := p.(dwmdef.Declare); return d.ModeChanger }),
-		rvcrdef.ClusterID:  modeServer(modebase.NewRvcRunMode, func(p any) modePort { d, _ := p.(rvcrdef.Declare); return d.ModeChanger }),
-		rvccdef.ClusterID:  modeServer(modebase.NewRvcCleanMode, func(p any) modePort { d, _ := p.(rvccdef.Declare); return d.ModeChanger }),
-		ovenmdef.ClusterID: modeServer(modebase.NewOvenMode, func(p any) modePort { d, _ := p.(ovenmdef.Declare); return d.ModeChanger }),
+		lwmdef.ClusterID: modeServer(modebase.NewLaundryWasherMode, func(p any) modebase.ModeChanger {
+			d, _ := p.(lwmdef.Declare)
+			return modeChangerOf[lwmdef.ModeChangeStatus](d.ModeChanger)
+		}),
+		dwmdef.ClusterID: modeServer(modebase.NewDishwasherMode, func(p any) modebase.ModeChanger {
+			d, _ := p.(dwmdef.Declare)
+			return modeChangerOf[dwmdef.ModeChangeStatus](d.ModeChanger)
+		}),
+		rvcrdef.ClusterID: modeServer(modebase.NewRvcRunMode, func(p any) modebase.ModeChanger {
+			d, _ := p.(rvcrdef.Declare)
+			return modeChangerOf[rvcrdef.ModeChangeStatus](d.ModeChanger)
+		}),
+		rvccdef.ClusterID: modeServer(modebase.NewRvcCleanMode, func(p any) modebase.ModeChanger {
+			d, _ := p.(rvccdef.Declare)
+			return modeChangerOf[rvccdef.ModeChangeStatus](d.ModeChanger)
+		}),
+		ovenmdef.ClusterID: modeServer(modebase.NewOvenMode, func(p any) modebase.ModeChanger {
+			d, _ := p.(ovenmdef.Declare)
+			return modeChangerOf[ovenmdef.ModeChangeStatus](d.ModeChanger)
+		}),
 		rtccdef.ClusterID: modeServer(modebase.NewRefrigeratorAndTemperatureControlledCabinetMode,
-			func(p any) modePort { d, _ := p.(rtccdef.Declare); return d.ModeChanger }),
-		evsemdef.ClusterID: modeServer(modebase.NewEnergyEvseMode, func(p any) modePort { d, _ := p.(evsemdef.Declare); return d.ModeChanger }),
-		whmdef.ClusterID:   modeServer(modebase.NewWaterHeaterMode, func(p any) modePort { d, _ := p.(whmdef.Declare); return d.ModeChanger }),
-		demmdef.ClusterID:  modeServer(modebase.NewDeviceEnergyManagementMode, func(p any) modePort { d, _ := p.(demmdef.Declare); return d.ModeChanger }),
+			func(p any) modebase.ModeChanger {
+				d, _ := p.(rtccdef.Declare)
+				return modeChangerOf[rtccdef.ModeChangeStatus](d.ModeChanger)
+			}),
+		evsemdef.ClusterID: modeServer(modebase.NewEnergyEvseMode, func(p any) modebase.ModeChanger {
+			d, _ := p.(evsemdef.Declare)
+			return modeChangerOf[evsemdef.ModeChangeStatus](d.ModeChanger)
+		}),
+		whmdef.ClusterID: modeServer(modebase.NewWaterHeaterMode, func(p any) modebase.ModeChanger {
+			d, _ := p.(whmdef.Declare)
+			return modeChangerOf[whmdef.ModeChangeStatus](d.ModeChanger)
+		}),
+		demmdef.ClusterID: modeServer(modebase.NewDeviceEnergyManagementMode, func(p any) modebase.ModeChanger {
+			d, _ := p.(demmdef.Declare)
+			return modeChangerOf[demmdef.ModeChangeStatus](d.ModeChanger)
+		}),
 	} {
 		selfHeldDefaults[id] = f
 	}
@@ -146,19 +173,28 @@ func nativeSource(b defaultBuild, ramp lvldef.NativeRamp) *levelcontrol.NativeSo
 	return levelcontrol.NewNativeSource(ramp, onOff, cfg)
 }
 
-// modePort is a ModeBase derivation's declared ModeChanger.
-type modePort interface {
-	ChangeToMode(ctx context.Context, newMode uint8) (status uint8, text string, err error)
+// modePort is a ModeBase derivation's declared ModeChanger, answering
+// with the derivation's own generated ModeChangeStatus S (#47).
+type modePort[S ~uint8] interface {
+	ChangeToMode(ctx context.Context, newMode uint8) (status S, text string, err error)
 }
 
 // modeChanger is a modePort as the [modebase.ModeChanger] the server
 // calls.
-type modeChanger struct{ p modePort }
+type modeChanger[S ~uint8] struct{ p modePort[S] }
 
 // ChangeToMode implements [modebase.ModeChanger].
-func (c modeChanger) ChangeToMode(ctx context.Context, newMode uint8) (modebase.Status, string, error) {
+func (c modeChanger[S]) ChangeToMode(ctx context.Context, newMode uint8) (modebase.Status, string, error) {
 	status, text, err := c.p.ChangeToMode(ctx, newMode)
 	return modebase.Status(status), text, err
+}
+
+// modeChangerOf is p as a [modebase.ModeChanger], nil without one.
+func modeChangerOf[S ~uint8](p modePort[S]) modebase.ModeChanger {
+	if p == nil {
+		return nil
+	}
+	return modeChanger[S]{p}
 }
 
 // modeServer is the factory of a ModeBase derivation's server on the
@@ -166,13 +202,13 @@ func (c modeChanger) ChangeToMode(ctx context.Context, newMode uint8) (modebase.
 // declaration's Initial — matter.js's ModeBase servers
 // (packages/node/src/behaviors/<derivation>-mode/*ModeServer.ts), whose modes
 // the device type's application states.
-func modeServer(newServer func(modebase.Config) (*modebase.Server, error), port func(any) modePort) serverFactory {
+func modeServer(newServer func(modebase.Config) (*modebase.Server, error), port func(any) modebase.ModeChanger) serverFactory {
 	return func(b defaultBuild) (contract.ClusterServer, error) {
 		p := port(b.ports)
 		if p == nil {
 			return nil, notServed(fmt.Errorf("%s: %w", b.def.Name, errNoPort))
 		}
-		cfg := modebase.Config{Changer: modeChanger{p}, Features: modebase.Feature(b.opts.Features)}
+		cfg := modebase.Config{Changer: p, Features: modebase.Feature(b.opts.Features)}
 		if v, ok := b.initial[modeAttrSupportedModes]; ok {
 			delete(b.initial, modeAttrSupportedModes)
 			cfg.SupportedModes = modeOptionsOf(v)

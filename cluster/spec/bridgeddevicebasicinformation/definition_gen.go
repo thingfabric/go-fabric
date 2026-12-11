@@ -15,7 +15,9 @@ package bridgeddevicebasicinformation
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -76,189 +78,11 @@ const (
 	FeatureBridgedIcdSupport Feature = 1 << 20 // BIS, [Rev >= v4]
 )
 
-// CapabilityMinimaStruct is the CapabilityMinimaStruct struct.
-type CapabilityMinimaStruct struct {
-	CaseSessionsPerFabric            uint16  // 0: uint16, M, 3 to 10000
-	SubscriptionsPerFabric           uint16  // 1: uint16, M, 3 to 10000
-	SimultaneousInvocationsSupported *uint16 // 2: uint16, Rev >= v6, 1 to 10000
-	SimultaneousWritesSupported      *uint16 // 3: uint16, Rev >= v6, 1 to 10000
-	ReadPathsSupported               *uint16 // 4: uint16, Rev >= v6, 9 to 10000
-	SubscribePathsSupported          *uint16 // 5: uint16, Rev >= v6, 3 to 10000
-}
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
 
-// EncodeTLV implements spec.Encodable.
-func (v CapabilityMinimaStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.CaseSessionsPerFabric)
-	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.SubscriptionsPerFabric)
-	spec.PutOptional(enc, tlv.ContextTag(2), v.SimultaneousInvocationsSupported, spec.PutUint[uint16])
-	spec.PutOptional(enc, tlv.ContextTag(3), v.SimultaneousWritesSupported, spec.PutUint[uint16])
-	spec.PutOptional(enc, tlv.ContextTag(4), v.ReadPathsSupported, spec.PutUint[uint16])
-	spec.PutOptional(enc, tlv.ContextTag(5), v.SubscribePathsSupported, spec.PutUint[uint16])
-	_ = enc.EndContainer()
-}
-
-// DecodeTLV decodes the structure n into v.
-func (v *CapabilityMinimaStruct) DecodeTLV(n spec.Node) error {
-	return spec.DecodeFields(n, "CapabilityMinimaStruct",
-		spec.Bind(0, "CaseSessionsPerFabric", true, &v.CaseSessionsPerFabric, spec.DecodeUintIn[uint16](16, 3, 10000)),
-		spec.Bind(1, "SubscriptionsPerFabric", true, &v.SubscriptionsPerFabric, spec.DecodeUintIn[uint16](16, 3, 10000)),
-		spec.Bind(2, "SimultaneousInvocationsSupported", false, &v.SimultaneousInvocationsSupported, spec.DecodeOptional(spec.DecodeUintIn[uint16](16, 1, 10000))),
-		spec.Bind(3, "SimultaneousWritesSupported", false, &v.SimultaneousWritesSupported, spec.DecodeOptional(spec.DecodeUintIn[uint16](16, 1, 10000))),
-		spec.Bind(4, "ReadPathsSupported", false, &v.ReadPathsSupported, spec.DecodeOptional(spec.DecodeUintIn[uint16](16, 9, 10000))),
-		spec.Bind(5, "SubscribePathsSupported", false, &v.SubscribePathsSupported, spec.DecodeOptional(spec.DecodeUintIn[uint16](16, 3, 10000))),
-	)
-}
-
-// Clone returns a deep copy of v: every list, octet string, optional
-// field and nested struct of the copy is its own, so a change to the
-// copy does not reach v. A field of type any is copied as it is.
-func (v CapabilityMinimaStruct) Clone() CapabilityMinimaStruct {
-	c := v
-	c.SimultaneousInvocationsSupported = func(p *uint16) *uint16 {
-		if p == nil {
-			return nil
-		}
-		x := *p
-		return &x
-	}(v.SimultaneousInvocationsSupported)
-	c.SimultaneousWritesSupported = func(p *uint16) *uint16 {
-		if p == nil {
-			return nil
-		}
-		x := *p
-		return &x
-	}(v.SimultaneousWritesSupported)
-	c.ReadPathsSupported = func(p *uint16) *uint16 {
-		if p == nil {
-			return nil
-		}
-		x := *p
-		return &x
-	}(v.ReadPathsSupported)
-	c.SubscribePathsSupported = func(p *uint16) *uint16 {
-		if p == nil {
-			return nil
-		}
-		x := *p
-		return &x
-	}(v.SubscribePathsSupported)
-	return c
-}
-
-// CapabilityMinimaStructDef describes CapabilityMinimaStruct.
-var CapabilityMinimaStructDef = &spec.Struct{Name: "CapabilityMinimaStruct", Fields: []spec.Field{
-	{ID: 0, Name: "CaseSessionsPerFabric", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "3 to 10000", Min: &spec.Bound{Int: 3}, Max: &spec.Bound{Int: 10000}}, Default: float64(3)},
-	{ID: 1, Name: "SubscriptionsPerFabric", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "3 to 10000", Min: &spec.Bound{Int: 3}, Max: &spec.Bound{Int: 10000}}, Default: float64(3)},
-	{ID: 2, Name: "SimultaneousInvocationsSupported", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "Rev >= v6", Op: spec.ConfRevision, Rev: 6}, Constraint: spec.Constraint{Text: "1 to 10000", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 10000}}},
-	{ID: 3, Name: "SimultaneousWritesSupported", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "Rev >= v6", Op: spec.ConfRevision, Rev: 6}, Constraint: spec.Constraint{Text: "1 to 10000", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 10000}}},
-	{ID: 4, Name: "ReadPathsSupported", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "Rev >= v6", Op: spec.ConfRevision, Rev: 6}, Constraint: spec.Constraint{Text: "9 to 10000", Min: &spec.Bound{Int: 9}, Max: &spec.Bound{Int: 10000}}},
-	{ID: 5, Name: "SubscribePathsSupported", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "Rev >= v6", Op: spec.ConfRevision, Rev: 6}, Constraint: spec.Constraint{Text: "3 to 10000", Min: &spec.Bound{Int: 3}, Max: &spec.Bound{Int: 10000}}},
-}}
-
-// ColorEnum is the ColorEnum enum8.
-type ColorEnum uint8
-
-// ColorEnum values.
-const (
-	ColorBlack   ColorEnum = 0  // M
-	ColorNavy    ColorEnum = 1  // M
-	ColorGreen   ColorEnum = 2  // M
-	ColorTeal    ColorEnum = 3  // M
-	ColorMaroon  ColorEnum = 4  // M
-	ColorPurple  ColorEnum = 5  // M
-	ColorOlive   ColorEnum = 6  // M
-	ColorGray    ColorEnum = 7  // M
-	ColorBlue    ColorEnum = 8  // M
-	ColorLime    ColorEnum = 9  // M
-	ColorAqua    ColorEnum = 10 // M
-	ColorRed     ColorEnum = 11 // M
-	ColorFuchsia ColorEnum = 12 // M
-	ColorYellow  ColorEnum = 13 // M
-	ColorWhite   ColorEnum = 14 // M
-	ColorNickel  ColorEnum = 15 // M
-	ColorChrome  ColorEnum = 16 // M
-	ColorBrass   ColorEnum = 17 // M
-	ColorCopper  ColorEnum = 18 // M
-	ColorSilver  ColorEnum = 19 // M
-	ColorGold    ColorEnum = 20 // M
-)
-
-// ColorEnumDef describes ColorEnum.
-var ColorEnumDef = &spec.Enum{Name: "ColorEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Black", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Navy", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Green", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "Teal", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "Maroon", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 5, Name: "Purple", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 6, Name: "Olive", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 7, Name: "Gray", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 8, Name: "Blue", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 9, Name: "Lime", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 10, Name: "Aqua", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 11, Name: "Red", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 12, Name: "Fuchsia", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 13, Name: "Yellow", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 14, Name: "White", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 15, Name: "Nickel", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 16, Name: "Chrome", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 17, Name: "Brass", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 18, Name: "Copper", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 19, Name: "Silver", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 20, Name: "Gold", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-}}
-
-// ProductAppearanceStruct is the ProductAppearanceStruct struct.
-type ProductAppearanceStruct struct {
-	Finish       ProductFinishEnum        // 0: ProductFinishEnum, M
-	PrimaryColor spec.Nullable[ColorEnum] // 1: ColorEnum, M, X
-}
-
-// EncodeTLV implements spec.Encodable.
-func (v ProductAppearanceStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	enc.StartStruct(tag)
-	spec.PutUint[ProductFinishEnum](enc, tlv.ContextTag(0), v.Finish)
-	spec.PutNullable(spec.PutUint[ColorEnum])(enc, tlv.ContextTag(1), v.PrimaryColor)
-	_ = enc.EndContainer()
-}
-
-// DecodeTLV decodes the structure n into v.
-func (v *ProductAppearanceStruct) DecodeTLV(n spec.Node) error {
-	return spec.DecodeFields(n, "ProductAppearanceStruct",
-		spec.Bind(0, "Finish", true, &v.Finish, spec.DecodeUint[ProductFinishEnum](8)),
-		spec.Bind(1, "PrimaryColor", true, &v.PrimaryColor, spec.DecodeNullable(spec.DecodeUint[ColorEnum](8))),
-	)
-}
-
-// ProductAppearanceStructDef describes ProductAppearanceStruct.
-var ProductAppearanceStructDef = &spec.Struct{Name: "ProductAppearanceStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Finish", Type: spec.Type{Name: "ProductFinishEnum", Kind: spec.KindEnum, Bits: 8, Enum: ProductFinishEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "PrimaryColor", Type: spec.Type{Name: "ColorEnum", Kind: spec.KindEnum, Bits: 8, Enum: ColorEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-}}
-
-// ProductFinishEnum is the ProductFinishEnum enum8.
-type ProductFinishEnum uint8
-
-// ProductFinishEnum values.
-const (
-	ProductFinishOther    ProductFinishEnum = 0 // M
-	ProductFinishMatte    ProductFinishEnum = 1 // M
-	ProductFinishSatin    ProductFinishEnum = 2 // M
-	ProductFinishPolished ProductFinishEnum = 3 // M
-	ProductFinishRugged   ProductFinishEnum = 4 // M
-	ProductFinishFabric   ProductFinishEnum = 5 // M
-)
-
-// ProductFinishEnumDef describes ProductFinishEnum.
-var ProductFinishEnumDef = &spec.Enum{Name: "ProductFinishEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Other", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Matte", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Satin", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "Polished", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "Rugged", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 5, Name: "Fabric", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-}}
+// FeatureCluster implements spec.FeatureBit: the BridgedDeviceBasicInformation cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
 
 // KeepActiveRequest is the KeepActive command payload.
 type KeepActiveRequest struct {
@@ -404,11 +228,11 @@ func decodeActiveChangedEvent(n spec.Node) (any, error) {
 }
 
 func decodeAttrCapabilityMinima(n spec.Node) (any, error) {
-	return spec.DecodeStruct[CapabilityMinimaStruct](n)
+	return spec.DecodeStruct[basicinformation.CapabilityMinimaStruct](n)
 }
 
 func decodeAttrProductAppearance(n spec.Node) (any, error) {
-	return spec.DecodeStruct[ProductAppearanceStruct](n)
+	return spec.DecodeStruct[basicinformation.ProductAppearanceStruct](n)
 }
 
 // Definition is the BridgedDeviceBasicInformation cluster definition.
@@ -416,60 +240,60 @@ var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Base: "BasicInformation",
 	Features: []spec.Feature{
-		{Name: "BIS", Title: "BridgedIcdSupport", Bit: 20, Conformance: spec.Conformance{Text: "[Rev >= v4]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfRevision, Rev: 4}}}},
+		{Name: "BIS", Title: "BridgedIcdSupport", Bit: 20, Conformance: spec.Conformance{Text: "[Rev >= v4]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfRevision, Rev: 4}}}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrDataModelRevision, Name: "DataModelRevision",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "X", Op: spec.ConfDisallowed},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "X", Op: schema.ConfDisallowed},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 		},
 		{
 			ID: AttrVendorName, Name: "VendorName",
 			Type:        spec.Type{Name: "string", Kind: spec.KindString},
-			Conformance: spec.Conformance{Text: "desc", Op: spec.ConfDesc},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "desc", Op: schema.ConfDesc},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}},
 		},
 		{
 			ID: AttrVendorId, Name: "VendorId",
 			Type:        spec.Type{Name: "vendor-id", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "desc", Op: spec.ConfDesc},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "desc", Op: schema.ConfDesc},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrProductName, Name: "ProductName",
 			Type:        spec.Type{Name: "string", Kind: spec.KindString},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}},
 		},
 		{
 			ID: AttrProductId, Name: "ProductId",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "desc", Op: spec.ConfDesc},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "desc", Op: schema.ConfDesc},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrNodeLabel, Name: "NodeLabel",
 			Type:        spec.Type{Name: "string", Kind: spec.KindString},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}},
 		},
 		{
 			ID: AttrLocation, Name: "Location",
 			Type:        spec.Type{Name: "string", Kind: spec.KindString},
-			Conformance: spec.Conformance{Text: "X", Op: spec.ConfDisallowed},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeAdminister},
+			Conformance: spec.Conformance{Text: "X", Op: schema.ConfDisallowed},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "2", Value: &spec.Bound{Int: 2}},
 			Default:     "XX",
@@ -477,24 +301,24 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrHardwareVersion, Name: "HardwareVersion",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Default:     float64(0),
 		},
 		{
 			ID: AttrHardwareVersionString, Name: "HardwareVersionString",
 			Type:        spec.Type{Name: "string", Kind: spec.KindString},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "1 to 64", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 64}},
 		},
 		{
 			ID: AttrSoftwareVersion, Name: "SoftwareVersion",
 			Type:        spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Default:     float64(0),
@@ -502,96 +326,96 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrSoftwareVersionString, Name: "SoftwareVersionString",
 			Type:        spec.Type{Name: "string", Kind: spec.KindString},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "1 to 64", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 64}},
 		},
 		{
 			ID: AttrManufacturingDate, Name: "ManufacturingDate",
 			Type:        spec.Type{Name: "string", Kind: spec.KindString},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "8 to 16", Min: &spec.Bound{Int: 8}, Max: &spec.Bound{Int: 16}},
 		},
 		{
 			ID: AttrPartNumber, Name: "PartNumber",
 			Type:        spec.Type{Name: "string", Kind: spec.KindString},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}},
 		},
 		{
 			ID: AttrProductUrl, Name: "ProductUrl",
 			Type:        spec.Type{Name: "string", Kind: spec.KindString},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}},
 		},
 		{
 			ID: AttrProductLabel, Name: "ProductLabel",
 			Type:        spec.Type{Name: "string", Kind: spec.KindString},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}},
 		},
 		{
 			ID: AttrSerialNumber, Name: "SerialNumber",
 			Type:        spec.Type{Name: "string", Kind: spec.KindString},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}},
 		},
 		{
 			ID: AttrLocalConfigDisabled, Name: "LocalConfigDisabled",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "X", Op: spec.ConfDisallowed},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "X", Op: schema.ConfDisallowed},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Default:     false,
 		},
 		{
 			ID: AttrReachable, Name: "Reachable",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Default:     true,
 		},
 		{
 			ID: AttrUniqueId, Name: "UniqueId",
 			Type:        spec.Type{Name: "string", Kind: spec.KindString},
-			Conformance: spec.Conformance{Text: "Rev >= v4, O", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfRevision, Rev: 4}, {Op: spec.ConfOptional}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "Rev >= v4, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfRevision, Rev: 4}, {Op: schema.ConfOptional}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}},
 		},
 		{
 			ID: AttrCapabilityMinima, Name: "CapabilityMinima",
-			Type:        spec.Type{Name: "CapabilityMinimaStruct", Kind: spec.KindStruct, Struct: CapabilityMinimaStructDef},
-			Conformance: spec.Conformance{Text: "X", Op: spec.ConfDisallowed},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Type:        spec.Type{Name: "CapabilityMinimaStruct", Kind: spec.KindStruct, Struct: basicinformation.CapabilityMinimaStructDef},
+			Conformance: spec.Conformance{Text: "X", Op: schema.ConfDisallowed},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
-			Default:     CapabilityMinimaStruct{CaseSessionsPerFabric: 3, SubscriptionsPerFabric: 3},
+			Default:     basicinformation.CapabilityMinimaStruct{CaseSessionsPerFabric: 3, SubscriptionsPerFabric: 3},
 			Decode:      decodeAttrCapabilityMinima,
 		},
 		{
 			ID: AttrProductAppearance, Name: "ProductAppearance",
-			Type:        spec.Type{Name: "ProductAppearanceStruct", Kind: spec.KindStruct, Struct: ProductAppearanceStructDef},
-			Conformance: spec.Conformance{Text: "[Rev >= v2]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfRevision, Rev: 2}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Type:        spec.Type{Name: "ProductAppearanceStruct", Kind: spec.KindStruct, Struct: basicinformation.ProductAppearanceStructDef},
+			Conformance: spec.Conformance{Text: "[Rev >= v2]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfRevision, Rev: 2}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Decode:      decodeAttrProductAppearance,
 		},
 		{
 			ID: AttrSpecificationVersion, Name: "SpecificationVersion",
 			Type:        spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "X", Op: spec.ConfDisallowed},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "X", Op: schema.ConfDisallowed},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Default:     float64(0),
@@ -599,8 +423,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMaxPathsPerInvoke, Name: "MaxPathsPerInvoke",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "X", Op: spec.ConfDisallowed},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "X", Op: schema.ConfDisallowed},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}},
 			Default:     float64(1),
@@ -608,8 +432,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrConfigurationVersion, Name: "ConfigurationVersion",
 			Type:        spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "[Rev >= v6]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfRevision, Rev: 6}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "[Rev >= v6]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfRevision, Rev: 6}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}},
 			Default:     float64(1),
@@ -619,11 +443,11 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdKeepActive, Name: "KeepActive", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "BIS", Op: spec.ConfName, Name: "BIS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "BIS", Op: schema.ConfName, Name: "BIS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "StayActiveDuration", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "TimeoutMs", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "30000 to 3600000", Min: &spec.Bound{Int: 30000}, Max: &spec.Bound{Int: 3600000}}},
+				{ID: 0, Name: "StayActiveDuration", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "TimeoutMs", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "30000 to 3600000", Min: &spec.Bound{Int: 30000}, Max: &spec.Bound{Int: 3600000}}},
 			},
 			Decode: decodeKeepActiveRequest,
 		},
@@ -631,43 +455,43 @@ var Definition = &spec.Cluster{
 	Events: []spec.Event{
 		{
 			ID: EventStartUp, Name: "StartUp", Priority: spec.PriorityCritical,
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "SoftwareVersion", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "SoftwareVersion", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeStartUpEvent,
 		},
 		{
 			ID: EventShutDown, Name: "ShutDown", Priority: spec.PriorityCritical,
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeShutDownEvent,
 		},
 		{
 			ID: EventLeave, Name: "Leave", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "FabricIndex", Type: spec.Type{Name: "fabric-idx", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "X", Op: spec.ConfDisallowed}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
+				{ID: 0, Name: "FabricIndex", Type: spec.Type{Name: "fabric-idx", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "X", Op: schema.ConfDisallowed}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 			},
 			Decode: decodeLeaveEvent,
 		},
 		{
 			ID: EventReachableChanged, Name: "ReachableChanged", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ReachableNewValue", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "ReachableNewValue", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeReachableChangedEvent,
 		},
 		{
 			ID: EventActiveChanged, Name: "ActiveChanged", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "BIS", Op: spec.ConfName, Name: "BIS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "BIS", Op: schema.ConfName, Name: "BIS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "PromisedActiveDuration", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "PromisedActiveDuration", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeActiveChangedEvent,
 		},

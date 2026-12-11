@@ -38,7 +38,7 @@ func (cameraStack) ProvideIceCandidates(context.Context, uint16, []wpdef.ICECand
 	return nil
 }
 
-func (cameraStack) EndSession(context.Context, uint16, uint8) error { return nil }
+func (cameraStack) EndSession(context.Context, uint16, wpdef.WebRTCEndReasonEnum) error { return nil }
 
 // requestorStack records the signals the camera controller's requestor
 // hands to its host.
@@ -65,10 +65,10 @@ func (r *requestorStack) IceCandidates(_ context.Context, _ wrdef.WebRTCSessionS
 	r.candidates = append(r.candidates, c)
 }
 
-func (r *requestorStack) End(_ context.Context, _ wrdef.WebRTCSessionStruct, reason uint8) {
+func (r *requestorStack) End(_ context.Context, _ wrdef.WebRTCSessionStruct, reason wrdef.WebRTCEndReasonEnum) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.ended = append(r.ended, reason)
+	r.ended = append(r.ended, uint8(reason))
 }
 
 // TestCameraProviderSignalsReachTheRequestor: a camera and a camera

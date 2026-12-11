@@ -643,23 +643,6 @@ func (g *GroupKeyManagement) MatterDataVersion() datatype.DataVersion {
 	return g.dataVersion.Current()
 }
 
-// GroupKeyMapStruct mirrors Matter §11.2.10.4.1.
-type GroupKeyMapStruct struct {
-	GroupID       datatype.GroupID
-	GroupKeySetID uint16
-	FabricIndex   datatype.FabricIndex
-}
-
-// The Go fields of a GroupKeyMap write's entries (the bridge decodes the
-// write into GroupKeyMapStruct), so the dispatcher's check of a written
-// value against the definition reads them (specserver.MapFields; owner decision
-// 64).
-func init() {
-	specserver.MapFields[GroupKeyMapStruct](gkmdef.GroupKeyMapStructDef, specserver.FieldMap{
-		"GroupId": "GroupID", "GroupKeySetId": "GroupKeySetID", "FabricIndex": "FabricIndex",
-	})
-}
-
 // GroupInfoMapStruct mirrors Matter §11.2.10.4.2.
 type GroupInfoMapStruct struct {
 	GroupID     datatype.GroupID
@@ -736,7 +719,7 @@ func (g *GroupKeyManagement) matterReadWithCtx(ctx context.Context, attrID datat
 		if err != nil {
 			return nil, false
 		}
-		out := []GroupKeyMapStruct{}
+		out := []gkmdef.GroupKeyMapStruct{}
 		for _, fabric := range fabrics {
 			mappings, err := g.store.ListGroupKeyMappings(ctx, fabric)
 			if err != nil {
@@ -746,9 +729,9 @@ func (g *GroupKeyManagement) matterReadWithCtx(ctx context.Context, attrID datat
 				g.markHeld(false, fabric, true)
 			}
 			for _, m := range mappings {
-				out = append(out, GroupKeyMapStruct{
-					GroupID:       m.GroupID,
-					GroupKeySetID: m.GroupKeySetID,
+				out = append(out, gkmdef.GroupKeyMapStruct{
+					GroupId:       m.GroupID,
+					GroupKeySetId: m.GroupKeySetID,
 					FabricIndex:   m.FabricIndex,
 				})
 			}
@@ -924,9 +907,9 @@ func (g *GroupKeyManagement) MatterWrite(ctx context.Context, attrID datatype.At
 	if attrID != groupKeyMgmtAttrGroupKeyMap {
 		return nil, spec.Errorf(im.StatusUnsupportedWrite, "core: GroupKeyManagement attribute 0x%04X is read-only", attrID)
 	}
-	list, ok := value.([]GroupKeyMapStruct)
+	list, ok := value.([]gkmdef.GroupKeyMapStruct)
 	if !ok {
-		return nil, fmt.Errorf("%w: GroupKeyMap write expected []GroupKeyMapStruct, got %T", errGroupKeyMgmtInvalidValue, value)
+		return nil, fmt.Errorf("%w: GroupKeyMap write expected []gkmdef.GroupKeyMapStruct, got %T", errGroupKeyMgmtInvalidValue, value)
 	}
 	fabric, err := g.writeFabric(ctx)
 	if err != nil {
@@ -967,7 +950,7 @@ func (g *GroupKeyManagement) MatterWrite(ctx context.Context, attrID datatype.At
 	// a refused write keeps the map held before it, under its DataVersion.
 	mappings := make([]store.GroupKeyMapping, 0, len(list))
 	for _, m := range list {
-		mappings = append(mappings, store.GroupKeyMapping{FabricIndex: fabric, GroupID: m.GroupID, GroupKeySetID: m.GroupKeySetID})
+		mappings = append(mappings, store.GroupKeyMapping{FabricIndex: fabric, GroupID: m.GroupId, GroupKeySetID: m.GroupKeySetId})
 	}
 	if err := g.store.ReplaceGroupKeyMappings(ctx, fabric, mappings); err != nil {
 		// FAILURE whatever the store's error carries (R2-P6-err-1027): chip
@@ -990,12 +973,12 @@ func (g *GroupKeyManagement) MatterWrite(ctx context.Context, attrID datatype.At
 // for entry, in its order: the GroupKeyMap keeps its written order (owner
 // decision 148, F-38; the store keeps the order it was given), so a write
 // that only reorders the entries is a change and is stored.
-func sameGroupKeyMap(held []store.GroupKeyMapping, list []GroupKeyMapStruct) bool {
+func sameGroupKeyMap(held []store.GroupKeyMapping, list []gkmdef.GroupKeyMapStruct) bool {
 	if len(held) != len(list) {
 		return false
 	}
 	for i, m := range list {
-		if held[i].GroupID != m.GroupID || held[i].GroupKeySetID != m.GroupKeySetID {
+		if held[i].GroupID != m.GroupId || held[i].GroupKeySetID != m.GroupKeySetId {
 			return false
 		}
 	}
@@ -1039,21 +1022,21 @@ func checkMappedKeySet(id uint16) error {
 // #acceptEntry), before the groupKeyMap$Changing reactor
 // (GroupKeyManagementServer.ts:96); connectedhomeip 6170af84 refuses it
 // the same way, src/app/clusters/group-key-mgmt-server/GroupKeyManagementCluster.cpp:199-200.
-func (g *GroupKeyManagement) validateGroupKeyMap(list []GroupKeyMapStruct) error {
+func (g *GroupKeyManagement) validateGroupKeyMap(list []gkmdef.GroupKeyMapStruct) error {
 	for _, m := range list {
-		if err := checkMappedKeySet(m.GroupKeySetID); err != nil {
+		if err := checkMappedKeySet(m.GroupKeySetId); err != nil {
 			return err
 		}
 	}
 	seen := make(map[datatype.GroupID]struct{}, len(list))
 	for _, m := range list {
-		if !isApplicationGroupID(m.GroupID) {
-			return spec.Errorf(im.StatusInvalidAction, "core: GroupKeyManagement: GroupKeyMap: GroupId 0x%04X is not an operational group id", m.GroupID)
+		if !isApplicationGroupID(m.GroupId) {
+			return spec.Errorf(im.StatusInvalidAction, "core: GroupKeyManagement: GroupKeyMap: GroupId 0x%04X is not an operational group id", m.GroupId)
 		}
-		if _, dup := seen[m.GroupID]; dup {
-			return spec.Errorf(im.StatusConstraintError, "core: GroupKeyManagement: GroupKeyMap: duplicate GroupId 0x%04X", m.GroupID)
+		if _, dup := seen[m.GroupId]; dup {
+			return spec.Errorf(im.StatusConstraintError, "core: GroupKeyManagement: GroupKeyMap: duplicate GroupId 0x%04X", m.GroupId)
 		}
-		seen[m.GroupID] = struct{}{}
+		seen[m.GroupId] = struct{}{}
 	}
 	g.mu.RLock()
 	maxGroups := g.maxGroupsPerFabric

@@ -12,11 +12,13 @@ import (
 	"sync"
 	"testing"
 
+	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/peer"
-	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
@@ -32,8 +34,8 @@ func TestPeerCreatedForAnEntryIsReleasedWithItsLastEntry(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
 	h.listen()
-	e1 := core.TargetStruct{FabricIndex: 1, Node: 2, Endpoint: 1, Cluster: 0x0006}
-	e2 := core.TargetStruct{FabricIndex: 1, Node: 2, Endpoint: 3, Cluster: 0x0006}
+	e1 := bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(0x0006))}
+	e2 := bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(3)), Cluster: new(datatype.ClusterID(0x0006))}
 	h.m.Register(1, e1)
 	h.m.Register(1, e2)
 	h.flush()
@@ -58,7 +60,7 @@ func TestPeerCreatedForAnEntryIsReleasedWithItsLastEntry(t *testing.T) {
 
 	// A peer the set held before the entry is not the manager's to release.
 	known, _ := h.peers.For(peerAddr(1, 3))
-	e3 := core.TargetStruct{FabricIndex: 1, Node: 3, Endpoint: 1, Cluster: 0x0006}
+	e3 := bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(3)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(0x0006))}
 	h.m.Register(1, e3)
 	h.flush()
 	h.m.Unregister(1, e3)
@@ -147,7 +149,7 @@ func TestPeerCreatedIsReleasedEveryBindingPeriod(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
 	h.listen()
-	e := core.TargetStruct{FabricIndex: 1, Node: 2, Endpoint: 1, Cluster: 0x0006}
+	e := bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(0x0006))}
 	h.m.Register(1, e)
 	h.flush()
 	p, _ := h.peers.For(peerAddr(1, 2))
@@ -155,7 +157,7 @@ func TestPeerCreatedIsReleasedEveryBindingPeriod(t *testing.T) {
 	h.m.Unregister(1, e)
 	h.flush()
 	waitFor(t, func() bool { return h.link.released(p) == 1 })
-	again := core.TargetStruct{FabricIndex: 1, Node: 2, Endpoint: 4, Cluster: 0x0006}
+	again := bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(4)), Cluster: new(datatype.ClusterID(0x0006))}
 	h.m.Register(1, again)
 	h.flush()
 	waitFor(t, func() bool { return h.link.connected(p) == 2 })
@@ -179,7 +181,7 @@ func TestReleaseWaitsForTheEntriesConnectCalls(t *testing.T) {
 	t.Cleanup(release) // before the manager's Close, which waits for the call
 	h.link.block, h.link.held = true, held
 	h.listen()
-	e := core.TargetStruct{FabricIndex: 1, Node: 2, Endpoint: 1, Cluster: 0x0006}
+	e := bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(0x0006))}
 	h.m.Register(1, e)
 	h.flush()
 	p, _ := h.peers.For(peerAddr(1, 2))
@@ -214,14 +216,14 @@ func TestNextPeriodConnectsAfterTheRelease(t *testing.T) {
 	t.Cleanup(release)
 	h.link.block, h.link.held = true, held
 	h.listen()
-	e := core.TargetStruct{FabricIndex: 1, Node: 2, Endpoint: 1, Cluster: 0x0006}
+	e := bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(0x0006))}
 	h.m.Register(1, e)
 	h.flush()
 	p, _ := h.peers.For(peerAddr(1, 2))
 	waitFor(t, func() bool { return h.link.connected(p) == 1 })
 	h.m.Unregister(1, e)
 	h.flush()
-	again := core.TargetStruct{FabricIndex: 1, Node: 2, Endpoint: 4, Cluster: 0x0006}
+	again := bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(4)), Cluster: new(datatype.ClusterID(0x0006))}
 	h.m.Register(1, again)
 	h.flush()
 	for range 100 {
@@ -254,7 +256,7 @@ func TestRecordOfAClosedPeerIsDropped(t *testing.T) {
 		h := newHarness(t, nil)
 		h.listen()
 		addr := peerAddr(1, 2)
-		e := core.TargetStruct{FabricIndex: 1, Node: 2, Endpoint: 1, Cluster: 0x0006}
+		e := bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(0x0006))}
 		h.m.Register(1, e)
 		h.flush()
 		p, _ := h.peers.For(addr)
@@ -266,7 +268,7 @@ func TestRecordOfAClosedPeerIsDropped(t *testing.T) {
 		}
 		h.peers.replace(addr, nil)
 		// Any task runs the release pass.
-		h.m.Register(1, core.TargetStruct{FabricIndex: 1, Node: 3, Endpoint: 1, Cluster: 0x0006})
+		h.m.Register(1, bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(3)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(0x0006))})
 		h.flush()
 		if rec := created(h, addr); rec != nil {
 			t.Fatalf("the record still holds the closed peer %p", rec.peer)
@@ -277,7 +279,7 @@ func TestRecordOfAClosedPeerIsDropped(t *testing.T) {
 		h := newHarness(t, nil)
 		h.listen()
 		addr := peerAddr(1, 2)
-		e := core.TargetStruct{FabricIndex: 1, Node: 2, Endpoint: 1, Cluster: 0x0006}
+		e := bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(0x0006))}
 		h.m.Register(1, e)
 		h.flush()
 		old, _ := h.peers.For(addr)
@@ -285,7 +287,7 @@ func TestRecordOfAClosedPeerIsDropped(t *testing.T) {
 		// The set closed the old peer and a holder asked for the node
 		// again before the manager's next task.
 		h.peers.replace(addr, &peer.Peer{})
-		h.m.Register(1, core.TargetStruct{FabricIndex: 1, Node: 2, Endpoint: 4, Cluster: 0x0006})
+		h.m.Register(1, bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(4)), Cluster: new(datatype.ClusterID(0x0006))})
 		h.flush()
 		if !h.link.connectsEnded(old) {
 			t.Fatal("the replaced peer's period still runs")

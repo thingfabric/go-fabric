@@ -57,79 +57,80 @@ func cycleStates() *[]opdef.OperationalStateStruct {
 // completion. Start while OperationalError is not NoError answers
 // UnableToStartOrResume without changing state, as CHIP's all-clusters
 // oven does (oven-operational-state-delegate.cpp HandleStartStateCallback
-// :139-146 at the harness pin; TC-OVENOPSTATE-2.2 step 17). The three
-// derivations share the command ids and the state and error values the
-// cycle reads and sets; the functions reach its typed server.
+// :139-146 at the harness pin; TC-OVENOPSTATE-2.2 step 17). It is the
+// CommandHandler of OperationalState and of OvenCavityOperationalState,
+// whose state and error types are OperationalState's; the functions reach
+// the typed server it runs on.
 type cycle struct {
 	name string
 	// state reads OperationalState and OperationalError's id.
-	state func() (state, errorID uint8)
+	state func() (opdef.OperationalStateEnum, opdef.ErrorStateEnum)
 	// set moves OperationalState.
-	set func(state uint8) error
+	set func(state opdef.OperationalStateEnum) error
 	// complete emits OperationCompletion with NoError.
 	complete func() error
 }
 
-// The OperationalState values the cycle uses, the same in every
-// derivation.
-const (
-	cycleStopped = uint8(opdef.OperationalStateStopped)
-	cycleRunning = uint8(opdef.OperationalStateRunning)
+var (
+	_ opdef.CommandHandler   = cycle{}
+	_ ovendef.CommandHandler = cycle{}
 )
 
-// handle runs cmd and returns the ErrorStateEnum the response reports.
-func (c cycle) handle(cmd datatype.CommandID) (uint8, error) {
-	state, errorID := c.state()
-	switch cmd {
-	case opdef.CmdStart:
-		if errorID != uint8(opdef.ErrorStateNoError) {
-			return uint8(opdef.ErrorStateUnableToStartOrResume), nil
-		}
-		if err := c.set(cycleRunning); err != nil {
-			return 0, err
-		}
-	case opdef.CmdStop:
-		if err := c.set(cycleStopped); err != nil {
-			return 0, err
-		}
-		if state == cycleRunning {
-			if err := c.complete(); err != nil {
-				return 0, err
-			}
-		}
-	default:
-		return uint8(opdef.ErrorStateCommandInvalidInState), nil
+// Start implements [opdef.CommandHandler] and [ovendef.CommandHandler].
+func (c cycle) Start(context.Context) (opdef.ErrorStateStruct, error) {
+	if _, errorID := c.state(); errorID != opdef.ErrorStateNoError {
+		return opdef.ErrorStateStruct{ErrorStateId: opdef.ErrorStateUnableToStartOrResume}, nil
 	}
-	slog.Info("appliance.command", slog.String("device", c.name), slog.Int("command", int(cmd)))
-	return uint8(opdef.ErrorStateNoError), nil
+	if err := c.set(opdef.OperationalStateRunning); err != nil {
+		return opdef.ErrorStateStruct{}, err
+	}
+	slog.Info("appliance.command", slog.String("device", c.name), slog.String("command", "start"))
+	return opdef.ErrorStateStruct{}, nil
 }
 
-// opCycle is a cycle on an OperationalState server.
-type opCycle struct{ cycle }
+// Stop implements [opdef.CommandHandler] and [ovendef.CommandHandler].
+func (c cycle) Stop(context.Context) (opdef.ErrorStateStruct, error) {
+	state, _ := c.state()
+	if err := c.set(opdef.OperationalStateStopped); err != nil {
+		return opdef.ErrorStateStruct{}, err
+	}
+	if state == opdef.OperationalStateRunning {
+		if err := c.complete(); err != nil {
+			return opdef.ErrorStateStruct{}, err
+		}
+	}
+	slog.Info("appliance.command", slog.String("device", c.name), slog.String("command", "stop"))
+	return opdef.ErrorStateStruct{}, nil
+}
 
-// HandleOperationalCommand implements [opdef.CommandHandler].
-func (c opCycle) HandleOperationalCommand(_ context.Context, cmd datatype.CommandID) (opdef.ErrorStateStruct, error) {
-	id, err := c.handle(cmd)
-	return opdef.ErrorStateStruct{ErrorStateId: opdef.ErrorStateEnum(id)}, err
+// Pause and Resume implement [opdef.CommandHandler]: a cycle that only
+// starts and stops declares neither (Declare.Commands), so the server
+// never calls them; they answer CommandInvalidInState.
+func (c cycle) Pause(context.Context) (opdef.ErrorStateStruct, error) {
+	return opdef.ErrorStateStruct{ErrorStateId: opdef.ErrorStateCommandInvalidInState}, nil
+}
+
+// Resume: see [cycle.Pause].
+func (c cycle) Resume(context.Context) (opdef.ErrorStateStruct, error) {
+	return opdef.ErrorStateStruct{ErrorStateId: opdef.ErrorStateCommandInvalidInState}, nil
 }
 
 // opCycleOn is the cycle of the OperationalState server *srv points to
 // once the device is built.
-func opCycleOn(name string, srv **opdef.Server) opCycle {
-	return opCycle{cycle{
+func opCycleOn(name string, srv **opdef.Server) cycle {
+	return cycle{
 		name: name,
-		state: func() (uint8, uint8) {
+		state: func() (opdef.OperationalStateEnum, opdef.ErrorStateEnum) {
 			st := (*srv).Get()
-			return uint8(st.OperationalState), uint8(st.OperationalError.ErrorStateId)
+			return st.OperationalState, st.OperationalError.ErrorStateId
 		},
-		set: func(state uint8) error {
-			st := opdef.OperationalStateEnum(state)
-			return (*srv).Set(opdef.Patch{OperationalState: &st})
+		set: func(state opdef.OperationalStateEnum) error {
+			return (*srv).Set(opdef.Patch{OperationalState: &state})
 		},
 		complete: func() error {
 			return mountedOnly((*srv).RecordOperationCompletion(opdef.OperationCompletionEvent{CompletionErrorCode: uint8(opdef.ErrorStateNoError)}))
 		},
-	}}
+	}
 }
 
 // --- device: a dishwasher ---------------------------------------------------
@@ -176,14 +177,14 @@ func (d *demoDishwasher) device(opts device.Options) (*device.Dishwasher, error)
 
 // ModifyEnabledAlarms implements [dwadef.Delegate]: the dishwasher
 // monitors whatever the controller enables.
-func (d *demoDishwasher) ModifyEnabledAlarms(_ context.Context, mask uint32) error {
+func (d *demoDishwasher) ModifyEnabledAlarms(_ context.Context, mask dwadef.AlarmBitmap) error {
 	slog.Info("dishwasher.alarm_mask", slog.String("device", d.name), slog.Uint64("mask", uint64(mask)))
 	return nil
 }
 
 // ResetAlarms implements [dwadef.Delegate]: the dishwasher clears the
 // fault conditions it was asked to.
-func (d *demoDishwasher) ResetAlarms(_ context.Context, alarms uint32) error {
+func (d *demoDishwasher) ResetAlarms(_ context.Context, alarms dwadef.AlarmBitmap) error {
 	slog.Info("dishwasher.alarm_reset", slog.String("device", d.name), slog.Uint64("alarms", uint64(alarms)))
 	return nil
 }
@@ -255,12 +256,12 @@ var (
 // command — TC-OVENOPSTATE-2.2 step 3 requires every OperationalStateEnum
 // value in the list. matter.js's OvenCavityOperationalStateServer requires
 // only the Error entry (#assertOperationalStateList).
-func ovenCavityStates() *[]ovendef.OperationalStateStruct {
-	return &[]ovendef.OperationalStateStruct{
-		{OperationalStateId: ovendef.OperationalStateStopped},
-		{OperationalStateId: ovendef.OperationalStateRunning},
-		{OperationalStateId: ovendef.OperationalStateError},
-		{OperationalStateId: ovendef.OperationalStatePaused},
+func ovenCavityStates() *[]opdef.OperationalStateStruct {
+	return &[]opdef.OperationalStateStruct{
+		{OperationalStateId: opdef.OperationalStateStopped},
+		{OperationalStateId: opdef.OperationalStateRunning},
+		{OperationalStateId: opdef.OperationalStateError},
+		{OperationalStateId: opdef.OperationalStatePaused},
 	}
 }
 
@@ -270,13 +271,13 @@ func (c *demoOvenCavity) declarations() []device.Declaration {
 		return ovenmdef.ModeOptionStruct{Label: label, Mode: m, ModeTags: []ovenmdef.ModeTagStruct{{Value: tag}}}
 	}
 	modes := []ovenmdef.ModeOptionStruct{mode("Bake", ovenBake, ovenmdef.ModeTagBake), mode("Convection", ovenConvection, ovenmdef.ModeTagConvection)}
-	bake, stopped, phase := ovenBake, ovendef.OperationalStateStopped, uint8(0)
+	bake, stopped, phase := ovenBake, opdef.OperationalStateStopped, uint8(0)
 	phases := ovenCavityPhases
 	lo, hi, setpoint := ovenMin, ovenMax, ovenSetpoint
 	return []device.Declaration{
 		ovenmdef.Declare{ModeChanger: c, Initial: ovenmdef.Patch{SupportedModes: &modes, CurrentMode: &bake}},
 		ovendef.Declare{
-			CommandHandler: ovenCycle{c.cycle()},
+			CommandHandler: c.cycle(),
 			Commands:       []datatype.CommandID{ovendef.CmdStart, ovendef.CmdStop},
 			Initial: ovendef.Patch{
 				OperationalStateList: ovenCavityStates(), OperationalState: &stopped, PhaseList: &phases, CurrentPhase: &phase,
@@ -308,20 +309,20 @@ func (c *demoOvenCavity) server() *ovendef.Server {
 func (c *demoOvenCavity) cycle() cycle {
 	return cycle{
 		name: c.name,
-		state: func() (uint8, uint8) {
+		state: func() (opdef.OperationalStateEnum, opdef.ErrorStateEnum) {
 			st := c.server().Get()
-			return uint8(st.OperationalState), uint8(st.OperationalError.ErrorStateId)
+			return st.OperationalState, st.OperationalError.ErrorStateId
 		},
-		set: func(state uint8) error { return c.setState(ovendef.OperationalStateEnum(state)) },
+		set: c.setState,
 		complete: func() error {
-			return mountedOnly(c.server().RecordOperationCompletion(ovendef.OperationCompletionEvent{CompletionErrorCode: uint8(ovendef.ErrorStateNoError)}))
+			return mountedOnly(c.server().RecordOperationCompletion(ovendef.OperationCompletionEvent{CompletionErrorCode: uint8(opdef.ErrorStateNoError)}))
 		},
 	}
 }
 
 // setState moves the cavity's OperationalState, as a command or as the
 // device's own report (the app pipe's OperationalStateChange).
-func (c *demoOvenCavity) setState(st ovendef.OperationalStateEnum) error {
+func (c *demoOvenCavity) setState(st opdef.OperationalStateEnum) error {
 	srv := c.server()
 	if srv == nil {
 		return errNotBuilt
@@ -330,27 +331,18 @@ func (c *demoOvenCavity) setState(st ovendef.OperationalStateEnum) error {
 }
 
 // setError sets the cavity's OperationalError (the app pipe's OnFault).
-func (c *demoOvenCavity) setError(id ovendef.ErrorStateEnum) error {
+func (c *demoOvenCavity) setError(id opdef.ErrorStateEnum) error {
 	srv := c.server()
 	if srv == nil {
 		return errNotBuilt
 	}
-	return srv.Set(ovendef.Patch{OperationalError: &ovendef.ErrorStateStruct{ErrorStateId: id}})
-}
-
-// ovenCycle is a cycle on an OvenCavityOperationalState server.
-type ovenCycle struct{ cycle }
-
-// HandleOperationalCommand implements [ovendef.CommandHandler].
-func (c ovenCycle) HandleOperationalCommand(_ context.Context, cmd datatype.CommandID) (ovendef.ErrorStateStruct, error) {
-	id, err := c.handle(cmd)
-	return ovendef.ErrorStateStruct{ErrorStateId: ovendef.ErrorStateEnum(id)}, err
+	return srv.Set(ovendef.Patch{OperationalError: &opdef.ErrorStateStruct{ErrorStateId: id}})
 }
 
 // ChangeToMode implements [ovenmdef.ModeChanger].
-func (c *demoOvenCavity) ChangeToMode(_ context.Context, newMode uint8) (status uint8, text string, err error) {
+func (c *demoOvenCavity) ChangeToMode(_ context.Context, newMode uint8) (status ovenmdef.ModeChangeStatus, text string, err error) {
 	slog.Info("oven.mode", slog.String("device", c.name), slog.Int("mode", int(newMode)))
-	return uint8(ovenmdef.ModeChangeStatusSuccess), "", nil
+	return ovenmdef.ModeChangeStatusSuccess, "", nil
 }
 
 // SetTemperature implements [tcdef.TemperatureSetter].
@@ -485,8 +477,29 @@ func (m *demoMicrowave) run(cookTime uint32) error {
 	return m.oven().OperationalState().Set(opdef.Patch{OperationalState: &running, CountdownTime: &cookTime})
 }
 
-// HandleOperationalCommand implements [opdef.CommandHandler].
-func (m *demoMicrowave) HandleOperationalCommand(_ context.Context, cmd datatype.CommandID) (opdef.ErrorStateStruct, error) {
+// Pause, Stop, Start and Resume implement [opdef.CommandHandler].
+func (m *demoMicrowave) Pause(ctx context.Context) (opdef.ErrorStateStruct, error) {
+	return m.operate(ctx, opdef.CmdPause)
+}
+
+// Stop: see [demoMicrowave.Pause].
+func (m *demoMicrowave) Stop(ctx context.Context) (opdef.ErrorStateStruct, error) {
+	return m.operate(ctx, opdef.CmdStop)
+}
+
+// Start: see [demoMicrowave.Pause].
+func (m *demoMicrowave) Start(ctx context.Context) (opdef.ErrorStateStruct, error) {
+	return m.operate(ctx, opdef.CmdStart)
+}
+
+// Resume: see [demoMicrowave.Pause].
+func (m *demoMicrowave) Resume(ctx context.Context) (opdef.ErrorStateStruct, error) {
+	return m.operate(ctx, opdef.CmdResume)
+}
+
+// operate runs one command: the oven's own state machine keys its moves by
+// the command.
+func (m *demoMicrowave) operate(_ context.Context, cmd datatype.CommandID) (opdef.ErrorStateStruct, error) {
 	ops := m.oven().OperationalState()
 	set := func(st opdef.OperationalStateEnum) error { return ops.Set(opdef.Patch{OperationalState: &st}) }
 	var err error

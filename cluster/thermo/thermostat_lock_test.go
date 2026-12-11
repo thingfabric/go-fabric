@@ -24,9 +24,9 @@ type echoSink struct {
 	setpoint func(attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange)
 }
 
-func (e *echoSink) SetSystemMode(_ context.Context, mode uint8) error {
+func (e *echoSink) SetSystemMode(_ context.Context, mode tdef.SystemModeEnum) error {
 	if e.mode != nil {
-		return e.mode(mode)
+		return e.mode(uint8(mode))
 	}
 	return nil
 }
@@ -38,7 +38,9 @@ func (e *echoSink) SetSetpoint(_ context.Context, attrID datatype.AttributeID, v
 	return nil
 }
 
-func (*echoSink) SetTemperatureSetpointHold(context.Context, uint8) error { return nil }
+func (*echoSink) SetTemperatureSetpointHold(context.Context, tdef.TemperatureSetpointHoldEnum) error {
+	return nil
+}
 
 // echoSetpoint stores value through the inbound setter for attrID.
 func echoSetpoint(srv *thermo.ThermostatServer, attrID datatype.AttributeID, value int16) {

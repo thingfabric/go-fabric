@@ -58,6 +58,10 @@ func TestGenerateRejects(t *testing.T) {
 		{"struct default", `{"id":1,"name":"A","attributes":[{"id":0,"name":"X","effective":{"type":"struct","metatype":"object","fields":[],"default":{"type":"properties","properties":{"a":1}}}}],"commands":[],"events":[]}`, `default {"type":"properties"`},
 		{"none default", `{"id":1,"name":"A","attributes":[{"id":0,"name":"X","effective":{"type":"uint8","metatype":"integer","primitive":"uint8","default":{"type":"none"}}}],"commands":[],"events":[]}`, `default {"type":"none"}`},
 		{"unscaled unit default", `{"id":1,"name":"A","attributes":[{"id":0,"name":"X","effective":{"type":"int16","metatype":"integer","primitive":"int16","default":{"type":"celsius","value":26}}}],"commands":[],"events":[]}`, `default {"type":"celsius"`},
+		// An access letter the generator does not know (#40): dropped, the
+		// element would read as unstated access or fabric-unaware.
+		{"unknown rw", `{"id":1,"name":"A","attributes":[{"id":0,"name":"X","effective":{"type":"bool","metatype":"boolean","access":{"rw":"Q"}}}],"commands":[],"events":[]}`, `access rw "Q"`},
+		{"unknown fabric", `{"id":1,"name":"A","attributes":[{"id":0,"name":"X","effective":{"type":"bool","metatype":"boolean","access":{"rw":"R","fabric":"Z"}}}],"commands":[],"events":[]}`, `access fabric "Z"`},
 		{"unknown default", `{"id":1,"name":"A","attributes":[{"id":0,"name":"X","effective":{"type":"uint8","metatype":"integer","primitive":"uint8","default":{"type":"x"}}}],"commands":[],"events":[]}`, `default {"type":"x"}`},
 		{"unknown default in a struct field", `{"id":1,"name":"A","attributes":[],"commands":[],"events":[],"datatypes":[{"name":"S","type":"struct","metatype":"object","primitive":"struct","fields":[{"id":0,"name":"F","type":"uint8","metatype":"integer","primitive":"uint8","default":{"type":"x"}}]}]}`, `default {"type":"x"}`},
 		// A string default on a numeric type is refused, naming the

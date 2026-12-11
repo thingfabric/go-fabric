@@ -111,7 +111,7 @@ const tcFabric datatype.FabricIndex = 1
 func newTermsGencomm(t *testing.T, st store.Settings, deadline *uint32) *core.GeneralCommissioning {
 	t.Helper()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoorOutdoor,
+		LocationCapability: gencommdef.RegulatoryLocationTypeIndoorOutdoor,
 		TermsAndConditions: &core.TermsAndConditionsConfig{RequiredVersion: 1, RequiredAcknowledgements: 1, UpdateDeadline: deadline},
 		Settings:           st,
 	})
@@ -166,12 +166,12 @@ func armFailSafe(ctx context.Context, t *testing.T, gc *core.GeneralCommissionin
 	if err != nil {
 		t.Fatalf("ArmFailSafe: %v", err)
 	}
-	if code := resp.(core.ArmFailSafeResponse).ErrorCode; code != core.CommissioningErrorOK {
+	if code := resp.(core.ArmFailSafeResponse).ErrorCode; code != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ArmFailSafe: error code %d", code)
 	}
 }
 
-func commissioningComplete(ctx context.Context, t *testing.T, gc *core.GeneralCommissioning) uint8 {
+func commissioningComplete(ctx context.Context, t *testing.T, gc *core.GeneralCommissioning) gencommdef.CommissioningErrorEnum {
 	t.Helper()
 	resp, err := gc.MatterInvoke(ctx, gencommdef.CmdCommissioningComplete, nil)
 	if err != nil {
@@ -285,7 +285,7 @@ func TestGencommTerms_AcceptanceCommitsAtCommissioningComplete(t *testing.T) {
 	if _, ok := st.kv[store.SettingTermsAcceptance.Name()]; ok {
 		t.Fatal("a tentative acceptance was persisted before CommissioningComplete")
 	}
-	if code := commissioningComplete(ctx, t, gc); code != core.CommissioningErrorOK {
+	if code := commissioningComplete(ctx, t, gc); code != gencommdef.CommissioningErrorOk {
 		t.Fatalf("CommissioningComplete = %d, want OK", code)
 	}
 	if got := readUint16(t, gc, gencommdef.AttrTcAcceptedVersion); got != 1 {
@@ -310,7 +310,7 @@ func TestGencommTerms_CommissioningCompleteWithoutAcceptance(t *testing.T) {
 	gc := newTermsGencomm(t, newSettingsFake(), nil)
 	ctx := caseCtx()
 	armFailSafe(ctx, t, gc, 60)
-	if code := commissioningComplete(ctx, t, gc); code != uint8(gencommdef.CommissioningErrorTcAcknowledgementsNotReceived) {
+	if code := commissioningComplete(ctx, t, gc); code != gencommdef.CommissioningErrorTcAcknowledgementsNotReceived {
 		t.Fatalf("CommissioningComplete = %d, want TCAcknowledgementsNotReceived (6)", code)
 	}
 	if !gc.FailSafeArmed() {
@@ -336,14 +336,14 @@ func TestGencommTerms_InvalidAcceptanceIsRefused(t *testing.T) {
 	if got := readUint16(t, gc, gencommdef.AttrTcAcceptedVersion); got != 0 {
 		t.Fatalf("TcAcceptedVersion = %d after refused acceptances, want 0", got)
 	}
-	if code := commissioningComplete(ctx, t, gc); code != uint8(gencommdef.CommissioningErrorTcAcknowledgementsNotReceived) {
+	if code := commissioningComplete(ctx, t, gc); code != gencommdef.CommissioningErrorTcAcknowledgementsNotReceived {
 		t.Fatalf("CommissioningComplete = %d, want TCAcknowledgementsNotReceived", code)
 	}
 	// A valid acceptance, then CommissioningComplete succeeds (2.7 steps 6-7).
 	if code := setTerms(ctx, t, gc, 1, 1); code != gencommdef.CommissioningErrorOk {
 		t.Fatalf("valid acceptance: %d", code)
 	}
-	if code := commissioningComplete(ctx, t, gc); code != core.CommissioningErrorOK {
+	if code := commissioningComplete(ctx, t, gc); code != gencommdef.CommissioningErrorOk {
 		t.Fatalf("CommissioningComplete = %d, want OK", code)
 	}
 	// 2.10 after commissioning: invalid acceptances leave the committed one.

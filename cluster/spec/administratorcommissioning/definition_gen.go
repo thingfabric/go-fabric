@@ -16,6 +16,7 @@ package administratorcommissioning
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -48,6 +49,12 @@ const (
 	FeatureBasic Feature = 1 << 0 // BC, O
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the AdministratorCommissioning cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // CommissioningWindowStatusEnum is the CommissioningWindowStatusEnum enum8.
 type CommissioningWindowStatusEnum uint8
 
@@ -60,9 +67,9 @@ const (
 
 // CommissioningWindowStatusEnumDef describes CommissioningWindowStatusEnum.
 var CommissioningWindowStatusEnumDef = &spec.Enum{Name: "CommissioningWindowStatusEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "WindowNotOpen", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "EnhancedWindowOpen", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "BasicWindowOpen", Conformance: spec.Conformance{Text: "BC", Op: spec.ConfName, Name: "BC"}},
+	{Value: 0, Name: "WindowNotOpen", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "EnhancedWindowOpen", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "BasicWindowOpen", Conformance: spec.Conformance{Text: "BC", Op: schema.ConfName, Name: "BC"}},
 }}
 
 // StatusCodeEnum is the StatusCodeEnum enum8.
@@ -77,9 +84,9 @@ const (
 
 // StatusCodeEnumDef describes StatusCodeEnum.
 var StatusCodeEnumDef = &spec.Enum{Name: "StatusCodeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 2, Name: "Busy", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "PakeParameterError", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "WindowNotOpen", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 2, Name: "Busy", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "PakeParameterError", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "WindowNotOpen", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // OpenCommissioningWindowRequest is the OpenCommissioningWindow command payload.
@@ -190,27 +197,27 @@ func decodeRevokeCommissioningRequest(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "BC", Title: "Basic", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+		{Name: "BC", Title: "Basic", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrWindowStatus, Name: "WindowStatus",
 			Type:        spec.Type{Name: "CommissioningWindowStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: CommissioningWindowStatusEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrAdminFabricIndex, Name: "AdminFabricIndex",
 			Type:        spec.Type{Name: "fabric-idx", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 		},
 		{
 			ID: AttrAdminVendorId, Name: "AdminVendorId",
 			Type:        spec.Type{Name: "vendor-id", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 		},
 	},
@@ -218,32 +225,32 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdOpenCommissioningWindow, Name: "OpenCommissioningWindow", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister, Timed: true},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Timed: true},
 			Fields: []spec.Field{
-				{ID: 0, Name: "CommissioningTimeout", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 1, Name: "PakePasscodeVerifier", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "97", Value: &spec.Bound{Int: 97}}, Secret: true, Relaxed: "matter.js packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:28-44 at db021da0"},
-				{ID: 2, Name: "Discriminator", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 4095", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 4095}}, Relaxed: "matter.js packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:28-44 at db021da0"},
-				{ID: 3, Name: "Iterations", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1000 to 100000", Min: &spec.Bound{Int: 1000}, Max: &spec.Bound{Int: 100000}}, Relaxed: "matter.js packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:28-44 at db021da0"},
-				{ID: 4, Name: "Salt", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "16 to 32", Min: &spec.Bound{Int: 16}, Max: &spec.Bound{Int: 32}}, Relaxed: "matter.js packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:28-44 at db021da0"},
+				{ID: 0, Name: "CommissioningTimeout", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 1, Name: "PakePasscodeVerifier", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "97", Value: &spec.Bound{Int: 97}}, Secret: true, Relaxed: "matter.js packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:28-44 at db021da0"},
+				{ID: 2, Name: "Discriminator", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 4095", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 4095}}, Relaxed: "matter.js packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:28-44 at db021da0"},
+				{ID: 3, Name: "Iterations", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1000 to 100000", Min: &spec.Bound{Int: 1000}, Max: &spec.Bound{Int: 100000}}, Relaxed: "matter.js packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:28-44 at db021da0"},
+				{ID: 4, Name: "Salt", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "16 to 32", Min: &spec.Bound{Int: 16}, Max: &spec.Bound{Int: 32}}, Relaxed: "matter.js packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:28-44 at db021da0"},
 			},
 			Decode: decodeOpenCommissioningWindowRequest,
 		},
 		{
 			ID: CmdOpenBasicCommissioningWindow, Name: "OpenBasicCommissioningWindow", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "BC", Op: spec.ConfName, Name: "BC"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister, Timed: true},
+			Conformance: spec.Conformance{Text: "BC", Op: schema.ConfName, Name: "BC"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Timed: true},
 			Fields: []spec.Field{
-				{ID: 0, Name: "CommissioningTimeout", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "CommissioningTimeout", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeOpenBasicCommissioningWindowRequest,
 		},
 		{
 			ID: CmdRevokeCommissioning, Name: "RevokeCommissioning", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister, Timed: true},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Timed: true},
 			Decode:      decodeRevokeCommissioningRequest,
 		},
 	},

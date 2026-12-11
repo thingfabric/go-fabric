@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureCondition, FeatureWarning, FeatureReplacementProductList)
+	for _, f := range []spec.FeatureBit{FeatureCondition, FeatureWarning, FeatureReplacementProductList} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[ChangeIndicationEnum](t, ChangeIndicationEnumDef, ChangeIndicationOk, ChangeIndicationWarning, ChangeIndicationCritical)
 	spectest.CheckEnum[DegradationDirectionEnum](t, DegradationDirectionEnumDef, DegradationDirectionUp, DegradationDirectionDown)
 	spectest.CheckEnum[ProductIdentifierTypeEnum](t, ProductIdentifierTypeEnumDef, ProductIdentifierTypeUpc, ProductIdentifierTypeGtin8, ProductIdentifierTypeEan, ProductIdentifierTypeGtin14, ProductIdentifierTypeOem)

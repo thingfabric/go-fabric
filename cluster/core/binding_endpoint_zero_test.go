@@ -29,14 +29,10 @@ func TestBinding_EndpointAndClusterZeroArePresent(t *testing.T) {
 		t.Fatal(err)
 	}
 	e := coreEntries(b)
-	if len(e) != 1 || !e[0].HasEndpoint() || e[0].Endpoint != 0 || !e[0].HasCluster() || e[0].Cluster != 0 {
+	if len(e) != 1 || e[0].Endpoint == nil || *e[0].Endpoint != 0 || e[0].Cluster == nil || *e[0].Cluster != 0 {
 		t.Fatalf("entries %+v: endpoint 0 / cluster 0 read as absent", e)
 	}
-	if got, want := e[0].Key(), "1/17//0/0"; got != want {
+	if got, want := core.BindingKey(e[0]), "1/17//0/0"; got != want {
 		t.Fatalf("Key() = %q, want %q", got, want)
-	}
-	// Absent stays absent.
-	if (core.TargetStruct{Node: 1}).HasEndpoint() || (core.TargetStruct{Node: 1, Cluster: 0xFFFFFFFF, ClusterPresent: true}).HasCluster() {
-		t.Fatal("an absent field reads as present")
 	}
 }

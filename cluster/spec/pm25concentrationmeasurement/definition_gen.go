@@ -16,6 +16,7 @@ package pm25concentrationmeasurement
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Cluster identity.
@@ -53,6 +54,12 @@ const (
 	FeatureAverageMeasurement Feature = 1 << 5 // AVG, [MEA]
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the Pm25ConcentrationMeasurement cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // LevelValueEnum is the LevelValueEnum enum8.
 type LevelValueEnum uint8
 
@@ -67,11 +74,11 @@ const (
 
 // LevelValueEnumDef describes LevelValueEnum.
 var LevelValueEnumDef = &spec.Enum{Name: "LevelValueEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Unknown", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Low", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Medium", Conformance: spec.Conformance{Text: "MED", Op: spec.ConfName, Name: "MED"}},
-	{Value: 3, Name: "High", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "Critical", Conformance: spec.Conformance{Text: "CRI", Op: spec.ConfName, Name: "CRI"}},
+	{Value: 0, Name: "Unknown", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Low", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Medium", Conformance: spec.Conformance{Text: "MED", Op: schema.ConfName, Name: "MED"}},
+	{Value: 3, Name: "High", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "Critical", Conformance: spec.Conformance{Text: "CRI", Op: schema.ConfName, Name: "CRI"}},
 }}
 
 // MeasurementMediumEnum is the MeasurementMediumEnum enum8.
@@ -86,9 +93,9 @@ const (
 
 // MeasurementMediumEnumDef describes MeasurementMediumEnum.
 var MeasurementMediumEnumDef = &spec.Enum{Name: "MeasurementMediumEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Air", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Water", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Soil", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Air", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Water", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Soil", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // MeasurementUnitEnum is the MeasurementUnitEnum enum8.
@@ -108,14 +115,14 @@ const (
 
 // MeasurementUnitEnumDef describes MeasurementUnitEnum.
 var MeasurementUnitEnumDef = &spec.Enum{Name: "MeasurementUnitEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Ppm", Conformance: spec.Conformance{Text: "MEA", Op: spec.ConfName, Name: "MEA"}},
-	{Value: 1, Name: "Ppb", Conformance: spec.Conformance{Text: "MEA", Op: spec.ConfName, Name: "MEA"}},
-	{Value: 2, Name: "Ppt", Conformance: spec.Conformance{Text: "MEA", Op: spec.ConfName, Name: "MEA"}},
-	{Value: 3, Name: "Mgm3", Conformance: spec.Conformance{Text: "MEA", Op: spec.ConfName, Name: "MEA"}},
-	{Value: 4, Name: "Ugm3", Conformance: spec.Conformance{Text: "MEA", Op: spec.ConfName, Name: "MEA"}},
-	{Value: 5, Name: "Ngm3", Conformance: spec.Conformance{Text: "MEA", Op: spec.ConfName, Name: "MEA"}},
-	{Value: 6, Name: "Pm3", Conformance: spec.Conformance{Text: "MEA", Op: spec.ConfName, Name: "MEA"}},
-	{Value: 7, Name: "Bqm3", Conformance: spec.Conformance{Text: "MEA", Op: spec.ConfName, Name: "MEA"}},
+	{Value: 0, Name: "Ppm", Conformance: spec.Conformance{Text: "MEA", Op: schema.ConfName, Name: "MEA"}},
+	{Value: 1, Name: "Ppb", Conformance: spec.Conformance{Text: "MEA", Op: schema.ConfName, Name: "MEA"}},
+	{Value: 2, Name: "Ppt", Conformance: spec.Conformance{Text: "MEA", Op: schema.ConfName, Name: "MEA"}},
+	{Value: 3, Name: "Mgm3", Conformance: spec.Conformance{Text: "MEA", Op: schema.ConfName, Name: "MEA"}},
+	{Value: 4, Name: "Ugm3", Conformance: spec.Conformance{Text: "MEA", Op: schema.ConfName, Name: "MEA"}},
+	{Value: 5, Name: "Ngm3", Conformance: spec.Conformance{Text: "MEA", Op: schema.ConfName, Name: "MEA"}},
+	{Value: 6, Name: "Pm3", Conformance: spec.Conformance{Text: "MEA", Op: schema.ConfName, Name: "MEA"}},
+	{Value: 7, Name: "Bqm3", Conformance: spec.Conformance{Text: "MEA", Op: schema.ConfName, Name: "MEA"}},
 }}
 
 // Definition is the Pm25ConcentrationMeasurement cluster definition.
@@ -123,93 +130,93 @@ var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Base: "ConcentrationMeasurement",
 	Features: []spec.Feature{
-		{Name: "MEA", Title: "NumericMeasurement", Bit: 0, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-		{Name: "LEV", Title: "LevelIndication", Bit: 1, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-		{Name: "MED", Title: "MediumLevel", Bit: 2, Conformance: spec.Conformance{Text: "[LEV]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LEV"}}}},
-		{Name: "CRI", Title: "CriticalLevel", Bit: 3, Conformance: spec.Conformance{Text: "[LEV]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LEV"}}}},
-		{Name: "PEA", Title: "PeakMeasurement", Bit: 4, Conformance: spec.Conformance{Text: "[MEA]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "MEA"}}}},
-		{Name: "AVG", Title: "AverageMeasurement", Bit: 5, Conformance: spec.Conformance{Text: "[MEA]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "MEA"}}}},
+		{Name: "MEA", Title: "NumericMeasurement", Bit: 0, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "LEV", Title: "LevelIndication", Bit: 1, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "MED", Title: "MediumLevel", Bit: 2, Conformance: spec.Conformance{Text: "[LEV]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LEV"}}}},
+		{Name: "CRI", Title: "CriticalLevel", Bit: 3, Conformance: spec.Conformance{Text: "[LEV]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LEV"}}}},
+		{Name: "PEA", Title: "PeakMeasurement", Bit: 4, Conformance: spec.Conformance{Text: "[MEA]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "MEA"}}}},
+		{Name: "AVG", Title: "AverageMeasurement", Bit: 5, Conformance: spec.Conformance{Text: "[MEA]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "MEA"}}}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrMeasuredValue, Name: "MeasuredValue",
 			Type:        spec.Type{Name: "single", Kind: spec.KindFloat32},
-			Conformance: spec.Conformance{Text: "MEA", Op: spec.ConfName, Name: "MEA"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "MEA", Op: schema.ConfName, Name: "MEA"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "minMeasuredValue to maxMeasuredValue", Min: &spec.Bound{Ref: "minMeasuredValue"}, Max: &spec.Bound{Ref: "maxMeasuredValue"}},
 		},
 		{
 			ID: AttrMinMeasuredValue, Name: "MinMeasuredValue",
 			Type:        spec.Type{Name: "single", Kind: spec.KindFloat32},
-			Conformance: spec.Conformance{Text: "MEA", Op: spec.ConfName, Name: "MEA"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "MEA", Op: schema.ConfName, Name: "MEA"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
 		},
 		{
 			ID: AttrMaxMeasuredValue, Name: "MaxMeasuredValue",
 			Type:        spec.Type{Name: "single", Kind: spec.KindFloat32},
-			Conformance: spec.Conformance{Text: "MEA", Op: spec.ConfName, Name: "MEA"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "MEA", Op: schema.ConfName, Name: "MEA"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
 			Constraint:  spec.Constraint{Text: "min minMeasuredValue", Min: &spec.Bound{Ref: "minMeasuredValue"}},
 		},
 		{
 			ID: AttrPeakMeasuredValue, Name: "PeakMeasuredValue",
 			Type:        spec.Type{Name: "single", Kind: spec.KindFloat32},
-			Conformance: spec.Conformance{Text: "PEA", Op: spec.ConfName, Name: "PEA"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "PEA", Op: schema.ConfName, Name: "PEA"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "minMeasuredValue to maxMeasuredValue", Min: &spec.Bound{Ref: "minMeasuredValue"}, Max: &spec.Bound{Ref: "maxMeasuredValue"}},
 		},
 		{
 			ID: AttrPeakMeasuredValueWindow, Name: "PeakMeasuredValueWindow",
 			Type:        spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "PEA", Op: spec.ConfName, Name: "PEA"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "PEA", Op: schema.ConfName, Name: "PEA"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 604800", Max: &spec.Bound{Int: 604800}},
 		},
 		{
 			ID: AttrAverageMeasuredValue, Name: "AverageMeasuredValue",
 			Type:        spec.Type{Name: "single", Kind: spec.KindFloat32},
-			Conformance: spec.Conformance{Text: "AVG", Op: spec.ConfName, Name: "AVG"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "AVG", Op: schema.ConfName, Name: "AVG"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "minMeasuredValue to maxMeasuredValue", Min: &spec.Bound{Ref: "minMeasuredValue"}, Max: &spec.Bound{Ref: "maxMeasuredValue"}},
 		},
 		{
 			ID: AttrAverageMeasuredValueWindow, Name: "AverageMeasuredValueWindow",
 			Type:        spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "AVG", Op: spec.ConfName, Name: "AVG"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "AVG", Op: schema.ConfName, Name: "AVG"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 604800", Max: &spec.Bound{Int: 604800}},
 		},
 		{
 			ID: AttrUncertainty, Name: "Uncertainty",
 			Type:        spec.Type{Name: "single", Kind: spec.KindFloat32},
-			Conformance: spec.Conformance{Text: "[MEA]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "MEA"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "[MEA]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "MEA"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrMeasurementUnit, Name: "MeasurementUnit",
 			Type:        spec.Type{Name: "MeasurementUnitEnum", Kind: spec.KindEnum, Bits: 8, Enum: MeasurementUnitEnumDef},
-			Conformance: spec.Conformance{Text: "MEA", Op: spec.ConfName, Name: "MEA"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "MEA", Op: schema.ConfName, Name: "MEA"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrMeasurementMedium, Name: "MeasurementMedium",
 			Type:        spec.Type{Name: "MeasurementMediumEnum", Kind: spec.KindEnum, Bits: 8, Enum: MeasurementMediumEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrLevelValue, Name: "LevelValue",
 			Type:        spec.Type{Name: "LevelValueEnum", Kind: spec.KindEnum, Bits: 8, Enum: LevelValueEnumDef},
-			Conformance: spec.Conformance{Text: "LEV", Op: spec.ConfName, Name: "LEV"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "LEV", Op: schema.ConfName, Name: "LEV"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 	},
 }

@@ -140,7 +140,7 @@ func newStructure(mu *sync.RWMutex, log *slog.Logger, p *persister) *structure {
 		epoch:          &epoch{trusted: true},
 	}
 	s.root = newEndpoint(mu, 0)
-	s.root.deviceType, s.root.classification, s.root.name, s.root.installed = rootNodeDeviceType, string(schema.DeviceClassNode), "RootNode", true
+	s.root.deviceType, s.root.classification, s.root.name, s.root.installed = rootNodeDeviceType, schema.DeviceClassNode, "RootNode", true
 	s.endpoints[0] = s.root
 	s.bytes = imageEndpointBytes
 	return s
@@ -611,8 +611,8 @@ func deviceTypeEntries(v spec.Node) []descriptor.DeviceTypeStruct {
 
 // isApplication is DeviceClassification.isApplication: not a utility —
 // "utility" or "node" (model/src/common/DeviceClassification.ts:52-65).
-func isApplication(classification string) bool {
-	return classification != string(schema.DeviceClassUtility) && classification != string(schema.DeviceClassNode)
+func isApplication(classification schema.DeviceClass) bool {
+	return classification != schema.DeviceClassUtility && classification != schema.DeviceClassNode
 }
 
 // synchronizeDeviceTypes is the DeviceTypeList half of
@@ -633,7 +633,7 @@ func (s *structure) synchronizeDeviceTypes(ep *Endpoint, entries []descriptor.De
 	}
 	for _, dt := range entries {
 		def, known := deviceTypeDefinition(dt.DeviceType)
-		isApp := known && isApplication(string(def.Classification))
+		isApp := known && isApplication(def.Classification)
 		// The root of a node whose type is not RootNode takes the revision
 		// only (:1030-1034).
 		if ep.number == 0 && ep.deviceType != rootNodeDeviceType {
@@ -646,9 +646,9 @@ func (s *structure) synchronizeDeviceTypes(ep *Endpoint, entries []descriptor.De
 			continue
 		}
 		ep.deviceType, ep.deviceRevision, ep.hasRevision = dt.DeviceType, dt.Revision, true
-		ep.classification, ep.name = string(schema.DeviceClassSimple), fmt.Sprintf("Unknown#%04x", dt.DeviceType)
+		ep.classification, ep.name = schema.DeviceClassSimple, fmt.Sprintf("Unknown#%04x", dt.DeviceType)
 		if known {
-			ep.classification, ep.name = string(def.Classification), def.Name
+			ep.classification, ep.name = def.Classification, def.Name
 		}
 		if isApp {
 			break

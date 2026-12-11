@@ -618,11 +618,15 @@ func TestOnFabricRemovedWipesDatastoreOnlyForAnchorFabric(t *testing.T) {
 	counts := func() [6]int {
 		return [6]int{len(d.GroupKeySetList()), len(d.AdminList()), len(d.NodeList()), len(d.NodeACLList()), len(d.EndpointBindingList()), len(d.NodeEndpointList())}
 	}
-	d.OnFabricRemoved(ctx, 2)
+	if err := d.MatterDropFabric(ctx, 2); err != nil {
+		t.Fatalf("MatterDropFabric: %v", err)
+	}
 	if c := counts(); c != [6]int{1, 1, 1, 1, 1, 1} || d.AnchorFabricIndex() != 1 {
 		t.Fatalf("another fabric's removal changed the datastore: %v", c)
 	}
-	d.OnFabricRemoved(ctx, 1)
+	if err := d.MatterDropFabric(ctx, 1); err != nil {
+		t.Fatalf("MatterDropFabric: %v", err)
+	}
 	if c := counts(); c != [6]int{} || d.AnchorFabricIndex() != 0 || d.AnchorNodeID() != 0 {
 		t.Fatalf("the anchor fabric's removal left %v, anchor %d/%d", c, d.AnchorFabricIndex(), d.AnchorNodeID())
 	}

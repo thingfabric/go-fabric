@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -203,11 +205,11 @@ func TestAuxiliaryACLSplitEdges(t *testing.T) {
 	if !ok {
 		t.Fatal("AuxiliaryAcl unreadable")
 	}
-	got := v.([]core.AccessControlAuxiliaryEntryStruct)
+	got := v.([]acldef.AccessControlEntryStruct)
 	if len(got) != 3 {
 		t.Fatalf("AuxiliaryAcl = %d entries, want 3 (the wildcard one, then 4 + 4 subjects): %+v", len(got), got)
 	}
-	if len(got[0].Entry.Subjects) != 0 || len(got[1].Entry.Subjects) != 4 || len(got[2].Entry.Subjects) != 4 {
-		t.Fatalf("AuxiliaryAcl subjects %v %v %v, want [] and 4 + 4", got[0].Entry.Subjects, got[1].Entry.Subjects, got[2].Entry.Subjects)
+	if len(got[0].Subjects.Value) != 0 || len(got[1].Subjects.Value) != 4 || len(got[2].Subjects.Value) != 4 {
+		t.Fatalf("AuxiliaryAcl subjects %v %v %v, want [] and 4 + 4", got[0].Subjects.Value, got[1].Subjects.Value, got[2].Subjects.Value)
 	}
 }

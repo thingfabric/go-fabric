@@ -452,21 +452,10 @@ func (m *ClientManagement) remove(ctx context.Context, fields any) (any, error) 
 	return nil, nil
 }
 
-// MatterFabricRemoved drops the removed fabric's endpoints. Mirrors chip
-// OnFabricRemoved (:272-275) and the example delegate's RemoveFabric
-// (tls-client-management-instance.cpp:391-408).
-func (m *ClientManagement) MatterFabricRemoved(fabricIndex datatype.FabricIndex) {
-	m.FabricRemoved(context.Background(), fabricIndex)
-}
-
-// FabricRemoved is [ClientManagement.MatterFabricRemoved] on ctx.
-func (m *ClientManagement) FabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
-	_ = m.MatterDropFabric(ctx, fabricIndex)
-}
-
-// MatterDropFabric implements [contract.FabricScopedState]: the fabric's
-// endpoints leave ([ClientManagement.MatterFabricRemoved]); the error is
-// the store's.
+// MatterDropFabric implements [contract.FabricScopedState], the one way
+// a removed fabric leaves the server: the fabric's endpoints leave; the
+// error is the store's. Mirrors chip OnFabricRemoved (:272-275) and the
+// example delegate's RemoveFabric (tls-client-management-instance.cpp:391-408).
 func (m *ClientManagement) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	var err error
 	changed := false

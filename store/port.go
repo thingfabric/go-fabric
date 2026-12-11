@@ -84,26 +84,18 @@ type Fabrics interface {
 	// ListFabrics returns every fabric by index ascending.
 	ListFabrics(ctx context.Context) ([]FabricRecord, error)
 	UpdateFabricLabel(ctx context.Context, fabricIndex datatype.FabricIndex, label string) error
-	UpdateFabricVendorID(ctx context.Context, fabricIndex datatype.FabricIndex, vendorID datatype.VendorID) error
 	UpdateFabricNodeID(ctx context.Context, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) error
-	// UpdateFabricVIDVerification replaces the fabric's VID verification
-	// statement and VVSC (nil or empty: none), both in one write. The data
-	// is part of the row: it leaves with the row, and on a
-	// [FabricPendingUpdate] row it changes the live values only, so a
-	// rollback restores the ones the UpdateNOC found. It does not change
-	// the row's [FabricPending] state. Returns [ErrFabricNotFound] for an
-	// index the table does not hold.
-	UpdateFabricVIDVerification(ctx context.Context, fabricIndex datatype.FabricIndex, statement, vvsc []byte) error
-	// UpdateFabricVendorVerification writes what one
-	// SetVIDVerificationStatement changes ([FabricVendorUpdate]): the
-	// vendor id, the VID verification data, or both, in one atomic write —
-	// both land or neither does. Each part keeps the semantics of its own
-	// method (UpdateFabricVendorID, UpdateFabricVIDVerification): on a
-	// [FabricPendingUpdate] row it changes the live values only, so a
-	// rollback restores the ones the UpdateNOC found, and it does not
-	// change the row's [FabricPending] state. An update that names neither
-	// part changes nothing. Returns [ErrFabricNotFound] for an index the
-	// table does not hold.
+	// UpdateFabricVendorVerification is the one writer of a fabric's vendor
+	// id and VID verification data ([FabricVendorUpdate]): what one
+	// SetVIDVerificationStatement changes, and what a restore of an
+	// UpdateNOC writes back — the vendor id, the VID verification statement
+	// and VVSC (nil or empty: none), or both, in one atomic write; both
+	// land or neither does. The data is part of the row: it leaves with
+	// the row, and on a [FabricPendingUpdate] row the write changes the
+	// live values only, so a rollback restores the ones the UpdateNOC
+	// found; it does not change the row's [FabricPending] state. An update
+	// that names neither part changes nothing. Returns [ErrFabricNotFound]
+	// for an index the table does not hold.
 	UpdateFabricVendorVerification(ctx context.Context, fabricIndex datatype.FabricIndex, u FabricVendorUpdate) error
 	// RemoveFabric removes the fabric and every row it owns; see the
 	// cascade above. A pending row is removed like any other.
@@ -121,9 +113,9 @@ type Fabrics interface {
 	// so a second UpdateNOC in the same fail-safe rolls back to the state
 	// before the first; on a [FabricPendingAdd] row it only writes, since
 	// that row's rollback deletes it. While the row is FabricPendingUpdate,
-	// UpdateFabricVendorID, UpdateFabricNodeID and
-	// UpdateFabricVIDVerification change the live values only: what they
-	// write belongs to the pending update and is dropped by its rollback.
+	// UpdateFabricVendorVerification and UpdateFabricNodeID change the
+	// live values only: what they write belongs to the pending update and
+	// is dropped by its rollback.
 	// A crash at any point leaves the row as it was before the call or as
 	// it is after it. Returns [ErrFabricNotFound] for an index the table
 	// does not hold, [ErrIdentityNotFound] for a fabric without an identity,
@@ -186,9 +178,6 @@ type GroupKeys interface {
 	ListGroupKeySets(ctx context.Context, fabricIndex datatype.FabricIndex) ([]GroupKeySet, error)
 	// RemoveGroupKeySet removes the set and the key-map entries naming it.
 	RemoveGroupKeySet(ctx context.Context, fabricIndex datatype.FabricIndex, groupKeySetID uint16) error
-	// RemoveGroupKeysByFabric removes every set and key-map entry of the
-	// fabric.
-	RemoveGroupKeysByFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error
 	SetGroupKeyMapping(ctx context.Context, m GroupKeyMapping) error
 	RemoveGroupKeyMapping(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) error
 	// ReplaceGroupKeyMappings swaps the fabric's key map for mappings in

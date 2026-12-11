@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -28,7 +30,7 @@ func gkmFabricsOf(ctx context.Context, t *testing.T, gkm *core.GroupKeyManagemen
 	}
 	var out []datatype.FabricIndex
 	switch x := v.(type) {
-	case []core.GroupKeyMapStruct:
+	case []gkmdef.GroupKeyMapStruct:
 		for _, e := range x {
 			out = append(out, e.FabricIndex)
 		}

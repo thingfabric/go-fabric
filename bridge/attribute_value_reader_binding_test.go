@@ -43,8 +43,8 @@ func TestAttributeValueReader_BindingAppend(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, ok := av.Value.([]mattercore.TargetStruct)
-	if !ok || len(got) != 1 || got[0].Node != node || got[0].Endpoint != ep || got[0].Cluster != cl {
+	got, ok := av.Value.([]bindingdef.TargetStruct)
+	if !ok || len(got) != 1 || *got[0].Node != node || *got[0].Endpoint != ep || *got[0].Cluster != cl {
 		t.Fatalf("append item decoded %#v", av.Value)
 	}
 	srv := mustNew(mattercore.NewBinding(mattercore.BindingConfig{}))

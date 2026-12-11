@@ -20,7 +20,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/camera"
-	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -303,7 +303,7 @@ func (c *demoCamera) livestreamPrivacyOn() {
 	}
 	for _, s := range provider.Sessions() {
 		c.sessionEnded(s.Id)
-		if err := provider.End(c.lifeContext(), s.Id, uint8(wrdef.WebRTCEndReasonPrivacyMode)); err != nil {
+		if err := provider.End(c.lifeContext(), s.Id, wpdef.WebRTCEndReasonPrivacyMode); err != nil {
 			c.logger.Info("camerasim.privacyend", slog.Uint64("session", uint64(s.Id)), slog.Any("err", err))
 		}
 	}

@@ -9,6 +9,8 @@ import (
 	"errors"
 	"testing"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -149,7 +151,7 @@ func TestExtensionWriteRefusedWhenFabricListingFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 7, FabricFiltered: true})
-	_, err = ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t)}})
+	_, err = ac.MatterWrite(ctx, 0x0001, []acldef.AccessControlExtensionStruct{{Data: encodeExtensionTLV(t)}})
 	if err == nil {
 		t.Fatal("Extension write stored while the fabric listing failed")
 	}
@@ -161,7 +163,7 @@ func TestExtensionWriteRefusedWhenFabricListingFails(t *testing.T) {
 	}
 	// Control: the listing works again and holds fabric 7 — the write lands.
 	st.listErr = nil
-	if _, err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t)}}); err != nil {
+	if _, err := ac.MatterWrite(ctx, 0x0001, []acldef.AccessControlExtensionStruct{{Data: encodeExtensionTLV(t)}}); err != nil {
 		t.Fatalf("write with a working listing: %v", err)
 	}
 }

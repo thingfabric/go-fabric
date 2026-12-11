@@ -126,6 +126,20 @@ type datatype struct {
 	// datatype rather than drop it (none at the pin: every mark sits on a
 	// value).
 	IsSecret bool `json:"isSecret"`
+	// raw is the datatype's whole JSON object, every key included: the
+	// structural comparison of a derived cluster's datatype with its
+	// base's ([generator.sameAsBase]) reads it, not the decoded subset.
+	raw json.RawMessage
+}
+
+// UnmarshalJSON decodes a datatype and keeps its raw JSON.
+func (d *datatype) UnmarshalJSON(b []byte) error {
+	type plain datatype
+	if err := json.Unmarshal(b, (*plain)(d)); err != nil {
+		return err
+	}
+	d.raw = append(json.RawMessage(nil), b...)
+	return nil
 }
 
 func loadSnapshot(path string) (*snapshot, error) {

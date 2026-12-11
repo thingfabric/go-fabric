@@ -16,6 +16,7 @@ package jointfabricadministrator
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -59,12 +60,12 @@ const (
 
 // ICACCSRResponseStatusCodeEnumDef describes ICACCSRResponseStatusCodeEnum.
 var ICACCSRResponseStatusCodeEnumDef = &spec.Enum{Name: "ICACCSRResponseStatusCodeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Ok", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Busy", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "PakeParameterError", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "WindowNotOpen", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "VidNotVerified", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 5, Name: "InvalidAdministratorFabricIndex", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Ok", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Busy", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "PakeParameterError", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "WindowNotOpen", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "VidNotVerified", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 5, Name: "InvalidAdministratorFabricIndex", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ICACResponseStatusEnum is the ICACResponseStatusEnum enum8.
@@ -79,9 +80,9 @@ const (
 
 // ICACResponseStatusEnumDef describes ICACResponseStatusEnum.
 var ICACResponseStatusEnumDef = &spec.Enum{Name: "ICACResponseStatusEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Ok", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "InvalidPublicKey", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "InvalidIcac", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Ok", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "InvalidPublicKey", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "InvalidIcac", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // TransferAnchorResponseStatusEnum is the TransferAnchorResponseStatusEnum enum8.
@@ -96,9 +97,9 @@ const (
 
 // TransferAnchorResponseStatusEnumDef describes TransferAnchorResponseStatusEnum.
 var TransferAnchorResponseStatusEnumDef = &spec.Enum{Name: "TransferAnchorResponseStatusEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Ok", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "TransferAnchorStatusDatastoreBusy", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "TransferAnchorStatusNoUserConsent", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Ok", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "TransferAnchorStatusDatastoreBusy", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "TransferAnchorStatusNoUserConsent", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // IcaccsrRequestRequest is the IcaccsrRequest command payload.
@@ -386,8 +387,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrAdministratorFabricIndex, Name: "AdministratorFabricIndex",
 			Type:        spec.Type{Name: "fabric-idx", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}},
 		},
@@ -396,83 +397,83 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdIcaccsrRequest, Name: "IcaccsrRequest", Direction: spec.Request,
 			Response:    "IcaccsrResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Decode:      decodeIcaccsrRequestRequest,
 		},
 		{
 			ID: CmdIcaccsrResponse, Name: "IcaccsrResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "StatusCode", Type: spec.Type{Name: "ICACCSRResponseStatusCodeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ICACCSRResponseStatusCodeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "Icaccsr", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "StatusCode == Ok, O", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfEq, Args: []spec.Conformance{{Op: spec.ConfName, Name: "StatusCode"}, {Op: spec.ConfName, Name: "Ok"}}}, {Op: spec.ConfOptional}}}, Constraint: spec.Constraint{Text: "max 600", Max: &spec.Bound{Int: 600}}},
+				{ID: 0, Name: "StatusCode", Type: spec.Type{Name: "ICACCSRResponseStatusCodeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ICACCSRResponseStatusCodeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "Icaccsr", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "StatusCode == Ok, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfEq, Args: []spec.Conformance{{Op: schema.ConfName, Name: "StatusCode"}, {Op: schema.ConfName, Name: "Ok"}}}, {Op: schema.ConfOptional}}}, Constraint: spec.Constraint{Text: "max 600", Max: &spec.Bound{Int: 600}}},
 			},
 			Decode: decodeIcaccsrResponse,
 		},
 		{
 			ID: CmdAddIcac, Name: "AddIcac", Direction: spec.Request,
 			Response:    "IcacResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "IcacValue", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 400", Max: &spec.Bound{Int: 400}}},
+				{ID: 0, Name: "IcacValue", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 400", Max: &spec.Bound{Int: 400}}},
 			},
 			Decode: decodeAddIcacRequest,
 		},
 		{
 			ID: CmdIcacResponse, Name: "IcacResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "StatusCode", Type: spec.Type{Name: "ICACResponseStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: ICACResponseStatusEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "StatusCode", Type: spec.Type{Name: "ICACResponseStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: ICACResponseStatusEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeIcacResponse,
 		},
 		{
 			ID: CmdOpenJointCommissioningWindow, Name: "OpenJointCommissioningWindow", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "CommissioningTimeout", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 1, Name: "PakePasscodeVerifier", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "97", Value: &spec.Bound{Int: 97}}, Secret: true},
-				{ID: 2, Name: "Discriminator", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 4095", Max: &spec.Bound{Int: 4095}}},
-				{ID: 3, Name: "Iterations", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1000 to 100000", Min: &spec.Bound{Int: 1000}, Max: &spec.Bound{Int: 100000}}},
-				{ID: 4, Name: "Salt", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "16 to 32", Min: &spec.Bound{Int: 16}, Max: &spec.Bound{Int: 32}}},
+				{ID: 0, Name: "CommissioningTimeout", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 1, Name: "PakePasscodeVerifier", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "97", Value: &spec.Bound{Int: 97}}, Secret: true},
+				{ID: 2, Name: "Discriminator", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 4095", Max: &spec.Bound{Int: 4095}}},
+				{ID: 3, Name: "Iterations", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1000 to 100000", Min: &spec.Bound{Int: 1000}, Max: &spec.Bound{Int: 100000}}},
+				{ID: 4, Name: "Salt", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "16 to 32", Min: &spec.Bound{Int: 16}, Max: &spec.Bound{Int: 32}}},
 			},
 			Decode: decodeOpenJointCommissioningWindowRequest,
 		},
 		{
 			ID: CmdTransferAnchorRequest, Name: "TransferAnchorRequest", Direction: spec.Request,
 			Response:    "TransferAnchorResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Decode:      decodeTransferAnchorRequestRequest,
 		},
 		{
 			ID: CmdTransferAnchorResponse, Name: "TransferAnchorResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "StatusCode", Type: spec.Type{Name: "TransferAnchorResponseStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: TransferAnchorResponseStatusEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "StatusCode", Type: spec.Type{Name: "TransferAnchorResponseStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: TransferAnchorResponseStatusEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeTransferAnchorResponse,
 		},
 		{
 			ID: CmdTransferAnchorComplete, Name: "TransferAnchorComplete", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Decode:      decodeTransferAnchorCompleteRequest,
 		},
 		{
 			ID: CmdAnnounceJointFabricAdministrator, Name: "AnnounceJointFabricAdministrator", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "EndpointId", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "EndpointId", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeAnnounceJointFabricAdministratorRequest,
 		},

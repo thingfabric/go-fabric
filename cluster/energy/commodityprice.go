@@ -250,7 +250,7 @@ func (s *CommodityPriceServer) SetForecast(forecast []cp.CommodityPriceStruct) e
 // setForecast is [CommodityPriceServer.SetForecast] as a part of the host
 // set tx collects; nil outside one.
 func (s *CommodityPriceServer) setForecast(tx *specserver.Tx, forecast []cp.CommodityPriceStruct) error {
-	if !s.HasFeature("FORE") {
+	if !s.HasFeature(cp.FeatureForecasting) {
 		return errors.New("energy: CommodityPrice: PriceForecast needs the Forecasting feature")
 	}
 	if len(forecast) > commodityPriceMaxForecastEntries {

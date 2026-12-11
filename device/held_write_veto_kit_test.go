@@ -62,7 +62,7 @@ func TestHeldValueWriteReachesNoVetoInTheKit(t *testing.T) {
 			}
 			for _, id := range srv.MatterDescribe().Attributes {
 				a := def.Attribute(id)
-				if a == nil || !a.Writable() || a.Access.Fabric == "F" {
+				if a == nil || !a.Writable() || a.Access.Fabric == spec.FabricScoped {
 					continue
 				}
 				cur, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)

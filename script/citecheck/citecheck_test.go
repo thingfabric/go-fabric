@@ -214,7 +214,12 @@ import (
 // names handleRequest's `default` case in client/interaction/handler.go,
 // which keeps its row out: 388 (measured by make cite-report on the
 // charge-2 integration).
-const citecheckDriftRatchet = 388
+// Review wave C, charge 3 (C-K and C-G1 on one branch): C-K's
+// BindingManager.ts entryKey citation in cluster/core/binding.go, lifted
+// to the pin, closes its drift row — not a chip line, which citecheck
+// does not count: 387 (measured by make cite-report on the charge-3
+// integration).
+const citecheckDriftRatchet = 387
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit

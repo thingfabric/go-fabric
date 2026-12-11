@@ -813,7 +813,7 @@ func (p *Provider) provideIceCandidates(ctx context.Context, fields any) (any, e
 // reason is UnknownReason, as a removed fabric's sessions end; the port's
 // error, if any, joins the FAILURE's message.
 func (p *Provider) abandonSession(ctx context.Context, id uint16, cause error) error {
-	if err := p.port.EndSession(ctx, id, uint8(wpdef.WebRTCEndReasonUnknownReason)); err != nil {
+	if err := p.port.EndSession(ctx, id, wpdef.WebRTCEndReasonUnknownReason); err != nil {
 		return spec.Errorf(im.StatusFailure, "%w (ending the session at the port: %s)", cause, err.Error())
 	}
 	return spec.Errorf(im.StatusFailure, "%w", cause)
@@ -838,8 +838,8 @@ func (p *Provider) endSession(ctx context.Context, fields any) (any, error) {
 	if _, ok := p.matchingSession(ctx, req.WebRtcSessionId); !ok { // :1211
 		return nil, spec.Errorf(im.StatusNotFound, "WebRtcTransportProvider: session %d not found", req.WebRtcSessionId)
 	}
-	perr := p.port.EndSession(ctx, req.WebRtcSessionId, req.Reason)      // :1215
-	serr := p.removeSession(contract.OriginCommand, req.WebRtcSessionId) // :1218
+	perr := p.port.EndSession(ctx, req.WebRtcSessionId, wpdef.WebRTCEndReasonEnum(req.Reason)) // :1215
+	serr := p.removeSession(contract.OriginCommand, req.WebRtcSessionId)                       // :1218
 	if perr != nil {
 		return nil, portError("EndSession", perr)
 	}

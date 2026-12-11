@@ -44,7 +44,7 @@ func TestParityMatterJS_OTAProviderDefinition(t *testing.T) {
 	}
 	for _, cmd := range []datatype.CommandID{provdef.CmdQueryImage, provdef.CmdApplyUpdateRequest, provdef.CmdNotifyUpdateApplied} {
 		c := provdef.Definition.Command(cmd, spec.Request)
-		if c == nil || c.Access.WritePrivilege() != spec.PrivilegeOperate {
+		if c == nil || c.Access.WritePrivilege() != datatype.PrivilegeOperate {
 			t.Errorf("command 0x%02X access %+v, want Operate", cmd, c)
 		}
 	}

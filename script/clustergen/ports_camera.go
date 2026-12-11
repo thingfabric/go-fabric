@@ -24,7 +24,7 @@ var cameraPorts = map[string]portSet{
 				"Offer(ctx context.Context, session WebRTCSessionStruct, req OfferRequest)",
 				"Answer(ctx context.Context, session WebRTCSessionStruct, sdp string)",
 				"IceCandidates(ctx context.Context, session WebRTCSessionStruct, candidates []ICECandidateStruct)",
-				"End(ctx context.Context, session WebRTCSessionStruct, reason uint8)",
+				"End(ctx context.Context, session WebRTCSessionStruct, reason WebRTCEndReasonEnum)",
 			},
 		}, {
 			name:     "RequestorRefusals",
@@ -256,7 +256,7 @@ var cameraPorts = map[string]portSet{
 				"ProvideOffer(ctx context.Context, args OfferArgs) (session WebRTCSessionStruct, err error)",
 				"ProvideAnswer(ctx context.Context, sessionID uint16, sdp string) error",
 				"ProvideIceCandidates(ctx context.Context, sessionID uint16, candidates []ICECandidateStruct) error",
-				"EndSession(ctx context.Context, sessionID uint16, reason uint8) error",
+				"EndSession(ctx context.Context, sessionID uint16, reason WebRTCEndReasonEnum) error",
 			},
 		}},
 		// Issue #590, decision 619: the bounds of the kit's server

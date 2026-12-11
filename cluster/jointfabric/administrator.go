@@ -132,6 +132,7 @@ var (
 	_ contract.ClusterServer           = (*Administrator)(nil)
 	_ contract.ClusterDataVersion      = (*Administrator)(nil)
 	_ contract.AttributeChangeNotifier = (*Administrator)(nil)
+	_ contract.FabricScopedState       = (*Administrator)(nil)
 	_ specserver.AttributeSetter       = (*Administrator)(nil)
 	_ specserver.CommandRegistrar      = (*Administrator)(nil)
 )
@@ -311,28 +312,51 @@ func (a *Administrator) OnCommissioningComplete(ctx context.Context) {
 	a.takeAnchor(ctx, fabrics)
 }
 
-// OnFabricRemoved forgets the VID verification of the removed fabric
-// (JointFabricAdministrator.h:60-66), sets AdministratorFabricIndex null
-// when the removed fabric is its, so that no command passes the "index
-// set" check on a fabric that is gone (R2-P6-fsm-1104; the recording of
-// the anchor is the module's, so is its end), and hands the removal to
-// the Datastore — a host that wires the two outside the node reaches the
-// datastore through this call. The node also reaches the datastore as a
-// [contract.FabricScopedState]; its removal is idempotent
-// ([Datastore.MatterDropFabric]), so the second call changes nothing
-// (R2-P6-err-1120).
-func (a *Administrator) OnFabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
+// MatterDropFabric implements [contract.FabricScopedState], the one way
+// a removed fabric leaves the server: it forgets the VID verification of
+// the removed fabric (JointFabricAdministrator.h:60-66), sets
+// AdministratorFabricIndex null when the removed fabric is its, so that no
+// command passes the "index set" check on a fabric that is gone
+// (R2-P6-fsm-1104; the recording of the anchor is the module's, so is its
+// end), and hands the removal to the Datastore — a host that wires the two
+// outside the node reaches the datastore through this call. The node also
+// reaches the datastore as a [contract.FabricScopedState]; its removal is
+// idempotent ([Datastore.MatterDropFabric]), so the second call changes
+// nothing (R2-P6-err-1120). The error is the datastore's, or a refused
+// clear of AdministratorFabricIndex.
+func (a *Administrator) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	a.mu.Lock()
 	if a.vidVerified == fabricIndex {
 		a.vidVerified = 0
 	}
 	a.mu.Unlock()
+	var errs []error
 	if fabricIndex != invalidFabricByte && a.administratorFabricIndex() == fabricIndex {
-		_ = a.srv.SetAttributes(specbase.Values{jfadef.AttrAdministratorFabricIndex: nil})
+		if err := a.srv.SetAttributes(specbase.Values{jfadef.AttrAdministratorFabricIndex: nil}); err != nil {
+			errs = append(errs, fmt.Errorf("jointfabric: clear AdministratorFabricIndex %d: %w", fabricIndex, err))
+		}
 	}
 	if a.datastore != nil {
-		a.datastore.OnFabricRemoved(ctx, fabricIndex)
+		errs = append(errs, a.datastore.MatterDropFabric(ctx, fabricIndex))
 	}
+	return errors.Join(errs...)
+}
+
+// MatterHeldFabrics implements [contract.FabricScopedState]: the fabric
+// whose VID verification the server keeps and the fabric
+// AdministratorFabricIndex names, each when set. The datastore states its
+// own.
+func (a *Administrator) MatterHeldFabrics() []datatype.FabricIndex {
+	var out []datatype.FabricIndex
+	a.mu.Lock()
+	if a.vidVerified != 0 {
+		out = append(out, a.vidVerified)
+	}
+	a.mu.Unlock()
+	if idx := a.administratorFabricIndex(); idx != invalidFabricByte && !slices.Contains(out, idx) {
+		out = append(out, idx)
+	}
+	return out
 }
 
 // nocCATs are the CASE Authenticated Tags of a NOC's subject.

@@ -20,7 +20,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
-	ovendef "thingfabric.dev/go-fabric/cluster/spec/ovencavityoperationalstate"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/device"
 )
@@ -144,14 +143,14 @@ func TestWasherFaultBlocksStart(t *testing.T) {
 	if err := f.applyPipeCommand(pipeCommand{Name: "OperationalStateChange", Device: "Generic", Operation: "OnFault", Param: &one}); err != nil {
 		t.Fatalf("OnFault 2: %v", err)
 	}
-	got, err := f.washer.HandleOperationalCommand(context.Background(), opdef.CmdStart)
+	got, err := f.washer.Start(context.Background())
 	if err != nil || got.ErrorStateId != opdef.ErrorStateUnableToStartOrResume {
 		t.Fatalf("Start after a fault = %+v, %v; want UnableToStartOrResume", got, err)
 	}
 	if err := f.applyPipeCommand(pipeCommand{Name: "OperationalStateChange", Device: "Generic", Operation: "OnFault", Param: &zero}); err != nil {
 		t.Fatalf("OnFault 0: %v", err)
 	}
-	got, err = f.washer.HandleOperationalCommand(context.Background(), opdef.CmdStart)
+	got, err = f.washer.Start(context.Background())
 	if err != nil || got.ErrorStateId != opdef.ErrorStateNoError {
 		t.Fatalf("Start after the fault cleared = %+v, %v; want NoError", got, err)
 	}
@@ -190,7 +189,7 @@ func TestWasherStopReportsTheCycleTimes(t *testing.T) {
 		w.ops.Underlying().(contract.EventReceiver).SetMatterEventEmitter(events)
 		w.ops.Underlying().(contract.EndpointReceiver).SetEndpoint(1) // mounted, as the bridge mounts it
 		ctx := context.Background()
-		if got, err := w.HandleOperationalCommand(ctx, opdef.CmdStart); err != nil || got.ErrorStateId != opdef.ErrorStateNoError {
+		if got, err := w.Start(ctx); err != nil || got.ErrorStateId != opdef.ErrorStateNoError {
 			t.Fatalf("Start = %+v, %v", got, err)
 		}
 		time.Sleep(washCycleSeconds*time.Second + time.Second)
@@ -199,14 +198,14 @@ func TestWasherStopReportsTheCycleTimes(t *testing.T) {
 			t.Errorf("OperationalState after the countdown = %v, want still Running", v)
 		}
 		// A pause of 10 s counts into the total and into PausedTime.
-		if _, err := w.HandleOperationalCommand(ctx, opdef.CmdPause); err != nil {
+		if _, err := w.Pause(ctx); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(10 * time.Second)
-		if _, err := w.HandleOperationalCommand(ctx, opdef.CmdResume); err != nil {
+		if _, err := w.Resume(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if got, err := w.HandleOperationalCommand(ctx, opdef.CmdStop); err != nil || got.ErrorStateId != opdef.ErrorStateNoError {
+		if got, err := w.Stop(ctx); err != nil || got.ErrorStateId != opdef.ErrorStateNoError {
 			t.Fatalf("Stop = %+v, %v", got, err)
 		}
 		if v := w.ops.Get().OperationalState; v != opdef.OperationalStateStopped {
@@ -273,15 +272,15 @@ func TestSmokeTestButtonIsIgnoredWhileAlarming(t *testing.T) {
 func TestOvenPipeDrivesTheCavity(t *testing.T) {
 	f, _ := startFleetBridge(t)
 	cavity := f.oven.cavity
-	state := func() ovendef.OperationalStateEnum { return cavity.server().Get().OperationalState }
+	state := func() opdef.OperationalStateEnum { return cavity.server().Get().OperationalState }
 	for _, step := range []struct {
 		op   string
-		want ovendef.OperationalStateEnum
+		want opdef.OperationalStateEnum
 	}{
-		{"Start", ovendef.OperationalStateRunning},
-		{"Pause", ovendef.OperationalStatePaused},
-		{"Resume", ovendef.OperationalStateRunning},
-		{"Stop", ovendef.OperationalStateStopped},
+		{"Start", opdef.OperationalStateRunning},
+		{"Pause", opdef.OperationalStatePaused},
+		{"Resume", opdef.OperationalStateRunning},
+		{"Stop", opdef.OperationalStateStopped},
 	} {
 		if err := f.applyPipeCommand(pipeCommand{Name: "OperationalStateChange", Device: "Oven", Operation: step.op}); err != nil {
 			t.Fatalf("%s: %v", step.op, err)
@@ -290,29 +289,29 @@ func TestOvenPipeDrivesTheCavity(t *testing.T) {
 			t.Fatalf("after %s: OperationalState = %d, want %d", step.op, got, step.want)
 		}
 	}
-	fault := uint8(ovendef.ErrorStateUnableToStartOrResume)
+	fault := uint8(opdef.ErrorStateUnableToStartOrResume)
 	if err := f.applyPipeCommand(pipeCommand{Name: "OperationalStateChange", Device: "Oven", Operation: "OnFault", Param: &fault}); err != nil {
 		t.Fatalf("OnFault: %v", err)
 	}
-	if got := state(); got != ovendef.OperationalStateError {
+	if got := state(); got != opdef.OperationalStateError {
 		t.Fatalf("after OnFault: OperationalState = %d, want Error", got)
 	}
-	if e := cavity.server().Get().OperationalError; e.ErrorStateId != ovendef.ErrorStateUnableToStartOrResume {
+	if e := cavity.server().Get().OperationalError; e.ErrorStateId != opdef.ErrorStateUnableToStartOrResume {
 		t.Fatalf("OperationalError = %#v, want UnableToStartOrResume", e)
 	}
 	// Start while the fault stands is UnableToStartOrResume, as CHIP's oven
 	// delegate answers (HandleStartStateCallback :139-146; TC-OVENOPSTATE-2.2
 	// step 17); clearing it with OnFault 0 lets Start through.
-	got, err := cavity.cycle().handle(ovendef.CmdStart)
-	if err != nil || got != uint8(ovendef.ErrorStateUnableToStartOrResume) {
+	got, err := cavity.cycle().Start(context.Background())
+	if err != nil || got.ErrorStateId != opdef.ErrorStateUnableToStartOrResume {
 		t.Fatalf("Start under a fault = %+v, %v; want UnableToStartOrResume", got, err)
 	}
-	zero := uint8(ovendef.ErrorStateNoError)
+	zero := uint8(opdef.ErrorStateNoError)
 	if err := f.applyPipeCommand(pipeCommand{Name: "OperationalStateChange", Device: "Oven", Operation: "OnFault", Param: &zero}); err != nil {
 		t.Fatalf("OnFault 0: %v", err)
 	}
-	got, err = cavity.cycle().handle(ovendef.CmdStart)
-	if err != nil || got != uint8(ovendef.ErrorStateNoError) {
+	got, err = cavity.cycle().Start(context.Background())
+	if err != nil || got.ErrorStateId != opdef.ErrorStateNoError {
 		t.Fatalf("Start after the fault cleared = %+v, %v; want NoError", got, err)
 	}
 	if err := f.applyPipeCommand(pipeCommand{Name: "OperationalStateChange", Device: "Oven", Operation: "Bake"}); !errors.Is(err, errUnknownPipeCommand) {

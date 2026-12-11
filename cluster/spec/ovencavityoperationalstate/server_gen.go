@@ -10,6 +10,7 @@ import (
 	"errors"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -20,12 +21,12 @@ import (
 // slice. [Server.Get] fills it from the stored values; an attribute the
 // server does not serve stays at its zero value.
 type State struct {
-	PhaseList            *[]string                // attribute 0x0000: list[string], M, R V, X
-	CurrentPhase         *uint8                   // attribute 0x0001: uint8, M, R V, X
-	CountdownTime        *uint32                  // attribute 0x0002: elapsed-s, O, R V, X Q
-	OperationalStateList []OperationalStateStruct // attribute 0x0003: list[OperationalStateStruct], M, R V
-	OperationalState     OperationalStateEnum     // attribute 0x0004: OperationalStateEnum, M, R V
-	OperationalError     ErrorStateStruct         // attribute 0x0005: ErrorStateStruct, M, R V
+	PhaseList            *[]string                                 // attribute 0x0000: list[string], M, R V, X
+	CurrentPhase         *uint8                                    // attribute 0x0001: uint8, M, R V, X
+	CountdownTime        *uint32                                   // attribute 0x0002: elapsed-s, O, R V, X Q
+	OperationalStateList []operationalstate.OperationalStateStruct // attribute 0x0003: list[OperationalStateStruct], M, R V
+	OperationalState     operationalstate.OperationalStateEnum     // attribute 0x0004: OperationalStateEnum, M, R V
+	OperationalError     operationalstate.ErrorStateStruct         // attribute 0x0005: ErrorStateStruct, M, R V
 }
 
 // Clone returns a deep copy of st: every list, octet string, nullable
@@ -61,11 +62,11 @@ func (st State) Clone() State {
 		x := *p
 		return &x
 	}(st.CountdownTime)
-	c.OperationalStateList = func(s []OperationalStateStruct) []OperationalStateStruct {
+	c.OperationalStateList = func(s []operationalstate.OperationalStateStruct) []operationalstate.OperationalStateStruct {
 		if s == nil {
 			return nil
 		}
-		out := make([]OperationalStateStruct, len(s))
+		out := make([]operationalstate.OperationalStateStruct, len(s))
 		for i := range s {
 			out[i] = s[i].Clone()
 		}
@@ -79,13 +80,13 @@ func (st State) Clone() State {
 // others are left as they are.
 // Null lists the nullable attributes the patch sets to null.
 type Patch struct {
-	PhaseList            *[]string                 // attribute 0x0000
-	CurrentPhase         *uint8                    // attribute 0x0001
-	CountdownTime        *uint32                   // attribute 0x0002
-	OperationalStateList *[]OperationalStateStruct // attribute 0x0003
-	OperationalState     *OperationalStateEnum     // attribute 0x0004
-	OperationalError     *ErrorStateStruct         // attribute 0x0005
-	Null                 []datatype.AttributeID    // attribute ids set to null
+	PhaseList            *[]string                                  // attribute 0x0000
+	CurrentPhase         *uint8                                     // attribute 0x0001
+	CountdownTime        *uint32                                    // attribute 0x0002
+	OperationalStateList *[]operationalstate.OperationalStateStruct // attribute 0x0003
+	OperationalState     *operationalstate.OperationalStateEnum     // attribute 0x0004
+	OperationalError     *operationalstate.ErrorStateStruct         // attribute 0x0005
+	Null                 []datatype.AttributeID                     // attribute ids set to null
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -138,7 +139,7 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrCountdownTime] = *p.CountdownTime
 	}
 	if p.OperationalStateList != nil {
-		v[AttrOperationalStateList] = spec.List[OperationalStateStruct](*p.OperationalStateList)
+		v[AttrOperationalStateList] = spec.List[operationalstate.OperationalStateStruct](*p.OperationalStateList)
 	}
 	if p.OperationalState != nil {
 		v[AttrOperationalState] = *p.OperationalState
@@ -285,12 +286,17 @@ func (s *Server) RecordOperationCompletion(data OperationCompletionEvent) error 
 }
 
 // CommandHandler performs a command the kit's server accepted and
-// checked against the state (cluster/opstate): it moves
-// OperationalState through the device's typed Set and returns the
-// ErrorStateStruct the response reports, the zero value for
-// NoError; an error answers its status, FAILURE without one.
+// checked against the state (cluster/opstate), one method per
+// command the cluster defines: it moves OperationalState through the
+// device's typed Set and returns the ErrorStateStruct the response
+// reports, the zero value for NoError; an error answers its status,
+// FAILURE without one. A command the declaration does not accept
+// (Declare.Commands) is never called.
 type CommandHandler interface {
-	HandleOperationalCommand(ctx context.Context, cmdID datatype.CommandID) (ErrorStateStruct, error)
+	// Stop performs the Stop command.
+	Stop(ctx context.Context) (operationalstate.ErrorStateStruct, error)
+	// Start performs the Start command.
+	Start(ctx context.Context) (operationalstate.ErrorStateStruct, error)
 }
 
 // Declare is the declaration of the OvenCavityOperationalState cluster on a device:

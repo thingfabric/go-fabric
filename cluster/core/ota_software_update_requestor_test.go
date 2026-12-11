@@ -578,7 +578,9 @@ func TestOTARequestor_DefaultProvidersWrite(t *testing.T) {
 	if _, err := h.r.MatterWrite(fabricCtx(1), otadef.AttrUpdateState, uint8(1)); err == nil {
 		t.Fatal("UpdateState written")
 	}
-	h.r.FabricRemoved(2)
+	if err := h.r.MatterDropFabric(context.Background(), 2); err != nil {
+		t.Fatalf("MatterDropFabric: %v", err)
+	}
 	if v, _ := h.r.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrDefaultOtaProviders); len(v.(spec.List[otadef.ProviderLocation])) != 1 { //nolint:forcetypeassert // test
 		t.Fatal("fabric 2's entry survived its removal")
 	}

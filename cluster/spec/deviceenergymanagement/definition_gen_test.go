@@ -30,6 +30,11 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeaturePowerAdjustment, FeaturePowerForecastReporting, FeatureStateForecastReporting, FeatureStartTimeAdjustment, FeaturePausable, FeatureForecastAdjustment, FeatureConstraintBasedAdjustment)
+	for _, f := range []spec.FeatureBit{FeaturePowerAdjustment, FeaturePowerForecastReporting, FeatureStateForecastReporting, FeatureStartTimeAdjustment, FeaturePausable, FeatureForecastAdjustment, FeatureConstraintBasedAdjustment} {
+		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+		}
+	}
 	spectest.CheckEnum[AdjustmentCauseEnum](t, AdjustmentCauseEnumDef, AdjustmentCauseLocalOptimization, AdjustmentCauseGridOptimization)
 	spectest.CheckEnum[CauseEnum](t, CauseEnumDef, CauseNormalCompletion, CauseOffline, CauseFault, CauseUserOptOut, CauseCancelled)
 	spectest.CheckEnum[CostTypeEnum](t, CostTypeEnumDef, CostTypeFinancial, CostTypeGhgEmissions, CostTypeComfort, CostTypeTemperature)

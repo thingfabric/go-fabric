@@ -229,7 +229,7 @@ func (d *Device) missingInitial(ctx context.Context) []InitialRequirement {
 // as answered.
 func answersRead(ctx context.Context, srv contract.ClusterServer, def *spec.Cluster, attr datatype.AttributeID) bool {
 	if srv.MatterDescribe().FilteredRead && def != nil {
-		if a := def.Attribute(attr); a != nil && a.Access.Fabric != "" {
+		if a := def.Attribute(attr); a != nil && a.Access.Fabric.IsScoped() {
 			// A fabric-scoped attribute answers a request only (the
 			// dispatcher never lets MatterRead stand in for it); New has
 			// none to judge it by.

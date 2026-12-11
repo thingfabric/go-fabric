@@ -8,9 +8,10 @@ import (
 	"errors"
 	"testing"
 
+	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+
 	"thingfabric.dev/go-fabric/contract"
 
-	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -22,10 +23,10 @@ import (
 const bindingTableSize = 4 * 16
 
 // groupTargets is n group entries, groups first to first+n-1.
-func groupTargets(first, n int) []core.TargetStruct {
-	out := make([]core.TargetStruct, 0, n)
+func groupTargets(first, n int) []bindingdef.TargetStruct {
+	out := make([]bindingdef.TargetStruct, 0, n)
 	for i := range n {
-		out = append(out, core.TargetStruct{Group: datatype.GroupID(first + i)}) //nolint:gosec // the test's groups stay far below 65536
+		out = append(out, bindingdef.TargetStruct{Group: new(datatype.GroupID(first + i))}) //nolint:gosec // the test's groups stay far below 65536
 	}
 	return out
 }
@@ -68,8 +69,8 @@ func TestBinding_ListIsBounded(t *testing.T) {
 	if st := bindingWriteStatus(func() error { _, err := b.MatterWrite(fabric(5), 0x0000, groupTargets(1, 1)); return err }()); st != im.StatusResourceExhausted {
 		t.Fatalf("fabric 5 writes one entry past the table: status %v, want RESOURCE_EXHAUSTED", st)
 	}
-	if v, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); len(v.([]core.TargetStruct)) != bindingTableSize {
-		t.Fatalf("the refused write changed the list: %d entries", len(v.([]core.TargetStruct)))
+	if v, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); len(v.([]bindingdef.TargetStruct)) != bindingTableSize {
+		t.Fatalf("the refused write changed the list: %d entries", len(v.([]bindingdef.TargetStruct)))
 	}
 	if _, err := b.MatterWrite(fabric(1), 0x0000, groupTargets(1, bindingFabricShare-1)); err != nil {
 		t.Fatalf("fabric 1 shortens its list by one: %v", err)
@@ -78,7 +79,11 @@ func TestBinding_ListIsBounded(t *testing.T) {
 		t.Fatalf("fabric 5 writes the one entry the table has room for: %v", err)
 	}
 	if st := bindingWriteStatus(func() error {
-		_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, groupTargets(1, bindingTableSize+1))
+		list := groupTargets(1, bindingTableSize+1)
+		for i := range list {
+			list[i].FabricIndex = 1 // a local writer states each entry's fabric
+		}
+		_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, list)
 		return err
 	}()); st != im.StatusResourceExhausted {
 		t.Fatalf("a local writer's list past the table: status %v, want RESOURCE_EXHAUSTED", st)

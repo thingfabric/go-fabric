@@ -569,7 +569,7 @@ func (r *Requestor) end(ctx context.Context, fields any) (any, error) {
 		return nil, r.refuse(ctx, wrdef.SignalEnd, key)
 	}
 	if r.port != nil {
-		r.port.End(ctx, session, req.Reason)
+		r.port.End(ctx, session, wrdef.WebRTCEndReasonEnum(req.Reason))
 	}
 	return nil, nil
 }

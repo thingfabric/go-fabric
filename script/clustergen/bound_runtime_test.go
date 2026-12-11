@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	matterid "thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestBoundNodeTypesAreComputed holds the generator's list of bound
@@ -67,11 +68,11 @@ func TestBoundNodeTypesAreComputed(t *testing.T) {
 		}
 		return nil, false
 	}
-	mandatory := spec.Conformance{Text: "M", Op: spec.ConfMandatory}
+	mandatory := spec.Conformance{Text: "M", Op: schema.ConfMandatory}
 	attr := func(id uint32, name string, typ spec.Type, c spec.Constraint) spec.Attribute {
 		return spec.Attribute{
 			ID: matterid.AttributeID(id), Name: name, Type: typ, Conformance: mandatory, Constraint: c,
-			Access: spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Access: spec.Access{RW: spec.RWReadWrite, Read: matterid.PrivilegeView, Write: matterid.PrivilegeOperate},
 		}
 	}
 	admits := func(t *testing.T, expr string, value uint64) bool {

@@ -424,8 +424,9 @@ deliberately omits the `EpochKey*` fields per §11.2.10.6.3
 - **Key rotation and epoch-start enforcement at use time.** The write path
   validates epoch ordering (`:520-530`); nothing consumes `EpochStartTime` to
   retire a key, because nothing consumes the keys at all.
-- **Deletion is not shredding.** `RemoveGroupKeySet` / `RemoveGroupKeysByFabric`
-  (`store/groupkeys.go:120`, `:134`) issue SQL `DELETE`s. Whether the bytes
+- **Deletion is not shredding.** `RemoveGroupKeySet` (`store/groupkeys.go`)
+  and `RemoveFabric`, which takes the fabric's group keys along in the same
+  transaction (`store/fabric.go:732-742`, `:776`), issue SQL `DELETE`s. Whether the bytes
   survive in the SQLite file or WAL afterwards is **NOT VERIFIED** — and no
   `VACUUM` or secure-delete pragma appears in `store/schema.sql`.
 

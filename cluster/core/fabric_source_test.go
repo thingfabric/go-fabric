@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -37,7 +39,7 @@ func (l fabricList) ListFabrics(context.Context) ([]store.FabricRecord, error) {
 // closed).
 func TestBindingRefusesARemovedFabricsWrite(t *testing.T) {
 	t.Parallel()
-	entry := core.TargetStruct{Node: 7, Endpoint: 1, EndpointPresent: true}
+	entry := bindingdef.TargetStruct{Node: new(datatype.NodeID(7)), Endpoint: new(datatype.EndpointNumber(1))}
 	st := &bindingStore{}
 	b := mustNew(core.NewBinding(core.BindingConfig{}))
 	cfg := st.config()
@@ -45,14 +47,14 @@ func TestBindingRefusesARemovedFabricsWrite(t *testing.T) {
 	if err := b.Persist(cfg); err != nil {
 		t.Fatal(err)
 	}
-	_, err := b.MatterWrite(fabricCtx(2), 0x0000, []core.TargetStruct{entry})
+	_, err := b.MatterWrite(fabricCtx(2), 0x0000, []bindingdef.TargetStruct{entry})
 	if code := statusOf(err); code != im.StatusUnsupportedAccess {
 		t.Errorf("write of removed fabric 2: %v, want UNSUPPORTED_ACCESS", err)
 	}
 	if got := st.stored(); len(got) != 0 {
 		t.Errorf("stored %+v for a removed fabric", got)
 	}
-	if _, err := b.MatterWrite(fabricCtx(1), 0x0000, []core.TargetStruct{entry}); err != nil {
+	if _, err := b.MatterWrite(fabricCtx(1), 0x0000, []bindingdef.TargetStruct{entry}); err != nil {
 		t.Errorf("write of fabric 1: %v", err)
 	}
 
@@ -60,7 +62,7 @@ func TestBindingRefusesARemovedFabricsWrite(t *testing.T) {
 	if err := closed.Persist(core.BindingConfig{Save: (&bindingStore{}).save}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := closed.MatterWrite(fabricCtx(1), 0x0000, []core.TargetStruct{entry}); statusOf(err) != im.StatusUnsupportedAccess {
+	if _, err := closed.MatterWrite(fabricCtx(1), 0x0000, []bindingdef.TargetStruct{entry}); statusOf(err) != im.StatusUnsupportedAccess {
 		t.Errorf("persisted Binding without a fabric source: %v, want UNSUPPORTED_ACCESS", err)
 	}
 }
@@ -95,24 +97,24 @@ func TestICDRegistrationOfARemovedFabricStoresNothing(t *testing.T) {
 // Management without a Store refuse UNSUPPORTED_ACCESS, nothing kept.
 func TestFabricChecksFailClosedWithoutASource(t *testing.T) {
 	t.Parallel()
-	entry := core.TargetStruct{Node: 7, Endpoint: 1, EndpointPresent: true}
+	entry := bindingdef.TargetStruct{Node: new(datatype.NodeID(7)), Endpoint: new(datatype.EndpointNumber(1))}
 	withSource := mustNew(core.NewBinding(core.BindingConfig{}))
 	if err := withSource.Persist(core.BindingConfig{Fabrics: fabricList{1}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := withSource.MatterWrite(fabricCtx(2), 0x0000, []core.TargetStruct{entry}); statusOf(err) != im.StatusUnsupportedAccess {
+	if _, err := withSource.MatterWrite(fabricCtx(2), 0x0000, []bindingdef.TargetStruct{entry}); statusOf(err) != im.StatusUnsupportedAccess {
 		t.Errorf("in-memory Binding with a source, removed fabric 2: %v, want UNSUPPORTED_ACCESS", err)
 	}
-	if _, err := withSource.MatterWrite(fabricCtx(1), 0x0000, []core.TargetStruct{entry}); err != nil {
+	if _, err := withSource.MatterWrite(fabricCtx(1), 0x0000, []bindingdef.TargetStruct{entry}); err != nil {
 		t.Errorf("in-memory Binding with a source, fabric 1: %v", err)
 	}
 
 	// Neither persisted nor given a source: refused as well (round 3).
 	bare := mustNew(core.NewBinding(core.BindingConfig{}))
-	if _, err := bare.MatterWrite(fabricCtx(1), 0x0000, []core.TargetStruct{entry}); statusOf(err) != im.StatusUnsupportedAccess {
+	if _, err := bare.MatterWrite(fabricCtx(1), 0x0000, []bindingdef.TargetStruct{entry}); statusOf(err) != im.StatusUnsupportedAccess {
 		t.Errorf("Binding without a source: %v, want UNSUPPORTED_ACCESS", err)
 	}
-	if v, _ := bare.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); len(v.([]core.TargetStruct)) != 0 {
+	if v, _ := bare.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); len(v.([]bindingdef.TargetStruct)) != 0 {
 		t.Errorf("Binding without a source kept %v", v)
 	}
 
@@ -149,7 +151,7 @@ func TestSetFabricSourceDoesNotWaitForAStore(t *testing.T) {
 	t.Parallel()
 	entered, release := make(chan struct{}), make(chan struct{})
 	b := mustNew(core.NewBinding(core.BindingConfig{}))
-	if err := b.Persist(core.BindingConfig{Fabrics: everyFabric, Save: func([]core.TargetStruct) error {
+	if err := b.Persist(core.BindingConfig{Fabrics: everyFabric, Save: func([]bindingdef.TargetStruct) error {
 		close(entered)
 		<-release
 		return nil
@@ -157,7 +159,7 @@ func TestSetFabricSourceDoesNotWaitForAStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	go func() {
-		_, _ = b.MatterWrite(fabricCtx(1), 0x0000, []core.TargetStruct{{Node: 7, Endpoint: 1, EndpointPresent: true}})
+		_, _ = b.MatterWrite(fabricCtx(1), 0x0000, []bindingdef.TargetStruct{{Node: new(datatype.NodeID(7)), Endpoint: new(datatype.EndpointNumber(1))}})
 	}()
 	<-entered
 	set := make(chan struct{})

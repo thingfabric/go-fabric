@@ -7,24 +7,22 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 type pfGenerated struct{ Level uint16 }
 
 type pfForeign struct{ Level uint16 } // the generated names, by coincidence
 
-type pfDeclared struct{ Lvl uint16 }
-
 // TestPayloadFormIsJudgedByConstructionNotByName (A3 of the P2-H
 // post-read): the request gate and the response check judge a payload in
 // the definition's own generated form — the type its decoder returns — or
-// in a declared form ([MapFields], [DefinitionFormer]); a foreign type is
-// not judged, even when its Go field names match the definition's.
+// in the generated form a [DefinitionFormer] gives; a foreign type is not
+// judged, even when its Go field names match the definition's.
 func TestPayloadFormIsJudgedByConstructionNotByName(t *testing.T) {
 	t.Parallel()
-	fields := []spec.Field{{ID: 0, Name: "Level", Type: spec.Type{Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Op: spec.ConfMandatory}}}
+	fields := []spec.Field{{ID: 0, Name: "Level", Type: spec.Type{Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Op: schema.ConfMandatory}}}
 	cmd := &spec.Command{ID: 0, Name: "Add", Direction: spec.Request, Fields: fields, Decode: func(spec.Node) (any, error) { return pfGenerated{}, nil }}
-	MapFields[pfDeclared](&spec.Struct{Name: "Add", Fields: fields}, FieldMap{"Level": "Lvl"})
 	for _, c := range []struct {
 		name string
 		v    any
@@ -32,7 +30,6 @@ func TestPayloadFormIsJudgedByConstructionNotByName(t *testing.T) {
 	}{
 		{"the generated form", pfGenerated{Level: 1}, true},
 		{"a pointer to it", &pfGenerated{Level: 1}, true},
-		{"a declared form", pfDeclared{Lvl: 1}, true},
 		{"a foreign type with the same names", pfForeign{Level: 1}, false},
 		{"absent", nil, true},
 	} {
@@ -52,7 +49,7 @@ func TestPayloadFormIsJudgedByConstructionNotByName(t *testing.T) {
 // command's payloads unjudged ([spec.Command.Decode]).
 func TestPayloadFormOfAPointerDecoder(t *testing.T) {
 	t.Parallel()
-	fields := []spec.Field{{ID: 0, Name: "Level", Type: spec.Type{Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Op: spec.ConfMandatory}}}
+	fields := []spec.Field{{ID: 0, Name: "Level", Type: spec.Type{Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Op: schema.ConfMandatory}}}
 	for _, c := range []struct {
 		name   string
 		decode func(spec.Node) (any, error)

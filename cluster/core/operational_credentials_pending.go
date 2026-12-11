@@ -135,15 +135,13 @@ func (o *OperationalCredentials) recoverPendingNOCKey(ctx context.Context, key s
 			return fmt.Errorf("core: OperationalCredentials: read fabric %d: %w", idx, err)
 		}
 		// The release's revertAddNOC: the ACL entries, the group keys and
-		// the fabric; the fabric's VID data is part of its row now.
-		// A failure of either is logged: the removal of the fabric that
-		// follows takes the rows it owns with it (review II,
-		// R2-P6-err-1022).
+		// the fabric; the fabric's VID data is part of its row now. The
+		// removal of the fabric takes the group keys with it, as every row
+		// the fabric owns ([store.Fabrics] cascade, review finding #143).
+		// A failure of the ACL clear is logged: the removal that follows
+		// takes the ACL rows with it as well (review II, R2-P6-err-1022).
 		if err := o.store.ReplaceACL(ctx, idx, nil); err != nil {
 			o.logger().Warn("matter.opcreds.pending_noc.acl_clear_failed", slog.Int("fabric_index", int(idx)), slog.Any("err", err))
-		}
-		if err := o.store.RemoveGroupKeysByFabric(ctx, idx); err != nil {
-			o.logger().Warn("matter.opcreds.pending_noc.group_keys_clear_failed", slog.Int("fabric_index", int(idx)), slog.Any("err", err))
 		}
 		if err := o.store.RemoveFabric(ctx, idx); err != nil && !errors.Is(err, store.ErrFabricNotFound) {
 			return fmt.Errorf("core: OperationalCredentials: remove the uncommitted fabric %d: %w", idx, err)
@@ -172,25 +170,24 @@ func (o *OperationalCredentials) recoverPendingNOCKey(ctx context.Context, key s
 }
 
 // restoreUpdateNOC writes back what an UpdateNOC of a release before v8
-// replaced: the identity, the VID verification data, the vendor id and
-// the node id. Each step writes the value it restores, so a second
+// replaced: the identity, the vendor id with the VID verification data —
+// one atomic write, both or neither ([store.Fabrics].UpdateFabricVendorVerification)
+// — and the node id. Each step writes the value it restores, so a second
 // attempt after a failed one — the marker stays until all landed —
 // completes it.
 func (o *OperationalCredentials) restoreUpdateNOC(ctx context.Context, r nocUpdateRevert) error {
 	if err := o.store.UpsertIdentity(ctx, r.identity); err != nil {
 		return err
 	}
-	if err := o.store.UpdateFabricVIDVerification(ctx, r.fabricIndex, r.vid.statement, r.vid.vvsc); err != nil {
+	vendorID := r.vendorID
+	if err := o.store.UpdateFabricVendorVerification(ctx, r.fabricIndex, store.FabricVendorUpdate{
+		VendorID: &vendorID, SetVIDData: true, Statement: r.vid.statement, VVSC: r.vid.vvsc,
+	}); err != nil {
 		return err
 	}
 	fab, err := o.store.GetFabric(ctx, r.fabricIndex)
 	if err != nil {
 		return err
-	}
-	if fab.VendorID != r.vendorID {
-		if err := o.store.UpdateFabricVendorID(ctx, r.fabricIndex, r.vendorID); err != nil {
-			return err
-		}
 	}
 	if fab.NodeID != r.nodeID {
 		return o.store.UpdateFabricNodeID(ctx, r.fabricIndex, r.nodeID)

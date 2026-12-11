@@ -104,7 +104,7 @@ func TestParityMatterJS_MessagesDefinition(t *testing.T) {
 		t.Fatalf("cluster 0x%04X revision %d", m.MatterDescribe().ID, messagesdef.Revision)
 	}
 	spectest.CheckServer(t, m, messagesdef.Definition, uint32(messagesdef.FeatureReceivedConfirmation|messagesdef.FeatureConfirmationResponse))
-	if a := messagesdef.Definition.Attribute(messagesdef.AttrMessages); a.Access.Fabric != "F" {
+	if a := messagesdef.Definition.Attribute(messagesdef.AttrMessages); a.Access.Fabric != spec.FabricScoped {
 		t.Errorf("Messages access %+v, want fabric-scoped", a.Access)
 	}
 	if got := m.MatterDescribe().Events; !slices.Equal(got, []datatype.EventID{0, 1, 2}) {

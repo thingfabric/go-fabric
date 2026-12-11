@@ -16,6 +16,7 @@ package windowcovering
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -64,6 +65,12 @@ const (
 	FeaturePositionAwareTilt Feature = 1 << 4 // PA_TL, [TL]
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the WindowCovering cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // ConfigStatusBitmap is the ConfigStatusBitmap map8.
 type ConfigStatusBitmap uint8
 
@@ -80,13 +87,13 @@ const (
 
 // ConfigStatusBitmapDef describes ConfigStatusBitmap.
 var ConfigStatusBitmapDef = &spec.Bitmap{Name: "ConfigStatusBitmap", Bits: 8, Members: []spec.BitmapMember{
-	{Name: "Operational", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "OnlineReserved", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "D", Op: spec.ConfDeprecated}},
-	{Name: "LiftMovementReversed", Bit: 2, Width: 1, Conformance: spec.Conformance{Text: "LF", Op: spec.ConfName, Name: "LF"}},
-	{Name: "LiftPositionAware", Bit: 3, Width: 1, Conformance: spec.Conformance{Text: "PA_LF", Op: spec.ConfName, Name: "PA_LF"}},
-	{Name: "TiltPositionAware", Bit: 4, Width: 1, Conformance: spec.Conformance{Text: "PA_TL", Op: spec.ConfName, Name: "PA_TL"}},
-	{Name: "LiftEncoderControlled", Bit: 5, Width: 1, Conformance: spec.Conformance{Text: "PA_LF", Op: spec.ConfName, Name: "PA_LF"}},
-	{Name: "TiltEncoderControlled", Bit: 6, Width: 1, Conformance: spec.Conformance{Text: "PA_TL", Op: spec.ConfName, Name: "PA_TL"}},
+	{Name: "Operational", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "OnlineReserved", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "D", Op: schema.ConfDeprecated}},
+	{Name: "LiftMovementReversed", Bit: 2, Width: 1, Conformance: spec.Conformance{Text: "LF", Op: schema.ConfName, Name: "LF"}},
+	{Name: "LiftPositionAware", Bit: 3, Width: 1, Conformance: spec.Conformance{Text: "PA_LF", Op: schema.ConfName, Name: "PA_LF"}},
+	{Name: "TiltPositionAware", Bit: 4, Width: 1, Conformance: spec.Conformance{Text: "PA_TL", Op: schema.ConfName, Name: "PA_TL"}},
+	{Name: "LiftEncoderControlled", Bit: 5, Width: 1, Conformance: spec.Conformance{Text: "PA_LF", Op: schema.ConfName, Name: "PA_LF"}},
+	{Name: "TiltEncoderControlled", Bit: 6, Width: 1, Conformance: spec.Conformance{Text: "PA_TL", Op: schema.ConfName, Name: "PA_TL"}},
 }}
 
 // EndProductTypeEnum is the EndProductTypeEnum enum8.
@@ -123,31 +130,31 @@ const (
 
 // EndProductTypeEnumDef describes EndProductTypeEnum.
 var EndProductTypeEnumDef = &spec.Enum{Name: "EndProductTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "RollerShade", Conformance: spec.Conformance{Text: "LF & !TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}}},
-	{Value: 1, Name: "RomanShade", Conformance: spec.Conformance{Text: "LF & !TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}}},
-	{Value: 2, Name: "BalloonShade", Conformance: spec.Conformance{Text: "LF & !TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}}},
-	{Value: 3, Name: "WovenWood", Conformance: spec.Conformance{Text: "LF & !TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}}},
-	{Value: 4, Name: "PleatedShade", Conformance: spec.Conformance{Text: "LF & !TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}}},
-	{Value: 5, Name: "CellularShade", Conformance: spec.Conformance{Text: "LF & !TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}}},
-	{Value: 6, Name: "LayeredShade", Conformance: spec.Conformance{Text: "LF & !TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}}},
-	{Value: 7, Name: "LayeredShade2D", Conformance: spec.Conformance{Text: "LF & !TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}}},
-	{Value: 8, Name: "SheerShade", Conformance: spec.Conformance{Text: "LF & TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfName, Name: "TL"}}}},
-	{Value: 9, Name: "TiltOnlyInteriorBlind", Conformance: spec.Conformance{Text: "!LF & TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}}}, {Op: spec.ConfName, Name: "TL"}}}},
-	{Value: 10, Name: "InteriorBlind", Conformance: spec.Conformance{Text: "LF & TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfName, Name: "TL"}}}},
-	{Value: 11, Name: "VerticalBlindStripCurtain", Conformance: spec.Conformance{Text: "LF & TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfName, Name: "TL"}}}},
-	{Value: 12, Name: "InteriorVenetianBlind", Conformance: spec.Conformance{Text: "LF & TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfName, Name: "TL"}}}},
-	{Value: 13, Name: "ExteriorVenetianBlind", Conformance: spec.Conformance{Text: "LF & TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfName, Name: "TL"}}}},
-	{Value: 14, Name: "LateralLeftCurtain", Conformance: spec.Conformance{Text: "LF & !TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}}},
-	{Value: 15, Name: "LateralRightCurtain", Conformance: spec.Conformance{Text: "LF & !TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}}},
-	{Value: 16, Name: "CentralCurtain", Conformance: spec.Conformance{Text: "LF & !TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}}},
-	{Value: 17, Name: "RollerShutter", Conformance: spec.Conformance{Text: "LF & !TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}}},
-	{Value: 18, Name: "ExteriorVerticalScreen", Conformance: spec.Conformance{Text: "LF & !TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}}},
-	{Value: 19, Name: "AwningTerracePatio", Conformance: spec.Conformance{Text: "LF & !TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}}},
-	{Value: 20, Name: "AwningVerticalScreen", Conformance: spec.Conformance{Text: "LF & !TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}}},
-	{Value: 21, Name: "TiltOnlyPergola", Conformance: spec.Conformance{Text: "LF & !TL | !LF & TL", Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}}, {Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}}}, {Op: spec.ConfName, Name: "TL"}}}}}},
-	{Value: 22, Name: "SwingingShutter", Conformance: spec.Conformance{Text: "LF & !TL | !LF & TL", Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}}, {Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}}}, {Op: spec.ConfName, Name: "TL"}}}}}},
-	{Value: 23, Name: "SlidingShutter", Conformance: spec.Conformance{Text: "LF & !TL | !LF & TL", Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}}, {Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}}}, {Op: spec.ConfName, Name: "TL"}}}}}},
-	{Value: 255, Name: "Unknown", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "RollerShade", Conformance: spec.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
+	{Value: 1, Name: "RomanShade", Conformance: spec.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
+	{Value: 2, Name: "BalloonShade", Conformance: spec.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
+	{Value: 3, Name: "WovenWood", Conformance: spec.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
+	{Value: 4, Name: "PleatedShade", Conformance: spec.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
+	{Value: 5, Name: "CellularShade", Conformance: spec.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
+	{Value: 6, Name: "LayeredShade", Conformance: spec.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
+	{Value: 7, Name: "LayeredShade2D", Conformance: spec.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
+	{Value: 8, Name: "SheerShade", Conformance: spec.Conformance{Text: "LF & TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfName, Name: "TL"}}}},
+	{Value: 9, Name: "TiltOnlyInteriorBlind", Conformance: spec.Conformance{Text: "!LF & TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}}}, {Op: schema.ConfName, Name: "TL"}}}},
+	{Value: 10, Name: "InteriorBlind", Conformance: spec.Conformance{Text: "LF & TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfName, Name: "TL"}}}},
+	{Value: 11, Name: "VerticalBlindStripCurtain", Conformance: spec.Conformance{Text: "LF & TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfName, Name: "TL"}}}},
+	{Value: 12, Name: "InteriorVenetianBlind", Conformance: spec.Conformance{Text: "LF & TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfName, Name: "TL"}}}},
+	{Value: 13, Name: "ExteriorVenetianBlind", Conformance: spec.Conformance{Text: "LF & TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfName, Name: "TL"}}}},
+	{Value: 14, Name: "LateralLeftCurtain", Conformance: spec.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
+	{Value: 15, Name: "LateralRightCurtain", Conformance: spec.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
+	{Value: 16, Name: "CentralCurtain", Conformance: spec.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
+	{Value: 17, Name: "RollerShutter", Conformance: spec.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
+	{Value: 18, Name: "ExteriorVerticalScreen", Conformance: spec.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
+	{Value: 19, Name: "AwningTerracePatio", Conformance: spec.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
+	{Value: 20, Name: "AwningVerticalScreen", Conformance: spec.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
+	{Value: 21, Name: "TiltOnlyPergola", Conformance: spec.Conformance{Text: "LF & !TL | !LF & TL", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}, {Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}}}, {Op: schema.ConfName, Name: "TL"}}}}}},
+	{Value: 22, Name: "SwingingShutter", Conformance: spec.Conformance{Text: "LF & !TL | !LF & TL", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}, {Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}}}, {Op: schema.ConfName, Name: "TL"}}}}}},
+	{Value: 23, Name: "SlidingShutter", Conformance: spec.Conformance{Text: "LF & !TL | !LF & TL", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}, {Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}}}, {Op: schema.ConfName, Name: "TL"}}}}}},
+	{Value: 255, Name: "Unknown", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ModeBitmap is the ModeBitmap map8.
@@ -163,10 +170,10 @@ const (
 
 // ModeBitmapDef describes ModeBitmap.
 var ModeBitmapDef = &spec.Bitmap{Name: "ModeBitmap", Bits: 8, Members: []spec.BitmapMember{
-	{Name: "MotorDirectionReversed", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "CalibrationMode", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "MaintenanceMode", Bit: 2, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "LedFeedback", Bit: 3, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Name: "MotorDirectionReversed", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "CalibrationMode", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "MaintenanceMode", Bit: 2, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "LedFeedback", Bit: 3, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // MovementStatus is the MovementStatus enum8.
@@ -198,9 +205,9 @@ const (
 
 // OperationalStatusBitmapDef describes OperationalStatusBitmap.
 var OperationalStatusBitmapDef = &spec.Bitmap{Name: "OperationalStatusBitmap", Bits: 8, Members: []spec.BitmapMember{
-	{Name: "Global", Bit: 0, Width: 2, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "Lift", Bit: 2, Width: 2, Conformance: spec.Conformance{Text: "LF", Op: spec.ConfName, Name: "LF"}},
-	{Name: "Tilt", Bit: 4, Width: 2, Conformance: spec.Conformance{Text: "TL", Op: spec.ConfName, Name: "TL"}},
+	{Name: "Global", Bit: 0, Width: 2, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Lift", Bit: 2, Width: 2, Conformance: spec.Conformance{Text: "LF", Op: schema.ConfName, Name: "LF"}},
+	{Name: "Tilt", Bit: 4, Width: 2, Conformance: spec.Conformance{Text: "TL", Op: schema.ConfName, Name: "TL"}},
 }}
 
 // SafetyStatusBitmap is the SafetyStatusBitmap map16.
@@ -224,18 +231,18 @@ const (
 
 // SafetyStatusBitmapDef describes SafetyStatusBitmap.
 var SafetyStatusBitmapDef = &spec.Bitmap{Name: "SafetyStatusBitmap", Bits: 16, Members: []spec.BitmapMember{
-	{Name: "RemoteLockout", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "TamperDetection", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "FailedCommunication", Bit: 2, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "PositionFailure", Bit: 3, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "ThermalProtection", Bit: 4, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "ObstacleDetected", Bit: 5, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "Power", Bit: 6, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "StopInput", Bit: 7, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "MotorJammed", Bit: 8, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "HardwareFailure", Bit: 9, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "ManualOperation", Bit: 10, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "Protection", Bit: 11, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Name: "RemoteLockout", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "TamperDetection", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "FailedCommunication", Bit: 2, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "PositionFailure", Bit: 3, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "ThermalProtection", Bit: 4, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "ObstacleDetected", Bit: 5, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Power", Bit: 6, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "StopInput", Bit: 7, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "MotorJammed", Bit: 8, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "HardwareFailure", Bit: 9, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "ManualOperation", Bit: 10, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Protection", Bit: 11, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // TypeEnum is the TypeEnum enum8.
@@ -258,17 +265,17 @@ const (
 
 // TypeEnumDef describes TypeEnum.
 var TypeEnumDef = &spec.Enum{Name: "TypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Rollershade", Conformance: spec.Conformance{Text: "LF & !TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}}},
-	{Value: 1, Name: "Rollershade2Motor", Conformance: spec.Conformance{Text: "LF & !TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}}},
-	{Value: 2, Name: "RollershadeExterior", Conformance: spec.Conformance{Text: "LF & !TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}}},
-	{Value: 3, Name: "RollershadeExterior2Motor", Conformance: spec.Conformance{Text: "LF & !TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}}},
-	{Value: 4, Name: "Drapery", Conformance: spec.Conformance{Text: "LF & !TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}}},
-	{Value: 5, Name: "Awning", Conformance: spec.Conformance{Text: "LF & !TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}}},
-	{Value: 6, Name: "Shutter", Conformance: spec.Conformance{Text: "LF & !TL | !LF & TL", Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}}, {Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}}}, {Op: spec.ConfName, Name: "TL"}}}}}},
-	{Value: 7, Name: "TiltBlindTiltOnly", Conformance: spec.Conformance{Text: "!LF & TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}}}, {Op: spec.ConfName, Name: "TL"}}}},
-	{Value: 8, Name: "TiltBlindLift", Conformance: spec.Conformance{Text: "LF & TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfName, Name: "TL"}}}},
-	{Value: 9, Name: "ProjectorScreen", Conformance: spec.Conformance{Text: "LF & !TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}}},
-	{Value: 255, Name: "Unknown", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+	{Value: 0, Name: "Rollershade", Conformance: spec.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
+	{Value: 1, Name: "Rollershade2Motor", Conformance: spec.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
+	{Value: 2, Name: "RollershadeExterior", Conformance: spec.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
+	{Value: 3, Name: "RollershadeExterior2Motor", Conformance: spec.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
+	{Value: 4, Name: "Drapery", Conformance: spec.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
+	{Value: 5, Name: "Awning", Conformance: spec.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
+	{Value: 6, Name: "Shutter", Conformance: spec.Conformance{Text: "LF & !TL | !LF & TL", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}, {Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}}}, {Op: schema.ConfName, Name: "TL"}}}}}},
+	{Value: 7, Name: "TiltBlindTiltOnly", Conformance: spec.Conformance{Text: "!LF & TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}}}, {Op: schema.ConfName, Name: "TL"}}}},
+	{Value: 8, Name: "TiltBlindLift", Conformance: spec.Conformance{Text: "LF & TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfName, Name: "TL"}}}},
+	{Value: 9, Name: "ProjectorScreen", Conformance: spec.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
+	{Value: 255, Name: "Unknown", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
 // UpOrOpenRequest is the UpOrOpen command payload.
@@ -367,17 +374,17 @@ func decodeGoToTiltPercentageRequest(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "LF", Title: "Lift", Bit: 0, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-		{Name: "TL", Title: "Tilt", Bit: 1, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-		{Name: "PA_LF", Title: "PositionAwareLift", Bit: 2, Conformance: spec.Conformance{Text: "[LF]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}}}},
-		{Name: "PA_TL", Title: "PositionAwareTilt", Bit: 4, Conformance: spec.Conformance{Text: "[TL]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}},
+		{Name: "LF", Title: "Lift", Bit: 0, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "TL", Title: "Tilt", Bit: 1, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "PA_LF", Title: "PositionAwareLift", Bit: 2, Conformance: spec.Conformance{Text: "[LF]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}}}},
+		{Name: "PA_TL", Title: "PositionAwareTilt", Bit: 4, Conformance: spec.Conformance{Text: "[TL]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrType, Name: "Type",
 			Type:        spec.Type{Name: "TypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: TypeEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Default:     float64(0),
@@ -385,32 +392,32 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrNumberOfActuationsLift, Name: "NumberOfActuationsLift",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "[LF]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "[LF]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Default:     float64(0),
 		},
 		{
 			ID: AttrNumberOfActuationsTilt, Name: "NumberOfActuationsTilt",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "[TL]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "[TL]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Default:     float64(0),
 		},
 		{
 			ID: AttrConfigStatus, Name: "ConfigStatus",
 			Type:        spec.Type{Name: "ConfigStatusBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: ConfigStatusBitmapDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 		},
 		{
 			ID: AttrCurrentPositionLiftPercentage, Name: "CurrentPositionLiftPercentage",
 			Type:        spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "[LF & PA_LF]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfName, Name: "PA_LF"}}}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "[LF & PA_LF]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfName, Name: "PA_LF"}}}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}},
 			Default:     spec.NullDefault{},
@@ -418,8 +425,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrCurrentPositionTiltPercentage, Name: "CurrentPositionTiltPercentage",
 			Type:        spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "[TL & PA_TL]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}, {Op: spec.ConfName, Name: "PA_TL"}}}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "[TL & PA_TL]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}, {Op: schema.ConfName, Name: "PA_TL"}}}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}},
 			Default:     spec.NullDefault{},
@@ -427,16 +434,16 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrOperationalStatus, Name: "OperationalStatus",
 			Type:        spec.Type{Name: "OperationalStatusBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OperationalStatusBitmapDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 63", Max: &spec.Bound{Int: 63}},
 			Default:     float64(0),
 		},
 		{
 			ID: AttrTargetPositionLiftPercent100ths, Name: "TargetPositionLiftPercent100ths",
 			Type:        spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "LF & PA_LF", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfName, Name: "PA_LF"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "LF & PA_LF", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfName, Name: "PA_LF"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "max 10000", Max: &spec.Bound{Int: 10000}},
 			Default:     spec.NullDefault{},
@@ -444,8 +451,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrTargetPositionTiltPercent100ths, Name: "TargetPositionTiltPercent100ths",
 			Type:        spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "TL & PA_TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}, {Op: spec.ConfName, Name: "PA_TL"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "TL & PA_TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}, {Op: schema.ConfName, Name: "PA_TL"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "max 10000", Max: &spec.Bound{Int: 10000}},
 			Default:     spec.NullDefault{},
@@ -453,8 +460,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrEndProductType, Name: "EndProductType",
 			Type:        spec.Type{Name: "EndProductTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: EndProductTypeEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Default:     float64(0),
@@ -462,8 +469,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrCurrentPositionLiftPercent100ths, Name: "CurrentPositionLiftPercent100ths",
 			Type:        spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "LF & PA_LF", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfName, Name: "PA_LF"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "LF & PA_LF", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfName, Name: "PA_LF"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "max 10000", Max: &spec.Bound{Int: 10000}},
 			Default:     spec.NullDefault{},
@@ -471,8 +478,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrCurrentPositionTiltPercent100ths, Name: "CurrentPositionTiltPercent100ths",
 			Type:        spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "TL & PA_TL", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}, {Op: spec.ConfName, Name: "PA_TL"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "TL & PA_TL", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}, {Op: schema.ConfName, Name: "PA_TL"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "max 10000", Max: &spec.Bound{Int: 10000}},
 			Default:     spec.NullDefault{},
@@ -480,8 +487,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMode, Name: "Mode",
 			Type:        spec.Type{Name: "ModeBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: ModeBitmapDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "max 15", Max: &spec.Bound{Int: 15}},
 			Default:     float64(0),
@@ -489,8 +496,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrSafetyStatus, Name: "SafetyStatus",
 			Type:        spec.Type{Name: "SafetyStatusBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: SafetyStatusBitmapDef},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Default:     float64(0),
 		},
@@ -499,41 +506,41 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdUpOrOpen, Name: "UpOrOpen", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodeUpOrOpenRequest,
 		},
 		{
 			ID: CmdDownOrClose, Name: "DownOrClose", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodeDownOrCloseRequest,
 		},
 		{
 			ID: CmdStopMotion, Name: "StopMotion", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodeStopMotionRequest,
 		},
 		{
 			ID: CmdGoToLiftPercentage, Name: "GoToLiftPercentage", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "LF & PA_LF, [LF]", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}, {Op: spec.ConfName, Name: "PA_LF"}}}, {Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "LF"}}}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "LF & PA_LF, [LF]", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfName, Name: "PA_LF"}}}, {Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LF"}}}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "LiftPercent100thsValue", Type: spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true, Max: &spec.Bound{Int: 10000}}},
+				{ID: 0, Name: "LiftPercent100thsValue", Type: spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true, Max: &spec.Bound{Int: 10000}}},
 			},
 			Decode: decodeGoToLiftPercentageRequest,
 		},
 		{
 			ID: CmdGoToTiltPercentage, Name: "GoToTiltPercentage", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "TL & PA_TL, [TL]", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}, {Op: spec.ConfName, Name: "PA_TL"}}}, {Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TL"}}}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "TL & PA_TL, [TL]", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}, {Op: schema.ConfName, Name: "PA_TL"}}}, {Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TL"}}}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "TiltPercent100thsValue", Type: spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true, Max: &spec.Bound{Int: 10000}}},
+				{ID: 0, Name: "TiltPercent100thsValue", Type: spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true, Max: &spec.Bound{Int: 10000}}},
 			},
 			Decode: decodeGoToTiltPercentageRequest,
 		},

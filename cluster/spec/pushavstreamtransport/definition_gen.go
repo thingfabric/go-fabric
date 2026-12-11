@@ -16,6 +16,7 @@ package pushavstreamtransport
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -59,6 +60,12 @@ const (
 	FeatureMetadata           Feature = 1 << 1 // METADATA, P, O
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the PushAvStreamTransport cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // AudioStreamStruct is the AudioStreamStruct struct.
 type AudioStreamStruct struct {
 	AudioStreamName string // 0: string, M, 1 to 16
@@ -83,8 +90,8 @@ func (v *AudioStreamStruct) DecodeTLV(n spec.Node) error {
 
 // AudioStreamStructDef describes AudioStreamStruct.
 var AudioStreamStructDef = &spec.Struct{Name: "AudioStreamStruct", Fields: []spec.Field{
-	{ID: 0, Name: "AudioStreamName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}},
-	{ID: 1, Name: "AudioStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.AudioStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{ID: 0, Name: "AudioStreamName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}},
+	{ID: 1, Name: "AudioStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.AudioStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // CMAFContainerOptionsStruct is the CMAFContainerOptionsStruct struct.
@@ -152,12 +159,12 @@ func (v CMAFContainerOptionsStruct) Clone() CMAFContainerOptionsStruct {
 
 // CMAFContainerOptionsStructDef describes CMAFContainerOptionsStruct.
 var CMAFContainerOptionsStructDef = &spec.Struct{Name: "CMAFContainerOptionsStruct", Fields: []spec.Field{
-	{ID: 0, Name: "CmafInterface", Type: spec.Type{Name: "CMAFInterfaceEnum", Kind: spec.KindEnum, Bits: 8, Enum: CMAFInterfaceEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "SegmentDuration", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "500 to 65500", Min: &spec.Bound{Int: 500}, Max: &spec.Bound{Int: 65500}}},
-	{ID: 2, Name: "ChunkDuration", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max segmentDuration / 2", Max: &spec.Bound{Expr: "{\"type\":\"/\",\"lhs\":{\"type\":\"reference\",\"name\":\"segmentDuration\"},\"rhs\":2}"}}},
-	{ID: 3, Name: "SessionGroup", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "O, D", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfOptional}, {Op: spec.ConfDeprecated}}}},
-	{ID: 4, Name: "TrackName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O, D", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfOptional}, {Op: spec.ConfDeprecated}}}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}},
-	{ID: 7, Name: "MetadataEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "[METADATA]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "METADATA"}}}},
+	{ID: 0, Name: "CmafInterface", Type: spec.Type{Name: "CMAFInterfaceEnum", Kind: spec.KindEnum, Bits: 8, Enum: CMAFInterfaceEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "SegmentDuration", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "500 to 65500", Min: &spec.Bound{Int: 500}, Max: &spec.Bound{Int: 65500}}},
+	{ID: 2, Name: "ChunkDuration", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max segmentDuration / 2", Max: &spec.Bound{Expr: "{\"type\":\"/\",\"lhs\":{\"type\":\"reference\",\"name\":\"segmentDuration\"},\"rhs\":2}"}}},
+	{ID: 3, Name: "SessionGroup", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "O, D", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfOptional}, {Op: schema.ConfDeprecated}}}},
+	{ID: 4, Name: "TrackName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O, D", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfOptional}, {Op: schema.ConfDeprecated}}}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}},
+	{ID: 7, Name: "MetadataEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "[METADATA]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "METADATA"}}}},
 }}
 
 // CMAFInterfaceEnum is the CMAFInterfaceEnum enum8.
@@ -172,9 +179,9 @@ const (
 
 // CMAFInterfaceEnumDef describes CMAFInterfaceEnum.
 var CMAFInterfaceEnumDef = &spec.Enum{Name: "CMAFInterfaceEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Interface1", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Interface2Dash", Conformance: spec.Conformance{Text: "P, M", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfMandatory}}}},
-	{Value: 2, Name: "Interface2Hls", Conformance: spec.Conformance{Text: "P, M", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfMandatory}}}},
+	{Value: 0, Name: "Interface1", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Interface2Dash", Conformance: spec.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}},
+	{Value: 2, Name: "Interface2Hls", Conformance: spec.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}},
 }}
 
 // ContainerFormatEnum is the ContainerFormatEnum enum8.
@@ -187,7 +194,7 @@ const (
 
 // ContainerFormatEnumDef describes ContainerFormatEnum.
 var ContainerFormatEnumDef = &spec.Enum{Name: "ContainerFormatEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Cmaf", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Cmaf", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ContainerOptionsStruct is the ContainerOptionsStruct struct.
@@ -229,8 +236,8 @@ func (v ContainerOptionsStruct) Clone() ContainerOptionsStruct {
 
 // ContainerOptionsStructDef describes ContainerOptionsStruct.
 var ContainerOptionsStructDef = &spec.Struct{Name: "ContainerOptionsStruct", Fields: []spec.Field{
-	{ID: 0, Name: "ContainerType", Type: spec.Type{Name: "ContainerFormatEnum", Kind: spec.KindEnum, Bits: 8, Enum: ContainerFormatEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "CmafContainerOptions", Type: spec.Type{Name: "CMAFContainerOptionsStruct", Kind: spec.KindStruct, Struct: CMAFContainerOptionsStructDef}, Conformance: spec.Conformance{Text: "ContainerType == CMAF", Op: spec.ConfEq, Args: []spec.Conformance{{Op: spec.ConfName, Name: "ContainerType"}, {Op: spec.ConfName, Name: "CMAF"}}}},
+	{ID: 0, Name: "ContainerType", Type: spec.Type{Name: "ContainerFormatEnum", Kind: spec.KindEnum, Bits: 8, Enum: ContainerFormatEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "CmafContainerOptions", Type: spec.Type{Name: "CMAFContainerOptionsStruct", Kind: spec.KindStruct, Struct: CMAFContainerOptionsStructDef}, Conformance: spec.Conformance{Text: "ContainerType == CMAF", Op: schema.ConfEq, Args: []spec.Conformance{{Op: schema.ConfName, Name: "ContainerType"}, {Op: schema.ConfName, Name: "CMAF"}}}},
 }}
 
 // IngestMethodsEnum is the IngestMethodsEnum enum8.
@@ -243,7 +250,7 @@ const (
 
 // IngestMethodsEnumDef describes IngestMethodsEnum.
 var IngestMethodsEnumDef = &spec.Enum{Name: "IngestMethodsEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "CmafIngest", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "CmafIngest", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // StatusCodeEnum is the StatusCodeEnum enum8.
@@ -267,18 +274,18 @@ const (
 
 // StatusCodeEnumDef describes StatusCodeEnum.
 var StatusCodeEnumDef = &spec.Enum{Name: "StatusCodeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 2, Name: "InvalidTlsEndpoint", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "InvalidStream", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "InvalidUrl", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 5, Name: "InvalidZone", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 6, Name: "InvalidCombination", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 7, Name: "InvalidTriggerType", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 8, Name: "InvalidTransportStatus", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 9, Name: "InvalidOptions", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 10, Name: "InvalidStreamUsage", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 11, Name: "InvalidTime", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 12, Name: "InvalidPreRollLength", Conformance: spec.Conformance{Text: "Rev >= v2", Op: spec.ConfRevision, Rev: 2}},
-	{Value: 13, Name: "DuplicateStreamValues", Conformance: spec.Conformance{Text: "Rev >= v2", Op: spec.ConfRevision, Rev: 2}},
+	{Value: 2, Name: "InvalidTlsEndpoint", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "InvalidStream", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "InvalidUrl", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 5, Name: "InvalidZone", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 6, Name: "InvalidCombination", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 7, Name: "InvalidTriggerType", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 8, Name: "InvalidTransportStatus", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 9, Name: "InvalidOptions", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 10, Name: "InvalidStreamUsage", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 11, Name: "InvalidTime", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 12, Name: "InvalidPreRollLength", Conformance: spec.Conformance{Text: "Rev >= v2", Op: schema.ConfRevision, Rev: 2}},
+	{Value: 13, Name: "DuplicateStreamValues", Conformance: spec.Conformance{Text: "Rev >= v2", Op: schema.ConfRevision, Rev: 2}},
 }}
 
 // SupportedFormatStruct is the SupportedFormatStruct struct.
@@ -305,8 +312,8 @@ func (v *SupportedFormatStruct) DecodeTLV(n spec.Node) error {
 
 // SupportedFormatStructDef describes SupportedFormatStruct.
 var SupportedFormatStructDef = &spec.Struct{Name: "SupportedFormatStruct", Fields: []spec.Field{
-	{ID: 0, Name: "ContainerFormat", Type: spec.Type{Name: "ContainerFormatEnum", Kind: spec.KindEnum, Bits: 8, Enum: ContainerFormatEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "IngestMethod", Type: spec.Type{Name: "IngestMethodsEnum", Kind: spec.KindEnum, Bits: 8, Enum: IngestMethodsEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{ID: 0, Name: "ContainerFormat", Type: spec.Type{Name: "ContainerFormatEnum", Kind: spec.KindEnum, Bits: 8, Enum: ContainerFormatEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "IngestMethod", Type: spec.Type{Name: "IngestMethodsEnum", Kind: spec.KindEnum, Bits: 8, Enum: IngestMethodsEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // TransportConfigurationStruct is the TransportConfigurationStruct struct.
@@ -354,10 +361,10 @@ func (v TransportConfigurationStruct) Clone() TransportConfigurationStruct {
 
 // TransportConfigurationStructDef describes TransportConfigurationStruct.
 var TransportConfigurationStructDef = &spec.Struct{Name: "TransportConfigurationStruct", Fields: []spec.Field{
-	{ID: 0, Name: "ConnectionId", Type: spec.Type{Name: "PushTransportConnectionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
-	{ID: 1, Name: "TransportStatus", Type: spec.Type{Name: "TransportStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: TransportStatusEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 2, Name: "TransportOptions", Type: spec.Type{Name: "TransportOptionsStruct", Kind: spec.KindStruct, Struct: TransportOptionsStructDef}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
+	{ID: 0, Name: "ConnectionId", Type: spec.Type{Name: "PushTransportConnectionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
+	{ID: 1, Name: "TransportStatus", Type: spec.Type{Name: "TransportStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: TransportStatusEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "TransportOptions", Type: spec.Type{Name: "TransportOptionsStruct", Kind: spec.KindStruct, Struct: TransportOptionsStructDef}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
 
 // TransportStatusEnum is the TransportStatusEnum enum8.
@@ -371,8 +378,8 @@ const (
 
 // TransportStatusEnumDef describes TransportStatusEnum.
 var TransportStatusEnumDef = &spec.Enum{Name: "TransportStatusEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Active", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Inactive", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Active", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Inactive", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // TransportOptionsStruct is the TransportOptionsStruct struct.
@@ -487,17 +494,17 @@ func (v TransportOptionsStruct) Clone() TransportOptionsStruct {
 
 // TransportOptionsStructDef describes TransportOptionsStruct.
 var TransportOptionsStructDef = &spec.Struct{Name: "TransportOptionsStruct", Fields: []spec.Field{
-	{ID: 0, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "VideoStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O, D", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfOptional}, {Op: spec.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
-	{ID: 2, Name: "AudioStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.AudioStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O, D", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfOptional}, {Op: spec.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
-	{ID: 3, Name: "TlsEndpointId", Type: spec.Type{Name: "TlsClientManagement.TLSEndpointID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
-	{ID: 4, Name: "Url", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "13 to 2000", Min: &spec.Bound{Int: 13}, Max: &spec.Bound{Int: 2000}}},
-	{ID: 5, Name: "TriggerOptions", Type: spec.Type{Name: "TransportTriggerOptionsStruct", Kind: spec.KindStruct, Struct: TransportTriggerOptionsStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 6, Name: "IngestMethod", Type: spec.Type{Name: "IngestMethodsEnum", Kind: spec.KindEnum, Bits: 8, Enum: IngestMethodsEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 7, Name: "ContainerOptions", Type: spec.Type{Name: "ContainerOptionsStruct", Kind: spec.KindStruct, Struct: ContainerOptionsStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 8, Name: "ExpiryTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{ID: 9, Name: "VideoStreams", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "VideoStreamStruct", Kind: spec.KindStruct, Struct: VideoStreamStructDef}}}, Conformance: spec.Conformance{Text: "O, [Rev >= v2].a+", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfOptional}, {Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfRevision, Rev: 2}}}}}}}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}, Relaxed: "connectedhomeip src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp:672-678 at 6170af84 (owner decision 69, BD-chip-PushAvStreamTransport-RulesInServer)"},
-	{ID: 10, Name: "AudioStreams", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AudioStreamStruct", Kind: spec.KindStruct, Struct: AudioStreamStructDef}}}, Conformance: spec.Conformance{Text: "O, [Rev >= v2].a+", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfOptional}, {Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfRevision, Rev: 2}}}}}}}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}, Relaxed: "connectedhomeip src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp:672-678 at 6170af84 (owner decision 69, BD-chip-PushAvStreamTransport-RulesInServer)"},
+	{ID: 0, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "VideoStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O, D", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfOptional}, {Op: schema.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
+	{ID: 2, Name: "AudioStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.AudioStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O, D", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfOptional}, {Op: schema.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
+	{ID: 3, Name: "TlsEndpointId", Type: spec.Type{Name: "TlsClientManagement.TLSEndpointID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
+	{ID: 4, Name: "Url", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "13 to 2000", Min: &spec.Bound{Int: 13}, Max: &spec.Bound{Int: 2000}}},
+	{ID: 5, Name: "TriggerOptions", Type: spec.Type{Name: "TransportTriggerOptionsStruct", Kind: spec.KindStruct, Struct: TransportTriggerOptionsStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 6, Name: "IngestMethod", Type: spec.Type{Name: "IngestMethodsEnum", Kind: spec.KindEnum, Bits: 8, Enum: IngestMethodsEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 7, Name: "ContainerOptions", Type: spec.Type{Name: "ContainerOptionsStruct", Kind: spec.KindStruct, Struct: ContainerOptionsStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 8, Name: "ExpiryTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{ID: 9, Name: "VideoStreams", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "VideoStreamStruct", Kind: spec.KindStruct, Struct: VideoStreamStructDef}}}, Conformance: spec.Conformance{Text: "O, [Rev >= v2].a+", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfOptional}, {Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfRevision, Rev: 2}}}}}}}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}, Relaxed: "connectedhomeip src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp:672-678 at 6170af84 (owner decision 69, BD-chip-PushAvStreamTransport-RulesInServer)"},
+	{ID: 10, Name: "AudioStreams", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AudioStreamStruct", Kind: spec.KindStruct, Struct: AudioStreamStructDef}}}, Conformance: spec.Conformance{Text: "O, [Rev >= v2].a+", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfOptional}, {Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfRevision, Rev: 2}}}}}}}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}, Relaxed: "connectedhomeip src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp:672-678 at 6170af84 (owner decision 69, BD-chip-PushAvStreamTransport-RulesInServer)"},
 }}
 
 // StreamUsageEnum is the StreamUsageEnum enum8.
@@ -513,10 +520,10 @@ const (
 
 // StreamUsageEnumDef describes StreamUsageEnum.
 var StreamUsageEnumDef = &spec.Enum{Name: "StreamUsageEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Internal", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Recording", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 2, Name: "Analysis", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 3, Name: "LiveView", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Internal", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Recording", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 2, Name: "Analysis", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 3, Name: "LiveView", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // TransportTriggerOptionsStruct is the TransportTriggerOptionsStruct struct.
@@ -598,11 +605,11 @@ func (v TransportTriggerOptionsStruct) Clone() TransportTriggerOptionsStruct {
 
 // TransportTriggerOptionsStructDef describes TransportTriggerOptionsStruct.
 var TransportTriggerOptionsStructDef = &spec.Struct{Name: "TransportTriggerOptionsStruct", Fields: []spec.Field{
-	{ID: 0, Name: "TriggerType", Type: spec.Type{Name: "TransportTriggerTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: TransportTriggerTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "MotionZones", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TransportZoneOptionsStruct", Kind: spec.KindStruct, Struct: TransportZoneOptionsStructDef}}}, Conformance: spec.Conformance{Text: "TriggerType == Motion", Op: spec.ConfEq, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TriggerType"}, {Op: spec.ConfName, Name: "Motion"}}}, Quality: spec.Quality{Nullable: true}},
-	{ID: 2, Name: "MotionSensitivity", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "TriggerType == Motion & !PERZONESENS", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfEq, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TriggerType"}, {Op: spec.ConfName, Name: "Motion"}}}, {Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "PERZONESENS"}}}}}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "1 to 10", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 10}}, Relaxed: "connectedhomeip src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp:571-577 at 6170af84 (owner decision 69, BD-chip-PushAvStreamTransport-RulesInServer)"},
-	{ID: 3, Name: "MotionTimeControl", Type: spec.Type{Name: "TransportMotionTriggerTimeControlStruct", Kind: spec.KindStruct, Struct: TransportMotionTriggerTimeControlStructDef}, Conformance: spec.Conformance{Text: "TriggerType == Motion", Op: spec.ConfEq, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TriggerType"}, {Op: spec.ConfName, Name: "Motion"}}}},
-	{ID: 4, Name: "MaxPreRollLen", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "TriggerType == Command | TriggerType == Motion", Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfEq, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TriggerType"}, {Op: spec.ConfName, Name: "Command"}}}, {Op: spec.ConfEq, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TriggerType"}, {Op: spec.ConfName, Name: "Motion"}}}}}},
+	{ID: 0, Name: "TriggerType", Type: spec.Type{Name: "TransportTriggerTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: TransportTriggerTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "MotionZones", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TransportZoneOptionsStruct", Kind: spec.KindStruct, Struct: TransportZoneOptionsStructDef}}}, Conformance: spec.Conformance{Text: "TriggerType == Motion", Op: schema.ConfEq, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TriggerType"}, {Op: schema.ConfName, Name: "Motion"}}}, Quality: spec.Quality{Nullable: true}},
+	{ID: 2, Name: "MotionSensitivity", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "TriggerType == Motion & !PERZONESENS", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfEq, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TriggerType"}, {Op: schema.ConfName, Name: "Motion"}}}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PERZONESENS"}}}}}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "1 to 10", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 10}}, Relaxed: "connectedhomeip src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp:571-577 at 6170af84 (owner decision 69, BD-chip-PushAvStreamTransport-RulesInServer)"},
+	{ID: 3, Name: "MotionTimeControl", Type: spec.Type{Name: "TransportMotionTriggerTimeControlStruct", Kind: spec.KindStruct, Struct: TransportMotionTriggerTimeControlStructDef}, Conformance: spec.Conformance{Text: "TriggerType == Motion", Op: schema.ConfEq, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TriggerType"}, {Op: schema.ConfName, Name: "Motion"}}}},
+	{ID: 4, Name: "MaxPreRollLen", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "TriggerType == Command | TriggerType == Motion", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfEq, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TriggerType"}, {Op: schema.ConfName, Name: "Command"}}}, {Op: schema.ConfEq, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TriggerType"}, {Op: schema.ConfName, Name: "Motion"}}}}}},
 }}
 
 // TransportTriggerTypeEnum is the TransportTriggerTypeEnum enum8.
@@ -617,9 +624,9 @@ const (
 
 // TransportTriggerTypeEnumDef describes TransportTriggerTypeEnum.
 var TransportTriggerTypeEnumDef = &spec.Enum{Name: "TransportTriggerTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Command", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Motion", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Continuous", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Command", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Motion", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Continuous", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // TransportZoneOptionsStruct is the TransportZoneOptionsStruct struct.
@@ -661,8 +668,8 @@ func (v TransportZoneOptionsStruct) Clone() TransportZoneOptionsStruct {
 
 // TransportZoneOptionsStructDef describes TransportZoneOptionsStruct.
 var TransportZoneOptionsStructDef = &spec.Struct{Name: "TransportZoneOptionsStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Zone", Type: spec.Type{Name: "ZoneManagement.ZoneID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-	{ID: 1, Name: "Sensitivity", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "PERZONESENS", Op: spec.ConfName, Name: "PERZONESENS"}, Constraint: spec.Constraint{Text: "1 to 10", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 10}}},
+	{ID: 0, Name: "Zone", Type: spec.Type{Name: "ZoneManagement.ZoneID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+	{ID: 1, Name: "Sensitivity", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "PERZONESENS", Op: schema.ConfName, Name: "PERZONESENS"}, Constraint: spec.Constraint{Text: "1 to 10", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 10}}},
 }}
 
 // TransportMotionTriggerTimeControlStruct is the TransportMotionTriggerTimeControlStruct struct.
@@ -695,10 +702,10 @@ func (v *TransportMotionTriggerTimeControlStruct) DecodeTLV(n spec.Node) error {
 
 // TransportMotionTriggerTimeControlStructDef describes TransportMotionTriggerTimeControlStruct.
 var TransportMotionTriggerTimeControlStructDef = &spec.Struct{Name: "TransportMotionTriggerTimeControlStruct", Fields: []spec.Field{
-	{ID: 0, Name: "InitialDuration", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-	{ID: 1, Name: "AugmentationDuration", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 2, Name: "MaxDuration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min initialDuration", Min: &spec.Bound{Ref: "initialDuration"}}},
-	{ID: 3, Name: "BlindDuration", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{ID: 0, Name: "InitialDuration", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 1, Name: "AugmentationDuration", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "MaxDuration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min initialDuration", Min: &spec.Bound{Ref: "initialDuration"}}},
+	{ID: 3, Name: "BlindDuration", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // VideoStreamStruct is the VideoStreamStruct struct.
@@ -725,8 +732,8 @@ func (v *VideoStreamStruct) DecodeTLV(n spec.Node) error {
 
 // VideoStreamStructDef describes VideoStreamStruct.
 var VideoStreamStructDef = &spec.Struct{Name: "VideoStreamStruct", Fields: []spec.Field{
-	{ID: 0, Name: "VideoStreamName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}},
-	{ID: 1, Name: "VideoStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{ID: 0, Name: "VideoStreamName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}},
+	{ID: 1, Name: "VideoStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // TriggerActivationReasonEnum is the TriggerActivationReasonEnum enum8.
@@ -742,10 +749,10 @@ const (
 
 // TriggerActivationReasonEnumDef describes TriggerActivationReasonEnum.
 var TriggerActivationReasonEnumDef = &spec.Enum{Name: "TriggerActivationReasonEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "UserInitiated", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Automation", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Emergency", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "DoorbellPressed", Conformance: spec.Conformance{Text: "Rev >= v2", Op: spec.ConfRevision, Rev: 2}},
+	{Value: 0, Name: "UserInitiated", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Automation", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Emergency", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "DoorbellPressed", Conformance: spec.Conformance{Text: "Rev >= v2", Op: schema.ConfRevision, Rev: 2}},
 }}
 
 // AllocatePushTransportRequest is the AllocatePushTransport command payload.
@@ -1160,15 +1167,15 @@ func decodeAttrCurrentConnections(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "PERZONESENS", Title: "PerZoneSensitivity", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "METADATA", Title: "Metadata", Bit: 1, Conformance: spec.Conformance{Text: "P, O", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfOptional}}}},
+		{Name: "PERZONESENS", Title: "PerZoneSensitivity", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "METADATA", Title: "Metadata", Bit: 1, Conformance: spec.Conformance{Text: "P, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOptional}}}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrSupportedFormats, Name: "SupportedFormats",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "SupportedFormatStruct", Kind: spec.KindStruct, Struct: SupportedFormatStructDef}}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}},
 			Decode:      decodeAttrSupportedFormats,
@@ -1176,8 +1183,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrCurrentConnections, Name: "CurrentConnections",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TransportConfigurationStruct", Kind: spec.KindStruct, Struct: TransportConfigurationStructDef}, FabricSensitive: true}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView, Fabric: "S"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView, Fabric: spec.FabricSensitive},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Decode:      decodeAttrCurrentConnections,
@@ -1187,83 +1194,83 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdAllocatePushTransport, Name: "AllocatePushTransport", Direction: spec.Request,
 			Response:    "AllocatePushTransportResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "TransportOptions", Type: spec.Type{Name: "TransportOptionsStruct", Kind: spec.KindStruct, Struct: TransportOptionsStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "TransportOptions", Type: spec.Type{Name: "TransportOptionsStruct", Kind: spec.KindStruct, Struct: TransportOptionsStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeAllocatePushTransportRequest,
 		},
 		{
 			ID: CmdAllocatePushTransportResponse, Name: "AllocatePushTransportResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "TransportConfiguration", Type: spec.Type{Name: "TransportConfigurationStruct", Kind: spec.KindStruct, Struct: TransportConfigurationStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "TransportConfiguration", Type: spec.Type{Name: "TransportConfigurationStruct", Kind: spec.KindStruct, Struct: TransportConfigurationStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeAllocatePushTransportResponse,
 		},
 		{
 			ID: CmdDeallocatePushTransport, Name: "DeallocatePushTransport", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ConnectionId", Type: spec.Type{Name: "PushTransportConnectionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
+				{ID: 0, Name: "ConnectionId", Type: spec.Type{Name: "PushTransportConnectionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
 			},
 			Decode: decodeDeallocatePushTransportRequest,
 		},
 		{
 			ID: CmdModifyPushTransport, Name: "ModifyPushTransport", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ConnectionId", Type: spec.Type{Name: "PushTransportConnectionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
-				{ID: 1, Name: "TransportOptions", Type: spec.Type{Name: "TransportOptionsStruct", Kind: spec.KindStruct, Struct: TransportOptionsStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "ConnectionId", Type: spec.Type{Name: "PushTransportConnectionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
+				{ID: 1, Name: "TransportOptions", Type: spec.Type{Name: "TransportOptionsStruct", Kind: spec.KindStruct, Struct: TransportOptionsStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeModifyPushTransportRequest,
 		},
 		{
 			ID: CmdSetTransportStatus, Name: "SetTransportStatus", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ConnectionId", Type: spec.Type{Name: "PushTransportConnectionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 1, Name: "TransportStatus", Type: spec.Type{Name: "TransportStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: TransportStatusEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "ConnectionId", Type: spec.Type{Name: "PushTransportConnectionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 1, Name: "TransportStatus", Type: spec.Type{Name: "TransportStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: TransportStatusEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeSetTransportStatusRequest,
 		},
 		{
 			ID: CmdManuallyTriggerTransport, Name: "ManuallyTriggerTransport", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ConnectionId", Type: spec.Type{Name: "PushTransportConnectionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
-				{ID: 1, Name: "ActivationReason", Type: spec.Type{Name: "TriggerActivationReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: TriggerActivationReasonEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 2, Name: "TimeControl", Type: spec.Type{Name: "TransportMotionTriggerTimeControlStruct", Kind: spec.KindStruct, Struct: TransportMotionTriggerTimeControlStructDef}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-				{ID: 3, Name: "UserDefined", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "[METADATA]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "METADATA"}}}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
+				{ID: 0, Name: "ConnectionId", Type: spec.Type{Name: "PushTransportConnectionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
+				{ID: 1, Name: "ActivationReason", Type: spec.Type{Name: "TriggerActivationReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: TriggerActivationReasonEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "TimeControl", Type: spec.Type{Name: "TransportMotionTriggerTimeControlStruct", Kind: spec.KindStruct, Struct: TransportMotionTriggerTimeControlStructDef}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+				{ID: 3, Name: "UserDefined", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "[METADATA]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "METADATA"}}}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
 			},
 			Decode: decodeManuallyTriggerTransportRequest,
 		},
 		{
 			ID: CmdFindTransport, Name: "FindTransport", Direction: spec.Request,
 			Response:    "FindTransportResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ConnectionId", Type: spec.Type{Name: "PushTransportConnectionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 0, Name: "ConnectionId", Type: spec.Type{Name: "PushTransportConnectionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 			},
 			Decode: decodeFindTransportRequest,
 		},
 		{
 			ID: CmdFindTransportResponse, Name: "FindTransportResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "TransportConfigurations", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TransportConfigurationStruct", Kind: spec.KindStruct, Struct: TransportConfigurationStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "TransportConfigurations", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TransportConfigurationStruct", Kind: spec.KindStruct, Struct: TransportConfigurationStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeFindTransportResponse,
 		},
@@ -1271,25 +1278,25 @@ var Definition = &spec.Cluster{
 	Events: []spec.Event{
 		{
 			ID: EventPushTransportBegin, Name: "PushTransportBegin", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ConnectionId", Type: spec.Type{Name: "PushTransportConnectionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
-				{ID: 1, Name: "TriggerType", Type: spec.Type{Name: "TransportTriggerTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: TransportTriggerTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 2, Name: "ActivationReason", Type: spec.Type{Name: "TriggerActivationReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: TriggerActivationReasonEnumDef}, Conformance: spec.Conformance{Text: "TriggerType == Command", Op: spec.ConfEq, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TriggerType"}, {Op: spec.ConfName, Name: "Command"}}}},
-				{ID: 3, Name: "ContainerType", Type: spec.Type{Name: "ContainerFormatEnum", Kind: spec.KindEnum, Bits: 8, Enum: ContainerFormatEnumDef}, Conformance: spec.Conformance{Text: "Rev >= v2", Op: spec.ConfRevision, Rev: 2}},
-				{ID: 4, Name: "CmafSessionNumber", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "ContainerType == CMAF", Op: spec.ConfEq, Args: []spec.Conformance{{Op: spec.ConfName, Name: "ContainerType"}, {Op: spec.ConfName, Name: "CMAF"}}}},
+				{ID: 0, Name: "ConnectionId", Type: spec.Type{Name: "PushTransportConnectionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
+				{ID: 1, Name: "TriggerType", Type: spec.Type{Name: "TransportTriggerTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: TransportTriggerTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "ActivationReason", Type: spec.Type{Name: "TriggerActivationReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: TriggerActivationReasonEnumDef}, Conformance: spec.Conformance{Text: "TriggerType == Command", Op: schema.ConfEq, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TriggerType"}, {Op: schema.ConfName, Name: "Command"}}}},
+				{ID: 3, Name: "ContainerType", Type: spec.Type{Name: "ContainerFormatEnum", Kind: spec.KindEnum, Bits: 8, Enum: ContainerFormatEnumDef}, Conformance: spec.Conformance{Text: "Rev >= v2", Op: schema.ConfRevision, Rev: 2}},
+				{ID: 4, Name: "CmafSessionNumber", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "ContainerType == CMAF", Op: schema.ConfEq, Args: []spec.Conformance{{Op: schema.ConfName, Name: "ContainerType"}, {Op: schema.ConfName, Name: "CMAF"}}}},
 			},
 			Decode: decodePushTransportBeginEvent,
 		},
 		{
 			ID: EventPushTransportEnd, Name: "PushTransportEnd", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ConnectionId", Type: spec.Type{Name: "PushTransportConnectionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
-				{ID: 1, Name: "ContainerType", Type: spec.Type{Name: "ContainerFormatEnum", Kind: spec.KindEnum, Bits: 8, Enum: ContainerFormatEnumDef}, Conformance: spec.Conformance{Text: "Rev >= v2", Op: spec.ConfRevision, Rev: 2}},
-				{ID: 2, Name: "CmafSessionNumber", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "ContainerType == CMAF", Op: spec.ConfEq, Args: []spec.Conformance{{Op: spec.ConfName, Name: "ContainerType"}, {Op: spec.ConfName, Name: "CMAF"}}}},
+				{ID: 0, Name: "ConnectionId", Type: spec.Type{Name: "PushTransportConnectionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
+				{ID: 1, Name: "ContainerType", Type: spec.Type{Name: "ContainerFormatEnum", Kind: spec.KindEnum, Bits: 8, Enum: ContainerFormatEnumDef}, Conformance: spec.Conformance{Text: "Rev >= v2", Op: schema.ConfRevision, Rev: 2}},
+				{ID: 2, Name: "CmafSessionNumber", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "ContainerType == CMAF", Op: schema.ConfEq, Args: []spec.Conformance{{Op: schema.ConfName, Name: "ContainerType"}, {Op: schema.ConfName, Name: "CMAF"}}}},
 			},
 			Decode: decodePushTransportEndEvent,
 		},
