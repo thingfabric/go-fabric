@@ -12,7 +12,6 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
-	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/cluster/wire"
 
@@ -841,7 +840,7 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 		for _, f := range x {
 			enc.StartStruct(tlv.AnonymousTag())
 			enc.PutOctets(tlv.ContextTag(1), f.RootPublicKey)
-			enc.PutUint16(tlv.ContextTag(2), uint16(f.VendorID))
+			enc.PutUint(tlv.ContextTag(2), uint64(f.VendorID))
 			enc.PutUint64(tlv.ContextTag(3), uint64(f.FabricID))
 			enc.PutUint64(tlv.ContextTag(4), uint64(f.NodeID))
 			enc.PutUTF8(tlv.ContextTag(5), f.Label)
@@ -944,29 +943,6 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 			_ = enc.EndContainer()
 		}
 		_ = enc.EndContainer()
-	case []bindingdef.TargetStruct:
-		// Binding.Binding (Matter §9.6.5.1). list of struct{ Node u64,
-		// Group u16, Endpoint u16, Cluster u32, FabricIndex u8 }, each
-		// optional field at its fixed width and only when present.
-		enc.StartArray(tag)
-		for _, t := range x {
-			enc.StartStruct(tlv.AnonymousTag())
-			if t.Node != nil {
-				enc.PutUint64(tlv.ContextTag(1), uint64(*t.Node))
-			}
-			if t.Group != nil {
-				enc.PutUint16(tlv.ContextTag(2), uint16(*t.Group))
-			}
-			if t.Endpoint != nil {
-				enc.PutUint16(tlv.ContextTag(3), uint16(*t.Endpoint))
-			}
-			if t.Cluster != nil {
-				enc.PutUint32(tlv.ContextTag(4), uint32(*t.Cluster))
-			}
-			enc.PutUint(tlv.ContextTag(254), uint64(t.FabricIndex))
-			_ = enc.EndContainer()
-		}
-		_ = enc.EndContainer()
 	case []descdef.DeviceTypeStruct:
 		// Descriptor.DeviceTypeList (Matter §9.5.5.1). list of struct{
 		//   [0] DeviceType uint32 (vendor + device-type ID),
@@ -998,7 +974,7 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 		enc.PutUint(tlv.ContextTag(0), uint64(x.LockOperationType))
 		enc.PutUint(tlv.ContextTag(1), uint64(x.OperationSource))
 		if x.UserIndex != nil {
-			enc.PutUint16(tlv.ContextTag(2), *x.UserIndex)
+			enc.PutUint(tlv.ContextTag(2), uint64(*x.UserIndex))
 		} else {
 			enc.PutNull(tlv.ContextTag(2))
 		}
@@ -1028,7 +1004,7 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 			enc.PutNull(tlv.ContextTag(1))
 		}
 		if x.AdminPasscodeID != nil {
-			enc.PutUint16(tlv.ContextTag(2), *x.AdminPasscodeID)
+			enc.PutUint(tlv.ContextTag(2), uint64(*x.AdminPasscodeID))
 		} else {
 			enc.PutNull(tlv.ContextTag(2))
 		}
@@ -1075,7 +1051,7 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 			enc.PutNull(tlv.ContextTag(1))
 		}
 		if x.AdminPasscodeID != nil {
-			enc.PutUint16(tlv.ContextTag(2), *x.AdminPasscodeID)
+			enc.PutUint(tlv.ContextTag(2), uint64(*x.AdminPasscodeID))
 		} else {
 			enc.PutNull(tlv.ContextTag(2))
 		}

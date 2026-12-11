@@ -180,7 +180,6 @@ func writerCaseSamples() []any {
 		[]uint16{1, 2},
 		[]mattercore.NetworkInfoStruct{{NetworkID: []byte("eth0"), Connected: true}},
 		[]mattercore.GroupInfoMapStruct{{GroupID: 1, Endpoints: []datatype.EndpointNumber{1}, GroupName: "g", FabricIndex: 1}},
-		[]bindingdef.TargetStruct{{Node: ptr[datatype.NodeID](1), Endpoint: ptr[datatype.EndpointNumber](1), Cluster: ptr[datatype.ClusterID](6), FabricIndex: 1}, {Group: ptr[datatype.GroupID](1), FabricIndex: 1}},
 		[]descdef.DeviceTypeStruct{{DeviceType: 0x0E, Revision: 1}},
 		matterlock.LockOperationEvent{LockOperationType: 1, OperationSource: 2, UserIndex: ptr[uint16](1), FabricIndex: ptr[datatype.FabricIndex](1), SourceNode: ptr[datatype.NodeID](1)},
 		mattercore.AccessControlEntryChangedEvent{AdminNodeID: ptr[datatype.NodeID](1), AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &entry, FabricIndex: 1},
@@ -209,7 +208,7 @@ func aclSamples() (acldef.AccessControlEntryStruct, acldef.AccessControlExtensio
 // passThroughSamples are values no case of the writer takes, which go to
 // cluster/wire: the former cases the writer handed over (#26) — the
 // scalars, the AccessControl and GroupKeyMap lists, the Accuracy list, the
-// list of octet strings and the empty []any — and a sample of generated
+// list of octet strings, the empty []any and the Binding list — and a sample of generated
 // values: structs, a spec.List, an event, an enum, a bitmap and lists of
 // them.
 func passThroughSamples() []any {
@@ -231,6 +230,7 @@ func passThroughSamples() []any {
 		[]descdef.Semtag{{MfgCode: spec.Nullable[datatype.VendorID]{Value: 0xF1}, NamespaceId: 7, Tag: 2}},
 		spec.List[gkmdef.GroupKeyMapStruct]{{GroupId: 1, GroupKeySetId: 1, FabricIndex: 1}},
 		spec.List[bindingdef.TargetStruct]{{Group: ptr[datatype.GroupID](1), FabricIndex: 1}},
+		[]bindingdef.TargetStruct{{Node: ptr[datatype.NodeID](1), Endpoint: ptr[datatype.EndpointNumber](1), Cluster: ptr[datatype.ClusterID](6), FabricIndex: 1}, {Group: ptr[datatype.GroupID](1), FabricIndex: 1}},
 		opcreddef.FabricDescriptorStruct{RootPublicKey: []byte{4}, VendorId: 0xF1, FabricId: 1, NodeId: 1, Label: "x", FabricIndex: 1},
 		gendiagdef.NetworkInterface{Name: "en0", IsOperational: true, OffPremiseServicesReachableIPv4: spec.Nullable[bool]{Null: true}, OffPremiseServicesReachableIPv6: spec.Nullable[bool]{Null: true}, HardwareAddress: make([]byte, 6), Type: gendiagdef.InterfaceTypeWiFi},
 		doorlockdef.LockOperationEvent{LockOperationType: 1, OperationSource: 2, UserIndex: spec.Nullable[uint16]{Value: 1}, FabricIndex: spec.Nullable[datatype.FabricIndex]{Null: true}, SourceNode: spec.Nullable[datatype.NodeID]{Value: 1}},
@@ -312,4 +312,44 @@ func TestValueWriterCaseSamples(t *testing.T) {
 	}
 	sort.Strings(got)
 	t.Logf("residual cases:\n%s", strings.Join(got, "\n"))
+}
+
+// TestResidualIntegersAtTheSmallestWidth: the hand-written encoders that
+// wrote a fixed width without a recorded controller finding write the
+// smallest width that holds the value, as cluster/wire's generated codecs
+// do (review finding #26, plan decision WC-E3-K2): Fabrics' VendorID,
+// LockOperation's UserIndex and the AdminPasscodeID of the two
+// AccessControl change events, each [2] and 1 here.
+func TestResidualIntegersAtTheSmallestWidth(t *testing.T) {
+	entry, ext := aclSamples()
+	entry.Targets = spec.Nullable[[]acldef.AccessControlTargetStruct]{Null: true} // its [2] DeviceType 0x100 takes two bytes
+	for _, v := range []any{
+		[]mattercore.FabricDescriptorStruct{{RootPublicKey: []byte{4}, VendorID: 1, FabricID: 1, NodeID: 1, Label: "x", FabricIndex: 1}},
+		matterlock.LockOperationEvent{LockOperationType: 1, OperationSource: 2, UserIndex: ptr[uint16](1)},
+		mattercore.AccessControlEntryChangedEvent{AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &entry, FabricIndex: 1},
+		mattercore.AccessControlExtensionChangedEvent{AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &ext, FabricIndex: 1},
+	} {
+		b, err := AttributeValueTLV(v)
+		if err != nil {
+			t.Fatalf("%T: %v", v, err)
+		}
+		dec := tlv.NewDecoder(b)
+		found := false
+		for {
+			el, err := dec.Next()
+			if err != nil {
+				break
+			}
+			if el.Tag.Kind != tlv.TagKindContext || el.Tag.Number != 2 || el.Type < tlv.TypeUnsignedInt1 || el.Type > tlv.TypeUnsignedInt8 {
+				continue
+			}
+			found = true
+			if el.Type != tlv.TypeUnsignedInt1 {
+				t.Errorf("%T: [2] = %d as %v, want a 1-byte unsigned integer", v, el.Uint, el.Type)
+			}
+		}
+		if !found {
+			t.Errorf("%T: no unsigned [2] in % X", v, b)
+		}
+	}
 }

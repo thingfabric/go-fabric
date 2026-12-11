@@ -1015,7 +1015,6 @@
     "defaultAttributeValueWriter: rawListValue",
     "defaultAttributeValueWriter: rawListMember",
     "defaultAttributeValueWriter: rawEncodedValue",
-    "residualValue: []bindingdef.TargetStruct",
     "residualValue: matterlock.LockOperationEvent",
     "residualValue: mattercore.AccessControlEntryChangedEvent",
     "residualValue: mattercore.AuxiliaryAccessUpdatedEvent",
