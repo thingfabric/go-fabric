@@ -25,8 +25,10 @@ import (
 // counters (Clock), the site's logger, and a SQLite database of its own in
 // the site's directory (DB, closed with the site). opts gives the vendor
 // id, the label, the logger and the trust store (attestation.TestStore
-// when nil, attestation.Unchecked with NoAttestationStore); the fabric and
-// node ids are controller.New's to draw.
+// when nil, attestation.Unchecked with NoAttestationStore), and the
+// fabric's FabricID, NodeID, CATs and IntermediateCA
+// (controller.Config.FabricID, RootNodeID, CATs, IntermediateCA; a zero
+// id is controller.New's to draw).
 // opts.Registry and opts.Observe have no counterpart in a
 // controller.Config, which takes the registry's node template only
 // (controller.Config.Node): ControllerConfig fails the test when either is
@@ -88,6 +90,7 @@ func (s *Site) ControllerConfig(opts ControllerOptions) controller.Config {
 	}
 	cfg := controller.Config{
 		DB: db, Attestation: trust, VendorID: opts.VendorID, Label: label, Logger: log,
+		FabricID: opts.FabricID, RootNodeID: opts.NodeID, CATs: opts.CATs, IntermediateCA: opts.IntermediateCA,
 		Advertiser: s.controllerAdvertiser(index, addr),
 		Clock:      s.hostClock(g), Listener: l, Networks: opts.Networks, OwnNetworkProfile: opts.OwnNetworkProfile,
 		TCP: opts.TCP, Sessions: opts.Sessions, TransportPreference: opts.TransportPreference,
