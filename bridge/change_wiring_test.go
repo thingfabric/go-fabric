@@ -17,6 +17,9 @@ func TestChangeWiringHostCallbacksOutsideTheLocks(t *testing.T) {
 	b := newUnstartedBridge(t)
 	var ran atomic.Int32
 	reenter := func() {
+		if !b.wiring.lockFree() {
+			t.Error("unsubscriber called with the wiring's lock held")
+		}
 		b.mu.Lock() // a host unsubscribe that re-enters the bridge
 		ran.Add(1)
 		b.mu.Unlock()

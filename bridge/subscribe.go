@@ -2469,10 +2469,12 @@ func (l *listenerSet) add(unsub func()) {
 // unsubscribe may wait for a callback in flight, and the callback
 // re-enters the bridge ([Bridge.EmitEvent] reads the manager under b.mu).
 // Before, both ran under b.mu held for writing and such a notifier
-// stopped the bridge (review II, W2-conc-07). b.mu guards the list and
-// the generation only: a wiring a later one overtook while it registered
-// is detached again instead of installed, so the last one wins. It
-// returns the generation it wired under.
+// stopped the bridge (review II, W2-conc-07). The wiring's own lock
+// guards the list and the generation only — taken under b.mu where the
+// wiring starts, so the manager it records is the one b.mu held: a wiring
+// a later one overtook while it registered is detached again instead of
+// installed, so the last one wins. It returns the generation it wired
+// under.
 //
 // Wirings run one after the other (rewireMu): one that starts while
 // another registers waits for it and then detaches what it installed, so
@@ -2493,29 +2495,16 @@ func (b *Bridge) rewireMeasurementListeners() (generation uint64) {
 	}
 	defer b.wiring.rewireMu.Unlock()
 	b.mu.Lock()
-	stale := b.wiring.measurementUnsubscribers
-	b.wiring.measurementUnsubscribers = nil
-	b.wiring.listenerWiring = nil
-	b.wiring.listenerGeneration++
-	generation = b.wiring.listenerGeneration
 	mgr, topology := b.subManager, b.topology
-	b.wiring.listenerManager = mgr
+	stale, generation := b.wiring.beginWiring(mgr)
 	b.mu.Unlock()
 	runUnsubscribers(stale)
 	if mgr == nil || topology == nil {
 		return generation
 	}
 	set := b.wireMeasurementListeners(mgr, topology)
-	unsubs := set.unsubs
-	b.mu.Lock()
-	overtaken := b.wiring.listenerGeneration != generation
-	if !overtaken {
-		b.wiring.measurementUnsubscribers = unsubs
-		b.wiring.listenerWiring = set
-	}
-	b.mu.Unlock()
-	if overtaken {
-		runUnsubscribers(unsubs)
+	if b.wiring.install(generation, set) {
+		runUnsubscribers(set.unsubs)
 	}
 	return generation
 }
@@ -2525,17 +2514,7 @@ func (b *Bridge) rewireMeasurementListeners() (generation uint64) {
 // generation: a later wiring or detach moved the generation on and owns
 // what is installed now.
 func (b *Bridge) detachListenersOfGeneration(generation uint64) {
-	b.mu.Lock()
-	if b.wiring.listenerGeneration != generation {
-		b.mu.Unlock()
-		return
-	}
-	unsubs := b.wiring.measurementUnsubscribers
-	b.wiring.measurementUnsubscribers = nil
-	b.wiring.listenerWiring = nil
-	b.wiring.listenerGeneration++
-	b.mu.Unlock()
-	runUnsubscribers(unsubs)
+	runUnsubscribers(b.wiring.detachGeneration(generation))
 }
 
 // detachHostListeners unregisters the bridge from every host notifier —
@@ -2544,14 +2523,7 @@ func (b *Bridge) detachListenersOfGeneration(generation uint64) {
 // Start reassembles and wires them again. The unsubscribers run with no
 // bridge lock held.
 func (b *Bridge) detachHostListeners() {
-	b.mu.Lock()
-	measurements := b.wiring.measurementUnsubscribers
-	switches := b.wiring.switchUnsubscribers
-	b.wiring.measurementUnsubscribers = nil
-	b.wiring.listenerWiring = nil
-	b.wiring.switchUnsubscribers = nil
-	b.wiring.listenerGeneration++ // a wiring still registering detaches itself
-	b.mu.Unlock()
+	measurements, switches := b.wiring.detachAll()
 	runUnsubscribers(measurements)
 	runUnsubscribers(switches)
 }

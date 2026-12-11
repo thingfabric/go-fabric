@@ -572,10 +572,7 @@ func (b *Bridge) holdWrite(scope writeScope, run func() []im.WriteResult) {
 // reported here.
 func (b *Bridge) settleWrite(scope writeScope, rec writeRecord) {
 	held := b.wiring.writeHolds.end(scope, rec)
-	b.mu.RLock()
-	wiring := b.wiring.listenerWiring
-	b.mu.RUnlock()
-	wiring.rememberWritten(rec.changed)
+	b.wiring.currentSet().rememberWritten(rec.changed)
 	for epID, h := range held {
 		// The clusters of this endpoint advanced already, per attribute
 		// data; phase 0 holds those of the whole record.

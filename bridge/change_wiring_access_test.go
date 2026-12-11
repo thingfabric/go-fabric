@@ -17,8 +17,23 @@ func (w *changeWiring) setRewireQueuedHook(hook func()) { w.rewireQueuedForTest 
 
 // setListenerGeneration and setMeasurementUnsubscribers seed the state of
 // an installed wiring.
-func (w *changeWiring) setListenerGeneration(g uint64) { w.listenerGeneration = g }
+func (w *changeWiring) setListenerGeneration(g uint64) {
+	w.mu.Lock()
+	w.listenerGeneration = g
+	w.mu.Unlock()
+}
 
 func (w *changeWiring) setMeasurementUnsubscribers(unsubs []func()) {
+	w.mu.Lock()
 	w.measurementUnsubscribers = unsubs
+	w.mu.Unlock()
+}
+
+// lockFree reports whether the wiring's lock is free at this moment.
+func (w *changeWiring) lockFree() bool {
+	if !w.mu.TryLock() {
+		return false
+	}
+	w.mu.Unlock()
+	return true
 }
