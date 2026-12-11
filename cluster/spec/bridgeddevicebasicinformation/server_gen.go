@@ -10,6 +10,7 @@ import (
 	"errors"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -20,30 +21,30 @@ import (
 // slice. [Server.Get] fills it from the stored values; an attribute the
 // server does not serve stays at its zero value.
 type State struct {
-	DataModelRevision     uint16                  // attribute 0x0000: uint16, X, R V, F
-	VendorName            string                  // attribute 0x0001: string, desc, R V, F
-	VendorId              datatype.VendorID       // attribute 0x0002: vendor-id, desc, R V, F
-	ProductName           string                  // attribute 0x0003: string, O, R V, F
-	ProductId             uint16                  // attribute 0x0004: uint16, desc, R V, F
-	NodeLabel             string                  // attribute 0x0005: string, O, RW VM, N
-	Location              string                  // attribute 0x0006: string, X, RW VA, N
-	HardwareVersion       uint16                  // attribute 0x0007: uint16, O, R V, F
-	HardwareVersionString string                  // attribute 0x0008: string, O, R V, F
-	SoftwareVersion       uint32                  // attribute 0x0009: uint32, O, R V, F
-	SoftwareVersionString string                  // attribute 0x000A: string, O, R V, F
-	ManufacturingDate     string                  // attribute 0x000B: string, O, R V, F
-	PartNumber            string                  // attribute 0x000C: string, O, R V, F
-	ProductUrl            string                  // attribute 0x000D: string, O, R V, F
-	ProductLabel          string                  // attribute 0x000E: string, O, R V, F
-	SerialNumber          string                  // attribute 0x000F: string, O, R V, F
-	LocalConfigDisabled   bool                    // attribute 0x0010: bool, X, RW VM, N
-	Reachable             bool                    // attribute 0x0011: bool, M, R V
-	UniqueId              string                  // attribute 0x0012: string, Rev >= v4, O, R V, F
-	CapabilityMinima      CapabilityMinimaStruct  // attribute 0x0013: CapabilityMinimaStruct, X, R V, F
-	ProductAppearance     ProductAppearanceStruct // attribute 0x0014: ProductAppearanceStruct, [Rev >= v2], R V, F
-	SpecificationVersion  uint32                  // attribute 0x0015: uint32, X, R V, F
-	MaxPathsPerInvoke     uint16                  // attribute 0x0016: uint16, X, R V, F
-	ConfigurationVersion  uint32                  // attribute 0x0018: uint32, [Rev >= v6], R V, N
+	DataModelRevision     uint16                                   // attribute 0x0000: uint16, X, R V, F
+	VendorName            string                                   // attribute 0x0001: string, desc, R V, F
+	VendorId              datatype.VendorID                        // attribute 0x0002: vendor-id, desc, R V, F
+	ProductName           string                                   // attribute 0x0003: string, O, R V, F
+	ProductId             uint16                                   // attribute 0x0004: uint16, desc, R V, F
+	NodeLabel             string                                   // attribute 0x0005: string, O, RW VM, N
+	Location              string                                   // attribute 0x0006: string, X, RW VA, N
+	HardwareVersion       uint16                                   // attribute 0x0007: uint16, O, R V, F
+	HardwareVersionString string                                   // attribute 0x0008: string, O, R V, F
+	SoftwareVersion       uint32                                   // attribute 0x0009: uint32, O, R V, F
+	SoftwareVersionString string                                   // attribute 0x000A: string, O, R V, F
+	ManufacturingDate     string                                   // attribute 0x000B: string, O, R V, F
+	PartNumber            string                                   // attribute 0x000C: string, O, R V, F
+	ProductUrl            string                                   // attribute 0x000D: string, O, R V, F
+	ProductLabel          string                                   // attribute 0x000E: string, O, R V, F
+	SerialNumber          string                                   // attribute 0x000F: string, O, R V, F
+	LocalConfigDisabled   bool                                     // attribute 0x0010: bool, X, RW VM, N
+	Reachable             bool                                     // attribute 0x0011: bool, M, R V
+	UniqueId              string                                   // attribute 0x0012: string, Rev >= v4, O, R V, F
+	CapabilityMinima      basicinformation.CapabilityMinimaStruct  // attribute 0x0013: CapabilityMinimaStruct, X, R V, F
+	ProductAppearance     basicinformation.ProductAppearanceStruct // attribute 0x0014: ProductAppearanceStruct, [Rev >= v2], R V, F
+	SpecificationVersion  uint32                                   // attribute 0x0015: uint32, X, R V, F
+	MaxPathsPerInvoke     uint16                                   // attribute 0x0016: uint16, X, R V, F
+	ConfigurationVersion  uint32                                   // attribute 0x0018: uint32, [Rev >= v6], R V, N
 }
 
 // Clone returns a deep copy of st: every list, octet string, nullable
@@ -58,30 +59,30 @@ func (st State) Clone() State {
 // Patch is a change to the BridgedDeviceBasicInformation state: each non-nil field is set, the
 // others are left as they are.
 type Patch struct {
-	DataModelRevision     *uint16                  // attribute 0x0000
-	VendorName            *string                  // attribute 0x0001
-	VendorId              *datatype.VendorID       // attribute 0x0002
-	ProductName           *string                  // attribute 0x0003
-	ProductId             *uint16                  // attribute 0x0004
-	NodeLabel             *string                  // attribute 0x0005
-	Location              *string                  // attribute 0x0006
-	HardwareVersion       *uint16                  // attribute 0x0007
-	HardwareVersionString *string                  // attribute 0x0008
-	SoftwareVersion       *uint32                  // attribute 0x0009
-	SoftwareVersionString *string                  // attribute 0x000A
-	ManufacturingDate     *string                  // attribute 0x000B
-	PartNumber            *string                  // attribute 0x000C
-	ProductUrl            *string                  // attribute 0x000D
-	ProductLabel          *string                  // attribute 0x000E
-	SerialNumber          *string                  // attribute 0x000F
-	LocalConfigDisabled   *bool                    // attribute 0x0010
-	Reachable             *bool                    // attribute 0x0011
-	UniqueId              *string                  // attribute 0x0012
-	CapabilityMinima      *CapabilityMinimaStruct  // attribute 0x0013
-	ProductAppearance     *ProductAppearanceStruct // attribute 0x0014
-	SpecificationVersion  *uint32                  // attribute 0x0015
-	MaxPathsPerInvoke     *uint16                  // attribute 0x0016
-	ConfigurationVersion  *uint32                  // attribute 0x0018
+	DataModelRevision     *uint16                                   // attribute 0x0000
+	VendorName            *string                                   // attribute 0x0001
+	VendorId              *datatype.VendorID                        // attribute 0x0002
+	ProductName           *string                                   // attribute 0x0003
+	ProductId             *uint16                                   // attribute 0x0004
+	NodeLabel             *string                                   // attribute 0x0005
+	Location              *string                                   // attribute 0x0006
+	HardwareVersion       *uint16                                   // attribute 0x0007
+	HardwareVersionString *string                                   // attribute 0x0008
+	SoftwareVersion       *uint32                                   // attribute 0x0009
+	SoftwareVersionString *string                                   // attribute 0x000A
+	ManufacturingDate     *string                                   // attribute 0x000B
+	PartNumber            *string                                   // attribute 0x000C
+	ProductUrl            *string                                   // attribute 0x000D
+	ProductLabel          *string                                   // attribute 0x000E
+	SerialNumber          *string                                   // attribute 0x000F
+	LocalConfigDisabled   *bool                                     // attribute 0x0010
+	Reachable             *bool                                     // attribute 0x0011
+	UniqueId              *string                                   // attribute 0x0012
+	CapabilityMinima      *basicinformation.CapabilityMinimaStruct  // attribute 0x0013
+	ProductAppearance     *basicinformation.ProductAppearanceStruct // attribute 0x0014
+	SpecificationVersion  *uint32                                   // attribute 0x0015
+	MaxPathsPerInvoke     *uint16                                   // attribute 0x0016
+	ConfigurationVersion  *uint32                                   // attribute 0x0018
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value

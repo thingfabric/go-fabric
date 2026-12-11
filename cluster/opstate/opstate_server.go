@@ -329,8 +329,8 @@ var (
 	ovenVariant = variant{
 		def:         ovendef.Definition,
 		commands:    CommandStop | CommandStart,
-		states:      ovendef.OperationalStateEnumDef,
-		errors:      ovendef.ErrorStateEnumDef,
+		states:      opdef.OperationalStateEnumDef,
+		errors:      opdef.ErrorStateEnumDef,
 		deviceTypes: []datatype.DeviceTypeID{DeviceTypeTemperatureControlledCabinet},
 		phases:      OvenCavityPhases,
 		gen:         ovenGenerated,
@@ -421,30 +421,21 @@ func rvcdefErrorState(e ErrorState) rvcdef.ErrorStateStruct {
 }
 
 // ovenGenerated builds the OvenCavityOperationalState values from its generated definition
-// (cluster/spec/ovencavityoperationalstate).
+// (cluster/spec/ovencavityoperationalstate): the state list and the error
+// state are OperationalState's types, which the derivation does not change
+// (#103); the response and the events are its own.
 var ovenGenerated = generated{
-	errorState: func(e ErrorState) any { return ovendefErrorState(e) },
-	stateList: func(entries []StateEntry) any {
-		out := make([]ovendef.OperationalStateStruct, len(entries))
-		for i, e := range entries {
-			out[i] = ovendef.OperationalStateStruct{OperationalStateId: ovendef.OperationalStateEnum(e.ID), OperationalStateLabel: labelOf(uint8(e.ID), e.Label)}
-		}
-		return out
-	},
+	errorState: opGenerated.errorState,
+	stateList:  opGenerated.stateList,
 	response: func(e ErrorState) any {
-		return ovendef.OperationalCommandResponse{CommandResponseState: ovendefErrorState(e)}
+		return ovendef.OperationalCommandResponse{CommandResponseState: opdefErrorState(e)}
 	},
-	errorEvent: func(e ErrorState) any { return ovendef.OperationalErrorEvent{ErrorState: ovendefErrorState(e)} },
+	errorEvent: func(e ErrorState) any { return ovendef.OperationalErrorEvent{ErrorState: opdefErrorState(e)} },
 	completion: func(ev OperationCompletion) any {
 		return ovendef.OperationCompletionEvent{
 			CompletionErrorCode: uint8(ev.Code), TotalOperationalTime: ev.TotalOperationalTime, PausedTime: ev.PausedTime,
 		}
 	},
-}
-
-// ovendefErrorState is e as the OvenCavityOperationalState ErrorStateStruct.
-func ovendefErrorState(e ErrorState) ovendef.ErrorStateStruct {
-	return ovendef.ErrorStateStruct{ErrorStateId: ovendef.ErrorStateEnum(e.ID), ErrorStateLabel: labelOf(uint8(e.ID), e.Label), ErrorStateDetails: detailsOf(e.Details)}
 }
 
 // assertPause mirrors OperationalStateUtils.assertPause: Pause is invalid

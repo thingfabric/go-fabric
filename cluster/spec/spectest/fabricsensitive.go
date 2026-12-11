@@ -44,7 +44,7 @@ func FabricSensitiveLists(def *spec.Cluster) []FabricSensitiveList {
 	var out []FabricSensitiveList
 	for i := range def.Attributes {
 		a := &def.Attributes[i]
-		if a.Access.Fabric == spec.FabricUnaware || a.Type.Kind != spec.KindList || a.Type.Entry == nil {
+		if !a.Access.Fabric.IsScoped() || a.Type.Kind != spec.KindList || a.Type.Entry == nil {
 			continue
 		}
 		st := a.Type.Entry.Type.Struct

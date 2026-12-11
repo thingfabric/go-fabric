@@ -39,23 +39,30 @@ func (f *fakeFan) ApplyFanSettings(_ context.Context, p fandef.Patch) error {
 	return nil
 }
 
-// fakeModes is a mode changer of every ModeBase derivation.
-type fakeModes struct{ changed []uint8 }
+// fakeModes is a mode changer of a ModeBase derivation whose
+// ModeChangeStatus is S: every change succeeds.
+type fakeModes[S ~uint8] struct{ changed []uint8 }
 
-func (f *fakeModes) ChangeToMode(_ context.Context, mode uint8) (status uint8, text string, err error) {
+func (f *fakeModes[S]) ChangeToMode(_ context.Context, mode uint8) (status S, text string, err error) {
 	f.changed = append(f.changed, mode)
 	return 0, "", nil
 }
 
 // fakeOps is an OperationalState derivation's CommandHandler answering
-// NoError with its generated ErrorStateStruct E.
-type fakeOps[E any] struct{ cmds []uint32 }
+// NoError with its generated ErrorStateStruct E: it has the commands of
+// every derivation, a superset of each one's.
+type fakeOps[E any] struct{}
 
-func (f *fakeOps[E]) HandleOperationalCommand(_ context.Context, cmdID datatype.CommandID) (E, error) {
-	f.cmds = append(f.cmds, uint32(cmdID))
+func (fakeOps[E]) ok() (E, error) {
 	var e E
 	return e, nil
 }
+
+func (f fakeOps[E]) Pause(context.Context) (E, error)  { return f.ok() }
+func (f fakeOps[E]) Stop(context.Context) (E, error)   { return f.ok() }
+func (f fakeOps[E]) Start(context.Context) (E, error)  { return f.ok() }
+func (f fakeOps[E]) Resume(context.Context) (E, error) { return f.ok() }
+func (f fakeOps[E]) GoHome(context.Context) (E, error) { return f.ok() }
 
 // opStates is an OperationalStateList of a derivation with the given ids.
 func opStates[S any](mk func(id uint8) S, ids ...uint8) *[]S {
@@ -86,7 +93,6 @@ func portCases() (cases []struct {
 	want    any
 },
 ) {
-	ch := &fakeModes{}
 	return []struct {
 		cluster datatype.ClusterID
 		build   func() (*Device, error)
@@ -100,7 +106,7 @@ func portCases() (cases []struct {
 				return opdef.OperationalStateStruct{OperationalStateId: opdef.OperationalStateEnum(id)}
 			}
 			return newWith(LaundryWasherType(), testOptions("ops"), opdef.Declare{
-				CommandHandler: &fakeOps[opdef.ErrorStateStruct]{},
+				CommandHandler: fakeOps[opdef.ErrorStateStruct]{},
 				Commands:       []datatype.CommandID{opdef.CmdPause, opdef.CmdResume},
 				Initial:        opdef.Patch{OperationalStateList: opStates(mk, 0, 1, 2, 3)},
 			})
@@ -110,18 +116,18 @@ func portCases() (cases []struct {
 				return rvcopdef.OperationalStateStruct{OperationalStateId: rvcopdef.OperationalStateEnum(id)}
 			}
 			return newWith(RoboticVacuumCleanerType(), testOptions("rvcops"), rvcopdef.Declare{
-				CommandHandler: &fakeOps[rvcopdef.ErrorStateStruct]{},
+				CommandHandler: fakeOps[rvcopdef.ErrorStateStruct]{},
 				Initial:        rvcopdef.Patch{OperationalStateList: opStates(mk, 0, 1, 2, 3, 0x40, 0x41, 0x42)},
 			})
 		}, (*opstate.Server)(nil)},
 		{ovendef.ClusterID, func() (*Device, error) {
-			mk := func(id uint8) ovendef.OperationalStateStruct {
-				return ovendef.OperationalStateStruct{OperationalStateId: ovendef.OperationalStateEnum(id)}
+			mk := func(id uint8) opdef.OperationalStateStruct {
+				return opdef.OperationalStateStruct{OperationalStateId: opdef.OperationalStateEnum(id)}
 			}
 			opts := testOptions("ovenops")
 			opts.Conditions = []string{"Heater"}
 			return New(context.Background(), TemperatureControlledCabinetType(), opts, ovendef.Declare{
-				CommandHandler: &fakeOps[ovendef.ErrorStateStruct]{},
+				CommandHandler: fakeOps[opdef.ErrorStateStruct]{},
 				Initial:        ovendef.Patch{OperationalStateList: opStates(mk, 0, 1, 3)},
 			})
 		}, (*opstate.Server)(nil)},
@@ -130,7 +136,7 @@ func portCases() (cases []struct {
 				return lwmdef.ModeOptionStruct{Label: l, Mode: m, ModeTags: []lwmdef.ModeTagStruct{{Value: lwmdef.ModeTag(tag)}}}
 			}
 			return newWith(LaundryWasherType(), testOptions("lwm"), lwmdef.Declare{
-				ModeChanger: ch,
+				ModeChanger: &fakeModes[lwmdef.ModeChangeStatus]{},
 				Initial:     lwmdef.Patch{SupportedModes: modes(mk, modebase.LaundryTagNormal, modebase.LaundryTagHeavy)},
 			})
 		}, (*modebase.Server)(nil)},
@@ -139,7 +145,7 @@ func portCases() (cases []struct {
 				return dwmdef.ModeOptionStruct{Label: l, Mode: m, ModeTags: []dwmdef.ModeTagStruct{{Value: dwmdef.ModeTag(tag)}}}
 			}
 			return newWith(DishwasherType(), testOptions("dwm"), dwmdef.Declare{
-				ModeChanger: ch,
+				ModeChanger: &fakeModes[dwmdef.ModeChangeStatus]{},
 				Initial:     dwmdef.Patch{SupportedModes: modes(mk, modebase.DishwasherTagNormal, modebase.DishwasherTagHeavy)},
 			})
 		}, (*modebase.Server)(nil)},
@@ -148,7 +154,7 @@ func portCases() (cases []struct {
 				return rvcrdef.ModeOptionStruct{Label: l, Mode: m, ModeTags: []rvcrdef.ModeTagStruct{{Value: rvcrdef.ModeTag(tag)}}}
 			}
 			return newWith(RoboticVacuumCleanerType(), testOptions("rvcr"), rvcrdef.Declare{
-				ModeChanger: ch,
+				ModeChanger: &fakeModes[rvcrdef.ModeChangeStatus]{},
 				Initial:     rvcrdef.Patch{SupportedModes: modes(mk, modebase.RvcRunTagIdle, modebase.RvcRunTagCleaning)},
 			})
 		}, (*modebase.Server)(nil)},
@@ -157,7 +163,7 @@ func portCases() (cases []struct {
 				return rvccdef.ModeOptionStruct{Label: l, Mode: m, ModeTags: []rvccdef.ModeTagStruct{{Value: rvccdef.ModeTag(tag)}}}
 			}
 			return newWith(RoboticVacuumCleanerType(), testOptions("rvcc"), rvccdef.Declare{
-				ModeChanger: ch,
+				ModeChanger: &fakeModes[rvccdef.ModeChangeStatus]{},
 				Initial:     rvccdef.Patch{SupportedModes: modes(mk, modebase.RvcCleanTagVacuum, modebase.RvcCleanTagMop)},
 			})
 		}, (*modebase.Server)(nil)},
@@ -168,7 +174,7 @@ func portCases() (cases []struct {
 			opts := testOptions("ovenm")
 			opts.Conditions = []string{"Heater"}
 			return New(context.Background(), TemperatureControlledCabinetType(), opts, ovenmdef.Declare{
-				ModeChanger: ch,
+				ModeChanger: &fakeModes[ovenmdef.ModeChangeStatus]{},
 				Initial:     ovenmdef.Patch{SupportedModes: modes(mk, modebase.OvenTagBake, modebase.OvenTagGrill)},
 			})
 		}, (*modebase.Server)(nil)},
@@ -177,7 +183,7 @@ func portCases() (cases []struct {
 				return rtccdef.ModeOptionStruct{Label: l, Mode: m, ModeTags: []rtccdef.ModeTagStruct{{Value: rtccdef.ModeTag(tag)}}}
 			}
 			return New(context.Background(), RefrigeratorType(), testOptions("rtcc"), rtccdef.Declare{
-				ModeChanger: ch,
+				ModeChanger: &fakeModes[rtccdef.ModeChangeStatus]{},
 				Initial:     rtccdef.Patch{SupportedModes: modes(mk, uint16(rtccdef.ModeTagAuto), uint16(rtccdef.ModeTagQuick))},
 			})
 		}, (*modebase.Server)(nil)},
@@ -186,7 +192,7 @@ func portCases() (cases []struct {
 				return evsemdef.ModeOptionStruct{Label: l, Mode: m, ModeTags: []evsemdef.ModeTagStruct{{Value: evsemdef.ModeTag(tag)}}}
 			}
 			return newWith(EnergyEvseType(), testOptions("evsem"), evsemdef.Declare{
-				ModeChanger: ch,
+				ModeChanger: &fakeModes[evsemdef.ModeChangeStatus]{},
 				Initial:     evsemdef.Patch{SupportedModes: modes(mk, modebase.EvseTagManual, modebase.EvseTagTimeOfUse)},
 			})
 		}, (*modebase.Server)(nil)},
@@ -195,7 +201,7 @@ func portCases() (cases []struct {
 				return whmdef.ModeOptionStruct{Label: l, Mode: m, ModeTags: []whmdef.ModeTagStruct{{Value: whmdef.ModeTag(tag)}}}
 			}
 			return newWith(WaterHeaterType(), testOptions("whm"), withFeatures(0x0201, 1), whmdef.Declare{
-				ModeChanger: ch,
+				ModeChanger: &fakeModes[whmdef.ModeChangeStatus]{},
 				Initial:     whmdef.Patch{SupportedModes: modes(mk, modebase.WaterHeaterTagManual, modebase.WaterHeaterTagOff)},
 			})
 		}, (*modebase.Server)(nil)},
@@ -205,7 +211,7 @@ func portCases() (cases []struct {
 			}
 			return newWith(DeviceEnergyManagementType(), testOptions("demm"),
 				demdef.Declare{Features: demdef.FeaturePowerForecastReporting}, demmdef.Declare{
-					ModeChanger: ch,
+					ModeChanger: &fakeModes[demmdef.ModeChangeStatus]{},
 					Initial:     demmdef.Patch{SupportedModes: modes(mk, modebase.DemTagNoOptimization, modebase.DemTagLocalOptimization, modebase.DemTagGridOptimization)},
 				})
 		}, (*modebase.Server)(nil)},

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -30,24 +31,24 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[Feature](t, Definition, FeatureBridgedIcdSupport)
-	spectest.CheckEnum[ColorEnum](t, ColorEnumDef, ColorBlack, ColorNavy, ColorGreen, ColorTeal, ColorMaroon, ColorPurple, ColorOlive, ColorGray, ColorBlue, ColorLime, ColorAqua, ColorRed, ColorFuchsia, ColorYellow, ColorWhite, ColorNickel, ColorChrome, ColorBrass, ColorCopper, ColorSilver, ColorGold)
-	spectest.CheckEnum[ProductFinishEnum](t, ProductFinishEnumDef, ProductFinishOther, ProductFinishMatte, ProductFinishSatin, ProductFinishPolished, ProductFinishRugged, ProductFinishFabric)
+	spectest.CheckEnum[basicinformation.ColorEnum](t, basicinformation.ColorEnumDef, basicinformation.ColorBlack, basicinformation.ColorNavy, basicinformation.ColorGreen, basicinformation.ColorTeal, basicinformation.ColorMaroon, basicinformation.ColorPurple, basicinformation.ColorOlive, basicinformation.ColorGray, basicinformation.ColorBlue, basicinformation.ColorLime, basicinformation.ColorAqua, basicinformation.ColorRed, basicinformation.ColorFuchsia, basicinformation.ColorYellow, basicinformation.ColorWhite, basicinformation.ColorNickel, basicinformation.ColorChrome, basicinformation.ColorBrass, basicinformation.ColorCopper, basicinformation.ColorSilver, basicinformation.ColorGold)
+	spectest.CheckEnum[basicinformation.ProductFinishEnum](t, basicinformation.ProductFinishEnumDef, basicinformation.ProductFinishOther, basicinformation.ProductFinishMatte, basicinformation.ProductFinishSatin, basicinformation.ProductFinishPolished, basicinformation.ProductFinishRugged, basicinformation.ProductFinishFabric)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTrip(t, CapabilityMinimaStruct{CaseSessionsPerFabric: uint16(3), SubscriptionsPerFabric: uint16(3), SimultaneousInvocationsSupported: spectest.Ptr(uint16(1)), SimultaneousWritesSupported: spectest.Ptr(uint16(1)), ReadPathsSupported: spectest.Ptr(uint16(9)), SubscribePathsSupported: spectest.Ptr(uint16(3))}, spec.DecodeStruct[CapabilityMinimaStruct])
-	spectest.RoundTrip(t, ProductAppearanceStruct{Finish: ProductFinishEnum(0), PrimaryColor: spec.ValueOf(ColorEnum(0))}, spec.DecodeStruct[ProductAppearanceStruct])
+	spectest.RoundTrip(t, basicinformation.CapabilityMinimaStruct{CaseSessionsPerFabric: uint16(3), SubscriptionsPerFabric: uint16(3), SimultaneousInvocationsSupported: spectest.Ptr(uint16(1)), SimultaneousWritesSupported: spectest.Ptr(uint16(1)), ReadPathsSupported: spectest.Ptr(uint16(9)), SubscribePathsSupported: spectest.Ptr(uint16(3))}, spec.DecodeStruct[basicinformation.CapabilityMinimaStruct])
+	spectest.RoundTrip(t, basicinformation.ProductAppearanceStruct{Finish: basicinformation.ProductFinishEnum(0), PrimaryColor: spec.ValueOf(basicinformation.ColorEnum(0))}, spec.DecodeStruct[basicinformation.ProductAppearanceStruct])
 	spectest.RoundTripCommand(t, Definition, CmdKeepActive, spec.Request, KeepActiveRequest{StayActiveDuration: uint32(1), TimeoutMs: uint32(30000)})
 	spectest.RoundTripEvent(t, Definition, EventStartUp, StartUpEvent{SoftwareVersion: uint32(1)})
 	spectest.RoundTripEvent(t, Definition, EventShutDown, ShutDownEvent{})
 	spectest.RoundTripEvent(t, Definition, EventLeave, LeaveEvent{FabricIndex: spectest.Ptr(datatype.FabricIndex(1))})
 	spectest.RoundTripEvent(t, Definition, EventReachableChanged, ReachableChangedEvent{ReachableNewValue: true})
 	spectest.RoundTripEvent(t, Definition, EventActiveChanged, ActiveChangedEvent{PromisedActiveDuration: uint32(1)})
-	spectest.RoundTripAttribute(t, Definition, AttrCapabilityMinima, CapabilityMinimaStruct{CaseSessionsPerFabric: uint16(3), SubscriptionsPerFabric: uint16(3), SimultaneousInvocationsSupported: spectest.Ptr(uint16(1)), SimultaneousWritesSupported: spectest.Ptr(uint16(1)), ReadPathsSupported: spectest.Ptr(uint16(9)), SubscribePathsSupported: spectest.Ptr(uint16(3))})
-	spectest.RoundTripAttribute(t, Definition, AttrProductAppearance, ProductAppearanceStruct{Finish: ProductFinishEnum(0), PrimaryColor: spec.ValueOf(ColorEnum(0))})
+	spectest.RoundTripAttribute(t, Definition, AttrCapabilityMinima, basicinformation.CapabilityMinimaStruct{CaseSessionsPerFabric: uint16(3), SubscriptionsPerFabric: uint16(3), SimultaneousInvocationsSupported: spectest.Ptr(uint16(1)), SimultaneousWritesSupported: spectest.Ptr(uint16(1)), ReadPathsSupported: spectest.Ptr(uint16(9)), SubscribePathsSupported: spectest.Ptr(uint16(3))})
+	spectest.RoundTripAttribute(t, Definition, AttrProductAppearance, basicinformation.ProductAppearanceStruct{Finish: basicinformation.ProductFinishEnum(0), PrimaryColor: spec.ValueOf(basicinformation.ColorEnum(0))})
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy
@@ -57,7 +58,7 @@ func TestCloneIsDeep(t *testing.T) {
 	t.Parallel()
 	for _, check := range []func(testing.TB){
 		spectest.CheckClone[State],
-		spectest.CheckClone[CapabilityMinimaStruct],
+		spectest.CheckClone[basicinformation.CapabilityMinimaStruct],
 		spectest.CheckClone[LeaveEvent],
 	} {
 		check(t)
@@ -102,8 +103,8 @@ func TestTypedServer(t *testing.T) {
 		LocalConfigDisabled:   new(bool),
 		Reachable:             new(bool),
 		UniqueId:              new(string),
-		CapabilityMinima:      new(CapabilityMinimaStruct),
-		ProductAppearance:     new(ProductAppearanceStruct),
+		CapabilityMinima:      new(basicinformation.CapabilityMinimaStruct),
+		ProductAppearance:     new(basicinformation.ProductAppearanceStruct),
 		SpecificationVersion:  new(uint32),
 		MaxPathsPerInvoke:     new(uint16),
 		ConfigurationVersion:  new(uint32),
@@ -135,8 +136,8 @@ func TestTypedServer(t *testing.T) {
 		LocalConfigDisabled:   spectest.Ptr(true),
 		Reachable:             spectest.Ptr(true),
 		UniqueId:              spectest.Ptr("x"),
-		CapabilityMinima:      spectest.Ptr(CapabilityMinimaStruct{CaseSessionsPerFabric: uint16(3), SubscriptionsPerFabric: uint16(3), SimultaneousInvocationsSupported: spectest.Ptr(uint16(1)), SimultaneousWritesSupported: spectest.Ptr(uint16(1)), ReadPathsSupported: spectest.Ptr(uint16(9)), SubscribePathsSupported: spectest.Ptr(uint16(3))}),
-		ProductAppearance:     spectest.Ptr(ProductAppearanceStruct{Finish: ProductFinishEnum(0), PrimaryColor: spec.ValueOf(ColorEnum(0))}),
+		CapabilityMinima:      spectest.Ptr(basicinformation.CapabilityMinimaStruct{CaseSessionsPerFabric: uint16(3), SubscriptionsPerFabric: uint16(3), SimultaneousInvocationsSupported: spectest.Ptr(uint16(1)), SimultaneousWritesSupported: spectest.Ptr(uint16(1)), ReadPathsSupported: spectest.Ptr(uint16(9)), SubscribePathsSupported: spectest.Ptr(uint16(3))}),
+		ProductAppearance:     spectest.Ptr(basicinformation.ProductAppearanceStruct{Finish: basicinformation.ProductFinishEnum(0), PrimaryColor: spec.ValueOf(basicinformation.ColorEnum(0))}),
 		SpecificationVersion:  spectest.Ptr(uint32(1)),
 		MaxPathsPerInvoke:     spectest.Ptr(uint16(1)),
 		ConfigurationVersion:  spectest.Ptr(uint32(1)),

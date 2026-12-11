@@ -23,7 +23,7 @@ import (
 // snapshot states the same scope.
 func (i *Elements) fabricScope(attrID datatype.AttributeID) (contract.FabricScope, bool) {
 	a := i.def.Attribute(attrID)
-	if a == nil || !a.Access.Readable() || (a.Access.Fabric != spec.FabricScoped && a.Access.Fabric != spec.FabricSensitive) {
+	if a == nil || !a.Access.Readable() || !a.Access.Fabric.IsScoped() {
 		return contract.FabricScope{}, false
 	}
 	scope := contract.FabricScope{Sensitive: a.Access.Fabric == spec.FabricSensitive}

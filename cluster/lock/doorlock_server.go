@@ -28,7 +28,7 @@
 //
 // The lock state comes from one of two places. A server with a
 // [lockdef.StateSource] projects the host's lock (IsLocked, IsJammed) and moves it
-// through LockInvoke, as the module's server did before it grew users; a
+// through LockDoor / UnlockDoor / UnboltDoor, as the module's server did before it grew users; a
 // server without one keeps LockState itself, as matter.js does, and moves
 // the lock through [Config].Hardware.
 package lock
@@ -956,7 +956,7 @@ func (s *DoorLockServer) actuate(ctx context.Context, actuation Actuation, pinCo
 }
 
 // moveHardware runs one lock operation on the hardware: the configured
-// handler, the source's, or the source's LockInvoke.
+// handler, the source's, or the source's operation of the actuation.
 func (s *DoorLockServer) moveHardware(ctx context.Context, op LockOperation) error {
 	if s.hardware != nil {
 		return s.hardware.HandleLockOperation(ctx, op)
@@ -967,15 +967,14 @@ func (s *DoorLockServer) moveHardware(ctx context.Context, op LockOperation) err
 	if h, ok := s.src.(LockOperationHandler); ok {
 		return h.HandleLockOperation(ctx, op)
 	}
-	cmd := lockdef.CmdUnlockDoor
 	switch op.Actuation {
 	case ActuationLock:
-		cmd = lockdef.CmdLockDoor
+		return s.src.LockDoor(ctx)
 	case ActuationUnbolt:
-		cmd = lockdef.CmdUnboltDoor
+		return s.src.UnboltDoor(ctx)
 	case ActuationUnlock:
 	}
-	return s.src.LockInvoke(ctx, cmd)
+	return s.src.UnlockDoor(ctx)
 }
 
 // setActuated records the lock state an operation reached: a server

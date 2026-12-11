@@ -201,18 +201,25 @@ func TestCommodityTariffRunsOnTheDeclaredTimeSource(t *testing.T) {
 // failingOps is an OperationalState command handler that refuses.
 type failingOps struct{ err error }
 
-func (f failingOps) HandleOperationalCommand(context.Context, datatype.CommandID) (opdef.ErrorStateStruct, error) {
-	return opdef.ErrorStateStruct{}, f.err
-}
+func (f failingOps) refuse() (opdef.ErrorStateStruct, error)                { return opdef.ErrorStateStruct{}, f.err }
+func (f failingOps) Pause(context.Context) (opdef.ErrorStateStruct, error)  { return f.refuse() }
+func (f failingOps) Stop(context.Context) (opdef.ErrorStateStruct, error)   { return f.refuse() }
+func (f failingOps) Start(context.Context) (opdef.ErrorStateStruct, error)  { return f.refuse() }
+func (f failingOps) Resume(context.Context) (opdef.ErrorStateStruct, error) { return f.refuse() }
 
 // labelledOps answers every command with an error state that has a label
 // and details.
 type labelledOps struct{}
 
-func (labelledOps) HandleOperationalCommand(context.Context, datatype.CommandID) (opdef.ErrorStateStruct, error) {
+func (labelledOps) labelled() (opdef.ErrorStateStruct, error) {
 	label, details := "lid open", "close the lid"
 	return opdef.ErrorStateStruct{ErrorStateId: opdef.ErrorStateUnableToStartOrResume, ErrorStateLabel: &label, ErrorStateDetails: &details}, nil
 }
+
+func (l labelledOps) Pause(context.Context) (opdef.ErrorStateStruct, error)  { return l.labelled() }
+func (l labelledOps) Stop(context.Context) (opdef.ErrorStateStruct, error)   { return l.labelled() }
+func (l labelledOps) Start(context.Context) (opdef.ErrorStateStruct, error)  { return l.labelled() }
+func (l labelledOps) Resume(context.Context) (opdef.ErrorStateStruct, error) { return l.labelled() }
 
 // TestOperationalStateHandlerReadsTheGeneratedErrorState: the command is
 // the id of the server's, the reply the generated struct read into the
@@ -220,7 +227,7 @@ func (labelledOps) HandleOperationalCommand(context.Context, datatype.CommandID)
 func TestOperationalStateHandlerReadsTheGeneratedErrorState(t *testing.T) {
 	t.Parallel()
 
-	got, err := opHandler[opdef.ErrorStateStruct]{labelledOps{}}.HandleOperationalCommand(context.Background(), opstate.CommandPause)
+	got, err := opstateHandler(opdef.Declare{CommandHandler: labelledOps{}}).HandleOperationalCommand(context.Background(), opstate.CommandPause)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +235,7 @@ func TestOperationalStateHandlerReadsTheGeneratedErrorState(t *testing.T) {
 		t.Errorf("error state %+v", got)
 	}
 	refusal := errors.New("busy")
-	if _, err := (opHandler[opdef.ErrorStateStruct]{failingOps{refusal}}).HandleOperationalCommand(context.Background(), opstate.CommandStop); !errors.Is(err, refusal) {
+	if _, err := opstateHandler(opdef.Declare{CommandHandler: failingOps{refusal}}).HandleOperationalCommand(context.Background(), opstate.CommandStop); !errors.Is(err, refusal) {
 		t.Errorf("a refused command: %v, want the handler's error", err)
 	}
 }

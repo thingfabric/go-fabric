@@ -9,6 +9,7 @@ import (
 	"go/format"
 	"go/parser"
 	"go/token"
+	"path"
 
 	"golang.org/x/tools/go/ast/astutil"
 )
@@ -23,8 +24,8 @@ var autoImports = map[string]string{
 }
 
 // formatGo gofmts generated source and adds the import of each
-// [autoImports] package the source names.
-func formatGo(src []byte) ([]byte, error) {
+// [autoImports] package, and of each extra path, the source names.
+func formatGo(src []byte, extra ...string) ([]byte, error) {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "", src, parser.ParseComments)
 	if err != nil {
@@ -33,15 +34,17 @@ func formatGo(src []byte) ([]byte, error) {
 	uses := map[string]bool{}
 	ast.Inspect(f, func(n ast.Node) bool {
 		if sel, ok := n.(*ast.SelectorExpr); ok {
-			if id, ok := sel.X.(*ast.Ident); ok && id.Obj == nil && autoImports[id.Name] != "" {
+			if id, ok := sel.X.(*ast.Ident); ok && id.Obj == nil {
 				uses[id.Name] = true
 			}
 		}
 		return true
 	})
+	paths := []string{autoImports["datatype"], autoImports["schema"]}
+	paths = append(paths, extra...)
 	added := false
-	for _, name := range []string{"datatype", "schema"} {
-		if uses[name] && astutil.AddImport(fset, f, autoImports[name]) {
+	for _, p := range paths {
+		if uses[path.Base(p)] && astutil.AddImport(fset, f, p) {
 			added = true
 		}
 	}

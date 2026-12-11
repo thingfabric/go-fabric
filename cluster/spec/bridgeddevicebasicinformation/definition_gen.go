@@ -15,6 +15,7 @@ package bridgeddevicebasicinformation
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
@@ -82,190 +83,6 @@ func (f Feature) FeatureMask() uint32 { return uint32(f) }
 
 // FeatureCluster implements spec.FeatureBit: the BridgedDeviceBasicInformation cluster.
 func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
-
-// CapabilityMinimaStruct is the CapabilityMinimaStruct struct.
-type CapabilityMinimaStruct struct {
-	CaseSessionsPerFabric            uint16  // 0: uint16, M, 3 to 10000
-	SubscriptionsPerFabric           uint16  // 1: uint16, M, 3 to 10000
-	SimultaneousInvocationsSupported *uint16 // 2: uint16, Rev >= v6, 1 to 10000
-	SimultaneousWritesSupported      *uint16 // 3: uint16, Rev >= v6, 1 to 10000
-	ReadPathsSupported               *uint16 // 4: uint16, Rev >= v6, 9 to 10000
-	SubscribePathsSupported          *uint16 // 5: uint16, Rev >= v6, 3 to 10000
-}
-
-// EncodeTLV implements spec.Encodable.
-func (v CapabilityMinimaStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.CaseSessionsPerFabric)
-	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.SubscriptionsPerFabric)
-	spec.PutOptional(enc, tlv.ContextTag(2), v.SimultaneousInvocationsSupported, spec.PutUint[uint16])
-	spec.PutOptional(enc, tlv.ContextTag(3), v.SimultaneousWritesSupported, spec.PutUint[uint16])
-	spec.PutOptional(enc, tlv.ContextTag(4), v.ReadPathsSupported, spec.PutUint[uint16])
-	spec.PutOptional(enc, tlv.ContextTag(5), v.SubscribePathsSupported, spec.PutUint[uint16])
-	_ = enc.EndContainer()
-}
-
-// DecodeTLV decodes the structure n into v.
-func (v *CapabilityMinimaStruct) DecodeTLV(n spec.Node) error {
-	return spec.DecodeFields(n, "CapabilityMinimaStruct",
-		spec.Bind(0, "CaseSessionsPerFabric", true, &v.CaseSessionsPerFabric, spec.DecodeUintIn[uint16](16, 3, 10000)),
-		spec.Bind(1, "SubscriptionsPerFabric", true, &v.SubscriptionsPerFabric, spec.DecodeUintIn[uint16](16, 3, 10000)),
-		spec.Bind(2, "SimultaneousInvocationsSupported", false, &v.SimultaneousInvocationsSupported, spec.DecodeOptional(spec.DecodeUintIn[uint16](16, 1, 10000))),
-		spec.Bind(3, "SimultaneousWritesSupported", false, &v.SimultaneousWritesSupported, spec.DecodeOptional(spec.DecodeUintIn[uint16](16, 1, 10000))),
-		spec.Bind(4, "ReadPathsSupported", false, &v.ReadPathsSupported, spec.DecodeOptional(spec.DecodeUintIn[uint16](16, 9, 10000))),
-		spec.Bind(5, "SubscribePathsSupported", false, &v.SubscribePathsSupported, spec.DecodeOptional(spec.DecodeUintIn[uint16](16, 3, 10000))),
-	)
-}
-
-// Clone returns a deep copy of v: every list, octet string, optional
-// field and nested struct of the copy is its own, so a change to the
-// copy does not reach v. A field of type any is copied as it is.
-func (v CapabilityMinimaStruct) Clone() CapabilityMinimaStruct {
-	c := v
-	c.SimultaneousInvocationsSupported = func(p *uint16) *uint16 {
-		if p == nil {
-			return nil
-		}
-		x := *p
-		return &x
-	}(v.SimultaneousInvocationsSupported)
-	c.SimultaneousWritesSupported = func(p *uint16) *uint16 {
-		if p == nil {
-			return nil
-		}
-		x := *p
-		return &x
-	}(v.SimultaneousWritesSupported)
-	c.ReadPathsSupported = func(p *uint16) *uint16 {
-		if p == nil {
-			return nil
-		}
-		x := *p
-		return &x
-	}(v.ReadPathsSupported)
-	c.SubscribePathsSupported = func(p *uint16) *uint16 {
-		if p == nil {
-			return nil
-		}
-		x := *p
-		return &x
-	}(v.SubscribePathsSupported)
-	return c
-}
-
-// CapabilityMinimaStructDef describes CapabilityMinimaStruct.
-var CapabilityMinimaStructDef = &spec.Struct{Name: "CapabilityMinimaStruct", Fields: []spec.Field{
-	{ID: 0, Name: "CaseSessionsPerFabric", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "3 to 10000", Min: &spec.Bound{Int: 3}, Max: &spec.Bound{Int: 10000}}, Default: float64(3)},
-	{ID: 1, Name: "SubscriptionsPerFabric", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "3 to 10000", Min: &spec.Bound{Int: 3}, Max: &spec.Bound{Int: 10000}}, Default: float64(3)},
-	{ID: 2, Name: "SimultaneousInvocationsSupported", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "Rev >= v6", Op: schema.ConfRevision, Rev: 6}, Constraint: spec.Constraint{Text: "1 to 10000", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 10000}}},
-	{ID: 3, Name: "SimultaneousWritesSupported", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "Rev >= v6", Op: schema.ConfRevision, Rev: 6}, Constraint: spec.Constraint{Text: "1 to 10000", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 10000}}},
-	{ID: 4, Name: "ReadPathsSupported", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "Rev >= v6", Op: schema.ConfRevision, Rev: 6}, Constraint: spec.Constraint{Text: "9 to 10000", Min: &spec.Bound{Int: 9}, Max: &spec.Bound{Int: 10000}}},
-	{ID: 5, Name: "SubscribePathsSupported", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "Rev >= v6", Op: schema.ConfRevision, Rev: 6}, Constraint: spec.Constraint{Text: "3 to 10000", Min: &spec.Bound{Int: 3}, Max: &spec.Bound{Int: 10000}}},
-}}
-
-// ColorEnum is the ColorEnum enum8.
-type ColorEnum uint8
-
-// ColorEnum values.
-const (
-	ColorBlack   ColorEnum = 0  // M
-	ColorNavy    ColorEnum = 1  // M
-	ColorGreen   ColorEnum = 2  // M
-	ColorTeal    ColorEnum = 3  // M
-	ColorMaroon  ColorEnum = 4  // M
-	ColorPurple  ColorEnum = 5  // M
-	ColorOlive   ColorEnum = 6  // M
-	ColorGray    ColorEnum = 7  // M
-	ColorBlue    ColorEnum = 8  // M
-	ColorLime    ColorEnum = 9  // M
-	ColorAqua    ColorEnum = 10 // M
-	ColorRed     ColorEnum = 11 // M
-	ColorFuchsia ColorEnum = 12 // M
-	ColorYellow  ColorEnum = 13 // M
-	ColorWhite   ColorEnum = 14 // M
-	ColorNickel  ColorEnum = 15 // M
-	ColorChrome  ColorEnum = 16 // M
-	ColorBrass   ColorEnum = 17 // M
-	ColorCopper  ColorEnum = 18 // M
-	ColorSilver  ColorEnum = 19 // M
-	ColorGold    ColorEnum = 20 // M
-)
-
-// ColorEnumDef describes ColorEnum.
-var ColorEnumDef = &spec.Enum{Name: "ColorEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Black", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "Navy", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 2, Name: "Green", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 3, Name: "Teal", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 4, Name: "Maroon", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 5, Name: "Purple", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 6, Name: "Olive", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 7, Name: "Gray", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 8, Name: "Blue", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 9, Name: "Lime", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 10, Name: "Aqua", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 11, Name: "Red", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 12, Name: "Fuchsia", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 13, Name: "Yellow", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 14, Name: "White", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 15, Name: "Nickel", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 16, Name: "Chrome", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 17, Name: "Brass", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 18, Name: "Copper", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 19, Name: "Silver", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 20, Name: "Gold", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-}}
-
-// ProductAppearanceStruct is the ProductAppearanceStruct struct.
-type ProductAppearanceStruct struct {
-	Finish       ProductFinishEnum        // 0: ProductFinishEnum, M
-	PrimaryColor spec.Nullable[ColorEnum] // 1: ColorEnum, M, X
-}
-
-// EncodeTLV implements spec.Encodable.
-func (v ProductAppearanceStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	enc.StartStruct(tag)
-	spec.PutUint[ProductFinishEnum](enc, tlv.ContextTag(0), v.Finish)
-	spec.PutNullable(spec.PutUint[ColorEnum])(enc, tlv.ContextTag(1), v.PrimaryColor)
-	_ = enc.EndContainer()
-}
-
-// DecodeTLV decodes the structure n into v.
-func (v *ProductAppearanceStruct) DecodeTLV(n spec.Node) error {
-	return spec.DecodeFields(n, "ProductAppearanceStruct",
-		spec.Bind(0, "Finish", true, &v.Finish, spec.DecodeUint[ProductFinishEnum](8)),
-		spec.Bind(1, "PrimaryColor", true, &v.PrimaryColor, spec.DecodeNullable(spec.DecodeUint[ColorEnum](8))),
-	)
-}
-
-// ProductAppearanceStructDef describes ProductAppearanceStruct.
-var ProductAppearanceStructDef = &spec.Struct{Name: "ProductAppearanceStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Finish", Type: spec.Type{Name: "ProductFinishEnum", Kind: spec.KindEnum, Bits: 8, Enum: ProductFinishEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 1, Name: "PrimaryColor", Type: spec.Type{Name: "ColorEnum", Kind: spec.KindEnum, Bits: 8, Enum: ColorEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-}}
-
-// ProductFinishEnum is the ProductFinishEnum enum8.
-type ProductFinishEnum uint8
-
-// ProductFinishEnum values.
-const (
-	ProductFinishOther    ProductFinishEnum = 0 // M
-	ProductFinishMatte    ProductFinishEnum = 1 // M
-	ProductFinishSatin    ProductFinishEnum = 2 // M
-	ProductFinishPolished ProductFinishEnum = 3 // M
-	ProductFinishRugged   ProductFinishEnum = 4 // M
-	ProductFinishFabric   ProductFinishEnum = 5 // M
-)
-
-// ProductFinishEnumDef describes ProductFinishEnum.
-var ProductFinishEnumDef = &spec.Enum{Name: "ProductFinishEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Other", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "Matte", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 2, Name: "Satin", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 3, Name: "Polished", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 4, Name: "Rugged", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 5, Name: "Fabric", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-}}
 
 // KeepActiveRequest is the KeepActive command payload.
 type KeepActiveRequest struct {
@@ -411,11 +228,11 @@ func decodeActiveChangedEvent(n spec.Node) (any, error) {
 }
 
 func decodeAttrCapabilityMinima(n spec.Node) (any, error) {
-	return spec.DecodeStruct[CapabilityMinimaStruct](n)
+	return spec.DecodeStruct[basicinformation.CapabilityMinimaStruct](n)
 }
 
 func decodeAttrProductAppearance(n spec.Node) (any, error) {
-	return spec.DecodeStruct[ProductAppearanceStruct](n)
+	return spec.DecodeStruct[basicinformation.ProductAppearanceStruct](n)
 }
 
 // Definition is the BridgedDeviceBasicInformation cluster definition.
@@ -579,16 +396,16 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrCapabilityMinima, Name: "CapabilityMinima",
-			Type:        spec.Type{Name: "CapabilityMinimaStruct", Kind: spec.KindStruct, Struct: CapabilityMinimaStructDef},
+			Type:        spec.Type{Name: "CapabilityMinimaStruct", Kind: spec.KindStruct, Struct: basicinformation.CapabilityMinimaStructDef},
 			Conformance: spec.Conformance{Text: "X", Op: schema.ConfDisallowed},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
-			Default:     CapabilityMinimaStruct{CaseSessionsPerFabric: 3, SubscriptionsPerFabric: 3},
+			Default:     basicinformation.CapabilityMinimaStruct{CaseSessionsPerFabric: 3, SubscriptionsPerFabric: 3},
 			Decode:      decodeAttrCapabilityMinima,
 		},
 		{
 			ID: AttrProductAppearance, Name: "ProductAppearance",
-			Type:        spec.Type{Name: "ProductAppearanceStruct", Kind: spec.KindStruct, Struct: ProductAppearanceStructDef},
+			Type:        spec.Type{Name: "ProductAppearanceStruct", Kind: spec.KindStruct, Struct: basicinformation.ProductAppearanceStructDef},
 			Conformance: spec.Conformance{Text: "[Rev >= v2]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfRevision, Rev: 2}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},

@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/energyevsemode"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 
-	"thingfabric.dev/go-fabric/cluster/modebase"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	demdef "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
 	evsedef "thingfabric.dev/go-fabric/cluster/spec/energyevse"
@@ -291,10 +290,10 @@ func TestDemTriggers(t *testing.T) {
 	if e.testEventTrigger(0x0098_0000_0000_00FF) {
 		t.Error("an unknown DEM trigger was handled")
 	}
-	if status, _, err := e.dem.ChangeToMode(context.Background(), demModeAllOptimization); err != nil || status != uint8(modebase.Status(rvcrunmode.ModeChangeStatusSuccess)) {
+	if status, _, err := e.dem.ChangeToMode(context.Background(), demModeAllOptimization); err != nil || status != deviceenergymanagementmode.ModeChangeStatusSuccess {
 		t.Errorf("DEM ChangeToMode %v %v", status, err)
 	}
-	if status, _, err := e.ChangeToMode(context.Background(), evseModeSolarCharging); err != nil || status != uint8(modebase.Status(rvcrunmode.ModeChangeStatusSuccess)) {
+	if status, _, err := e.ChangeToMode(context.Background(), evseModeSolarCharging); err != nil || status != energyevsemode.ModeChangeStatusSuccess {
 		t.Errorf("EVSE ChangeToMode %v %v", status, err)
 	}
 }

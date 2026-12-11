@@ -215,7 +215,7 @@ func TestKitOptionsAndPorts(t *testing.T) {
 	if _, ok := d.Server(lvldef.ClusterID).(*levelcontrol.Server); !ok {
 		t.Errorf("a declared LevelSource mounts %T", d.Server(lvldef.ClusterID))
 	}
-	ch := &fakeModes{}
+	ch := &fakeModes[lwmdef.ModeChangeStatus]{}
 	w, err := NewLaundryWasher(context.Background(), testOptions("washer"), req("LaundryWasher", lwmdef.Declare{ModeChanger: ch, Initial: lwmdef.Patch{
 		SupportedModes: modes(func(l string, m uint8, tag uint16) lwmdef.ModeOptionStruct {
 			return lwmdef.ModeOptionStruct{Label: l, Mode: m, ModeTags: []lwmdef.ModeTagStruct{{Value: lwmdef.ModeTag(tag)}}}

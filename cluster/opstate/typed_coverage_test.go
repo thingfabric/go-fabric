@@ -217,9 +217,12 @@ func TestStateChangeAdvancesTheDataVersion(t *testing.T) {
 }
 
 // TestDerivationsBuildTheirOwnGeneratedTypes: RvcOperationalState and
-// OvenCavityOperationalState answer the state list, the command response,
-// the OperationalError and the OperationCompletion events with their own
-// definition's types, not OperationalState's.
+// OvenCavityOperationalState answer the command response, the
+// OperationalError and the OperationCompletion events with their own
+// definition's types, not OperationalState's. The state list is the
+// derivation's OperationalStateStruct: RvcOperationalState's own,
+// OvenCavityOperationalState's OperationalState's, which it does not
+// change (#103).
 func TestDerivationsBuildTheirOwnGeneratedTypes(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -228,9 +231,10 @@ func TestDerivationsBuildTheirOwnGeneratedTypes(t *testing.T) {
 		cmds  []datatype.CommandID
 		cmd   datatype.CommandID
 		want  string // the generated package's name
+		list  string // the state list's type
 	}{
-		{"rvc", opstate.NewRvcOperationalState, []datatype.CommandID{opdef.CmdPause, opdef.CmdResume}, opdef.CmdPause, "rvcoperationalstate."},
-		{"oven", opstate.NewOvenCavityOperationalState, []datatype.CommandID{opdef.CmdStop, opdef.CmdStart}, opdef.CmdStop, "ovencavityoperationalstate."},
+		{"rvc", opstate.NewRvcOperationalState, []datatype.CommandID{opdef.CmdPause, opdef.CmdResume}, opdef.CmdPause, "rvcoperationalstate.", "[]rvcoperationalstate.OperationalStateStruct"},
+		{"oven", opstate.NewOvenCavityOperationalState, []datatype.CommandID{opdef.CmdStop, opdef.CmdStart}, opdef.CmdStop, "ovencavityoperationalstate.", "[]operationalstate.OperationalStateStruct"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -255,7 +259,9 @@ func TestDerivationsBuildTheirOwnGeneratedTypes(t *testing.T) {
 			if !ok {
 				t.Fatal("OperationalStateList unreadable")
 			}
-			typeOf("OperationalStateList", list)
+			if got := fmt.Sprintf("%T", list); got != c.list {
+				t.Errorf("OperationalStateList is a %s, want %s", got, c.list)
+			}
 			resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), c.cmd, nil)
 			if err != nil {
 				t.Fatal(err)

@@ -21,7 +21,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
-	ovendef "thingfabric.dev/go-fabric/cluster/spec/ovencavityoperationalstate"
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 	rvcopdef "thingfabric.dev/go-fabric/cluster/spec/rvcoperationalstate"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
@@ -455,15 +454,15 @@ func (f *fleet) ovenOperation(cmd pipeCommand) error {
 	c := f.oven.cavity
 	switch cmd.Operation {
 	case "Start", "Resume":
-		return c.setState(ovendef.OperationalStateRunning)
+		return c.setState(opdef.OperationalStateRunning)
 	case "Pause":
-		return c.setState(ovendef.OperationalStatePaused)
+		return c.setState(opdef.OperationalStatePaused)
 	case "Stop":
-		return c.setState(ovendef.OperationalStateStopped)
+		return c.setState(opdef.OperationalStateStopped)
 	case "OnFault":
-		id := ovendef.ErrorStateUnableToCompleteOperation
+		id := opdef.ErrorStateUnableToCompleteOperation
 		if cmd.Param != nil {
-			id = ovendef.ErrorStateEnum(*cmd.Param)
+			id = opdef.ErrorStateEnum(*cmd.Param)
 		}
 		return c.setError(id)
 	}

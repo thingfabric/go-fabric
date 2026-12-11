@@ -52,3 +52,16 @@ func TestParity_DoorLock_LockType_SupportedOperatingModes(t *testing.T) {
 		t.Errorf("SupportedOperatingModes = 0x%04X, want 0x%04X", got, wantSOM)
 	}
 }
+
+// The StateSource operations, recorded as the command each one is.
+func (f *fakeLockSource) LockDoor(ctx context.Context) error {
+	return f.LockInvoke(ctx, lockdef.CmdLockDoor)
+}
+
+func (f *fakeLockSource) UnlockDoor(ctx context.Context) error {
+	return f.LockInvoke(ctx, lockdef.CmdUnlockDoor)
+}
+
+func (f *fakeLockSource) UnboltDoor(ctx context.Context) error {
+	return f.LockInvoke(ctx, lockdef.CmdUnboltDoor)
+}

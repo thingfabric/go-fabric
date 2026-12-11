@@ -188,10 +188,31 @@ func (w *demoWasher) setCountdown(seconds *uint32) error {
 	return w.server().Set(opdef.Patch{CountdownTime: seconds})
 }
 
-// HandleOperationalCommand implements [opdef.CommandHandler]. The server
-// has already refused what is invalid in the current state; what arrives
-// here moves the cycle.
-func (w *demoWasher) HandleOperationalCommand(_ context.Context, cmd datatype.CommandID) (opdef.ErrorStateStruct, error) {
+// Pause, Stop, Start and Resume implement [opdef.CommandHandler]. The
+// server has already refused what is invalid in the current state; what
+// arrives here moves the cycle.
+func (w *demoWasher) Pause(ctx context.Context) (opdef.ErrorStateStruct, error) {
+	return w.operate(ctx, opdef.CmdPause)
+}
+
+// Stop: see [demoWasher.Pause].
+func (w *demoWasher) Stop(ctx context.Context) (opdef.ErrorStateStruct, error) {
+	return w.operate(ctx, opdef.CmdStop)
+}
+
+// Start: see [demoWasher.Pause].
+func (w *demoWasher) Start(ctx context.Context) (opdef.ErrorStateStruct, error) {
+	return w.operate(ctx, opdef.CmdStart)
+}
+
+// Resume: see [demoWasher.Pause].
+func (w *demoWasher) Resume(ctx context.Context) (opdef.ErrorStateStruct, error) {
+	return w.operate(ctx, opdef.CmdResume)
+}
+
+// operate runs one command: the washer's state machine keys its moves by
+// the command.
+func (w *demoWasher) operate(_ context.Context, cmd datatype.CommandID) (opdef.ErrorStateStruct, error) {
 	var next opdef.OperationalStateEnum
 	switch cmd {
 	case opdef.CmdStart, opdef.CmdResume:
@@ -335,15 +356,15 @@ func (w *demoWasher) stopCountdown() {
 
 // ChangeToMode implements [lwmdef.ModeChanger]. The locked programme is
 // refused while a cycle runs or is paused — the device decides, and says why.
-func (w *demoWasher) ChangeToMode(_ context.Context, newMode uint8) (status uint8, text string, err error) {
+func (w *demoWasher) ChangeToMode(_ context.Context, newMode uint8) (status lwmdef.ModeChangeStatus, text string, err error) {
 	w.mu.Lock()
 	running := w.running
 	w.mu.Unlock()
 	if newMode == washLocked && running {
-		return uint8(lwmdef.ModeChangeStatusInvalidInMode), "not while a cycle runs", nil
+		return lwmdef.ModeChangeStatusInvalidInMode, "not while a cycle runs", nil
 	}
 	slog.Info("washer.mode", slog.String("device", w.name), slog.Int("mode", int(newMode)))
-	return uint8(lwmdef.ModeChangeStatusSuccess), "", nil
+	return lwmdef.ModeChangeStatusSuccess, "", nil
 }
 
 // reportError is the device reporting a fault: OperationalState goes to
@@ -489,11 +510,27 @@ func (v *demoVacuum) setState(st rvcopdef.OperationalStateEnum) error {
 	return v.device().RvcOperationalState().Set(rvcopdef.Patch{OperationalState: &st})
 }
 
-// HandleOperationalCommand implements [rvcopdef.CommandHandler], as
+// Pause, Resume and GoHome implement [rvcopdef.CommandHandler], as
 // matter.js's RVC test node does (TestRvcOperationalStateServer): Resume
 // is refused on the dock (Charging, Docked) and GoHome in Error, with
 // CommandInvalidInState.
-func (v *demoVacuum) HandleOperationalCommand(_ context.Context, cmd datatype.CommandID) (rvcopdef.ErrorStateStruct, error) {
+func (v *demoVacuum) Pause(ctx context.Context) (rvcopdef.ErrorStateStruct, error) {
+	return v.operate(ctx, rvcopdef.CmdPause)
+}
+
+// Resume: see [demoVacuum.Pause].
+func (v *demoVacuum) Resume(ctx context.Context) (rvcopdef.ErrorStateStruct, error) {
+	return v.operate(ctx, rvcopdef.CmdResume)
+}
+
+// GoHome: see [demoVacuum.Pause].
+func (v *demoVacuum) GoHome(ctx context.Context) (rvcopdef.ErrorStateStruct, error) {
+	return v.operate(ctx, rvcopdef.CmdGoHome)
+}
+
+// operate runs one command: the vacuum's state machine keys its moves by
+// the command.
+func (v *demoVacuum) operate(_ context.Context, cmd datatype.CommandID) (rvcopdef.ErrorStateStruct, error) {
 	var next rvcopdef.OperationalStateEnum
 	current := v.state()
 	invalid := rvcopdef.ErrorStateStruct{ErrorStateId: rvcopdef.ErrorStateCommandInvalidInState}
@@ -529,7 +566,7 @@ func (v *demoVacuum) HandleOperationalCommand(_ context.Context, cmd datatype.Co
 // Mapping cannot be entered while cleaning (InvalidInMode).
 type rvcRunChanger struct{ v *demoVacuum }
 
-func (c rvcRunChanger) ChangeToMode(_ context.Context, newMode uint8) (status uint8, text string, err error) {
+func (c rvcRunChanger) ChangeToMode(_ context.Context, newMode uint8) (status rvcrdef.ModeChangeStatus, text string, err error) {
 	v := c.v
 	v.mu.Lock()
 	current := v.runMode
@@ -552,7 +589,7 @@ func (c rvcRunChanger) ChangeToMode(_ context.Context, newMode uint8) (status ui
 	slog.Info("vacuum.run_mode", slog.String("device", v.name), slog.Int("mode", int(newMode)))
 	if next != nil {
 		if err := v.setState(*next); err != nil {
-			return uint8(rvcrdef.ModeChangeStatusGenericFailure), "", err
+			return rvcrdef.ModeChangeStatusGenericFailure, "", err
 		}
 	}
 	if current == rvcCleaning && newMode == rvcIdle {
@@ -563,10 +600,10 @@ func (c rvcRunChanger) ChangeToMode(_ context.Context, newMode uint8) (status ui
 		d := v.device()
 		if err := mountedOnly(d.RvcOperationalState().RecordOperationCompletion(
 			rvcopdef.OperationCompletionEvent{CompletionErrorCode: uint8(rvcopdef.ErrorStateNoError)})); err != nil {
-			return uint8(rvcrdef.ModeChangeStatusGenericFailure), "", err
+			return rvcrdef.ModeChangeStatusGenericFailure, "", err
 		}
 	}
-	return uint8(rvcrdef.ModeChangeStatusSuccess), "", nil
+	return rvcrdef.ModeChangeStatusSuccess, "", nil
 }
 
 // rvcCleanChanger applies RvcCleanMode changes. A change is refused with
@@ -574,16 +611,16 @@ func (c rvcRunChanger) ChangeToMode(_ context.Context, newMode uint8) (status ui
 // does (TestRvcCleanModeServer.changeToMode; TC-RVCCLEANM-2.2).
 type rvcCleanChanger struct{ v *demoVacuum }
 
-func (c rvcCleanChanger) ChangeToMode(_ context.Context, newMode uint8) (status uint8, text string, err error) {
+func (c rvcCleanChanger) ChangeToMode(_ context.Context, newMode uint8) (status rvccdef.ModeChangeStatus, text string, err error) {
 	v := c.v
 	v.mu.Lock()
 	running := v.runMode != rvcIdle
 	v.mu.Unlock()
 	if running {
-		return uint8(rvccdef.ModeChangeStatusInvalidInMode), "can not switch operative modes while the device is operating", nil
+		return rvccdef.ModeChangeStatusInvalidInMode, "can not switch operative modes while the device is operating", nil
 	}
 	slog.Info("vacuum.clean_mode", slog.String("device", v.name), slog.Int("mode", int(newMode)))
-	return uint8(rvccdef.ModeChangeStatusSuccess), "", nil
+	return rvccdef.ModeChangeStatusSuccess, "", nil
 }
 
 // setRunMode sets the robot's RvcRunMode CurrentMode as the device's own
@@ -711,9 +748,9 @@ func fridgeModes() *[]rtccdef.ModeOptionStruct {
 
 // ChangeToMode implements [rtccdef.ModeChanger]: the appliance takes
 // every supported mode.
-func (r *demoFridge) ChangeToMode(_ context.Context, newMode uint8) (status uint8, text string, err error) {
+func (r *demoFridge) ChangeToMode(_ context.Context, newMode uint8) (status rtccdef.ModeChangeStatus, text string, err error) {
 	slog.Info("fridge.mode", slog.String("device", r.name), slog.Int("mode", int(newMode)))
-	return uint8(rtccdef.ModeChangeStatusSuccess), "", nil
+	return rtccdef.ModeChangeStatusSuccess, "", nil
 }
 
 // reportDoor is CHIP's SetRefrigeratorDoorStatus app-pipe command, as the
@@ -794,7 +831,7 @@ func (c *demoCabinet) SetTemperature(_ context.Context, target *int16, _ *uint8)
 }
 
 // ChangeToMode implements [rtccdef.ModeChanger].
-func (c *demoCabinet) ChangeToMode(_ context.Context, newMode uint8) (status uint8, text string, err error) {
+func (c *demoCabinet) ChangeToMode(_ context.Context, newMode uint8) (status rtccdef.ModeChangeStatus, text string, err error) {
 	slog.Info("cabinet.mode", slog.String("device", c.name), slog.Int("mode", int(newMode)))
-	return uint8(rtccdef.ModeChangeStatusSuccess), "", nil
+	return rtccdef.ModeChangeStatusSuccess, "", nil
 }

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sort"
 	"strconv"
@@ -108,6 +109,10 @@ type dataInfo struct {
 	kind   kind
 	bits   int
 	fields []*fieldInfo // struct fields
+	// alias is the package of the base cluster whose same-named type
+	// this one is (#103, [generator.sameAsBase]); empty for a type of its
+	// own.
+	alias string
 }
 
 // payload is a struct type the package declares for a command or event
@@ -147,6 +152,11 @@ type generator struct {
 	// definition and a typed state, no generated server and no Declare
 	// (a hand-written server in this module serves it).
 	definitionOnly bool
+	// base is the cluster the cluster derives from when that is a cluster
+	// of the snapshot with a committed package (OperationalState for
+	// RvcOperationalState); nil otherwise (ModeBase is no cluster of the
+	// snapshot).
+	base *cluster
 }
 
 // generate produces the package of cluster name.
@@ -168,6 +178,9 @@ func generate(snap *snapshot, name string) (out *output, err error) {
 		snap: snap, c: c, pkg: packageName(c.Name),
 		used: map[string]string{}, data: map[string]*dataInfo{}, attrType: map[uint32]typeInfo{},
 		attrRelaxed: map[uint32]string{}, definitionOnly: slices.Contains(definitionOnly, c.Name),
+	}
+	if c.Base != "" && slices.Contains(committed, c.Base) {
+		g.base = snap.cluster(c.Base)
 	}
 	for _, id := range []string{"ClusterID", "Name", "Revision", "Definition", "Feature", "State", "Patch", "Server", "Wrap", "WrapOn", "Declare"} {
 		g.used[id] = "package identifier"
@@ -307,7 +320,12 @@ func (g *generator) declare(d *datatype) (*dataInfo, error) {
 		return nil, nil
 	}
 	di := &dataInfo{dt: d, goName: exportName(d.Name), kind: k, bits: primitiveBits(d.Primitive)}
-	if err := g.claim(di.goName, "datatype "+d.Name); err != nil {
+	if g.sameAsBase(d.Name, map[string]bool{}) {
+		// The base package declares it, under the one name (#103): the
+		// package names it there and declares nothing of it.
+		di.alias = packageName(g.base.Name)
+		di.goName = di.alias + "." + di.goName
+	} else if err := g.claim(di.goName, "datatype "+d.Name); err != nil {
 		return nil, err
 	}
 	g.data[d.Name] = di
@@ -320,6 +338,85 @@ func (g *generator) declare(d *datatype) (*dataInfo, error) {
 		di.fields = fields
 	}
 	return di, nil
+}
+
+// sameAsBase reports whether the cluster's datatype name is its base
+// cluster's datatype of that name unchanged (#103): both stated in the
+// snapshot, their JSON objects equal key for key, and every datatype of
+// the cluster a field names — through list entries too — the same in turn.
+// Then the derivation did not redeclare it, and the package names the
+// base package's type instead of declaring a second one (fact note
+// F-103: OvenCavityOperationalState's four datatypes; RvcOperationalState
+// redeclares its enums, and so its structs differ through them). A name
+// alone decides nothing: RvcOperationalState's ErrorStateEnum shares the
+// base's name, not its values.
+func (g *generator) sameAsBase(name string, seen map[string]bool) bool {
+	if g.base == nil {
+		return false
+	}
+	if seen[name] {
+		return true
+	}
+	seen[name] = true
+	own, base := datatypeNamed(g.c.Datatypes, name), datatypeNamed(g.base.Datatypes, name)
+	if own == nil || base == nil || !sameJSON(own.raw, base.raw) {
+		return false
+	}
+	var refs func(vs []*value) bool
+	refs = func(vs []*value) bool {
+		for _, v := range vs {
+			if v == nil {
+				continue
+			}
+			if datatypeNamed(g.c.Datatypes, v.Type) != nil && !g.sameAsBase(v.Type, seen) {
+				return false
+			}
+			if v.Entry != nil && !refs([]*value{v.Entry}) {
+				return false
+			}
+			if !refs(v.Fields) {
+				return false
+			}
+		}
+		return true
+	}
+	return refs(own.Fields)
+}
+
+// datatypeNamed is the datatype of dts named name, nil when none is.
+func datatypeNamed(dts []*datatype, name string) *datatype {
+	for _, d := range dts {
+		if d.Name == name {
+			return d
+		}
+	}
+	return nil
+}
+
+// sameJSON reports whether two JSON documents decode to the same value.
+func sameJSON(a, b json.RawMessage) bool {
+	if len(a) == 0 || len(b) == 0 {
+		return false
+	}
+	var va, vb any
+	if json.Unmarshal(a, &va) != nil || json.Unmarshal(b, &vb) != nil {
+		return false
+	}
+	return reflect.DeepEqual(va, vb)
+}
+
+// aliasImports are the base packages the cluster's aliased datatypes name.
+func (g *generator) aliasImports() []string {
+	var out []string
+	for _, di := range g.dataList {
+		if di.alias != "" {
+			path := "thingfabric.dev/go-fabric/cluster/spec/" + di.alias
+			if !slices.Contains(out, path) {
+				out = append(out, path)
+			}
+		}
+	}
+	return out
 }
 
 // collect resolves every datatype and payload the package declares.
@@ -790,7 +887,7 @@ func (g *generator) source() ([]byte, error) {
 	g.writeDefinition(w)
 	w.p("func init() { spec.Register(Definition) }")
 
-	out, err := formatGo(w.Bytes())
+	out, err := formatGo(w.Bytes(), g.aliasImports()...)
 	if err != nil {
 		return nil, fmt.Errorf("gofmt: %w\n%s", err, w.String())
 	}
@@ -924,6 +1021,9 @@ func qualityText(q map[string]bool) string {
 //nolint:funlen // a template: one section per datatype kind
 func (g *generator) writeDatatype(w *writer, di *dataInfo) error {
 	d := di.dt
+	if di.alias != "" {
+		return nil // the base package's (#103)
+	}
 	switch di.kind {
 	case kindEnum:
 		w.p("// %s is the %s %s.", di.goName, d.Name, d.Type)
@@ -2197,7 +2297,7 @@ func (g *generator) test() ([]byte, error) {
 	} else {
 		g.serverTest(w)
 	}
-	out, err := formatGo(w.Bytes())
+	out, err := formatGo(w.Bytes(), g.aliasImports()...)
 	if err != nil {
 		return nil, fmt.Errorf("gofmt test: %w\n%s", err, w.String())
 	}

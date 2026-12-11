@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
@@ -53,145 +54,6 @@ const (
 	EventOperationalError    datatype.EventID = 0x00 // critical, M
 	EventOperationCompletion datatype.EventID = 0x01 // info, O
 )
-
-// ErrorStateEnum is the ErrorStateEnum enum8.
-type ErrorStateEnum uint8
-
-// ErrorStateEnum values.
-const (
-	ErrorStateNoError                   ErrorStateEnum = 0 // M
-	ErrorStateUnableToStartOrResume     ErrorStateEnum = 1 // M
-	ErrorStateUnableToCompleteOperation ErrorStateEnum = 2 // M
-	ErrorStateCommandInvalidInState     ErrorStateEnum = 3 // M
-)
-
-// ErrorStateEnumDef describes ErrorStateEnum.
-var ErrorStateEnumDef = &spec.Enum{Name: "ErrorStateEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "NoError", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "UnableToStartOrResume", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 2, Name: "UnableToCompleteOperation", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 3, Name: "CommandInvalidInState", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-}, Ranges: []spec.EnumRange{
-	{Name: "ManufacturerError", Min: 128, Max: 191},
-}}
-
-// ErrorStateStruct is the ErrorStateStruct struct.
-type ErrorStateStruct struct {
-	ErrorStateId      ErrorStateEnum // 0: ErrorStateEnum, M
-	ErrorStateLabel   *string        // 1: string, ErrorStateID >= 128 & ErrorStateID <= 191, max 64
-	ErrorStateDetails *string        // 2: string, O, max 64
-}
-
-// EncodeTLV implements spec.Encodable.
-func (v ErrorStateStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	enc.StartStruct(tag)
-	spec.PutUint[ErrorStateEnum](enc, tlv.ContextTag(0), v.ErrorStateId)
-	spec.PutOptional(enc, tlv.ContextTag(1), v.ErrorStateLabel, spec.PutString)
-	spec.PutOptional(enc, tlv.ContextTag(2), v.ErrorStateDetails, spec.PutString)
-	_ = enc.EndContainer()
-}
-
-// DecodeTLV decodes the structure n into v.
-func (v *ErrorStateStruct) DecodeTLV(n spec.Node) error {
-	return spec.DecodeFields(n, "ErrorStateStruct",
-		spec.Bind(0, "ErrorStateId", true, &v.ErrorStateId, spec.DecodeUint[ErrorStateEnum](8)),
-		spec.Bind(1, "ErrorStateLabel", false, &v.ErrorStateLabel, spec.DecodeOptional(spec.DecodeStringIn(0, 64))),
-		spec.Bind(2, "ErrorStateDetails", false, &v.ErrorStateDetails, spec.DecodeOptional(spec.DecodeStringIn(0, 64))),
-	)
-}
-
-// Clone returns a deep copy of v: every list, octet string, optional
-// field and nested struct of the copy is its own, so a change to the
-// copy does not reach v. A field of type any is copied as it is.
-func (v ErrorStateStruct) Clone() ErrorStateStruct {
-	c := v
-	c.ErrorStateLabel = func(p *string) *string {
-		if p == nil {
-			return nil
-		}
-		x := *p
-		return &x
-	}(v.ErrorStateLabel)
-	c.ErrorStateDetails = func(p *string) *string {
-		if p == nil {
-			return nil
-		}
-		x := *p
-		return &x
-	}(v.ErrorStateDetails)
-	return c
-}
-
-// ErrorStateStructDef describes ErrorStateStruct.
-var ErrorStateStructDef = &spec.Struct{Name: "ErrorStateStruct", Fields: []spec.Field{
-	{ID: 0, Name: "ErrorStateId", Type: spec.Type{Name: "ErrorStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ErrorStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: float64(0)},
-	{ID: 1, Name: "ErrorStateLabel", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "ErrorStateID >= 128 & ErrorStateID <= 191", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfGte, Args: []spec.Conformance{{Op: schema.ConfName, Name: "ErrorStateID"}, {Op: schema.ConfValue, Value: "128"}}}, {Op: schema.ConfLte, Args: []spec.Conformance{{Op: schema.ConfName, Name: "ErrorStateID"}, {Op: schema.ConfValue, Value: "191"}}}}}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
-	{ID: 2, Name: "ErrorStateDetails", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
-}}
-
-// OperationalStateEnum is the OperationalStateEnum enum8.
-type OperationalStateEnum uint8
-
-// OperationalStateEnum values.
-const (
-	OperationalStateStopped OperationalStateEnum = 0 // M
-	OperationalStateRunning OperationalStateEnum = 1 // M
-	OperationalStatePaused  OperationalStateEnum = 2 // M
-	OperationalStateError   OperationalStateEnum = 3 // M
-)
-
-// OperationalStateEnumDef describes OperationalStateEnum.
-var OperationalStateEnumDef = &spec.Enum{Name: "OperationalStateEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Stopped", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "Running", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 2, Name: "Paused", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 3, Name: "Error", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-}, Ranges: []spec.EnumRange{
-	{Name: "ManufacturerStates", Min: 128, Max: 191},
-}}
-
-// OperationalStateStruct is the OperationalStateStruct struct.
-type OperationalStateStruct struct {
-	OperationalStateId    OperationalStateEnum // 0: OperationalStateEnum, M
-	OperationalStateLabel *string              // 1: string, OperationalStateID >= 128 & OperationalStateID <= 191, max 64
-}
-
-// EncodeTLV implements spec.Encodable.
-func (v OperationalStateStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	enc.StartStruct(tag)
-	spec.PutUint[OperationalStateEnum](enc, tlv.ContextTag(0), v.OperationalStateId)
-	spec.PutOptional(enc, tlv.ContextTag(1), v.OperationalStateLabel, spec.PutString)
-	_ = enc.EndContainer()
-}
-
-// DecodeTLV decodes the structure n into v.
-func (v *OperationalStateStruct) DecodeTLV(n spec.Node) error {
-	return spec.DecodeFields(n, "OperationalStateStruct",
-		spec.Bind(0, "OperationalStateId", true, &v.OperationalStateId, spec.DecodeUint[OperationalStateEnum](8)),
-		spec.Bind(1, "OperationalStateLabel", false, &v.OperationalStateLabel, spec.DecodeOptional(spec.DecodeStringIn(0, 64))),
-	)
-}
-
-// Clone returns a deep copy of v: every list, octet string, optional
-// field and nested struct of the copy is its own, so a change to the
-// copy does not reach v. A field of type any is copied as it is.
-func (v OperationalStateStruct) Clone() OperationalStateStruct {
-	c := v
-	c.OperationalStateLabel = func(p *string) *string {
-		if p == nil {
-			return nil
-		}
-		x := *p
-		return &x
-	}(v.OperationalStateLabel)
-	return c
-}
-
-// OperationalStateStructDef describes OperationalStateStruct.
-var OperationalStateStructDef = &spec.Struct{Name: "OperationalStateStruct", Fields: []spec.Field{
-	{ID: 0, Name: "OperationalStateId", Type: spec.Type{Name: "OperationalStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperationalStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: float64(0)},
-	{ID: 1, Name: "OperationalStateLabel", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "OperationalStateID >= 128 & OperationalStateID <= 191", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfGte, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OperationalStateID"}, {Op: schema.ConfValue, Value: "128"}}}, {Op: schema.ConfLte, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OperationalStateID"}, {Op: schema.ConfValue, Value: "191"}}}}}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
-}}
 
 // PauseRequest is the Pause command payload.
 type PauseRequest struct{}
@@ -243,20 +105,20 @@ func (v *ResumeRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(
 
 // OperationalCommandResponse is the OperationalCommandResponse command payload.
 type OperationalCommandResponse struct {
-	CommandResponseState ErrorStateStruct // 0: ErrorStateStruct, M
+	CommandResponseState operationalstate.ErrorStateStruct // 0: ErrorStateStruct, M
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v OperationalCommandResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutStruct[ErrorStateStruct](enc, tlv.ContextTag(0), v.CommandResponseState)
+	spec.PutStruct[operationalstate.ErrorStateStruct](enc, tlv.ContextTag(0), v.CommandResponseState)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *OperationalCommandResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "OperationalCommandResponse",
-		spec.Bind(0, "CommandResponseState", true, &v.CommandResponseState, spec.DecodeStruct[ErrorStateStruct]),
+		spec.Bind(0, "CommandResponseState", true, &v.CommandResponseState, spec.DecodeStruct[operationalstate.ErrorStateStruct]),
 	)
 }
 
@@ -276,20 +138,20 @@ func (OperationalCommandResponse) ResponseCommand() (clusterID datatype.ClusterI
 
 // OperationalErrorEvent is the OperationalError event payload.
 type OperationalErrorEvent struct {
-	ErrorState ErrorStateStruct // 0: ErrorStateStruct, M
+	ErrorState operationalstate.ErrorStateStruct // 0: ErrorStateStruct, M
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v OperationalErrorEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutStruct[ErrorStateStruct](enc, tlv.ContextTag(0), v.ErrorState)
+	spec.PutStruct[operationalstate.ErrorStateStruct](enc, tlv.ContextTag(0), v.ErrorState)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *OperationalErrorEvent) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "OperationalError",
-		spec.Bind(0, "ErrorState", true, &v.ErrorState, spec.DecodeStruct[ErrorStateStruct]),
+		spec.Bind(0, "ErrorState", true, &v.ErrorState, spec.DecodeStruct[operationalstate.ErrorStateStruct]),
 	)
 }
 
@@ -370,12 +232,12 @@ func decodeOperationCompletionEvent(n spec.Node) (any, error) {
 }
 
 func decodeAttrOperationalStateList(n spec.Node) (any, error) {
-	v, err := spec.DecodeList(spec.DecodeStruct[OperationalStateStruct])(n)
-	return spec.List[OperationalStateStruct](v), err
+	v, err := spec.DecodeList(spec.DecodeStruct[operationalstate.OperationalStateStruct])(n)
+	return spec.List[operationalstate.OperationalStateStruct](v), err
 }
 
 func decodeAttrOperationalError(n spec.Node) (any, error) {
-	return spec.DecodeStruct[ErrorStateStruct](n)
+	return spec.DecodeStruct[operationalstate.ErrorStateStruct](n)
 }
 
 // Definition is the OvenCavityOperationalState cluster definition.
@@ -411,7 +273,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrOperationalStateList, Name: "OperationalStateList",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "OperationalStateStruct", Kind: spec.KindStruct, Struct: OperationalStateStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "OperationalStateStruct", Kind: spec.KindStruct, Struct: operationalstate.OperationalStateStructDef}}},
 			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -419,17 +281,17 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrOperationalState, Name: "OperationalState",
-			Type:        spec.Type{Name: "OperationalStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperationalStateEnumDef},
+			Type:        spec.Type{Name: "OperationalStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: operationalstate.OperationalStateEnumDef},
 			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrOperationalError, Name: "OperationalError",
-			Type:        spec.Type{Name: "ErrorStateStruct", Kind: spec.KindStruct, Struct: ErrorStateStructDef},
+			Type:        spec.Type{Name: "ErrorStateStruct", Kind: spec.KindStruct, Struct: operationalstate.ErrorStateStructDef},
 			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     ErrorStateStruct{ErrorStateId: 0},
+			Default:     operationalstate.ErrorStateStruct{ErrorStateId: 0},
 			Decode:      decodeAttrOperationalError,
 		},
 	},
@@ -467,7 +329,7 @@ var Definition = &spec.Cluster{
 			Conformance: spec.Conformance{Text: "Pause | Stop | Start | Resume", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "Pause"}, {Op: schema.ConfName, Name: "Stop"}}}, {Op: schema.ConfName, Name: "Start"}}}, {Op: schema.ConfName, Name: "Resume"}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "CommandResponseState", Type: spec.Type{Name: "ErrorStateStruct", Kind: spec.KindStruct, Struct: ErrorStateStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "CommandResponseState", Type: spec.Type{Name: "ErrorStateStruct", Kind: spec.KindStruct, Struct: operationalstate.ErrorStateStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeOperationalCommandResponse,
 		},
@@ -478,7 +340,7 @@ var Definition = &spec.Cluster{
 			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ErrorState", Type: spec.Type{Name: "ErrorStateStruct", Kind: spec.KindStruct, Struct: ErrorStateStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "ErrorState", Type: spec.Type{Name: "ErrorStateStruct", Kind: spec.KindStruct, Struct: operationalstate.ErrorStateStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeOperationalErrorEvent,
 		},

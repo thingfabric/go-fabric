@@ -3488,7 +3488,7 @@ state only (`ColorControlServer.ts:1454-1540`), and a command whose
 movement the writer refuses rolls the switch back as matter.js's
 transaction rolls back a command that throws.
 
-### BD-Matter-DoorLock-HostFailureStatus — a failed `LockInvoke` answers the error's own IM status; matter.js answers FAILURE
+### BD-Matter-DoorLock-HostFailureStatus — a failed `StateSource` operation (`LockDoor`, `UnlockDoor`, `UnboltDoor`) answers the error's own IM status; matter.js answers FAILURE
 
 matter.js's `#actuate` calls the `handleLockOperation` hook and, when it
 throws, emits LockOperationError with the reason `hardwareFailureReason`
@@ -5281,7 +5281,7 @@ matter.js's DoorLockServer owns `lockState` and moves the hardware through
 server keeps that mode for a server without `StateSource`
 (`lock.Config.Hardware`, `lock.LockOperationHandler`); with a
 `StateSource` it answers LockState from the host and moves the lock
-through `LockInvoke`, reporting the attribute after the host moved — the
+through `LockDoor` / `UnlockDoor` / `UnboltDoor`, reporting the attribute after the host moved — the
 rich-model rule of `contract/`: the host's device model is the truth of
 the lock's position.
 
