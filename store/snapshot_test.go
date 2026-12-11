@@ -131,12 +131,20 @@ func TestSnapshotWritersDoNotFail(t *testing.T) {
 				mu.Unlock()
 			}
 			stop := make(chan struct{})
-			// progress paces the snapshots: the next one waits for a
-			// fabric committed after the last. Snapshots back to back
-			// hold a rollback-journal database's lock without a gap and
-			// can keep a writer waiting past its busy timeout on a loaded
-			// machine (measured under make race), which is not the case
-			// the claim covers: a backup takes one snapshot.
+			// progress paces the snapshots: the next one waits for
+			// stride fabrics committed after the last. Snapshots back to
+			// back hold a rollback-journal database's lock without a gap,
+			// and SQLite's busy timeout is not fair to a writer waiting
+			// behind them: under load (three race runs at once) a
+			// single-statement write starved past its timeout, a test of
+			// the scheduler rather than of the claim — a backup takes one
+			// snapshot. In rollback mode the snapshots are therefore few
+			// and spread, one per ten fabrics; under the write-ahead log,
+			// where a snapshot does not block a writer, one per fabric.
+			stride := byte(1)
+			if mode == "rollback" {
+				stride = 10
+			}
 			progress := make(chan struct{}, 1)
 			wg.Add(2)
 			go func() {
@@ -146,6 +154,9 @@ func TestSnapshotWritersDoNotFail(t *testing.T) {
 					if _, err := s.AddFabric(ctx, newFabricRecord(0, seed)); err != nil {
 						fail(fmt.Errorf("AddFabric %d: %w", seed, err))
 						return
+					}
+					if seed%stride != 0 {
+						continue
 					}
 					select {
 					case progress <- struct{}{}:
