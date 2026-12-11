@@ -223,10 +223,10 @@ var hostCases = map[uint32]hostCase{
 	// fail-safe methods the node's wiring.
 	uint32(h_jfds.ClusterID): {kit: kitOf[*jointfabric.Datastore](), host: hostOf[h_jfds.Host](h_jfds.Wrap), covered: []string{
 		"AdminList", "AnchorNodeID", "AnchorRootCA", "AnchorVendorID", "AttachNode", "EndpointBindingList", "EndpointGroupIDList", "FriendlyName",
-		"GroupKeySetList", "GroupList", "NodeACLList", "NodeEndpointList", "NodeKeySetList", "NodeList", "OnFabricRemoved", "Status",
+		"GroupKeySetList", "GroupList", "NodeACLList", "NodeEndpointList", "NodeKeySetList", "NodeList", "Status",
 	}},
 	uint32(h_jfa.ClusterID): {kit: kitOf[*jointfabric.Administrator](), host: hostOf[h_jfa.Host](h_jfa.Wrap), covered: []string{
-		"AttachCommissionerReach", "AttachFailSafe", "AttachNode", "OnCommissioningComplete", "OnFabricRemoved", "OnFailSafeExpired",
+		"AttachCommissionerReach", "AttachFailSafe", "AttachNode", "OnCommissioningComplete", "OnFailSafeExpired",
 	}},
 	uint32(h_acs.ClusterID): {kit: kitOf[*sensing.AmbientContext](), host: hostOf[h_acs.Host](h_acs.Wrap), covered: []string{"HoldTime", "ObjectCountConfig"}},
 	// OccupancySensing (cluster/sensing): HoldTime is what Get reads,

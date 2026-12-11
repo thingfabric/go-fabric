@@ -127,7 +127,7 @@
   },
   {
     "file": "bridge/attribute_value_reader.go",
-    "line": 502,
+    "line": 453,
     "citation": "AttributeWriteResponse.ts:463-470",
     "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
     "at": "db91886c",
@@ -137,7 +137,7 @@
   },
   {
     "file": "bridge/attribute_value_reader.go",
-    "line": 506,
+    "line": 457,
     "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:446-460",
     "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
     "at": "b25ed960",
@@ -322,7 +322,7 @@
   },
   {
     "file": "bridge/reply.go",
-    "line": 95,
+    "line": 99,
     "citation": "packages/protocol/src/session/NodeSession.ts:398-412",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "#scheduleRolloverClose",
@@ -1160,7 +1160,7 @@
   },
   {
     "file": "cluster/core/access_control.go",
-    "line": 263,
+    "line": 237,
     "citation": "packages/model/src/standard/elements/access-control.element.ts:35-39",
     "resolved": "packages/model/src/standard/elements/access-control.element.ts",
     "identifier": "ChangeTypeEnum",
@@ -1196,7 +1196,7 @@
   },
   {
     "file": "cluster/core/binding.go",
-    "line": 120,
+    "line": 79,
     "citation": "packages/node/src/behaviors/binding/BindingManager.ts:714-718",
     "resolved": "packages/node/src/behaviors/binding/BindingManager.ts",
     "identifier": "entryKey",
@@ -1223,7 +1223,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 1040,
+    "line": 1023,
     "citation": "GroupKeyManagementServer.ts:96",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "db021da0",
@@ -1289,7 +1289,7 @@
   },
   {
     "file": "cluster/core/groupcast_parity_matterjs_test.go",
-    "line": 267,
+    "line": 271,
     "citation": "GroupcastServer.ts:206-209",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "identifier": "groupProperties",
@@ -2970,7 +2970,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 47,
+    "line": 49,
     "citation": "packages/node/src/node/ServerNode.ts:107-127",
     "resolved": "packages/node/src/node/ServerNode.ts",
     "identifier": "commissioning",
@@ -2979,7 +2979,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 51,
+    "line": 53,
     "citation": "NetworkServer.ts:202-223",
     "resolved": "packages/node/src/behavior/system/network/NetworkServer.ts",
     "at": "db91886c",
@@ -2989,7 +2989,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 113,
+    "line": 115,
     "citation": "OtaSoftwareUpdateRequestorServer.ts:255-280",
     "resolved": "packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts",
     "at": "db91886c",
@@ -2999,7 +2999,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 311,
+    "line": 313,
     "citation": "NetworkServer.ts:202-223",
     "resolved": "packages/node/src/behavior/system/network/NetworkServer.ts",
     "at": "db91886c",
@@ -3475,7 +3475,7 @@
   },
   {
     "file": "store/storetest/storetest.go",
-    "line": 323,
+    "line": 322,
     "citation": "FabricManager.ts:178-179",
     "resolved": "packages/protocol/src/fabric/FabricManager.ts",
     "identifier": "#nextFabricIndex",
@@ -3484,7 +3484,7 @@
   },
   {
     "file": "store/storetest/storetest.go",
-    "line": 1117,
+    "line": 1106,
     "citation": "FabricManager.ts:262-271",
     "resolved": "packages/protocol/src/fabric/FabricManager.ts",
     "identifier": "clearAll",
