@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 
@@ -102,7 +104,7 @@ func pendingCSRAfter(t *testing.T, root *node.RootClusters, expire bool) uint8 {
 		if err != nil {
 			t.Fatalf("CommissioningComplete: %v", err)
 		}
-		if resp, ok := raw.(mattercore.CommissioningCompleteResponse); !ok || resp.ErrorCode != mattercore.CommissioningErrorOK {
+		if resp, ok := raw.(mattercore.CommissioningCompleteResponse); !ok || resp.ErrorCode != gencommdef.CommissioningErrorOk {
 			t.Fatalf("CommissioningComplete = %#v, want ErrorCode OK", raw)
 		}
 	}

@@ -6,6 +6,8 @@ package core_test
 import (
 	"testing"
 
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
@@ -21,7 +23,7 @@ func TestCoreResponsesDecodeByTheirDefinitions(t *testing.T) {
 	t.Parallel()
 	start := uint64(7)
 	for _, r := range []spec.ResponsePayload{
-		core.ArmFailSafeResponse{ErrorCode: core.CommissioningErrorOK},
+		core.ArmFailSafeResponse{ErrorCode: gencommdef.CommissioningErrorOk},
 		core.SetRegulatoryConfigResponse{},
 		core.CommissioningCompleteResponse{DebugText: "ok"},
 		core.AttestationResponse{AttestationElements: []byte{1}, AttestationSignature: make([]byte, 64)},

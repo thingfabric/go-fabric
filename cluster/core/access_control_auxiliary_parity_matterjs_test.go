@@ -51,6 +51,8 @@ import (
 	"sync"
 	"testing"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
@@ -210,7 +212,7 @@ func TestAccessControlAuxiliarySplitsProviderEntries(t *testing.T) {
 		}
 		if !slices.Equal(g.Entry.Subjects, w.Subjects) || !slices.Equal(eps, wantEps) ||
 			g.Entry.Privilege != w.Privilege || w.AuthMode != datatype.AuthModeGroup || g.Entry.AuthMode != wireAuthModeGroup ||
-			g.Entry.FabricIndex != 1 || g.AuxiliaryType != core.AccessControlAuxiliaryTypeGroupcast {
+			g.Entry.FabricIndex != 1 || g.AuxiliaryType != acldef.AccessControlAuxiliaryTypeGroupcast {
 			t.Errorf("AuxiliaryAcl[%d] = subjects %v targets %v %+v, want subjects %v targets %v", i, g.Entry.Subjects, eps, g, w.Subjects, wantEps)
 		}
 	}
@@ -338,7 +340,7 @@ func auxiliaryACL(t *testing.T, p *fabrictest.Pair) []core.AccessControlAuxiliar
 
 // isAuxEntry reports whether e is auxEntry(fabric, [1]).
 func isAuxEntry(e core.AccessControlAuxiliaryEntryStruct, fabric datatype.FabricIndex) bool {
-	return e.AuxiliaryType == core.AccessControlAuxiliaryTypeGroupcast && e.Entry.FabricIndex == fabric &&
+	return e.AuxiliaryType == acldef.AccessControlAuxiliaryTypeGroupcast && e.Entry.FabricIndex == fabric &&
 		e.Entry.Privilege == 3 && e.Entry.AuthMode == 3 && slices.Equal(e.Entry.Subjects, []uint64{uint64(auxGroup)}) &&
 		len(e.Entry.Targets) == 1 && e.Entry.Targets[0].Endpoint != nil && *e.Entry.Targets[0].Endpoint == 1 &&
 		e.Entry.Targets[0].Cluster == nil && e.Entry.Targets[0].DeviceType == nil
@@ -421,7 +423,8 @@ func TestAccessControlAuxiliaryLocalWrite(t *testing.T) {
 		before := realACL(t, p, fabric)
 
 		entry := viewEntry(fabric)
-		entry.AuxiliaryType = u8p(core.AccessControlAuxiliaryTypeGroupcast)
+		aux := acldef.AccessControlAuxiliaryTypeGroupcast
+		entry.AuxiliaryType = &aux
 		err := p.Device.Act(func(n *node.Node) error {
 			_, err := n.Root().AccessControl.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, append(slices.Clone(before), entry))
 			return err

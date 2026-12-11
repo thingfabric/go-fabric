@@ -10,6 +10,8 @@ import (
 	"reflect"
 	"slices"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
@@ -394,7 +396,7 @@ func (a *AccessControl) auxiliaryACLRead(ctx context.Context, filtered bool, fab
 				chunk.Subjects, chunk.Targets = subjects, targets
 				out = append(out, AccessControlAuxiliaryEntryStruct{
 					Entry:         aclEntryStruct(chunk),
-					AuxiliaryType: AccessControlAuxiliaryTypeGroupcast,
+					AuxiliaryType: acldef.AccessControlAuxiliaryTypeGroupcast,
 				})
 			}
 		}

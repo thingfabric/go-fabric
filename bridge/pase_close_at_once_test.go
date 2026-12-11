@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+
 	"thingfabric.dev/go-fabric/internal/failsafetest"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
@@ -134,7 +136,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 		})
 		b.AttachACLLister(caseAdministerACL{fabric: fabric, subject: uint64(peerNodeID)})
 		gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
-			LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 600,
+			LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600,
 		})
 		mustAttachRoot(t, b, []contract.ClusterServer{gc})
 

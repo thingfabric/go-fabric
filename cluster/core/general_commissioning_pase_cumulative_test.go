@@ -61,7 +61,7 @@ func TestGencomm_PASEAutoArmStartsTheCumulativeLimit(t *testing.T) {
 		_ = gc.Ctl().ArmOnPaseSession(ctx, 0)
 		clk.StepWall(50 * time.Second)
 		resp, err := gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 900})
-		if err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+		if err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 			t.Fatalf("ArmFailSafe(900): %+v, %v", resp, err)
 		}
 		clk.StepWall(limit - 50*time.Second)

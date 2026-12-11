@@ -46,7 +46,7 @@ func TestGencomm_FailSafeRolledBackHook(t *testing.T) {
 		t.Helper()
 		r := &rig{clk: clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))}
 		r.gc = newGencomm(t, core.GeneralCommissioningConfig{
-			LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 900, Clock: r.clk,
+			LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 900, Clock: r.clk,
 		})
 		note := func(what string) {
 			r.mu.Lock()
@@ -70,7 +70,7 @@ func TestGencomm_FailSafeRolledBackHook(t *testing.T) {
 		if err != nil {
 			t.Fatalf("ArmFailSafe(%d): %v", seconds, err)
 		}
-		if a := resp.(core.ArmFailSafeResponse); a.ErrorCode != core.CommissioningErrorOK {
+		if a := resp.(core.ArmFailSafeResponse); a.ErrorCode != gencommdef.CommissioningErrorOk {
 			t.Fatalf("ArmFailSafe(%d) ErrorCode = %d, want OK", seconds, a.ErrorCode)
 		}
 	}

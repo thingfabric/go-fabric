@@ -33,8 +33,6 @@ func TestCoreServerMatchesDefinition(t *testing.T) {
 		{"ChangeType Changed", core.AccessControlChangeTypeChanged, uint8(accesscontrol.ChangeTypeChanged)},
 		{"ChangeType Added", core.AccessControlChangeTypeAdded, uint8(accesscontrol.ChangeTypeAdded)},
 		{"ChangeType Removed", core.AccessControlChangeTypeRemoved, uint8(accesscontrol.ChangeTypeRemoved)},
-		{"AuxiliaryType System", core.AccessControlAuxiliaryTypeSystem, uint8(accesscontrol.AccessControlAuxiliaryTypeSystem)},
-		{"AuxiliaryType Groupcast", core.AccessControlAuxiliaryTypeGroupcast, uint8(accesscontrol.AccessControlAuxiliaryTypeGroupcast)},
 	} {
 		if c.got != c.want {
 			t.Errorf("%s: server 0x%02X, definition 0x%02X", c.name, c.got, c.want)

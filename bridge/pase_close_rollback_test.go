@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+
 	"thingfabric.dev/go-fabric/internal/failsafetest"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
@@ -68,7 +70,7 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 	r.b = b
 	b.AttachACLLister(caseAdministerACL{fabric: fabric, subject: uint64(peerNodeID)})
 	gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 600, Clock: clk,
+		LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600, Clock: clk,
 	})
 	r.gc = gc
 	r.fs = gcRole.Control()

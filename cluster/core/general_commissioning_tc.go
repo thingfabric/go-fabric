@@ -205,21 +205,21 @@ var errGencommNoTerms = errors.New("core: GeneralCommissioning serves no terms a
 
 // termsGateLocked is CommissioningComplete's terms-and-conditions gate
 // (:476-510): the error code that refuses the command, or
-// CommissioningErrorOK.
-func (g *GeneralCommissioning) termsGateLocked() uint8 {
+// gencommdef.CommissioningErrorOk.
+func (g *GeneralCommissioning) termsGateLocked() gencommdef.CommissioningErrorEnum {
 	if g.tc == nil {
-		return CommissioningErrorOK
+		return gencommdef.CommissioningErrorOk
 	}
 	acc := g.acceptanceLocked()
 	switch {
 	case acc == nil:
-		return uint8(gencommdef.CommissioningErrorTcAcknowledgementsNotReceived)
+		return gencommdef.CommissioningErrorTcAcknowledgementsNotReceived
 	case acc.version < g.tc.RequiredVersion:
-		return uint8(gencommdef.CommissioningErrorTcMinVersionNotMet)
+		return gencommdef.CommissioningErrorTcMinVersionNotMet
 	case g.tc.RequiredAcknowledgements&acc.acks != g.tc.RequiredAcknowledgements:
-		return uint8(gencommdef.CommissioningErrorRequiredTcNotAccepted)
+		return gencommdef.CommissioningErrorRequiredTcNotAccepted
 	}
-	return CommissioningErrorOK
+	return gencommdef.CommissioningErrorOk
 }
 
 // commitTermsLocked commits a tentative acceptance: persisted when the

@@ -152,7 +152,7 @@ func TestOpcreds_OnFailSafeExpiry_WiredViaGeneralCommissioning(t *testing.T) {
 
 		gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
 			FailSafeContext:             core.NewTestFailSafe(),
-			LocationCapability:          core.RegulatoryIndoorOutdoor,
+			LocationCapability:          gencommdef.RegulatoryLocationTypeIndoorOutdoor,
 			FailSafeExpiryLengthSeconds: 600,
 		})
 		if err != nil {

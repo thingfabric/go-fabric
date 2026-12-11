@@ -220,7 +220,7 @@ func checkGroupcastAttributeFixture(t *testing.T, f groupcastWireFixture) {
 			// fabric's: it carries its fields here, and the read's scope
 			// withholds them (encodeScoped).
 			if e.AuxiliaryType != nil {
-				entry.AuxiliaryType = *e.AuxiliaryType
+				entry.AuxiliaryType = acldef.AccessControlAuxiliaryTypeEnum(*e.AuxiliaryType)
 				entry.Entry.Privilege, entry.Entry.AuthMode, entry.Entry.Subjects = e.Privilege, e.AuthMode, e.Subjects
 				for _, tg := range e.Targets {
 					entry.Entry.Targets = append(entry.Entry.Targets, mattercore.ACLTargetStruct{Endpoint: tg.Endpoint})

@@ -338,7 +338,7 @@ func aclEntryFromDef(e acldef.AccessControlEntryStruct) mattercore.AccessControl
 		}
 	}
 	if e.AuxiliaryType != nil {
-		a := uint8(*e.AuxiliaryType)
+		a := *e.AuxiliaryType
 		out.AuxiliaryType = &a
 	}
 	return out

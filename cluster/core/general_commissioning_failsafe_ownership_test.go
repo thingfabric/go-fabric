@@ -37,7 +37,7 @@ func TestGencomm_ArmFailSafe_CASEArmWhileWindowOpen_Busy(t *testing.T) {
 		t.Fatalf("ArmFailSafe (CASE, window open): unexpected error: %v", err)
 	}
 	r := resp.(core.ArmFailSafeResponse)
-	if r.ErrorCode != core.CommissioningErrorBusyWithOtherAdmin {
+	if r.ErrorCode != gencommdef.CommissioningErrorBusyWithOtherAdmin {
 		t.Fatalf("ErrorCode = %d, want BusyWithOtherAdmin", r.ErrorCode)
 	}
 	if gc.FailSafeArmed() {
@@ -60,7 +60,7 @@ func TestGencomm_ArmFailSafe_PASEArmWhileWindowOpen_OK(t *testing.T) {
 		t.Fatalf("ArmFailSafe (PASE, window open): unexpected error: %v", err)
 	}
 	r := resp.(core.ArmFailSafeResponse)
-	if r.ErrorCode != core.CommissioningErrorOK {
+	if r.ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ErrorCode = %d, want OK", r.ErrorCode)
 	}
 	if !gc.FailSafeArmed() {
@@ -83,7 +83,7 @@ func TestGencomm_ArmFailSafe_CASEArmWindowClosed_OK(t *testing.T) {
 		t.Fatalf("ArmFailSafe (CASE, window closed): unexpected error: %v", err)
 	}
 	r := resp.(core.ArmFailSafeResponse)
-	if r.ErrorCode != core.CommissioningErrorOK {
+	if r.ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ErrorCode = %d, want OK", r.ErrorCode)
 	}
 	if !gc.FailSafeArmed() {
@@ -104,7 +104,7 @@ func TestGencomm_ArmFailSafe_ReArmDifferentFabric_Busy(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ArmFailSafe (owner arm): unexpected error: %v", err)
 	}
-	if resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+	if resp.(core.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("owner arm ErrorCode = %d, want OK", resp.(core.ArmFailSafeResponse).ErrorCode)
 	}
 
@@ -115,7 +115,7 @@ func TestGencomm_ArmFailSafe_ReArmDifferentFabric_Busy(t *testing.T) {
 		t.Fatalf("ArmFailSafe (intruder re-arm): unexpected error: %v", err)
 	}
 	r := resp.(core.ArmFailSafeResponse)
-	if r.ErrorCode != core.CommissioningErrorBusyWithOtherAdmin {
+	if r.ErrorCode != gencommdef.CommissioningErrorBusyWithOtherAdmin {
 		t.Fatalf("ErrorCode = %d, want BusyWithOtherAdmin", r.ErrorCode)
 	}
 	if !gc.FailSafeArmed() {
@@ -135,7 +135,7 @@ func TestGencomm_ArmFailSafe_ReArmSameFabric_OK(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ArmFailSafe (first arm): unexpected error: %v", err)
 	}
-	if resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+	if resp.(core.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("first arm ErrorCode = %d, want OK", resp.(core.ArmFailSafeResponse).ErrorCode)
 	}
 
@@ -145,7 +145,7 @@ func TestGencomm_ArmFailSafe_ReArmSameFabric_OK(t *testing.T) {
 		t.Fatalf("ArmFailSafe (same-fabric re-arm): unexpected error: %v", err)
 	}
 	r := resp.(core.ArmFailSafeResponse)
-	if r.ErrorCode != core.CommissioningErrorOK {
+	if r.ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ErrorCode = %d, want OK", r.ErrorCode)
 	}
 	if !gc.FailSafeArmed() {
@@ -168,7 +168,7 @@ func TestGencomm_ArmFailSafe_DisarmDifferentFabric_Busy_And_StaysArmed(t *testin
 	fired := make(chan uint8, 2)
 
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability:          core.RegulatoryIndoor,
+		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 		FailSafeExpiryLengthSeconds: 600,
 		FailSafeContext: core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) {
 			fired <- uint8(idx)
@@ -181,7 +181,7 @@ func TestGencomm_ArmFailSafe_DisarmDifferentFabric_Busy_And_StaysArmed(t *testin
 	if err != nil {
 		t.Fatalf("ArmFailSafe (owner arm): unexpected error: %v", err)
 	}
-	if resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+	if resp.(core.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("owner arm ErrorCode = %d, want OK", resp.(core.ArmFailSafeResponse).ErrorCode)
 	}
 
@@ -193,7 +193,7 @@ func TestGencomm_ArmFailSafe_DisarmDifferentFabric_Busy_And_StaysArmed(t *testin
 		t.Fatalf("ArmFailSafe (intruder disarm): unexpected error: %v", err)
 	}
 	r := resp.(core.ArmFailSafeResponse)
-	if r.ErrorCode != core.CommissioningErrorBusyWithOtherAdmin {
+	if r.ErrorCode != gencommdef.CommissioningErrorBusyWithOtherAdmin {
 		t.Fatalf("intruder disarm ErrorCode = %d, want BusyWithOtherAdmin", r.ErrorCode)
 	}
 	if !gc.FailSafeArmed() {
@@ -212,7 +212,7 @@ func TestGencomm_ArmFailSafe_DisarmDifferentFabric_Busy_And_StaysArmed(t *testin
 		t.Fatalf("ArmFailSafe (owner disarm): unexpected error: %v", err)
 	}
 	r = resp.(core.ArmFailSafeResponse)
-	if r.ErrorCode != core.CommissioningErrorOK {
+	if r.ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("owner disarm ErrorCode = %d, want OK", r.ErrorCode)
 	}
 	if gc.FailSafeArmed() {

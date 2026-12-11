@@ -128,7 +128,7 @@ func TestGencomm_ArmThatWaitedForTheRollbackFromASurvivingSessionArms(t *testing
 			t.Fatal("CommissioningComplete failed")
 		}
 		defer func() { _ = r.gc.Ctl().ArmFailSafeFor(ctx, 0, 0) }()
-		if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+		if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 			t.Fatalf("ArmFailSafe over PASE: %+v, %v", resp, err)
 		}
 		hold.Store(true)
@@ -145,7 +145,7 @@ func TestGencomm_ArmThatWaitedForTheRollbackFromASurvivingSessionArms(t *testing
 		synctest.Wait()
 		close(release)
 		<-armed
-		if armErr != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+		if armErr != nil || resp.(core.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 			t.Fatalf("ArmFailSafe over CASE of the committed fabric: %+v, %v; want OK", resp, armErr)
 		}
 		if fabric, armed := r.gc.FailSafeFabric(); !armed || fabric != idx {

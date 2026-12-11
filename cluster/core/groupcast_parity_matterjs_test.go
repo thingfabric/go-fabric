@@ -23,6 +23,8 @@ import (
 	"testing"
 	"time"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
@@ -751,7 +753,7 @@ func TestGroupcastAuxiliaryACLParityMatterJS(t *testing.T) {
 		t.Fatalf("AuxiliaryAcl = %+v", aux)
 	}
 	for _, e := range aux {
-		if e.AuxiliaryType != core.AccessControlAuxiliaryTypeGroupcast || e.Entry.Privilege != 3 || e.Entry.AuthMode != 3 ||
+		if e.AuxiliaryType != acldef.AccessControlAuxiliaryTypeGroupcast || e.Entry.Privilege != 3 || e.Entry.AuthMode != 3 ||
 			!slices.Equal(e.Entry.Subjects, []uint64{1}) || e.Entry.FabricIndex != 1 {
 			t.Errorf("entry = %+v", e)
 		}
@@ -789,7 +791,7 @@ func TestGroupcastAuxiliaryACLParityMatterJS(t *testing.T) {
 	}
 
 	// A controller may not write an AuxiliaryType: Failure, as CHIP.
-	auxType := uint8(1)
+	auxType := acldef.AccessControlAuxiliaryTypeGroupcast
 	_, err := f.acl.MatterWrite(admin, 0, []core.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: []uint64{uint64(gcAdminNode)}, AuxiliaryType: &auxType}})
 	if statusOf(err) != im.StatusFailure {
 		t.Errorf("ACL write with AuxiliaryType: %v, want Failure", err)

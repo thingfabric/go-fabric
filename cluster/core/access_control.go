@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -172,22 +173,13 @@ type AuxiliaryACLSource interface {
 	OnGroupcastChanged(fn func(ctx context.Context, fabricIndex datatype.FabricIndex))
 }
 
-// AccessControlEntryStruct auxiliary types (AccessControlAuxiliaryTypeEnum,
-// access-control.element.ts).
-const (
-	// AccessControlAuxiliaryTypeSystem is AuxiliaryType System (0).
-	AccessControlAuxiliaryTypeSystem uint8 = 0
-	// AccessControlAuxiliaryTypeGroupcast is AuxiliaryType Groupcast (1).
-	AccessControlAuxiliaryTypeGroupcast uint8 = 1
-)
-
 // AccessControlAuxiliaryEntryStruct is one entry of the AuxiliaryAcl
 // attribute: an AccessControlEntryStruct with its AuxiliaryType (field 5).
 // The server returns every entry whole; the dispatcher withholds another
 // fabric's fabric-sensitive fields from a request.
 type AccessControlAuxiliaryEntryStruct struct {
 	Entry         AccessControlEntryStruct
-	AuxiliaryType uint8
+	AuxiliaryType acldef.AccessControlAuxiliaryTypeEnum
 }
 
 // AuxiliaryAccessUpdatedEvent is the payload of AuxiliaryAccessUpdated
@@ -316,7 +308,7 @@ type AccessControlEntryStruct struct {
 	// AuxiliaryType is field 5 as a write carried it. A controller may
 	// not set it — the ACL write refuses an entry that does — and a stored
 	// entry never has one.
-	AuxiliaryType *uint8
+	AuxiliaryType *acldef.AccessControlAuxiliaryTypeEnum
 	FabricIndex   datatype.FabricIndex
 }
 

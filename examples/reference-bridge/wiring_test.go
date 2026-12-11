@@ -78,7 +78,7 @@ func TestCommissioningCompleteClearsThePendingCredentialState(t *testing.T) {
 		if err != nil {
 			t.Fatalf("ArmFailSafe: %v", err)
 		}
-		if resp, ok := raw.(mattercore.ArmFailSafeResponse); !ok || resp.ErrorCode != mattercore.CommissioningErrorOK {
+		if resp, ok := raw.(mattercore.ArmFailSafeResponse); !ok || resp.ErrorCode != gencommdef.CommissioningErrorOk {
 			t.Fatalf("ArmFailSafe = %#v, want ErrorCode OK", raw)
 		}
 	}
@@ -96,7 +96,7 @@ func TestCommissioningCompleteClearsThePendingCredentialState(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CommissioningComplete: %v", err)
 	}
-	if resp, ok := raw.(mattercore.CommissioningCompleteResponse); !ok || resp.ErrorCode != mattercore.CommissioningErrorOK {
+	if resp, ok := raw.(mattercore.CommissioningCompleteResponse); !ok || resp.ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("CommissioningComplete = %#v, want ErrorCode OK", raw)
 	}
 

@@ -38,7 +38,7 @@ func TestGencomm_ReArmKeepsOneExpiryWatcher(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		clk := clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))
 		gc := newGencomm(t, core.GeneralCommissioningConfig{
-			LocationCapability:          core.RegulatoryIndoor,
+			LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 			FailSafeExpiryLengthSeconds: 900,
 			Clock:                       clk,
 		})
@@ -51,7 +51,7 @@ func TestGencomm_ReArmKeepsOneExpiryWatcher(t *testing.T) {
 			if err != nil {
 				t.Fatalf("ArmFailSafe: %v", err)
 			}
-			if r := resp.(core.ArmFailSafeResponse); r.ErrorCode != core.CommissioningErrorOK {
+			if r := resp.(core.ArmFailSafeResponse); r.ErrorCode != gencommdef.CommissioningErrorOk {
 				t.Fatalf("ArmFailSafe ErrorCode = %d, want OK", r.ErrorCode)
 			}
 		}

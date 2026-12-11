@@ -24,7 +24,7 @@ import (
 
 // putErrorCodeResponse writes the shape the three GeneralCommissioning
 // responses share: [0] enum8 ErrorCode, [1] string DebugText.
-func putErrorCodeResponse(enc *tlv.Encoder, tag tlv.Tag, code uint8, debug string) {
+func putErrorCodeResponse(enc *tlv.Encoder, tag tlv.Tag, code gencommdef.CommissioningErrorEnum, debug string) {
 	enc.StartStruct(tag)
 	enc.PutUint(tlv.ContextTag(0), uint64(code))
 	enc.PutUTF8(tlv.ContextTag(1), debug)

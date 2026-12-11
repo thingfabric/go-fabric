@@ -10,6 +10,8 @@ package bridge
 import (
 	"testing"
 
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -44,19 +46,19 @@ func TestArmFailSafe_ResponseRoundtrip(t *testing.T) {
 		{
 			name:       "ArmFailSafe request=0x00 → response=0x01",
 			requestCmd: 0x00,
-			response:   mattercore.ArmFailSafeResponse{ErrorCode: mattercore.CommissioningErrorOK},
+			response:   mattercore.ArmFailSafeResponse{ErrorCode: gencommdef.CommissioningErrorOk},
 			wantCmdID:  0x01,
 		},
 		{
 			name:       "SetRegulatoryConfig request=0x02 → response=0x03",
 			requestCmd: 0x02,
-			response:   mattercore.SetRegulatoryConfigResponse{ErrorCode: mattercore.CommissioningErrorOK},
+			response:   mattercore.SetRegulatoryConfigResponse{ErrorCode: gencommdef.CommissioningErrorOk},
 			wantCmdID:  0x03,
 		},
 		{
 			name:       "CommissioningComplete request=0x04 → response=0x05",
 			requestCmd: 0x04,
-			response:   mattercore.CommissioningCompleteResponse{ErrorCode: mattercore.CommissioningErrorOK},
+			response:   mattercore.CommissioningCompleteResponse{ErrorCode: gencommdef.CommissioningErrorOk},
 			wantCmdID:  0x05,
 		},
 	}

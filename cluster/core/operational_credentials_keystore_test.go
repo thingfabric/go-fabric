@@ -199,7 +199,7 @@ func TestOpcredsKeystore_DisarmDrawsANewPair(t *testing.T) {
 	arm := func(seconds uint16) {
 		t.Helper()
 		resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
-		if err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+		if err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 			t.Fatalf("ArmFailSafe(%d) = %+v, %v", seconds, resp, err)
 		}
 	}

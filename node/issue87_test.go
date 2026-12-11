@@ -180,14 +180,14 @@ func TestUniqueIDPinned(t *testing.T) {
 func TestLocationCapability(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
-		set        uint8
+		set        gencommdef.RegulatoryLocationTypeEnum
 		indoorOnly bool
-		want       uint8
+		want       gencommdef.RegulatoryLocationTypeEnum
 	}{
-		"default":        {0, false, mattercore.RegulatoryIndoorOutdoor},
-		"indoor only":    {0, true, mattercore.RegulatoryIndoor},
-		"outdoor":        {mattercore.RegulatoryOutdoor, false, mattercore.RegulatoryOutdoor},
-		"indoor outdoor": {mattercore.RegulatoryIndoorOutdoor, false, mattercore.RegulatoryIndoorOutdoor},
+		"default":        {0, false, gencommdef.RegulatoryLocationTypeIndoorOutdoor},
+		"indoor only":    {0, true, gencommdef.RegulatoryLocationTypeIndoor},
+		"outdoor":        {gencommdef.RegulatoryLocationTypeOutdoor, false, gencommdef.RegulatoryLocationTypeOutdoor},
+		"indoor outdoor": {gencommdef.RegulatoryLocationTypeIndoorOutdoor, false, gencommdef.RegulatoryLocationTypeIndoorOutdoor},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -196,17 +196,19 @@ func TestLocationCapability(t *testing.T) {
 			n := newNode(t, cfg)
 			for _, attr := range []uint32{uint32(gencommdef.AttrLocationCapability), uint32(gencommdef.AttrRegulatoryConfig)} {
 				v, ok := n.Root().GeneralCommissioning.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(attr))
-				if got, _ := v.(uint8); !ok || got != tc.want {
+				if got, _ := v.(gencommdef.RegulatoryLocationTypeEnum); !ok || got != tc.want {
 					t.Errorf("attribute 0x%04X %v (%v), want %d", attr, v, ok, tc.want)
 				}
 			}
 		})
 	}
 	for name, set := range map[string]func(*node.Commissioning){
-		"an undefined value":        func(c *node.Commissioning) { c.LocationCapability = mattercore.RegulatoryIndoorOutdoor + 1 },
-		"IndoorOnly beside Outdoor": func(c *node.Commissioning) { c.LocationCapability, c.IndoorOnly = mattercore.RegulatoryOutdoor, true },
+		"an undefined value": func(c *node.Commissioning) { c.LocationCapability = gencommdef.RegulatoryLocationTypeIndoorOutdoor + 1 },
+		"IndoorOnly beside Outdoor": func(c *node.Commissioning) {
+			c.LocationCapability, c.IndoorOnly = gencommdef.RegulatoryLocationTypeOutdoor, true
+		},
 		"IndoorOnly beside IndoorOutdoor": func(c *node.Commissioning) {
-			c.LocationCapability, c.IndoorOnly = mattercore.RegulatoryIndoorOutdoor, true
+			c.LocationCapability, c.IndoorOnly = gencommdef.RegulatoryLocationTypeIndoorOutdoor, true
 		},
 	} {
 		cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
