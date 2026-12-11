@@ -1195,15 +1195,6 @@
     "occurrences": 1
   },
   {
-    "file": "cluster/core/binding.go",
-    "line": 79,
-    "citation": "packages/node/src/behaviors/binding/BindingManager.ts:714-718",
-    "resolved": "packages/node/src/behaviors/binding/BindingManager.ts",
-    "identifier": "entryKey",
-    "nearest": 697,
-    "occurrences": 8
-  },
-  {
     "file": "cluster/core/binding_change_test.go",
     "line": 60,
     "citation": "BindingManager.ts:714-718",

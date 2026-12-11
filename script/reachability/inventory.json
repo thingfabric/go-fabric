@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11487,
+  "entry_points": 11488,
   "initializers": 396,
   "entry_packages": [
     ".",
@@ -319,9 +319,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27883,
+    "total_exported": 27884,
     "reachable": 21445,
-    "whitelisted": 6419,
+    "whitelisted": 6420,
     "unreachable": 19
   },
   "by_package": [
@@ -13897,7 +13897,7 @@
       "identifier": "TestMessagesRepresentRechecksTheBound",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/messages_flight_test.go",
-      "line": 146
+      "line": 148
     },
     {
       "package": "cluster/core",
@@ -38986,6 +38986,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/stop_failsafe_internal_test.go",
       "line": 22
+    },
+    {
+      "package": "node",
+      "identifier": "TestStoredBindingForm",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/binding_stored_form_internal_test.go",
+      "line": 20
     },
     {
       "package": "node",
