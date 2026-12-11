@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	avdef "thingfabric.dev/go-fabric/cluster/spec/cameraavsettingsuserlevelmanagement"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
@@ -811,8 +810,8 @@ func (p camProviderPort) ProvideOffer(ctx context.Context, args wpdef.OfferArgs)
 // copy. The server calls the port outside its table lock, so the read
 // does not wait on the command that asks.
 func (c *demoCamera) currentSession(id uint16) (wpdef.WebRTCSessionStruct, bool) {
-	p, ok := c.camera.WebRtcTransportProvider().Underlying().(*camera.Provider)
-	if !ok {
+	p := c.camera.WebRtcTransportProvider().Host()
+	if p == nil {
 		return wpdef.WebRTCSessionStruct{}, false
 	}
 	for _, s := range p.Sessions() {
@@ -884,7 +883,7 @@ func (p camPushPort) ModifyPushTransport(_ context.Context, id uint16, options p
 // Active while a privacy mode is on (INVALID_IN_STATE).
 func (p camPushPort) SetTransportStatus(_ context.Context, ids []uint16, status padef.TransportStatusEnum) error {
 	if status == padef.TransportStatusActive {
-		if av, ok := p.c.camera.CameraAvStreamManagement().Underlying().(*camera.AvStream); ok {
+		if av := p.c.camera.CameraAvStreamManagement().Host(); av != nil {
 			if hard, rec, live := av.PrivacyModes(); hard || rec || live {
 				return statusErr(im.StatusInvalidInState, "a privacy mode is on")
 			}

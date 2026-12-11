@@ -31,7 +31,6 @@ import (
 	"sync"
 	"time"
 
-	clustercamera "thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
@@ -59,7 +58,7 @@ type Options struct {
 type Camera struct {
 	dev      *device.Camera
 	port     *Port
-	provider *clustercamera.Provider
+	provider wpdef.Host
 }
 
 // New builds the camera.
@@ -111,8 +110,8 @@ func New(opts Options) (*Camera, error) {
 	if err != nil {
 		return nil, err
 	}
-	provider, ok := dev.WebRtcTransportProvider().Underlying().(*clustercamera.Provider)
-	if !ok {
+	provider := dev.WebRtcTransportProvider().Host()
+	if provider == nil {
 		return nil, errors.New("cameratest: the camera serves no WebRTC provider")
 	}
 	port.mu.Lock()

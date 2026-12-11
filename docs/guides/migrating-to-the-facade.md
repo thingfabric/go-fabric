@@ -381,6 +381,8 @@ nothing breaks.
 | `….Underlying().(*energy.DeviceEnergyManagementServer).Close()` | `d.DeviceEnergyManagement().Host().Close()` |
 | a kit server's setter the typed `Set` reaches (`thermo.ThermostatServer.SetPresets`, `appliance.MicrowaveServer.SetCookTime`, …) | `Set(Patch{…})` |
 | `….Underlying().(*core.Binding).Entries()` | `d.Binding().Host().Entries()` |
+| `….Underlying().(*camera.Provider).Sessions()`, `.Answer(…)`, `.End(…)` | `d.WebRtcTransportProvider().Host().Sessions()`, `.Answer(…)`, `.End(…)` |
+| `….Underlying().(*camera.AvStream).PrivacyModes()` | `d.CameraAvStreamManagement().Host().PrivacyModes()` |
 | `….Underlying().(contract.SwitchPositionSink).SetRawPosition(p)` | `d.Switch().Host().SetRawPosition(p)` |
 
 Two signatures change with it (breaks):

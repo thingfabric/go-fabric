@@ -637,6 +637,11 @@ type Host interface {
 	// encoded pixel rate still fits (chip's
 	// IsResourceAvailableForStreamAllocation).
 	ResourceAvailable(candidateEncodedPixelRate uint32, encoderRequired bool) bool
+	// PrivacyModes returns HardPrivacyModeOn,
+	// SoftRecordingPrivacyModeEnabled and
+	// SoftLivestreamPrivacyModeEnabled, false where the server does not
+	// serve one: what a transport checks before it streams.
+	PrivacyModes() (hard, softRecording, softLivestream bool)
 }
 
 // Host returns the mounted server's host methods when it implements

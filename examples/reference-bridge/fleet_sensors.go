@@ -307,8 +307,8 @@ func (b *demoButton) device(opts device.Options) (*device.GenericSwitch, error) 
 	if err != nil {
 		return nil, err
 	}
-	srv, ok := d.Server(swdef.ClusterID).(switchServer)
-	if !ok {
+	srv := d.Switch().Host()
+	if srv == nil {
 		return nil, errors.New("the button's Switch server takes no positions")
 	}
 	b.mu.Lock()

@@ -213,9 +213,9 @@ var hostCases = map[uint32]hostCase{
 	uint32(h_av.ClusterID): {kit: kitOf[*camera.AvSettings](), host: hostOf[h_av.Host](wrapseam.Wrap[h_av.Server, *h_av.Server]), covered: []string{
 		"MovementState", "NextPresetID", "Position", "Presets", "SetPosition", "Streams",
 	}},
-	uint32(h_cs.ClusterID): {kit: kitOf[*camera.AvStream](), host: hostOf[h_cs.Host](wrapseam.Wrap[h_cs.Server, *h_cs.Server]), covered: []string{"AudioStreams", "PrivacyModes", "SnapshotStreams", "StreamUsagePriorities", "SupportedStreamUsages", "VideoStreams"}},
+	uint32(h_cs.ClusterID): {kit: kitOf[*camera.AvStream](), host: hostOf[h_cs.Host](wrapseam.Wrap[h_cs.Server, *h_cs.Server]), covered: []string{"AudioStreams", "SnapshotStreams", "StreamUsagePriorities", "SupportedStreamUsages", "VideoStreams"}},
 	uint32(h_zm.ClusterID): {kit: kitOf[*camera.Zones](), host: hostOf[h_zm.Host](wrapseam.Wrap[h_zm.Server, *h_zm.Server]), covered: []string{"MaxZones", "Sensitivity", "SetSensitivity", "TriggerFor", "TriggerList", "ZoneList"}},
-	uint32(h_wp.ClusterID): {kit: kitOf[*camera.Provider](), host: hostOf[h_wp.Host](wrapseam.Wrap[h_wp.Server, *h_wp.Server]), covered: []string{"Sessions", "AttachPeerConnector", "Offer", "Answer", "IceCandidates", "End", "EndLostPeer"}},
+	uint32(h_wp.ClusterID): {kit: kitOf[*camera.Provider](), host: hostOf[h_wp.Host](wrapseam.Wrap[h_wp.Server, *h_wp.Server]), covered: []string{"AttachPeerConnector", "EndLostPeer"}},
 	uint32(h_pa.ClusterID): {kit: kitOf[*camera.PushTransport](), host: hostOf[h_pa.Host](wrapseam.Wrap[h_pa.Server, *h_pa.Server]), covered: []string{"AttachTLS", "Close", "Connections"}},
 	// AmbientContextSensing (cluster/sensing): HoldTime and
 	// ObjectCountConfig are what Get reads.
