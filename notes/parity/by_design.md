@@ -5463,7 +5463,7 @@ at `862ad75f` resolves `TlvOfModel(attribute)` and calls
 `encodeTlv(value, { forWriteInteraction: true })`, so the caller passes
 a JavaScript number and the schema picks the TLV width. The module's
 `spec.Value[T]` (`cluster/spec/value.go`) is an `Encodable` whose Go type
-names the width (`spec.Uint8(20)`, `spec.Int16(2250)`, `spec.NullOf[uint16]()`),
+names the width (`spec.Uint8(20)`, `spec.Int16(2250)`; the null is `spec.NullOf[uint16]()`, a `spec.Nullable`),
 because `fabrictest.Write` and `client.Node.Write` take an `Encodable`,
 not a model lookup, and Go has no untyped number at run time. The typed
 read side (`<cluster>def.StateFrom`) carries the model. Reasoning: an
