@@ -705,7 +705,7 @@ func (b *Bridge) applyWrite(ctx context.Context, src net.Addr, requestHdr *messa
 // endpoint.
 func allConcreteInvokes(invokes []im.CommandInvocation) bool {
 	for _, inv := range invokes {
-		if !inv.Path.HasEndpoint {
+		if _, ok := inv.Path.(im.ConcreteCommandPath); !ok {
 			return false
 		}
 	}
@@ -905,7 +905,8 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	// reply.
 	reqPaths := make([]string, 0, len(req.Invokes))
 	for _, ir := range req.Invokes {
-		reqPaths = append(reqPaths, fmt.Sprintf("ep=%d cl=0x%04X cmd=0x%X", ir.Path.Endpoint, ir.Path.Cluster, ir.Path.Command))
+		at, _ := ir.Path.(im.ConcreteCommandPath)
+		reqPaths = append(reqPaths, fmt.Sprintf("ep=%d cl=0x%04X cmd=0x%X", at.Endpoint, ir.Path.ClusterID(), ir.Path.CommandID()))
 	}
 	respStatuses := make([]string, 0, len(resp.Responses))
 	for _, r := range resp.Responses {
@@ -1051,7 +1052,7 @@ func (b *Bridge) snapshotInvokedClusters(ctx context.Context, d im.Dispatcher, r
 	out := map[invokedCluster]map[datatype.AttributeID]attributeReading{}
 	for _, inv := range req.Invokes {
 		for _, endpoint := range commandEndpoints(ctx, d, inv.Path) {
-			key := invokedCluster{endpoint, inv.Path.Cluster}
+			key := invokedCluster{endpoint, inv.Path.ClusterID()}
 			if _, done := out[key]; !done {
 				out[key] = readCluster(ctx, d, key)
 			}
@@ -1067,7 +1068,7 @@ func (b *Bridge) snapshotInvokedClusters(ctx context.Context, d im.Dispatcher, r
 // endpoints a wildcard-endpoint command runs at
 // (endpoint.TopologyDispatcher.CommandTargets).
 type commandTargetLister interface {
-	CommandTargets(path im.ConcreteCommandPath, authorize im.CommandAuthorizer) []datatype.EndpointNumber
+	CommandTargets(path im.WildcardCommandPath, authorize im.CommandAuthorizer) []datatype.EndpointNumber
 }
 
 // commandEndpoints is the endpoints path may run at: its own for a
@@ -1075,15 +1076,19 @@ type commandTargetLister interface {
 // the command, narrowed to the group's endpoints for a group command. The
 // access check is not asked — a snapshot of an endpoint the command then
 // does not reach compares equal and reports nothing.
-func commandEndpoints(ctx context.Context, d im.Dispatcher, path im.ConcreteCommandPath) []datatype.EndpointNumber {
-	if path.HasEndpoint {
-		return []datatype.EndpointNumber{path.Endpoint}
-	}
-	lister, ok := d.(commandTargetLister)
-	if !ok || !path.HasCluster || !path.HasCommand {
+func commandEndpoints(ctx context.Context, d im.Dispatcher, path im.CommandPath) []datatype.EndpointNumber {
+	wildcard, ok := path.(im.WildcardCommandPath)
+	if !ok {
+		if c, ok := path.(im.ConcreteCommandPath); ok {
+			return []datatype.EndpointNumber{c.Endpoint}
+		}
 		return nil
 	}
-	targets := lister.CommandTargets(path, nil)
+	lister, ok := d.(commandTargetLister)
+	if !ok {
+		return nil
+	}
+	targets := lister.CommandTargets(wildcard, nil)
 	if subject := contract.SubjectOf(ctx); subject.IsGroup() {
 		targets = slices.DeleteFunc(slices.Clone(targets), func(e datatype.EndpointNumber) bool { return !slices.Contains(subject.Group.Endpoints, e) })
 	}
@@ -1432,7 +1437,7 @@ var (
 
 // Invoke implements [im.Dispatcher].
 func (d rootCommissioningDispatcher) Invoke(ctx context.Context, subject contract.Subject, path im.ConcreteCommandPath, fields any) im.InvokeResult {
-	if path.HasEndpoint && path.Endpoint == 0 && path.Cluster == opcredsdef.ClusterID {
+	if path.Endpoint == 0 && path.Cluster == opcredsdef.ClusterID {
 		ctx = contract.WithCommissioningSession(ctx, d.session)
 	}
 	return d.TopologyDispatcher.Invoke(ctx, subject, path, fields)
@@ -1448,10 +1453,7 @@ func (d rootCommissioningDispatcher) Invoke(ctx context.Context, subject contrac
 // partition its targets — endpoint 0, which the expansion visits first,
 // then the rest — so the results keep their order and authorize is asked
 // once per endpoint, in that order, as one pass asks it.
-func (d rootCommissioningDispatcher) InvokeAuthorized(ctx context.Context, subject contract.Subject, path im.ConcreteCommandPath, fields any, authorize im.CommandAuthorizer) []im.InvokeResult {
-	if path.HasEndpoint {
-		return []im.InvokeResult{d.Invoke(ctx, subject, path, fields)}
-	}
+func (d rootCommissioningDispatcher) InvokeAuthorized(ctx context.Context, subject contract.Subject, path im.WildcardCommandPath, fields any, authorize im.CommandAuthorizer) []im.InvokeResult {
 	if path.Cluster != opcredsdef.ClusterID {
 		return d.TopologyDispatcher.InvokeAuthorized(ctx, subject, path, fields, authorize)
 	}

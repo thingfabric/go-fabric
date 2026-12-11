@@ -88,7 +88,7 @@ func TestInvokeCommitSeesAChangeTheInvokerMayNotRead(t *testing.T) {
 		v0 := topoEP.ClusterDataVersion(0xFFF1FC08)
 		d := endpointpkg.NewTopologyDispatcher(b.Topology())
 		refused := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, NodeID: 0x2222})
-		path := im.ConcreteCommandPath{Endpoint: 7, Cluster: 0xFFF1FC08, Command: 0, HasEndpoint: true, HasCluster: true, HasCommand: true}
+		path := im.ConcreteCommandPath{Endpoint: 7, Cluster: 0xFFF1FC08, Command: 0}
 		req := im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: path}}}
 		before := b.snapshotInvokedClusters(refused, d, req)
 		if res := d.Invoke(refused, contract.SubjectOf(refused), path, nil); res.Status != im.StatusSuccess {

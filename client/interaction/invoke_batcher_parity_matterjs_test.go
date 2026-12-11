@@ -74,7 +74,7 @@ func answerByRef(t *testing.T, s *scripted, m msg) im.InvokeRequest {
 	for i := len(req.Invokes) - 1; i >= 0; i-- {
 		inv := req.Invokes[i]
 		entries = append(entries, im.InvokeResponseEntry{
-			Path: inv.Path, IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess},
+			Path: inv.Path.(im.ConcreteCommandPath), IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess},
 			CommandRef: inv.CommandRef, HasCommandRef: inv.HasCommandRef,
 		})
 	}
@@ -85,7 +85,7 @@ func answerByRef(t *testing.T, s *scripted, m msg) im.InvokeRequest {
 func commandsOf(req im.InvokeRequest) []uint32 {
 	out := make([]uint32, len(req.Invokes))
 	for i, inv := range req.Invokes {
-		out[i] = uint32(inv.Path.Command)
+		out[i] = uint32(inv.Path.CommandID())
 	}
 	return out
 }
@@ -276,7 +276,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 			}
 			s.reply(t, tr, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, im.StatusSuccess))
 			req := ciRefLess(t, s, s.next(t))
-			if !req.TimedRequest || len(req.Invokes) != 1 || req.Invokes[0].Path.Cluster != 0x0101 {
+			if !req.TimedRequest || len(req.Invokes) != 1 || req.Invokes[0].Path.ClusterID() != 0x0101 {
 				t.Fatalf("timed request %+v", req)
 			}
 			wantSuccess(t, done)
@@ -357,7 +357,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 						m = s.next(t)
 					}
 					req := ciRequest(t, m)
-					if len(req.Invokes) != 1 || req.Invokes[0].Path.Command != ciToggle {
+					if len(req.Invokes) != 1 || req.Invokes[0].Path.CommandID() != ciToggle {
 						t.Fatalf("direct request %+v", req.Invokes)
 					}
 					if want := row.opts.InteractionModelRevision; want != 0 && req.InteractionModelRevision != want {
@@ -381,7 +381,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 						t.Fatalf("%d queued, want the plain command alone", n)
 					}
 					s.clock.Advance(batchWindow)
-					if req := ciRefLess(t, s, s.next(t)); len(req.Invokes) != 1 || req.Invokes[0].Path.Command != ciOn {
+					if req := ciRefLess(t, s, s.next(t)); len(req.Invokes) != 1 || req.Invokes[0].Path.CommandID() != ciOn {
 						t.Fatalf("batch %+v", req.Invokes)
 					}
 					wantSuccess(t, plain)
@@ -457,7 +457,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 			b := ciInvoke(context.Background(), c, ciPath(1, ciToggle), opts)
 			queued(t, c, 2)
 			s.clock.Advance(batchWindow)
-			if req := ciRefLess(t, s, s.next(t)); len(req.Invokes) != 1 || req.Invokes[0].Path.Command != ciOn {
+			if req := ciRefLess(t, s, s.next(t)); len(req.Invokes) != 1 || req.Invokes[0].Path.CommandID() != ciOn {
 				t.Fatalf("default lane %+v", req.Invokes)
 			}
 			wantSuccess(t, a)
@@ -465,7 +465,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 				t.Fatalf("%d queued, want the icdLit command", n)
 			}
 			s.clock.Advance(9 * time.Second)
-			if req := ciRefLess(t, s, s.next(t)); len(req.Invokes) != 1 || req.Invokes[0].Path.Command != ciToggle {
+			if req := ciRefLess(t, s, s.next(t)); len(req.Invokes) != 1 || req.Invokes[0].Path.CommandID() != ciToggle {
 				t.Fatalf("icdLit lane %+v", req.Invokes)
 			}
 			wantSuccess(t, b)
@@ -529,7 +529,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 			}
 			queued(t, c, 1)
 			s.clock.Advance(batchWindow)
-			if req := ciRefLess(t, s, s.next(t)); len(req.Invokes) != 1 || req.Invokes[0].Path.Command != ciToggle {
+			if req := ciRefLess(t, s, s.next(t)); len(req.Invokes) != 1 || req.Invokes[0].Path.CommandID() != ciToggle {
 				t.Fatalf("batch %+v", req.Invokes)
 			}
 			wantSuccess(t, b)
@@ -550,7 +550,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 			req := ciRequest(t, m)
 			inv := req.Invokes[0]
 			s.reply(t, m, im.InteractionModelProtocolID, im.OpcodeInvokeResponse, invokeResponse(t, false, im.InvokeResponseEntry{
-				Path: inv.Path, IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess}, CommandRef: inv.CommandRef, HasCommandRef: true,
+				Path: inv.Path.(im.ConcreteCommandPath), IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess}, CommandRef: inv.CommandRef, HasCommandRef: true,
 			}))
 			wantSuccess(t, a)
 			if r := await(t, b); !errors.Is(r.err, interaction.ErrNoResponse) {
@@ -611,7 +611,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 			if !slices.Equal(counts, []int{1, 2}) {
 				t.Fatalf("command counts %v, want [1 2]", counts)
 			}
-			if direct.Invokes[0].Path.Command != ciOff || direct.InteractionModelRevision != im.MatterInteractionModelRevision-1 {
+			if direct.Invokes[0].Path.CommandID() != ciOff || direct.InteractionModelRevision != im.MatterInteractionModelRevision-1 {
 				t.Fatalf("direct request %+v", direct)
 			}
 			if batch.InteractionModelRevision != im.MatterInteractionModelRevision {
@@ -638,13 +638,13 @@ func TestInvokeBatcherParity(t *testing.T) {
 			on := ciInvoke(context.Background(), c, ciPath(1, ciOn), opts)
 			m := s.next(t)
 			direct := ciRefLess(t, s, m)
-			if len(direct.Invokes) != 1 || direct.Invokes[0].Path.Command != ciOn || !m.to.IP.Equal(override.IP) || m.to.Port != override.Port {
+			if len(direct.Invokes) != 1 || direct.Invokes[0].Path.CommandID() != ciOn || !m.to.IP.Equal(override.IP) || m.to.Port != override.Port {
 				t.Fatalf("direct request %+v to %v, want On to %v", direct.Invokes, m.to, override)
 			}
 			s.clock.Advance(batchWindow)
 			m = s.next(t)
 			batch := ciRefLess(t, s, m)
-			if len(batch.Invokes) != 1 || batch.Invokes[0].Path.Command != ciToggle || m.to.Port != peerAddr.Port {
+			if len(batch.Invokes) != 1 || batch.Invokes[0].Path.CommandID() != ciToggle || m.to.Port != peerAddr.Port {
 				t.Fatalf("batch %+v to %v, want Toggle to the session's address", batch.Invokes, m.to)
 			}
 			wantSuccess(t, toggle, on)

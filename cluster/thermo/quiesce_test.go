@@ -35,7 +35,7 @@ func TestThermostatMatterCloseStopsItsTimers(t *testing.T) {
 	ctx = im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) im.StatusCode {
 		return im.StatusSuccess
 	})
-	ctx = im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdAtomicRequest, HasEndpoint: true})
+	ctx = im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdAtomicRequest})
 	timeout := uint16(5000)
 	resp, err := srv.MatterInvoke(ctx, tdef.CmdAtomicRequest, tdef.AtomicRequestRequest{
 		RequestType: 0, AttributeRequests: []datatype.AttributeID{tdef.AttrPresets}, Timeout: &timeout, // BeginWrite

@@ -546,7 +546,7 @@ func TestCommandFieldsReader_SetRegulatoryConfig(t *testing.T) {
 // commandFieldsReader does: through the generated definition, with the
 // fallbacks of the omitted fields.
 func decodeMoveToLevel(dec *tlv.Decoder) (lvldef.MoveToLevelRequest, error) {
-	fields, ok, err := decodeByDefinition(im.ConcreteCommandPath{Cluster: lvldef.ClusterID, Command: lvldef.CmdMoveToLevel}, dec, structOpener)
+	fields, ok, err := decodeByDefinition(im.WildcardCommandPath{Cluster: lvldef.ClusterID, Command: lvldef.CmdMoveToLevel}, dec, structOpener)
 	if !ok {
 		return lvldef.MoveToLevelRequest{}, errors.New("no definition decodes MoveToLevel")
 	}

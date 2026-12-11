@@ -400,7 +400,7 @@ func TestSenderInvokeAndWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	read := func(_ im.ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+	read := func(_ im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
 		if el.IsContainer {
 			return spec.ReadContainer(dec, el)
 		}
@@ -419,8 +419,8 @@ func TestSenderInvokeAndWrite(t *testing.T) {
 		if !req.SuppressResponse || req.TimedRequest || len(req.Invokes) != 1 {
 			t.Fatalf("InvokeRequest %+v", req)
 		}
-		p := req.Invokes[0].Path
-		if p.HasEndpoint || p.Cluster != 0x0006 || p.Command != 0x02 {
+		p, wildcard := req.Invokes[0].Path.(im.WildcardCommandPath)
+		if !wildcard || p.Cluster != 0x0006 || p.Command != 0x02 {
 			t.Errorf("path %+v", p)
 		}
 	}

@@ -127,7 +127,7 @@ func TestSetpointChangeEvents(t *testing.T) {
 func TestEventsOfCommandsAndHostSets(t *testing.T) {
 	t.Parallel()
 	srv, rec := tevtServer(t, featAutoTEVT)
-	ctx := im.WithCommandPath(context.Background(), im.ConcreteCommandPath{Endpoint: 7, Cluster: tdef.ClusterID, Command: tdef.CmdSetpointRaiseLower, HasEndpoint: true})
+	ctx := im.WithCommandPath(context.Background(), im.ConcreteCommandPath{Endpoint: 7, Cluster: tdef.ClusterID, Command: tdef.CmdSetpointRaiseLower})
 	if _, err := srv.MatterInvoke(ctx, tdef.CmdSetpointRaiseLower, tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeHeat, Amount: 10}); err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +160,7 @@ func TestDirectSetpointWriteClearsThePresetWithAnEvent(t *testing.T) {
 	srv := mustNew(t, cfg)
 	rec := &payloadRecorder{}
 	srv.SetMatterEventEmitter(rec)
-	ctx := im.WithCommandPath(context.Background(), im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdSetActivePresetRequest, HasEndpoint: true})
+	ctx := im.WithCommandPath(context.Background(), im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdSetActivePresetRequest})
 	if _, err := srv.MatterInvoke(ctx, tdef.CmdSetActivePresetRequest, tdef.SetActivePresetRequestRequest{PresetHandle: spec.ValueOf([]byte{0x01})}); err != nil {
 		t.Fatal(err)
 	}

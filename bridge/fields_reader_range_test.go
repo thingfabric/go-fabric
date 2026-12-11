@@ -106,7 +106,7 @@ func TestCertificateChainRequest_UndefinedTypeIsInvalidCommand(t *testing.T) {
 // own width checks went with the readers).
 func viaFieldsReader(cluster datatype.ClusterID, command datatype.CommandID) func(*tlv.Decoder) error {
 	return func(d *tlv.Decoder) error {
-		path := im.ConcreteCommandPath{Cluster: cluster, Command: command, HasCluster: true, HasCommand: true}
+		path := im.WildcardCommandPath{Cluster: cluster, Command: command}
 		_, err := commandFieldsReader(path, d, tlv.Element{Type: tlv.TypeStructure, IsContainer: true})
 		return err
 	}
@@ -116,7 +116,7 @@ func viaFieldsReader(cluster datatype.ClusterID, command datatype.CommandID) fun
 // cluster's registered definition, as commandFieldsReader does.
 func viaDefinition(cluster datatype.ClusterID, command datatype.CommandID) func(*tlv.Decoder) error {
 	return func(d *tlv.Decoder) error {
-		path := im.ConcreteCommandPath{Cluster: cluster, Command: command}
+		path := im.WildcardCommandPath{Cluster: cluster, Command: command}
 		_, ok, err := decodeByDefinition(path, d, structOpener)
 		if !ok {
 			return errors.New("no definition decodes the command")
@@ -139,7 +139,7 @@ func TestDecodeMoveToColorTemperature_InRangeStillDecodes(t *testing.T) {
 		enc.PutUint(tlv.ContextTag(2), 0x01)
 		enc.PutUint(tlv.ContextTag(3), 0x01)
 	})
-	fields, ok, err := decodeByDefinition(im.ConcreteCommandPath{Cluster: 0x0300, Command: 0x0A}, dec, structOpener)
+	fields, ok, err := decodeByDefinition(im.WildcardCommandPath{Cluster: 0x0300, Command: 0x0A}, dec, structOpener)
 	if !ok || err != nil {
 		t.Fatalf("decodeByDefinition: ok %t, %v", ok, err)
 	}

@@ -36,10 +36,7 @@ func TestParityMatterJS_IMOnUnsecuredSessionIsDropped(t *testing.T) {
 			{"read", im.OpcodeReadRequest, buildIMReadRequestPayload(t)},
 			{"subscribe", im.OpcodeSubscribeRequest, buildIMSubscribeRequestPayload(t)},
 			{"timed", im.OpcodeTimedRequest, encodeReliabilityTestTimedRequest(t, 5000)},
-			{"invoke", im.OpcodeInvokeRequest, encodeTimedTestInvokeRequest(t, false, im.ConcreteCommandPath{
-				Endpoint: 0, Cluster: 0x003C, Command: 0x02, // AdministratorCommissioning.RevokeCommissioning
-				HasEndpoint: true, HasCluster: true, HasCommand: true,
-			})},
+			{"invoke", im.OpcodeInvokeRequest, encodeTimedTestInvokeRequest(t, false, im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x003C, Command: 0x02})}, // AdministratorCommissioning.RevokeCommissioning
 			{"write", im.OpcodeWriteRequest, mustScenarioWrite(t)},
 		}
 		for i, c := range cases {

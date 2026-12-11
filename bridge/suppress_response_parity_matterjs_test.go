@@ -116,7 +116,7 @@ func TestParityMatterJS_SuppressResponseSuppressesErrorStatuses(t *testing.T) {
 				payload: func(s bool) []byte {
 					paths := make([]im.ConcreteCommandPath, im.DefaultMaxPathsPerInvoke+1)
 					for i := range paths {
-						paths[i] = im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(i), Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}
+						paths[i] = im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(i), Cluster: 0x0006, Command: 0x01}
 					}
 					return encodeInvokeWith(t, s, false, paths...)
 				},
@@ -198,7 +198,7 @@ func unreadableSuppressResponse() []byte {
 func TestSuppressResponseErrorPathsParityMatterJS(t *testing.T) {
 	t.Parallel()
 	nodeLabel := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0028, Attribute: 5, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	onOff := im.ConcreteCommandPath{Endpoint: 1, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	onOff := im.ConcreteCommandPath{Endpoint: 1, Cluster: 0x0006, Command: 0x01}
 
 	// SuppressResponseTest.ts:220-228: the TimedRequest window expired
 	// before the suppressed invoke — TIMEOUT, not sent. The window is
@@ -292,7 +292,7 @@ func TestSuppressResponseErrorPathsParityMatterJS(t *testing.T) {
 // is due when the request ends, not when the grace runs out.
 func TestSuppressedRequestAcknowledgedParity(t *testing.T) {
 	t.Parallel()
-	onOff := im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	onOff := im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0006, Command: 0x01}
 	write := func(more, suppress bool, path im.ConcreteAttributePath) []byte {
 		return writeRequestBytes(t, im.WriteRequest{MoreChunkedMessages: more, SuppressResponse: suppress, Writes: []im.AttributeWrite{
 			{Path: path, Value: im.AttributeValue{Value: uint16(5)}},

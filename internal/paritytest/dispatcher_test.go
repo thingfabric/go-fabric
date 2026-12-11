@@ -31,7 +31,7 @@ func TestDispatcherIsTheFakeDefault(t *testing.T) {
 		t.Errorf("IsTimedCommand = %v, want the schema's %v", got, want)
 	}
 	path := im.ConcreteAttributePath{Endpoint: 1, Cluster: 6, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	cmd := im.ConcreteCommandPath{Endpoint: 1, Cluster: 6, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	cmd := im.ConcreteCommandPath{Endpoint: 1, Cluster: 6}
 	if d.AttributePathStatus(ctx, peer, path) != im.StatusSuccess || d.CommandPathStatus(cmd) != im.StatusSuccess {
 		t.Error("a path does not exist")
 	}

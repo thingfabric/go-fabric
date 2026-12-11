@@ -60,7 +60,7 @@ func TestZeroSubjectIsRefusedAtTheInvokeGate(t *testing.T) {
 	t.Parallel()
 	for _, s := range notPeers {
 		d := &grantingDispatcher{}
-		path := ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: 2, HasEndpoint: true, HasCluster: true, HasCommand: true}
+		path := ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: 2}
 		resp := HandleInvokeRequest(context.Background(), d, s, InvokeRequest{Invokes: []CommandInvocation{{Path: path}}})
 		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != StatusUnsupportedAccess {
 			t.Fatalf("%v: responses %+v, want one UnsupportedAccess", s.AuthMode, resp.Responses)
@@ -116,7 +116,7 @@ func TestZeroSubjectReadsNoEvent(t *testing.T) {
 func TestPASEGrantFollowsTheAuthModeOnly(t *testing.T) {
 	t.Parallel()
 	deny := &recordingACL{}
-	path := ConcreteCommandPath{Endpoint: 0, Cluster: 0x003E, Command: 0x0A, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	path := ConcreteCommandPath{Endpoint: 0, Cluster: 0x003E, Command: 0x0A}
 	req := InvokeRequest{Invokes: []CommandInvocation{{Path: path}}}
 	paseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	resp := HandleInvokeRequest(paseCtx, deny, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}, req)

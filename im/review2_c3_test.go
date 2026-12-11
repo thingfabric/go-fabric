@@ -24,7 +24,7 @@ func invokeResponseWithFields(t *testing.T, put func(enc *tlv.Encoder)) []byte {
 	enc.StartArray(tlv.ContextTag(1))
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.StartStruct(tlv.ContextTag(0)) // CommandDataIB
-	ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: 0, HasEndpoint: true, HasCluster: true, HasCommand: true}.MarshalTLV(enc, tlv.ContextTag(0))
+	ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: 0}.MarshalTLV(enc, tlv.ContextTag(0))
 	put(enc)
 	_ = enc.EndContainer()
 	_ = enc.EndContainer()
@@ -45,8 +45,8 @@ func invokeResponseWithFields(t *testing.T, put func(enc *tlv.Encoder)) []byte {
 // too: TestInvokeResponseFieldsATypedReaderRejectFailTheResponse.
 func TestInvokeResponseFieldsThatDoNotDecodeFailTheResponse(t *testing.T) {
 	t.Parallel()
-	accept := func(ConcreteCommandPath, *tlv.Decoder, tlv.Element) (any, error) { return "fields", nil }
-	reject := func(_ ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+	accept := func(CommandPath, *tlv.Decoder, tlv.Element) (any, error) { return "fields", nil }
+	reject := func(_ CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
 		return nil, constraintFieldsError{}
 	}
 	cases := []struct {
@@ -84,7 +84,7 @@ func TestInvokeResponseFieldsThatDoNotDecodeFailTheResponse(t *testing.T) {
 		enc.StartStruct(tlv.ContextTag(1))
 		_ = enc.EndContainer()
 	})
-	resp, err := UnmarshalInvokeResponseTLV(tlv.NewDecoder(b), func(_ ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+	resp, err := UnmarshalInvokeResponseTLV(tlv.NewDecoder(b), func(_ CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
 		return "fields", skipContainer(dec)
 	})
 	if err != nil || len(resp.Responses) != 1 || !resp.Responses[0].HasResponse {
@@ -107,7 +107,7 @@ func TestInvokeResponseFieldsThatDoNotDecodeFailTheResponse(t *testing.T) {
 // included (#executeBatch rejects them all, :1005-1010).
 func TestInvokeResponseFieldsATypedReaderRejectFailTheResponse(t *testing.T) {
 	t.Parallel()
-	reject := func(_ ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+	reject := func(_ CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
 		return nil, constraintFieldsError{}
 	}
 	structure := func(enc *tlv.Encoder) {
@@ -130,7 +130,7 @@ func TestInvokeResponseFieldsATypedReaderRejectFailTheResponse(t *testing.T) {
 	// Two responses, the first decodes: the reject of the second still
 	// fails the whole response.
 	calls := 0
-	second := func(_ ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+	second := func(_ CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
 		calls++
 		if calls == 2 {
 			return nil, constraintFieldsError{}
@@ -144,7 +144,7 @@ func TestInvokeResponseFieldsATypedReaderRejectFailTheResponse(t *testing.T) {
 	for ref := uint64(1); ref <= 2; ref++ {
 		enc.StartStruct(tlv.AnonymousTag())
 		enc.StartStruct(tlv.ContextTag(0)) // CommandDataIB
-		ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: 0, HasEndpoint: true, HasCluster: true, HasCommand: true}.MarshalTLV(enc, tlv.ContextTag(0))
+		ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: 0}.MarshalTLV(enc, tlv.ContextTag(0))
 		structure(enc)
 		enc.PutUint(tlv.ContextTag(2), ref)
 		_ = enc.EndContainer()
@@ -184,7 +184,7 @@ func TestInvokeResponseWithoutMandatedFieldsIsDiscarded(t *testing.T) {
 	t.Parallel()
 	// mandatory refuses an empty structure (a missing mandatory field) and
 	// takes one that carries field 0.
-	mandatory := func(_ ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+	mandatory := func(_ CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
 		n := 0
 		for {
 			e, err := dec.Next()
@@ -208,7 +208,7 @@ func TestInvokeResponseWithoutMandatedFieldsIsDiscarded(t *testing.T) {
 	for ref := uint64(1); ref <= 2; ref++ {
 		enc.StartStruct(tlv.AnonymousTag())
 		enc.StartStruct(tlv.ContextTag(0)) // CommandDataIB
-		ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: 0, HasEndpoint: true, HasCluster: true, HasCommand: true}.MarshalTLV(enc, tlv.ContextTag(0))
+		ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: 0}.MarshalTLV(enc, tlv.ContextTag(0))
 		if ref == 1 {
 			enc.StartStruct(tlv.ContextTag(1))
 			enc.PutUint(tlv.ContextTag(0), 7)
@@ -240,7 +240,7 @@ func TestInvokeResponseWithoutMandatedFieldsIsDiscarded(t *testing.T) {
 		t.Fatalf("absent fields, reader refusing {}: err=%v responses=%+v, want no entry", err, resp.Responses)
 	}
 	// The control: a reader that takes {} keeps the entry, without fields.
-	empty := func(_ ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+	empty := func(_ CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
 		return nil, skipContainer(dec)
 	}
 	resp, err = UnmarshalInvokeResponseTLV(tlv.NewDecoder(absent), empty)

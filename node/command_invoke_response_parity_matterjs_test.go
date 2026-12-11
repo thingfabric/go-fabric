@@ -218,7 +218,7 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 	})
 
 	announce := func(ep datatype.EndpointNumber, wildcard bool) im.CommandInvocation {
-		p := cmdPath(ep, otareq.ClusterID, otareq.CmdAnnounceOtaProvider)
+		var p im.CommandPath = cmdPath(ep, otareq.ClusterID, otareq.CmdAnnounceOtaProvider)
 		if wildcard {
 			p = wildcardCmd(otareq.ClusterID, otareq.CmdAnnounceOtaProvider)
 		}
@@ -552,7 +552,7 @@ func TestCommandInvokeResponseDispatchEndpointsParity(t *testing.T) {
 			d.expectReportAt(t, r, start, 0, sendDelay)
 		}
 	}
-	invoke := func(t *testing.T, p *fabrictest.Pair, path im.ConcreteCommandPath, fields any) {
+	invoke := func(t *testing.T, p *fabrictest.Pair, path im.CommandPath, fields any) {
 		t.Helper()
 		if a := rawInvoke(t, p, im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: path, Fields: fields}}, DelayReportData: delay}); a.status != nil {
 			t.Fatalf("invoke: StatusResponse 0x%02x", uint8(*a.status))

@@ -543,7 +543,7 @@ func TestIMACLFailsClosedWithoutFabric(t *testing.T) {
 		allowedCluster: 0x0006, // a fabric's subject would pass
 	}
 	attr := ConcreteAttributePath{Endpoint: 1, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0x0000, HasAttribute: true}
-	cmd := ConcreteCommandPath{Endpoint: 1, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Command: 0x01, HasCommand: true}
+	cmd := ConcreteCommandPath{Endpoint: 1, Cluster: 0x0006, Command: 0x01}
 	noFabric := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, FabricFiltered: true})
 
 	rd := HandleReadRequest(noFabric, d, contract.SubjectOf(noFabric), ReadRequest{AttributeRequests: []ConcreteAttributePath{attr}})

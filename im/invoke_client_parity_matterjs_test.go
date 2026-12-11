@@ -54,7 +54,7 @@ func TestInvokeClientResponseRoundTrip(t *testing.T) {
 		}
 	}
 
-	path := ConcreteCommandPath{Endpoint: 0, Cluster: 0x29, Command: 1, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	path := ConcreteCommandPath{Endpoint: 0, Cluster: 0x29, Command: 1}
 	in := InvokeResponse{Responses: []InvokeResponseEntry{
 		{Path: path, Response: uint64(7), HasResponse: true, CommandRef: 1, HasCommandRef: true},
 		{Path: path, IsStatus: true, Status: StatusIB{Status: StatusFailure, ClusterStatus: 3, HasClusterStatus: true}, CommandRef: 2, HasCommandRef: true},
@@ -70,7 +70,7 @@ func TestInvokeClientResponseRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	var seen []uint64
-	out, err := UnmarshalInvokeResponseTLV(tlv.NewDecoder(b), func(_ ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+	out, err := UnmarshalInvokeResponseTLV(tlv.NewDecoder(b), func(_ CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
 		if !el.IsContainer {
 			return nil, nil
 		}

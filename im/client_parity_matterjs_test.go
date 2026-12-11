@@ -237,10 +237,7 @@ func encodeClientRequest(t *testing.T, rec fixtureRecord) (got []byte, ok bool) 
 		}
 		req := InvokeRequest{SuppressResponse: fx.SuppressResponse, TimedRequest: fx.TimedRequest}
 		for _, r := range fx.InvokeRequests {
-			req.Invokes = append(req.Invokes, CommandInvocation{Path: ConcreteCommandPath{
-				Endpoint: r.CommandPath.EndpointID, Cluster: r.CommandPath.ClusterID, Command: r.CommandPath.CommandID,
-				HasEndpoint: true, HasCluster: true, HasCommand: true,
-			}})
+			req.Invokes = append(req.Invokes, CommandInvocation{Path: ConcreteCommandPath{Endpoint: r.CommandPath.EndpointID, Cluster: r.CommandPath.ClusterID, Command: r.CommandPath.CommandID}})
 		}
 		MarshalInvokeRequestTLV(enc, req, func(*tlv.Encoder, tlv.Tag, any) {})
 	default:

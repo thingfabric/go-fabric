@@ -152,7 +152,7 @@ func TestHandWrittenResponseIsJudgedAsTheBridgeWritesIt(t *testing.T) {
 				if set {
 					d.SetResponseWriter(write)
 				}
-				path := im.ConcreteCommandPath{Endpoint: 2, HasEndpoint: true, Cluster: c.cluster, Command: req.ID}
+				path := im.ConcreteCommandPath{Endpoint: 2, Cluster: c.cluster, Command: req.ID}
 				return d.Invoke(context.Background(), contract.InternalSubject(), path, generated).Status
 			}
 			if st := invoke(defaultCommandFieldsWriter, true); st != im.StatusSuccess {

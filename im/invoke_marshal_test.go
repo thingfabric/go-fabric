@@ -48,9 +48,9 @@ func TestInvokeResponse_MarshalTLV_StatusEntry(t *testing.T) {
 		Responses: []InvokeResponseEntry{
 			{
 				Path: ConcreteCommandPath{
-					Endpoint: 1, HasEndpoint: true,
-					Cluster: 0x0006, HasCluster: true,
-					Command: 0x01, HasCommand: true,
+					Endpoint: 1,
+					Cluster:  0x0006,
+					Command:  0x01,
 				},
 				IsStatus: true,
 				Status:   StatusIB{Status: StatusSuccess},
@@ -122,9 +122,9 @@ func TestInvokeResponse_MarshalTLV_DataEntry(t *testing.T) {
 		Responses: []InvokeResponseEntry{
 			{
 				Path: ConcreteCommandPath{
-					Endpoint: 2, HasEndpoint: true,
-					Cluster: 0x0006, HasCluster: true,
-					Command: 0x00, HasCommand: true,
+					Endpoint: 2,
+					Cluster:  0x0006,
+					Command:  0x00,
 				},
 				IsStatus:    false,
 				HasResponse: true,
@@ -197,9 +197,9 @@ func TestInvokeResponse_MarshalTLV_CommandRef(t *testing.T) {
 		Responses: []InvokeResponseEntry{
 			{
 				Path: ConcreteCommandPath{
-					Endpoint: 1, HasEndpoint: true,
-					Cluster: 0x0006, HasCluster: true,
-					Command: 0x00, HasCommand: true,
+					Endpoint: 1,
+					Cluster:  0x0006,
+					Command:  0x00,
 				},
 				IsStatus:      true,
 				Status:        StatusIB{Status: StatusSuccess},

@@ -20,7 +20,7 @@ import (
 // refuses the request.
 func TestTlvInvokeRequestParityMatterJS(t *testing.T) {
 	t.Parallel()
-	skip := func(_ ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+	skip := func(_ CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
 		if el.IsContainer {
 			return nil, skipContainer(dec)
 		}

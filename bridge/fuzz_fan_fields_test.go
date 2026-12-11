@@ -46,7 +46,7 @@ func FuzzFanStepFieldsReader(f *testing.F) {
 			f.Add(b)
 		}
 	}
-	path := im.ConcreteCommandPath{Cluster: fandef.ClusterID, Command: fandef.CmdStep}
+	path := im.WildcardCommandPath{Cluster: fandef.ClusterID, Command: fandef.CmdStep}
 	f.Fuzz(func(t *testing.T, payload []byte) {
 		dec := tlv.NewDecoder(payload)
 		open, err := dec.Next()

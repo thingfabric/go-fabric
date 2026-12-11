@@ -38,7 +38,7 @@ func (s *payloadBoundServer) MatterInvoke(ctx context.Context, cmd datatype.Comm
 // largest message less 54.
 func TestInvokeCarriesTheExchangeMaxPayload(t *testing.T) {
 	t.Parallel()
-	path := im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	path := im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0006, Command: 0x01}
 
 	t.Run("UDP", func(t *testing.T) {
 		t.Parallel()

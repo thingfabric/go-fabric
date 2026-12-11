@@ -291,7 +291,7 @@ func drainEvent(_ ConcreteEventPath, el tlv.Element, dec *tlv.Decoder) (Attribut
 	return drainValue(ConcreteAttributePath{}, el, dec)
 }
 
-func drainFields(_ ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+func drainFields(_ CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
 	if el.IsContainer {
 		if err := skipContainer(dec); err != nil {
 			return nil, err
@@ -356,7 +356,7 @@ func eventPathSamples() []ConcreteEventPath {
 }
 
 func decoderCases() []decoderCase {
-	cmd := ConcreteCommandPath{Endpoint: 1, Cluster: 0x0006, Command: 2, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	cmd := ConcreteCommandPath{Endpoint: 1, Cluster: 0x0006, Command: 2}
 	filters := []EventMinimumNumber{{NodeID: 0x1122, HasNodeID: true, EventMin: 5}, {EventMin: 9}}
 	dvf := []DataVersionFilter{{Endpoint: 1, Cluster: 6, DataVersion: 77, NodeID: 0x1122, HasNodeID: true}, {Endpoint: 2, Cluster: 8, DataVersion: 1}}
 	cases := []decoderCase{
@@ -378,7 +378,7 @@ func decoderCases() []decoderCase {
 			b := encodeWith(func(e *tlv.Encoder) {
 				MarshalInvokeRequestTLV(e, InvokeRequest{SuppressResponse: true, TimedRequest: true, Invokes: []CommandInvocation{
 					{Path: cmd, Fields: 1, CommandRef: 1, HasCommandRef: true},
-					{Path: ConcreteCommandPath{Endpoint: 2, Cluster: 0x0008, Command: 0, HasEndpoint: true, HasCluster: true, HasCommand: true}, Fields: 1, CommandRef: 2, HasCommandRef: true},
+					{Path: ConcreteCommandPath{Endpoint: 2, Cluster: 0x0008, Command: 0}, Fields: 1, CommandRef: 2, HasCommandRef: true},
 				}}, markerFields)
 			})
 			return withMembers(b, nil, &tnode{tag: tlv.ContextTag(tagInvokeReqDelayReportData), el: tlv.Element{Type: tlv.TypeStructure, IsContainer: true}, kids: []*tnode{
@@ -962,7 +962,7 @@ func TestSubscribeResponseIntegerLimits(t *testing.T) {
 func invokeRequestWith(fields func(*tlv.Encoder, tlv.Tag), extra func(*tlv.Encoder)) []byte {
 	cmd := func(e *tlv.Encoder, ref uint64, f func(*tlv.Encoder, tlv.Tag)) {
 		e.StartStruct(tlv.AnonymousTag())
-		ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: 2, HasEndpoint: true, HasCluster: true, HasCommand: true}.MarshalTLV(e, tlv.ContextTag(tagCmdDataPath))
+		ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: 2}.MarshalTLV(e, tlv.ContextTag(tagCmdDataPath))
 		f(e, tlv.ContextTag(tagCmdDataFields))
 		e.PutUint(tlv.ContextTag(tagCmdDataRef), ref)
 		_ = e.EndContainer()
@@ -1171,7 +1171,7 @@ func TestReaderValuesAreRefusedWhole(t *testing.T) {
 // a malformed element inside refusing the request with the TLV cause.
 func TestInvokeRequestFieldsRefusedByTheReader(t *testing.T) {
 	t.Parallel()
-	refuse := func(ConcreteCommandPath, *tlv.Decoder, tlv.Element) (any, error) {
+	refuse := func(CommandPath, *tlv.Decoder, tlv.Element) (any, error) {
 		return nil, invokeDecodeStatusError{"refused", StatusConstraintError}
 	}
 	req, err := UnmarshalInvokeRequestTLV(tlv.NewDecoder(invokeRequestWith(writeMarker, nil)), refuse)

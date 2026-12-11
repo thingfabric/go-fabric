@@ -25,7 +25,7 @@ type AuthorizingInvoker interface {
 	// InvokeAuthorized dispatches path, whose endpoint is a wildcard, to
 	// every endpoint hosting path.Cluster that accepts path.Command, in
 	// ascending endpoint order, skipping a location authorize denies.
-	InvokeAuthorized(ctx context.Context, subject contract.Subject, path ConcreteCommandPath, fields any, authorize CommandAuthorizer) []InvokeResult
+	InvokeAuthorized(ctx context.Context, subject contract.Subject, path WildcardCommandPath, fields any, authorize CommandAuthorizer) []InvokeResult
 }
 
 // GroupDispatcher is a [Dispatcher] a group message can be dispatched to:
@@ -59,8 +59,9 @@ type GroupInvokeReport struct {
 	// message) — in matter.js those throw before the invoke results are
 	// iterated, so no outcome is reported for them.
 	Processed bool
-	// Requested are the command paths the request named.
-	Requested []ConcreteCommandPath
+	// Requested are the command paths the request named: a group command
+	// names no endpoint.
+	Requested []WildcardCommandPath
 	// Dispatched are the command's results on every endpoint it ran on;
 	// an endpoint access control denied is not among them.
 	Dispatched []InvokeResult
@@ -90,11 +91,10 @@ func HandleGroupInvoke(ctx context.Context, d GroupDispatcher, subject contract.
 		return GroupInvokeReport{Status: StatusTimedRequestMismatch}
 	}
 	for _, inv := range req.Invokes {
-		if inv.Path.HasEndpoint {
+		// A path without its cluster or command never decodes
+		// ([UnmarshalCommandPathTLV]); a nil one is refused as one.
+		if _, ok := inv.Path.(WildcardCommandPath); !ok {
 			return GroupInvokeReport{Status: StatusInvalidAction} // "Group commands cannot be concrete paths"
-		}
-		if !inv.Path.HasCluster || !inv.Path.HasCommand {
-			return GroupInvokeReport{Status: StatusInvalidAction}
 		}
 	}
 	if len(req.Invokes) > 1 {
@@ -109,7 +109,8 @@ func HandleGroupInvoke(ctx context.Context, d GroupDispatcher, subject contract.
 		return GroupInvokeReport{Status: StatusSuccess}
 	}
 	inv := req.Invokes[0]
-	report := GroupInvokeReport{Status: StatusSuccess, Processed: true, Requested: []ConcreteCommandPath{inv.Path}}
+	path := inv.Path.(WildcardCommandPath) //nolint:forcetypeassert // checked above
+	report := GroupInvokeReport{Status: StatusSuccess, Processed: true, Requested: []WildcardCommandPath{path}}
 	if len(subject.Group.Endpoints) == 0 {
 		return report // "No endpoints mapped to group, skipping wildcard invoke"
 	}
@@ -144,7 +145,7 @@ func HandleGroupInvoke(ctx context.Context, d GroupDispatcher, subject contract.
 		// authoriser answers the decode status for an allowed endpoint,
 		// which the dispatcher treats as "do not invoke".
 		var allowed []datatype.EndpointNumber
-		d.InvokeAuthorized(ctx, subject, inv.Path, nil, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID) StatusCode {
+		d.InvokeAuthorized(ctx, subject, path, nil, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID) StatusCode {
 			if st := check(endpoint, clusterID, commandID); !st.IsSuccess() {
 				return st
 			}
@@ -153,13 +154,11 @@ func HandleGroupInvoke(ctx context.Context, d GroupDispatcher, subject contract.
 		})
 		report.Status = inv.DecodeStatus
 		for _, ep := range allowed {
-			p := inv.Path
-			p.Endpoint, p.HasEndpoint = ep, true
-			report.Dispatched = append(report.Dispatched, InvokeResult{Path: p, Status: inv.DecodeStatus})
+			report.Dispatched = append(report.Dispatched, InvokeResult{Path: path.At(ep), Status: inv.DecodeStatus})
 		}
 		return report
 	}
-	report.Dispatched = d.InvokeAuthorized(ctx, subject, inv.Path, inv.Fields, check)
+	report.Dispatched = d.InvokeAuthorized(ctx, subject, path, inv.Fields, check)
 	return report
 }
 

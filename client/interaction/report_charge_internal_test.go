@@ -75,7 +75,7 @@ func invokeStatuses(t *testing.T, n int) []byte {
 	entries := make([]im.InvokeResponseEntry, n)
 	for i := range entries {
 		entries[i] = im.InvokeResponseEntry{
-			Path:     im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(i), Cluster: 6, Command: 1, HasEndpoint: true, HasCluster: true, HasCommand: true}, //nolint:gosec // a small test count
+			Path:     im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(i), Cluster: 6, Command: 1}, //nolint:gosec // a small test count
 			IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess},
 			CommandRef: uint16(i), HasCommandRef: true, //nolint:gosec // a small test count
 		}

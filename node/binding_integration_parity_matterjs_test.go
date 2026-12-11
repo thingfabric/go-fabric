@@ -230,8 +230,8 @@ func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 		if len(req.Invokes) != 1 {
 			t.Fatalf("%d commands in the invoke, want 1", len(req.Invokes))
 		}
-		path := req.Invokes[0].Path
-		if path.HasEndpoint || path.Cluster != onoffdef.ClusterID || path.Command != 0x01 {
+		path, wildcard := req.Invokes[0].Path.(im.WildcardCommandPath)
+		if !wildcard || path.Cluster != onoffdef.ClusterID || path.Command != 0x01 {
 			t.Errorf("command path %+v, want OnOff.on without an endpoint", path)
 		}
 		if !req.SuppressResponse {

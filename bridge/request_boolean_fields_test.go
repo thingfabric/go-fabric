@@ -218,7 +218,7 @@ func TestRequestWithoutFlagsParityMatterJS(t *testing.T) {
 			enc.StartStruct(tlv.AnonymousTag())
 			enc.StartArray(tlv.ContextTag(2))
 			enc.StartStruct(tlv.AnonymousTag())
-			im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(ep), Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}.MarshalTLV(enc, tlv.ContextTag(0))
+			im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(ep), Cluster: 0x0006, Command: 0x01}.MarshalTLV(enc, tlv.ContextTag(0))
 			enc.StartStruct(tlv.ContextTag(1))
 			_ = enc.EndContainer()
 			_ = enc.EndContainer()

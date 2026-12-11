@@ -219,7 +219,7 @@ func readInvokeResponseIB(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (e
 					ErrInvalidInvokeRequest, inv.Path, inv.fieldsReject)
 			}
 			discard = inv.absentFieldsRejected
-			ent.Path, ent.Response, ent.HasResponse = inv.Path, inv.Fields, inv.Fields != nil
+			ent.Path, ent.Response, ent.HasResponse = responsePath(inv.Path), inv.Fields, inv.Fields != nil
 			ent.CommandRef, ent.HasCommandRef = inv.CommandRef, inv.HasCommandRef
 			members++
 		case tagInvokeRespCommandStatus:
@@ -269,7 +269,7 @@ func readCommandStatusIB(dec *tlv.Decoder, ent *InvokeResponseEntry) error {
 			if err != nil {
 				return err
 			}
-			ent.Path, sawPath = p, true
+			ent.Path, sawPath = responsePath(p), true
 		case tagCmdStatusStatus:
 			if !el.IsContainer || el.Type != tlv.TypeStructure {
 				return fmt.Errorf("%w: StatusIB not struct", ErrInvalidStatusIB)
@@ -341,3 +341,9 @@ func readStatusIBFields(dec *tlv.Decoder, st *StatusIB) error {
 		}
 	}
 }
+
+// responsePath is the path of a response entry: an InvokeResponse names
+// its command's endpoint, and an entry whose path names none is read on
+// endpoint 0, as before the two path types (review #104) — the answer is
+// matched to its command by position or CommandRef, never by this path.
+func responsePath(p CommandPath) ConcreteCommandPath { return dispatchPath(p) }

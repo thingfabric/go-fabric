@@ -901,19 +901,15 @@ func (w *attributeWrite) apply(ctx context.Context, ep *Endpoint, srv contract.C
 }
 
 // Invoke implements [im.Dispatcher]. It dispatches a concrete command
-// path and returns exactly one [im.InvokeResult]; a path without an
-// endpoint is answered UnsupportedEndpoint here. A wildcard-endpoint
-// command — a group command's only shape — goes through
-// [TopologyDispatcher.InvokeAuthorized] instead, which dispatches it to
-// every endpoint that hosts the cluster (R2-P6-doc-0407).
+// path and returns exactly one [im.InvokeResult]. A wildcard-endpoint
+// command — a group command's only shape, an [im.WildcardCommandPath] —
+// goes through [TopologyDispatcher.InvokeAuthorized] instead, which
+// dispatches it to every endpoint that hosts the cluster (R2-P6-doc-0407).
 func (d *TopologyDispatcher) Invoke(ctx context.Context, subject contract.Subject, path im.ConcreteCommandPath, fields any) im.InvokeResult {
 	if refusesSubject(subject) {
 		return im.InvokeResult{Path: path, Status: im.StatusUnsupportedAccess}
 	}
 	ctx = contract.WithSubject(ctx, subject)
-	if !path.HasEndpoint {
-		return im.InvokeResult{Path: path, Status: im.StatusUnsupportedEndpoint}
-	}
 	ep := d.topology.FindByID(path.Endpoint)
 	if ep == nil {
 		return im.InvokeResult{Path: path, Status: im.StatusUnsupportedEndpoint}
@@ -1001,15 +997,14 @@ func (d *TopologyDispatcher) EventPathStatus(path im.ConcreteEventPath) im.Statu
 // CommandInvokeResponse #processWildcard / #wildcardTargetOf, which skip an
 // endpoint lacking the cluster or command and one the session may not
 // invoke there.
-func (d *TopologyDispatcher) InvokeAuthorized(ctx context.Context, subject contract.Subject, path im.ConcreteCommandPath, fields any, authorize im.CommandAuthorizer) []im.InvokeResult {
-	if path.HasEndpoint || refusesSubject(subject) {
-		return []im.InvokeResult{d.Invoke(ctx, subject, path, fields)}
+func (d *TopologyDispatcher) InvokeAuthorized(ctx context.Context, subject contract.Subject, path im.WildcardCommandPath, fields any, authorize im.CommandAuthorizer) []im.InvokeResult {
+	if refusesSubject(subject) {
+		return []im.InvokeResult{d.Invoke(ctx, subject, path.At(0), fields)}
 	}
 	ctx = contract.WithSubject(ctx, subject)
 	var results []im.InvokeResult
 	for _, t := range d.commandTargets(path, authorize) {
-		ePath := path
-		ePath.Endpoint, ePath.HasEndpoint = t.ep.ID, true
+		ePath := path.At(t.ep.ID)
 		invokeCtx := contract.WithOrigin(im.WithCommandPath(ctx, ePath), contract.OriginCommand)
 		resp, err := invokeHeld(invokeCtx, t.srv, path.Command, fields, d.responseWriter())
 		res := im.InvokeResult{Path: ePath, Response: resp, Status: im.StatusSuccess}
@@ -1031,7 +1026,7 @@ func (d *TopologyDispatcher) InvokeAuthorized(ctx context.Context, subject contr
 // CommandTargets implements [im.CommandTargeter]: the endpoints
 // [TopologyDispatcher.InvokeAuthorized] would run the wildcard-endpoint
 // command path on, in ascending order, without running it.
-func (d *TopologyDispatcher) CommandTargets(path im.ConcreteCommandPath, authorize im.CommandAuthorizer) []datatype.EndpointNumber {
+func (d *TopologyDispatcher) CommandTargets(path im.WildcardCommandPath, authorize im.CommandAuthorizer) []datatype.EndpointNumber {
 	targets := d.commandTargets(path, authorize)
 	out := make([]datatype.EndpointNumber, 0, len(targets))
 	for _, t := range targets {
@@ -1050,7 +1045,7 @@ type commandTarget struct {
 // every endpoint hosting the cluster whose server accepts the command (a
 // server that lists no accepted commands answers for itself) and that
 // authorize admits — matter.js CommandInvokeResponse #wildcardTargetOf.
-func (d *TopologyDispatcher) commandTargets(path im.ConcreteCommandPath, authorize im.CommandAuthorizer) []commandTarget {
+func (d *TopologyDispatcher) commandTargets(path im.WildcardCommandPath, authorize im.CommandAuthorizer) []commandTarget {
 	var out []commandTarget
 	for _, ep := range d.resolveEndpoints(im.ConcreteAttributePath{}) {
 		for _, srv := range d.servers(ep) {

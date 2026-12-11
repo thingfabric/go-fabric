@@ -24,7 +24,7 @@ import (
 //
 // Decode failures wrap with the cluster / command identifier so operator
 // triage stays specific.
-func commandFieldsReader(path im.ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+func commandFieldsReader(path im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
 	// Every cluster with a generated definition (cluster/spec/...)
 	// decodes its request payloads through it, with the statuses
 	// matter.js's request schema answers a rejected payload with.

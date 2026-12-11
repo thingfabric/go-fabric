@@ -45,7 +45,7 @@ func TestDispatcherWithoutACLCheckerDenies(t *testing.T) {
 	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234, FabricFiltered: true})
 	paseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	attr := ConcreteAttributePath{Endpoint: 0, Cluster: 0x0028, Attribute: 0x0005, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	cmd := ConcreteCommandPath{Endpoint: 0, Cluster: 0x003E, Command: 0x0A, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	cmd := ConcreteCommandPath{Endpoint: 0, Cluster: 0x003E, Command: 0x0A}
 	write := WriteRequest{Writes: []AttributeWrite{{Path: attr, Value: AttributeValue{Value: "x"}}}}
 	invoke := InvokeRequest{Invokes: []CommandInvocation{{Path: cmd}}}
 	read := ReadRequest{AttributeRequests: []ConcreteAttributePath{attr}}
@@ -104,7 +104,7 @@ func (*noResponseDispatcher) Invoke(_ context.Context, subject contract.Subject,
 // whose handler answers [NoResponse] has no entry in the InvokeResponse.
 func TestNoResponseLeavesTheCommandOut(t *testing.T) {
 	t.Parallel()
-	cmd := ConcreteCommandPath{Endpoint: 0, Cluster: 0x0031, Command: 0x06, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	cmd := ConcreteCommandPath{Endpoint: 0, Cluster: 0x0031, Command: 0x06}
 	ir := HandleInvokeRequest(unchecked(), &noResponseDispatcher{}, contract.SubjectOf(unchecked()), InvokeRequest{Invokes: []CommandInvocation{{Path: cmd}}})
 	if len(ir.Responses) != 0 {
 		t.Fatalf("responses = %+v, want none", ir.Responses)
@@ -118,10 +118,8 @@ type wildcardNoResponseDispatcher struct {
 	noACLDispatcher
 }
 
-func (*wildcardNoResponseDispatcher) InvokeAuthorized(_ context.Context, subject contract.Subject, p ConcreteCommandPath, _ any, _ CommandAuthorizer) []InvokeResult {
-	a, b := p, p
-	a.Endpoint, a.HasEndpoint = 0, true
-	b.Endpoint, b.HasEndpoint = 1, true
+func (*wildcardNoResponseDispatcher) InvokeAuthorized(_ context.Context, subject contract.Subject, p WildcardCommandPath, _ any, _ CommandAuthorizer) []InvokeResult {
+	a, b := p.At(0), p.At(1)
 	return []InvokeResult{{Path: a, Status: StatusSuccess, Response: NoResponse{}}, {Path: b, Status: StatusSuccess}}
 }
 
@@ -130,7 +128,7 @@ func (*wildcardNoResponseDispatcher) InvokeAuthorized(_ context.Context, subject
 // an endpoint has no entry there — not a CommandDataIB of the sentinel.
 func TestWildcardNoResponseLeavesTheCommandOut(t *testing.T) {
 	t.Parallel()
-	cmd := ConcreteCommandPath{Cluster: 0x0031, Command: 0x06, HasCluster: true, HasCommand: true}
+	cmd := WildcardCommandPath{Cluster: 0x0031, Command: 0x06}
 	ir := HandleInvokeRequest(unchecked(), &wildcardNoResponseDispatcher{}, contract.SubjectOf(unchecked()), InvokeRequest{Invokes: []CommandInvocation{{Path: cmd}}})
 	if len(ir.Responses) != 1 || ir.Responses[0].Path.Endpoint != 1 {
 		t.Fatalf("responses = %+v, want endpoint 1's alone", ir.Responses)

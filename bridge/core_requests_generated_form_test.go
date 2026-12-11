@@ -47,7 +47,7 @@ func TestEveryCoreRequestDecodesToItsGeneratedForm(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			path := im.ConcreteCommandPath{Endpoint: 1, HasEndpoint: true, Cluster: datatype.ClusterID(cluster), Command: cmd.ID}
+			path := im.ConcreteCommandPath{Endpoint: 1, Cluster: datatype.ClusterID(cluster), Command: cmd.ID}
 			fields, err := commandFieldsReader(path, dec, el)
 			name := def.Name + "." + cmd.Name
 			if err != nil {

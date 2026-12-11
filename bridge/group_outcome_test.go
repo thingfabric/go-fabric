@@ -22,7 +22,7 @@ import (
 func TestGroupMessageOutcomes(t *testing.T) {
 	t.Parallel()
 	src := net.ParseIP("fe80::2")
-	path := im.ConcreteCommandPath{Cluster: 6, Command: 2, HasCluster: true, HasCommand: true}
+	path := im.WildcardCommandPath{Cluster: 6, Command: 2}
 
 	// Nothing reported for a request that ended before dispatch.
 	if evs := invokeOutcomeEvents(&groups.Message{}, src, im.GroupInvokeReport{}); evs != nil {
@@ -31,12 +31,12 @@ func TestGroupMessageOutcomes(t *testing.T) {
 	// No endpoint ran it: with members AccessAllowed false,
 	// without members no access evaluation and the field absent.
 	evs := invokeOutcomeEvents(&groups.Message{FabricIndex: 1, GroupID: 5, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{3}}, src,
-		im.GroupInvokeReport{Processed: true, Requested: []im.ConcreteCommandPath{path}})
+		im.GroupInvokeReport{Processed: true, Requested: []im.WildcardCommandPath{path}})
 	if len(evs) != 1 || evs[0].Result != groups.TestResultSuccess || evs[0].AccessAllowed == nil || *evs[0].AccessAllowed || evs[0].HasEndpoint {
 		t.Errorf("denied everywhere: %+v", evs)
 	}
 	evs = invokeOutcomeEvents(&groups.Message{FabricIndex: 1, GroupID: 5, HasValidMapping: true}, src,
-		im.GroupInvokeReport{Processed: true, Requested: []im.ConcreteCommandPath{path}})
+		im.GroupInvokeReport{Processed: true, Requested: []im.WildcardCommandPath{path}})
 	if len(evs) != 1 || evs[0].AccessAllowed != nil {
 		t.Errorf("no members: %+v", evs)
 	}

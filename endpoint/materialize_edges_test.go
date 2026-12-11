@@ -161,8 +161,8 @@ func TestCommandOnANonSceneClusterKeepsTheScene(t *testing.T) {
 		t.Fatal("the stored scene is not current")
 	}
 	d := NewTopologyDispatcher(makeTopology(ep))
-	path := im.ConcreteCommandPath{Endpoint: 7, HasEndpoint: true, Cluster: 0x0102, HasCluster: true, Command: 0x00, HasCommand: true}
-	if res := d.InvokeAuthorized(ctx, contract.SubjectOf(ctx), path, nil, nil); len(res) != 1 || res[0].Status != im.StatusSuccess {
+	path := im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0102, Command: 0x00}
+	if res := []im.InvokeResult{d.Invoke(ctx, contract.SubjectOf(ctx), path, nil)}; len(res) != 1 || res[0].Status != im.StatusSuccess {
 		t.Fatalf("results %+v", res)
 	}
 	if !valid() {

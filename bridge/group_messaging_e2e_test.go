@@ -151,9 +151,9 @@ func groupInvoke(t *testing.T, cluster datatype.ClusterID, command datatype.Comm
 	enc.PutBool(tlv.ContextTag(1), false) // TimedRequest
 	enc.StartArray(tlv.ContextTag(2))
 	enc.StartStruct(tlv.AnonymousTag())
-	path := im.ConcreteCommandPath{Cluster: cluster, Command: command, HasCluster: true, HasCommand: true}
+	var path im.CommandPath = im.WildcardCommandPath{Cluster: cluster, Command: command}
 	if concreteEndpoint != nil {
-		path.Endpoint, path.HasEndpoint = *concreteEndpoint, true
+		path = im.ConcreteCommandPath{Endpoint: *concreteEndpoint, Cluster: cluster, Command: command}
 	}
 	path.MarshalTLV(enc, tlv.ContextTag(0))
 	enc.StartStruct(tlv.ContextTag(1))

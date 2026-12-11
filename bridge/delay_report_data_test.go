@@ -51,7 +51,7 @@ func TestInvokeDelayReportDataDefersSubscriptions(t *testing.T) {
 		start := time.Now()
 		toggle := func(ep datatype.EndpointNumber) im.InvokeRequest {
 			return im.InvokeRequest{
-				Invokes:         []im.CommandInvocation{{Path: im.ConcreteCommandPath{Endpoint: ep, Cluster: 0x0006, Command: 2, HasEndpoint: true, HasCluster: true, HasCommand: true}}},
+				Invokes:         []im.CommandInvocation{{Path: im.ConcreteCommandPath{Endpoint: ep, Cluster: 0x0006, Command: 2}}},
 				DelayReportData: &im.DelayReportData{DelayMinMs: 1000},
 			}
 		}

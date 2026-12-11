@@ -63,7 +63,7 @@ func readRequest(t *testing.T, cluster datatype.ClusterID, cmd datatype.CommandI
 	if err != nil {
 		return nil, err
 	}
-	return commandFieldsReader(im.ConcreteCommandPath{Cluster: cluster, Command: cmd}, dec, el)
+	return commandFieldsReader(im.WildcardCommandPath{Cluster: cluster, Command: cmd}, dec, el)
 }
 
 // statusOfErr is err's Matter status, 0 without one.

@@ -135,39 +135,102 @@ func UnmarshalAttributePathTLV(dec *tlv.Decoder) (ConcreteAttributePath, error) 
 	return readAttributePathFields(dec)
 }
 
-// ConcreteCommandPath identifies one cluster command on a specific
-// endpoint. Endpoint is optional (group invocations omit it). Cluster
-// and Command are mandatory on the wire — the Has* flags exist so a
-// freshly-decoded path can be validated against the spec contract.
+// CommandPath is a CommandPathIB as an InvokeRequest carries it: a
+// [ConcreteCommandPath], which names its endpoint, or a
+// [WildcardCommandPath], which names none — a group invoke's path, and a
+// unicast invoke the server expands to the endpoints that serve the
+// command. Cluster and command are mandatory on the wire, so both types
+// always carry them; a decoded path without one is refused by the decoder
+// ([UnmarshalCommandPathTLV]). The interface is sealed: these two types
+// are its only implementations.
+type CommandPath interface {
+	// ClusterID is the path's cluster.
+	ClusterID() datatype.ClusterID
+	// CommandID is the path's command.
+	CommandID() datatype.CommandID
+	// MarshalTLV encodes the path as a CommandPathIB (LIST).
+	MarshalTLV(enc *tlv.Encoder, tag tlv.Tag)
+	commandPath()
+}
+
+// ConcreteCommandPath identifies one command of one cluster on one
+// endpoint: a unicast invoke's path, the path a command is dispatched on,
+// and the path of every InvokeResponse entry.
 type ConcreteCommandPath struct {
 	Endpoint datatype.EndpointNumber
 	Cluster  datatype.ClusterID
 	Command  datatype.CommandID
-
-	HasEndpoint bool
-	HasCluster  bool
-	HasCommand  bool
 }
+
+// ClusterID implements [CommandPath].
+func (p ConcreteCommandPath) ClusterID() datatype.ClusterID { return p.Cluster }
+
+// CommandID implements [CommandPath].
+func (p ConcreteCommandPath) CommandID() datatype.CommandID { return p.Command }
+
+func (ConcreteCommandPath) commandPath() {}
 
 // MarshalTLV encodes p as a Matter CommandPathIB (LIST).
 func (p ConcreteCommandPath) MarshalTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartList(tag)
-	if p.HasEndpoint {
-		enc.PutUint(tlv.ContextTag(tagCmdPathEndpoint), uint64(p.Endpoint))
-	}
+	enc.PutUint(tlv.ContextTag(tagCmdPathEndpoint), uint64(p.Endpoint))
 	enc.PutUint(tlv.ContextTag(tagCmdPathCluster), uint64(p.Cluster))
 	enc.PutUint(tlv.ContextTag(tagCmdPathCommand), uint64(p.Command))
 	_ = enc.EndContainer()
 }
 
-// UnmarshalCommandPathTLV reads a single CommandPathIB.
-func UnmarshalCommandPathTLV(dec *tlv.Decoder) (ConcreteCommandPath, error) {
+// WildcardCommandPath identifies a command of a cluster without an
+// endpoint: a group invoke's path, and a unicast invoke whose endpoint is
+// a wildcard, which the server expands ([AuthorizingInvoker]).
+type WildcardCommandPath struct {
+	Cluster datatype.ClusterID
+	Command datatype.CommandID
+}
+
+// ClusterID implements [CommandPath].
+func (p WildcardCommandPath) ClusterID() datatype.ClusterID { return p.Cluster }
+
+// CommandID implements [CommandPath].
+func (p WildcardCommandPath) CommandID() datatype.CommandID { return p.Command }
+
+func (WildcardCommandPath) commandPath() {}
+
+// At is p on endpoint ep: one endpoint of the expansion.
+func (p WildcardCommandPath) At(ep datatype.EndpointNumber) ConcreteCommandPath {
+	return ConcreteCommandPath{Endpoint: ep, Cluster: p.Cluster, Command: p.Command}
+}
+
+// MarshalTLV encodes p as a Matter CommandPathIB (LIST) without an
+// endpoint.
+func (p WildcardCommandPath) MarshalTLV(enc *tlv.Encoder, tag tlv.Tag) {
+	enc.StartList(tag)
+	enc.PutUint(tlv.ContextTag(tagCmdPathCluster), uint64(p.Cluster))
+	enc.PutUint(tlv.ContextTag(tagCmdPathCommand), uint64(p.Command))
+	_ = enc.EndContainer()
+}
+
+// marshalCommandPath encodes p, an empty CommandPathIB for a nil p (which
+// the peer refuses as a path without cluster and command).
+func marshalCommandPath(enc *tlv.Encoder, tag tlv.Tag, p CommandPath) {
+	if p == nil {
+		enc.StartList(tag)
+		_ = enc.EndContainer()
+		return
+	}
+	p.MarshalTLV(enc, tag)
+}
+
+// UnmarshalCommandPathTLV reads a single CommandPathIB: a
+// [ConcreteCommandPath] when it names an endpoint, a [WildcardCommandPath]
+// when it does not. A path without its cluster or its command is
+// [ErrInvalidPath].
+func UnmarshalCommandPathTLV(dec *tlv.Decoder) (CommandPath, error) {
 	open, err := dec.Next()
 	if err != nil {
-		return ConcreteCommandPath{}, err
+		return nil, err
 	}
 	if !open.IsContainer || open.Type != tlv.TypeList {
-		return ConcreteCommandPath{}, fmt.Errorf("%w: expected list, got type 0x%02X", ErrInvalidPath, open.Type)
+		return nil, fmt.Errorf("%w: expected list, got type 0x%02X", ErrInvalidPath, open.Type)
 	}
 	return readCommandPathFields(dec)
 }

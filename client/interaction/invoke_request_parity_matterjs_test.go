@@ -33,7 +33,7 @@ import (
 var invokeToggle = im.ConcreteCommandPath{Endpoint: 1, Cluster: onoff.ClusterID, Command: onoff.CmdToggle}
 
 // invokeFieldsNode keeps a command's fields as a node tree.
-func invokeFieldsNode(_ im.ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+func invokeFieldsNode(_ im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
 	return spec.ReadContainer(dec, el)
 }
 
@@ -106,7 +106,7 @@ func TestInvokeRequestBuildBasic(t *testing.T) {
 			if len(req.Invokes) != 1 {
 				t.Fatalf("invokes %d, want 1", len(req.Invokes))
 			}
-			p := req.Invokes[0].Path
+			p, _ := req.Invokes[0].Path.(im.ConcreteCommandPath)
 			if p.Endpoint != 1 || p.Cluster != onoff.ClusterID || p.Command != onoff.CmdToggle {
 				t.Fatalf("path %+v", p) // InvokeTest.ts:27-30
 			}
@@ -118,7 +118,7 @@ func TestInvokeRequestBuildBasic(t *testing.T) {
 			path := im.ConcreteCommandPath{Endpoint: 1, Cluster: identify.ClusterID, Command: identify.CmdIdentify}
 			req10, wire10 := invokeCaptured(t, path, identify.IdentifyRequest{IdentifyTime: 10}, interaction.InvokeOptions{})
 			_, wire20 := invokeCaptured(t, path, identify.IdentifyRequest{IdentifyTime: 20}, interaction.InvokeOptions{})
-			if len(req10.Invokes) != 1 || req10.Invokes[0].Path.Cluster != identify.ClusterID {
+			if len(req10.Invokes) != 1 || req10.Invokes[0].Path.ClusterID() != identify.ClusterID {
 				t.Fatalf("request %+v", req10)
 			}
 			fields, ok := req10.Invokes[0].Fields.(spec.Node)
@@ -147,9 +147,8 @@ func TestInvokeRequestBuildMultipleCommands(t *testing.T) {
 	t.Run("creates request for multiple commands with refs", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			on := im.ConcreteCommandPath{Endpoint: 2, Cluster: onoff.ClusterID, Command: onoff.CmdOn, HasEndpoint: true, HasCluster: true, HasCommand: true}
+			on := im.ConcreteCommandPath{Endpoint: 2, Cluster: onoff.ClusterID, Command: onoff.CmdOn}
 			toggle := invokeToggle
-			toggle.HasEndpoint, toggle.HasCluster, toggle.HasCommand = true, true, true
 			req := encodedInvoke(t, im.InvokeRequest{Invokes: []im.CommandInvocation{
 				{Path: toggle, CommandRef: 1, HasCommandRef: true},
 				{Path: on, CommandRef: 2, HasCommandRef: true},
@@ -164,7 +163,7 @@ func TestInvokeRequestBuildMultipleCommands(t *testing.T) {
 
 func TestInvokeRequestBuildOptions(t *testing.T) {
 	t.Parallel()
-	single := []im.CommandInvocation{{Path: im.ConcreteCommandPath{Endpoint: 1, Cluster: onoff.ClusterID, Command: onoff.CmdToggle, HasEndpoint: true, HasCluster: true, HasCommand: true}}}
+	single := []im.CommandInvocation{{Path: im.ConcreteCommandPath{Endpoint: 1, Cluster: onoff.ClusterID, Command: onoff.CmdToggle}}}
 	t.Run("does not suppress response by default", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {

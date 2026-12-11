@@ -813,7 +813,7 @@ func payloadTestResponseFits(ctx context.Context, resp gendiagdef.PayloadTestRes
 	if !ok {
 		return len(resp.Payload) <= payloadTestMaxResponse
 	}
-	path := im.ConcreteCommandPath{Cluster: gendiagdef.ClusterID, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	path := im.ConcreteCommandPath{Cluster: gendiagdef.ClusterID}
 	if p, ok := im.CommandPathFromContext(ctx); ok {
 		path.Endpoint = p.Endpoint
 	}

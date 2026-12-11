@@ -36,7 +36,7 @@ func TestInvokeParity_HandlerEncodeSimpleCommandData(t *testing.T) {
 	}
 	req := InvokeRequest{
 		Invokes: []CommandInvocation{
-			{Path: ConcreteCommandPath{Endpoint: 1, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Command: 0x00, HasCommand: true}},
+			{Path: ConcreteCommandPath{Endpoint: 1, Cluster: 0x0006, Command: 0x00}},
 		},
 	}
 	ir := HandleInvokeRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
@@ -67,7 +67,7 @@ func TestInvokeParity_HandlerEncodeSimpleStatusCode(t *testing.T) {
 	d := &fakeDispatcher{invokeStat: StatusSuccess} // nil response
 	req := InvokeRequest{
 		Invokes: []CommandInvocation{
-			{Path: ConcreteCommandPath{Endpoint: 1, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Command: 0x01, HasCommand: true}},
+			{Path: ConcreteCommandPath{Endpoint: 1, Cluster: 0x0006, Command: 0x01}},
 		},
 	}
 	ir := HandleInvokeRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
@@ -97,9 +97,9 @@ func TestInvokeParity_HandlerNotExistCommand(t *testing.T) {
 	req := InvokeRequest{
 		Invokes: []CommandInvocation{
 			{Path: ConcreteCommandPath{
-				Endpoint: 0xDE, HasEndpoint: true,
-				Cluster: 0xADBE, HasCluster: true,
-				Command: 0xEF, HasCommand: true,
+				Endpoint: 0xDE,
+				Cluster:  0xADBE,
+				Command:  0xEF,
 			}},
 		},
 	}
@@ -171,7 +171,7 @@ func TestInvokeParity_HandlerEmptyDataMsg_TimedMismatch(t *testing.T) {
 		req := InvokeRequest{
 			TimedRequest: false, // message says non-timed
 			Invokes: []CommandInvocation{
-				{Path: ConcreteCommandPath{Cluster: 0x0006, HasCluster: true, Command: 0x00, HasCommand: true}},
+				{Path: WildcardCommandPath{Cluster: 0x0006, Command: 0x00}},
 			},
 		}
 		// Simulate "transaction requires timed" by having the dispatcher
@@ -216,14 +216,14 @@ func TestInvokeParity_CommandSender_ExtendableCallbackBatchCommandRefEcho(t *tes
 	// One entry with response payload, one status-only.
 	d := &batchDispatcher{
 		results: []InvokeResult{
-			{Path: ConcreteCommandPath{Cluster: 0x0006, HasCluster: true, Command: 0x01, HasCommand: true}, Response: struct{ X int }{7}, Status: StatusSuccess},
-			{Path: ConcreteCommandPath{Cluster: 0x0006, HasCluster: true, Command: 0x02, HasCommand: true}, Status: StatusSuccess},
+			{Path: ConcreteCommandPath{Cluster: 0x0006, Command: 0x01}, Response: struct{ X int }{7}, Status: StatusSuccess},
+			{Path: ConcreteCommandPath{Cluster: 0x0006, Command: 0x02}, Status: StatusSuccess},
 		},
 	}
 	req := InvokeRequest{
 		Invokes: []CommandInvocation{
-			{Path: ConcreteCommandPath{Cluster: 0x0006, HasCluster: true, Command: 0x01, HasCommand: true}, CommandRef: ref1, HasCommandRef: true},
-			{Path: ConcreteCommandPath{Cluster: 0x0006, HasCluster: true, Command: 0x02, HasCommand: true}, CommandRef: ref2, HasCommandRef: true},
+			{Path: WildcardCommandPath{Cluster: 0x0006, Command: 0x01}, CommandRef: ref1, HasCommandRef: true},
+			{Path: WildcardCommandPath{Cluster: 0x0006, Command: 0x02}, CommandRef: ref2, HasCommandRef: true},
 		},
 	}
 	ir := HandleInvokeRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
@@ -260,9 +260,9 @@ func TestInvokeParity_CommandSender_CommandRefAbsent(t *testing.T) {
 		Invokes: []CommandInvocation{
 			{
 				Path: ConcreteCommandPath{
-					Endpoint: 1, HasEndpoint: true,
-					Cluster: 0x0006, HasCluster: true,
-					Command: 0x01, HasCommand: true,
+					Endpoint: 1,
+					Cluster:  0x0006,
+					Command:  0x01,
 				},
 				// HasCommandRef intentionally false.
 			},
@@ -288,9 +288,9 @@ func TestInvokeParity_CommandHandler_FillsUpResponse(t *testing.T) {
 	d := &fakeDispatcher{invokeStat: StatusSuccess}
 	req := InvokeRequest{
 		Invokes: []CommandInvocation{
-			{Path: ConcreteCommandPath{Cluster: 0x0006, HasCluster: true, Command: 0x00, HasCommand: true}},
-			{Path: ConcreteCommandPath{Cluster: 0x0006, HasCluster: true, Command: 0x01, HasCommand: true}},
-			{Path: ConcreteCommandPath{Cluster: 0x0006, HasCluster: true, Command: 0x02, HasCommand: true}},
+			{Path: WildcardCommandPath{Cluster: 0x0006, Command: 0x00}},
+			{Path: WildcardCommandPath{Cluster: 0x0006, Command: 0x01}},
+			{Path: WildcardCommandPath{Cluster: 0x0006, Command: 0x02}},
 		},
 	}
 	ir := HandleInvokeRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)

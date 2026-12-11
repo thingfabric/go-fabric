@@ -57,7 +57,7 @@ func (d *factDispatcher) ran() []bool {
 func provideOffer(t *testing.T) []byte {
 	t.Helper()
 	req := im.InvokeRequest{Invokes: []im.CommandInvocation{{
-		Path:   im.ConcreteCommandPath{Endpoint: 1, Cluster: 0x0553, Command: 0x02, HasEndpoint: true, HasCluster: true, HasCommand: true},
+		Path:   im.ConcreteCommandPath{Endpoint: 1, Cluster: 0x0553, Command: 0x02},
 		Fields: wpdef.ProvideOfferRequest{WebRtcSessionId: spec.NullOf[uint16](), Sdp: "v=0"},
 	}}}
 	return encode(t, func(e *tlv.Encoder) { im.MarshalInvokeRequestTLV(e, req, wire.CommandFieldsWriter) })

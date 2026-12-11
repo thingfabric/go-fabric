@@ -91,17 +91,18 @@ func requestCommand(req im.InvokeRequest, ent im.InvokeResponseEntry) (datatype.
 	if ent.HasCommandRef {
 		for _, inv := range req.Invokes {
 			if inv.HasCommandRef && inv.CommandRef == ent.CommandRef {
-				return inv.Path.Command, true
+				return inv.Path.CommandID(), true
 			}
 		}
 	}
 	if len(req.Invokes) == 1 {
-		return req.Invokes[0].Path.Command, true
+		return req.Invokes[0].Path.CommandID(), true
 	}
 	cmd, found := datatype.CommandID(0), 0
 	for _, inv := range req.Invokes {
-		if inv.Path.Cluster == ent.Path.Cluster && (!inv.Path.HasEndpoint || inv.Path.Endpoint == ent.Path.Endpoint) {
-			cmd = inv.Path.Command
+		c, concrete := inv.Path.(im.ConcreteCommandPath)
+		if inv.Path.ClusterID() == ent.Path.Cluster && (!concrete || c.Endpoint == ent.Path.Endpoint) {
+			cmd = inv.Path.CommandID()
 			found++
 		}
 	}

@@ -143,7 +143,7 @@ func ClusterAt(ep datatype.EndpointNumber, cluster datatype.ClusterID) Attribute
 
 // CommandAt is the path of a command of a cluster of an endpoint.
 func CommandAt(ep datatype.EndpointNumber, cluster datatype.ClusterID, command datatype.CommandID) CommandPath {
-	return CommandPath{Endpoint: ep, Cluster: cluster, Command: command, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	return CommandPath{Endpoint: ep, Cluster: cluster, Command: command}
 }
 
 // EventAt is the path of an event of a cluster of an endpoint.

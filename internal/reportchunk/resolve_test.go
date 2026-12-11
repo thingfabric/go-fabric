@@ -203,7 +203,7 @@ func TestResolveInvoke(t *testing.T) {
 		writeOrFail(enc, tag, im.AttributeValue{Value: fields})
 	}
 	path := func(cmd datatype.CommandID) im.ConcreteCommandPath {
-		return im.ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: cmd, HasEndpoint: true, HasCluster: true, HasCommand: true}
+		return im.ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: cmd}
 	}
 	req := im.InvokeRequest{Invokes: []im.CommandInvocation{
 		{Path: path(1), CommandRef: 1, HasCommandRef: true},
@@ -246,7 +246,7 @@ func TestResolveInvoke(t *testing.T) {
 	}
 	// An entry without a CommandRef in a request of several is matched by
 	// its cluster and endpoint when one invocation alone has them.
-	other := im.CommandInvocation{Path: im.ConcreteCommandPath{Endpoint: 2, Cluster: 8, Command: 4, HasEndpoint: true, HasCluster: true, HasCommand: true}}
+	other := im.CommandInvocation{Path: im.ConcreteCommandPath{Endpoint: 2, Cluster: 8, Command: 4}}
 	byPath := reportchunk.ResolveInvoke(im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: path(1)}, other}},
 		im.InvokeResponse{Responses: []im.InvokeResponseEntry{{Path: path(0x81), Response: badValue("open"), HasResponse: true}}}, fieldsWrite, nil)
 	if r := byPath.Responses[0]; !r.IsStatus || r.Path != path(1) {

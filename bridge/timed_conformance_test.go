@@ -100,10 +100,7 @@ func TestDispatchInvokeRequest_TimedRequiredWithoutWindow_NeedsTimedInteraction(
 		peerAddr := peerConn.UDPAddr()
 
 		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
-		payload := encodeTimedTestInvokeRequest(t, false, im.ConcreteCommandPath{
-			Endpoint: 0, Cluster: 0x003C, Command: 0x0, // AdministratorCommissioning.OpenCommissioningWindow on the root, which serves it here
-			HasEndpoint: true, HasCluster: true, HasCommand: true,
-		})
+		payload := encodeTimedTestInvokeRequest(t, false, im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x003C, Command: 0x0}) // AdministratorCommissioning.OpenCommissioningWindow on the root, which serves it here
 		buf := secureTestDatagram(t, b, proto, payload)
 
 		if err := b.dispatch(context.Background(), buf, peerAddr); err != nil {

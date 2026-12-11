@@ -36,7 +36,7 @@ const (
 )
 
 func ciPath(ep datatype.EndpointNumber, cmd datatype.CommandID) im.ConcreteCommandPath {
-	return im.ConcreteCommandPath{Endpoint: ep, Cluster: ciOnOffCluster, Command: cmd, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	return im.ConcreteCommandPath{Endpoint: ep, Cluster: ciOnOffCluster, Command: cmd}
 }
 
 func ciInvoke(ctx context.Context, c *interaction.Interaction, path im.ConcreteCommandPath, opts interaction.InvokeOptions) <-chan invokeResult {
@@ -68,7 +68,7 @@ func ciRefLess(t *testing.T, s *scripted, m msg) im.InvokeRequest {
 	req := ciRequest(t, m)
 	entries := make([]im.InvokeResponseEntry, 0, len(req.Invokes))
 	for _, inv := range req.Invokes {
-		entries = append(entries, im.InvokeResponseEntry{Path: inv.Path, IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess}})
+		entries = append(entries, im.InvokeResponseEntry{Path: inv.Path.(im.ConcreteCommandPath), IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess}})
 	}
 	s.reply(t, m, im.InteractionModelProtocolID, im.OpcodeInvokeResponse, invokeResponse(t, false, entries...))
 	return req
@@ -247,7 +247,7 @@ func TestClientInteractionInvokeLargeMessageInference(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
-		provideOffer := im.ConcreteCommandPath{Endpoint: 2, Cluster: 0x0553, Command: 0x02, HasEndpoint: true, HasCluster: true, HasCommand: true}
+		provideOffer := im.ConcreteCommandPath{Endpoint: 2, Cluster: 0x0553, Command: 0x02}
 		opts := interaction.InvokeOptions{}
 		done := ciInvoke(context.Background(), c, provideOffer, opts)
 		req := ciRefLess(t, s, s.next(t))

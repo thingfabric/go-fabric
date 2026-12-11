@@ -91,7 +91,7 @@ func TestParityMatterJS_AddSceneDuplicateValueTag(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := im.ConcreteCommandPath{Endpoint: 1, HasEndpoint: true, Cluster: scenesdef.ClusterID, Command: scenesdef.CmdAddScene}
+	path := im.ConcreteCommandPath{Endpoint: 1, Cluster: scenesdef.ClusterID, Command: scenesdef.CmdAddScene}
 	fields, err := commandFieldsReader(path, dec, el)
 	if err != nil {
 		t.Fatalf("AddScene with a value tag sent twice: %v, want it decoded", err)

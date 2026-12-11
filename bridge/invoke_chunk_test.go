@@ -24,7 +24,7 @@ func TestChunkInvokeResponseSplitsWhatDoesNotFit(t *testing.T) {
 	t.Parallel()
 	entry := func(cmd datatype.CommandID, n int) im.InvokeResponseEntry {
 		return im.InvokeResponseEntry{
-			Path:     im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0033, Command: cmd, HasEndpoint: true, HasCluster: true, HasCommand: true},
+			Path:     im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0033, Command: cmd},
 			Response: gendiagdef.PayloadTestResponse{Payload: bytes.Repeat([]byte{'A'}, n)}, HasResponse: true,
 			CommandRef: uint16(cmd), HasCommandRef: true,
 		}
@@ -83,7 +83,7 @@ func TestChunkInvokeResponseAtTheBudgetAndHardCap(t *testing.T) {
 	t.Parallel()
 	entry := func(cmd datatype.CommandID, n int) im.InvokeResponseEntry {
 		return im.InvokeResponseEntry{
-			Path:     im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0033, Command: cmd, HasEndpoint: true, HasCluster: true, HasCommand: true},
+			Path:     im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0033, Command: cmd},
 			Response: gendiagdef.PayloadTestResponse{Payload: bytes.Repeat([]byte{'A'}, n)}, HasResponse: true,
 			CommandRef: uint16(cmd), HasCommandRef: true,
 		}

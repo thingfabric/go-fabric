@@ -173,12 +173,9 @@ func concreteAttrPath(epID datatype.EndpointNumber, clusterID datatype.ClusterID
 
 func concreteCmdPath(epID datatype.EndpointNumber, clusterID datatype.ClusterID, cmdID datatype.CommandID) im.ConcreteCommandPath {
 	return im.ConcreteCommandPath{
-		Endpoint:    epID,
-		Cluster:     clusterID,
-		Command:     cmdID,
-		HasEndpoint: true,
-		HasCluster:  true,
-		HasCommand:  true,
+		Endpoint: epID,
+		Cluster:  clusterID,
+		Command:  cmdID,
 	}
 }
 
@@ -791,20 +788,8 @@ func TestInvoke_SuccessAndUnknownCommand(t *testing.T) {
 	srv := &fakeServerFull{id: 0x0006, invokeErr: nil}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
 
-	t.Run("HasEndpoint=false returns UnsupportedEndpoint", func(t *testing.T) {
-		t.Parallel()
-		path := im.ConcreteCommandPath{
-			Cluster:     0x0006,
-			Command:     0x00,
-			HasEndpoint: false,
-			HasCluster:  true,
-			HasCommand:  true,
-		}
-		result := d.Invoke(context.Background(), contract.InternalSubject(), path, nil)
-		if result.Status != im.StatusUnsupportedEndpoint {
-			t.Errorf("status = %v, want StatusUnsupportedEndpoint", result.Status)
-		}
-	})
+	// A path without an endpoint is an im.WildcardCommandPath, which
+	// Invoke does not take: it runs through InvokeAuthorized (review #104).
 
 	t.Run("endpoint not found returns UnsupportedEndpoint", func(t *testing.T) {
 		t.Parallel()

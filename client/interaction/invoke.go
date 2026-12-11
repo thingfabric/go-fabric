@@ -236,7 +236,7 @@ func (o InvokeOptions) timedFor(invokes ...im.CommandInvocation) bool {
 		return true
 	}
 	for _, inv := range invokes {
-		if schema.IsTimedInvoke(inv.Path.Cluster, inv.Path.Command) {
+		if schema.IsTimedInvoke(inv.Path.ClusterID(), inv.Path.CommandID()) {
 			return true
 		}
 	}
@@ -315,8 +315,8 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, invokes []im.CommandIn
 		return nil, err
 	}
 	for _, inv := range invokes {
-		path := inv.Path
-		c.log.Debug("matter.controller.interaction.invoke", slog.Uint64("endpoint", uint64(path.Endpoint)), slog.Uint64("cluster", uint64(path.Cluster)), slog.Uint64("command", uint64(path.Command)))
+		path, _ := inv.Path.(im.ConcreteCommandPath)
+		c.log.Debug("matter.controller.interaction.invoke", slog.Uint64("endpoint", uint64(path.Endpoint)), slog.Uint64("cluster", uint64(inv.Path.ClusterID())), slog.Uint64("command", uint64(inv.Path.CommandID())))
 	}
 	if opts.SuppressResponse {
 		// A suppressed invoke expects an acknowledgement only; a message in
@@ -379,7 +379,7 @@ func resultOf(e im.InvokeResponseEntry) Result {
 }
 
 // readFields keeps a response command's fields as a node tree.
-func readFields(_ im.ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+func readFields(_ im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
 	if el.IsContainer {
 		return spec.ReadContainer(dec, el)
 	}

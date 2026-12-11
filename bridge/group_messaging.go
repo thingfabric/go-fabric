@@ -514,7 +514,8 @@ func invokeOutcomeEvents(msg *groups.Message, srcIP net.IP, report im.GroupInvok
 		allowed := true
 		for _, res := range report.Dispatched {
 			ev := base
-			ev.HasPath, ev.HasEndpoint = true, res.Path.HasEndpoint
+			// A dispatched command ran on an endpoint: its path is concrete.
+			ev.HasPath, ev.HasEndpoint = true, true
 			ev.EndpointID, ev.ClusterID, ev.ElementID = res.Path.Endpoint, res.Path.Cluster, res.Path.Command
 			if len(report.Requested) > 0 {
 				ev.ClusterID, ev.ElementID = report.Requested[0].Cluster, report.Requested[0].Command
@@ -531,8 +532,9 @@ func invokeOutcomeEvents(msg *groups.Message, srcIP net.IP, report im.GroupInvok
 	}
 	for _, p := range report.Requested {
 		ev := base
-		ev.HasPath, ev.HasEndpoint = true, p.HasEndpoint
-		ev.EndpointID, ev.ClusterID, ev.ElementID = p.Endpoint, p.Cluster, p.Command
+		// A group command names no endpoint.
+		ev.HasPath, ev.HasEndpoint = true, false
+		ev.ClusterID, ev.ElementID = p.Cluster, p.Command
 		ev.AccessAllowed = accessAllowed
 		out = append(out, ev)
 	}

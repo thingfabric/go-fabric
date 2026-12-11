@@ -65,10 +65,7 @@ func TestTimedCommandsFromTheModel(t *testing.T) {
 		// The decode status stops the command right after the gates, so a
 		// passed gate is visible without driving the device.
 		inv := im.CommandInvocation{
-			Path: im.ConcreteCommandPath{
-				Endpoint: epID, Cluster: tc.cluster, Command: tc.command,
-				HasEndpoint: true, HasCluster: true, HasCommand: true,
-			},
+			Path:         im.ConcreteCommandPath{Endpoint: epID, Cluster: tc.cluster, Command: tc.command},
 			DecodeStatus: im.StatusConstraintError,
 		}
 		req := im.InvokeRequest{Invokes: []im.CommandInvocation{inv}}

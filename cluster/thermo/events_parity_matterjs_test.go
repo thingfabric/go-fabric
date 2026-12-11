@@ -300,7 +300,7 @@ func (w *warnLog) String() string {
 
 func activatePreset(t *testing.T, srv *thermo.ThermostatServer, handle []byte) {
 	t.Helper()
-	ctx := im.WithCommandPath(context.Background(), im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdSetActivePresetRequest, HasEndpoint: true})
+	ctx := im.WithCommandPath(context.Background(), im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdSetActivePresetRequest})
 	h := spec.NullOf[[]byte]()
 	if handle != nil {
 		h = spec.ValueOf(handle)
@@ -570,7 +570,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 				cfg.InitialHeatingSetpoint, cfg.InitialCoolingSetpoint = 2000, 2025
 			}))
 			c.record()
-			ctx := im.WithCommandPath(context.Background(), im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdSetpointRaiseLower, HasEndpoint: true})
+			ctx := im.WithCommandPath(context.Background(), im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdSetpointRaiseLower})
 			if _, err := c.srv.MatterInvoke(ctx, tdef.CmdSetpointRaiseLower, tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeHeat, Amount: 60}); err != nil {
 				t.Fatal(err)
 			}

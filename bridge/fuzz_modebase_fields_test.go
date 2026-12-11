@@ -26,7 +26,7 @@ func FuzzChangeToModeFieldsReader(f *testing.F) {
 			f.Add(b)
 		}
 	}
-	path := im.ConcreteCommandPath{Cluster: rvcrunmode.ClusterID, Command: rvcrunmode.CmdChangeToMode}
+	path := im.WildcardCommandPath{Cluster: rvcrunmode.ClusterID, Command: rvcrunmode.CmdChangeToMode}
 	f.Fuzz(func(t *testing.T, payload []byte) {
 		dec := tlv.NewDecoder(payload)
 		open, err := dec.Next()

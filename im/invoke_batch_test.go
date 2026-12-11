@@ -15,9 +15,9 @@ import (
 // concretePath is a fully-qualified command path helper for the batch tests.
 func concretePath(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, command datatype.CommandID) ConcreteCommandPath {
 	return ConcreteCommandPath{
-		Endpoint: endpoint, HasEndpoint: true,
-		Cluster: cluster, HasCluster: true,
-		Command: command, HasCommand: true,
+		Endpoint: endpoint,
+		Cluster:  cluster,
+		Command:  command,
 	}
 }
 
@@ -45,7 +45,7 @@ func TestValidateInvokeBatch(t *testing.T) {
 		{
 			name: "single_wildcard_endpoint_ok",
 			req: InvokeRequest{Invokes: []CommandInvocation{
-				{Path: ConcreteCommandPath{Cluster: 0x0006, HasCluster: true, Command: 0x01, HasCommand: true}},
+				{Path: WildcardCommandPath{Cluster: 0x0006, Command: 0x01}},
 			}},
 			want: StatusSuccess,
 		},
@@ -85,7 +85,7 @@ func TestValidateInvokeBatch(t *testing.T) {
 			name: "batch_wildcard_endpoint_invalid",
 			req: InvokeRequest{Invokes: []CommandInvocation{
 				{Path: concretePath(1, 0x0006, 0x01), CommandRef: 1, HasCommandRef: true},
-				{Path: ConcreteCommandPath{Cluster: 0x0006, HasCluster: true, Command: 0x00, HasCommand: true}, CommandRef: 2, HasCommandRef: true},
+				{Path: WildcardCommandPath{Cluster: 0x0006, Command: 0x00}, CommandRef: 2, HasCommandRef: true},
 			}},
 			want: StatusInvalidAction,
 		},

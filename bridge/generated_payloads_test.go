@@ -55,7 +55,7 @@ func TestGeneratedRequestDecoding(t *testing.T) {
 	b, _ := enc.Bytes()
 	dec := tlv.NewDecoder(b)
 	open, _ := dec.Next()
-	if _, err := commandFieldsReader(im.ConcreteCommandPath{Cluster: alias.ID, Command: rvcrunmode.CmdChangeToMode}, dec, open); !isStatus(err, im.StatusConstraintError) {
+	if _, err := commandFieldsReader(im.WildcardCommandPath{Cluster: alias.ID, Command: rvcrunmode.CmdChangeToMode}, dec, open); !isStatus(err, im.StatusConstraintError) {
 		t.Errorf("NewMode 300: %v", err)
 	}
 }

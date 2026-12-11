@@ -64,8 +64,8 @@ func CommandFieldsWriter(enc *tlv.Encoder, tag tlv.Tag, fields any) {
 // of the command's generated definition ([spec.DecodeRequest]), else the
 // generic context-tag map a server without a typed decoder takes
 // ([DecodeGenericTagMap]).
-func CommandFieldsReader(path im.ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
-	if fields, ok, err := spec.DecodeRequest(path.Cluster, path.Command, dec, el); ok {
+func CommandFieldsReader(path im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+	if fields, ok, err := spec.DecodeRequest(path.ClusterID(), path.CommandID(), dec, el); ok {
 		return fields, err
 	}
 	return DecodeGenericTagMap(dec)

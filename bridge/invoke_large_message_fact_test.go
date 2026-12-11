@@ -54,7 +54,7 @@ func (*bleLikeConn) Remote() net.Addr { return bleAddr{} }
 // SecureSession.h:163 at 6170af84).
 func TestInvokeStatesWhetherTheSessionCarriesLargeMessages(t *testing.T) {
 	t.Parallel()
-	path := im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	path := im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0006, Command: 0x01}
 
 	t.Run("UDP", func(t *testing.T) {
 		t.Parallel()
@@ -133,7 +133,7 @@ func (s *sessionIdentityServer) MatterInvoke(ctx context.Context, cmd datatype.C
 func TestInvokeStampsTheSessionIdentity(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		path := im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}
+		path := im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0006, Command: 0x01}
 		b, nw := newStartedBridgeNet(t)
 		srv := &sessionIdentityServer{countingInvokeServer: countingInvokeServer{id: 0x0006}}
 		mustAttachRoot(t, b, []contract.ClusterServer{srv})

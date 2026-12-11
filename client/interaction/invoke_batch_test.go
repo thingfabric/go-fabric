@@ -50,7 +50,6 @@ func TestInvokeBatchOneExchange(t *testing.T) {
 		}
 	}
 	path := armPath
-	path.HasEndpoint, path.HasCluster, path.HasCommand = true, true, true
 	s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeInvokeResponse, invokeResponse(t, false,
 		im.InvokeResponseEntry{Path: path, IsStatus: true, Status: im.StatusIB{Status: im.StatusBusy}, CommandRef: 1, HasCommandRef: true},
 		im.InvokeResponseEntry{Path: path, IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess}, CommandRef: 0, HasCommandRef: true},

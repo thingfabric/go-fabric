@@ -207,7 +207,7 @@ func (s *PeerSession) Invoke(ctx context.Context, endpoint datatype.EndpointNumb
 
 	enc := tlv.NewEncoder()
 	im.MarshalInvokeRequestTLV(enc, im.InvokeRequest{Invokes: []im.CommandInvocation{{
-		Path:   im.ConcreteCommandPath{Endpoint: endpoint, Cluster: clusterID, Command: commandID, HasEndpoint: true, HasCluster: true, HasCommand: true},
+		Path:   im.ConcreteCommandPath{Endpoint: endpoint, Cluster: clusterID, Command: commandID},
 		Fields: fields,
 	}}}, func(enc *tlv.Encoder, tag tlv.Tag, v any) {
 		if f, ok := v.(spec.Encodable); ok && f != nil {
@@ -260,7 +260,7 @@ func (s *PeerSession) Invoke(ctx context.Context, endpoint datatype.EndpointNumb
 // at db021da0). Comparing the path would be ahead of matter.js (review
 // II, R2-P6-err-0313).
 func decodeInvokeResult(payload []byte, commandID datatype.CommandID) (*spec.Node, error) {
-	resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(payload), func(_ im.ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+	resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(payload), func(_ im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
 		if !el.IsContainer {
 			return nil, errors.New("bridge: command response fields are not a structure")
 		}

@@ -310,9 +310,7 @@ func TestSecondTimedRequestParity(t *testing.T) {
 		if got := p.status(); got != im.StatusInvalidAction {
 			t.Fatalf("second TimedRequest: %v, want INVALID_ACTION", got)
 		}
-		p.send(x, im.OpcodeInvokeRequest, encodeTimedTestInvokeRequest(t, true, im.ConcreteCommandPath{
-			Endpoint: 0, Cluster: 0x003C, Command: 0x02, HasEndpoint: true, HasCluster: true, HasCommand: true,
-		}))
+		p.send(x, im.OpcodeInvokeRequest, encodeTimedTestInvokeRequest(t, true, im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x003C, Command: 0x02}))
 		if got := p.status(); got != im.StatusTimedRequestMismatch {
 			t.Fatalf("timed Invoke after the refused TimedRequest: %v, want TIMED_REQUEST_MISMATCH", got)
 		}
@@ -433,7 +431,7 @@ func TestNonInitiatorRequestIgnoredParity(t *testing.T) {
 		mustAttachRoot(t, b, []contract.ClusterServer{srv})
 		b.AttachAckTracker(mrp.NewAckTracker(time.Hour)) // attached after Start: no pump
 		p := newIMPeer(t, b, nw)
-		payload := encodeTimedTestInvokeRequest(t, false, im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true})
+		payload := encodeTimedTestInvokeRequest(t, false, im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0006, Command: 0x01})
 		if err := p.sendReliable(0x4205, im.OpcodeInvokeRequest, false, payload); err != nil {
 			t.Fatalf("dispatch: %v", err)
 		}

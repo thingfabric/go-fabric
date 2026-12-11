@@ -48,7 +48,7 @@ func TestRequestEncodingOmitFalseFlags(t *testing.T) {
 			}
 		}
 	}
-	inv := InvokeRequest{Invokes: []CommandInvocation{{Path: ConcreteCommandPath{Cluster: 6, Command: 1, HasEndpoint: true, HasCluster: true, HasCommand: true}}}}
+	inv := InvokeRequest{Invokes: []CommandInvocation{{Path: ConcreteCommandPath{Cluster: 6, Command: 1}}}}
 	wr := WriteRequest{Writes: []AttributeWrite{{Path: ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: 0x4001, HasEndpoint: true, HasCluster: true, HasAttribute: true}}}}
 	for _, tc := range []struct {
 		name                     string

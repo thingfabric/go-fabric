@@ -104,7 +104,7 @@ func TestLargeMessageTransportParity(t *testing.T) {
 func TestInvokeLargeMessageParity(t *testing.T) {
 	t.Parallel()
 	yes := true
-	toggle := im.ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: 2, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	toggle := im.ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: 2}
 	t.Run("ClientInvoke largeMessage property", func(t *testing.T) {
 		t.Parallel()
 		t.Run("Invoke factory does not set largeMessage by default", func(t *testing.T) {
@@ -158,13 +158,13 @@ func TestInvokeLargeMessageParity(t *testing.T) {
 func TestInferLargeMessageParity(t *testing.T) {
 	t.Parallel()
 	no := false
-	toggle := im.ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: 2, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	toggle := im.ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: 2}
 	// WebRtcTransportProvider.ProvideOffer, the "L" command the matter.js
 	// cases use (web-rtc-transport-provider.element.ts:76).
-	provideOffer := im.ConcreteCommandPath{Endpoint: 2, Cluster: 0x0553, Command: 0x02, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	provideOffer := im.ConcreteCommandPath{Endpoint: 2, Cluster: 0x0553, Command: 0x02}
 	// CameraAvStreamManagement.CaptureSnapshot
 	// (camera-av-stream-management.element.ts:299).
-	captureSnapshot := im.ConcreteCommandPath{Endpoint: 1, Cluster: 0x0551, Command: 0x0C, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	captureSnapshot := im.ConcreteCommandPath{Endpoint: 1, Cluster: 0x0551, Command: 0x0C}
 	inferred := func(paths ...im.ConcreteCommandPath) bool {
 		return (InvokeOptions{}).inferLargeMessage(paths...).large()
 	}
@@ -188,7 +188,7 @@ func TestInferLargeMessageParity(t *testing.T) {
 		t.Run("swallows MalformedRequestError when cluster/command unresolved", func(t *testing.T) {
 			// A path the snapshot does not model infers nothing and fails
 			// nothing; the exchange reports what the peer makes of it.
-			unknown := im.ConcreteCommandPath{Endpoint: 1, Cluster: 0x1234, Command: 0xFF, HasEndpoint: true, HasCluster: true, HasCommand: true}
+			unknown := im.ConcreteCommandPath{Endpoint: 1, Cluster: 0x1234, Command: 0xFF}
 			if inferred(unknown) {
 				t.Error("inferred")
 			}

@@ -60,7 +60,7 @@ func (s *Sender) Invoke(ctx context.Context, req spec.RequestPayload, opts Reque
 		return fmt.Errorf("%w: timed requests are not supported for group address invokes", ErrInvalidGroupOperation)
 	}
 	cluster, command := req.RequestCommand()
-	path := im.ConcreteCommandPath{Cluster: cluster, Command: command, HasCluster: true, HasCommand: true}
+	path := im.WildcardCommandPath{Cluster: cluster, Command: command}
 	enc := tlv.NewEncoder()
 	im.MarshalInvokeRequestTLVWith(enc, im.InvokeRequest{SuppressResponse: true, Invokes: []im.CommandInvocation{{Path: path}}},
 		func(e *tlv.Encoder, tag tlv.Tag, _ any) { req.EncodeTLV(e, tag) }, groupRequestEncoding(opts))
@@ -84,7 +84,7 @@ func groupRequestEncoding(opts RequestOptions) im.RequestEncoding {
 // invoke at info, and peerAddressDiagnostic (:86-95), which adds the group
 // and the destination for a group session; the path has no endpoint
 // (matter.js prints "*.onOff.on") and suppressResponse is set.
-func (s *Sender) logInvoke(path im.ConcreteCommandPath) {
+func (s *Sender) logInvoke(path im.WildcardCommandPath) {
 	cluster, ok := schema.ClusterName(path.Cluster)
 	if !ok {
 		cluster = fmt.Sprintf("0x%x", path.Cluster)

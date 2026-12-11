@@ -57,13 +57,13 @@ func TestResponseCheckReachesEveryServer(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			srv := answeringServer{handFormServer{uint32(c.cluster)}, c.resp}
 			d := gateDispatcher(t, datatype.PrivilegeAdminister, srv)
-			path := im.ConcreteCommandPath{Endpoint: 2, HasEndpoint: true, Cluster: c.cluster, Command: c.cmd}
+			path := im.ConcreteCommandPath{Endpoint: 2, Cluster: c.cluster, Command: c.cmd}
 			// A request the gate passes on to the server.
 			req := opcredsdef.CertificateChainRequestRequest{CertificateType: 1}
 			if res := d.Invoke(caseCtx(false), contract.SubjectOf(caseCtx(false)), path, req); res.Status != c.status {
 				t.Errorf("Invoke: %v, want %v", res.Status, c.status)
 			}
-			if res := d.InvokeAuthorized(caseCtx(false), contract.SubjectOf(caseCtx(false)), im.ConcreteCommandPath{Cluster: c.cluster, Command: c.cmd}, req, nil); len(res) != 1 || res[0].Status != c.status {
+			if res := d.InvokeAuthorized(caseCtx(false), contract.SubjectOf(caseCtx(false)), im.WildcardCommandPath{Cluster: c.cluster, Command: c.cmd}, req, nil); len(res) != 1 || res[0].Status != c.status {
 				t.Errorf("InvokeAuthorized (wildcard, group): %+v, want one %v", res, c.status)
 			}
 			if err := responseHeld(context.Background(), srv, c.cmd, nil, c.resp, nil); specserver.StatusOf(err) != c.status {

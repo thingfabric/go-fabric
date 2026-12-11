@@ -69,12 +69,9 @@ func TestArmFailSafe_ResponseRoundtrip(t *testing.T) {
 			// the request command ID verbatim (the unfixed behaviour).
 			ent := im.InvokeResponseEntry{
 				Path: im.ConcreteCommandPath{
-					Cluster:     0x0030,
-					HasCluster:  true,
-					Command:     datatype.CommandID(tc.requestCmd), // ← bug: request ID
-					HasCommand:  true,
-					Endpoint:    0,
-					HasEndpoint: true,
+					Cluster:  0x0030,
+					Command:  datatype.CommandID(tc.requestCmd), // ← bug: request ID
+					Endpoint: 0,
 				},
 				Response:    tc.response,
 				HasResponse: true,
@@ -105,10 +102,8 @@ func TestRewriteInvokeResponseCommand_StatusEntryUnchanged(t *testing.T) {
 
 	ent := im.InvokeResponseEntry{
 		Path: im.ConcreteCommandPath{
-			Cluster:    0x0030,
-			HasCluster: true,
-			Command:    requestCmdID,
-			HasCommand: true,
+			Cluster: 0x0030,
+			Command: requestCmdID,
 		},
 		IsStatus: true,
 		Status:   im.StatusIB{Status: im.StatusUnsupportedCommand},
@@ -132,10 +127,8 @@ func TestRewriteInvokeResponseCommand_NilResponseUnchanged(t *testing.T) {
 
 	ent := im.InvokeResponseEntry{
 		Path: im.ConcreteCommandPath{
-			Cluster:    0x0030,
-			HasCluster: true,
-			Command:    requestCmdID,
-			HasCommand: true,
+			Cluster: 0x0030,
+			Command: requestCmdID,
 		},
 		Response:    nil,
 		HasResponse: false,

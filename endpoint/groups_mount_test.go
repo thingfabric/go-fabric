@@ -389,8 +389,13 @@ func TestWildcardInvokeInvalidatesTheSceneAsAConcreteOne(t *testing.T) {
 			t.Fatal("the stored scene is not current")
 		}
 		d := NewTopologyDispatcher(makeTopology(ep))
-		path := im.ConcreteCommandPath{Endpoint: 7, HasEndpoint: !wildcard, Cluster: 0x0006, HasCluster: true, Command: 0x00, HasCommand: true}
-		if res := d.InvokeAuthorized(ctx, contract.SubjectOf(ctx), path, nil, nil); len(res) != 1 || res[0].Status != im.StatusSuccess {
+		var res []im.InvokeResult
+		if wildcard {
+			res = d.InvokeAuthorized(ctx, contract.SubjectOf(ctx), im.WildcardCommandPath{Cluster: 0x0006, Command: 0x00}, nil, nil)
+		} else {
+			res = []im.InvokeResult{d.Invoke(ctx, contract.SubjectOf(ctx), im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0006, Command: 0x00}, nil)}
+		}
+		if len(res) != 1 || res[0].Status != im.StatusSuccess {
 			t.Fatalf("wildcard=%v: results %+v", wildcard, res)
 		}
 		if valid() {

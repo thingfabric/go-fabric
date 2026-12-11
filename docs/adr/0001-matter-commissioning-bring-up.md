@@ -123,6 +123,10 @@ The bridge's reader switches on path and decodes per-command. A
 generic / minimal API is attractive in the abstract, but
 cluster-native field decoding is intrinsically path-aware.
 
+> **Note (2026-12-11, review wave C, finding #104).** The path is now an
+> `im.CommandPath`, a `ConcreteCommandPath` or a `WildcardCommandPath`;
+> the reader switches on `path.ClusterID()` and `path.CommandID()`.
+
 ### 7. `AttestationChallenge` is derived from the PASE/CASE key schedule
 
 `AttestationRequest` and `CSRRequest` signatures bind to

@@ -35,7 +35,7 @@ type CommandRequest struct {
 // and command its request names.
 func (r CommandRequest) Path() im.ConcreteCommandPath {
 	cluster, command := r.Request.RequestCommand()
-	return im.ConcreteCommandPath{Endpoint: r.Endpoint, Cluster: cluster, Command: command, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	return im.ConcreteCommandPath{Endpoint: r.Endpoint, Cluster: cluster, Command: command}
 }
 
 // InvokeBatch invokes cmds on the peer and returns one [Result] per

@@ -41,7 +41,7 @@ func FuzzGroupcastFieldsReader(f *testing.F) {
 		if err != nil || !open.IsContainer || open.Type != tlv.TypeStructure {
 			return
 		}
-		fields, err := commandFieldsReader(im.ConcreteCommandPath{Cluster: mattercore.GroupcastClusterID, Command: datatype.CommandID(cmd % 6)}, dec, open)
+		fields, err := commandFieldsReader(im.WildcardCommandPath{Cluster: mattercore.GroupcastClusterID, Command: datatype.CommandID(cmd % 6)}, dec, open)
 		if err != nil {
 			return
 		}

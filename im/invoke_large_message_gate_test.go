@@ -58,7 +58,7 @@ func (d *lmGateDispatcher) IsTimedCommand(datatype.EndpointNumber, datatype.Clus
 	return d.timed
 }
 
-func (d *lmGateDispatcher) CommandTargets(p ConcreteCommandPath, authorize CommandAuthorizer) []datatype.EndpointNumber {
+func (d *lmGateDispatcher) CommandTargets(p WildcardCommandPath, authorize CommandAuthorizer) []datatype.EndpointNumber {
 	var out []datatype.EndpointNumber
 	for _, ep := range []datatype.EndpointNumber{2, 3} {
 		if authorize(ep, p.Cluster, p.Command).IsSuccess() {
@@ -70,7 +70,7 @@ func (d *lmGateDispatcher) CommandTargets(p ConcreteCommandPath, authorize Comma
 
 func lmConcreteInvoke(cluster datatype.ClusterID, cmd datatype.CommandID) CommandInvocation {
 	inv := wildcardInvoke(cluster, cmd)
-	inv.Path.Endpoint, inv.Path.HasEndpoint = 2, true
+	inv.Path = ConcreteCommandPath{Endpoint: 2, Cluster: cluster, Command: cmd}
 	return inv
 }
 
