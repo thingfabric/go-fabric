@@ -281,6 +281,10 @@ G = Fable-Gegenread vor Merge.
 | WC-763j | Ziel = Live-Datei (#763) | kein Schutz / `store.ErrSnapshotTarget` | `ErrSnapshotTarget` (`PRAGMA database_list` + `os.SameFile`) | das rename ersetzte sonst den Live-Store unter offenen Verbindungen | additiv |
 | WC-763k | Dateiname im Rezept (#763) | `*.db` / außerhalb der Exclude-Muster | `node.snapshot` | `backup_exclude: *.db` schlösse ihn sonst aus | Doku |
 | WC-764a | Pin der matter-hub-Zitate im Daemon-Guide (#764) | t0bst4r@`bf6af34d` mit Owner / RiDDiX@`664575af` | RiDDiX `664575af` (go-ha2fabric-Pin), Owner im Zitat; §3 um die Custom-VendorId und UniqueID ergänzt | `bf6af34d` gibt es nur im archivierten t0bst4r-Repo (Fable, `.git/wave-c/fable-764.md`) | Doku |
+| WC-763l | Begleitdateien, die noch nicht existieren (#763, Review N2) | nur `os.SameFile` / zusätzlich Namensvergleich | `SameFile` + Namensvergleich (absolut, Verzeichnis-Symlinks aufgelöst, ohne Groß-/Kleinschreibung) für `-wal`, `-shm`, `-journal` | SQLite läse eine dort abgelegte Kopie beim nächsten Öffnen als Log | intern |
+| WC-763m | Reste nach einem Absturz (#763, Review N8) | nur Doku / aufräumen | `removeLeftovers` entfernt reguläre Dateien `<base>.tmp-<Ziffern>` vor dem Anlegen; ein Snapshot je Pfad zur Zeit | keine liegengebliebene Schlüsselkopie | intern |
+| WC-763n | „No writer fails“ unter Dauer-Snapshots (#763, Fix-Runde) | Aussage lassen / Grenze dokumentieren | Grenze in Godoc und Doku: im Rollback-Modus ist die Wartezeit durch busy_timeout begrenzt, Snapshots ohne Pause können einen Writer darüber halten; ein Backup nimmt einen | unter `make race` gemessen (`SQLITE_BUSY` bei `UpdateFabricLabel`) | Doku |
+| WC-763o | Rezept gegen Wiederauferstehung (#763, Review M1) | Snapshot liegen lassen / nur während der Sicherung | Pre-Hook schreibt, Post-Hook löscht; Adopt nur ohne Live-Datei nach Restore; Kopie ausdrücklich außerhalb des Erase-Versprechens von `FactoryReset`/`Controller.Erase` | eine liegengebliebene Kopie überlebte sonst den Werksreset und brächte die alte Identität zurück | Doku |
 
 ## 5. Kritische Entscheidungen für den Owner
 
