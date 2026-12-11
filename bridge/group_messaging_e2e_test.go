@@ -465,10 +465,7 @@ func TestGroupJoinFailureIsRetried(t *testing.T) {
 		if got := member.addresses(); len(got) != 0 {
 			t.Fatalf("joined %v through a failing member", got)
 		}
-		gh.bridge.groupNetMu.Lock()
-		retry := gh.bridge.groupJoinRetry != nil
-		gh.bridge.groupNetMu.Unlock()
-		if !retry {
+		if !gh.bridge.groups.retryPending() {
 			t.Fatal("no retry scheduled after a failed join")
 		}
 		member.mu.Lock()
@@ -575,15 +572,12 @@ type lockingMember struct {
 }
 
 func (m lockingMember) LeaveGroup(ip net.IP) error {
-	func() { // taking the lock is the test
-		m.b.groupNetMu.Lock()
-		defer m.b.groupNetMu.Unlock()
-	}()
+	m.b.groups.probeLock() // taking the lock is the test
 	return m.fakeMulticastMember.LeaveGroup(ip)
 }
 
 // TestStopGroupNetworkingLeavesWithoutTheLock pins G2-13 (ADR 0026 P6):
-// stop takes the joined set under groupNetMu and leaves the addresses on
+// stop takes the joined set under the groups lock and leaves the addresses on
 // the network after releasing it, so a member that takes the lock does not
 // deadlock.
 func TestStopGroupNetworkingLeavesWithoutTheLock(t *testing.T) {
@@ -602,7 +596,7 @@ func TestStopGroupNetworkingLeavesWithoutTheLock(t *testing.T) {
 			gh.bridge.stopGroupNetworking()
 			close(done)
 		}()
-		recvWithin(t, done, 10*time.Second, "stopGroupNetworking deadlocked: LeaveGroup ran under groupNetMu")
+		recvWithin(t, done, 10*time.Second, "stopGroupNetworking deadlocked: LeaveGroup ran under the groups lock")
 		if got := fake.addresses(); len(got) != 0 {
 			t.Fatalf("stop left %v joined", got)
 		}

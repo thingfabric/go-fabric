@@ -7,7 +7,7 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 | Metric | Count |
 |---|---|
 | Citations | 12087 |
-| Go files citing | 1954 |
+| Go files citing | 1955 |
 | Resolved: exact path from a tree root (packages/, support/, examples/) | 3537 |
 | Resolved: unique suffix | 253 |
 | Resolved: unique basename | 8297 |

@@ -23,17 +23,19 @@ import (
 // set; its fields are reached only through those methods outside the
 // files listed here. Tests reach a component's state through unexported
 // methods in a listed _test.go file, never by a field access.
-var bridgeComponentFiles = map[string][]string{}
+var bridgeComponentFiles = map[string][]string{
+	"groupMembership": {"group_membership.go", "group_membership_access_test.go"},
+}
 
 // bridgeFieldCountRatchet is the number of fields of the Bridge struct,
 // measured. The decomposition moves fields into components; a change that
 // lowers the count lowers the ratchet in the same commit, and no change
 // raises it without a decision recorded in ADR 0005.
-const bridgeFieldCountRatchet = 121
+const bridgeFieldCountRatchet = 114
 
 // bridgeFileLinesRatchet is the line count of the largest non-test file
 // of this package, measured; held as bridgeFieldCountRatchet is.
-const bridgeFileLinesRatchet = 3766
+const bridgeFileLinesRatchet = 3746
 
 // TestBridgeComponentStateIsPrivate is the standing guard of ADR 0005's
 // ownership rule: the fields of a component type are touched only in the

@@ -609,29 +609,9 @@ type Bridge struct {
 	// groupMessaging authenticates group messages and names the
 	// multicast groups to join; noop until AttachGroupMessaging.
 	groupMessaging GroupMessaging
-	// groupNetMu guards the multicast-membership reconciler's state:
-	// groupMember (the started socket), groupJoined (addresses joined),
-	// groupJoinFailed (addresses whose join failed and is retried),
-	// groupJoinRetry (the pending retry after a failed join), and
-	// groupReconcileRequested and groupReconciling, which serialise the
-	// runs ([Bridge.reconcileGroupMemberships]). It is never held across
-	// the GroupMessaging port or the socket.
-	groupNetMu  sync.Mutex
-	groupMember multicastMember
-	groupJoined map[string]net.IP
-	// groupReconcileRequested asks the run in progress, or the next, to
-	// reconcile again; groupReconciling is closed when the run in progress
-	// returns, nil while none runs.
-	groupReconcileRequested bool
-	groupReconciling        chan struct{}
-	// groupSettledHook, when set (tests only), runs after a reconcile run
-	// has settled and given up its claim — the gap in which a request
-	// once got lost.
-	groupSettledHook func()
-	// groupJoinFailed are the wanted addresses whose last join failed: a
-	// failure streak logs at info once, its repeats at debug.
-	groupJoinFailed map[string]struct{}
-	groupJoinRetry  clock.Timer
+	// groups is the multicast-membership reconciler ([groupMembership]),
+	// a state component with its own lock.
+	groups groupMembership
 
 	// measurementUnsubscribers holds the unsubscribe closures returned
 	// by [contract.ChangeNotifier.OnMatterValueChanged] for
