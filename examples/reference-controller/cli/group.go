@@ -362,7 +362,7 @@ func addGroupOK(res interaction.Result, groupID datatype.GroupID) error {
 func legacyJoin(ctx context.Context, n *client.Node, g groupRecord) error {
 	gid := uint64(g.GroupID)
 	if err := appendEntry(ctx, n, listPath(0, gkmdef.ClusterID),
-		gkmdef.GroupKeyMapStruct{GroupId: g.GroupID, GroupKeySetId: g.KeySetID}, mapsGroup(gid)); err != nil {
+		gkmdef.GroupKeyMapStruct{GroupId: g.GroupID, GroupKeySetId: g.KeySetID}, mapsGroup(g.GroupID)); err != nil {
 		return fmt.Errorf("GroupKeyMap: %w", err)
 	}
 	name := "group " + strconv.Itoa(int(g.GroupID))
