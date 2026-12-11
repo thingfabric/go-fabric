@@ -106,6 +106,11 @@ func (v PlayChimeSoundRequest) Clone() PlayChimeSoundRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (PlayChimeSoundRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdPlayChimeSound
+}
+
 // ChimeStartedPlayingEvent is the ChimeStartedPlaying event payload.
 type ChimeStartedPlayingEvent struct {
 	ChimeId uint8 // 0: uint8, M

@@ -168,6 +168,11 @@ func (v OpenRequest) Clone() OpenRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (OpenRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdOpen
+}
+
 // CloseRequest is the Close command payload.
 type CloseRequest struct{}
 
@@ -179,6 +184,11 @@ func (v CloseRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 // DecodeTLV decodes the structure n into v.
 func (v *CloseRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "Close") }
+
+// RequestCommand implements spec.RequestPayload.
+func (CloseRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdClose
+}
 
 // ValveStateChangedEvent is the ValveStateChanged event payload.
 type ValveStateChangedEvent struct {

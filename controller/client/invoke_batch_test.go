@@ -56,9 +56,9 @@ func TestInvokeBatch(t *testing.T) {
 			ep0, _ := lights[0].EndpointNumber()
 			ep1, _ := lights[1].EndpointNumber()
 			cmds := []client.CommandRequest{
-				{Path: client.CommandAt(ep0, onoffdef.ClusterID, onoffdef.CmdOn), Fields: onoffdef.OnRequest{}},
-				{Path: client.CommandAt(ep1, onoffdef.ClusterID, onoffdef.CmdOn), Fields: onoffdef.OnRequest{}},
-				{Path: client.CommandAt(0xFFF0, onoffdef.ClusterID, onoffdef.CmdToggle)},
+				{Endpoint: ep0, Request: onoffdef.OnRequest{}},
+				{Endpoint: ep1, Request: onoffdef.OnRequest{}},
+				{Endpoint: 0xFFF0, Request: onoffdef.ToggleRequest{}},
 			}
 			var res []client.Result
 			if err := site.Run(ctx, func(ctx context.Context) (err error) {

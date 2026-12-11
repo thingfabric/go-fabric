@@ -418,6 +418,11 @@ func (v ScanNetworksRequest) Clone() ScanNetworksRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ScanNetworksRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdScanNetworks
+}
+
 // ScanNetworksResponse is the ScanNetworksResponse command payload.
 type ScanNetworksResponse struct {
 	NetworkingStatus  NetworkCommissioningStatusEnum     // 0: NetworkCommissioningStatusEnum, M, desc
@@ -554,6 +559,11 @@ func (v AddOrUpdateWiFiNetworkRequest) Clone() AddOrUpdateWiFiNetworkRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (AddOrUpdateWiFiNetworkRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAddOrUpdateWiFiNetwork
+}
+
 // AddOrUpdateThreadNetworkRequest is the AddOrUpdateThreadNetwork command payload.
 type AddOrUpdateThreadNetworkRequest struct {
 	OperationalDataset []byte  // 0: octstr, M, max 254
@@ -599,6 +609,11 @@ func (v AddOrUpdateThreadNetworkRequest) Clone() AddOrUpdateThreadNetworkRequest
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (AddOrUpdateThreadNetworkRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAddOrUpdateThreadNetwork
+}
+
 // RemoveNetworkRequest is the RemoveNetwork command payload.
 type RemoveNetworkRequest struct {
 	NetworkId  []byte  // 0: octstr, M, 1 to 32
@@ -642,6 +657,11 @@ func (v RemoveNetworkRequest) Clone() RemoveNetworkRequest {
 		return &x
 	}(v.Breadcrumb)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (RemoveNetworkRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRemoveNetwork
 }
 
 // NetworkConfigResponse is the NetworkConfigResponse command payload.
@@ -741,6 +761,11 @@ func (v ConnectNetworkRequest) Clone() ConnectNetworkRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ConnectNetworkRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdConnectNetwork
+}
+
 // ConnectNetworkResponse is the ConnectNetworkResponse command payload.
 type ConnectNetworkResponse struct {
 	NetworkingStatus NetworkCommissioningStatusEnum // 0: NetworkCommissioningStatusEnum, M
@@ -832,6 +857,11 @@ func (v ReorderNetworkRequest) Clone() ReorderNetworkRequest {
 		return &x
 	}(v.Breadcrumb)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (ReorderNetworkRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdReorderNetwork
 }
 
 func decodeScanNetworksRequest(n spec.Node) (any, error) {

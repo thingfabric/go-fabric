@@ -197,8 +197,7 @@ func use(ctx context.Context, n *client.Node) error {
 	if info, _ := basicinfo.StateFrom(n.Endpoint(0).Cluster(basicinfo.ClusterID)); info.NodeLabel != "" {
 		fmt.Printf("NodeLabel: %s\n", info.NodeLabel)
 	}
-	toggle := client.CommandAt(1, onoffdef.ClusterID, onoffdef.CmdToggle)
-	if _, err := n.Invoke(ctx, toggle, onoffdef.ToggleRequest{}, client.InvokeOptions{}); err != nil {
+	if _, err := n.Invoke(ctx, 1, onoffdef.ToggleRequest{}, client.InvokeOptions{}); err != nil {
 		return err
 	}
 	sub, err := n.Subscribe(ctx, client.SubscribeRequest{SubscribeRequest: client.SubscribePaths{
@@ -643,8 +642,12 @@ doc comment names the fields a host sets.
   only, and the image follows when the peer reports the new value. A write
   that does not fit one message goes in chunks, each answered by its own
   WriteResponse, the statuses concatenated; a timed write must fit one.
-- **Invoke.** `Node.Invoke` takes the command path and the generated
-  request type (`onoffdef.ToggleRequest{}`).
+- **Invoke.** `Node.Invoke` takes the endpoint and the request: the
+  generated request type (`onoffdef.ToggleRequest{}`), which names its
+  cluster and command, so the path is derived from it and cannot name
+  another command. A command the generated packages do not carry (a
+  vendor cluster, fields from `client.EncodeJSON`) goes as a
+  `client.CustomRequest{Cluster, Command, Fields}`.
   `InvokeOptions{Timed: true}` sends a TimedRequest first.
 - **Subscribe.** `Node.Subscribe` takes a `client.SubscribeRequest`, which
   embeds the paths as `ReadRequest` does (`req.Attributes = …`, or
@@ -923,7 +926,7 @@ command's context abandons that command only; the batch's exchange stops
 once every command in it is abandoned.
 
 `Node.InvokeBatch(ctx, []client.CommandRequest, opts)` sends several
-commands and returns one `Result` per command, in their order. The
+commands (each an `Endpoint` and a `Request`) and returns one `Result` per command, in their order. The
 commands go in batches of the peer's `Node.MaxPathsPerInvoke()` (its
 session parameters; 1 when it reported none), each batch on an exchange of
 its own, in parallel, as matter.js splits an invoke. A command's own status

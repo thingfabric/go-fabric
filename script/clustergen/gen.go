@@ -487,7 +487,7 @@ func (g *generator) attributes() []*element {
 // nothing and is left out; decoding skips its tag.
 func (g *generator) fields(vs []*value, owner string) ([]*fieldInfo, error) {
 	var out []*fieldInfo
-	seen := map[string]bool{"EncodeTLV": true, "DecodeTLV": true, "ResponseCommand": true}
+	seen := map[string]bool{"EncodeTLV": true, "DecodeTLV": true, "ResponseCommand": true, "RequestCommand": true}
 	for _, v := range vs {
 		if v.Metatype == "" || v.ID == nil {
 			continue
@@ -1253,6 +1253,11 @@ func (g *generator) writePayload(w *writer, p *payload, what string) {
 	if p.response != nil {
 		w.p("// ResponseCommand implements spec.ResponsePayload.")
 		w.p("func (%s) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) { return ClusterID, Cmd%s }", p.goName, exportName(p.response.Name))
+		w.p("")
+	}
+	if p.command != nil && p.response == nil {
+		w.p("// RequestCommand implements spec.RequestPayload.")
+		w.p("func (%s) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) { return ClusterID, Cmd%s }", p.goName, exportName(p.command.Name))
 		w.p("")
 	}
 }

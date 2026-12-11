@@ -44,31 +44,26 @@ type RequestOptions struct {
 	OmitFalseFlags bool
 }
 
-// Invoke sends one command to the group. The path names the cluster and
-// the command; a path naming an endpoint is refused, as is a timed invoke
-// ([ErrInvalidGroupOperation]). The InvokeRequest carries SuppressResponse:
-// invoking on a group yields no response by definition. fields is the
-// request payload (a generated request's value), nil for an empty one.
+// Invoke sends the command req names to the group: req is a generated
+// <Command>Request or a [spec.CustomRequest] and names the cluster and the
+// command; the path carries no endpoint, a group path has none. A timed
+// invoke is refused ([ErrInvalidGroupOperation]), as is a nil req. The
+// InvokeRequest carries SuppressResponse: invoking on a group yields no
+// response by definition.
 // Mirrors ClientGroupInteraction.invoke (ClientGroupInteraction.ts:70-81)
 // and the InvokeRequest encoding of im.MarshalInvokeRequestTLV.
-func (s *Sender) Invoke(ctx context.Context, path im.ConcreteCommandPath, fields spec.Encodable, opts RequestOptions) error {
-	if path.HasEndpoint {
-		return fmt.Errorf("%w: invoking a concrete command on a group address is not supported", ErrInvalidGroupOperation)
+func (s *Sender) Invoke(ctx context.Context, req spec.RequestPayload, opts RequestOptions) error {
+	if req == nil {
+		return fmt.Errorf("%w: an invoke needs a request", ErrInvalidGroupOperation)
 	}
 	if opts.Timed {
 		return fmt.Errorf("%w: timed requests are not supported for group address invokes", ErrInvalidGroupOperation)
 	}
-	path.HasCluster, path.HasCommand = true, true
+	cluster, command := req.RequestCommand()
+	path := im.ConcreteCommandPath{Cluster: cluster, Command: command, HasCluster: true, HasCommand: true}
 	enc := tlv.NewEncoder()
 	im.MarshalInvokeRequestTLVWith(enc, im.InvokeRequest{SuppressResponse: true, Invokes: []im.CommandInvocation{{Path: path}}},
-		func(e *tlv.Encoder, tag tlv.Tag, _ any) {
-			if fields == nil {
-				e.StartStruct(tag)
-				_ = e.EndContainer()
-				return
-			}
-			fields.EncodeTLV(e, tag)
-		}, groupRequestEncoding(opts))
+		func(e *tlv.Encoder, tag tlv.Tag, _ any) { req.EncodeTLV(e, tag) }, groupRequestEncoding(opts))
 	payload, err := enc.Bytes()
 	if err != nil {
 		return fmt.Errorf("groups: encode InvokeRequest: %w", err)

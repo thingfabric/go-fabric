@@ -15,11 +15,11 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 func TestClientInvokeParity(t *testing.T) {
@@ -33,7 +33,7 @@ func TestClientInvokeParity(t *testing.T) {
 			want bool
 		}{{onoffdef.CmdOff, false}, {onoffdef.CmdOn, true}, {onoffdef.CmdToggle, false}} {
 			cp.run(t, func(ctx context.Context) error {
-				_, err := cp.node.Invoke(ctx, im.ConcreteCommandPath{Endpoint: cp.lightEP, Cluster: onoffdef.ClusterID, Command: c.cmd}, nil, interaction.InvokeOptions{})
+				_, err := cp.node.Invoke(ctx, cp.lightEP, spec.CustomRequest{Cluster: onoffdef.ClusterID, Command: c.cmd}, interaction.InvokeOptions{})
 				return err
 			})
 			if v := deviceValue(t, cp, path); v.El.Bool != c.want {
@@ -62,7 +62,7 @@ func TestClientInvokeParity(t *testing.T) {
 				errs := make([]error, len(row.cmds))
 				for i, cmd := range row.cmds {
 					wg.Go(func() {
-						_, errs[i] = cp.node.Invoke(ctx, im.ConcreteCommandPath{Endpoint: cp.lightEP, Cluster: onoffdef.ClusterID, Command: cmd}, nil, interaction.InvokeOptions{})
+						_, errs[i] = cp.node.Invoke(ctx, cp.lightEP, spec.CustomRequest{Cluster: onoffdef.ClusterID, Command: cmd}, interaction.InvokeOptions{})
 					})
 				}
 				wg.Wait()

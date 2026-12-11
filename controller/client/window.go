@@ -132,11 +132,10 @@ func (n *Node) OpenCommissioningWindow(ctx context.Context, timeout time.Duratio
 	if err != nil {
 		return CommissioningWindow{}, err
 	}
-	if _, err := n.Invoke(ctx, CommandAt(0, admincommdef.ClusterID, admincommdef.CmdOpenCommissioningWindow),
-		admincommdef.OpenCommissioningWindowRequest{
-			CommissioningTimeout: t, PakePasscodeVerifier: verifier,
-			Discriminator: discriminator, Iterations: windowIterations, Salt: salt,
-		}, InvokeOptions{Timed: true}); err != nil {
+	if _, err := n.Invoke(ctx, 0, admincommdef.OpenCommissioningWindowRequest{
+		CommissioningTimeout: t, PakePasscodeVerifier: verifier,
+		Discriminator: discriminator, Iterations: windowIterations, Salt: salt,
+	}, InvokeOptions{Timed: true}); err != nil {
 		return CommissioningWindow{}, fmt.Errorf("client: OpenCommissioningWindow: %w", err)
 	}
 	manual, err := setup.ManualCode(discriminator, passcode)
@@ -167,8 +166,7 @@ func (n *Node) openBasicWindow(ctx context.Context, timeout uint16) (Commissioni
 	if _, err := n.RevokeCommissioningWindow(ctx); err != nil {
 		return CommissioningWindow{}, err
 	}
-	if _, err := n.Invoke(ctx, CommandAt(0, admincommdef.ClusterID, admincommdef.CmdOpenBasicCommissioningWindow),
-		admincommdef.OpenBasicCommissioningWindowRequest{CommissioningTimeout: timeout}, InvokeOptions{Timed: true}); err != nil {
+	if _, err := n.Invoke(ctx, 0, admincommdef.OpenBasicCommissioningWindowRequest{CommissioningTimeout: timeout}, InvokeOptions{Timed: true}); err != nil {
 		return CommissioningWindow{}, fmt.Errorf("client: OpenBasicCommissioningWindow: %w", err)
 	}
 	return CommissioningWindow{Timeout: time.Duration(timeout) * time.Second}, nil
@@ -180,7 +178,7 @@ func (n *Node) openBasicWindow(ctx context.Context, timeout uint16) (Commissioni
 // CommissioningClient.#revokeStaleCommissioningWindow
 // (CommissioningClient.ts:570-582 at db021da0).
 func (n *Node) RevokeCommissioningWindow(ctx context.Context) (open bool, err error) {
-	_, err = n.Invoke(ctx, CommandAt(0, admincommdef.ClusterID, admincommdef.CmdRevokeCommissioning), nil, InvokeOptions{Timed: true})
+	_, err = n.Invoke(ctx, 0, admincommdef.RevokeCommissioningRequest{}, InvokeOptions{Timed: true})
 	var se *StatusError
 	if errors.As(err, &se) && se.Status == im.StatusFailure && se.ClusterStatus != nil &&
 		admincommdef.StatusCodeEnum(*se.ClusterStatus) == admincommdef.StatusCodeWindowNotOpen {

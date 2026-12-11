@@ -215,6 +215,11 @@ func (v BoostRequest) Clone() BoostRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (BoostRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdBoost
+}
+
 // CancelBoostRequest is the CancelBoost command payload.
 type CancelBoostRequest struct{}
 
@@ -226,6 +231,11 @@ func (v CancelBoostRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 // DecodeTLV decodes the structure n into v.
 func (v *CancelBoostRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "CancelBoost") }
+
+// RequestCommand implements spec.RequestPayload.
+func (CancelBoostRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdCancelBoost
+}
 
 // BoostStartedEvent is the BoostStarted event payload.
 type BoostStartedEvent struct {

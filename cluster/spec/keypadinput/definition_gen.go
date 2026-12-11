@@ -266,6 +266,11 @@ func (v *SendKeyRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SendKeyRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSendKey
+}
+
 // SendKeyResponse is the SendKeyResponse command payload.
 type SendKeyResponse struct {
 	Status StatusEnum // 0: StatusEnum, M

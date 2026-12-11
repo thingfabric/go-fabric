@@ -8,7 +8,7 @@ import (
 	"errors"
 	"testing"
 
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/cluster/spec"
 )
 
 // TestInvokeBatchResultCarriesItsOutcome: every command of a failed batch
@@ -17,8 +17,8 @@ import (
 // (review #144).
 func TestInvokeBatchResultCarriesItsOutcome(t *testing.T) {
 	t.Parallel()
-	path := im.ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: 2}
-	cmds := []CommandRequest{{Path: path}, {Path: path}, {Path: path}}
+	toggle := spec.CustomRequest{Cluster: 6, Command: 2}
+	cmds := []CommandRequest{{Endpoint: 1, Request: toggle}, {Endpoint: 1, Request: toggle}, {Endpoint: 1, Request: toggle}}
 	res, err := Bind(&recordingProvider{}, Config{}).InvokeBatch(context.Background(), cmds, 2, InvokeOptions{})
 	if !errors.Is(err, errRecorded) {
 		t.Fatalf("err %v", err)
@@ -34,5 +34,23 @@ func TestInvokeBatchResultCarriesItsOutcome(t *testing.T) {
 	res, err = Bind(&recordingProvider{}, Config{}).InvokeBatch(context.Background(), cmds, 2, InvokeOptions{SuppressResponse: true})
 	if !errors.Is(err, errRecorded) || res != nil {
 		t.Fatalf("suppressed: %+v, %v; want no results", res, err)
+	}
+}
+
+// TestInvokeWithoutRequest: an invoke names its command through its
+// request, so a nil request — single or in a batch — is ErrNoCommands and
+// nothing is sent (review #48).
+func TestInvokeWithoutRequest(t *testing.T) {
+	t.Parallel()
+	c := Bind(&recordingProvider{}, Config{})
+	if _, err := c.Invoke(context.Background(), 1, nil, InvokeOptions{}); !errors.Is(err, ErrNoCommands) {
+		t.Errorf("Invoke(nil): %v, want ErrNoCommands", err)
+	}
+	cmds := []CommandRequest{{Endpoint: 1, Request: spec.CustomRequest{Cluster: 6, Command: 2}}, {Endpoint: 1}}
+	if _, err := c.InvokeBatch(context.Background(), cmds, 2, InvokeOptions{}); !errors.Is(err, ErrNoCommands) {
+		t.Errorf("InvokeBatch with a nil request: %v, want ErrNoCommands", err)
+	}
+	if got := (CommandRequest{Endpoint: 3, Request: spec.CustomRequest{Cluster: 6, Command: 2}}).Path(); got.Endpoint != 3 || got.Cluster != 6 || got.Command != 2 {
+		t.Errorf("Path %+v", got)
 	}
 }

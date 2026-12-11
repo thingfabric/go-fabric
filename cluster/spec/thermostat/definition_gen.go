@@ -1143,6 +1143,11 @@ func (v *SetpointRaiseLowerRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SetpointRaiseLowerRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetpointRaiseLower
+}
+
 // AddThermostatSuggestionResponse is the AddThermostatSuggestionResponse command payload.
 type AddThermostatSuggestionResponse struct {
 	UniqueId uint8 // 0: uint8, M
@@ -1202,6 +1207,11 @@ func (v SetActiveScheduleRequestRequest) Clone() SetActiveScheduleRequestRequest
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SetActiveScheduleRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetActiveScheduleRequest
+}
+
 // SetActivePresetRequestRequest is the SetActivePresetRequest command payload.
 type SetActivePresetRequestRequest struct {
 	PresetHandle spec.Nullable[[]byte] // 0: octstr, M, max 16, X
@@ -1235,6 +1245,11 @@ func (v SetActivePresetRequestRequest) Clone() SetActivePresetRequestRequest {
 		return out
 	}(v.PresetHandle.Value), Null: v.PresetHandle.Null}
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (SetActivePresetRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetActivePresetRequest
 }
 
 // AddThermostatSuggestionRequest is the AddThermostatSuggestion command payload.
@@ -1278,6 +1293,11 @@ func (v AddThermostatSuggestionRequest) Clone() AddThermostatSuggestionRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (AddThermostatSuggestionRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAddThermostatSuggestion
+}
+
 // RemoveThermostatSuggestionRequest is the RemoveThermostatSuggestion command payload.
 type RemoveThermostatSuggestionRequest struct {
 	UniqueId uint8 // 0: uint8, M
@@ -1295,6 +1315,11 @@ func (v *RemoveThermostatSuggestionRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveThermostatSuggestion",
 		spec.Bind(0, "UniqueId", true, &v.UniqueId, spec.DecodeUint[uint8](8)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (RemoveThermostatSuggestionRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRemoveThermostatSuggestion
 }
 
 // AtomicResponse is the AtomicResponse command payload.
@@ -1396,6 +1421,11 @@ func (v AtomicRequestRequest) Clone() AtomicRequestRequest {
 		return &x
 	}(v.Timeout)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (AtomicRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAtomicRequest
 }
 
 // SystemModeChangeEvent is the SystemModeChange event payload.

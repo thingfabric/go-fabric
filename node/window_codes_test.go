@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
@@ -91,7 +92,7 @@ func TestWindowCodesAdministratorWindows(t *testing.T) {
 		t.Fatalf("no window open: %+v, want none", c)
 	}
 
-	if _, err := fabrictest.InvokeTimed(parityCtx(t), p, openBasicCommissioningWindowPath, openBasicWindowRequest{timeout: 180}); err != nil {
+	if _, err := fabrictest.InvokeTimed(parityCtx(t), p, openBasicCommissioningWindowPath.Endpoint, spec.CustomRequest{Cluster: openBasicCommissioningWindowPath.Cluster, Command: openBasicCommissioningWindowPath.Command, Fields: openBasicWindowRequest{timeout: 180}}); err != nil {
 		t.Fatalf("OpenBasicCommissioningWindow: %v", err)
 	}
 	c, ok, setup := codes()

@@ -193,7 +193,7 @@ func cmdInvoke(e *env, args []string) error {
 	if err != nil {
 		return err
 	}
-	cp, cmd, err := p.commandPath(false)
+	ep, req, cmd, err := p.commandPath(false)
 	if err != nil {
 		return err
 	}
@@ -208,7 +208,8 @@ func cmdInvoke(e *env, args []string) error {
 		}
 		ctx, cancel := e.timeoutCtx()
 		defer cancel()
-		res, err := n.Invoke(ctx, cp, fields, interaction.InvokeOptions{Timed: timed.set, TimedTimeout: timed.d})
+		req.Fields = fields
+		res, err := n.Invoke(ctx, ep, req, interaction.InvokeOptions{Timed: timed.set, TimedTimeout: timed.d})
 		if err != nil {
 			return fmt.Errorf("invoke: %w", err)
 		}

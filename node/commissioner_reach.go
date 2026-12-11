@@ -157,8 +157,7 @@ func (r commissionerReach) SignVIDVerification(ctx context.Context, p jfadef.Pee
 		return opcreds.SignVidVerificationResponse{}, nil, errors.New("node: the commissioner's session closed")
 	}
 	ia := interaction.Bind(interaction.SessionProvider(pr.Exchanges(), sess), interaction.Config{Logger: r.n.logger, Clock: r.n.cfg.Clock})
-	path := im.ConcreteCommandPath{Endpoint: 0, Cluster: opcreds.ClusterID, Command: opcreds.CmdSignVidVerificationRequest}
-	res, err := ia.Invoke(ctx, path, opcreds.SignVidVerificationRequestRequest{FabricIndex: fabricIndex, ClientChallenge: clientChallenge}, interaction.InvokeOptions{})
+	res, err := ia.Invoke(ctx, 0, opcreds.SignVidVerificationRequestRequest{FabricIndex: fabricIndex, ClientChallenge: clientChallenge}, interaction.InvokeOptions{})
 	if err != nil {
 		return opcreds.SignVidVerificationResponse{}, nil, err
 	}

@@ -106,6 +106,11 @@ func (v *KeepActiveRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (KeepActiveRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdKeepActive
+}
+
 // StartUpEvent is the StartUp event payload.
 type StartUpEvent struct {
 	SoftwareVersion uint32 // 0: uint32, M

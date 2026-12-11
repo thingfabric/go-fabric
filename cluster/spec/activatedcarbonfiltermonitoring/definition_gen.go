@@ -153,6 +153,11 @@ func (v *ResetConditionRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "ResetCondition")
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ResetConditionRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdResetCondition
+}
+
 func decodeResetConditionRequest(n spec.Node) (any, error) {
 	return spec.DecodeStruct[ResetConditionRequest](n)
 }

@@ -250,6 +250,11 @@ func (v PauseRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *PauseRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "Pause") }
 
+// RequestCommand implements spec.RequestPayload.
+func (PauseRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdPause
+}
+
 // StopRequest is the Stop command payload.
 type StopRequest struct{}
 
@@ -261,6 +266,11 @@ func (v StopRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 // DecodeTLV decodes the structure n into v.
 func (v *StopRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "Stop") }
+
+// RequestCommand implements spec.RequestPayload.
+func (StopRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdStop
+}
 
 // StartRequest is the Start command payload.
 type StartRequest struct{}
@@ -274,6 +284,11 @@ func (v StartRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *StartRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "Start") }
 
+// RequestCommand implements spec.RequestPayload.
+func (StartRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdStart
+}
+
 // ResumeRequest is the Resume command payload.
 type ResumeRequest struct{}
 
@@ -285,6 +300,11 @@ func (v ResumeRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 // DecodeTLV decodes the structure n into v.
 func (v *ResumeRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "Resume") }
+
+// RequestCommand implements spec.RequestPayload.
+func (ResumeRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdResume
+}
 
 // OperationalCommandResponse is the OperationalCommandResponse command payload.
 type OperationalCommandResponse struct {
@@ -330,6 +350,11 @@ func (v GoHomeRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 // DecodeTLV decodes the structure n into v.
 func (v *GoHomeRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "GoHome") }
+
+// RequestCommand implements spec.RequestPayload.
+func (GoHomeRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdGoHome
+}
 
 // OperationalErrorEvent is the OperationalError event payload.
 type OperationalErrorEvent struct {

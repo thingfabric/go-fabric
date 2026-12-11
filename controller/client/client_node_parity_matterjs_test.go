@@ -448,7 +448,7 @@ func TestClientNodeParity(t *testing.T) {
 		t.Parallel()
 		cp := newClientPair(t, clientPairOptions{})
 		cp.run(t, func(ctx context.Context) error {
-			_, err := cp.node.Invoke(ctx, im.ConcreteCommandPath{Endpoint: cp.lightEP, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdToggle}, nil, interaction.InvokeOptions{})
+			_, err := cp.node.Invoke(ctx, cp.lightEP, onoffdef.ToggleRequest{}, interaction.InvokeOptions{})
 			return err
 		})
 		cp.eventually(t, "OnOff true in the image", func() bool {
@@ -456,8 +456,7 @@ func TestClientNodeParity(t *testing.T) {
 			return ok && v.El.Bool
 		})
 		cp.run(t, func(ctx context.Context) error {
-			_, err := cp.node.Invoke(ctx, im.ConcreteCommandPath{Endpoint: cp.lightEP, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdOffWithEffect},
-				onoffdef.OffWithEffectRequest{}, interaction.InvokeOptions{})
+			_, err := cp.node.Invoke(ctx, cp.lightEP, onoffdef.OffWithEffectRequest{}, interaction.InvokeOptions{})
 			return err
 		})
 	})
@@ -665,10 +664,10 @@ func TestClientNodeParity(t *testing.T) {
 		}
 		ep, _ := p.Device.EndpointOf("light:1")
 		err = site.Run(parityCtx(t), func(ctx context.Context) error {
-			if _, err := n.Invoke(ctx, im.ConcreteCommandPath{Endpoint: ep, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdToggle}, nil, interaction.InvokeOptions{}); err != nil {
+			if _, err := n.Invoke(ctx, ep, onoffdef.ToggleRequest{}, interaction.InvokeOptions{}); err != nil {
 				return err
 			}
-			_, err := n.Invoke(ctx, im.ConcreteCommandPath{Endpoint: ep, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdOffWithEffect}, onoffdef.OffWithEffectRequest{}, interaction.InvokeOptions{})
+			_, err := n.Invoke(ctx, ep, onoffdef.OffWithEffectRequest{}, interaction.InvokeOptions{})
 			return err
 		})
 		if err != nil {

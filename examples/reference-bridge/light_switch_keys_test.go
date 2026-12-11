@@ -67,7 +67,7 @@ func TestLightSwitchSendRefusals(t *testing.T) {
 	if _, err := sw.resolveTargets(ctx, 1); err == nil || !strings.Contains(err.Error(), "binding manager") {
 		t.Errorf("resolve without a binding manager: %v", err)
 	}
-	if err := sendTo(ctx, binding.Resolution{}, onoff.CmdOn); err == nil {
+	if err := sendTo(ctx, binding.Resolution{}, onoff.OnRequest{}); err == nil {
 		t.Error("a resolution of no kind was sent to")
 	}
 	attachLightSwitch(nil, nil)

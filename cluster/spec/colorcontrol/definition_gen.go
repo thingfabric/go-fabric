@@ -350,6 +350,11 @@ func (v *MoveToHueRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (MoveToHueRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdMoveToHue
+}
+
 // MoveHueRequest is the MoveHue command payload.
 type MoveHueRequest struct {
 	MoveMode        MoveModeEnum  // 0: MoveModeEnum, M
@@ -376,6 +381,11 @@ func (v *MoveHueRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(2, "OptionsMask", true, &v.OptionsMask, spec.DecodeUint[OptionsBitmap](8)),
 		spec.Bind(3, "OptionsOverride", true, &v.OptionsOverride, spec.DecodeUint[OptionsBitmap](8)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (MoveHueRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdMoveHue
 }
 
 // StepHueRequest is the StepHue command payload.
@@ -409,6 +419,11 @@ func (v *StepHueRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (StepHueRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdStepHue
+}
+
 // MoveToSaturationRequest is the MoveToSaturation command payload.
 type MoveToSaturationRequest struct {
 	Saturation      uint8         // 0: uint8, M, max 254
@@ -437,6 +452,11 @@ func (v *MoveToSaturationRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (MoveToSaturationRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdMoveToSaturation
+}
+
 // MoveSaturationRequest is the MoveSaturation command payload.
 type MoveSaturationRequest struct {
 	MoveMode        MoveModeEnum  // 0: MoveModeEnum, M
@@ -463,6 +483,11 @@ func (v *MoveSaturationRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(2, "OptionsMask", true, &v.OptionsMask, spec.DecodeUint[OptionsBitmap](8)),
 		spec.Bind(3, "OptionsOverride", true, &v.OptionsOverride, spec.DecodeUint[OptionsBitmap](8)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (MoveSaturationRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdMoveSaturation
 }
 
 // StepSaturationRequest is the StepSaturation command payload.
@@ -496,6 +521,11 @@ func (v *StepSaturationRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (StepSaturationRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdStepSaturation
+}
+
 // MoveToHueAndSaturationRequest is the MoveToHueAndSaturation command payload.
 type MoveToHueAndSaturationRequest struct {
 	Hue             uint8         // 0: uint8, M, max 254
@@ -525,6 +555,11 @@ func (v *MoveToHueAndSaturationRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(3, "OptionsMask", true, &v.OptionsMask, spec.DecodeUint[OptionsBitmap](8)),
 		spec.Bind(4, "OptionsOverride", true, &v.OptionsOverride, spec.DecodeUint[OptionsBitmap](8)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (MoveToHueAndSaturationRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdMoveToHueAndSaturation
 }
 
 // MoveToColorRequest is the MoveToColor command payload.
@@ -558,6 +593,11 @@ func (v *MoveToColorRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (MoveToColorRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdMoveToColor
+}
+
 // MoveColorRequest is the MoveColor command payload.
 type MoveColorRequest struct {
 	RateX           int16         // 0: int16, M
@@ -584,6 +624,11 @@ func (v *MoveColorRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(2, "OptionsMask", true, &v.OptionsMask, spec.DecodeUint[OptionsBitmap](8)),
 		spec.Bind(3, "OptionsOverride", true, &v.OptionsOverride, spec.DecodeUint[OptionsBitmap](8)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (MoveColorRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdMoveColor
 }
 
 // StepColorRequest is the StepColor command payload.
@@ -617,6 +662,11 @@ func (v *StepColorRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (StepColorRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdStepColor
+}
+
 // MoveToColorTemperatureRequest is the MoveToColorTemperature command payload.
 type MoveToColorTemperatureRequest struct {
 	ColorTemperatureMireds uint16        // 0: uint16, M, max 65279
@@ -643,6 +693,11 @@ func (v *MoveToColorTemperatureRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(2, "OptionsMask", true, &v.OptionsMask, spec.DecodeUint[OptionsBitmap](8)),
 		spec.Bind(3, "OptionsOverride", true, &v.OptionsOverride, spec.DecodeUint[OptionsBitmap](8)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (MoveToColorTemperatureRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdMoveToColorTemperature
 }
 
 // EnhancedMoveToHueRequest is the EnhancedMoveToHue command payload.
@@ -676,6 +731,11 @@ func (v *EnhancedMoveToHueRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (EnhancedMoveToHueRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdEnhancedMoveToHue
+}
+
 // EnhancedMoveHueRequest is the EnhancedMoveHue command payload.
 type EnhancedMoveHueRequest struct {
 	MoveMode        MoveModeEnum  // 0: MoveModeEnum, M, desc
@@ -702,6 +762,11 @@ func (v *EnhancedMoveHueRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(2, "OptionsMask", true, &v.OptionsMask, spec.DecodeUint[OptionsBitmap](8)),
 		spec.Bind(3, "OptionsOverride", true, &v.OptionsOverride, spec.DecodeUint[OptionsBitmap](8)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (EnhancedMoveHueRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdEnhancedMoveHue
 }
 
 // EnhancedStepHueRequest is the EnhancedStepHue command payload.
@@ -735,6 +800,11 @@ func (v *EnhancedStepHueRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (EnhancedStepHueRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdEnhancedStepHue
+}
+
 // EnhancedMoveToHueAndSaturationRequest is the EnhancedMoveToHueAndSaturation command payload.
 type EnhancedMoveToHueAndSaturationRequest struct {
 	EnhancedHue     uint16        // 0: uint16, M
@@ -764,6 +834,11 @@ func (v *EnhancedMoveToHueAndSaturationRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(3, "OptionsMask", true, &v.OptionsMask, spec.DecodeUint[OptionsBitmap](8)),
 		spec.Bind(4, "OptionsOverride", true, &v.OptionsOverride, spec.DecodeUint[OptionsBitmap](8)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (EnhancedMoveToHueAndSaturationRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdEnhancedMoveToHueAndSaturation
 }
 
 // ColorLoopSetRequest is the ColorLoopSet command payload.
@@ -803,6 +878,11 @@ func (v *ColorLoopSetRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ColorLoopSetRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdColorLoopSet
+}
+
 // StopMoveStepRequest is the StopMoveStep command payload.
 type StopMoveStepRequest struct {
 	OptionsMask     OptionsBitmap // 0: OptionsBitmap, M, desc
@@ -823,6 +903,11 @@ func (v *StopMoveStepRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(0, "OptionsMask", true, &v.OptionsMask, spec.DecodeUint[OptionsBitmap](8)),
 		spec.Bind(1, "OptionsOverride", true, &v.OptionsOverride, spec.DecodeUint[OptionsBitmap](8)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (StopMoveStepRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdStopMoveStep
 }
 
 // MoveColorTemperatureRequest is the MoveColorTemperature command payload.
@@ -857,6 +942,11 @@ func (v *MoveColorTemperatureRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(4, "OptionsMask", true, &v.OptionsMask, spec.DecodeUint[OptionsBitmap](8)),
 		spec.Bind(5, "OptionsOverride", true, &v.OptionsOverride, spec.DecodeUint[OptionsBitmap](8)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (MoveColorTemperatureRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdMoveColorTemperature
 }
 
 // StepColorTemperatureRequest is the StepColorTemperature command payload.
@@ -894,6 +984,11 @@ func (v *StepColorTemperatureRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(5, "OptionsMask", true, &v.OptionsMask, spec.DecodeUint[OptionsBitmap](8)),
 		spec.Bind(6, "OptionsOverride", true, &v.OptionsOverride, spec.DecodeUint[OptionsBitmap](8)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (StepColorTemperatureRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdStepColorTemperature
 }
 
 func decodeMoveToHueRequest(n spec.Node) (any, error) { return spec.DecodeStruct[MoveToHueRequest](n) }

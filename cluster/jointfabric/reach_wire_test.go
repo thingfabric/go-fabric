@@ -113,8 +113,7 @@ func TestAnnounceThroughTheNodesCommissionerReach(t *testing.T) {
 				return err
 			}
 			res, err := interaction.ForPeer(p, interaction.Config{}).Invoke(ctx,
-				im.ConcreteCommandPath{Endpoint: targetEP, Cluster: jfadef.ClusterID, Command: jfadef.CmdAnnounceJointFabricAdministrator},
-				jfadef.AnnounceJointFabricAdministratorRequest{EndpointId: announcerEP}, interaction.InvokeOptions{})
+				targetEP, jfadef.AnnounceJointFabricAdministratorRequest{EndpointId: announcerEP}, interaction.InvokeOptions{})
 			status = res.Status
 			if err != nil && status == im.StatusSuccess {
 				return err

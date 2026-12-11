@@ -34,8 +34,7 @@ func TestPlugToggles(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	toggle := client.CommandAt(ep, onoffdef.ClusterID, onoffdef.CmdToggle)
-	if _, err := fabrictest.Invoke(ctx, pair, toggle, nil); err != nil {
+	if _, err := fabrictest.Invoke(ctx, pair, ep, onoffdef.ToggleRequest{}); err != nil {
 		t.Fatal(err)
 	}
 	values, err := fabrictest.ReadCluster(ctx, pair, ep, onoffdef.ClusterID)
@@ -121,7 +120,8 @@ The helpers' types are the controller role's own, in `controller/client`
 `Result`, `StatusError`, …) — `fabrictest` keeps no aliases of them since
 wave v0.36.0 — so a test names no package below the facade;
 paths are built with `client.AttributeAt`, `client.ClusterAt` and
-`client.CommandAt`, a scalar to write with `spec.Uint8(20)`,
+`client.CommandAt`, a command is invoked with its endpoint and its
+generated request (`onoffdef.ToggleRequest{}`), a scalar to write with `spec.Uint8(20)`,
 `spec.Int16(2250)` or `spec.NullOf[uint16]()`. The typed read of a cluster
 is `ReadCluster` with the generated `StateFrom`, which fills the same
 `State` the device's typed server reads.

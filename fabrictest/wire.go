@@ -182,27 +182,27 @@ func write(ctx context.Context, p *Pair, path client.AttributePath, value spec.E
 // response to its responder. fields is the request payload, nil for an
 // empty one; a command status other than Success is an
 // *StatusError.
-func Invoke(ctx context.Context, p *Pair, path client.CommandPath, fields spec.Encodable) (client.Result, error) {
-	return invoke(ctx, p, path, fields, client.InvokeOptions{})
+func Invoke(ctx context.Context, p *Pair, ep datatype.EndpointNumber, req spec.RequestPayload) (client.Result, error) {
+	return invoke(ctx, p, ep, req, client.InvokeOptions{})
 }
 
 // InvokeUntimed is [Invoke] sent untimed even for a command whose model is
 // timed-required — interaction.invoke with options.timed false
 // (Invoke.ts:136-139), the request a device answers
 // NEEDS_TIMED_INTERACTION.
-func InvokeUntimed(ctx context.Context, p *Pair, path client.CommandPath, fields spec.Encodable) (client.Result, error) {
-	return invoke(ctx, p, path, fields, client.InvokeOptions{TimedOff: true})
+func InvokeUntimed(ctx context.Context, p *Pair, ep datatype.EndpointNumber, req spec.RequestPayload) (client.Result, error) {
+	return invoke(ctx, p, ep, req, client.InvokeOptions{TimedOff: true})
 }
 
 // InvokeTimed is [Invoke] as a timed invoke — interaction.invoke with
 // options.timed (:427).
-func InvokeTimed(ctx context.Context, p *Pair, path client.CommandPath, fields spec.Encodable) (client.Result, error) {
-	return invoke(ctx, p, path, fields, client.InvokeOptions{Timed: true})
+func InvokeTimed(ctx context.Context, p *Pair, ep datatype.EndpointNumber, req spec.RequestPayload) (client.Result, error) {
+	return invoke(ctx, p, ep, req, client.InvokeOptions{Timed: true})
 }
 
-func invoke(ctx context.Context, p *Pair, path client.CommandPath, fields spec.Encodable, opts client.InvokeOptions) (client.Result, error) {
+func invoke(ctx context.Context, p *Pair, ep datatype.EndpointNumber, req spec.RequestPayload, opts client.InvokeOptions) (client.Result, error) {
 	return runFor(ctx, p, func(ctx context.Context) (client.Result, error) {
-		return p.interaction.Invoke(ctx, path, fields, opts)
+		return p.interaction.Invoke(ctx, ep, req, opts)
 	})
 }
 

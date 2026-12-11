@@ -283,6 +283,11 @@ func (v JoinGroupRequest) Clone() JoinGroupRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (JoinGroupRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdJoinGroup
+}
+
 // LeaveGroupRequest is the LeaveGroup command payload.
 type LeaveGroupRequest struct {
 	GroupId   datatype.GroupID           // 0: group-id, M
@@ -325,6 +330,11 @@ func (v LeaveGroupRequest) Clone() LeaveGroupRequest {
 		return &x
 	}(v.Endpoints)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (LeaveGroupRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdLeaveGroup
 }
 
 // LeaveGroupResponse is the LeaveGroupResponse command payload.
@@ -417,6 +427,11 @@ func (v UpdateGroupKeyRequest) Clone() UpdateGroupKeyRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (UpdateGroupKeyRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdUpdateGroupKey
+}
+
 // ConfigureAuxiliaryAclRequest is the ConfigureAuxiliaryAcl command payload.
 type ConfigureAuxiliaryAclRequest struct {
 	GroupId         datatype.GroupID // 0: group-id, M
@@ -437,6 +452,11 @@ func (v *ConfigureAuxiliaryAclRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 		spec.Bind(1, "UseAuxiliaryAcl", true, &v.UseAuxiliaryAcl, spec.DecodeBool),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (ConfigureAuxiliaryAclRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdConfigureAuxiliaryAcl
 }
 
 // GroupcastTestingRequest is the GroupcastTesting command payload.
@@ -474,6 +494,11 @@ func (v GroupcastTestingRequest) Clone() GroupcastTestingRequest {
 		return &x
 	}(v.DurationSeconds)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (GroupcastTestingRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdGroupcastTesting
 }
 
 // GroupcastTestingEvent is the GroupcastTesting event payload.

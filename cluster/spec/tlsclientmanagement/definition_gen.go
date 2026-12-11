@@ -174,6 +174,11 @@ func (v ProvisionEndpointRequest) Clone() ProvisionEndpointRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ProvisionEndpointRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdProvisionEndpoint
+}
+
 // ProvisionEndpointResponse is the ProvisionEndpointResponse command payload.
 type ProvisionEndpointResponse struct {
 	EndpointId uint16 // 0: TLSEndpointID, M, 0 to 65534
@@ -215,6 +220,11 @@ func (v *FindEndpointRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "FindEndpoint",
 		spec.Bind(0, "EndpointId", true, &v.EndpointId, spec.DecodeUintIn[uint16](16, 0, 65534)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (FindEndpointRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdFindEndpoint
 }
 
 // FindEndpointResponse is the FindEndpointResponse command payload.
@@ -267,6 +277,11 @@ func (v *RemoveEndpointRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveEndpoint",
 		spec.Bind(0, "EndpointId", true, &v.EndpointId, spec.DecodeUintIn[uint16](16, 0, 65534)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (RemoveEndpointRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRemoveEndpoint
 }
 
 func decodeProvisionEndpointRequest(n spec.Node) (any, error) {

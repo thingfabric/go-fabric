@@ -160,8 +160,7 @@ func (s *peerPathSession) Invoke(ctx context.Context, endpoint datatype.Endpoint
 		return nil, err
 	}
 	ia := interaction.ForPeer(pr, interaction.Config{Logger: s.n.logger, Clock: s.n.cfg.Clock})
-	path := im.ConcreteCommandPath{Endpoint: endpoint, Cluster: clusterID, Command: commandID}
-	res, err := ia.Invoke(ctx, path, fields, interaction.InvokeOptions{})
+	res, err := ia.Invoke(ctx, endpoint, spec.CustomRequest{Cluster: clusterID, Command: commandID, Fields: fields}, interaction.InvokeOptions{})
 	if se, ok := errors.AsType[*interaction.StatusError](err); ok {
 		return nil, peerStatusError{se}
 	}

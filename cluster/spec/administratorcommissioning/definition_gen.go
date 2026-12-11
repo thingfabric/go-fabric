@@ -148,6 +148,11 @@ func (v OpenCommissioningWindowRequest) Clone() OpenCommissioningWindowRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (OpenCommissioningWindowRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdOpenCommissioningWindow
+}
+
 // OpenBasicCommissioningWindowRequest is the OpenBasicCommissioningWindow command payload.
 type OpenBasicCommissioningWindowRequest struct {
 	CommissioningTimeout uint16 // 0: uint16, M, desc
@@ -167,6 +172,11 @@ func (v *OpenBasicCommissioningWindowRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (OpenBasicCommissioningWindowRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdOpenBasicCommissioningWindow
+}
+
 // RevokeCommissioningRequest is the RevokeCommissioning command payload.
 type RevokeCommissioningRequest struct{}
 
@@ -179,6 +189,11 @@ func (v RevokeCommissioningRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *RevokeCommissioningRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RevokeCommissioning")
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (RevokeCommissioningRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRevokeCommissioning
 }
 
 func decodeOpenCommissioningWindowRequest(n spec.Node) (any, error) {

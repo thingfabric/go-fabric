@@ -112,7 +112,7 @@ func imStatus(t *testing.T, err error) im.StatusCode {
 // invokeOC invokes an OperationalCredentials command on the root.
 func invokeOC(t *testing.T, p *fabrictest.Pair, cmd datatype.CommandID, fields spec.Encodable) (interaction.Result, error) {
 	t.Helper()
-	return fabrictest.Invoke(parityCtx(t), p, im.ConcreteCommandPath{Endpoint: 0, Cluster: ocCluster, Command: cmd}, fields)
+	return fabrictest.Invoke(parityCtx(t), p, 0, spec.CustomRequest{Cluster: ocCluster, Command: cmd, Fields: fields})
 }
 
 // nocStatus is a NOCResponse's StatusCode.
@@ -132,8 +132,7 @@ func nocStatus(t *testing.T, res interaction.Result, err error) uint64 {
 // FAILSAFE_LENGTH_S, breadcrumb: 1 }).
 func armFailSafe(t *testing.T, p *fabrictest.Pair) {
 	t.Helper()
-	res, err := fabrictest.Invoke(parityCtx(t), p, im.ConcreteCommandPath{Endpoint: 0, Cluster: gcCluster, Command: gcArmFailSafe},
-		gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: failsafeLengthS, Breadcrumb: 1})
+	res, err := fabrictest.Invoke(parityCtx(t), p, 0, spec.CustomRequest{Cluster: gcCluster, Command: gcArmFailSafe, Fields: gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: failsafeLengthS, Breadcrumb: 1}})
 	if err != nil {
 		t.Fatalf("ArmFailSafe: %v", err)
 	}

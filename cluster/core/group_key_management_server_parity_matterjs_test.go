@@ -159,7 +159,7 @@ func gkmPair(t *testing.T) *fabrictest.Pair {
 	t.Helper()
 	p := fabrictest.NewSite(t, fabrictest.Options{}).CommissionedPair(fabrictest.PairOptions{})
 	write := im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x003F, Command: 0x00}
-	if _, err := fabrictest.Invoke(context.Background(), p, write, gkmWireKeySet{}); err != nil {
+	if _, err := fabrictest.Invoke(context.Background(), p, write.Endpoint, spec.CustomRequest{Cluster: write.Cluster, Command: write.Command, Fields: gkmWireKeySet{}}); err != nil {
 		t.Fatalf("KeySetWrite with the AllNodes policy: %v", err)
 	}
 	return p
@@ -195,7 +195,7 @@ func TestGroupKeyManagementMulticastPolicy(t *testing.T) {
 		p := gkmPair(t)
 		read := im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x003F, Command: 0x01}
 		for _, id := range []uint16{0, 1} {
-			res, err := fabrictest.Invoke(context.Background(), p, read, gkmKeySetRead(id))
+			res, err := fabrictest.Invoke(context.Background(), p, read.Endpoint, spec.CustomRequest{Cluster: read.Cluster, Command: read.Command, Fields: gkmKeySetRead(id)})
 			if err != nil {
 				t.Fatalf("KeySetRead %d: %v", id, err)
 			}

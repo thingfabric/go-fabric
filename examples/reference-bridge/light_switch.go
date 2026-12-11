@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/binding"
 	"thingfabric.dev/go-fabric/client/interaction"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/datatype"
@@ -89,12 +90,12 @@ func (s *demoLightSwitch) sendOnOff(ctx context.Context, endpointID datatype.End
 	if endpointID != ep {
 		return fmt.Errorf("the light switch sends bound commands from endpoint %d, not %d", ep, endpointID)
 	}
-	var cmd datatype.CommandID
+	var cmd spec.RequestPayload
 	switch command {
 	case "on":
-		cmd = onoff.CmdOn
+		cmd = onoff.OnRequest{}
 	case "off":
-		cmd = onoff.CmdOff
+		cmd = onoff.OffRequest{}
 	default:
 		return fmt.Errorf("SendOnOffToBindings: Command %q is neither on nor off", command)
 	}
@@ -118,11 +119,10 @@ func (s *demoLightSwitch) sendOnOff(ctx context.Context, endpointID datatype.End
 
 // sendTo invokes cmd on one resolved target: a client's endpoint through
 // its interaction, a group through the group sender.
-func sendTo(ctx context.Context, r binding.Resolution, cmd datatype.CommandID) error {
-	path := im.ConcreteCommandPath{Endpoint: r.Endpoint, Cluster: onoff.ClusterID, Command: cmd}
+func sendTo(ctx context.Context, r binding.Resolution, cmd spec.RequestPayload) error {
 	switch r.Kind {
 	case binding.KindClient:
-		res, err := r.Interaction.Invoke(ctx, path, nil, interaction.InvokeOptions{})
+		res, err := r.Interaction.Invoke(ctx, r.Endpoint, cmd, interaction.InvokeOptions{})
 		if err != nil {
 			return err
 		}
@@ -131,7 +131,7 @@ func sendTo(ctx context.Context, r binding.Resolution, cmd datatype.CommandID) e
 		}
 		return nil
 	case binding.KindGroup:
-		return r.Group.Invoke(ctx, path, nil)
+		return r.Group.Invoke(ctx, cmd)
 	default:
 		return fmt.Errorf("a %s binding is not one the switch sends to", r.Kind)
 	}

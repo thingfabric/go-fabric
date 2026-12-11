@@ -305,6 +305,11 @@ func (v MptzSetPositionRequest) Clone() MptzSetPositionRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (MptzSetPositionRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdMptzSetPosition
+}
+
 // MptzRelativeMoveRequest is the MptzRelativeMove command payload.
 type MptzRelativeMoveRequest struct {
 	PanDelta  *int16 // 0: int16, [MPAN].c+, -1 * (panMax - panMin) to panMax - panMin
@@ -359,6 +364,11 @@ func (v MptzRelativeMoveRequest) Clone() MptzRelativeMoveRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (MptzRelativeMoveRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdMptzRelativeMove
+}
+
 // MptzMoveToPresetRequest is the MptzMoveToPreset command payload.
 type MptzMoveToPresetRequest struct {
 	PresetId uint8 // 0: uint8, M, 1 to maxPresets
@@ -376,6 +386,11 @@ func (v *MptzMoveToPresetRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "MptzMoveToPreset",
 		spec.Bind(0, "PresetId", true, &v.PresetId, spec.DecodeUintIn[uint8](8, 1, 255)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (MptzMoveToPresetRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdMptzMoveToPreset
 }
 
 // MptzSavePresetRequest is the MptzSavePreset command payload.
@@ -415,6 +430,11 @@ func (v MptzSavePresetRequest) Clone() MptzSavePresetRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (MptzSavePresetRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdMptzSavePreset
+}
+
 // MptzRemovePresetRequest is the MptzRemovePreset command payload.
 type MptzRemovePresetRequest struct {
 	PresetId uint8 // 0: uint8, M, 1 to maxPresets
@@ -432,6 +452,11 @@ func (v *MptzRemovePresetRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "MptzRemovePreset",
 		spec.Bind(0, "PresetId", true, &v.PresetId, spec.DecodeUintIn[uint8](8, 1, 255)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (MptzRemovePresetRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdMptzRemovePreset
 }
 
 // DptzSetViewportRequest is the DptzSetViewport command payload.
@@ -454,6 +479,11 @@ func (v *DptzSetViewportRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(0, "VideoStreamId", true, &v.VideoStreamId, spec.DecodeUint[uint16](16)),
 		spec.Bind(1, "Viewport", true, &v.Viewport, spec.DecodeStruct[ViewportStruct]),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (DptzSetViewportRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdDptzSetViewport
 }
 
 // DptzRelativeMoveRequest is the DptzRelativeMove command payload.
@@ -511,6 +541,11 @@ func (v DptzRelativeMoveRequest) Clone() DptzRelativeMoveRequest {
 		return &x
 	}(v.ZoomDelta)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (DptzRelativeMoveRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdDptzRelativeMove
 }
 
 func decodeMptzSetPositionRequest(n spec.Node) (any, error) {

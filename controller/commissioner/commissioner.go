@@ -450,8 +450,7 @@ func (c *Commissioner) disarmPASE(ctx context.Context, s *exchange.Session, ch C
 		ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), canceledExpiryWait)
 		defer cancel()
 	}
-	path := im.ConcreteCommandPath{Endpoint: rootEndpoint, Cluster: gencomm.ClusterID, Command: gencomm.CmdArmFailSafe}
-	if _, err := c.sessionInteraction(mgr, s).Invoke(ctx, path, gencomm.ArmFailSafeRequest{Breadcrumb: initialBreadcrumb}, interaction.InvokeOptions{}); err != nil {
+	if _, err := c.sessionInteraction(mgr, s).Invoke(ctx, rootEndpoint, gencomm.ArmFailSafeRequest{Breadcrumb: initialBreadcrumb}, interaction.InvokeOptions{}); err != nil {
 		c.log.Error("matter.controller.commissioning.reset_failsafe_failed", slog.Any("err", err))
 	}
 }

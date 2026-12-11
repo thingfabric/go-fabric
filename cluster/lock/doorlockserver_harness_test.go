@@ -284,9 +284,9 @@ func (f *lockFixture) invoke(cmd datatype.CommandID, req spec.Encodable) (intera
 	f.t.Helper()
 	path := im.ConcreteCommandPath{Endpoint: f.ep, Cluster: lockdef.ClusterID, Command: cmd}
 	if c := lockdef.Definition.Command(cmd, spec.Request); c != nil && c.Access.Timed {
-		return fabrictest.InvokeTimed(f.ctx, f.pair, path, req)
+		return fabrictest.InvokeTimed(f.ctx, f.pair, path.Endpoint, spec.CustomRequest{Cluster: path.Cluster, Command: path.Command, Fields: req})
 	}
-	return fabrictest.Invoke(f.ctx, f.pair, path, req)
+	return fabrictest.Invoke(f.ctx, f.pair, path.Endpoint, spec.CustomRequest{Cluster: path.Cluster, Command: path.Command, Fields: req})
 }
 
 // must invokes and fails the test on an error.

@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/client/interaction"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/im"
@@ -28,7 +30,7 @@ func TestInvokeBatchSplitsRefLessParity(t *testing.T) {
 	off.Command = 0
 	done := make(chan batchResult, 1)
 	go func() {
-		res, err := c.InvokeBatch(context.Background(), []interaction.CommandRequest{{Path: on}, {Path: off}}, 1, interaction.InvokeOptions{})
+		res, err := c.InvokeBatch(context.Background(), []interaction.CommandRequest{{Endpoint: 1, Request: onoffdef.OnRequest{}}, {Endpoint: 1, Request: onoffdef.OffRequest{}}}, 1, interaction.InvokeOptions{})
 		done <- batchResult{res, err}
 	}()
 	for range 2 {
@@ -51,7 +53,7 @@ func TestInvokeBatchSplitsRefLessParity(t *testing.T) {
 	}
 
 	go func() {
-		res, err := c.InvokeBatch(context.Background(), []interaction.CommandRequest{{Path: on}, {Path: off}}, 10, interaction.InvokeOptions{})
+		res, err := c.InvokeBatch(context.Background(), []interaction.CommandRequest{{Endpoint: 1, Request: onoffdef.OnRequest{}}, {Endpoint: 1, Request: onoffdef.OffRequest{}}}, 10, interaction.InvokeOptions{})
 		done <- batchResult{res, err}
 	}()
 	req := s.next(t)

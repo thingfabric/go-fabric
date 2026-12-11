@@ -19,9 +19,9 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/im"
 
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"

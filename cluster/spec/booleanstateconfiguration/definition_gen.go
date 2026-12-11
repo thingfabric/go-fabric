@@ -116,6 +116,11 @@ func (v *SuppressAlarmRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SuppressAlarmRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSuppressAlarm
+}
+
 // EnableDisableAlarmRequest is the EnableDisableAlarm command payload.
 type EnableDisableAlarmRequest struct {
 	AlarmsToEnableDisable AlarmModeBitmap // 0: AlarmModeBitmap, M
@@ -133,6 +138,11 @@ func (v *EnableDisableAlarmRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "EnableDisableAlarm",
 		spec.Bind(0, "AlarmsToEnableDisable", true, &v.AlarmsToEnableDisable, spec.DecodeUint[AlarmModeBitmap](8)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (EnableDisableAlarmRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdEnableDisableAlarm
 }
 
 // AlarmsStateChangedEvent is the AlarmsStateChanged event payload.

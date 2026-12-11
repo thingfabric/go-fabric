@@ -370,6 +370,11 @@ func (v OfferRequest) Clone() OfferRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (OfferRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdOffer
+}
+
 // AnswerRequest is the Answer command payload.
 type AnswerRequest struct {
 	WebRtcSessionId uint16 // 0: WebRtcTransportDefinitions.WebRTCSessionID, M
@@ -390,6 +395,11 @@ func (v *AnswerRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(0, "WebRtcSessionId", true, &v.WebRtcSessionId, spec.DecodeUint[uint16](16)),
 		spec.Bind(1, "Sdp", true, &v.Sdp, spec.DecodeString),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (AnswerRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAnswer
 }
 
 // IceCandidatesRequest is the IceCandidates command payload.
@@ -430,6 +440,11 @@ func (v IceCandidatesRequest) Clone() IceCandidatesRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (IceCandidatesRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdIceCandidates
+}
+
 // EndRequest is the End command payload.
 type EndRequest struct {
 	WebRtcSessionId uint16 // 0: WebRtcTransportDefinitions.WebRTCSessionID, M
@@ -450,6 +465,11 @@ func (v *EndRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(0, "WebRtcSessionId", true, &v.WebRtcSessionId, spec.DecodeUint[uint16](16)),
 		spec.Bind(1, "Reason", true, &v.Reason, spec.DecodeUint[uint8](8)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (EndRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdEnd
 }
 
 func decodeOfferRequest(n spec.Node) (any, error) { return spec.DecodeStruct[OfferRequest](n) }

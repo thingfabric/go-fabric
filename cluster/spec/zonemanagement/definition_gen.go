@@ -369,6 +369,11 @@ func (v CreateTwoDCartesianZoneRequest) Clone() CreateTwoDCartesianZoneRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (CreateTwoDCartesianZoneRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdCreateTwoDCartesianZone
+}
+
 // CreateTwoDCartesianZoneResponse is the CreateTwoDCartesianZoneResponse command payload.
 type CreateTwoDCartesianZoneResponse struct {
 	ZoneId uint16 // 0: ZoneID, M
@@ -424,6 +429,11 @@ func (v UpdateTwoDCartesianZoneRequest) Clone() UpdateTwoDCartesianZoneRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (UpdateTwoDCartesianZoneRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdUpdateTwoDCartesianZone
+}
+
 // RemoveZoneRequest is the RemoveZone command payload.
 type RemoveZoneRequest struct {
 	ZoneId uint16 // 0: ZoneID, M
@@ -441,6 +451,11 @@ func (v *RemoveZoneRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveZone",
 		spec.Bind(0, "ZoneId", true, &v.ZoneId, spec.DecodeUint[uint16](16)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (RemoveZoneRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRemoveZone
 }
 
 // CreateOrUpdateTriggerRequest is the CreateOrUpdateTrigger command payload.
@@ -471,6 +486,11 @@ func (v CreateOrUpdateTriggerRequest) Clone() CreateOrUpdateTriggerRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (CreateOrUpdateTriggerRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdCreateOrUpdateTrigger
+}
+
 // RemoveTriggerRequest is the RemoveTrigger command payload.
 type RemoveTriggerRequest struct {
 	ZoneId uint16 // 0: ZoneID, M
@@ -488,6 +508,11 @@ func (v *RemoveTriggerRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveTrigger",
 		spec.Bind(0, "ZoneId", true, &v.ZoneId, spec.DecodeUint[uint16](16)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (RemoveTriggerRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRemoveTrigger
 }
 
 // ZoneTriggeredEvent is the ZoneTriggered event payload.

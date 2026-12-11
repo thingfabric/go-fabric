@@ -319,15 +319,15 @@ func (p *ocuPair) intercept(cluster datatype.ClusterID, command datatype.Command
 	sent := new(atomic.Int32)
 	p.patch(func(s commissioner.NOCUpdateSeam) commissioner.NOCUpdateSeam {
 		next := s.Invoke
-		s.Invoke = func(ctx context.Context, ia *interaction.Interaction, path im.ConcreteCommandPath, fields spec.Encodable, opts interaction.InvokeOptions) (interaction.Result, error) {
-			if path.Cluster != cluster || path.Command != command {
-				return next(ctx, ia, path, fields, opts)
+		s.Invoke = func(ctx context.Context, ia *interaction.Interaction, ep datatype.EndpointNumber, req spec.RequestPayload, opts interaction.InvokeOptions) (interaction.Result, error) {
+			if c, k := req.RequestCommand(); c != cluster || k != command {
+				return next(ctx, ia, ep, req, opts)
 			}
 			sent.Add(1)
 			if !f.delivered {
 				return interaction.Result{}, errUnresponsive
 			}
-			res, err := next(ctx, ia, path, fields, opts)
+			res, err := next(ctx, ia, ep, req, opts)
 			if f.afterDelivery != nil {
 				f.afterDelivery(ctx)
 			}
@@ -346,11 +346,13 @@ func (p *ocuPair) intercept(cluster datatype.ClusterID, command datatype.Command
 func (p *ocuPair) answer(cluster datatype.ClusterID, command datatype.CommandID, fn func(fields spec.Encodable, next func(spec.Encodable) (interaction.Result, error)) (interaction.Result, error)) {
 	p.patch(func(s commissioner.NOCUpdateSeam) commissioner.NOCUpdateSeam {
 		inner := s.Invoke
-		s.Invoke = func(ctx context.Context, ia *interaction.Interaction, path im.ConcreteCommandPath, fields spec.Encodable, opts interaction.InvokeOptions) (interaction.Result, error) {
-			if path.Cluster != cluster || path.Command != command {
-				return inner(ctx, ia, path, fields, opts)
+		s.Invoke = func(ctx context.Context, ia *interaction.Interaction, ep datatype.EndpointNumber, req spec.RequestPayload, opts interaction.InvokeOptions) (interaction.Result, error) {
+			if c, k := req.RequestCommand(); c != cluster || k != command {
+				return inner(ctx, ia, ep, req, opts)
 			}
-			return fn(fields, func(f spec.Encodable) (interaction.Result, error) { return inner(ctx, ia, path, f, opts) })
+			return fn(req, func(f spec.Encodable) (interaction.Result, error) {
+				return inner(ctx, ia, ep, spec.CustomRequest{Cluster: cluster, Command: command, Fields: f}, opts)
+			})
 		}
 		return s
 	})

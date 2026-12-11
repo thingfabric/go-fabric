@@ -44,8 +44,7 @@ func TestDeviceTimersOnTheSiteClock(t *testing.T) {
 
 	// OnWithTimedOff for 3 s (OnTime in tenths): on now, off once the
 	// fake clock passes the OnTime.
-	if _, err := fabrictest.Invoke(ctx, p, im.ConcreteCommandPath{Endpoint: ep, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdOnWithTimedOff},
-		onoffdef.OnWithTimedOffRequest{OnTime: 30}); err != nil {
+	if _, err := fabrictest.Invoke(ctx, p, ep, onoffdef.OnWithTimedOffRequest{OnTime: 30}); err != nil {
 		t.Fatalf("OnWithTimedOff: %v", err)
 	}
 	if v, _ := light.OnOff().Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.AttrOnOff); v != true {

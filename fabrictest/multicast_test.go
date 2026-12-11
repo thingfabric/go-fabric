@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
@@ -127,7 +129,7 @@ func TestDeviceGroupSend(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Sender: %v", err)
 	}
-	if err := s.Invoke(ctx, im.ConcreteCommandPath{Cluster: 0x0006, Command: 0x01}, nil, groups.RequestOptions{}); err != nil {
+	if err := s.Invoke(ctx, spec.CustomRequest{Cluster: 0x0006, Command: 0x01}, groups.RequestOptions{}); err != nil {
 		t.Fatalf("group Invoke: %v", err)
 	}
 	mu.Lock()

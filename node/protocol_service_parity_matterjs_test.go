@@ -394,7 +394,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 					Bridged: []node.Endpoint{fabrictest.Endpoint("light", device.OnOffLightID, srv)},
 				}})
 				ep, _ := p.Device.EndpointOf("light")
-				_, err = fabrictest.Invoke(parityCtx(t), p, client.CommandAt(ep, onoffdef.ClusterID, onoffdef.CmdOffWithEffect), req)
+				_, err = fabrictest.Invoke(parityCtx(t), p, ep, req)
 				return received, err
 			}
 
@@ -435,8 +435,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 					Bridged: []node.Endpoint{fabrictest.Endpoint("light", device.OnOffLightID, srv)},
 				}})
 				ep, _ := p.Device.EndpointOf("light")
-				_, err = fabrictest.Invoke(parityCtx(t), p, client.CommandAt(ep, ccdef.ClusterID, ccdef.CmdColorLoopSet),
-					ccdef.ColorLoopSetRequest{UpdateFlags: 0x11, Action: 3})
+				_, err = fabrictest.Invoke(parityCtx(t), p, ep, ccdef.ColorLoopSetRequest{UpdateFlags: 0x11, Action: 3})
 				if status := imStatus(t, err); status != im.StatusConstraintError {
 					t.Errorf("invoke: %v, want CONSTRAINT_ERROR", err)
 				}
@@ -473,7 +472,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 				}
 				invokeOnNode := func(t *testing.T, p *fabrictest.Pair, ep datatype.EndpointNumber, cluster datatype.ClusterID, cmd datatype.CommandID, fields spec.Encodable) (interaction.Result, error) {
 					t.Helper()
-					return fabrictest.Invoke(parityCtx(t), p, client.CommandAt(ep, cluster, cmd), fields)
+					return fabrictest.Invoke(parityCtx(t), p, ep, spec.CustomRequest{Cluster: cluster, Command: cmd, Fields: fields})
 				}
 
 				t.Run("answers an undefined certificate type with INVALID_COMMAND", func(t *testing.T) {
@@ -625,7 +624,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 				}
 				return testResponse{}
 			})
-			res, err := fabrictest.Invoke(parityCtx(t), p, client.CommandAt(ep, testClusterID, 1), testRequestFields{Enable: true, Value: 5})
+			res, err := fabrictest.Invoke(parityCtx(t), p, ep, spec.CustomRequest{Cluster: testClusterID, Command: 1, Fields: testRequestFields{Enable: true, Value: 5}})
 			if err != nil || !res.HasFields {
 				t.Fatalf("invoke = %+v, %v; want a command response", res, err)
 			}
@@ -641,7 +640,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 				v := req.Value
 				return testResponse{Result: &v}
 			})
-			res, err := fabrictest.Invoke(parityCtx(t), p, client.CommandAt(ep, testClusterID, 1), testRequestFields{Enable: true, Value: 99})
+			res, err := fabrictest.Invoke(parityCtx(t), p, ep, spec.CustomRequest{Cluster: testClusterID, Command: 1, Fields: testRequestFields{Enable: true, Value: 99}})
 			var se *interaction.StatusError
 			if !errors.As(err, &se) || se.Status != im.StatusConstraintError {
 				t.Fatalf("invoke = %+v, %v; want CONSTRAINT_ERROR", res, err)
@@ -653,7 +652,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 
 		t.Run("rejects response missing required field per qualified conformance", func(t *testing.T) {
 			p, ep := testDevice(t, func(testRequest) testResponse { return testResponse{} })
-			_, err := fabrictest.Invoke(parityCtx(t), p, client.CommandAt(ep, testClusterID, 1), testRequestFields{Enable: true, Value: 5})
+			_, err := fabrictest.Invoke(parityCtx(t), p, ep, spec.CustomRequest{Cluster: testClusterID, Command: 1, Fields: testRequestFields{Enable: true, Value: 5}})
 			var se *interaction.StatusError
 			if !errors.As(err, &se) || se.Status != im.StatusFailure {
 				t.Fatalf("invoke = %v, want FAILURE", err)

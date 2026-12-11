@@ -386,6 +386,11 @@ func (v DisableRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *DisableRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "Disable") }
 
+// RequestCommand implements spec.RequestPayload.
+func (DisableRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdDisable
+}
+
 // EnableChargingRequest is the EnableCharging command payload.
 type EnableChargingRequest struct {
 	ChargingEnabledUntil spec.Nullable[uint32] // 0: epoch-s, M, X
@@ -411,6 +416,11 @@ func (v *EnableChargingRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (EnableChargingRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdEnableCharging
+}
+
 // EnableDischargingRequest is the EnableDischarging command payload.
 type EnableDischargingRequest struct {
 	DischargingEnabledUntil spec.Nullable[uint32] // 0: epoch-s, M, X
@@ -433,6 +443,11 @@ func (v *EnableDischargingRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (EnableDischargingRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdEnableDischarging
+}
+
 // StartDiagnosticsRequest is the StartDiagnostics command payload.
 type StartDiagnosticsRequest struct{}
 
@@ -445,6 +460,11 @@ func (v StartDiagnosticsRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *StartDiagnosticsRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "StartDiagnostics")
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (StartDiagnosticsRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdStartDiagnostics
 }
 
 // SetTargetsRequest is the SetTargets command payload.
@@ -484,6 +504,11 @@ func (v SetTargetsRequest) Clone() SetTargetsRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SetTargetsRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetTargets
+}
+
 // GetTargetsRequest is the GetTargets command payload.
 type GetTargetsRequest struct{}
 
@@ -495,6 +520,11 @@ func (v GetTargetsRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 // DecodeTLV decodes the structure n into v.
 func (v *GetTargetsRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "GetTargets") }
+
+// RequestCommand implements spec.RequestPayload.
+func (GetTargetsRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdGetTargets
+}
 
 // ClearTargetsRequest is the ClearTargets command payload.
 type ClearTargetsRequest struct{}
@@ -508,6 +538,11 @@ func (v ClearTargetsRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *ClearTargetsRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "ClearTargets")
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (ClearTargetsRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdClearTargets
 }
 
 // EvConnectedEvent is the EvConnected event payload.

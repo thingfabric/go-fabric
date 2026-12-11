@@ -97,8 +97,7 @@ func TestServiceOnTheFabric(t *testing.T) {
 	usage := wpdef.StreamUsageLiveView
 	origin := controller.CameraControllerEndpoint
 	run(func(ctx context.Context) error {
-		_, err := n.Invoke(ctx, client.CommandPath{Endpoint: ep, Cluster: wpdef.ClusterID, Command: wpdef.CmdProvideOffer},
-			wpdef.ProvideOfferRequest{WebRtcSessionId: spec.Nullable[uint16]{Null: true}, Sdp: acceptanceOffer, StreamUsage: &usage, OriginatingEndpointId: &origin, VideoStreamId: &spec.Nullable[uint16]{Value: 1}},
+		_, err := n.Invoke(ctx, ep, wpdef.ProvideOfferRequest{WebRtcSessionId: spec.Nullable[uint16]{Null: true}, Sdp: acceptanceOffer, StreamUsage: &usage, OriginatingEndpointId: &origin, VideoStreamId: &spec.Nullable[uint16]{Value: 1}},
 			client.InvokeOptions{})
 		return err
 	})

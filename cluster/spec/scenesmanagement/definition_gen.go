@@ -484,6 +484,11 @@ func (v AddSceneRequest) Clone() AddSceneRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (AddSceneRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAddScene
+}
+
 // AddSceneResponse is the AddSceneResponse command payload.
 type AddSceneResponse struct {
 	Status  Status           // 0: status, M, desc
@@ -535,6 +540,11 @@ func (v *ViewSceneRequest) DecodeTLV(n spec.Node) error {
 		// SceneId: the constraint "max 254" is the server's to judge (matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:128-159 at db021da0).
 		spec.Bind(1, "SceneId", true, &v.SceneId, spec.DecodeUint[uint8](8)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (ViewSceneRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdViewScene
 }
 
 // ViewSceneResponse is the ViewSceneResponse command payload.
@@ -637,6 +647,11 @@ func (v *RemoveSceneRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (RemoveSceneRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRemoveScene
+}
+
 // RemoveSceneResponse is the RemoveSceneResponse command payload.
 type RemoveSceneResponse struct {
 	Status  Status           // 0: status, M, desc
@@ -684,6 +699,11 @@ func (v *RemoveAllScenesRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveAllScenes",
 		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (RemoveAllScenesRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRemoveAllScenes
 }
 
 // RemoveAllScenesResponse is the RemoveAllScenesResponse command payload.
@@ -734,6 +754,11 @@ func (v *StoreSceneRequest) DecodeTLV(n spec.Node) error {
 		// SceneId: the constraint "max 254" is the server's to judge (matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:128-159 at db021da0).
 		spec.Bind(1, "SceneId", true, &v.SceneId, spec.DecodeUint[uint8](8)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (StoreSceneRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdStoreScene
 }
 
 // StoreSceneResponse is the StoreSceneResponse command payload.
@@ -806,6 +831,11 @@ func (v RecallSceneRequest) Clone() RecallSceneRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (RecallSceneRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRecallScene
+}
+
 // GetSceneMembershipRequest is the GetSceneMembership command payload.
 type GetSceneMembershipRequest struct {
 	GroupId datatype.GroupID // 0: group-id, M
@@ -823,6 +853,11 @@ func (v *GetSceneMembershipRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "GetSceneMembership",
 		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (GetSceneMembershipRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdGetSceneMembership
 }
 
 // GetSceneMembershipResponse is the GetSceneMembershipResponse command payload.
@@ -911,6 +946,11 @@ func (v *CopySceneRequest) DecodeTLV(n spec.Node) error {
 		// SceneIdentifierTo: the constraint "max 254" is the server's to judge (matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:128-159 at db021da0).
 		spec.Bind(4, "SceneIdentifierTo", true, &v.SceneIdentifierTo, spec.DecodeUint[uint8](8)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (CopySceneRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdCopyScene
 }
 
 // CopySceneResponse is the CopySceneResponse command payload.

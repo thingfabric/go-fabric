@@ -312,7 +312,7 @@ func (p *thermostatPair) writeSchedulesPaths(t *testing.T, schedules []tdef.Sche
 // invokeAs invokes cmd with fields from the pair's controller.
 func invokeAs(t *testing.T, p *thermostatPair, cmd datatype.CommandID, fields spec.Encodable) (interaction.Result, error) {
 	t.Helper()
-	return fabrictest.Invoke(parityCtx(t), p.pair, p.commandPath(cmd), fields)
+	return fabrictest.Invoke(parityCtx(t), p.pair, p.ep, spec.CustomRequest{Cluster: tdef.ClusterID, Command: cmd, Fields: fields})
 }
 
 // schedulesEqual reports whether a and b encode alike.

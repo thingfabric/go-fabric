@@ -299,7 +299,7 @@ func (f *flow) configureNetworkWifi(ctx context.Context) (stepResult, error) {
 	}
 	network, dropped, err := f.withChannelDropFallback(func() (netcomm.NetworkInfoStruct, error) {
 		bc := f.nextBreadcrumb()
-		res, err := f.invoke(ctx, netcomm.ClusterID, netcomm.CmdAddOrUpdateWiFiNetwork, netcomm.AddOrUpdateWiFiNetworkRequest{Ssid: ssid, Credentials: credentials, Breadcrumb: &bc}, true)
+		res, err := f.invoke(ctx, netcomm.AddOrUpdateWiFiNetworkRequest{Ssid: ssid, Credentials: credentials, Breadcrumb: &bc}, true)
 		if err != nil {
 			return netcomm.NetworkInfoStruct{}, err
 		}
@@ -382,7 +382,7 @@ func (f *flow) configureNetworkThread(ctx context.Context) (stepResult, error) {
 	}
 	network, dropped, err := f.withChannelDropFallback(func() (netcomm.NetworkInfoStruct, error) {
 		bc := f.nextBreadcrumb()
-		res, err := f.invoke(ctx, netcomm.ClusterID, netcomm.CmdAddOrUpdateThreadNetwork, netcomm.AddOrUpdateThreadNetworkRequest{OperationalDataset: tn.OperationalDataset, Breadcrumb: &bc}, true)
+		res, err := f.invoke(ctx, netcomm.AddOrUpdateThreadNetworkRequest{OperationalDataset: tn.OperationalDataset, Breadcrumb: &bc}, true)
 		if err != nil {
 			return netcomm.NetworkInfoStruct{}, err
 		}
@@ -491,7 +491,7 @@ func (f *flow) scanNetworks(ctx context.Context, req netcomm.ScanNetworksRequest
 	if err := f.ensureFailsafeTimerFor(ctx, scanTime); err != nil {
 		return nil, "", err
 	}
-	res, err := f.invokeWith(ctx, netcomm.ClusterID, netcomm.CmdScanNetworks, req, interaction.InvokeOptions{ExpectedProcessingTime: scanTime})
+	res, err := f.invokeWith(ctx, req, interaction.InvokeOptions{ExpectedProcessingTime: scanTime})
 	if err != nil {
 		var se *interaction.StatusError
 		var pm *exchange.PeerMessageMissingError
@@ -519,7 +519,7 @@ func (f *flow) invokeConnectNetwork(ctx context.Context, networkID []byte, conne
 	}
 	return f.withChannelDropFallbackConnect(func() (netcomm.ConnectNetworkResponse, error) {
 		bc := f.nextBreadcrumb()
-		res, err := f.invokeWith(ctx, netcomm.ClusterID, netcomm.CmdConnectNetwork, netcomm.ConnectNetworkRequest{NetworkId: networkID, Breadcrumb: &bc}, interaction.InvokeOptions{ExpectedProcessingTime: connectMax})
+		res, err := f.invokeWith(ctx, netcomm.ConnectNetworkRequest{NetworkId: networkID, Breadcrumb: &bc}, interaction.InvokeOptions{ExpectedProcessingTime: connectMax})
 		if err != nil {
 			return netcomm.ConnectNetworkResponse{}, err
 		}

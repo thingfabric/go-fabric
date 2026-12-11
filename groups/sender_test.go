@@ -408,7 +408,7 @@ func TestSenderInvokeAndWrite(t *testing.T) {
 	}
 
 	for _, fields := range []spec.Encodable{u8Fields(7), nil} {
-		if err := s.Invoke(ctx, im.ConcreteCommandPath{Cluster: 0x0006, Command: 0x02}, fields, RequestOptions{}); err != nil {
+		if err := s.Invoke(ctx, spec.CustomRequest{Cluster: 0x0006, Command: 0x02, Fields: fields}, RequestOptions{}); err != nil {
 			t.Fatal(err)
 		}
 		payload, opcode := decodeSent(t, rx, tr)
@@ -425,8 +425,8 @@ func TestSenderInvokeAndWrite(t *testing.T) {
 		}
 	}
 	for name, err := range map[string]error{
-		"endpoint": s.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 1, HasEndpoint: true, Cluster: 6, Command: 2}, nil, RequestOptions{}),
-		"timed":    s.Invoke(ctx, im.ConcreteCommandPath{Cluster: 6, Command: 2}, nil, RequestOptions{Timed: true}),
+		"no request": s.Invoke(ctx, nil, RequestOptions{}),
+		"timed":      s.Invoke(ctx, spec.CustomRequest{Cluster: 6, Command: 2}, RequestOptions{Timed: true}),
 	} {
 		if !errors.Is(err, ErrInvalidGroupOperation) {
 			t.Errorf("invoke %s: %v", name, err)
@@ -508,7 +508,7 @@ func TestSenderOmitFalseFlags(t *testing.T) {
 	}
 	path := im.ConcreteAttributePath{Cluster: 0x0006, Attribute: 0x4003, HasCluster: true, HasAttribute: true}
 	for _, omit := range []bool{false, true} {
-		if err := s.Invoke(ctx, im.ConcreteCommandPath{Cluster: 0x0006, Command: 0x02}, nil, RequestOptions{OmitFalseFlags: omit}); err != nil {
+		if err := s.Invoke(ctx, spec.CustomRequest{Cluster: 0x0006, Command: 0x02}, RequestOptions{OmitFalseFlags: omit}); err != nil {
 			t.Fatal(err)
 		}
 		payload, _ := decodeSent(t, rx, tr)

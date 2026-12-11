@@ -954,7 +954,7 @@ func (th *goTH) write(n *client.Node, p im.ConcreteAttributePath, v spec.Encodab
 func (th *goTH) invoke(n *client.Node, p client.CommandPath, fields spec.Encodable, statusField bool, opts client.InvokeOptions) (client.Result, error) {
 	ctx, cancel := context.WithTimeout(th.ctx, time.Minute)
 	defer cancel()
-	r, err := n.Invoke(ctx, p, fields, opts)
+	r, err := n.Invoke(ctx, p.Endpoint, spec.CustomRequest{Cluster: p.Cluster, Command: p.Command, Fields: fields}, opts)
 	if err != nil {
 		return r, fmt.Errorf("invoke 0x%04X/0x%02X on endpoint %d: %w", p.Cluster, p.Command, p.Endpoint, err)
 	}

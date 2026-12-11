@@ -558,14 +558,14 @@ func (f *flow) interaction() *interaction.Interaction {
 }
 
 // invoke is #invokeCommand (:506-530) on the root endpoint.
-func (f *flow) invoke(ctx context.Context, cluster datatype.ClusterID, command datatype.CommandID, fields spec.Encodable, extended bool) (interaction.Result, error) {
-	return f.invokeWith(ctx, cluster, command, fields, interaction.InvokeOptions{ExtendedFailSafeTimeout: extended})
+func (f *flow) invoke(ctx context.Context, req spec.RequestPayload, extended bool) (interaction.Result, error) {
+	return f.invokeWith(ctx, req, interaction.InvokeOptions{ExtendedFailSafeTimeout: extended})
 }
 
 // invokeWith is #invokeCommand with the request options (:506-530).
-func (f *flow) invokeWith(ctx context.Context, cluster datatype.ClusterID, command datatype.CommandID, fields spec.Encodable, opts interaction.InvokeOptions) (interaction.Result, error) {
+func (f *flow) invokeWith(ctx context.Context, req spec.RequestPayload, opts interaction.InvokeOptions) (interaction.Result, error) {
 	ia := f.interaction()
-	res, err := ia.Invoke(ctx, im.ConcreteCommandPath{Endpoint: rootEndpoint, Cluster: cluster, Command: command}, fields, opts)
+	res, err := ia.Invoke(ctx, rootEndpoint, req, opts)
 	return res, f.channelLoss(ia, err)
 }
 
@@ -911,7 +911,7 @@ func (f *flow) armFailsafe(ctx context.Context, d time.Duration) (stepResult, er
 	// failure or a cancel owes it the expiry (expireFailsafe). The fail-safe
 	// the PASE session armed is owed one already (newFlow).
 	f.markArmStarted()
-	res, err := f.invoke(ctx, gencomm.ClusterID, gencomm.CmdArmFailSafe, gencomm.ArmFailSafeRequest{
+	res, err := f.invoke(ctx, gencomm.ArmFailSafeRequest{
 		Breadcrumb: f.breadcrumb(), ExpiryLengthSeconds: uint16(length / time.Second), //nolint:gosec // bounded by MaxCumulativeFailsafeSeconds, a uint16
 	}, false)
 	if err != nil {
@@ -968,8 +968,7 @@ func (f *flow) ensureFailsafeTimerFor(ctx context.Context, maxProcessingTime tim
 // logged — the device ends the fail-safe itself when it expires. ctx is
 // the expiry's own (expireFailsafe), never the caller's.
 func (f *flow) sendFailsafeExpiry(ctx context.Context) {
-	res, err := f.invokeWith(ctx, gencomm.ClusterID, gencomm.CmdArmFailSafe,
-		gencomm.ArmFailSafeRequest{Breadcrumb: f.breadcrumb(), ExpiryLengthSeconds: 0},
+	res, err := f.invokeWith(ctx, gencomm.ArmFailSafeRequest{Breadcrumb: f.breadcrumb(), ExpiryLengthSeconds: 0},
 		interaction.InvokeOptions{ClientRequest: interaction.ClientRequest{RequireExistingSession: true}})
 	if err == nil {
 		var resp gencomm.ArmFailSafeResponse
@@ -1163,7 +1162,7 @@ func (f *flow) configureRegulatoryInformation(ctx context.Context) (stepResult, 
 	}
 	country := f.opts.RegulatoryCountryCode
 	breadcrumb := f.nextBreadcrumb()
-	res, err := f.invoke(ctx, gencomm.ClusterID, gencomm.CmdSetRegulatoryConfig, gencomm.SetRegulatoryConfigRequest{
+	res, err := f.invoke(ctx, gencomm.SetRegulatoryConfigRequest{
 		Breadcrumb: breadcrumb, NewRegulatoryConfig: location, CountryCode: country,
 	}, true)
 	if err != nil {
@@ -1176,7 +1175,7 @@ func (f *flow) configureRegulatoryInformation(ctx context.Context) (stepResult, 
 	if resp.ErrorCode == gencomm.CommissioningErrorValueOutsideRange && country != "XX" {
 		f.log.Debug("matter.controller.commissioning.country_code_fallback", slog.String("country", country))
 		country = "XX"
-		res, err = f.invoke(ctx, gencomm.ClusterID, gencomm.CmdSetRegulatoryConfig, gencomm.SetRegulatoryConfigRequest{
+		res, err = f.invoke(ctx, gencomm.SetRegulatoryConfigRequest{
 			Breadcrumb: f.breadcrumb(), NewRegulatoryConfig: location, CountryCode: country,
 		}, true)
 		if err != nil {
@@ -1210,7 +1209,7 @@ func (f *flow) configureTermsAndConditions(ctx context.Context) (stepResult, err
 	if tc == nil {
 		return stepSkipped, nil
 	}
-	res, err := f.invoke(ctx, gencomm.ClusterID, gencomm.CmdSetTcAcknowledgements, gencomm.SetTcAcknowledgementsRequest{
+	res, err := f.invoke(ctx, gencomm.SetTcAcknowledgementsRequest{
 		TcVersion: tc.Version, TcUserResponse: tc.Acknowledgements,
 	}, false)
 	if err != nil {
@@ -1263,7 +1262,7 @@ func (f *flow) deviceAttestation(ctx context.Context) (stepResult, error) {
 	f.attested = nil
 	chain := make([][]byte, 2)
 	for i, kind := range []opcredsdef.CertificateChainTypeEnum{opcredsdef.CertificateChainTypeDacCertificate, opcredsdef.CertificateChainTypePaiCertificate} {
-		res, err := f.invoke(ctx, opCredsCluster, opcredsdef.CmdCertificateChainRequest, opcredsdef.CertificateChainRequestRequest{CertificateType: kind}, true)
+		res, err := f.invoke(ctx, opcredsdef.CertificateChainRequestRequest{CertificateType: kind}, true)
 		if err != nil {
 			return 0, err
 		}
@@ -1278,7 +1277,7 @@ func (f *flow) deviceAttestation(ctx context.Context) (stepResult, error) {
 	if err != nil {
 		return 0, err
 	}
-	res, err := f.invoke(ctx, opCredsCluster, opcredsdef.CmdAttestationRequest, opcredsdef.AttestationRequestRequest{AttestationNonce: nonce}, true)
+	res, err := f.invoke(ctx, opcredsdef.AttestationRequestRequest{AttestationNonce: nonce}, true)
 	if err != nil {
 		return 0, err
 	}
@@ -1441,7 +1440,7 @@ func (f *flow) certificates(ctx context.Context) (stepResult, error) {
 	if err != nil {
 		return 0, err
 	}
-	res, err := f.invoke(ctx, opCredsCluster, opcredsdef.CmdCsrRequest, opcredsdef.CsrRequestRequest{CsrNonce: nonce}, true)
+	res, err := f.invoke(ctx, opcredsdef.CsrRequestRequest{CsrNonce: nonce}, true)
 	if err != nil {
 		return 0, err
 	}
@@ -1472,15 +1471,14 @@ func (f *flow) certificates(ctx context.Context) (stepResult, error) {
 		}
 		return 0, err
 	}
-	if _, err := f.invoke(ctx, opCredsCluster, opcredsdef.CmdAddTrustedRootCertificate, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: f.fabric.CA.RootCert()}, true); err != nil {
+	if _, err := f.invoke(ctx, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: f.fabric.CA.RootCert()}, true); err != nil {
 		return 0, err
 	}
 	noc, err := f.fabric.CA.GenerateNOC(ctx, operationalKey, f.fabric.FabricID, f.address.NodeID, f.opts.CATs)
 	if err != nil {
 		return 0, err
 	}
-	res, err = f.invoke(ctx, opCredsCluster, opcredsdef.CmdAddNoc,
-		addNOCRequest(noc, f.fabric.CA.ICACCert(), f.fabric.IPK, f.fabric.RootNodeID, f.fabric.RootVendorID), true)
+	res, err = f.invoke(ctx, addNOCRequest(noc, f.fabric.CA.ICACCert(), f.fabric.IPK, f.fabric.RootNodeID, f.fabric.RootVendorID), true)
 	if err != nil {
 		return 0, err
 	}
@@ -1566,7 +1564,7 @@ func (f *flow) reconnectWithDevice(ctx context.Context) (stepResult, error) {
 func (f *flow) completeCommissioning(ctx context.Context) (stepResult, error) {
 	f.committed = true
 	ctx = f.requestContext(ctx)
-	res, err := f.invokeWith(ctx, gencomm.ClusterID, gencomm.CmdCommissioningComplete, gencomm.CommissioningCompleteRequest{},
+	res, err := f.invokeWith(ctx, gencomm.CommissioningCompleteRequest{},
 		interaction.InvokeOptions{ExtendedFailSafeTimeout: true, ClientRequest: interaction.ClientRequest{Network: peer.NetworkUnlimited}})
 	if err != nil {
 		return 0, err
@@ -1590,7 +1588,7 @@ func (f *flow) updateFabricLabel(ctx context.Context) (stepResult, error) {
 		f.log.Error("matter.controller.commissioning.no_fabric_index")
 		return stepFailure, nil
 	}
-	res, err := f.invoke(ctx, opCredsCluster, opcredsdef.CmdUpdateFabricLabel, opcredsdef.UpdateFabricLabelRequest{Label: f.fabric.CurrentLabel()}, false)
+	res, err := f.invoke(ctx, opcredsdef.UpdateFabricLabelRequest{Label: f.fabric.CurrentLabel()}, false)
 	if err == nil {
 		var nr nocResponse
 		err = response(res, "NocResponse", func(n spec.Node) (err error) {

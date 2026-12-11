@@ -74,6 +74,11 @@ func (v *GetActiveDatasetRequestRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "GetActiveDatasetRequest")
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (GetActiveDatasetRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdGetActiveDatasetRequest
+}
+
 // GetPendingDatasetRequestRequest is the GetPendingDatasetRequest command payload.
 type GetPendingDatasetRequestRequest struct{}
 
@@ -86,6 +91,11 @@ func (v GetPendingDatasetRequestRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag
 // DecodeTLV decodes the structure n into v.
 func (v *GetPendingDatasetRequestRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "GetPendingDatasetRequest")
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (GetPendingDatasetRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdGetPendingDatasetRequest
 }
 
 // DatasetResponse is the DatasetResponse command payload.
@@ -173,6 +183,11 @@ func (v SetActiveDatasetRequestRequest) Clone() SetActiveDatasetRequestRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SetActiveDatasetRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetActiveDatasetRequest
+}
+
 // SetPendingDatasetRequestRequest is the SetPendingDatasetRequest command payload.
 type SetPendingDatasetRequestRequest struct {
 	PendingDataset []byte // 0: octstr, M, max 254
@@ -206,6 +221,11 @@ func (v SetPendingDatasetRequestRequest) Clone() SetPendingDatasetRequestRequest
 		return out
 	}(v.PendingDataset)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (SetPendingDatasetRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetPendingDatasetRequest
 }
 
 func decodeGetActiveDatasetRequestRequest(n spec.Node) (any, error) {

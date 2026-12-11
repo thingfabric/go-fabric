@@ -43,7 +43,7 @@ func TestScanNetworksAnswersInACrowdedBand(t *testing.T) {
 		cfg.Network.WiFi = &node.WiFi{Driver: crowdedWiFi{n: 40}}
 	}}})
 	ctx := testContext(t)
-	res, err := fabrictest.Invoke(ctx, p, im.ConcreteCommandPath{Endpoint: 0, Cluster: netcomm.ClusterID, Command: netcomm.CmdScanNetworks}, netcomm.ScanNetworksRequest{})
+	res, err := fabrictest.Invoke(ctx, p, 0, netcomm.ScanNetworksRequest{})
 	if err != nil {
 		t.Fatalf("ScanNetworks with 40 access points in range: %v, want a ScanNetworksResponse", err)
 	}

@@ -49,6 +49,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
@@ -130,7 +131,7 @@ var openCommissioningWindowPath = im.ConcreteCommandPath{Endpoint: 0, Cluster: 0
 // administrator's enhanced window over the wire, a timed invoke.
 func openCommissioningWindow(t *testing.T, p *fabrictest.Pair) error {
 	t.Helper()
-	_, err := fabrictest.InvokeTimed(parityCtx(t), p, openCommissioningWindowPath, newOpenWindowRequest(t))
+	_, err := fabrictest.InvokeTimed(parityCtx(t), p, openCommissioningWindowPath.Endpoint, spec.CustomRequest{Cluster: openCommissioningWindowPath.Cluster, Command: openCommissioningWindowPath.Command, Fields: newOpenWindowRequest(t)})
 	return err
 }
 
@@ -201,7 +202,7 @@ func TestCommissioningWindowLifetime(t *testing.T) {
 				wg.Add(1)
 				go func() {
 					defer wg.Done()
-					_, results[i] = fabrictestseam.PairOf(p).Interaction().Invoke(ctx, openCommissioningWindowPath, newOpenWindowRequest(t), interaction.InvokeOptions{Timed: true})
+					_, results[i] = fabrictestseam.PairOf(p).Interaction().Invoke(ctx, openCommissioningWindowPath.Endpoint, spec.CustomRequest{Cluster: openCommissioningWindowPath.Cluster, Command: openCommissioningWindowPath.Command, Fields: newOpenWindowRequest(t)}, interaction.InvokeOptions{Timed: true})
 				}()
 			}
 			wg.Wait()

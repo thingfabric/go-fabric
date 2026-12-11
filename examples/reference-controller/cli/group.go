@@ -128,13 +128,13 @@ func joinGroup(group datatype.GroupID, keySet uint16, endpoints []datatype.Endpo
 
 // invoker is what a command is invoked through: a node.
 type invoker interface {
-	Invoke(ctx context.Context, path im.ConcreteCommandPath, fields spec.Encodable, opts interaction.InvokeOptions) (interaction.Result, error)
+	Invoke(ctx context.Context, ep datatype.EndpointNumber, req spec.RequestPayload, opts interaction.InvokeOptions) (interaction.Result, error)
 }
 
-// invokeOK invokes command 0x00 of a root-endpoint cluster (KeySetWrite,
-// JoinGroup) and wants Success.
-func invokeOK(ctx context.Context, n invoker, cluster datatype.ClusterID, fields spec.Encodable) error {
-	res, err := n.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: cluster, Command: 0x00, HasEndpoint: true, HasCluster: true, HasCommand: true}, fields, interaction.InvokeOptions{})
+// invokeOK invokes a command on the root endpoint (KeySetWrite, JoinGroup)
+// and wants Success.
+func invokeOK(ctx context.Context, n invoker, req spec.RequestPayload) error {
+	res, err := n.Invoke(ctx, 0, req, interaction.InvokeOptions{})
 	if err != nil {
 		return err
 	}
@@ -226,7 +226,7 @@ func cmdGroupCreate(e *env, args []string) error {
 			if err != nil {
 				return err
 			}
-			if err := invokeOK(ctx, n, gkmdef.ClusterID, keySetWrite(g.KeySetID, key)); err != nil {
+			if err := invokeOK(ctx, n, keySetWrite(g.KeySetID, key)); err != nil {
 				return fmt.Errorf("node %d KeySetWrite: %w", id, err)
 			}
 			hasGroupcast, err := servesGroupcast(ctx, n)
@@ -235,7 +235,7 @@ func cmdGroupCreate(e *env, args []string) error {
 			}
 			how := "Groupcast"
 			if hasGroupcast {
-				if err := invokeOK(ctx, n, groupcastdef.ClusterID, joinGroup(g.GroupID, g.KeySetID, g.Endpoints, true)); err != nil {
+				if err := invokeOK(ctx, n, joinGroup(g.GroupID, g.KeySetID, g.Endpoints, true)); err != nil {
 					return fmt.Errorf("node %d JoinGroup: %w", id, err)
 				}
 			} else {
@@ -283,7 +283,7 @@ func cmdGroupSend(e *env, args []string) error {
 	if err != nil {
 		return err
 	}
-	cp, cmd, err := p.commandPath(true)
+	_, req, cmd, err := p.commandPath(true)
 	if err != nil {
 		return errors.New("a group command is <Cluster>/<Command>")
 	}
@@ -298,7 +298,8 @@ func cmdGroupSend(e *env, args []string) error {
 		if err != nil {
 			return fmt.Errorf("group %d: %w (group create keeps the controller's key set)", gid, err)
 		}
-		if err := sender.Invoke(ctx, cp, fields, groups.RequestOptions{}); err != nil {
+		req.Fields = fields
+		if err := sender.Invoke(ctx, req, groups.RequestOptions{}); err != nil {
 			return fmt.Errorf("group send: %w", err)
 		}
 		e.printf("sent to group %d from node %d\n", gid, sender.NodeID())
@@ -367,7 +368,7 @@ func legacyJoin(ctx context.Context, n *client.Node, g groupRecord) error {
 	name := "group " + strconv.Itoa(int(g.GroupID))
 	targets := make([]acldef.AccessControlTargetStruct, 0, len(g.Endpoints))
 	for _, ep := range g.Endpoints {
-		res, err := n.Invoke(ctx, im.ConcreteCommandPath{Endpoint: ep, Cluster: groupsdef.ClusterID, Command: groupsdef.CmdAddGroup, HasEndpoint: true, HasCluster: true, HasCommand: true},
+		res, err := n.Invoke(ctx, ep,
 			groupsdef.AddGroupRequest{GroupId: g.GroupID, GroupName: name}, interaction.InvokeOptions{})
 		if err != nil {
 			return fmt.Errorf("AddGroup on endpoint %d: %w", ep, err)

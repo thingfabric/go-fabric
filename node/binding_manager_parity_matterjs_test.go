@@ -400,7 +400,7 @@ func TestBindingManagerNodeParityMatterJS(t *testing.T) {
 			t.Fatalf("UpdateNOC StatusCode %d, want Ok", got)
 		}
 		fabrictestseam.PairOf(b.pair).Peer().Disconnect(parityCtx(t), errors.New("UpdateNOC closed the fabric's sessions"))
-		res, err := fabrictest.Invoke(parityCtx(t), b.pair, im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0030, Command: 0x04}, nil)
+		res, err := fabrictest.Invoke(parityCtx(t), b.pair, 0, spec.CustomRequest{Cluster: 0x0030, Command: 0x04})
 		if err != nil {
 			t.Fatalf("CommissioningComplete: %v", err)
 		}
@@ -439,7 +439,7 @@ func TestBindingManagerNodeParityMatterJS(t *testing.T) {
 		b.writeBinding(t, 0, bindingdef.TargetStruct{Group: new(datatype.GroupID(45))})
 		b.waitReason(t, slog.LevelInfo, "Group binding waits for the fabric to hold a key for the group")
 		replace(t, b)
-		res, err := fabrictest.Invoke(parityCtx(t), b.pair, im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x003F, Command: 0x00}, keySetWrite{id: bqKeySet})
+		res, err := fabrictest.Invoke(parityCtx(t), b.pair, 0, spec.CustomRequest{Cluster: 0x003F, Command: 0x00, Fields: keySetWrite{id: bqKeySet}})
 		if err != nil || res.Status != im.StatusSuccess {
 			t.Fatalf("KeySetWrite: %+v %v", res, err)
 		}

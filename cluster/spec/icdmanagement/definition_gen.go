@@ -266,6 +266,11 @@ func (v RegisterClientRequest) Clone() RegisterClientRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (RegisterClientRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRegisterClient
+}
+
 // RegisterClientResponse is the RegisterClientResponse command payload.
 type RegisterClientResponse struct {
 	IcdCounter uint32 // 0: uint32, M
@@ -335,6 +340,11 @@ func (v UnregisterClientRequest) Clone() UnregisterClientRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (UnregisterClientRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdUnregisterClient
+}
+
 // StayActiveRequestRequest is the StayActiveRequest command payload.
 type StayActiveRequestRequest struct {
 	StayActiveDuration uint32 // 0: uint32, M
@@ -352,6 +362,11 @@ func (v *StayActiveRequestRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "StayActiveRequest",
 		spec.Bind(0, "StayActiveDuration", true, &v.StayActiveDuration, spec.DecodeUint[uint32](32)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (StayActiveRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdStayActiveRequest
 }
 
 // StayActiveResponse is the StayActiveResponse command payload.

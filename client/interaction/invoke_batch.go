@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -20,12 +21,21 @@ import (
 // db021da0).
 var ErrNoCommands = errors.New("interaction: an invoke needs at least one command")
 
-// CommandRequest is one command of an [Interaction.InvokeBatch]: its path
-// and its request fields (a generated request's value, nil for an empty
-// payload).
+// CommandRequest is one command of an [Interaction.InvokeBatch]: the
+// endpoint it goes to and its request — a generated <Command>Request, or a
+// [spec.CustomRequest] — which names the cluster and the command, so the
+// path is derived ([CommandRequest.Path]) and cannot name another command
+// than the payload's.
 type CommandRequest struct {
-	Path   im.ConcreteCommandPath
-	Fields spec.Encodable
+	Endpoint datatype.EndpointNumber
+	Request  spec.RequestPayload
+}
+
+// Path is the command path r is invoked on: its endpoint, and the cluster
+// and command its request names.
+func (r CommandRequest) Path() im.ConcreteCommandPath {
+	cluster, command := r.Request.RequestCommand()
+	return im.ConcreteCommandPath{Endpoint: r.Endpoint, Cluster: cluster, Command: command, HasEndpoint: true, HasCluster: true, HasCommand: true}
 }
 
 // InvokeBatch invokes cmds on the peer and returns one [Result] per
@@ -60,7 +70,10 @@ func (c *Interaction) InvokeBatch(ctx context.Context, cmds []CommandRequest, ma
 	// part carries it (ClientInteraction.ts:716-737).
 	paths := make([]im.ConcreteCommandPath, len(cmds))
 	for i, cmd := range cmds {
-		paths[i] = cmd.Path
+		if cmd.Request == nil {
+			return nil, fmt.Errorf("%w: command %d has no request", ErrNoCommands, i)
+		}
+		paths[i] = cmd.Path()
 	}
 	opts = opts.inferLargeMessage(paths...)
 	results := make([]Result, len(cmds))
@@ -111,9 +124,7 @@ func (c *Interaction) invokeBatch(ctx context.Context, cmds []CommandRequest, re
 	invokes := make([]im.CommandInvocation, len(cmds))
 	index := make(map[uint16]int, len(cmds))
 	for i, cmd := range cmds {
-		path := cmd.Path
-		path.HasEndpoint, path.HasCluster, path.HasCommand = true, true, true
-		invokes[i] = im.CommandInvocation{Path: path, Fields: cmd.Fields}
+		invokes[i] = im.CommandInvocation{Path: cmd.Path(), Fields: cmd.Request}
 		if multiple {
 			invokes[i].CommandRef, invokes[i].HasCommandRef = refs[i], true
 			index[refs[i]] = i

@@ -56,8 +56,7 @@ func TestHostViewOverTheWire(t *testing.T) {
 		t.Fatal(err)
 	}
 	lightEP, _ := b.light.EndpointNumber()
-	toggle := im.ConcreteCommandPath{Endpoint: lightEP, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdToggle}
-	if _, err := fabrictest.Invoke(ctx, pair, toggle, nil); err != nil {
+	if _, err := fabrictest.Invoke(ctx, pair, lightEP, onoffdef.ToggleRequest{}); err != nil {
 		t.Fatal(err)
 	}
 	mu.Lock()

@@ -71,7 +71,7 @@ func TestOnChangedReportsTheOrigin(t *testing.T) {
 		t.Fatalf("after the write returned the callback ran %d times, want once (inline)", len(got))
 	}
 	on := im.ConcreteCommandPath{Endpoint: ep, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdOn}
-	if _, err := fabrictest.Invoke(ctx, pair, on, nil); err != nil {
+	if _, err := fabrictest.Invoke(ctx, pair, on.Endpoint, spec.CustomRequest{Cluster: on.Cluster, Command: on.Command}); err != nil {
 		t.Fatal(err)
 	}
 	if got := typed.get(); len(got) != 2 {

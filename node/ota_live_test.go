@@ -43,7 +43,6 @@ import (
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
@@ -277,7 +276,7 @@ func TestLiveOTAProvider(t *testing.T) {
 	announce := otadef.AnnounceOtaProviderRequest{
 		ProviderNodeId: 0x4321, VendorId: 0xFFF1, AnnouncementReason: otadef.AnnouncementReasonUpdateAvailable, Endpoint: provEP.ID,
 	}
-	if _, err := reqCtl.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: otadef.ClusterID, Command: otadef.CmdAnnounceOtaProvider}, announce, interaction.InvokeOptions{}); err != nil {
+	if _, err := reqCtl.Invoke(ctx, 0, announce, interaction.InvokeOptions{}); err != nil {
 		t.Fatalf("AnnounceOTAProvider: %v", err)
 	}
 
@@ -373,8 +372,7 @@ func TestLiveDiagnosticLogsBDX(t *testing.T) {
 	ctl := f.commission(ctx, t, n, 0x4323, "logs")
 
 	designator := "logs.txt"
-	res, err := ctl.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: diaglogsdef.ClusterID, Command: diaglogsdef.CmdRetrieveLogsRequest},
-		diaglogsdef.RetrieveLogsRequestRequest{Intent: diaglogsdef.IntentEndUserSupport, RequestedProtocol: diaglogsdef.TransferProtocolBdx, TransferFileDesignator: &designator},
+	res, err := ctl.Invoke(ctx, 0, diaglogsdef.RetrieveLogsRequestRequest{Intent: diaglogsdef.IntentEndUserSupport, RequestedProtocol: diaglogsdef.TransferProtocolBdx, TransferFileDesignator: &designator},
 		interaction.InvokeOptions{})
 	if err != nil {
 		t.Fatalf("RetrieveLogsRequest: %v", err)

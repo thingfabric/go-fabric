@@ -200,6 +200,11 @@ func (v LaunchAppRequest) Clone() LaunchAppRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (LaunchAppRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdLaunchApp
+}
+
 // StopAppRequest is the StopApp command payload.
 type StopAppRequest struct {
 	Application *ApplicationStruct // 0: ApplicationStruct, AP, desc
@@ -234,6 +239,11 @@ func (v StopAppRequest) Clone() StopAppRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (StopAppRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdStopApp
+}
+
 // HideAppRequest is the HideApp command payload.
 type HideAppRequest struct {
 	Application *ApplicationStruct // 0: ApplicationStruct, AP, desc
@@ -266,6 +276,11 @@ func (v HideAppRequest) Clone() HideAppRequest {
 		return &x
 	}(v.Application)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (HideAppRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdHideApp
 }
 
 // LauncherResponse is the LauncherResponse command payload.

@@ -126,6 +126,11 @@ func (v RetrieveLogsRequestRequest) Clone() RetrieveLogsRequestRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (RetrieveLogsRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRetrieveLogsRequest
+}
+
 // RetrieveLogsResponse is the RetrieveLogsResponse command payload.
 type RetrieveLogsResponse struct {
 	Status        StatusEnum // 0: StatusEnum, M

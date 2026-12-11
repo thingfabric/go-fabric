@@ -130,9 +130,12 @@ type Result struct {
 	Err error
 }
 
-// Invoke invokes one command on a fresh exchange and returns the peer's
-// answer; a status other than Success is a *StatusError. fields is the
-// request payload (a generated request's value), nil for an empty one.
+// Invoke invokes one command on endpoint ep of the peer and returns the
+// peer's answer; a status other than Success is a *StatusError. req is the
+// request — a generated <Command>Request, or a [spec.CustomRequest] — and
+// names the cluster and the command; the path is derived from it and ep
+// ([CommandRequest.Path]), so path and payload cannot disagree. A nil req
+// is [ErrNoCommands].
 // Mirrors matter.js ClientInteraction.#invokeSingle
 // (ClientInteraction.ts:487-527) with InteractionClientMessenger
 // .sendInvokeCommand (interaction/InteractionMessenger.ts:1206-1253) at
@@ -158,13 +161,17 @@ type Result struct {
 // then differ from the call order (ClientInteraction.ts:703-714).
 //
 // Errors of the exchange layer pass through unchanged.
-func (c *Interaction) Invoke(ctx context.Context, path im.ConcreteCommandPath, fields spec.Encodable, opts InvokeOptions) (Result, error) {
-	path.HasEndpoint, path.HasCluster, path.HasCommand = true, true, true
+func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, req spec.RequestPayload, opts InvokeOptions) (Result, error) {
+	if req == nil {
+		return Result{}, ErrNoCommands
+	}
+	cmd := CommandRequest{Endpoint: ep, Request: req}
+	path := cmd.Path()
 	opts = opts.inferLargeMessage(path)
 	// Batching buys nothing when the peer takes one path per invoke
 	// (ClientInteraction.ts:723-730).
 	if c.maxPathsPerInvoke() > 1 && batchable(path, opts) {
-		res, answered, err := c.invokeBatched(ctx, CommandRequest{Path: path, Fields: fields}, opts)
+		res, answered, err := c.invokeBatched(ctx, cmd, opts)
 		switch {
 		case err != nil:
 			return Result{}, err
@@ -175,7 +182,7 @@ func (c *Interaction) Invoke(ctx context.Context, path im.ConcreteCommandPath, f
 		}
 		return res, nil
 	}
-	entries, err := c.exchangeInvoke(ctx, []im.CommandInvocation{{Path: path, Fields: fields}}, opts)
+	entries, err := c.exchangeInvoke(ctx, []im.CommandInvocation{{Path: path, Fields: req}}, opts)
 	if err != nil || opts.SuppressResponse {
 		return Result{}, err
 	}

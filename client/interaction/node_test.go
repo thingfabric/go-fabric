@@ -93,7 +93,7 @@ func TestAgainstTheNode(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	res, err := c.Invoke(ctx, armPath, gencomm.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 1}, interaction.InvokeOptions{})
+	res, err := c.Invoke(ctx, armPath.Endpoint, spec.CustomRequest{Cluster: armPath.Cluster, Command: armPath.Command, Fields: gencomm.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 1}}, interaction.InvokeOptions{})
 	if err != nil {
 		t.Fatalf("ArmFailSafe: %v", err)
 	}
@@ -102,7 +102,7 @@ func TestAgainstTheNode(t *testing.T) {
 		t.Fatalf("ArmFailSafeResponse %+v (%v)", arm, err)
 	}
 
-	_, err = c.Invoke(ctx, im.ConcreteCommandPath{Cluster: gencomm.ClusterID, Command: 0x77}, nil, interaction.InvokeOptions{ExtendedFailSafeTimeout: true})
+	_, err = c.Invoke(ctx, 0, spec.CustomRequest{Cluster: gencomm.ClusterID, Command: 0x77}, interaction.InvokeOptions{ExtendedFailSafeTimeout: true})
 	var se *interaction.StatusError
 	if !errors.As(err, &se) || se.Status != im.StatusUnsupportedCommand {
 		t.Fatalf("unknown command: %v", err)

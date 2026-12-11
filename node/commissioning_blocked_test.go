@@ -86,10 +86,9 @@ func TestCommissioningBlockedRefusesAdministrator(t *testing.T) {
 	salt := make([]byte, 32)
 	_, _ = rand.Read(verifier)
 	_, _ = rand.Read(salt)
-	_, err = ix.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: admincommdef.ClusterID, Command: admincommdef.CmdOpenCommissioningWindow},
-		admincommdef.OpenCommissioningWindowRequest{
-			CommissioningTimeout: 180, PakePasscodeVerifier: verifier, Discriminator: 0x0133, Iterations: 1000, Salt: salt,
-		}, interaction.InvokeOptions{Timed: true, TimedTimeout: 5 * time.Second})
+	_, err = ix.Invoke(ctx, 0, admincommdef.OpenCommissioningWindowRequest{
+		CommissioningTimeout: 180, PakePasscodeVerifier: verifier, Discriminator: 0x0133, Iterations: 1000, Salt: salt,
+	}, interaction.InvokeOptions{Timed: true, TimedTimeout: 5 * time.Second})
 	var se *interaction.StatusError
 	if !errors.As(err, &se) || se.Status != im.StatusFailure || se.ClusterStatus != nil {
 		t.Fatalf("OpenCommissioningWindow while blocked: %v, want FAILURE without a cluster status", err)

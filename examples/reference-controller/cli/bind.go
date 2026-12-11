@@ -203,7 +203,7 @@ func bindGroup(ctx context.Context, e *env, s *stack, src *client.Node, srcEP da
 	if err != nil {
 		return err
 	}
-	if err := invokeOK(ctx, src, gkmdef.ClusterID, keySetWrite(g.KeySetID, key)); err != nil {
+	if err := invokeOK(ctx, src, keySetWrite(g.KeySetID, key)); err != nil {
 		return fmt.Errorf("KeySetWrite: %w", err)
 	}
 	if err := appendEntry(ctx, src, listPath(0, gkmdef.ClusterID), gkmdef.GroupKeyMapStruct{GroupId: gid, GroupKeySetId: g.KeySetID}, mapsGroup(uint64(gid))); err != nil {

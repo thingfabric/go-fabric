@@ -17,7 +17,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // Kind is what a binding entry resolved to — matter.js BindingResolution's
@@ -95,9 +94,11 @@ type peerSet interface {
 // GroupTarget sends to one group — the IM face of a group peer, matter.js
 // ClientGroupInteraction (packages/node/src/node/client/
 // ClientGroupInteraction.ts:33-81): invoke only, group-addressed, no
-// answer. The group sender of package groups provides it.
+// answer. The group sender of package groups provides it. req names the
+// cluster and the command (a generated <Command>Request or a
+// [spec.CustomRequest]); a group path carries no endpoint.
 type GroupTarget interface {
-	Invoke(ctx context.Context, path im.ConcreteCommandPath, fields spec.Encodable) error
+	Invoke(ctx context.Context, req spec.RequestPayload) error
 }
 
 // GroupSender gives the [GroupTarget] of a fabric's group — matter.js's

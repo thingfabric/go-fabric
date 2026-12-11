@@ -429,6 +429,11 @@ func (v SetTargetRequest) Clone() SetTargetRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SetTargetRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetTarget
+}
+
 // StepRequest is the Step command payload.
 type StepRequest struct {
 	Direction     StepDirectionEnum   // 0: StepDirectionEnum, M
@@ -467,6 +472,11 @@ func (v StepRequest) Clone() StepRequest {
 		return &x
 	}(v.Speed)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (StepRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdStep
 }
 
 func decodeSetTargetRequest(n spec.Node) (any, error) { return spec.DecodeStruct[SetTargetRequest](n) }

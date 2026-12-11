@@ -418,7 +418,7 @@ func TestGoControllerSubscribesReferenceBridge(t *testing.T) {
 	t.Logf("priming report: OnOff = %v", first)
 	toggle := func() {
 		t.Helper()
-		if _, err := c.Invoke(ctx, im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(light), Cluster: 0x0006, Command: 0x02}, nil, interaction.InvokeOptions{}); err != nil {
+		if _, err := c.Invoke(ctx, datatype.EndpointNumber(light), spec.CustomRequest{Cluster: 0x0006, Command: 0x02}, interaction.InvokeOptions{}); err != nil {
 			br.dump(t)
 			t.Fatalf("Toggle: %v", err)
 		}

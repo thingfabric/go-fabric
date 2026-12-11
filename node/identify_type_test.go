@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
@@ -76,7 +77,7 @@ func TestIdentifyTypeThroughTheFacade(t *testing.T) {
 			t.Errorf("%s: IdentifyType = %#v, want %d", tc.name, v.Value, tc.want)
 		}
 	}
-	if _, err := fabrictest.Invoke(ctx, pair, cmdPath(1, identifydef.ClusterID, identifydef.CmdIdentify), identifydef.IdentifyRequest{IdentifyTime: 3}); err != nil {
+	if _, err := fabrictest.Invoke(ctx, pair, cmdPath(1, identifydef.ClusterID, identifydef.CmdIdentify).Endpoint, spec.CustomRequest{Cluster: cmdPath(1, identifydef.ClusterID, identifydef.CmdIdentify).Cluster, Command: cmdPath(1, identifydef.ClusterID, identifydef.CmdIdentify).Command, Fields: identifydef.IdentifyRequest{IdentifyTime: 3}}); err != nil {
 		t.Fatalf("Identify on the Aggregator: %v", err)
 	}
 	h.mu.Lock()

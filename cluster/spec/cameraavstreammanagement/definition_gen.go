@@ -851,6 +851,11 @@ func (v *AudioStreamAllocateRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (AudioStreamAllocateRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAudioStreamAllocate
+}
+
 // AudioStreamAllocateResponse is the AudioStreamAllocateResponse command payload.
 type AudioStreamAllocateResponse struct {
 	AudioStreamId uint16 // 0: AudioStreamID, M
@@ -892,6 +897,11 @@ func (v *AudioStreamDeallocateRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AudioStreamDeallocate",
 		spec.Bind(0, "AudioStreamId", true, &v.AudioStreamId, spec.DecodeUint[uint16](16)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (AudioStreamDeallocateRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAudioStreamDeallocate
 }
 
 // VideoStreamAllocateRequest is the VideoStreamAllocate command payload.
@@ -965,6 +975,11 @@ func (v VideoStreamAllocateRequest) Clone() VideoStreamAllocateRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (VideoStreamAllocateRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdVideoStreamAllocate
+}
+
 // VideoStreamAllocateResponse is the VideoStreamAllocateResponse command payload.
 type VideoStreamAllocateResponse struct {
 	VideoStreamId uint16 // 0: VideoStreamID, M
@@ -1036,6 +1051,11 @@ func (v VideoStreamModifyRequest) Clone() VideoStreamModifyRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (VideoStreamModifyRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdVideoStreamModify
+}
+
 // VideoStreamDeallocateRequest is the VideoStreamDeallocate command payload.
 type VideoStreamDeallocateRequest struct {
 	VideoStreamId uint16 // 0: VideoStreamID, M
@@ -1053,6 +1073,11 @@ func (v *VideoStreamDeallocateRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "VideoStreamDeallocate",
 		spec.Bind(0, "VideoStreamId", true, &v.VideoStreamId, spec.DecodeUint[uint16](16)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (VideoStreamDeallocateRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdVideoStreamDeallocate
 }
 
 // SnapshotStreamAllocateRequest is the SnapshotStreamAllocate command payload.
@@ -1112,6 +1137,11 @@ func (v SnapshotStreamAllocateRequest) Clone() SnapshotStreamAllocateRequest {
 		return &x
 	}(v.OsdEnabled)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (SnapshotStreamAllocateRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSnapshotStreamAllocate
 }
 
 // SnapshotStreamAllocateResponse is the SnapshotStreamAllocateResponse command payload.
@@ -1185,6 +1215,11 @@ func (v SnapshotStreamModifyRequest) Clone() SnapshotStreamModifyRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SnapshotStreamModifyRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSnapshotStreamModify
+}
+
 // SnapshotStreamDeallocateRequest is the SnapshotStreamDeallocate command payload.
 type SnapshotStreamDeallocateRequest struct {
 	SnapshotStreamId uint16 // 0: SnapshotStreamID, M
@@ -1202,6 +1237,11 @@ func (v *SnapshotStreamDeallocateRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "SnapshotStreamDeallocate",
 		spec.Bind(0, "SnapshotStreamId", true, &v.SnapshotStreamId, spec.DecodeUint[uint16](16)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (SnapshotStreamDeallocateRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSnapshotStreamDeallocate
 }
 
 // SetStreamPrioritiesRequest is the SetStreamPriorities command payload.
@@ -1239,6 +1279,11 @@ func (v SetStreamPrioritiesRequest) Clone() SetStreamPrioritiesRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SetStreamPrioritiesRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetStreamPriorities
+}
+
 // CaptureSnapshotRequest is the CaptureSnapshot command payload.
 type CaptureSnapshotRequest struct {
 	SnapshotStreamId    spec.Nullable[uint16] // 0: SnapshotStreamID, M, X
@@ -1259,6 +1304,11 @@ func (v *CaptureSnapshotRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(0, "SnapshotStreamId", true, &v.SnapshotStreamId, spec.DecodeNullable(spec.DecodeUint[uint16](16))),
 		spec.Bind(1, "RequestedResolution", true, &v.RequestedResolution, spec.DecodeStruct[VideoResolutionStruct]),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (CaptureSnapshotRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdCaptureSnapshot
 }
 
 // CaptureSnapshotResponse is the CaptureSnapshotResponse command payload.

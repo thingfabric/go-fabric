@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	accesscontroldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
@@ -82,7 +83,7 @@ func TestFabricRemovalReachesAnotherFabricsSubscription(t *testing.T) {
 					t.Fatal(err)
 				}
 			} else {
-				if _, err := fabrictest.Invoke(ctx, b, cmdPath(0, opcreds.ClusterID, opcreds.CmdRemoveFabric), opcreds.RemoveFabricRequest{FabricIndex: ai}); err != nil {
+				if _, err := fabrictest.Invoke(ctx, b, cmdPath(0, opcreds.ClusterID, opcreds.CmdRemoveFabric).Endpoint, spec.CustomRequest{Cluster: cmdPath(0, opcreds.ClusterID, opcreds.CmdRemoveFabric).Cluster, Command: cmdPath(0, opcreds.ClusterID, opcreds.CmdRemoveFabric).Command, Fields: opcreds.RemoveFabricRequest{FabricIndex: ai}}); err != nil {
 					t.Fatal(err)
 				}
 			}

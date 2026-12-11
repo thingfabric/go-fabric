@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -29,9 +30,9 @@ func TestInvokeBatchOneExchange(t *testing.T) {
 	s := newScripted(t)
 	c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 	cmds := []interaction.CommandRequest{
-		{Path: armPath, Fields: gencomm.ArmFailSafeRequest{ExpiryLengthSeconds: 60}},
-		{Path: armPath},
-		{Path: armPath},
+		{Endpoint: armPath.Endpoint, Request: gencomm.ArmFailSafeRequest{ExpiryLengthSeconds: 60}},
+		{Endpoint: armPath.Endpoint, Request: spec.CustomRequest{Cluster: armPath.Cluster, Command: armPath.Command}},
+		{Endpoint: armPath.Endpoint, Request: spec.CustomRequest{Cluster: armPath.Cluster, Command: armPath.Command}},
 	}
 	done := make(chan batchResult, 1)
 	go func() {
@@ -72,7 +73,7 @@ func TestInvokeBatchRefusals(t *testing.T) {
 	if _, err := c.InvokeBatch(context.Background(), nil, 1, interaction.InvokeOptions{}); !errors.Is(err, interaction.ErrNoCommands) {
 		t.Fatalf("no command: %v", err)
 	}
-	if _, err := c.InvokeBatch(context.Background(), []interaction.CommandRequest{{Path: armPath}}, 0, interaction.InvokeOptions{}); err == nil {
+	if _, err := c.InvokeBatch(context.Background(), []interaction.CommandRequest{{Endpoint: armPath.Endpoint, Request: spec.CustomRequest{Cluster: armPath.Cluster, Command: armPath.Command}}}, 0, interaction.InvokeOptions{}); err == nil {
 		t.Fatal("a batch size of 0 was accepted")
 	}
 }

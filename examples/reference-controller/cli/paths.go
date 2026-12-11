@@ -165,31 +165,32 @@ func (p path) attributePath() (im.ConcreteAttributePath, *spec.Attribute, error)
 	return ap, a, nil
 }
 
-// commandPath resolves p's element as a request command; endpoint and
-// cluster must be concrete unless group is set (a group command has no
-// endpoint).
-func (p path) commandPath(group bool) (im.ConcreteCommandPath, *spec.Command, error) {
+// commandPath resolves p's element as a request command: the endpoint and
+// the request naming the cluster and the command, its Fields left for the
+// caller. Endpoint and cluster must be concrete unless group is set (a
+// group command has no endpoint).
+func (p path) commandPath(group bool) (datatype.EndpointNumber, spec.CustomRequest, *spec.Command, error) {
 	if !p.hasCluster || p.element == "" || (!group && !p.hasEP) {
-		return im.ConcreteCommandPath{}, nil, errors.New("a command path is concrete: <endpoint>/<Cluster>/<Command>")
+		return 0, spec.CustomRequest{}, nil, errors.New("a command path is concrete: <endpoint>/<Cluster>/<Command>")
 	}
-	cp := im.ConcreteCommandPath{Endpoint: p.endpoint, HasEndpoint: p.hasEP, Cluster: p.cluster, HasCluster: true, HasCommand: true}
+	req := spec.CustomRequest{Cluster: p.cluster}
 	if n, err := parseU32(p.element); err == nil {
-		cp.Command = datatype.CommandID(n)
+		req.Command = datatype.CommandID(n)
 		if p.def != nil {
-			return cp, p.def.Command(datatype.CommandID(n), spec.Request), nil
+			return p.endpoint, req, p.def.Command(datatype.CommandID(n), spec.Request), nil
 		}
-		return cp, nil, nil
+		return p.endpoint, req, nil, nil
 	}
 	if p.def == nil {
-		return cp, nil, fmt.Errorf("command %q: no definition of the cluster; give its id", p.element)
+		return 0, req, nil, fmt.Errorf("command %q: no definition of the cluster; give its id", p.element)
 	}
 	for i := range p.def.Commands {
 		if c := &p.def.Commands[i]; c.Direction == spec.Request && strings.EqualFold(c.Name, p.element) {
-			cp.Command = c.ID
-			return cp, c, nil
+			req.Command = c.ID
+			return p.endpoint, req, c, nil
 		}
 	}
-	return cp, nil, fmt.Errorf("%s has no command %q", p.def.Name, p.element)
+	return 0, req, nil, fmt.Errorf("%s has no command %q", p.def.Name, p.element)
 }
 
 // eventPath resolves p's element as an event.

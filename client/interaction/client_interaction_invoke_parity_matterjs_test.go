@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -41,7 +42,7 @@ func ciPath(ep datatype.EndpointNumber, cmd datatype.CommandID) im.ConcreteComma
 func ciInvoke(ctx context.Context, c *interaction.Interaction, path im.ConcreteCommandPath, opts interaction.InvokeOptions) <-chan invokeResult {
 	ch := make(chan invokeResult, 1)
 	go func() {
-		res, err := c.Invoke(ctx, path, nil, opts)
+		res, err := c.Invoke(ctx, path.Endpoint, spec.CustomRequest{Cluster: path.Cluster, Command: path.Command}, opts)
 		ch <- invokeResult{res, err}
 	}()
 	return ch
@@ -181,7 +182,7 @@ func TestClientInteractionInvokeCommandRefWireHandling(t *testing.T) {
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
-		if _, err := c.Invoke(ctx, ciPath(1, ciOff), nil, interaction.InvokeOptions{}); !errors.Is(err, context.Canceled) {
+		if _, err := c.Invoke(ctx, 1, spec.CustomRequest{Cluster: ciOnOffCluster, Command: ciOff}, interaction.InvokeOptions{}); !errors.Is(err, context.Canceled) {
 			t.Fatalf("err %v, want context.Canceled", err)
 		}
 		ciNothingSent(t, s)
@@ -194,7 +195,7 @@ func TestClientInteractionInvokeCommandRefWireHandling(t *testing.T) {
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		ctx, cancel := context.WithDeadline(context.Background(), time.Unix(0, 0))
 		defer cancel()
-		if _, err := c.Invoke(ctx, ciPath(1, ciOff), nil, interaction.InvokeOptions{}); !errors.Is(err, context.DeadlineExceeded) {
+		if _, err := c.Invoke(ctx, 1, spec.CustomRequest{Cluster: ciOnOffCluster, Command: ciOff}, interaction.InvokeOptions{}); !errors.Is(err, context.DeadlineExceeded) {
 			t.Fatalf("err %v, want context.DeadlineExceeded", err)
 		}
 		ciNothingSent(t, s)

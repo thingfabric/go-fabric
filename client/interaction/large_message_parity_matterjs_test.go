@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/route"
 )
@@ -125,7 +126,7 @@ func TestInvokeLargeMessageParity(t *testing.T) {
 			p := &recordingProvider{}
 			var o InvokeOptions
 			o.LargeMessage = &yes
-			if _, err := Bind(p, Config{}).Invoke(context.Background(), toggle, nil, o); !errors.Is(err, errRecorded) {
+			if _, err := Bind(p, Config{}).Invoke(context.Background(), toggle.Endpoint, spec.CustomRequest{Cluster: toggle.Cluster, Command: toggle.Command}, o); !errors.Is(err, errRecorded) {
 				t.Fatal(err)
 			}
 			if r := p.required(); len(r) != 1 || !isTCP(r[0]) {
@@ -136,7 +137,7 @@ func TestInvokeLargeMessageParity(t *testing.T) {
 			p := &recordingProvider{}
 			var o InvokeOptions
 			o.LargeMessage = &yes
-			cmds := []CommandRequest{{Path: toggle}, {Path: toggle}, {Path: toggle}}
+			cmds := []CommandRequest{batchCmd(toggle), batchCmd(toggle), batchCmd(toggle)}
 			if _, err := Bind(p, Config{}).InvokeBatch(context.Background(), cmds, 2, o); !errors.Is(err, errRecorded) {
 				t.Fatal(err)
 			}
@@ -208,7 +209,7 @@ func TestInferLargeMessageParity(t *testing.T) {
 		t.Parallel()
 		t.Run("for a single L command the caller left undecided", func(t *testing.T) {
 			p := &recordingProvider{}
-			if _, err := Bind(p, Config{}).Invoke(context.Background(), captureSnapshot, nil, InvokeOptions{}); !errors.Is(err, errRecorded) {
+			if _, err := Bind(p, Config{}).Invoke(context.Background(), captureSnapshot.Endpoint, spec.CustomRequest{Cluster: captureSnapshot.Cluster, Command: captureSnapshot.Command}, InvokeOptions{}); !errors.Is(err, errRecorded) {
 				t.Fatal(err)
 			}
 			if r := p.required(); len(r) != 1 || !isTCP(r[0]) {
@@ -219,7 +220,7 @@ func TestInferLargeMessageParity(t *testing.T) {
 			p := &recordingProvider{}
 			var o InvokeOptions
 			o.LargeMessage = &no
-			if _, err := Bind(p, Config{}).Invoke(context.Background(), captureSnapshot, nil, o); !errors.Is(err, errRecorded) {
+			if _, err := Bind(p, Config{}).Invoke(context.Background(), captureSnapshot.Endpoint, spec.CustomRequest{Cluster: captureSnapshot.Cluster, Command: captureSnapshot.Command}, o); !errors.Is(err, errRecorded) {
 				t.Fatal(err)
 			}
 			if r := p.required(); len(r) != 1 || r[0] != nil {
@@ -228,7 +229,7 @@ func TestInferLargeMessageParity(t *testing.T) {
 		})
 		t.Run("for every part of a split invoke when one command carries L", func(t *testing.T) {
 			p := &recordingProvider{}
-			cmds := []CommandRequest{{Path: toggle}, {Path: captureSnapshot}}
+			cmds := []CommandRequest{batchCmd(toggle), batchCmd(captureSnapshot)}
 			if _, err := Bind(p, Config{}).InvokeBatch(context.Background(), cmds, 1, InvokeOptions{}); !errors.Is(err, errRecorded) {
 				t.Fatal(err)
 			}
@@ -239,7 +240,7 @@ func TestInferLargeMessageParity(t *testing.T) {
 		})
 		t.Run("for no command without L", func(t *testing.T) {
 			p := &recordingProvider{}
-			if _, err := Bind(p, Config{}).Invoke(context.Background(), toggle, nil, InvokeOptions{}); !errors.Is(err, errRecorded) {
+			if _, err := Bind(p, Config{}).Invoke(context.Background(), toggle.Endpoint, spec.CustomRequest{Cluster: toggle.Cluster, Command: toggle.Command}, InvokeOptions{}); !errors.Is(err, errRecorded) {
 				t.Fatal(err)
 			}
 			if r := p.required(); len(r) != 1 || r[0] != nil {
@@ -247,4 +248,9 @@ func TestInferLargeMessageParity(t *testing.T) {
 			}
 		})
 	})
+}
+
+// batchCmd is the batch command invoking path p with an empty request.
+func batchCmd(p im.ConcreteCommandPath) CommandRequest {
+	return CommandRequest{Endpoint: p.Endpoint, Request: spec.CustomRequest{Cluster: p.Cluster, Command: p.Command}}
 }

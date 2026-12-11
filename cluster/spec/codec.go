@@ -541,6 +541,43 @@ type ResponsePayload interface {
 	ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID)
 }
 
+// RequestPayload is a request command payload that names its command: a
+// generated <Command>Request, or a [CustomRequest]. A client invoke takes
+// the payload alone and derives the command path's cluster and command
+// from it, so a payload cannot travel under another command's path; the
+// endpoint stays outside the payload.
+type RequestPayload interface {
+	Encodable
+	RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID)
+}
+
+// CustomRequest is a request payload the generated packages do not carry:
+// a command of a cluster the snapshot does not model, or fields composed
+// at run time (a command line that takes the command by name and its
+// fields as JSON). It names its cluster and command beside the fields, so
+// it is one value as a generated request is. Nil Fields is the empty
+// structure.
+type CustomRequest struct {
+	Cluster datatype.ClusterID
+	Command datatype.CommandID
+	Fields  Encodable
+}
+
+// RequestCommand implements [RequestPayload].
+func (r CustomRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return r.Cluster, r.Command
+}
+
+// EncodeTLV implements [Encodable]: the fields, or the empty structure.
+func (r CustomRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
+	if r.Fields == nil {
+		enc.StartStruct(tag)
+		_ = enc.EndContainer()
+		return
+	}
+	r.Fields.EncodeTLV(enc, tag)
+}
+
 // List is a list of generated values that encodes as a TLV array — what a
 // server returns for a list attribute of structs.
 type List[T Encodable] []T

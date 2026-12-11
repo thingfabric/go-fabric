@@ -573,17 +573,14 @@ func TestRequestorSignallingOverTheWire(t *testing.T) {
 	upsert(t, r,
 		makeSession(withID(sessionID), withPeer(bridgetest.DefaultControllerNodeID), withFabric(uint8(own))),
 		makeSession(withID(sessionID), withPeer(bridgetest.DefaultControllerNodeID), withFabric(uint8(own+1))))
-	path := func(cmd datatype.CommandID) im.ConcreteCommandPath {
-		return im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(ep), Cluster: wrdef.ClusterID, Command: cmd, HasEndpoint: true}
-	}
-	res, err := fabrictest.Invoke(ctx, pair, path(wrdef.CmdAnswer), wrdef.AnswerRequest{WebRtcSessionId: sessionID, Sdp: "v=0"})
+	res, err := fabrictest.Invoke(ctx, pair, datatype.EndpointNumber(ep), wrdef.AnswerRequest{WebRtcSessionId: sessionID, Sdp: "v=0"})
 	if err != nil || res.Status != im.StatusSuccess {
 		t.Fatalf("Answer: %+v, %v", res, err)
 	}
 	if want := []answered{{bridgetest.DefaultControllerNodeID, "v=0"}}; !slices.Equal(rec.answers, want) {
 		t.Fatalf("answers %+v", rec.answers)
 	}
-	res, err = fabrictest.Invoke(ctx, pair, path(wrdef.CmdOffer), wrdef.OfferRequest{WebRtcSessionId: 999, Sdp: "v=0"})
+	res, err = fabrictest.Invoke(ctx, pair, datatype.EndpointNumber(ep), wrdef.OfferRequest{WebRtcSessionId: 999, Sdp: "v=0"})
 	if res.Status != im.StatusNotFound {
 		t.Fatalf("Offer of an unknown session: %+v, %v", res, err)
 	}

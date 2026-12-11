@@ -581,7 +581,7 @@ func TestParityMatterJS_ZoneManagementServerTestInteraction(t *testing.T) {
 	}
 	invoke := func(t *testing.T, cmd datatype.CommandID, fields spec.Encodable) client.Result {
 		t.Helper()
-		res, err := fabrictest.Invoke(wireCtx(t), pair, im.ConcreteCommandPath{Endpoint: ep, Cluster: zmdef.ClusterID, Command: cmd, HasEndpoint: true}, fields)
+		res, err := fabrictest.Invoke(wireCtx(t), pair, ep, spec.CustomRequest{Cluster: zmdef.ClusterID, Command: cmd, Fields: fields})
 		if err != nil && res.Status == im.StatusSuccess { // a refusal comes back as its status and an error
 			t.Fatal(err)
 		}

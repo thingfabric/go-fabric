@@ -814,7 +814,7 @@ func (c *ICDClient) abandoned(op *icdOperation, err error) error {
 
 // registerClient invokes RegisterClient and returns the response's counter.
 func (c *ICDClient) registerClient(ctx context.Context, req icddef.RegisterClientRequest) (uint32, error) {
-	res, err := c.n.Invoke(withoutICDHold(ctx), CommandPath{Endpoint: 0, Cluster: icddef.ClusterID, Command: icddef.CmdRegisterClient}, req, InvokeOptions{})
+	res, err := c.n.Invoke(withoutICDHold(ctx), 0, req, InvokeOptions{})
 	if err != nil {
 		return 0, err
 	}
@@ -895,8 +895,7 @@ func (c *ICDClient) unregisterOnPeer(op *icdOperation) error {
 	if !ok {
 		return fmt.Errorf("%w: ICD unregistration was abandoned", ErrICDAbandoned)
 	}
-	_, err = c.n.Invoke(withoutICDHold(op.ctx), CommandPath{Endpoint: 0, Cluster: icddef.ClusterID, Command: icddef.CmdUnregisterClient},
-		icddef.UnregisterClientRequest{CheckInNodeId: own, VerificationKey: &key}, InvokeOptions{})
+	_, err = c.n.Invoke(withoutICDHold(op.ctx), 0, icddef.UnregisterClientRequest{CheckInNodeId: own, VerificationKey: &key}, InvokeOptions{})
 	return err
 }
 
@@ -949,8 +948,7 @@ func (c *ICDClient) clearLocal(op *icdOperation) (key []byte, ok bool) {
 // it promised; the wakefulness keeps the peer awake that long. Mirrors
 // matter.js IcdClient.ts:706-713 (Core §9.16.7.4).
 func (c *ICDClient) StayActive(ctx context.Context, d time.Duration) (time.Duration, error) {
-	res, err := c.n.Invoke(ctx, CommandPath{Endpoint: 0, Cluster: icddef.ClusterID, Command: icddef.CmdStayActiveRequest},
-		icddef.StayActiveRequestRequest{StayActiveDuration: uint32(d.Milliseconds())}, InvokeOptions{}) //nolint:gosec // G115: a request's milliseconds
+	res, err := c.n.Invoke(ctx, 0, icddef.StayActiveRequestRequest{StayActiveDuration: uint32(d.Milliseconds())}, InvokeOptions{}) //nolint:gosec // G115: a request's milliseconds
 	if err != nil {
 		return 0, err
 	}

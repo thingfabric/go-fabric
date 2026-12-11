@@ -142,7 +142,7 @@ func (lv *live) toggle(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if err := lv.run(ctx, func(ctx context.Context) error {
-		_, err := lv.c.Invoke(ctx, im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(lv.plugEP), Cluster: onoffdef.ClusterID, Command: onoffdef.CmdToggle}, nil, interaction.InvokeOptions{})
+		_, err := lv.c.Invoke(ctx, datatype.EndpointNumber(lv.plugEP), onoffdef.ToggleRequest{}, interaction.InvokeOptions{})
 		return err
 	}); err != nil {
 		t.Fatalf("Toggle: %v", err)

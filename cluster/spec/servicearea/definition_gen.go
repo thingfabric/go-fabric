@@ -361,6 +361,11 @@ func (v SelectAreasRequest) Clone() SelectAreasRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SelectAreasRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSelectAreas
+}
+
 // SelectAreasResponse is the SelectAreasResponse command payload.
 type SelectAreasResponse struct {
 	Status     SelectAreasStatus // 0: SelectAreasStatus, M
@@ -405,6 +410,11 @@ func (v *SkipAreaRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "SkipArea",
 		spec.Bind(0, "SkippedArea", true, &v.SkippedArea, spec.DecodeUint[uint32](32)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (SkipAreaRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSkipArea
 }
 
 // SkipAreaResponse is the SkipAreaResponse command payload.

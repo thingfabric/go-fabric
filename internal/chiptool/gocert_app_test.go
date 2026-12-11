@@ -285,7 +285,7 @@ func caseACT32() goCertCase {
 		return func(th *goTH) error {
 			ctx, cancel := context.WithTimeout(th.ctx, time.Minute)
 			defer cancel()
-			_, err := n.Invoke(ctx, cmdPath(th.ep, actions.ClusterID, cmd), actionFields(actionID, uint32(700_000+step), third, thirdIs16), client.InvokeOptions{}) //nolint:gosec // invokeIdFor (:27-29)
+			_, err := n.Invoke(ctx, cmdPath(th.ep, actions.ClusterID, cmd).Endpoint, spec.CustomRequest{Cluster: cmdPath(th.ep, actions.ClusterID, cmd).Cluster, Command: cmdPath(th.ep, actions.ClusterID, cmd).Command, Fields: actionFields(actionID, uint32(700_000+step), third, thirdIs16)}, client.InvokeOptions{}) //nolint:gosec // invokeIdFor (:27-29)
 			var se *interaction.StatusError
 			switch {
 			case err == nil:

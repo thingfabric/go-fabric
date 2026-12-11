@@ -28,7 +28,7 @@ type invokeResult struct {
 func invokeAsync(c *interaction.Interaction, path im.ConcreteCommandPath, fields spec.Encodable, opts interaction.InvokeOptions) <-chan invokeResult {
 	ch := make(chan invokeResult, 1)
 	go func() {
-		res, err := c.Invoke(context.Background(), path, fields, opts)
+		res, err := c.Invoke(context.Background(), path.Endpoint, spec.CustomRequest{Cluster: path.Cluster, Command: path.Command, Fields: fields}, opts)
 		ch <- invokeResult{res, err}
 	}()
 	return ch

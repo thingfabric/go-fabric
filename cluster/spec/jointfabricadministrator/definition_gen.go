@@ -116,6 +116,11 @@ func (v *IcaccsrRequestRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "IcaccsrRequest")
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (IcaccsrRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdIcaccsrRequest
+}
+
 // IcaccsrResponse is the IcaccsrResponse command payload.
 type IcaccsrResponse struct {
 	StatusCode ICACCSRResponseStatusCodeEnum // 0: ICACCSRResponseStatusCodeEnum, M
@@ -200,6 +205,11 @@ func (v AddIcacRequest) Clone() AddIcacRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (AddIcacRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAddIcac
+}
+
 // IcacResponse is the IcacResponse command payload.
 type IcacResponse struct {
 	StatusCode ICACResponseStatusEnum // 0: ICACResponseStatusEnum, M
@@ -279,6 +289,11 @@ func (v OpenJointCommissioningWindowRequest) Clone() OpenJointCommissioningWindo
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (OpenJointCommissioningWindowRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdOpenJointCommissioningWindow
+}
+
 // TransferAnchorRequestRequest is the TransferAnchorRequest command payload.
 type TransferAnchorRequestRequest struct{}
 
@@ -291,6 +306,11 @@ func (v TransferAnchorRequestRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *TransferAnchorRequestRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "TransferAnchorRequest")
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (TransferAnchorRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdTransferAnchorRequest
 }
 
 // TransferAnchorResponse is the TransferAnchorResponse command payload.
@@ -331,6 +351,11 @@ func (v *TransferAnchorCompleteRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "TransferAnchorComplete")
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (TransferAnchorCompleteRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdTransferAnchorComplete
+}
+
 // AnnounceJointFabricAdministratorRequest is the AnnounceJointFabricAdministrator command payload.
 type AnnounceJointFabricAdministratorRequest struct {
 	EndpointId datatype.EndpointNumber // 0: endpoint-no, M
@@ -348,6 +373,11 @@ func (v *AnnounceJointFabricAdministratorRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AnnounceJointFabricAdministrator",
 		spec.Bind(0, "EndpointId", true, &v.EndpointId, spec.DecodeUint[datatype.EndpointNumber](16)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (AnnounceJointFabricAdministratorRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAnnounceJointFabricAdministrator
 }
 
 func decodeIcaccsrRequestRequest(n spec.Node) (any, error) {

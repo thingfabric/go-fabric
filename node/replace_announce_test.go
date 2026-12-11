@@ -408,7 +408,7 @@ func TestInvokeInFlightAtTheSwapCompletesOnTheOldInstance(t *testing.T) {
 	r := newAnnounceRig(ctx, t, old)
 	done := make(chan error, 1)
 	go func() {
-		_, err := fabrictest.Invoke(ctx, r.pair, cmdPath(r.ep, onoffdef.ClusterID, onoffdef.CmdOn), nil)
+		_, err := fabrictest.Invoke(ctx, r.pair, cmdPath(r.ep, onoffdef.ClusterID, onoffdef.CmdOn).Endpoint, spec.CustomRequest{Cluster: cmdPath(r.ep, onoffdef.ClusterID, onoffdef.CmdOn).Cluster, Command: cmdPath(r.ep, onoffdef.ClusterID, onoffdef.CmdOn).Command})
 		done <- err
 	}()
 	select {

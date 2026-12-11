@@ -307,6 +307,11 @@ func (v *GetDetailedPriceRequestRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (GetDetailedPriceRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdGetDetailedPriceRequest
+}
+
 // GetDetailedPriceResponse is the GetDetailedPriceResponse command payload.
 type GetDetailedPriceResponse struct {
 	CurrentPrice spec.Nullable[CommodityPriceStruct] // 0: CommodityPriceStruct, M, X
@@ -357,6 +362,11 @@ func (v *GetDetailedForecastRequestRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "GetDetailedForecastRequest",
 		spec.Bind(0, "Details", true, &v.Details, spec.DecodeUint[CommodityPriceDetailBitmap](16)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (GetDetailedForecastRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdGetDetailedForecastRequest
 }
 
 // GetDetailedForecastResponse is the GetDetailedForecastResponse command payload.

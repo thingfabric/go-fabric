@@ -50,7 +50,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/groups"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -669,13 +668,11 @@ func TestGroupcastAuxiliaryAccessUpdatedAdminParityMatterJS(t *testing.T) {
 		}
 		ctx := parityCtx(t)
 		key, aux, policy := gcTestKey, true, groupcast.MulticastAddrPolicyEnum(groups.PolicyIanaAddr)
-		if _, err := fabrictest.Invoke(ctx, g.pair, im.ConcreteCommandPath{Endpoint: 0, Cluster: groupcast.ClusterID, Command: groupcast.CmdJoinGroup},
-			groupcast.JoinGroupRequest{GroupId: 0x0101, Endpoints: []datatype.EndpointNumber{ep}, KeySetId: 1, Key: &key, UseAuxiliaryAcl: &aux, McastAddrPolicy: &policy}); err != nil {
+		if _, err := fabrictest.Invoke(ctx, g.pair, 0, groupcast.JoinGroupRequest{GroupId: 0x0101, Endpoints: []datatype.EndpointNumber{ep}, KeySetId: 1, Key: &key, UseAuxiliaryAcl: &aux, McastAddrPolicy: &policy}); err != nil {
 			t.Fatalf("JoinGroup over CASE: %v", err)
 		}
 		seen := len(auxiliaryAccessUpdated(g.dev.Node()))
-		if _, err := fabrictest.Invoke(ctx, g.pair, im.ConcreteCommandPath{Endpoint: ep, Cluster: specgroups.ClusterID, Command: specgroups.CmdRemoveAllGroups},
-			specgroups.RemoveAllGroupsRequest{}); err != nil {
+		if _, err := fabrictest.Invoke(ctx, g.pair, ep, specgroups.RemoveAllGroupsRequest{}); err != nil {
 			t.Fatalf("RemoveAllGroups over CASE: %v", err)
 		}
 		admins := auxiliaryAccessUpdated(g.dev.Node())[seen:]

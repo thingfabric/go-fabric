@@ -86,8 +86,7 @@ func TestCameraProviderPortStatusReachesController(t *testing.T) {
 		t.Fatal("no camera endpoint")
 	}
 	null := spec.NullOf[uint16]()
-	_, err = fabrictest.Invoke(ctx, pair, client.CommandAt(ep, wpdef.ClusterID, wpdef.CmdSolicitOffer),
-		wpdef.SolicitOfferRequest{StreamUsage: wpdef.StreamUsageLiveView, OriginatingEndpointId: 1, VideoStreamId: &null})
+	_, err = fabrictest.Invoke(ctx, pair, ep, wpdef.SolicitOfferRequest{StreamUsage: wpdef.StreamUsageLiveView, OriginatingEndpointId: 1, VideoStreamId: &null})
 	var se *client.StatusError
 	if !errors.As(err, &se) || se.Status != im.StatusInvalidInState {
 		t.Fatalf("SolicitOffer refused by the port with INVALID_IN_STATE: %v", err)

@@ -208,7 +208,7 @@ func icdCommand(cmd datatype.CommandID) client.CommandPath {
 }
 
 func registerClient(ctx context.Context, p *fabrictest.Pair, req icddef.RegisterClientRequest) (icddef.RegisterClientResponse, error) {
-	res, err := fabrictest.Invoke(ctx, p, icdCommand(icddef.CmdRegisterClient), req)
+	res, err := fabrictest.Invoke(ctx, p, icdCommand(icddef.CmdRegisterClient).Endpoint, spec.CustomRequest{Cluster: icdCommand(icddef.CmdRegisterClient).Cluster, Command: icdCommand(icddef.CmdRegisterClient).Command, Fields: req})
 	if err != nil {
 		return icddef.RegisterClientResponse{}, err
 	}
@@ -218,13 +218,13 @@ func registerClient(ctx context.Context, p *fabrictest.Pair, req icddef.Register
 }
 
 func unregisterClient(ctx context.Context, p *fabrictest.Pair, req icddef.UnregisterClientRequest) error {
-	_, err := fabrictest.Invoke(ctx, p, icdCommand(icddef.CmdUnregisterClient), req)
+	_, err := fabrictest.Invoke(ctx, p, icdCommand(icddef.CmdUnregisterClient).Endpoint, spec.CustomRequest{Cluster: icdCommand(icddef.CmdUnregisterClient).Cluster, Command: icdCommand(icddef.CmdUnregisterClient).Command, Fields: req})
 	return err
 }
 
 func stayActive(ctx context.Context, t *testing.T, p *fabrictest.Pair, ms uint32) uint32 {
 	t.Helper()
-	res, err := fabrictest.Invoke(ctx, p, icdCommand(icddef.CmdStayActiveRequest), icddef.StayActiveRequestRequest{StayActiveDuration: ms})
+	res, err := fabrictest.Invoke(ctx, p, icdCommand(icddef.CmdStayActiveRequest).Endpoint, spec.CustomRequest{Cluster: icdCommand(icddef.CmdStayActiveRequest).Cluster, Command: icdCommand(icddef.CmdStayActiveRequest).Command, Fields: icddef.StayActiveRequestRequest{StayActiveDuration: ms}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -59,6 +59,11 @@ func (v *GetSetupPinRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (GetSetupPinRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdGetSetupPin
+}
+
 // GetSetupPinResponse is the GetSetupPinResponse command payload.
 type GetSetupPinResponse struct {
 	SetupPin string // 0: string, M, desc
@@ -123,6 +128,11 @@ func (v LoginRequest) Clone() LoginRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (LoginRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdLogin
+}
+
 // LogoutRequest is the Logout command payload.
 type LogoutRequest struct {
 	Node *datatype.NodeID // 0: node-id, O
@@ -155,6 +165,11 @@ func (v LogoutRequest) Clone() LogoutRequest {
 		return &x
 	}(v.Node)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (LogoutRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdLogout
 }
 
 // LoggedOutEvent is the LoggedOut event payload.

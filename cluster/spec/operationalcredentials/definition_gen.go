@@ -290,6 +290,11 @@ func (v AttestationRequestRequest) Clone() AttestationRequestRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (AttestationRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAttestationRequest
+}
+
 // AttestationResponse is the AttestationResponse command payload.
 type AttestationResponse struct {
 	AttestationElements  []byte // 0: octstr, M, max 900
@@ -358,6 +363,11 @@ func (v *CertificateChainRequestRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "CertificateChainRequest",
 		spec.Bind(0, "CertificateType", true, &v.CertificateType, spec.DecodeUint[CertificateChainTypeEnum](8)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (CertificateChainRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdCertificateChainRequest
 }
 
 // CertificateChainResponse is the CertificateChainResponse command payload.
@@ -444,6 +454,11 @@ func (v CsrRequestRequest) Clone() CsrRequestRequest {
 		return &x
 	}(v.IsForUpdateNoc)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (CsrRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdCsrRequest
 }
 
 // CsrResponse is the CsrResponse command payload.
@@ -566,6 +581,11 @@ func (v AddNocRequest) Clone() AddNocRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (AddNocRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAddNoc
+}
+
 // UpdateNocRequest is the UpdateNoc command payload.
 type UpdateNocRequest struct {
 	NocValue  []byte  // 0: octstr, M, max 400
@@ -616,6 +636,11 @@ func (v UpdateNocRequest) Clone() UpdateNocRequest {
 		return &x
 	}(v.IcacValue)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (UpdateNocRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdUpdateNoc
 }
 
 // NocResponse is the NocResponse command payload.
@@ -689,6 +714,11 @@ func (v *UpdateFabricLabelRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (UpdateFabricLabelRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdUpdateFabricLabel
+}
+
 // RemoveFabricRequest is the RemoveFabric command payload.
 type RemoveFabricRequest struct {
 	FabricIndex datatype.FabricIndex // 0: fabric-idx, M, 1 to 254
@@ -706,6 +736,11 @@ func (v *RemoveFabricRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveFabric",
 		spec.Bind(0, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (RemoveFabricRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRemoveFabric
 }
 
 // AddTrustedRootCertificateRequest is the AddTrustedRootCertificate command payload.
@@ -741,6 +776,11 @@ func (v AddTrustedRootCertificateRequest) Clone() AddTrustedRootCertificateReque
 		return out
 	}(v.RootCaCertificate)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (AddTrustedRootCertificateRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAddTrustedRootCertificate
 }
 
 // SetVidVerificationStatementRequest is the SetVidVerificationStatement command payload.
@@ -811,6 +851,11 @@ func (v SetVidVerificationStatementRequest) Clone() SetVidVerificationStatementR
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SetVidVerificationStatementRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetVidVerificationStatement
+}
+
 // SignVidVerificationRequestRequest is the SignVidVerificationRequest command payload.
 type SignVidVerificationRequestRequest struct {
 	FabricIndex     datatype.FabricIndex // 0: fabric-idx, M, 1 to 254
@@ -847,6 +892,11 @@ func (v SignVidVerificationRequestRequest) Clone() SignVidVerificationRequestReq
 		return out
 	}(v.ClientChallenge)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (SignVidVerificationRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSignVidVerificationRequest
 }
 
 // SignVidVerificationResponse is the SignVidVerificationResponse command payload.

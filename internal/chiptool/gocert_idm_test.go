@@ -136,8 +136,8 @@ func caseIDM13() goCertCase {
 				}
 				ctx := th.ctx
 				res, err := n.InvokeBatch(ctx, []client.CommandRequest{
-					{Path: cmdPath(th.ep, onoff.ClusterID, onoff.CmdOn), Fields: emptyFields},
-					{Path: cmdPath(th.ep, onoff.ClusterID, onoff.CmdOff), Fields: emptyFields},
+					{Endpoint: th.ep, Request: onoff.OnRequest{}},
+					{Endpoint: th.ep, Request: onoff.OffRequest{}},
 				}, client.InvokeOptions{})
 				if err != nil {
 					return err

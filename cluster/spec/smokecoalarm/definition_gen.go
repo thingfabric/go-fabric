@@ -208,6 +208,11 @@ func (v *SelfTestRequestRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "SelfTestRequest")
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SelfTestRequestRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSelfTestRequest
+}
+
 // SmokeAlarmEvent is the SmokeAlarm event payload.
 type SmokeAlarmEvent struct {
 	AlarmSeverityLevel AlarmStateEnum // 0: AlarmStateEnum, M

@@ -129,6 +129,11 @@ func (v AddNetworkRequest) Clone() AddNetworkRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (AddNetworkRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAddNetwork
+}
+
 // RemoveNetworkRequest is the RemoveNetwork command payload.
 type RemoveNetworkRequest struct {
 	ExtendedPanId []byte // 0: octstr, M, 8
@@ -164,6 +169,11 @@ func (v RemoveNetworkRequest) Clone() RemoveNetworkRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (RemoveNetworkRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRemoveNetwork
+}
+
 // GetOperationalDatasetRequest is the GetOperationalDataset command payload.
 type GetOperationalDatasetRequest struct {
 	ExtendedPanId []byte // 0: octstr, M, 8
@@ -197,6 +207,11 @@ func (v GetOperationalDatasetRequest) Clone() GetOperationalDatasetRequest {
 		return out
 	}(v.ExtendedPanId)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (GetOperationalDatasetRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdGetOperationalDataset
 }
 
 // OperationalDatasetResponse is the OperationalDatasetResponse command payload.

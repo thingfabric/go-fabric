@@ -342,6 +342,11 @@ func (v StopRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *StopRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "Stop") }
 
+// RequestCommand implements spec.RequestPayload.
+func (StopRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdStop
+}
+
 // MoveToRequest is the MoveTo command payload.
 type MoveToRequest struct {
 	Position *TargetPositionEnum // 0: TargetPositionEnum, O.a+
@@ -396,6 +401,11 @@ func (v MoveToRequest) Clone() MoveToRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (MoveToRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdMoveTo
+}
+
 // CalibrateRequest is the Calibrate command payload.
 type CalibrateRequest struct{}
 
@@ -407,6 +417,11 @@ func (v CalibrateRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 // DecodeTLV decodes the structure n into v.
 func (v *CalibrateRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "Calibrate") }
+
+// RequestCommand implements spec.RequestPayload.
+func (CalibrateRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdCalibrate
+}
 
 // OperationalErrorEvent is the OperationalError event payload.
 type OperationalErrorEvent struct {

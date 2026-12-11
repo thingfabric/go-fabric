@@ -474,6 +474,11 @@ func (v ReviewFabricRestrictionsRequest) Clone() ReviewFabricRestrictionsRequest
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ReviewFabricRestrictionsRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdReviewFabricRestrictions
+}
+
 // ReviewFabricRestrictionsResponse is the ReviewFabricRestrictionsResponse command payload.
 type ReviewFabricRestrictionsResponse struct {
 	Token uint64 // 0: uint64, M

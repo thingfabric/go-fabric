@@ -145,6 +145,11 @@ func (v *SelectInputRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SelectInputRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSelectInput
+}
+
 // ShowInputStatusRequest is the ShowInputStatus command payload.
 type ShowInputStatusRequest struct{}
 
@@ -159,6 +164,11 @@ func (v *ShowInputStatusRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "ShowInputStatus")
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ShowInputStatusRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdShowInputStatus
+}
+
 // HideInputStatusRequest is the HideInputStatus command payload.
 type HideInputStatusRequest struct{}
 
@@ -171,6 +181,11 @@ func (v HideInputStatusRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *HideInputStatusRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "HideInputStatus")
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (HideInputStatusRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdHideInputStatus
 }
 
 // RenameInputRequest is the RenameInput command payload.
@@ -193,6 +208,11 @@ func (v *RenameInputRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(0, "Index", true, &v.Index, spec.DecodeUint[uint8](8)),
 		spec.Bind(1, "Name", true, &v.Name, spec.DecodeString),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (RenameInputRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRenameInput
 }
 
 func decodeSelectInputRequest(n spec.Node) (any, error) {

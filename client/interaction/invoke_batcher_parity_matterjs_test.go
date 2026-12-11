@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
@@ -228,7 +229,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 			}
 			s.clock.Advance(batchWindow)
 			ciNothingSent(t, s)
-			if _, err := c.Invoke(context.Background(), ciPath(1, ciOn), nil, batched()); !errors.Is(err, interaction.ErrClosed) {
+			if _, err := c.Invoke(context.Background(), 1, spec.CustomRequest{Cluster: ciOnOffCluster, Command: ciOn}, batched()); !errors.Is(err, interaction.ErrClosed) {
 				t.Fatalf("invoke after close: %v", err)
 			}
 		})
@@ -727,7 +728,7 @@ func TestInvokeBatcherCloseParity(t *testing.T) {
 			s, c := batchingPair(t, 10)
 			ctx, cancel := context.WithCancel(context.Background())
 			cancel()
-			if _, err := c.Invoke(ctx, ciPath(1, ciToggle), nil, batched()); !errors.Is(err, context.Canceled) {
+			if _, err := c.Invoke(ctx, 1, spec.CustomRequest{Cluster: ciOnOffCluster, Command: ciToggle}, batched()); !errors.Is(err, context.Canceled) {
 				t.Fatalf("err %v, want context.Canceled", err)
 			}
 			if n := interaction.QueuedInvokes(c); n != 0 {
@@ -818,7 +819,7 @@ func TestInvokeNetworkParity(t *testing.T) {
 			s, c, networks := pair(t, 1)
 			done := make(chan batchResult, 1)
 			go func() {
-				res, err := c.InvokeBatch(context.Background(), []interaction.CommandRequest{{Path: ciPath(1, ciOn)}, {Path: ciPath(1, ciOff)}}, 1, unlimited(interaction.InvokeOptions{}))
+				res, err := c.InvokeBatch(context.Background(), []interaction.CommandRequest{{Endpoint: 1, Request: spec.CustomRequest{Cluster: ciOnOffCluster, Command: ciOn}}, {Endpoint: 1, Request: spec.CustomRequest{Cluster: ciOnOffCluster, Command: ciOff}}}, 1, unlimited(interaction.InvokeOptions{}))
 				done <- batchResult{res, err}
 			}()
 			for range 2 {

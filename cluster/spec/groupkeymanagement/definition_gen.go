@@ -344,6 +344,11 @@ func (v KeySetWriteRequest) Clone() KeySetWriteRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (KeySetWriteRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdKeySetWrite
+}
+
 // KeySetReadRequest is the KeySetRead command payload.
 type KeySetReadRequest struct {
 	GroupKeySetId uint16 // 0: uint16, M
@@ -361,6 +366,11 @@ func (v *KeySetReadRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "KeySetRead",
 		spec.Bind(0, "GroupKeySetId", true, &v.GroupKeySetId, spec.DecodeUint[uint16](16)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (KeySetReadRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdKeySetRead
 }
 
 // KeySetReadResponse is the KeySetReadResponse command payload.
@@ -415,6 +425,11 @@ func (v *KeySetRemoveRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (KeySetRemoveRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdKeySetRemove
+}
+
 // KeySetReadAllIndicesRequest is the KeySetReadAllIndices command payload.
 type KeySetReadAllIndicesRequest struct{}
 
@@ -427,6 +442,11 @@ func (v KeySetReadAllIndicesRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *KeySetReadAllIndicesRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "KeySetReadAllIndices")
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (KeySetReadAllIndicesRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdKeySetReadAllIndices
 }
 
 // KeySetReadAllIndicesResponse is the KeySetReadAllIndicesResponse command payload.

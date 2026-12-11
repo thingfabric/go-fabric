@@ -73,7 +73,7 @@ func TestPortReOfferKeepsTheSessionsStreams(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
 		err := site.Run(ctx, func(ctx context.Context) error {
-			_, err := n.Invoke(ctx, client.CommandPath{Endpoint: ep, Cluster: wpdef.ClusterID, Command: wpdef.CmdProvideOffer}, req, client.InvokeOptions{})
+			_, err := n.Invoke(ctx, ep, req, client.InvokeOptions{})
 			return err
 		})
 		return cam.Port().LastOffer().SessionID, err

@@ -96,9 +96,7 @@ func (n *identifyNode) acceptedCommands(t *testing.T) []uint64 {
 // the status of the invoke response.
 func (n *identifyNode) invokeStatus(t *testing.T) im.StatusCode {
 	t.Helper()
-	_, err := fabrictest.Invoke(identifyCtx(t), n.pair, im.ConcreteCommandPath{
-		Endpoint: n.ep, Cluster: identifydef.ClusterID, Command: identifydef.CmdTriggerEffect,
-	}, identifyEffect)
+	_, err := fabrictest.Invoke(identifyCtx(t), n.pair, n.ep, identifyEffect)
 	var se *interaction.StatusError
 	switch {
 	case err == nil:

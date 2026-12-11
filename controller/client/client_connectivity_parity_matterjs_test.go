@@ -39,7 +39,7 @@ func (cp *clientPair) toggle(t *testing.T, n *client.Node) error {
 	t.Helper()
 	var ierr error
 	if err := cp.site.Run(parityCtx(t), func(ctx context.Context) error {
-		_, ierr = n.Invoke(ctx, im.ConcreteCommandPath{Endpoint: cp.lightEP, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdToggle}, nil, interaction.InvokeOptions{})
+		_, ierr = n.Invoke(ctx, cp.lightEP, onoffdef.ToggleRequest{}, interaction.InvokeOptions{})
 		return nil
 	}); err != nil {
 		t.Fatal(err)

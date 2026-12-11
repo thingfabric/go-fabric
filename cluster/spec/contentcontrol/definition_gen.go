@@ -374,6 +374,11 @@ func (v *UpdatePinRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (UpdatePinRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdUpdatePin
+}
+
 // ResetPinRequest is the ResetPin command payload.
 type ResetPinRequest struct{}
 
@@ -385,6 +390,11 @@ func (v ResetPinRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 // DecodeTLV decodes the structure n into v.
 func (v *ResetPinRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "ResetPin") }
+
+// RequestCommand implements spec.RequestPayload.
+func (ResetPinRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdResetPin
+}
 
 // ResetPinResponse is the ResetPinResponse command payload.
 type ResetPinResponse struct {
@@ -422,6 +432,11 @@ func (v EnableRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *EnableRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "Enable") }
 
+// RequestCommand implements spec.RequestPayload.
+func (EnableRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdEnable
+}
+
 // DisableRequest is the Disable command payload.
 type DisableRequest struct{}
 
@@ -433,6 +448,11 @@ func (v DisableRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 // DecodeTLV decodes the structure n into v.
 func (v *DisableRequest) DecodeTLV(n spec.Node) error { return spec.DecodeFields(n, "Disable") }
+
+// RequestCommand implements spec.RequestPayload.
+func (DisableRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdDisable
+}
 
 // AddBonusTimeRequest is the AddBonusTime command payload.
 type AddBonusTimeRequest struct {
@@ -471,6 +491,11 @@ func (v AddBonusTimeRequest) Clone() AddBonusTimeRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (AddBonusTimeRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAddBonusTime
+}
+
 // SetScreenDailyTimeRequest is the SetScreenDailyTime command payload.
 type SetScreenDailyTimeRequest struct {
 	ScreenTime uint32 // 0: elapsed-s, M, max 86400
@@ -490,6 +515,11 @@ func (v *SetScreenDailyTimeRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SetScreenDailyTimeRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetScreenDailyTime
+}
+
 // BlockUnratedContentRequest is the BlockUnratedContent command payload.
 type BlockUnratedContentRequest struct{}
 
@@ -504,6 +534,11 @@ func (v *BlockUnratedContentRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "BlockUnratedContent")
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (BlockUnratedContentRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdBlockUnratedContent
+}
+
 // UnblockUnratedContentRequest is the UnblockUnratedContent command payload.
 type UnblockUnratedContentRequest struct{}
 
@@ -516,6 +551,11 @@ func (v UnblockUnratedContentRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *UnblockUnratedContentRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "UnblockUnratedContent")
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (UnblockUnratedContentRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdUnblockUnratedContent
 }
 
 // SetOnDemandRatingThresholdRequest is the SetOnDemandRatingThreshold command payload.
@@ -537,6 +577,11 @@ func (v *SetOnDemandRatingThresholdRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (SetOnDemandRatingThresholdRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetOnDemandRatingThreshold
+}
+
 // SetScheduledContentRatingThresholdRequest is the SetScheduledContentRatingThreshold command payload.
 type SetScheduledContentRatingThresholdRequest struct {
 	Rating string // 0: string, M, max 8
@@ -554,6 +599,11 @@ func (v *SetScheduledContentRatingThresholdRequest) DecodeTLV(n spec.Node) error
 	return spec.DecodeFields(n, "SetScheduledContentRatingThreshold",
 		spec.Bind(0, "Rating", true, &v.Rating, spec.DecodeStringIn(0, 8)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (SetScheduledContentRatingThresholdRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetScheduledContentRatingThreshold
 }
 
 // AddBlockChannelsRequest is the AddBlockChannels command payload.
@@ -593,6 +643,11 @@ func (v AddBlockChannelsRequest) Clone() AddBlockChannelsRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (AddBlockChannelsRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAddBlockChannels
+}
+
 // RemoveBlockChannelsRequest is the RemoveBlockChannels command payload.
 type RemoveBlockChannelsRequest struct {
 	ChannelIndexes []uint16 // 0: list[uint16], M
@@ -626,6 +681,11 @@ func (v RemoveBlockChannelsRequest) Clone() RemoveBlockChannelsRequest {
 		return out
 	}(v.ChannelIndexes)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (RemoveBlockChannelsRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRemoveBlockChannels
 }
 
 // AddBlockApplicationsRequest is the AddBlockApplications command payload.
@@ -663,6 +723,11 @@ func (v AddBlockApplicationsRequest) Clone() AddBlockApplicationsRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (AddBlockApplicationsRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdAddBlockApplications
+}
+
 // RemoveBlockApplicationsRequest is the RemoveBlockApplications command payload.
 type RemoveBlockApplicationsRequest struct {
 	Applications []AppInfoStruct // 0: list[AppInfoStruct], M
@@ -698,6 +763,11 @@ func (v RemoveBlockApplicationsRequest) Clone() RemoveBlockApplicationsRequest {
 	return c
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (RemoveBlockApplicationsRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRemoveBlockApplications
+}
+
 // SetBlockContentTimeWindowRequest is the SetBlockContentTimeWindow command payload.
 type SetBlockContentTimeWindowRequest struct {
 	TimeWindow TimeWindowStruct // 0: TimeWindowStruct, M
@@ -724,6 +794,11 @@ func (v SetBlockContentTimeWindowRequest) Clone() SetBlockContentTimeWindowReque
 	c := v
 	c.TimeWindow = v.TimeWindow.Clone()
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (SetBlockContentTimeWindowRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdSetBlockContentTimeWindow
 }
 
 // RemoveBlockContentTimeWindowRequest is the RemoveBlockContentTimeWindow command payload.
@@ -759,6 +834,11 @@ func (v RemoveBlockContentTimeWindowRequest) Clone() RemoveBlockContentTimeWindo
 		return out
 	}(v.TimeWindowIndexes)
 	return c
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (RemoveBlockContentTimeWindowRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdRemoveBlockContentTimeWindow
 }
 
 // RemainingScreenTimeExpiredEvent is the RemainingScreenTimeExpired event payload.

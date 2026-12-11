@@ -334,7 +334,7 @@ func partitionBatch(cmds []*pendingCommand) [][]*pendingCommand {
 	}
 	var subs []*sub
 	for _, p := range cmds {
-		key := p.cmd.Path
+		key := p.cmd.Path()
 		placed := false
 		for _, s := range subs {
 			if !s.paths[key] {

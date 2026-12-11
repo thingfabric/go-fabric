@@ -10,6 +10,7 @@ import (
 	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -46,7 +47,7 @@ func TestCommissioningWindowLifetime_AdministratorBasicWindow(t *testing.T) {
 	}}})
 	openOwnWindow(t, p.Device)
 
-	if _, err := fabrictest.InvokeTimed(parityCtx(t), p, openBasicCommissioningWindowPath, openBasicWindowRequest{timeout: 180}); err != nil {
+	if _, err := fabrictest.InvokeTimed(parityCtx(t), p, openBasicCommissioningWindowPath.Endpoint, spec.CustomRequest{Cluster: openBasicCommissioningWindowPath.Cluster, Command: openBasicCommissioningWindowPath.Command, Fields: openBasicWindowRequest{timeout: 180}}); err != nil {
 		t.Fatalf("OpenBasicCommissioningWindow: %v", err)
 	}
 	if got := windowStatusOf(p.Device); got != admdef.CommissioningWindowStatusBasicWindowOpen {

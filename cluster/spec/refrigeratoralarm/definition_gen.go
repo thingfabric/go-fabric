@@ -92,6 +92,11 @@ func (v *ResetRequest) DecodeTLV(n spec.Node) error {
 	)
 }
 
+// RequestCommand implements spec.RequestPayload.
+func (ResetRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdReset
+}
+
 // ModifyEnabledAlarmsRequest is the ModifyEnabledAlarms command payload.
 type ModifyEnabledAlarmsRequest struct {
 	Mask AlarmBitmap // 0: AlarmBitmap, M
@@ -109,6 +114,11 @@ func (v *ModifyEnabledAlarmsRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "ModifyEnabledAlarms",
 		spec.Bind(0, "Mask", true, &v.Mask, spec.DecodeUint[AlarmBitmap](32)),
 	)
+}
+
+// RequestCommand implements spec.RequestPayload.
+func (ModifyEnabledAlarmsRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdModifyEnabledAlarms
 }
 
 // NotifyEvent is the Notify event payload.

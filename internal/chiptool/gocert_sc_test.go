@@ -28,7 +28,6 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 	groupmsg "thingfabric.dev/go-fabric/groups"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/setup"
 	"thingfabric.dev/go-fabric/store"
@@ -647,7 +646,7 @@ func (g *groupPlan) toggleOverGroupcast(th *goTH) error {
 	if err != nil {
 		return err
 	}
-	if err := s.Invoke(th.ctx, im.ConcreteCommandPath{Cluster: onoff.ClusterID, Command: onoff.CmdToggle}, emptyFields, groupmsg.RequestOptions{}); err != nil {
+	if err := s.Invoke(th.ctx, onoff.ToggleRequest{}, groupmsg.RequestOptions{}); err != nil {
 		return err
 	}
 	want := !before.El.Bool
