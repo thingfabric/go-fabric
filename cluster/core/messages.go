@@ -350,7 +350,7 @@ func messagesRequest[T any](fields any) (T, bool) {
 
 // present queues a message for the accessing fabric.
 func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req messagesdef.PresentMessagesRequestRequest) error {
-	if req.Responses != nil && !m.HasFeature("RESP") {
+	if req.Responses != nil && !m.HasFeature(messagesdef.FeatureConfirmationResponse) {
 		// messages-server.cpp:359-363.
 		return spec.Errorf(im.StatusInvalidCommand, "core: Messages: Responses without ConfirmationResponse")
 	}
@@ -643,7 +643,7 @@ func (m *Messages) removeLocked(i int) {
 // without a response: null with ConfirmationResponse (its conformance
 // "RESP", messages.element.ts:53), absent without.
 func (m *Messages) nullResponseID() *spec.Nullable[uint32] {
-	if !m.HasFeature("RESP") {
+	if !m.HasFeature(messagesdef.FeatureConfirmationResponse) {
 		return nil
 	}
 	return &spec.Nullable[uint32]{Null: true}
@@ -652,7 +652,7 @@ func (m *Messages) nullResponseID() *spec.Nullable[uint32] {
 // nullReply is the MessageComplete Reply of a message completed without a
 // reply: null with ConfirmationReply ("RPLY", :54-57), absent without.
 func (m *Messages) nullReply() *spec.Nullable[string] {
-	if !m.HasFeature("RPLY") {
+	if !m.HasFeature(messagesdef.FeatureConfirmationReply) {
 		return nil
 	}
 	return &spec.Nullable[string]{Null: true}
