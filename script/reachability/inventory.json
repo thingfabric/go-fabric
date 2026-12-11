@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11497,
+  "entry_points": 11501,
   "initializers": 397,
   "entry_packages": [
     ".",
@@ -320,9 +320,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28041,
+    "total_exported": 28042,
     "reachable": 21600,
-    "whitelisted": 6422,
+    "whitelisted": 6423,
     "unreachable": 19
   },
   "by_package": [
@@ -19905,6 +19905,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/soilmeasurement/definition_gen_test.go",
       "line": 60
+    },
+    {
+      "package": "cluster/spec/spectest",
+      "identifier": "TestCheckEffectiveRefusesAnUnknownAccessLetter",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/spec/spectest/access_letters_internal_test.go",
+      "line": 30
     },
     {
       "package": "cluster/spec/spectest",
