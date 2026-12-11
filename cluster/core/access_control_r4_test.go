@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -92,7 +94,7 @@ func TestAccessControlFabricDropReportsWhatShrank(t *testing.T) {
 		t.Parallel()
 		a, st, heard := setup(t)
 		a.mu.Lock()
-		a.extensions = map[datatype.FabricIndex][]AccessControlExtensionEntry{2: {{Data: []byte{0x15, 0x18}, FabricIndex: 2}}}
+		a.extensions = map[datatype.FabricIndex][]acldef.AccessControlExtensionStruct{2: {{Data: []byte{0x15, 0x18}, FabricIndex: 2}}}
 		a.mu.Unlock()
 		v0 := a.MatterDataVersion()
 		st.removeFabric(2)

@@ -182,7 +182,7 @@ type bqSwitch struct {
 	nodeID   datatype.NodeID
 	switches []*device.OnOffLightSwitch
 	eps      []datatype.EndpointNumber
-	keyMap   []core.GroupKeyMapStruct
+	keyMap   []gkmdef.GroupKeyMapStruct
 }
 
 // bqOptions shapes a bqSwitch.
@@ -267,7 +267,7 @@ func (b *bqSwitch) writeBinding(t *testing.T, i int, entries ...bindingdef.Targe
 // group mapped to it in GroupKeyMap, on the root's GroupKeyManagement.
 func (b *bqSwitch) provisionKey(t *testing.T, group datatype.GroupID, keySet uint16) {
 	t.Helper()
-	b.keyMap = append(b.keyMap, core.GroupKeyMapStruct{GroupID: group, GroupKeySetID: keySet, FabricIndex: b.fabric})
+	b.keyMap = append(b.keyMap, gkmdef.GroupKeyMapStruct{GroupId: group, GroupKeySetId: keySet, FabricIndex: b.fabric})
 	if err := b.dev.Act(func(n *node.Node) error {
 		gkm := n.Root().GroupKeyManagement
 		if _, err := gkm.MatterInvoke(adminContext(b.fabric), 0x00, gkmdef.KeySetWriteRequest{GroupKeySet: gkmdef.GroupKeySetStruct{

@@ -228,12 +228,6 @@ func fieldOfStruct(v reflect.Value, name string) reflect.Value {
 		return reflect.Value{}
 	}
 	t := v.Type()
-	if m, ok := mappedType(t); ok {
-		if goName, ok := m[name]; ok {
-			return v.FieldByName(goName)
-		}
-		return reflect.Value{}
-	}
 	for n := range t.NumField() {
 		if sf := t.Field(n); sf.IsExported() && sameName(sf.Name, name) {
 			return v.Field(n)

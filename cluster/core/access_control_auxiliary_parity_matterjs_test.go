@@ -51,6 +51,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -196,24 +198,24 @@ func TestAccessControlAuxiliarySplitsProviderEntries(t *testing.T) {
 	if !ok {
 		t.Fatal("AuxiliaryAcl unreadable")
 	}
-	got := v.([]core.AccessControlAuxiliaryEntryStruct)
+	got := v.([]acldef.AccessControlEntryStruct)
 	if len(got) != len(want) {
 		t.Fatalf("AuxiliaryAcl = %d entries, want %d: %+v", len(got), len(want), got)
 	}
 	for i, w := range want {
 		g := got[i]
 		var eps []datatype.EndpointNumber
-		for _, tg := range g.Entry.Targets {
-			eps = append(eps, *tg.Endpoint)
+		for _, tg := range g.Targets.Value {
+			eps = append(eps, tg.Endpoint.Value)
 		}
 		var wantEps []datatype.EndpointNumber
 		for _, tg := range w.Targets {
 			wantEps = append(wantEps, *tg.Endpoint)
 		}
-		if !slices.Equal(g.Entry.Subjects, w.Subjects) || !slices.Equal(eps, wantEps) ||
-			g.Entry.Privilege != w.Privilege || w.AuthMode != datatype.AuthModeGroup || g.Entry.AuthMode != wireAuthModeGroup ||
-			g.Entry.FabricIndex != 1 || g.AuxiliaryType != acldef.AccessControlAuxiliaryTypeGroupcast {
-			t.Errorf("AuxiliaryAcl[%d] = subjects %v targets %v %+v, want subjects %v targets %v", i, g.Entry.Subjects, eps, g, w.Subjects, wantEps)
+		if !slices.Equal(g.Subjects.Value, w.Subjects) || !slices.Equal(eps, wantEps) ||
+			datatype.Privilege(g.Privilege) != w.Privilege || w.AuthMode != datatype.AuthModeGroup || g.AuthMode != wireAuthModeGroup ||
+			g.FabricIndex != 1 || (g.AuxiliaryType == nil || *g.AuxiliaryType != acldef.AccessControlAuxiliaryTypeGroupcast) {
+			t.Errorf("AuxiliaryAcl[%d] = subjects %v targets %v %+v, want subjects %v targets %v", i, g.Subjects.Value, eps, g, w.Subjects, wantEps)
 		}
 	}
 }
@@ -242,8 +244,8 @@ func TestAccessControlAuxiliarySplitsByTheConfiguredLimits(t *testing.T) {
 	if !ok {
 		t.Fatal("AuxiliaryAcl unreadable")
 	}
-	got := v.([]core.AccessControlAuxiliaryEntryStruct)
-	if len(got) != 1 || len(got[0].Entry.Subjects) != 6 || len(got[0].Entry.Targets) != 6 {
+	got := v.([]acldef.AccessControlEntryStruct)
+	if len(got) != 1 || len(got[0].Subjects.Value) != 6 || len(got[0].Targets.Value) != 6 {
 		t.Fatalf("AuxiliaryAcl under limits of 8 = %d entries %+v, want one of 6 subjects and 6 targets", len(got), got)
 	}
 }
@@ -305,15 +307,15 @@ func viewAccess(t *testing.T, p *fabrictest.Pair, fabric datatype.FabricIndex) b
 }
 
 // realACL is node.stateOf(AccessControlServer).acl of the fabric.
-func realACL(t *testing.T, p *fabrictest.Pair, fabric datatype.FabricIndex) []core.AccessControlEntryStruct {
+func realACL(t *testing.T, p *fabrictest.Pair, fabric datatype.FabricIndex) []acldef.AccessControlEntryStruct {
 	t.Helper()
-	var out []core.AccessControlEntryStruct
+	var out []acldef.AccessControlEntryStruct
 	if err := p.Device.Act(func(n *node.Node) error {
 		v, ok := n.Root().AccessControl.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x0000)
 		if !ok {
 			return errors.New("ACL unreadable")
 		}
-		out = v.([]core.AccessControlEntryStruct)
+		out = v.([]acldef.AccessControlEntryStruct)
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -322,15 +324,15 @@ func realACL(t *testing.T, p *fabrictest.Pair, fabric datatype.FabricIndex) []co
 }
 
 // auxiliaryACL is node.stateOf(AccessControlServer).auxiliaryAcl.
-func auxiliaryACL(t *testing.T, p *fabrictest.Pair) []core.AccessControlAuxiliaryEntryStruct {
+func auxiliaryACL(t *testing.T, p *fabrictest.Pair) []acldef.AccessControlEntryStruct {
 	t.Helper()
-	var out []core.AccessControlAuxiliaryEntryStruct
+	var out []acldef.AccessControlEntryStruct
 	if err := p.Device.Act(func(n *node.Node) error {
 		v, ok := n.Root().AccessControl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0007)
 		if !ok {
 			return errors.New("AuxiliaryAcl unreadable")
 		}
-		out = v.([]core.AccessControlAuxiliaryEntryStruct)
+		out = v.([]acldef.AccessControlEntryStruct)
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -339,16 +341,16 @@ func auxiliaryACL(t *testing.T, p *fabrictest.Pair) []core.AccessControlAuxiliar
 }
 
 // isAuxEntry reports whether e is auxEntry(fabric, [1]).
-func isAuxEntry(e core.AccessControlAuxiliaryEntryStruct, fabric datatype.FabricIndex) bool {
-	return e.AuxiliaryType == acldef.AccessControlAuxiliaryTypeGroupcast && e.Entry.FabricIndex == fabric &&
-		e.Entry.Privilege == 3 && e.Entry.AuthMode == 3 && slices.Equal(e.Entry.Subjects, []uint64{uint64(auxGroup)}) &&
-		len(e.Entry.Targets) == 1 && e.Entry.Targets[0].Endpoint != nil && *e.Entry.Targets[0].Endpoint == 1 &&
-		e.Entry.Targets[0].Cluster == nil && e.Entry.Targets[0].DeviceType == nil
+func isAuxEntry(e acldef.AccessControlEntryStruct, fabric datatype.FabricIndex) bool {
+	return (e.AuxiliaryType != nil && *e.AuxiliaryType == acldef.AccessControlAuxiliaryTypeGroupcast) && e.FabricIndex == fabric &&
+		e.Privilege == 3 && e.AuthMode == 3 && slices.Equal(e.Subjects.Value, []uint64{uint64(auxGroup)}) &&
+		len(e.Targets.Value) == 1 && !e.Targets.Value[0].Endpoint.Null && e.Targets.Value[0].Endpoint.Value == 1 &&
+		e.Targets.Value[0].Cluster.Null && e.Targets.Value[0].DeviceType.Null
 }
 
 // viewEntry is the cases' View entry for the CASE subject 0x1234 (:146-152).
-func viewEntry(fabric datatype.FabricIndex) core.AccessControlEntryStruct {
-	return core.AccessControlEntryStruct{Privilege: 1, AuthMode: 2, Subjects: []uint64{uint64(auxViewSubject)}, FabricIndex: fabric}
+func viewEntry(fabric datatype.FabricIndex) acldef.AccessControlEntryStruct {
+	return acldef.AccessControlEntryStruct{Privilege: 1, AuthMode: 2, Subjects: spec.ValueOf([]uint64{uint64(auxViewSubject)}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: fabric}
 }
 
 // TestAccessControlAuxiliaryRestart ports "installs unchanged provider
@@ -403,7 +405,7 @@ func TestAccessControlAuxiliaryLocalWrite(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if got := realACL(t, p, fabric); len(got) != len(acl) || !slices.Equal(got[len(got)-1].Subjects, []uint64{uint64(auxViewSubject)}) {
+		if got := realACL(t, p, fabric); len(got) != len(acl) || !slices.Equal(got[len(got)-1].Subjects.Value, []uint64{uint64(auxViewSubject)}) {
 			t.Errorf("acl = %+v, want the written list", got)
 		}
 		if !viewAccess(t, p, fabric) {
@@ -441,7 +443,7 @@ func TestAccessControlAuxiliaryLocalWrite(t *testing.T) {
 
 // aclList encodes an ACL list as a controller writes it: the entries'
 // fields 1-5, the fabric index left to the device (fabric-scoped).
-type aclList []core.AccessControlEntryStruct
+type aclList []acldef.AccessControlEntryStruct
 
 func (l aclList) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartArray(tag)
@@ -449,20 +451,20 @@ func (l aclList) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 		enc.StartStruct(tlv.AnonymousTag())
 		enc.PutUint(tlv.ContextTag(1), uint64(e.Privilege))
 		enc.PutUint(tlv.ContextTag(2), uint64(e.AuthMode))
-		if e.Subjects == nil {
+		if e.Subjects.Null {
 			enc.PutNull(tlv.ContextTag(3))
 		} else {
 			enc.StartArray(tlv.ContextTag(3))
-			for _, s := range e.Subjects {
+			for _, s := range e.Subjects.Value {
 				enc.PutUint(tlv.AnonymousTag(), s)
 			}
 			_ = enc.EndContainer()
 		}
-		if e.Targets == nil {
+		if e.Targets.Null {
 			enc.PutNull(tlv.ContextTag(4))
 		} else {
 			enc.StartArray(tlv.ContextTag(4))
-			for _, tg := range e.Targets {
+			for _, tg := range e.Targets.Value {
 				enc.StartStruct(tlv.AnonymousTag())
 				putNullableUint(enc, 0, tg.Cluster)
 				putNullableUint(enc, 1, tg.Endpoint)
@@ -479,12 +481,12 @@ func (l aclList) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	_ = enc.EndContainer()
 }
 
-func putNullableUint[T ~uint16 | ~uint32](enc *tlv.Encoder, tag uint8, v *T) {
-	if v == nil {
+func putNullableUint[T ~uint16 | ~uint32](enc *tlv.Encoder, tag uint8, v spec.Nullable[T]) {
+	if v.Null {
 		enc.PutNull(tlv.ContextTag(tag))
 		return
 	}
-	enc.PutUint(tlv.ContextTag(tag), uint64(*v))
+	enc.PutUint(tlv.ContextTag(tag), uint64(v.Value))
 }
 
 // TestAccessControlAuxiliaryControllerWrite ports "keeps auxiliary entries

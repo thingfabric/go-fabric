@@ -7,6 +7,9 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/internal/failsafetest"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -466,8 +469,8 @@ func TestHandleWriteRequest_RejectsWildcardAttributePath(t *testing.T) {
 		Endpoint: 0, HasEndpoint: true,
 		Cluster: 0x001F, HasCluster: true,
 	}
-	entries := []mattercore.AccessControlEntryStruct{
-		{Privilege: 5, AuthMode: 2, Subjects: []uint64{0x0000000000010001}},
+	entries := []acldef.AccessControlEntryStruct{
+		{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{0x0000000000010001}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct]()},
 	}
 	req := im.WriteRequest{
 		Writes: []im.AttributeWrite{

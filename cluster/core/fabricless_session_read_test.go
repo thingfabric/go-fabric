@@ -8,6 +8,9 @@ import (
 	"slices"
 	"testing"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -63,7 +66,7 @@ func newFabriclessFixture(t *testing.T) *fabriclessFixture {
 			t.Fatal(err)
 		}
 		if _, err := f.acl.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(fabric), FabricFiltered: true}), 0x0001,
-			[]core.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}}}); err != nil {
+			[]acldef.AccessControlExtensionStruct{{Data: []byte{0x17, 0x18}}}); err != nil {
 			t.Fatalf("Extension write for fabric %d: %v", fabric, err)
 		}
 		f.join(as(datatype.FabricIndex(fabric), 5), t, groupcastdef.JoinGroupRequest{
@@ -109,12 +112,12 @@ func TestFabricFilteredReadOnFabriclessSessionIsEmpty(t *testing.T) {
 	ctx := paseRequest(true)
 
 	cases := map[string]int{
-		"AccessControl.Acl":              len(read[core.AccessControlEntryStruct](ctx, t, f.acl, 0x0000)),
-		"AccessControl.Extension":        len(read[core.AccessControlExtensionEntry](ctx, t, f.acl, 0x0001)),
-		"AccessControl.AuxiliaryAcl":     len(read[core.AccessControlAuxiliaryEntryStruct](ctx, t, f.acl, 0x0007)),
+		"AccessControl.Acl":              len(read[acldef.AccessControlEntryStruct](ctx, t, f.acl, 0x0000)),
+		"AccessControl.Extension":        len(read[acldef.AccessControlExtensionStruct](ctx, t, f.acl, 0x0001)),
+		"AccessControl.AuxiliaryAcl":     len(read[acldef.AccessControlEntryStruct](ctx, t, f.acl, 0x0007)),
 		"OperationalCredentials.NOCs":    len(read[core.NOCStruct](ctx, t, f.oc, 0x0000)),
 		"OperationalCredentials.Fabrics": len(read[core.FabricDescriptorStruct](ctx, t, f.oc, 0x0001)),
-		"GroupKeyManagement.GroupKeyMap": len(read[core.GroupKeyMapStruct](ctx, t, f.gkm, 0x0000)),
+		"GroupKeyManagement.GroupKeyMap": len(read[gkmdef.GroupKeyMapStruct](ctx, t, f.gkm, 0x0000)),
 		"GroupKeyManagement.GroupTable":  len(read[core.GroupInfoMapStruct](ctx, t, f.gkm, 0x0001)),
 		"Groupcast.Membership":           len(read[core.GroupcastMembershipStruct](ctx, t, f.gc, 0x0000)),
 	}
@@ -167,8 +170,8 @@ func TestUnfilteredReadOnFabriclessSessionWithholdsFabricSensitiveFields(t *test
 	if fabrics := read[core.FabricDescriptorStruct](ctx, t, f.oc, 0x0001); len(fabrics) != 2 {
 		t.Errorf("Fabrics carries %d entries, want 2", len(fabrics))
 	}
-	gkm := read[core.GroupKeyMapStruct](ctx, t, f.gkm, 0x0000)
-	if got := fabricsOf(gkm, func(m core.GroupKeyMapStruct) datatype.FabricIndex { return m.FabricIndex }); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
+	gkm := read[gkmdef.GroupKeyMapStruct](ctx, t, f.gkm, 0x0000)
+	if got := fabricsOf(gkm, func(m gkmdef.GroupKeyMapStruct) datatype.FabricIndex { return m.FabricIndex }); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
 		t.Errorf("GroupKeyMap fabrics %v, want [1 2]", got)
 	}
 	table := read[core.GroupInfoMapStruct](ctx, t, f.gkm, 0x0001)
@@ -216,24 +219,24 @@ func TestLocalReadSeesEveryFabricWhole(t *testing.T) {
 		return v
 	}
 
-	for name, acl := range map[string][]core.AccessControlEntryStruct{
-		"MatterReadFiltered": read[core.AccessControlEntryStruct](local, t, f.acl, 0x0000),
-		"MatterRead":         direct(f.acl, 0x0000).([]core.AccessControlEntryStruct),
+	for name, acl := range map[string][]acldef.AccessControlEntryStruct{
+		"MatterReadFiltered": read[acldef.AccessControlEntryStruct](local, t, f.acl, 0x0000),
+		"MatterRead":         direct(f.acl, 0x0000).([]acldef.AccessControlEntryStruct),
 	} {
-		if got := fabricsOf(acl, func(e core.AccessControlEntryStruct) datatype.FabricIndex { return e.FabricIndex }); len(acl) != 2 || !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
+		if got := fabricsOf(acl, func(e acldef.AccessControlEntryStruct) datatype.FabricIndex { return e.FabricIndex }); len(acl) != 2 || !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
 			t.Errorf("local Acl read (%s) = %+v, want one entry of each fabric", name, acl)
 		}
 		for _, e := range acl {
-			if e.Privilege != datatype.PrivilegeAdminister || len(e.Subjects) != 1 || e.Subjects[0] != 0x1000+uint64(e.FabricIndex) {
+			if e.Privilege != acldef.AccessControlEntryPrivilegeAdminister || len(e.Subjects.Value) != 1 || e.Subjects.Value[0] != 0x1000+uint64(e.FabricIndex) {
 				t.Errorf("local Acl read (%s): the entry of fabric %d is not whole: %+v", name, e.FabricIndex, e)
 			}
 		}
 	}
-	for name, ext := range map[string][]core.AccessControlExtensionEntry{
-		"MatterReadFiltered": read[core.AccessControlExtensionEntry](local, t, f.acl, 0x0001),
-		"MatterRead":         direct(f.acl, 0x0001).([]core.AccessControlExtensionEntry),
+	for name, ext := range map[string][]acldef.AccessControlExtensionStruct{
+		"MatterReadFiltered": read[acldef.AccessControlExtensionStruct](local, t, f.acl, 0x0001),
+		"MatterRead":         direct(f.acl, 0x0001).([]acldef.AccessControlExtensionStruct),
 	} {
-		if got := fabricsOf(ext, func(e core.AccessControlExtensionEntry) datatype.FabricIndex { return e.FabricIndex }); len(ext) != 2 || !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
+		if got := fabricsOf(ext, func(e acldef.AccessControlExtensionStruct) datatype.FabricIndex { return e.FabricIndex }); len(ext) != 2 || !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
 			t.Errorf("local Extension read (%s) = %+v, want one entry of each fabric", name, ext)
 		}
 		for _, e := range ext {
@@ -242,11 +245,11 @@ func TestLocalReadSeesEveryFabricWhole(t *testing.T) {
 			}
 		}
 	}
-	for name, gkm := range map[string][]core.GroupKeyMapStruct{
-		"MatterReadFiltered": read[core.GroupKeyMapStruct](local, t, f.gkm, 0x0000),
-		"MatterRead":         direct(f.gkm, 0x0000).([]core.GroupKeyMapStruct),
+	for name, gkm := range map[string][]gkmdef.GroupKeyMapStruct{
+		"MatterReadFiltered": read[gkmdef.GroupKeyMapStruct](local, t, f.gkm, 0x0000),
+		"MatterRead":         direct(f.gkm, 0x0000).([]gkmdef.GroupKeyMapStruct),
 	} {
-		if got := fabricsOf(gkm, func(m core.GroupKeyMapStruct) datatype.FabricIndex { return m.FabricIndex }); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
+		if got := fabricsOf(gkm, func(m gkmdef.GroupKeyMapStruct) datatype.FabricIndex { return m.FabricIndex }); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
 			t.Errorf("local GroupKeyMap read (%s) covers fabrics %v, want [1 2]", name, got)
 		}
 	}

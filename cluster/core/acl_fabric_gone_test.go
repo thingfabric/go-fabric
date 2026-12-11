@@ -10,6 +10,9 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -33,21 +36,21 @@ func TestACLWriteOfARemovedFabricStoresNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	gone := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, FabricFiltered: true}) // a fabric the store does not hold
-	ext := []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t), FabricIndex: 2}}
+	ext := []acldef.AccessControlExtensionStruct{{Data: encodeExtensionTLV(t), FabricIndex: 2}}
 	if _, err := ac.MatterWrite(gone, 0x0001, ext); statusOf(err) != im.StatusUnsupportedAccess {
 		t.Errorf("Extension write of a removed fabric: %v, want UnsupportedAccess", err)
 	}
 	if v, ok, _ := fs.GetSetting(ctx, mstore.Setting("access_control.extension.2")); ok && v != "" {
 		t.Errorf("Extension of the removed fabric stored: %q", v)
 	}
-	acl := []core.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: []uint64{112233}, FabricIndex: 2}}
+	acl := []acldef.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{112233}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 2}}
 	if _, err := ac.MatterWrite(gone, 0x0000, acl); statusOf(err) != im.StatusUnsupportedAccess {
 		t.Errorf("Acl write of a removed fabric: %v, want UnsupportedAccess", err)
 	}
 	if list, _ := fs.ListACL(ctx, 2); len(list) != 0 {
 		t.Errorf("Acl of the removed fabric stored: %d entries", len(list))
 	}
-	if _, err := ac.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t), FabricIndex: 1}}); err != nil {
+	if _, err := ac.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0001, []acldef.AccessControlExtensionStruct{{Data: encodeExtensionTLV(t), FabricIndex: 1}}); err != nil {
 		t.Errorf("Extension write of a held fabric: %v", err)
 	}
 }
@@ -89,8 +92,8 @@ func TestACLExtensionWriteRefusedWhileItsLoadFailed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ext := func(f uint8) []core.AccessControlExtensionEntry {
-		return []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t), FabricIndex: datatype.FabricIndex(f)}}
+	ext := func(f uint8) []acldef.AccessControlExtensionStruct {
+		return []acldef.AccessControlExtensionStruct{{Data: encodeExtensionTLV(t), FabricIndex: datatype.FabricIndex(f)}}
 	}
 	if _, err := ac.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0001, ext(1)); statusOf(err) != im.StatusFailure {
 		t.Errorf("Extension write over an unread stored value: %v, want FAILURE", err)
@@ -108,7 +111,7 @@ func TestACLExtensionWriteRefusedWhileItsLoadFailed(t *testing.T) {
 		t.Errorf("Extension write of fabric 1 once its value reads again: %v", err)
 	}
 	v, _ := ac.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0001)
-	if got, _ := v.([]core.AccessControlExtensionEntry); len(got) != 1 {
+	if got, _ := v.([]acldef.AccessControlExtensionStruct); len(got) != 1 {
 		t.Errorf("fabric 1's Extension after the recovery = %+v, want the stored entry", v)
 	}
 }
@@ -124,12 +127,12 @@ func TestACLUnfilteredExtensionReadWithoutAFabricListing(t *testing.T) {
 	}
 	ctx := context.Background()
 	for _, f := range []uint8{1, 2} {
-		if _, err := ac.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(f), FabricFiltered: true}), 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t), FabricIndex: datatype.FabricIndex(f)}}); err != nil {
+		if _, err := ac.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(f), FabricFiltered: true}), 0x0001, []acldef.AccessControlExtensionStruct{{Data: encodeExtensionTLV(t), FabricIndex: datatype.FabricIndex(f)}}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	v, ok := ac.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}), 0x0001)
-	got, _ := v.([]core.AccessControlExtensionEntry)
+	got, _ := v.([]acldef.AccessControlExtensionStruct)
 	if !ok || len(got) != 2 {
 		t.Errorf("unfiltered Extension read from fabric 1 = %+v, want both fabrics' entries", v)
 	}
@@ -151,14 +154,14 @@ func TestACLWriteOfAPendingFabricIsStored(t *testing.T) {
 		t.Fatal(err)
 	}
 	pending := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true})
-	acl := []core.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: []uint64{112233}, FabricIndex: idx}}
+	acl := []acldef.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{112233}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: idx}}
 	if _, err := ac.MatterWrite(pending, 0x0000, acl); err != nil {
 		t.Fatalf("Acl write of a pending fabric: %v", err)
 	}
 	if list, _ := fs.ListACL(ctx, idx); len(list) != 1 {
 		t.Errorf("Acl of the pending fabric: %d entries, want 1", len(list))
 	}
-	if _, err := ac.MatterWrite(pending, 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t), FabricIndex: idx}}); err != nil {
+	if _, err := ac.MatterWrite(pending, 0x0001, []acldef.AccessControlExtensionStruct{{Data: encodeExtensionTLV(t), FabricIndex: idx}}); err != nil {
 		t.Fatalf("Extension write of a pending fabric: %v", err)
 	}
 	if v, ok, _ := fs.GetSetting(ctx, mstore.Setting("access_control.extension.1")); !ok || v == "" {

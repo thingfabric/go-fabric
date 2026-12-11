@@ -24,6 +24,9 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -87,7 +90,7 @@ func TestParityMatterJS_AccessControl_ACLAttributePresent(t *testing.T) {
 	if !ok {
 		t.Fatal("ACL (0x0000): ok=false — attribute must be present")
 	}
-	_, ok = v.([]core.AccessControlEntryStruct)
+	_, ok = v.([]acldef.AccessControlEntryStruct)
 	if !ok {
 		t.Fatalf("ACL type = %T, want []AccessControlEntryStruct", v)
 	}
@@ -120,7 +123,7 @@ func TestParityMatterJS_AccessControl_FabricScoped_Bug_M_Fix(t *testing.T) {
 	if !ok {
 		t.Fatal("ACL fabric-filtered read: ok=false")
 	}
-	list, ok := v.([]core.AccessControlEntryStruct)
+	list, ok := v.([]acldef.AccessControlEntryStruct)
 	if !ok {
 		t.Fatalf("ACL type = %T, want []AccessControlEntryStruct", v)
 	}
@@ -221,12 +224,7 @@ func TestParityMatterJS_AccessControl_PASEForbiddenInACL(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
 
-	paseEntry := []core.AccessControlEntryStruct{{
-		Privilege:   5,
-		AuthMode:    1, // PASE — forbidden per Matter §9.10.4.3
-		Subjects:    []uint64{1},
-		FabricIndex: 1,
-	}}
+	paseEntry := []acldef.AccessControlEntryStruct{{Privilege: 5, AuthMode: 1, Subjects: spec.ValueOf([]uint64{1} /* PASE — forbidden per Matter §9.10.4.3 */), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1}}
 	// matter.js answers ConstraintError ("AuthMode for ACL must not be
 	// PASE", AccessControlServer.ts:200-201).
 	if _, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, paseEntry); statusOf(err) != im.StatusConstraintError {
@@ -244,12 +242,7 @@ func TestParityMatterJS_AccessControl_Administer_GroupAuthMode_Forbidden(t *test
 	t.Parallel()
 	ac := newAccessControl(t)
 
-	badEntry := []core.AccessControlEntryStruct{{
-		Privilege:   5, // Administer
-		AuthMode:    3, // Group — forbidden with Administer
-		Subjects:    []uint64{1},
-		FabricIndex: 1,
-	}}
+	badEntry := []acldef.AccessControlEntryStruct{{Privilege: 5, AuthMode: acldef.AccessControlEntryAuthModeEnum(3 /* Administer */), Subjects: spec.ValueOf([]uint64{1} /* Group — forbidden with Administer */), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1}}
 	// matter.js answers ConstraintError ("Group ACLs must not have
 	// Administer privilege", AccessControlServer.ts:221-226).
 	if _, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, badEntry); statusOf(err) != im.StatusConstraintError {
@@ -273,12 +266,7 @@ func TestParityMatterJS_AccessControl_WriteEmitsEntryChangedEvent(t *testing.T) 
 	emitter := &fakeEmitter{}
 	ac.SetMatterEventEmitter(emitter)
 
-	entry := []core.AccessControlEntryStruct{{
-		Privilege:   5,
-		AuthMode:    2,
-		Subjects:    []uint64{1},
-		FabricIndex: 1,
-	}}
+	entry := []acldef.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{1}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1}}
 	if err := writeACL(ac, entry); err != nil {
 		t.Fatalf("MatterWrite: %v", err)
 	}

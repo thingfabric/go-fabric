@@ -8,6 +8,9 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -41,10 +44,10 @@ func TestAccessControlLimits(t *testing.T) {
 			t.Errorf("attribute %#x = %v (%v), want %d", tc.attr, v, ok, tc.want)
 		}
 	}
-	entries := func(n int) []core.AccessControlEntryStruct {
-		out := make([]core.AccessControlEntryStruct, n)
+	entries := func(n int) []acldef.AccessControlEntryStruct {
+		out := make([]acldef.AccessControlEntryStruct, n)
 		for i := range out {
-			out[i] = core.AccessControlEntryStruct{Privilege: 5, AuthMode: 2, Subjects: []uint64{uint64(i + 1)}, FabricIndex: 1}
+			out[i] = acldef.AccessControlEntryStruct{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{uint64(i + 1)}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1}
 		}
 		return out
 	}

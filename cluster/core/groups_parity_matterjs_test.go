@@ -15,6 +15,8 @@ import (
 	"strings"
 	"testing"
 
+	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	"thingfabric.dev/go-fabric/contract"
@@ -75,9 +77,9 @@ func newGroupsFixture(t *testing.T, maxGroups uint16) *groupsFixture {
 // mapGroups writes a GroupKeyMap binding groups first..last to key set 0x10.
 func (f *groupsFixture) mapGroups(t *testing.T, first, last uint16) {
 	t.Helper()
-	var keyMap []core.GroupKeyMapStruct
+	var keyMap []gkmdef.GroupKeyMapStruct
 	for gid := first; gid <= last; gid++ {
-		keyMap = append(keyMap, core.GroupKeyMapStruct{GroupID: datatype.GroupID(gid), GroupKeySetID: 0x10})
+		keyMap = append(keyMap, gkmdef.GroupKeyMapStruct{GroupId: datatype.GroupID(gid), GroupKeySetId: 0x10})
 	}
 	if _, err := f.gkm.MatterWrite(f.ctx, 0x0000, keyMap); err != nil {
 		t.Fatal(err)

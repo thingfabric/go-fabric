@@ -7,7 +7,9 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/core"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -65,10 +67,10 @@ func TestReadServedFabricScopedListsWhole(t *testing.T) {
 	}
 	for _, f := range fabrics {
 		req := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: f.FabricIndex})
-		if _, err := acl.MatterWrite(req, 0x0001, []core.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}}}); err != nil {
+		if _, err := acl.MatterWrite(req, 0x0001, []acldef.AccessControlExtensionStruct{{Data: []byte{0x17, 0x18}}}); err != nil {
 			t.Fatalf("Extension of fabric %d: %v", f.FabricIndex, err)
 		}
-		if _, err := gkm.MatterWrite(req, 0x0000, []core.GroupKeyMapStruct{{GroupID: 0x0101, GroupKeySetID: 0x0101}}); err != nil {
+		if _, err := gkm.MatterWrite(req, 0x0000, []gkmdef.GroupKeyMapStruct{{GroupId: 0x0101, GroupKeySetId: 0x0101}}); err != nil {
 			t.Fatalf("GroupKeyMap of fabric %d: %v", f.FabricIndex, err)
 		}
 	}
@@ -77,21 +79,21 @@ func TestReadServedFabricScopedListsWhole(t *testing.T) {
 		t.Helper()
 		var got []uint8
 		switch list := v.(type) {
-		case []core.AccessControlEntryStruct:
+		case []acldef.AccessControlEntryStruct:
 			for _, e := range list {
-				if e.Privilege != 5 || len(e.Subjects) == 0 {
+				if e.Privilege != 5 || len(e.Subjects.Value) == 0 {
 					t.Errorf("%s Acl: the entry of fabric %d is not whole: %+v", how, e.FabricIndex, e)
 				}
 				got = append(got, uint8(e.FabricIndex))
 			}
-		case []core.AccessControlExtensionEntry:
+		case []acldef.AccessControlExtensionStruct:
 			for _, e := range list {
 				if len(e.Data) == 0 {
 					t.Errorf("%s Extension: the entry of fabric %d is not whole: %+v", how, e.FabricIndex, e)
 				}
 				got = append(got, uint8(e.FabricIndex))
 			}
-		case []core.GroupKeyMapStruct:
+		case []gkmdef.GroupKeyMapStruct:
 			for _, e := range list {
 				got = append(got, uint8(e.FabricIndex))
 			}

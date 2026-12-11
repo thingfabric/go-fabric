@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -145,7 +147,7 @@ func TestAccessControlReadMarkDoesNotOutliveAnEmptyWriteP8G(t *testing.T) {
 		a.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: f, FabricFiltered: true}), accessControlAttrACL)
 	}()
 	<-st.entered // the read holds the rows it saw
-	if _, err := a.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: f, FabricFiltered: true}), accessControlAttrACL, []AccessControlEntryStruct{}); err != nil {
+	if _, err := a.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: f, FabricFiltered: true}), accessControlAttrACL, []acldef.AccessControlEntryStruct{}); err != nil {
 		t.Fatalf("empty Acl write: %v", err)
 	}
 	close(st.release)

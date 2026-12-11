@@ -36,6 +36,10 @@ import (
 	"testing"
 	"time"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
+	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -538,7 +542,7 @@ func TestGroupcastDerivedMembershipReloadParityMatterJS(t *testing.T) {
 		g := newGCNode(t, quietSite(t), fabrictest.Topology{})
 		g.join(t, g.fabric, ianaJoin(0x0202, []datatype.EndpointNumber{1}, true))
 		if err := g.dev.Act(func(n *node.Node) error {
-			_, err := n.Root().GroupKeyManagement.MatterWrite(adminContext(g.fabric), 0x0000, []core.GroupKeyMapStruct{})
+			_, err := n.Root().GroupKeyManagement.MatterWrite(adminContext(g.fabric), 0x0000, []gkmdef.GroupKeyMapStruct{})
 			return err
 		}); err != nil {
 			t.Fatalf("clearing GroupKeyMap: %v", err)
@@ -574,7 +578,7 @@ func TestGroupcastDerivedMembershipReloadParityMatterJS(t *testing.T) {
 		if _, ok := g.member(t, 0x0204); ok {
 			t.Fatal("the removed group is still a member")
 		}
-		snapshot := func() (map[datatype.GroupID][]datatype.EndpointNumber, net.IP, net.IP, []core.AccessControlAuxiliaryEntryStruct) {
+		snapshot := func() (map[datatype.GroupID][]datatype.EndpointNumber, net.IP, net.IP, []acldef.AccessControlEntryStruct) {
 			t.Helper()
 			table, err := g.dev.Node().Groups().GroupTable(context.Background(), g.fabric)
 			if err != nil {
@@ -588,9 +592,9 @@ func TestGroupcastDerivedMembershipReloadParityMatterJS(t *testing.T) {
 			if !ok {
 				t.Fatal("AuxiliaryAcl unreadable")
 			}
-			var aux []core.AccessControlAuxiliaryEntryStruct
-			for _, e := range v.([]core.AccessControlAuxiliaryEntryStruct) {
-				if e.Entry.FabricIndex == g.fabric {
+			var aux []acldef.AccessControlEntryStruct
+			for _, e := range v.([]acldef.AccessControlEntryStruct) {
+				if e.FabricIndex == g.fabric {
 					aux = append(aux, e)
 				}
 			}

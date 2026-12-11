@@ -11,6 +11,9 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -354,14 +357,9 @@ func TestAddNOC_VersionedCASEAuthTagSubjectIsAccepted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	wire := make([]core.AccessControlEntryStruct, 0, len(entries))
+	wire := make([]acldef.AccessControlEntryStruct, 0, len(entries))
 	for _, e := range entries {
-		wire = append(wire, core.AccessControlEntryStruct{
-			Privilege:   e.Privilege,
-			AuthMode:    e.AuthMode,
-			Subjects:    e.Subjects,
-			FabricIndex: e.FabricIndex,
-		})
+		wire = append(wire, acldef.AccessControlEntryStruct{Privilege: acldef.AccessControlEntryPrivilegeEnum(e.Privilege), AuthMode: acldef.AccessControlEntryAuthModeEnum(e.AuthMode), Subjects: spec.ValueOf(e.Subjects), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: e.FabricIndex})
 	}
 	local := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if _, err := ac.MatterWrite(local, 0x0000, wire); err != nil {

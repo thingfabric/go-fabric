@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -49,7 +51,7 @@ func TestAccessControlUnfilteredReadsRedactOtherFabrics(t *testing.T) {
 		}
 		for fabric, data := range map[uint8][]byte{uint8(h.fabric): {0x17, 0x18}, uint8(other): {0x17, 0x24, 0x01, 0x07, 0x18}} {
 			fctx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(fabric), FabricFiltered: true})
-			if _, err := acl.MatterWrite(fctx, 0x0001, []mattercore.AccessControlExtensionEntry{{Data: data}}); err != nil {
+			if _, err := acl.MatterWrite(fctx, 0x0001, []acldef.AccessControlExtensionStruct{{Data: data}}); err != nil {
 				t.Fatalf("Extension write for fabric %d: %v", fabric, err)
 			}
 		}

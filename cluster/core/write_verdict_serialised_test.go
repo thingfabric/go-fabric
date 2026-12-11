@@ -11,6 +11,9 @@ import (
 	"testing"
 	"time"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -120,10 +123,10 @@ func interleave(t *testing.T, gate *storeGate, held, other func() (bool, error))
 // :1446-1457, :1476-1492 at db021da0, #noteIfChanged).
 func TestACLWriteVerdictIsTheWritesOwnUnderAConcurrentWrite(t *testing.T) {
 	t.Parallel()
-	a := []core.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: []uint64{112233}, FabricIndex: 1}}
-	b := []core.AccessControlEntryStruct{
-		{Privilege: 5, AuthMode: 2, Subjects: []uint64{112233}, FabricIndex: 1},
-		{Privilege: 3, AuthMode: 2, Subjects: []uint64{445566}, FabricIndex: 1},
+	a := []acldef.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{112233}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1}}
+	b := []acldef.AccessControlEntryStruct{
+		{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{112233}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1},
+		{Privilege: 3, AuthMode: 2, Subjects: spec.ValueOf([]uint64{445566}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1},
 	}
 	fs := newFakeStore()
 	if _, err := fs.AddFabric(context.Background(), mstore.FabricRecord{FabricID: 1}); err != nil {
@@ -174,14 +177,14 @@ func TestACLWriteVerdictIsTheWritesOwnUnderAConcurrentWrite(t *testing.T) {
 // write are one step (Datasource.ts:1446-1457, :1476-1492 at db021da0).
 func TestGroupKeyMapWritesAreSerialised(t *testing.T) {
 	t.Parallel()
-	held := []core.GroupKeyMapStruct{{GroupID: 0x0100, GroupKeySetID: 1}}
+	held := []gkmdef.GroupKeyMapStruct{{GroupId: 0x0100, GroupKeySetId: 1}}
 	for _, tc := range []struct {
 		name        string
-		first       []core.GroupKeyMapStruct
+		first       []gkmdef.GroupKeyMapStruct
 		heldChanged bool
 	}{
 		{"the held list", held, false},
-		{"another list", []core.GroupKeyMapStruct{{GroupID: 0x0200, GroupKeySetID: 2}}, true},
+		{"another list", []gkmdef.GroupKeyMapStruct{{GroupId: 0x0200, GroupKeySetId: 2}}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -196,7 +199,7 @@ func TestGroupKeyMapWritesAreSerialised(t *testing.T) {
 				t.Fatal(err)
 			}
 			v0 := gkm.MatterDataVersion()
-			last := []core.GroupKeyMapStruct{{GroupID: 0x0300, GroupKeySetID: 3}}
+			last := []gkmdef.GroupKeyMapStruct{{GroupId: 0x0300, GroupKeySetId: 3}}
 
 			heldV, otherV := interleave(t, gate,
 				func() (bool, error) {

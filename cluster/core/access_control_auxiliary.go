@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"slices"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -373,7 +374,7 @@ func (a *AccessControl) auxiliaryACLRead(ctx context.Context, filtered bool, fab
 		return nil, false
 	}
 	if filtered && fabricIndex == 0 && !local {
-		return []AccessControlAuxiliaryEntryStruct{}, true
+		return []acldef.AccessControlEntryStruct{}, true
 	}
 	scope := datatype.FabricIndex(0)
 	if filtered && !local {
@@ -388,16 +389,16 @@ func (a *AccessControl) auxiliaryACLRead(ctx context.Context, filtered bool, fab
 	// access-control/AccessControlServer.ts:67-70 (auxiliaryEntryLimits from
 	// the state) and :671, :681-682 (#auxiliaryAclFor).
 	maxSubjects, maxTargets := int(a.subjectsPerEntry()), int(a.targetsPerEntry())
-	out := []AccessControlAuxiliaryEntryStruct{}
+	out := []acldef.AccessControlEntryStruct{}
 	for _, e := range entries {
 		for _, subjects := range chunked(e.Subjects, maxSubjects) {
 			for _, targets := range chunked(e.Targets, maxTargets) {
 				chunk := e
 				chunk.Subjects, chunk.Targets = subjects, targets
-				out = append(out, AccessControlAuxiliaryEntryStruct{
-					Entry:         aclEntryStruct(chunk),
-					AuxiliaryType: acldef.AccessControlAuxiliaryTypeGroupcast,
-				})
+				entry := aclEntryStruct(chunk)
+				aux := acldef.AccessControlAuxiliaryTypeGroupcast
+				entry.AuxiliaryType = &aux
+				out = append(out, entry)
 			}
 		}
 	}
@@ -420,19 +421,70 @@ func chunked[T any](list []T, size int) [][]T {
 	return out
 }
 
-// aclEntryStruct converts a stored entry to its wire struct.
-func aclEntryStruct(e store.ACLEntry) AccessControlEntryStruct {
-	ace := AccessControlEntryStruct{
-		Privilege:   e.Privilege,
-		AuthMode:    e.AuthMode,
-		Subjects:    append([]uint64(nil), e.Subjects...),
+// aclEntryStruct converts a stored entry to the generated wire struct: an
+// empty subject or target list is null, as the entry matches every
+// subject or target, and a target's absent field null.
+func aclEntryStruct(e store.ACLEntry) acldef.AccessControlEntryStruct {
+	ace := acldef.AccessControlEntryStruct{
+		Privilege:   acldef.AccessControlEntryPrivilegeEnum(e.Privilege),
+		AuthMode:    acldef.AccessControlEntryAuthModeEnum(e.AuthMode),
+		Subjects:    spec.NullOf[[]uint64](),
+		Targets:     spec.NullOf[[]acldef.AccessControlTargetStruct](),
 		FabricIndex: e.FabricIndex,
 	}
+	if len(e.Subjects) > 0 {
+		ace.Subjects = spec.ValueOf(slices.Clone(e.Subjects))
+	}
 	if len(e.Targets) > 0 {
-		ace.Targets = make([]ACLTargetStruct, 0, len(e.Targets))
+		targets := make([]acldef.AccessControlTargetStruct, 0, len(e.Targets))
 		for _, t := range e.Targets {
-			ace.Targets = append(ace.Targets, ACLTargetStruct{Cluster: t.Cluster, Endpoint: t.Endpoint, DeviceType: t.DeviceType})
+			targets = append(targets, acldef.AccessControlTargetStruct{
+				Cluster: nullableOf(t.Cluster), Endpoint: nullableOf(t.Endpoint), DeviceType: nullableOf(t.DeviceType),
+			})
 		}
+		ace.Targets = spec.ValueOf(targets)
 	}
 	return ace
+}
+
+// aclRecord is the written entry e as the store keeps it, before the
+// server stamps its fabric and position: a null or an empty subject or
+// target list is nil — both match every subject or target — and a
+// target's null field a nil pointer; the AuxiliaryType a write may not
+// carry is left out.
+func aclRecord(e acldef.AccessControlEntryStruct) store.ACLEntry {
+	rec := store.ACLEntry{
+		FabricIndex: e.FabricIndex,
+		Privilege:   datatype.Privilege(e.Privilege),
+		AuthMode:    datatype.AuthMode(e.AuthMode),
+	}
+	if !e.Subjects.Null && len(e.Subjects.Value) > 0 {
+		rec.Subjects = slices.Clone(e.Subjects.Value)
+	}
+	if !e.Targets.Null && len(e.Targets.Value) > 0 {
+		rec.Targets = make([]store.ACLTarget, 0, len(e.Targets.Value))
+		for _, t := range e.Targets.Value {
+			rec.Targets = append(rec.Targets, store.ACLTarget{
+				Cluster: pointerOf(t.Cluster), Endpoint: pointerOf(t.Endpoint), DeviceType: pointerOf(t.DeviceType),
+			})
+		}
+	}
+	return rec
+}
+
+// nullableOf is the nullable form of an optional value: null for nil.
+func nullableOf[T any](p *T) spec.Nullable[T] {
+	if p == nil {
+		return spec.NullOf[T]()
+	}
+	return spec.ValueOf(*p)
+}
+
+// pointerOf is the pointer form of a nullable value: nil for null.
+func pointerOf[T any](n spec.Nullable[T]) *T {
+	if n.Null {
+		return nil
+	}
+	v := n.Value
+	return &v
 }

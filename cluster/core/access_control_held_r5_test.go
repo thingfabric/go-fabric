@@ -8,6 +8,9 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -37,7 +40,7 @@ func TestAccessControlHeldMarkFromReadAndWrite(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	const f datatype.FabricIndex = 3
-	rows := []AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: []uint64{0x1003}, FabricIndex: f}}
+	rows := []acldef.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{0x1003}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: f}}
 	wctx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: f, FabricFiltered: true})
 	setup := func(t *testing.T) (*AccessControl, *dropACLStore, *heardAttrs) {
 		t.Helper()
@@ -81,7 +84,7 @@ func TestAccessControlHeldMarkFromReadAndWrite(t *testing.T) {
 		if _, err := a.MatterWrite(wctx, accessControlAttrACL, rows); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := a.MatterWrite(wctx, accessControlAttrACL, []AccessControlEntryStruct{}); err != nil {
+		if _, err := a.MatterWrite(wctx, accessControlAttrACL, []acldef.AccessControlEntryStruct{}); err != nil {
 			t.Fatal(err)
 		}
 		// The empty list cleared the mark: nothing shrinks at a drop.

@@ -432,10 +432,7 @@ func (i *Elements) checkStruct(name string, s *spec.Struct, value any, scope nam
 		if scope.written && f.ID == specbase.FabricIndexFieldID {
 			return nil
 		}
-		fv, mapped := mappedField(rv, f.Name)
-		if !mapped {
-			return nil
-		}
+		fv := definitionField(rv, f.Name)
 		if !fv.IsValid() {
 			return spec.Errorf(im.StatusConstraintError, "%s: %s has no field %s", i.def.Name, name, f.Name)
 		}

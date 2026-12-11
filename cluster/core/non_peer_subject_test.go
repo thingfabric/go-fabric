@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -55,7 +57,7 @@ func TestAccessControlWriteHandBuiltSubjectHasNoFabric(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ext := []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t), FabricIndex: 1}}
+	ext := []acldef.AccessControlExtensionStruct{{Data: encodeExtensionTLV(t), FabricIndex: 1}}
 	if _, err := ac.MatterWrite(handBuilt(), 0x0001, ext); statusOf(err) != im.StatusUnsupportedAccess {
 		t.Fatalf("Extension write by a hand-built subject = %v, want UnsupportedAccess", err)
 	}

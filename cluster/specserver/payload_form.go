@@ -28,7 +28,7 @@ import (
 // and the command answers FAILURE. A refused response is a [spec.StatusError]
 // with FAILURE; nil for a nil def, a command def does not state, a
 // status-only one, and a response not in the definition's generated form
-// or a declared one ([MapFields], [DefinitionFormer]).
+// or the one a [DefinitionFormer] gives.
 //
 // Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:717-733
 // at b25ed960 (completeResponse in invokeCommand, the same function that
@@ -108,11 +108,10 @@ func (i *Elements) writtenResponse(req, resp *spec.Command, response any, write 
 // value the definition's checks read: an empty struct for an absent one
 // (nil; a nil pointer too where nilPointerAbsent); ok is false for a value
 // not judged. Judged are the definition's own generated form of cmd (its
-// decoder's type, [payloadType]) and a type that declares how it
-// carries the definition ([MapFields], [DefinitionFormer]); a foreign
-// type whose Go field names happen to match the definition's is not
-// judged — a server written against its own types states the mapping,
-// never by matching names.
+// decoder's type, [payloadType]) and the generated form a
+// [DefinitionFormer] gives; a foreign type whose Go field names happen to
+// match the definition's is not judged — a value is the generated form,
+// never matched by names.
 func payloadValue(cmd *spec.Command, v any, nilPointerAbsent bool) (reflect.Value, bool) {
 	if v == nil {
 		return reflect.ValueOf(struct{}{}), true
@@ -129,14 +128,6 @@ func payloadValue(cmd *spec.Command, v any, nilPointerAbsent bool) (reflect.Valu
 	}
 	if rv.Kind() != reflect.Struct {
 		return reflect.Value{}, false
-	}
-	if _, declared := mappedType(rv.Type()); declared {
-		for fi := range cmd.Fields {
-			if fv, mapped := mappedField(rv, cmd.Fields[fi].Name); !mapped || !fv.IsValid() {
-				return reflect.Value{}, false
-			}
-		}
-		return rv, true
 	}
 	if t := payloadType(cmd); t != nil && rv.Type() == t {
 		return rv, true

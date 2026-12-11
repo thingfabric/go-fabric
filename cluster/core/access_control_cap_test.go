@@ -7,7 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 )
 
 // TestAccessControl_ACLCapCountsEveryEntryWhateverFabricIndexItCarries
@@ -24,14 +25,9 @@ func TestAccessControl_ACLCapCountsEveryEntryWhateverFabricIndexItCarries(t *tes
 	t.Parallel()
 	ac := newAccessControl(t)
 
-	entries := make([]core.AccessControlEntryStruct, 5)
+	entries := make([]acldef.AccessControlEntryStruct, 5)
 	for i := range entries {
-		entries[i] = core.AccessControlEntryStruct{
-			Privilege:   5,
-			AuthMode:    2,
-			Subjects:    []uint64{uint64(i + 1)},
-			FabricIndex: 200, // not the writer's fabric — raw wire input
-		}
+		entries[i] = acldef.AccessControlEntryStruct{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{uint64(i + 1)}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 200 /* not the writer's fabric — raw wire input */}
 	}
 	err := writeACL(ac, entries)
 	if err == nil {

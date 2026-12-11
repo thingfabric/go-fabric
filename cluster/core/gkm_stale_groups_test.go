@@ -62,7 +62,7 @@ func TestGKMStoredChangeSucceedsAndTheStaleGroupStateIsReloaded(t *testing.T) {
 		t.Fatalf("KeySetWrite: %v", err)
 	}
 	mgrStore.fail.Store(true)
-	if _, err := gkm.MatterWrite(fabricCtx(1), 0x0000, []core.GroupKeyMapStruct{{GroupID: 5, GroupKeySetID: 7}}); err != nil {
+	if _, err := gkm.MatterWrite(fabricCtx(1), 0x0000, []gkmdef.GroupKeyMapStruct{{GroupId: 5, GroupKeySetId: 7}}); err != nil {
 		t.Fatalf("GroupKeyMap write the store took, its reload failing: %v, want success", err)
 	}
 	if list, _ := fs.ListGroupKeyMappings(ctx, 1); len(list) != 1 {
@@ -207,7 +207,7 @@ func TestGKMGroupKeyMapReorderIsAChange(t *testing.T) {
 			if err != nil || len(held) != 0 {
 				t.Fatalf("held mappings = %v, %v", held, err)
 			}
-			first := []core.GroupKeyMapStruct{{GroupID: 3, GroupKeySetID: 7}, {GroupID: 5, GroupKeySetID: 7}}
+			first := []gkmdef.GroupKeyMapStruct{{GroupId: 3, GroupKeySetId: 7}, {GroupId: 5, GroupKeySetId: 7}}
 			if changedIDs, err := gkm.MatterWrite(fabricCtx(1), 0x0000, first); err != nil || len(changedIDs) == 0 {
 				t.Fatalf("first write: changed %v, %v", (len(changedIDs) > 0), err)
 			}
@@ -215,7 +215,7 @@ func TestGKMGroupKeyMapReorderIsAChange(t *testing.T) {
 			if changedIDs, err := gkm.MatterWrite(fabricCtx(1), 0x0000, first); err != nil || (len(changedIDs) > 0) {
 				t.Errorf("the held list again, in its order: changed %v, %v; want unchanged", (len(changedIDs) > 0), err)
 			}
-			reordered := []core.GroupKeyMapStruct{{GroupID: 5, GroupKeySetID: 7}, {GroupID: 3, GroupKeySetID: 7}}
+			reordered := []gkmdef.GroupKeyMapStruct{{GroupId: 5, GroupKeySetId: 7}, {GroupId: 3, GroupKeySetId: 7}}
 			if changedIDs, err := gkm.MatterWrite(fabricCtx(1), 0x0000, reordered); err != nil || len(changedIDs) == 0 {
 				t.Errorf("a reorder-only write: changed %v, %v; want stored", (len(changedIDs) > 0), err)
 			}
@@ -252,7 +252,7 @@ func TestGKMFailedReloadAfterARemovalFailsClosed(t *testing.T) {
 	if _, err := gkm.MatterInvoke(fabricCtx(1), 0x00, validKeySet(7)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := gkm.MatterWrite(fabricCtx(1), 0x0000, []core.GroupKeyMapStruct{{GroupID: 5, GroupKeySetID: 7}}); err != nil {
+	if _, err := gkm.MatterWrite(fabricCtx(1), 0x0000, []gkmdef.GroupKeyMapStruct{{GroupId: 5, GroupKeySetId: 7}}); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := mgr.HasUsableKey(ctx, 1, 5); !ok || err != nil {
@@ -332,7 +332,7 @@ func TestGKMStaleGroupStateIsRetriedOnTheClock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := gkm.MatterWrite(fabricCtx(1), 0x0000, []core.GroupKeyMapStruct{{GroupID: 5, GroupKeySetID: 7}}); err != nil {
+	if _, err := gkm.MatterWrite(fabricCtx(1), 0x0000, []gkmdef.GroupKeyMapStruct{{GroupId: 5, GroupKeySetId: 7}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := mgr.AddEndpointForGroup(ctx, 1, 5, 1, ""); err != nil {

@@ -292,7 +292,7 @@ func TestGKMSurfacesStoreFailures(t *testing.T) {
 	t.Run("GroupKeyMap write list fails", func(t *testing.T) {
 		t.Parallel()
 		gkm := newBrokenGKM(t, &brokenGroupStore{failListMappings: true})
-		_, err := gkm.MatterWrite(ctx, 0x0000, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}})
+		_, err := gkm.MatterWrite(ctx, 0x0000, []gkmdef.GroupKeyMapStruct{{GroupId: 1, GroupKeySetId: 2}})
 		if !isStoreFailure(err) {
 			t.Fatalf("err = %v (status %v), want FAILURE wrapping %v", err, specserver.StatusOf(err), errStoreDown)
 		}
@@ -303,7 +303,7 @@ func TestGKMSurfacesStoreFailures(t *testing.T) {
 			failReplaceMap: true,
 			mappings:       []mstore.GroupKeyMapping{{FabricIndex: 1, GroupID: 9, GroupKeySetID: 2}},
 		})
-		_, err := gkm.MatterWrite(ctx, 0x0000, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}})
+		_, err := gkm.MatterWrite(ctx, 0x0000, []gkmdef.GroupKeyMapStruct{{GroupId: 1, GroupKeySetId: 2}})
 		if !isStoreFailure(err) {
 			t.Fatalf("err = %v (status %v), want FAILURE wrapping %v", err, specserver.StatusOf(err), errStoreDown)
 		}
@@ -348,7 +348,7 @@ func TestGKMGroupKeyMapWriteFailingMidReplaceKeepsTheOldMap(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := gkm.MatterDataVersion()
-	_, err = gkm.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx}), 0x0000, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}})
+	_, err = gkm.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx}), 0x0000, []gkmdef.GroupKeyMapStruct{{GroupId: 1, GroupKeySetId: 2}})
 	if !isStoreFailure(err) {
 		t.Fatalf("err = %v (status %v), want FAILURE wrapping %v", err, specserver.StatusOf(err), errStoreDown)
 	}

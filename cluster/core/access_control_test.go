@@ -10,6 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -68,7 +71,7 @@ func newAccessControl(t *testing.T) *core.AccessControl {
 }
 
 // writeACL is a convenience wrapper for MatterWrite(ctx, 0x0000, entries).
-func writeACL(ac *core.AccessControl, entries []core.AccessControlEntryStruct) error {
+func writeACL(ac *core.AccessControl, entries []acldef.AccessControlEntryStruct) error {
 	_, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, entries)
 	return err
 }
@@ -93,22 +96,17 @@ func TestAccessControl_ACLWriteValidation(t *testing.T) {
 	tests := []struct {
 		name        string
 		fabricIndex datatype.FabricIndex // the request's fabric (the contract.Subject's Fabric); 0 → a local write, the entries' fabric
-		entries     []core.AccessControlEntryStruct
+		entries     []acldef.AccessControlEntryStruct
 		wantErr     bool
 		errContains []string // all substrings must be present in error message
 	}{
 		{
 			name:        "entries_per_fabric_exceeded",
 			fabricIndex: 1,
-			entries: func() []core.AccessControlEntryStruct {
-				out := make([]core.AccessControlEntryStruct, 5)
+			entries: func() []acldef.AccessControlEntryStruct {
+				out := make([]acldef.AccessControlEntryStruct, 5)
 				for i := range out {
-					out[i] = core.AccessControlEntryStruct{
-						Privilege:   5,
-						AuthMode:    2,
-						Subjects:    []uint64{uint64(i + 1)},
-						FabricIndex: 1,
-					}
+					out[i] = acldef.AccessControlEntryStruct{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{uint64(i + 1)}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1}
 				}
 				return out
 			}(),
@@ -118,13 +116,8 @@ func TestAccessControl_ACLWriteValidation(t *testing.T) {
 		{
 			name:        "subjects_per_entry_exceeded",
 			fabricIndex: 1,
-			entries: []core.AccessControlEntryStruct{
-				{
-					Privilege:   5,
-					AuthMode:    2,
-					Subjects:    []uint64{1, 2, 3, 4, 5},
-					FabricIndex: 1,
-				},
+			entries: []acldef.AccessControlEntryStruct{
+				{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{1, 2, 3, 4, 5}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1},
 			},
 			wantErr:     true,
 			errContains: []string{"resource exhausted", "SubjectsPerAccessControlEntry"},
@@ -132,20 +125,8 @@ func TestAccessControl_ACLWriteValidation(t *testing.T) {
 		{
 			name:        "targets_per_entry_exceeded",
 			fabricIndex: 1,
-			entries: []core.AccessControlEntryStruct{
-				{
-					Privilege: 5,
-					AuthMode:  2,
-					Subjects:  []uint64{1},
-					Targets: []core.ACLTargetStruct{
-						{Cluster: new(datatype.ClusterID(0x0006))},
-						{Cluster: new(datatype.ClusterID(0x0008))},
-						{Cluster: new(datatype.ClusterID(0x0300))},
-						{Cluster: new(datatype.ClusterID(0x0101))},
-						{Cluster: new(datatype.ClusterID(0x0201))},
-					},
-					FabricIndex: 1,
-				},
+			entries: []acldef.AccessControlEntryStruct{
+				{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{1}), Targets: spec.ValueOf([]acldef.AccessControlTargetStruct{{Cluster: spec.ValueOf(datatype.ClusterID(0x0006)), Endpoint: spec.NullOf[datatype.EndpointNumber](), DeviceType: spec.NullOf[datatype.DeviceTypeID]()}, {Cluster: spec.ValueOf(datatype.ClusterID(0x0008)), Endpoint: spec.NullOf[datatype.EndpointNumber](), DeviceType: spec.NullOf[datatype.DeviceTypeID]()}, {Cluster: spec.ValueOf(datatype.ClusterID(0x0300)), Endpoint: spec.NullOf[datatype.EndpointNumber](), DeviceType: spec.NullOf[datatype.DeviceTypeID]()}, {Cluster: spec.ValueOf(datatype.ClusterID(0x0101)), Endpoint: spec.NullOf[datatype.EndpointNumber](), DeviceType: spec.NullOf[datatype.DeviceTypeID]()}, {Cluster: spec.ValueOf(datatype.ClusterID(0x0201)), Endpoint: spec.NullOf[datatype.EndpointNumber](), DeviceType: spec.NullOf[datatype.DeviceTypeID]()}}), FabricIndex: 1},
 			},
 			wantErr:     true,
 			errContains: []string{"resource exhausted", "TargetsPerAccessControlEntry"},
@@ -153,13 +134,8 @@ func TestAccessControl_ACLWriteValidation(t *testing.T) {
 		{
 			name:        "authmode_pase_rejected",
 			fabricIndex: 1,
-			entries: []core.AccessControlEntryStruct{
-				{
-					Privilege:   5,
-					AuthMode:    1, // PASE
-					Subjects:    []uint64{1},
-					FabricIndex: 1,
-				},
+			entries: []acldef.AccessControlEntryStruct{
+				{Privilege: 5, AuthMode: 1 /* PASE */, Subjects: spec.ValueOf([]uint64{1}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1},
 			},
 			wantErr:     true,
 			errContains: []string{"constraint error", "PASE is forbidden"},
@@ -167,13 +143,8 @@ func TestAccessControl_ACLWriteValidation(t *testing.T) {
 		{
 			name:        "group_authmode_administer_rejected",
 			fabricIndex: 1,
-			entries: []core.AccessControlEntryStruct{
-				{
-					Privilege:   5, // Administer
-					AuthMode:    3, // Group
-					Subjects:    []uint64{1},
-					FabricIndex: 1,
-				},
+			entries: []acldef.AccessControlEntryStruct{
+				{Privilege: 5 /* Administer */, AuthMode: 3 /* Group */, Subjects: spec.ValueOf([]uint64{1}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1},
 			},
 			wantErr:     true,
 			errContains: []string{"constraint error", "Administer privilege rejected"},
@@ -181,16 +152,8 @@ func TestAccessControl_ACLWriteValidation(t *testing.T) {
 		{
 			name:        "target_devicetype_and_endpoint_rejected",
 			fabricIndex: 1,
-			entries: []core.AccessControlEntryStruct{
-				{
-					Privilege: 5,
-					AuthMode:  2,
-					Subjects:  []uint64{1},
-					Targets: []core.ACLTargetStruct{
-						{DeviceType: new(datatype.DeviceTypeID(0x0100)), Endpoint: new(datatype.EndpointNumber(1))}, // mutually exclusive
-					},
-					FabricIndex: 1,
-				},
+			entries: []acldef.AccessControlEntryStruct{
+				{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{1}), Targets: spec.ValueOf([]acldef.AccessControlTargetStruct{{Cluster: spec.NullOf[datatype.ClusterID](), Endpoint: spec.ValueOf(datatype.EndpointNumber(1)), DeviceType: spec.ValueOf(datatype.DeviceTypeID(0x0100))}}) /* mutually exclusive */, FabricIndex: 1},
 			},
 			wantErr:     true,
 			errContains: []string{"constraint error", "mutually exclusive"},
@@ -198,16 +161,8 @@ func TestAccessControl_ACLWriteValidation(t *testing.T) {
 		{
 			name:        "target_all_nil_rejected",
 			fabricIndex: 1,
-			entries: []core.AccessControlEntryStruct{
-				{
-					Privilege: 5,
-					AuthMode:  2,
-					Subjects:  []uint64{1},
-					Targets: []core.ACLTargetStruct{
-						{Cluster: nil, Endpoint: nil, DeviceType: nil}, // all nil
-					},
-					FabricIndex: 1,
-				},
+			entries: []acldef.AccessControlEntryStruct{
+				{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{1}), Targets: spec.ValueOf([]acldef.AccessControlTargetStruct{{Cluster: spec.NullOf[datatype.ClusterID](), Endpoint: spec.NullOf[datatype.EndpointNumber](), DeviceType: spec.NullOf[datatype.DeviceTypeID]()}}) /* all nil */, FabricIndex: 1},
 			},
 			wantErr:     true,
 			errContains: []string{"constraint error", "at least one of"},
@@ -215,13 +170,8 @@ func TestAccessControl_ACLWriteValidation(t *testing.T) {
 		{
 			name:        "privilege_out_of_range",
 			fabricIndex: 1,
-			entries: []core.AccessControlEntryStruct{
-				{
-					Privilege:   7, // invalid: valid range is 1..5 (View..Administer)
-					AuthMode:    2, // CASE
-					Subjects:    []uint64{1},
-					FabricIndex: 1,
-				},
+			entries: []acldef.AccessControlEntryStruct{
+				{Privilege: 7 /* invalid: valid range is 1..5 (View..Administer) */, AuthMode: 2 /* CASE */, Subjects: spec.ValueOf([]uint64{1}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1},
 			},
 			wantErr:     true,
 			errContains: []string{"constraint error", "Privilege=7"},
@@ -229,13 +179,8 @@ func TestAccessControl_ACLWriteValidation(t *testing.T) {
 		{
 			name:        "authmode_out_of_range",
 			fabricIndex: 1,
-			entries: []core.AccessControlEntryStruct{
-				{
-					Privilege:   5, // Administer
-					AuthMode:    9, // invalid: valid range is 1..3 (PASE/CASE/Group)
-					Subjects:    []uint64{1},
-					FabricIndex: 1,
-				},
+			entries: []acldef.AccessControlEntryStruct{
+				{Privilege: 5 /* Administer */, AuthMode: 9 /* invalid: valid range is 1..3 (PASE/CASE/Group) */, Subjects: spec.ValueOf([]uint64{1}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1},
 			},
 			wantErr:     true,
 			errContains: []string{"constraint error", "AuthMode=9"},
@@ -245,13 +190,8 @@ func TestAccessControl_ACLWriteValidation(t *testing.T) {
 			// wire value, and an entry that names it from the wire is refused.
 			name:        "authmode_internal_from_wire",
 			fabricIndex: 1,
-			entries: []core.AccessControlEntryStruct{
-				{
-					Privilege:   5, // Administer
-					AuthMode:    0xFF,
-					Subjects:    []uint64{1},
-					FabricIndex: 1,
-				},
+			entries: []acldef.AccessControlEntryStruct{
+				{Privilege: 5 /* Administer */, AuthMode: acldef.AccessControlEntryAuthModeEnum(0xFF), Subjects: spec.ValueOf([]uint64{1}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1},
 			},
 			wantErr:     true,
 			errContains: []string{"constraint error", "AuthMode=255"},
@@ -259,21 +199,16 @@ func TestAccessControl_ACLWriteValidation(t *testing.T) {
 		{
 			name:        "valid_minimal",
 			fabricIndex: 1,
-			entries: []core.AccessControlEntryStruct{
-				{
-					Privilege:   5, // Administer
-					AuthMode:    2, // CASE
-					Subjects:    []uint64{1},
-					FabricIndex: 1,
-				},
+			entries: []acldef.AccessControlEntryStruct{
+				{Privilege: 5 /* Administer */, AuthMode: 2 /* CASE */, Subjects: spec.ValueOf([]uint64{1}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1},
 			},
 			wantErr: false,
 		},
 		{
 			name:        "valid_max_capacity",
 			fabricIndex: 1,
-			entries: func() []core.AccessControlEntryStruct {
-				out := make([]core.AccessControlEntryStruct, 4)
+			entries: func() []acldef.AccessControlEntryStruct {
+				out := make([]acldef.AccessControlEntryStruct, 4)
 				for i := range out {
 					subjects := []uint64{
 						uint64(i*4 + 1),
@@ -281,19 +216,13 @@ func TestAccessControl_ACLWriteValidation(t *testing.T) {
 						uint64(i*4 + 3),
 						uint64(i*4 + 4),
 					}
-					targets := []core.ACLTargetStruct{
-						{Cluster: new(datatype.ClusterID(0x0006))},
-						{Endpoint: new(datatype.EndpointNumber(i + 1))},
-						{DeviceType: new(datatype.DeviceTypeID(0x0100))},
-						{Cluster: new(datatype.ClusterID(0x0008)), Endpoint: nil, DeviceType: nil},
+					targets := []acldef.AccessControlTargetStruct{
+						{Cluster: spec.ValueOf(datatype.ClusterID(0x0006)), Endpoint: spec.NullOf[datatype.EndpointNumber](), DeviceType: spec.NullOf[datatype.DeviceTypeID]()},
+						{Cluster: spec.NullOf[datatype.ClusterID](), Endpoint: spec.ValueOf(datatype.EndpointNumber(i + 1)), DeviceType: spec.NullOf[datatype.DeviceTypeID]()},
+						{Cluster: spec.NullOf[datatype.ClusterID](), Endpoint: spec.NullOf[datatype.EndpointNumber](), DeviceType: spec.ValueOf(datatype.DeviceTypeID(0x0100))},
+						{Cluster: spec.ValueOf(datatype.ClusterID(0x0008)), Endpoint: spec.NullOf[datatype.EndpointNumber](), DeviceType: spec.NullOf[datatype.DeviceTypeID]()},
 					}
-					out[i] = core.AccessControlEntryStruct{
-						Privilege:   5,
-						AuthMode:    2,
-						Subjects:    subjects,
-						Targets:     targets,
-						FabricIndex: 1,
-					}
+					out[i] = acldef.AccessControlEntryStruct{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf(subjects), Targets: spec.ValueOf(targets), FabricIndex: 1}
 				}
 				return out
 			}(),
@@ -391,13 +320,8 @@ func TestAccessControl_CASESubjectOperationalNodeIdUpperBound(t *testing.T) {
 			t.Parallel()
 			ac := newAccessControl(t)
 
-			err := writeACL(ac, []core.AccessControlEntryStruct{
-				{
-					Privilege:   5, // Administer
-					AuthMode:    2, // CASE
-					Subjects:    []uint64{tc.subject},
-					FabricIndex: 1,
-				},
+			err := writeACL(ac, []acldef.AccessControlEntryStruct{
+				{Privilege: 5 /* Administer */, AuthMode: 2 /* CASE */, Subjects: spec.ValueOf([]uint64{tc.subject}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1},
 			})
 
 			if tc.wantErr {
@@ -453,13 +377,8 @@ func TestAccessControl_CASESubjectCATVersionZeroRejected(t *testing.T) {
 			t.Parallel()
 			ac := newAccessControl(t)
 
-			err := writeACL(ac, []core.AccessControlEntryStruct{
-				{
-					Privilege:   5, // Administer
-					AuthMode:    2, // CASE
-					Subjects:    []uint64{tc.subject},
-					FabricIndex: 1,
-				},
+			err := writeACL(ac, []acldef.AccessControlEntryStruct{
+				{Privilege: 5 /* Administer */, AuthMode: 2 /* CASE */, Subjects: spec.ValueOf([]uint64{tc.subject}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1},
 			})
 
 			if tc.wantErr {
@@ -491,37 +410,37 @@ func TestAccessControl_TargetClusterAndDeviceTypeValidity(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		target  core.ACLTargetStruct
+		target  acldef.AccessControlTargetStruct
 		wantErr bool
 	}{
 		{
 			name:    "standard_cluster_valid",
-			target:  core.ACLTargetStruct{Cluster: new(datatype.ClusterID(0x0006))},
+			target:  acldef.AccessControlTargetStruct{Cluster: spec.ValueOf(datatype.ClusterID(0x0006)), Endpoint: spec.NullOf[datatype.EndpointNumber](), DeviceType: spec.NullOf[datatype.DeviceTypeID]()},
 			wantErr: false,
 		},
 		{
 			name:    "ms_cluster_valid",
-			target:  core.ACLTargetStruct{Cluster: new(datatype.ClusterID(0x0001_FC00))}, // vendor 1, suffix 0xFC00
+			target:  acldef.AccessControlTargetStruct{Cluster: spec.ValueOf(datatype.ClusterID(0x0001_FC00)), Endpoint: spec.NullOf[datatype.EndpointNumber](), DeviceType: spec.NullOf[datatype.DeviceTypeID]()}, // vendor 1, suffix 0xFC00
 			wantErr: false,
 		},
 		{
 			name:    "standard_cluster_suffix_out_of_range_rejected",
-			target:  core.ACLTargetStruct{Cluster: new(datatype.ClusterID(0x0000_8000))}, // prefix 0, suffix 0x8000 > 0x7FFF
+			target:  acldef.AccessControlTargetStruct{Cluster: spec.ValueOf(datatype.ClusterID(0x0000_8000)), Endpoint: spec.NullOf[datatype.EndpointNumber](), DeviceType: spec.NullOf[datatype.DeviceTypeID]()}, // prefix 0, suffix 0x8000 > 0x7FFF
 			wantErr: true,
 		},
 		{
 			name:    "ms_cluster_suffix_too_low_rejected",
-			target:  core.ACLTargetStruct{Cluster: new(datatype.ClusterID(0x0001_0006))}, // vendor 1, suffix 0x0006 < 0xFC00
+			target:  acldef.AccessControlTargetStruct{Cluster: spec.ValueOf(datatype.ClusterID(0x0001_0006)), Endpoint: spec.NullOf[datatype.EndpointNumber](), DeviceType: spec.NullOf[datatype.DeviceTypeID]()}, // vendor 1, suffix 0x0006 < 0xFC00
 			wantErr: true,
 		},
 		{
 			name:    "devicetype_valid",
-			target:  core.ACLTargetStruct{DeviceType: new(datatype.DeviceTypeID(0x0100))},
+			target:  acldef.AccessControlTargetStruct{Cluster: spec.NullOf[datatype.ClusterID](), Endpoint: spec.NullOf[datatype.EndpointNumber](), DeviceType: spec.ValueOf(datatype.DeviceTypeID(0x0100))},
 			wantErr: false,
 		},
 		{
 			name:    "devicetype_suffix_out_of_range_rejected",
-			target:  core.ACLTargetStruct{DeviceType: new(datatype.DeviceTypeID(0x0000_C000))}, // suffix 0xC000 > 0xBFFF
+			target:  acldef.AccessControlTargetStruct{Cluster: spec.NullOf[datatype.ClusterID](), Endpoint: spec.NullOf[datatype.EndpointNumber](), DeviceType: spec.ValueOf(datatype.DeviceTypeID(0x0000_C000))}, // suffix 0xC000 > 0xBFFF
 			wantErr: true,
 		},
 	}
@@ -531,14 +450,8 @@ func TestAccessControl_TargetClusterAndDeviceTypeValidity(t *testing.T) {
 			t.Parallel()
 			ac := newAccessControl(t)
 
-			err := writeACL(ac, []core.AccessControlEntryStruct{
-				{
-					Privilege:   5, // Administer
-					AuthMode:    2, // CASE
-					Subjects:    []uint64{1},
-					Targets:     []core.ACLTargetStruct{tc.target},
-					FabricIndex: 1,
-				},
+			err := writeACL(ac, []acldef.AccessControlEntryStruct{
+				{Privilege: 5 /* Administer */, AuthMode: 2 /* CASE */, Subjects: spec.ValueOf([]uint64{1}), Targets: spec.ValueOf([]acldef.AccessControlTargetStruct{tc.target}), FabricIndex: 1},
 			})
 
 			if tc.wantErr {
@@ -569,12 +482,7 @@ func TestAccessControl_TargetClusterAndDeviceTypeValidity(t *testing.T) {
 func TestAccessControl_ACLWriteEmitsEntryChanged(t *testing.T) {
 	t.Parallel()
 
-	minimalEntry := core.AccessControlEntryStruct{
-		Privilege:   5, // Administer
-		AuthMode:    2, // CASE
-		Subjects:    []uint64{1},
-		FabricIndex: 1,
-	}
+	minimalEntry := acldef.AccessControlEntryStruct{Privilege: 5 /* Administer */, AuthMode: 2 /* CASE */, Subjects: spec.ValueOf([]uint64{1}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1}
 
 	tests := []struct {
 		name          string
@@ -602,12 +510,12 @@ func TestAccessControl_ACLWriteEmitsEntryChanged(t *testing.T) {
 			emitter := &fakeEmitter{}
 			ac.SetMatterEventEmitter(emitter)
 
-			newEntries := make([]core.AccessControlEntryStruct, tc.newCount)
+			newEntries := make([]acldef.AccessControlEntryStruct, tc.newCount)
 			for i := range newEntries {
 				newEntries[i] = minimalEntry
 				// Each position differs from the stored entry, so every
 				// position is a change (an identical rewrite emits nothing).
-				newEntries[i].Subjects = []uint64{uint64(100 + i)}
+				newEntries[i].Subjects = spec.ValueOf([]uint64{uint64(100 + i)})
 			}
 			ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 112233, FabricFiltered: true})
 			if tc.pase {
@@ -681,7 +589,7 @@ func TestAccessControl_FabricScopedRead_ReturnsCallerFabricACL(t *testing.T) {
 	if !ok {
 		t.Fatal("MatterReadFiltered(ACL): ok=false")
 	}
-	got, ok := v.([]core.AccessControlEntryStruct)
+	got, ok := v.([]acldef.AccessControlEntryStruct)
 	if !ok {
 		t.Fatalf("ACL type = %T, want []AccessControlEntryStruct", v)
 	}
@@ -750,13 +658,8 @@ func TestAccessControl_ACLWrite_FabricFromContext(t *testing.T) {
 
 	// Apple's wire shape: entries.FabricIndex=0 per Matter §7.5.2
 	// (clients send 0; the server stamps the caller's fabric).
-	entries := []core.AccessControlEntryStruct{
-		{
-			Privilege:   5, // Administer
-			AuthMode:    2, // CASE
-			Subjects:    []uint64{0x07030001, 0x780722B1},
-			FabricIndex: 0,
-		},
+	entries := []acldef.AccessControlEntryStruct{
+		{Privilege: 5 /* Administer */, AuthMode: 2 /* CASE */, Subjects: spec.ValueOf([]uint64{0x07030001, 0x780722B1}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 0},
 	}
 
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: sessionFabric})
@@ -794,8 +697,8 @@ func TestAccessControl_ACLWrite_CtxFabricBeatsCurrentFabric(t *testing.T) {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
 
-	entries := []core.AccessControlEntryStruct{
-		{Privilege: 5, AuthMode: 2, Subjects: []uint64{0xCAFE}, FabricIndex: 0},
+	entries := []acldef.AccessControlEntryStruct{
+		{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{0xCAFE}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 0},
 	}
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 4}) // current CASE session
 	if _, err := ac.MatterWrite(ctx, 0x0000, entries); err != nil {
@@ -902,15 +805,15 @@ func TestAccessControl_MatterRead_ACL(t *testing.T) {
 	if !ok {
 		t.Fatal("MatterRead(ACL): ok=false, want true")
 	}
-	entries, ok2 := v.([]core.AccessControlEntryStruct)
+	entries, ok2 := v.([]acldef.AccessControlEntryStruct)
 	if !ok2 {
 		t.Fatalf("MatterRead(ACL): type=%T, want []AccessControlEntryStruct", v)
 	}
 	if len(entries) != 1 {
 		t.Fatalf("MatterRead(ACL): len=%d, want 1", len(entries))
 	}
-	if len(entries[0].Targets) != 1 {
-		t.Errorf("MatterRead(ACL)[0].Targets len=%d, want 1", len(entries[0].Targets))
+	if len(entries[0].Targets.Value) != 1 {
+		t.Errorf("MatterRead(ACL)[0].Targets len=%d, want 1", len(entries[0].Targets.Value))
 	}
 }
 
@@ -971,11 +874,11 @@ func TestAccessControl_MatterReadFiltered_WithFabric(t *testing.T) {
 	if !ok {
 		t.Fatal("MatterReadFiltered(ACL, fabricIndex=1): ok=false")
 	}
-	entries, ok2 := v.([]core.AccessControlEntryStruct)
+	entries, ok2 := v.([]acldef.AccessControlEntryStruct)
 	if !ok2 {
 		t.Fatalf("type=%T, want []AccessControlEntryStruct", v)
 	}
-	if len(entries) != 1 || len(entries[0].Targets) != 1 {
+	if len(entries) != 1 || len(entries[0].Targets.Value) != 1 {
 		t.Errorf("entries=%v, want 1 entry with 1 target", entries)
 	}
 }
@@ -1031,13 +934,8 @@ func TestAccessControl_MatterWrite_FabricFallbackFromEntry(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	entries := []core.AccessControlEntryStruct{
-		{
-			Privilege:   5,
-			AuthMode:    2,
-			Subjects:    []uint64{1},
-			FabricIndex: 2, // non-zero → triggers the fallback branch
-		},
+	entries := []acldef.AccessControlEntryStruct{
+		{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{1}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 2 /* non-zero → triggers the fallback branch */},
 	}
 	if err = writeACL(ac, entries); err != nil {
 		t.Fatalf("MatterWrite(ACL, fabric-from-entry fallback): %v", err)
@@ -1053,7 +951,7 @@ func TestAccessControl_MatterWrite_FabricLastResort(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	if err = writeACL(ac, []core.AccessControlEntryStruct{}); statusOf(err) != im.StatusUnsupportedAccess {
+	if err = writeACL(ac, []acldef.AccessControlEntryStruct{}); statusOf(err) != im.StatusUnsupportedAccess {
 		t.Fatalf("MatterWrite(ACL, empty, no fabric) = %v, want UnsupportedAccess", err)
 	}
 }
@@ -1084,15 +982,15 @@ func TestAccessControl_MatterWrite_NoAccessingFabricIsUnsupportedAccess(t *testi
 		t.Fatalf("NewAccessControl: %v", err)
 	}
 	noFabric := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE})
-	for _, entries := range [][]core.AccessControlEntryStruct{
+	for _, entries := range [][]acldef.AccessControlEntryStruct{
 		{},
-		{{Privilege: 5, AuthMode: 2, Subjects: []uint64{1}, FabricIndex: 2}},
+		{{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{1}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 2}},
 	} {
 		if _, err := ac.MatterWrite(noFabric, 0x0000, entries); statusOf(err) != im.StatusUnsupportedAccess {
 			t.Errorf("ACL write %+v without accessing fabric = %v, want UnsupportedAccess", entries, err)
 		}
 	}
-	ext := []core.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}, FabricIndex: 2}}
+	ext := []acldef.AccessControlExtensionStruct{{Data: []byte{0x17, 0x18}, FabricIndex: 2}}
 	if _, err := ac.MatterWrite(noFabric, 0x0001, ext); statusOf(err) != im.StatusUnsupportedAccess {
 		t.Errorf("Extension write without accessing fabric = %v, want UnsupportedAccess", err)
 	}
@@ -1109,8 +1007,8 @@ func TestAccessControl_MatterWrite_ReplaceACLError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	entries := []core.AccessControlEntryStruct{
-		{Privilege: 5, AuthMode: 2, Subjects: []uint64{1}, FabricIndex: 1},
+	entries := []acldef.AccessControlEntryStruct{
+		{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{1}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1},
 	}
 	writeErr := writeACL(ac, entries)
 	if writeErr == nil {
@@ -1153,19 +1051,19 @@ func TestAccessControl_MatterReadFiltered_ACL_FabricZero(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	read := func(ctx context.Context) []core.AccessControlEntryStruct {
+	read := func(ctx context.Context) []acldef.AccessControlEntryStruct {
 		t.Helper()
 		v, ok := ac.MatterRead(ctx, 0x0000)
 		if !ok {
 			t.Fatal("MatterReadFiltered(ACL): ok=false")
 		}
-		entries, ok := v.([]core.AccessControlEntryStruct)
+		entries, ok := v.([]acldef.AccessControlEntryStruct)
 		if !ok {
 			t.Fatalf("type=%T, want []AccessControlEntryStruct", v)
 		}
 		return entries
 	}
-	if entries := read(contract.WithSubject(context.Background(), contract.InternalSubject())); len(entries) != 1 || len(entries[0].Subjects) != 1 {
+	if entries := read(contract.WithSubject(context.Background(), contract.InternalSubject())); len(entries) != 1 || len(entries[0].Subjects.Value) != 1 {
 		t.Errorf("local read: %+v, want the entry whole", entries)
 	}
 	if entries := read(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, FabricFiltered: true})); len(entries) != 0 {
@@ -1173,7 +1071,7 @@ func TestAccessControl_MatterReadFiltered_ACL_FabricZero(t *testing.T) {
 	}
 	// The server returns the entry whole; the dispatcher withholds its
 	// fabric-sensitive fields from the request.
-	if entries := read(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE})); len(entries) != 1 || len(entries[0].Subjects) != 1 {
+	if entries := read(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE})); len(entries) != 1 || len(entries[0].Subjects.Value) != 1 {
 		t.Errorf("fabric-less unfiltered request: %+v, want the entry whole", entries)
 	}
 	if got := wireEntries(t, readWire(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE}), t, ac, 0x0000)); len(got) != 1 || !slices.Equal(got[0].tags, []uint32{0xFE}) {
@@ -1322,8 +1220,8 @@ func TestAccessControl_ACLAppendEmitsAddedOnly(t *testing.T) {
 	emitter := &fakeEmitter{}
 	ac.SetMatterEventEmitter(emitter)
 	cur, _ := ac.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0000)
-	list := append([]core.AccessControlEntryStruct(nil), cur.([]core.AccessControlEntryStruct)...)
-	list = append(list, core.AccessControlEntryStruct{Privilege: 3, AuthMode: 3, FabricIndex: 1})
+	list := append([]acldef.AccessControlEntryStruct(nil), cur.([]acldef.AccessControlEntryStruct)...)
+	list = append(list, acldef.AccessControlEntryStruct{Privilege: 3, AuthMode: 3, Subjects: spec.NullOf[[]uint64](), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1})
 	ctx := im.WithListAppendWrite(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 112233, FabricFiltered: true}))
 	if _, err := ac.MatterWrite(ctx, 0x0000, list); err != nil {
 		t.Fatalf("MatterWrite: %v", err)

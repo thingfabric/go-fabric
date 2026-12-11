@@ -89,8 +89,8 @@ func (i *Elements) requestOf(cmdID datatype.CommandID, fields any) (*spec.Comman
 // naming an attribute. A field the payload does not carry — every field
 // of a nil payload's empty struct — is not judged.
 func (i *Elements) checkRequestField(name string, f *spec.Field, rv reflect.Value, peers Siblings, scope nameScope) error {
-	fv, mapped := mappedField(rv, f.Name)
-	if !mapped || !fv.IsValid() {
+	fv := definitionField(rv, f.Name)
+	if !fv.IsValid() {
 		return nil
 	}
 	if fv.Kind() == reflect.Pointer {

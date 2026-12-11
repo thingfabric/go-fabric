@@ -1568,13 +1568,13 @@ func TestAddNOC_ReportsTheAdminEntryToAccessControl(t *testing.T) {
 	ev, ok := emitter.events[0].data.(core.AccessControlEntryChangedEvent)
 	if !ok || ev.ChangeType != core.AccessControlChangeTypeAdded || ev.AdminNodeID != nil ||
 		ev.AdminPasscodeID == nil || *ev.AdminPasscodeID != 0 || ev.LatestValue == nil ||
-		len(ev.LatestValue.Subjects) != 1 || ev.LatestValue.Subjects[0] != 112233 {
+		len(ev.LatestValue.Subjects.Value) != 1 || ev.LatestValue.Subjects.Value[0] != 112233 {
 		t.Fatalf("event %+v, want Added by passcode 0 with the admin entry", emitter.events[0].data)
 	}
 	// The entry crosses the admin-entry link as a contract.ACLEntry
 	// (#713): the wire struct still carries the AccessControlEntryAuthModeEnum
 	// value CASE 2 and Administer 5, and no targets.
-	if lv := ev.LatestValue; lv.AuthMode != 2 || lv.Privilege != 5 || lv.Targets != nil || lv.FabricIndex == 0 {
+	if lv := ev.LatestValue; lv.AuthMode != 2 || lv.Privilege != 5 || !lv.Targets.Null || lv.FabricIndex == 0 {
 		t.Fatalf("LatestValue %+v, want CASE (2), Administer (5), no targets, the new fabric", *lv)
 	}
 }

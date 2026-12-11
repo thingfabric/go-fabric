@@ -8,6 +8,9 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
@@ -47,9 +50,9 @@ func TestAccessControlEventHookReadsAclDuringAWriteP8G(t *testing.T) {
 	a.SetEndpoint(0)
 	a.SetMatterEventEmitter(em)
 
-	rows := []AccessControlEntryStruct{
-		{Privilege: 5, AuthMode: 2, Subjects: []uint64{0x1003}, FabricIndex: f},
-		{Privilege: 3, AuthMode: 2, Subjects: []uint64{0x2003}, FabricIndex: f},
+	rows := []acldef.AccessControlEntryStruct{
+		{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{0x1003}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: f},
+		{Privilege: 3, AuthMode: 2, Subjects: spec.ValueOf([]uint64{0x2003}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: f},
 	}
 	var werr error
 	done := make(chan struct{})

@@ -14,6 +14,9 @@ import (
 	"errors"
 	"testing"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
@@ -159,9 +162,9 @@ func TestDefaultAttributeValueWriter_ProductAppearanceStruct(t *testing.T) {
 
 func TestDefaultAttributeValueWriter_ACLEntrySlice(t *testing.T) {
 	t.Parallel()
-	v := []mattercore.AccessControlEntryStruct{
-		{Privilege: 5, AuthMode: 2, FabricIndex: 1, Subjects: []uint64{1000}},
-		{Privilege: 3, AuthMode: 1, Subjects: nil, Targets: nil},
+	v := []acldef.AccessControlEntryStruct{
+		{Privilege: 5, AuthMode: 2, FabricIndex: 1, Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), Subjects: spec.ValueOf([]uint64{1000})},
+		{Privilege: 3, AuthMode: 1, Subjects: spec.NullOf[[]uint64](), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct]()},
 	}
 	verifyNonEmpty(t, "[]AccessControlEntryStruct", callAttributeWriter(im.AttributeValue{Value: v}))
 }
@@ -279,8 +282,8 @@ func TestDefaultAttributeValueWriter_NetworkInfoStructSlice(t *testing.T) {
 
 func TestDefaultAttributeValueWriter_GroupKeyMapStructSlice(t *testing.T) {
 	t.Parallel()
-	v := []mattercore.GroupKeyMapStruct{
-		{GroupID: 1, GroupKeySetID: 2, FabricIndex: 1},
+	v := []gkmdef.GroupKeyMapStruct{
+		{GroupId: 1, GroupKeySetId: 2, FabricIndex: 1},
 	}
 	verifyNonEmpty(t, "[]GroupKeyMapStruct", callAttributeWriter(im.AttributeValue{Value: v}))
 }
@@ -440,12 +443,7 @@ func TestDefaultAttributeValueWriter_AccessControlEntryChangedEvent_NilLatestVal
 
 func TestDefaultAttributeValueWriter_AccessControlEntryChangedEvent_WithLatestValue(t *testing.T) {
 	t.Parallel()
-	lv := &mattercore.AccessControlEntryStruct{
-		Privilege:   5,
-		AuthMode:    2,
-		Subjects:    []uint64{1000, 2000},
-		FabricIndex: 1,
-	}
+	lv := &acldef.AccessControlEntryStruct{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{1000, 2000}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1}
 	v := mattercore.AccessControlEntryChangedEvent{
 		AdminNodeID:     nil,
 		AdminPasscodeID: nil,
@@ -461,15 +459,10 @@ func TestDefaultAttributeValueWriter_AccessControlEntryChangedEvent_WithTargets(
 	cluster := datatype.ClusterID(0x0006)
 	endpoint := datatype.EndpointNumber(1)
 	devType := datatype.DeviceTypeID(0x0100)
-	lv := &mattercore.AccessControlEntryStruct{
-		Privilege: 3,
-		AuthMode:  1,
-		Targets: []mattercore.ACLTargetStruct{
-			{Cluster: &cluster, Endpoint: &endpoint, DeviceType: &devType},
-			{Cluster: nil, Endpoint: nil, DeviceType: nil},
-		},
-		FabricIndex: 2,
-	}
+	lv := &acldef.AccessControlEntryStruct{Privilege: 3, AuthMode: 1, Subjects: spec.NullOf[[]uint64](), Targets: spec.ValueOf([]acldef.AccessControlTargetStruct{
+		{Cluster: spec.ValueOf(cluster), Endpoint: spec.ValueOf(endpoint), DeviceType: spec.ValueOf(devType)},
+		{Cluster: spec.NullOf[datatype.ClusterID](), Endpoint: spec.NullOf[datatype.EndpointNumber](), DeviceType: spec.NullOf[datatype.DeviceTypeID]()},
+	}), FabricIndex: 2}
 	v := mattercore.AccessControlEntryChangedEvent{
 		ChangeType:  mattercore.AccessControlChangeTypeRemoved,
 		LatestValue: lv,
@@ -508,11 +501,11 @@ func TestDefaultAttributeValueWriter_AccessControlExtensionChangedEvent_NilLates
 }
 
 // TestDefaultAttributeValueWriter_AccessControlExtensionChangedEvent_WithLatestValue
-// verifies that a non-nil LatestValue (an AccessControlExtensionEntry)
+// verifies that a non-nil LatestValue (an AccessControlExtensionStruct)
 // carries its Data bytes and FabricIndex onto the wire.
 func TestDefaultAttributeValueWriter_AccessControlExtensionChangedEvent_WithLatestValue(t *testing.T) {
 	t.Parallel()
-	lv := &mattercore.AccessControlExtensionEntry{
+	lv := &acldef.AccessControlExtensionStruct{
 		Data:        []byte{0xAB, 0xCD, 0xEF},
 		FabricIndex: 1,
 	}

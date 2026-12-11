@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 
@@ -260,7 +262,7 @@ var populate = map[string]func(ep datatype.EndpointNumber, srv contract.ClusterS
 	// AccessControl Extension: fabric 1 writes one.
 	"0x001F/0x0001": func(_ datatype.EndpointNumber, srv contract.ClusterServer) error {
 		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}), 0x0001,
-			[]core.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}}})
+			[]acldef.AccessControlExtensionStruct{{Data: []byte{0x17, 0x18}}})
 		return err
 	},
 	// Groupcast Membership, and with it AccessControl's AuxiliaryAcl:

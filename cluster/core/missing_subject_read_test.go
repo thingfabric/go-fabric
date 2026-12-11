@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -34,29 +36,29 @@ func TestAccessControlReadWithoutSubjectShowsNoEntry(t *testing.T) {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
 	local, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
-	if !ok || len(local.([]core.AccessControlEntryStruct)) == 0 {
+	if !ok || len(local.([]acldef.AccessControlEntryStruct)) == 0 {
 		t.Fatalf("local Acl read = %v (%v), want the seeded entries", local, ok)
 	}
 	v, ok := ac.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("Acl read without a subject: ok=false, want an empty list")
 	}
-	if got := v.([]core.AccessControlEntryStruct); len(got) != 0 {
+	if got := v.([]acldef.AccessControlEntryStruct); len(got) != 0 {
 		t.Fatalf("Acl read without a subject = %+v, want no entry", got)
 	}
 	// Extension: one entry, written on fabric 1.
 	case1 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0xCAFE, FabricFiltered: true})
-	if _, err := ac.MatterWrite(case1, 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t), FabricIndex: 1}}); err != nil {
+	if _, err := ac.MatterWrite(case1, 0x0001, []acldef.AccessControlExtensionStruct{{Data: encodeExtensionTLV(t), FabricIndex: 1}}); err != nil {
 		t.Fatalf("Extension write on fabric 1: %v", err)
 	}
-	if v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001); !ok || len(v.([]core.AccessControlExtensionEntry)) != 1 {
+	if v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001); !ok || len(v.([]acldef.AccessControlExtensionStruct)) != 1 {
 		t.Fatalf("local Extension read = %v (%v), want the written entry", v, ok)
 	}
 	v, ok = ac.MatterRead(context.Background(), 0x0001)
 	if !ok {
 		t.Fatal("Extension read without a subject: ok=false, want an empty list")
 	}
-	if got := v.([]core.AccessControlExtensionEntry); len(got) != 0 {
+	if got := v.([]acldef.AccessControlExtensionStruct); len(got) != 0 {
 		t.Fatalf("Extension read without a subject = %+v, want no entry", got)
 	}
 }

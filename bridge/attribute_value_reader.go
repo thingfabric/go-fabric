@@ -296,63 +296,22 @@ func coreListWrite(path im.ConcreteAttributePath, el tlv.Element) func(tlv.Eleme
 }
 
 // aclWriteValue decodes an ACL write: the whole list, or for a list-append
-// write (item) one entry.
+// write (item) one entry, in the generated form the AccessControl server
+// takes.
 func aclWriteValue(el tlv.Element, dec *tlv.Decoder, item bool) (im.AttributeValue, error) {
 	v, err := generatedAttributeValue(acldef.Definition, acldef.AttrAcl, el, dec, item)
 	if l, ok := v.Value.(spec.List[acldef.AccessControlEntryStruct]); ok && err == nil {
-		out := make([]mattercore.AccessControlEntryStruct, 0, len(l))
-		for _, e := range l {
-			out = append(out, aclEntryFromDef(e))
-		}
-		v.Value = out
+		v.Value = []acldef.AccessControlEntryStruct(l)
 	}
 	return v, err
 }
 
-// aclEntryFromDef is the cluster/core form of a decoded ACL entry. An
-// empty subject or target list is nil, as a null one: both match every
-// subject or target.
-func aclEntryFromDef(e acldef.AccessControlEntryStruct) mattercore.AccessControlEntryStruct {
-	out := mattercore.AccessControlEntryStruct{
-		Privilege:   datatype.Privilege(e.Privilege),
-		AuthMode:    datatype.AuthMode(e.AuthMode),
-		FabricIndex: e.FabricIndex,
-	}
-	if !e.Subjects.Null && len(e.Subjects.Value) > 0 {
-		out.Subjects = append([]uint64(nil), e.Subjects.Value...)
-	}
-	if !e.Targets.Null && len(e.Targets.Value) > 0 {
-		out.Targets = make([]mattercore.ACLTargetStruct, 0, len(e.Targets.Value))
-		for _, t := range e.Targets.Value {
-			var ct mattercore.ACLTargetStruct
-			if !t.Cluster.Null {
-				ct.Cluster = &t.Cluster.Value
-			}
-			if !t.Endpoint.Null {
-				ct.Endpoint = &t.Endpoint.Value
-			}
-			if !t.DeviceType.Null {
-				ct.DeviceType = &t.DeviceType.Value
-			}
-			out.Targets = append(out.Targets, ct)
-		}
-	}
-	if e.AuxiliaryType != nil {
-		a := *e.AuxiliaryType
-		out.AuxiliaryType = &a
-	}
-	return out
-}
-
-// extensionWriteValue decodes an AccessControl.Extension write.
+// extensionWriteValue decodes an AccessControl.Extension write, in the
+// generated form the AccessControl server takes.
 func extensionWriteValue(el tlv.Element, dec *tlv.Decoder, item bool) (im.AttributeValue, error) {
 	v, err := generatedAttributeValue(acldef.Definition, acldef.AttrExtension, el, dec, item)
 	if l, ok := v.Value.(spec.List[acldef.AccessControlExtensionStruct]); ok && err == nil {
-		out := make([]mattercore.AccessControlExtensionEntry, 0, len(l))
-		for _, e := range l {
-			out = append(out, mattercore.AccessControlExtensionEntry{Data: append([]byte(nil), e.Data...), FabricIndex: e.FabricIndex})
-		}
-		v.Value = out
+		v.Value = []acldef.AccessControlExtensionStruct(l)
 	}
 	return v, err
 }
@@ -361,11 +320,7 @@ func extensionWriteValue(el tlv.Element, dec *tlv.Decoder, item bool) (im.Attrib
 func groupKeyMapWriteValue(el tlv.Element, dec *tlv.Decoder, item bool) (im.AttributeValue, error) {
 	v, err := generatedAttributeValue(gkmdef.Definition, gkmdef.AttrGroupKeyMap, el, dec, item)
 	if l, ok := v.Value.(spec.List[gkmdef.GroupKeyMapStruct]); ok && err == nil {
-		out := make([]mattercore.GroupKeyMapStruct, 0, len(l))
-		for _, e := range l {
-			out = append(out, mattercore.GroupKeyMapStruct{GroupID: e.GroupId, GroupKeySetID: e.GroupKeySetId, FabricIndex: e.FabricIndex})
-		}
-		v.Value = out
+		v.Value = []gkmdef.GroupKeyMapStruct(l)
 	}
 	return v, err
 }

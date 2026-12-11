@@ -19,6 +19,9 @@ import (
 	"strconv"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -213,17 +216,22 @@ func checkGroupcastAttributeFixture(t *testing.T, f groupcastWireFixture) {
 		if err := json.Unmarshal(f.Fixture, &fx); err != nil {
 			t.Fatal(err)
 		}
-		v := make([]mattercore.AccessControlAuxiliaryEntryStruct, 0, len(fx))
+		v := make([]acldef.AccessControlEntryStruct, 0, len(fx))
 		for _, e := range fx {
-			entry := mattercore.AccessControlAuxiliaryEntryStruct{Entry: mattercore.AccessControlEntryStruct{FabricIndex: e.FabricIndex}}
-			// An entry fixture redacted to its FabricIndex is another
+			// Every entry the server serves names its AuxiliaryType; an
+			// entry fixture redacted to its FabricIndex is another
 			// fabric's: it carries its fields here, and the read's scope
 			// withholds them (encodeScoped).
+			aux := acldef.AccessControlAuxiliaryTypeSystem
+			entry := acldef.AccessControlEntryStruct{FabricIndex: e.FabricIndex, Subjects: spec.NullOf[[]uint64](), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), AuxiliaryType: &aux}
 			if e.AuxiliaryType != nil {
-				entry.AuxiliaryType = acldef.AccessControlAuxiliaryTypeEnum(*e.AuxiliaryType)
-				entry.Entry.Privilege, entry.Entry.AuthMode, entry.Entry.Subjects = e.Privilege, e.AuthMode, e.Subjects
+				aux = acldef.AccessControlAuxiliaryTypeEnum(*e.AuxiliaryType)
+				entry.Privilege, entry.AuthMode = acldef.AccessControlEntryPrivilegeEnum(e.Privilege), acldef.AccessControlEntryAuthModeEnum(e.AuthMode)
+				if e.Subjects != nil {
+					entry.Subjects = spec.ValueOf(e.Subjects)
+				}
 				for _, tg := range e.Targets {
-					entry.Entry.Targets = append(entry.Entry.Targets, mattercore.ACLTargetStruct{Endpoint: tg.Endpoint})
+					entry.Targets = spec.ValueOf(append(entry.Targets.Value, acldef.AccessControlTargetStruct{Cluster: spec.NullOf[datatype.ClusterID](), Endpoint: spec.ValueOf(*tg.Endpoint), DeviceType: spec.NullOf[datatype.DeviceTypeID]()}))
 				}
 			}
 			v = append(v, entry)
@@ -241,9 +249,9 @@ func checkGroupcastAttributeFixture(t *testing.T, f groupcastWireFixture) {
 		if err := json.Unmarshal(f.Fixture, &fx); err != nil {
 			t.Fatal(err)
 		}
-		v := make([]mattercore.AccessControlExtensionEntry, 0, len(fx))
+		v := make([]acldef.AccessControlExtensionStruct, 0, len(fx))
 		for _, e := range fx {
-			entry := mattercore.AccessControlExtensionEntry{FabricIndex: e.FabricIndex, Data: []byte{0xAA}}
+			entry := acldef.AccessControlExtensionStruct{FabricIndex: e.FabricIndex, Data: []byte{0xAA}}
 			if e.Data != nil {
 				entry.Data = hexBytes(t, *e.Data)
 			}
@@ -278,9 +286,9 @@ func checkGroupcastAttributeFixture(t *testing.T, f groupcastWireFixture) {
 		if err := json.Unmarshal(f.Fixture, &fx); err != nil {
 			t.Fatal(err)
 		}
-		v := make([]mattercore.GroupKeyMapStruct, 0, len(fx))
+		v := make([]gkmdef.GroupKeyMapStruct, 0, len(fx))
 		for _, e := range fx {
-			v = append(v, mattercore.GroupKeyMapStruct{GroupID: e.GroupID, GroupKeySetID: e.GroupKeySetID, FabricIndex: e.FabricIndex})
+			v = append(v, gkmdef.GroupKeyMapStruct{GroupId: e.GroupID, GroupKeySetId: e.GroupKeySetID, FabricIndex: e.FabricIndex})
 		}
 		if got := encodeValue(t, v); got != f.BytesHex {
 			t.Fatalf("encoded %s\n  matter.js %s", got, f.BytesHex)
@@ -309,22 +317,22 @@ func checkACLAttributeFixture(t *testing.T, f groupcastWireFixture) {
 	if err := json.Unmarshal(f.Fixture, &fx); err != nil {
 		t.Fatal(err)
 	}
-	v := make([]mattercore.AccessControlEntryStruct, 0, len(fx))
+	v := make([]acldef.AccessControlEntryStruct, 0, len(fx))
 	for _, e := range fx {
 		if e.Privilege == nil {
-			v = append(v, mattercore.AccessControlEntryStruct{Privilege: 5, AuthMode: 2, Subjects: []uint64{1}, FabricIndex: e.FabricIndex})
+			v = append(v, acldef.AccessControlEntryStruct{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{1}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: e.FabricIndex})
 			continue
 		}
-		entry := mattercore.AccessControlEntryStruct{Privilege: *e.Privilege, AuthMode: e.AuthMode, FabricIndex: e.FabricIndex}
+		entry := acldef.AccessControlEntryStruct{Privilege: acldef.AccessControlEntryPrivilegeEnum(*e.Privilege), AuthMode: acldef.AccessControlEntryAuthModeEnum(e.AuthMode), Subjects: spec.NullOf[[]uint64](), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: e.FabricIndex}
 		for _, s := range e.Subjects {
 			n, err := strconv.ParseUint(s, 0, 64)
 			if err != nil {
 				t.Fatal(err)
 			}
-			entry.Subjects = append(entry.Subjects, n)
+			entry.Subjects = spec.ValueOf(append(entry.Subjects.Value, n))
 		}
 		for _, tg := range e.Targets {
-			entry.Targets = append(entry.Targets, mattercore.ACLTargetStruct{Cluster: tg.Cluster, Endpoint: tg.Endpoint, DeviceType: tg.DeviceType})
+			entry.Targets = spec.ValueOf(append(entry.Targets.Value, acldef.AccessControlTargetStruct{Cluster: nullableOf(tg.Cluster), Endpoint: nullableOf(tg.Endpoint), DeviceType: nullableOf(tg.DeviceType)}))
 		}
 		v = append(v, entry)
 	}
@@ -398,4 +406,13 @@ func eqPolicy(got *groupcastdef.MulticastAddrPolicyEnum, want *uint8) bool {
 		return got == nil && want == nil
 	}
 	return uint8(*got) == *want
+}
+
+// nullableOf is a fixture's optional field in the generated form: null for
+// nil.
+func nullableOf[T any](p *T) spec.Nullable[T] {
+	if p == nil {
+		return spec.NullOf[T]()
+	}
+	return spec.ValueOf(*p)
 }

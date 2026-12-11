@@ -112,30 +112,18 @@ func (i *Elements) patchValue(ctx spec.FeatureContext, name string, t spec.Type,
 	}
 }
 
-// structGoNames returns how the Go type rt names s's fields — through its
-// [MapFields] map, as the checks read it ([mappedField]), any other type
-// through the generator's names (review II, R2-P6-api-1314); "" for a
-// field a mapped type does not carry — and the Go field names rt may
-// declare, each with its definition field.
-func structGoNames(rt reflect.Type, s *spec.Struct) (goName func(*spec.Field) string, declared map[string]*spec.Field) {
-	fieldMap, mapped := mappedType(rt)
-	goName = func(f *spec.Field) string {
-		if mapped {
-			return fieldMap[f.Name]
-		}
-		return goFieldName(f.Name)
-	}
+// structGoNames returns how a Go struct names s's fields — the
+// generator's names, as the checks read them ([definitionField]; review
+// II, R2-P6-api-1314) — and the Go field names it may declare, each with
+// its definition field.
+func structGoNames(_ reflect.Type, s *spec.Struct) (goName func(*spec.Field) string, declared map[string]*spec.Field) {
+	goName = func(f *spec.Field) string { return goFieldName(f.Name) }
 	declared = make(map[string]*spec.Field, len(s.Fields))
 	for fi := range s.Fields {
 		f := &s.Fields[fi]
 		n := goName(f)
-		if n == "" {
-			continue
-		}
 		declared[n] = f
-		if !mapped {
-			declared[n+"Field"] = f
-		}
+		declared[n+"Field"] = f
 	}
 	return goName, declared
 }

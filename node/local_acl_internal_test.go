@@ -11,6 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -88,9 +91,7 @@ func TestLocalACLEntryTakesTheACLWriteLock(t *testing.T) {
 			written := make(chan error, 1)
 			go func() {
 				written <- func() error {
-					_, err := n.root.AccessControl.MatterWrite(ctx, 0x0000, []core.AccessControlEntryStruct{{
-						Privilege: 5, AuthMode: 2, Subjects: []uint64{admin}, FabricIndex: idx,
-					}})
+					_, err := n.root.AccessControl.MatterWrite(ctx, 0x0000, []acldef.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{admin}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: idx}})
 					return err
 				}()
 				close(port.release)
