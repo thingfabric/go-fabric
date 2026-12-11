@@ -9388,7 +9388,22 @@ at `db91886c`). The count restarts with every window open
 freshly attached acceptor. PASE failures with no window open are counted as
 well — matter.js has no PASE commissioner then (`:323-327`). A fail-safe
 armed with no window open is not counted (owner decision O-5, 375; `:162`,
-`:170-172`), nor one that outlives its window (`:181-184`). The fail-safe
+`:170-172`), nor one that outlives its window (`:181-184`).
+The count is one counter attributed by the window's generation, which
+advances with every open (`bridge/commissioning_window.go`, `OpenOwnWindow`
+and `OpenWindow`): the first attempt recorded after an open starts it at 0
+(`recordFailedAttempt`). A PASE failure carries no window of its own, so the
+failure of a pairing whose window was replaced while it ran — its Pake step
+still in its handler at the change, or its claim running out under a host
+that keeps its acceptor across the change — counts for the new window, at
+most one per change, where matter.js drops it (the handler is bound to the
+window it was set for, `DeviceCommissioner.ts:249-251`, and
+`#countFailedAttempt` returns when `this.#window !== window`, `:182-184`);
+stricter than matter.js, kept. Pinned by
+`TestPaseFailureOfAReplacedWindowWithoutReattach`,
+`TestPaseFailureOfAReplacedWindowAfterReattach` and
+`TestPaseFailureOfAReplacedWindowInFlight`.
+The fail-safe
 half is counted where the bridge wires `core.GeneralCommissioning`; a host
 with a GeneralCommissioning server of its own has the PASE half only. Pinned by `TestBridge_PaseLockoutExpiresOnItsOwn`,
 `TestBridge_PaseLockoutBacksOffOnRepeatedCaps` and

@@ -89,8 +89,9 @@ type scRouter struct {
 	sigma1Seq uint64
 }
 
-// scHost is what the router calls back into; the Bridge implements it. A
-// record's deadline calls it from the clock's timer, with no lock held.
+// scHost is what the router calls back into; the Bridge implements it.
+// clk is read under the router's lock and takes none; a record's deadline
+// calls sigma1DeadlineExpired from the clock's timer, with no lock held.
 type scHost interface {
 	clk() clock.Clock
 	sigma1DeadlineExpired(key HandshakeKey, seq uint64)
