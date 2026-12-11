@@ -40,7 +40,8 @@ func formatGo(src []byte, extra ...string) ([]byte, error) {
 		}
 		return true
 	})
-	paths := []string{autoImports["datatype"], autoImports["schema"]}
+	paths := make([]string, 0, 2+len(extra))
+	paths = append(paths, autoImports["datatype"], autoImports["schema"])
 	paths = append(paths, extra...)
 	added := false
 	for _, p := range paths {

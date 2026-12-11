@@ -139,26 +139,15 @@ type movingLock struct {
 	unlocked atomic.Bool
 }
 
-func (*movingLock) IsJammed() bool                                         { return false }
-func (l *movingLock) IsLocked() (locked, observed bool)                    { return !l.unlocked.Load(), true }
-func (r *movingLock) LockInvoke(context.Context, datatype.CommandID) error { return nil }
+func (*movingLock) IsJammed() bool                      { return false }
+func (l *movingLock) IsLocked() (locked, observed bool) { return !l.unlocked.Load(), true }
+func (*movingLock) LockDoor(context.Context) error      { return nil }
+func (*movingLock) UnlockDoor(context.Context) error    { return nil }
+func (*movingLock) UnboltDoor(context.Context) error    { return nil }
 
 func (l *movingLock) set(locked bool) func() {
 	return func() {
 		l.unlocked.Store(!locked)
 		l.fire()
 	}
-}
-
-// The StateSource operations, recorded as the command each one is.
-func (r *movingLock) LockDoor(ctx context.Context) error {
-	return r.LockInvoke(ctx, lockdef.CmdLockDoor)
-}
-
-func (r *movingLock) UnlockDoor(ctx context.Context) error {
-	return r.LockInvoke(ctx, lockdef.CmdUnlockDoor)
-}
-
-func (r *movingLock) UnboltDoor(ctx context.Context) error {
-	return r.LockInvoke(ctx, lockdef.CmdUnboltDoor)
 }

@@ -35,7 +35,10 @@ func Of(path, typeName string) (map[string]string, error) {
 			continue
 		}
 		for _, spec := range g.Specs {
-			vs := spec.(*ast.ValueSpec)
+			vs, ok := spec.(*ast.ValueSpec)
+			if !ok {
+				continue
+			}
 			id, ok := vs.Type.(*ast.Ident)
 			if !ok || id.Name != typeName {
 				continue

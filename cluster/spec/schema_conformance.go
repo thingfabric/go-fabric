@@ -15,7 +15,7 @@ import (
 // evaluates. Both carry matter.js's node types verbatim, so the conversion
 // is structural.
 func ConformanceFromSchema(c schema.Conformance) Conformance {
-	out := Conformance{Text: c.Text, Op: schema.ConformanceOp(c.Op), Name: c.Name, Value: c.Value, Rev: c.Rev}
+	out := Conformance{Text: c.Text, Op: c.Op, Name: c.Name, Value: c.Value, Rev: c.Rev}
 	if c.Choice != nil {
 		out.Choice = &Choice{Name: c.Choice.Name, Num: c.Choice.Num, OrMore: c.Choice.OrMore, OrLess: c.Choice.OrLess}
 	}
