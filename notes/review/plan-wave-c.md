@@ -215,6 +215,36 @@ G = Fable-Gegenread vor Merge.
 | WC-139b | `im.EventPathsForNode` (C-I, #139) | unexportieren (Plan §2 #139) / exportiert lassen | exportiert lassen | die gespeicherten Pfade einer Subscription und ihres Wiederaufbaus nehmen das Ergebnis direkt (`bridge/subscribe_dispatch.go`, `bridge/subscription_reestablish.go`) | gering |
 | WC-139c | Signatur von `im.NewEventReports` (C-I, #139) | `(ctx, auth, log, req, localNodeID)` (Plan §2) / `(ctx, auth, log, paths, filters)` | `(ctx, auth, log, paths, filters)` → `(statuses, events)` | im Agentenbericht nicht ausgeführt; das Review misst: die Knoten-Id kommt aus `auth.Subject.LocalNodeID`, aus demselben Subjekt wie vorher | gering |
 | WC-139d | `primingRequest` in `bridge` (C-I, #139) | behalten / entfernen | entfernen | die Filterwahl liegt jetzt in `NewEventReports`; das Priming-Golden ist byte-gleich | gering |
+| WC-35n | Name des versiegelten BDX-Payload-Typs (C-B, #35) | `bdx.Message` (Plan §2) / `bdx.Body` | `bdx.Body` | im Bericht nicht ausgeführt | nicht im Bericht |
+| WC-44c | Rückgabe von `cli.Options.Central`/`.Proxies` (C-B, #44) | `ble.Central` mit `io.Closer`-Assertion / eigener Typ | `cli.Central` (`ble.Central` + `io.Closer`) | im Bericht nicht ausgeführt; der CHANGELOG nennt die Folge: pair schließt den Central ohne Assertion | nicht im Bericht |
+| WC-44t | Form der konkreten BlueZ-Typen auf jeder Plattform (C-B, #44) | — | Hülle `struct{*central}` / `struct{*peripheral}` in `ble/bluez/radios.go` ohne Build-Tag, Stubs `*_other.go` mit `ErrUnsupported` | im Bericht nicht ausgeführt; `Close` ist nil-sicher (Fix-Runde N2) | nicht im Bericht |
+| WC-71a | Bereich der Brücken-Endpunkte (C-B, #71) | — | exportierte Konstanten `endpoint.FirstBridgedEndpoint` (2) / `LastBridgedEndpoint` (65534) | im Bericht nicht ausgeführt | nicht im Bericht |
+| WC-71b | Fälle, die ein Store nicht tragen kann (C-B, #71) | — | Skip-Liste `endpointtest.RunStore(t, open, skip...)`; sqlitestore überspringt den Erschöpfungsfall und deckt ihn mit `TestFullTableIsExhausted` | im Bericht nicht ausgeführt | nicht im Bericht |
+| WC-71c | Coverage-Floor von `endpoint/endpointtest` (C-B, #71) | 90 halten / auf den Messwert | 77 (gemessen 77,7) | im Bericht nicht ausgeführt; mit `RunStore` wuchs das Paket um den Vertragstest | Floor-Konstante |
+| WC-127a | JSON-Form des Surface-Reports (C-U, #127) | additive strukturierte Schlüssel neben dem Text (erster Stand des Agenten) / eine Form: verschachtelte Objekte unter den alten Schlüsseln, kein Text | eine Form, verschachtelt (`reason {code,detail,overruled}`, `level_origin {kind,profiles}`, `before`/`after` als Zustand), strenges Einlesen — **Koordinator 2026-12-10, angenommen, nicht Owner** | Architekturstandard (eine Form) und kein Deprecation-Fenster vor 1.0; die go-fabric-ui-Migration steht im Plan dieser Welle | mittel: Wire-Vertrag, go-fabric-ui (TS + OpenAPI) und ein Test in go-fabric-server migrieren |
+| WC-127b | Form eines Entscheidungsgrunds (C-U, #127) | Text / Enum + Detail | `surface.Reason{Code, Detail}` (10 Codes, `String()` = alte Texte); ein unbekannter Code beim Einlesen ist ein Fehler (Review N3) | im Bericht nicht ausgeführt | nicht im Bericht |
+| WC-127c | Grund „mandatory at the pin" (C-U, #127) | — | eigener Code `ReasonMandatoryAtPin`; überstimmter Grund in `Reason.Overruled` (Fix-Runde M3) | im Bericht nicht ausgeführt | nicht im Bericht |
+| WC-127d | Grund eines Hosts ohne Code (C-U, #127) | — | `ReasonCustom` mit dem Text als Detail; `Evaluate` lässt nur Custom-Gründe eines Hosts durch und macht jeden anderen zu `{Custom, r.String()}` (Fix-Runde M1) | im Bericht nicht ausgeführt | nicht im Bericht |
+| WC-127e | Cluster im Identitätstupel einer Änderung (C-U, #127) | `uint32` / `datatype.ClusterID` | `datatype.ClusterID`; `Change.ID` bleibt `uint32` | im Bericht nicht ausgeführt | nicht im Bericht |
+| WC-127f | Nullwert von `LevelOrigin` (C-U, #127) | — | Nullwert = `LevelOriginPin` | im Bericht nicht ausgeführt | nicht im Bericht |
+| WC-127g | (C-U, #127) | — | — | im Bericht nur als Nummer genannt, Inhalt nicht ausgeführt | nicht im Bericht |
+| WC-127h | (C-U, #127) | — | — | im Bericht nur als Nummer genannt, Inhalt nicht ausgeführt | nicht im Bericht |
+| WC-G3-1 | Wie `interaction.NewServer` die Registry bekommt (C-G3, #80) | Config-Feld / Positionsargument | `NewServer(reports *Subscriptions, cfg)`, `reports` Pflicht (nil = Fehler) | im Bericht nicht ausgeführt | nicht im Bericht |
+| WC-G3-2 | Leere `ServerConfig` und Deinstallation des Servers (C-G3, #80) | — | Config ohne Dispatcher/Dispatch = Fehler; deinstalliert wird über `Subscriptions.Register(mgr)` | im Bericht nicht ausgeführt | nicht im Bericht |
+| WC-G3-3 | Nicht bediente erste Nachricht eines Exchanges (C-G3, #80) | — | an die Registry delegiert (`reports.HandleExchange`, dort InvalidAction) | im Bericht nicht ausgeführt; Fable (fable-cg3.md:42): auf dem Draht unverändert | nicht im Bericht |
+| WC-G3-4 | `client.ReadRequest` (C-G3, #81) | eigener Typ, der `interaction.ReadRequest` einbettet / Alias | Alias auf `interaction.ReadRequest` | ADR 0025 P3 (so im Bericht) | nicht im Bericht |
+| WC-82b | (C-S3, #82) | — | — | im Bericht nur als Nummer genannt, Inhalt nicht ausgeführt; der Bericht nennt daneben den Test-Seam `editForTest` + `export_test.go` `WithCommissioningEdit` (Abweichung vom Plan: kein `internal/`-Paket), Zuordnung nicht belegt | nicht im Bericht |
+| WC-82c | (C-S3, #82) | — | — | im Bericht nur als Nummer genannt, Inhalt nicht ausgeführt | nicht im Bericht |
+| WC-82d | Welche Commissioning-Felder `PairOptions` trägt (C-S3, #82, Fix-Runde) | — | CATs, JointFabric, PASETimeout, CASEConnectionTimeout, CASEConnectionTiming als Felder; Finalize und ClaimNodeIDAfterPASE ausgeschlossen | im Bericht nicht ausgeführt | nicht im Bericht |
+| WC-87c | (C-S3, #87) | — | — | im Bericht nur als Nummer genannt, Inhalt nicht ausgeführt | nicht im Bericht |
+| WC-87d | (C-S3, #87) | — | — | im Bericht nur als Nummer genannt, Inhalt nicht ausgeführt | nicht im Bericht |
+| WC-87e | (C-S3, #87) | — | — | im Bericht nur als Nummer genannt, Inhalt nicht ausgeführt | nicht im Bericht |
+| WC-37b | (C-S3, #37) | — | — | im Bericht nur als Nummer genannt, Inhalt nicht ausgeführt; Fable (fable-cs3.md:116) ordnet die typisierten Codecs WC-37b/c zu: ein Host kann keinen Codec-Namen mehr nennen, den die Enum nicht kennt (matterjs-server reicht jeden String durch) | nicht im Bericht |
+| WC-37c | (C-S3, #37) | — | — | siehe WC-37b | nicht im Bericht |
+| WC-161b | (C-S3, #161) | — | — | im Bericht nur als Nummer genannt, Inhalt nicht ausgeführt | nicht im Bericht |
+| WC-161c | (C-S3, #161) | — | — | im Bericht nur als Nummer genannt, Inhalt nicht ausgeführt | nicht im Bericht |
+| WC-161d | Schlüssel ohne Besitzer (C-S3, #161, Fix-Runde N2) | — | beides: ein `Key` ohne `Owner` wird mit `ErrInvalidArgument` abgelehnt, und `StopByKey` des Null-Owners gibt false | im Bericht nicht ausgeführt; eine besitzerlose Session hat damit keinen Schlüssel und endet über ihre Id oder `Close` (fable-final-2b.md §2) | nicht im Bericht |
+| WC-C-S3-N3 | DER-Länge mit mehr als 8 Längen-Oktetten (C-S3, #87, Fix-Runde N3) | — | Fehler (`der.ErrLengthOctets`) | im Bericht nicht ausgeführt | nicht im Bericht |
 
 ## 5. Kritische Entscheidungen für den Owner
 
@@ -240,6 +270,11 @@ Sonst keine. Bedingt kritisch, je nach Faktnotiz:
   und chip; `BD-Matter-BooleanState-EventFollowsReadings` wird in C-M geschlossen, Bool-Materialiser
   (`materializers.go:96`, `:103`) entfällt (Bruch).
 - **F-105:** verlangt der Helfer ein Schreibverhalten auf ACL-Listen, das von matter.js abweicht → Wizard-Schritt. **Geklärt (F-105): keine Abweichung, kein Wizard.**
+
+**O2 — #87: Behält die Attestierung die neue DER-Grenze (Tiefe ≤ 32, höchstens 5120 Knoten), die matter.js nicht hat?**
+**Entschieden (Owner 2026-12-10): Grenze behalten** — `by_design.md` `BD-Matter-Controller-AttestationDerBounded`
+(Register „Ahead of matter.js", neben `BD-Matter-Controller-CrlDerNodeBudget`); Fable-Gegenread hält
+(`.git/wave-c/fable-final-2b.md` §1).
 
 ## 5a. Faktnotizen vor der Umsetzung
 
