@@ -449,22 +449,25 @@ type storedBinding struct {
 	Endpoint    datatype.EndpointNumber `json:"endpoint,omitempty"`
 	Cluster     datatype.ClusterID      `json:"cluster,omitempty"`
 	FabricIndex datatype.FabricIndex    `json:"fabricIndex"`
-	// EndpointPresent / ClusterPresent keep a target naming endpoint 0
-	// or cluster 0; absent in a list stored before they existed, which
-	// then reads as before.
+	// NodePresent / EndpointPresent / ClusterPresent keep a target naming
+	// node 0, endpoint 0, or cluster 0 or 0xFFFFFFFF; absent in a list
+	// stored before they existed, which then reads as before.
+	NodePresent     bool `json:"nodePresent,omitempty"`
 	EndpointPresent bool `json:"endpointPresent,omitempty"`
 	ClusterPresent  bool `json:"clusterPresent,omitempty"`
 }
 
 // storedClusterAbsent is the Cluster an earlier store wrote for an absent
-// cluster; a stored entry carrying it reads as naming none.
+// cluster; a stored entry carrying it without ClusterPresent reads as
+// naming none.
 const storedClusterAbsent datatype.ClusterID = 0xFFFFFFFF
 
-// target is the stored entry in the generated form: a zero Node or Group
-// is absent, a zero Endpoint or Cluster unless its presence flag is set.
+// target is the stored entry in the generated form: a field whose presence
+// flag is set is present; without the flag a zero Node, Group, Endpoint or
+// Cluster, and a Cluster of storedClusterAbsent, is absent.
 func (e storedBinding) target() bindingdef.TargetStruct {
 	t := bindingdef.TargetStruct{FabricIndex: e.FabricIndex}
-	if e.Node != 0 {
+	if e.Node != 0 || e.NodePresent {
 		t.Node = &e.Node
 	}
 	if e.Group != 0 {
@@ -473,7 +476,7 @@ func (e storedBinding) target() bindingdef.TargetStruct {
 	if e.Endpoint != 0 || e.EndpointPresent {
 		t.Endpoint = &e.Endpoint
 	}
-	if (e.Cluster != 0 || e.ClusterPresent) && e.Cluster != storedClusterAbsent {
+	if e.ClusterPresent || (e.Cluster != 0 && e.Cluster != storedClusterAbsent) {
 		t.Cluster = &e.Cluster
 	}
 	return t
@@ -483,7 +486,7 @@ func (e storedBinding) target() bindingdef.TargetStruct {
 func storeBinding(t bindingdef.TargetStruct) storedBinding {
 	e := storedBinding{FabricIndex: t.FabricIndex}
 	if t.Node != nil {
-		e.Node = *t.Node
+		e.Node, e.NodePresent = *t.Node, *t.Node == 0
 	}
 	if t.Group != nil {
 		e.Group = *t.Group
@@ -492,7 +495,7 @@ func storeBinding(t bindingdef.TargetStruct) storedBinding {
 		e.Endpoint, e.EndpointPresent = *t.Endpoint, *t.Endpoint == 0
 	}
 	if t.Cluster != nil {
-		e.Cluster, e.ClusterPresent = *t.Cluster, *t.Cluster == 0
+		e.Cluster, e.ClusterPresent = *t.Cluster, *t.Cluster == 0 || *t.Cluster == storedClusterAbsent
 	}
 	return e
 }

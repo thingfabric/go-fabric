@@ -63,6 +63,9 @@ func TestNodeBindingPersisted(t *testing.T) {
 		// Endpoint 0 and cluster 0 (Identify) named explicitly survive
 		// the restart (bindingdef.TargetStruct's presence flags).
 		{Node: new(datatype.NodeID(5)), Endpoint: new(datatype.EndpointNumber(0)), Cluster: new(datatype.ClusterID(0)), FabricIndex: 2},
+		// Node 0 and cluster 0xFFFFFFFF are present fields too (review
+		// finding #29): their presence flags keep them.
+		{Node: new(datatype.NodeID(0)), Endpoint: new(datatype.EndpointNumber(7)), Cluster: new(datatype.ClusterID(0xFFFFFFFF)), FabricIndex: 2},
 	}
 	if _, err := b.MatterWrite(ctx, bindingdef.AttrBinding, entries); err != nil {
 		t.Fatal(err)

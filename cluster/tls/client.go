@@ -454,7 +454,7 @@ func (m *ClientManagement) remove(ctx context.Context, fields any) (any, error) 
 
 // MatterDropFabric implements [contract.FabricScopedState], the one way
 // a removed fabric leaves the server: the fabric's endpoints leave; the
-// error is the store's. Mirrors chip OnFabricRemoved (:272-275) and the
+// error is the store's. Mirrors chip OnFabricRemoved (:271-274) and the
 // example delegate's RemoveFabric (tls-client-management-instance.cpp:391-408).
 func (m *ClientManagement) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	var err error

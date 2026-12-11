@@ -76,7 +76,7 @@ type bindingObserver struct {
 // BindingKey is the entry's stable identity: fabric index, node, group,
 // endpoint and cluster joined by "/", an absent field empty. Mirrors matter.js
 // BindingManager.entryKey (packages/node/src/behaviors/binding/
-// BindingManager.ts:714-718), the key BindingServer diffs the list by and
+// BindingManager.ts:697-701 at db91886c), the key BindingServer diffs the list by and
 // the manager tracks entries under.
 func BindingKey(t bindingdef.TargetStruct) string {
 	return strings.Join([]string{
@@ -214,7 +214,7 @@ func (b *Binding) Persist(cfg BindingConfig) error {
 	b.mu.Lock()
 	before := b.bindings
 	if stored != nil {
-		b.bindings = append([]bindingdef.TargetStruct{}, stored...)
+		b.bindings = cloneTargets(stored)
 		b.saveOwed = false // memory is the store's list again
 	}
 	after := b.bindings
@@ -302,7 +302,7 @@ func (b *Binding) readScoped(ctx context.Context, attrID datatype.AttributeID) (
 			out = append(out, t)
 		}
 	}
-	return out, true
+	return cloneTargets(out), true
 }
 
 // MatterRead implements [contract.ClusterServer]: the read of
@@ -722,7 +722,7 @@ func (b *Binding) notify(origin contract.Origin, before, after []bindingdef.Targ
 	diffs := diffBindings(before, after)
 	for _, d := range diffs {
 		for _, o := range obs {
-			o.fn(d.fabric, d.added, d.removed)
+			o.fn(d.fabric, cloneTargets(d.added), cloneTargets(d.removed))
 		}
 	}
 	if len(diffs) > 0 {

@@ -120,6 +120,50 @@ func TestMessagesReportFromInsidePresentMessage(t *testing.T) {
 		}
 	})
 
+	// A re-present of the active id: the report from inside its
+	// PresentMessage is the new message's, not the queued one's.
+	for _, complete := range []bool{false, true} {
+		t.Run(map[bool]string{false: "re-present presented", true: "re-present complete"}[complete], func(t *testing.T) {
+			t.Parallel()
+			d := &reportingDisplay{report: func(*mattercore.Messages, []byte) bool { return true }}
+			ev := newReportingMessages(t, d)
+			if err := decodeAndInvoke(t, d.srv, msgCtx(1, true), messagesdef.CmdPresentMessagesRequest, presentRequest(id, "old")); err != nil {
+				t.Fatal(err)
+			}
+			if !d.srv.Presented(id) {
+				t.Fatal("Presented of the queued message answered false")
+			}
+			d.report = func(m *mattercore.Messages, id []byte) bool {
+				ok := m.Presented(id)
+				if complete {
+					ok = ok && m.Complete(id, mattercore.MessageOutcome{})
+				}
+				return ok
+			}
+			n := len(ev.ids)
+			if err := decodeAndInvoke(t, d.srv, msgCtx(1, true), messagesdef.CmdPresentMessagesRequest, presentRequest(id, "new")); err != nil {
+				t.Fatal(err)
+			}
+			if !d.reported[len(d.reported)-1] {
+				t.Fatal("the reports from inside the re-present answered false")
+			}
+			msgs := read(d.srv, messagesdef.AttrMessages).(spec.List[messagesdef.MessageStruct])
+			active := read(d.srv, messagesdef.AttrActiveMessageIds).([][]byte)
+			want := []datatype.EventID{messagesdef.EventMessageComplete, messagesdef.EventMessageQueued, messagesdef.EventMessagePresented}
+			if complete {
+				want = append(want, messagesdef.EventMessageComplete)
+				if len(msgs) != 0 || len(active) != 0 {
+					t.Fatalf("Messages %+v, active %v: want the new message completed", msgs, active)
+				}
+			} else if len(msgs) != 1 || msgs[0].MessageText != "new" || len(active) != 1 {
+				t.Fatalf("Messages %+v, active %v: want the new message active", msgs, active)
+			}
+			if !slices.Equal(ev.ids[n:], want) {
+				t.Fatalf("events %v, want %v", ev.ids[n:], want)
+			}
+		})
+	}
+
 	t.Run("not at the presenter", func(t *testing.T) {
 		t.Parallel()
 		d := &reportingDisplay{report: (*mattercore.Messages).Presented}

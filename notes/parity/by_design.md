@@ -5225,14 +5225,12 @@ transaction.
 ### BD-Matter-Thermostat-AtomicWritesPerServer — each Thermostat server holds its own atomic writes
 
 matter.js keeps one `AtomicWriteHandler` per node environment
-(`AtomicWriteHandler.ts:70-89`, `Environmental.create`), its states keyed
+(`AtomicWriteHandler.ts:70-89` at 862ad75f, `Environmental.create`), its states keyed
 by peer, endpoint and cluster (`:393-420`), and closes them when the
 peer's fabric is deleted (`FabricManager.events.deleting`, `:75`,
 `:378-388`). The Go port is per server: `cluster/thermo/atomic.go`
 (`atomicWrites`) holds the states of its own endpoint and cluster, and
-the node tells every cluster server about a removed fabric through the
-`contract.FabricScopedState` port (`MatterDropFabric`, review finding
-#93). The Thermostat is the one user of atomic writes in both stacks,
+the node — or the bridge, for a host that runs it without the node — tells every cluster server that implements `contract.FabricScopedState` about a removed fabric (`MatterDropFabric`, the one removal entry since review finding #93). The Thermostat is the one user of atomic writes in both stacks,
 so the keying is the same; a handler per node would need a registry in
 `contract/`, which names host types only. The timeout is a timer and a
 deadline (`atomicWriteState.live`): a request right after the timeout

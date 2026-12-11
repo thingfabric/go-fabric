@@ -872,7 +872,10 @@ func (s *ICDManagement) sendCheckIns(ctx context.Context) {
 // a removed fabric leaves the server: it drops the fabric's registrations,
 // keys and back-off state (IcdManagementServer.ts:525-542,
 // #onFabricDeleted); the store's fabric cascade has removed the rows
-// already. The error is a refused clear of the stored registrations.
+// already. The error is a refused clear of the stored registrations: the
+// caller logs it ([contract.FabricScopedState]), and as memory no longer
+// holds the fabric, nothing retries it — the store's fabric cascade is
+// what removes the rows.
 func (s *ICDManagement) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	s.cmdMu.Lock()
 	defer s.cmdMu.Unlock()
@@ -897,9 +900,8 @@ func (s *ICDManagement) MatterDropFabric(ctx context.Context, fabricIndex dataty
 	if st := s.cfg.Store; st != nil {
 		if e := st.ReplaceICDRegistrations(ctx, fabricIndex, nil); e != nil {
 			// The fabric's rows normally went with its removal (the
-			// store's cascade); a clear that fails here is said (review
-			// II, R2-P6-sup-1025).
-			s.logger.Warn("icd.management.fabric_removed_persist", slog.Uint64("fabric_index", uint64(fabricIndex)), slog.Any("err", e))
+			// store's cascade); a clear that fails here is answered and
+			// the caller says it (review II, R2-P6-sup-1025).
 			err = fmt.Errorf("core: ICDManagement: clear the registrations of fabric %d: %w", fabricIndex, e)
 		}
 	}

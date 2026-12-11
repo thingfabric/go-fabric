@@ -33,8 +33,10 @@ type FabricScopedState interface {
 	// from memory and from its own persistence, and tells whatever the
 	// server tells of a change it makes (its change reports, its port).
 	// A fabric it holds nothing for changes nothing. An error reports
-	// that the server's persistence was not updated; whatever it kept
-	// then, in memory or restored by a restart, the next reconcile drops.
+	// that the server's persistence was not updated; the caller logs it,
+	// the server need not, and whatever it kept then — what
+	// MatterHeldFabrics still lists, in memory or restored by a restart —
+	// the next reconcile drops.
 	MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error
 	// MatterHeldFabrics lists the fabric indices the server holds state
 	// for, in memory or in its own persistence, in any order.

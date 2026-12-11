@@ -696,14 +696,17 @@ func (m *Messages) unlock() {
 // ActiveMessageIds and MessagePresented is emitted. A message whose
 // present is still at the presenter — the host reports it from inside
 // PresentMessage, or from a timer PresentMessage armed — is marked
-// presented once it is queued; a present that queues nothing drops the
-// mark. An id neither queued nor at the presenter, or presented already,
+// presented once it is queued, also when it re-presents a queued id; a
+// present that queues nothing drops the mark. An id neither queued nor at the presenter, or presented already,
 // changes nothing and answers false.
 func (m *Messages) Presented(id []byte) bool {
 	m.mu.Lock()
 	defer m.unlock()
-	if m.indexLocked(id) < 0 {
-		return m.markFlightsLocked(id, func(f *messagesInFlight) { f.presented = true })
+	// A present of the id still at the presenter owns the report, the
+	// re-present of a queued id included: its message replaces the queued
+	// one once it is queued.
+	if m.markFlightsLocked(id, func(f *messagesInFlight) { f.presented = true }) {
+		return true
 	}
 	return m.presentedLocked(id)
 }
@@ -737,8 +740,8 @@ type MessageOutcome struct {
 func (m *Messages) Complete(id []byte, outcome MessageOutcome) bool {
 	m.mu.Lock()
 	defer m.unlock()
-	if m.indexLocked(id) < 0 {
-		return m.markFlightsLocked(id, func(f *messagesInFlight) { f.complete = &outcome })
+	if m.markFlightsLocked(id, func(f *messagesInFlight) { f.complete = &outcome }) {
+		return true
 	}
 	return m.completeLocked(id, outcome)
 }
