@@ -728,43 +728,6 @@ type Bridge struct {
 	// by mu.
 	sigma1Seq uint64
 
-	// reportCounterOwner maps the outbound-reliable MessageCounter of an
-	// ongoing report's last message ([reportCounterKey]) to what the
-	// report owes its subscription, while its reporter waits for the
-	// peer's StatusResponse ([Bridge.deliverOngoingReport]). The peer's
-	// acknowledgement drops it ([Bridge.releaseReportCounter]); the ACK
-	// pump's [mrp.ErrMaxRetransmissionsReached] takes it as a failed
-	// update and ends the wait ([Bridge.noteReportUndelivered]).
-	reportCounterOwner sync.Map // map[uint64]*owedReport
-
-	// subSendErrorCount tracks how many consecutive send failures the
-	// ongoing report path has accumulated per subscription. matter.js's
-	// ServerSubscription.ts retries an ongoing report up to 2 times
-	// before cancelling; this counter implements the same back-off so
-	// a transient send error (e.g. a momentary socket-write hiccup or
-	// fabric reload race) does not immediately reap an otherwise-healthy
-	// subscription. Reset by a delivered update: a report the peer
-	// answered with a Success StatusResponse. Subs that never reach 0
-	// again — peer truly gone — exceed the cap and get closed via the
-	// existing eviction path.
-	subSendErrorCount sync.Map // map[uint32]int  (subscriptionID → consecutive failures)
-	// quietTerminations names the subscriptions a refused flush report is
-	// terminating at this moment ([Bridge.closeRefusedFlush]): their
-	// terminated hook forgets the persisted record but starts no
-	// re-announce.
-	quietTerminations sync.Map // map[uint32]struct{}
-	// subUpdateMu guards every change of subSendErrorCount
-	// ([Bridge.noteSubscriptionSendError], [Bridge.resetFailedUpdates]):
-	// the reporter, the ACK pump and a subscription's release change a
-	// subscription's count from their own goroutines. A leaf lock:
-	// nothing is called while it is held.
-	subUpdateMu sync.Mutex
-
-	// subAccess remembers, per subscription, what [Bridge.subjectReadsNothing]
-	// last found: the ACL and topology the subject last read a path
-	// under, and the ACL and topology of a first refusing observation.
-	subAccess sync.Map // map[uint32]*subjectAccess (subscriptionID → state)
-
 	// eventLog is the persistent (in-process lifetime) event buffer.
 	// Every call to [Bridge.EmitEvent] appends to this log in addition
 	// to fanning out to live subscriptions. Controllers that send a
@@ -772,11 +735,10 @@ type Bridge struct {
 	// Apple MTRDevice liveness checks) get their answers from here.
 	// Allocated at New time; never nil.
 	eventLog *im.EventLog
-	// emitMu makes an event's append and its subscription fan-out one
-	// step ([Bridge.EmitEvent]), so subscriptions learn of events in
-	// number order: a subscription keeps only the lowest number it owes
-	// and reads the rest from eventLog when its report is due.
-	emitMu sync.Mutex
+
+	// reports is the per-subscription report state ([reporter]), a state
+	// component.
+	reports reporter
 
 	// commissioningWindow tracks the live AdministratorCommissioning
 	// (0x003C) window state. Optional; nil means the cluster on the
@@ -1022,20 +984,6 @@ type Bridge struct {
 	// (ble.go).
 	ble bleRuntime
 
-	// reportExchangeOwner maps the bridge-initiated exchange an ongoing
-	// subscription report currently rides ([mrp.ExchangeKey] with
-	// Initiator=true, the bridge's role) to the owning subscription ID,
-	// so the peer's IM StatusResponse on that exchange can be attributed
-	// back to the subscription. subReportExchange is the reverse map
-	// (subID → key) that keeps the table at one entry per live
-	// subscription: a new report replaces the previous exchange, and
-	// every reap path drops both halves. matter.js keeps the same
-	// association as ServerSubscription.#currentSendExchange.
-	//
-	// map[mrp.ExchangeKey]uint32 / map[uint32]mrp.ExchangeKey
-	reportExchangeOwner sync.Map
-	subReportExchange   sync.Map
-
 	// resumption holds subscription persistence and the re-establishment
 	// of former subscriptions after a restart (docs/adr/0008). See
 	// subscription_persistence.go and subscription_reestablish.go.
@@ -1048,12 +996,6 @@ type Bridge struct {
 	// requiredPortsUnchecked, set by tests only, lets Start run without
 	// the required ports ([ErrPortMissing]). Guarded by mu.
 	requiredPortsUnchecked bool
-
-	// chunkStatusResponseTimeoutOverride pins the per-chunk
-	// StatusResponse wait bound ([Bridge.chunkStatusResponseTimeout])
-	// for tests that must not sit through the derived MRP worst case;
-	// zero (production) derives it.
-	chunkStatusResponseTimeoutOverride time.Duration
 }
 
 // New constructs a Bridge. The snapshotter is required; when advertiser

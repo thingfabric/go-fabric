@@ -341,7 +341,7 @@ func TestResolveSessionPeerAddr_FallbackChain(t *testing.T) {
 		// SC-learned record for session 41.
 		b.routes.storePeer(datatype.SessionID(41), scAddr)
 		// Subscription target for session 42.
-		b.routing.subTargets.Store(uint32(7), subTarget{src: subAddr, sessionID: 42})
+		b.reports.targetMap().Store(uint32(7), subTarget{src: subAddr, sessionID: 42})
 		// Owed-ack exchange record for session 43.
 		b.routing.exchangeSrcs.Store(
 			mrp.ExchangeKey{SessionID: 43, ExchangeID: 1},

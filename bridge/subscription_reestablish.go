@@ -297,7 +297,7 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 			FabricFiltered: rec.IsFabricFiltered,
 		},
 	}
-	b.routing.subTargets.Store(sub.ID, target)
+	b.reports.storeTarget(sub.ID, target)
 	// A newer session that superseded link's while the route was stored
 	// has the subscription already ([Bridge.SessionSuperseded]).
 	b.followMovedSession(m, sub.ID)

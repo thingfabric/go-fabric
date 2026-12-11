@@ -73,7 +73,7 @@ func TestSessionSupersededGuards(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		b.routing.subTargets.Store(sub.ID, subTarget{
+		b.reports.targetMap().Store(sub.ID, subTarget{
 			src:       &net.UDPAddr{IP: net.IPv6loopback, Port: 5540},
 			sessionID: datatype.SessionID(former),
 			subject:   contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: subject},

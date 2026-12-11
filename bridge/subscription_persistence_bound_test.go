@@ -75,7 +75,7 @@ func liveSubscription(t *testing.T, b *Bridge, m *subscription.Manager, peer uin
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.routing.subTargets.Store(sub.ID, subTarget{sessionID: 0x10, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: datatype.NodeID(peer), FabricFiltered: true}})
+	b.reports.targetMap().Store(sub.ID, subTarget{sessionID: 0x10, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: datatype.NodeID(peer), FabricFiltered: true}})
 	b.activateSubscription(sub, time.Now())
 	return sub.ID
 }
@@ -161,7 +161,7 @@ func TestPersistSubscriptionSkipsUnattributableTargets(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			b.routing.subTargets.Store(sub.ID, tc.target)
+			b.reports.targetMap().Store(sub.ID, tc.target)
 			b.activateSubscription(sub, time.Now())
 			b.persistSubscription(context.Background(), sub.ID)
 			if got := persistedIDs(t, st); (len(got) == 1) != tc.persist {

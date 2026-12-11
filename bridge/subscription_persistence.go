@@ -292,7 +292,7 @@ func (b *Bridge) persistSubscription(ctx context.Context, subID uint32) {
 // A subscription of a PASE session, or one whose fabric or subject is
 // unknown, is not recorded.
 func (b *Bridge) persistOneLocked(ctx context.Context, m *subscription.Manager, subID uint32) {
-	raw, ok := b.routing.subTargets.Load(subID)
+	raw, ok := b.reports.loadTarget(subID)
 	if !ok {
 		return
 	}

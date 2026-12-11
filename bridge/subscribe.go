@@ -96,11 +96,11 @@ const (
 // :111-113 at db021da0). route is where the wait's message went (nil: a
 // UDP peer).
 //
-// A test may pin the bound through chunkStatusResponseTimeoutOverride;
+// A test may pin the bound through reporter.chunkTimeoutOverride;
 // zero means derive it.
 func (b *Bridge) chunkStatusResponseTimeout(route net.Addr, sessionID datatype.SessionID) time.Duration {
-	if b.chunkStatusResponseTimeoutOverride > 0 {
-		return b.chunkStatusResponseTimeoutOverride
+	if b.reports.chunkTimeoutOverride > 0 {
+		return b.reports.chunkTimeoutOverride
 	}
 	if r, ok := route.(*connRoute); ok && r != nil && r.conn != nil && r.conn.Reliable() {
 		return max(chunkStatusResponseReliable, chunkStatusResponseExpectedProcessing) + chunkStatusResponseBuffer
@@ -176,7 +176,7 @@ func maxScheduleTime(idle, active, threshold time.Duration, isActive bool, pad t
 // keep-alives, the flush before a fabric or a session leaves — goes out
 // through it, re-reading the values and shipping a fresh ReportData over
 // the original commissioner session, looked up via
-// [exchangeRouting.subTargets] (populated here on successful Subscribe).
+// [reporter.targets] (populated here on successful Subscribe).
 // Nothing else is to wire: a manager built with
 // subscription.NewManager(cfg, logger) and attached here reports
 // everything (review II, R2-P6-api-0508, owner decision 138).
@@ -239,7 +239,7 @@ func (b *Bridge) AttachSubscriptionManager(m *subscription.Manager) error {
 		// has no announced service left and starts nothing either.
 		m.SetOnSubscriptionTerminated(func(subID uint32, fabricIndex datatype.FabricIndex) {
 			b.forgetPersistedSubscription(subID)
-			if _, quiet := b.quietTerminations.Load(subID); quiet {
+			if _, quiet := b.reports.quietTerminations.Load(subID); quiet {
 				return
 			}
 			b.triggerSessionReannounce(fabricIndex)
@@ -280,17 +280,17 @@ func (b *Bridge) sendSubscriptionReport(ctx context.Context, sub *subscription.S
 // subscription from within a bridge call).
 func (b *Bridge) releaseSubscriptionRouting(subID uint32) {
 	b.closePrimingAbort(subID)
-	b.routing.subTargets.Delete(subID)
+	b.reports.targets.Delete(subID)
 	b.resetFailedUpdates(subID)
-	b.subAccess.Delete(subID)
+	b.reports.access.Delete(subID)
 	b.forgetReportExchange(subID)
 	// reportCounterOwner is keyed by (session, counter), so the owning
 	// subscription is only visible in the value — a scan is the only
 	// way to reclaim the in-flight report counters of a subscription
 	// whose peer never ACKs them.
-	b.reportCounterOwner.Range(func(key, value any) bool {
+	b.reports.counterOwner.Range(func(key, value any) bool {
 		if owed, ok := value.(*owedReport); ok && owed.subID == subID {
-			b.reportCounterOwner.Delete(key)
+			b.reports.counterOwner.Delete(key)
 		}
 		return true
 	})
@@ -355,7 +355,7 @@ type subTarget struct {
 // subscriptionTargetOf returns the routing target captured for sub at
 // Subscribe time; false when sub has none (never routed, or reaped).
 func (b *Bridge) subscriptionTargetOf(sub *subscription.Subscription) (subTarget, bool) {
-	raw, ok := b.routing.subTargets.Load(sub.ID)
+	raw, ok := b.reports.targets.Load(sub.ID)
 	if !ok {
 		return subTarget{}, false
 	}
@@ -560,8 +560,8 @@ func (b *Bridge) EmitEvent(endpoint datatype.EndpointNumber, cluster datatype.Cl
 // under emitMu, and returns the record as the log stamped it (its number
 // and timestamp).
 func (b *Bridge) recordAndFanOut(m *subscription.Manager, rec im.EventRecord) im.EventRecord {
-	b.emitMu.Lock()
-	defer b.emitMu.Unlock()
+	b.reports.emitMu.Lock()
+	defer b.reports.emitMu.Unlock()
 	rec = b.eventLog.AppendRecord(rec)
 	if m == nil {
 		return rec
@@ -740,9 +740,9 @@ func (b *Bridge) endIfSubjectReadsNothing(ctx context.Context, dispatcher im.Dis
 	if !b.subjectReadsNothing(ctx, dispatcher, target, sub) {
 		return false
 	}
-	b.routing.subTargets.Delete(sub.ID)
+	b.reports.targets.Delete(sub.ID)
 	b.resetFailedUpdates(sub.ID)
-	b.subAccess.Delete(sub.ID)
+	b.reports.access.Delete(sub.ID)
 	b.forgetReportExchange(sub.ID)
 	if m := b.subscriptionManagerLocked(); m != nil {
 		_ = m.Close(sub.ID) // ErrNotFound is fine — racing with peer Close
@@ -811,12 +811,12 @@ func (b *Bridge) subjectReadsNothing(ctx context.Context, dispatcher im.Dispatch
 	if err != nil {
 		return false
 	}
-	raw, _ := b.subAccess.LoadOrStore(sub.ID, &subjectAccess{})
+	raw, _ := b.reports.access.LoadOrStore(sub.ID, &subjectAccess{})
 	if sub.IsClosed() {
 		// Closed meanwhile: its routing release may have run before the
 		// entry was stored, and nothing else would drop it (review II,
 		// R2-P6-conc-0512). A close after this check releases it.
-		b.subAccess.Delete(sub.ID)
+		b.reports.access.Delete(sub.ID)
 		return false
 	}
 	st, ok := raw.(*subjectAccess)
@@ -1150,8 +1150,8 @@ func (b *Bridge) reportSubscriptionFlush(ctx context.Context, sub *subscription.
 // :449-459), and a closing advertiser advertises nothing
 // (DeviceAdvertiser.ts:331-332, :356-357).
 func (b *Bridge) closeRefusedFlush(subID uint32, exchangeID datatype.ExchangeID, cause error) {
-	b.quietTerminations.Store(subID, struct{}{})
-	defer b.quietTerminations.Delete(subID)
+	b.reports.quietTerminations.Store(subID, struct{}{})
+	defer b.reports.quietTerminations.Delete(subID)
 	b.closeRefusedSubscription(subID, exchangeID, cause)
 }
 
@@ -1192,33 +1192,33 @@ const sendErrorRetryLimit = 2
 //
 // op names the reporter for the log line ("report" / "event_report").
 func (b *Bridge) noteSubscriptionSendError(subID uint32, op string, err error) {
-	b.subUpdateMu.Lock()
-	if _, live := b.routing.subTargets.Load(subID); !live {
+	b.reports.updateMu.Lock()
+	if _, live := b.reports.targets.Load(subID); !live {
 		// Closed while the report was being sent: nothing is left to
-		// count against. Taken under subUpdateMu, which every release
+		// count against. Taken under updateMu, which every release
 		// takes after it drops the routing target
 		// ([Bridge.resetFailedUpdates]), so no count is stored after the
 		// release has reset it.
-		b.subUpdateMu.Unlock()
+		b.reports.updateMu.Unlock()
 		return
 	}
 	var failures int
-	if raw, ok := b.subSendErrorCount.Load(subID); ok {
+	if raw, ok := b.reports.sendErrorCount.Load(subID); ok {
 		if n, ok := raw.(int); ok {
 			failures = n
 		}
 	}
 	failures++
 	if failures <= sendErrorRetryLimit {
-		b.subSendErrorCount.Store(subID, failures)
+		b.reports.sendErrorCount.Store(subID, failures)
 	} else {
 		// The routing target goes under the lock, so a failure taken at
 		// the same moment finds the subscription closed and counts
 		// nothing.
-		b.routing.subTargets.Delete(subID)
-		b.subSendErrorCount.Delete(subID)
+		b.reports.targets.Delete(subID)
+		b.reports.sendErrorCount.Delete(subID)
 	}
-	b.subUpdateMu.Unlock()
+	b.reports.updateMu.Unlock()
 	if failures <= sendErrorRetryLimit {
 		if b.logger != nil {
 			b.logger.Debug("matter.tx.subscribe."+op,
@@ -1246,13 +1246,13 @@ func (b *Bridge) noteSubscriptionSendError(subID uint32, op string, err error) {
 
 // resetFailedUpdates drops subID's count of failed updates: the
 // subscription ended. Every change of the count is taken under
-// subUpdateMu, so a reset is never overwritten by a failed update counted
+// updateMu, so a reset is never overwritten by a failed update counted
 // from another goroutine at the same moment — the reporter and the ACK
 // pump each change it.
 func (b *Bridge) resetFailedUpdates(subID uint32) {
-	b.subUpdateMu.Lock()
-	b.subSendErrorCount.Delete(subID)
-	b.subUpdateMu.Unlock()
+	b.reports.updateMu.Lock()
+	b.reports.sendErrorCount.Delete(subID)
+	b.reports.updateMu.Unlock()
 }
 
 // noteUpdateDelivered takes an update of subID as delivered: the count of
@@ -1260,15 +1260,15 @@ func (b *Bridge) resetFailedUpdates(subID uint32) {
 // db021da0 resets #sendUpdateErrorCounter once #sendUpdateMessage
 // returned, which is after the peer's Success StatusResponse.
 func (b *Bridge) noteUpdateDelivered(subID uint32) {
-	b.subUpdateMu.Lock()
-	defer b.subUpdateMu.Unlock()
-	b.subSendErrorCount.Delete(subID)
+	b.reports.updateMu.Lock()
+	defer b.reports.updateMu.Unlock()
+	b.reports.sendErrorCount.Delete(subID)
 }
 
 // owedReport is what an ongoing report owes its subscription until the
 // update is settled: the attribute paths it carried and, when it carried
 // events, the number of its first one. Recorded in
-// [Bridge.reportCounterOwner] under the report's last message's counter
+// [reporter.counterOwner] under the report's last message's counter
 // while its reporter waits ([Bridge.deliverOngoingReport]).
 type owedReport struct {
 	subID      uint32
@@ -1370,7 +1370,7 @@ func (b *Bridge) deliverOngoingReport(sub *subscription.Subscription, target sub
 	answer, answered, aborted := b.awaitReportAnswer(target, exch, wait, op)
 	status := answer.status
 	if key != 0 {
-		b.reportCounterOwner.CompareAndDelete(key, owed)
+		b.reports.counterOwner.CompareAndDelete(key, owed)
 	}
 	if !owed.settled.CompareAndSwap(false, true) {
 		// The ACK pump settled it: the last message ran out of
@@ -1415,7 +1415,7 @@ func (b *Bridge) recordOngoingReport(sessionID datatype.SessionID, counters []da
 	}
 	last := counters[len(counters)-1]
 	key := reportCounterKey(sessionID, last)
-	b.reportCounterOwner.Store(key, owed)
+	b.reports.counterOwner.Store(key, owed)
 	b.mu.RLock()
 	tracker := b.outboundReliable
 	b.mu.RUnlock()
@@ -1448,7 +1448,7 @@ func (b *Bridge) awaitReportAnswer(target subTarget, exchangeID datatype.Exchang
 	// BD-Matter-Subscription-ReportWaitBound); whether it can come out
 	// shorter than matter.js's is not established.
 	timeout := b.chunkStatusResponseTimeout(target.src, target.sessionID)
-	if reportAnswerBoundForTests > 0 && b.chunkStatusResponseTimeoutOverride == 0 {
+	if reportAnswerBoundForTests > 0 && b.reports.chunkTimeoutOverride == 0 {
 		timeout = reportAnswerBoundForTests
 	}
 	timer := b.clk().NewTimer(timeout)
@@ -1490,7 +1490,7 @@ func (b *Bridge) awaitReportAnswer(target subTarget, exchangeID datatype.Exchang
 // at the third, a failure of this communication kind gives the
 // subscription up, "The session is left alone").
 func (b *Bridge) noteReportUndelivered(sessionID datatype.SessionID, counter datatype.MessageCounter) {
-	raw, ok := b.reportCounterOwner.LoadAndDelete(reportCounterKey(sessionID, counter))
+	raw, ok := b.reports.counterOwner.LoadAndDelete(reportCounterKey(sessionID, counter))
 	if !ok {
 		return
 	}
@@ -1527,12 +1527,12 @@ func (b *Bridge) noteReportUndelivered(sessionID datatype.SessionID, counter dat
 // waiting.
 func (b *Bridge) rememberReportExchange(subID uint32, sessionID datatype.SessionID, exchangeID datatype.ExchangeID) {
 	key := mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: true}
-	if prev, loaded := b.subReportExchange.Swap(subID, key); loaded {
+	if prev, loaded := b.reports.subExchange.Swap(subID, key); loaded {
 		if prevKey, ok := prev.(mrp.ExchangeKey); ok && prevKey != key {
-			b.reportExchangeOwner.Delete(prevKey)
+			b.reports.exchangeOwner.Delete(prevKey)
 		}
 	}
-	b.reportExchangeOwner.Store(key, subID)
+	b.reports.exchangeOwner.Store(key, subID)
 }
 
 // releaseReportOfClosed drops what a reporter just recorded for sub —
@@ -1552,9 +1552,9 @@ func (b *Bridge) releaseReportOfClosed(sub *subscription.Subscription) {
 // record. Every reap path calls it so a reused exchange id can never be
 // attributed to a subscription that is already gone.
 func (b *Bridge) forgetReportExchange(subID uint32) {
-	if prev, loaded := b.subReportExchange.LoadAndDelete(subID); loaded {
+	if prev, loaded := b.reports.subExchange.LoadAndDelete(subID); loaded {
 		if prevKey, ok := prev.(mrp.ExchangeKey); ok {
-			b.reportExchangeOwner.Delete(prevKey)
+			b.reports.exchangeOwner.Delete(prevKey)
 		}
 	}
 }
@@ -1567,7 +1567,7 @@ func (b *Bridge) forgetReportExchange(subID uint32) {
 // remembers (an initial-report chunk, a timed-request reply, a
 // subscription already reaped) is ignored.
 func (b *Bridge) closeSubscriptionByExchange(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, status im.StatusCode) {
-	raw, ok := b.reportExchangeOwner.Load(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: true})
+	raw, ok := b.reports.exchangeOwner.Load(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: true})
 	if !ok {
 		return
 	}
@@ -1585,7 +1585,7 @@ func (b *Bridge) closeSubscriptionByExchange(sessionID datatype.SessionID, excha
 // (:947; InvalidSubscription and Failure differ from the others only in
 // the log line, :939-944), and #closeFromUpdate cancels it (:950).
 func (b *Bridge) closeRefusedSubscription(subID uint32, exchangeID datatype.ExchangeID, cause error) {
-	b.routing.subTargets.Delete(subID)
+	b.reports.targets.Delete(subID)
 	b.resetFailedUpdates(subID)
 	b.forgetReportExchange(subID)
 	if m := b.subscriptionManagerLocked(); m != nil {
@@ -1610,11 +1610,11 @@ func (b *Bridge) releaseReportCounter(sessionID datatype.SessionID, counter data
 	if counter == 0 {
 		return
 	}
-	b.reportCounterOwner.Delete(reportCounterKey(sessionID, counter))
+	b.reports.counterOwner.Delete(reportCounterKey(sessionID, counter))
 }
 
 // reportCounterKey composes (sessionID, counter) into the
-// [Bridge.reportCounterOwner] map key. Two concurrent sessions can
+// [reporter.counterOwner] map key. Two concurrent sessions can
 // legitimately reuse the same 32-bit MRP counter (each is seeded from
 // an independent random per Matter §4.5.4), so the subscription-owner
 // lookup must be session-scoped — otherwise session A's ACK could
@@ -1634,7 +1634,7 @@ func (b *Bridge) captureSubTarget(subID uint32, src net.Addr, requestHdr *messag
 	// Resolve the requesting fabric + subject the same way the initial
 	// read did (handleSubscribeRequest), so ongoing reports authorize
 	// against the exact identity that opened the subscription.
-	b.routing.subTargets.Store(subID, subTarget{
+	b.reports.targets.Store(subID, subTarget{
 		src:                 src,
 		hasPeerSourceNodeID: requestHdr.HasSourceNodeID,
 		peerSourceNodeID:    datatype.NodeID(requestHdr.SourceNodeID),

@@ -50,7 +50,7 @@ func TestStatusResponseWithErrorStatusEndsTheOngoingSubscription(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Subscribe: %v", err)
 		}
-		b.routing.subTargets.Store(sub.ID, subTarget{
+		b.reports.targetMap().Store(sub.ID, subTarget{
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
@@ -93,7 +93,7 @@ func TestStatusResponseWithErrorStatusEndsTheOngoingSubscription(t *testing.T) {
 		if mgr.Active() != 1 {
 			t.Fatalf("manager.Active() = %d after a Success StatusResponse, want 1", mgr.Active())
 		}
-		if _, ok := b.routing.subTargets.Load(sub.ID); !ok {
+		if _, ok := b.reports.targetMap().Load(sub.ID); !ok {
 			t.Fatal("subTarget dropped after a Success StatusResponse")
 		}
 
@@ -101,7 +101,7 @@ func TestStatusResponseWithErrorStatusEndsTheOngoingSubscription(t *testing.T) {
 		if mgr.Active() != 0 {
 			t.Errorf("manager.Active() = %d after an InvalidSubscription StatusResponse, want 0 (the peer reported the subscription invalid)", mgr.Active())
 		}
-		if _, ok := b.routing.subTargets.Load(sub.ID); ok {
+		if _, ok := b.reports.targetMap().Load(sub.ID); ok {
 			t.Error("subTarget still routed after the peer reported the subscription invalid")
 		}
 	})

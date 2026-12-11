@@ -216,7 +216,7 @@ func (b *Bridge) ResolveOperationalAddress(ctx context.Context, compressedFabric
 func (b *Bridge) ActiveSubscriptionSubjects(fabricIndex datatype.FabricIndex) []icd.SubscriptionSubject {
 	var out []icd.SubscriptionSubject
 	seen := map[datatype.SessionID]bool{}
-	b.routing.subTargets.Range(func(_, v any) bool {
+	b.reports.rangeTargets(func(_, v any) bool {
 		t, ok := v.(subTarget)
 		if !ok || t.subject.IsPASE() || t.subject.Fabric != fabricIndex || seen[t.sessionID] {
 			return true

@@ -19,16 +19,16 @@ import (
 // reportRecordsOf counts the bookkeeping an ongoing report leaves for
 // subID: its report exchange (both directions) and its report counters.
 func reportRecordsOf(b *Bridge, subID uint32) (exchanges, owners, counters int) {
-	if _, ok := b.subReportExchange.Load(subID); ok {
+	if _, ok := b.reports.subExchangeMap().Load(subID); ok {
 		exchanges++
 	}
-	b.reportExchangeOwner.Range(func(_, v any) bool {
+	b.reports.exchangeOwnerMap().Range(func(_, v any) bool {
 		if owner, ok := v.(uint32); ok && owner == subID {
 			owners++
 		}
 		return true
 	})
-	b.reportCounterOwner.Range(func(_, v any) bool {
+	b.reports.counterOwnerMap().Range(func(_, v any) bool {
 		if owner, ok := v.(uint32); ok && owner == subID {
 			counters++
 		}
@@ -85,7 +85,7 @@ func TestReportOfAClosedSubscriptionLeavesNoRecords(t *testing.T) {
 					t.Fatal("the subscription is not closed")
 				}
 				// The target the reporter loaded before the close.
-				b.routing.subTargets.Store(sub.ID, subTarget{
+				b.reports.targetMap().Store(sub.ID, subTarget{
 					subject: contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 					src:     peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
 					exchangeID: 24, sessionID: sessionID, peerInitiator: true,
@@ -99,7 +99,7 @@ func TestReportOfAClosedSubscriptionLeavesNoRecords(t *testing.T) {
 					t.Errorf("records of a closed subscription's report: subReportExchange %d, reportExchangeOwner %d, reportCounterOwner %d — want none",
 						exchanges, owners, counters)
 				}
-				if _, ok := b.routing.subTargets.Load(sub.ID); ok {
+				if _, ok := b.reports.targetMap().Load(sub.ID); ok {
 					t.Error("the routing target of a closed subscription is still stored")
 				}
 			})

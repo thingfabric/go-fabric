@@ -199,7 +199,7 @@ func newChunkedReportPeer(t *testing.T, base uint16) *chunkedReportPeer {
 		br.AttachAckTracker(mrp.NewAckTracker(0))
 		// Long enough for the test to drive the first chunk to exhaustion
 		// while the send still waits for its StatusResponse.
-		br.chunkStatusResponseTimeoutOverride = 2 * time.Second
+		br.reports.setChunkTimeoutOverride(2 * time.Second)
 	})
 	p := &chunkedReportPeer{dev: dev, graceful: &atomic.Int32{}, reportSID: datatype.SessionID(base), siblingSID: datatype.SessionID(base + 1), otherSID: datatype.SessionID(base + 2)}
 	dev.sessions.SetGracefulCloseNotifier(func(datatype.SessionID, *channel.Session) { p.graceful.Add(1) })
@@ -223,7 +223,7 @@ func newChunkedReportPeer(t *testing.T, base uint16) *chunkedReportPeer {
 	}
 	p.reportSub = sub.ID
 	p.target = subTarget{src: peerAddr, sessionID: p.reportSID, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: resumeFabricIndex, NodeID: datatype.NodeID(resumeCtrlNode)}}
-	dev.br.routing.subTargets.Store(sub.ID, p.target)
+	dev.br.reports.targetMap().Store(sub.ID, p.target)
 	dev.br.mu.RLock()
 	p.outbound = dev.br.outboundReliable
 	dev.br.mu.RUnlock()
@@ -315,7 +315,7 @@ func TestChunkedReportFirstChunkUnacknowledgedIsOneFailedUpdate(t *testing.T) {
 			t.Fatalf("send = %v, want the StatusResponse wait's timeout", err)
 		}
 		p.dev.br.noteSubscriptionSendError(p.reportSub, "report", err)
-		if raw, _ := p.dev.br.subSendErrorCount.Load(p.reportSub); raw != 1 {
+		if raw, _ := p.dev.br.reports.sendErrorCountMap().Load(p.reportSub); raw != 1 {
 			t.Errorf("failed updates counted: %v, want 1", raw)
 		}
 		if _, err := p.dev.subs.Get(p.reportSub); err != nil {

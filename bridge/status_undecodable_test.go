@@ -53,7 +53,7 @@ func TestUndecodableAnswerToAReportIsAFailedUpdate(t *testing.T) {
 			t.Fatalf("absorbStatusResponse: %v", err)
 		}
 		settle(t, "the failed update", func() bool {
-			raw, counted := r.dev.br.subSendErrorCount.Load(r.sub.ID)
+			raw, counted := r.dev.br.reports.sendErrorCountMap().Load(r.sub.ID)
 			return counted && raw == 1
 		})
 		if _, err := r.dev.subs.Get(r.sub.ID); err != nil {

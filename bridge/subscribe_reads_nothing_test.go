@@ -370,7 +370,7 @@ func TestSubjectReadsNothingLeavesNoEntryForAClosedSubscription(t *testing.T) {
 		target := subTarget{subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: datatype.NodeID(readsNothingSubject), FabricFiltered: true}}
 		acl.close = func() { _ = m.Close(sub.ID) }
 		_ = b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub)
-		if _, ok := b.subAccess.Load(sub.ID); ok {
+		if _, ok := b.reports.accessMap().Load(sub.ID); ok {
 			t.Fatal("a closed subscription keeps its subject-access entry")
 		}
 	})

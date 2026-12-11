@@ -755,7 +755,7 @@ func TestCaptureSubTarget_StoresMetadata(t *testing.T) {
 	}
 	b.captureSubTarget(99, src, hdr, proto, false)
 
-	raw, ok := b.routing.subTargets.Load(uint32(99))
+	raw, ok := b.reports.targetMap().Load(uint32(99))
 	if !ok {
 		t.Fatal("subTarget for ID 99 not stored")
 	}
@@ -794,7 +794,7 @@ func TestCaptureSubTarget_SkipsZeroOrNil(t *testing.T) {
 	b.captureSubTarget(2, src, nil, proto, false) // nil hdr
 
 	count := 0
-	b.routing.subTargets.Range(func(_, _ any) bool { count++; return true })
+	b.reports.targetMap().Range(func(_, _ any) bool { count++; return true })
 	if count != 0 {
 		t.Errorf("unexpected entries in subTargets: %d", count)
 	}

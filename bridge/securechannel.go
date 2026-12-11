@@ -3170,7 +3170,7 @@ func (b *Bridge) resolveSessionPeerAddr(sessionID datatype.SessionID) net.Addr {
 		return addr
 	}
 	var addr net.Addr
-	b.routing.subTargets.Range(func(_, v any) bool {
+	b.reports.rangeTargets(func(_, v any) bool {
 		if t, ok := v.(subTarget); ok && t.sessionID == sessionID && !isNilRoute(t.src) {
 			addr = t.src
 			return false
