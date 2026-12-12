@@ -55,7 +55,7 @@ func TestOpenFromSigmaWithID_ClosesForeignSessionOccupyingTheID(t *testing.T) {
 
 	// A second, DIFFERENT peer grafts onto the same exchange and lands
 	// on the same pre-allocated id.
-	second, err := m.openFromSigma(stake.ID, nil, 2, 0xB0B, 0xB0B0B, 0x2222, nil, lifecycleKeys(0x50), false, false, nil)
+	second, err := m.openFromSigma(stake.ID, nil, 2, 0xB0B, 0xB0B0B, 0x2222, nil, lifecycleKeys(0x50), false, false, nil, nil)
 	if err != nil {
 		t.Fatalf("openFromSigma second peer: %v", err)
 	}

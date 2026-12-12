@@ -597,7 +597,7 @@ func (th *goTH) subscribeOne(n *client.Node, minFloor, maxCeiling time.Duration,
 	for _, p := range paths {
 		reports[p] = newGoReports()
 	}
-	sub, err = n.Subscribe(th.ctx, client.SubscribeRequest{SubscribeRequest: client.SubscribePaths{
+	sub, err = n.Subscribe(th.ctx, client.SubscribeRequest{
 		Attributes: paths, MinIntervalFloor: interaction.Interval(minFloor), MaxIntervalCeiling: interaction.Interval(maxCeiling),
 		Updated: func(r *client.Report) error {
 			for _, p := range paths {
@@ -607,7 +607,7 @@ func (th *goTH) subscribeOne(n *client.Node, minFloor, maxCeiling time.Duration,
 			}
 			return nil
 		},
-	}})
+	})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -826,7 +826,7 @@ func caseIDM64() goCertCase {
 	var n *client.Node
 	subscribe := func(th *goTH, minFloor, maxCeiling time.Duration) error {
 		primed := make(chan uint32, 1)
-		sub, err := n.Subscribe(th.ctx, client.SubscribeRequest{SubscribeRequest: client.SubscribePaths{
+		sub, err := n.Subscribe(th.ctx, client.SubscribeRequest{
 			Events: []im.ConcreteEventPath{startUpEvent}, MinIntervalFloor: interaction.Interval(minFloor), MaxIntervalCeiling: interaction.Interval(maxCeiling),
 			Updated: func(r *client.Report) error {
 				select {
@@ -835,7 +835,7 @@ func caseIDM64() goCertCase {
 				}
 				return nil
 			},
-		}})
+		})
 		if err != nil {
 			return err
 		}

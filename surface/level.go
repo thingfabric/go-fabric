@@ -315,33 +315,33 @@ func (p Policies) ServerInternal(ep Endpoint, decided []Element) []Decision {
 		out = append(out, Decision{Element: el, Policy: levelPolicyName, Verdict: Keep, Reason: reason})
 	}
 	for _, c := range ep.Clusters {
-		cid := datatype.ClusterID(c.ID)
-		add(cid, KindCluster, c.ID, schema.ClusterLevels(cid))
+		cid := c.ID
+		add(cid, KindCluster, uint32(cid), schema.ClusterLevels(cid))
 		for x := c.FeatureMap; x != 0; x &= x - 1 {
 			b := bits.TrailingZeros32(x)
 			add(cid, KindFeature, uint32(1)<<b, schema.ClusterFeatureLevels(cid, uint8(b))) //nolint:gosec // G115: a bit index below 32
 		}
 		for _, id := range sortedIDs(c.Attributes) {
-			add(cid, KindAttribute, id, schema.ClusterAttributeLevels(cid, datatype.AttributeID(id)))
+			add(cid, KindAttribute, uint32(id), schema.ClusterAttributeLevels(cid, id))
 		}
 		for _, id := range sortedIDs(append(slices.Clone(c.Accepted), c.Generated...)) {
 			var levels schema.LevelSet
 			if slices.Contains(c.Accepted, id) {
-				levels |= schema.ClusterRequestCommandLevels(cid, datatype.CommandID(id))
+				levels |= schema.ClusterRequestCommandLevels(cid, id)
 			}
 			if slices.Contains(c.Generated, id) {
-				levels |= schema.ClusterResponseCommandLevels(cid, datatype.CommandID(id))
+				levels |= schema.ClusterResponseCommandLevels(cid, id)
 			}
-			add(cid, KindCommand, id, levels)
+			add(cid, KindCommand, uint32(id), levels)
 		}
 		for _, id := range sortedIDs(c.Events) {
-			add(cid, KindEvent, id, schema.ClusterEventLevels(cid, datatype.EventID(id)))
+			add(cid, KindEvent, uint32(id), schema.ClusterEventLevels(cid, id))
 		}
 	}
 	return out
 }
 
-func sortedIDs(ids []uint32) []uint32 {
+func sortedIDs[T ~uint32](ids []T) []T {
 	out := slices.Clone(ids)
 	slices.Sort(out)
 	return slices.Compact(out)

@@ -111,7 +111,7 @@ func use(ctx context.Context, n *client.Node) error {
 	if _, err := n.Invoke(ctx, 1, onoffdef.ToggleRequest{}, client.InvokeOptions{}); err != nil {
 		return err
 	}
-	sub, err := n.Subscribe(ctx, client.SubscribeRequest{SubscribeRequest: client.SubscribePaths{
+	sub, err := n.Subscribe(ctx, client.SubscribeRequest{
 		Attributes:         []client.AttributePath{client.AttributeAt(1, onoffdef.ClusterID, onoffdef.AttrOnOff)},
 		MaxIntervalCeiling: client.Interval(time.Minute),
 		Updated: func(r *client.Report) error { // keep it short: it runs on the report's exchange
@@ -121,7 +121,7 @@ func use(ctx context.Context, n *client.Node) error {
 			}
 			return nil
 		},
-	}})
+	})
 	if err != nil {
 		return err
 	}

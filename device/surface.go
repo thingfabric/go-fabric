@@ -40,7 +40,7 @@ var _ surface.Reporter = (*Device)(nil)
 func (d *Device) Surface() surface.Report {
 	r := d.report.Clone()
 	if n, ok := d.EndpointNumber(); ok && len(r.Effective.Endpoints) == 1 {
-		r.Effective.Endpoints[0].Number = uint16(n)
+		r.Effective.Endpoints[0].Number = n
 	}
 	return r
 }
@@ -50,7 +50,7 @@ func (d *Device) Surface() surface.Report {
 // listing the device's own type.
 func (d *Device) effective() surface.Surface {
 	ep := endpoint.SurfaceEndpoint(endpoint.RenderSourceKey(d.opts.StableKey), d.servers)
-	ep.DeviceTypes = []surface.DeviceTypeRef{{ID: uint32(d.typ.ID), Revision: d.typ.Revision}}
+	ep.DeviceTypes = []surface.DeviceTypeRef{{ID: d.typ.ID, Revision: d.typ.Revision}}
 	return surface.Surface{Endpoints: []surface.Endpoint{ep}}
 }
 

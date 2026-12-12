@@ -35,7 +35,7 @@ func TestSubscriptionSnapshot(t *testing.T) {
 	p := site.CommissionedPair(fabrictest.PairOptions{})
 	ctx := parityCtx(t)
 	path := lifecycleAttr(0, bidef.ClusterID, bidef.AttrNodeLabel)
-	sub, err := fabrictest.Subscribe(ctx, p, client.SubscribePaths{Attributes: []im.ConcreteAttributePath{path}, MinIntervalFloor: new(time.Second), MaxIntervalCeiling: new(30 * time.Second)})
+	sub, err := fabrictest.Subscribe(ctx, p, client.SubscribeRequest{Attributes: []im.ConcreteAttributePath{path}, MinIntervalFloor: new(time.Second), MaxIntervalCeiling: new(30 * time.Second)})
 	if err != nil {
 		t.Fatal(err)
 	}

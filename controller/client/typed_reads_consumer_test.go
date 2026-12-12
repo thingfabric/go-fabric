@@ -84,7 +84,7 @@ func TestTypedReadsConsumer(t *testing.T) {
 	reports := 0
 	var sub *client.Subscription
 	err = site.Run(ctx, func(ctx context.Context) (err error) {
-		sub, err = cn.Subscribe(ctx, client.SubscribeRequest{SubscribeRequest: client.SubscribePaths{
+		sub, err = cn.Subscribe(ctx, client.SubscribeRequest{
 			Attributes: []client.AttributePath{
 				client.ClusterAt(lightEP, onoffdef.ClusterID),
 				client.ClusterAt(lightEP, levelcontroldef.ClusterID),
@@ -95,7 +95,7 @@ func TestTypedReadsConsumer(t *testing.T) {
 				mu.Unlock()
 				return nil
 			},
-		}})
+		})
 		return err
 	})
 	if err != nil {

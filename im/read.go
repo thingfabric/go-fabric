@@ -585,8 +585,10 @@ func (rep AttributeReport) failure() AttributeReport {
 // §8.4.3.2). PASE sessions bypass the check — commissioning reads must
 // succeed before the fabric's ACL entry exists, and keep succeeding after
 // AddNOC adopted the session onto the new fabric (matter.js
-// packages/protocol/src/interaction/FabricAccessControl.ts:189-191 keys the
-// implicit Administer grant on the auth mode, not on the fabric), so the
+// packages/protocol/src/interaction/FabricAccessControl.ts:190 at db91886c
+// keys the implicit Administer grant on the auth mode, not on the fabric —
+// `isCommissioning`, its second term, is set only in the PASE branch of
+// #getIsdFromMessage, :320-323, so the auth mode is the whole condition), so the
 // bypass is keyed on the subject's auth mode alone ([datatype.AuthModePASE]):
 // a request without a fabric that is not PASE, and the zero subject, are
 // refused (checkSubjectACL). Mirrors matter.js
@@ -822,8 +824,10 @@ func NewEventReports(ctx context.Context, auth EventReadAuthorizer, log *EventLo
 // [HandleReadRequest]. A PASE subject is the commissioning channel, before
 // AddNOC (Fabric 0) and after it adopted the session onto the new fabric —
 // the implicit Administer grant is keyed on that auth mode
-// (matter.js packages/protocol/src/interaction/FabricAccessControl.ts:189-191),
-// never on the fabric: a zero Fabric without PASE is no grant and is refused,
+// (matter.js packages/protocol/src/interaction/FabricAccessControl.ts:190 at
+// db91886c, `authMode === Pase && isCommissioning`; isCommissioning is set
+// only in the PASE branch of #getIsdFromMessage, :320-323, so the auth mode
+// is the whole condition), never on the fabric: a zero Fabric without PASE is no grant and is refused,
 // as is the zero subject (checkSubjectACL). A nil Checker denies every event
 // to a subject that is not PASE (review II, R2-P6-sec-0560, owner decision
 // 136). PASE
@@ -864,9 +868,11 @@ func (a EventReadAuthorizer) Allows(ctx context.Context, endpoint datatype.Endpo
 // allowsAt is Allows at privilege.
 func (a EventReadAuthorizer) allowsAt(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, privilege datatype.Privilege) bool {
 	// PASE is the only implicit grant: matter.js
-	// packages/protocol/src/interaction/FabricAccessControl.ts:189-191
-	// keys it on `authMode === Pase && isCommissioning`, never on a
-	// missing fabric (review 2026-11 W2-sec-03).
+	// packages/protocol/src/interaction/FabricAccessControl.ts:190 at
+	// db91886c keys it on `authMode === Pase && isCommissioning`, never on
+	// a missing fabric (review 2026-11 W2-sec-03); isCommissioning is set
+	// only in the PASE branch of #getIsdFromMessage, :320-323, so the auth
+	// mode is the whole condition.
 	if a.Subject.IsPASE() {
 		return true
 	}
@@ -1079,7 +1085,21 @@ func DedupAttributePaths(paths []ConcreteAttributePath) []ConcreteAttributePath 
 // any other check, as
 // matter.js's #addConcrete does (EventReadResponse.ts:159-162 at
 // db91886c); [EventPathsForNode] keeps its events out of the report.
+//
+// The last pass is the event's own read privilege, the one
+// [AuthorizeEventReports] holds each of its records to ([eventScope]),
+// never the cluster's lowest ([EventReadAuthorizer.Allows]): matter.js
+// takes the event's own limits (EventReadResponse.ts:168-187 at db91886c)
+// and authorizes the concrete path at them (:220-225), so the status and
+// the records cannot disagree.
 func deniedEventPathStatuses(ctx context.Context, auth EventReadAuthorizer, paths []ConcreteEventPath) []EventReport {
+	return deniedEventPathStatusesIn(ctx, auth, paths, eventScope)
+}
+
+// deniedEventPathStatusesIn is [deniedEventPathStatuses] with the event
+// scope a parameter, so a test can state a cluster whose events differ in
+// read privilege — the model has none (schema.ClusterEventScope).
+func deniedEventPathStatusesIn(ctx context.Context, auth EventReadAuthorizer, paths []ConcreteEventPath, scope func(datatype.ClusterID, datatype.EventID) schema.EventScope) []EventReport {
 	localNodeID := auth.Subject.LocalNodeID
 	var out []EventReport
 	for _, p := range paths {
@@ -1094,7 +1114,7 @@ func deniedEventPathStatuses(ctx context.Context, auth EventReadAuthorizer, path
 			status = contract.StatusUnsupportedAccess
 		case auth.Paths != nil && !auth.Paths.EventPathStatus(p).IsSuccess():
 			status = auth.Paths.EventPathStatus(p)
-		case !auth.Allows(ctx, p.Endpoint, p.Cluster):
+		case !auth.allowsAt(ctx, p.Endpoint, p.Cluster, scope(p.Cluster, p.Event).ReadPrivilege):
 			status = contract.StatusUnsupportedAccess
 		}
 		if !status.IsSuccess() {

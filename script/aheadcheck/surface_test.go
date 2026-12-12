@@ -29,7 +29,6 @@ import (
 	tbrmdef "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/cluster/thermo"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/node"
@@ -215,7 +214,7 @@ func measureTimeSynchronization(t *testing.T, row string, with bool) surface.Clu
 	}
 	t.Cleanup(func() { _ = n.Stop(context.Background()) })
 	for _, c := range n.Surface().Effective.Root.Clusters {
-		if datatype.ClusterID(c.ID) == tsdef.ClusterID {
+		if c.ID == tsdef.ClusterID {
 			return c
 		}
 	}
@@ -272,20 +271,24 @@ func differingLists(a, b surface.Cluster) []string {
 	if a.FeatureMap != b.FeatureMap {
 		out = append(out, "FeatureMap")
 	}
-	for _, l := range []struct {
-		name string
-		x, y []uint32
-	}{
-		{"AttributeList", a.Attributes, b.Attributes},
-		{"AcceptedCommandList", a.Accepted, b.Accepted},
-		{"GeneratedCommandList", a.Generated, b.Generated},
-		{"EventList", a.Events, b.Events},
-	} {
-		if !reflect.DeepEqual(slices.Sorted(slices.Values(l.x)), slices.Sorted(slices.Values(l.y))) {
-			out = append(out, l.name)
-		}
+	if !sameIDs(a.Attributes, b.Attributes) {
+		out = append(out, "AttributeList")
+	}
+	if !sameIDs(a.Accepted, b.Accepted) {
+		out = append(out, "AcceptedCommandList")
+	}
+	if !sameIDs(a.Generated, b.Generated) {
+		out = append(out, "GeneratedCommandList")
+	}
+	if !sameIDs(a.Events, b.Events) {
+		out = append(out, "EventList")
 	}
 	return out
+}
+
+// sameIDs reports whether x and y hold the same ids, in any order.
+func sameIDs[T ~uint32](x, y []T) bool {
+	return reflect.DeepEqual(slices.Sorted(slices.Values(x)), slices.Sorted(slices.Values(y)))
 }
 
 // TestSurfaceColumnMeasured measures every declared row: it is
@@ -358,7 +361,7 @@ func measureGeneralCommissioning(t *testing.T, row string, with bool) surface.Cl
 	}
 	t.Cleanup(func() { _ = n.Stop(context.Background()) })
 	for _, c := range n.Surface().Effective.Root.Clusters {
-		if datatype.ClusterID(c.ID) == gencommdef.ClusterID {
+		if c.ID == gencommdef.ClusterID {
 			return c
 		}
 	}

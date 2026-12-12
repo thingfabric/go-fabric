@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -33,10 +34,10 @@ func TestLevelRemovesAnOptionalFeature(t *testing.T) {
 		t.Fatal(err)
 	}
 	ra, rb := a.Surface(), b.Surface()
-	if fm := wireCluster(t, ra, uint32(thermostatdef.ClusterID)).FeatureMap; fm&tevt == 0 {
+	if fm := wireCluster(t, ra, thermostatdef.ClusterID).FeatureMap; fm&tevt == 0 {
 		t.Fatalf("pin FeatureMap 0x%X lacks TEVT", fm)
 	}
-	cb := wireCluster(t, rb, uint32(thermostatdef.ClusterID))
+	cb := wireCluster(t, rb, thermostatdef.ClusterID)
 	if cb.FeatureMap&tevt != 0 || len(cb.Events) != 0 {
 		t.Fatalf("1.5.1 FeatureMap 0x%X, events %v", cb.FeatureMap, cb.Events)
 	}
@@ -60,7 +61,7 @@ func TestLevelRemovesAnOptionalFeature(t *testing.T) {
 }
 
 // wireCluster is the device's effective cluster id.
-func wireCluster(t *testing.T, r surface.Report, id uint32) surface.Cluster {
+func wireCluster(t *testing.T, r surface.Report, id datatype.ClusterID) surface.Cluster {
 	t.Helper()
 	for _, c := range r.Effective.Endpoints[0].Clusters {
 		if c.ID == id {

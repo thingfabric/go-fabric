@@ -126,11 +126,11 @@ type Node struct {
 	warnedFull      bool // warned reached maxUnknownWarned, and that was logged
 	// requestObserver is a test seam: it sees each subscription request the
 	// node hands to the interaction.
-	requestObserver func(SubscribePaths)
+	requestObserver func(SubscribeRequest)
 	// subscribeInterceptor is a test seam: it runs each subscription
 	// request in place of the interaction's Subscribe, which subscribe
 	// performs (matter.js ClientSubscribeTest's interceptSubscribe).
-	subscribeInterceptor func(r SubscribePaths, subscribe func() (*Subscription, error)) (*Subscription, error)
+	subscribeInterceptor func(r SubscribeRequest, subscribe func() (*Subscription, error)) (*Subscription, error)
 	// icd is the ICD client a [Registry] gives its nodes, nil otherwise;
 	// storedICD its stored registration until the registry built it.
 	icd       *ICDClient

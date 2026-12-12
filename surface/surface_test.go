@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -16,7 +17,7 @@ func sample() surface.Surface {
 	return surface.Surface{
 		Root: surface.Endpoint{
 			DeviceTypes: []surface.DeviceTypeRef{{ID: 0x0016, Revision: 3}},
-			Clusters:    []surface.Cluster{{ID: 0x001D, Revision: 3, Attributes: []uint32{0, 1, 0xFFFD}}},
+			Clusters:    []surface.Cluster{{ID: 0x001D, Revision: 3, Attributes: []datatype.AttributeID{0, 1, 0xFFFD}}},
 		},
 		Endpoints: []surface.Endpoint{
 			{
@@ -24,7 +25,7 @@ func sample() surface.Surface {
 				DeviceTypes: []surface.DeviceTypeRef{{ID: 0x0100, Revision: 3}},
 				Clusters: []surface.Cluster{{
 					ID: 0x0006, Revision: 6, FeatureMap: 0x1,
-					Attributes: []uint32{0, 0x4000, 0xFFFD}, Accepted: []uint32{0, 1, 2}, Events: []uint32{},
+					Attributes: []datatype.AttributeID{0, 0x4000, 0xFFFD}, Accepted: []datatype.CommandID{0, 1, 2}, Events: []datatype.EventID{},
 				}},
 			},
 			{Key: "aggregator", DeviceTypes: []surface.DeviceTypeRef{{ID: 0x000E, Revision: 2}}},
@@ -38,7 +39,7 @@ func TestDigestIgnoresNumbersAndOrder(t *testing.T) {
 	b.Endpoints[0].Number = 3
 	b.Root.Number = 0
 	b.Endpoints[0], b.Endpoints[1] = b.Endpoints[1], b.Endpoints[0]
-	b.Endpoints[1].Clusters[0].Accepted = []uint32{2, 0, 1}
+	b.Endpoints[1].Clusters[0].Accepted = []datatype.CommandID{2, 0, 1}
 	if a.Digest() != b.Digest() {
 		t.Fatal("the digest depends on endpoint numbers or list order")
 	}
@@ -116,10 +117,10 @@ func TestDiff(t *testing.T) {
 	light := &b.Endpoints[0].Clusters[0]
 	light.Revision = 7
 	light.FeatureMap = 0x2
-	light.Attributes = []uint32{0, 0xFFFD, 0x4001}
-	light.Accepted = []uint32{0, 1}
-	light.Generated = []uint32{5}
-	light.Events = []uint32{1}
+	light.Attributes = []datatype.AttributeID{0, 0xFFFD, 0x4001}
+	light.Accepted = []datatype.CommandID{0, 1}
+	light.Generated = []datatype.CommandID{5}
+	light.Events = []datatype.EventID{1}
 	b.Endpoints[0].DeviceTypes[0].Revision = 4
 	b.Endpoints[0].Clusters = append(b.Endpoints[0].Clusters, surface.Cluster{ID: 0x0008, Revision: 5})
 	b.Endpoints = append(b.Endpoints[:1], surface.Endpoint{Key: "plug", DeviceTypes: []surface.DeviceTypeRef{{ID: 0x010A, Revision: 4}}})

@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -216,7 +217,7 @@ func TestServerInternal(t *testing.T) {
 	t.Parallel()
 	ep := surface.Endpoint{Key: "t", Clusters: []surface.Cluster{{
 		ID: 0x0201, FeatureMap: 0x1 | 0x8 | 0x200,
-		Attributes: []uint32{0x0000, 0x0053, 0xFFFD}, Accepted: []uint32{0x00, 0x07}, Generated: []uint32{0x07}, Events: []uint32{0x00},
+		Attributes: []datatype.AttributeID{0x0000, 0x0053, 0xFFFD}, Accepted: []datatype.CommandID{0x00, 0x07}, Generated: []datatype.CommandID{0x07}, Events: []datatype.EventID{0x00},
 	}}}
 	decided := []surface.Element{{Endpoint: "t", Cluster: 0x0201, Kind: surface.KindFeature, ID: 0x200}}
 	if got := (surface.Policies{}).ServerInternal(ep, decided); got != nil {
@@ -286,7 +287,7 @@ func TestServerInternalKeysACommandByDirection(t *testing.T) {
 	if got := schema.ClusterResponseCommandLevels(thermostat, cmd2); got != set("1.6.0", "1.6.1") {
 		t.Errorf("response 2's levels = %v", got.Levels())
 	}
-	generates := surface.Endpoint{Key: "t", Clusters: []surface.Cluster{{ID: thermostat, Generated: []uint32{cmd2}}}}
+	generates := surface.Endpoint{Key: "t", Clusters: []surface.Cluster{{ID: thermostat, Generated: []datatype.CommandID{cmd2}}}}
 	got := (surface.Policies{Level: "1.4"}).ServerInternal(generates, nil)
 	var cmds []surface.Decision
 	for _, d := range got {
@@ -297,7 +298,7 @@ func TestServerInternalKeysACommandByDirection(t *testing.T) {
 	if len(cmds) != 1 || cmds[0].ID != cmd2 || cmds[0].Levels != set("1.6.0", "1.6.1") {
 		t.Errorf("generated 2 at 1.4: command decisions %+v, want one for 2 with the response's levels", cmds)
 	}
-	accepts := surface.Endpoint{Key: "t", Clusters: []surface.Cluster{{ID: thermostat, Accepted: []uint32{cmd2}}}}
+	accepts := surface.Endpoint{Key: "t", Clusters: []surface.Cluster{{ID: thermostat, Accepted: []datatype.CommandID{cmd2}}}}
 	for _, d := range (surface.Policies{Level: "1.4"}).ServerInternal(accepts, nil) {
 		if d.Kind == surface.KindCommand {
 			t.Errorf("accepted 2 at 1.4 (a request there): decision %+v", d)

@@ -698,10 +698,7 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 	})
 
 	basicInformationRequest := func() client.SubscribeRequest {
-		return client.SubscribeRequest{
-			SubscribeRequest:     client.SubscribePaths{Attributes: []client.AttributePath{clusterPath(0, basicinfo.ClusterID)}, Sustain: true},
-			IncludeKnownVersions: true,
-		}
+		return client.SubscribeRequest{Attributes: []client.AttributePath{clusterPath(0, basicinfo.ClusterID)}, Sustain: true, IncludeKnownVersions: true}
 	}
 	basicInformationFilters := func(n *client.Node) []im.DataVersionFilter {
 		return client.KnownVersions(n, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{clusterPath(0, basicinfo.ClusterID)}})
@@ -787,7 +784,7 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 		req := interaction.SubscribeRequest{Attributes: []im.ConcreteAttributePath{{}}, Updated: updated}
 		var err error
 		cp.run(t, func(ctx context.Context) error {
-			_, err = cp.node.Subscribe(ctx, client.SubscribeRequest{SubscribeRequest: req})
+			_, err = cp.node.Subscribe(ctx, req)
 			return nil
 		})
 		if !errors.Is(err, errSubscribeRefused) {

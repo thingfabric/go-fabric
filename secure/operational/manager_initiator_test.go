@@ -36,7 +36,7 @@ func TestOpenFromSigmaAsInitiator_TalksToResponderSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	initEntry, err := device.OpenFromSigmaAsInitiator(initStake, 1, deviceNode, datatype.NodeID(controllerNode), respStake.ID, nil, keys, nil)
+	initEntry, err := device.OpenFromSigmaAsInitiator(initStake, 1, deviceNode, datatype.NodeID(controllerNode), respStake.ID, nil, keys, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -89,3 +89,36 @@ func TestSessionParametersParityMatterJS(t *testing.T) {
 		}
 	}
 }
+
+// TestSessionIntervalZeroIsUnstatedDivergence is a named divergence
+// (notes/parity/by_design.md BD-Matter-SessionIntervalZeroIsUnstated):
+// matter.js takes an idle interval, active interval or active threshold a
+// peer sends as 0 (SessionParameters.ts:107-110 at db91886c); here a sent
+// 0 decodes to the zero value, the same Parameters as a structure that
+// leaves the field out, so a reader falls back to the spec default.
+func TestSessionIntervalZeroIsUnstatedDivergence(t *testing.T) {
+	t.Parallel()
+	decode := func(b []byte) sessionparams.Parameters {
+		t.Helper()
+		dec := tlv.NewDecoder(b)
+		if _, err := dec.Next(); err != nil {
+			t.Fatal(err)
+		}
+		p, err := sessionparams.DecodeFields(dec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	zeros := decode([]byte{
+		0x15,                               // anonymous structure
+		0x26, 0x01, 0x00, 0x00, 0x00, 0x00, // [1] idle interval 0
+		0x26, 0x02, 0x00, 0x00, 0x00, 0x00, // [2] active interval 0
+		0x25, 0x03, 0x00, 0x00, // [3] active threshold 0
+		0x18,
+	})
+	absent := decode([]byte{0x15, 0x18})
+	if zeros != absent || !zeros.IsEmpty() {
+		t.Fatalf("sent zeros decode to %+v, want the structure without the fields (%+v)", zeros, absent)
+	}
+}

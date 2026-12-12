@@ -768,8 +768,10 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 	// what the ACL grants, and nothing is granted without an ACL source:
 	// fabric 0 without PASE is no grant either, the implicit Administer is
 	// keyed on the auth mode alone (matter.js
-	// packages/protocol/src/interaction/FabricAccessControl.ts:189-191 at
-	// db91886c, `authMode === Pase && isCommissioning`).
+	// packages/protocol/src/interaction/FabricAccessControl.ts:190 at
+	// db91886c, `authMode === Pase && isCommissioning`; isCommissioning is
+	// set only in the PASE branch of #getIsdFromMessage, :320-323, so the
+	// auth mode is the whole condition).
 	ctx = WithAuthority(ctx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege datatype.Privilege) contract.Status {
 		if g.pase {
 			return contract.StatusSuccess
@@ -954,8 +956,11 @@ func (g *invokeGate) concrete(at ConcreteCommandPath) contract.Status {
 	// the fabric's ACL entry exists (fabricIndex==0) and continue
 	// over the same PASE channel after AddNOC adopted it onto the
 	// new fabric ([datatype.AuthModePASE]) — matter.js
-	// packages/protocol/src/interaction/FabricAccessControl.ts:189-191
-	// keys the implicit Administer grant on the auth mode. The
+	// packages/protocol/src/interaction/FabricAccessControl.ts:190 at
+	// db91886c keys the implicit Administer grant on the auth mode
+	// (`authMode === Pase && isCommissioning`; isCommissioning is set
+	// only in the PASE branch of #getIsdFromMessage, :320-323, so the
+	// auth mode is the whole condition). The
 	// required privilege is per-command (RemoveFabric,
 	// OpenCommissioningWindow, … → Administer) rather than a flat
 	// Operate, so an Operate-only subject cannot invoke an

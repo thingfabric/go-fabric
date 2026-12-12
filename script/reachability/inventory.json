@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11568,
+  "entry_points": 11571,
   "initializers": 399,
   "entry_packages": [
     ".",
@@ -321,9 +321,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28348,
-    "reachable": 21871,
-    "whitelisted": 6458,
+    "total_exported": 28362,
+    "reachable": 21882,
+    "whitelisted": 6461,
     "unreachable": 19
   },
   "by_package": [
@@ -21239,13 +21239,6 @@
     },
     {
       "package": "cluster/switch",
-      "identifier": "TestStorePathsKeepThePressLogic",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/switch/store_paths_test.go",
-      "line": 21
-    },
-    {
-      "package": "cluster/switch",
       "identifier": "TestSwitchOrigins",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/origin_test.go",
@@ -21256,70 +21249,70 @@
       "identifier": "TestSwitchServerCustomValidators",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/switch_parity_matterjs_test.go",
-      "line": 402
+      "line": 408
     },
     {
       "package": "cluster/switch",
       "identifier": "TestSwitchServerDebounce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/switch_parity_matterjs_test.go",
-      "line": 428
+      "line": 434
     },
     {
       "package": "cluster/switch",
       "identifier": "TestSwitchServerLS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/switch_parity_matterjs_test.go",
-      "line": 681
+      "line": 687
     },
     {
       "package": "cluster/switch",
       "identifier": "TestSwitchServerMSASMSLMSM",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/switch_parity_matterjs_test.go",
-      "line": 1304
+      "line": 1310
     },
     {
       "package": "cluster/switch",
       "identifier": "TestSwitchServerMSMSRMSL",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/switch_parity_matterjs_test.go",
-      "line": 721
+      "line": 727
     },
     {
       "package": "cluster/switch",
       "identifier": "TestSwitchServerMSMSRMSLMSM",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/switch_parity_matterjs_test.go",
-      "line": 897
+      "line": 903
     },
     {
       "package": "cluster/switch",
       "identifier": "TestSwitchServerMSMSRNotMSL",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/switch_parity_matterjs_test.go",
-      "line": 814
+      "line": 820
     },
     {
       "package": "cluster/switch",
       "identifier": "TestSwitchServerMSMSRNotMSLMSM",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/switch_parity_matterjs_test.go",
-      "line": 1644
+      "line": 1650
     },
     {
       "package": "cluster/switch",
       "identifier": "TestSwitchServerMSNotMSRNotMSL",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/switch_parity_matterjs_test.go",
-      "line": 869
+      "line": 875
     },
     {
       "package": "cluster/switch",
       "identifier": "TestSwitchServerResetState",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/switch_parity_matterjs_test.go",
-      "line": 1698
+      "line": 1704
     },
     {
       "package": "cluster/switch",
@@ -23874,7 +23867,7 @@
       "identifier": "AttributeData",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 73
+      "line": 72
     },
     {
       "package": "controller/client",
@@ -23888,7 +23881,7 @@
       "identifier": "AttributeStatus",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 75
+      "line": 74
     },
     {
       "package": "controller/client",
@@ -23909,7 +23902,7 @@
       "identifier": "CommandRequest",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 99
+      "line": 98
     },
     {
       "package": "controller/client",
@@ -23965,14 +23958,14 @@
       "identifier": "Device",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 118
+      "line": 117
     },
     {
       "package": "controller/client",
       "identifier": "DeviceTypeViolation",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 128
+      "line": 127
     },
     {
       "package": "controller/client",
@@ -23993,7 +23986,7 @@
       "identifier": "EventData",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 79
+      "line": 78
     },
     {
       "package": "controller/client",
@@ -24014,7 +24007,7 @@
       "identifier": "EventStatus",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 81
+      "line": 80
     },
     {
       "package": "controller/client",
@@ -24077,7 +24070,7 @@
       "identifier": "InvokeOptions",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 103
+      "line": 102
     },
     {
       "package": "controller/client",
@@ -24147,7 +24140,7 @@
       "identifier": "PeerAddress",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 115
+      "line": 114
     },
     {
       "package": "controller/client",
@@ -24182,7 +24175,7 @@
       "identifier": "Report",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 68
+      "line": 67
     },
     {
       "package": "controller/client",
@@ -24196,7 +24189,7 @@
       "identifier": "Result",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 107
+      "line": 106
     },
     {
       "package": "controller/client",
@@ -24217,7 +24210,7 @@
       "identifier": "SessionParameters",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 126
+      "line": 125
     },
     {
       "package": "controller/client",
@@ -24273,7 +24266,7 @@
       "identifier": "StatusError",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 111
+      "line": 110
     },
     {
       "package": "controller/client",
@@ -24284,24 +24277,24 @@
     },
     {
       "package": "controller/client",
-      "identifier": "SubscribePaths",
+      "identifier": "SubscribeRequest",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 59
+      "line": 58
     },
     {
       "package": "controller/client",
       "identifier": "Subscription",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 63
+      "line": 62
     },
     {
       "package": "controller/client",
       "identifier": "SupportedTransports",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 121
+      "line": 120
     },
     {
       "package": "controller/client",
@@ -25204,7 +25197,7 @@
       "identifier": "Timing",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 124
+      "line": 123
     },
     {
       "package": "controller/client",
@@ -25232,28 +25225,28 @@
       "identifier": "WriteOptions",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 91
+      "line": 90
     },
     {
       "package": "controller/client",
       "identifier": "WriteRequest",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 87
+      "line": 86
     },
     {
       "package": "controller/client",
       "identifier": "WriteStatus",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 93
+      "line": 92
     },
     {
       "package": "controller/client",
       "identifier": "WriteStatuses",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 96
+      "line": 95
     },
     {
       "package": "controller/client/sqlstore",
@@ -28322,6 +28315,13 @@
       "line": 21
     },
     {
+      "package": "datatype",
+      "identifier": "TestPrivilegeIsRequirement",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "datatype/access_test.go",
+      "line": 113
+    },
+    {
       "package": "dcl",
       "identifier": "TestClientFailures",
       "reason": "auto-whitelist:pattern=test-file",
@@ -29250,21 +29250,21 @@
       "identifier": "TestLevelRemovesAnOptionalFeature",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/surface_level_test.go",
-      "line": 22
+      "line": 23
     },
     {
       "package": "device",
       "identifier": "TestLevelServerInternal",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/surface_level_test.go",
-      "line": 97
+      "line": 98
     },
     {
       "package": "device",
       "identifier": "TestLevelWithholdsAnUnknownType",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/surface_level_test.go",
-      "line": 77
+      "line": 78
     },
     {
       "package": "device",
@@ -30007,6 +30007,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/bridged_info_check_test.go",
       "line": 26
+    },
+    {
+      "package": "endpoint",
+      "identifier": "TestAssemblyRefusesNonRequirementPrivilege",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "endpoint/privilege_check_test.go",
+      "line": 52
     },
     {
       "package": "endpoint",
@@ -32148,14 +32155,14 @@
       "identifier": "TestDumpSurface",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/surface_test.go",
-      "line": 26
+      "line": 25
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestDumpSurfaceWithThermostatSchedules",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/surface_test.go",
-      "line": 108
+      "line": 107
     },
     {
       "package": "examples/reference-bridge",
@@ -32232,7 +32239,7 @@
       "identifier": "TestFormatSurface",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/surface_test.go",
-      "line": 148
+      "line": 147
     },
     {
       "package": "examples/reference-bridge",
@@ -32673,7 +32680,7 @@
       "identifier": "TestSurfacePolicies",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/surface_test.go",
-      "line": 124
+      "line": 123
     },
     {
       "package": "examples/reference-bridge",
@@ -34157,14 +34164,21 @@
       "identifier": "TestDeniedEventPathStatusesExistence",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/invoke_dispatch_endpoints_test.go",
-      "line": 126
+      "line": 127
+    },
+    {
+      "package": "im",
+      "identifier": "TestDeniedEventPathStatusesUseTheEventPrivilege",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "im/invoke_dispatch_endpoints_test.go",
+      "line": 160
     },
     {
       "package": "im",
       "identifier": "TestDispatchEndpoints",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/invoke_dispatch_endpoints_test.go",
-      "line": 93
+      "line": 94
     },
     {
       "package": "im",
@@ -40569,14 +40583,14 @@
       "identifier": "TestEntryAttestationChallengeIsACopy",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/operational/peer_transports_test.go",
-      "line": 98
+      "line": 100
     },
     {
       "package": "secure/operational",
       "identifier": "TestEntryKeepsPeerTransportParameters",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/operational/peer_transports_test.go",
-      "line": 16
+      "line": 18
     },
     {
       "package": "secure/operational",
@@ -40591,6 +40605,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/operational/fabric_session_parity_matterjs_test.go",
       "line": 18
+    },
+    {
+      "package": "secure/operational",
+      "identifier": "TestInitiatorFallsBackToKnownParameters",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "secure/operational/peer_transports_test.go",
+      "line": 131
     },
     {
       "package": "secure/operational",
@@ -40667,7 +40688,7 @@
       "identifier": "TestOpenPathsRecordThePeerParameters",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/operational/peer_transports_test.go",
-      "line": 33
+      "line": 35
     },
     {
       "package": "secure/operational",

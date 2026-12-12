@@ -54,6 +54,16 @@ type SubscribeRequest struct {
 	EventFilters       []im.EventMinimumNumber
 	DataVersionFilters []im.DataVersionFilter
 	NoFabricFilter     bool
+	// IncludeKnownVersions skips the version filters of the data the
+	// client knows — in the first request and, for a sustained
+	// subscription, in every later one it sends — so the peer sends every
+	// value. Only a subscription through a node honours it — matter.js
+	// ClientNodeInteraction's includeKnownVersions
+	// (packages/node/src/node/client/ClientNodeInteraction.ts:111-124 at
+	// db91886c, :123-124), here controller/client's Node.Subscribe;
+	// [Interaction.Subscribe] keeps no versions and sends
+	// DataVersionFilters as given, as for a read ([ReadRequest]).
+	IncludeKnownVersions bool
 	// ClientRequest names the subscribe exchange's network profile and
 	// margin; a sustained subscription's attempts take it, the priority
 	// network aside (SustainedSubscription.ts:139-149).

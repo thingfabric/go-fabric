@@ -402,7 +402,7 @@ func TestSurfaceBridgedConfigurationVersionAtAnOlderLevel(t *testing.T) {
 		served := false
 		for _, ep := range rep.Effective.Endpoints {
 			for _, c := range ep.Clusters {
-				if ep.Key == "light" && datatype.ClusterID(c.ID) == bdbi && slices.Contains(c.Attributes, configurationVersion) {
+				if ep.Key == "light" && c.ID == bdbi && slices.Contains(c.Attributes, datatype.AttributeID(configurationVersion)) {
 					served = true
 				}
 			}

@@ -28,7 +28,7 @@ func TestSubscriptionsActiveGauge(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	for want := int64(1); want <= 2; want++ {
-		var req client.SubscribePaths
+		var req client.SubscribeRequest
 		req.Attributes = []client.AttributePath{client.AttributeAt(0, basicinfo.ClusterID, basicinfo.AttrNodeLabel)}
 		req.MaxIntervalCeiling = client.Interval(time.Minute)
 		if _, err := fabrictest.Subscribe(ctx, pair, req); err != nil {

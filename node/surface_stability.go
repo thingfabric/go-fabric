@@ -81,7 +81,7 @@ func assembledSurface(topo *endpoint.Topology) []assembledEndpoint {
 		}
 		key, storeKey := surfaceKeys(ep)
 		s := endpoint.SurfaceEndpoint(key, endpoint.ClusterServers(ep))
-		s.Number = uint16(ep.ID)
+		s.Number = ep.ID
 		out = append(out, assembledEndpoint{ep: ep, key: key, storeKey: storeKey, surface: s})
 	}
 	return out

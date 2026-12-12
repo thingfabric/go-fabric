@@ -820,7 +820,13 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 			return nil, fmt.Errorf("allocate CASE session id: %w", err)
 		}
 		sessionID := stake.ID
-		var resumption *sigma.ResumptionRecord
+		var (
+			resumption *sigma.ResumptionRecord
+			// recordParams is what the record knew of the peer's
+			// parameters: the new session's fallback for a field the peer's
+			// Sigma2Resume leaves out.
+			recordParams *sessionparams.Parameters
+		)
 		rec, rerr := st.GetResumptionByPeer(ctx, fabricIndex, peerNodeID)
 		if rerr != nil && !errors.Is(rerr, store.ErrResumptionNotFound) {
 			// A store that could not answer: logged, then a full CASE
@@ -835,6 +841,7 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 				PeerNodeID:   peerNodeID,
 				PeerCATs:     rec.CASEAuthTags,
 			}
+			recordParams = &rec.SessionParameters
 		}
 		initiator, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
 			Identity:      fabric.identity,
@@ -858,8 +865,14 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 					// allocation at a full table took over installs nothing
 					// (operational.ErrStakeLost, N3-findev-1).
 					// The responder's SessionParameters, when sent, are
-					// recorded on the entry before it enters the table.
-					return sessions.OpenFromSigmaAsInitiator(stake, fabricIndex, localNodeID, res.PeerNodeID, res.PeerSessionID, res.PeerCATs, res.Keys, res.PeerSessionParams)
+					// recorded on the entry before it enters the table; on a
+					// resumption the record's parameters fill what the
+					// Sigma2Resume leaves out (operational.Manager.OpenFromSigmaAsInitiator).
+					var known *sessionparams.Parameters
+					if res.Resumed {
+						known = recordParams
+					}
+					return sessions.OpenFromSigmaAsInitiator(stake, fabricIndex, localNodeID, res.PeerNodeID, res.PeerSessionID, res.PeerCATs, res.Keys, res.PeerSessionParams, known)
 				})
 				if err != nil {
 					return err

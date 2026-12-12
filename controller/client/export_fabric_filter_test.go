@@ -61,7 +61,7 @@ func InvalidateVersion(n *Node, ep datatype.EndpointNumber, cluster datatype.Clu
 // InterceptSubscribe runs each subscription request of the node through f
 // in place of the interaction's Subscribe, which subscribe performs —
 // ClientSubscribeTest's interceptSubscribe; nil ends it.
-func InterceptSubscribe(n *Node, f func(r SubscribePaths, subscribe func() (*Subscription, error)) (*Subscription, error)) {
+func InterceptSubscribe(n *Node, f func(r SubscribeRequest, subscribe func() (*Subscription, error)) (*Subscription, error)) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.subscribeInterceptor = f

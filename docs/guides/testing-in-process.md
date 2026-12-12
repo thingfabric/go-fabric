@@ -99,7 +99,7 @@ subscribed.
 | `Events` | event paths | the events in report order |
 | `Write`, `WriteTimed` | one attribute; timed sends a TimedRequest first | nil |
 | `Invoke`, `InvokeTimed`, `InvokeUntimed` | one command; `InvokeUntimed` sends a timed-required command untimed | the `Result` |
-| `Subscribe` | a `client.SubscribePaths` | the `Subscription`, once the device answered |
+| `Subscribe` | a `client.SubscribeRequest` | the `Subscription`, once the device answered |
 | `Send` | one IM message as it stands (opcode, TLV payload) — a request the controller refuses to formulate | nothing; for a request the device answers with nothing |
 
 Three helpers shape the pair the requests go over. `Pair.Grant(ctx,
@@ -116,7 +116,7 @@ a basic commissioning window with the device's own passcode, so a second
 controller commissions it onto another fabric.
 
 The helpers' types are the controller role's own, in `controller/client`
-(`client.AttributePath`, `ReadRequest`, `SubscribePaths`, `Report`,
+(`client.AttributePath`, `ReadRequest`, `SubscribeRequest`, `Report`,
 `Result`, `StatusError`, …) — `fabrictest` keeps no aliases of them since
 wave v0.36.0 — so a test names no package below the facade;
 paths are built with `client.AttributeAt` and `client.ClusterAt`, a

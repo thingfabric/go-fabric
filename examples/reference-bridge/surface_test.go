@@ -14,7 +14,6 @@ import (
 	"testing"
 
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -75,7 +74,7 @@ func thermostatFeatureMap(t *testing.T, rep surface.Report) uint32 {
 			continue
 		}
 		for _, c := range ep.Clusters {
-			if datatype.ClusterID(c.ID) == thermostatdef.ClusterID {
+			if c.ID == thermostatdef.ClusterID {
 				return c.FeatureMap
 			}
 		}

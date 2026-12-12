@@ -28,7 +28,7 @@ const (
 // isInitiator picks who established it.
 func sessionManagerOpen(t *testing.T, m *Manager, id uint16, peer uint64, peerSessionID datatype.SessionID, isInitiator bool) *Entry {
 	t.Helper()
-	e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(peer), peerSessionID, nil, closeParityKeys(byte(id)), isInitiator, false, nil)
+	e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(peer), peerSessionID, nil, closeParityKeys(byte(id)), isInitiator, false, nil, nil)
 	if err != nil {
 		t.Fatalf("open session %#x: %v", id, err)
 	}
@@ -185,7 +185,7 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 	open := func(t *testing.T, m *Manager, id uint16) *Entry {
 		t.Helper()
 		e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), 0x1234, datatype.SessionID(id), nil, closeParityKeys(byte(id)), false, false,
-			&sessionparams.Parameters{SessionIdleInterval: idleMs, SessionActiveInterval: activeMs, SessionActiveThreshold: thresholdMs})
+			&sessionparams.Parameters{SessionIdleInterval: idleMs, SessionActiveInterval: activeMs, SessionActiveThreshold: thresholdMs}, nil)
 		if err != nil {
 			t.Fatalf("open session %#x: %v", id, err)
 		}

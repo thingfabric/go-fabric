@@ -4,6 +4,7 @@
 package operational
 
 import (
+	"cmp"
 	"context"
 	"crypto/hkdf"
 	"crypto/rand"
@@ -685,6 +686,18 @@ type Entry struct {
 	peerIdleIntervalMs    uint32
 	peerActiveIntervalMs  uint32
 	peerActiveThresholdMs uint32
+	// knownIdleIntervalMs / knownActiveIntervalMs /
+	// knownActiveThresholdMs: what the initiator knew of the peer's MRP
+	// intervals before the peer answered — on a resumption the resumption
+	// record's parameters ([Manager.OpenFromSigmaAsInitiator] known). A
+	// field the peer did not state in its handshake falls back to these
+	// before the spec default ([Entry.PeerMRPSchedule]); the advertised
+	// fields above stay what the peer stated. Written by
+	// [Entry.setKnownParameters] before the entry is published and never
+	// rewritten.
+	knownIdleIntervalMs    uint32
+	knownActiveIntervalMs  uint32
+	knownActiveThresholdMs uint32
 	// peerTransports / peerMaxTCPMessageSize: the peer's effective
 	// SupportedTransports bitmap and TCP message bound (0 = not stated).
 	peerTransports        uint16
@@ -791,6 +804,18 @@ func (e *Entry) setPeerParameters(p *sessionparams.Parameters) {
 	e.peerMaxTCPMessageSize = p.EffectiveMaxTCPMessageSize()
 }
 
+// setKnownParameters stores the MRP intervals the initiator knew of the
+// peer before its answer (0 = not known); a nil p records nothing. Like
+// [Entry.setPeerParameters], it runs before the entry is published.
+func (e *Entry) setKnownParameters(p *sessionparams.Parameters) {
+	if p == nil {
+		return
+	}
+	e.knownIdleIntervalMs = p.SessionIdleInterval
+	e.knownActiveIntervalMs = p.SessionActiveInterval
+	e.knownActiveThresholdMs = uint32(p.SessionActiveThreshold)
+}
+
 // PeerMRPIntervals returns what the peer advertised in its handshake's
 // SessionParameters (milliseconds; 0 = not advertised) — the device's
 // record of the controller's intervals, the counterpart of
@@ -830,7 +855,11 @@ func (e *Entry) RetransmitBaseInterval(_ time.Time) time.Duration {
 // PeerMRPSchedule returns the peer's MRP schedule as a sender judges it
 // now: its idle and active intervals and its active threshold, each the
 // spec default where the peer advertised none, and whether the peer is
-// active — it sent a message within its active threshold.
+// active — it sent a message within its active threshold. A field the
+// peer did not advertise is the one the initiator knew before the peer's
+// answer, when it knew one ([Manager.OpenFromSigmaAsInitiator] known: the
+// resumption record's), and the spec default otherwise — the overlay
+// client/handshake/case.go builds for the client's session.
 // [Entry.RetransmitBaseInterval] picks one interval of it; a bound on a
 // wait for the peer's answer sums the whole schedule (review II,
 // F-db021da0-13).
@@ -840,7 +869,9 @@ func (e *Entry) PeerMRPSchedule() (idle, active, threshold time.Duration, peerAc
 	// Session.ts:149-151 on Time.nowUs).
 	e.mu.Lock()
 	lastPeer, lastPeerMono := e.lastPeerActivity, e.lastPeerActivityMono
-	idleMs, activeMs, thresholdMs := e.peerIdleIntervalMs, e.peerActiveIntervalMs, e.peerActiveThresholdMs
+	idleMs := cmp.Or(e.peerIdleIntervalMs, e.knownIdleIntervalMs)
+	activeMs := cmp.Or(e.peerActiveIntervalMs, e.knownActiveIntervalMs)
+	thresholdMs := cmp.Or(e.peerActiveThresholdMs, e.knownActiveThresholdMs)
 	e.mu.Unlock()
 	nowMono := clock.MonotonicOf(e.clock)
 
@@ -944,7 +975,10 @@ func (e *Entry) FabricIndex() datatype.FabricIndex {
 // disagree for the commissioning channel. The bridge reads this to
 // stamp [im.WithAuthModePASE] onto inbound requests, which keeps the
 // implicit Administer grant matter.js keys on the auth mode
-// (packages/protocol/src/interaction/FabricAccessControl.ts:189-191).
+// (packages/protocol/src/interaction/FabricAccessControl.ts:190 at
+// db91886c, `authMode === Pase && isCommissioning`; isCommissioning is set
+// only in the PASE branch of #getIsdFromMessage, :320-323, so the auth mode
+// is the whole condition).
 func (e *Entry) IsPASE() bool {
 	e.mu.Lock()
 	v := e.isPase
@@ -1215,14 +1249,24 @@ func (m *Manager) ReleaseStake(s Stake) {
 // session so the IM dispatcher's ACL gate can match CAT-bearing ACEs
 // (Matter §9.10.5.6). Pass nil when the peer NOC carried no CATs.
 //
+// peer is what the responder stated in Sigma2 or Sigma2Resume (nil: no
+// SessionParameters); known is what the initiator knew of the peer's
+// parameters before that answer — on a resumption the resumption record's
+// (nil: nothing). A field peer leaves out takes known's
+// ([Entry.PeerMRPSchedule]); [Entry.PeerMRPIntervals] stays what peer
+// stated. matter.js lays the responder's parameters over the handshake
+// session's, on a resumption over the record's
+// (packages/protocol/src/session/case/CaseClient.ts:185-189, :252-255 at
+// db91886c), as client/handshake/case.go does for the client's session.
+//
 // A new CASE does not close the peer's previous sessions: see
 // [Manager.openFromSigma] for the per-peer cap.
 //
 // A CASE responder installs its session with [Manager.OpenEstablishing]
 // and [Manager.CompleteEstablishment]; there is no install of an
 // established responder session (review wave B, #75).
-func (m *Manager) OpenFromSigmaAsInitiator(s Stake, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys, peer *sessionparams.Parameters) (*Entry, error) {
-	return m.openFromSigma(s.ID, &s, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys, true, false, peer)
+func (m *Manager) OpenFromSigmaAsInitiator(s Stake, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys, peer, known *sessionparams.Parameters) (*Entry, error) {
+	return m.openFromSigma(s.ID, &s, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys, true, false, peer, known)
 }
 
 // OpenEstablishing installs a CASE responder session under the stake s
@@ -1256,7 +1300,7 @@ func (m *Manager) OpenFromSigmaAsInitiator(s Stake, fabricIndex datatype.FabricI
 // for eviction, neither supersedes nor is superseded) and :223-224 (it
 // receives messages in every state).
 func (m *Manager) OpenEstablishing(s Stake, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys, peer *sessionparams.Parameters) (*Entry, error) {
-	return m.openFromSigma(s.ID, &s, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys, false, true, peer)
+	return m.openFromSigma(s.ID, &s, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys, false, true, peer, nil)
 }
 
 // openFromSigma installs a CASE session under id. A non-nil stake must
@@ -1280,7 +1324,7 @@ func (m *Manager) OpenEstablishing(s Stake, fabricIndex datatype.FabricIndex, lo
 // :336; RegisteredSessions.add :1281-1283, at db91886c) — supersession
 // always, the per-peer cap only for a session the peer established
 // (:764-768); an initiator's session evicts nothing.
-func (m *Manager) openFromSigma(id datatype.SessionID, stake *Stake, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys, initiator, establishing bool, peer *sessionparams.Parameters) (*Entry, error) {
+func (m *Manager) openFromSigma(id datatype.SessionID, stake *Stake, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys, initiator, establishing bool, peer, known *sessionparams.Parameters) (*Entry, error) {
 	encryptKey, decryptKey := keys.R2IKey[:], keys.I2RKey[:]
 	if initiator {
 		encryptKey, decryptKey = keys.I2RKey[:], keys.R2IKey[:]
@@ -1320,6 +1364,7 @@ func (m *Manager) openFromSigma(id datatype.SessionID, stake *Stake, fabricIndex
 		clock:                m.clk(),
 	}
 	entry.setPeerParameters(peer)
+	entry.setKnownParameters(known)
 	// An establishing install supersedes nothing yet: only an
 	// establishment takes the establishment order ([Manager.establishMu]).
 	// The occupant's close hooks below — and its CloseSession — then run

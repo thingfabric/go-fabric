@@ -122,7 +122,8 @@ func TestNewServerRefusesIncompleteComposition(t *testing.T) {
 // subscription is acknowledged and handed to Updated, a report for no or an
 // unknown subscription is answered InvalidSubscription by it — and a
 // SubscribeRequest or a StatusResponse is answered InvalidAction as without
-// a server.
+// a server. The SubscribeRequest case is a named divergence (by_design.md
+// BD-Matter-Controller-NoIMServer): matter.js's InteractionServer serves it.
 func TestServerHandsReportsToItsSubscriptions(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
