@@ -9,11 +9,13 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestCommissioningGatePathsUnderWriterPressure: the lockout and the PASE
-// close paths take the gate's lock alone, never across a call — each
-// leaves it free — and complete while the Bridge's write lock is
-// contended.
-func TestCommissioningGatePathsUnderWriterPressure(t *testing.T) {
+// TestCommissioningGateLockFreeAfterEachStep: the cap, the reset, the
+// mark and the drop each do what they say and return with the gate's
+// lock free, and they complete while the Bridge's write lock is contended
+// (the cap reads b.mu for the commissioning window, never under a read it
+// already holds). The gate makes no host callbacks, so the lock is checked
+// after each step rather than inside a callback.
+func TestCommissioningGateLockFreeAfterEachStep(t *testing.T) {
 	t.Parallel()
 	b := newUnstartedBridge(t)
 	free := func(step string) {
