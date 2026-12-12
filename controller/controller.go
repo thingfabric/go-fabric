@@ -129,7 +129,11 @@ type Config struct {
 	// VendorID is our fabric's vendor ID on its first run; 0 is
 	// [DefaultVendorID]. A loaded fabric keeps its own.
 	VendorID datatype.VendorID
-	// Label is our fabric's label on its first run.
+	// Label is our fabric's label. It is applied on every start, not only
+	// the first: a loaded fabric whose label differs takes it and is
+	// saved, as matter.js's FabricAuthority.defaultFabric does
+	// (packages/protocol/src/fabric/FabricAuthority.ts:96-98 at db91886c).
+	// "" leaves a loaded fabric's label as stored.
 	Label string
 	// FabricID is our fabric's id on its first run; 0 draws one at
 	// random. A loaded fabric keeps its own, and a non-zero FabricID that
