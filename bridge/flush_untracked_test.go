@@ -68,7 +68,7 @@ func TestFlushedReportSentOnceUntracked(t *testing.T) {
 			t.Fatalf("the tracker holds %d entries after a flushed report, want 0", n)
 		}
 		owned := 0
-		b.reportCounterOwner.Range(func(any, any) bool { owned++; return true })
+		b.reports.counterOwnerMap().Range(func(any, any) bool { owned++; return true })
 		if owned != 0 {
 			t.Fatalf("%d counter→subscription entries after a flushed report, want 0", owned)
 		}

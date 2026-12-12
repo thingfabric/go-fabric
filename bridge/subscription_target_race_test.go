@@ -19,7 +19,7 @@ import (
 // subTargetCount counts the bridge's stored subscription routing targets.
 func subTargetCount(b *Bridge) int {
 	n := 0
-	b.routing.subTargets.Range(func(_, _ any) bool {
+	b.reports.targetMap().Range(func(_, _ any) bool {
 		n++
 		return true
 	})

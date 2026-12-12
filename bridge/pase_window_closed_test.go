@@ -46,7 +46,7 @@ func TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam(t *testing.T) {
 			if sr.General != mrp.GeneralStatusFailure || sr.Protocol != uint16(mrp.SecureChannelStatusInvalidParam) {
 				t.Fatalf("StatusReport general %#x protocol %#x, want GeneralFailure / InvalidParameter", sr.General, sr.Protocol)
 			}
-			if got := r.b.failedAttempts.Load(); got != 0 {
+			if got := r.b.gate.attempts(); got != 0 {
 				t.Fatalf("PASE failures = %d, want 0", got)
 			}
 			if r.b.paseHandshakeOfAnother(HandshakeKey{}) {

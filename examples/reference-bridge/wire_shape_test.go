@@ -23,14 +23,11 @@ import (
 )
 
 // writerEncodes reports whether the bridge's attribute value writer
-// (bridge/reply.go defaultAttributeValueWriter, with encodeApplicationValue
-// in bridge/application_values.go and encodeScenesResponse) encodes a
-// non-null value of v's type as itself. Every other type falls to the
-// writer's default arm and goes on the wire as null (reply.go, "Cluster
-// server returned a Go value the writer does not handle"). The writer is
-// unexported; this list transcribes its type switch, and
-// TestFleetWireShapes's report asks for an exported predicate instead
-// (notes/briefs/reports/O.md).
+// (bridge/reply.go defaultAttributeValueWriter: its hand-written
+// residualValue cases, then cluster/wire.AttributeValueWriter) encodes a
+// non-null value of v's type as itself, through the exported predicate
+// bridge.EncodesAttributeValue. A value of a type no writer knows is
+// unencodable, and its path answers FAILURE.
 func writerEncodes(v any) bool { return matterbridge.EncodesAttributeValue(v) }
 
 // schemaNullable maps cluster id → attribute id → the attribute's
@@ -120,9 +117,16 @@ func TestFleetWireShapes(t *testing.T) {
 	}
 	check("at start")
 
-	// A list or struct attribute that starts null or empty takes its
-	// richer shape from a test event trigger: fire the ones that fill
-	// them (the CHIP apps' triggers the daemon answers) and read again.
+	fireFleetTriggers(t, f, br)
+	check("after the triggers")
+}
+
+// fireFleetTriggers fires the test event triggers that give a list or
+// struct attribute that starts null or empty its richer shape (the CHIP
+// apps' triggers the daemon answers), so a second read of the fleet sees
+// the filled values.
+func fireFleetTriggers(t *testing.T, f *fleet, br *matterbridge.Bridge) {
+	t.Helper()
 	tariff := mountedEndpoint(t, br, "demo:tariff:1")
 	meter := mountedEndpoint(t, br, "demo:electricalmeter:1")
 	for _, trigger := range []uint64{
@@ -142,5 +146,4 @@ func TestFleetWireShapes(t *testing.T) {
 	if err := f.contact.config.Underlying().(contract.TestEventTriggerHandler).HandleTestEventTrigger(context.Background(), boolcfg.TriggerSensorTrigger); err != nil {
 		t.Fatalf("SensorTrigger: %v", err)
 	}
-	check("after the triggers")
 }

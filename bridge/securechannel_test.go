@@ -623,7 +623,7 @@ func TestSigma1Replied_PrunedOnSigma3(t *testing.T) {
 			t.Fatalf("sigma1: %v", err)
 		}
 		b.mu.RLock()
-		_, present := b.sigma1Replied[scKey(datatype.ExchangeID(exch))]
+		_, present := b.sc.recordOf(scKey(datatype.ExchangeID(exch)))
 		b.mu.RUnlock()
 		if !present {
 			t.Fatal("sigma1Replied[onExchange(77)] should be populated after Sigma1 dispatch")
@@ -634,7 +634,7 @@ func TestSigma1Replied_PrunedOnSigma3(t *testing.T) {
 			t.Fatalf("sigma3: %v", err)
 		}
 		b.mu.RLock()
-		_, stillPresent := b.sigma1Replied[scKey(datatype.ExchangeID(exch))]
+		_, stillPresent := b.sc.recordOf(scKey(datatype.ExchangeID(exch)))
 		b.mu.RUnlock()
 		if stillPresent {
 			t.Error("sigma1Replied[onExchange(77)] should be absent after Sigma3 — forgetSigma1Replied was not called")
@@ -661,7 +661,7 @@ func TestPerExchangeCaseProvider_OnEvictPrunesSigma1Replied(t *testing.T) {
 		const exch = uint16(88)
 		// Simulate: Sigma1 arrived, populating sigma1Replied.
 		b.mu.Lock()
-		b.sigma1Replied[onExchange(datatype.ExchangeID(exch))] = sigma1Record{hash: [32]byte{0xAB}}
+		b.sc.putRecord(onExchange(datatype.ExchangeID(exch)), sigma1Record{hash: [32]byte{0xAB}})
 		b.mu.Unlock()
 		// Also simulate a stale caseEntry in the provider (as if Sigma1 triggered
 		// Resolve but Sigma3 never came).
@@ -674,7 +674,7 @@ func TestPerExchangeCaseProvider_OnEvictPrunesSigma1Replied(t *testing.T) {
 
 		// The onEvict callback must have been called → sigma1Replied pruned.
 		b.mu.RLock()
-		_, present := b.sigma1Replied[onExchange(datatype.ExchangeID(exch))]
+		_, present := b.sc.recordOf(onExchange(datatype.ExchangeID(exch)))
 		b.mu.RUnlock()
 		if present {
 			t.Error("sigma1Replied[onExchange(88)] should be absent after TTL-reap eviction — eviction observer not fired")
@@ -937,10 +937,10 @@ func TestResumeBindsTheSessionItsSigma1Established(t *testing.T) {
 				t.Fatal(err)
 			}
 			p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
-			if raw, ok := r.b.sessionPeerAddrs.Load(datatype.SessionID(other)); ok {
+			if raw, ok := r.b.routes.loadPeer(datatype.SessionID(other)); ok {
 				t.Fatalf("the resume's source %v is bound as the route of session %#x, which the resume did not establish", raw, other)
 			}
-			raw, ok := r.b.sessionPeerAddrs.Load(datatype.SessionID(resumed))
+			raw, ok := r.b.routes.loadPeer(datatype.SessionID(resumed))
 			if addr, _ := raw.(net.Addr); !ok || addr == nil || addr.String() != p.conn.LocalAddr().String() {
 				t.Fatalf("the resumed session %#x is bound to %v, want the resume's source %v", resumed, raw, p.conn.LocalAddr())
 			}
@@ -960,10 +960,10 @@ func TestResumeBindsTheSessionItsSigma1Established(t *testing.T) {
 		if got := scOpcodeOf(t, waitReply(t, "TCP", replies)); mrp.SCOpcode(got) != mrp.SCOpcodeSigma2Resume {
 			t.Fatalf("Sigma1 answered with opcode %#x, want Sigma2_Resume", got)
 		}
-		if raw, ok := h.bridge.sessionPeerAddrs.Load(datatype.SessionID(other)); ok {
+		if raw, ok := h.bridge.routes.loadPeer(datatype.SessionID(other)); ok {
 			t.Fatalf("the resume's connection %v is bound as the route of session %#x, which the resume did not establish", raw, other)
 		}
-		raw, ok := h.bridge.sessionPeerAddrs.Load(datatype.SessionID(resumed))
+		raw, ok := h.bridge.routes.loadPeer(datatype.SessionID(resumed))
 		if route, _ := raw.(*connRoute); !ok || route == nil {
 			t.Fatalf("the resumed session %#x is bound to %v, want the resume's connection", resumed, raw)
 		}

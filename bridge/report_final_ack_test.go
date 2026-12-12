@@ -46,7 +46,7 @@ func TestReportStatusResponseAckedAtOnce(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Subscribe: %v", err)
 		}
-		b.routing.subTargets.Store(sub.ID, subTarget{
+		b.reports.targetMap().Store(sub.ID, subTarget{
 			src: peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
 			exchangeID: 19, sessionID: sessionID, peerInitiator: true,
 		})

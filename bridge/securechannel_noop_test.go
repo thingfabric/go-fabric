@@ -157,7 +157,7 @@ func TestNoAcceptorRefusesEveryHandshakeOpcode(t *testing.T) {
 						t.Fatalf("dispatch %v, want %v", err, tc.want)
 					}
 					b.mu.RLock()
-					records := len(b.sigma1Replied)
+					records := b.sc.recordCount()
 					b.mu.RUnlock()
 					if records != 0 {
 						t.Fatalf("%d Sigma1 records held, want none", records)

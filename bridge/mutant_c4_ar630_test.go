@@ -40,13 +40,13 @@ func TestSubscriptionTargetOfANilRouteIsNoneAR630(t *testing.T) {
 	b := unstartedBridgeW2B2b(t)
 	for i, src := range []net.Addr{nil, (*net.UDPAddr)(nil), &connRoute{}} {
 		sub := &subscription.Subscription{ID: uint32(100 + i)}
-		b.routing.subTargets.Store(sub.ID, subTarget{src: src, sessionID: 7})
+		b.reports.targetMap().Store(sub.ID, subTarget{src: src, sessionID: 7})
 		if got, ok := b.subscriptionTargetOf(sub); ok {
 			t.Errorf("route %#v: target %+v, want none", src, got)
 		}
 	}
 	live := &subscription.Subscription{ID: 200}
-	b.routing.subTargets.Store(live.ID, subTarget{src: &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, sessionID: 7})
+	b.reports.targetMap().Store(live.ID, subTarget{src: &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, sessionID: 7})
 	if _, ok := b.subscriptionTargetOf(live); !ok {
 		t.Error("a target with a route is none")
 	}
@@ -113,11 +113,11 @@ func TestReleaseCASEHandshakeEverywhereSkipsANilConnRouteAR630(t *testing.T) {
 	b := unstartedBridgeW2B2b(t)
 	key := HandshakeKey{InitiatorNodeID: 1, ExchangeID: 2}
 	held := &connRoute{handshakes: map[datatype.ExchangeID]handshakeHold{2: {initiator: 1}}}
-	b.connRoutes.Store("nil", (*connRoute)(nil))
-	b.connRoutes.Store("held", held)
+	b.routes.storeConn("nil", (*connRoute)(nil))
+	b.routes.storeConn("held", held)
 	b.releaseCASEHandshakeEverywhere(key)
-	b.routeBindMu.Lock()
-	defer b.routeBindMu.Unlock()
+	b.routes.lock()
+	defer b.routes.unlock()
 	if _, ok := held.handshakes[2]; ok {
 		t.Error("the hold of the handshake was kept")
 	}

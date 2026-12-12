@@ -157,17 +157,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1944,
-    "citation": "packages/node/src/node/integration/ProtocolService.ts:290-296",
-    "resolved": "packages/node/src/node/integration/ProtocolService.ts",
-    "at": "db91886c",
-    "identifier": "addCluster",
-    "nearest": 261,
-    "occurrences": 3
-  },
-  {
-    "file": "bridge/bridge.go",
-    "line": 2201,
+    "line": 958,
     "citation": "NodeSession.ts:438-448",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "db91886c",
@@ -177,7 +167,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 2246,
+    "line": 1003,
     "citation": "NodeSession.ts:438-448",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "db91886c",
@@ -187,13 +177,23 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 3304,
+    "line": 1221,
     "citation": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:243",
     "resolved": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts",
     "at": "db91886c",
     "identifier": "addTransports",
     "nearest": 156,
     "occurrences": 2
+  },
+  {
+    "file": "bridge/bridge_assembly.go",
+    "line": 300,
+    "citation": "packages/node/src/node/integration/ProtocolService.ts:290-296",
+    "resolved": "packages/node/src/node/integration/ProtocolService.ts",
+    "at": "db91886c",
+    "identifier": "addCluster",
+    "nearest": 261,
+    "occurrences": 3
   },
   {
     "file": "bridge/case_sigma3_after_completion_test.go",
@@ -216,7 +216,7 @@
   },
   {
     "file": "bridge/conn.go",
-    "line": 749,
+    "line": 590,
     "citation": "NodeSession.ts:319-328",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "handlePeerClose",
@@ -235,7 +235,7 @@
   },
   {
     "file": "bridge/exchange_routing.go",
-    "line": 384,
+    "line": 372,
     "citation": "InteractionServer.ts:460-469",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
     "at": "db021da0",
@@ -322,7 +322,7 @@
   },
   {
     "file": "bridge/reply.go",
-    "line": 99,
+    "line": 96,
     "citation": "packages/protocol/src/session/NodeSession.ts:398-412",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "#scheduleRolloverClose",
@@ -331,7 +331,7 @@
   },
   {
     "file": "bridge/subscribe.go",
-    "line": 70,
+    "line": 57,
     "citation": "MRP.ts:100-108",
     "resolved": "packages/protocol/src/protocol/MRP.ts",
     "at": "db021da0",
@@ -340,8 +340,8 @@
     "occurrences": 1
   },
   {
-    "file": "bridge/subscribe.go",
-    "line": 2370,
+    "file": "bridge/subscribe_wiring.go",
+    "line": 122,
     "citation": "packages/node/src/behavior/state/managed/Datasource.ts:776-796",
     "resolved": "packages/node/src/behavior/state/managed/Datasource.ts",
     "identifier": "onChange",

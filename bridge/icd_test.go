@@ -130,19 +130,19 @@ func TestICDSeams(t *testing.T) {
 			b.sessions = icdLookup{}
 			b.mu.Unlock()
 			addr := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
-			b.sessionPeerAddrs.Store(datatype.SessionID(7), addr)
-			b.sessionPeerAddrs.Store(datatype.SessionID(8), &net.UDPAddr{IP: net.IPv6loopback, Port: 5541})
+			b.routes.storePeer(datatype.SessionID(7), addr)
+			b.routes.storePeer(datatype.SessionID(8), &net.UDPAddr{IP: net.IPv6loopback, Port: 5541})
 			if got := b.PeerSessionAddress(1, 0x1234); got != addr {
 				t.Fatalf("address %v", got)
 			}
 			if got := b.PeerSessionAddress(1, 0x9999); got != nil {
 				t.Fatalf("address of another subject %v", got)
 			}
-			b.routing.subTargets.Store(uint32(1), subTarget{sessionID: 7, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234, CATs: []uint32{0x0001_0001}}})
-			b.routing.subTargets.Store(uint32(2), subTarget{sessionID: 7, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}})
-			b.routing.subTargets.Store(uint32(3), subTarget{sessionID: 8, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, NodeID: 0x5678}})
-			b.routing.subTargets.Store(uint32(4), subTarget{sessionID: 9, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x4444}})
-			b.routing.subTargets.Store(uint32(5), subTarget{subject: contract.Subject{AuthMode: datatype.AuthModePASE}})
+			b.reports.targetMap().Store(uint32(1), subTarget{sessionID: 7, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234, CATs: []uint32{0x0001_0001}}})
+			b.reports.targetMap().Store(uint32(2), subTarget{sessionID: 7, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}})
+			b.reports.targetMap().Store(uint32(3), subTarget{sessionID: 8, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, NodeID: 0x5678}})
+			b.reports.targetMap().Store(uint32(4), subTarget{sessionID: 9, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x4444}})
+			b.reports.targetMap().Store(uint32(5), subTarget{subject: contract.Subject{AuthMode: datatype.AuthModePASE}})
 			got := b.ActiveSubscriptionSubjects(1)
 			if len(got) != 1 || got[0].NodeID != 0x1234 { // one per session, whichever subscription comes first
 				t.Fatalf("subjects %+v", got)
@@ -187,11 +187,11 @@ func TestPeerSessionAddressIsPerFabric(t *testing.T) {
 	for range 8 {
 		table := sessionTable{7: {1, node}, 8: {2, node}}
 		b := &Bridge{}
-		b.sessionPeerAddrs.Store(datatype.SessionID(7), a1)
-		b.sessionPeerAddrs.Store(datatype.SessionID(8), a2)
+		b.routes.storePeer(datatype.SessionID(7), a1)
+		b.routes.storePeer(datatype.SessionID(8), a2)
 		for id := uint16(20); id < 36; id++ {
 			table[datatype.SessionID(id)] = tableSession{2, node}
-			b.sessionPeerAddrs.Store(datatype.SessionID(id), (*net.UDPAddr)(nil))
+			b.routes.storePeer(datatype.SessionID(id), (*net.UDPAddr)(nil))
 		}
 		b.sessions = table
 		if got := b.PeerSessionAddress(1, node); got != a1 {
@@ -237,9 +237,9 @@ func TestActiveSubscriptionSubjectsSkipsPASEAndDuplicates(t *testing.T) {
 		b.mu.Lock()
 		b.sessions = sessionTable{7: {1, 0x1234}, 10: {1, 0x9999}}
 		b.mu.Unlock()
-		b.routing.subTargets.Store(uint32(1), subTarget{sessionID: 7, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}})
-		b.routing.subTargets.Store(uint32(2), subTarget{sessionID: 7, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}})
-		b.routing.subTargets.Store(uint32(3), subTarget{sessionID: 10, subject: contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: 1, NodeID: 0x9999}})
+		b.reports.targetMap().Store(uint32(1), subTarget{sessionID: 7, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}})
+		b.reports.targetMap().Store(uint32(2), subTarget{sessionID: 7, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}})
+		b.reports.targetMap().Store(uint32(3), subTarget{sessionID: 10, subject: contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: 1, NodeID: 0x9999}})
 		for range 8 {
 			got := b.ActiveSubscriptionSubjects(1)
 			if len(got) != 1 || got[0].NodeID != 0x1234 {

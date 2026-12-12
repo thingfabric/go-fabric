@@ -56,11 +56,11 @@ func TestBLEMessageQueuedAtCloseIsNotHandled(t *testing.T) {
 		close(gate)
 		<-closed
 		rc.wait()
-		if _, routed := r.b.connRoutes.Load(conn); routed {
+		if _, routed := r.b.routes.loadConn(conn); routed {
 			t.Error("a route of the closed connection is left behind")
 		}
 		r.b.mu.RLock()
-		claimed := !r.b.paseInFlightSince.IsZero()
+		claimed := r.b.sc.paseClaimHeld()
 		r.b.mu.RUnlock()
 		if claimed {
 			t.Error("the queued message took the PASE claim after the close")

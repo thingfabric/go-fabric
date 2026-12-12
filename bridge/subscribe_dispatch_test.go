@@ -265,7 +265,7 @@ func TestStreamInitialReportChunks_EmptyReport_NoSend(t *testing.T) {
 		// No peer answers the chunk; bound the StatusResponse wait the way
 		// read_limits_test.go does instead of sitting out the full MRP-derived
 		// exchange timeout.
-		b.chunkStatusResponseTimeoutOverride = 200 * time.Millisecond
+		b.reports.setChunkTimeoutOverride(200 * time.Millisecond)
 		// A fresh started bridge has a listener, but an empty ReportData produces
 		// exactly one chunk (MoreChunkedMessages=false, zero reports) whose
 		// EncodeReportData call should still succeed.  Accept either nil or a send

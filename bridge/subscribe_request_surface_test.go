@@ -116,7 +116,7 @@ func TestSubscriptionPassMaterialisesEachEndpointOnce(t *testing.T) {
 			}
 		})
 		var subID uint32
-		b.routing.subTargets.Range(func(k, _ any) bool {
+		b.reports.targetMap().Range(func(k, _ any) bool {
 			subID, _ = k.(uint32)
 			return false
 		})

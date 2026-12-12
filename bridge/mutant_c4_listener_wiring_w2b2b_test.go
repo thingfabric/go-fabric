@@ -189,15 +189,15 @@ func TestMeasurementWiringPicksTheNotifierThatCoversPathsW2B2b(t *testing.T) {
 
 // TestDetachOfAnOvertakenGenerationKeepsTheListenersW2B2b: a detach for a
 // generation a later wiring moved past leaves that wiring's listeners;
-// the current generation's detach runs them. Kills subscribe.go:2599
-// (guard off, != → ==).
+// the current generation's detach runs them. Kills the generation guard
+// of changeWiring.detachGeneration (guard off, != → ==).
 func TestDetachOfAnOvertakenGenerationKeepsTheListenersW2B2b(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
 	ran := 0
 	b.mu.Lock()
-	b.listenerGeneration = 5
-	b.measurementUnsubscribers = []func(){func() { ran++ }}
+	b.wiring.setListenerGeneration(5)
+	b.wiring.setMeasurementUnsubscribers([]func(){func() { ran++ }})
 	b.mu.Unlock()
 
 	b.detachListenersOfGeneration(4)

@@ -47,7 +47,7 @@ func (p *reentrantGroupPort) Memberships(context.Context) ([]groups.Membership, 
 	}
 	changed := p.changed
 	p.mu.Unlock()
-	_ = p.b.joinedGroupAddresses() // takes groupNetMu: must not be held here
+	_ = p.b.joinedGroupAddresses() // takes the groups lock: must not be held here
 	if first && changed != nil {
 		changed() // re-enters reconcileGroupMemberships
 	}
@@ -55,7 +55,7 @@ func (p *reentrantGroupPort) Memberships(context.Context) ([]groups.Membership, 
 }
 
 // lockProbingMember is a multicastMember that takes the bridge's
-// groupNetMu on every call, so a reconcile that held it across the
+// the groups lock on every call, so a reconcile that held it across the
 // socket deadlocks.
 type lockProbingMember struct {
 	b      *Bridge
@@ -77,7 +77,7 @@ func (m *lockProbingMember) LeaveGroup(net.IP) error {
 }
 
 // TestGroupReconcileReentrantPortDoesNotDeadlock (review #112): the
-// reconciler holds groupNetMu only for its snapshot and its commit — a
+// reconciler holds the groups lock only for its snapshot and its commit — a
 // port that calls back into the bridge during Memberships, and a socket
 // whose Join reads the bridge's state, do not deadlock — and the change
 // the port announced while it was read is applied before the run returns
@@ -91,7 +91,7 @@ func TestGroupReconcileReentrantPortDoesNotDeadlock(t *testing.T) {
 	b.AttachGroupMessaging(port)
 	member := &lockProbingMember{b: b}
 
-	// A reconcile that held groupNetMu across the port or the socket
+	// A reconcile that held the groups lock across the port or the socket
 	// deadlocks here, and the test fails on the go test timeout.
 	b.startGroupNetworking(member)
 	var wg sync.WaitGroup
@@ -156,8 +156,7 @@ func TestGroupReconcileRequestAfterSettleIsNotLost(t *testing.T) {
 	member := &lockProbingMember{b: b}
 
 	var fired atomic.Bool
-	b.groupNetMu.Lock()
-	b.groupSettledHook = func() {
+	b.groups.setSettledHook(func() {
 		if fired.Swap(true) {
 			return
 		}
@@ -166,8 +165,7 @@ func TestGroupReconcileRequestAfterSettleIsNotLost(t *testing.T) {
 		var wg sync.WaitGroup
 		wg.Go(b.reconcileGroupMemberships)
 		wg.Wait()
-	}
-	b.groupNetMu.Unlock()
+	})
 	b.startGroupNetworking(member)
 
 	got := b.joinedGroupAddresses()

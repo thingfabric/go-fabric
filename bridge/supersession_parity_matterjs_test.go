@@ -90,7 +90,7 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		b.routing.subTargets.Store(sub.ID, subTarget{
+		b.reports.targetMap().Store(sub.ID, subTarget{
 			src:           peerAddr,
 			sessionID:     datatype.SessionID(former),
 			exchangeID:    21,
@@ -100,9 +100,9 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 		return b, m, sub
 	}
 	failures := func(b *Bridge, subID uint32) int {
-		b.subUpdateMu.Lock()
-		defer b.subUpdateMu.Unlock()
-		raw, ok := b.subSendErrorCount.Load(subID)
+		b.reports.lockUpdates()
+		defer b.reports.unlockUpdates()
+		raw, ok := b.reports.sendErrorCountMap().Load(subID)
 		if !ok {
 			return 0
 		}
@@ -110,7 +110,7 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 		return n
 	}
 	routedOn := func(b *Bridge, subID uint32) uint16 {
-		raw, ok := b.routing.subTargets.Load(subID)
+		raw, ok := b.reports.targetMap().Load(subID)
 		if !ok {
 			return 0
 		}
@@ -234,9 +234,9 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 			// Not a matter.js row: the route is stored after the manager's
 			// Subscribe, so a supersession in between reaches the manager only.
 			b, m, sub := setup(t, nil)
-			b.routing.subTargets.Delete(sub.ID)
+			b.reports.targetMap().Delete(sub.ID)
 			b.SessionSuperseded(datatype.SessionID(former), datatype.SessionID(newer))
-			b.routing.subTargets.Store(sub.ID, subTarget{src: peerAddr, sessionID: datatype.SessionID(former), subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0xBBBB4444}})
+			b.reports.targetMap().Store(sub.ID, subTarget{src: peerAddr, sessionID: datatype.SessionID(former), subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0xBBBB4444}})
 			b.followMovedSession(m, sub.ID)
 			if got := routedOn(b, sub.ID); got != newer {
 				t.Fatalf("routed on session %d; want %d", got, newer)

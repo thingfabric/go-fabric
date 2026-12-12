@@ -123,7 +123,7 @@ func TestDispatchSecureChannel_NonDefaultPasscodeID_CountsPaseFailure(t *testing
 		reqBytes := buildTestPBKDFParamRequestPasscodeID(t, bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize), 5)
 		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, 7, false, 0), reqBytes)
 
-		if got := b.failedAttempts.Load(); got != 1 {
+		if got := b.gate.attempts(); got != 1 {
 			t.Fatalf("failedAttempts = %d after a non-default-passcode PBKDFParamRequest, want 1 — the rejection must reach recordFailedAttempt", got)
 		}
 	})
@@ -192,13 +192,13 @@ func TestDispatchSecureChannel_Pake1Failure_CountsPaseFailure(t *testing.T) {
 		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchangeID), false, 0), reqBytes); err != nil {
 			t.Fatalf("dispatch valid PBKDFParamRequest: %v", err)
 		}
-		if got := b.failedAttempts.Load(); got != 0 {
+		if got := b.gate.attempts(); got != 0 {
 			t.Fatalf("failedAttempts = %d after a valid PBKDFParamRequest, want 0", got)
 		}
 
 		badPake1 := spake2.EncodePake1(make([]byte, 10)) // wrong pA length
 		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake1, datatype.ExchangeID(exchangeID), false, 0), badPake1)
-		if got := b.failedAttempts.Load(); got != 1 {
+		if got := b.gate.attempts(); got != 1 {
 			t.Fatalf("failedAttempts = %d after a malformed Pake1, want 1 — Pake1 decode failures must count toward the brute-force cap", got)
 		}
 	})

@@ -391,25 +391,7 @@ func (b *Bridge) connPASEState(c transport.Conn) (session, pase bool) {
 	if c == nil {
 		return false, false
 	}
-	raw, ok := b.connRoutes.Load(c)
-	if !ok {
-		return false, false
-	}
-	r, _ := raw.(*connRoute)
-	if r == nil {
-		return false, false
-	}
-	now := b.clk().Now()
-	b.routeBindMu.Lock()
-	defer b.routeBindMu.Unlock()
-	r.liveHandshakesLocked(now)
-	for _, h := range r.handshakes {
-		if h.pase {
-			pase = true
-			break
-		}
-	}
-	return r.sessions > 0, pase
+	return b.routes.connPASEState(c, b.clk().Now())
 }
 
 // connHasSecureSession reports whether a secure session is bound to c
@@ -418,17 +400,7 @@ func (b *Bridge) connHasSecureSession(c transport.Conn) bool {
 	if c == nil {
 		return false
 	}
-	raw, ok := b.connRoutes.Load(c)
-	if !ok {
-		return false
-	}
-	r, _ := raw.(*connRoute)
-	if r == nil {
-		return false
-	}
-	b.routeBindMu.Lock()
-	defer b.routeBindMu.Unlock()
-	return r.sessions > 0
+	return b.routes.connHasSecureSession(c)
 }
 
 // StopBLE takes the node off the radio: the advertisement stops, the

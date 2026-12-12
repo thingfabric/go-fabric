@@ -228,7 +228,7 @@ func TestCurrentPeerAddrSkipsANilRouteW2B2b(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 	fallback := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
-	b.sessionPeerAddrs.Store(datatype.SessionID(9), net.Addr(&connRoute{}))
+	b.routes.storePeer(datatype.SessionID(9), net.Addr(&connRoute{}))
 	if got := b.currentPeerAddr(9, fallback); got != net.Addr(fallback) {
 		t.Fatalf("currentPeerAddr = %v, want the fallback for a route without a connection", got)
 	}

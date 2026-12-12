@@ -135,7 +135,7 @@ func TestBLERequestRepliedWithoutMRP(t *testing.T) {
 		if n := h.ack.Pending(); n != 0 {
 			t.Fatalf("%d acknowledgement obligations registered for a message over BLE", n)
 		}
-		raw, ok := h.bridge.sessionPeerAddrs.Load(harnessLocalSessionID)
+		raw, ok := h.bridge.routes.loadPeer(harnessLocalSessionID)
 		if !ok {
 			t.Fatal("session not bound to the connection")
 		}
@@ -173,7 +173,7 @@ func TestBLEDisconnectEvictsSessions(t *testing.T) {
 			defer h.registry.mu.Unlock()
 			return slices.Contains(h.registry.closed, harnessLocalSessionID)
 		})
-		if _, ok := h.bridge.sessionPeerAddrs.Load(harnessLocalSessionID); ok {
+		if _, ok := h.bridge.routes.loadPeer(harnessLocalSessionID); ok {
 			t.Fatal("evicted session still has a route")
 		}
 		settle(t, "the radio free for the next central", func() bool { _, n := p.Radio().Serving(); return n == 0 })
@@ -695,18 +695,18 @@ func TestBLECentralKeepsItsPlaceWhilePASERuns(t *testing.T) {
 			return conn != nil
 		})
 		r, _ := h.bridge.routeFor(conn).(*connRoute)
-		h.bridge.routeBindMu.Lock()
+		h.bridge.routes.lock()
 		r.handshakes = map[datatype.ExchangeID]handshakeHold{0x40: {pase: true, since: clk.Now()}}
-		h.bridge.routeBindMu.Unlock()
+		h.bridge.routes.unlock()
 
 		advanceBy(clk, 2*btp.ConnRspTimeout)
 		if c.disconnected() {
 			t.Fatal("a central with a PASE handshake in flight was disconnected")
 		}
 
-		h.bridge.routeBindMu.Lock()
+		h.bridge.routes.lock()
 		r.handshakes = nil
-		h.bridge.routeBindMu.Unlock()
+		h.bridge.routes.unlock()
 		advanceBy(clk, btp.ConnRspTimeout)
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		defer cancel()
@@ -736,9 +736,9 @@ func TestBLECentralWithAnAbandonedPASEGivesUpItsPlace(t *testing.T) {
 			return conn != nil
 		})
 		r, _ := h.bridge.routeFor(conn).(*connRoute)
-		h.bridge.routeBindMu.Lock()
+		h.bridge.routes.lock()
 		r.handshakes = map[datatype.ExchangeID]handshakeHold{0x40: {pase: true, since: clk.Now()}}
-		h.bridge.routeBindMu.Unlock()
+		h.bridge.routes.unlock()
 
 		advanceBy(clk, pasePairingTimeout+btp.ConnRspTimeout)
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)

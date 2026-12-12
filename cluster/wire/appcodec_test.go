@@ -4,6 +4,7 @@
 package wire_test
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"reflect"
@@ -91,12 +92,37 @@ func TestAppCodecNullAttributeRoundTrip(t *testing.T) {
 	}
 }
 
+// TestAppCodecOctetsListAndEmptyAnyList: a list of octet strings is a TLV
+// array of them, and an empty []any an empty array, as the bridge's writer
+// wrote both before it handed them to this one (review finding #26, plan
+// decision WC-E3-N9); a non-empty []any is unencodable
+// (TestAppCodecUnencodableValue).
+func TestAppCodecOctetsListAndEmptyAnyList(t *testing.T) {
+	for name, tc := range map[string]struct {
+		v    any
+		want []byte
+	}{
+		"octets": {[][]byte{{1, 2}, {}}, []byte{0x16, 0x10, 0x02, 0x01, 0x02, 0x10, 0x00, 0x18}},
+		"empty":  {[]any{}, []byte{0x16, 0x18}},
+	} {
+		got := encodeTop(t, func(e *tlv.Encoder) {
+			if err := wire.AttributeValueWriter(e, tlv.AnonymousTag(), im.AttributeValue{Value: tc.v}); err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+		})
+		if !bytes.Equal(got, tc.want) {
+			t.Errorf("%s: % X, want % X", name, got, tc.want)
+		}
+	}
+}
+
 // TestAppCodecUnencodableValue (E6): a value of no kind the writer knows
 // is im.ErrUnencodableValue and nothing is written — never a null.
 func TestAppCodecUnencodableValue(t *testing.T) {
 	for name, v := range map[string]im.AttributeValue{
 		"unknown":    {Value: struct{ X int }{1}},
 		"float list": {Value: []float64{1.5}},
+		"any list":   {Value: []any{uint8(1)}},
 	} {
 		enc := tlv.NewEncoder()
 		if err := wire.AttributeValueWriter(enc, tlv.AnonymousTag(), v); !errors.Is(err, im.ErrUnencodableValue) {

@@ -25,9 +25,9 @@ func TestQuieterChangeDuringACommandWaitsForItsThrottle(t *testing.T) {
 		r.step(t, "a change from null", uint32(v0), 1, true)
 		r.clk.Advance(100 * time.Millisecond)
 		key := invokedCluster{endpoint: r.path.Endpoint, cluster: r.path.Cluster}
-		r.b.invokeCommits.begin(key)
+		r.b.wiring.commitTable().begin(key)
 		r.src.setPower(20) // inside the command, within the second
-		held, advance := r.b.invokeCommits.end(key)
+		held, advance := r.b.wiring.commitTable().end(key)
 		reportCommandChange(r.b.Topology(), r.mgr, key, held, advance)
 		r.step(t, "a change inside a command within a second of the last report", uint32(v0), 2, false)
 		r.clk.Advance(900 * time.Millisecond)

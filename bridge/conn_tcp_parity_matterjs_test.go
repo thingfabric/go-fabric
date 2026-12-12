@@ -8,7 +8,7 @@ package bridge
 // drops, its log lines, the connection's lifecycle and the channel type.
 //
 // The Go surface differs: the bridge is the ExchangeManager, a session's
-// transportChannel is its route in sessionPeerAddrs (a *connRoute per
+// transportChannel is its route in the session route table (a *connRoute per
 // connection), Session.initiateForceClose on a drop is evictSession (the
 // registry's peer-lost Close), and the environment's log origin is the
 // bridge's own logger.
@@ -106,7 +106,7 @@ func tcpSessionBindingSession(b *Bridge, ch *tcpSessionBindingChannel, sid datat
 
 // transportChannel is the connection session sid is bound to.
 func tcpSessionBindingChannelOf(b *Bridge, sid datatype.SessionID) any {
-	raw, ok := b.sessionPeerAddrs.Load(sid)
+	raw, ok := b.routes.loadPeer(sid)
 	if !ok {
 		return nil
 	}
@@ -227,9 +227,9 @@ func TestTcpSessionBindingConnectionLifecycle(t *testing.T) {
 		ch := &tcpSessionBindingChannel{name: "tcp-1"}
 		r := tcpSessionBindingSession(b, ch, 1)
 		tcpSessionBindingSession(b, ch, 2)
-		b.routeBindMu.Lock()
+		b.routes.lock()
 		n := r.sessions
-		b.routeBindMu.Unlock()
+		b.routes.unlock()
 		if tcpSessionBindingChannelOf(b, 1) != ch || tcpSessionBindingChannelOf(b, 2) != ch || n != 2 || ch.isClosed() {
 			t.Fatalf("shared binding: sessions=%d closed=%v", n, ch.isClosed())
 		}

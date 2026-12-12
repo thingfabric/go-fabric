@@ -146,7 +146,7 @@ func TestSigma1OverARecordIsJudgedOnce(t *testing.T) {
 		}
 		b.sigma1BeganNothingOverRecord(key, other)
 		b.mu.RLock()
-		rec := b.sigma1Replied[key]
+		rec, _ := b.sc.recordOf(key)
 		b.mu.RUnlock()
 		if rec.hash != first || rec.judged != nil {
 			t.Fatalf("after a Sigma1 that began nothing the record is %+v, want the first Sigma1's, unmarked", rec)

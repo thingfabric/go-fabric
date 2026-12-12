@@ -62,7 +62,7 @@ func (*failingRegistryW2B2b) Close(datatype.SessionID) error { return errors.New
 
 // boundW2B2b reports whether sid has a recorded route.
 func boundW2B2b(b *Bridge, sid datatype.SessionID) bool {
-	_, ok := b.sessionPeerAddrs.Load(sid)
+	_, ok := b.routes.loadPeer(sid)
 	return ok
 }
 
@@ -113,9 +113,9 @@ func TestRetransmittedFirstMessageKeepsTheHoldW2B2b(t *testing.T) {
 	b.holdHandshake(r, first, false)
 	b.holdHandshake(r, HandshakeKey{ExchangeID: 3, InitiatorNodeID: 0xB}, false)
 	b.releaseHandshake(r, first)
-	b.routeBindMu.Lock()
+	b.routes.lock()
 	held := len(r.handshakes)
-	b.routeBindMu.Unlock()
+	b.routes.unlock()
 	if held != 0 {
 		t.Fatalf("the first initiator's release left %d holds: the second first message took the hold over", held)
 	}

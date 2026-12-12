@@ -282,9 +282,8 @@ func (b *Bridge) livePeerLink(fabricIndex datatype.FabricIndex, peerNodeID datat
 		if _, live := lookup.Lookup(id); !live {
 			return false
 		}
-		raw, known := b.sessionPeerAddrs.Load(id)
-		addr, isAddr := raw.(net.Addr)
-		if !known || !isAddr || isNilRoute(addr) {
+		addr, known := b.routes.peerAddr(id)
+		if !known || isNilRoute(addr) {
 			return false
 		}
 		// A Large Message request needs a session that carries it: one

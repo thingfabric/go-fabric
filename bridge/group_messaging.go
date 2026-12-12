@@ -8,13 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 	"net"
-	"time"
 
 	"thingfabric.dev/go-fabric/contract"
 
-	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
@@ -122,231 +119,28 @@ func (b *Bridge) markGroupTableDirty() {
 	}
 }
 
-// multicastMember is the socket side of a group membership —
-// *udp.Listener in production.
-type multicastMember interface {
-	JoinGroup(group net.IP) error
-	LeaveGroup(group net.IP) error
+// groupMemberships implements [groupHost].
+func (b *Bridge) groupMemberships(ctx context.Context) ([]groups.Membership, error) {
+	return b.groupMessagingPort().Memberships(ctx)
 }
 
-// groupJoinRetryInterval is how long a failed join waits before the next
-// attempt. Mirrors matter.js ServerGroupNetworking JOIN_RETRY_INTERVAL.
-const groupJoinRetryInterval = 30 * time.Second
+// groupLogger implements [groupHost].
+func (b *Bridge) groupLogger() *slog.Logger { return b.logger }
 
-// reconcileGroupMemberships brings the socket's multicast memberships in
-// line with the groups that have member endpoints: it leaves addresses no
-// group uses any more and joins the missing ones, and schedules a retry
-// when a join failed. An address stays joined while any fabric's group
-// uses it.
-//
-// Runs serialized, and holds groupNetMu only to take its snapshot and to
-// commit what the network did — never across the port
-// (GroupMessaging.Memberships) or the socket (JoinGroup, LeaveGroup;
-// ADR 0026 principle 6, review #112). A request while a run is active
-// marks the run to repeat and returns at once, so a port that calls back
-// into the bridge during Memberships — whose change fires
-// OnMembershipChanged, which lands here — does not deadlock, and its
-// change is applied by the run in progress before that run returns.
-// The run decides "settled" and gives up its claim (groupReconciling)
-// in one critical section, so a request after that decision starts a
-// run of its own instead of trusting one that is about to return.
-// Mirrors matter.js packages/node/src/behavior/system/network/
-// ServerGroupNetworking.ts:105-158 at db91886c (#reconcile sets
-// #reconcileRequested and starts one run; #reconcileUntilSettled repeats
-// while it is set). Two differences: matter.js's #reconcile returns the
-// run's promise, so an observer can await it (:113, :210, :214), while a
-// Go caller that finds a run in progress returns at once — a caller
-// re-entering from the port must not wait for the run it is part of;
-// and a run that stop overtakes finishes its pass on the detached socket
-// and then returns, where matter.js stops joining once it is closed
-// (:148) — stop waits for that run and leaves every address it joined.
-//
-// A failed join logs at info the first time and at debug while the same
-// address keeps failing; the streak ends when the join succeeds or the
-// address is no longer wanted, so the next failure logs at info again.
-// Mirrors matter.js ServerGroupNetworking.ts:39-40 (#failedJoins),
-// :137-141 (an address no longer wanted leaves the set) and :160-177
-// (#join: info on the first failure, debug on its repeats, the set
-// cleared on success).
-func (b *Bridge) reconcileGroupMemberships() {
-	b.groupNetMu.Lock()
-	b.groupReconcileRequested = true
-	if b.groupReconciling != nil {
-		b.groupNetMu.Unlock()
-		return // the run in progress repeats
-	}
-	done := make(chan struct{})
-	b.groupReconciling = done
-	b.groupNetMu.Unlock()
-	settled := false
-	defer func() {
-		if settled {
-			return
-		}
-		// A panic in the port or the socket: give up the claim so the
-		// next request and stop do not wait for this run.
-		b.groupNetMu.Lock()
-		b.groupReconciling = nil
-		b.groupNetMu.Unlock()
-		close(done)
-	}()
-	failed := false
-	for {
-		b.groupNetMu.Lock()
-		member := b.groupMember
-		if !b.groupReconcileRequested || member == nil {
-			// Settled, or not started (Start reconciles once the socket
-			// exists) or stopped.
-			if failed && member != nil && b.groupJoinRetry == nil {
-				b.groupJoinRetry = b.clk().AfterFunc(groupJoinRetryInterval, func() {
-					b.groupNetMu.Lock()
-					b.groupJoinRetry = nil
-					b.groupNetMu.Unlock()
-					b.reconcileGroupMemberships()
-				})
-			}
-			// Settled and unclaimed in the same critical section: a
-			// request after the check starts its own run (review B-2).
-			b.groupReconciling = nil
-			settled = true
-			hook := b.groupSettledHook
-			b.groupNetMu.Unlock()
-			close(done)
-			if hook != nil {
-				hook()
-			}
-			return
-		}
-		b.groupReconcileRequested = false
-		joined := maps.Clone(b.groupJoined)
-		b.groupNetMu.Unlock()
-		failed = b.reconcileGroupMembershipsOnce(member, joined)
-	}
-}
-
-// reconcileGroupMembershipsOnce is one run of
-// [Bridge.reconcileGroupMemberships] against member, the socket, and
-// joined, the addresses joined when the run began. It reads the wanted
-// addresses from the port and calls the socket with groupNetMu released,
-// and commits each outcome under it. It reports whether a join failed.
-func (b *Bridge) reconcileGroupMembershipsOnce(member multicastMember, joined map[string]net.IP) bool {
-	ctx, cancel := clock.WithTimeout(context.Background(), b.clk(), 5*time.Second)
-	defer cancel()
-	memberships, err := b.groupMessagingPort().Memberships(ctx)
-	if err != nil {
-		b.logger.Warn("matter.groups.memberships", slog.Any("err", err))
-		return false
-	}
-	wanted := make(map[string]net.IP, len(memberships))
-	for _, m := range memberships {
-		wanted[m.Address.String()] = m.Address
-	}
-	b.groupNetMu.Lock()
-	for key := range b.groupJoinFailed {
-		if _, ok := wanted[key]; !ok {
-			delete(b.groupJoinFailed, key)
-		}
-	}
-	b.groupNetMu.Unlock()
-	for key, addr := range joined {
-		if _, ok := wanted[key]; ok {
-			continue
-		}
-		if err := member.LeaveGroup(addr); err != nil {
-			b.logger.Warn("matter.groups.leave", slog.String("address", key), slog.Any("err", err))
-			continue
-		}
-		b.groupNetMu.Lock()
-		delete(b.groupJoined, key)
-		b.groupNetMu.Unlock()
-		b.logger.Debug("matter.groups.left", slog.String("address", key))
-	}
-	failed := false
-	for key, addr := range wanted {
-		if _, ok := joined[key]; ok {
-			continue
-		}
-		if err := member.JoinGroup(addr); err != nil {
-			failed = true
-			level := slog.LevelInfo
-			b.groupNetMu.Lock()
-			if _, streak := b.groupJoinFailed[key]; streak {
-				level = slog.LevelDebug
-			}
-			if b.groupJoinFailed == nil {
-				b.groupJoinFailed = make(map[string]struct{})
-			}
-			b.groupJoinFailed[key] = struct{}{}
-			b.groupNetMu.Unlock()
-			b.logger.Log(ctx, level, "matter.groups.join_failed",
-				slog.String("address", key), slog.Any("err", err),
-				slog.Duration("retry_in", groupJoinRetryInterval))
-			continue
-		}
-		b.groupNetMu.Lock()
-		delete(b.groupJoinFailed, key)
-		if b.groupJoined == nil {
-			b.groupJoined = make(map[string]net.IP)
-		}
-		b.groupJoined[key] = addr
-		b.groupNetMu.Unlock()
-		b.logger.Debug("matter.groups.joined", slog.String("address", key))
-	}
-	return failed
-}
+// reconcileGroupMemberships runs the membership reconciler
+// ([groupMembership.reconcile]).
+func (b *Bridge) reconcileGroupMemberships() { b.groups.reconcile(b) }
 
 // startGroupNetworking hands the started socket to the reconciler and
 // joins the current memberships.
-func (b *Bridge) startGroupNetworking(member multicastMember) {
-	b.groupNetMu.Lock()
-	b.groupMember = member
-	b.groupNetMu.Unlock()
-	b.reconcileGroupMemberships()
-}
+func (b *Bridge) startGroupNetworking(member multicastMember) { b.groups.start(b, member) }
 
 // stopGroupNetworking leaves every joined address and detaches the
-// socket. Mirrors ServerGroupNetworking.close (:233-247): a socket left
-// with active memberships can hang on close. The socket is detached, then
-// a run in progress is waited for (`await this.#reconciling`), and the
-// joined set is taken under groupNetMu; the leaves — calls on the network
-// — run after it is released (ADR 0026 P6: snapshot, release, call).
-func (b *Bridge) stopGroupNetworking() {
-	b.groupNetMu.Lock()
-	if b.groupJoinRetry != nil {
-		b.groupJoinRetry.Stop()
-		b.groupJoinRetry = nil
-	}
-	member, running := b.groupMember, b.groupReconciling
-	b.groupMember = nil
-	b.groupNetMu.Unlock()
-	if running != nil {
-		<-running
-	}
-	b.groupNetMu.Lock()
-	joined := b.groupJoined
-	b.groupJoined = nil
-	b.groupJoinFailed = nil
-	b.groupNetMu.Unlock()
-	if member == nil {
-		return
-	}
-	for key, addr := range joined {
-		if err := member.LeaveGroup(addr); err != nil {
-			b.logger.Debug("matter.groups.leave_on_stop", slog.String("address", key), slog.Any("err", err))
-		}
-	}
-}
+// socket ([groupMembership.stop]).
+func (b *Bridge) stopGroupNetworking() { b.groups.stop(b) }
 
 // joinedGroupAddresses returns the addresses currently joined (tests).
-func (b *Bridge) joinedGroupAddresses() []string {
-	b.groupNetMu.Lock()
-	defer b.groupNetMu.Unlock()
-	out := make([]string, 0, len(b.groupJoined))
-	for k := range b.groupJoined {
-		out = append(out, k)
-	}
-	return out
-}
+func (b *Bridge) joinedGroupAddresses() []string { return b.groups.joinedAddresses() }
 
 // isGroupDatagram reports whether a datagram's Security Flags name a group
 // session. The Security Flags byte is never obfuscated.

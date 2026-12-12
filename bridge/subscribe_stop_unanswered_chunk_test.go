@@ -31,7 +31,7 @@ func TestManagerStopDoesNotWaitOutAnUnansweredReportChunk(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		const sessionID datatype.SessionID = 93
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-		b.chunkStatusResponseTimeoutOverride = 30 * time.Second
+		b.reports.setChunkTimeoutOverride(30 * time.Second)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 		mgr := subscription.NewManager(subscription.Config{TickInterval: 10 * time.Millisecond}, nil)
@@ -48,7 +48,7 @@ func TestManagerStopDoesNotWaitOutAnUnansweredReportChunk(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Subscribe: %v", err)
 		}
-		b.routing.subTargets.Store(sub.ID, subTarget{
+		b.reports.targetMap().Store(sub.ID, subTarget{
 			subject: contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:     peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
 			exchangeID: 23, sessionID: sessionID, peerInitiator: true,
@@ -89,7 +89,7 @@ func TestSubscriptionCloseEndsAnOngoingReportWait(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		const sessionID datatype.SessionID = 94
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-		b.chunkStatusResponseTimeoutOverride = 30 * time.Second
+		b.reports.setChunkTimeoutOverride(30 * time.Second)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 		mgr := subscription.NewManager(subscription.Config{}, nil)
@@ -106,7 +106,7 @@ func TestSubscriptionCloseEndsAnOngoingReportWait(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Subscribe: %v", err)
 		}
-		b.routing.subTargets.Store(sub.ID, subTarget{
+		b.reports.targetMap().Store(sub.ID, subTarget{
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,

@@ -158,7 +158,7 @@ func TestReadChunkLoopAbortsWhenThePeerNeverAnswers(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		const sessionID datatype.SessionID = 81
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-		b.chunkStatusResponseTimeoutOverride = 200 * time.Millisecond
+		b.reports.setChunkTimeoutOverride(200 * time.Millisecond)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 		// The wildcard read must be authorized to fill more than one chunk:
 		// without a fabric the session has to be PASE (the IM ACL gate fails

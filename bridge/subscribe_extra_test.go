@@ -163,7 +163,7 @@ func TestNoteReportUndelivered_WrongType_IsNoop(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		// Store a string instead of *owedReport to force the type-assertion failure.
-		b.reportCounterOwner.Store(reportCounterKey(0, 55), "not-an-owed-report")
+		b.reports.counterOwnerMap().Store(reportCounterKey(0, 55), "not-an-owed-report")
 		b.noteReportUndelivered(0, 55)
 	})
 }
@@ -174,13 +174,13 @@ func TestNoteReportUndelivered_ZeroSubID_IsNoop(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		b.reportCounterOwner.Store(reportCounterKey(0, 66), &owedReport{})
+		b.reports.counterOwnerMap().Store(reportCounterKey(0, 66), &owedReport{})
 		b.noteReportUndelivered(0, 66)
 		// entry must be gone
-		if _, ok := b.reportCounterOwner.Load(reportCounterKey(0, 66)); ok {
+		if _, ok := b.reports.counterOwnerMap().Load(reportCounterKey(0, 66)); ok {
 			t.Error("reportCounterOwner still has entry after noteReportUndelivered with subID=0")
 		}
-		if _, ok := b.subSendErrorCount.Load(uint32(0)); ok {
+		if _, ok := b.reports.sendErrorCountMap().Load(uint32(0)); ok {
 			t.Error("a failed update counted against subscription 0")
 		}
 	})
@@ -193,9 +193,9 @@ func TestReleaseReportCounter_ZeroIsNoop(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		// Pre-store something to confirm nothing is deleted for counter=0.
-		b.reportCounterOwner.Store(reportCounterKey(0, 1), &owedReport{subID: 42})
+		b.reports.counterOwnerMap().Store(reportCounterKey(0, 1), &owedReport{subID: 42})
 		b.releaseReportCounter(0, 0) // must not panic, must not touch counter=1
-		if _, ok := b.reportCounterOwner.Load(reportCounterKey(0, 1)); !ok {
+		if _, ok := b.reports.counterOwnerMap().Load(reportCounterKey(0, 1)); !ok {
 			t.Error("releaseReportCounter(0) deleted an unrelated counter entry")
 		}
 	})
@@ -207,9 +207,9 @@ func TestReleaseReportCounter_NonZeroDeletesEntry(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		b.reportCounterOwner.Store(reportCounterKey(0, 99), &owedReport{subID: 7})
+		b.reports.counterOwnerMap().Store(reportCounterKey(0, 99), &owedReport{subID: 7})
 		b.releaseReportCounter(0, 99)
-		if _, ok := b.reportCounterOwner.Load(reportCounterKey(0, 99)); ok {
+		if _, ok := b.reports.counterOwnerMap().Load(reportCounterKey(0, 99)); ok {
 			t.Error("releaseReportCounter(99): entry still present, expected deleted")
 		}
 	})

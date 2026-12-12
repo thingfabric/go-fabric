@@ -590,10 +590,9 @@ func (b *Bridge) unsecuredExchangeLive(key HandshakeKey) bool {
 	if b.sigma1RecordHeld(key) {
 		return true
 	}
+	pase := b.sc.paseClaimLive(key, b.clk().Now())
 	b.mu.RLock()
 	tracker := b.outboundReliable
-	pase := !b.paseInFlightSince.IsZero() && b.paseInFlight == key &&
-		b.clk().Now().Sub(b.paseInFlightSince) <= pasePairingTimeout
 	b.mu.RUnlock()
 	if pase {
 		return true
@@ -617,10 +616,8 @@ func (b *Bridge) inboundAckRoute(src net.Addr, hdr *message.Header, proto messag
 	if target, ok := b.replyRoute(key); ok && !isNilRoute(target.src) {
 		return target.src
 	}
-	if raw, ok := b.sessionPeerAddrs.Load(hdr.SessionID); ok {
-		if addr, ok := raw.(net.Addr); ok && !isNilRoute(addr) {
-			return addr
-		}
+	if addr, ok := b.routes.peerAddr(hdr.SessionID); ok && !isNilRoute(addr) {
+		return addr
 	}
 	return nil
 }

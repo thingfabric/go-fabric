@@ -113,7 +113,7 @@ func TestReportSubscription_EmptyPathsRequestsAStatus(t *testing.T) {
 		peerAddr := peerConn.UDPAddr()
 
 		const subID uint32 = 4242
-		b.routing.subTargets.Store(subID, subTarget{
+		b.reports.targetMap().Store(subID, subTarget{
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    peerNodeID,

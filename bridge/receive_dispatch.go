@@ -1063,7 +1063,7 @@ func (b *Bridge) snapshotInvokedClusters(ctx context.Context, d im.Dispatcher, r
 		}
 	}
 	for key := range out {
-		b.invokeCommits.begin(key)
+		b.wiring.beginInvoke(key)
 	}
 	return out
 }
@@ -1220,7 +1220,7 @@ func (b *Bridge) reportInvokeChanges(ctx context.Context, d im.Dispatcher, befor
 			if !ended[key] {
 				ended[key] = true
 				var e endedCommit
-				e.held, e.advance = b.invokeCommits.end(key)
+				e.held, e.advance = b.wiring.endInvoke(key)
 				left[key] = e
 			}
 		}
@@ -1230,7 +1230,7 @@ func (b *Bridge) reportInvokeChanges(ctx context.Context, d im.Dispatcher, befor
 	}()
 	for key, old := range before {
 		now := readCluster(ctx, d, key)
-		changed, advance := b.invokeCommits.end(key)
+		changed, advance := b.wiring.endInvoke(key)
 		ended[key] = true
 		selfReported := selfReportedAttributes(topo, key)
 		for attr, v := range now {

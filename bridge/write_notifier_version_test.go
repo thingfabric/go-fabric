@@ -453,9 +453,9 @@ func TestOverlappingWritesSettleTheHoldOnce(t *testing.T) {
 	b := &Bridge{}
 	first := writeScope{endpoints: []datatype.EndpointNumber{3}}
 	second := writeScope{endpoints: []datatype.EndpointNumber{3}}
-	b.writeHolds.begin(first)
-	b.writeHolds.begin(second)
-	if left := b.writeHolds.holdPaths(ep, mgr, []im.ConcreteAttributePath{p}); len(left) != 0 {
+	b.wiring.holdTable().begin(first)
+	b.wiring.holdTable().begin(second)
+	if left := b.wiring.holdTable().holdPaths(ep, mgr, []im.ConcreteAttributePath{p}); len(left) != 0 {
 		t.Fatal("the notification was not held")
 	}
 	before := ep.ClusterDataVersion(onoffdef.ClusterID)

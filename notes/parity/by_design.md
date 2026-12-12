@@ -1630,13 +1630,15 @@ when Actions or another optional cluster lands.
   comment in encode.go has been replaced with the implementation.
 
 - **L3-D6 PutUintSized / smallest-fit difference:** matter.js
-  `TlvUInt64.encodeTlvInternal` (TlvNumber.ts:112-115) uses smallest-fit width
+  `TlvUInt64` (`TlvNumber.ts:295-300`; `encodeTlvInternal`, `:118-122` at
+  `db91886c`) uses smallest-fit width
   for any schema-declared `uint64` field (e.g. `BigInt(1)` → 1 byte via
-  `TlvLength.OneByte`). go-fabric's `PutUint64` always emits 8 bytes; chip
-  tolerates both widths (TLVReader.cpp:GetValue template). **Implemented
-  helper in Run #02:** `PutUintWidth(tag, value, widthBytes)` now allows
-  callers to emit any exact fixed width. `PutUint64` continues to emit 8 bytes
-  (no wire impact vs Apple Home or chip-tool). Cosmetic difference only.
+  `TlvLength.OneByte`). go-fabric's `PutUint64` emits the smallest width
+  too: it is `e.PutUint(tag, v)` (`tlv/encode.go:130-132`); chip reads
+  every width (`TLVReader::Get(uint64_t&)`, `src/lib/core/TLVReader.cpp:240-255` at `6170af84`). **Implemented helper in
+  Run #02:** `PutUintWidth(tag, value, widthBytes)` allows callers to emit
+  any exact fixed width. (Corrected 2026-12-11, review #26: this entry said
+  `PutUint64` continues to emit 8 bytes, which the code does not.)
 
 - **L3-D7 TlvObject.injectField not implemented:** matter.js
   TlvObject.ts:279-294 provides `injectField` for IM-layer DataVersion
@@ -4186,21 +4188,9 @@ and discriminator checks stay with the server. What is left of this entry
 is the first reason, the port's `OpenWindowParams`. Retire when the
 `WindowController` port takes the generated request.
 
-### BD-Matter-FixedWidthStructs — DeviceTypeList and BasicCommissioningInfo keep their fixed-width encoders
+### BD-Matter-FixedWidthStructs — closed (review #26, WC-E3-K2): the bridge's attribute writer writes every integer at the smallest width
 
-The generated codecs encode every integer at its smallest TLV width, as
-matter.js's `TlvNumber` does, and the measurement, BasicInformation,
-GeneralDiagnostics and DiagnosticLogs values now encode through them. Two
-hand-written encoders in `bridge/reply.go` stay: Descriptor's
-`DeviceTypeList` (`[]descriptor.DeviceTypeStruct`, the generated
-struct) writes DeviceType as a 4-byte and Revision as a 2-byte integer, and
-GeneralCommissioning's `BasicCommissioningInfoStruct` writes both fields as
-2-byte integers. Both record controller-side findings — Apple Home's
-topology decoding and a typed decoder rejecting a narrowed width — that no
-run of this round re-verified, and both are read by every controller during
-commissioning. The wire values are the same; only the widths differ from
-matter.js's. Retire after a commissioning run against Apple Home with the
-generated encoders.
+This item was closed by implementation (review wave C, C-E3; owner decision WC-E3-K2, 2026-12-11). The entry named two hand-written encoders of `bridge/reply.go` with fixed widths, Descriptor's `DeviceTypeList` and GeneralCommissioning's `BasicCommissioningInfoStruct`; the measurement of review finding #26 found nine cases of the writer with a fixed width at thirteen places. Four recorded a controller finding: these two (here: Apple Home's topology decoding and a typed decoder rejecting a narrowed width, which no run of the round re-verified), and the lists of IDs (`[]uint32`) and of endpoint numbers (`[]uint16`), whose finding — Apple's MTRDevice rejecting a list of mixed widths — stood only in a code comment. Five recorded none (Fabrics' VendorID, the Binding list, LockOperation's UserIndex, the AdminPasscodeID of both AccessControl change events). All nine now write the smallest width that holds the value, as matter.js encodes every integer (`packages/types/src/tlv/TlvCodec.ts:117-127`, `TlvNumber.ts:247-300` at `db91886c`); `DeviceTypeList`, the Binding list and the two ID lists encode through cluster/wire, the first two through their generated structs. connectedhomeip reads every width (`TLVReader::Get(uint64_t&)`, `src/lib/core/TLVReader.cpp:240-255`; the narrow getters check only the range, `:204-238`) and its `TLVWriter::Put` for `uint16_t`, `uint32_t` and `uint64_t` chooses the smallest width (`src/lib/core/TLVWriter.cpp:164-167`, `:176-179`, `:188-200` at `6170af84`). The retire condition, a commissioning run against Apple Home, is checked on the merged state through a pre-release of a host bridge before the release of v0.38.0 (owner, 2026-12-11); if that run fails, the change for the four cases with a finding (`DeviceTypeList`, `BasicCommissioningInfoStruct`, the lists of IDs and of endpoint numbers) is reverted. Pinned by `bridge:TestValueWriterCaseSamples`, `bridge:TestResidualIntegersAtTheSmallestWidth` and `examples/reference-bridge:TestValueWriterCasesOfTheFleet`.
 
 ### BD-Matter-Media-HostPorts — the fourteen media servers are the generated definitions plus typed host ports and a state transaction
 
@@ -9398,7 +9388,22 @@ at `db91886c`). The count restarts with every window open
 freshly attached acceptor. PASE failures with no window open are counted as
 well — matter.js has no PASE commissioner then (`:323-327`). A fail-safe
 armed with no window open is not counted (owner decision O-5, 375; `:162`,
-`:170-172`), nor one that outlives its window (`:181-184`). The fail-safe
+`:170-172`), nor one that outlives its window (`:181-184`).
+The count is one counter attributed by the window's generation, which
+advances with every open (`bridge/commissioning_window.go`, `OpenOwnWindow`
+and `OpenWindow`): the first attempt recorded after an open starts it at 0
+(`recordFailedAttempt`). A PASE failure carries no window of its own, so the
+failure of a pairing whose window was replaced while it ran — its Pake step
+still in its handler at the change, or its claim running out under a host
+that keeps its acceptor across the change — counts for the new window, at
+most one per change, where matter.js drops it (the handler is bound to the
+window it was set for, `DeviceCommissioner.ts:249-251`, and
+`#countFailedAttempt` returns when `this.#window !== window`, `:182-184`);
+stricter than matter.js, kept. Pinned by
+`TestPaseFailureOfAReplacedWindowWithoutReattach`,
+`TestPaseFailureOfAReplacedWindowAfterReattach` and
+`TestPaseFailureOfAReplacedWindowInFlight`.
+The fail-safe
 half is counted where the bridge wires `core.GeneralCommissioning`; a host
 with a GeneralCommissioning server of its own has the PASE half only. Pinned by `TestBridge_PaseLockoutExpiresOnItsOwn`,
 `TestBridge_PaseLockoutBacksOffOnRepeatedCaps` and

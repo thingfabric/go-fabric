@@ -76,7 +76,7 @@ func TestReplayedSigma1UnderOtherKeysEndsNoHandshake(t *testing.T) {
 		}
 		attacker.none(300*time.Millisecond, "a captured Sigma1 sent again under other keys")
 		r.b.mu.RLock()
-		records := len(r.b.sigma1Replied)
+		records := r.b.sc.recordCount()
 		r.b.mu.RUnlock()
 		if records != 1 || provider.Active() != 1 {
 			t.Fatalf("after %d replays: %d records, %d adapters; want the victim's alone", maxCaseHandshakes, records, provider.Active())

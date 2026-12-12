@@ -49,14 +49,14 @@ type connRoute struct {
 	// sessions counts the secure sessions bound to the connection:
 	// bindSessionRoute adds one when a session first binds to it,
 	// unbindSessionRoute takes it away again; at zero the connection is
-	// closed. Guarded by Bridge.routeBindMu.
+	// closed. Guarded by sessionRoutes.mu.
 	sessions int
 	// handshakes holds the PASE / CASE handshakes in flight on the
 	// connection, by exchange id: from PBKDFParamRequest / Sigma1 until
 	// the secure session it established binds to the connection, it
 	// fails, or its exchange ends. A connection with a handshake in
 	// flight is not closed when its last secure session goes. Guarded by
-	// Bridge.routeBindMu.
+	// sessionRoutes.mu.
 	handshakes map[datatype.ExchangeID]handshakeHold
 }
 
@@ -103,27 +103,9 @@ func connNetwork(c transport.Conn) string {
 	return remote.Network()
 }
 
-// routeFor returns the reply route for a message that arrived on c:
-// the peer's address for the UDP adapter, the connection's one
-// *connRoute otherwise. A nil connection or UDP peer address yields nil.
-func (b *Bridge) routeFor(c transport.Conn) net.Addr {
-	if c == nil {
-		return nil
-	}
-	if u, ok := c.(*udp.Conn); ok {
-		if u == nil || u.Addr() == nil {
-			return nil
-		}
-		return u.Addr()
-	}
-	if raw, ok := b.connRoutes.Load(c); ok {
-		r, _ := raw.(*connRoute)
-		return r
-	}
-	raw, _ := b.connRoutes.LoadOrStore(c, &connRoute{conn: c})
-	r, _ := raw.(*connRoute)
-	return r
-}
+// routeFor returns the reply route for a message that arrived on c
+// ([sessionRoutes.routeFor]).
+func (b *Bridge) routeFor(c transport.Conn) net.Addr { return b.routes.routeFor(c) }
 
 // routeCarriesLargeMessages reports whether a session on route carries
 // Large Messages: a route over a reliable TCP connection does; a UDP
@@ -202,23 +184,9 @@ func sendVia(listener *udp.Listener, dst net.Addr, datagram []byte) error {
 	}
 }
 
-// bindSessionRoute records dst as the route of secure session sid,
-// called for every message with a new counter that authenticated under
-// it. The UDP path keeps its rule — the source address of the newest such
-// message wins, connectedhomeip's rule; matter.js adopts the address only
-// of a message that opens a new exchange (ExchangeManager.ts:474-480 at
-// db91886c; by_design BD-chip-SessionRouteByNewCounter). A session is
-// never moved
-// between transports or connections: matter.js replaces a session's
-// channel only when both the old and the new one are UDP
-// (MessageChannel.ts:155-164 at db91886c), so a session first seen on a TCP
-// connection stays bound to it, and one first seen over UDP stays on
-// UDP. The binding is what the connection's drop evicts
-// (ExchangeManager.ts:708-722 #sessionsOnChannel at db91886c).
-//
-// "The same session" is the session object, not the id: an id is
-// reused once its session is gone, and the new session binds afresh
-// even where a teardown path left the old entry behind.
+// bindSessionRoute records dst as the route of secure session sid
+// ([sessionRoutes.bind]), and closes the connection whose last session
+// the binding released.
 func (b *Bridge) bindSessionRoute(sid datatype.SessionID, dst net.Addr) {
 	b.mu.RLock()
 	lookup := b.sessions
@@ -227,37 +195,30 @@ func (b *Bridge) bindSessionRoute(sid datatype.SessionID, dst net.Addr) {
 	if lookup != nil {
 		sess, _ = lookup.Lookup(sid)
 	}
-	b.routeBindMu.Lock()
-	prev, loaded := b.sessionPeerAddrs.Load(sid)
-	prevAddr, _ := prev.(net.Addr)
-	if loaded {
-		moves := isConnRoute(prevAddr) || isConnRoute(dst)
-		if moves && prevAddr != dst && sess != nil {
-			if owner, ok := b.sessionRouteOwners.Load(sid); ok && owner == sess {
-				b.routeBindMu.Unlock()
-				return
-			}
-		}
-	}
-	b.sessionPeerAddrs.Store(sid, dst)
-	if sess != nil {
-		b.sessionRouteOwners.Store(sid, sess)
-	}
-	noteSessionTraffic(dst)
-	var closeConn *connRoute
-	if !loaded || prevAddr != dst {
-		if r, ok := dst.(*connRoute); ok && r != nil {
-			r.sessions++
-		}
-		// The entry overwritten here was left behind by a teardown that
-		// never reached unbindSessionRoute: its session is gone, so it
-		// leaves the count of its connection.
-		if r, ok := prevAddr.(*connRoute); ok && r != nil {
-			closeConn = b.releaseConnRouteLocked(r)
-		}
-	}
-	b.routeBindMu.Unlock()
-	b.closeConnRoute(closeConn)
+	b.closeConnRoute(b.routes.bind(sid, dst, sess, b.clk().Now()))
+}
+
+// unbindSessionRoute forgets the route of secure session sid
+// ([sessionRoutes.unbind]), and closes its connection when sid was the
+// last session bound to it.
+func (b *Bridge) unbindSessionRoute(sid datatype.SessionID) {
+	b.closeConnRoute(b.routes.unbind(sid, b.clk().Now()))
+}
+
+// holdHandshake records a PASE (pase) or CASE handshake key starting over
+// src ([sessionRoutes.hold]).
+func (b *Bridge) holdHandshake(src net.Addr, key HandshakeKey, pase bool) {
+	b.routes.hold(src, key, pase, b.clk().Now())
+}
+
+// releaseHandshake ends the hold of the handshake key over src
+// ([sessionRoutes.release]).
+func (b *Bridge) releaseHandshake(src net.Addr, key HandshakeKey) { b.routes.release(src, key) }
+
+// releaseCASEHandshakeEverywhere ends the hold of the CASE handshake key
+// on every connection ([sessionRoutes.releaseCASEEverywhere]).
+func (b *Bridge) releaseCASEHandshakeEverywhere(key HandshakeKey) {
+	b.routes.releaseCASEEverywhere(key)
 }
 
 // sessionTrafficNoter is the capability of a connection whose listener
@@ -281,59 +242,6 @@ func noteSessionTraffic(route net.Addr) {
 	}
 }
 
-// unbindSessionRoute forgets the route of secure session sid, which is
-// closing or closed. When the route is a connection and sid was the last
-// session bound to it, the connection is closed — the Go translation of
-// matter.js ExchangeManager.ts:748-755 at b25ed960
-// #closeTcpChannelIfLastSession, scheduled from :770-788 #deleteSession
-// for every session whose transport channel is TCP. matter.js recounts the
-// live sessions on the channel (#sessionsOnChannel, :708-722); the bridge
-// keeps the count
-// on the route instead. The 10 s first-message timer of the listener is
-// not involved: it covers only a connection that never carried a message.
-func (b *Bridge) unbindSessionRoute(sid datatype.SessionID) {
-	b.routeBindMu.Lock()
-	raw, loaded := b.sessionPeerAddrs.LoadAndDelete(sid)
-	b.sessionRouteOwners.Delete(sid)
-	var closeConn *connRoute
-	if r, ok := raw.(*connRoute); loaded && ok && r != nil {
-		closeConn = b.releaseConnRouteLocked(r)
-	}
-	b.routeBindMu.Unlock()
-	b.closeConnRoute(closeConn)
-}
-
-// releaseConnRouteLocked takes one session off r's count and returns r
-// when that was the last one and no handshake is in flight on it, nil
-// otherwise. The caller holds b.routeBindMu.
-//
-// matter.js counts the unsecured sessions on the channel with the secure
-// ones (ExchangeManager.ts:708-722 at b25ed960 #sessionsOnChannel, both
-// loops at :718-719), so #closeTcpChannelIfLastSession (:748-755) keeps a
-// connection that carries a handshake. A handshake's own end closes
-// nothing: only a secure session's removal schedules the check
-// (#deleteSession :770-788; #addSession :757-768 observes NodeSessions
-// only).
-//
-// A connection kept for its handshake carries no session any more: the
-// connection is told ([sessionsEndedNoter]), so the replies the bridge
-// sends to a peer's unsecured handshake frames do not keep its place at
-// the TCP listener's bound (R3-bound-3402).
-func (b *Bridge) releaseConnRouteLocked(r *connRoute) *connRoute {
-	r.sessions--
-	if r.sessions > 0 {
-		return nil
-	}
-	r.sessions = 0
-	if r.liveHandshakesLocked(b.clk().Now()) > 0 {
-		if n, ok := r.conn.(sessionsEndedNoter); ok {
-			n.NoteSessionsEnded()
-		}
-		return nil
-	}
-	return r
-}
-
 // sessionsEndedNoter is the capability of a connection whose listener
 // counts what is sent on it as session traffic until told that its last
 // session ended (transport/tcp Conn.NoteSessionsEnded).
@@ -347,7 +255,7 @@ type sessionsEndedNoter interface {
 // PASE_PAIRING_TIMEOUT). A CASE hold ends with its handshake — at the
 // latest at its record's deadline ([Bridge.sigma1DeadlineExpired]) — or with
 // the per-exchange CASE state's eviction ([Bridge.ForgetSigma1Replied]). The
-// caller holds b.routeBindMu.
+// caller holds sessionRoutes.mu.
 func (r *connRoute) liveHandshakesLocked(now time.Time) int {
 	for xid, h := range r.handshakes {
 		if h.pase && now.Sub(h.since) > pasePairingTimeout {
@@ -355,60 +263,6 @@ func (r *connRoute) liveHandshakesLocked(now time.Time) int {
 		}
 	}
 	return len(r.handshakes)
-}
-
-// holdHandshake records a PASE (pase) or CASE handshake key starting over
-// src. Only a connection is held; over UDP there is nothing to keep open.
-func (b *Bridge) holdHandshake(src net.Addr, key HandshakeKey, pase bool) {
-	r, ok := src.(*connRoute)
-	if !ok || r == nil || r.conn == nil {
-		return
-	}
-	b.routeBindMu.Lock()
-	defer b.routeBindMu.Unlock()
-	if _, held := r.handshakes[key.ExchangeID]; held {
-		return // a retransmitted first message: the handshake already counts
-	}
-	if r.handshakes == nil {
-		r.handshakes = make(map[datatype.ExchangeID]handshakeHold)
-	}
-	r.handshakes[key.ExchangeID] = handshakeHold{pase: pase, initiator: key.InitiatorNodeID, since: b.clk().Now()}
-}
-
-// releaseHandshake ends the hold of the handshake key over src: a hold on
-// key's exchange id of another initiator stays, so a message sent under
-// another source node id ends no handshake's hold (review II,
-// R2-P6-sec-0304, N3-fixrrdev-2). It never closes the connection — see
-// [Bridge.releaseConnRouteLocked].
-func (b *Bridge) releaseHandshake(src net.Addr, key HandshakeKey) {
-	r, ok := src.(*connRoute)
-	if !ok || r == nil {
-		return
-	}
-	b.routeBindMu.Lock()
-	if h, held := r.handshakes[key.ExchangeID]; held && h.initiator == key.InitiatorNodeID {
-		delete(r.handshakes, key.ExchangeID)
-	}
-	b.routeBindMu.Unlock()
-}
-
-// releaseCASEHandshakeEverywhere ends the hold of the CASE handshake key on
-// every connection — its per-exchange state was evicted. A hold of another
-// initiator on the same exchange id stays: exchange ids are the
-// initiator's choice ([HandshakeKey]).
-func (b *Bridge) releaseCASEHandshakeEverywhere(key HandshakeKey) {
-	b.connRoutes.Range(func(_, v any) bool {
-		r, ok := v.(*connRoute)
-		if !ok || r == nil {
-			return true
-		}
-		b.routeBindMu.Lock()
-		if h, held := r.handshakes[key.ExchangeID]; held && !h.pase && h.initiator == key.InitiatorNodeID {
-			delete(r.handshakes, key.ExchangeID)
-		}
-		b.routeBindMu.Unlock()
-		return true
-	})
 }
 
 // establishedSessionReporter is the optional capability of a PASE or CASE
@@ -683,19 +537,7 @@ func (b *Bridge) handleTCPClose(c *tcp.Conn) {
 // is the connection). Idempotent: a second call evicts only what bound
 // since the first.
 func (b *Bridge) evictConn(c transport.Conn) []datatype.SessionID {
-	b.connRoutes.Delete(c)
-	var (
-		sids   []datatype.SessionID
-		routes []*connRoute
-	)
-	b.sessionPeerAddrs.Range(func(sid datatype.SessionID, v any) bool {
-		r, ok := v.(*connRoute)
-		if ok && r != nil && r.conn == c {
-			sids = append(sids, sid)
-			routes = append(routes, r)
-		}
-		return true
-	})
+	sids, routes := b.routes.evict(c)
 	if len(sids) == 0 {
 		return nil
 	}
@@ -729,8 +571,7 @@ func (b *Bridge) evictSession(sid datatype.SessionID, route *connRoute) {
 	// reliable entries go with the session (purgeSessionState; the reply
 	// routes under ackRouteMu, review II, R2-P2-sess-10).
 	b.purgeSessionState(sid)
-	b.sessionPeerAddrs.Delete(sid)
-	b.sessionRouteOwners.Delete(sid)
+	b.routes.forget(sid)
 
 	b.mu.RLock()
 	reg := b.sessionRegistry

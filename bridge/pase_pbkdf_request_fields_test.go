@@ -130,7 +130,7 @@ func TestPaseAdapter_PBKDFParamRequestWithoutMandatoryFieldRejected(t *testing.T
 			b.attachSharedPaseHandler(adapter())
 			req := pbkdfRequestWith(t, absent(3), absent(4))
 			_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, 7, false, 0), req)
-			if got := b.failedAttempts.Load(); got != 1 {
+			if got := b.gate.attempts(); got != 1 {
 				t.Fatalf("failedAttempts = %d, want 1", got)
 			}
 		})

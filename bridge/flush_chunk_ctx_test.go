@@ -61,7 +61,7 @@ func TestFlushChunkWaitEndsWithItsContext(t *testing.T) {
 			t.Fatalf("topology yielded %d reportable paths, want >=100 so the flush cannot fit one chunk", len(paths))
 		}
 		const subID uint32 = 0x1201
-		b.routing.subTargets.Store(subID, subTarget{
+		b.reports.targetMap().Store(subID, subTarget{
 			subject:             contract.Subject{AuthMode: datatype.AuthModePASE}, // not ACL-gated
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
@@ -70,7 +70,7 @@ func TestFlushChunkWaitEndsWithItsContext(t *testing.T) {
 			sessionID:           sessionID,
 			peerInitiator:       true,
 		})
-		b.subSendErrorCount.Store(subID, sendErrorRetryLimit)
+		b.reports.sendErrorCountMap().Store(subID, sendErrorRetryLimit)
 
 		flushCtx, flushCancel := context.WithCancel(testCtx)
 		defer flushCancel()
@@ -100,10 +100,10 @@ func TestFlushChunkWaitEndsWithItsContext(t *testing.T) {
 		case <-testCtx.Done():
 			t.Fatal("the flush's wait for a non-final chunk did not end with its ctx")
 		}
-		if _, live := b.routing.subTargets.Load(subID); !live {
+		if _, live := b.reports.targetMap().Load(subID); !live {
 			t.Fatal("the flush's ended wait terminated the subscription as a send failure")
 		}
-		if n, _ := b.subSendErrorCount.Load(subID); n != sendErrorRetryLimit {
+		if n, _ := b.reports.sendErrorCountMap().Load(subID); n != sendErrorRetryLimit {
 			t.Fatalf("send failures after the flush's ended wait = %v, want %d", n, sendErrorRetryLimit)
 		}
 	})

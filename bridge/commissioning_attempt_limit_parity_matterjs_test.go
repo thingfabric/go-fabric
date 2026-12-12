@@ -111,7 +111,7 @@ func (r *attemptRig) abandon(t *testing.T) {
 	}
 }
 
-func (r *attemptRig) attempts() int32 { return r.b.failedAttempts.Load() }
+func (r *attemptRig) attempts() int32 { return r.b.gate.attempts() }
 
 func (r *attemptRig) openOwn(t *testing.T) {
 	t.Helper()

@@ -54,7 +54,7 @@ func TestReportSubscriptionEventsSurvivesTransientSendError(t *testing.T) {
 		const subID uint32 = 8383
 		// Point the target at a session the lookup does not know: the send
 		// fails with ErrUnsolicitedSessionMissing before any datagram leaves.
-		b.routing.subTargets.Store(subID, subTarget{
+		b.reports.targetMap().Store(subID, subTarget{
 			subject:             contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
@@ -66,12 +66,12 @@ func TestReportSubscriptionEventsSurvivesTransientSendError(t *testing.T) {
 
 		sub := &subscription.Subscription{ID: subID}
 		b.reportEventsWith(context.Background(), sub, oneEventReport(), noDuePaths)
-		if _, ok := b.routing.subTargets.Load(subID); !ok {
+		if _, ok := b.reports.targetMap().Load(subID); !ok {
 			t.Fatal("subTarget deleted after one failed event report; the subscription can never be reported on again")
 		}
 
 		// Session re-adopted — the next report must reach the peer.
-		b.routing.subTargets.Store(subID, subTarget{
+		b.reports.targetMap().Store(subID, subTarget{
 			subject:             contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
@@ -98,7 +98,7 @@ func TestReportSubscriptionEventsEvictsAfterSendErrorCap(t *testing.T) {
 		_, _, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 		const subID uint32 = 8484
-		b.routing.subTargets.Store(subID, subTarget{
+		b.reports.targetMap().Store(subID, subTarget{
 			subject:             contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
@@ -111,12 +111,12 @@ func TestReportSubscriptionEventsEvictsAfterSendErrorCap(t *testing.T) {
 		sub := &subscription.Subscription{ID: subID}
 		for attempt := 1; attempt <= sendErrorRetryLimit; attempt++ {
 			b.reportEventsWith(context.Background(), sub, oneEventReport(), noDuePaths)
-			if _, ok := b.routing.subTargets.Load(subID); !ok {
+			if _, ok := b.reports.targetMap().Load(subID); !ok {
 				t.Fatalf("subTarget evicted after %d failure(s), want survival up to the cap of %d", attempt, sendErrorRetryLimit)
 			}
 		}
 		b.reportEventsWith(context.Background(), sub, oneEventReport(), noDuePaths)
-		if _, ok := b.routing.subTargets.Load(subID); ok {
+		if _, ok := b.reports.targetMap().Load(subID); ok {
 			t.Errorf("subTarget still routed after %d consecutive failures; an unreachable peer must be reaped", sendErrorRetryLimit+1)
 		}
 	})

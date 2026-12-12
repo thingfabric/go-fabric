@@ -214,12 +214,12 @@ func TestBridge_PaseLockedOutAtCap(t *testing.T) {
 
 		// A well-formed PBKDFParamRequest must now be dropped without
 		// reaching the handler.
-		before := b.failedAttempts.Load()
+		before := b.gate.attempts()
 		reqBytes := buildTestPBKDFParamRequest(t, bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize))
 		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, 9, false, 0), reqBytes); err != nil {
 			t.Fatalf("dispatch while locked out: %v", err)
 		}
-		if got := b.failedAttempts.Load(); got != before {
+		if got := b.gate.attempts(); got != before {
 			t.Errorf("failedAttempts = %d, want %d — a locked-out PASE datagram must not reach the handler", got, before)
 		}
 
@@ -231,7 +231,7 @@ func TestBridge_PaseLockedOutAtCap(t *testing.T) {
 		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, 10, false, 0), reqBytes); err != nil {
 			t.Fatalf("dispatch after re-attach: %v", err)
 		}
-		if got := b.failedAttempts.Load(); got != 0 {
+		if got := b.gate.attempts(); got != 0 {
 			t.Errorf("failedAttempts = %d after a valid request on a fresh acceptor, want 0", got)
 		}
 	})
@@ -287,7 +287,7 @@ func TestBridge_PaseLockout_SurvivesInternalRestore(t *testing.T) {
 		// The backoff streak must survive too — a streak reset to 0 by the
 		// restore would restart the doubling from the base cooldown forever.
 		b.mu.RLock()
-		streak := b.paseLockoutStreak
+		streak := b.gate.lockoutStreak()
 		b.mu.RUnlock()
 		if streak != 1 {
 			t.Errorf("paseLockoutStreak = %d after the cap, want 1 (the restore reset the backoff)", streak)
@@ -354,7 +354,7 @@ func TestBridge_PaseLockoutExpiresOnItsOwn(t *testing.T) {
 		if b.paseLockedOut() {
 			t.Fatal("PASE still locked out after the cooldown expired — an unauthenticated peer can disable pairing permanently")
 		}
-		if got := b.failedAttempts.Load(); got != 0 {
+		if got := b.gate.attempts(); got != 0 {
 			t.Errorf("failedAttempts = %d after the lockout expired, want 0 — the next window of guesses must start from a full budget", got)
 		}
 	})
@@ -376,7 +376,7 @@ func TestBridge_PaseLockoutBacksOffOnRepeatedCaps(t *testing.T) {
 				b.recordFailedAttempt(attemptPASEPairing)
 			}
 			b.mu.RLock()
-			until := b.paseLockoutUntil
+			until := b.gate.lockoutUntil()
 			b.mu.RUnlock()
 			return until.Sub(start)
 		}
@@ -434,11 +434,11 @@ func TestBridge_PaseAbortedByPeerStatusReport(t *testing.T) {
 		if b.claimPaseInFlight(onExchange(datatype.ExchangeID(exchange + 2))) {
 			t.Fatal("a report on another exchange, or a success report, released the handshake")
 		}
-		if got := b.failedAttempts.Load(); got != 0 {
+		if got := b.gate.attempts(); got != 0 {
 			t.Fatalf("failedAttempts = %d before the peer's failure report, want 0", got)
 		}
 		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeStatusReport, datatype.ExchangeID(exchange), false, 0), failure)
-		if got := b.failedAttempts.Load(); got != 1 {
+		if got := b.gate.attempts(); got != 1 {
 			t.Errorf("failedAttempts = %d after the peer's failure report, want 1", got)
 		}
 		if !b.claimPaseInFlight(onExchange(datatype.ExchangeID(exchange + 2))) {

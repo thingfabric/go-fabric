@@ -24,7 +24,7 @@ func TestReportAbandonedBeforeItsRecordIsAFailedUpdate(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		r := newUndeliveredReportRig(t, 0x1601)
-		raw, ok := r.dev.br.routing.subTargets.Load(r.sub.ID)
+		raw, ok := r.dev.br.reports.targetMap().Load(r.sub.ID)
 		if !ok {
 			t.Fatal("no routing target for the subscription")
 		}
@@ -53,10 +53,10 @@ func TestReportAbandonedBeforeItsRecordIsAFailedUpdate(t *testing.T) {
 			t.Error("the abandoned report's update is not settled")
 		}
 
-		if _, held := r.dev.br.reportCounterOwner.Load(reportCounterKey(r.reportSID, counters[len(counters)-1])); held {
+		if _, held := r.dev.br.reports.counterOwnerMap().Load(reportCounterKey(r.reportSID, counters[len(counters)-1])); held {
 			t.Error("the abandoned report's record is still held")
 		}
-		failures, counted := r.dev.br.subSendErrorCount.Load(r.sub.ID)
+		failures, counted := r.dev.br.reports.sendErrorCountMap().Load(r.sub.ID)
 		if !counted || failures != 1 {
 			t.Fatalf("failed updates = %v (counted %v), want 1: a report abandoned before its record is a failed update", failures, counted)
 		}

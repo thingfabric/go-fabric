@@ -141,7 +141,7 @@ func prepareCASE(t *testing.T, r *unsecuredRig, clk clock.Clock) *completedCase 
 // route is the established session's UDP route.
 func (c *completedCase) route(t *testing.T) string {
 	t.Helper()
-	v, ok := c.r.b.sessionPeerAddrs.Load(completedCaseSessionID)
+	v, ok := c.r.b.routes.loadPeer(completedCaseSessionID)
 	if !ok {
 		t.Fatal("the established session has no route")
 	}
@@ -382,7 +382,7 @@ func TestSigma3RetransmissionKeepsNoRecordAlive(t *testing.T) {
 			t.Fatalf("the provider holds %d adapters one TTL after the handshake, want 0", got)
 		}
 		c.r.b.mu.RLock()
-		_, held := c.r.b.sigma1Replied[HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: datatype.ExchangeID(completedCaseExchange)}]
+		_, held := c.r.b.sc.recordOf(HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: datatype.ExchangeID(completedCaseExchange)})
 		c.r.b.mu.RUnlock()
 		if held {
 			t.Fatal("the completed handshake's record outlived its adapter")
@@ -520,7 +520,7 @@ func (c *completedCase) forgetAdapter() {
 func (c *completedCase) recordHeld() bool {
 	c.r.b.mu.RLock()
 	defer c.r.b.mu.RUnlock()
-	_, held := c.r.b.sigma1Replied[HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: datatype.ExchangeID(completedCaseExchange)}]
+	_, held := c.r.b.sc.recordOf(HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: datatype.ExchangeID(completedCaseExchange)})
 	return held
 }
 
@@ -529,7 +529,7 @@ func (c *completedCase) recordHeld() bool {
 // that wait for an acknowledgement.
 func handshakeState(b *Bridge) (records, windows, pending int) {
 	b.mu.RLock()
-	records = len(b.sigma1Replied)
+	records = b.sc.recordCount()
 	b.mu.RUnlock()
 	return records, b.unsecuredWindows.len(), b.outboundReliable.Pending()
 }
@@ -616,8 +616,8 @@ func TestSigma1AgainAfterCompletionBeginsAfresh(t *testing.T) {
 				t.Fatalf("route %T", route)
 			}
 			holds := func() int {
-				c.r.b.routeBindMu.Lock()
-				defer c.r.b.routeBindMu.Unlock()
+				c.r.b.routes.lock()
+				defer c.r.b.routes.unlock()
 				return len(r.handshakes)
 			}
 			for i, step := range []struct {

@@ -116,18 +116,6 @@ type exchangeRouting struct {
 	// caller sweep immediately.
 	lastTimedSweep atomic.Int64
 
-	// subTargets maps an active subscription ID to the routing
-	// metadata the ongoing-report pump needs to ship a fresh
-	// ReportData back to the commissioner: the original UDP src, the
-	// peer's SourceNodeID (echoed as DestNodeID per §4.4.1.2), the
-	// exchange ID, and the operational session ID. Populated by
-	// handleSubscribeRequest after a successful Subscribe; consumed by
-	// [Bridge.reportSubscription] from the manager's reporter
-	// callback.
-	//
-	// map[uint32]subTarget
-	subTargets sync.Map
-
 	// statusResponseWaits stages a per-exchange "next
 	// IM:StatusResponse" rendezvous channel for the Subscribe-Initial
 	// chunk-streaming loop. matter.js's

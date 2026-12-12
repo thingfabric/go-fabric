@@ -8,9 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/datatype"
-
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -72,38 +69,6 @@ func TestExchangeRouting_TimedDeadlinesSessionScoped(t *testing.T) {
 	}
 	if _, ok := raw.(time.Time); !ok {
 		t.Fatalf("value type = %T, want time.Time", raw)
-	}
-}
-
-// TestExchangeRouting_SubTargetsRoundTrip locks in the Store / Load /
-// Delete cycle [Bridge.captureSubTarget] / [Bridge.reportSubscription]
-// / [Bridge.noteSubscriptionSendError] rely on to route ongoing
-// reports back to the subscribing peer.
-func TestExchangeRouting_SubTargetsRoundTrip(t *testing.T) {
-	var r exchangeRouting
-	const subID = uint32(99)
-	want := subTarget{sessionID: 3, exchangeID: 5, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}}
-
-	if _, ok := r.subTargets.Load(subID); ok {
-		t.Fatal("unexpected hit on empty table")
-	}
-
-	r.subTargets.Store(subID, want)
-	raw, ok := r.subTargets.Load(subID)
-	if !ok {
-		t.Fatal("Load: not found after Store")
-	}
-	got, ok := raw.(subTarget)
-	if !ok {
-		t.Fatalf("value type = %T, want subTarget", raw)
-	}
-	if got.sessionID != want.sessionID || got.exchangeID != want.exchangeID || got.subject.Fabric != want.subject.Fabric {
-		t.Errorf("got = %+v, want %+v", got, want)
-	}
-
-	r.subTargets.Delete(subID)
-	if _, ok := r.subTargets.Load(subID); ok {
-		t.Error("entry still present after Delete")
 	}
 }
 

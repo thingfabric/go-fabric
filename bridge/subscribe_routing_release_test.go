@@ -47,7 +47,7 @@ func subscribeAndCapture(t *testing.T, b *Bridge, m *subscription.Manager, sessi
 		message.ProtocolHeader{ExchangeID: 21, Initiator: true},
 		false,
 	)
-	if _, ok := b.routing.subTargets.Load(sub.ID); !ok {
+	if _, ok := b.reports.targetMap().Load(sub.ID); !ok {
 		t.Fatalf("captureSubTarget did not record subscription %d", sub.ID)
 	}
 	return sub.ID
@@ -79,14 +79,14 @@ func TestSubscriptionCloseReleasesBridgeRouting(t *testing.T) {
 				b.AttachSubscriptionManager(m)
 
 				subID := subscribeAndCapture(t, b, m, 9, 4)
-				b.reportCounterOwner.Store(reportCounterKey(9, 4242), &owedReport{subID: subID})
+				b.reports.counterOwnerMap().Store(reportCounterKey(9, 4242), &owedReport{subID: subID})
 
 				tc.close(m, subID)
 
-				if _, ok := b.routing.subTargets.Load(subID); ok {
+				if _, ok := b.reports.targetMap().Load(subID); ok {
 					t.Errorf("subTarget for subscription %d survived %s", subID, tc.name)
 				}
-				if _, ok := b.reportCounterOwner.Load(reportCounterKey(9, 4242)); ok {
+				if _, ok := b.reports.counterOwnerMap().Load(reportCounterKey(9, 4242)); ok {
 					t.Errorf("reportCounterOwner entry for subscription %d survived %s", subID, tc.name)
 				}
 			})

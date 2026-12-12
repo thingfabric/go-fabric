@@ -333,7 +333,7 @@ func TestCASEResumeGiveUpClosesByEntryOnly(t *testing.T) {
 			rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
 			key := HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400}
 			rr.r.b.mu.Lock()
-			delete(rr.r.b.sigma1Replied, key)
+			rr.r.b.sc.dropRecord(key)
 			rr.r.b.mu.Unlock()
 			rr.giveUp()
 			if got := rr.closed(); len(got) != 0 {

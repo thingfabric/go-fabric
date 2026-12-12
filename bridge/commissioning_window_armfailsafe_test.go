@@ -26,7 +26,7 @@ func TestWireCommissioned_ArmFailSafeOverCASEWhileWindowOpen(t *testing.T) {
 	gc, _ := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{})
 	w := NewDisarmedWindowForTest()
 	b := &Bridge{}
-	b.attemptWindow.Store(w)
+	b.gate.setAttemptWindow(w)
 	if err := gc.AttachCommissioningSessions(commissioningSessions{b}); err != nil {
 		t.Fatal(err)
 	}

@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11548,
+  "entry_points": 11566,
   "initializers": 399,
   "entry_packages": [
     ".",
@@ -321,9 +321,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28340,
+    "total_exported": 28357,
     "reachable": 21881,
-    "whitelisted": 6440,
+    "whitelisted": 6457,
     "unreachable": 19
   },
   "by_package": [
@@ -407,7 +407,7 @@
       "package": "bridge",
       "identifier": "Bridge.ControllerRTT",
       "file": "bridge/bridge.go",
-      "line": 3761,
+      "line": 1279,
       "kind": "method"
     },
     {
@@ -1555,6 +1555,34 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestBridgeComponentStateGuardReportsForeignAccess",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/bridge_components_guard_test.go",
+      "line": 64
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestBridgeComponentStateIsPrivate",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/bridge_components_guard_test.go",
+      "line": 53
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestBridgeFieldCount",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/bridge_components_guard_test.go",
+      "line": 108
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestBridgeFileLines",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/bridge_components_guard_test.go",
+      "line": 129
+    },
+    {
+      "package": "bridge",
       "identifier": "TestBridgeStart_AckPumpReclaimsExpiredTimedDeadlines",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/timed_deadline_reclamation_test.go",
@@ -2297,6 +2325,13 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestChangeWiringHostCallbacksOutsideTheLocks",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/change_wiring_test.go",
+      "line": 15
+    },
+    {
+      "package": "bridge",
       "identifier": "TestCheckTimedGate_ExpiredDeadlineRejects",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/receive_test.go",
@@ -2875,6 +2910,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/mutant_c4_peer_w2b2a_test.go",
       "line": 25
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestCommissioningGatePathsUnderWriterPressure",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/commissioning_gate_test.go",
+      "line": 16
     },
     {
       "package": "bridge",
@@ -4365,28 +4407,21 @@
       "identifier": "TestExchangeRouting_ExchangeSrcsRoundTrip",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/exchange_routing_test.go",
-      "line": 22
+      "line": 19
     },
     {
       "package": "bridge",
       "identifier": "TestExchangeRouting_StatusResponseWaitsSwap",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/exchange_routing_test.go",
-      "line": 116
-    },
-    {
-      "package": "bridge",
-      "identifier": "TestExchangeRouting_SubTargetsRoundTrip",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "bridge/exchange_routing_test.go",
-      "line": 82
+      "line": 81
     },
     {
       "package": "bridge",
       "identifier": "TestExchangeRouting_TimedDeadlinesSessionScoped",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/exchange_routing_test.go",
-      "line": 58
+      "line": 55
     },
     {
       "package": "bridge",
@@ -4726,10 +4761,17 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestGroupMembershipHostCallbacksOutsideItsLock",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/group_membership_test.go",
+      "line": 50
+    },
+    {
+      "package": "bridge",
       "identifier": "TestGroupMessageArrivesOverRealMulticast",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/group_messaging_e2e_test.go",
-      "line": 497
+      "line": 494
     },
     {
       "package": "bridge",
@@ -4792,7 +4834,7 @@
       "identifier": "TestGroupWriteReachesASubscriber",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/group_messaging_e2e_test.go",
-      "line": 619
+      "line": 613
     },
     {
       "package": "bridge",
@@ -6294,6 +6336,27 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestPaseFailureOfAReplacedWindowAfterReattach",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/pase_failure_replaced_window_test.go",
+      "line": 79
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestPaseFailureOfAReplacedWindowInFlight",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/pase_failure_replaced_window_test.go",
+      "line": 127
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestPaseFailureOfAReplacedWindowWithoutReattach",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/pase_failure_replaced_window_test.go",
+      "line": 39
+    },
+    {
+      "package": "bridge",
       "identifier": "TestPaseHandlerProvider_ProviderInvokedPerOpcode",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_test.go",
@@ -7421,6 +7484,20 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestReporterTargetsRoundTrip",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/reporter_test.go",
+      "line": 20
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestReporterUnderWriterPressure",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/reporter_test.go",
+      "line": 53
+    },
+    {
+      "package": "bridge",
       "identifier": "TestRequestBooleanFieldOfAnotherTypeAnsweredFailure",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/request_boolean_fields_test.go",
@@ -7474,6 +7551,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/receive_unsecured_dup_test.go",
       "line": 84
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestResidualIntegersAtTheSmallestWidth",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/value_writer_cases_test.go",
+      "line": 324
     },
     {
       "package": "bridge",
@@ -7827,6 +7911,20 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestSCRouterDeadlineCallsTheHost",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/sc_router_test.go",
+      "line": 35
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestSCRouterHostCallbacksOutsideTheLocks",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/sc_router_test.go",
+      "line": 63
+    },
+    {
+      "package": "bridge",
       "identifier": "TestSameNotifierJudgesTheValue",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/uncomparable_r4_test.go",
@@ -8160,6 +8258,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_session_params_test.go",
       "line": 52
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestSessionRoutesUnderWriterPressure",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/session_routes_test.go",
+      "line": 37
     },
     {
       "package": "bridge",
@@ -8621,7 +8726,7 @@
       "identifier": "TestStopGroupNetworkingLeavesWithoutTheLock",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/group_messaging_e2e_test.go",
-      "line": 589
+      "line": 583
     },
     {
       "package": "bridge",
@@ -9532,6 +9637,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/log_redact_test.go",
       "line": 110
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestValueWriterCaseSamples",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/value_writer_cases_test.go",
+      "line": 276
     },
     {
       "package": "bridge",
@@ -32106,7 +32218,7 @@
       "identifier": "TestFleetWireShapes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/wire_shape_test.go",
-      "line": 78
+      "line": 75
     },
     {
       "package": "examples/reference-bridge",
@@ -32653,6 +32765,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/area_closure_test.go",
       "line": 40
+    },
+    {
+      "package": "examples/reference-bridge",
+      "identifier": "TestValueWriterCasesOfTheFleet",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "examples/reference-bridge/value_writer_cases_test.go",
+      "line": 226
     },
     {
       "package": "examples/reference-bridge",

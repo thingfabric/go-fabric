@@ -47,7 +47,7 @@ these interfaces does not drag the host's dependencies into the module.
 | Interface | Implemented by | What it does | When absent |
 | --- | --- | --- | --- |
 | `AttributeChangeNotifier` | a server that holds its state | names exactly the attributes that changed; the bridge advances the DataVersion and reports only those | see `ChangeNotifier` |
-| `ChangeNotifier` | a host source, or a cluster server that forwards its port's notifier | "something changed", without naming what: the bridge reads the reportable attributes of the notifier's own clusters on the endpoint again and compares each with the value it read last. Only the attributes whose value moved are reported, and each of their clusters advances its DataVersion once per notification; a quieter ("Q") attribute's change advances the version at once and its report goes through its throttle; a notification that moved nothing advances and reports nothing. A notification that arrives while a command runs against the cluster, or while a controller's write is applied to the endpoint, is held and counted with that command or write. A root server's notifier is not compared, and is held for a command only: its fire advances the cluster's version and marks every attribute the server lists as reportable (`bridge/subscribe.go`, `wireMeasurementNotifier`, `wireRootNotifiers`; `bridge/write_hold.go`) | **silent**: subscriptions carry only empty keep-alives, and Apple Home shows the sensor as not responding |
+| `ChangeNotifier` | a host source, or a cluster server that forwards its port's notifier | "something changed", without naming what: the bridge reads the reportable attributes of the notifier's own clusters on the endpoint again and compares each with the value it read last. Only the attributes whose value moved are reported, and each of their clusters advances its DataVersion once per notification; a quieter ("Q") attribute's change advances the version at once and its report goes through its throttle; a notification that moved nothing advances and reports nothing. A notification that arrives while a command runs against the cluster, or while a controller's write is applied to the endpoint, is held and counted with that command or write. A root server's notifier is not compared, and is held for a command only: its fire advances the cluster's version and marks every attribute the server lists as reportable (`bridge/subscribe_wiring.go`, `wireMeasurementNotifier`, `wireRootNotifiers`; `bridge/write_hold.go`) | **silent**: subscriptions carry only empty keep-alives, and Apple Home shows the sensor as not responding |
 
 ### Measurements and classification
 
@@ -217,7 +217,7 @@ fails `node.New`. A node that commissions over BLE (`node.Network.BLE`,
 condition, so its RootNode requires NetworkCommissioning, as matter.js
 derives the condition (`ServerEndpointFacts.ts:135-144` at `db021da0`).
 
-*Source: the `bridge` package doc (`bridge/bridge.go`), `bridge/bridge.go` (`AttachCommissioningWindow`), `bridge/pase_close.go` (`commissioningSessions`), `bridge/securechannel.go` (`AttachSessionRegistry`), `bridge/ackpump.go`, `endpoint/devicetype_validation.go` (`assembledNodeConditions`).*
+*Source: the `bridge` package doc (`bridge/bridge.go`), `bridge/bridge_attach.go` (`AttachCommissioningWindow`), `bridge/pase_close.go` (`commissioningSessions`), `bridge/session_close.go` (`AttachSessionRegistry`), `bridge/ackpump.go`, `endpoint/devicetype_validation.go` (`assembledNodeConditions`).*
 
 ### Capabilities the bridge looks for on what is attached
 
@@ -261,7 +261,7 @@ absent at the removal, and the drop before a reused fabric index is
 announced again are the node's (`node/fabric_state.go`); without the node
 they are the host's.
 
-*Source: `bridge/securechannel.go` (`SessionRegistry`, `GracefulCloseNotifierSetter`, `ReannounceTriggerSetter`, `PASECloseNotifierSetter`, `AttachSessionRegistry`, `PASESessionIDLister`, `PeerSessionParamsSource`), `bridge/conn.go` (`ReapExemptionSetter`, `establishedSessionReporter`), `bridge/metrics.go` (`SessionCounter`), `bridge/case_initiator.go` (`PeerSessionLister`, `NewestPeerSessionFinder`), `bridge/ota_provider_link.go` (`PeerActivityReader`, `PeerLossOrder`), `bridge/bridge.go` (`matterEndpointReceiver`, `matterSwitchSubscribable`, `matterSwitchPositionReporter`).*
+*Source: `bridge/securechannel.go` (`PeerSessionParamsSource`), `bridge/session_close.go` (`SessionRegistry`, `GracefulCloseNotifierSetter`, `ReannounceTriggerSetter`, `PASECloseNotifierSetter`, `AttachSessionRegistry`), `bridge/commissioning_attempts.go` (`PASESessionIDLister`), `bridge/conn.go` (`ReapExemptionSetter`, `establishedSessionReporter`), `bridge/metrics.go` (`SessionCounter`), `bridge/case_initiator.go` (`PeerSessionLister`, `NewestPeerSessionFinder`), `bridge/ota_provider_link.go` (`PeerActivityReader`, `PeerLossOrder`), `bridge/bridge_attach.go` (`matterEndpointReceiver`, `matterSwitchSubscribable`, `matterSwitchPositionReporter`).*
 
 ## `<cluster>def.Host`: the kit server's host methods
 

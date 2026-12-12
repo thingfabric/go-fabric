@@ -86,7 +86,7 @@ func TestPaseClaimRunsFromItsFirstRequest(t *testing.T) {
 		if r.b.paseHandshakeOfAnother(other) {
 			t.Fatal("the claim still holds the slot past pasePairingTimeout from its first request")
 		}
-		if got := r.b.failedAttempts.Load(); got != 0 {
+		if got := r.b.gate.attempts(); got != 0 {
 			t.Fatalf("PASE failures before the slot was taken over: %d", got)
 		}
 		commissioner := newPipelinePeer(t, r.b, r.net, other.InitiatorNodeID)
@@ -94,7 +94,7 @@ func TestPaseClaimRunsFromItsFirstRequest(t *testing.T) {
 			t.Fatal(err)
 		}
 		commissioner.recv(mrp.SCOpcodePBKDFParamResponse, "another commissioner after the claim ran out")
-		if got := r.b.failedAttempts.Load(); got != 1 {
+		if got := r.b.gate.attempts(); got != 1 {
 			t.Fatalf("PASE failures after the abandoned claim was taken over: %d, want 1", got)
 		}
 	})
@@ -134,7 +134,7 @@ func TestRepeatedPBKDFParamRequestEndsThePairing(t *testing.T) {
 						t.Fatalf("a repeated PBKDFParamRequest that does not acknowledge the response: dispatch %v, want errPreviousAckMissing", err)
 					}
 					holder.none(300*time.Millisecond, "a repeated PBKDFParamRequest while the response waits for its acknowledgement")
-					if got := r.b.failedAttempts.Load(); got != 0 {
+					if got := r.b.gate.attempts(); got != 0 {
 						t.Fatalf("PASE failures after a refused PBKDFParamRequest: %d, want 0", got)
 					}
 					if !r.b.paseHandshakeOfAnother(HandshakeKey{InitiatorNodeID: 0x600D, ExchangeID: 0x0202}) {
@@ -149,7 +149,7 @@ func TestRepeatedPBKDFParamRequestEndsThePairing(t *testing.T) {
 				if sr, ok := mrp.DecodeStatusReport(report); !ok || sr.General != mrp.GeneralStatusFailure || sr.Protocol != uint16(mrp.SecureChannelStatusInvalidParam) {
 					t.Fatalf("report general %#x code %#x, want failure / InvalidParameter", sr.General, sr.Protocol)
 				}
-				if got := r.b.failedAttempts.Load(); got != 1 {
+				if got := r.b.gate.attempts(); got != 1 {
 					t.Fatalf("PASE failures after a repeated PBKDFParamRequest: %d, want 1", got)
 				}
 				other := HandshakeKey{InitiatorNodeID: 0x600D, ExchangeID: 0x0202}
@@ -206,24 +206,24 @@ func TestFailureReportOfAnotherInitiatorKeepsTheHold(t *testing.T) {
 		hdr := &message.Header{MessageCounter: 5, HasSourceNodeID: true, SourceNodeID: 0x2222}
 		proto := message.ProtocolHeader{Initiator: true, Opcode: uint8(mrp.SCOpcodeStatusReport), ExchangeID: key.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID}
 		_ = b.dispatchSecureChannel(route, hdr, proto, failure)
-		b.routeBindMu.Lock()
+		b.routes.lock()
 		_, held := r.handshakes[key.ExchangeID]
-		b.routeBindMu.Unlock()
+		b.routes.unlock()
 		if !held {
 			t.Fatal("a failure report of another initiator released the hold")
 		}
 		b.settleHandshake(route, HandshakeKey{InitiatorNodeID: 0x2222, ExchangeID: key.ExchangeID}, nil, mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: failure}, nil)
-		b.routeBindMu.Lock()
+		b.routes.lock()
 		_, held = r.handshakes[key.ExchangeID]
-		b.routeBindMu.Unlock()
+		b.routes.unlock()
 		if !held {
 			t.Fatal("a step of another initiator's handshake released the hold")
 		}
 		hdr.SourceNodeID = uint64(key.InitiatorNodeID)
 		_ = b.dispatchSecureChannel(route, hdr, proto, failure)
-		b.routeBindMu.Lock()
+		b.routes.lock()
 		_, held = r.handshakes[key.ExchangeID]
-		b.routeBindMu.Unlock()
+		b.routes.unlock()
 		if held {
 			t.Fatal("the hold's own failure report did not release it")
 		}

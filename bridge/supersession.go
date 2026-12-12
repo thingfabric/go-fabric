@@ -42,7 +42,7 @@ func (b *Bridge) SessionSuperseded(olderID, newerID datatype.SessionID) {
 	// The manager moves first, then the routes of the subscriptions it
 	// moved. A route stored meanwhile — the capture after a Subscribe or a
 	// Restore — is re-pointed by whichever of this loop and
-	// [Bridge.followMovedSession] runs after it: both take subUpdateMu
+	// [Bridge.followMovedSession] runs after it: both take updateMu
 	// after the manager's move. The manager's change hook fires outside
 	// the bridge's locks.
 	m := b.subscriptionManagerLocked()
@@ -62,14 +62,14 @@ func (b *Bridge) SessionSuperseded(olderID, newerID datatype.SessionID) {
 		m.CloseSession(newerID)
 		return
 	}
-	b.subUpdateMu.Lock()
 	var moved int
-	for _, subID := range ids {
-		if b.followMovedSessionLocked(m, subID) {
-			moved++
+	b.reports.withUpdateLock(func() {
+		for _, subID := range ids {
+			if b.followMovedSessionLocked(m, subID) {
+				moved++
+			}
 		}
-	}
-	b.subUpdateMu.Unlock()
+	})
 	if moved > 0 && b.logger != nil {
 		b.logger.Debug("matter.subscribe.session_superseded",
 			slog.Int("from_session_id", int(olderID)),
@@ -178,21 +178,19 @@ func (b *Bridge) followMovedSession(m *subscription.Manager, subID uint32) {
 	if m == nil {
 		return
 	}
-	b.subUpdateMu.Lock()
-	defer b.subUpdateMu.Unlock()
-	b.followMovedSessionLocked(m, subID)
+	b.reports.withUpdateLock(func() { b.followMovedSessionLocked(m, subID) })
 }
 
 // followMovedSessionLocked re-points subID's route at the session the
 // subscription reports on in m, when it differs, and starts the count of
 // failed updates again; it reports whether it did. The caller holds
-// subUpdateMu.
+// updateMu.
 func (b *Bridge) followMovedSessionLocked(m *subscription.Manager, subID uint32) bool {
 	sub, err := m.Get(subID)
 	if err != nil {
 		return false
 	}
-	raw, ok := b.routing.subTargets.Load(subID)
+	raw, ok := b.reports.loadTarget(subID)
 	if !ok {
 		return false
 	}
@@ -201,10 +199,10 @@ func (b *Bridge) followMovedSessionLocked(m *subscription.Manager, subID uint32)
 	if !ok || current == target.sessionID {
 		return false
 	}
-	b.routing.subTargets.Store(subID, b.supersededTarget(target, current))
+	b.reports.storeTarget(subID, b.supersededTarget(target, current))
 	// Failures on the former session say nothing about the new one
 	// (matter.js ServerSubscription.ts:830-831 at db91886c).
-	b.subSendErrorCount.Delete(subID)
+	b.reports.clearSendErrorsLocked(subID)
 	return true
 }
 
@@ -231,7 +229,7 @@ func (b *Bridge) requeueLeftSession(sub *subscription.Subscription, owed *owedRe
 // packages/node/src/node/server/ServerSubscription.ts:569-577 at db91886c
 // (sentOn !== this.session).
 func (b *Bridge) leftSession(subID uint32, sessionID datatype.SessionID) bool {
-	raw, ok := b.routing.subTargets.Load(subID)
+	raw, ok := b.reports.loadTarget(subID)
 	if !ok {
 		return false
 	}

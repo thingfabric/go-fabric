@@ -91,7 +91,7 @@ func TestFlushAfterAnAbortedOngoingReportSends(t *testing.T) {
 			t.Fatal("the StatusResponse found no waiting flush report")
 		}
 		<-flushed
-		if _, counted := r.dev.br.subSendErrorCount.Load(r.sub.ID); counted {
+		if _, counted := r.dev.br.reports.sendErrorCountMap().Load(r.sub.ID); counted {
 			t.Error("the aborted report was counted as a failed update")
 		}
 	})

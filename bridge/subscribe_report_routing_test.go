@@ -120,7 +120,7 @@ func TestReportSubscriptionEventsRidesAFreshBridgeInitiatedExchange(t *testing.T
 			subID             uint32 = 8585
 			subscribeExchange uint16 = 17
 		)
-		b.routing.subTargets.Store(subID, subTarget{
+		b.reports.targetMap().Store(subID, subTarget{
 			subject:             contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
@@ -168,7 +168,7 @@ func TestOngoingReportsFollowThePeerAddressOfLaterInboundTraffic(t *testing.T) {
 		newAddr := newConn.UDPAddr()
 
 		const subID uint32 = 8686
-		b.routing.subTargets.Store(subID, subTarget{
+		b.reports.targetMap().Store(subID, subTarget{
 			subject:             contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:                 oldAddr,
 			hasPeerSourceNodeID: true,

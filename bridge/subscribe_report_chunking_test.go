@@ -254,7 +254,7 @@ func TestReportSubscriptionChunksAnOversizedOngoingReport(t *testing.T) {
 		}
 
 		const subID uint32 = 8181
-		b.routing.subTargets.Store(subID, subTarget{
+		b.reports.targetMap().Store(subID, subTarget{
 			subject:             contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
@@ -303,7 +303,7 @@ func TestReportSubscriptionEventsChunksAnOversizedReport(t *testing.T) {
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 		const subID uint32 = 8282
-		b.routing.subTargets.Store(subID, subTarget{
+		b.reports.targetMap().Store(subID, subTarget{
 			subject:             contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
@@ -337,7 +337,7 @@ func TestReportSubscriptionEventsChunksAnOversizedReport(t *testing.T) {
 		if len(counts) < 2 {
 			t.Fatalf("peer received %d ReportData datagram(s) for %d events; want >=2 chunks", len(counts), len(events))
 		}
-		if _, ok := b.routing.subTargets.Load(subID); !ok {
+		if _, ok := b.reports.targetMap().Load(subID); !ok {
 			t.Error("subTarget was deleted; a chunked event report must not be treated as a send failure")
 		}
 	})
@@ -355,7 +355,7 @@ func TestOngoingReportWaitsForEachChunksStatusResponse(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		const sessionID datatype.SessionID = 73
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-		b.chunkStatusResponseTimeoutOverride = 200 * time.Millisecond
+		b.reports.setChunkTimeoutOverride(200 * time.Millisecond)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 		var paths []im.ConcreteAttributePath
 		for _, ep := range b.Topology().Endpoints {
@@ -364,7 +364,7 @@ func TestOngoingReportWaitsForEachChunksStatusResponse(t *testing.T) {
 			}
 		}
 		const subID uint32 = 8383
-		b.routing.subTargets.Store(subID, subTarget{
+		b.reports.targetMap().Store(subID, subTarget{
 			subject: contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:     peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
 			exchangeID: 14, sessionID: sessionID, peerInitiator: true,
@@ -407,7 +407,7 @@ func TestOngoingReportChunkPiggybacksTheStatusResponseAck(t *testing.T) {
 			}
 		}
 		const subID uint32 = 8484
-		b.routing.subTargets.Store(subID, subTarget{
+		b.reports.targetMap().Store(subID, subTarget{
 			subject: contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:     peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
 			exchangeID: 15, sessionID: sessionID, peerInitiator: true,

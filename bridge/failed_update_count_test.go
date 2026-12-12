@@ -25,8 +25,8 @@ func TestFailedUpdateCountIsOneStep(t *testing.T) {
 	errSend := errors.New("send failed")
 	for round := range rounds {
 		b := &Bridge{}
-		b.routing.subTargets.Store(subID, subTarget{})
-		b.subSendErrorCount.Store(subID, 1)
+		b.reports.targetMap().Store(subID, subTarget{})
+		b.reports.sendErrorCountMap().Store(subID, 1)
 
 		start := make(chan struct{})
 		var wg sync.WaitGroup
@@ -41,7 +41,7 @@ func TestFailedUpdateCountIsOneStep(t *testing.T) {
 		close(start)
 		wg.Wait()
 
-		raw, counted := b.subSendErrorCount.Load(subID)
+		raw, counted := b.reports.sendErrorCountMap().Load(subID)
 		if counted && raw != 1 {
 			t.Fatalf("round %d: %v failed updates counted after a failed and a delivered update, want none or 1", round, raw)
 		}
@@ -58,14 +58,14 @@ func TestFailedUpdateCountDoesNotOutliveItsSubscription(t *testing.T) {
 	const subID = uint32(91)
 	errSend := errors.New("send failed")
 	kept := func(b *Bridge) bool {
-		_, count := b.subSendErrorCount.Load(subID)
+		_, count := b.reports.sendErrorCountMap().Load(subID)
 		return count
 	}
 
 	t.Run("a failure after the release", func(t *testing.T) {
 		t.Parallel()
 		b := &Bridge{}
-		b.routing.subTargets.Store(subID, subTarget{})
+		b.reports.targetMap().Store(subID, subTarget{})
 		b.releaseSubscriptionRouting(subID)
 		b.noteSubscriptionSendError(subID, "report", errSend)
 		if kept(b) {
@@ -77,8 +77,8 @@ func TestFailedUpdateCountDoesNotOutliveItsSubscription(t *testing.T) {
 		t.Parallel()
 		for round := range 2000 {
 			b := &Bridge{}
-			b.routing.subTargets.Store(subID, subTarget{})
-			b.subSendErrorCount.Store(subID, sendErrorRetryLimit)
+			b.reports.targetMap().Store(subID, subTarget{})
+			b.reports.sendErrorCountMap().Store(subID, sendErrorRetryLimit)
 			start := make(chan struct{})
 			var wg sync.WaitGroup
 			for range 2 {
@@ -89,7 +89,7 @@ func TestFailedUpdateCountDoesNotOutliveItsSubscription(t *testing.T) {
 			}
 			close(start)
 			wg.Wait()
-			if _, live := b.routing.subTargets.Load(subID); live {
+			if _, live := b.reports.targetMap().Load(subID); live {
 				t.Fatalf("round %d: the subscription was not reaped", round)
 			}
 			if kept(b) {
