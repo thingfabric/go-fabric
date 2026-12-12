@@ -10,9 +10,15 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
-### Changed
+## [0.38.1] — 2026-12-12
+
+After v0.38.0, a patch release: a store transaction that reads before it writes waits out `busy_timeout` for a concurrent writer instead of failing with `SQLITE_BUSY` (issue 778), which go-fabric-server's commissionings ran into. No API change.
+
+### Fixed
 
 - `store.OpenSQLite`, and with it `node.StorePath` and `controller.OpenDB`: every transaction that is not read-only begins IMMEDIATE (modernc.org/sqlite's `_txlock=immediate` in the DSN), so a store transaction that reads before it writes waits out `busy_timeout` for a concurrent writer instead of failing (issue 778). Before, such a transaction began as a read transaction, and SQLite refused its upgrade beside another writer with `SQLITE_BUSY` at once. A controller's client store failed a node record's save that way during a commissioning, and `Pair` then waited for its context because the discovery had no candidate left. `(*store.Store).LoadDoorLockAuth` reads in a read-only transaction and takes no write lock. A host that hands the module its own handle (`node.StoreDB`, `controller.Config.DB`) should add `_txlock=immediate` to its DSN; `docs/guides/persistence.md` shows it.
+
+### Changed
 
 - `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.38.0` (was `v0.37.0`) and are tagged `ble/bluez/v0.38.0`, `ble/esphome/v0.38.0` and `wifi/wpasupplicant/v0.38.0` at this commit; `examples/ble-wifi-light` requires the three at `v0.38.0`. `ble/bluez` and `ble/esphome` changed since `v0.37.0` — breaking for `ble/bluez` (concrete radios, a leading `ctx` on the platform constructors, `NewPeripheral` taking the `PeripheralOptions`) and for the `ble/esphome` constructor's `ctx`; the entries and their migrations are under [0.38.0]. `wifi/wpasupplicant` changed only in its dependencies.
 
@@ -8291,7 +8297,8 @@ consumer of an older pseudo-version should read.
   earlier than it was. Both fields are gone; the commit holding the file is
   its provenance.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.38.0...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.38.1...HEAD
+[0.38.1]: https://github.com/thingfabric/go-fabric/compare/v0.38.0...v0.38.1
 [0.38.0]: https://github.com/thingfabric/go-fabric/compare/v0.37.0...v0.38.0
 [0.37.0]: https://github.com/thingfabric/go-fabric/compare/v0.36.1...v0.37.0
 [0.36.1]: https://github.com/thingfabric/go-fabric/compare/v0.36.0...v0.36.1
