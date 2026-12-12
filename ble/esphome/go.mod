@@ -5,7 +5,7 @@ go 1.27.4
 require (
 	github.com/flynn/noise v1.1.0
 	github.com/miekg/dns v1.1.74
-	golang.org/x/crypto v0.59.0
+	golang.org/x/crypto v0.60.0
 	thingfabric.dev/go-fabric v0.37.0
 )
 
