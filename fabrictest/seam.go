@@ -49,13 +49,13 @@ type seamController struct{ c *Controller }
 func (s seamController) Exchanges() *exchange.Manager {
 	s.c.mu.RLock()
 	defer s.c.mu.RUnlock()
-	return s.c.mgr
+	return s.c.stack.Exchanges
 }
 
 func (s seamController) Names() *discovery.Names {
 	s.c.mu.RLock()
 	defer s.c.mu.RUnlock()
-	return s.c.names
+	return s.c.stack.Names
 }
 
 func (s seamController) Peers() *peer.Set {
@@ -64,16 +64,16 @@ func (s seamController) Peers() *peer.Set {
 	return s.c.set
 }
 
-func (s seamController) Resumption() *handshake.MemoryResumptionStore {
+func (s seamController) Resumption() handshake.ResumptionStore {
 	s.c.mu.RLock()
 	defer s.c.mu.RUnlock()
-	return s.c.resume
+	return s.c.stack.Resumption
 }
 
 func (s seamController) Subscriptions() *interaction.Subscriptions {
 	s.c.mu.RLock()
 	defer s.c.mu.RUnlock()
-	return s.c.subs
+	return s.c.stack.Subscriptions
 }
 
 // seamPair is the fabrictestseam view of a pair.

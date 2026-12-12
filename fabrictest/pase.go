@@ -29,7 +29,7 @@ func (c *Controller) PASE(ctx context.Context, d *Device) (*Pair, error) {
 	// One stack for the whole call, read under the lock a Restart takes
 	// (R2-P6-conc-2509).
 	c.mu.RLock()
-	com, mgr := c.com, c.mgr
+	com, mgr := c.com, c.stack.Exchanges
 	c.mu.RUnlock()
 	s, err := runValue(ctx, c.site, func(ctx context.Context) (*exchange.Session, error) {
 		s, _, err := com.EstablishPASE(ctx, commissioner.PASEOptions{Passcode: d.Passcode(), Addresses: []*net.UDPAddr{d.Addr()}})

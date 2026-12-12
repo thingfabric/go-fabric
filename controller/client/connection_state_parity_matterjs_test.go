@@ -143,6 +143,13 @@ func TestConnectionStateParityMatterJS(t *testing.T) {
 		}
 		cp.eventually(t, "the subscription active again", cp.node.SubscriptionActive)
 		cp.eventually(t, "Connected", func() bool { return cp.state() == client.Connected })
+		// The state is visible before the hooks have run (recompute
+		// releases mu, then calls them, the controller's own observers
+		// first), so the log is what to wait for.
+		cp.eventually(t, "the Connected transition in the log", func() bool {
+			got := log.since(mark)
+			return len(got) > 0 && got[len(got)-1] == client.Connected
+		})
 		got := log.since(mark)
 		if !slices.Contains(got, client.Reconnecting) || got[len(got)-1] != client.Connected {
 			t.Errorf("transitions %v, want Reconnecting on the way and Connected last", got)

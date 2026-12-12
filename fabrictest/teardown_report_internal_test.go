@@ -41,27 +41,17 @@ func (l *loggingTB) has(part string) bool {
 	return false
 }
 
-// TestTeardownAndServeErrorsAreReported (R2-P6-test-2519 a, b): an error
-// of what the site closes, and a controller socket's serve that ends
-// before the stack stopped it, reach the test's log instead of being
-// dropped.
-func TestTeardownAndServeErrorsAreReported(t *testing.T) {
+// TestTeardownErrorsAreReported (R2-P6-test-2519 a): an error of what the
+// site closes reaches the test's log instead of being dropped. The serve
+// of a controller's socket that ends before the controller stopped it
+// (b) is the controller's own report since the harness builds through
+// controller.New (controller TestServeExitIsLogged).
+func TestTeardownErrorsAreReported(t *testing.T) {
 	t.Parallel()
 	tb := &loggingTB{T: t, logged: make(chan struct{}, 1)}
 	s := NewSite(tb, Options{})
 	s.logTeardown("probe", errors.New("refused"))
 	if !tb.has("probe: refused") {
 		t.Error("a teardown error was not logged")
-	}
-	c := s.AddController(ControllerOptions{})
-	c.mu.RLock()
-	l := c.listener
-	c.mu.RUnlock()
-	if err := l.Close(); err != nil {
-		t.Fatal(err)
-	}
-	// Unreported, this waits for go test's timeout.
-	for !tb.has("the socket's serve ended") {
-		<-tb.logged
 	}
 }

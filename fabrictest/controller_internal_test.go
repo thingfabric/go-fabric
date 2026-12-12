@@ -5,8 +5,8 @@ package fabrictest
 
 import (
 	"context"
+	"errors"
 	"log/slog"
-	"strings"
 	"testing"
 	"time"
 
@@ -30,7 +30,7 @@ func TestControllerFailedStartReleasesItsAddress(t *testing.T) {
 	defer cancel()
 	broken = true
 	err := c.Restart(ctx)
-	if err == nil || !strings.Contains(err.Error(), "client registry") {
+	if !errors.Is(err, client.ErrConfig) {
 		t.Fatalf("Restart with a broken registry: %v, want the registry's error", err)
 	}
 	l, err := site.listen(c.index, nil)
