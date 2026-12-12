@@ -11019,7 +11019,7 @@
       "path": "packages/types/test/common/StatusResponseErrorTest.ts",
       "status": "excluded",
       "class": "js-runtime-only",
-      "reason": "The class families (local and received specialisations, identity, prototype checks) of matter.js's StatusResponseError; a Go status is an im.StatusCode carried by an error value.",
+      "reason": "The class families (local and received specialisations, identity, prototype checks) of matter.js's StatusResponseError; a Go status is a contract.Status carried by an error value.",
       "snapshotSha": "58c4df70e183b77256ed43157fd87b1ad5d29df5"
     },
     {

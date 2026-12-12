@@ -1504,7 +1504,7 @@ names the `it` cases that will not be ported, each with its class and reason. Th
 
 | file | lines | status | Go tests or class | note |
 | --- | ---: | --- | --- | --- |
-| StatusResponseErrorTest.ts | 145 | excluded | `js-runtime-only` | The class families (local and received specialisations, identity, prototype checks) of matter.js's StatusResponseError; a Go status is an im.StatusCode carried by an error value. |
+| StatusResponseErrorTest.ts | 145 | excluded | `js-runtime-only` | The class families (local and received specialisations, identity, prototype checks) of matter.js's StatusResponseError; a Go status is a contract.Status carried by an error value. |
 
 ## types/test/datatype
 

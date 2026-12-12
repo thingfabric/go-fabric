@@ -3500,7 +3500,7 @@ matter.js's `#actuate` calls the `handleLockOperation` hook and, when it
 throws, emits LockOperationError with the reason `hardwareFailureReason`
 derives and answers **FAILURE** whatever the error was
 (`DoorLockServer.ts:1033-1038`). The Go server emits the same event and
-answers the error's IM status when it carries one (`im.StatusCode`),
+answers the error's IM status when it carries one (`contract.Status`),
 FAILURE otherwise — the rule every other host port follows
 (`thermo.Sink`, `cover.Mover`, `BD-Matter-WindowCovering-MoverOperationalStatus`),
 so a host that knows its lock is busy can say BUSY. The OperationError in
