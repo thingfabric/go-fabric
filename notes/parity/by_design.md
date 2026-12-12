@@ -5014,6 +5014,29 @@ matter.js's `packages/protocol/test/session/SessionParametersTest.ts` has
 no case for an interval of 0 (its 0 cases are `maxPathsPerInvoke`, `:22-23`,
 and `maxTcpMessageSize`, `:93-94`).
 
+### BD-Matter-Controller-EmptyLabelKeepsStored — an empty configured fabric label leaves a loaded fabric's label as stored
+
+matter.js sets the configured label again on every start: `defaultFabric`
+re-sets it on a loaded fabric whenever it differs, with no exception for
+an empty one (`packages/protocol/src/fabric/FabricAuthority.ts:96-98` at
+`db91886c`; a new fabric takes it in `createFabric`, `:155`), and the node
+controller refuses an undefined or empty `adminFabricLabel` outright
+(`packages/node/src/behavior/system/controller/ControllerBehavior.ts:57-58`;
+it updates every pre-existing fabric's label, `:230-235`). Here
+`controller.Config.Label` is applied on every start too, but `""` skips the
+re-set and keeps the label the loaded fabric holds
+(`controller/commissioner/fabricauthority.go:165-169`, documented at
+`controller/controller.go:132-137`, at `72eb9f5b3`); `controller.New` does
+not refuse it. `fabrictest`'s restart passes `""`
+(`fabrictest/controller.go:209-212`), plan decision WC-C6-769-5.
+
+By design. A label a program sets at run time (`client.Registry.SetFabricLabel`)
+survives a restart without the program writing it back into its
+configuration, and a program that names no label needs none; a non-empty
+configured label still wins, as in matter.js. Pinned by
+`controller/client:TestSetFabricLabel` (the label set at run time is kept
+across `Restart`). Review C6 N4, plan decision WC-C6-FIX-1.
+
 ### BD-Matter-MonotonicClockTests — session and peer-loss time runs on the monotonic clock
 
 matter.js stamps a session's creation on `Time.nowUs` (`session/Session.ts:59-60`
