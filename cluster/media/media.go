@@ -331,7 +331,10 @@ func storeState[S any, P interface {
 
 // State returns a copy of the state the store holds: what the last
 // command committed or the host set last, through whichever store path.
-// An attribute the selection does not serve reads as its zero value.
+// The attributes are the ones one store left, read together under the
+// server's lock ([specserver.StateOf]): a host set of two attributes is
+// in it whole or not at all. An attribute the selection does not serve
+// reads as its zero value.
 func (s *stateful[S]) State() S {
 	return s.clone(s.read(s.srv))
 }

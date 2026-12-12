@@ -452,6 +452,33 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (a
 	return s.Value(attrID)
 }
 
+// snapshotRead is [Server.MatterRead] over the stored values as one store
+// left them: they are copied under s.mu in one step, as a store writes
+// them ([Server.storeWith]). FeatureMap, ClusterRevision and the served
+// set are fixed at construction; the [Source] answers at the read, ahead
+// of the copy, as MatterRead asks it. The copy is shallow: a stored value is
+// replaced by a store, never changed in place.
+func (s *Server) snapshotRead() func(datatype.AttributeID) (any, bool) {
+	s.mu.Lock()
+	vals := maps.Clone(s.values)
+	s.mu.Unlock()
+	return func(attrID datatype.AttributeID) (any, bool) {
+		if v, ok := s.ReadGlobal(attrID); ok {
+			return v, true
+		}
+		if !s.Serves(attrID) {
+			return nil, false
+		}
+		if s.source != nil {
+			if v, ok := s.source.MatterAttribute(attrID); ok {
+				return v, true
+			}
+		}
+		v, ok := vals[attrID]
+		return v, ok
+	}
+}
+
 // Value returns the stored value of attrID; false when none is stored.
 func (s *Server) Value(attrID datatype.AttributeID) (any, bool) {
 	s.mu.Lock()
