@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11580,
+  "entry_points": 11582,
   "initializers": 399,
   "entry_packages": [
     ".",
@@ -321,9 +321,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28138,
+    "total_exported": 28140,
     "reachable": 21657,
-    "whitelisted": 6462,
+    "whitelisted": 6464,
     "unreachable": 19
   },
   "by_package": [
@@ -24648,6 +24648,13 @@
     },
     {
       "package": "controller/client",
+      "identifier": "TestIntervalIsThePointerOfD",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/client/same_subscribe_options_test.go",
+      "line": 35
+    },
+    {
+      "package": "controller/client",
       "identifier": "TestLITSupportedParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/icd_lit_supported_parity_matterjs_test.go",
@@ -25044,6 +25051,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/invoke_network_internal_test.go",
       "line": 18
+    },
+    {
+      "package": "controller/client",
+      "identifier": "TestSameSubscribeOptions",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/client/same_subscribe_options_test.go",
+      "line": 13
     },
     {
       "package": "controller/client",
