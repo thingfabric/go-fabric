@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Changed
+
+- `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.38.0` (was `v0.37.0`) and are tagged `ble/bluez/v0.38.0`, `ble/esphome/v0.38.0` and `wifi/wpasupplicant/v0.38.0` at this commit; `examples/ble-wifi-light` requires the three at `v0.38.0`. `ble/bluez` and `ble/esphome` changed since `v0.37.0` — breaking for `ble/bluez` (concrete radios, a leading `ctx` on the platform constructors, `NewPeripheral` taking the `PeripheralOptions`) and for the `ble/esphome` constructor's `ctx`; the entries and their migrations are under [0.38.0]. `wifi/wpasupplicant` changed only in its dependencies.
+
 ## [0.38.0] — 2026-12-12
 
 After v0.37.0, and breaking across the public API (architecture review waves B and C, no deprecation window before v1.0.0): cluster servers whose host setters return their refusal, the bridge and Interaction Model paths of wave B, the security path, client and controller API and BLE of wave B; in wave C one `datatype.Privilege` and `AuthMode` in the foundation, typed cluster definitions and ports (`HasFeature`, enum types in port signatures, one port method per command), a typed host surface (an accessor per cluster and device type, typed nullable patches), one IM status type `contract.Status` (`im.StatusCode` removed, generated cluster definitions included), the bridge decomposed into components with their own locks (ADR 0005 amendment) and its attribute values written by `cluster/wire` at the smallest width, and `fabrictest` building its controllers through `controller.New`. Also in this release: store snapshots for hot add-on backups (issue 763), `Close(ctx)` across the exchange port (issue 739), the responder's mDNS sockets and the multicast interface on Windows (issues 744, 741), the store schema applied in one transaction (issue 749), and the dependency bumps for v0.38.0. Upgrading requires source changes; every entry marked **Breaking** under Changed and Removed carries its migration.
