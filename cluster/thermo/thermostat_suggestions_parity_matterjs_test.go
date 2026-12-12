@@ -1351,7 +1351,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := decodeAtomicResponse(t, r); got.StatusCode != tdef.StatusSuccess {
+			if got := decodeAtomicResponse(t, r); got.StatusCode != contract.StatusSuccess {
 				t.Fatalf("CommitWrite %+v", got)
 			}
 			got := readSuggestions(t, p.srv)

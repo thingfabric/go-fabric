@@ -62,7 +62,7 @@ func (p *refusingPorts) CommitSchedules(_ context.Context, schedules []tdef.Sche
 // raised by this module's host ports (W3-clua1-02).
 func TestParityMatterJS_AtomicCommitIsOneUnit(t *testing.T) {
 	presetsAttr, schedulesAttr := tdef.AttrPresets, tdef.AttrSchedules
-	status := func(attr datatype.AttributeID, code tdef.Status) tdef.AtomicResponseAttributeStatusEntry {
+	status := func(attr datatype.AttributeID, code contract.Status) tdef.AtomicResponseAttributeStatusEntry {
 		return tdef.AtomicResponseAttributeStatusEntry{AttributeId: attr, StatusCode: code}
 	}
 
@@ -77,8 +77,8 @@ func TestParityMatterJS_AtomicCommitIsOneUnit(t *testing.T) {
 		atomicAs(t, s, atomicBeginWrite, both)
 		stage(t, s, presetsAttr, append(s.Presets(), newUnoccupiedPreset()))
 		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{scheduleAt(360)})
-		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), tdef.StatusFailure,
-			status(presetsAttr, tdef.StatusFailure), status(schedulesAttr, tdef.StatusFailure))
+		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), contract.StatusFailure,
+			status(presetsAttr, contract.StatusFailure), status(schedulesAttr, contract.StatusFailure))
 		if got := s.Presets(); len(got) != len(before) {
 			t.Errorf("presets %d after the refused commit, want the %d before it", len(got), len(before))
 		}
@@ -102,8 +102,8 @@ func TestParityMatterJS_AtomicCommitIsOneUnit(t *testing.T) {
 		atomicAs(t, s, atomicBeginWrite, order)
 		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{scheduleAt(360)})
 		stage(t, s, presetsAttr, append(s.Presets(), newUnoccupiedPreset()))
-		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, order), tdef.StatusFailure,
-			status(schedulesAttr, tdef.StatusResourceExhausted), status(presetsAttr, tdef.StatusResourceExhausted))
+		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, order), contract.StatusFailure,
+			status(schedulesAttr, contract.StatusResourceExhausted), status(presetsAttr, contract.StatusResourceExhausted))
 		if len(s.Schedules()) != 0 || len(s.Presets()) != 1 {
 			t.Errorf("schedules %d presets %d after the refused commit, want 0 and 1", len(s.Schedules()), len(s.Presets()))
 		}

@@ -15,6 +15,7 @@ package jointfabricdatastore
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
@@ -246,7 +247,7 @@ var DatastoreACLEntryStructDef = &spec.Struct{Name: "DatastoreACLEntryStruct", F
 type DatastoreStatusEntryStruct struct {
 	State           DatastoreStateEnum // 0: DatastoreStateEnum, M
 	UpdateTimestamp uint32             // 1: epoch-s, M
-	FailureCode     Status             // 2: status, M
+	FailureCode     contract.Status    // 2: status, M
 }
 
 // EncodeTLV implements spec.Encodable.
@@ -254,7 +255,7 @@ func (v DatastoreStatusEntryStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutUint[DatastoreStateEnum](enc, tlv.ContextTag(0), v.State)
 	spec.PutUint[uint32](enc, tlv.ContextTag(1), v.UpdateTimestamp)
-	spec.PutUint[Status](enc, tlv.ContextTag(2), v.FailureCode)
+	spec.PutUint[contract.Status](enc, tlv.ContextTag(2), v.FailureCode)
 	_ = enc.EndContainer()
 }
 
@@ -263,7 +264,7 @@ func (v *DatastoreStatusEntryStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "DatastoreStatusEntryStruct",
 		spec.Bind(0, "State", true, &v.State, spec.DecodeUint[DatastoreStateEnum](8)),
 		spec.Bind(1, "UpdateTimestamp", true, &v.UpdateTimestamp, spec.DecodeUint[uint32](32)),
-		spec.Bind(2, "FailureCode", true, &v.FailureCode, spec.DecodeUint[Status](8)),
+		spec.Bind(2, "FailureCode", true, &v.FailureCode, spec.DecodeUint[contract.Status](8)),
 	)
 }
 
@@ -271,7 +272,7 @@ func (v *DatastoreStatusEntryStruct) DecodeTLV(n spec.Node) error {
 var DatastoreStatusEntryStructDef = &spec.Struct{Name: "DatastoreStatusEntryStruct", Fields: []spec.Field{
 	{ID: 0, Name: "State", Type: spec.Type{Name: "DatastoreStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: DatastoreStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "UpdateTimestamp", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 2, Name: "FailureCode", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "FailureCode", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // DatastoreStateEnum is the DatastoreStateEnum enum8.
@@ -291,83 +292,6 @@ var DatastoreStateEnumDef = &spec.Enum{Name: "DatastoreStateEnum", Bits: 8, Valu
 	{Value: 1, Name: "Committed", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "DeletePending", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "CommitFailed", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-}}
-
-// Status is the status enum8.
-type Status uint8
-
-// Status values.
-const (
-	StatusSuccess                   Status = 0
-	StatusFailure                   Status = 1
-	StatusInvalidSubscription       Status = 125
-	StatusUnsupportedAccess         Status = 126
-	StatusUnsupportedEndpoint       Status = 127
-	StatusInvalidAction             Status = 128
-	StatusUnsupportedCommand        Status = 129
-	StatusInvalidCommand            Status = 133
-	StatusUnsupportedAttribute      Status = 134
-	StatusConstraintError           Status = 135
-	StatusUnsupportedWrite          Status = 136
-	StatusResourceExhausted         Status = 137
-	StatusNotFound                  Status = 139
-	StatusInvalidDataType           Status = 141
-	StatusUnsupportedRead           Status = 143
-	StatusDataVersionMismatch       Status = 146
-	StatusTimeout                   Status = 148
-	StatusUnsupportedNode           Status = 155
-	StatusBusy                      Status = 156
-	StatusAccessRestricted          Status = 157
-	StatusUnsupportedCluster        Status = 195
-	StatusNeedsTimedInteraction     Status = 198
-	StatusUnsupportedEvent          Status = 199
-	StatusPathsExhausted            Status = 200
-	StatusTimedRequestMismatch      Status = 201
-	StatusFailsafeRequired          Status = 202
-	StatusInvalidInState            Status = 203
-	StatusNoCommandResponse         Status = 204
-	StatusTermsAndConditionsChanged Status = 205
-	StatusMaintenanceRequired       Status = 206
-	StatusDynamicConstraintError    Status = 207
-	StatusAlreadyExists             Status = 208
-	StatusInvalidTransportType      Status = 209
-)
-
-// StatusDef describes status.
-var StatusDef = &spec.Enum{Name: "status", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Success"},
-	{Value: 1, Name: "Failure"},
-	{Value: 125, Name: "InvalidSubscription"},
-	{Value: 126, Name: "UnsupportedAccess"},
-	{Value: 127, Name: "UnsupportedEndpoint"},
-	{Value: 128, Name: "InvalidAction"},
-	{Value: 129, Name: "UnsupportedCommand"},
-	{Value: 133, Name: "InvalidCommand"},
-	{Value: 134, Name: "UnsupportedAttribute"},
-	{Value: 135, Name: "ConstraintError"},
-	{Value: 136, Name: "UnsupportedWrite"},
-	{Value: 137, Name: "ResourceExhausted"},
-	{Value: 139, Name: "NotFound"},
-	{Value: 141, Name: "InvalidDataType"},
-	{Value: 143, Name: "UnsupportedRead"},
-	{Value: 146, Name: "DataVersionMismatch"},
-	{Value: 148, Name: "Timeout"},
-	{Value: 155, Name: "UnsupportedNode"},
-	{Value: 156, Name: "Busy"},
-	{Value: 157, Name: "AccessRestricted"},
-	{Value: 195, Name: "UnsupportedCluster"},
-	{Value: 198, Name: "NeedsTimedInteraction"},
-	{Value: 199, Name: "UnsupportedEvent"},
-	{Value: 200, Name: "PathsExhausted"},
-	{Value: 201, Name: "TimedRequestMismatch"},
-	{Value: 202, Name: "FailsafeRequired"},
-	{Value: 203, Name: "InvalidInState"},
-	{Value: 204, Name: "NoCommandResponse"},
-	{Value: 205, Name: "TermsAndConditionsChanged"},
-	{Value: 206, Name: "MaintenanceRequired"},
-	{Value: 207, Name: "DynamicConstraintError"},
-	{Value: 208, Name: "AlreadyExists"},
-	{Value: 209, Name: "InvalidTransportType"},
 }}
 
 // DatastoreAdministratorInformationEntryStruct is the DatastoreAdministratorInformationEntryStruct struct.

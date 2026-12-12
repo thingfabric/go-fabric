@@ -227,7 +227,7 @@ func decodeAtomicResponse(t *testing.T, r interaction.Result) tdef.AtomicRespons
 
 // wantAtomic compares an AtomicResponse with the expected status, entries
 // and timeout (nil for none).
-func wantAtomic(t *testing.T, got tdef.AtomicResponse, status tdef.Status, entries []tdef.AtomicResponseAttributeStatusEntry, timeout *uint16) {
+func wantAtomic(t *testing.T, got tdef.AtomicResponse, status contract.Status, entries []tdef.AtomicResponseAttributeStatusEntry, timeout *uint16) {
 	t.Helper()
 	if got.StatusCode != status || !slices.Equal(got.AttributeStatus, entries) ||
 		(got.Timeout == nil) != (timeout == nil) || (timeout != nil && *got.Timeout != *timeout) {

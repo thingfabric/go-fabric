@@ -90,7 +90,7 @@ func TestRecordsPersistEncrypted(t *testing.T) {
 		t.Fatal("no credential key stored")
 	}
 	res, err := first.MatterInvoke(ctx, lockdef.CmdSetCredential, addPin(2, "4711", user1))
-	if err != nil || res.(lockdef.SetCredentialResponse).Status != lockdef.StatusSuccess {
+	if err != nil || res.(lockdef.SetCredentialResponse).Status != contract.StatusSuccess {
 		t.Fatalf("SetCredential: %+v, %v", res, err)
 	}
 	name := "front"

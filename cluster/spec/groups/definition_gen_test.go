@@ -38,7 +38,6 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 		}
 	}
 	spectest.CheckBitmap[NameSupportBitmap](t, NameSupportBitmapDef, NameSupportGroupNames)
-	spectest.CheckEnum[Status](t, StatusDef, StatusSuccess, StatusFailure, StatusInvalidSubscription, StatusUnsupportedAccess, StatusUnsupportedEndpoint, StatusInvalidAction, StatusUnsupportedCommand, StatusInvalidCommand, StatusUnsupportedAttribute, StatusConstraintError, StatusUnsupportedWrite, StatusResourceExhausted, StatusNotFound, StatusInvalidDataType, StatusUnsupportedRead, StatusDataVersionMismatch, StatusTimeout, StatusUnsupportedNode, StatusBusy, StatusAccessRestricted, StatusUnsupportedCluster, StatusNeedsTimedInteraction, StatusUnsupportedEvent, StatusPathsExhausted, StatusTimedRequestMismatch, StatusFailsafeRequired, StatusInvalidInState, StatusNoCommandResponse, StatusTermsAndConditionsChanged, StatusMaintenanceRequired, StatusDynamicConstraintError, StatusAlreadyExists, StatusInvalidTransportType)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
@@ -46,13 +45,13 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
 	spectest.RoundTripCommand(t, Definition, CmdAddGroup, spec.Request, AddGroupRequest{GroupId: datatype.GroupID(1), GroupName: "x"})
-	spectest.RoundTripCommand(t, Definition, CmdAddGroupResponse, spec.Response, AddGroupResponse{Status: Status(0), GroupId: datatype.GroupID(1)})
+	spectest.RoundTripCommand(t, Definition, CmdAddGroupResponse, spec.Response, AddGroupResponse{Status: contract.Status(0), GroupId: datatype.GroupID(1)})
 	spectest.RoundTripCommand(t, Definition, CmdViewGroup, spec.Request, ViewGroupRequest{GroupId: datatype.GroupID(1)})
-	spectest.RoundTripCommand(t, Definition, CmdViewGroupResponse, spec.Response, ViewGroupResponse{Status: Status(0), GroupId: datatype.GroupID(1), GroupName: "x"})
+	spectest.RoundTripCommand(t, Definition, CmdViewGroupResponse, spec.Response, ViewGroupResponse{Status: contract.Status(0), GroupId: datatype.GroupID(1), GroupName: "x"})
 	spectest.RoundTripCommand(t, Definition, CmdGetGroupMembership, spec.Request, GetGroupMembershipRequest{GroupList: []datatype.GroupID{datatype.GroupID(1)}})
 	spectest.RoundTripCommand(t, Definition, CmdGetGroupMembershipResponse, spec.Response, GetGroupMembershipResponse{Capacity: spec.ValueOf(uint8(1)), GroupList: []datatype.GroupID{datatype.GroupID(1)}})
 	spectest.RoundTripCommand(t, Definition, CmdRemoveGroup, spec.Request, RemoveGroupRequest{GroupId: datatype.GroupID(1)})
-	spectest.RoundTripCommand(t, Definition, CmdRemoveGroupResponse, spec.Response, RemoveGroupResponse{Status: Status(0), GroupId: datatype.GroupID(1)})
+	spectest.RoundTripCommand(t, Definition, CmdRemoveGroupResponse, spec.Response, RemoveGroupResponse{Status: contract.Status(0), GroupId: datatype.GroupID(1)})
 	spectest.RoundTripCommand(t, Definition, CmdRemoveAllGroups, spec.Request, RemoveAllGroupsRequest{})
 	spectest.RoundTripCommand(t, Definition, CmdAddGroupIfIdentifying, spec.Request, AddGroupIfIdentifyingRequest{GroupId: datatype.GroupID(1), GroupName: "x"})
 }

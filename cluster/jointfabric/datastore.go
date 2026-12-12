@@ -910,7 +910,7 @@ func (d *Datastore) SetFriendlyName(ctx context.Context, name string) error {
 }
 
 // SetStatus sets the datastore's status (:358-363).
-func (d *Datastore) SetStatus(ctx context.Context, state dsdef.DatastoreStateEnum, updateTimestamp uint32, failureCode dsdef.Status) error {
+func (d *Datastore) SetStatus(ctx context.Context, state dsdef.DatastoreStateEnum, updateTimestamp uint32, failureCode contract.Status) error {
 	return d.update(ctx, func() error {
 		d.t.Status = dsdef.DatastoreStatusEntryStruct{State: state, UpdateTimestamp: updateTimestamp, FailureCode: failureCode}
 		d.markLocked(dsdef.AttrStatus)

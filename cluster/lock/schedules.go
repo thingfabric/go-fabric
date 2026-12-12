@@ -194,23 +194,23 @@ func (s *DoorLockServer) getWeekDayScheduleLocked(req lockdef.GetWeekDaySchedule
 	maxSchedules, _ := s.uint8Attr(lockdef.AttrNumberOfWeekDaySchedulesSupportedPerUser)
 	maxUsers, _ := s.uint16Attr(lockdef.AttrNumberOfTotalUsersSupported)
 	if req.WeekDayIndex < 1 || req.WeekDayIndex > maxSchedules || req.UserIndex < 1 || req.UserIndex > maxUsers {
-		resp.Status = lockdef.StatusInvalidCommand
+		resp.Status = contract.StatusInvalidCommand
 		return resp
 	}
 	if s.findUser(req.UserIndex) == nil {
-		resp.Status = lockdef.StatusNotFound
+		resp.Status = contract.StatusNotFound
 		return resp
 	}
 	i := slices.IndexFunc(s.data.WeekDaySchedules, func(w store.DoorLockWeekDaySchedule) bool {
 		return w.WeekDayIndex == req.WeekDayIndex && w.UserIndex == req.UserIndex
 	})
 	if i < 0 {
-		resp.Status = lockdef.StatusNotFound
+		resp.Status = contract.StatusNotFound
 		return resp
 	}
 	w := s.data.WeekDaySchedules[i]
 	days := lockdef.DaysMaskBitmap(w.DaysMask)
-	resp.Status = lockdef.StatusSuccess
+	resp.Status = contract.StatusSuccess
 	resp.DaysMask, resp.StartHour, resp.StartMinute, resp.EndHour, resp.EndMinute = &days, &w.StartHour, &w.StartMinute, &w.EndHour, &w.EndMinute
 	return resp
 }
@@ -288,22 +288,22 @@ func (s *DoorLockServer) getYearDayScheduleLocked(req lockdef.GetYearDaySchedule
 	maxSchedules, _ := s.uint8Attr(lockdef.AttrNumberOfYearDaySchedulesSupportedPerUser)
 	maxUsers, _ := s.uint16Attr(lockdef.AttrNumberOfTotalUsersSupported)
 	if req.YearDayIndex < 1 || req.YearDayIndex > maxSchedules || req.UserIndex < 1 || req.UserIndex > maxUsers {
-		resp.Status = lockdef.StatusInvalidCommand
+		resp.Status = contract.StatusInvalidCommand
 		return resp
 	}
 	if s.findUser(req.UserIndex) == nil {
-		resp.Status = lockdef.StatusNotFound
+		resp.Status = contract.StatusNotFound
 		return resp
 	}
 	i := slices.IndexFunc(s.data.YearDaySchedules, func(y store.DoorLockYearDaySchedule) bool {
 		return y.YearDayIndex == req.YearDayIndex && y.UserIndex == req.UserIndex
 	})
 	if i < 0 {
-		resp.Status = lockdef.StatusNotFound
+		resp.Status = contract.StatusNotFound
 		return resp
 	}
 	y := s.data.YearDaySchedules[i]
-	resp.Status = lockdef.StatusSuccess
+	resp.Status = contract.StatusSuccess
 	resp.LocalStartTime, resp.LocalEndTime = &y.LocalStartTime, &y.LocalEndTime
 	return resp
 }
@@ -376,18 +376,18 @@ func (s *DoorLockServer) getHolidayScheduleLocked(req lockdef.GetHolidaySchedule
 	resp := lockdef.GetHolidayScheduleResponse{HolidayIndex: req.HolidayIndex}
 	maxSchedules, _ := s.uint8Attr(lockdef.AttrNumberOfHolidaySchedulesSupported)
 	if req.HolidayIndex < 1 || req.HolidayIndex > maxSchedules {
-		resp.Status = lockdef.StatusInvalidCommand
+		resp.Status = contract.StatusInvalidCommand
 		return resp
 	}
 	i := slices.IndexFunc(s.data.HolidaySchedules, func(h store.DoorLockHolidaySchedule) bool { return h.HolidayIndex == req.HolidayIndex })
 	if i < 0 {
-		resp.Status = lockdef.StatusNotFound
+		resp.Status = contract.StatusNotFound
 		return resp
 	}
 	h := s.data.HolidaySchedules[i]
 	start, end := spec.ValueOf(h.LocalStartTime), spec.ValueOf(h.LocalEndTime)
 	mode := spec.ValueOf(lockdef.OperatingModeEnum(h.OperatingMode))
-	resp.Status = lockdef.StatusSuccess
+	resp.Status = contract.StatusSuccess
 	resp.LocalStartTime, resp.LocalEndTime, resp.OperatingMode = &start, &end, &mode
 	return resp
 }

@@ -15,6 +15,7 @@ package thermostat
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
@@ -1022,94 +1023,17 @@ var WeeklyScheduleTransitionStructDef = &spec.Struct{Name: "WeeklyScheduleTransi
 	{ID: 2, Name: "CoolSetpoint", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 }}
 
-// Status is the status enum8.
-type Status uint8
-
-// Status values.
-const (
-	StatusSuccess                   Status = 0
-	StatusFailure                   Status = 1
-	StatusInvalidSubscription       Status = 125
-	StatusUnsupportedAccess         Status = 126
-	StatusUnsupportedEndpoint       Status = 127
-	StatusInvalidAction             Status = 128
-	StatusUnsupportedCommand        Status = 129
-	StatusInvalidCommand            Status = 133
-	StatusUnsupportedAttribute      Status = 134
-	StatusConstraintError           Status = 135
-	StatusUnsupportedWrite          Status = 136
-	StatusResourceExhausted         Status = 137
-	StatusNotFound                  Status = 139
-	StatusInvalidDataType           Status = 141
-	StatusUnsupportedRead           Status = 143
-	StatusDataVersionMismatch       Status = 146
-	StatusTimeout                   Status = 148
-	StatusUnsupportedNode           Status = 155
-	StatusBusy                      Status = 156
-	StatusAccessRestricted          Status = 157
-	StatusUnsupportedCluster        Status = 195
-	StatusNeedsTimedInteraction     Status = 198
-	StatusUnsupportedEvent          Status = 199
-	StatusPathsExhausted            Status = 200
-	StatusTimedRequestMismatch      Status = 201
-	StatusFailsafeRequired          Status = 202
-	StatusInvalidInState            Status = 203
-	StatusNoCommandResponse         Status = 204
-	StatusTermsAndConditionsChanged Status = 205
-	StatusMaintenanceRequired       Status = 206
-	StatusDynamicConstraintError    Status = 207
-	StatusAlreadyExists             Status = 208
-	StatusInvalidTransportType      Status = 209
-)
-
-// StatusDef describes status.
-var StatusDef = &spec.Enum{Name: "status", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Success"},
-	{Value: 1, Name: "Failure"},
-	{Value: 125, Name: "InvalidSubscription"},
-	{Value: 126, Name: "UnsupportedAccess"},
-	{Value: 127, Name: "UnsupportedEndpoint"},
-	{Value: 128, Name: "InvalidAction"},
-	{Value: 129, Name: "UnsupportedCommand"},
-	{Value: 133, Name: "InvalidCommand"},
-	{Value: 134, Name: "UnsupportedAttribute"},
-	{Value: 135, Name: "ConstraintError"},
-	{Value: 136, Name: "UnsupportedWrite"},
-	{Value: 137, Name: "ResourceExhausted"},
-	{Value: 139, Name: "NotFound"},
-	{Value: 141, Name: "InvalidDataType"},
-	{Value: 143, Name: "UnsupportedRead"},
-	{Value: 146, Name: "DataVersionMismatch"},
-	{Value: 148, Name: "Timeout"},
-	{Value: 155, Name: "UnsupportedNode"},
-	{Value: 156, Name: "Busy"},
-	{Value: 157, Name: "AccessRestricted"},
-	{Value: 195, Name: "UnsupportedCluster"},
-	{Value: 198, Name: "NeedsTimedInteraction"},
-	{Value: 199, Name: "UnsupportedEvent"},
-	{Value: 200, Name: "PathsExhausted"},
-	{Value: 201, Name: "TimedRequestMismatch"},
-	{Value: 202, Name: "FailsafeRequired"},
-	{Value: 203, Name: "InvalidInState"},
-	{Value: 204, Name: "NoCommandResponse"},
-	{Value: 205, Name: "TermsAndConditionsChanged"},
-	{Value: 206, Name: "MaintenanceRequired"},
-	{Value: 207, Name: "DynamicConstraintError"},
-	{Value: 208, Name: "AlreadyExists"},
-	{Value: 209, Name: "InvalidTransportType"},
-}}
-
 // AtomicResponseAttributeStatusEntry is the anonymous struct AtomicResponseAttributeStatusEntry.
 type AtomicResponseAttributeStatusEntry struct {
 	AttributeId datatype.AttributeID // 0: attrib-id, M
-	StatusCode  Status               // 1: status, M
+	StatusCode  contract.Status      // 1: status, M
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v AtomicResponseAttributeStatusEntry) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutUint[datatype.AttributeID](enc, tlv.ContextTag(0), v.AttributeId)
-	spec.PutUint[Status](enc, tlv.ContextTag(1), v.StatusCode)
+	spec.PutUint[contract.Status](enc, tlv.ContextTag(1), v.StatusCode)
 	_ = enc.EndContainer()
 }
 
@@ -1117,7 +1041,7 @@ func (v AtomicResponseAttributeStatusEntry) EncodeTLV(enc *tlv.Encoder, tag tlv.
 func (v *AtomicResponseAttributeStatusEntry) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AtomicResponseAttributeStatusEntry",
 		spec.Bind(0, "AttributeId", true, &v.AttributeId, spec.DecodeUint[datatype.AttributeID](32)),
-		spec.Bind(1, "StatusCode", true, &v.StatusCode, spec.DecodeUint[Status](8)),
+		spec.Bind(1, "StatusCode", true, &v.StatusCode, spec.DecodeUint[contract.Status](8)),
 	)
 }
 
@@ -1324,7 +1248,7 @@ func (RemoveThermostatSuggestionRequest) RequestCommand() (clusterID datatype.Cl
 
 // AtomicResponse is the AtomicResponse command payload.
 type AtomicResponse struct {
-	StatusCode      Status                               // 0: status, M
+	StatusCode      contract.Status                      // 0: status, M
 	AttributeStatus []AtomicResponseAttributeStatusEntry // 1: list[struct], M
 	Timeout         *uint16                              // 2: uint16, O
 }
@@ -1332,7 +1256,7 @@ type AtomicResponse struct {
 // EncodeTLV implements spec.Encodable.
 func (v AtomicResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[Status](enc, tlv.ContextTag(0), v.StatusCode)
+	spec.PutUint[contract.Status](enc, tlv.ContextTag(0), v.StatusCode)
 	spec.PutList(spec.PutStruct[AtomicResponseAttributeStatusEntry])(enc, tlv.ContextTag(1), v.AttributeStatus)
 	spec.PutOptional(enc, tlv.ContextTag(2), v.Timeout, spec.PutUint[uint16])
 	_ = enc.EndContainer()
@@ -1341,7 +1265,7 @@ func (v AtomicResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *AtomicResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AtomicResponse",
-		spec.Bind(0, "StatusCode", true, &v.StatusCode, spec.DecodeUint[Status](8)),
+		spec.Bind(0, "StatusCode", true, &v.StatusCode, spec.DecodeUint[contract.Status](8)),
 		spec.Bind(1, "AttributeStatus", true, &v.AttributeStatus, spec.DecodeList(spec.DecodeStruct[AtomicResponseAttributeStatusEntry])),
 		spec.Bind(2, "Timeout", false, &v.Timeout, spec.DecodeOptional(spec.DecodeUint[uint16](16))),
 	)
@@ -2430,10 +2354,10 @@ var Definition = &spec.Cluster{
 			Conformance: spec.Conformance{},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "StatusCode", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "StatusCode", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "AttributeStatus", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "struct", Kind: spec.KindStruct, Struct: &spec.Struct{Name: "AtomicResponseAttributeStatusEntry", Fields: []spec.Field{
 					{ID: 0, Name: "AttributeId", Type: spec.Type{Name: "attrib-id", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-					{ID: 1, Name: "StatusCode", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+					{ID: 1, Name: "StatusCode", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				}}}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 2, Name: "Timeout", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 			},

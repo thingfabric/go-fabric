@@ -48,7 +48,7 @@ func TestThermostatAtomicWritesAreFabricScopedState(t *testing.T) {
 	if held := state.MatterHeldFabrics(); len(held) != 0 {
 		t.Errorf("held fabrics %v after the drop, want none", held)
 	}
-	if r, err := begin(other); err != nil || r.StatusCode != tdef.StatusSuccess {
+	if r, err := begin(other); err != nil || r.StatusCode != contract.StatusSuccess {
 		t.Errorf("BeginWrite after fabric 1 was dropped %+v, %v, want SUCCESS", r, err)
 	}
 }

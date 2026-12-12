@@ -302,7 +302,7 @@ func TestLiveCommissionerControl(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("no CommissioningRequestResult")
 	}
-	if ev.RequestId != ccRequestID || ev.ClientNodeId != ccController || ev.StatusCode != commctrldef.StatusSuccess || ev.FabricIndex == 0 {
+	if ev.RequestId != ccRequestID || ev.ClientNodeId != ccController || ev.StatusCode != contract.StatusSuccess || ev.FabricIndex == 0 {
 		t.Fatalf("event %+v", ev)
 	}
 	ports.mu.Lock()

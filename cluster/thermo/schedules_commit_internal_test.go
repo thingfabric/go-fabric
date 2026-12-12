@@ -43,9 +43,9 @@ func TestScheduleCommitCheckRunsAfterStaging(t *testing.T) {
 	atomicAs(t, s, atomicBeginWrite, both)
 	stage(t, s, tdef.AttrPresets, s.Presets()[:1])
 	stage(t, s, tdef.AttrSchedules, []tdef.ScheduleStruct{})
-	wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), tdef.StatusFailure,
-		tdef.AtomicResponseAttributeStatusEntry{AttributeId: tdef.AttrPresets, StatusCode: tdef.StatusSuccess},
-		tdef.AtomicResponseAttributeStatusEntry{AttributeId: tdef.AttrSchedules, StatusCode: tdef.StatusInvalidInState})
+	wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), contract.StatusFailure,
+		tdef.AtomicResponseAttributeStatusEntry{AttributeId: tdef.AttrPresets, StatusCode: contract.StatusSuccess},
+		tdef.AtomicResponseAttributeStatusEntry{AttributeId: tdef.AttrSchedules, StatusCode: contract.StatusInvalidInState})
 }
 
 // activatingSchedulePort sets the active handle from the host while a
@@ -107,13 +107,13 @@ func TestCommitClearsAHandleTheHostSetMeanwhile(t *testing.T) {
 	s.SetEndpoint(1)
 	port.s, port.handle = s, []byte{0x01}
 	schedules := []datatype.AttributeID{tdef.AttrSchedules}
-	ok := tdef.AtomicResponseAttributeStatusEntry{AttributeId: tdef.AttrSchedules, StatusCode: tdef.StatusSuccess}
+	ok := tdef.AtomicResponseAttributeStatusEntry{AttributeId: tdef.AttrSchedules, StatusCode: contract.StatusSuccess}
 
 	// The commit drops schedule 01; the port activates it meanwhile.
 	atomicAs(t, s, atomicBeginWrite, schedules)
 	stage(t, s, tdef.AttrSchedules, []tdef.ScheduleStruct{scheduleAt(480)})
 	_ = rec.take()
-	wantStatuses(t, atomicAs(t, s, atomicCommitWrite, schedules), tdef.StatusSuccess, ok)
+	wantStatuses(t, atomicAs(t, s, atomicCommitWrite, schedules), contract.StatusSuccess, ok)
 	if h := s.ActiveScheduleHandle(); h != nil {
 		t.Fatalf("ActiveScheduleHandle %x names no stored schedule, want null", h)
 	}
@@ -129,5 +129,5 @@ func TestCommitClearsAHandleTheHostSetMeanwhile(t *testing.T) {
 	// The next commit is judged on the stored list and passes.
 	atomicAs(t, s, atomicBeginWrite, schedules)
 	stage(t, s, tdef.AttrSchedules, []tdef.ScheduleStruct{scheduleAt(600)})
-	wantStatuses(t, atomicAs(t, s, atomicCommitWrite, schedules), tdef.StatusSuccess, ok)
+	wantStatuses(t, atomicAs(t, s, atomicCommitWrite, schedules), contract.StatusSuccess, ok)
 }

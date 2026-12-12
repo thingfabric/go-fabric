@@ -210,7 +210,7 @@ func TestCommissionerControlApproved(t *testing.T) {
 		}
 		h.decisions <- true
 		ev := h.events.next(t)
-		if ev.RequestId != goodRequest || ev.ClientNodeId != clientNode || ev.FabricIndex != 1 || ev.StatusCode != commctrldef.StatusSuccess || h.events.eps[0] != 1 {
+		if ev.RequestId != goodRequest || ev.ClientNodeId != clientNode || ev.FabricIndex != 1 || ev.StatusCode != contract.StatusSuccess || h.events.eps[0] != 1 {
 			t.Fatalf("event %+v on %v", ev, h.events.eps)
 		}
 
@@ -275,7 +275,7 @@ func TestCommissionerControlDenied(t *testing.T) {
 	}
 	<-h.approved
 	h.decisions <- false
-	if ev := h.events.next(t); ev.StatusCode != commctrldef.StatusFailure || ev.RequestId != goodRequest {
+	if ev := h.events.next(t); ev.StatusCode != contract.StatusFailure || ev.RequestId != goodRequest {
 		t.Fatalf("denied: %+v", ev)
 	}
 	if _, err := h.commission(ctx, goodRequest, 30); statusOf(err) != contract.StatusFailure {
@@ -288,7 +288,7 @@ func TestCommissionerControlDenied(t *testing.T) {
 	if err := failing.request(ctx, goodRequest); err != nil {
 		t.Fatal(err)
 	}
-	if ev := failing.events.next(t); ev.StatusCode != commctrldef.StatusFailure {
+	if ev := failing.events.next(t); ev.StatusCode != contract.StatusFailure {
 		t.Fatalf("approver error: %+v", ev)
 	}
 }
@@ -301,7 +301,7 @@ func TestCommissionerControlTimeout(t *testing.T) {
 	if err := h.request(caseCtx(clientNode), goodRequest); err != nil {
 		t.Fatal(err)
 	}
-	if ev := h.events.next(t); ev.StatusCode != commctrldef.StatusTimeout {
+	if ev := h.events.next(t); ev.StatusCode != contract.StatusTimeout {
 		t.Fatalf("timed out: %+v", ev)
 	}
 	if _, err := h.commission(caseCtx(clientNode), goodRequest, 30); statusOf(err) != contract.StatusFailure {
