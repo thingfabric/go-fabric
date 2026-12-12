@@ -28,5 +28,5 @@ func openAt(m *Manager, id datatype.SessionID, initiator bool, fabricIndex datat
 	if m == nil {
 		return nil, errSeamManager
 	}
-	return m.openFromSigma(id, nil, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys, initiator, false, nil)
+	return m.openFromSigma(id, nil, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys, initiator, false, nil, nil)
 }

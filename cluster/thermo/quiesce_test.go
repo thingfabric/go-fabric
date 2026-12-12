@@ -40,7 +40,7 @@ func TestThermostatMatterCloseStopsItsTimers(t *testing.T) {
 	resp, err := srv.MatterInvoke(ctx, tdef.CmdAtomicRequest, tdef.AtomicRequestRequest{
 		RequestType: 0, AttributeRequests: []datatype.AttributeID{tdef.AttrPresets}, Timeout: &timeout, // BeginWrite
 	})
-	if err != nil || resp.(tdef.AtomicResponse).StatusCode != tdef.StatusSuccess {
+	if err != nil || resp.(tdef.AtomicResponse).StatusCode != contract.StatusSuccess {
 		t.Fatalf("BeginWrite: %+v, %v", resp, err)
 	}
 	if n := clk.Pending(); n != 2 {

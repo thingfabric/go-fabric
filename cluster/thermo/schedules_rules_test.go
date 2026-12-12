@@ -100,8 +100,8 @@ func TestScheduleWriteRules(t *testing.T) {
 		if _, err := p.writePresets(parityCtx(t), p.pair, []tdef.PresetStruct{}); err != nil {
 			t.Fatal(err)
 		}
-		wantAtomic(t, p.atomic(t, p.pair, commitWrite, presetsAttribute), tdef.StatusFailure,
-			[]tdef.AtomicResponseAttributeStatusEntry{{AttributeId: presetsAttribute, StatusCode: tdef.StatusInvalidInState}}, nil)
+		wantAtomic(t, p.atomic(t, p.pair, commitWrite, presetsAttribute), contract.StatusFailure,
+			[]tdef.AtomicResponseAttributeStatusEntry{{AttributeId: presetsAttribute, StatusCode: contract.StatusInvalidInState}}, nil)
 	})
 }
 
@@ -132,8 +132,8 @@ func TestScheduleStagedAsWritten(t *testing.T) {
 
 	// The commit resolves it: the stored schedule's BuiltIn, false for a
 	// new one.
-	wantAtomic(t, p.atomic(t, p.pair, commitWrite, schedulesAttribute), tdef.StatusSuccess,
-		[]tdef.AtomicResponseAttributeStatusEntry{{AttributeId: schedulesAttribute, StatusCode: tdef.StatusSuccess}}, nil)
+	wantAtomic(t, p.atomic(t, p.pair, commitWrite, schedulesAttribute), contract.StatusSuccess,
+		[]tdef.AtomicResponseAttributeStatusEntry{{AttributeId: schedulesAttribute, StatusCode: contract.StatusSuccess}}, nil)
 	stored := p.srv.Schedules()
 	if len(stored) != 2 || stored[0].BuiltIn.Null || !stored[0].BuiltIn.Value || stored[1].BuiltIn.Null || stored[1].BuiltIn.Value {
 		t.Errorf("stored schedules %+v, want BuiltIn true then false", stored)

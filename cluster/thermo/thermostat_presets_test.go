@@ -226,7 +226,7 @@ func TestAtomicRequestRefusals(t *testing.T) {
 	}
 	// Another peer: BUSY per attribute, INVALID_IN_STATE for a commit.
 	r, err = atomic(other, beginWrite, presets, timeoutMs(5000))
-	if err != nil || r.StatusCode != tdef.StatusFailure || r.AttributeStatus[0].StatusCode != tdef.StatusBusy {
+	if err != nil || r.StatusCode != contract.StatusFailure || r.AttributeStatus[0].StatusCode != contract.StatusBusy {
 		t.Errorf("another peer's BeginWrite %+v, %v, want BUSY", r, err)
 	}
 	_, err = atomic(other, rollbackWrite, presets, nil)
@@ -252,7 +252,7 @@ func TestAtomicRequestRefusals(t *testing.T) {
 	// attribute, and nothing is stored.
 	ps.fail = errors.New("disk full")
 	r, err = atomic(peer, commitWrite, presets, nil)
-	if err != nil || r.StatusCode != tdef.StatusFailure || r.AttributeStatus[0].StatusCode != tdef.StatusFailure {
+	if err != nil || r.StatusCode != contract.StatusFailure || r.AttributeStatus[0].StatusCode != contract.StatusFailure {
 		t.Errorf("commit with a failing store %+v, %v, want FAILURE", r, err)
 	}
 	if len(srv.Presets()) != 0 {
@@ -267,7 +267,7 @@ func TestAtomicRequestRefusals(t *testing.T) {
 	if err := srv.MatterDropFabric(context.Background(), 1); err != nil {
 		t.Fatalf("MatterDropFabric: %v", err)
 	}
-	if r, err := atomic(other, beginWrite, presets, timeoutMs(5000)); err != nil || r.StatusCode != tdef.StatusSuccess {
+	if r, err := atomic(other, beginWrite, presets, timeoutMs(5000)); err != nil || r.StatusCode != contract.StatusSuccess {
 		t.Errorf("BeginWrite after the holder's fabric left %+v, %v, want SUCCESS", r, err)
 	}
 

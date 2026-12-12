@@ -102,7 +102,7 @@ func TestAheadThermostatSchedulesNeedNoExtension(t *testing.T) {
 		t.Fatalf("MSCH under the zero-value policies: %v", err)
 	}
 	rep := plain.Surface()
-	if c := clusterOf(rep, uint32(thermostatdef.ClusterID)); c.FeatureMap&uint32(thermostatdef.FeatureMatterScheduleConfiguration) == 0 {
+	if c := clusterOf(rep, thermostatdef.ClusterID); c.FeatureMap&uint32(thermostatdef.FeatureMatterScheduleConfiguration) == 0 {
 		t.Errorf("FeatureMap 0x%X lacks MSCH", c.FeatureMap)
 	}
 	for _, d := range rep.Decisions {
@@ -161,7 +161,7 @@ func TestAheadThermostatEnabled(t *testing.T) {
 			t.Fatalf("%s: %v", r.row, err)
 		}
 		rep := d.Surface()
-		c := clusterOf(rep, uint32(thermostatdef.ClusterID))
+		c := clusterOf(rep, thermostatdef.ClusterID)
 		if c.FeatureMap&uint32(r.feature) == 0 {
 			t.Errorf("%s: FeatureMap 0x%X lacks 0x%X", r.row, c.FeatureMap, uint32(r.feature))
 		}
@@ -179,10 +179,10 @@ func TestAheadThermostatEnabled(t *testing.T) {
 			t.Fatal(err)
 		}
 		ep := topo.Bridged()[0]
-		if wire := wireRead(t, topo, uint16(ep.ID))[uint32(thermostatdef.ClusterID)]; !reflect.DeepEqual(c, wire) {
+		if wire := wireRead(t, topo, uint16(ep.ID))[thermostatdef.ClusterID]; !reflect.DeepEqual(c, wire) {
 			t.Errorf("%s:\nsurface %+v\n   wire %+v", r.row, c, wire)
 		}
-		base := clusterOf(plain.Surface(), uint32(thermostatdef.ClusterID))
+		base := clusterOf(plain.Surface(), thermostatdef.ClusterID)
 		if reflect.DeepEqual(c.Attributes, base.Attributes) && reflect.DeepEqual(c.Accepted, base.Accepted) &&
 			reflect.DeepEqual(c.Generated, base.Generated) && reflect.DeepEqual(c.Events, base.Events) {
 			t.Errorf("%s: the feature adds no element to the lists", r.row)

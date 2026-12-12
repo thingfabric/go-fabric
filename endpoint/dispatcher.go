@@ -1794,7 +1794,9 @@ const FabricIndexUnresolvable datatype.FabricIndex = 255
 // bridge could not resolve — because AddNOC adopts the commissioner's PASE
 // session onto the new fabric (matter.js OperationalCredentialsServer.ts:279-283
 // `session.fabric = fabric`) while the implicit Administer grant stays
-// (FabricAccessControl.ts:189-191 `authMode === Pase && isCommissioning`).
+// (FabricAccessControl.ts:190 at db91886c, `authMode === Pase &&
+// isCommissioning`; isCommissioning is set only in the PASE branch of
+// #getIsdFromMessage, :320-323, so the auth mode is the whole condition).
 // Without the auth-mode term every post-AddNOC ACL write, GroupKeySetWrite
 // or other Administer command over that channel is evaluated as fabric N
 // with subject node-id 0, which the default `[CaseAdminSubject]` ACE never
@@ -1827,9 +1829,11 @@ func (d *TopologyDispatcher) CheckACL(ctx context.Context, subject contract.Subj
 		// PASE: fail closed — also before an all-granting [UnenforcedACL],
 		// which grants on a fabric, never on a missing one. The implicit
 		// Administer is keyed on the PASE auth mode alone — matter.js
-		// packages/protocol/src/interaction/FabricAccessControl.ts:189-191
-		// (`authMode === Pase && isCommissioning`); review 2026-11
-		// W2-sec-03.
+		// packages/protocol/src/interaction/FabricAccessControl.ts:190 at
+		// db91886c (`authMode === Pase && isCommissioning`;
+		// isCommissioning is set only in the PASE branch of
+		// #getIsdFromMessage, :320-323, so the auth mode is the whole
+		// condition); review 2026-11 W2-sec-03.
 		return contract.StatusUnsupportedAccess
 	}
 	acl := d.aclLister()

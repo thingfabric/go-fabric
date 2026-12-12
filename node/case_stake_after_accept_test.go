@@ -28,7 +28,7 @@ func TestAnUnacceptedSigma1ClosesNoLiveSession(t *testing.T) {
 		}
 		// Sessions this node opened, which the per-peer bound leaves
 		// alone, so the table fills without a walk per session.
-		if _, err := sessions.OpenFromSigmaAsInitiator(stake, 1, 0x1, datatype.NodeID(0x1000+i), 0x100, nil, sigma.SessionKeys{}, nil); err != nil {
+		if _, err := sessions.OpenFromSigmaAsInitiator(stake, 1, 0x1, datatype.NodeID(0x1000+i), 0x100, nil, sigma.SessionKeys{}, nil, nil); err != nil {
 			t.Fatalf("OpenFromSigmaAsInitiator %d: %v", i, err)
 		}
 	}

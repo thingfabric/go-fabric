@@ -62,7 +62,7 @@ func TestFaceCredentialTypeFollowsTheFeature(t *testing.T) {
 	}
 	with, _ := newLocal(t, func(c *lock.Config) { c.Features |= lockdef.FeatureFaceCredentials })
 	res, st := invokeStatus(t, with, ctx, lockdef.CmdSetCredential, addFace(1, "template", user1))
-	if st != contract.StatusSuccess || res.(lockdef.SetCredentialResponse).Status != lockdef.StatusSuccess {
+	if st != contract.StatusSuccess || res.(lockdef.SetCredentialResponse).Status != contract.StatusSuccess {
 		t.Errorf("Face with FACE: 0x%02X %+v, want Success", st, res)
 	}
 }
@@ -84,7 +84,7 @@ func TestFaceCredentialRoundTrip(t *testing.T) {
 	})
 
 	res, _ := invokeStatus(t, srv, ctx, lockdef.CmdSetCredential, addFace(3, "5678", user1))
-	if got := res.(lockdef.SetCredentialResponse); got.Status != lockdef.StatusSuccess {
+	if got := res.(lockdef.SetCredentialResponse); got.Status != contract.StatusSuccess {
 		t.Fatalf("SetCredential Face 3: %+v", got)
 	}
 	var changed *lockdef.LockUserChangeEvent
@@ -113,12 +113,12 @@ func TestFaceCredentialRoundTrip(t *testing.T) {
 	// User 1 holds PIN 1 and Face 3; three more fill the five slots.
 	for i := uint16(4); i <= 6; i++ {
 		res, _ := invokeStatus(t, srv, ctx, lockdef.CmdSetCredential, addFace(i, "face-"+string(rune('0'+i)), user1))
-		if got := res.(lockdef.SetCredentialResponse); got.Status != lockdef.StatusSuccess {
+		if got := res.(lockdef.SetCredentialResponse); got.Status != contract.StatusSuccess {
 			t.Fatalf("Face %d: %+v", i, got)
 		}
 	}
 	res, _ = invokeStatus(t, srv, ctx, lockdef.CmdSetCredential, addFace(7, "face-7", user1))
-	if got := res.(lockdef.SetCredentialResponse); got.Status != lockdef.StatusResourceExhausted {
+	if got := res.(lockdef.SetCredentialResponse); got.Status != contract.StatusResourceExhausted {
 		t.Errorf("a sixth credential: %+v, want RESOURCE_EXHAUSTED", got)
 	}
 

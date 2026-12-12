@@ -67,12 +67,12 @@ type elementKey struct {
 func servedElements(ep surface.Endpoint) []elementKey {
 	var out []elementKey
 	for _, c := range ep.Clusters {
-		out = append(out, elementKey{ep.Key, datatype.ClusterID(c.ID), surface.KindCluster, c.ID})
+		out = append(out, elementKey{ep.Key, c.ID, surface.KindCluster, uint32(c.ID)})
 		for x := c.FeatureMap; x != 0; x &= x - 1 {
-			out = append(out, elementKey{ep.Key, datatype.ClusterID(c.ID), surface.KindFeature, uint32(1) << bits.TrailingZeros32(x)})
+			out = append(out, elementKey{ep.Key, c.ID, surface.KindFeature, uint32(1) << bits.TrailingZeros32(x)})
 		}
 		for _, id := range c.Attributes {
-			out = append(out, elementKey{ep.Key, datatype.ClusterID(c.ID), surface.KindAttribute, id})
+			out = append(out, elementKey{ep.Key, c.ID, surface.KindAttribute, uint32(id)})
 		}
 		// The requests alone: a level judges a command as a request
 		// (surface.ElementLevels, the device layer's candidates are the
@@ -81,10 +81,10 @@ func servedElements(ep surface.Endpoint) []elementKey {
 		// Thermostat's AddThermostatSuggestionResponse 0x02 is the number
 		// of the request GetWeeklySchedule.
 		for _, id := range c.Accepted {
-			out = append(out, elementKey{ep.Key, datatype.ClusterID(c.ID), surface.KindCommand, id})
+			out = append(out, elementKey{ep.Key, c.ID, surface.KindCommand, uint32(id)})
 		}
 		for _, id := range c.Events {
-			out = append(out, elementKey{ep.Key, datatype.ClusterID(c.ID), surface.KindEvent, id})
+			out = append(out, elementKey{ep.Key, c.ID, surface.KindEvent, uint32(id)})
 		}
 	}
 	return out

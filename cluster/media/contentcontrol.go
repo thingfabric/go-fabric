@@ -139,12 +139,6 @@ func NewContentControl(cfg ContentControlConfig) (*ContentControlServer, error) 
 	return s, nil
 }
 
-// SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
-func (s *ContentControlServer) SetAttributes(patch specserver.Patch) error {
-	values := patch.AttributeValues()
-	return s.setAttributes(values)
-}
-
 // EmitRemainingScreenTimeExpired emits RemainingScreenTimeExpired (event
 // 0x00, info, ScreenTime; :75).
 func (s *ContentControlServer) EmitRemainingScreenTimeExpired() error {

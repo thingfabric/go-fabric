@@ -24,10 +24,10 @@ import (
 )
 
 const (
-	statusSuccess        = lockdef.StatusSuccess
-	statusInvalidCommand = lockdef.StatusInvalidCommand
-	statusDuplicate      = lockdef.Status(lockdef.StatusCodeDuplicate)
-	statusOccupied       = lockdef.Status(lockdef.StatusCodeOccupied)
+	statusSuccess        = contract.StatusSuccess
+	statusInvalidCommand = contract.StatusInvalidCommand
+	statusDuplicate      = contract.Status(lockdef.StatusCodeDuplicate)
+	statusOccupied       = contract.Status(lockdef.StatusCodeOccupied)
 )
 
 func TestDoorLockServerParity(t *testing.T) {

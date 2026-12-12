@@ -16,6 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 )
@@ -397,8 +398,21 @@ func (a *Assembler) buildEndpointTree(ctx context.Context, run *assemblyRun, sco
 	// not even a Descriptor (R2-C2-err-0453, decision 528); refused here,
 	// naming the key. A part is held to the same rule: it serves nothing
 	// either ([ClusterServers]).
-	if ep.Source == nil && len(ep.measuredServers()) == 0 {
+	measured := ep.measuredServers()
+	if ep.Source == nil && len(measured) == 0 {
 		return nil, fmt.Errorf("endpoint: %s: no Source, and no Measurement or PowerSource that materialises a cluster: the endpoint would serve nothing", spec.StableKey)
+	}
+	// The host's surface — its source's servers and what its measurement
+	// and battery materialise — requires only View, Operate, Manage or
+	// Administer of an element; a ProxyView, 0 or larger requirement is
+	// refused here, naming the key, the cluster and the element
+	// ([ErrPrivilegeNotRequirement], F-db91886c-15).
+	var hostSurface []contract.ClusterServer
+	if ep.Source != nil {
+		hostSurface = ep.Source.MatterClusterServers()
+	}
+	if err := CheckRequirementPrivileges(append(slices.Clip(hostSurface), measured...)); err != nil {
+		return nil, fmt.Errorf("endpoint: %s: %w", spec.StableKey, err)
 	}
 	ep.ParentEndpointID = parent
 	ep.Part = part

@@ -85,7 +85,10 @@ type ClusterDescription struct {
 	// InvokePrivilege, generated from parity/schema.json); an entry can only
 	// raise it, never lower it. An element without an entry needs the data
 	// model's privilege — for a cluster outside the model View to read,
-	// Operate to write and to invoke.
+	// Operate to write and to invoke. A value must be a requirement level
+	// ([datatype.Privilege.IsRequirement]): ProxyView, 0 or a value above
+	// Administer refuses the endpoint assembly
+	// (endpoint.ErrPrivilegeNotRequirement).
 	ReadPrivilege   map[datatype.AttributeID]datatype.Privilege
 	WritePrivilege  map[datatype.AttributeID]datatype.Privilege
 	InvokePrivilege map[datatype.CommandID]datatype.Privilege

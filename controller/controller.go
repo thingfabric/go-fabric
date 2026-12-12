@@ -129,7 +129,11 @@ type Config struct {
 	// VendorID is our fabric's vendor ID on its first run; 0 is
 	// [DefaultVendorID]. A loaded fabric keeps its own.
 	VendorID datatype.VendorID
-	// Label is our fabric's label on its first run.
+	// Label is our fabric's label. It is applied on every start, not only
+	// the first: a loaded fabric whose label differs takes it and is
+	// saved, as matter.js's FabricAuthority.defaultFabric does
+	// (packages/protocol/src/fabric/FabricAuthority.ts:96-98 at db91886c).
+	// "" leaves a loaded fabric's label as stored.
 	Label string
 	// FabricID is our fabric's id on its first run; 0 draws one at
 	// random. A loaded fabric keeps its own, and a non-zero FabricID that
@@ -326,6 +330,12 @@ type Config struct {
 	// icd.checkins_missed); nil records nothing. node/metrics/expvar
 	// implements it.
 	Metrics contract.Metrics
+
+	// editRegistry, set only through the test seam
+	// internal/controllerseam.EditRegistry, edits the node registry's
+	// configuration before New builds it (openRegistry). A program has no
+	// way to set it.
+	editRegistry func(*client.RegistryConfig)
 }
 
 // Controller is a running controller: one fabric, the nodes paired into
@@ -351,14 +361,19 @@ type Controller struct {
 	// keepCodes is Config.KeepOnboardingCodes.
 	keepCodes bool
 	clock     Clock
-	fabric    *Fabric
-	mgr       *exchange.Manager
-	names     *DiscoveryNames
-	brs       *BorderRouterRegistry
-	peers     *PeerSet
-	subs      *interaction.Subscriptions
-	com       *Commissioner
-	reg       *client.Registry
+	// authority is our certificate authority and resumption the CASE
+	// resumption store of the peers and the CASE responder, read only by
+	// the test seam internal/controllerseam.StackOf.
+	authority  *ca.CA
+	resumption *handshake.StoreResumption
+	fabric     *Fabric
+	mgr        *exchange.Manager
+	names      *DiscoveryNames
+	brs        *BorderRouterRegistry
+	peers      *PeerSet
+	subs       *interaction.Subscriptions
+	com        *Commissioner
+	reg        *client.Registry
 	// stopping is the registry a Close left with nodes still stopping —
 	// report jobs and the store's final flush queued behind a hook that
 	// outlasted Close's ctx ([client.Node.Stop]). Erase waits for it
@@ -511,8 +526,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 		return nil, err
 	}
 	keep := ca.SettingStore{Settings: c.st} // "controller.ca" and "controller.ca.fabric"
-	authority, err := ca.New(ctx, ca.Config{Store: keep, Clock: clk, RootSigner: cfg.CAKey, IntermediateCA: cfg.IntermediateCA})
-	if err != nil {
+	if c.authority, err = ca.New(ctx, ca.Config{Store: keep, Clock: clk, RootSigner: cfg.CAKey, IntermediateCA: cfg.IntermediateCA}); err != nil {
 		return nil, err
 	}
 	fcfg := commissioner.FabricConfig{
@@ -530,7 +544,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	// controller does for the fabric it keeps itself (FabricAuthority
 	// defaultFabric with rotateNoc, packages/matter.js/src/MatterController.ts:402-415
 	// at db021da0).
-	if c.fabric, err = commissioner.NewFabricAuthority(authority, log).DefaultFabric(ctx, fcfg, true); err != nil {
+	if c.fabric, err = commissioner.NewFabricAuthority(c.authority, log).DefaultFabric(ctx, fcfg, true); err != nil {
 		return nil, err
 	}
 	// The own fabric row before the socket opens and the CASE responder is
@@ -550,10 +564,10 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	// own fabric row, which ensureFabricRow settled above, before the
 	// socket opened and before the peer set and the CASE responder below
 	// read the table.
-	resumption := handshake.NewStoreResumption(c.st)
+	c.resumption = handshake.NewStoreResumption(c.st)
 	fabrics := []*Fabric{c.fabric}
 	pctx := peer.Context{
-		Exchanges: c.mgr, Names: c.names, Fabrics: c.fabric.Lookup, Resumption: resumption, Logger: log, Clock: clk, Networks: networks,
+		Exchanges: c.mgr, Names: c.names, Fabrics: c.fabric.Lookup, Resumption: c.resumption, Logger: log, Clock: clk, Networks: networks,
 		TransportPreference: cfg.TransportPreference, Timing: cfg.PeerTiming,
 	}
 	if cfg.TCP.Outgoing {
@@ -573,7 +587,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	//nolint:contextcheck // the constructors take no context; the peers they adopt resolve on their own
 	if c.com, err = commissioner.New(commissioner.Context{
 		Exchanges: c.mgr, Peers: c.peers, Attestation: cfg.Attestation, Logger: log, Clock: clk,
-		Subscriptions: c.subs, Fabrics: fabrics, Resumption: resumption, Scanners: cfg.Scanners,
+		Subscriptions: c.subs, Fabrics: fabrics, Resumption: c.resumption, Scanners: cfg.Scanners,
 	}); err != nil {
 		return nil, err
 	}
@@ -601,12 +615,16 @@ func (c *Controller) openRegistry(ctx context.Context, cfg Config, fabrics []*Fa
 	if nodeCfg.Clock == nil {
 		nodeCfg.Clock = clk
 	}
-	var err error
-	if c.reg, err = client.NewRegistry(ctx, client.RegistryConfig{
+	rc := client.RegistryConfig{
 		Store: c.nodeStore, Commissioner: c.com, Peers: c.peers, Exchanges: c.mgr,
 		Fabrics: fabrics, Subscriptions: c.subs, Logger: log, Clock: clk, Node: nodeCfg, AutoStart: true,
 		MaxImageBytesPerNode: cfg.MaxImageBytesPerNode,
-	}); err != nil {
+	}
+	if cfg.editRegistry != nil {
+		cfg.editRegistry(&rc)
+	}
+	var err error
+	if c.reg, err = client.NewRegistry(ctx, rc); err != nil {
 		return err
 	}
 	// The controller observes its nodes as a host does, and first: the
@@ -814,7 +832,15 @@ func (c *Controller) openNetwork(ctx context.Context, listen string, l *UDPListe
 	// on goroutines of their own — so the turn is released on return.
 	go func() {
 		defer close(served)
-		_ = l.ServeOrdered(serveCtx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
+		err := l.ServeOrdered(serveCtx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
+		if serveCtx.Err() == nil {
+			// A serve that ends before Close stopped it — the socket
+			// closed under the controller or failing every read — leaves
+			// the controller deaf, which the operator must see, as the
+			// node's bridge says it (bridge/bridge_lifecycle.go,
+			// matter.udp.serve.exit; R2-P6-test-2519).
+			log.Warn("matter.udp.serve.exit", slog.Any("err", cmp.Or(err, errServeEnded)))
+		}
 	}()
 	c.stop = func() { cancel(); <-served; _ = l.Close() }
 	if c.names, err = openNames(log); err != nil {
@@ -822,6 +848,10 @@ func (c *Controller) openNetwork(ctx context.Context, listen string, l *UDPListe
 	}
 	return nil
 }
+
+// errServeEnded is the report of a socket's serve that returned no error
+// before Close stopped it.
+var errServeEnded = errors.New("controller: the socket's serve returned before Close")
 
 // keepStopping records reg as the registry a Close left with nodes still
 // stopping, for Erase to wait for.

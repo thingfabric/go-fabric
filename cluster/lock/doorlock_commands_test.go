@@ -162,7 +162,7 @@ func TestCredentialCommandStatuses(t *testing.T) {
 	})
 	ctx := withPairFabric()
 	other := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2})
-	status := func(res any) lockdef.Status { return res.(lockdef.SetCredentialResponse).Status }
+	status := func(res any) contract.Status { return res.(lockdef.SetCredentialResponse).Status }
 
 	res, _ := invokeStatus(t, srv, ctx, lockdef.CmdGetCredentialStatus, lockdef.GetCredentialStatusRequest{Credential: credential(lockdef.CredentialTypePin, 1)})
 	got := res.(lockdef.GetCredentialStatusResponse)
@@ -171,37 +171,37 @@ func TestCredentialCommandStatuses(t *testing.T) {
 	}
 	rfid := addPin(1, "abcd", user1)
 	rfid.Credential = credential(lockdef.CredentialTypeRfid, 1)
-	if res, _ := invokeStatus(t, srv, ctx, lockdef.CmdSetCredential, rfid); status(res) != lockdef.StatusSuccess {
+	if res, _ := invokeStatus(t, srv, ctx, lockdef.CmdSetCredential, rfid); status(res) != contract.StatusSuccess {
 		t.Errorf("RFID add %+v", res)
 	}
 	for _, c := range []struct {
 		name string
 		ctx  context.Context
 		req  lockdef.SetCredentialRequest
-		want lockdef.Status
+		want contract.Status
 	}{
-		{"another fabric's user", other, addPin(2, "2222", user1), lockdef.StatusInvalidCommand},
-		{"a user that does not exist", ctx, addPin(2, "2222", spec.ValueOf[uint16](4)), lockdef.StatusInvalidCommand},
+		{"another fabric's user", other, addPin(2, "2222", user1), contract.StatusInvalidCommand},
+		{"a user that does not exist", ctx, addPin(2, "2222", spec.ValueOf[uint16](4)), contract.StatusInvalidCommand},
 		{"an RFID too long", ctx, func() lockdef.SetCredentialRequest {
 			r := addPin(2, "123456789", user1)
 			r.Credential = credential(lockdef.CredentialTypeRfid, 2)
 			return r
-		}(), lockdef.StatusInvalidCommand},
+		}(), contract.StatusInvalidCommand},
 		{"a modify of a missing credential", ctx, func() lockdef.SetCredentialRequest {
 			r := addPin(5, "5555", user1)
 			r.OperationType = lockdef.DataOperationTypeModify
 			return r
-		}(), lockdef.StatusInvalidCommand},
+		}(), contract.StatusInvalidCommand},
 		{"a modify from another fabric", other, func() lockdef.SetCredentialRequest {
 			r := addPin(1, "5555", noUser)
 			r.OperationType = lockdef.DataOperationTypeModify
 			return r
-		}(), lockdef.StatusInvalidCommand},
+		}(), contract.StatusInvalidCommand},
 		{"a modify naming a user without it", ctx, func() lockdef.SetCredentialRequest {
 			r := addPin(1, "5555", spec.ValueOf[uint16](4))
 			r.OperationType = lockdef.DataOperationTypeModify
 			return r
-		}(), lockdef.StatusInvalidCommand},
+		}(), contract.StatusInvalidCommand},
 	} {
 		if res, _ := invokeStatus(t, srv, c.ctx, lockdef.CmdSetCredential, c.req); status(res) != c.want {
 			t.Errorf("%s: %+v, want %d", c.name, res, c.want)
@@ -210,11 +210,11 @@ func TestCredentialCommandStatuses(t *testing.T) {
 	// The per-user credential limit (NumberOfCredentialsSupportedPerUser 5;
 	// user 1 holds PIN 1 and RFID 1).
 	for i := uint16(2); i <= 4; i++ {
-		if res, _ := invokeStatus(t, srv, ctx, lockdef.CmdSetCredential, addPin(i, "100"+string(rune('0'+i)), user1)); status(res) != lockdef.StatusSuccess {
+		if res, _ := invokeStatus(t, srv, ctx, lockdef.CmdSetCredential, addPin(i, "100"+string(rune('0'+i)), user1)); status(res) != contract.StatusSuccess {
 			t.Fatalf("PIN %d: %+v", i, res)
 		}
 	}
-	if res, _ := invokeStatus(t, srv, ctx, lockdef.CmdSetCredential, addPin(5, "2005", user1)); status(res) != lockdef.StatusResourceExhausted {
+	if res, _ := invokeStatus(t, srv, ctx, lockdef.CmdSetCredential, addPin(5, "2005", user1)); status(res) != contract.StatusResourceExhausted {
 		t.Errorf("a sixth credential: %+v, want RESOURCE_EXHAUSTED", res)
 	}
 	if _, st := invokeStatus(t, srv, ctx, lockdef.CmdSetCredential, func() lockdef.SetCredentialRequest {
@@ -271,16 +271,16 @@ func TestScheduleCommandStatuses(t *testing.T) {
 		}
 	}
 	res, _ := invokeStatus(t, srv, ctx, lockdef.CmdGetWeekDaySchedule, lockdef.GetWeekDayScheduleRequest{WeekDayIndex: 1, UserIndex: 1})
-	if got := res.(lockdef.GetWeekDayScheduleResponse); got.Status != lockdef.StatusSuccess || *got.StartHour != 8 || *got.EndHour != 9 {
+	if got := res.(lockdef.GetWeekDayScheduleResponse); got.Status != contract.StatusSuccess || *got.StartHour != 8 || *got.EndHour != 9 {
 		t.Errorf("GetWeekDaySchedule 1 = %+v", got)
 	}
 	for _, c := range []struct {
 		req  lockdef.GetWeekDayScheduleRequest
-		want lockdef.Status
+		want contract.Status
 	}{
-		{lockdef.GetWeekDayScheduleRequest{WeekDayIndex: 0, UserIndex: 1}, lockdef.StatusInvalidCommand},
-		{lockdef.GetWeekDayScheduleRequest{WeekDayIndex: 1, UserIndex: 2}, lockdef.StatusNotFound},
-		{lockdef.GetWeekDayScheduleRequest{WeekDayIndex: 2, UserIndex: 1}, lockdef.StatusNotFound},
+		{lockdef.GetWeekDayScheduleRequest{WeekDayIndex: 0, UserIndex: 1}, contract.StatusInvalidCommand},
+		{lockdef.GetWeekDayScheduleRequest{WeekDayIndex: 1, UserIndex: 2}, contract.StatusNotFound},
+		{lockdef.GetWeekDayScheduleRequest{WeekDayIndex: 2, UserIndex: 1}, contract.StatusNotFound},
 	} {
 		res, _ := invokeStatus(t, srv, ctx, lockdef.CmdGetWeekDaySchedule, c.req)
 		if got := res.(lockdef.GetWeekDayScheduleResponse); got.Status != c.want {
@@ -302,16 +302,16 @@ func TestScheduleCommandStatuses(t *testing.T) {
 		t.Fatalf("SetYearDaySchedule: 0x%02X", st)
 	}
 	res, _ = invokeStatus(t, srv, ctx, lockdef.CmdGetYearDaySchedule, lockdef.GetYearDayScheduleRequest{YearDayIndex: 1, UserIndex: 1})
-	if got := res.(lockdef.GetYearDayScheduleResponse); got.Status != lockdef.StatusSuccess || *got.LocalEndTime != 200 {
+	if got := res.(lockdef.GetYearDayScheduleResponse); got.Status != contract.StatusSuccess || *got.LocalEndTime != 200 {
 		t.Errorf("GetYearDaySchedule 1 = %+v", got)
 	}
 	for _, c := range []struct {
 		req  lockdef.GetYearDayScheduleRequest
-		want lockdef.Status
+		want contract.Status
 	}{
-		{lockdef.GetYearDayScheduleRequest{YearDayIndex: 11, UserIndex: 1}, lockdef.StatusInvalidCommand},
-		{lockdef.GetYearDayScheduleRequest{YearDayIndex: 1, UserIndex: 2}, lockdef.StatusNotFound},
-		{lockdef.GetYearDayScheduleRequest{YearDayIndex: 2, UserIndex: 1}, lockdef.StatusNotFound},
+		{lockdef.GetYearDayScheduleRequest{YearDayIndex: 11, UserIndex: 1}, contract.StatusInvalidCommand},
+		{lockdef.GetYearDayScheduleRequest{YearDayIndex: 1, UserIndex: 2}, contract.StatusNotFound},
+		{lockdef.GetYearDayScheduleRequest{YearDayIndex: 2, UserIndex: 1}, contract.StatusNotFound},
 	} {
 		res, _ := invokeStatus(t, srv, ctx, lockdef.CmdGetYearDaySchedule, c.req)
 		if got := res.(lockdef.GetYearDayScheduleResponse); got.Status != c.want {
@@ -345,13 +345,13 @@ func TestScheduleCommandStatuses(t *testing.T) {
 		}
 	}
 	res, _ = invokeStatus(t, srv, ctx, lockdef.CmdGetHolidaySchedule, lockdef.GetHolidayScheduleRequest{HolidayIndex: 1})
-	if got := res.(lockdef.GetHolidayScheduleResponse); got.Status != lockdef.StatusSuccess || got.OperatingMode.Value != lockdef.OperatingModeVacation {
+	if got := res.(lockdef.GetHolidayScheduleResponse); got.Status != contract.StatusSuccess || got.OperatingMode.Value != lockdef.OperatingModeVacation {
 		t.Errorf("GetHolidaySchedule 1 = %+v", got)
 	}
 	for _, c := range []struct {
 		idx  uint8
-		want lockdef.Status
-	}{{0, lockdef.StatusInvalidCommand}, {2, lockdef.StatusNotFound}} {
+		want contract.Status
+	}{{0, contract.StatusInvalidCommand}, {2, contract.StatusNotFound}} {
 		res, _ := invokeStatus(t, srv, ctx, lockdef.CmdGetHolidaySchedule, lockdef.GetHolidayScheduleRequest{HolidayIndex: c.idx})
 		if got := res.(lockdef.GetHolidayScheduleResponse); got.Status != c.want {
 			t.Errorf("GetHolidaySchedule %d = %d, want %d", c.idx, got.Status, c.want)

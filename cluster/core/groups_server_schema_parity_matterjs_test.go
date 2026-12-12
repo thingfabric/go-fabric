@@ -84,14 +84,14 @@ func invokeAddGroup(t *testing.T, groupID datatype.GroupID, groupName string) (s
 	}
 	// The response's GroupId is relaxed too (GroupsServer.ts:41), so it is
 	// read without the generated decoder's "min 1".
-	var st groupsdef.Status
+	var st contract.Status
 	if err := spec.DecodeFields(res.Fields, "AddGroupResponse",
-		spec.Bind(0, "Status", true, &st, spec.DecodeUint[groupsdef.Status](8)),
+		spec.Bind(0, "Status", true, &st, spec.DecodeUint[contract.Status](8)),
 		spec.Bind(1, "GroupId", true, &respGroupID, spec.DecodeUint[datatype.GroupID](16)),
 	); err != nil {
 		t.Fatalf("AddGroupResponse: %v", err)
 	}
-	return contract.Status(st), respGroupID
+	return st, respGroupID
 }
 
 // TestGroupsServerSchemaRelaxation ports the three cases of "GroupsServer

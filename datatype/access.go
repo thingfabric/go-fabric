@@ -17,9 +17,10 @@ package datatype
 // The module compares requirement levels by number — the access check
 // raises an element's requirement with max and caps it with min — and over
 // View 1, Operate 3, Manage 4 and Administer 5 that order is the chain of
-// the set above. ProxyView is no requirement level: one stated as a
-// requirement is met among entries by a ProxyView entry alone, never by
-// an Administer entry.
+// the set above. ProxyView is no requirement level ([Privilege.IsRequirement]):
+// one stated as a requirement would be met among entries by a ProxyView
+// entry alone, never by an Administer entry, so the endpoint assembly
+// refuses a cluster description that states one.
 //
 // It is the one privilege type of the module: an access control entry
 // grants one, the generated schema tables and a cluster description raise
@@ -45,6 +46,19 @@ const (
 // IsValid reports whether p is one of the five privileges, View through
 // Administer: the values an access control entry may carry.
 func (p Privilege) IsValid() bool { return p >= PrivilegeView && p <= PrivilegeAdminister }
+
+// IsRequirement reports whether p is a level an element may require: View,
+// Operate, Manage or Administer. ProxyView is a level an access control
+// entry grants, never one an element requires (see [Privilege]), so it is
+// valid but no requirement.
+func (p Privilege) IsRequirement() bool {
+	switch p {
+	case PrivilegeView, PrivilegeOperate, PrivilegeManage, PrivilegeAdminister:
+		return true
+	default:
+		return false
+	}
+}
 
 // AuthMode is how a subject was authenticated. PASE 1, CASE 2 and Group 3
 // are the wire enum AccessControlEntryAuthModeEnum (Mirrors matter.js

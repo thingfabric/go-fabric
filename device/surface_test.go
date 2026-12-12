@@ -73,16 +73,16 @@ func wireUint(t *testing.T, v any) uint32 {
 // cluster by cluster: ClusterRevision, FeatureMap and the three command
 // and attribute lists, and the events the dispatcher accepts an event path
 // for (EventList itself is not served, dispatcher.go synthesizeGlobalRead).
-func wireRead(t *testing.T, topo *endpoint.Topology, id uint16) map[uint32]surface.Cluster {
+func wireRead(t *testing.T, topo *endpoint.Topology, id uint16) map[datatype.ClusterID]surface.Cluster {
 	t.Helper()
 	d := endpoint.NewTopologyDispatcher(topo)
-	out := map[uint32]surface.Cluster{}
+	out := map[datatype.ClusterID]surface.Cluster{}
 	for _, r := range d.Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{Endpoint: datatype.EndpointNumber(id), HasEndpoint: true}) {
 		if r.Status != contract.StatusSuccess {
 			continue
 		}
-		c := out[uint32(r.Path.Cluster)]
-		c.ID = uint32(r.Path.Cluster)
+		c := out[r.Path.Cluster]
+		c.ID = r.Path.Cluster
 		ids := func() []uint32 {
 			l, ok := idvalue.Plain(r.Value.Value).([]uint32)
 			if !ok {
@@ -94,30 +94,30 @@ func wireRead(t *testing.T, topo *endpoint.Topology, id uint16) map[uint32]surfa
 		}
 		switch r.Path.Attribute {
 		case spec.AttrAttributeList:
-			c.Attributes = ids()
+			c.Attributes = typed[datatype.AttributeID](ids())
 		case spec.AttrAcceptedCommandList:
-			c.Accepted = ids()
+			c.Accepted = typed[datatype.CommandID](ids())
 		case spec.AttrGeneratedCommandList:
-			c.Generated = ids()
+			c.Generated = typed[datatype.CommandID](ids())
 		case spec.AttrFeatureMap:
 			c.FeatureMap = wireUint(t, r.Value.Value)
 		case spec.AttrClusterRevision:
 			c.Revision = uint16(wireUint(t, r.Value.Value)) //nolint:gosec // a ClusterRevision is a uint16
 		}
-		out[uint32(r.Path.Cluster)] = c
+		out[r.Path.Cluster] = c
 	}
 	for cid, c := range out {
-		c.Events = []uint32{}
+		c.Events = []datatype.EventID{}
 		const probe = 0x100
 		for ev := range uint32(probe) {
-			if d.EventPathStatus(im.ConcreteEventPath{Endpoint: datatype.EndpointNumber(id), HasEndpoint: true, Cluster: datatype.ClusterID(cid), HasCluster: true, Event: datatype.EventID(ev), HasEvent: true}) == contract.StatusSuccess {
-				c.Events = append(c.Events, ev)
+			if d.EventPathStatus(im.ConcreteEventPath{Endpoint: datatype.EndpointNumber(id), HasEndpoint: true, Cluster: cid, HasCluster: true, Event: datatype.EventID(ev), HasEvent: true}) == contract.StatusSuccess {
+				c.Events = append(c.Events, datatype.EventID(ev))
 			}
 		}
 		if len(c.Events) == probe {
 			// No event lister: the dispatcher accepts every event path
 			// and the surface lists none.
-			c.Events = []uint32{}
+			c.Events = []datatype.EventID{}
 		}
 		out[cid] = c
 	}
@@ -170,7 +170,7 @@ func TestSurfaceEqualsTheWire(t *testing.T) {
 		if ep == nil {
 			t.Fatalf("%s: key %q not assembled", d.typ.Name, own.Key)
 		}
-		if want := (surface.DeviceTypeRef{ID: uint32(d.typ.ID), Revision: d.typ.Revision}); !reflect.DeepEqual(own.DeviceTypes, []surface.DeviceTypeRef{want}) {
+		if want := (surface.DeviceTypeRef{ID: d.typ.ID, Revision: d.typ.Revision}); !reflect.DeepEqual(own.DeviceTypes, []surface.DeviceTypeRef{want}) {
 			t.Errorf("%s: device types %v", d.typ.Name, own.DeviceTypes)
 		}
 		wire := wireRead(t, topo, uint16(ep.ID))
@@ -181,13 +181,13 @@ func TestSurfaceEqualsTheWire(t *testing.T) {
 			delete(wire, c.ID)
 		}
 		for id := range wire {
-			if _, mounted := assemblerMounted[datatype.ClusterID(id)]; !mounted && d.measured.ids[datatype.ClusterID(id)] == false {
+			if _, mounted := assemblerMounted[id]; !mounted && d.measured.ids[id] == false {
 				t.Errorf("%s: the wire serves cluster 0x%04X the surface does not list", d.typ.Name, id)
 			}
 		}
 		compared++
 	}
-	if !slices.Contains(clusterOf(declared.Surface(), uint32(cid)).Attributes, uint32(attr)) {
+	if !slices.Contains(clusterOf(declared.Surface(), cid).Attributes, attr) {
 		t.Fatal("the declared device does not serve its declared attribute")
 	}
 	// The assembled surface — what node.Node.Surface reports once the
@@ -206,7 +206,7 @@ func TestSurfaceEqualsTheWire(t *testing.T) {
 				t.Errorf("%s assembled cluster 0x%04X:\nsurface %+v\n   wire %+v", key, c.ID, c, wire[c.ID])
 			}
 		}
-		if !slices.ContainsFunc(assembled.DeviceTypes, func(dt surface.DeviceTypeRef) bool { return dt.ID == uint32(BridgedNodeID) }) {
+		if !slices.ContainsFunc(assembled.DeviceTypes, func(dt surface.DeviceTypeRef) bool { return dt.ID == BridgedNodeID }) {
 			t.Errorf("%s: assembled device types %v lack BridgedNode", key, assembled.DeviceTypes)
 		}
 	}
@@ -281,7 +281,7 @@ func TestSurfaceRemoveFeature(t *testing.T) {
 	if rep.Policies != policies.Digest() {
 		t.Fatal("the report does not carry the device's policies")
 	}
-	if c := clusterOf(rep, uint32(onOffID)); c.FeatureMap != base {
+	if c := clusterOf(rep, onOffID); c.FeatureMap != base {
 		t.Fatalf("effective FeatureMap 0x%X", c.FeatureMap)
 	}
 	found := false
@@ -330,7 +330,7 @@ func TestSurfaceRemoveElementAndCluster(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(clusterOf(plain.Surface(), uint32(cid)).Attributes, uint32(attr)) {
+	if !slices.Contains(clusterOf(plain.Surface(), cid).Attributes, attr) {
 		t.Fatalf("the declared attribute 0x%04X is not served (control)", attr)
 	}
 	opts := testOptions("light")
@@ -339,7 +339,7 @@ func TestSurfaceRemoveElementAndCluster(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if slices.Contains(clusterOf(d.Surface(), uint32(cid)).Attributes, uint32(attr)) {
+	if slices.Contains(clusterOf(d.Surface(), cid).Attributes, attr) {
 		t.Fatalf("removed attribute 0x%04X still served", attr)
 	}
 	if slices.Contains(endpoint.GlobalList(d.Server(cid), spec.AttrAttributeList), uint32(attr)) {
@@ -366,7 +366,7 @@ func TestSurfaceRemoveElementAndCluster(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.Server(datatype.ClusterID(optional)) != nil || clusterOf(d.Surface(), optional).ID != 0 {
+	if d.Server(datatype.ClusterID(optional)) != nil || clusterOf(d.Surface(), datatype.ClusterID(optional)).ID != 0 {
 		t.Fatalf("removed cluster 0x%04X is built", optional)
 	}
 }
@@ -418,14 +418,14 @@ func TestSurfaceReportComplete(t *testing.T) {
 			t.Errorf("%s: no device type row", typ.Name)
 		}
 		for _, c := range rep.Effective.Endpoints[0].Clusters {
-			if !has(surface.KindCluster, datatype.ClusterID(c.ID), c.ID) {
+			if !has(surface.KindCluster, c.ID, uint32(c.ID)) {
 				t.Errorf("%s: no row for cluster 0x%04X", typ.Name, c.ID)
 			}
-			if r, listed := typ.Server(datatype.ClusterID(c.ID)); !listed || r.Definition == nil {
+			if r, listed := typ.Server(c.ID); !listed || r.Definition == nil {
 				continue
 			}
 			for x := c.FeatureMap; x != 0; x &= x - 1 {
-				if bit := uint32(1) << bits.TrailingZeros32(x); !has(surface.KindFeature, datatype.ClusterID(c.ID), bit) {
+				if bit := uint32(1) << bits.TrailingZeros32(x); !has(surface.KindFeature, c.ID, bit) {
 					t.Errorf("%s: no row for feature 0x%X of 0x%04X", typ.Name, bit, c.ID)
 				}
 			}
@@ -459,7 +459,7 @@ func featureMapOf(t *testing.T, d *Device) uint32 {
 	return wireUint(t, v)
 }
 
-func clusterOf(r surface.Report, id uint32) surface.Cluster {
+func clusterOf(r surface.Report, id datatype.ClusterID) surface.Cluster {
 	for _, c := range r.Effective.Endpoints[0].Clusters {
 		if c.ID == id {
 			return c
@@ -577,4 +577,13 @@ func TestEveryKitServerListsItsCommandsAscending(t *testing.T) {
 	if lists == 0 {
 		t.Fatal("no command list read")
 	}
+}
+
+// typed is ids as identifiers of type T.
+func typed[T ~uint32](ids []uint32) []T {
+	out := make([]T, len(ids))
+	for i, id := range ids {
+		out[i] = T(id)
+	}
+	return out
 }

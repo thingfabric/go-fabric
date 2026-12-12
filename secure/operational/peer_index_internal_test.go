@@ -33,7 +33,7 @@ func TestPeerIndexDropsSessionAtRemoval(t *testing.T) {
 	t.Parallel()
 	open := func(t *testing.T, m *Manager, id uint16) *Entry {
 		t.Helper()
-		e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(peerIndexPeer), datatype.SessionID(id), nil, closeParityKeys(byte(id)), false, false, nil)
+		e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(peerIndexPeer), datatype.SessionID(id), nil, closeParityKeys(byte(id)), false, false, nil, nil)
 		if err != nil {
 			t.Fatalf("open %#x: %v", id, err)
 		}

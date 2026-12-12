@@ -47,9 +47,3 @@ func NewWakeOnLan(cfg WakeOnLanConfig) (*WakeOnLanServer, error) {
 	}
 	return s, nil
 }
-
-// SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
-func (s *WakeOnLanServer) SetAttributes(patch specserver.Patch) error {
-	values := patch.AttributeValues()
-	return s.setAttributes(values)
-}

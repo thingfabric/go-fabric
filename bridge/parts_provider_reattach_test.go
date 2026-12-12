@@ -30,7 +30,7 @@ func TestReattachedDescriptorServesTheLivePartsList(t *testing.T) {
 		want       []datatype.EndpointNumber
 	}{
 		{"root", 0x0016, func(b *Bridge, s []contract.ClusterServer) { _ = b.AttachRootClusters(s) }, []datatype.EndpointNumber{1, 2}},
-		{"Aggregator", 0x000E, (*Bridge).AttachAggregatorClusters, []datatype.EndpointNumber{2}},
+		{"Aggregator", 0x000E, func(b *Bridge, s []contract.ClusterServer) { _ = b.AttachAggregatorClusters(s) }, []datatype.EndpointNumber{2}},
 	} {
 		t.Run(ep.name, func(t *testing.T) {
 			t.Parallel()

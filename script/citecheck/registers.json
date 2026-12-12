@@ -79,7 +79,7 @@
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 4847,
+    "line": 4890,
     "citation": "BleScanner.ts:46-52",
     "at": "862ad75f",
     "error": "ambiguous"
@@ -100,7 +100,7 @@
   },
   {
     "file": "notes/parity/matter_behaviour_findings.md",
-    "line": 500,
+    "line": 499,
     "citation": "ValueValidatorTest.ts:478-480",
     "error": "ambiguous"
   }

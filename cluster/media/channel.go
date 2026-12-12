@@ -89,9 +89,3 @@ func NewChannels(cfg ChannelsConfig) (*ChannelsServer, error) {
 	}
 	return s, nil
 }
-
-// SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
-func (s *ChannelsServer) SetAttributes(patch specserver.Patch) error {
-	values := patch.AttributeValues()
-	return s.setAttributes(values)
-}

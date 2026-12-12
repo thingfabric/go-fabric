@@ -32,7 +32,7 @@ func supersessionRace(t *testing.T, m *Manager, n1ID, n2ID uint16, viaCompletion
 	t.Helper()
 	const raceWindow = 200 * time.Millisecond
 	establish := func(id uint16) *Entry {
-		e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(establishingPeer), datatype.SessionID(id), nil, closeParityKeys(byte(id)), false, viaCompletion, nil)
+		e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(establishingPeer), datatype.SessionID(id), nil, closeParityKeys(byte(id)), false, viaCompletion, nil, nil)
 		if err != nil {
 			t.Errorf("open %#x: %v", id, err)
 			return nil
@@ -81,7 +81,7 @@ func TestSupersessionHooksInEstablishmentOrder(t *testing.T) {
 					pairs = append(pairs, fmt.Sprintf("%#x->%#x", olderID, newerID))
 					mu.Unlock()
 				})
-				o, err := m.openFromSigma(1, nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(establishingPeer), 1, nil, closeParityKeys(1), false, false, nil)
+				o, err := m.openFromSigma(1, nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(establishingPeer), 1, nil, closeParityKeys(1), false, false, nil, nil)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -108,7 +108,7 @@ func TestSupersessionHooksInEstablishmentOrder(t *testing.T) {
 				// evicts it from the table before its hooks run.
 				var o *Entry
 				for id := uint16(1); id <= MaxSessionsPerPeer; id++ {
-					e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(establishingPeer), datatype.SessionID(id), nil, closeParityKeys(byte(id)), false, false, nil)
+					e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(establishingPeer), datatype.SessionID(id), nil, closeParityKeys(byte(id)), false, false, nil, nil)
 					if err != nil {
 						t.Fatal(err)
 					}

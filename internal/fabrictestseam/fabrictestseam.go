@@ -49,8 +49,9 @@ type Controller interface {
 	Names() *discovery.Names
 	// Peers is the controller's peer set.
 	Peers() *peer.Set
-	// Resumption is the peer set's CASE resumption store.
-	Resumption() *handshake.MemoryResumptionStore
+	// Resumption is the peer set's CASE resumption store, on the
+	// controller's database.
+	Resumption() handshake.ResumptionStore
 	// Subscriptions is the controller's subscription registry.
 	Subscriptions() *interaction.Subscriptions
 }

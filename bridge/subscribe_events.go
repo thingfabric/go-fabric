@@ -288,8 +288,9 @@ func readResultAuthorizer(ctx context.Context, dispatcher im.Dispatcher) func(im
 	}
 	if !subject.IsPeer() || !im.HasAccessingFabric(subject.Fabric) {
 		// No subject, or no accessing fabric and not PASE: no subject the ACL could grant
-		// anything to (matter.js FabricAccessControl.ts:189-191 keys the
-		// implicit grant on the PASE auth mode only; review 2026-11
+		// anything to (matter.js FabricAccessControl.ts:190 at db91886c
+		// keys the implicit grant on the PASE auth mode only —
+		// isCommissioning is set only in its PASE branch, :320-323; review 2026-11
 		// W2-sec-03). An index the bridge could not resolve
 		// (endpoint.FabricIndexUnresolvable) is no accessing fabric
 		// either, as at every gate of im: the filter does not rest on the

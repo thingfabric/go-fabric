@@ -346,12 +346,12 @@ func (c *CommissionerControl) approve(request CommissioningApprovalRequest) {
 		approved, err := c.cfg.Approver.Approve(ctx, request)
 		done <- decision{approved, err}
 	}()
-	status := commctrldef.StatusFailure
+	status := contract.StatusFailure
 	var d decision
 	select {
 	case d = <-done:
 	case <-ctx.Done():
-		status = commctrldef.StatusTimeout
+		status = contract.StatusTimeout
 	}
 	// Close ends the approval without a result, whichever case the select
 	// took: an Approver that returns at once on the cancel makes both
@@ -360,16 +360,16 @@ func (c *CommissionerControl) approve(request CommissioningApprovalRequest) {
 		c.reset()
 		return
 	}
-	if status != commctrldef.StatusTimeout {
+	if status != contract.StatusTimeout {
 		switch {
 		case d.err != nil:
 			c.log.Warn("matter.commissioner_control.approval_failed", slog.Uint64("request_id", request.RequestID), slog.Any("err", d.err))
 		case d.approved:
-			status = commctrldef.StatusSuccess
+			status = contract.StatusSuccess
 		}
 	}
 	c.mu.Lock()
-	if status == commctrldef.StatusSuccess {
+	if status == contract.StatusSuccess {
 		c.step, c.approvedAt = ccWaitCommissionNode, c.now()
 	} else {
 		c.step, c.request = ccIdle, CommissioningApprovalRequest{}

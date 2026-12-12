@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/node"
@@ -54,7 +55,7 @@ func TestNodeRootAtALevel(t *testing.T) {
 			t.Errorf("a level decision at the pin: %+v", d)
 		}
 	}
-	if rootCluster(pin, groupcastID).ID != groupcastID {
+	if rootCluster(pin, datatype.ClusterID(groupcastID)).ID != datatype.ClusterID(groupcastID) {
 		t.Fatal("the pin's root serves Groupcast")
 	}
 	low := surfaceNode(t, surface.Policies{Level: "1.4.2"}).Surface()
@@ -63,7 +64,7 @@ func TestNodeRootAtALevel(t *testing.T) {
 	}
 	// Groupcast's RootNode conformance may make it mandatory at the pin
 	// (rootMandatory): kept, the reason naming the level.
-	if rootCluster(low, groupcastID).ID != groupcastID {
+	if rootCluster(low, datatype.ClusterID(groupcastID)).ID != datatype.ClusterID(groupcastID) {
 		t.Error("Groupcast is not mounted at 1.4.2")
 	}
 	var found bool

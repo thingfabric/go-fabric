@@ -28,7 +28,7 @@ type Endpoint struct {
 	Key string
 	// Number is the endpoint number, 0 until the endpoint is assembled. It
 	// is not part of any digest.
-	Number uint16
+	Number datatype.EndpointNumber
 	// DeviceTypes are the device types in the order the Descriptor lists
 	// them.
 	DeviceTypes []DeviceTypeRef
@@ -38,7 +38,7 @@ type Endpoint struct {
 
 // DeviceTypeRef is one entry of a Descriptor's DeviceTypeList.
 type DeviceTypeRef struct {
-	ID       uint32
+	ID       datatype.DeviceTypeID
 	Revision uint16
 }
 
@@ -46,13 +46,13 @@ type DeviceTypeRef struct {
 // FeatureMap, and its four lists, each sorted ascending. Attributes
 // includes the global attributes as the dispatcher serves them.
 type Cluster struct {
-	ID         uint32
+	ID         datatype.ClusterID
 	Revision   uint16
 	FeatureMap uint32
-	Attributes []uint32
-	Accepted   []uint32
-	Generated  []uint32
-	Events     []uint32
+	Attributes []datatype.AttributeID
+	Accepted   []datatype.CommandID
+	Generated  []datatype.CommandID
+	Events     []datatype.EventID
 }
 
 // Clone returns a deep copy of s.
@@ -170,7 +170,7 @@ func (e Endpoint) wire(numbers bool) wireEndpoint {
 		Clusters:    make([]wireCluster, 0, len(e.Clusters)),
 	}
 	if numbers {
-		w.Number = e.Number
+		w.Number = uint16(e.Number)
 	}
 	for _, dt := range e.DeviceTypes {
 		w.DeviceTypes = append(w.DeviceTypes, wireDeviceType{ID: id16(dt.ID), Revision: dt.Revision})
@@ -195,23 +195,23 @@ func (w wireSurface) value() Surface {
 }
 
 func (w wireEndpoint) value() Endpoint {
-	e := Endpoint{Key: w.Key, Number: w.Number}
+	e := Endpoint{Key: w.Key, Number: datatype.EndpointNumber(w.Number)}
 	for _, dt := range w.DeviceTypes {
-		e.DeviceTypes = append(e.DeviceTypes, DeviceTypeRef{ID: uint32(dt.ID), Revision: dt.Revision})
+		e.DeviceTypes = append(e.DeviceTypes, DeviceTypeRef{ID: datatype.DeviceTypeID(dt.ID), Revision: dt.Revision})
 	}
 	for _, c := range w.Clusters {
 		e.Clusters = append(e.Clusters, Cluster{
-			ID: uint32(c.ID), Revision: c.Revision, FeatureMap: uint32(c.FeatureMap),
-			Attributes: plain32(c.Attributes), Accepted: plain32(c.Accepted),
-			Generated: plain32(c.Generated), Events: plain32(c.Events),
+			ID: datatype.ClusterID(c.ID), Revision: c.Revision, FeatureMap: uint32(c.FeatureMap),
+			Attributes: plain[datatype.AttributeID](c.Attributes), Accepted: plain[datatype.CommandID](c.Accepted),
+			Generated: plain[datatype.CommandID](c.Generated), Events: plain[datatype.EventID](c.Events),
 		})
 	}
 	return e
 }
 
 // sorted is an ascending copy of ids in their JSON form, [] for none.
-func sorted(ids []uint32) []id32 {
-	out := append(make([]uint32, 0, len(ids)), ids...)
+func sorted[T ~uint32](ids []T) []id32 {
+	out := append(make([]T, 0, len(ids)), ids...)
 	slices.Sort(out)
 	return ids32(out)
 }
@@ -378,10 +378,10 @@ type deviceTypeEntries struct {
 func deviceTypesByID(dts []DeviceTypeRef) map[uint32]*deviceTypeEntries {
 	m := map[uint32]*deviceTypeEntries{}
 	for n, dt := range dts {
-		e := m[dt.ID]
+		e := m[uint32(dt.ID)]
 		if e == nil {
 			e = &deviceTypeEntries{}
-			m[dt.ID] = e
+			m[uint32(dt.ID)] = e
 		}
 		e.revisions = append(e.revisions, dt.Revision)
 		e.positions = append(e.positions, n)
@@ -429,11 +429,11 @@ func diffEndpoint(out []Change, a, b Endpoint) []Change {
 	}
 	cA := map[uint32]Cluster{}
 	for _, c := range a.Clusters {
-		cA[c.ID] = c
+		cA[uint32(c.ID)] = c
 	}
 	cB := map[uint32]Cluster{}
 	for _, c := range b.Clusters {
-		cB[c.ID] = c
+		cB[uint32(c.ID)] = c
 	}
 	for _, id := range unionKeys(cA, cB) {
 		ca, inA := cA[id]
@@ -451,9 +451,9 @@ func diffEndpoint(out []Change, a, b Endpoint) []Change {
 }
 
 func diffCluster(out []Change, key string, a, b Cluster) []Change {
-	cluster := datatype.ClusterID(a.ID)
+	cluster := a.ID
 	if a.Revision != b.Revision {
-		out = append(out, Change{Endpoint: key, Cluster: cluster, Kind: KindCluster, ID: a.ID, Before: revision(a.Revision), After: revision(b.Revision)})
+		out = append(out, Change{Endpoint: key, Cluster: cluster, Kind: KindCluster, ID: uint32(a.ID), Before: revision(a.Revision), After: revision(b.Revision)})
 	}
 	for x := a.FeatureMap ^ b.FeatureMap; x != 0; x &= x - 1 {
 		bit := uint32(1) << bits.TrailingZeros32(x)
@@ -471,14 +471,14 @@ func diffCluster(out []Change, key string, a, b Cluster) []Change {
 	return diffList(out, key, cluster, KindEvent, State{Present: true}, a.Events, b.Events)
 }
 
-func diffList(out []Change, key string, cluster datatype.ClusterID, kind Kind, present State, a, b []uint32) []Change {
+func diffList[T ~uint32](out []Change, key string, cluster datatype.ClusterID, kind Kind, present State, a, b []T) []Change {
 	inA := map[uint32]struct{}{}
 	for _, id := range a {
-		inA[id] = struct{}{}
+		inA[uint32(id)] = struct{}{}
 	}
 	inB := map[uint32]struct{}{}
 	for _, id := range b {
-		inB[id] = struct{}{}
+		inB[uint32(id)] = struct{}{}
 	}
 	for _, id := range unionKeys(inA, inB) {
 		_, ok := inA[id]

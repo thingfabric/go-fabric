@@ -629,8 +629,12 @@ func TestAttachAggregatorClusters_WithStartedBridge_TopologyPath(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		c := &noopCluster{id: 0x001D}
-		b.AttachAggregatorClusters([]contract.ClusterServer{c})
-		b.AttachAggregatorClusters(nil)
+		if err := b.AttachAggregatorClusters([]contract.ClusterServer{c}); err != nil {
+			t.Fatal(err)
+		}
+		if err := b.AttachAggregatorClusters(nil); err != nil {
+			t.Fatal(err)
+		}
 	})
 }
 

@@ -17,8 +17,10 @@ import (
 // autoImports are the packages the generated code names whose need
 // follows from the cluster's ids, field types and conformance, which no
 // template knows up front: the Matter identifier types (ClusterID,
-// AttributeID, ..., wave v0.36.0) and the conformance node types (N1).
+// AttributeID, ..., wave v0.36.0), the conformance node types (N1) and
+// contract.Status (WC-C6-GEN-1).
 var autoImports = map[string]string{
+	"contract": "thingfabric.dev/go-fabric/contract",
 	"datatype": "thingfabric.dev/go-fabric/datatype",
 	"schema":   "thingfabric.dev/go-fabric/schema",
 }
@@ -40,8 +42,8 @@ func formatGo(src []byte, extra ...string) ([]byte, error) {
 		}
 		return true
 	})
-	paths := make([]string, 0, 2+len(extra))
-	paths = append(paths, autoImports["datatype"], autoImports["schema"])
+	paths := make([]string, 0, 3+len(extra))
+	paths = append(paths, autoImports["contract"], autoImports["datatype"], autoImports["schema"])
 	paths = append(paths, extra...)
 	added := false
 	for _, p := range paths {

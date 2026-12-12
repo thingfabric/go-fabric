@@ -1047,7 +1047,7 @@ func TestIcdManagementServer(t *testing.T) {
 			rec := &icdRecorder{}
 			site, pair := icdPair(t, icdSetup{cfg: checkInConfig, recorder: rec})
 			ctx := t.Context()
-			sub, err := fabrictest.Subscribe(ctx, pair, client.SubscribePaths{
+			sub, err := fabrictest.Subscribe(ctx, pair, client.SubscribeRequest{
 				Attributes: []client.AttributePath{client.AttributeAt(0, icddef.ClusterID, icddef.AttrIdleModeDuration)},
 			})
 			if err != nil {

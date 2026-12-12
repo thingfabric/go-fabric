@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -59,7 +60,7 @@ func TestCommitWriteStoresTheValuesStagedWhenItBegan(t *testing.T) {
 	_, _ = s.MatterWrite(peerContext(), tdef.AttrSchedules, []tdef.ScheduleStruct{scheduleAt(480)})
 	close(store.release)
 	resp := <-done
-	if resp.StatusCode != tdef.StatusSuccess {
+	if resp.StatusCode != contract.StatusSuccess {
 		t.Fatalf("commit status = %v, want SUCCESS (the values staged before it are valid)", resp.StatusCode)
 	}
 	got := s.Schedules()

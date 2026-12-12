@@ -107,14 +107,18 @@ func TestRefusedReassemblyKeepsTheRegistry(t *testing.T) {
 		t.Fatal(err)
 	}
 	withA.Store(false)
-	b.AttachAggregatorClusters([]contract.ClusterServer{descriptor, g10Singleton{}})
+	if err := b.AttachAggregatorClusters([]contract.ClusterServer{descriptor, g10Singleton{}}); err != nil {
+		t.Fatal(err)
+	}
 	var refusal *endpoint.DeviceTypeConformanceError
 	if err := b.Reassemble(context.Background()); !errors.As(err, &refusal) {
 		t.Fatalf("Reassemble with a misplaced singleton = %v, want a refusal", err)
 	}
 
 	withA.Store(true)
-	b.AttachAggregatorClusters([]contract.ClusterServer{descriptor})
+	if err := b.AttachAggregatorClusters([]contract.ClusterServer{descriptor}); err != nil {
+		t.Fatal(err)
+	}
 	if err := b.Reassemble(context.Background()); err != nil {
 		t.Fatal(err)
 	}

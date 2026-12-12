@@ -287,28 +287,27 @@ func nullOr[T any](p *T) any {
 }
 
 // stateful is the command transaction of a server with state S: one
-// command or host change at a time, the port changing a copy that is committed
-// only when the command succeeds.
+// command at a time, the port changing a copy that is committed only when
+// the command succeeds. It caches no state: the state is the one the
+// store holds ([stateful.State]), so every store path of the embedded
+// server — SetAttributes, Set, SetAttributesFrom, SetAttributesKept, a
+// [specserver.Tx] — is the state the next command is handed, and none
+// passes a copy of it by (review #91, issue #768).
 type stateful[S any] struct {
 	srv *specserver.Server
 	// values maps a state to the attribute values it reports.
 	values func(S) map[datatype.AttributeID]any
-	// clone copies a state so a port changing it touches no committed
-	// value.
+	// clone copies a state so a port changing it touches no stored value.
 	clone func(S) S
-	// read is the state the store holds: a host's SetAttributes stores
-	// values, and the state takes them from it.
+	// read is the state the store holds.
 	read func(*specserver.Server) S
 
 	// op is the command queue: a command holds it from its copy of the
 	// state through its commit, across the port call, so commands run one
-	// at a time; the host never takes it. mu guards state and is released
-	// while the port runs, so the port may call SetAttributes (ADR 0026 P6,
-	// by_design BD-Matter-HostPort-OutsideTheSetterLock).
+	// at a time; the host never takes it. The port runs without any lock
+	// of the server's, so it may call SetAttributes (ADR 0026 P6, by_design
+	// BD-Matter-HostPort-OutsideTheSetterLock).
 	op sync.Mutex
-	// mu guards clone, read, srv, state and values.
-	mu    sync.Mutex
-	state S
 }
 
 // init commits the initial state; the server's checks apply.
@@ -318,11 +317,7 @@ func (s *stateful[S]) init(srv *specserver.Server, st S, values func(S) map[data
 	if err != nil {
 		return err
 	}
-	if err := srv.SetAttributes(specbase.Values(vals)); err != nil {
-		return err
-	}
-	s.state = clone(st)
-	return nil
+	return srv.SetAttributes(specbase.Values(vals))
 }
 
 // storeState reads the generated State S from the store ([specserver.StateOf]):
@@ -334,58 +329,31 @@ func storeState[S any, P interface {
 	return specserver.StateOf[S, P](srv)
 }
 
-// State returns a copy of the committed state.
+// State returns a copy of the state the store holds: what the last
+// command committed or the host set last, through whichever store path.
+// An attribute the selection does not serve reads as its zero value.
 func (s *stateful[S]) State() S {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.clone(s.state)
-}
-
-// setAttributes is the server's [specserver.AttributeSetter]: the host's own
-// change, checked and stored all or nothing by the store and reported as
-// [contract.OriginHostSet]; the state then holds what the store holds, so
-// the next command is handed it.
-func (s *stateful[S]) setAttributes(values map[datatype.AttributeID]any) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if err := s.srv.SetAttributes(specbase.Values(values)); err != nil {
-		return err
-	}
-	s.state = s.clone(s.read(s.srv))
-	return nil
-}
-
-// commitLocked stores st and reports what moved as origin's.
-func (s *stateful[S]) commitLocked(origin contract.Origin, st S) error {
-	vals, err := served(s.srv, s.values(st))
-	if err != nil {
-		return err
-	}
-	if err := s.srv.SetAttributesFrom(origin, specbase.Values(vals)); err != nil {
-		return err
-	}
-	s.state = s.clone(st)
-	return nil
+	return s.clone(s.read(s.srv))
 }
 
 // transact runs fn on a copy of the state and commits the copy when fn
 // succeeds; a state the definition refuses fails the command with
-// FAILURE. fn — the host port — runs without mu: a SetAttributes it makes
-// meanwhile is overwritten by the command's commit (the command wins the
-// overlap).
+// FAILURE. fn — the host port — runs without a lock of the server's: a
+// SetAttributes it makes meanwhile is overwritten by the command's commit
+// (the command wins the overlap).
 func (s *stateful[S]) transact(fn func(st *S) (any, error)) (any, error) {
 	s.op.Lock()
 	defer s.op.Unlock()
-	s.mu.Lock()
-	next := s.clone(s.state)
-	s.mu.Unlock()
+	next := s.State()
 	resp, err := fn(&next)
 	if err != nil {
 		return nil, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if err := s.commitLocked(contract.OriginCommand, next); err != nil {
+	vals, err := served(s.srv, s.values(next))
+	if err == nil {
+		err = s.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values(vals))
+	}
+	if err != nil {
 		return nil, spec.Errorf(contract.StatusFailure, "media: command answered %s: %w", contract.StatusFailure, err)
 	}
 	return resp, nil

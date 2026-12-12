@@ -26,7 +26,7 @@ var stakeInstalls = []stakeInstall{
 		return m.OpenEstablishing(s, 1, 0x10, peer, 0x2000, nil, keys, nil)
 	}},
 	{"OpenFromSigmaAsInitiator", func(m *Manager, s Stake, peer datatype.NodeID, keys sigma.SessionKeys) (*Entry, error) {
-		return m.OpenFromSigmaAsInitiator(s, 1, 0x10, peer, 0x2000, nil, keys, nil)
+		return m.OpenFromSigmaAsInitiator(s, 1, 0x10, peer, 0x2000, nil, keys, nil, nil)
 	}},
 	{"OpenFromPase", func(m *Manager, s Stake, peer datatype.NodeID, keys sigma.SessionKeys) (*Entry, error) {
 		return m.OpenFromPase(s, 0x10, peer, 0x2000, keys.I2RKey[:], nil)

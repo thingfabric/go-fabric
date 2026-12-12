@@ -482,7 +482,7 @@ func (n *Node) Surface() SurfaceReport {
 		agg := endpoint.SurfaceEndpoint(AggregatorSurfaceKey, n.aggServers)
 		if topo := n.br.Topology(); topo != nil {
 			if ep := topo.Aggregator(); ep != nil {
-				agg.Number = uint16(ep.ID)
+				agg.Number = ep.ID
 			}
 		}
 		entries = append(entries, entry{ep: agg, decisions: policies.ServerInternal(agg, nil)})
@@ -605,7 +605,7 @@ func plainSurface(key string, spec EndpointSpec) surface.Endpoint {
 	ep.DeviceTypes = nil
 	if spec.DeviceType != 0 {
 		id := spec.DeviceType
-		ep.DeviceTypes = []surface.DeviceTypeRef{{ID: uint32(id), Revision: deviceTypeRevision(id)}}
+		ep.DeviceTypes = []surface.DeviceTypeRef{{ID: id, Revision: deviceTypeRevision(id)}}
 	}
 	return ep
 }

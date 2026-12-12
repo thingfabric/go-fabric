@@ -65,7 +65,7 @@ the test ends.
 | Part | What it is | Accessors |
 | --- | --- | --- |
 | Device | a `node.Node` serving the `Topology`: its `Bridged` endpoints under the node's own Aggregator, or a host `Snapshotter` (`node.Config.Snapshotter`). Its credential and endpoint stores are in memory (`store/memstore`, `endpoint/memstore`), or with `Options.StoreOnDisk` SQLite files in the test's temporary directory; its advertiser is an `mdns.Noop` unless `Configure` sets one. Passcode 20202021, discriminator 3840 | `Node`, `Bridge`, `Store`, `Endpoints`, `EndpointOf`, `Addr`, `Advertiser`, `Act`, `AwaitCASESession` (after a direct connect: waits on the site's clock until the device lists the CASE session with that peer on that fabric) |
-| Controller | the module's controller stack: exchange manager, DNS-SD cache, certificate authority, one fabric (id 1 and node id 112233 unless `ControllerOptions` say otherwise), peer set, subscription registry, commissioner with its CASE responder, client node registry | `Exchanges`, `Names`, `CA`, `Fabric`, `Peers`, `Subscriptions`, `Commissioner`, `Registry` |
+| Controller | the module's controller, built by `controller.New` on the composition `Site.ControllerConfig` hands a program (below): its socket on the site's network, the DNS-SD cache on the site's answers, the site's clock, a SQLite database of its own in the site's directory; one fabric (id 1 and node id 112233 unless `ControllerOptions` say otherwise), the commissioner with its CASE responder and the client node registry, its nodes left stopped (`ManualStart`) | `CA`, `Fabric`, `Commissioner`, `Registry`, `Addr`, `Index` |
 | Network | datagrams between the hosts over channels, addressed like UDP: host *n* (counted from 1 in the order the site adds them) is `[fe80::n]:5540`, *n* in hex | `Site.Net` |
 | DNS-SD | the site answers each controller's queries from every running device's advertiser — the commissionable record while a window is open, an operational record per fabric — with the device's address | — |
 
@@ -99,7 +99,7 @@ subscribed.
 | `Events` | event paths | the events in report order |
 | `Write`, `WriteTimed` | one attribute; timed sends a TimedRequest first | nil |
 | `Invoke`, `InvokeTimed`, `InvokeUntimed` | one command; `InvokeUntimed` sends a timed-required command untimed | the `Result` |
-| `Subscribe` | a `client.SubscribePaths` | the `Subscription`, once the device answered |
+| `Subscribe` | a `client.SubscribeRequest` | the `Subscription`, once the device answered |
 | `Send` | one IM message as it stands (opcode, TLV payload) — a request the controller refuses to formulate | nothing; for a request the device answers with nothing |
 
 Three helpers shape the pair the requests go over. `Pair.Grant(ctx,
@@ -116,7 +116,7 @@ a basic commissioning window with the device's own passcode, so a second
 controller commissions it onto another fabric.
 
 The helpers' types are the controller role's own, in `controller/client`
-(`client.AttributePath`, `ReadRequest`, `SubscribePaths`, `Report`,
+(`client.AttributePath`, `ReadRequest`, `SubscribeRequest`, `Report`,
 `Result`, `StatusError`, …) — `fabrictest` keeps no aliases of them since
 wave v0.36.0 — so a test names no package below the facade;
 paths are built with `client.AttributeAt` and `client.ClusterAt`, a
@@ -146,7 +146,9 @@ its long discriminator, the registry's node for it is commissioned with
 `client.CommissionOptions` and started. `Controller.Discover(ctx, id,
 timeout)` is the discovery alone, the timeout on the site's clock.
 `ControllerOptions.Registry` edits the registry's configuration —
-`AutoStart`, a store — before the registry is built, and
+`AutoStart` (off unless the edit sets it), the loggers, a store wrapped
+around or in place of the node store on the controller's database —
+before `controller.New` builds the registry, and
 `ControllerOptions.Observe` registers on the registry once it is built,
 before its nodes load, on every start (`AddController` only:
 `Site.ControllerConfig` fails the test when either is set, since a
@@ -213,9 +215,10 @@ fake ESPHome proxy.
 
 ## A program's own composition
 
-`Site.AddController` builds the controller stack the site's way. A program
-that composes its controller with `controller.New` tests that composition
-instead: `Site.ControllerConfig(opts)` returns a `controller.Config` wired
+`Site.AddController` builds its controller with `controller.New` on this
+composition, adding the registry edit and observation above. A program
+that composes its controller with `controller.New` itself tests that
+composition instead: `Site.ControllerConfig(opts)` returns a `controller.Config` wired
 to the site — a host index with its socket on the site's network
 (`Listener`; on a loopback site the address `New` binds itself, `Listen`
 `[::1]:0`, so that with incoming TCP it picks a port free for both), the
@@ -453,10 +456,11 @@ device re-establishing a persisted subscription opens CASE to the
 controller, which the site resolves for it, and the controller's CASE
 responder adopts the session.
 
-`Controller.Restart` stops the controller's stack and starts it again on its
-stores — the certificate authority, the fabric, the CASE resumption records
-and the client node registry's store — so the registry restores its nodes,
-as matter.js's controller restarted on its storage. A pair's `Peer` and
+`Controller.Restart` closes the controller and builds it again with
+`controller.New` on its database — the certificate authority, the fabric
+(with the label it had, and its operational key rotated as on every
+`New`), the CASE resumption records and the client nodes — so the registry
+restores its nodes, as matter.js's controller restarted on its storage. A pair's `Peer` and
 `Interaction` belong to the stopped stack; after a restart a test uses the
 registry's nodes. On loopback sockets the controller gets a new port.
 

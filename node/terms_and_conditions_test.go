@@ -82,7 +82,7 @@ func TestNodeTermsAndConditionsServed(t *testing.T) {
 	// The report lists the row's decision on the root.
 	var found bool
 	for _, c := range m.pair.Device.Node().Surface().Effective.Root.Clusters {
-		if datatype.ClusterID(c.ID) == gencommdef.ClusterID {
+		if c.ID == gencommdef.ClusterID {
 			found = c.FeatureMap&uint32(gencommdef.FeatureTermsAndConditions) != 0
 		}
 	}

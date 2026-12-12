@@ -49,7 +49,7 @@ func TestAttachClustersConcurrentWithLiveRead(t *testing.T) {
 			defer wg.Done()
 			for i := range rounds {
 				b.AttachRootClusters([]contract.ClusterServer{&noopCluster{id: 0x0028 + uint32(i%2)}})
-				b.AttachAggregatorClusters([]contract.ClusterServer{&noopCluster{id: 0x001D}})
+				_ = b.AttachAggregatorClusters([]contract.ClusterServer{&noopCluster{id: 0x001D}})
 			}
 		}()
 
@@ -68,7 +68,7 @@ func TestAttachClustersConcurrentWithLiveRead(t *testing.T) {
 		// parks the set where no reader loads it would silence the race and
 		// leave endpoint 0 / 1 answering UnsupportedCluster for every read.
 		b.AttachRootClusters([]contract.ClusterServer{&noopCluster{id: 0x0028}})
-		b.AttachAggregatorClusters([]contract.ClusterServer{&noopCluster{id: 0x001D}})
+		_ = b.AttachAggregatorClusters([]contract.ClusterServer{&noopCluster{id: 0x001D}})
 		for _, tc := range []struct {
 			name    string
 			path    im.ConcreteAttributePath

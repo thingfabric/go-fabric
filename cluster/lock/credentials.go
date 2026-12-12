@@ -46,7 +46,7 @@ func (s *DoorLockServer) setCredentialLocked(ctx context.Context, req lockdef.Se
 	credIndex := req.Credential.CredentialIndex
 	maxIndex := s.maxCredentialIndexForType(req.Credential.CredentialType)
 	next := nullable(s.findNextAvailableCredentialIndex(credType, credIndex, maxIndex))
-	respond := func(status lockdef.Status, userIndex *uint16) (lockdef.SetCredentialResponse, error) {
+	respond := func(status contract.Status, userIndex *uint16) (lockdef.SetCredentialResponse, error) {
 		return lockdef.SetCredentialResponse{Status: status, UserIndex: nullable(userIndex), NextCredentialIndex: &next}, nil
 	}
 
@@ -94,18 +94,18 @@ func (s *DoorLockServer) setCredentialLocked(ctx context.Context, req lockdef.Se
 
 // The statuses of a SetCredential response.
 const (
-	success           = lockdef.StatusSuccess
-	invalidCommand    = lockdef.StatusInvalidCommand
-	resourceExhausted = lockdef.StatusResourceExhausted
-	duplicate         = lockdef.Status(lockdef.StatusCodeDuplicate)
-	occupied          = lockdef.Status(lockdef.StatusCodeOccupied)
+	success           = contract.StatusSuccess
+	invalidCommand    = contract.StatusInvalidCommand
+	resourceExhausted = contract.StatusResourceExhausted
+	duplicate         = contract.Status(lockdef.StatusCodeDuplicate)
+	occupied          = contract.Status(lockdef.StatusCodeOccupied)
 )
 
 // addCredentialCaseLocked is the Add branch of the handler above: the
 // credential is added, then its user created or extended
 // (auth.addCredential and auth.addUser, DoorLockServer.ts:448-524).
 func (s *DoorLockServer) addCredentialCaseLocked(ctx context.Context, req lockdef.SetCredentialRequest, fabricIndex datatype.FabricIndex,
-	ref store.DoorLockCredentialRef, respond func(lockdef.Status, *uint16) (lockdef.SetCredentialResponse, error),
+	ref store.DoorLockCredentialRef, respond func(contract.Status, *uint16) (lockdef.SetCredentialResponse, error),
 ) (lockdef.SetCredentialResponse, error) {
 	credType, credIndex := ref.Type, ref.Index
 	if s.findCredential(credType, credIndex) != nil {

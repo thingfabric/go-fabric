@@ -33,7 +33,6 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckFeatures[uint32](t, Definition)
 	spectest.CheckBitmap[SupportedDeviceCategoryBitmap](t, SupportedDeviceCategoryBitmapDef, SupportedDeviceCategoryFabricSynchronization)
-	spectest.CheckEnum[Status](t, StatusDef, StatusSuccess, StatusFailure, StatusInvalidSubscription, StatusUnsupportedAccess, StatusUnsupportedEndpoint, StatusInvalidAction, StatusUnsupportedCommand, StatusInvalidCommand, StatusUnsupportedAttribute, StatusConstraintError, StatusUnsupportedWrite, StatusResourceExhausted, StatusNotFound, StatusInvalidDataType, StatusUnsupportedRead, StatusDataVersionMismatch, StatusTimeout, StatusUnsupportedNode, StatusBusy, StatusAccessRestricted, StatusUnsupportedCluster, StatusNeedsTimedInteraction, StatusUnsupportedEvent, StatusPathsExhausted, StatusTimedRequestMismatch, StatusFailsafeRequired, StatusInvalidInState, StatusNoCommandResponse, StatusTermsAndConditionsChanged, StatusMaintenanceRequired, StatusDynamicConstraintError, StatusAlreadyExists, StatusInvalidTransportType)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
@@ -43,7 +42,7 @@ func TestCodecsRoundTrip(t *testing.T) {
 	spectest.RoundTripCommand(t, Definition, CmdRequestCommissioningApproval, spec.Request, RequestCommissioningApprovalRequest{RequestId: uint64(1), VendorId: datatype.VendorID(1), ProductId: uint16(1), Label: spectest.Ptr("x")})
 	spectest.RoundTripCommand(t, Definition, CmdCommissionNode, spec.Request, CommissionNodeRequest{RequestId: uint64(1), ResponseTimeoutSeconds: uint16(30)})
 	spectest.RoundTripCommand(t, Definition, CmdReverseOpenCommissioningWindow, spec.Response, ReverseOpenCommissioningWindowResponse{CommissioningTimeout: uint16(1), PakePasscodeVerifier: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, Discriminator: uint16(1), Iterations: uint32(1000), Salt: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}})
-	spectest.RoundTripEvent(t, Definition, EventCommissioningRequestResult, CommissioningRequestResultEvent{RequestId: uint64(1), ClientNodeId: datatype.NodeID(1), StatusCode: Status(0), FabricIndex: datatype.FabricIndex(1)})
+	spectest.RoundTripEvent(t, Definition, EventCommissioningRequestResult, CommissioningRequestResultEvent{RequestId: uint64(1), ClientNodeId: datatype.NodeID(1), StatusCode: contract.Status(0), FabricIndex: datatype.FabricIndex(1)})
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy

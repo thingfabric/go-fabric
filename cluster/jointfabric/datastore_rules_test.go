@@ -276,7 +276,7 @@ func (r *refreshSync) SyncBindings(_ context.Context, _ datatype.NodeID, entries
 	r.mu2.Lock()
 	defer r.mu2.Unlock()
 	if r.markFailed && len(entries) > 0 {
-		entries[0].StatusEntry.State, entries[0].StatusEntry.FailureCode = stateCommitFailed, dsdef.StatusFailure
+		entries[0].StatusEntry.State, entries[0].StatusEntry.FailureCode = stateCommitFailed, contract.StatusFailure
 	}
 	r.syncedBind = slices.Clone(entries)
 	return nil
@@ -376,7 +376,7 @@ func TestRefreshKeepsCommitFailedFromThePort(t *testing.T) {
 	states := map[uint16]dsdef.DatastoreStateEnum{}
 	for _, e := range d.EndpointBindingList() {
 		states[uint16(*e.Binding.Group)] = e.StatusEntry.State
-		if *e.Binding.Group == 8 && e.StatusEntry.FailureCode != dsdef.StatusFailure {
+		if *e.Binding.Group == 8 && e.StatusEntry.FailureCode != contract.StatusFailure {
 			t.Errorf("failure code %d", e.StatusEntry.FailureCode)
 		}
 	}

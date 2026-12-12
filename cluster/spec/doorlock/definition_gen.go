@@ -15,6 +15,7 @@ package doorlock
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
@@ -720,83 +721,6 @@ var UserTypeEnumDef = &spec.Enum{Name: "UserTypeEnum", Bits: 8, Values: []spec.E
 	{Value: 9, Name: "RemoteOnlyUser", Conformance: spec.Conformance{Text: "USR & COTA & PIN", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "USR"}, {Op: schema.ConfName, Name: "COTA"}}}, {Op: schema.ConfName, Name: "PIN"}}}},
 }}
 
-// Status is the status enum8.
-type Status uint8
-
-// Status values.
-const (
-	StatusSuccess                   Status = 0
-	StatusFailure                   Status = 1
-	StatusInvalidSubscription       Status = 125
-	StatusUnsupportedAccess         Status = 126
-	StatusUnsupportedEndpoint       Status = 127
-	StatusInvalidAction             Status = 128
-	StatusUnsupportedCommand        Status = 129
-	StatusInvalidCommand            Status = 133
-	StatusUnsupportedAttribute      Status = 134
-	StatusConstraintError           Status = 135
-	StatusUnsupportedWrite          Status = 136
-	StatusResourceExhausted         Status = 137
-	StatusNotFound                  Status = 139
-	StatusInvalidDataType           Status = 141
-	StatusUnsupportedRead           Status = 143
-	StatusDataVersionMismatch       Status = 146
-	StatusTimeout                   Status = 148
-	StatusUnsupportedNode           Status = 155
-	StatusBusy                      Status = 156
-	StatusAccessRestricted          Status = 157
-	StatusUnsupportedCluster        Status = 195
-	StatusNeedsTimedInteraction     Status = 198
-	StatusUnsupportedEvent          Status = 199
-	StatusPathsExhausted            Status = 200
-	StatusTimedRequestMismatch      Status = 201
-	StatusFailsafeRequired          Status = 202
-	StatusInvalidInState            Status = 203
-	StatusNoCommandResponse         Status = 204
-	StatusTermsAndConditionsChanged Status = 205
-	StatusMaintenanceRequired       Status = 206
-	StatusDynamicConstraintError    Status = 207
-	StatusAlreadyExists             Status = 208
-	StatusInvalidTransportType      Status = 209
-)
-
-// StatusDef describes status.
-var StatusDef = &spec.Enum{Name: "status", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Success"},
-	{Value: 1, Name: "Failure"},
-	{Value: 125, Name: "InvalidSubscription"},
-	{Value: 126, Name: "UnsupportedAccess"},
-	{Value: 127, Name: "UnsupportedEndpoint"},
-	{Value: 128, Name: "InvalidAction"},
-	{Value: 129, Name: "UnsupportedCommand"},
-	{Value: 133, Name: "InvalidCommand"},
-	{Value: 134, Name: "UnsupportedAttribute"},
-	{Value: 135, Name: "ConstraintError"},
-	{Value: 136, Name: "UnsupportedWrite"},
-	{Value: 137, Name: "ResourceExhausted"},
-	{Value: 139, Name: "NotFound"},
-	{Value: 141, Name: "InvalidDataType"},
-	{Value: 143, Name: "UnsupportedRead"},
-	{Value: 146, Name: "DataVersionMismatch"},
-	{Value: 148, Name: "Timeout"},
-	{Value: 155, Name: "UnsupportedNode"},
-	{Value: 156, Name: "Busy"},
-	{Value: 157, Name: "AccessRestricted"},
-	{Value: 195, Name: "UnsupportedCluster"},
-	{Value: 198, Name: "NeedsTimedInteraction"},
-	{Value: 199, Name: "UnsupportedEvent"},
-	{Value: 200, Name: "PathsExhausted"},
-	{Value: 201, Name: "TimedRequestMismatch"},
-	{Value: 202, Name: "FailsafeRequired"},
-	{Value: 203, Name: "InvalidInState"},
-	{Value: 204, Name: "NoCommandResponse"},
-	{Value: 205, Name: "TermsAndConditionsChanged"},
-	{Value: 206, Name: "MaintenanceRequired"},
-	{Value: 207, Name: "DynamicConstraintError"},
-	{Value: 208, Name: "AlreadyExists"},
-	{Value: 209, Name: "InvalidTransportType"},
-}}
-
 // LockDoorRequest is the LockDoor command payload.
 type LockDoorRequest struct {
 	PinCode *[]byte // 0: octstr, [COTA & PIN]
@@ -1030,7 +954,7 @@ func (GetWeekDayScheduleRequest) RequestCommand() (clusterID datatype.ClusterID,
 type GetWeekDayScheduleResponse struct {
 	WeekDayIndex uint8           // 0: uint8, M, 1 to numberOfWeekDaySchedulesSupportedPerUser
 	UserIndex    uint16          // 1: uint16, M, 1 to numberOfTotalUsersSupported
-	Status       Status          // 2: status, M, desc
+	Status       contract.Status // 2: status, M, desc
 	DaysMask     *DaysMaskBitmap // 3: DaysMaskBitmap, O
 	StartHour    *uint8          // 4: uint8, O, max 23
 	StartMinute  *uint8          // 5: uint8, O, max 59
@@ -1043,7 +967,7 @@ func (v GetWeekDayScheduleResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutUint[uint8](enc, tlv.ContextTag(0), v.WeekDayIndex)
 	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.UserIndex)
-	spec.PutUint[Status](enc, tlv.ContextTag(2), v.Status)
+	spec.PutUint[contract.Status](enc, tlv.ContextTag(2), v.Status)
 	spec.PutOptional(enc, tlv.ContextTag(3), v.DaysMask, spec.PutUint[DaysMaskBitmap])
 	spec.PutOptional(enc, tlv.ContextTag(4), v.StartHour, spec.PutUint[uint8])
 	spec.PutOptional(enc, tlv.ContextTag(5), v.StartMinute, spec.PutUint[uint8])
@@ -1057,7 +981,7 @@ func (v *GetWeekDayScheduleResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "GetWeekDayScheduleResponse",
 		spec.Bind(0, "WeekDayIndex", true, &v.WeekDayIndex, spec.DecodeUintIn[uint8](8, 1, 255)),
 		spec.Bind(1, "UserIndex", true, &v.UserIndex, spec.DecodeUintIn[uint16](16, 1, 65535)),
-		spec.Bind(2, "Status", true, &v.Status, spec.DecodeUint[Status](8)),
+		spec.Bind(2, "Status", true, &v.Status, spec.DecodeUint[contract.Status](8)),
 		spec.Bind(3, "DaysMask", false, &v.DaysMask, spec.DecodeOptional(spec.DecodeUint[DaysMaskBitmap](8))),
 		spec.Bind(4, "StartHour", false, &v.StartHour, spec.DecodeOptional(spec.DecodeUintIn[uint8](8, 0, 23))),
 		spec.Bind(5, "StartMinute", false, &v.StartMinute, spec.DecodeOptional(spec.DecodeUintIn[uint8](8, 0, 59))),
@@ -1205,11 +1129,11 @@ func (GetYearDayScheduleRequest) RequestCommand() (clusterID datatype.ClusterID,
 
 // GetYearDayScheduleResponse is the GetYearDayScheduleResponse command payload.
 type GetYearDayScheduleResponse struct {
-	YearDayIndex   uint8   // 0: uint8, M, 1 to numberOfYearDaySchedulesSupportedPerUser
-	UserIndex      uint16  // 1: uint16, M, 1 to numberOfTotalUsersSupported
-	Status         Status  // 2: status, M, desc
-	LocalStartTime *uint32 // 3: epoch-s, O
-	LocalEndTime   *uint32 // 4: epoch-s, O
+	YearDayIndex   uint8           // 0: uint8, M, 1 to numberOfYearDaySchedulesSupportedPerUser
+	UserIndex      uint16          // 1: uint16, M, 1 to numberOfTotalUsersSupported
+	Status         contract.Status // 2: status, M, desc
+	LocalStartTime *uint32         // 3: epoch-s, O
+	LocalEndTime   *uint32         // 4: epoch-s, O
 }
 
 // EncodeTLV implements spec.Encodable.
@@ -1217,7 +1141,7 @@ func (v GetYearDayScheduleResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutUint[uint8](enc, tlv.ContextTag(0), v.YearDayIndex)
 	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.UserIndex)
-	spec.PutUint[Status](enc, tlv.ContextTag(2), v.Status)
+	spec.PutUint[contract.Status](enc, tlv.ContextTag(2), v.Status)
 	spec.PutOptional(enc, tlv.ContextTag(3), v.LocalStartTime, spec.PutUint[uint32])
 	spec.PutOptional(enc, tlv.ContextTag(4), v.LocalEndTime, spec.PutUint[uint32])
 	_ = enc.EndContainer()
@@ -1228,7 +1152,7 @@ func (v *GetYearDayScheduleResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "GetYearDayScheduleResponse",
 		spec.Bind(0, "YearDayIndex", true, &v.YearDayIndex, spec.DecodeUintIn[uint8](8, 1, 255)),
 		spec.Bind(1, "UserIndex", true, &v.UserIndex, spec.DecodeUintIn[uint16](16, 1, 65535)),
-		spec.Bind(2, "Status", true, &v.Status, spec.DecodeUint[Status](8)),
+		spec.Bind(2, "Status", true, &v.Status, spec.DecodeUint[contract.Status](8)),
 		spec.Bind(3, "LocalStartTime", false, &v.LocalStartTime, spec.DecodeOptional(spec.DecodeUint[uint32](32))),
 		spec.Bind(4, "LocalEndTime", false, &v.LocalEndTime, spec.DecodeOptional(spec.DecodeUint[uint32](32))),
 	)
@@ -1349,7 +1273,7 @@ func (GetHolidayScheduleRequest) RequestCommand() (clusterID datatype.ClusterID,
 // GetHolidayScheduleResponse is the GetHolidayScheduleResponse command payload.
 type GetHolidayScheduleResponse struct {
 	HolidayIndex   uint8                             // 0: uint8, M, 1 to numberOfHolidaySchedulesSupported
-	Status         Status                            // 1: status, M, desc
+	Status         contract.Status                   // 1: status, M, desc
 	LocalStartTime *spec.Nullable[uint32]            // 2: epoch-s, O, X
 	LocalEndTime   *spec.Nullable[uint32]            // 3: epoch-s, O, X
 	OperatingMode  *spec.Nullable[OperatingModeEnum] // 4: OperatingModeEnum, O, X
@@ -1359,7 +1283,7 @@ type GetHolidayScheduleResponse struct {
 func (v GetHolidayScheduleResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutUint[uint8](enc, tlv.ContextTag(0), v.HolidayIndex)
-	spec.PutUint[Status](enc, tlv.ContextTag(1), v.Status)
+	spec.PutUint[contract.Status](enc, tlv.ContextTag(1), v.Status)
 	spec.PutOptional(enc, tlv.ContextTag(2), v.LocalStartTime, spec.PutNullable(spec.PutUint[uint32]))
 	spec.PutOptional(enc, tlv.ContextTag(3), v.LocalEndTime, spec.PutNullable(spec.PutUint[uint32]))
 	spec.PutOptional(enc, tlv.ContextTag(4), v.OperatingMode, spec.PutNullable(spec.PutUint[OperatingModeEnum]))
@@ -1370,7 +1294,7 @@ func (v GetHolidayScheduleResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *GetHolidayScheduleResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "GetHolidayScheduleResponse",
 		spec.Bind(0, "HolidayIndex", true, &v.HolidayIndex, spec.DecodeUintIn[uint8](8, 1, 255)),
-		spec.Bind(1, "Status", true, &v.Status, spec.DecodeUint[Status](8)),
+		spec.Bind(1, "Status", true, &v.Status, spec.DecodeUint[contract.Status](8)),
 		spec.Bind(2, "LocalStartTime", false, &v.LocalStartTime, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeUint[uint32](32)))),
 		spec.Bind(3, "LocalEndTime", false, &v.LocalEndTime, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeUint[uint32](32)))),
 		spec.Bind(4, "OperatingMode", false, &v.OperatingMode, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeUint[OperatingModeEnum](8)))),
@@ -1649,7 +1573,7 @@ func (SetCredentialRequest) RequestCommand() (clusterID datatype.ClusterID, comm
 
 // SetCredentialResponse is the SetCredentialResponse command payload.
 type SetCredentialResponse struct {
-	Status              Status                 // 0: status, M, desc
+	Status              contract.Status        // 0: status, M, desc
 	UserIndex           spec.Nullable[uint16]  // 1: uint16, M, 1 to numberOfTotalUsersSupported, X
 	NextCredentialIndex *spec.Nullable[uint16] // 2: uint16, O, desc, X
 }
@@ -1657,7 +1581,7 @@ type SetCredentialResponse struct {
 // EncodeTLV implements spec.Encodable.
 func (v SetCredentialResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[Status](enc, tlv.ContextTag(0), v.Status)
+	spec.PutUint[contract.Status](enc, tlv.ContextTag(0), v.Status)
 	spec.PutNullable(spec.PutUint[uint16])(enc, tlv.ContextTag(1), v.UserIndex)
 	spec.PutOptional(enc, tlv.ContextTag(2), v.NextCredentialIndex, spec.PutNullable(spec.PutUint[uint16]))
 	_ = enc.EndContainer()
@@ -1666,7 +1590,7 @@ func (v SetCredentialResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *SetCredentialResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "SetCredentialResponse",
-		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[Status](8)),
+		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[contract.Status](8)),
 		spec.Bind(1, "UserIndex", true, &v.UserIndex, spec.DecodeNullable(spec.DecodeUintIn[uint16](16, 1, 65535))),
 		spec.Bind(2, "NextCredentialIndex", false, &v.NextCredentialIndex, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeUint[uint16](16)))),
 	)
@@ -2685,7 +2609,7 @@ var Definition = &spec.Cluster{
 			Fields: []spec.Field{
 				{ID: 0, Name: "WeekDayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfWeekDaySchedulesSupportedPerUser", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfWeekDaySchedulesSupportedPerUser"}}},
 				{ID: 1, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
-				{ID: 2, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 2, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 3, Name: "DaysMask", Type: spec.Type{Name: "DaysMaskBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: DaysMaskBitmapDef}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 				{ID: 4, Name: "StartHour", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 23", Max: &spec.Bound{Int: 23}}},
 				{ID: 5, Name: "StartMinute", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 59", Max: &spec.Bound{Int: 59}}},
@@ -2739,7 +2663,7 @@ var Definition = &spec.Cluster{
 			Fields: []spec.Field{
 				{ID: 0, Name: "YearDayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfYearDaySchedulesSupportedPerUser", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfYearDaySchedulesSupportedPerUser"}}},
 				{ID: 1, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
-				{ID: 2, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 2, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 3, Name: "LocalStartTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 				{ID: 4, Name: "LocalEndTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 			},
@@ -2788,7 +2712,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
 				{ID: 0, Name: "HolidayIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfHolidaySchedulesSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfHolidaySchedulesSupported"}}},
-				{ID: 1, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 1, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 2, Name: "LocalStartTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
 				{ID: 3, Name: "LocalEndTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
 				{ID: 4, Name: "OperatingMode", Type: spec.Type{Name: "OperatingModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperatingModeEnumDef}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
@@ -2884,7 +2808,7 @@ var Definition = &spec.Cluster{
 			Conformance: spec.Conformance{Text: "USR", Op: schema.ConfName, Name: "USR"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 1, Name: "UserIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "1 to numberOfTotalUsersSupported", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfTotalUsersSupported"}}},
 				{ID: 2, Name: "NextCredentialIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
