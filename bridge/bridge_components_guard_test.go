@@ -60,7 +60,9 @@ func TestBridgeComponentStateIsPrivate(t *testing.T) {
 
 // TestBridgeComponentStateGuardReportsForeignAccess is the guard's
 // negative case: a field access from outside a component's files, in each
-// of the forms the guard recognises, is reported.
+// of the forms the guard recognises, is reported. The local, the parameter
+// and the receiver carry distinct names because the guard's typed set is
+// file-wide: a shared name would let one recognition cover for another.
 func TestBridgeComponentStateGuardReportsForeignAccess(t *testing.T) {
 	t.Parallel()
 	const owner = `package bridge
@@ -70,10 +72,10 @@ func (c *demoComp) get() int { return c.secret }
 `
 	const foreign = `package bridge
 func (b *Bridge) viaField() int { return b.comp.secret }
-func (b *Bridge) viaLocal() int { c := b.comp; return c.secret }
-func viaParam(c *demoComp) int { return c.secret }
+func (b *Bridge) viaLocal() int { cl := b.comp; return cl.secret }
+func viaParam(cp *demoComp) int { return cp.secret }
 func viaLiteral() *demoComp { return &demoComp{secret: 1} }
-func (c *demoComp) foreignMethod() {}
+func (cr *demoComp) foreignMethod() {}
 func (b *Bridge) allowed() int { return b.comp.get() }
 `
 	fset := token.NewFileSet()

@@ -1558,7 +1558,7 @@
       "identifier": "TestBridgeComponentStateGuardReportsForeignAccess",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bridge_components_guard_test.go",
-      "line": 64
+      "line": 66
     },
     {
       "package": "bridge",
@@ -1572,14 +1572,14 @@
       "identifier": "TestBridgeFieldCount",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bridge_components_guard_test.go",
-      "line": 108
+      "line": 110
     },
     {
       "package": "bridge",
       "identifier": "TestBridgeFileLines",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bridge_components_guard_test.go",
-      "line": 129
+      "line": 131
     },
     {
       "package": "bridge",
@@ -2913,10 +2913,10 @@
     },
     {
       "package": "bridge",
-      "identifier": "TestCommissioningGatePathsUnderWriterPressure",
+      "identifier": "TestCommissioningGateLockFreeAfterEachStep",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/commissioning_gate_test.go",
-      "line": 16
+      "line": 18
     },
     {
       "package": "bridge",
@@ -7557,7 +7557,7 @@
       "identifier": "TestResidualIntegersAtTheSmallestWidth",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/value_writer_cases_test.go",
-      "line": 324
+      "line": 328
     },
     {
       "package": "bridge",

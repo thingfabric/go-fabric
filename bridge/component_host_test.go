@@ -10,12 +10,15 @@ import (
 
 // underWriterPressure runs drive while another goroutine keeps taking and
 // releasing the Bridge's write lock; a drive that stalls hangs the test
-// until the test binary's timeout, which dumps every goroutine. It is the frame of each component's host-callback test (ADR
-// 0005, amendment of 2026-12-11): sync.RWMutex is not reentrant and a
-// waiting writer blocks new readers, so a component that held its own
-// lock across a host callback taking b.mu, or took b.mu under its own
-// lock, would stall here; the component tests also assert that their
-// lock is free inside every callback.
+// until the test binary's timeout, which dumps every goroutine. It is the
+// frame of each component's host-callback test (ADR 0005, amendment of
+// 2026-12-11). What it catches is a re-entry of b.mu: sync.RWMutex is not
+// reentrant and a waiting writer blocks new readers, so a path that takes
+// b.mu again while it already holds it stalls here. It does not catch a
+// lock-order inversion between b.mu and a component's own lock — the
+// writer holds no component lock — so the component tests assert that
+// lock directly: free inside every host callback, or free after every
+// step for a component that makes none.
 func underWriterPressure(t *testing.T, b *Bridge, drive func()) {
 	t.Helper()
 	stop := make(chan struct{})
