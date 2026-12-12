@@ -320,7 +320,11 @@ func TestValueWriterCaseSamples(t *testing.T) {
 // smallest width that holds the value, as cluster/wire's generated codecs
 // do (review finding #26, plan decision WC-E3-K2): Fabrics' VendorID,
 // LockOperation's UserIndex and the AdminPasscodeID of the two
-// AccessControl change events, each [2] and 1 here.
+// AccessControl change events, each [2] and 1 here; and the cases with a
+// recorded controller finding that went to the smallest width after them
+// (the lists of IDs and of endpoint numbers, Descriptor DeviceTypeList and
+// GeneralCommissioning BasicCommissioningInfo), every integer of each
+// below 256 here.
 func TestResidualIntegersAtTheSmallestWidth(t *testing.T) {
 	entry, ext := aclSamples()
 	entry.Targets = spec.Nullable[[]acldef.AccessControlTargetStruct]{Null: true} // its [2] DeviceType 0x100 takes two bytes
@@ -351,6 +355,35 @@ func TestResidualIntegersAtTheSmallestWidth(t *testing.T) {
 		}
 		if !found {
 			t.Errorf("%T: no unsigned [2] in % X", v, b)
+		}
+	}
+	for _, v := range []any{
+		[]uint32{0x28, 0x1D},
+		[]uint16{1, 2},
+		[]descdef.DeviceTypeStruct{{DeviceType: 0x0E, Revision: 1}},
+		mattercore.BasicCommissioningInfoStruct{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 200},
+	} {
+		b, err := AttributeValueTLV(v)
+		if err != nil {
+			t.Fatalf("%T: %v", v, err)
+		}
+		dec := tlv.NewDecoder(b)
+		n := 0
+		for {
+			el, err := dec.Next()
+			if err != nil {
+				break
+			}
+			if el.Type < tlv.TypeUnsignedInt1 || el.Type > tlv.TypeUnsignedInt8 {
+				continue
+			}
+			n++
+			if el.Type != tlv.TypeUnsignedInt1 {
+				t.Errorf("%T: %d as %v, want a 1-byte unsigned integer", v, el.Uint, el.Type)
+			}
+		}
+		if n != 2 {
+			t.Errorf("%T: %d unsigned integers in % X, want 2", v, n, b)
 		}
 	}
 }
