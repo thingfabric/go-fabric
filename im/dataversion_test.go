@@ -27,7 +27,7 @@ type dataVersionDispatcher struct {
 	testCapabilities
 
 	readVal     AttributeValue
-	readStat    StatusCode
+	readStat    contract.Status
 	dataVersion datatype.DataVersion
 }
 
@@ -67,7 +67,7 @@ func TestRead_DataVersionStampedFromCluster(t *testing.T) {
 
 	d := &dataVersionDispatcher{
 		readVal:     AttributeValue{Value: true},
-		readStat:    StatusSuccess,
+		readStat:    contract.StatusSuccess,
 		dataVersion: datatype.DataVersion(wantDV),
 	}
 	req := ReadRequest{
@@ -109,7 +109,7 @@ func TestRead_DataVersionFilterMatching_SkipsCluster(t *testing.T) {
 
 	d := &dataVersionDispatcher{
 		readVal:     AttributeValue{Value: true},
-		readStat:    StatusSuccess,
+		readStat:    contract.StatusSuccess,
 		dataVersion: datatype.DataVersion(dv),
 	}
 	req := ReadRequest{
@@ -139,7 +139,7 @@ func TestRead_DataVersionFilterMismatch_EmitsAttributes(t *testing.T) {
 
 	d := &dataVersionDispatcher{
 		readVal:     AttributeValue{Value: true},
-		readStat:    StatusSuccess,
+		readStat:    contract.StatusSuccess,
 		dataVersion: datatype.DataVersion(clusterDV),
 	}
 	req := ReadRequest{

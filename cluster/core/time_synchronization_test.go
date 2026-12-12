@@ -14,7 +14,6 @@ import (
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 func TestTimeSync_ClusterID(t *testing.T) {
@@ -87,8 +86,8 @@ func TestTimeSync_ReadUnknownAttrReturnsFalse(t *testing.T) {
 func TestTimeSync_WriteReturnsError(t *testing.T) {
 	t.Parallel()
 	ts := mustNew(core.NewTimeSynchronization(core.TimeSynchronizationConfig{}))
-	for attrID, want := range map[uint32]im.StatusCode{
-		0x0000: im.StatusUnsupportedWrite, 0x0001: im.StatusUnsupportedWrite, 0xFFFD: im.StatusUnsupportedWrite,
+	for attrID, want := range map[uint32]contract.Status{
+		0x0000: contract.StatusUnsupportedWrite, 0x0001: contract.StatusUnsupportedWrite, 0xFFFD: contract.StatusUnsupportedWrite,
 	} {
 		_, err := ts.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(attrID), nil)
 		if specserver.StatusOf(err) != want {
@@ -113,8 +112,8 @@ func TestTimeSync_InvokeUnknownCmdReturnsError(t *testing.T) {
 	ts := mustNew(core.NewTimeSynchronization(core.TimeSynchronizationConfig{}))
 	for _, cmdID := range []uint32{0x01, 0xFF} {
 		_, err := ts.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.CommandID(cmdID), nil)
-		if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
-			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
+		if specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
+			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, contract.StatusUnsupportedCommand)
 		}
 	}
 }

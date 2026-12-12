@@ -9,7 +9,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
 )
 
 // A command's fields reach the server as the generated request struct of
@@ -28,7 +28,7 @@ func requestOf[T any](fields any, name string) (T, error) {
 		return r, nil
 	}
 	var zero T
-	return zero, spec.Errorf(im.StatusInvalidCommand, "light: %s carried %T", name, fields)
+	return zero, spec.Errorf(contract.StatusInvalidCommand, "light: %s carried %T", name, fields)
 }
 
 // fieldMax is the bound of the constraint of field in the request of the
@@ -46,7 +46,7 @@ var maxTransitionTime = fieldMax("MoveToHue", "TransitionTime")
 // checkMax refuses a field above its constraint.
 func checkMax(cmd, field string, v uint16) error {
 	if limit := fieldMax(cmd, field); int64(v) > limit {
-		return spec.Errorf(im.StatusConstraintError, "light: %s %s %d exceeds %d", cmd, field, v, limit)
+		return spec.Errorf(contract.StatusConstraintError, "light: %s %s %d exceeds %d", cmd, field, v, limit)
 	}
 	return nil
 }
@@ -54,7 +54,7 @@ func checkMax(cmd, field string, v uint16) error {
 // checkEnum refuses a value the enum does not define.
 func checkEnum[T ~uint8](cmd, field string, v T, defined ...T) error {
 	if !slices.Contains(defined, v) {
-		return spec.Errorf(im.StatusConstraintError, "light: %s %s %d is not defined", cmd, field, v)
+		return spec.Errorf(contract.StatusConstraintError, "light: %s %s %d is not defined", cmd, field, v)
 	}
 	return nil
 }

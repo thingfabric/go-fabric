@@ -14,7 +14,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // invoke sends the request payload req through the wire: encoded with the
@@ -34,7 +33,7 @@ func invoke(t *testing.T, srv contract.ClusterServer, def *spec.Cluster, cmdID d
 }
 
 // wantStatus wants err to carry the IM status code.
-func wantStatus(t *testing.T, err error, code im.StatusCode) {
+func wantStatus(t *testing.T, err error, code contract.Status) {
 	t.Helper()
 	if err == nil || specserver.StatusOf(err) != code {
 		t.Fatalf("error %v, want status %s", err, code)

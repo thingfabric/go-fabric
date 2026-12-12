@@ -7,6 +7,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -91,19 +92,19 @@ func TestParityMatterJS_InvokeRequestDelayReportData(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		drd  func(e *tlv.Encoder)
-		want StatusCode
+		want contract.Status
 	}{
-		{"not a structure", func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(3), 5) }, StatusInvalidAction},
+		{"not a structure", func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(3), 5) }, contract.StatusInvalidAction},
 		{"field not an unsigned integer", func(e *tlv.Encoder) {
 			e.StartStruct(tlv.ContextTag(3))
 			e.PutBool(tlv.ContextTag(0), true)
 			_ = e.EndContainer()
-		}, StatusInvalidAction},
+		}, contract.StatusInvalidAction},
 		{"field above uint16", func(e *tlv.Encoder) {
 			e.StartStruct(tlv.ContextTag(3))
 			e.PutUint(tlv.ContextTag(0), 0x10000)
 			_ = e.EndContainer()
-		}, StatusConstraintError},
+		}, contract.StatusConstraintError},
 	} {
 		_, err := UnmarshalInvokeRequestTLV(tlv.NewDecoder(request(c.drd)), nil)
 		sce, ok := errors.AsType[StatusCodeError](err)

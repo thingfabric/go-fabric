@@ -188,7 +188,7 @@ func TestMicrowaveOvenModeAcceptsNoCommand(t *testing.T) {
 	}
 	var sce im.StatusCodeError
 	for _, req := range []any{microwaveovenmode.ChangeToModeRequest{NewMode: 1}} {
-		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToMode, req); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedCommand {
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToMode, req); !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusUnsupportedCommand {
 			t.Errorf("%T: %v", req, err)
 		}
 	}

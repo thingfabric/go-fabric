@@ -17,7 +17,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestPresetWriteRules holds the remaining rules of matter.js
@@ -41,19 +40,19 @@ func TestPresetWriteRules(t *testing.T) {
 	nullBuiltIn := func(p *tdef.PresetStruct) { p.BuiltIn = spec.NullOf[bool]() }
 	for name, c := range map[string]struct {
 		presets []tdef.PresetStruct
-		status  im.StatusCode
+		status  contract.Status
 		text    string
 	}{
-		"a handle twice":        {[]tdef.PresetStruct{stored, stored}, im.StatusConstraintError, "Duplicate presetHandle 07"},
-		"a built-in changed":    {[]tdef.PresetStruct{newPreset(withHandle([]byte{7}))}, im.StatusConstraintError, "Cannot change built-in status"},
-		"a new built-in":        {[]tdef.PresetStruct{stored, newPreset(func(p *tdef.PresetStruct) { p.BuiltIn = spec.ValueOf(true) })}, im.StatusConstraintError, "Can not add a new built-in preset"},
-		"a name twice":          {[]tdef.PresetStruct{stored, newPreset(withName("a")), newPreset(withName("a"))}, im.StatusConstraintError, `Duplicate preset name "a" for scenario Occupied`},
-		"a type's count":        {[]tdef.PresetStruct{stored, newPreset(sleep), newPreset(sleep, withName("b"))}, im.StatusResourceExhausted, "Number of presets (2) for scenario Sleep exceeds allowed number (1)"},
-		"no cooling setpoint":   {[]tdef.PresetStruct{stored, newPreset(noCool, withName("c"))}, im.StatusConstraintError, "missing required coolingSetpoint"},
-		"no heating setpoint":   {[]tdef.PresetStruct{stored, newPreset(noHeat, withName("h"))}, im.StatusConstraintError, "missing required heatingSetpoint"},
-		"cooling out of bounds": {[]tdef.PresetStruct{stored, newPreset(hot, withName("t"))}, im.StatusConstraintError, "Preset coolingSetpoint (3300) for scenario Occupied is out of bounds [1600, 3200]"},
-		"the built-in removed":  {[]tdef.PresetStruct{newPreset()}, im.StatusConstraintError, "Cannot remove built-in preset with presetHandle 07"},
-		"an undefined scenario": {[]tdef.PresetStruct{stored, newPreset(func(p *tdef.PresetStruct) { p.PresetScenario = 9 })}, im.StatusConstraintError, "No PresetType defined for scenario 9"},
+		"a handle twice":        {[]tdef.PresetStruct{stored, stored}, contract.StatusConstraintError, "Duplicate presetHandle 07"},
+		"a built-in changed":    {[]tdef.PresetStruct{newPreset(withHandle([]byte{7}))}, contract.StatusConstraintError, "Cannot change built-in status"},
+		"a new built-in":        {[]tdef.PresetStruct{stored, newPreset(func(p *tdef.PresetStruct) { p.BuiltIn = spec.ValueOf(true) })}, contract.StatusConstraintError, "Can not add a new built-in preset"},
+		"a name twice":          {[]tdef.PresetStruct{stored, newPreset(withName("a")), newPreset(withName("a"))}, contract.StatusConstraintError, `Duplicate preset name "a" for scenario Occupied`},
+		"a type's count":        {[]tdef.PresetStruct{stored, newPreset(sleep), newPreset(sleep, withName("b"))}, contract.StatusResourceExhausted, "Number of presets (2) for scenario Sleep exceeds allowed number (1)"},
+		"no cooling setpoint":   {[]tdef.PresetStruct{stored, newPreset(noCool, withName("c"))}, contract.StatusConstraintError, "missing required coolingSetpoint"},
+		"no heating setpoint":   {[]tdef.PresetStruct{stored, newPreset(noHeat, withName("h"))}, contract.StatusConstraintError, "missing required heatingSetpoint"},
+		"cooling out of bounds": {[]tdef.PresetStruct{stored, newPreset(hot, withName("t"))}, contract.StatusConstraintError, "Preset coolingSetpoint (3300) for scenario Occupied is out of bounds [1600, 3200]"},
+		"the built-in removed":  {[]tdef.PresetStruct{newPreset()}, contract.StatusConstraintError, "Cannot remove built-in preset with presetHandle 07"},
+		"an undefined scenario": {[]tdef.PresetStruct{stored, newPreset(func(p *tdef.PresetStruct) { p.PresetScenario = 9 })}, contract.StatusConstraintError, "No PresetType defined for scenario 9"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -80,8 +79,8 @@ func TestPresetAPIsWithoutTheirFeature(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	plain := mustNew(t, thermo.DefaultThermostatConfig())
-	wantStatusCode(t, plain.SetPresets(ctx, nil), im.StatusUnsupportedAttribute, "")
-	wantStatusCode(t, plain.SetActivePresetHandle(ctx, nil), im.StatusUnsupportedAttribute, "")
+	wantStatusCode(t, plain.SetPresets(ctx, nil), contract.StatusUnsupportedAttribute, "")
+	wantStatusCode(t, plain.SetActivePresetHandle(ctx, nil), contract.StatusUnsupportedAttribute, "")
 	if err := plain.SetOccupied(false); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("SetOccupied without OCC: %v, want ErrNotServed", err)
 	}
@@ -98,7 +97,7 @@ func TestPresetAPIsWithoutTheirFeature(t *testing.T) {
 	}
 	for _, fields := range []any{nil, (*tdef.SetActivePresetRequestRequest)(nil), map[string]any{}} {
 		_, err := srv.MatterInvoke(remoteCtx(1, 5), tdef.CmdSetActivePresetRequest, fields)
-		wantStatusCode(t, err, im.StatusInvalidCommand, "")
+		wantStatusCode(t, err, contract.StatusInvalidCommand, "")
 	}
 	r := &tdef.SetActivePresetRequestRequest{PresetHandle: spec.NullOf[[]byte]()}
 	if _, err := srv.MatterInvoke(remoteCtx(1, 5), tdef.CmdSetActivePresetRequest, r); err != nil {
@@ -106,10 +105,10 @@ func TestPresetAPIsWithoutTheirFeature(t *testing.T) {
 	}
 	for _, fields := range []any{nil, (*tdef.AtomicRequestRequest)(nil)} {
 		_, err := srv.MatterInvoke(remoteCtx(1, 5), tdef.CmdAtomicRequest, fields)
-		wantStatusCode(t, err, im.StatusInvalidCommand, "")
+		wantStatusCode(t, err, contract.StatusInvalidCommand, "")
 	}
-	if _, err := srv.MatterInvoke(remoteCtx(1, 5), tdef.CmdAtomicRequest, &tdef.AtomicRequestRequest{RequestType: rollbackWrite, AttributeRequests: []datatype.AttributeID{presetsAttribute}}); specserver.StatusOf(err) != im.StatusInvalidInState {
-		t.Errorf("a RollbackWrite without a BeginWrite: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidInState)
+	if _, err := srv.MatterInvoke(remoteCtx(1, 5), tdef.CmdAtomicRequest, &tdef.AtomicRequestRequest{RequestType: rollbackWrite, AttributeRequests: []datatype.AttributeID{presetsAttribute}}); specserver.StatusOf(err) != contract.StatusInvalidInState {
+		t.Errorf("a RollbackWrite without a BeginWrite: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusInvalidInState)
 	}
 	if _, err := srv.MatterWrite(remoteCtx(1, 5), presetsAttribute, "not a list"); err == nil {
 		t.Error("a Presets write of a string accepted")
@@ -142,14 +141,14 @@ func TestSetAbsoluteSetpointLimit(t *testing.T) {
 			t.Errorf("0x%04X announced %d times, want 1", attr, changes.count(attr))
 		}
 	}
-	wantStatusCode(t, srv.SetAbsoluteSetpointLimit(tdef.AttrAbsMaxHeatSetpointLimit, 2000), im.StatusConstraintError,
+	wantStatusCode(t, srv.SetAbsoluteSetpointLimit(tdef.AttrAbsMaxHeatSetpointLimit, 2000), contract.StatusConstraintError,
 		"maxHeatSetpointLimit (3000) must be less than or equal to absMaxHeatSetpointLimit (2000)")
 	heat := mustNew(t, thermo.ThermostatConfig{Features: tdef.FeatureHeating, AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000, InitialHeatingSetpoint: 2000})
-	wantStatusCode(t, heat.SetAbsoluteSetpointLimit(tdef.AttrAbsMinCoolSetpointLimit, 1600), im.StatusUnsupportedAttribute, "")
+	wantStatusCode(t, heat.SetAbsoluteSetpointLimit(tdef.AttrAbsMinCoolSetpointLimit, 1600), contract.StatusUnsupportedAttribute, "")
 	// min > max of the user limits cannot arise from an absolute limit
 	// change alone; an absolute minimum above the maximum is refused by the
 	// user-limit order.
-	wantStatusCode(t, heat.SetAbsoluteSetpointLimit(tdef.AttrAbsMinHeatSetpointLimit, 900), im.StatusConstraintError,
+	wantStatusCode(t, heat.SetAbsoluteSetpointLimit(tdef.AttrAbsMinHeatSetpointLimit, 900), contract.StatusConstraintError,
 		"absMinHeatSetpointLimit (900) must be less than or equal to minHeatSetpointLimit (700)")
 }
 
@@ -245,7 +244,7 @@ func TestKeypadLockoutPersistsAControllersWrite(t *testing.T) {
 	wantStatusCode(t, func() error {
 		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrKeypadLockout, uint8(4))
 		return err
-	}(), im.StatusFailure, "")
+	}(), contract.StatusFailure, "")
 	if err := srv.Set(tsuic.AttrKeypadLockout, tsuic.KeypadLockoutLockout4); err == nil {
 		t.Error("a local change the settings refused reported no error")
 	}

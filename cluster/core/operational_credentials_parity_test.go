@@ -23,7 +23,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -374,12 +373,12 @@ func TestParityOpcreds_FailSafeRequiredForAddNOC(t *testing.T) {
 		t.Fatal("AddNOC without armed FailSafe: expected error, got nil")
 	}
 	// The error must carry MatterStatusCode() == StatusFailsafeRequired (0xCA).
-	type statusCoder interface{ MatterStatusCode() im.StatusCode }
+	type statusCoder interface{ MatterStatusCode() contract.Status }
 	var sc statusCoder
 	if !errors.As(invokeErr, &sc) {
 		t.Fatalf("AddNOC error %v does not implement MatterStatusCode() — want FailsafeRequired", invokeErr)
 	}
-	if got := sc.MatterStatusCode(); got != im.StatusFailsafeRequired {
+	if got := sc.MatterStatusCode(); got != contract.StatusFailsafeRequired {
 		t.Errorf("MatterStatusCode()=0x%02X, want StatusFailsafeRequired (0xCA)", got)
 	}
 }
@@ -435,12 +434,12 @@ func TestParityOpcreds_CSRForUpdateNOCRejectedByAddNOC(t *testing.T) {
 	if err == nil {
 		t.Fatal("AddNOC with UpdateNOC-targeted CSR: expected IM error, got nil")
 	}
-	type statusCoder interface{ MatterStatusCode() im.StatusCode }
+	type statusCoder interface{ MatterStatusCode() contract.Status }
 	var sc statusCoder
 	if !errors.As(err, &sc) {
 		t.Fatalf("AddNOC error %v does not implement MatterStatusCode() — want ConstraintError", err)
 	}
-	if got := sc.MatterStatusCode(); got != im.StatusConstraintError {
+	if got := sc.MatterStatusCode(); got != contract.StatusConstraintError {
 		t.Errorf("MatterStatusCode()=0x%02X, want StatusConstraintError (0x87)", uint8(got))
 	}
 }
@@ -522,7 +521,7 @@ func TestParityOpcreds_PendingRootAppearsInTrustedRoots(t *testing.T) {
 // packages/types/src/datatype/VendorId.ts:44 (non-zero, valid 0..0xFFF4).
 func TestParityOpcreds_AddNOCReservedAdminVendorIDIsInvalidCommand(t *testing.T) {
 	t.Parallel()
-	type statusCoder interface{ MatterStatusCode() im.StatusCode }
+	type statusCoder interface{ MatterStatusCode() contract.Status }
 	for _, vid := range []uint16{0x0000, 0xFFF5, 0xFFF6, 0xFFFE, 0xFFFF} {
 		s := newFakeStore()
 		oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
@@ -541,7 +540,7 @@ func TestParityOpcreds_AddNOCReservedAdminVendorIDIsInvalidCommand(t *testing.T)
 		if !errors.As(invokeErr, &sc) {
 			t.Fatalf("VID 0x%04X: AddNOC = (%v, %v), want an IM InvalidCommand error", vid, resp, invokeErr)
 		}
-		if got := sc.MatterStatusCode(); got != im.StatusInvalidCommand {
+		if got := sc.MatterStatusCode(); got != contract.StatusInvalidCommand {
 			t.Errorf("VID 0x%04X: MatterStatusCode()=0x%02X, want StatusInvalidCommand (0x85)", vid, uint8(got))
 		}
 	}
@@ -657,8 +656,8 @@ func TestParityOpcreds_FailSafeOfAnotherFabricIsNotArmed(t *testing.T) {
 				return err
 			},
 		} {
-			var sc interface{ MatterStatusCode() im.StatusCode }
-			if err := call(); !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusFailsafeRequired {
+			var sc interface{ MatterStatusCode() contract.Status }
+			if err := call(); !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusFailsafeRequired {
 				t.Errorf("fabric %d %s under fabric 2's fail-safe = %v, want FailsafeRequired", accessing, name, err)
 			}
 		}
@@ -696,8 +695,8 @@ func TestParityOpcreds_UpdateNOCFailSafeFabricAndRoot(t *testing.T) {
 		oc, fabCtx, armed, _ := setup(t)
 		*armed++ // the window now belongs to another fabric
 		_, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: []byte{0x15, 0x18}})
-		var sc interface{ MatterStatusCode() im.StatusCode }
-		if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusConstraintError {
+		var sc interface{ MatterStatusCode() contract.Status }
+		if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusConstraintError {
 			t.Errorf("UpdateNOC under another fabric's fail-safe = %v, want ConstraintError", err)
 		}
 	})

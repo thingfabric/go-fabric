@@ -20,17 +20,17 @@ type noACLDispatcher struct {
 
 func (d *noACLDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	d.reads++
-	return []ReadResult{{Path: p, Status: StatusSuccess, Value: AttributeValue{Value: uint8(1)}}}
+	return []ReadResult{{Path: p, Status: contract.StatusSuccess, Value: AttributeValue{Value: uint8(1)}}}
 }
 
 func (d *noACLDispatcher) Write(_ context.Context, subject contract.Subject, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
 	d.writes++
-	return []WriteResult{{Path: p, Status: StatusSuccess}}
+	return []WriteResult{{Path: p, Status: contract.StatusSuccess}}
 }
 
 func (d *noACLDispatcher) Invoke(_ context.Context, subject contract.Subject, p ConcreteCommandPath, _ any) InvokeResult {
 	d.invokes++
-	return InvokeResult{Path: p, Status: StatusSuccess}
+	return InvokeResult{Path: p, Status: contract.StatusSuccess}
 }
 
 // TestDispatcherWithoutACLCheckerDenies (review II, R2-P6-sec-0560, owner
@@ -52,15 +52,15 @@ func TestDispatcherWithoutACLCheckerDenies(t *testing.T) {
 
 	d := &noACLDispatcher{}
 	wr := HandleWrite(caseCtx, d, contract.SubjectOf(caseCtx), write).Response
-	if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusUnsupportedAccess {
+	if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != contract.StatusUnsupportedAccess {
 		t.Errorf("CASE write: %+v, want UNSUPPORTED_ACCESS", wr)
 	}
 	ir := HandleInvokeRequest(caseCtx, d, contract.SubjectOf(caseCtx), invoke)
-	if len(ir.Responses) != 1 || !ir.Responses[0].IsStatus || ir.Responses[0].Status.Status != StatusUnsupportedAccess {
+	if len(ir.Responses) != 1 || !ir.Responses[0].IsStatus || ir.Responses[0].Status.Status != contract.StatusUnsupportedAccess {
 		t.Errorf("CASE invoke: %+v, want UNSUPPORTED_ACCESS", ir)
 	}
 	rd := HandleReadRequest(caseCtx, d, contract.SubjectOf(caseCtx), read)
-	if len(rd.Reports) != 1 || !rd.Reports[0].IsStatus || rd.Reports[0].Status.Status != StatusUnsupportedAccess {
+	if len(rd.Reports) != 1 || !rd.Reports[0].IsStatus || rd.Reports[0].Status.Status != contract.StatusUnsupportedAccess {
 		t.Errorf("CASE read: %+v, want UNSUPPORTED_ACCESS", rd.Reports)
 	}
 	if d.writes != 0 || d.invokes != 0 || d.reads != 0 {
@@ -82,10 +82,10 @@ func TestDispatcherWithoutACLCheckerDenies(t *testing.T) {
 	}
 
 	p := &noACLDispatcher{}
-	if wr := HandleWrite(paseCtx, p, contract.SubjectOf(paseCtx), write).Response; len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusSuccess {
+	if wr := HandleWrite(paseCtx, p, contract.SubjectOf(paseCtx), write).Response; len(wr.Responses) != 1 || wr.Responses[0].Status.Status != contract.StatusSuccess {
 		t.Errorf("PASE write: %+v, want SUCCESS", wr)
 	}
-	if ir := HandleInvokeRequest(paseCtx, p, contract.SubjectOf(paseCtx), invoke); len(ir.Responses) != 1 || ir.Responses[0].Status.Status != StatusSuccess {
+	if ir := HandleInvokeRequest(paseCtx, p, contract.SubjectOf(paseCtx), invoke); len(ir.Responses) != 1 || ir.Responses[0].Status.Status != contract.StatusSuccess {
 		t.Errorf("PASE invoke: %+v, want SUCCESS", ir)
 	}
 }
@@ -97,7 +97,7 @@ type noResponseDispatcher struct {
 }
 
 func (*noResponseDispatcher) Invoke(_ context.Context, subject contract.Subject, p ConcreteCommandPath, _ any) InvokeResult {
-	return InvokeResult{Path: p, Status: StatusSuccess, Response: NoResponse{}}
+	return InvokeResult{Path: p, Status: contract.StatusSuccess, Response: NoResponse{}}
 }
 
 // TestNoResponseLeavesTheCommandOut (review II, R2-P6-fsm-1001): a command
@@ -120,7 +120,7 @@ type wildcardNoResponseDispatcher struct {
 
 func (*wildcardNoResponseDispatcher) InvokeAuthorized(_ context.Context, subject contract.Subject, p WildcardCommandPath, _ any, _ CommandAuthorizer) []InvokeResult {
 	a, b := p.At(0), p.At(1)
-	return []InvokeResult{{Path: a, Status: StatusSuccess, Response: NoResponse{}}, {Path: b, Status: StatusSuccess}}
+	return []InvokeResult{{Path: a, Status: contract.StatusSuccess, Response: NoResponse{}}, {Path: b, Status: contract.StatusSuccess}}
 }
 
 // TestWildcardNoResponseLeavesTheCommandOut (Fable's read of sub round 1,

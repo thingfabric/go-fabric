@@ -66,7 +66,7 @@ func TestTimedCommandsFromTheModel(t *testing.T) {
 		// passed gate is visible without driving the device.
 		inv := im.CommandInvocation{
 			Path:         im.ConcreteCommandPath{Endpoint: epID, Cluster: tc.cluster, Command: tc.command},
-			DecodeStatus: im.StatusConstraintError,
+			DecodeStatus: contract.StatusConstraintError,
 		}
 		req := im.InvokeRequest{Invokes: []im.CommandInvocation{inv}}
 		for _, timed := range []bool{false, true} {
@@ -77,9 +77,9 @@ func TestTimedCommandsFromTheModel(t *testing.T) {
 			if len(resp.Responses) != 1 || !resp.Responses[0].IsStatus {
 				t.Fatalf("%s timed=%v: responses %+v", tc.name, timed, resp.Responses)
 			}
-			want := im.StatusConstraintError
+			want := contract.StatusConstraintError
 			if tc.timed && !timed {
-				want = im.StatusNeedsTimedInteraction
+				want = contract.StatusNeedsTimedInteraction
 			}
 			if got := resp.Responses[0].Status.Status; got != want {
 				t.Errorf("%s timed=%v: status 0x%02X, want 0x%02X", tc.name, timed, got, want)

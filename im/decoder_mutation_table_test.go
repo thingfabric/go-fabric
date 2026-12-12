@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -390,12 +391,12 @@ func decoderCases() []decoderCase {
 			func(b []byte) (any, error) { return UnmarshalTimedRequestTLV(tlv.NewDecoder(b)) },
 		},
 		{
-			"StatusResponse", func() []byte { return encodeWith(StatusResponse{Status: StatusBusy}.MarshalTLV) },
+			"StatusResponse", func() []byte { return encodeWith(StatusResponse{Status: contract.StatusBusy}.MarshalTLV) },
 			func(b []byte) (any, error) { return UnmarshalStatusResponseTLV(tlv.NewDecoder(b)) },
 		},
 		{"StatusIB", func() []byte {
 			return encodeWith(func(e *tlv.Encoder) {
-				StatusIB{Status: StatusFailure, ClusterStatus: 3, HasClusterStatus: true}.MarshalTLV(e, tlv.AnonymousTag())
+				StatusIB{Status: contract.StatusFailure, ClusterStatus: 3, HasClusterStatus: true}.MarshalTLV(e, tlv.AnonymousTag())
 			})
 		}, func(b []byte) (any, error) { return UnmarshalStatusIBTLV(tlv.NewDecoder(b)) }},
 		{"AttributePath", func() []byte {
@@ -406,8 +407,8 @@ func decoderCases() []decoderCase {
 		}, func(b []byte) (any, error) { return UnmarshalCommandPathTLV(tlv.NewDecoder(b)) }},
 		{"WriteResponse", func() []byte {
 			return encodeWith(WriteResponse{Responses: []AttributeStatus{
-				{Path: attrPathSamples()[0], Status: StatusIB{Status: StatusSuccess}},
-				{Path: attrPathSamples()[2], Status: StatusIB{Status: StatusFailure, ClusterStatus: 2, HasClusterStatus: true}},
+				{Path: attrPathSamples()[0], Status: StatusIB{Status: contract.StatusSuccess}},
+				{Path: attrPathSamples()[2], Status: StatusIB{Status: contract.StatusFailure, ClusterStatus: 2, HasClusterStatus: true}},
 			}}.MarshalTLV)
 		}, func(b []byte) (any, error) { return UnmarshalWriteResponseTLV(tlv.NewDecoder(b)) }},
 		{"SubscribeResponse", func() []byte {
@@ -419,11 +420,11 @@ func decoderCases() []decoderCase {
 					SubscriptionID: 7, HasSubscription: true, MoreChunkedMessages: true, SuppressResponse: true,
 					Reports: []AttributeReport{
 						{Path: attrPathSamples()[0], Value: AttributeValue{Value: true}, DataVersion: 5, HasDataVersion: true},
-						{Path: attrPathSamples()[2], IsStatus: true, Status: StatusIB{Status: StatusUnsupportedAttribute, ClusterStatus: 1, HasClusterStatus: true}},
+						{Path: attrPathSamples()[2], IsStatus: true, Status: StatusIB{Status: contract.StatusUnsupportedAttribute, ClusterStatus: 1, HasClusterStatus: true}},
 					},
 					EventReports: []EventReport{
 						{Path: eventPathSamples()[0], Number: 3, Priority: EventPriorityCritical, Timestamp: 1000, Data: AttributeValue{Value: 1}},
-						{Path: eventPathSamples()[0], IsStatus: true, Status: StatusIB{Status: StatusUnsupportedEvent}},
+						{Path: eventPathSamples()[0], IsStatus: true, Status: StatusIB{Status: contract.StatusUnsupportedEvent}},
 					},
 				}.MarshalTLV(e, markerValue)
 			})
@@ -433,7 +434,7 @@ func decoderCases() []decoderCase {
 			return encodeWith(func(e *tlv.Encoder) {
 				InvokeResponse{MoreChunkedMessages: true, Responses: []InvokeResponseEntry{
 					{Path: cmd, Response: 1, HasResponse: true, CommandRef: 1, HasCommandRef: true},
-					{Path: cmd, IsStatus: true, Status: StatusIB{Status: StatusFailure, ClusterStatus: 4, HasClusterStatus: true}, CommandRef: 2, HasCommandRef: true},
+					{Path: cmd, IsStatus: true, Status: StatusIB{Status: contract.StatusFailure, ClusterStatus: 4, HasClusterStatus: true}, CommandRef: 2, HasCommandRef: true},
 				}}.MarshalTLV(e, markerFields)
 			})
 		}, func(b []byte) (any, error) { return UnmarshalInvokeResponseTLV(tlv.NewDecoder(b), drainFields) }},
@@ -1006,7 +1007,7 @@ func TestInvokeRequestFieldsThatAreNotAStructure(t *testing.T) {
 			t.Errorf("fields as %s: %v", name, err)
 			continue
 		}
-		if len(req.Invokes) != 2 || req.Invokes[0].DecodeStatus != StatusInvalidCommand || req.Invokes[0].Fields != nil ||
+		if len(req.Invokes) != 2 || req.Invokes[0].DecodeStatus != contract.StatusInvalidCommand || req.Invokes[0].Fields != nil ||
 			req.Invokes[1].DecodeStatus != 0 || req.Invokes[1].Fields != "f" || req.Invokes[1].CommandRef != 2 {
 			t.Errorf("fields as %s: %+v", name, req.Invokes)
 		}
@@ -1058,7 +1059,7 @@ func TestInvokeRequestDelayReportDataAndRevision(t *testing.T) {
 			_ = e.EndContainer()
 		})
 	}
-	status := func(err error) StatusCode {
+	status := func(err error) contract.Status {
 		if sce, ok := errors.AsType[StatusCodeError](err); ok {
 			return sce.MatterStatusCode()
 		}
@@ -1071,10 +1072,10 @@ func TestInvokeRequestDelayReportDataAndRevision(t *testing.T) {
 	if err != nil || req.DelayReportData == nil || *req.DelayReportData != (DelayReportData{DelayMinMs: 0xFFFF, DelayJitterWindowMs: 0xFFFF}) {
 		t.Errorf("DelayReportData at its maximum: %+v, %v", req.DelayReportData, err)
 	}
-	if _, err := UnmarshalInvokeRequestTLV(tlv.NewDecoder(delay(func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(1), 0x1_0000) })), drainFields); status(err) != StatusConstraintError {
+	if _, err := UnmarshalInvokeRequestTLV(tlv.NewDecoder(delay(func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(1), 0x1_0000) })), drainFields); status(err) != contract.StatusConstraintError {
 		t.Errorf("DelayJitterWindowMs past uint16: %v, want CONSTRAINT_ERROR", err)
 	}
-	if _, err := UnmarshalInvokeRequestTLV(tlv.NewDecoder(delay(func(e *tlv.Encoder) { e.PutBool(tlv.ContextTag(0), true) })), drainFields); status(err) != StatusInvalidAction {
+	if _, err := UnmarshalInvokeRequestTLV(tlv.NewDecoder(delay(func(e *tlv.Encoder) { e.PutBool(tlv.ContextTag(0), true) })), drainFields); status(err) != contract.StatusInvalidAction {
 		t.Errorf("DelayMinMs a boolean: %v, want INVALID_ACTION", err)
 	}
 	notStruct := invokeRequestWith(writeMarker, func(e *tlv.Encoder) {
@@ -1082,7 +1083,7 @@ func TestInvokeRequestDelayReportDataAndRevision(t *testing.T) {
 		e.PutUint(tlv.ContextTag(0), 1)
 		_ = e.EndContainer()
 	})
-	if _, err := UnmarshalInvokeRequestTLV(tlv.NewDecoder(notStruct), drainFields); status(err) != StatusInvalidAction {
+	if _, err := UnmarshalInvokeRequestTLV(tlv.NewDecoder(notStruct), drainFields); status(err) != contract.StatusInvalidAction {
 		t.Errorf("DelayReportData a list: %v, want INVALID_ACTION", err)
 	}
 	for rev, want := range map[uint64]uint8{0xFF: 0xFF, 0x100: 0} {
@@ -1172,10 +1173,10 @@ func TestReaderValuesAreRefusedWhole(t *testing.T) {
 func TestInvokeRequestFieldsRefusedByTheReader(t *testing.T) {
 	t.Parallel()
 	refuse := func(CommandPath, *tlv.Decoder, tlv.Element) (any, error) {
-		return nil, invokeDecodeStatusError{"refused", StatusConstraintError}
+		return nil, invokeDecodeStatusError{"refused", contract.StatusConstraintError}
 	}
 	req, err := UnmarshalInvokeRequestTLV(tlv.NewDecoder(invokeRequestWith(writeMarker, nil)), refuse)
-	if err != nil || len(req.Invokes) != 2 || req.Invokes[0].DecodeStatus != StatusConstraintError {
+	if err != nil || len(req.Invokes) != 2 || req.Invokes[0].DecodeStatus != contract.StatusConstraintError {
 		t.Fatalf("%+v, %v", req, err)
 	}
 	b := replaceBadElement(t, invokeRequestWith(badValue, nil))

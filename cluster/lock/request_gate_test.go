@@ -9,8 +9,8 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestRefusedRequestNeverReachesTheHostHandler: SetUser is one of the ten
@@ -45,7 +45,7 @@ func TestRefusedRequestNeverReachesTheHostHandler(t *testing.T) {
 		"SetUser OperationType clear": {lockdef.CmdSetUser, clearOp},
 		"SetHolidaySchedule mode 42":  {lockdef.CmdSetHolidaySchedule, holiday},
 	} {
-		if _, st := invokeStatus(t, srv, withPairFabric(), c.cmd, c.req); st != im.StatusInvalidCommand {
+		if _, st := invokeStatus(t, srv, withPairFabric(), c.cmd, c.req); st != contract.StatusInvalidCommand {
 			t.Errorf("%s: %v, want INVALID_COMMAND", name, st)
 		}
 	}
@@ -53,7 +53,7 @@ func TestRefusedRequestNeverReachesTheHostHandler(t *testing.T) {
 		t.Errorf("the host's handler ran %d times for a refused request", calls)
 	}
 	setUser.UserType = spec.ValueOf(lockdef.UserTypeUnrestrictedUser)
-	if _, st := invokeStatus(t, srv, withPairFabric(), lockdef.CmdSetUser, setUser); st != im.StatusSuccess || calls != 1 {
+	if _, st := invokeStatus(t, srv, withPairFabric(), lockdef.CmdSetUser, setUser); st != contract.StatusSuccess || calls != 1 {
 		t.Errorf("a request that fits: %v, %d handler calls", st, calls)
 	}
 }
@@ -83,7 +83,7 @@ func TestRefusedRequestOfTheFiveNewRefusalCommandsNeverReachesTheHostHandler(t *
 		"GetCredentialStatus CredentialType 9": {lockdef.CmdGetCredentialStatus, lockdef.GetCredentialStatusRequest{Credential: undefined}},
 		"GetWeekDaySchedule without fields":    {lockdef.CmdGetWeekDaySchedule, nil},
 	} {
-		if _, st := invokeStatus(t, srv, withPairFabric(), c.cmd, c.req); st != im.StatusInvalidCommand {
+		if _, st := invokeStatus(t, srv, withPairFabric(), c.cmd, c.req); st != contract.StatusInvalidCommand {
 			t.Errorf("%s: %v, want INVALID_COMMAND", name, st)
 		}
 	}

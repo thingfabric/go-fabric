@@ -169,7 +169,7 @@ func TestClosureControlMoveToAndStopRules(t *testing.T) {
 	t.Parallel()
 	srv, _, h := newEmittingServer(t, 0)
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, map[uint8]any{})
-	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusInvalidCommand {
+	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != contract.StatusInvalidCommand {
 		t.Errorf("MoveTo with no field: %v, want INVALID_COMMAND", err)
 	}
 	vent := closuredef.TargetPositionMoveToVentilationPosition
@@ -281,7 +281,7 @@ func TestClosureControlReportErrorRefusesPastTen(t *testing.T) {
 	}
 	pd := closuredef.TargetPositionMoveToPedestrianPosition
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &pd})
-	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusConstraintError || err.Error() == "" {
+	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != contract.StatusConstraintError || err.Error() == "" {
 		t.Errorf("MoveTo Pedestrian without PD: %v, want CONSTRAINT_ERROR", err)
 	}
 	_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, map[uint8]any{})

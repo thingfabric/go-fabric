@@ -17,7 +17,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // evseHost is an EvseHost with a settable meter that records the changes
@@ -231,8 +230,8 @@ func TestEvseFaultAndDiagnostics(t *testing.T) {
 		t.Errorf("Fault %+v", f)
 	}
 	wantEvse(t, "fault", srv, evse.StateFault, evse.SupplyStateDisabledError)
-	demWantStatus(t, "same fault", srv.SetFault(evse.FaultStateGroundFault), im.StatusFailure)
-	demWantStatus(t, "charging while faulted", demInvoke(srv, evse.CmdEnableCharging, evse.EnableChargingRequest{ChargingEnabledUntil: spec.NullOf[uint32](), MaximumChargeCurrent: 6000}), im.StatusFailure)
+	demWantStatus(t, "same fault", srv.SetFault(evse.FaultStateGroundFault), contract.StatusFailure)
+	demWantStatus(t, "charging while faulted", demInvoke(srv, evse.CmdEnableCharging, evse.EnableChargingRequest{ChargingEnabledUntil: spec.NullOf[uint32](), MaximumChargeCurrent: 6000}), contract.StatusFailure)
 	if err := srv.SetFault(evse.FaultStateOverTemperature); err != nil {
 		t.Fatal(err)
 	}
@@ -245,12 +244,12 @@ func TestEvseFaultAndDiagnostics(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantEvse(t, "diagnostics", srv, evse.StatePluggedInNoDemand, evse.SupplyStateDisabledDiagnostics)
-	demWantStatus(t, "diagnostics twice", demInvoke(srv, evse.CmdStartDiagnostics, nil), im.StatusFailure)
-	demWantStatus(t, "disable in diagnostics", demInvoke(srv, evse.CmdDisable, nil), im.StatusFailure)
+	demWantStatus(t, "diagnostics twice", demInvoke(srv, evse.CmdStartDiagnostics, nil), contract.StatusFailure)
+	demWantStatus(t, "disable in diagnostics", demInvoke(srv, evse.CmdDisable, nil), contract.StatusFailure)
 	if err := srv.DiagnosticsComplete(); err != nil {
 		t.Fatal(err)
 	}
-	demWantStatus(t, "complete twice", srv.DiagnosticsComplete(), im.StatusFailure)
+	demWantStatus(t, "complete twice", srv.DiagnosticsComplete(), contract.StatusFailure)
 	wantEvse(t, "done", srv, evse.StatePluggedInNoDemand, evse.SupplyStateDisabled)
 }
 
@@ -267,22 +266,22 @@ func TestEvseCommandChecks(t *testing.T) {
 		"negative min":  {ChargingEnabledUntil: null, MinimumChargeCurrent: -1, MaximumChargeCurrent: 6000},
 		"negative max":  {ChargingEnabledUntil: null, MaximumChargeCurrent: -1},
 	} {
-		demWantStatus(t, name, demInvoke(srv, evse.CmdEnableCharging, req), im.StatusConstraintError)
+		demWantStatus(t, name, demInvoke(srv, evse.CmdEnableCharging, req), contract.StatusConstraintError)
 	}
-	demWantStatus(t, "negative discharge", demInvoke(srv, evse.CmdEnableDischarging, evse.EnableDischargingRequest{DischargingEnabledUntil: null, MaximumDischargeCurrent: -1}), im.StatusConstraintError)
+	demWantStatus(t, "negative discharge", demInvoke(srv, evse.CmdEnableDischarging, evse.EnableDischargingRequest{DischargingEnabledUntil: null, MaximumDischargeCurrent: -1}), contract.StatusConstraintError)
 	demWantStatus(t, "negative user max", func() error {
 		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), evse.AttrUserMaximumChargeCurrent, int64(-1))
 		return err
-	}(), im.StatusConstraintError)
-	demWantStatus(t, "malformed", demInvoke(srv, evse.CmdEnableCharging, 3), im.StatusInvalidCommand)
+	}(), contract.StatusConstraintError)
+	demWantStatus(t, "malformed", demInvoke(srv, evse.CmdEnableCharging, 3), contract.StatusInvalidCommand)
 	for name, err := range map[string]error{
 		"hw charge": srv.SetMaxHardwareChargeCurrent(-1), "hw discharge": srv.SetMaxHardwareDischargeCurrent(-1),
 		"circuit": srv.SetCircuitCapacity(-1), "cable": srv.SetCableAssemblyLimit(-1),
 		"voltage": srv.SetNominalMainsVoltage(99999), "user": srv.SetUserMaximumChargeCurrent(-1),
 	} {
-		demWantStatus(t, name, err, im.StatusConstraintError)
+		demWantStatus(t, name, err, contract.StatusConstraintError)
 	}
-	demWantStatus(t, "hw state", srv.SetHardwareState(evse.StatePluggedInCharging), im.StatusFailure)
+	demWantStatus(t, "hw state", srv.SetHardwareState(evse.StatePluggedInCharging), contract.StatusFailure)
 
 	// V2X: discharging, then charging, is Enabled.
 	basicFunctionality(t, srv)
@@ -318,7 +317,7 @@ func TestEvseCommandChecks(t *testing.T) {
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), evse.AttrVehicleId); v != "Test-Vehicle-ID-012345789-ABCDEF" {
 		t.Errorf("VehicleID %v", v)
 	}
-	demWantStatus(t, "long vehicle id", srv.SetVehicleID("Test-Vehicle-ID-012345789-ABCDEFG"), im.StatusFailure)
+	demWantStatus(t, "long vehicle id", srv.SetVehicleID("Test-Vehicle-ID-012345789-ABCDEFG"), contract.StatusFailure)
 	if err := srv.SetVehicleID(""); err != nil {
 		t.Fatal(err)
 	}
@@ -350,19 +349,19 @@ func TestEvseTargets(t *testing.T) {
 	}
 	for name, c := range map[string]struct {
 		s      []evse.ChargingTargetScheduleStruct
-		status im.StatusCode
+		status contract.Status
 	}{
-		"no days":   {[]evse.ChargingTargetScheduleStruct{{ChargingTargets: []evse.ChargingTargetStruct{target(60, nil, &energyMWh)}}}, im.StatusConstraintError},
-		"same day":  {[]evse.ChargingTargetScheduleStruct{{DayOfWeekForSequence: 1, ChargingTargets: []evse.ChargingTargetStruct{target(60, &hundred, &energyMWh)}}, {DayOfWeekForSequence: 1, ChargingTargets: []evse.ChargingTargetStruct{target(60, &hundred, &energyMWh)}}}, im.StatusConstraintError},
-		"minutes":   {[]evse.ChargingTargetScheduleStruct{{DayOfWeekForSequence: 1, ChargingTargets: []evse.ChargingTargetStruct{target(1440, nil, &energyMWh)}}}, im.StatusConstraintError},
-		"soc":       {[]evse.ChargingTargetScheduleStruct{{DayOfWeekForSequence: 1, ChargingTargets: []evse.ChargingTargetStruct{target(60, &fifty, nil)}}}, im.StatusConstraintError},
-		"neither":   {[]evse.ChargingTargetScheduleStruct{{DayOfWeekForSequence: 1, ChargingTargets: []evse.ChargingTargetStruct{target(60, nil, nil)}}}, im.StatusFailure},
-		"negative":  {[]evse.ChargingTargetScheduleStruct{{DayOfWeekForSequence: 1, ChargingTargets: []evse.ChargingTargetStruct{target(60, nil, &neg)}}}, im.StatusConstraintError},
-		"too many":  {[]evse.ChargingTargetScheduleStruct{{DayOfWeekForSequence: 0x40, ChargingTargets: slices.Repeat([]evse.ChargingTargetStruct{target(60, nil, &energyMWh)}, 11)}}, im.StatusResourceExhausted},
-		"malformed": {nil, im.StatusSuccess},
+		"no days":   {[]evse.ChargingTargetScheduleStruct{{ChargingTargets: []evse.ChargingTargetStruct{target(60, nil, &energyMWh)}}}, contract.StatusConstraintError},
+		"same day":  {[]evse.ChargingTargetScheduleStruct{{DayOfWeekForSequence: 1, ChargingTargets: []evse.ChargingTargetStruct{target(60, &hundred, &energyMWh)}}, {DayOfWeekForSequence: 1, ChargingTargets: []evse.ChargingTargetStruct{target(60, &hundred, &energyMWh)}}}, contract.StatusConstraintError},
+		"minutes":   {[]evse.ChargingTargetScheduleStruct{{DayOfWeekForSequence: 1, ChargingTargets: []evse.ChargingTargetStruct{target(1440, nil, &energyMWh)}}}, contract.StatusConstraintError},
+		"soc":       {[]evse.ChargingTargetScheduleStruct{{DayOfWeekForSequence: 1, ChargingTargets: []evse.ChargingTargetStruct{target(60, &fifty, nil)}}}, contract.StatusConstraintError},
+		"neither":   {[]evse.ChargingTargetScheduleStruct{{DayOfWeekForSequence: 1, ChargingTargets: []evse.ChargingTargetStruct{target(60, nil, nil)}}}, contract.StatusFailure},
+		"negative":  {[]evse.ChargingTargetScheduleStruct{{DayOfWeekForSequence: 1, ChargingTargets: []evse.ChargingTargetStruct{target(60, nil, &neg)}}}, contract.StatusConstraintError},
+		"too many":  {[]evse.ChargingTargetScheduleStruct{{DayOfWeekForSequence: 0x40, ChargingTargets: slices.Repeat([]evse.ChargingTargetStruct{target(60, nil, &energyMWh)}, 11)}}, contract.StatusResourceExhausted},
+		"malformed": {nil, contract.StatusSuccess},
 	} {
 		err := set(c.s...)
-		if c.status == im.StatusSuccess {
+		if c.status == contract.StatusSuccess {
 			if err != nil {
 				t.Errorf("%s: %v", name, err)
 			}

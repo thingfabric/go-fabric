@@ -14,7 +14,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
@@ -116,7 +115,7 @@ func TestColorControlUnsupportedCommandAndInitialMode(t *testing.T) {
 	srv := mustServer(light.New(light.DefaultConfig()))
 	for _, cmd := range []datatype.CommandID{ccdef.CmdMoveToHue, ccdef.CmdMoveToColor, ccdef.CmdEnhancedMoveHue, ccdef.CmdColorLoopSet} {
 		_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmd, nil)
-		if !statusIs(err, im.StatusUnsupportedCommand) {
+		if !statusIs(err, contract.StatusUnsupportedCommand) {
 			t.Errorf("CT-only command 0x%02X: %v, want UNSUPPORTED_COMMAND", cmd, err)
 		}
 	}
@@ -155,14 +154,14 @@ func TestColorControlNegativeWrites(t *testing.T) {
 		ccdef.AttrColorLoopDirection, ccdef.AttrColorLoopTime, ccdef.AttrColorLoopStartEnhancedHue,
 		ccdef.AttrColorLoopStoredEnhancedHue, ccdef.AttrColorCapabilities, ccdef.AttrRemainingTime,
 	} {
-		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), id, uint64(1)); !statusIs(err, im.StatusUnsupportedWrite) {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), id, uint64(1)); !statusIs(err, contract.StatusUnsupportedWrite) {
 			t.Errorf("write 0x%04X: %v, want UNSUPPORTED_WRITE", id, err)
 		}
 	}
-	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrDriftCompensation, uint64(1)); !statusIs(err, im.StatusUnsupportedAttribute) {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrDriftCompensation, uint64(1)); !statusIs(err, contract.StatusUnsupportedAttribute) {
 		t.Errorf("write DriftCompensation (not served): %v, want UNSUPPORTED_ATTRIBUTE", err)
 	}
-	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrOptions, uint64(2)); !statusIs(err, im.StatusConstraintError) {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrOptions, uint64(2)); !statusIs(err, contract.StatusConstraintError) {
 		t.Errorf("Options 0x02: %v, want CONSTRAINT_ERROR", err)
 	}
 	if got := max(datatype.PrivilegeOperate, srv.MatterDescribe().WritePrivilege[ccdef.AttrOptions]); got != 3 {
@@ -172,7 +171,7 @@ func TestColorControlNegativeWrites(t *testing.T) {
 		t.Errorf("StartUpColorTemperatureMireds write privilege %d, want Manage", got)
 	}
 	xyOnly := mustServer(light.New(light.Config{Features: ccdef.FeatureXy}))
-	if _, err := xyOnly.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrStartUpColorTemperatureMireds, uint64(250)); !statusIs(err, im.StatusUnsupportedAttribute) {
+	if _, err := xyOnly.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrStartUpColorTemperatureMireds, uint64(250)); !statusIs(err, contract.StatusUnsupportedAttribute) {
 		t.Errorf("StartUpColorTemperatureMireds without CT: %v, want UNSUPPORTED_ATTRIBUTE", err)
 	}
 }

@@ -24,7 +24,6 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/tlv"
@@ -98,7 +97,7 @@ func TestOneMatterTimePerNode(t *testing.T) {
 	tstatEP, _ := thermostat.EndpointNumber()
 	valveEP, _ := waterValve.EndpointNumber()
 
-	suggest := func() (im.StatusCode, error) {
+	suggest := func() (contract.Status, error) {
 		res, err := fabrictest.Invoke(ctx, pair, tstatEP, thermostatdef.AddThermostatSuggestionRequest{PresetHandle: handle, EffectiveTime: spec.Nullable[uint32]{Null: true}, ExpirationInMinutes: 30})
 		return res.Status, err
 	}
@@ -113,7 +112,7 @@ func TestOneMatterTimePerNode(t *testing.T) {
 	autoCloseAfterOpen := func() tlv.Element {
 		t.Helper()
 		res, err := fabrictest.Invoke(ctx, pair, valveEP, valvedef.OpenRequest{OpenDuration: &spec.Nullable[uint32]{Value: 600}})
-		if err != nil || res.Status != im.StatusSuccess {
+		if err != nil || res.Status != contract.StatusSuccess {
 			t.Fatalf("Open: %+v %v", res, err)
 		}
 		return autoClose()
@@ -121,7 +120,7 @@ func TestOneMatterTimePerNode(t *testing.T) {
 	setUTC := func(at time.Time) {
 		t.Helper()
 		res, err := fabrictest.Invoke(ctx, pair, 0, tsdef.SetUtcTimeRequest{UtcTime: uint64(at.UnixMicro() - 946684800_000_000), Granularity: tsdef.GranularityMillisecondsGranularity}) //nolint:gosec // after the epoch
-		if err != nil || res.Status != im.StatusSuccess {
+		if err != nil || res.Status != contract.StatusSuccess {
 			t.Fatalf("SetUTCTime: %+v %v", res, err)
 		}
 	}
@@ -134,7 +133,7 @@ func TestOneMatterTimePerNode(t *testing.T) {
 	if v, err := fabrictest.Read(ctx, pair, client.AttributeAt(0, tsdef.ClusterID, tsdef.AttrUtcTime)); err != nil || v.Value.El.Type != tlv.TypeNull {
 		t.Fatalf("UTCTime before SetUTCTime %+v %v, want null", v.Value, err)
 	}
-	if st, err := suggest(); st != im.StatusInvalidInState {
+	if st, err := suggest(); st != contract.StatusInvalidInState {
 		t.Errorf("a suggestion without the node's time: %v %v, want INVALID_IN_STATE", st, err)
 	}
 	if el := autoCloseAfterOpen(); el.Type != tlv.TypeNull {
@@ -162,7 +161,7 @@ func TestOneMatterTimePerNode(t *testing.T) {
 		if i > 0 {
 			continue
 		}
-		if st, err := suggest(); err != nil || st != im.StatusSuccess {
+		if st, err := suggest(); err != nil || st != contract.StatusSuccess {
 			t.Fatalf("a suggestion on the node's time: %v %v", st, err)
 		}
 		values, err := fabrictest.ReadCluster(ctx, pair, tstatEP, thermostatdef.ClusterID)

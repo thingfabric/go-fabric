@@ -71,22 +71,22 @@ func TestWrittenValueIsHeldByTheDefinition(t *testing.T) {
 		srv    *heldStub
 		attrID datatype.AttributeID
 		value  any
-		want   im.StatusCode
+		want   contract.Status
 	}{
 		{
 			name:   "an enum outside its values (OnOff StartUpOnOff 3)",
 			srv:    &heldStub{id: uint32(onoffdef.ClusterID), attrs: []datatype.AttributeID{onoffdef.AttrStartUpOnOff}, values: map[datatype.AttributeID]any{0xFFFC: uint32(onoffdef.FeatureLighting)}},
-			attrID: onoffdef.AttrStartUpOnOff, value: uint64(3), want: im.StatusConstraintError,
+			attrID: onoffdef.AttrStartUpOnOff, value: uint64(3), want: contract.StatusConstraintError,
 		},
 		{
 			name:   "a string over its length (BasicInformation NodeLabel of 33)",
 			srv:    &heldStub{id: uint32(basicdef.ClusterID), attrs: []datatype.AttributeID{basicdef.AttrNodeLabel}},
-			attrID: basicdef.AttrNodeLabel, value: strings.Repeat("n", 33), want: im.StatusConstraintError,
+			attrID: basicdef.AttrNodeLabel, value: strings.Repeat("n", 33), want: contract.StatusConstraintError,
 		},
 		{
 			name:   "a number outside its bounds (OccupancySensing PirUnoccupiedToOccupiedThreshold 0)",
 			srv:    &heldStub{id: uint32(occdef.ClusterID), attrs: []datatype.AttributeID{occdef.AttrPirUnoccupiedToOccupiedThreshold}, values: map[datatype.AttributeID]any{0xFFFC: uint32(occdef.FeaturePassiveInfrared)}},
-			attrID: occdef.AttrPirUnoccupiedToOccupiedThreshold, value: uint64(0), want: im.StatusConstraintError,
+			attrID: occdef.AttrPirUnoccupiedToOccupiedThreshold, value: uint64(0), want: contract.StatusConstraintError,
 		},
 		{
 			// GroupKeySetId "1 to 65535" (group-key-management.element.ts:109),
@@ -95,12 +95,12 @@ func TestWrittenValueIsHeldByTheDefinition(t *testing.T) {
 			// (AttributeWriteResponse.ts:466-472).
 			name:   "the generated form: GroupKeyMap mapping key set 0",
 			srv:    &heldStub{id: uint32(gkmdef.ClusterID), attrs: []datatype.AttributeID{gkmdef.AttrGroupKeyMap}},
-			attrID: gkmdef.AttrGroupKeyMap, value: []gkmdef.GroupKeyMapStruct{{GroupId: 1, GroupKeySetId: 0}}, want: im.StatusConstraintError,
+			attrID: gkmdef.AttrGroupKeyMap, value: []gkmdef.GroupKeyMapStruct{{GroupId: 1, GroupKeySetId: 0}}, want: contract.StatusConstraintError,
 		},
 		{
 			name:   "the generated form within the model: GroupKeyMap mapping key set 1",
 			srv:    &heldStub{id: uint32(gkmdef.ClusterID), attrs: []datatype.AttributeID{gkmdef.AttrGroupKeyMap}},
-			attrID: gkmdef.AttrGroupKeyMap, value: []gkmdef.GroupKeyMapStruct{{GroupId: 1, GroupKeySetId: 1}}, want: im.StatusSuccess,
+			attrID: gkmdef.AttrGroupKeyMap, value: []gkmdef.GroupKeyMapStruct{{GroupId: 1, GroupKeySetId: 1}}, want: contract.StatusSuccess,
 		},
 		{
 			// ProxyView's conformance is "D", which matter.js compiles as
@@ -108,12 +108,12 @@ func TestWrittenValueIsHeldByTheDefinition(t *testing.T) {
 			// 16 writes it and expects SUCCESS.
 			name:   "an ACL entry with the deprecated ProxyView privilege",
 			srv:    &heldStub{id: uint32(acldef.ClusterID), attrs: []datatype.AttributeID{acldef.AttrAcl}},
-			attrID: acldef.AttrAcl, value: []acldef.AccessControlEntryStruct{{Privilege: 2, AuthMode: 2, Subjects: spec.NullOf[[]uint64](), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct]()}}, want: im.StatusSuccess,
+			attrID: acldef.AttrAcl, value: []acldef.AccessControlEntryStruct{{Privilege: 2, AuthMode: 2, Subjects: spec.NullOf[[]uint64](), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct]()}}, want: contract.StatusSuccess,
 		},
 		{
 			name:   "an ACL entry with privilege 6",
 			srv:    &heldStub{id: uint32(acldef.ClusterID), attrs: []datatype.AttributeID{acldef.AttrAcl}},
-			attrID: acldef.AttrAcl, value: []acldef.AccessControlEntryStruct{{Privilege: 6, AuthMode: 2, Subjects: spec.NullOf[[]uint64](), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct]()}}, want: im.StatusConstraintError,
+			attrID: acldef.AttrAcl, value: []acldef.AccessControlEntryStruct{{Privilege: 6, AuthMode: 2, Subjects: spec.NullOf[[]uint64](), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct]()}}, want: contract.StatusConstraintError,
 		},
 	}
 	for _, tc := range cases {
@@ -145,7 +145,7 @@ func TestWrittenValueIsHeldOnAGenericServer(t *testing.T) {
 	ep := &Endpoint{ID: 2, Source: genericSource{srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
 	res := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, occdef.ClusterID, occdef.AttrPirUnoccupiedToOccupiedThreshold), im.AttributeValue{Value: uint64(0)})
-	if len(res) != 1 || res[0].Status != im.StatusConstraintError {
+	if len(res) != 1 || res[0].Status != contract.StatusConstraintError {
 		t.Fatalf("results %+v, want CONSTRAINT_ERROR", res)
 	}
 }

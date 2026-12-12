@@ -10,8 +10,8 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // outcome is a result that arrives once: the Go form of the promises
@@ -55,7 +55,7 @@ func (o *outcome[T]) wait(ctx context.Context) (T, error) {
 // at 0bd06f2.
 func deviceForgotSession(err error) bool {
 	var se *interaction.StatusError
-	return errors.As(err, &se) && se.Status == im.StatusNotFound
+	return errors.As(err, &se) && se.Status == contract.StatusNotFound
 }
 
 // endedOnDevice is true when the device ended the session, false when it

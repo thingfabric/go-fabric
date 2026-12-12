@@ -88,7 +88,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // Feature is a FeatureMap bit of a mode server, the derivation's generated
@@ -831,7 +830,7 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 	newMode, ok := changeToModeRequest(fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "modebase: ChangeToMode fields %T", fields)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "modebase: ChangeToMode fields %T", fields)
 	}
 	s.cmd.Lock()
 	defer s.cmd.Unlock()
@@ -853,7 +852,7 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 		return nil, fmt.Errorf("modebase: ChangeToMode %d: %w", newMode, err)
 	}
 	if !s.validHostStatus(status) {
-		return nil, spec.Errorf(im.StatusFailure, "%w: 0x%02X", ErrInvalidHostStatus, uint8(status))
+		return nil, spec.Errorf(contract.StatusFailure, "%w: 0x%02X", ErrInvalidHostStatus, uint8(status))
 	}
 	if status == Status(rvcrunmode.ModeChangeStatusSuccess) {
 		s.setCurrent(contract.OriginCommand, newMode)

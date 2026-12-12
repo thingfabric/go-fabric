@@ -125,13 +125,13 @@ func TestOperationalStateOverTheWire(t *testing.T) {
 			t.Errorf("OperationalState after Pause = %d", v.El.Uint)
 		}
 		// GoHome is not an OperationalState command.
-		if _, _, status, isStatus := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), cl, rvcoperationalstate.CmdGoHome, nil)); !isStatus || status != im.StatusUnsupportedCommand {
+		if _, _, status, isStatus := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), cl, rvcoperationalstate.CmdGoHome, nil)); !isStatus || status != contract.StatusUnsupportedCommand {
 			t.Errorf("GoHome = %v (status %v)", status, isStatus)
 		}
 		// Writes are refused before the server: the attributes are "R V".
 		if st := h.writeAttribute(datatype.EndpointNumber(ep), cl, operationalstate.AttrOperationalState, func(enc *tlv.Encoder, tag tlv.Tag) {
 			enc.PutUint(tag, 1)
-		}); st != uint64(im.StatusUnsupportedWrite) {
+		}); st != uint64(contract.StatusUnsupportedWrite) {
 			t.Errorf("OperationalState write status 0x%02X", st)
 		}
 
@@ -202,7 +202,7 @@ func TestRvcOperationalStateOverTheWire(t *testing.T) {
 			t.Errorf("Resume while SeekingCharger = 0x%02X", got)
 		}
 		for _, cmd := range []datatype.CommandID{operationalstate.CmdStart, operationalstate.CmdStop} {
-			if _, _, status, isStatus := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), cl, cmd, nil)); !isStatus || status != im.StatusUnsupportedCommand {
+			if _, _, status, isStatus := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), cl, cmd, nil)); !isStatus || status != contract.StatusUnsupportedCommand {
 				t.Errorf("RVC command 0x%02X = %v", cmd, status)
 			}
 		}
@@ -319,22 +319,22 @@ func TestModeBaseOverTheWire(t *testing.T) {
 			t.Errorf("device asked %v", runDev.asked)
 		}
 		// Malformed requests.
-		if _, _, status, _ := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), rvcrunmode.ClusterID, rvcrunmode.CmdChangeToMode, nil)); status != im.StatusInvalidCommand {
+		if _, _, status, _ := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), rvcrunmode.ClusterID, rvcrunmode.CmdChangeToMode, nil)); status != contract.StatusInvalidCommand {
 			t.Errorf("ChangeToMode without NewMode = %v", status)
 		}
 		if _, _, status, _ := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), rvcrunmode.ClusterID, rvcrunmode.CmdChangeToMode, func(enc *tlv.Encoder) {
 			enc.PutUint16(tlv.ContextTag(0), 0x100)
-		})); status != im.StatusConstraintError {
+		})); status != contract.StatusConstraintError {
 			t.Errorf("ChangeToMode 0x100 = %v", status)
 		}
 		if _, _, status, _ := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), rvcrunmode.ClusterID, rvcrunmode.CmdChangeToMode, func(enc *tlv.Encoder) {
 			enc.PutUTF8(tlv.ContextTag(0), "idle")
-		})); status != im.StatusInvalidCommand {
+		})); status != contract.StatusInvalidCommand {
 			t.Errorf("ChangeToMode \"idle\" = %v", status)
 		}
 		if st := h.writeAttribute(datatype.EndpointNumber(ep), rvcrunmode.ClusterID, rvcrunmode.AttrCurrentMode, func(enc *tlv.Encoder, tag tlv.Tag) {
 			enc.PutUint(tag, 0)
-		}); st != uint64(im.StatusUnsupportedWrite) {
+		}); st != uint64(contract.StatusUnsupportedWrite) {
 			t.Errorf("CurrentMode write status 0x%02X", st)
 		}
 	})

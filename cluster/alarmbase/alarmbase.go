@@ -53,7 +53,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -499,10 +498,10 @@ func (s *Server) setState(tx *specserver.Tx, origin contract.Origin, state uint3
 func (s *Server) handleReset(ctx context.Context, fields any) (any, error) {
 	alarms, ok := s.v.resetOf(fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "alarmbase: Reset fields %T", fields)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "alarmbase: Reset fields %T", fields)
 	}
 	if alarms&^s.supported != 0 {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "alarmbase: Reset 0x%X outside Supported 0x%X", alarms, s.supported)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "alarmbase: Reset 0x%X outside Supported 0x%X", alarms, s.supported)
 	}
 	return nil, s.command(ctx, "Reset", func() error {
 		if s.delegate != nil {
@@ -521,10 +520,10 @@ func (s *Server) handleReset(ctx context.Context, fields any) (any, error) {
 func (s *Server) handleModifyEnabledAlarms(ctx context.Context, fields any) (any, error) {
 	mask, ok := s.v.maskOf(fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "alarmbase: ModifyEnabledAlarms fields %T", fields)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "alarmbase: ModifyEnabledAlarms fields %T", fields)
 	}
 	if mask&^s.supported != 0 {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "alarmbase: ModifyEnabledAlarms 0x%X outside Supported 0x%X", mask, s.supported)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "alarmbase: ModifyEnabledAlarms 0x%X outside Supported 0x%X", mask, s.supported)
 	}
 	return nil, s.command(ctx, "ModifyEnabledAlarms", func() error {
 		if s.delegate != nil {
@@ -608,7 +607,7 @@ func delegateError(cmd string, err error) error {
 	if specserver.CarriesStatus(err) {
 		return err
 	}
-	return spec.Errorf(im.StatusFailure, "alarmbase: %s refused: %w", cmd, err)
+	return spec.Errorf(contract.StatusFailure, "alarmbase: %s refused: %w", cmd, err)
 }
 
 // The host methods the typed server's Host returns (brief CK-2).

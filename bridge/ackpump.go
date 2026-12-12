@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -507,7 +506,7 @@ func (b *Bridge) disarmStatusResponseWait(sessionID datatype.SessionID, exchange
 // peer answered with. Safe to call when no wait is registered — no-op.
 // waited reports whether a waiter took the status: a chunk loop that
 // sends the exchange's next message, which piggybacks the ack.
-func (b *Bridge) signalStatusResponseRX(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool, status im.StatusCode) (waited bool) {
+func (b *Bridge) signalStatusResponseRX(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool, status contract.Status) (waited bool) {
 	return b.signalStatusAnswer(sessionID, exchangeID, initiator, statusAnswer{status: status})
 }
 
@@ -516,7 +515,7 @@ func (b *Bridge) signalStatusResponseRX(sessionID datatype.SessionID, exchangeID
 // that the peer answered, but not with a status it can act on (review
 // II, R2-P6-wire-0503, owner decision 176; [errChunkAnswerUndecodable]).
 func (b *Bridge) signalUndecodableStatusResponseRX(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool) (waited bool) {
-	return b.signalStatusAnswer(sessionID, exchangeID, initiator, statusAnswer{status: im.StatusFailure, undecodable: true})
+	return b.signalStatusAnswer(sessionID, exchangeID, initiator, statusAnswer{status: contract.StatusFailure, undecodable: true})
 }
 
 // signalStatusAnswer hands answer to the wait armed on the exchange, if
@@ -537,7 +536,7 @@ func (b *Bridge) signalStatusAnswer(sessionID datatype.SessionID, exchangeID dat
 // carried no Status this node could decode — status is then FAILURE, the
 // value an earlier reader of the field took for it.
 type statusAnswer struct {
-	status      im.StatusCode
+	status      contract.Status
 	undecodable bool
 }
 

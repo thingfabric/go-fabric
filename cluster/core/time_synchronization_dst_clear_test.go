@@ -14,7 +14,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -59,7 +58,7 @@ func TestSetDSTOffsetEmptyStoreFailureIsConstraintError(t *testing.T) {
 	changes = nil
 	st.fail = true
 	_, err = srv.MatterInvoke(ctx, tsdef.CmdSetDstOffset, tsdef.SetDstOffsetRequest{})
-	if got := specserver.StatusOf(err); got != im.StatusConstraintError {
+	if got := specserver.StatusOf(err); got != contract.StatusConstraintError {
 		t.Errorf("SetDSTOffset([]) with the store down = %v (status %v), want CONSTRAINT_ERROR", err, got)
 	}
 	if len(changes) != 0 {

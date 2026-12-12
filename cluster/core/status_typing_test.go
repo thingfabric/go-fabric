@@ -26,7 +26,7 @@ func (o oneServer) MatterClusterServers() []contract.ClusterServer {
 // on srv through the endpoint dispatcher, the path a controller's request
 // takes: the status is the one the dispatcher reads from the server's
 // error by type (endpoint/dispatcher.go classifyError).
-func dispatched(t *testing.T, srv contract.ClusterServer, attrID datatype.AttributeID, cmdID datatype.CommandID) (write, invoke im.StatusCode) {
+func dispatched(t *testing.T, srv contract.ClusterServer, attrID datatype.AttributeID, cmdID datatype.CommandID) (write, invoke contract.Status) {
 	t.Helper()
 	topo := &endpoint.Topology{Endpoints: []*endpoint.Endpoint{
 		{ID: 0}, {ID: 1, Aggregator: true, DeviceType: 0x000E}, {ID: 2, Source: oneServer{srv}},
@@ -74,17 +74,17 @@ func TestRefusalsAnswerTheirStatus(t *testing.T) {
 		{"GeneralDiagnostics", mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: 0})), 0x0000},
 	} {
 		write, invoke := dispatched(t, tc.srv, tc.attrID, 0xFE)
-		if write != im.StatusUnsupportedWrite {
+		if write != contract.StatusUnsupportedWrite {
 			t.Errorf("%s: write of a read-only attribute answers %v, want UNSUPPORTED_WRITE", tc.name, write)
 		}
-		if invoke != im.StatusUnsupportedCommand {
+		if invoke != contract.StatusUnsupportedCommand {
 			t.Errorf("%s: an unknown command answers %v, want UNSUPPORTED_COMMAND", tc.name, invoke)
 		}
 	}
 	// DiagnosticLogs serves no attribute of its own: a write of one it does
 	// not serve is UNSUPPORTED_ATTRIBUTE, as the definition judges it.
 	write, invoke := dispatched(t, mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{})), 0x0000, 0xFE)
-	if write != im.StatusUnsupportedAttribute || invoke != im.StatusUnsupportedCommand {
+	if write != contract.StatusUnsupportedAttribute || invoke != contract.StatusUnsupportedCommand {
 		t.Errorf("DiagnosticLogs: write %v, invoke %v; want UNSUPPORTED_ATTRIBUTE, UNSUPPORTED_COMMAND", write, invoke)
 	}
 }

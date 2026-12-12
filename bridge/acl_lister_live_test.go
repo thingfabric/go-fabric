@@ -37,11 +37,11 @@ func TestAttachACLListerAppliesToTheRunningBridge(t *testing.T) {
 		if !ok {
 			t.Fatal("the bridge's dispatcher is no im.ACLChecker")
 		}
-		check := func() im.StatusCode {
+		check := func() contract.Status {
 			// fabric 1, a CASE subject, endpoint 0 Descriptor, View.
 			return checker.CheckACL(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}, 0, 0x001D, 1)
 		}
-		if got := check(); got != im.StatusUnsupportedAccess {
+		if got := check(); got != contract.StatusUnsupportedAccess {
 			t.Fatalf("CheckACL without a lister = %v, want UnsupportedAccess", got)
 		}
 
@@ -60,11 +60,11 @@ func TestAttachACLListerAppliesToTheRunningBridge(t *testing.T) {
 			})
 		}
 		b.AttachACLLister(endpoint.UnenforcedACL{})
-		if got := check(); got != im.StatusSuccess {
+		if got := check(); got != contract.StatusSuccess {
 			t.Errorf("CheckACL after AttachACLLister(UnenforcedACL) on a running bridge = %v, want Success without a Reassemble", got)
 		}
 		b.AttachACLLister(noGrantACL{})
-		if got := check(); got != im.StatusUnsupportedAccess {
+		if got := check(); got != contract.StatusUnsupportedAccess {
 			t.Errorf("CheckACL after the lister was replaced by one without entries = %v, want UnsupportedAccess", got)
 		}
 		close(stop)
@@ -76,7 +76,7 @@ func TestAttachACLListerAppliesToTheRunningBridge(t *testing.T) {
 			t.Fatalf("Reassemble: %v", err)
 		}
 		rebuilt, _ := b.Dispatcher().(im.ACLChecker)
-		if got := rebuilt.CheckACL(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}, 0, 0x001D, 1); got != im.StatusSuccess {
+		if got := rebuilt.CheckACL(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}, 0, 0x001D, 1); got != contract.StatusSuccess {
 			t.Errorf("CheckACL on the reassembled dispatcher = %v, want Success", got)
 		}
 	})

@@ -11,8 +11,8 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -58,7 +58,7 @@ func errorClass(err error) string {
 		return "EnumValueConformanceError"
 	case errors.Is(err, specserver.ErrConformance):
 		return "ConformanceError"
-	case specserver.StatusOf(err) == im.StatusConstraintError:
+	case specserver.StatusOf(err) == contract.StatusConstraintError:
 		return "ConstraintError"
 	default:
 		return err.Error()
@@ -131,7 +131,7 @@ func gateCluster() *spec.Cluster {
 			{ID: 0, Name: "Plain", Direction: spec.Request, Decode: decodesAs[gateRequest](), Response: "status", Conformance: op(schema.ConfMandatory), Access: spec.Access{Write: datatype.PrivilegeOperate}, Fields: fields},
 			{
 				ID: 1, Name: "Refused", Direction: spec.Request, Decode: decodesAs[gateRequest](), Response: "status", Conformance: op(schema.ConfMandatory), Access: spec.Access{Write: datatype.PrivilegeOperate}, Fields: fields,
-				Check: spec.RequestCheck{Refusal: im.StatusInvalidCommand},
+				Check: spec.RequestCheck{Refusal: contract.StatusInvalidCommand},
 			},
 		},
 	}
@@ -152,18 +152,18 @@ func TestRequestGateParityMatterJS(t *testing.T) {
 		name   string
 		cmd    datatype.CommandID
 		req    any
-		status im.StatusCode
+		status contract.Status
 	}{
-		{"a valid request runs", 0, valid, im.StatusSuccess},
-		{"an undefined enum value is CONSTRAINT_ERROR", 0, gateRequest{Flags: 1, Mode: 2}, im.StatusConstraintError},
-		{"an undefined enum value after an error that only gets a warning is CONSTRAINT_ERROR", 0, gateRequest{Flags: 0x81, Mode: 2}, im.StatusConstraintError},
-		{"a reserved bit alone only gets a warning", 0, gateRequest{Flags: 0x81, Mode: 1}, im.StatusSuccess},
-		{"a member its conformance disallows only gets a warning", 0, gateRequest{Mode: 1, Gated: 1}, im.StatusSuccess},
-		{"an enum without members accepts every value", 0, gateRequest{Mode: 1, Free: 7}, im.StatusSuccess},
-		{"a request without fields only gets a warning", 0, nil, im.StatusSuccess},
-		{"a refusal answers an undefined enum value", 1, gateRequest{Mode: 2}, im.StatusInvalidCommand},
-		{"a refusal answers an error that only gets a warning", 1, gateRequest{Flags: 0x81, Mode: 1}, im.StatusInvalidCommand},
-		{"a refusal answers a request without fields", 1, nil, im.StatusInvalidCommand},
+		{"a valid request runs", 0, valid, contract.StatusSuccess},
+		{"an undefined enum value is CONSTRAINT_ERROR", 0, gateRequest{Flags: 1, Mode: 2}, contract.StatusConstraintError},
+		{"an undefined enum value after an error that only gets a warning is CONSTRAINT_ERROR", 0, gateRequest{Flags: 0x81, Mode: 2}, contract.StatusConstraintError},
+		{"a reserved bit alone only gets a warning", 0, gateRequest{Flags: 0x81, Mode: 1}, contract.StatusSuccess},
+		{"a member its conformance disallows only gets a warning", 0, gateRequest{Mode: 1, Gated: 1}, contract.StatusSuccess},
+		{"an enum without members accepts every value", 0, gateRequest{Mode: 1, Free: 7}, contract.StatusSuccess},
+		{"a request without fields only gets a warning", 0, nil, contract.StatusSuccess},
+		{"a refusal answers an undefined enum value", 1, gateRequest{Mode: 2}, contract.StatusInvalidCommand},
+		{"a refusal answers an error that only gets a warning", 1, gateRequest{Flags: 0x81, Mode: 1}, contract.StatusInvalidCommand},
+		{"a refusal answers a request without fields", 1, nil, contract.StatusInvalidCommand},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -177,8 +177,8 @@ func TestRequestGateParityMatterJS(t *testing.T) {
 			if got := specserver.StatusOf(err); got != c.status {
 				t.Errorf("status %v (%v), want %v", got, err, c.status)
 			}
-			if ran != (c.status == im.StatusSuccess) {
-				t.Errorf("handler ran %v, want %v", ran, c.status == im.StatusSuccess)
+			if ran != (c.status == contract.StatusSuccess) {
+				t.Errorf("handler ran %v, want %v", ran, c.status == contract.StatusSuccess)
 			}
 		})
 	}
@@ -201,7 +201,7 @@ func TestEnumWithoutMembersAcceptsEveryValue(t *testing.T) {
 	if err := inst.CheckConformance(0, uint8(7), nil); err != nil {
 		t.Errorf("Free 7 (conformance): %v, want accepted", err)
 	}
-	if _, err := inst.ValidateWrite(0, uint64(256), nil); specserver.StatusOf(err) != im.StatusConstraintError {
+	if _, err := inst.ValidateWrite(0, uint64(256), nil); specserver.StatusOf(err) != contract.StatusConstraintError {
 		t.Errorf("Free 256: %v, want CONSTRAINT_ERROR", err)
 	}
 }

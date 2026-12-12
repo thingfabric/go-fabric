@@ -13,7 +13,6 @@ import (
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // refusingPorts is a PresetStore and a SchedulePort; each refuses its
@@ -34,7 +33,7 @@ func (p *refusingPorts) SavePresets(_ context.Context, presets, _ []byte) error 
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.refusePresets {
-		return contract.StatusError{Status: uint8(im.StatusResourceExhausted)}
+		return contract.StatusError{Status: contract.StatusResourceExhausted}
 	}
 	p.savedPresets = append(p.savedPresets, presets)
 	return nil

@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
@@ -55,7 +56,7 @@ func TestKeepAliveStatusParity(t *testing.T) {
 			peerInitiator:       true,
 		})
 
-		keepAliveAnswered := func(status im.StatusCode) {
+		keepAliveAnswered := func(status contract.Status) {
 			t.Helper()
 			// No path is due: the report is the keep-alive. Its reporter
 			// waits for the answer.
@@ -96,12 +97,12 @@ func TestKeepAliveStatusParity(t *testing.T) {
 			<-reported // a reporter that never returns fails the test by its timeout
 		}
 
-		keepAliveAnswered(im.StatusSuccess)
+		keepAliveAnswered(contract.StatusSuccess)
 		if mgr.Active() != 1 {
 			t.Fatalf("subscriptions after a SUCCESS answer to the keep-alive: %d, want 1", mgr.Active())
 		}
 
-		keepAliveAnswered(im.StatusInvalidSubscription)
+		keepAliveAnswered(contract.StatusInvalidSubscription)
 		if mgr.Active() != 0 {
 			t.Errorf("subscriptions after an INVALID_SUBSCRIPTION answer to the keep-alive: %d, want 0", mgr.Active())
 		}

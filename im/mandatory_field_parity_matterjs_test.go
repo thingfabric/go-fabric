@@ -13,6 +13,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -52,7 +53,7 @@ func TestMandatoryFieldParity(t *testing.T) {
 			t.Parallel()
 			err := tc.decode()
 			var sce StatusCodeError
-			if !errors.Is(err, ErrMissingField) || !errors.As(err, &sce) || sce.MatterStatusCode() != StatusInvalidAction {
+			if !errors.Is(err, ErrMissingField) || !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusInvalidAction {
 				t.Fatalf("decode error = %v, want ErrMissingField (InvalidAction)", err)
 			}
 		})
@@ -98,7 +99,7 @@ func TestMandatoryWriteInvokeFieldParity(t *testing.T) {
 			t.Parallel()
 			err := tc.decode()
 			var sce StatusCodeError
-			if !errors.Is(err, ErrMissingField) || !errors.As(err, &sce) || sce.MatterStatusCode() != StatusInvalidAction {
+			if !errors.Is(err, ErrMissingField) || !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusInvalidAction {
 				t.Fatalf("decode error = %v, want ErrMissingField (InvalidAction)", err)
 			}
 		})

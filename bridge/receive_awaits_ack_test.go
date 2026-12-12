@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -31,7 +32,7 @@ func TestRequestWithoutAckOfAnOutstandingReplyIsNotProcessed(t *testing.T) {
 		p := newIMPeer(t, b, nw)
 		const x = 0x4301
 		p.send(x, im.OpcodeTimedRequest, timedRequestBytes(t, 30000))
-		if got := p.status(); got != im.StatusSuccess {
+		if got := p.status(); got != contract.StatusSuccess {
 			t.Fatalf("TimedRequest: %v", got)
 		}
 		if !holdsExchange(b, x) {

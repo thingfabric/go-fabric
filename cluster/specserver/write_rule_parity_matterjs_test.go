@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // identifyWithRule is an Identify server holding IdentifyTime 5, its own
@@ -27,7 +26,7 @@ func identifyWithRule(t *testing.T, ruleCalls *int, snk *sink) *specserver.Serve
 		WriteRule: func(_ context.Context, _ datatype.AttributeID, v any) error {
 			*ruleCalls++
 			if v == uint16(7) {
-				return spec.Errorf(im.StatusConstraintError, "the author's rule refuses 7")
+				return spec.Errorf(contract.StatusConstraintError, "the author's rule refuses 7")
 			}
 			return nil
 		},
@@ -81,7 +80,7 @@ func TestWriteRuleAndVetoOrderParityMatterJS(t *testing.T) {
 		nil,
 	} {
 		srv.SetBeforeWrite(host)
-		if st := statusOf(func() error { _, err := srv.MatterWrite(ctx, identify.AttrIdentifyTime, uint64(7)); return err }()); st != im.StatusConstraintError {
+		if st := statusOf(func() error { _, err := srv.MatterWrite(ctx, identify.AttrIdentifyTime, uint64(7)); return err }()); st != contract.StatusConstraintError {
 			t.Fatalf("rule after SetBeforeWrite(%v): status %v, want ConstraintError", host != nil, st)
 		}
 	}

@@ -31,18 +31,18 @@ func (d *lockoutACL) Write(_ context.Context, subject contract.Subject, p Concre
 	if l, ok := v.Value.([]int); ok && len(l) == 0 && !p.ListAppend {
 		d.emptied = true
 	}
-	return []WriteResult{{Path: p, Status: StatusSuccess}}
+	return []WriteResult{{Path: p, Status: contract.StatusSuccess}}
 }
 
 func (d *lockoutACL) Invoke(context.Context, contract.Subject, ConcreteCommandPath, any) InvokeResult {
 	return InvokeResult{}
 }
 
-func (d *lockoutACL) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) StatusCode {
+func (d *lockoutACL) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {
 	if d.emptied {
-		return StatusUnsupportedAccess
+		return contract.StatusUnsupportedAccess
 	}
-	return StatusSuccess
+	return contract.StatusSuccess
 }
 
 // TestChunkedWriteIsAuthorizedOnce pins chip WriteHandler::CheckWriteAccess
@@ -69,7 +69,7 @@ func TestChunkedWriteIsAuthorizedOnce(t *testing.T) {
 		{Path: other, Value: AttributeValue{Value: "x"}},
 		{Path: acl, Value: AttributeValue{Value: []int{3}}},
 	}}).Response
-	want := []StatusCode{StatusSuccess, StatusSuccess, StatusSuccess, StatusUnsupportedAccess, StatusUnsupportedAccess}
+	want := []contract.Status{contract.StatusSuccess, contract.StatusSuccess, contract.StatusSuccess, contract.StatusUnsupportedAccess, contract.StatusUnsupportedAccess}
 	if len(resp.Responses) != len(want) {
 		t.Fatalf("%d responses, want %d", len(resp.Responses), len(want))
 	}
@@ -82,7 +82,7 @@ func TestChunkedWriteIsAuthorizedOnce(t *testing.T) {
 		t.Errorf("%d writes reached the dispatcher, want the replace and its two appends", d.writes)
 	}
 	next := HandleWrite(ctx, d, contract.SubjectOf(ctx), WriteRequest{Writes: []AttributeWrite{{Path: acl, Value: AttributeValue{Value: []int{4}}}}}).Response
-	if got := next.Responses[0].Status.Status; got != StatusUnsupportedAccess {
+	if got := next.Responses[0].Status.Status; got != contract.StatusUnsupportedAccess {
 		t.Errorf("a later request's replace: %v, want UnsupportedAccess (authorized afresh)", got)
 	}
 }
@@ -106,13 +106,13 @@ func TestChunkedWriteIsAuthorizedOnceAcrossMessages(t *testing.T) {
 		MoreChunkedMessages: true,
 		Writes:              []AttributeWrite{{Path: acl, Value: AttributeValue{Value: []int{}}}},
 	}).Response
-	if len(first.Responses) != 1 || first.Responses[0].Status.Status != StatusSuccess {
+	if len(first.Responses) != 1 || first.Responses[0].Status.Status != contract.StatusSuccess {
 		t.Fatalf("chunk 1 (REPLACE-ALL): %+v, want one Success", first.Responses)
 	}
 	second := HandleWrite(ctx, d, contract.SubjectOf(ctx), WriteRequest{
 		Writes: []AttributeWrite{{Path: appendPath, Value: AttributeValue{Value: 1}}},
 	}).Response
-	if len(second.Responses) != 1 || second.Responses[0].Status.Status != StatusSuccess {
+	if len(second.Responses) != 1 || second.Responses[0].Status.Status != contract.StatusSuccess {
 		t.Fatalf("chunk 2 (append): %+v, want one Success: the append was authorized again against the emptied ACL", second.Responses)
 	}
 	if d.writes != 2 {

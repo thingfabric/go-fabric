@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	matterid "thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
@@ -91,7 +92,7 @@ func TestBoundNodeTypesAreComputed(t *testing.T) {
 			return true
 		}
 		var sce im.StatusCodeError
-		if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusConstraintError {
+		if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusConstraintError {
 			t.Fatalf("%s with %d: %v, want success or CONSTRAINT_ERROR", expr, value, err)
 		}
 		return false

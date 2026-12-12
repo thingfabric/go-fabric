@@ -62,7 +62,7 @@ func (e servedEndpoint) write(ctx context.Context, attr datatype.AttributeID, v 
 	if len(res) != 1 {
 		return false, fmt.Errorf("%d write results", len(res))
 	}
-	if res[0].Status != im.StatusSuccess {
+	if res[0].Status != contract.StatusSuccess {
 		return false, fmt.Errorf("write of 0x%04X: status %v", attr, res[0].Status)
 	}
 	return res[0].Commit != nil && len(res[0].Commit.Changed) > 0, nil

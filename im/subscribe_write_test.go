@@ -212,7 +212,7 @@ func TestUnmarshalWriteRequestTLV_SingleWrite(t *testing.T) {
 func TestHandleWriteRequest_ACLChecker(t *testing.T) {
 	t.Parallel()
 	d := &fakeDispatcher{
-		writeStat: StatusSuccess,
+		writeStat: contract.StatusSuccess,
 	}
 	req := WriteRequest{
 		Writes: []AttributeWrite{

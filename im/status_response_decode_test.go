@@ -7,6 +7,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -15,7 +16,7 @@ import (
 // controller uses to disown a subscription (ServerSubscription.ts:866).
 func TestUnmarshalStatusResponseTLV_RoundTrip(t *testing.T) {
 	t.Parallel()
-	for _, status := range []StatusCode{StatusSuccess, StatusFailure, StatusInvalidSubscription} {
+	for _, status := range []contract.Status{contract.StatusSuccess, contract.StatusFailure, contract.StatusInvalidSubscription} {
 		enc := tlv.NewEncoder()
 		StatusResponse{Status: status}.MarshalTLV(enc)
 		wire, err := enc.Bytes()

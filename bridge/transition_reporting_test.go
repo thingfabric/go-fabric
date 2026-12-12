@@ -80,7 +80,7 @@ func (d *levelDispatcher) Read(_ context.Context, subject contract.Subject, p im
 		return im.ReadResult{Path: im.ConcreteAttributePath{
 			Endpoint: p.Endpoint, Cluster: p.Cluster, Attribute: attr,
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,
-		}, Value: im.AttributeValue{Value: v}, Status: im.StatusSuccess}
+		}, Value: im.AttributeValue{Value: v}, Status: contract.StatusSuccess}
 	}
 	return []im.ReadResult{mk(0x0000, d.level), mk(0x0011, d.onLevel)}
 }
@@ -92,7 +92,7 @@ func (d *levelDispatcher) Write(context.Context, contract.Subject, im.ConcreteAt
 func (d *levelDispatcher) Invoke(_ context.Context, subject contract.Subject, p im.ConcreteCommandPath, _ any) im.InvokeResult {
 	d.level++
 	d.onLevel++
-	return im.InvokeResult{Path: p, Status: im.StatusSuccess}
+	return im.InvokeResult{Path: p, Status: contract.StatusSuccess}
 }
 
 // TestCommandLeavesSelfReportedAttributesToTheServer: a command's

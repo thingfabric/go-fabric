@@ -12,9 +12,8 @@ import (
 	"slices"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-
-	"thingfabric.dev/go-fabric/im"
 )
 
 // CheckRequest holds a decoded request payload of the request command
@@ -108,7 +107,7 @@ func (i *Elements) checkRequestField(name string, f *spec.Field, rv reflect.Valu
 		return nil
 	}
 	if n, ok := asUint(v); ok && !enumListAdmits(t, c, n) {
-		return spec.Errorf(im.StatusConstraintError, "%s: %s.%s %d is not one of %q", i.def.Name, name, f.Name, n, c.Text)
+		return spec.Errorf(contract.StatusConstraintError, "%s: %s.%s %d is not one of %q", i.def.Name, name, f.Name, n, c.Text)
 	}
 	return nil
 }

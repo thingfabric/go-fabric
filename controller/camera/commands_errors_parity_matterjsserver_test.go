@@ -12,10 +12,10 @@ import (
 
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/internal/clientseam"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -560,7 +560,7 @@ func TestCommandsErrorsCameraServerErrorsParityMatterjsServer(t *testing.T) {
 		}
 	})
 	t.Run("reports the device status that produced a bounds failure", func(t *testing.T) {
-		status := im.StatusCode(0x87)
+		status := contract.Status(0x87)
 		e := asIncompatible(t, &IncompatibleError{Reason: ReasonBounds, DeviceStatus: &status})
 		if e.DeviceStatus == nil || *e.DeviceStatus != 0x87 {
 			t.Fatalf("device status = %v", e.DeviceStatus)
@@ -605,7 +605,7 @@ func TestCommandsErrorsCameraServerErrorsParityMatterjsServer(t *testing.T) {
 		}
 	})
 	t.Run("carries the track and the device status for every reason that has them", func(t *testing.T) {
-		status := im.StatusCode(1)
+		status := contract.Status(1)
 		for _, r := range cmdErrReasons {
 			track := TrackAudio
 			if r == ReasonNoMedia {

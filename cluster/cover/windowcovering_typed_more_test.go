@@ -96,7 +96,7 @@ func TestWindowCoveringModeWriteRules(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	_, err := srv.MatterWrite(ctx, wcdef.AttrMode, uint64(wcdef.ModeCalibrationMode))
 	var sce im.StatusCodeError
-	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusConstraintError {
+	if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusConstraintError {
 		t.Errorf("CalibrationMode write: %v, want CONSTRAINT_ERROR", err)
 	}
 

@@ -59,7 +59,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -85,7 +84,7 @@ func commandStatus(err error) error {
 	if err == nil || specserver.CarriesStatus(err) {
 		return err
 	}
-	return spec.Errorf(im.StatusFailure, "media: command answered %s: %w", im.StatusFailure, err)
+	return spec.Errorf(contract.StatusFailure, "media: command answered %s: %w", contract.StatusFailure, err)
 }
 
 // request converts a command's decoded fields to the generated request
@@ -107,7 +106,7 @@ func request[Req any](fields any) (Req, error) {
 			return zero, nil
 		}
 	}
-	return zero, spec.Errorf(im.StatusInvalidCommand, "media: command answered %s: media: fields %T, want %T", im.StatusInvalidCommand, fields, zero)
+	return zero, spec.Errorf(contract.StatusInvalidCommand, "media: command answered %s: media: fields %T, want %T", contract.StatusInvalidCommand, fields, zero)
 }
 
 // emptyStruct reports whether t is a struct without fields.
@@ -387,7 +386,7 @@ func (s *stateful[S]) transact(fn func(st *S) (any, error)) (any, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.commitLocked(contract.OriginCommand, next); err != nil {
-		return nil, spec.Errorf(im.StatusFailure, "media: command answered %s: %w", im.StatusFailure, err)
+		return nil, spec.Errorf(contract.StatusFailure, "media: command answered %s: %w", contract.StatusFailure, err)
 	}
 	return resp, nil
 }

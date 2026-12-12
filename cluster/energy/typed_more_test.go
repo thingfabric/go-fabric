@@ -13,17 +13,18 @@ import (
 	cp "thingfabric.dev/go-fabric/cluster/spec/commodityprice"
 	egc "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
-func statusOf(err error) im.StatusCode {
+func statusOf(err error) contract.Status {
 	var sce im.StatusCodeError
 	if errors.As(err, &sce) {
 		return sce.MatterStatusCode()
 	}
-	return im.StatusSuccess
+	return contract.StatusSuccess
 }
 
 // TestTypedCommodityPriceSetRules: the host's Currency, PriceForecast and a
@@ -134,7 +135,7 @@ func TestTypedCommodityMeteringRules(t *testing.T) {
 	if q := wrapseam.Wrap[commtr.Server](srv).Get().MeteredQuantity; q == nil || len(*q) != 1 || len((*q)[0].TariffComponentIds) != 128 {
 		t.Errorf("MeteredQuantity %+v", q)
 	}
-	if err := srv.Set(commtr.AttrTariffUnit, uint8(7)); statusOf(err) != im.StatusConstraintError && !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := srv.Set(commtr.AttrTariffUnit, uint8(7)); statusOf(err) != contract.StatusConstraintError && !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("TariffUnit 7: %v", err)
 	}
 }

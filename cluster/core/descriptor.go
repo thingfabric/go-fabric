@@ -138,7 +138,7 @@ var ErrTagListNotEnabled = errors.New(`core: you must enable the descriptor "Tag
 
 // errDescriptorReadOnly is returned for any write attempt — the
 // Descriptor cluster has no writable attributes.
-var errDescriptorReadOnly = spec.Errorf(im.StatusUnsupportedWrite, "core: Descriptor is read-only")
+var errDescriptorReadOnly = spec.Errorf(contract.StatusUnsupportedWrite, "core: Descriptor is read-only")
 
 // DescriptorConfig is a Descriptor server's static lists.
 type DescriptorConfig struct {

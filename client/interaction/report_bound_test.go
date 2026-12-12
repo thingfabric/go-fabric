@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -55,8 +56,8 @@ func TestReportAssemblyIsBounded(t *testing.T) {
 			if to.proto.Opcode != im.OpcodeStatusResponse {
 				t.Fatalf("opcode 0x%02X", to.proto.Opcode)
 			}
-			if st := decodeStatus(t, to.payload); st != im.StatusSuccess {
-				if st != im.StatusResourceExhausted || sent <= interaction.MaxAssemblyBytesPerSession {
+			if st := decodeStatus(t, to.payload); st != contract.StatusSuccess {
+				if st != contract.StatusResourceExhausted || sent <= interaction.MaxAssemblyBytesPerSession {
 					t.Fatalf("status %v after %d bytes", st, sent)
 				}
 				break
@@ -79,7 +80,7 @@ func TestInvokeResponseAssemblyIsBounded(t *testing.T) {
 		done := invokeAsync(c, armPath, gencomm.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 1}, interaction.InvokeOptions{})
 		entries := make([]im.InvokeResponseEntry, 60)
 		for i := range entries {
-			entries[i] = im.InvokeResponseEntry{Path: armPath, IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess}}
+			entries[i] = im.InvokeResponseEntry{Path: armPath, IsStatus: true, Status: im.StatusIB{Status: contract.StatusSuccess}}
 		}
 		chunk := invokeResponse(t, true, entries...)
 		to := s.next(t)
@@ -91,8 +92,8 @@ func TestInvokeResponseAssemblyIsBounded(t *testing.T) {
 			s.reply(t, to, im.InteractionModelProtocolID, im.OpcodeInvokeResponse, chunk)
 			sent += charge
 			to = s.next(t)
-			if st := decodeStatus(t, to.payload); st != im.StatusSuccess {
-				if st != im.StatusResourceExhausted || sent <= interaction.MaxAssemblyBytesPerSession {
+			if st := decodeStatus(t, to.payload); st != contract.StatusSuccess {
+				if st != contract.StatusResourceExhausted || sent <= interaction.MaxAssemblyBytesPerSession {
 					t.Fatalf("status %v after %d bytes", st, sent)
 				}
 				break
@@ -144,8 +145,8 @@ func TestReportBoundCountsDecodedElements(t *testing.T) {
 			}
 			s.reply(t, to, im.InteractionModelProtocolID, im.OpcodeReportData, chunk)
 			to = s.next(t)
-			if st := decodeStatus(t, to.payload); st != im.StatusSuccess {
-				if st != im.StatusResourceExhausted {
+			if st := decodeStatus(t, to.payload); st != contract.StatusSuccess {
+				if st != contract.StatusResourceExhausted {
 					t.Fatalf("status %v after %d chunks", st, n)
 				}
 				break
@@ -184,8 +185,8 @@ func TestInvokeBoundCountsDecodedElements(t *testing.T) {
 			}
 			s.reply(t, to, im.InteractionModelProtocolID, im.OpcodeInvokeResponse, chunk)
 			to = s.next(t)
-			if st := decodeStatus(t, to.payload); st != im.StatusSuccess {
-				if st != im.StatusResourceExhausted {
+			if st := decodeStatus(t, to.payload); st != contract.StatusSuccess {
+				if st != contract.StatusResourceExhausted {
 					t.Fatalf("status %v after %d chunks", st, n)
 				}
 				break

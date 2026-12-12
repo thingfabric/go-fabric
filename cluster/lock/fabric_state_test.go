@@ -13,7 +13,6 @@ import (
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -126,7 +125,7 @@ func TestDropFabricClearsTheRemovedFabricFromUsersAndCredentials(t *testing.T) {
 	// A later fabric with the removed fabric's index is no creator.
 	rename := setUserReq(lockdef.DataOperationTypeModify, 2)
 	rename.UserName = spec.ValueOf("taken over")
-	if _, st := invokeStatus(t, srv, removed, lockdef.CmdSetUser, rename); st != im.StatusInvalidCommand {
+	if _, st := invokeStatus(t, srv, removed, lockdef.CmdSetUser, rename); st != contract.StatusInvalidCommand {
 		t.Errorf("rename of user 2 by a fabric of the removed index: 0x%02X, want INVALID_COMMAND", st)
 	}
 

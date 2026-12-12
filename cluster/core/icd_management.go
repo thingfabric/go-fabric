@@ -1034,19 +1034,19 @@ func (s *ICDManagement) MatterInvoke(ctx context.Context, cmdID datatype.Command
 	case icddef.CmdRegisterClient:
 		req, ok := fields.(icddef.RegisterClientRequest)
 		if !ok {
-			return nil, spec.Errorf(im.StatusInvalidCommand, "core: RegisterClientRequest expected, got %T", fields)
+			return nil, spec.Errorf(contract.StatusInvalidCommand, "core: RegisterClientRequest expected, got %T", fields)
 		}
 		return s.registerClient(ctx, req)
 	case icddef.CmdUnregisterClient:
 		req, ok := fields.(icddef.UnregisterClientRequest)
 		if !ok {
-			return nil, spec.Errorf(im.StatusInvalidCommand, "core: UnregisterClientRequest expected, got %T", fields)
+			return nil, spec.Errorf(contract.StatusInvalidCommand, "core: UnregisterClientRequest expected, got %T", fields)
 		}
 		return nil, s.unregisterClient(ctx, req)
 	case icddef.CmdStayActiveRequest:
 		req, ok := fields.(icddef.StayActiveRequestRequest)
 		if !ok {
-			return nil, spec.Errorf(im.StatusInvalidCommand, "core: StayActiveRequestRequest expected, got %T", fields)
+			return nil, spec.Errorf(contract.StatusInvalidCommand, "core: StayActiveRequestRequest expected, got %T", fields)
 		}
 		promised := s.stayActive(time.Duration(req.StayActiveDuration) * time.Millisecond)
 		return icddef.StayActiveResponse{PromisedActiveDuration: uint32(promised.Milliseconds())}, nil //nolint:gosec // G115: at most the requested uint32 milliseconds or the 30 s floor
@@ -1060,7 +1060,7 @@ func (s *ICDManagement) MatterInvoke(ctx context.Context, cmdID datatype.Command
 func accessingFabric(ctx context.Context) (datatype.FabricIndex, error) {
 	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if fabric == 0 {
-		return 0, spec.Errorf(im.StatusUnsupportedAccess, "core: ICDManagement command requires an accessing fabric")
+		return 0, spec.Errorf(contract.StatusUnsupportedAccess, "core: ICDManagement command requires an accessing fabric")
 	}
 	return fabric, nil
 }
@@ -1101,7 +1101,7 @@ func (s *ICDManagement) registerClient(ctx context.Context, req icddef.RegisterC
 
 	if idx < 0 {
 		if n >= int(s.cfg.ClientsSupportedPerFabric) {
-			return icddef.RegisterClientResponse{}, spec.Errorf(im.StatusResourceExhausted, "core: ICD client slots exhausted for fabric")
+			return icddef.RegisterClientResponse{}, spec.Errorf(contract.StatusResourceExhausted, "core: ICD client slots exhausted for fabric")
 		}
 	} else if err := assertMayModify(ctx, stored, req.VerificationKey); err != nil {
 		return icddef.RegisterClientResponse{}, err
@@ -1114,7 +1114,7 @@ func (s *ICDManagement) registerClient(ctx context.Context, req icddef.RegisterC
 	// Status.ConstraintError); its request schema holds the field to its
 	// type only (packages/types/src/tlv/TlvOfModel.ts:221-223).
 	if !s.inst.EnumSupported(icddef.ClientTypeEnumDef, uint64(req.ClientType)) {
-		return icddef.RegisterClientResponse{}, spec.Errorf(im.StatusConstraintError, "core: ICD ClientType %d is not defined in ClientTypeEnum", req.ClientType)
+		return icddef.RegisterClientResponse{}, spec.Errorf(contract.StatusConstraintError, "core: ICD ClientType %d is not defined in ClientTypeEnum", req.ClientType)
 	}
 
 	entry := icdClient{
@@ -1130,15 +1130,15 @@ func (s *ICDManagement) registerClient(ctx context.Context, req icddef.RegisterC
 	// R2-P6-store-1010, decision 158).
 	st := s.cfg.Store
 	if st == nil {
-		return icddef.RegisterClientResponse{}, spec.Errorf(im.StatusUnsupportedAccess, "core: ICD: no fabric list to check fabric %d against (no Store)", fabric)
+		return icddef.RegisterClientResponse{}, spec.Errorf(contract.StatusUnsupportedAccess, "core: ICD: no fabric list to check fabric %d against (no Store)", fabric)
 	}
 	{
 		listed, err := fabricListed(ctx, st, fabric)
 		if err != nil {
-			return icddef.RegisterClientResponse{}, spec.Errorf(im.StatusFailure, "core: ICD: list fabrics: %w", err)
+			return icddef.RegisterClientResponse{}, spec.Errorf(contract.StatusFailure, "core: ICD: list fabrics: %w", err)
 		}
 		if !listed {
-			return icddef.RegisterClientResponse{}, spec.Errorf(im.StatusUnsupportedAccess, "core: ICD registration for fabric %d, which no longer exists", fabric)
+			return icddef.RegisterClientResponse{}, spec.Errorf(contract.StatusUnsupportedAccess, "core: ICD registration for fabric %d, which no longer exists", fabric)
 		}
 	}
 	s.mu.Lock()
@@ -1178,7 +1178,7 @@ func (s *ICDManagement) callRegistrationHook(register bool) error {
 		return nil
 	}
 	if err := hook(register); err != nil {
-		return spec.Errorf(im.StatusFailure, "core: %w", err)
+		return spec.Errorf(contract.StatusFailure, "core: %w", err)
 	}
 	return nil
 }
@@ -1207,7 +1207,7 @@ func (s *ICDManagement) unregisterClient(ctx context.Context, req icddef.Unregis
 	}
 	s.mu.Unlock()
 	if idx < 0 {
-		return spec.Errorf(im.StatusNotFound, "core: no such ICD client registration")
+		return spec.Errorf(contract.StatusNotFound, "core: no such ICD client registration")
 	}
 	if err := assertMayModify(ctx, stored, req.VerificationKey); err != nil {
 		return err
@@ -1246,7 +1246,7 @@ func (s *ICDManagement) persistFabric(ctx context.Context, fabric datatype.Fabri
 		}
 	}
 	if err := st.ReplaceICDRegistrations(ctx, fabric, regs); err != nil {
-		return spec.Errorf(im.StatusFailure, "core: persist ICD registrations: %w", err)
+		return spec.Errorf(contract.StatusFailure, "core: persist ICD registrations: %w", err)
 	}
 	return nil
 }
@@ -1261,7 +1261,7 @@ func assertMayModify(ctx context.Context, stored []byte, verificationKey *[]byte
 		return nil
 	}
 	if verificationKey == nil || stored == nil || !verificationKeyMatches(*verificationKey, stored) {
-		return spec.Errorf(im.StatusFailure, "core: VerificationKey mismatch")
+		return spec.Errorf(contract.StatusFailure, "core: VerificationKey mismatch")
 	}
 	return nil
 }

@@ -193,7 +193,7 @@ func TestAHandlerReplyOutsideTheErrorStatesIsAFailure(t *testing.T) {
 	srv := newWasher(t, d, nil)
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.CmdStart, nil)
 	var sce im.StatusCodeError
-	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusFailure {
+	if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusFailure {
 		t.Fatalf("MatterInvoke = %v, want an IM Failure", err)
 	}
 	if !strings.Contains(err.Error(), opstate.ErrInvalidHandlerReply.Error()) {

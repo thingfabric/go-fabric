@@ -168,7 +168,7 @@ func TestBridgedBasicInfo_WriteNodeLabelTooLong(t *testing.T) {
 	// CONSTRAINT_ERROR, as matter.js's string-length validator answers it
 	// (constraint.ts:200-211 at db021da0) and the root cluster does
 	// (W3-clucore-01); it used to be FAILURE.
-	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusConstraintError {
+	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != contract.StatusConstraintError {
 		t.Fatalf("NodeLabel > 32 bytes: %v, want CONSTRAINT_ERROR", err)
 	}
 	if _, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005, strings.Repeat("z", 32)); err != nil {
@@ -180,8 +180,8 @@ func TestBridgedBasicInfo_WriteNodeLabelWrongType(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
 	_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005, 42)
-	if specserver.StatusOf(err) != im.StatusFailure {
-		t.Fatalf("NodeLabel of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
+	if specserver.StatusOf(err) != contract.StatusFailure {
+		t.Fatalf("NodeLabel of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusFailure)
 	}
 }
 
@@ -189,9 +189,9 @@ func TestBridgedBasicInfo_WriteReadOnlyAttrReturnsError(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	for attrID, want := range map[uint32]im.StatusCode{
-		0x0001: im.StatusUnsupportedAttribute, 0x0002: im.StatusUnsupportedAttribute,
-		0x0011: im.StatusUnsupportedWrite, 0x0012: im.StatusUnsupportedWrite,
+	for attrID, want := range map[uint32]contract.Status{
+		0x0001: contract.StatusUnsupportedAttribute, 0x0002: contract.StatusUnsupportedAttribute,
+		0x0011: contract.StatusUnsupportedWrite, 0x0012: contract.StatusUnsupportedWrite,
 	} {
 		_, err := b.MatterWrite(ctx, datatype.AttributeID(attrID), "x")
 		if specserver.StatusOf(err) != want {
@@ -393,8 +393,8 @@ func TestBridgedBasicInfo_InvokeReturnsError(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, cmdID := range []uint32{0x00, 0xFF} {
 		_, err := b.MatterInvoke(ctx, datatype.CommandID(cmdID), nil)
-		if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
-			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
+		if specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
+			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, contract.StatusUnsupportedCommand)
 		}
 	}
 }

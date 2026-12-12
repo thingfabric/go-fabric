@@ -103,7 +103,7 @@ func TestCommandPathRejectsMissingCluster(t *testing.T) {
 // TestStatusIBRoundTripWithClusterStatus locks the optional
 // ClusterStatus byte that rides next to the IM status code.
 func TestStatusIBRoundTripWithClusterStatus(t *testing.T) {
-	in := StatusIB{Status: StatusFailure, ClusterStatus: 0x42, HasClusterStatus: true}
+	in := StatusIB{Status: contract.StatusFailure, ClusterStatus: 0x42, HasClusterStatus: true}
 	enc := tlv.NewEncoder()
 	in.MarshalTLV(enc, tlv.AnonymousTag())
 	wire, _ := enc.Bytes()
@@ -166,10 +166,10 @@ type fakeDispatcher struct {
 	testCapabilities
 
 	readVal    AttributeValue
-	readStat   StatusCode
-	writeStat  StatusCode
+	readStat   contract.Status
+	writeStat  contract.Status
 	invokeRes  any
-	invokeStat StatusCode
+	invokeStat contract.Status
 }
 
 func (d *fakeDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
@@ -189,7 +189,7 @@ func (d *fakeDispatcher) Invoke(_ context.Context, subject contract.Subject, p C
 func TestHandleReadRequestSuccessProducesData(t *testing.T) {
 	d := &fakeDispatcher{
 		readVal:  AttributeValue{Value: true},
-		readStat: StatusSuccess,
+		readStat: contract.StatusSuccess,
 	}
 	req := ReadRequest{
 		AttributeRequests: []ConcreteAttributePath{
@@ -211,7 +211,7 @@ func TestHandleReadRequestSuccessProducesData(t *testing.T) {
 // TestHandleReadRequestFailureProducesStatus routes a Dispatcher
 // failure into an AttributeStatusIB-style report.
 func TestHandleReadRequestFailureProducesStatus(t *testing.T) {
-	d := &fakeDispatcher{readStat: StatusUnsupportedAttribute}
+	d := &fakeDispatcher{readStat: contract.StatusUnsupportedAttribute}
 	req := ReadRequest{
 		AttributeRequests: []ConcreteAttributePath{
 			{Endpoint: 1, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0x99, HasAttribute: true},
@@ -221,7 +221,7 @@ func TestHandleReadRequestFailureProducesStatus(t *testing.T) {
 	if len(rd.Reports) != 1 || !rd.Reports[0].IsStatus {
 		t.Fatalf("expected one status report, got %+v", rd.Reports)
 	}
-	if rd.Reports[0].Status.Status != StatusUnsupportedAttribute {
+	if rd.Reports[0].Status.Status != contract.StatusUnsupportedAttribute {
 		t.Fatalf("status=%v, want UnsupportedAttribute", rd.Reports[0].Status.Status)
 	}
 }
@@ -229,7 +229,7 @@ func TestHandleReadRequestFailureProducesStatus(t *testing.T) {
 // TestHandleWriteRequestRoutesValue routes a write (im.HandleWrite) through to the
 // dispatcher and surfaces its status.
 func TestHandleWriteRequestRoutesValue(t *testing.T) {
-	d := &fakeDispatcher{writeStat: StatusSuccess}
+	d := &fakeDispatcher{writeStat: contract.StatusSuccess}
 	req := WriteRequest{
 		Writes: []AttributeWrite{
 			{
@@ -257,7 +257,7 @@ func TestHandleInvokeRequestSuccessWithResponse(t *testing.T) {
 	type cmdRsp struct{ Result int }
 	d := &fakeDispatcher{
 		invokeRes:  cmdRsp{Result: 7},
-		invokeStat: StatusSuccess,
+		invokeStat: contract.StatusSuccess,
 	}
 	req := InvokeRequest{
 		Invokes: []CommandInvocation{
@@ -278,7 +278,7 @@ func TestHandleInvokeRequestSuccessWithResponse(t *testing.T) {
 // no payload" path — the IM layer SHOULD synthesise a Success
 // CommandStatusIB so the controller knows the command landed.
 func TestHandleInvokeRequestStatusOnlySuccess(t *testing.T) {
-	d := &fakeDispatcher{invokeStat: StatusSuccess}
+	d := &fakeDispatcher{invokeStat: contract.StatusSuccess}
 	req := InvokeRequest{
 		Invokes: []CommandInvocation{
 			{Path: ConcreteCommandPath{Cluster: 0x0006, Command: 0}},
@@ -288,7 +288,7 @@ func TestHandleInvokeRequestStatusOnlySuccess(t *testing.T) {
 	if len(ir.Responses) != 1 || !ir.Responses[0].IsStatus {
 		t.Fatalf("expected one status-only response, got %+v", ir.Responses)
 	}
-	if ir.Responses[0].Status.Status != StatusSuccess {
+	if ir.Responses[0].Status.Status != contract.StatusSuccess {
 		t.Fatalf("status=%v, want Success", ir.Responses[0].Status.Status)
 	}
 }
@@ -296,14 +296,14 @@ func TestHandleInvokeRequestStatusOnlySuccess(t *testing.T) {
 // TestHandleInvokeRequestFailureProducesStatusIB routes a
 // Dispatcher-reported UnsupportedCommand through to a CommandStatusIB.
 func TestHandleInvokeRequestFailureProducesStatusIB(t *testing.T) {
-	d := &fakeDispatcher{invokeStat: StatusUnsupportedCommand}
+	d := &fakeDispatcher{invokeStat: contract.StatusUnsupportedCommand}
 	req := InvokeRequest{
 		Invokes: []CommandInvocation{
 			{Path: ConcreteCommandPath{Cluster: 0x0006, Command: 0xFF}},
 		},
 	}
 	ir := HandleInvokeRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
-	if !ir.Responses[0].IsStatus || ir.Responses[0].Status.Status != StatusUnsupportedCommand {
+	if !ir.Responses[0].IsStatus || ir.Responses[0].Status.Status != contract.StatusUnsupportedCommand {
 		t.Fatalf("got %+v", ir.Responses[0])
 	}
 }
@@ -345,12 +345,12 @@ func TestSubscribeRequestRoundTrip(t *testing.T) {
 // breaks observability tooling more than user-facing behaviour, but
 // the named codes form a small contract worth pinning.
 func TestStatusCodeStrings(t *testing.T) {
-	cases := map[StatusCode]string{
-		StatusSuccess:              "Success",
-		StatusFailure:              "Failure",
-		StatusUnsupportedAttribute: "UnsupportedAttribute",
-		StatusBusy:                 "Busy",
-		StatusCode(0xAA):           "Status(0xAA)",
+	cases := map[contract.Status]string{
+		contract.StatusSuccess:              "Success",
+		contract.StatusFailure:              "Failure",
+		contract.StatusUnsupportedAttribute: "UnsupportedAttribute",
+		contract.StatusBusy:                 "Busy",
+		contract.Status(0xAA):               "Status(0xAA)",
 	}
 	for s, want := range cases {
 		if got := s.String(); got != want {
@@ -362,10 +362,10 @@ func TestStatusCodeStrings(t *testing.T) {
 // TestStatusCodeIsSuccess covers the IsSuccess() short-circuit used
 // at every Dispatcher call site.
 func TestStatusCodeIsSuccess(t *testing.T) {
-	if !StatusSuccess.IsSuccess() {
+	if !contract.StatusSuccess.IsSuccess() {
 		t.Fatal("StatusSuccess.IsSuccess() = false")
 	}
-	if StatusFailure.IsSuccess() {
+	if contract.StatusFailure.IsSuccess() {
 		t.Fatal("StatusFailure.IsSuccess() = true")
 	}
 }
@@ -390,7 +390,7 @@ func TestStatusCodeIsSuccess(t *testing.T) {
 func TestHandleInvokeRequest_CommandRef_AbsentWhenNotInRequest(t *testing.T) {
 	t.Parallel()
 
-	d := &fakeDispatcher{invokeStat: StatusSuccess}
+	d := &fakeDispatcher{invokeStat: contract.StatusSuccess}
 	path := ConcreteCommandPath{Cluster: 0x0006, Command: 0x01}
 
 	t.Run("absent_in_request_absent_in_response", func(t *testing.T) {

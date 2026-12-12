@@ -292,7 +292,7 @@ type WriteResponse struct {
 	// (packages/protocol/src/action/server/AttributeWriteResponse.ts:59-66
 	// at db021da0), which the messenger answers as a StatusResponse. It is
 	// not part of the wire message.
-	Status StatusCode
+	Status contract.Status
 }
 
 // AttributeStatus is one entry in WriteResponses.
@@ -462,18 +462,18 @@ func newWriteHandler(ctx context.Context, d Dispatcher, subject contract.Subject
 // authorizeWildcard gates each location a wildcard-endpoint write
 // resolves to: an attribute another interaction holds is skipped
 // (AttributeWriteResponse.ts:355-358), then the ACL decides.
-func (h *writeHandler) authorizeWildcard(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) StatusCode {
+func (h *writeHandler) authorizeWildcard(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) contract.Status {
 	if h.tx.heldByOther(h.fabricIndex, endpoint, clusterID, attrID) {
-		return StatusBusy
+		return contract.StatusBusy
 	}
 	if !h.aclActive {
-		return StatusSuccess
+		return contract.StatusSuccess
 	}
 	return checkSubjectACL(h.ctx, h.aclChecker, h.subject, endpoint, clusterID, h.writePrivilege(endpoint, clusterID, attrID))
 }
 
 // answer answers the element at path with status.
-func (h *writeHandler) answer(path ConcreteAttributePath, status StatusCode) elementStep {
+func (h *writeHandler) answer(path ConcreteAttributePath, status contract.Status) elementStep {
 	h.wr.Responses = append(h.wr.Responses, AttributeStatus{
 		Path:   path,
 		Status: StatusIB{Status: status},
@@ -497,7 +497,7 @@ func (h *writeHandler) writeElement(w AttributeWrite) elementStep {
 func (h *writeHandler) interactionGate(w AttributeWrite) elementStep {
 	// The interaction's BUSY checks come first (busyBefore).
 	if h.tx.busyBefore(w.Path, h.fabricIndex) {
-		return h.answer(w.Path, StatusBusy)
+		return h.answer(w.Path, contract.StatusBusy)
 	}
 	// WildcardPathFlags belong to Read and Subscribe only: a write path
 	// that carries them ends the interaction with InvalidAction when it
@@ -508,7 +508,7 @@ func (h *writeHandler) interactionGate(w AttributeWrite) elementStep {
 	// which runs after the interaction's BUSY checks
 	// (packages/node/src/node/server/InteractionServer.ts:505-531).
 	if w.Path.WildcardPathFlags != 0 {
-		h.wr.Status = StatusInvalidAction
+		h.wr.Status = contract.StatusInvalidAction
 		return elementEnd
 	}
 	// A path that names another node is not written. A wildcard path
@@ -535,7 +535,7 @@ func (h *writeHandler) interactionGate(w AttributeWrite) elementStep {
 	// side answers the path alone and goes on — an open finding
 	// (notes/parity/matter_behaviour_findings.md, brief BI).
 	if !w.Path.HasCluster || !w.Path.HasAttribute {
-		return h.answer(w.Path, StatusInvalidAction)
+		return h.answer(w.Path, contract.StatusInvalidAction)
 	}
 	// A concrete path this interaction accepts becomes the marker a
 	// following ADD is checked against (matter.js
@@ -545,7 +545,7 @@ func (h *writeHandler) interactionGate(w AttributeWrite) elementStep {
 	// A concrete path naming another node: UnsupportedNode, the first
 	// check of #writeConcrete (AttributeWriteResponse.ts:171-173).
 	if otherNode {
-		return h.answer(w.Path, StatusUnsupportedNode)
+		return h.answer(w.Path, contract.StatusUnsupportedNode)
 	}
 	return elementNext
 }
@@ -592,7 +592,7 @@ func (h *writeHandler) accessGate(w AttributeWrite) elementStep {
 			return elementDone
 		}
 		if reachesWriteGates(h.ctx, h.d, h.subject, w.Path) {
-			return h.answer(w.Path, StatusUnsupportedAccess)
+			return h.answer(w.Path, contract.StatusUnsupportedAccess)
 		}
 	}
 	// The hold of a chunked write is taken here, once the subject's
@@ -604,7 +604,7 @@ func (h *writeHandler) accessGate(w AttributeWrite) elementStep {
 	// BD-chip-ChunkedWritesBounded). Another interaction that took the
 	// hold since busyBefore makes the path BUSY.
 	if !h.tx.hold(w.Path, h.fabricIndex, h.req.MoreChunkedMessages) {
-		return h.answer(w.Path, StatusBusy)
+		return h.answer(w.Path, contract.StatusBusy)
 	}
 	// A DataVersion on a wildcard-endpoint path is ignored: Matter
 	// §8.9.2.8.1 forbids a client to send one (the controller refuses
@@ -621,7 +621,7 @@ func (h *writeHandler) accessGate(w AttributeWrite) elementStep {
 	// WriteHandler.cpp DataVersion guard: a DataVersion that is present
 	// is compared, 0 included.
 	if namesStaleDataVersion(h.ctx, h.d, h.subject, w) {
-		return h.answer(w.Path, StatusDataVersionMismatch)
+		return h.answer(w.Path, contract.StatusDataVersionMismatch)
 	}
 	return elementNext
 }
@@ -665,7 +665,7 @@ func (h *writeHandler) dispatch(w AttributeWrite) elementStep {
 		// the endpoints a wildcard resolves to. Fail closed rather
 		// than write everywhere on the strength of one check against
 		// a zero-value endpoint.
-		return h.answer(w.Path, StatusUnsupportedAccess)
+		return h.answer(w.Path, contract.StatusUnsupportedAccess)
 	}
 	if gate != nil && gate.reached {
 		h.wr.Status = gate.status
@@ -689,8 +689,8 @@ func (h *writeHandler) record(w AttributeWrite, results []WriteResult) {
 		// Mirrors matter.js
 		// packages/protocol/src/action/server/AttributeWriteResponse.ts:387-390
 		// at db021da0 (#3988, Matter §7.10.7).
-		if res.HasClusterStatus && res.Status != StatusSuccess {
-			res.Status = StatusFailure
+		if res.HasClusterStatus && res.Status != contract.StatusSuccess {
+			res.Status = contract.StatusFailure
 		}
 		h.applied = append(h.applied, res)
 		h.wr.Responses = append(h.wr.Responses, AttributeStatus{
@@ -721,16 +721,16 @@ func (h *writeHandler) record(w AttributeWrite, results []WriteResult) {
 // accessing-fabric checks, not before them.
 type valueGate struct {
 	reached bool
-	status  StatusCode
+	status  contract.Status
 }
 
 // valueGateFor is the gate of w, nil for an element that takes none.
 func valueGateFor(w AttributeWrite) *valueGate {
 	switch {
 	case w.Path.HasListIndex && !w.Path.ListAppend:
-		return &valueGate{status: StatusInvalidAction}
+		return &valueGate{status: contract.StatusInvalidAction}
 	case IsUndecodable(w.Value):
-		return &valueGate{status: StatusFailure}
+		return &valueGate{status: contract.StatusFailure}
 	}
 	return nil
 }
@@ -738,7 +738,7 @@ func valueGateFor(w AttributeWrite) *valueGate {
 // wrap returns the authorizer the dispatcher asks where the value would be
 // written: inner's verdict first, then the end of the interaction.
 func (g *valueGate) wrap(inner WriteAuthorizer) WriteAuthorizer {
-	return func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) StatusCode {
+	return func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) contract.Status {
 		if inner != nil {
 			if status := inner(endpoint, clusterID, attrID); !status.IsSuccess() {
 				return status
@@ -789,7 +789,7 @@ func reachesWriteGates(ctx context.Context, d Dispatcher, subject contract.Subje
 	}
 	for _, r := range d.Read(ctx, subject, p) {
 		switch r.Status {
-		case StatusUnsupportedEndpoint, StatusUnsupportedCluster, StatusUnsupportedAttribute:
+		case contract.StatusUnsupportedEndpoint, contract.StatusUnsupportedCluster, contract.StatusUnsupportedAttribute:
 			return false
 		default:
 		}
@@ -800,7 +800,7 @@ func reachesWriteGates(ctx context.Context, d Dispatcher, subject contract.Subje
 // allSucceeded reports whether every result of a write is Success.
 func allSucceeded(results []WriteResult) bool {
 	for _, r := range results {
-		if r.Status != StatusSuccess {
+		if r.Status != contract.StatusSuccess {
 			return false
 		}
 	}

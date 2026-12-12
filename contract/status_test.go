@@ -34,3 +34,50 @@ func TestStatusErrorText(t *testing.T) {
 		t.Fatal("a wrapped value is not found")
 	}
 }
+
+// TestStatusString: each spelled label, and the default branch.
+func TestStatusString(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		code contract.Status
+		want string
+	}{
+		{contract.StatusSuccess, "Success"},
+		{contract.StatusFailure, "Failure"},
+		{contract.StatusUnsupportedAttribute, "UnsupportedAttribute"},
+		{contract.StatusUnsupportedCommand, "UnsupportedCommand"},
+		{contract.StatusUnsupportedCluster, "UnsupportedCluster"},
+		{contract.StatusUnsupportedEndpoint, "UnsupportedEndpoint"},
+		{contract.StatusUnsupportedWrite, "UnsupportedWrite"},
+		{contract.StatusUnsupportedRead, "UnsupportedRead"},
+		{contract.StatusInvalidAction, "InvalidAction"},
+		{contract.StatusInvalidCommand, "InvalidCommand"},
+		{contract.StatusConstraintError, "ConstraintError"},
+		{contract.StatusResourceExhausted, "ResourceExhausted"},
+		{contract.StatusBusy, "Busy"},
+		{contract.StatusTimeout, "Timeout"},
+		{contract.Status(0xEE), "Status(0xEE)"}, // default branch
+	}
+	for _, tc := range cases {
+		t.Run(tc.want, func(t *testing.T) {
+			t.Parallel()
+			got := tc.code.String()
+			if got != tc.want {
+				t.Errorf("Status(0x%02X).String() = %q, want %q", uint8(tc.code), got, tc.want)
+			}
+		})
+	}
+}
+
+// TestStatusIsSuccess: only 0x00 is success.
+func TestStatusIsSuccess(t *testing.T) {
+	t.Parallel()
+	if !contract.StatusSuccess.IsSuccess() {
+		t.Error("StatusSuccess.IsSuccess() = false")
+	}
+	for _, s := range []contract.Status{contract.StatusFailure, contract.StatusConstraintError, contract.Status(0xFF)} {
+		if s.IsSuccess() {
+			t.Errorf("%s.IsSuccess() = true", s)
+		}
+	}
+}

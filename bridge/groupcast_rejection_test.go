@@ -78,7 +78,7 @@ func TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest(t *testing.T) {
 			{0x0202, 0x0043, hallKey, groups.PolicyPerGroup},
 			{0x0303, 0x0044, bytes.Repeat([]byte{0x7C}, 16), groups.PolicyPerGroup},
 		} {
-			if st := gh.gcStatus(t, 0x00, joinGroupFields(j.group, []datatype.EndpointNumber{lamps[0]}, j.keySet, j.key, bptr(true), nil, u8ptr(j.policy))); st != im.StatusSuccess {
+			if st := gh.gcStatus(t, 0x00, joinGroupFields(j.group, []datatype.EndpointNumber{lamps[0]}, j.keySet, j.key, bptr(true), nil, u8ptr(j.policy))); st != contract.StatusSuccess {
 				t.Fatalf("fabric 1 JoinGroup 0x%04X: %v", j.group, st)
 			}
 		}
@@ -88,8 +88,8 @@ func TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest(t *testing.T) {
 		// that no group is mapped to.
 		fabric2 := addHarnessFabric(t, gh.store, rejectionFabricID, rejectionCompressedID)
 		admin2 := im.WithAuthority(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric2, NodeID: harnessControllerNodeID, FabricFiltered: true}),
-			func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) im.StatusCode {
-				return im.StatusSuccess
+			func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {
+				return contract.StatusSuccess
 			})
 		keyY := bytes.Repeat([]byte{0x9E}, 16)
 		keyZ := bytes.Repeat([]byte{0xAF}, 16)
@@ -108,7 +108,7 @@ func TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if st := gh.gcStatus(t, 0x05, func(enc *tlv.Encoder) { enc.PutUint(tlv.ContextTag(0), 1) }); st != im.StatusSuccess {
+		if st := gh.gcStatus(t, 0x05, func(enc *tlv.Encoder) { enc.PutUint(tlv.ContextTag(0), 1) }); st != contract.StatusSuccess {
 			t.Fatalf("GroupcastTesting: %v", st)
 		}
 		before := gh.counts()

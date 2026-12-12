@@ -20,7 +20,6 @@ import (
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // simTHOffer is an offer of the shape the harness's requestor sends in
@@ -224,13 +223,13 @@ func simStreams(t *testing.T, c *demoCamera) (video, audio uint16) {
 	t.Helper()
 	avsm := c.camera.CameraAvStreamManagement().Underlying()
 	resp, status := simInvoke(avsm, csdef.CmdVideoStreamAllocate, simVideoRequest())
-	if status != im.StatusSuccess {
+	if status != contract.StatusSuccess {
 		t.Fatalf("VideoStreamAllocate: %v", status)
 	}
 	video = resp.(csdef.VideoStreamAllocateResponse).VideoStreamId
 	mono := csdef.AudioStreamAllocateRequest{StreamUsage: csdef.StreamUsageLiveView, AudioCodec: csdef.AudioCodecOpus, ChannelCount: 1, SampleRate: 48000, BitRate: 20000, BitDepth: 24}
 	resp, status = simInvoke(avsm, csdef.CmdAudioStreamAllocate, mono)
-	if status != im.StatusSuccess {
+	if status != contract.StatusSuccess {
 		t.Fatalf("AudioStreamAllocate: %v", status)
 	}
 	return video, resp.(csdef.AudioStreamAllocateResponse).AudioStreamId
@@ -257,7 +256,7 @@ func simProvideOffer(t *testing.T, c *demoCamera, video, audio uint16) uint16 {
 		WebRtcSessionId: spec.NullOf[uint16](), Sdp: simTHOffer, StreamUsage: &usage, OriginatingEndpointId: &origin,
 		VideoStreamId: &nv, AudioStreamId: &na,
 	})
-	if status != im.StatusSuccess {
+	if status != contract.StatusSuccess {
 		t.Fatalf("ProvideOffer: %v", status)
 	}
 	return resp.(wpdef.ProvideOfferResponse).WebRtcSessionId
@@ -323,17 +322,17 @@ func TestCameraSimEndSessionReleasesStreams(t *testing.T) {
 		t.Fatalf("reference counts after ProvideOffer %d/%d, want %d/%d", v, a, v0+1, a0+1)
 	}
 	avsm := c.camera.CameraAvStreamManagement().Underlying()
-	if _, status := simInvoke(avsm, csdef.CmdVideoStreamDeallocate, csdef.VideoStreamDeallocateRequest{VideoStreamId: video}); status != im.StatusInvalidInState {
+	if _, status := simInvoke(avsm, csdef.CmdVideoStreamDeallocate, csdef.VideoStreamDeallocateRequest{VideoStreamId: video}); status != contract.StatusInvalidInState {
 		t.Fatalf("VideoStreamDeallocate of a stream in use: %v, want INVALID_IN_STATE", status)
 	}
 	provider := c.camera.WebRtcTransportProvider().Underlying()
-	if _, status := simInvoke(provider, wpdef.CmdEndSession, wpdef.EndSessionRequest{WebRtcSessionId: id, Reason: uint8(wpdef.WebRTCEndReasonUserHangup)}); status != im.StatusSuccess {
+	if _, status := simInvoke(provider, wpdef.CmdEndSession, wpdef.EndSessionRequest{WebRtcSessionId: id, Reason: uint8(wpdef.WebRTCEndReasonUserHangup)}); status != contract.StatusSuccess {
 		t.Fatalf("EndSession: %v", status)
 	}
 	if v, a := simRefCounts(t, c); v != v0 || a != a0 {
 		t.Fatalf("reference counts after EndSession %d/%d, want %d/%d", v, a, v0, a0)
 	}
-	if _, status := simInvoke(avsm, csdef.CmdVideoStreamDeallocate, csdef.VideoStreamDeallocateRequest{VideoStreamId: video}); status != im.StatusSuccess {
+	if _, status := simInvoke(avsm, csdef.CmdVideoStreamDeallocate, csdef.VideoStreamDeallocateRequest{VideoStreamId: video}); status != contract.StatusSuccess {
 		t.Fatalf("VideoStreamDeallocate after EndSession: %v", status)
 	}
 }
@@ -399,7 +398,7 @@ func (s *simNotFound) Invoke(_ context.Context, _ datatype.EndpointNumber, _ dat
 	s.mu.Lock()
 	s.answers++
 	s.mu.Unlock()
-	return nil, spec.Errorf(im.StatusNotFound, "no such session")
+	return nil, spec.Errorf(contract.StatusNotFound, "no such session")
 }
 
 func (s *simNotFound) sent() int {
@@ -427,7 +426,7 @@ func TestCameraSimAnswerReusesICECredentials(t *testing.T) {
 	if _, status := simInvoke(c.camera.WebRtcTransportProvider().Underlying(), wpdef.CmdProvideOffer, wpdef.ProvideOfferRequest{
 		WebRtcSessionId: spec.Nullable[uint16]{Value: id}, Sdp: simTHOffer, StreamUsage: &usage, OriginatingEndpointId: &origin,
 		VideoStreamId: &nv, AudioStreamId: &na,
-	}); status != im.StatusSuccess {
+	}); status != contract.StatusSuccess {
 		t.Fatalf("the re-offer: %v", status)
 	}
 	waitFor(t, "the second Answer", func() bool { a, _ := signals.sent(); return len(a) == 2 })
@@ -487,7 +486,7 @@ func TestCameraSimAnswerStopsAtEnd(t *testing.T) {
 	waitFor(t, "the first Answer", func() bool { return rec.sent() >= 1 })
 	waitFor(t, "the retry timer", func() bool { return fake.Pending() > base })
 	if _, status := simInvoke(c.camera.WebRtcTransportProvider().Underlying(), wpdef.CmdEndSession,
-		wpdef.EndSessionRequest{WebRtcSessionId: id, Reason: uint8(wpdef.WebRTCEndReasonUserHangup)}); status != im.StatusSuccess {
+		wpdef.EndSessionRequest{WebRtcSessionId: id, Reason: uint8(wpdef.WebRTCEndReasonUserHangup)}); status != contract.StatusSuccess {
 		t.Fatalf("EndSession: %v", status)
 	}
 	waitFor(t, "the retry loop's end", func() bool { return fake.Pending() == base })

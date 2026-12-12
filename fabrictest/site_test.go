@@ -124,14 +124,14 @@ func TestCommissionedPair(t *testing.T) {
 	if err := fabrictest.Write(ctx, p, rootAttr(basicinfo.ClusterID, 0x7777), stringValue("x")); !errors.As(err, &se) || se.Path == nil {
 		t.Fatalf("unknown attribute written: %v", err)
 	}
-	if _, err := fabrictest.Read(ctx, p, rootAttr(basicinfo.ClusterID, 0x7777)); !errors.As(err, &se) || se.Status != im.StatusUnsupportedAttribute {
+	if _, err := fabrictest.Read(ctx, p, rootAttr(basicinfo.ClusterID, 0x7777)); !errors.As(err, &se) || se.Status != contract.StatusUnsupportedAttribute {
 		t.Fatalf("unknown attribute read: %v", err)
 	}
 	toggle := im.ConcreteCommandPath{Endpoint: ep, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdToggle}
-	if res, err := fabrictest.Invoke(ctx, p, toggle.Endpoint, spec.CustomRequest{Cluster: toggle.Cluster, Command: toggle.Command}); err != nil || res.Status != im.StatusSuccess {
+	if res, err := fabrictest.Invoke(ctx, p, toggle.Endpoint, spec.CustomRequest{Cluster: toggle.Cluster, Command: toggle.Command}); err != nil || res.Status != contract.StatusSuccess {
 		t.Fatalf("Toggle: %+v, %v", res, err)
 	}
-	if res, err := fabrictest.InvokeTimed(ctx, p, toggle.Endpoint, spec.CustomRequest{Cluster: toggle.Cluster, Command: toggle.Command}); err != nil || res.Status != im.StatusSuccess {
+	if res, err := fabrictest.InvokeTimed(ctx, p, toggle.Endpoint, spec.CustomRequest{Cluster: toggle.Cluster, Command: toggle.Command}); err != nil || res.Status != contract.StatusSuccess {
 		t.Fatalf("timed Toggle: %+v, %v", res, err)
 	}
 	if d, err := fabrictest.Read(ctx, p, onOffPath(ep)); err != nil || d.Value.El.Bool {

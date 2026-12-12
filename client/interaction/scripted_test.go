@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -67,12 +68,12 @@ func invokeResponse(t *testing.T, more bool, entries ...im.InvokeResponseEntry) 
 	})
 }
 
-func statusResponse(t *testing.T, s im.StatusCode) []byte {
+func statusResponse(t *testing.T, s contract.Status) []byte {
 	t.Helper()
 	return encode(t, func(e *tlv.Encoder) { im.StatusResponse{Status: s}.MarshalTLV(e) })
 }
 
-func decodeStatus(t *testing.T, b []byte) im.StatusCode {
+func decodeStatus(t *testing.T, b []byte) contract.Status {
 	t.Helper()
 	sr, err := im.UnmarshalStatusResponseTLV(tlv.NewDecoder(b))
 	if err != nil {
@@ -103,7 +104,7 @@ func TestInvokeChunkedResponse(t *testing.T) {
 		s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeInvokeResponse, invokeResponse(t, true,
 			im.InvokeResponseEntry{Path: path, HasResponse: true, Response: gencomm.ArmFailSafeResponse{ErrorCode: gencomm.CommissioningErrorBusyWithOtherAdmin, DebugText: "busy"}}))
 		status := s.next(t)
-		if status.proto.Opcode != im.OpcodeStatusResponse || decodeStatus(t, status.payload) != im.StatusSuccess {
+		if status.proto.Opcode != im.OpcodeStatusResponse || decodeStatus(t, status.payload) != contract.StatusSuccess {
 			t.Fatalf("chunk acknowledgement opcode 0x%02X", status.proto.Opcode)
 		}
 		s.reply(t, status, im.InteractionModelProtocolID, im.OpcodeInvokeResponse, invokeResponse(t, false))
@@ -136,23 +137,25 @@ func TestInvokeStatuses(t *testing.T) {
 			check  func(r invokeResult) bool
 		}{
 			{"status success", im.OpcodeInvokeResponse, func() []byte {
-				return invokeResponse(t, false, im.InvokeResponseEntry{Path: path, IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess}})
-			}, func(r invokeResult) bool { return r.err == nil && !r.res.HasFields && r.res.Status == im.StatusSuccess }},
+				return invokeResponse(t, false, im.InvokeResponseEntry{Path: path, IsStatus: true, Status: im.StatusIB{Status: contract.StatusSuccess}})
+			}, func(r invokeResult) bool {
+				return r.err == nil && !r.res.HasFields && r.res.Status == contract.StatusSuccess
+			}},
 			{"status failure", im.OpcodeInvokeResponse, func() []byte {
-				return invokeResponse(t, false, im.InvokeResponseEntry{Path: path, IsStatus: true, Status: im.StatusIB{Status: im.StatusFailure, ClusterStatus: cs, HasClusterStatus: true}})
+				return invokeResponse(t, false, im.InvokeResponseEntry{Path: path, IsStatus: true, Status: im.StatusIB{Status: contract.StatusFailure, ClusterStatus: cs, HasClusterStatus: true}})
 			}, func(r invokeResult) bool {
 				var se *interaction.StatusError
-				return errors.As(r.err, &se) && se.Status == im.StatusFailure && se.ClusterStatus != nil && *se.ClusterStatus == 3 && se.Error() != ""
+				return errors.As(r.err, &se) && se.Status == contract.StatusFailure && se.ClusterStatus != nil && *se.ClusterStatus == 3 && se.Error() != ""
 			}},
 			{
-				"status response", im.OpcodeStatusResponse, func() []byte { return statusResponse(t, im.StatusUnsupportedAccess) },
+				"status response", im.OpcodeStatusResponse, func() []byte { return statusResponse(t, contract.StatusUnsupportedAccess) },
 				func(r invokeResult) bool {
 					var se *interaction.StatusError
-					return errors.As(r.err, &se) && se.Status == im.StatusUnsupportedAccess && se.ClusterStatus == nil
+					return errors.As(r.err, &se) && se.Status == contract.StatusUnsupportedAccess && se.ClusterStatus == nil
 				},
 			},
 			{
-				"status response success", im.OpcodeStatusResponse, func() []byte { return statusResponse(t, im.StatusSuccess) },
+				"status response success", im.OpcodeStatusResponse, func() []byte { return statusResponse(t, contract.StatusSuccess) },
 				func(r invokeResult) bool { return errors.Is(r.err, interaction.ErrUnexpectedMessage) },
 			},
 			{
@@ -192,22 +195,22 @@ func TestTimedInvoke(t *testing.T) {
 		if err != nil || tr.TimeoutMs != 10000 {
 			t.Fatalf("TimedRequest %+v (%v)", tr, err)
 		}
-		s.reply(t, timed, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, im.StatusSuccess))
+		s.reply(t, timed, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, contract.StatusSuccess))
 		req := s.next(t)
 		parsed, err := im.UnmarshalInvokeRequestTLV(tlv.NewDecoder(req.payload), nil)
 		if err != nil || !parsed.TimedRequest {
 			t.Fatalf("invoke %+v (%v)", parsed, err)
 		}
 		s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeInvokeResponse, invokeResponse(t, false,
-			im.InvokeResponseEntry{Path: armPath, IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess}}))
+			im.InvokeResponseEntry{Path: armPath, IsStatus: true, Status: im.StatusIB{Status: contract.StatusSuccess}}))
 		if r := await(t, done); r.err != nil {
 			t.Fatal(r.err)
 		}
 		// A refused TimedRequest ends the invoke.
 		done = invokeAsync(c, armPath, nil, interaction.InvokeOptions{Timed: true, TimedTimeout: time.Second})
-		s.reply(t, s.next(t), im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, im.StatusTimeout))
+		s.reply(t, s.next(t), im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, contract.StatusTimeout))
 		var se *interaction.StatusError
-		if r := await(t, done); !errors.As(r.err, &se) || se.Status != im.StatusTimeout {
+		if r := await(t, done); !errors.As(r.err, &se) || se.Status != contract.StatusTimeout {
 			t.Fatalf("refused TimedRequest: %v", r.err)
 		}
 	})
@@ -289,7 +292,7 @@ func data(path im.ConcreteAttributePath, value func(e *tlv.Encoder, tag tlv.Tag)
 	}
 }
 
-func attrStatus(path im.ConcreteAttributePath, status im.StatusCode) func(e *tlv.Encoder) {
+func attrStatus(path im.ConcreteAttributePath, status contract.Status) func(e *tlv.Encoder) {
 	return func(e *tlv.Encoder) {
 		e.StartStruct(tlv.ContextTag(0))
 		path.MarshalTLV(e, tlv.ContextTag(0))
@@ -339,13 +342,13 @@ func TestReadTwoChunks(t *testing.T) {
 			}),
 		))
 		ack := s.next(t)
-		if ack.proto.Opcode != im.OpcodeStatusResponse || decodeStatus(t, ack.payload) != im.StatusSuccess {
+		if ack.proto.Opcode != im.OpcodeStatusResponse || decodeStatus(t, ack.payload) != contract.StatusSuccess {
 			t.Fatalf("chunk acknowledgement opcode 0x%02X", ack.proto.Opcode)
 		}
 		s.reply(t, ack, im.InteractionModelProtocolID, im.OpcodeReportData, reportChunk(
 			t, false, false,
 			data(appendPath, func(e *tlv.Encoder, tag tlv.Tag) { e.PutUint(tag, 2) }),
-			attrStatus(missing, im.StatusUnsupportedCluster),
+			attrStatus(missing, contract.StatusUnsupportedCluster),
 		))
 		final := s.next(t)
 		if final.proto.Opcode != im.OpcodeStatusResponse {
@@ -369,7 +372,7 @@ func TestReadTwoChunks(t *testing.T) {
 		if r.r.SubscriptionID != 0 || r.r.Session != s.session {
 			t.Fatalf("a read's report on subscription %d over session %p, want 0 over %p", r.r.SubscriptionID, r.r.Session, s.session)
 		}
-		if len(r.r.Statuses) != 1 || r.r.Statuses[0].Status != im.StatusUnsupportedCluster || *r.r.Statuses[0].ClusterStatus != 2 {
+		if len(r.r.Statuses) != 1 || r.r.Statuses[0].Status != contract.StatusUnsupportedCluster || *r.r.Statuses[0].ClusterStatus != 2 {
 			t.Fatalf("statuses %+v", r.r.Statuses)
 		}
 	})
@@ -400,9 +403,9 @@ func TestReadSuppressedAndRefused(t *testing.T) {
 			_, err := c.Read(context.Background(), interaction.ReadRequest{})
 			done <- err
 		}()
-		s.reply(t, s.next(t), im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, im.StatusInvalidAction))
+		s.reply(t, s.next(t), im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, contract.StatusInvalidAction))
 		var se *interaction.StatusError
-		if err := await(t, done); !errors.As(err, &se) || se.Status != im.StatusInvalidAction {
+		if err := await(t, done); !errors.As(err, &se) || se.Status != contract.StatusInvalidAction {
 			t.Fatalf("refused read: %v", err)
 		}
 		go func() {
@@ -490,7 +493,7 @@ func TestInvokeResponseArrived(t *testing.T) {
 		status := s.next(t)
 		cs := uint8(4)
 		s.reply(t, status, im.InteractionModelProtocolID, im.OpcodeInvokeResponse, invokeResponse(t, false,
-			im.InvokeResponseEntry{Path: armPath, IsStatus: true, Status: im.StatusIB{Status: im.StatusFailure, ClusterStatus: cs, HasClusterStatus: true}}))
+			im.InvokeResponseEntry{Path: armPath, IsStatus: true, Status: im.StatusIB{Status: contract.StatusFailure, ClusterStatus: cs, HasClusterStatus: true}}))
 		if r := await(t, done); r.err != nil {
 			t.Fatal(r.err)
 		}
@@ -498,11 +501,11 @@ func TestInvokeResponseArrived(t *testing.T) {
 			t.Fatalf("arrived %+v (Invoke returned first: %v)", arrived, returnedEarly)
 		}
 		var resp gencomm.ArmFailSafeResponse
-		if first := arrived[0]; !first.HasFields || first.Command != gencomm.CmdArmFailSafeResponse || first.Status != im.StatusSuccess ||
+		if first := arrived[0]; !first.HasFields || first.Command != gencomm.CmdArmFailSafeResponse || first.Status != contract.StatusSuccess ||
 			resp.DecodeTLV(first.Fields) != nil || resp.DebugText != "first" {
 			t.Errorf("first entry %+v (%+v)", first, resp)
 		}
-		if second := arrived[1]; second.HasFields || second.Status != im.StatusFailure || second.ClusterStatus == nil || *second.ClusterStatus != cs {
+		if second := arrived[1]; second.HasFields || second.Status != contract.StatusFailure || second.ClusterStatus == nil || *second.ClusterStatus != cs {
 			t.Errorf("second entry %+v", second)
 		}
 	})
@@ -521,7 +524,7 @@ func TestInvokeResultCarriesTheResponsePath(t *testing.T) {
 	for name, entry := range map[string]im.InvokeResponseEntry{
 		"status": {
 			Path:     im.ConcreteCommandPath{Endpoint: 3, Cluster: 0x0006, Command: 1},
-			IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess},
+			IsStatus: true, Status: im.StatusIB{Status: contract.StatusSuccess},
 		},
 		"response command": {
 			Path:        im.ConcreteCommandPath{Endpoint: 0, Cluster: gencomm.ClusterID, Command: gencomm.CmdArmFailSafeResponse},

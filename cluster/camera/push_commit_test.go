@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
 )
 
 // TestPushDeallocatesTheConnectionItCouldNotStore (R2-C2-err-1602): the
@@ -22,7 +22,7 @@ func TestPushDeallocatesTheConnectionItCouldNotStore(t *testing.T) {
 	track := strings.Repeat("v", 17) // above TrackName's 16, which no check before the commit holds
 	o.ContainerOptions.CmafContainerOptions.TrackName = &track
 	_, err := p.MatterInvoke(peer(1, 0x55), padef.CmdAllocatePushTransport, padef.AllocatePushTransportRequest{TransportOptions: o})
-	wantCode(t, "AllocatePushTransport", statusOf(err), im.StatusFailure)
+	wantCode(t, "AllocatePushTransport", statusOf(err), contract.StatusFailure)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if len(m.allocated) != 0 || len(m.deallocated) != 1 {

@@ -25,11 +25,11 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -62,7 +62,7 @@ func encodeNode(t *testing.T, v spec.Encodable) spec.Node {
 // on the light's endpoint over a commissioned pair; it returns the
 // response's Status and GroupId, failing when the device answered with a
 // bare status instead of a command response.
-func invokeAddGroup(t *testing.T, groupID datatype.GroupID, groupName string) (status im.StatusCode, respGroupID datatype.GroupID) {
+func invokeAddGroup(t *testing.T, groupID datatype.GroupID, groupName string) (status contract.Status, respGroupID datatype.GroupID) {
 	t.Helper()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("light"), Name: "light"})
@@ -91,7 +91,7 @@ func invokeAddGroup(t *testing.T, groupID datatype.GroupID, groupName string) (s
 	); err != nil {
 		t.Fatalf("AddGroupResponse: %v", err)
 	}
-	return im.StatusCode(st), respGroupID
+	return contract.Status(st), respGroupID
 }
 
 // TestGroupsServerSchemaRelaxation ports the three cases of "GroupsServer
@@ -127,7 +127,7 @@ func TestGroupsServerSchemaRelaxation(t *testing.T) {
 	t.Run("accepts an over-long GroupName and returns a command response from the handler", func(t *testing.T) {
 		t.Parallel()
 		status, gid := invokeAddGroup(t, 1, anOverlongName)
-		if status != im.StatusConstraintError || gid != 1 {
+		if status != contract.StatusConstraintError || gid != 1 {
 			t.Errorf("AddGroupResponse = %v, %d; want ConstraintError, 1", status, gid)
 		}
 	})
@@ -137,7 +137,7 @@ func TestGroupsServerSchemaRelaxation(t *testing.T) {
 	t.Run("refuses a GroupName of 9 two-byte characters, which is 18 bytes", func(t *testing.T) {
 		t.Parallel()
 		status, _ := invokeAddGroup(t, 1, strings.Repeat("é", 9))
-		if status != im.StatusConstraintError {
+		if status != contract.StatusConstraintError {
 			t.Errorf("AddGroupResponse status %v; want ConstraintError", status)
 		}
 	})
@@ -146,7 +146,7 @@ func TestGroupsServerSchemaRelaxation(t *testing.T) {
 	t.Run("accepts an out-of-range GroupId and returns a command response from the handler", func(t *testing.T) {
 		t.Parallel()
 		status, gid := invokeAddGroup(t, 0, "grp")
-		if status != im.StatusConstraintError || gid != 0 {
+		if status != contract.StatusConstraintError || gid != 0 {
 			t.Errorf("AddGroupResponse = %v, %d; want ConstraintError, 0", status, gid)
 		}
 	})

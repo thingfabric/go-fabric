@@ -31,7 +31,7 @@ func TestStepFromAnOffGridCurrentPositionAnswersFailureAfterTheHandler(t *testin
 	before := srv.TargetState()
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cd.CmdStep, cd.StepRequest{Direction: cd.StepDirectionIncrease, NumberOfSteps: 1})
 	var sc im.StatusCodeError
-	if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusFailure {
+	if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusFailure {
 		t.Fatalf("Step from 1234 by 1000 at Resolution 100: %v, want FAILURE", err)
 	}
 	p.mu.Lock()

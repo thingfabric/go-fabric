@@ -30,6 +30,7 @@ import (
 	"time"
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
@@ -79,7 +80,7 @@ func TestDelayReportDataParity(t *testing.T) {
 			Invokes:         []im.CommandInvocation{{Path: cmdPath(d.lightEP, onoffdef.ClusterID, onoffdef.CmdOnWithTimedOff)}},
 			DelayReportData: drd(1000, 0),
 		})
-		if a.status != nil || len(a.resp.Responses) != 1 || a.resp.Responses[0].Status.Status == im.StatusSuccess {
+		if a.status != nil || len(a.resp.Responses) != 1 || a.resp.Responses[0].Status.Status == contract.StatusSuccess {
 			t.Fatalf("OnWithTimedOff without fields: %+v", a)
 		}
 		d.setOnOff(t, true)

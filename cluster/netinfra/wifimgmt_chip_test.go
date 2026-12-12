@@ -18,7 +18,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/netinfra"
 	wdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkmanagement"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The chip cases of src/app/clusters/wifi-network-management-server/tests/
@@ -220,10 +219,10 @@ func TestWiFiNetworkManagementCluster_NetworkPassphraseRequestRequiresCaseSessio
 	t.Parallel()
 	s := newWiFi(t)
 	mustT(t, s.SetNetworkCredentials(testSSID, testPassphrase))
-	if _, err := s.MatterInvoke(paseCtx(), wdef.CmdNetworkPassphraseRequest, wdef.NetworkPassphraseRequestRequest{}); statusOf(err) != im.StatusUnsupportedAccess {
+	if _, err := s.MatterInvoke(paseCtx(), wdef.CmdNetworkPassphraseRequest, wdef.NetworkPassphraseRequestRequest{}); statusOf(err) != contract.StatusUnsupportedAccess {
 		t.Errorf("PASE: %v, want UNSUPPORTED_ACCESS", err)
 	}
-	if _, err := s.MatterInvoke(groupCtx(), wdef.CmdNetworkPassphraseRequest, wdef.NetworkPassphraseRequestRequest{}); statusOf(err) != im.StatusUnsupportedAccess {
+	if _, err := s.MatterInvoke(groupCtx(), wdef.CmdNetworkPassphraseRequest, wdef.NetworkPassphraseRequestRequest{}); statusOf(err) != contract.StatusUnsupportedAccess {
 		t.Errorf("group: %v, want UNSUPPORTED_ACCESS", err)
 	}
 }
@@ -233,7 +232,7 @@ func TestWiFiNetworkManagementCluster_NetworkPassphraseRequestRequiresCaseSessio
 func TestWiFiNetworkManagementCluster_NetworkPassphraseRequestRequiresCredentials(t *testing.T) {
 	t.Parallel()
 	s := newWiFi(t)
-	if _, err := s.MatterInvoke(caseCtx(), wdef.CmdNetworkPassphraseRequest, wdef.NetworkPassphraseRequestRequest{}); statusOf(err) != im.StatusInvalidInState {
+	if _, err := s.MatterInvoke(caseCtx(), wdef.CmdNetworkPassphraseRequest, wdef.NetworkPassphraseRequestRequest{}); statusOf(err) != contract.StatusInvalidInState {
 		t.Errorf("%v, want INVALID_IN_STATE", err)
 	}
 }

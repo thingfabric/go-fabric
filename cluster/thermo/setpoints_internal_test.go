@@ -58,7 +58,7 @@ func TestSetpointRaiseLowerDeadbandRefusals(t *testing.T) {
 			_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.CmdSetpointRaiseLower,
 				tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeEnum(c.mode), Amount: c.amt})
 			var sc im.StatusCodeError
-			if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusInvalidCommand {
+			if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusInvalidCommand {
 				t.Fatalf("err %v, want INVALID_COMMAND", err)
 			}
 			if s.occupHeat != heat || s.occupCool != cool {

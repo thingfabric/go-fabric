@@ -154,14 +154,14 @@ func TestEventReadResponseParity(t *testing.T) {
 		// Endpoint 3 is free: 1 is the Aggregator, 2 the Messages endpoint.
 		p := biEvent(uint32(basicinfo.EventStartUp))
 		p.Endpoint, p.HasEndpoint = 3, true
-		oneEventStatus(t, m.read(t, false, nil, p), p, im.StatusUnsupportedEndpoint)
+		oneEventStatus(t, m.read(t, false, nil, p), p, contract.StatusUnsupportedEndpoint)
 	})
 
 	t.Run("reads non-existent concrete event", func(t *testing.T) {
 		t.Parallel()
 		m := newEventPair(t)
 		p := im.ConcreteEventPath{Endpoint: 0, Cluster: gendiag.ClusterID, Event: gendiag.EventHardwareFaultChange, HasEndpoint: true, HasCluster: true, HasEvent: true}
-		oneEventStatus(t, m.read(t, false, nil, p), p, im.StatusUnsupportedEvent)
+		oneEventStatus(t, m.read(t, false, nil, p), p, contract.StatusUnsupportedEvent)
 	})
 
 	rootBI := im.ConcreteEventPath{Endpoint: 0, Cluster: basicinfo.ClusterID, HasEndpoint: true, HasCluster: true}
@@ -292,7 +292,7 @@ func oneEvent(t *testing.T, r *interaction.Report, ep datatype.EndpointNumber, c
 	return ev
 }
 
-func oneEventStatus(t *testing.T, r *interaction.Report, p im.ConcreteEventPath, want im.StatusCode) {
+func oneEventStatus(t *testing.T, r *interaction.Report, p im.ConcreteEventPath, want contract.Status) {
 	t.Helper()
 	if len(r.Events) != 0 || len(r.EventStatuses) != 1 {
 		t.Fatalf("events %+v, statuses %+v, want one status", r.Events, r.EventStatuses)

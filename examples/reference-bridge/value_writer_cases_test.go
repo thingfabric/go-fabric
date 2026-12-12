@@ -236,7 +236,7 @@ func TestValueWriterCasesOfTheFleet(t *testing.T) {
 	read := func() {
 		for _, r := range br.Dispatcher().Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{}) {
 			v := r.Value
-			if r.Status != im.StatusSuccess || v.IsNull || v.Value == nil || valueenc.IsNilPointer(v.Value) {
+			if r.Status != contract.StatusSuccess || v.IsNull || v.Value == nil || valueenc.IsNilPointer(v.Value) {
 				continue
 			}
 			typ := canonType(reflect.TypeOf(idvalue.Plain(v.Value)))

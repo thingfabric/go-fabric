@@ -25,10 +25,10 @@ import (
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
-func gkmStatus(t *testing.T, err error) im.StatusCode {
+func gkmStatus(t *testing.T, err error) contract.Status {
 	t.Helper()
 	if err == nil {
-		return im.StatusSuccess
+		return contract.StatusSuccess
 	}
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) {
@@ -97,7 +97,7 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 		if err := write(gkm, 1, 0); err != nil {
 			t.Fatalf("first key set: %v", err)
 		}
-		if got := gkmStatus(t, write(gkm, 2, 0)); got != im.StatusResourceExhausted {
+		if got := gkmStatus(t, write(gkm, 2, 0)); got != contract.StatusResourceExhausted {
 			t.Fatalf("second key set at cap 2 = %v, want ResourceExhausted", got)
 		}
 	})
@@ -108,20 +108,20 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 			name string
 			max  uint16
 			list []gkmdef.GroupKeyMapStruct
-			want im.StatusCode
+			want contract.Status
 		}{
-			{"group id 0 is not operational", 0, []gkmdef.GroupKeyMapStruct{{GroupId: 0, GroupKeySetId: 1}}, im.StatusInvalidAction},
-			{"universal group id is not operational", 0, []gkmdef.GroupKeyMapStruct{{GroupId: 0xFF00, GroupKeySetId: 1}}, im.StatusInvalidAction},
-			{"duplicate group id", 0, []gkmdef.GroupKeyMapStruct{{GroupId: 5, GroupKeySetId: 1}, {GroupId: 5, GroupKeySetId: 2}}, im.StatusConstraintError},
-			{"more groups than maxGroupsPerFabric", 1, []gkmdef.GroupKeyMapStruct{{GroupId: 5, GroupKeySetId: 1}, {GroupId: 6, GroupKeySetId: 1}}, im.StatusResourceExhausted},
-			{"application group ids within the cap", 2, []gkmdef.GroupKeyMapStruct{{GroupId: 1, GroupKeySetId: 1}, {GroupId: 0xFEFF, GroupKeySetId: 1}}, im.StatusSuccess},
+			{"group id 0 is not operational", 0, []gkmdef.GroupKeyMapStruct{{GroupId: 0, GroupKeySetId: 1}}, contract.StatusInvalidAction},
+			{"universal group id is not operational", 0, []gkmdef.GroupKeyMapStruct{{GroupId: 0xFF00, GroupKeySetId: 1}}, contract.StatusInvalidAction},
+			{"duplicate group id", 0, []gkmdef.GroupKeyMapStruct{{GroupId: 5, GroupKeySetId: 1}, {GroupId: 5, GroupKeySetId: 2}}, contract.StatusConstraintError},
+			{"more groups than maxGroupsPerFabric", 1, []gkmdef.GroupKeyMapStruct{{GroupId: 5, GroupKeySetId: 1}, {GroupId: 6, GroupKeySetId: 1}}, contract.StatusResourceExhausted},
+			{"application group ids within the cap", 2, []gkmdef.GroupKeyMapStruct{{GroupId: 1, GroupKeySetId: 1}, {GroupId: 0xFEFF, GroupKeySetId: 1}}, contract.StatusSuccess},
 			// GroupKeyMapStruct.GroupKeySetId carries "1 to 65535"
 			// (group-key-management.element.ts:109); matter.js validates
 			// every entry as the list accepts it (ListManager.ts:379-386),
 			// before the $Changing reactor runs #validateGroupKeyMap, so the
 			// key set's ConstraintError wins over the other entries' rules.
-			{"key set 0 (the IPK) cannot be mapped", 0, []gkmdef.GroupKeyMapStruct{{GroupId: 5, GroupKeySetId: 0}}, im.StatusConstraintError},
-			{"key set constraint before the group id rule", 0, []gkmdef.GroupKeyMapStruct{{GroupId: 0, GroupKeySetId: 1}, {GroupId: 5, GroupKeySetId: 0}}, im.StatusConstraintError},
+			{"key set 0 (the IPK) cannot be mapped", 0, []gkmdef.GroupKeyMapStruct{{GroupId: 5, GroupKeySetId: 0}}, contract.StatusConstraintError},
+			{"key set constraint before the group id rule", 0, []gkmdef.GroupKeyMapStruct{{GroupId: 0, GroupKeySetId: 1}, {GroupId: 5, GroupKeySetId: 0}}, contract.StatusConstraintError},
 		}
 		for _, tc := range cases {
 			fs := newFakeStore()
@@ -143,10 +143,10 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 	t.Run("a Groupcast binding to key set 0 is refused", func(t *testing.T) {
 		t.Parallel()
 		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore()})
-		if got := gkmStatus(t, gkm.CheckGroupKeyMapping(ctx, 1, 5, 0)); got != im.StatusConstraintError {
+		if got := gkmStatus(t, gkm.CheckGroupKeyMapping(ctx, 1, 5, 0)); got != contract.StatusConstraintError {
 			t.Fatalf("binding to key set 0 = %v, want ConstraintError", got)
 		}
-		if got := gkmStatus(t, gkm.CheckGroupKeyMapping(ctx, 1, 5, 1)); got != im.StatusSuccess {
+		if got := gkmStatus(t, gkm.CheckGroupKeyMapping(ctx, 1, 5, 1)); got != contract.StatusSuccess {
 			t.Fatalf("binding to key set 1 = %v, want Success", got)
 		}
 	})
@@ -194,7 +194,7 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 			{{GroupId: 5, GroupKeySetId: 1}},
 			{{GroupId: 5, GroupKeySetId: 1, FabricIndex: 1}},
 		} {
-			if got := gkmStatus(t, func() error { _, err := gkm.MatterWrite(noFabric, 0x0000, list); return err }()); got != im.StatusUnsupportedAccess {
+			if got := gkmStatus(t, func() error { _, err := gkm.MatterWrite(noFabric, 0x0000, list); return err }()); got != contract.StatusUnsupportedAccess {
 				t.Errorf("GroupKeyMap write %+v without accessing fabric: status %v, want UnsupportedAccess", list, got)
 			}
 		}
@@ -210,7 +210,7 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 		if got := gkmStatus(t, func() error {
 			_, err := gkm.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, []gkmdef.GroupKeyMapStruct{})
 			return err
-		}()); got != im.StatusUnsupportedAccess {
+		}()); got != contract.StatusUnsupportedAccess {
 			t.Errorf("local GroupKeyMap write without a fabric: status %v, want UnsupportedAccess", got)
 		}
 		if n := mappings(t, fs); n != 0 {
@@ -246,7 +246,7 @@ func TestParityMatterJS_KeySetWriteChecksBeforeTheSentinel(t *testing.T) {
 		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs})
 		gks := validCoreKeySet(7)
 		gks.EpochStartTime0 = max64
-		if _, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(gks)); gkmStatus(t, err) != im.StatusFailure {
+		if _, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(gks)); gkmStatus(t, err) != contract.StatusFailure {
 			t.Fatalf("KeySetWrite: %v, want FAILURE", err)
 		}
 		if _, err := fs.GetGroupKeySet(context.Background(), 1, 7); !errors.Is(err, mstore.ErrGroupKeySetNotFound) {
@@ -267,7 +267,7 @@ func TestParityMatterJS_KeySetWriteChecksBeforeTheSentinel(t *testing.T) {
 		}
 		gks := validCoreKeySet(7)
 		gks.EpochStartTime0 = max64
-		if _, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(gks)); gkmStatus(t, err) != im.StatusFailure {
+		if _, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(gks)); gkmStatus(t, err) != contract.StatusFailure {
 			t.Fatalf("KeySetWrite: %v, want FAILURE", err)
 		}
 		after, err := fs.GetGroupKeySet(context.Background(), 1, 7)
@@ -289,7 +289,7 @@ func TestParityMatterJS_KeySetWriteChecksBeforeTheSentinel(t *testing.T) {
 		}
 		gks := validCoreKeySet(8)
 		gks.EpochStartTime0 = max64
-		if _, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(gks)); gkmStatus(t, err) != im.StatusResourceExhausted {
+		if _, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(gks)); gkmStatus(t, err) != contract.StatusResourceExhausted {
 			t.Fatalf("KeySetWrite: %v, want RESOURCE_EXHAUSTED", err)
 		}
 		if _, err := fs.GetGroupKeySet(context.Background(), 1, 8); !errors.Is(err, mstore.ErrGroupKeySetNotFound) {
@@ -305,7 +305,7 @@ func TestParityMatterJS_KeySetWriteChecksBeforeTheSentinel(t *testing.T) {
 		}
 		gks := validCoreKeySet(7)
 		gks.EpochStartTime0 = max64
-		if _, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(gks)); gkmStatus(t, err) != im.StatusFailure {
+		if _, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(gks)); gkmStatus(t, err) != contract.StatusFailure {
 			t.Fatalf("KeySetWrite: %v, want FAILURE", err)
 		}
 	})
@@ -315,7 +315,7 @@ func TestParityMatterJS_KeySetWriteChecksBeforeTheSentinel(t *testing.T) {
 		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore()})
 		req := validKeySet(7)
 		req.GroupKeySet.EpochStartTime1 = spec.Nullable[uint64]{Value: max64}
-		if _, err := gkm.MatterInvoke(ctx, 0x00, req); gkmStatus(t, err) != im.StatusInvalidCommand {
+		if _, err := gkm.MatterInvoke(ctx, 0x00, req); gkmStatus(t, err) != contract.StatusInvalidCommand {
 			t.Fatalf("KeySetWrite: %v, want INVALID_COMMAND", err)
 		}
 	})

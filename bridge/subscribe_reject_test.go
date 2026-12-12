@@ -23,6 +23,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -68,7 +69,7 @@ func newSubscribeTestPeer(t *testing.T, n *memnet.Network) (*memnet.Conn, *net.U
 // returns its Status code. Mirrors decodeWriteChunkedStatusResponse
 // (write_chunked_dispatch_test.go), reusing decodeStatusResponseCode
 // (timed_conformance_test.go).
-func decodeSubscribeStatusResponse(t *testing.T, got []byte) im.StatusCode {
+func decodeSubscribeStatusResponse(t *testing.T, got []byte) contract.Status {
 	t.Helper()
 	_, hdrLen, err := message.UnmarshalHeader(got)
 	if err != nil {
@@ -102,7 +103,7 @@ func TestHandleSubscribeRequest_EmptyRequest_RejectsInvalidAction(t *testing.T) 
 		req := im.SubscribeRequest{MinIntervalFloor: 0, MaxIntervalCeiling: 60}
 
 		got := dispatchSubscribeTestRequest(t, b, nw, hdr, proto, req)
-		if status := decodeSubscribeStatusResponse(t, got); status != im.StatusInvalidAction {
+		if status := decodeSubscribeStatusResponse(t, got); status != contract.StatusInvalidAction {
 			t.Errorf("StatusResponse status = %v, want StatusInvalidAction (0x80)", status)
 		}
 		if n := mgr.Active(); n != 0 {
@@ -150,7 +151,7 @@ func TestHandleSubscribeRequest_NoMatchingPaths_RejectsInvalidAction(t *testing.
 		}
 
 		got := dispatchSubscribeTestRequest(t, b, nw, hdr, proto, req)
-		if status := decodeSubscribeStatusResponse(t, got); status != im.StatusInvalidAction {
+		if status := decodeSubscribeStatusResponse(t, got); status != contract.StatusInvalidAction {
 			t.Errorf("StatusResponse status = %v, want StatusInvalidAction (0x80)", status)
 		}
 		if n := mgr.Active(); n != 0 {
@@ -177,17 +178,17 @@ func TestHandleSubscribeRequest_ManagerRejection_SendsStatusResponse(t *testing.
 	tests := map[string]struct {
 		cfg        subscription.Config
 		req        im.SubscribeRequest
-		wantStatus im.StatusCode
+		wantStatus contract.Status
 	}{
 		"cadence inverted": {
 			cfg:        subscription.Config{},
 			req:        im.SubscribeRequest{MinIntervalFloor: 120, MaxIntervalCeiling: 60},
-			wantStatus: im.StatusInvalidAction,
+			wantStatus: contract.StatusInvalidAction,
 		},
 		"cadence inverted after clamp": {
 			cfg:        subscription.Config{MaxIntervalCeilingSeconds: 30, MinIntervalFloorSeconds: 60},
 			req:        im.SubscribeRequest{MinIntervalFloor: 0, MaxIntervalCeiling: 3600},
-			wantStatus: im.StatusInvalidAction,
+			wantStatus: contract.StatusInvalidAction,
 		},
 	}
 

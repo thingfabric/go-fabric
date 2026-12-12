@@ -18,7 +18,6 @@ import (
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestAvSettingsPresetsHeldToMaxPresets: a host's MPTZPresets longer than
@@ -45,7 +44,7 @@ func TestAvSettingsPresetsHeldToMaxPresets(t *testing.T) {
 	if err := a.SetAttributes(specbase.Values{avdef.AttrMptzPresets: three[:2]}); err != nil {
 		t.Fatal(err)
 	}
-	if err := invokeAv(a, avdef.CmdMptzSavePreset, avdef.MptzSavePresetRequest{Name: "c"}); statusOf(err) != im.StatusResourceExhausted {
+	if err := invokeAv(a, avdef.CmdMptzSavePreset, avdef.MptzSavePresetRequest{Name: "c"}); statusOf(err) != contract.StatusResourceExhausted {
 		t.Errorf("save with every preset taken: %v, want RESOURCE_EXHAUSTED", err)
 	}
 }
@@ -144,7 +143,7 @@ func TestProviderStoresNoStreamlessSession(t *testing.T) {
 		c.Port = streamlessProvider{&mockProvider{}}
 	})
 	_, err := p.MatterInvoke(peer(1, 0x55), wpdef.CmdSolicitOffer, solicit(wpdef.StreamUsageLiveView))
-	if statusOf(err) != im.StatusFailure {
+	if statusOf(err) != contract.StatusFailure {
 		t.Fatalf("SolicitOffer with a streamless session: %v, want FAILURE", err)
 	}
 	if n := len(p.Sessions()); n != 0 {
@@ -177,7 +176,7 @@ func TestProviderEndsTheSessionItCouldNotStore(t *testing.T) {
 			p, _ := newProvider(t, cameraStreams(), func(c *camera.ProviderConfig) {
 				c.Port = streamlessProvider{m}
 			})
-			if _, err := p.MatterInvoke(peer(1, 0x55), call.cmd, call.fields); statusOf(err) != im.StatusFailure {
+			if _, err := p.MatterInvoke(peer(1, 0x55), call.cmd, call.fields); statusOf(err) != contract.StatusFailure {
 				t.Fatalf("%s with a streamless session: %v, want FAILURE", name, err)
 			}
 			m.mu.Lock()

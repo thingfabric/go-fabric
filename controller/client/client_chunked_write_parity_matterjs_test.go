@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
@@ -90,7 +91,7 @@ func expectWritten(t *testing.T, statuses interaction.WriteStatuses, got, want [
 		t.Fatal("no statuses")
 	}
 	for _, s := range statuses {
-		if s.Status != im.StatusSuccess {
+		if s.Status != contract.StatusSuccess {
 			t.Fatalf("status %v", s.Status)
 		}
 	}
@@ -137,7 +138,7 @@ func TestClientChunkedWriteParity(t *testing.T) {
 			t.Fatalf("%d statuses, want 4", len(statuses))
 		}
 		for _, s := range statuses {
-			if s.Status != im.StatusDataVersionMismatch {
+			if s.Status != contract.StatusDataVersionMismatch {
 				t.Fatalf("status %v, want DataVersionMismatch", s.Status)
 			}
 		}
@@ -183,7 +184,7 @@ func TestClientChunkedWriteParity(t *testing.T) {
 			t.Fatalf("%d statuses, want %d", len(statuses), count)
 		}
 		for _, s := range statuses {
-			if s.Status != im.StatusSuccess {
+			if s.Status != contract.StatusSuccess {
 				t.Fatalf("status %v", s.Status)
 			}
 		}

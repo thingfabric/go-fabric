@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
 
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -247,7 +247,7 @@ func (g *GeneralCommissioning) persistTermsLocked(ctx context.Context, acc *term
 		v = strconv.FormatUint(uint64(acc.version), 10) + ":" + strconv.FormatUint(uint64(acc.acks), 10)
 	}
 	if err := g.tcSettings.SetSetting(ctx, store.SettingTermsAcceptance, v); err != nil {
-		return spec.Errorf(im.StatusFailure, "%w", fmt.Errorf("core: GeneralCommissioning: persist the terms acceptance: %w", err))
+		return spec.Errorf(contract.StatusFailure, "%w", fmt.Errorf("core: GeneralCommissioning: persist the terms acceptance: %w", err))
 	}
 	return nil
 }

@@ -227,7 +227,7 @@ func TestParityMatterJS_AccessControl_PASEForbiddenInACL(t *testing.T) {
 	paseEntry := []acldef.AccessControlEntryStruct{{Privilege: 5, AuthMode: 1, Subjects: spec.ValueOf([]uint64{1} /* PASE — forbidden per Matter §9.10.4.3 */), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1}}
 	// matter.js answers ConstraintError ("AuthMode for ACL must not be
 	// PASE", AccessControlServer.ts:200-201).
-	if _, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, paseEntry); statusOf(err) != im.StatusConstraintError {
+	if _, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, paseEntry); statusOf(err) != contract.StatusConstraintError {
 		t.Errorf("MatterWrite with PASE AuthMode: %v (status %v), want CONSTRAINT_ERROR — PASE is forbidden per matter.js", err, statusOf(err))
 	}
 }
@@ -245,7 +245,7 @@ func TestParityMatterJS_AccessControl_Administer_GroupAuthMode_Forbidden(t *test
 	badEntry := []acldef.AccessControlEntryStruct{{Privilege: 5, AuthMode: acldef.AccessControlEntryAuthModeEnum(3 /* Administer */), Subjects: spec.ValueOf([]uint64{1} /* Group — forbidden with Administer */), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1}}
 	// matter.js answers ConstraintError ("Group ACLs must not have
 	// Administer privilege", AccessControlServer.ts:221-226).
-	if _, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, badEntry); statusOf(err) != im.StatusConstraintError {
+	if _, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, badEntry); statusOf(err) != contract.StatusConstraintError {
 		t.Errorf("MatterWrite Administer+Group: %v (status %v), want CONSTRAINT_ERROR — matter.js forbids this combination", err, statusOf(err))
 	}
 }
@@ -299,7 +299,7 @@ func TestParityMatterJS_AccessControl_InvokeAlwaysErrors(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
 	for _, cmdID := range []uint32{0x00, 0x01, 0xFF} {
-		if _, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.CommandID(cmdID), nil); !errors.Is(err, im.ErrUnsupportedCommand) || statusOf(err) != im.StatusUnsupportedCommand {
+		if _, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.CommandID(cmdID), nil); !errors.Is(err, im.ErrUnsupportedCommand) || statusOf(err) != contract.StatusUnsupportedCommand {
 			t.Errorf("MatterInvoke(0x%02X): %v (status %v), want UNSUPPORTED_COMMAND — AccessControl has no commands", cmdID, err, statusOf(err))
 		}
 	}

@@ -18,7 +18,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
@@ -84,8 +83,8 @@ func TestGencomm_ArmThatWaitedForTheRollbackArmsNothingForAnEndedSession(t *test
 				close(release)
 				<-armed
 				synctest.Wait()
-				if c.wantErr && specserver.StatusOf(armErr) != im.StatusFailure {
-					t.Fatalf("the arm: status %v (%v), want %v", specserver.StatusOf(armErr), armErr, im.StatusFailure)
+				if c.wantErr && specserver.StatusOf(armErr) != contract.StatusFailure {
+					t.Fatalf("the arm: status %v (%v), want %v", specserver.StatusOf(armErr), armErr, contract.StatusFailure)
 				}
 				if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 0 {
 					t.Fatalf("%d fabric(s) survived the expiry", len(fabrics))

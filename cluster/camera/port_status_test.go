@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestProviderPortStatusError (#356): a ProviderPort's contract.StatusError
@@ -26,12 +25,12 @@ func TestProviderPortStatusError(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		err    error
-		status im.StatusCode
+		status contract.Status
 	}{
-		{"host status by value", contract.StatusError{Status: uint8(im.StatusInvalidInState), Message: "the relay takes the client's offer only"}, im.StatusInvalidInState},
-		{"host status by pointer", &contract.StatusError{Status: uint8(im.StatusBusy)}, im.StatusBusy},
-		{"IM status", spec.Errorf(im.StatusResourceExhausted, "no slot"), im.StatusResourceExhausted},
-		{"plain error", errors.New("relay down"), im.StatusFailure},
+		{"host status by value", contract.StatusError{Status: contract.StatusInvalidInState, Message: "the relay takes the client's offer only"}, contract.StatusInvalidInState},
+		{"host status by pointer", &contract.StatusError{Status: contract.StatusBusy}, contract.StatusBusy},
+		{"IM status", spec.Errorf(contract.StatusResourceExhausted, "no slot"), contract.StatusResourceExhausted},
+		{"plain error", errors.New("relay down"), contract.StatusFailure},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p, m := newProvider(t, cameraStreams())

@@ -25,7 +25,6 @@ import (
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The fixture's limits (:31-35).
@@ -130,7 +129,7 @@ func createZoneRequest(name string, vertices []zmdef.TwoDCartesianVertexStruct) 
 	return zmdef.CreateTwoDCartesianZoneRequest{Zone: zmdef.TwoDCartesianZoneStruct{Name: name, Use: zmdef.ZoneUseMotion, Vertices: vertices}}
 }
 
-func invokeZones(z *camera.Zones, cmdID datatype.CommandID, req any) (any, im.StatusCode) {
+func invokeZones(z *camera.Zones, cmdID datatype.CommandID, req any) (any, contract.Status) {
 	resp, err := z.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmdID, req)
 	return resp, statusOf(err)
 }
@@ -248,7 +247,7 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 	t.Run("InvokeCreateUpdateAndRemoveZoneCommands", func(t *testing.T) { // :349-397
 		z, m := newChipZones(t, twoDUser)
 		resp, st := invokeZones(z, zmdef.CmdCreateTwoDCartesianZone, createZoneRequest("Zone One", triangle(0)))
-		wantCode(t, "create", st, im.StatusSuccess)
+		wantCode(t, "create", st, contract.StatusSuccess)
 		// chip's delegate answered 1; the server assigns 0 to the first
 		// zone (ZoneManagementServer.ts:243-250 at db91886c).
 		if r, _ := resp.(zmdef.CreateTwoDCartesianZoneResponse); r.ZoneId != 0 || m.created != 1 || !slices.Equal(m.ids, []uint16{0}) {
@@ -261,12 +260,12 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 		_, st = invokeZones(z, zmdef.CmdUpdateTwoDCartesianZone, zmdef.UpdateTwoDCartesianZoneRequest{
 			ZoneId: 0, Zone: zmdef.TwoDCartesianZoneStruct{Name: "Zone Two", Use: zmdef.ZoneUseMotion, Vertices: triangle(100)},
 		})
-		wantCode(t, "update", st, im.StatusSuccess)
+		wantCode(t, "update", st, contract.StatusSuccess)
 		if zones := z.ZoneList(); m.updated != 1 || len(zones) != 1 || zones[0].TwoDCartesianZone.Name != "Zone Two" {
 			t.Fatalf("updated %d, zones %+v", m.updated, zones)
 		}
 		_, st = invokeZones(z, zmdef.CmdRemoveZone, zmdef.RemoveZoneRequest{ZoneId: 0})
-		wantCode(t, "remove", st, im.StatusSuccess)
+		wantCode(t, "remove", st, contract.StatusSuccess)
 		if m.removed != 1 || len(z.ZoneList()) != 0 {
 			t.Fatalf("removed %d, zones %d", m.removed, len(z.ZoneList()))
 		}

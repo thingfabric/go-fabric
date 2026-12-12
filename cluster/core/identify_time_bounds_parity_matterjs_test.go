@@ -31,13 +31,13 @@ func TestParityMatterJS_IdentifyTimeBounds(t *testing.T) {
 	t.Cleanup(id.Close)
 	for _, c := range []struct {
 		value any
-		want  im.StatusCode
+		want  contract.Status
 	}{
-		{uint64(70000), im.StatusConstraintError},
-		{uint32(65536), im.StatusConstraintError},
-		{int64(-1), im.StatusConstraintError},
-		{int(1 << 20), im.StatusConstraintError},
-		{"bad", im.StatusInvalidAction},
+		{uint64(70000), contract.StatusConstraintError},
+		{uint32(65536), contract.StatusConstraintError},
+		{int64(-1), contract.StatusConstraintError},
+		{int(1 << 20), contract.StatusConstraintError},
+		{"bad", contract.StatusInvalidAction},
 	} {
 		_, err := id.MatterWrite(ctx, 0x0000, c.value)
 		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != c.want {
@@ -66,12 +66,12 @@ func TestParityMatterJS_IdentifyCommandTimeBounds(t *testing.T) {
 	}
 	for _, c := range []struct {
 		fields any
-		want   im.StatusCode
+		want   contract.Status
 	}{
-		{map[uint8]any{0: uint64(70000)}, im.StatusConstraintError},
-		{uint32(65536), im.StatusConstraintError},
-		{int64(-1), im.StatusConstraintError},
-		{"bad", im.StatusInvalidAction},
+		{map[uint8]any{0: uint64(70000)}, contract.StatusConstraintError},
+		{uint32(65536), contract.StatusConstraintError},
+		{int64(-1), contract.StatusConstraintError},
+		{"bad", contract.StatusInvalidAction},
 	} {
 		_, err := id.MatterInvoke(ctx, 0x00, c.fields)
 		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != c.want {

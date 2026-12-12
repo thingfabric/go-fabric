@@ -573,11 +573,11 @@ func (r *OTASoftwareUpdateRequestor) MatterWrite(ctx context.Context, attrID dat
 	}
 	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if fabric == 0 {
-		return nil, spec.Errorf(im.StatusUnsupportedAccess, "core: OtaSoftwareUpdateRequestor: DefaultOTAProviders written without an accessing fabric")
+		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "core: OtaSoftwareUpdateRequestor: DefaultOTAProviders written without an accessing fabric")
 	}
 	written, ok := value.(spec.List[otadef.ProviderLocation])
 	if !ok {
-		return nil, spec.Errorf(im.StatusConstraintError, "core: OtaSoftwareUpdateRequestor: DefaultOTAProviders value %T", value)
+		return nil, spec.Errorf(contract.StatusConstraintError, "core: OtaSoftwareUpdateRequestor: DefaultOTAProviders value %T", value)
 	}
 	entries := make(spec.List[otadef.ProviderLocation], len(written))
 	for i, e := range written {
@@ -616,7 +616,7 @@ func (r *OTASoftwareUpdateRequestor) MatterWrite(ctx context.Context, attrID dat
 	for _, p := range next {
 		if seen[p.FabricIndex] {
 			r.writeMu.Unlock()
-			return nil, spec.Errorf(im.StatusConstraintError, "core: OtaSoftwareUpdateRequestor: Only one defaultOtaProviders entry per FabricIndex %d is allowed.", p.FabricIndex)
+			return nil, spec.Errorf(contract.StatusConstraintError, "core: OtaSoftwareUpdateRequestor: Only one defaultOtaProviders entry per FabricIndex %d is allowed.", p.FabricIndex)
 		}
 		seen[p.FabricIndex] = true
 	}
@@ -628,7 +628,7 @@ func (r *OTASoftwareUpdateRequestor) MatterWrite(ctx context.Context, attrID dat
 		}
 		if err := r.cfg.Store.ReplaceDefaultOTAProviders(context.WithoutCancel(ctx), fabric, rows); err != nil {
 			r.writeMu.Unlock()
-			return nil, spec.Errorf(im.StatusFailure, "core: OtaSoftwareUpdateRequestor: %s", err.Error())
+			return nil, spec.Errorf(contract.StatusFailure, "core: OtaSoftwareUpdateRequestor: %s", err.Error())
 		}
 	}
 	// The entries replace the fabric's own in the list as it is now: a
@@ -679,7 +679,7 @@ func (r *OTASoftwareUpdateRequestor) MatterInvoke(ctx context.Context, cmdID dat
 		}
 	}
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "core: OtaSoftwareUpdateRequestor: AnnounceOTAProvider fields %T", fields)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "core: OtaSoftwareUpdateRequestor: AnnounceOTAProvider fields %T", fields)
 	}
 	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if fabric == 0 {
@@ -754,7 +754,7 @@ func (r *OTASoftwareUpdateRequestor) deferAnnouncementLocked(a otaAnnouncement) 
 func (r *OTASoftwareUpdateRequestor) announceOtaProvider(ctx context.Context, fabric datatype.FabricIndex, req otadef.AnnounceOtaProviderRequest) error {
 	// :383-389: an accessing fabric is required.
 	if fabric == 0 {
-		return spec.Errorf(im.StatusUnsupportedAccess, "core: OtaSoftwareUpdateRequestor: announceOtaProvider not allowed without an accessing fabric.")
+		return spec.Errorf(contract.StatusUnsupportedAccess, "core: OtaSoftwareUpdateRequestor: announceOtaProvider not allowed without an accessing fabric.")
 	}
 	provider := otadef.ProviderLocation{FabricIndex: fabric, ProviderNodeId: req.ProviderNodeId, Endpoint: req.Endpoint}
 	var metadata []byte

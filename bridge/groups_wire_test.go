@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -93,7 +94,7 @@ func TestGroupsCommandsOverTheWire(t *testing.T) {
 			enc.PutUint(tlv.ContextTag(0), 0x0777)
 			enc.PutUTF8(tlv.ContextTag(1), "")
 		}))
-		if got := im.StatusCode(fields.mustChild(t, 0).El.Uint); got != im.StatusUnsupportedAccess {
+		if got := contract.Status(fields.mustChild(t, 0).El.Uint); got != contract.StatusUnsupportedAccess {
 			t.Fatalf("AddGroup unmapped = %v, want UnsupportedAccess", got)
 		}
 
@@ -107,7 +108,7 @@ func TestGroupsCommandsOverTheWire(t *testing.T) {
 		}
 
 		// RemoveAllGroups on the other lamp empties the table.
-		if _, _, status, isStatus := invokeResult(t, gh.invoke(lamps[1], groupsdef.ClusterID, 0x04, nil)); !isStatus || status != im.StatusSuccess {
+		if _, _, status, isStatus := invokeResult(t, gh.invoke(lamps[1], groupsdef.ClusterID, 0x04, nil)); !isStatus || status != contract.StatusSuccess {
 			t.Fatalf("RemoveAllGroups = %v", status)
 		}
 		if got := gh.readGroupTable(t); len(got) != 0 {
@@ -118,7 +119,7 @@ func TestGroupsCommandsOverTheWire(t *testing.T) {
 		if _, _, status, _ := invokeResult(t, gh.invoke(lamps[0], groupsdef.ClusterID, 0x05, func(enc *tlv.Encoder) {
 			enc.PutUint(tlv.ContextTag(0), 0x0101)
 			enc.PutUTF8(tlv.ContextTag(1), "x")
-		})); status != im.StatusSuccess {
+		})); status != contract.StatusSuccess {
 			t.Fatalf("AddGroupIfIdentifying = %v", status)
 		}
 		if got := gh.readGroupTable(t); len(got) != 0 {
@@ -155,7 +156,7 @@ func TestGroupsMalformedPayloadsOverTheWire(t *testing.T) {
 		}
 		for _, tc := range cases {
 			_, _, status, isStatus := invokeResult(t, gh.invoke(ep, groupsdef.ClusterID, tc.cmd, tc.fields))
-			if !isStatus || status != im.StatusInvalidCommand {
+			if !isStatus || status != contract.StatusInvalidCommand {
 				t.Errorf("%s: status %v (isStatus=%v), want InvalidCommand", tc.name, status, isStatus)
 			}
 		}
@@ -163,7 +164,7 @@ func TestGroupsMalformedPayloadsOverTheWire(t *testing.T) {
 		_, _, status, _ := invokeResult(t, gh.invoke(ep, groupsdef.ClusterID, 0x01, func(enc *tlv.Encoder) {
 			enc.PutUint(tlv.ContextTag(0), 0x1_0000)
 		}))
-		if status != im.StatusConstraintError {
+		if status != contract.StatusConstraintError {
 			t.Errorf("ViewGroup id 0x10000: %v, want ConstraintError", status)
 		}
 	})

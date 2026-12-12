@@ -85,7 +85,7 @@ func newAppHarness(t *testing.T, devices ...appDevice) *appHarness {
 
 // readAttribute reads one concrete attribute and returns its data node,
 // or the status when the report carries one.
-func (h *secureHarness) readAttribute(endpointID datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) (data tlvNode, status im.StatusCode, isStatus bool) {
+func (h *secureHarness) readAttribute(endpointID datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) (data tlvNode, status contract.Status, isStatus bool) {
 	h.t.Helper()
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
@@ -112,7 +112,7 @@ func (h *secureHarness) readAttribute(endpointID datatype.EndpointNumber, cluste
 		h.t.Fatalf("ReportData carries %d attribute reports, want 1", len(reports))
 	}
 	if st, ok := reports[0].child(0); ok {
-		return tlvNode{}, im.StatusCode(st.mustChild(h.t, 1).mustChild(h.t, 0).El.Uint), true
+		return tlvNode{}, contract.Status(st.mustChild(h.t, 1).mustChild(h.t, 0).El.Uint), true
 	}
 	return reports[0].mustChild(h.t, 1).mustChild(h.t, 2), 0, false
 }
@@ -207,7 +207,7 @@ func TestSmokeCoAlarmOverTheWire(t *testing.T) {
 		ep := h.endpoints[uint16(matteralarm.DeviceTypeSmokeCoAlarm)]
 
 		// SelfTestRequest: accepted, reaches the device, then Testing.
-		if _, _, status, isStatus := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), smokedef.ClusterID, smokedef.CmdSelfTestRequest, nil)); !isStatus || status != im.StatusSuccess {
+		if _, _, status, isStatus := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), smokedef.ClusterID, smokedef.CmdSelfTestRequest, nil)); !isStatus || status != contract.StatusSuccess {
 			t.Fatalf("SelfTestRequest = %v (status=%v)", status, isStatus)
 		}
 		if dev.selfTests != 1 {
@@ -217,7 +217,7 @@ func TestSmokeCoAlarmOverTheWire(t *testing.T) {
 			t.Errorf("ExpressedState over the wire = %d, want Testing", data.El.Uint)
 		}
 		// A second request while testing: Busy.
-		if _, _, status, _ := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), smokedef.ClusterID, smokedef.CmdSelfTestRequest, nil)); status != im.StatusBusy {
+		if _, _, status, _ := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), smokedef.ClusterID, smokedef.CmdSelfTestRequest, nil)); status != contract.StatusBusy {
 			t.Errorf("SelfTestRequest while testing = %v, want Busy", status)
 		}
 
@@ -232,12 +232,12 @@ func TestSmokeCoAlarmOverTheWire(t *testing.T) {
 		}
 		if st := h.writeAttribute(datatype.EndpointNumber(ep), smokedef.ClusterID, smokedef.AttrSmokeSensitivityLevel, func(enc *tlv.Encoder, tag tlv.Tag) {
 			enc.PutUint(tag, 7)
-		}); st != uint64(im.StatusConstraintError) {
+		}); st != uint64(contract.StatusConstraintError) {
 			t.Errorf("out-of-enum write status 0x%02X, want ConstraintError", st)
 		}
 		if st := h.writeAttribute(datatype.EndpointNumber(ep), smokedef.ClusterID, smokedef.AttrExpressedState, func(enc *tlv.Encoder, tag tlv.Tag) {
 			enc.PutUint(tag, 0)
-		}); st != uint64(im.StatusUnsupportedWrite) {
+		}); st != uint64(contract.StatusUnsupportedWrite) {
 			t.Errorf("ExpressedState write status 0x%02X, want UnsupportedWrite", st)
 		}
 
@@ -376,12 +376,12 @@ func TestFanControlOverTheWire(t *testing.T) {
 		// Out-of-range writes.
 		if st := h.writeAttribute(datatype.EndpointNumber(ep), fandef.ClusterID, fandef.AttrSpeedSetting, func(enc *tlv.Encoder, tag tlv.Tag) {
 			enc.PutUint(tag, 5)
-		}); st != uint64(im.StatusConstraintError) {
+		}); st != uint64(contract.StatusConstraintError) {
 			t.Errorf("SpeedSetting 5 > SpeedMax status 0x%02X", st)
 		}
 		if st := h.writeAttribute(datatype.EndpointNumber(ep), fandef.ClusterID, fandef.AttrSpeedMax, func(enc *tlv.Encoder, tag tlv.Tag) {
 			enc.PutUint(tag, 3)
-		}); st != uint64(im.StatusUnsupportedWrite) {
+		}); st != uint64(contract.StatusUnsupportedWrite) {
 			t.Errorf("SpeedMax write status 0x%02X, want UnsupportedWrite", st)
 		}
 
@@ -393,7 +393,7 @@ func TestFanControlOverTheWire(t *testing.T) {
 		if _, _, status, isStatus := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), fandef.ClusterID, fandef.CmdStep, func(enc *tlv.Encoder) {
 			enc.PutUint(tlv.ContextTag(0), uint64(fandef.StepDirectionDecrease))
 			enc.PutBool(tlv.ContextTag(1), true)
-		})); !isStatus || status != im.StatusSuccess {
+		})); !isStatus || status != contract.StatusSuccess {
 			t.Fatalf("Step = %v", status)
 		}
 		if data, _, _ := h.readAttribute(datatype.EndpointNumber(ep), fandef.ClusterID, fandef.AttrSpeedSetting); data.El.Uint != 4 {
@@ -402,13 +402,13 @@ func TestFanControlOverTheWire(t *testing.T) {
 		// A Step without its mandatory Direction: InvalidCommand.
 		if _, _, status, _ := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), fandef.ClusterID, fandef.CmdStep, func(enc *tlv.Encoder) {
 			enc.PutBool(tlv.ContextTag(1), true)
-		})); status != im.StatusInvalidCommand {
+		})); status != contract.StatusInvalidCommand {
 			t.Errorf("Step without Direction = %v, want InvalidCommand", status)
 		}
 		// An undefined Direction: ConstraintError.
 		if _, _, status, _ := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), fandef.ClusterID, fandef.CmdStep, func(enc *tlv.Encoder) {
 			enc.PutUint(tlv.ContextTag(0), 2)
-		})); status != im.StatusConstraintError {
+		})); status != contract.StatusConstraintError {
 			t.Errorf("Step Direction 2 = %v, want ConstraintError", status)
 		}
 	})
@@ -421,19 +421,19 @@ func TestFanStepDecoderRejectsMalformedFields(t *testing.T) {
 	cases := []struct {
 		name   string
 		fields func(enc *tlv.Encoder)
-		want   im.StatusCode
+		want   contract.Status
 	}{
-		{"direction not an integer", func(enc *tlv.Encoder) { enc.PutUTF8(tlv.ContextTag(0), "up") }, im.StatusInvalidCommand},
-		{"direction wider than enum8", func(enc *tlv.Encoder) { enc.PutUint16(tlv.ContextTag(0), 0x100) }, im.StatusConstraintError},
+		{"direction not an integer", func(enc *tlv.Encoder) { enc.PutUTF8(tlv.ContextTag(0), "up") }, contract.StatusInvalidCommand},
+		{"direction wider than enum8", func(enc *tlv.Encoder) { enc.PutUint16(tlv.ContextTag(0), 0x100) }, contract.StatusConstraintError},
 		{"wrap not a bool", func(enc *tlv.Encoder) {
 			enc.PutUint(tlv.ContextTag(0), 0)
 			enc.PutUint(tlv.ContextTag(1), 1)
-		}, im.StatusInvalidCommand},
+		}, contract.StatusInvalidCommand},
 		{"lowestOff a struct", func(enc *tlv.Encoder) {
 			enc.PutUint(tlv.ContextTag(0), 0)
 			enc.StartStruct(tlv.ContextTag(2))
 			_ = enc.EndContainer()
-		}, im.StatusInvalidCommand},
+		}, contract.StatusInvalidCommand},
 	}
 	for _, tc := range cases {
 		enc := tlv.NewEncoder()
@@ -536,7 +536,7 @@ func TestPumpOverTheWire(t *testing.T) {
 		}
 		if st := h.writeAttribute(datatype.EndpointNumber(ep), pumpdef.ClusterID, pumpdef.AttrOperationMode, func(enc *tlv.Encoder, tag tlv.Tag) {
 			enc.PutUint(tag, uint64(pumpdef.OperationModeLocal))
-		}); st != uint64(im.StatusConstraintError) {
+		}); st != uint64(contract.StatusConstraintError) {
 			t.Errorf("OperationMode Local status 0x%02X, want ConstraintError", st)
 		}
 		// Capacity unknown: null on the wire. MaxSpeed 0 at the smallest
@@ -566,7 +566,7 @@ func TestPumpOverTheWire(t *testing.T) {
 		}
 		if st := h.writeAttribute(datatype.EndpointNumber(ep), pumpdef.ClusterID, pumpdef.AttrOperationMode, func(enc *tlv.Encoder, tag tlv.Tag) {
 			enc.PutUint(tag, uint64(pumpdef.OperationModeNormal))
-		}); st != uint64(im.StatusUnsupportedAccess) {
+		}); st != uint64(contract.StatusUnsupportedAccess) {
 			t.Errorf("Operate-only OperationMode write status 0x%02X, want UnsupportedAccess", st)
 		}
 	})

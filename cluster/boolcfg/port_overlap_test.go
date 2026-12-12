@@ -87,7 +87,7 @@ func TestACommandKeepsAHostChangeMadeWhileItsPortRan(t *testing.T) {
 		srv := overlapServer(t, "suppressed")
 		_, err := srv.MatterInvoke(ctx, def.CmdSuppressAlarm, def.SuppressAlarmRequest{AlarmsToSuppress: def.AlarmModeVisual})
 		var sc im.StatusCodeError
-		if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusInvalidInState {
+		if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusInvalidInState {
 			t.Errorf("SuppressAlarm of an alarm cleared meanwhile: %v, want INVALID_IN_STATE", err)
 		}
 		if got := srv.State().AlarmsSuppressed; got != 0 {

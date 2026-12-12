@@ -17,7 +17,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 type keypad struct {
@@ -92,10 +91,10 @@ func TestLowPowerSleep(t *testing.T) {
 	}
 	port.err = errPort
 	_, err = invoke(t, srv, lowpowerdef.Definition, lowpowerdef.CmdSleep, lowpowerdef.SleepRequest{})
-	wantStatus(t, err, im.StatusFailure)
+	wantStatus(t, err, contract.StatusFailure)
 	// Fields of another type are INVALID_COMMAND.
 	_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), lowpowerdef.CmdSleep, "garbage")
-	wantStatus(t, err, im.StatusInvalidCommand)
+	wantStatus(t, err, contract.StatusInvalidCommand)
 	if _, err := media.NewLowPower(media.LowPowerConfig{}); !errors.Is(err, media.ErrNilPort) {
 		t.Errorf("no port: %v", err)
 	}
@@ -140,7 +139,7 @@ func (l *login) GetSetupPIN(_ context.Context, _ logindef.GetSetupPinRequest) (l
 func (l *login) Login(_ context.Context, req logindef.LoginRequest) error {
 	l.logins = append(l.logins, req)
 	if req.SetupPin != l.pin {
-		return contract.StatusError{Status: uint8(im.StatusUnsupportedAccess)}
+		return contract.StatusError{Status: contract.StatusUnsupportedAccess}
 	}
 	return nil
 }
@@ -170,7 +169,7 @@ func TestAccountLogin(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = invoke(t, srv, logindef.Definition, logindef.CmdLogin, logindef.LoginRequest{TempAccountIdentifier: "1234efgh5678abcd", SetupPin: "00000000"})
-	wantStatus(t, err, im.StatusUnsupportedAccess)
+	wantStatus(t, err, contract.StatusUnsupportedAccess)
 	if _, err := invoke(t, srv, logindef.Definition, logindef.CmdLogout, logindef.LogoutRequest{Node: &node}); err != nil {
 		t.Fatal(err)
 	}

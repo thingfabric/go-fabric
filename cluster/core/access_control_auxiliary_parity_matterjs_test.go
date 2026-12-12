@@ -295,7 +295,7 @@ func auxAccess(t *testing.T, p *fabrictest.Pair, fabric datatype.FabricIndex, ep
 		t.Fatal("the dispatcher checks no ACL")
 	}
 	subject := contract.Subject{AuthMode: datatype.AuthModeGroup, Fabric: fabric, Group: contract.GroupSubject{GroupID: auxGroup, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{ep}}}
-	return checker.CheckACL(contract.WithSubject(context.Background(), subject), subject, ep, auxOnOff, 3) == im.StatusSuccess
+	return checker.CheckACL(contract.WithSubject(context.Background(), subject), subject, ep, auxOnOff, 3) == contract.StatusSuccess
 }
 
 // viewAccess is the device's access check for the cases' CASE subject: View
@@ -303,7 +303,7 @@ func auxAccess(t *testing.T, p *fabrictest.Pair, fabric datatype.FabricIndex, ep
 func viewAccess(t *testing.T, p *fabrictest.Pair, fabric datatype.FabricIndex) bool {
 	t.Helper()
 	checker := p.Device.Node().Bridge().Dispatcher().(im.ACLChecker)
-	return checker.CheckACL(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, NodeID: auxViewSubject}, 0, 0x0028, 1) == im.StatusSuccess
+	return checker.CheckACL(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, NodeID: auxViewSubject}, 0, 0x0028, 1) == contract.StatusSuccess
 }
 
 // realACL is node.stateOf(AccessControlServer).acl of the fabric.
@@ -432,7 +432,7 @@ func TestAccessControlAuxiliaryLocalWrite(t *testing.T) {
 			return err
 		})
 
-		if statusOf(err) != im.StatusFailure {
+		if statusOf(err) != contract.StatusFailure {
 			t.Errorf("local write with AuxiliaryType: %v, want Failure", err)
 		}
 		if got := realACL(t, p, fabric); len(got) != len(before) {

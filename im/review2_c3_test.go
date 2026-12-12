@@ -123,7 +123,7 @@ func TestInvokeResponseFieldsATypedReaderRejectFailTheResponse(t *testing.T) {
 		t.Errorf("err = %v, want it to wrap ErrInvalidInvokeRequest", err)
 	}
 	var sce StatusCodeError
-	if !errors.As(err, &sce) || sce.MatterStatusCode() != StatusConstraintError {
+	if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusConstraintError {
 		t.Errorf("err = %v, want it to carry the reader's ConstraintError", err)
 	}
 
@@ -166,9 +166,9 @@ func TestInvokeResponseFieldsATypedReaderRejectFailTheResponse(t *testing.T) {
 // mandatory field, returned after it read the container's end.
 type missingFieldReject struct{}
 
-func (missingFieldReject) Error() string                 { return "missing mandatory field" }
-func (missingFieldReject) MatterStatusCode() StatusCode  { return StatusInvalidCommand }
-func (missingFieldReject) FieldsContainerConsumed() bool { return true }
+func (missingFieldReject) Error() string                     { return "missing mandatory field" }
+func (missingFieldReject) MatterStatusCode() contract.Status { return contract.StatusInvalidCommand }
+func (missingFieldReject) FieldsContainerConsumed() bool     { return true }
 
 // TestInvokeResponseWithoutMandatedFieldsIsDiscarded (decision 535): a
 // command response whose CommandDataIB carries no CommandFields while the
@@ -295,24 +295,24 @@ type holdRaceDispatcher struct {
 }
 
 func (d *holdRaceDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
-	return []ReadResult{{Path: p, Status: StatusSuccess}}
+	return []ReadResult{{Path: p, Status: contract.StatusSuccess}}
 }
 
 func (d *holdRaceDispatcher) Write(_ context.Context, subject contract.Subject, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
 	d.writes++
-	return []WriteResult{{Path: p, Status: StatusSuccess}}
+	return []WriteResult{{Path: p, Status: contract.StatusSuccess}}
 }
 
 func (d *holdRaceDispatcher) Invoke(context.Context, contract.Subject, ConcreteCommandPath, any) InvokeResult {
 	return InvokeResult{}
 }
 
-func (d *holdRaceDispatcher) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) StatusCode {
+func (d *holdRaceDispatcher) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {
 	if d.onACL != nil {
 		d.onACL()
 		d.onACL = nil
 	}
-	return StatusSuccess
+	return contract.StatusSuccess
 }
 
 // TestSingleWriteIsBusyOnAHoldTakenSinceBusyBefore (R2-C2-conc-0554): a
@@ -337,7 +337,7 @@ func TestSingleWriteIsBusyOnAHoldTakenSinceBusyBefore(t *testing.T) {
 		if d.writes != 0 {
 			t.Errorf("more=%v: the write was applied %d times under another interaction's hold", more, d.writes)
 		}
-		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != StatusBusy {
+		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != contract.StatusBusy {
 			t.Errorf("more=%v: responses %+v, want one BUSY", more, resp.Responses)
 		}
 		if len(tx.held) != 0 {

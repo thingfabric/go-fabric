@@ -30,7 +30,7 @@ func (d *endpointsDispatcher) at(ep datatype.EndpointNumber) []ReadResult {
 	for a := d.attrs - 1; a >= 0; a-- { // descending: Ascending must sort
 		out = append(out, ReadResult{
 			Path:  ConcreteAttributePath{Endpoint: ep, Cluster: 6, Attribute: datatype.AttributeID(a), HasEndpoint: true, HasCluster: true, HasAttribute: true},
-			Value: AttributeValue{Value: uint32(a)}, Status: StatusSuccess,
+			Value: AttributeValue{Value: uint32(a)}, Status: contract.StatusSuccess,
 		})
 	}
 	d.produced += len(out)
@@ -155,8 +155,8 @@ func TestAttributeExpansionLeavesTheDispatchersSlice(t *testing.T) {
 			return ConcreteAttributePath{Endpoint: 3, Cluster: 6, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		}
 		d := &retainedDispatcher{results: []ReadResult{
-			{Path: path(2), Value: AttributeValue{Value: true}, Status: StatusSuccess},
-			{Path: path(1), Value: AttributeValue{Value: false}, Status: StatusSuccess},
+			{Path: path(2), Value: AttributeValue{Value: true}, Status: contract.StatusSuccess},
+			{Path: path(1), Value: AttributeValue{Value: false}, Status: contract.StatusSuccess},
 		}}
 		want := slices.Clone(d.results)
 		request := []ConcreteAttributePath{{Endpoint: 3, Cluster: 6, HasEndpoint: true, HasCluster: true}}
@@ -205,9 +205,9 @@ func TestAttributeExpansionStatusOnlyForConcretePath(t *testing.T) {
 		return ConcreteAttributePath{Endpoint: 3, Cluster: 6, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	}
 	d := &retainedDispatcher{results: []ReadResult{
-		{Path: at(1), Status: StatusUnsupportedAttribute},
-		{Path: at(2), Value: AttributeValue{Value: true}, Status: StatusSuccess},
-		{Path: at(3), Status: StatusFailure},
+		{Path: at(1), Status: contract.StatusUnsupportedAttribute},
+		{Path: at(2), Value: AttributeValue{Value: true}, Status: contract.StatusSuccess},
+		{Path: at(3), Status: contract.StatusFailure},
 	}}
 	for _, tc := range []struct {
 		name string
@@ -237,25 +237,25 @@ type statusOrderDispatcher struct{ fakeDispatcher }
 
 // AttributePathStatus answers a concrete path with the status its read
 // answers, so every status goes first as the read decides it.
-func (d statusOrderDispatcher) AttributePathStatus(ctx context.Context, subject contract.Subject, p ConcreteAttributePath) StatusCode {
+func (d statusOrderDispatcher) AttributePathStatus(ctx context.Context, subject contract.Subject, p ConcreteAttributePath) contract.Status {
 	for _, r := range d.Read(ctx, subject, p) {
-		if r.Status != StatusSuccess {
+		if r.Status != contract.StatusSuccess {
 			return r.Status
 		}
 	}
-	return StatusSuccess
+	return contract.StatusSuccess
 }
 
 func (statusOrderDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	value := func(attr datatype.AttributeID) ReadResult {
 		return ReadResult{
 			Path:  ConcreteAttributePath{Endpoint: 2, Cluster: p.Cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true},
-			Value: AttributeValue{Value: attr}, Status: StatusSuccess,
+			Value: AttributeValue{Value: attr}, Status: contract.StatusSuccess,
 		}
 	}
 	switch {
 	case p.Cluster == 0x0999:
-		return []ReadResult{{Path: p, Status: StatusUnsupportedCluster}}
+		return []ReadResult{{Path: p, Status: contract.StatusUnsupportedCluster}}
 	case p.HasAttribute:
 		return []ReadResult{value(p.Attribute)}
 	default:
@@ -263,11 +263,11 @@ func (statusOrderDispatcher) Read(_ context.Context, subject contract.Subject, p
 	}
 }
 
-func (statusOrderDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, clusterID datatype.ClusterID, _ datatype.Privilege) StatusCode {
+func (statusOrderDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, clusterID datatype.ClusterID, _ datatype.Privilege) contract.Status {
 	if clusterID == 0x0300 {
-		return StatusUnsupportedAccess
+		return contract.StatusUnsupportedAccess
 	}
-	return StatusSuccess
+	return contract.StatusSuccess
 }
 
 // TestReadReportsStatusesFirst (review II, R2-P4-imread-06): the statuses
@@ -294,18 +294,18 @@ func TestReadReportsStatusesFirst(t *testing.T) {
 	got := HandleReadRequest(ctx, &statusOrderDispatcher{}, contract.SubjectOf(ctx), req).Reports
 	type entry struct {
 		path   ConcreteAttributePath
-		status StatusCode
+		status contract.Status
 	}
 	want := []entry{
-		{at(0x0999, 0x0000), StatusUnsupportedCluster},
-		{at(0x0300, 0x0000), StatusUnsupportedAccess},
-		{at(0x0006, 0xFFFD), StatusSuccess},
-		{at(0x0006, 0x0000), StatusSuccess},
-		{at(0x0006, 0xFFFD), StatusSuccess},
+		{at(0x0999, 0x0000), contract.StatusUnsupportedCluster},
+		{at(0x0300, 0x0000), contract.StatusUnsupportedAccess},
+		{at(0x0006, 0xFFFD), contract.StatusSuccess},
+		{at(0x0006, 0x0000), contract.StatusSuccess},
+		{at(0x0006, 0xFFFD), contract.StatusSuccess},
 	}
 	order := make([]entry, 0, len(got))
 	for _, r := range got {
-		st := StatusSuccess
+		st := contract.StatusSuccess
 		if r.IsStatus {
 			st = r.Status.Status
 		}
@@ -335,11 +335,11 @@ func (d *checkingStatusOrderDispatcher) Read(ctx context.Context, subject contra
 	return d.statusOrderDispatcher.Read(ctx, subject, p)
 }
 
-func (*checkingStatusOrderDispatcher) AttributePathStatus(_ context.Context, subject contract.Subject, p ConcreteAttributePath) StatusCode {
+func (*checkingStatusOrderDispatcher) AttributePathStatus(_ context.Context, subject contract.Subject, p ConcreteAttributePath) contract.Status {
 	if p.Cluster == 0x0999 {
-		return StatusUnsupportedCluster
+		return contract.StatusUnsupportedCluster
 	}
-	return StatusSuccess
+	return contract.StatusSuccess
 }
 
 // TestReadReportsStatusesFirstReadsEachPathOnce (review II,
@@ -366,19 +366,19 @@ func TestReadReportsStatusesFirstReadsEachPathOnce(t *testing.T) {
 	got := HandleReadRequest(ctx, d, contract.SubjectOf(ctx), req).Reports
 	want := []struct {
 		path   ConcreteAttributePath
-		status StatusCode
+		status contract.Status
 	}{
-		{at(0x0999, 0x0000), StatusUnsupportedCluster},
-		{at(0x0300, 0x0000), StatusUnsupportedAccess},
-		{at(0x0006, 0xFFFD), StatusSuccess},
-		{at(0x0006, 0x0000), StatusSuccess},
-		{at(0x0006, 0xFFFD), StatusSuccess},
+		{at(0x0999, 0x0000), contract.StatusUnsupportedCluster},
+		{at(0x0300, 0x0000), contract.StatusUnsupportedAccess},
+		{at(0x0006, 0xFFFD), contract.StatusSuccess},
+		{at(0x0006, 0x0000), contract.StatusSuccess},
+		{at(0x0006, 0xFFFD), contract.StatusSuccess},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("reports %+v, want %d", got, len(want))
 	}
 	for i, r := range got {
-		st := StatusSuccess
+		st := contract.StatusSuccess
 		if r.IsStatus {
 			st = r.Status.Status
 		}

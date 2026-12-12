@@ -15,7 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -146,7 +145,7 @@ func NewLaundryWasherControls(cfg WasherConfig) (*WasherServer, error) {
 // speed — CONSTRAINT_ERROR otherwise (LaundryWasherControlsCluster.cpp:115-130).
 func (s *WasherServer) checkSpin(spin *uint8) error {
 	if spin != nil && int(*spin) >= len(s.speeds) {
-		return spec.Errorf(im.StatusConstraintError, "laundrywashercontrols: SpinSpeedCurrent %d, %d spin speeds", *spin, len(s.speeds))
+		return spec.Errorf(contract.StatusConstraintError, "laundrywashercontrols: SpinSpeedCurrent %d, %d spin speeds", *spin, len(s.speeds))
 	}
 	return nil
 }
@@ -158,7 +157,7 @@ func (s *WasherServer) checkSpin(spin *uint8) error {
 // of script/clustergen), so TC-WASHERCTRL-2.2 step 6 gets chip's answer.
 func (s *WasherServer) checkRinses(r lwc.NumberOfRinsesEnum) error {
 	if !slices.Contains(s.rinses, r) {
-		return spec.Errorf(im.StatusInvalidInState, "laundrywashercontrols: NumberOfRinses %d not supported", r)
+		return spec.Errorf(contract.StatusInvalidInState, "laundrywashercontrols: NumberOfRinses %d not supported", r)
 	}
 	return nil
 }
@@ -241,7 +240,7 @@ func (s *WasherServer) NumberOfRinses() lwc.NumberOfRinsesEnum {
 // as a controller's write is.
 func (s *WasherServer) SetSpinSpeedCurrent(spin *uint8) error {
 	if !s.HasFeature(lwc.FeatureSpin) {
-		return spec.Errorf(im.StatusUnsupportedAttribute, "laundrywashercontrols: SpinSpeedCurrent needs SPIN")
+		return spec.Errorf(contract.StatusUnsupportedAttribute, "laundrywashercontrols: SpinSpeedCurrent needs SPIN")
 	}
 	if err := s.checkSpin(spin); err != nil {
 		return err
@@ -253,7 +252,7 @@ func (s *WasherServer) SetSpinSpeedCurrent(spin *uint8) error {
 // as a controller's write is.
 func (s *WasherServer) SetNumberOfRinses(r lwc.NumberOfRinsesEnum) error {
 	if !s.HasFeature(lwc.FeatureRinse) {
-		return spec.Errorf(im.StatusUnsupportedAttribute, "laundrywashercontrols: NumberOfRinses needs RINSE")
+		return spec.Errorf(contract.StatusUnsupportedAttribute, "laundrywashercontrols: NumberOfRinses needs RINSE")
 	}
 	if err := s.checkRinses(r); err != nil {
 		return err
@@ -291,7 +290,7 @@ func NewLaundryDryerControls(cfg DryerConfig) (*DryerServer, error) {
 // (LaundryDryerControlsCluster.cpp:47-53).
 func (s *DryerServer) checkLevel(level *ldc.DrynessLevelEnum) error {
 	if level != nil && !slices.Contains(s.levels, *level) {
-		return spec.Errorf(im.StatusConstraintError, "laundrydryercontrols: SelectedDrynessLevel %d not supported", *level)
+		return spec.Errorf(contract.StatusConstraintError, "laundrydryercontrols: SelectedDrynessLevel %d not supported", *level)
 	}
 	return nil
 }

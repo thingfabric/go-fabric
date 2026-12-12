@@ -90,7 +90,7 @@ func TestFleetWireShapes(t *testing.T) {
 		var findings []string
 		read := 0
 		for _, r := range results {
-			if r.Status != im.StatusSuccess {
+			if r.Status != contract.StatusSuccess {
 				continue
 			}
 			read++

@@ -17,8 +17,8 @@ import (
 	lcfgdef "thingfabric.dev/go-fabric/cluster/spec/localizationconfiguration"
 	tfldef "thingfabric.dev/go-fabric/cluster/spec/timeformatlocalization"
 	unitdef "thingfabric.dev/go-fabric/cluster/spec/unitlocalization"
+	"thingfabric.dev/go-fabric/contract"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
@@ -167,7 +167,7 @@ func TestLocalizationConfigurationStoredParityMatterJS(t *testing.T) {
 		t.Helper()
 		st, eps := &settingsRecorder{Port: memstore.New()}, epmem.New()
 		first := localizationRun(t, st, eps, []string{"en-US", "de-DE"}, nil)
-		if got := dispatchWrite(t, first, path, "de-DE"); got != im.StatusSuccess {
+		if got := dispatchWrite(t, first, path, "de-DE"); got != contract.StatusSuccess {
 			t.Fatalf("write of de-DE: %v", got)
 		}
 		if err := first.Stop(t.Context()); err != nil {
@@ -215,7 +215,7 @@ func TestUnitLocalizationStoredParityMatterJS(t *testing.T) {
 		ctx := t.Context()
 		st, eps := &settingsRecorder{Port: memstore.New()}, epmem.New()
 		first := localizationRun(t, st, eps, nil, nil)
-		if got := dispatchWrite(t, first, path, uint64(unitdef.TempUnitFahrenheit)); got != im.StatusSuccess {
+		if got := dispatchWrite(t, first, path, uint64(unitdef.TempUnitFahrenheit)); got != contract.StatusSuccess {
 			t.Fatalf("write of Fahrenheit: %v", got)
 		}
 		if err := first.Stop(ctx); err != nil {
@@ -258,7 +258,7 @@ func TestTimeFormatLocalizationStoredParityMatterJS(t *testing.T) {
 		ctx := t.Context()
 		st, eps := &settingsRecorder{Port: memstore.New()}, epmem.New()
 		first := localizationRun(t, st, eps, nil, nil)
-		if got := dispatchWrite(t, first, attrPath(0, tfldef.ClusterID, tfldef.AttrHourFormat), uint64(tfldef.HourFormatV12Hr)); got != im.StatusSuccess {
+		if got := dispatchWrite(t, first, attrPath(0, tfldef.ClusterID, tfldef.AttrHourFormat), uint64(tfldef.HourFormatV12Hr)); got != contract.StatusSuccess {
 			t.Fatalf("write of 12Hr: %v", got)
 		}
 		if err := first.Stop(ctx); err != nil {

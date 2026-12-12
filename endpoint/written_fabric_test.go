@@ -45,7 +45,7 @@ func TestWrittenFabricScopedListCarriesTheAccessingFabric(t *testing.T) {
 		srv := &appendScopeServer{}
 		d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))
 		res := d.WriteAuthorized(ctx, contract.SubjectOf(ctx), path, im.AttributeValue{Value: item}, nil)
-		if len(res) != 1 || res[0].Status != im.StatusSuccess {
+		if len(res) != 1 || res[0].Status != contract.StatusSuccess {
 			t.Fatalf("results %+v, want one Success", res)
 		}
 		if len(srv.writes) != 1 {
@@ -136,7 +136,7 @@ func TestFabricScopedWriteWithoutAnAccessingFabricIsRefused(t *testing.T) {
 		path := concreteAttrPath(2, appendScopeCluster, appendScopeAttr)
 		path.ListAppend = appendWrite
 		res := d.WriteAuthorized(ctx, contract.SubjectOf(ctx), path, im.AttributeValue{Value: []ownedEntry{{1, 0}}}, nil)
-		if len(res) != 1 || res[0].Status != im.StatusUnsupportedAccess {
+		if len(res) != 1 || res[0].Status != contract.StatusUnsupportedAccess {
 			t.Errorf("append=%v concrete: results %+v, want one UnsupportedAccess", appendWrite, res)
 		}
 		wild := path

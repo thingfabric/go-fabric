@@ -22,6 +22,7 @@ import (
 	"testing"
 
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
+	"thingfabric.dev/go-fabric/contract"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -221,7 +222,7 @@ func checkGroupsFixture(t *testing.T, f groupWireFixture) {
 			t.Fatalf("encoded %s\n  matter.js %s", got, f.BytesHex)
 		}
 	}
-	status := im.StatusCode(fx.Status)
+	status := contract.Status(fx.Status)
 	switch f.Command {
 	case "AddGroup":
 		if got := decoded(0x00); got != (groupsdef.AddGroupRequest{GroupId: fx.GroupID, GroupName: fx.GroupName}) {

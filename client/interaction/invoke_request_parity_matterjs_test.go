@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -47,7 +48,7 @@ func invokeCaptured(t *testing.T, path im.ConcreteCommandPath, fields spec.Encod
 	done := invokeAsync(c, path, fields, opts)
 	req := s.next(t)
 	if req.proto.Opcode == im.OpcodeTimedRequest {
-		s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, im.StatusSuccess))
+		s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, contract.StatusSuccess))
 		req = s.next(t)
 	}
 	if req.proto.Opcode != im.OpcodeInvokeRequest {
@@ -58,7 +59,7 @@ func invokeCaptured(t *testing.T, path im.ConcreteCommandPath, fields spec.Encod
 		t.Fatal(err)
 	}
 	s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeInvokeResponse, invokeResponse(t, false,
-		im.InvokeResponseEntry{Path: path, IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess}}))
+		im.InvokeResponseEntry{Path: path, IsStatus: true, Status: im.StatusIB{Status: contract.StatusSuccess}}))
 	if r := await(t, done); r.err != nil {
 		t.Fatal(r.err)
 	}

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -106,7 +107,7 @@ func TestRewriteInvokeResponseCommand_StatusEntryUnchanged(t *testing.T) {
 			Command: requestCmdID,
 		},
 		IsStatus: true,
-		Status:   im.StatusIB{Status: im.StatusUnsupportedCommand},
+		Status:   im.StatusIB{Status: contract.StatusUnsupportedCommand},
 	}
 
 	rewriteInvokeResponseCommand(&ent)

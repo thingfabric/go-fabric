@@ -13,9 +13,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/netinfra"
 	tdir "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory"
 	wdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkmanagement"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -59,7 +59,7 @@ func TestNetinfraOverTheWire(t *testing.T) {
 
 	_, err = fabrictest.InvokeUntimed(ctx, pair, ep, tdir.AddNetworkRequest{OperationalDataset: dataset1})
 	var se *client.StatusError
-	if !errors.As(err, &se) || se.Status != im.StatusNeedsTimedInteraction {
+	if !errors.As(err, &se) || se.Status != contract.StatusNeedsTimedInteraction {
 		t.Errorf("untimed AddNetwork: %v, want NEEDS_TIMED_INTERACTION", err)
 	}
 	_, err = fabrictest.InvokeTimed(ctx, pair, ep, tdir.AddNetworkRequest{OperationalDataset: dataset1})
@@ -68,7 +68,7 @@ func TestNetinfraOverTheWire(t *testing.T) {
 	pref := client.AttributeAt(ep, tdir.ClusterID, tdir.AttrPreferredExtendedPanId)
 	mustT(t, fabrictest.Write(ctx, pair, pref, octets(exPanID1)))
 	err = fabrictest.Write(ctx, pair, pref, octets(exPanID2))
-	if !errors.As(err, &se) || se.Status != im.StatusConstraintError {
+	if !errors.As(err, &se) || se.Status != contract.StatusConstraintError {
 		t.Errorf("write of an unknown network: %v, want CONSTRAINT_ERROR", err)
 	}
 

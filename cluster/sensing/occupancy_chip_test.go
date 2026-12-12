@@ -28,7 +28,6 @@ import (
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -120,7 +119,7 @@ func TestOccupancyHoldTimeAttribute(t *testing.T) {
 		t.Errorf("SetHoldTime 150 again: %v", err)
 	}
 	for _, h := range []uint16{5, 250} { // 3, 4
-		if err := setHoldTime(o, h); statusOf(err) != im.StatusConstraintError && err == nil {
+		if err := setHoldTime(o, h); statusOf(err) != contract.StatusConstraintError && err == nil {
 			t.Errorf("SetHoldTime %d: %v, want refused", h, err)
 		}
 	}
@@ -139,7 +138,7 @@ func TestOccupancyHoldTimeAttribute(t *testing.T) {
 		t.Errorf("write the PIR alias 120: %v, HoldTime %d", err, readU16(t, o, uint32(occdef.AttrHoldTime)))
 	}
 	for _, h := range []uint16{5, 250} { // 10, 11
-		if err := writeU16(o, uint32(occdef.AttrHoldTime), h); statusOf(err) != im.StatusConstraintError {
+		if err := writeU16(o, uint32(occdef.AttrHoldTime), h); statusOf(err) != contract.StatusConstraintError {
 			t.Errorf("write %d: %v, want CONSTRAINT_ERROR", h, err)
 		}
 	}
@@ -348,7 +347,7 @@ func TestOccupancyConstructorHoldsHoldTimeToTheLimits(t *testing.T) {
 			Features: occdef.FeaturePassiveInfrared, Attributes: holdTimeAttrs,
 			HoldTimeLimits: occLimits(10, 20, 15), HoldTime: ptr(h), Clock: newFake(),
 		})
-		if statusOf(err) != im.StatusConstraintError {
+		if statusOf(err) != contract.StatusConstraintError {
 			t.Errorf("HoldTime %d: %v, want CONSTRAINT_ERROR", h, err)
 		}
 	}

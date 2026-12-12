@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -38,7 +39,7 @@ func TestRequestWithAnIncorrectAckIsNotProcessed(t *testing.T) {
 		p := newIMPeer(t, b, nw)
 		const x = 0x4302
 		p.send(x, im.OpcodeTimedRequest, timedRequestBytes(t, 30000))
-		if got := p.status(); got != im.StatusSuccess {
+		if got := p.status(); got != contract.StatusSuccess {
 			t.Fatalf("TimedRequest: %v", got)
 		}
 		outstanding, ok := pendingCounterOfExchange(b, paseTestSessionID, x)
@@ -121,7 +122,7 @@ func TestAckClearsOnlyItsExchangesMessage(t *testing.T) {
 		const x, y, z = 0x4303, 0x4304, 0x4305
 		for _, ex := range []uint16{x, y} {
 			p.send(datatype.ExchangeID(ex), im.OpcodeTimedRequest, timedRequestBytes(t, 30000))
-			if got := p.status(); got != im.StatusSuccess {
+			if got := p.status(); got != contract.StatusSuccess {
 				t.Fatalf("TimedRequest on %#x: %v", ex, got)
 			}
 		}

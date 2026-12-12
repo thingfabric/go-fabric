@@ -66,7 +66,7 @@ func TestBridgedNodeLabelWriteSticks(t *testing.T) {
 		Endpoint: ep, Cluster: 0x0039, Attribute: 0x0005,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,
 	}, im.AttributeValue{Value: "Garden"})
-	if len(res) != 1 || res[0].Status != im.StatusSuccess {
+	if len(res) != 1 || res[0].Status != contract.StatusSuccess {
 		t.Fatalf("write %+v", res)
 	}
 	if got := label(d, ep); got != "Garden" {

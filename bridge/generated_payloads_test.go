@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -55,12 +56,12 @@ func TestGeneratedRequestDecoding(t *testing.T) {
 	b, _ := enc.Bytes()
 	dec := tlv.NewDecoder(b)
 	open, _ := dec.Next()
-	if _, err := commandFieldsReader(im.WildcardCommandPath{Cluster: alias.ID, Command: rvcrunmode.CmdChangeToMode}, dec, open); !isStatus(err, im.StatusConstraintError) {
+	if _, err := commandFieldsReader(im.WildcardCommandPath{Cluster: alias.ID, Command: rvcrunmode.CmdChangeToMode}, dec, open); !isStatus(err, contract.StatusConstraintError) {
 		t.Errorf("NewMode 300: %v", err)
 	}
 }
 
-func isStatus(err error, status im.StatusCode) bool {
+func isStatus(err error, status contract.Status) bool {
 	var sce im.StatusCodeError
 	return errors.As(err, &sce) && sce.MatterStatusCode() == status
 }

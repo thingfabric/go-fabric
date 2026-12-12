@@ -144,7 +144,7 @@ func TestParityMatterJS_CommissioningWindow_DurationInvalidReturnsInvalidCommand
 	if !errors.As(bridge.ErrCommissioningWindowDurationInvalid, &sc) {
 		t.Fatal("ErrCommissioningWindowDurationInvalid does not implement im.StatusCodeError")
 	}
-	if sc.MatterStatusCode() != im.StatusInvalidCommand {
+	if sc.MatterStatusCode() != contract.StatusInvalidCommand {
 		t.Errorf("MatterStatusCode()=0x%02X, want StatusInvalidCommand (0x85)", sc.MatterStatusCode())
 	}
 }

@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -48,7 +47,7 @@ func TestBindingRefusesARemovedFabricsWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := b.MatterWrite(fabricCtx(2), 0x0000, []bindingdef.TargetStruct{entry})
-	if code := statusOf(err); code != im.StatusUnsupportedAccess {
+	if code := statusOf(err); code != contract.StatusUnsupportedAccess {
 		t.Errorf("write of removed fabric 2: %v, want UNSUPPORTED_ACCESS", err)
 	}
 	if got := st.stored(); len(got) != 0 {
@@ -62,7 +61,7 @@ func TestBindingRefusesARemovedFabricsWrite(t *testing.T) {
 	if err := closed.Persist(core.BindingConfig{Save: (&bindingStore{}).save}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := closed.MatterWrite(fabricCtx(1), 0x0000, []bindingdef.TargetStruct{entry}); statusOf(err) != im.StatusUnsupportedAccess {
+	if _, err := closed.MatterWrite(fabricCtx(1), 0x0000, []bindingdef.TargetStruct{entry}); statusOf(err) != contract.StatusUnsupportedAccess {
 		t.Errorf("persisted Binding without a fabric source: %v, want UNSUPPORTED_ACCESS", err)
 	}
 }
@@ -79,7 +78,7 @@ func TestICDRegistrationOfARemovedFabricStoresNothing(t *testing.T) {
 	}
 	_, err := s.MatterInvoke(icdInvokeCtx(2, privAdminister), icddef.CmdRegisterClient,
 		icddef.RegisterClientRequest{CheckInNodeId: 9, MonitoredSubject: 9, Key: icdKey(1)})
-	if icdStatus(err) != im.StatusUnsupportedAccess {
+	if icdStatus(err) != contract.StatusUnsupportedAccess {
 		t.Errorf("RegisterClient of removed fabric 2: %v, want UNSUPPORTED_ACCESS", err)
 	}
 	regs, err := st.ListICDRegistrations(t.Context())
@@ -102,7 +101,7 @@ func TestFabricChecksFailClosedWithoutASource(t *testing.T) {
 	if err := withSource.Persist(core.BindingConfig{Fabrics: fabricList{1}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := withSource.MatterWrite(fabricCtx(2), 0x0000, []bindingdef.TargetStruct{entry}); statusOf(err) != im.StatusUnsupportedAccess {
+	if _, err := withSource.MatterWrite(fabricCtx(2), 0x0000, []bindingdef.TargetStruct{entry}); statusOf(err) != contract.StatusUnsupportedAccess {
 		t.Errorf("in-memory Binding with a source, removed fabric 2: %v, want UNSUPPORTED_ACCESS", err)
 	}
 	if _, err := withSource.MatterWrite(fabricCtx(1), 0x0000, []bindingdef.TargetStruct{entry}); err != nil {
@@ -111,7 +110,7 @@ func TestFabricChecksFailClosedWithoutASource(t *testing.T) {
 
 	// Neither persisted nor given a source: refused as well (round 3).
 	bare := mustNew(core.NewBinding(core.BindingConfig{}))
-	if _, err := bare.MatterWrite(fabricCtx(1), 0x0000, []bindingdef.TargetStruct{entry}); statusOf(err) != im.StatusUnsupportedAccess {
+	if _, err := bare.MatterWrite(fabricCtx(1), 0x0000, []bindingdef.TargetStruct{entry}); statusOf(err) != contract.StatusUnsupportedAccess {
 		t.Errorf("Binding without a source: %v, want UNSUPPORTED_ACCESS", err)
 	}
 	if v, _ := bare.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); len(v.([]bindingdef.TargetStruct)) != 0 {
@@ -121,7 +120,7 @@ func TestFabricChecksFailClosedWithoutASource(t *testing.T) {
 	s := newICDServer(t, core.ICDManagementConfig{})
 	_, err := s.MatterInvoke(icdInvokeCtx(1, privAdminister), icddef.CmdRegisterClient,
 		icddef.RegisterClientRequest{CheckInNodeId: 9, MonitoredSubject: 9, Key: icdKey(1)})
-	if icdStatus(err) != im.StatusUnsupportedAccess {
+	if icdStatus(err) != contract.StatusUnsupportedAccess {
 		t.Errorf("ICD without a Store: %v, want UNSUPPORTED_ACCESS", err)
 	}
 }

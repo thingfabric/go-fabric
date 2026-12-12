@@ -15,7 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // Attribute ids (thermostat-cluster.element.ts).
@@ -29,8 +28,8 @@ const (
 )
 
 func isConstraintError(err error) bool {
-	var st interface{ MatterStatusCode() im.StatusCode }
-	return errors.As(err, &st) && st.MatterStatusCode() == im.StatusConstraintError
+	var st interface{ MatterStatusCode() contract.Status }
+	return errors.As(err, &st) && st.MatterStatusCode() == contract.StatusConstraintError
 }
 
 // TestParityMatterJS_Thermostat_SetpointLimitWrites mirrors matter.js
@@ -257,8 +256,8 @@ func TestParityMatterJS_Thermostat_IgnoredWrites(t *testing.T) {
 	}
 	heatOnly := thermo.DefaultThermostatConfig()
 	heatOnly.Features = tdef.FeatureHeating
-	if _, err := mustServer(thermo.NewThermostat(heatOnly)).MatterWrite(ctx, datatype.AttributeID(deadband), int16(5)); specserver.StatusOf(err) != im.StatusUnsupportedAttribute {
-		t.Errorf("MinSetpointDeadBand written without AUTO: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedAttribute)
+	if _, err := mustServer(thermo.NewThermostat(heatOnly)).MatterWrite(ctx, datatype.AttributeID(deadband), int16(5)); specserver.StatusOf(err) != contract.StatusUnsupportedAttribute {
+		t.Errorf("MinSetpointDeadBand written without AUTO: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedAttribute)
 	}
 	if _, err := s.MatterWrite(ctx, datatype.AttributeID(csoo), "x"); err == nil {
 		t.Error("a non-numeric ControlSequenceOfOperation was accepted")

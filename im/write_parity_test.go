@@ -75,7 +75,7 @@ func TestWriteParity_Handler_TimedRequestMismatch(t *testing.T) {
 // WriteResponse for each written attribute.
 func TestWriteParity_Handler_Success(t *testing.T) {
 	t.Parallel()
-	d := &fakeDispatcher{writeStat: StatusSuccess}
+	d := &fakeDispatcher{writeStat: contract.StatusSuccess}
 	req := WriteRequest{
 		Writes: []AttributeWrite{
 			{
@@ -110,7 +110,7 @@ func TestWriteParity_Handler_VersionMatch(t *testing.T) {
 	t.Parallel()
 	// Dispatcher that returns Success regardless of DataVersion — the test
 	// focuses on the match path routing, not dispatcher logic.
-	d := &fakeDispatcher{writeStat: StatusSuccess}
+	d := &fakeDispatcher{writeStat: contract.StatusSuccess}
 	req := WriteRequest{
 		Writes: []AttributeWrite{
 			{
@@ -145,7 +145,7 @@ func TestWriteParity_Handler_VersionMatch(t *testing.T) {
 // DataVersionMismatch.
 func TestWriteParity_Handler_VersionMismatch(t *testing.T) {
 	t.Parallel()
-	d := &fakeDispatcher{writeStat: StatusDataVersionMismatch}
+	d := &fakeDispatcher{writeStat: contract.StatusDataVersionMismatch}
 	req := WriteRequest{
 		Writes: []AttributeWrite{
 			{
@@ -164,7 +164,7 @@ func TestWriteParity_Handler_VersionMismatch(t *testing.T) {
 	if len(wr.Responses) != 1 {
 		t.Fatalf("responses=%d, want 1", len(wr.Responses))
 	}
-	if wr.Responses[0].Status.Status != StatusDataVersionMismatch {
+	if wr.Responses[0].Status.Status != contract.StatusDataVersionMismatch {
 		t.Fatalf("status=%v, want DataVersionMismatch", wr.Responses[0].Status.Status)
 	}
 }
@@ -300,7 +300,7 @@ func TestWriteParity_InvalidMessage_MalformedTLV(t *testing.T) {
 // "writes version mismatch wildcard attribute where mismatch got ignored").
 func TestWriteParity_DataVersion_WildcardEndpoint_Ignored(t *testing.T) {
 	t.Parallel()
-	d := &fakeDispatcher{writeStat: StatusSuccess}
+	d := &fakeDispatcher{writeStat: contract.StatusSuccess}
 	req := WriteRequest{
 		Writes: []AttributeWrite{
 			{
@@ -321,7 +321,7 @@ func TestWriteParity_DataVersion_WildcardEndpoint_Ignored(t *testing.T) {
 	if len(wr.Responses) != 1 {
 		t.Fatalf("responses=%d, want 1", len(wr.Responses))
 	}
-	if wr.Responses[0].Status.Status != StatusSuccess {
+	if wr.Responses[0].Status.Status != contract.StatusSuccess {
 		t.Fatalf("status=%v, want StatusSuccess", wr.Responses[0].Status.Status)
 	}
 }
@@ -333,11 +333,11 @@ type clusterStatusDispatcher struct {
 	testCapabilities
 
 	clusterStatus uint8
-	globalStatus  StatusCode
+	globalStatus  contract.Status
 }
 
 func (d *clusterStatusDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
-	return []ReadResult{{Path: p, Status: StatusSuccess}}
+	return []ReadResult{{Path: p, Status: contract.StatusSuccess}}
 }
 
 func (d *clusterStatusDispatcher) Write(_ context.Context, subject contract.Subject, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
@@ -350,7 +350,7 @@ func (d *clusterStatusDispatcher) Write(_ context.Context, subject contract.Subj
 }
 
 func (d *clusterStatusDispatcher) Invoke(_ context.Context, subject contract.Subject, p ConcreteCommandPath, _ any) InvokeResult {
-	return InvokeResult{Path: p, Status: StatusSuccess}
+	return InvokeResult{Path: p, Status: contract.StatusSuccess}
 }
 
 var _ Dispatcher = (*clusterStatusDispatcher)(nil)
@@ -366,7 +366,7 @@ func TestWriteParity_ClusterStatus_NonSuccess_ClampedToFailure(t *testing.T) {
 	const clusterErrCode uint8 = 0x42
 	d := &clusterStatusDispatcher{
 		clusterStatus: clusterErrCode,
-		globalStatus:  StatusConstraintError, // non-Success, non-Failure code
+		globalStatus:  contract.StatusConstraintError, // non-Success, non-Failure code
 	}
 	req := WriteRequest{
 		Writes: []AttributeWrite{
@@ -385,7 +385,7 @@ func TestWriteParity_ClusterStatus_NonSuccess_ClampedToFailure(t *testing.T) {
 		t.Fatalf("responses=%d, want 1", len(wr.Responses))
 	}
 	got := wr.Responses[0].Status
-	if got.Status != StatusFailure {
+	if got.Status != contract.StatusFailure {
 		t.Fatalf("outer Status=%v, want StatusFailure (clamped per Matter §7.10.7)", got.Status)
 	}
 	if !got.HasClusterStatus {
@@ -412,7 +412,7 @@ func TestWriteParity_WriteResponseMarshal(t *testing.T) {
 					Cluster: 0x0006, HasCluster: true,
 					Attribute: 0, HasAttribute: true,
 				},
-				Status: StatusIB{Status: StatusSuccess},
+				Status: StatusIB{Status: contract.StatusSuccess},
 			},
 		},
 	}

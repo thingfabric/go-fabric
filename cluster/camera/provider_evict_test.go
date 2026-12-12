@@ -21,8 +21,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The eviction at the session bounds (issue #634, owner decisions
@@ -194,7 +194,7 @@ func TestProviderEvictNoneIdleLongEnough(t *testing.T) {
 	r.clk.Advance(evictIdle - 3*time.Second) // the oldest is EvictIdle less a second
 	before, offers := sessionIDs(r.p), r.port.offerCount()
 	_, err := provideNew(a, t, r.p)
-	wantCode(t, "at the bound, nothing idle", statusOf(err), im.StatusResourceExhausted)
+	wantCode(t, "at the bound, nothing idle", statusOf(err), contract.StatusResourceExhausted)
 	if !sameIDs(sessionIDs(r.p), before) || r.port.offerCount() != offers || len(r.port.ended()) != 0 {
 		t.Fatal("a refused offer changed the table, asked the port or ended a session")
 	}
@@ -228,7 +228,7 @@ func TestProviderEvictNeverAnotherFabric(t *testing.T) {
 	q.open(a, t)
 	q.clk.Advance(evictIdle)
 	_, err := provideNew(b, t, q.p)
-	wantCode(t, "fabric B holding none at the provider's bound", statusOf(err), im.StatusResourceExhausted)
+	wantCode(t, "fabric B holding none at the provider's bound", statusOf(err), contract.StatusResourceExhausted)
 	if len(q.port.ended()) != 0 {
 		t.Fatal("fabric B's offer ended fabric A's session")
 	}
@@ -271,7 +271,7 @@ func TestProviderEvictSolicitOffer(t *testing.T) {
 // evictTrace is everything a command sequence shows from outside.
 type evictTrace struct {
 	responses []any
-	codes     []im.StatusCode
+	codes     []contract.Status
 	sessions  []wpdef.WebRTCSessionStruct
 	offers    int
 	ended     []portEnd
@@ -406,12 +406,12 @@ func TestProviderEvictActivity(t *testing.T) {
 		r.open(a, t)
 		r.clk.Advance(evictIdle)
 		_, err := r.p.MatterInvoke(other, wpdef.CmdProvideIceCandidates, wpdef.ProvideIceCandidatesRequest{WebRtcSessionId: first, IceCandidates: cand})
-		wantCode(t, "another node's candidates", statusOf(err), im.StatusNotFound)
+		wantCode(t, "another node's candidates", statusOf(err), contract.StatusNotFound)
 		r.port.mu.Lock()
 		r.port.err = errors.New("stack down")
 		r.port.mu.Unlock()
 		_, err = r.p.MatterInvoke(a, wpdef.CmdProvideAnswer, wpdef.ProvideAnswerRequest{WebRtcSessionId: first, Sdp: "v=0"})
-		wantCode(t, "ProvideAnswer the port fails", statusOf(err), im.StatusFailure)
+		wantCode(t, "ProvideAnswer the port fails", statusOf(err), contract.StatusFailure)
 		r.port.mu.Lock()
 		r.port.err = nil
 		r.port.mu.Unlock()
@@ -456,7 +456,7 @@ func TestProviderEvictHostRowsOverBound(t *testing.T) {
 	}
 	r.clk.Advance(evictIdle)
 	_, err := provideNew(a, t, r.p)
-	wantCode(t, "over the bound through host rows", statusOf(err), im.StatusResourceExhausted)
+	wantCode(t, "over the bound through host rows", statusOf(err), contract.StatusResourceExhausted)
 	if len(r.port.ended()) != 0 || len(r.p.Sessions()) != 3 {
 		t.Fatal("a session was ended in vain")
 	}
@@ -467,7 +467,7 @@ func TestProviderEvictHostRowsOverBound(t *testing.T) {
 	}
 	q.clk.Advance(evictIdle - time.Second)
 	_, err = provideNew(a, t, q.p)
-	wantCode(t, "a host row younger than EvictIdle", statusOf(err), im.StatusResourceExhausted)
+	wantCode(t, "a host row younger than EvictIdle", statusOf(err), contract.StatusResourceExhausted)
 	q.clk.Advance(time.Second)
 	if _, err := provideNew(a, t, q.p); err != nil {
 		t.Fatal(err)
@@ -548,7 +548,7 @@ func TestProviderEvictEndQueuePerFabric(t *testing.T) {
 		}
 		refused = append(refused, resp.WebRtcSessionId)
 	}
-	if _, err := solicitNew(a, t, r.p, 1); statusOf(err) != im.StatusResourceExhausted {
+	if _, err := solicitNew(a, t, r.p, 1); statusOf(err) != contract.StatusResourceExhausted {
 		t.Fatalf("a third refusal of fabric 1 = %v, want RESOURCE_EXHAUSTED: its share of the queue is full", err)
 	}
 	r.clk.Advance(evictIdle)
@@ -588,9 +588,9 @@ func TestProviderEvictPortErrors(t *testing.T) {
 		t.Fatalf("CurrentSessions %v", got)
 	}
 	_, err = r.p.MatterInvoke(a, wpdef.CmdEndSession, wpdef.EndSessionRequest{WebRtcSessionId: first, Reason: 2})
-	wantCode(t, "EndSession of the evicted id", statusOf(err), im.StatusNotFound)
+	wantCode(t, "EndSession of the evicted id", statusOf(err), contract.StatusNotFound)
 	_, err = r.p.MatterInvoke(a, wpdef.CmdProvideIceCandidates, wpdef.ProvideIceCandidatesRequest{WebRtcSessionId: first, IceCandidates: []wpdef.ICECandidateStruct{{Candidate: "c", SdpMid: spec.ValueOf("0")}}})
-	wantCode(t, "candidates for the evicted id", statusOf(err), im.StatusNotFound)
+	wantCode(t, "candidates for the evicted id", statusOf(err), contract.StatusNotFound)
 
 	r.clk.Advance(evictIdle)
 	r.port.mu.Lock()
@@ -619,7 +619,7 @@ func TestProviderEvictFreshStampForAReusedID(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := provideNew(a, t, r.p)
-	wantCode(t, "a reused id", statusOf(err), im.StatusResourceExhausted)
+	wantCode(t, "a reused id", statusOf(err), contract.StatusResourceExhausted)
 }
 
 // TestProviderEvictNegative: a negative EvictIdle is refused.
@@ -775,7 +775,7 @@ func TestProviderEvictAcrossFabricsWalk(t *testing.T) {
 		}
 	}
 	_, err := provideNew(c, t, r.p)
-	wantCode(t, "C at its share, its own entries young", statusOf(err), im.StatusResourceExhausted)
+	wantCode(t, "C at its share, its own entries young", statusOf(err), contract.StatusResourceExhausted)
 	r.clk.Advance(evictIdle)
 	r.open(c, t)
 	wantEnded(t, r.port, aIDs[0], bIDs[0], c0)
@@ -813,7 +813,7 @@ func TestProviderEvictAcrossFabricsWithinShare(t *testing.T) {
 	q.open(b, t)
 	q.clk.Advance(evictIdle)
 	_, err := provideNew(c, t, q.p)
-	wantCode(t, "a third fabric on two slots", statusOf(err), im.StatusResourceExhausted)
+	wantCode(t, "a third fabric on two slots", statusOf(err), contract.StatusResourceExhausted)
 	if len(q.port.ended()) != 0 {
 		t.Fatal("an entry within its share was ended")
 	}
@@ -834,9 +834,9 @@ func TestProviderEvictAcrossFabricsFallback(t *testing.T) {
 	r.open(c, t)
 	wantEnded(t, r.port, cOld)
 	_, err := provideNew(c, t, r.p)
-	wantCode(t, "nothing idle", statusOf(err), im.StatusResourceExhausted)
+	wantCode(t, "nothing idle", statusOf(err), contract.StatusResourceExhausted)
 	_, err = provideNew(b, t, r.p)
-	wantCode(t, "B under its share, A's entries young", statusOf(err), im.StatusResourceExhausted)
+	wantCode(t, "B under its share, A's entries young", statusOf(err), contract.StatusResourceExhausted)
 
 	q := newEvictRig(t, across(8, 0))
 	aIDs := make([]uint16, 0, 8)
@@ -862,7 +862,7 @@ func TestProviderEvictAcrossFabricsInert(t *testing.T) {
 	r.open(b, t)
 	r.open(b, t)
 	_, err := provideNew(b, t, r.p)
-	wantCode(t, "B at its bound, its own entries young", statusOf(err), im.StatusResourceExhausted)
+	wantCode(t, "B at its bound, its own entries young", statusOf(err), contract.StatusResourceExhausted)
 	if len(r.port.ended()) != 0 {
 		t.Fatal("A's entry was taken without MaxSessions")
 	}
@@ -875,7 +875,7 @@ func TestProviderEvictAcrossFabricsInert(t *testing.T) {
 	}
 	q.clk.Advance(evictIdle)
 	_, err = provideNew(c, t, q.p)
-	wantCode(t, "over MaxSessions through host rows", statusOf(err), im.StatusResourceExhausted)
+	wantCode(t, "over MaxSessions through host rows", statusOf(err), contract.StatusResourceExhausted)
 	if len(q.port.ended()) != 0 {
 		t.Fatal("a session was ended in vain")
 	}
@@ -931,7 +931,7 @@ func TestProviderEvictSpentClaim(t *testing.T) {
 		aIDs := fill(t, r)
 		r.failPort(true)
 		_, err := provideNew(c, t, r.p)
-		wantCode(t, "C's offer the port refuses", statusOf(err), im.StatusFailure)
+		wantCode(t, "C's offer the port refuses", statusOf(err), contract.StatusFailure)
 		wantEnded(t, r.port, aIDs[0])
 		if len(r.p.Sessions()) != 3 {
 			t.Fatalf("CurrentSessions %v, want the slot free", sessionIDs(r.p))
@@ -941,15 +941,15 @@ func TestProviderEvictSpentClaim(t *testing.T) {
 		r.failPort(true)
 		for range 3 {
 			_, err = provideNew(c, t, r.p)
-			wantCode(t, "C's retry with its claim spent", statusOf(err), im.StatusResourceExhausted)
+			wantCode(t, "C's retry with its claim spent", statusOf(err), contract.StatusResourceExhausted)
 		}
 		wantEnded(t, r.port, aIDs[0])
 		r.clk.Advance(evictIdle - 2*time.Second) // a second short of EvictIdle after the failure
 		_, err = provideNew(c, t, r.p)
-		wantCode(t, "C a second before EvictIdle", statusOf(err), im.StatusResourceExhausted)
+		wantCode(t, "C a second before EvictIdle", statusOf(err), contract.StatusResourceExhausted)
 		r.clk.Advance(time.Second) // EvictIdle after the failure
 		_, err = provideNew(c, t, r.p)
-		wantCode(t, "C after EvictIdle, the port refusing", statusOf(err), im.StatusFailure)
+		wantCode(t, "C after EvictIdle, the port refusing", statusOf(err), contract.StatusFailure)
 		wantEnded(t, r.port, aIDs[0], aIDs[1])
 	})
 	t.Run("stored session clears", func(t *testing.T) {
@@ -1053,7 +1053,7 @@ func TestProviderEvictRacingRemoval(t *testing.T) {
 		refill++
 	})
 	_, err = provideNew(a, t, q.p)
-	wantCode(t, "two races", statusOf(err), im.StatusResourceExhausted)
+	wantCode(t, "two races", statusOf(err), contract.StatusResourceExhausted)
 	if len(q.port.ended()) != 0 || refill != 202 {
 		t.Fatalf("the port's EndSession %v, %d races", q.port.ended(), refill-200)
 	}

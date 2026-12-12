@@ -30,7 +30,7 @@ func TestWildcardInvokeNeverReachesANonExpandingDispatcher(t *testing.T) {
 			t.Errorf("%s: %d invokes, responses %+v; want none", name, d.invokes, resp.Responses)
 		}
 	}
-	if got := ValidateInvokeBatch(InvokeRequest{Invokes: []CommandInvocation{{}}}, 0); got != StatusInvalidAction {
+	if got := ValidateInvokeBatch(InvokeRequest{Invokes: []CommandInvocation{{}}}, 0); got != contract.StatusInvalidAction {
 		t.Errorf("ValidateInvokeBatch of a nil path = %v, want InvalidAction", got)
 	}
 }

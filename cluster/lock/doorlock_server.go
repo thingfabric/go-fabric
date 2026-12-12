@@ -49,7 +49,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -680,7 +679,7 @@ func (s *DoorLockServer) handlers() map[datatype.CommandID]specserver.CommandHan
 // goes to its handler, an unknown one is refused.
 func (s *DoorLockServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if !s.Accepts(cmdID) {
-		return nil, spec.Errorf(im.StatusUnsupportedCommand, "%w: 0x%02X", errUnknownCommand, cmdID)
+		return nil, spec.Errorf(contract.StatusUnsupportedCommand, "%w: 0x%02X", errUnknownCommand, cmdID)
 	}
 	return s.Server.MatterInvoke(ctx, cmdID, fields)
 }
@@ -695,7 +694,7 @@ func (s *DoorLockServer) MatterWriteAttribute(_ context.Context, attrID datatype
 	}
 	m, _ := value.(uint8)
 	if !modeSupported(s.supportedModes, lockdef.OperatingModeEnum(m)) {
-		return spec.Errorf(im.StatusConstraintError, "lock: %s", unsupportedOperatingMode(lockdef.OperatingModeEnum(m)))
+		return spec.Errorf(contract.StatusConstraintError, "lock: %s", unsupportedOperatingMode(lockdef.OperatingModeEnum(m)))
 	}
 	return nil
 }
@@ -887,7 +886,7 @@ func lockRequest(fields any) (pinCode *[]byte, timeout *uint16, err error) {
 	if r, ok := specserver.RequestOf[lockdef.UnlockWithTimeoutRequest](fields); ok {
 		return r.PinCode, &r.Timeout, nil
 	}
-	return nil, nil, spec.Errorf(im.StatusInvalidCommand, "lock: lock command fields %T", fields)
+	return nil, nil, spec.Errorf(contract.StatusInvalidCommand, "lock: lock command fields %T", fields)
 }
 
 // requester is who asks for a lock operation, as far as the credential
@@ -914,7 +913,7 @@ func (s *DoorLockServer) actuate(ctx context.Context, actuation Actuation, pinCo
 	// Events of a lock operation name the requesting fabric; without one
 	// the hardware must not move (:1016-1022).
 	if fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric(); fabricIndex == 0 {
-		return spec.Errorf(im.StatusUnsupportedAccess, "lock: lock commands need the fabric of a remote requester")
+		return spec.Errorf(contract.StatusUnsupportedAccess, "lock: lock commands need the fabric of a remote requester")
 	}
 	// UnboltDoor retracts the bolt without pulling the latch: the lock ends
 	// up Unlocked and reports an Unlock (§ 5.2.10.25, § 5.2.11.3;
@@ -944,7 +943,7 @@ func (s *DoorLockServer) actuate(ctx context.Context, actuation Actuation, pinCo
 		if specserver.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
 			return err
 		}
-		return spec.Errorf(im.StatusFailure, "lock: lock hardware failed to %s: %w", actuation, err)
+		return spec.Errorf(contract.StatusFailure, "lock: lock hardware failed to %s: %w", actuation, err)
 	}
 
 	if err := s.setActuated(locking); err != nil {
@@ -1094,10 +1093,10 @@ func (s *DoorLockServer) authorizeLocked(ctx context.Context, opType lockdef.Loc
 	mode := s.operatingMode()
 	if mode == lockdef.OperatingModePrivacy || mode == lockdef.OperatingModeNoRemoteLockUnlock {
 		s.emitLockOperationErrorLocked(ctx, opType, lockdef.OperationErrorUnspecified, anonymous)
-		return anonymous, spec.Errorf(im.StatusFailure, "lock: remote lock operations are disabled in operating mode %d", mode)
+		return anonymous, spec.Errorf(contract.StatusFailure, "lock: remote lock operations are disabled in operating mode %d", mode)
 	}
 	if s.isLockedOutLocked() {
-		return anonymous, spec.Errorf(im.StatusFailure, "lock: lock operations are ignored during the wrong code lockout")
+		return anonymous, spec.Errorf(contract.StatusFailure, "lock: lock operations are ignored during the wrong code lockout")
 	}
 	if pinCode == nil {
 		if s.requirePin() {
@@ -1128,20 +1127,20 @@ func (s *DoorLockServer) authorizeUserLocked(ctx context.Context, opType lockdef
 	}
 	if status == lockdef.UserStatusOccupiedDisabled || expired {
 		s.emitLockOperationErrorLocked(ctx, opType, lockdef.OperationErrorDisabledUserDenied, req)
-		return spec.Errorf(im.StatusFailure, "lock: user %d is disabled", user.UserIndex)
+		return spec.Errorf(contract.StatusFailure, "lock: user %d is disabled", user.UserIndex)
 	}
 	userType := lockdef.UserTypeEnum(user.UserType)
 	if !IsAccessGranted(userType, user.UserIndex, s.data.WeekDaySchedules, s.data.YearDaySchedules, LocalInstantOf(s.clock.Now().In(s.loc))) {
 		s.emitLockOperationErrorLocked(ctx, opType, lockdef.OperationErrorRestricted, req)
-		return spec.Errorf(im.StatusFailure, "lock: access denied by schedule")
+		return spec.Errorf(contract.StatusFailure, "lock: access denied by schedule")
 	}
 	if userType == lockdef.UserTypeExpiringUser && !s.Serves(lockdef.AttrExpiringUserTimeout) {
 		s.emitLockOperationErrorLocked(ctx, opType, lockdef.OperationErrorRestricted, req)
-		return spec.Errorf(im.StatusFailure, "lock: an ExpiringUser cannot be granted access without ExpiringUserTimeout")
+		return spec.Errorf(contract.StatusFailure, "lock: an ExpiringUser cannot be granted access without ExpiringUserTimeout")
 	}
 	if userType == lockdef.UserTypeNonAccessUser {
 		s.emitLockOperationLocked(ctx, lockdef.LockOperationTypeNonAccessUserEvent, req)
-		return spec.Errorf(im.StatusFailure, "lock: a NonAccessUser cannot operate the lock")
+		return spec.Errorf(contract.StatusFailure, "lock: a NonAccessUser cannot operate the lock")
 	}
 	return nil
 }
@@ -1208,7 +1207,7 @@ func (s *DoorLockServer) refuseWrongCodeLocked(ctx context.Context, opType lockd
 		}
 	}
 	s.emitLockOperationErrorLocked(ctx, opType, lockdef.OperationErrorInvalidCredential, anonymous)
-	return spec.Errorf(im.StatusFailure, "lock: %s", message)
+	return spec.Errorf(contract.StatusFailure, "lock: %s", message)
 }
 
 // isLockedOutLocked mirrors matter.js DoorLockServer.ts:1192-1195. The
@@ -1420,7 +1419,7 @@ func (s *DoorLockServer) commit(ctx context.Context, fn func() error) error {
 				s.logger().Warn("matter.doorlock.records_not_saved", slog.String("reason", perr.Error()))
 				return err
 			}
-			return spec.Errorf(im.StatusFailure, "lock: save records: %w", perr)
+			return spec.Errorf(contract.StatusFailure, "lock: save records: %w", perr)
 		}
 	}
 	s.emit(events)
@@ -1456,7 +1455,7 @@ func (s *DoorLockServer) commitMoved(ctx context.Context, fn func()) error {
 	if dirty && s.auth != nil {
 		if perr := s.auth.SaveDoorLockAuth(ctx, s.authKey, snapshot); perr != nil {
 			s.logger().Warn("matter.doorlock.records_not_saved", slog.String("reason", perr.Error()))
-			err = spec.Errorf(im.StatusFailure, "%w: %w", errRecordsNotSaved, perr)
+			err = spec.Errorf(contract.StatusFailure, "%w: %w", errRecordsNotSaved, perr)
 			// The records stay dirty, so the next commit saves them: a
 			// restart before it would bring back what the store refused.
 			s.mu.Lock()

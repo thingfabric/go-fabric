@@ -48,7 +48,7 @@ func TestChunkStoredAfterTheSessionClosedHoldsNothing(t *testing.T) {
 		resp := im.HandleWrite(im.WithWriteTransaction(contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModePASE}), otherTx), holdDispatcher{}, contract.SubjectOf(im.WithWriteTransaction(contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModePASE}), otherTx)), im.WriteRequest{
 			Writes: []im.AttributeWrite{{Path: p, Value: im.AttributeValue{Value: "x"}}},
 		}).Response
-		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != im.StatusSuccess {
+		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != contract.StatusSuccess {
 			t.Errorf("another session's write answered %+v, want SUCCESS (the closed session's hold released)", resp.Responses)
 		}
 	})

@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // unlistedCluster has a mandatory command (0, status) and an optional one
@@ -71,7 +70,7 @@ func TestOptionalCommandListedOnlyWithHandler(t *testing.T) {
 	if srv.Accepts(1) {
 		t.Error("Accepts(1) without a handler")
 	}
-	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 1, nil); statusOf(err) != im.StatusUnsupportedCommand {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 1, nil); statusOf(err) != contract.StatusUnsupportedCommand {
 		t.Errorf("invoke without a handler: %v", err)
 	}
 	if got := srv.UnimplementedMandatoryCommands(); len(got) != 0 {

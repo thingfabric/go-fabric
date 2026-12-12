@@ -9,6 +9,7 @@ import (
 	"time"
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -67,7 +68,7 @@ func TestInvokeBatch(t *testing.T) {
 			}); err != nil {
 				t.Fatal(err)
 			}
-			if len(res) != 3 || res[0].Status != im.StatusSuccess || res[1].Status != im.StatusSuccess || res[2].Status != im.StatusUnsupportedEndpoint {
+			if len(res) != 3 || res[0].Status != contract.StatusSuccess || res[1].Status != contract.StatusSuccess || res[2].Status != contract.StatusUnsupportedEndpoint {
 				t.Fatalf("results %+v, want Success, Success, UnsupportedEndpoint", res)
 			}
 			for i, l := range lights {

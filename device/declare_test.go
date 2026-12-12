@@ -73,7 +73,7 @@ func TestDeclareOverTheWire(t *testing.T) {
 			Sink:    sink,
 			OnWrite: func(_ context.Context, next onoffdef.State, attrID datatype.AttributeID) error {
 				if attrID == onoffdef.AttrOnTime && next.OnTime > 100 {
-					return spec.Errorf(im.StatusConstraintError, "OnTime %d above the device's 100", next.OnTime)
+					return spec.Errorf(contract.StatusConstraintError, "OnTime %d above the device's 100", next.OnTime)
 				}
 				return nil
 			},
@@ -111,7 +111,7 @@ func TestDeclareOverTheWire(t *testing.T) {
 	}
 	// OnWrite.
 	var se *interaction.StatusError
-	if err := fabrictest.Write(ctx, pair, attrPath(lightEP, onoffdef.ClusterID, onoffdef.AttrOnTime), uintValue(500)); !errors.As(err, &se) || se.Status != im.StatusConstraintError {
+	if err := fabrictest.Write(ctx, pair, attrPath(lightEP, onoffdef.ClusterID, onoffdef.AttrOnTime), uintValue(500)); !errors.As(err, &se) || se.Status != contract.StatusConstraintError {
 		t.Fatalf("write OnTime 500: %v, want CONSTRAINT_ERROR from the veto", err)
 	}
 	if light.OnOff().Get().OnTime != 7 {

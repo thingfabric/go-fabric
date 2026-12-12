@@ -19,7 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -253,7 +252,7 @@ func NewOccupancy(cfg OccupancyConfig) (*Occupancy, error) {
 		o.holdTime = o.limits[2]
 		if cfg.HoldTime != nil {
 			if h := *cfg.HoldTime; h < o.limits[0] || h > o.limits[1] {
-				return nil, spec.Errorf(im.StatusConstraintError, "sensing: OccupancySensing: HoldTime %d outside %s (%d to %d)",
+				return nil, spec.Errorf(contract.StatusConstraintError, "sensing: OccupancySensing: HoldTime %d outside %s (%d to %d)",
 					h, occdef.Definition.Attribute(occdef.AttrHoldTime).Constraint.Text, o.limits[0], o.limits[1])
 			}
 			o.holdTime = *cfg.HoldTime
@@ -343,11 +342,11 @@ func (o *Occupancy) setHoldTime(tx *specserver.Tx, h uint16, origin contract.Ori
 	o.mu.Lock()
 	if !o.hold { // :208
 		o.mu.Unlock()
-		return false, spec.Errorf(im.StatusUnsupportedAttribute, "OccupancySensing: HoldTime is not served")
+		return false, spec.Errorf(contract.StatusUnsupportedAttribute, "OccupancySensing: HoldTime is not served")
 	}
 	if h < o.limits[0] || h > o.limits[1] { // :209-210
 		o.mu.Unlock()
-		return false, spec.Errorf(im.StatusConstraintError, "OccupancySensing: HoldTime %d outside %d..%d", h, o.limits[0], o.limits[1])
+		return false, spec.Errorf(contract.StatusConstraintError, "OccupancySensing: HoldTime %d outside %d..%d", h, o.limits[0], o.limits[1])
 	}
 	if h == o.holdTime { // :212-215: the same value is a successful no-op
 		o.mu.Unlock()
@@ -576,7 +575,7 @@ func (o *Occupancy) checkHoldTime(h uint16) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if h < o.limits[0] || h > o.limits[1] {
-		return spec.Errorf(im.StatusConstraintError, "OccupancySensing: HoldTime %d outside %d..%d", h, o.limits[0], o.limits[1])
+		return spec.Errorf(contract.StatusConstraintError, "OccupancySensing: HoldTime %d outside %d..%d", h, o.limits[0], o.limits[1])
 	}
 	return nil
 }

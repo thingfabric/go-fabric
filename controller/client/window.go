@@ -14,8 +14,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	admincommdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/setup"
 	"thingfabric.dev/go-fabric/secure/spake2"
 )
@@ -180,7 +180,7 @@ func (n *Node) openBasicWindow(ctx context.Context, timeout uint16) (Commissioni
 func (n *Node) RevokeCommissioningWindow(ctx context.Context) (open bool, err error) {
 	_, err = n.Invoke(ctx, 0, admincommdef.RevokeCommissioningRequest{}, InvokeOptions{Timed: true})
 	var se *StatusError
-	if errors.As(err, &se) && se.Status == im.StatusFailure && se.ClusterStatus != nil &&
+	if errors.As(err, &se) && se.Status == contract.StatusFailure && se.ClusterStatus != nil &&
 		admincommdef.StatusCodeEnum(*se.ClusterStatus) == admincommdef.StatusCodeWindowNotOpen {
 		return false, nil
 	}

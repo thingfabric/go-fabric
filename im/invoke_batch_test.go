@@ -33,21 +33,21 @@ func TestValidateInvokeBatch(t *testing.T) {
 	tests := []struct {
 		name string
 		req  InvokeRequest
-		want StatusCode
+		want contract.Status
 	}{
 		{
 			name: "single_concrete_no_ref_ok",
 			req: InvokeRequest{Invokes: []CommandInvocation{
 				{Path: concretePath(1, 0x0006, 0x01)},
 			}},
-			want: StatusSuccess,
+			want: contract.StatusSuccess,
 		},
 		{
 			name: "single_wildcard_endpoint_ok",
 			req: InvokeRequest{Invokes: []CommandInvocation{
 				{Path: ConcreteCommandPath{Cluster: 0x0006, Command: 0x01}},
 			}},
-			want: StatusSuccess,
+			want: contract.StatusSuccess,
 		},
 		{
 			name: "batch_distinct_paths_with_refs_ok",
@@ -55,7 +55,7 @@ func TestValidateInvokeBatch(t *testing.T) {
 				{Path: concretePath(1, 0x0006, 0x01), CommandRef: 1, HasCommandRef: true},
 				{Path: concretePath(2, 0x0006, 0x00), CommandRef: 2, HasCommandRef: true},
 			}},
-			want: StatusSuccess,
+			want: contract.StatusSuccess,
 		},
 		{
 			name: "batch_missing_commandref_invalid",
@@ -63,7 +63,7 @@ func TestValidateInvokeBatch(t *testing.T) {
 				{Path: concretePath(1, 0x0006, 0x01), CommandRef: 1, HasCommandRef: true},
 				{Path: concretePath(2, 0x0006, 0x00)}, // no CommandRef
 			}},
-			want: StatusInvalidAction,
+			want: contract.StatusInvalidAction,
 		},
 		{
 			name: "batch_duplicate_commandref_invalid",
@@ -71,7 +71,7 @@ func TestValidateInvokeBatch(t *testing.T) {
 				{Path: concretePath(1, 0x0006, 0x01), CommandRef: 7, HasCommandRef: true},
 				{Path: concretePath(2, 0x0006, 0x00), CommandRef: 7, HasCommandRef: true},
 			}},
-			want: StatusInvalidAction,
+			want: contract.StatusInvalidAction,
 		},
 		{
 			name: "batch_duplicate_concrete_path_invalid",
@@ -79,7 +79,7 @@ func TestValidateInvokeBatch(t *testing.T) {
 				{Path: concretePath(1, 0x0006, 0x01), CommandRef: 1, HasCommandRef: true},
 				{Path: concretePath(1, 0x0006, 0x01), CommandRef: 2, HasCommandRef: true},
 			}},
-			want: StatusInvalidAction,
+			want: contract.StatusInvalidAction,
 		},
 		{
 			name: "batch_wildcard_endpoint_invalid",
@@ -87,7 +87,7 @@ func TestValidateInvokeBatch(t *testing.T) {
 				{Path: concretePath(1, 0x0006, 0x01), CommandRef: 1, HasCommandRef: true},
 				{Path: WildcardCommandPath{Cluster: 0x0006, Command: 0x00}, CommandRef: 2, HasCommandRef: true},
 			}},
-			want: StatusInvalidAction,
+			want: contract.StatusInvalidAction,
 		},
 	}
 	for _, tc := range tests {
@@ -126,10 +126,10 @@ func batchOfN(n int) InvokeRequest {
 // command being otherwise well-formed.
 func TestValidateInvokeBatch_MaxPathsPerInvoke(t *testing.T) {
 	t.Parallel()
-	if got := ValidateInvokeBatch(batchOfN(DefaultMaxPathsPerInvoke), DefaultMaxPathsPerInvoke); got != StatusSuccess {
+	if got := ValidateInvokeBatch(batchOfN(DefaultMaxPathsPerInvoke), DefaultMaxPathsPerInvoke); got != contract.StatusSuccess {
 		t.Errorf("batch of %d (at ceiling): got %v, want StatusSuccess", DefaultMaxPathsPerInvoke, got)
 	}
-	if got := ValidateInvokeBatch(batchOfN(DefaultMaxPathsPerInvoke+1), DefaultMaxPathsPerInvoke); got != StatusInvalidAction {
+	if got := ValidateInvokeBatch(batchOfN(DefaultMaxPathsPerInvoke+1), DefaultMaxPathsPerInvoke); got != contract.StatusInvalidAction {
 		t.Errorf("batch of %d (over ceiling): got %v, want StatusInvalidAction", DefaultMaxPathsPerInvoke+1, got)
 	}
 }
@@ -141,7 +141,7 @@ func TestValidateInvokeBatch_MaxPathsPerInvoke(t *testing.T) {
 // false`) and lets the send/no-send decision live at the dispatch layer.
 func TestHandleInvokeRequest_ResponseSuppressResponseAlwaysFalse(t *testing.T) {
 	t.Parallel()
-	d := &fakeDispatcher{invokeStat: StatusSuccess}
+	d := &fakeDispatcher{invokeStat: contract.StatusSuccess}
 	req := InvokeRequest{
 		SuppressResponse: true,
 		Invokes:          []CommandInvocation{{Path: concretePath(1, 0x0006, 0x01)}},

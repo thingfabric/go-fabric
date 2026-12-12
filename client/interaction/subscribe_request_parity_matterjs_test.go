@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -47,7 +48,7 @@ func subscribeCaptured(t *testing.T, r interaction.SubscribeRequest) im.Subscrib
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, im.StatusInvalidAction))
+	s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, contract.StatusInvalidAction))
 	var se *interaction.StatusError
 	if res := await(t, done); !errors.As(res.err, &se) {
 		t.Fatalf("refused subscription: %v", res.err)

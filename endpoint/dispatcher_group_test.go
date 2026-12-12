@@ -33,21 +33,21 @@ func TestCheckACLForAGroupMessage(t *testing.T) {
 		entries []contract.ACLEntry
 		ctx     context.Context
 		priv    datatype.Privilege
-		want    im.StatusCode
+		want    contract.Status
 	}{
-		{"Group entry for the group grants Operate", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeOperate, []uint64{0x0101}, nil)}, group(0x0101, true), privOperate, im.StatusSuccess},
-		{"Group entry for another group", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeOperate, []uint64{0x0202}, nil)}, group(0x0101, true), privOperate, im.StatusUnsupportedAccess},
-		{"empty subjects match every group", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeOperate, nil, nil)}, group(0x0101, true), privOperate, im.StatusSuccess},
-		{"Operate does not cover Manage", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeOperate, nil, nil)}, group(0x0101, true), privManage, im.StatusUnsupportedAccess},
-		{"a CASE entry does not apply to a group message", []contract.ACLEntry{caseEntry(1, datatype.PrivilegeAdminister, nil)}, group(0x0101, true), privView, im.StatusUnsupportedAccess},
-		{"no valid key mapping matches nothing", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeOperate, nil, nil)}, group(0x0101, false), privView, im.StatusUnsupportedAccess},
+		{"Group entry for the group grants Operate", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeOperate, []uint64{0x0101}, nil)}, group(0x0101, true), privOperate, contract.StatusSuccess},
+		{"Group entry for another group", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeOperate, []uint64{0x0202}, nil)}, group(0x0101, true), privOperate, contract.StatusUnsupportedAccess},
+		{"empty subjects match every group", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeOperate, nil, nil)}, group(0x0101, true), privOperate, contract.StatusSuccess},
+		{"Operate does not cover Manage", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeOperate, nil, nil)}, group(0x0101, true), privManage, contract.StatusUnsupportedAccess},
+		{"a CASE entry does not apply to a group message", []contract.ACLEntry{caseEntry(1, datatype.PrivilegeAdminister, nil)}, group(0x0101, true), privView, contract.StatusUnsupportedAccess},
+		{"no valid key mapping matches nothing", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeOperate, nil, nil)}, group(0x0101, false), privView, contract.StatusUnsupportedAccess},
 		// N4-w3gc-1: the zero value of the public contract.GroupSubject denies,
 		// even against an entry that matches every group.
-		{"the zero GroupSubject matches nothing", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeOperate, nil, nil)}, contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeGroup, Group: contract.GroupSubject{}}), privView, im.StatusUnsupportedAccess},
-		{"a Group entry may never grant Administer", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeAdminister, nil, nil)}, group(0x0101, true), privView, im.StatusUnsupportedAccess},
-		{"targets still apply", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeOperate, nil, []contract.ACLTarget{{Endpoint: &ep3, Cluster: &onOff}})}, group(0x0101, true), privOperate, im.StatusSuccess},
-		{"a target elsewhere does not", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeOperate, nil, []contract.ACLTarget{{Cluster: &onOff}})}, group(0x0101, true), privOperate, im.StatusUnsupportedAccess},
-		{"a Group entry does not grant a unicast CASE request", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeOperate, nil, nil)}, context.Background(), privOperate, im.StatusUnsupportedAccess},
+		{"the zero GroupSubject matches nothing", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeOperate, nil, nil)}, contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeGroup, Group: contract.GroupSubject{}}), privView, contract.StatusUnsupportedAccess},
+		{"a Group entry may never grant Administer", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeAdminister, nil, nil)}, group(0x0101, true), privView, contract.StatusUnsupportedAccess},
+		{"targets still apply", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeOperate, nil, []contract.ACLTarget{{Endpoint: &ep3, Cluster: &onOff}})}, group(0x0101, true), privOperate, contract.StatusSuccess},
+		{"a target elsewhere does not", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeOperate, nil, []contract.ACLTarget{{Cluster: &onOff}})}, group(0x0101, true), privOperate, contract.StatusUnsupportedAccess},
+		{"a Group entry does not grant a unicast CASE request", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeOperate, nil, nil)}, context.Background(), privOperate, contract.StatusUnsupportedAccess},
 	}
 	for _, tc := range cases {
 		d := &TopologyDispatcher{topology: &Topology{}}
@@ -106,11 +106,11 @@ func TestInvokeAuthorizedExpandsToHostingEndpoints(t *testing.T) {
 	topo := &Topology{Endpoints: []*Endpoint{{ID: 0}, {ID: 1}, mk(2, []datatype.CommandID{2}), mk(3, []datatype.CommandID{0}), mk(4, []datatype.CommandID{2}), mk(5, []datatype.CommandID{2})}}
 	d := NewTopologyDispatcher(topo)
 	path := im.WildcardCommandPath{Cluster: 0x0006, Command: 2}
-	res := d.InvokeAuthorized(context.Background(), contract.InternalSubject(), path, nil, func(ep datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.CommandID) im.StatusCode {
+	res := d.InvokeAuthorized(context.Background(), contract.InternalSubject(), path, nil, func(ep datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.CommandID) contract.Status {
 		if ep == 5 {
-			return im.StatusUnsupportedAccess
+			return contract.StatusUnsupportedAccess
 		}
-		return im.StatusSuccess
+		return contract.StatusSuccess
 	})
 	if !slices.Equal(invoked, []uint16{2, 4}) || len(res) != 2 || res[0].Path.Endpoint != 2 {
 		t.Fatalf("invoked %v (results %+v), want endpoints 2 and 4", invoked, res)
@@ -118,7 +118,7 @@ func TestInvokeAuthorizedExpandsToHostingEndpoints(t *testing.T) {
 	// A concrete path goes through Invoke.
 	invoked = nil
 	concrete := path.At(4)
-	if res := d.Invoke(context.Background(), contract.InternalSubject(), concrete, nil); res.Status != im.StatusSuccess || !slices.Equal(invoked, []uint16{4}) {
+	if res := d.Invoke(context.Background(), contract.InternalSubject(), concrete, nil); res.Status != contract.StatusSuccess || !slices.Equal(invoked, []uint16{4}) {
 		t.Fatalf("concrete path: %+v / %v", res, invoked)
 	}
 }
@@ -139,14 +139,14 @@ func TestCheckGroupACLIgnoresCASEEntries(t *testing.T) {
 		name    string
 		entries []contract.ACLEntry
 		priv    datatype.Privilege
-		want    im.StatusCode
+		want    contract.Status
 	}{
-		{"CASE Operate without subjects", []contract.ACLEntry{caseEntry(1, datatype.PrivilegeOperate, nil)}, privOperate, im.StatusUnsupportedAccess},
-		{"CASE Operate naming the group id", []contract.ACLEntry{caseEntryWithSubjects(1, datatype.PrivilegeOperate, []uint64{groupID}, nil)}, privOperate, im.StatusUnsupportedAccess},
-		{"CASE View without subjects", []contract.ACLEntry{caseEntry(1, datatype.PrivilegeView, nil)}, privView, im.StatusUnsupportedAccess},
-		{"CASE Manage does not lift a Group Operate entry", []contract.ACLEntry{caseEntry(1, datatype.PrivilegeManage, nil), groupEntry(1, datatype.PrivilegeOperate, nil, nil)}, privManage, im.StatusUnsupportedAccess},
-		{"control: a Group entry for the group", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeOperate, []uint64{groupID}, nil)}, privOperate, im.StatusSuccess},
-		{"control: a Group entry beside CASE entries", []contract.ACLEntry{caseEntry(1, datatype.PrivilegeOperate, nil), groupEntry(1, datatype.PrivilegeOperate, nil, nil)}, privOperate, im.StatusSuccess},
+		{"CASE Operate without subjects", []contract.ACLEntry{caseEntry(1, datatype.PrivilegeOperate, nil)}, privOperate, contract.StatusUnsupportedAccess},
+		{"CASE Operate naming the group id", []contract.ACLEntry{caseEntryWithSubjects(1, datatype.PrivilegeOperate, []uint64{groupID}, nil)}, privOperate, contract.StatusUnsupportedAccess},
+		{"CASE View without subjects", []contract.ACLEntry{caseEntry(1, datatype.PrivilegeView, nil)}, privView, contract.StatusUnsupportedAccess},
+		{"CASE Manage does not lift a Group Operate entry", []contract.ACLEntry{caseEntry(1, datatype.PrivilegeManage, nil), groupEntry(1, datatype.PrivilegeOperate, nil, nil)}, privManage, contract.StatusUnsupportedAccess},
+		{"control: a Group entry for the group", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeOperate, []uint64{groupID}, nil)}, privOperate, contract.StatusSuccess},
+		{"control: a Group entry beside CASE entries", []contract.ACLEntry{caseEntry(1, datatype.PrivilegeOperate, nil), groupEntry(1, datatype.PrivilegeOperate, nil, nil)}, privOperate, contract.StatusSuccess},
 	}
 	for _, tc := range cases {
 		d := NewTopologyDispatcher(&Topology{})

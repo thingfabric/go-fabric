@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
@@ -109,7 +110,7 @@ type Result struct {
 	Fields    spec.Node
 	// Status is the command's status: Success with fields, or the
 	// CommandStatusIB's.
-	Status im.StatusCode
+	Status contract.Status
 	// ClusterStatus is the cluster-specific status, nil when absent.
 	ClusterStatus *uint8
 	// Path is the path of the entry that answered, as the peer stated it
@@ -178,7 +179,7 @@ func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, re
 			return Result{}, err
 		case !answered:
 			return Result{}, ErrNoResponse
-		case res.Status != im.StatusSuccess:
+		case res.Status != contract.StatusSuccess:
 			return res, &StatusError{Status: res.Status, ClusterStatus: res.ClusterStatus}
 		}
 		return res, nil
@@ -191,7 +192,7 @@ func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, re
 		return Result{}, ErrNoResponse
 	}
 	res := resultOf(entries[0])
-	if res.Status != im.StatusSuccess {
+	if res.Status != contract.StatusSuccess {
 		return res, &StatusError{Status: res.Status, ClusterStatus: res.ClusterStatus}
 	}
 	return res, nil
@@ -355,7 +356,7 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, invokes []im.CommandIn
 		if !resp.MoreChunkedMessages {
 			return entries, nil
 		}
-		if err := m.sendStatus(ctx, im.StatusSuccess); err != nil {
+		if err := m.sendStatus(ctx, contract.StatusSuccess); err != nil {
 			return nil, err
 		}
 	}
@@ -372,7 +373,7 @@ func resultOf(e im.InvokeResponseEntry) Result {
 		}
 		return res
 	}
-	res := Result{Command: e.Path.Command, Status: im.StatusSuccess, Path: e.Path}
+	res := Result{Command: e.Path.Command, Status: contract.StatusSuccess, Path: e.Path}
 	if n, ok := e.Response.(spec.Node); ok {
 		res.HasFields, res.Fields = true, n
 	}

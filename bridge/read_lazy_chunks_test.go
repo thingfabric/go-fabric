@@ -56,7 +56,7 @@ func (d *wideCountingDispatcher) endpointResults(ep datatype.EndpointNumber, pat
 				HasEndpoint: true, HasCluster: true, HasAttribute: true,
 			},
 			Value:       im.AttributeValue{Value: uint32(a)},
-			Status:      im.StatusSuccess,
+			Status:      contract.StatusSuccess,
 			DataVersion: 7,
 		})
 	}
@@ -67,7 +67,7 @@ func (d *wideCountingDispatcher) endpointResults(ep datatype.EndpointNumber, pat
 func (d *wideCountingDispatcher) Read(_ context.Context, subject contract.Subject, path im.ConcreteAttributePath) []im.ReadResult {
 	if path.HasEndpoint {
 		if int(path.Endpoint) >= d.endpoints {
-			return []im.ReadResult{{Path: path, Status: im.StatusUnsupportedEndpoint}}
+			return []im.ReadResult{{Path: path, Status: contract.StatusUnsupportedEndpoint}}
 		}
 		return d.endpointResults(path.Endpoint, path)
 	}
@@ -170,9 +170,9 @@ func assertChunksStreamed(t *testing.T, b *Bridge, d *wideCountingDispatcher, pe
 			t.Fatalf("chunk %d: %d results produced but not yet sent while the chunk waits; want at most %d (one chunk of %d reports plus one endpoint of %d attributes) — the response was materialised before it was cut",
 				k, held, bound, reports, d.attrs)
 		}
-		status := im.StatusSuccess
+		status := contract.StatusSuccess
 		if k == checked-1 {
-			status = im.StatusFailure
+			status = contract.StatusFailure
 		}
 		b.signalStatusResponseRX(hdr.SessionID, proto.ExchangeID, proto.Initiator, status)
 	}

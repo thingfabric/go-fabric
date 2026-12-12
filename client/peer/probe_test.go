@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
@@ -106,7 +107,7 @@ func TestProbeReadsTheReports(t *testing.T) {
 		n.send(t, reply, reportData(true, false))
 		statusHdr, status, body := n.read(t, h.udp.next(t))
 		sr, err := im.UnmarshalStatusResponseTLV(tlv.NewDecoder(body))
-		if status.Opcode != im.OpcodeStatusResponse || err != nil || sr.Status != im.StatusSuccess {
+		if status.Opcode != im.OpcodeStatusResponse || err != nil || sr.Status != contract.StatusSuccess {
 			t.Fatalf("after a chunk: %+v %v", status, err)
 		}
 		last := message.ProtocolHeader{NeedsAck: true, HasAck: true, AckCounter: statusHdr.MessageCounter, Opcode: im.OpcodeReportData, ExchangeID: proto.ExchangeID, ProtocolID: im.InteractionModelProtocolID}

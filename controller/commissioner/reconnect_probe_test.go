@@ -22,6 +22,7 @@ import (
 	gendiag "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	netcomm "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	threaddiag "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -115,7 +116,7 @@ func (d *probedDevice) handle(req imRequest) (opcode uint8, payload []byte, ok b
 			e.StartStruct(tlv.AnonymousTag())
 			e.StartStruct(tlv.ContextTag(0))
 			im.ConcreteAttributePath{Cluster: threaddiag.ClusterID, Attribute: a, HasEndpoint: true, HasCluster: true, HasAttribute: true}.MarshalTLV(e, tlv.ContextTag(0))
-			im.StatusIB{Status: im.StatusUnsupportedAttribute}.MarshalTLV(e, tlv.ContextTag(1))
+			im.StatusIB{Status: contract.StatusUnsupportedAttribute}.MarshalTLV(e, tlv.ContextTag(1))
 			_ = e.EndContainer()
 			_ = e.EndContainer()
 		}

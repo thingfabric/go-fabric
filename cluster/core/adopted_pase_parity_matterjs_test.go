@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // A PASE session AddNOC adopted carries the new fabric (AuthModePASE,
@@ -74,7 +73,7 @@ func TestCSRRequestForUpdateNOCAsksIsPASE(t *testing.T) {
 	}
 	ctx := core.WithInvokeAttestationChallenge(contract.WithSubject(context.Background(), adoptedPASE()), make([]byte, 16))
 	_, err = oc.MatterInvoke(ctx, 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32), IsForUpdateNoc: new(true)})
-	if got := specserver.StatusOf(err); got != im.StatusInvalidCommand {
+	if got := specserver.StatusOf(err); got != contract.StatusInvalidCommand {
 		t.Fatalf("CSRRequest(IsForUpdateNOC) over the adopted PASE session = %v (%v), want InvalidCommand", got, err)
 	}
 }

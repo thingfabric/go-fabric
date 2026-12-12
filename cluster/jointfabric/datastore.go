@@ -19,7 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/serverlife"
 	"thingfabric.dev/go-fabric/store"
@@ -81,11 +80,11 @@ var (
 )
 
 func constraintError(format string, args ...any) error {
-	return spec.Errorf(im.StatusConstraintError, "JointFabricDatastore: "+format, args...)
+	return spec.Errorf(contract.StatusConstraintError, "JointFabricDatastore: "+format, args...)
 }
 
 func notFoundStatus(format string, args ...any) error {
-	return spec.Errorf(im.StatusNotFound, "JointFabricDatastore: "+format, args...)
+	return spec.Errorf(contract.StatusNotFound, "JointFabricDatastore: "+format, args...)
 }
 
 // DatastoreConfig carries the construction parameters of a [Datastore].

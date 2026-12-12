@@ -112,18 +112,18 @@ func peer(fabric datatype.FabricIndex) context.Context {
 	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, NodeID: datatype.NodeID(testPeerNode)})
 }
 
-func statusOf(err error) im.StatusCode {
+func statusOf(err error) contract.Status {
 	if err == nil {
-		return im.StatusSuccess
+		return contract.StatusSuccess
 	}
 	var sc im.StatusCodeError
 	if errors.As(err, &sc) {
 		return sc.MatterStatusCode()
 	}
-	return im.StatusFailure
+	return contract.StatusFailure
 }
 
-func wantStatus(t *testing.T, what string, err error, want im.StatusCode) {
+func wantStatus(t *testing.T, what string, err error, want contract.Status) {
 	t.Helper()
 	if got := statusOf(err); got != want {
 		t.Fatalf("%s: status %s (%v), want %s", what, got, err, want)
@@ -177,7 +177,7 @@ func provisionRoot(t *testing.T, c *tls.CertificateManagement, cert []byte) uint
 	t.Helper()
 	resp, err := invoke[tcmdef.ProvisionRootCertificateResponse](peer(datatype.FabricIndex(testFabric)), t, c, tcmdef.CmdProvisionRootCertificate,
 		tcmdef.ProvisionRootCertificateRequest{Certificate: cert, Caid: spec.NullOf[uint16]()})
-	wantStatus(t, "ProvisionRootCertificate", err, im.StatusSuccess)
+	wantStatus(t, "ProvisionRootCertificate", err, contract.StatusSuccess)
 	return resp.Caid
 }
 
@@ -187,7 +187,7 @@ func clientCSR(t *testing.T, c *tls.CertificateManagement) tcmdef.ClientCsrRespo
 	nonce[0], nonce[1], nonce[2] = 1, 2, 3
 	resp, err := invoke[tcmdef.ClientCsrResponse](peer(datatype.FabricIndex(testFabric)), t, c, tcmdef.CmdClientCsr,
 		tcmdef.ClientCsrRequest{Nonce: nonce, Ccdid: spec.NullOf[uint16]()})
-	wantStatus(t, "ClientCSR", err, im.StatusSuccess)
+	wantStatus(t, "ClientCSR", err, contract.StatusSuccess)
 	return resp
 }
 
@@ -260,7 +260,7 @@ func TestFindRootCertificateSuccess(t *testing.T) {
 	caid := provisionRoot(t, c, cert)
 	resp, err := invoke[tcmdef.FindRootCertificateResponse](peer(datatype.FabricIndex(testFabric)), t, c, tcmdef.CmdFindRootCertificate,
 		tcmdef.FindRootCertificateRequest{Caid: spec.ValueOf(caid)})
-	wantStatus(t, "FindRootCertificate", err, im.StatusSuccess)
+	wantStatus(t, "FindRootCertificate", err, contract.StatusSuccess)
 	if len(resp.CertificateDetails) != 1 || resp.CertificateDetails[0].Caid != caid || !bytes.Equal(*resp.CertificateDetails[0].Certificate, cert) {
 		t.Fatalf("FindRootCertificateResponse %+v", resp)
 	}
@@ -270,7 +270,7 @@ func TestFindRootCertificateSuccess(t *testing.T) {
 func TestFindRootCertificateNotFound(t *testing.T) {
 	c, _ := newCerts(t)
 	_, err := c.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdFindRootCertificate, tcmdef.FindRootCertificateRequest{Caid: spec.ValueOf[uint16](999)})
-	wantStatus(t, "FindRootCertificate", err, im.StatusNotFound)
+	wantStatus(t, "FindRootCertificate", err, contract.StatusNotFound)
 }
 
 // TestRemoveRootCertificateSuccess (:630-662).
@@ -278,7 +278,7 @@ func TestRemoveRootCertificateSuccess(t *testing.T) {
 	c, _ := newCerts(t)
 	caid := provisionRoot(t, c, testCertificate(t, 1))
 	_, err := c.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdRemoveRootCertificate, tcmdef.RemoveRootCertificateRequest{Caid: caid})
-	wantStatus(t, "RemoveRootCertificate", err, im.StatusSuccess)
+	wantStatus(t, "RemoveRootCertificate", err, contract.StatusSuccess)
 	if roots := readAs[[]tcmdef.TLSCertStruct](t, specserver.LocalRead(c), tcmdef.AttrProvisionedRootCertificates); len(roots) != 0 {
 		t.Fatalf("ProvisionedRootCertificates %+v", roots)
 	}
@@ -288,7 +288,7 @@ func TestRemoveRootCertificateSuccess(t *testing.T) {
 func TestRemoveRootCertificateNotFound(t *testing.T) {
 	c, _ := newCerts(t)
 	_, err := c.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdRemoveRootCertificate, tcmdef.RemoveRootCertificateRequest{Caid: 999})
-	wantStatus(t, "RemoveRootCertificate", err, im.StatusNotFound)
+	wantStatus(t, "RemoveRootCertificate", err, contract.StatusNotFound)
 }
 
 // TestGenerateClientCsrSuccess (:677-692): a CSR, a signature and the
@@ -314,7 +314,7 @@ func TestProvisionClientCertificateSuccess(t *testing.T) {
 	cert := testCertificate(t, 2)
 	_, err := c.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdProvisionClientCertificate,
 		tcmdef.ProvisionClientCertificateRequest{Ccdid: ccdid, ClientCertificate: cert, IntermediateCertificates: [][]byte{}})
-	wantStatus(t, "ProvisionClientCertificate", err, im.StatusSuccess)
+	wantStatus(t, "ProvisionClientCertificate", err, contract.StatusSuccess)
 	got, ok := c.ClientCertificate(datatype.FabricIndex(testFabric), ccdid)
 	if !ok || got.ClientCertificate.Null || !bytes.Equal(got.ClientCertificate.Value, cert) {
 		t.Fatalf("client certificate %+v %v", got, ok)
@@ -328,10 +328,10 @@ func TestFindClientCertificateSuccess(t *testing.T) {
 	cert := testCertificate(t, 2)
 	_, err := c.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdProvisionClientCertificate,
 		tcmdef.ProvisionClientCertificateRequest{Ccdid: ccdid, ClientCertificate: cert, IntermediateCertificates: [][]byte{}})
-	wantStatus(t, "ProvisionClientCertificate", err, im.StatusSuccess)
+	wantStatus(t, "ProvisionClientCertificate", err, contract.StatusSuccess)
 	resp, err := invoke[tcmdef.FindClientCertificateResponse](peer(datatype.FabricIndex(testFabric)), t, c, tcmdef.CmdFindClientCertificate,
 		tcmdef.FindClientCertificateRequest{Ccdid: spec.ValueOf(ccdid)})
-	wantStatus(t, "FindClientCertificate", err, im.StatusSuccess)
+	wantStatus(t, "FindClientCertificate", err, contract.StatusSuccess)
 	if len(resp.CertificateDetails) != 1 || resp.CertificateDetails[0].Ccdid != ccdid ||
 		!bytes.Equal(resp.CertificateDetails[0].ClientCertificate.Value, cert) {
 		t.Fatalf("FindClientCertificateResponse %+v", resp)
@@ -347,7 +347,7 @@ func TestFindClientCertificateSuccess(t *testing.T) {
 func TestFindClientCertificateNotFound(t *testing.T) {
 	c, _ := newCerts(t)
 	_, err := c.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdFindClientCertificate, tcmdef.FindClientCertificateRequest{Ccdid: spec.ValueOf[uint16](999)})
-	wantStatus(t, "FindClientCertificate", err, im.StatusNotFound)
+	wantStatus(t, "FindClientCertificate", err, contract.StatusNotFound)
 }
 
 // TestRemoveClientCertificateSuccess (:791-832): the entry leaves and the
@@ -357,9 +357,9 @@ func TestRemoveClientCertificateSuccess(t *testing.T) {
 	ccdid := clientCSR(t, c).Ccdid
 	_, err := c.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdProvisionClientCertificate,
 		tcmdef.ProvisionClientCertificateRequest{Ccdid: ccdid, ClientCertificate: testCertificate(t, 2), IntermediateCertificates: [][]byte{}})
-	wantStatus(t, "ProvisionClientCertificate", err, im.StatusSuccess)
+	wantStatus(t, "ProvisionClientCertificate", err, contract.StatusSuccess)
 	_, err = c.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdRemoveClientCertificate, tcmdef.RemoveClientCertificateRequest{Ccdid: ccdid})
-	wantStatus(t, "RemoveClientCertificate", err, im.StatusSuccess)
+	wantStatus(t, "RemoveClientCertificate", err, contract.StatusSuccess)
 	if _, ok := c.ClientCertificate(datatype.FabricIndex(testFabric), ccdid); ok {
 		t.Fatal("the client certificate is still held")
 	}
@@ -372,5 +372,5 @@ func TestRemoveClientCertificateSuccess(t *testing.T) {
 func TestRemoveClientCertificateNotFound(t *testing.T) {
 	c, _ := newCerts(t)
 	_, err := c.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdRemoveClientCertificate, tcmdef.RemoveClientCertificateRequest{Ccdid: 999})
-	wantStatus(t, "RemoveClientCertificate", err, im.StatusNotFound)
+	wantStatus(t, "RemoveClientCertificate", err, contract.StatusNotFound)
 }

@@ -28,7 +28,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -254,7 +253,7 @@ func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:goc
 		pending(t, out)
 
 		release()
-		wantStatus(t, settled(t, out), im.StatusNotFound)
+		wantStatus(t, settled(t, out), contract.StatusNotFound)
 		if want := []refusal{{wrdef.Signal("offer"), 99, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)}}; !slices.Equal(f.rec.refused(), want) {
 			t.Fatalf("refusals %+v, want %+v", f.rec.refused(), want)
 		}
@@ -264,7 +263,7 @@ func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:goc
 		release := f.r.HoldUnknownSignals(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode))
 		out := f.held(t, sessionID)
 		release()
-		wantStatus(t, settled(t, out), im.StatusNotFound)
+		wantStatus(t, settled(t, out), contract.StatusNotFound)
 		if got := f.r.Sessions(); len(got) != 0 {
 			t.Fatalf("sessions %+v", got)
 		}
@@ -279,7 +278,7 @@ func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:goc
 		pending(t, out)
 
 		second()
-		wantStatus(t, settled(t, out), im.StatusNotFound)
+		wantStatus(t, settled(t, out), contract.StatusNotFound)
 	})
 	t.Run("refuses a held signal after the hold time from its arrival", func(t *testing.T) { // :931
 		f := newHoldFixture(t)
@@ -293,7 +292,7 @@ func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:goc
 		}
 
 		f.clk.Advance(time.Second)
-		wantStatus(t, settled(t, out), im.StatusNotFound)
+		wantStatus(t, settled(t, out), contract.StatusNotFound)
 		if want := []refusal{{wrdef.Signal("offer"), sessionID, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)}}; !slices.Equal(f.rec.refused(), want) {
 			t.Fatalf("refusals %+v, want %+v", f.rec.refused(), want)
 		}
@@ -310,7 +309,7 @@ func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:goc
 		}
 
 		f.clk.Advance(2 * time.Second)
-		wantStatus(t, settled(t, out), im.StatusNotFound)
+		wantStatus(t, settled(t, out), contract.StatusNotFound)
 	})
 	t.Run("does not hold a signal from another peer node or fabric", func(t *testing.T) { // :965
 		f := newHoldFixture(t)
@@ -319,7 +318,7 @@ func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:goc
 			fabric datatype.FabricIndex
 			node   datatype.NodeID
 		}{{datatype.FabricIndex(fabric1), 99}, {2, datatype.NodeID(peerNode)}} {
-			wantStatus(t, settled(t, f.signal(commandCases[0], sessionID, other.fabric, other.node)), im.StatusNotFound)
+			wantStatus(t, settled(t, f.signal(commandCases[0], sessionID, other.fabric, other.node)), contract.StatusNotFound)
 		}
 		if n := f.clk.Pending(); n != 0 {
 			t.Fatalf("%d hold timers armed", n)
@@ -333,7 +332,7 @@ func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:goc
 		f.r.HoldUnknownSignals(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode))
 		out := f.held(t, sessionID)
 		_ = f.r.MatterClose(context.Background())
-		wantStatus(t, settled(t, out), im.StatusNotFound)
+		wantStatus(t, settled(t, out), contract.StatusNotFound)
 		if want := []refusal{{wrdef.Signal("offer"), sessionID, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)}}; !slices.Equal(f.rec.refused(), want) {
 			t.Fatalf("refusals %+v, want %+v", f.rec.refused(), want)
 		}
@@ -342,7 +341,7 @@ func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:goc
 		f := newHoldFixture(t)
 		release := f.r.HoldUnknownSignals(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode))
 		_ = f.r.MatterClose(context.Background())
-		wantStatus(t, settled(t, f.offer(sessionID)), im.StatusNotFound)
+		wantStatus(t, settled(t, f.offer(sessionID)), contract.StatusNotFound)
 		release() // a hold the quiesce ended is released without effect
 	})
 	t.Run("holds signals again after the node comes back online", func(t *testing.T) { // :1000
@@ -451,7 +450,7 @@ func TestParityMatterJS_RequestorSignalsAgainstChanges(t *testing.T) { //nolint:
 				success++
 				continue
 			}
-			wantStatus(t, err, im.StatusNotFound)
+			wantStatus(t, err, contract.StatusNotFound)
 			notFound++
 		}
 		if success != 1 || notFound != 1 {
@@ -478,7 +477,7 @@ func TestParityMatterJS_RequestorSignalsAgainstChanges(t *testing.T) { //nolint:
 		ended := goEnd(r, 7)
 		release()
 
-		wantStatus(t, settled(t, ended), im.StatusNotFound)
+		wantStatus(t, settled(t, ended), contract.StatusNotFound)
 		if got := rec.delivered("end"); len(got) != 0 {
 			t.Fatalf("ends %v", got)
 		}
@@ -546,7 +545,7 @@ func TestParityMatterJS_RequestorSignalsAgainstChanges(t *testing.T) { //nolint:
 		pending(t, offered)
 		release()
 
-		wantStatus(t, settled(t, offered), im.StatusNotFound)
+		wantStatus(t, settled(t, offered), contract.StatusNotFound)
 		if err := settled(t, ended); err != nil {
 			t.Fatal(err)
 		}
@@ -586,7 +585,7 @@ func TestParityMatterJS_RequestorHeldSignalsOverTheWire(t *testing.T) {
 		out := make(chan error, 1)
 		go func() {
 			res, err := fabrictest.Invoke(ctx, pair, datatype.EndpointNumber(ep), spec.CustomRequest{Cluster: wrdef.ClusterID, Command: cmd, Fields: fields})
-			if err == nil && res.Status != im.StatusSuccess {
+			if err == nil && res.Status != contract.StatusSuccess {
 				err = fmt.Errorf("status %s", res.Status)
 			}
 			out <- err

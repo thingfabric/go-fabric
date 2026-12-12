@@ -11,7 +11,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 type fakeAuxACL struct {
@@ -41,7 +40,7 @@ func TestCheckACLWithTheAuxiliaryFeature(t *testing.T) {
 	group := func(id uint16) context.Context {
 		return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeGroup, Group: contract.GroupSubject{GroupID: datatype.GroupID(id), HasValidMapping: true, Endpoints: []datatype.EndpointNumber{0, 3, 4}}})
 	}
-	check := func(stored []contract.ACLEntry, src AuxiliaryACLLister, ctx context.Context, endpoint datatype.EndpointNumber, priv datatype.Privilege) im.StatusCode {
+	check := func(stored []contract.ACLEntry, src AuxiliaryACLLister, ctx context.Context, endpoint datatype.EndpointNumber, priv datatype.Privilege) contract.Status {
 		d := &TopologyDispatcher{topology: &Topology{}}
 		d.SetACLLister(fakeACLLister{entries: stored})
 		d.SetAuxiliaryACL(src)
@@ -49,7 +48,7 @@ func TestCheckACLWithTheAuxiliaryFeature(t *testing.T) {
 	}
 
 	src := &fakeAuxACL{entries: aux}
-	if got := check(nil, src, group(0x0101), 3, privOperate); got != im.StatusSuccess {
+	if got := check(nil, src, group(0x0101), 3, privOperate); got != contract.StatusSuccess {
 		t.Errorf("auxiliary grant on its listener endpoint: %v", got)
 	}
 	if len(src.asked) != 1 || src.asked[0] != 1 {
@@ -65,27 +64,27 @@ func TestCheckACLWithTheAuxiliaryFeature(t *testing.T) {
 		"beyond Operate":         {group(0x0101), ep3, privManage},
 		"a unicast CASE subject": {context.Background(), ep3, privOperate},
 	} {
-		if got := check(nil, &fakeAuxACL{entries: aux}, tc.ctx, tc.endpoint, tc.priv); got != im.StatusUnsupportedAccess {
+		if got := check(nil, &fakeAuxACL{entries: aux}, tc.ctx, tc.endpoint, tc.priv); got != contract.StatusUnsupportedAccess {
 			t.Errorf("%s: %v, want a denial", name, got)
 		}
 	}
-	if got := check(nil, &fakeAuxACL{entries: aux, err: errors.New("down")}, group(0x0101), 3, privOperate); got != im.StatusUnsupportedAccess {
+	if got := check(nil, &fakeAuxACL{entries: aux, err: errors.New("down")}, group(0x0101), 3, privOperate); got != contract.StatusUnsupportedAccess {
 		t.Errorf("unreadable auxiliary source: %v, want a denial", got)
 	}
 
 	wildcard := []contract.ACLEntry{{FabricIndex: 1, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeGroup}}
-	if got := check(wildcard, nil, group(0x0101), 0, privOperate); got != im.StatusSuccess {
+	if got := check(wildcard, nil, group(0x0101), 0, privOperate); got != contract.StatusSuccess {
 		t.Errorf("without the Auxiliary feature a wildcard Group entry reaches endpoint 0: got %v", got)
 	}
-	if got := check(wildcard, &fakeAuxACL{}, group(0x0101), 0, privOperate); got != im.StatusUnsupportedAccess {
+	if got := check(wildcard, &fakeAuxACL{}, group(0x0101), 0, privOperate); got != contract.StatusUnsupportedAccess {
 		t.Errorf("with the Auxiliary feature a wildcard Group entry reached endpoint 0: %v", got)
 	}
-	if got := check(wildcard, &fakeAuxACL{}, group(0x0101), 4, privOperate); got != im.StatusSuccess {
+	if got := check(wildcard, &fakeAuxACL{}, group(0x0101), 4, privOperate); got != contract.StatusSuccess {
 		t.Errorf("with the Auxiliary feature a wildcard Group entry still reaches a bridged endpoint: got %v", got)
 	}
 	ep0 := datatype.EndpointNumber(0)
 	explicit := []contract.ACLEntry{{FabricIndex: 1, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeGroup, Targets: []contract.ACLTarget{{Endpoint: &ep0}}}}
-	if got := check(explicit, &fakeAuxACL{}, group(0x0101), 0, privOperate); got != im.StatusSuccess {
+	if got := check(explicit, &fakeAuxACL{}, group(0x0101), 0, privOperate); got != contract.StatusSuccess {
 		t.Errorf("an explicit endpoint-0 target is not the wildcard the rule removes: %v", got)
 	}
 	(*TopologyDispatcher)(nil).SetAuxiliaryACL(nil) // nil-safe
@@ -104,10 +103,10 @@ func TestCheckACLAuxiliaryFollowsTheAdvertisedFeature(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeGroup, Group: contract.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{0}}})
 	for _, tc := range []struct {
 		featureMap uint32
-		want       im.StatusCode
+		want       contract.Status
 	}{
-		{0x1, im.StatusSuccess},                 // EXTS only: no Auxiliary rule
-		{0x1 | 0x4, im.StatusUnsupportedAccess}, // AUX advertised, no lister attached
+		{0x1, contract.StatusSuccess},                 // EXTS only: no Auxiliary rule
+		{0x1 | 0x4, contract.StatusUnsupportedAccess}, // AUX advertised, no lister attached
 	} {
 		root := rootEndpointWith(&fakeServerFull{id: 0x001F, readVal: tc.featureMap, readOK: true})
 		d := &TopologyDispatcher{topology: &Topology{Endpoints: []*Endpoint{root}}}

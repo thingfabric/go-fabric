@@ -23,7 +23,7 @@ import (
 func TestHandleReadRequest_SuppressResponseTrue(t *testing.T) {
 	d := &fakeDispatcher{
 		readVal:  AttributeValue{Value: true},
-		readStat: StatusSuccess,
+		readStat: contract.StatusSuccess,
 	}
 	req := ReadRequest{
 		AttributeRequests: []ConcreteAttributePath{

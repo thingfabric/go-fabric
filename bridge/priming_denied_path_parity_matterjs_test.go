@@ -18,14 +18,14 @@ import (
 // answers with status.
 type endpointZeroDenied struct {
 	fakeReadOnlyDispatcher
-	status im.StatusCode
+	status contract.Status
 }
 
-func (d *endpointZeroDenied) CheckACL(_ context.Context, subject contract.Subject, ep datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.Privilege) im.StatusCode {
+func (d *endpointZeroDenied) CheckACL(_ context.Context, subject contract.Subject, ep datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.Privilege) contract.Status {
 	if ep == 0 {
 		return d.status
 	}
-	return im.StatusSuccess
+	return contract.StatusSuccess
 }
 
 func (d *endpointZeroDenied) Read(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
@@ -33,9 +33,9 @@ func (d *endpointZeroDenied) Read(_ context.Context, subject contract.Subject, p
 		p0, p1 := p, p
 		p0.Endpoint, p0.HasEndpoint = 0, true
 		p1.Endpoint, p1.HasEndpoint = 1, true
-		return []im.ReadResult{{Path: p0, Status: im.StatusSuccess}, {Path: p1, Status: im.StatusSuccess}}
+		return []im.ReadResult{{Path: p0, Status: contract.StatusSuccess}, {Path: p1, Status: contract.StatusSuccess}}
 	}
-	return []im.ReadResult{{Path: p, Status: im.StatusSuccess}}
+	return []im.ReadResult{{Path: p, Status: contract.StatusSuccess}}
 }
 
 // TestPrimingReportAnswersADeniedConcretePath (review II, R2-P4-nv-02): a
@@ -58,7 +58,7 @@ func TestPrimingReportAnswersADeniedConcretePath(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1111, FabricFiltered: true})
 	b := &Bridge{logger: slog.New(slog.DiscardHandler)}
 
-	for _, status := range []im.StatusCode{im.StatusUnsupportedAccess, im.StatusAccessRestricted} {
+	for _, status := range []contract.Status{contract.StatusUnsupportedAccess, contract.StatusAccessRestricted} {
 		d := &endpointZeroDenied{status: status}
 		p := b.newPrimingSource(ctx, d, im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{allowed, denied, wildcard}})
 		var got []im.AttributeReport
@@ -81,7 +81,7 @@ func TestPrimingReportAnswersADeniedConcretePath(t *testing.T) {
 	}
 
 	// A subscription whose only concrete path is denied matches nothing.
-	if b.newPrimingSource(ctx, &endpointZeroDenied{status: im.StatusUnsupportedAccess}, im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{denied}}).matches() {
+	if b.newPrimingSource(ctx, &endpointZeroDenied{status: contract.StatusUnsupportedAccess}, im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{denied}}).matches() {
 		t.Error("a denied concrete path established the subscription")
 	}
 }
@@ -110,7 +110,7 @@ func TestPrimingMatchesStopsAtTheFirstMatch(t *testing.T) {
 	for i := range paths {
 		paths[i] = im.ConcreteAttributePath{Endpoint: 1, HasEndpoint: true, Cluster: 6, HasCluster: true, Attribute: datatype.AttributeID(i), HasAttribute: true}
 	}
-	d := &countingReads{endpointZeroDenied: endpointZeroDenied{status: im.StatusUnsupportedAccess}}
+	d := &countingReads{endpointZeroDenied: endpointZeroDenied{status: contract.StatusUnsupportedAccess}}
 	if !b.primingMatches(ctx, d, im.SubscribeRequest{AttributeRequests: paths}) {
 		t.Fatal("a readable concrete path did not match")
 	}

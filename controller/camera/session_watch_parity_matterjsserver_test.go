@@ -17,8 +17,8 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The cases of matterjs-server's
@@ -483,17 +483,17 @@ func TestSessionWatchParityMatterjsServer(t *testing.T) {
 		}
 	})
 	t.Run("treats a NotFound answer as the session being gone already, and warns on any other failure", func(t *testing.T) {
-		if got := sweepOne(statusErr(im.StatusNotFound)); len(got) != 0 {
+		if got := sweepOne(statusErr(contract.StatusNotFound)); len(got) != 0 {
 			t.Errorf("NotFound logged %q", got)
 		}
-		if got := sweepOne(statusErr(im.StatusBusy)); len(got) != 1 || !strings.HasPrefix(got[0], "WARN camera.sweep.end_failed webrtc_session_id=1") {
+		if got := sweepOne(statusErr(contract.StatusBusy)); len(got) != 1 || !strings.HasPrefix(got[0], "WARN camera.sweep.end_failed webrtc_session_id=1") {
 			t.Errorf("Busy logged %q", got)
 		}
 	})
 	t.Run("sweeps again after a failed EndSession, once the retry delay passed, against the current list", func(t *testing.T) {
 		f, w, clk, _ := newWatchFixture()
 		f.set(datatype.EndpointNumber(wEndpoint), ours(1))
-		f.endFailure = statusErr(im.StatusBusy)
+		f.endFailure = statusErr(contract.StatusBusy)
 		w.reportCompleted(datatype.NodeID(wCamera))
 		w.wait()
 		if _, _, n := f.snapshot(); n != 1 {
@@ -523,7 +523,7 @@ func TestSessionWatchParityMatterjsServer(t *testing.T) {
 	t.Run("stops sweeping an endpoint after ${MAX_FAILED_LEFTOVER_SWEEPS} failed sweeps", func(t *testing.T) {
 		f, w, clk, logs := newWatchFixture()
 		f.set(datatype.EndpointNumber(wEndpoint), ours(1))
-		f.endFailure = statusErr(im.StatusBusy)
+		f.endFailure = statusErr(contract.StatusBusy)
 		for range maxFailedLeftoverSweeps + 2 {
 			w.reportCompleted(datatype.NodeID(wCamera))
 			w.wait()
@@ -545,7 +545,7 @@ func TestSessionWatchParityMatterjsServer(t *testing.T) {
 	t.Run("lets sweepAgain during a failing EndSession sweep at the next batch end, without the retry delay", func(t *testing.T) {
 		f, w, _, _ := newWatchFixture()
 		f.set(datatype.EndpointNumber(wEndpoint), ours(1))
-		f.endFailure = statusErr(im.StatusBusy)
+		f.endFailure = statusErr(contract.StatusBusy)
 		gate := make(chan struct{})
 		f.endGate = gate
 		w.reportCompleted(datatype.NodeID(wCamera))
@@ -569,7 +569,7 @@ func TestSessionWatchParityMatterjsServer(t *testing.T) {
 		t.Run("drops the retry delay of a failed sweep on ${what} ("+c.what+")", func(t *testing.T) {
 			f, w, _, _ := newWatchFixture()
 			f.set(datatype.EndpointNumber(wEndpoint), ours(1))
-			f.endFailure = statusErr(im.StatusBusy)
+			f.endFailure = statusErr(contract.StatusBusy)
 			w.reportCompleted(datatype.NodeID(wCamera))
 			w.wait()
 			f.mu.Lock()

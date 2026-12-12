@@ -52,7 +52,7 @@ func (d *labelDispatcher) Write(_ context.Context, subject contract.Subject, p C
 	if d.onWrite != nil {
 		d.onWrite(p.Attribute, s)
 	}
-	return []WriteResult{{Path: p, Status: StatusSuccess}}
+	return []WriteResult{{Path: p, Status: contract.StatusSuccess}}
 }
 
 // WriteAuthorized expands a wildcard-endpoint path to endpoint 0 and skips
@@ -61,7 +61,7 @@ func (d *labelDispatcher) WriteAuthorized(ctx context.Context, subject contract.
 	if p.HasEndpoint {
 		return d.Write(ctx, subject, p, v)
 	}
-	if authorize != nil && authorize(0, p.Cluster, p.Attribute) != StatusSuccess {
+	if authorize != nil && authorize(0, p.Cluster, p.Attribute) != contract.StatusSuccess {
 		return nil
 	}
 	p.Endpoint, p.HasEndpoint = 0, true
@@ -87,13 +87,13 @@ type holdExchange struct {
 	tx *WriteTransaction
 }
 
-func (x holdExchange) write(more bool, writes ...holdWrite) []StatusCode {
+func (x holdExchange) write(more bool, writes ...holdWrite) []contract.Status {
 	req := WriteRequest{MoreChunkedMessages: more}
 	for _, w := range writes {
 		req.Writes = append(req.Writes, AttributeWrite{Path: w.path, Value: AttributeValue{Value: w.value}})
 	}
 	resp := HandleWrite(WithWriteTransaction(unchecked(), x.tx), x.d, contract.SubjectOf(WithWriteTransaction(unchecked(), x.tx)), req).Response
-	out := make([]StatusCode, 0, len(resp.Responses))
+	out := make([]contract.Status, 0, len(resp.Responses))
 	for _, r := range resp.Responses {
 		out = append(out, r.Status.Status)
 	}
@@ -106,7 +106,7 @@ func newHoldNode() (d *labelDispatcher, exchange func() holdExchange) {
 	return d, func() holdExchange { return holdExchange{d: d, tx: NewWriteTransaction(holds)} }
 }
 
-func wantStatuses(t *testing.T, what string, got []StatusCode, want ...StatusCode) {
+func wantStatuses(t *testing.T, what string, got []contract.Status, want ...contract.Status) {
 	t.Helper()
 	if !slices.Equal(got, want) {
 		t.Fatalf("%s: statuses %v, want %v", what, got, want)
@@ -122,13 +122,13 @@ func TestChunkedWriteHoldParityMatterJS(t *testing.T) {
 		t.Parallel()
 		d, exchange := newHoldNode()
 		holder := exchange()
-		wantStatuses(t, "first chunk", holder.write(true, holdWrite{nodeLabel, "first"}), StatusSuccess)
-		wantStatuses(t, "competing", exchange().write(false, holdWrite{nodeLabel, "competing"}), StatusBusy)
-		wantStatuses(t, "second chunk", holder.write(false, holdWrite{nodeLabel, "second"}), StatusSuccess)
+		wantStatuses(t, "first chunk", holder.write(true, holdWrite{nodeLabel, "first"}), contract.StatusSuccess)
+		wantStatuses(t, "competing", exchange().write(false, holdWrite{nodeLabel, "competing"}), contract.StatusBusy)
+		wantStatuses(t, "second chunk", holder.write(false, holdWrite{nodeLabel, "second"}), contract.StatusSuccess)
 		if d.values[holdNodeLabel] != "second" {
 			t.Fatalf("nodeLabel %q, want second", d.values[holdNodeLabel])
 		}
-		wantStatuses(t, "after", exchange().write(false, holdWrite{nodeLabel, "after"}), StatusSuccess)
+		wantStatuses(t, "after", exchange().write(false, holdWrite{nodeLabel, "after"}), contract.StatusSuccess)
 		if d.values[holdNodeLabel] != "after" {
 			t.Fatalf("nodeLabel %q, want after", d.values[holdNodeLabel])
 		}
@@ -140,10 +140,10 @@ func TestChunkedWriteHoldParityMatterJS(t *testing.T) {
 		d, exchange := newHoldNode()
 		holder := exchange()
 		holder.write(true, holdWrite{nodeLabel, "first"})
-		wantStatuses(t, "nodeLabel while held", exchange().write(false, holdWrite{nodeLabel, "other"}), StatusBusy)
+		wantStatuses(t, "nodeLabel while held", exchange().write(false, holdWrite{nodeLabel, "other"}), contract.StatusBusy)
 		holder.write(true, holdWrite{location, "XX"})
-		wantStatuses(t, "nodeLabel after the move", exchange().write(false, holdWrite{nodeLabel, "other"}), StatusSuccess)
-		wantStatuses(t, "location while held", exchange().write(false, holdWrite{location, "ZZ"}), StatusBusy)
+		wantStatuses(t, "nodeLabel after the move", exchange().write(false, holdWrite{nodeLabel, "other"}), contract.StatusSuccess)
+		wantStatuses(t, "location while held", exchange().write(false, holdWrite{location, "ZZ"}), contract.StatusBusy)
 		holder.write(false, holdWrite{location, "YY"})
 		if d.values[holdLocation] != "YY" {
 			t.Fatalf("location %q, want YY", d.values[holdLocation])
@@ -179,7 +179,7 @@ func TestChunkedWriteHoldParityMatterJS(t *testing.T) {
 		t.Parallel()
 		d, exchange := newHoldNode()
 		holder, competing := exchange(), exchange()
-		var competingStatus []StatusCode
+		var competingStatus []contract.Status
 		d.onWrite = func(attribute datatype.AttributeID, value string) {
 			if attribute == datatype.AttributeID(holdNodeLabel) && value == "first" {
 				competingStatus = competing.write(false, holdWrite{nodeLabel, "competing"})
@@ -187,7 +187,7 @@ func TestChunkedWriteHoldParityMatterJS(t *testing.T) {
 		}
 		holder.write(true, holdWrite{nodeLabel, "first"})
 		holder.write(false, holdWrite{nodeLabel, "second"})
-		wantStatuses(t, "competing", competingStatus, StatusBusy)
+		wantStatuses(t, "competing", competingStatus, contract.StatusBusy)
 		if d.values[holdNodeLabel] != "second" {
 			t.Fatalf("nodeLabel %q, want second", d.values[holdNodeLabel])
 		}
@@ -200,7 +200,7 @@ func TestChunkedWriteHoldParityMatterJS(t *testing.T) {
 		t.Parallel()
 		d, exchange := newHoldNode()
 		holder, competing := exchange(), exchange()
-		var competingStatus []StatusCode
+		var competingStatus []contract.Status
 		d.onWrite = func(attribute datatype.AttributeID, value string) {
 			if attribute == datatype.AttributeID(holdNodeLabel) && value == "second" && competingStatus == nil {
 				competingStatus = competing.write(false, holdWrite{nodeLabel, "competing"})
@@ -209,7 +209,7 @@ func TestChunkedWriteHoldParityMatterJS(t *testing.T) {
 		holder.write(true, holdWrite{nodeLabel, "first"})
 		holder.write(true, holdWrite{nodeLabel, "second"}, holdWrite{location, "XX"})
 		holder.write(false, holdWrite{location, "YY"})
-		wantStatuses(t, "competing", competingStatus, StatusBusy)
+		wantStatuses(t, "competing", competingStatus, contract.StatusBusy)
 		if d.values[holdNodeLabel] != "second" || d.values[holdLocation] != "YY" {
 			t.Fatalf("nodeLabel %q location %q, want second and YY", d.values[holdNodeLabel], d.values[holdLocation])
 		}
@@ -220,14 +220,14 @@ func TestChunkedWriteHoldParityMatterJS(t *testing.T) {
 		t.Parallel()
 		d, exchange := newHoldNode()
 		first, competing := exchange(), exchange()
-		var competingStatus []StatusCode
+		var competingStatus []contract.Status
 		d.onWrite = func(attribute datatype.AttributeID, value string) {
 			if value == "first" {
 				competingStatus = competing.write(false, holdWrite{nodeLabel, "competing"})
 			}
 		}
 		first.write(false, holdWrite{nodeLabel, "first"})
-		wantStatuses(t, "competing", competingStatus, StatusSuccess)
+		wantStatuses(t, "competing", competingStatus, contract.StatusSuccess)
 		if d.values[holdNodeLabel] != "competing" {
 			t.Fatalf("nodeLabel %q, want competing", d.values[holdNodeLabel])
 		}

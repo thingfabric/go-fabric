@@ -10,7 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -22,7 +22,7 @@ func hooksAdmitDefinition() *spec.Cluster {
 		Commands: []spec.Command{{
 			ID: 1, Name: "Req", Direction: spec.Request, Decode: decodesAs[ctReq](), Response: "status", Conformance: op(schema.ConfMandatory),
 			Fields: []spec.Field{{ID: 0, Name: "Enable", Type: spec.Type{Kind: spec.KindBool}, Conformance: op(schema.ConfMandatory)}},
-			Check:  spec.RequestCheck{Refusal: im.StatusInvalidCommand},
+			Check:  spec.RequestCheck{Refusal: contract.StatusInvalidCommand},
 		}},
 	}
 }
@@ -49,7 +49,7 @@ func TestHostHandlersInvokeAdmitsTheRequestFirst(t *testing.T) {
 
 	// The gate: a misfit is refused with the Refusal, a fit request passes.
 	var se *spec.StatusError
-	if err := specserver.CheckRequest(ctx, def, inst.FeatureMap(), 1, ctReq{}, nil); !errors.As(err, &se) || se.Status != im.StatusInvalidCommand {
+	if err := specserver.CheckRequest(ctx, def, inst.FeatureMap(), 1, ctReq{}, nil); !errors.As(err, &se) || se.Status != contract.StatusInvalidCommand {
 		t.Errorf("misfit at the gate: %v, want INVALID_COMMAND", err)
 	}
 	if err := specserver.CheckRequest(ctx, def, inst.FeatureMap(), 1, ctReq{Enable: &yes}, nil); err != nil {

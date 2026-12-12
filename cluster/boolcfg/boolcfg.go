@@ -32,7 +32,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -354,7 +353,7 @@ func (s *Server) State() State {
 }
 
 // statusErr answers a command or write with an IM status.
-func statusErr(status im.StatusCode, format string, args ...any) error {
+func statusErr(status contract.Status, format string, args ...any) error {
 	return spec.Errorf(status, "BooleanStateConfiguration: "+format, args...)
 }
 
@@ -365,7 +364,7 @@ func delegateError(what string, err error) error {
 	if specserver.CarriesStatus(err) {
 		return err
 	}
-	return statusErr(im.StatusFailure, "%s refused: %v", what, err)
+	return statusErr(contract.StatusFailure, "%s refused: %v", what, err)
 }
 
 // hasAlarms reports VIS or AUD.
@@ -432,11 +431,11 @@ func (s *Server) SetCurrentSensitivityLevel(level uint8) error {
 func (s *Server) enableDisableAlarm(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[def.EnableDisableAlarmRequest](fields)
 	if !ok {
-		return nil, statusErr(im.StatusInvalidCommand, "EnableDisableAlarm payload %T", fields)
+		return nil, statusErr(contract.StatusInvalidCommand, "EnableDisableAlarm payload %T", fields)
 	}
 	alarms := req.AlarmsToEnableDisable
 	if alarms&^s.alarmsSup != 0 { // .cpp:154
-		return nil, statusErr(im.StatusConstraintError, "EnableDisableAlarm 0x%02X outside AlarmsSupported 0x%02X", alarms, s.alarmsSup)
+		return nil, statusErr(contract.StatusConstraintError, "EnableDisableAlarm 0x%02X outside AlarmsSupported 0x%02X", alarms, s.alarmsSup)
 	}
 	if err := s.lockCommand(ctx, "EnableDisableAlarm"); err != nil {
 		return nil, err
@@ -517,11 +516,11 @@ func (s *Server) enableDisableAlarm(ctx context.Context, fields any) (any, error
 func (s *Server) suppressAlarm(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[def.SuppressAlarmRequest](fields)
 	if !ok {
-		return nil, statusErr(im.StatusInvalidCommand, "SuppressAlarm payload %T", fields)
+		return nil, statusErr(contract.StatusInvalidCommand, "SuppressAlarm payload %T", fields)
 	}
 	alarms := req.AlarmsToSuppress
 	if alarms&^s.alarmsSup != 0 { // .cpp:410
-		return nil, statusErr(im.StatusConstraintError, "SuppressAlarm 0x%02X outside AlarmsSupported 0x%02X", alarms, s.alarmsSup)
+		return nil, statusErr(contract.StatusConstraintError, "SuppressAlarm 0x%02X outside AlarmsSupported 0x%02X", alarms, s.alarmsSup)
 	}
 	if err := s.lockCommand(ctx, "SuppressAlarm"); err != nil {
 		return nil, err
@@ -594,7 +593,7 @@ func (s *Server) suppressLocked(ctx context.Context, alarms def.AlarmModeBitmap)
 	s.mu.Unlock()
 	switch {
 	case alarms&^active != 0: // .cpp:411
-		return nil, statusErr(im.StatusInvalidInState, "SuppressAlarm 0x%02X is not active (0x%02X)", alarms, active)
+		return nil, statusErr(contract.StatusInvalidInState, "SuppressAlarm 0x%02X is not active (0x%02X)", alarms, active)
 	case suppressed&alarms == alarms: // .cpp:414
 		return nil, nil
 	}
@@ -610,7 +609,7 @@ func (s *Server) suppressLocked(ctx context.Context, alarms def.AlarmModeBitmap)
 	if alarms&^s.active != 0 {
 		active := s.active
 		s.mu.Unlock()
-		return nil, statusErr(im.StatusInvalidInState, "SuppressAlarm 0x%02X is no longer active (0x%02X)", alarms, active)
+		return nil, statusErr(contract.StatusInvalidInState, "SuppressAlarm 0x%02X is no longer active (0x%02X)", alarms, active)
 	}
 	next := s.suppressed | alarms
 	s.suppressed = next

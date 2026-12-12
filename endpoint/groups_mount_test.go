@@ -395,7 +395,7 @@ func TestWildcardInvokeInvalidatesTheSceneAsAConcreteOne(t *testing.T) {
 		} else {
 			res = []im.InvokeResult{d.Invoke(ctx, contract.SubjectOf(ctx), im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0006, Command: 0x00}, nil)}
 		}
-		if len(res) != 1 || res[0].Status != im.StatusSuccess {
+		if len(res) != 1 || res[0].Status != contract.StatusSuccess {
 			t.Fatalf("wildcard=%v: results %+v", wildcard, res)
 		}
 		if valid() {

@@ -19,7 +19,6 @@ import (
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The MatterScheduleConfiguration feature (MSCH): the device's stored week
@@ -46,7 +45,7 @@ func schedulesValue(v any) ([]tdef.ScheduleStruct, error) {
 	case []tdef.ScheduleStruct:
 		return x, nil
 	}
-	return nil, spec.Errorf(im.StatusConstraintError, "thermo: Schedules value %T is not a list of ScheduleStruct", v)
+	return nil, spec.Errorf(contract.StatusConstraintError, "thermo: Schedules value %T is not a list of ScheduleStruct", v)
 }
 
 // scheduleWithHandle is the schedule of list whose handle is h, if any.
@@ -145,7 +144,7 @@ func assertScheduleTypes(types []tdef.ScheduleTypeStruct) error {
 // normalised. The caller holds s.mu or owns s.
 func (s *ThermostatServer) validateHostSchedules(stored, list []tdef.ScheduleStruct) ([]tdef.ScheduleStruct, error) {
 	if _, err := s.inst.CheckValue(tdef.AttrSchedules, spec.List[tdef.ScheduleStruct](list), nil); err != nil {
-		return nil, spec.Errorf(im.StatusConstraintError, "thermo: Schedules: %w", err)
+		return nil, spec.Errorf(contract.StatusConstraintError, "thermo: Schedules: %w", err)
 	}
 	rules := s.scheduleRules(s.presets)
 	rules.host = true
@@ -179,7 +178,7 @@ func (s *ThermostatServer) SetSchedules(schedules []tdef.ScheduleStruct) error {
 // set ctx carries (internal/changetx); none outside one.
 func (s *ThermostatServer) setSchedules(ctx context.Context, tx *changetx.Tx, schedules []tdef.ScheduleStruct) error {
 	if s.features&tdef.FeatureMatterScheduleConfiguration == 0 {
-		return spec.Errorf(im.StatusUnsupportedAttribute, "thermo: Schedules needs the MatterScheduleConfiguration feature")
+		return spec.Errorf(contract.StatusUnsupportedAttribute, "thermo: Schedules needs the MatterScheduleConfiguration feature")
 	}
 	if schedules == nil {
 		schedules = []tdef.ScheduleStruct{}
@@ -225,7 +224,7 @@ func (s *ThermostatServer) SetActiveScheduleHandle(handle []byte) error {
 // one.
 func (s *ThermostatServer) setActiveScheduleHandle(ctx context.Context, tx *changetx.Tx, handle []byte) error {
 	if s.features&tdef.FeatureMatterScheduleConfiguration == 0 {
-		return spec.Errorf(im.StatusUnsupportedAttribute, "thermo: ActiveScheduleHandle needs the MatterScheduleConfiguration feature")
+		return spec.Errorf(contract.StatusUnsupportedAttribute, "thermo: ActiveScheduleHandle needs the MatterScheduleConfiguration feature")
 	}
 	s.mu.Lock()
 	if handle != nil {
@@ -270,7 +269,7 @@ func scheduleRequest(fields any) (tdef.SetActiveScheduleRequestRequest, error) {
 			return *v, nil
 		}
 	}
-	return tdef.SetActiveScheduleRequestRequest{}, spec.Errorf(im.StatusInvalidCommand, "thermo: SetActiveScheduleRequest carried %T", fields)
+	return tdef.SetActiveScheduleRequestRequest{}, spec.Errorf(contract.StatusInvalidCommand, "thermo: SetActiveScheduleRequest carried %T", fields)
 }
 
 // handleSetActiveScheduleRequest is matter.js handleSetActiveScheduleRequest
@@ -291,7 +290,7 @@ func (s *ThermostatServer) handleSetActiveScheduleRequest(ctx context.Context, f
 	_, known := scheduleWithHandle(s.schedules, req.ScheduleHandle)
 	s.mu.RUnlock()
 	if !known {
-		return spec.Errorf(im.StatusInvalidCommand, "thermo: schedule handle %s names no schedule", handleKey(req.ScheduleHandle))
+		return spec.Errorf(contract.StatusInvalidCommand, "thermo: schedule handle %s names no schedule", handleKey(req.ScheduleHandle))
 	}
 	handle := bytes.Clone(req.ScheduleHandle)
 	if s.schedulePort != nil {
@@ -305,7 +304,7 @@ func (s *ThermostatServer) handleSetActiveScheduleRequest(ctx context.Context, f
 	// (R2-P6-conc-1510).
 	if _, ok := scheduleWithHandle(s.schedules, handle); !ok {
 		s.mu.Unlock()
-		return spec.Errorf(im.StatusInvalidCommand, "thermo: schedule handle %s was removed while the device switched to it", handleKey(handle))
+		return spec.Errorf(contract.StatusInvalidCommand, "thermo: schedule handle %s was removed while the device switched to it", handleKey(handle))
 	}
 	previous := s.activeScheduleHandle
 	s.activeScheduleHandle = handle

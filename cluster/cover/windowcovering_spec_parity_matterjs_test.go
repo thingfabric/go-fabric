@@ -157,9 +157,9 @@ func TestGoToLiftPercentageTakesTheGeneratedRequest(t *testing.T) {
 	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.CmdGoToLiftPercentage, (*wcdef.GoToLiftPercentageRequest)(nil)); err == nil {
 		t.Error("GoToLiftPercentage(nil) accepted")
 	}
-	for attr, want := range map[uint32]im.StatusCode{
-		uint32(wcdef.AttrType):                          im.StatusUnsupportedWrite,
-		uint32(wcdef.AttrCurrentPositionTiltPercentage): im.StatusUnsupportedAttribute,
+	for attr, want := range map[uint32]contract.Status{
+		uint32(wcdef.AttrType):                          contract.StatusUnsupportedWrite,
+		uint32(wcdef.AttrCurrentPositionTiltPercentage): contract.StatusUnsupportedAttribute,
 	} {
 		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(attr), uint8(0))
 		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != want {

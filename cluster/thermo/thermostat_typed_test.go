@@ -15,7 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -159,8 +158,8 @@ func TestThermostatTypedSetPresets(t *testing.T) {
 	if err := s.Set(tdef.Patch{
 		Presets:          ptrOf([]tdef.PresetStruct{newPreset(withHandle([]byte{1, 2, 3, 4}))}),
 		LocalTemperature: ptrOf(spec.ValueOf(int16(2150))),
-	}); specserver.StatusOf(err) != im.StatusNotFound {
-		t.Fatalf("a preset with an unknown handle: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusNotFound)
+	}); specserver.StatusOf(err) != contract.StatusNotFound {
+		t.Fatalf("a preset with an unknown handle: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusNotFound)
 	}
 	if st := s.Get(); len(st.Presets) != 0 || st.LocalTemperature != nil {
 		t.Fatalf("a refused patch stored %+v / %v", st.Presets, st.LocalTemperature)

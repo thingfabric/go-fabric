@@ -49,11 +49,11 @@ func TestNilClusterServerIsDroppedEverywhere(t *testing.T) {
 	attr := func(e uint16) im.ConcreteAttributePath {
 		return im.ConcreteAttributePath{Endpoint: datatype.EndpointNumber(e), Cluster: datatype.ClusterID(other), HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	}
-	allow := func(datatype.EndpointNumber, datatype.ClusterID, datatype.AttributeID) im.StatusCode {
-		return im.StatusSuccess
+	allow := func(datatype.EndpointNumber, datatype.ClusterID, datatype.AttributeID) contract.Status {
+		return contract.StatusSuccess
 	}
-	allowCmd := func(datatype.EndpointNumber, datatype.ClusterID, datatype.CommandID) im.StatusCode {
-		return im.StatusSuccess
+	allowCmd := func(datatype.EndpointNumber, datatype.ClusterID, datatype.CommandID) contract.Status {
+		return contract.StatusSuccess
 	}
 	for _, e := range []uint16{0, 3} {
 		calls := map[string]func(){

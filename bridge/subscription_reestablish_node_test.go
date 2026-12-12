@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -145,11 +146,11 @@ func TestReestablishedPrimingSuppressesEventPathStatuses(t *testing.T) {
 func TestReestablishStopsAtInvalidSubscription(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		for _, tc := range []struct {
-			answer im.StatusCode
+			answer contract.Status
 			want   []uint32
 		}{
-			{im.StatusInvalidSubscription, []uint32{0x702}},
-			{im.StatusBusy, []uint32{0x702, 0x701}},
+			{contract.StatusInvalidSubscription, []uint32{0x702}},
+			{contract.StatusBusy, []uint32{0x702, 0x701}},
 		} {
 			fab := newResumeFabric(t)
 			st := memstore.New()

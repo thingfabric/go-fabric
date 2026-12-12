@@ -26,7 +26,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	lcfgdef "thingfabric.dev/go-fabric/cluster/spec/localizationconfiguration"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestLocalizationConfigurationServerParityMatterJS ports the describe
@@ -78,7 +77,7 @@ func TestLocalizationConfigurationServerParityMatterJS(t *testing.T) {
 	t.Run("accepts a controller write of a locale in SupportedLocales", func(t *testing.T) {
 		t.Parallel()
 		srv := build(t, core.LocalizationConfigurationConfig{ActiveLocale: "en-US", SupportedLocales: []string{"en-US", "de-DE"}})
-		if _, err := srv.MatterWrite(ctx, lcfgdef.AttrActiveLocale, "de-DE"); statusOf(err) != im.StatusSuccess {
+		if _, err := srv.MatterWrite(ctx, lcfgdef.AttrActiveLocale, "de-DE"); statusOf(err) != contract.StatusSuccess {
 			t.Fatalf("write of de-DE: %v, want SUCCESS", err)
 		}
 		check(t, srv, "de-DE", nil)
@@ -125,7 +124,7 @@ func TestLocalizationConfigurationServerParityMatterJS(t *testing.T) {
 			ActiveLocale: "en-US", SupportedLocales: []string{"en-US", "de-DE"},
 			OnWrite: func(_ context.Context, l string) error { stored = l; return nil },
 		})
-		if _, err := first.MatterWrite(ctx, lcfgdef.AttrActiveLocale, "de-DE"); statusOf(err) != im.StatusSuccess {
+		if _, err := first.MatterWrite(ctx, lcfgdef.AttrActiveLocale, "de-DE"); statusOf(err) != contract.StatusSuccess {
 			t.Fatalf("write of de-DE: %v, want SUCCESS", err)
 		}
 		second := build(t, core.LocalizationConfigurationConfig{ActiveLocale: stored, SupportedLocales: []string{"en-US", "de-DE"}})

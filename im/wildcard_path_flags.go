@@ -124,7 +124,7 @@ func currentConfigurationVersion(ctx context.Context, d Dispatcher, subject cont
 		Endpoint: 0, Cluster: basicInformationCluster, Attribute: basicInfoConfigurationVersionAttr,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,
 	}) {
-		if r.Status != StatusSuccess {
+		if r.Status != contract.StatusSuccess {
 			return 0, false
 		}
 		switch v := r.Value.Value.(type) {

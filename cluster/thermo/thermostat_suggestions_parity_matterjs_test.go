@@ -373,7 +373,7 @@ func (c *suggestCase) wantIDs(want ...uint8) {
 	}
 }
 
-func (c *suggestCase) wantStatus(err error, status im.StatusCode) {
+func (c *suggestCase) wantStatus(err error, status contract.Status) {
 	c.t.Helper()
 	var sc im.StatusCodeError
 	if !errors.As(err, &sc) || sc.MatterStatusCode() != status {
@@ -419,7 +419,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			c := onlineSuggestions(t)
 			c.clk.setSynced(false)
 			_, err := c.add(presetA, nil, 0)
-			c.wantStatus(err, im.StatusInvalidInState)
+			c.wantStatus(err, contract.StatusInvalidInState)
 			c.wantIDs()
 		})
 
@@ -427,13 +427,13 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			c := onlineSuggestions(t)
 			c.clk.setSynced(false)
 			_, err := c.add(unknownPreset, nil, 0)
-			c.wantStatus(err, im.StatusInvalidInState)
+			c.wantStatus(err, contract.StatusInvalidInState)
 		})
 
 		t.Run("refuses an unknown preset with NOT_FOUND", func(t *testing.T) {
 			c := onlineSuggestions(t)
 			_, err := c.add(unknownPreset, nil, 0)
-			c.wantStatus(err, im.StatusNotFound)
+			c.wantStatus(err, contract.StatusNotFound)
 			c.wantIDs()
 		})
 
@@ -443,9 +443,9 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 				c.mustAdd(presetA, nil, 0)
 			}
 			_, err := c.add(unknownPreset, nil, 0)
-			c.wantStatus(err, im.StatusNotFound)
+			c.wantStatus(err, contract.StatusNotFound)
 			_, err = c.add(presetA, nil, 0)
-			c.wantStatus(err, im.StatusResourceExhausted)
+			c.wantStatus(err, contract.StatusResourceExhausted)
 			if n := len(readSuggestions(t, c.srv)); n != 5 {
 				t.Errorf("%d entries, want 5", n)
 			}
@@ -457,13 +457,13 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 				c.mustAdd(presetA, nil, 0)
 			}
 			_, err := c.add(presetA, c.at(25*3600), 0)
-			c.wantStatus(err, im.StatusResourceExhausted)
+			c.wantStatus(err, contract.StatusResourceExhausted)
 		})
 
 		t.Run("refuses an EffectiveTime more than 24 hours ahead with INVALID_COMMAND", func(t *testing.T) {
 			c := onlineSuggestions(t)
 			_, err := c.add(presetA, c.at(24*3600+1), 0)
-			c.wantStatus(err, im.StatusInvalidCommand)
+			c.wantStatus(err, contract.StatusInvalidCommand)
 			c.wantIDs()
 		})
 
@@ -483,7 +483,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			c := onlineSuggestions(t)
 			c.clk.setSynced(false)
 			_, err := c.add(presetA, nil, 29)
-			c.wantStatus(err, im.StatusConstraintError)
+			c.wantStatus(err, contract.StatusConstraintError)
 		})
 	})
 
@@ -528,7 +528,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 		t.Run("refuses an unknown UniqueID with NOT_FOUND", func(t *testing.T) {
 			c := onlineSuggestions(t)
 			id := c.mustAdd(presetA, nil, 0)
-			c.wantStatus(removeSuggestion(c.srv, id+1), im.StatusNotFound)
+			c.wantStatus(removeSuggestion(c.srv, id+1), contract.StatusNotFound)
 			if n := len(readSuggestions(t, c.srv)); n != 1 {
 				t.Errorf("%d entries, want 1", n)
 			}
@@ -672,7 +672,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			c := onlineSuggestions(t)
 			c.clk.setSynced(false)
 			_, err := c.add(presetB, nil, 0)
-			c.wantStatus(err, im.StatusInvalidInState)
+			c.wantStatus(err, contract.StatusInvalidInState)
 			c.clk.setSynced(true)
 			c.reevaluate()
 			id := c.mustAdd(presetB, nil, 0)
@@ -1165,7 +1165,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 		t.Run("keeps the entries when the removal is refused", func(t *testing.T) {
 			c := onlineSuggestions(t)
 			c.mustAdd(presetB, nil, 0)
-			c.wantStatus(c.srv.SetPresets(context.Background(), onlyA()), im.StatusInvalidInState)
+			c.wantStatus(c.srv.SetPresets(context.Background(), onlyA()), contract.StatusInvalidInState)
 			if n := len(readSuggestions(t, c.srv)); n != 1 {
 				t.Errorf("%d entries, want 1", n)
 			}
@@ -1189,7 +1189,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 				c.mustAdd(presetA, nil, 0)
 			}
 			_, err := c.add(presetA, nil, 0)
-			c.wantStatus(err, im.StatusResourceExhausted)
+			c.wantStatus(err, contract.StatusResourceExhausted)
 		})
 
 		t.Run("refuses to start with fewer than 5", func(t *testing.T) {

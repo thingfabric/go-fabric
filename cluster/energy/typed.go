@@ -12,8 +12,8 @@ import (
 	cp "thingfabric.dev/go-fabric/cluster/spec/commodityprice"
 	egc "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The typed server's optional interfaces of the self-held CommodityPrice
@@ -94,7 +94,7 @@ func (s *CommodityPriceServer) SetAttributes(patch specserver.Patch) error {
 		case cp.AttrTariffUnit:
 			n, _ := v.(uint8)
 			if cp.TariffUnitEnum(n) > cp.TariffUnitKVAh {
-				return spec.Errorf(im.StatusConstraintError, "energy: CommodityPrice: TariffUnit outside the enum")
+				return spec.Errorf(contract.StatusConstraintError, "energy: CommodityPrice: TariffUnit outside the enum")
 			}
 			apply = append(apply, func(tx *specserver.Tx) error { return s.setTariffUnit(tx, cp.TariffUnitEnum(n)) })
 		case cp.AttrCurrency:
@@ -103,7 +103,7 @@ func (s *CommodityPriceServer) SetAttributes(patch specserver.Patch) error {
 				return fmt.Errorf("%w: CommodityPrice Currency %T", specserver.ErrInvalidValue, v)
 			}
 			if c != nil && c.Currency > commodityPriceMaxCurrencyValue {
-				return spec.Errorf(im.StatusConstraintError, "energy: CommodityPrice: Currency above 999")
+				return spec.Errorf(contract.StatusConstraintError, "energy: CommodityPrice: Currency above 999")
 			}
 			apply = append(apply, func(tx *specserver.Tx) error { return s.setCurrency(tx, c) })
 		case cp.AttrCurrentPrice:
@@ -123,7 +123,7 @@ func (s *CommodityPriceServer) SetAttributes(patch specserver.Patch) error {
 				return fmt.Errorf("%w: CommodityPrice PriceForecast %T", specserver.ErrInvalidValue, v)
 			}
 			if len(f) > commodityPriceMaxForecastEntries {
-				return spec.Errorf(im.StatusConstraintError, "energy: CommodityPrice: more than 56 forecast entries")
+				return spec.Errorf(contract.StatusConstraintError, "energy: CommodityPrice: more than 56 forecast entries")
 			}
 			for _, p := range f {
 				if err := validatePrice(p); err != nil {

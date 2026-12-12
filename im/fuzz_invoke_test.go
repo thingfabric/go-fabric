@@ -6,6 +6,7 @@ package im_test
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -99,7 +100,7 @@ func FuzzTimedRequest(f *testing.F) {
 // sends between report chunks and after a timed request.
 func FuzzStatusResponse(f *testing.F) {
 	seed := tlv.NewEncoder()
-	im.StatusResponse{Status: im.StatusSuccess}.MarshalTLV(seed)
+	im.StatusResponse{Status: contract.StatusSuccess}.MarshalTLV(seed)
 	b, _ := seed.Bytes()
 	f.Add(b)
 	f.Add([]byte{})

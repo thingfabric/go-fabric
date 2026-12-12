@@ -85,7 +85,7 @@ type primingSource struct {
 	allow func(im.ReadResult) bool
 	// denial is the status a fully concrete path answers when allow
 	// refuses its result ([readDenialStatus]).
-	denial  func(im.ReadResult) im.StatusCode
+	denial  func(im.ReadResult) contract.Status
 	filters []im.DataVersionFilter
 	// suppressStatuses leaves every status report out: a re-established
 	// subscription reports no per-path error again.
@@ -117,10 +117,10 @@ func (b *Bridge) newPrimingSource(subCtx context.Context, dispatcher im.Dispatch
 		switch {
 		case p.suppressStatuses:
 			return false
-		case rr.Status == im.StatusUnsupportedNode, !p.allow(rr):
+		case rr.Status == contract.StatusUnsupportedNode, !p.allow(rr):
 			return true
 		}
-		return rr.Status != im.StatusSuccess
+		return rr.Status != contract.StatusSuccess
 	})
 	return p
 }
@@ -140,7 +140,7 @@ func (b *Bridge) primingSourceInPathOrder(subCtx context.Context, dispatcher im.
 		// read (AttributeReadResponse.ts:149-197).
 		exp:     im.NewAttributeExpansion(im.WithElementQualities(subCtx, specElementQualities{}), dispatcher, contract.SubjectOf(subCtx), req.AttributeRequests).Ascending(),
 		allow:   allow,
-		denial:  func(rr im.ReadResult) im.StatusCode { return readDenialStatus(subCtx, dispatcher, rr) },
+		denial:  func(rr im.ReadResult) contract.Status { return readDenialStatus(subCtx, dispatcher, rr) },
 		filters: primingDataVersionFilters(subCtx, req.DataVersionFilters),
 	}
 	return p
@@ -155,16 +155,16 @@ func (b *Bridge) primingSourceInPathOrder(subCtx context.Context, dispatcher im.
 // (packages/protocol/src/action/server/AttributeReadResponse.ts:250-252,
 // :272-274, :462-484 at db021da0), as [im.ReadReports] answers it on a
 // Read (review II, R2-P4-nv-02).
-func readDenialStatus(ctx context.Context, dispatcher im.Dispatcher, rr im.ReadResult) im.StatusCode {
+func readDenialStatus(ctx context.Context, dispatcher im.Dispatcher, rr im.ReadResult) contract.Status {
 	subject := contract.SubjectOf(ctx)
 	if !subject.IsPeer() || !im.HasAccessingFabric(subject.Fabric) {
-		return im.StatusUnsupportedAccess
+		return contract.StatusUnsupportedAccess
 	}
 	priv := dispatcher.MinReadPrivilege(rr.Path.Endpoint, rr.Path.Cluster, rr.Path.Attribute)
 	if status := dispatcher.CheckACL(ctx, subject, rr.Path.Endpoint, rr.Path.Cluster, priv); !status.IsSuccess() {
 		return status
 	}
-	return im.StatusUnsupportedAccess
+	return contract.StatusUnsupportedAccess
 }
 
 // primingDataVersionFilters returns the DataVersionFilters that apply to
@@ -189,13 +189,13 @@ func (p *primingSource) result() (im.ReadResult, bool) {
 		// subject may not read is its concrete path's denial status, and
 		// left out of a wildcard's (AttributeReadResponse.ts:250-252,
 		// :272-274; review II, R2-P4-nv-02).
-		if rr.Status != im.StatusUnsupportedNode && !p.allow(rr) {
+		if rr.Status != contract.StatusUnsupportedNode && !p.allow(rr) {
 			if !requested.HasEndpoint || !requested.HasCluster || !requested.HasAttribute {
 				continue
 			}
 			return im.ReadResult{Path: rr.Path, Status: p.denial(rr)}, true
 		}
-		if rr.Status == im.StatusSuccess {
+		if rr.Status == contract.StatusSuccess {
 			p.matched++
 		}
 		return rr, true
@@ -211,7 +211,7 @@ func (p *primingSource) matches() bool {
 		if !ok {
 			return false
 		}
-		if rr.Status == im.StatusSuccess {
+		if rr.Status == contract.StatusSuccess {
 			return true
 		}
 	}
@@ -234,7 +234,7 @@ func (p *primingSource) next() (im.AttributeReport, bool) {
 		// filter's version skipped). Only a result that has a version is
 		// compared (ReadResult.HasDataVersion); every value, 0 and 1
 		// included, is an ordinary version (review II, decision 46).
-		if len(p.filters) > 0 && rr.Status == im.StatusSuccess && rr.HasDataVersion {
+		if len(p.filters) > 0 && rr.Status == contract.StatusSuccess && rr.HasDataVersion {
 			if cached, ok := im.MatchDataVersionFilter(p.filters, rr.Path.Endpoint, rr.Path.Cluster); ok {
 				if cached == rr.DataVersion {
 					continue
@@ -242,7 +242,7 @@ func (p *primingSource) next() (im.AttributeReport, bool) {
 			}
 		}
 		rep := im.AttributeReport{Path: rr.Path, DataVersion: rr.DataVersion, HasDataVersion: rr.HasDataVersion}
-		if rr.Status != im.StatusSuccess {
+		if rr.Status != contract.StatusSuccess {
 			if p.suppressStatuses {
 				continue
 			}
@@ -616,15 +616,15 @@ func subscriptionPeerNodeID(requestHdr *message.Header, subjectNodeID datatype.N
 // rejection is ResourceExhausted — the request is well-formed, the
 // publisher has no room for it (Matter §8.10 ResourceExhausted, the code
 // chip's ReadHandler returns once the subscription table is full).
-func subscribeRejectStatus(err error) im.StatusCode {
+func subscribeRejectStatus(err error) contract.Status {
 	switch {
 	case errors.Is(err, subscription.ErrFabricQuotaExceeded):
-		return im.StatusResourceExhausted
+		return contract.StatusResourceExhausted
 	case errors.Is(err, subscription.ErrCadenceOutOfRange),
 		errors.Is(err, subscription.ErrCadenceInvertedAfterClamp):
-		return im.StatusInvalidAction
+		return contract.StatusInvalidAction
 	default:
-		return im.StatusFailure
+		return contract.StatusFailure
 	}
 }
 
@@ -743,7 +743,7 @@ func (b *Bridge) streamPrimingChunks( //nolint:gocognit // per-chunk ack synchro
 				// The peer's answer carried no status: the interaction
 				// ends with FAILURE on its own exchange (owner decision
 				// 176; [errChunkAnswerUndecodable]).
-				_ = b.rejectSubscribeStatus(src, requestHdr, proto, "priming_answer_undecodable", im.StatusFailure)
+				_ = b.rejectSubscribeStatus(src, requestHdr, proto, "priming_answer_undecodable", contract.StatusFailure)
 			}
 			return err
 		}
@@ -941,7 +941,7 @@ func eventPathAllowed(ctx context.Context, dispatcher im.Dispatcher, auth im.Eve
 		Attribute: clusterRevisionAttributeID, HasAttribute: true,
 	}
 	for _, rr := range dispatcher.Read(ctx, contract.SubjectOf(ctx), probe) {
-		if rr.Status != im.StatusSuccess || !auth.Allows(ctx, rr.Path.Endpoint, rr.Path.Cluster) {
+		if rr.Status != contract.StatusSuccess || !auth.Allows(ctx, rr.Path.Endpoint, rr.Path.Cluster) {
 			continue
 		}
 		if events != nil && !events.EventPathStatus(im.ConcreteEventPath{

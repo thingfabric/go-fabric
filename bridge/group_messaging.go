@@ -223,7 +223,7 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.
 		LocalNodeID: msg.LocalNodeID,
 	}
 	dec := tlv.NewDecoder(msg.Payload[bodyOffset:])
-	var status im.StatusCode
+	var status contract.Status
 	switch proto.Opcode {
 	case im.OpcodeInvokeRequest:
 		req, err := im.UnmarshalInvokeRequestTLV(dec, commandFieldsReader)

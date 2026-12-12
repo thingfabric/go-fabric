@@ -15,7 +15,6 @@ import (
 	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The Basic feature (BC): served only behind the switch of
@@ -83,21 +82,21 @@ func TestAdmComm_Basic_OpenBasicWindow_GatesLikeTheEnhancedCommand(t *testing.T)
 	ac = newBasicAdmComm()
 	ac.SetControllerForTest(&fakeWindowController{})
 	ac.SetIsFailSafeArmedForTest(func() bool { return true })
-	if _, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), admCommCmdOpenBasicWindow, req); specserver.StatusOf(err) != im.StatusFailure {
+	if _, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), admCommCmdOpenBasicWindow, req); specserver.StatusOf(err) != contract.StatusFailure {
 		t.Errorf("fail-safe armed: %v, want the Busy failure", err)
 	}
 	// No controller: Busy.
-	if _, err := newBasicAdmComm().MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), admCommCmdOpenBasicWindow, req); specserver.StatusOf(err) != im.StatusFailure {
+	if _, err := newBasicAdmComm().MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), admCommCmdOpenBasicWindow, req); specserver.StatusOf(err) != contract.StatusFailure {
 		t.Errorf("no controller: %v, want the Busy failure", err)
 	}
 	// Malformed fields: InvalidCommand.
 	ac = newBasicAdmComm()
 	ac.SetControllerForTest(&fakeWindowController{})
-	if _, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), admCommCmdOpenBasicWindow, "not a request"); specserver.StatusOf(err) != im.StatusInvalidCommand {
+	if _, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), admCommCmdOpenBasicWindow, "not a request"); specserver.StatusOf(err) != contract.StatusInvalidCommand {
 		t.Errorf("malformed fields: %v, want InvalidCommand", err)
 	}
 	// Without the feature the command stays unsupported.
-	if _, err := newAdmComm().MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), admCommCmdOpenBasicWindow, req); specserver.StatusOf(err) != im.StatusUnsupportedCommand {
+	if _, err := newAdmComm().MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), admCommCmdOpenBasicWindow, req); specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
 		t.Errorf("without BC: %v, want UnsupportedCommand", err)
 	}
 }

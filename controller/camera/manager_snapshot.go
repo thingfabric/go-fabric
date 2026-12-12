@@ -9,7 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
 )
 
 // snapshotArgs is one snapshot request: a zero maxResolution, a nil
@@ -54,7 +54,7 @@ type captureArgs struct {
 // refusal names every encoder holder. Mirrors matterjs-server
 // packages/ws-controller/src/camera/CameraStreamManager.ts:2363-2393 at
 // 0bd06f2.
-func snapshotFailure(st *cameraState, status im.StatusCode, hasStatus bool, deviceCodecs, requestedCodecs []string) error {
+func snapshotFailure(st *cameraState, status contract.Status, hasStatus bool, deviceCodecs, requestedCodecs []string) error {
 	if ladderReactionOf(status, hasStatus) == reactCapacity {
 		occupied := []OccupyingStream{}
 		for _, s := range st.video {
@@ -140,7 +140,7 @@ func (m *manager) snapshot(ctx context.Context, args snapshotArgs) (*snapshotRes
 			var (
 				allocated     *snapshotCapability
 				id            uint16
-				lastStatus    im.StatusCode
+				lastStatus    contract.Status
 				hasLastStatus bool
 			)
 			for _, c := range candidates {
@@ -249,7 +249,7 @@ func (m *manager) snapshotStreamAfterAllocate(ctx context.Context, t target, id 
 // at 0bd06f2.
 func (m *manager) captureAdoptedSnapshot(ctx context.Context, args captureArgs) (*snapshotResult, error) {
 	r, err := m.captureSnapshot(ctx, args)
-	if err != nil && statusIs(err, im.StatusNotFound) {
+	if err != nil && statusIs(err, contract.StatusNotFound) {
 		return nil, nil
 	}
 	return r, err
@@ -294,9 +294,9 @@ func (m *manager) releaseStream(ctx context.Context, t target, kind StreamKind, 
 		refs := referenceCountOf(st, kind, id)
 		if _, err := m.io.invoke(ctx, deallocateCall(t, kind, id)); err != nil {
 			switch {
-			case statusIs(err, im.StatusInvalidInState):
+			case statusIs(err, contract.StatusInvalidInState):
 				return struct{}{}, &InUseError{StreamID: id, ReferenceCount: refs, cause: err}
-			case statusIs(err, im.StatusNotFound):
+			case statusIs(err, contract.StatusNotFound):
 				m.dropLease(t, kind, id)
 			}
 			return struct{}{}, err

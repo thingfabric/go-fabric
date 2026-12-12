@@ -16,7 +16,6 @@ import (
 	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	"thingfabric.dev/go-fabric/cluster/threadbr"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The cases of connectedhomeip's
@@ -43,14 +42,14 @@ func newManagement(t *testing.T, br *fakeBorderRouter, features tbrm.Feature, ar
 }
 
 // invoke runs a command on a CASE session.
-func invoke(s *threadbr.ManagementServer, cmd datatype.CommandID, req any) (any, im.StatusCode) {
+func invoke(s *threadbr.ManagementServer, cmd datatype.CommandID, req any) (any, contract.Status) {
 	resp, err := s.MatterInvoke(caseCtx(), cmd, req)
 	return resp, statusOf(err)
 }
 
 // invokeAsync starts a command that waits for its activation.
-func invokeAsync(s *threadbr.ManagementServer, cmd datatype.CommandID, req any) <-chan im.StatusCode {
-	out := make(chan im.StatusCode, 1)
+func invokeAsync(s *threadbr.ManagementServer, cmd datatype.CommandID, req any) <-chan contract.Status {
+	out := make(chan contract.Status, 1)
 	go func() {
 		_, st := invoke(s, cmd, req)
 		out <- st
@@ -58,7 +57,7 @@ func invokeAsync(s *threadbr.ManagementServer, cmd datatype.CommandID, req any) 
 	return out
 }
 
-func awaitStatus(t *testing.T, ch <-chan im.StatusCode) im.StatusCode {
+func awaitStatus(t *testing.T, ch <-chan contract.Status) contract.Status {
 	t.Helper()
 	select {
 	case st := <-ch:
@@ -179,7 +178,7 @@ func TestThreadBorderRouterManagementCluster_TestGetActiveDatasetRequest(t *test
 	t.Parallel()
 	s := newManagement(t, newFake(), 0, false, nil)
 	resp, st := invoke(s, tbrm.CmdGetActiveDatasetRequest, tbrm.GetActiveDatasetRequestRequest{})
-	if st != im.StatusSuccess {
+	if st != contract.StatusSuccess {
 		t.Fatalf("GetActiveDatasetRequest = %v", st)
 	}
 	if ds := resp.(tbrm.DatasetResponse).Dataset; len(ds) != 10 {
@@ -192,7 +191,7 @@ func TestThreadBorderRouterManagementCluster_TestGetPendingDatasetRequest(t *tes
 	t.Parallel()
 	s := newManagement(t, newFake(), 0, false, nil)
 	resp, st := invoke(s, tbrm.CmdGetPendingDatasetRequest, tbrm.GetPendingDatasetRequestRequest{})
-	if st != im.StatusSuccess {
+	if st != contract.StatusSuccess {
 		t.Fatalf("GetPendingDatasetRequest = %v", st)
 	}
 	if _, ok := resp.(tbrm.DatasetResponse); !ok {
@@ -210,7 +209,7 @@ func TestThreadBorderRouterManagementCluster_TestSetActiveDatasetRequest(t *test
 	s := newManagement(t, br, 0, true, bc)
 	one := uint64(1)
 	_, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset, Breadcrumb: &one})
-	if st != im.StatusSuccess {
+	if st != contract.StatusSuccess {
 		t.Fatalf("SetActiveDatasetRequest = %v", st)
 	}
 	if got := awaitStarted(t, br); !slices.Equal(got, chipDataset) {
@@ -227,7 +226,7 @@ func TestThreadBorderRouterManagementCluster_TestSetPendingDatasetRequest(t *tes
 	br := newFake()
 	s := newManagement(t, br, tbrm.FeaturePanChange, false, nil)
 	_, st := invoke(s, tbrm.CmdSetPendingDatasetRequest, tbrm.SetPendingDatasetRequestRequest{PendingDataset: chipDataset})
-	if st != im.StatusSuccess {
+	if st != contract.StatusSuccess {
 		t.Fatalf("SetPendingDatasetRequest = %v", st)
 	}
 	if !slices.Equal(br.setPending, chipDataset) {
@@ -260,7 +259,7 @@ func TestThreadBorderRouterManagementCluster_TestSetActiveDatasetRequestFailsafe
 	t.Parallel()
 	s := newManagement(t, newFake(), 0, false, nil)
 	one := uint64(1)
-	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{Breadcrumb: &one}); st != im.StatusFailsafeRequired {
+	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{Breadcrumb: &one}); st != contract.StatusFailsafeRequired {
 		t.Errorf("SetActiveDatasetRequest = %v, want FAILSAFE_REQUIRED", st)
 	}
 }
@@ -289,7 +288,7 @@ func TestThreadBorderRouterManagementCluster_TestFailSafeExpiryRespondsTimeoutWh
 	answer := invokeAsync(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: []byte{}, Breadcrumb: &crumb})
 	awaitStarted(t, br)
 	s.OnFailSafeExpired(context.Background())
-	if st := awaitStatus(t, answer); st != im.StatusTimeout {
+	if st := awaitStatus(t, answer); st != contract.StatusTimeout {
 		t.Errorf("SetActiveDatasetRequest = %v, want TIMEOUT", st)
 	}
 	if _, called := bc.get(); called {
@@ -308,7 +307,7 @@ func TestThreadBorderRouterManagementCluster_TestBreadcrumbHandling(t *testing.T
 	answer := invokeAsync(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: []byte{}, Breadcrumb: &crumb})
 	awaitStarted(t, br)
 	br.release <- nil // the asynchronous completion (:438-439)
-	if st := awaitStatus(t, answer); st != im.StatusSuccess {
+	if st := awaitStatus(t, answer); st != contract.StatusSuccess {
 		t.Errorf("SetActiveDatasetRequest = %v", st)
 	}
 	if v, called := bc.get(); !called || v != 42 {
@@ -323,7 +322,7 @@ func TestThreadBorderRouterManagementCluster_TestGetActiveDatasetRequestRequires
 	s := newManagement(t, newFake(), tbrm.FeaturePanChange, true, nil)
 	for name, ctx := range map[string]context.Context{"none": context.Background(), "PASE": paseCtx(), "group": groupCtx()} {
 		for _, cmd := range []datatype.CommandID{tbrm.CmdGetActiveDatasetRequest, tbrm.CmdGetPendingDatasetRequest, tbrm.CmdSetActiveDatasetRequest, tbrm.CmdSetPendingDatasetRequest} {
-			if _, err := s.MatterInvoke(ctx, cmd, nil); statusOf(err) != im.StatusUnsupportedAccess {
+			if _, err := s.MatterInvoke(ctx, cmd, nil); statusOf(err) != contract.StatusUnsupportedAccess {
 				t.Errorf("%s: command 0x%02X = %v, want UNSUPPORTED_ACCESS", name, cmd, err)
 			}
 		}
@@ -337,7 +336,7 @@ func TestThreadBorderRouterManagementCluster_TestGetActiveDatasetRequestNotFound
 	br.notFound = true
 	s := newManagement(t, br, 0, false, nil)
 	resp, st := invoke(s, tbrm.CmdGetActiveDatasetRequest, tbrm.GetActiveDatasetRequestRequest{})
-	if st != im.StatusSuccess {
+	if st != contract.StatusSuccess {
 		t.Fatalf("GetActiveDatasetRequest = %v", st)
 	}
 	if ds := resp.(tbrm.DatasetResponse).Dataset; ds == nil || len(ds) != 0 {
@@ -349,7 +348,7 @@ func TestThreadBorderRouterManagementCluster_TestGetActiveDatasetRequestNotFound
 func TestThreadBorderRouterManagementCluster_TestSetActiveDatasetRequestInvalidInState(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), 0, true, nil)
-	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != im.StatusInvalidInState {
+	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != contract.StatusInvalidInState {
 		t.Errorf("SetActiveDatasetRequest = %v, want INVALID_IN_STATE", st)
 	}
 }
@@ -374,7 +373,7 @@ func TestThreadBorderRouterManagementCluster_FailsafeOfAnotherFabric(t *testing.
 	s := newManagement(t, newFake(), 0, false, nil)
 	s.AttachFailSafe(func() (datatype.FabricIndex, bool) { return 2, true }, nil) // caseCtx is fabric 1
 	one := uint64(1)
-	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{Breadcrumb: &one}); st != im.StatusFailsafeRequired {
+	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{Breadcrumb: &one}); st != contract.StatusFailsafeRequired {
 		t.Errorf("SetActiveDatasetRequest under fabric 2's fail-safe = %v, want FAILSAFE_REQUIRED", st)
 	}
 }

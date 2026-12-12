@@ -16,7 +16,6 @@ import (
 
 	messagesdef "thingfabric.dev/go-fabric/cluster/spec/messages"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // r4DisplayPresenter models the display: a present shows the id, a cancel
@@ -254,7 +253,7 @@ func TestMessagesRemoveFabricDoesNotWaitForThePresenter(t *testing.T) {
 				if isQueued(m, flightID(1)) {
 					t.Error("the removed fabric's message is still queued after the drop returned")
 				}
-				if _, err := m.MatterInvoke(ctx2, messagesdef.CmdPresentMessagesRequest, flightReq(1)); specserver.StatusOf(err) != im.StatusAlreadyExists {
+				if _, err := m.MatterInvoke(ctx2, messagesdef.CmdPresentMessagesRequest, flightReq(1)); specserver.StatusOf(err) != contract.StatusAlreadyExists {
 					t.Errorf("another fabric's present of the id while the removal's cancel ran = %v, want ALREADY_EXISTS (messages.go heldByAnotherLocked)", err)
 				}
 				close(p.release)

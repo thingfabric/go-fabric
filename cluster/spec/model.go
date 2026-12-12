@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // RW is an element's stated read and write access, the snapshot's "rw".
@@ -429,7 +429,7 @@ type RequestCheck struct {
 	// (ProtocolService.ts:693-694 at db91886c), and whose command skips the
 	// request schema's own check (modelValidatedCommands,
 	// CommandInvokeResponse.ts:317, :359 at b25ed960).
-	Refusal im.StatusCode
+	Refusal contract.Status
 	// Ref is the reference line of the departure.
 	Ref string
 }

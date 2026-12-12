@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -344,10 +345,10 @@ func TestSustainedSubscriptionEventNumbers(t *testing.T) {
 		ssEstablish(t, r.s, 5, 60)
 		states.wait(t, true)
 		r.s.push(t, 0x7301, im.OpcodeReportData, ssEventReport(t, 5, true, false, 3))
-		first := expectStatus(t, r.s, im.StatusSuccess)
+		first := expectStatus(t, r.s, contract.StatusSuccess)
 		r.s.continueOn(t, first, im.OpcodeReportData, ssEventReport(t, 5, false, false, 6))
 		// The final status follows the delivery (readDataReports).
-		r.s.ackPushed(t, expectStatus(t, r.s, im.StatusSuccess))
+		r.s.ackPushed(t, expectStatus(t, r.s, contract.StatusSuccess))
 		if n, ok := sub.MaxEventNumber(); !ok || n != 6 {
 			t.Fatalf("max event number %d (%v), want 6", n, ok)
 		}

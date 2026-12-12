@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
 )
 
 // The cases of matterjs-server's
@@ -82,11 +82,11 @@ func vaCamera(allocated ...uint16) func(*recordedInvoke) (any, error) {
 		case csdef.VideoStreamAllocateRequest:
 			compatible := vaCompatible(f)
 			if len(compatible) == 0 {
-				return nil, statusErr(im.StatusDynamicConstraintError)
+				return nil, statusErr(contract.StatusDynamicConstraintError)
 			}
 			i := slices.IndexFunc(compatible, func(p vaProfile) bool { return !held[p.id] })
 			if len(held) >= 1 || i < 0 {
-				return nil, statusErr(im.StatusResourceExhausted)
+				return nil, statusErr(contract.StatusResourceExhausted)
 			}
 			held[compatible[i].id] = true
 			return csdef.VideoStreamAllocateResponse{VideoStreamId: compatible[i].id}, nil
@@ -228,7 +228,7 @@ func TestVideoAllocateFakeCameraParityMatterjsServer(t *testing.T) {
 		})
 	}
 	t.Run("answers a servable window with ResourceExhausted while its encoder is taken", func(t *testing.T) {
-		if _, err := vaCamera(3)(&recordedInvoke{command: cmdVideoStreamAllocate, fields: base}); !statusIs(err, im.StatusResourceExhausted) {
+		if _, err := vaCamera(3)(&recordedInvoke{command: cmdVideoStreamAllocate, fields: base}); !statusIs(err, contract.StatusResourceExhausted) {
 			t.Errorf("err = %v", err)
 		}
 	})
@@ -239,7 +239,7 @@ func TestVideoAllocateFakeCameraParityMatterjsServer(t *testing.T) {
 // (CameraVideoAllocateTest.ts:197-611, matterjs-server at 0bd06f2).
 func TestVideoAllocateFixedProfilesParityMatterjsServer(t *testing.T) {
 	h264 := &selectedVideoCodecLimits{codec: vaH264}
-	refuseAll := func(status im.StatusCode) func(*recordedInvoke) (any, error) {
+	refuseAll := func(status contract.Status) func(*recordedInvoke) (any, error) {
 		return func(r *recordedInvoke) (any, error) {
 			if r.command == cmdVideoStreamAllocate {
 				return nil, statusErr(status)
@@ -303,7 +303,7 @@ func TestVideoAllocateFixedProfilesParityMatterjsServer(t *testing.T) {
 		rs, r, err := vaResolve(vaFixedState(), func(rec *recordedInvoke) (any, error) {
 			if f, ok := rec.fields.(csdef.VideoStreamAllocateRequest); ok {
 				if f != cert {
-					return nil, statusErr(im.StatusDynamicConstraintError)
+					return nil, statusErr(contract.StatusDynamicConstraintError)
 				}
 				return csdef.VideoStreamAllocateResponse{VideoStreamId: 7}, nil
 			}
@@ -329,7 +329,7 @@ func TestVideoAllocateFixedProfilesParityMatterjsServer(t *testing.T) {
 		rs, r, err := vaResolve(st, func(rec *recordedInvoke) (any, error) {
 			if f, ok := rec.fields.(csdef.VideoStreamAllocateRequest); ok {
 				if f.MinFrameRate == f.MaxFrameRate {
-					return nil, statusErr(im.StatusDynamicConstraintError)
+					return nil, statusErr(contract.StatusDynamicConstraintError)
 				}
 				return csdef.VideoStreamAllocateResponse{VideoStreamId: 7}, nil
 			}
@@ -343,7 +343,7 @@ func TestVideoAllocateFixedProfilesParityMatterjsServer(t *testing.T) {
 		}
 	})
 	t.Run("skips the certification window when the caller's bounds exclude it", func(t *testing.T) {
-		rs, _, _ := vaResolve(vaFixedState(), refuseAll(im.StatusDynamicConstraintError), vaHints(func(b *videoRangeBounds) { b.maxFrameRate = 25 }), h264)
+		rs, _, _ := vaResolve(vaFixedState(), refuseAll(contract.StatusDynamicConstraintError), vaHints(func(b *videoRangeBounds) { b.maxFrameRate = 25 }), h264)
 		for _, f := range vaAllocates(rs) {
 			if f.MinFrameRate != f.MaxFrameRate {
 				t.Errorf("a window spans frame rates: %+v", f)
@@ -354,7 +354,7 @@ func TestVideoAllocateFixedProfilesParityMatterjsServer(t *testing.T) {
 		rs, r, err := vaResolve(vaFixedState(), func(rec *recordedInvoke) (any, error) {
 			if f, ok := rec.fields.(csdef.VideoStreamAllocateRequest); ok {
 				if f.MaxBitRate > 500000 {
-					return nil, statusErr(im.StatusDynamicConstraintError)
+					return nil, statusErr(contract.StatusDynamicConstraintError)
 				}
 				return csdef.VideoStreamAllocateResponse{VideoStreamId: 6}, nil
 			}
@@ -404,7 +404,7 @@ func TestVideoAllocateFixedProfilesParityMatterjsServer(t *testing.T) {
 		}
 	})
 	t.Run("gives up bit rate, then frame rate, then frame size, at the size's own highest rate", func(t *testing.T) {
-		rs, _, _ := vaResolve(vaFixedState(), refuseAll(im.StatusDynamicConstraintError), vaHints(func(b *videoRangeBounds) { b.maxFrameRate = 120 }), nil)
+		rs, _, _ := vaResolve(vaFixedState(), refuseAll(contract.StatusDynamicConstraintError), vaHints(func(b *videoRangeBounds) { b.maxFrameRate = 120 }), nil)
 		vaWantSummaries(t, vaSummaries(rs),
 			"1280x720@30-30 8000000", "1280x720@30-30 4000000", "1280x720@30-30 2000000", "1280x720@30-30 1000000",
 			"1280x720@30-30 500000", "1280x720@30-30 250000", "1280x720@30-30 125000", "1280x720@30-30 62500",
@@ -415,7 +415,7 @@ func TestVideoAllocateFixedProfilesParityMatterjsServer(t *testing.T) {
 		rs, r, err := vaResolve(vaFixedState(), func(rec *recordedInvoke) (any, error) {
 			if f, ok := rec.fields.(csdef.VideoStreamAllocateRequest); ok {
 				if f.MaxFrameRate > 7 {
-					return nil, statusErr(im.StatusDynamicConstraintError)
+					return nil, statusErr(contract.StatusDynamicConstraintError)
 				}
 				return csdef.VideoStreamAllocateResponse{VideoStreamId: 5}, nil
 			}
@@ -461,7 +461,7 @@ func TestVideoAllocateFixedProfilesParityMatterjsServer(t *testing.T) {
 		camera := vaCamera(3)
 		rs, _, err := vaResolve(st, func(rec *recordedInvoke) (any, error) {
 			if rec.command == cmdVideoStreamDeallocate {
-				return nil, statusErr(im.StatusFailure)
+				return nil, statusErr(contract.StatusFailure)
 			}
 			return camera(rec)
 		}, nil, nil)
@@ -505,12 +505,12 @@ func TestVideoAllocateFixedProfilesParityMatterjsServer(t *testing.T) {
 		}
 	})
 	t.Run("steps only the resolution, then the frame rate, while the camera answers ResourceExhausted", func(t *testing.T) {
-		rs, _, _ := vaResolve(vaFixedState(), refuseAll(im.StatusResourceExhausted), nil, nil)
+		rs, _, _ := vaResolve(vaFixedState(), refuseAll(contract.StatusResourceExhausted), nil, nil)
 		vaWantSummaries(t, vaSummaries(rs), "1280x720@30-30 8000000", "640x480@30-30 8000000", "640x480@15-15 8000000", "640x480@7-7 8000000")
 	})
 	t.Run("still reaches the smallest size when the bit rate walks down to 1 bit/s first", func(t *testing.T) {
 		st := fixtureState().with(func(s *cameraState) { s.rateDistortionPoints = nil })
-		rs, _, _ := vaResolve(st, refuseAll(im.StatusDynamicConstraintError), nil, &selectedVideoCodecLimits{codec: h265})
+		rs, _, _ := vaResolve(st, refuseAll(contract.StatusDynamicConstraintError), nil, &selectedVideoCodecLimits{codec: h265})
 		sent := vaAllocates(rs)
 		if len(sent) != 31 {
 			t.Fatalf("%d sent", len(sent))
@@ -520,7 +520,7 @@ func TestVideoAllocateFixedProfilesParityMatterjsServer(t *testing.T) {
 		}
 	})
 	t.Run("gives up within a bounded number of attempts on a camera that refuses every window", func(t *testing.T) {
-		rs, _, err := vaResolve(fixtureState(), refuseAll(im.StatusDynamicConstraintError), nil, &selectedVideoCodecLimits{codec: h265})
+		rs, _, err := vaResolve(fixtureState(), refuseAll(contract.StatusDynamicConstraintError), nil, &selectedVideoCodecLimits{codec: h265})
 		var inc *IncompatibleError
 		if !errors.As(err, &inc) {
 			t.Fatalf("err = %v", err)

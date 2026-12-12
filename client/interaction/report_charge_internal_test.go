@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -55,7 +56,7 @@ func entriesReport(t *testing.T, n int, status bool) []byte {
 	for i := range reports {
 		p := im.ConcreteAttributePath{Endpoint: datatype.EndpointNumber(i), Cluster: 6, Attribute: datatype.AttributeID(i), HasEndpoint: true, HasCluster: true, HasAttribute: true} //nolint:gosec // a small test count
 		if status {
-			reports[i] = im.AttributeReport{Path: p, IsStatus: true, Status: im.StatusIB{Status: im.StatusUnsupportedAttribute}}
+			reports[i] = im.AttributeReport{Path: p, IsStatus: true, Status: im.StatusIB{Status: contract.StatusUnsupportedAttribute}}
 		} else {
 			reports[i] = im.AttributeReport{Path: p, DataVersion: 1}
 		}
@@ -76,7 +77,7 @@ func invokeStatuses(t *testing.T, n int) []byte {
 	for i := range entries {
 		entries[i] = im.InvokeResponseEntry{
 			Path:     im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(i), Cluster: 6, Command: 1}, //nolint:gosec // a small test count
-			IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess},
+			IsStatus: true, Status: im.StatusIB{Status: contract.StatusSuccess},
 			CommandRef: uint16(i), HasCommandRef: true, //nolint:gosec // a small test count
 		}
 	}
@@ -164,7 +165,7 @@ func TestInvokeChargeCountsTheFields(t *testing.T) {
 	path := im.ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: 1}
 	im.InvokeResponse{Responses: []im.InvokeResponseEntry{
 		{Path: path, Response: struct{}{}, HasResponse: true},
-		{Path: path, IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess}},
+		{Path: path, IsStatus: true, Status: im.StatusIB{Status: contract.StatusSuccess}},
 	}}.MarshalTLV(enc, func(enc *tlv.Encoder, tag tlv.Tag, _ any) {
 		enc.StartStruct(tag)
 		enc.StartArray(tlv.ContextTag(0))

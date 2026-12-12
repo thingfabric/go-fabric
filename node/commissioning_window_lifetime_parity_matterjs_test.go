@@ -46,6 +46,7 @@ import (
 	"time"
 
 	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/client/interaction"
@@ -138,7 +139,7 @@ func openCommissioningWindow(t *testing.T, p *fabrictest.Pair) error {
 // isBusy is expectBusy (:59-62): FAILURE with the cluster status Busy (2).
 func isBusy(err error) bool {
 	var se *interaction.StatusError
-	return errors.As(err, &se) && se.Status == im.StatusFailure && se.ClusterStatus != nil && *se.ClusterStatus == 0x02
+	return errors.As(err, &se) && se.Status == contract.StatusFailure && se.ClusterStatus != nil && *se.ClusterStatus == 0x02
 }
 
 // TestCommissioningWindowLifetime ports the describe "Commissioning window

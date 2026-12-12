@@ -24,7 +24,6 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -101,9 +100,9 @@ func TestAnnounceThroughTheNodesCommissionerReach(t *testing.T) {
 	if !ok {
 		t.Fatal("no target endpoint")
 	}
-	announce := func() im.StatusCode {
+	announce := func() contract.Status {
 		t.Helper()
-		var status im.StatusCode
+		var status contract.Status
 		err := site.Run(ctx, func(ctx context.Context) error {
 			p, err := announcer.Node().Peers().For(exchange.PeerAddress{FabricIndex: 1, NodeID: pairT.Address.NodeID})
 			if err != nil {
@@ -115,7 +114,7 @@ func TestAnnounceThroughTheNodesCommissionerReach(t *testing.T) {
 			res, err := interaction.ForPeer(p, interaction.Config{}).Invoke(ctx,
 				targetEP, jfadef.AnnounceJointFabricAdministratorRequest{EndpointId: announcerEP}, interaction.InvokeOptions{})
 			status = res.Status
-			if err != nil && status == im.StatusSuccess {
+			if err != nil && status == contract.StatusSuccess {
 				return err
 			}
 			return nil
@@ -129,11 +128,11 @@ func TestAnnounceThroughTheNodesCommissionerReach(t *testing.T) {
 	// The target may be invoked by the announcer; the announcer does not
 	// yet let the target read it.
 	grant(target, uint64(pairA.Address.NodeID))
-	if got := announce(); got != im.StatusFailure {
+	if got := announce(); got != contract.StatusFailure {
 		t.Fatalf("announcement without the announcer's grant answered %v, want Failure", got)
 	}
 	grant(announcer, uint64(pairT.Address.NodeID))
-	if got := announce(); got != im.StatusSuccess {
+	if got := announce(); got != contract.StatusSuccess {
 		t.Fatalf("announcement answered %v, want Success", got)
 	}
 	if got := targetAdmin.VIDVerifiedFabric(); got != 1 {

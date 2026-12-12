@@ -39,7 +39,6 @@ import (
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // device is a MockEndpoint carrying one Switch server.
@@ -398,8 +397,8 @@ func (d *device) press() {
 // ConstraintError.
 func expectConstraintError(t *testing.T, err error) {
 	t.Helper()
-	var st interface{ MatterStatusCode() im.StatusCode }
-	if !errors.Is(err, ErrPositionOutOfRange) || !errors.As(err, &st) || st.MatterStatusCode() != im.StatusConstraintError {
+	var st interface{ MatterStatusCode() contract.Status }
+	if !errors.Is(err, ErrPositionOutOfRange) || !errors.As(err, &st) || st.MatterStatusCode() != contract.StatusConstraintError {
 		t.Fatalf("err = %v, want CONSTRAINT_ERROR wrapping ErrPositionOutOfRange", err)
 	}
 }

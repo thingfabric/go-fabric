@@ -25,9 +25,9 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-func statusOf(err error) im.StatusCode {
+func statusOf(err error) contract.Status {
 	if err == nil {
-		return im.StatusSuccess
+		return contract.StatusSuccess
 	}
 	var sc im.StatusCodeError
 	if errors.As(err, &sc) {
@@ -36,7 +36,7 @@ func statusOf(err error) im.StatusCode {
 	return 0xFF
 }
 
-func invoke(t *testing.T, d *Datastore, cmd datatype.CommandID, fields any) im.StatusCode {
+func invoke(t *testing.T, d *Datastore, cmd datatype.CommandID, fields any) contract.Status {
 	t.Helper()
 	_, err := d.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), cmd, fields)
 	if err := d.Wait(t.Context()); err != nil {
@@ -59,17 +59,17 @@ func TestKeySetCommandStatuses(t *testing.T) {
 		name   string
 		cmd    datatype.CommandID
 		fields any
-		want   im.StatusCode
+		want   contract.Status
 	}{
-		{"add", dsdef.CmdAddKeySet, dsdef.AddKeySetRequest{GroupKeySet: keySet(0x0a)}, im.StatusSuccess},
-		{"add twice", dsdef.CmdAddKeySet, dsdef.AddKeySetRequest{GroupKeySet: keySet(0x0a)}, im.StatusConstraintError},
-		{"update", dsdef.CmdUpdateKeySet, dsdef.UpdateKeySetRequest{GroupKeySet: keySet(0x0a)}, im.StatusSuccess},
-		{"update bad policy", dsdef.CmdUpdateKeySet, dsdef.UpdateKeySetRequest{GroupKeySet: dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: 0x0a, GroupKeySecurityPolicy: 7}}, im.StatusConstraintError},
-		{"update unknown", dsdef.CmdUpdateKeySet, dsdef.UpdateKeySetRequest{GroupKeySet: keySet(0x0FFF)}, im.StatusNotFound},
-		{"remove unknown", dsdef.CmdRemoveKeySet, dsdef.RemoveKeySetRequest{GroupKeySetId: 0x0FFF}, im.StatusNotFound},
-		{"remove", dsdef.CmdRemoveKeySet, dsdef.RemoveKeySetRequest{GroupKeySetId: 0x0a}, im.StatusSuccess},
-		{"add 0", dsdef.CmdAddKeySet, dsdef.AddKeySetRequest{GroupKeySet: keySet(0)}, im.StatusSuccess},
-		{"remove 0", dsdef.CmdRemoveKeySet, dsdef.RemoveKeySetRequest{GroupKeySetId: 0}, im.StatusConstraintError},
+		{"add", dsdef.CmdAddKeySet, dsdef.AddKeySetRequest{GroupKeySet: keySet(0x0a)}, contract.StatusSuccess},
+		{"add twice", dsdef.CmdAddKeySet, dsdef.AddKeySetRequest{GroupKeySet: keySet(0x0a)}, contract.StatusConstraintError},
+		{"update", dsdef.CmdUpdateKeySet, dsdef.UpdateKeySetRequest{GroupKeySet: keySet(0x0a)}, contract.StatusSuccess},
+		{"update bad policy", dsdef.CmdUpdateKeySet, dsdef.UpdateKeySetRequest{GroupKeySet: dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: 0x0a, GroupKeySecurityPolicy: 7}}, contract.StatusConstraintError},
+		{"update unknown", dsdef.CmdUpdateKeySet, dsdef.UpdateKeySetRequest{GroupKeySet: keySet(0x0FFF)}, contract.StatusNotFound},
+		{"remove unknown", dsdef.CmdRemoveKeySet, dsdef.RemoveKeySetRequest{GroupKeySetId: 0x0FFF}, contract.StatusNotFound},
+		{"remove", dsdef.CmdRemoveKeySet, dsdef.RemoveKeySetRequest{GroupKeySetId: 0x0a}, contract.StatusSuccess},
+		{"add 0", dsdef.CmdAddKeySet, dsdef.AddKeySetRequest{GroupKeySet: keySet(0)}, contract.StatusSuccess},
+		{"remove 0", dsdef.CmdRemoveKeySet, dsdef.RemoveKeySetRequest{GroupKeySetId: 0}, contract.StatusConstraintError},
 	} {
 		if got := invoke(t, d, c.cmd, c.fields); got != c.want {
 			t.Errorf("%s: status %#x, want %#x", c.name, got, c.want)
@@ -77,7 +77,7 @@ func TestKeySetCommandStatuses(t *testing.T) {
 	}
 	long := keySet(5)
 	long.EpochKey0.Value = make([]byte, 17)
-	if err := d.AddGroupKeySetEntry(t.Context(), long); statusOf(err) != im.StatusConstraintError { // :43-45
+	if err := d.AddGroupKeySetEntry(t.Context(), long); statusOf(err) != contract.StatusConstraintError { // :43-45
 		t.Errorf("an epoch key of 17 bytes: %v", err)
 	}
 }
@@ -99,30 +99,30 @@ func TestGroupCommandStatuses(t *testing.T) {
 		name   string
 		cmd    datatype.CommandID
 		fields any
-		want   im.StatusCode
+		want   contract.Status
 	}{
-		{"add", dsdef.CmdAddGroup, addGroup(0x0a, nullU16()), im.StatusSuccess},
-		{"add twice", dsdef.CmdAddGroup, addGroup(0x0a, nullU16()), im.StatusConstraintError},
-		{"update", dsdef.CmdUpdateGroup, upd(0x0a), im.StatusSuccess},
-		{"update unknown", dsdef.CmdUpdateGroup, upd(0x0b), im.StatusConstraintError},
-		{"remove", dsdef.CmdRemoveGroup, dsdef.RemoveGroupRequest{GroupId: 0x0a}, im.StatusSuccess},
-		{"remove unknown", dsdef.CmdRemoveGroup, dsdef.RemoveGroupRequest{GroupId: 0x0a}, im.StatusConstraintError},
-		{"add admin CAT", dsdef.CmdAddGroup, addGroup(0x0c, spec.Nullable[uint16]{Value: AdminCATIdentifier}), im.StatusConstraintError},
-		{"add anchor CAT", dsdef.CmdAddGroup, addGroup(0x0d, spec.Nullable[uint16]{Value: AnchorCATIdentifier}), im.StatusConstraintError},
+		{"add", dsdef.CmdAddGroup, addGroup(0x0a, nullU16()), contract.StatusSuccess},
+		{"add twice", dsdef.CmdAddGroup, addGroup(0x0a, nullU16()), contract.StatusConstraintError},
+		{"update", dsdef.CmdUpdateGroup, upd(0x0a), contract.StatusSuccess},
+		{"update unknown", dsdef.CmdUpdateGroup, upd(0x0b), contract.StatusConstraintError},
+		{"remove", dsdef.CmdRemoveGroup, dsdef.RemoveGroupRequest{GroupId: 0x0a}, contract.StatusSuccess},
+		{"remove unknown", dsdef.CmdRemoveGroup, dsdef.RemoveGroupRequest{GroupId: 0x0a}, contract.StatusConstraintError},
+		{"add admin CAT", dsdef.CmdAddGroup, addGroup(0x0c, spec.Nullable[uint16]{Value: AdminCATIdentifier}), contract.StatusConstraintError},
+		{"add anchor CAT", dsdef.CmdAddGroup, addGroup(0x0d, spec.Nullable[uint16]{Value: AnchorCATIdentifier}), contract.StatusConstraintError},
 	} {
 		if got := invoke(t, d, c.cmd, c.fields); got != c.want {
 			t.Errorf("%s: status %#x, want %#x", c.name, got, c.want)
 		}
 	}
 	mustOK(t, d.ForceAddGroup(t.Context(), addGroup(0x0c, spec.Nullable[uint16]{Value: AdminCATIdentifier})))
-	if got := invoke(t, d, dsdef.CmdUpdateGroup, upd(0x0c)); got != im.StatusConstraintError {
+	if got := invoke(t, d, dsdef.CmdUpdateGroup, upd(0x0c)); got != contract.StatusConstraintError {
 		t.Errorf("update of the admin CAT group: %#x", got)
 	}
-	if got := invoke(t, d, dsdef.CmdRemoveGroup, dsdef.RemoveGroupRequest{GroupId: 0x0c}); got != im.StatusConstraintError {
+	if got := invoke(t, d, dsdef.CmdRemoveGroup, dsdef.RemoveGroupRequest{GroupId: 0x0c}); got != contract.StatusConstraintError {
 		t.Errorf("remove of the admin CAT group: %#x", got)
 	}
 	// Without a Sync, UpdateGroup answers FAILURE (:1412).
-	if got := invoke(t, newStore(t, nil), dsdef.CmdUpdateGroup, upd(0x0a)); got != im.StatusFailure {
+	if got := invoke(t, newStore(t, nil), dsdef.CmdUpdateGroup, upd(0x0a)); got != contract.StatusFailure {
 		t.Errorf("UpdateGroup without a Sync: %#x", got)
 	}
 }
@@ -136,27 +136,27 @@ func TestAdminAndNodeCommandStatuses(t *testing.T) {
 		name   string
 		cmd    datatype.CommandID
 		fields any
-		want   im.StatusCode
+		want   contract.Status
 	}{
-		{"add admin", dsdef.CmdAddAdmin, dsdef.AddAdminRequest{NodeId: 0x0a, FriendlyName: "a", VendorId: 0xFFF1, Icac: []byte{1}}, im.StatusSuccess},
-		{"add admin twice", dsdef.CmdAddAdmin, dsdef.AddAdminRequest{NodeId: 0x0a}, im.StatusConstraintError},
-		{"update admin", dsdef.CmdUpdateAdmin, dsdef.UpdateAdminRequest{NodeId: 0x0a, FriendlyName: &name}, im.StatusSuccess},
-		{"update unknown admin", dsdef.CmdUpdateAdmin, dsdef.UpdateAdminRequest{NodeId: 0x0b}, im.StatusFailure},
-		{"remove admin", dsdef.CmdRemoveAdmin, dsdef.RemoveAdminRequest{NodeId: 0x0a}, im.StatusSuccess},
-		{"remove unknown admin", dsdef.CmdRemoveAdmin, dsdef.RemoveAdminRequest{NodeId: 0x0a}, im.StatusFailure},
-		{"add node", dsdef.CmdAddPendingNode, dsdef.AddPendingNodeRequest{NodeId: 0x0a, FriendlyName: "n"}, im.StatusSuccess},
-		{"add node twice", dsdef.CmdAddPendingNode, dsdef.AddPendingNodeRequest{NodeId: 0x0a}, im.StatusConstraintError},
-		{"update unknown node", dsdef.CmdUpdateNode, dsdef.UpdateNodeRequest{NodeId: 0x0b, FriendlyName: "x"}, im.StatusConstraintError},
-		{"remove node", dsdef.CmdRemoveNode, dsdef.RemoveNodeRequest{NodeId: 0x0a}, im.StatusSuccess},
-		{"remove unknown node", dsdef.CmdRemoveNode, dsdef.RemoveNodeRequest{NodeId: 0x0a}, im.StatusConstraintError},
-		{"refresh unknown node", dsdef.CmdRefreshNode, dsdef.RefreshNodeRequest{NodeId: 0x0a}, im.StatusFailure},
-		{"ACL of unknown node", dsdef.CmdAddAclToNode, dsdef.AddAclToNodeRequest{NodeId: 0x0a, AclEntry: viewCASE}, im.StatusConstraintError},
-		{"remove ACL of unknown node", dsdef.CmdRemoveAclFromNode, dsdef.RemoveAclFromNodeRequest{NodeId: 0x0a, ListId: 1}, im.StatusConstraintError},
-		{"group of unknown endpoint", dsdef.CmdAddGroupIdToEndpointForNode, dsdef.AddGroupIdToEndpointForNodeRequest{NodeId: 0x0a, EndpointId: 1, GroupId: 1}, im.StatusConstraintError},
-		{"remove group of unknown endpoint", dsdef.CmdRemoveGroupIdFromEndpointForNode, dsdef.RemoveGroupIdFromEndpointForNodeRequest{NodeId: 0x0a, EndpointId: 1, GroupId: 1}, im.StatusConstraintError},
-		{"binding of unknown endpoint", dsdef.CmdAddBindingToEndpointForNode, dsdef.AddBindingToEndpointForNodeRequest{NodeId: 0x0a, EndpointId: 1}, im.StatusConstraintError},
-		{"remove binding of unknown endpoint", dsdef.CmdRemoveBindingFromEndpointForNode, dsdef.RemoveBindingFromEndpointForNodeRequest{NodeId: 0x0a, EndpointId: 1}, im.StatusConstraintError},
-		{"update unknown endpoint", dsdef.CmdUpdateEndpointForNode, dsdef.UpdateEndpointForNodeRequest{NodeId: 0x0a, EndpointId: 1, FriendlyName: "e"}, im.StatusConstraintError},
+		{"add admin", dsdef.CmdAddAdmin, dsdef.AddAdminRequest{NodeId: 0x0a, FriendlyName: "a", VendorId: 0xFFF1, Icac: []byte{1}}, contract.StatusSuccess},
+		{"add admin twice", dsdef.CmdAddAdmin, dsdef.AddAdminRequest{NodeId: 0x0a}, contract.StatusConstraintError},
+		{"update admin", dsdef.CmdUpdateAdmin, dsdef.UpdateAdminRequest{NodeId: 0x0a, FriendlyName: &name}, contract.StatusSuccess},
+		{"update unknown admin", dsdef.CmdUpdateAdmin, dsdef.UpdateAdminRequest{NodeId: 0x0b}, contract.StatusFailure},
+		{"remove admin", dsdef.CmdRemoveAdmin, dsdef.RemoveAdminRequest{NodeId: 0x0a}, contract.StatusSuccess},
+		{"remove unknown admin", dsdef.CmdRemoveAdmin, dsdef.RemoveAdminRequest{NodeId: 0x0a}, contract.StatusFailure},
+		{"add node", dsdef.CmdAddPendingNode, dsdef.AddPendingNodeRequest{NodeId: 0x0a, FriendlyName: "n"}, contract.StatusSuccess},
+		{"add node twice", dsdef.CmdAddPendingNode, dsdef.AddPendingNodeRequest{NodeId: 0x0a}, contract.StatusConstraintError},
+		{"update unknown node", dsdef.CmdUpdateNode, dsdef.UpdateNodeRequest{NodeId: 0x0b, FriendlyName: "x"}, contract.StatusConstraintError},
+		{"remove node", dsdef.CmdRemoveNode, dsdef.RemoveNodeRequest{NodeId: 0x0a}, contract.StatusSuccess},
+		{"remove unknown node", dsdef.CmdRemoveNode, dsdef.RemoveNodeRequest{NodeId: 0x0a}, contract.StatusConstraintError},
+		{"refresh unknown node", dsdef.CmdRefreshNode, dsdef.RefreshNodeRequest{NodeId: 0x0a}, contract.StatusFailure},
+		{"ACL of unknown node", dsdef.CmdAddAclToNode, dsdef.AddAclToNodeRequest{NodeId: 0x0a, AclEntry: viewCASE}, contract.StatusConstraintError},
+		{"remove ACL of unknown node", dsdef.CmdRemoveAclFromNode, dsdef.RemoveAclFromNodeRequest{NodeId: 0x0a, ListId: 1}, contract.StatusConstraintError},
+		{"group of unknown endpoint", dsdef.CmdAddGroupIdToEndpointForNode, dsdef.AddGroupIdToEndpointForNodeRequest{NodeId: 0x0a, EndpointId: 1, GroupId: 1}, contract.StatusConstraintError},
+		{"remove group of unknown endpoint", dsdef.CmdRemoveGroupIdFromEndpointForNode, dsdef.RemoveGroupIdFromEndpointForNodeRequest{NodeId: 0x0a, EndpointId: 1, GroupId: 1}, contract.StatusConstraintError},
+		{"binding of unknown endpoint", dsdef.CmdAddBindingToEndpointForNode, dsdef.AddBindingToEndpointForNodeRequest{NodeId: 0x0a, EndpointId: 1}, contract.StatusConstraintError},
+		{"remove binding of unknown endpoint", dsdef.CmdRemoveBindingFromEndpointForNode, dsdef.RemoveBindingFromEndpointForNodeRequest{NodeId: 0x0a, EndpointId: 1}, contract.StatusConstraintError},
+		{"update unknown endpoint", dsdef.CmdUpdateEndpointForNode, dsdef.UpdateEndpointForNodeRequest{NodeId: 0x0a, EndpointId: 1, FriendlyName: "e"}, contract.StatusConstraintError},
 	} {
 		if got := invoke(t, d, c.cmd, c.fields); got != c.want {
 			t.Errorf("%s: status %#x, want %#x", c.name, got, c.want)
@@ -165,10 +165,10 @@ func TestAdminAndNodeCommandStatuses(t *testing.T) {
 	// Without a Sync, the pushing operations answer FAILURE.
 	n := newStore(t, nil)
 	mustOK(t, n.AddPendingNode(t.Context(), 1, "n"))
-	if got := invoke(t, n, dsdef.CmdAddAclToNode, dsdef.AddAclToNodeRequest{NodeId: 1, AclEntry: viewCASE}); got != im.StatusFailure {
+	if got := invoke(t, n, dsdef.CmdAddAclToNode, dsdef.AddAclToNodeRequest{NodeId: 1, AclEntry: viewCASE}); got != contract.StatusFailure {
 		t.Errorf("AddACLToNode without a Sync: %#x", got)
 	}
-	if got := invoke(t, n, dsdef.CmdRefreshNode, dsdef.RefreshNodeRequest{NodeId: 1}); got != im.StatusFailure {
+	if got := invoke(t, n, dsdef.CmdRefreshNode, dsdef.RefreshNodeRequest{NodeId: 1}); got != contract.StatusFailure {
 		t.Errorf("RefreshNode without a Sync: %#x", got)
 	}
 }
@@ -392,7 +392,7 @@ func TestRefreshCommandRunsAfterTheAnswer(t *testing.T) {
 	r := &refreshSync{trackingSync: *newTrackingSync()}
 	d := newStore(t, r)
 	mustOK(t, d.AddPendingNode(t.Context(), 5, "n"))
-	if got := invoke(t, d, dsdef.CmdRefreshNode, dsdef.RefreshNodeRequest{NodeId: 5}); got != im.StatusSuccess {
+	if got := invoke(t, d, dsdef.CmdRefreshNode, dsdef.RefreshNodeRequest{NodeId: 5}); got != contract.StatusSuccess {
 		t.Fatalf("RefreshNode: %#x", got)
 	}
 	if n := d.NodeList(); n[0].CommissioningStatusEntry.State != stateCommitted {
@@ -489,7 +489,7 @@ func TestDatastoreSaveFailureRestores(t *testing.T) {
 	if len(d.NodeList()) != 0 {
 		t.Fatal("the failed save kept the node")
 	}
-	if got := invoke(t, d, dsdef.CmdAddPendingNode, dsdef.AddPendingNodeRequest{NodeId: 5, FriendlyName: "n"}); got != im.StatusFailure {
+	if got := invoke(t, d, dsdef.CmdAddPendingNode, dsdef.AddPendingNodeRequest{NodeId: 5, FriendlyName: "n"}); got != contract.StatusFailure {
 		t.Fatalf("command: %#x", got)
 	}
 }
@@ -553,11 +553,11 @@ func TestDatastoreClosedStartsNoWork(t *testing.T) {
 	if pushed {
 		t.Error("a closed server pushed the ACL")
 	}
-	if got := invoke(t, d, dsdef.CmdRefreshNode, dsdef.RefreshNodeRequest{NodeId: 5}); got != im.StatusFailure {
+	if got := invoke(t, d, dsdef.CmdRefreshNode, dsdef.RefreshNodeRequest{NodeId: 5}); got != contract.StatusFailure {
 		t.Fatalf("RefreshNode on a closed server: %#x, want FAILURE", got)
 	}
 	mustOK(t, d.MatterStart(t.Context()))
-	if got := invoke(t, d, dsdef.CmdRefreshNode, dsdef.RefreshNodeRequest{NodeId: 5}); got != im.StatusSuccess {
+	if got := invoke(t, d, dsdef.CmdRefreshNode, dsdef.RefreshNodeRequest{NodeId: 5}); got != contract.StatusSuccess {
 		t.Fatalf("RefreshNode after MatterStart: %#x, want SUCCESS (no refresh left running)", got)
 	}
 	mustOK(t, d.Wait(t.Context()))

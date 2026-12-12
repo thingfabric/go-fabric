@@ -18,7 +18,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/thread"
 )
@@ -276,7 +275,7 @@ func (s *ThreadDirectoryServer) savePreferredLocked(ctx context.Context, next an
 	}
 	if err := s.store.SavePreferred(ctx, nb); err != nil {
 		s.logger.Error("netinfra.thread_directory.preferred.store", slog.Any("err", err))
-		return nil, spec.Errorf(im.StatusFailure, "netinfra: PreferredExtendedPanID: %w", err)
+		return nil, spec.Errorf(contract.StatusFailure, "netinfra: PreferredExtendedPanID: %w", err)
 	}
 	return func() {
 		if err := s.store.SavePreferred(ctx, cur); err != nil {
@@ -453,30 +452,30 @@ func parseDataset(blob []byte) (directoryEntry, error) {
 func (s *ThreadDirectoryServer) addNetwork(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[tdir.AddNetworkRequest](fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "netinfra: AddNetwork payload")
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "netinfra: AddNetwork payload")
 	}
 	e, err := parseDataset(req.OperationalDataset)
 	if err != nil {
 		s.logger.Info("netinfra.thread_directory.add_network.refused", slog.String("reason", err.Error()))
-		return nil, spec.Errorf(im.StatusConstraintError, "%w", err)
+		return nil, spec.Errorf(contract.StatusConstraintError, "%w", err)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	id := string(e.network.ExtendedPanId)
 	old, exists := s.entries[id]
 	if exists && e.timestamp <= old.timestamp {
-		return nil, spec.Errorf(im.StatusInvalidInState, "netinfra: AddNetwork: the Active Timestamp is not newer than the stored network's")
+		return nil, spec.Errorf(contract.StatusInvalidInState, "netinfra: AddNetwork: the Active Timestamp is not newer than the stored network's")
 	}
 	if !exists && len(s.order) >= int(s.store.Capacity()) {
 		s.logger.Info("netinfra.thread_directory.add_network.refused", slog.String("reason", "table full"))
-		return nil, spec.Errorf(im.StatusResourceExhausted, "netinfra: AddNetwork: the Thread network table is full")
+		return nil, spec.Errorf(contract.StatusResourceExhausted, "netinfra: AddNetwork: the Thread network table is full")
 	}
 	if err := s.store.SaveNetwork(ctx, e.network.ExtendedPanId, e.dataset); err != nil {
 		s.logger.Error("netinfra.thread_directory.add_network.store", slog.Any("err", err))
 		if errors.Is(err, ErrStoreFull) {
-			return nil, spec.Errorf(im.StatusResourceExhausted, "netinfra: AddNetwork: %w", err)
+			return nil, spec.Errorf(contract.StatusResourceExhausted, "netinfra: AddNetwork: %w", err)
 		}
-		return nil, spec.Errorf(im.StatusFailure, "netinfra: AddNetwork: %w", err)
+		return nil, spec.Errorf(contract.StatusFailure, "netinfra: AddNetwork: %w", err)
 	}
 	s.entries[id] = e
 	if !exists {
@@ -492,24 +491,24 @@ func (s *ThreadDirectoryServer) addNetwork(ctx context.Context, fields any) (any
 func (s *ThreadDirectoryServer) removeNetwork(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[tdir.RemoveNetworkRequest](fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "netinfra: RemoveNetwork payload")
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "netinfra: RemoveNetwork payload")
 	}
 	if len(req.ExtendedPanId) != ExtendedPanIDLen {
-		return nil, spec.Errorf(im.StatusConstraintError, "netinfra: RemoveNetwork: Extended PAN ID of %d bytes", len(req.ExtendedPanId))
+		return nil, spec.Errorf(contract.StatusConstraintError, "netinfra: RemoveNetwork: Extended PAN ID of %d bytes", len(req.ExtendedPanId))
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if p, ok := s.preferredLocked(); ok && bytes.Equal(p, req.ExtendedPanId) {
 		s.logger.Info("netinfra.thread_directory.remove_network.refused", slog.String("reason", "preferred network"))
-		return nil, spec.Errorf(im.StatusConstraintError, "netinfra: RemoveNetwork: the preferred network cannot be removed")
+		return nil, spec.Errorf(contract.StatusConstraintError, "netinfra: RemoveNetwork: the preferred network cannot be removed")
 	}
 	id := string(req.ExtendedPanId)
 	if _, ok := s.entries[id]; !ok {
-		return nil, spec.Errorf(im.StatusNotFound, "netinfra: RemoveNetwork: no network of Extended PAN ID %X", req.ExtendedPanId)
+		return nil, spec.Errorf(contract.StatusNotFound, "netinfra: RemoveNetwork: no network of Extended PAN ID %X", req.ExtendedPanId)
 	}
 	if err := s.store.RemoveNetwork(ctx, req.ExtendedPanId); err != nil {
 		s.logger.Error("netinfra.thread_directory.remove_network.store", slog.Any("err", err))
-		return nil, spec.Errorf(im.StatusFailure, "netinfra: RemoveNetwork: %w", err)
+		return nil, spec.Errorf(contract.StatusFailure, "netinfra: RemoveNetwork: %w", err)
 	}
 	delete(s.entries, id)
 	s.order = slices.DeleteFunc(s.order, func(o string) bool { return o == id })
@@ -523,20 +522,20 @@ func (s *ThreadDirectoryServer) removeNetwork(ctx context.Context, fields any) (
 // added (:328-330).
 func (s *ThreadDirectoryServer) getOperationalDataset(ctx context.Context, fields any) (any, error) {
 	if !isCASE(ctx) {
-		return nil, spec.Errorf(im.StatusUnsupportedAccess, "netinfra: GetOperationalDataset needs a CASE session")
+		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "netinfra: GetOperationalDataset needs a CASE session")
 	}
 	req, ok := specserver.RequestOf[tdir.GetOperationalDatasetRequest](fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "netinfra: GetOperationalDataset payload")
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "netinfra: GetOperationalDataset payload")
 	}
 	if len(req.ExtendedPanId) != ExtendedPanIDLen {
-		return nil, spec.Errorf(im.StatusConstraintError, "netinfra: GetOperationalDataset: Extended PAN ID of %d bytes", len(req.ExtendedPanId))
+		return nil, spec.Errorf(contract.StatusConstraintError, "netinfra: GetOperationalDataset: Extended PAN ID of %d bytes", len(req.ExtendedPanId))
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	e, ok := s.entries[string(req.ExtendedPanId)]
 	if !ok {
-		return nil, spec.Errorf(im.StatusNotFound, "netinfra: GetOperationalDataset: no network of Extended PAN ID %X", req.ExtendedPanId)
+		return nil, spec.Errorf(contract.StatusNotFound, "netinfra: GetOperationalDataset: no network of Extended PAN ID %X", req.ExtendedPanId)
 	}
 	return tdir.OperationalDatasetResponse{OperationalDataset: slices.Clone(e.dataset)}, nil
 }
@@ -551,16 +550,16 @@ func (s *ThreadDirectoryServer) checkPreferredLocked(value any) (any, error) {
 	}
 	b, ok := value.([]byte)
 	if !ok {
-		return nil, spec.Errorf(im.StatusConstraintError, "netinfra: PreferredExtendedPanID is no octet string")
+		return nil, spec.Errorf(contract.StatusConstraintError, "netinfra: PreferredExtendedPanID is no octet string")
 	}
 	if len(b) == 0 {
 		return nil, nil
 	}
 	if len(b) != ExtendedPanIDLen {
-		return nil, spec.Errorf(im.StatusConstraintError, "netinfra: PreferredExtendedPanID of %d bytes", len(b))
+		return nil, spec.Errorf(contract.StatusConstraintError, "netinfra: PreferredExtendedPanID of %d bytes", len(b))
 	}
 	if _, ok := s.entries[string(b)]; !ok {
-		return nil, spec.Errorf(im.StatusConstraintError, "netinfra: PreferredExtendedPanID %X names no stored network", b)
+		return nil, spec.Errorf(contract.StatusConstraintError, "netinfra: PreferredExtendedPanID %X names no stored network", b)
 	}
 	return slices.Clone(b), nil
 }

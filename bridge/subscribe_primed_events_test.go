@@ -136,7 +136,7 @@ func TestReestablishedSubscriptionEventInThePrimingReportIsNotReportedAgain(t *t
 				}
 				rproto, _, err := message.UnmarshalProtocolHeader(plain)
 				if err == nil && rproto.Opcode == im.OpcodeReportData {
-					b.signalStatusResponseRX(hdr.SessionID, rproto.ExchangeID, rproto.Initiator, im.StatusSuccess)
+					b.signalStatusResponseRX(hdr.SessionID, rproto.ExchangeID, rproto.Initiator, contract.StatusSuccess)
 				}
 			}
 		}()

@@ -7,7 +7,7 @@ import (
 	"errors"
 	"testing"
 
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/vocabseam"
 )
 
@@ -106,18 +106,18 @@ func TestElementIDChecks(t *testing.T) {
 // stated refusal keeps the decoder's error.
 func TestDecodeRequestRefusal(t *testing.T) {
 	t.Parallel()
-	refused := &FieldError{Status: im.StatusInvalidCommand, Msg: "bad", class: ErrWrongType}
+	refused := &FieldError{Status: contract.StatusInvalidCommand, Msg: "bad", class: ErrWrongType}
 	decode := func(Node) (any, error) { return nil, refused }
-	cmd := &Command{Decode: decode, Check: RequestCheck{Refusal: im.StatusConstraintError}}
+	cmd := &Command{Decode: decode, Check: RequestCheck{Refusal: contract.StatusConstraintError}}
 	_, err := cmd.DecodeRequest(Node{})
-	if fe, ok := errors.AsType[*FieldError](err); !ok || fe.Status != im.StatusConstraintError || !errors.Is(err, ErrWrongType) {
+	if fe, ok := errors.AsType[*FieldError](err); !ok || fe.Status != contract.StatusConstraintError || !errors.Is(err, ErrWrongType) {
 		t.Errorf("stated refusal: %v", err)
 	}
 	if _, err := (&Command{Decode: decode}).DecodeRequest(Node{}); err != refused { //nolint:errorlint // the decoder's own error, unchanged
 		t.Errorf("without a stated refusal: %v", err)
 	}
 	plain := errors.New("plain")
-	if _, err := (&Command{Decode: func(Node) (any, error) { return nil, plain }, Check: RequestCheck{Refusal: im.StatusConstraintError}}).DecodeRequest(Node{}); err != plain { //nolint:errorlint // the decoder's own error, unchanged
+	if _, err := (&Command{Decode: func(Node) (any, error) { return nil, plain }, Check: RequestCheck{Refusal: contract.StatusConstraintError}}).DecodeRequest(Node{}); err != plain { //nolint:errorlint // the decoder's own error, unchanged
 		t.Errorf("a non-field error: %v", err)
 	}
 }

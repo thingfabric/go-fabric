@@ -15,7 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -162,7 +161,7 @@ func TestTypedBeforeWrite(t *testing.T) {
 	_, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1000))
 	// The refusal comes back as given, without a status of its own: the
 	// dispatcher answers an untyped error with FAILURE (classifyError).
-	if !errors.Is(err, refusal) || statusOf(err) != im.StatusSuccess || err.Error() != refusal.Error() {
+	if !errors.Is(err, refusal) || statusOf(err) != contract.StatusSuccess || err.Error() != refusal.Error() {
 		t.Errorf("plain refusal: %v (status %v)", err, statusOf(err))
 	}
 	if len(seen) != 1 || seen[0].LastChangedTime == nil || *seen[0].LastChangedTime != 1000 || seen[0].Condition != 40 || attrs[0] != hepa.AttrLastChangedTime {
@@ -172,13 +171,13 @@ func TestTypedBeforeWrite(t *testing.T) {
 		t.Errorf("a vetoed write reached the store (%v) or the sink (%v)", v, sk.writes)
 	}
 
-	veto = spec.Errorf(im.StatusConstraintError, "out of range")
-	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1)); statusOf(err) != im.StatusConstraintError {
+	veto = spec.Errorf(contract.StatusConstraintError, "out of range")
+	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1)); statusOf(err) != contract.StatusConstraintError {
 		t.Errorf("a status refusal: %v", err)
 	}
 	// A refusal that checks before it vetoes: the definition's own check
 	// answers first, the veto never sees the write.
-	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, "x"); statusOf(err) != im.StatusConstraintError || len(seen) != 2 {
+	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, "x"); statusOf(err) != contract.StatusConstraintError || len(seen) != 2 {
 		t.Errorf("a write the definition refuses: %v, %d vetoes", err, len(seen))
 	}
 
@@ -223,7 +222,7 @@ func TestTypedHandler(t *testing.T) {
 	if len(got) != 3 {
 		t.Errorf("handler ran %d times", len(got))
 	}
-	if _, err := srv.MatterInvoke(ctx, hepa.CmdResetCondition, uint8(1)); statusOf(err) != im.StatusInvalidCommand {
+	if _, err := srv.MatterInvoke(ctx, hepa.CmdResetCondition, uint8(1)); statusOf(err) != contract.StatusInvalidCommand {
 		t.Errorf("a payload of another type: %v", err)
 	}
 
@@ -241,7 +240,7 @@ func TestTypedHandler(t *testing.T) {
 	if resp, err := h(ctx, hepa.ReplacementProductStruct{}); resp != nil || !errors.Is(err, boom) {
 		t.Errorf("a handler error: %#v, %v", resp, err)
 	}
-	if _, err := h(ctx, nil); statusOf(err) != im.StatusInvalidCommand {
+	if _, err := h(ctx, nil); statusOf(err) != contract.StatusInvalidCommand {
 		t.Errorf("no payload for a request with fields: %v", err)
 	}
 	if specserver.HandlerOf[hepa.ResetConditionRequest, struct{}](nil) != nil {

@@ -58,8 +58,8 @@ func TestWrittenAttributeReachesASubscriber(t *testing.T) {
 		failed := nodeLabel
 		failed.Attribute = 0x0006
 		b.reportWrittenAttributes([]im.WriteResult{
-			{Path: nodeLabel, Status: im.StatusSuccess},
-			{Path: failed, Status: im.StatusConstraintError},
+			{Path: nodeLabel, Status: contract.StatusSuccess},
+			{Path: failed, Status: contract.StatusConstraintError},
 		})
 
 		subscriptionseam.Of(mgr).Tick(context.Background(), time.Now().Add(2*time.Second))
@@ -115,7 +115,7 @@ func TestUnchangedWrittenAttributeIsNotReported(t *testing.T) {
 			t.Helper()
 			value := im.AttributeValue{Value: spec.List[userlabeldef.LabelStruct]{{Label: "room", Value: "hall"}}}
 			results := d.Write(context.Background(), contract.InternalSubject(), labelList, value)
-			if len(results) != 1 || results[0].Status != im.StatusSuccess {
+			if len(results) != 1 || results[0].Status != contract.StatusSuccess {
 				t.Fatalf("%s: %+v", name, results)
 			}
 			b.reportWrittenAttributes(results)
@@ -181,7 +181,7 @@ func (d *invokeChangeDispatcher) Read(_ context.Context, subject contract.Subjec
 		return im.ReadResult{Path: im.ConcreteAttributePath{
 			Endpoint: p.Endpoint, Cluster: p.Cluster, Attribute: attr,
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,
-		}, Value: im.AttributeValue{Value: v}, Status: im.StatusSuccess}
+		}, Value: im.AttributeValue{Value: v}, Status: contract.StatusSuccess}
 	}
 	return []im.ReadResult{mk(0x0000, d.breadcrumb), mk(0x0002, uint8(0)), mk(0xFFFD, uint16(2))}
 }
@@ -192,7 +192,7 @@ func (d *invokeChangeDispatcher) Write(context.Context, contract.Subject, im.Con
 
 func (d *invokeChangeDispatcher) Invoke(_ context.Context, subject contract.Subject, p im.ConcreteCommandPath, _ any) im.InvokeResult {
 	d.breadcrumb++
-	return im.InvokeResult{Path: p, Status: im.StatusSuccess}
+	return im.InvokeResult{Path: p, Status: contract.StatusSuccess}
 }
 
 // TestCommandChangedAttributeReachesASubscriber pins that an attribute a

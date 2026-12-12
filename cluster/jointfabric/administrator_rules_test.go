@@ -79,7 +79,7 @@ func TestOpenJointCommissioningWindowStatuses(t *testing.T) {
 	} {
 		req := ojcw()
 		edit(&req)
-		if got := statusOf(call(ctx, req)); got != im.StatusInvalidCommand { // :206-216
+		if got := statusOf(call(ctx, req)); got != contract.StatusInvalidCommand { // :206-216
 			t.Errorf("%s: %#x", name, got)
 		}
 	}
@@ -101,7 +101,7 @@ func TestOpenJointCommissioningWindowStatuses(t *testing.T) {
 func TestAnnounceJointFabricAdministrator(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
 	ctx := caseCtx(t.Context(), 3)
-	if _, err := fx.a.MatterInvoke(ctx, AdministratorCmdAnnounce, announce(jcm.InvalidEndpointID)); statusOf(err) != im.StatusConstraintError { // :272
+	if _, err := fx.a.MatterInvoke(ctx, AdministratorCmdAnnounce, announce(jcm.InvalidEndpointID)); statusOf(err) != contract.StatusConstraintError { // :272
 		t.Fatalf("invalid endpoint: %v", err)
 	}
 	if _, err := fx.a.MatterInvoke(ctx, AdministratorCmdAnnounce, announce(1)); err != nil {
@@ -114,7 +114,7 @@ func TestAnnounceJointFabricAdministrator(t *testing.T) {
 	// fails (CrossCheckAdministratorIds :325-340).
 	other := newJFFabric(t, 3, adminCAT)
 	fx.a.reach = &fakeReach{f: other, adminIndex: 3}
-	if _, err := fx.a.MatterInvoke(ctx, AdministratorCmdAnnounce, announce(1)); statusOf(err) != im.StatusFailure {
+	if _, err := fx.a.MatterInvoke(ctx, AdministratorCmdAnnounce, announce(1)); statusOf(err) != contract.StatusFailure {
 		t.Fatalf("mismatched administrator: %v", err)
 	}
 	if fx.a.VIDVerifiedFabric() != 0 { // :249-250
@@ -122,7 +122,7 @@ func TestAnnounceJointFabricAdministrator(t *testing.T) {
 	}
 	// Without a reach, the announcement fails.
 	fx.a.reach = nil
-	if _, err := fx.a.MatterInvoke(ctx, AdministratorCmdAnnounce, announce(1)); statusOf(err) != im.StatusFailure {
+	if _, err := fx.a.MatterInvoke(ctx, AdministratorCmdAnnounce, announce(1)); statusOf(err) != contract.StatusFailure {
 		t.Fatalf("no reach: %v", err)
 	}
 }
@@ -136,7 +136,7 @@ func TestAnnounceBusy(t *testing.T) {
 	done := make(chan struct{})
 	go func() { _, _ = fx.a.MatterInvoke(ctx, AdministratorCmdAnnounce, announce(1)); close(done) }()
 	<-reach.waiting
-	if _, err := fx.a.MatterInvoke(caseCtx(t.Context(), 3), AdministratorCmdAnnounce, announce(1)); statusOf(err) != im.StatusBusy {
+	if _, err := fx.a.MatterInvoke(caseCtx(t.Context(), 3), AdministratorCmdAnnounce, announce(1)); statusOf(err) != contract.StatusBusy {
 		t.Errorf("second announcement: %v", err)
 	}
 	cancel()
@@ -150,10 +150,10 @@ func TestICACCSRRequestStatuses(t *testing.T) {
 	call := func(ctx context.Context) (any, error) {
 		return fx.a.MatterInvoke(ctx, jfadef.CmdIcaccsrRequest, jfadef.IcaccsrRequestRequest{})
 	}
-	if _, err := call(contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.AuthMode = datatype.AuthModePASE; return s }())); statusOf(err) != im.StatusInvalidCommand { // :322
+	if _, err := call(contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.AuthMode = datatype.AuthModePASE; return s }())); statusOf(err) != contract.StatusInvalidCommand { // :322
 		t.Errorf("PASE: %v", err)
 	}
-	if _, err := call(ctx); statusOf(err) != im.StatusFailsafeRequired { // :325
+	if _, err := call(ctx); statusOf(err) != contract.StatusFailsafeRequired { // :325
 		t.Errorf("unarmed: %v", err)
 	}
 	fx.arm(true)
@@ -179,14 +179,14 @@ func TestICACCSRRequestStatuses(t *testing.T) {
 		t.Fatalf("response %+v", resp)
 	}
 	fx.a.port = &fakePort{err: errors.New("no key")}
-	if _, err := call(ctx); statusOf(err) != im.StatusFailure { // :340
+	if _, err := call(ctx); statusOf(err) != contract.StatusFailure { // :340
 		t.Errorf("port failure: %v", err)
 	}
 	// A port's refusal that names its status — a host's
 	// contract.StatusError — answers it (docs/guides/ports.md; review II
 	// R2-P0-err-D01).
-	fx.a.port = &fakePort{err: contract.StatusError{Status: uint8(im.StatusBusy), Message: "key store locked"}}
-	if _, err := call(ctx); specserver.StatusOf(err) != im.StatusBusy {
+	fx.a.port = &fakePort{err: contract.StatusError{Status: contract.StatusBusy, Message: "key store locked"}}
+	if _, err := call(ctx); specserver.StatusOf(err) != contract.StatusBusy {
 		t.Errorf("port refusal with a host status answered %v, want BUSY", err)
 	}
 }
@@ -199,10 +199,10 @@ func TestAddICAC(t *testing.T) {
 	call := func(icac []byte) (any, error) {
 		return fx.a.MatterInvoke(ctx, jfadef.CmdAddIcac, jfadef.AddIcacRequest{IcacValue: icac})
 	}
-	if _, err := fx.a.MatterInvoke(contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.AuthMode = datatype.AuthModePASE; return s }()), jfadef.CmdAddIcac, jfadef.AddIcacRequest{}); statusOf(err) != im.StatusInvalidCommand {
+	if _, err := fx.a.MatterInvoke(contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.AuthMode = datatype.AuthModePASE; return s }()), jfadef.CmdAddIcac, jfadef.AddIcacRequest{}); statusOf(err) != contract.StatusInvalidCommand {
 		t.Errorf("PASE: %v", err)
 	}
-	if _, err := call(fx.f.icac); statusOf(err) != im.StatusFailsafeRequired {
+	if _, err := call(fx.f.icac); statusOf(err) != contract.StatusFailsafeRequired {
 		t.Errorf("unarmed: %v", err)
 	}
 	fx.arm(true)
@@ -211,7 +211,7 @@ func TestAddICAC(t *testing.T) {
 	if resp, err := call(fx.f.icac); err != nil || resp != (jfadef.IcacResponse{StatusCode: jfadef.ICACResponseStatusOk}) {
 		t.Fatalf("AddICAC = %v, %v; want ICACResponse OK", resp, err)
 	}
-	if _, err := call(fx.f.icac); statusOf(err) != im.StatusConstraintError { // :372
+	if _, err := call(fx.f.icac); statusOf(err) != contract.StatusConstraintError { // :372
 		t.Errorf("second AddICAC: %v", err)
 	}
 	fx.a.OnCommissioningComplete(t.Context())
@@ -305,10 +305,10 @@ func TestICACCommandsNeedTheAccessingFabricsFailSafe(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
 	fx.a.AttachFailSafe(func() (datatype.FabricIndex, bool) { return 5, true }, nil) // the fixture's CASE fabric is 3
 	ctx := caseCtx(t.Context(), 3)
-	if _, err := fx.a.MatterInvoke(ctx, jfadef.CmdIcaccsrRequest, jfadef.IcaccsrRequestRequest{}); statusOf(err) != im.StatusFailsafeRequired {
+	if _, err := fx.a.MatterInvoke(ctx, jfadef.CmdIcaccsrRequest, jfadef.IcaccsrRequestRequest{}); statusOf(err) != contract.StatusFailsafeRequired {
 		t.Errorf("ICACCSRRequest under fabric 5's fail-safe = %v, want FailsafeRequired", err)
 	}
-	if _, err := fx.a.MatterInvoke(ctx, jfadef.CmdAddIcac, jfadef.AddIcacRequest{IcacValue: fx.f.icac}); statusOf(err) != im.StatusFailsafeRequired {
+	if _, err := fx.a.MatterInvoke(ctx, jfadef.CmdAddIcac, jfadef.AddIcacRequest{IcacValue: fx.f.icac}); statusOf(err) != contract.StatusFailsafeRequired {
 		t.Errorf("AddICAC under fabric 5's fail-safe = %v, want FailsafeRequired", err)
 	}
 }
@@ -323,7 +323,7 @@ func TestICACCommandsNeedTheAccessingFabricsFailSafe(t *testing.T) {
 func TestAnnounceWithoutTrustAnchorsFailsClosed(t *testing.T) {
 	fx := adminFixtureOf(t, AdministratorConfig{}, false)
 	ctx := caseCtx(t.Context(), 3)
-	if _, err := fx.a.MatterInvoke(ctx, AdministratorCmdAnnounce, announce(1)); statusOf(err) != im.StatusFailure {
+	if _, err := fx.a.MatterInvoke(ctx, AdministratorCmdAnnounce, announce(1)); statusOf(err) != contract.StatusFailure {
 		t.Fatalf("announce without trust anchors: %v, want FAILURE", err)
 	}
 	if got := fx.a.VIDVerifiedFabric(); got != 0 {

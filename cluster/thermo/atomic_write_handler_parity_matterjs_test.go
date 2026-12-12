@@ -31,9 +31,9 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The attributes of AtomicWriteHandlerTest.ts:39-45.
@@ -69,7 +69,7 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 		}
 		decodeAtomicResponse(t, first)
 		_, err = p.atomicRequest(ctx, p.pair, beginWrite, presets, timeout)
-		wantStatus(t, err, im.StatusInvalidInState)
+		wantStatus(t, err, contract.StatusInvalidInState)
 	})
 
 	t.Run("discards an abandoned atomic write when the timeout expires (§7.15.6.4.1 step 3.5.3)", func(t *testing.T) {
@@ -116,7 +116,7 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 		t.Run("returns INVALID_COMMAND for an attribute the server does not support", func(t *testing.T) {
 			p := createNode(t, datatype.PrivilegeAdminister)
 			_, err := p.atomicRequest(parityCtx(t), p.pair, beginWrite, []datatype.AttributeID{presetsAttribute, unsupportedAttribute}, timeout)
-			wantStatus(t, err, im.StatusInvalidCommand)
+			wantStatus(t, err, contract.StatusInvalidCommand)
 		})
 
 		t.Run("returns INVALID_COMMAND for a missing timeout while another peer holds the attribute", func(t *testing.T) {
@@ -127,7 +127,7 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 			}
 			second := p.secondPeer(t)
 			_, err := p.atomicRequest(ctx, second, beginWrite, presets, nil)
-			wantStatus(t, err, im.StatusInvalidCommand)
+			wantStatus(t, err, contract.StatusInvalidCommand)
 		})
 
 		t.Run("returns INVALID_COMMAND for a PASE session, whose Atomic Writer ID is invalid, while another peer holds the attribute", func(t *testing.T) {
@@ -144,7 +144,7 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, err = p.atomicRequest(ctx, pase, beginWrite, presets, timeout)
-			wantStatus(t, err, im.StatusInvalidCommand)
+			wantStatus(t, err, contract.StatusInvalidCommand)
 		})
 
 		t.Run("returns INVALID_COMMAND ahead of INVALID_IN_STATE for an unsupported attribute from a peer holding a write", func(t *testing.T) {
@@ -154,7 +154,7 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, err := p.atomicRequest(ctx, p.pair, beginWrite, []datatype.AttributeID{unsupportedAttribute}, timeout)
-			wantStatus(t, err, im.StatusInvalidCommand)
+			wantStatus(t, err, contract.StatusInvalidCommand)
 		})
 
 		t.Run("reports a global attribute as supported but not atomic", func(t *testing.T) {
@@ -193,7 +193,7 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 		}())
 		second := p.secondPeer(t)
 		statuses := p.writeSchedulesUnchecked(t, second, []tdef.ScheduleStruct{})
-		if len(statuses) != 1 || statuses[0] != im.StatusInvalidInState {
+		if len(statuses) != 1 || statuses[0] != contract.StatusInvalidInState {
 			t.Errorf("write statuses %v, want one INVALID_IN_STATE", statuses)
 		}
 	})
@@ -215,7 +215,7 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(statuses) != 1 || statuses[0].Status != im.StatusBusy || statuses[0].Path.Attribute != presetsAttribute ||
+		if len(statuses) != 1 || statuses[0].Status != contract.StatusBusy || statuses[0].Path.Attribute != presetsAttribute ||
 			statuses[0].Path.HasListIndex || statuses[0].Path.ListAppend {
 			t.Errorf("write statuses %+v, want one BUSY for Presets without a list index", statuses)
 		}

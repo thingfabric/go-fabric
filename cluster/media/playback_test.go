@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // transport is a Playback port with every optional command: it records
@@ -101,7 +100,7 @@ func (p *transport) ActivateAudioTrack(_ context.Context, st *mpdef.State, req m
 			return nil
 		}
 	}
-	return contract.StatusError{Status: uint8(im.StatusInvalidCommand)}
+	return contract.StatusError{Status: contract.StatusInvalidCommand}
 }
 
 func (p *transport) ActivateTextTrack(_ context.Context, st *mpdef.State, req mpdef.ActivateTextTrackRequest) error {
@@ -251,7 +250,7 @@ func TestPlaybackTracks(t *testing.T) {
 		t.Errorf("ActiveAudioTrack %+v", v)
 	}
 	_, err := invoke(t, srv, mpdef.Definition, mpdef.CmdActivateAudioTrack, mpdef.ActivateAudioTrackRequest{TrackId: "none"})
-	wantStatus(t, err, im.StatusInvalidCommand)
+	wantStatus(t, err, contract.StatusInvalidCommand)
 	if v := read(t, srv, mpdef.AttrActiveAudioTrack).(mpdef.TrackStruct); v.Id != "a0" {
 		t.Errorf("a refused command changed ActiveAudioTrack: %+v", v)
 	}
@@ -279,16 +278,16 @@ func TestPlaybackPortError(t *testing.T) {
 	srv, port := newPlayer(t)
 	port.err = errPort
 	_, err := invoke(t, srv, mpdef.Definition, mpdef.CmdPlay, mpdef.PlayRequest{})
-	wantStatus(t, err, im.StatusFailure)
+	wantStatus(t, err, contract.StatusFailure)
 	if !errors.Is(err, errPort) {
 		t.Errorf("error %v does not wrap the port's", err)
 	}
 	if v := read(t, srv, mpdef.AttrCurrentState); v != uint8(mpdef.PlaybackStatePaused) {
 		t.Errorf("CurrentState %v after a failed Play", v)
 	}
-	port.err = contract.StatusError{Status: uint8(im.StatusBusy)}
+	port.err = contract.StatusError{Status: contract.StatusBusy}
 	_, err = invoke(t, srv, mpdef.Definition, mpdef.CmdPause, mpdef.PauseRequest{})
-	wantStatus(t, err, im.StatusBusy)
+	wantStatus(t, err, contract.StatusBusy)
 }
 
 // TestPlaybackOptionalCommands: a port without the optional commands
@@ -305,7 +304,7 @@ func TestPlaybackOptionalCommands(t *testing.T) {
 		t.Errorf("AcceptedCommandList %v", got)
 	}
 	_, err = invoke(t, srv, mpdef.Definition, mpdef.CmdNext, mpdef.NextRequest{})
-	wantStatus(t, err, im.StatusUnsupportedCommand)
+	wantStatus(t, err, contract.StatusUnsupportedCommand)
 	spectest.CheckServer(t, srv, mpdef.Definition, 0)
 
 	for _, f := range []mpdef.Feature{mpdef.FeatureAdvancedSeek, mpdef.FeatureVariableSpeed, mpdef.FeatureTextTracks, mpdef.FeatureAudioTracks} {

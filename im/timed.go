@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -126,7 +127,7 @@ func UnmarshalTimedRequestTLV(dec *tlv.Decoder) (TimedRequest, error) {
 // every ongoing subscription report (Matter §8.6.2), where the carried
 // status decides whether the interaction may continue.
 type StatusResponse struct {
-	Status StatusCode
+	Status contract.Status
 }
 
 // UnmarshalStatusResponseTLV parses a StatusResponseMessage TLV
@@ -177,7 +178,7 @@ func UnmarshalStatusResponseTLV(dec *tlv.Decoder) (StatusResponse, error) {
 					return sr, err
 				}
 			}
-			sr.Status = StatusCode(v)
+			sr.Status = contract.Status(v)
 			seenStatus = true
 		default:
 			// InteractionModelRevision and unknown fields: informational.

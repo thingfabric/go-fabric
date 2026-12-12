@@ -4,6 +4,7 @@
 package reportchunk
 
 import (
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/valueenc"
@@ -76,7 +77,7 @@ func ResolveInvoke(req im.InvokeRequest, resp im.InvokeResponse, write im.Comman
 		}
 		out[i] = im.InvokeResponseEntry{
 			Path: path, CommandRef: ent.CommandRef, HasCommandRef: ent.HasCommandRef,
-			IsStatus: true, Status: im.StatusIB{Status: im.StatusFailure},
+			IsStatus: true, Status: im.StatusIB{Status: contract.StatusFailure},
 		}
 	}
 	if out != nil {

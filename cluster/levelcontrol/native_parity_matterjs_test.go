@@ -21,7 +21,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestStepLevel holds StepLevel to matter.js LevelControlServer.ts:471-478
@@ -555,7 +554,7 @@ func TestNativeSourceAttributesAndRefusals(t *testing.T) {
 	d.refuse, d.known = nil, false
 	d.mu.Unlock()
 	_, err := srv.MatterInvoke(ctx, lvldef.CmdStep, lvldef.StepRequest{StepSize: 1, TransitionTime: spec.NullOf[uint16]()})
-	wantStatus(t, err, im.StatusFailure)
+	wantStatus(t, err, contract.StatusFailure)
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrCurrentLevel); v != nil {
 		t.Errorf("CurrentLevel of an unknown level = %v, want null", v)
 	}

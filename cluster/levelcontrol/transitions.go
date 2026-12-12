@@ -20,7 +20,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/transition"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // Transitions turns on the module's transition engine for a LevelControl
@@ -340,7 +339,7 @@ func (s *Server) executes(options uint8) bool {
 func (s *Server) currentLevel() (uint8, error) {
 	level, known := s.src.CurrentLevel()
 	if !known {
-		return 0, spec.Errorf(im.StatusFailure, "levelcontrol: the CurrentLevel value is null, so we cannot operate on it")
+		return 0, spec.Errorf(contract.StatusFailure, "levelcontrol: the CurrentLevel value is null, so we cannot operate on it")
 	}
 	return level, nil
 }

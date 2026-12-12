@@ -59,7 +59,7 @@ func TestSetTargetRoundedAboveTheTopAnswersFailureAfterTheHandler(t *testing.T) 
 	before := srv.TargetState()
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cd.CmdSetTarget, cd.SetTargetRequest{Position: ptrTo(uint16(10000))})
 	var sc im.StatusCodeError
-	if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusFailure {
+	if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusFailure {
 		t.Fatalf("SetTarget 10000 at Resolution 1500: %v, want FAILURE", err)
 	}
 	p.mu.Lock()
@@ -90,7 +90,7 @@ func TestClosureWritesAndTimedCommands(t *testing.T) {
 		changedIDs, err := tc.w.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.attr, uint8(1))
 		changed := len(changedIDs) > 0
 		var sc im.StatusCodeError
-		if changed || !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusUnsupportedWrite {
+		if changed || !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusUnsupportedWrite {
 			t.Errorf("%s: write of attribute 0x%04X: changed %t, %v; want UNSUPPORTED_WRITE", tc.name, tc.attr, changed, err)
 		}
 	}

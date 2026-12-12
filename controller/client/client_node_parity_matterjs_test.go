@@ -47,6 +47,7 @@ import (
 	gendiag "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	"thingfabric.dev/go-fabric/cluster/spec/identify"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
@@ -111,7 +112,7 @@ func write(t *testing.T, cp *clientPair, writes ...interaction.WriteRequest) err
 }
 
 // statusOf is the IM status of a write's error, 0 when it carries none.
-func statusOf(err error) im.StatusCode {
+func statusOf(err error) contract.Status {
 	var se *interaction.StatusError
 	if errors.As(err, &se) {
 		return se.Status
@@ -744,7 +745,7 @@ func TestClientNodeForwardsModelInvalidWriteParity(t *testing.T) {
 		path := cp.lightPath(onoffdef.ClusterID, onoffdef.AttrStartUpOnOff)
 		before := deviceValue(t, cp, path)
 		err := write(t, cp, interaction.WriteRequest{Path: path, Value: uint8Val(99)})
-		if statusOf(err) != im.StatusConstraintError {
+		if statusOf(err) != contract.StatusConstraintError {
 			t.Fatalf("write of StartUpOnOff 99: %v, want CONSTRAINT_ERROR from the device", err)
 		}
 		if after := deviceValue(t, cp, path); !reflect.DeepEqual(after.El, before.El) {
@@ -764,7 +765,7 @@ func TestClientNodeSendsWritesParity(t *testing.T) {
 		t.Parallel()
 		cp := newClientPair(t, clientPairOptions{})
 		original, _ := imageValue(cp.node, vendor)
-		if err := write(t, cp, interaction.WriteRequest{Path: vendor, Value: strVal("Overwritten Vendor")}); statusOf(err) != im.StatusUnsupportedWrite {
+		if err := write(t, cp, interaction.WriteRequest{Path: vendor, Value: strVal("Overwritten Vendor")}); statusOf(err) != contract.StatusUnsupportedWrite {
 			t.Fatalf("write of VendorName: %v, want UNSUPPORTED_WRITE", err)
 		}
 		if v, _ := imageValue(cp.node, vendor); v.El.String != original.El.String {
@@ -780,7 +781,7 @@ func TestClientNodeSendsWritesParity(t *testing.T) {
 		cp := newClientPair(t, clientPairOptions{})
 		path := attributePath(0, gendiag.ClusterID, gendiag.AttrUpTime)
 		val := interaction.Raw(spec.Node{El: tlv.Element{Type: tlv.TypeUnsignedInt8, Uint: 999999}})
-		if err := write(t, cp, interaction.WriteRequest{Path: path, Value: val}); statusOf(err) != im.StatusUnsupportedWrite {
+		if err := write(t, cp, interaction.WriteRequest{Path: path, Value: val}); statusOf(err) != contract.StatusUnsupportedWrite {
 			t.Fatalf("write of UpTime: %v, want UNSUPPORTED_WRITE", err)
 		}
 		if v, _ := imageValue(cp.node, path); v.El.Uint == 999999 {
@@ -796,7 +797,7 @@ func TestClientNodeSendsUnchangedWriteParity(t *testing.T) {
 		cp := newClientPair(t, clientPairOptions{})
 		vendor := attributePath(0, basicinfo.ClusterID, basicinfo.AttrVendorName)
 		original, _ := imageValue(cp.node, vendor)
-		if err := write(t, cp, interaction.WriteRequest{Path: vendor, Value: strVal(original.El.String)}); statusOf(err) != im.StatusUnsupportedWrite {
+		if err := write(t, cp, interaction.WriteRequest{Path: vendor, Value: strVal(original.El.String)}); statusOf(err) != contract.StatusUnsupportedWrite {
 			t.Fatalf("unchanged write of VendorName: %v, want UNSUPPORTED_WRITE", err)
 		}
 		if v, _ := imageValue(cp.node, vendor); v.El.String != original.El.String {
@@ -846,7 +847,7 @@ func TestClientNodeAcceptedWriteParity(t *testing.T) {
 		cp := newClientPair(t, clientPairOptions{commission: client.CommissionOptions{AutoSubscribe: boolPtr(false)}})
 		vendor := attributePath(0, basicinfo.ClusterID, basicinfo.AttrVendorName)
 		original, _ := imageValue(cp.node, vendor)
-		if err := write(t, cp, interaction.WriteRequest{Path: vendor, Value: strVal("Overwritten Vendor")}); statusOf(err) != im.StatusUnsupportedWrite {
+		if err := write(t, cp, interaction.WriteRequest{Path: vendor, Value: strVal("Overwritten Vendor")}); statusOf(err) != contract.StatusUnsupportedWrite {
 			t.Fatalf("write of VendorName: %v, want UNSUPPORTED_WRITE", err)
 		}
 		if v, _ := imageValue(cp.node, vendor); v.El.String != original.El.String {

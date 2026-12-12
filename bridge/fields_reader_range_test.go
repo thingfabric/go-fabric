@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -66,7 +67,7 @@ func TestCommandFieldDecoders_RejectOverWideIntegers(t *testing.T) {
 				t.Fatalf("value %#x accepted; want a ConstraintError reject", tc.value)
 			}
 			var sce im.StatusCodeError
-			if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusConstraintError {
+			if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusConstraintError {
 				t.Errorf("err = %v; want an error carrying StatusConstraintError", err)
 			}
 		})
@@ -95,7 +96,7 @@ func TestCertificateChainRequest_UndefinedTypeIsInvalidCommand(t *testing.T) {
 		t.Fatal("CertificateType 0x100 accepted; want an INVALID_COMMAND reject")
 	}
 	var sce im.StatusCodeError
-	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusInvalidCommand {
+	if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusInvalidCommand {
 		t.Errorf("err = %v; want an error carrying StatusInvalidCommand", err)
 	}
 }
@@ -190,10 +191,10 @@ func TestInvokeRequestWithOverWideFieldCarriesConstraintErrorStatus(t *testing.T
 	if len(req.Invokes) != 2 {
 		t.Fatalf("decoded %d invokes, want 2", len(req.Invokes))
 	}
-	if req.Invokes[0].DecodeStatus != im.StatusConstraintError || req.Invokes[0].Fields != nil {
+	if req.Invokes[0].DecodeStatus != contract.StatusConstraintError || req.Invokes[0].Fields != nil {
 		t.Errorf("invoke 0: DecodeStatus=%v Fields=%v, want ConstraintError and nil fields", req.Invokes[0].DecodeStatus, req.Invokes[0].Fields)
 	}
-	if req.Invokes[1].DecodeStatus != im.StatusSuccess || req.Invokes[1].Fields == nil {
+	if req.Invokes[1].DecodeStatus != contract.StatusSuccess || req.Invokes[1].Fields == nil {
 		t.Errorf("invoke 1: DecodeStatus=%v Fields=%v, want Success with decoded fields", req.Invokes[1].DecodeStatus, req.Invokes[1].Fields)
 	}
 }

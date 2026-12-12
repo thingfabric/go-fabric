@@ -237,7 +237,7 @@ func wantAtomic(t *testing.T, got tdef.AtomicResponse, status tdef.Status, entri
 
 // wantStatus checks that err is a command or attribute status error with
 // status.
-func wantStatus(t *testing.T, err error, status im.StatusCode) {
+func wantStatus(t *testing.T, err error, status contract.Status) {
 	t.Helper()
 	var se *interaction.StatusError
 	if !errors.As(err, &se) || se.Status != status {
@@ -338,7 +338,7 @@ func act(t *testing.T, d *fabrictest.Device, fn func(ctx context.Context) error)
 }
 
 // wantStatusCode checks that err carries status.
-func wantStatusCode(t *testing.T, err error, status im.StatusCode, text string) {
+func wantStatusCode(t *testing.T, err error, status contract.Status, text string) {
 	t.Helper()
 	var sc im.StatusCodeError
 	if !errors.As(err, &sc) || sc.MatterStatusCode() != status {

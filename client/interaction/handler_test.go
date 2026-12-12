@@ -9,6 +9,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/client/exchange"
@@ -62,7 +63,7 @@ func handlerRig(t *testing.T) (*scripted, *interaction.Subscriptions, *interacti
 	return s, reg, interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{Subscriptions: reg}), started
 }
 
-func expectStatus(t *testing.T, s *scripted, want im.StatusCode) msg {
+func expectStatus(t *testing.T, s *scripted, want contract.Status) msg {
 	t.Helper()
 	m := s.next(t)
 	if m.proto.Opcode != im.OpcodeStatusResponse || decodeStatus(t, m.payload) != want {
@@ -90,12 +91,12 @@ func TestInboundReports(t *testing.T) {
 		<-updates // the priming report
 
 		s.push(t, 0x7001, im.OpcodeReportData, pushedReport(t, 5, true, true, false, true))
-		first := expectStatus(t, s, im.StatusSuccess)
+		first := expectStatus(t, s, contract.StatusSuccess)
 		if got := <-started; got != s.session {
 			t.Fatal("ReportStarted with another session")
 		}
 		s.continueOn(t, first, im.OpcodeReportData, pushedReport(t, 5, false, false, false, false))
-		final := expectStatus(t, s, im.StatusSuccess)
+		final := expectStatus(t, s, contract.StatusSuccess)
 		s.ackPushed(t, final)
 		r := <-updates
 		if v, ok := r.Value(1, 6, 0); !ok || !v.El.Bool {
@@ -133,21 +134,21 @@ func TestInboundReportsRefused(t *testing.T) {
 		subscribed(t, s, c, interaction.SubscribeRequest{Attributes: []im.ConcreteAttributePath{onOff}}, 5)
 
 		s.push(t, 0x7101, im.OpcodeReportData, pushedReport(t, 0, true, false, false, true))
-		s.ackPushed(t, expectStatus(t, s, im.StatusInvalidSubscription))
+		s.ackPushed(t, expectStatus(t, s, contract.StatusInvalidSubscription))
 		s.push(t, 0x7102, im.OpcodeReportData, pushedReport(t, 99, true, false, false, true))
-		s.ackPushed(t, expectStatus(t, s, im.StatusInvalidSubscription))
+		s.ackPushed(t, expectStatus(t, s, contract.StatusInvalidSubscription))
 		s.push(t, 0x7103, im.OpcodeReadRequest, encode(t, func(e *tlv.Encoder) { im.ReadRequest{}.MarshalTLV(e) }))
-		s.ackPushed(t, expectStatus(t, s, im.StatusInvalidAction))
+		s.ackPushed(t, expectStatus(t, s, contract.StatusInvalidAction))
 
 		s.push(t, 0x7104, im.OpcodeReportData, pushedReport(t, 5, true, true, false, true))
-		first := expectStatus(t, s, im.StatusSuccess)
+		first := expectStatus(t, s, contract.StatusSuccess)
 		s.continueOn(t, first, im.OpcodeReportData, pushedReport(t, 6, true, false, false, true))
-		s.ackPushed(t, expectStatus(t, s, im.StatusInvalidSubscription))
+		s.ackPushed(t, expectStatus(t, s, contract.StatusInvalidSubscription))
 
 		if err := reg.BlockNewActivity(context.Background()); err != nil {
 			t.Fatal(err)
 		}
 		s.push(t, 0x7105, im.OpcodeReportData, pushedReport(t, 5, true, false, false, true))
-		s.ackPushed(t, expectStatus(t, s, im.StatusInvalidSubscription))
+		s.ackPushed(t, expectStatus(t, s, contract.StatusInvalidSubscription))
 	})
 }

@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -110,7 +109,7 @@ func TestHostReplaceOfSchedules(t *testing.T) {
 	if got := srv.Schedules(); len(got) != 1 || !bytes.Equal(got[0].ScheduleHandle.Value, []byte("P1")) || !got[0].BuiltIn.Value {
 		t.Fatalf("schedules %+v, want P1, built in", got)
 	}
-	wantStatusCode(t, srv.SetSchedules([]tdef.ScheduleStruct{fixed, newSchedule(scHandle([]byte("P2")), scPreset(filled(16, 9)))}), im.StatusConstraintError, "names no preset")
+	wantStatusCode(t, srv.SetSchedules([]tdef.ScheduleStruct{fixed, newSchedule(scHandle([]byte("P2")), scPreset(filled(16, 9)))}), contract.StatusConstraintError, "names no preset")
 	if got := srv.Schedules(); len(got) != 1 {
 		t.Errorf("schedules %+v after a refused replace, want P1 alone", got)
 	}
@@ -147,7 +146,7 @@ func TestSchedulePortConfirmsACommit(t *testing.T) {
 	p := chipThermostat(t, func(cfg *thermo.ThermostatConfig) { cfg.SchedulePort = port })
 	port.srv = p.srv
 	p.atomic(t, p.pair, beginWrite, schedulesAttribute)
-	wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{chipSchedule()}), im.StatusSuccess)
+	wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{chipSchedule()}), contract.StatusSuccess)
 	wantCommit(t, p.atomic(t, p.pair, commitWrite, schedulesAttribute), tdef.StatusSuccess, tdef.StatusSuccess)
 	if port.err != nil {
 		t.Errorf("the port's SetSchedules: %v", port.err)

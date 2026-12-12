@@ -38,7 +38,7 @@ func TestNewEventReports_NoReportWithoutAuth(t *testing.T) {
 		if len(events) != 0 {
 			t.Errorf("%s: %d event(s) reported, want none", c.name, len(events))
 		}
-		if len(statuses) != 1 || !statuses[0].IsStatus || statuses[0].Status.Status != StatusUnsupportedAccess || statuses[0].Path != startUp {
+		if len(statuses) != 1 || !statuses[0].IsStatus || statuses[0].Status.Status != contract.StatusUnsupportedAccess || statuses[0].Path != startUp {
 			t.Errorf("%s: statuses %+v, want one UNSUPPORTED_ACCESS for the concrete path", c.name, statuses)
 		}
 	}
@@ -53,6 +53,6 @@ func TestNewEventReports_NoReportWithoutAuth(t *testing.T) {
 // denyAllEvents grants nothing.
 type denyAllEvents struct{}
 
-func (denyAllEvents) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) StatusCode {
-	return StatusUnsupportedAccess
+func (denyAllEvents) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {
+	return contract.StatusUnsupportedAccess
 }

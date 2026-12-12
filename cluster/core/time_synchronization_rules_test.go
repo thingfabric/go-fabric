@@ -39,7 +39,7 @@ func TestTimeSyncCommandLists(t *testing.T) {
 	if got := srv.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{tsdef.CmdSetUtcTime}) {
 		t.Errorf("accepted %v without features", got)
 	}
-	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.CmdSetTimeZone, tsdef.SetTimeZoneRequest{}); tsStatus(err) != im.StatusUnsupportedCommand {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.CmdSetTimeZone, tsdef.SetTimeZoneRequest{}); tsStatus(err) != contract.StatusUnsupportedCommand {
 		t.Errorf("SetTimeZone without TZ: %v, want UnsupportedCommand", err)
 	}
 	all, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tzAll})
@@ -64,17 +64,17 @@ func TestTimeSyncSetTimeZoneRules(t *testing.T) {
 	at := epochUs(tsNow.Add(time.Hour))
 	for label, tc := range map[string]struct {
 		list []tsdef.TimeZoneStruct
-		want im.StatusCode
+		want contract.Status
 	}{
-		"three entries":         {[]tsdef.TimeZoneStruct{{}, {ValidAt: at}, {ValidAt: at + 1}}, im.StatusResourceExhausted},
-		"offset below":          {[]tsdef.TimeZoneStruct{{Offset: -43201}}, im.StatusConstraintError},
-		"offset above":          {[]tsdef.TimeZoneStruct{{Offset: 50401}}, im.StatusConstraintError},
-		"first valid later":     {[]tsdef.TimeZoneStruct{{ValidAt: at}}, im.StatusConstraintError},
-		"second valid at 0":     {[]tsdef.TimeZoneStruct{{}, {}}, im.StatusConstraintError},
-		"name of 65 bytes":      {[]tsdef.TimeZoneStruct{{Name: name(strings.Repeat("x", 65))}}, im.StatusConstraintError},
-		"one entry":             {[]tsdef.TimeZoneStruct{{Offset: 3600, Name: name("Europe/Berlin")}}, im.StatusSuccess},
-		"two entries":           {[]tsdef.TimeZoneStruct{{Offset: 3600}, {Offset: 7200, ValidAt: at}}, im.StatusSuccess},
-		"bounds and name of 64": {[]tsdef.TimeZoneStruct{{Offset: -43200, Name: name(strings.Repeat("x", 64))}, {Offset: 50400, ValidAt: at}}, im.StatusSuccess},
+		"three entries":         {[]tsdef.TimeZoneStruct{{}, {ValidAt: at}, {ValidAt: at + 1}}, contract.StatusResourceExhausted},
+		"offset below":          {[]tsdef.TimeZoneStruct{{Offset: -43201}}, contract.StatusConstraintError},
+		"offset above":          {[]tsdef.TimeZoneStruct{{Offset: 50401}}, contract.StatusConstraintError},
+		"first valid later":     {[]tsdef.TimeZoneStruct{{ValidAt: at}}, contract.StatusConstraintError},
+		"second valid at 0":     {[]tsdef.TimeZoneStruct{{}, {}}, contract.StatusConstraintError},
+		"name of 65 bytes":      {[]tsdef.TimeZoneStruct{{Name: name(strings.Repeat("x", 65))}}, contract.StatusConstraintError},
+		"one entry":             {[]tsdef.TimeZoneStruct{{Offset: 3600, Name: name("Europe/Berlin")}}, contract.StatusSuccess},
+		"two entries":           {[]tsdef.TimeZoneStruct{{Offset: 3600}, {Offset: 7200, ValidAt: at}}, contract.StatusSuccess},
+		"bounds and name of 64": {[]tsdef.TimeZoneStruct{{Offset: -43200, Name: name(strings.Repeat("x", 64))}, {Offset: 50400, ValidAt: at}}, contract.StatusSuccess},
 	} {
 		srv, rec, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone})
 		resp, err := srv.MatterInvoke(ctx, tsdef.CmdSetTimeZone, tsdef.SetTimeZoneRequest{TimeZone: tc.list})
@@ -84,7 +84,7 @@ func TestTimeSyncSetTimeZoneRules(t *testing.T) {
 		}
 		tz, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrTimeZone)
 		list := tz.(spec.List[tsdef.TimeZoneStruct])
-		if tc.want != im.StatusSuccess {
+		if tc.want != contract.StatusSuccess {
 			if len(list) != 1 || list[0].Offset != 0 {
 				t.Errorf("%s: a refused list changed TimeZone to %+v", label, list)
 			}
@@ -164,13 +164,13 @@ func TestTimeSyncSetDSTOffsetRules(t *testing.T) {
 	h := uint64(time.Hour / time.Microsecond)
 	for label, tc := range map[string]struct {
 		list []tsdef.DSTOffsetStruct
-		want im.StatusCode
+		want contract.Status
 	}{
-		"three":                 {[]tsdef.DSTOffsetStruct{{ValidUntil: spec.ValueOf(h)}, {ValidStarting: h, ValidUntil: spec.ValueOf(2 * h)}, {ValidStarting: 2 * h, ValidUntil: spec.NullOf[uint64]()}}, im.StatusResourceExhausted},
-		"ends before it starts": {[]tsdef.DSTOffsetStruct{{ValidStarting: 2 * h, ValidUntil: spec.ValueOf(h)}}, im.StatusConstraintError},
-		"overlap":               {[]tsdef.DSTOffsetStruct{{ValidUntil: spec.ValueOf(2 * h)}, {ValidStarting: h, ValidUntil: spec.NullOf[uint64]()}}, im.StatusConstraintError},
-		"open-ended first":      {[]tsdef.DSTOffsetStruct{{ValidUntil: spec.NullOf[uint64]()}, {ValidStarting: h, ValidUntil: spec.NullOf[uint64]()}}, im.StatusConstraintError},
-		"valid":                 {[]tsdef.DSTOffsetStruct{{Offset: 3600, ValidUntil: spec.ValueOf(now + h)}, {ValidStarting: now + h, ValidUntil: spec.NullOf[uint64]()}}, im.StatusSuccess},
+		"three":                 {[]tsdef.DSTOffsetStruct{{ValidUntil: spec.ValueOf(h)}, {ValidStarting: h, ValidUntil: spec.ValueOf(2 * h)}, {ValidStarting: 2 * h, ValidUntil: spec.NullOf[uint64]()}}, contract.StatusResourceExhausted},
+		"ends before it starts": {[]tsdef.DSTOffsetStruct{{ValidStarting: 2 * h, ValidUntil: spec.ValueOf(h)}}, contract.StatusConstraintError},
+		"overlap":               {[]tsdef.DSTOffsetStruct{{ValidUntil: spec.ValueOf(2 * h)}, {ValidStarting: h, ValidUntil: spec.NullOf[uint64]()}}, contract.StatusConstraintError},
+		"open-ended first":      {[]tsdef.DSTOffsetStruct{{ValidUntil: spec.NullOf[uint64]()}, {ValidStarting: h, ValidUntil: spec.NullOf[uint64]()}}, contract.StatusConstraintError},
+		"valid":                 {[]tsdef.DSTOffsetStruct{{Offset: 3600, ValidUntil: spec.ValueOf(now + h)}, {ValidStarting: now + h, ValidUntil: spec.NullOf[uint64]()}}, contract.StatusSuccess},
 	} {
 		srv, rec, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone})
 		_, err := srv.MatterInvoke(ctx, tsdef.CmdSetDstOffset, tsdef.SetDstOffsetRequest{DstOffset: tc.list})
@@ -179,7 +179,7 @@ func TestTimeSyncSetDSTOffsetRules(t *testing.T) {
 			continue
 		}
 		dst, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrDstOffset)
-		if tc.want != im.StatusSuccess {
+		if tc.want != contract.StatusSuccess {
 			if len(dst.(spec.List[tsdef.DSTOffsetStruct])) != 0 {
 				t.Errorf("%s: a refused list was stored", label)
 			}
@@ -245,16 +245,16 @@ func TestTimeSyncSetDefaultNTPRules(t *testing.T) {
 	for label, tc := range map[string]struct {
 		dns  bool
 		ntp  spec.Nullable[string]
-		want im.StatusCode
+		want contract.Status
 	}{
-		"ipv6":              {false, spec.ValueOf("fd00::1"), im.StatusSuccess},
-		"ipv4, no dns":      {false, spec.ValueOf("192.168.1.1"), im.StatusInvalidCommand},
-		"domain, no dns":    {false, spec.ValueOf("pool.ntp.org"), im.StatusInvalidCommand},
-		"domain, dns":       {true, spec.ValueOf("pool.ntp.org"), im.StatusSuccess},
-		"no dot":            {true, spec.ValueOf("ntp"), im.StatusInvalidCommand},
-		"too long":          {true, spec.ValueOf(strings.Repeat("a", 125) + ".org"), im.StatusConstraintError},
-		"null":              {false, spec.NullOf[string](), im.StatusSuccess},
-		"empty is accepted": {false, spec.ValueOf(""), im.StatusSuccess},
+		"ipv6":              {false, spec.ValueOf("fd00::1"), contract.StatusSuccess},
+		"ipv4, no dns":      {false, spec.ValueOf("192.168.1.1"), contract.StatusInvalidCommand},
+		"domain, no dns":    {false, spec.ValueOf("pool.ntp.org"), contract.StatusInvalidCommand},
+		"domain, dns":       {true, spec.ValueOf("pool.ntp.org"), contract.StatusSuccess},
+		"no dot":            {true, spec.ValueOf("ntp"), contract.StatusInvalidCommand},
+		"too long":          {true, spec.ValueOf(strings.Repeat("a", 125) + ".org"), contract.StatusConstraintError},
+		"null":              {false, spec.NullOf[string](), contract.StatusSuccess},
+		"empty is accepted": {false, spec.ValueOf(""), contract.StatusSuccess},
 	} {
 		srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureNtpClient, SupportsDNSResolve: tc.dns})
 		_, err := srv.MatterInvoke(ctx, tsdef.CmdSetDefaultNtp, tsdef.SetDefaultNtpRequest{DefaultNtp: tc.ntp})
@@ -264,17 +264,17 @@ func TestTimeSyncSetDefaultNTPRules(t *testing.T) {
 		}
 		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrDefaultNtp)
 		switch {
-		case tc.want != im.StatusSuccess && v != nil:
+		case tc.want != contract.StatusSuccess && v != nil:
 			t.Errorf("%s: refused, DefaultNTP %v", label, v)
-		case tc.want == im.StatusSuccess && tc.ntp.Null && v != nil:
+		case tc.want == contract.StatusSuccess && tc.ntp.Null && v != nil:
 			t.Errorf("%s: DefaultNTP %v, want null", label, v)
-		case tc.want == im.StatusSuccess && !tc.ntp.Null && v != tc.ntp.Value:
+		case tc.want == contract.StatusSuccess && !tc.ntp.Null && v != tc.ntp.Value:
 			t.Errorf("%s: DefaultNTP %v", label, v)
 		}
 	}
 	failing := &tsSettings{fail: true}
 	srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureNtpClient, Store: failing})
-	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetDefaultNtp, tsdef.SetDefaultNtpRequest{DefaultNtp: spec.ValueOf("fd00::1")}); tsStatus(err) != im.StatusFailure {
+	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetDefaultNtp, tsdef.SetDefaultNtpRequest{DefaultNtp: spec.ValueOf("fd00::1")}); tsStatus(err) != contract.StatusFailure {
 		t.Errorf("a failed store: %v, want Failure", err)
 	}
 }
@@ -366,16 +366,16 @@ func TestTimeSyncSetUTCTimeStatuses(t *testing.T) {
 	gnss := tsdef.TimeSourceGnss
 	for label, tc := range map[string]struct {
 		req         tsdef.SetUtcTimeRequest
-		want        im.StatusCode
+		want        contract.Status
 		notAccepted bool
 	}{
-		"milliseconds":        {tsdef.SetUtcTimeRequest{UtcTime: 812_345_678_000_000, Granularity: tsdef.GranularityMillisecondsGranularity}, im.StatusSuccess, false},
-		"microseconds, gnss":  {tsdef.SetUtcTimeRequest{UtcTime: 812_345_678_000_000, Granularity: tsdef.GranularityMicrosecondsGranularity, TimeSource: &gnss}, im.StatusSuccess, false},
-		"granularity 5":       {tsdef.SetUtcTimeRequest{Granularity: 5}, im.StatusInvalidCommand, false},
-		"time source 17":      {tsdef.SetUtcTimeRequest{Granularity: tsdef.GranularityMillisecondsGranularity, TimeSource: &bad}, im.StatusInvalidCommand, false},
-		"seconds is coarser":  {tsdef.SetUtcTimeRequest{Granularity: tsdef.GranularitySecondsGranularity}, im.StatusFailure, true},
-		"minutes is coarser":  {tsdef.SetUtcTimeRequest{Granularity: tsdef.GranularityMinutesGranularity}, im.StatusFailure, true},
-		"no time granularity": {tsdef.SetUtcTimeRequest{Granularity: tsdef.GranularityNoTimeGranularity}, im.StatusFailure, true},
+		"milliseconds":        {tsdef.SetUtcTimeRequest{UtcTime: 812_345_678_000_000, Granularity: tsdef.GranularityMillisecondsGranularity}, contract.StatusSuccess, false},
+		"microseconds, gnss":  {tsdef.SetUtcTimeRequest{UtcTime: 812_345_678_000_000, Granularity: tsdef.GranularityMicrosecondsGranularity, TimeSource: &gnss}, contract.StatusSuccess, false},
+		"granularity 5":       {tsdef.SetUtcTimeRequest{Granularity: 5}, contract.StatusInvalidCommand, false},
+		"time source 17":      {tsdef.SetUtcTimeRequest{Granularity: tsdef.GranularityMillisecondsGranularity, TimeSource: &bad}, contract.StatusInvalidCommand, false},
+		"seconds is coarser":  {tsdef.SetUtcTimeRequest{Granularity: tsdef.GranularitySecondsGranularity}, contract.StatusFailure, true},
+		"minutes is coarser":  {tsdef.SetUtcTimeRequest{Granularity: tsdef.GranularityMinutesGranularity}, contract.StatusFailure, true},
+		"no time granularity": {tsdef.SetUtcTimeRequest{Granularity: tsdef.GranularityNoTimeGranularity}, contract.StatusFailure, true},
 	} {
 		srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{})
 		before, _ := srv.UTC()
@@ -392,7 +392,7 @@ func TestTimeSyncSetUTCTimeStatuses(t *testing.T) {
 		// granularity and TimeSource Admin (:1127-1131); a refusal leaves
 		// it.
 		after, _ := srv.UTC()
-		if tc.want != im.StatusSuccess {
+		if tc.want != contract.StatusSuccess {
 			if !after.Equal(before) {
 				t.Errorf("%s: the node's UTC moved", label)
 			}

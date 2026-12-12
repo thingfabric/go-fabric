@@ -466,7 +466,7 @@ func checkWrites(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, a
 		}
 		_, err := write(context.Background(), id, nil)
 		var sce im.StatusCodeError
-		if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
+		if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusUnsupportedWrite {
 			tb.Errorf("%s.%s: write to a read-only attribute answered %v, want UNSUPPORTED_WRITE", def.Name, a.Name, err)
 		}
 	}
@@ -504,5 +504,5 @@ func CheckHandWrittenServer(tb testing.TB, srv contract.ClusterServer, def *spec
 // unsupportedWrite is the gate's UNSUPPORTED_WRITE.
 type unsupportedWrite struct{}
 
-func (unsupportedWrite) Error() string                   { return "unsupported write" }
-func (unsupportedWrite) MatterStatusCode() im.StatusCode { return im.StatusUnsupportedWrite }
+func (unsupportedWrite) Error() string                     { return "unsupported write" }
+func (unsupportedWrite) MatterStatusCode() contract.Status { return contract.StatusUnsupportedWrite }

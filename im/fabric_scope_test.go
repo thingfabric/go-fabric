@@ -190,7 +190,7 @@ func TestAttributeReportEncoderAppliesItsScope(t *testing.T) {
 	}
 	bad := encodeEntries(t, tlv.TypeArray, scopeEntry{})
 	rd = encode(AttributeReport{Path: path, Value: AttributeValue{Value: bad}, FabricScope: &FabricScope{Fabric: 2}})
-	if len(rd.Reports) != 1 || !rd.Reports[0].IsStatus || rd.Reports[0].Status.Status != StatusFailure || rd.Reports[0].Path != path {
+	if len(rd.Reports) != 1 || !rd.Reports[0].IsStatus || rd.Reports[0].Status.Status != contract.StatusFailure || rd.Reports[0].Path != path {
 		t.Errorf("unscopable report %+v, want FAILURE for %v", rd.Reports, path)
 	}
 	// Without a scope the value goes out as written.

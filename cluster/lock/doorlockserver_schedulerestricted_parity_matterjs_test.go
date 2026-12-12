@@ -15,7 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/lock"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -112,7 +112,7 @@ func TestDoorLockServerScheduleRestrictedAccessParity(t *testing.T) {
 	// (DoorLockServer.ts:1509).
 	t.Run("answers a GetWeekDaySchedule without command fields with INVALID_COMMAND", func(t *testing.T) {
 		f := setUpScheduledLock(t, nil, scheduledUser(lockdef.UserTypeWeekDayScheduleUser, nil))
-		if se := f.refused(lockdef.CmdGetWeekDaySchedule, nil); se.Status != im.StatusInvalidCommand {
+		if se := f.refused(lockdef.CmdGetWeekDaySchedule, nil); se.Status != contract.StatusInvalidCommand {
 			t.Errorf("interaction status 0x%02X, want INVALID_COMMAND", se.Status)
 		}
 	})

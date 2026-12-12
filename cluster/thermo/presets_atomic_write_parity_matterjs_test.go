@@ -26,9 +26,9 @@ import (
 
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // presetsThermostat is PresetsAtomicWriteTest.ts:15-27 commissionedThermostat
@@ -39,7 +39,7 @@ func presetsThermostat(t *testing.T) *thermostatPair {
 }
 
 // statusesAre checks a write's statuses, one per chunk.
-func statusesAre(t *testing.T, got []im.StatusCode, want ...im.StatusCode) {
+func statusesAre(t *testing.T, got []contract.Status, want ...contract.Status) {
 	t.Helper()
 	if len(got) != len(want) {
 		t.Fatalf("write statuses %v, want %v", got, want)
@@ -64,13 +64,13 @@ func TestParityMatterJS_PresetsAtomicWriteTest(t *testing.T) {
 		}
 		wantAtomic(t, decodeAtomicResponse(t, r), tdef.StatusSuccess, presetsOK, timeoutMs(5000))
 	}
-	write := func(t *testing.T, p *thermostatPair, ps []tdef.PresetStruct) []im.StatusCode {
+	write := func(t *testing.T, p *thermostatPair, ps []tdef.PresetStruct) []contract.Status {
 		t.Helper()
 		statuses, err := p.writePresets(parityCtx(t), p.pair, ps)
 		if err != nil {
 			t.Fatal(err)
 		}
-		out := make([]im.StatusCode, len(statuses))
+		out := make([]contract.Status, len(statuses))
 		for i, s := range statuses {
 			out[i] = s.Status
 		}
@@ -100,7 +100,7 @@ func TestParityMatterJS_PresetsAtomicWriteTest(t *testing.T) {
 		clientReports := p.subscribePresets(ctx, t)
 
 		begin(t, p)
-		statusesAre(t, write(t, p, []tdef.PresetStruct{newPreset()}), im.StatusSuccess, im.StatusSuccess)
+		statusesAre(t, write(t, p, []tdef.PresetStruct{newPreset()}), contract.StatusSuccess, contract.StatusSuccess)
 
 		// The write is staged only; the device's stored value stays empty
 		// until commit.
@@ -144,7 +144,7 @@ func TestParityMatterJS_PresetsAtomicWriteTest(t *testing.T) {
 
 	t.Run("declines a write outside an atomic write", func(t *testing.T) {
 		p := presetsThermostat(t)
-		statusesAre(t, write(t, p, []tdef.PresetStruct{newPreset()}), im.StatusInvalidInState, im.StatusInvalidInState)
+		statusesAre(t, write(t, p, []tdef.PresetStruct{newPreset()}), contract.StatusInvalidInState, contract.StatusInvalidInState)
 		if got := p.srv.Presets(); len(got) != 0 {
 			t.Errorf("persisted presets %+v, want none", got)
 		}
@@ -156,7 +156,7 @@ func TestParityMatterJS_PresetsAtomicWriteTest(t *testing.T) {
 	t.Run("declines a preset carrying a handle the device does not know", func(t *testing.T) {
 		p := presetsThermostat(t)
 		begin(t, p)
-		statusesAre(t, write(t, p, []tdef.PresetStruct{newPreset(withHandle([]byte{1, 2, 3, 4}))}), im.StatusSuccess, im.StatusNotFound)
+		statusesAre(t, write(t, p, []tdef.PresetStruct{newPreset(withHandle([]byte{1, 2, 3, 4}))}), contract.StatusSuccess, contract.StatusNotFound)
 		if got := p.srv.Presets(); len(got) != 0 {
 			t.Errorf("persisted presets %+v, want none", got)
 		}
@@ -172,7 +172,7 @@ func TestParityMatterJS_PresetsAtomicWriteTest(t *testing.T) {
 		begin(t, p)
 		// The specification counts "no name" as a value that may not repeat
 		// within a scenario.
-		statusesAre(t, write(t, p, []tdef.PresetStruct{newPreset(), newPreset()}), im.StatusSuccess, im.StatusSuccess, im.StatusConstraintError)
+		statusesAre(t, write(t, p, []tdef.PresetStruct{newPreset(), newPreset()}), contract.StatusSuccess, contract.StatusSuccess, contract.StatusConstraintError)
 		if got := p.srv.Presets(); len(got) != 0 {
 			t.Errorf("persisted presets %+v, want none", got)
 		}
@@ -181,13 +181,13 @@ func TestParityMatterJS_PresetsAtomicWriteTest(t *testing.T) {
 	t.Run("declines a named preset when the preset type does not support names", func(t *testing.T) {
 		p := presetsThermostat(t)
 		begin(t, p)
-		statusesAre(t, write(t, p, []tdef.PresetStruct{newPreset(withName("Home"))}), im.StatusSuccess, im.StatusConstraintError)
+		statusesAre(t, write(t, p, []tdef.PresetStruct{newPreset(withName("Home"))}), contract.StatusSuccess, contract.StatusConstraintError)
 	})
 
 	t.Run("discards a staged write on RollbackWrite", func(t *testing.T) {
 		p := presetsThermostat(t)
 		begin(t, p)
-		statusesAre(t, write(t, p, []tdef.PresetStruct{newPreset()}), im.StatusSuccess, im.StatusSuccess)
+		statusesAre(t, write(t, p, []tdef.PresetStruct{newPreset()}), contract.StatusSuccess, contract.StatusSuccess)
 		r, err := p.atomicRequest(parityCtx(t), p.pair, rollbackWrite, presets, nil)
 		if err != nil {
 			t.Fatal(err)

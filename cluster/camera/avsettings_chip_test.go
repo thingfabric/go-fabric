@@ -33,7 +33,6 @@ import (
 	avdef "thingfabric.dev/go-fabric/cluster/spec/cameraavsettingsuserlevelmanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // mockPTZ is MockCameraAvSettingsUserLevelManagementDelegate (:55-97):
@@ -249,7 +248,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 	t.Run("ExecuteMPTZMoveToPresetCommandTest", func(t *testing.T) { // :369-495
 		a := newAvSettings(t)
 		move := avdef.MptzMoveToPresetRequest{PresetId: 2}
-		if got := statusOf(invokeAv(a, avdef.CmdMptzMoveToPreset, move)); got != im.StatusNotFound {
+		if got := statusOf(invokeAv(a, avdef.CmdMptzMoveToPreset, move)); got != contract.StatusNotFound {
 			t.Fatalf("MoveToPreset without presets: %s", got)
 		}
 		savePreset(t, a, 2, "DefaultPreset")
@@ -268,7 +267,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 	t.Run("ExecuteMPTZRemovePresetCommandTest", func(t *testing.T) { // :497-568
 		a := newAvSettings(t)
 		remove := avdef.MptzRemovePresetRequest{PresetId: 2}
-		if got := statusOf(invokeAv(a, avdef.CmdMptzRemovePreset, remove)); got != im.StatusNotFound {
+		if got := statusOf(invokeAv(a, avdef.CmdMptzRemovePreset, remove)); got != contract.StatusNotFound {
 			t.Fatalf("RemovePreset without presets: %s", got)
 		}
 		savePreset(t, a, 2, "DefaultPreset")
@@ -285,7 +284,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 	t.Run("ExecuteDPTZSetViewportCommandTest", func(t *testing.T) { // :570-647
 		a := newAvSettings(t)
 		req := avdef.DptzSetViewportRequest{VideoStreamId: 1, Viewport: fullHD}
-		if got := statusOf(invokeAv(a, avdef.CmdDptzSetViewport, req)); got != im.StatusNotFound {
+		if got := statusOf(invokeAv(a, avdef.CmdDptzSetViewport, req)); got != contract.StatusNotFound {
 			t.Fatalf("SetViewport without streams: %s", got)
 		}
 		a.AddMoveCapableVideoStream(1, fullHD)
@@ -305,7 +304,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 		a := newAvSettings(t)
 		dx, dy, dz, dzFail := int16(100), int16(100), int8(-50), int8(120)
 		req := avdef.DptzRelativeMoveRequest{VideoStreamId: 1, DeltaX: &dx, DeltaY: &dy, ZoomDelta: &dz}
-		if got := statusOf(invokeAv(a, avdef.CmdDptzRelativeMove, req)); got != im.StatusNotFound {
+		if got := statusOf(invokeAv(a, avdef.CmdDptzRelativeMove, req)); got != contract.StatusNotFound {
 			t.Fatalf("RelativeMove without streams: %s", got)
 		}
 		a.AddMoveCapableVideoStream(1, fullHD)
@@ -313,7 +312,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 			t.Fatal(err)
 		}
 		req.ZoomDelta = &dzFail
-		if got := statusOf(invokeAv(a, avdef.CmdDptzRelativeMove, req)); got != im.StatusConstraintError {
+		if got := statusOf(invokeAv(a, avdef.CmdDptzRelativeMove, req)); got != contract.StatusConstraintError {
 			t.Fatalf("RelativeMove with ZoomDelta 120: %s", got)
 		}
 	})
@@ -364,22 +363,22 @@ func TestAvSettingsRules(t *testing.T) { //nolint:funlen // one subtest per rule
 	t.Run("MPTZSetPosition", func(t *testing.T) {
 		a := newAvSettings(t, func(cfg *camera.AvSettingsConfig) { cfg.Features = avdef.FeatureMechanicalPan })
 		tilt, pan, far := int16(1), int16(10), int16(181)
-		if got := statusOf(invokeAv(a, avdef.CmdMptzSetPosition, avdef.MptzSetPositionRequest{Tilt: &tilt})); got != im.StatusInvalidCommand {
+		if got := statusOf(invokeAv(a, avdef.CmdMptzSetPosition, avdef.MptzSetPositionRequest{Tilt: &tilt})); got != contract.StatusInvalidCommand {
 			t.Fatalf("Tilt without MTILT: %s", got)
 		}
-		if got := statusOf(invokeAv(a, avdef.CmdMptzSetPosition, avdef.MptzSetPositionRequest{Pan: &far})); got != im.StatusConstraintError {
+		if got := statusOf(invokeAv(a, avdef.CmdMptzSetPosition, avdef.MptzSetPositionRequest{Pan: &far})); got != contract.StatusConstraintError {
 			t.Fatalf("Pan 181: %s", got)
 		}
-		if got := statusOf(invokeAv(a, avdef.CmdMptzSetPosition, avdef.MptzSetPositionRequest{})); got != im.StatusInvalidCommand {
+		if got := statusOf(invokeAv(a, avdef.CmdMptzSetPosition, avdef.MptzSetPositionRequest{})); got != contract.StatusInvalidCommand {
 			t.Fatalf("no value: %s", got)
 		}
 		if err := invokeAv(a, avdef.CmdMptzSetPosition, avdef.MptzSetPositionRequest{Pan: &pan}); err != nil {
 			t.Fatal(err)
 		}
-		if got := statusOf(invokeAv(a, avdef.CmdMptzSetPosition, avdef.MptzSetPositionRequest{Pan: &pan})); got != im.StatusBusy {
+		if got := statusOf(invokeAv(a, avdef.CmdMptzSetPosition, avdef.MptzSetPositionRequest{Pan: &pan})); got != contract.StatusBusy {
 			t.Fatalf("while moving: %s", got)
 		}
-		a.PhysicalMovementComplete(spec.Errorf(im.StatusFailure, "stalled"))
+		a.PhysicalMovementComplete(spec.Errorf(contract.StatusFailure, "stalled"))
 		if p := a.Position(); *p.Pan != camera.DefaultPan || a.MovementState() != avdef.PhysicalMovementIdle {
 			t.Fatalf("after a failed movement: pan %d, state %d", *p.Pan, a.MovementState())
 		}
@@ -387,7 +386,7 @@ func TestAvSettingsRules(t *testing.T) { //nolint:funlen // one subtest per rule
 	t.Run("MPTZRelativeMove clamps to the limits", func(t *testing.T) {
 		a := newAvSettings(t, func(cfg *camera.AvSettingsConfig) { cfg.PanMax = ptr(int16(20)) })
 		d, tooFar := int16(50), int16(201)
-		if got := statusOf(invokeAv(a, avdef.CmdMptzRelativeMove, avdef.MptzRelativeMoveRequest{PanDelta: &tooFar})); got != im.StatusConstraintError {
+		if got := statusOf(invokeAv(a, avdef.CmdMptzRelativeMove, avdef.MptzRelativeMoveRequest{PanDelta: &tooFar})); got != contract.StatusConstraintError {
 			t.Fatalf("PanDelta beyond the range: %s", got)
 		}
 		if err := invokeAv(a, avdef.CmdMptzRelativeMove, avdef.MptzRelativeMoveRequest{PanDelta: &d}); err != nil {
@@ -401,7 +400,7 @@ func TestAvSettingsRules(t *testing.T) { //nolint:funlen // one subtest per rule
 	t.Run("presets", func(t *testing.T) {
 		a := newAvSettings(t, func(cfg *camera.AvSettingsConfig) { cfg.MaxPresets = 2 })
 		zero := uint8(0)
-		if got := statusOf(invokeAv(a, avdef.CmdMptzSavePreset, avdef.MptzSavePresetRequest{PresetId: &zero, Name: "x"})); got != im.StatusConstraintError {
+		if got := statusOf(invokeAv(a, avdef.CmdMptzSavePreset, avdef.MptzSavePresetRequest{PresetId: &zero, Name: "x"})); got != contract.StatusConstraintError {
 			t.Fatalf("preset 0: %s", got)
 		}
 		for range 2 {
@@ -412,7 +411,7 @@ func TestAvSettingsRules(t *testing.T) { //nolint:funlen // one subtest per rule
 		if got := presetsOf(t, a); len(got) != 2 || got[0].PresetId != 1 || got[1].PresetId != 2 {
 			t.Fatalf("MPTZPresets %+v", got)
 		}
-		if got := statusOf(invokeAv(a, avdef.CmdMptzSavePreset, avdef.MptzSavePresetRequest{Name: "third"})); got != im.StatusResourceExhausted {
+		if got := statusOf(invokeAv(a, avdef.CmdMptzSavePreset, avdef.MptzSavePresetRequest{Name: "third"})); got != contract.StatusResourceExhausted {
 			t.Fatalf("a third preset: %s", got)
 		}
 		savePreset(t, a, 1, "renamed") // an update needs no free slot

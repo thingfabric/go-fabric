@@ -138,7 +138,7 @@ func TestParityChip_EnergyPreferenceIndexWrites(t *testing.T) {
 			wantStatus(t, func() error {
 				_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), c.attr, bad)
 				return err
-			}(), im.StatusConstraintError)
+			}(), contract.StatusConstraintError)
 		}
 		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), c.attr); v != uint8(0) {
 			t.Errorf("0x%04X after refused writes = %v, want 0", c.attr, v)
@@ -176,7 +176,7 @@ func TestParityChip_BoostFieldRules(t *testing.T) {
 		host := &booster{}
 		srv := newWaterHeater(t, c.features, host)
 		_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), whm.CmdBoost, whm.BoostRequest{BoostInfo: c.info})
-		wantStatus(t, err, im.StatusInvalidCommand)
+		wantStatus(t, err, contract.StatusInvalidCommand)
 		if host.boosts != 0 || srv.BoostState() != whm.BoostStateInactive {
 			t.Errorf("%s: host called %d times, BoostState %d", c.name, host.boosts, srv.BoostState())
 		}
@@ -210,7 +210,7 @@ func expectValues(t *testing.T, what string, js, want map[string]uint64) {
 	}
 }
 
-func wantStatus(t *testing.T, err error, want im.StatusCode) {
+func wantStatus(t *testing.T, err error, want contract.Status) {
 	t.Helper()
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != want {

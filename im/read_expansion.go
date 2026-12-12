@@ -50,7 +50,7 @@ type EndpointExpander interface {
 // (:250, :272), without a value; the producer reads the value once
 // (:283-308), after every path is registered (:87-94, :96-100).
 type AttributePathChecker interface {
-	AttributePathStatus(ctx context.Context, subject contract.Subject, path ConcreteAttributePath) StatusCode
+	AttributePathStatus(ctx context.Context, subject contract.Subject, path ConcreteAttributePath) contract.Status
 }
 
 // AttributeExpansion is the cursor over the attribute paths of one read
@@ -182,14 +182,14 @@ func (e *AttributeExpansion) prepare() {
 			results = e.concreteResults(p)
 		default:
 			status := e.d.AttributePathStatus(e.ctx, e.subject, p)
-			if status != StatusSuccess {
+			if status != contract.StatusSuccess {
 				results = []ReadResult{{Path: p, Status: status}}
 				break
 			}
 			// The path exists: only the consumer's gate (an access
 			// denial) can make it a status. Without one its value is
 			// read once, at its place.
-			probe := ReadResult{Path: p, Status: StatusSuccess}
+			probe := ReadResult{Path: p, Status: contract.StatusSuccess}
 			if !e.isStatus(p, probe) {
 				continue
 			}
@@ -219,7 +219,7 @@ func (e *AttributeExpansion) prepare() {
 // dispatcher's answer.
 func (e *AttributeExpansion) concreteResults(p ConcreteAttributePath) []ReadResult {
 	if e.otherNode(p) {
-		return []ReadResult{{Path: p, Status: StatusUnsupportedNode}}
+		return []ReadResult{{Path: p, Status: contract.StatusUnsupportedNode}}
 	}
 	return e.d.Read(e.ctx, e.subject, p)
 }
@@ -248,7 +248,7 @@ func (e *AttributeExpansion) Next() (requested ConcreteAttributePath, result Rea
 			// it (review II, R2-P2-dr-req-04).
 			r := e.batch[e.pos]
 			e.pos++
-			if r.Status != StatusSuccess && !isConcreteAttributePath(e.path) {
+			if r.Status != contract.StatusSuccess && !isConcreteAttributePath(e.path) {
 				continue
 			}
 			if e.flags != 0 && wildcardPathSkipped(r.Path, e.flags, e.qualities) {
@@ -295,7 +295,7 @@ func (e *AttributeExpansion) fill() bool {
 			// :160-162 (addWildcard) at db021da0.
 			if e.path.HasEndpoint && e.path.HasCluster && e.path.HasAttribute {
 				e.flags = 0
-				e.setBatch([]ReadResult{{Path: e.path, Status: StatusUnsupportedNode}})
+				e.setBatch([]ReadResult{{Path: e.path, Status: contract.StatusUnsupportedNode}})
 				return true
 			}
 			continue
@@ -417,7 +417,7 @@ func NewReadReports(ctx context.Context, d Dispatcher, subject contract.Subject,
 	// stays the gate of what is reported.
 	if !r.pase {
 		base := ctx
-		ctx = WithAuthority(ctx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege datatype.Privilege) StatusCode {
+		ctx = WithAuthority(ctx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege datatype.Privilege) contract.Status {
 			return checkSubjectACL(base, r.aclChecker, r.subject, endpoint, clusterID, privilege)
 		})
 	}
@@ -467,7 +467,7 @@ func (r *ReadReports) report(path ConcreteAttributePath, res ReadResult) (rep At
 	// A path naming another node is refused before any access check
 	// (AttributeReadResponse.ts:205-208); only the expansion answers
 	// UnsupportedNode, no dispatcher does.
-	if res.Status == StatusUnsupportedNode {
+	if res.Status == contract.StatusUnsupportedNode {
 		return AttributeReport{Path: res.Path, IsStatus: true, Status: StatusIB{Status: res.Status}}, true
 	}
 
@@ -501,7 +501,7 @@ func (r *ReadReports) report(path ConcreteAttributePath, res ReadResult) (rep At
 	// current DataVersion — if so, skip this cluster. Only a result that
 	// has a version is compared (ReadResult.HasDataVersion); every value,
 	// 0 and 1 included, is an ordinary version (review II, decision 46).
-	if len(r.filters) > 0 && res.Status == StatusSuccess && res.HasDataVersion {
+	if len(r.filters) > 0 && res.Status == contract.StatusSuccess && res.HasDataVersion {
 		if cached, ok := matchDataVersionFilter(r.filters, res.Path.Endpoint, res.Path.Cluster); ok {
 			if cached == res.DataVersion {
 				// Controller cache is fresh — omit this cluster.
@@ -510,7 +510,7 @@ func (r *ReadReports) report(path ConcreteAttributePath, res ReadResult) (rep At
 		}
 	}
 	rep = AttributeReport{Path: res.Path, DataVersion: res.DataVersion, HasDataVersion: res.HasDataVersion}
-	if res.Status != StatusSuccess {
+	if res.Status != contract.StatusSuccess {
 		rep.IsStatus = true
 		rep.Status = StatusIB{Status: res.Status}
 	} else {

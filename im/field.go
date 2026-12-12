@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -19,7 +20,7 @@ import (
 // answers its status.
 type FieldError struct {
 	// Status is the IM status the request is answered with.
-	Status StatusCode
+	Status contract.Status
 	// Tag is the context tag of the field.
 	Tag uint8
 	// Reason says what is wrong with the field.
@@ -32,7 +33,7 @@ func (e *FieldError) Error() string {
 }
 
 // MatterStatusCode implements [StatusCodeError].
-func (e *FieldError) MatterStatusCode() StatusCode { return e.Status }
+func (e *FieldError) MatterStatusCode() contract.Status { return e.Status }
 
 // ErrMissingField is the error a request decoder returns, wrapped with
 // the field's name, when a mandatory field is absent; it answers
@@ -45,8 +46,8 @@ var ErrMissingField StatusCodeError = missingFieldError{}
 
 type missingFieldError struct{}
 
-func (missingFieldError) Error() string                { return "im: mandatory field missing" }
-func (missingFieldError) MatterStatusCode() StatusCode { return StatusInvalidAction }
+func (missingFieldError) Error() string                     { return "im: mandatory field missing" }
+func (missingFieldError) MatterStatusCode() contract.Status { return contract.StatusInvalidAction }
 
 // Is lets errors.Is match [ErrMissingField] by value.
 func (missingFieldError) Is(target error) bool {
@@ -63,7 +64,7 @@ func missingField(tag uint8, name string) error {
 // [FieldError] otherwise (chip src/app/MessageDef/Parser.h:113-123).
 func boolField(el tlv.Element) (bool, error) {
 	if el.Type != tlv.TypeBoolFalse && el.Type != tlv.TypeBoolTrue {
-		return false, &FieldError{Status: StatusInvalidAction, Tag: fieldTag(el), Reason: fmt.Sprintf("TLV type 0x%02X, want a boolean", uint8(el.Type))}
+		return false, &FieldError{Status: contract.StatusInvalidAction, Tag: fieldTag(el), Reason: fmt.Sprintf("TLV type 0x%02X, want a boolean", uint8(el.Type))}
 	}
 	return el.Bool, nil
 }
@@ -115,10 +116,10 @@ func uintField(el tlv.Element, maxValue uint64) (uint64, error) {
 	switch el.Type {
 	case tlv.TypeUnsignedInt1, tlv.TypeUnsignedInt2, tlv.TypeUnsignedInt4, tlv.TypeUnsignedInt8:
 	default:
-		return 0, &FieldError{Status: StatusFailure, Tag: fieldTag(el), Reason: fmt.Sprintf("TLV type 0x%02X, want an unsigned integer", uint8(el.Type))}
+		return 0, &FieldError{Status: contract.StatusFailure, Tag: fieldTag(el), Reason: fmt.Sprintf("TLV type 0x%02X, want an unsigned integer", uint8(el.Type))}
 	}
 	if el.Uint > maxValue {
-		return 0, &FieldError{Status: StatusConstraintError, Tag: fieldTag(el), Reason: fmt.Sprintf("%d exceeds %d", el.Uint, maxValue)}
+		return 0, &FieldError{Status: contract.StatusConstraintError, Tag: fieldTag(el), Reason: fmt.Sprintf("%d exceeds %d", el.Uint, maxValue)}
 	}
 	return el.Uint, nil
 }

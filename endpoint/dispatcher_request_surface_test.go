@@ -72,7 +72,7 @@ func TestRequestMaterialisesEachEndpointOnce(t *testing.T) {
 
 	// A view reads the base's access-control source live.
 	base.SetACLLister(nil)
-	if st := base.ForRequest().CheckACL(ctx, subject, 3, cluster, datatype.PrivilegeView); st == im.StatusSuccess {
+	if st := base.ForRequest().CheckACL(ctx, subject, 3, cluster, datatype.PrivilegeView); st == contract.StatusSuccess {
 		t.Error("a view kept an ACL source the dispatcher dropped")
 	}
 	if v := base.ForRequest().ForRequest(); v.base != base {

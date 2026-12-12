@@ -96,7 +96,7 @@ func nvRun(t *testing.T, cfg node.Config, tc nvCase) (n *node.Node, ep datatype.
 }
 
 // dispatchWrite writes v over the dispatcher a controller's write reaches.
-func dispatchWrite(t *testing.T, n *node.Node, path im.ConcreteAttributePath, v any) im.StatusCode {
+func dispatchWrite(t *testing.T, n *node.Node, path im.ConcreteAttributePath, v any) contract.Status {
 	t.Helper()
 	res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Write(t.Context(), contract.InternalSubject(), path, im.AttributeValue{Value: v})
 	if len(res) != 1 {
@@ -109,7 +109,7 @@ func dispatchWrite(t *testing.T, n *node.Node, path im.ConcreteAttributePath, v 
 func dispatchRead(t *testing.T, n *node.Node, path im.ConcreteAttributePath) string {
 	t.Helper()
 	res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Read(t.Context(), contract.InternalSubject(), path)
-	if len(res) != 1 || res[0].Status != im.StatusSuccess {
+	if len(res) != 1 || res[0].Status != contract.StatusSuccess {
 		t.Fatalf("read %v: %+v", path, res)
 	}
 	return fmt.Sprint(res[0].Value.Value)
@@ -132,7 +132,7 @@ func TestNonVolatileWriteSurvivesARestart(t *testing.T) {
 			if before == tc.want {
 				t.Fatalf("the attribute starts at %s already", before)
 			}
-			if st := dispatchWrite(t, n, path, tc.write); st != im.StatusSuccess {
+			if st := dispatchWrite(t, n, path, tc.write); st != contract.StatusSuccess {
 				t.Fatalf("write: %v", st)
 			}
 			if err := n.Stop(t.Context()); err != nil {
@@ -161,7 +161,7 @@ func TestNonVolatileWriteRefusedByTheStore(t *testing.T) {
 			path := attrPath(ep, tc.cluster, tc.attr)
 			before := dispatchRead(t, n, path)
 			st.refuse.Store(true)
-			if got := dispatchWrite(t, n, path, tc.write); got != im.StatusFailure {
+			if got := dispatchWrite(t, n, path, tc.write); got != contract.StatusFailure {
 				t.Errorf("write with the store refusing: %v, want FAILURE", got)
 			}
 			if got := dispatchRead(t, n, path); got != before {
@@ -180,10 +180,10 @@ func TestNonVolatileWriteRefusedByTheServer(t *testing.T) {
 	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 	n, ep := nvRun(t, cfg, tc)
 	path := attrPath(ep, tc.cluster, tc.attr)
-	if st := dispatchWrite(t, n, path, tc.write); st != im.StatusSuccess {
+	if st := dispatchWrite(t, n, path, tc.write); st != contract.StatusSuccess {
 		t.Fatalf("write: %v", st)
 	}
-	if st := dispatchWrite(t, n, path, "not a level"); st == im.StatusSuccess {
+	if st := dispatchWrite(t, n, path, "not a level"); st == contract.StatusSuccess {
 		t.Fatal("the server took a string as StartUpCurrentLevel")
 	}
 	if err := n.Stop(t.Context()); err != nil {
@@ -216,14 +216,14 @@ func TestBridgedUserLabelStoredBeforeTheWriteAnswers(t *testing.T) {
 	path := attrPath(ep, userlabeldef.ClusterID, userlabeldef.AttrLabelList)
 	list := spec.List[userlabeldef.LabelStruct]{{Label: "room", Value: "kitchen"}}
 	st.refuse.Store(true)
-	if got := dispatchWrite(t, n, path, list); got != im.StatusFailure {
+	if got := dispatchWrite(t, n, path, list); got != contract.StatusFailure {
 		t.Errorf("UserLabel write with the store refusing: %v, want FAILURE", got)
 	}
 	if got := dispatchRead(t, n, path); got != "[]" {
 		t.Errorf("LabelList %s after the refused write, want []", got)
 	}
 	st.refuse.Store(false)
-	if got := dispatchWrite(t, n, path, list); got != im.StatusSuccess {
+	if got := dispatchWrite(t, n, path, list); got != contract.StatusSuccess {
 		t.Fatalf("UserLabel write: %v", got)
 	}
 	if v, ok, err := st.GetSetting(ctx, store.Setting("bridged_user_label.light")); err != nil || !ok || v != `[{"Label":"room","Value":"kitchen"}]` {
@@ -242,7 +242,7 @@ func TestNonVolatileStoresTheCommittedValue(t *testing.T) {
 	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 	n, ep := nvRun(t, cfg, tc)
 	path := attrPath(ep, tc.cluster, tc.attr)
-	if st := dispatchWrite(t, n, path, uint64(6)); st != im.StatusSuccess {
+	if st := dispatchWrite(t, n, path, uint64(6)); st != contract.StatusSuccess {
 		t.Fatalf("write: %v", st)
 	}
 	served := dispatchRead(t, n, path)
@@ -285,12 +285,12 @@ func TestBridgedUserLabelRollbackOwedUntilTheStop(t *testing.T) {
 	}}
 	n, ep := nvRun(t, cfg, tc)
 	path := attrPath(ep, userlabeldef.ClusterID, userlabeldef.AttrLabelList)
-	if got := dispatchWrite(t, n, path, spec.List[userlabeldef.LabelStruct]{{Label: "room", Value: "kitchen"}}); got != im.StatusSuccess {
+	if got := dispatchWrite(t, n, path, spec.List[userlabeldef.LabelStruct]{{Label: "room", Value: "kitchen"}}); got != contract.StatusSuccess {
 		t.Fatalf("UserLabel write: %v", got)
 	}
 	served := dispatchRead(t, n, path)
 	veto.Store(true)
-	if got := dispatchWrite(t, n, path, spec.List[userlabeldef.LabelStruct]{{Label: "room", Value: "attic"}}); got == im.StatusSuccess {
+	if got := dispatchWrite(t, n, path, spec.List[userlabeldef.LabelStruct]{{Label: "room", Value: "attic"}}); got == contract.StatusSuccess {
 		t.Fatal("the vetoed UserLabel write succeeded")
 	}
 	st.refuse.Store(false)

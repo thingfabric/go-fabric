@@ -10,8 +10,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/appliance"
 	mwo "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -45,13 +45,13 @@ func TestMicrowaveSetAttributesHoldsEachValueToItsSetterRule(t *testing.T) {
 		name   string
 		srv    *appliance.MicrowaveServer
 		values map[datatype.AttributeID]any
-		status im.StatusCode
+		status contract.Status
 		is     error
 	}{
-		{"CookTime above MaxCookTime", number, map[datatype.AttributeID]any{mwo.AttrCookTime: uint32(601)}, im.StatusConstraintError, nil},
-		{"PowerSetting above the limit", number, map[datatype.AttributeID]any{mwo.AttrPowerSetting: uint8(100)}, im.StatusConstraintError, nil},
-		{"PowerSetting off the step", number, map[datatype.AttributeID]any{mwo.AttrPowerSetting: uint8(30)}, im.StatusConstraintError, nil},
-		{"SelectedWattIndex above SupportedWatts", watts, map[datatype.AttributeID]any{mwo.AttrSelectedWattIndex: uint8(3)}, im.StatusConstraintError, nil},
+		{"CookTime above MaxCookTime", number, map[datatype.AttributeID]any{mwo.AttrCookTime: uint32(601)}, contract.StatusConstraintError, nil},
+		{"PowerSetting above the limit", number, map[datatype.AttributeID]any{mwo.AttrPowerSetting: uint8(100)}, contract.StatusConstraintError, nil},
+		{"PowerSetting off the step", number, map[datatype.AttributeID]any{mwo.AttrPowerSetting: uint8(30)}, contract.StatusConstraintError, nil},
+		{"SelectedWattIndex above SupportedWatts", watts, map[datatype.AttributeID]any{mwo.AttrSelectedWattIndex: uint8(3)}, contract.StatusConstraintError, nil},
 		{"MaxCookTime is the configuration's", number, map[datatype.AttributeID]any{mwo.AttrMaxCookTime: uint32(900)}, 0, specserver.ErrNotHeld},
 		{"SupportedWatts is the configuration's", watts, map[datatype.AttributeID]any{mwo.AttrSupportedWatts: []uint16{300}}, 0, specserver.ErrNotHeld},
 		{"an unserved attribute", number, map[datatype.AttributeID]any{0x7F: uint8(1)}, 0, specserver.ErrNotServed},

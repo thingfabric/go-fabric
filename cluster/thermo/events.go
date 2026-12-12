@@ -308,20 +308,20 @@ func (s *ThermostatServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 func (s *ThermostatServer) SetThermostatRunningMode(m tdef.ThermostatRunningModeEnum) error {
 	mode := uint8(m)
 	if !s.inst.Serves(tdef.AttrThermostatRunningMode) {
-		return spec.Errorf(im.StatusUnsupportedAttribute, "thermo: ThermostatRunningMode needs the Events and AutoMode features")
+		return spec.Errorf(contract.StatusUnsupportedAttribute, "thermo: ThermostatRunningMode needs the Events and AutoMode features")
 	}
 	switch tdef.ThermostatRunningModeEnum(mode) {
 	case tdef.ThermostatRunningModeOff:
 	case tdef.ThermostatRunningModeCool:
 		if s.features&tdef.FeatureCooling == 0 {
-			return spec.Errorf(im.StatusConstraintError, "thermo: running mode Cool needs the Cooling feature")
+			return spec.Errorf(contract.StatusConstraintError, "thermo: running mode Cool needs the Cooling feature")
 		}
 	case tdef.ThermostatRunningModeHeat:
 		if s.features&tdef.FeatureHeating == 0 {
-			return spec.Errorf(im.StatusConstraintError, "thermo: running mode Heat needs the Heating feature")
+			return spec.Errorf(contract.StatusConstraintError, "thermo: running mode Heat needs the Heating feature")
 		}
 	default:
-		return spec.Errorf(im.StatusConstraintError, "thermo: running mode %d is not a ThermostatRunningModeEnum value", mode)
+		return spec.Errorf(contract.StatusConstraintError, "thermo: running mode %d is not a ThermostatRunningModeEnum value", mode)
 	}
 	s.mu.Lock()
 	before := s.eventStateLocked()

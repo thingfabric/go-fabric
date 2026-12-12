@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -161,7 +162,7 @@ func (r commissionerReach) SignVIDVerification(ctx context.Context, p jfadef.Pee
 	if err != nil {
 		return opcreds.SignVidVerificationResponse{}, nil, err
 	}
-	if res.Status != im.StatusSuccess || !res.HasFields {
+	if res.Status != contract.StatusSuccess || !res.HasFields {
 		return opcreds.SignVidVerificationResponse{}, nil, fmt.Errorf("node: SignVIDVerificationRequest answered %v", res.Status)
 	}
 	resp, err := spec.DecodeStruct[opcreds.SignVidVerificationResponse](res.Fields)

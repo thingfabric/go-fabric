@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acl "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -83,7 +84,7 @@ func refusedChunkedWriteHoldsNothing(t *testing.T, demote func(ctx context.Conte
 		if err != nil || len(resp.Responses) != 1 {
 			t.Fatalf("WriteResponse %+v, %v", resp, err)
 		}
-		if got := resp.Responses[0].Status.Status; got != im.StatusUnsupportedAccess {
+		if got := resp.Responses[0].Status.Status; got != contract.StatusUnsupportedAccess {
 			t.Fatalf("the subject's write of %#x/%#x was answered %v, want UNSUPPORTED_ACCESS", p.Cluster, p.Attribute, got)
 		}
 	}

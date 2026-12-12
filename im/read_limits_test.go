@@ -22,14 +22,14 @@ func wildcardPaths(n int) []ConcreteAttributePath {
 // :375-381 and :635-641 at db021da0. Attribute and event paths count together.
 func TestValidateReadPaths_PathsExhaustedAboveCeiling(t *testing.T) {
 	t.Parallel()
-	if got := ValidateReadPaths(wildcardPaths(MaxReadPaths), nil); got != StatusSuccess {
+	if got := ValidateReadPaths(wildcardPaths(MaxReadPaths), nil); got != contract.StatusSuccess {
 		t.Errorf("exactly %d attribute paths: status %v, want Success", MaxReadPaths, got)
 	}
-	if got := ValidateReadPaths(wildcardPaths(MaxReadPaths+1), nil); got != StatusPathsExhausted {
+	if got := ValidateReadPaths(wildcardPaths(MaxReadPaths+1), nil); got != contract.StatusPathsExhausted {
 		t.Errorf("%d attribute paths: status %v, want PathsExhausted", MaxReadPaths+1, got)
 	}
 	events := make([]ConcreteEventPath, 1)
-	if got := ValidateReadPaths(wildcardPaths(MaxReadPaths), events); got != StatusPathsExhausted {
+	if got := ValidateReadPaths(wildcardPaths(MaxReadPaths), events); got != contract.StatusPathsExhausted {
 		t.Errorf("%d attribute + 1 event paths: status %v, want PathsExhausted (the ceiling counts both kinds)", MaxReadPaths, got)
 	}
 }
@@ -44,7 +44,7 @@ func TestValidateReadPaths_IllegalPathWinsOverCeiling(t *testing.T) {
 	t.Parallel()
 	paths := wildcardPaths(MaxReadPaths + 1)
 	paths[0] = ConcreteAttributePath{HasAttribute: true, Attribute: 0x0000} // wildcard cluster + concrete non-global attribute
-	if got := ValidateReadPaths(paths, nil); got != StatusInvalidAction {
+	if got := ValidateReadPaths(paths, nil); got != contract.StatusInvalidAction {
 		t.Errorf("status %v, want InvalidAction", got)
 	}
 }

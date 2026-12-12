@@ -32,8 +32,8 @@ func TestThermostatMatterCloseStopsItsTimers(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 1, FabricFiltered: true})
-	ctx = im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) im.StatusCode {
-		return im.StatusSuccess
+	ctx = im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {
+		return contract.StatusSuccess
 	})
 	ctx = im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdAtomicRequest})
 	timeout := uint16(5000)

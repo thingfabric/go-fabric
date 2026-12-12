@@ -14,7 +14,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The command sides of cluster/core read the accessing fabric through
@@ -77,7 +76,7 @@ func TestArmFailSafeRefusesASubjectThatIsNoPeer(t *testing.T) {
 	for name, s := range nonPeers() {
 		for _, expiry := range []uint16{60, 0} {
 			_, err := gc.MatterInvoke(contract.WithSubject(context.Background(), s), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: expiry})
-			if got := specserver.StatusOf(err); got != im.StatusUnsupportedAccess {
+			if got := specserver.StatusOf(err); got != contract.StatusUnsupportedAccess {
 				t.Errorf("ArmFailSafe(%d) by %s = %v (%v), want UnsupportedAccess", expiry, name, got, err)
 			}
 		}
@@ -109,17 +108,17 @@ func TestOpcredsFailSafeCommandsOfASubjectThatIsNoPeer(t *testing.T) {
 		ctx := core.WithInvokeAttestationChallenge(contract.WithSubject(context.Background(), s), make([]byte, 16))
 		for _, forUpdate := range []bool{false, true} {
 			_, err := oc.MatterInvoke(ctx, 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32), IsForUpdateNoc: new(forUpdate)})
-			if got := specserver.StatusOf(err); got != im.StatusFailsafeRequired {
+			if got := specserver.StatusOf(err); got != contract.StatusFailsafeRequired {
 				t.Errorf("CSRRequest(IsForUpdateNOC=%v) by %s = %v (%v), want FailsafeRequired", forUpdate, name, got, err)
 			}
 		}
 		_, err := oc.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: []byte{0x15}})
-		if got := specserver.StatusOf(err); got != im.StatusFailsafeRequired {
+		if got := specserver.StatusOf(err); got != contract.StatusFailsafeRequired {
 			t.Errorf("AddTrustedRootCertificate by %s = %v (%v), want FailsafeRequired", name, got, err)
 		}
 	}
 	pase := core.WithInvokeAttestationChallenge(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), make([]byte, 16))
-	if _, err := oc.MatterInvoke(pase, 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32), IsForUpdateNoc: new(true)}); specserver.StatusOf(err) != im.StatusInvalidCommand {
+	if _, err := oc.MatterInvoke(pase, 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32), IsForUpdateNoc: new(true)}); specserver.StatusOf(err) != contract.StatusInvalidCommand {
 		t.Errorf("CSRRequest(IsForUpdateNOC) over PASE = %v, want InvalidCommand", err)
 	}
 	if _, err := oc.MatterInvoke(pase, 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32)}); err != nil {
@@ -138,7 +137,7 @@ func TestFabricScopedCommandsOfASubjectThatIsNoPeer(t *testing.T) {
 	gc := defaultGencomm(t)
 	for name, s := range nonPeers() {
 		ctx := contract.WithSubject(context.Background(), s)
-		if _, err := f.ep3.MatterInvoke(ctx, 0x00, groupsdef.AddGroupRequest{GroupId: 1}); statusOf(err) != im.StatusUnsupportedAccess {
+		if _, err := f.ep3.MatterInvoke(ctx, 0x00, groupsdef.AddGroupRequest{GroupId: 1}); statusOf(err) != contract.StatusUnsupportedAccess {
 			t.Errorf("AddGroup by %s = %v, want UnsupportedAccess", name, err)
 		}
 		resp, err := gc.MatterInvoke(ctx, 0x04, nil)
@@ -146,7 +145,7 @@ func TestFabricScopedCommandsOfASubjectThatIsNoPeer(t *testing.T) {
 			t.Errorf("CommissioningComplete by %s = %#v, %v; want InvalidAuthentication", name, resp, err)
 		}
 	}
-	if status := f.addGroup(t, f.ep3, 1, ""); status != im.StatusSuccess {
+	if status := f.addGroup(t, f.ep3, 1, ""); status != contract.StatusSuccess {
 		t.Fatalf("AddGroup by a CASE peer of fabric 1 = %v, want Success", status)
 	}
 }

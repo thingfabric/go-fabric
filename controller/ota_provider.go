@@ -20,7 +20,6 @@ import (
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/controller/internal/updates"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -238,7 +237,7 @@ func fieldsAs[T any](fields any) (T, error) {
 		return f, nil
 	}
 	var zero T
-	return zero, spec.Errorf(im.StatusInvalidCommand, "controller: command fields %T", fields)
+	return zero, spec.Errorf(contract.StatusInvalidCommand, "controller: command fields %T", fields)
 }
 
 // ownNodeKey is the settings key the own node of releases before phase 37

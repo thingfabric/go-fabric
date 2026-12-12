@@ -16,7 +16,6 @@ import (
 	tfl "thingfabric.dev/go-fabric/cluster/spec/timeformatlocalization"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // countingSink counts the writes that reach it.
@@ -80,7 +79,7 @@ func TestConstraintInParityMatterJS(t *testing.T) {
 				}
 				_, err = srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), a.ID, fx.outsider)
 				var se *spec.StatusError
-				if !errors.As(err, &se) || se.Status != im.StatusConstraintError {
+				if !errors.As(err, &se) || se.Status != contract.StatusConstraintError {
 					t.Fatalf("write of %v outside %s: %v, want CONSTRAINT_ERROR", fx.outsider, a.Constraint.In, err)
 				}
 				if sink.writes != 1 {
@@ -91,7 +90,7 @@ func TestConstraintInParityMatterJS(t *testing.T) {
 				if err != nil {
 					t.Fatalf("New: %v", err)
 				}
-				if _, err := inst.ValidateWrite(a.ID, fx.member, nil); !errors.As(err, &se) || se.Status != im.StatusConstraintError {
+				if _, err := inst.ValidateWrite(a.ID, fx.member, nil); !errors.As(err, &se) || se.Status != contract.StatusConstraintError {
 					t.Errorf("write with no peers: %v, want CONSTRAINT_ERROR", err)
 				}
 			})
@@ -148,7 +147,7 @@ func TestConstraintInStartUpAndSetParityMatterJS(t *testing.T) {
 				Initial: map[datatype.AttributeID]any{c.active: c.outsider, c.list: c.set},
 			})
 			var se *spec.StatusError
-			if !errors.Is(err, specserver.ErrInvalidValue) || !errors.As(err, &se) || se.Status != im.StatusConstraintError {
+			if !errors.Is(err, specserver.ErrInvalidValue) || !errors.As(err, &se) || se.Status != contract.StatusConstraintError {
 				t.Fatalf("NewServer with an outsider: %v, want ErrInvalidValue / CONSTRAINT_ERROR", err)
 			}
 			if err := srv.Set(c.active, c.outsider); !errors.Is(err, specserver.ErrInvalidValue) {

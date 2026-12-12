@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -155,7 +154,7 @@ func TestExtensionWriteRefusedWhenFabricListingFails(t *testing.T) {
 	if err == nil {
 		t.Fatal("Extension write stored while the fabric listing failed")
 	}
-	if got := specserver.StatusOf(err); got != im.StatusFailure {
+	if got := specserver.StatusOf(err); got != contract.StatusFailure {
 		t.Errorf("status %v (%v), want FAILURE", got, err)
 	}
 	if v := st.settings["access_control.extension.7"]; v != "" {

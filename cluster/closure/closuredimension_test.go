@@ -84,7 +84,7 @@ func newDimension(t *testing.T, cfg closure.DimensionConfig) *closure.DimensionS
 	return srv
 }
 
-func wantStatus(t *testing.T, what string, err error, want im.StatusCode) {
+func wantStatus(t *testing.T, what string, err error, want contract.Status) {
 	t.Helper()
 	sce, ok := errors.AsType[im.StatusCodeError](err)
 	if !ok || sce.MatterStatusCode() != want {
@@ -218,12 +218,12 @@ func TestSetTarget(t *testing.T) {
 		return err
 	}
 
-	wantStatus(t, "no field", invoke(cd.SetTargetRequest{}), im.StatusInvalidCommand)
-	wantStatus(t, "position above 100 %", invoke(cd.SetTargetRequest{Position: ptr[uint16](10001)}), im.StatusConstraintError)
-	wantStatus(t, "unknown speed", invoke(cd.SetTargetRequest{Speed: speedOf(4)}), im.StatusConstraintError)
+	wantStatus(t, "no field", invoke(cd.SetTargetRequest{}), contract.StatusInvalidCommand)
+	wantStatus(t, "position above 100 %", invoke(cd.SetTargetRequest{Position: ptr[uint16](10001)}), contract.StatusConstraintError)
+	wantStatus(t, "unknown speed", invoke(cd.SetTargetRequest{Speed: speedOf(4)}), contract.StatusConstraintError)
 	// Latched: a position alone, or with latch=true, is INVALID_IN_STATE.
-	wantStatus(t, "latched position", invoke(cd.SetTargetRequest{Position: ptr[uint16](5000)}), im.StatusInvalidInState)
-	wantStatus(t, "latched position latch=true", invoke(cd.SetTargetRequest{Position: ptr[uint16](5000), Latch: ptr(true)}), im.StatusInvalidInState)
+	wantStatus(t, "latched position", invoke(cd.SetTargetRequest{Position: ptr[uint16](5000)}), contract.StatusInvalidInState)
+	wantStatus(t, "latched position latch=true", invoke(cd.SetTargetRequest{Position: ptr[uint16](5000), Latch: ptr(true)}), contract.StatusInvalidInState)
 	if len(p.targets) != 0 {
 		t.Fatalf("the handler ran for a refused command: %v", p.targets)
 	}
@@ -260,7 +260,7 @@ func TestSetTarget(t *testing.T) {
 	// The handler's error is FAILURE and leaves TargetState alone.
 	before := srv.TargetState()
 	p.failWith = errors.New("motor fault")
-	wantStatus(t, "handler error", invoke(cd.SetTargetRequest{Position: ptr[uint16](2000)}), im.StatusFailure)
+	wantStatus(t, "handler error", invoke(cd.SetTargetRequest{Position: ptr[uint16](2000)}), contract.StatusFailure)
 	if got := srv.TargetState(); got.Position.Value != before.Position.Value {
 		t.Errorf("TargetState changed after a failure: %+v", got)
 	}
@@ -273,13 +273,13 @@ func TestSetTarget(t *testing.T) {
 		Resolution: 6000, StepValue: 6000, CurrentState: &cd.DimensionStateStruct{Position: pos(0)},
 	})
 	_, err := coarse.MatterInvoke(ctx, cd.CmdSetTarget, cd.SetTargetRequest{Position: ptr[uint16](9500)})
-	wantStatus(t, "rounded past 100 %", err, im.StatusFailure)
+	wantStatus(t, "rounded past 100 %", err, contract.StatusFailure)
 
 	// The current position unknown, or CurrentState null: INVALID_IN_STATE.
 	_ = srv.SetCurrentState(&cd.DimensionStateStruct{Position: &spec.Nullable[uint16]{Null: true}, Latch: latch(false)})
-	wantStatus(t, "unknown position", invoke(cd.SetTargetRequest{Latch: ptr(true)}), im.StatusInvalidInState)
+	wantStatus(t, "unknown position", invoke(cd.SetTargetRequest{Latch: ptr(true)}), contract.StatusInvalidInState)
 	_ = srv.SetCurrentState(nil)
-	wantStatus(t, "null CurrentState", invoke(cd.SetTargetRequest{Latch: ptr(true)}), im.StatusInvalidInState)
+	wantStatus(t, "null CurrentState", invoke(cd.SetTargetRequest{Latch: ptr(true)}), contract.StatusInvalidInState)
 }
 
 // TestSetTargetLatchModes: a latch change the LatchControlModes do not
@@ -295,7 +295,7 @@ func TestSetTargetLatchModes(t *testing.T) {
 	})
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	_, err := srv.MatterInvoke(ctx, cd.CmdSetTarget, &cd.SetTargetRequest{Latch: ptr(false)})
-	wantStatus(t, "remote unlatching not allowed", err, im.StatusInvalidInState)
+	wantStatus(t, "remote unlatching not allowed", err, contract.StatusInvalidInState)
 	if _, err := srv.MatterInvoke(ctx, cd.CmdSetTarget, cd.SetTargetRequest{Latch: ptr(true), Position: ptr[uint16](100)}); err != nil {
 		t.Fatal(err)
 	}
@@ -304,12 +304,12 @@ func TestSetTargetLatchModes(t *testing.T) {
 	}
 	_ = srv.SetCurrentState(&cd.DimensionStateStruct{Latch: latch(true)})
 	_, err = srv.MatterInvoke(ctx, cd.CmdSetTarget, cd.SetTargetRequest{Position: ptr[uint16](100)})
-	wantStatus(t, "latched, position without PS", err, im.StatusInvalidInState)
+	wantStatus(t, "latched, position without PS", err, contract.StatusInvalidInState)
 	_, err = srv.MatterInvoke(ctx, cd.CmdStep, cd.StepRequest{Direction: cd.StepDirectionIncrease, NumberOfSteps: 1})
-	wantStatus(t, "Step without PS", err, im.StatusUnsupportedCommand)
+	wantStatus(t, "Step without PS", err, contract.StatusUnsupportedCommand)
 	for _, fields := range []any{nil, (*cd.SetTargetRequest)(nil), cd.StepRequest{}} {
 		_, err := srv.MatterInvoke(ctx, cd.CmdSetTarget, fields)
-		wantStatus(t, "SetTarget fields", err, im.StatusInvalidCommand)
+		wantStatus(t, "SetTarget fields", err, contract.StatusInvalidCommand)
 	}
 }
 
@@ -325,10 +325,10 @@ func TestStep(t *testing.T) {
 		_, err := srv.MatterInvoke(ctx, cd.CmdStep, cd.StepRequest{Direction: d, NumberOfSteps: n, Speed: speedOf(3)})
 		return err
 	}
-	wantStatus(t, "unknown direction", step(2, 1), im.StatusConstraintError)
-	wantStatus(t, "zero steps", step(cd.StepDirectionIncrease, 0), im.StatusConstraintError)
+	wantStatus(t, "unknown direction", step(2, 1), contract.StatusConstraintError)
+	wantStatus(t, "zero steps", step(cd.StepDirectionIncrease, 0), contract.StatusConstraintError)
 	_, err := srv.MatterInvoke(ctx, cd.CmdStep, cd.StepRequest{Direction: cd.StepDirectionIncrease, NumberOfSteps: 1, Speed: speedOf(7)})
-	wantStatus(t, "unknown speed", err, im.StatusConstraintError)
+	wantStatus(t, "unknown speed", err, contract.StatusConstraintError)
 
 	for _, c := range []struct {
 		dir  cd.StepDirectionEnum
@@ -367,18 +367,18 @@ func TestStep(t *testing.T) {
 	odd.CurrentState = &cd.DimensionStateStruct{Position: pos(5000), Latch: latch(false)}
 	oddSrv := newDimension(t, odd)
 	_, err = oddSrv.MatterInvoke(ctx, cd.CmdStep, &cd.StepRequest{Direction: cd.StepDirectionIncrease, NumberOfSteps: 1})
-	wantStatus(t, "target off the grid", err, im.StatusFailure)
+	wantStatus(t, "target off the grid", err, contract.StatusFailure)
 
 	p.failWith = errors.New("jammed")
-	wantStatus(t, "handler error", step(cd.StepDirectionIncrease, 1), im.StatusFailure)
+	wantStatus(t, "handler error", step(cd.StepDirectionIncrease, 1), contract.StatusFailure)
 	p.failWith = nil
 	_ = srv.SetCurrentState(&cd.DimensionStateStruct{Position: pos(5000), Latch: latch(true)})
-	wantStatus(t, "latched", step(cd.StepDirectionIncrease, 1), im.StatusInvalidInState)
+	wantStatus(t, "latched", step(cd.StepDirectionIncrease, 1), contract.StatusInvalidInState)
 	_ = srv.SetCurrentState(&cd.DimensionStateStruct{Position: &spec.Nullable[uint16]{Null: true}})
-	wantStatus(t, "unknown position", step(cd.StepDirectionIncrease, 1), im.StatusInvalidInState)
+	wantStatus(t, "unknown position", step(cd.StepDirectionIncrease, 1), contract.StatusInvalidInState)
 	for _, fields := range []any{nil, cd.SetTargetRequest{}} {
 		_, err := srv.MatterInvoke(ctx, cd.CmdStep, fields)
-		wantStatus(t, "Step fields", err, im.StatusInvalidCommand)
+		wantStatus(t, "Step fields", err, contract.StatusInvalidCommand)
 	}
 }
 
@@ -508,16 +508,16 @@ func TestDimensionSetters(t *testing.T) {
 // the other kit servers).
 func TestHandlerStatusPassesThrough(t *testing.T) {
 	t.Parallel()
-	p := &panel{failWith: contract.StatusError{Status: uint8(im.StatusBusy), Message: "motor busy"}}
+	p := &panel{failWith: contract.StatusError{Status: contract.StatusBusy, Message: "motor busy"}}
 	cfg := chipPanel(p)
 	// Unlatched, so both commands pass chip's latch gate.
 	cfg.CurrentState.Latch = latch(false)
 	srv := newDimension(t, cfg)
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	if _, err := srv.MatterInvoke(ctx, cd.CmdSetTarget, cd.SetTargetRequest{Position: ptr[uint16](3000)}); specserver.StatusOf(err) != im.StatusBusy {
+	if _, err := srv.MatterInvoke(ctx, cd.CmdSetTarget, cd.SetTargetRequest{Position: ptr[uint16](3000)}); specserver.StatusOf(err) != contract.StatusBusy {
 		t.Errorf("SetTarget refused with a host status answered %v, want BUSY", err)
 	}
-	if _, err := srv.MatterInvoke(ctx, cd.CmdStep, cd.StepRequest{Direction: cd.StepDirectionEnum(0), NumberOfSteps: 1}); specserver.StatusOf(err) != im.StatusBusy {
+	if _, err := srv.MatterInvoke(ctx, cd.CmdStep, cd.StepRequest{Direction: cd.StepDirectionEnum(0), NumberOfSteps: 1}); specserver.StatusOf(err) != contract.StatusBusy {
 		t.Errorf("Step refused with a host status answered %v, want BUSY", err)
 	}
 }

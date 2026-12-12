@@ -52,11 +52,11 @@ func TestRequestsTakeTheGeneratedStructs(t *testing.T) {
 	for _, c := range []struct {
 		attr  datatype.AttributeID
 		value any
-		want  im.StatusCode
+		want  contract.Status
 	}{
-		{lockdef.AttrLockType, uint8(0), im.StatusUnsupportedWrite},
-		{lockdef.AttrDoorOpenEvents, uint32(0), im.StatusUnsupportedAttribute},
-		{lockdef.AttrOperatingMode, uint8(5), im.StatusConstraintError},
+		{lockdef.AttrLockType, uint8(0), contract.StatusUnsupportedWrite},
+		{lockdef.AttrDoorOpenEvents, uint32(0), contract.StatusUnsupportedAttribute},
+		{lockdef.AttrOperatingMode, uint8(5), contract.StatusConstraintError},
 	} {
 		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), c.attr, c.value)
 		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != c.want {

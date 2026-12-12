@@ -145,7 +145,7 @@ func TestHandWrittenResponseIsJudgedAsTheBridgeWritesIt(t *testing.T) {
 			if err != nil {
 				t.Fatalf("synthesised request: %v", err)
 			}
-			invoke := func(write im.CommandFieldsWriter, set bool) im.StatusCode {
+			invoke := func(write im.CommandFieldsWriter, set bool) contract.Status {
 				d := endpoint.NewTopologyDispatcher(&endpoint.Topology{Endpoints: []*endpoint.Endpoint{
 					{ID: 0}, {ID: 2, Source: answeringSource{srvs: []contract.ClusterServer{answering{uint32(c.cluster), c.resp}}}},
 				}})
@@ -155,13 +155,13 @@ func TestHandWrittenResponseIsJudgedAsTheBridgeWritesIt(t *testing.T) {
 				path := im.ConcreteCommandPath{Endpoint: 2, Cluster: c.cluster, Command: req.ID}
 				return d.Invoke(context.Background(), contract.InternalSubject(), path, generated).Status
 			}
-			if st := invoke(defaultCommandFieldsWriter, true); st != im.StatusSuccess {
+			if st := invoke(defaultCommandFieldsWriter, true); st != contract.StatusSuccess {
 				t.Errorf("complete, as the bridge writes it: %v, want Success", st)
 			}
-			if st := invoke(dropFirstMandatory(resp), true); st != im.StatusFailure {
+			if st := invoke(dropFirstMandatory(resp), true); st != contract.StatusFailure {
 				t.Errorf("a mandatory field missing from the written response: %v, want FAILURE", st)
 			}
-			if st := invoke(dropFirstMandatory(resp), false); st != im.StatusSuccess {
+			if st := invoke(dropFirstMandatory(resp), false); st != contract.StatusSuccess {
 				t.Errorf("no writer set: %v, want Success (not judged)", st)
 			}
 		})

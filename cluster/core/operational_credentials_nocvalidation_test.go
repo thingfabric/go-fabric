@@ -24,7 +24,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestAddNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey verifies that
@@ -393,8 +392,8 @@ func TestAddNOC_SecondInSameFailSafeIsConstraintError(t *testing.T) {
 	assertConstraint := func(name string, cmd datatype.CommandID, req any) {
 		t.Helper()
 		_, err := oc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true}), cmd, req)
-		var sc interface{ MatterStatusCode() im.StatusCode }
-		if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusConstraintError {
+		var sc interface{ MatterStatusCode() contract.Status }
+		if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusConstraintError {
 			t.Fatalf("%s after AddNOC: %v, want ConstraintError", name, err)
 		}
 	}

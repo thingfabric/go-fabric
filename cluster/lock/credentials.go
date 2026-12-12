@@ -10,8 +10,8 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -234,7 +234,7 @@ func (s *DoorLockServer) clearCredentialLocked(ctx context.Context, req lockdef.
 	}
 	c := req.Credential.Value
 	if c.CredentialType == lockdef.CredentialTypeProgrammingPin {
-		return spec.Errorf(im.StatusInvalidCommand, "lock: cannot clear the programming PIN")
+		return spec.Errorf(contract.StatusInvalidCommand, "lock: cannot clear the programming PIN")
 	}
 	if c.CredentialIndex == clearAll {
 		s.clearAllCredentialsOfTypeLocked(ctx, c.CredentialType)
@@ -242,7 +242,7 @@ func (s *DoorLockServer) clearCredentialLocked(ctx context.Context, req lockdef.
 	}
 	credType := uint8(c.CredentialType)
 	if s.findCredential(credType, c.CredentialIndex) == nil {
-		return spec.Errorf(im.StatusInvalidCommand, "lock: credential not found")
+		return spec.Errorf(contract.StatusInvalidCommand, "lock: credential not found")
 	}
 	owner := s.ownerOf(credType, c.CredentialIndex)
 	s.removeCredentialFromUsersLocked(credType, c.CredentialIndex)
@@ -432,7 +432,7 @@ func (s *DoorLockServer) matches(c store.DoorLockCredential, data []byte) bool {
 func (s *DoorLockServer) addCredentialLocked(credType uint8, index uint16, data []byte, fabricIndex datatype.FabricIndex) error {
 	enc, err := s.cipher.Encrypt(data)
 	if err != nil {
-		return spec.Errorf(im.StatusFailure, "lock: encrypt the credential: %w", err)
+		return spec.Errorf(contract.StatusFailure, "lock: encrypt the credential: %w", err)
 	}
 	s.data.Credentials = append(s.data.Credentials, store.DoorLockCredential{
 		Type: credType, Index: index, Data: enc, CreatorFabricIndex: fabricIndex, LastModifiedFabricIndex: fabricIndex,
@@ -446,7 +446,7 @@ func (s *DoorLockServer) addCredentialLocked(credType uint8, index uint16, data 
 func (s *DoorLockServer) updateCredentialDataLocked(credType uint8, index uint16, data []byte, fabricIndex datatype.FabricIndex) error {
 	enc, err := s.cipher.Encrypt(data)
 	if err != nil {
-		return spec.Errorf(im.StatusFailure, "lock: encrypt the credential: %w", err)
+		return spec.Errorf(contract.StatusFailure, "lock: encrypt the credential: %w", err)
 	}
 	if c := s.findCredential(credType, index); c != nil {
 		c.Data, c.LastModifiedFabricIndex, c.ModifiedThroughMatter = enc, fabricIndex, true

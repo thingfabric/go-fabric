@@ -3,7 +3,11 @@
 
 package im
 
-import "testing"
+import (
+	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
+)
 
 // TestValidateInvokeBatchWithin: the batch limit is the node's own
 // MaxPathsPerInvoke, 0 being DefaultMaxPathsPerInvoke (matter.js
@@ -16,17 +20,17 @@ func TestValidateInvokeBatchWithin(t *testing.T) {
 	}}
 	for _, tc := range []struct {
 		maxPaths int
-		want     StatusCode
+		want     contract.Status
 	}{
-		{1, StatusInvalidAction},
-		{2, StatusSuccess},
-		{0, StatusSuccess},
+		{1, contract.StatusInvalidAction},
+		{2, contract.StatusSuccess},
+		{0, contract.StatusSuccess},
 	} {
 		if got := ValidateInvokeBatch(batch, tc.maxPaths); got != tc.want {
 			t.Errorf("two paths within %d: %v, want %v", tc.maxPaths, got, tc.want)
 		}
 	}
-	if got := ValidateInvokeBatch(batch, DefaultMaxPathsPerInvoke); got != StatusSuccess {
+	if got := ValidateInvokeBatch(batch, DefaultMaxPathsPerInvoke); got != contract.StatusSuccess {
 		t.Errorf("ValidateInvokeBatch: %v, want Success", got)
 	}
 }

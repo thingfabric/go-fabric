@@ -12,11 +12,11 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -163,7 +163,7 @@ func TestUpdateFabricScopedListIsConditional(t *testing.T) {
 		}
 		return add(es, 4), nil
 	})
-	if se, ok := errors.AsType[*client.StatusError](err); !ok || se.Status != im.StatusDataVersionMismatch {
+	if se, ok := errors.AsType[*client.StatusError](err); !ok || se.Status != contract.StatusDataVersionMismatch {
 		t.Fatalf("the stale write: %v, want DATA_VERSION_MISMATCH", err)
 	}
 	var got []bindingdef.TargetStruct

@@ -84,15 +84,15 @@ func peerContext() context.Context {
 	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x77})
 }
 
-func codeOf(err error) im.StatusCode {
+func codeOf(err error) contract.Status {
 	var sc im.StatusCodeError
 	if errors.As(err, &sc) {
 		return sc.MatterStatusCode()
 	}
 	if err == nil {
-		return im.StatusSuccess
+		return contract.StatusSuccess
 	}
-	return im.StatusFailure
+	return contract.StatusFailure
 }
 
 // TestCameraServesTheKitTransports: a Camera declared with its transport
@@ -125,7 +125,7 @@ func TestCameraServesTheKitTransports(t *testing.T) {
 	// VideoStreamID is INVALID_IN_STATE (WebRTCTransportProviderCluster.cpp:517).
 	null := spec.NullOf[uint16]()
 	_, err = prov.MatterInvoke(peerContext(), wpdef.CmdSolicitOffer, wpdef.SolicitOfferRequest{StreamUsage: wpdef.StreamUsageLiveView, VideoStreamId: &null})
-	if got := codeOf(err); got != im.StatusInvalidInState {
+	if got := codeOf(err); got != contract.StatusInvalidInState {
 		t.Fatalf("SolicitOffer without streams: %s", got)
 	}
 	if _, ok := d.Server(padef.ClusterID).(*camera.PushTransport); !ok {

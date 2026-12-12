@@ -19,7 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -293,7 +292,7 @@ func (c *CertificateManagement) commitLocked(ctx context.Context, prev certifica
 	if err := save(ctx, c.store, c.key, c.rec); err != nil {
 		c.rec = prev
 		c.roots.next, c.clients.next = prev.NextRoot, prev.NextClient
-		return spec.Errorf(im.StatusFailure, "TlsCertificateManagement: %w", err)
+		return spec.Errorf(contract.StatusFailure, "TlsCertificateManagement: %w", err)
 	}
 	return nil
 }
@@ -324,7 +323,7 @@ func accessingFabric(ctx context.Context) datatype.FabricIndex {
 func requestOf[T any](fields any, clusterName, name string) (T, error) {
 	req, ok := specserver.RequestOf[T](fields)
 	if !ok {
-		return req, spec.Errorf(im.StatusInvalidCommand, "%s: %s payload %T", clusterName, name, fields)
+		return req, spec.Errorf(contract.StatusInvalidCommand, "%s: %s payload %T", clusterName, name, fields)
 	}
 	return req, nil
 }
@@ -347,7 +346,7 @@ func (c *CertificateManagement) provisionRoot(ctx context.Context, fields any) (
 		return nil, err
 	}
 	if len(req.Certificate) > MaxCertificateBytes { // :236
-		return nil, spec.Errorf(im.StatusConstraintError, "TlsCertificateManagement: certificate of %d bytes", len(req.Certificate))
+		return nil, spec.Errorf(contract.StatusConstraintError, "TlsCertificateManagement: certificate of %d bytes", len(req.Certificate))
 	}
 	fabric := accessingFabric(ctx)
 	c.locked(func() { err = c.checkRootLocked(fabric, req) })
@@ -355,7 +354,7 @@ func (c *CertificateManagement) provisionRoot(ctx context.Context, fields any) (
 		return nil, err
 	}
 	if !c.port.CertificateValid(ctx, req.Certificate) { // :260-264
-		return nil, spec.Errorf(im.StatusDynamicConstraintError, "TlsCertificateManagement: the root certificate is not valid now")
+		return nil, spec.Errorf(contract.StatusDynamicConstraintError, "TlsCertificateManagement: the root certificate is not valid now")
 	}
 	caid := req.Caid.Value
 	c.locked(func() {
@@ -371,7 +370,7 @@ func (c *CertificateManagement) provisionRoot(ctx context.Context, fields any) (
 				return slices.ContainsFunc(c.rec.Roots, func(e rootEntry) bool { return e.CAID == id })
 			})
 			if !ok { // CertificateTableImpl.cpp:414, instance :158
-				err = spec.Errorf(im.StatusFailure, "TlsCertificateManagement: no free CAID")
+				err = spec.Errorf(contract.StatusFailure, "TlsCertificateManagement: no free CAID")
 				return
 			}
 			caid = id
@@ -403,13 +402,13 @@ func (c *CertificateManagement) checkRootLocked(fabric datatype.FabricIndex, req
 	found := !req.Caid.Null && c.rootIndex(fabric, req.Caid.Value) >= 0
 	switch {
 	case exists: // :245
-		return spec.Errorf(im.StatusAlreadyExists, "TlsCertificateManagement: the root certificate is provisioned")
+		return spec.Errorf(contract.StatusAlreadyExists, "TlsCertificateManagement: the root certificate is provisioned")
 	case req.Caid.Null && count >= int(c.cfg.MaxRootCertificates): // :251
-		return spec.Errorf(im.StatusResourceExhausted, "TlsCertificateManagement: %d root certificates", count)
+		return spec.Errorf(contract.StatusResourceExhausted, "TlsCertificateManagement: %d root certificates", count)
 	case !req.Caid.Null && req.Caid.Value > MaxCertificateID: // :256
-		return spec.Errorf(im.StatusConstraintError, "TlsCertificateManagement: CAID %d", req.Caid.Value)
+		return spec.Errorf(contract.StatusConstraintError, "TlsCertificateManagement: CAID %d", req.Caid.Value)
 	case !req.Caid.Null && !found: // :257
-		return spec.Errorf(im.StatusNotFound, "TlsCertificateManagement: CAID %d not found", req.Caid.Value)
+		return spec.Errorf(contract.StatusNotFound, "TlsCertificateManagement: CAID %d not found", req.Caid.Value)
 	}
 	return nil
 }
@@ -423,7 +422,7 @@ func (c *CertificateManagement) findRoot(ctx context.Context, fields any) (any, 
 		return nil, err
 	}
 	if !req.Caid.Null && req.Caid.Value > MaxCertificateID { // :308
-		return nil, spec.Errorf(im.StatusConstraintError, "TlsCertificateManagement: CAID %d", req.Caid.Value)
+		return nil, spec.Errorf(contract.StatusConstraintError, "TlsCertificateManagement: CAID %d", req.Caid.Value)
 	}
 	fabric := accessingFabric(ctx)
 	var out []tcmdef.TLSCertStruct
@@ -435,7 +434,7 @@ func (c *CertificateManagement) findRoot(ctx context.Context, fields any) (any, 
 		}
 	})
 	if len(out) == 0 { // :291-294, :324
-		return nil, spec.Errorf(im.StatusNotFound, "TlsCertificateManagement: no root certificate")
+		return nil, spec.Errorf(contract.StatusNotFound, "TlsCertificateManagement: no root certificate")
 	}
 	return tcmdef.FindRootCertificateResponse{CertificateDetails: out}, nil
 }
@@ -450,7 +449,7 @@ func (c *CertificateManagement) lookupRoot(ctx context.Context, fields any) (any
 		return nil, err
 	}
 	if len(req.Fingerprint) > MaxFingerprintBytes { // :337
-		return nil, spec.Errorf(im.StatusConstraintError, "TlsCertificateManagement: fingerprint of %d bytes", len(req.Fingerprint))
+		return nil, spec.Errorf(contract.StatusConstraintError, "TlsCertificateManagement: fingerprint of %d bytes", len(req.Fingerprint))
 	}
 	fabric := accessingFabric(ctx)
 	c.mu.Lock()
@@ -460,7 +459,7 @@ func (c *CertificateManagement) lookupRoot(ctx context.Context, fields any) (any
 			return tcmdef.LookupRootCertificateResponse{Caid: e.CAID}, nil
 		}
 	}
-	return nil, spec.Errorf(im.StatusNotFound, "TlsCertificateManagement: no root certificate of the fingerprint") // :350
+	return nil, spec.Errorf(contract.StatusNotFound, "TlsCertificateManagement: no root certificate of the fingerprint") // :350
 }
 
 // removeRoot carries out RemoveRootCertificate. Mirrors chip
@@ -474,7 +473,7 @@ func (c *CertificateManagement) removeRoot(ctx context.Context, fields any) (any
 		return nil, err
 	}
 	if req.Caid > MaxCertificateID { // :363
-		return nil, spec.Errorf(im.StatusConstraintError, "TlsCertificateManagement: CAID %d", req.Caid)
+		return nil, spec.Errorf(contract.StatusConstraintError, "TlsCertificateManagement: CAID %d", req.Caid)
 	}
 	fabric := accessingFabric(ctx)
 	ref := certRef{fabric, req.Caid}
@@ -494,12 +493,12 @@ func (c *CertificateManagement) removeRoot(ctx context.Context, fields any) (any
 		unmark(c.removingRoots, ref)
 		marked = false
 		if inUse {
-			err = spec.Errorf(im.StatusInvalidInState, "TlsCertificateManagement: CAID %d is in use", req.Caid)
+			err = spec.Errorf(contract.StatusInvalidInState, "TlsCertificateManagement: CAID %d is in use", req.Caid)
 			return
 		}
 		i := c.rootIndex(fabric, req.Caid)
 		if i < 0 { // instance :263-267
-			err = spec.Errorf(im.StatusNotFound, "TlsCertificateManagement: CAID %d not found", req.Caid)
+			err = spec.Errorf(contract.StatusNotFound, "TlsCertificateManagement: CAID %d not found", req.Caid)
 			return
 		}
 		prev := cloneRecord(c.rec)
@@ -534,7 +533,7 @@ func (c *CertificateManagement) clientCSR(ctx context.Context, fields any) (any,
 		return nil, err
 	}
 	if len(req.Nonce) != NonceBytes { // :383
-		return nil, spec.Errorf(im.StatusConstraintError, "TlsCertificateManagement: nonce of %d bytes", len(req.Nonce))
+		return nil, spec.Errorf(contract.StatusConstraintError, "TlsCertificateManagement: nonce of %d bytes", len(req.Nonce))
 	}
 	fabric := accessingFabric(ctx)
 	ccdid, fresh := req.Ccdid.Value, req.Ccdid.Null
@@ -542,7 +541,7 @@ func (c *CertificateManagement) clientCSR(ctx context.Context, fields any) (any,
 	c.locked(func() {
 		if !fresh {
 			if c.clientIndex(fabric, ccdid) < 0 { // CertificateTableImpl.cpp:475, instance :296
-				err = spec.Errorf(im.StatusFailure, "TlsCertificateManagement: CCDID %d not found", ccdid)
+				err = spec.Errorf(contract.StatusFailure, "TlsCertificateManagement: CCDID %d not found", ccdid)
 			}
 			return
 		}
@@ -558,7 +557,7 @@ func (c *CertificateManagement) clientCSR(ctx context.Context, fields any) (any,
 			}
 		}
 		if count >= int(c.cfg.MaxClientCertificates) { // :392
-			err = spec.Errorf(im.StatusResourceExhausted, "TlsCertificateManagement: %d client certificates", count)
+			err = spec.Errorf(contract.StatusResourceExhausted, "TlsCertificateManagement: %d client certificates", count)
 			return
 		}
 		prevNext = c.clients.next
@@ -569,7 +568,7 @@ func (c *CertificateManagement) clientCSR(ctx context.Context, fields any) (any,
 			return slices.ContainsFunc(c.rec.Clients, func(e clientEntry) bool { return e.CCDID == id })
 		})
 		if !ok { // CertificateTableImpl.cpp:502, instance :296
-			err = spec.Errorf(im.StatusFailure, "TlsCertificateManagement: no free CCDID")
+			err = spec.Errorf(contract.StatusFailure, "TlsCertificateManagement: no free CCDID")
 			return
 		}
 		ccdid = id
@@ -580,7 +579,7 @@ func (c *CertificateManagement) clientCSR(ctx context.Context, fields any) (any,
 	}
 	csr, sig, err := c.port.GenerateCSR(ctx, fabric, ccdid, fresh, req.Nonce)
 	if err == nil && (len(csr) > MaxCertificateBytes || len(sig) > MaxSignatureBytes) { // :397-398 (VerifyOrDie)
-		err = spec.Errorf(im.StatusFailure, "TlsCertificateManagement: CSR of %d bytes, signature of %d", len(csr), len(sig))
+		err = spec.Errorf(contract.StatusFailure, "TlsCertificateManagement: CSR of %d bytes, signature of %d", len(csr), len(sig))
 		if fresh {
 			c.port.RemoveClientKey(ctx, fabric, ccdid)
 		}
@@ -598,7 +597,7 @@ func (c *CertificateManagement) clientCSR(ctx context.Context, fields any) (any,
 		// dropped the key the CSR signed with.
 		c.locked(func() {
 			if c.clientIndex(fabric, ccdid) < 0 {
-				err = spec.Errorf(im.StatusFailure, "TlsCertificateManagement: CCDID %d not found", ccdid)
+				err = spec.Errorf(contract.StatusFailure, "TlsCertificateManagement: CCDID %d not found", ccdid)
 			}
 		})
 		if err != nil {
@@ -608,7 +607,7 @@ func (c *CertificateManagement) clientCSR(ctx context.Context, fields any) (any,
 	}
 	c.locked(func() {
 		if _, held := c.pending[ccdid]; !held { // the fabric left in the port's window
-			err = spec.Errorf(im.StatusFailure, "TlsCertificateManagement: fabric %d removed", fabric)
+			err = spec.Errorf(contract.StatusFailure, "TlsCertificateManagement: fabric %d removed", fabric)
 			return
 		}
 		delete(c.pending, ccdid)
@@ -652,20 +651,20 @@ func (c *CertificateManagement) provisionClient(ctx context.Context, fields any)
 	}
 	switch {
 	case req.Ccdid > MaxCertificateID: // :419
-		return nil, spec.Errorf(im.StatusConstraintError, "TlsCertificateManagement: CCDID %d", req.Ccdid)
+		return nil, spec.Errorf(contract.StatusConstraintError, "TlsCertificateManagement: CCDID %d", req.Ccdid)
 	case len(req.ClientCertificate) > MaxCertificateBytes: // :420
-		return nil, spec.Errorf(im.StatusConstraintError, "TlsCertificateManagement: certificate of %d bytes", len(req.ClientCertificate))
+		return nil, spec.Errorf(contract.StatusConstraintError, "TlsCertificateManagement: certificate of %d bytes", len(req.ClientCertificate))
 	case !c.port.CertificateValid(ctx, req.ClientCertificate): // :422-426
-		return nil, spec.Errorf(im.StatusDynamicConstraintError, "TlsCertificateManagement: the client certificate is not valid now")
+		return nil, spec.Errorf(contract.StatusDynamicConstraintError, "TlsCertificateManagement: the client certificate is not valid now")
 	case len(req.IntermediateCertificates) > MaxIntermediateCertificates: // :431
-		return nil, spec.Errorf(im.StatusConstraintError, "TlsCertificateManagement: %d intermediate certificates", len(req.IntermediateCertificates))
+		return nil, spec.Errorf(contract.StatusConstraintError, "TlsCertificateManagement: %d intermediate certificates", len(req.IntermediateCertificates))
 	}
 	for _, inter := range req.IntermediateCertificates {
 		if len(inter) > MaxCertificateBytes { // :437
-			return nil, spec.Errorf(im.StatusConstraintError, "TlsCertificateManagement: intermediate certificate of %d bytes", len(inter))
+			return nil, spec.Errorf(contract.StatusConstraintError, "TlsCertificateManagement: intermediate certificate of %d bytes", len(inter))
 		}
 		if !c.port.CertificateValid(ctx, inter) { // :438
-			return nil, spec.Errorf(im.StatusDynamicConstraintError, "TlsCertificateManagement: an intermediate certificate is not valid now")
+			return nil, spec.Errorf(contract.StatusDynamicConstraintError, "TlsCertificateManagement: an intermediate certificate is not valid now")
 		}
 	}
 	fabric := accessingFabric(ctx)
@@ -674,7 +673,7 @@ func (c *CertificateManagement) provisionClient(ctx context.Context, fields any)
 		return nil, err
 	}
 	if !c.port.ClientKeyMatches(ctx, fabric, req.Ccdid, req.ClientCertificate) { // CertificateTableImpl.cpp:526-529, instance :316-318
-		return nil, spec.Errorf(im.StatusDynamicConstraintError, "TlsCertificateManagement: the certificate does not carry CCDID %d's key", req.Ccdid)
+		return nil, spec.Errorf(contract.StatusDynamicConstraintError, "TlsCertificateManagement: the certificate does not carry CCDID %d's key", req.Ccdid)
 	}
 	c.locked(func() {
 		// The checks again, for a command of the fabric in the port's
@@ -707,9 +706,9 @@ func (c *CertificateManagement) checkClientLocked(fabric datatype.FabricIndex, r
 	})
 	switch {
 	case exists: // :450
-		return spec.Errorf(im.StatusAlreadyExists, "TlsCertificateManagement: the client certificate is provisioned")
+		return spec.Errorf(contract.StatusAlreadyExists, "TlsCertificateManagement: the client certificate is provisioned")
 	case c.clientIndex(fabric, req.Ccdid) < 0: // :451
-		return spec.Errorf(im.StatusNotFound, "TlsCertificateManagement: CCDID %d not found", req.Ccdid)
+		return spec.Errorf(contract.StatusNotFound, "TlsCertificateManagement: CCDID %d not found", req.Ccdid)
 	}
 	return nil
 }
@@ -722,7 +721,7 @@ func (c *CertificateManagement) findClient(ctx context.Context, fields any) (any
 		return nil, err
 	}
 	if !req.Ccdid.Null && req.Ccdid.Value > MaxCertificateID { // :484
-		return nil, spec.Errorf(im.StatusConstraintError, "TlsCertificateManagement: CCDID %d", req.Ccdid.Value)
+		return nil, spec.Errorf(contract.StatusConstraintError, "TlsCertificateManagement: CCDID %d", req.Ccdid.Value)
 	}
 	fabric := accessingFabric(ctx)
 	var out []tcmdef.TLSClientCertificateDetailStruct
@@ -734,7 +733,7 @@ func (c *CertificateManagement) findClient(ctx context.Context, fields any) (any
 		}
 	})
 	if len(out) == 0 { // :472, :500
-		return nil, spec.Errorf(im.StatusNotFound, "TlsCertificateManagement: no client certificate")
+		return nil, spec.Errorf(contract.StatusNotFound, "TlsCertificateManagement: no client certificate")
 	}
 	return tcmdef.FindClientCertificateResponse{CertificateDetails: out}, nil
 }
@@ -748,7 +747,7 @@ func (c *CertificateManagement) lookupClient(ctx context.Context, fields any) (a
 		return nil, err
 	}
 	if len(req.Fingerprint) > MaxFingerprintBytes { // :513
-		return nil, spec.Errorf(im.StatusConstraintError, "TlsCertificateManagement: fingerprint of %d bytes", len(req.Fingerprint))
+		return nil, spec.Errorf(contract.StatusConstraintError, "TlsCertificateManagement: fingerprint of %d bytes", len(req.Fingerprint))
 	}
 	fabric := accessingFabric(ctx)
 	c.mu.Lock()
@@ -758,7 +757,7 @@ func (c *CertificateManagement) lookupClient(ctx context.Context, fields any) (a
 			return tcmdef.LookupClientCertificateResponse{Ccdid: e.CCDID}, nil
 		}
 	}
-	return nil, spec.Errorf(im.StatusNotFound, "TlsCertificateManagement: no client certificate of the fingerprint") // :527
+	return nil, spec.Errorf(contract.StatusNotFound, "TlsCertificateManagement: no client certificate of the fingerprint") // :527
 }
 
 // removeClient carries out RemoveClientCertificate. Mirrors chip
@@ -771,7 +770,7 @@ func (c *CertificateManagement) removeClient(ctx context.Context, fields any) (a
 		return nil, err
 	}
 	if req.Ccdid > MaxCertificateID { // :540
-		return nil, spec.Errorf(im.StatusConstraintError, "TlsCertificateManagement: CCDID %d", req.Ccdid)
+		return nil, spec.Errorf(contract.StatusConstraintError, "TlsCertificateManagement: CCDID %d", req.Ccdid)
 	}
 	fabric := accessingFabric(ctx)
 	ref := certRef{fabric, req.Ccdid}
@@ -791,12 +790,12 @@ func (c *CertificateManagement) removeClient(ctx context.Context, fields any) (a
 		unmark(c.removingClients, ref)
 		marked = false
 		if inUse {
-			err = spec.Errorf(im.StatusInvalidInState, "TlsCertificateManagement: CCDID %d is in use", req.Ccdid)
+			err = spec.Errorf(contract.StatusInvalidInState, "TlsCertificateManagement: CCDID %d is in use", req.Ccdid)
 			return
 		}
 		i := c.clientIndex(fabric, req.Ccdid)
 		if i < 0 { // instance :430-434
-			err = spec.Errorf(im.StatusNotFound, "TlsCertificateManagement: CCDID %d not found", req.Ccdid)
+			err = spec.Errorf(contract.StatusNotFound, "TlsCertificateManagement: CCDID %d not found", req.Ccdid)
 			return
 		}
 		prev := cloneRecord(c.rec)
@@ -968,7 +967,7 @@ func portError(what string, err error) error {
 	if specserver.CarriesStatus(err) {
 		return err
 	}
-	return spec.Errorf(im.StatusFailure, "tls: %s refused: %w", what, err)
+	return spec.Errorf(contract.StatusFailure, "tls: %s refused: %w", what, err)
 }
 
 // MatterStart implements [contract.Lifecycle]: it starts the

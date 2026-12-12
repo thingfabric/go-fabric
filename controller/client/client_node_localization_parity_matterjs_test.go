@@ -22,11 +22,11 @@ import (
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	bscdef "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	unitdef "thingfabric.dev/go-fabric/cluster/spec/unitlocalization"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -99,7 +99,7 @@ func TestClientNodeSendsConstraintBreakingWriteParity(t *testing.T) {
 		t.Parallel()
 		cp := setup(t)
 		path := cp.lightPath(bscdef.ClusterID, bscdef.AttrCurrentSensitivityLevel)
-		if err := write(t, cp, interaction.WriteRequest{Path: path, Value: uint8Val(5)}); statusOf(err) != im.StatusConstraintError {
+		if err := write(t, cp, interaction.WriteRequest{Path: path, Value: uint8Val(5)}); statusOf(err) != contract.StatusConstraintError {
 			t.Fatalf("write of CurrentSensitivityLevel 5: %v, want CONSTRAINT_ERROR from the device", err)
 		}
 		if v := deviceValue(t, cp, path); v.El.Uint != 0 {
@@ -115,7 +115,7 @@ func TestClientNodeSendsConstraintBreakingWriteParity(t *testing.T) {
 		cp := setup(t)
 		path := attributePath(0, basicinfo.ClusterID, basicinfo.AttrNodeLabel)
 		before, _ := imageValue(cp.node, path)
-		if err := write(t, cp, interaction.WriteRequest{Path: path, Value: strVal(strings.Repeat("x", 33))}); statusOf(err) != im.StatusConstraintError {
+		if err := write(t, cp, interaction.WriteRequest{Path: path, Value: strVal(strings.Repeat("x", 33))}); statusOf(err) != contract.StatusConstraintError {
 			t.Fatalf("write of a 33-character NodeLabel: %v, want CONSTRAINT_ERROR from the device", err)
 		}
 		if v := deviceValue(t, cp, path); !reflect.DeepEqual(v.El, before.El) {

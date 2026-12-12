@@ -19,7 +19,6 @@ import (
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // EnergyEvse (0x0099). The chip sources, cited below by file name and line:
@@ -1221,7 +1220,7 @@ func (s *EvseServer) validateTargets(schedules []evse.ChargingTargetScheduleStru
 			}
 			if soc { // :540-547
 				if t.TargetSoC == nil {
-					return spec.Errorf(im.StatusInvalidCommand, "energy: SoCReporting without TargetSoC")
+					return spec.Errorf(contract.StatusInvalidCommand, "energy: SoCReporting without TargetSoC")
 				}
 				if *t.TargetSoC > evseMaxTargetSoC {
 					return demConstraint("TargetSoC %d", *t.TargetSoC)
@@ -1237,7 +1236,7 @@ func (s *EvseServer) validateTargets(schedules []evse.ChargingTargetScheduleStru
 			}
 		}
 		if len(sch.ChargingTargets) > evseMaxTargetsPerDay { // :564-565
-			return spec.Errorf(im.StatusResourceExhausted, "energy: %d targets in a day", len(sch.ChargingTargets))
+			return spec.Errorf(contract.StatusResourceExhausted, "energy: %d targets in a day", len(sch.ChargingTargets))
 		}
 	}
 	return nil
@@ -1294,7 +1293,7 @@ func mergeTargets(current, updates []evse.ChargingTargetScheduleStruct) ([]evse.
 		}
 		if !found { // :343-366
 			if len(next) >= evseMaxTargetsDays {
-				return nil, spec.Errorf(im.StatusResourceExhausted, "energy: more than %d target schedules", evseMaxTargetsDays)
+				return nil, spec.Errorf(contract.StatusResourceExhausted, "energy: more than %d target schedules", evseMaxTargetsDays)
 			}
 			next = append(next, n.Clone())
 		}
@@ -1331,7 +1330,7 @@ func (s *EvseServer) MatterWriteAttribute(_ context.Context, attrID datatype.Att
 	}
 	mA, ok := value.(int64)
 	if !ok {
-		return spec.Errorf(im.StatusInvalidDataType, "energy: UserMaximumChargeCurrent %T", value)
+		return spec.Errorf(contract.StatusInvalidDataType, "energy: UserMaximumChargeCurrent %T", value)
 	}
 	s.lock()
 	defer s.unlock()

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -50,15 +51,15 @@ func TestErrorfWraps(t *testing.T) {
 		is   []error
 		isnt error
 	}{
-		{spec.Errorf(im.StatusConstraintError, "x: %w", sentinel), "x: sentinel", []error{sentinel}, other},
-		{spec.Errorf(im.StatusConstraintError, "%w and %w", sentinel, other), "sentinel and other", []error{sentinel, other}, nil},
-		{spec.Errorf(im.StatusConstraintError, "plain %d", 7), "plain 7", nil, sentinel},
+		{spec.Errorf(contract.StatusConstraintError, "x: %w", sentinel), "x: sentinel", []error{sentinel}, other},
+		{spec.Errorf(contract.StatusConstraintError, "%w and %w", sentinel, other), "sentinel and other", []error{sentinel, other}, nil},
+		{spec.Errorf(contract.StatusConstraintError, "plain %d", 7), "plain 7", nil, sentinel},
 	} {
 		if tc.err.Error() != tc.msg {
 			t.Errorf("message %q, want %q", tc.err, tc.msg)
 		}
 		var se im.StatusCodeError
-		if !errors.As(tc.err, &se) || se.MatterStatusCode() != im.StatusConstraintError {
+		if !errors.As(tc.err, &se) || se.MatterStatusCode() != contract.StatusConstraintError {
 			t.Errorf("%q: status lost", tc.err)
 		}
 		for _, w := range tc.is {

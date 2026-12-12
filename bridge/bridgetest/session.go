@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -33,7 +34,7 @@ var ErrHandshake = errors.New("bridgetest: session handshake failed")
 // StatusError is an interaction the device ended with an IM
 // StatusResponse instead of the expected message.
 type StatusError struct {
-	Status im.StatusCode
+	Status contract.Status
 }
 
 func (e *StatusError) Error() string {
@@ -189,7 +190,7 @@ func (f encodable) EncodeTLV(e *tlv.Encoder, tag tlv.Tag) { f(e, tag) }
 // Write writes one attribute and returns the status the device reported
 // for it. value encodes the attribute value under the tag it is given; it
 // goes as one AttributeDataIB, a list value included.
-func (s *Session) Write(ctx context.Context, path im.ConcreteAttributePath, value func(e *tlv.Encoder, tag tlv.Tag)) (im.StatusCode, error) {
+func (s *Session) Write(ctx context.Context, path im.ConcreteAttributePath, value func(e *tlv.Encoder, tag tlv.Tag)) (contract.Status, error) {
 	if s.closed() {
 		return 0, ErrSessionClosed
 	}
@@ -211,7 +212,7 @@ type InvokeResult struct {
 	Command datatype.CommandID
 	Fields  TLV
 	// Status is the CommandStatusIB status; Success alongside Fields.
-	Status im.StatusCode
+	Status contract.Status
 	// ClusterStatus is the cluster-specific status, when HasClusterStatus.
 	ClusterStatus    uint8
 	HasClusterStatus bool
@@ -232,7 +233,7 @@ func (s *Session) Invoke(ctx context.Context, path im.ConcreteCommandPath, field
 	}
 	res, err := s.ix.Invoke(ctx, path.Endpoint, spec.CustomRequest{Cluster: path.Cluster, Command: path.Command, Fields: payload}, interaction.InvokeOptions{})
 	var se *interaction.StatusError
-	if err != nil && (!errors.As(err, &se) || res.Status == im.StatusSuccess) {
+	if err != nil && (!errors.As(err, &se) || res.Status == contract.StatusSuccess) {
 		// Not a CommandStatusIB: interaction.Invoke returns the result of
 		// one alongside its *StatusError, a StatusResponse with none.
 		return nil, s.failure(err)

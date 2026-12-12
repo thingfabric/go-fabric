@@ -20,7 +20,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/caseauth"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/secure/mattercert"
@@ -54,7 +53,7 @@ const (
 	invalidFabricByte = 0
 )
 
-func statusErr(s im.StatusCode, format string, args ...any) error {
+func statusErr(s contract.Status, format string, args ...any) error {
 	return spec.Errorf(s, "JointFabricAdministrator: "+format, args...)
 }
 
@@ -446,7 +445,7 @@ func windowOpen(w core.WindowController) bool {
 func (a *Administrator) openJointCommissioningWindow(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[jfadef.OpenJointCommissioningWindowRequest](fields)
 	if !ok {
-		return nil, statusErr(im.StatusInvalidCommand, "OpenJointCommissioningWindow payload %T", fields)
+		return nil, statusErr(contract.StatusInvalidCommand, "OpenJointCommissioningWindow payload %T", fields)
 	}
 	fabricIndex, _ := accessing(ctx)
 	fabrics, window, armed := a.node()
@@ -462,28 +461,28 @@ func (a *Administrator) openJointCommissioningWindow(ctx context.Context, fields
 	// joint-fabric-administrator-server.cpp:223-226, :346-349).
 	switch {
 	case err != nil: // :197
-		return nil, spec.ClusterErrorf(im.StatusFailure, uint8(jfadef.ICACCSRResponseStatusCodePakeParameterError), "JointFabricAdministrator: the accessing fabric is not the node's")
+		return nil, spec.ClusterErrorf(contract.StatusFailure, uint8(jfadef.ICACCSRResponseStatusCodePakeParameterError), "JointFabricAdministrator: the accessing fabric is not the node's")
 	case a.administratorFabricIndex() == 0: // :198-202
-		return nil, spec.ClusterErrorf(im.StatusFailure, uint8(jfadef.ICACCSRResponseStatusCodeInvalidAdministratorFabricIndex), "JointFabricAdministrator: AdministratorFabricIndex is null")
+		return nil, spec.ClusterErrorf(contract.StatusFailure, uint8(jfadef.ICACCSRResponseStatusCodeInvalidAdministratorFabricIndex), "JointFabricAdministrator: AdministratorFabricIndex is null")
 	case armed: // :203
-		return nil, spec.ClusterErrorf(im.StatusFailure, uint8(jfadef.ICACCSRResponseStatusCodeBusy), "JointFabricAdministrator: the fail-safe is armed")
+		return nil, spec.ClusterErrorf(contract.StatusFailure, uint8(jfadef.ICACCSRResponseStatusCodeBusy), "JointFabricAdministrator: the fail-safe is armed")
 	case window == nil:
-		return nil, statusErr(im.StatusFailure, "no commissioning window")
+		return nil, statusErr(contract.StatusFailure, "no commissioning window")
 	case windowOpen(window): // :205
-		return nil, spec.ClusterErrorf(im.StatusFailure, uint8(jfadef.ICACCSRResponseStatusCodeBusy), "JointFabricAdministrator: a commissioning window is open")
+		return nil, spec.ClusterErrorf(contract.StatusFailure, uint8(jfadef.ICACCSRResponseStatusCodeBusy), "JointFabricAdministrator: a commissioning window is open")
 	case req.Iterations < minIterations || req.Iterations > maxIterations, // :206-207
 		len(req.Salt) < minSaltLength || len(req.Salt) > maxSaltLength,                             // :208-209
 		req.CommissioningTimeout > maxWindowSeconds || req.CommissioningTimeout < minWindowSeconds, // :211-212
 		req.Discriminator > maxDiscriminator,                                                       // :213
 		len(req.PakePasscodeVerifier) != verifierLength:                                            // :215-216
-		return nil, statusErr(im.StatusInvalidCommand, "OpenJointCommissioningWindow parameters out of bounds")
+		return nil, statusErr(contract.StatusInvalidCommand, "OpenJointCommissioningWindow parameters out of bounds")
 	}
 	if err := window.OpenWindow(ctx, core.OpenWindowParams{ // :217-219
 		CommissioningTimeoutSeconds: req.CommissioningTimeout, PAKEPasscodeVerifier: req.PakePasscodeVerifier,
 		Discriminator: req.Discriminator, Iterations: req.Iterations, Salt: req.Salt,
 		AdminFabricIndex: fabricIndex, AdminVendorID: fabric.VendorID, JointFabric: true,
 	}); err != nil {
-		return nil, statusErr(im.StatusInvalidCommand, "OpenJointCommissioningWindow: %v", err)
+		return nil, statusErr(contract.StatusInvalidCommand, "OpenJointCommissioningWindow: %v", err)
 	}
 	return nil, nil
 }
@@ -499,18 +498,18 @@ func (a *Administrator) openJointCommissioningWindow(ctx context.Context, fields
 func (a *Administrator) announceJointFabricAdministrator(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[jfadef.AnnounceJointFabricAdministratorRequest](fields)
 	if !ok {
-		return nil, statusErr(im.StatusInvalidCommand, "AnnounceJointFabricAdministrator payload %T", fields)
+		return nil, statusErr(contract.StatusInvalidCommand, "AnnounceJointFabricAdministrator payload %T", fields)
 	}
 	fabricIndex, _ := accessing(ctx)
 	a.mu.Lock()
 	a.vidVerified = 0                            // :249-250
 	if req.EndpointId == jcm.InvalidEndpointID { // :272
 		a.mu.Unlock()
-		return nil, statusErr(im.StatusConstraintError, "AnnounceJointFabricAdministrator: invalid endpoint")
+		return nil, statusErr(contract.StatusConstraintError, "AnnounceJointFabricAdministrator: invalid endpoint")
 	}
 	if a.announce != nil { // :276
 		a.mu.Unlock()
-		return nil, statusErr(im.StatusBusy, "an announcement is in progress")
+		return nil, statusErr(contract.StatusBusy, "an announcement is in progress")
 	}
 	run, cancel := context.WithCancel(ctx)
 	tok := &announcement{cancel: cancel}
@@ -536,7 +535,7 @@ func (a *Administrator) announceJointFabricAdministrator(ctx context.Context, fi
 	// which ends the announcement under the lock: a verification the
 	// expiry ended is not marked after it.
 	if result != jcm.Success || run.Err() != nil || a.announce != tok { // :256-266
-		return nil, statusErr(im.StatusFailure, "trust verification: %s", result)
+		return nil, statusErr(contract.StatusFailure, "trust verification: %s", result)
 	}
 	a.vidVerified = fabricIndex // :259
 	return nil, nil
@@ -556,17 +555,17 @@ func (a *Administrator) icacCSRRequest(ctx context.Context, _ any) (any, error) 
 	a.mu.Unlock()
 	switch {
 	case !isCASE: // :322-323
-		return nil, statusErr(im.StatusInvalidCommand, "ICACCSRRequest outside CASE")
+		return nil, statusErr(contract.StatusInvalidCommand, "ICACCSRRequest outside CASE")
 	case !armed: // :325-326
-		return nil, statusErr(im.StatusFailsafeRequired, "ICACCSRRequest without the fail-safe")
+		return nil, statusErr(contract.StatusFailsafeRequired, "ICACCSRRequest without the fail-safe")
 	case invoked: // :328
-		return nil, statusErr(im.StatusConstraintError, "AddICAC was invoked")
+		return nil, statusErr(contract.StatusConstraintError, "AddICAC was invoked")
 	case !verified: // :330-331
-		return nil, spec.ClusterErrorf(im.StatusFailure, uint8(jfadef.ICACCSRResponseStatusCodeVidNotVerified), "JointFabricAdministrator: the accessing fabric's VID is not verified")
+		return nil, spec.ClusterErrorf(contract.StatusFailure, uint8(jfadef.ICACCSRResponseStatusCodeVidNotVerified), "JointFabricAdministrator: the accessing fabric's VID is not verified")
 	case a.administratorFabricIndex() == 0: // :333-337
-		return nil, spec.ClusterErrorf(im.StatusFailure, uint8(jfadef.ICACCSRResponseStatusCodeInvalidAdministratorFabricIndex), "JointFabricAdministrator: AdministratorFabricIndex is null")
+		return nil, spec.ClusterErrorf(contract.StatusFailure, uint8(jfadef.ICACCSRResponseStatusCodeInvalidAdministratorFabricIndex), "JointFabricAdministrator: AdministratorFabricIndex is null")
 	case a.port == nil: // :339
-		return nil, statusErr(im.StatusFailure, "no AdministratorPort")
+		return nil, statusErr(contract.StatusFailure, "no AdministratorPort")
 	}
 	csr, err := a.port.IcacCsr(ctx) // :340
 	if err != nil {
@@ -576,7 +575,7 @@ func (a *Administrator) icacCSRRequest(ctx context.Context, _ any) (any, error) 
 		if specserver.CarriesStatus(err) {
 			return nil, err
 		}
-		return nil, statusErr(im.StatusFailure, "IcacCsr: %v", err)
+		return nil, statusErr(contract.StatusFailure, "IcacCsr: %v", err)
 	}
 	return jfadef.IcaccsrResponse{StatusCode: jfadef.ICACCSRResponseStatusCodeOk, Icaccsr: &csr}, nil // :342-343
 }
@@ -599,21 +598,21 @@ func (a *Administrator) icacCSRRequest(ctx context.Context, _ any) (any, error) 
 func (a *Administrator) addICAC(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[jfadef.AddIcacRequest](fields)
 	if !ok {
-		return nil, statusErr(im.StatusInvalidCommand, "AddICAC payload %T", fields)
+		return nil, statusErr(contract.StatusInvalidCommand, "AddICAC payload %T", fields)
 	}
 	fabricIndex, isCASE := accessing(ctx)
 	fabrics, _, _ := a.node()
 	armed := a.armedFor(fabricIndex)
 	switch {
 	case !isCASE: // :366-367
-		return nil, statusErr(im.StatusInvalidCommand, "AddICAC outside CASE")
+		return nil, statusErr(contract.StatusInvalidCommand, "AddICAC outside CASE")
 	case !armed: // :369-370
-		return nil, statusErr(im.StatusFailsafeRequired, "AddICAC without the fail-safe")
+		return nil, statusErr(contract.StatusFailsafeRequired, "AddICAC without the fail-safe")
 	}
 	a.mu.Lock()
 	if a.addICACInvoked { // :372
 		a.mu.Unlock()
-		return nil, statusErr(im.StatusConstraintError, "AddICAC was invoked")
+		return nil, statusErr(contract.StatusConstraintError, "AddICAC was invoked")
 	}
 	a.addICACInvoked = true // :373
 	a.mu.Unlock()

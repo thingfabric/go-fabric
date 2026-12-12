@@ -59,7 +59,7 @@ func TestLateWriteOnSupersededInstanceAdvancesServedVersion(t *testing.T) {
 			live, _ := assemble(next)
 			oldBefore, liveBefore := version(old), version(live)
 			res := old.Write(context.Background(), contract.InternalSubject(), path, im.AttributeValue{Value: "Garden"})
-			if len(res) != 1 || res[0].Status != im.StatusSuccess {
+			if len(res) != 1 || res[0].Status != contract.StatusSuccess {
 				t.Fatalf("write %+v", res)
 			}
 			if got := live.Read(context.Background(), contract.InternalSubject(), path)[0].Value.Value; got != "Garden" {

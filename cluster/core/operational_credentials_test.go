@@ -189,7 +189,7 @@ func TestOpcreds_AttestationRequest_BadNonce(t *testing.T) {
 	// before the handler: the request schema bounds the nonce to 32 bytes
 	// (operational-credentials.element.ts:62) and is validated before the
 	// invoker (CommandInvokeResponse.ts:486).
-	if got := statusOf(err); got != im.StatusInvalidCommand {
+	if got := statusOf(err); got != contract.StatusInvalidCommand {
 		t.Fatalf("bad nonce length: %v (status 0x%02X), want INVALID_COMMAND", err, got)
 	}
 }
@@ -232,7 +232,7 @@ func TestOpcreds_CertChainRequest_InvalidType(t *testing.T) {
 	_, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x02, opcredsdef.CertificateChainRequestRequest{CertificateType: opcredsdef.CertificateChainTypeEnum(99)})
 	// matter.js OperationalCredentialsServer.ts:155-163 (db021da0):
 	// InvalidCommand (review II, W6-test-17).
-	if got := statusOf(err); got != im.StatusInvalidCommand {
+	if got := statusOf(err); got != contract.StatusInvalidCommand {
 		t.Fatalf("invalid cert chain type: %v (status 0x%02X), want INVALID_COMMAND", err, got)
 	}
 }
@@ -250,7 +250,7 @@ func TestOpcreds_CSRRequest_BadNonce(t *testing.T) {
 	// before the handler: the request schema bounds the nonce to 32 bytes
 	// (operational-credentials.element.ts:85) and is validated before the
 	// invoker (CommandInvokeResponse.ts:486).
-	if got := statusOf(err); got != im.StatusInvalidCommand {
+	if got := statusOf(err); got != contract.StatusInvalidCommand {
 		t.Fatalf("bad CSRNonce: %v (status 0x%02X), want INVALID_COMMAND", err, got)
 	}
 }
@@ -343,8 +343,8 @@ func TestOpcreds_AddNOC_BadIPK(t *testing.T) {
 		IpkValue:      make([]byte, 8), // not 16
 		AdminVendorId: 0xFFF1,
 	})
-	var sc interface{ MatterStatusCode() im.StatusCode }
-	if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusConstraintError {
+	var sc interface{ MatterStatusCode() contract.Status }
+	if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusConstraintError {
 		t.Fatalf("AddNOC bad IPK = %v, want CONSTRAINT_ERROR", err)
 	}
 }
@@ -482,8 +482,8 @@ func TestOpcreds_UpdateNOCConsumesTheCSRFromAnySessionOfTheFabric(t *testing.T) 
 		oc, _, fabricIndex := setup(t)
 		other := core.WithInvokeSession(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabricIndex + 1, FabricFiltered: true}), &clientSession{3})
 		_, err := oc.MatterInvoke(other, 0x07, opcredsdef.UpdateNocRequest{NocValue: []byte{0x15, 0x18}})
-		var sc interface{ MatterStatusCode() im.StatusCode }
-		if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusConstraintError {
+		var sc interface{ MatterStatusCode() contract.Status }
+		if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusConstraintError {
 			t.Errorf("UpdateNOC on another fabric's session = %v, want ConstraintError", err)
 		}
 	})
@@ -530,8 +530,8 @@ func TestOpcreds_AddTrustedRoot_MalformedCert(t *testing.T) {
 	_, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), 0x0B, opcredsdef.AddTrustedRootCertificateRequest{
 		RootCaCertificate: []byte{0xDE, 0xAD},
 	})
-	if specserver.StatusOf(err) != im.StatusInvalidCommand {
-		t.Fatalf("malformed root cert: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidCommand)
+	if specserver.StatusOf(err) != contract.StatusInvalidCommand {
+		t.Fatalf("malformed root cert: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusInvalidCommand)
 	}
 }
 
@@ -552,8 +552,8 @@ func TestOpcreds_Write_ReadOnly(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
 	_, err := oc.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002, uint8(10))
-	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Fatalf("write to read-only attr: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedWrite {
+		t.Fatalf("write to read-only attr: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedWrite)
 	}
 }
 
@@ -561,8 +561,8 @@ func TestOpcreds_Invoke_UnknownCmd(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
 	_, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFF, nil)
-	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
-		t.Fatalf("unknown command: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
+		t.Fatalf("unknown command: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedCommand)
 	}
 }
 
@@ -864,8 +864,8 @@ func TestAddTrustedRoot_DuplicateRootInSameFailSafe(t *testing.T) {
 	_, err := oc.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{
 		RootCaCertificate: rootRaw,
 	})
-	if specserver.StatusOf(err) != im.StatusConstraintError {
-		t.Fatalf("second AddTrustedRootCertificate (duplicate-root guard): status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
+	if specserver.StatusOf(err) != contract.StatusConstraintError {
+		t.Fatalf("second AddTrustedRootCertificate (duplicate-root guard): status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusConstraintError)
 	}
 }
 
@@ -892,8 +892,8 @@ func TestAddTrustedRoot_AfterNOCCommandRejected(t *testing.T) {
 	_, err = oc.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{
 		RootCaCertificate: rootRaw2,
 	})
-	if specserver.StatusOf(err) != im.StatusConstraintError {
-		t.Fatalf("AddTrustedRootCertificate after AddNOC (nocWasInvoked guard): status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
+	if specserver.StatusOf(err) != contract.StatusConstraintError {
+		t.Fatalf("AddTrustedRootCertificate after AddNOC (nocWasInvoked guard): status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusConstraintError)
 	}
 }
 
@@ -1359,7 +1359,7 @@ func TestOpcreds_UpdateFabricLabelInvalidArgType(t *testing.T) {
 	oc := newOpcreds(t)
 	_, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x09, "wrong-type")
 	var sce im.StatusCodeError
-	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusInvalidCommand {
+	if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusInvalidCommand {
 		t.Fatalf("a wrong UpdateFabricLabelRequest type: %v, want INVALID_COMMAND", err)
 	}
 }
@@ -1380,20 +1380,20 @@ func TestOpcreds_UpdateFabricLabelLabelTooLong(t *testing.T) {
 		t.Fatal("UpdateFabricLabel long label: expected IM error, got nil")
 	}
 	type statusCoder interface {
-		MatterStatusCode() im.StatusCode
+		MatterStatusCode() contract.Status
 	}
 	sce, ok := err.(statusCoder)
 	if !ok {
 		t.Fatalf("error type = %T, want StatusCodeError", err)
 	}
-	if sce.MatterStatusCode() != im.StatusConstraintError {
+	if sce.MatterStatusCode() != contract.StatusConstraintError {
 		t.Fatalf("MatterStatusCode() = %v, want StatusConstraintError (0x87)", sce.MatterStatusCode())
 	}
 }
 
 // opcredsStatusCoder is the optional interface a cluster-command error
 // implements when it carries a well-typed Matter IM status code.
-type opcredsStatusCoder interface{ MatterStatusCode() im.StatusCode }
+type opcredsStatusCoder interface{ MatterStatusCode() contract.Status }
 
 // TestOpcreds_MalformedArgsReturnInvalidCommand pins that a malformed command
 // argument — a wrong-length attestation/CSR nonce or an unknown
@@ -1429,7 +1429,7 @@ func TestOpcreds_MalformedArgsReturnInvalidCommand(t *testing.T) {
 			if !errors.As(err, &sc) {
 				t.Fatalf("%s: error %v does not implement MatterStatusCode() — want InvalidCommand", tc.name, err)
 			}
-			if got := sc.MatterStatusCode(); got != im.StatusInvalidCommand {
+			if got := sc.MatterStatusCode(); got != contract.StatusInvalidCommand {
 				t.Errorf("%s: MatterStatusCode()=0x%02X, want StatusInvalidCommand (0x85)", tc.name, uint8(got))
 			}
 		})
@@ -1465,7 +1465,7 @@ func TestOpcreds_CSRForAddNOCRejectedByUpdateNOC(t *testing.T) {
 	if !errors.As(err, &sc) {
 		t.Fatalf("UpdateNOC error %v does not implement MatterStatusCode() — want ConstraintError", err)
 	}
-	if got := sc.MatterStatusCode(); got != im.StatusConstraintError {
+	if got := sc.MatterStatusCode(); got != contract.StatusConstraintError {
 		t.Errorf("MatterStatusCode()=0x%02X, want StatusConstraintError (0x87)", uint8(got))
 	}
 }
@@ -1494,7 +1494,7 @@ func TestOpcreds_CSRRequestRequiresArmedFailSafe(t *testing.T) {
 	if !errors.As(invokeErr, &sc) {
 		t.Fatalf("CSRRequest error %v does not implement MatterStatusCode() — want FailsafeRequired", invokeErr)
 	}
-	if got := sc.MatterStatusCode(); got != im.StatusFailsafeRequired {
+	if got := sc.MatterStatusCode(); got != contract.StatusFailsafeRequired {
 		t.Errorf("MatterStatusCode()=0x%02X, want StatusFailsafeRequired (0xCA)", uint8(got))
 	}
 }
@@ -1520,7 +1520,7 @@ func TestOpcreds_CSRRequestAfterNOCRejected(t *testing.T) {
 	if !errors.As(err, &sc) {
 		t.Fatalf("CSRRequest error %v does not implement MatterStatusCode() — want ConstraintError", err)
 	}
-	if got := sc.MatterStatusCode(); got != im.StatusConstraintError {
+	if got := sc.MatterStatusCode(); got != contract.StatusConstraintError {
 		t.Errorf("MatterStatusCode()=0x%02X, want StatusConstraintError (0x87)", uint8(got))
 	}
 }

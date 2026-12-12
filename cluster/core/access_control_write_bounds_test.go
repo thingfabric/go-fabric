@@ -15,7 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestACLWriteRejectsInvalidTargetIDs is the boundary table of the ACL
@@ -68,7 +67,7 @@ func TestACLWriteRejectsInvalidTargetIDs(t *testing.T) {
 			switch {
 			case tc.ok && err != nil:
 				t.Fatalf("write refused: %v", err)
-			case !tc.ok && statusOf(err) != im.StatusConstraintError:
+			case !tc.ok && statusOf(err) != contract.StatusConstraintError:
 				t.Fatalf("write = %v (status %v), want CONSTRAINT_ERROR", err, statusOf(err))
 			}
 		})
@@ -120,7 +119,7 @@ func TestACLExtensionDataBounds(t *testing.T) {
 			switch {
 			case tc.ok && err != nil:
 				t.Fatalf("Data %s refused: %v", fmt.Sprintf("% X", data), err)
-			case !tc.ok && statusOf(err) != im.StatusConstraintError:
+			case !tc.ok && statusOf(err) != contract.StatusConstraintError:
 				t.Fatalf("Data %s = %v (status %v), want CONSTRAINT_ERROR", fmt.Sprintf("% X", data), err, statusOf(err))
 			}
 		})

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
@@ -170,7 +171,7 @@ func TestWriteWithoutPrivilegeIsUnsupportedAccess(t *testing.T) {
 		aclEntry(e, privilegeView, uint64(otherAdminNode))
 		_ = e.EndContainer()
 	})
-	if err != nil || status != im.StatusSuccess {
+	if err != nil || status != contract.StatusSuccess {
 		t.Fatalf("ACL write = %s, %v", status, err)
 	}
 	viewer, err := c.CASEAs(ctx, otherAdminNode)
@@ -187,10 +188,10 @@ func TestWriteWithoutPrivilegeIsUnsupportedAccess(t *testing.T) {
 	label := func(s string) func(e *tlv.Encoder, tag tlv.Tag) {
 		return func(e *tlv.Encoder, tag tlv.Tag) { e.PutUTF8(tag, s) }
 	}
-	if status, err := viewer.Write(ctx, attr(0, clusterBasicInformation, attrNodeLabel), label("viewer")); err != nil || status != im.StatusUnsupportedAccess {
+	if status, err := viewer.Write(ctx, attr(0, clusterBasicInformation, attrNodeLabel), label("viewer")); err != nil || status != contract.StatusUnsupportedAccess {
 		t.Errorf("viewer NodeLabel write = %s, %v; want UNSUPPORTED_ACCESS", status, err)
 	}
-	if status, err := admin.Write(ctx, attr(0, clusterBasicInformation, attrNodeLabel), label("admin")); err != nil || status != im.StatusSuccess {
+	if status, err := admin.Write(ctx, attr(0, clusterBasicInformation, attrNodeLabel), label("admin")); err != nil || status != contract.StatusSuccess {
 		t.Errorf("administrator NodeLabel write = %s, %v; want SUCCESS", status, err)
 	}
 }

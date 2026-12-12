@@ -262,7 +262,7 @@ func TestFabricScopedReadFailureAnswersFailure(t *testing.T) {
 					return res[0], fs.calls
 				}
 				clean, calls := read(0)
-				if clean.Status != im.StatusSuccess {
+				if clean.Status != contract.StatusSuccess {
 					t.Fatalf("read without a store fault: status %v, want SUCCESS", clean.Status)
 				}
 				want := fabricsOfList(t, clean.Value.Value)
@@ -271,9 +271,9 @@ func TestFabricScopedReadFailureAnswersFailure(t *testing.T) {
 				}
 				for n := 1; n <= calls; n++ {
 					res, _ := read(n)
-					if res.Status != im.StatusFailure {
+					if res.Status != contract.StatusFailure {
 						var got any = res.Status
-						if res.Status == im.StatusSuccess {
+						if res.Status == contract.StatusSuccess {
 							got = fmt.Sprintf("SUCCESS with fabrics %v", fabricsOfList(t, res.Value.Value))
 						}
 						t.Errorf("store call %d of %d failed: answered %v, want FAILURE", n, calls, got)
@@ -332,12 +332,12 @@ func TestFabricScopedReadNotOkOnARequest(t *testing.T) {
 		name      string
 		ctx       context.Context
 		attribute datatype.AttributeID
-		want      im.StatusCode
+		want      contract.Status
 	}{
-		{"served fabric-scoped attribute", request, 0x0001, im.StatusFailure},
-		{"unserved fabric-scoped attribute", request, 0x0000, im.StatusUnsupportedAttribute},
-		{"attribute that is not fabric-scoped", request, 0x0002, im.StatusSuccess},
-		{"fabric-scoped attribute read by the node itself", contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001, im.StatusSuccess},
+		{"served fabric-scoped attribute", request, 0x0001, contract.StatusFailure},
+		{"unserved fabric-scoped attribute", request, 0x0000, contract.StatusUnsupportedAttribute},
+		{"attribute that is not fabric-scoped", request, 0x0002, contract.StatusSuccess},
+		{"fabric-scoped attribute read by the node itself", contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001, contract.StatusSuccess},
 	} {
 		path := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x003E, Attribute: tc.attribute, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		res := d.Read(tc.ctx, contract.SubjectOf(tc.ctx), path)

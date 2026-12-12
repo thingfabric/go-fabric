@@ -10,8 +10,8 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -33,7 +33,7 @@ func node(t *testing.T, put func(*tlv.Encoder)) spec.Node {
 
 var anon = tlv.AnonymousTag()
 
-func wantStatus(t *testing.T, what string, err error, status im.StatusCode) {
+func wantStatus(t *testing.T, what string, err error, status contract.Status) {
 	t.Helper()
 	var fe *spec.FieldError
 	if !errors.As(err, &fe) || fe.MatterStatusCode() != status || !fe.FieldsContainerConsumed() || fe.Error() == "" {
@@ -55,38 +55,38 @@ func TestScalarDecoders(t *testing.T) {
 	if v, err := spec.DecodeUint[uint16](16)(u); err != nil || v != 300 {
 		t.Errorf("uint16 %v %v", v, err)
 	}
-	wantStatus(t, "uint8 overflow", second(spec.DecodeUint[uint8](8)(u)), im.StatusConstraintError)
-	wantStatus(t, "uint bound", second(spec.DecodeUintIn[uint16](16, 0, 100)(u)), im.StatusConstraintError)
-	wantStatus(t, "uint of a signed", second(spec.DecodeUint[uint8](8)(i)), im.StatusInvalidCommand)
+	wantStatus(t, "uint8 overflow", second(spec.DecodeUint[uint8](8)(u)), contract.StatusConstraintError)
+	wantStatus(t, "uint bound", second(spec.DecodeUintIn[uint16](16, 0, 100)(u)), contract.StatusConstraintError)
+	wantStatus(t, "uint of a signed", second(spec.DecodeUint[uint8](8)(i)), contract.StatusInvalidCommand)
 	if v, err := spec.DecodeInt[int8](8)(i); err != nil || v != -5 {
 		t.Errorf("int8 %v %v", v, err)
 	}
-	wantStatus(t, "int bound", second(spec.DecodeIntIn[int16](16, 0, 10)(i)), im.StatusConstraintError)
-	wantStatus(t, "int of a bool", second(spec.DecodeInt[int8](8)(b)), im.StatusInvalidCommand)
+	wantStatus(t, "int bound", second(spec.DecodeIntIn[int16](16, 0, 10)(i)), contract.StatusConstraintError)
+	wantStatus(t, "int of a bool", second(spec.DecodeInt[int8](8)(b)), contract.StatusInvalidCommand)
 	if v, err := spec.DecodeBool(b); err != nil || !v {
 		t.Errorf("bool %v %v", v, err)
 	}
-	wantStatus(t, "bool of a uint", second(spec.DecodeBool(u)), im.StatusInvalidCommand)
+	wantStatus(t, "bool of a uint", second(spec.DecodeBool(u)), contract.StatusInvalidCommand)
 	if v, err := spec.DecodeFloat32(f4); err != nil || v != 1.5 {
 		t.Errorf("float32 %v %v", v, err)
 	}
-	wantStatus(t, "float32 overflow", second(spec.DecodeFloat32(f8)), im.StatusConstraintError)
-	wantStatus(t, "float of a string", second(spec.DecodeFloat32(s)), im.StatusInvalidCommand)
+	wantStatus(t, "float32 overflow", second(spec.DecodeFloat32(f8)), contract.StatusConstraintError)
+	wantStatus(t, "float of a string", second(spec.DecodeFloat32(s)), contract.StatusInvalidCommand)
 	if v, err := spec.DecodeFloat64(f8); err != nil || v != 1e300 {
 		t.Errorf("float64 %v %v", v, err)
 	}
 	if v, err := spec.DecodeString(s); err != nil || v != "héllo" {
 		t.Errorf("string %v %v", v, err)
 	}
-	wantStatus(t, "string length", second(spec.DecodeStringIn(0, 4)(s)), im.StatusConstraintError)
-	wantStatus(t, "string of octets", second(spec.DecodeString(o)), im.StatusInvalidCommand)
+	wantStatus(t, "string length", second(spec.DecodeStringIn(0, 4)(s)), contract.StatusConstraintError)
+	wantStatus(t, "string of octets", second(spec.DecodeString(o)), contract.StatusInvalidCommand)
 	invalidUTF8 := spec.Node{El: tlv.Element{Type: tlv.TypeUTF8Str1, String: "\xff"}}
-	wantStatus(t, "invalid UTF-8", second(spec.DecodeString(invalidUTF8)), im.StatusInvalidCommand)
+	wantStatus(t, "invalid UTF-8", second(spec.DecodeString(invalidUTF8)), contract.StatusInvalidCommand)
 	if v, err := spec.DecodeBytes(o); err != nil || !reflect.DeepEqual(v, []byte{1, 2, 3}) {
 		t.Errorf("bytes %v %v", v, err)
 	}
-	wantStatus(t, "bytes length", second(spec.DecodeBytesIn(4, 8)(o)), im.StatusConstraintError)
-	wantStatus(t, "bytes of a string", second(spec.DecodeBytes(s)), im.StatusInvalidCommand)
+	wantStatus(t, "bytes length", second(spec.DecodeBytesIn(4, 8)(o)), contract.StatusConstraintError)
+	wantStatus(t, "bytes of a string", second(spec.DecodeBytes(s)), contract.StatusInvalidCommand)
 
 	nb := spec.DecodeNullable(spec.DecodeBool)
 	if v, err := nb(null); err != nil || !v.Null {
@@ -95,12 +95,12 @@ func TestScalarDecoders(t *testing.T) {
 	if v, err := nb(b); err != nil || v != spec.ValueOf(true) {
 		t.Errorf("non-null %v %v", v, err)
 	}
-	wantStatus(t, "nullable of a wrong type", second(nb(u)), im.StatusInvalidCommand)
+	wantStatus(t, "nullable of a wrong type", second(nb(u)), contract.StatusInvalidCommand)
 	ob := spec.DecodeOptional(spec.DecodeBool)
 	if v, err := ob(b); err != nil || v == nil || !*v {
 		t.Errorf("optional %v %v", v, err)
 	}
-	wantStatus(t, "optional of a wrong type", second(ob(u)), im.StatusInvalidCommand)
+	wantStatus(t, "optional of a wrong type", second(ob(u)), contract.StatusInvalidCommand)
 	if spec.NullOf[int]() != (spec.Nullable[int]{Null: true}) {
 		t.Error("NullOf")
 	}
@@ -119,18 +119,18 @@ func TestListAndStructDecoders(t *testing.T) {
 	if v, err := spec.DecodeList(spec.DecodeUint[uint8](8))(list); err != nil || !reflect.DeepEqual(v, []uint8{1, 2}) {
 		t.Errorf("list %v %v", v, err)
 	}
-	wantStatus(t, "list length", second(spec.DecodeListIn(spec.DecodeUint[uint8](8), 3, 8)(list)), im.StatusConstraintError)
-	wantStatus(t, "list entry", second(spec.DecodeList(spec.DecodeBool)(list)), im.StatusInvalidCommand)
+	wantStatus(t, "list length", second(spec.DecodeListIn(spec.DecodeUint[uint8](8), 3, 8)(list)), contract.StatusConstraintError)
+	wantStatus(t, "list entry", second(spec.DecodeList(spec.DecodeBool)(list)), contract.StatusInvalidCommand)
 	scalar := node(t, func(e *tlv.Encoder) { e.PutUint(anon, 1) })
-	wantStatus(t, "list of a scalar", second(spec.DecodeList(spec.DecodeBool)(scalar)), im.StatusInvalidCommand)
+	wantStatus(t, "list of a scalar", second(spec.DecodeList(spec.DecodeBool)(scalar)), contract.StatusInvalidCommand)
 
 	mandatory := node(t, func(e *tlv.Encoder) {
 		e.StartStruct(anon)
 		e.PutUint(tlv.ContextTag(0), 1)
 		_ = e.EndContainer()
 	})
-	wantStatus(t, "missing mandatory", second(spec.DecodeStruct[rvcrunmode.ModeTagStruct](mandatory)), im.StatusInvalidCommand)
-	wantStatus(t, "struct of a scalar", second(spec.DecodeStruct[rvcrunmode.ModeTagStruct](scalar)), im.StatusInvalidCommand)
+	wantStatus(t, "missing mandatory", second(spec.DecodeStruct[rvcrunmode.ModeTagStruct](mandatory)), contract.StatusInvalidCommand)
+	wantStatus(t, "struct of a scalar", second(spec.DecodeStruct[rvcrunmode.ModeTagStruct](scalar)), contract.StatusInvalidCommand)
 	nested := node(t, func(e *tlv.Encoder) {
 		e.StartStruct(anon)
 		e.PutUTF8(tlv.ContextTag(0), "m")
@@ -144,7 +144,7 @@ func TestListAndStructDecoders(t *testing.T) {
 		e.PutUint(tlv.ContextTag(9), 1) // not a field: skipped
 		_ = e.EndContainer()
 	})
-	wantStatus(t, "nested field", second(spec.DecodeStruct[rvcrunmode.ModeOptionStruct](nested)), im.StatusInvalidCommand)
+	wantStatus(t, "nested field", second(spec.DecodeStruct[rvcrunmode.ModeOptionStruct](nested)), contract.StatusInvalidCommand)
 }
 
 func TestReadContainer(t *testing.T) {
@@ -224,7 +224,7 @@ func TestDecodeRequest(t *testing.T) {
 	if _, ok, err := spec.DecodeRequest(rvcrunmode.ClusterID, rvcrunmode.CmdChangeToMode, dec, open); !ok {
 		t.Error("not decoded")
 	} else {
-		wantStatus(t, "NewMode overflow", err, im.StatusConstraintError)
+		wantStatus(t, "NewMode overflow", err, contract.StatusConstraintError)
 	}
 	for _, c := range []struct {
 		cluster datatype.ClusterID

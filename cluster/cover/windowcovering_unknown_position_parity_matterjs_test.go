@@ -195,7 +195,7 @@ func TestParityMatterJS_WindowCoveringUnknownPosition(t *testing.T) {
 		srv := unknownCovering(t, cover.Config{Mover: m})
 		_, err := srv.MatterInvoke(ctx, wcdef.CmdUpOrOpen, nil)
 		var sc im.StatusCodeError
-		if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusFailure {
+		if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusFailure {
 			t.Fatalf("UpOrOpen with a failing Mover: error %v, want FAILURE", err)
 		}
 		for _, tilt := range []bool{false, true} {

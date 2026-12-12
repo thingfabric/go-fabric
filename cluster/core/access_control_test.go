@@ -252,7 +252,7 @@ func TestAccessControl_ACLWriteValidation(t *testing.T) {
 				}
 				// The status is carried by type (the dispatcher reads no
 				// status from the text).
-				want := map[string]im.StatusCode{"resource exhausted": im.StatusResourceExhausted, "constraint error": im.StatusConstraintError}[tc.errContains[0]]
+				want := map[string]contract.Status{"resource exhausted": contract.StatusResourceExhausted, "constraint error": contract.StatusConstraintError}[tc.errContains[0]]
 				if sce, ok := errors.AsType[im.StatusCodeError](err); want != 0 && (!ok || sce.MatterStatusCode() != want) {
 					t.Errorf("error %q: status not %v by type", err, want)
 				}
@@ -912,11 +912,11 @@ func TestAccessControl_MatterWrite_WrongType(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		attr datatype.AttributeID
-		want im.StatusCode
+		want contract.Status
 	}{
-		{"Acl", 0x0000, im.StatusInvalidDataType},
-		{"Extension", 0x0001, im.StatusInvalidDataType},
-		{"SubjectsPerAccessControlEntry", 0x0002, im.StatusUnsupportedWrite},
+		{"Acl", 0x0000, contract.StatusInvalidDataType},
+		{"Extension", 0x0001, contract.StatusInvalidDataType},
+		{"SubjectsPerAccessControlEntry", 0x0002, contract.StatusUnsupportedWrite},
 	} {
 		_, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.attr, "not a slice")
 		if got := specserver.StatusOf(err); got != tc.want {
@@ -951,7 +951,7 @@ func TestAccessControl_MatterWrite_FabricLastResort(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	if err = writeACL(ac, []acldef.AccessControlEntryStruct{}); statusOf(err) != im.StatusUnsupportedAccess {
+	if err = writeACL(ac, []acldef.AccessControlEntryStruct{}); statusOf(err) != contract.StatusUnsupportedAccess {
 		t.Fatalf("MatterWrite(ACL, empty, no fabric) = %v, want UnsupportedAccess", err)
 	}
 }
@@ -986,12 +986,12 @@ func TestAccessControl_MatterWrite_NoAccessingFabricIsUnsupportedAccess(t *testi
 		{},
 		{{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{1}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 2}},
 	} {
-		if _, err := ac.MatterWrite(noFabric, 0x0000, entries); statusOf(err) != im.StatusUnsupportedAccess {
+		if _, err := ac.MatterWrite(noFabric, 0x0000, entries); statusOf(err) != contract.StatusUnsupportedAccess {
 			t.Errorf("ACL write %+v without accessing fabric = %v, want UnsupportedAccess", entries, err)
 		}
 	}
 	ext := []acldef.AccessControlExtensionStruct{{Data: []byte{0x17, 0x18}, FabricIndex: 2}}
-	if _, err := ac.MatterWrite(noFabric, 0x0001, ext); statusOf(err) != im.StatusUnsupportedAccess {
+	if _, err := ac.MatterWrite(noFabric, 0x0001, ext); statusOf(err) != contract.StatusUnsupportedAccess {
 		t.Errorf("Extension write without accessing fabric = %v, want UnsupportedAccess", err)
 	}
 	if st.replaced != 0 {
@@ -1027,8 +1027,8 @@ func TestAccessControl_MatterWrite_UnknownAttr(t *testing.T) {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
 	_, err = ac.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xDEAD, "any")
-	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Fatalf("MatterWrite(unknown attr): status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedWrite {
+		t.Fatalf("MatterWrite(unknown attr): status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedWrite)
 	}
 }
 

@@ -172,7 +172,7 @@ func decodeByDefinition(t *testing.T, cmd datatype.CommandID, payload []byte) an
 // wantStatus asserts that err carries the named Matter status. A host
 // refusal or a rejected payload must not reach a controller as Success,
 // and must not reach it as the wrong status either.
-func wantStatus(t *testing.T, err error, want im.StatusCode) {
+func wantStatus(t *testing.T, err error, want contract.Status) {
 	t.Helper()
 	if err == nil {
 		t.Fatalf("expected an error carrying status 0x%02X, got nil", uint8(want))
@@ -522,8 +522,8 @@ func TestHostRefusalIsNotSuccess(t *testing.T) {
 			before := currentLevel(srv)
 
 			_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.cmdID, forCommand(tc.cmdID, tc.fields))
-			if specserver.StatusOf(err) != im.StatusFailure {
-				t.Fatalf("%s although the host refused: status %v (%v), want %v", tc.name, specserver.StatusOf(err), err, im.StatusFailure)
+			if specserver.StatusOf(err) != contract.StatusFailure {
+				t.Fatalf("%s although the host refused: status %v (%v), want %v", tc.name, specserver.StatusOf(err), err, contract.StatusFailure)
 			}
 			if !errors.Is(err, refusal) {
 				t.Errorf("error %v does not wrap the host's refusal", err)
@@ -543,11 +543,11 @@ func TestNoHostPortIsNotSuccess(t *testing.T) {
 	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{}))
 	if _, err := srv.MatterInvoke(
 		context.Background(), lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 1, TransitionTime: spec.NullOf[uint16]()},
-	); specserver.StatusOf(err) != im.StatusFailure {
-		t.Errorf("MoveToLevel with no host port: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
+	); specserver.StatusOf(err) != contract.StatusFailure {
+		t.Errorf("MoveToLevel with no host port: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusFailure)
 	}
-	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrOnLevel, uint64(10)); specserver.StatusOf(err) != im.StatusFailure {
-		t.Errorf("OnLevel write with no host port: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrOnLevel, uint64(10)); specserver.StatusOf(err) != contract.StatusFailure {
+		t.Errorf("OnLevel write with no host port: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusFailure)
 	}
 }
 
@@ -806,49 +806,49 @@ func TestRejectedPayloadsCarryTheRightStatus(t *testing.T) {
 		name   string
 		cmdID  datatype.CommandID
 		fields any
-		want   im.StatusCode
+		want   contract.Status
 	}{
 		{
 			name:   "Level above the max-254 constraint",
 			cmdID:  lvldef.CmdMoveToLevel,
 			fields: lvldef.MoveToLevelRequest{Level: 255, TransitionTime: spec.NullOf[uint16]()},
-			want:   im.StatusConstraintError,
+			want:   contract.StatusConstraintError,
 		},
 		{
 			name:   "MoveMode outside MoveModeEnum",
 			cmdID:  lvldef.CmdMove,
 			fields: lvldef.MoveRequest{MoveMode: 7, Rate: spec.NullOf[uint8]()},
-			want:   im.StatusConstraintError,
+			want:   contract.StatusConstraintError,
 		},
 		{
 			name:   "StepMode outside StepModeEnum",
 			cmdID:  lvldef.CmdStepWithOnOff,
 			fields: lvldef.StepRequest{StepMode: 9, TransitionTime: spec.NullOf[uint16]()},
-			want:   im.StatusConstraintError,
+			want:   contract.StatusConstraintError,
 		},
 		{
 			name:   "a move rate of zero",
 			cmdID:  lvldef.CmdMove,
 			fields: map[uint8]any{0: uint64(lvldef.MoveModeUp), 1: uint64(0)},
-			want:   im.StatusInvalidCommand,
+			want:   contract.StatusInvalidCommand,
 		},
 		{
 			name:   "MoveToLevel with no fields at all",
 			cmdID:  lvldef.CmdMoveToLevel,
 			fields: nil,
-			want:   im.StatusInvalidCommand,
+			want:   contract.StatusInvalidCommand,
 		},
 		{
 			name:   "Step missing its mandatory StepSize",
 			cmdID:  lvldef.CmdStep,
 			fields: map[uint8]any{0: uint64(lvldef.StepModeUp)},
-			want:   im.StatusInvalidCommand,
+			want:   contract.StatusInvalidCommand,
 		},
 		{
 			name:   "a payload shape the server cannot read",
 			cmdID:  lvldef.CmdStop,
 			fields: "not a command",
-			want:   im.StatusInvalidCommand,
+			want:   contract.StatusInvalidCommand,
 		},
 	}
 
@@ -876,37 +876,37 @@ func TestWriteStatuses(t *testing.T) {
 		name   string
 		attrID datatype.AttributeID
 		value  any
-		want   im.StatusCode
+		want   contract.Status
 	}{
 		{
 			name:   "CurrentLevel is R V",
 			attrID: lvldef.AttrCurrentLevel,
 			value:  uint64(10),
-			want:   im.StatusUnsupportedWrite,
+			want:   contract.StatusUnsupportedWrite,
 		},
 		{
 			name:   "OnOffTransitionTime is not served here",
 			attrID: 0x0010,
 			value:  uint64(10),
-			want:   im.StatusUnsupportedAttribute,
+			want:   contract.StatusUnsupportedAttribute,
 		},
 		{
 			name:   "CoupleColorTempToLevel needs the LT feature",
 			attrID: lvldef.AttrOptions,
 			value:  uint64(levelcontrol.OptionCoupleColorTempToLevel),
-			want:   im.StatusConstraintError,
+			want:   contract.StatusConstraintError,
 		},
 		{
 			name:   "Options is not nullable",
 			attrID: lvldef.AttrOptions,
 			value:  nil,
-			want:   im.StatusConstraintError,
+			want:   contract.StatusConstraintError,
 		},
 		{
 			name:   "OnLevel above maxLevel",
 			attrID: lvldef.AttrOnLevel,
 			value:  uint64(255),
-			want:   im.StatusConstraintError,
+			want:   contract.StatusConstraintError,
 		},
 	}
 
@@ -934,8 +934,8 @@ func TestUnknownCommandIsUnsupported(t *testing.T) {
 	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: observedHost()}))
 	// 0x8 is MoveToClosestFrequency, which carries conformance "FQ".
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x08, forCommand(0x08, nil))
-	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
-		t.Fatalf("MoveToClosestFrequency without FQ: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
+		t.Fatalf("MoveToClosestFrequency without FQ: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedCommand)
 	}
 }
 

@@ -97,7 +97,7 @@ func TestTimeSynchronizationClientOnTheWire(t *testing.T) {
 	invoke := func(p *fabrictest.Pair, id uint32, fields spec.Encodable) {
 		t.Helper()
 		res, err := fabrictest.Invoke(ctx, p, cmd(id).Endpoint, spec.CustomRequest{Cluster: cmd(id).Cluster, Command: cmd(id).Command, Fields: fields})
-		if err != nil || res.Status != im.StatusSuccess {
+		if err != nil || res.Status != contract.StatusSuccess {
 			t.Fatalf("command 0x%02X: %+v %v", id, res, err)
 		}
 	}

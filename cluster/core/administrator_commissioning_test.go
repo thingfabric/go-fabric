@@ -219,10 +219,10 @@ func TestAdmComm_Write_ReturnsErrorForEveryAttr(t *testing.T) {
 	ac := newAdmComm()
 	// The three served attributes are read-only, and so are FeatureMap and
 	// ClusterRevision: a global is UNSUPPORTED_WRITE, as on the wire.
-	for attrID, want := range map[uint32]im.StatusCode{
-		uint32(admCommAttrWindow): im.StatusUnsupportedWrite, uint32(admCommAttrFabric): im.StatusUnsupportedWrite,
-		uint32(admCommAttrVendor):  im.StatusUnsupportedWrite,
-		uint32(admCommAttrFeatMap): im.StatusUnsupportedWrite, uint32(admCommAttrRev): im.StatusUnsupportedWrite,
+	for attrID, want := range map[uint32]contract.Status{
+		uint32(admCommAttrWindow): contract.StatusUnsupportedWrite, uint32(admCommAttrFabric): contract.StatusUnsupportedWrite,
+		uint32(admCommAttrVendor):  contract.StatusUnsupportedWrite,
+		uint32(admCommAttrFeatMap): contract.StatusUnsupportedWrite, uint32(admCommAttrRev): contract.StatusUnsupportedWrite,
 	} {
 		t.Run("", func(t *testing.T) {
 			t.Parallel()
@@ -306,8 +306,8 @@ func TestAdmComm_Invoke_OpenBasicWindow_ReturnsUnsupported(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
 	_, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), admCommCmdOpenBasicWindow, nil)
-	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
-		t.Errorf("MatterInvoke(OpenBasicCommissioningWindow) without BC: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
+		t.Errorf("MatterInvoke(OpenBasicCommissioningWindow) without BC: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedCommand)
 	}
 }
 
@@ -344,8 +344,8 @@ func TestAdmComm_Invoke_UnknownCommand_ReturnsUnsupported(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
 	_, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFF, nil)
-	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
-		t.Errorf("MatterInvoke(unknown cmdID): status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
+		t.Errorf("MatterInvoke(unknown cmdID): status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedCommand)
 	}
 }
 
@@ -704,7 +704,7 @@ func TestAdmComm_Invoke_OpenWindow_BusyBeatsMalformedPAKE(t *testing.T) {
 	wide.PAKEPasscodeVerifier = make([]byte, 97)
 	wide.Discriminator = 0x1000
 	_, err = ac.MatterInvoke(caseCtx, admCommCmdOpenWindow, wide)
-	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusInvalidCommand {
+	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != contract.StatusInvalidCommand {
 		t.Fatalf("MatterInvoke(OpenWindow, discriminator 0x1000): want INVALID_COMMAND, got %v", err)
 	}
 	if ctrl.openWindowCalls != 0 {

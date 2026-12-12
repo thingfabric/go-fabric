@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/route"
@@ -155,7 +156,7 @@ func readEmpty(ctx context.Context, x *exchange.Exchange) error {
 
 func statusSuccess() []byte {
 	enc := tlv.NewEncoder()
-	im.StatusResponse{Status: im.StatusSuccess}.MarshalTLV(enc)
+	im.StatusResponse{Status: contract.StatusSuccess}.MarshalTLV(enc)
 	b, _ := enc.Bytes()
 	return b
 }

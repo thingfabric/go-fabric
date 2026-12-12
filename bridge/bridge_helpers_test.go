@@ -22,7 +22,6 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/sigma"
@@ -84,7 +83,7 @@ func TestSignalStatusResponseRX_NoPendingWait_IsNoop(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		// No wait is registered — must not panic.
-		b.signalStatusResponseRX(0, 7, true, im.StatusSuccess)
+		b.signalStatusResponseRX(0, 7, true, contract.StatusSuccess)
 	})
 }
 
@@ -98,11 +97,11 @@ func TestSignalStatusResponseRX_ClosesChannel(t *testing.T) {
 		)
 		ch := make(chan statusAnswer, 1)
 		b.routing.statusResponseWaits.Store(mrp.ExchangeKey{SessionID: datatype.SessionID(sess), ExchangeID: datatype.ExchangeID(exch), Initiator: true}, ch)
-		b.signalStatusResponseRX(datatype.SessionID(sess), datatype.ExchangeID(exch), true, im.StatusInvalidSubscription)
+		b.signalStatusResponseRX(datatype.SessionID(sess), datatype.ExchangeID(exch), true, contract.StatusInvalidSubscription)
 		// The channel should carry the status and be closed.
 		select {
 		case answer, open := <-ch:
-			if !open || answer.status != im.StatusInvalidSubscription || answer.undecodable {
+			if !open || answer.status != contract.StatusInvalidSubscription || answer.undecodable {
 				t.Errorf("waiter received (%+v, open=%v), want the signalled status InvalidSubscription", answer, open)
 			}
 		default:
@@ -130,7 +129,7 @@ func TestSignalStatusResponseRX_IdempotentOnClosedChannel(t *testing.T) {
 		close(ch) // already closed
 		b.routing.statusResponseWaits.Store(mrp.ExchangeKey{SessionID: datatype.SessionID(sess), ExchangeID: datatype.ExchangeID(exch), Initiator: true}, ch)
 		// Must not panic despite closed channel.
-		b.signalStatusResponseRX(datatype.SessionID(sess), datatype.ExchangeID(exch), true, im.StatusSuccess)
+		b.signalStatusResponseRX(datatype.SessionID(sess), datatype.ExchangeID(exch), true, contract.StatusSuccess)
 	})
 }
 
@@ -150,7 +149,7 @@ func TestStatusResponseWait_SessionScopedExchangeCollision(t *testing.T) {
 
 		// A StatusResponse for a different session on the same exchange ID
 		// must not release the waiter.
-		b.signalStatusResponseRX(20, datatype.ExchangeID(exch), true, im.StatusSuccess)
+		b.signalStatusResponseRX(20, datatype.ExchangeID(exch), true, contract.StatusSuccess)
 		select {
 		case <-waitCh:
 			t.Fatal("waitCh closed after signal for an unrelated session; want still open")
@@ -159,7 +158,7 @@ func TestStatusResponseWait_SessionScopedExchangeCollision(t *testing.T) {
 		}
 
 		// The StatusResponse for the actual owning session releases it.
-		b.signalStatusResponseRX(10, datatype.ExchangeID(exch), true, im.StatusSuccess)
+		b.signalStatusResponseRX(10, datatype.ExchangeID(exch), true, contract.StatusSuccess)
 		select {
 		case <-waitCh:
 			// OK — closed.
@@ -526,7 +525,7 @@ func TestReplyTimedStatus_NilSrc_DoesNotPanic(t *testing.T) {
 		hdr := &message.Header{SessionID: 0, MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
 		proto := message.ProtocolHeader{ExchangeID: 1}
 		// nil src → sendReply will fail; function must not panic.
-		_ = b.replyTimedStatus(nil, hdr, proto, "test", im.StatusSuccess)
+		_ = b.replyTimedStatus(nil, hdr, proto, "test", contract.StatusSuccess)
 	})
 }
 
@@ -539,7 +538,7 @@ func TestReplyTimedStatus_WithSrc_DoesNotPanic(t *testing.T) {
 		b := newStartedBridge(t)
 		hdr := &message.Header{SessionID: 0, MessageCounter: 2, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
 		proto := message.ProtocolHeader{ExchangeID: 2}
-		_ = b.replyTimedStatus(loopbackSrc(), hdr, proto, "test", im.StatusSuccess)
+		_ = b.replyTimedStatus(loopbackSrc(), hdr, proto, "test", contract.StatusSuccess)
 	})
 }
 

@@ -19,7 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -400,7 +399,7 @@ func (s *Server) setOnOff(ctx context.Context, st *state, on bool) error {
 		if specserver.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
 			return err
 		}
-		return spec.Errorf(im.StatusFailure, "OnOff: change to %t refused: %w", on, err)
+		return spec.Errorf(contract.StatusFailure, "OnOff: change to %t refused: %w", on, err)
 	}
 	if now := s.OnOff(); now != st.stored {
 		st.onOff, st.stored = now, now
@@ -659,7 +658,7 @@ func (s *Server) MatterInvalidatesScenes() bool {
 func (s *Server) onWithTimedOff(ctx context.Context, st *state, fields any) error {
 	req, ok := specserver.RequestOf[onoffdef.OnWithTimedOffRequest](fields)
 	if !ok {
-		return spec.Errorf(im.StatusInvalidCommand, "OnWithTimedOff payload %T", fields)
+		return spec.Errorf(contract.StatusInvalidCommand, "OnWithTimedOff payload %T", fields)
 	}
 	if req.OnOffControl&onoffdef.OnOffControlAcceptOnlyWhenOn != 0 && !st.onOff { // :199-201
 		return nil

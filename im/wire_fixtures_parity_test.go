@@ -38,6 +38,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -201,7 +202,7 @@ func encodeStatusResponse(t *testing.T, raw json.RawMessage) []byte {
 	if err := json.Unmarshal(raw, &f); err != nil {
 		t.Fatalf("unmarshal StatusResponse fixture: %v", err)
 	}
-	sr := StatusResponse{Status: StatusCode(f.Status)} //nolint:gosec // G115: status fits uint8 by spec
+	sr := StatusResponse{Status: contract.Status(f.Status)} //nolint:gosec // G115: status fits uint8 by spec
 	enc := tlv.NewEncoder()
 	sr.MarshalTLV(enc)
 	b, err := enc.Bytes()
@@ -251,7 +252,7 @@ func encodeWriteResponse(t *testing.T, raw json.RawMessage) []byte {
 			path.Attribute = *e.Path.AttributeID
 			path.HasAttribute = true
 		}
-		st := StatusIB{Status: StatusCode(e.Status.Status)} //nolint:gosec // G115
+		st := StatusIB{Status: contract.Status(e.Status.Status)} //nolint:gosec // G115
 		if e.Status.ClusterStatus != nil {
 			st.ClusterStatus = *e.Status.ClusterStatus
 			st.HasClusterStatus = true

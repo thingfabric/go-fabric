@@ -36,8 +36,8 @@ func TestSubscriptionAttributeReportsCarryNoStatus(t *testing.T) {
 		served := im.ConcreteAttributePath{Endpoint: 2, Cluster: 0x0006, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		gone := im.ConcreteAttributePath{Endpoint: 9, Cluster: 0x0006, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		dispatcher := pathDispatcher{
-			served: {{Path: served, Value: im.AttributeValue{Value: true}, Status: im.StatusSuccess}},
-			gone:   {{Path: gone, Status: im.StatusUnsupportedEndpoint}},
+			served: {{Path: served, Value: im.AttributeValue{Value: true}, Status: contract.StatusSuccess}},
+			gone:   {{Path: gone, Status: contract.StatusUnsupportedEndpoint}},
 		}
 		sub := &subscription.Subscription{AttributePaths: []im.ConcreteAttributePath{{}}}
 		reports := b.subscriptionAttributeReports(context.Background(), dispatcher, subTarget{subject: contract.Subject{AuthMode: datatype.AuthModePASE}}, sub, []im.ConcreteAttributePath{gone, served})
@@ -60,8 +60,8 @@ func TestPrimingReportStatusesFirst(t *testing.T) {
 		served := im.ConcreteAttributePath{Endpoint: 2, Cluster: 0x0006, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		gone := im.ConcreteAttributePath{Endpoint: 9, Cluster: 0x0006, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		dispatcher := pathDispatcher{
-			served: {{Path: served, Value: im.AttributeValue{Value: true}, Status: im.StatusSuccess}},
-			gone:   {{Path: gone, Status: im.StatusUnsupportedEndpoint}},
+			served: {{Path: served, Value: im.AttributeValue{Value: true}, Status: contract.StatusSuccess}},
+			gone:   {{Path: gone, Status: contract.StatusUnsupportedEndpoint}},
 		}
 		report, matched := b.buildInitialReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), dispatcher, im.SubscribeRequest{
 			AttributeRequests: []im.ConcreteAttributePath{served, gone},
@@ -82,7 +82,7 @@ type pathDispatcher map[im.ConcreteAttributePath][]im.ReadResult
 // caps is the part of an [im.Dispatcher] pathDispatcher does not model.
 var caps paritytest.DispatcherCapabilities
 
-func (pathDispatcher) CheckACL(ctx context.Context, s contract.Subject, e datatype.EndpointNumber, c datatype.ClusterID, p datatype.Privilege) im.StatusCode {
+func (pathDispatcher) CheckACL(ctx context.Context, s contract.Subject, e datatype.EndpointNumber, c datatype.ClusterID, p datatype.Privilege) contract.Status {
 	return caps.CheckACL(ctx, s, e, c, p)
 }
 
@@ -104,16 +104,16 @@ func (pathDispatcher) IsTimedCommand(e datatype.EndpointNumber, c datatype.Clust
 
 // AttributePathStatus answers a path with the status its held results
 // carry, so a status goes first as the read decides it.
-func (d pathDispatcher) AttributePathStatus(_ context.Context, _ contract.Subject, p im.ConcreteAttributePath) im.StatusCode {
+func (d pathDispatcher) AttributePathStatus(_ context.Context, _ contract.Subject, p im.ConcreteAttributePath) contract.Status {
 	for _, r := range d[p] {
-		if r.Status != im.StatusSuccess {
+		if r.Status != contract.StatusSuccess {
 			return r.Status
 		}
 	}
-	return im.StatusSuccess
+	return contract.StatusSuccess
 }
 
-func (pathDispatcher) CommandPathStatus(p im.ConcreteCommandPath) im.StatusCode {
+func (pathDispatcher) CommandPathStatus(p im.ConcreteCommandPath) contract.Status {
 	return caps.CommandPathStatus(p)
 }
 

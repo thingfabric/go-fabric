@@ -19,7 +19,6 @@ import (
 	tfldef "thingfabric.dev/go-fabric/cluster/spec/timeformatlocalization"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestCheckWrittenHoldsTheValueToTheDefinition: CheckWrite judges a
@@ -62,7 +61,7 @@ func TestCheckWrittenHoldsTheValueToTheDefinition(t *testing.T) {
 	} {
 		err := specserver.CheckWrite(c.def, 0, c.attrID, c.value, c.peers)
 		switch {
-		case c.refuse && specserver.StatusOf(err) != im.StatusConstraintError:
+		case c.refuse && specserver.StatusOf(err) != contract.StatusConstraintError:
 			t.Errorf("%s: %v, want CONSTRAINT_ERROR", c.name, err)
 		case !c.refuse && err != nil:
 			t.Errorf("%s: %v, want no refusal", c.name, err)
@@ -109,7 +108,7 @@ func TestServerWriteHoldsAStructToItsFieldConformance(t *testing.T) {
 	v0 := srv.MatterDataVersion()
 	changedIDs, err := srv.MatterWrite(ctx, 0, conformedRecord{B: &one})
 	changed := len(changedIDs) > 0
-	if changed || !errors.Is(err, specserver.ErrConformance) || specserver.StatusOf(err) != im.StatusConstraintError {
+	if changed || !errors.Is(err, specserver.ErrConformance) || specserver.StatusOf(err) != contract.StatusConstraintError {
 		t.Errorf("a Record without A: changed %v, %v; want unchanged and CONSTRAINT_ERROR (ErrConformance)", changed, err)
 	}
 	if _, werr := srv.MatterWrite(ctx, 0, conformedRecord{B: &one}); !errors.Is(werr, specserver.ErrConformance) {

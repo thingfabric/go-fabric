@@ -8,9 +8,9 @@ import (
 	"testing"
 
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
@@ -29,7 +29,7 @@ func TestForgetLeftHalfDoneIsFinishedAtTheNextNew(t *testing.T) {
 	cfg := minimalConfig(nil)
 	cfg.Store = node.StorePorts{Credentials: st, Endpoints: eps}
 	n, ep := nvRun(t, cfg, nvHeat)
-	if s := dispatchWrite(t, n, attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint), int64(2100)); s != im.StatusSuccess {
+	if s := dispatchWrite(t, n, attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint), int64(2100)); s != contract.StatusSuccess {
 		t.Fatalf("write: %v", s)
 	}
 	const valueKey = "nonvolatile.thermo.0201.0012"
@@ -102,7 +102,7 @@ func TestReAddedKeyOutlivesItsUnfinishedForget(t *testing.T) {
 	if !ok {
 		t.Fatal("the re-added key is not served")
 	}
-	if s := dispatchWrite(t, n, attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint), int64(2300)); s != im.StatusSuccess {
+	if s := dispatchWrite(t, n, attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint), int64(2300)); s != contract.StatusSuccess {
 		t.Fatalf("write: %v", s)
 	}
 	if err := n.Stop(ctx); err != nil {
@@ -139,7 +139,7 @@ func TestForgetAndAddInOneBatchOutlivesItsUnfinishedErasure(t *testing.T) {
 	if !ok {
 		t.Fatal("the re-added key is not served")
 	}
-	if s := dispatchWrite(t, n, attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint), int64(2300)); s != im.StatusSuccess {
+	if s := dispatchWrite(t, n, attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint), int64(2300)); s != contract.StatusSuccess {
 		t.Fatalf("write: %v", s)
 	}
 	if err := n.Stop(ctx); err != nil {

@@ -123,7 +123,7 @@ func newFull(t *testing.T, d *device) *alarm.Server {
 	return srv
 }
 
-func statusOf(t *testing.T, err error) im.StatusCode {
+func statusOf(t *testing.T, err error) contract.Status {
 	t.Helper()
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) {
@@ -246,7 +246,7 @@ func TestWithoutSourceTheInitialStateOfMatterJSIsReported(t *testing.T) {
 	if got := srv.MatterDescribe().AcceptedCommands; len(got) != 0 {
 		t.Errorf("AcceptedCommandList without a SelfTester = %v, want empty", got)
 	}
-	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), smokedef.CmdSelfTestRequest, nil); statusOf(t, err) != im.StatusUnsupportedCommand {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), smokedef.CmdSelfTestRequest, nil); statusOf(t, err) != contract.StatusUnsupportedCommand {
 		t.Errorf("SelfTestRequest without a SelfTester = %v", err)
 	}
 }
@@ -325,14 +325,14 @@ func TestSmokeSensitivityLevelWrite(t *testing.T) {
 		t.Errorf("an unchanged level: changed %v, %v, version %d → %d", (len(changedIDs) > 0), err, before, srv.MatterDataVersion())
 	}
 	for _, bad := range []any{uint64(3), int64(-1), nil, "high"} {
-		if _, err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, bad); statusOf(t, err) != im.StatusConstraintError {
+		if _, err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, bad); statusOf(t, err) != contract.StatusConstraintError {
 			t.Errorf("write %v: %v, want ConstraintError", bad, err)
 		}
 	}
-	if _, err := srv.MatterWrite(ctx, smokedef.AttrExpressedState, uint64(0)); statusOf(t, err) != im.StatusUnsupportedWrite {
+	if _, err := srv.MatterWrite(ctx, smokedef.AttrExpressedState, uint64(0)); statusOf(t, err) != contract.StatusUnsupportedWrite {
 		t.Errorf("write ExpressedState: %v, want UnsupportedWrite", err)
 	}
-	if _, err := srv.MatterWrite(ctx, 0x0E, uint64(0)); statusOf(t, err) != im.StatusUnsupportedAttribute {
+	if _, err := srv.MatterWrite(ctx, 0x0E, uint64(0)); statusOf(t, err) != contract.StatusUnsupportedAttribute {
 		t.Errorf("write undefined: %v, want UnsupportedAttribute", err)
 	}
 	d.setErr = errors.New("radio down")
@@ -341,7 +341,7 @@ func TestSmokeSensitivityLevelWrite(t *testing.T) {
 	}
 	// Without the optional attribute the write path does not exist.
 	plain, _ := alarm.New(alarm.Config{Source: d, Features: smokedef.FeatureSmokeAlarm})
-	if _, err := plain.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(1)); statusOf(t, err) != im.StatusUnsupportedAttribute {
+	if _, err := plain.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(1)); statusOf(t, err) != contract.StatusUnsupportedAttribute {
 		t.Errorf("write without the attribute: %v, want UnsupportedAttribute", err)
 	}
 	if max(datatype.PrivilegeOperate, srv.MatterDescribe().WritePrivilege[smokedef.AttrSmokeSensitivityLevel]) != 4 || max(datatype.PrivilegeOperate, srv.MatterDescribe().WritePrivilege[smokedef.AttrExpressedState]) != 3 {
@@ -372,7 +372,7 @@ func TestSelfTestRequest(t *testing.T) {
 		"interconnect co":    {InterconnectCoAlarm: smokedef.AlarmStateWarning},
 	} {
 		d.set(func(s *smokedef.State) { *s = st })
-		if _, err := srv.MatterInvoke(ctx, smokedef.CmdSelfTestRequest, nil); statusOf(t, err) != im.StatusBusy {
+		if _, err := srv.MatterInvoke(ctx, smokedef.CmdSelfTestRequest, nil); statusOf(t, err) != contract.StatusBusy {
 			t.Errorf("%s: SelfTestRequest = %v, want Busy", name, err)
 		}
 	}
@@ -404,7 +404,7 @@ func TestSelfTestRequest(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, smokedef.CmdSelfTestRequest, nil); !errors.Is(err, d.selfTestErr) {
 		t.Errorf("host failure surfaced as %v", err)
 	}
-	if _, err := srv.MatterInvoke(ctx, 0x01, nil); statusOf(t, err) != im.StatusUnsupportedCommand {
+	if _, err := srv.MatterInvoke(ctx, 0x01, nil); statusOf(t, err) != contract.StatusUnsupportedCommand {
 		t.Errorf("unknown command: %v", err)
 	}
 }

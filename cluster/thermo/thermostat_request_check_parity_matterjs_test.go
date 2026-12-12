@@ -21,14 +21,13 @@ import (
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
-	"thingfabric.dev/go-fabric/im"
 )
 
 func TestThermostatRequestCheckParityMatterJS(t *testing.T) {
 	t.Parallel()
 	// raiseLowerOnCoolingThermostat is :491-519: a thermostat with the
 	// Cooling feature alone, CoolingOnly and SystemMode Cool.
-	raiseLowerOnCoolingThermostat := func(t *testing.T, mode tdef.SetpointRaiseLowerModeEnum) im.StatusCode {
+	raiseLowerOnCoolingThermostat := func(t *testing.T, mode tdef.SetpointRaiseLowerModeEnum) contract.Status {
 		t.Helper()
 		srv := mustServer(thermo.NewThermostat(thermo.ThermostatConfig{
 			Features:                tdef.FeatureCooling,
@@ -52,13 +51,13 @@ func TestThermostatRequestCheckParityMatterJS(t *testing.T) {
 		t.Parallel()
 		t.Run("leaves refusing Heat without the Heating feature to the handler, with INVALID_COMMAND", func(t *testing.T) { // :521-525
 			t.Parallel()
-			if got := raiseLowerOnCoolingThermostat(t, tdef.SetpointRaiseLowerModeHeat); got != im.StatusInvalidCommand {
+			if got := raiseLowerOnCoolingThermostat(t, tdef.SetpointRaiseLowerModeHeat); got != contract.StatusInvalidCommand {
 				t.Errorf("status %v, want INVALID_COMMAND", got)
 			}
 		})
 		t.Run("refuses a mode the enum does not define with CONSTRAINT_ERROR", func(t *testing.T) { // :527-529
 			t.Parallel()
-			if got := raiseLowerOnCoolingThermostat(t, tdef.SetpointRaiseLowerModeEnum(3)); got != im.StatusConstraintError {
+			if got := raiseLowerOnCoolingThermostat(t, tdef.SetpointRaiseLowerModeEnum(3)); got != contract.StatusConstraintError {
 				t.Errorf("status %v, want CONSTRAINT_ERROR", got)
 			}
 		})

@@ -20,7 +20,6 @@ import (
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -153,7 +152,7 @@ func TestGKM_NoAccessingFabricScopesNoCommand(t *testing.T) {
 	gkm := newGKM(t)
 	for _, ctx := range []context.Context{context.Background(), fabricCtx(0)} {
 		_, err := gkm.MatterInvoke(ctx, 0x04 /*KeySetReadAllIndices*/, nil)
-		if specserver.StatusOf(err) != im.StatusUnsupportedAccess {
+		if specserver.StatusOf(err) != contract.StatusUnsupportedAccess {
 			t.Errorf("KeySetReadAllIndices without an accessing fabric: %v, want UnsupportedAccess", err)
 		}
 	}
@@ -164,8 +163,8 @@ func TestGKM_InvokeWithoutFabric_Fails(t *testing.T) {
 	gkm := newGKM(t)
 	// fabric == 0 (initial) → error.
 	_, err := gkm.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x04, nil)
-	if specserver.StatusOf(err) != im.StatusUnsupportedAccess {
-		t.Fatalf("invoke without active fabric: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedAccess {
+		t.Fatalf("invoke without active fabric: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusFailure)
 	}
 }
 
@@ -215,7 +214,7 @@ func TestGKM_KeySetRead_Miss(t *testing.T) {
 	_, err := gkm.MatterInvoke(fabricCtx(1), 0x01, gkmdef.KeySetReadRequest{GroupKeySetId: 9999})
 	// matter.js GroupKeyManagementServer.ts:388-398 (db91886c): NotFound
 	// (review II, W6-test-17).
-	if got := statusOf(err); got != im.StatusNotFound {
+	if got := statusOf(err); got != contract.StatusNotFound {
 		t.Fatalf("KeySetRead miss: %v (status 0x%02X), want NOT_FOUND", err, got)
 	}
 }
@@ -236,7 +235,7 @@ func TestGKM_KeySetRemove(t *testing.T) {
 
 	// Read after remove must miss.
 	_, err = gkm.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}), 0x01, gkmdef.KeySetReadRequest{GroupKeySetId: 7})
-	if got := statusOf(err); got != im.StatusNotFound {
+	if got := statusOf(err); got != contract.StatusNotFound {
 		t.Fatalf("KeySetRead after remove: %v (status 0x%02X), want NOT_FOUND", err, got)
 	}
 }
@@ -254,13 +253,13 @@ func TestGKM_KeySetRead_NotFoundStatusCode(t *testing.T) {
 	if err == nil {
 		t.Fatal("KeySetRead of never-written id: expected error, got nil")
 	}
-	type statusCoder interface{ MatterStatusCode() im.StatusCode }
+	type statusCoder interface{ MatterStatusCode() contract.Status }
 	var sc statusCoder
 	if !errors.As(err, &sc) {
 		t.Fatalf("KeySetRead error %v does not implement MatterStatusCode()", err)
 	}
-	if got := sc.MatterStatusCode(); got != im.StatusNotFound {
-		t.Errorf("MatterStatusCode() = 0x%02X, want 0x%02X (NotFound)", uint8(got), uint8(im.StatusNotFound))
+	if got := sc.MatterStatusCode(); got != contract.StatusNotFound {
+		t.Errorf("MatterStatusCode() = 0x%02X, want 0x%02X (NotFound)", uint8(got), uint8(contract.StatusNotFound))
 	}
 }
 
@@ -277,13 +276,13 @@ func TestGKM_KeySetRemove_NotFoundStatusCode(t *testing.T) {
 	if err == nil {
 		t.Fatal("KeySetRemove of never-written id: expected error, got nil")
 	}
-	type statusCoder interface{ MatterStatusCode() im.StatusCode }
+	type statusCoder interface{ MatterStatusCode() contract.Status }
 	var sc statusCoder
 	if !errors.As(err, &sc) {
 		t.Fatalf("KeySetRemove error %v does not implement MatterStatusCode()", err)
 	}
-	if got := sc.MatterStatusCode(); got != im.StatusNotFound {
-		t.Errorf("MatterStatusCode() = 0x%02X, want 0x%02X (NotFound)", uint8(got), uint8(im.StatusNotFound))
+	if got := sc.MatterStatusCode(); got != contract.StatusNotFound {
+		t.Errorf("MatterStatusCode() = 0x%02X, want 0x%02X (NotFound)", uint8(got), uint8(contract.StatusNotFound))
 	}
 }
 
@@ -384,8 +383,8 @@ func TestGKM_Write_ReadOnly(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
 	_, err := gkm.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001 /*GroupTable — read-only*/, nil)
-	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Fatalf("write to read-only GroupTable: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedWrite {
+		t.Fatalf("write to read-only GroupTable: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedWrite)
 	}
 }
 
@@ -576,8 +575,8 @@ func TestGKM_KeySetWriteValidation(t *testing.T) {
 				keySetWrite(tc.gks),
 			)
 			if tc.wantError {
-				if specserver.StatusOf(err) != im.StatusInvalidCommand {
-					t.Fatalf("KeySetWrite: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidCommand)
+				if specserver.StatusOf(err) != contract.StatusInvalidCommand {
+					t.Fatalf("KeySetWrite: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusInvalidCommand)
 				}
 				if tc.wantSubstring != "" && !containsStr(err.Error(), tc.wantSubstring) {
 					t.Fatalf("error %q does not contain %q", err.Error(), tc.wantSubstring)
@@ -611,13 +610,13 @@ func mustBeResourceExhausted(t *testing.T, err error) {
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
-	type statusCoder interface{ MatterStatusCode() im.StatusCode }
+	type statusCoder interface{ MatterStatusCode() contract.Status }
 	var sc statusCoder
 	if !errors.As(err, &sc) {
 		t.Fatalf("error %v does not implement MatterStatusCode()", err)
 	}
-	if got := sc.MatterStatusCode(); got != im.StatusResourceExhausted {
-		t.Errorf("MatterStatusCode() = 0x%02X, want 0x%02X (ResourceExhausted)", uint8(got), uint8(im.StatusResourceExhausted))
+	if got := sc.MatterStatusCode(); got != contract.StatusResourceExhausted {
+		t.Errorf("MatterStatusCode() = 0x%02X, want 0x%02X (ResourceExhausted)", uint8(got), uint8(contract.StatusResourceExhausted))
 	}
 }
 

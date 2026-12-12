@@ -11,8 +11,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	mwo "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -45,7 +45,7 @@ func (s *MicrowaveServer) SetAttributes(patch specserver.Patch) error {
 		case mwo.AttrCookTime:
 			n, _ := v.(uint32)
 			if n < 1 || n > s.MaxCookTime() {
-				return spec.Errorf(im.StatusConstraintError, "appliance: CookTime %d outside 1..%d", n, s.MaxCookTime())
+				return spec.Errorf(contract.StatusConstraintError, "appliance: CookTime %d outside 1..%d", n, s.MaxCookTime())
 			}
 		case mwo.AttrPowerSetting:
 			n, _ := v.(uint8)
@@ -54,7 +54,7 @@ func (s *MicrowaveServer) SetAttributes(patch specserver.Patch) error {
 			}
 		case mwo.AttrSelectedWattIndex:
 			if n, _ := v.(uint8); n > s.maxWattIndex() {
-				return spec.Errorf(im.StatusConstraintError, "appliance: watt index %d above %d", n, s.maxWattIndex())
+				return spec.Errorf(contract.StatusConstraintError, "appliance: watt index %d above %d", n, s.maxWattIndex())
 			}
 		default:
 			return fmt.Errorf("%w: appliance: attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)

@@ -65,7 +65,7 @@ func newTC(t *testing.T, cfg thermo.TemperatureControlConfig) *thermo.Temperatur
 	return srv
 }
 
-func statusOf(err error) im.StatusCode {
+func statusOf(err error) contract.Status {
 	var sce im.StatusCodeError
 	if errors.As(err, &sce) {
 		return sce.MatterStatusCode()
@@ -146,7 +146,7 @@ func TestTemperatureControlReadsAndLists(t *testing.T) {
 	if _, ok := lvl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.AttrTemperatureSetpoint); ok {
 		t.Error("TL server serves TemperatureSetpoint")
 	}
-	if _, err := num.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.AttrTemperatureSetpoint, int64(0)); statusOf(err) != im.StatusUnsupportedWrite {
+	if _, err := num.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.AttrTemperatureSetpoint, int64(0)); statusOf(err) != contract.StatusUnsupportedWrite {
 		t.Errorf("setpoint write: %v", err)
 	}
 }
@@ -161,13 +161,13 @@ func TestTemperatureControlSetTemperature(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		req  any
-		want im.StatusCode
+		want contract.Status
 	}{
-		{"below Min", tc.SetTemperatureRequest{TargetTemperature: ptr[int16](-2100)}, im.StatusConstraintError},
-		{"above Max", tc.SetTemperatureRequest{TargetTemperature: ptr[int16](600)}, im.StatusConstraintError},
-		{"off step", tc.SetTemperatureRequest{TargetTemperature: ptr[int16](-1950)}, im.StatusConstraintError},
-		{"no target", tc.SetTemperatureRequest{}, im.StatusInvalidCommand},
-		{"untyped fields", map[uint8]any{0: int64(0)}, im.StatusInvalidCommand},
+		{"below Min", tc.SetTemperatureRequest{TargetTemperature: ptr[int16](-2100)}, contract.StatusConstraintError},
+		{"above Max", tc.SetTemperatureRequest{TargetTemperature: ptr[int16](600)}, contract.StatusConstraintError},
+		{"off step", tc.SetTemperatureRequest{TargetTemperature: ptr[int16](-1950)}, contract.StatusConstraintError},
+		{"no target", tc.SetTemperatureRequest{}, contract.StatusInvalidCommand},
+		{"untyped fields", map[uint8]any{0: int64(0)}, contract.StatusInvalidCommand},
 	} {
 		if _, err := num.MatterInvoke(ctx, tc.CmdSetTemperature, c.req); statusOf(err) != c.want {
 			t.Errorf("%s: %v, want %v", c.name, err, c.want)
@@ -195,7 +195,7 @@ func TestTemperatureControlSetTemperature(t *testing.T) {
 	}
 	// The device refusing the change now: INVALID_IN_STATE, nothing moves.
 	s.err = fmt.Errorf("running: %w", thermo.ErrTemperatureRefused)
-	if _, err := num.MatterInvoke(ctx, tc.CmdSetTemperature, tc.SetTemperatureRequest{TargetTemperature: ptr[int16](0)}); statusOf(err) != im.StatusInvalidInState {
+	if _, err := num.MatterInvoke(ctx, tc.CmdSetTemperature, tc.SetTemperatureRequest{TargetTemperature: ptr[int16](0)}); statusOf(err) != contract.StatusInvalidInState {
 		t.Errorf("refused change: %v", err)
 	}
 	if v, _ := num.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.AttrTemperatureSetpoint); v != int16(-1900) {
@@ -208,7 +208,7 @@ func TestTemperatureControlSetTemperature(t *testing.T) {
 	if v, _ := num.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.AttrTemperatureSetpoint); v != int16(-1900) {
 		t.Errorf("setpoint moved on a device error: %v", v)
 	}
-	if _, err := num.MatterInvoke(ctx, 0x01, nil); statusOf(err) != im.StatusUnsupportedCommand {
+	if _, err := num.MatterInvoke(ctx, 0x01, nil); statusOf(err) != contract.StatusUnsupportedCommand {
 		t.Errorf("unknown command: %v", err)
 	}
 
@@ -217,10 +217,10 @@ func TestTemperatureControlSetTemperature(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		req  tc.SetTemperatureRequest
-		want im.StatusCode
+		want contract.Status
 	}{
-		{"level past the list", tc.SetTemperatureRequest{TargetTemperatureLevel: ptr[uint8](3)}, im.StatusConstraintError},
-		{"no level", tc.SetTemperatureRequest{}, im.StatusInvalidCommand},
+		{"level past the list", tc.SetTemperatureRequest{TargetTemperatureLevel: ptr[uint8](3)}, contract.StatusConstraintError},
+		{"no level", tc.SetTemperatureRequest{}, contract.StatusInvalidCommand},
 	} {
 		if _, err := lvl.MatterInvoke(ctx, tc.CmdSetTemperature, c.req); statusOf(err) != c.want {
 			t.Errorf("%s: %v, want %v", c.name, err, c.want)
@@ -234,7 +234,7 @@ func TestTemperatureControlSetTemperature(t *testing.T) {
 		t.Errorf("level %v, asked %v, targets %v", v, ls.levels, ls.targets)
 	}
 	ls.err = thermo.ErrTemperatureRefused
-	if _, err := lvl.MatterInvoke(ctx, tc.CmdSetTemperature, tc.SetTemperatureRequest{TargetTemperatureLevel: ptr[uint8](0)}); statusOf(err) != im.StatusInvalidInState {
+	if _, err := lvl.MatterInvoke(ctx, tc.CmdSetTemperature, tc.SetTemperatureRequest{TargetTemperatureLevel: ptr[uint8](0)}); statusOf(err) != contract.StatusInvalidInState {
 		t.Errorf("refused level change: %v", err)
 	}
 }

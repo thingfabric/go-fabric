@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/valve"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
@@ -267,7 +266,7 @@ func TestOpenReadsTheTagMapsDurations(t *testing.T) {
 		t.Errorf("an empty payload: err %v, port saw %+v", err, host.openCalls)
 	}
 	for _, fields := range []any{"fast", map[uint8]any{0: uint64(5)}} {
-		if _, err := srv.MatterInvoke(ctx, valvedef.CmdOpen, fields); statusOf(t, err) != im.StatusInvalidCommand || !strings.Contains(err.Error(), "map") && !strings.Contains(err.Error(), "string") {
+		if _, err := srv.MatterInvoke(ctx, valvedef.CmdOpen, fields); statusOf(t, err) != contract.StatusInvalidCommand || !strings.Contains(err.Error(), "map") && !strings.Contains(err.Error(), "string") {
 			t.Errorf("a %T payload: %v, want INVALID_COMMAND naming the type", fields, err)
 		}
 	}
@@ -354,7 +353,7 @@ func TestOpenWithAnUnservedTargetLevelNamesTheConstraint(t *testing.T) {
 	srv := mustServer(valve.New(valve.Config{Source: fullyObservedHost()}))
 	level := uint8(50)
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.CmdOpen, valvedef.OpenRequest{TargetLevel: &level})
-	if err == nil || statusOf(t, err) != im.StatusConstraintError || !strings.Contains(err.Error(), "TargetLevel") {
+	if err == nil || statusOf(t, err) != contract.StatusConstraintError || !strings.Contains(err.Error(), "TargetLevel") {
 		t.Errorf("Open TargetLevel without LVL = %v, want a CONSTRAINT_ERROR naming TargetLevel", err)
 	}
 	if srv.RequiresMatterTime() {

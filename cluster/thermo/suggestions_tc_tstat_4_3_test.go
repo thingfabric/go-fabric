@@ -25,7 +25,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // handleA, handleB and handleC are the presets of tsuggestConfig.
@@ -77,19 +76,19 @@ func TestChipSuggestionsAttributesAndAddRemoveCommands(t *testing.T) {
 		t.Errorf("MaxThermostatSuggestions %v, want 5", v)
 	}
 	// 1. :185-192, no synced clock.
-	if _, err := addSuggestion(srv, handleA, nil, 60); statusOfErr(t, err) != im.StatusInvalidInState {
+	if _, err := addSuggestion(srv, handleA, nil, 60); statusOfErr(t, err) != contract.StatusInvalidInState {
 		t.Errorf("unsynced: %v, want INVALID_IN_STATE", err)
 	}
 	// 2. :194-195
 	clk.setSynced(true)
 	// 3. :197-204, the lifetime outside 30 to 1440 minutes.
 	for _, minutes := range []uint16{10, 2000} {
-		if _, err := addSuggestion(srv, handleA, nil, minutes); statusOfErr(t, err) != im.StatusConstraintError {
+		if _, err := addSuggestion(srv, handleA, nil, minutes); statusOfErr(t, err) != contract.StatusConstraintError {
 			t.Errorf("%d minutes: %v, want CONSTRAINT_ERROR", minutes, err)
 		}
 	}
 	// 4. :206-211
-	if _, err := addSuggestion(srv, []byte{9, 9, 9, 9}, nil, 60); statusOfErr(t, err) != im.StatusNotFound {
+	if _, err := addSuggestion(srv, []byte{9, 9, 9, 9}, nil, 60); statusOfErr(t, err) != contract.StatusNotFound {
 		t.Errorf("unknown handle: %v, want NOT_FOUND", err)
 	}
 	// 5. :213-227
@@ -111,11 +110,11 @@ func TestChipSuggestionsAttributesAndAddRemoveCommands(t *testing.T) {
 		t.Errorf("ThermostatSuggestions %v after the remove, want none", got)
 	}
 	// 7. :236-239
-	if err := removeSuggestion(srv, 0xFE); statusOfErr(t, err) != im.StatusNotFound {
+	if err := removeSuggestion(srv, 0xFE); statusOfErr(t, err) != contract.StatusNotFound {
 		t.Errorf("remove 0xFE: %v, want NOT_FOUND", err)
 	}
 	// A handle longer than 16 bytes (ThermostatClusterSuggestions.cpp:163-166).
-	if _, err := addSuggestion(srv, bytes.Repeat([]byte{1}, 17), nil, 60); statusOfErr(t, err) != im.StatusConstraintError {
+	if _, err := addSuggestion(srv, bytes.Repeat([]byte{1}, 17), nil, 60); statusOfErr(t, err) != contract.StatusConstraintError {
 		t.Errorf("17-byte handle: %v, want CONSTRAINT_ERROR", err)
 	}
 }
@@ -135,7 +134,7 @@ func TestChipSuggestionsTC_TSTAT_4_3(t *testing.T) { //nolint:funlen // one case
 	}
 
 	// 5
-	if _, err := addSuggestion(srv, []byte("0"), new(clk.epoch()), 30); statusOfErr(t, err) != im.StatusNotFound {
+	if _, err := addSuggestion(srv, []byte("0"), new(clk.epoch()), 30); statusOfErr(t, err) != contract.StatusNotFound {
 		t.Errorf("step 5: %v, want NOT_FOUND", err)
 	}
 
@@ -217,7 +216,7 @@ func TestChipSuggestionsTC_TSTAT_4_3(t *testing.T) { //nolint:funlen // one case
 	if err != nil {
 		t.Fatalf("step 8a: %v", err)
 	}
-	if err := removeSuggestion(srv, id+1); statusOfErr(t, err) != im.StatusNotFound {
+	if err := removeSuggestion(srv, id+1); statusOfErr(t, err) != contract.StatusNotFound {
 		t.Errorf("step 8b: %v, want NOT_FOUND", err)
 	}
 	if err := removeSuggestion(srv, id); err != nil {
@@ -258,7 +257,7 @@ func TestChipSuggestionsTC_TSTAT_4_3(t *testing.T) { //nolint:funlen // one case
 
 	// 10: 25 hours ahead.
 	later := clk.epoch() + 25*60*60
-	if _, err := addSuggestion(srv, handleB, &later, 30); statusOfErr(t, err) != im.StatusInvalidCommand {
+	if _, err := addSuggestion(srv, handleB, &later, 30); statusOfErr(t, err) != contract.StatusInvalidCommand {
 		t.Errorf("step 10: %v, want INVALID_COMMAND", err)
 	}
 
@@ -268,7 +267,7 @@ func TestChipSuggestionsTC_TSTAT_4_3(t *testing.T) { //nolint:funlen // one case
 			t.Fatalf("step 11, suggestion %d: %v", i+1, err)
 		}
 	}
-	if _, err := addSuggestion(srv, handleB, new(clk.epoch()), 30); statusOfErr(t, err) != im.StatusResourceExhausted {
+	if _, err := addSuggestion(srv, handleB, new(clk.epoch()), 30); statusOfErr(t, err) != contract.StatusResourceExhausted {
 		t.Errorf("step 11: %v, want RESOURCE_EXHAUSTED", err)
 	}
 }

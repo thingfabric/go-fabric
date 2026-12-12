@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -187,7 +188,7 @@ func schedulesThermostatPair(t *testing.T, cfg thermo.ThermostatConfig) *thermos
 // writeSchedulesUnchecked is SchedulesAtomicWriteTest.ts:67-81: the
 // controller's whole-list write of Schedules from q — REPLACE-ALL and one
 // append per schedule — and the status of each write request.
-func (p *thermostatPair) writeSchedulesUnchecked(t *testing.T, q *fabrictest.Pair, schedules []tdef.ScheduleStruct) []im.StatusCode {
+func (p *thermostatPair) writeSchedulesUnchecked(t *testing.T, q *fabrictest.Pair, schedules []tdef.ScheduleStruct) []contract.Status {
 	t.Helper()
 	ctx := parityCtx(t)
 	ia, err := fabrictestseam.PairOf(q).Connect(ctx)
@@ -203,7 +204,7 @@ func (p *thermostatPair) writeSchedulesUnchecked(t *testing.T, q *fabrictest.Pai
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := make([]im.StatusCode, len(statuses))
+	out := make([]contract.Status, len(statuses))
 	for i, s := range statuses {
 		out[i] = s.Status
 	}

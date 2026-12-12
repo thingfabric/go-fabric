@@ -70,7 +70,7 @@ func TestServer_OpenTakesTheGeneratedRequest(t *testing.T) {
 	srv := mustServer(valve.New(valve.Config{Source: host}))
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.CmdOpen, valvedef.OpenRequest{TargetLevel: &level})
 	var sce im.StatusCodeError
-	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusConstraintError {
+	if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusConstraintError {
 		t.Errorf("Open with TargetLevel = %v, want CONSTRAINT_ERROR", err)
 	}
 	if len(host.openCalls) != 0 {

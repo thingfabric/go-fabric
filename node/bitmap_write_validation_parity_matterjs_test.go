@@ -18,10 +18,10 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/cover"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -44,13 +44,13 @@ func TestBitmapWriteValidationParity(t *testing.T) {
 		name  string
 		cfg   cover.Config
 		value uint64
-		want  im.StatusCode
+		want  contract.Status
 	}{
-		{"rejects a reserved bit with ConstraintError", liftTilt, 0x10, im.StatusConstraintError},
-		{"accepts a defined bit", liftTilt, 0x01, im.StatusSuccess},
+		{"rejects a reserved bit with ConstraintError", liftTilt, 0x10, contract.StatusConstraintError},
+		{"accepts a defined bit", liftTilt, 0x01, contract.StatusSuccess},
 		// ConfigStatus.LiftMovementReversed states the Lift feature, so a
 		// covering with no lift must not mirror the mode into it.
-		{"accepts the motor direction bit on a covering with no lift", tiltOnly, 0x01, im.StatusSuccess},
+		{"accepts the motor direction bit on a covering with no lift", tiltOnly, 0x01, contract.StatusSuccess},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

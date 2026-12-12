@@ -17,9 +17,9 @@ import (
 	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	tnd "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	"thingfabric.dev/go-fabric/cluster/threadbr"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/thread/otbr"
 	"thingfabric.dev/go-fabric/thread/otbr/otbrtest"
@@ -71,10 +71,10 @@ func TestThreadBorderRouterOverTheWire(t *testing.T) {
 	crumb := uint64(7)
 	req := tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset, Breadcrumb: &crumb}
 	var se *client.StatusError
-	if _, err := fabrictest.InvokeUntimed(ctx, pair, ep, req); !errors.As(err, &se) || se.Status != im.StatusNeedsTimedInteraction {
+	if _, err := fabrictest.InvokeUntimed(ctx, pair, ep, req); !errors.As(err, &se) || se.Status != contract.StatusNeedsTimedInteraction {
 		t.Errorf("untimed SetActiveDatasetRequest: %v, want NEEDS_TIMED_INTERACTION", err)
 	}
-	if _, err := fabrictest.InvokeTimed(ctx, pair, ep, req); !errors.As(err, &se) || se.Status != im.StatusFailsafeRequired {
+	if _, err := fabrictest.InvokeTimed(ctx, pair, ep, req); !errors.As(err, &se) || se.Status != contract.StatusFailsafeRequired {
 		t.Errorf("unarmed SetActiveDatasetRequest: %v, want FAILSAFE_REQUIRED", err)
 	}
 
@@ -97,7 +97,7 @@ func TestThreadBorderRouterOverTheWire(t *testing.T) {
 		t.Errorf("management %+v", st)
 	}
 	// A second activation finds the dataset configured (:223-230).
-	if _, err := fabrictest.InvokeTimed(ctx, pair, ep, req); !errors.As(err, &se) || se.Status != im.StatusInvalidInState {
+	if _, err := fabrictest.InvokeTimed(ctx, pair, ep, req); !errors.As(err, &se) || se.Status != contract.StatusInvalidInState {
 		t.Errorf("second SetActiveDatasetRequest: %v, want INVALID_IN_STATE", err)
 	}
 
@@ -146,7 +146,7 @@ func TestThreadBorderRouterFailSafeExpiryOverTheWire(t *testing.T) {
 	mustT(t, err)
 	_, err = fabrictest.InvokeTimed(ctx, pair, ep, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset})
 	var se *client.StatusError
-	if !errors.As(err, &se) || se.Status != im.StatusTimeout {
+	if !errors.As(err, &se) || se.Status != contract.StatusTimeout {
 		t.Errorf("SetActiveDatasetRequest past the fail-safe: %v, want TIMEOUT", err)
 	}
 	if fake.Active() != nil || fake.State() != "disabled" {

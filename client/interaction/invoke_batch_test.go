@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -51,15 +52,15 @@ func TestInvokeBatchOneExchange(t *testing.T) {
 	}
 	path := armPath
 	s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeInvokeResponse, invokeResponse(t, false,
-		im.InvokeResponseEntry{Path: path, IsStatus: true, Status: im.StatusIB{Status: im.StatusBusy}, CommandRef: 1, HasCommandRef: true},
-		im.InvokeResponseEntry{Path: path, IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess}, CommandRef: 0, HasCommandRef: true},
-		im.InvokeResponseEntry{Path: path, IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess}, CommandRef: 9, HasCommandRef: true},
+		im.InvokeResponseEntry{Path: path, IsStatus: true, Status: im.StatusIB{Status: contract.StatusBusy}, CommandRef: 1, HasCommandRef: true},
+		im.InvokeResponseEntry{Path: path, IsStatus: true, Status: im.StatusIB{Status: contract.StatusSuccess}, CommandRef: 0, HasCommandRef: true},
+		im.InvokeResponseEntry{Path: path, IsStatus: true, Status: im.StatusIB{Status: contract.StatusSuccess}, CommandRef: 9, HasCommandRef: true},
 	))
 	r := await(t, done)
 	if r.err != nil {
 		t.Fatal(r.err)
 	}
-	if len(r.res) != 3 || r.res[0].Status != im.StatusSuccess || r.res[1].Status != im.StatusBusy || r.res[2].Status != im.StatusNoCommandResponse {
+	if len(r.res) != 3 || r.res[0].Status != contract.StatusSuccess || r.res[1].Status != contract.StatusBusy || r.res[2].Status != contract.StatusNoCommandResponse {
 		t.Fatalf("results %+v", r.res)
 	}
 }

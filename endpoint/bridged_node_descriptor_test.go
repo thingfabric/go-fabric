@@ -51,14 +51,14 @@ func TestBridgedEndpointWithoutNameServesDescriptor(t *testing.T) {
 		}
 		return res[0]
 	}
-	if r := read(0x001D, 0x0000); r.Status != im.StatusSuccess {
+	if r := read(0x001D, 0x0000); r.Status != contract.StatusSuccess {
 		t.Fatalf("Descriptor.DeviceTypeList: status %v", r.Status)
 	}
-	if r := read(0x001D, 0x0001); r.Status != im.StatusSuccess {
+	if r := read(0x001D, 0x0001); r.Status != contract.StatusSuccess {
 		t.Fatalf("Descriptor.ServerList: status %v", r.Status)
 	}
 	// No name stated: NodeLabel is not served (decision 143).
-	if r := read(0x0039, 0x0005); r.Status != im.StatusUnsupportedAttribute {
+	if r := read(0x0039, 0x0005); r.Status != contract.StatusUnsupportedAttribute {
 		t.Fatalf("BridgedDeviceBasicInformation.NodeLabel = %v (status %v), want UNSUPPORTED_ATTRIBUTE", r.Value.Value, r.Status)
 	}
 	clusters := endpoint.ClusterServers(ep)

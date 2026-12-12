@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
@@ -111,7 +112,7 @@ func TestUndecodableAnswerToThePrimingReportFails(t *testing.T) {
 		if after.Opcode != im.OpcodeStatusResponse || after.ExchangeID != chunk.ExchangeID {
 			t.Fatalf("opcode 0x%02X on exchange %d followed the undecodable answer, want StatusResponse on %d", after.Opcode, after.ExchangeID, chunk.ExchangeID)
 		}
-		if sr, err := im.UnmarshalStatusResponseTLV(tlv.NewDecoder(payload)); err != nil || sr.Status != im.StatusFailure {
+		if sr, err := im.UnmarshalStatusResponseTLV(tlv.NewDecoder(payload)); err != nil || sr.Status != contract.StatusFailure {
 			t.Errorf("status after the undecodable answer = %+v, %v; want FAILURE", sr, err)
 		}
 		if n := mgr.Active(); n != 0 {
@@ -204,7 +205,7 @@ func TestUndecodableAnswerToAReadChunkFails(t *testing.T) {
 			if ph.Opcode != im.OpcodeStatusResponse || ph.ExchangeID != chunk.ExchangeID {
 				t.Fatalf("opcode 0x%02X on exchange %d followed the undecodable answer, want StatusResponse on %d", ph.Opcode, ph.ExchangeID, chunk.ExchangeID)
 			}
-			if sr, err := im.UnmarshalStatusResponseTLV(tlv.NewDecoder(plain[pl:])); err != nil || sr.Status != im.StatusFailure {
+			if sr, err := im.UnmarshalStatusResponseTLV(tlv.NewDecoder(plain[pl:])); err != nil || sr.Status != contract.StatusFailure {
 				t.Errorf("status after the undecodable answer = %+v, %v; want FAILURE", sr, err)
 			}
 			return

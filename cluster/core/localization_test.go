@@ -18,7 +18,6 @@ import (
 	unitdef "thingfabric.dev/go-fabric/cluster/spec/unitlocalization"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -50,10 +49,10 @@ func TestParityMatterJS_LocalizationConfiguration(t *testing.T) {
 	if _, err := srv.MatterWrite(ctx, lcfgdef.AttrActiveLocale, "en-US"); err != nil {
 		t.Fatalf("supported locale: %v", err)
 	}
-	if _, err := srv.MatterWrite(ctx, lcfgdef.AttrActiveLocale, "fr-FR"); statusOf(err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, lcfgdef.AttrActiveLocale, "fr-FR"); statusOf(err) != contract.StatusConstraintError {
 		t.Errorf("unsupported locale: %v, want CONSTRAINT_ERROR", err)
 	}
-	if _, err := srv.MatterWrite(ctx, lcfgdef.AttrActiveLocale, uint64(1)); statusOf(err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, lcfgdef.AttrActiveLocale, uint64(1)); statusOf(err) != contract.StatusConstraintError {
 		t.Errorf("not a string: %v, want CONSTRAINT_ERROR", err)
 	}
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lcfgdef.AttrActiveLocale); v != "en-US" || !slices.Equal(written, []string{"en-US"}) {
@@ -124,13 +123,13 @@ func TestParityMatterJS_TimeFormatLocalization(t *testing.T) {
 	if _, err := srv.MatterWrite(ctx, tfldef.AttrHourFormat, uint64(tfldef.HourFormatV24Hr)); err != nil {
 		t.Errorf("HourFormat 24Hr: %v", err)
 	}
-	if _, err := srv.MatterWrite(ctx, tfldef.AttrHourFormat, uint64(7)); statusOf(err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, tfldef.AttrHourFormat, uint64(7)); statusOf(err) != contract.StatusConstraintError {
 		t.Errorf("HourFormat 7: %v, want CONSTRAINT_ERROR", err)
 	}
 	if _, err := srv.MatterWrite(ctx, tfldef.AttrActiveCalendarType, uint64(tfldef.CalendarTypeGregorian)); err != nil {
 		t.Errorf("Gregorian: %v", err)
 	}
-	if _, err := srv.MatterWrite(ctx, tfldef.AttrActiveCalendarType, uint64(tfldef.CalendarTypeBuddhist)); statusOf(err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, tfldef.AttrActiveCalendarType, uint64(tfldef.CalendarTypeBuddhist)); statusOf(err) != contract.StatusConstraintError {
 		t.Errorf("Buddhist, not supported: %v, want CONSTRAINT_ERROR", err)
 	}
 	// Gregorian is the held ActiveCalendarType: its write reaches no Sink
@@ -182,10 +181,10 @@ func TestParityMatterJS_UnitLocalization(t *testing.T) {
 	if _, err := srv.MatterWrite(ctx, unitdef.AttrTemperatureUnit, uint64(unitdef.TempUnitCelsius)); err != nil {
 		t.Errorf("Celsius: %v", err)
 	}
-	if _, err := srv.MatterWrite(ctx, unitdef.AttrTemperatureUnit, uint64(unitdef.TempUnitKelvin)); statusOf(err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, unitdef.AttrTemperatureUnit, uint64(unitdef.TempUnitKelvin)); statusOf(err) != contract.StatusConstraintError {
 		t.Errorf("Kelvin, not supported: %v, want CONSTRAINT_ERROR", err)
 	}
-	if _, err := srv.MatterWrite(ctx, unitdef.AttrTemperatureUnit, uint64(3)); statusOf(err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, unitdef.AttrTemperatureUnit, uint64(3)); statusOf(err) != contract.StatusConstraintError {
 		t.Errorf("3: %v, want CONSTRAINT_ERROR", err)
 	}
 	if !slices.Equal(written, []unitdef.TempUnitEnum{unitdef.TempUnitFahrenheit, unitdef.TempUnitCelsius}) {

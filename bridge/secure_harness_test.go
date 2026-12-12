@@ -322,7 +322,7 @@ func (h *secureHarness) invoke(endpoint datatype.EndpointNumber, cluster datatyp
 
 // invokeResult splits a single-entry InvokeResponse into either its
 // CommandDataIB (command id + fields) or its CommandStatusIB status.
-func invokeResult(t *testing.T, resp tlvNode) (command datatype.CommandID, fields tlvNode, status im.StatusCode, isStatus bool) {
+func invokeResult(t *testing.T, resp tlvNode) (command datatype.CommandID, fields tlvNode, status contract.Status, isStatus bool) {
 	t.Helper()
 	ib := resp.mustChild(t, 1).Children
 	if len(ib) != 1 {
@@ -334,7 +334,7 @@ func invokeResult(t *testing.T, resp tlvNode) (command datatype.CommandID, field
 		return datatype.CommandID(path.mustChild(t, 2).El.Uint), data.mustChild(t, 1), 0, false
 	}
 	st := entry.mustChild(t, 1)
-	return 0, tlvNode{}, im.StatusCode(st.mustChild(t, 1).mustChild(t, 0).El.Uint), true
+	return 0, tlvNode{}, contract.Status(st.mustChild(t, 1).mustChild(t, 0).El.Uint), true
 }
 
 // tlvNode is a decoded TLV element and, for a container, its children.

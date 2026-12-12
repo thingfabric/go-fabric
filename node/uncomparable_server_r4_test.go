@@ -11,7 +11,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
@@ -70,7 +69,7 @@ func testUncomparableRootServer(t *testing.T, mk func(*specserver.Server) contra
 	noPanic(t, "Start", func() { n, _ = nvRun(t, cfg, nvCase{}) })
 	path := attrPath(0, fancontroldef.ClusterID, fancontroldef.AttrFanMode)
 	noPanic(t, "write", func() {
-		if s := dispatchWrite(t, n, path, uint64(1)); s != im.StatusSuccess {
+		if s := dispatchWrite(t, n, path, uint64(1)); s != contract.StatusSuccess {
 			t.Fatalf("write: %v", s)
 		}
 	})

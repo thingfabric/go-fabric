@@ -13,8 +13,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The module's own cases for what the matterjs-server parity cases do not
@@ -68,7 +68,7 @@ func TestCameraHintRangesFloorAboveZero(t *testing.T) {
 }
 
 func TestCameraErrors(t *testing.T) {
-	status := im.StatusConstraintError
+	status := contract.StatusConstraintError
 	errs := []struct {
 		err  error
 		text string
@@ -83,7 +83,7 @@ func TestCameraErrors(t *testing.T) {
 		{&IncompatibleError{Reason: "unknown"}, "camera stream incompatible: unknown"},
 		{&ExhaustedError{Allocated: []OccupyingStream{{Kind: StreamVideo, StreamID: 3, ReferenceCount: 1}, {Kind: StreamSnapshot, StreamID: 4}, {Kind: StreamAudio, StreamID: 5}}, MaxEncoders: ptr(1), MaxPixelRate: ptr(248832000)}, "Camera has no capacity for this stream"},
 		{&NotSupportedError{Missing: []datatype.ClusterID{0x0551}}, "Endpoint does not support camera streaming"},
-		{&PrivacyError{DeviceStatus: im.StatusInvalidInState}, "Camera privacy mode is enabled"},
+		{&PrivacyError{DeviceStatus: contract.StatusInvalidInState}, "Camera privacy mode is enabled"},
 		{&PrivacyError{Modes: []PrivacyMode{PrivacyHard, PrivacySoftLivestream, PrivacySoftRecording}}, "Camera privacy mode is enabled: hard_mode_on, soft_livestream_mode_enabled, soft_recording_mode_enabled"},
 	}
 	for _, e := range errs {
@@ -101,7 +101,7 @@ func TestCameraErrors(t *testing.T) {
 	}
 }
 
-func notFound() error { return &interaction.StatusError{Status: im.StatusNotFound} }
+func notFound() error { return &interaction.StatusError{Status: contract.StatusNotFound} }
 
 // trackedRegistry is a registry tracking session 42 of conn-1, recording
 // what it announces and what it reports vanished.

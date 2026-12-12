@@ -20,7 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
 )
 
 const (
@@ -37,7 +37,7 @@ func TestDoorLockServerParity(t *testing.T) {
 	t.Run("answers ClearCredential with a CredentialType the enum does not define with INVALID_COMMAND", func(t *testing.T) {
 		f := createLock(t, nil)
 		req := lockdef.ClearCredentialRequest{Credential: spec.ValueOf(lockdef.CredentialStruct{CredentialType: lockdef.CredentialTypeEnum(9), CredentialIndex: 1})}
-		if se := f.refused(lockdef.CmdClearCredential, req); se.Status != im.StatusInvalidCommand {
+		if se := f.refused(lockdef.CmdClearCredential, req); se.Status != contract.StatusInvalidCommand {
 			t.Errorf("interaction status 0x%02X, want INVALID_COMMAND", se.Status)
 		}
 	})
@@ -49,7 +49,7 @@ func TestDoorLockServerParity(t *testing.T) {
 		req := addPin(2, "9876", noUser)
 
 		req.OperationType = lockdef.DataOperationTypeClear
-		if se := f.refused(lockdef.CmdSetCredential, req); se.Status != im.StatusInvalidCommand {
+		if se := f.refused(lockdef.CmdSetCredential, req); se.Status != contract.StatusInvalidCommand {
 			t.Errorf("Clear: interaction status 0x%02X, want INVALID_COMMAND and no payload", se.Status)
 		}
 
@@ -286,7 +286,7 @@ func TestDoorLockServerParity(t *testing.T) {
 			t.Fatalf("local SetCredential: %v, want \"does not define the enum value 99\"", err)
 		}
 		var se *spec.StatusError
-		if !errors.As(err, &se) || se.Status != im.StatusConstraintError || !errors.Is(err, specserver.ErrUnknownEnumValue) {
+		if !errors.As(err, &se) || se.Status != contract.StatusConstraintError || !errors.Is(err, specserver.ErrUnknownEnumValue) {
 			t.Errorf("local SetCredential: %v, want CONSTRAINT_ERROR wrapping ErrUnknownEnumValue", err)
 		}
 		// Nothing is stored: neither the user nor the credential added
@@ -304,7 +304,7 @@ func TestDoorLockServerParity(t *testing.T) {
 		// the server (decision 339, endpoint.TopologyDispatcher, as matter.js
 		// ProtocolService.ts:347-350 at db91886c): INVALID_COMMAND, the
 		// command's stated refusal.
-		if se := f.refused(lockdef.CmdSetCredential, req); se.Status != im.StatusInvalidCommand {
+		if se := f.refused(lockdef.CmdSetCredential, req); se.Status != contract.StatusInvalidCommand {
 			t.Errorf("over the wire 0x%02X, want INVALID_COMMAND", se.Status)
 		}
 	})

@@ -27,6 +27,7 @@ import (
 	admincomm "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -62,7 +63,7 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 		}
 		return r
 	}
-	statusOf := func(r *interaction.Report, p im.ConcreteAttributePath) (im.StatusCode, bool) {
+	statusOf := func(r *interaction.Report, p im.ConcreteAttributePath) (contract.Status, bool) {
 		for _, s := range r.Statuses {
 			if s.Path.Endpoint == p.Endpoint && s.Path.Cluster == p.Cluster && s.Path.Attribute == p.Attribute {
 				return s.Status, true
@@ -95,10 +96,10 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 				{Endpoint: unsupportedEndpoint, Cluster: basicinfo.ClusterID, Event: 1, HasEndpoint: true, HasCluster: true, HasEvent: true},
 			},
 		})
-		for p, want := range map[im.ConcreteAttributePath]im.StatusCode{
-			biAttr(400):                        im.StatusUnsupportedAttribute,
-			attrPath(0, unsupportedCluster, 4): im.StatusUnsupportedCluster,
-			attrPath(unsupportedEndpoint, basicinfo.ClusterID, 1): im.StatusUnsupportedEndpoint,
+		for p, want := range map[im.ConcreteAttributePath]contract.Status{
+			biAttr(400):                        contract.StatusUnsupportedAttribute,
+			attrPath(0, unsupportedCluster, 4): contract.StatusUnsupportedCluster,
+			attrPath(unsupportedEndpoint, basicinfo.ClusterID, 1): contract.StatusUnsupportedEndpoint,
 		} {
 			if got, ok := statusOf(r, p); !ok || got != want {
 				t.Errorf("status of %+v %v (%v), want %v", p, got, ok, want)
@@ -171,7 +172,7 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 			},
 		})
 		var se *interaction.StatusError
-		if !errors.As(err, &se) || se.Status != im.StatusInvalidAction {
+		if !errors.As(err, &se) || se.Status != contract.StatusInvalidAction {
 			t.Fatalf("subscribe: %v, want a StatusResponse of INVALID_ACTION", err)
 		}
 	})
@@ -200,9 +201,9 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 			{Path: biAttr(basicinfo.AttrProductName), Value: spec.String("test"), DataVersion: &version},
 		}
 		statuses := writeBatch(t, m, writes, interaction.WriteOptions{})
-		want := []im.StatusCode{
-			im.StatusUnsupportedAttribute, im.StatusUnsupportedCluster, im.StatusUnsupportedEndpoint,
-			im.StatusSuccess, im.StatusDataVersionMismatch, im.StatusUnsupportedWrite,
+		want := []contract.Status{
+			contract.StatusUnsupportedAttribute, contract.StatusUnsupportedCluster, contract.StatusUnsupportedEndpoint,
+			contract.StatusSuccess, contract.StatusDataVersionMismatch, contract.StatusUnsupportedWrite,
 		}
 		if len(statuses) != len(want) {
 			t.Fatalf("statuses %+v, want %v", statuses, want)
@@ -238,7 +239,7 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 		}
 		statuses := writeBatch(t, m, []interaction.WriteRequest{{Path: attrPath(0, acldef.ClusterID, acldef.AttrAcl), Value: acl}}, interaction.WriteOptions{})
 		for _, s := range statuses {
-			if s.Status != im.StatusSuccess {
+			if s.Status != contract.StatusSuccess {
 				t.Fatalf("chunked ACL write: %+v", statuses)
 			}
 		}
@@ -301,7 +302,7 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 		m := newMockPair(t, mockOptions{light: true})
 		_, err := fabrictest.Invoke(parityCtx(t), m.pair, cmdPath(m.lightEP, onoff.ClusterID, 0x10).Endpoint, spec.CustomRequest{Cluster: cmdPath(m.lightEP, onoff.ClusterID, 0x10).Cluster, Command: cmdPath(m.lightEP, onoff.ClusterID, 0x10).Command})
 		var se *interaction.StatusError
-		if !errors.As(err, &se) || se.Status != im.StatusUnsupportedCommand {
+		if !errors.As(err, &se) || se.Status != contract.StatusUnsupportedCommand {
 			t.Fatalf("invoke: %v, want UNSUPPORTED_COMMAND", err)
 		}
 		if onOffOf(t, m) {
@@ -317,7 +318,7 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 			{Endpoint: m.lightEP, Request: onoff.OnRequest{}},
 			{Endpoint: m.lightEP, Request: onoff.OffRequest{}},
 		})
-		if len(results) != 2 || results[0].Status != im.StatusSuccess || results[1].Status != im.StatusSuccess {
+		if len(results) != 2 || results[0].Status != contract.StatusSuccess || results[1].Status != contract.StatusSuccess {
 			t.Fatalf("results %+v, want two successes", results)
 		}
 		if onOffOf(t, m) {

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
@@ -90,7 +91,7 @@ func TestValueThatCannotBeEncodedAnswersFailure(t *testing.T) {
 						}
 					}
 				}
-				if len(status) != 1 || status[0].Path.Attribute != 9 || status[0].Status.Status != im.StatusFailure || status[0].Path.HasListIndex || status[0].Path.ListAppend {
+				if len(status) != 1 || status[0].Path.Attribute != 9 || status[0].Status.Status != contract.StatusFailure || status[0].Path.HasListIndex || status[0].Path.ListAppend {
 					t.Fatalf("%s at %d, budget %d: statuses %+v, want FAILURE for attribute 9 alone", kind, at, budget, status)
 				}
 				if len(got) != 1 || got[0].IsEvent || got[0].AttributePath.Attribute != 9 || got[0].Err == nil {
@@ -130,14 +131,14 @@ func TestFabricScopedValueThatCannotBeEncoded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r := chunks[0].Reports[0]; !r.IsStatus || r.Status.Status != im.StatusFailure || r.FabricScope != nil {
+	if r := chunks[0].Reports[0]; !r.IsStatus || r.Status.Status != contract.StatusFailure || r.FabricScope != nil {
 		t.Fatalf("fabric-scoped failing list reported %+v, want FAILURE", r)
 	}
 	if len(got) != 1 || !errors.Is(got[0].Err, valueenc.ErrPanic) {
 		t.Fatalf("hook heard %+v, want the panic", got)
 	}
 	// ApplyFabricScope alone contains the panic too.
-	if r := reportchunk.ApplyFabricScope(rep, writeOrFail); !r.IsStatus || r.Status.Status != im.StatusFailure {
+	if r := reportchunk.ApplyFabricScope(rep, writeOrFail); !r.IsStatus || r.Status.Status != contract.StatusFailure {
 		t.Fatalf("ApplyFabricScope answered %+v, want FAILURE", r)
 	}
 }
@@ -161,7 +162,7 @@ func TestEventPayloadThatCannotBeEncoded(t *testing.T) {
 	if len(chunks) != 1 || len(chunks[0].Reports) != 1 || len(evs) != 3 {
 		t.Fatalf("chunks %+v", chunks)
 	}
-	if !evs[1].IsStatus || evs[1].Status.Status != im.StatusFailure || evs[1].Path.Event != 2 || evs[0].IsStatus || evs[2].IsStatus {
+	if !evs[1].IsStatus || evs[1].Status.Status != contract.StatusFailure || evs[1].Path.Event != 2 || evs[0].IsStatus || evs[2].IsStatus {
 		t.Fatalf("event reports %+v, want FAILURE for event 2 alone", evs)
 	}
 	if len(got) != 1 || !got[0].IsEvent || got[0].EventPath.Event != 2 {
@@ -213,11 +214,11 @@ func TestResolveInvoke(t *testing.T) {
 	resp := im.InvokeResponse{Responses: []im.InvokeResponseEntry{
 		{Path: path(0x81), Response: badValue("panic"), HasResponse: true, CommandRef: 1, HasCommandRef: true},
 		{Path: path(0x82), Response: "ok", HasResponse: true, CommandRef: 2, HasCommandRef: true},
-		{Path: path(3), IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess}, CommandRef: 3, HasCommandRef: true},
+		{Path: path(3), IsStatus: true, Status: im.StatusIB{Status: contract.StatusSuccess}, CommandRef: 3, HasCommandRef: true},
 	}}
 	var heard []reportchunk.InvokeFailure
 	got := reportchunk.ResolveInvoke(req, resp, fieldsWrite, func(f reportchunk.InvokeFailure) { heard = append(heard, f) })
-	if bad := got.Responses[0]; !bad.IsStatus || bad.Status.Status != im.StatusFailure || bad.Path != path(1) || bad.CommandRef != 1 || !bad.HasCommandRef {
+	if bad := got.Responses[0]; !bad.IsStatus || bad.Status.Status != contract.StatusFailure || bad.Path != path(1) || bad.CommandRef != 1 || !bad.HasCommandRef {
 		t.Fatalf("failing response %+v, want FAILURE on command 1 with CommandRef 1", bad)
 	}
 	if _, ok := got.Responses[1].Response.(reportchunk.Encoded); !ok {
@@ -274,7 +275,7 @@ func TestSplitFastPathEventThatCannotBeEncoded(t *testing.T) {
 			t.Fatalf("%s: %d chunks, %v; want the report whole", kind, len(chunks), err)
 		}
 		evs := chunks[0].EventReports
-		if len(chunks[0].Reports) != 1 || len(evs) != 2 || evs[0].IsStatus || !evs[1].IsStatus || evs[1].Status.Status != im.StatusFailure {
+		if len(chunks[0].Reports) != 1 || len(evs) != 2 || evs[0].IsStatus || !evs[1].IsStatus || evs[1].Status.Status != contract.StatusFailure {
 			t.Fatalf("%s: chunk %+v, want event 2 FAILURE and the rest delivered", kind, chunks[0])
 		}
 		if len(got) != 1 || !got[0].IsEvent || got[0].EventPath.Event != 2 {

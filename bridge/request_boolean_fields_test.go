@@ -130,7 +130,7 @@ func TestRequestBooleanFieldOfAnotherTypeAnsweredFailure(t *testing.T) {
 				if proto.Opcode == im.OpcodeStatusResponse {
 					// The handler's own refusal (a Subscribe that matches
 					// nothing here: InvalidAction) is past the decode.
-					if got := decodeStatusResponseCode(t, reply[hdrLen+protoLen:]); got == im.StatusFailure {
+					if got := decodeStatusResponseCode(t, reply[hdrLen+protoLen:]); got == contract.StatusFailure {
 						t.Fatal("control answered FAILURE")
 					}
 					return
@@ -149,7 +149,7 @@ func TestRequestBooleanFieldOfAnotherTypeAnsweredFailure(t *testing.T) {
 					if reply == nil {
 						t.Fatal("no reply")
 					}
-					if got := decodeWriteChunkedStatusResponse(t, reply); got != im.StatusFailure {
+					if got := decodeWriteChunkedStatusResponse(t, reply); got != contract.StatusFailure {
 						t.Fatalf("status %v, want FAILURE", got)
 					}
 				})
@@ -202,7 +202,7 @@ func TestRequestWithoutFlagsParityMatterJS(t *testing.T) {
 			if len(statuses) != 1 {
 				t.Fatalf("%d AttributeStatusIBs, want 1", len(statuses))
 			}
-			if got := im.StatusCode(statuses[0].mustChild(t, 1).mustChild(t, 0).El.Uint); got != im.StatusSuccess {
+			if got := contract.Status(statuses[0].mustChild(t, 1).mustChild(t, 0).El.Uint); got != contract.StatusSuccess {
 				t.Fatalf("NodeLabel write status %v, want SUCCESS", got)
 			}
 			if v, _ := bi.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), bidef.AttrNodeLabel); v.(tlv.BoundedString).Value != "test" {

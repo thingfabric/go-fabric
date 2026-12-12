@@ -55,7 +55,7 @@ func TestAccessControlLimits(t *testing.T) {
 		t.Fatalf("six entries under a limit of six: %v", err)
 	}
 	err = writeACL(ac, entries(7))
-	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusResourceExhausted {
+	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != contract.StatusResourceExhausted {
 		t.Errorf("seven entries under a limit of six = %v, want ResourceExhausted", err)
 	}
 }

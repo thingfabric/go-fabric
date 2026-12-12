@@ -135,7 +135,7 @@ func TestReadAuthorizedResults_AuthorizedAttributeKept(t *testing.T) {
 		if got[0].Path != want {
 			t.Errorf("readAuthorizedResults: path = %+v, want %+v", got[0].Path, want)
 		}
-		if got[0].Status != im.StatusSuccess {
+		if got[0].Status != contract.StatusSuccess {
 			t.Errorf("readAuthorizedResults: status = %v, want StatusSuccess", got[0].Status)
 		}
 	})
@@ -165,7 +165,7 @@ func TestReadAuthorizedResults_PASEBypassesACL(t *testing.T) {
 		if len(got) != 1 {
 			t.Fatalf("readAuthorizedResults: want 1 result under PASE bypass, got %d: %+v", len(got), got)
 		}
-		if got[0].Status != im.StatusSuccess {
+		if got[0].Status != contract.StatusSuccess {
 			t.Errorf("readAuthorizedResults: status = %v, want StatusSuccess", got[0].Status)
 		}
 	})
@@ -205,7 +205,7 @@ var _ im.Dispatcher = (*fakeReadOnlyDispatcher)(nil)
 func TestReadAuthorizedResults_NoACLChecker_Denies(t *testing.T) {
 	t.Parallel()
 	path := accessControlACLPath()
-	fd := &fakeReadOnlyDispatcher{results: []im.ReadResult{{Path: path, Status: im.StatusSuccess}}}
+	fd := &fakeReadOnlyDispatcher{results: []im.ReadResult{{Path: path, Status: contract.StatusSuccess}}}
 
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x0000000000001111, FabricFiltered: true})
 
@@ -237,10 +237,10 @@ type grantingDispatcher struct {
 	asked []uint8
 }
 
-func (d *grantingDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.Privilege) im.StatusCode {
+func (d *grantingDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.Privilege) contract.Status {
 	fabricIndex := subject.Fabric
 	d.asked = append(d.asked, uint8(fabricIndex))
-	return im.StatusSuccess
+	return contract.StatusSuccess
 }
 
 var _ im.ACLChecker = (*grantingDispatcher)(nil)
@@ -266,7 +266,7 @@ func TestReadAuthorizedResults_UnresolvableFabricIsNoAccessingFabric(t *testing.
 		{fabricIndex: 1, want: 1, wantAsked: true},
 		{fabricIndex: 254, want: 1, wantAsked: true},
 	} {
-		d := &grantingDispatcher{fakeReadOnlyDispatcher: fakeReadOnlyDispatcher{results: []im.ReadResult{{Path: path, Status: im.StatusSuccess}}}}
+		d := &grantingDispatcher{fakeReadOnlyDispatcher: fakeReadOnlyDispatcher{results: []im.ReadResult{{Path: path, Status: contract.StatusSuccess}}}}
 		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: tc.fabricIndex, NodeID: 0x0000000000001111, FabricFiltered: true})
 		got := (&Bridge{}).readAuthorizedResults(ctx, d, path)
 		if len(got) != tc.want {

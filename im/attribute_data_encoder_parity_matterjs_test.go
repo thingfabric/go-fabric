@@ -11,6 +11,7 @@ package im
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -82,7 +83,7 @@ func TestAttributeDataEncoderFieldGuarantees(t *testing.T) {
 		rep := EventReport{
 			Path: eventPath, Number: 1, Priority: EventPriorityInfo, Timestamp: 12345,
 			Data:   AttributeValue{Value: uint8(5)},
-			Status: StatusIB{Status: StatusFailure}, IsStatus: true,
+			Status: StatusIB{Status: contract.StatusFailure}, IsStatus: true,
 		}
 		exactlyOne(t, reportIBFields(t, event(rep)), tagEventReportStatus)
 	})
@@ -93,7 +94,7 @@ func TestAttributeDataEncoderFieldGuarantees(t *testing.T) {
 		rep := AttributeReport{
 			Path:   attrPath,
 			Value:  AttributeValue{Value: uint8(1)},
-			Status: StatusIB{Status: StatusFailure}, IsStatus: true,
+			Status: StatusIB{Status: contract.StatusFailure}, IsStatus: true,
 		}
 		exactlyOne(t, reportIBFields(t, attr(rep)), tagAttributeReportStatus)
 	})

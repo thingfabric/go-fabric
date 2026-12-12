@@ -35,7 +35,6 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -242,14 +241,14 @@ func testOffOnlyCommands(t *testing.T) {
 	defer cancel()
 	for _, c := range []struct {
 		cmd  datatype.CommandID
-		want im.StatusCode
+		want contract.Status
 	}{
-		{onoffdef.CmdOn, im.StatusUnsupportedCommand},
-		{onoffdef.CmdToggle, im.StatusUnsupportedCommand},
-		{onoffdef.CmdOff, im.StatusSuccess},
+		{onoffdef.CmdOn, contract.StatusUnsupportedCommand},
+		{onoffdef.CmdToggle, contract.StatusUnsupportedCommand},
+		{onoffdef.CmdOff, contract.StatusSuccess},
 	} {
 		_, err := fabrictest.Invoke(ctx, p, ep, spec.CustomRequest{Cluster: onoffdef.ClusterID, Command: c.cmd})
-		got := im.StatusSuccess
+		got := contract.StatusSuccess
 		var se *interaction.StatusError
 		switch {
 		case errors.As(err, &se):

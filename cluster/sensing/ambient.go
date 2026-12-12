@@ -22,7 +22,6 @@ import (
 	def "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // chip's defaults and bounds (AmbientContextSensingDelegate.h:30-46).
@@ -402,7 +401,7 @@ func (k acSink) MatterWriteAttribute(_ context.Context, attrID datatype.Attribut
 
 // constraint answers a write, or a host input, with CONSTRAINT_ERROR.
 func constraint(format string, args ...any) error {
-	return spec.Errorf(im.StatusConstraintError, "AmbientContextSensing: "+format, args...)
+	return spec.Errorf(contract.StatusConstraintError, "AmbientContextSensing: "+format, args...)
 }
 
 // checkHoldTime is chip's SetHoldTime bound (.cpp:420-423).

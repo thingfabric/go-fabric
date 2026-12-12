@@ -25,7 +25,7 @@ import (
 type noResponseInvoker struct{ paritytest.Dispatcher }
 
 func (noResponseInvoker) Invoke(_ context.Context, subject contract.Subject, p im.ConcreteCommandPath, _ any) im.InvokeResult {
-	return im.InvokeResult{Path: p, Status: im.StatusSuccess, Response: im.NoResponse{}}
+	return im.InvokeResult{Path: p, Status: contract.StatusSuccess, Response: im.NoResponse{}}
 }
 
 // wildcardNoResponseInvoker also expands a wildcard-endpoint command to
@@ -36,7 +36,7 @@ func (wildcardNoResponseInvoker) InvokeAuthorized(_ context.Context, subject con
 	out := make([]im.InvokeResult, 0, 2)
 	for _, ep := range []uint16{0, 1} {
 		q := p.At(datatype.EndpointNumber(ep))
-		out = append(out, im.InvokeResult{Path: q, Status: im.StatusSuccess, Response: im.NoResponse{}})
+		out = append(out, im.InvokeResult{Path: q, Status: contract.StatusSuccess, Response: im.NoResponse{}})
 	}
 	return out
 }

@@ -13,8 +13,8 @@ import (
 	lwc "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -55,18 +55,18 @@ func TestRequestCheckParityMatterJS(t *testing.T) {
 	status := specserver.StatusOf
 
 	// A server held to the model: OnOff's OnTime "max 65534".
-	if _, err := decodeRequest(t, onoffdef.ClusterID, onoffdef.CmdOnWithTimedOff, onoffdef.OnWithTimedOffRequest{OnTime: 65535}); status(err) != im.StatusConstraintError {
+	if _, err := decodeRequest(t, onoffdef.ClusterID, onoffdef.CmdOnWithTimedOff, onoffdef.OnWithTimedOffRequest{OnTime: 65535}); status(err) != contract.StatusConstraintError {
 		t.Errorf("OnWithTimedOff OnTime 65535: %v, want CONSTRAINT_ERROR", err)
 	}
 	// A list over its count: EnergyEvse SetTargets' ChargingTargetSchedules
 	// "max 7".
-	if _, err := decodeRequest(t, evsedef.ClusterID, evsedef.CmdSetTargets, evsedef.SetTargetsRequest{ChargingTargetSchedules: make([]evsedef.ChargingTargetScheduleStruct, 8)}); status(err) != im.StatusConstraintError {
+	if _, err := decodeRequest(t, evsedef.ClusterID, evsedef.CmdSetTargets, evsedef.SetTargetsRequest{ChargingTargetSchedules: make([]evsedef.ChargingTargetScheduleStruct, 8)}); status(err) != contract.StatusConstraintError {
 		t.Errorf("SetTargets with 8 schedules: %v, want CONSTRAINT_ERROR", err)
 	}
 	// DoorLock, a refusal command: a UserName over "max 10" is
 	// INVALID_COMMAND.
 	long := spec.ValueOf("elevenchars")
-	if _, err := decodeRequest(t, lockdef.ClusterID, lockdef.CmdSetUser, lockdef.SetUserRequest{OperationType: lockdef.DataOperationTypeAdd, UserIndex: 1, UserName: long}); status(err) != im.StatusInvalidCommand {
+	if _, err := decodeRequest(t, lockdef.ClusterID, lockdef.CmdSetUser, lockdef.SetUserRequest{OperationType: lockdef.DataOperationTypeAdd, UserIndex: 1, UserName: long}); status(err) != contract.StatusInvalidCommand {
 		t.Errorf("SetUser with an 11-character UserName: %v, want INVALID_COMMAND", err)
 	}
 	// DoorLock, a command without configuration: the schema holds it, a
@@ -74,7 +74,7 @@ func TestRequestCheckParityMatterJS(t *testing.T) {
 	// cluster-wide skip of db021da0 is gone at b25ed960).
 	if _, err := decodeRequest(t, lockdef.ClusterID, lockdef.CmdSetAliroReaderConfig, lockdef.SetAliroReaderConfigRequest{
 		SigningKey: make([]byte, 31), VerificationKey: make([]byte, 65), GroupIdentifier: make([]byte, 16),
-	}); status(err) != im.StatusConstraintError {
+	}); status(err) != contract.StatusConstraintError {
 		t.Errorf("SetAliroReaderConfig with a 31-byte SigningKey: %v, want CONSTRAINT_ERROR", err)
 	}
 	// DoorLock, a get*Schedule index: 0 reaches the server, which answers
@@ -97,7 +97,7 @@ func TestRequestCheckParityMatterJS(t *testing.T) {
 		}
 		want := spec.RequestCheck{}
 		if refusal[cmd.ID] {
-			want = spec.RequestCheck{Refusal: im.StatusInvalidCommand, Ref: cmd.Check.Ref}
+			want = spec.RequestCheck{Refusal: contract.StatusInvalidCommand, Ref: cmd.Check.Ref}
 		}
 		if cmd.Check != want || refusal[cmd.ID] && cmd.Check.Ref == "" {
 			t.Errorf("DoorLock %s check %+v, want %+v with its reference", cmd.Name, cmd.Check, want)
@@ -142,7 +142,7 @@ func assertInvalidCommand(t *testing.T, kinds []refusalKind) {
 	for _, c := range kinds {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			if _, err := decodeRequest(t, lockdef.ClusterID, c.cmd, c.req); specserver.StatusOf(err) != im.StatusInvalidCommand {
+			if _, err := decodeRequest(t, lockdef.ClusterID, c.cmd, c.req); specserver.StatusOf(err) != contract.StatusInvalidCommand {
 				t.Errorf("%v (status %v), want INVALID_COMMAND", err, specserver.StatusOf(err))
 			}
 		})
@@ -219,7 +219,7 @@ func TestDoorLockRequestGateRefusalKindsParityMatterJS(t *testing.T) {
 	}
 	// gate is the server's request gate (admitRequest): the check, and a
 	// refusal answered with the command's stated Refusal.
-	gate := func(t *testing.T, cmd datatype.CommandID, req spec.Encodable) im.StatusCode {
+	gate := func(t *testing.T, cmd datatype.CommandID, req spec.Encodable) contract.Status {
 		t.Helper()
 		fields, err := decodeRequest(t, lockdef.ClusterID, cmd, req)
 		if err != nil {
@@ -228,7 +228,7 @@ func TestDoorLockRequestGateRefusalKindsParityMatterJS(t *testing.T) {
 		if err := inst.CheckRequest(cmd, fields, nil); err != nil {
 			return lockdef.Definition.Command(cmd, spec.Request).Check.Refusal
 		}
-		return im.StatusSuccess
+		return contract.StatusSuccess
 	}
 	// A valid UserStatus (null): a zero UserStatus is refused on its own
 	// ("occupiedEnabled, occupiedDisabled"), which would hide the kind.
@@ -260,9 +260,9 @@ func TestDoorLockRequestGateRefusalKindsParityMatterJS(t *testing.T) {
 			t.Parallel()
 			got := gate(t, c.cmd, c.req)
 			switch {
-			case c.valid && got == im.StatusInvalidCommand:
+			case c.valid && got == contract.StatusInvalidCommand:
 				t.Errorf("a valid request was refused at the gate (INVALID_COMMAND)")
-			case !c.valid && got != im.StatusInvalidCommand:
+			case !c.valid && got != contract.StatusInvalidCommand:
 				t.Errorf("status %v, want INVALID_COMMAND", got)
 			}
 		})
@@ -285,7 +285,7 @@ func TestRelaxedAttributeIsHeldToItsWidth(t *testing.T) {
 	if _, err := inst.ValidateWrite(lwc.AttrNumberOfRinses, uint64(4), nil); err != nil {
 		t.Errorf("NumberOfRinses 4: %v, want it to reach the server", err)
 	}
-	if _, err := inst.ValidateWrite(lwc.AttrNumberOfRinses, uint64(256), nil); specserver.StatusOf(err) != im.StatusConstraintError {
+	if _, err := inst.ValidateWrite(lwc.AttrNumberOfRinses, uint64(256), nil); specserver.StatusOf(err) != contract.StatusConstraintError {
 		t.Errorf("NumberOfRinses 256: %v, want CONSTRAINT_ERROR", err)
 	}
 }

@@ -80,10 +80,10 @@ func TestThermostatDeclaresHoldAndRunningState(t *testing.T) {
 	if _, err := srv.Underlying().MatterWrite(ctx, thermostatdef.AttrTemperatureSetpointHold, uint8(1)); err != nil {
 		t.Fatal(err)
 	}
-	sink.err = spec.Errorf(im.StatusBusy, "device busy")
+	sink.err = spec.Errorf(contract.StatusBusy, "device busy")
 	_, err = srv.Underlying().MatterWrite(ctx, thermostatdef.AttrTemperatureSetpointHold, uint8(0))
 	var sc im.StatusCodeError
-	if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusBusy {
+	if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusBusy {
 		t.Errorf("refused hold write: %v, want BUSY", err)
 	}
 	if got := srv.Get().TemperatureSetpointHold; got != thermostatdef.TemperatureSetpointHoldSetpointHoldOn {

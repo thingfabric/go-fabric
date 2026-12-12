@@ -12,7 +12,6 @@ import (
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The 20 commands, each onto its operation and answered SUCCESS or the
@@ -20,7 +19,7 @@ import (
 // 6170af84. A command's pushes run after its answer ([Datastore]).
 
 func badPayload(name string, fields any) error {
-	return spec.Errorf(im.StatusInvalidCommand, "JointFabricDatastore: %s payload %T", name, fields)
+	return spec.Errorf(contract.StatusInvalidCommand, "JointFabricDatastore: %s payload %T", name, fields)
 }
 
 // handler adapts a typed command onto an operation.
@@ -45,7 +44,7 @@ func (d *Datastore) anchorOnly(h specserver.CommandHandler) specserver.CommandHa
 	return func(ctx context.Context, fields any) (any, error) {
 		s := contract.SubjectOf(ctx)
 		if fabric, _ := s.AccessingFabric(); !s.IsInternal() && !d.admits(ctx, fabric) {
-			return nil, spec.Errorf(im.StatusUnsupportedAccess, "JointFabricDatastore: fabric %d is not the anchor fabric", fabric)
+			return nil, spec.Errorf(contract.StatusUnsupportedAccess, "JointFabricDatastore: fabric %d is not the anchor fabric", fabric)
 		}
 		return h(ctx, fields)
 	}

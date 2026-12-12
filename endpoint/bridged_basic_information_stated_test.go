@@ -60,9 +60,9 @@ func TestBridgedBasicInformationServesWhatTheHostStated(t *testing.T) {
 				t.Fatalf("%s: read 0x%04X: %d reports", name, attr, len(res))
 			}
 			switch {
-			case want == nil && res[0].Status != im.StatusUnsupportedAttribute:
+			case want == nil && res[0].Status != contract.StatusUnsupportedAttribute:
 				t.Errorf("%s: attribute 0x%04X = %v (status %v), want not served", name, attr, res[0].Value.Value, res[0].Status)
-			case want != nil && (res[0].Status != im.StatusSuccess || res[0].Value.Value != want):
+			case want != nil && (res[0].Status != contract.StatusSuccess || res[0].Value.Value != want):
 				t.Errorf("%s: attribute 0x%04X = %v (status %v), want %v", name, attr, res[0].Value.Value, res[0].Status, want)
 			}
 		}

@@ -17,7 +17,7 @@ import (
 
 // chunkedWriteTestChunk dispatches one chunk of a write on exchange and
 // returns the reply's opcode and, for a StatusResponse, its status.
-func chunkedWriteTestChunk(t *testing.T, b *Bridge, n *memnet.Network, exchange datatype.ExchangeID, more bool, attribute datatype.AttributeID) (opcode uint8, status im.StatusCode) {
+func chunkedWriteTestChunk(t *testing.T, b *Bridge, n *memnet.Network, exchange datatype.ExchangeID, more bool, attribute datatype.AttributeID) (opcode uint8, status contract.Status) {
 	t.Helper()
 	proto := headerBytes(message.ProtocolHeader{
 		ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeWriteRequest,
@@ -39,7 +39,7 @@ func chunkedWriteTestChunk(t *testing.T, b *Bridge, n *memnet.Network, exchange 
 	if rproto.Opcode == im.OpcodeStatusResponse {
 		return rproto.Opcode, decodeWriteChunkedStatusResponse(t, got)
 	}
-	return rproto.Opcode, im.StatusSuccess
+	return rproto.Opcode, contract.StatusSuccess
 }
 
 // TestChunkedWritesOfOneSessionAreBounded (review II, R2-P1-req-03, owner
@@ -61,7 +61,7 @@ func TestChunkedWritesOfOneSessionAreBounded(t *testing.T) {
 			}
 		}
 		op, status := chunkedWriteTestChunk(t, b, nw, 0x60, true, 0x4010)
-		if op != im.OpcodeStatusResponse || status != im.StatusBusy {
+		if op != im.OpcodeStatusResponse || status != contract.StatusBusy {
 			t.Fatalf("the chunked write beyond the bound: opcode %#x status %v, want StatusResponse Busy", op, status)
 		}
 		if _, held := b.routing.writeTxs.Load(mrp.ExchangeKey{SessionID: paseTestSessionID, ExchangeID: 0x60}); held {
@@ -113,7 +113,7 @@ func TestClosedSessionReleasesItsChunkedWrites(t *testing.T) {
 			inBubble(t, func(t *testing.T) {
 				b := newStartedBridge(t)
 				now := b.clk().Now()
-				write := func(key mrp.ExchangeKey, p im.ConcreteAttributePath, more bool) (im.StatusCode, bool) {
+				write := func(key mrp.ExchangeKey, p im.ConcreteAttributePath, more bool) (contract.Status, bool) {
 					t.Helper()
 					tx := b.routing.writeTransaction(key, more, monoOf(now))
 					if tx == nil {
@@ -147,11 +147,11 @@ func TestClosedSessionReleasesItsChunkedWrites(t *testing.T) {
 				b.routing.endWriteChunk(late, lateTx, true)
 
 				for i := range uint32(maxChunkedWritesPerSession) {
-					if s, _ := write(mrp.ExchangeKey{SessionID: other, ExchangeID: datatype.ExchangeID(0x100 + i)}, attr(i), false); s != im.StatusSuccess {
+					if s, _ := write(mrp.ExchangeKey{SessionID: other, ExchangeID: datatype.ExchangeID(0x100 + i)}, attr(i), false); s != contract.StatusSuccess {
 						t.Errorf("attribute %d held by the closed session's chunked write: another session's write answered %v, want SUCCESS", i, s)
 					}
 				}
-				if s, _ := write(mrp.ExchangeKey{SessionID: other, ExchangeID: 0x200}, attr(100), false); s != im.StatusSuccess {
+				if s, _ := write(mrp.ExchangeKey{SessionID: other, ExchangeID: 0x200}, attr(100), false); s != contract.StatusSuccess {
 					t.Errorf("the attribute a chunk overlapping the close took: another session's write answered %v, want SUCCESS", s)
 				}
 				for i := range uint32(maxChunkedWritesPerSession) {

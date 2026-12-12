@@ -180,7 +180,7 @@ func TestOngoingReportsFollowThePeerAddressOfLaterInboundTraffic(t *testing.T) {
 
 		// The peer moves: an authenticated IM datagram on the same session
 		// arrives from the new address.
-		status, err := EncodeStatusResponse(im.StatusResponse{Status: im.StatusSuccess})
+		status, err := EncodeStatusResponse(im.StatusResponse{Status: contract.StatusSuccess})
 		if err != nil {
 			t.Fatalf("EncodeStatusResponse: %v", err)
 		}

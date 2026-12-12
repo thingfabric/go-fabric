@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -28,7 +28,7 @@ func TestDecodeStringInBoundsTheLengthBeforeIS1(t *testing.T) {
 		return spec.Node{El: el}
 	}
 	over := decode(append([]byte{0x0C, 0x28, 'A', 'B', 'C', 'D', 'E', 0x1F}, bytes.Repeat([]byte{'x'}, 34)...))
-	wantStatus(t, "40 long before its IS1", second(spec.DecodeStringIn(0, 32)(over)), im.StatusConstraintError)
+	wantStatus(t, "40 long before its IS1", second(spec.DecodeStringIn(0, 32)(over)), contract.StatusConstraintError)
 
 	fits := decode(append([]byte{0x0C, 0x20, 'A', 'B', 'C', 'D', 'E', 0x1F}, bytes.Repeat([]byte{'x'}, 26)...))
 	if v, err := spec.DecodeStringIn(0, 32)(fits); err != nil || v != "ABCDE" {

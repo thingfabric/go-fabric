@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
@@ -241,7 +242,7 @@ func uintVal(v uint64) spec.Encodable {
 // or the status of a StatusResponse in its place.
 type rawAnswer[T any] struct {
 	resp   T
-	status *im.StatusCode
+	status *contract.Status
 }
 
 // rawWrite sends req as it stands — matter.js writeAttrRaw /

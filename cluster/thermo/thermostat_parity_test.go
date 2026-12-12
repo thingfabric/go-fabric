@@ -14,7 +14,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/cluster/thermo"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestParity_Thermostat_SystemMode_ControlSequenceConsistency verifies
@@ -77,7 +76,7 @@ func TestParity_Thermostat_SystemMode_ControlSequenceConsistency(t *testing.T) {
 	}
 }
 
-type statusCoder interface{ MatterStatusCode() im.StatusCode }
+type statusCoder interface{ MatterStatusCode() contract.Status }
 
 // TestParityMatterJS_Thermostat_SetpointConstraintError verifies that
 // writing OccupiedHeatingSetpoint / OccupiedCoolingSetpoint outside
@@ -130,7 +129,7 @@ func TestParityMatterJS_Thermostat_SetpointConstraintError(t *testing.T) {
 			if !ok {
 				t.Fatalf("error %v does not implement MatterStatusCode()", err)
 			}
-			if sc.MatterStatusCode() != im.StatusConstraintError {
+			if sc.MatterStatusCode() != contract.StatusConstraintError {
 				t.Errorf("MatterStatusCode()=0x%02X, want StatusConstraintError (0x87)", sc.MatterStatusCode())
 			}
 		})
@@ -183,7 +182,7 @@ func TestParityMatterJS_Thermostat_SystemModeConstraintError(t *testing.T) {
 			if !ok {
 				t.Fatalf("error %v does not implement MatterStatusCode()", err)
 			}
-			if sc.MatterStatusCode() != im.StatusConstraintError {
+			if sc.MatterStatusCode() != contract.StatusConstraintError {
 				t.Errorf("MatterStatusCode()=0x%02X, want StatusConstraintError (0x87)", sc.MatterStatusCode())
 			}
 		})
@@ -223,7 +222,7 @@ func TestParityMatterJS_Thermostat_SetpointRaiseLowerInvalidCommand(t *testing.T
 			if !ok {
 				t.Fatalf("error %v does not implement MatterStatusCode()", err)
 			}
-			if sc.MatterStatusCode() != im.StatusInvalidCommand {
+			if sc.MatterStatusCode() != contract.StatusInvalidCommand {
 				t.Errorf("MatterStatusCode()=0x%02X, want StatusInvalidCommand (0x85)", sc.MatterStatusCode())
 			}
 		})

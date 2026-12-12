@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -64,7 +65,7 @@ func icmReadAsync(c *interaction.Interaction, paths ...im.ConcreteAttributePath)
 // TestInteractionClientMessengerRead ports "reads attributes" and "throws
 // a received error when the peer answers a read with a StatusResponse
 // ${status}" (InteractionClientMessengerTest.ts:93-162). The 0x7777
-// variant has no Go form: a status is a uint8 (im.StatusCode).
+// variant has no Go form: a status is a uint8 (contract.Status).
 func TestInteractionClientMessengerRead(t *testing.T) {
 	t.Parallel()
 
@@ -92,7 +93,7 @@ func TestInteractionClientMessengerRead(t *testing.T) {
 		}
 	})
 
-	for _, status := range []im.StatusCode{im.StatusUnsupportedAccess, im.StatusSuccess} {
+	for _, status := range []contract.Status{contract.StatusUnsupportedAccess, contract.StatusSuccess} {
 		t.Run(fmt.Sprintf("throws a received error when the peer answers a read with a StatusResponse %d", status), func(t *testing.T) {
 			t.Parallel()
 			s := newScripted(t)
@@ -146,7 +147,7 @@ func TestInteractionClientMessengerSubscribe(t *testing.T) {
 		})
 		s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeReportData, priming)
 		status := s.next(t)
-		if status.proto.Opcode != im.OpcodeStatusResponse || decodeStatus(t, status.payload) != im.StatusSuccess {
+		if status.proto.Opcode != im.OpcodeStatusResponse || decodeStatus(t, status.payload) != contract.StatusSuccess {
 			t.Fatalf("priming report answered with opcode 0x%02X", status.proto.Opcode)
 		}
 		s.reply(t, status, im.InteractionModelProtocolID, im.OpcodeSubscribeResponse, subscribeResponse(t, 1, 10))
@@ -295,7 +296,7 @@ func TestInteractionClientMessengerWrites(t *testing.T) {
 		}
 		worst := im.WriteResponse{}
 		for _, w := range small(count) {
-			worst.Responses = append(worst.Responses, im.AttributeStatus{Path: w.Path, Status: im.StatusIB{Status: im.StatusFailure, ClusterStatus: 1, HasClusterStatus: true}})
+			worst.Responses = append(worst.Responses, im.AttributeStatus{Path: w.Path, Status: im.StatusIB{Status: contract.StatusFailure, ClusterStatus: 1, HasClusterStatus: true}})
 		}
 		if size(worst.MarshalTLV) <= exchange.MaxPayloadSize {
 			t.Fatalf("the worst WriteResponse of %d writes fits one message", count)
@@ -355,7 +356,7 @@ func TestInteractionClientMessengerWrites(t *testing.T) {
 		if timed.proto.Opcode != im.OpcodeTimedRequest {
 			t.Fatalf("opcode 0x%02X, want TimedRequest", timed.proto.Opcode)
 		}
-		s.reply(t, timed, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, im.StatusSuccess))
+		s.reply(t, timed, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, contract.StatusSuccess))
 		req := s.next(t)
 		wr, err := im.UnmarshalWriteRequestTLV(tlv.NewDecoder(req.payload), nodeReader)
 		if err != nil || !wr.TimedRequest || wr.MoreChunkedMessages || len(wr.Writes) != 3 {

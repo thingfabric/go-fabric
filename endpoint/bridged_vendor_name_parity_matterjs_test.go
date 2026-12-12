@@ -46,7 +46,7 @@ func TestParityMatterJS_BridgedVendorNameComesFromTheHost(t *testing.T) {
 			Endpoint: ep, Cluster: 0x0039, Attribute: 0x0001,
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,
 		})
-		if res[0].Status != im.StatusSuccess {
+		if res[0].Status != contract.StatusSuccess {
 			if slices.Contains(ids, 0x0001) {
 				t.Fatalf("VendorName listed in AttributeList but read as %v", res[0].Status)
 			}

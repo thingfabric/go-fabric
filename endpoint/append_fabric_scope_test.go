@@ -123,14 +123,14 @@ func TestListAppendHandsTheServerTheWritersEntries(t *testing.T) {
 	// One interaction, as a controller chunks a list write: a REPLACE, then
 	// the ADD. The fake keeps its list as it is and records what each write
 	// hands it; the ADD's status and value are the ones looked at.
-	write := func(srv *appendScopeServer, as contract.ClusterServer, item any) im.StatusCode {
+	write := func(srv *appendScopeServer, as contract.ClusterServer, item any) contract.Status {
 		t.Helper()
 		d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{as}}}))
 		d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(2, datatype.PrivilegeAdminister, nil)}})
 		replace := path
 		replace.ListAppend = false
 		resp := im.HandleWrite(ctx, d, contract.SubjectOf(ctx), im.WriteRequest{Writes: []im.AttributeWrite{writeOf(replace, item), writeOf(path, item)}}).Response
-		if len(resp.Responses) != 2 || resp.Responses[0].Status.Status != im.StatusSuccess {
+		if len(resp.Responses) != 2 || resp.Responses[0].Status.Status != contract.StatusSuccess {
 			t.Fatalf("responses %+v, want the REPLACE applied and the ADD answered", resp.Responses)
 		}
 		srv.mu.Lock()
@@ -144,7 +144,7 @@ func TestListAppendHandsTheServerTheWritersEntries(t *testing.T) {
 	t.Run("entries that encode themselves", func(t *testing.T) {
 		t.Parallel()
 		srv := &appendScopeServer{list: []ownedEntry{{1, 1}, {2, 2}, {3, 1}}}
-		if st := write(srv, srv, []ownedEntry{{9, 2}}); st != im.StatusSuccess {
+		if st := write(srv, srv, []ownedEntry{{9, 2}}); st != contract.StatusSuccess {
 			t.Fatalf("status %v, want Success", st)
 		}
 		if got, want := srv.written, []ownedEntry{{2, 2}, {9, 2}}; !slices.Equal(got.([]ownedEntry), want) {
@@ -154,7 +154,7 @@ func TestListAppendHandsTheServerTheWritersEntries(t *testing.T) {
 	t.Run("an entry without an owner", func(t *testing.T) {
 		t.Parallel()
 		srv := &appendScopeServer{list: []ownedEntry{{1, 0}, {2, 2}}}
-		if st := write(srv, srv, []ownedEntry{{9, 2}}); st != im.StatusFailure {
+		if st := write(srv, srv, []ownedEntry{{9, 2}}); st != contract.StatusFailure {
 			t.Errorf("status %v, want Failure", st)
 		}
 		if srv.written != nil {
@@ -164,7 +164,7 @@ func TestListAppendHandsTheServerTheWritersEntries(t *testing.T) {
 	t.Run("entries that do not encode themselves, a filtered reader", func(t *testing.T) {
 		t.Parallel()
 		srv := &appendScopeServer{list: []plainEntry{{1, 1}, {2, 2}}}
-		if st := write(srv, appendScopeReader{srv}, []plainEntry{{9, 2}}); st != im.StatusSuccess {
+		if st := write(srv, appendScopeReader{srv}, []plainEntry{{9, 2}}); st != contract.StatusSuccess {
 			t.Fatalf("status %v, want Success", st)
 		}
 		if got, want := srv.written, []plainEntry{{2, 2}, {9, 2}}; !slices.Equal(got.([]plainEntry), want) {
@@ -174,7 +174,7 @@ func TestListAppendHandsTheServerTheWritersEntries(t *testing.T) {
 	t.Run("entries that do not encode themselves, no filtered reader", func(t *testing.T) {
 		t.Parallel()
 		srv := &appendScopeServer{list: []plainEntry{{1, 1}, {2, 2}}}
-		if st := write(srv, srv, []plainEntry{{9, 2}}); st != im.StatusFailure {
+		if st := write(srv, srv, []plainEntry{{9, 2}}); st != contract.StatusFailure {
 			t.Errorf("status %v, want Failure", st)
 		}
 		if srv.written != nil {
@@ -184,7 +184,7 @@ func TestListAppendHandsTheServerTheWritersEntries(t *testing.T) {
 	t.Run("an empty list, no filtered reader", func(t *testing.T) {
 		t.Parallel()
 		srv := &appendScopeServer{list: []plainEntry{}}
-		if st := write(srv, srv, []plainEntry{{9, 2}}); st != im.StatusSuccess {
+		if st := write(srv, srv, []plainEntry{{9, 2}}); st != contract.StatusSuccess {
 			t.Fatalf("status %v, want Success", st)
 		}
 		if got, want := srv.written, []plainEntry{{9, 2}}; !slices.Equal(got.([]plainEntry), want) {
@@ -206,7 +206,7 @@ func TestLocalListAppendKeepsEveryFabricsEntries(t *testing.T) {
 		t.Helper()
 		d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{as}}}))
 		res := d.Write(context.Background(), contract.InternalSubject(), path, im.AttributeValue{Value: item})
-		if len(res) != 1 || res[0].Status != im.StatusSuccess {
+		if len(res) != 1 || res[0].Status != contract.StatusSuccess {
 			t.Fatalf("local append: %+v, want Success", res)
 		}
 		srv.mu.Lock()

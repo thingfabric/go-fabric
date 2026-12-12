@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -40,7 +41,7 @@ func TestTimeSynchronizationFeaturesOnTheWire(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Status != im.StatusSuccess || !res.HasFields || res.Command != tsdef.CmdSetTimeZoneResponse {
+	if res.Status != contract.StatusSuccess || !res.HasFields || res.Command != tsdef.CmdSetTimeZoneResponse {
 		t.Fatalf("SetTimeZone answered %+v, want SetTimeZoneResponse", res)
 	}
 	h := uint64(time.Hour / time.Microsecond)
@@ -49,13 +50,13 @@ func TestTimeSynchronizationFeaturesOnTheWire(t *testing.T) {
 	// refuses the list before the handler, CONSTRAINT_ERROR; chip's handler
 	// answers RESOURCE_EXHAUSTED for it (:1168-1171), which the server's
 	// own check keeps for a host-side caller.
-	if res.Status != im.StatusConstraintError {
+	if res.Status != contract.StatusConstraintError {
 		t.Fatalf("three time zones answered %+v %v, want ConstraintError", res, err)
 	}
 	res, err = fabrictest.Invoke(ctx, pair, cmd(uint32(tsdef.CmdSetTrustedTimeSource)).Endpoint, spec.CustomRequest{Cluster: cmd(uint32(tsdef.CmdSetTrustedTimeSource)).Cluster, Command: cmd(uint32(tsdef.CmdSetTrustedTimeSource)).Command, Fields: tsdef.SetTrustedTimeSourceRequest{
 		TrustedTimeSource: spec.ValueOf(tsdef.FabricScopedTrustedTimeSourceStruct{NodeId: pair.Controller.Fabric().RootNodeID, Endpoint: 0}),
 	}})
-	if err != nil || res.Status != im.StatusSuccess {
+	if err != nil || res.Status != contract.StatusSuccess {
 		t.Fatalf("SetTrustedTimeSource: %+v %v", res, err)
 	}
 	tts, ok := pair.Device.Node().Root().TimeSynchronization.TrustedTimeSource()

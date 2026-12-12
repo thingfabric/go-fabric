@@ -25,6 +25,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
@@ -74,7 +75,7 @@ func answerByRef(t *testing.T, s *scripted, m msg) im.InvokeRequest {
 	for i := len(req.Invokes) - 1; i >= 0; i-- {
 		inv := req.Invokes[i]
 		entries = append(entries, im.InvokeResponseEntry{
-			Path: inv.Path.(im.ConcreteCommandPath), IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess},
+			Path: inv.Path.(im.ConcreteCommandPath), IsStatus: true, Status: im.StatusIB{Status: contract.StatusSuccess},
 			CommandRef: inv.CommandRef, HasCommandRef: inv.HasCommandRef,
 		})
 	}
@@ -93,7 +94,7 @@ func commandsOf(req im.InvokeRequest) []uint32 {
 func wantSuccess(t *testing.T, chs ...<-chan invokeResult) {
 	t.Helper()
 	for i, ch := range chs {
-		if r := await(t, ch); r.err != nil || r.res.Status != im.StatusSuccess {
+		if r := await(t, ch); r.err != nil || r.res.Status != contract.StatusSuccess {
 			t.Fatalf("command %d: %+v (%v)", i, r.res, r.err)
 		}
 	}
@@ -249,7 +250,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 			if tr.proto.Opcode != im.OpcodeTimedRequest {
 				t.Fatalf("opcode 0x%02X, want TimedRequest", tr.proto.Opcode)
 			}
-			s.reply(t, tr, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, im.StatusSuccess))
+			s.reply(t, tr, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, contract.StatusSuccess))
 			req := ciRefLess(t, s, s.next(t))
 			if !req.TimedRequest || len(req.Invokes) != 1 {
 				t.Fatalf("timed request %+v", req)
@@ -274,7 +275,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 			if tr.proto.Opcode != im.OpcodeTimedRequest {
 				t.Fatalf("opcode 0x%02X, want TimedRequest", tr.proto.Opcode)
 			}
-			s.reply(t, tr, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, im.StatusSuccess))
+			s.reply(t, tr, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, contract.StatusSuccess))
 			req := ciRefLess(t, s, s.next(t))
 			if !req.TimedRequest || len(req.Invokes) != 1 || req.Invokes[0].Path.ClusterID() != 0x0101 {
 				t.Fatalf("timed request %+v", req)
@@ -353,7 +354,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 					direct := ciInvoke(context.Background(), c, ciPath(1, ciToggle), opts)
 					m := s.next(t)
 					if m.proto.Opcode == im.OpcodeTimedRequest {
-						s.reply(t, m, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, im.StatusSuccess))
+						s.reply(t, m, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, contract.StatusSuccess))
 						m = s.next(t)
 					}
 					req := ciRequest(t, m)
@@ -550,7 +551,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 			req := ciRequest(t, m)
 			inv := req.Invokes[0]
 			s.reply(t, m, im.InteractionModelProtocolID, im.OpcodeInvokeResponse, invokeResponse(t, false, im.InvokeResponseEntry{
-				Path: inv.Path.(im.ConcreteCommandPath), IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess}, CommandRef: inv.CommandRef, HasCommandRef: true,
+				Path: inv.Path.(im.ConcreteCommandPath), IsStatus: true, Status: im.StatusIB{Status: contract.StatusSuccess}, CommandRef: inv.CommandRef, HasCommandRef: true,
 			}))
 			wantSuccess(t, a)
 			if r := await(t, b); !errors.Is(r.err, interaction.ErrNoResponse) {

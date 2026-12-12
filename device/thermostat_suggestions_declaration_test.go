@@ -15,7 +15,6 @@ import (
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/device"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestThermostatDeclaresSuggestions: ThermostatSuggestions is served
@@ -52,7 +51,7 @@ func TestThermostatDeclaresSuggestions(t *testing.T) {
 		return srv.Underlying().MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), thermostatdef.CmdAddThermostatSuggestion,
 			thermostatdef.AddThermostatSuggestionRequest{PresetHandle: handle, EffectiveTime: spec.Nullable[uint32]{Null: true}, ExpirationInMinutes: 30})
 	}
-	if _, err := add(); specserver.StatusOf(err) != im.StatusInvalidInState {
+	if _, err := add(); specserver.StatusOf(err) != contract.StatusInvalidInState {
 		t.Fatalf("before the node's time: %v, want INVALID_IN_STATE", err)
 	}
 	participant, ok := srv.Underlying().(interface {

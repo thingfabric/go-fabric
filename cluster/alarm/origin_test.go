@@ -45,7 +45,7 @@ func TestSmokeCoAlarmOrigins(t *testing.T) {
 		t.Errorf("controller write: %v, the source saw %v, want Low", err, d.written)
 	}
 	var sce im.StatusCodeError
-	if _, err := srv.MatterWrite(ctx, smokedef.AttrExpressedState, uint64(0)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
+	if _, err := srv.MatterWrite(ctx, smokedef.AttrExpressedState, uint64(0)); !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusUnsupportedWrite {
 		t.Errorf("a write of the read-only ExpressedState: %v, want UNSUPPORTED_WRITE", err)
 	}
 }

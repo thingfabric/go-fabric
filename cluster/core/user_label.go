@@ -12,8 +12,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // DefaultUserLabelMaxLabels is the LabelList length a UserLabel server
@@ -91,11 +91,11 @@ func (s userLabelSink) MatterWriteAttribute(ctx context.Context, _ datatype.Attr
 	// and encodes; any other shape would be stored unencodable.
 	labels, ok := value.(spec.List[userlabeldef.LabelStruct])
 	if !ok {
-		return spec.Errorf(im.StatusConstraintError, "UserLabel: LabelList %T is not a list of LabelStruct", value)
+		return spec.Errorf(contract.StatusConstraintError, "UserLabel: LabelList %T is not a list of LabelStruct", value)
 	}
 	if len(labels) > s.limit {
 		// matter.js UserLabelServer.ts:25-30.
-		return spec.Errorf(im.StatusResourceExhausted, "UserLabel: LabelList length %d exceeds supported maximum of %d", len(labels), s.limit)
+		return spec.Errorf(contract.StatusResourceExhausted, "UserLabel: LabelList length %d exceeds supported maximum of %d", len(labels), s.limit)
 	}
 	if s.onWrite != nil {
 		if err := s.onWrite(ctx, slices.Clone(labels)); err != nil {

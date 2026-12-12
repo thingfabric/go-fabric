@@ -34,7 +34,7 @@ func TestBindingEntryAppendedOverTheWireIsApplied(t *testing.T) {
 
 	// One interaction, as a controller chunks a list write: the REPLACE
 	// with the empty list, then the ADDs.
-	write := func(what string, entries ...bindingdef.TargetStruct) []im.StatusCode {
+	write := func(what string, entries ...bindingdef.TargetStruct) []contract.Status {
 		t.Helper()
 		writes := make([]im.AttributeWrite, 0, 1+len(entries))
 		writes = append(writes, writeOf(list, []bindingdef.TargetStruct{}))
@@ -45,7 +45,7 @@ func TestBindingEntryAppendedOverTheWireIsApplied(t *testing.T) {
 		if len(resp.Responses) != len(writes) {
 			t.Fatalf("%s: %d responses to %d writes", what, len(resp.Responses), len(writes))
 		}
-		out := make([]im.StatusCode, 0, len(writes))
+		out := make([]contract.Status, 0, len(writes))
 		for _, r := range resp.Responses {
 			out = append(out, r.Status.Status)
 		}
@@ -53,7 +53,7 @@ func TestBindingEntryAppendedOverTheWireIsApplied(t *testing.T) {
 	}
 	// What the definition refuses is still refused: a group entry that
 	// names an endpoint (Group's conformance is "!Endpoint").
-	if st := write("a group with an endpoint", bindingdef.TargetStruct{Group: new(datatype.GroupID(7)), Endpoint: new(datatype.EndpointNumber(2))}); st[0] != im.StatusSuccess || st[1] == im.StatusSuccess {
+	if st := write("a group with an endpoint", bindingdef.TargetStruct{Group: new(datatype.GroupID(7)), Endpoint: new(datatype.EndpointNumber(2))}); st[0] != contract.StatusSuccess || st[1] == contract.StatusSuccess {
 		t.Errorf("a group entry that names an endpoint: statuses %v, want the REPLACE applied and the ADD refused", st)
 	}
 	if n := len(srv.Entries()); n != 0 {
@@ -65,7 +65,7 @@ func TestBindingEntryAppendedOverTheWireIsApplied(t *testing.T) {
 		{Group: new(datatype.GroupID(7))}, // a group
 	}
 	for i, st := range write("three entries", appended...) {
-		if st != im.StatusSuccess {
+		if st != contract.StatusSuccess {
 			t.Errorf("write %d of the chunked list (0 is the REPLACE): status %v, want Success", i, st)
 		}
 	}

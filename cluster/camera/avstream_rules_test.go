@@ -13,8 +13,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -69,19 +69,19 @@ func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per bl
 		req := videoAllocate()
 		req.WatermarkEnabled = nil
 		_, st := invokeStream(a, csdef.CmdVideoStreamAllocate, req)
-		wantCode(t, "no WatermarkEnabled with WMARK", st, im.StatusInvalidCommand)
+		wantCode(t, "no WatermarkEnabled with WMARK", st, contract.StatusInvalidCommand)
 		req = videoAllocate()
 		req.OsdEnabled = bptr(true)
 		_, st = invokeStream(a, csdef.CmdVideoStreamAllocate, req)
-		wantCode(t, "OSDEnabled without OSD", st, im.StatusInvalidCommand)
+		wantCode(t, "OSDEnabled without OSD", st, contract.StatusInvalidCommand)
 		_, st = invokeStream(a, csdef.CmdVideoStreamAllocate, videoAllocate())
-		wantCode(t, "allocate", st, im.StatusSuccess)
+		wantCode(t, "allocate", st, contract.StatusSuccess)
 		_, st = invokeStream(a, csdef.CmdVideoStreamModify, csdef.VideoStreamModifyRequest{VideoStreamId: 1, OsdEnabled: bptr(true)})
-		wantCode(t, "modify OSD without OSD", st, im.StatusInvalidCommand)
+		wantCode(t, "modify OSD without OSD", st, contract.StatusInvalidCommand)
 		_, st = invokeStream(a, csdef.CmdVideoStreamModify, csdef.VideoStreamModifyRequest{VideoStreamId: 1})
-		wantCode(t, "modify nothing", st, im.StatusInvalidCommand)
+		wantCode(t, "modify nothing", st, contract.StatusInvalidCommand)
 		_, st = invokeStream(a, csdef.CmdSnapshotStreamModify, csdef.SnapshotStreamModifyRequest{SnapshotStreamId: 1})
-		wantCode(t, "snapshot modify nothing", st, im.StatusInvalidCommand)
+		wantCode(t, "snapshot modify nothing", st, contract.StatusInvalidCommand)
 	})
 	t.Run("the request's constraints :2083-2116, :2265-2293, :2381-2408", func(t *testing.T) {
 		a, _ := newChipAvStream(t)
@@ -99,16 +99,16 @@ func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per bl
 			{"snapshot min resolution 0", csdef.CmdSnapshotStreamAllocate, func() any { r := snapshotAllocate(); r.MinResolution = res(640, 0); return r }()},
 		} {
 			_, st := invokeStream(a, c.cmd, c.req)
-			wantCode(t, c.what, st, im.StatusConstraintError)
+			wantCode(t, c.what, st, contract.StatusConstraintError)
 		}
 		_, st := invokeStream(a, csdef.CmdCaptureSnapshot, struct{}{})
-		wantCode(t, "a foreign payload", st, im.StatusInvalidCommand)
+		wantCode(t, "a foreign payload", st, contract.StatusInvalidCommand)
 	})
 	t.Run("a reused video stream narrows to the intersection :2160-2171, :330-368", func(t *testing.T) {
 		a, m := newChipAvStream(t)
 		m.videos = -5 // room for more streams
 		_, st := invokeStream(a, csdef.CmdVideoStreamAllocate, videoAllocate())
-		wantCode(t, "allocate", st, im.StatusSuccess)
+		wantCode(t, "allocate", st, contract.StatusSuccess)
 		req := videoAllocate()
 		req.MinFrameRate, req.MaxFrameRate = 60, 90
 		got, ok := a.ReusableVideoStreamID(csdef.VideoStreamStruct{
@@ -123,13 +123,13 @@ func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per bl
 		}
 		m.videoN = 0 // the port hands out id 1 again: a reuse
 		_, st = invokeStream(a, csdef.CmdVideoStreamAllocate, req)
-		wantCode(t, "reuse", st, im.StatusSuccess)
+		wantCode(t, "reuse", st, contract.StatusSuccess)
 		if s := a.VideoStreams(); len(s) != 1 || s[0].MinFrameRate != 60 || s[0].MaxFrameRate != 90 {
 			t.Fatalf("streams %+v", s)
 		}
 		m.videoN = 0
 		_, st = invokeStream(a, csdef.CmdVideoStreamAllocate, req)
-		wantCode(t, "reuse unchanged", st, im.StatusSuccess)
+		wantCode(t, "reuse unchanged", st, contract.StatusSuccess)
 		want := []csdef.StreamAllocationAction{csdef.StreamNewAllocation, csdef.StreamModification, csdef.StreamReuse}
 		if len(m.allocated) != 3 || m.allocated[0] != want[0] || m.allocated[1] != want[1] || m.allocated[2] != want[2] {
 			t.Fatalf("actions %v", m.allocated)
@@ -139,7 +139,7 @@ func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per bl
 		a, m := newChipAvStream(t)
 		m.snapshots = -5
 		_, st := invokeStream(a, csdef.CmdSnapshotStreamAllocate, snapshotAllocate())
-		wantCode(t, "allocate", st, im.StatusSuccess)
+		wantCode(t, "allocate", st, contract.StatusSuccess)
 		if id, ok := a.ReusableSnapshotStreamID(csdef.SnapshotStreamStruct{ImageCodec: csdef.ImageCodecJpeg, Quality: 80, FrameRate: 30, MinResolution: res(640, 480), MaxResolution: res(1280, 720)}); !ok || id != 1 {
 			t.Fatalf("reusable %d %v", id, ok)
 		}
@@ -150,7 +150,7 @@ func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per bl
 		req.MaxResolution = res(1000, 700)
 		m.snapshotN = 0
 		_, st = invokeStream(a, csdef.CmdSnapshotStreamAllocate, req)
-		wantCode(t, "reuse", st, im.StatusSuccess)
+		wantCode(t, "reuse", st, contract.StatusSuccess)
 		if s := a.SnapshotStreams(); len(s) != 1 || s[0].MaxResolution != res(1000, 700) {
 			t.Fatalf("streams %+v", s)
 		}
@@ -159,10 +159,10 @@ func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per bl
 		a, m := newChipAvStream(t)
 		m.audios = -5
 		_, st := invokeStream(a, csdef.CmdAudioStreamAllocate, audioAllocate())
-		wantCode(t, "allocate", st, im.StatusSuccess)
+		wantCode(t, "allocate", st, contract.StatusSuccess)
 		m.audioN = 0
 		_, st = invokeStream(a, csdef.CmdAudioStreamAllocate, audioAllocate())
-		wantCode(t, "reuse", st, im.StatusSuccess)
+		wantCode(t, "reuse", st, contract.StatusSuccess)
 		if len(a.AudioStreams()) != 1 {
 			t.Fatalf("streams %+v", a.AudioStreams())
 		}
@@ -176,50 +176,50 @@ func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per bl
 			}}
 		})
 		_, st := invokeStream(a, csdef.CmdAudioStreamDeallocate, csdef.AudioStreamDeallocateRequest{AudioStreamId: 7})
-		wantCode(t, "Internal audio", st, im.StatusDynamicConstraintError)
+		wantCode(t, "Internal audio", st, contract.StatusDynamicConstraintError)
 		_, st = invokeStream(a, csdef.CmdVideoStreamModify, csdef.VideoStreamModifyRequest{VideoStreamId: 8, WatermarkEnabled: bptr(true)})
-		wantCode(t, "Internal video", st, im.StatusDynamicConstraintError)
+		wantCode(t, "Internal video", st, contract.StatusDynamicConstraintError)
 		if err := a.UpdateVideoStreamRefCount(8, true); err != nil {
 			t.Fatal(err)
 		}
 		_, st = invokeStream(a, csdef.CmdVideoStreamDeallocate, csdef.VideoStreamDeallocateRequest{VideoStreamId: 8})
-		wantCode(t, "video in use", st, im.StatusInvalidInState)
+		wantCode(t, "video in use", st, contract.StatusInvalidInState)
 		_, st = invokeStream(a, csdef.CmdSnapshotStreamAllocate, snapshotAllocate())
-		wantCode(t, "snapshot", st, im.StatusSuccess)
+		wantCode(t, "snapshot", st, contract.StatusSuccess)
 		if err := a.UpdateSnapshotStreamRefCount(1, true); err != nil {
 			t.Fatal(err)
 		}
 		_, st = invokeStream(a, csdef.CmdSnapshotStreamDeallocate, csdef.SnapshotStreamDeallocateRequest{SnapshotStreamId: 1})
-		wantCode(t, "snapshot in use", st, im.StatusInvalidInState)
+		wantCode(t, "snapshot in use", st, contract.StatusInvalidInState)
 	})
 	t.Run("a snapshot stream on a video stream is not modifiable (CameraAVStreamManagementCluster.h:827-855)", func(t *testing.T) {
 		a, _ := newChipAvStream(t)
 		_, st := invokeStream(a, csdef.CmdSnapshotStreamAllocate, snapshotAllocate()) // matches the 640x480 entry, RequiresHardwareEncoder false
-		wantCode(t, "allocate", st, im.StatusSuccess)
+		wantCode(t, "allocate", st, contract.StatusSuccess)
 		_, st = invokeStream(a, csdef.CmdSnapshotStreamModify, csdef.SnapshotStreamModifyRequest{SnapshotStreamId: 1, WatermarkEnabled: bptr(true)})
-		wantCode(t, "modify", st, im.StatusInvalidInState)
+		wantCode(t, "modify", st, contract.StatusInvalidInState)
 		if err := a.SetAttributes(specbase.Values{csdef.AttrSnapshotCapabilities: spec.List[csdef.SnapshotCapabilitiesStruct]{}}); err != nil {
 			t.Fatal(err)
 		}
 		_, st = invokeStream(a, csdef.CmdSnapshotStreamModify, csdef.SnapshotStreamModifyRequest{SnapshotStreamId: 1, WatermarkEnabled: bptr(true)})
-		wantCode(t, "no capability", st, im.StatusInvalidInState)
+		wantCode(t, "no capability", st, contract.StatusInvalidInState)
 	})
 	t.Run("the capture's bound and the port's refusal :2645-2657", func(t *testing.T) {
 		a, m := newChipAvStream(t, func(cfg *camera.AvStreamConfig) { cfg.MaxSnapshotSize = 4 })
 		_, st := invokeStream(a, csdef.CmdSnapshotStreamAllocate, snapshotAllocate())
-		wantCode(t, "allocate", st, im.StatusSuccess)
+		wantCode(t, "allocate", st, contract.StatusSuccess)
 		if err := a.SetAttributes(specbase.Values{csdef.AttrSoftLivestreamPrivacyModeEnabled: false, csdef.AttrHardPrivacyModeOn: false}); err != nil {
 			t.Fatal(err)
 		}
 		req := csdef.CaptureSnapshotRequest{SnapshotStreamId: spec.NullOf[uint16](), RequestedResolution: res(640, 480)}
 		_, st = invokeStream(a, csdef.CmdCaptureSnapshot, req)
-		wantCode(t, "too large", st, im.StatusResourceExhausted)
+		wantCode(t, "too large", st, contract.StatusResourceExhausted)
 		m.captureErr = errors.New("sensor gone")
 		_, st = invokeStream(a, csdef.CmdCaptureSnapshot, req)
-		wantCode(t, "refused", st, im.StatusFailure)
+		wantCode(t, "refused", st, contract.StatusFailure)
 		req.RequestedResolution = res(0, 480)
 		_, st = invokeStream(a, csdef.CmdCaptureSnapshot, req)
-		wantCode(t, "resolution 0", st, im.StatusConstraintError)
+		wantCode(t, "resolution 0", st, contract.StatusConstraintError)
 	})
 }
 
@@ -229,7 +229,7 @@ func TestAvStreamHostRules(t *testing.T) {
 		t.Fatalf("streams set by the host: %v", err)
 	}
 	// The aspect ratio (:1150-1167): 1280x960 is 4:3 on a 16:9 sensor.
-	wantCode(t, "4:3", writeStream(a, csdef.AttrViewport, csdef.ViewportStruct{X2: 1280, Y2: 960}), im.StatusConstraintError)
+	wantCode(t, "4:3", writeStream(a, csdef.AttrViewport, csdef.ViewportStruct{X2: 1280, Y2: 960}), contract.StatusConstraintError)
 	if err := a.SetAttributes(specbase.Values{csdef.AttrViewport: csdef.ViewportStruct{X2: 1280, Y2: 960}}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Fatalf("host 4:3: %v", err)
 	}
@@ -247,7 +247,7 @@ func TestAvStreamHostRules(t *testing.T) {
 		t.Fatalf("priorities %v", p)
 	}
 	_, st := invokeStream(a, csdef.CmdVideoStreamAllocate, videoAllocate())
-	wantCode(t, "LiveView no longer ranked", st, im.StatusInvalidInState)
+	wantCode(t, "LiveView no longer ranked", st, contract.StatusInvalidInState)
 	// The encoder budget (:2717-2756): one encoder, 248832000 pixels/s.
 	if !a.ResourceAvailable(1920*1080*30, true) {
 		t.Fatal("a first stream")

@@ -741,12 +741,12 @@ func coerceUint16(v any) (uint16, error) {
 		return boundUint16(x)
 	case int:
 		if x < 0 {
-			return 0, spec.Errorf(im.StatusConstraintError, "core: IdentifyTime %d is below 0", x)
+			return 0, spec.Errorf(contract.StatusConstraintError, "core: IdentifyTime %d is below 0", x)
 		}
 		return boundUint16(uint64(x))
 	case int64:
 		if x < 0 {
-			return 0, spec.Errorf(im.StatusConstraintError, "core: IdentifyTime %d is below 0", x)
+			return 0, spec.Errorf(contract.StatusConstraintError, "core: IdentifyTime %d is below 0", x)
 		}
 		return boundUint16(uint64(x))
 	case nil:
@@ -755,7 +755,7 @@ func coerceUint16(v any) (uint16, error) {
 	// A value of another type is a datatype mismatch: InvalidAction, as
 	// matter.js's ValidationDatatypeMismatchError answers it
 	// (packages/types/src/common/ValidationError.ts:35-38 at db91886c).
-	return 0, spec.Errorf(im.StatusInvalidAction, "core: unsupported IdentifyTime type %T", v)
+	return 0, spec.Errorf(contract.StatusInvalidAction, "core: unsupported IdentifyTime type %T", v)
 }
 
 // boundUint16 refuses a value above the uint16 range with ConstraintError
@@ -765,7 +765,7 @@ func coerceUint16(v any) (uint16, error) {
 // W3-clucore-04).
 func boundUint16(x uint64) (uint16, error) {
 	if x > math.MaxUint16 {
-		return 0, spec.Errorf(im.StatusConstraintError, "core: IdentifyTime %d exceeds 65535", x)
+		return 0, spec.Errorf(contract.StatusConstraintError, "core: IdentifyTime %d exceeds 65535", x)
 	}
 	return uint16(x), nil
 }

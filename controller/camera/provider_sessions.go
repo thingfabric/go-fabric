@@ -15,8 +15,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // streamListMinRevision is the WebRtcTransportProvider ClusterRevision from
@@ -175,7 +175,7 @@ func offerChecksClock(fields spec.Encodable) bool {
 // packages/ws-controller/src/controller/iceServerClock.ts:42-93 at 0bd06f2.
 func offerWithClockRetry(ctx context.Context, fields spec.Encodable, invoke func(context.Context) (any, error), syncTime func(context.Context) error, log *slog.Logger) (any, error) {
 	resp, refusal := invoke(ctx)
-	if refusal == nil || !statusIs(refusal, im.StatusInvalidInState) || !offerChecksClock(fields) {
+	if refusal == nil || !statusIs(refusal, contract.StatusInvalidInState) || !offerChecksClock(fields) {
 		return resp, refusal
 	}
 	if err := syncTime(ctx); err != nil {

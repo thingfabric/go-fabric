@@ -9,7 +9,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -50,13 +50,13 @@ func TestAddGroupOKJudgesByTag(t *testing.T) {
 		t.Errorf("the members in reverse order: %v", err)
 	}
 	// GroupId 0 first and a failing Status: position would read success.
-	if err := addGroupOK(ok(addGroupFields(t, [2]uint64{1, 0}, [2]uint64{0, uint64(im.StatusResourceExhausted)})), 257); err == nil {
+	if err := addGroupOK(ok(addGroupFields(t, [2]uint64{1, 0}, [2]uint64{0, uint64(contract.StatusResourceExhausted)})), 257); err == nil {
 		t.Error("a failing Status behind the GroupId passed")
 	}
 	if err := addGroupOK(ok(addGroupFields(t, [2]uint64{0, 0}, [2]uint64{1, 258})), 257); err == nil {
 		t.Error("a response for another group passed")
 	}
-	if err := addGroupOK(interaction.Result{Status: im.StatusSuccess}, 257); err == nil {
+	if err := addGroupOK(interaction.Result{Status: contract.StatusSuccess}, 257); err == nil {
 		t.Error("a status without the response command passed")
 	}
 }

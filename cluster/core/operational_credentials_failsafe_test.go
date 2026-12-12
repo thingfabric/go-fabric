@@ -16,7 +16,6 @@ import (
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestOpcreds_OnFailSafeExpiry_ClearsPendingTrustRoot verifies that
@@ -105,8 +104,8 @@ func TestOpcreds_OnFailSafeExpiry_ClearsAllPendingFields(t *testing.T) {
 	// hit the duplicate-root guard (pendingTrustRoot != nil).
 	_, err = oc.MatterInvoke(ctx, 0x0B,
 		opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: rootRaw})
-	if specserver.StatusOf(err) != im.StatusConstraintError {
-		t.Fatalf("duplicate AddTrustedRootCertificate: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
+	if specserver.StatusOf(err) != contract.StatusConstraintError {
+		t.Fatalf("duplicate AddTrustedRootCertificate: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusConstraintError)
 	}
 
 	// Fire the expiry.

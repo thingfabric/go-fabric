@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
 )
 
 // TestFlowProgress: Options.Progress hears every step started and then
@@ -30,7 +30,7 @@ func TestFlowProgress(t *testing.T) {
 		steps = append(steps, s)
 		got = append(got, fmt.Sprintf("%d.%d %s %s %v", s.Number, s.Sub, s.Name, s.Phase, s.Err != nil))
 	}
-	status := &interaction.StatusError{Status: im.StatusFailure}
+	status := &interaction.StatusError{Status: contract.StatusFailure}
 	f.steps = []step{
 		{0, 1, "ok", func(context.Context) (stepResult, error) { return stepSuccess, nil }},
 		{8, 2, "skip", func(context.Context) (stepResult, error) { return stepSkipped, nil }},

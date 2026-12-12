@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	icd "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -113,7 +114,7 @@ func TestViewSubjectReadsNoAttributeAboveItsReadPrivilege(t *testing.T) {
 	} {
 		_, err := fabrictest.Read(ctx, p, at)
 		var se *interaction.StatusError
-		if !errors.As(err, &se) || se.Status != im.StatusUnsupportedAccess {
+		if !errors.As(err, &se) || se.Status != contract.StatusUnsupportedAccess {
 			t.Errorf("concrete read of %#06x/%#06x as View: %v, want UNSUPPORTED_ACCESS", at.Cluster, at.Attribute, err)
 		}
 	}

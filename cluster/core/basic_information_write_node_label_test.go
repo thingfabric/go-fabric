@@ -80,7 +80,7 @@ func TestBasicInfo_HostWriteNodeLabelTooLong(t *testing.T) {
 	_, controllerErr := b.MatterWrite(contract.WithOrigin(context.Background(), contract.OriginControllerWrite), 0x0005, long)
 	for name, err := range map[string]error{"host": hostErr, "controller": controllerErr} {
 		sce, ok := errors.AsType[im.StatusCodeError](err)
-		if !ok || sce.MatterStatusCode() != im.StatusConstraintError {
+		if !ok || sce.MatterStatusCode() != contract.StatusConstraintError {
 			t.Errorf("%s: %v, want CONSTRAINT_ERROR", name, err)
 		}
 	}
@@ -182,7 +182,7 @@ func TestBasicInfo_RestoresUseTheDefinition(t *testing.T) {
 		"empty location": b.RestoreLocation(""),
 	} {
 		sce, ok := errors.AsType[im.StatusCodeError](err)
-		if !ok || sce.MatterStatusCode() != im.StatusConstraintError {
+		if !ok || sce.MatterStatusCode() != contract.StatusConstraintError {
 			t.Errorf("%s: %v, want CONSTRAINT_ERROR", name, err)
 		}
 	}

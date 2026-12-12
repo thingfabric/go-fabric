@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -72,10 +73,10 @@ func (f *fakePeers) last(t *testing.T) peerCall {
 }
 
 // statusErr is a peer's status answer, as the bridge's session returns it.
-type statusErr struct{ code im.StatusCode }
+type statusErr struct{ code contract.Status }
 
-func (e statusErr) Error() string                   { return "status " + e.code.String() }
-func (e statusErr) MatterStatusCode() im.StatusCode { return e.code }
+func (e statusErr) Error() string                     { return "status " + e.code.String() }
+func (e statusErr) MatterStatusCode() contract.Status { return e.code }
 
 const (
 	sigPeerNode     uint64                  = 0x1122334455667788
@@ -237,10 +238,10 @@ func TestProviderEndRemovesTheSession(t *testing.T) {
 	})
 	t.Run("refused by the peer", func(t *testing.T) {
 		p, peers := signalProvider(t)
-		peers.invokeErr = statusErr{im.StatusNotFound}
+		peers.invokeErr = statusErr{contract.StatusNotFound}
 		err := p.End(context.Background(), 5, 3)
 		var se im.StatusCodeError
-		if !errors.As(err, &se) || se.MatterStatusCode() != im.StatusNotFound {
+		if !errors.As(err, &se) || se.MatterStatusCode() != contract.StatusNotFound {
 			t.Fatalf("End: %v", err)
 		}
 		if n := len(p.Sessions()); n != 0 {
@@ -268,10 +269,10 @@ func TestProviderSignalErrors(t *testing.T) {
 		t.Fatalf("Answer with an unreachable peer: %v", err)
 	}
 	peers.connectErr = nil
-	peers.invokeErr = statusErr{im.StatusUnsupportedAccess}
+	peers.invokeErr = statusErr{contract.StatusUnsupportedAccess}
 	err := p.Answer(context.Background(), 5, "v=0")
 	var se im.StatusCodeError
-	if !errors.As(err, &se) || se.MatterStatusCode() != im.StatusUnsupportedAccess {
+	if !errors.As(err, &se) || se.MatterStatusCode() != contract.StatusUnsupportedAccess {
 		t.Fatalf("Answer refused: %v", err)
 	}
 }

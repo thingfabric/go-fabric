@@ -12,7 +12,6 @@ import (
 	ptdef "thingfabric.dev/go-fabric/cluster/spec/powertopology"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestElectricalSensorMaterialiser: a readings source mounts
@@ -54,8 +53,8 @@ func TestPowerTopologyServesTheNodeSurface(t *testing.T) {
 		t.Error("an attribute outside NODE answered")
 	}
 	// AvailableEndpoints (0x0000) is SET-only: not served under NODE.
-	if _, err := s.MatterWrite(ctx, 0x0000, []uint16{1}); specserver.StatusOf(err) != im.StatusUnsupportedAttribute {
-		t.Errorf("write status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedAttribute)
+	if _, err := s.MatterWrite(ctx, 0x0000, []uint16{1}); specserver.StatusOf(err) != contract.StatusUnsupportedAttribute {
+		t.Errorf("write status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedAttribute)
 	}
 	if _, err := s.MatterInvoke(ctx, 0x00, nil); !errors.Is(err, errNoCommands) {
 		t.Errorf("invoke err = %v, want errNoCommands", err)

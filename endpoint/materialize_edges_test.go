@@ -162,7 +162,7 @@ func TestCommandOnANonSceneClusterKeepsTheScene(t *testing.T) {
 	}
 	d := NewTopologyDispatcher(makeTopology(ep))
 	path := im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0102, Command: 0x00}
-	if res := []im.InvokeResult{d.Invoke(ctx, contract.SubjectOf(ctx), path, nil)}; len(res) != 1 || res[0].Status != im.StatusSuccess {
+	if res := []im.InvokeResult{d.Invoke(ctx, contract.SubjectOf(ctx), path, nil)}; len(res) != 1 || res[0].Status != contract.StatusSuccess {
 		t.Fatalf("results %+v", res)
 	}
 	if !valid() {
@@ -207,8 +207,8 @@ func TestScenesOfAGroupNeedTheGroupKeyMapping(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	for _, tc := range []struct {
 		group datatype.GroupID
-		want  im.StatusCode
-	}{{0x0005, im.StatusSuccess}, {0x0006, im.StatusInvalidCommand}} {
+		want  contract.Status
+	}{{0x0005, contract.StatusSuccess}, {0x0006, contract.StatusInvalidCommand}} {
 		r, err := scenes.MatterInvoke(ctx, 0x00, scenesdef.AddSceneRequest{GroupId: tc.group, SceneId: 1})
 		if err != nil {
 			t.Fatalf("AddScene for group %#x: %v", tc.group, err)

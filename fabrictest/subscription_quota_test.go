@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acl "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -94,7 +95,7 @@ func TestFabricAtItsSubscriptionQuotaMakesRoom(t *testing.T) {
 	denied := onOffSubscription(ep)
 	denied.Attributes = []im.ConcreteAttributePath{rootAttr(acl.ClusterID, acl.AttrAcl)}
 	var se *interaction.StatusError
-	if _, err := fabrictest.Subscribe(ctx, p, denied); !errors.As(err, &se) || se.Status != im.StatusInvalidAction {
+	if _, err := fabrictest.Subscribe(ctx, p, denied); !errors.As(err, &se) || se.Status != contract.StatusInvalidAction {
 		t.Fatalf("the View subject's subscription to the ACL at the quota: %v, want INVALID_ACTION", err)
 	}
 	if got := p.Device.Node().Subscriptions().Active(); got != subscription.DefaultMaxSubscriptionsPerFabric {
@@ -180,7 +181,7 @@ func TestChunkedACLRewriteKeepsTheFabricsSubscriptions(t *testing.T) {
 
 	aclPath := rootAttr(acl.ClusterID, acl.AttrAcl)
 	var x *exchange.Exchange
-	chunk := func(more bool, w im.AttributeWrite) im.StatusCode {
+	chunk := func(more bool, w im.AttributeWrite) contract.Status {
 		t.Helper()
 		enc := tlv.NewEncoder()
 		im.WriteRequest{MoreChunkedMessages: more, Writes: []im.AttributeWrite{w}}.MarshalTLV(enc,
@@ -221,7 +222,7 @@ func TestChunkedACLRewriteKeepsTheFabricsSubscriptions(t *testing.T) {
 		}
 	})
 	emptyList := encodeFunc(func(enc *tlv.Encoder, tag tlv.Tag) { enc.StartArray(tag); _ = enc.EndContainer() })
-	if st := chunk(true, im.AttributeWrite{Path: aclPath, Value: im.AttributeValue{Value: emptyList}}); st != im.StatusSuccess {
+	if st := chunk(true, im.AttributeWrite{Path: aclPath, Value: im.AttributeValue{Value: emptyList}}); st != contract.StatusSuccess {
 		t.Fatalf("the chunk that replaces the ACL with the empty list: %v", st)
 	}
 
@@ -249,7 +250,7 @@ func TestChunkedACLRewriteKeepsTheFabricsSubscriptions(t *testing.T) {
 				FabricIndex: fi,
 			}.EncodeTLV(enc, tag)
 		})
-		if st := chunk(i < len(before)-1, im.AttributeWrite{Path: add, Value: im.AttributeValue{Value: entry}}); st != im.StatusSuccess {
+		if st := chunk(i < len(before)-1, im.AttributeWrite{Path: add, Value: im.AttributeValue{Value: entry}}); st != contract.StatusSuccess {
 			t.Fatalf("the chunk that appends entry %d of %d: %v", i+1, len(before), st)
 		}
 	}

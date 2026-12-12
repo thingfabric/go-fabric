@@ -30,7 +30,7 @@ func (d *endpointScopedACLDispatcher) Read(_ context.Context, subject contract.S
 		if !r.HasAttribute {
 			r.Attribute, r.HasAttribute = 0, true
 		}
-		return []ReadResult{{Path: r, Value: AttributeValue{Value: true}, Status: StatusSuccess}}
+		return []ReadResult{{Path: r, Value: AttributeValue{Value: true}, Status: contract.StatusSuccess}}
 	}
 	// Wildcard endpoint → expand across endpoints 1, 2, 3, resolving the
 	// concrete cluster the request named (p.HasCluster == true here).
@@ -39,28 +39,28 @@ func (d *endpointScopedACLDispatcher) Read(_ context.Context, subject contract.S
 		r := p
 		r.Endpoint, r.HasEndpoint = datatype.EndpointNumber(ep), true
 		r.Attribute, r.HasAttribute = 0, true
-		out = append(out, ReadResult{Path: r, Value: AttributeValue{Value: true}, Status: StatusSuccess})
+		out = append(out, ReadResult{Path: r, Value: AttributeValue{Value: true}, Status: contract.StatusSuccess})
 	}
 	return out
 }
 
 func (d *endpointScopedACLDispatcher) Write(_ context.Context, subject contract.Subject, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
-	return []WriteResult{{Path: p, Status: StatusSuccess}}
+	return []WriteResult{{Path: p, Status: contract.StatusSuccess}}
 }
 
 func (d *endpointScopedACLDispatcher) Invoke(_ context.Context, subject contract.Subject, p ConcreteCommandPath, _ any) InvokeResult {
-	return InvokeResult{Path: p, Status: StatusSuccess}
+	return InvokeResult{Path: p, Status: contract.StatusSuccess}
 }
 
-func (d *endpointScopedACLDispatcher) CheckACL(_ context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.Privilege) StatusCode {
+func (d *endpointScopedACLDispatcher) CheckACL(_ context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.Privilege) contract.Status {
 	fabricIndex := subject.Fabric
 	if fabricIndex == 0 {
-		return StatusSuccess // PASE bypass
+		return contract.StatusSuccess // PASE bypass
 	}
 	if endpoint == datatype.EndpointNumber(d.allowedEndpoint) {
-		return StatusSuccess
+		return contract.StatusSuccess
 	}
-	return StatusUnsupportedAccess
+	return contract.StatusUnsupportedAccess
 }
 
 var (
@@ -128,7 +128,7 @@ func TestHandleReadRequest_ConcreteDenied_StillReturnsStatus(t *testing.T) {
 	if !rep.IsStatus {
 		t.Fatal("denied concrete read must return an IsStatus report")
 	}
-	if rep.Status.Status != StatusUnsupportedAccess {
+	if rep.Status.Status != contract.StatusUnsupportedAccess {
 		t.Fatalf("status=%v, want UnsupportedAccess (0x7E)", rep.Status.Status)
 	}
 }

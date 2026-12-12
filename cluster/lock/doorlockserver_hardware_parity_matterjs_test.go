@@ -129,7 +129,7 @@ func TestDoorLockServerLockHardwareParity(t *testing.T) {
 		// request without an Interaction Model context has none either.
 		_, err := f.srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.CmdUnlockDoor, lockdef.UnlockDoorRequest{})
 		var sc im.StatusCodeError
-		if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusUnsupportedAccess {
+		if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusUnsupportedAccess {
 			t.Errorf("local unlock: %v, want UNSUPPORTED_ACCESS", err)
 		}
 		if calls := f.hw.snapshot(); len(calls) != 0 {

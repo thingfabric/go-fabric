@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -127,10 +126,10 @@ func (r scheduleRules) coolLimits() (lo, hi int) {
 // result, an entry being validated against the entries before it only.
 func (r scheduleRules) validateSchedules(stored, list []tdef.ScheduleStruct) ([]tdef.ScheduleStruct, error) {
 	constraint := func(format string, args ...any) error {
-		return spec.Errorf(im.StatusConstraintError, "thermo: schedule: "+format, args...)
+		return spec.Errorf(contract.StatusConstraintError, "thermo: schedule: "+format, args...)
 	}
 	exhausted := func(format string, args ...any) error {
-		return spec.Errorf(im.StatusResourceExhausted, "thermo: schedule: "+format, args...)
+		return spec.Errorf(contract.StatusResourceExhausted, "thermo: schedule: "+format, args...)
 	}
 	pending := make([]tdef.ScheduleStruct, 0, len(list))
 	var modes []tdef.SystemModeEnum
@@ -201,7 +200,7 @@ func (r scheduleRules) validateSchedules(stored, list []tdef.ScheduleStruct) ([]
 // (thermostat-cluster.element.ts:634-657 at db91886c).
 func checkScheduleSizes(sc tdef.ScheduleStruct) error {
 	constraint := func(format string, args ...any) error {
-		return spec.Errorf(im.StatusConstraintError, "thermo: schedule: "+format, args...)
+		return spec.Errorf(contract.StatusConstraintError, "thermo: schedule: "+format, args...)
 	}
 	if !sc.ScheduleHandle.Null && len(sc.ScheduleHandle.Value) > scheduleHandleLength {
 		return constraint("handle longer than %d bytes", scheduleHandleLength)
@@ -230,7 +229,7 @@ func checkScheduleSizes(sc tdef.ScheduleStruct) error {
 // O-8); a null BuiltIn takes the stored schedule's, false without one.
 func (r scheduleRules) resolveBuiltIn(stored, pending []tdef.ScheduleStruct, sc tdef.ScheduleStruct) (spec.Nullable[bool], error) {
 	constraint := func(format string, args ...any) error {
-		return spec.Errorf(im.StatusConstraintError, "thermo: schedule: "+format, args...)
+		return spec.Errorf(contract.StatusConstraintError, "thermo: schedule: "+format, args...)
 	}
 	newBuiltIn := !sc.BuiltIn.Null && sc.BuiltIn.Value
 	if sc.ScheduleHandle.Null {
@@ -246,7 +245,7 @@ func (r scheduleRules) resolveBuiltIn(stored, pending []tdef.ScheduleStruct, sc 
 	match, ok := scheduleWithHandle(stored, h)
 	switch {
 	case !ok && !r.host:
-		return sc.BuiltIn, spec.Errorf(im.StatusNotFound, "thermo: schedule: handle %s does not exist in the stored schedules", handleKey(h))
+		return sc.BuiltIn, spec.Errorf(contract.StatusNotFound, "thermo: schedule: handle %s does not exist in the stored schedules", handleKey(h))
 	case scheduleHandleIn(pending, h):
 		return sc.BuiltIn, constraint("handle %s is already in the list", handleKey(h))
 	case ok && !r.host && !sc.BuiltIn.Null && (match.BuiltIn.Null || match.BuiltIn.Value != sc.BuiltIn.Value):
@@ -278,10 +277,10 @@ func scheduleHandleIn(list []tdef.ScheduleStruct, h []byte) bool {
 // :653), held here as well for the host's SetSchedules.
 func (r scheduleRules) validateTransitions(sc tdef.ScheduleStruct, feats tdef.ScheduleTypeFeaturesBitmap) error { //nolint:gocognit,gocyclo,cyclop,funlen // one rule per matter.js check, in its order
 	constraint := func(i int, format string, args ...any) error {
-		return spec.Errorf(im.StatusConstraintError, "thermo: schedule transition %d: "+format, append([]any{i}, args...)...)
+		return spec.Errorf(contract.StatusConstraintError, "thermo: schedule transition %d: "+format, append([]any{i}, args...)...)
 	}
 	if len(sc.Transitions) == 0 {
-		return spec.Errorf(im.StatusConstraintError, "thermo: schedule has no transitions")
+		return spec.Errorf(contract.StatusConstraintError, "thermo: schedule has no transitions")
 	}
 	heatLo, heatHi := r.heatLimits()
 	coolLo, coolHi := r.coolLimits()
@@ -388,7 +387,7 @@ func (r scheduleRules) validateTransitionsPerDay(sc tdef.ScheduleStruct) error {
 			}
 		}
 		if n > int(*r.perDay) {
-			return spec.Errorf(im.StatusResourceExhausted, "thermo: schedule: %d transitions on day 0x%02X exceed NumberOfScheduleTransitionPerDay %d", n, day, *r.perDay)
+			return spec.Errorf(contract.StatusResourceExhausted, "thermo: schedule: %d transitions on day 0x%02X exceed NumberOfScheduleTransitionPerDay %d", n, day, *r.perDay)
 		}
 	}
 	return nil
@@ -409,11 +408,11 @@ func validateScheduleCommit(stored, next []tdef.ScheduleStruct, active []byte) e
 			continue
 		}
 		if !scheduleHandleIn(next, sc.ScheduleHandle.Value) {
-			return spec.Errorf(im.StatusConstraintError, "thermo: cannot remove built-in schedule %s", handleKey(sc.ScheduleHandle.Value))
+			return spec.Errorf(contract.StatusConstraintError, "thermo: cannot remove built-in schedule %s", handleKey(sc.ScheduleHandle.Value))
 		}
 	}
 	if active != nil && !scheduleHandleIn(next, active) && scheduleHandleIn(stored, active) {
-		return spec.Errorf(im.StatusInvalidInState, "thermo: cannot remove schedule %s while it is the active schedule", handleKey(active))
+		return spec.Errorf(contract.StatusInvalidInState, "thermo: cannot remove schedule %s while it is the active schedule", handleKey(active))
 	}
 	return nil
 }
@@ -471,7 +470,7 @@ func (s *ThermostatServer) writeSchedules(ctx context.Context, v any) error {
 	if err != nil {
 		return err
 	}
-	return s.stageAtomicAttribute(ctx, tdef.AttrSchedules, im.StatusInvalidInState, func() (any, error) {
+	return s.stageAtomicAttribute(ctx, tdef.AttrSchedules, contract.StatusInvalidInState, func() (any, error) {
 		s.mu.RLock()
 		presets := s.presets
 		if v, ok := s.pendingAtomicValue(ctx, tdef.AttrPresets); ok {
@@ -569,7 +568,7 @@ func (s *ThermostatServer) presetsInUseBySchedules(old, next []tdef.PresetStruct
 				used = used || (t.PresetHandle != nil && bytes.Equal(*t.PresetHandle, h))
 			}
 			if used {
-				return spec.Errorf(im.StatusInvalidInState, "thermo: cannot remove preset %s while a schedule uses it", handleKey(h))
+				return spec.Errorf(contract.StatusInvalidInState, "thermo: cannot remove preset %s while a schedule uses it", handleKey(h))
 			}
 		}
 	}

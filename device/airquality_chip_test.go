@@ -24,7 +24,6 @@ import (
 	aqdef "thingfabric.dev/go-fabric/cluster/spec/airquality"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/im"
 )
 
 const allAirQualityFeatures = aqdef.FeatureFair | aqdef.FeatureModerate | aqdef.FeatureVeryPoor | aqdef.FeatureExtremelyPoor
@@ -42,15 +41,15 @@ func setAirQuality(d *device.AirQualitySensor, v aqdef.AirQualityEnum) error {
 	return d.AirQuality().Set(aqdef.Patch{AirQuality: &v})
 }
 
-func airQualityStatus(err error) im.StatusCode {
-	var s interface{ MatterStatusCode() im.StatusCode }
+func airQualityStatus(err error) contract.Status {
+	var s interface{ MatterStatusCode() contract.Status }
 	if errors.As(err, &s) {
 		return s.MatterStatusCode()
 	}
 	if err == nil {
-		return im.StatusSuccess
+		return contract.StatusSuccess
 	}
-	return im.StatusFailure
+	return contract.StatusFailure
 }
 
 // AttributeList, ReadAttributes (the revision and the FeatureMap) and
@@ -101,7 +100,7 @@ func TestChipAirQualityInvalidValueRejected(t *testing.T) {
 	if err := setAirQuality(d, aqdef.AirQualityPoor); err != nil {
 		t.Fatal(err)
 	}
-	if err := setAirQuality(d, 0xFF); airQualityStatus(err) != im.StatusConstraintError {
+	if err := setAirQuality(d, 0xFF); airQualityStatus(err) != contract.StatusConstraintError {
 		t.Fatalf("0xFF: %v, want ConstraintError", err)
 	}
 	if got := d.AirQuality().Get().AirQuality; got != aqdef.AirQualityPoor {
@@ -142,7 +141,7 @@ func TestChipAirQualityFeatureConstrainedValues(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, v := range tc.refused {
-				if err := setAirQuality(d, v); airQualityStatus(err) != im.StatusConstraintError {
+				if err := setAirQuality(d, v); airQualityStatus(err) != contract.StatusConstraintError {
 					t.Errorf("set %d: %v, want ConstraintError", v, err)
 				}
 				if got := d.AirQuality().Get().AirQuality; got != aqdef.AirQualityGood {

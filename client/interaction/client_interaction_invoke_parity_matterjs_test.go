@@ -23,6 +23,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -68,7 +69,7 @@ func ciRefLess(t *testing.T, s *scripted, m msg) im.InvokeRequest {
 	req := ciRequest(t, m)
 	entries := make([]im.InvokeResponseEntry, 0, len(req.Invokes))
 	for _, inv := range req.Invokes {
-		entries = append(entries, im.InvokeResponseEntry{Path: inv.Path.(im.ConcreteCommandPath), IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess}})
+		entries = append(entries, im.InvokeResponseEntry{Path: inv.Path.(im.ConcreteCommandPath), IsStatus: true, Status: im.StatusIB{Status: contract.StatusSuccess}})
 	}
 	s.reply(t, m, im.InteractionModelProtocolID, im.OpcodeInvokeResponse, invokeResponse(t, false, entries...))
 	return req
@@ -105,7 +106,7 @@ func TestClientInteractionInvokeCommandRefWireHandling(t *testing.T) {
 			t.Fatalf("request %+v", req)
 		}
 		r := await(t, done)
-		if r.err != nil || r.res.Status != im.StatusSuccess || r.res.HasFields || r.res.ClusterStatus != nil {
+		if r.err != nil || r.res.Status != contract.StatusSuccess || r.res.HasFields || r.res.ClusterStatus != nil {
 			t.Fatalf("result %+v (%v)", r.res, r.err)
 		}
 	})
@@ -210,7 +211,7 @@ func TestClientInteractionInvokeCommandRefWireHandling(t *testing.T) {
 			t.Fatalf("request %+v", req)
 		}
 		s.ack(t, m)
-		if r := await(t, done); r.err != nil || r.res.HasFields || r.res.Command != 0 || r.res.Status != im.StatusSuccess || r.res.ClusterStatus != nil {
+		if r := await(t, done); r.err != nil || r.res.HasFields || r.res.Command != 0 || r.res.Status != contract.StatusSuccess || r.res.ClusterStatus != nil {
 			t.Fatalf("result %+v (%v), want none", r.res, r.err)
 		}
 		ciNothingSent(t, s)
@@ -228,7 +229,7 @@ func TestClientInteractionInvokeCommandRefWireHandling(t *testing.T) {
 			}
 		}
 		for _, done := range []<-chan invokeResult{first, second} {
-			if r := await(t, done); r.err != nil || r.res.Status != im.StatusSuccess {
+			if r := await(t, done); r.err != nil || r.res.Status != contract.StatusSuccess {
 				t.Fatalf("result %+v (%v)", r.res, r.err)
 			}
 		}
@@ -345,7 +346,7 @@ func TestClientInteractionInvokeResponseWithoutInteractionModelRevision(t *testi
 			e.PutUint(tlv.ContextTag(2), ciOn)
 			_ = e.EndContainer()
 			e.StartStruct(tlv.ContextTag(1))
-			e.PutUint(tlv.ContextTag(0), uint64(im.StatusSuccess))
+			e.PutUint(tlv.ContextTag(0), uint64(contract.StatusSuccess))
 			_ = e.EndContainer()
 			e.PutUint(tlv.ContextTag(2), 1)
 			_ = e.EndContainer()
@@ -353,7 +354,7 @@ func TestClientInteractionInvokeResponseWithoutInteractionModelRevision(t *testi
 			_ = e.EndContainer()
 			_ = e.EndContainer()
 		}))
-		if r := await(t, done); r.err != nil || r.res.Status != im.StatusSuccess {
+		if r := await(t, done); r.err != nil || r.res.Status != contract.StatusSuccess {
 			t.Fatalf("result %+v (%v)", r.res, r.err)
 		}
 	})
@@ -369,10 +370,10 @@ func TestClientInteractionInvokeStatusOrigin(t *testing.T) {
 		m := s.next(t)
 		ciRequest(t, m)
 		s.reply(t, m, im.InteractionModelProtocolID, im.OpcodeInvokeResponse, invokeResponse(t, false, im.InvokeResponseEntry{
-			Path: ciPath(1, ciOn), IsStatus: true, Status: im.StatusIB{Status: im.StatusFailure}, CommandRef: 1, HasCommandRef: true,
+			Path: ciPath(1, ciOn), IsStatus: true, Status: im.StatusIB{Status: contract.StatusFailure}, CommandRef: 1, HasCommandRef: true,
 		}))
 		var se *interaction.StatusError
-		if r := await(t, done); !errors.As(r.err, &se) || se.Status != im.StatusFailure {
+		if r := await(t, done); !errors.As(r.err, &se) || se.Status != contract.StatusFailure {
 			t.Fatalf("err %v, want the received Failure", r.err)
 		}
 	})
@@ -399,9 +400,9 @@ func TestClientInteractionInvokeStatusOrigin(t *testing.T) {
 		done := ciInvoke(context.Background(), c, ciPath(1, ciOn), interaction.InvokeOptions{})
 		m := s.next(t)
 		ciRequest(t, m)
-		s.reply(t, m, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, im.StatusUnsupportedAccess))
+		s.reply(t, m, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, contract.StatusUnsupportedAccess))
 		var se *interaction.StatusError
-		if r := await(t, done); !errors.As(r.err, &se) || se.Status != im.StatusUnsupportedAccess {
+		if r := await(t, done); !errors.As(r.err, &se) || se.Status != contract.StatusUnsupportedAccess {
 			t.Fatalf("err %v, want the received UnsupportedAccess", r.err)
 		}
 	})

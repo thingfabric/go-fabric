@@ -51,7 +51,7 @@ func TestDoorLockServerOperatingModeParity(t *testing.T) {
 		f := setUpScheduledLock(t, nil, scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
 		err := f.writeOperatingMode(lockdef.OperatingModePrivacy)
 		var se *interaction.StatusError
-		if !errors.As(err, &se) || se.Status != im.StatusConstraintError {
+		if !errors.As(err, &se) || se.Status != contract.StatusConstraintError {
 			t.Errorf("write Privacy: %v, want CONSTRAINT_ERROR", err)
 		}
 		if got := f.operatingModeNow(); got != uint8(lockdef.OperatingModeNormal) {

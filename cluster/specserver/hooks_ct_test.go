@@ -17,7 +17,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -135,7 +134,7 @@ func TestResponseFieldPresence(t *testing.T) {
 		resp = c.resp
 		_, err := wireInvoke(context.Background(), srv, 1, c.req)
 		var se *spec.StatusError
-		if got := errors.As(err, &se) && se.Status == im.StatusFailure; got != c.failure {
+		if got := errors.As(err, &se) && se.Status == contract.StatusFailure; got != c.failure {
 			t.Errorf("%s: %v, want failure %v", c.name, err, c.failure)
 		}
 	}

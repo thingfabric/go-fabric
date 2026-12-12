@@ -43,7 +43,7 @@ func (d *factDispatcher) Invoke(ctx context.Context, subject contract.Subject, p
 	d.mu.Lock()
 	d.facts = append(d.facts, large && known)
 	d.mu.Unlock()
-	return im.InvokeResult{Path: p, Status: im.StatusSuccess}
+	return im.InvokeResult{Path: p, Status: contract.StatusSuccess}
 }
 
 func (d *factDispatcher) ran() []bool {
@@ -74,7 +74,7 @@ func TestServeInvokeLargeMessageGateParity(t *testing.T) {
 			s.push(t, 0x7301, im.OpcodeInvokeRequest, provideOffer(t))
 			m := expectOpcode(t, s, im.OpcodeInvokeResponse)
 			resp := decodeInvokeResponse(t, m.payload)
-			if len(resp.Responses) != 1 || !resp.Responses[0].IsStatus || resp.Responses[0].Status.Status != im.StatusInvalidTransportType {
+			if len(resp.Responses) != 1 || !resp.Responses[0].IsStatus || resp.Responses[0].Status.Status != contract.StatusInvalidTransportType {
 				t.Fatalf("ProvideOffer over UDP answered %+v, want InvalidTransportType", resp.Responses)
 			}
 			s.ackPushed(t, m)

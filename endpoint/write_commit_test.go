@@ -71,7 +71,7 @@ func TestWriteResultCarriesTheCommit(t *testing.T) {
 		r := out.Results[0]
 		switch {
 		case s.err != nil:
-			if r.Status == im.StatusSuccess || r.Commit != nil {
+			if r.Status == contract.StatusSuccess || r.Commit != nil {
 				t.Errorf("%s: %+v, want a refusal without a Commit", s.name, r)
 			}
 		case r.Commit == nil:
@@ -98,14 +98,14 @@ func TestAttributePathStatusAnswersAsReadDoes(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		path im.ConcreteAttributePath
-		want im.StatusCode
+		want contract.Status
 	}{
-		{"an endpoint the topology lacks", concreteAttrPath(9, datatype.ClusterID(srv.id), 0x0000), im.StatusUnsupportedEndpoint},
-		{"a cluster the endpoint lacks", concreteAttrPath(2, 0xFFF1FC05, 0x0000), im.StatusUnsupportedCluster},
-		{"a listed attribute", concreteAttrPath(2, datatype.ClusterID(srv.id), 0x0000), im.StatusSuccess},
-		{"AttributeList", concreteAttrPath(2, datatype.ClusterID(srv.id), 0xFFFB), im.StatusSuccess},
-		{"an attribute neither listed nor read", concreteAttrPath(2, datatype.ClusterID(srv.id), 0x0001), im.StatusUnsupportedAttribute},
-		{"an attribute the server reads without listing it", concreteAttrPath(2, datatype.ClusterID(srv.id), 0x0005), im.StatusUnsupportedAttribute},
+		{"an endpoint the topology lacks", concreteAttrPath(9, datatype.ClusterID(srv.id), 0x0000), contract.StatusUnsupportedEndpoint},
+		{"a cluster the endpoint lacks", concreteAttrPath(2, 0xFFF1FC05, 0x0000), contract.StatusUnsupportedCluster},
+		{"a listed attribute", concreteAttrPath(2, datatype.ClusterID(srv.id), 0x0000), contract.StatusSuccess},
+		{"AttributeList", concreteAttrPath(2, datatype.ClusterID(srv.id), 0xFFFB), contract.StatusSuccess},
+		{"an attribute neither listed nor read", concreteAttrPath(2, datatype.ClusterID(srv.id), 0x0001), contract.StatusUnsupportedAttribute},
+		{"an attribute the server reads without listing it", concreteAttrPath(2, datatype.ClusterID(srv.id), 0x0005), contract.StatusUnsupportedAttribute},
 	} {
 		got := d.AttributePathStatus(caseCtx(false), contract.SubjectOf(caseCtx(false)), c.path)
 		read := d.Read(caseCtx(false), contract.SubjectOf(caseCtx(false)), c.path)
@@ -133,7 +133,7 @@ func TestTwoAttributeDataOfOneClusterAdvanceTwice(t *testing.T) {
 		writeOf(concreteAttrPath(2, onoffdef.ClusterID, onoffdef.AttrOnTime), uint16(7)),
 		writeOf(concreteAttrPath(2, onoffdef.ClusterID, onoffdef.AttrOffWaitTime), uint16(9)),
 	}})
-	if len(out.Results) != 2 || out.Results[0].Status != im.StatusSuccess || out.Results[1].Status != im.StatusSuccess {
+	if len(out.Results) != 2 || out.Results[0].Status != contract.StatusSuccess || out.Results[1].Status != contract.StatusSuccess {
 		t.Fatalf("results %+v", out.Results)
 	}
 	after, _ := d.CurrentDataVersion(context.Background(), 2, onoffdef.ClusterID)

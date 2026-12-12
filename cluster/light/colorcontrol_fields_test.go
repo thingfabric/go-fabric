@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
@@ -147,7 +146,7 @@ func TestColorControlFieldShapes(t *testing.T) {
 	}
 	srv := mustServer(light.New(light.Config{Features: allColorFeatures}))
 	for _, tc := range cases {
-		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.cmd, tc.tagMap); !statusIs(err, im.StatusInvalidCommand) {
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.cmd, tc.tagMap); !statusIs(err, contract.StatusInvalidCommand) {
 			t.Errorf("command 0x%02X with a tag map handed over: %v, want INVALID_COMMAND", tc.cmd, err)
 		}
 		for _, fields := range []any{tc.typed, tc.ptr, tc.tagMap} {
@@ -155,18 +154,18 @@ func TestColorControlFieldShapes(t *testing.T) {
 				t.Errorf("command 0x%02X with %T: %v", tc.cmd, fields, err)
 			}
 		}
-		if _, err := invokeWire(context.Background(), srv, tc.cmd, "fields"); !statusIs(err, im.StatusInvalidCommand) {
+		if _, err := invokeWire(context.Background(), srv, tc.cmd, "fields"); !statusIs(err, contract.StatusInvalidCommand) {
 			t.Errorf("command 0x%02X with a string: %v, want INVALID_COMMAND", tc.cmd, err)
 		}
 		for tag := range tc.tagMap {
 			m := maps.Clone(tc.tagMap)
 			delete(m, tag)
-			if _, err := invokeWire(context.Background(), srv, tc.cmd, m); !statusIs(err, im.StatusInvalidCommand) {
+			if _, err := invokeWire(context.Background(), srv, tc.cmd, m); !statusIs(err, contract.StatusInvalidCommand) {
 				t.Errorf("command 0x%02X without tag %d: %v, want INVALID_COMMAND", tc.cmd, tag, err)
 			}
 			m = maps.Clone(tc.tagMap)
 			m[tag] = "x"
-			if _, err := invokeWire(context.Background(), srv, tc.cmd, m); !statusIs(err, im.StatusInvalidCommand) {
+			if _, err := invokeWire(context.Background(), srv, tc.cmd, m); !statusIs(err, contract.StatusInvalidCommand) {
 				t.Errorf("command 0x%02X with a string at tag %d: %v, want INVALID_COMMAND", tc.cmd, tag, err)
 			}
 		}
@@ -176,12 +175,12 @@ func TestColorControlFieldShapes(t *testing.T) {
 		name   string
 		cmd    datatype.CommandID
 		fields map[uint8]any
-		want   im.StatusCode
+		want   contract.Status
 	}{
-		{"ColorX wider than uint16", ccdef.CmdMoveToColor, map[uint8]any{0: uint64(1 << 20), 1: uint64(0), 2: uint64(0), 3: uint64(0), 4: uint64(0)}, im.StatusConstraintError},
-		{"ColorY negative", ccdef.CmdMoveToColor, map[uint8]any{0: uint64(0), 1: int64(-1), 2: uint64(0), 3: uint64(0), 4: uint64(0)}, im.StatusInvalidCommand},
-		{"RateX beyond int16", ccdef.CmdMoveColor, map[uint8]any{0: int64(-40000), 1: int64(0), 2: uint64(0), 3: uint64(0)}, im.StatusConstraintError},
-		{"RateY beyond int16", ccdef.CmdMoveColor, map[uint8]any{0: int64(0), 1: int64(40000), 2: uint64(0), 3: uint64(0)}, im.StatusConstraintError},
+		{"ColorX wider than uint16", ccdef.CmdMoveToColor, map[uint8]any{0: uint64(1 << 20), 1: uint64(0), 2: uint64(0), 3: uint64(0), 4: uint64(0)}, contract.StatusConstraintError},
+		{"ColorY negative", ccdef.CmdMoveToColor, map[uint8]any{0: uint64(0), 1: int64(-1), 2: uint64(0), 3: uint64(0), 4: uint64(0)}, contract.StatusInvalidCommand},
+		{"RateX beyond int16", ccdef.CmdMoveColor, map[uint8]any{0: int64(-40000), 1: int64(0), 2: uint64(0), 3: uint64(0)}, contract.StatusConstraintError},
+		{"RateY beyond int16", ccdef.CmdMoveColor, map[uint8]any{0: int64(0), 1: int64(40000), 2: uint64(0), 3: uint64(0)}, contract.StatusConstraintError},
 	} {
 		if _, err := invokeWire(context.Background(), srv, tc.cmd, tc.fields); !statusIs(err, tc.want) {
 			t.Errorf("%s: %v, want %v", tc.name, err, tc.want)

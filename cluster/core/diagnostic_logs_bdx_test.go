@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/mrp"
 
@@ -188,9 +189,9 @@ func invokeCtx() (context.Context, *im.AfterResponse) {
 	return im.WithAfterResponse(core.WithInvokeSessionID(context.Background(), 0x0102), after), after
 }
 
-func dlStatusOf(t *testing.T, err error) im.StatusCode {
+func dlStatusOf(t *testing.T, err error) contract.Status {
 	t.Helper()
-	var se interface{ MatterStatusCode() im.StatusCode }
+	var se interface{ MatterStatusCode() contract.Status }
 	if !errors.As(err, &se) {
 		t.Fatalf("err = %v, want an IM status", err)
 	}
@@ -206,16 +207,16 @@ func TestDiagLogsBDX_RequestRules(t *testing.T) {
 	ctx, _ := invokeCtx()
 	req := bdxRequest("x")
 	req.TransferFileDesignator = nil
-	if _, err := d.MatterInvoke(ctx, 0x00, req); dlStatusOf(t, err) != im.StatusInvalidCommand {
+	if _, err := d.MatterInvoke(ctx, 0x00, req); dlStatusOf(t, err) != contract.StatusInvalidCommand {
 		t.Fatalf("no designator: %v", err)
 	}
-	if _, err := d.MatterInvoke(ctx, 0x00, bdxRequest(strings.Repeat("a", 33))); dlStatusOf(t, err) != im.StatusConstraintError {
+	if _, err := d.MatterInvoke(ctx, 0x00, bdxRequest(strings.Repeat("a", 33))); dlStatusOf(t, err) != contract.StatusConstraintError {
 		t.Fatalf("33 characters: %v", err)
 	}
-	if _, err := d.MatterInvoke(ctx, 0x00, diaglogsdef.RetrieveLogsRequestRequest{Intent: 3}); dlStatusOf(t, err) != im.StatusInvalidCommand {
+	if _, err := d.MatterInvoke(ctx, 0x00, diaglogsdef.RetrieveLogsRequestRequest{Intent: 3}); dlStatusOf(t, err) != contract.StatusInvalidCommand {
 		t.Fatalf("intent 3: %v", err)
 	}
-	if _, err := d.MatterInvoke(ctx, 0x00, diaglogsdef.RetrieveLogsRequestRequest{RequestedProtocol: 2}); dlStatusOf(t, err) != im.StatusInvalidCommand {
+	if _, err := d.MatterInvoke(ctx, 0x00, diaglogsdef.RetrieveLogsRequestRequest{RequestedProtocol: 2}); dlStatusOf(t, err) != contract.StatusInvalidCommand {
 		t.Fatalf("protocol 2: %v", err)
 	}
 }

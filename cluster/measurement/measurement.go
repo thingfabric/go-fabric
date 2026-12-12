@@ -40,7 +40,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // Common attribute IDs. The single-value measurement clusters
@@ -233,11 +232,11 @@ const (
 // errReadOnly surfaces from MatterWrite — every server in this
 // package is read-only at the cluster level (writes flow through the
 // underlying DP via a different path).
-var errReadOnly = spec.Errorf(im.StatusUnsupportedWrite, "measurement: cluster is read-only at the wire layer")
+var errReadOnly = spec.Errorf(contract.StatusUnsupportedWrite, "measurement: cluster is read-only at the wire layer")
 
 // errNoCommands surfaces from MatterInvoke — measurement clusters
 // have no Matter commands.
-var errNoCommands = spec.Errorf(im.StatusUnsupportedCommand, "measurement: cluster has no commands")
+var errNoCommands = spec.Errorf(contract.StatusUnsupportedCommand, "measurement: cluster has no commands")
 
 // --- TemperatureMeasurement (0x0402) -----------------------------------
 

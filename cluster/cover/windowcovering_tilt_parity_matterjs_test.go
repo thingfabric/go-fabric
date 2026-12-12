@@ -168,7 +168,7 @@ func TestTilt_OnlyServerRefusesLiftCommand(t *testing.T) {
 		{lift, wcdef.CmdGoToTiltPercentage, wcdef.GoToTiltPercentageRequest{TiltPercent100thsValue: 1}},
 	} {
 		_, err := c.srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), c.cmd, c.req)
-		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusUnsupportedCommand {
+		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != contract.StatusUnsupportedCommand {
 			t.Errorf("command 0x%02X: %v, want UNSUPPORTED_COMMAND", c.cmd, err)
 		}
 	}

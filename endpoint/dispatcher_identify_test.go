@@ -50,7 +50,7 @@ func TestInvoke_IdentifyTimeSurvivesToTheNextDispatch(t *testing.T) {
 	d := NewTopologyDispatcher(makeTopology(makeIdentifiableEndpoint(2)))
 
 	res := d.Invoke(ctx, contract.InternalSubject(), concreteCmdPath(2, identifyCluster, identifyCmd), identifyTestValue)
-	if res.Status != im.StatusSuccess {
+	if res.Status != contract.StatusSuccess {
 		t.Fatalf("Invoke(Identify) status = %v, want StatusSuccess", res.Status)
 	}
 
@@ -77,7 +77,7 @@ func TestWrite_IdentifyTimeSurvivesToTheNextDispatch(t *testing.T) {
 	d := NewTopologyDispatcher(makeTopology(makeIdentifiableEndpoint(2)))
 
 	writes := d.Write(ctx, contract.InternalSubject(), concreteAttrPath(2, identifyCluster, identifyTimeAttr), im.AttributeValue{Value: identifyTestValue})
-	if len(writes) != 1 || writes[0].Status != im.StatusSuccess {
+	if len(writes) != 1 || writes[0].Status != contract.StatusSuccess {
 		t.Fatalf("Write(IdentifyTime) = %+v, want one StatusSuccess", writes)
 	}
 

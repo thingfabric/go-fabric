@@ -15,8 +15,8 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // unreportedLeaseGrace is how long a stream this controller allocated may
@@ -646,7 +646,7 @@ func (m *manager) privacyFailure(ctx context.Context, t target, err error, modes
 		return err
 	}
 	status, ok := deviceStatusOf(err)
-	if !ok || status != im.StatusInvalidInState {
+	if !ok || status != contract.StatusInvalidInState {
 		return err
 	}
 	st, rerr := m.io.readCameraState(ctx, t)
@@ -678,16 +678,16 @@ const (
 	reactIncompatible
 )
 
-func ladderReactionOf(status im.StatusCode, ok bool) ladderReaction {
+func ladderReactionOf(status contract.Status, ok bool) ladderReaction {
 	if !ok {
 		return reactRethrow
 	}
 	switch status {
-	case im.StatusDynamicConstraintError:
+	case contract.StatusDynamicConstraintError:
 		return reactUnservable
-	case im.StatusResourceExhausted:
+	case contract.StatusResourceExhausted:
 		return reactCapacity
-	case im.StatusConstraintError:
+	case contract.StatusConstraintError:
 		return reactIncompatible
 	default:
 		return reactRethrow
@@ -759,7 +759,7 @@ func deallocateCall(t target, kind StreamKind, id uint16) deviceCall {
 // packages/ws-controller/src/camera/CameraStreamManager.ts:2187-2200 at
 // 0bd06f2.
 func (m *manager) deallocate(ctx context.Context, t target, lease *streamLease) error {
-	if _, err := m.io.invoke(ctx, deallocateCall(t, lease.kind, lease.streamID)); err != nil && !statusIs(err, im.StatusNotFound) {
+	if _, err := m.io.invoke(ctx, deallocateCall(t, lease.kind, lease.streamID)); err != nil && !statusIs(err, contract.StatusNotFound) {
 		m.log.Warn("camera.giveback.failed", slog.String("kind", string(lease.kind)), slog.Int("stream_id", int(lease.streamID)), slog.Any("err", err))
 		return nil
 	}

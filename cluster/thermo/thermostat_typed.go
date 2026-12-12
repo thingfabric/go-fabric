@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
@@ -367,7 +366,7 @@ func suggestionsValue(v any) ([]tdef.ThermostatSuggestionStruct, error) {
 	case []tdef.ThermostatSuggestionStruct:
 		return x, nil
 	}
-	return nil, spec.Errorf(im.StatusConstraintError, "thermo: ThermostatSuggestions value %T is not a list of ThermostatSuggestionStruct", v)
+	return nil, spec.Errorf(contract.StatusConstraintError, "thermo: ThermostatSuggestions value %T is not a list of ThermostatSuggestionStruct", v)
 }
 
 // setSuggestionsLocked replaces ThermostatSuggestions with a copy of list

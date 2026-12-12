@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
@@ -70,12 +71,12 @@ var writeCluster = &spec.Cluster{
 	},
 }
 
-func statusOf(err error) im.StatusCode {
+func statusOf(err error) contract.Status {
 	var sce im.StatusCodeError
 	if errors.As(err, &sce) {
 		return sce.MatterStatusCode()
 	}
-	return im.StatusSuccess
+	return contract.StatusSuccess
 }
 
 func TestValidateWrite(t *testing.T) {
@@ -134,35 +135,35 @@ func TestValidateWrite(t *testing.T) {
 	bad := []struct {
 		attr   datatype.AttributeID
 		value  any
-		status im.StatusCode
+		status contract.Status
 	}{
-		{99, uint8(1), im.StatusUnsupportedAttribute},
-		{17, uint8(1), im.StatusUnsupportedAttribute},
-		{12, float32(1), im.StatusUnsupportedWrite},
-		{14, uint8(1), im.StatusUnsupportedWrite},
-		{0, nil, im.StatusConstraintError},
-		{0, uint8(0), im.StatusConstraintError},
-		{0, uint16(256), im.StatusConstraintError},
-		{0, int64(-1), im.StatusConstraintError},
-		{0, "1", im.StatusConstraintError},
-		{7, "äöü", im.StatusConstraintError}, // three characters, six bytes over "max 4" (#4995)
-		{1, uint32(0xFFFFFF), im.StatusConstraintError},
-		{2, int64(-32768), im.StatusConstraintError},
-		{2, int64(-27316), im.StatusConstraintError},
-		{2, uint64(math.MaxUint64), im.StatusConstraintError},
-		{2, "x", im.StatusConstraintError},
-		{3, uint8(1), im.StatusConstraintError}, // Turbo needs TB
-		{3, uint8(7), im.StatusConstraintError},
-		{4, uint8(0b1000), im.StatusConstraintError},
-		{5, float32(3), im.StatusConstraintError},
-		{5, math.NaN(), im.StatusConstraintError},
-		{5, "x", im.StatusConstraintError},
-		{6, uint8(1), im.StatusConstraintError},
-		{7, "abcde", im.StatusConstraintError},
-		{7, 5, im.StatusConstraintError},
-		{8, []byte{1}, im.StatusConstraintError},
-		{8, "ab", im.StatusConstraintError},
-		{10, uint8(3), im.StatusConstraintError},
+		{99, uint8(1), contract.StatusUnsupportedAttribute},
+		{17, uint8(1), contract.StatusUnsupportedAttribute},
+		{12, float32(1), contract.StatusUnsupportedWrite},
+		{14, uint8(1), contract.StatusUnsupportedWrite},
+		{0, nil, contract.StatusConstraintError},
+		{0, uint8(0), contract.StatusConstraintError},
+		{0, uint16(256), contract.StatusConstraintError},
+		{0, int64(-1), contract.StatusConstraintError},
+		{0, "1", contract.StatusConstraintError},
+		{7, "äöü", contract.StatusConstraintError}, // three characters, six bytes over "max 4" (#4995)
+		{1, uint32(0xFFFFFF), contract.StatusConstraintError},
+		{2, int64(-32768), contract.StatusConstraintError},
+		{2, int64(-27316), contract.StatusConstraintError},
+		{2, uint64(math.MaxUint64), contract.StatusConstraintError},
+		{2, "x", contract.StatusConstraintError},
+		{3, uint8(1), contract.StatusConstraintError}, // Turbo needs TB
+		{3, uint8(7), contract.StatusConstraintError},
+		{4, uint8(0b1000), contract.StatusConstraintError},
+		{5, float32(3), contract.StatusConstraintError},
+		{5, math.NaN(), contract.StatusConstraintError},
+		{5, "x", contract.StatusConstraintError},
+		{6, uint8(1), contract.StatusConstraintError},
+		{7, "abcde", contract.StatusConstraintError},
+		{7, 5, contract.StatusConstraintError},
+		{8, []byte{1}, contract.StatusConstraintError},
+		{8, "ab", contract.StatusConstraintError},
+		{10, uint8(3), contract.StatusConstraintError},
 	}
 	for _, tc := range bad {
 		if _, err := inst.ValidateWrite(tc.attr, tc.value, peers); statusOf(err) != tc.status {
@@ -180,7 +181,7 @@ func TestValidateWrite(t *testing.T) {
 	if _, err := turbo.ValidateWrite(3, uint8(1), nil); err != nil {
 		t.Errorf("Turbo with TB: %v", err)
 	}
-	if e := (&spec.StatusError{Status: im.StatusFailure, Msg: "m"}); e.Error() != "m" || e.MatterStatusCode() != im.StatusFailure {
+	if e := (&spec.StatusError{Status: contract.StatusFailure, Msg: "m"}); e.Error() != "m" || e.MatterStatusCode() != contract.StatusFailure {
 		t.Error("StatusError")
 	}
 }
@@ -201,16 +202,16 @@ func TestValidateWriteGlobalIsUnsupportedWrite(t *testing.T) {
 		name   string
 		attr   datatype.AttributeID
 		value  any
-		status im.StatusCode
+		status contract.Status
 	}{
-		{"GeneratedCommandList", spec.AttrGeneratedCommandList, []any{}, im.StatusUnsupportedWrite},
-		{"AcceptedCommandList", spec.AttrAcceptedCommandList, []any{}, im.StatusUnsupportedWrite},
-		{"EventList", spec.AttrEventList, []any{}, im.StatusUnsupportedWrite},
-		{"AttributeList", spec.AttrAttributeList, []any{}, im.StatusUnsupportedWrite},
-		{"FeatureMap", spec.AttrFeatureMap, uint32(1), im.StatusUnsupportedWrite},
-		{"ClusterRevision", spec.AttrClusterRevision, uint16(1), im.StatusUnsupportedWrite},
-		{"below the range", 0xFFF7, uint8(1), im.StatusUnsupportedAttribute},
-		{"above the range", 0xFFFE, uint8(1), im.StatusUnsupportedAttribute},
+		{"GeneratedCommandList", spec.AttrGeneratedCommandList, []any{}, contract.StatusUnsupportedWrite},
+		{"AcceptedCommandList", spec.AttrAcceptedCommandList, []any{}, contract.StatusUnsupportedWrite},
+		{"EventList", spec.AttrEventList, []any{}, contract.StatusUnsupportedWrite},
+		{"AttributeList", spec.AttrAttributeList, []any{}, contract.StatusUnsupportedWrite},
+		{"FeatureMap", spec.AttrFeatureMap, uint32(1), contract.StatusUnsupportedWrite},
+		{"ClusterRevision", spec.AttrClusterRevision, uint16(1), contract.StatusUnsupportedWrite},
+		{"below the range", 0xFFF7, uint8(1), contract.StatusUnsupportedAttribute},
+		{"above the range", 0xFFFE, uint8(1), contract.StatusUnsupportedAttribute},
 	} {
 		if _, err := inst.ValidateWrite(tc.attr, tc.value, nil); statusOf(err) != tc.status {
 			t.Errorf("%s (0x%04X): %v, want status 0x%02X", tc.name, uint32(tc.attr), err, uint8(tc.status))

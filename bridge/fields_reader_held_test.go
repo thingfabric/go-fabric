@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -56,10 +57,10 @@ func readHeld(t *testing.T, cluster datatype.ClusterID, cmd datatype.CommandID, 
 // fields container either way.
 func TestHandDecodedRequestsAreHeldByTheirDefinition(t *testing.T) {
 	t.Parallel()
-	status := func(err error) im.StatusCode {
+	status := func(err error) contract.Status {
 		var sce im.StatusCodeError
 		if !errors.As(err, &sce) {
-			return im.StatusSuccess
+			return contract.StatusSuccess
 		}
 		return sce.MatterStatusCode()
 	}
@@ -68,14 +69,14 @@ func TestHandDecodedRequestsAreHeldByTheirDefinition(t *testing.T) {
 		cluster       datatype.ClusterID
 		cmd           datatype.CommandID
 		body          func(*tlv.Encoder)
-		want          im.StatusCode
+		want          contract.Status
 		wantDecodedAs string
 	}{
 		{
 			// Label "max 32" (operational-credentials.element.ts:124).
 			name: "UpdateFabricLabel of 33 characters", cluster: 0x003E, cmd: 0x09,
 			body: func(e *tlv.Encoder) { e.PutUTF8(tlv.ContextTag(0), strings.Repeat("a", 33)) },
-			want: im.StatusConstraintError,
+			want: contract.StatusConstraintError,
 		},
 		{
 			// NocValue "max 400" (:96).
@@ -86,7 +87,7 @@ func TestHandDecodedRequestsAreHeldByTheirDefinition(t *testing.T) {
 				e.PutUint(tlv.ContextTag(3), 1)
 				e.PutUint(tlv.ContextTag(4), 0xFFF1)
 			},
-			want: im.StatusConstraintError,
+			want: contract.StatusConstraintError,
 		},
 		{
 			// A mandatory field missing: ValidationMandatoryFieldMissingError,
@@ -97,7 +98,7 @@ func TestHandDecodedRequestsAreHeldByTheirDefinition(t *testing.T) {
 				e.PutUint(tlv.ContextTag(3), 1)
 				e.PutUint(tlv.ContextTag(4), 0xFFF1)
 			},
-			want: im.StatusInvalidCommand,
+			want: contract.StatusInvalidCommand,
 		},
 		{
 			// A list over its count on a hand-written server: Endpoints
@@ -111,7 +112,7 @@ func TestHandDecodedRequestsAreHeldByTheirDefinition(t *testing.T) {
 				}
 				_ = e.EndContainer()
 			},
-			want: im.StatusConstraintError,
+			want: contract.StatusConstraintError,
 		},
 		{
 			// CsrNonce relaxed (OperationalCredentialsServer.ts:53-66): the

@@ -13,7 +13,6 @@ import (
 
 	mpdef "thingfabric.dev/go-fabric/cluster/spec/mediaplayback"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // transportOnly is a MediaPlayback port with the three mandatory commands
@@ -48,8 +47,8 @@ func TestAnOptionalCommandThePortLacksIsUnsupported(t *testing.T) {
 		t.Errorf("AcceptedCommandList %v, want the three mandatory commands", got)
 	}
 	_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), mpdef.CmdNext, mpdef.NextRequest{})
-	var status interface{ MatterStatusCode() im.StatusCode }
-	if !errors.As(err, &status) || status.MatterStatusCode() != im.StatusUnsupportedCommand {
+	var status interface{ MatterStatusCode() contract.Status }
+	if !errors.As(err, &status) || status.MatterStatusCode() != contract.StatusUnsupportedCommand {
 		t.Errorf("Next: %v, want UNSUPPORTED_COMMAND", err)
 	}
 }

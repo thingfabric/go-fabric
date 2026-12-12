@@ -18,7 +18,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -182,12 +181,12 @@ func TestServerWrite(t *testing.T) {
 	for _, c := range []struct {
 		attr   datatype.AttributeID
 		value  any
-		status im.StatusCode
+		status contract.Status
 	}{
-		{hepa.AttrLastChangedTime, uint64(0xFFFFFFFF), im.StatusConstraintError},
-		{hepa.AttrLastChangedTime, "x", im.StatusConstraintError},
-		{hepa.AttrCondition, uint8(1), im.StatusUnsupportedWrite},
-		{hepa.AttrInPlaceIndicator, true, im.StatusUnsupportedAttribute},
+		{hepa.AttrLastChangedTime, uint64(0xFFFFFFFF), contract.StatusConstraintError},
+		{hepa.AttrLastChangedTime, "x", contract.StatusConstraintError},
+		{hepa.AttrCondition, uint8(1), contract.StatusUnsupportedWrite},
+		{hepa.AttrInPlaceIndicator, true, contract.StatusUnsupportedAttribute},
 	} {
 		if _, err := srv.MatterWrite(ctx, c.attr, c.value); statusOf(err) != c.status {
 			t.Errorf("write 0x%04X = %v: %v", c.attr, c.value, err)
@@ -286,7 +285,7 @@ func TestServerInvoke(t *testing.T) {
 	t.Parallel()
 	srv := hepaServer(t, specserver.Config{})
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	if _, err := srv.MatterInvoke(ctx, hepa.CmdResetCondition, nil); statusOf(err) != im.StatusUnsupportedCommand {
+	if _, err := srv.MatterInvoke(ctx, hepa.CmdResetCondition, nil); statusOf(err) != contract.StatusUnsupportedCommand {
 		t.Errorf("accepted, no handler: %v", err)
 	}
 	var got any
@@ -301,7 +300,7 @@ func TestServerInvoke(t *testing.T) {
 		t.Errorf("handler saw %#v; Condition %#v", got, v)
 	}
 	srv.Handle(0x01, func(context.Context, any) (any, error) { return "never", nil })
-	if _, err := srv.MatterInvoke(ctx, 0x01, nil); statusOf(err) != im.StatusUnsupportedCommand {
+	if _, err := srv.MatterInvoke(ctx, 0x01, nil); statusOf(err) != contract.StatusUnsupportedCommand {
 		t.Errorf("not accepted, handler registered: %v", err)
 	}
 
@@ -310,7 +309,7 @@ func TestServerInvoke(t *testing.T) {
 		t.Fatal(err)
 	}
 	minimal.Handle(hepa.CmdResetCondition, func(context.Context, any) (any, error) { return nil, nil })
-	if _, err := minimal.MatterInvoke(ctx, hepa.CmdResetCondition, nil); statusOf(err) != im.StatusUnsupportedCommand {
+	if _, err := minimal.MatterInvoke(ctx, hepa.CmdResetCondition, nil); statusOf(err) != contract.StatusUnsupportedCommand {
 		t.Errorf("optional command not declared: %v", err)
 	}
 }

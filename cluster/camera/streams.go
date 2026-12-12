@@ -7,9 +7,9 @@ import (
 	"slices"
 
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // StreamSource is the camera's stream state the transports validate a
@@ -67,11 +67,11 @@ func (v streamView) checkPrivacy(cluster string, usage uint8) error {
 	hard, rec, live := v.src.PrivacyModes()
 	switch {
 	case hard:
-		return spec.Errorf(im.StatusInvalidInState, "%s: hard privacy mode is on", cluster)
+		return spec.Errorf(contract.StatusInvalidInState, "%s: hard privacy mode is on", cluster)
 	case live && usage == usageLiveView:
-		return spec.Errorf(im.StatusInvalidInState, "%s: soft livestream privacy mode refuses LiveView", cluster)
+		return spec.Errorf(contract.StatusInvalidInState, "%s: soft livestream privacy mode refuses LiveView", cluster)
 	case rec && (usage == usageRecording || usage == usageAnalysis):
-		return spec.Errorf(im.StatusInvalidInState, "%s: soft recording privacy mode refuses usage %d", cluster, usage)
+		return spec.Errorf(contract.StatusInvalidInState, "%s: soft recording privacy mode refuses usage %d", cluster, usage)
 	}
 	return nil
 }

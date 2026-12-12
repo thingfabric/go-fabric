@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -50,7 +51,7 @@ func icVersioned(e im.AttributeReport, v uint32) im.AttributeReport {
 	return e
 }
 
-func icStatus(p im.ConcreteAttributePath, s im.StatusCode) im.AttributeReport {
+func icStatus(p im.ConcreteAttributePath, s contract.Status) im.AttributeReport {
 	return im.AttributeReport{IsStatus: true, Path: p, Status: im.StatusIB{Status: s}}
 }
 
@@ -114,10 +115,10 @@ func TestInputChunkAttributes(t *testing.T) {
 		t.Parallel()
 		a := icAssemble(t, nil, &im.ReportData{Reports: []im.AttributeReport{
 			icVersioned(dataEntry(full(0, icBasic, icDataModelRev), uintNode(7)), 1),
-			icStatus(full(0, icBasic, icVendorID), im.StatusUnsupportedAttribute),
+			icStatus(full(0, icBasic, icVendorID), contract.StatusUnsupportedAttribute),
 		}})
 		r := a.report
-		if len(r.Attributes) != 1 || len(r.Statuses) != 1 || r.Statuses[0].Status != im.StatusUnsupportedAttribute {
+		if len(r.Attributes) != 1 || len(r.Statuses) != 1 || r.Statuses[0].Status != contract.StatusUnsupportedAttribute {
 			t.Fatalf("report %+v", r)
 		}
 	})
@@ -125,7 +126,7 @@ func TestInputChunkAttributes(t *testing.T) {
 		t.Parallel()
 		a := icAssemble(t, nil, &im.ReportData{Reports: []im.AttributeReport{
 			icVersioned(dataEntry(full(0, icBasic, icDataModelRev), uintNode(11)), 1),
-			icStatus(full(0, icBasic, icVendorID), im.StatusUnsupportedAttribute),
+			icStatus(full(0, icBasic, icVendorID), contract.StatusUnsupportedAttribute),
 			icVersioned(dataEntry(full(0, icBasic, icProductID), uintNode(33)), 1),
 		}})
 		r := a.report
@@ -141,10 +142,10 @@ func TestInputChunkAttributes(t *testing.T) {
 		t.Parallel()
 		a := icAssemble(t, nil, &im.ReportData{Reports: []im.AttributeReport{
 			icVersioned(dataEntry(full(0, icBasic, icDataModelRev), uintNode(5)), 1),
-			icStatus(full(0, icBasic, icDataModelRev), im.StatusFailure),
+			icStatus(full(0, icBasic, icDataModelRev), contract.StatusFailure),
 		}})
 		r := a.report
-		if len(r.Attributes) != 1 || r.Attributes[0].Value.El.Uint != 5 || len(r.Statuses) != 1 || r.Statuses[0].Status != im.StatusFailure {
+		if len(r.Attributes) != 1 || r.Attributes[0].Value.El.Uint != 5 || len(r.Statuses) != 1 || r.Statuses[0].Status != contract.StatusFailure {
 			t.Fatalf("report %+v", r)
 		}
 	})
@@ -261,13 +262,13 @@ func TestInputChunkEvents(t *testing.T) {
 		t.Parallel()
 		a := icAssemble(t, nil, &im.ReportData{EventReports: []im.EventReport{{
 			Path: icEventPath(0, icBasic, icStartUp), IsStatus: true,
-			Status: im.StatusIB{Status: im.StatusFailure, ClusterStatus: 42, HasClusterStatus: true},
+			Status: im.StatusIB{Status: contract.StatusFailure, ClusterStatus: 42, HasClusterStatus: true},
 		}}})
 		r := a.report
 		if len(r.EventStatuses) != 1 || len(r.Events) != 0 {
 			t.Fatalf("report %+v", r)
 		}
-		if s := r.EventStatuses[0]; s.Status != im.StatusFailure || s.ClusterStatus == nil || *s.ClusterStatus != 42 {
+		if s := r.EventStatuses[0]; s.Status != contract.StatusFailure || s.ClusterStatus == nil || *s.ClusterStatus != 42 {
 			t.Fatalf("status %+v", s)
 		}
 	})

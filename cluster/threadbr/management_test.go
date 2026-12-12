@@ -17,7 +17,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/threadbr"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The rules of ThreadBorderRouterManagementCluster.cpp at 6170af84 chip's
@@ -32,16 +31,16 @@ func TestManagementRefusesAnUnframedDataset(t *testing.T) {
 	br.notFound = true
 	s := newManagement(t, br, tbrm.FeaturePanChange, true, nil)
 	bad := []byte{0x03, 0x05, 'a'}
-	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: bad}); st != im.StatusInvalidCommand {
+	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: bad}); st != contract.StatusInvalidCommand {
 		t.Errorf("SetActiveDatasetRequest = %v, want INVALID_COMMAND", st)
 	}
-	if _, st := invoke(s, tbrm.CmdSetPendingDatasetRequest, tbrm.SetPendingDatasetRequestRequest{PendingDataset: bad}); st != im.StatusInvalidCommand {
+	if _, st := invoke(s, tbrm.CmdSetPendingDatasetRequest, tbrm.SetPendingDatasetRequestRequest{PendingDataset: bad}); st != contract.StatusInvalidCommand {
 		t.Errorf("SetPendingDatasetRequest = %v, want INVALID_COMMAND", st)
 	}
-	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, "not a request"); st != im.StatusInvalidCommand {
+	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, "not a request"); st != contract.StatusInvalidCommand {
 		t.Errorf("a foreign payload = %v", st)
 	}
-	if _, st := invoke(s, tbrm.CmdSetPendingDatasetRequest, "not a request"); st != im.StatusInvalidCommand {
+	if _, st := invoke(s, tbrm.CmdSetPendingDatasetRequest, "not a request"); st != contract.StatusInvalidCommand {
 		t.Errorf("a foreign payload = %v", st)
 	}
 }
@@ -55,15 +54,15 @@ func TestManagementIsBusyWhileAnActivationWaits(t *testing.T) {
 	s := newManagement(t, br, 0, true, nil)
 	first := invokeAsync(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset})
 	awaitStarted(t, br)
-	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != im.StatusBusy {
+	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != contract.StatusBusy {
 		t.Errorf("second SetActiveDatasetRequest = %v, want BUSY", st)
 	}
-	br.release <- spec.Errorf(im.StatusFailure, "attach failed")
-	if st := awaitStatus(t, first); st != im.StatusFailure {
+	br.release <- spec.Errorf(contract.StatusFailure, "attach failed")
+	if st := awaitStatus(t, first); st != contract.StatusFailure {
 		t.Errorf("first = %v, want the completion's FAILURE (:292-294)", st)
 	}
 	br.set(func(f *fakeBorderRouter) { f.deferActivation = false })
-	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != im.StatusSuccess {
+	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != contract.StatusSuccess {
 		t.Errorf("third = %v", st)
 	}
 }
@@ -74,10 +73,10 @@ func TestManagementAnswersTheActivationsStatus(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		err  error
-		want im.StatusCode
+		want contract.Status
 	}{
-		{errors.New("plain"), im.StatusFailure},
-		{spec.Errorf(im.StatusResourceExhausted, "carried"), im.StatusResourceExhausted},
+		{errors.New("plain"), contract.StatusFailure},
+		{spec.Errorf(contract.StatusResourceExhausted, "carried"), contract.StatusResourceExhausted},
 	} {
 		br := newFake()
 		br.notFound, br.activateErr = true, c.err
@@ -115,7 +114,7 @@ func TestManagementForgetsARequestWhoseExchangeEnded(t *testing.T) {
 	}
 	br.release <- nil
 	br.set(func(f *fakeBorderRouter) { f.deferActivation = false })
-	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != im.StatusSuccess {
+	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != contract.StatusSuccess {
 		t.Errorf("next request = %v, want accepted", st)
 	}
 	if _, called := bc.get(); called {
@@ -130,7 +129,7 @@ func TestManagementGetDatasetFailure(t *testing.T) {
 	br := newFake()
 	s := newManagement(t, br, 0, false, nil)
 	br.set(func(f *fakeBorderRouter) { f.datasetErr = errors.New("unreachable") })
-	if _, st := invoke(s, tbrm.CmdGetActiveDatasetRequest, tbrm.GetActiveDatasetRequestRequest{}); st != im.StatusFailure {
+	if _, st := invoke(s, tbrm.CmdGetActiveDatasetRequest, tbrm.GetActiveDatasetRequestRequest{}); st != contract.StatusFailure {
 		t.Errorf("GetActiveDatasetRequest = %v, want FAILURE", st)
 	}
 }
@@ -140,13 +139,13 @@ func TestManagementGetDatasetFailure(t *testing.T) {
 func TestManagementSetPendingDataset(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), 0, false, nil)
-	if _, st := invoke(s, tbrm.CmdSetPendingDatasetRequest, tbrm.SetPendingDatasetRequestRequest{PendingDataset: chipDataset}); st != im.StatusUnsupportedCommand {
+	if _, st := invoke(s, tbrm.CmdSetPendingDatasetRequest, tbrm.SetPendingDatasetRequestRequest{PendingDataset: chipDataset}); st != contract.StatusUnsupportedCommand {
 		t.Errorf("without PanChange = %v, want UNSUPPORTED_COMMAND", st)
 	}
 	br := newFake()
 	br.pendingErr = errors.New("409")
 	s = newManagement(t, br, tbrm.FeaturePanChange, false, nil)
-	if _, st := invoke(s, tbrm.CmdSetPendingDatasetRequest, tbrm.SetPendingDatasetRequestRequest{PendingDataset: chipDataset}); st != im.StatusFailure {
+	if _, st := invoke(s, tbrm.CmdSetPendingDatasetRequest, tbrm.SetPendingDatasetRequestRequest{PendingDataset: chipDataset}); st != contract.StatusFailure {
 		t.Errorf("refused = %v, want FAILURE", st)
 	}
 }
@@ -225,7 +224,7 @@ func TestManagementAttachFailSafeAndSet(t *testing.T) {
 	bc := &breadcrumbs{}
 	s.AttachFailSafe(func() (datatype.FabricIndex, bool) { return 1, true }, bc.set)
 	crumb := uint64(3)
-	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset, Breadcrumb: &crumb}); st != im.StatusSuccess {
+	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset, Breadcrumb: &crumb}); st != contract.StatusSuccess {
 		t.Errorf("SetActiveDatasetRequest = %v", st)
 	}
 	if v, _ := bc.get(); v != 3 {
@@ -243,7 +242,7 @@ func TestManagementAttachFailSafeAndSet(t *testing.T) {
 	if err := s.SetAttributes(specbase.Values{tbrm.AttrThreadVersion: []byte{1}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set of bytes for a number = %v, want ErrNotHeld", err)
 	}
-	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tbrm.AttrBorderRouterName, "x"); statusOf(err) != im.StatusUnsupportedWrite {
+	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tbrm.AttrBorderRouterName, "x"); statusOf(err) != contract.StatusUnsupportedWrite {
 		t.Errorf("a controller's write = %v, want UNSUPPORTED_WRITE", err)
 	}
 }
@@ -277,13 +276,13 @@ func TestManagementCloseEndsARunningActivation(t *testing.T) {
 	br.set(func(f *fakeBorderRouter) { f.deferActivation = false })
 	// Closed until the next MatterStart: a request starts no activation
 	// no Close would wait for (review PR 2, C-7), and is not BUSY.
-	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != im.StatusFailure {
+	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != contract.StatusFailure {
 		t.Errorf("request after MatterClose, before MatterStart = %v, want FAILURE", st)
 	}
 	if err := s.MatterStart(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != im.StatusSuccess {
+	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != contract.StatusSuccess {
 		t.Errorf("next request after MatterStart = %v, want accepted", st)
 	}
 }

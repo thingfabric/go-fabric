@@ -47,7 +47,7 @@ func TestNodeLabelWriteBoundsTheLengthBeforeIS1(t *testing.T) {
 
 	err := write(append([]byte{0x0C, 0x28, 'A', 'B', 'C', 'D', 'E', 0x1F}, bytes.Repeat([]byte{'x'}, 34)...))
 	var se im.StatusCodeError
-	if !errors.As(err, &se) || se.MatterStatusCode() != im.StatusConstraintError {
+	if !errors.As(err, &se) || se.MatterStatusCode() != contract.StatusConstraintError {
 		t.Fatalf("40-byte NodeLabel with an IS1 at byte 6: %v, want CONSTRAINT_ERROR", err)
 	}
 	if err := write(append([]byte{0x0C, 0x20, 'A', 'B', 'C', 'D', 'E', 0x1F}, bytes.Repeat([]byte{'x'}, 26)...)); err != nil {

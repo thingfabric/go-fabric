@@ -11,7 +11,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestRequestorSignalNeedsAPeer holds every signal to a peer's node
@@ -30,7 +29,7 @@ func TestRequestorSignalNeedsAPeer(t *testing.T) {
 		{AuthMode: datatype.AuthModeGroup, Fabric: 1, NodeID: 7},
 	} {
 		for _, c := range commandCases {
-			if err := c.invoke(contract.WithSubject(context.Background(), s), r, 3); specserver.StatusOf(err) != im.StatusFailure {
+			if err := c.invoke(contract.WithSubject(context.Background(), s), r, 3); specserver.StatusOf(err) != contract.StatusFailure {
 				t.Errorf("%s as %+v: %v, want FAILURE", c.name, s, err)
 			}
 		}

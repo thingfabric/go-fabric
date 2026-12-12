@@ -11,9 +11,9 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The wire helpers: a test speaks to a commissioned pair's device over the
@@ -80,13 +80,13 @@ func Read(ctx context.Context, p *Pair, path client.AttributePath) (client.Attri
 		return client.AttributeData{}, err
 	}
 	for _, st := range r.Statuses {
-		if st.Status != im.StatusSuccess {
+		if st.Status != contract.StatusSuccess {
 			at := st.Path
 			return client.AttributeData{}, &client.StatusError{Status: st.Status, ClusterStatus: st.ClusterStatus, Path: &at}
 		}
 	}
 	if len(r.Attributes) == 0 {
-		return client.AttributeData{}, &client.StatusError{Status: im.StatusUnsupportedAttribute, Path: &path}
+		return client.AttributeData{}, &client.StatusError{Status: contract.StatusUnsupportedAttribute, Path: &path}
 	}
 	return r.Attributes[0], nil
 }
@@ -118,7 +118,7 @@ func ReadCluster(ctx context.Context, p *Pair, endpoint datatype.EndpointNumber,
 		return nil, err
 	}
 	for _, st := range r.Statuses {
-		if st.Status != im.StatusSuccess {
+		if st.Status != contract.StatusSuccess {
 			at := st.Path
 			return nil, &client.StatusError{Status: st.Status, ClusterStatus: st.ClusterStatus, Path: &at}
 		}
@@ -135,7 +135,7 @@ func Events(ctx context.Context, p *Pair, paths ...client.EventPath) ([]client.E
 		return nil, err
 	}
 	for _, st := range r.EventStatuses {
-		if st.Status != im.StatusSuccess {
+		if st.Status != contract.StatusSuccess {
 			return r.Events, &eventStatusError{StatusError: client.StatusError{Status: st.Status, ClusterStatus: st.ClusterStatus}, path: st.Path}
 		}
 	}

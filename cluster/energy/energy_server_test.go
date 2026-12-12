@@ -15,7 +15,6 @@ import (
 	whm "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // booster is a host that records the commands and fails on request.
@@ -186,7 +185,7 @@ func TestBoostHostRefusal(t *testing.T) {
 	em := &emitter{}
 	srv.SetMatterEventEmitter(em)
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), whm.CmdBoost, whm.BoostRequest{BoostInfo: whm.WaterHeaterBoostInfoStruct{Duration: 60}})
-	wantStatus(t, err, im.StatusInvalidInState)
+	wantStatus(t, err, contract.StatusInvalidInState)
 	if srv.BoostState() != whm.BoostStateInactive || len(em.take()) != 0 {
 		t.Error("a refused Boost changed the state or emitted")
 	}
@@ -197,7 +196,7 @@ func TestBoostHostRefusal(t *testing.T) {
 	}
 	host.err = refusal{}
 	_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), whm.CmdCancelBoost, whm.CancelBoostRequest{})
-	wantStatus(t, err, im.StatusInvalidInState)
+	wantStatus(t, err, contract.StatusInvalidInState)
 	if srv.BoostState() != whm.BoostStateActive {
 		t.Error("a refused CancelBoost ended the boost")
 	}
@@ -209,14 +208,14 @@ func TestBoostMalformedFields(t *testing.T) {
 	srv := newWaterHeater(t, 0, &booster{})
 	for _, f := range []any{nil, "x", (*whm.BoostRequest)(nil)} {
 		_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), whm.CmdBoost, f)
-		wantStatus(t, err, im.StatusInvalidCommand)
+		wantStatus(t, err, contract.StatusInvalidCommand)
 	}
 }
 
 type refusal struct{}
 
-func (refusal) Error() string                   { return "refused" }
-func (refusal) MatterStatusCode() im.StatusCode { return im.StatusInvalidInState }
+func (refusal) Error() string                     { return "refused" }
+func (refusal) MatterStatusCode() contract.Status { return contract.StatusInvalidInState }
 
 // TestWaterHeaterState: the setters store and report what the device
 // sets, HeatDemand stays inside HeaterTypes, and the definition's
@@ -343,14 +342,14 @@ func TestEnergyPreference(t *testing.T) {
 	wantStatus(t, func() error {
 		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), ep.AttrCurrentEnergyBalance, uint64(0))
 		return err
-	}(), im.StatusInvalidInState)
+	}(), contract.StatusInvalidInState)
 	if v, _ := srv.CurrentEnergyBalance(); v != 2 {
 		t.Errorf("a refused write changed the value to %d", v)
 	}
 	wantStatus(t, func() error {
 		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), ep.AttrEnergyBalances, nil)
 		return err
-	}(), im.StatusUnsupportedWrite)
+	}(), contract.StatusUnsupportedWrite)
 	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0, nil); err == nil {
 		t.Error("a command was accepted")
 	}

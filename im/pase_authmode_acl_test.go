@@ -21,12 +21,12 @@ type paseAdoptedACLDispatcher struct {
 	fakeDispatcher
 }
 
-func (d *paseAdoptedACLDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.Privilege) StatusCode {
+func (d *paseAdoptedACLDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.Privilege) contract.Status {
 	fabricIndex := subject.Fabric
 	if fabricIndex == 0 {
-		return StatusSuccess
+		return contract.StatusSuccess
 	}
-	return StatusUnsupportedAccess
+	return contract.StatusUnsupportedAccess
 }
 
 var (
@@ -63,7 +63,7 @@ func caseFabricCtx(fabricIndex datatype.FabricIndex) context.Context {
 // OperationalCredentialsServer.ts:279-283 associates the new fabric with the
 // very same PASE session.
 func TestPASEAdoptedSessionKeepsAdministerOnRead(t *testing.T) {
-	d := &paseAdoptedACLDispatcher{fakeDispatcher{readVal: AttributeValue{Value: true}, readStat: StatusSuccess}}
+	d := &paseAdoptedACLDispatcher{fakeDispatcher{readVal: AttributeValue{Value: true}, readStat: contract.StatusSuccess}}
 	req := ReadRequest{AttributeRequests: []ConcreteAttributePath{
 		{Endpoint: 0, HasEndpoint: true, Cluster: aclClusterID, HasCluster: true, Attribute: aclAttributeI, HasAttribute: true},
 	}}
@@ -78,7 +78,7 @@ func TestPASEAdoptedSessionKeepsAdministerOnRead(t *testing.T) {
 
 	// Negative control: same fabric, same node-id 0, but CASE.
 	rd = HandleReadRequest(caseFabricCtx(2), d, contract.SubjectOf(caseFabricCtx(2)), req)
-	if len(rd.Reports) != 1 || !rd.Reports[0].IsStatus || rd.Reports[0].Status.Status != StatusUnsupportedAccess {
+	if len(rd.Reports) != 1 || !rd.Reports[0].IsStatus || rd.Reports[0].Status.Status != contract.StatusUnsupportedAccess {
 		t.Fatalf("CASE node-id 0 read = %+v, want UnsupportedAccess status", rd.Reports)
 	}
 }
@@ -86,7 +86,7 @@ func TestPASEAdoptedSessionKeepsAdministerOnRead(t *testing.T) {
 // TestPASEAdoptedSessionKeepsAdministerOnWrite covers the ACL write a
 // commissioner sends over the adopted PASE session (AccessControl.ACL).
 func TestPASEAdoptedSessionKeepsAdministerOnWrite(t *testing.T) {
-	d := &paseAdoptedACLDispatcher{fakeDispatcher{writeStat: StatusSuccess}}
+	d := &paseAdoptedACLDispatcher{fakeDispatcher{writeStat: contract.StatusSuccess}}
 	req := WriteRequest{Writes: []AttributeWrite{{
 		Path:  ConcreteAttributePath{Endpoint: 0, HasEndpoint: true, Cluster: aclClusterID, HasCluster: true, Attribute: aclAttributeI, HasAttribute: true},
 		Value: AttributeValue{Value: uint32(1)},
@@ -96,12 +96,12 @@ func TestPASEAdoptedSessionKeepsAdministerOnWrite(t *testing.T) {
 	if len(wr.Responses) != 1 {
 		t.Fatalf("responses=%d, want 1", len(wr.Responses))
 	}
-	if wr.Responses[0].Status.Status != StatusSuccess {
+	if wr.Responses[0].Status.Status != contract.StatusSuccess {
 		t.Fatalf("adopted PASE write = %v, want Success", wr.Responses[0].Status.Status)
 	}
 
 	wr = HandleWrite(caseFabricCtx(2), d, contract.SubjectOf(caseFabricCtx(2)), req).Response
-	if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusUnsupportedAccess {
+	if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != contract.StatusUnsupportedAccess {
 		t.Fatalf("CASE node-id 0 write = %+v, want UnsupportedAccess", wr.Responses)
 	}
 }
@@ -109,7 +109,7 @@ func TestPASEAdoptedSessionKeepsAdministerOnWrite(t *testing.T) {
 // TestPASEAdoptedSessionKeepsAdministerOnInvoke covers an Administer-level
 // command (e.g. GroupKeyManagement.KeySetWrite) over the adopted PASE session.
 func TestPASEAdoptedSessionKeepsAdministerOnInvoke(t *testing.T) {
-	d := &paseAdoptedACLDispatcher{fakeDispatcher{invokeStat: StatusSuccess}}
+	d := &paseAdoptedACLDispatcher{fakeDispatcher{invokeStat: contract.StatusSuccess}}
 	req := InvokeRequest{Invokes: []CommandInvocation{{
 		Path: ConcreteCommandPath{Endpoint: 0, Cluster: 0x003F, Command: 0x0000},
 	}}}
@@ -118,12 +118,12 @@ func TestPASEAdoptedSessionKeepsAdministerOnInvoke(t *testing.T) {
 	if len(ir.Responses) != 1 {
 		t.Fatalf("responses=%d, want 1", len(ir.Responses))
 	}
-	if ir.Responses[0].IsStatus && ir.Responses[0].Status.Status != StatusSuccess {
+	if ir.Responses[0].IsStatus && ir.Responses[0].Status.Status != contract.StatusSuccess {
 		t.Fatalf("adopted PASE invoke = %v, want Success", ir.Responses[0].Status.Status)
 	}
 
 	ir = HandleInvokeRequest(caseFabricCtx(2), d, contract.SubjectOf(caseFabricCtx(2)), req)
-	if len(ir.Responses) != 1 || !ir.Responses[0].IsStatus || ir.Responses[0].Status.Status != StatusUnsupportedAccess {
+	if len(ir.Responses) != 1 || !ir.Responses[0].IsStatus || ir.Responses[0].Status.Status != contract.StatusUnsupportedAccess {
 		t.Fatalf("CASE node-id 0 invoke = %+v, want UnsupportedAccess", ir.Responses)
 	}
 }

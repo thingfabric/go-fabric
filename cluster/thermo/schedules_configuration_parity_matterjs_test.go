@@ -29,7 +29,7 @@ import (
 
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
 )
 
 // startupRefusal is SchedulesConfigurationTest.ts:30-43: the reason
@@ -98,7 +98,7 @@ func TestParityMatterJS_SchedulesConfigurationTest(t *testing.T) {
 		// (BD-Thermostat-HostSchedules); the port refuses a content rule
 		// instead — a transition SystemMode equal to the schedule's.
 		srv := newSchedulesServer(t, schedulesConfig(5, nil))
-		wantStatusCode(t, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trMode(tdef.SystemModeAuto))))}), im.StatusConstraintError, "")
+		wantStatusCode(t, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trMode(tdef.SystemModeAuto))))}), contract.StatusConstraintError, "")
 		if err := srv.SetSchedules([]tdef.ScheduleStruct{newSchedule()}); err != nil {
 			t.Fatal(err)
 		}
@@ -116,7 +116,7 @@ func TestParityMatterJS_SchedulesConfigurationTest_Remote(t *testing.T) {
 		p := schedulesThermostatPair(t, schedulesConfig(5, nil))
 		// Schedules carries quality T, so a client may only write it inside
 		// an atomic write.
-		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule()}), im.StatusInvalidInState, im.StatusInvalidInState)
+		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule()}), contract.StatusInvalidInState, contract.StatusInvalidInState)
 		if got := p.srv.Schedules(); len(got) != 0 {
 			t.Fatalf("schedules %+v, want none", got)
 		}
@@ -125,7 +125,7 @@ func TestParityMatterJS_SchedulesConfigurationTest_Remote(t *testing.T) {
 		// above is the atomicity rule rather than the endpoint failing to
 		// serve the attribute at all.
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
-		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule()}), im.StatusSuccess, im.StatusSuccess)
+		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule()}), contract.StatusSuccess, contract.StatusSuccess)
 		p.atomic(t, p.pair, commitWrite, schedulesAttribute)
 		if got := p.srv.Schedules(); len(got) != 1 || len(got[0].ScheduleHandle.Value) != 16 {
 			t.Errorf("schedules %+v, want one with a 16-byte handle", got)

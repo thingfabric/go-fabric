@@ -28,7 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
 )
 
 // newOpcredsWithDAC builds an OperationalCredentials cluster wired with a
@@ -232,8 +232,8 @@ func TestAttestationProvider_IncompleteMaterialIsRetried(t *testing.T) {
 	ctx := sessionChallengeCtx(context.Background())
 	req := opcredsdef.AttestationRequestRequest{AttestationNonce: make([]byte, 32)}
 	// resolveAttestation's plain error: the IM layer's Failure.
-	if _, err := oc.MatterInvoke(ctx, 0x00, req); specserver.StatusOf(err) != im.StatusFailure {
-		t.Fatalf("an AttestationRequest over empty attestation material: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
+	if _, err := oc.MatterInvoke(ctx, 0x00, req); specserver.StatusOf(err) != contract.StatusFailure {
+		t.Fatalf("an AttestationRequest over empty attestation material: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusFailure)
 	}
 	resp, err := oc.MatterInvoke(ctx, 0x00, req)
 	if err != nil {
@@ -319,7 +319,7 @@ func TestCSRRequest_FailsafeRequiredBeforeAttestationError(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = oc.MatterInvoke(sessionChallengeCtx(context.Background()), 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32)})
-	if got := specserver.StatusOf(err); got != im.StatusFailsafeRequired {
-		t.Fatalf("CSRRequest on a disarmed fail-safe with failing attestation material: status %v (%v), want %v", got, err, im.StatusFailsafeRequired)
+	if got := specserver.StatusOf(err); got != contract.StatusFailsafeRequired {
+		t.Fatalf("CSRRequest on a disarmed fail-safe with failing attestation material: status %v (%v), want %v", got, err, contract.StatusFailsafeRequired)
 	}
 }

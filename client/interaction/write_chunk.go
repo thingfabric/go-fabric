@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -71,7 +72,7 @@ func responseSize(statuses ...im.AttributeStatus) int {
 // status per matched endpoint, a number the client does not know (review
 // II, R2-P6-par-2156).
 func maxStatusSizeOf(path im.ConcreteAttributePath) int {
-	worst := im.AttributeStatus{Path: path, Status: im.StatusIB{Status: im.StatusFailure, ClusterStatus: uint8(im.StatusFailure), HasClusterStatus: true}}
+	worst := im.AttributeStatus{Path: path, Status: im.StatusIB{Status: contract.StatusFailure, ClusterStatus: uint8(contract.StatusFailure), HasClusterStatus: true}}
 	return responseSize(worst) - responseSize()
 }
 
@@ -291,7 +292,7 @@ func noteReplaced(replaced []im.ConcreteAttributePath, sent []im.AttributeWrite,
 		}
 		for i := len(statuses) - 1; i >= 0; i-- {
 			if sameAttribute(statuses[i].Path, w.Path) {
-				if statuses[i].Status.Status == im.StatusSuccess {
+				if statuses[i].Status.Status == contract.StatusSuccess {
 					replaced = append(replaced, w.Path)
 				}
 				break

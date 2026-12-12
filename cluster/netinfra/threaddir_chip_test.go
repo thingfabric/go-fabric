@@ -15,7 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdir "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The chip cases of src/app/clusters/thread-network-directory-server/tests/
@@ -76,7 +75,7 @@ func storeDirectly(t *testing.T, s *netinfra.ThreadDirectoryServer, store *netin
 	mustT(t, s.ReloadNetworks(context.Background()))
 }
 
-func invoke(s *netinfra.ThreadDirectoryServer, cmd datatype.CommandID, req any) (any, im.StatusCode) {
+func invoke(s *netinfra.ThreadDirectoryServer, cmd datatype.CommandID, req any) (any, contract.Status) {
 	resp, err := s.MatterInvoke(caseCtx(), cmd, req)
 	return resp, statusOf(err)
 }
@@ -134,7 +133,7 @@ func TestThreadNetworkDirectoryCluster_TestPreferredExtendedPanId(t *testing.T) 
 	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrPreferredExtendedPanId); v != nil {
 		t.Errorf("initial PreferredExtendedPanID %v, want null", v)
 	}
-	if _, err := s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, exPanID1); statusOf(err) != im.StatusConstraintError {
+	if _, err := s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, exPanID1); statusOf(err) != contract.StatusConstraintError {
 		t.Errorf("write of an unknown network: %v, want CONSTRAINT_ERROR", err)
 	}
 	storeDirectly(t, s, store, exPanID1, dataset1)
@@ -151,7 +150,7 @@ func TestThreadNetworkDirectoryCluster_TestPreferredExtendedPanId(t *testing.T) 
 	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrPreferredExtendedPanId); v != nil {
 		t.Errorf("PreferredExtendedPanID %v after the empty write, want null", v)
 	}
-	if _, err := s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, []byte{1, 2, 3}); statusOf(err) != im.StatusConstraintError {
+	if _, err := s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, []byte{1, 2, 3}); statusOf(err) != contract.StatusConstraintError {
 		t.Errorf("write of 3 bytes: %v, want CONSTRAINT_ERROR", err)
 	}
 }
@@ -189,43 +188,43 @@ func TestThreadNetworkDirectoryCluster_TestAddNetworkCommand(t *testing.T) {
 	t.Parallel()
 	s, store := newDirectory(t, 4) // the fake storage's default capacity
 	dirty := watch(s)
-	add := func(ds []byte) im.StatusCode {
+	add := func(ds []byte) contract.Status {
 		_, st := invoke(s, tdir.CmdAddNetwork, tdir.AddNetworkRequest{OperationalDataset: ds})
 		return st
 	}
-	if st := add(nil); st != im.StatusConstraintError {
+	if st := add(nil); st != contract.StatusConstraintError {
 		t.Errorf("empty dataset: %v, want CONSTRAINT_ERROR", st)
 	}
 	// Beyond chip: an empty Network Name, which ThreadNetworks cannot
 	// serve ("1 to 16"), and the one-byte Channel chip's getter refuses
 	// (ThreadOperationalDataset.cpp:206).
 	unnamed := slices.Concat(dataset1[:len(dataset1)-len(tlvSuffix)], tlvSuffix[:28], []byte{0x03, 0x00}, tlvSuffix[45:])
-	if st := add(unnamed); st != im.StatusConstraintError {
+	if st := add(unnamed); st != contract.StatusConstraintError {
 		t.Errorf("empty Network Name: %v, want CONSTRAINT_ERROR", st)
 	}
 	oneByteChannel := slices.Concat(dataset1[:10], []byte{0x00, 0x01, 0x0f}, dataset1[15:])
-	if st := add(oneByteChannel); st != im.StatusConstraintError {
+	if st := add(oneByteChannel); st != contract.StatusConstraintError {
 		t.Errorf("one-byte Channel: %v, want CONSTRAINT_ERROR", st)
 	}
 	if !dirty.empty() {
 		t.Error("a refused dataset reported a change")
 	}
-	if st := add(dataset1); st != im.StatusSuccess {
+	if st := add(dataset1); st != contract.StatusSuccess {
 		t.Errorf("valid dataset: %v, want SUCCESS", st)
 	}
 	if !contains(t, store, exPanID1) || !dirty.has(uint32(tdir.AttrThreadNetworks)) {
 		t.Error("the network is not stored or ThreadNetworks not reported")
 	}
-	if st := add(dataset1); st != im.StatusInvalidInState {
+	if st := add(dataset1); st != contract.StatusInvalidInState {
 		t.Errorf("same Active Timestamp: %v, want INVALID_IN_STATE", st)
 	}
-	if st := add(dataset1Updated); st != im.StatusSuccess {
+	if st := add(dataset1Updated); st != contract.StatusSuccess {
 		t.Errorf("newer Active Timestamp: %v, want SUCCESS", st)
 	}
 	storeDirectly(t, s, store, exPanID2, dataset2)
 	storeDirectly(t, s, store, exPanID3, dataset3)
 	storeDirectly(t, s, store, exPanID4, dataset(1, exPanID4))
-	if st := add(dataset(1, exPanID5)); st != im.StatusResourceExhausted {
+	if st := add(dataset(1, exPanID5)); st != contract.StatusResourceExhausted {
 		t.Errorf("full table: %v, want RESOURCE_EXHAUSTED", st)
 	}
 }
@@ -235,25 +234,25 @@ func TestThreadNetworkDirectoryCluster_TestRemoveNetworkCommand(t *testing.T) {
 	t.Parallel()
 	s, store := newDirectory(t, 0)
 	storeDirectly(t, s, store, exPanID1, dataset1)
-	remove := func(id []byte) im.StatusCode {
+	remove := func(id []byte) contract.Status {
 		_, st := invoke(s, tdir.CmdRemoveNetwork, tdir.RemoveNetworkRequest{ExtendedPanId: id})
 		return st
 	}
-	if st := remove([]byte{1, 2, 3}); st != im.StatusConstraintError {
+	if st := remove([]byte{1, 2, 3}); st != contract.StatusConstraintError {
 		t.Errorf("3-byte id: %v, want CONSTRAINT_ERROR", st)
 	}
-	if st := remove(exPanID2); st != im.StatusNotFound {
+	if st := remove(exPanID2); st != contract.StatusNotFound {
 		t.Errorf("unknown network: %v, want NOT_FOUND", st)
 	}
 	mustT(t, func() error {
 		_, err := s.MatterWrite(caseCtx(), tdir.AttrPreferredExtendedPanId, exPanID1)
 		return err
 	}())
-	if st := remove(exPanID1); st != im.StatusConstraintError {
+	if st := remove(exPanID1); st != contract.StatusConstraintError {
 		t.Errorf("preferred network: %v, want CONSTRAINT_ERROR", st)
 	}
 	mustT(t, func() error { _, err := s.MatterWrite(caseCtx(), tdir.AttrPreferredExtendedPanId, nil); return err }())
-	if st := remove(exPanID1); st != im.StatusSuccess {
+	if st := remove(exPanID1); st != contract.StatusSuccess {
 		t.Errorf("remove: %v, want SUCCESS", st)
 	}
 	if contains(t, store, exPanID1) {
@@ -267,25 +266,25 @@ func TestThreadNetworkDirectoryCluster_TestGetOperationalDatasetCommand(t *testi
 	t.Parallel()
 	s, store := newDirectory(t, 0)
 	storeDirectly(t, s, store, exPanID1, dataset1)
-	get := func(ctx context.Context, id []byte) (any, im.StatusCode) {
+	get := func(ctx context.Context, id []byte) (any, contract.Status) {
 		resp, err := s.MatterInvoke(ctx, tdir.CmdGetOperationalDataset, tdir.GetOperationalDatasetRequest{ExtendedPanId: id})
 		return resp, statusOf(err)
 	}
-	if _, st := get(groupCtx(), exPanID1); st != im.StatusUnsupportedAccess {
+	if _, st := get(groupCtx(), exPanID1); st != contract.StatusUnsupportedAccess {
 		t.Errorf("group: %v, want UNSUPPORTED_ACCESS", st)
 	}
-	if _, st := get(paseCtx(), exPanID1); st != im.StatusUnsupportedAccess {
+	if _, st := get(paseCtx(), exPanID1); st != contract.StatusUnsupportedAccess {
 		t.Errorf("PASE: %v, want UNSUPPORTED_ACCESS", st)
 	}
-	if _, st := get(caseCtx(), []byte{1, 2}); st != im.StatusConstraintError {
+	if _, st := get(caseCtx(), []byte{1, 2}); st != contract.StatusConstraintError {
 		t.Errorf("2-byte id: %v, want CONSTRAINT_ERROR", st)
 	}
-	if _, st := get(caseCtx(), exPanID2); st != im.StatusNotFound {
+	if _, st := get(caseCtx(), exPanID2); st != contract.StatusNotFound {
 		t.Errorf("unknown network: %v, want NOT_FOUND", st)
 	}
 	resp, st := get(caseCtx(), exPanID1)
 	r, ok := resp.(tdir.OperationalDatasetResponse)
-	if st != im.StatusSuccess || !ok || !bytes.Equal(r.OperationalDataset, dataset1) {
+	if st != contract.StatusSuccess || !ok || !bytes.Equal(r.OperationalDataset, dataset1) {
 		t.Errorf("response %#v (%v), want the stored dataset", resp, st)
 	}
 }

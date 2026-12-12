@@ -199,11 +199,11 @@ var gencommInst = mustInstance(gencommdef.Definition, specserver.Selection{})
 // which answers INVALID_COMMAND — the one status of that class on the
 // security-path servers, [errOpcredsInvalidArg]'s (review
 // II, W6-test-17, R2-P6-err-3112).
-var errGencommInvalidArg error = spec.Errorf(im.StatusInvalidCommand, "core: GeneralCommissioning invalid argument")
+var errGencommInvalidArg error = spec.Errorf(contract.StatusInvalidCommand, "core: GeneralCommissioning invalid argument")
 
 // errGencommInvalidValue is returned for an attribute write's value of the
 // wrong Go type: INVALID_DATA_TYPE (owner decision 234).
-var errGencommInvalidValue error = spec.Errorf(im.StatusInvalidDataType, "core: GeneralCommissioning invalid value")
+var errGencommInvalidValue error = spec.Errorf(contract.StatusInvalidDataType, "core: GeneralCommissioning invalid value")
 
 // GeneralCommissioningConfig drives [NewGeneralCommissioning].
 type GeneralCommissioningConfig struct {
@@ -631,7 +631,7 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 	subject := contract.SubjectOf(ctx)
 	sessFabric, holder := failSafeHolder(subject)
 	if !holder {
-		return nil, spec.Errorf(im.StatusUnsupportedAccess, "core: ArmFailSafe needs a PASE or CASE session")
+		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "core: ArmFailSafe needs a PASE or CASE session")
 	}
 	g.mu.Lock()
 	// The disarm branch unlocks explicitly before firing the revert hook

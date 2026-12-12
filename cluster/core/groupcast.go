@@ -158,7 +158,7 @@ type GroupcastTestingEvent struct {
 // A Groupcast command answers with a status (a StatusResponseError in
 // matter.js).
 
-func groupcastErr(code im.StatusCode, format string, args ...any) error {
+func groupcastErr(code contract.Status, format string, args ...any) error {
 	return spec.Errorf(code, "core: Groupcast: %s", fmt.Sprintf(format, args...))
 }
 
@@ -436,7 +436,7 @@ func usedMcastAddrCount(ms []groups.GroupcastMembership) uint16 {
 // MatterWrite implements [contract.ClusterServer]: Groupcast has no
 // writable attribute.
 func (g *Groupcast) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
-	return nil, spec.Errorf(im.StatusUnsupportedWrite, "core: Groupcast attribute 0x%04X is read-only", attrID)
+	return nil, spec.Errorf(contract.StatusUnsupportedWrite, "core: Groupcast attribute 0x%04X is read-only", attrID)
 }
 
 // MatterDescribe implements [contract.ClusterServer].
@@ -480,7 +480,7 @@ var groupcastDescription = contract.ClusterDescription{
 func (g *Groupcast) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if fabric == 0 {
-		return nil, groupcastErr(im.StatusUnsupportedAccess, "command requires an accessing fabric")
+		return nil, groupcastErr(contract.StatusUnsupportedAccess, "command requires an accessing fabric")
 	}
 	g.cmdMu.Lock()
 	defer g.cmdMu.Unlock()
@@ -490,31 +490,31 @@ func (g *Groupcast) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, 
 	case groupcastCmdJoinGroup:
 		req, ok := joinGroupRequestFrom(fields)
 		if !ok {
-			return nil, groupcastErr(im.StatusInvalidCommand, "JoinGroupRequest expected, got %T", fields)
+			return nil, groupcastErr(contract.StatusInvalidCommand, "JoinGroupRequest expected, got %T", fields)
 		}
 		return nil, g.joinGroup(ctx, fabric, req)
 	case groupcastCmdLeaveGroup:
 		req, ok := leaveGroupRequestFrom(fields)
 		if !ok {
-			return nil, groupcastErr(im.StatusInvalidCommand, "LeaveGroupRequest expected, got %T", fields)
+			return nil, groupcastErr(contract.StatusInvalidCommand, "LeaveGroupRequest expected, got %T", fields)
 		}
 		return g.leaveGroup(ctx, fabric, req)
 	case groupcastCmdUpdateGroupKey:
 		req, ok := updateGroupKeyRequestFrom(fields)
 		if !ok {
-			return nil, groupcastErr(im.StatusInvalidCommand, "UpdateGroupKeyRequest expected, got %T", fields)
+			return nil, groupcastErr(contract.StatusInvalidCommand, "UpdateGroupKeyRequest expected, got %T", fields)
 		}
 		return nil, g.updateGroupKey(ctx, fabric, req)
 	case groupcastCmdConfigureAuxiliaryACL:
 		req, ok := configureAuxiliaryACLRequestFrom(fields)
 		if !ok {
-			return nil, groupcastErr(im.StatusInvalidCommand, "ConfigureAuxiliaryAclRequest expected, got %T", fields)
+			return nil, groupcastErr(contract.StatusInvalidCommand, "ConfigureAuxiliaryAclRequest expected, got %T", fields)
 		}
 		return nil, g.configureAuxiliaryACL(ctx, fabric, req)
 	case groupcastCmdGroupcastTesting:
 		req, ok := groupcastTestingRequestFrom(fields)
 		if !ok {
-			return nil, groupcastErr(im.StatusInvalidCommand, "GroupcastTestingRequest expected, got %T", fields)
+			return nil, groupcastErr(contract.StatusInvalidCommand, "GroupcastTestingRequest expected, got %T", fields)
 		}
 		return nil, g.groupcastTesting(fabric, req)
 	}
@@ -529,7 +529,7 @@ func (g *Groupcast) requireAdmin(ctx context.Context) error {
 	ep := g.endpoint
 	g.mu.RUnlock()
 	if !im.AuthorityAt(ctx, ep, GroupcastClusterID, datatype.PrivilegeAdminister).IsSuccess() {
-		return groupcastErr(im.StatusUnsupportedAccess, "Admin privilege required for key or ACL operations")
+		return groupcastErr(contract.StatusUnsupportedAccess, "Admin privilege required for key or ACL operations")
 	}
 	return nil
 }
@@ -587,7 +587,7 @@ func (g *Groupcast) joinGroup(ctx context.Context, fabric datatype.FabricIndex, 
 		}
 	}
 	if !inTable && len(joinTarget(req, existing.Endpoints)) > 0 && len(table) >= g.groups.MaxGroupsPerFabric() {
-		return groupcastErr(im.StatusResourceExhausted, "Too many groups for fabric %d, maximum is %d", fabric, g.groups.MaxGroupsPerFabric())
+		return groupcastErr(contract.StatusResourceExhausted, "Too many groups for fabric %d, maximum is %d", fabric, g.groups.MaxGroupsPerFabric())
 	}
 	if err := g.gkm.checkGroupKeyMapping(ctx, fabric, req.GroupID, req.KeySetID); err != nil {
 		return err
@@ -623,16 +623,16 @@ func (g *Groupcast) joinGroup(ctx context.Context, fabric datatype.FabricIndex, 
 // (GroupcastServer.ts:206-209 refuses it only without Sender).
 func (g *Groupcast) validateJoin(ctx context.Context, req joinGroupRequest) error {
 	if req.GroupID < 1 || req.KeySetID < 1 || (req.Key != nil && len(req.Key) != groupcastKeyLength) {
-		return groupcastErr(im.StatusConstraintError, "JoinGroup: GroupId and KeySetId must be at least 1, Key 16 bytes")
+		return groupcastErr(contract.StatusConstraintError, "JoinGroup: GroupId and KeySetId must be at least 1, Key 16 bytes")
 	}
 	if req.McastAddrPolicy != nil && *req.McastAddrPolicy != groups.PolicyIanaAddr && *req.McastAddrPolicy != groups.PolicyPerGroup {
-		return groupcastErr(im.StatusConstraintError, "JoinGroup: McastAddrPolicy %d is no MulticastAddrPolicyEnum value", *req.McastAddrPolicy)
+		return groupcastErr(contract.StatusConstraintError, "JoinGroup: McastAddrPolicy %d is no MulticastAddrPolicyEnum value", *req.McastAddrPolicy)
 	}
 	if req.GroupID > groupcastMaxGroupID {
-		return groupcastErr(im.StatusConstraintError, "Invalid group ID")
+		return groupcastErr(contract.StatusConstraintError, "Invalid group ID")
 	}
 	if len(req.Endpoints) > groupcastJoinMaxEndpoints {
-		return groupcastErr(im.StatusConstraintError, "JoinGroup: Endpoints lists more than %d endpoints", groupcastJoinMaxEndpoints)
+		return groupcastErr(contract.StatusConstraintError, "JoinGroup: Endpoints lists more than %d endpoints", groupcastJoinMaxEndpoints)
 	}
 	if req.Key != nil || req.UseAuxiliaryACL != nil {
 		if err := g.requireAdmin(ctx); err != nil {
@@ -641,7 +641,7 @@ func (g *Groupcast) validateJoin(ctx context.Context, req joinGroupRequest) erro
 	}
 	for _, ep := range req.Endpoints {
 		if ep == 0 || ep > 0xFFFE {
-			return groupcastErr(im.StatusUnsupportedEndpoint, "Endpoint %d is invalid", ep)
+			return groupcastErr(contract.StatusUnsupportedEndpoint, "Endpoint %d is invalid", ep)
 		}
 	}
 	return nil
@@ -675,10 +675,10 @@ func checkJoinCapacity(ms []groups.GroupcastMembership, fabric datatype.FabricIn
 			}
 		}
 		if perFabric >= int(groupcastMaxMembershipCount/2) {
-			return groupcastErr(im.StatusResourceExhausted, "Per-fabric membership limit reached")
+			return groupcastErr(contract.StatusResourceExhausted, "Per-fabric membership limit reached")
 		}
 		if len(ms) >= int(groupcastMaxMembershipCount) {
-			return groupcastErr(im.StatusResourceExhausted, "Total membership limit reached")
+			return groupcastErr(contract.StatusResourceExhausted, "Total membership limit reached")
 		}
 	}
 	projected := slices.DeleteFunc(slices.Clone(ms), func(m groups.GroupcastMembership) bool {
@@ -686,7 +686,7 @@ func checkJoinCapacity(ms []groups.GroupcastMembership, fabric datatype.FabricIn
 	})
 	projected = append(projected, groups.GroupcastMembership{McastAddrPolicy: policy})
 	if n := usedMcastAddrCount(projected); n > maxMcastAddr && n > usedMcastAddrCount(ms) {
-		return groupcastErr(im.StatusResourceExhausted, "MaxMcastAddrCount limit reached")
+		return groupcastErr(contract.StatusResourceExhausted, "MaxMcastAddrCount limit reached")
 	}
 	return nil
 }
@@ -729,7 +729,7 @@ func (g *Groupcast) mirrorEndpoints(ctx context.Context, fabric datatype.FabricI
 // groupStateErr maps a group-state failure to its status.
 func (g *Groupcast) groupStateErr(cmd string, err error) error {
 	if errors.Is(err, groups.ErrResourceExhausted) {
-		return groupcastErr(im.StatusResourceExhausted, "%s: %v", cmd, err)
+		return groupcastErr(contract.StatusResourceExhausted, "%s: %v", cmd, err)
 	}
 	return fmt.Errorf("core: Groupcast.%s: %w", cmd, err)
 }
@@ -744,12 +744,12 @@ func (g *Groupcast) applyKeySet(ctx context.Context, fabric datatype.FabricIndex
 	}
 	if key != nil {
 		if exists {
-			return groupcastErr(im.StatusAlreadyExists, "KeySet %d already exists for fabric", keySetID)
+			return groupcastErr(contract.StatusAlreadyExists, "KeySet %d already exists for fabric", keySetID)
 		}
 		return g.gkm.createKeySetForGroupcast(ctx, fabric, keySetID, key)
 	}
 	if !exists {
-		return groupcastErr(im.StatusNotFound, "KeySet %d not found for fabric", keySetID)
+		return groupcastErr(contract.StatusNotFound, "KeySet %d not found for fabric", keySetID)
 	}
 	return nil
 }
@@ -760,7 +760,7 @@ func (g *Groupcast) applyKeySet(ctx context.Context, fabric datatype.FabricIndex
 // removed endpoints of a single group and none for the wildcard.
 func (g *Groupcast) leaveGroup(ctx context.Context, fabric datatype.FabricIndex, req leaveGroupRequest) (any, error) {
 	if req.HasEndpoints && (len(req.Endpoints) == 0 || len(req.Endpoints) > groupcastLeaveMaxEndpoints) {
-		return nil, groupcastErr(im.StatusConstraintError, "LeaveGroup: Endpoints must list 1 to %d endpoints", groupcastLeaveMaxEndpoints)
+		return nil, groupcastErr(contract.StatusConstraintError, "LeaveGroup: Endpoints must list 1 to %d endpoints", groupcastLeaveMaxEndpoints)
 	}
 	ms, err := g.groups.GroupcastMemberships(ctx)
 	if err != nil {
@@ -774,7 +774,7 @@ func (g *Groupcast) leaveGroup(ctx context.Context, fabric datatype.FabricIndex,
 			}
 		}
 		if len(ids) == 0 {
-			return nil, groupcastErr(im.StatusNotFound, "No groups to leave")
+			return nil, groupcastErr(contract.StatusNotFound, "No groups to leave")
 		}
 	} else {
 		ids = []datatype.GroupID{req.GroupID}
@@ -783,7 +783,7 @@ func (g *Groupcast) leaveGroup(ctx context.Context, fabric datatype.FabricIndex,
 	for _, id := range ids {
 		entry, ok := memberOf(ms, fabric, id)
 		if !ok {
-			return nil, groupcastErr(im.StatusNotFound, "Group %d not found", id)
+			return nil, groupcastErr(contract.StatusNotFound, "Group %d not found", id)
 		}
 		r, err := g.leave(ctx, fabric, entry, req)
 		if err != nil {
@@ -858,7 +858,7 @@ func (g *Groupcast) leave(ctx context.Context, fabric datatype.FabricIndex, entr
 // updateGroupKey mirrors matter.js GroupcastServer.updateGroupKey.
 func (g *Groupcast) updateGroupKey(ctx context.Context, fabric datatype.FabricIndex, req updateGroupKeyRequest) error {
 	if req.GroupID < 1 || req.KeySetID < 1 || (req.Key != nil && len(req.Key) != groupcastKeyLength) {
-		return groupcastErr(im.StatusConstraintError, "UpdateGroupKey: GroupId and KeySetId must be at least 1, Key 16 bytes")
+		return groupcastErr(contract.StatusConstraintError, "UpdateGroupKey: GroupId and KeySetId must be at least 1, Key 16 bytes")
 	}
 	if req.Key != nil {
 		if err := g.requireAdmin(ctx); err != nil {
@@ -870,7 +870,7 @@ func (g *Groupcast) updateGroupKey(ctx context.Context, fabric datatype.FabricIn
 		return fmt.Errorf("core: Groupcast.UpdateGroupKey: %w", err)
 	}
 	if _, ok := memberOf(ms, fabric, req.GroupID); !ok {
-		return groupcastErr(im.StatusNotFound, "Group %d not found", req.GroupID)
+		return groupcastErr(contract.StatusNotFound, "Group %d not found", req.GroupID)
 	}
 	if err := g.applyKeySet(ctx, fabric, req.KeySetID, req.Key); err != nil {
 		return err
@@ -886,7 +886,7 @@ func (g *Groupcast) configureAuxiliaryACL(ctx context.Context, fabric datatype.F
 		return fmt.Errorf("core: Groupcast.ConfigureAuxiliaryAcl: %w", err)
 	}
 	if _, ok := memberOf(ms, fabric, req.GroupID); !ok {
-		return groupcastErr(im.StatusNotFound, "Group %d not found", req.GroupID)
+		return groupcastErr(contract.StatusNotFound, "Group %d not found", req.GroupID)
 	}
 	aux := req.UseAuxiliaryACL
 	if err := g.groups.SetGroupProperties(ctx, fabric, req.GroupID, nil, &aux); err != nil {
@@ -909,13 +909,13 @@ func (g *Groupcast) groupcastTesting(fabric datatype.FabricIndex, req groupcastT
 	switch req.TestOperation {
 	case groupcastTestingDisable, groupcastTestingEnableListener, groupcastTestingEnableSender:
 	default:
-		return groupcastErr(im.StatusConstraintError, "TestOperation %d is no GroupcastTestingEnum value", req.TestOperation)
+		return groupcastErr(contract.StatusConstraintError, "TestOperation %d is no GroupcastTestingEnum value", req.TestOperation)
 	}
 	seconds := groupcastTestingDefaultSeconds
 	if req.DurationSeconds != nil {
 		seconds = *req.DurationSeconds
 		if seconds < groupcastTestingMinSeconds || seconds > groupcastTestingMaxSeconds {
-			return groupcastErr(im.StatusConstraintError, "DurationSeconds %d is outside 10 to 1200", seconds)
+			return groupcastErr(contract.StatusConstraintError, "DurationSeconds %d is outside 10 to 1200", seconds)
 		}
 	}
 	g.mu.Lock()

@@ -18,9 +18,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -126,7 +126,7 @@ func sendTo(ctx context.Context, r binding.Resolution, cmd spec.RequestPayload) 
 		if err != nil {
 			return err
 		}
-		if res.Status != im.StatusSuccess {
+		if res.Status != contract.StatusSuccess {
 			return fmt.Errorf("status %v", res.Status)
 		}
 		return nil

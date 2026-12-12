@@ -40,11 +40,11 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/icd"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
@@ -271,7 +271,7 @@ func pairFabric(ctx context.Context, t *testing.T, p *fabrictest.Pair) datatype.
 	return fabrics[0].FabricIndex
 }
 
-func wantStatus(t *testing.T, err error, want im.StatusCode) {
+func wantStatus(t *testing.T, err error, want contract.Status) {
 	t.Helper()
 	var se *client.StatusError
 	if !errors.As(err, &se) || se.Status != want {
@@ -439,7 +439,7 @@ func TestIcdManagementServer(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, err := registerClient(ctx, pair, permanent(pair.Address.NodeID+1, icdKeyC))
-			wantStatus(t, err, im.StatusResourceExhausted)
+			wantStatus(t, err, contract.StatusResourceExhausted)
 		})
 		t.Run("updates an existing entry as Administrator without requiring verificationKey", func(t *testing.T) {
 			t.Parallel()
@@ -490,7 +490,7 @@ func TestIcdManagementServer(t *testing.T) {
 		t.Run("returns NOT_FOUND for unknown client", func(t *testing.T) {
 			t.Parallel()
 			_, pair := icdPair(t, icdSetup{})
-			wantStatus(t, unregisterClient(t.Context(), pair, icddef.UnregisterClientRequest{CheckInNodeId: pair.Address.NodeID + 99}), im.StatusNotFound)
+			wantStatus(t, unregisterClient(t.Context(), pair, icddef.UnregisterClientRequest{CheckInNodeId: pair.Address.NodeID + 99}), contract.StatusNotFound)
 		})
 	})
 
@@ -548,13 +548,13 @@ func TestIcdManagementServer(t *testing.T) {
 			t.Parallel()
 			pair, nodeID := withRegisteredNode(t)
 			_, err := registerClient(t.Context(), pair, icddef.RegisterClientRequest{CheckInNodeId: datatype.NodeID(nodeID), MonitoredSubject: nodeID, Key: icdKeyB, VerificationKey: vk(icdKeyF), ClientType: icddef.ClientTypeEphemeral})
-			wantStatus(t, err, im.StatusFailure)
+			wantStatus(t, err, contract.StatusFailure)
 		})
 		t.Run("registerClient update as Manage with missing verificationKey rejects with Failure", func(t *testing.T) {
 			t.Parallel()
 			pair, nodeID := withRegisteredNode(t)
 			_, err := registerClient(t.Context(), pair, icddef.RegisterClientRequest{CheckInNodeId: datatype.NodeID(nodeID), MonitoredSubject: nodeID, Key: icdKeyB, ClientType: icddef.ClientTypeEphemeral})
-			wantStatus(t, err, im.StatusFailure)
+			wantStatus(t, err, contract.StatusFailure)
 		})
 		t.Run("unregisterClient as Manage with correct verificationKey succeeds and removes the entry", func(t *testing.T) {
 			t.Parallel()
@@ -570,12 +570,12 @@ func TestIcdManagementServer(t *testing.T) {
 		t.Run("unregisterClient as Manage with wrong verificationKey rejects with Failure", func(t *testing.T) {
 			t.Parallel()
 			pair, nodeID := withRegisteredNode(t)
-			wantStatus(t, unregisterClient(t.Context(), pair, icddef.UnregisterClientRequest{CheckInNodeId: datatype.NodeID(nodeID), VerificationKey: vk(icdKeyF)}), im.StatusFailure)
+			wantStatus(t, unregisterClient(t.Context(), pair, icddef.UnregisterClientRequest{CheckInNodeId: datatype.NodeID(nodeID), VerificationKey: vk(icdKeyF)}), contract.StatusFailure)
 		})
 		t.Run("unregisterClient as Manage with missing verificationKey rejects with Failure", func(t *testing.T) {
 			t.Parallel()
 			pair, nodeID := withRegisteredNode(t)
-			wantStatus(t, unregisterClient(t.Context(), pair, icddef.UnregisterClientRequest{CheckInNodeId: datatype.NodeID(nodeID)}), im.StatusFailure)
+			wantStatus(t, unregisterClient(t.Context(), pair, icddef.UnregisterClientRequest{CheckInNodeId: datatype.NodeID(nodeID)}), contract.StatusFailure)
 		})
 	})
 

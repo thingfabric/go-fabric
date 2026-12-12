@@ -46,7 +46,6 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
 	"thingfabric.dev/go-fabric/node"
 )
@@ -440,7 +439,7 @@ func TestBindingManagerNodeParityMatterJS(t *testing.T) {
 		b.waitReason(t, slog.LevelInfo, "Group binding waits for the fabric to hold a key for the group")
 		replace(t, b)
 		res, err := fabrictest.Invoke(parityCtx(t), b.pair, 0, spec.CustomRequest{Cluster: 0x003F, Command: 0x00, Fields: keySetWrite{id: bqKeySet}})
-		if err != nil || res.Status != im.StatusSuccess {
+		if err != nil || res.Status != contract.StatusSuccess {
 			t.Fatalf("KeySetWrite: %+v %v", res, err)
 		}
 		if err := fabrictest.Write(parityCtx(t), b.pair, attrPath(0, 0x003F, 0x0000), groupKeyMap{group: 45, keySet: bqKeySet}); err != nil {

@@ -18,7 +18,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -210,7 +209,7 @@ func (m *ClientManagement) commitLocked(ctx context.Context, prev endpointRecord
 	if err := save(ctx, m.store, m.key, m.rec); err != nil {
 		m.rec = prev
 		m.ids.next = prev.Next
-		return spec.Errorf(im.StatusFailure, "TlsClientManagement: %w", err)
+		return spec.Errorf(contract.StatusFailure, "TlsClientManagement: %w", err)
 	}
 	return nil
 }
@@ -315,9 +314,9 @@ func (m *ClientManagement) provision(ctx context.Context, fields any) (any, erro
 	}
 	switch {
 	case len(req.Hostname) < MinHostnameLength || len(req.Hostname) > MaxHostnameLength: // :182-185
-		return nil, spec.Errorf(im.StatusConstraintError, "TlsClientManagement: hostname of %d bytes", len(req.Hostname))
+		return nil, spec.Errorf(contract.StatusConstraintError, "TlsClientManagement: hostname of %d bytes", len(req.Hostname))
 	case req.Caid > MaxCertificateID: // :187-190
-		return nil, spec.Errorf(im.StatusConstraintError, "TlsClientManagement: CAID %d", req.Caid)
+		return nil, spec.Errorf(contract.StatusConstraintError, "TlsClientManagement: CAID %d", req.Caid)
 	}
 	fabric := accessingFabric(ctx)
 	var id uint16
@@ -335,10 +334,10 @@ func (m *ClientManagement) provision(ctx context.Context, fields any) (any, erro
 // (chip's ClusterStatusCode::ClusterSpecificFailure).
 func (m *ClientManagement) provisionLocked(ctx context.Context, fabric datatype.FabricIndex, req tcldef.ProvisionEndpointRequest) (uint16, error) {
 	if !m.hasRoot(fabric, req.Caid) { // :193-196
-		return 0, spec.ClusterErrorf(im.StatusFailure, uint8(tcldef.StatusCodeRootCertificateNotFound), "TlsClientManagement: root certificate %d not found", req.Caid)
+		return 0, spec.ClusterErrorf(contract.StatusFailure, uint8(tcldef.StatusCodeRootCertificateNotFound), "TlsClientManagement: root certificate %d not found", req.Caid)
 	}
 	if !req.Ccdid.Null && !m.hasClient(fabric, req.Ccdid.Value) { // :197-200
-		return 0, spec.ClusterErrorf(im.StatusFailure, uint8(tcldef.StatusCodeClientCertificateNotFound), "TlsClientManagement: client certificate %d not found", req.Ccdid.Value)
+		return 0, spec.ClusterErrorf(contract.StatusFailure, uint8(tcldef.StatusCodeClientCertificateNotFound), "TlsClientManagement: client certificate %d not found", req.Ccdid.Value)
 	}
 	inFabric := 0
 	for _, e := range m.rec.Endpoints {
@@ -347,7 +346,7 @@ func (m *ClientManagement) provisionLocked(ctx context.Context, fabric datatype.
 		}
 		inFabric++
 		if bytes.Equal(e.Hostname, req.Hostname) && e.Port == req.Port && (req.EndpointId.Null || req.EndpointId.Value != e.EndpointID) { // :280-288
-			return 0, spec.ClusterErrorf(im.StatusFailure, uint8(tcldef.StatusCodeEndpointAlreadyInstalled), "TlsClientManagement: the hostname and port are provisioned")
+			return 0, spec.ClusterErrorf(contract.StatusFailure, uint8(tcldef.StatusCodeEndpointAlreadyInstalled), "TlsClientManagement: the hostname and port are provisioned")
 		}
 	}
 	prev := cloneEndpoints(m.rec)
@@ -359,20 +358,20 @@ func (m *ClientManagement) provisionLocked(ctx context.Context, fabric datatype.
 	entry := endpointEntry{Fabric: fabric, Hostname: bytes.Clone(req.Hostname), Port: req.Port, CAID: req.Caid, CCDID: ccdid} // :315-321
 	if req.EndpointId.Null {
 		if inFabric >= int(m.cfg.MaxProvisioned) { // :296-297
-			return 0, spec.Errorf(im.StatusResourceExhausted, "TlsClientManagement: %d endpoints", inFabric)
+			return 0, spec.Errorf(contract.StatusResourceExhausted, "TlsClientManagement: %d endpoints", inFabric)
 		}
 		id, ok := m.ids.allocate(func(id uint16) bool {
 			return slices.ContainsFunc(m.rec.Endpoints, func(e endpointEntry) bool { return e.EndpointID == id })
 		})
 		if !ok { // :302
-			return 0, spec.Errorf(im.StatusResourceExhausted, "TlsClientManagement: no free endpoint id")
+			return 0, spec.Errorf(contract.StatusResourceExhausted, "TlsClientManagement: no free endpoint id")
 		}
 		entry.EndpointID = id
 		m.rec.Endpoints = append(m.rec.Endpoints, entry)
 	} else {
 		i := m.index(fabric, req.EndpointId.Value)
 		if i < 0 { // :309-311
-			return 0, spec.Errorf(im.StatusNotFound, "TlsClientManagement: endpoint %d not found", req.EndpointId.Value)
+			return 0, spec.Errorf(contract.StatusNotFound, "TlsClientManagement: endpoint %d not found", req.EndpointId.Value)
 		}
 		entry.EndpointID = req.EndpointId.Value
 		m.rec.Endpoints[i] = entry
@@ -407,11 +406,11 @@ func (m *ClientManagement) find(ctx context.Context, fields any) (any, error) {
 		return nil, err
 	}
 	if req.EndpointId > MaxEndpointID { // :221
-		return nil, spec.Errorf(im.StatusConstraintError, "TlsClientManagement: endpoint id %d", req.EndpointId)
+		return nil, spec.Errorf(contract.StatusConstraintError, "TlsClientManagement: endpoint id %d", req.EndpointId)
 	}
 	e, ok := m.ProvisionedEndpoint(accessingFabric(ctx), req.EndpointId)
 	if !ok { // :237
-		return nil, spec.Errorf(im.StatusNotFound, "TlsClientManagement: endpoint %d not found", req.EndpointId)
+		return nil, spec.Errorf(contract.StatusNotFound, "TlsClientManagement: endpoint %d not found", req.EndpointId)
 	}
 	return tcldef.FindEndpointResponse{Endpoint: e}, nil
 }
@@ -428,17 +427,17 @@ func (m *ClientManagement) remove(ctx context.Context, fields any) (any, error) 
 		return nil, err
 	}
 	if req.EndpointId > MaxEndpointID { // :254-257
-		return nil, spec.Errorf(im.StatusConstraintError, "TlsClientManagement: endpoint id %d", req.EndpointId)
+		return nil, spec.Errorf(contract.StatusConstraintError, "TlsClientManagement: endpoint id %d", req.EndpointId)
 	}
 	fabric := accessingFabric(ctx)
 	m.locked(func() {
 		i := m.index(fabric, req.EndpointId)
 		switch {
 		case i < 0: // :350
-			err = spec.Errorf(im.StatusNotFound, "TlsClientManagement: endpoint %d not found", req.EndpointId)
+			err = spec.Errorf(contract.StatusNotFound, "TlsClientManagement: endpoint %d not found", req.EndpointId)
 			return
 		case m.rec.Endpoints[i].ReferenceCount != 0: // :352
-			err = spec.ClusterErrorf(im.StatusFailure, uint8(tcldef.StatusCodeEndpointInUse), "TlsClientManagement: endpoint %d is in use", req.EndpointId)
+			err = spec.ClusterErrorf(contract.StatusFailure, uint8(tcldef.StatusCodeEndpointInUse), "TlsClientManagement: endpoint %d is in use", req.EndpointId)
 			return
 		}
 		prev := cloneEndpoints(m.rec)

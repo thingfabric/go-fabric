@@ -56,7 +56,7 @@ func answerReportChunks(b *Bridge, peerConn deadlineConn) <-chan uint8 {
 			}
 			opcodes <- rproto.Opcode
 			if rproto.Opcode == im.OpcodeReportData {
-				b.signalStatusResponseRX(hdr.SessionID, rproto.ExchangeID, rproto.Initiator, im.StatusSuccess)
+				b.signalStatusResponseRX(hdr.SessionID, rproto.ExchangeID, rproto.Initiator, contract.StatusSuccess)
 			}
 		}
 	}()
@@ -188,7 +188,7 @@ func TestHandleSubscribeRequest_PrimingReportRefused_EstablishesNothing(t *testi
 		if n := mgr.Active(); n != 1 {
 			t.Fatalf("mgr.Active() = %d while the priming report is out, want 1 (admitted before its data is read)", n)
 		}
-		b.signalStatusResponseRX(chunkHdr.SessionID, chunk.ExchangeID, chunk.Initiator, im.StatusInvalidSubscription)
+		b.signalStatusResponseRX(chunkHdr.SessionID, chunk.ExchangeID, chunk.Initiator, contract.StatusInvalidSubscription)
 
 		if err := <-done; !errors.Is(err, errChunkRejected) {
 			t.Fatalf("handleSubscribeRequest = %v, want the chunk's rejection", err)
@@ -234,7 +234,7 @@ func TestHandleSubscribeRequest_DataVersionFilterFullSuppression_StillEstablishe
 		attachPASETestPeer(t, b) // the PASE auth mode, not fabric 0, grants (W2-sec-03)
 		path := accessControlACLPath()
 		results := b.readAuthorizedResults(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), b.Dispatcher(), path)
-		if len(results) != 1 || results[0].Status != im.StatusSuccess {
+		if len(results) != 1 || results[0].Status != contract.StatusSuccess {
 			t.Fatalf("precondition: want exactly 1 successful read of AccessControl.ACL, got %+v", results)
 		}
 		dv := results[0].DataVersion

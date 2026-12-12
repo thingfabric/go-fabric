@@ -266,7 +266,7 @@ func (h *bindHost) switchCommand(ctx context.Context, t *testing.T, cmd datatype
 			t.Fatalf("resolution %+v", r)
 		}
 		res, err := r.Interaction.Invoke(ctx, r.Endpoint, spec.CustomRequest{Cluster: onoffdef.ClusterID, Command: cmd}, interaction.InvokeOptions{})
-		if err != nil || res.Status != im.StatusSuccess {
+		if err != nil || res.Status != contract.StatusSuccess {
 			t.Fatalf("command 0x%02X to node %d: %+v %v", cmd, *r.Entry.Node, res, err)
 		}
 	}
@@ -529,7 +529,7 @@ func TestLiveBinding(t *testing.T) {
 	waitLive(t, "the group entry waiting for its key", func() bool {
 		return dutLog.has("INFO Group binding waits for the fabric to hold a key for the group")
 	})
-	if res, err := commissioned[bindDUT].Invoke(ctx, 0, spec.CustomRequest{Cluster: 0x003F, Command: 0x00, Fields: keySetWrite{id: keySet}}, interaction.InvokeOptions{}); err != nil || res.Status != im.StatusSuccess {
+	if res, err := commissioned[bindDUT].Invoke(ctx, 0, spec.CustomRequest{Cluster: 0x003F, Command: 0x00, Fields: keySetWrite{id: keySet}}, interaction.InvokeOptions{}); err != nil || res.Status != contract.StatusSuccess {
 		t.Fatalf("KeySetWrite: %+v %v", res, err)
 	}
 	if st, err := commissioned[bindDUT].Write(ctx, []interaction.WriteRequest{{

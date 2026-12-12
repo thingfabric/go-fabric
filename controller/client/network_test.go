@@ -16,6 +16,7 @@ import (
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -419,7 +420,7 @@ func TestWriteAndInvokeForward(t *testing.T) {
 			t.Fatalf("opcode 0x%02X", w.proto.Opcode)
 		}
 		sn.reply(t, w, im.InteractionModelProtocolID, im.OpcodeWriteResponse, encode(t, func(e *tlv.Encoder) {
-			im.WriteResponse{Responses: []im.AttributeStatus{{Path: path, Status: im.StatusIB{Status: im.StatusSuccess}}}}.MarshalTLV(e)
+			im.WriteResponse{Responses: []im.AttributeStatus{{Path: path, Status: im.StatusIB{Status: contract.StatusSuccess}}}}.MarshalTLV(e)
 		}))
 		if err := <-wrote; err != nil {
 			t.Fatal(err)
@@ -433,7 +434,7 @@ func TestWriteAndInvokeForward(t *testing.T) {
 		if inv.proto.Opcode != im.OpcodeInvokeRequest {
 			t.Fatalf("opcode 0x%02X", inv.proto.Opcode)
 		}
-		sn.reply(t, inv, im.InteractionModelProtocolID, im.OpcodeStatusResponse, encode(t, func(e *tlv.Encoder) { im.StatusResponse{Status: im.StatusUnsupportedCommand}.MarshalTLV(e) }))
+		sn.reply(t, inv, im.InteractionModelProtocolID, im.OpcodeStatusResponse, encode(t, func(e *tlv.Encoder) { im.StatusResponse{Status: contract.StatusUnsupportedCommand}.MarshalTLV(e) }))
 		if err := <-invoked; err == nil {
 			t.Fatal("the refused invoke succeeded")
 		}

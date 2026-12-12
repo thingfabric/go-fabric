@@ -43,13 +43,13 @@ func TestZeroSubjectIsRefusedByTheBridgeGates(t *testing.T) {
 			if got := b.readAuthorizedResults(ctx, d, path); len(got) != 0 {
 				t.Errorf("%s: readAuthorizedResults: %+v, want nothing", name, got)
 			}
-			if keep := readResultAuthorizer(ctx, d); keep == nil || keep(im.ReadResult{Path: path, Status: im.StatusSuccess}) {
+			if keep := readResultAuthorizer(ctx, d); keep == nil || keep(im.ReadResult{Path: path, Status: contract.StatusSuccess}) {
 				t.Errorf("%s: readResultAuthorizer kept a result", name)
 			}
 			if fn, ok := im.LookupAuthority(withReadAuthority(ctx, d)); !ok || fn(path.Endpoint, path.Cluster, 1).IsSuccess() {
 				t.Errorf("%s: withReadAuthority: stamped %v, want a check that refuses", name, ok)
 			}
-			if got := readDenialStatus(ctx, d, im.ReadResult{Path: path, Status: im.StatusSuccess}); got != im.StatusUnsupportedAccess {
+			if got := readDenialStatus(ctx, d, im.ReadResult{Path: path, Status: contract.StatusSuccess}); got != contract.StatusUnsupportedAccess {
 				t.Errorf("%s: readDenialStatus = %v, want UnsupportedAccess", name, got)
 			}
 			if b.eventReadAuthorizer(d, s).Allows(ctx, path.Endpoint, path.Cluster) {

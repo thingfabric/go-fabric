@@ -20,7 +20,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // --- ApplicationLauncher and ApplicationBasic ---------------------------
@@ -59,7 +58,7 @@ func (p *platform) StopApp(_ context.Context, st *launcherdef.State, req launche
 
 func (p *platform) HideApp(_ context.Context, _ *launcherdef.State, req launcherdef.HideAppRequest) (launcherdef.LauncherResponse, error) {
 	if !p.known(req.Application) {
-		return launcherdef.LauncherResponse{}, contract.StatusError{Status: uint8(im.StatusInvalidCommand)}
+		return launcherdef.LauncherResponse{}, contract.StatusError{Status: contract.StatusInvalidCommand}
 	}
 	p.status(basicdef.ApplicationStatusActiveHidden)
 	return launcherdef.LauncherResponse{Status: launcherdef.StatusSuccess}, nil
@@ -127,7 +126,7 @@ func TestApplicationLauncher(t *testing.T) {
 		t.Errorf("Status after HideApp %v", v)
 	}
 	_, err = invoke(t, srv, launcherdef.Definition, launcherdef.CmdHideApp, launcherdef.HideAppRequest{})
-	wantStatus(t, err, im.StatusInvalidCommand)
+	wantStatus(t, err, contract.StatusInvalidCommand)
 	if _, err := invoke(t, srv, launcherdef.Definition, launcherdef.CmdStopApp, launcherdef.StopAppRequest{Application: example}); err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +207,7 @@ type launcher struct{ urls []string }
 
 func (l *launcher) LaunchContent(_ context.Context, _ *launchdef.State, req launchdef.LaunchContentRequest) (launchdef.LauncherResponse, error) {
 	if len(req.Search.ParameterList) == 0 {
-		return launchdef.LauncherResponse{}, contract.StatusError{Status: uint8(im.StatusInvalidCommand)}
+		return launchdef.LauncherResponse{}, contract.StatusError{Status: contract.StatusInvalidCommand}
 	}
 	return launchdef.LauncherResponse{Status: launchdef.StatusSuccess, Data: spectest.Ptr("exampleData")}, nil
 }
@@ -253,7 +252,7 @@ func TestContentLauncher(t *testing.T) {
 	wantResponse(t, launchdef.Definition, uint32(launchdef.CmdLauncherResponse), resp.(launchdef.LauncherResponse),
 		launchdef.LauncherResponse{Status: launchdef.StatusSuccess, Data: spectest.Ptr("exampleData")})
 	_, err = invoke(t, srv, launchdef.Definition, launchdef.CmdLaunchContent, launchdef.LaunchContentRequest{})
-	wantStatus(t, err, im.StatusInvalidCommand)
+	wantStatus(t, err, contract.StatusInvalidCommand)
 	resp, err = invoke(t, srv, launchdef.Definition, launchdef.CmdLaunchUrl, launchdef.LaunchUrlRequest{ContentUrl: "https://badurl"})
 	if err != nil || resp.(launchdef.LauncherResponse).Status != launchdef.StatusUrlNotAvailable {
 		t.Fatalf("bad URL: %v %v", resp, err)
@@ -266,7 +265,7 @@ func TestContentLauncher(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = invoke(t, cs, launchdef.Definition, launchdef.CmdLaunchUrl, launchdef.LaunchUrlRequest{ContentUrl: "https://csa-iot.org/"})
-	wantStatus(t, err, im.StatusUnsupportedCommand)
+	wantStatus(t, err, contract.StatusUnsupportedCommand)
 	if _, err := media.NewContentLauncher(media.ContentLauncherConfig{}); !errors.Is(err, media.ErrNilPort) {
 		t.Errorf("no port: %v", err)
 	}
@@ -289,7 +288,7 @@ func (p *parental) Disable(_ context.Context, st *ccdef.State) error {
 
 func (p *parental) UpdatePin(_ context.Context, _ *ccdef.State, req ccdef.UpdatePinRequest) error {
 	if req.OldPin != p.pin {
-		return contract.StatusError{Status: uint8(im.StatusUnsupportedAccess)}
+		return contract.StatusError{Status: contract.StatusUnsupportedAccess}
 	}
 	p.pin = req.NewPin
 	return nil
@@ -426,7 +425,7 @@ func TestContentControl(t *testing.T) {
 	}
 	wantResponse(t, ccdef.Definition, uint32(ccdef.CmdResetPinResponse), resp.(ccdef.ResetPinResponse), ccdef.ResetPinResponse{PinCode: "000000"})
 	_, err = invoke(t, srv, ccdef.Definition, ccdef.CmdUpdatePin, ccdef.UpdatePinRequest{OldPin: "999999", NewPin: "111111"})
-	wantStatus(t, err, im.StatusUnsupportedAccess)
+	wantStatus(t, err, contract.StatusUnsupportedAccess)
 	for _, s := range []struct {
 		cmd datatype.CommandID
 		req spec.Encodable

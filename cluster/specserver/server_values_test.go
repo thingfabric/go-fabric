@@ -18,7 +18,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestServerDefaults starts a served attribute the host gives no value at
@@ -70,7 +69,7 @@ func TestServerListAndStructConstraints(t *testing.T) {
 	if err := srv.Set(hepa.AttrReplacementProductList, slices.Repeat(products, 5)); err != nil {
 		t.Errorf("five entries: %v", err)
 	}
-	if _, err := srv.CheckValue(0x30, nil, nil); statusOf(err) != im.StatusUnsupportedAttribute {
+	if _, err := srv.CheckValue(0x30, nil, nil); statusOf(err) != contract.StatusUnsupportedAttribute {
 		t.Errorf("an attribute the cluster does not define: %v", err)
 	}
 }

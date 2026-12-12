@@ -15,7 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	messagesdef "thingfabric.dev/go-fabric/cluster/spec/messages"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestMessagesRefusesAnotherFabricsID (review II, R2-P6-sec-1201, decision
@@ -35,7 +34,7 @@ func TestMessagesRefusesAnotherFabricsID(t *testing.T) {
 	}
 	shown, events := len(d.shown), len(ev.ids)
 	err := decodeAndInvoke(t, m, msgCtx(2, true), messagesdef.CmdPresentMessagesRequest, presentRequest(id, "from fabric 2"))
-	wantCoreStatus(t, err, im.StatusAlreadyExists)
+	wantCoreStatus(t, err, contract.StatusAlreadyExists)
 	if len(d.shown) != shown || len(ev.ids) != events {
 		t.Errorf("refused present reached the presenter (%d) or emitted %v", len(d.shown)-shown, ev.ids[events:])
 	}
@@ -97,7 +96,7 @@ func TestMessagesRefusesAnIDAnotherFabricIsPresenting(t *testing.T) {
 	}()
 	select {
 	case err := <-second:
-		wantCoreStatus(t, err, im.StatusAlreadyExists)
+		wantCoreStatus(t, err, contract.StatusAlreadyExists)
 		close(b.release)
 	case <-b.entered:
 		t.Error("fabric 2's present reached the presenter")
@@ -173,7 +172,7 @@ func TestMessagesPresentOfARemovedFabricIsNotQueued(t *testing.T) {
 		t.Error(err)
 	}
 	close(g.release)
-	wantCoreStatus(t, <-done, im.StatusUnsupportedAccess)
+	wantCoreStatus(t, <-done, contract.StatusUnsupportedAccess)
 	if v, _ := m.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), messagesdef.AttrMessages); len(v.(spec.List[messagesdef.MessageStruct])) != 0 {
 		t.Errorf("Messages %+v queued under a removed fabric", v)
 	}
@@ -214,7 +213,7 @@ func TestMessagesCancelHoldsTheID(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	wantCoreStatus(t, err, im.StatusAlreadyExists)
+	wantCoreStatus(t, err, contract.StatusAlreadyExists)
 }
 
 // stagedDisplay holds PresentMessage until presentGo closes and
@@ -264,10 +263,10 @@ func TestMessagesRemovedPresentHoldsTheIDUntilItsCancel(t *testing.T) {
 	}()
 	select {
 	case err := <-second:
-		wantCoreStatus(t, err, im.StatusAlreadyExists)
+		wantCoreStatus(t, err, contract.StatusAlreadyExists)
 	case <-d.presentIn:
 		t.Error("fabric 2's present reached the presenter while fabric 1's cancel of the id ran")
 	}
 	close(d.cancelGo)
-	wantCoreStatus(t, <-done, im.StatusUnsupportedAccess)
+	wantCoreStatus(t, <-done, contract.StatusUnsupportedAccess)
 }

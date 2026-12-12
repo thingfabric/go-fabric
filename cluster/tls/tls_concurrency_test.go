@@ -24,7 +24,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/tls"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // hookKeys is a CertificatePort whose CertificateValid and GenerateCSR
@@ -83,7 +82,7 @@ func TestProvisionRootReplaceRacesRemove(t *testing.T) {
 	caid := provisionRoot(t, c, testCertificate(t, 1))
 	keys.onValid = func() {
 		_, err := c.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdRemoveRootCertificate, tcmdef.RemoveRootCertificateRequest{Caid: caid})
-		wantStatus(t, "concurrent RemoveRootCertificate", err, im.StatusSuccess)
+		wantStatus(t, "concurrent RemoveRootCertificate", err, contract.StatusSuccess)
 	}
 	var err error
 	func() {
@@ -95,7 +94,7 @@ func TestProvisionRootReplaceRacesRemove(t *testing.T) {
 		_, err = c.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdProvisionRootCertificate,
 			tcmdef.ProvisionRootCertificateRequest{Certificate: testCertificate(t, 2), Caid: spec.ValueOf(caid)})
 	}()
-	wantStatus(t, "replace of a removed CAID", err, im.StatusNotFound)
+	wantStatus(t, "replace of a removed CAID", err, contract.StatusNotFound)
 	// A lock the replace stranded hangs this read (the test binary's
 	// timeout reports it).
 	c.MatterRead(peer(datatype.FabricIndex(testFabric)), tcmdef.AttrProvisionedRootCertificates)
@@ -116,7 +115,7 @@ func TestProvisionRootRechecksAfterThePort(t *testing.T) {
 	keys.onValid = func() { provisionRoot(t, c, testCertificate(t, 20)) }
 	_, err := c.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdProvisionRootCertificate,
 		tcmdef.ProvisionRootCertificateRequest{Certificate: testCertificate(t, 21), Caid: spec.NullOf[uint16]()})
-	wantStatus(t, "the slot taken during the port call", err, im.StatusResourceExhausted)
+	wantStatus(t, "the slot taken during the port call", err, contract.StatusResourceExhausted)
 	if n := len(c.MatterHeldFabrics()); n != 1 {
 		t.Fatalf("held fabrics %d", n)
 	}
@@ -129,7 +128,7 @@ func TestProvisionRootRechecksAfterThePort(t *testing.T) {
 	keys.onValid = func() { provisionRoot(t, c2, same) }
 	_, err = c2.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdProvisionRootCertificate,
 		tcmdef.ProvisionRootCertificateRequest{Certificate: same, Caid: spec.NullOf[uint16]()})
-	wantStatus(t, "the certificate provisioned during the port call", err, im.StatusAlreadyExists)
+	wantStatus(t, "the certificate provisioned during the port call", err, contract.StatusAlreadyExists)
 }
 
 // TestClientCSRReservesItsSlot (R2-P6-conc-1109): a fresh ClientCSR holds
@@ -148,7 +147,7 @@ func TestClientCSRReservesItsSlot(t *testing.T) {
 	keys.onCSR = func(call int) error {
 		if call == 5 {
 			_, err := freshCSR(peer(datatype.FabricIndex(testFabric)), c)
-			wantStatus(t, "the CSR inside the reserved window", err, im.StatusResourceExhausted)
+			wantStatus(t, "the CSR inside the reserved window", err, contract.StatusResourceExhausted)
 		}
 		return nil
 	}
@@ -169,7 +168,7 @@ func TestClientCSRReservesItsSlot(t *testing.T) {
 		case 1:
 			close(aIn)
 			<-aGo
-			return spec.Errorf(im.StatusBusy, "busy")
+			return spec.Errorf(contract.StatusBusy, "busy")
 		case 2:
 			close(bIn)
 			<-bGo
@@ -181,7 +180,7 @@ func TestClientCSRReservesItsSlot(t *testing.T) {
 	aDone, bDone := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(aDone)
-		if _, err := freshCSR(peer(datatype.FabricIndex(testFabric)), c2); statusOf(err) != im.StatusBusy {
+		if _, err := freshCSR(peer(datatype.FabricIndex(testFabric)), c2); statusOf(err) != contract.StatusBusy {
 			t.Errorf("A: %v", err)
 		}
 	}()
@@ -223,7 +222,7 @@ func TestClientCSRFailedSaveDropsTheKey(t *testing.T) {
 	c, keys := newCerts(t, func(cfg *tls.CertificateManagementConfig) { cfg.Store, cfg.Key = st, "k" })
 	st.failSet = true
 	_, err := freshCSR(peer(datatype.FabricIndex(testFabric)), c)
-	wantStatus(t, "failed save", err, im.StatusFailure)
+	wantStatus(t, "failed save", err, contract.StatusFailure)
 	keys.mu.Lock()
 	removed := append([]uint16(nil), keys.removed...)
 	keys.mu.Unlock()

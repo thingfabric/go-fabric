@@ -17,6 +17,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -30,44 +31,44 @@ func TestDecodeRangeParity(t *testing.T) {
 	cases := []struct {
 		name   string
 		decode func() error
-		want   StatusCode
+		want   contract.Status
 	}{
 		{"(a) ReadRequest endpoint 65536 as uint32", func() error {
 			_, err := UnmarshalReadRequestTLV(tlv.NewDecoder(readRequest(0x26, 0x02, 0x00, 0x00, 0x01, 0x00)))
 			return err
-		}, StatusConstraintError},
+		}, contract.StatusConstraintError},
 		{"(b) ReadRequest endpoint -1 as int8", func() error {
 			_, err := UnmarshalReadRequestTLV(tlv.NewDecoder(readRequest(0x20, 0x02, 0xFF)))
 			return err
-		}, StatusFailure},
+		}, contract.StatusFailure},
 		{"ReadRequest endpoint 1 as int8", func() error {
 			_, err := UnmarshalReadRequestTLV(tlv.NewDecoder(readRequest(0x20, 0x02, 0x01)))
 			return err
-		}, StatusFailure},
+		}, contract.StatusFailure},
 		{"ReadRequest endpoint as a boolean", func() error {
 			_, err := UnmarshalReadRequestTLV(tlv.NewDecoder(readRequest(0x28, 0x02)))
 			return err
-		}, StatusFailure},
+		}, contract.StatusFailure},
 		{"TimedRequest timeout as int16", func() error {
 			_, err := UnmarshalTimedRequestTLV(tlv.NewDecoder([]byte{0x15, 0x21, 0x00, 0xE8, 0x03, 0x18}))
 			return err
-		}, StatusFailure},
+		}, contract.StatusFailure},
 		{"SubscribeRequest MaxIntervalCeiling as a string", func() error {
 			_, err := UnmarshalSubscribeRequestTLV(tlv.NewDecoder([]byte{0x15, 0x28, 0x00, 0x24, 0x01, 0x00, 0x2C, 0x02, 0x01, 0x41, 0x28, 0x07, 0x18}))
 			return err
-		}, StatusFailure},
+		}, contract.StatusFailure},
 		{"(c) TimedRequest 70000 ms as uint32", func() error {
 			_, err := UnmarshalTimedRequestTLV(tlv.NewDecoder([]byte{0x15, 0x26, 0x00, 0x70, 0x11, 0x01, 0x00, 0x18}))
 			return err
-		}, StatusConstraintError},
+		}, contract.StatusConstraintError},
 		{"SubscribeRequest MinIntervalFloor 65536", func() error {
 			_, err := UnmarshalSubscribeRequestTLV(tlv.NewDecoder([]byte{0x15, 0x28, 0x00, 0x26, 0x01, 0x00, 0x00, 0x01, 0x00, 0x24, 0x02, 0x3C, 0x28, 0x07, 0x18}))
 			return err
-		}, StatusConstraintError},
+		}, contract.StatusConstraintError},
 		{"CommandPathIB cluster as a string", func() error {
 			_, err := UnmarshalCommandPathTLV(tlv.NewDecoder([]byte{0x37, 0x00, 0x24, 0x00, 0x01, 0x2C, 0x01, 0x01, 0x41, 0x24, 0x02, 0x00, 0x18}))
 			return err
-		}, StatusFailure},
+		}, contract.StatusFailure},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

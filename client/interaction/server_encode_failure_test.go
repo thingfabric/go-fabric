@@ -61,7 +61,7 @@ func TestServeValueThatCannotBeEncoded(t *testing.T) {
 		if len(rd.Reports) != 2 {
 			t.Fatalf("%d reports, want 2: %+v", len(rd.Reports), rd.Reports)
 		}
-		if r := rd.Reports[0]; !r.IsStatus || r.Status.Status != im.StatusFailure || r.Path.Attribute != 30 {
+		if r := rd.Reports[0]; !r.IsStatus || r.Status.Status != contract.StatusFailure || r.Path.Attribute != 30 {
 			t.Fatalf("failing attribute reported %+v, want FAILURE for attribute 30", r)
 		}
 		if r := rd.Reports[1]; r.IsStatus || r.Path.Attribute != 20 {
@@ -76,7 +76,7 @@ func TestServeValueThatCannotBeEncoded(t *testing.T) {
 			t.Fatalf("%d responses, want 2: %+v", len(resp.Responses), resp.Responses)
 		}
 		bad, good := resp.Responses[0], resp.Responses[1]
-		if !bad.IsStatus || bad.Status.Status != im.StatusFailure || bad.Path.Command != 30 || !bad.HasCommandRef || bad.CommandRef != 0 {
+		if !bad.IsStatus || bad.Status.Status != contract.StatusFailure || bad.Path.Command != 30 || !bad.HasCommandRef || bad.CommandRef != 0 {
 			t.Fatalf("failing response answered %+v, want FAILURE on command 30 with CommandRef 0", bad)
 		}
 		if good.IsStatus || !good.HasResponse || good.CommandRef != 1 {

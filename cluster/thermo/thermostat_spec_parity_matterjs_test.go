@@ -103,12 +103,12 @@ func TestWritesThroughTheDefinition(t *testing.T) {
 	for _, c := range []struct {
 		attr  datatype.AttributeID
 		value any
-		want  im.StatusCode
+		want  contract.Status
 	}{
-		{tdef.AttrSystemMode, uint8(tdef.SystemModeAuto), im.StatusConstraintError},
-		{tdef.AttrOccupiedCoolingSetpoint, int16(2500), im.StatusUnsupportedAttribute},
-		{tdef.AttrAbsMinHeatSetpointLimit, int16(700), im.StatusUnsupportedWrite},
-		{tdef.AttrControlSequenceOfOperation, uint8(9), im.StatusConstraintError},
+		{tdef.AttrSystemMode, uint8(tdef.SystemModeAuto), contract.StatusConstraintError},
+		{tdef.AttrOccupiedCoolingSetpoint, int16(2500), contract.StatusUnsupportedAttribute},
+		{tdef.AttrAbsMinHeatSetpointLimit, int16(700), contract.StatusUnsupportedWrite},
+		{tdef.AttrControlSequenceOfOperation, uint8(9), contract.StatusConstraintError},
 	} {
 		_, err := srv.MatterWrite(ctx, c.attr, c.value)
 		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != c.want {
@@ -127,7 +127,7 @@ func TestWritesThroughTheDefinition(t *testing.T) {
 		t.Errorf("OccupiedHeatingSetpoint = %v, want 2100 after two raises of 0.5 °C", v)
 	}
 	_, err := srv.MatterInvoke(ctx, tdef.CmdSetpointRaiseLower, (*tdef.SetpointRaiseLowerRequest)(nil))
-	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusInvalidCommand {
+	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != contract.StatusInvalidCommand {
 		t.Errorf("SetpointRaiseLower(nil): %v, want INVALID_COMMAND", err)
 	}
 }

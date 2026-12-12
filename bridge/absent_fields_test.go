@@ -6,6 +6,7 @@ package bridge
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -25,16 +26,16 @@ func TestAbsentCommandFieldsDecodeAsEmpty(t *testing.T) {
 		name      string
 		cluster   datatype.ClusterID
 		cmd       datatype.CommandID
-		status    im.StatusCode
+		status    contract.Status
 		nilFields bool
 	}{
-		{"Identify.Identify, IdentifyTime mandatory", 0x0003, 0x00, im.StatusInvalidCommand, true},
-		{"OnOff.OffWithEffect, mandatory fields", 0x0006, 0x40, im.StatusInvalidCommand, true},
-		{"GeneralCommissioning.ArmFailSafe (hand read)", 0x0030, 0x00, im.StatusInvalidCommand, true},
-		{"DoorLock.LockDoor, PINCode optional", 0x0101, 0x00, im.StatusSuccess, false},
-		{"OnOff.Off, no fields", 0x0006, 0x00, im.StatusSuccess, true},
-		{"AdministratorCommissioning.RevokeCommissioning, no fields", 0x003C, 0x02, im.StatusSuccess, true},
-		{"GeneralCommissioning.CommissioningComplete (hand read), no fields", 0x0030, 0x04, im.StatusSuccess, true},
+		{"Identify.Identify, IdentifyTime mandatory", 0x0003, 0x00, contract.StatusInvalidCommand, true},
+		{"OnOff.OffWithEffect, mandatory fields", 0x0006, 0x40, contract.StatusInvalidCommand, true},
+		{"GeneralCommissioning.ArmFailSafe (hand read)", 0x0030, 0x00, contract.StatusInvalidCommand, true},
+		{"DoorLock.LockDoor, PINCode optional", 0x0101, 0x00, contract.StatusSuccess, false},
+		{"OnOff.Off, no fields", 0x0006, 0x00, contract.StatusSuccess, true},
+		{"AdministratorCommissioning.RevokeCommissioning, no fields", 0x003C, 0x02, contract.StatusSuccess, true},
+		{"GeneralCommissioning.CommissioningComplete (hand read), no fields", 0x0030, 0x04, contract.StatusSuccess, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

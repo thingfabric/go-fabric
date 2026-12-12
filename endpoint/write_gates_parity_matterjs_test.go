@@ -46,19 +46,19 @@ func TestWriteNumericListIndexParity(t *testing.T) {
 	for _, c := range []struct {
 		name       string
 		writes     []im.AttributeWrite
-		wantStatus im.StatusCode
-		wantResp   []im.StatusCode
+		wantStatus contract.Status
+		wantResp   []contract.Status
 		wantWrites int
 	}{
-		{"concrete", []im.AttributeWrite{writeOf(indexed(concreteAttrPath(2, datatype.ClusterID(gateOnOff), datatype.AttributeID(gateOnTime))), uint16(7))}, im.StatusInvalidAction, nil, 0},
+		{"concrete", []im.AttributeWrite{writeOf(indexed(concreteAttrPath(2, datatype.ClusterID(gateOnOff), datatype.AttributeID(gateOnTime))), uint16(7))}, contract.StatusInvalidAction, nil, 0},
 		{"after a written element", []im.AttributeWrite{
 			writeOf(concreteAttrPath(2, datatype.ClusterID(gateOnOff), datatype.AttributeID(gateOnTime)), uint16(5)),
 			writeOf(indexed(concreteAttrPath(2, datatype.ClusterID(gateOnOff), datatype.AttributeID(gateOnTime))), uint16(7)),
 			writeOf(concreteAttrPath(2, datatype.ClusterID(gateOnOff), datatype.AttributeID(gateOnTime)), uint16(9)),
-		}, im.StatusInvalidAction, []im.StatusCode{im.StatusSuccess}, 1},
-		{"attribute absent: its status first", []im.AttributeWrite{writeOf(indexed(concreteAttrPath(2, datatype.ClusterID(gateOnOff), 0x4002)), uint16(7))}, im.StatusSuccess, []im.StatusCode{im.StatusUnsupportedAttribute}, 0},
-		{"read-only attribute: its status first", []im.AttributeWrite{writeOf(indexed(concreteAttrPath(2, datatype.ClusterID(gateOnOff), 0x0000)), true)}, im.StatusSuccess, []im.StatusCode{im.StatusUnsupportedWrite}, 0},
-		{"wildcard endpoint", []im.AttributeWrite{writeOf(indexed(wildcard), uint16(7))}, im.StatusInvalidAction, nil, 0},
+		}, contract.StatusInvalidAction, []contract.Status{contract.StatusSuccess}, 1},
+		{"attribute absent: its status first", []im.AttributeWrite{writeOf(indexed(concreteAttrPath(2, datatype.ClusterID(gateOnOff), 0x4002)), uint16(7))}, contract.StatusSuccess, []contract.Status{contract.StatusUnsupportedAttribute}, 0},
+		{"read-only attribute: its status first", []im.AttributeWrite{writeOf(indexed(concreteAttrPath(2, datatype.ClusterID(gateOnOff), 0x0000)), true)}, contract.StatusSuccess, []contract.Status{contract.StatusUnsupportedWrite}, 0},
+		{"wildcard endpoint", []im.AttributeWrite{writeOf(indexed(wildcard), uint16(7))}, contract.StatusInvalidAction, nil, 0},
 	} {
 		srv := onTimeServer()
 		d := gateDispatcher(t, datatype.PrivilegeAdminister, srv)
@@ -89,16 +89,16 @@ func TestWriteNumericListIndexParity(t *testing.T) {
 		name       string
 		ctx        context.Context
 		writes     []im.AttributeWrite
-		wantStatus im.StatusCode
-		wantResp   []im.StatusCode
+		wantStatus contract.Status
+		wantResp   []contract.Status
 	}{
 		{"timed attribute, untimed, concrete", caseCtx(false), []im.AttributeWrite{
 			writeOf(indexed(concreteAttrPath(2, datatype.ClusterID(gateOnOff), datatype.AttributeID(gateOnTime))), uint16(7)),
 			writeOf(concreteAttrPath(2, datatype.ClusterID(gateOnOff), 0x0000), true),
-		}, im.StatusSuccess, []im.StatusCode{im.StatusNeedsTimedInteraction, im.StatusUnsupportedWrite}},
-		{"timed attribute, untimed, wildcard endpoint", caseCtx(false), []im.AttributeWrite{writeOf(indexed(wildcard), uint16(7))}, im.StatusSuccess, nil},
-		{"timed attribute, timed, concrete", caseCtx(true), []im.AttributeWrite{writeOf(indexed(concreteAttrPath(2, datatype.ClusterID(gateOnOff), datatype.AttributeID(gateOnTime))), uint16(7))}, im.StatusInvalidAction, nil},
-		{"timed attribute, timed, wildcard endpoint", caseCtx(true), []im.AttributeWrite{writeOf(indexed(wildcard), uint16(7))}, im.StatusInvalidAction, nil},
+		}, contract.StatusSuccess, []contract.Status{contract.StatusNeedsTimedInteraction, contract.StatusUnsupportedWrite}},
+		{"timed attribute, untimed, wildcard endpoint", caseCtx(false), []im.AttributeWrite{writeOf(indexed(wildcard), uint16(7))}, contract.StatusSuccess, nil},
+		{"timed attribute, timed, concrete", caseCtx(true), []im.AttributeWrite{writeOf(indexed(concreteAttrPath(2, datatype.ClusterID(gateOnOff), datatype.AttributeID(gateOnTime))), uint16(7))}, contract.StatusInvalidAction, nil},
+		{"timed attribute, timed, wildcard endpoint", caseCtx(true), []im.AttributeWrite{writeOf(indexed(wildcard), uint16(7))}, contract.StatusInvalidAction, nil},
 	} {
 		srv := onTimeServer()
 		d := gateDispatcher(t, datatype.PrivilegeAdminister, srv)
@@ -106,7 +106,7 @@ func TestWriteNumericListIndexParity(t *testing.T) {
 			return c == datatype.ClusterID(gateOnOff) && a == datatype.AttributeID(gateOnTime)
 		}}
 		resp := im.HandleWrite(c.ctx, d, contract.SubjectOf(c.ctx), im.WriteRequest{Writes: c.writes}).Response
-		got := make([]im.StatusCode, len(resp.Responses))
+		got := make([]contract.Status, len(resp.Responses))
 		for i, r := range resp.Responses {
 			got[i] = r.Status.Status
 		}
@@ -121,7 +121,7 @@ func TestWriteNumericListIndexParity(t *testing.T) {
 	d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))
 	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{groupEntry(1, datatype.PrivilegeManage, nil, nil)}})
 	gctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeGroup, Fabric: 1, Group: contract.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2}}, FabricFiltered: true})
-	if st := im.HandleGroupWrite(gctx, d, contract.SubjectOf(gctx), im.WriteRequest{SuppressResponse: true, Writes: []im.AttributeWrite{writeOf(indexed(wildcard), uint16(7))}}).Status; st != im.StatusInvalidAction || srv.writes != 0 {
+	if st := im.HandleGroupWrite(gctx, d, contract.SubjectOf(gctx), im.WriteRequest{SuppressResponse: true, Writes: []im.AttributeWrite{writeOf(indexed(wildcard), uint16(7))}}).Status; st != contract.StatusInvalidAction || srv.writes != 0 {
 		t.Errorf("group: status %v after %d writes, want INVALID_ACTION after none", st, srv.writes)
 	}
 }
@@ -148,14 +148,14 @@ func TestWriteOtherNodeParity(t *testing.T) {
 		name       string
 		ctx        context.Context
 		path       im.ConcreteAttributePath
-		want       []im.StatusCode
+		want       []contract.Status
 		wantWrites int
 	}{
-		{"concrete, another node", stamped, onNode(concreteAttrPath(2, datatype.ClusterID(gateOnOff), datatype.AttributeID(gateOnTime)), datatype.NodeID(other)), []im.StatusCode{im.StatusUnsupportedNode}, 0},
-		{"concrete, another node, endpoint absent: the node first", stamped, onNode(concreteAttrPath(42, datatype.ClusterID(gateOnOff), datatype.AttributeID(gateOnTime)), datatype.NodeID(other)), []im.StatusCode{im.StatusUnsupportedNode}, 0},
+		{"concrete, another node", stamped, onNode(concreteAttrPath(2, datatype.ClusterID(gateOnOff), datatype.AttributeID(gateOnTime)), datatype.NodeID(other)), []contract.Status{contract.StatusUnsupportedNode}, 0},
+		{"concrete, another node, endpoint absent: the node first", stamped, onNode(concreteAttrPath(42, datatype.ClusterID(gateOnOff), datatype.AttributeID(gateOnTime)), datatype.NodeID(other)), []contract.Status{contract.StatusUnsupportedNode}, 0},
 		{"wildcard endpoint, another node", stamped, onNode(wildcard, datatype.NodeID(other)), nil, 0},
-		{"concrete, this node", stamped, onNode(concreteAttrPath(2, datatype.ClusterID(gateOnOff), datatype.AttributeID(gateOnTime)), datatype.NodeID(local)), []im.StatusCode{im.StatusSuccess}, 1},
-		{"concrete, local node id 0: compared as any other", caseCtx(false), onNode(concreteAttrPath(2, datatype.ClusterID(gateOnOff), datatype.AttributeID(gateOnTime)), datatype.NodeID(other)), []im.StatusCode{im.StatusUnsupportedNode}, 0},
+		{"concrete, this node", stamped, onNode(concreteAttrPath(2, datatype.ClusterID(gateOnOff), datatype.AttributeID(gateOnTime)), datatype.NodeID(local)), []contract.Status{contract.StatusSuccess}, 1},
+		{"concrete, local node id 0: compared as any other", caseCtx(false), onNode(concreteAttrPath(2, datatype.ClusterID(gateOnOff), datatype.AttributeID(gateOnTime)), datatype.NodeID(other)), []contract.Status{contract.StatusUnsupportedNode}, 0},
 	} {
 		srv := onTimeServer()
 		d := gateDispatcher(t, datatype.PrivilegeAdminister, srv)
@@ -179,7 +179,7 @@ func TestWriteOtherNodeParity(t *testing.T) {
 	d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))
 	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{groupEntry(1, datatype.PrivilegeManage, nil, nil)}})
 	gctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeGroup, Fabric: 1, Group: contract.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2}}, LocalNodeID: datatype.NodeID(local), FabricFiltered: true})
-	if st := im.HandleGroupWrite(gctx, d, contract.SubjectOf(gctx), im.WriteRequest{SuppressResponse: true, Writes: []im.AttributeWrite{writeOf(onNode(wildcard, datatype.NodeID(other)), uint16(7))}}).Status; st != im.StatusSuccess || srv.writes != 0 {
+	if st := im.HandleGroupWrite(gctx, d, contract.SubjectOf(gctx), im.WriteRequest{SuppressResponse: true, Writes: []im.AttributeWrite{writeOf(onNode(wildcard, datatype.NodeID(other)), uint16(7))}}).Status; st != contract.StatusSuccess || srv.writes != 0 {
 		t.Errorf("group, another node: status %v after %d writes, want Success after none", st, srv.writes)
 	}
 }
@@ -204,7 +204,7 @@ func TestWriteAppendToNonListParity(t *testing.T) {
 		writeOf(concreteAttrPath(2, datatype.ClusterID(gateOnOff), datatype.AttributeID(listAttr)), []uint16{1}),
 		writeOf(add(concreteAttrPath(2, datatype.ClusterID(gateOnOff), datatype.AttributeID(listAttr))), []string{"x"}),
 	}}).Response
-	want := []im.StatusCode{im.StatusSuccess, im.StatusInvalidAction, im.StatusSuccess, im.StatusConstraintError}
+	want := []contract.Status{contract.StatusSuccess, contract.StatusInvalidAction, contract.StatusSuccess, contract.StatusConstraintError}
 	if len(resp.Responses) != len(want) {
 		t.Fatalf("responses %+v, want %v", resp.Responses, want)
 	}

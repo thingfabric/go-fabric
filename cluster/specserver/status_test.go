@@ -11,7 +11,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestCarriesStatusAndStatusOf: the status a port's error answers, as the
@@ -25,18 +24,18 @@ func TestCarriesStatusAndStatusOf(t *testing.T) {
 		name    string
 		err     error
 		carries bool
-		status  im.StatusCode
+		status  contract.Status
 	}{
-		{"nil", nil, false, im.StatusSuccess},
-		{"plain", errors.New("radio timeout"), false, im.StatusFailure},
-		{"spec.Errorf", spec.Errorf(im.StatusBusy, "busy"), true, im.StatusBusy},
-		{"wrapped spec.Errorf", fmt.Errorf("outer: %w", spec.Errorf(im.StatusNotFound, "gone")), true, im.StatusNotFound},
-		{"host status by value", contract.StatusError{Status: uint8(im.StatusInvalidInState), Message: "no offer of our own"}, true, im.StatusInvalidInState},
-		{"host status by pointer", &contract.StatusError{Status: uint8(im.StatusConstraintError)}, true, im.StatusConstraintError},
-		{"host status wrapped", fmt.Errorf("relay: %w", contract.StatusError{Status: contract.StatusTimeout}), true, im.StatusCode(contract.StatusTimeout)},
-		{"host status with cluster status", contract.StatusError{Status: uint8(im.StatusFailure), ClusterStatus: &cluster}, true, im.StatusFailure},
-		{"host status naming Success", contract.StatusError{Status: uint8(im.StatusSuccess)}, true, im.StatusFailure},
-		{"nil host status pointer", (*contract.StatusError)(nil), false, im.StatusFailure},
+		{"nil", nil, false, contract.StatusSuccess},
+		{"plain", errors.New("radio timeout"), false, contract.StatusFailure},
+		{"spec.Errorf", spec.Errorf(contract.StatusBusy, "busy"), true, contract.StatusBusy},
+		{"wrapped spec.Errorf", fmt.Errorf("outer: %w", spec.Errorf(contract.StatusNotFound, "gone")), true, contract.StatusNotFound},
+		{"host status by value", contract.StatusError{Status: contract.StatusInvalidInState, Message: "no offer of our own"}, true, contract.StatusInvalidInState},
+		{"host status by pointer", &contract.StatusError{Status: contract.StatusConstraintError}, true, contract.StatusConstraintError},
+		{"host status wrapped", fmt.Errorf("relay: %w", contract.StatusError{Status: contract.StatusTimeout}), true, contract.StatusTimeout},
+		{"host status with cluster status", contract.StatusError{Status: contract.StatusFailure, ClusterStatus: &cluster}, true, contract.StatusFailure},
+		{"host status naming Success", contract.StatusError{Status: contract.StatusSuccess}, true, contract.StatusFailure},
+		{"nil host status pointer", (*contract.StatusError)(nil), false, contract.StatusFailure},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := specserver.CarriesStatus(tc.err); got != tc.carries {

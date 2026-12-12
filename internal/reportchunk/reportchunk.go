@@ -41,6 +41,7 @@ package reportchunk
 import (
 	"fmt"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/valueenc"
 	"thingfabric.dev/go-fabric/tlv"
@@ -328,7 +329,7 @@ func (c *Chunker) addAttributeReport(rep im.AttributeReport) error {
 		if oversized, err := c.anyPartOversized(parts); err != nil {
 			return err
 		} else if oversized {
-			return c.addAttributeReport(AttributeStatus(rep, im.StatusResourceExhausted))
+			return c.addAttributeReport(AttributeStatus(rep, contract.StatusResourceExhausted))
 		}
 		for _, part := range parts {
 			if err := c.addAttributeReport(part); err != nil {
@@ -412,11 +413,11 @@ func ApplyFabricScope(rep im.AttributeReport, write im.AttributeValueWriter) im.
 	rep.FabricScope = nil
 	encoded, err := elementOf(Writer(write), rep.Value)
 	if err != nil {
-		return AttributeStatus(rep, im.StatusFailure)
+		return AttributeStatus(rep, contract.StatusFailure)
 	}
 	masked, ok := im.MaskFabricScoped(encoded, scope)
 	if !ok {
-		return AttributeStatus(rep, im.StatusFailure)
+		return AttributeStatus(rep, contract.StatusFailure)
 	}
 	if len(masked) == 1 && tlv.ElementType(masked[0]) == tlv.TypeNull {
 		rep.Value = im.AttributeValue{IsNull: true}
@@ -424,7 +425,7 @@ func ApplyFabricScope(rep im.AttributeReport, write im.AttributeValueWriter) im.
 	}
 	members, err := tlv.SplitArrayMembers(masked)
 	if err != nil {
-		return AttributeStatus(rep, im.StatusFailure)
+		return AttributeStatus(rep, contract.StatusFailure)
 	}
 	rep.Value = im.AttributeValue{Value: List(members)}
 	return rep
@@ -548,7 +549,7 @@ func (c *Chunker) capOversizedAttributeReport(rep im.AttributeReport) (out im.At
 	if rep.IsStatus || len(aloneBody) <= c.hardCap {
 		return rep, len(aloneBody), nil
 	}
-	return c.capOversizedAttributeReport(AttributeStatus(rep, im.StatusResourceExhausted))
+	return c.capOversizedAttributeReport(AttributeStatus(rep, contract.StatusResourceExhausted))
 }
 
 // anyPartOversized reports a part of a split list too large for any
@@ -572,7 +573,7 @@ func (c *Chunker) anyPartOversized(parts []im.AttributeReport) (bool, error) {
 
 // AttributeStatus is rep's attribute answered with status: the path
 // without a list index, which a status never carries here.
-func AttributeStatus(rep im.AttributeReport, status im.StatusCode) im.AttributeReport {
+func AttributeStatus(rep im.AttributeReport, status contract.Status) im.AttributeReport {
 	path := rep.Path
 	path.ListAppend, path.HasListIndex, path.ListIndex = false, false, 0
 	return im.AttributeReport{Path: path, IsStatus: true, Status: im.StatusIB{Status: status}}
@@ -593,7 +594,7 @@ func (c *Chunker) capOversizedEventReport(ev im.EventReport) (out im.EventReport
 	return c.capOversizedEventReport(im.EventReport{
 		Path:     ev.Path,
 		IsStatus: true,
-		Status:   im.StatusIB{Status: im.StatusResourceExhausted},
+		Status:   im.StatusIB{Status: contract.StatusResourceExhausted},
 	})
 }
 
@@ -621,7 +622,7 @@ func (r *resolver) attribute(rep im.AttributeReport) im.AttributeReport {
 		if r.failed != nil {
 			r.failed(EncodeFailure{AttributePath: rep.Path, Err: err})
 		}
-		return AttributeStatus(rep, im.StatusFailure)
+		return AttributeStatus(rep, contract.StatusFailure)
 	}
 	rep.Value = im.AttributeValue{Value: Encoded(el)}
 	return rep
@@ -639,7 +640,7 @@ func (r *resolver) event(ev im.EventReport) im.EventReport {
 		if r.failed != nil {
 			r.failed(EncodeFailure{IsEvent: true, EventPath: ev.Path, Err: err})
 		}
-		return im.EventReport{Path: ev.Path, IsStatus: true, Status: im.StatusIB{Status: im.StatusFailure}}
+		return im.EventReport{Path: ev.Path, IsStatus: true, Status: im.StatusIB{Status: contract.StatusFailure}}
 	}
 	ev.Data = im.AttributeValue{Value: Encoded(el)}
 	return ev

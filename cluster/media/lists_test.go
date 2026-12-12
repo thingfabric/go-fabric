@@ -18,7 +18,6 @@ import (
 	targetdef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // --- AudioOutput -------------------------------------------------------
@@ -82,7 +81,7 @@ func TestAudioOutput(t *testing.T) {
 		t.Errorf("CurrentOutput %v", v)
 	}
 	_, err = invoke(t, srv, outputdef.Definition, outputdef.CmdSelectOutput, outputdef.SelectOutputRequest{Index: 9})
-	wantStatus(t, err, im.StatusFailure)
+	wantStatus(t, err, contract.StatusFailure)
 	if _, err := invoke(t, srv, outputdef.Definition, outputdef.CmdRenameOutput, outputdef.RenameOutputRequest{Index: 1, Name: "CertTest"}); err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +117,7 @@ func TestAudioOutputConstruction(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = invoke(t, srv, outputdef.Definition, outputdef.CmdRenameOutput, outputdef.RenameOutputRequest{Index: 1, Name: "x"})
-	wantStatus(t, err, im.StatusUnsupportedCommand)
+	wantStatus(t, err, contract.StatusUnsupportedCommand)
 	if _, err := media.NewOutputs(media.OutputsConfig{}); !errors.Is(err, media.ErrNilPort) {
 		t.Errorf("no port: %v", err)
 	}
@@ -150,7 +149,7 @@ func (p *inputs) RenameInput(_ context.Context, st *inputdef.State, req inputdef
 			return nil
 		}
 	}
-	return contract.StatusError{Status: uint8(im.StatusInvalidCommand)}
+	return contract.StatusError{Status: contract.StatusInvalidCommand}
 }
 
 type fixedInputs struct{ inner inputs }
@@ -209,7 +208,7 @@ func TestMediaInput(t *testing.T) {
 		t.Errorf("InputList %+v", got)
 	}
 	_, err = invoke(t, srv, inputdef.Definition, inputdef.CmdRenameInput, inputdef.RenameInputRequest{Index: 7, Name: "A1"})
-	wantStatus(t, err, im.StatusInvalidCommand)
+	wantStatus(t, err, contract.StatusInvalidCommand)
 
 	if _, err := media.NewInputs(media.InputsConfig{
 		Port: &fixedInputs{}, Features: inputdef.FeatureNameUpdates,
@@ -391,7 +390,7 @@ func TestChannel(t *testing.T) {
 		t.Errorf("CurrentChannel %+v", c)
 	}
 	_, err = invoke(t, srv, channeldef.Definition, channeldef.CmdChangeChannelByNumber, channeldef.ChangeChannelByNumberRequest{MajorNumber: 1, MinorNumber: 1})
-	wantStatus(t, err, im.StatusFailure)
+	wantStatus(t, err, contract.StatusFailure)
 	if _, err := invoke(t, srv, channeldef.Definition, channeldef.CmdSkipChannel, channeldef.SkipChannelRequest{Count: -2}); err != nil {
 		t.Fatal(err)
 	}
@@ -450,7 +449,7 @@ func TestChannelDefaults(t *testing.T) {
 		t.Errorf("CurrentChannel %v, want null", v)
 	}
 	_, err = invoke(t, srv, channeldef.Definition, channeldef.CmdGetProgramGuide, channeldef.GetProgramGuideRequest{})
-	wantStatus(t, err, im.StatusUnsupportedCommand)
+	wantStatus(t, err, contract.StatusUnsupportedCommand)
 	if _, err := media.NewChannels(media.ChannelsConfig{Port: &basicTuner{}, Features: channeldef.FeatureElectronicGuide}); !errors.Is(err, media.ErrNotImplemented) {
 		t.Errorf("EG without the guide: %v", err)
 	}

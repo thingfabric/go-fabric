@@ -64,7 +64,7 @@ func TestTimeSnapshotPosixFollowsTimeSynchronization(t *testing.T) {
 func TestTimeSynchronizationWriteIsUnsupported(t *testing.T) {
 	t.Parallel()
 	_, err := mustNew(NewTimeSynchronization(TimeSynchronizationConfig{})).MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), timeSyncAttrUTCTime, uint64(1))
-	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
+	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != contract.StatusUnsupportedWrite {
 		t.Errorf("write: %v, want UNSUPPORTED_WRITE", err)
 	}
 }

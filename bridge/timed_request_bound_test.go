@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
@@ -59,7 +60,7 @@ func TestTimedRequestsOfOneSessionAreBounded(t *testing.T) {
 		for i := range maxPendingTimedRequests {
 			send(peerSess, uint16(sessionID), datatype.ExchangeID(0x3000+i), peerAddr)
 			_, body, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second)
-			if !ok || decodeStatusResponsePayload(t, body) != im.StatusSuccess {
+			if !ok || decodeStatusResponsePayload(t, body) != contract.StatusSuccess {
 				t.Fatalf("TimedRequest %d was not answered Success", i+1)
 			}
 		}
@@ -73,7 +74,7 @@ func TestTimedRequestsOfOneSessionAreBounded(t *testing.T) {
 		if !ok {
 			t.Fatal("the TimedRequest past the bound was not answered")
 		}
-		if got := decodeStatusResponsePayload(t, body); got != im.StatusBusy {
+		if got := decodeStatusResponsePayload(t, body); got != contract.StatusBusy {
 			t.Errorf("TimedRequest past the bound answered %v, want Busy", got)
 		}
 		if n := pending(uint16(sessionID)); n != maxPendingTimedRequests {
@@ -86,7 +87,7 @@ func TestTimedRequestsOfOneSessionAreBounded(t *testing.T) {
 		// packages/protocol/src/protocol/MessageExchange.ts:1066-1070 at
 		// db021da0); another session's entries do not count.
 		send(peerSess, uint16(sessionID), 0x3000, peerAddr)
-		if _, body, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second); !ok || decodeStatusResponsePayload(t, body) != im.StatusInvalidAction {
+		if _, body, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second); !ok || decodeStatusResponsePayload(t, body) != contract.StatusInvalidAction {
 			t.Error("a TimedRequest on an exchange that already waits was not answered InvalidAction")
 		}
 		if n := pending(uint16(sessionID)); n != maxPendingTimedRequests-1 {
@@ -122,7 +123,7 @@ func TestExpiredTimedDeadlinesDoNotCountTowardTheCap(t *testing.T) {
 		if !ok {
 			t.Fatal("the TimedRequest was not answered")
 		}
-		if got := decodeStatusResponsePayload(t, body); got != im.StatusSuccess {
+		if got := decodeStatusResponsePayload(t, body); got != contract.StatusSuccess {
 			t.Fatalf("TimedRequest after %d lapsed windows answered %v, want Success", maxPendingTimedRequests, got)
 		}
 	})

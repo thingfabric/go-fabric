@@ -86,23 +86,23 @@ func (f *groupsFixture) mapGroups(t *testing.T, first, last uint16) {
 	}
 }
 
-func (f *groupsFixture) invoke(t *testing.T, srv *core.Groups, cmd datatype.CommandID, fields any) (any, im.StatusCode) {
+func (f *groupsFixture) invoke(t *testing.T, srv *core.Groups, cmd datatype.CommandID, fields any) (any, contract.Status) {
 	t.Helper()
 	resp, err := srv.MatterInvoke(f.ctx, cmd, fields)
 	if err == nil {
-		return resp, im.StatusSuccess
+		return resp, contract.StatusSuccess
 	}
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) {
-		return nil, im.StatusFailure
+		return nil, contract.StatusFailure
 	}
 	return resp, sce.MatterStatusCode()
 }
 
-func (f *groupsFixture) addGroup(t *testing.T, srv *core.Groups, gid uint16, name string) im.StatusCode {
+func (f *groupsFixture) addGroup(t *testing.T, srv *core.Groups, gid uint16, name string) contract.Status {
 	t.Helper()
 	resp, status := f.invoke(t, srv, 0x00, groupsdef.AddGroupRequest{GroupId: datatype.GroupID(gid), GroupName: name})
-	if status != im.StatusSuccess {
+	if status != contract.StatusSuccess {
 		t.Fatalf("AddGroup(%d) failed: %v", gid, status)
 	}
 	r := resp.(core.AddGroupResponse)
@@ -132,21 +132,21 @@ func TestGroupsParityMatterJS(t *testing.T) {
 	t.Run("addGroup", func(t *testing.T) {
 		t.Parallel()
 		f := newGroupsFixture(t, 0)
-		if got := f.addGroup(t, f.ep3, 0, "x"); got != im.StatusConstraintError {
+		if got := f.addGroup(t, f.ep3, 0, "x"); got != contract.StatusConstraintError {
 			t.Errorf("GroupId 0: %v, want ConstraintError", got)
 		}
-		if got := f.addGroup(t, f.ep3, 1, strings.Repeat("n", 17)); got != im.StatusConstraintError {
+		if got := f.addGroup(t, f.ep3, 1, strings.Repeat("n", 17)); got != contract.StatusConstraintError {
 			t.Errorf("17-character name: %v, want ConstraintError", got)
 		}
 		// The bound counts UTF-8 bytes (GroupsServer.ts:101 at db91886c,
 		// #4995): 16 × "ü" is 32 bytes, 8 × "ü" the 16 allowed.
-		if got := f.addGroup(t, f.ep3, 1, strings.Repeat("ü", 16)); got != im.StatusConstraintError {
+		if got := f.addGroup(t, f.ep3, 1, strings.Repeat("ü", 16)); got != contract.StatusConstraintError {
 			t.Errorf("16 characters in 32 bytes: %v, want ConstraintError", got)
 		}
-		if got := f.addGroup(t, f.ep3, 1, strings.Repeat("ü", 8)); got != im.StatusSuccess {
+		if got := f.addGroup(t, f.ep3, 1, strings.Repeat("ü", 8)); got != contract.StatusSuccess {
 			t.Errorf("8 characters in 16 bytes: %v, want Success", got)
 		}
-		if got := f.addGroup(t, f.ep3, 0x0700, "unmapped"); got != im.StatusUnsupportedAccess {
+		if got := f.addGroup(t, f.ep3, 0x0700, "unmapped"); got != contract.StatusUnsupportedAccess {
 			t.Errorf("group without a GroupKeyMap entry: %v, want UnsupportedAccess", got)
 		}
 	})
@@ -155,17 +155,17 @@ func TestGroupsParityMatterJS(t *testing.T) {
 		t.Parallel()
 		f := newGroupsFixture(t, 2)
 		for _, gid := range []uint16{1, 2} {
-			if got := f.addGroup(t, f.ep3, gid, ""); got != im.StatusSuccess {
+			if got := f.addGroup(t, f.ep3, gid, ""); got != contract.StatusSuccess {
 				t.Fatalf("group %d: %v", gid, got)
 			}
 		}
 		// The key map may move on while the table still holds two groups;
 		// the table's own cap is what AddGroup then hits.
 		f.mapGroups(t, 2, 3)
-		if got := f.addGroup(t, f.ep3, 3, ""); got != im.StatusResourceExhausted {
+		if got := f.addGroup(t, f.ep3, 3, ""); got != contract.StatusResourceExhausted {
 			t.Errorf("third group at cap 2: %v, want ResourceExhausted", got)
 		}
-		if got := f.addGroup(t, f.ep4, 2, ""); got != im.StatusSuccess {
+		if got := f.addGroup(t, f.ep4, 2, ""); got != contract.StatusSuccess {
 			t.Errorf("existing group from another endpoint at the cap: %v, want Success", got)
 		}
 	})
@@ -175,15 +175,15 @@ func TestGroupsParityMatterJS(t *testing.T) {
 		f := newGroupsFixture(t, 0)
 		f.addGroup(t, f.ep3, 1, "Kitchen")
 		resp, _ := f.invoke(t, f.ep3, 0x01, groupsdef.ViewGroupRequest{GroupId: 1})
-		if r := resp.(core.ViewGroupResponse); r.Status != im.StatusSuccess || r.GroupName != "Kitchen" {
+		if r := resp.(core.ViewGroupResponse); r.Status != contract.StatusSuccess || r.GroupName != "Kitchen" {
 			t.Errorf("ViewGroup = %+v", r)
 		}
 		resp, _ = f.invoke(t, f.ep4, 0x01, groupsdef.ViewGroupRequest{GroupId: 1})
-		if r := resp.(core.ViewGroupResponse); r.Status != im.StatusNotFound || r.GroupName != "" {
+		if r := resp.(core.ViewGroupResponse); r.Status != contract.StatusNotFound || r.GroupName != "" {
 			t.Errorf("ViewGroup on a non-member endpoint = %+v, want NotFound", r)
 		}
 		resp, _ = f.invoke(t, f.ep3, 0x01, groupsdef.ViewGroupRequest{GroupId: 0})
-		if r := resp.(core.ViewGroupResponse); r.Status != im.StatusConstraintError {
+		if r := resp.(core.ViewGroupResponse); r.Status != contract.StatusConstraintError {
 			t.Errorf("ViewGroup(0) = %+v, want ConstraintError", r)
 		}
 	})
@@ -203,7 +203,7 @@ func TestGroupsParityMatterJS(t *testing.T) {
 		if r := resp.(core.GetGroupMembershipResponse); !slices.Equal(r.GroupList, []datatype.GroupID{2}) || r.Capacity != 0xFC {
 			t.Errorf("filtered = %+v, want [2]", r)
 		}
-		if _, status := f.invoke(t, f.ep3, 0x02, groupsdef.GetGroupMembershipRequest{GroupList: []datatype.GroupID{0}}); status != im.StatusConstraintError {
+		if _, status := f.invoke(t, f.ep3, 0x02, groupsdef.GetGroupMembershipRequest{GroupList: []datatype.GroupID{0}}); status != contract.StatusConstraintError {
 			t.Errorf("GroupList entry 0: %v, want ConstraintError (all[min 1])", status)
 		}
 	})
@@ -215,18 +215,18 @@ func TestGroupsParityMatterJS(t *testing.T) {
 		f.addGroup(t, f.ep3, 2, "")
 		f.addGroup(t, f.ep4, 2, "")
 		resp, _ := f.invoke(t, f.ep3, 0x03, groupsdef.RemoveGroupRequest{GroupId: 1})
-		if r := resp.(core.RemoveGroupResponse); r.Status != im.StatusSuccess || r.GroupID != 1 {
+		if r := resp.(core.RemoveGroupResponse); r.Status != contract.StatusSuccess || r.GroupID != 1 {
 			t.Errorf("RemoveGroup = %+v", r)
 		}
 		resp, _ = f.invoke(t, f.ep3, 0x03, groupsdef.RemoveGroupRequest{GroupId: 1})
-		if r := resp.(core.RemoveGroupResponse); r.Status != im.StatusNotFound {
+		if r := resp.(core.RemoveGroupResponse); r.Status != contract.StatusNotFound {
 			t.Errorf("RemoveGroup again = %+v, want NotFound", r)
 		}
 		resp, _ = f.invoke(t, f.ep3, 0x03, groupsdef.RemoveGroupRequest{GroupId: 0})
-		if r := resp.(core.RemoveGroupResponse); r.Status != im.StatusConstraintError {
+		if r := resp.(core.RemoveGroupResponse); r.Status != contract.StatusConstraintError {
 			t.Errorf("RemoveGroup(0) = %+v, want ConstraintError", r)
 		}
-		if _, status := f.invoke(t, f.ep3, 0x04, nil); status != im.StatusSuccess {
+		if _, status := f.invoke(t, f.ep3, 0x04, nil); status != contract.StatusSuccess {
 			t.Fatalf("RemoveAllGroups: %v", status)
 		}
 		table, _ := f.gkm.MatterRead(f.ctx, 0x0001)
@@ -239,20 +239,20 @@ func TestGroupsParityMatterJS(t *testing.T) {
 	t.Run("addGroupIfIdentifying", func(t *testing.T) {
 		t.Parallel()
 		f := newGroupsFixture(t, 0)
-		if _, status := f.invoke(t, f.ep3, 0x05, groupsdef.AddGroupIfIdentifyingRequest{GroupId: 1}); status != im.StatusSuccess {
+		if _, status := f.invoke(t, f.ep3, 0x05, groupsdef.AddGroupIfIdentifyingRequest{GroupId: 1}); status != contract.StatusSuccess {
 			t.Fatalf("not identifying: %v, want Success", status)
 		}
 		if table, _ := f.mgr.GroupTable(f.ctx, 1); len(table) != 0 {
 			t.Fatalf("a group was added while not identifying: %+v", table)
 		}
 		f.identify = 10
-		if _, status := f.invoke(t, f.ep3, 0x05, groupsdef.AddGroupIfIdentifyingRequest{GroupId: 1, GroupName: "id"}); status != im.StatusSuccess {
+		if _, status := f.invoke(t, f.ep3, 0x05, groupsdef.AddGroupIfIdentifyingRequest{GroupId: 1, GroupName: "id"}); status != contract.StatusSuccess {
 			t.Fatalf("identifying: %v", status)
 		}
 		if table, _ := f.mgr.GroupTable(f.ctx, 1); len(table) != 1 || table[0].GroupName != "id" {
 			t.Fatalf("group not added while identifying: %+v", table)
 		}
-		if _, status := f.invoke(t, f.ep3, 0x05, groupsdef.AddGroupIfIdentifyingRequest{GroupId: 0x0700}); status != im.StatusUnsupportedAccess {
+		if _, status := f.invoke(t, f.ep3, 0x05, groupsdef.AddGroupIfIdentifyingRequest{GroupId: 0x0700}); status != contract.StatusUnsupportedAccess {
 			t.Errorf("identifying, unmapped group: %v, want the AddGroup status UnsupportedAccess", status)
 		}
 	})
@@ -284,7 +284,7 @@ func TestGroupsCommandsNeedAFabric(t *testing.T) {
 	f := newGroupsFixture(t, 0)
 	_, err := f.ep3.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, groupsdef.AddGroupRequest{GroupId: 1})
 	var sce im.StatusCodeError
-	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedAccess {
+	if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusUnsupportedAccess {
 		t.Fatalf("command without a fabric: %v, want UnsupportedAccess", err)
 	}
 }
@@ -293,11 +293,11 @@ func TestGroupsRejectsWrongFieldsAndUnknownCommands(t *testing.T) {
 	t.Parallel()
 	f := newGroupsFixture(t, 0)
 	for _, cmd := range []uint32{0x00, 0x01, 0x02, 0x03, 0x05} {
-		if _, status := f.invoke(t, f.ep3, datatype.CommandID(cmd), map[uint8]any{}); status != im.StatusInvalidCommand {
+		if _, status := f.invoke(t, f.ep3, datatype.CommandID(cmd), map[uint8]any{}); status != contract.StatusInvalidCommand {
 			t.Errorf("command 0x%02X with the wrong fields: %v, want InvalidCommand", cmd, status)
 		}
 	}
-	if _, status := f.invoke(t, f.ep3, 0x09, nil); status != im.StatusUnsupportedCommand {
+	if _, status := f.invoke(t, f.ep3, 0x09, nil); status != contract.StatusUnsupportedCommand {
 		t.Errorf("unknown command: %v, want UnsupportedCommand", status)
 	}
 	if _, err := f.ep3.MatterWrite(f.ctx, 0x0000, uint8(0)); err == nil {

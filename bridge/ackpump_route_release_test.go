@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
@@ -146,7 +147,7 @@ func TestSubscribeExchangeLeavesNoReplyRoute(t *testing.T) {
 		if !held {
 			t.Fatal("the priming report waits for no acknowledgement; the test needs it tracked")
 		}
-		status, err := EncodeStatusResponse(im.StatusResponse{Status: im.StatusSuccess})
+		status, err := EncodeStatusResponse(im.StatusResponse{Status: contract.StatusSuccess})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -239,7 +240,7 @@ func TestSubscribeResponseWaitsForThePrimingReportsAck(t *testing.T) {
 		if report, _, ok := readOneIMDatagram(t, peerConn, peerSess, 5*time.Second); !ok || report.Opcode != im.OpcodeReportData {
 			t.Fatalf("first reply = (%v, opcode %#x), want the priming ReportData", ok, report.Opcode)
 		}
-		status, err := EncodeStatusResponse(im.StatusResponse{Status: im.StatusSuccess})
+		status, err := EncodeStatusResponse(im.StatusResponse{Status: contract.StatusSuccess})
 		if err != nil {
 			t.Fatal(err)
 		}

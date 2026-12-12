@@ -53,7 +53,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The defaults of matter.js's added state (SwitchServer.ts:14-15,
@@ -378,7 +377,7 @@ func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) {
 // caller holds s.mu.
 func (s *Server) assertPositionInRange(position uint8) error {
 	if position >= s.numberOfPositions {
-		return spec.Errorf(im.StatusConstraintError, "%w", fmt.Errorf("%w: position %d invalid", ErrPositionOutOfRange, position))
+		return spec.Errorf(contract.StatusConstraintError, "%w", fmt.Errorf("%w: position %d invalid", ErrPositionOutOfRange, position))
 	}
 	return nil
 }

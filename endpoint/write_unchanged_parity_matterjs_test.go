@@ -90,7 +90,7 @@ func TestUnchangedWriteKeepsTheDataVersionParity(t *testing.T) {
 			t.Fatalf("%s: %+v", s.name, resp.Responses)
 		}
 		for _, r := range resp.Responses {
-			if r.Status.Status != im.StatusSuccess {
+			if r.Status.Status != contract.StatusSuccess {
 				t.Fatalf("%s: %+v", s.name, resp.Responses)
 			}
 		}

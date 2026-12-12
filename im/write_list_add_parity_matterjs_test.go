@@ -6,6 +6,7 @@ package im
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -29,7 +30,7 @@ func TestListAddMarkerParityMatterJS(t *testing.T) {
 	t.Run("answers a lone ADD with BUSY and does not write it", func(t *testing.T) {
 		t.Parallel()
 		d, exchange := newHoldNode()
-		wantStatuses(t, "lone ADD", exchange().write(false, holdWrite{add(nodeLabel), "x"}), StatusBusy)
+		wantStatuses(t, "lone ADD", exchange().write(false, holdWrite{add(nodeLabel), "x"}), contract.StatusBusy)
 		if _, ok := d.values[holdNodeLabel]; ok {
 			t.Fatal("a BUSY ADD was written")
 		}
@@ -40,17 +41,17 @@ func TestListAddMarkerParityMatterJS(t *testing.T) {
 		_, exchange := newHoldNode()
 		wantStatuses(t, "replace then ADD", exchange().write(false,
 			holdWrite{nodeLabel, ""}, holdWrite{add(nodeLabel), "a"}, holdWrite{add(nodeLabel), "b"}),
-			StatusSuccess, StatusSuccess, StatusSuccess)
+			contract.StatusSuccess, contract.StatusSuccess, contract.StatusSuccess)
 	})
 
 	t.Run("keeps the marker across the chunks of one interaction", func(t *testing.T) {
 		t.Parallel()
 		_, exchange := newHoldNode()
 		x := exchange()
-		wantStatuses(t, "first chunk", x.write(true, holdWrite{nodeLabel, ""}), StatusSuccess)
-		wantStatuses(t, "second chunk", x.write(false, holdWrite{add(nodeLabel), "a"}), StatusSuccess)
+		wantStatuses(t, "first chunk", x.write(true, holdWrite{nodeLabel, ""}), contract.StatusSuccess)
+		wantStatuses(t, "second chunk", x.write(false, holdWrite{add(nodeLabel), "a"}), contract.StatusSuccess)
 		// A new interaction starts without a marker.
-		wantStatuses(t, "next interaction", exchange().write(false, holdWrite{add(nodeLabel), "b"}), StatusBusy)
+		wantStatuses(t, "next interaction", exchange().write(false, holdWrite{add(nodeLabel), "b"}), contract.StatusBusy)
 	})
 
 	t.Run("answers an ADD after another attribute's write with BUSY, and the BUSY leaves the marker", func(t *testing.T) {
@@ -58,13 +59,13 @@ func TestListAddMarkerParityMatterJS(t *testing.T) {
 		_, exchange := newHoldNode()
 		wantStatuses(t, "ADD after another attribute", exchange().write(false,
 			holdWrite{location, "XX"}, holdWrite{add(nodeLabel), "a"}, holdWrite{add(location), "YY"}),
-			StatusSuccess, StatusBusy, StatusSuccess)
+			contract.StatusSuccess, contract.StatusBusy, contract.StatusSuccess)
 	})
 
 	t.Run("answers an ADD without an endpoint with BUSY", func(t *testing.T) {
 		t.Parallel()
 		_, exchange := newHoldNode()
 		wantStatuses(t, "wildcard ADD", exchange().write(false, holdWrite{nodeLabel, ""}, holdWrite{wildcardAdd, "a"}),
-			StatusSuccess, StatusBusy)
+			contract.StatusSuccess, contract.StatusBusy)
 	})
 }

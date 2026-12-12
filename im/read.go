@@ -557,7 +557,7 @@ func rewindOrPanic(enc *tlv.Encoder, mark tlv.Mark) {
 // could not be encoded or scoped. A list element's path names the whole
 // attribute (no ListIndex, no append).
 func (rep AttributeReport) failure() AttributeReport {
-	f := AttributeReport{Path: rep.Path, IsStatus: true, Status: StatusIB{Status: StatusFailure}}
+	f := AttributeReport{Path: rep.Path, IsStatus: true, Status: StatusIB{Status: contract.StatusFailure}}
 	f.Path.ListAppend, f.Path.HasListIndex, f.Path.ListIndex = false, false, 0
 	return f
 }
@@ -848,7 +848,7 @@ type EventReadAuthorizer struct {
 // (packages/protocol/src/action/server/EventReadResponse.ts:277-284 at
 // db91886c).
 type EventPathChecker interface {
-	EventPathStatus(path ConcreteEventPath) StatusCode
+	EventPathStatus(path ConcreteEventPath) contract.Status
 }
 
 // Allows reports whether the accessing subject may read the events of
@@ -1014,21 +1014,21 @@ func isGlobalAttributeID(attrID datatype.AttributeID) bool {
 // another order — the count first (:635-641), the paths at :699 after the
 // KeepSubscriptions teardown and the no-paths check — so its dispatcher
 // counts before it calls this.
-func ValidateReadPaths(attrs []ConcreteAttributePath, events []ConcreteEventPath) StatusCode {
+func ValidateReadPaths(attrs []ConcreteAttributePath, events []ConcreteEventPath) contract.Status {
 	for _, p := range attrs {
 		if !p.HasCluster && p.HasAttribute && !isGlobalAttributeID(p.Attribute) {
-			return StatusInvalidAction
+			return contract.StatusInvalidAction
 		}
 	}
 	for _, p := range events {
 		if !p.HasCluster && p.HasEvent {
-			return StatusInvalidAction
+			return contract.StatusInvalidAction
 		}
 	}
 	if len(attrs)+len(events) > MaxReadPaths {
-		return StatusPathsExhausted
+		return contract.StatusPathsExhausted
 	}
-	return StatusSuccess
+	return contract.StatusSuccess
 }
 
 // DedupAttributePaths returns paths with every repeat of an earlier
@@ -1086,16 +1086,16 @@ func deniedEventPathStatuses(ctx context.Context, auth EventReadAuthorizer, path
 		if !p.HasEndpoint || !p.HasCluster || !p.HasEvent {
 			continue
 		}
-		status := StatusSuccess
+		status := contract.StatusSuccess
 		switch {
 		case p.HasNode && p.Node != localNodeID:
-			status = StatusUnsupportedNode
+			status = contract.StatusUnsupportedNode
 		case !auth.allowsAt(ctx, p.Endpoint, p.Cluster, datatype.PrivilegeView):
-			status = StatusUnsupportedAccess
+			status = contract.StatusUnsupportedAccess
 		case auth.Paths != nil && !auth.Paths.EventPathStatus(p).IsSuccess():
 			status = auth.Paths.EventPathStatus(p)
 		case !auth.Allows(ctx, p.Endpoint, p.Cluster):
-			status = StatusUnsupportedAccess
+			status = contract.StatusUnsupportedAccess
 		}
 		if !status.IsSuccess() {
 			out = append(out, EventReport{Path: p, IsStatus: true, Status: StatusIB{Status: status}})

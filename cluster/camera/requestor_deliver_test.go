@@ -14,8 +14,8 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/camera"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // gatedPort is a RequestorPort whose Offer signals entered and waits for
@@ -181,7 +181,7 @@ func TestRequestorHeldSignalAfterRegisterAndRemove(t *testing.T) {
 	f.r.RemoveSession(wrdef.KeyOf(makeSession(withID(7), withPeer(datatype.NodeID(peerNode)), withFabric(fabric1))))
 	unlock()
 
-	wantStatus(t, settled(t, out), im.StatusNotFound)
+	wantStatus(t, settled(t, out), contract.StatusNotFound)
 	if got := f.rec.delivered("offer"); len(got) != 0 {
 		t.Fatalf("offers %v", got)
 	}

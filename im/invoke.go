@@ -104,12 +104,12 @@ type DelayReportData struct {
 // field's range a ValidationError (ConstraintError).
 type invokeDecodeStatusError struct {
 	msg    string
-	status StatusCode
+	status contract.Status
 }
 
-func (e invokeDecodeStatusError) Error() string                { return e.msg }
-func (e invokeDecodeStatusError) MatterStatusCode() StatusCode { return e.status }
-func (invokeDecodeStatusError) Is(target error) bool           { return target == ErrInvalidInvokeRequest }
+func (e invokeDecodeStatusError) Error() string                     { return e.msg }
+func (e invokeDecodeStatusError) MatterStatusCode() contract.Status { return e.status }
+func (invokeDecodeStatusError) Is(target error) bool                { return target == ErrInvalidInvokeRequest }
 
 // readDelayReportData decodes the DelayReportData structure whose opening
 // element el is.
@@ -118,7 +118,7 @@ func readDelayReportData(dec *tlv.Decoder, el tlv.Element) (*DelayReportData, er
 		if el.IsContainer {
 			_ = skipContainer(dec)
 		}
-		return nil, invokeDecodeStatusError{"im: invalid InvokeRequest: DelayReportData not a structure", StatusInvalidAction}
+		return nil, invokeDecodeStatusError{"im: invalid InvokeRequest: DelayReportData not a structure", contract.StatusInvalidAction}
 	}
 	out := &DelayReportData{}
 	var later laterErrors
@@ -142,10 +142,10 @@ func readDelayReportData(dec *tlv.Decoder, el tlv.Element) (*DelayReportData, er
 			continue
 		}
 		if f.Type < tlv.TypeUnsignedInt1 || f.Type > tlv.TypeUnsignedInt8 {
-			return nil, invokeDecodeStatusError{"im: invalid InvokeRequest: DelayReportData field is not an unsigned integer", StatusInvalidAction}
+			return nil, invokeDecodeStatusError{"im: invalid InvokeRequest: DelayReportData field is not an unsigned integer", contract.StatusInvalidAction}
 		}
 		if f.Uint > 0xFFFF {
-			_ = later.keep(invokeDecodeStatusError{"im: invalid InvokeRequest: DelayReportData field exceeds uint16", StatusConstraintError})
+			_ = later.keep(invokeDecodeStatusError{"im: invalid InvokeRequest: DelayReportData field exceeds uint16", contract.StatusConstraintError})
 			continue
 		}
 		if f.Tag.Number == 0 {
@@ -171,7 +171,7 @@ type CommandInvocation struct {
 	// requestTlv.validate throws (packages/protocol/src/action/server/
 	// CommandInvokeResponse.ts:484-487 at db021da0, the failure the
 	// command's status :509-546).
-	DecodeStatus StatusCode
+	DecodeStatus contract.Status
 	// fieldsNotStructure records that CommandFields was no structure —
 	// DecodeStatus is INVALID_COMMAND then, the reader not called: a
 	// client decoding a response refuses it ([readInvokeResponseIB]).
@@ -460,7 +460,7 @@ func readCommandFields(dec *tlv.Decoder, el tlv.Element, fieldsReader CommandFie
 		if err != nil {
 			return err
 		}
-		inv.Fields, inv.DecodeStatus, inv.fieldsNotStructure = nil, StatusInvalidCommand, true
+		inv.Fields, inv.DecodeStatus, inv.fieldsNotStructure = nil, contract.StatusInvalidCommand, true
 		return nil
 	}
 	f, err := fieldsReader(inv.Path, dec, el)
@@ -640,12 +640,12 @@ type InvokeResponseEntry struct {
 // packages/node/src/node/server/InteractionServer.ts:198
 // (`#maxPathsPerInvoke = node.state.basicInformation.maxPathsPerInvoke ??
 // DEFAULT_MAX_PATHS_PER_INVOKE`) and :1017, the limit the node advertises.
-func ValidateInvokeBatch(req InvokeRequest, maxPaths int) StatusCode {
+func ValidateInvokeBatch(req InvokeRequest, maxPaths int) contract.Status {
 	if maxPaths <= 0 {
 		maxPaths = DefaultMaxPathsPerInvoke
 	}
 	if len(req.Invokes) > maxPaths {
-		return StatusInvalidAction
+		return contract.StatusInvalidAction
 	}
 	multiple := len(req.Invokes) > 1
 	seenPaths := make(map[[3]uint32]struct{}, len(req.Invokes))
@@ -655,32 +655,32 @@ func ValidateInvokeBatch(req InvokeRequest, maxPaths int) StatusCode {
 		if inv.Path == nil {
 			// No path: no command to run or to answer (set programmatically
 			// only; the decoder always yields one).
-			return StatusInvalidAction
+			return contract.StatusInvalidAction
 		}
 		p, concrete := inv.Path.(ConcreteCommandPath)
 		if !concrete {
 			// Wildcard-endpoint invoke: legal only as the sole command.
 			if multiple {
-				return StatusInvalidAction
+				return contract.StatusInvalidAction
 			}
 			continue
 		}
 		if multiple && !inv.HasCommandRef {
-			return StatusInvalidAction
+			return contract.StatusInvalidAction
 		}
 		key := [3]uint32{uint32(p.Endpoint), uint32(p.Cluster), uint32(p.Command)}
 		if _, dup := seenPaths[key]; dup {
-			return StatusInvalidAction
+			return contract.StatusInvalidAction
 		}
 		seenPaths[key] = struct{}{}
 		if inv.HasCommandRef {
 			if _, dup := seenRefs[inv.CommandRef]; dup {
-				return StatusInvalidAction
+				return contract.StatusInvalidAction
 			}
 			seenRefs[inv.CommandRef] = struct{}{}
 		}
 	}
-	return StatusSuccess
+	return contract.StatusSuccess
 }
 
 // CommandFieldsWriter is the encoder counterpart of [CommandFieldsReader].
@@ -729,7 +729,7 @@ func (ent InvokeResponseEntry) marshal(enc *tlv.Encoder, fieldsWriter CommandFie
 
 // pathStatusEntry is the CommandStatusIB answering the command of the
 // concrete path p with status.
-func pathStatusEntry(inv CommandInvocation, p ConcreteCommandPath, status StatusCode) InvokeResponseEntry {
+func pathStatusEntry(inv CommandInvocation, p ConcreteCommandPath, status contract.Status) InvokeResponseEntry {
 	return InvokeResponseEntry{
 		Path:          p,
 		CommandRef:    inv.CommandRef,
@@ -770,9 +770,9 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 	// keyed on the auth mode alone (matter.js
 	// packages/protocol/src/interaction/FabricAccessControl.ts:189-191 at
 	// db91886c, `authMode === Pase && isCommissioning`).
-	ctx = WithAuthority(ctx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege datatype.Privilege) StatusCode {
+	ctx = WithAuthority(ctx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege datatype.Privilege) contract.Status {
 		if g.pase {
-			return StatusSuccess
+			return contract.StatusSuccess
 		}
 		return checkSubjectACL(g.ctx, g.aclChecker, g.subject, endpoint, clusterID, privilege)
 	})
@@ -803,7 +803,7 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 				continue
 			}
 			for _, res := range wild.InvokeAuthorized(ctx, subject, wp, inv.Fields, g.wildcardTarget) {
-				if res.Status == StatusSuccess && isNoResponse(res.Response) {
+				if res.Status == contract.StatusSuccess && isNoResponse(res.Response) {
 					// Answered with nothing at this endpoint ([NoResponse]),
 					// as a concrete command below (Fable's read of sub
 					// round 1, C-1).
@@ -834,7 +834,7 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 			continue
 		}
 		res := d.Invoke(ctx, subject, at, inv.Fields)
-		if res.Status == StatusSuccess && isNoResponse(res.Response) {
+		if res.Status == contract.StatusSuccess && isNoResponse(res.Response) {
 			// The handler answers the command with nothing ([NoResponse]).
 			continue
 		}
@@ -855,7 +855,7 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 // failure as that endpoint's status); no target, no status.
 func undecodedWildcardEntries(ctx context.Context, wild AuthorizingInvoker, g *invokeGate, inv CommandInvocation, path WildcardCommandPath) []InvokeResponseEntry {
 	var out []InvokeResponseEntry
-	wild.InvokeAuthorized(ctx, g.subject, path, nil, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID) StatusCode {
+	wild.InvokeAuthorized(ctx, g.subject, path, nil, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID) contract.Status {
 		if status := g.wildcardTarget(endpoint, clusterID, commandID); !status.IsSuccess() {
 			return status
 		}
@@ -949,7 +949,7 @@ func (g *invokeGate) invokePrivilege(p ConcreteCommandPath) datatype.Privilege {
 
 // concrete returns Success when the command of a concrete path may be
 // dispatched, otherwise the status its path answers.
-func (g *invokeGate) concrete(at ConcreteCommandPath) StatusCode {
+func (g *invokeGate) concrete(at ConcreteCommandPath) contract.Status {
 	// ACL gate. PASE skips ACL: commissioning invokes arrive before
 	// the fabric's ACL entry exists (fabricIndex==0) and continue
 	// over the same PASE channel after AddNOC adopted it onto the
@@ -992,7 +992,7 @@ func (g *invokeGate) concrete(at ConcreteCommandPath) StatusCode {
 	// :287-290, timed :292); connectedhomeip CheckCommandFlags
 	// (src/app/InteractionModelEngine.cpp:1875-1884 at 6170af84).
 	if g.refusesLargeMessage(at.Cluster, at.Command) {
-		return StatusInvalidTransportType
+		return contract.StatusInvalidTransportType
 	}
 	// A fabric-scoped command needs an accessing fabric: invoked on a
 	// session without one — PASE before AddNOC, or a session whose fabric
@@ -1002,22 +1002,22 @@ func (g *invokeGate) concrete(at ConcreteCommandPath) StatusCode {
 	// at db021da0 (`limits.fabricScoped && !this.session.fabric`). Found by
 	// the CHIP Python harness: TC-IDM-1.2 step 5 sends KeySetRead over PASE.
 	if !HasAccessingFabric(g.fabricIndex) && schema.IsFabricScopedInvoke(at.Cluster, at.Command) {
-		return StatusUnsupportedAccess
+		return contract.StatusUnsupportedAccess
 	}
 	// A timed-required command ("T") outside a timed interaction answers
 	// NeedsTimedInteraction for its own path, after the access and
 	// fabric checks — matter.js CommandInvokeResponse.ts:292-295.
 	if !g.timed && g.isTimed(at) {
-		return StatusNeedsTimedInteraction
+		return contract.StatusNeedsTimedInteraction
 	}
-	return StatusSuccess
+	return contract.StatusSuccess
 }
 
 // wildcardTarget is the [CommandAuthorizer] of a wildcard path's
 // endpoints: the command's privilege, its Large Message quality against the
 // session, its fabric scope and its timed quality at the endpoint (#wildcardTargetOf,
 // CommandInvokeResponse.ts:367-398 at db021da0).
-func (g *invokeGate) wildcardTarget(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID) StatusCode {
+func (g *invokeGate) wildcardTarget(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID) contract.Status {
 	at := ConcreteCommandPath{Endpoint: endpoint, Cluster: clusterID, Command: commandID}
 	if !g.pase {
 		if status := checkSubjectACL(g.ctx, g.aclChecker, g.subject, endpoint, clusterID, g.invokePrivilege(at)); !status.IsSuccess() {
@@ -1028,17 +1028,17 @@ func (g *invokeGate) wildcardTarget(endpoint datatype.EndpointNumber, clusterID 
 	// is left out of the targets, after the authority check —
 	// CommandInvokeResponse.ts:378-386 at db021da0.
 	if g.refusesLargeMessage(clusterID, commandID) {
-		return StatusInvalidTransportType
+		return contract.StatusInvalidTransportType
 	}
 	// CommandInvokeResponse.ts:388 at db021da0, the same check at a
 	// wildcard path's endpoint.
 	if !HasAccessingFabric(g.fabricIndex) && schema.IsFabricScopedInvoke(clusterID, commandID) {
-		return StatusUnsupportedAccess
+		return contract.StatusUnsupportedAccess
 	}
 	if !g.timed && g.isTimed(at) {
-		return StatusNeedsTimedInteraction
+		return contract.StatusNeedsTimedInteraction
 	}
-	return StatusSuccess
+	return contract.StatusSuccess
 }
 
 // resultEntry is the InvokeResponse entry of a dispatched command's
@@ -1053,10 +1053,10 @@ func resultEntry(inv CommandInvocation, res InvokeResult) InvokeResponseEntry {
 		HasCommandRef: inv.HasCommandRef,
 	}
 	switch {
-	case res.Status != StatusSuccess:
+	case res.Status != contract.StatusSuccess:
 		status := res.Status
 		if res.HasClusterStatus {
-			status = StatusFailure
+			status = contract.StatusFailure
 		}
 		ent.IsStatus = true
 		ent.Status = StatusIB{Status: status, ClusterStatus: res.ClusterStatus, HasClusterStatus: res.HasClusterStatus}
@@ -1066,7 +1066,7 @@ func resultEntry(inv CommandInvocation, res InvokeResult) InvokeResponseEntry {
 	default:
 		// Status-only success path: explicit StatusIB(Success).
 		ent.IsStatus = true
-		ent.Status = StatusIB{Status: StatusSuccess}
+		ent.Status = StatusIB{Status: contract.StatusSuccess}
 	}
 	return ent
 }

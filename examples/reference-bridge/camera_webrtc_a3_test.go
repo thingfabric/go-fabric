@@ -14,7 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
 )
 
 // TestCameraSimSolicitOfferCountsStreamsA3: a session SolicitOffer opened
@@ -35,7 +35,7 @@ func TestCameraSimSolicitOfferCountsStreamsA3(t *testing.T) {
 	resp, status := simInvoke(provider, wpdef.CmdSolicitOffer, wpdef.SolicitOfferRequest{
 		StreamUsage: wpdef.StreamUsageLiveView, OriginatingEndpointId: 1, VideoStreamId: &nv, AudioStreamId: &na,
 	})
-	if status != im.StatusSuccess {
+	if status != contract.StatusSuccess {
 		t.Fatalf("SolicitOffer: %v", status)
 	}
 	id := resp.(wpdef.SolicitOfferResponse).WebRtcSessionId
@@ -43,16 +43,16 @@ func TestCameraSimSolicitOfferCountsStreamsA3(t *testing.T) {
 		t.Fatalf("reference counts after SolicitOffer %d/%d, want %d/%d", v, a, v0+1, a0+1)
 	}
 	avsm := c.camera.CameraAvStreamManagement().Underlying()
-	if _, status := simInvoke(avsm, csdef.CmdVideoStreamDeallocate, csdef.VideoStreamDeallocateRequest{VideoStreamId: video}); status != im.StatusInvalidInState {
+	if _, status := simInvoke(avsm, csdef.CmdVideoStreamDeallocate, csdef.VideoStreamDeallocateRequest{VideoStreamId: video}); status != contract.StatusInvalidInState {
 		t.Fatalf("VideoStreamDeallocate of a stream a solicited session names: %v, want INVALID_IN_STATE", status)
 	}
-	if _, status := simInvoke(provider, wpdef.CmdEndSession, wpdef.EndSessionRequest{WebRtcSessionId: id, Reason: uint8(wpdef.WebRTCEndReasonUserHangup)}); status != im.StatusSuccess {
+	if _, status := simInvoke(provider, wpdef.CmdEndSession, wpdef.EndSessionRequest{WebRtcSessionId: id, Reason: uint8(wpdef.WebRTCEndReasonUserHangup)}); status != contract.StatusSuccess {
 		t.Fatalf("EndSession: %v", status)
 	}
 	if v, a := simRefCounts(t, c); v != v0 || a != a0 {
 		t.Fatalf("reference counts after EndSession %d/%d, want %d/%d", v, a, v0, a0)
 	}
-	if _, status := simInvoke(avsm, csdef.CmdVideoStreamDeallocate, csdef.VideoStreamDeallocateRequest{VideoStreamId: video}); status != im.StatusSuccess {
+	if _, status := simInvoke(avsm, csdef.CmdVideoStreamDeallocate, csdef.VideoStreamDeallocateRequest{VideoStreamId: video}); status != contract.StatusSuccess {
 		t.Fatalf("VideoStreamDeallocate after EndSession: %v", status)
 	}
 }

@@ -8,10 +8,10 @@ import (
 	"testing"
 
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/thermo"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // droppingSchedulePort stands for a device whose program changes while it
@@ -49,7 +49,7 @@ func TestSetActiveScheduleRequestDoesNotStoreAHandleDroppedMeanwhile(t *testing.
 	if err == nil {
 		t.Fatal("the request was accepted for a schedule the device dropped")
 	}
-	if got := statusOfErr(t, err); got != im.StatusInvalidCommand {
+	if got := statusOfErr(t, err); got != contract.StatusInvalidCommand {
 		t.Errorf("status %v, want INVALID_COMMAND", got)
 	}
 	if h := srv.ActiveScheduleHandle(); h != nil {

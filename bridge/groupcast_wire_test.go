@@ -12,8 +12,8 @@ import (
 	"bytes"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -62,11 +62,11 @@ func u8ptr(v uint8) *uint8 { return &v }
 
 // gcStatus invokes a Groupcast command and returns the status it
 // answered with (Success for a response).
-func (gh *groupsHarness) gcStatus(t *testing.T, cmd datatype.CommandID, fields func(enc *tlv.Encoder)) im.StatusCode {
+func (gh *groupsHarness) gcStatus(t *testing.T, cmd datatype.CommandID, fields func(enc *tlv.Encoder)) contract.Status {
 	t.Helper()
 	_, _, status, isStatus := invokeResult(t, gh.invoke(0, gcCluster, cmd, fields))
 	if !isStatus {
-		return im.StatusSuccess
+		return contract.StatusSuccess
 	}
 	return status
 }
@@ -78,7 +78,7 @@ func TestGroupcastCommandsOverTheWire(t *testing.T) {
 		lamps := gh.lampIDs()
 		key := bytes.Repeat([]byte{0x3C}, 16)
 
-		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0101, lamps, 0x0042, key, bptr(true), nil, u8ptr(0))); st != im.StatusSuccess {
+		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0101, lamps, 0x0042, key, bptr(true), nil, u8ptr(0))); st != contract.StatusSuccess {
 			t.Fatalf("JoinGroup: %v", st)
 		}
 		membership := gh.readAttributeData(t, 0, gcCluster, 0x0000, true)
@@ -109,19 +109,19 @@ func TestGroupcastCommandsOverTheWire(t *testing.T) {
 			enc.PutUint(tlv.ContextTag(0), 0x0101)
 			enc.PutUint(tlv.ContextTag(1), 0x0043)
 			enc.PutOctets(tlv.ContextTag(2), key)
-		}); st != im.StatusSuccess {
+		}); st != contract.StatusSuccess {
 			t.Errorf("UpdateGroupKey: %v", st)
 		}
 		if st := gh.gcStatus(t, 0x04, func(enc *tlv.Encoder) {
 			enc.PutUint(tlv.ContextTag(0), 0x0101)
 			enc.PutBool(tlv.ContextTag(1), false)
-		}); st != im.StatusSuccess {
+		}); st != contract.StatusSuccess {
 			t.Errorf("ConfigureAuxiliaryAcl: %v", st)
 		}
 		if st := gh.gcStatus(t, 0x05, func(enc *tlv.Encoder) {
 			enc.PutUint(tlv.ContextTag(0), 1)
 			enc.PutUint(tlv.ContextTag(1), 10)
-		}); st != im.StatusSuccess {
+		}); st != contract.StatusSuccess {
 			t.Errorf("GroupcastTesting: %v", st)
 		}
 		if v := gh.readAttributeData(t, 0, gcCluster, 0x0004, false); v.El.Uint != uint64(gh.fabric) {
@@ -155,64 +155,64 @@ func TestGroupcastMalformedPayloadsOverTheWire(t *testing.T) {
 		for name, tc := range map[string]struct {
 			cmd    datatype.CommandID
 			fields func(enc *tlv.Encoder)
-			want   im.StatusCode
+			want   contract.Status
 		}{
 			"JoinGroup without KeySetId": {0x00, func(enc *tlv.Encoder) {
 				enc.PutUint(tlv.ContextTag(0), 1)
 				enc.StartArray(tlv.ContextTag(1))
 				_ = enc.EndContainer()
-			}, im.StatusInvalidCommand},
+			}, contract.StatusInvalidCommand},
 			"JoinGroup Endpoints not a list": {0x00, func(enc *tlv.Encoder) {
 				enc.PutUint(tlv.ContextTag(0), 1)
 				enc.PutUint(tlv.ContextTag(1), 2)
 				enc.PutUint(tlv.ContextTag(2), 1)
-			}, im.StatusInvalidCommand},
+			}, contract.StatusInvalidCommand},
 			"JoinGroup endpoint entry not an integer": {0x00, func(enc *tlv.Encoder) {
 				enc.PutUint(tlv.ContextTag(0), 1)
 				enc.StartArray(tlv.ContextTag(1))
 				enc.PutUTF8(tlv.AnonymousTag(), "x")
 				_ = enc.EndContainer()
 				enc.PutUint(tlv.ContextTag(2), 1)
-			}, im.StatusInvalidCommand},
+			}, contract.StatusInvalidCommand},
 			"JoinGroup GroupId overflow": {0x00, func(enc *tlv.Encoder) {
 				enc.PutUint(tlv.ContextTag(0), 0x1_0000)
 				enc.StartArray(tlv.ContextTag(1))
 				enc.PutUint(tlv.AnonymousTag(), 2)
 				_ = enc.EndContainer()
 				enc.PutUint(tlv.ContextTag(2), 1)
-			}, im.StatusConstraintError},
+			}, contract.StatusConstraintError},
 			"JoinGroup Key not octets": {0x00, func(enc *tlv.Encoder) {
 				joinGroupFields(1, []datatype.EndpointNumber{2}, 1, nil, nil, nil, nil)(enc)
 				enc.PutUTF8(tlv.ContextTag(3), "key")
-			}, im.StatusInvalidCommand},
+			}, contract.StatusInvalidCommand},
 			"JoinGroup UseAuxiliaryAcl not a bool": {0x00, func(enc *tlv.Encoder) {
 				joinGroupFields(1, []datatype.EndpointNumber{2}, 1, nil, nil, nil, nil)(enc)
 				enc.PutUint(tlv.ContextTag(4), 1)
-			}, im.StatusInvalidCommand},
+			}, contract.StatusInvalidCommand},
 			"JoinGroup McastAddrPolicy overflow": {0x00, func(enc *tlv.Encoder) {
 				joinGroupFields(1, []datatype.EndpointNumber{2}, 1, nil, nil, nil, nil)(enc)
 				enc.PutUint(tlv.ContextTag(6), 0x100)
-			}, im.StatusConstraintError},
-			"LeaveGroup without GroupId": {0x01, func(*tlv.Encoder) {}, im.StatusInvalidCommand},
-			"LeaveGroup empty Endpoints": {0x01, leaveGroupFields(1, []datatype.EndpointNumber{}), im.StatusConstraintError},
+			}, contract.StatusConstraintError},
+			"LeaveGroup without GroupId": {0x01, func(*tlv.Encoder) {}, contract.StatusInvalidCommand},
+			"LeaveGroup empty Endpoints": {0x01, leaveGroupFields(1, []datatype.EndpointNumber{}), contract.StatusConstraintError},
 			"UpdateGroupKey without KeySetId": {0x03, func(enc *tlv.Encoder) {
 				enc.PutUint(tlv.ContextTag(0), 1)
-			}, im.StatusInvalidCommand},
+			}, contract.StatusInvalidCommand},
 			"ConfigureAuxiliaryAcl without the flag": {0x04, func(enc *tlv.Encoder) {
 				enc.PutUint(tlv.ContextTag(0), 1)
-			}, im.StatusInvalidCommand},
-			"GroupcastTesting without TestOperation": {0x05, func(*tlv.Encoder) {}, im.StatusInvalidCommand},
+			}, contract.StatusInvalidCommand},
+			"GroupcastTesting without TestOperation": {0x05, func(*tlv.Encoder) {}, contract.StatusInvalidCommand},
 			"GroupcastTesting TestOperation not an integer": {0x05, func(enc *tlv.Encoder) {
 				enc.PutBool(tlv.ContextTag(0), true)
-			}, im.StatusInvalidCommand},
+			}, contract.StatusInvalidCommand},
 			// The Sender feature makes EnableSenderTesting a legal value.
 			"GroupcastTesting EnableSenderTesting": {0x05, func(enc *tlv.Encoder) {
 				enc.PutUint(tlv.ContextTag(0), 2)
-			}, im.StatusSuccess},
+			}, contract.StatusSuccess},
 			"GroupcastTesting DurationSeconds overflow": {0x05, func(enc *tlv.Encoder) {
 				enc.PutUint(tlv.ContextTag(0), 1)
 				enc.PutUint(tlv.ContextTag(1), 0x1_0000)
-			}, im.StatusConstraintError},
+			}, contract.StatusConstraintError},
 		} {
 			if got := gh.gcStatus(t, tc.cmd, tc.fields); got != tc.want {
 				t.Errorf("%s: %v, want %v", name, got, tc.want)
@@ -223,7 +223,7 @@ func TestGroupcastMalformedPayloadsOverTheWire(t *testing.T) {
 			enc.PutUint(tlv.ContextTag(0), 0)
 			enc.StartStruct(tlv.ContextTag(9))
 			_ = enc.EndContainer()
-		}); st != im.StatusSuccess {
+		}); st != contract.StatusSuccess {
 			t.Errorf("unknown field: %v", st)
 		}
 	})
@@ -248,7 +248,7 @@ func TestACLWriteWithAuxiliaryTypeOverTheWire(t *testing.T) {
 			_ = enc.EndContainer()
 			_ = enc.EndContainer()
 		})
-		if status != uint64(im.StatusFailure) {
+		if status != uint64(contract.StatusFailure) {
 			t.Fatalf("ACL write with AuxiliaryType: status 0x%02X, want Failure", status)
 		}
 	})

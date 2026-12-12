@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
@@ -98,7 +97,7 @@ func TestTemperatureControlHandleEmitAndVeto(t *testing.T) {
 	if err := srv.Handle(tc.CmdSetTemperature, nil); err != nil {
 		t.Fatalf("Handle(nil): %v", err)
 	}
-	if _, err := srv.MatterInvoke(ctx, tc.CmdSetTemperature, req); statusOf(err) != im.StatusConstraintError {
+	if _, err := srv.MatterInvoke(ctx, tc.CmdSetTemperature, req); statusOf(err) != contract.StatusConstraintError {
 		t.Errorf("after nil: %v, want the server's ConstraintError", err)
 	}
 	if err := srv.Handle(0x42, func(context.Context, any) (any, error) { return nil, nil }); !errors.Is(err, specserver.ErrNotAccepted) {
@@ -110,7 +109,7 @@ func TestTemperatureControlHandleEmitAndVeto(t *testing.T) {
 
 	ran := false
 	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { ran = true; return nil })
-	if _, err := srv.MatterWrite(ctx, tc.AttrTemperatureSetpoint, int16(-1500)); statusOf(err) != im.StatusUnsupportedWrite {
+	if _, err := srv.MatterWrite(ctx, tc.AttrTemperatureSetpoint, int16(-1500)); statusOf(err) != contract.StatusUnsupportedWrite {
 		t.Errorf("MatterWrite = %v, want UnsupportedWrite", err)
 	}
 	if ran {
@@ -221,8 +220,8 @@ func TestThermostatSetAttributesHoldsTheLimits(t *testing.T) {
 			srv := thermostatServer(t, nil)
 			before := wrapseam.Wrap[tdef.Server](srv).Get()
 			err := srv.SetAttributes(specbase.Values(c.values))
-			if specserver.StatusOf(err) != im.StatusConstraintError {
-				t.Fatalf("SetAttributes: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
+			if specserver.StatusOf(err) != contract.StatusConstraintError {
+				t.Fatalf("SetAttributes: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusConstraintError)
 			}
 			if c.want != nil && !errors.Is(err, c.want) {
 				t.Errorf("SetAttributes = %v, want %v", err, c.want)

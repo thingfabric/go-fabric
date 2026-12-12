@@ -31,6 +31,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -61,7 +62,7 @@ var ErrNoResponse = errors.New("interaction: no response for the command")
 // StatusResponse in place of the expected message
 // (ReceivedStatusResponseError, InteractionMessenger.ts:201-214, :920-923).
 type StatusError struct {
-	Status im.StatusCode
+	Status contract.Status
 	// ClusterStatus is the cluster-specific status, nil when absent.
 	ClusterStatus *uint8
 	// Path is the attribute the status is for — a write's failing path
@@ -382,7 +383,7 @@ func isMessageMissing(err error) bool {
 // (packages/protocol/src/interaction/InteractionMessenger.ts:1075-1087 at
 // db91886c).
 func (m *messenger) sendReportStatus(ctx context.Context, rd *im.ReportData) error {
-	err := m.sendStatus(ctx, im.StatusSuccess)
+	err := m.sendStatus(ctx, contract.StatusSuccess)
 	if err != nil && isAckMissing(err) {
 		m.reportInterruption = reportFinalUnacknowledged
 		if rd.MoreChunkedMessages {
@@ -463,7 +464,7 @@ func (m *messenger) send(ctx context.Context, opcode uint8, payload []byte, ept 
 }
 
 // sendStatus sends a StatusResponse — InteractionMessenger.ts:148-161.
-func (m *messenger) sendStatus(ctx context.Context, status im.StatusCode) error {
+func (m *messenger) sendStatus(ctx context.Context, status contract.Status) error {
 	enc := tlv.NewEncoder()
 	im.StatusResponse{Status: status}.MarshalTLV(enc)
 	b, err := enc.Bytes()
@@ -478,7 +479,7 @@ func (m *messenger) sendStatus(ctx context.Context, status im.StatusCode) error 
 // (InteractionMessenger.ts:1094-1104 at b25ed960).
 func (m *messenger) sendInvalidSubscription(ackWaitAbort <-chan struct{}) error {
 	enc := tlv.NewEncoder()
-	im.StatusResponse{Status: im.StatusInvalidSubscription}.MarshalTLV(enc)
+	im.StatusResponse{Status: contract.StatusInvalidSubscription}.MarshalTLV(enc)
 	b, err := enc.Bytes()
 	if err != nil {
 		return err
@@ -504,7 +505,7 @@ func (m *messenger) next(ctx context.Context, want uint8, ept time.Duration) (*e
 		if err != nil {
 			return nil, fmt.Errorf("%w: StatusResponse: %w", ErrUnexpectedMessage, err)
 		}
-		if sr.Status != im.StatusSuccess {
+		if sr.Status != contract.StatusSuccess {
 			return nil, &StatusError{Status: sr.Status}
 		}
 	}

@@ -17,8 +17,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/camera"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/transport/route"
 )
@@ -202,7 +202,7 @@ func (s *peerPathSession) OpenExchange(ctx context.Context) (bdx.Exchange, error
 type peerStatusError struct{ *interaction.StatusError }
 
 // MatterStatusCode implements [im.StatusCodeError].
-func (e peerStatusError) MatterStatusCode() im.StatusCode { return e.Status }
+func (e peerStatusError) MatterStatusCode() contract.Status { return e.Status }
 
 func (e peerStatusError) Unwrap() error { return e.StatusError }
 

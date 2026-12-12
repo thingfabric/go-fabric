@@ -32,15 +32,15 @@ func groupTargets(first, n int) []bindingdef.TargetStruct {
 }
 
 // bindingWriteStatus is the IM status of a Binding write's error.
-func bindingWriteStatus(err error) im.StatusCode {
+func bindingWriteStatus(err error) contract.Status {
 	if err == nil {
-		return im.StatusSuccess
+		return contract.StatusSuccess
 	}
-	var s interface{ MatterStatusCode() im.StatusCode }
+	var s interface{ MatterStatusCode() contract.Status }
 	if errors.As(err, &s) {
 		return s.MatterStatusCode()
 	}
-	return im.StatusFailure
+	return contract.StatusFailure
 }
 
 // bindingFabricShare is a fabric's share of the table
@@ -66,7 +66,7 @@ func TestBinding_ListIsBounded(t *testing.T) {
 			t.Fatalf("fabric %d writes its %d entries: %v", f, bindingFabricShare, err)
 		}
 	}
-	if st := bindingWriteStatus(func() error { _, err := b.MatterWrite(fabric(5), 0x0000, groupTargets(1, 1)); return err }()); st != im.StatusResourceExhausted {
+	if st := bindingWriteStatus(func() error { _, err := b.MatterWrite(fabric(5), 0x0000, groupTargets(1, 1)); return err }()); st != contract.StatusResourceExhausted {
 		t.Fatalf("fabric 5 writes one entry past the table: status %v, want RESOURCE_EXHAUSTED", st)
 	}
 	if v, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); len(v.([]bindingdef.TargetStruct)) != bindingTableSize {
@@ -85,7 +85,7 @@ func TestBinding_ListIsBounded(t *testing.T) {
 		}
 		_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, list)
 		return err
-	}()); st != im.StatusResourceExhausted {
+	}()); st != contract.StatusResourceExhausted {
 		t.Fatalf("a local writer's list past the table: status %v, want RESOURCE_EXHAUSTED", st)
 	}
 }
@@ -102,7 +102,7 @@ func TestBinding_AFabricIsHeldToItsShare(t *testing.T) {
 	if st := bindingWriteStatus(func() error {
 		_, err := b.MatterWrite(fabric(1), 0x0000, groupTargets(1, bindingTableSize))
 		return err
-	}()); st != im.StatusResourceExhausted {
+	}()); st != contract.StatusResourceExhausted {
 		t.Fatalf("fabric 1 writes the whole table: status %v, want RESOURCE_EXHAUSTED", st)
 	}
 	if _, err := b.MatterWrite(fabric(1), 0x0000, groupTargets(1, bindingFabricShare)); err != nil {
@@ -111,7 +111,7 @@ func TestBinding_AFabricIsHeldToItsShare(t *testing.T) {
 	if st := bindingWriteStatus(func() error {
 		_, err := b.MatterWrite(im.WithListAppendWrite(fabric(1)), 0x0000, groupTargets(1, bindingFabricShare+1))
 		return err
-	}()); st != im.StatusResourceExhausted {
+	}()); st != contract.StatusResourceExhausted {
 		t.Fatalf("fabric 1 appends past its share: status %v, want RESOURCE_EXHAUSTED", st)
 	}
 	if _, err := b.MatterWrite(fabric(2), 0x0000, groupTargets(1, bindingFabricShare)); err != nil {

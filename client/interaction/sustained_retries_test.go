@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -36,7 +37,7 @@ func TestSustainedRetriesPerSubscription(t *testing.T) {
 		}
 		for _, wait := range []time.Duration{2 * time.Second, 6 * time.Second} {
 			r := s.next(t)
-			s.reply(t, r, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, im.StatusBusy))
+			s.reply(t, r, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, contract.StatusBusy))
 			s.clock.waitTimer(t, wait)
 			s.clock.Advance(wait)
 		}
@@ -79,7 +80,7 @@ func TestSustainedRetriesMergeOverTheDefault(t *testing.T) {
 			t.Fatal(err)
 		}
 		r := s.next(t)
-		s.reply(t, r, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, im.StatusBusy))
+		s.reply(t, r, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, contract.StatusBusy))
 		s.clock.waitTimer(t, 2250*time.Millisecond)
 		sub.Close()
 		<-sub.Done()

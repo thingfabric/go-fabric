@@ -10,7 +10,7 @@ import (
 	"sync"
 
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
 )
 
 // resolvedStream is the stream a track got: its id, what it delivers and
@@ -259,7 +259,7 @@ func (m *manager) resolveVideoStreamLocked(ctx context.Context, req videoRequest
 	snapshotCandidates := slices.Clone(liveSnapshots)
 
 	var (
-		lastStatus      im.StatusCode
+		lastStatus      contract.Status
 		hasLastStatus   bool
 		answeredOutside *uint16
 		freed           []func()
@@ -506,7 +506,7 @@ func (m *manager) freeAnUnreferencedVideoStream(ctx context.Context, t target, s
 // packages/ws-controller/src/camera/CameraStreamManager.ts:1716-1732 at
 // 0bd06f2.
 func (m *manager) deallocateFailed(t target, kind StreamKind, id uint16, err error) *freedRoom {
-	if statusIs(err, im.StatusNotFound) {
+	if statusIs(err, contract.StatusNotFound) {
 		m.dropLease(t, kind, id)
 		return &freedRoom{streamID: id, outcome: roomGone}
 	}

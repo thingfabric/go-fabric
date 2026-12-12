@@ -503,11 +503,11 @@ func TestGencommTerms_StoreErrors(t *testing.T) {
 	// payload of the wrong Go type INVALID_COMMAND.
 	_, err := gc.MatterInvoke(caseCtx(), gencommdef.CmdSetTcAcknowledgements, gencommdef.SetTcAcknowledgementsRequest{TcVersion: 1, TcUserResponse: 1})
 	var sce im.StatusCodeError
-	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusFailure || !errors.Is(err, failing.fail) {
+	if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusFailure || !errors.Is(err, failing.fail) {
 		t.Fatalf("a failing store: %v, want FAILURE carrying the store's error", err)
 	}
 	_, err = gc.MatterInvoke(caseCtx(), gencommdef.CmdSetTcAcknowledgements, "wrong")
-	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusInvalidCommand {
+	if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusInvalidCommand {
 		t.Fatalf("a wrong payload type: %v, want INVALID_COMMAND", err)
 	}
 	// The request may arrive as a pointer.
@@ -549,7 +549,7 @@ func TestGencommTerms_FailedCommitStaysTentative(t *testing.T) {
 	st.mu.Unlock()
 	_, err := gc.MatterInvoke(ctx, gencommdef.CmdCommissioningComplete, nil)
 	var sce im.StatusCodeError
-	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusFailure || !errors.Is(err, disk) {
+	if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusFailure || !errors.Is(err, disk) {
 		t.Fatalf("CommissioningComplete with a failing store: %v, want FAILURE carrying the store's error", err)
 	}
 	if !gc.FailSafeArmed() {
@@ -598,8 +598,8 @@ func TestGencommTerms_FailedImmediateCommitLeavesNoAcceptance(t *testing.T) {
 	st.mu.Unlock()
 	req := gencommdef.SetTcAcknowledgementsRequest{TcVersion: 1, TcUserResponse: 1}
 	// commitTermsLocked's store error: the IM layer's Failure.
-	if _, err := gc.MatterInvoke(caseCtx(), gencommdef.CmdSetTcAcknowledgements, req); specserver.StatusOf(err) != im.StatusFailure {
-		t.Fatalf("a failing store: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
+	if _, err := gc.MatterInvoke(caseCtx(), gencommdef.CmdSetTcAcknowledgements, req); specserver.StatusOf(err) != contract.StatusFailure {
+		t.Fatalf("a failing store: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusFailure)
 	}
 	if !readBool(t, gc, gencommdef.AttrTcAcknowledgementsRequired) {
 		t.Fatal("TCAcknowledgementsRequired = false after the failed commit, want true")

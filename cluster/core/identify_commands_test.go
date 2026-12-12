@@ -207,8 +207,8 @@ func TestIdentify_WriteIdentifyTimeUnsupportedTypeReturnsError(t *testing.T) {
 	t.Parallel()
 	id := mustNew(core.NewIdentify(core.IdentifyConfig{}))
 	_, err := id.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, "bad")
-	if specserver.StatusOf(err) != im.StatusInvalidAction {
-		t.Fatalf("IdentifyTime of an unsupported type: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidAction)
+	if specserver.StatusOf(err) != contract.StatusInvalidAction {
+		t.Fatalf("IdentifyTime of an unsupported type: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusInvalidAction)
 	}
 }
 
@@ -216,8 +216,8 @@ func TestIdentify_WriteReadOnlyAttrReturnsError(t *testing.T) {
 	t.Parallel()
 	id := mustNew(core.NewIdentify(core.IdentifyConfig{}))
 	_, err := id.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001 /* IdentifyType, read-only */, uint8(0))
-	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Fatalf("read-only IdentifyType write: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedWrite {
+		t.Fatalf("read-only IdentifyType write: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedWrite)
 	}
 }
 
@@ -382,7 +382,7 @@ func TestCoreClustersRejectUnknownCommandsWithTypedStatus(t *testing.T) {
 		}
 		var sce im.StatusCodeError
 		errors.As(err, &sce)
-		if sce == nil || sce.MatterStatusCode() != im.StatusUnsupportedCommand {
+		if sce == nil || sce.MatterStatusCode() != contract.StatusUnsupportedCommand {
 			t.Errorf("%s: status = %v, want StatusUnsupportedCommand", name, err)
 		}
 	}

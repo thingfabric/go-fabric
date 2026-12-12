@@ -10,8 +10,8 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -85,7 +85,7 @@ func TestHostHandlerResponseCheckedEverywhere(t *testing.T) {
 	v, yes := uint8(1), true
 	for name, call := range paths {
 		resp = ctResp{}
-		if st := statusOf(wire(call, ctReq{Enable: &yes})); st != im.StatusFailure {
+		if st := statusOf(wire(call, ctReq{Enable: &yes})); st != contract.StatusFailure {
 			t.Errorf("%s: a response without the mandatory Result answered %v over the wire, want FAILURE", name, st)
 		}
 		if _, err := call(context.Background(), ctReq{Enable: &yes}); err != nil {

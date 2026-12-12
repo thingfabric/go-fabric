@@ -309,14 +309,14 @@ func (b *Bridge) subjectRefusedEveryPath(ctx context.Context, checker im.ACLChec
 	}
 	readCtx := contract.WithSubject(ctx, target.subject)
 	granted, asked := false, false
-	attrCtx := im.WithAuthority(readCtx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege datatype.Privilege) im.StatusCode {
+	attrCtx := im.WithAuthority(readCtx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege datatype.Privilege) contract.Status {
 		asked = true
 		if granted {
 			// The walk's answer is known; read nothing more.
-			return im.StatusUnsupportedAccess
+			return contract.StatusUnsupportedAccess
 		}
 		st := checker.CheckACL(readCtx, target.subject, endpoint, clusterID, privilege)
-		if st != im.StatusUnsupportedAccess {
+		if st != contract.StatusUnsupportedAccess {
 			granted = true
 			return st
 		}
@@ -337,7 +337,7 @@ func (b *Bridge) subjectRefusedEveryPath(ctx context.Context, checker im.ACLChec
 		// [endpoint.TopologyDispatcher]) has read the location already;
 		// the result is judged as it comes back.
 		priv := dispatcher.MinReadPrivilege(rr.Path.Endpoint, rr.Path.Cluster, rr.Path.Attribute)
-		if checker.CheckACL(readCtx, target.subject, rr.Path.Endpoint, rr.Path.Cluster, priv) != im.StatusUnsupportedAccess {
+		if checker.CheckACL(readCtx, target.subject, rr.Path.Endpoint, rr.Path.Cluster, priv) != contract.StatusUnsupportedAccess {
 			return false, served
 		}
 		note('a', rr.Path.Endpoint, rr.Path.Cluster, uint32(rr.Path.Attribute))
@@ -347,18 +347,18 @@ func (b *Bridge) subjectRefusedEveryPath(ctx context.Context, checker im.ACLChec
 		return false, served
 	}
 	auth := b.eventReadAuthorizer(dispatcher, target.subject)
-	eventCtx := im.WithAuthority(readCtx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, _ datatype.Privilege) im.StatusCode {
+	eventCtx := im.WithAuthority(readCtx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, _ datatype.Privilege) contract.Status {
 		asked = true
 		if granted {
-			return im.StatusUnsupportedAccess
+			return contract.StatusUnsupportedAccess
 		}
 		if auth.Allows(readCtx, endpoint, clusterID) {
 			granted = true
-			return im.StatusSuccess
+			return contract.StatusSuccess
 		}
 		note('e', endpoint, clusterID, 0)
 		refused = true
-		return im.StatusUnsupportedAccess
+		return contract.StatusUnsupportedAccess
 	})
 	for _, p := range sub.EventPaths {
 		probe := im.ConcreteAttributePath{
@@ -370,7 +370,7 @@ func (b *Bridge) subjectRefusedEveryPath(ctx context.Context, checker im.ACLChec
 			if granted {
 				return false, served
 			}
-			if asked || rr.Status != im.StatusSuccess {
+			if asked || rr.Status != contract.StatusSuccess {
 				continue
 			}
 			if auth.Allows(readCtx, rr.Path.Endpoint, rr.Path.Cluster) {
@@ -389,9 +389,9 @@ func (b *Bridge) subjectRefusedEveryPath(ctx context.Context, checker im.ACLChec
 
 // notServed reports whether a read result's status says that its path
 // resolves to nothing the node serves.
-func notServed(st im.StatusCode) bool {
-	return st == im.StatusUnsupportedNode || st == im.StatusUnsupportedEndpoint ||
-		st == im.StatusUnsupportedCluster || st == im.StatusUnsupportedAttribute
+func notServed(st contract.Status) bool {
+	return st == contract.StatusUnsupportedNode || st == contract.StatusUnsupportedEndpoint ||
+		st == contract.StatusUnsupportedCluster || st == contract.StatusUnsupportedAttribute
 }
 
 // pinnedACL is a fabric's ACL as one listing returned it, attached to a
@@ -452,7 +452,7 @@ func (b *Bridge) subscriptionAttributeReports(ctx context.Context, dispatcher im
 	var reports []im.AttributeReport
 	for _, path := range b.unskippedChangedPaths(readCtx, dispatcher, sub, paths) {
 		for _, rr := range b.readAuthorizedResults(readCtx, dispatcher, path) {
-			if rr.Status != im.StatusSuccess {
+			if rr.Status != contract.StatusSuccess {
 				continue
 			}
 			reports = append(reports, im.AttributeReport{Path: rr.Path, DataVersion: rr.DataVersion, Value: rr.Value, FabricScope: rr.FabricScope})
@@ -986,7 +986,7 @@ func (b *Bridge) forgetReportExchange(subID uint32) {
 // otherwise ([Bridge.deliverOngoingReport]). A report exchange nobody
 // remembers (an initial-report chunk, a timed-request reply, a
 // subscription already reaped) is ignored.
-func (b *Bridge) closeSubscriptionByExchange(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, status im.StatusCode) {
+func (b *Bridge) closeSubscriptionByExchange(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, status contract.Status) {
 	raw, ok := b.reports.exchangeOwner.Load(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: true})
 	if !ok {
 		return

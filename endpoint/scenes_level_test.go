@@ -89,7 +89,7 @@ func TestScenesMountWiresLevelControlScenesPort(t *testing.T) {
 			req = lvldef.MoveToLevelWithOnOffRequest{Level: 200, TransitionTime: spec.ValueOf(uint16(0))}
 		}
 		res := d.Invoke(ctx, contract.SubjectOf(ctx), im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0008, Command: cmd}, req)
-		if res.Status != im.StatusSuccess {
+		if res.Status != contract.StatusSuccess {
 			t.Fatalf("command 0x%02X: status 0x%02X", cmd, uint8(res.Status))
 		}
 	}
@@ -101,7 +101,7 @@ func TestScenesMountWiresLevelControlScenesPort(t *testing.T) {
 		ExtensionFieldSetStructs: []scenesdef.ExtensionFieldSetStruct{{ClusterId: 0x0008, AttributeValueList: []scenesdef.AttributeValuePairStruct{
 			{AttributeId: 0, ValueUnsigned8: new(uint8(0))},
 		}}},
-	}); r.(mattercore.SceneStatusResponse).Status != im.StatusSuccess {
+	}); r.(mattercore.SceneStatusResponse).Status != contract.StatusSuccess {
 		t.Fatalf("AddScene: %+v", r)
 	}
 	if _, err := scenes.MatterInvoke(ctx, 0x05, scenesdef.RecallSceneRequest{SceneId: 1}); err != nil {

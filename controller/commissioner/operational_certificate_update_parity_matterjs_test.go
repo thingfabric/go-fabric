@@ -398,7 +398,7 @@ func (p *ocuPair) missingResponse(cluster datatype.ClusterID, command datatype.C
 
 // response is a command's answer with fields v.
 func response(v spec.Encodable) interaction.Result {
-	return interaction.Result{HasFields: true, Fields: nodeOf(v), Status: im.StatusSuccess}
+	return interaction.Result{HasFields: true, Fields: nodeOf(v), Status: contract.StatusSuccess}
 }
 
 // nodeOf is v encoded and decoded as one TLV element.
@@ -656,7 +656,7 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 		p := newOCUPair(t, ocuOptions{})
 		before := p.noc()
 		p.answer(opcreds.ClusterID, opcreds.CmdUpdateNoc, func(spec.Encodable, func(spec.Encodable) (interaction.Result, error)) (interaction.Result, error) {
-			return interaction.Result{Status: im.StatusConstraintError}, &interaction.StatusError{Status: im.StatusConstraintError}
+			return interaction.Result{Status: contract.StatusConstraintError}, &interaction.StatusError{Status: contract.StatusConstraintError}
 		})
 		expectOutcome(t, p.rejected(keepsPrevious), commissioner.CertificateUpdatePreviousKept, keepsPrevious)
 		p.expectNOC(before, true)
@@ -794,7 +794,7 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 		p := newOCUPair(t, ocuOptions{})
 		before := p.noc()
 		refuseArm(p, func() (interaction.Result, error) {
-			return interaction.Result{Status: im.StatusConstraintError}, &interaction.StatusError{Status: im.StatusConstraintError}
+			return interaction.Result{Status: contract.StatusConstraintError}, &interaction.StatusError{Status: contract.StatusConstraintError}
 		})
 		expectOutcome(t, p.rejected(keepsPrevious), commissioner.CertificateUpdatePreviousKept, keepsPrevious)
 		p.expectNOC(before, true)
@@ -1227,7 +1227,7 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 		var attempts atomic.Int32
 		p.answer(gencomm.ClusterID, gencomm.CmdCommissioningComplete, func(spec.Encodable, func(spec.Encodable) (interaction.Result, error)) (interaction.Result, error) {
 			attempts.Add(1)
-			return interaction.Result{Status: im.StatusConstraintError}, &interaction.StatusError{Status: im.StatusConstraintError}
+			return interaction.Result{Status: contract.StatusConstraintError}, &interaction.StatusError{Status: contract.StatusConstraintError}
 		})
 		f := p.failure()
 		expectOutcome(t, f, commissioner.CertificateUpdateReverted, reverted)

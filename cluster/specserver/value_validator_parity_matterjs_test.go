@@ -11,8 +11,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -80,7 +80,7 @@ func mustInstance(t *testing.T, def *spec.Cluster, features uint32) *specserver.
 // each of words.
 func wantConstraint(t *testing.T, err error, words ...string) {
 	t.Helper()
-	if statusOf(err) != im.StatusConstraintError {
+	if statusOf(err) != contract.StatusConstraintError {
 		t.Fatalf("err = %v, want CONSTRAINT_ERROR", err)
 	}
 	for _, w := range words {
@@ -236,7 +236,7 @@ func TestValueValidatorParityMatterJS(t *testing.T) {
 	}}, 0)
 	t.Run("rejects an obsolete attribute on a server write", func(t *testing.T) { // :360-363
 		t.Parallel()
-		if _, err := obsolete.ValidateWrite(0, uint64(1), nil); statusOf(err) != im.StatusUnsupportedAttribute {
+		if _, err := obsolete.ValidateWrite(0, uint64(1), nil); statusOf(err) != contract.StatusUnsupportedAttribute {
 			t.Errorf("err = %v, want UNSUPPORTED_ATTRIBUTE", err)
 		}
 	})
@@ -290,7 +290,7 @@ func TestValueValidatorParityMatterJS(t *testing.T) {
 	})
 	t.Run("rejects a feature-disallowed attribute on a server write", func(t *testing.T) { // :490-492
 		t.Parallel()
-		if _, err := ints.ValidateWrite(2, uint64(5), nil); statusOf(err) != im.StatusUnsupportedAttribute {
+		if _, err := ints.ValidateWrite(2, uint64(5), nil); statusOf(err) != contract.StatusUnsupportedAttribute {
 			t.Errorf("err = %v, want UNSUPPORTED_ATTRIBUTE", err)
 		}
 	})

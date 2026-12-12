@@ -6,6 +6,7 @@ package im_test
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -44,13 +45,13 @@ func TestAbsentCommandFieldsReadAsAnEmptyStructure(t *testing.T) {
 		if path.ClusterID() != 0x0003 || el.Type != tlv.TypeStructure || !el.IsContainer {
 			t.Errorf("reader got path %+v, element %+v; want the command's path and a structure", path, el)
 		}
-		return nil, &im.FieldError{Status: im.StatusInvalidCommand, Reason: "missing"}
+		return nil, &im.FieldError{Status: contract.StatusInvalidCommand, Reason: "missing"}
 	}
 	req, err := im.UnmarshalInvokeRequestTLV(tlv.NewDecoder(wire), refuse)
 	if err != nil || len(req.Invokes) != 1 {
 		t.Fatalf("unmarshal: %v, %d invokes", err, len(req.Invokes))
 	}
-	if calls != 1 || req.Invokes[0].DecodeStatus != im.StatusInvalidCommand || req.Invokes[0].Fields != nil {
+	if calls != 1 || req.Invokes[0].DecodeStatus != contract.StatusInvalidCommand || req.Invokes[0].Fields != nil {
 		t.Errorf("reader calls %d, %+v; want one call and INVALID_COMMAND", calls, req.Invokes[0])
 	}
 

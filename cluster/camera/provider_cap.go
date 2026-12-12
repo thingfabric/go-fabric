@@ -249,7 +249,7 @@ func (p *Provider) admitNew(ctx context.Context, fabric datatype.FabricIndex) (r
 func (p *Provider) evict(ctx context.Context, victim wpdef.WebRTCSessionStruct) (removed bool, err error) {
 	removed, err = p.removeSessionReport(contract.OriginCommand, victim.Id)
 	if err != nil {
-		return false, spec.Errorf(im.StatusFailure, "%w", err)
+		return false, spec.Errorf(contract.StatusFailure, "%w", err)
 	}
 	if !removed {
 		return false, nil
@@ -277,7 +277,7 @@ func (p *Provider) evict(ctx context.Context, victim wpdef.WebRTCSessionStruct) 
 }
 
 // errSessionBound is a new session refused at a bound.
-var errSessionBound = spec.Errorf(im.StatusResourceExhausted, "WebRtcTransportProvider: at the session bound")
+var errSessionBound = spec.Errorf(contract.StatusResourceExhausted, "WebRtcTransportProvider: at the session bound")
 
 // endQueueBound is how many Ends of one fabric's refused SolicitOffers
 // and evicted sessions may wait: the provider's bound, else the fabric's.

@@ -9,8 +9,8 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -36,7 +36,7 @@ func TestInvokeHeldResolvesSiblingAttributes(t *testing.T) {
 		}},
 		Commands: []spec.Command{{
 			ID: 0, Name: "Op", Direction: spec.Request, Decode: decodesAs[peerReq](), Response: "status", Conformance: op(schema.ConfMandatory),
-			Access: spec.Access{Write: datatype.PrivilegeOperate}, Check: spec.RequestCheck{Refusal: im.StatusInvalidCommand},
+			Access: spec.Access{Write: datatype.PrivilegeOperate}, Check: spec.RequestCheck{Refusal: contract.StatusInvalidCommand},
 			Fields: []spec.Field{{
 				ID: 0, Name: "Level", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(schema.ConfMandatory),
 				Constraint: spec.Constraint{Text: "max Limit", Max: &spec.Bound{Ref: "Limit"}},
@@ -69,7 +69,7 @@ func TestInvokeHeldResolvesSiblingAttributes(t *testing.T) {
 			if _, err := wireInvokeHeld(ctx, srv, &held, 0, peerReq{Level: 5}); err != nil || calls != 1 {
 				t.Fatalf("level 5 under Limit 5: %v, %d calls; want admitted", err, calls)
 			}
-			if _, err := wireInvokeHeld(ctx, srv, &held, 0, peerReq{Level: 6}); statusOf(err) != im.StatusInvalidCommand || calls != 1 {
+			if _, err := wireInvokeHeld(ctx, srv, &held, 0, peerReq{Level: 6}); statusOf(err) != contract.StatusInvalidCommand || calls != 1 {
 				t.Fatalf("level 6 over Limit 5: %v, %d calls; want INVALID_COMMAND before the handler", err, calls)
 			}
 			if err := held.SetAttributes(specbase.Values{0: uint8(6)}); err != nil {

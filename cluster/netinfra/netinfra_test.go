@@ -18,7 +18,6 @@ import (
 	wdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkmanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // failingStore is a ThreadNetworkStore whose calls fail.
@@ -74,23 +73,23 @@ func TestThreadDirectoryStoreRefusals(t *testing.T) {
 	store := &failingStore{datasets: [][]byte{dataset1}, save: errors.New("disk"), remove: errors.New("disk")}
 	s, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Store: store, PreferredExtendedPanID: exPanID1})
 	mustT(t, err)
-	if _, st := invoke(s, tdir.CmdAddNetwork, tdir.AddNetworkRequest{OperationalDataset: dataset2}); st != im.StatusFailure {
+	if _, st := invoke(s, tdir.CmdAddNetwork, tdir.AddNetworkRequest{OperationalDataset: dataset2}); st != contract.StatusFailure {
 		t.Errorf("failing save: %v, want FAILURE", st)
 	}
 	mustT(t, s.SetPreferredExtendedPanID(nil))
-	if _, st := invoke(s, tdir.CmdRemoveNetwork, tdir.RemoveNetworkRequest{ExtendedPanId: exPanID1}); st != im.StatusFailure {
+	if _, st := invoke(s, tdir.CmdRemoveNetwork, tdir.RemoveNetworkRequest{ExtendedPanId: exPanID1}); st != contract.StatusFailure {
 		t.Errorf("failing removal: %v, want FAILURE", st)
 	}
 	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrThreadNetworks); len(v.(spec.List[tdir.ThreadNetworkStruct])) != 1 {
 		t.Errorf("ThreadNetworks %v after the failures, want the one network", v)
 	}
 	store.save = netinfra.ErrStoreFull
-	if _, st := invoke(s, tdir.CmdAddNetwork, tdir.AddNetworkRequest{OperationalDataset: dataset2}); st != im.StatusResourceExhausted {
+	if _, st := invoke(s, tdir.CmdAddNetwork, tdir.AddNetworkRequest{OperationalDataset: dataset2}); st != contract.StatusResourceExhausted {
 		t.Errorf("store full: %v, want RESOURCE_EXHAUSTED", st)
 	}
 	for _, payload := range []any{nil, "x"} {
 		for _, cmd := range []datatype.CommandID{tdir.CmdAddNetwork, tdir.CmdRemoveNetwork, tdir.CmdGetOperationalDataset} {
-			if _, st := invoke(s, cmd, payload); st != im.StatusInvalidCommand {
+			if _, st := invoke(s, cmd, payload); st != contract.StatusInvalidCommand {
 				t.Errorf("command 0x%02X with %v: %v, want INVALID_COMMAND", cmd, payload, st)
 			}
 		}
@@ -123,10 +122,10 @@ func TestThreadDirectoryReloadAndSet(t *testing.T) {
 	storeDirectly(t, s, store, exPanID1, dataset1)
 	storeDirectly(t, s, store, exPanID2, dataset2)
 	mustT(t, s.SetPreferredExtendedPanID(exPanID1))
-	if err := s.SetPreferredExtendedPanID(exPanID3); statusOf(err) != im.StatusConstraintError {
+	if err := s.SetPreferredExtendedPanID(exPanID3); statusOf(err) != contract.StatusConstraintError {
 		t.Errorf("unknown preferred: %v, want CONSTRAINT_ERROR", err)
 	}
-	if err := s.SetAttributes(specbase.Values{tdir.AttrPreferredExtendedPanId: 7}); statusOf(err) != im.StatusConstraintError {
+	if err := s.SetAttributes(specbase.Values{tdir.AttrPreferredExtendedPanId: 7}); statusOf(err) != contract.StatusConstraintError {
 		t.Errorf("non-octet preferred: %v, want CONSTRAINT_ERROR", err)
 	}
 	mustT(t, s.SetAttributes(specbase.Values{tdir.AttrThreadNetworkTableSize: uint8(netinfra.DefaultThreadNetworkCapacity)}))
@@ -139,8 +138,8 @@ func TestThreadDirectoryReloadAndSet(t *testing.T) {
 		t.Errorf("ThreadNetworks: %v, want ErrNotHeld", err)
 	}
 	mustT(t, s.SetAttributes(specbase.Values{}))
-	if _, err := s.MatterWrite(caseCtx(), tdir.AttrThreadNetworks, nil); specserver.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Errorf("ThreadNetworks write: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if _, err := s.MatterWrite(caseCtx(), tdir.AttrThreadNetworks, nil); specserver.StatusOf(err) != contract.StatusUnsupportedWrite {
+		t.Errorf("ThreadNetworks write: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedWrite)
 	}
 	before := s.MatterDataVersion()
 	mustT(t, store.RemoveNetwork(ctx, exPanID1))
@@ -155,14 +154,14 @@ func TestThreadDirectoryReloadAndSet(t *testing.T) {
 	// A dataset that does not frame: a TLV past the end, the extended
 	// length, more than 254 bytes.
 	for _, ds := range [][]byte{{0x00, 0x05, 0x01}, {0x00, 0xff, 0x00, 0x01, 0x00}, bytes.Repeat([]byte{0x7f, 0x00}, 128), {0x00}} {
-		if _, st := invoke(s, tdir.CmdAddNetwork, tdir.AddNetworkRequest{OperationalDataset: ds}); st != im.StatusConstraintError {
+		if _, st := invoke(s, tdir.CmdAddNetwork, tdir.AddNetworkRequest{OperationalDataset: ds}); st != contract.StatusConstraintError {
 			t.Errorf("dataset % X: %v, want CONSTRAINT_ERROR", ds, st)
 		}
 	}
 	// A Channel on page 1.
 	page1 := bytes.Clone(dataset1)
 	page1[12] = 1
-	if _, st := invoke(s, tdir.CmdAddNetwork, tdir.AddNetworkRequest{OperationalDataset: page1}); st != im.StatusConstraintError {
+	if _, st := invoke(s, tdir.CmdAddNetwork, tdir.AddNetworkRequest{OperationalDataset: page1}); st != contract.StatusConstraintError {
 		t.Errorf("Channel page 1: %v, want CONSTRAINT_ERROR", st)
 	}
 }

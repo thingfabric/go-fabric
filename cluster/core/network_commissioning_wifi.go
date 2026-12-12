@@ -885,7 +885,7 @@ func (w *WiFiNetworkCommissioning) driverSwitch(ctx context.Context, v bool) err
 	}
 	switch {
 	case errors.Is(err, errors.ErrUnsupported):
-		return netcommStatus(im.StatusInvalidAction, "core: InterfaceEnabled %t: the Wi-Fi driver cannot switch its interface: %v", v, err)
+		return netcommStatus(contract.StatusInvalidAction, "core: InterfaceEnabled %t: the Wi-Fi driver cannot switch its interface: %v", v, err)
 	case err != nil:
 		return fmt.Errorf("core: InterfaceEnabled %t: the Wi-Fi driver did not switch its interface: %w", v, err)
 	}
@@ -941,7 +941,7 @@ func (w *WiFiNetworkCommissioning) switchOnForConnect(ctx context.Context) (bool
 	return true, nil
 }
 
-func netcommStatus(code im.StatusCode, format string, args ...any) error {
+func netcommStatus(code contract.Status, format string, args ...any) error {
 	return spec.Errorf(code, "%s", fmt.Sprintf(format, args...))
 }
 
@@ -964,7 +964,7 @@ func (w *WiFiNetworkCommissioning) MatterInvoke(ctx context.Context, cmdID datat
 	for w.busy {
 		if !w.rejoining {
 			w.mu.Unlock()
-			return nil, netcommStatus(im.StatusBusy, "core: NetworkCommissioning is busy")
+			return nil, netcommStatus(contract.StatusBusy, "core: NetworkCommissioning is busy")
 		}
 		w.rejoinCancel()
 		done := w.rejoinDone
@@ -972,7 +972,7 @@ func (w *WiFiNetworkCommissioning) MatterInvoke(ctx context.Context, cmdID datat
 		select {
 		case <-done:
 		case <-ctx.Done():
-			return nil, netcommStatus(im.StatusBusy, "core: NetworkCommissioning is busy")
+			return nil, netcommStatus(contract.StatusBusy, "core: NetworkCommissioning is busy")
 		}
 		w.mu.Lock()
 	}
@@ -988,31 +988,31 @@ func (w *WiFiNetworkCommissioning) MatterInvoke(ctx context.Context, cmdID datat
 	case netcommdef.CmdScanNetworks:
 		req, ok := fields.(netcommdef.ScanNetworksRequest)
 		if !ok {
-			return nil, netcommStatus(im.StatusInvalidCommand, "core: ScanNetworks fields %T", fields)
+			return nil, netcommStatus(contract.StatusInvalidCommand, "core: ScanNetworks fields %T", fields)
 		}
 		return w.scanNetworks(ctx, req)
 	case netcommdef.CmdAddOrUpdateWiFiNetwork:
 		req, ok := fields.(netcommdef.AddOrUpdateWiFiNetworkRequest)
 		if !ok {
-			return nil, netcommStatus(im.StatusInvalidCommand, "core: AddOrUpdateWiFiNetwork fields %T", fields)
+			return nil, netcommStatus(contract.StatusInvalidCommand, "core: AddOrUpdateWiFiNetwork fields %T", fields)
 		}
 		return w.addOrUpdate(ctx, req)
 	case netcommdef.CmdRemoveNetwork:
 		req, ok := fields.(netcommdef.RemoveNetworkRequest)
 		if !ok {
-			return nil, netcommStatus(im.StatusInvalidCommand, "core: RemoveNetwork fields %T", fields)
+			return nil, netcommStatus(contract.StatusInvalidCommand, "core: RemoveNetwork fields %T", fields)
 		}
 		return w.remove(ctx, req)
 	case netcommdef.CmdConnectNetwork:
 		req, ok := fields.(netcommdef.ConnectNetworkRequest)
 		if !ok {
-			return nil, netcommStatus(im.StatusInvalidCommand, "core: ConnectNetwork fields %T", fields)
+			return nil, netcommStatus(contract.StatusInvalidCommand, "core: ConnectNetwork fields %T", fields)
 		}
 		return w.connect(ctx, req)
 	case netcommdef.CmdReorderNetwork:
 		req, ok := fields.(netcommdef.ReorderNetworkRequest)
 		if !ok {
-			return nil, netcommStatus(im.StatusInvalidCommand, "core: ReorderNetwork fields %T", fields)
+			return nil, netcommStatus(contract.StatusInvalidCommand, "core: ReorderNetwork fields %T", fields)
 		}
 		return w.reorder(req)
 	}
@@ -1100,7 +1100,7 @@ func (w *WiFiNetworkCommissioning) scanNetworks(ctx context.Context, req netcomm
 		w.setStatusLocked(netcommdef.NetworkCommissioningStatusUnknownError)
 		w.dataVersion.Bump()
 		w.mu.Unlock()
-		return nil, netcommStatus(im.StatusConstraintError, "core: ScanNetworks SSID of %d bytes", len(ssid))
+		return nil, netcommStatus(contract.StatusConstraintError, "core: ScanNetworks SSID of %d bytes", len(ssid))
 	}
 	scanMax := w.scanMax
 	w.mu.Unlock()
@@ -1200,13 +1200,13 @@ func (w *WiFiNetworkCommissioning) expiryWindow() uint64 {
 func (w *WiFiNetworkCommissioning) addOrUpdate(ctx context.Context, req netcommdef.AddOrUpdateWiFiNetworkRequest) (any, error) {
 	window := w.expiryWindow()
 	if !w.armedFor(ctx) {
-		return nil, netcommStatus(im.StatusFailsafeRequired, "core: AddOrUpdateWiFiNetwork needs an armed failsafe")
+		return nil, netcommStatus(contract.StatusFailsafeRequired, "core: AddOrUpdateWiFiNetwork needs an armed failsafe")
 	}
 	if len(req.Ssid) == 0 || len(req.Ssid) > maxWiFiSSIDLength {
-		return nil, netcommStatus(im.StatusConstraintError, "core: AddOrUpdateWiFiNetwork ssid")
+		return nil, netcommStatus(contract.StatusConstraintError, "core: AddOrUpdateWiFiNetwork ssid")
 	}
 	if !validCredentials(req.Credentials) {
-		return nil, netcommStatus(im.StatusConstraintError, "core: AddOrUpdateWiFiNetwork credentials of %d bytes", len(req.Credentials))
+		return nil, netcommStatus(contract.StatusConstraintError, "core: AddOrUpdateWiFiNetwork credentials of %d bytes", len(req.Credentials))
 	}
 	w.mu.Lock()
 	if w.expiries != window {
@@ -1246,7 +1246,7 @@ func (w *WiFiNetworkCommissioning) addOrUpdate(ctx context.Context, req netcommd
 func (w *WiFiNetworkCommissioning) remove(ctx context.Context, req netcommdef.RemoveNetworkRequest) (any, error) {
 	window := w.expiryWindow()
 	if !w.armedFor(ctx) {
-		return nil, netcommStatus(im.StatusFailsafeRequired, "core: RemoveNetwork needs an armed failsafe")
+		return nil, netcommStatus(contract.StatusFailsafeRequired, "core: RemoveNetwork needs an armed failsafe")
 	}
 	w.mu.Lock()
 	if w.expiries != window {
@@ -1299,11 +1299,11 @@ func (w *WiFiNetworkCommissioning) reorder(req netcommdef.ReorderNetworkRequest)
 // connected and writes the breadcrumb.
 func (w *WiFiNetworkCommissioning) connect(ctx context.Context, req netcommdef.ConnectNetworkRequest) (any, error) {
 	if len(req.NetworkId) > maxNetworkIDLength {
-		return nil, netcommStatus(im.StatusConstraintError, "core: ConnectNetwork network id of %d bytes", len(req.NetworkId))
+		return nil, netcommStatus(contract.StatusConstraintError, "core: ConnectNetwork network id of %d bytes", len(req.NetworkId))
 	}
 	window := w.expiryWindow()
 	if !w.armedFor(ctx) {
-		return nil, netcommStatus(im.StatusFailsafeRequired, "core: ConnectNetwork needs an armed failsafe")
+		return nil, netcommStatus(contract.StatusFailsafeRequired, "core: ConnectNetwork needs an armed failsafe")
 	}
 	if err := w.enableForConnect(ctx); err != nil {
 		return nil, err

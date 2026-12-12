@@ -13,8 +13,8 @@ import (
 )
 
 // CommandAuthorizer decides whether a command may run at a resolved
-// (endpoint, cluster, command), returning [StatusSuccess] to proceed.
-type CommandAuthorizer func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID) StatusCode
+// (endpoint, cluster, command), returning [contract.StatusSuccess] to proceed.
+type CommandAuthorizer func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID) contract.Status
 
 // AuthorizingInvoker is the capability a [Dispatcher] implements so a
 // wildcard-endpoint command — the only shape a group command takes — can
@@ -52,7 +52,7 @@ type GroupDispatcher interface {
 // from the same facts).
 type GroupInvokeReport struct {
 	// Status is the status the interaction ended with; nothing is sent.
-	Status StatusCode
+	Status contract.Status
 	// Processed reports that the request passed the checks that end a
 	// group interaction before any command is considered (a TimedRequest
 	// flag, a concrete or incomplete path, a wildcard sharing the
@@ -88,17 +88,17 @@ type GroupInvokeReport struct {
 // expansion skips it.
 func HandleGroupInvoke(ctx context.Context, d GroupDispatcher, subject contract.Subject, req InvokeRequest, timedRequired func(clusterID datatype.ClusterID, commandID datatype.CommandID) bool) GroupInvokeReport {
 	if req.TimedRequest {
-		return GroupInvokeReport{Status: StatusTimedRequestMismatch}
+		return GroupInvokeReport{Status: contract.StatusTimedRequestMismatch}
 	}
 	for _, inv := range req.Invokes {
 		// A path without its cluster or command never decodes
 		// ([UnmarshalCommandPathTLV]); a nil one is refused as one.
 		if _, ok := inv.Path.(WildcardCommandPath); !ok {
-			return GroupInvokeReport{Status: StatusInvalidAction} // "Group commands cannot be concrete paths"
+			return GroupInvokeReport{Status: contract.StatusInvalidAction} // "Group commands cannot be concrete paths"
 		}
 	}
 	if len(req.Invokes) > 1 {
-		return GroupInvokeReport{Status: StatusInvalidAction} // "Wildcard path must not be used with multiple invokes"
+		return GroupInvokeReport{Status: contract.StatusInvalidAction} // "Wildcard path must not be used with multiple invokes"
 	}
 	// A subject that is no group's — the zero subject above all — is
 	// processed as nothing: no path is judged, nothing runs, and the status
@@ -106,18 +106,18 @@ func HandleGroupInvoke(ctx context.Context, d GroupDispatcher, subject contract.
 	// connectedhomeip ends a group invoke whose paths all fail with
 	// Success (src/app/CommandHandlerImpl.cpp:696-738 at 6170af84).
 	if !subject.IsGroup() || len(req.Invokes) == 0 {
-		return GroupInvokeReport{Status: StatusSuccess}
+		return GroupInvokeReport{Status: contract.StatusSuccess}
 	}
 	inv := req.Invokes[0]
 	path, _ := inv.Path.(WildcardCommandPath) // checked above
-	report := GroupInvokeReport{Status: StatusSuccess, Processed: true, Requested: []WildcardCommandPath{path}}
+	report := GroupInvokeReport{Status: contract.StatusSuccess, Processed: true, Requested: []WildcardCommandPath{path}}
 	if len(subject.Group.Endpoints) == 0 {
 		return report // "No endpoints mapped to group, skipping wildcard invoke"
 	}
 	authorize := groupAuthorizer(ctx, d, subject)
-	check := func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID) StatusCode {
+	check := func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID) contract.Status {
 		if timedRequired != nil && timedRequired(clusterID, commandID) {
-			return StatusNeedsTimedInteraction
+			return contract.StatusNeedsTimedInteraction
 		}
 		if status := authorize(endpoint, clusterID, d.MinInvokePrivilege(endpoint, clusterID, commandID)); !status.IsSuccess() {
 			return status
@@ -128,9 +128,9 @@ func HandleGroupInvoke(ctx context.Context, d GroupDispatcher, subject contract.
 		// wildcard expansion (CommandInvokeResponse.ts:136-160 at db021da0)
 		// and #wildcardTargetOf (:384-386).
 		if schema.CommandLargeMessage(clusterID, commandID) {
-			return StatusInvalidTransportType
+			return contract.StatusInvalidTransportType
 		}
-		return StatusSuccess
+		return contract.StatusSuccess
 	}
 	if !inv.DecodeStatus.IsSuccess() {
 		// Fields that do not decode fail the command on every endpoint
@@ -145,7 +145,7 @@ func HandleGroupInvoke(ctx context.Context, d GroupDispatcher, subject contract.
 		// authoriser answers the decode status for an allowed endpoint,
 		// which the dispatcher treats as "do not invoke".
 		var allowed []datatype.EndpointNumber
-		d.InvokeAuthorized(ctx, subject, path, nil, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID) StatusCode {
+		d.InvokeAuthorized(ctx, subject, path, nil, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID) contract.Status {
 			if st := check(endpoint, clusterID, commandID); !st.IsSuccess() {
 				return st
 			}
@@ -166,7 +166,7 @@ func HandleGroupInvoke(ctx context.Context, d GroupDispatcher, subject contract.
 // group interaction and the dispatcher's results behind it.
 type GroupWriteOutcome struct {
 	// Status is the status the group interaction ended with.
-	Status StatusCode
+	Status contract.Status
 	// Results are the results the dispatcher returned for the writes it
 	// applied, every member endpoint's, in the order it returned them,
 	// each with the write's verdict ([WriteResult.Commit]).
@@ -224,7 +224,7 @@ func HandleGroupWrite(ctx context.Context, d GroupDispatcher, subject contract.S
 
 // handleGroupWrite runs the group write, handing every dispatcher result
 // to record.
-func handleGroupWrite(ctx context.Context, d GroupDispatcher, subject contract.Subject, req WriteRequest, record func([]WriteResult)) StatusCode { //nolint:gocyclo // the group write's per-path gates in matter.js order
+func handleGroupWrite(ctx context.Context, d GroupDispatcher, subject contract.Subject, req WriteRequest, record func([]WriteResult)) contract.Status { //nolint:gocyclo // the group write's per-path gates in matter.js order
 	// A group write is never answered, so an absent SuppressResponse
 	// counts as true — first, before the MoreChunkedMessages check.
 	// Mirrors matter.js
@@ -234,19 +234,19 @@ func handleGroupWrite(ctx context.Context, d GroupDispatcher, subject contract.S
 		req.SuppressResponse, req.HasSuppressResponse = true, true
 	}
 	if req.MoreChunkedMessages && req.SuppressResponse {
-		return StatusInvalidAction
+		return contract.StatusInvalidAction
 	}
 	if req.TimedRequest {
-		return StatusTimedRequestMismatch
+		return contract.StatusTimedRequestMismatch
 	}
 	if !req.SuppressResponse {
-		return StatusInvalidAction
+		return contract.StatusInvalidAction
 	}
 	// A subject that is no group's — the zero subject above all — writes
 	// nothing: no path is judged, nothing is written, and the status is
 	// Success, as for a group invoke ([HandleGroupInvoke]).
 	if !subject.IsGroup() {
-		return StatusSuccess
+		return contract.StatusSuccess
 	}
 	// A group session is never timed: the dispatcher skips an attribute
 	// with the timed quality, as matter.js
@@ -263,7 +263,7 @@ func handleGroupWrite(ctx context.Context, d GroupDispatcher, subject contract.S
 		// before it (AttributeWriteResponse.ts:59-66, the check every
 		// element of process() runs first).
 		if w.Path.WildcardPathFlags != 0 {
-			return StatusInvalidAction
+			return contract.StatusInvalidAction
 		}
 		// A wildcard path naming another node is dropped without a status
 		// (matter.js
@@ -275,19 +275,19 @@ func handleGroupWrite(ctx context.Context, d GroupDispatcher, subject contract.S
 			continue
 		}
 		if w.Path.HasEndpoint {
-			return StatusInvalidAction
+			return contract.StatusInvalidAction
 		}
 		if !w.Path.HasCluster || !w.Path.HasAttribute {
-			return StatusInvalidAction
+			return contract.StatusInvalidAction
 		}
 		if len(subject.Group.Endpoints) == 0 {
 			continue // "No endpoints mapped to group, skipping"
 		}
-		groupAuthorize := func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) StatusCode {
+		groupAuthorize := func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) contract.Status {
 			// A group write skips an attribute a chunked write holds
 			// (matter.js AttributeWriteResponse.ts:355-358).
 			if tx.heldByOther(fabricIndex, endpoint, clusterID, attrID) {
-				return StatusBusy
+				return contract.StatusBusy
 			}
 			return authorize(endpoint, clusterID, d.MinWritePrivilege(endpoint, clusterID, attrID))
 		}
@@ -303,17 +303,17 @@ func handleGroupWrite(ctx context.Context, d GroupDispatcher, subject contract.S
 		}
 		record(d.WriteAuthorized(ctx, subject, w.Path, w.Value, groupAuthorize))
 	}
-	return StatusSuccess
+	return contract.StatusSuccess
 }
 
 // groupAuthorizer returns the access check of a group message: the
 // endpoint must be a member of the group, and the dispatcher's ACL must
 // grant the Group subject the privilege there — the subject itself reaches
 // the checker, its group the Group entries match.
-func groupAuthorizer(ctx context.Context, d Dispatcher, subject contract.Subject) func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege datatype.Privilege) StatusCode {
-	return func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege datatype.Privilege) StatusCode {
+func groupAuthorizer(ctx context.Context, d Dispatcher, subject contract.Subject) func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege datatype.Privilege) contract.Status {
+	return func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege datatype.Privilege) contract.Status {
 		if !slices.Contains(subject.Group.Endpoints, endpoint) {
-			return StatusUnsupportedEndpoint
+			return contract.StatusUnsupportedEndpoint
 		}
 		return checkSubjectACL(ctx, d, subject, endpoint, clusterID, privilege)
 	}
