@@ -480,6 +480,9 @@ func (s *Server) snapshotRead() func(datatype.AttributeID) (any, bool) {
 }
 
 // Value returns the stored value of attrID; false when none is stored.
+// A [Source]'s answer is not consulted — [Server.MatterRead] is the read
+// that asks it first —, so a server whose Source holds an attribute
+// answers that attribute's Value itself where its host may ask.
 func (s *Server) Value(attrID datatype.AttributeID) (any, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
