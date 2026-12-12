@@ -7,6 +7,7 @@ import (
 	"context"
 	"log/slog"
 	"testing"
+	"time"
 
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/transport/udp"
@@ -51,6 +52,9 @@ func TestServeExitIsLogged(t *testing.T) {
 	if err := l.Close(); err != nil {
 		t.Fatal(err)
 	}
-	// Unreported, this waits for go test's timeout.
-	<-h.exited
+	select {
+	case <-h.exited:
+	case <-time.After(30 * time.Second):
+		t.Fatal("the end of the socket serve was not reported")
+	}
 }
