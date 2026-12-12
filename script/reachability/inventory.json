@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11578,
+  "entry_points": 11580,
   "initializers": 399,
   "entry_packages": [
     ".",
@@ -321,8 +321,8 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28347,
-    "reachable": 21866,
+    "total_exported": 28138,
+    "reachable": 21657,
     "whitelisted": 6462,
     "unreachable": 19
   },
@@ -17280,14 +17280,14 @@
       "identifier": "TestCloneIsDeep",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/commissionercontrol/definition_gen_test.go",
-      "line": 52
+      "line": 51
     },
     {
       "package": "cluster/spec/commissionercontrol",
       "identifier": "TestCodecsRoundTrip",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/commissionercontrol/definition_gen_test.go",
-      "line": 41
+      "line": 40
     },
     {
       "package": "cluster/spec/commissionercontrol",
@@ -17308,7 +17308,7 @@
       "identifier": "TestTypedServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/commissionercontrol/definition_gen_test.go",
-      "line": 64
+      "line": 63
     },
     {
       "package": "cluster/spec/commoditymetering",
@@ -17735,14 +17735,14 @@
       "identifier": "TestCloneIsDeep",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/doorlock/definition_gen_test.go",
-      "line": 110
+      "line": 109
     },
     {
       "package": "cluster/spec/doorlock",
       "identifier": "TestCodecsRoundTrip",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/doorlock/definition_gen_test.go",
-      "line": 69
+      "line": 68
     },
     {
       "package": "cluster/spec/doorlock",
@@ -17763,7 +17763,7 @@
       "identifier": "TestTypedServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/doorlock/definition_gen_test.go",
-      "line": 134
+      "line": 133
     },
     {
       "package": "cluster/spec/ecosysteminformation",
@@ -18316,14 +18316,14 @@
       "identifier": "TestCloneIsDeep",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/groups/definition_gen_test.go",
-      "line": 63
+      "line": 62
     },
     {
       "package": "cluster/spec/groups",
       "identifier": "TestCodecsRoundTrip",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/groups/definition_gen_test.go",
-      "line": 46
+      "line": 45
     },
     {
       "package": "cluster/spec/groups",
@@ -18344,7 +18344,7 @@
       "identifier": "TestTypedServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/groups/definition_gen_test.go",
-      "line": 75
+      "line": 74
     },
     {
       "package": "cluster/spec/hepafiltermonitoring",
@@ -18519,14 +18519,14 @@
       "identifier": "TestCloneIsDeep",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/jointfabricdatastore/definition_gen_test.go",
-      "line": 95
+      "line": 94
     },
     {
       "package": "cluster/spec/jointfabricdatastore",
       "identifier": "TestCodecsRoundTrip",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/jointfabricdatastore/definition_gen_test.go",
-      "line": 45
+      "line": 44
     },
     {
       "package": "cluster/spec/jointfabricdatastore",
@@ -18547,7 +18547,7 @@
       "identifier": "TestTypedServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/jointfabricdatastore/definition_gen_test.go",
-      "line": 117
+      "line": 116
     },
     {
       "package": "cluster/spec/keypadinput",
@@ -19898,14 +19898,14 @@
       "identifier": "TestCloneIsDeep",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/scenesmanagement/definition_gen_test.go",
-      "line": 73
+      "line": 72
     },
     {
       "package": "cluster/spec/scenesmanagement",
       "identifier": "TestCodecsRoundTrip",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/scenesmanagement/definition_gen_test.go",
-      "line": 46
+      "line": 45
     },
     {
       "package": "cluster/spec/scenesmanagement",
@@ -19926,7 +19926,7 @@
       "identifier": "TestTypedServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/scenesmanagement/definition_gen_test.go",
-      "line": 90
+      "line": 89
     },
     {
       "package": "cluster/spec/servicearea",
@@ -20255,14 +20255,14 @@
       "identifier": "TestCloneIsDeep",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/thermostat/definition_gen_test.go",
-      "line": 106
+      "line": 105
     },
     {
       "package": "cluster/spec/thermostat",
       "identifier": "TestCodecsRoundTrip",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/thermostat/definition_gen_test.go",
-      "line": 69
+      "line": 68
     },
     {
       "package": "cluster/spec/thermostat",
@@ -20283,7 +20283,7 @@
       "identifier": "TestTypedServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/thermostat/definition_gen_test.go",
-      "line": 132
+      "line": 131
     },
     {
       "package": "cluster/spec/thermostatuserinterfaceconfiguration",
@@ -21375,7 +21375,7 @@
       "identifier": "TestCommitWriteStoresTheValuesStagedWhenItBegan",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/thermo/atomic_commit_snapshot_test.go",
-      "line": 42
+      "line": 43
     },
     {
       "package": "cluster/thermo",
@@ -21851,14 +21851,14 @@
       "identifier": "PairingPhase",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1290
+      "line": 1294
     },
     {
       "package": "controller",
       "identifier": "PairingStep",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1286
+      "line": 1290
     },
     {
       "package": "controller",
