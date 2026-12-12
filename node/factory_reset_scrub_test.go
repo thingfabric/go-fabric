@@ -4,6 +4,7 @@
 package node_test
 
 import (
+	"database/sql"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -49,7 +50,7 @@ func TestFactoryResetWhoseScrubAReaderBlocksStillPins(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = reader.Close() })
-	tx, err := reader.BeginTx(ctx, nil)
+	tx, err := reader.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		t.Fatal(err)
 	}
