@@ -5026,7 +5026,7 @@ it updates every pre-existing fabric's label, `:230-235`). Here
 `controller.Config.Label` is applied on every start too, but `""` skips the
 re-set and keeps the label the loaded fabric holds
 (`controller/commissioner/fabricauthority.go:165-169`, documented at
-`controller/controller.go:132-137`, at `72eb9f5b3`); `controller.New` does
+`controller/controller.go:132-137`, at `590ee011f`); `controller.New` does
 not refuse it. `fabrictest`'s restart passes `""`
 (`fabrictest/controller.go:209-212`), plan decision WC-C6-769-5.
 
