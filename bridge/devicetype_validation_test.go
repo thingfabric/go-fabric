@@ -87,7 +87,9 @@ func TestDeviceTypeValidationWarnByDefault(t *testing.T) {
 		}
 		installed := b.Topology()
 
-		b.AttachAggregatorClusters([]contract.ClusterServer{aggregatorDescriptor(t), singletonServer{}})
+		if err := b.AttachAggregatorClusters([]contract.ClusterServer{aggregatorDescriptor(t), singletonServer{}}); err != nil {
+			t.Fatal(err)
+		}
 		err := b.Reassemble(context.Background())
 		var refusal *endpoint.DeviceTypeConformanceError
 		if !errors.As(err, &refusal) || refusal.Violations[0].Kind != endpoint.ViolationSingletonMisplaced || refusal.Violations[0].Endpoint != 1 {

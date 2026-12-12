@@ -1252,12 +1252,14 @@ func (m *Manager) ReleaseStake(s Stake) {
 // peer is what the responder stated in Sigma2 or Sigma2Resume (nil: no
 // SessionParameters); known is what the initiator knew of the peer's
 // parameters before that answer — on a resumption the resumption record's
-// (nil: nothing). A field peer leaves out takes known's
-// ([Entry.PeerMRPSchedule]); [Entry.PeerMRPIntervals] stays what peer
-// stated. matter.js lays the responder's parameters over the handshake
-// session's, on a resumption over the record's
-// (packages/protocol/src/session/case/CaseClient.ts:185-189, :252-255 at
-// db91886c), as client/handshake/case.go does for the client's session.
+// (nil: nothing). An MRP interval peer leaves out — idle, active or the
+// active threshold — takes known's ([Entry.PeerMRPSchedule]); no other
+// field of known is read, and [Entry.PeerMRPIntervals] stays what peer
+// stated. matter.js lays whole parameter sets: the handshake session's,
+// on a resumption the record's over them, the responder's on top
+// (packages/protocol/src/session/case/CaseClient.ts:252-255, resumption
+// :185-189 at db91886c), as client/handshake/case.go does for the
+// client's session.
 //
 // A new CASE does not close the peer's previous sessions: see
 // [Manager.openFromSigma] for the per-peer cap.

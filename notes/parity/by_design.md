@@ -4999,8 +4999,9 @@ not stated. connectedhomeip at `6170af84` takes the 0 too
 backoff adds a minimum is unverified. Here 0 is "not stated" for the whole
 type (`secure/sessionparams/sessionparams.go:46-52` at `fbf9983e5`, the
 encoder omits 0 `:158-164`), and the readers take the spec default
-(`operational.Entry.PeerMRPSchedule`, `bridge/outbound_reliable.go:279` f.,
-`client/exchange/params.go:83-91`). Whether any peer sends an explicit 0 is
+(`operational.Entry.PeerMRPSchedule` — on the node's initiator the
+resumption record's value first, F-db91886c-16 —,
+`bridge/outbound_reliable.go:279` f., `client/exchange/params.go:83-91`). Whether any peer sends an explicit 0 is
 unverified. Findings register F-db91886c-17 (C-S2, 2026-12-10).
 
 By design. A 0 a peer sends would set this node's base interval to 0 —

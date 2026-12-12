@@ -195,7 +195,9 @@ func TestBridge_StartInstallsTheLivePartsLists(t *testing.T) {
 			if err := b.AttachRootClusters([]contract.ClusterServer{root}); err != nil {
 				t.Fatal(err)
 			}
-			b.AttachAggregatorClusters([]contract.ClusterServer{agg})
+			if err := b.AttachAggregatorClusters([]contract.ClusterServer{agg}); err != nil {
+				t.Fatal(err)
+			}
 			serveInMemory(t, b)
 			bridge.SkipRequiredPortCheck(b)
 			if err := b.Start(context.Background()); err != nil {
@@ -225,7 +227,9 @@ func TestBridge_StartInstallsTheLivePartsLists(t *testing.T) {
 			if err := b.AttachRootClusters([]contract.ClusterServer{&fakeMatterClusterServer{id: 0x0006}}); err != nil {
 				t.Fatal(err)
 			}
-			b.AttachAggregatorClusters([]contract.ClusterServer{&fakeMatterClusterServer{id: 0x0003}})
+			if err := b.AttachAggregatorClusters([]contract.ClusterServer{&fakeMatterClusterServer{id: 0x0003}}); err != nil {
+				t.Fatal(err)
+			}
 			serveInMemory(t, b)
 			bridge.SkipRequiredPortCheck(b)
 			if err := b.Start(context.Background()); err != nil {

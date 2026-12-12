@@ -187,7 +187,7 @@
   },
   {
     "file": "bridge/bridge_assembly.go",
-    "line": 300,
+    "line": 309,
     "citation": "packages/node/src/node/integration/ProtocolService.ts:290-296",
     "resolved": "packages/node/src/node/integration/ProtocolService.ts",
     "at": "db91886c",
@@ -3048,7 +3048,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 146,
+    "line": 147,
     "citation": "FabricManager.ts:325-331",
     "resolved": "packages/protocol/src/fabric/FabricManager.ts",
     "identifier": "findFabricFromDestinationId",
@@ -3057,7 +3057,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 1315,
+    "line": 1329,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:204-217",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "b25ed960",
@@ -3223,7 +3223,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 1346,
+    "line": 1348,
     "citation": "packages/protocol/src/session/NodeSession.ts:82",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "attestationKey",
@@ -3232,7 +3232,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 1559,
+    "line": 1561,
     "citation": "packages/protocol/src/session/SessionManager.ts:490-508",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "getNextAvailableSessionId",
@@ -3241,7 +3241,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 1618,
+    "line": 1620,
     "citation": "packages/protocol/src/session/SessionManager.ts:513",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "getSession",
@@ -3250,7 +3250,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 1683,
+    "line": 1685,
     "citation": "NodeSession.ts:305-309",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "handlePeerClose",
@@ -3259,7 +3259,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 2178,
+    "line": 2180,
     "citation": "ExchangeManager.ts:693",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "gracefulClose",

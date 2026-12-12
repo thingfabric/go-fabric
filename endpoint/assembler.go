@@ -411,8 +411,8 @@ func (a *Assembler) buildEndpointTree(ctx context.Context, run *assemblyRun, sco
 	if ep.Source != nil {
 		hostSurface = ep.Source.MatterClusterServers()
 	}
-	if err := checkRequirementPrivileges(spec.StableKey.String(), append(slices.Clip(hostSurface), measured...)); err != nil {
-		return nil, err
+	if err := CheckRequirementPrivileges(append(slices.Clip(hostSurface), measured...)); err != nil {
+		return nil, fmt.Errorf("endpoint: %s: %w", spec.StableKey, err)
 	}
 	ep.ParentEndpointID = parent
 	ep.Part = part

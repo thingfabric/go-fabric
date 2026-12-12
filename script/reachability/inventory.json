@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11571,
+  "entry_points": 11573,
   "initializers": 399,
   "entry_packages": [
     ".",
@@ -321,9 +321,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28362,
-    "reachable": 21882,
-    "whitelisted": 6461,
+    "total_exported": 28364,
+    "reachable": 21883,
+    "whitelisted": 6462,
     "unreachable": 19
   },
   "by_package": [
@@ -38939,6 +38939,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/heap_sample_internal_test.go",
       "line": 16
+    },
+    {
+      "package": "node",
+      "identifier": "TestInitiatorRecordKeepsTheMergedParameters",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/initiator_record_parameters_internal_test.go",
+      "line": 20
     },
     {
       "package": "node",
