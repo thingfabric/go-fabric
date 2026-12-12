@@ -208,6 +208,19 @@ func (p positionSource) MatterAttribute(attrID datatype.AttributeID) (any, bool)
 	return uint8(p.s.reported.Load()), true //nolint:gosec // a uint8 stored by deliver
 }
 
+// Value is the value the server answers for attrID: CurrentPosition the
+// position it reported last — its Source, as MatterRead and StateOf answer
+// it — and every other attribute the stored one
+// ([specserver.Server.Value]). The press logic holds CurrentPosition, not
+// the store, so the promoted Value would answer the position of New
+// (review C6 N5).
+func (s *Server) Value(attrID datatype.AttributeID) (any, bool) {
+	if v, ok := (positionSource{s}).MatterAttribute(attrID); ok {
+		return v, true
+	}
+	return s.Server.Value(attrID)
+}
+
 // result is one decided consequence of an input (SwitchBaseServer.Result,
 // :389-399): an event to emit, or a write of currentPosition.
 type result struct {
@@ -338,6 +351,11 @@ func (s *Server) aroundStore(_ context.Context, call specserver.StoreCall, store
 }
 
 // positions is NumberOfPositions as the store holds it.
+//
+// It runs under s.mu, and so takes the embedded server's lock under it
+// (mu → server lock). No path under the server's lock takes s.mu: the
+// Source reads the atomic reported, the AroundStore hook takes no s.mu,
+// and deliver runs without it.
 func (s *Server) positions() uint8 {
 	v, _ := s.Value(swdef.AttrNumberOfPositions)
 	n, _ := v.(uint8)

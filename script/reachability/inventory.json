@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11582,
+  "entry_points": 11585,
   "initializers": 399,
   "entry_packages": [
     ".",
@@ -321,9 +321,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28140,
-    "reachable": 21657,
-    "whitelisted": 6464,
+    "total_exported": 28143,
+    "reachable": 21658,
+    "whitelisted": 6466,
     "unreachable": 19
   },
   "by_package": [
@@ -21330,6 +21330,13 @@
     },
     {
       "package": "cluster/switch",
+      "identifier": "TestValueIsTheReportedPosition",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/switch/store_paths_test.go",
+      "line": 68
+    },
+    {
+      "package": "cluster/switch",
       "identifier": "TestWireWriteIsRefused",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/server_test.go",
@@ -40604,14 +40611,14 @@
       "identifier": "TestEntryAttestationChallengeIsACopy",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/operational/peer_transports_test.go",
-      "line": 100
+      "line": 101
     },
     {
       "package": "secure/operational",
       "identifier": "TestEntryKeepsPeerTransportParameters",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/operational/peer_transports_test.go",
-      "line": 18
+      "line": 19
     },
     {
       "package": "secure/operational",
@@ -40632,7 +40639,7 @@
       "identifier": "TestInitiatorFallsBackToKnownParameters",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/operational/peer_transports_test.go",
-      "line": 131
+      "line": 132
     },
     {
       "package": "secure/operational",
@@ -40709,7 +40716,7 @@
       "identifier": "TestOpenPathsRecordThePeerParameters",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/operational/peer_transports_test.go",
-      "line": 35
+      "line": 36
     },
     {
       "package": "secure/operational",
@@ -40843,6 +40850,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/operational/manager_full_table_test.go",
       "line": 63
+    },
+    {
+      "package": "secure/operational",
+      "identifier": "TestSentZeroIntervalsScheduleTheDefaults",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "secure/operational/peer_transports_test.go",
+      "line": 190
     },
     {
       "package": "secure/operational",

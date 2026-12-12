@@ -61,3 +61,23 @@ func TestStorePathsKeepThePressLogic(t *testing.T) {
 		t.Errorf("SetCurrentPosition(2) after NumberOfPositions 3 = %v", err)
 	}
 }
+
+// TestValueIsTheReportedPosition: the promoted Value answers CurrentPosition
+// as MatterRead does — the position the server reported, not the store's
+// value from New — and every other attribute from the store (review C6 N5).
+func TestValueIsTheReportedPosition(t *testing.T) {
+	t.Parallel()
+	s, err := New(Config{Features: swdef.FeatureLatchingSwitch})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetCurrentPosition(1); err != nil {
+		t.Fatal(err)
+	}
+	if v, ok := s.Value(swdef.AttrCurrentPosition); !ok || v != uint8(1) {
+		t.Errorf("Value(CurrentPosition) = %v, %v after SetCurrentPosition(1), want 1", v, ok)
+	}
+	if v, ok := s.Value(swdef.AttrNumberOfPositions); !ok || v != uint8(2) {
+		t.Errorf("Value(NumberOfPositions) = %v, %v, want the stored 2", v, ok)
+	}
+}
