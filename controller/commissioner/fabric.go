@@ -202,9 +202,10 @@ func (f *Fabric) CurrentLabel() string {
 }
 
 // SetLabel sets the fabric's label and saves the fabric record when it
-// changed — after matter.js Fabric.setLabel (Fabric.ts:193-201 at
-// db021da0), which sets it before it persists, and bounds the label at 32
-// UTF-8 bytes since #4995 (Fabric.ts:194 at db91886c); here the bound is
+// changed — after matter.js Fabric.setLabel
+// (packages/protocol/src/fabric/Fabric.ts:193-204 at db91886c), which sets
+// it (:202) before it persists (:203), and bounds the label at 32 UTF-8
+// bytes (:194-198, Fabric.MAX_LABEL_BYTES :727); here the bound is
 // [MaxLabelLength] bytes, the same, and a
 // changed label is persisted before it takes effect (the module's own
 // rule, decision 155): a longer one is [ErrLabel], an unchanged one is

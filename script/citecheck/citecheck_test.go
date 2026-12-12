@@ -368,8 +368,10 @@ const citecheckDriftRatchet = 386
 // of bridge.go (sigma1Replied) and securechannel.go lifted to the pin
 // (fact-ce3 §1). 3087 with the change-wiring citation of subscribe.go
 // moved from ThermostatServer.ts at db021da0 to the chain at the pin
-// (fact-ce3 §2, judgement 6).
-const citecheckOffPinRatchet = 3084
+// (fact-ce3 §2, judgement 6). 3083 after review wave C, charge 6: the
+// defaultFabric citation of controller.go and the setLabel citation of
+// controller/commissioner/fabric.go lifted to the pin (review C6 N8).
+const citecheckOffPinRatchet = 3083
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)
