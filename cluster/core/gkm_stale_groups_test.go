@@ -18,9 +18,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
-	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -109,7 +109,7 @@ func TestGKMKeySetWriteNullKeyWithAStartTimeIsInvalidCommand(t *testing.T) {
 	slot2 := base()
 	slot2.GroupKeySet.EpochStartTime2 = spec.Nullable[uint64]{Value: 0}
 	for name, req := range map[string]gkmdef.KeySetWriteRequest{"EpochKey1 null, EpochStartTime1 0": slot1, "EpochKey2 null, EpochStartTime2 0": slot2} {
-		if _, err := gkm.MatterInvoke(fabricCtx(1), 0x00, req); specserver.StatusOf(err) != im.StatusInvalidCommand {
+		if _, err := gkm.MatterInvoke(fabricCtx(1), 0x00, req); specserver.StatusOf(err) != contract.StatusInvalidCommand {
 			t.Errorf("%s: %v, want InvalidCommand", name, err)
 		}
 	}
@@ -166,9 +166,9 @@ func TestGKMConcurrentKeySetWritesKeepTheBudget(t *testing.T) {
 			defer wg.Done()
 			_, err := gkm.MatterInvoke(fabricCtx(1), 0x00, validKeySet(id))
 			switch specserver.StatusOf(err) {
-			case im.StatusSuccess:
+			case contract.StatusSuccess:
 				ok.Add(1)
-			case im.StatusResourceExhausted:
+			case contract.StatusResourceExhausted:
 				exhausted.Add(1)
 			default:
 				t.Errorf("KeySetWrite %d = %v, want SUCCESS or RESOURCE_EXHAUSTED", id, err)

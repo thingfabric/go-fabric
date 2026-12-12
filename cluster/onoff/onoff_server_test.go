@@ -119,12 +119,12 @@ func timedOff(control onoffdef.OnOffControlBitmap, onTime, offWait uint16) onoff
 	return onoffdef.OnWithTimedOffRequest{OnOffControl: control, OnTime: onTime, OffWaitTime: offWait}
 }
 
-func statusOf(err error) im.StatusCode {
+func statusOf(err error) contract.Status {
 	var se im.StatusCodeError
 	if errors.As(err, &se) {
 		return se.MatterStatusCode()
 	}
-	return im.StatusSuccess
+	return contract.StatusSuccess
 }
 
 // TestStartUpOnOff holds the boot rule (OnOffServer.ts:34-50): with LT a
@@ -358,14 +358,14 @@ func TestSinkRefusal(t *testing.T) {
 		t.Fatalf("delayed-off branch does not turn on: %v", err)
 	}
 	err = f.invoke(onoffdef.CmdOn, nil)
-	if statusOf(err) != im.StatusFailure {
+	if statusOf(err) != contract.StatusFailure {
 		t.Fatalf("refused On answered %v, want FAILURE", err)
 	}
 	f.want(lt{OffWaitTime: 0})
 
 	g := newFixture(t, onoffdef.FeatureLighting, onoffdef.Patch{})
 	g.sink.refuse = true
-	if err := g.invoke(onoffdef.CmdOnWithTimedOff, timedOff(0, 50, 20)); statusOf(err) != im.StatusFailure {
+	if err := g.invoke(onoffdef.CmdOnWithTimedOff, timedOff(0, 50, 20)); statusOf(err) != contract.StatusFailure {
 		t.Fatalf("refused OnWithTimedOff answered %v", err)
 	}
 	g.want(lt{})
@@ -396,7 +396,7 @@ func TestFeatureGatedCommands(t *testing.T) {
 	t.Parallel()
 	off := newFixture(t, onoffdef.FeatureOffOnly, onoffdef.Patch{OnOff: new(true)})
 	for _, cmd := range []datatype.CommandID{onoffdef.CmdOn, onoffdef.CmdToggle, onoffdef.CmdOnWithTimedOff} {
-		if err := off.invoke(cmd, nil); statusOf(err) != im.StatusUnsupportedCommand {
+		if err := off.invoke(cmd, nil); statusOf(err) != contract.StatusUnsupportedCommand {
 			t.Errorf("OFFONLY command 0x%02X: %v", cmd, err)
 		}
 	}
@@ -407,7 +407,7 @@ func TestFeatureGatedCommands(t *testing.T) {
 
 	plain := newFixture(t, 0, onoffdef.Patch{})
 	for _, cmd := range []datatype.CommandID{onoffdef.CmdOffWithEffect, onoffdef.CmdOnWithRecallGlobalScene, onoffdef.CmdOnWithTimedOff} {
-		if err := plain.invoke(cmd, nil); statusOf(err) != im.StatusUnsupportedCommand {
+		if err := plain.invoke(cmd, nil); statusOf(err) != contract.StatusUnsupportedCommand {
 			t.Errorf("non-LT command 0x%02X: %v", cmd, err)
 		}
 	}
@@ -494,7 +494,7 @@ func TestWallClock(t *testing.T) {
 func TestOnWithTimedOffPayload(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, onoffdef.FeatureLighting, onoffdef.Patch{})
-	if err := f.invoke(onoffdef.CmdOnWithTimedOff, nil); statusOf(err) != im.StatusInvalidCommand {
+	if err := f.invoke(onoffdef.CmdOnWithTimedOff, nil); statusOf(err) != contract.StatusInvalidCommand {
 		t.Errorf("nil payload: %v", err)
 	}
 }
@@ -509,11 +509,11 @@ func (s statusSink) SetOnOff(context.Context, bool) error { return s.err }
 // W6-doc-01, as v0.15.6 did for the other kit servers).
 func TestSinkStatusPassesThrough(t *testing.T) {
 	t.Parallel()
-	srv, err := onoff.New(onoff.Config{Sink: statusSink{err: contract.StatusError{Status: uint8(im.StatusBusy), Message: "relay cooling down"}}, TimeSource: newFakeClock()})
+	srv, err := onoff.New(onoff.Config{Sink: statusSink{err: contract.StatusError{Status: contract.StatusBusy, Message: "relay cooling down"}}, TimeSource: newFakeClock()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.CmdOn, nil); specserver.StatusOf(err) != im.StatusBusy {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.CmdOn, nil); specserver.StatusOf(err) != contract.StatusBusy {
 		t.Errorf("On refused with a host status answered %v, want BUSY", err)
 	}
 }

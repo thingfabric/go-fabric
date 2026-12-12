@@ -18,18 +18,18 @@ import (
 // and whose endpoint 1 serves OnOff (0x0006), which has no event.
 type eventPathDispatcher struct{ pathDispatcher }
 
-func (eventPathDispatcher) EventPathStatus(p im.ConcreteEventPath) im.StatusCode {
+func (eventPathDispatcher) EventPathStatus(p im.ConcreteEventPath) contract.Status {
 	switch {
 	case p.Endpoint == 1 && p.Cluster == 0x0006:
-		return im.StatusUnsupportedEvent // with or without an event named
+		return contract.StatusUnsupportedEvent // with or without an event named
 	case p.Endpoint != 0:
-		return im.StatusUnsupportedEndpoint
+		return contract.StatusUnsupportedEndpoint
 	case p.Cluster != 0x0028:
-		return im.StatusUnsupportedCluster
+		return contract.StatusUnsupportedCluster
 	case p.HasEvent && p.Event != 0x00:
-		return im.StatusUnsupportedEvent
+		return contract.StatusUnsupportedEvent
 	}
-	return im.StatusSuccess
+	return contract.StatusSuccess
 }
 
 // TestAllowedEventPathsCountsExistingEvents (review II, R2-P4-imread-08)
@@ -50,13 +50,13 @@ func TestAllowedEventPathsCountsExistingEvents(t *testing.T) {
 		}
 		onOffRevision := im.ConcreteAttributePath{Endpoint: 1, Cluster: 0x0006, Attribute: clusterRevisionAttributeID, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		d := eventPathDispatcher{pathDispatcher{
-			revision(0): {{Path: revision(0), Value: im.AttributeValue{Value: uint16(4)}, Status: im.StatusSuccess}},
+			revision(0): {{Path: revision(0), Value: im.AttributeValue{Value: uint16(4)}, Status: contract.StatusSuccess}},
 			{Cluster: 0x0028, Attribute: clusterRevisionAttributeID, HasCluster: true, HasAttribute: true}: {
-				{Path: revision(0), Value: im.AttributeValue{Value: uint16(4)}, Status: im.StatusSuccess},
+				{Path: revision(0), Value: im.AttributeValue{Value: uint16(4)}, Status: contract.StatusSuccess},
 			},
-			onOffRevision: {{Path: onOffRevision, Value: im.AttributeValue{Value: uint16(6)}, Status: im.StatusSuccess}},
+			onOffRevision: {{Path: onOffRevision, Value: im.AttributeValue{Value: uint16(6)}, Status: contract.StatusSuccess}},
 			{Endpoint: 1, Attribute: clusterRevisionAttributeID, HasEndpoint: true, HasAttribute: true}: {
-				{Path: onOffRevision, Value: im.AttributeValue{Value: uint16(6)}, Status: im.StatusSuccess},
+				{Path: onOffRevision, Value: im.AttributeValue{Value: uint16(6)}, Status: contract.StatusSuccess},
 			},
 		}}
 		auth := im.EventReadAuthorizer{Paths: d, Subject: contract.Subject{AuthMode: datatype.AuthModePASE}}

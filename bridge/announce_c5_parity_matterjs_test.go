@@ -69,8 +69,8 @@ func TestAnnounceIgnoresTheReassemblyCallersRequest(t *testing.T) {
 		mu.Lock()
 		withPlug = true
 		mu.Unlock()
-		refusing := im.WithAuthority(t.Context(), func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) im.StatusCode {
-			return im.StatusUnsupportedAccess
+		refusing := im.WithAuthority(t.Context(), func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {
+			return contract.StatusUnsupportedAccess
 		})
 		if err := b.Reassemble(refusing); err != nil {
 			t.Fatalf("Reassemble: %v", err)

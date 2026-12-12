@@ -90,7 +90,7 @@ func write(t *testing.T, s *bridgetest.Session, path im.ConcreteAttributePath, v
 	if err != nil {
 		t.Fatalf("write 0x%02X: %v", path.Attribute, err)
 	}
-	if st != im.StatusSuccess {
+	if st != contract.StatusSuccess {
 		t.Fatalf("write 0x%02X: status %v, want SUCCESS", path.Attribute, st)
 	}
 }

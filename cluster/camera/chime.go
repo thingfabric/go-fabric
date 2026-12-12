@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -158,7 +157,7 @@ func (k chimeSink) MatterWriteAttribute(_ context.Context, attrID datatype.Attri
 	case chimedef.AttrSelectedChime:
 		id, _ := value.(uint8)
 		if !c.isSupportedChimeID(id) { // :218
-			return spec.Errorf(im.StatusNotFound, "Chime: SelectedChime %d is not installed", id)
+			return spec.Errorf(contract.StatusNotFound, "Chime: SelectedChime %d is not installed", id)
 		}
 		c.mu.Lock()
 		c.selected = id
@@ -214,7 +213,7 @@ func (c *Chime) SetAttributes(patch specserver.Patch) error {
 func (c *Chime) playChimeSound(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[chimedef.PlayChimeSoundRequest](fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "Chime: PlayChimeSound payload %T", fields)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "Chime: PlayChimeSound payload %T", fields)
 	}
 	c.mu.Lock()
 	enabled, id := c.enabled, c.selected
@@ -224,7 +223,7 @@ func (c *Chime) playChimeSound(ctx context.Context, fields any) (any, error) {
 	}
 	if req.ChimeId != nil { // :271-280
 		if !c.isSupportedChimeID(*req.ChimeId) {
-			return nil, spec.Errorf(im.StatusNotFound, "Chime: ChimeID %d is not installed", *req.ChimeId)
+			return nil, spec.Errorf(contract.StatusNotFound, "Chime: ChimeID %d is not installed", *req.ChimeId)
 		}
 		id = *req.ChimeId
 	}
@@ -284,7 +283,7 @@ func portError(what string, err error) error {
 	if specserver.CarriesStatus(err) {
 		return err
 	}
-	return spec.Errorf(im.StatusFailure, "camera: %s refused: %w", what, err)
+	return spec.Errorf(contract.StatusFailure, "camera: %s refused: %w", what, err)
 }
 
 // MatterStart implements [contract.Lifecycle]: it starts the

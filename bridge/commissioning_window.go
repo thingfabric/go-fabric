@@ -1287,7 +1287,7 @@ var (
 	// AdministratorCommissioningServer.ts:#assertCommissioningWindowRequirements
 	// (lines 199-209) which throws Status.InvalidCommand for out-of-range
 	// timeout values.
-	ErrCommissioningWindowDurationInvalid error = spec.Errorf(im.StatusInvalidCommand, "bridge: commissioning window duration out of range")
+	ErrCommissioningWindowDurationInvalid error = spec.Errorf(contract.StatusInvalidCommand, "bridge: commissioning window duration out of range")
 )
 
 // EndCommissioning closes the window after a successful

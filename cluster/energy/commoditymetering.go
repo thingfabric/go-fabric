@@ -11,13 +11,13 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	commtr "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // CommodityMetering (0x0B07). Its chip rules are in
@@ -145,7 +145,7 @@ func (s *CommodityMeteringServer) SetTariffUnit(unit *commtr.TariffUnitEnum) err
 		return s.Server.Set(commtr.AttrTariffUnit, nil)
 	}
 	if *unit > commtr.TariffUnitKVAh {
-		return spec.Errorf(im.StatusConstraintError, "energy: CommodityMetering: TariffUnit outside the enum")
+		return spec.Errorf(contract.StatusConstraintError, "energy: CommodityMetering: TariffUnit outside the enum")
 	}
 	return s.Server.Set(commtr.AttrTariffUnit, *unit)
 }

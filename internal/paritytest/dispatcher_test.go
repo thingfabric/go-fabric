@@ -21,7 +21,7 @@ func TestDispatcherIsTheFakeDefault(t *testing.T) {
 	var d im.Dispatcher = paritytest.Dispatcher{}
 	ctx := context.Background()
 	peer := contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}
-	if got := d.CheckACL(ctx, peer, 1, 6, 1); got != im.StatusUnsupportedAccess {
+	if got := d.CheckACL(ctx, peer, 1, 6, 1); got != contract.StatusUnsupportedAccess {
 		t.Errorf("CheckACL = %v, want UnsupportedAccess", got)
 	}
 	if d.MinReadPrivilege(1, 6, 0) != 1 || d.MinWritePrivilege(1, 6, 0) != 3 || d.MinInvokePrivilege(1, 6, 0) != 3 {
@@ -32,7 +32,7 @@ func TestDispatcherIsTheFakeDefault(t *testing.T) {
 	}
 	path := im.ConcreteAttributePath{Endpoint: 1, Cluster: 6, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	cmd := im.ConcreteCommandPath{Endpoint: 1, Cluster: 6}
-	if d.AttributePathStatus(ctx, peer, path) != im.StatusSuccess || d.CommandPathStatus(cmd) != im.StatusSuccess {
+	if d.AttributePathStatus(ctx, peer, path) != contract.StatusSuccess || d.CommandPathStatus(cmd) != contract.StatusSuccess {
 		t.Error("a path does not exist")
 	}
 	if _, ok := d.CurrentDataVersion(ctx, 1, 6); ok {
@@ -41,7 +41,7 @@ func TestDispatcherIsTheFakeDefault(t *testing.T) {
 	if d.Read(ctx, peer, path) != nil || d.Write(ctx, peer, path, im.AttributeValue{}) != nil {
 		t.Error("read or wrote something")
 	}
-	if got := d.Invoke(ctx, peer, cmd, nil); got.Status != im.StatusUnsupportedCommand {
+	if got := d.Invoke(ctx, peer, cmd, nil); got.Status != contract.StatusUnsupportedCommand {
 		t.Errorf("Invoke = %v, want UnsupportedCommand", got.Status)
 	}
 }

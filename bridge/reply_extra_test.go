@@ -13,6 +13,7 @@ import (
 	"net"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -47,7 +48,7 @@ func TestDebugReplyError_NonNilError_DoesNotPanic(t *testing.T) {
 
 func TestEncodeStatusResponse_Success(t *testing.T) {
 	t.Parallel()
-	b, err := EncodeStatusResponse(im.StatusResponse{Status: im.StatusSuccess})
+	b, err := EncodeStatusResponse(im.StatusResponse{Status: contract.StatusSuccess})
 	if err != nil {
 		t.Fatalf("EncodeStatusResponse Success: %v", err)
 	}
@@ -58,7 +59,7 @@ func TestEncodeStatusResponse_Success(t *testing.T) {
 
 func TestEncodeStatusResponse_Failure(t *testing.T) {
 	t.Parallel()
-	b, err := EncodeStatusResponse(im.StatusResponse{Status: im.StatusConstraintError})
+	b, err := EncodeStatusResponse(im.StatusResponse{Status: contract.StatusConstraintError})
 	if err != nil {
 		t.Fatalf("EncodeStatusResponse ConstraintError: %v", err)
 	}
@@ -66,7 +67,7 @@ func TestEncodeStatusResponse_Failure(t *testing.T) {
 		t.Error("EncodeStatusResponse: returned empty bytes for ConstraintError")
 	}
 	// Success and ConstraintError must produce different encodings.
-	bSuccess, _ := EncodeStatusResponse(im.StatusResponse{Status: im.StatusSuccess})
+	bSuccess, _ := EncodeStatusResponse(im.StatusResponse{Status: contract.StatusSuccess})
 	if len(bSuccess) == len(b) {
 		same := true
 		for i := range b {

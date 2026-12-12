@@ -22,8 +22,8 @@ import (
 type DispatcherCapabilities struct{}
 
 // CheckACL grants nothing.
-func (DispatcherCapabilities) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) im.StatusCode {
-	return im.StatusUnsupportedAccess
+func (DispatcherCapabilities) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {
+	return contract.StatusUnsupportedAccess
 }
 
 // MinReadPrivilege is View.
@@ -48,13 +48,13 @@ func (DispatcherCapabilities) IsTimedCommand(_ datatype.EndpointNumber, clusterI
 
 // AttributePathStatus answers every path as existing: its value is read at
 // its place.
-func (DispatcherCapabilities) AttributePathStatus(context.Context, contract.Subject, im.ConcreteAttributePath) im.StatusCode {
-	return im.StatusSuccess
+func (DispatcherCapabilities) AttributePathStatus(context.Context, contract.Subject, im.ConcreteAttributePath) contract.Status {
+	return contract.StatusSuccess
 }
 
 // CommandPathStatus answers every path as existing.
-func (DispatcherCapabilities) CommandPathStatus(im.ConcreteCommandPath) im.StatusCode {
-	return im.StatusSuccess
+func (DispatcherCapabilities) CommandPathStatus(im.ConcreteCommandPath) contract.Status {
+	return contract.StatusSuccess
 }
 
 // CurrentDataVersion knows no DataVersion.
@@ -84,7 +84,7 @@ func (Dispatcher) Write(context.Context, contract.Subject, im.ConcreteAttributeP
 
 // Invoke serves no command.
 func (Dispatcher) Invoke(_ context.Context, _ contract.Subject, path im.ConcreteCommandPath, _ any) im.InvokeResult {
-	return im.InvokeResult{Path: path, Status: im.StatusUnsupportedCommand}
+	return im.InvokeResult{Path: path, Status: contract.StatusUnsupportedCommand}
 }
 
 var _ im.Dispatcher = Dispatcher{}

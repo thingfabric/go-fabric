@@ -18,7 +18,6 @@ import (
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -51,18 +50,18 @@ func TestDatastoreCommandsAreTheAnchorFabrics(t *testing.T) {
 	ctx := contract.WithSubject(t.Context(), contract.InternalSubject())
 	d := newStore(t, &refreshSync{trackingSync: *newTrackingSync()})
 	for id := range d.commandTable() {
-		if _, err := d.MatterInvoke(peerOf(2), id, nil); statusOf(err) != im.StatusUnsupportedAccess {
+		if _, err := d.MatterInvoke(peerOf(2), id, nil); statusOf(err) != contract.StatusUnsupportedAccess {
 			t.Errorf("command 0x%02X without an anchor: %v", id, err)
 		}
 	}
 	anchorAt(t, d, 1)
 	for id := range d.commandTable() {
-		if _, err := d.MatterInvoke(peerOf(2), id, nil); statusOf(err) != im.StatusUnsupportedAccess {
+		if _, err := d.MatterInvoke(peerOf(2), id, nil); statusOf(err) != contract.StatusUnsupportedAccess {
 			t.Errorf("command 0x%02X of fabric 2: %v", id, err)
 		}
 	}
 	_, err := d.MatterInvoke(peerOf(2), dsdef.CmdAddPendingNode, dsdef.AddPendingNodeRequest{NodeId: 9, FriendlyName: "theirs"})
-	if statusOf(err) != im.StatusUnsupportedAccess || len(d.NodeList()) != 0 {
+	if statusOf(err) != contract.StatusUnsupportedAccess || len(d.NodeList()) != 0 {
 		t.Fatalf("AddPendingNode of fabric 2: %v, nodes %v", err, d.NodeList())
 	}
 	if _, err := d.MatterInvoke(peerOf(1), dsdef.CmdAddPendingNode, dsdef.AddPendingNodeRequest{NodeId: 9, FriendlyName: "ours"}); err != nil {
@@ -462,7 +461,7 @@ func TestAnnouncementClearsOnlyItsOwn(t *testing.T) {
 	}()
 	<-r.entered[1]
 	close(r.released[0])
-	if err := <-first; statusOf(err) != im.StatusFailure {
+	if err := <-first; statusOf(err) != contract.StatusFailure {
 		t.Errorf("the announcement the expiry ended: %v", err)
 	}
 	close(r.released[1])
@@ -792,7 +791,7 @@ func TestAReusedIndexIsNotTheAnchor(t *testing.T) {
 	if len(d2.NodeList()) != 0 || d2.AnchorFabricIndex() != 0 {
 		t.Fatalf("the reused index kept the registry: nodes %d, anchor %d", len(d2.NodeList()), d2.AnchorFabricIndex())
 	}
-	if _, err := d2.MatterInvoke(peerOf(4), dsdef.CmdAddPendingNode, dsdef.AddPendingNodeRequest{NodeId: 11}); statusOf(err) != im.StatusUnsupportedAccess {
+	if _, err := d2.MatterInvoke(peerOf(4), dsdef.CmdAddPendingNode, dsdef.AddPendingNodeRequest{NodeId: 11}); statusOf(err) != contract.StatusUnsupportedAccess {
 		t.Fatalf("the reused index's command: %v", err)
 	}
 

@@ -124,10 +124,10 @@ type nonACLDispatcherW2B2b struct{ paritytest.Dispatcher }
 func TestReadDenialStatusWithoutCheckerOrFabricW2B2b(t *testing.T) {
 	t.Parallel()
 	rr := im.ReadResult{Path: accessControlACLPath()}
-	if got := readDenialStatus(fabricSubjectCtxW2B2b(), nonACLDispatcherW2B2b{}, rr); got != im.StatusUnsupportedAccess {
+	if got := readDenialStatus(fabricSubjectCtxW2B2b(), nonACLDispatcherW2B2b{}, rr); got != contract.StatusUnsupportedAccess {
 		t.Errorf("no checker: %v, want UnsupportedAccess", got)
 	}
-	if got := readDenialStatus(context.Background(), nonACLDispatcherW2B2b{}, rr); got != im.StatusUnsupportedAccess {
+	if got := readDenialStatus(context.Background(), nonACLDispatcherW2B2b{}, rr); got != contract.StatusUnsupportedAccess {
 		t.Errorf("no checker, no fabric: %v, want UnsupportedAccess", got)
 	}
 }

@@ -21,7 +21,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // ---- helpers ----
@@ -224,8 +223,8 @@ func TestGencomm_WriteBreadcrumbWrongType(t *testing.T) {
 	// A written value of the wrong Go type answers INVALID_DATA_TYPE for
 	// the path (owner decision 234; review II, W6-test-17, R2-P6-err-3112).
 	_, err := gc.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, "not-a-uint64")
-	if specserver.StatusOf(err) != im.StatusInvalidDataType {
-		t.Fatalf("Breadcrumb of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidDataType)
+	if specserver.StatusOf(err) != contract.StatusInvalidDataType {
+		t.Fatalf("Breadcrumb of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusInvalidDataType)
 	}
 }
 
@@ -234,8 +233,8 @@ func TestGencomm_WriteReadOnlyAttr(t *testing.T) {
 	gc := defaultGencomm(t)
 	// RegulatoryConfig (0x0002) is read-only via MatterWrite.
 	_, err := gc.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002, uint8(1))
-	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Fatalf("write to read-only RegulatoryConfig: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedWrite {
+		t.Fatalf("write to read-only RegulatoryConfig: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedWrite)
 	}
 }
 
@@ -898,8 +897,8 @@ func TestGencomm_Invoke_UnknownCmd(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
 	_, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFF, nil)
-	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
-		t.Fatalf("unknown command: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
+		t.Fatalf("unknown command: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedCommand)
 	}
 }
 

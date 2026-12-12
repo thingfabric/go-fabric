@@ -175,7 +175,7 @@ func TestBindingFabricScopedWrite(t *testing.T) {
 		t.Fatalf("changes %+v", ch)
 	}
 	var sce im.StatusCodeError
-	if _, err := b.MatterWrite(fabricCtx(0), 0, []bindingdef.TargetStruct{}); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedAccess {
+	if _, err := b.MatterWrite(fabricCtx(0), 0, []bindingdef.TargetStruct{}); !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusUnsupportedAccess {
 		t.Fatalf("no-fabric write: %v", err)
 	}
 	v, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, FabricFiltered: true}), 0)
@@ -215,7 +215,7 @@ func TestBindingGeneratedValue(t *testing.T) {
 	zero := datatype.GroupID(0)
 	var sce im.StatusCodeError
 	_, err := b.MatterWrite(fabricCtx(4), 0, []bindingdef.TargetStruct{{Group: &zero}})
-	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusConstraintError {
+	if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusConstraintError {
 		t.Fatalf("group 0: %v", err)
 	}
 }

@@ -15,7 +15,6 @@ import (
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -43,7 +42,7 @@ func requestAs[T any](fields any) (T, error) {
 		return v, nil
 	}
 	var zero T
-	return zero, spec.Errorf(im.StatusInvalidCommand, "lock: command fields %T, want %T", fields, zero)
+	return zero, spec.Errorf(contract.StatusInvalidCommand, "lock: command fields %T, want %T", fields, zero)
 }
 
 // requestFabric is matter.js #fabricIndex (DoorLockServer.ts:935-941):
@@ -52,7 +51,7 @@ func requestFabric(ctx context.Context) (datatype.FabricIndex, error) {
 	if fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric(); fabricIndex != 0 {
 		return fabricIndex, nil
 	}
-	return 0, spec.Errorf(im.StatusUnsupportedAccess, "lock: fabric required")
+	return 0, spec.Errorf(contract.StatusUnsupportedAccess, "lock: fabric required")
 }
 
 // ── User database (USR) ─────────────────────────────────────────────────
@@ -76,7 +75,7 @@ func (s *DoorLockServer) setUserLocked(ctx context.Context, req lockdef.SetUserR
 		return err
 	}
 	if userIndex < 1 || userIndex > maxUsers {
-		return spec.Errorf(im.StatusInvalidCommand, "lock: invalid user index %d", userIndex)
+		return spec.Errorf(contract.StatusInvalidCommand, "lock: invalid user index %d", userIndex)
 	}
 	existing := s.findUser(userIndex)
 	switch req.OperationType {
@@ -85,7 +84,7 @@ func (s *DoorLockServer) setUserLocked(ctx context.Context, req lockdef.SetUserR
 			// DoorLock.OccupiedError is FAILURE with the cluster status
 			// Occupied (matter.js ClusterType.ts:283-293 builds every
 			// cluster status error on Status.Failure).
-			return spec.ClusterErrorf(im.StatusFailure, uint8(lockdef.StatusCodeOccupied), "lock: user slot %d is occupied", userIndex)
+			return spec.ClusterErrorf(contract.StatusFailure, uint8(lockdef.StatusCodeOccupied), "lock: user slot %d is occupied", userIndex)
 		}
 		user := store.DoorLockUser{
 			UserIndex:               userIndex,
@@ -122,7 +121,7 @@ func (s *DoorLockServer) setUserLocked(ctx context.Context, req lockdef.SetUserR
 	case lockdef.DataOperationTypeModify:
 		return s.modifyUserLocked(ctx, req, existing, fabricIndex)
 	default:
-		return spec.Errorf(im.StatusInvalidCommand, "lock: invalid operation type %d", req.OperationType)
+		return spec.Errorf(contract.StatusInvalidCommand, "lock: invalid operation type %d", req.OperationType)
 	}
 	return nil
 }
@@ -133,13 +132,13 @@ func (s *DoorLockServer) setUserLocked(ctx context.Context, req lockdef.SetUserR
 func (s *DoorLockServer) modifyUserLocked(ctx context.Context, req lockdef.SetUserRequest, existing *store.DoorLockUser, fabricIndex datatype.FabricIndex) error {
 	userIndex := req.UserIndex
 	if existing == nil {
-		return spec.Errorf(im.StatusInvalidCommand, "lock: user slot %d is available", userIndex)
+		return spec.Errorf(contract.StatusInvalidCommand, "lock: user slot %d is available", userIndex)
 	}
 	if !req.UserName.Null && fabricIndex != existing.CreatorFabricIndex {
-		return spec.Errorf(im.StatusInvalidCommand, "lock: cannot modify userName from a different fabric")
+		return spec.Errorf(contract.StatusInvalidCommand, "lock: cannot modify userName from a different fabric")
 	}
 	if !req.UserUniqueId.Null && fabricIndex != existing.CreatorFabricIndex {
-		return spec.Errorf(im.StatusInvalidCommand, "lock: cannot modify userUniqueId from a different fabric")
+		return spec.Errorf(contract.StatusInvalidCommand, "lock: cannot modify userUniqueId from a different fabric")
 	}
 	status, userType := existing.UserStatus, existing.UserType
 	if !req.UserStatus.Null {
@@ -202,7 +201,7 @@ func (s *DoorLockServer) handleGetUser(_ context.Context, fields any) (any, erro
 func (s *DoorLockServer) getUserLocked(req lockdef.GetUserRequest) (any, error) {
 	maxUsers, _ := s.uint16Attr(lockdef.AttrNumberOfTotalUsersSupported)
 	if req.UserIndex < 1 || req.UserIndex > maxUsers {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "lock: invalid user index %d", req.UserIndex)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "lock: invalid user index %d", req.UserIndex)
 	}
 	user := s.findUser(req.UserIndex)
 	resp := lockdef.GetUserResponse{
@@ -280,7 +279,7 @@ func (s *DoorLockServer) clearUserLocked(ctx context.Context, userIndex uint16) 
 		return nil
 	}
 	if userIndex < 1 || userIndex > maxUsers {
-		return spec.Errorf(im.StatusInvalidCommand, "lock: invalid user index %d", userIndex)
+		return spec.Errorf(contract.StatusInvalidCommand, "lock: invalid user index %d", userIndex)
 	}
 	if s.findUser(userIndex) == nil {
 		// CHIP clears a user that does not exist silently (:404-407).
@@ -539,10 +538,10 @@ func (s *DoorLockServer) checkEnumValue(field string, e *spec.Enum, v uint8) err
 		}
 	}
 	if !found {
-		return spec.Errorf(im.StatusConstraintError, "lock: %s: Matter does not define the enum value %d for %s: %w", field, v, e.Name, specserver.ErrUnknownEnumValue)
+		return spec.Errorf(contract.StatusConstraintError, "lock: %s: Matter does not define the enum value %d for %s: %w", field, v, e.Name, specserver.ErrUnknownEnumValue)
 	}
 	if !s.EnumSupported(e, n) {
-		return spec.Errorf(im.StatusConstraintError, "lock: %s: Conformance %q: Matter does not allow enum value %s (%s) here: %w", field, text, name, what, specserver.ErrEnumValueConformance)
+		return spec.Errorf(contract.StatusConstraintError, "lock: %s: Conformance %q: Matter does not allow enum value %s (%s) here: %w", field, text, name, what, specserver.ErrEnumValueConformance)
 	}
 	return nil
 }

@@ -698,7 +698,7 @@ func nullableUint8Of(v any) *uint8 {
 // whose conformance the advertised FeatureMap satisfies.
 func (s *Server) writeOptions(ctx context.Context, options uint8) (changed bool, err error) {
 	if options&^s.optionsMask() != 0 {
-		return false, spec.Errorf(im.StatusConstraintError, "levelcontrol: Options 0x%02X sets a bit that is not conformant under FeatureMap 0x%02X", options, s.features())
+		return false, spec.Errorf(contract.StatusConstraintError, "levelcontrol: Options 0x%02X sets a bit that is not conformant under FeatureMap 0x%02X", options, s.features())
 	}
 	if s.src == nil {
 		return false, errNoSource("Options write")
@@ -788,7 +788,7 @@ func (s *Server) invokeMoveToLevel(ctx context.Context, cmdID datatype.CommandID
 	}
 	if req.Level > lvldef.LevelMax {
 		// constraint "max 254" (element :74).
-		return nil, spec.Errorf(im.StatusConstraintError, "levelcontrol: %s Level %d violates constraint max %d", name, req.Level, lvldef.LevelMax)
+		return nil, spec.Errorf(contract.StatusConstraintError, "levelcontrol: %s Level %d violates constraint max %d", name, req.Level, lvldef.LevelMax)
 	}
 	if s.src == nil {
 		return nil, errNoSource(name)
@@ -819,7 +819,7 @@ func (s *Server) invokeMove(ctx context.Context, cmdID datatype.CommandID, field
 	if !req.Rate.Null && req.Rate.Value == 0 {
 		// matter.js LevelControlServer.ts:305-308 #assertRateValue:
 		// `Illegal move rate of 0`, Status.InvalidCommand.
-		return nil, spec.Errorf(im.StatusInvalidCommand, "levelcontrol: %s carries an illegal move rate of 0", name)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "levelcontrol: %s carries an illegal move rate of 0", name)
 	}
 	if s.src == nil {
 		return nil, errNoSource(name)
@@ -964,7 +964,7 @@ func commandName(cmdID datatype.CommandID) string {
 // direction — forwarding it would let a host pick one.
 func checkMoveMode(name string, mode lvldef.MoveModeEnum) error {
 	if mode != lvldef.MoveModeUp && mode != lvldef.MoveModeDown {
-		return spec.Errorf(im.StatusConstraintError, "levelcontrol: %s MoveMode %d is not in MoveModeEnum", name, mode)
+		return spec.Errorf(contract.StatusConstraintError, "levelcontrol: %s MoveMode %d is not in MoveModeEnum", name, mode)
 	}
 	return nil
 }
@@ -973,7 +973,7 @@ func checkMoveMode(name string, mode lvldef.MoveModeEnum) error {
 // (element :90, :136-140).
 func checkStepMode(name string, mode lvldef.StepModeEnum) error {
 	if mode != lvldef.StepModeUp && mode != lvldef.StepModeDown {
-		return spec.Errorf(im.StatusConstraintError, "levelcontrol: %s StepMode %d is not in StepModeEnum", name, mode)
+		return spec.Errorf(contract.StatusConstraintError, "levelcontrol: %s StepMode %d is not in StepModeEnum", name, mode)
 	}
 	return nil
 }
@@ -1042,12 +1042,12 @@ func requestOf[T any](name string, fields any) (T, error) {
 // Every one of the eight commands has at least one conformance-M field,
 // so nil is malformed rather than "take the defaults".
 func missingFields(name string) error {
-	return spec.Errorf(im.StatusInvalidCommand, "levelcontrol: %s carried no fields", name)
+	return spec.Errorf(contract.StatusInvalidCommand, "levelcontrol: %s carried no fields", name)
 }
 
 // unexpectedFields reports a payload shape this server cannot read.
 func unexpectedFields(name, want string, got any) error {
-	return spec.Errorf(im.StatusInvalidCommand, "levelcontrol: %s expected %s, got %T", name, want, got)
+	return spec.Errorf(contract.StatusInvalidCommand, "levelcontrol: %s expected %s, got %T", name, want, got)
 }
 
 // errNoSource reports that the server has no host port to reach.

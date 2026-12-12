@@ -18,7 +18,6 @@ import (
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // blockFirstChange holds the first change notification of srv until
@@ -119,8 +118,8 @@ func TestPushAllocateRunsOneAtATime(t *testing.T) {
 	go func() { _, err := pushInvoke(p, padef.CmdAllocatePushTransport, req); second <- err }()
 	settle(g.entered)
 	close(g.gate)
-	wantCode(t, "first", statusOf(<-first), im.StatusSuccess)
-	wantCode(t, "second", statusOf(<-second), im.StatusResourceExhausted)
+	wantCode(t, "first", statusOf(<-first), contract.StatusSuccess)
+	wantCode(t, "second", statusOf(<-second), contract.StatusResourceExhausted)
 	if n := len(p.Connections()); n != 1 {
 		t.Fatalf("%d connections, want 1", n)
 	}
@@ -156,7 +155,7 @@ func TestZonesCreateRunsOneAtATime(t *testing.T) {
 		held = append(held, zmdef.ZoneInformationStruct{ZoneId: i + 1, ZoneType: zmdef.ZoneTypeTwoDcartZone, ZoneSource: zmdef.ZoneSourceUser, TwoDCartesianZone: &zone})
 	}
 	z, _ := newChipZones(t, twoDUser, func(c *camera.ZonesConfig) { c.Port, c.Zones = g, held })
-	first, second := make(chan im.StatusCode, 1), make(chan im.StatusCode, 1)
+	first, second := make(chan contract.Status, 1), make(chan contract.Status, 1)
 	go func() {
 		_, st := invokeZones(z, zmdef.CmdCreateTwoDCartesianZone, createZoneRequest("a", triangle(1)))
 		first <- st
@@ -168,8 +167,8 @@ func TestZonesCreateRunsOneAtATime(t *testing.T) {
 	}()
 	settle(g.entered)
 	close(g.gate)
-	wantCode(t, "first", <-first, im.StatusSuccess)
-	wantCode(t, "second", <-second, im.StatusResourceExhausted)
+	wantCode(t, "first", <-first, contract.StatusSuccess)
+	wantCode(t, "second", <-second, contract.StatusResourceExhausted)
 	if n := len(z.ZoneList()); n != zoneMaxUserDefined {
 		t.Fatalf("%d zones, want %d", n, zoneMaxUserDefined)
 	}
@@ -210,9 +209,9 @@ func TestAvStreamRefCountWaitsOutADeallocation(t *testing.T) {
 		a, m := newChipAvStream(t, func(cfg *camera.AvStreamConfig) { cfg.Video = &g })
 		g.mockStreams = m
 		resp, st := invokeStream(a, csdef.CmdVideoStreamAllocate, videoAllocate())
-		wantCode(t, "allocate", st, im.StatusSuccess)
+		wantCode(t, "allocate", st, contract.StatusSuccess)
 		id := resp.(csdef.VideoStreamAllocateResponse).VideoStreamId
-		done := make(chan im.StatusCode, 1)
+		done := make(chan contract.Status, 1)
 		go func() {
 			_, st := invokeStream(a, csdef.CmdVideoStreamDeallocate, csdef.VideoStreamDeallocateRequest{VideoStreamId: id})
 			done <- st
@@ -223,13 +222,13 @@ func TestAvStreamRefCountWaitsOutADeallocation(t *testing.T) {
 		}
 		close(g.gate)
 		if refused {
-			wantCode(t, "refused deallocation", <-done, im.StatusFailure)
+			wantCode(t, "refused deallocation", <-done, contract.StatusFailure)
 			if err := a.UpdateVideoStreamRefCount(id, true); err != nil {
 				t.Errorf("increment after a refused deallocation: %v", err)
 			}
 			continue
 		}
-		wantCode(t, "deallocation", <-done, im.StatusSuccess)
+		wantCode(t, "deallocation", <-done, contract.StatusSuccess)
 		if n := len(a.VideoStreams()); n != 0 {
 			t.Errorf("%d video streams after the deallocation", n)
 		}
@@ -248,13 +247,13 @@ func TestAvStreamDeallocateWaitsOutAnIncrementsPublication(t *testing.T) {
 	t.Parallel()
 	a, _ := newChipAvStream(t)
 	resp, st := invokeStream(a, csdef.CmdVideoStreamAllocate, videoAllocate())
-	wantCode(t, "allocate", st, im.StatusSuccess)
+	wantCode(t, "allocate", st, contract.StatusSuccess)
 	id := resp.(csdef.VideoStreamAllocateResponse).VideoStreamId
 	entered, release := blockFirstChange(a)
 	incremented := make(chan error, 1)
 	go func() { incremented <- a.UpdateVideoStreamRefCount(id, true) }()
 	<-entered
-	deallocated := make(chan im.StatusCode, 1)
+	deallocated := make(chan contract.Status, 1)
 	go func() {
 		_, st := invokeStream(a, csdef.CmdVideoStreamDeallocate, csdef.VideoStreamDeallocateRequest{VideoStreamId: id})
 		deallocated <- st
@@ -264,7 +263,7 @@ func TestAvStreamDeallocateWaitsOutAnIncrementsPublication(t *testing.T) {
 	if err := <-incremented; err != nil {
 		t.Fatalf("increment: %v", err)
 	}
-	wantCode(t, "deallocate of a stream in use", <-deallocated, im.StatusInvalidInState)
+	wantCode(t, "deallocate of a stream in use", <-deallocated, contract.StatusInvalidInState)
 	if v := a.VideoStreams(); len(v) != 1 || v[0].ReferenceCount != 1 {
 		t.Errorf("video streams %+v, want the stream with one user", v)
 	}

@@ -185,7 +185,7 @@ const (
 
 // errBasicInfoUnknown is returned when a write hits an unwritable or
 // unknown attribute.
-var errBasicInfoUnknown = spec.Errorf(im.StatusUnsupportedWrite, "core: BasicInformation unknown / read-only attribute")
+var errBasicInfoUnknown = spec.Errorf(contract.StatusUnsupportedWrite, "core: BasicInformation unknown / read-only attribute")
 
 // BasicInformationConfig carries the bridge's static identity. The fields map 1:1 to
 // the Matter BasicInformation attributes; non-empty values pass

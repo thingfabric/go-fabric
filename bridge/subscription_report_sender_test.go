@@ -79,7 +79,7 @@ func TestAttachedManagerReportsWithoutAFurtherHook(t *testing.T) {
 		if !ok {
 			t.Fatal("no report reached the subscriber: the attached manager has no way out")
 		}
-		answerOngoingReport(t, b, sessionID, im.StatusSuccess)
+		answerOngoingReport(t, b, sessionID, contract.StatusSuccess)
 		<-ticked
 		if len(got.EventReports) != 1 || len(got.Reports) != 1 {
 			t.Fatalf("report carried %d event and %d attribute reports, want 1 and 1", len(got.EventReports), len(got.Reports))

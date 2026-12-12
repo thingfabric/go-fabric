@@ -347,7 +347,7 @@ func (b *Binding) writeChanged(ctx context.Context, attrID datatype.AttributeID,
 	// peer nor the node itself has none (contract.Subject.FabricView).
 	fabric, _, request := contract.SubjectOf(ctx).FabricView()
 	if request && fabric == 0 {
-		return false, spec.Errorf(im.StatusUnsupportedAccess, "core: Binding is fabric-scoped; the session has no fabric")
+		return false, spec.Errorf(contract.StatusUnsupportedAccess, "core: Binding is fabric-scoped; the session has no fabric")
 	}
 	list, err := bindingWriteList(value, fabric, request)
 	if err != nil {
@@ -403,7 +403,7 @@ func (b *Binding) writeChanged(ctx context.Context, attrID datatype.AttributeID,
 		// still shrinks. Before, the list took any number of entries
 		// (review II, R2-P3-admin-04).
 		if len(after) > bindingMaxEntries && len(after) > len(before) {
-			return nil, spec.Errorf(im.StatusResourceExhausted, "core: Binding: %d entries exceed the table's %d", len(after), bindingMaxEntries)
+			return nil, spec.Errorf(contract.StatusResourceExhausted, "core: Binding: %d entries exceed the table's %d", len(after), bindingMaxEntries)
 		}
 		// A request's write is held to its fabric's share as well, when it
 		// grows that share (bindingMaxEntriesPerFabric).
@@ -415,7 +415,7 @@ func (b *Binding) writeChanged(ctx context.Context, attrID datatype.AttributeID,
 				}
 			}
 			if len(list) > held {
-				return nil, spec.Errorf(im.StatusResourceExhausted, "core: Binding: %d entries exceed a fabric's %d", len(list), bindingMaxEntriesPerFabric)
+				return nil, spec.Errorf(contract.StatusResourceExhausted, "core: Binding: %d entries exceed a fabric's %d", len(list), bindingMaxEntriesPerFabric)
 			}
 		}
 		return after, nil
@@ -675,14 +675,14 @@ var errBindingWriteRefused = errors.New("core: Binding write refused")
 func (b *Binding) fabricGoneLocked(ctx context.Context, fabric datatype.FabricIndex) error {
 	src := b.fabricSource()
 	if src == nil {
-		return spec.Errorf(im.StatusUnsupportedAccess, "core: Binding: no fabric source to check the write's fabric against")
+		return spec.Errorf(contract.StatusUnsupportedAccess, "core: Binding: no fabric source to check the write's fabric against")
 	}
 	listed, err := fabricListed(ctx, src, fabric)
 	if err != nil {
-		return spec.Errorf(im.StatusFailure, "core: Binding: list fabrics: %w", err)
+		return spec.Errorf(contract.StatusFailure, "core: Binding: list fabrics: %w", err)
 	}
 	if !listed {
-		return spec.Errorf(im.StatusUnsupportedAccess, "core: Binding write for fabric %d, which no longer exists", fabric)
+		return spec.Errorf(contract.StatusUnsupportedAccess, "core: Binding write for fabric %d, which no longer exists", fabric)
 	}
 	return nil
 }

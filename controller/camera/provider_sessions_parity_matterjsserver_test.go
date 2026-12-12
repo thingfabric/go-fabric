@@ -20,9 +20,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The cases of matterjs-server's
@@ -554,7 +554,7 @@ func TestProviderSessionsClockParityMatterjsServer(t *testing.T) {
 		f.respond = func(command string) (any, error) {
 			offers++
 			if offers == 1 {
-				return nil, statusErr(im.StatusInvalidInState)
+				return nil, statusErr(contract.StatusInvalidInState)
 			}
 			if command == callSolicitOffer {
 				return wpdef.SolicitOfferResponse{WebRtcSessionId: 9}, nil
@@ -606,9 +606,9 @@ func TestProviderSessionsClockParityMatterjsServer(t *testing.T) {
 	t.Run("hands the camera's second INVALID_IN_STATE refusal to the caller", func(t *testing.T) {
 		// WebRtcProviderDeviceTest.ts:340-349, matterjs-server at 0bd06f2.
 		f := newPSFixture()
-		f.respond = func(string) (any, error) { return nil, statusErr(im.StatusInvalidInState) }
+		f.respond = func(string) (any, error) { return nil, statusErr(contract.StatusInvalidInState) }
 		_, err := f.establish(t, datatype.EndpointNumber(psEndpoint), psOfferRequest(func(r *wpdef.ProvideOfferRequest) { r.IceServers = turns }))
-		if !statusIs(err, im.StatusInvalidInState) {
+		if !statusIs(err, contract.StatusInvalidInState) {
 			t.Errorf("err = %v", err)
 		}
 		if got := commands(f); !slices.Equal(got, []string{"provideOffer", "sync", "provideOffer"}) {
@@ -619,7 +619,7 @@ func TestProviderSessionsClockParityMatterjsServer(t *testing.T) {
 		f := newPSFixture()
 		refuseFirst(f)
 		_, err := f.establish(t, datatype.EndpointNumber(psEndpoint), wpdef.ProvideOfferRequest{WebRtcSessionId: spec.Nullable[uint16]{Value: 9}, Sdp: psOffer, IceServers: turns})
-		if !statusIs(err, im.StatusInvalidInState) {
+		if !statusIs(err, contract.StatusInvalidInState) {
 			t.Errorf("err = %v", err)
 		}
 		if got := commands(f); !slices.Equal(got, []string{"provideOffer"}) {

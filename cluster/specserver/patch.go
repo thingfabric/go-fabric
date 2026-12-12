@@ -8,9 +8,8 @@ import (
 	"reflect"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-
-	"thingfabric.dev/go-fabric/im"
 )
 
 // PatchDefaults returns value — what the host hands attrID as its initial
@@ -147,7 +146,7 @@ func (i *Elements) patchStruct(ctx spec.FeatureContext, name string, s *spec.Str
 	goName, declared := structGoNames(rt, s)
 	for n := range rt.NumField() {
 		if sf := rt.Field(n); sf.IsExported() && declared[sf.Name] == nil {
-			return v, false, spec.Errorf(im.StatusConstraintError, "%s: %s is not a property of %s", i.def.Name, sf.Name, s.Name)
+			return v, false, spec.Errorf(contract.StatusConstraintError, "%s: %s is not a property of %s", i.def.Name, sf.Name, s.Name)
 		}
 	}
 	out := reflect.New(rt).Elem()

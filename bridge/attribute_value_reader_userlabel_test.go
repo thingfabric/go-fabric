@@ -84,7 +84,7 @@ func TestAttributeValueReader_UserLabel(t *testing.T) {
 		}
 		_, err = srv.MatterWrite(ctx, userlabeldef.AttrLabelList, av.Value)
 		var sce im.StatusCodeError
-		if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusConstraintError {
+		if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusConstraintError {
 			t.Errorf("label over max 16: %v, want CONSTRAINT_ERROR", err)
 		}
 	}

@@ -40,7 +40,7 @@ func TestPASERefusesEveryFabricScopedClusterFamily(t *testing.T) {
 		resp := HandleInvokeRequest(pase, d, contract.SubjectOf(pase), InvokeRequest{Invokes: []CommandInvocation{{
 			Path: ConcreteCommandPath{Endpoint: 1, Cluster: c.cluster, Command: c.command},
 		}}})
-		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != StatusUnsupportedAccess || len(d.invoked) != 0 {
+		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != contract.StatusUnsupportedAccess || len(d.invoked) != 0 {
 			t.Errorf("%s over PASE: answered %+v and ran %v, want UnsupportedAccess and no dispatch", c.name, resp.Responses, d.invoked)
 		}
 	}

@@ -926,7 +926,7 @@ func sinkError(what string, err error) error {
 	if specserver.CarriesStatus(err) {
 		return err
 	}
-	return spec.Errorf(im.StatusFailure, "thermo: %s refused: %w", what, err)
+	return spec.Errorf(contract.StatusFailure, "thermo: %s refused: %w", what, err)
 }
 
 // readPlain is MatterRead's read with no request behind it. An attribute the
@@ -1562,11 +1562,11 @@ func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields 
 	switch mode {
 	case tdef.SetpointRaiseLowerModeHeat:
 		if s.features&tdef.FeatureHeating == 0 {
-			return spec.Errorf(im.StatusInvalidCommand, "thermo: SetpointRaiseLower mode=Heat requires HEAT feature")
+			return spec.Errorf(contract.StatusInvalidCommand, "thermo: SetpointRaiseLower mode=Heat requires HEAT feature")
 		}
 	case tdef.SetpointRaiseLowerModeCool:
 		if s.features&tdef.FeatureCooling == 0 {
-			return spec.Errorf(im.StatusInvalidCommand, "thermo: SetpointRaiseLower mode=Cool requires COOL feature")
+			return spec.Errorf(contract.StatusInvalidCommand, "thermo: SetpointRaiseLower mode=Cool requires COOL feature")
 		}
 	case tdef.SetpointRaiseLowerModeBoth:
 		// Both needs neither feature here; the dispatch below moves what
@@ -1661,7 +1661,7 @@ func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields 
 		if auto && int(occupCool)-int(occupHeat) < deadband {
 			companion := int(occupHeat) + deadband
 			if companion < int(minCool) || companion > int(maxCool) {
-				return spec.Errorf(im.StatusInvalidCommand, "thermo: SetpointRaiseLower could not adjust the cooling setpoint to maintain the deadband")
+				return spec.Errorf(contract.StatusInvalidCommand, "thermo: SetpointRaiseLower could not adjust the cooling setpoint to maintain the deadband")
 			}
 			occupCool = int16(companion) //nolint:gosec // within [minCool, maxCool], checked above
 		}
@@ -1672,12 +1672,12 @@ func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields 
 		if auto && int(occupCool)-int(occupHeat) < deadband {
 			companion := int(occupCool) - deadband
 			if companion < int(minHeat) || companion > int(maxHeat) {
-				return spec.Errorf(im.StatusInvalidCommand, "thermo: SetpointRaiseLower could not adjust the heating setpoint to maintain the deadband")
+				return spec.Errorf(contract.StatusInvalidCommand, "thermo: SetpointRaiseLower could not adjust the heating setpoint to maintain the deadband")
 			}
 			occupHeat = int16(companion) //nolint:gosec // within [minHeat, maxHeat], checked above
 		}
 	default:
-		return spec.Errorf(im.StatusInvalidCommand, "thermo: SetpointRaiseLower unsupported mode %d", mode)
+		return spec.Errorf(contract.StatusInvalidCommand, "thermo: SetpointRaiseLower unsupported mode %d", mode)
 	}
 	return s.applyRaiseLower(ctx, unoccupied, prevHeat, prevCool, occupHeat, occupCool)
 }
@@ -1857,7 +1857,7 @@ func (s *ThermostatServer) SetAbsoluteSetpointLimit(attrID datatype.AttributeID,
 		return fmt.Errorf("thermo: 0x%04X is not an absolute setpoint limit", attrID)
 	}
 	if !s.inst.Serves(attrID) {
-		return spec.Errorf(im.StatusUnsupportedAttribute, "thermo: attribute 0x%04X is not served", attrID)
+		return spec.Errorf(contract.StatusUnsupportedAttribute, "thermo: attribute 0x%04X is not served", attrID)
 	}
 	s.op.Lock()
 	defer s.op.Unlock()
@@ -1904,7 +1904,7 @@ func setpointRaiseLowerRequest(fields any) (tdef.SetpointRaiseLowerRequest, erro
 	if req, ok := specserver.RequestOf[tdef.SetpointRaiseLowerRequest](fields); ok {
 		return req, nil
 	}
-	return tdef.SetpointRaiseLowerRequest{}, spec.Errorf(im.StatusInvalidCommand, "thermo: SetpointRaiseLower expected thermostat.SetpointRaiseLowerRequest, got %T", fields)
+	return tdef.SetpointRaiseLowerRequest{}, spec.Errorf(contract.StatusInvalidCommand, "thermo: SetpointRaiseLower expected thermostat.SetpointRaiseLowerRequest, got %T", fields)
 }
 
 // controlSequenceOfOperation derives the ControlSequenceOfOperationEnum

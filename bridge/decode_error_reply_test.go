@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
@@ -71,7 +72,7 @@ func TestUnsupportedOpcodeOpeningAnExchangeIsAnsweredInvalidAction(t *testing.T)
 			if !ok || proto.Opcode != im.OpcodeStatusResponse {
 				t.Fatalf("opcode %#x: no StatusResponse (got %#x, %v)", op, proto.Opcode, ok)
 			}
-			if status := decodeStatusResponseCode(t, body); status != im.StatusInvalidAction {
+			if status := decodeStatusResponseCode(t, body); status != contract.StatusInvalidAction {
 				t.Errorf("opcode %#x: status = %v, want InvalidAction", op, status)
 			}
 		}
@@ -107,7 +108,7 @@ func TestInvokePathWithoutClusterOrCommandIsInvalidAction(t *testing.T) {
 			if !ok || proto.Opcode != im.OpcodeStatusResponse {
 				t.Fatalf("path %d: no StatusResponse (got %#x, %v)", i, proto.Opcode, ok)
 			}
-			if status := decodeStatusResponseCode(t, body); status != im.StatusInvalidAction {
+			if status := decodeStatusResponseCode(t, body); status != contract.StatusInvalidAction {
 				t.Errorf("path %d: status = %v, want InvalidAction", i, status)
 			}
 		}

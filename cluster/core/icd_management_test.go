@@ -48,11 +48,11 @@ func icdStore(t *testing.T) *memstore.Store {
 func icdInvokeCtx(fabric datatype.FabricIndex, privilege datatype.Privilege) context.Context {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: true})
 	ctx = im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: icddef.ClusterID})
-	return im.WithAuthority(ctx, func(_ datatype.EndpointNumber, _ datatype.ClusterID, want datatype.Privilege) im.StatusCode {
+	return im.WithAuthority(ctx, func(_ datatype.EndpointNumber, _ datatype.ClusterID, want datatype.Privilege) contract.Status {
 		if want <= privilege {
-			return im.StatusSuccess
+			return contract.StatusSuccess
 		}
-		return im.StatusUnsupportedAccess
+		return contract.StatusUnsupportedAccess
 	})
 }
 
@@ -63,7 +63,7 @@ const (
 
 func icdKey(b byte) []byte { return bytes.Repeat([]byte{b}, 16) }
 
-func icdStatus(err error) im.StatusCode {
+func icdStatus(err error) contract.Status {
 	var se im.StatusCodeError
 	if errors.As(err, &se) {
 		return se.MatterStatusCode()
@@ -228,7 +228,7 @@ func TestICDManagementRegistrationLifecycle(t *testing.T) {
 		if err := reg(admin, 0x11, icdKey(2), nil, icddef.ClientTypePermanent); err != nil {
 			t.Fatal(err)
 		}
-		if err := reg(admin, 0x12, icdKey(3), nil, icddef.ClientTypePermanent); icdStatus(err) != im.StatusResourceExhausted {
+		if err := reg(admin, 0x12, icdKey(3), nil, icddef.ClientTypePermanent); icdStatus(err) != contract.StatusResourceExhausted {
 			t.Fatalf("third registration = %v", err)
 		}
 		if err := reg(icdInvokeCtx(2, privManage), 0x20, icdKey(4), nil, icddef.ClientTypeEphemeral); err != nil {
@@ -237,10 +237,10 @@ func TestICDManagementRegistrationLifecycle(t *testing.T) {
 		// A Manage update needs the stored key.
 		manage := icdInvokeCtx(1, privManage)
 		wrong, right := icdKey(9), icdKey(1)
-		if err := reg(manage, 0x10, icdKey(5), &wrong, icddef.ClientTypePermanent); icdStatus(err) != im.StatusFailure {
+		if err := reg(manage, 0x10, icdKey(5), &wrong, icddef.ClientTypePermanent); icdStatus(err) != contract.StatusFailure {
 			t.Fatalf("wrong verification key = %v", err)
 		}
-		if err := reg(manage, 0x10, icdKey(5), nil, icddef.ClientTypePermanent); icdStatus(err) != im.StatusFailure {
+		if err := reg(manage, 0x10, icdKey(5), nil, icddef.ClientTypePermanent); icdStatus(err) != contract.StatusFailure {
 			t.Fatalf("missing verification key = %v", err)
 		}
 		if err := reg(manage, 0x10, icdKey(5), &right, icddef.ClientTypePermanent); err != nil {
@@ -280,7 +280,7 @@ func TestICDManagementRegistrationLifecycle(t *testing.T) {
 		}
 
 		// Unregister: Manage with the key, NOT_FOUND for an unknown client.
-		if _, err := s.MatterInvoke(manage, icddef.CmdUnregisterClient, icddef.UnregisterClientRequest{CheckInNodeId: 0x99}); icdStatus(err) != im.StatusNotFound {
+		if _, err := s.MatterInvoke(manage, icddef.CmdUnregisterClient, icddef.UnregisterClientRequest{CheckInNodeId: 0x99}); icdStatus(err) != contract.StatusNotFound {
 			t.Fatalf("unknown client = %v", err)
 		}
 		vk := icdKey(2)
@@ -416,11 +416,11 @@ func TestICDManagementStayActiveAndEvents(t *testing.T) {
 func TestICDManagementRefusals(t *testing.T) {
 	t.Parallel()
 	s := newICDServer(t, core.ICDManagementConfig{})
-	if _, err := s.MatterInvoke(icdInvokeCtx(0, privAdminister), icddef.CmdRegisterClient, icddef.RegisterClientRequest{Key: icdKey(1)}); icdStatus(err) != im.StatusUnsupportedAccess {
+	if _, err := s.MatterInvoke(icdInvokeCtx(0, privAdminister), icddef.CmdRegisterClient, icddef.RegisterClientRequest{Key: icdKey(1)}); icdStatus(err) != contract.StatusUnsupportedAccess {
 		t.Fatalf("no fabric = %v", err)
 	}
 	for _, cmd := range []datatype.CommandID{icddef.CmdRegisterClient, icddef.CmdUnregisterClient, icddef.CmdStayActiveRequest} {
-		if _, err := s.MatterInvoke(icdInvokeCtx(1, privAdminister), cmd, "junk"); icdStatus(err) != im.StatusInvalidCommand {
+		if _, err := s.MatterInvoke(icdInvokeCtx(1, privAdminister), cmd, "junk"); icdStatus(err) != contract.StatusInvalidCommand {
 			t.Errorf("command 0x%02X with junk = %v", cmd, err)
 		}
 	}
@@ -458,7 +458,7 @@ func TestICDVerificationKeyLengthIsTheHandlersToJudge(t *testing.T) {
 	if _, err := s.MatterInvoke(admin, icddef.CmdRegisterClient, icddef.RegisterClientRequest{CheckInNodeId: 0x10, MonitoredSubject: 0x10, Key: icdKey(1)}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.MatterInvoke(manage, icddef.CmdUnregisterClient, icddef.UnregisterClientRequest{CheckInNodeId: 0x10, VerificationKey: &short}); icdStatus(err) != im.StatusFailure {
+	if _, err := s.MatterInvoke(manage, icddef.CmdUnregisterClient, icddef.UnregisterClientRequest{CheckInNodeId: 0x10, VerificationKey: &short}); icdStatus(err) != contract.StatusFailure {
 		t.Errorf("Manage with a 5-byte VerificationKey = %v, want FAILURE", err)
 	}
 	if _, err := s.MatterInvoke(admin, icddef.CmdUnregisterClient, icddef.UnregisterClientRequest{CheckInNodeId: 0x10, VerificationKey: &short}); err != nil {
@@ -518,7 +518,7 @@ func TestICDRegisterClientHoldsClientTypeToItsEnum(t *testing.T) {
 		})
 		return err
 	}
-	if err := reg(0x10, 7); icdStatus(err) != im.StatusConstraintError {
+	if err := reg(0x10, 7); icdStatus(err) != contract.StatusConstraintError {
 		t.Fatalf("RegisterClient with ClientType 7 = %v, want CONSTRAINT_ERROR", err)
 	}
 	if got := s.Registrations(1); len(got) != 0 {
@@ -527,7 +527,7 @@ func TestICDRegisterClientHoldsClientTypeToItsEnum(t *testing.T) {
 	if err := reg(0x10, icddef.ClientTypeEphemeral); err != nil {
 		t.Fatal(err)
 	}
-	if err := reg(0x10, 2); icdStatus(err) != im.StatusConstraintError {
+	if err := reg(0x10, 2); icdStatus(err) != contract.StatusConstraintError {
 		t.Fatalf("re-registration with ClientType 2 = %v, want CONSTRAINT_ERROR", err)
 	}
 	if got := s.Registrations(1); len(got) != 1 || uint8(got[0].ClientType) != uint8(icddef.ClientTypeEphemeral) {

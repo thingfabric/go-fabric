@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -160,7 +161,7 @@ func TestProviderMaxSessionsProvideOffer(t *testing.T) {
 	}
 	before, offers := sessionIDs(p), m.offerCount()
 	_, err := provideNew(ctx, t, p)
-	wantCode(t, "ProvideOffer over the bound", statusOf(err), im.StatusResourceExhausted)
+	wantCode(t, "ProvideOffer over the bound", statusOf(err), contract.StatusResourceExhausted)
 	if m.offerCount() != offers {
 		t.Fatal("the port was asked for a session over the bound")
 	}
@@ -231,7 +232,7 @@ func TestProviderMaxSessionsSolicitOfferEndQueue(t *testing.T) {
 	}
 	offers := m.offerCount()
 	_, err := solicitNew(ctx, t, p, 1)
-	wantCode(t, "SolicitOffer with the End queue full", statusOf(err), im.StatusResourceExhausted)
+	wantCode(t, "SolicitOffer with the End queue full", statusOf(err), contract.StatusResourceExhausted)
 	if m.offerCount() != offers {
 		t.Fatal("the port was asked")
 	}
@@ -246,7 +247,7 @@ func TestProviderMaxSessionsSolicitOfferEndQueue(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = solicitNew(ctx, t, q, 1)
-	wantCode(t, "SolicitOffer without a connector", statusOf(err), im.StatusResourceExhausted)
+	wantCode(t, "SolicitOffer without a connector", statusOf(err), contract.StatusResourceExhausted)
 }
 
 // TestProviderMaxSessionsReOffer (red test 3): a re-offer of a held
@@ -290,7 +291,7 @@ func TestProviderMaxSessionsFreedSlot(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, err = provideNew(ctx, t, p)
-			wantCode(t, "at the bound", statusOf(err), im.StatusResourceExhausted)
+			wantCode(t, "at the bound", statusOf(err), contract.StatusResourceExhausted)
 			if err := end(p, id); err != nil {
 				t.Fatal(err)
 			}
@@ -318,20 +319,20 @@ func TestProviderMaxSessionsInvalidRequestFirst(t *testing.T) {
 	u := wpdef.StreamUsageEnum(9)
 	bad.StreamUsage = &u
 	_, err := p.MatterInvoke(ctx, wpdef.CmdProvideOffer, bad)
-	wantCode(t, "unknown usage", statusOf(err), im.StatusConstraintError)
+	wantCode(t, "unknown usage", statusOf(err), contract.StatusConstraintError)
 	bad = newSessionOffer()
 	bad.WebRtcSessionId = spec.ValueOf[uint16](7)
 	_, err = p.MatterInvoke(ctx, wpdef.CmdProvideOffer, bad)
-	wantCode(t, "unknown session", statusOf(err), im.StatusNotFound)
+	wantCode(t, "unknown session", statusOf(err), contract.StatusNotFound)
 	bad = newSessionOffer()
 	a := wpdef.StreamUsageAnalysis
 	bad.StreamUsage = &a
 	_, err = p.MatterInvoke(ctx, wpdef.CmdProvideOffer, bad)
-	wantCode(t, "usage not prioritised", statusOf(err), im.StatusDynamicConstraintError)
+	wantCode(t, "usage not prioritised", statusOf(err), contract.StatusDynamicConstraintError)
 	_, err = p.MatterInvoke(ctx, wpdef.CmdSolicitOffer, solicit(wpdef.StreamUsageAnalysis))
-	wantCode(t, "solicit usage not prioritised", statusOf(err), im.StatusDynamicConstraintError)
+	wantCode(t, "solicit usage not prioritised", statusOf(err), contract.StatusDynamicConstraintError)
 	_, err = p.MatterInvoke(ctx, wpdef.CmdSolicitOffer, solicit(4))
-	wantCode(t, "solicit unknown usage", statusOf(err), im.StatusConstraintError)
+	wantCode(t, "solicit unknown usage", statusOf(err), contract.StatusConstraintError)
 	if len(peers.calls) != 0 {
 		t.Fatal("a refused request sent an End")
 	}
@@ -355,9 +356,9 @@ func TestProviderMaxSessionsConcurrentOffers(t *testing.T) {
 	accepted, exhausted := 0, 0
 	for _, err := range errs {
 		switch statusOf(err) {
-		case im.StatusSuccess:
+		case contract.StatusSuccess:
 			accepted++
-		case im.StatusResourceExhausted:
+		case contract.StatusResourceExhausted:
 			exhausted++
 		default:
 			t.Fatalf("offer: %v", err)
@@ -381,7 +382,7 @@ func TestProviderMaxSessionsHostRows(t *testing.T) {
 		}
 	}
 	_, err := provideNew(ctx, t, p)
-	wantCode(t, "over host rows", statusOf(err), im.StatusResourceExhausted)
+	wantCode(t, "over host rows", statusOf(err), contract.StatusResourceExhausted)
 	if err := p.UpsertSession(hostSession(200, 3)); err != nil || len(p.Sessions()) != 3 {
 		t.Fatalf("UpsertSession at the bound = %v, %d sessions; want stored", err, len(p.Sessions()))
 	}
@@ -415,7 +416,7 @@ func TestProviderMaxSessionsPerFabric(t *testing.T) {
 	}
 	offers := m.offerCount()
 	_, err := provideNew(a, t, p)
-	wantCode(t, "fabric A over its bound", statusOf(err), im.StatusResourceExhausted)
+	wantCode(t, "fabric A over its bound", statusOf(err), contract.StatusResourceExhausted)
 	resp, err := solicitNew(a, t, p, 6)
 	if err != nil || resp.DeferredOffer {
 		t.Fatalf("fabric A's SolicitOffer over its bound = %+v, %v", resp, err)
@@ -432,7 +433,7 @@ func TestProviderMaxSessionsPerFabric(t *testing.T) {
 		}
 	}
 	_, err = provideNew(b, t, p)
-	wantCode(t, "fabric B over its bound", statusOf(err), im.StatusResourceExhausted)
+	wantCode(t, "fabric B over its bound", statusOf(err), contract.StatusResourceExhausted)
 
 	q, _, _ := capProvider(t, 3, 2)
 	for _, ctx := range []context.Context{a, a, b} {
@@ -441,7 +442,7 @@ func TestProviderMaxSessionsPerFabric(t *testing.T) {
 		}
 	}
 	_, err = provideNew(peer(3, 0x77), t, q)
-	wantCode(t, "the provider's bound over the fabric's", statusOf(err), im.StatusResourceExhausted)
+	wantCode(t, "the provider's bound over the fabric's", statusOf(err), contract.StatusResourceExhausted)
 }
 
 // TestProviderSessionBoundParityChip (red test 9): the pair the camera
@@ -460,7 +461,7 @@ func TestProviderSessionBoundParityChip(t *testing.T) {
 		}
 	}
 	_, err := provideNew(ctx, t, p)
-	wantCode(t, "a sixth ProvideOffer", statusOf(err), im.StatusResourceExhausted)
+	wantCode(t, "a sixth ProvideOffer", statusOf(err), contract.StatusResourceExhausted)
 	resp, err := solicitNew(ctx, t, p, 1)
 	if err != nil {
 		t.Fatalf("a sixth SolicitOffer: %v", err)

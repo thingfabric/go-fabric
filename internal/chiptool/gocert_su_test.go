@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	otar "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
+	"thingfabric.dev/go-fabric/contract"
 	gocontroller "thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/client"
@@ -2184,7 +2185,7 @@ func caseSU41() goCertCase {
 				if err != nil {
 					return err
 				}
-				if !slices.ContainsFunc(st, func(s client.WriteStatus) bool { return s.Status == im.StatusConstraintError }) {
+				if !slices.ContainsFunc(st, func(s client.WriteStatus) bool { return s.Status == contract.StatusConstraintError }) {
 					return fmt.Errorf("the write answered %v, expected one CONSTRAINT_ERROR", st)
 				}
 				return errors.Join(holds(th, "th", n1, th4Node), holds(th, "th3", n3, th3Node))

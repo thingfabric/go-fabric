@@ -20,7 +20,6 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 const (
@@ -500,8 +499,8 @@ func TestOTAProvider_NeedsACASEPeer(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
 	_, err := f.p.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), provdef.CmdQueryImage, bdxQuery())
-	var se interface{ MatterStatusCode() im.StatusCode }
-	if !errors.As(err, &se) || se.MatterStatusCode() != im.StatusUnsupportedAccess {
+	var se interface{ MatterStatusCode() contract.Status }
+	if !errors.As(err, &se) || se.MatterStatusCode() != contract.StatusUnsupportedAccess {
 		t.Fatalf("err = %v", err)
 	}
 	if _, err := NewOTAProvider(OTAProviderConfig{}); !errors.Is(err, ErrNoImageSource) {

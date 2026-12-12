@@ -6,6 +6,7 @@ package im
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -53,7 +54,7 @@ func TestInvokeResponse_MarshalTLV_StatusEntry(t *testing.T) {
 					Command:  0x01,
 				},
 				IsStatus: true,
-				Status:   StatusIB{Status: StatusSuccess},
+				Status:   StatusIB{Status: contract.StatusSuccess},
 			},
 		},
 	}
@@ -202,7 +203,7 @@ func TestInvokeResponse_MarshalTLV_CommandRef(t *testing.T) {
 					Command:  0x00,
 				},
 				IsStatus:      true,
-				Status:        StatusIB{Status: StatusSuccess},
+				Status:        StatusIB{Status: contract.StatusSuccess},
 				HasCommandRef: true,
 				CommandRef:    0xABCD,
 			},

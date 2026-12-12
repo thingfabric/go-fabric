@@ -13,7 +13,6 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -94,7 +93,7 @@ func TestAccessControlUnfilteredReadsRedactOtherFabrics(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, attr := range []uint32{0x0000, 0x0001} {
-			if _, status, isStatus := h.readAttribute(0, aclClusterID, datatype.AttributeID(attr)); !isStatus || status != im.StatusUnsupportedAccess {
+			if _, status, isStatus := h.readAttribute(0, aclClusterID, datatype.AttributeID(attr)); !isStatus || status != contract.StatusUnsupportedAccess {
 				t.Errorf("Operate read of 0x%04X = status %v (isStatus %v), want UnsupportedAccess", attr, status, isStatus)
 			}
 		}

@@ -45,7 +45,7 @@ func TestRvcOperationalStateServerParityMatterJS(t *testing.T) {
 		}
 		_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.CmdPause, nil)
 		var sce im.StatusCodeError
-		if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedCommand {
+		if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusUnsupportedCommand {
 			t.Fatalf("Pause: %v, want UNSUPPORTED_COMMAND", err)
 		}
 	})

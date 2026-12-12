@@ -242,7 +242,7 @@ func TestRawPayloadKeepsTheDecoderStatus(t *testing.T) {
 		}
 		_, err = lvldef.Definition.Command(id, spec.Request).DecodeRequest(n)
 		var st im.StatusCodeError
-		if !errors.As(err, &st) || st.MatterStatusCode() != im.StatusConstraintError {
+		if !errors.As(err, &st) || st.MatterStatusCode() != contract.StatusConstraintError {
 			t.Errorf("%s with field 0 = 1000: %v, want CONSTRAINT_ERROR", name, err)
 		}
 	}

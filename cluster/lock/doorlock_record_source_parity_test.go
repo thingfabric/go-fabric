@@ -9,8 +9,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestParity_DoorLock_RecordSource (R2-P5-port-08, F-db021da0-33):
@@ -39,7 +39,7 @@ func TestParity_DoorLock_RecordSource(t *testing.T) {
 	getUser := func(index uint16) lockdef.GetUserResponse {
 		t.Helper()
 		res, st := invokeStatus(t, srv, ctx, lockdef.CmdGetUser, lockdef.GetUserRequest{UserIndex: index})
-		if st != im.StatusSuccess {
+		if st != contract.StatusSuccess {
 			t.Fatalf("GetUser %d: 0x%02X", index, st)
 		}
 		return res.(lockdef.GetUserResponse)
@@ -48,7 +48,7 @@ func TestParity_DoorLock_RecordSource(t *testing.T) {
 		t.Helper()
 		res, st := invokeStatus(t, srv, ctx, lockdef.CmdGetCredentialStatus,
 			lockdef.GetCredentialStatusRequest{Credential: credential(lockdef.CredentialTypePin, index)})
-		if st != im.StatusSuccess {
+		if st != contract.StatusSuccess {
 			t.Fatalf("GetCredentialStatus PIN %d: 0x%02X", index, st)
 		}
 		return res.(lockdef.GetCredentialStatusResponse)
@@ -63,21 +63,21 @@ func TestParity_DoorLock_RecordSource(t *testing.T) {
 
 	modify := setUserReq(lockdef.DataOperationTypeModify, 1)
 	modify.UserStatus = spec.ValueOf(lockdef.UserStatusOccupiedDisabled)
-	if _, st := invokeStatus(t, srv, ctx, lockdef.CmdSetUser, modify); st != im.StatusSuccess {
+	if _, st := invokeStatus(t, srv, ctx, lockdef.CmdSetUser, modify); st != contract.StatusSuccess {
 		t.Fatalf("SetUser Modify 1: 0x%02X", st)
 	}
 	if u := getUser(1); u.CreatorFabricIndex != null || u.LastModifiedFabricIndex != pair {
 		t.Errorf("seeded user a Matter command changed: creator %+v, last modified %+v; want null and %d", u.CreatorFabricIndex, u.LastModifiedFabricIndex, pairFabric)
 	}
 
-	if _, st := invokeStatus(t, srv, ctx, lockdef.CmdSetUser, setUserReq(lockdef.DataOperationTypeAdd, 2)); st != im.StatusSuccess {
+	if _, st := invokeStatus(t, srv, ctx, lockdef.CmdSetUser, setUserReq(lockdef.DataOperationTypeAdd, 2)); st != contract.StatusSuccess {
 		t.Fatalf("SetUser Add 2: 0x%02X", st)
 	}
 	if u := getUser(2); u.CreatorFabricIndex != pair || u.LastModifiedFabricIndex != pair {
 		t.Errorf("Matter-made user: creator %+v, last modified %+v; want %d", u.CreatorFabricIndex, u.LastModifiedFabricIndex, pairFabric)
 	}
 	res, st := invokeStatus(t, srv, ctx, lockdef.CmdSetCredential, addPin(2, "4321", spec.ValueOf[uint16](2)))
-	if st != im.StatusSuccess || res.(lockdef.SetCredentialResponse).Status != lockdef.StatusSuccess {
+	if st != contract.StatusSuccess || res.(lockdef.SetCredentialResponse).Status != lockdef.StatusSuccess {
 		t.Fatalf("SetCredential Add PIN 2: 0x%02X %+v", st, res)
 	}
 	if c := credStatus(2); c.CreatorFabricIndex != pair || c.LastModifiedFabricIndex != pair {

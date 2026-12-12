@@ -32,6 +32,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -94,13 +95,13 @@ func (n *identifyNode) acceptedCommands(t *testing.T) []uint64 {
 
 // invokeStatus is IdentifyServerTest.ts:169-187: TriggerEffect with EFFECT,
 // the status of the invoke response.
-func (n *identifyNode) invokeStatus(t *testing.T) im.StatusCode {
+func (n *identifyNode) invokeStatus(t *testing.T) contract.Status {
 	t.Helper()
 	_, err := fabrictest.Invoke(identifyCtx(t), n.pair, n.ep, identifyEffect)
 	var se *interaction.StatusError
 	switch {
 	case err == nil:
-		return im.StatusSuccess
+		return contract.StatusSuccess
 	case errors.As(err, &se):
 		return se.Status
 	default:
@@ -115,7 +116,7 @@ func (n *identifyNode) wantSupported(t *testing.T, invoke bool) {
 		t.Errorf("AcceptedCommandList %v without TriggerEffect", got)
 	}
 	if invoke {
-		if got := n.invokeStatus(t); got != im.StatusSuccess {
+		if got := n.invokeStatus(t); got != contract.StatusSuccess {
 			t.Errorf("TriggerEffect: %v, want SUCCESS", got)
 		}
 	}

@@ -14,7 +14,6 @@ import (
 
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestOTAProvider_InProgressBoundedPerFabric (review II, R2-P6-bound-1206,
@@ -76,8 +75,8 @@ func TestOTAProvider_GroupMessageIsNotCASE(t *testing.T) {
 		return s
 	}())
 	_, err := f.p.MatterInvoke(ctx, provdef.CmdQueryImage, bdxQuery())
-	var se interface{ MatterStatusCode() im.StatusCode }
-	if !errors.As(err, &se) || se.MatterStatusCode() != im.StatusUnsupportedAccess {
+	var se interface{ MatterStatusCode() contract.Status }
+	if !errors.As(err, &se) || se.MatterStatusCode() != contract.StatusUnsupportedAccess {
 		t.Fatalf("group QueryImage: %v", err)
 	}
 }

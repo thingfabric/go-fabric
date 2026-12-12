@@ -233,7 +233,7 @@ func (r *undeliveredReportRig) reportPaths(t *testing.T, paths []im.ConcreteAttr
 // answer answers the report that waits for its StatusResponse on the
 // subscription's session with status, as the inbound StatusResponse does
 // ([Bridge.absorbStatusResponse] → signalStatusResponseRX).
-func (r *undeliveredReportRig) answer(t *testing.T, status im.StatusCode) {
+func (r *undeliveredReportRig) answer(t *testing.T, status contract.Status) {
 	t.Helper()
 	var key mrp.ExchangeKey
 	settle(t, "a report waiting for its StatusResponse", func() bool {
@@ -254,7 +254,7 @@ func (r *undeliveredReportRig) answer(t *testing.T, status im.StatusCode) {
 
 // answerChecked is [undeliveredReportRig.answer] that runs before once the
 // report is seen waiting and before the answer goes in.
-func (r *undeliveredReportRig) answerChecked(t *testing.T, status im.StatusCode, before func()) {
+func (r *undeliveredReportRig) answerChecked(t *testing.T, status contract.Status, before func()) {
 	t.Helper()
 	settle(t, "a report waiting for its StatusResponse", func() bool {
 		found := false
@@ -383,7 +383,7 @@ func TestDeliveredReportRestartsTheFailedUpdateCount(t *testing.T) {
 		if raw, _ := r.dev.br.reports.sendErrorCountMap().Load(r.sub.ID); raw != 2 {
 			t.Fatalf("failed updates after the acknowledgement: %v, want still 2 — an acknowledgement delivers nothing", raw)
 		}
-		r.answer(t, im.StatusSuccess)
+		r.answer(t, contract.StatusSuccess)
 		settle(t, "the delivered update", func() bool {
 			_, counted := r.dev.br.reports.sendErrorCountMap().Load(r.sub.ID)
 			return !counted
@@ -449,7 +449,7 @@ func TestOneReportInFlightUntilItsStatusResponseParity(t *testing.T) {
 		if n := r.inFlight(); n != 0 {
 			t.Fatalf("%d reports sent while the first waits for its StatusResponse, want none", n)
 		}
-		r.answer(t, im.StatusSuccess)
+		r.answer(t, contract.StatusSuccess)
 		if second := r.pending(t); second == first {
 			t.Fatal("no next report after the StatusResponse")
 		}
@@ -468,7 +468,7 @@ func TestOneReportInFlightUntilItsStatusResponseParity(t *testing.T) {
 // #closeFromUpdate cancels it.
 func TestRefusedReportEndsTheSubscriptionParity(t *testing.T) {
 	t.Parallel()
-	for _, status := range []im.StatusCode{im.StatusInvalidSubscription, im.StatusFailure, im.StatusBusy} {
+	for _, status := range []contract.Status{contract.StatusInvalidSubscription, contract.StatusFailure, contract.StatusBusy} {
 		t.Run(status.String(), func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
@@ -507,7 +507,7 @@ func TestKeepAliveWaitsForItsStatusResponseParity(t *testing.T) {
 		r.dev.br.releaseReportCounter(r.reportSID, datatype.MessageCounter(counter))
 		// The keep-alive's reporter waits for its StatusResponse (answer
 		// finds the wait) and has not returned on the acknowledgement.
-		r.answerChecked(t, im.StatusSuccess, func() {
+		r.answerChecked(t, contract.StatusSuccess, func() {
 			select {
 			case <-done:
 				t.Fatal("the keep-alive's reporter returned before its StatusResponse")

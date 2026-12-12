@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -38,7 +39,7 @@ func TestArrayElementWithATagIsMalformed(t *testing.T) {
 	read := func(r ReadRequest) []byte { return encodeWith(r.MarshalTLV) }
 	sub := func(r SubscribeRequest) []byte { return encodeWith(r.MarshalTLV) }
 	uintWriter := func(enc *tlv.Encoder, tag tlv.Tag, _ AttributeValue) error { enc.PutUint(tag, 1); return nil }
-	statusIB := StatusIB{Status: StatusSuccess}
+	statusIB := StatusIB{Status: contract.StatusSuccess}
 	cmdPath := ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: 1}
 
 	type decoded struct {

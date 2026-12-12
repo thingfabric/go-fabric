@@ -51,7 +51,7 @@ func TestSubscriptionTerminated_StartsTheFabricsReconnect(t *testing.T) {
 			b.AttachSubscriptionManager(m)
 			sub := subscribeOn(t, m, 2, 0xC2, 0x20)
 			b.rememberReportExchange(sub.ID, 0x20, 5)
-			b.closeSubscriptionByExchange(0x20, 5, im.StatusFailure)
+			b.closeSubscriptionByExchange(0x20, 5, contract.StatusFailure)
 			b.reannounces.Wait()
 			if d, _ := adv.events(); !slices.Equal(d, op(op2)) {
 				t.Errorf("disconnected events %v, want %v", d, op(op2))

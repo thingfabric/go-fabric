@@ -12,8 +12,8 @@ import (
 	bsdef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	"thingfabric.dev/go-fabric/cluster/spec/powersource"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -36,7 +36,7 @@ func TestCheckRequestShapes(t *testing.T) {
 		ID: 0xFFF1_FC0C, Name: "Shapes", Revision: 1,
 		Commands: []spec.Command{{
 			ID: 0, Name: "Op", Direction: spec.Request, Decode: decodesAs[listReq](), Response: "status", Conformance: op(schema.ConfMandatory),
-			Access: spec.Access{Write: datatype.PrivilegeOperate}, Check: spec.RequestCheck{Refusal: im.StatusInvalidCommand},
+			Access: spec.Access{Write: datatype.PrivilegeOperate}, Check: spec.RequestCheck{Refusal: contract.StatusInvalidCommand},
 			Fields: []spec.Field{
 				{
 					ID: 0, Name: "Op", Type: spec.Type{Kind: spec.KindEnum, Bits: 8, Enum: opEnum}, Conformance: op(schema.ConfMandatory),
@@ -68,7 +68,7 @@ func TestCheckRequestShapes(t *testing.T) {
 	if err := srv.CheckRequest(0, &listReq{Op: 1, Level: &level}, nil); err != nil {
 		t.Errorf("modify with a level: %v", err)
 	}
-	if err := srv.CheckRequest(0, listReq{Op: 2}, nil); statusOf(err) != im.StatusConstraintError {
+	if err := srv.CheckRequest(0, listReq{Op: 2}, nil); statusOf(err) != contract.StatusConstraintError {
 		t.Errorf("clear, outside \"add, modify\": %v", err)
 	}
 	if err := srv.CheckRequest(0, listReq{Op: 7}, nil); err == nil {
@@ -79,7 +79,7 @@ func TestCheckRequestShapes(t *testing.T) {
 	if err := held.Handle(0, func(context.Context, any) (any, error) { calls++; return nil, nil }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := wireInvokeHeld(context.Background(), srv, &held, 0, listReq{Op: 2}); statusOf(err) != im.StatusInvalidCommand || calls != 0 {
+	if _, err := wireInvokeHeld(context.Background(), srv, &held, 0, listReq{Op: 2}); statusOf(err) != contract.StatusInvalidCommand || calls != 0 {
 		t.Errorf("InvokeHeld of a refused request: %v, %d handler calls", err, calls)
 	}
 

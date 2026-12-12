@@ -67,7 +67,7 @@ func TestRootWriteAdvancesTheEndpointHeldVersion(t *testing.T) {
 	ctx := context.Background()
 	before, _ := d.CurrentDataVersion(ctx, 0, 0x0006)
 	res := d.Write(ctx, contract.InternalSubject(), concreteAttrPath(0, 0x0006, 0x0001), im.AttributeValue{Value: uint8(1)})
-	if len(res) != 1 || res[0].Status != im.StatusSuccess {
+	if len(res) != 1 || res[0].Status != contract.StatusSuccess {
 		t.Fatalf("write: %+v", res)
 	}
 	if after, ok := d.CurrentDataVersion(ctx, 0, 0x0006); !ok || after == before {
@@ -86,7 +86,7 @@ func TestRootReadCarriesTheVersion(t *testing.T) {
 	ctx := context.Background()
 	want, _ := d.CurrentDataVersion(ctx, 0, 0x0038)
 	res := d.Read(ctx, contract.InternalSubject(), concreteAttrPath(0, 0x0038, 0x0000))
-	if len(res) != 1 || res[0].Status != im.StatusSuccess {
+	if len(res) != 1 || res[0].Status != contract.StatusSuccess {
 		t.Fatalf("read: %+v", res)
 	}
 	if !res[0].HasDataVersion || res[0].DataVersion != want {

@@ -53,7 +53,7 @@ type invokeEntry struct {
 	ep            datatype.EndpointNumber
 	cluster       datatype.ClusterID
 	cmd           datatype.CommandID
-	status        im.StatusCode
+	status        contract.Status
 	clusterStatus *uint8
 	ref           *uint16
 }
@@ -70,15 +70,15 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 		h := newInvokeHost(t, datatype.PrivilegeOperate, lightSpec("light:1"))
 		ep := h.ep("light:1")
 		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{on(ep)}}),
-			invokeEntry{ep: ep, cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOn, status: im.StatusSuccess})
+			invokeEntry{ep: ep, cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOn, status: contract.StatusSuccess})
 	})
 
 	t.Run("invokes existing endpoint wildcard commands", func(t *testing.T) {
 		t.Parallel()
 		h := newInvokeHost(t, datatype.PrivilegeOperate, lightSpec("light:1"), lightSpec("light:2"))
 		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: wildcardCmd(onoffdef.ClusterID, onoffdef.CmdOn)}}}),
-			invokeEntry{ep: h.ep("light:1"), cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOn, status: im.StatusSuccess},
-			invokeEntry{ep: h.ep("light:2"), cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOn, status: im.StatusSuccess})
+			invokeEntry{ep: h.ep("light:1"), cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOn, status: contract.StatusSuccess},
+			invokeEntry{ep: h.ep("light:2"), cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOn, status: contract.StatusSuccess})
 	})
 
 	t.Run("produces results regardless of suppressResponse", func(t *testing.T) {
@@ -108,7 +108,7 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 		t.Parallel()
 		h := newInvokeHost(t, datatype.PrivilegeOperate)
 		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{on(0)}}),
-			invokeEntry{ep: 0, cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOn, status: im.StatusUnsupportedCluster})
+			invokeEntry{ep: 0, cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOn, status: contract.StatusUnsupportedCluster})
 	})
 
 	t.Run("invokes model-known absent high-privilege command as existence status for operate-only subject", func(t *testing.T) {
@@ -117,7 +117,7 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 		// root.
 		h := newInvokeHost(t, datatype.PrivilegeOperate)
 		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: cmdPath(0, groups.ClusterID, groups.CmdAddGroup)}}}),
-			invokeEntry{ep: 0, cluster: groups.ClusterID, cmd: groups.CmdAddGroup, status: im.StatusUnsupportedCluster})
+			invokeEntry{ep: 0, cluster: groups.ClusterID, cmd: groups.CmdAddGroup, status: contract.StatusUnsupportedCluster})
 	})
 
 	// matter.js adds the OnOff client cluster to the root two ways
@@ -136,7 +136,7 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 			}})
 			ep := h.ep("switch:1")
 			h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{on(ep)}}),
-				invokeEntry{ep: ep, cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOn, status: im.StatusUnsupportedCluster})
+				invokeEntry{ep: ep, cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOn, status: contract.StatusUnsupportedCluster})
 		})
 	}
 
@@ -145,7 +145,7 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 		h := newInvokeHost(t, datatype.PrivilegeOperate, lightSpec("light:1"))
 		ep := h.ep("light:1")
 		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: cmdPath(ep, groups.ClusterID, groups.CmdAddGroup)}}}),
-			invokeEntry{ep: ep, cluster: groups.ClusterID, cmd: groups.CmdAddGroup, status: im.StatusUnsupportedAccess})
+			invokeEntry{ep: ep, cluster: groups.ClusterID, cmd: groups.CmdAddGroup, status: contract.StatusUnsupportedAccess})
 	})
 
 	handlerError := func(name string, err error, want invokeEntry) {
@@ -159,13 +159,13 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 	}
 	// StatusResponseError("boom", ConstraintError, 0x42).
 	handlerError("clamps the outer status to FAILURE when a handler reports a cluster-specific status",
-		clusterStatusError{status: im.StatusConstraintError, cluster: 0x42},
-		invokeEntry{status: im.StatusFailure, clusterStatus: new(uint8(0x42))})
+		clusterStatusError{status: contract.StatusConstraintError, cluster: 0x42},
+		invokeEntry{status: contract.StatusFailure, clusterStatus: new(uint8(0x42))})
 	// MatterFlowError("boom"): an error without a status code.
 	handlerError("reports an error with no defined status code as a per-command FAILURE",
-		errors.New("matter flow: boom"), invokeEntry{status: im.StatusFailure})
+		errors.New("matter flow: boom"), invokeEntry{status: contract.StatusFailure})
 	handlerError("reports a plain Error escaping a handler as a per-command FAILURE",
-		errors.New("boom"), invokeEntry{status: im.StatusFailure})
+		errors.New("boom"), invokeEntry{status: contract.StatusFailure})
 
 	t.Run("keeps sibling results and continues the batch when one command throws", func(t *testing.T) {
 		t.Parallel()
@@ -183,9 +183,9 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 			{Path: cmdPath(ep, onoffdef.ClusterID, onoffdef.CmdOn), CommandRef: 2, HasCommandRef: true},
 			{Path: cmdPath(ep, onoffdef.ClusterID, onoffdef.CmdToggle), CommandRef: 3, HasCommandRef: true},
 		}}),
-			invokeEntry{ep: ep, cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOff, status: im.StatusSuccess, ref: ref(1)},
-			invokeEntry{ep: ep, cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOn, status: im.StatusFailure, ref: ref(2)},
-			invokeEntry{ep: ep, cluster: onoffdef.ClusterID, cmd: onoffdef.CmdToggle, status: im.StatusSuccess, ref: ref(3)})
+			invokeEntry{ep: ep, cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOff, status: contract.StatusSuccess, ref: ref(1)},
+			invokeEntry{ep: ep, cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOn, status: contract.StatusFailure, ref: ref(2)},
+			invokeEntry{ep: ep, cluster: onoffdef.ClusterID, cmd: onoffdef.CmdToggle, status: contract.StatusSuccess, ref: ref(3)})
 		if !h.lights["light:1"].OnOff() {
 			t.Fatal("OnOff false after Off, a failed On and Toggle")
 		}
@@ -203,7 +203,7 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 			t.Fatalf("AcceptedCommandList %+v, want empty", r.Value.Children)
 		}
 		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: cmdPath(ep, chime.ClusterID, chime.CmdPlayChimeSound)}}}),
-			invokeEntry{ep: ep, cluster: chime.ClusterID, cmd: chime.CmdPlayChimeSound, status: im.StatusUnsupportedCommand})
+			invokeEntry{ep: ep, cluster: chime.ClusterID, cmd: chime.CmdPlayChimeSound, status: contract.StatusUnsupportedCommand})
 	})
 
 	t.Run("reports a payload that does not match the command schema as INVALID_COMMAND", func(t *testing.T) {
@@ -214,7 +214,7 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{{
 			Path: cmdPath(ep, onoffdef.ClusterID, onoffdef.CmdOnWithTimedOff), Fields: interactionRaw(tlv.Element{Type: tlv.TypeUnsignedInt1, Uint: 5}),
 		}}}),
-			invokeEntry{ep: ep, cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOnWithTimedOff, status: im.StatusInvalidCommand})
+			invokeEntry{ep: ep, cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOnWithTimedOff, status: contract.StatusInvalidCommand})
 	})
 
 	announce := func(ep datatype.EndpointNumber, wildcard bool) im.CommandInvocation {
@@ -233,7 +233,7 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 		h := newPASEHost(t, requestorSpec("ota:1", &ran, true))
 		ep := h.ep("ota:1")
 		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{announce(ep, false)}}),
-			invokeEntry{ep: ep, cluster: otareq.ClusterID, cmd: otareq.CmdAnnounceOtaProvider, status: im.StatusUnsupportedAccess})
+			invokeEntry{ep: ep, cluster: otareq.ClusterID, cmd: otareq.CmdAnnounceOtaProvider, status: contract.StatusUnsupportedAccess})
 	})
 
 	t.Run("the framework fabric-scoped guard refuses invocation before the handler runs, even without a handler-level guard", func(t *testing.T) {
@@ -242,7 +242,7 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 		h := newPASEHost(t, requestorSpec("ota:1", &ran, false))
 		ep := h.ep("ota:1")
 		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{announce(ep, false)}}),
-			invokeEntry{ep: ep, cluster: otareq.ClusterID, cmd: otareq.CmdAnnounceOtaProvider, status: im.StatusUnsupportedAccess})
+			invokeEntry{ep: ep, cluster: otareq.ClusterID, cmd: otareq.CmdAnnounceOtaProvider, status: contract.StatusUnsupportedAccess})
 		if ran.Load() {
 			t.Fatal("the handler ran")
 		}
@@ -253,7 +253,7 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 		h := newPASEHost(t, lightSpec("light:1"))
 		ep := h.ep("light:1")
 		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{on(ep)}}),
-			invokeEntry{ep: ep, cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOn, status: im.StatusSuccess})
+			invokeEntry{ep: ep, cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOn, status: contract.StatusSuccess})
 	})
 
 	t.Run("skips a fabric-scoped command on a wildcard path over a PASE session rather than reporting it", func(t *testing.T) {
@@ -314,12 +314,12 @@ func failingLightSpec(key string, fail func() error) endpointSpec {
 // clusterStatusError is matter.js's StatusResponseError with a cluster
 // code.
 type clusterStatusError struct {
-	status  im.StatusCode
+	status  contract.Status
 	cluster uint8
 }
 
 func (e clusterStatusError) Error() string                      { return "boom" }
-func (e clusterStatusError) MatterStatusCode() im.StatusCode    { return e.status }
+func (e clusterStatusError) MatterStatusCode() contract.Status  { return e.status }
 func (e clusterStatusError) MatterClusterStatus() (uint8, bool) { return e.cluster, true }
 
 // chimeSpec is matter.js's ChimeDevice without a PlayChimeSound handler.
@@ -362,7 +362,7 @@ func requestorSpec(key string, ran *atomic.Bool, guarded bool) endpointSpec {
 			invoke: func(ctx context.Context, _ datatype.CommandID) error {
 				ran.Store(true)
 				if fabric := contract.SubjectOf(ctx).Fabric; guarded && fabric == 0 {
-					return spec.Errorf(im.StatusUnsupportedAccess, "no fabric")
+					return spec.Errorf(contract.StatusUnsupportedAccess, "no fabric")
 				}
 				return nil
 			},
@@ -388,7 +388,7 @@ func (f *fakeServer) MatterRead(ctx context.Context, attrID datatype.AttributeID
 }
 
 func (f *fakeServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
-	return nil, spec.Errorf(im.StatusUnsupportedWrite, "read-only")
+	return nil, spec.Errorf(contract.StatusUnsupportedWrite, "read-only")
 }
 
 func (f *fakeServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, _ any) (any, error) {

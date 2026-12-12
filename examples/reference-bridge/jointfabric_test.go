@@ -17,7 +17,6 @@ import (
 	jfdsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/surface"
@@ -137,14 +136,14 @@ func TestJointFabricSimSyncReachesNoNode(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	invoke := func(cmdID datatype.CommandID, req any) im.StatusCode {
+	invoke := func(cmdID datatype.CommandID, req any) contract.Status {
 		_, err := ds.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), cmdID, req)
 		return specserver.StatusOf(err)
 	}
-	if s := invoke(jfdsdef.CmdAddPendingNode, jfdsdef.AddPendingNodeRequest{NodeId: 7, FriendlyName: "member"}); s != im.StatusSuccess {
+	if s := invoke(jfdsdef.CmdAddPendingNode, jfdsdef.AddPendingNodeRequest{NodeId: 7, FriendlyName: "member"}); s != contract.StatusSuccess {
 		t.Fatalf("AddPendingNode: %v", s)
 	}
-	if s := invoke(jfdsdef.CmdRefreshNode, jfdsdef.RefreshNodeRequest{NodeId: 7}); s != im.StatusSuccess {
+	if s := invoke(jfdsdef.CmdRefreshNode, jfdsdef.RefreshNodeRequest{NodeId: 7}); s != contract.StatusSuccess {
 		t.Fatalf("RefreshNode: %v", s)
 	}
 	st := j.dev.JointFabricDatastore().Get()

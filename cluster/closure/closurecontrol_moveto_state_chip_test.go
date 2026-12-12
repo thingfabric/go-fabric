@@ -54,7 +54,7 @@ func TestClosureControlMoveToMainStateChip(t *testing.T) {
 			}
 			continue
 		}
-		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusInvalidInState {
+		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != contract.StatusInvalidInState {
 			t.Errorf("MainState %d: %v, want INVALID_IN_STATE", c.state, err)
 		}
 		if len(m.calls) != 0 || state != uint8(c.state) {

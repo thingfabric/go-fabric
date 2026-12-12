@@ -14,7 +14,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -59,7 +58,7 @@ func TestTypedPumpServer(t *testing.T) {
 		t.Errorf("a handler: %v, want ErrNotAccepted", err)
 	}
 
-	refusal := spec.Errorf(im.StatusConstraintError, "the pump is locked")
+	refusal := spec.Errorf(contract.StatusConstraintError, "the pump is locked")
 	var seen []pumpdef.State
 	if err := s.OnWrite(func(_ context.Context, next pumpdef.State, attrID datatype.AttributeID) error {
 		seen = append(seen, next)

@@ -18,7 +18,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 func defaultDescriptor(t *testing.T) *core.Descriptor {
@@ -160,9 +159,9 @@ func TestDescriptor_WriteReturnsError(t *testing.T) {
 	t.Parallel()
 	d := defaultDescriptor(t)
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	for attrID, want := range map[uint32]im.StatusCode{
-		0x0000: im.StatusUnsupportedWrite, 0x0001: im.StatusUnsupportedWrite, 0x0002: im.StatusUnsupportedWrite,
-		0x0003: im.StatusUnsupportedWrite, 0xFFFD: im.StatusUnsupportedWrite,
+	for attrID, want := range map[uint32]contract.Status{
+		0x0000: contract.StatusUnsupportedWrite, 0x0001: contract.StatusUnsupportedWrite, 0x0002: contract.StatusUnsupportedWrite,
+		0x0003: contract.StatusUnsupportedWrite, 0xFFFD: contract.StatusUnsupportedWrite,
 	} {
 		_, err := d.MatterWrite(ctx, datatype.AttributeID(attrID), nil)
 		if specserver.StatusOf(err) != want {
@@ -177,8 +176,8 @@ func TestDescriptor_InvokeReturnsError(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, cmdID := range []uint32{0x00, 0x01, 0xFF} {
 		_, err := d.MatterInvoke(ctx, datatype.CommandID(cmdID), nil)
-		if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
-			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
+		if specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
+			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, contract.StatusUnsupportedCommand)
 		}
 	}
 }
@@ -250,8 +249,8 @@ func TestDescriptor_WriteErrorWrapsReadOnly(t *testing.T) {
 	t.Parallel()
 	d := defaultDescriptor(t)
 	_, err := d.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, nil)
-	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Fatalf("DeviceTypeList write: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedWrite {
+		t.Fatalf("DeviceTypeList write: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedWrite)
 	}
 	// Descriptor does not export errDescriptorReadOnly but we verify a non-nil error.
 	_ = errors.Unwrap(err) // exercising wrapping chain; error existence already checked above.

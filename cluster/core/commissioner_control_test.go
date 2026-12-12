@@ -16,7 +16,6 @@ import (
 	commctrldef "thingfabric.dev/go-fabric/cluster/spec/commissionercontrol"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/setup"
 	"thingfabric.dev/go-fabric/secure/spake2"
 )
@@ -150,10 +149,10 @@ func TestCommissionerControlCASEOnly(t *testing.T) {
 		}()),
 		"no subject": contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}),
 	} {
-		if err := h.request(ctx, goodRequest); statusOf(err) != im.StatusUnsupportedAccess {
+		if err := h.request(ctx, goodRequest); statusOf(err) != contract.StatusUnsupportedAccess {
 			t.Errorf("%s RequestCommissioningApproval: %v", name, err)
 		}
-		if _, err := h.commission(ctx, goodRequest, 30); statusOf(err) != im.StatusUnsupportedAccess {
+		if _, err := h.commission(ctx, goodRequest, 30); statusOf(err) != contract.StatusUnsupportedAccess {
 			t.Errorf("%s CommissionNode: %v", name, err)
 		}
 	}
@@ -163,14 +162,14 @@ func TestCommissionerControlCASEOnly(t *testing.T) {
 			s := contract.SubjectOf(caseCtx(clientNode))
 			s.AuthMode = datatype.AuthModePASE
 			return s
-		}()), goodRequest, timeout); statusOf(err) != im.StatusConstraintError {
+		}()), goodRequest, timeout); statusOf(err) != contract.StatusConstraintError {
 			t.Errorf("timeout %d: %v", timeout, err)
 		}
 	}
-	if _, err := h.c.MatterInvoke(caseCtx(clientNode), commctrldef.CmdCommissionNode, "nope"); statusOf(err) != im.StatusInvalidCommand {
+	if _, err := h.c.MatterInvoke(caseCtx(clientNode), commctrldef.CmdCommissionNode, "nope"); statusOf(err) != contract.StatusInvalidCommand {
 		t.Errorf("bad payload: %v", err)
 	}
-	if _, err := h.c.MatterInvoke(caseCtx(clientNode), commctrldef.CmdRequestCommissioningApproval, (*commctrldef.RequestCommissioningApprovalRequest)(nil)); statusOf(err) != im.StatusInvalidCommand {
+	if _, err := h.c.MatterInvoke(caseCtx(clientNode), commctrldef.CmdRequestCommissioningApproval, (*commctrldef.RequestCommissioningApprovalRequest)(nil)); statusOf(err) != contract.StatusInvalidCommand {
 		t.Errorf("nil payload: %v", err)
 	}
 }
@@ -190,7 +189,7 @@ func TestCommissionerControlApproved(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := newCCHarness(t, nil)
 		ctx := caseCtx(clientNode)
-		if _, err := h.commission(ctx, goodRequest, 30); statusOf(err) != im.StatusFailure {
+		if _, err := h.commission(ctx, goodRequest, 30); statusOf(err) != contract.StatusFailure {
 			t.Fatalf("CommissionNode before a request: %v", err)
 		}
 		if err := h.request(ctx, goodRequest); err != nil {
@@ -202,11 +201,11 @@ func TestCommissionerControlApproved(t *testing.T) {
 			t.Fatalf("approver asked %+v", asked)
 		}
 		// Open: another request is refused (CCD:77).
-		if err := h.request(caseCtx(clientNode+1), goodRequest+1); statusOf(err) != im.StatusFailure {
+		if err := h.request(caseCtx(clientNode+1), goodRequest+1); statusOf(err) != contract.StatusFailure {
 			t.Fatalf("a second request while one is open: %v", err)
 		}
 		// Not yet approved.
-		if _, err := h.commission(ctx, goodRequest, 30); statusOf(err) != im.StatusFailure {
+		if _, err := h.commission(ctx, goodRequest, 30); statusOf(err) != contract.StatusFailure {
 			t.Fatalf("CommissionNode before the approval: %v", err)
 		}
 		h.decisions <- true
@@ -223,7 +222,7 @@ func TestCommissionerControlApproved(t *testing.T) {
 				return err
 			},
 		} {
-			if err := try(); statusOf(err) != im.StatusFailure {
+			if err := try(); statusOf(err) != contract.StatusFailure {
 				t.Errorf("%s: %v", name, err)
 			}
 		}
@@ -259,7 +258,7 @@ func TestCommissionerControlApproved(t *testing.T) {
 		if err := h.request(ctx, goodRequest+2); err != nil {
 			t.Fatalf("the state did not reset: %v", err)
 		}
-		if _, err := h.commission(ctx, goodRequest, 30); statusOf(err) != im.StatusFailure {
+		if _, err := h.commission(ctx, goodRequest, 30); statusOf(err) != contract.StatusFailure {
 			t.Fatalf("a used request: %v", err)
 		}
 	})
@@ -279,7 +278,7 @@ func TestCommissionerControlDenied(t *testing.T) {
 	if ev := h.events.next(t); ev.StatusCode != commctrldef.StatusFailure || ev.RequestId != goodRequest {
 		t.Fatalf("denied: %+v", ev)
 	}
-	if _, err := h.commission(ctx, goodRequest, 30); statusOf(err) != im.StatusFailure {
+	if _, err := h.commission(ctx, goodRequest, 30); statusOf(err) != contract.StatusFailure {
 		t.Fatalf("CommissionNode after a denial: %v", err)
 	}
 
@@ -305,7 +304,7 @@ func TestCommissionerControlTimeout(t *testing.T) {
 	if ev := h.events.next(t); ev.StatusCode != commctrldef.StatusTimeout {
 		t.Fatalf("timed out: %+v", ev)
 	}
-	if _, err := h.commission(caseCtx(clientNode), goodRequest, 30); statusOf(err) != im.StatusFailure {
+	if _, err := h.commission(caseCtx(clientNode), goodRequest, 30); statusOf(err) != contract.StatusFailure {
 		t.Fatalf("CommissionNode after a timeout: %v", err)
 	}
 }
@@ -327,7 +326,7 @@ func TestCommissionerControlExpired(t *testing.T) {
 	h.decisions <- true
 	h.events.next(t)
 	clk.Advance(2 * time.Minute)
-	if _, err := h.commission(ctx, goodRequest, 30); statusOf(err) != im.StatusFailure {
+	if _, err := h.commission(ctx, goodRequest, 30); statusOf(err) != contract.StatusFailure {
 		t.Fatalf("expired: %v", err)
 	}
 	// Dropped: a new request is taken.
@@ -353,7 +352,7 @@ func TestCommissionerControlClose(t *testing.T) {
 		t.Fatal("a result after Close")
 	default:
 	}
-	if err := h.request(caseCtx(clientNode), goodRequest); statusOf(err) != im.StatusFailure {
+	if err := h.request(caseCtx(clientNode), goodRequest); statusOf(err) != contract.StatusFailure {
 		t.Fatalf("after Close: %v", err)
 	}
 }
@@ -405,7 +404,7 @@ func TestCommissionerControlRandFailure(t *testing.T) {
 	<-h.approved
 	h.decisions <- true
 	h.events.next(t)
-	if _, err := h.commission(caseCtx(clientNode), goodRequest, 30); statusOf(err) != im.StatusFailure {
+	if _, err := h.commission(caseCtx(clientNode), goodRequest, 30); statusOf(err) != contract.StatusFailure {
 		t.Fatalf("no randomness: %v", err)
 	}
 }

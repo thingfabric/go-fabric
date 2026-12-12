@@ -69,10 +69,10 @@ func TestForgetErasesAfterTheEndpointLeftTheWire(t *testing.T) {
 		t.Fatal("no endpoint")
 	}
 	path := attrPath(ep, bdbidef.ClusterID, bdbidef.AttrNodeLabel)
-	if got := dispatchWrite(t, n, path, "before"); got != im.StatusSuccess {
+	if got := dispatchWrite(t, n, path, "before"); got != contract.StatusSuccess {
 		t.Fatalf("NodeLabel write: %v", got)
 	}
-	var late im.StatusCode
+	var late contract.Status
 	st.onDelete = func() {
 		res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Write(ctx, contract.SubjectOf(ctx), path, im.AttributeValue{Value: "late"})
 		if len(res) == 1 {
@@ -82,7 +82,7 @@ func TestForgetErasesAfterTheEndpointLeftTheWire(t *testing.T) {
 	if err := n.Aggregator().Forget(ctx, endpoint.StringKey(key)); err != nil {
 		t.Fatal(err)
 	}
-	if late == im.StatusSuccess {
+	if late == contract.StatusSuccess {
 		t.Errorf("a NodeLabel write at the erasure answered SUCCESS: the forgotten endpoint was still served")
 	}
 	if v, ok, err := st.GetSetting(ctx, store.Setting("bridged_node_label."+key)); err != nil || ok && v != "" {
@@ -171,7 +171,7 @@ func TestForgetAndAddInOneBatchStartsNew(t *testing.T) {
 				}
 				partsBefore[pk] = uint16(num)
 			}
-			if got := dispatchWrite(t, n, attrPath(before, bdbidef.ClusterID, bdbidef.AttrNodeLabel), "old"); got != im.StatusSuccess {
+			if got := dispatchWrite(t, n, attrPath(before, bdbidef.ClusterID, bdbidef.AttrNodeLabel), "old"); got != contract.StatusSuccess {
 				t.Fatalf("NodeLabel write: %v", got)
 			}
 			if tc.removeFirst {

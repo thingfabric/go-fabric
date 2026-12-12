@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
@@ -83,14 +84,14 @@ func TestParityMatterJS_SuppressResponseSuppressesErrorStatuses(t *testing.T) {
 			name    string
 			opcode  uint8
 			payload func(suppress bool) []byte
-			status  im.StatusCode
+			status  contract.Status
 		}{
 			{
 				// Timed flag without a preceding TimedRequest:
 				// TIMED_REQUEST_MISMATCH (InteractionServer.ts handleInvokeRequest).
 				name: "timed mismatch", opcode: im.OpcodeInvokeRequest,
 				payload: func(s bool) []byte { return encodeInvokeWith(t, s, true, path) },
-				status:  im.StatusTimedRequestMismatch,
+				status:  contract.StatusTimedRequestMismatch,
 			},
 			{
 				// A wildcard-endpoint path in a batch: InvalidAction
@@ -99,7 +100,7 @@ func TestParityMatterJS_SuppressResponseSuppressesErrorStatuses(t *testing.T) {
 				payload: func(s bool) []byte {
 					return encodeInvokeWith(t, s, false, path, im.WildcardCommandPath{Cluster: 0x0006, Command: 0x02})
 				},
-				status: im.StatusInvalidAction,
+				status: contract.StatusInvalidAction,
 			},
 			{
 				// SuppressResponseTest.ts:384-397 answers the unexpected error
@@ -107,7 +108,7 @@ func TestParityMatterJS_SuppressResponseSuppressesErrorStatuses(t *testing.T) {
 				// request the bridge cannot decode.
 				name: "undecodable invoke", opcode: im.OpcodeInvokeRequest,
 				payload: malformedInvoke,
-				status:  im.StatusFailure,
+				status:  contract.StatusFailure,
 			},
 			{
 				// SuppressResponseTest.ts:230-240: one path more than
@@ -120,7 +121,7 @@ func TestParityMatterJS_SuppressResponseSuppressesErrorStatuses(t *testing.T) {
 					}
 					return encodeInvokeWith(t, s, false, paths...)
 				},
-				status: im.StatusInvalidAction,
+				status: contract.StatusInvalidAction,
 			},
 			{
 				// SuppressResponseTest.ts:278-282: SuppressResponse and nothing
@@ -164,8 +165,8 @@ func TestParityMatterJS_SuppressResponseSuppressesErrorStatuses(t *testing.T) {
 // whatever status the decoder's refusal carries; suppressedOnly a case
 // matter.js states only with SuppressResponse set.
 const (
-	anyStatus      im.StatusCode = 0xFF
-	suppressedOnly im.StatusCode = 0xFE
+	anyStatus      contract.Status = 0xFF
+	suppressedOnly contract.Status = 0xFE
 )
 
 // onlySuppressResponse is a request of the SuppressResponse field alone —
@@ -251,7 +252,7 @@ func TestSuppressResponseErrorPathsParityMatterJS(t *testing.T) {
 			if reply == nil {
 				t.Fatal("no StatusResponse")
 			}
-			if got := decodeWriteChunkedStatusResponse(t, reply); got != im.StatusTimedRequestMismatch {
+			if got := decodeWriteChunkedStatusResponse(t, reply); got != contract.StatusTimedRequestMismatch {
 				t.Fatalf("status %v, want TIMED_REQUEST_MISMATCH", got)
 			}
 		})

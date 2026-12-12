@@ -56,8 +56,8 @@ func (s *scriptedOnOff) MatterWrite(_ context.Context, attrID datatype.Attribute
 // busyError is a StatusResponseError(Busy) (im.StatusCodeError).
 type busyError struct{}
 
-func (busyError) Error() string                   { return "Sorry so swamped" }
-func (busyError) MatterStatusCode() im.StatusCode { return im.StatusBusy }
+func (busyError) Error() string                     { return "Sorry so swamped" }
+func (busyError) MatterStatusCode() contract.Status { return contract.StatusBusy }
 
 // dataResponse is a response command payload (spec.ResponsePayload).
 type dataResponse struct{}
@@ -206,7 +206,7 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 				t.Fatalf("reply opcode 0x%02X (ok=%v), want InvokeResponse", op, ok)
 			}
 			st := invokeResponses(t, payload)[0].mustChild(t, 1).mustChild(t, 1).mustChild(t, 0).El.Uint
-			if im.StatusCode(st) != im.StatusSuccess || !srv.isOn() {
+			if contract.Status(st) != contract.StatusSuccess || !srv.isOn() {
 				t.Fatalf("status %d, on %v, want SUCCESS and on", st, srv.isOn())
 			}
 		})
@@ -273,7 +273,7 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 				t.Fatalf("reply opcode 0x%02X (ok=%v), want InvokeResponse", op, ok)
 			}
 			st := invokeResponses(t, payload)[0].mustChild(t, 1).mustChild(t, 1).mustChild(t, 0).El.Uint
-			if im.StatusCode(st) != im.StatusBusy {
+			if contract.Status(st) != contract.StatusBusy {
 				t.Fatalf("status 0x%02X, want BUSY", st)
 			}
 		})
@@ -287,7 +287,7 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			src := net.ParseIP("fd00::7")
 			path := im.WildcardCommandPath{Cluster: 6, Command: 1}
-			ran := im.InvokeResult{Path: im.ConcreteCommandPath{Endpoint: 3, Cluster: 6, Command: 1}, Status: im.StatusBusy}
+			ran := im.InvokeResult{Path: im.ConcreteCommandPath{Endpoint: 3, Cluster: 6, Command: 1}, Status: contract.StatusBusy}
 			evs := invokeOutcomeEvents(&groups.Message{FabricIndex: 1, GroupID: 7, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{3}}, src,
 				im.GroupInvokeReport{Processed: true, Requested: []im.WildcardCommandPath{path}, Dispatched: []im.InvokeResult{ran}})
 			if len(evs) != 1 || evs[0].AccessAllowed == nil || !*evs[0].AccessAllowed {

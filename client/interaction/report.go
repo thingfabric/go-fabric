@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -33,7 +34,7 @@ type AttributeData struct {
 // AttributeStatus is one attribute status of a report.
 type AttributeStatus struct {
 	Path          im.ConcreteAttributePath
-	Status        im.StatusCode
+	Status        contract.Status
 	ClusterStatus *uint8
 }
 
@@ -69,7 +70,7 @@ type EventData struct {
 // EventStatus is one event status of a report.
 type EventStatus struct {
 	Path          im.ConcreteEventPath
-	Status        im.StatusCode
+	Status        contract.Status
 	ClusterStatus *uint8
 }
 
@@ -703,7 +704,7 @@ func (m *messenger) holdChunk(ctx context.Context, held *int, charge int) error 
 		*held += charge
 		return nil
 	}
-	if err := m.sendStatus(ctx, im.StatusResourceExhausted); err != nil {
+	if err := m.sendStatus(ctx, contract.StatusResourceExhausted); err != nil {
 		return fmt.Errorf("%w: %w", ErrReportTooLarge, err)
 	}
 	return ErrReportTooLarge

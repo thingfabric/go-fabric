@@ -19,7 +19,6 @@ import (
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // Configuration errors.
@@ -307,7 +306,7 @@ func (z *Zones) writeRule(_ context.Context, attrID datatype.AttributeID, value 
 		return nil
 	}
 	if v, _ := value.(uint8); v < 1 || v > z.cfg.SensitivityMax { // :262
-		return spec.Errorf(im.StatusConstraintError, "ZoneManagement: Sensitivity %d outside 1 to %d", v, z.cfg.SensitivityMax)
+		return spec.Errorf(contract.StatusConstraintError, "ZoneManagement: Sensitivity %d outside 1 to %d", v, z.cfg.SensitivityMax)
 	}
 	return nil
 }
@@ -404,13 +403,13 @@ func (z *Zones) change(attrID datatype.AttributeID, edit func(*zoneTables)) erro
 func validateTwoDZone(zone zmdef.TwoDCartesianZoneStruct) error {
 	switch {
 	case len(zone.Name) > 32: // :447
-		return spec.Errorf(im.StatusConstraintError, "ZoneManagement: Name of %d characters", len(zone.Name))
+		return spec.Errorf(contract.StatusConstraintError, "ZoneManagement: Name of %d characters", len(zone.Name))
 	case zone.Use > zmdef.ZoneUseFocus: // :448
-		return spec.Errorf(im.StatusConstraintError, "ZoneManagement: unknown Use %d", zone.Use)
+		return spec.Errorf(contract.StatusConstraintError, "ZoneManagement: unknown Use %d", zone.Use)
 	case len(zone.Vertices) < 3 || len(zone.Vertices) > 12: // :450-452
-		return spec.Errorf(im.StatusConstraintError, "ZoneManagement: %d vertices", len(zone.Vertices))
+		return spec.Errorf(contract.StatusConstraintError, "ZoneManagement: %d vertices", len(zone.Vertices))
 	case zone.Color != nil && len(*zone.Color) != 7 && len(*zone.Color) != 9: // :454-457
-		return spec.Errorf(im.StatusConstraintError, "ZoneManagement: Color %q", *zone.Color)
+		return spec.Errorf(contract.StatusConstraintError, "ZoneManagement: Color %q", *zone.Color)
 	}
 	return nil
 }
@@ -424,14 +423,14 @@ func (z *Zones) checkVertices(zone zmdef.TwoDCartesianZoneStruct, exclude *uint1
 	maxV := z.cfg.TwoDCartesianMax
 	for _, v := range zone.Vertices {
 		if v.X > maxV.X || v.Y > maxV.Y {
-			return spec.Errorf(im.StatusDynamicConstraintError, "ZoneManagement: vertex (%d,%d) beyond TwoDCartesianMax (%d,%d)", v.X, v.Y, maxV.X, maxV.Y)
+			return spec.Errorf(contract.StatusDynamicConstraintError, "ZoneManagement: vertex (%d,%d) beyond TwoDCartesianMax (%d,%d)", v.X, v.Y, maxV.X, maxV.Y)
 		}
 	}
 	if z.zoneExists(zone.Use, zone.Vertices, exclude) {
-		return spec.Errorf(im.StatusAlreadyExists, "ZoneManagement: a zone of the use and vertices exists")
+		return spec.Errorf(contract.StatusAlreadyExists, "ZoneManagement: a zone of the use and vertices exists")
 	}
 	if ZoneSelfIntersecting(zone.Vertices) {
-		return spec.Errorf(im.StatusDynamicConstraintError, "ZoneManagement: the zone intersects itself")
+		return spec.Errorf(contract.StatusDynamicConstraintError, "ZoneManagement: the zone intersects itself")
 	}
 	return nil
 }
@@ -456,7 +455,7 @@ func (z *Zones) zoneExists(use zmdef.ZoneUseEnum, vertices []zmdef.TwoDCartesian
 func zoneRequestOf[T any](fields any, name string) (T, error) {
 	req, ok := specserver.RequestOf[T](fields)
 	if !ok {
-		return req, spec.Errorf(im.StatusInvalidCommand, "ZoneManagement: %s payload %T", name, fields)
+		return req, spec.Errorf(contract.StatusInvalidCommand, "ZoneManagement: %s payload %T", name, fields)
 	}
 	return req, nil
 }
@@ -466,7 +465,7 @@ func zoneRequestOf[T any](fields any, name string) (T, error) {
 // db91886c (#assertFocusSupported).
 func (z *Zones) assertFocusSupported(zone zmdef.TwoDCartesianZoneStruct) error {
 	if zone.Use == zmdef.ZoneUseFocus && !z.HasFeature(zmdef.FeatureFocusZones) {
-		return spec.Errorf(im.StatusConstraintError, "ZoneManagement: a Focus zone without FOCUSZONES")
+		return spec.Errorf(contract.StatusConstraintError, "ZoneManagement: a Focus zone without FOCUSZONES")
 	}
 	return nil
 }
@@ -501,7 +500,7 @@ func (z *Zones) createTwoDCartesianZone(ctx context.Context, fields any) (any, e
 	users, all := countUserZones(z.zones), len(z.zones)
 	z.mu.Unlock()
 	if users >= int(z.cfg.MaxUserDefinedZones) || all >= int(z.cfg.MaxZones) { // :85-91
-		return nil, spec.Errorf(im.StatusResourceExhausted,
+		return nil, spec.Errorf(contract.StatusResourceExhausted,
 			"ZoneManagement: zone limit reached with %d of %d user-defined zones and %d of %d zones",
 			users, z.cfg.MaxUserDefinedZones, all, z.cfg.MaxZones)
 	}
@@ -535,10 +534,10 @@ func (z *Zones) requireUserZone(id uint16) (zmdef.ZoneInformationStruct, error) 
 	defer z.mu.Unlock()
 	i := slices.IndexFunc(z.zones, func(zone zmdef.ZoneInformationStruct) bool { return zone.ZoneId == id })
 	if i < 0 {
-		return zmdef.ZoneInformationStruct{}, spec.Errorf(im.StatusNotFound, "ZoneManagement: zone %d not found", id)
+		return zmdef.ZoneInformationStruct{}, spec.Errorf(contract.StatusNotFound, "ZoneManagement: zone %d not found", id)
 	}
 	if z.zones[i].ZoneSource != zmdef.ZoneSourceUser {
-		return zmdef.ZoneInformationStruct{}, spec.Errorf(im.StatusConstraintError, "ZoneManagement: zone %d is not user-defined", id)
+		return zmdef.ZoneInformationStruct{}, spec.Errorf(contract.StatusConstraintError, "ZoneManagement: zone %d is not user-defined", id)
 	}
 	return z.zones[i], nil
 }
@@ -562,7 +561,7 @@ func (z *Zones) updateTwoDCartesianZone(ctx context.Context, fields any) (any, e
 		return nil, err
 	}
 	if found.ZoneType != zmdef.ZoneTypeTwoDcartZone { // :111-113
-		return nil, spec.Errorf(im.StatusDynamicConstraintError, "ZoneManagement: zone %d is no 2D Cartesian zone", req.ZoneId)
+		return nil, spec.Errorf(contract.StatusDynamicConstraintError, "ZoneManagement: zone %d is no 2D Cartesian zone", req.ZoneId)
 	}
 	if err := z.assertFocusSupported(req.Zone); err != nil { // :115
 		return nil, err
@@ -600,7 +599,7 @@ func (z *Zones) removeZone(ctx context.Context, fields any) (any, error) {
 	triggered := slices.ContainsFunc(z.triggers, func(t zmdef.ZoneTriggerControlStruct) bool { return t.ZoneId == req.ZoneId })
 	z.mu.Unlock()
 	if triggered { // :125-127
-		return nil, spec.Errorf(im.StatusInvalidInState, "ZoneManagement: zone %d has a trigger", req.ZoneId)
+		return nil, spec.Errorf(contract.StatusInvalidInState, "ZoneManagement: zone %d has a trigger", req.ZoneId)
 	}
 	if err := z.port.RemoveZone(ctx, req.ZoneId); err != nil {
 		return nil, portError("RemoveZone", err)
@@ -621,11 +620,11 @@ func (z *Zones) removeZone(ctx context.Context, fields any) (any, error) {
 func (z *Zones) validateTrigger(t zmdef.ZoneTriggerControlStruct) error {
 	switch {
 	case t.InitialDuration < 1, t.AugmentationDuration > t.InitialDuration, t.MaxDuration < t.InitialDuration: // :135-139
-		return spec.Errorf(im.StatusConstraintError, "ZoneManagement: trigger durations %d/%d/%d", t.InitialDuration, t.AugmentationDuration, t.MaxDuration)
+		return spec.Errorf(contract.StatusConstraintError, "ZoneManagement: trigger durations %d/%d/%d", t.InitialDuration, t.AugmentationDuration, t.MaxDuration)
 	case z.HasFeature(zmdef.FeaturePerZoneSensitivity) != (t.Sensitivity != nil): // :141-147
-		return spec.Errorf(im.StatusInvalidCommand, "ZoneManagement: trigger Sensitivity does not match PERZONESENS")
+		return spec.Errorf(contract.StatusInvalidCommand, "ZoneManagement: trigger Sensitivity does not match PERZONESENS")
 	case t.Sensitivity != nil && (*t.Sensitivity < 1 || *t.Sensitivity > z.cfg.SensitivityMax): // :148-152
-		return spec.Errorf(im.StatusConstraintError, "ZoneManagement: trigger Sensitivity %d outside 1 to %d", *t.Sensitivity, z.cfg.SensitivityMax)
+		return spec.Errorf(contract.StatusConstraintError, "ZoneManagement: trigger Sensitivity %d outside 1 to %d", *t.Sensitivity, z.cfg.SensitivityMax)
 	}
 	return nil
 }
@@ -655,9 +654,9 @@ func (z *Zones) createOrUpdateTrigger(ctx context.Context, fields any) (any, err
 	z.mu.Unlock()
 	switch {
 	case i < 0: // :154-157
-		return nil, spec.Errorf(im.StatusNotFound, "ZoneManagement: zone %d not found", t.ZoneId)
+		return nil, spec.Errorf(contract.StatusNotFound, "ZoneManagement: zone %d not found", t.ZoneId)
 	case found.TwoDCartesianZone != nil && found.TwoDCartesianZone.Use != zmdef.ZoneUseMotion: // :158-161
-		return nil, spec.Errorf(im.StatusConstraintError, "ZoneManagement: zone %d is no Motion zone", t.ZoneId)
+		return nil, spec.Errorf(contract.StatusConstraintError, "ZoneManagement: zone %d is no Motion zone", t.ZoneId)
 	}
 	t = t.Clone()
 	if exists {
@@ -688,7 +687,7 @@ func (z *Zones) removeTrigger(ctx context.Context, fields any) (any, error) {
 		return nil, err
 	}
 	if _, ok := z.TriggerFor(req.ZoneId); !ok { // :171-173
-		return nil, spec.Errorf(im.StatusNotFound, "ZoneManagement: no trigger for zone %d", req.ZoneId)
+		return nil, spec.Errorf(contract.StatusNotFound, "ZoneManagement: no trigger for zone %d", req.ZoneId)
 	}
 	if err := z.port.RemoveTrigger(ctx, req.ZoneId); err != nil {
 		return nil, portError("RemoveTrigger", err)

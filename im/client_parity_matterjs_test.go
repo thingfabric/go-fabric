@@ -18,6 +18,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -358,7 +359,7 @@ func TestClientReportDataRoundTrip(t *testing.T) {
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.StartStruct(tlv.ContextTag(0))
 	ConcreteAttributePath{Endpoint: 2, Cluster: 6, Attribute: 1, HasEndpoint: true, HasCluster: true, HasAttribute: true}.MarshalTLV(enc, tlv.ContextTag(0))
-	StatusIB{Status: StatusFailure, ClusterStatus: 3, HasClusterStatus: true}.MarshalTLV(enc, tlv.ContextTag(1))
+	StatusIB{Status: contract.StatusFailure, ClusterStatus: 3, HasClusterStatus: true}.MarshalTLV(enc, tlv.ContextTag(1))
 	_ = enc.EndContainer()
 	_ = enc.EndContainer()
 	_ = enc.EndContainer()
@@ -378,7 +379,7 @@ func TestClientReportDataRoundTrip(t *testing.T) {
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.StartStruct(tlv.ContextTag(0))
 	ConcreteEventPath{Endpoint: 1, Cluster: 0x3B, Event: 2, HasEndpoint: true, HasCluster: true, HasEvent: true}.MarshalTLV(enc, tlv.ContextTag(0))
-	StatusIB{Status: StatusUnsupportedEvent}.MarshalTLV(enc, tlv.ContextTag(1))
+	StatusIB{Status: contract.StatusUnsupportedEvent}.MarshalTLV(enc, tlv.ContextTag(1))
 	_ = enc.EndContainer()
 	_ = enc.EndContainer()
 	_ = enc.EndContainer()
@@ -414,7 +415,7 @@ func TestClientReportDataRoundTrip(t *testing.T) {
 	if c.HasDataVersion || !c.TagCompression || !c.Path.ListAppend || c.Path.HasEndpoint {
 		t.Errorf("compressed %+v", c)
 	}
-	if !s.IsStatus || s.Status.Status != StatusFailure || !s.Status.HasClusterStatus || s.Status.ClusterStatus != 3 || s.Path.Endpoint != 2 {
+	if !s.IsStatus || s.Status.Status != contract.StatusFailure || !s.Status.HasClusterStatus || s.Status.ClusterStatus != 3 || s.Path.Endpoint != 2 {
 		t.Errorf("status %+v", s)
 	}
 	if len(seen) != 2 || seen[0] != "x" || seen[1] != strings.Repeat("u", 9) {
@@ -425,7 +426,7 @@ func TestClientReportDataRoundTrip(t *testing.T) {
 		!r.HasDeltaSystemTimestamp || r.DeltaSystemTimestamp != 5 || !r.HasData || e.Data.Value != "event" || e.Path.Event != 1 {
 		t.Errorf("event %+v", e)
 	}
-	if !es.IsStatus || es.Status.Status != StatusUnsupportedEvent || es.Path.Event != 2 {
+	if !es.IsStatus || es.Status.Status != contract.StatusUnsupportedEvent || es.Path.Event != 2 {
 		t.Errorf("event status %+v", es)
 	}
 	// Truncations and wrong shapes are ErrInvalidReportData.

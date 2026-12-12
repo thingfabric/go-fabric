@@ -393,7 +393,7 @@ func (d *DiagnosticLogs) MatterInvoke(ctx context.Context, cmdID datatype.Comman
 	}
 	req := decodeRetrieveLogsRequest(fields)
 	if req.Intent > diaglogsdef.IntentCrashLogs || req.RequestedProtocol > diaglogsdef.TransferProtocolBdx {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "core: DiagnosticLogs: intent or protocol outside its enum")
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "core: DiagnosticLogs: intent or protocol outside its enum")
 	}
 	intent := uint8(req.Intent)
 	if req.RequestedProtocol == diaglogsdef.TransferProtocolResponsePayload {
@@ -459,10 +459,10 @@ func (d *DiagnosticLogs) logRequestForBdx(ctx context.Context, intent uint8, des
 	// :121-125: no designator is InvalidCommand; one longer than 32 bytes
 	// ConstraintError (the generated decode already refuses it).
 	if designator == nil {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "core: DiagnosticLogs: BDX requested without a TransferFileDesignator")
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "core: DiagnosticLogs: BDX requested without a TransferFileDesignator")
 	}
 	if len(*designator) > MaxLogFileDesignatorLength {
-		return nil, spec.Errorf(im.StatusConstraintError, "core: DiagnosticLogs: TransferFileDesignator longer than 32")
+		return nil, spec.Errorf(contract.StatusConstraintError, "core: DiagnosticLogs: TransferFileDesignator longer than 32")
 	}
 	d.mu.RLock()
 	c, opener := d.collector, d.exchanges

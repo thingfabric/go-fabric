@@ -76,7 +76,7 @@ func TestWrite_ConcreteReadOnlyAttributeRejected(t *testing.T) {
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
-	if results[0].Status != im.StatusUnsupportedWrite {
+	if results[0].Status != contract.StatusUnsupportedWrite {
 		t.Errorf("status = %v, want StatusUnsupportedWrite", results[0].Status)
 	}
 	if len(srv.writeCalls) != 0 {
@@ -97,7 +97,7 @@ func TestWrite_ConcreteWritableAttributeProceeds(t *testing.T) {
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
-	if results[0].Status != im.StatusSuccess {
+	if results[0].Status != contract.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", results[0].Status)
 	}
 	if len(srv.writeCalls) != 1 || srv.writeCalls[0] != 0x4001 {
@@ -190,7 +190,7 @@ func TestWrite_UnlistedAttributeIsUnsupportedAttribute(t *testing.T) {
 	ep := &Endpoint{ID: 2, Source: recordingSource{srv: srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
 	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x4001), im.AttributeValue{Value: uint16(5)})
-	if len(results) != 1 || results[0].Status != im.StatusUnsupportedAttribute {
+	if len(results) != 1 || results[0].Status != contract.StatusUnsupportedAttribute {
 		t.Fatalf("results = %+v, want one UNSUPPORTED_ATTRIBUTE", results)
 	}
 	if len(srv.writeCalls) != 0 {
@@ -211,7 +211,7 @@ func TestWrite_GlobalAttributesAreNeverWritable(t *testing.T) {
 	d := NewTopologyDispatcher(makeTopology(ep))
 	for _, attr := range []uint32{0xFFF8, 0xFFF9, 0xFFFA, 0xFFFB, 0xFFFC, 0xFFFD} {
 		results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(4, 0x0081, datatype.AttributeID(attr)), im.AttributeValue{Value: uint16(1)})
-		if len(results) != 1 || results[0].Status != im.StatusUnsupportedWrite {
+		if len(results) != 1 || results[0].Status != contract.StatusUnsupportedWrite {
 			t.Errorf("write 0x%04X: %+v, want one UNSUPPORTED_WRITE", attr, results)
 		}
 	}
@@ -276,14 +276,14 @@ func TestWrite_ListAppendAppendsToTheCurrentList(t *testing.T) {
 	path.HasListIndex, path.ListAppend = true, true
 
 	res := d.Write(context.Background(), contract.InternalSubject(), path, im.AttributeValue{Value: []uint16{7}})
-	if len(res) != 1 || res[0].Status != im.StatusSuccess {
+	if len(res) != 1 || res[0].Status != contract.StatusSuccess {
 		t.Fatalf("append: %+v", res)
 	}
 	if !slices.Equal(srv.list, []uint16{1, 7}) {
 		t.Fatalf("list after append = %v, want [1 7]", srv.list)
 	}
 	res = d.Write(context.Background(), contract.InternalSubject(), path, im.AttributeValue{Value: []string{"x"}})
-	if len(res) != 1 || res[0].Status != im.StatusConstraintError {
+	if len(res) != 1 || res[0].Status != contract.StatusConstraintError {
 		t.Fatalf("append of a mistyped element: %+v, want CONSTRAINT_ERROR", res)
 	}
 }
@@ -315,7 +315,7 @@ func TestWrite_GroupListAppendOnEveryMemberEndpoint(t *testing.T) {
 		{Path: add, Value: im.AttributeValue{Value: []uint16{8}}},
 		{Path: add, Value: im.AttributeValue{Value: []uint16{9}}},
 	}}).Status
-	if st != im.StatusSuccess {
+	if st != contract.StatusSuccess {
 		t.Fatalf("group write: status %v, want Success", st)
 	}
 	for _, m := range []struct {

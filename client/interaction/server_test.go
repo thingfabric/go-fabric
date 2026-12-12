@@ -60,7 +60,7 @@ type fakeDispatcher struct {
 func (d *fakeDispatcher) Read(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	n, ok := d.sizes[uint32(p.Attribute)]
 	if !ok || p.Cluster != servedCluster {
-		return []im.ReadResult{{Path: p, Status: im.StatusUnsupportedAttribute}}
+		return []im.ReadResult{{Path: p, Status: contract.StatusUnsupportedAttribute}}
 	}
 	return []im.ReadResult{{Path: p, Value: im.AttributeValue{Value: strings.Repeat("x", n)}, DataVersion: 7}}
 }
@@ -69,13 +69,13 @@ func (d *fakeDispatcher) Write(ctx context.Context, subject contract.Subject, p 
 	d.mu.Lock()
 	d.writes = append(d.writes, subject.Timed)
 	d.mu.Unlock()
-	return []im.WriteResult{{Path: p, Status: im.StatusSuccess}}
+	return []im.WriteResult{{Path: p, Status: contract.StatusSuccess}}
 }
 
 // CheckACL grants: the role's ACL is not what these tests are about, and
 // a dispatcher without a checker denies (review II, R2-P6-sec-0560).
-func (*fakeDispatcher) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) im.StatusCode {
-	return im.StatusSuccess
+func (*fakeDispatcher) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {
+	return contract.StatusSuccess
 }
 
 func (d *fakeDispatcher) Invoke(ctx context.Context, subject contract.Subject, p im.ConcreteCommandPath, _ any) im.InvokeResult {
@@ -136,20 +136,20 @@ func TestServerHandsReportsToItsSubscriptions(t *testing.T) {
 		<-updates // the priming report
 
 		s.push(t, 0x7500, im.OpcodeReportData, pushedReport(t, 5, true, false, false, true))
-		s.ackPushed(t, expectStatus(t, s, im.StatusSuccess))
+		s.ackPushed(t, expectStatus(t, s, contract.StatusSuccess))
 		r := <-updates
 		if v, ok := r.Value(1, 6, 0); !ok || !v.El.Bool || r.SubscriptionID != 5 {
 			t.Fatalf("pushed report through the server %+v", r)
 		}
 		s.push(t, 0x7501, im.OpcodeReportData, pushedReport(t, 0, true, false, false, true))
-		s.ackPushed(t, expectStatus(t, s, im.StatusInvalidSubscription))
+		s.ackPushed(t, expectStatus(t, s, contract.StatusInvalidSubscription))
 		s.push(t, 0x7502, im.OpcodeReportData, pushedReport(t, 99, true, false, false, true))
-		s.ackPushed(t, expectStatus(t, s, im.StatusInvalidSubscription))
+		s.ackPushed(t, expectStatus(t, s, contract.StatusInvalidSubscription))
 		sub := im.SubscribeRequest{MaxIntervalCeiling: 10, AttributeRequests: []im.ConcreteAttributePath{servedAttr(20)}}
 		s.push(t, 0x7503, im.OpcodeSubscribeRequest, encode(t, func(e *tlv.Encoder) { sub.MarshalTLV(e) }))
-		s.ackPushed(t, expectStatus(t, s, im.StatusInvalidAction))
-		s.push(t, 0x7504, im.OpcodeStatusResponse, statusResponse(t, im.StatusSuccess))
-		s.ackPushed(t, expectStatus(t, s, im.StatusInvalidAction))
+		s.ackPushed(t, expectStatus(t, s, contract.StatusInvalidAction))
+		s.push(t, 0x7504, im.OpcodeStatusResponse, statusResponse(t, contract.StatusSuccess))
+		s.ackPushed(t, expectStatus(t, s, contract.StatusInvalidAction))
 	})
 }
 
@@ -264,12 +264,12 @@ func TestServeRead(t *testing.T) {
 				s.ackPushed(t, m)
 				break
 			}
-			s.continueOn(t, m, im.OpcodeStatusResponse, statusResponse(t, im.StatusSuccess))
+			s.continueOn(t, m, im.OpcodeStatusResponse, statusResponse(t, contract.StatusSuccess))
 		}
 		if len(reports) != 5 {
 			t.Fatalf("%d reports over the chunks, want 5", len(reports))
 		}
-		if r := reports[2]; !r.IsStatus || r.Status.Status != im.StatusResourceExhausted || r.Path.Attribute != 9 {
+		if r := reports[2]; !r.IsStatus || r.Status.Status != contract.StatusResourceExhausted || r.Path.Attribute != 9 {
 			t.Fatalf("oversized attribute reported %+v, want ResourceExhausted", r)
 		}
 	})
@@ -303,7 +303,7 @@ func TestServeReadAnswersForItsOwnNodeOnly(t *testing.T) {
 				switch {
 				case !r.IsStatus:
 					values++
-				case r.Status.Status == im.StatusUnsupportedNode:
+				case r.Status.Status == contract.StatusUnsupportedNode:
 					unsupported++
 				}
 			}
@@ -311,7 +311,7 @@ func TestServeReadAnswersForItsOwnNodeOnly(t *testing.T) {
 				s.ackPushed(t, m)
 				break
 			}
-			s.continueOn(t, m, im.OpcodeStatusResponse, statusResponse(t, im.StatusSuccess))
+			s.continueOn(t, m, im.OpcodeStatusResponse, statusResponse(t, contract.StatusSuccess))
 		}
 		if values != 1 || unsupported != others {
 			t.Fatalf("%d values and %d UnsupportedNode for %d paths naming other nodes and one naming the controller; want 1 and %d", values, unsupported, others, others)
@@ -331,7 +331,7 @@ func TestServeReadChunkRefused(t *testing.T) {
 		if !decodeReport(t, m.payload).MoreChunkedMessages {
 			t.Fatal("the first chunk announces no more")
 		}
-		s.continueOn(t, m, im.OpcodeStatusResponse, statusResponse(t, im.StatusFailure))
+		s.continueOn(t, m, im.OpcodeStatusResponse, statusResponse(t, contract.StatusFailure))
 
 		s.push(t, 0x7212, im.OpcodeReadRequest, readRequest(t, 0, 1, 2, 3))
 		m = expectOpcode(t, s, im.OpcodeReportData)
@@ -358,7 +358,7 @@ func TestServeRefusals(t *testing.T) {
 		garbage := []byte{0x15, 0x24}
 		for i, op := range []uint8{im.OpcodeReadRequest, im.OpcodeWriteRequest, im.OpcodeInvokeRequest, im.OpcodeTimedRequest} {
 			s.push(t, datatype.ExchangeID(0x7220+uint16(i)), op, garbage)
-			s.ackPushed(t, expectStatus(t, s, im.StatusFailure))
+			s.ackPushed(t, expectStatus(t, s, contract.StatusFailure))
 		}
 		// A typed decode error answers its own status: an endpoint beyond
 		// 16 bits is CONSTRAINT_ERROR.
@@ -373,7 +373,7 @@ func TestServeRefusals(t *testing.T) {
 			_ = e.EndContainer()
 		})
 		s.push(t, 0x722B, im.OpcodeReadRequest, wide)
-		s.ackPushed(t, expectStatus(t, s, im.StatusConstraintError))
+		s.ackPushed(t, expectStatus(t, s, contract.StatusConstraintError))
 		// A Write and an Invoke that do not decode but ask to suppress
 		// their response are answered with nothing.
 		suppressed := encode(t, func(e *tlv.Encoder) {
@@ -405,15 +405,15 @@ func TestServeRefusals(t *testing.T) {
 		}
 		wild := im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{{Endpoint: 1, HasEndpoint: true, Attribute: 0, HasAttribute: true}}}
 		s.push(t, 0x7228, im.OpcodeReadRequest, encode(t, func(e *tlv.Encoder) { wild.MarshalTLV(e) }))
-		s.ackPushed(t, expectStatus(t, s, im.StatusInvalidAction))
+		s.ackPushed(t, expectStatus(t, s, contract.StatusInvalidAction))
 
 		sub := im.SubscribeRequest{MaxIntervalCeiling: 10, AttributeRequests: []im.ConcreteAttributePath{servedAttr(20)}}
 		s.push(t, 0x7229, im.OpcodeSubscribeRequest, encode(t, func(e *tlv.Encoder) { sub.MarshalTLV(e) }))
-		s.ackPushed(t, expectStatus(t, s, im.StatusInvalidAction))
+		s.ackPushed(t, expectStatus(t, s, contract.StatusInvalidAction))
 
 		reg.Register(s.mgr)
 		s.push(t, 0x722A, im.OpcodeReadRequest, readRequest(t, 20))
-		s.ackPushed(t, expectStatus(t, s, im.StatusInvalidAction))
+		s.ackPushed(t, expectStatus(t, s, contract.StatusInvalidAction))
 	})
 }
 
@@ -428,14 +428,14 @@ func TestServeWrite(t *testing.T) {
 		s.push(t, 0x7231, im.OpcodeWriteRequest, writeRequest(t, false, false))
 		m := expectOpcode(t, s, im.OpcodeWriteResponse)
 		resp, err := im.UnmarshalWriteResponseTLV(tlv.NewDecoder(m.payload))
-		if err != nil || len(resp.Responses) != 1 || resp.Responses[0].Status.Status != im.StatusSuccess {
+		if err != nil || len(resp.Responses) != 1 || resp.Responses[0].Status.Status != contract.StatusSuccess {
 			t.Fatalf("WriteResponse %+v, %v", resp, err)
 		}
 		s.ackPushed(t, m)
 
 		s.push(t, 0x7232, im.OpcodeWriteRequest, writeRequest(t, false, true))
 		s.push(t, 0x7233, im.OpcodeWriteRequest, writeRequest(t, true, false))
-		s.ackPushed(t, expectStatus(t, s, im.StatusTimedRequestMismatch))
+		s.ackPushed(t, expectStatus(t, s, contract.StatusTimedRequestMismatch))
 		synctest.Wait()
 
 		d.mu.Lock()
@@ -461,7 +461,7 @@ func TestServeChunkedWriteRefusedWhole(t *testing.T) {
 			{Path: acl, Value: im.AttributeValue{Value: spec.List[acdef.AccessControlEntryStruct]{}}},
 		}}
 		s.push(t, 0x7238, im.OpcodeWriteRequest, encode(t, func(e *tlv.Encoder) { first.MarshalTLV(e, wire.AttributeValueWriter) }))
-		s.ackPushed(t, expectStatus(t, s, im.StatusFailure))
+		s.ackPushed(t, expectStatus(t, s, contract.StatusFailure))
 		synctest.Wait()
 
 		d.mu.Lock()
@@ -498,7 +498,7 @@ func TestServeWriteEndedAtAnElement(t *testing.T) {
 		}
 
 		s.push(t, 0x7235, im.OpcodeWriteRequest, ended(false))
-		s.ackPushed(t, expectStatus(t, s, im.StatusInvalidAction))
+		s.ackPushed(t, expectStatus(t, s, contract.StatusInvalidAction))
 		s.push(t, 0x7236, im.OpcodeWriteRequest, ended(true))
 		// A plain write after it: the first message on the wire answers it,
 		// so the suppressed one was answered with nothing.
@@ -536,11 +536,11 @@ func TestServeInvoke(t *testing.T) {
 		s.ackPushed(t, m)
 
 		s.push(t, 0x7242, im.OpcodeInvokeRequest, invokeRequest(t, false, false, 0, 1))
-		s.ackPushed(t, expectStatus(t, s, im.StatusInvalidAction))
+		s.ackPushed(t, expectStatus(t, s, contract.StatusInvalidAction))
 
 		s.push(t, 0x7243, im.OpcodeInvokeRequest, invokeRequest(t, false, true, 20))
 		s.push(t, 0x7244, im.OpcodeInvokeRequest, invokeRequest(t, true, false, 20))
-		s.ackPushed(t, expectStatus(t, s, im.StatusTimedRequestMismatch))
+		s.ackPushed(t, expectStatus(t, s, contract.StatusTimedRequestMismatch))
 		synctest.Wait()
 
 		d.mu.Lock()
@@ -638,18 +638,18 @@ func TestServeInvokeChunked(t *testing.T) {
 				s.ackPushed(t, m)
 				break
 			}
-			s.continueOn(t, m, im.OpcodeStatusResponse, statusResponse(t, im.StatusSuccess))
+			s.continueOn(t, m, im.OpcodeStatusResponse, statusResponse(t, contract.StatusSuccess))
 		}
 		if len(entries) != 5 {
 			t.Fatalf("%d responses over the chunks, want 5", len(entries))
 		}
-		if e := entries[2]; !e.IsStatus || e.Status.Status != im.StatusResourceExhausted || e.Path.Command != 9 || e.CommandRef != 2 {
+		if e := entries[2]; !e.IsStatus || e.Status.Status != contract.StatusResourceExhausted || e.Path.Command != 9 || e.CommandRef != 2 {
 			t.Fatalf("oversized response %+v, want ResourceExhausted with its ref", e)
 		}
 
 		s.push(t, 0x7252, im.OpcodeInvokeRequest, invokeRequest(t, false, false, 0, 1, 2, 3))
 		m := expectOpcode(t, s, im.OpcodeInvokeResponse)
-		s.continueOn(t, m, im.OpcodeStatusResponse, statusResponse(t, im.StatusBusy))
+		s.continueOn(t, m, im.OpcodeStatusResponse, statusResponse(t, contract.StatusBusy))
 		s.push(t, 0x7253, im.OpcodeInvokeRequest, invokeRequest(t, false, false, 20))
 		if resp := decodeInvokeResponse(t, expectOpcode(t, s, im.OpcodeInvokeResponse).payload); len(resp.Responses) != 1 {
 			t.Fatalf("response after a refused chunk %+v", resp)
@@ -667,27 +667,27 @@ func TestServeTimed(t *testing.T) {
 		s, _, d := serverRig(t, 0)
 
 		s.push(t, 0x7261, im.OpcodeTimedRequest, timedRequest(t, 500))
-		st := expectStatus(t, s, im.StatusSuccess)
+		st := expectStatus(t, s, contract.StatusSuccess)
 		s.continueOn(t, st, im.OpcodeWriteRequest, writeRequest(t, true, false))
 		s.ackPushed(t, expectOpcode(t, s, im.OpcodeWriteResponse))
 
 		s.push(t, 0x7262, im.OpcodeTimedRequest, timedRequest(t, 500))
-		st = expectStatus(t, s, im.StatusSuccess)
+		st = expectStatus(t, s, contract.StatusSuccess)
 		s.continueOn(t, st, im.OpcodeInvokeRequest, invokeRequest(t, true, false, 20))
 		s.ackPushed(t, expectOpcode(t, s, im.OpcodeInvokeResponse))
 
 		s.push(t, 0x7263, im.OpcodeTimedRequest, timedRequest(t, 500))
-		st = expectStatus(t, s, im.StatusSuccess)
+		st = expectStatus(t, s, contract.StatusSuccess)
 		s.continueOn(t, st, im.OpcodeWriteRequest, writeRequest(t, false, false))
-		s.ackPushed(t, expectStatus(t, s, im.StatusTimedRequestMismatch))
+		s.ackPushed(t, expectStatus(t, s, contract.StatusTimedRequestMismatch))
 
 		s.push(t, 0x7264, im.OpcodeTimedRequest, timedRequest(t, 500))
-		st = expectStatus(t, s, im.StatusSuccess)
+		st = expectStatus(t, s, contract.StatusSuccess)
 		s.continueOn(t, st, im.OpcodeReadRequest, readRequest(t, 20))
-		s.ackPushed(t, expectStatus(t, s, im.StatusInvalidAction))
+		s.ackPushed(t, expectStatus(t, s, contract.StatusInvalidAction))
 
 		s.push(t, 0x7265, im.OpcodeTimedRequest, timedRequest(t, 250))
-		s.ackPushed(t, expectStatus(t, s, im.StatusSuccess))
+		s.ackPushed(t, expectStatus(t, s, contract.StatusSuccess))
 		s.clock.waitTimer(t, 250*time.Millisecond)
 		s.clock.Advance(250 * time.Millisecond)
 		synctest.Wait()
@@ -740,11 +740,11 @@ func (d *lazyDispatcher) Read(ctx context.Context, subject contract.Subject, p i
 	return d.fakeDispatcher.Read(ctx, subject, p)
 }
 
-func (d *lazyDispatcher) AttributePathStatus(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath) im.StatusCode {
+func (d *lazyDispatcher) AttributePathStatus(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath) contract.Status {
 	if _, ok := d.sizes[uint32(p.Attribute)]; !ok || p.Cluster != servedCluster {
-		return im.StatusUnsupportedAttribute
+		return contract.StatusUnsupportedAttribute
 	}
-	return im.StatusSuccess
+	return contract.StatusSuccess
 }
 
 // TestServeReadGeneratesChunkByChunk (review II, decision 44,
@@ -776,7 +776,7 @@ func TestServeReadGeneratesChunkByChunk(t *testing.T) {
 				s.ackPushed(t, m)
 				break
 			}
-			s.continueOn(t, m, im.OpcodeStatusResponse, statusResponse(t, im.StatusSuccess))
+			s.continueOn(t, m, im.OpcodeStatusResponse, statusResponse(t, contract.StatusSuccess))
 		}
 		if reports != 6 || d.reads.Load() != 6 {
 			t.Fatalf("%d reports from %d reads, want 6 from 6", reports, d.reads.Load())
@@ -821,7 +821,7 @@ func testServeRefusesOn(t *testing.T, session string, fabric datatype.FabricInde
 				d := &fakeDispatcher{sizes: map[uint32]int{20: 10}}
 				serve(t, s, reg, interaction.ServerConfig{Dispatcher: d, Qualities: plainQualities{}})
 				s.push(t, 0x7301, req.opcode, req.payload(t))
-				expectStatus(t, s, im.StatusUnsupportedAccess)
+				expectStatus(t, s, contract.StatusUnsupportedAccess)
 				d.mu.Lock()
 				defer d.mu.Unlock()
 				if len(d.writes)+len(d.timed) != 0 {

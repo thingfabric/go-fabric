@@ -176,7 +176,7 @@ func answerAndDecodeW625(t *testing.T, b *Bridge, peerConn deadlineConn) <-chan 
 				if s.report, err = im.UnmarshalReportDataTLV(tlv.NewDecoder(got[hdrLen+protoLen:]), nil, nil); err != nil {
 					return
 				}
-				b.signalStatusResponseRX(hdr.SessionID, proto.ExchangeID, proto.Initiator, im.StatusSuccess)
+				b.signalStatusResponseRX(hdr.SessionID, proto.ExchangeID, proto.Initiator, contract.StatusSuccess)
 			}
 			out <- s
 		}
@@ -206,7 +206,7 @@ func checkFailedAttributeW625(t *testing.T, what string, reports []im.AttributeR
 	var failed, delivered bool
 	for _, r := range reports {
 		switch {
-		case r.Path.Attribute == 0 && r.IsStatus && r.Status.Status == im.StatusFailure && !r.Path.HasListIndex && !r.Path.ListAppend:
+		case r.Path.Attribute == 0 && r.IsStatus && r.Status.Status == contract.StatusFailure && !r.Path.HasListIndex && !r.Path.ListAppend:
 			failed = true
 		case r.Path.Attribute == 1 && !r.IsStatus:
 			delivered = true
@@ -310,7 +310,7 @@ func TestHostEncoderFailureCostsItsPathOnSubscribeW625(t *testing.T) {
 				mgr.OnAttributeChanged(path)
 				subscriptionseam.Of(mgr).Tick(context.Background(), t0.Add(4*time.Second))
 				r := nextSentW625(t, sent, im.OpcodeReportData).report.Reports
-				if len(r) != 1 || !r[0].IsStatus || r[0].Status.Status != im.StatusFailure || r[0].Path.Attribute != 0 {
+				if len(r) != 1 || !r[0].IsStatus || r[0].Status.Status != contract.StatusFailure || r[0].Path.Attribute != 0 {
 					t.Fatalf("ongoing report %+v, want FAILURE for attribute 0", r)
 				}
 				if n := mgr.Active(); n != 1 {
@@ -340,9 +340,9 @@ func (d failingInvokerW625) Invoke(_ context.Context, subject contract.Subject, 
 	resp := p
 	resp.Command = 0x80 + p.Command
 	if p.Command == 1 {
-		return im.InvokeResult{Path: resp, Status: im.StatusSuccess, Response: failingValueW625{kind: d.kind}}
+		return im.InvokeResult{Path: resp, Status: contract.StatusSuccess, Response: failingValueW625{kind: d.kind}}
 	}
-	return im.InvokeResult{Path: resp, Status: im.StatusSuccess, Response: failingValueW625{}}
+	return im.InvokeResult{Path: resp, Status: contract.StatusSuccess, Response: failingValueW625{}}
 }
 
 // TestHostEncoderFailureCostsItsCommandW625 (#625): a batch invoke whose
@@ -399,7 +399,7 @@ func TestHostEncoderFailureCostsItsCommandW625(t *testing.T) {
 						t.Fatalf("%d responses, want 2: %+v", len(resp.Responses), resp.Responses)
 					}
 					bad, good := resp.Responses[0], resp.Responses[1]
-					if !bad.IsStatus || bad.Status.Status != im.StatusFailure || bad.Path.Command != 1 || bad.Path.Endpoint != 1 || !bad.HasCommandRef || bad.CommandRef != 7 {
+					if !bad.IsStatus || bad.Status.Status != contract.StatusFailure || bad.Path.Command != 1 || bad.Path.Endpoint != 1 || !bad.HasCommandRef || bad.CommandRef != 7 {
 						t.Fatalf("failing command answered %+v, want FAILURE on command 1 with CommandRef 7", bad)
 					}
 					if good.IsStatus || good.Path.Command != 0x82 || good.CommandRef != 8 {
@@ -515,7 +515,7 @@ func TestReadEventWhosePayloadFailsAtReportTimeW625(t *testing.T) {
 		var failed, delivered bool
 		for _, ev := range evs {
 			switch {
-			case ev.Path.Event == 2 && ev.IsStatus && ev.Status.Status == im.StatusFailure:
+			case ev.Path.Event == 2 && ev.IsStatus && ev.Status.Status == contract.StatusFailure:
 				failed = true
 			case ev.Path.Event == 1 && !ev.IsStatus:
 				delivered = true
@@ -596,7 +596,7 @@ func TestFailingResponseInAChunkedBatchW625(t *testing.T) {
 	}
 	for _, e := range got {
 		failing := e.CommandRef == 2
-		if failing != e.IsStatus || (failing && (e.Status.Status != im.StatusFailure || e.Path.Command != 2)) {
+		if failing != e.IsStatus || (failing && (e.Status.Status != contract.StatusFailure || e.Path.Command != 2)) {
 			t.Fatalf("entry %+v: want FAILURE on command 2 for CommandRef 2 and data otherwise", e)
 		}
 	}

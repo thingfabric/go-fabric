@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
@@ -40,15 +41,15 @@ func TestInvokeBatchSplitsRefLessParity(t *testing.T) {
 			t.Fatalf("request %+v (%v)", parsed, err)
 		}
 		p := parsed.Invokes[0].Path
-		status := im.StatusSuccess
+		status := contract.StatusSuccess
 		if p.CommandID() == 0 {
-			status = im.StatusBusy
+			status = contract.StatusBusy
 		}
 		s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeInvokeResponse, invokeResponse(t, false,
 			im.InvokeResponseEntry{Path: p.(im.ConcreteCommandPath), IsStatus: true, Status: im.StatusIB{Status: status}}))
 	}
 	r := await(t, done)
-	if r.err != nil || len(r.res) != 2 || r.res[0].Status != im.StatusSuccess || r.res[1].Status != im.StatusBusy {
+	if r.err != nil || len(r.res) != 2 || r.res[0].Status != contract.StatusSuccess || r.res[1].Status != contract.StatusBusy {
 		t.Fatalf("results %+v (%v)", r.res, r.err)
 	}
 
@@ -60,12 +61,12 @@ func TestInvokeBatchSplitsRefLessParity(t *testing.T) {
 	resp := on
 	resp.Command = 0x40
 	s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeInvokeResponse, invokeResponse(t, false,
-		im.InvokeResponseEntry{Path: on, IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess}, CommandRef: 0, HasCommandRef: true},
-		im.InvokeResponseEntry{Path: off, IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess}, CommandRef: 1, HasCommandRef: true},
+		im.InvokeResponseEntry{Path: on, IsStatus: true, Status: im.StatusIB{Status: contract.StatusSuccess}, CommandRef: 0, HasCommandRef: true},
+		im.InvokeResponseEntry{Path: off, IsStatus: true, Status: im.StatusIB{Status: contract.StatusSuccess}, CommandRef: 1, HasCommandRef: true},
 		im.InvokeResponseEntry{Path: resp, HasResponse: true, Response: gencomm.ArmFailSafeResponse{}, CommandRef: 99, HasCommandRef: true},
 	))
 	r = await(t, done)
-	if r.err != nil || len(r.res) != 2 || r.res[0].Status != im.StatusSuccess || r.res[1].Status != im.StatusSuccess || r.res[0].HasFields {
+	if r.err != nil || len(r.res) != 2 || r.res[0].Status != contract.StatusSuccess || r.res[1].Status != contract.StatusSuccess || r.res[0].HasFields {
 		t.Fatalf("results %+v (%v)", r.res, r.err)
 	}
 }

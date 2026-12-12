@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -158,7 +159,7 @@ func TestReestablishTriesTheNewestFirst(t *testing.T) {
 			if id, _ := decodeReportSummary(payload); id != subA {
 				return false
 			}
-			sr, _ := EncodeStatusResponse(im.StatusResponse{Status: im.StatusInvalidSubscription})
+			sr, _ := EncodeStatusResponse(im.StatusResponse{Status: contract.StatusInvalidSubscription})
 			ctrl.sendSecureAck(proto, hdr.MessageCounter, im.OpcodeStatusResponse, sr)
 			return true
 		}

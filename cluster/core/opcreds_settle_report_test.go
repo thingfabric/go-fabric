@@ -19,7 +19,6 @@ import (
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -161,7 +160,7 @@ func TestFabricScopedOpcredsCommandsWithoutFabricAreRefused(t *testing.T) {
 		{"UpdateFabricLabel", 0x09, opcredsdef.UpdateFabricLabelRequest{Label: "relabelled"}},
 	} {
 		_, err := oc.MatterInvoke(ctx, c.cmd, c.fields)
-		if got := specserver.StatusOf(err); got != im.StatusUnsupportedAccess {
+		if got := specserver.StatusOf(err); got != contract.StatusUnsupportedAccess {
 			t.Errorf("%s without an accessing fabric: %v (status %v), want UnsupportedAccess", c.name, err, got)
 		}
 	}
@@ -203,7 +202,7 @@ func TestRemoveFabricStoreFailureIsFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	resp, err := oc.MatterInvoke(fabricCtx(1), 0x0A, opcredsdef.RemoveFabricRequest{FabricIndex: 1})
-	if got := specserver.StatusOf(err); got != im.StatusFailure {
+	if got := specserver.StatusOf(err); got != contract.StatusFailure {
 		t.Errorf("RemoveFabric over a failing store = %#v, %v (status %v), want FAILURE", resp, err, got)
 	}
 	resp, err = oc.MatterInvoke(fabricCtx(1), 0x0A, opcredsdef.RemoveFabricRequest{FabricIndex: 9})
@@ -222,7 +221,7 @@ func TestCSRBuildFailureDropsTheDrawnKeyPair(t *testing.T) {
 		t.Fatal(err)
 	}
 	oc.FailCSRBuild(errors.New("injected random-source failure"))
-	if _, err := oc.MatterInvoke(sessionChallengeCtx(ctx), 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32)}); specserver.StatusOf(err) != im.StatusFailure {
+	if _, err := oc.MatterInvoke(sessionChallengeCtx(ctx), 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32)}); specserver.StatusOf(err) != contract.StatusFailure {
 		t.Fatalf("CSRRequest with a failing CSR build = %v, want FAILURE", err)
 	}
 	if oc.CSRKeyPending() {

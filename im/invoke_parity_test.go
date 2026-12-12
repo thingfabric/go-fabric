@@ -32,7 +32,7 @@ func TestInvokeParity_HandlerEncodeSimpleCommandData(t *testing.T) {
 	type onOffFields struct{ OnOff bool }
 	d := &fakeDispatcher{
 		invokeRes:  onOffFields{OnOff: true},
-		invokeStat: StatusSuccess,
+		invokeStat: contract.StatusSuccess,
 	}
 	req := InvokeRequest{
 		Invokes: []CommandInvocation{
@@ -64,7 +64,7 @@ func TestInvokeParity_HandlerEncodeSimpleCommandData(t *testing.T) {
 // Success) produces a CommandStatusIB(Success) — NOT a CommandDataIB.
 func TestInvokeParity_HandlerEncodeSimpleStatusCode(t *testing.T) {
 	t.Parallel()
-	d := &fakeDispatcher{invokeStat: StatusSuccess} // nil response
+	d := &fakeDispatcher{invokeStat: contract.StatusSuccess} // nil response
 	req := InvokeRequest{
 		Invokes: []CommandInvocation{
 			{Path: ConcreteCommandPath{Endpoint: 1, Cluster: 0x0006, Command: 0x01}},
@@ -78,7 +78,7 @@ func TestInvokeParity_HandlerEncodeSimpleStatusCode(t *testing.T) {
 	if !ent.IsStatus {
 		t.Fatal("expected CommandStatusIB branch for status-only success")
 	}
-	if ent.Status.Status != StatusSuccess {
+	if ent.Status.Status != contract.StatusSuccess {
 		t.Fatalf("status=%v, want Success", ent.Status.Status)
 	}
 }
@@ -93,7 +93,7 @@ func TestInvokeParity_HandlerEncodeSimpleStatusCode(t *testing.T) {
 // must be CommandStatusIB(UnsupportedCommand).
 func TestInvokeParity_HandlerNotExistCommand(t *testing.T) {
 	t.Parallel()
-	d := &fakeDispatcher{invokeStat: StatusUnsupportedCommand}
+	d := &fakeDispatcher{invokeStat: contract.StatusUnsupportedCommand}
 	req := InvokeRequest{
 		Invokes: []CommandInvocation{
 			{Path: ConcreteCommandPath{
@@ -111,7 +111,7 @@ func TestInvokeParity_HandlerNotExistCommand(t *testing.T) {
 	if !ent.IsStatus {
 		t.Fatal("expected CommandStatusIB for non-existent command")
 	}
-	if ent.Status.Status != StatusUnsupportedCommand {
+	if ent.Status.Status != contract.StatusUnsupportedCommand {
 		t.Fatalf("status=%v, want UnsupportedCommand", ent.Status.Status)
 	}
 }
@@ -167,7 +167,7 @@ func TestInvokeParity_HandlerEmptyDataMsg_TimedMismatch(t *testing.T) {
 	})
 	t.Run("mismatch_surfaces_NeedsTimedInteraction", func(t *testing.T) {
 		t.Parallel()
-		d := &fakeDispatcher{invokeStat: StatusNeedsTimedInteraction}
+		d := &fakeDispatcher{invokeStat: contract.StatusNeedsTimedInteraction}
 		req := InvokeRequest{
 			TimedRequest: false, // message says non-timed
 			Invokes: []CommandInvocation{
@@ -180,7 +180,7 @@ func TestInvokeParity_HandlerEmptyDataMsg_TimedMismatch(t *testing.T) {
 		if len(ir.Responses) != 1 || !ir.Responses[0].IsStatus {
 			t.Fatalf("expected status-only response, got %+v", ir.Responses)
 		}
-		if ir.Responses[0].Status.Status != StatusNeedsTimedInteraction {
+		if ir.Responses[0].Status.Status != contract.StatusNeedsTimedInteraction {
 			t.Fatalf("status=%v, want NeedsTimedInteraction", ir.Responses[0].Status.Status)
 		}
 	})
@@ -216,8 +216,8 @@ func TestInvokeParity_CommandSender_ExtendableCallbackBatchCommandRefEcho(t *tes
 	// One entry with response payload, one status-only.
 	d := &batchDispatcher{
 		results: []InvokeResult{
-			{Path: ConcreteCommandPath{Cluster: 0x0006, Command: 0x01}, Response: struct{ X int }{7}, Status: StatusSuccess},
-			{Path: ConcreteCommandPath{Cluster: 0x0006, Command: 0x02}, Status: StatusSuccess},
+			{Path: ConcreteCommandPath{Cluster: 0x0006, Command: 0x01}, Response: struct{ X int }{7}, Status: contract.StatusSuccess},
+			{Path: ConcreteCommandPath{Cluster: 0x0006, Command: 0x02}, Status: contract.StatusSuccess},
 		},
 	}
 	req := InvokeRequest{
@@ -255,7 +255,7 @@ func TestInvokeParity_CommandSender_CommandRefAbsent(t *testing.T) {
 	// Mirrors chip src/app/tests/TestCommandInteraction.cpp:1326
 	// (TestCommandHandlerEncodeSimpleCommandData) — no CommandRef path.
 	t.Parallel()
-	d := &fakeDispatcher{invokeStat: StatusSuccess}
+	d := &fakeDispatcher{invokeStat: contract.StatusSuccess}
 	req := InvokeRequest{
 		Invokes: []CommandInvocation{
 			{
@@ -285,7 +285,7 @@ func TestInvokeParity_CommandSender_CommandRefAbsent(t *testing.T) {
 // exactly one response entry — the handler does not coalesce or drop.
 func TestInvokeParity_CommandHandler_FillsUpResponse(t *testing.T) {
 	t.Parallel()
-	d := &fakeDispatcher{invokeStat: StatusSuccess}
+	d := &fakeDispatcher{invokeStat: contract.StatusSuccess}
 	req := InvokeRequest{
 		Invokes: []CommandInvocation{
 			{Path: ConcreteCommandPath{Cluster: 0x0006, Command: 0x00}},
@@ -310,16 +310,16 @@ type batchDispatcher struct {
 }
 
 func (b *batchDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
-	return []ReadResult{{Path: p, Status: StatusSuccess}}
+	return []ReadResult{{Path: p, Status: contract.StatusSuccess}}
 }
 
 func (b *batchDispatcher) Write(_ context.Context, subject contract.Subject, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
-	return []WriteResult{{Path: p, Status: StatusSuccess}}
+	return []WriteResult{{Path: p, Status: contract.StatusSuccess}}
 }
 
 func (b *batchDispatcher) Invoke(_ context.Context, subject contract.Subject, _ ConcreteCommandPath, _ any) InvokeResult {
 	if b.idx >= len(b.results) {
-		return InvokeResult{Status: StatusUnsupportedCommand}
+		return InvokeResult{Status: contract.StatusUnsupportedCommand}
 	}
 	r := b.results[b.idx]
 	b.idx++

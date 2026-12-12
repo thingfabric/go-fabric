@@ -89,18 +89,18 @@ func (d *groupFakeDispatcher) WriteAuthorized(ctx context.Context, subject contr
 	return nil
 }
 
-func (d *groupFakeDispatcher) CheckACL(ctx context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, _ datatype.ClusterID, privilege datatype.Privilege) StatusCode {
+func (d *groupFakeDispatcher) CheckACL(ctx context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, _ datatype.ClusterID, privilege datatype.Privilege) contract.Status {
 	fabric, node, cats := subject.Fabric, subject.NodeID, subject.CATs
 	d.mu.Lock()
 	d.acl = append(d.acl, privilege)
 	d.mu.Unlock()
 	if _, ok := subject.Group, subject.IsGroup(); !ok || node != 0 || cats != nil || fabric != 7 {
-		return StatusUnsupportedAccess
+		return contract.StatusUnsupportedAccess
 	}
 	if d.deny[uint16(endpoint)] {
-		return StatusUnsupportedAccess
+		return contract.StatusUnsupportedAccess
 	}
-	return StatusSuccess
+	return contract.StatusSuccess
 }
 
 func (d *groupFakeDispatcher) MinInvokePrivilege(_ datatype.EndpointNumber, _ datatype.ClusterID, cmd datatype.CommandID) datatype.Privilege {
@@ -143,17 +143,17 @@ func TestGroupInvokeParityMatterJS(t *testing.T) {
 		members []datatype.EndpointNumber
 		timed   func(datatype.ClusterID, datatype.CommandID) bool
 		deny    map[uint16]bool
-		want    StatusCode
+		want    contract.Status
 		ran     []uint16
 	}{
-		{"handleInvokeRequest: a TimedRequest flag mismatches the absent timed interaction", InvokeRequest{TimedRequest: true, Invokes: []CommandInvocation{toggle}}, []datatype.EndpointNumber{2}, nil, nil, StatusTimedRequestMismatch, nil},
-		{"process: group commands cannot be concrete paths", InvokeRequest{Invokes: []CommandInvocation{concrete}}, []datatype.EndpointNumber{2}, nil, nil, StatusInvalidAction, nil},
-		{"process: a wildcard path must not share the message", InvokeRequest{Invokes: []CommandInvocation{toggle, toggle}}, []datatype.EndpointNumber{2}, nil, nil, StatusInvalidAction, nil},
-		{"#processWildcard: no member endpoints, nothing runs", InvokeRequest{Invokes: []CommandInvocation{toggle}}, nil, nil, nil, StatusSuccess, nil},
-		{"#wildcardEndpoints: only member endpoints", InvokeRequest{Invokes: []CommandInvocation{toggle}}, []datatype.EndpointNumber{2, 4}, nil, nil, StatusSuccess, []uint16{2, 4}},
-		{"#wildcardTargetOf: a denied endpoint is skipped", InvokeRequest{Invokes: []CommandInvocation{toggle}}, []datatype.EndpointNumber{2, 3, 4}, nil, map[uint16]bool{3: true}, StatusSuccess, []uint16{2, 4}},
-		{"#wildcardTargetOf: a timed-required command is skipped", InvokeRequest{Invokes: []CommandInvocation{toggle}}, []datatype.EndpointNumber{2, 3}, func(datatype.ClusterID, datatype.CommandID) bool { return true }, nil, StatusSuccess, nil},
-		{"#invokeCommand: fields that failed decoding run nowhere", InvokeRequest{Invokes: []CommandInvocation{{Path: toggle.Path, DecodeStatus: StatusConstraintError}}}, []datatype.EndpointNumber{2}, nil, nil, StatusConstraintError, nil},
+		{"handleInvokeRequest: a TimedRequest flag mismatches the absent timed interaction", InvokeRequest{TimedRequest: true, Invokes: []CommandInvocation{toggle}}, []datatype.EndpointNumber{2}, nil, nil, contract.StatusTimedRequestMismatch, nil},
+		{"process: group commands cannot be concrete paths", InvokeRequest{Invokes: []CommandInvocation{concrete}}, []datatype.EndpointNumber{2}, nil, nil, contract.StatusInvalidAction, nil},
+		{"process: a wildcard path must not share the message", InvokeRequest{Invokes: []CommandInvocation{toggle, toggle}}, []datatype.EndpointNumber{2}, nil, nil, contract.StatusInvalidAction, nil},
+		{"#processWildcard: no member endpoints, nothing runs", InvokeRequest{Invokes: []CommandInvocation{toggle}}, nil, nil, nil, contract.StatusSuccess, nil},
+		{"#wildcardEndpoints: only member endpoints", InvokeRequest{Invokes: []CommandInvocation{toggle}}, []datatype.EndpointNumber{2, 4}, nil, nil, contract.StatusSuccess, []uint16{2, 4}},
+		{"#wildcardTargetOf: a denied endpoint is skipped", InvokeRequest{Invokes: []CommandInvocation{toggle}}, []datatype.EndpointNumber{2, 3, 4}, nil, map[uint16]bool{3: true}, contract.StatusSuccess, []uint16{2, 4}},
+		{"#wildcardTargetOf: a timed-required command is skipped", InvokeRequest{Invokes: []CommandInvocation{toggle}}, []datatype.EndpointNumber{2, 3}, func(datatype.ClusterID, datatype.CommandID) bool { return true }, nil, contract.StatusSuccess, nil},
+		{"#invokeCommand: fields that failed decoding run nowhere", InvokeRequest{Invokes: []CommandInvocation{{Path: toggle.Path, DecodeStatus: contract.StatusConstraintError}}}, []datatype.EndpointNumber{2}, nil, nil, contract.StatusConstraintError, nil},
 	}
 	for _, tc := range cases {
 		d := &groupFakeDispatcher{deny: tc.deny}
@@ -242,25 +242,25 @@ func TestGroupWriteParityMatterJS(t *testing.T) {
 		req     WriteRequest
 		members []datatype.EndpointNumber
 		deny    map[uint16]bool
-		want    StatusCode
+		want    contract.Status
 		wrote   []uint16
 	}{
-		{"handleWriteRequest: MoreChunkedMessages with SuppressResponse", WriteRequest{SuppressResponse: true, MoreChunkedMessages: true, Writes: []AttributeWrite{attr}}, []datatype.EndpointNumber{2}, nil, StatusInvalidAction, nil},
-		{"handleWriteRequest: a TimedRequest flag mismatches", WriteRequest{SuppressResponse: true, TimedRequest: true, Writes: []AttributeWrite{attr}}, []datatype.EndpointNumber{2}, nil, StatusTimedRequestMismatch, nil},
+		{"handleWriteRequest: MoreChunkedMessages with SuppressResponse", WriteRequest{SuppressResponse: true, MoreChunkedMessages: true, Writes: []AttributeWrite{attr}}, []datatype.EndpointNumber{2}, nil, contract.StatusInvalidAction, nil},
+		{"handleWriteRequest: a TimedRequest flag mismatches", WriteRequest{SuppressResponse: true, TimedRequest: true, Writes: []AttributeWrite{attr}}, []datatype.EndpointNumber{2}, nil, contract.StatusTimedRequestMismatch, nil},
 		// InteractionProtocolTest.ts:2058-2097 at db91886c: an absent
 		// SuppressResponse counts as true (InteractionServer.ts:410-413),
 		// so a chunked one is refused as SuppressResponse with
 		// MoreChunkedMessages; an explicit false is refused.
-		{"writes a group write that leaves out SuppressResponse without answering it", WriteRequest{Writes: []AttributeWrite{attr}}, []datatype.EndpointNumber{2}, nil, StatusSuccess, []uint16{2}},
-		{"refuses a chunked group write that leaves out SuppressResponse", WriteRequest{MoreChunkedMessages: true, Writes: []AttributeWrite{attr}}, []datatype.EndpointNumber{2}, nil, StatusInvalidAction, nil},
-		{"refuses a group write with SuppressResponse false", WriteRequest{HasSuppressResponse: true, Writes: []AttributeWrite{attr}}, []datatype.EndpointNumber{2}, nil, StatusInvalidAction, nil},
-		{"process: group writes can not be concrete paths", WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{concrete}}, []datatype.EndpointNumber{2}, nil, StatusInvalidAction, nil},
-		{"process: writes before a concrete path have run", WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{attr, concrete}}, []datatype.EndpointNumber{2}, nil, StatusInvalidAction, []uint16{2}},
-		{"process: WildcardPathFlags are not allowed in write interactions", WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{flagged}}, []datatype.EndpointNumber{2}, nil, StatusInvalidAction, nil},
-		{"process: writes before a path with WildcardPathFlags have run", WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{attr, flagged}}, []datatype.EndpointNumber{2}, nil, StatusInvalidAction, []uint16{2}},
-		{"#writeEndpointForWildcard: clusterId and attributeId are required", WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{noAttr}}, []datatype.EndpointNumber{2}, nil, StatusInvalidAction, nil},
-		{"#processWildcard: no member endpoints, nothing written", WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{attr}}, nil, nil, StatusSuccess, nil},
-		{"#writeAttributeForWildcard: members only, denied skipped", WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{attr}}, []datatype.EndpointNumber{2, 3, 4}, map[uint16]bool{4: true}, StatusSuccess, []uint16{2, 3}},
+		{"writes a group write that leaves out SuppressResponse without answering it", WriteRequest{Writes: []AttributeWrite{attr}}, []datatype.EndpointNumber{2}, nil, contract.StatusSuccess, []uint16{2}},
+		{"refuses a chunked group write that leaves out SuppressResponse", WriteRequest{MoreChunkedMessages: true, Writes: []AttributeWrite{attr}}, []datatype.EndpointNumber{2}, nil, contract.StatusInvalidAction, nil},
+		{"refuses a group write with SuppressResponse false", WriteRequest{HasSuppressResponse: true, Writes: []AttributeWrite{attr}}, []datatype.EndpointNumber{2}, nil, contract.StatusInvalidAction, nil},
+		{"process: group writes can not be concrete paths", WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{concrete}}, []datatype.EndpointNumber{2}, nil, contract.StatusInvalidAction, nil},
+		{"process: writes before a concrete path have run", WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{attr, concrete}}, []datatype.EndpointNumber{2}, nil, contract.StatusInvalidAction, []uint16{2}},
+		{"process: WildcardPathFlags are not allowed in write interactions", WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{flagged}}, []datatype.EndpointNumber{2}, nil, contract.StatusInvalidAction, nil},
+		{"process: writes before a path with WildcardPathFlags have run", WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{attr, flagged}}, []datatype.EndpointNumber{2}, nil, contract.StatusInvalidAction, []uint16{2}},
+		{"#writeEndpointForWildcard: clusterId and attributeId are required", WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{noAttr}}, []datatype.EndpointNumber{2}, nil, contract.StatusInvalidAction, nil},
+		{"#processWildcard: no member endpoints, nothing written", WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{attr}}, nil, nil, contract.StatusSuccess, nil},
+		{"#writeAttributeForWildcard: members only, denied skipped", WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{attr}}, []datatype.EndpointNumber{2, 3, 4}, map[uint16]bool{4: true}, contract.StatusSuccess, []uint16{2, 3}},
 	}
 	for _, tc := range cases {
 		d := &groupFakeDispatcher{deny: tc.deny}
@@ -276,7 +276,7 @@ func TestGroupWriteParityMatterJS(t *testing.T) {
 			}
 		}
 	}
-	if got := HandleGroupWrite(context.Background(), &groupFakeDispatcher{}, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 7, FabricFiltered: true}, WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{attr}}).Status; got != StatusSuccess {
+	if got := HandleGroupWrite(context.Background(), &groupFakeDispatcher{}, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 7, FabricFiltered: true}, WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{attr}}).Status; got != contract.StatusSuccess {
 		t.Errorf("write without a Group subject: %v", got)
 	}
 }
@@ -311,11 +311,11 @@ func TestGroupWriteSuppressResponsePresenceFromTheDecoder(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		suppress *bool
-		want     StatusCode
+		want     contract.Status
 		wrote    []uint16
 	}{
-		{"absent", nil, StatusSuccess, []uint16{2}},
-		{"explicit false", &explicitFalse, StatusInvalidAction, nil},
+		{"absent", nil, contract.StatusSuccess, []uint16{2}},
+		{"explicit false", &explicitFalse, contract.StatusInvalidAction, nil},
 	} {
 		req, err := UnmarshalWriteRequestTLV(tlv.NewDecoder(encode(tc.suppress)), nil)
 		if err != nil {
@@ -343,7 +343,7 @@ func TestGroupWriteIsNeverTimed(t *testing.T) {
 	t.Parallel()
 	attr := AttributeWrite{Path: ConcreteAttributePath{Cluster: 6, Attribute: 0x4001, HasCluster: true, HasAttribute: true}}
 	d := &groupFakeDispatcher{}
-	if got := HandleGroupWrite(groupCtx(2), d, contract.SubjectOf(groupCtx(2)), WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{attr}}).Status; got != StatusSuccess {
+	if got := HandleGroupWrite(groupCtx(2), d, contract.SubjectOf(groupCtx(2)), WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{attr}}).Status; got != contract.StatusSuccess {
 		t.Fatalf("group write: status %v, want Success", got)
 	}
 	if !d.timedStamp.known || d.timedStamp.timed {

@@ -68,17 +68,17 @@ func TestDeniedEventPathStatusesUnsupportedNode(t *testing.T) {
 	ctx := context.Background()
 
 	got := deniedStatuses(ctx, denyAll, []im.ConcreteEventPath{other})
-	if len(got) != 1 || got[0].Status.Status != im.StatusUnsupportedNode {
+	if len(got) != 1 || got[0].Status.Status != contract.StatusUnsupportedNode {
 		t.Fatalf("concrete path naming another node, no access: %+v, want one UNSUPPORTED_NODE", got)
 	}
-	if got := deniedStatuses(ctx, allowAll, []im.ConcreteEventPath{other, local, wildOther}); len(got) != 1 || got[0].Status.Status != im.StatusUnsupportedNode || got[0].Path != other {
+	if got := deniedStatuses(ctx, allowAll, []im.ConcreteEventPath{other, local, wildOther}); len(got) != 1 || got[0].Status.Status != contract.StatusUnsupportedNode || got[0].Path != other {
 		t.Fatalf("paths naming another node and this one: %+v, want one UNSUPPORTED_NODE for %+v", got, other)
 	}
 	// The subject always names this node's id; one that is 0 is compared
 	// as any other.
 	noLocal := allowAll
 	noLocal.Subject.LocalNodeID = 0
-	if got := deniedStatuses(context.Background(), noLocal, []im.ConcreteEventPath{other}); len(got) != 1 || got[0].Status.Status != im.StatusUnsupportedNode {
+	if got := deniedStatuses(context.Background(), noLocal, []im.ConcreteEventPath{other}); len(got) != 1 || got[0].Status.Status != contract.StatusUnsupportedNode {
 		t.Fatalf("local node id 0: %+v, want one UNSUPPORTED_NODE", got)
 	}
 }
@@ -92,6 +92,6 @@ func deniedStatuses(ctx context.Context, auth im.EventReadAuthorizer, paths []im
 // denyingACL grants nothing.
 type denyingACL struct{}
 
-func (denyingACL) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) im.StatusCode {
-	return im.StatusUnsupportedAccess
+func (denyingACL) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {
+	return contract.StatusUnsupportedAccess
 }

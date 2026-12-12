@@ -10,7 +10,6 @@ import (
 	netcomm "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -47,7 +46,7 @@ func TestScanNetworksAnswersInACrowdedBand(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ScanNetworks with 40 access points in range: %v, want a ScanNetworksResponse", err)
 	}
-	if res.Status != im.StatusSuccess {
+	if res.Status != contract.StatusSuccess {
 		t.Fatalf("ScanNetworks with 40 access points in range: status %v, want a ScanNetworksResponse", res.Status)
 	}
 }

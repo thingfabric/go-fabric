@@ -20,7 +20,6 @@ import (
 	ct "thingfabric.dev/go-fabric/cluster/spec/commoditytariff"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // CommodityTariff (0x0700). Four chip sources carry its rules, cited below
@@ -1123,20 +1122,20 @@ func (s *CommodityTariffServer) getTariffComponent(_ context.Context, fields any
 		id = r.TariffComponentId
 	case *ct.GetTariffComponentRequest:
 		if r == nil {
-			return nil, spec.Errorf(im.StatusInvalidCommand, "energy: GetTariffComponent without fields")
+			return nil, spec.Errorf(contract.StatusInvalidCommand, "energy: GetTariffComponent without fields")
 		}
 		id = r.TariffComponentId
 	default:
-		return nil, spec.Errorf(im.StatusInvalidCommand, "energy: GetTariffComponent fields %T", fields)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "energy: GetTariffComponent fields %T", fields)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.active { // :1104-1107
-		return nil, spec.Errorf(im.StatusFailure, "energy: GetTariffComponent: the tariff is not available")
+		return nil, spec.Errorf(contract.StatusFailure, "energy: GetTariffComponent: the tariff is not available")
 	}
 	component := s.componentByID(id)
 	if component == nil { // :1110-1114
-		return nil, spec.Errorf(im.StatusNotFound, "energy: GetTariffComponent: no component %d", id)
+		return nil, spec.Errorf(contract.StatusNotFound, "energy: GetTariffComponent: no component %d", id)
 	}
 	var label []byte
 	ids := []uint32{}
@@ -1186,20 +1185,20 @@ func (s *CommodityTariffServer) getDayEntry(_ context.Context, fields any) (any,
 		id = r.DayEntryId
 	case *ct.GetDayEntryRequest:
 		if r == nil {
-			return nil, spec.Errorf(im.StatusInvalidCommand, "energy: GetDayEntry without fields")
+			return nil, spec.Errorf(contract.StatusInvalidCommand, "energy: GetDayEntry without fields")
 		}
 		id = r.DayEntryId
 	default:
-		return nil, spec.Errorf(im.StatusInvalidCommand, "energy: GetDayEntry fields %T", fields)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "energy: GetDayEntry fields %T", fields)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.active { // :1217-1220
-		return nil, spec.Errorf(im.StatusFailure, "energy: GetDayEntry: the tariff is not available")
+		return nil, spec.Errorf(contract.StatusFailure, "energy: GetDayEntry: the tariff is not available")
 	}
 	entry := s.dayEntryByID(id)
 	if entry == nil { // :1223-1232
-		return nil, spec.Errorf(im.StatusNotFound, "energy: GetDayEntry: no day entry %d", id)
+		return nil, spec.Errorf(contract.StatusNotFound, "energy: GetDayEntry: no day entry %d", id)
 	}
 	return ct.GetDayEntryResponse{DayEntry: *entry}, nil
 }

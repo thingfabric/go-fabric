@@ -42,7 +42,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
@@ -436,12 +435,12 @@ func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 			need = closuredef.LatchControlModesRemoteLatching
 		}
 		if s.latchModes&need == 0 {
-			return spec.Errorf(im.StatusInvalidInState, "closure: MoveTo Latch %t is not allowed remotely (LatchControlModes 0x%X)", *latch, s.latchModes)
+			return spec.Errorf(contract.StatusInvalidInState, "closure: MoveTo Latch %t is not allowed remotely (LatchControlModes 0x%X)", *latch, s.latchModes)
 		}
 	}
 	// chip :592-597: a Speed outside ThreeLevelAutoEnum is CONSTRAINT_ERROR.
 	if speed != nil && !slices.ContainsFunc(closuredef.ThreeLevelAutoEnumDef.Values, func(v spec.EnumValue) bool { return v.Value == uint64(*speed) }) {
-		return spec.Errorf(im.StatusConstraintError, "closure: MoveTo speed %d is not a ThreeLevelAutoEnum value", *speed)
+		return spec.Errorf(contract.StatusConstraintError, "closure: MoveTo speed %d is not a ThreeLevelAutoEnum value", *speed)
 	}
 	// Mirrors connectedhomeip
 	// src/app/clusters/closure-control-server/ClosureControlCluster.cpp:599-605
@@ -454,13 +453,13 @@ func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 	switch state {
 	case closuredef.MainStateMoving, closuredef.MainStateWaitingForMotion, closuredef.MainStateStopped:
 	default:
-		return spec.Errorf(im.StatusInvalidInState, "closure: MoveTo in MainState %d", state)
+		return spec.Errorf(contract.StatusInvalidInState, "closure: MoveTo in MainState %d", state)
 	}
 	// Mirrors connectedhomeip ClosureControlCluster.cpp:607-620 at
 	// 6170af84: a Position change of a latched closure needs Latch false
 	// in the same request.
 	if latched && req.Position != nil && s.has(closuredef.FeatureMotionLatching) && (latch == nil || *latch) {
-		return spec.Errorf(im.StatusInvalidInState, "closure: MoveTo Position while latched needs Latch false")
+		return spec.Errorf(contract.StatusInvalidInState, "closure: MoveTo Position while latched needs Latch false")
 	}
 	if target == nil && latch == nil && speed == nil {
 		return nil
@@ -562,7 +561,7 @@ func (s *ControlServer) invokeCalibrate(ctx context.Context) error {
 		return nil
 	case closuredef.MainStateStopped, closuredef.MainStateSetupRequired:
 	default:
-		return spec.Errorf(im.StatusInvalidInState, "closure: Calibrate in MainState %d", state)
+		return spec.Errorf(contract.StatusInvalidInState, "closure: Calibrate in MainState %d", state)
 	}
 	calibrator, ok := s.mover.(closuredef.Calibrator)
 	if !ok {
@@ -652,10 +651,10 @@ func (s *ControlServer) invokeStop(ctx context.Context) error {
 // controller was never told about.
 func (s *ControlServer) checkPositionSupported(p closuredef.TargetPositionEnum) error {
 	if !slices.ContainsFunc(closuredef.TargetPositionEnumDef.Values, func(v spec.EnumValue) bool { return v.Value == uint64(p) }) {
-		return spec.Errorf(im.StatusConstraintError, "closure: MoveTo position %d is not a TargetPositionEnum value", p)
+		return spec.Errorf(contract.StatusConstraintError, "closure: MoveTo position %d is not a TargetPositionEnum value", p)
 	}
 	if !s.inst.EnumSupported(closuredef.TargetPositionEnumDef, uint64(p)) {
-		return spec.Errorf(im.StatusConstraintError, "closure: MoveTo position %d needs a feature this server does not advertise", p)
+		return spec.Errorf(contract.StatusConstraintError, "closure: MoveTo position %d needs a feature this server does not advertise", p)
 	}
 	return nil
 }
@@ -671,10 +670,10 @@ func (s *ControlServer) checkPositionSupported(p closuredef.TargetPositionEnum) 
 func moveToRequest(fields any) (closuredef.MoveToRequest, error) {
 	req, ok := specserver.RequestOf[closuredef.MoveToRequest](fields)
 	if !ok {
-		return closuredef.MoveToRequest{}, spec.Errorf(im.StatusInvalidCommand, "closure: MoveTo expected closurecontrol.MoveToRequest, got %T", fields)
+		return closuredef.MoveToRequest{}, spec.Errorf(contract.StatusInvalidCommand, "closure: MoveTo expected closurecontrol.MoveToRequest, got %T", fields)
 	}
 	if req.Position == nil && req.Latch == nil && req.Speed == nil {
-		return closuredef.MoveToRequest{}, spec.Errorf(im.StatusInvalidCommand, "closure: MoveTo carries none of Position, Latch and Speed")
+		return closuredef.MoveToRequest{}, spec.Errorf(contract.StatusInvalidCommand, "closure: MoveTo carries none of Position, Latch and Speed")
 	}
 	return req, nil
 }

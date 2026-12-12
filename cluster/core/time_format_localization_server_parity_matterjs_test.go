@@ -100,7 +100,7 @@ func TestTimeFormatLocalizationServerParityMatterJS(t *testing.T) {
 		srv := create(t)
 		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tfldef.AttrActiveCalendarType, uint8(tfldef.CalendarTypeGregorian))
 		var sce im.StatusCodeError
-		if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusConstraintError {
+		if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusConstraintError {
 			t.Fatalf("ActiveCalendarType Gregorian: %v, want CONSTRAINT_ERROR", err)
 		}
 		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tfldef.AttrActiveCalendarType); v != tfldef.CalendarTypeCoptic && v != uint8(tfldef.CalendarTypeCoptic) {
@@ -227,7 +227,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 	t.Run("rejects a controller write of a calendar outside the supported list with CONSTRAINT_ERROR", func(t *testing.T) {
 		t.Parallel()
 		srv := build(t, detecting(tfldef.CalendarTypeBuddhist, tfldef.CalendarTypeGregorian))
-		if _, err := srv.MatterWrite(ctx, tfldef.AttrActiveCalendarType, uint64(tfldef.CalendarTypeHebrew)); statusOf(err) != im.StatusConstraintError {
+		if _, err := srv.MatterWrite(ctx, tfldef.AttrActiveCalendarType, uint64(tfldef.CalendarTypeHebrew)); statusOf(err) != contract.StatusConstraintError {
 			t.Fatalf("write of Hebrew: %v, want CONSTRAINT_ERROR", err)
 		}
 		if got := read(t, srv, tfldef.AttrActiveCalendarType); got != uint8(tfldef.CalendarTypeGregorian) {
@@ -239,7 +239,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 	t.Run("accepts a controller write of a calendar in the supported list", func(t *testing.T) {
 		t.Parallel()
 		srv := build(t, detecting(tfldef.CalendarTypeBuddhist, tfldef.CalendarTypeGregorian))
-		if _, err := srv.MatterWrite(ctx, tfldef.AttrActiveCalendarType, uint64(tfldef.CalendarTypeBuddhist)); statusOf(err) != im.StatusSuccess {
+		if _, err := srv.MatterWrite(ctx, tfldef.AttrActiveCalendarType, uint64(tfldef.CalendarTypeBuddhist)); statusOf(err) != contract.StatusSuccess {
 			t.Fatalf("write of Buddhist: %v, want SUCCESS", err)
 		}
 		if got := read(t, srv, tfldef.AttrActiveCalendarType); got != uint8(tfldef.CalendarTypeBuddhist) {
@@ -251,7 +251,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 	t.Run("stores HourFormat UseActiveLocale as written", func(t *testing.T) {
 		t.Parallel()
 		srv := build(t, detecting())
-		if _, err := srv.MatterWrite(ctx, tfldef.AttrHourFormat, uint64(tfldef.HourFormatUseActiveLocale)); statusOf(err) != im.StatusSuccess {
+		if _, err := srv.MatterWrite(ctx, tfldef.AttrHourFormat, uint64(tfldef.HourFormatUseActiveLocale)); statusOf(err) != contract.StatusSuccess {
 			t.Fatalf("write of UseActiveLocale: %v, want SUCCESS", err)
 		}
 		if got := read(t, srv, tfldef.AttrHourFormat); got != uint8(tfldef.HourFormatUseActiveLocale) {
@@ -263,7 +263,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 	t.Run("rejects ActiveCalendarType UseActiveLocale while it is not a supported calendar", func(t *testing.T) {
 		t.Parallel()
 		srv := build(t, detecting())
-		if _, err := srv.MatterWrite(ctx, tfldef.AttrActiveCalendarType, uint64(tfldef.CalendarTypeUseActiveLocale)); statusOf(err) != im.StatusConstraintError {
+		if _, err := srv.MatterWrite(ctx, tfldef.AttrActiveCalendarType, uint64(tfldef.CalendarTypeUseActiveLocale)); statusOf(err) != contract.StatusConstraintError {
 			t.Fatalf("write of UseActiveLocale: %v, want CONSTRAINT_ERROR", err)
 		}
 	})
@@ -283,10 +283,10 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 			return nil
 		}
 		first := build(t, cfg)
-		if _, err := first.MatterWrite(ctx, tfldef.AttrHourFormat, uint64(tfldef.HourFormatV12Hr)); statusOf(err) != im.StatusSuccess {
+		if _, err := first.MatterWrite(ctx, tfldef.AttrHourFormat, uint64(tfldef.HourFormatV12Hr)); statusOf(err) != contract.StatusSuccess {
 			t.Fatalf("write of 12Hr: %v, want SUCCESS", err)
 		}
-		if _, err := first.MatterWrite(ctx, tfldef.AttrActiveCalendarType, uint64(tfldef.CalendarTypeBuddhist)); statusOf(err) != im.StatusSuccess {
+		if _, err := first.MatterWrite(ctx, tfldef.AttrActiveCalendarType, uint64(tfldef.CalendarTypeBuddhist)); statusOf(err) != contract.StatusSuccess {
 			t.Fatalf("write of Buddhist: %v, want SUCCESS", err)
 		}
 		second := build(t, stored)

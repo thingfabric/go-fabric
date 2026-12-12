@@ -10,7 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/camera"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
 )
 
 // TestProviderEndWithoutConnectorRemovesW2B6 (#620, decision 686): End on
@@ -46,11 +46,11 @@ func TestProviderEndReturnsSendAndRemovalErrorsW2B6(t *testing.T) {
 	t.Run("failed send", func(t *testing.T) {
 		t.Parallel()
 		p, peers := signalProvider(t)
-		peers.invokeErr = statusErr{im.StatusNotFound}
+		peers.invokeErr = statusErr{contract.StatusNotFound}
 		camera.SetProviderCommitRefusalW2B6(p, func() error { return refusal })
 		err := p.End(context.Background(), 5, 0)
 		var se statusErr
-		if !errors.As(err, &se) || se.code != im.StatusNotFound {
+		if !errors.As(err, &se) || se.code != contract.StatusNotFound {
 			t.Errorf("End: %v, want the send's NOT_FOUND", err)
 		}
 		if !errors.Is(err, refusal) {

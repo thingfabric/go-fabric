@@ -416,7 +416,7 @@ func (b *Bridge) announceNewEndpoints(ctx context.Context, prev, next *endpoint.
 			continue
 		}
 		for _, rr := range dispatcher.Read(ctx, contract.InternalSubject(), im.ConcreteAttributePath{Endpoint: ep.ID, HasEndpoint: true}) { //nolint:contextcheck // ctx is the caller's without its values (withoutValues): its deadline and cancellation are inherited, its request is not (R5-par-5106)
-			if rr.Status == im.StatusSuccess {
+			if rr.Status == contract.StatusSuccess {
 				m.OnAttributeChanged(rr.Path)
 			}
 		}

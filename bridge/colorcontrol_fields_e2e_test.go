@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -63,7 +64,7 @@ func TestCommandFieldsReader_ColorControl_MoveToHueAndSaturation(t *testing.T) {
 		enc.PutUint(tlv.ContextTag(2), 10)
 	})
 	var sce im.StatusCodeError
-	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusInvalidCommand {
+	if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusInvalidCommand {
 		t.Errorf("without OptionsMask/OptionsOverride: %v, want INVALID_COMMAND", err)
 	}
 }

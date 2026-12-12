@@ -7,10 +7,9 @@ import (
 	"reflect"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
-
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The check of a controller's written value against the definition, which
@@ -69,7 +68,7 @@ func CheckWrite(def *spec.Cluster, features uint32, attrID datatype.AttributeID,
 		return err
 	}
 	if c.In != "" && v != nil && !i.inPeer(c.In, v, peers) {
-		return spec.Errorf(im.StatusConstraintError, "%s: %s %v is not one of the values allowed by %q", def.Name, a.Name, v, a.Constraint.Text)
+		return spec.Errorf(contract.StatusConstraintError, "%s: %s %v is not one of the values allowed by %q", def.Name, a.Name, v, a.Constraint.Text)
 	}
 	if v == nil {
 		return nil

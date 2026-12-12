@@ -129,7 +129,7 @@ func TestWindowCoveringConstraintErrorNamesTheLimit(t *testing.T) {
 		if !errors.As(err, &status) {
 			t.Fatalf("err = %v (%T), want an im.StatusCodeError", err, err)
 		}
-		if got := status.MatterStatusCode(); got != im.StatusConstraintError {
+		if got := status.MatterStatusCode(); got != contract.StatusConstraintError {
 			t.Errorf("status = %v, want ConstraintError", got)
 		}
 		if msg := err.Error(); !strings.Contains(msg, "10000") || !strings.Contains(msg, "10001") {
@@ -145,7 +145,7 @@ func TestWindowCoveringConstraintErrorNamesTheLimit(t *testing.T) {
 		if !errors.As(err, &status) {
 			t.Fatalf("err = %v (%T), want an im.StatusCodeError", err, err)
 		}
-		if got := status.MatterStatusCode(); got != im.StatusConstraintError {
+		if got := status.MatterStatusCode(); got != contract.StatusConstraintError {
 			t.Errorf("status = %v, want ConstraintError", got)
 		}
 		if msg := err.Error(); !strings.Contains(msg, "15") {

@@ -9,8 +9,8 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	cddef "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -73,7 +73,7 @@ func TestConstraintParityMatterJS(t *testing.T) {
 			switch {
 			case c.ok && err != nil:
 				t.Errorf("%s: refused: %v", c.name, err)
-			case !c.ok && statusOf(err) != im.StatusConstraintError:
+			case !c.ok && statusOf(err) != contract.StatusConstraintError:
 				t.Errorf("%s: err = %v, want CONSTRAINT_ERROR", c.name, err)
 			case !c.ok && !strings.Contains(err.Error(), constraint):
 				t.Errorf("%s: %q does not name %q", c.name, err, constraint)

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -120,7 +121,7 @@ func TestChunkWaitsOfOneSessionAreBounded(t *testing.T) {
 			case im.OpcodeReportData:
 				parked++
 			case im.OpcodeStatusResponse:
-				if got := decodeStatusResponsePayload(t, body); got != im.StatusBusy {
+				if got := decodeStatusResponsePayload(t, body); got != contract.StatusBusy {
 					t.Errorf("the read beyond the bound was answered %v, want Busy", got)
 				}
 				busy++
@@ -349,7 +350,7 @@ func TestChunkWaitsBoundTheBatchInvoke(t *testing.T) {
 				t.Fatal(err)
 			}
 			if rproto.Opcode == im.OpcodeStatusResponse {
-				if s := decodeWriteChunkedStatusResponse(t, got); s != im.StatusBusy {
+				if s := decodeWriteChunkedStatusResponse(t, got); s != contract.StatusBusy {
 					t.Fatalf("the invoke on exchange %#x answered %v", exchange, s)
 				}
 			}

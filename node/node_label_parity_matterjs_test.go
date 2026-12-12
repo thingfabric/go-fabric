@@ -206,12 +206,12 @@ func TestSetNodeLabelBeforeStartAndRefusedParity(t *testing.T) {
 	long := strings.Repeat("x", 33)
 	hostErr := p.Device.Act(func(n *node.Node) error { return n.SetNodeLabel(ctx, long) })
 	sce, ok := errors.AsType[im.StatusCodeError](hostErr)
-	if !ok || sce.MatterStatusCode() != im.StatusConstraintError {
+	if !ok || sce.MatterStatusCode() != contract.StatusConstraintError {
 		t.Errorf("host: %v, want CONSTRAINT_ERROR", hostErr)
 	}
 	wireErr := fabrictest.Write(ctx, p, label, strVal(long))
 	se, ok := errors.AsType[*interaction.StatusError](wireErr)
-	if !ok || se.Status != im.StatusConstraintError {
+	if !ok || se.Status != contract.StatusConstraintError {
 		t.Errorf("controller: %v, want CONSTRAINT_ERROR", wireErr)
 	}
 	if got, err := fabrictest.Read(ctx, p, label); err != nil || got.Value.El.String != "Früh" {

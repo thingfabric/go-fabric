@@ -34,8 +34,8 @@ import (
 // privilege, on endpoint 1.
 func remoteCtx(fabric datatype.FabricIndex, node datatype.NodeID) context.Context {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, NodeID: node, FabricFiltered: true})
-	ctx = im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) im.StatusCode {
-		return im.StatusSuccess
+	ctx = im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {
+		return contract.StatusSuccess
 	})
 	return im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdAtomicRequest})
 }
@@ -88,7 +88,7 @@ func activate(t *testing.T, srv *thermo.ThermostatServer, handle []byte) error {
 func TestSetActivePresetRequest(t *testing.T) {
 	t.Parallel()
 	srv := mustNew(t, thermostatConfig(5, []tdef.PresetStruct{setpointPreset(1, 2200, 2700)}))
-	wantStatusCode(t, activate(t, srv, []byte{2}), im.StatusInvalidCommand, "Requested PresetHandle not found")
+	wantStatusCode(t, activate(t, srv, []byte{2}), contract.StatusInvalidCommand, "Requested PresetHandle not found")
 
 	if err := activate(t, srv, []byte{1}); err != nil {
 		t.Fatal(err)
@@ -173,7 +173,7 @@ func TestOccupancySetpointsInEffect(t *testing.T) {
 		t.Error("a write of the occupied pair ended the preset while unoccupied")
 	}
 	_, err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrUnoccupiedHeatingSetpoint, int16(500))
-	wantStatusCode(t, err, im.StatusConstraintError, "HeatUnoccupiedSetpoint (500) must be greater than or equal to minHeatSetpointLimit (700)")
+	wantStatusCode(t, err, contract.StatusConstraintError, "HeatUnoccupiedSetpoint (500) must be greater than or equal to minHeatSetpointLimit (700)")
 	if _, err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrUnoccupiedHeatingSetpoint, int16(2200)); err != nil {
 		t.Fatal(err)
 	}
@@ -207,15 +207,15 @@ func TestAtomicRequestRefusals(t *testing.T) {
 	peer, other := remoteCtx(1, 5), remoteCtx(2, 5)
 
 	_, err := atomic(context.Background(), beginWrite, presets, timeoutMs(5000))
-	wantStatusCode(t, err, im.StatusInvalidCommand, "operational session")
+	wantStatusCode(t, err, contract.StatusInvalidCommand, "operational session")
 	_, err = atomic(peer, 3, presets, nil)
-	wantStatusCode(t, err, im.StatusConstraintError, "")
+	wantStatusCode(t, err, contract.StatusConstraintError, "")
 	_, err = atomic(peer, beginWrite, nil, timeoutMs(5000))
-	wantStatusCode(t, err, im.StatusInvalidCommand, "no attribute requests")
+	wantStatusCode(t, err, contract.StatusInvalidCommand, "no attribute requests")
 	_, err = atomic(peer, beginWrite, []datatype.AttributeID{presetsAttribute, presetsAttribute}, timeoutMs(5000))
-	wantStatusCode(t, err, im.StatusInvalidCommand, "duplicate")
+	wantStatusCode(t, err, contract.StatusInvalidCommand, "duplicate")
 	_, err = atomic(peer, commitWrite, presets, nil)
-	wantStatusCode(t, err, im.StatusInvalidInState, "")
+	wantStatusCode(t, err, contract.StatusInvalidInState, "")
 
 	r, err := atomic(peer, beginWrite, presets, timeoutMs(60000))
 	if err != nil {
@@ -230,9 +230,9 @@ func TestAtomicRequestRefusals(t *testing.T) {
 		t.Errorf("another peer's BeginWrite %+v, %v, want BUSY", r, err)
 	}
 	_, err = atomic(other, rollbackWrite, presets, nil)
-	wantStatusCode(t, err, im.StatusInvalidInState, "")
+	wantStatusCode(t, err, contract.StatusInvalidInState, "")
 	_, err = atomic(peer, commitWrite, []datatype.AttributeID{tdef.AttrOccupiedHeatingSetpoint}, nil)
-	wantStatusCode(t, err, im.StatusInvalidInState, "do not match")
+	wantStatusCode(t, err, contract.StatusInvalidInState, "do not match")
 
 	// The holding peer reads what it staged, another the stored value.
 	if _, err := srv.MatterWrite(peer, presetsAttribute, spec.List[tdef.PresetStruct]{newPreset()}); err != nil {
@@ -274,7 +274,7 @@ func TestAtomicRequestRefusals(t *testing.T) {
 	// Without Presets the command is unsupported.
 	plain := mustNew(t, thermo.DefaultThermostatConfig())
 	_, err = plain.MatterInvoke(peer, tdef.CmdAtomicRequest, tdef.AtomicRequestRequest{RequestType: beginWrite, AttributeRequests: presets, Timeout: timeoutMs(5000)})
-	wantStatusCode(t, err, im.StatusUnsupportedCommand, "")
+	wantStatusCode(t, err, contract.StatusUnsupportedCommand, "")
 }
 
 func TestPresetStoreRestoresPresetsAndActiveHandle(t *testing.T) {

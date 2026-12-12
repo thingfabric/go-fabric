@@ -6,6 +6,7 @@ package bridge
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -32,7 +33,7 @@ func TestHeldChangeAdvancesOncePerAttributeData(t *testing.T) {
 		const cluster = uint32(0x0028) // BasicInformation, served on the root
 		written := attributeOf(0, datatype.ClusterID(cluster), 0x0005)
 		other := attributeOf(0, datatype.ClusterID(cluster), 0x0010)
-		ok := []im.WriteResult{{Path: written, Status: im.StatusSuccess, Commit: &im.WriteCommit{Changed: []datatype.AttributeID{written.Attribute}}}}
+		ok := []im.WriteResult{{Path: written, Status: contract.StatusSuccess, Commit: &im.WriteCommit{Changed: []datatype.AttributeID{written.Attribute}}}}
 		mgr := subscription.NewManager(subscription.Config{}, nil)
 
 		for _, tc := range []struct {
@@ -79,7 +80,7 @@ func TestHoldOutsideAnAttributeDataFollowsTheRecord(t *testing.T) {
 		const cluster = uint32(0x0028)
 		written := attributeOf(0, datatype.ClusterID(cluster), 0x0005)
 		other := attributeOf(0, datatype.ClusterID(cluster), 0x0010)
-		ok := []im.WriteResult{{Path: written, Status: im.StatusSuccess, Commit: &im.WriteCommit{Changed: []datatype.AttributeID{written.Attribute}}}}
+		ok := []im.WriteResult{{Path: written, Status: contract.StatusSuccess, Commit: &im.WriteCommit{Changed: []datatype.AttributeID{written.Attribute}}}}
 		mgr := subscription.NewManager(subscription.Config{}, nil)
 		scope := writeScope{endpoints: []datatype.EndpointNumber{0}}
 
@@ -115,7 +116,7 @@ func TestPhasedClustersEndWithTheirEndpointsHold(t *testing.T) {
 		ep := datatype.EndpointNumber(i % 2)
 		path := attributeOf(ep, 0x0006, 0x0000)
 		phase := tbl.beginAttributeData(path)
-		tbl.noteAttributeData(phase, []im.WriteResult{{Path: path, Status: im.StatusSuccess}})
+		tbl.noteAttributeData(phase, []im.WriteResult{{Path: path, Status: contract.StatusSuccess}})
 		tbl.end(scopes[i%2], writeRecord{})
 	}
 	tbl.mu.Lock()
@@ -137,7 +138,7 @@ func TestQuieterHeldInTwoAttributeDataAdvancesOnce(t *testing.T) {
 		epID := r.ep().ID
 		scope := writeScope{endpoints: []datatype.EndpointNumber{epID}}
 		written := attributeOf(epID, r.path.Cluster, epmVoltage)
-		ok := []im.WriteResult{{Path: written, Status: im.StatusSuccess, Commit: &im.WriteCommit{Changed: []datatype.AttributeID{written.Attribute}}}}
+		ok := []im.WriteResult{{Path: written, Status: contract.StatusSuccess, Commit: &im.WriteCommit{Changed: []datatype.AttributeID{written.Attribute}}}}
 		r.b.wiring.holdTable().begin(scope)
 		first := r.b.wiring.holdTable().beginAttributeData(written)
 		r.src.setPower(10) // held in the attribute data that changed the cluster
@@ -214,7 +215,7 @@ func TestUnattributedHeldChangeAdvancesOnce(t *testing.T) {
 		const cluster = uint32(0x0028)
 		written := attributeOf(0, datatype.ClusterID(cluster), 0x0005)
 		other := attributeOf(0, datatype.ClusterID(cluster), 0x0010)
-		ok := []im.WriteResult{{Path: written, Status: im.StatusSuccess, Commit: &im.WriteCommit{Changed: []datatype.AttributeID{written.Attribute}}}}
+		ok := []im.WriteResult{{Path: written, Status: contract.StatusSuccess, Commit: &im.WriteCommit{Changed: []datatype.AttributeID{written.Attribute}}}}
 		mgr := subscription.NewManager(subscription.Config{}, nil)
 		scopeA, scopeB := writeScope{endpoints: []datatype.EndpointNumber{0}}, writeScope{endpoints: []datatype.EndpointNumber{0}}
 		b.wiring.holdTable().begin(scopeA)

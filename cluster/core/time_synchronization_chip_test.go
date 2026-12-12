@@ -29,7 +29,6 @@ import (
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -166,15 +165,15 @@ func tsInvoke(ctx context.Context, srv *core.TimeSynchronization, cmd datatype.C
 	return srv.MatterInvoke(ctx, cmd, fields)
 }
 
-func tsStatus(err error) im.StatusCode {
+func tsStatus(err error) contract.Status {
 	if err == nil {
-		return im.StatusSuccess
+		return contract.StatusSuccess
 	}
-	var s interface{ MatterStatusCode() im.StatusCode }
+	var s interface{ MatterStatusCode() contract.Status }
 	if errors.As(err, &s) {
 		return s.MatterStatusCode()
 	}
-	return im.StatusFailure
+	return contract.StatusFailure
 }
 
 // TestChipTimeSyncAttributeTest ports AttributeTest: each feature adds its

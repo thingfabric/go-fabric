@@ -133,7 +133,7 @@ func TestChangeToModeRejectsMalformedPayloads(t *testing.T) {
 				t.Errorf("error %q does not contain %q", err, tt.want)
 			}
 			var sc im.StatusCodeError
-			if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusInvalidCommand {
+			if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusInvalidCommand {
 				t.Errorf("err %v is not INVALID_COMMAND", err)
 			}
 			if len(src.changed) != 0 {

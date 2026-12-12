@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -143,13 +144,13 @@ func (lp *labelPair) replaceAllThenAppend(t *testing.T, value []userlabeldef.Lab
 // rawWrite is rawWrite (:105-117): write paths with hand-made TLV, past
 // the controller's own formulation; an element of writes is a REPLACE_ALL
 // of a rawLabels list or an ADD of one rawLabel.
-func (lp *labelPair) rawWrite(t *testing.T, writes ...spec.Encodable) []im.StatusCode {
+func (lp *labelPair) rawWrite(t *testing.T, writes ...spec.Encodable) []contract.Status {
 	t.Helper()
 	return lp.rawWriteTo(t, userlabeldef.ClusterID, writes...)
 }
 
 // rawWriteTo is rawWrite to the LabelList of cluster.
-func (lp *labelPair) rawWriteTo(t *testing.T, cluster datatype.ClusterID, writes ...spec.Encodable) []im.StatusCode {
+func (lp *labelPair) rawWriteTo(t *testing.T, cluster datatype.ClusterID, writes ...spec.Encodable) []contract.Status {
 	t.Helper()
 	req := im.WriteRequest{}
 	for _, w := range writes {
@@ -161,7 +162,7 @@ func (lp *labelPair) rawWriteTo(t *testing.T, cluster datatype.ClusterID, writes
 	if answer.status != nil {
 		t.Fatalf("StatusResponse %v in place of a WriteResponse", *answer.status)
 	}
-	out := make([]im.StatusCode, len(answer.resp.Responses))
+	out := make([]contract.Status, len(answer.resp.Responses))
 	for i, r := range answer.resp.Responses {
 		out[i] = r.Status.Status
 	}
@@ -213,8 +214,8 @@ func (r rawLabels) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	_ = enc.EndContainer()
 }
 
-func statusesOf(s interaction.WriteStatuses) []im.StatusCode {
-	out := make([]im.StatusCode, len(s))
+func statusesOf(s interaction.WriteStatuses) []contract.Status {
+	out := make([]contract.Status, len(s))
 	for i := range s {
 		out[i] = s[i].Status
 	}
@@ -229,7 +230,7 @@ func appends(s interaction.WriteStatuses) []bool {
 	return out
 }
 
-func expectStatuses(t *testing.T, got, want []im.StatusCode) {
+func expectStatuses(t *testing.T, got, want []contract.Status) {
 	t.Helper()
 	if !slices.Equal(got, want) {
 		t.Fatalf("statuses %v, want %v", got, want)
@@ -244,7 +245,7 @@ func expectLabels(t *testing.T, what string, got, want []userlabeldef.LabelStruc
 }
 
 var (
-	success              = []im.StatusCode{im.StatusSuccess}
+	success              = []contract.Status{contract.StatusSuccess}
 	keepMe               = []userlabeldef.LabelStruct{{Label: "keep", Value: "me"}}
 	seventeen            = strings.Repeat("x", 17)
 	labelOnly, valueOnly = "a", "a"
@@ -308,14 +309,14 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 	t.Run("refuses a single REPLACE_ALL above maxLabels with RESOURCE_EXHAUSTED and keeps the old list", func(t *testing.T) {
 		lp := userLabelPair(t, 4)
 		lp.replaceAll(t, userLabels(2))
-		expectStatuses(t, statusesOf(lp.replaceAll(t, userLabels(5))), []im.StatusCode{im.StatusResourceExhausted})
+		expectStatuses(t, statusesOf(lp.replaceAll(t, userLabels(5))), []contract.Status{contract.StatusResourceExhausted})
 		expectLabels(t, "stored", lp.stored(), userLabels(2))
 	})
 
 	t.Run("refuses the ADD that crosses maxLabels and keeps the entries before it", func(t *testing.T) {
 		lp := userLabelPair(t, 4)
 		s := lp.replaceAllThenAppend(t, userLabels(6))
-		expectStatuses(t, statusesOf(s), append(slices.Repeat(success, 5), im.StatusResourceExhausted, im.StatusResourceExhausted))
+		expectStatuses(t, statusesOf(s), append(slices.Repeat(success, 5), contract.StatusResourceExhausted, contract.StatusResourceExhausted))
 		expectLabels(t, "stored", lp.stored(), userLabels(4))
 		expectLabels(t, "read", lp.read(t), userLabels(4))
 	})
@@ -326,7 +327,7 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 		if len(s) != 257 {
 			t.Fatalf("%d statuses, want 257", len(s))
 		}
-		if n := len(slices.DeleteFunc(slices.Clone(s), func(c im.StatusCode) bool { return c != im.StatusResourceExhausted })); n != 1 || s[256] != im.StatusResourceExhausted {
+		if n := len(slices.DeleteFunc(slices.Clone(s), func(c contract.Status) bool { return c != contract.StatusResourceExhausted })); n != 1 || s[256] != contract.StatusResourceExhausted {
 			t.Fatalf("%d RESOURCE_EXHAUSTED, the last %v; want only the last", n, s[256])
 		}
 		if n := len(lp.stored()); n != 255 {
@@ -346,14 +347,14 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 		t.Run("rejects a "+c.name+" of 17 characters in a REPLACE_ALL", func(t *testing.T) {
 			lp := userLabelPair(t, 0)
 			lp.replaceAll(t, keepMe)
-			expectStatuses(t, lp.rawWrite(t, rawLabels{c.entry}), []im.StatusCode{im.StatusConstraintError})
+			expectStatuses(t, lp.rawWrite(t, rawLabels{c.entry}), []contract.Status{contract.StatusConstraintError})
 			expectLabels(t, "stored", lp.stored(), keepMe)
 		})
 
 		t.Run("rejects a "+c.name+" of 17 characters in an ADD", func(t *testing.T) {
 			lp := userLabelPair(t, 0)
 			got := lp.rawWrite(t, rawLabels{entry("keep", "me")}, c.entry)
-			expectStatuses(t, got, []im.StatusCode{im.StatusSuccess, im.StatusConstraintError})
+			expectStatuses(t, got, []contract.Status{contract.StatusSuccess, contract.StatusConstraintError})
 			expectLabels(t, "stored", lp.stored(), keepMe)
 		})
 	}
@@ -363,7 +364,7 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 	t.Run("rejects a label of 9 two-byte characters, which is 18 bytes", func(t *testing.T) {
 		lp := userLabelPair(t, 0)
 		lp.replaceAll(t, keepMe)
-		expectStatuses(t, lp.rawWrite(t, rawLabels{entry(strings.Repeat("é", 9), "v")}), []im.StatusCode{im.StatusConstraintError})
+		expectStatuses(t, lp.rawWrite(t, rawLabels{entry(strings.Repeat("é", 9), "v")}), []contract.Status{contract.StatusConstraintError})
 		expectLabels(t, "stored", lp.stored(), keepMe)
 	})
 
@@ -371,14 +372,14 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 	// decodes it as empty (:255-256).
 	t.Run("rejects an entry without value in a REPLACE_ALL", func(t *testing.T) {
 		lp := userLabelPair(t, 0)
-		expectStatuses(t, lp.rawWrite(t, rawLabels{{label: &labelOnly}}), []im.StatusCode{im.StatusConstraintError})
+		expectStatuses(t, lp.rawWrite(t, rawLabels{{label: &labelOnly}}), []contract.Status{contract.StatusConstraintError})
 		expectLabels(t, "stored", lp.stored(), nil)
 	})
 
 	t.Run("rejects an entry without value in an ADD", func(t *testing.T) {
 		lp := userLabelPair(t, 0)
 		got := lp.rawWrite(t, rawLabels{}, rawLabel{label: &labelOnly})
-		expectStatuses(t, got, []im.StatusCode{im.StatusSuccess, im.StatusConstraintError})
+		expectStatuses(t, got, []contract.Status{contract.StatusSuccess, contract.StatusConstraintError})
 		expectLabels(t, "stored", lp.stored(), nil)
 	})
 
@@ -387,7 +388,7 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 		withoutLabel := lp.rawWrite(t, rawLabels{{value: &valueOnly}})
 		withoutValue := lp.rawWrite(t, rawLabels{{label: &labelOnly}})
 		expectStatuses(t, withoutLabel, withoutValue)
-		expectStatuses(t, withoutLabel, []im.StatusCode{im.StatusConstraintError})
+		expectStatuses(t, withoutLabel, []contract.Status{contract.StatusConstraintError})
 		expectLabels(t, "stored", lp.stored(), nil)
 	})
 
@@ -401,7 +402,7 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 		lp := userLabelPair(t, 0)
 		lp.replaceAll(t, userLabels(2))
 		third := userLabels(3)[2]
-		expectStatuses(t, lp.rawWrite(t, entry(third.Label, third.Value)), []im.StatusCode{im.StatusBusy})
+		expectStatuses(t, lp.rawWrite(t, entry(third.Label, third.Value)), []contract.Status{contract.StatusBusy})
 		expectLabels(t, "stored", lp.stored(), userLabels(2))
 	})
 
@@ -411,7 +412,7 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 		if err := lp.pair.Grant(parityCtx(t), datatype.PrivilegeOperate); err != nil {
 			t.Fatal(err)
 		}
-		expectStatuses(t, statusesOf(lp.replaceAll(t, userLabels(2))), []im.StatusCode{im.StatusUnsupportedAccess})
+		expectStatuses(t, statusesOf(lp.replaceAll(t, userLabels(2))), []contract.Status{contract.StatusUnsupportedAccess})
 		expectLabels(t, "stored", lp.stored(), nil)
 	})
 
@@ -491,7 +492,7 @@ func TestFixedLabelServerParity(t *testing.T) { //nolint:tparallel // each subte
 			// the dispatcher refuses the ADD before it decodes the item.
 			lp := fixedLabelPair(t)
 			s := lp.write(t, fixedlabeldef.ClusterID, spec.List[fixedlabeldef.LabelStruct](fixed[:1]), c.chunk)
-			expectStatuses(t, statusesOf(s), slices.Repeat([]im.StatusCode{im.StatusUnsupportedWrite}, c.paths))
+			expectStatuses(t, statusesOf(s), slices.Repeat([]contract.Status{contract.StatusUnsupportedWrite}, c.paths))
 			if got := lp.fixedStored(); !slices.Equal(got, fixed) {
 				t.Fatalf("LabelList %v, want %v", got, fixed)
 			}
@@ -504,7 +505,7 @@ func TestFixedLabelServerParity(t *testing.T) { //nolint:tparallel // each subte
 	// that follows no write of it is BUSY, not UNSUPPORTED_WRITE.
 	t.Run("answers a lone ADD to the read-only list with BUSY and keeps the labels", func(t *testing.T) {
 		lp := fixedLabelPair(t)
-		expectStatuses(t, lp.rawWriteTo(t, fixedlabeldef.ClusterID, entry("room", "kitchen")), []im.StatusCode{im.StatusBusy})
+		expectStatuses(t, lp.rawWriteTo(t, fixedlabeldef.ClusterID, entry("room", "kitchen")), []contract.Status{contract.StatusBusy})
 		if got := lp.fixedStored(); !slices.Equal(got, fixed) {
 			t.Fatalf("LabelList %v, want %v", got, fixed)
 		}

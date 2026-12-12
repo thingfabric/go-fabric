@@ -27,7 +27,7 @@ func (holdDispatcher) Read(context.Context, contract.Subject, im.ConcreteAttribu
 }
 
 func (holdDispatcher) Write(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath, _ im.AttributeValue) []im.WriteResult {
-	return []im.WriteResult{{Path: p, Status: im.StatusSuccess}}
+	return []im.WriteResult{{Path: p, Status: contract.StatusSuccess}}
 }
 
 func (holdDispatcher) Invoke(context.Context, contract.Subject, im.ConcreteCommandPath, any) im.InvokeResult {
@@ -43,7 +43,7 @@ func TestWriteTransactionsShareHolds(t *testing.T) {
 	t.Parallel()
 	var r exchangeRouting
 	nodeLabel := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0028, Attribute: 5, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	write := func(tx *im.WriteTransaction, more bool) im.StatusCode {
+	write := func(tx *im.WriteTransaction, more bool) contract.Status {
 		resp := im.HandleWrite(im.WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), tx), holdDispatcher{}, contract.SubjectOf(im.WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), tx)), im.WriteRequest{
 			MoreChunkedMessages: more,
 			Writes:              []im.AttributeWrite{{Path: nodeLabel, Value: im.AttributeValue{Value: "x"}}},
@@ -56,14 +56,14 @@ func TestWriteTransactionsShareHolds(t *testing.T) {
 	now := time.Now()
 	holder := mrp.ExchangeKey{SessionID: 1, ExchangeID: 10}
 	other := mrp.ExchangeKey{SessionID: 2, ExchangeID: 10}
-	if s := write(r.writeTransaction(holder, true, monoOf(now)), true); s != im.StatusSuccess {
+	if s := write(r.writeTransaction(holder, true, monoOf(now)), true); s != contract.StatusSuccess {
 		t.Fatalf("first chunk %v", s)
 	}
-	if s := write(r.writeTransaction(other, false, monoOf(now)), false); s != im.StatusBusy {
+	if s := write(r.writeTransaction(other, false, monoOf(now)), false); s != contract.StatusBusy {
 		t.Fatalf("competing write %v, want BUSY", s)
 	}
 	later := now.Add(writeTxTTL + time.Second)
-	if s := write(r.writeTransaction(other, false, monoOf(later)), false); s != im.StatusSuccess {
+	if s := write(r.writeTransaction(other, false, monoOf(later)), false); s != contract.StatusSuccess {
 		t.Fatalf("write after the abandoned chunked write expired %v, want SUCCESS", s)
 	}
 }
@@ -77,7 +77,7 @@ func TestEndWriteChunkKeepsAnOpenWritesHolds(t *testing.T) {
 	t.Parallel()
 	var r exchangeRouting
 	nodeLabel := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0028, Attribute: 5, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	write := func(tx *im.WriteTransaction, more bool) im.StatusCode {
+	write := func(tx *im.WriteTransaction, more bool) contract.Status {
 		resp := im.HandleWrite(im.WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), tx), holdDispatcher{}, contract.SubjectOf(im.WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), tx)), im.WriteRequest{
 			MoreChunkedMessages: more,
 			Writes:              []im.AttributeWrite{{Path: nodeLabel, Value: im.AttributeValue{Value: "x"}}},
@@ -87,11 +87,11 @@ func TestEndWriteChunkKeepsAnOpenWritesHolds(t *testing.T) {
 	now := time.Now()
 	holder := mrp.ExchangeKey{SessionID: 1, ExchangeID: 10}
 	tx := r.writeTransaction(holder, true, monoOf(now))
-	if s := write(tx, true); s != im.StatusSuccess {
+	if s := write(tx, true); s != contract.StatusSuccess {
 		t.Fatalf("first chunk %v", s)
 	}
 	r.endWriteChunk(holder, tx, true)
-	if s := write(r.writeTransaction(mrp.ExchangeKey{SessionID: 2, ExchangeID: 10}, false, monoOf(now)), false); s != im.StatusBusy {
+	if s := write(r.writeTransaction(mrp.ExchangeKey{SessionID: 2, ExchangeID: 10}, false, monoOf(now)), false); s != contract.StatusBusy {
 		t.Fatalf("a competing write after the open write's chunk ended: %v, want BUSY", s)
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -98,7 +99,7 @@ func (c *Interaction) InvokeBatch(ctx context.Context, cmds []CommandRequest, ma
 				case err != nil:
 					results[start+i] = Result{Err: err}
 				default:
-					results[start+i] = Result{Status: im.StatusNoCommandResponse}
+					results[start+i] = Result{Status: contract.StatusNoCommandResponse}
 				}
 			}
 			if err != nil {

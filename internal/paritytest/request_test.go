@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
@@ -24,7 +25,7 @@ func TestWireRequest(t *testing.T) {
 	}
 	var st im.StatusCodeError
 	if _, err := paritytest.WireRequest(lvldef.Definition, lvldef.CmdMoveToLevel,
-		map[uint8]any{0: uint(1000), 1: nil, 2: uint32(0), 3: uint64(0)}); !errors.As(err, &st) || st.MatterStatusCode() != im.StatusConstraintError {
+		map[uint8]any{0: uint(1000), 1: nil, 2: uint32(0), 3: uint64(0)}); !errors.As(err, &st) || st.MatterStatusCode() != contract.StatusConstraintError {
 		t.Errorf("Level 1000: %v, want CONSTRAINT_ERROR", err)
 	}
 	for _, v := range []any{true, int(-1), int8(-1), int16(-1), int32(-1), int64(-1), "x", []byte{1}} {

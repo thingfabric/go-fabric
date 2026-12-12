@@ -83,7 +83,7 @@ func cmdAt(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, command
 	return im.ConcreteCommandPath{Endpoint: endpoint, Cluster: cluster, Command: command}
 }
 
-func invokeStatus(ctx context.Context, t *testing.T, d im.Dispatcher, p im.ConcreteCommandPath) im.StatusCode {
+func invokeStatus(ctx context.Context, t *testing.T, d im.Dispatcher, p im.ConcreteCommandPath) contract.Status {
 	t.Helper()
 	resp := im.HandleInvokeRequest(ctx, d, contract.SubjectOf(ctx), im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: p}}})
 	if len(resp.Responses) != 1 || !resp.Responses[0].IsStatus {
@@ -112,13 +112,13 @@ func TestInvokeExistenceBeforeFlagGatesParity(t *testing.T) {
 		name string
 		ctx  context.Context
 		path im.ConcreteCommandPath
-		want im.StatusCode
+		want contract.Status
 	}{
-		{"timed command untimed, endpoint absent", caseCtx(false), cmdAt(42, datatype.ClusterID(adminCommission), datatype.CommandID(openCommissionWd)), im.StatusUnsupportedEndpoint},
-		{"timed command untimed, cluster absent", caseCtx(false), cmdAt(2, datatype.ClusterID(adminCommission), datatype.CommandID(openCommissionWd)), im.StatusUnsupportedCluster},
-		{"timed command in a timed interaction, cluster absent", caseCtx(true), cmdAt(2, datatype.ClusterID(adminCommission), datatype.CommandID(openCommissionWd)), im.StatusUnsupportedCluster},
-		{"fabric-scoped command without a fabric, endpoint absent", paseCtx(), cmdAt(42, datatype.ClusterID(groupKeyMgmt), datatype.CommandID(keySetRead)), im.StatusUnsupportedEndpoint},
-		{"fabric-scoped command without a fabric, cluster absent", paseCtx(), cmdAt(2, datatype.ClusterID(groupKeyMgmt), datatype.CommandID(keySetRead)), im.StatusUnsupportedCluster},
+		{"timed command untimed, endpoint absent", caseCtx(false), cmdAt(42, datatype.ClusterID(adminCommission), datatype.CommandID(openCommissionWd)), contract.StatusUnsupportedEndpoint},
+		{"timed command untimed, cluster absent", caseCtx(false), cmdAt(2, datatype.ClusterID(adminCommission), datatype.CommandID(openCommissionWd)), contract.StatusUnsupportedCluster},
+		{"timed command in a timed interaction, cluster absent", caseCtx(true), cmdAt(2, datatype.ClusterID(adminCommission), datatype.CommandID(openCommissionWd)), contract.StatusUnsupportedCluster},
+		{"fabric-scoped command without a fabric, endpoint absent", paseCtx(), cmdAt(42, datatype.ClusterID(groupKeyMgmt), datatype.CommandID(keySetRead)), contract.StatusUnsupportedEndpoint},
+		{"fabric-scoped command without a fabric, cluster absent", paseCtx(), cmdAt(2, datatype.ClusterID(groupKeyMgmt), datatype.CommandID(keySetRead)), contract.StatusUnsupportedCluster},
 	} {
 		if got := invokeStatus(c.ctx, t, d, c.path); got != c.want {
 			t.Errorf("%s: status %v, want %v", c.name, got, c.want)
@@ -140,7 +140,7 @@ func TestWildcardInvokeUndecodableFieldsParity(t *testing.T) {
 	t.Parallel()
 	const onOff, off = uint32(0x0006), uint32(0x00)
 	wild := im.WildcardCommandPath{Cluster: datatype.ClusterID(onOff), Command: datatype.CommandID(off)}
-	inv := im.CommandInvocation{Path: wild, DecodeStatus: im.StatusInvalidCommand, CommandRef: 4, HasCommandRef: true}
+	inv := im.CommandInvocation{Path: wild, DecodeStatus: contract.StatusInvalidCommand, CommandRef: 4, HasCommandRef: true}
 
 	srv := &gateServer{id: onOff, attrs: []datatype.AttributeID{0x0000}, vals: map[datatype.AttributeID]any{}}
 	d := gateDispatcher(t, datatype.PrivilegeAdminister, srv)
@@ -149,7 +149,7 @@ func TestWildcardInvokeUndecodableFieldsParity(t *testing.T) {
 		t.Fatalf("responses %+v, want one", resp.Responses)
 	}
 	r := resp.Responses[0]
-	if !r.IsStatus || r.Status.Status != im.StatusInvalidCommand || r.Path != cmdAt(2, datatype.ClusterID(onOff), datatype.CommandID(off)) || r.CommandRef != 4 || !r.HasCommandRef {
+	if !r.IsStatus || r.Status.Status != contract.StatusInvalidCommand || r.Path != cmdAt(2, datatype.ClusterID(onOff), datatype.CommandID(off)) || r.CommandRef != 4 || !r.HasCommandRef {
 		t.Errorf("response %+v, want INVALID_COMMAND at endpoint 2 with CommandRef 4", r)
 	}
 	if srv.invokes != 0 {

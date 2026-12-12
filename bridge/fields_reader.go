@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -52,7 +53,7 @@ func commandFieldsReader(path im.CommandPath, dec *tlv.Decoder, el tlv.Element) 
 // malformed request and passes without a status.
 func fieldsReadError(what string, err error) error {
 	if errors.Is(err, spec.ErrArrayElementTag) {
-		return &spec.FieldError{Status: im.StatusInvalidCommand, Msg: fmt.Sprintf("%s: %v", what, err)}
+		return &spec.FieldError{Status: contract.StatusInvalidCommand, Msg: fmt.Sprintf("%s: %v", what, err)}
 	}
 	return fmt.Errorf("%s: %w", what, err)
 }

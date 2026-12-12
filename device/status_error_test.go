@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -33,13 +32,13 @@ func TestHostStatusError(t *testing.T) {
 				return struct{}{}, contract.StatusError{Status: contract.StatusTimeout, Message: "the device did not answer"}
 			},
 			HandleOn: func(context.Context, onoffdef.OnRequest) (struct{}, error) {
-				return struct{}{}, &contract.StatusError{Status: uint8(im.StatusFailure), ClusterStatus: &clusterStatus}
+				return struct{}{}, &contract.StatusError{Status: contract.StatusFailure, ClusterStatus: &clusterStatus}
 			},
 			HandleOff: func(context.Context, onoffdef.OffRequest) (struct{}, error) {
 				return struct{}{}, errors.New("plain")
 			},
 			OnWrite: func(context.Context, onoffdef.State, datatype.AttributeID) error {
-				return contract.StatusError{Status: uint8(im.StatusConstraintError)}
+				return contract.StatusError{Status: contract.StatusConstraintError}
 			},
 		})
 	if err != nil {
@@ -53,12 +52,12 @@ func TestHostStatusError(t *testing.T) {
 	for _, tc := range []struct {
 		cmd           datatype.CommandID
 		fields        spec.Encodable
-		status        im.StatusCode
+		status        contract.Status
 		clusterStatus *uint8
 	}{
-		{onoffdef.CmdToggle, onoffdef.ToggleRequest{}, im.StatusCode(contract.StatusTimeout), nil},
-		{onoffdef.CmdOn, onoffdef.OnRequest{}, im.StatusFailure, &clusterStatus},
-		{onoffdef.CmdOff, onoffdef.OffRequest{}, im.StatusFailure, nil},
+		{onoffdef.CmdToggle, onoffdef.ToggleRequest{}, contract.StatusTimeout, nil},
+		{onoffdef.CmdOn, onoffdef.OnRequest{}, contract.StatusFailure, &clusterStatus},
+		{onoffdef.CmdOff, onoffdef.OffRequest{}, contract.StatusFailure, nil},
 	} {
 		_, err := fabrictest.Invoke(ctx, pair, ep, spec.CustomRequest{Cluster: onoffdef.ClusterID, Command: tc.cmd, Fields: tc.fields})
 		var se *client.StatusError
@@ -69,7 +68,7 @@ func TestHostStatusError(t *testing.T) {
 	}
 	err = fabrictest.Write(ctx, pair, client.AttributeAt(ep, onoffdef.ClusterID, onoffdef.AttrOnTime), spec.Uint16(10))
 	var se *client.StatusError
-	if !errors.As(err, &se) || se.Status != im.StatusConstraintError {
+	if !errors.As(err, &se) || se.Status != contract.StatusConstraintError {
 		t.Fatalf("a vetoed write: %v, want CONSTRAINT_ERROR", err)
 	}
 }

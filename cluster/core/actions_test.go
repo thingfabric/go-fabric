@@ -12,7 +12,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 type actionsStub struct {
@@ -94,12 +93,12 @@ func TestActionsCommandStatuses(t *testing.T) {
 		name   string
 		cmd    datatype.CommandID
 		fields any
-		want   im.StatusCode
+		want   contract.Status
 	}{
-		{"unknown action", actionsdef.CmdInstantAction, actionsdef.InstantActionRequest{ActionId: 0x7777}, im.StatusNotFound},
-		{"unsupported command", actionsdef.CmdStopAction, actionsdef.StopActionRequest{ActionId: 0x1001}, im.StatusInvalidCommand},
-		{"wrong payload", actionsdef.CmdInstantAction, actionsdef.StopActionRequest{ActionId: 0x1001}, im.StatusInvalidCommand},
-		{"no payload", actionsdef.CmdInstantAction, nil, im.StatusInvalidCommand},
+		{"unknown action", actionsdef.CmdInstantAction, actionsdef.InstantActionRequest{ActionId: 0x7777}, contract.StatusNotFound},
+		{"unsupported command", actionsdef.CmdStopAction, actionsdef.StopActionRequest{ActionId: 0x1001}, contract.StatusInvalidCommand},
+		{"wrong payload", actionsdef.CmdInstantAction, actionsdef.StopActionRequest{ActionId: 0x1001}, contract.StatusInvalidCommand},
+		{"no payload", actionsdef.CmdInstantAction, nil, contract.StatusInvalidCommand},
 	}
 	for _, tc := range cases {
 		if _, err := a.MatterInvoke(ctx, tc.cmd, tc.fields); statusOf(err) != tc.want {
@@ -120,8 +119,8 @@ func TestActionsCommandStatuses(t *testing.T) {
 		t.Errorf("host saw %+v", host.got)
 	}
 
-	host.err = spec.Errorf(im.StatusBusy, "busy")
-	if _, err := a.MatterInvoke(ctx, actionsdef.CmdInstantAction, actionsdef.InstantActionRequest{ActionId: 0x1001}); statusOf(err) != im.StatusBusy {
+	host.err = spec.Errorf(contract.StatusBusy, "busy")
+	if _, err := a.MatterInvoke(ctx, actionsdef.CmdInstantAction, actionsdef.InstantActionRequest{ActionId: 0x1001}); statusOf(err) != contract.StatusBusy {
 		t.Errorf("host status lost: %v", err)
 	}
 }

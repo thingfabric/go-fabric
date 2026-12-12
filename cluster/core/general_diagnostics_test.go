@@ -168,8 +168,8 @@ func TestGenDiag_WriteReturnsError(t *testing.T) {
 	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot}))
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	_, err := g.MatterWrite(ctx, 0x0001, uint16(0))
-	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Fatalf("RebootCount write: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedWrite {
+		t.Fatalf("RebootCount write: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedWrite)
 	}
 }
 
@@ -193,12 +193,12 @@ func TestGenDiag_InvokeReturnsError(t *testing.T) {
 // errorlint does not mistake the assertion below for an error-unwrap check —
 // mirrors the statusCoder helper in matter_negative_write_parity_test.go.
 type genDiagStatusCoder interface {
-	MatterStatusCode() im.StatusCode
+	MatterStatusCode() contract.Status
 }
 
 // TestGenDiag_TestEventTrigger_ReturnsConstraintError asserts that invoking
 // TestEventTrigger (0x00, conformance M) fails with a typed
-// [im.StatusCodeError] carrying [im.StatusConstraintError] — the bridge
+// [im.StatusCodeError] carrying [contract.StatusConstraintError] — the bridge
 // configures no test-event enable key, so every invocation is rejected the
 // same way matter.js's #validateTestEnabledKey rejects an all-zero /
 // non-matching key (GeneralDiagnosticsServer.ts:99,104).
@@ -214,7 +214,7 @@ func TestGenDiag_TestEventTrigger_ReturnsConstraintError(t *testing.T) {
 	if !ok {
 		t.Fatalf("TestEventTrigger error %v (%T) does not implement im.StatusCodeError", err, err)
 	}
-	if got := sc.MatterStatusCode(); got != im.StatusConstraintError {
+	if got := sc.MatterStatusCode(); got != contract.StatusConstraintError {
 		t.Errorf("MatterStatusCode() = %v, want StatusConstraintError", got)
 	}
 }
@@ -276,10 +276,10 @@ func TestGenDiag_DataModelTest(t *testing.T) {
 	}
 	key := []byte{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}
 	req := func(count uint64) map[uint8]any { return map[uint8]any{0: key, 1: uint64(0x5A), 2: count} }
-	status := func(fields any) (im.StatusCode, any) {
+	status := func(fields any) (contract.Status, any) {
 		resp, err := g.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x03, fields)
 		if err == nil {
-			return im.StatusSuccess, resp
+			return contract.StatusSuccess, resp
 		}
 		sc, ok := err.(genDiagStatusCoder)
 		if !ok {
@@ -287,7 +287,7 @@ func TestGenDiag_DataModelTest(t *testing.T) {
 		}
 		return sc.MatterStatusCode(), nil
 	}
-	if s, _ := status(req(4)); s != im.StatusConstraintError {
+	if s, _ := status(req(4)); s != contract.StatusConstraintError {
 		t.Errorf("triggers disabled: %v, want ConstraintError", s)
 	}
 	g = mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{
@@ -295,21 +295,21 @@ func TestGenDiag_DataModelTest(t *testing.T) {
 		TestEventTriggers: triggerFunc(func(context.Context, uint64) error { return nil }),
 	}))
 	s, resp := status(req(4))
-	if s != im.StatusSuccess {
+	if s != contract.StatusSuccess {
 		t.Fatalf("enabled: %v", s)
 	}
 	if got := resp.(gendiagdef.PayloadTestResponse).Payload; !bytes.Equal(got, []byte{0x5A, 0x5A, 0x5A, 0x5A}) {
 		t.Errorf("payload %x", got)
 	}
-	if s, _ := status(req(2049)); s != im.StatusConstraintError {
+	if s, _ := status(req(2049)); s != contract.StatusConstraintError {
 		t.Errorf("Count 2049: %v, want ConstraintError", s)
 	}
-	if s, _ := status(req(2048)); s != im.StatusResourceExhausted {
+	if s, _ := status(req(2048)); s != contract.StatusResourceExhausted {
 		t.Errorf("Count 2048: %v, want ResourceExhausted", s)
 	}
 	bad := append([]byte(nil), key...)
 	bad[0] = 9
-	if s, _ := status(map[uint8]any{0: bad, 1: uint64(1), 2: uint64(1)}); s != im.StatusConstraintError {
+	if s, _ := status(map[uint8]any{0: bad, 1: uint64(1), 2: uint64(1)}); s != contract.StatusConstraintError {
 		t.Errorf("wrong key: %v, want ConstraintError", s)
 	}
 }
@@ -558,11 +558,11 @@ func TestGenDiag_TestEventTriggersEnabled(t *testing.T) {
 	if v, _ := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0008); v != true {
 		t.Fatalf("TestEventTriggersEnabled after arming = %v", v)
 	}
-	status := func(fields any) im.StatusCode {
+	status := func(fields any) contract.Status {
 		t.Helper()
 		_, err := g.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, fields)
 		if err == nil {
-			return im.StatusSuccess
+			return contract.StatusSuccess
 		}
 		sc, ok := err.(genDiagStatusCoder)
 		if !ok {
@@ -570,21 +570,21 @@ func TestGenDiag_TestEventTriggersEnabled(t *testing.T) {
 		}
 		return sc.MatterStatusCode()
 	}
-	if s := status(map[uint8]any{0: make([]byte, 16), 1: uint64(0x005c00000000009c)}); s != im.StatusConstraintError {
+	if s := status(map[uint8]any{0: make([]byte, 16), 1: uint64(0x005c00000000009c)}); s != contract.StatusConstraintError {
 		t.Errorf("all-zero key: %v, want ConstraintError", s)
 	}
 	wrong := append([]byte(nil), key...)
 	wrong[15] ^= 0xFF
-	if s := status(map[uint8]any{0: wrong, 1: uint64(0x005c00000000009c)}); s != im.StatusConstraintError {
+	if s := status(map[uint8]any{0: wrong, 1: uint64(0x005c00000000009c)}); s != contract.StatusConstraintError {
 		t.Errorf("wrong key: %v, want ConstraintError", s)
 	}
-	if s := status(gendiagdef.TestEventTriggerRequest{EnableKey: key, EventTrigger: 0x005c00000000009c}); s != im.StatusSuccess || got != 0x005c00000000009c {
+	if s := status(gendiagdef.TestEventTriggerRequest{EnableKey: key, EventTrigger: 0x005c00000000009c}); s != contract.StatusSuccess || got != 0x005c00000000009c {
 		t.Errorf("right key: %v, handler saw 0x%X", s, got)
 	}
-	if s := status(map[uint8]any{0: key, 1: uint64(7)}); s != im.StatusInvalidCommand {
+	if s := status(map[uint8]any{0: key, 1: uint64(7)}); s != contract.StatusInvalidCommand {
 		t.Errorf("unsupported trigger: %v, want InvalidCommand", s)
 	}
-	if s := status(map[uint8]any{0: key, 1: uint64(0xdead)}); s != im.StatusUnsupportedCommand {
+	if s := status(map[uint8]any{0: key, 1: uint64(0xdead)}); s != contract.StatusUnsupportedCommand {
 		t.Errorf("handler status: %v, want the handler's UnsupportedCommand", s)
 	}
 	// An all-zero key is matter.js's "not enabled" (GeneralDiagnosticsServer.ts

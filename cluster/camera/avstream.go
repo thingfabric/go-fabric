@@ -20,7 +20,6 @@ import (
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
@@ -342,7 +341,7 @@ func (a *AvStream) leave(key streamKey, count func() (uint8, bool)) (func(), err
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if n, ok := count(); ok && n > 0 {
-		return nil, spec.Errorf(im.StatusInvalidInState, "CameraAvStreamManagement: stream %d still in use", key.id)
+		return nil, spec.Errorf(contract.StatusInvalidInState, "CameraAvStreamManagement: stream %d still in use", key.id)
 	}
 	if a.leaving == nil {
 		a.leaving = map[streamKey]bool{}
@@ -453,7 +452,7 @@ func (a *AvStream) change(origin contract.Origin, edit func() []datatype.Attribu
 // still holds it. The port's error, if any, joins the FAILURE's message.
 func undoAtPort(cause error, undo func() error) error {
 	if err := undo(); err != nil {
-		return spec.Errorf(im.StatusFailure, "%w (undoing it at the port: %s)", cause, err.Error())
+		return spec.Errorf(contract.StatusFailure, "%w (undoing it at the port: %s)", cause, err.Error())
 	}
 	return cause
 }
@@ -495,7 +494,7 @@ func (a *AvStream) writeRule(_ context.Context, attrID datatype.AttributeID, val
 	}
 	var vp csdef.ViewportStruct
 	if !spec.Assign(&vp, value) {
-		return spec.Errorf(im.StatusConstraintError, "CameraAvStreamManagement: Viewport %T", value)
+		return spec.Errorf(contract.StatusConstraintError, "CameraAvStreamManagement: Viewport %T", value)
 	}
 	return a.checkViewport(vp)
 }
@@ -513,11 +512,11 @@ func (a *AvStream) checkViewport(vp csdef.ViewportStruct) error {
 func viewportRule(vp csdef.ViewportStruct, minRes csdef.VideoResolutionStruct, sensor csdef.VideoSensorParamsStruct) error {
 	w, h := vp.X2-vp.X1, vp.Y2-vp.Y1
 	if w < minRes.Width || h < minRes.Height || w > sensor.SensorWidth || h > sensor.SensorHeight {
-		return spec.Errorf(im.StatusConstraintError, "CameraAvStreamManagement: Viewport %dx%d outside %dx%d to the sensor's %dx%d",
+		return spec.Errorf(contract.StatusConstraintError, "CameraAvStreamManagement: Viewport %dx%d outside %dx%d to the sensor's %dx%d",
 			w, h, minRes.Width, minRes.Height, sensor.SensorWidth, sensor.SensorHeight)
 	}
 	if aspectRatio(w, h) != aspectRatio(sensor.SensorWidth, sensor.SensorHeight) {
-		return spec.Errorf(im.StatusConstraintError, "CameraAvStreamManagement: Viewport %dx%d has not the sensor's aspect ratio", w, h)
+		return spec.Errorf(contract.StatusConstraintError, "CameraAvStreamManagement: Viewport %dx%d has not the sensor's aspect ratio", w, h)
 	}
 	return nil
 }
@@ -878,13 +877,13 @@ func (a *AvStream) optionalFieldsMatch(watermark, osd *bool) bool {
 func (a *AvStream) videoStreamAllocate(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[csdef.VideoStreamAllocateRequest](fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: VideoStreamAllocate payload %T", fields)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "CameraAvStreamManagement: VideoStreamAllocate payload %T", fields)
 	}
 	if !a.optionalFieldsMatch(req.WatermarkEnabled, req.OsdEnabled) {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: WatermarkEnabled or OSDEnabled does not match the features")
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "CameraAvStreamManagement: WatermarkEnabled or OSDEnabled does not match the features")
 	}
 	constraint := func(what string) error {
-		return spec.Errorf(im.StatusConstraintError, "CameraAvStreamManagement: VideoStreamAllocate %s", what)
+		return spec.Errorf(contract.StatusConstraintError, "CameraAvStreamManagement: VideoStreamAllocate %s", what)
 	}
 	switch {
 	case !liveStreamUsage(req.StreamUsage): // :2083-2089
@@ -902,7 +901,7 @@ func (a *AvStream) videoStreamAllocate(ctx context.Context, fields any) (any, er
 		return nil, constraint("KeyFrameInterval")
 	}
 	if !a.prioritised(req.StreamUsage) { // :2118-2123
-		return nil, spec.Errorf(im.StatusInvalidInState, "CameraAvStreamManagement: StreamUsage %d is not in StreamUsagePriorities", req.StreamUsage)
+		return nil, spec.Errorf(contract.StatusInvalidInState, "CameraAvStreamManagement: StreamUsage %d is not in StreamUsagePriorities", req.StreamUsage)
 	}
 	args := csdef.VideoStreamStruct{
 		StreamUsage: req.StreamUsage, VideoCodec: req.VideoCodec,
@@ -966,11 +965,11 @@ func narrowVideoStream(s *csdef.VideoStreamStruct, r csdef.VideoStreamStruct) bo
 func (a *AvStream) modifyFields(watermark, osd *bool) error {
 	switch {
 	case watermark != nil && !a.HasFeature(csdef.FeatureWatermark):
-		return spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: WatermarkEnabled without WMARK")
+		return spec.Errorf(contract.StatusInvalidCommand, "CameraAvStreamManagement: WatermarkEnabled without WMARK")
 	case osd != nil && !a.HasFeature(csdef.FeatureOnScreenDisplay):
-		return spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: OSDEnabled without OSD")
+		return spec.Errorf(contract.StatusInvalidCommand, "CameraAvStreamManagement: OSDEnabled without OSD")
 	case watermark == nil && osd == nil:
-		return spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: neither WatermarkEnabled nor OSDEnabled")
+		return spec.Errorf(contract.StatusInvalidCommand, "CameraAvStreamManagement: neither WatermarkEnabled nor OSDEnabled")
 	}
 	return nil
 }
@@ -983,11 +982,11 @@ func (a *AvStream) modifyFields(watermark, osd *bool) error {
 func checkStream(kind string, found bool, refCount uint8, usage csdef.StreamUsageEnum, deallocate bool, id uint16) error {
 	switch {
 	case !found:
-		return spec.Errorf(im.StatusNotFound, "CameraAvStreamManagement: %s stream %d not found", kind, id)
+		return spec.Errorf(contract.StatusNotFound, "CameraAvStreamManagement: %s stream %d not found", kind, id)
 	case deallocate && refCount > 0:
-		return spec.Errorf(im.StatusInvalidInState, "CameraAvStreamManagement: %s stream %d still in use", kind, id)
+		return spec.Errorf(contract.StatusInvalidInState, "CameraAvStreamManagement: %s stream %d still in use", kind, id)
 	case usage == csdef.StreamUsageInternal:
-		return spec.Errorf(im.StatusDynamicConstraintError, "CameraAvStreamManagement: %s stream %d is Internal", kind, id)
+		return spec.Errorf(contract.StatusDynamicConstraintError, "CameraAvStreamManagement: %s stream %d is Internal", kind, id)
 	}
 	return nil
 }
@@ -1009,7 +1008,7 @@ func (a *AvStream) checkVideoStream(id uint16, deallocate bool) error {
 func (a *AvStream) videoStreamModify(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[csdef.VideoStreamModifyRequest](fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: VideoStreamModify payload %T", fields)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "CameraAvStreamManagement: VideoStreamModify payload %T", fields)
 	}
 	if err := a.modifyFields(req.WatermarkEnabled, req.OsdEnabled); err != nil {
 		return nil, err
@@ -1057,7 +1056,7 @@ func cloneBool(b *bool) *bool {
 func (a *AvStream) videoStreamDeallocate(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[csdef.VideoStreamDeallocateRequest](fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: VideoStreamDeallocate payload %T", fields)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "CameraAvStreamManagement: VideoStreamDeallocate payload %T", fields)
 	}
 	if err := a.checkVideoStream(req.VideoStreamId, true); err != nil {
 		return nil, err
@@ -1082,10 +1081,10 @@ func (a *AvStream) videoStreamDeallocate(ctx context.Context, fields any) (any, 
 func (a *AvStream) audioStreamAllocate(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[csdef.AudioStreamAllocateRequest](fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: AudioStreamAllocate payload %T", fields)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "CameraAvStreamManagement: AudioStreamAllocate payload %T", fields)
 	}
 	constraint := func(what string) error {
-		return spec.Errorf(im.StatusConstraintError, "CameraAvStreamManagement: AudioStreamAllocate %s", what)
+		return spec.Errorf(contract.StatusConstraintError, "CameraAvStreamManagement: AudioStreamAllocate %s", what)
 	}
 	switch {
 	case !liveStreamUsage(req.StreamUsage): // :2265-2271
@@ -1102,7 +1101,7 @@ func (a *AvStream) audioStreamAllocate(ctx context.Context, fields any) (any, er
 		return nil, constraint("BitDepth")
 	}
 	if !a.prioritised(req.StreamUsage) { // :2295-2300
-		return nil, spec.Errorf(im.StatusInvalidInState, "CameraAvStreamManagement: StreamUsage %d is not in StreamUsagePriorities", req.StreamUsage)
+		return nil, spec.Errorf(contract.StatusInvalidInState, "CameraAvStreamManagement: StreamUsage %d is not in StreamUsagePriorities", req.StreamUsage)
 	}
 	args := csdef.AudioStreamStruct{
 		StreamUsage: req.StreamUsage, AudioCodec: req.AudioCodec, ChannelCount: req.ChannelCount,
@@ -1131,7 +1130,7 @@ func (a *AvStream) audioStreamAllocate(ctx context.Context, fields any) (any, er
 func (a *AvStream) audioStreamDeallocate(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[csdef.AudioStreamDeallocateRequest](fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: AudioStreamDeallocate payload %T", fields)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "CameraAvStreamManagement: AudioStreamDeallocate payload %T", fields)
 	}
 	a.mu.Lock()
 	i := slices.IndexFunc(a.audios, func(s csdef.AudioStreamStruct) bool { return s.AudioStreamId == req.AudioStreamId })
@@ -1181,13 +1180,13 @@ func matchingSnapshotCapability(caps []csdef.SnapshotCapabilitiesStruct, codec c
 func (a *AvStream) snapshotStreamAllocate(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[csdef.SnapshotStreamAllocateRequest](fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: SnapshotStreamAllocate payload %T", fields)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "CameraAvStreamManagement: SnapshotStreamAllocate payload %T", fields)
 	}
 	if !a.optionalFieldsMatch(req.WatermarkEnabled, req.OsdEnabled) { // :2374, :2379
-		return nil, spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: WatermarkEnabled or OSDEnabled does not match the features")
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "CameraAvStreamManagement: WatermarkEnabled or OSDEnabled does not match the features")
 	}
 	constraint := func(what string) error {
-		return spec.Errorf(im.StatusConstraintError, "CameraAvStreamManagement: SnapshotStreamAllocate %s", what)
+		return spec.Errorf(contract.StatusConstraintError, "CameraAvStreamManagement: SnapshotStreamAllocate %s", what)
 	}
 	switch {
 	case req.ImageCodec > csdef.ImageCodecHeic: // :2381-2385
@@ -1202,7 +1201,7 @@ func (a *AvStream) snapshotStreamAllocate(ctx context.Context, fields any) (any,
 	}
 	capability, ok := matchingSnapshotCapability(a.snapshotCapabilities(), req.ImageCodec, req.MaxFrameRate, req.MinResolution, req.MaxResolution)
 	if !ok { // :2441-2445
-		return nil, spec.Errorf(im.StatusDynamicConstraintError, "CameraAvStreamManagement: no SnapshotCapabilities entry matches the request")
+		return nil, spec.Errorf(contract.StatusDynamicConstraintError, "CameraAvStreamManagement: no SnapshotCapabilities entry matches the request")
 	}
 	args := csdef.SnapshotStreamStruct{
 		ImageCodec: req.ImageCodec, FrameRate: req.MaxFrameRate,
@@ -1264,15 +1263,15 @@ func (a *AvStream) checkSnapshotStream(id uint16, deallocate bool) error {
 	a.mu.Unlock()
 	switch {
 	case i < 0:
-		return spec.Errorf(im.StatusNotFound, "CameraAvStreamManagement: snapshot stream %d not found", id)
+		return spec.Errorf(contract.StatusNotFound, "CameraAvStreamManagement: snapshot stream %d not found", id)
 	case deallocate && s.ReferenceCount > 0:
-		return spec.Errorf(im.StatusInvalidInState, "CameraAvStreamManagement: snapshot stream %d still in use", id)
+		return spec.Errorf(contract.StatusInvalidInState, "CameraAvStreamManagement: snapshot stream %d still in use", id)
 	case deallocate:
 		return nil
 	}
 	c, ok := matchingSnapshotCapability(a.snapshotCapabilities(), s.ImageCodec, s.FrameRate, s.MinResolution, s.MaxResolution)
 	if !ok || c.RequiresHardwareEncoder != nil && !*c.RequiresHardwareEncoder {
-		return spec.Errorf(im.StatusInvalidInState, "CameraAvStreamManagement: snapshot stream %d is not modifiable", id)
+		return spec.Errorf(contract.StatusInvalidInState, "CameraAvStreamManagement: snapshot stream %d is not modifiable", id)
 	}
 	return nil
 }
@@ -1283,7 +1282,7 @@ func (a *AvStream) checkSnapshotStream(id uint16, deallocate bool) error {
 func (a *AvStream) snapshotStreamModify(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[csdef.SnapshotStreamModifyRequest](fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: SnapshotStreamModify payload %T", fields)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "CameraAvStreamManagement: SnapshotStreamModify payload %T", fields)
 	}
 	if err := a.modifyFields(req.WatermarkEnabled, req.OsdEnabled); err != nil {
 		return nil, err
@@ -1308,7 +1307,7 @@ func (a *AvStream) snapshotStreamModify(ctx context.Context, fields any) (any, e
 func (a *AvStream) snapshotStreamDeallocate(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[csdef.SnapshotStreamDeallocateRequest](fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: SnapshotStreamDeallocate payload %T", fields)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "CameraAvStreamManagement: SnapshotStreamDeallocate payload %T", fields)
 	}
 	if err := a.checkSnapshotStream(req.SnapshotStreamId, true); err != nil {
 		return nil, err
@@ -1335,27 +1334,27 @@ func (a *AvStream) snapshotStreamDeallocate(ctx context.Context, fields any) (an
 func (a *AvStream) setStreamPriorities(_ context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[csdef.SetStreamPrioritiesRequest](fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: SetStreamPriorities payload %T", fields)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "CameraAvStreamManagement: SetStreamPriorities payload %T", fields)
 	}
 	a.mu.Lock()
 	allocated := len(a.videos) > 0 || len(a.audios) > 0 || len(a.snapshots) > 0
 	a.mu.Unlock()
 	if allocated { // :2576-2578
-		return nil, spec.Errorf(im.StatusInvalidInState, "CameraAvStreamManagement: streams are allocated")
+		return nil, spec.Errorf(contract.StatusInvalidInState, "CameraAvStreamManagement: streams are allocated")
 	}
 	supported := a.supportedStreamUsages()
 	for _, u := range req.StreamPriorities { // :2580-2593
 		if u > csdef.StreamUsageLiveView {
-			return nil, spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: unknown StreamUsage %d", u)
+			return nil, spec.Errorf(contract.StatusInvalidCommand, "CameraAvStreamManagement: unknown StreamUsage %d", u)
 		}
 		if !slices.Contains(supported, u) {
-			return nil, spec.Errorf(im.StatusDynamicConstraintError, "CameraAvStreamManagement: StreamUsage %d is not supported", u)
+			return nil, spec.Errorf(contract.StatusDynamicConstraintError, "CameraAvStreamManagement: StreamUsage %d is not supported", u)
 		}
 	}
 	seen := map[csdef.StreamUsageEnum]bool{}
 	for _, u := range req.StreamPriorities { // :2600-2602, StreamPrioritiesHasDuplicates :2049-2063
 		if seen[u] {
-			return nil, spec.Errorf(im.StatusAlreadyExists, "CameraAvStreamManagement: StreamUsage %d is repeated", u)
+			return nil, spec.Errorf(contract.StatusAlreadyExists, "CameraAvStreamManagement: StreamUsage %d is repeated", u)
 		}
 		seen[u] = true
 	}
@@ -1373,23 +1372,23 @@ func (a *AvStream) setStreamPriorities(_ context.Context, fields any) (any, erro
 func (a *AvStream) captureSnapshot(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[csdef.CaptureSnapshotRequest](fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: CaptureSnapshot payload %T", fields)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "CameraAvStreamManagement: CaptureSnapshot payload %T", fields)
 	}
 	a.mu.Lock()
 	none := len(a.snapshots) == 0
 	known := !req.SnapshotStreamId.Null && slices.ContainsFunc(a.snapshots, func(s csdef.SnapshotStreamStruct) bool { return s.SnapshotStreamId == req.SnapshotStreamId.Value })
 	a.mu.Unlock()
 	if none { // :2624-2627
-		return nil, spec.Errorf(im.StatusNotFound, "CameraAvStreamManagement: no snapshot stream is allocated")
+		return nil, spec.Errorf(contract.StatusNotFound, "CameraAvStreamManagement: no snapshot stream is allocated")
 	}
 	if !req.SnapshotStreamId.Null && !known { // :2629-2635
-		return nil, spec.Errorf(im.StatusNotFound, "CameraAvStreamManagement: snapshot stream %d not found", req.SnapshotStreamId.Value)
+		return nil, spec.Errorf(contract.StatusNotFound, "CameraAvStreamManagement: snapshot stream %d not found", req.SnapshotStreamId.Value)
 	}
 	if req.RequestedResolution.Width < 1 || req.RequestedResolution.Height < 1 { // :2637-2638
-		return nil, spec.Errorf(im.StatusConstraintError, "CameraAvStreamManagement: RequestedResolution %dx%d", req.RequestedResolution.Width, req.RequestedResolution.Height)
+		return nil, spec.Errorf(contract.StatusConstraintError, "CameraAvStreamManagement: RequestedResolution %dx%d", req.RequestedResolution.Width, req.RequestedResolution.Height)
 	}
 	if stored[bool](a, csdef.AttrSoftLivestreamPrivacyModeEnabled) || stored[bool](a, csdef.AttrHardPrivacyModeOn) { // :2642
-		return nil, spec.Errorf(im.StatusInvalidInState, "CameraAvStreamManagement: a privacy mode is on")
+		return nil, spec.Errorf(contract.StatusInvalidInState, "CameraAvStreamManagement: a privacy mode is on")
 	}
 	var streamID *uint16
 	if !req.SnapshotStreamId.Null {
@@ -1401,7 +1400,7 @@ func (a *AvStream) captureSnapshot(ctx context.Context, fields any) (any, error)
 		return nil, portError("CaptureSnapshot", err)
 	}
 	if len(image.Data) > a.maxImage { // :2652-2657
-		return nil, spec.Errorf(im.StatusResourceExhausted, "CameraAvStreamManagement: image of %d bytes exceeds %d", len(image.Data), a.maxImage)
+		return nil, spec.Errorf(contract.StatusResourceExhausted, "CameraAvStreamManagement: image of %d bytes exceeds %d", len(image.Data), a.maxImage)
 	}
 	return image, nil
 }

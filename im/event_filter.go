@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -113,7 +114,7 @@ func readDataVersionFilterFields(dec *tlv.Decoder) (DataVersionFilter, error) {
 		switch uint8(el.Tag.Number & 0xFF) {
 		case 0: // Path (ClusterPathIB — a List)
 			if !el.IsContainer || el.Type != tlv.TypeList {
-				return DataVersionFilter{}, &FieldError{Status: StatusInvalidAction, Tag: 0, Reason: "ClusterPathIB not a list"}
+				return DataVersionFilter{}, &FieldError{Status: contract.StatusInvalidAction, Tag: 0, Reason: "ClusterPathIB not a list"}
 			}
 			f.NodeID, f.HasNodeID, f.Endpoint, f.Cluster, err = readClusterPathFields(dec)
 			if err := later.keep(err); err != nil {

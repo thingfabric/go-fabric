@@ -19,7 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/caseauth"
 	"thingfabric.dev/go-fabric/internal/serverlife"
 	"thingfabric.dev/go-fabric/internal/specbase"
@@ -66,7 +65,7 @@ type ManagementConfig struct {
 type activation struct {
 	seq        uint32
 	breadcrumb *uint64
-	result     chan im.StatusCode
+	result     chan contract.Status
 }
 
 // ManagementServer implements [contract.ClusterServer] for
@@ -287,11 +286,11 @@ func (s *ManagementServer) failSafeArmedFor(ctx context.Context) bool {
 // statusOf is chip's StatusIB(error).mStatus for a port's error: Success
 // for nil, the IM status an error carries (a host's contract.StatusError
 // or an im.StatusCodeError, [specserver.StatusOf]), FAILURE otherwise.
-func statusOf(err error) im.StatusCode { return specserver.StatusOf(err) }
+func statusOf(err error) contract.Status { return specserver.StatusOf(err) }
 
 // answer is a command's error for status, nil for Success.
-func answer(status im.StatusCode, format string, args ...any) error {
-	if status == im.StatusSuccess {
+func answer(status contract.Status, format string, args ...any) error {
+	if status == contract.StatusSuccess {
 		return nil
 	}
 	return spec.Errorf(status, format, args...)
@@ -304,7 +303,7 @@ func answer(status im.StatusCode, format string, args ...any) error {
 func (s *ManagementServer) getDataset(pending bool) specserver.CommandHandler {
 	return func(ctx context.Context, _ any) (any, error) {
 		if !isCASE(ctx) {
-			return nil, spec.Errorf(im.StatusUnsupportedAccess, "threadbr: the dataset needs a CASE session")
+			return nil, spec.Errorf(contract.StatusUnsupportedAccess, "threadbr: the dataset needs a CASE session")
 		}
 		ds, err := s.br.Dataset(ctx, pending)
 		if err != nil {
@@ -329,30 +328,30 @@ func (s *ManagementServer) getDataset(pending bool) specserver.CommandHandler {
 // (TIMEOUT, [ManagementServer.OnFailSafeExpired]).
 func (s *ManagementServer) setActiveDataset(ctx context.Context, fields any) (any, error) {
 	if !isCASE(ctx) {
-		return nil, spec.Errorf(im.StatusUnsupportedAccess, "threadbr: SetActiveDatasetRequest needs a CASE session")
+		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "threadbr: SetActiveDatasetRequest needs a CASE session")
 	}
 	req, ok := specserver.RequestOf[tbrm.SetActiveDatasetRequestRequest](fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "threadbr: SetActiveDatasetRequest payload")
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "threadbr: SetActiveDatasetRequest payload")
 	}
 	if !s.failSafeArmedFor(ctx) {
-		return nil, spec.Errorf(im.StatusFailsafeRequired, "threadbr: SetActiveDatasetRequest needs the accessing fabric's armed fail-safe")
+		return nil, spec.Errorf(contract.StatusFailsafeRequired, "threadbr: SetActiveDatasetRequest needs the accessing fabric's armed fail-safe")
 	}
 	if !thread.ValidDataset(req.ActiveDataset) {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "threadbr: SetActiveDatasetRequest: not an operational dataset")
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "threadbr: SetActiveDatasetRequest: not an operational dataset")
 	}
 	if cur, err := s.br.Dataset(ctx, false); err == nil && cur != nil {
 		if _, configured := activeTimestamp(cur); configured {
-			return nil, spec.Errorf(im.StatusInvalidInState, "threadbr: an active dataset is configured; use SetPendingDatasetRequest")
+			return nil, spec.Errorf(contract.StatusInvalidInState, "threadbr: an active dataset is configured; use SetPendingDatasetRequest")
 		}
 	}
 	s.mu.Lock()
 	if s.pending != nil {
 		s.mu.Unlock()
-		return nil, spec.Errorf(im.StatusBusy, "threadbr: an activation is still running")
+		return nil, spec.Errorf(contract.StatusBusy, "threadbr: an activation is still running")
 	}
 	s.seq++
-	a := &activation{seq: s.seq, breadcrumb: req.Breadcrumb, result: make(chan im.StatusCode, 1)}
+	a := &activation{seq: s.seq, breadcrumb: req.Breadcrumb, result: make(chan contract.Status, 1)}
 	s.pending = a
 	run, cancel := s.life.Detach(ctx)
 	if s.running != nil {
@@ -437,7 +436,7 @@ func (s *ManagementServer) OnFailSafeExpired(ctx context.Context) {
 		s.logger.Warn("threadbr.management.revert_failed", slog.Any("err", err))
 	}
 	if a != nil && a.result != nil {
-		a.result <- im.StatusTimeout
+		a.result <- contract.StatusTimeout
 	}
 	s.refreshAfter(ctx)
 }
@@ -459,17 +458,17 @@ func (s *ManagementServer) OnCommissioningComplete(ctx context.Context) {
 // AcceptedCommandList leaves it out without (:101-104).
 func (s *ManagementServer) setPendingDataset(ctx context.Context, fields any) (any, error) {
 	if !isCASE(ctx) {
-		return nil, spec.Errorf(im.StatusUnsupportedAccess, "threadbr: SetPendingDatasetRequest needs a CASE session")
+		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "threadbr: SetPendingDatasetRequest needs a CASE session")
 	}
 	if !s.panChange {
-		return nil, spec.Errorf(im.StatusUnsupportedCommand, "threadbr: SetPendingDatasetRequest needs PanChange")
+		return nil, spec.Errorf(contract.StatusUnsupportedCommand, "threadbr: SetPendingDatasetRequest needs PanChange")
 	}
 	req, ok := specserver.RequestOf[tbrm.SetPendingDatasetRequestRequest](fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "threadbr: SetPendingDatasetRequest payload")
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "threadbr: SetPendingDatasetRequest payload")
 	}
 	if !thread.ValidDataset(req.PendingDataset) {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "threadbr: SetPendingDatasetRequest: not an operational dataset")
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "threadbr: SetPendingDatasetRequest: not an operational dataset")
 	}
 	err := s.br.SetPendingDataset(ctx, slices.Clone(req.PendingDataset))
 	s.refreshAfter(ctx)

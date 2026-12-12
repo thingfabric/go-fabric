@@ -14,7 +14,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -58,12 +57,12 @@ func TestFaceCredentialTypeFollowsTheFeature(t *testing.T) {
 	t.Parallel()
 	ctx := withPairFabric()
 	without, _ := newLocal(t, nil)
-	if _, st := invokeStatus(t, without, ctx, lockdef.CmdSetCredential, addFace(1, "template", user1)); st != im.StatusInvalidCommand {
+	if _, st := invokeStatus(t, without, ctx, lockdef.CmdSetCredential, addFace(1, "template", user1)); st != contract.StatusInvalidCommand {
 		t.Errorf("Face without FACE: 0x%02X, want INVALID_COMMAND", st)
 	}
 	with, _ := newLocal(t, func(c *lock.Config) { c.Features |= lockdef.FeatureFaceCredentials })
 	res, st := invokeStatus(t, with, ctx, lockdef.CmdSetCredential, addFace(1, "template", user1))
-	if st != im.StatusSuccess || res.(lockdef.SetCredentialResponse).Status != lockdef.StatusSuccess {
+	if st != contract.StatusSuccess || res.(lockdef.SetCredentialResponse).Status != lockdef.StatusSuccess {
 		t.Errorf("Face with FACE: 0x%02X %+v, want Success", st, res)
 	}
 }
@@ -107,7 +106,7 @@ func TestFaceCredentialRoundTrip(t *testing.T) {
 		t.Errorf("user 1 credentials %+v, want Face 3 among them", u.Credentials)
 	}
 
-	if _, st := invokeStatus(t, srv, ctx, lockdef.CmdUnlockDoor, lockdef.UnlockDoorRequest{PinCode: pinPtr("5678")}); st == im.StatusSuccess {
+	if _, st := invokeStatus(t, srv, ctx, lockdef.CmdUnlockDoor, lockdef.UnlockDoorRequest{PinCode: pinPtr("5678")}); st == contract.StatusSuccess {
 		t.Error("UnlockDoor with a face template as PINCode succeeded, want a wrong code")
 	}
 
@@ -124,7 +123,7 @@ func TestFaceCredentialRoundTrip(t *testing.T) {
 	}
 
 	if _, st := invokeStatus(t, srv, ctx, lockdef.CmdClearCredential,
-		lockdef.ClearCredentialRequest{Credential: spec.ValueOf(credential(lockdef.CredentialTypeFace, 3))}); st != im.StatusSuccess {
+		lockdef.ClearCredentialRequest{Credential: spec.ValueOf(credential(lockdef.CredentialTypeFace, 3))}); st != contract.StatusSuccess {
 		t.Fatalf("ClearCredential Face 3: 0x%02X", st)
 	}
 	res, _ = invokeStatus(t, srv, ctx, lockdef.CmdGetCredentialStatus, lockdef.GetCredentialStatusRequest{Credential: credential(lockdef.CredentialTypeFace, 3)})
@@ -133,7 +132,7 @@ func TestFaceCredentialRoundTrip(t *testing.T) {
 	}
 
 	if _, st := invokeStatus(t, srv, ctx, lockdef.CmdClearCredential,
-		lockdef.ClearCredentialRequest{Credential: spec.NullOf[lockdef.CredentialStruct]()}); st != im.StatusSuccess {
+		lockdef.ClearCredentialRequest{Credential: spec.NullOf[lockdef.CredentialStruct]()}); st != contract.StatusSuccess {
 		t.Fatalf("ClearCredential null: 0x%02X", st)
 	}
 	for i := uint16(4); i <= 6; i++ {

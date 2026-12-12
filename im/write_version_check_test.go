@@ -17,7 +17,7 @@ import (
 // statusDispatcher answers every read with one status.
 type statusDispatcher struct {
 	labelDispatcher
-	status StatusCode
+	status contract.Status
 }
 
 func (d *statusDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
@@ -36,13 +36,13 @@ func TestReachesWriteGates(t *testing.T) {
 	cases := []struct {
 		name   string
 		attr   datatype.AttributeID
-		status StatusCode
+		status contract.Status
 		want   bool
 	}{
-		{"a writable attribute the node serves", 5, StatusSuccess, true}, // NodeLabel
-		{"a read-only attribute", 3, StatusSuccess, false},               // ProductName
-		{"an attribute the node does not serve", 5, StatusUnsupportedAttribute, false},
-		{"a cluster the node does not serve", 5, StatusUnsupportedCluster, false},
+		{"a writable attribute the node serves", 5, contract.StatusSuccess, true}, // NodeLabel
+		{"a read-only attribute", 3, contract.StatusSuccess, false},               // ProductName
+		{"an attribute the node does not serve", 5, contract.StatusUnsupportedAttribute, false},
+		{"a cluster the node does not serve", 5, contract.StatusUnsupportedCluster, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -178,7 +178,7 @@ func TestWriteRequestWithoutClusterOrAttribute(t *testing.T) {
 	d := &labelDispatcher{values: map[uint32]string{}}
 	req := WriteRequest{Writes: []AttributeWrite{{Path: ConcreteAttributePath{Endpoint: 0, HasEndpoint: true}}}}
 	resp := HandleWrite(context.Background(), d, contract.InternalSubject(), req).Response
-	if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != StatusInvalidAction {
+	if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != contract.StatusInvalidAction {
 		t.Fatalf("responses %+v, want one INVALID_ACTION", resp.Responses)
 	}
 }

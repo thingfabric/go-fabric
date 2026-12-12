@@ -127,7 +127,7 @@ func newFull(t *testing.T, d *device) *pump.Server {
 	return srv
 }
 
-func statusOf(t *testing.T, err error) im.StatusCode {
+func statusOf(t *testing.T, err error) contract.Status {
 	t.Helper()
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) {
@@ -186,7 +186,7 @@ func TestAttributeSurfaceFollowsFeaturesAndOptionals(t *testing.T) {
 	if len(full.MatterDescribe().AcceptedCommands) != 0 || len(full.MatterDescribe().GeneratedCommands) != 0 {
 		t.Error("the cluster has no commands")
 	}
-	if _, err := full.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0, nil); statusOf(t, err) != im.StatusUnsupportedCommand {
+	if _, err := full.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0, nil); statusOf(t, err) != contract.StatusUnsupportedCommand {
 		t.Errorf("invoke: %v", err)
 	}
 	if got := full.MatterDescribe().Events; !slices.Equal(got, []datatype.EventID{pumpdef.EventSupplyVoltageLow, pumpdef.EventDryRunning}) {
@@ -263,7 +263,7 @@ func TestOperationAndControlModeWrites(t *testing.T) {
 			t.Errorf("OperationMode %d: %v", m, err)
 		}
 	}
-	if _, err := srv.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(4)); statusOf(t, err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(4)); statusOf(t, err) != contract.StatusConstraintError {
 		t.Errorf("OperationMode 4: %v", err)
 	}
 	for _, m := range []pumpdef.ControlModeEnum{pumpdef.ControlModeConstantSpeed, pumpdef.ControlModeConstantPressure, pumpdef.ControlModeAutomatic} {
@@ -272,18 +272,18 @@ func TestOperationAndControlModeWrites(t *testing.T) {
 		}
 	}
 	for _, m := range []uint64{uint64(pumpdef.ControlModeProportionalPressure), uint64(pumpdef.ControlModeConstantFlow), uint64(pumpdef.ControlModeConstantTemperature), 4, 6} {
-		if _, err := srv.MatterWrite(ctx, pumpdef.AttrControlMode, m); statusOf(t, err) != im.StatusConstraintError {
+		if _, err := srv.MatterWrite(ctx, pumpdef.AttrControlMode, m); statusOf(t, err) != contract.StatusConstraintError {
 			t.Errorf("ControlMode %d without its feature: %v", m, err)
 		}
 	}
 	// Without SPD / LOCAL the mode is refused.
 	flow, _ := pump.New(pump.Config{Source: d, Features: pumpdef.FeatureConstantFlow})
 	for _, m := range []pumpdef.OperationModeEnum{pumpdef.OperationModeMinimum, pumpdef.OperationModeMaximum, pumpdef.OperationModeLocal} {
-		if _, err := flow.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(m)); statusOf(t, err) != im.StatusConstraintError {
+		if _, err := flow.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(m)); statusOf(t, err) != contract.StatusConstraintError {
 			t.Errorf("OperationMode %d on FLW-only: %v", m, err)
 		}
 	}
-	if _, err := flow.MatterWrite(ctx, pumpdef.AttrControlMode, uint64(pumpdef.ControlModeConstantFlow)); statusOf(t, err) != im.StatusUnsupportedAttribute {
+	if _, err := flow.MatterWrite(ctx, pumpdef.AttrControlMode, uint64(pumpdef.ControlModeConstantFlow)); statusOf(t, err) != contract.StatusUnsupportedAttribute {
 		t.Errorf("ControlMode without the optional attribute: %v", err)
 	}
 	d.setErr = errors.New("bus")
@@ -308,19 +308,19 @@ func TestLifetimeCounterWrites(t *testing.T) {
 	if _, err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeRunningHours, nil); err != nil || d.hours[1] != nil {
 		t.Errorf("hours null: %v", err)
 	}
-	if _, err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeRunningHours, uint64(0xFFFFFF)); statusOf(t, err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeRunningHours, uint64(0xFFFFFF)); statusOf(t, err) != contract.StatusConstraintError {
 		t.Errorf("hours = uint24 null sentinel: %v", err)
 	}
 	if _, err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeEnergyConsumed, uint64(0)); err != nil || *d.energy[0] != 0 {
 		t.Errorf("energy reset: %v", err)
 	}
-	if _, err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeEnergyConsumed, uint64(0xFFFFFFFF)); statusOf(t, err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeEnergyConsumed, uint64(0xFFFFFFFF)); statusOf(t, err) != contract.StatusConstraintError {
 		t.Errorf("energy = uint32 null sentinel: %v", err)
 	}
-	if _, err := srv.MatterWrite(ctx, pumpdef.AttrCapacity, uint64(1)); statusOf(t, err) != im.StatusUnsupportedWrite {
+	if _, err := srv.MatterWrite(ctx, pumpdef.AttrCapacity, uint64(1)); statusOf(t, err) != contract.StatusUnsupportedWrite {
 		t.Errorf("Capacity write: %v", err)
 	}
-	if _, err := srv.MatterWrite(ctx, 0x30, uint64(1)); statusOf(t, err) != im.StatusUnsupportedAttribute {
+	if _, err := srv.MatterWrite(ctx, 0x30, uint64(1)); statusOf(t, err) != contract.StatusUnsupportedAttribute {
 		t.Errorf("undefined attribute: %v", err)
 	}
 	tracked, _ := pump.New(pump.Config{Source: d, Features: pumpdef.FeatureConstantFlow})

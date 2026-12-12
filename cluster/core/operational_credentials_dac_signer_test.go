@@ -18,7 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
 )
 
 // opaqueDACSigner keeps the DAC key to itself — only Public and Sign, as
@@ -98,7 +98,7 @@ func TestOpcredsDACSigner_RefusesANonP256Signer(t *testing.T) {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
 	ctx := core.WithInvokeAttestationChallenge(overPASE(context.Background()), bytes.Repeat([]byte{0xA7}, 16))
-	if resp, err := oc.MatterInvoke(ctx, 0x00, opcredsdef.AttestationRequestRequest{AttestationNonce: bytes.Repeat([]byte{0x42}, 32)}); specserver.StatusOf(err) != im.StatusFailure {
+	if resp, err := oc.MatterInvoke(ctx, 0x00, opcredsdef.AttestationRequestRequest{AttestationNonce: bytes.Repeat([]byte{0x42}, 32)}); specserver.StatusOf(err) != contract.StatusFailure {
 		t.Fatalf("AttestationRequest with a P-384 provider signer answered %T, %v; want FAILURE", resp, err)
 	}
 }

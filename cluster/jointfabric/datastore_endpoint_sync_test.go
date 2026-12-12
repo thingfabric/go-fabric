@@ -12,8 +12,8 @@ import (
 	"testing/synctest"
 
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // endpointSync is a DatastoreSync that holds the member node's Binding
@@ -193,7 +193,7 @@ func TestEndpointBindingSyncCommandPushesAfterAnswer(t *testing.T) {
 	s := newEndpointSync()
 	d := nodeWithEndpointSync(t, s)
 	req := dsdef.AddBindingToEndpointForNodeRequest{NodeId: 123, EndpointId: 1, Binding: dsdef.DatastoreBindingTargetStruct{Group: ptr[datatype.GroupID](10)}}
-	if st := invoke(t, d, dsdef.CmdAddBindingToEndpointForNode, req); st != im.StatusSuccess {
+	if st := invoke(t, d, dsdef.CmdAddBindingToEndpointForNode, req); st != contract.StatusSuccess {
 		t.Fatalf("AddBindingToEndpointForNode = %v", st)
 	}
 	w := s.lastWrite(t)

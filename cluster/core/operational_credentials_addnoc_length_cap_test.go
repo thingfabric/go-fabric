@@ -13,7 +13,6 @@ import (
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestPin_AddNOC_LengthCap pins that AddNOC refuses NOC and ICAC payloads
@@ -74,7 +73,7 @@ func TestPin_AddNOC_LengthCap(t *testing.T) {
 				AdminVendorId:    0x1234,
 			})
 			if tc.overCap {
-				if got := specserver.StatusOf(err); got != im.StatusConstraintError {
+				if got := specserver.StatusOf(err); got != contract.StatusConstraintError {
 					t.Fatalf("AddNOC over the cap: status %v (resp %+v, err %v), want ConstraintError", got, resp, err)
 				}
 				return
@@ -121,7 +120,7 @@ func TestAddNOCRequestLengthsAreJudgedBeforeTheHandler(t *testing.T) {
 				t.Fatalf("NewOperationalCredentials: %v", err)
 			}
 			_, err = oc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x06, tc.req)
-			if got := specserver.StatusOf(err); got != im.StatusConstraintError {
+			if got := specserver.StatusOf(err); got != contract.StatusConstraintError {
 				t.Fatalf("AddNOC: status %v (err %v), want ConstraintError", got, err)
 			}
 		})

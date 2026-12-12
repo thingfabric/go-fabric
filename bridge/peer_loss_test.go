@@ -341,7 +341,7 @@ func TestChunkedReportLaterChunkUnacknowledged(t *testing.T) {
 		key, first := p.firstChunk(t)
 		p.outbound.Ack(p.reportSID, first)
 		p.dev.br.releaseReportCounter(p.reportSID, first)
-		p.dev.br.signalStatusResponseRX(key.SessionID, key.ExchangeID, true, im.StatusSuccess)
+		p.dev.br.signalStatusResponseRX(key.SessionID, key.ExchangeID, true, contract.StatusSuccess)
 		p.awaitPending(t, 1) // the second chunk
 
 		p.exhaust()

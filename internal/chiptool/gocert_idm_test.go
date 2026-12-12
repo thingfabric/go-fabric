@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
 	"thingfabric.dev/go-fabric/cluster/spec/userlabel"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -142,7 +143,7 @@ func caseIDM13() goCertCase {
 				if err != nil {
 					return err
 				}
-				if len(res) != 2 || res[0].Status != im.StatusSuccess || res[1].Status != im.StatusSuccess {
+				if len(res) != 2 || res[0].Status != contract.StatusSuccess || res[1].Status != contract.StatusSuccess {
 					return fmt.Errorf("batch of On, Off answered %+v, want two Success", res)
 				}
 				th.note("On and Off on endpoint %d in one Invoke Request: both Success", th.ep)
@@ -423,7 +424,7 @@ func caseIDM31() goCertCase {
 				}
 				var written []uint16
 				for _, s := range st {
-					if s.Status == im.StatusSuccess {
+					if s.Status == contract.StatusSuccess {
 						written = append(written, uint16(s.Path.Endpoint))
 					}
 				}
@@ -539,7 +540,7 @@ func caseIDM31() goCertCase {
 				if err != nil {
 					return err
 				}
-				if len(st) != 1 || st[0].Status != im.StatusDataVersionMismatch {
+				if len(st) != 1 || st[0].Status != contract.StatusDataVersionMismatch {
 					return fmt.Errorf("a write with the stale data version answered %+v, want DATA_VERSION_MISMATCH", st)
 				}
 				got, err := th.readValue(n, label)

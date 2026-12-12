@@ -17,7 +17,6 @@ import (
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // notifyingDevice is a host alarm whose source pushes its changes.
@@ -80,7 +79,7 @@ func TestHandleReplacesSelfTestRequest(t *testing.T) {
 		t.Fatalf("Handle(nil): %v", err)
 	}
 	_, err := srv.MatterInvoke(ctx, smokedef.CmdSelfTestRequest, nil)
-	if statusOf(t, err) != im.StatusBusy {
+	if statusOf(t, err) != contract.StatusBusy {
 		t.Errorf("after nil: %v, want Busy", err)
 	}
 	if !strings.Contains(err.Error(), "while alarming or testing") {

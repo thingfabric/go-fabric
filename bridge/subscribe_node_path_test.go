@@ -193,7 +193,7 @@ func TestReadPathNamingAnotherNode(t *testing.T) {
 	if len(rd.Reports) != 1+d.attrs {
 		t.Fatalf("reports = %+v, want the UnsupportedNode status and endpoint 1's %d attributes", rd.Reports, d.attrs)
 	}
-	if got := rd.Reports[0]; !got.IsStatus || got.Status.Status != im.StatusUnsupportedNode || got.Path != concrete {
+	if got := rd.Reports[0]; !got.IsStatus || got.Status.Status != contract.StatusUnsupportedNode || got.Path != concrete {
 		t.Errorf("first report = %+v, want UnsupportedNode on %+v", got, concrete)
 	}
 	for _, r := range rd.Reports[1:] {

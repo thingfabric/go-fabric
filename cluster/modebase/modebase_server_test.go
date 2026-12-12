@@ -304,7 +304,7 @@ func TestChangeToModeFollowsModeUtils(t *testing.T) {
 	for _, st := range []modebase.Status{modebase.Status(rvcrunmode.ModeChangeStatusUnsupportedMode), modebase.Status(rvccleanmode.ModeChangeStatusCleaningInProgress), 0x04, 0xC0, 0xFF} {
 		c.status = st
 		_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToMode, changeRequest(srv, 0))
-		if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusFailure || !strings.Contains(err.Error(), modebase.ErrInvalidHostStatus.Error()) {
+		if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusFailure || !strings.Contains(err.Error(), modebase.ErrInvalidHostStatus.Error()) {
 			t.Errorf("host status 0x%02X: %v", uint8(st), err)
 		}
 	}
@@ -314,10 +314,10 @@ func TestChangeToModeFollowsModeUtils(t *testing.T) {
 		t.Errorf("device error: %v", err)
 	}
 	// Malformed fields and other commands.
-	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToMode, map[uint8]any{0: uint64(1)}); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusInvalidCommand {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToMode, map[uint8]any{0: uint64(1)}); !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusInvalidCommand {
 		t.Errorf("untyped fields: %v", err)
 	}
-	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToModeResponse, nil); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedCommand {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToModeResponse, nil); !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusUnsupportedCommand {
 		t.Errorf("ChangeToModeResponse invoked: %v", err)
 	}
 	// RvcCleanMode answers its own CleaningInProgress.
@@ -346,10 +346,10 @@ func TestSetCurrentModeAndWrites(t *testing.T) {
 		t.Errorf("out-of-band change: %v, %d notes", err, notes)
 	}
 	var sce im.StatusCodeError
-	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.AttrCurrentMode, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.AttrCurrentMode, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusUnsupportedWrite {
 		t.Errorf("CurrentMode write: %v", err)
 	}
-	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedAttribute {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusUnsupportedAttribute {
 		t.Errorf("StartUpMode write: %v", err)
 	}
 	if err := srv.SetCurrentMode(1); err != nil || notes != 2 {

@@ -70,7 +70,7 @@ func newSinkHeatCool(sink thermo.Sink) *thermo.ThermostatServer {
 	return mustServer(thermo.NewThermostat(cfg))
 }
 
-func sinkStatus(t *testing.T, err error) im.StatusCode {
+func sinkStatus(t *testing.T, err error) contract.Status {
 	t.Helper()
 	var sc im.StatusCodeError
 	if !errors.As(err, &sc) {
@@ -91,7 +91,7 @@ func TestSinkRefusalKeepsTheStoredSetpoint(t *testing.T) {
 	if err == nil {
 		t.Fatal("refused write answered success")
 	}
-	if got := sinkStatus(t, err); got != im.StatusFailure {
+	if got := sinkStatus(t, err); got != contract.StatusFailure {
 		t.Errorf("status = %s, want FAILURE", got)
 	}
 	if got := readSetpoint(t, srv, tdef.AttrOccupiedHeatingSetpoint, "heat"); got != 2000 {
@@ -109,10 +109,10 @@ func TestSinkRefusalKeepsTheStoredSetpoint(t *testing.T) {
 // answers with it.
 func TestSinkStatusErrorPassesThrough(t *testing.T) {
 	t.Parallel()
-	sink := &recordingThermoSink{err: spec.Errorf(im.StatusBusy, "device busy")}
+	sink := &recordingThermoSink{err: spec.Errorf(contract.StatusBusy, "device busy")}
 	srv := newSinkHeatCool(sink)
 	_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrSystemMode, uint8(tdef.SystemModeHeat))
-	if got := sinkStatus(t, err); got != im.StatusBusy {
+	if got := sinkStatus(t, err); got != contract.StatusBusy {
 		t.Errorf("status = %s, want BUSY", got)
 	}
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrSystemMode); v != uint8(tdef.SystemModeAuto) {
@@ -167,7 +167,7 @@ func TestSinkNotCalledForLimitsOrRefusedWrites(t *testing.T) {
 		t.Fatalf("MaxHeatSetpointLimit: %v", err)
 	}
 	_, err := srv.MatterWrite(ctx, tdef.AttrOccupiedHeatingSetpoint, int16(2900))
-	if got := sinkStatus(t, err); got != im.StatusConstraintError {
+	if got := sinkStatus(t, err); got != contract.StatusConstraintError {
 		t.Errorf("setpoint above its limit: status %s, want CONSTRAINT_ERROR", got)
 	}
 	if n := len(sink.recorded()); n != 0 {
@@ -207,7 +207,7 @@ func TestSetpointRaiseLowerGoesThroughTheSink(t *testing.T) {
 	srv = newSinkHeatCool(refusing)
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.CmdSetpointRaiseLower,
 		tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeBoth, Amount: 3})
-	if got := sinkStatus(t, err); got != im.StatusFailure {
+	if got := sinkStatus(t, err); got != contract.StatusFailure {
 		t.Errorf("refused SetpointRaiseLower: status %s, want FAILURE", got)
 	}
 	if got := readSetpoint(t, srv, tdef.AttrOccupiedCoolingSetpoint, "cool"); got != 2600 {

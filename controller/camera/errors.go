@@ -7,8 +7,8 @@ import (
 	"errors"
 	"strings"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The typed errors of camera streaming, one per matterjs-server error code
@@ -119,7 +119,7 @@ type IncompatibleError struct {
 	Requested []string
 	// DeviceStatus is the status the camera answered with, when a device
 	// rejection produced the error.
-	DeviceStatus *im.StatusCode
+	DeviceStatus *contract.Status
 }
 
 // Error is the reason's message.
@@ -235,7 +235,7 @@ type PrivacyError struct {
 	// answers one status for all of them.
 	Modes []PrivacyMode
 	// DeviceStatus is the status the camera answered with.
-	DeviceStatus im.StatusCode
+	DeviceStatus contract.Status
 }
 
 // Error is matterjs-server's message for error 106, with the modes.

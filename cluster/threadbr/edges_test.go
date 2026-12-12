@@ -15,7 +15,6 @@ import (
 	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	tnd "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	"thingfabric.dev/go-fabric/cluster/threadbr"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/thread"
 )
 
@@ -50,7 +49,7 @@ func TestManagementEdges(t *testing.T) {
 	// answered, and the refresh after it logs.
 	p := newManagement(t, br, tbrm.FeaturePanChange, false, nil)
 	br.set(func(f *fakeBorderRouter) { f.agentErr = errors.New("down") })
-	if _, st := invoke(p, tbrm.CmdSetPendingDatasetRequest, tbrm.SetPendingDatasetRequestRequest{PendingDataset: chipDataset}); st != im.StatusSuccess {
+	if _, st := invoke(p, tbrm.CmdSetPendingDatasetRequest, tbrm.SetPendingDatasetRequestRequest{PendingDataset: chipDataset}); st != contract.StatusSuccess {
 		t.Errorf("SetPendingDatasetRequest = %v", st)
 	}
 	if err := p.SetAttributes(specbase.Values{tbrm.AttrInterfaceEnabled: true}); err != nil {

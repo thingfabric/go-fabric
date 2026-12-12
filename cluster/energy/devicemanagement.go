@@ -29,7 +29,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -426,7 +425,7 @@ func (s *DeviceEnergyManagementServer) emitLocked(eventID datatype.EventID, data
 // code 0x87), as is a cause the user opted out of.
 func (s *DeviceEnergyManagementServer) checkOptOut(cause dem.AdjustmentCauseEnum) error {
 	if cause > dem.AdjustmentCauseGridOptimization { // :280-284
-		return spec.Errorf(im.StatusConstraintError, "energy: adjustment cause %d is invalid", cause)
+		return spec.Errorf(contract.StatusConstraintError, "energy: adjustment cause %d is invalid", cause)
 	}
 	switch s.OptOutState() {
 	case dem.OptOutStateNoOptOut: // :288-290
@@ -441,13 +440,13 @@ func (s *DeviceEnergyManagementServer) checkOptOut(cause dem.AdjustmentCauseEnum
 		}
 	case dem.OptOutStateOptOut: // :314-316
 	default: // :318-320
-		return spec.Errorf(im.StatusConstraintError, "energy: invalid OptOutState %d", s.OptOutState())
+		return spec.Errorf(contract.StatusConstraintError, "energy: invalid OptOutState %d", s.OptOutState())
 	}
-	return spec.Errorf(im.StatusConstraintError, "energy: the user opted out of cause %d", cause)
+	return spec.Errorf(contract.StatusConstraintError, "energy: the user opted out of cause %d", cause)
 }
 
 func demFailure(format string, args ...any) error {
-	return spec.Errorf(im.StatusFailure, "energy: "+format, args...)
+	return spec.Errorf(contract.StatusFailure, "energy: "+format, args...)
 }
 
 // demRefusal is the answer to a manager hook's refusal of cmd: the status
@@ -461,11 +460,11 @@ func demRefusal(cmd string, err error) error {
 }
 
 func demConstraint(format string, args ...any) error {
-	return spec.Errorf(im.StatusConstraintError, "energy: "+format, args...)
+	return spec.Errorf(contract.StatusConstraintError, "energy: "+format, args...)
 }
 
 func demInvalidInState(format string, args ...any) error {
-	return spec.Errorf(im.StatusInvalidInState, "energy: "+format, args...)
+	return spec.Errorf(contract.StatusInvalidInState, "energy: "+format, args...)
 }
 
 // energyRequest unwraps a decoded command payload, given by value or by
@@ -480,7 +479,7 @@ func energyRequest[T any](name string, fields any) (T, error) {
 		return r, nil
 	}
 	var zero T
-	return zero, spec.Errorf(im.StatusInvalidCommand, "energy: %s fields %T", name, fields)
+	return zero, spec.Errorf(contract.StatusInvalidCommand, "energy: %s fields %T", name, fields)
 }
 
 // withinRange is IsWithinRange (Cluster.cpp:66-82).
@@ -1008,18 +1007,18 @@ func (s *DeviceEnergyManagementServer) requestConstraintBasedForecast(ctx contex
 		}
 		if s.HasFeature(dem.FeaturePowerForecastReporting) { // :718-742
 			if c.NominalPower == nil {
-				return nil, spec.Errorf(im.StatusInvalidCommand, "energy: constraint without NominalPower")
+				return nil, spec.Errorf(contract.StatusInvalidCommand, "energy: constraint without NominalPower")
 			}
 			if *c.NominalPower < s.AbsMinPower() || *c.NominalPower > s.AbsMaxPower() {
 				return nil, demConstraint("constraint NominalPower %d outside AbsMinPower..AbsMaxPower", *c.NominalPower)
 			}
 			if c.MaximumEnergy == nil {
-				return nil, spec.Errorf(im.StatusInvalidCommand, "energy: constraint without MaximumEnergy")
+				return nil, spec.Errorf(contract.StatusInvalidCommand, "energy: constraint without MaximumEnergy")
 			}
 		}
 		if s.HasFeature(dem.FeatureStateForecastReporting) { // :744-757
 			if c.LoadControl == nil {
-				return nil, spec.Errorf(im.StatusInvalidCommand, "energy: constraint without LoadControl")
+				return nil, spec.Errorf(contract.StatusInvalidCommand, "energy: constraint without LoadControl")
 			}
 			if *c.LoadControl < -100 || *c.LoadControl > 100 {
 				return nil, demConstraint("constraint LoadControl %d", *c.LoadControl)

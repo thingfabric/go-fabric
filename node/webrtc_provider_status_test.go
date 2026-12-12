@@ -18,7 +18,6 @@ import (
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -69,7 +68,7 @@ func TestCameraProviderPortStatusReachesController(t *testing.T) {
 	holdSite(t)
 	site := fabrictest.NewSite(t, fabrictest.Options{Loopback: true, Logger: slog.New(slog.DiscardHandler)})
 	ctx := parityCtx(t)
-	stack := refusingCameraStack{err: contract.StatusError{Status: uint8(im.StatusInvalidInState), Message: "the relay takes the client's offer only"}}
+	stack := refusingCameraStack{err: contract.StatusError{Status: contract.StatusInvalidInState, Message: "the relay takes the client's offer only"}}
 	prov, err := camera.NewProvider(camera.ProviderConfig{Port: stack, Streams: liveViewStreams{}})
 	if err != nil {
 		t.Fatal(err)
@@ -88,7 +87,7 @@ func TestCameraProviderPortStatusReachesController(t *testing.T) {
 	null := spec.NullOf[uint16]()
 	_, err = fabrictest.Invoke(ctx, pair, ep, wpdef.SolicitOfferRequest{StreamUsage: wpdef.StreamUsageLiveView, OriginatingEndpointId: 1, VideoStreamId: &null})
 	var se *client.StatusError
-	if !errors.As(err, &se) || se.Status != im.StatusInvalidInState {
+	if !errors.As(err, &se) || se.Status != contract.StatusInvalidInState {
 		t.Fatalf("SolicitOffer refused by the port with INVALID_IN_STATE: %v", err)
 	}
 	if n := len(prov.Sessions()); n != 0 {

@@ -565,14 +565,14 @@ func TestOTARequestor_DefaultProvidersWrite(t *testing.T) {
 	}
 
 	two := spec.List[otadef.ProviderLocation]{{ProviderNodeId: 1}, {ProviderNodeId: 2}}
-	var se interface{ MatterStatusCode() im.StatusCode }
-	if _, err := h.r.MatterWrite(fabricCtx(1), otadef.AttrDefaultOtaProviders, two); !errors.As(err, &se) || se.MatterStatusCode() != im.StatusConstraintError {
+	var se interface{ MatterStatusCode() contract.Status }
+	if _, err := h.r.MatterWrite(fabricCtx(1), otadef.AttrDefaultOtaProviders, two); !errors.As(err, &se) || se.MatterStatusCode() != contract.StatusConstraintError {
 		t.Fatalf("two entries: %v", err)
 	}
-	if _, err := h.r.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrDefaultOtaProviders, list); !errors.As(err, &se) || se.MatterStatusCode() != im.StatusUnsupportedAccess {
+	if _, err := h.r.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrDefaultOtaProviders, list); !errors.As(err, &se) || se.MatterStatusCode() != contract.StatusUnsupportedAccess {
 		t.Fatalf("no fabric: %v", err)
 	}
-	if _, err := h.r.MatterWrite(fabricCtx(1), otadef.AttrDefaultOtaProviders, badOtaValue{}); !errors.As(err, &se) || se.MatterStatusCode() != im.StatusConstraintError {
+	if _, err := h.r.MatterWrite(fabricCtx(1), otadef.AttrDefaultOtaProviders, badOtaValue{}); !errors.As(err, &se) || se.MatterStatusCode() != contract.StatusConstraintError {
 		t.Fatalf("bad value: %v", err)
 	}
 	if _, err := h.r.MatterWrite(fabricCtx(1), otadef.AttrUpdateState, uint8(1)); err == nil {
@@ -626,8 +626,8 @@ func TestOTARequestor_Announce(t *testing.T) {
 	quick := 250 * time.Millisecond
 	h := newOtaHarness(t, func(c *OTARequestorConfig) { c.AnnouncedUpdateQueryDelay = &quick })
 	req := otadef.AnnounceOtaProviderRequest{ProviderNodeId: datatype.NodeID(testProvider), VendorId: 0xFFF1, AnnouncementReason: otadef.AnnouncementReasonSimpleAnnouncement}
-	var se interface{ MatterStatusCode() im.StatusCode }
-	if _, err := h.r.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.CmdAnnounceOtaProvider, req); !errors.As(err, &se) || se.MatterStatusCode() != im.StatusUnsupportedAccess {
+	var se interface{ MatterStatusCode() contract.Status }
+	if _, err := h.r.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.CmdAnnounceOtaProvider, req); !errors.As(err, &se) || se.MatterStatusCode() != contract.StatusUnsupportedAccess {
 		t.Fatalf("without a fabric: %v", err)
 	}
 	// Simple: the query is scheduled at the regular interval.

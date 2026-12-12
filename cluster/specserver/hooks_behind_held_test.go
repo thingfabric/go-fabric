@@ -14,7 +14,6 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestHostHandlersBehindInvokeHeldAdmitOnce (decision 177, superseded by
@@ -74,7 +73,7 @@ func TestHostHandlersBehindInvokeHeldAdmitOnce(t *testing.T) {
 		t.Errorf("local calls logged the misfit: %d in all, want 1", n)
 	}
 	// Over the wire, the stated refusal is answered before the server.
-	if _, err := wireInvokeHeld(ctx, srv, &held, 0, misfit); statusOf(err) != im.StatusConstraintError {
+	if _, err := wireInvokeHeld(ctx, srv, &held, 0, misfit); statusOf(err) != contract.StatusConstraintError {
 		t.Errorf("a stated refusal over the wire: %v, want CONSTRAINT_ERROR", err)
 	}
 }

@@ -17,7 +17,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -44,7 +43,7 @@ func TestAvSettingsHostAPI(t *testing.T) { //nolint:funlen // one subtest per ho
 			t.Fatalf("ZoomMax 1: %v", err)
 		}
 		far := int16(91)
-		if got := statusOf(invokeAv(a, avdef.CmdMptzSetPosition, avdef.MptzSetPositionRequest{Pan: &far})); got != im.StatusConstraintError {
+		if got := statusOf(invokeAv(a, avdef.CmdMptzSetPosition, avdef.MptzSetPositionRequest{Pan: &far})); got != contract.StatusConstraintError {
 			t.Fatalf("Pan 91 beyond PanMax 90: %s", got)
 		}
 	})
@@ -95,7 +94,7 @@ func TestAvSettingsHostAPI(t *testing.T) { //nolint:funlen // one subtest per ho
 		if err := w.Set(avdef.Patch{MaxPresets: &nine}); !errors.Is(err, specserver.ErrNotHeld) {
 			t.Fatalf("MaxPresets: %v", err)
 		}
-		if _, err := a.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), avdef.AttrPanMax, int16(10)); statusOf(err) == im.StatusSuccess {
+		if _, err := a.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), avdef.AttrPanMax, int16(10)); statusOf(err) == contract.StatusSuccess {
 			t.Fatal("a write of PanMax succeeded")
 		}
 	})
@@ -157,10 +156,10 @@ func TestRequestorHostAPI(t *testing.T) {
 	if err := r.UpsertSession(makeSession(withFabric(0))); err == nil {
 		t.Fatal("a session of fabric 0 was stored")
 	}
-	if _, err := r.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), wrdef.AttrCurrentSessions, nil); statusOf(err) == im.StatusSuccess {
+	if _, err := r.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), wrdef.AttrCurrentSessions, nil); statusOf(err) == contract.StatusSuccess {
 		t.Fatal("a write of CurrentSessions succeeded")
 	}
-	if _, err := r.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), wrdef.CmdEnd, wrdef.EndRequest{WebRtcSessionId: 1}); statusOf(err) != im.StatusFailure {
+	if _, err := r.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), wrdef.CmdEnd, wrdef.EndRequest{WebRtcSessionId: 1}); statusOf(err) != contract.StatusFailure {
 		t.Fatalf("End without a peer: %v", err)
 	}
 }

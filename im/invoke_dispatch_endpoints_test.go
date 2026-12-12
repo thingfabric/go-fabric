@@ -30,21 +30,21 @@ func (*gateDispatcher) Write(context.Context, contract.Subject, ConcreteAttribut
 
 func (d *gateDispatcher) Invoke(_ context.Context, subject contract.Subject, p ConcreteCommandPath, _ any) InvokeResult {
 	d.invoked = append(d.invoked, uint16(p.Endpoint))
-	return InvokeResult{Path: p, Status: StatusSuccess}
+	return InvokeResult{Path: p, Status: contract.StatusSuccess}
 }
 
-func (*gateDispatcher) CommandPathStatus(p ConcreteCommandPath) StatusCode {
+func (*gateDispatcher) CommandPathStatus(p ConcreteCommandPath) contract.Status {
 	if p.Cluster == 0x0006 && (p.Endpoint == 1 || p.Endpoint == 2) {
-		return StatusSuccess
+		return contract.StatusSuccess
 	}
-	return StatusUnsupportedCluster
+	return contract.StatusUnsupportedCluster
 }
 
-func (*gateDispatcher) CheckACL(_ context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, _ datatype.ClusterID, privilege datatype.Privilege) StatusCode {
+func (*gateDispatcher) CheckACL(_ context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, _ datatype.ClusterID, privilege datatype.Privilege) contract.Status {
 	if endpoint == 2 || privilege > 3 {
-		return StatusUnsupportedAccess
+		return contract.StatusUnsupportedAccess
 	}
-	return StatusSuccess
+	return contract.StatusSuccess
 }
 
 func (*gateDispatcher) MinInvokePrivilege(_ datatype.EndpointNumber, cluster datatype.ClusterID, _ datatype.CommandID) datatype.Privilege {
@@ -78,11 +78,11 @@ func (d *gateDispatcher) InvokeAuthorized(ctx context.Context, subject contract.
 	return out
 }
 
-func (*gateDispatcher) EventPathStatus(p ConcreteEventPath) StatusCode {
+func (*gateDispatcher) EventPathStatus(p ConcreteEventPath) contract.Status {
 	if p.Endpoint != 0 {
-		return StatusUnsupportedEndpoint
+		return contract.StatusUnsupportedEndpoint
 	}
-	return StatusSuccess
+	return contract.StatusSuccess
 }
 
 // TestDispatchEndpoints is matter.js's dispatch-endpoint set
@@ -114,8 +114,8 @@ func TestDispatchEndpoints(t *testing.T) {
 		t.Fatalf("wildcard invoke %+v, invoked %v", resp.Responses, d.invoked)
 	}
 	// A cluster status goes out under FAILURE.
-	ent := resultEntry(cmd(1, true, 0x0006, 1), InvokeResult{Status: StatusConstraintError, ClusterStatus: 0x42, HasClusterStatus: true})
-	if ent.Status.Status != StatusFailure || ent.Status.ClusterStatus != 0x42 {
+	ent := resultEntry(cmd(1, true, 0x0006, 1), InvokeResult{Status: contract.StatusConstraintError, ClusterStatus: 0x42, HasClusterStatus: true})
+	if ent.Status.Status != contract.StatusFailure || ent.Status.ClusterStatus != 0x42 {
 		t.Fatalf("entry %+v", ent)
 	}
 }
@@ -132,7 +132,7 @@ func TestDeniedEventPathStatusesExistence(t *testing.T) {
 		{Endpoint: 0, Cluster: 0x0028, Event: 0, HasEndpoint: true, HasCluster: true, HasEvent: true},
 		{Cluster: 0x0028, HasCluster: true},
 	})
-	if len(got) != 1 || got[0].Status.Status != StatusUnsupportedEndpoint || got[0].Path.Endpoint != 3 {
+	if len(got) != 1 || got[0].Status.Status != contract.StatusUnsupportedEndpoint || got[0].Path.Endpoint != 3 {
 		t.Fatalf("statuses %+v", got)
 	}
 	if !eventScope(0x0097, 0x00).Sensitive || eventScope(0x050E, 0x00).ReadPrivilege != 5 {

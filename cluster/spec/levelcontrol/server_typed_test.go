@@ -88,7 +88,7 @@ func TestTypedHandleMoveToLevel(t *testing.T) {
 	if s.Underlying().(*specserver.Server).Accepts(levelcontroldef.CmdMoveToLevel) {
 		t.Fatal("MoveToLevel accepted before its handler")
 	}
-	refusal := spec.Errorf(im.StatusConstraintError, "no")
+	refusal := spec.Errorf(contract.StatusConstraintError, "no")
 	var got []levelcontroldef.MoveToLevelRequest
 	if err := s.HandleMoveToLevel(func(_ context.Context, req levelcontroldef.MoveToLevelRequest) (struct{}, error) {
 		got = append(got, req)

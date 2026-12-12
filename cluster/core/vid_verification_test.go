@@ -19,12 +19,11 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
-func vidStatusOf(t *testing.T, err error) im.StatusCode {
+func vidStatusOf(t *testing.T, err error) contract.Status {
 	t.Helper()
-	var sc interface{ MatterStatusCode() im.StatusCode }
+	var sc interface{ MatterStatusCode() contract.Status }
 	if !errors.As(err, &sc) {
 		t.Fatalf("error %v carries no IM status", err)
 	}
@@ -51,19 +50,19 @@ func TestSetVidVerificationStatementParityMatterJS(t *testing.T) {
 		_, err := oc.MatterInvoke(c, 0x0C, req)
 		return err
 	}
-	if got := vidStatusOf(t, set(ctx, opcredsdef.SetVidVerificationStatementRequest{VendorId: new(datatype.VendorID(1))})); got != im.StatusUnsupportedAccess {
+	if got := vidStatusOf(t, set(ctx, opcredsdef.SetVidVerificationStatementRequest{VendorId: new(datatype.VendorID(1))})); got != contract.StatusUnsupportedAccess {
 		t.Errorf("without an accessing fabric: %v, want UnsupportedAccess", got)
 	}
-	if got := vidStatusOf(t, set(fctx, opcredsdef.SetVidVerificationStatementRequest{})); got != im.StatusInvalidCommand {
+	if got := vidStatusOf(t, set(fctx, opcredsdef.SetVidVerificationStatementRequest{})); got != contract.StatusInvalidCommand {
 		t.Errorf("no field: %v, want InvalidCommand", got)
 	}
-	if got := vidStatusOf(t, set(fctx, opcredsdef.SetVidVerificationStatementRequest{VendorId: new(datatype.VendorID(0xFFF5))})); got != im.StatusConstraintError {
+	if got := vidStatusOf(t, set(fctx, opcredsdef.SetVidVerificationStatementRequest{VendorId: new(datatype.VendorID(0xFFF5))})); got != contract.StatusConstraintError {
 		t.Errorf("VendorID 0xFFF5: %v, want ConstraintError", got)
 	}
-	if got := vidStatusOf(t, set(fctx, opcredsdef.SetVidVerificationStatementRequest{VendorId: new(datatype.VendorID(0))})); got != im.StatusConstraintError {
+	if got := vidStatusOf(t, set(fctx, opcredsdef.SetVidVerificationStatementRequest{VendorId: new(datatype.VendorID(0))})); got != contract.StatusConstraintError {
 		t.Errorf("the Matter Standard VendorID 0x0000: %v, want ConstraintError (VendorId.isOperational)", got)
 	}
-	if got := vidStatusOf(t, set(fctx, opcredsdef.SetVidVerificationStatementRequest{VidVerificationStatement: new(make([]byte, 10))})); got != im.StatusConstraintError {
+	if got := vidStatusOf(t, set(fctx, opcredsdef.SetVidVerificationStatementRequest{VidVerificationStatement: new(make([]byte, 10))})); got != contract.StatusConstraintError {
 		t.Errorf("10-byte statement: %v, want ConstraintError", got)
 	}
 	statement := bytes.Repeat([]byte{0x21}, 85)
@@ -78,7 +77,7 @@ func TestSetVidVerificationStatementParityMatterJS(t *testing.T) {
 	id, _ := fs.GetIdentity(ctx, fabricIndex)
 	vvscReq := opcredsdef.SetVidVerificationStatementRequest{Vvsc: new([]byte{1, 2, 3})}
 	if len(id.ICAC) > 0 {
-		if got := vidStatusOf(t, set(fctx, vvscReq)); got != im.StatusInvalidCommand {
+		if got := vidStatusOf(t, set(fctx, vvscReq)); got != contract.StatusInvalidCommand {
 			t.Errorf("VVSC on a fabric with an ICAC: %v, want InvalidCommand", got)
 		}
 	} else {
@@ -115,7 +114,7 @@ func TestSignVidVerificationRequestParityMatterJS(t *testing.T) {
 	attChallenge := bytes.Repeat([]byte{0xA7}, 16)
 	sctx := core.WithInvokeAttestationChallenge(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true}), attChallenge)
 
-	if _, err := oc.MatterInvoke(sctx, 0x0D, opcredsdef.SignVidVerificationRequestRequest{FabricIndex: 99, ClientChallenge: clientChallenge}); vidStatusOf(t, err) != im.StatusConstraintError {
+	if _, err := oc.MatterInvoke(sctx, 0x0D, opcredsdef.SignVidVerificationRequestRequest{FabricIndex: 99, ClientChallenge: clientChallenge}); vidStatusOf(t, err) != contract.StatusConstraintError {
 		t.Fatalf("unknown fabric: %v, want ConstraintError", err)
 	}
 	resp, err := oc.MatterInvoke(sctx, 0x0D, opcredsdef.SignVidVerificationRequestRequest{FabricIndex: fabricIndex, ClientChallenge: clientChallenge})

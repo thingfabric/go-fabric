@@ -13,8 +13,8 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -33,7 +33,7 @@ func handCluster() *spec.Cluster {
 	return &spec.Cluster{
 		ID: 0xFFF1_FC0B, Name: "Hand", Revision: 1,
 		Commands: []spec.Command{
-			{ID: 0, Name: "Checked", Direction: spec.Request, Decode: decodesAs[handReq](), Response: "status", Conformance: op(schema.ConfMandatory), Access: spec.Access{Write: datatype.PrivilegeOperate}, Fields: fields, Check: spec.RequestCheck{Refusal: im.StatusConstraintError}},
+			{ID: 0, Name: "Checked", Direction: spec.Request, Decode: decodesAs[handReq](), Response: "status", Conformance: op(schema.ConfMandatory), Access: spec.Access{Write: datatype.PrivilegeOperate}, Fields: fields, Check: spec.RequestCheck{Refusal: contract.StatusConstraintError}},
 			{ID: 1, Name: "Logged", Direction: spec.Request, Decode: decodesAs[handReq](), Response: "status", Conformance: op(schema.ConfMandatory), Access: spec.Access{Write: datatype.PrivilegeOperate}, Fields: fields},
 		},
 	}
@@ -67,7 +67,7 @@ func TestCheckRequestHoldsAHandWrittenDefinition(t *testing.T) {
 		switch {
 		case c.name == "fits" && err != nil:
 			t.Errorf("%s: %v", c.name, err)
-		case c.name != "fits" && (err == nil || statusOf(err) != im.StatusConstraintError || c.want != nil && !errors.Is(err, c.want)):
+		case c.name != "fits" && (err == nil || statusOf(err) != contract.StatusConstraintError || c.want != nil && !errors.Is(err, c.want)):
 			t.Errorf("%s: %v, want CONSTRAINT_ERROR", c.name, err)
 		}
 	}
@@ -77,7 +77,7 @@ func TestCheckRequestHoldsAHandWrittenDefinition(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
 	defer slog.SetDefault(prev)
 
-	if _, err := wireInvoke(context.Background(), srv, 0, handReq{Level: 101}); statusOf(err) != im.StatusConstraintError || calls != 0 {
+	if _, err := wireInvoke(context.Background(), srv, 0, handReq{Level: 101}); statusOf(err) != contract.StatusConstraintError || calls != 0 {
 		t.Errorf("a stated refusal: %v, %d handler calls; want CONSTRAINT_ERROR before the handler", err, calls)
 	}
 	if _, err := wireInvoke(context.Background(), srv, 1, handReq{Level: 101}); err != nil || calls != 1 {

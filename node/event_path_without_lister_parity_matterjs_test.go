@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -52,7 +53,7 @@ func TestSubscribeToEventsOfAClusterWithoutEventsIsRefused(t *testing.T) {
 			sub.Close()
 		}
 		var se *interaction.StatusError
-		if !errors.As(err, &se) || se.Status != im.StatusInvalidAction {
+		if !errors.As(err, &se) || se.Status != contract.StatusInvalidAction {
 			t.Errorf("%s on GeneralCommissioning: %v, want a StatusResponse of INVALID_ACTION", tc.name, err)
 		}
 	}

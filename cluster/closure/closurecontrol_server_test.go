@@ -194,7 +194,7 @@ func TestClosureControlMoveToRejectsAPositionOutsideTheFeatureSet(t *testing.T) 
 		t.Fatal("MoveTo to an unadvertised position must be refused")
 	}
 	var statusErr im.StatusCodeError
-	if !errors.As(err, &statusErr) || statusErr.MatterStatusCode() != im.StatusConstraintError {
+	if !errors.As(err, &statusErr) || statusErr.MatterStatusCode() != contract.StatusConstraintError {
 		t.Errorf("err = %v, want a ConstraintError status", err)
 	}
 	if len(h.moved) != 0 {
@@ -214,8 +214,8 @@ func TestClosureControlMoveToKeepsTheTargetUnchangedWhenTheDeviceRefuses(t *test
 
 	_, err := invokeWire(context.Background(), s, closuredef.CmdMoveTo,
 		closuredef.MoveToRequest{Position: new(closuredef.TargetPositionMoveToFullyOpen)})
-	if specserver.StatusOf(err) != im.StatusFailure {
-		t.Fatalf("MoveTo the device refused: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
+	if specserver.StatusOf(err) != contract.StatusFailure {
+		t.Fatalf("MoveTo the device refused: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusFailure)
 	}
 	if got := readOverallTarget(t, s); got.Position != nil {
 		t.Errorf("OverallTargetState.Position = %v after a refused move, want null", *got.Position)
@@ -232,8 +232,8 @@ func TestClosureControlMoveToWithoutAPositionIsRefused(t *testing.T) {
 
 	_, err := invokeWire(context.Background(), s, closuredef.CmdMoveTo,
 		closuredef.MoveToRequest{})
-	if specserver.StatusOf(err) != im.StatusInvalidCommand {
-		t.Fatalf("MoveTo carrying no supported field: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidCommand)
+	if specserver.StatusOf(err) != contract.StatusInvalidCommand {
+		t.Fatalf("MoveTo carrying no supported field: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusInvalidCommand)
 	}
 	if len(h.moved) != 0 {
 		t.Errorf("a refused MoveTo must not reach the device, handler saw %v", h.moved)
@@ -291,7 +291,7 @@ func TestClosureControlCalibrateIsUnsupported(t *testing.T) {
 		t.Fatal("Calibrate must be refused without the Calibration feature")
 	}
 	var statusErr im.StatusCodeError
-	if !errors.As(err, &statusErr) || statusErr.MatterStatusCode() != im.StatusUnsupportedCommand {
+	if !errors.As(err, &statusErr) || statusErr.MatterStatusCode() != contract.StatusUnsupportedCommand {
 		t.Errorf("err = %v, want an UnsupportedCommand status", err)
 	}
 }
@@ -428,7 +428,7 @@ func TestClosureControlNoAttributeIsWritable(t *testing.T) {
 		}
 		// UNSUPPORTED_WRITE, not FAILURE: TC-ACE-2.2's write-access
 		// checker accepts nothing else for a read-only attribute.
-		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
+		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != contract.StatusUnsupportedWrite {
 			t.Errorf("attribute 0x%04X write refused with %v, want UNSUPPORTED_WRITE", id, err)
 		}
 	}
@@ -487,7 +487,7 @@ func TestClosureControlMoveToTagMapWithoutAnyFieldIsMalformed(t *testing.T) {
 	for _, fields := range []any{map[uint8]any{}, closuredef.MoveToRequest{}} {
 		_, err := invokeWire(context.Background(), s, closuredef.CmdMoveTo, fields)
 		var st im.StatusCodeError
-		if !errors.As(err, &st) || st.MatterStatusCode() != im.StatusInvalidCommand {
+		if !errors.As(err, &st) || st.MatterStatusCode() != contract.StatusInvalidCommand {
 			t.Fatalf("MoveTo(%T without fields) error = %v, want INVALID_COMMAND", fields, err)
 		}
 	}

@@ -11,8 +11,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/device"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestThermostatHostActivatePreset: the device facade reaches the kit's
@@ -62,7 +62,7 @@ func TestThermostatHostActivatePreset(t *testing.T) { //nolint:tparallel // the 
 
 	t.Run("an unknown handle is INVALID_COMMAND", func(t *testing.T) {
 		err := host.ActivatePreset(ctx, []byte("Away"))
-		if specserver.StatusOf(err) != im.StatusInvalidCommand {
+		if specserver.StatusOf(err) != contract.StatusInvalidCommand {
 			t.Fatalf("unknown handle: %v, want INVALID_COMMAND", err)
 		}
 		if st := srv.Get(); st.ActivePresetHandle == nil || !bytes.Equal(*st.ActivePresetHandle, home) {

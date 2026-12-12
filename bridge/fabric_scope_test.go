@@ -367,10 +367,10 @@ func TestFabricScopedEntryWithoutAnOwnerFailsThePath(t *testing.T) {
 				t.Fatal("no report")
 			}
 			wire := onWire(t, rep)
-			if len(wire) != 1 || !wire[0].IsStatus || wire[0].Status.Status != im.StatusFailure {
+			if len(wire) != 1 || !wire[0].IsStatus || wire[0].Status.Status != contract.StatusFailure {
 				t.Errorf("index %v filtered %v: %+v, want FAILURE for the path", index, filtered, wire)
 			}
-			if chunked := applyFabricScope(rep); !chunked.IsStatus || chunked.Status.Status != im.StatusFailure {
+			if chunked := applyFabricScope(rep); !chunked.IsStatus || chunked.Status.Status != contract.StatusFailure {
 				t.Errorf("index %v filtered %v: before chunking %+v, want FAILURE for the path", index, filtered, chunked)
 			}
 		}

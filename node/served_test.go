@@ -109,21 +109,21 @@ func TestReadServedAttributes(t *testing.T) {
 		endpoint  datatype.EndpointNumber
 		cluster   datatype.ClusterID
 		attribute datatype.AttributeID
-		status    im.StatusCode
+		status    contract.Status
 	}{
-		{0x7777, onoffdef.ClusterID, onoffdef.AttrOnOff, im.StatusUnsupportedEndpoint},
-		{ep, basicinfo.ClusterID, 0, im.StatusUnsupportedCluster},
-		{ep, onoffdef.ClusterID, 0x7777, im.StatusUnsupportedAttribute},
+		{0x7777, onoffdef.ClusterID, onoffdef.AttrOnOff, contract.StatusUnsupportedEndpoint},
+		{ep, basicinfo.ClusterID, 0, contract.StatusUnsupportedCluster},
+		{ep, onoffdef.ClusterID, 0x7777, contract.StatusUnsupportedAttribute},
 	} {
 		_, err := n.ReadAttribute(ctx, c.endpoint, c.cluster, c.attribute)
 		var se contract.StatusError
-		if !errors.As(err, &se) || se.Status != uint8(c.status) {
+		if !errors.As(err, &se) || se.Status != c.status {
 			t.Errorf("read %d/0x%04X/0x%04X: %v, want status 0x%02X", c.endpoint, c.cluster, c.attribute, err, uint8(c.status))
 		}
 	}
 	_, err = n.ReadCluster(ctx, ep, basicinfo.ClusterID)
 	var se contract.StatusError
-	if !errors.As(err, &se) || se.Status != uint8(im.StatusUnsupportedCluster) {
+	if !errors.As(err, &se) || se.Status != contract.StatusUnsupportedCluster {
 		t.Errorf("ReadCluster of an unserved cluster: %v", err)
 	}
 }
@@ -256,7 +256,7 @@ func TestReadClusterReportsFailedAttributes(t *testing.T) {
 	if served == nil || served.Status != 0 || served.Value != uint8(7) {
 		t.Fatalf("readable attribute %+v", served)
 	}
-	if failed == nil || failed.Status != uint8(im.StatusFailure) || failed.Value != nil {
+	if failed == nil || failed.Status != contract.StatusFailure || failed.Value != nil {
 		t.Fatalf("unreadable attribute %+v, want status FAILURE without a value", failed)
 	}
 	if _, err := n.ReadAttribute(ctx, num, cluster, unreadable); err == nil {
@@ -277,11 +277,11 @@ func TestReadClusterReportsFailedAttributes(t *testing.T) {
 	for _, a := range rep.Attributes {
 		wireValues = append(wireValues, uint32(a.Path.Attribute))
 	}
-	wireStatus := map[uint32]uint8{}
+	wireStatus := map[uint32]contract.Status{}
 	for _, st := range rep.Statuses {
-		wireStatus[uint32(st.Path.Attribute)] = uint8(st.Status)
+		wireStatus[uint32(st.Path.Attribute)] = st.Status
 	}
-	facadeStatus := map[uint32]uint8{}
+	facadeStatus := map[uint32]contract.Status{}
 	for _, v := range values {
 		if v.Status == 0 {
 			facadeValues = append(facadeValues, uint32(v.Attribute))
@@ -289,7 +289,7 @@ func TestReadClusterReportsFailedAttributes(t *testing.T) {
 			facadeStatus[uint32(v.Attribute)] = v.Status
 		}
 	}
-	if !slices.Equal(facadeValues, wireValues) || len(wireStatus) != 0 || facadeStatus[unreadable] != uint8(im.StatusFailure) {
+	if !slices.Equal(facadeValues, wireValues) || len(wireStatus) != 0 || facadeStatus[unreadable] != contract.StatusFailure {
 		t.Fatalf("facade values %v statuses %v, wire values %v statuses %v", facadeValues, facadeStatus, wireValues, wireStatus)
 	}
 }

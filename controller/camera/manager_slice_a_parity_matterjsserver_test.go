@@ -12,8 +12,8 @@ import (
 	"testing"
 
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The getCapabilities, resolveVideoStream, withEndpointLock and
@@ -185,7 +185,7 @@ func sliceAShortOfEncoders(state *cameraState, override func(*recordedInvoke) (a
 			return nil, nil
 		case cmdVideoStreamAllocate:
 			if snapshotStreamLive {
-				return nil, statusErr(im.StatusResourceExhausted)
+				return nil, statusErr(contract.StatusResourceExhausted)
 			}
 			return csdef.VideoStreamAllocateResponse{VideoStreamId: 11}, nil
 		}
@@ -197,7 +197,7 @@ func sliceAShortOfEncoders(state *cameraState, override func(*recordedInvoke) (a
 // sliceAVideoExhausted overrides every video allocate with ResourceExhausted.
 func sliceAVideoExhausted(r *recordedInvoke) (resp any, handled bool, err error) {
 	if r.command == cmdVideoStreamAllocate {
-		return nil, true, statusErr(im.StatusResourceExhausted)
+		return nil, true, statusErr(contract.StatusResourceExhausted)
 	}
 	return nil, false, nil
 }
@@ -212,7 +212,7 @@ func sliceAEncoderBudgeted(budget int) func(*recordedInvoke) (any, error) {
 			return nil, nil
 		}
 		if int(f.MaxResolution.Width)*int(f.MaxResolution.Height)*int(f.MaxFrameRate) > budget {
-			return nil, statusErr(im.StatusResourceExhausted)
+			return nil, statusErr(contract.StatusResourceExhausted)
 		}
 		return csdef.VideoStreamAllocateResponse{VideoStreamId: 40}, nil
 	}
@@ -416,7 +416,7 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 		m, io, _ := managerWith(fixtureState(), func(*recordedInvoke) (any, error) {
 			attempt++
 			if attempt == 1 {
-				return nil, statusErr(im.StatusDynamicConstraintError)
+				return nil, statusErr(contract.StatusDynamicConstraintError)
 			}
 			return csdef.VideoStreamAllocateResponse{VideoStreamId: 9}, nil
 		})
@@ -432,10 +432,10 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 	})
 
 	t.Run("fails immediately when the device calls the request structurally invalid", func(t *testing.T) {
-		m, io, _ := managerWith(fixtureState(), sliceAAlways(statusErr(im.StatusConstraintError)))
+		m, io, _ := managerWith(fixtureState(), sliceAAlways(statusErr(contract.StatusConstraintError)))
 		_, err := m.resolveVideoStream(t.Context(), sliceARequest(nil))
 		e := sliceAIncompatible(t, err)
-		if e.DeviceStatus == nil || *e.DeviceStatus != im.StatusConstraintError || !slices.Equal(e.Device, []string{"H265"}) {
+		if e.DeviceStatus == nil || *e.DeviceStatus != contract.StatusConstraintError || !slices.Equal(e.Device, []string{"H265"}) {
 			t.Errorf("err = %+v", e)
 		}
 		if n := len(io.recorded()); n != 1 {
@@ -444,10 +444,10 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 	})
 
 	t.Run("fails typed once narrowing is exhausted and the device still cannot serve the range", func(t *testing.T) {
-		m, io, _ := managerWith(fixtureState(), sliceAAlways(statusErr(im.StatusDynamicConstraintError)))
+		m, io, _ := managerWith(fixtureState(), sliceAAlways(statusErr(contract.StatusDynamicConstraintError)))
 		_, err := m.resolveVideoStream(t.Context(), sliceARequest(nil))
 		e := sliceAIncompatible(t, err)
-		if e.Reason != ReasonBounds || e.DeviceStatus == nil || *e.DeviceStatus != im.StatusDynamicConstraintError || !slices.Equal(e.Device, []string{"H265"}) {
+		if e.Reason != ReasonBounds || e.DeviceStatus == nil || *e.DeviceStatus != contract.StatusDynamicConstraintError || !slices.Equal(e.Device, []string{"H265"}) {
 			t.Errorf("err = %+v", e)
 		}
 		if n := len(io.recorded()); n <= 1 {
@@ -456,7 +456,7 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 	})
 
 	t.Run("propagates a device rejection the ladder does not know how to react to", func(t *testing.T) {
-		const unsupported = im.StatusCode(0x81)
+		const unsupported = contract.Status(0x81)
 		m, io, _ := managerWith(fixtureState(), sliceAAlways(statusErr(unsupported)))
 		_, err := m.resolveVideoStream(t.Context(), sliceARequest(nil))
 		if s, ok := deviceStatusOf(err); !ok || s != unsupported || isTyped(err) {
@@ -469,7 +469,7 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 
 	t.Run("hands out a stream of another usage when it meets the caller's bounds", func(t *testing.T) {
 		other := sliceAStream(func(s *allocatedVideoStream) { s.streamUsage, s.referenceCount = csdef.StreamUsageRecording, 1 })
-		m, io, _ := managerWith(sliceAWithStreams(other), sliceAAlways(statusErr(im.StatusResourceExhausted)))
+		m, io, _ := managerWith(sliceAWithStreams(other), sliceAAlways(statusErr(contract.StatusResourceExhausted)))
 		r, err := m.resolveVideoStream(t.Context(), sliceARequest(sliceAPinned1080p()))
 		sliceANoErr(t, err)
 		if r.streamID != 7 || len(io.recorded()) != 0 {
@@ -481,7 +481,7 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 		idle := sliceAStream(func(s *allocatedVideoStream) {
 			s.streamUsage, s.referenceCount, s.minBitRate, s.maxBitRate = csdef.StreamUsageRecording, 0, 100000, 200000
 		})
-		m, io, _ := managerWith(sliceAWithStreams(idle), sliceAAlways(statusErr(im.StatusResourceExhausted)))
+		m, io, _ := managerWith(sliceAWithStreams(idle), sliceAAlways(statusErr(contract.StatusResourceExhausted)))
 		r, err := m.resolveVideoStream(t.Context(), sliceARequest(nil))
 		sliceANoErr(t, err)
 		if r.streamID != 7 || !r.degraded || slices.Contains(io.commands(), cmdVideoStreamDeallocate) {
@@ -491,7 +491,7 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 
 	t.Run("hands out a stream outside the computed bit-rate range as degraded, not as a clean reuse", func(t *testing.T) {
 		starved := sliceAStream(func(s *allocatedVideoStream) { s.minBitRate, s.maxBitRate = 100000, 200000 })
-		m, _, _ := managerWith(sliceAWithStreams(starved), sliceAAlways(statusErr(im.StatusResourceExhausted)))
+		m, _, _ := managerWith(sliceAWithStreams(starved), sliceAAlways(statusErr(contract.StatusResourceExhausted)))
 		r, err := m.resolveVideoStream(t.Context(), sliceARequest(nil))
 		sliceANoErr(t, err)
 		if r.streamID != 7 || !r.degraded {
@@ -520,7 +520,7 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 				freed++
 			case cmdVideoStreamAllocate:
 				if freed == 0 {
-					return nil, statusErr(im.StatusResourceExhausted)
+					return nil, statusErr(contract.StatusResourceExhausted)
 				}
 				return csdef.VideoStreamAllocateResponse{VideoStreamId: 11}, nil
 			}
@@ -623,7 +623,7 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 		restored := false
 		m, io := sliceAShortOfEncoders(fixtureState(), func(r *recordedInvoke) (any, bool, error) {
 			if r.command == cmdVideoStreamAllocate {
-				return nil, true, statusErr(im.StatusResourceExhausted)
+				return nil, true, statusErr(contract.StatusResourceExhausted)
 			}
 			if r.command == cmdSnapshotStreamAllocate && restored {
 				return csdef.SnapshotStreamAllocateResponse{SnapshotStreamId: 8}, true, nil
@@ -651,7 +651,7 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 		})
 		m, io := sliceAShortOfEncoders(fixtureState(), func(r *recordedInvoke) (any, bool, error) {
 			if r.command == cmdSnapshotStreamDeallocate {
-				return nil, true, statusErr(im.StatusBusy)
+				return nil, true, statusErr(contract.StatusBusy)
 			}
 			return nil, false, nil
 		})
@@ -742,7 +742,7 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 	t.Run("stops claiming a snapshot stream the camera answers NotFound for", func(t *testing.T) {
 		m, io := sliceAShortOfEncoders(fixtureState(), func(r *recordedInvoke) (any, bool, error) {
 			if r.command == cmdSnapshotStreamDeallocate {
-				return nil, true, statusErr(im.StatusNotFound)
+				return nil, true, statusErr(contract.StatusNotFound)
 			}
 			return sliceAVideoExhausted(r)
 		})
@@ -770,7 +770,7 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 				freed = true
 			case cmdVideoStreamAllocate:
 				if !freed {
-					return nil, statusErr(im.StatusResourceExhausted)
+					return nil, statusErr(contract.StatusResourceExhausted)
 				}
 				return csdef.VideoStreamAllocateResponse{VideoStreamId: 11}, nil
 			}
@@ -795,7 +795,7 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 			case cmdCaptureSnapshot:
 				return sliceACapture, nil
 			case cmdVideoStreamAllocate:
-				return nil, statusErr(im.StatusResourceExhausted)
+				return nil, statusErr(contract.StatusResourceExhausted)
 			}
 			return nil, nil
 		})
@@ -822,7 +822,7 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 				freed++
 			case cmdVideoStreamAllocate:
 				if freed == 0 {
-					return nil, statusErr(im.StatusResourceExhausted)
+					return nil, statusErr(contract.StatusResourceExhausted)
 				}
 				return csdef.VideoStreamAllocateResponse{VideoStreamId: 11}, nil
 			}
@@ -848,7 +848,7 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 				freed++
 			case cmdVideoStreamAllocate:
 				if freed == 0 {
-					return nil, wrap(statusErr(im.StatusResourceExhausted))
+					return nil, wrap(statusErr(contract.StatusResourceExhausted))
 				}
 				return csdef.VideoStreamAllocateResponse{VideoStreamId: 11}, nil
 			}
@@ -883,7 +883,7 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 			case attempts == 1:
 				return csdef.VideoStreamAllocateResponse{VideoStreamId: 20}, nil
 			case freed == 0:
-				return nil, statusErr(im.StatusResourceExhausted)
+				return nil, statusErr(contract.StatusResourceExhausted)
 			}
 			return csdef.VideoStreamAllocateResponse{VideoStreamId: 30}, nil
 		})
@@ -917,7 +917,7 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 		st := sliceAWithStreams(first, second)
 		m, io, _ := managerWith(st, func(r *recordedInvoke) (any, error) {
 			if r.command == cmdVideoStreamAllocate {
-				return nil, statusErr(im.StatusResourceExhausted)
+				return nil, statusErr(contract.StatusResourceExhausted)
 			}
 			return nil, nil
 		})
@@ -981,7 +981,7 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 
 	t.Run("hands out an in-use stream as degraded when the caller stated no bounds", func(t *testing.T) {
 		busy := sliceAStream(func(s *allocatedVideoStream) { s.maxResolution = resolution{3840, 2160} })
-		m, _, _ := managerWith(sliceAWithStreams(busy), sliceAAlways(statusErr(im.StatusResourceExhausted)))
+		m, _, _ := managerWith(sliceAWithStreams(busy), sliceAAlways(statusErr(contract.StatusResourceExhausted)))
 		r, err := m.resolveVideoStream(t.Context(), sliceARequest(nil))
 		sliceANoErr(t, err)
 		if r.streamID != 7 || !r.degraded || r.video.minResolution != busy.minResolution || r.video.maxResolution != busy.maxResolution {
@@ -991,14 +991,14 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 
 	t.Run("fails rather than degrading when the caller pinned a resolution the stream cannot guarantee", func(t *testing.T) {
 		busy := sliceAStream(func(s *allocatedVideoStream) { s.minResolution = resolution{1280, 720} })
-		m, _, _ := managerWith(sliceAWithStreams(busy), sliceAAlways(statusErr(im.StatusResourceExhausted)))
+		m, _, _ := managerWith(sliceAWithStreams(busy), sliceAAlways(statusErr(contract.StatusResourceExhausted)))
 		_, err := m.resolveVideoStream(t.Context(), sliceARequest(sliceAPinned1080p()))
 		sliceAExhausted(t, err)
 	})
 
 	t.Run("hands a pinned caller a stream that meets its pins exactly", func(t *testing.T) {
 		busy := sliceAStream(func(s *allocatedVideoStream) { s.minBitRate, s.maxBitRate = 100000, 200000 })
-		m, _, _ := managerWith(sliceAWithStreams(busy), sliceAAlways(statusErr(im.StatusResourceExhausted)))
+		m, _, _ := managerWith(sliceAWithStreams(busy), sliceAAlways(statusErr(contract.StatusResourceExhausted)))
 		r, err := m.resolveVideoStream(t.Context(), sliceARequest(sliceAPinned1080p()))
 		sliceANoErr(t, err)
 		pin := resolution{1920, 1080}
@@ -1129,7 +1129,7 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 			}
 			attempts++
 			if attempts == 1 {
-				return nil, statusErr(im.StatusResourceExhausted)
+				return nil, statusErr(contract.StatusResourceExhausted)
 			}
 			return csdef.VideoStreamAllocateResponse{VideoStreamId: 42}, nil
 		})
@@ -1222,7 +1222,7 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 			case allocates == 1:
 				return csdef.VideoStreamAllocateResponse{VideoStreamId: 30}, nil
 			case freed < 2:
-				return nil, statusErr(im.StatusResourceExhausted)
+				return nil, statusErr(contract.StatusResourceExhausted)
 			}
 			return csdef.VideoStreamAllocateResponse{VideoStreamId: 44}, nil
 		})
@@ -1292,7 +1292,7 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 	})
 
 	t.Run("fails typed with the allocated list once the ladder is exhausted", func(t *testing.T) {
-		m, io, _ := managerWith(sliceAWithStreams(sliceAContained()), sliceAAlways(statusErr(im.StatusResourceExhausted)))
+		m, io, _ := managerWith(sliceAWithStreams(sliceAContained()), sliceAAlways(statusErr(contract.StatusResourceExhausted)))
 		_, err := m.resolveVideoStream(t.Context(), sliceARequest(sliceAMax720p()))
 		e := sliceAExhausted(t, err)
 		if !slices.Equal(e.Allocated, []OccupyingStream{{Kind: StreamVideo, StreamID: 7, ReferenceCount: 1}}) {
@@ -1368,7 +1368,7 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 // answers anything else with nothing.
 func sliceAVideoOnlyExhausted(r *recordedInvoke) (any, error) {
 	if r.command == cmdVideoStreamAllocate {
-		return nil, statusErr(im.StatusResourceExhausted)
+		return nil, statusErr(contract.StatusResourceExhausted)
 	}
 	return nil, nil
 }
@@ -1384,7 +1384,7 @@ func sliceAFreeThenAllocate(freed *int, need int, id uint16) func(*recordedInvok
 			return nil, nil
 		}
 		if *freed < need {
-			return nil, statusErr(im.StatusResourceExhausted)
+			return nil, statusErr(contract.StatusResourceExhausted)
 		}
 		return csdef.VideoStreamAllocateResponse{VideoStreamId: id}, nil
 	}
@@ -1606,7 +1606,7 @@ func TestSliceAResolveAudioStreamParityMatterjsServer(t *testing.T) {
 			s.video = []allocatedVideoStream{sliceAStream(func(v *allocatedVideoStream) { v.videoStreamID, v.keyFrameInterval = 8, 4000 })}
 			s.audio = []allocatedAudioStream{sliceAAudioStream()}
 		})
-		m, _, _ := managerWith(occupied, sliceAAlways(statusErr(im.StatusResourceExhausted)))
+		m, _, _ := managerWith(occupied, sliceAAlways(statusErr(contract.StatusResourceExhausted)))
 		_, err := sliceAResolveAudio(t.Context(), m, nil, &audioHints{bitRate: 32000})
 		e := sliceAExhausted(t, err)
 		if e.Error() != "Camera has no capacity for this stream" ||
@@ -1617,17 +1617,17 @@ func TestSliceAResolveAudioStreamParityMatterjsServer(t *testing.T) {
 	})
 
 	t.Run("raises the device's own error when a caller that asked for audio meets a status the ladder does not know", func(t *testing.T) {
-		m, _, _ := managerWith(fixtureState(), sliceAAlways(statusErr(im.StatusBusy)))
+		m, _, _ := managerWith(fixtureState(), sliceAAlways(statusErr(contract.StatusBusy)))
 		_, err := sliceAResolveAudio(t.Context(), m, nil, &audioHints{bitRate: 32000})
-		if s, ok := deviceStatusOf(err); isTyped(err) || !ok || s != im.StatusBusy {
+		if s, ok := deviceStatusOf(err); isTyped(err) || !ok || s != contract.StatusBusy {
 			t.Errorf("err = %v, want the device's Busy", err)
 		}
 	})
 
 	t.Run("fails typed when a caller that asked for audio meets a device that rejects the range", func(t *testing.T) {
-		m, _, _ := managerWith(fixtureState(), sliceAAlways(statusErr(im.StatusDynamicConstraintError)))
+		m, _, _ := managerWith(fixtureState(), sliceAAlways(statusErr(contract.StatusDynamicConstraintError)))
 		_, err := sliceAResolveAudio(t.Context(), m, nil, &audioHints{bitRate: 32000})
-		if e := sliceAIncompatible(t, err); e.DeviceStatus == nil || *e.DeviceStatus != im.StatusDynamicConstraintError {
+		if e := sliceAIncompatible(t, err); e.DeviceStatus == nil || *e.DeviceStatus != contract.StatusDynamicConstraintError {
 			t.Errorf("deviceStatus = %v, want DynamicConstraintError", e.DeviceStatus)
 		}
 	})

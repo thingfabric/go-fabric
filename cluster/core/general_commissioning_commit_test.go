@@ -19,7 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -247,7 +246,7 @@ func TestGencomm_AGroupSubjectHoldsNoFailSafe(t *testing.T) {
 		t.Fatalf("fabrics = %+v after a group's CommissioningComplete, want fabric %d pending", fabrics, idx)
 	}
 	for _, seconds := range []uint16{0, 60} {
-		if resp, err := r.gc.MatterInvoke(contract.WithSubject(ctx, group), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds}); specserver.StatusOf(err) != im.StatusUnsupportedAccess {
+		if resp, err := r.gc.MatterInvoke(contract.WithSubject(ctx, group), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds}); specserver.StatusOf(err) != contract.StatusUnsupportedAccess {
 			t.Fatalf("ArmFailSafe(%d) from a group = %+v, %v; want UnsupportedAccess", seconds, resp, err)
 		}
 	}

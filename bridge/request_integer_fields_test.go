@@ -6,6 +6,7 @@ package bridge
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -55,14 +56,14 @@ func TestRequestIntegerFieldOfAnotherTypeAnsweredFailure(t *testing.T) {
 		name   string
 		opcode uint8
 		body   func(enc *tlv.Encoder, end func())
-		want   im.StatusCode
+		want   contract.Status
 	}{
 		{"read AttributePathIB endpoint as int8", im.OpcodeReadRequest, func(enc *tlv.Encoder, end func()) {
 			enc.StartArray(tlv.ContextTag(0))
 			attrPath(enc, end, func() { enc.PutInt(tlv.ContextTag(2), 0) })
 			end()
 			enc.PutBool(tlv.ContextTag(3), false)
-		}, im.StatusFailure},
+		}, contract.StatusFailure},
 		{"read DataVersionFilter DataVersion as a string", im.OpcodeReadRequest, func(enc *tlv.Encoder, end func()) {
 			enc.StartArray(tlv.ContextTag(0))
 			attrPath(enc, end, func() { enc.PutUint(tlv.ContextTag(2), 0) })
@@ -77,7 +78,7 @@ func TestRequestIntegerFieldOfAnotherTypeAnsweredFailure(t *testing.T) {
 			enc.PutUTF8(tlv.ContextTag(1), "1")
 			end()
 			end()
-		}, im.StatusFailure},
+		}, contract.StatusFailure},
 		{"read EventFilter EventMin as int8", im.OpcodeReadRequest, func(enc *tlv.Encoder, end func()) {
 			enc.StartArray(tlv.ContextTag(1))
 			enc.StartList(tlv.AnonymousTag())
@@ -90,7 +91,7 @@ func TestRequestIntegerFieldOfAnotherTypeAnsweredFailure(t *testing.T) {
 			end()
 			end()
 			enc.PutBool(tlv.ContextTag(3), false)
-		}, im.StatusFailure},
+		}, contract.StatusFailure},
 		{"subscribe MinIntervalFloor as int8", im.OpcodeSubscribeRequest, func(enc *tlv.Encoder, end func()) {
 			enc.PutBool(tlv.ContextTag(0), false)
 			enc.PutInt(tlv.ContextTag(1), 0)
@@ -99,7 +100,7 @@ func TestRequestIntegerFieldOfAnotherTypeAnsweredFailure(t *testing.T) {
 			attrPath(enc, end, func() { enc.PutUint(tlv.ContextTag(2), 0) })
 			end()
 			enc.PutBool(tlv.ContextTag(7), false)
-		}, im.StatusFailure},
+		}, contract.StatusFailure},
 		{"invoke CommandPathIB cluster as a string", im.OpcodeInvokeRequest, func(enc *tlv.Encoder, end func()) {
 			enc.PutBool(tlv.ContextTag(0), false)
 			enc.PutBool(tlv.ContextTag(1), false)
@@ -114,7 +115,7 @@ func TestRequestIntegerFieldOfAnotherTypeAnsweredFailure(t *testing.T) {
 			end()
 			end()
 			end()
-		}, im.StatusFailure},
+		}, contract.StatusFailure},
 		{"write AttributeDataIB DataVersion as int8", im.OpcodeWriteRequest, func(enc *tlv.Encoder, end func()) {
 			enc.PutBool(tlv.ContextTag(0), false)
 			enc.PutBool(tlv.ContextTag(1), false)
@@ -129,10 +130,10 @@ func TestRequestIntegerFieldOfAnotherTypeAnsweredFailure(t *testing.T) {
 			enc.PutUTF8(tlv.ContextTag(2), "x")
 			end()
 			end()
-		}, im.StatusFailure},
+		}, contract.StatusFailure},
 		{"timed Timeout as int16", im.OpcodeTimedRequest, func(enc *tlv.Encoder, _ func()) {
 			enc.PutInt16(tlv.ContextTag(0), 1000)
-		}, im.StatusFailure},
+		}, contract.StatusFailure},
 		{"subscribe MinIntervalFloor 65536 (range)", im.OpcodeSubscribeRequest, func(enc *tlv.Encoder, end func()) {
 			enc.PutBool(tlv.ContextTag(0), false)
 			enc.PutUint32(tlv.ContextTag(1), 0x10000)
@@ -141,7 +142,7 @@ func TestRequestIntegerFieldOfAnotherTypeAnsweredFailure(t *testing.T) {
 			attrPath(enc, end, func() { enc.PutUint(tlv.ContextTag(2), 0) })
 			end()
 			enc.PutBool(tlv.ContextTag(7), false)
-		}, im.StatusConstraintError},
+		}, contract.StatusConstraintError},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

@@ -31,6 +31,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	admincommdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	commctrldef "thingfabric.dev/go-fabric/cluster/spec/commissionercontrol"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/commissioner"
@@ -292,7 +293,7 @@ func TestLiveCommissionerControl(t *testing.T) {
 
 	label := "Test Ecosystem"
 	res, err := ctlA.Invoke(ctx, epA, commctrldef.RequestCommissioningApprovalRequest{RequestId: ccRequestID, VendorId: 0xFFF1, ProductId: 0x8001, Label: &label}, interaction.InvokeOptions{})
-	if err != nil || res.Status != im.StatusSuccess {
+	if err != nil || res.Status != contract.StatusSuccess {
 		t.Fatalf("RequestCommissioningApproval: %+v %v", res, err)
 	}
 	var ev commctrldef.CommissioningRequestResultEvent
@@ -358,6 +359,6 @@ func TestLiveCommissionerControl(t *testing.T) {
 	// is taken.
 	waitLive(t, "A taking a new request", func() bool {
 		res, err = ctlA.Invoke(ctx, epA, commctrldef.RequestCommissioningApprovalRequest{RequestId: ccRequestID + 1, VendorId: 0xFFF1, ProductId: 0x8001}, interaction.InvokeOptions{})
-		return err == nil && res.Status == im.StatusSuccess
+		return err == nil && res.Status == contract.StatusSuccess
 	})
 }

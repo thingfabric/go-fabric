@@ -18,7 +18,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // lockedBuffer is a log sink safe for the handler's concurrent writes.
@@ -77,13 +76,13 @@ func TestScenesStoreRefusalReachesTheCaller(t *testing.T) {
 	}))
 	s := scenesErrServer(t, st)
 	ctx := context.Background()
-	if r := invoke(t, s, 0x04, scenesdef.StoreSceneRequest{GroupId: 0x0101, SceneId: 1}).(core.SceneStatusResponse); r.Status != im.StatusSuccess {
+	if r := invoke(t, s, 0x04, scenesdef.StoreSceneRequest{GroupId: 0x0101, SceneId: 1}).(core.SceneStatusResponse); r.Status != contract.StatusSuccess {
 		t.Fatalf("StoreScene = %v", r.Status)
 	}
 	s.StoreGlobalScene(ctx, 2)
 
 	refuse = true
-	if r := invoke(t, s, 0x04, scenesdef.StoreSceneRequest{GroupId: 0x0101, SceneId: 2}).(core.SceneStatusResponse); r.Status != im.StatusFailure {
+	if r := invoke(t, s, 0x04, scenesdef.StoreSceneRequest{GroupId: 0x0101, SceneId: 2}).(core.SceneStatusResponse); r.Status != contract.StatusFailure {
 		t.Fatalf("StoreScene with the store refusing = %v, want FAILURE", r.Status)
 	}
 	if got := logs.String(); !strings.Contains(got, "level=ERROR") || !strings.Contains(got, refused.Error()) {
@@ -143,7 +142,7 @@ func TestScenesUnloadedTableReachesTheCaller(t *testing.T) {
 	}
 	_, err = s.MatterInvoke(fabric1, 0x04, scenesdef.StoreSceneRequest{GroupId: 0x0101, SceneId: 2})
 	var se *spec.StatusError
-	if !errors.As(err, &se) || se.Status != im.StatusFailure || !errors.Is(err, unavailable) {
+	if !errors.As(err, &se) || se.Status != contract.StatusFailure || !errors.Is(err, unavailable) {
 		t.Errorf("StoreScene on an unloaded table = %v, want FAILURE wrapping the store's error", err)
 	}
 	if err := s.MatterDropFabric(ctx, 1); !errors.Is(err, unavailable) {

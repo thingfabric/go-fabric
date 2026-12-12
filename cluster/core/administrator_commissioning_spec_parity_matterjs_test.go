@@ -47,7 +47,7 @@ func TestAdmCommTakesTheGeneratedOpenWindowRequest(t *testing.T) {
 	}
 	for _, fields := range []any{nil, (*admdef.OpenCommissioningWindowRequest)(nil), (*core.OpenWindowParams)(nil)} {
 		_, err := ac.MatterInvoke(ctx, admdef.CmdOpenCommissioningWindow, fields)
-		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusInvalidCommand {
+		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != contract.StatusInvalidCommand {
 			t.Errorf("%T: %v, want INVALID_COMMAND", fields, err)
 		}
 	}

@@ -29,6 +29,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -152,7 +153,7 @@ func (d *attestingDevice) handler(t *testing.T) func(imRequest) (uint8, []byte, 
 			d.mu.Lock()
 			d.addedRoot = true
 			d.mu.Unlock()
-			return im.OpcodeInvokeResponse, invokeStatusOf(path, im.StatusFailure), true
+			return im.OpcodeInvokeResponse, invokeStatusOf(path, contract.StatusFailure), true
 		}
 		return 0, nil, false
 	}

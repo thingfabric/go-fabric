@@ -20,8 +20,6 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
-
-	"thingfabric.dev/go-fabric/im"
 )
 
 // Siblings resolves the current value of a sibling attribute a constraint
@@ -54,14 +52,14 @@ type Siblings func(attrID datatype.AttributeID) (any, bool)
 // the bridge decoded into a type the attribute does not hold.
 func (i *Elements) ValidateWrite(attrID datatype.AttributeID, value any, peers Siblings) (any, error) {
 	if attrID >= spec.AttrGeneratedCommandList && attrID <= spec.AttrClusterRevision {
-		return nil, spec.Errorf(im.StatusUnsupportedWrite, "%s: global attribute 0x%04X is read-only", i.def.Name, attrID)
+		return nil, spec.Errorf(contract.StatusUnsupportedWrite, "%s: global attribute 0x%04X is read-only", i.def.Name, attrID)
 	}
 	a := i.def.Attribute(attrID)
 	if a == nil || !i.Serves(attrID) {
-		return nil, spec.Errorf(im.StatusUnsupportedAttribute, "%s: attribute 0x%04X is not served", i.def.Name, attrID)
+		return nil, spec.Errorf(contract.StatusUnsupportedAttribute, "%s: attribute 0x%04X is not served", i.def.Name, attrID)
 	}
 	if !a.Writable() {
-		return nil, spec.Errorf(im.StatusUnsupportedWrite, "%s: attribute %s is read-only", i.def.Name, a.Name)
+		return nil, spec.Errorf(contract.StatusUnsupportedWrite, "%s: attribute %s is read-only", i.def.Name, a.Name)
 	}
 	t, c := held(a.Type, a.Constraint, a.Relaxed)
 	// A named scalar type is judged by its underlying kind, as CheckValue
@@ -71,7 +69,7 @@ func (i *Elements) ValidateWrite(attrID datatype.AttributeID, value any, peers S
 		return nil, err
 	}
 	if c.In != "" && v != nil && !i.inPeer(c.In, v, peers) {
-		return nil, spec.Errorf(im.StatusConstraintError, "%s: %s %v is not one of the values allowed by %q", i.def.Name, a.Name, v, a.Constraint.Text)
+		return nil, spec.Errorf(contract.StatusConstraintError, "%s: %s %v is not one of the values allowed by %q", i.def.Name, a.Name, v, a.Constraint.Text)
 	}
 	return v, nil
 }
@@ -126,7 +124,7 @@ func (i *Elements) inPeer(in string, v any, peers Siblings) bool {
 func (i *Elements) CheckValue(attrID datatype.AttributeID, value any, peers Siblings) (any, error) {
 	a := i.def.Attribute(attrID)
 	if a == nil {
-		return nil, spec.Errorf(im.StatusUnsupportedAttribute, "%s: attribute 0x%04X is not defined", i.def.Name, attrID)
+		return nil, spec.Errorf(contract.StatusUnsupportedAttribute, "%s: attribute 0x%04X is not defined", i.def.Name, attrID)
 	}
 	// The bits of a feature map are the feature selection itself, which a
 	// bit's conformance is judged against (state/validation/ValueValidator.ts:227-231 at
@@ -149,7 +147,7 @@ func (i *Elements) checkValueIn(name string, t spec.Type, nullable bool, c spec.
 		if nullable {
 			return nil, nil
 		}
-		return nil, spec.Errorf(im.StatusConstraintError, "%s: %s is not nullable", i.def.Name, name)
+		return nil, spec.Errorf(contract.StatusConstraintError, "%s: %s is not nullable", i.def.Name, name)
 	}
 	var (
 		v   any
@@ -163,7 +161,7 @@ func (i *Elements) checkValueIn(name string, t spec.Type, nullable bool, c spec.
 			// packages/node/src/behavior/state/validation/ValueValidator.ts:162-185
 			// at db91886c (createEnumValidator: UnknownEnumValueError, the
 			// only check for a value the enum does not define).
-			return nil, spec.Errorf(im.StatusConstraintError, "%s: %s: Matter does not define the enum value %d for %s: %w", i.def.Name, name, n, t.Enum.Name, ErrUnknownEnumValue)
+			return nil, spec.Errorf(contract.StatusConstraintError, "%s: %s: Matter does not define the enum value %d for %s: %w", i.def.Name, name, n, t.Enum.Name, ErrUnknownEnumValue)
 		}
 		if n, ok := v.(uint64); ok && why == "" && scope.bits && t.Kind == spec.KindBitmap && t.Bitmap != nil {
 			if err := i.checkBitConformance(name, t.Bitmap, n); err != nil {
@@ -195,7 +193,7 @@ func (i *Elements) checkValueIn(name string, t spec.Type, nullable bool, c spec.
 		return value, nil
 	}
 	if why != "" {
-		return nil, spec.Errorf(im.StatusConstraintError, "%s: %s %s", i.def.Name, name, why)
+		return nil, spec.Errorf(contract.StatusConstraintError, "%s: %s %s", i.def.Name, name, why)
 	}
 	return v, nil
 }
@@ -292,7 +290,7 @@ func (i *Elements) checkBitConformance(name string, b *spec.Bitmap, n uint64) er
 		default:
 		}
 		if refused {
-			return spec.Errorf(im.StatusConstraintError, "%s: %s.%s: conformance %q: Matter does not allow you to set this value: %w",
+			return spec.Errorf(contract.StatusConstraintError, "%s: %s.%s: conformance %q: Matter does not allow you to set this value: %w",
 				i.def.Name, name, m.Name, m.Conformance.Text, ErrConformance)
 		}
 	}
@@ -361,14 +359,14 @@ func (i *Elements) checkLength(t spec.Type, c spec.Constraint, value any, peers 
 func (i *Elements) checkList(name string, t spec.Type, c spec.Constraint, value any, peers Siblings, scope nameScope) error {
 	rv := reflect.ValueOf(value)
 	if rv.Kind() != reflect.Slice && rv.Kind() != reflect.Array {
-		return spec.Errorf(im.StatusConstraintError, "%s: %s %v is not a list", i.def.Name, name, value)
+		return spec.Errorf(contract.StatusConstraintError, "%s: %s %v is not a list", i.def.Name, name, value)
 	}
 	if !i.satisfies(c, float64(rv.Len()), peers) {
 		// The list's own constraint, then its entries: each error to
 		// scope.reject (matter.js
 		// packages/node/src/behavior/state/validation/ValueValidator.ts:500-508,
 		// the entries :481-493, at b25ed960).
-		if err := scope.reject(spec.Errorf(im.StatusConstraintError, "%s: %s length %d violates %q", i.def.Name, name, rv.Len(), c.Text)); err != nil {
+		if err := scope.reject(spec.Errorf(contract.StatusConstraintError, "%s: %s length %d violates %q", i.def.Name, name, rv.Len(), c.Text)); err != nil {
 			return err
 		}
 	}
@@ -423,7 +421,7 @@ func (i *Elements) checkStruct(name string, s *spec.Struct, value any, scope nam
 		rv = rv.Elem()
 	}
 	if rv.Kind() != reflect.Struct {
-		return spec.Errorf(im.StatusConstraintError, "%s: %s %v is not a struct", i.def.Name, name, value)
+		return spec.Errorf(contract.StatusConstraintError, "%s: %s %v is not a struct", i.def.Name, name, value)
 	}
 	if s == nil {
 		return nil
@@ -434,7 +432,7 @@ func (i *Elements) checkStruct(name string, s *spec.Struct, value any, scope nam
 		}
 		fv := definitionField(rv, f.Name)
 		if !fv.IsValid() {
-			return spec.Errorf(im.StatusConstraintError, "%s: %s has no field %s", i.def.Name, name, f.Name)
+			return spec.Errorf(contract.StatusConstraintError, "%s: %s has no field %s", i.def.Name, name, f.Name)
 		}
 		if fv.Kind() == reflect.Pointer {
 			if fv.IsNil() {

@@ -6,6 +6,7 @@ package bridge
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
@@ -31,7 +32,7 @@ func TestRefusedReportIsClosedByItsWaiterOnly(t *testing.T) {
 		const exch datatype.ExchangeID = 0x4242
 		b.rememberReportExchange(sub.ID, paseTestSessionID, exch)
 		wait := b.armStatusResponseWait(paseTestSessionID, exch, true)
-		body, err := EncodeStatusResponse(im.StatusResponse{Status: im.StatusFailure})
+		body, err := EncodeStatusResponse(im.StatusResponse{Status: contract.StatusFailure})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -39,7 +40,7 @@ func TestRefusedReportIsClosedByItsWaiterOnly(t *testing.T) {
 		hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 9}
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeStatusResponse, ExchangeID: exch, Initiator: false}
 		_ = b.absorbStatusResponse(peerAddr, hdr, proto, body)
-		if answer := <-wait; answer.status != im.StatusFailure || answer.undecodable {
+		if answer := <-wait; answer.status != contract.StatusFailure || answer.undecodable {
 			t.Fatalf("the waiting reporter got %+v, want Failure", answer)
 		}
 		if _, err := m.Get(sub.ID); err != nil {

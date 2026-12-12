@@ -227,8 +227,8 @@ const fsAdmin datatype.NodeID = 0x0000_0000_0001_B669
 func commandAs(fabric datatype.FabricIndex, ep datatype.EndpointNumber, clusterID datatype.ClusterID, cmdID datatype.CommandID) context.Context {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, NodeID: fsAdmin})
 	ctx = im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: ep, Cluster: clusterID, Command: cmdID})
-	return im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) im.StatusCode {
-		return im.StatusSuccess
+	return im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {
+		return contract.StatusSuccess
 	})
 }
 
@@ -304,7 +304,7 @@ func readAs(t *testing.T, d im.Dispatcher, ep datatype.EndpointNumber, srv contr
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: filtered})
 	path := im.ConcreteAttributePath{Endpoint: ep, Cluster: srv.MatterDescribe().ID, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	results := d.Read(ctx, contract.SubjectOf(ctx), path)
-	if len(results) != 1 || results[0].Status != im.StatusSuccess {
+	if len(results) != 1 || results[0].Status != contract.StatusSuccess {
 		t.Fatalf("endpoint %d 0x%04X/0x%04X: read %+v", ep, path.Cluster, attr, results)
 	}
 	b, err := bridge.AttributeValueTLV(results[0].Value.Value)

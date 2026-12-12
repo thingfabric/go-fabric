@@ -21,7 +21,6 @@ import (
 	commctrldef "thingfabric.dev/go-fabric/cluster/spec/commissionercontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/setup"
 	"thingfabric.dev/go-fabric/secure/spake2"
 )
@@ -301,13 +300,13 @@ func requestFields[T any](fields any) (T, bool) {
 func (c *CommissionerControl) requestCommissioningApproval(ctx context.Context, fields any) (any, error) {
 	req, ok := requestFields[commctrldef.RequestCommissioningApprovalRequest](fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "CommissionerControl: RequestCommissioningApproval payload %T", fields)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "CommissionerControl: RequestCommissioningApproval payload %T", fields)
 	}
 	clientNodeID := caseSubject(ctx)
 	if clientNodeID == 0 {
 		c.log.Warn("matter.commissioner_control.approval_not_case",
 			slog.String("message", "Commissioning approval request not executed via CASE session, failing with UNSUPPORTED_ACCESS"))
-		return nil, spec.Errorf(im.StatusUnsupportedAccess, "CommissionerControl: RequestCommissioningApproval needs a CASE session")
+		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "CommissionerControl: RequestCommissioningApproval needs a CASE session")
 	}
 	fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric()
 	request := CommissioningApprovalRequest{
@@ -317,7 +316,7 @@ func (c *CommissionerControl) requestCommissioningApproval(ctx context.Context, 
 	c.mu.Lock()
 	if c.closed || c.step != ccIdle {
 		c.mu.Unlock()
-		return nil, spec.Errorf(im.StatusFailure, "CommissionerControl: a commissioning request is open already")
+		return nil, spec.Errorf(contract.StatusFailure, "CommissionerControl: a commissioning request is open already")
 	}
 	c.step, c.request = ccApproving, request
 	c.wg.Add(1)
@@ -395,18 +394,18 @@ func (c *CommissionerControl) reset() {
 func (c *CommissionerControl) commissionNode(ctx context.Context, fields any) (any, error) {
 	req, ok := requestFields[commctrldef.CommissionNodeRequest](fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "CommissionerControl: CommissionNode payload %T", fields)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "CommissionerControl: CommissionNode payload %T", fields)
 	}
 	// The generated decoder holds ResponseTimeoutSeconds to 30-120
 	// (CCC:189-194); a payload built in process is checked here.
 	if req.ResponseTimeoutSeconds < 30 || req.ResponseTimeoutSeconds > 120 {
-		return nil, spec.Errorf(im.StatusConstraintError, "CommissionerControl: invalid responseTimeoutSeconds %d", req.ResponseTimeoutSeconds)
+		return nil, spec.Errorf(contract.StatusConstraintError, "CommissionerControl: invalid responseTimeoutSeconds %d", req.ResponseTimeoutSeconds)
 	}
 	clientNodeID := caseSubject(ctx)
 	if clientNodeID == 0 {
 		c.log.Warn("matter.commissioner_control.commission_not_case",
 			slog.String("message", "Commission node request not executed via CASE session, failing with UNSUPPORTED_ACCESS"))
-		return nil, spec.Errorf(im.StatusUnsupportedAccess, "CommissionerControl: CommissionNode needs a CASE session")
+		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "CommissionerControl: CommissionNode needs a CASE session")
 	}
 	fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric()
 	request, err := c.validateCommissionNode(clientNodeID, fabricIndex, req.RequestId)
@@ -416,12 +415,12 @@ func (c *CommissionerControl) commissionNode(ctx context.Context, fields any) (a
 	rc, resp, err := c.windowParams(request, time.Duration(req.ResponseTimeoutSeconds)*time.Second)
 	if err != nil {
 		c.reset()
-		return nil, spec.Errorf(im.StatusFailure, "CommissionerControl: window parameters: %w", err)
+		return nil, spec.Errorf(contract.StatusFailure, "CommissionerControl: window parameters: %w", err)
 	}
 	c.mu.Lock()
 	if c.closed {
 		c.mu.Unlock()
-		return nil, spec.Errorf(im.StatusFailure, "CommissionerControl: closed")
+		return nil, spec.Errorf(contract.StatusFailure, "CommissionerControl: closed")
 	}
 	c.wg.Add(1)
 	c.mu.Unlock()
@@ -439,17 +438,17 @@ func (c *CommissionerControl) validateCommissionNode(clientNodeID datatype.NodeI
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.step != ccWaitCommissionNode {
-		return CommissioningApprovalRequest{}, spec.Errorf(im.StatusFailure, "CommissionerControl: no approved request waits")
+		return CommissioningApprovalRequest{}, spec.Errorf(contract.StatusFailure, "CommissionerControl: no approved request waits")
 	}
 	if c.request.ClientNodeID != clientNodeID || c.request.FabricIndex != fabricIndex {
-		return CommissioningApprovalRequest{}, spec.Errorf(im.StatusFailure, "CommissionerControl: CommissionNode from another client than the request")
+		return CommissioningApprovalRequest{}, spec.Errorf(contract.StatusFailure, "CommissionerControl: CommissionNode from another client than the request")
 	}
 	if c.request.RequestID != requestID {
-		return CommissioningApprovalRequest{}, spec.Errorf(im.StatusFailure, "CommissionerControl: unknown request id 0x%016X", requestID)
+		return CommissioningApprovalRequest{}, spec.Errorf(contract.StatusFailure, "CommissionerControl: unknown request id 0x%016X", requestID)
 	}
 	if c.cfg.ApprovalValidity > 0 && c.now().Sub(c.approvedAt) > c.cfg.ApprovalValidity {
 		c.step, c.request, c.approvedAt = ccIdle, CommissioningApprovalRequest{}, time.Time{}
-		return CommissioningApprovalRequest{}, spec.Errorf(im.StatusFailure, "CommissionerControl: the approval of request 0x%016X expired", requestID)
+		return CommissioningApprovalRequest{}, spec.Errorf(contract.StatusFailure, "CommissionerControl: the approval of request 0x%016X expired", requestID)
 	}
 	c.step = ccStartCommissionNode
 	return c.request, nil

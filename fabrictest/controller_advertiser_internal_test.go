@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -88,12 +88,12 @@ func TestControllerAdvertiser(t *testing.T) {
 // *StatusError.
 func TestEventStatusError(t *testing.T) {
 	t.Parallel()
-	err := error(&eventStatusError{StatusError: client.StatusError{Status: im.StatusUnsupportedEvent}, path: client.EventPath{Endpoint: 1, Cluster: 0x28, Event: 2}})
+	err := error(&eventStatusError{StatusError: client.StatusError{Status: contract.StatusUnsupportedEvent}, path: client.EventPath{Endpoint: 1, Cluster: 0x28, Event: 2}})
 	if !strings.HasSuffix(err.Error(), " for event 1/0x0028/0x02") {
 		t.Fatalf("Error() = %q", err.Error())
 	}
 	var st *client.StatusError
-	if !errors.As(err, &st) || st.Status != im.StatusUnsupportedEvent {
+	if !errors.As(err, &st) || st.Status != contract.StatusUnsupportedEvent {
 		t.Fatalf("errors.As: %v", st)
 	}
 }

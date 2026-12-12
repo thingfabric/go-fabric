@@ -26,7 +26,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestSuggestionExpiresOnTheTimer pins the reference delegate's expiry
@@ -103,7 +102,7 @@ func TestAddRemovesExpiredSuggestionsAfterTheFullCheck(t *testing.T) {
 		}
 	}
 	clk.StepWall(31 * time.Minute) // the Matter time moves, the timer does not fire
-	if _, err := addSuggestion(srv, handleA, nil, 30); statusOfErr(t, err) != im.StatusResourceExhausted {
+	if _, err := addSuggestion(srv, handleA, nil, 30); statusOfErr(t, err) != contract.StatusResourceExhausted {
 		t.Errorf("full of expired suggestions: %v, want RESOURCE_EXHAUSTED", err)
 	}
 	if err := removeSuggestion(srv, 5); err != nil { // the remove drops the four expired ones too
@@ -351,13 +350,13 @@ func TestSuggestionConfiguration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := addSuggestion(never, handleB, nil, 30); statusOfErr(t, err) != im.StatusInvalidInState {
+	if _, err := addSuggestion(never, handleB, nil, 30); statusOfErr(t, err) != contract.StatusInvalidInState {
 		t.Errorf("no Matter time: %v, want INVALID_IN_STATE", err)
 	}
 	// The time arrives with AttachMatterTime, a node's as the server joins
 	// its topology; nil leaves it as it is.
 	never.AttachMatterTime(nil)
-	if _, err := addSuggestion(never, handleB, nil, 30); statusOfErr(t, err) != im.StatusInvalidInState {
+	if _, err := addSuggestion(never, handleB, nil, 30); statusOfErr(t, err) != contract.StatusInvalidInState {
 		t.Errorf("no Matter time after a nil attach: %v, want INVALID_IN_STATE", err)
 	}
 	never.AttachMatterTime(clk.matterTime)
@@ -366,16 +365,16 @@ func TestSuggestionConfiguration(t *testing.T) {
 		t.Errorf("the node's attached time: %v, want success", err)
 	}
 	clk.setSynced(false)
-	if _, err := never.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.CmdAddThermostatSuggestion, "junk"); statusOfErr(t, err) != im.StatusInvalidCommand {
+	if _, err := never.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.CmdAddThermostatSuggestion, "junk"); statusOfErr(t, err) != contract.StatusInvalidCommand {
 		t.Errorf("a junk payload: %v, want INVALID_COMMAND", err)
 	}
-	if _, err := never.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.CmdRemoveThermostatSuggestion, (*tdef.RemoveThermostatSuggestionRequest)(nil)); statusOfErr(t, err) != im.StatusInvalidCommand {
+	if _, err := never.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.CmdRemoveThermostatSuggestion, (*tdef.RemoveThermostatSuggestionRequest)(nil)); statusOfErr(t, err) != contract.StatusInvalidCommand {
 		t.Errorf("a nil payload: %v, want INVALID_COMMAND", err)
 	}
 
 	plainClk := newSuggestClock()
 	plain := newTSUGGEST(t, tsuggestConfig(plainClk, func(cfg *thermo.ThermostatConfig) { cfg.Features &^= tdef.FeatureThermostatSuggestions }))
-	if _, err := addSuggestion(plain, handleB, nil, 30); statusOfErr(t, err) != im.StatusUnsupportedCommand {
+	if _, err := addSuggestion(plain, handleB, nil, 30); statusOfErr(t, err) != contract.StatusUnsupportedCommand {
 		t.Errorf("without TSUGGEST: %v, want UNSUPPORTED_COMMAND", err)
 	}
 	if _, ok := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrThermostatSuggestions); ok {

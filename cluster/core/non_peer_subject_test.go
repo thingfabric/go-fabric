@@ -15,7 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/messages"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The write and command sides read the accessing fabric through
@@ -40,7 +39,7 @@ func casePeer() context.Context {
 func TestBindingWriteHandBuiltSubjectHasNoFabric(t *testing.T) {
 	t.Parallel()
 	entries := []bindingdef.TargetStruct{{Node: new(datatype.NodeID(1)), Endpoint: new(datatype.EndpointNumber(2)), Cluster: new(datatype.ClusterID(0x0006)), FabricIndex: 1}}
-	if _, err := sourcedBinding().MatterWrite(handBuilt(), 0x0000, entries); statusOf(err) != im.StatusUnsupportedAccess {
+	if _, err := sourcedBinding().MatterWrite(handBuilt(), 0x0000, entries); statusOf(err) != contract.StatusUnsupportedAccess {
 		t.Fatalf("Binding write by a hand-built subject = %v, want UnsupportedAccess", err)
 	}
 	if _, err := sourcedBinding().MatterWrite(casePeer(), 0x0000, entries); err != nil {
@@ -58,7 +57,7 @@ func TestAccessControlWriteHandBuiltSubjectHasNoFabric(t *testing.T) {
 		t.Fatal(err)
 	}
 	ext := []acldef.AccessControlExtensionStruct{{Data: encodeExtensionTLV(t), FabricIndex: 1}}
-	if _, err := ac.MatterWrite(handBuilt(), 0x0001, ext); statusOf(err) != im.StatusUnsupportedAccess {
+	if _, err := ac.MatterWrite(handBuilt(), 0x0001, ext); statusOf(err) != contract.StatusUnsupportedAccess {
 		t.Fatalf("Extension write by a hand-built subject = %v, want UnsupportedAccess", err)
 	}
 	if _, err := ac.MatterWrite(casePeer(), 0x0001, ext); err != nil {
@@ -72,7 +71,7 @@ func TestMessagesInvokeHandBuiltSubjectHasNoFabric(t *testing.T) {
 	t.Parallel()
 	m, _, _ := newMessages(t, 0)
 	err := decodeAndInvoke(t, m, handBuilt(), messages.CmdPresentMessagesRequest, presentRequest(messageID(1), "one"))
-	if statusOf(err) != im.StatusUnsupportedAccess {
+	if statusOf(err) != contract.StatusUnsupportedAccess {
 		t.Fatalf("PresentMessagesRequest by a hand-built subject = %v, want UnsupportedAccess", err)
 	}
 	if err := decodeAndInvoke(t, m, casePeer(), messages.CmdPresentMessagesRequest, presentRequest(messageID(1), "one")); err != nil {

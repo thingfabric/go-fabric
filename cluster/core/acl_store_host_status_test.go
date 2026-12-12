@@ -15,7 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -38,7 +37,7 @@ func (s *replaceFailingExtStore) ReplaceACL(ctx context.Context, fabric datatype
 // does not reach the wire (review II, R2-P6-err-1027).
 func wantStoreFailure(t *testing.T, what string, err error) {
 	t.Helper()
-	if got := specserver.StatusOf(err); got != im.StatusFailure {
+	if got := specserver.StatusOf(err); got != contract.StatusFailure {
 		t.Errorf("%s with a host status from the store: %v (status %v), want FAILURE", what, err, got)
 	}
 	if !errors.Is(err, errHostBusy) {

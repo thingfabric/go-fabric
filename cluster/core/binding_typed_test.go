@@ -20,7 +20,6 @@ import (
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestTypedBindingServer drives core.Binding through its typed server and
@@ -80,7 +79,7 @@ func TestTypedBindingServer(t *testing.T) {
 
 	// A controller write on fabric 1: the veto sees the entries as they
 	// would be stored, the fabric stamped, and refuses one.
-	refusal := spec.Errorf(im.StatusConstraintError, "the host refuses node 9")
+	refusal := spec.Errorf(contract.StatusConstraintError, "the host refuses node 9")
 	var seen [][]bindingdef.TargetStruct
 	b.SetBeforeWrite(func(_ context.Context, attrID datatype.AttributeID, value any) error {
 		list, _ := value.([]bindingdef.TargetStruct)

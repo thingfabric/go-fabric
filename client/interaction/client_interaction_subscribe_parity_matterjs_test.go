@@ -10,6 +10,7 @@ import (
 	"testing/synctest"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -86,7 +87,7 @@ func TestClientInteractionSubscribeAbandonedReportParity(t *testing.T) {
 		s.send(t, protoOn(req, im.OpcodeReportData), reportChunk(t, false, false,
 			data(onOff, func(e *tlv.Encoder, tag tlv.Tag) { e.PutBool(tag, true) })))
 		status := s.next(t)
-		if status.proto.Opcode != im.OpcodeStatusResponse || decodeStatus(t, status.payload) != im.StatusInvalidSubscription {
+		if status.proto.Opcode != im.OpcodeStatusResponse || decodeStatus(t, status.payload) != contract.StatusInvalidSubscription {
 			t.Fatalf("answer opcode 0x%02X, want StatusResponse INVALID_SUBSCRIPTION", status.proto.Opcode)
 		}
 		s.ack(t, status)
@@ -140,7 +141,7 @@ func TestClientInteractionSubscribeClosedWhileProcessingParity(t *testing.T) {
 			t.Fatalf("subscribe: %v, want the close reason", err)
 		}
 		status := s.next(t)
-		if status.proto.Opcode != im.OpcodeStatusResponse || decodeStatus(t, status.payload) != im.StatusInvalidSubscription {
+		if status.proto.Opcode != im.OpcodeStatusResponse || decodeStatus(t, status.payload) != contract.StatusInvalidSubscription {
 			t.Fatalf("answer opcode 0x%02X, want StatusResponse INVALID_SUBSCRIPTION", status.proto.Opcode)
 		}
 		await(t, closed)

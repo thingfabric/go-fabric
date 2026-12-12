@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -78,7 +79,7 @@ func (h *ssLevels) warnings() int {
 func ssPushEvents(t *testing.T, r *ssRig, xid datatype.ExchangeID, id uint32, numbers ...uint64) {
 	t.Helper()
 	r.s.push(t, xid, im.OpcodeReportData, ssEventReport(t, id, false, false, numbers...))
-	r.s.ackPushed(t, expectStatus(t, r.s, im.StatusSuccess))
+	r.s.ackPushed(t, expectStatus(t, r.s, contract.StatusSuccess))
 }
 
 func TestSustainedSubscriptionMaxEventNumberChanged(t *testing.T) {
@@ -211,7 +212,7 @@ func TestSustainedSubscriptionMaxEventNumberChanged(t *testing.T) {
 		}
 		ssNoAnswerYet(t, r.s)
 		close(release)
-		r.s.ackPushed(t, expectStatus(t, r.s, im.StatusSuccess))
+		r.s.ackPushed(t, expectStatus(t, r.s, contract.StatusSuccess))
 		sub.Close()
 		await(t, sub.Done())
 	})

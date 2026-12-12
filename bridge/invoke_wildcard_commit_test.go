@@ -39,8 +39,8 @@ func (d *wildcardInvoker) InvokeAuthorized(ctx context.Context, subject contract
 
 // CheckACL grants every group access: the access check is not this
 // test's subject.
-func (d *wildcardInvoker) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) im.StatusCode {
-	return im.StatusSuccess
+func (d *wildcardInvoker) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {
+	return contract.StatusSuccess
 }
 
 func (d *wildcardInvoker) CommandTargets(im.WildcardCommandPath, im.CommandAuthorizer) []datatype.EndpointNumber {

@@ -16,7 +16,6 @@ import (
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestNewRefusesWhatTheModelRefuses: the definition's feature conformance,
@@ -99,8 +98,8 @@ func TestWireWriteIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), swdef.AttrCurrentPosition, uint64(1))
-	var st interface{ MatterStatusCode() im.StatusCode }
-	if !errors.As(err, &st) || st.MatterStatusCode() != im.StatusUnsupportedWrite {
+	var st interface{ MatterStatusCode() contract.Status }
+	if !errors.As(err, &st) || st.MatterStatusCode() != contract.StatusUnsupportedWrite {
 		t.Fatalf("write = %v, want UNSUPPORTED_WRITE", err)
 	}
 	if s.CurrentPosition() != 0 {

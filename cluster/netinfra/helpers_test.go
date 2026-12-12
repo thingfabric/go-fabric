@@ -32,15 +32,15 @@ func groupCtx() context.Context {
 
 // statusOf is the IM status err carries; Success for nil, Failure for an
 // error that carries none.
-func statusOf(err error) im.StatusCode {
+func statusOf(err error) contract.Status {
 	if err == nil {
-		return im.StatusSuccess
+		return contract.StatusSuccess
 	}
 	var sc im.StatusCodeError
 	if errors.As(err, &sc) {
 		return sc.MatterStatusCode()
 	}
-	return im.StatusFailure
+	return contract.StatusFailure
 }
 
 // dirtyList is chip's ClusterTester dirty list: the attributes the

@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -119,7 +120,7 @@ func TestCommissioningFailsafeExpiry(t *testing.T) {
 		t.Parallel()
 		dev := &failsafeDevice{info: expiryInfo}
 		f, _ := newTestFlow(t, dev.handle)
-		status := &interaction.StatusError{Status: im.StatusFailure}
+		status := &interaction.StatusError{Status: contract.StatusFailure}
 		f.steps = []step{arm(f), failing(15, status)}
 		// Reported as a CommissioningError (:117, repackErrorAs).
 		var ce *CommissioningError

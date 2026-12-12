@@ -183,7 +183,7 @@ func (f resumeFabric) ResolveSigma1Destination(dest [32]byte, random [sigma.Rand
 
 // silentAnswer makes the fake controller swallow ReportData without a
 // StatusResponse.
-const silentAnswer = im.StatusCode(0xFF)
+const silentAnswer = contract.Status(0xFF)
 
 // reportSeen is one ReportData the fake controller received.
 type reportSeen struct {
@@ -208,7 +208,7 @@ type fakeController struct {
 	localSID datatype.SessionID
 	peerSID  datatype.SessionID
 	resp     *sigma.Responder
-	answer   im.StatusCode
+	answer   contract.Status
 	counter  datatype.MessageCounter
 
 	reports chan reportSeen
@@ -234,7 +234,7 @@ func newFakeController(t *testing.T, n *memnet.Network, fab resumeFabric) *fakeC
 	peer := memPeer(t, n)
 	conn, addr := udp.PacketConn(peer), peer.UDPAddr()
 	c := &fakeController{
-		t: t, fab: fab, conn: conn, addr: addr, answer: im.StatusSuccess,
+		t: t, fab: fab, conn: conn, addr: addr, answer: contract.StatusSuccess,
 		reports: make(chan reportSeen, 16),
 		subResp: make(chan uint32, 4),
 		sigma1s: make(chan struct{}, 4),
@@ -822,7 +822,7 @@ func TestSubscriptionResumption_InvalidSubscriptionDropsTheRecord(t *testing.T) 
 		run1.stop()
 
 		ctrl.mu.Lock()
-		ctrl.answer = im.StatusInvalidSubscription
+		ctrl.answer = contract.StatusInvalidSubscription
 		ctrl.mu.Unlock()
 		run2 := startResumeDevice(t, nw, st, func(br *Bridge, sessions *operational.Manager) {
 			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))

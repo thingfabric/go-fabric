@@ -175,7 +175,7 @@ func TestThermostatUIWrites(t *testing.T) {
 		t.Errorf("sink saw %v", sink.writes)
 	}
 	_, err := srv.MatterWrite(ctx, tsuic.AttrTemperatureDisplayMode, uint64(2))
-	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusConstraintError {
+	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != contract.StatusConstraintError {
 		t.Errorf("TemperatureDisplayMode 2: %v, want CONSTRAINT_ERROR", err)
 	}
 	sink.err = errors.New("refused")

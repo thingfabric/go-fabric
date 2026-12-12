@@ -29,7 +29,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -102,7 +101,7 @@ func TestTemperatureSetpointHoldServedOnRequest(t *testing.T) {
 		}
 	}
 	_, err := plain.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrTemperatureSetpointHold, uint8(1))
-	if got := sinkStatus(t, err); got != im.StatusUnsupportedAttribute {
+	if got := sinkStatus(t, err); got != contract.StatusUnsupportedAttribute {
 		t.Errorf("hold write without the hold: %s, want UNSUPPORTED_ATTRIBUTE", got)
 	}
 
@@ -183,10 +182,10 @@ func TestTemperatureSetpointHoldRefusal(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		err  error
-		want im.StatusCode
+		want contract.Status
 	}{
-		{"status passes through", spec.Errorf(im.StatusBusy, "device busy"), im.StatusBusy},
-		{"plain error is FAILURE", errors.New("radio timeout"), im.StatusFailure},
+		{"status passes through", spec.Errorf(contract.StatusBusy, "device busy"), contract.StatusBusy},
+		{"plain error is FAILURE", errors.New("radio timeout"), contract.StatusFailure},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -216,10 +215,10 @@ func TestTemperatureSetpointHoldWriteChecks(t *testing.T) {
 	sink := &recordingThermoSink{}
 	srv := newHoldThermostat(t, sink)
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	if got := sinkStatus(t, func() error { _, err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHold, uint8(2)); return err }()); got != im.StatusConstraintError {
+	if got := sinkStatus(t, func() error { _, err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHold, uint8(2)); return err }()); got != contract.StatusConstraintError {
 		t.Errorf("hold 2: %s, want CONSTRAINT_ERROR", got)
 	}
-	if got := sinkStatus(t, func() error { _, err := srv.MatterWrite(ctx, tdef.AttrThermostatRunningState, uint16(1)); return err }()); got != im.StatusUnsupportedWrite {
+	if got := sinkStatus(t, func() error { _, err := srv.MatterWrite(ctx, tdef.AttrThermostatRunningState, uint16(1)); return err }()); got != contract.StatusUnsupportedWrite {
 		t.Errorf("running state write: %s, want UNSUPPORTED_WRITE", got)
 	}
 	if n := len(sink.recorded()); n != 0 {
@@ -259,7 +258,7 @@ func TestTemperatureSetpointHoldDurationIsPlainState(t *testing.T) {
 	if got := sinkStatus(t, func() error {
 		_, err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHoldDuration, uint16(1441))
 		return err
-	}()); got != im.StatusConstraintError {
+	}()); got != contract.StatusConstraintError {
 		t.Errorf("duration 1441: %s, want CONSTRAINT_ERROR", got)
 	}
 	if n := len(sink.recorded()); n != 0 {

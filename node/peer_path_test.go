@@ -22,6 +22,7 @@ import (
 	gcdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -237,7 +238,7 @@ func TestPeerPathServedOnTheRequestorsOwnSession(t *testing.T) {
 		return err
 	})
 	var se im.StatusCodeError
-	if !errors.As(err, &se) || se.MatterStatusCode() != im.StatusUnsupportedAccess {
+	if !errors.As(err, &se) || se.MatterStatusCode() != contract.StatusUnsupportedAccess {
 		t.Fatalf("ArmFailSafe without Administer on the requestor's own session: %v, want UnsupportedAccess", err)
 	}
 	if node.PeerPathClientBuilt(cp.cam.Node()) {

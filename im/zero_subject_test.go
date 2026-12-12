@@ -32,7 +32,7 @@ func TestZeroSubjectIsRefusedAtTheReadGate(t *testing.T) {
 		d := &grantingDispatcher{}
 		path := ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		resp := HandleReadRequest(context.Background(), d, s, ReadRequest{AttributeRequests: []ConcreteAttributePath{path}})
-		if len(resp.Reports) != 1 || !resp.Reports[0].IsStatus || resp.Reports[0].Status.Status != StatusUnsupportedAccess {
+		if len(resp.Reports) != 1 || !resp.Reports[0].IsStatus || resp.Reports[0].Status.Status != contract.StatusUnsupportedAccess {
 			t.Fatalf("%v: reports %+v, want one UnsupportedAccess", s.AuthMode, resp.Reports)
 		}
 		if len(d.checked) != 0 {
@@ -47,7 +47,7 @@ func TestZeroSubjectIsRefusedAtTheWriteGate(t *testing.T) {
 		d := &grantingDispatcher{}
 		path := ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: 0x4001, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		resp := HandleWrite(context.Background(), d, s, WriteRequest{Writes: []AttributeWrite{{Path: path, Value: AttributeValue{Value: uint16(1)}}}}).Response
-		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != StatusUnsupportedAccess {
+		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != contract.StatusUnsupportedAccess {
 			t.Fatalf("%v: responses %+v, want one UnsupportedAccess", s.AuthMode, resp.Responses)
 		}
 		if len(d.written) != 0 || len(d.checked) != 0 {
@@ -62,7 +62,7 @@ func TestZeroSubjectIsRefusedAtTheInvokeGate(t *testing.T) {
 		d := &grantingDispatcher{}
 		path := ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: 2}
 		resp := HandleInvokeRequest(context.Background(), d, s, InvokeRequest{Invokes: []CommandInvocation{{Path: path}}})
-		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != StatusUnsupportedAccess {
+		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != contract.StatusUnsupportedAccess {
 			t.Fatalf("%v: responses %+v, want one UnsupportedAccess", s.AuthMode, resp.Responses)
 		}
 		if len(d.invoked) != 0 || len(d.checked) != 0 {
@@ -91,7 +91,7 @@ func TestZeroSubjectIsRefusedByTheSubjectCheck(t *testing.T) {
 	t.Parallel()
 	d := &grantingDispatcher{}
 	for _, s := range append([]contract.Subject{{Fabric: 1, NodeID: 0x1234}}, notPeers...) {
-		if got := checkSubjectACL(context.Background(), d, s, 1, 6, 1); got != StatusUnsupportedAccess {
+		if got := checkSubjectACL(context.Background(), d, s, 1, 6, 1); got != contract.StatusUnsupportedAccess {
 			t.Errorf("checkSubjectACL(%v) = %v, want UnsupportedAccess", s.AuthMode, got)
 		}
 	}
@@ -120,11 +120,11 @@ func TestPASEGrantFollowsTheAuthModeOnly(t *testing.T) {
 	req := InvokeRequest{Invokes: []CommandInvocation{{Path: path}}}
 	paseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	resp := HandleInvokeRequest(paseCtx, deny, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}, req)
-	if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != StatusUnsupportedAccess {
+	if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != contract.StatusUnsupportedAccess {
 		t.Errorf("CASE subject in a PASE-stamped context: %+v, want UnsupportedAccess", resp.Responses)
 	}
 	resp = HandleInvokeRequest(context.Background(), deny, contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: 1}, req)
-	if len(resp.Responses) != 1 || resp.Responses[0].Status.Status == StatusUnsupportedAccess {
+	if len(resp.Responses) != 1 || resp.Responses[0].Status.Status == contract.StatusUnsupportedAccess {
 		t.Errorf("PASE subject: %+v, want the command past the access check", resp.Responses)
 	}
 }
@@ -154,10 +154,10 @@ type recordingACL struct {
 	subjects []contract.Subject
 }
 
-func (d *recordingACL) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.Privilege) StatusCode {
+func (d *recordingACL) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.Privilege) contract.Status {
 	d.subjects = append(d.subjects, subject)
 	if d.grant {
-		return StatusSuccess
+		return contract.StatusSuccess
 	}
-	return StatusUnsupportedAccess
+	return contract.StatusUnsupportedAccess
 }

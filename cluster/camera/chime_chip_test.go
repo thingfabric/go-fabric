@@ -68,15 +68,15 @@ func newChime(t *testing.T, port chimedef.ChimePort, edit ...func(*camera.ChimeC
 }
 
 // statusOf is the IM status an error answers, SUCCESS for none.
-func statusOf(err error) im.StatusCode {
+func statusOf(err error) contract.Status {
 	if err == nil {
-		return im.StatusSuccess
+		return contract.StatusSuccess
 	}
 	var sc im.StatusCodeError
 	if errors.As(err, &sc) {
 		return sc.MatterStatusCode()
 	}
-	return im.StatusFailure
+	return contract.StatusFailure
 }
 
 func readChime[T any](t *testing.T, c *camera.Chime, attrID datatype.AttributeID) T {
@@ -121,9 +121,9 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 	})
 	t.Run("TestDelegateErrors", func(t *testing.T) { // :114-130
 		m := newMockChime()
-		m.playErr = spec.Errorf(im.StatusBusy, "busy")
+		m.playErr = spec.Errorf(contract.StatusBusy, "busy")
 		c := newChime(t, m)
-		if got := statusOf(playChime(c, nil)); got != im.StatusBusy || len(m.played) != 1 {
+		if got := statusOf(playChime(c, nil)); got != contract.StatusBusy || len(m.played) != 1 {
 			t.Fatalf("PlayChimeSound %s, played %v", got, m.played)
 		}
 		m.soundsErr = errors.New("internal")
@@ -200,7 +200,7 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 				t.Fatalf("SelectedChime %d, want %d", got, id)
 			}
 		}
-		if got := statusOf(func() error { _, err := c.MatterWrite(ctx, chimedef.AttrSelectedChime, uint64(3)); return err }()); got != im.StatusNotFound {
+		if got := statusOf(func() error { _, err := c.MatterWrite(ctx, chimedef.AttrSelectedChime, uint64(3)); return err }()); got != contract.StatusNotFound {
 			t.Fatalf("write of an unknown chime: %s", got)
 		}
 		if got := readChime[uint8](t, c, chimedef.AttrSelectedChime); got != 2 {
@@ -268,7 +268,7 @@ func TestChimePlayRules(t *testing.T) {
 	c.SetMatterEventEmitter(em)
 	c.SetEndpoint(3)
 	unknown, two := uint8(9), uint8(2)
-	if got := statusOf(playChime(c, &unknown)); got != im.StatusNotFound || len(m.played) != 0 {
+	if got := statusOf(playChime(c, &unknown)); got != contract.StatusNotFound || len(m.played) != 0 {
 		t.Fatalf("unknown ChimeID: %s, played %v", got, m.played)
 	}
 	if err := playChime(c, &two); err != nil {
@@ -285,7 +285,7 @@ func TestChimePlayRules(t *testing.T) {
 		t.Fatalf("events %+v", em.events)
 	}
 	m.playErr = errors.New("speaker gone")
-	if got := statusOf(playChime(c, nil)); got != im.StatusFailure || len(em.events) != 2 {
+	if got := statusOf(playChime(c, nil)); got != contract.StatusFailure || len(em.events) != 2 {
 		t.Fatalf("a refused play: %s, %d events", got, len(em.events))
 	}
 }

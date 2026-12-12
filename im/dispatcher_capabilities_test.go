@@ -20,8 +20,8 @@ import (
 type testCapabilities struct{}
 
 // CheckACL grants nothing.
-func (testCapabilities) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) StatusCode {
-	return StatusUnsupportedAccess
+func (testCapabilities) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {
+	return contract.StatusUnsupportedAccess
 }
 
 // MinReadPrivilege is View.
@@ -46,13 +46,13 @@ func (testCapabilities) IsTimedCommand(_ datatype.EndpointNumber, clusterID data
 
 // AttributePathStatus answers every path as existing: its value is read at
 // its place.
-func (testCapabilities) AttributePathStatus(context.Context, contract.Subject, ConcreteAttributePath) StatusCode {
-	return StatusSuccess
+func (testCapabilities) AttributePathStatus(context.Context, contract.Subject, ConcreteAttributePath) contract.Status {
+	return contract.StatusSuccess
 }
 
 // CommandPathStatus answers every path as existing.
-func (testCapabilities) CommandPathStatus(ConcreteCommandPath) StatusCode {
-	return StatusSuccess
+func (testCapabilities) CommandPathStatus(ConcreteCommandPath) contract.Status {
+	return contract.StatusSuccess
 }
 
 // CurrentDataVersion knows no DataVersion.
@@ -70,7 +70,7 @@ const (
 // own: every concrete path exists and no DataVersion is known.
 func TestTestCapabilitiesAnswerAsDocumented(t *testing.T) {
 	var paths AttributePathChecker = testCapabilities{}
-	if got := paths.AttributePathStatus(context.Background(), contract.InternalSubject(), ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: 0}); got != StatusSuccess {
+	if got := paths.AttributePathStatus(context.Background(), contract.InternalSubject(), ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: 0}); got != contract.StatusSuccess {
 		t.Fatalf("AttributePathStatus = %v, want StatusSuccess", got)
 	}
 	var versions DataVersionReader = testCapabilities{}

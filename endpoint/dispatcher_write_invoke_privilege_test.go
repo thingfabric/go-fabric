@@ -328,9 +328,9 @@ func TestHandleWriteRequest_EnforcesElevatedWritePrivilege(t *testing.T) {
 	if len(resp.Responses) != 1 {
 		t.Fatalf("want 1 response, got %d", len(resp.Responses))
 	}
-	if got := resp.Responses[0].Status.Status; got != im.StatusUnsupportedAccess {
+	if got := resp.Responses[0].Status.Status; got != contract.StatusUnsupportedAccess {
 		t.Errorf("AccessControl.ACL write from an Operate-only fabric: status = 0x%02X, want StatusUnsupportedAccess (0x%02X)",
-			got, im.StatusUnsupportedAccess)
+			got, contract.StatusUnsupportedAccess)
 	}
 }
 
@@ -357,9 +357,9 @@ func TestHandleInvokeRequest_EnforcesElevatedInvokePrivilege(t *testing.T) {
 		t.Fatalf("want 1 response, got %d", len(resp.Responses))
 	}
 	entry := resp.Responses[0]
-	if !entry.IsStatus || entry.Status.Status != im.StatusUnsupportedAccess {
+	if !entry.IsStatus || entry.Status.Status != contract.StatusUnsupportedAccess {
 		t.Errorf("OperationalCredentials.RemoveFabric invoke from an Operate-only fabric: isStatus=%v status = 0x%02X, want StatusUnsupportedAccess (0x%02X)",
-			entry.IsStatus, entry.Status.Status, im.StatusUnsupportedAccess)
+			entry.IsStatus, entry.Status.Status, contract.StatusUnsupportedAccess)
 	}
 }
 
@@ -382,7 +382,7 @@ func TestHandleWriteRequest_AdministerPrivilegeNotBlockedByGate(t *testing.T) {
 	if len(resp.Responses) != 1 {
 		t.Fatalf("want 1 response, got %d", len(resp.Responses))
 	}
-	if got := resp.Responses[0].Status.Status; got == im.StatusUnsupportedAccess {
+	if got := resp.Responses[0].Status.Status; got == contract.StatusUnsupportedAccess {
 		t.Errorf("AccessControl.ACL write from an Administer fabric must clear the ACL gate; got StatusUnsupportedAccess")
 	}
 }
@@ -405,7 +405,7 @@ func TestHandleInvokeRequest_AdministerPrivilegeNotBlockedByGate(t *testing.T) {
 		t.Fatalf("want 1 response, got %d", len(resp.Responses))
 	}
 	entry := resp.Responses[0]
-	if entry.IsStatus && entry.Status.Status == im.StatusUnsupportedAccess {
+	if entry.IsStatus && entry.Status.Status == contract.StatusUnsupportedAccess {
 		t.Errorf("OperationalCredentials.RemoveFabric invoke from an Administer fabric must clear the ACL gate; got StatusUnsupportedAccess")
 	}
 }
@@ -431,7 +431,7 @@ func TestHandleWriteRequest_OperateAttributeNotBlockedByPrivilegeGate(t *testing
 	if len(resp.Responses) != 1 {
 		t.Fatalf("want 1 response, got %d", len(resp.Responses))
 	}
-	if got := resp.Responses[0].Status.Status; got != im.StatusSuccess {
+	if got := resp.Responses[0].Status.Status; got != contract.StatusSuccess {
 		t.Errorf("Operate-fabric write to a non-elevated attribute: status = 0x%02X, want StatusSuccess (the fake cluster's write always succeeds)", got)
 	}
 }
@@ -484,8 +484,8 @@ func TestHandleWriteRequest_RejectsWildcardAttributePath(t *testing.T) {
 	if len(resp.Responses) != 1 {
 		t.Fatalf("want 1 response, got %d", len(resp.Responses))
 	}
-	if got := resp.Responses[0].Status.Status; got != im.StatusInvalidAction {
-		t.Errorf("wildcard-attribute write: status = 0x%02X, want StatusInvalidAction (0x%02X)", got, im.StatusInvalidAction)
+	if got := resp.Responses[0].Status.Status; got != contract.StatusInvalidAction {
+		t.Errorf("wildcard-attribute write: status = 0x%02X, want StatusInvalidAction (0x%02X)", got, contract.StatusInvalidAction)
 	}
 }
 

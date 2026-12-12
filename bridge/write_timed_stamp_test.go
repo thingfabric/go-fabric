@@ -35,7 +35,7 @@ func (d *timedStampDispatcher) Write(ctx context.Context, subject contract.Subje
 	d.mu.Lock()
 	d.timed, d.known = append(d.timed, timed), append(d.known, known)
 	d.mu.Unlock()
-	return []im.WriteResult{{Path: path, Status: im.StatusSuccess}}
+	return []im.WriteResult{{Path: path, Status: contract.StatusSuccess}}
 }
 
 func TestDispatchWriteRequest_StampsTheTimedWindow(t *testing.T) {

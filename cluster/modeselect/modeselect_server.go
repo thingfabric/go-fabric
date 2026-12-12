@@ -28,7 +28,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -281,7 +280,7 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 		return nil, errNoSource("ChangeToMode")
 	}
 	if !s.isSupported(req.NewMode) {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "modeselect: mode %d provided in NewMode is not supported", req.NewMode)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "modeselect: mode %d provided in NewMode is not supported", req.NewMode)
 	}
 	if err := s.src.ChangeToMode(ctx, req.NewMode); err != nil {
 		// The device refused: nothing a subscriber caches has changed.
@@ -320,7 +319,7 @@ func changeToModeRequest(fields any) (msdef.ChangeToModeRequest, error) {
 	if r, ok := specserver.RequestOf[msdef.ChangeToModeRequest](fields); ok {
 		return r, nil
 	}
-	return msdef.ChangeToModeRequest{}, spec.Errorf(im.StatusInvalidCommand, "modeselect: ChangeToMode expected ChangeToModeRequest, got %T", fields)
+	return msdef.ChangeToModeRequest{}, spec.Errorf(contract.StatusInvalidCommand, "modeselect: ChangeToMode expected ChangeToModeRequest, got %T", fields)
 }
 
 // MatterDescribe implements [contract.ClusterServer].

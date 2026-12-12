@@ -37,12 +37,12 @@ func (h *host) WriteLastChangedTime(_ context.Context, t *uint32) error {
 	return h.writeErr
 }
 
-func statusOf(err error) im.StatusCode {
+func statusOf(err error) contract.Status {
 	var sce im.StatusCodeError
 	if errors.As(err, &sce) {
 		return sce.MatterStatusCode()
 	}
-	return im.StatusSuccess
+	return contract.StatusSuccess
 }
 
 func u32(v uint32) *uint32 { return &v }
@@ -168,12 +168,12 @@ func TestWrite(t *testing.T) {
 	for _, c := range []struct {
 		attr   datatype.AttributeID
 		value  any
-		status im.StatusCode
+		status contract.Status
 	}{
-		{hepa.AttrLastChangedTime, uint64(0xFFFFFFFF), im.StatusConstraintError},
-		{hepa.AttrLastChangedTime, "x", im.StatusConstraintError},
-		{hepa.AttrCondition, uint8(1), im.StatusUnsupportedWrite},
-		{0x30, uint8(1), im.StatusUnsupportedAttribute},
+		{hepa.AttrLastChangedTime, uint64(0xFFFFFFFF), contract.StatusConstraintError},
+		{hepa.AttrLastChangedTime, "x", contract.StatusConstraintError},
+		{hepa.AttrCondition, uint8(1), contract.StatusUnsupportedWrite},
+		{0x30, uint8(1), contract.StatusUnsupportedAttribute},
 	} {
 		if _, err := srv.MatterWrite(ctx, c.attr, c.value); statusOf(err) != c.status {
 			t.Errorf("write 0x%04X = %v: %v", c.attr, c.value, err)
@@ -214,11 +214,11 @@ func TestWriteVerdict(t *testing.T) {
 	for _, c := range []struct {
 		attr   datatype.AttributeID
 		value  any
-		status im.StatusCode
+		status contract.Status
 	}{
-		{hepa.AttrLastChangedTime, uint64(0xFFFFFFFF), im.StatusConstraintError},
-		{hepa.AttrCondition, uint8(1), im.StatusUnsupportedWrite},
-		{0x30, uint8(1), im.StatusUnsupportedAttribute},
+		{hepa.AttrLastChangedTime, uint64(0xFFFFFFFF), contract.StatusConstraintError},
+		{hepa.AttrCondition, uint8(1), contract.StatusUnsupportedWrite},
+		{0x30, uint8(1), contract.StatusUnsupportedAttribute},
 	} {
 		changedIDs, err := srv.MatterWrite(ctx, c.attr, c.value)
 		changed := len(changedIDs) > 0
@@ -252,7 +252,7 @@ func TestResetCondition(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, hepa.CmdResetCondition, nil); !errors.Is(err, h.resetErr) {
 		t.Errorf("host failure: %v", err)
 	}
-	if _, err := srv.MatterInvoke(ctx, 1, nil); statusOf(err) != im.StatusUnsupportedCommand {
+	if _, err := srv.MatterInvoke(ctx, 1, nil); statusOf(err) != contract.StatusUnsupportedCommand {
 		t.Errorf("unknown command: %v", err)
 	}
 	up, err := filter.NewHepaFilterMonitoring(filter.Config{

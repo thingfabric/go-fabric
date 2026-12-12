@@ -17,6 +17,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
@@ -154,7 +155,7 @@ func TestCommissionerSessions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st, ok := missing.Status(0, 0x0028, 0xFFF0); !ok || st != im.StatusUnsupportedAttribute {
+	if st, ok := missing.Status(0, 0x0028, 0xFFF0); !ok || st != contract.StatusUnsupportedAttribute {
 		t.Errorf("unsupported attribute status %s (%v)", st, ok)
 	}
 	if _, ok := missing.Status(0, 0x0028, 0x0005); ok {
@@ -163,12 +164,12 @@ func TestCommissionerSessions(t *testing.T) {
 
 	// A command the cluster lacks answers with a status.
 	res, err := s.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0028, Command: 0x7F}, nil)
-	if err != nil || res.Status == im.StatusSuccess {
+	if err != nil || res.Status == contract.StatusSuccess {
 		t.Errorf("unknown command = %+v, %v", res, err)
 	}
 	// A subscription nothing matches ends with a StatusResponse.
 	var statusErr *bridgetest.StatusError
-	if _, err := s.Subscribe(ctx, 0, 30, im.ConcreteAttributePath{Cluster: 0xFFF1FC00, HasCluster: true}); !errors.As(err, &statusErr) || statusErr.Status != im.StatusInvalidAction {
+	if _, err := s.Subscribe(ctx, 0, 30, im.ConcreteAttributePath{Cluster: 0xFFF1FC00, HasCluster: true}); !errors.As(err, &statusErr) || statusErr.Status != contract.StatusInvalidAction {
 		t.Errorf("subscription to nothing = %v", err)
 	} else if statusErr.Error() == "" {
 		t.Error("StatusError without a message")
@@ -182,14 +183,14 @@ func TestCommissionerSessions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st, _ := denied.Status(0, 0x0028, 0x0005); st != im.StatusUnsupportedAccess {
+	if st, _ := denied.Status(0, 0x0028, 0x0005); st != contract.StatusUnsupportedAccess {
 		t.Errorf("unlisted controller read status %s", st)
 	}
 	label := func(e *tlv.Encoder, tag tlv.Tag) { e.PutUTF8(tag, "renamed") }
-	if st, err := other.Write(ctx, path(0, 0x0028, 0x0005), label); err != nil || st != im.StatusUnsupportedAccess {
+	if st, err := other.Write(ctx, path(0, 0x0028, 0x0005), label); err != nil || st != contract.StatusUnsupportedAccess {
 		t.Errorf("unlisted controller write = %s, %v", st, err)
 	}
-	if st, err := s.Write(ctx, path(0, 0x0028, 0x0005), label); err != nil || st != im.StatusSuccess {
+	if st, err := s.Write(ctx, path(0, 0x0028, 0x0005), label); err != nil || st != contract.StatusSuccess {
 		t.Errorf("administrator write = %s, %v", st, err)
 	}
 	if v, _ := mustRead(t, s, path(0, 0x0028, 0x0005)).Value(0, 0x0028, 0x0005); v.String != "renamed" {

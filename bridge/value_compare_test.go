@@ -72,7 +72,7 @@ func (d freshStructDispatcher) Read(_ context.Context, subject contract.Subject,
 	return []im.ReadResult{{Path: im.ConcreteAttributePath{
 		Endpoint: p.Endpoint, Cluster: p.Cluster, Attribute: 0,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,
-	}, Value: im.AttributeValue{Value: v}, Status: im.StatusSuccess}}
+	}, Value: im.AttributeValue{Value: v}, Status: contract.StatusSuccess}}
 }
 
 func (d freshStructDispatcher) Write(context.Context, contract.Subject, im.ConcreteAttributePath, im.AttributeValue) []im.WriteResult {
@@ -81,7 +81,7 @@ func (d freshStructDispatcher) Write(context.Context, contract.Subject, im.Concr
 
 func (d freshStructDispatcher) Invoke(ctx context.Context, subject contract.Subject, p im.ConcreteCommandPath, f any) im.InvokeResult {
 	_, _ = d.srv.MatterInvoke(ctx, p.Command, f)
-	return im.InvokeResult{Path: p, Status: im.StatusSuccess}
+	return im.InvokeResult{Path: p, Status: contract.StatusSuccess}
 }
 
 // TestInvokeChangesCompareByValue: a server that answers every read with a

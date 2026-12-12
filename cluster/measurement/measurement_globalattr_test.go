@@ -18,7 +18,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // Global attribute IDs from cluster/globals.go.
@@ -337,8 +336,8 @@ func TestOccupancySensingServer_MatterInvoke_Rejected(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.SourcedOccupancy(fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true}))
 	_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
-	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
-		t.Errorf("MatterInvoke: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
+		t.Errorf("MatterInvoke: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedCommand)
 	}
 }
 

@@ -213,7 +213,7 @@ func TestRead_ConcreteHit(t *testing.T) {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
 	r := results[0]
-	if r.Status != im.StatusSuccess {
+	if r.Status != contract.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", r.Status)
 	}
 	if r.Value.Value != uint8(1) {
@@ -229,7 +229,7 @@ func TestRead_UnknownEndpoint(t *testing.T) {
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
-	if results[0].Status != im.StatusUnsupportedEndpoint {
+	if results[0].Status != contract.StatusUnsupportedEndpoint {
 		t.Errorf("status = %v, want StatusUnsupportedEndpoint", results[0].Status)
 	}
 }
@@ -243,7 +243,7 @@ func TestRead_UnknownCluster(t *testing.T) {
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
-	if results[0].Status != im.StatusUnsupportedCluster {
+	if results[0].Status != contract.StatusUnsupportedCluster {
 		t.Errorf("status = %v, want StatusUnsupportedCluster", results[0].Status)
 	}
 }
@@ -257,7 +257,7 @@ func TestRead_AttributeNotImplemented(t *testing.T) {
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
-	if results[0].Status != im.StatusUnsupportedAttribute {
+	if results[0].Status != contract.StatusUnsupportedAttribute {
 		t.Errorf("status = %v, want StatusUnsupportedAttribute", results[0].Status)
 	}
 }
@@ -272,7 +272,7 @@ func TestRead_NullValueSurfaces(t *testing.T) {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
 	r := results[0]
-	if r.Status != im.StatusSuccess {
+	if r.Status != contract.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", r.Status)
 	}
 	if !r.Value.IsNull {
@@ -316,7 +316,7 @@ func TestRead_WildcardEndpointFansOut(t *testing.T) {
 		t.Fatalf("want 2 results (only bridged eps with cluster), got %d", len(results))
 	}
 	for i, r := range results {
-		if r.Status != im.StatusSuccess {
+		if r.Status != contract.StatusSuccess {
 			t.Errorf("bridged result[%d] status = %v, want StatusSuccess", i, r.Status)
 		}
 	}
@@ -345,7 +345,7 @@ func TestRead_WildcardClusterFansOut(t *testing.T) {
 			continue
 		}
 		fromSource++
-		if r.Status != im.StatusSuccess {
+		if r.Status != contract.StatusSuccess {
 			t.Errorf("result[%d] status = %v, want StatusSuccess", i, r.Status)
 		}
 	}
@@ -402,7 +402,7 @@ func TestRead_WildcardAttributeReturnsGlobals(t *testing.T) {
 	} {
 		if r, ok := byAttr[uint32(id)]; !ok {
 			t.Errorf("missing global 0x%04X", id)
-		} else if r.Status != im.StatusSuccess {
+		} else if r.Status != contract.StatusSuccess {
 			t.Errorf("global 0x%04X status = %v, want Success", id, r.Status)
 		}
 	}
@@ -601,7 +601,7 @@ func TestRead_WildcardEndpointSkipsEndpointsWithoutCluster(t *testing.T) {
 	if len(results) != 1 {
 		t.Fatalf("want 1 result (only ep2 with cluster), got %d", len(results))
 	}
-	if results[0].Path.Endpoint != 2 || results[0].Status != im.StatusSuccess {
+	if results[0].Path.Endpoint != 2 || results[0].Status != contract.StatusSuccess {
 		t.Errorf("result[0] = (ep=%d status=%v), want (ep=2 Success)",
 			results[0].Path.Endpoint, results[0].Status)
 	}
@@ -629,7 +629,7 @@ func TestRead_ConcreteEndpointReturnsUnsupportedCluster(t *testing.T) {
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
-	if results[0].Status != im.StatusUnsupportedCluster {
+	if results[0].Status != contract.StatusUnsupportedCluster {
 		t.Errorf("status = %v, want UnsupportedCluster", results[0].Status)
 	}
 }
@@ -647,7 +647,7 @@ func TestWrite_Success(t *testing.T) {
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
-	if results[0].Status != im.StatusSuccess {
+	if results[0].Status != contract.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", results[0].Status)
 	}
 }
@@ -656,13 +656,13 @@ func TestWrite_Success(t *testing.T) {
 // UNSUPPORTED_WRITE error answers StatusUnsupportedWrite.
 func TestWrite_ReadOnlyMapsToUnsupportedWrite(t *testing.T) {
 	t.Parallel()
-	srv := &fakeServerFull{id: 0x0006, writeErr: spec.Errorf(im.StatusUnsupportedWrite, "foo: read-only error")}
+	srv := &fakeServerFull{id: 0x0006, writeErr: spec.Errorf(contract.StatusUnsupportedWrite, "foo: read-only error")}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
 	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0001), im.AttributeValue{Value: uint8(1)})
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
-	if results[0].Status != im.StatusUnsupportedWrite {
+	if results[0].Status != contract.StatusUnsupportedWrite {
 		t.Errorf("status = %v, want StatusUnsupportedWrite", results[0].Status)
 	}
 }
@@ -671,13 +671,13 @@ func TestWrite_ReadOnlyMapsToUnsupportedWrite(t *testing.T) {
 // UNSUPPORTED_ATTRIBUTE error answers StatusUnsupportedAttribute.
 func TestWrite_UnknownAttributeMaps(t *testing.T) {
 	t.Parallel()
-	srv := &fakeServerFull{id: 0x0006, writeErr: spec.Errorf(im.StatusUnsupportedAttribute, "unknown attribute 0xFEED")}
+	srv := &fakeServerFull{id: 0x0006, writeErr: spec.Errorf(contract.StatusUnsupportedAttribute, "unknown attribute 0xFEED")}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
 	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0xFEED), im.AttributeValue{Value: uint8(0)})
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
-	if results[0].Status != im.StatusUnsupportedAttribute {
+	if results[0].Status != contract.StatusUnsupportedAttribute {
 		t.Errorf("status = %v, want StatusUnsupportedAttribute", results[0].Status)
 	}
 }
@@ -686,13 +686,13 @@ func TestWrite_UnknownAttributeMaps(t *testing.T) {
 // answers StatusConstraintError.
 func TestWrite_ConstraintMaps(t *testing.T) {
 	t.Parallel()
-	srv := &fakeServerFull{id: 0x0006, writeErr: spec.Errorf(im.StatusConstraintError, "constraint violation: too small")}
+	srv := &fakeServerFull{id: 0x0006, writeErr: spec.Errorf(contract.StatusConstraintError, "constraint violation: too small")}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
 	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0010), im.AttributeValue{Value: uint8(0)})
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
-	if results[0].Status != im.StatusConstraintError {
+	if results[0].Status != contract.StatusConstraintError {
 		t.Errorf("status = %v, want StatusConstraintError", results[0].Status)
 	}
 }
@@ -706,7 +706,7 @@ func TestWrite_GenericErrorMapsToFailure(t *testing.T) {
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
-	if results[0].Status != im.StatusFailure {
+	if results[0].Status != contract.StatusFailure {
 		t.Errorf("status = %v, want StatusFailure", results[0].Status)
 	}
 }
@@ -724,44 +724,44 @@ func TestInvoke_SuccessAndUnknownCommand(t *testing.T) {
 		name       string
 		invokeResp any
 		invokeErr  error
-		wantStatus im.StatusCode
+		wantStatus contract.Status
 	}
 	cases := []invokeCase{
 		{
 			name:       "success with response passthrough",
 			invokeResp: struct{ V uint8 }{V: 42},
 			invokeErr:  nil,
-			wantStatus: im.StatusSuccess,
+			wantStatus: contract.StatusSuccess,
 		},
 		{
 			name:       "unknown command typed",
 			invokeResp: nil,
 			invokeErr:  im.UnsupportedCommandf("unknown command 0xFE"),
-			wantStatus: im.StatusUnsupportedCommand,
+			wantStatus: contract.StatusUnsupportedCommand,
 		},
 		{
 			name:       "unknown command wording alone",
 			invokeResp: nil,
 			invokeErr:  errors.New("unknown command 0xFE"),
-			wantStatus: im.StatusFailure,
+			wantStatus: contract.StatusFailure,
 		},
 		{
 			name:       "constraint error typed",
 			invokeResp: nil,
-			invokeErr:  spec.Errorf(im.StatusConstraintError, "constraint: value out of range"),
-			wantStatus: im.StatusConstraintError,
+			invokeErr:  spec.Errorf(contract.StatusConstraintError, "constraint: value out of range"),
+			wantStatus: contract.StatusConstraintError,
 		},
 		{
 			name:       "constraint wording alone",
 			invokeResp: nil,
 			invokeErr:  errors.New("constraint: value out of range"),
-			wantStatus: im.StatusFailure,
+			wantStatus: contract.StatusFailure,
 		},
 		{
 			name:       "generic failure",
 			invokeResp: nil,
 			invokeErr:  errors.New("kaboom"),
-			wantStatus: im.StatusFailure,
+			wantStatus: contract.StatusFailure,
 		},
 	}
 
@@ -794,7 +794,7 @@ func TestInvoke_SuccessAndUnknownCommand(t *testing.T) {
 	t.Run("endpoint not found returns UnsupportedEndpoint", func(t *testing.T) {
 		t.Parallel()
 		result := d.Invoke(context.Background(), contract.InternalSubject(), concreteCmdPath(99, 0x0006, 0x00), nil)
-		if result.Status != im.StatusUnsupportedEndpoint {
+		if result.Status != contract.StatusUnsupportedEndpoint {
 			t.Errorf("status = %v, want StatusUnsupportedEndpoint", result.Status)
 		}
 	})
@@ -802,7 +802,7 @@ func TestInvoke_SuccessAndUnknownCommand(t *testing.T) {
 	t.Run("cluster not found returns UnsupportedCluster", func(t *testing.T) {
 		t.Parallel()
 		result := d.Invoke(context.Background(), contract.InternalSubject(), concreteCmdPath(2, 0x0008, 0x00), nil) // cluster 0x0008 absent
-		if result.Status != im.StatusUnsupportedCluster {
+		if result.Status != contract.StatusUnsupportedCluster {
 			t.Errorf("status = %v, want StatusUnsupportedCluster", result.Status)
 		}
 	})
@@ -814,12 +814,12 @@ func TestInvoke_SuccessAndUnknownCommand(t *testing.T) {
 
 // typedStatusError is a minimal im.StatusCodeError implementation for tests.
 type typedStatusError struct {
-	code im.StatusCode
+	code contract.Status
 	msg  string
 }
 
-func (e typedStatusError) Error() string                   { return e.msg }
-func (e typedStatusError) MatterStatusCode() im.StatusCode { return e.code }
+func (e typedStatusError) Error() string                     { return e.msg }
+func (e typedStatusError) MatterStatusCode() contract.Status { return e.code }
 
 // Compile-time assertion: typedStatusError satisfies im.StatusCodeError.
 var _ im.StatusCodeError = typedStatusError{}
@@ -832,7 +832,7 @@ func TestWrite_TypedStatusCodeError_TakesPriority(t *testing.T) {
 
 	// Any string that would map to a different status via string heuristic.
 	typedErr := typedStatusError{
-		code: im.StatusDataVersionMismatch,
+		code: contract.StatusDataVersionMismatch,
 		msg:  "nothing matches the old heuristic strings",
 	}
 	srv := &fakeServerFull{id: 0x0006, writeErr: typedErr}
@@ -842,7 +842,7 @@ func TestWrite_TypedStatusCodeError_TakesPriority(t *testing.T) {
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
-	if results[0].Status != im.StatusDataVersionMismatch {
+	if results[0].Status != contract.StatusDataVersionMismatch {
 		t.Errorf("Write status = %v, want StatusDataVersionMismatch (typed error code)", results[0].Status)
 	}
 }
@@ -853,14 +853,14 @@ func TestInvoke_TypedStatusCodeError_TakesPriority(t *testing.T) {
 	t.Parallel()
 
 	typedErr := typedStatusError{
-		code: im.StatusBusy,
+		code: contract.StatusBusy,
 		msg:  "nothing matches the old heuristic strings",
 	}
 	srv := &fakeServerFull{id: 0x0006, invokeErr: typedErr}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
 
 	result := d.Invoke(context.Background(), contract.InternalSubject(), concreteCmdPath(2, 0x0006, 0x00), nil)
-	if result.Status != im.StatusBusy {
+	if result.Status != contract.StatusBusy {
 		t.Errorf("Invoke status = %v, want StatusBusy (typed error code)", result.Status)
 	}
 }
@@ -870,7 +870,7 @@ func TestInvoke_TypedStatusCodeError_TakesPriority(t *testing.T) {
 func TestWrite_TypedStatusCodeError_WrappedInFmt(t *testing.T) {
 	t.Parallel()
 	typedErr := typedStatusError{
-		code: im.StatusResourceExhausted,
+		code: contract.StatusResourceExhausted,
 		msg:  "resource exhausted by typed error",
 	}
 	// Wrap the typed error — errors.As must unwrap and find the StatusCodeError.
@@ -882,7 +882,7 @@ func TestWrite_TypedStatusCodeError_WrappedInFmt(t *testing.T) {
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
-	if results[0].Status != im.StatusResourceExhausted {
+	if results[0].Status != contract.StatusResourceExhausted {
 		t.Errorf("Write status (wrapped typed error) = %v, want StatusResourceExhausted", results[0].Status)
 	}
 }
@@ -902,7 +902,7 @@ func TestWrite_UnsupportedEndpoint(t *testing.T) {
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
-	if results[0].Status != im.StatusUnsupportedEndpoint {
+	if results[0].Status != contract.StatusUnsupportedEndpoint {
 		t.Errorf("status = %v, want StatusUnsupportedEndpoint", results[0].Status)
 	}
 }
@@ -918,7 +918,7 @@ func TestWrite_UnsupportedCluster(t *testing.T) {
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
-	if results[0].Status != im.StatusUnsupportedCluster {
+	if results[0].Status != contract.StatusUnsupportedCluster {
 		t.Errorf("status = %v, want StatusUnsupportedCluster", results[0].Status)
 	}
 }
@@ -938,7 +938,7 @@ func TestWrite_IsNull(t *testing.T) {
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
-	if results[0].Status != im.StatusSuccess {
+	if results[0].Status != contract.StatusSuccess {
 		t.Errorf("IsNull write: status = %v, want StatusSuccess", results[0].Status)
 	}
 }
@@ -951,14 +951,14 @@ func TestWriteErrorStatus_WordingIsNoStatus(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		err  error
-		want im.StatusCode
+		want contract.Status
 	}{
-		{errors.New("resource exhausted: ACL entries full"), im.StatusFailure},
-		{errors.New("foo: read-only error"), im.StatusFailure},
-		{errors.New("unknown attribute 0xFEED"), im.StatusFailure},
-		{errors.New("constraint violation: too small"), im.StatusFailure},
-		{spec.Errorf(im.StatusResourceExhausted, "resource exhausted: ACL entries full"), im.StatusResourceExhausted},
-		{fmt.Errorf("wrapped: %w", spec.Errorf(im.StatusResourceExhausted, "ACL entries full")), im.StatusResourceExhausted},
+		{errors.New("resource exhausted: ACL entries full"), contract.StatusFailure},
+		{errors.New("foo: read-only error"), contract.StatusFailure},
+		{errors.New("unknown attribute 0xFEED"), contract.StatusFailure},
+		{errors.New("constraint violation: too small"), contract.StatusFailure},
+		{spec.Errorf(contract.StatusResourceExhausted, "resource exhausted: ACL entries full"), contract.StatusResourceExhausted},
+		{fmt.Errorf("wrapped: %w", spec.Errorf(contract.StatusResourceExhausted, "ACL entries full")), contract.StatusResourceExhausted},
 	} {
 		srv := &fakeServerFull{id: 0x0006, writeErr: tc.err}
 		d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
@@ -982,7 +982,7 @@ func TestInvokeErrorStatus_Nil(t *testing.T) {
 	srv := &fakeServerFull{id: 0x0006, invokeErr: nil, invokeResp: struct{}{}}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
 	r := d.Invoke(context.Background(), contract.InternalSubject(), concreteCmdPath(2, 0x0006, 0x00), nil)
-	if r.Status != im.StatusSuccess {
+	if r.Status != contract.StatusSuccess {
 		t.Errorf("Invoke nil error: status = %v, want StatusSuccess", r.Status)
 	}
 }
@@ -993,11 +993,11 @@ func TestInvokeErrorStatus_InvalidCommandArgument(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{
 		id:        0x0006,
-		invokeErr: spec.Errorf(im.StatusInvalidCommand, "invalid command argument: key_set_id must not be 0"),
+		invokeErr: spec.Errorf(contract.StatusInvalidCommand, "invalid command argument: key_set_id must not be 0"),
 	}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
 	r := d.Invoke(context.Background(), contract.InternalSubject(), concreteCmdPath(2, 0x0006, 0x00), nil)
-	if r.Status != im.StatusInvalidCommand {
+	if r.Status != contract.StatusInvalidCommand {
 		t.Errorf("status = %v, want StatusInvalidCommand", r.Status)
 	}
 }
@@ -1034,7 +1034,7 @@ func TestSynthesizeGlobalRead_AcceptedCommandList_WithLister(t *testing.T) {
 		generated: []datatype.CommandID{0x03},
 	}
 	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, spec.AttrAcceptedCommandList))
-	if r.Status != im.StatusSuccess {
+	if r.Status != contract.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", r.Status)
 	}
 	cmds, ok := r.Value.Value.([]datatype.CommandID)
@@ -1056,7 +1056,7 @@ func TestSynthesizeGlobalRead_GeneratedCommandList_WithLister(t *testing.T) {
 		generated: []datatype.CommandID{0x10, 0x11},
 	}
 	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, spec.AttrGeneratedCommandList))
-	if r.Status != im.StatusSuccess {
+	if r.Status != contract.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", r.Status)
 	}
 	cmds, ok := r.Value.Value.([]datatype.CommandID)
@@ -1074,7 +1074,7 @@ func TestSynthesizeGlobalRead_EventList_ReturnsUnsupported(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, readOK: false}
 	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, spec.AttrEventList))
-	if r.Status != im.StatusUnsupportedAttribute {
+	if r.Status != contract.StatusUnsupportedAttribute {
 		t.Errorf("status = %v, want StatusUnsupportedAttribute for EventList", r.Status)
 	}
 }
@@ -1087,10 +1087,10 @@ func TestReadOneListedWithoutValueFails(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0xFFF1_FC40, readOK: false}
 	for _, ctx := range []context.Context{context.Background(), contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})} {
-		if r := readOne(ctx, nil, srv, makeConcretePath(2, 0xFFF1_FC40, 0x0010)); r.Status != im.StatusFailure {
+		if r := readOne(ctx, nil, srv, makeConcretePath(2, 0xFFF1_FC40, 0x0010)); r.Status != contract.StatusFailure {
 			t.Errorf("listed attribute: status = %v, want FAILURE", r.Status)
 		}
-		if r := readOne(ctx, nil, srv, makeConcretePath(2, 0xFFF1_FC40, 0x0020)); r.Status != im.StatusUnsupportedAttribute {
+		if r := readOne(ctx, nil, srv, makeConcretePath(2, 0xFFF1_FC40, 0x0020)); r.Status != contract.StatusUnsupportedAttribute {
 			t.Errorf("unlisted attribute: status = %v, want UNSUPPORTED_ATTRIBUTE", r.Status)
 		}
 	}
@@ -1102,7 +1102,7 @@ func TestReadOne_SynthesizeGlobal(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, readOK: false}
 	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, spec.AttrAcceptedCommandList))
-	if r.Status != im.StatusSuccess {
+	if r.Status != contract.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess for synthetic global", r.Status)
 	}
 }
@@ -1232,7 +1232,7 @@ func TestReadOne_FabricScoped_NonNilValue(t *testing.T) {
 	t.Parallel()
 	srv := &fabricScopedServer{id: 0x0006, fVal: uint8(1), fOK: true}
 	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, 0x0000))
-	if r.Status != im.StatusSuccess {
+	if r.Status != contract.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", r.Status)
 	}
 	if r.Value.Value != uint8(1) {
@@ -1246,7 +1246,7 @@ func TestReadOne_FabricScoped_NilValue(t *testing.T) {
 	t.Parallel()
 	srv := &fabricScopedServer{id: 0x0006, fVal: nil, fOK: true}
 	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, 0x0000))
-	if r.Status != im.StatusSuccess {
+	if r.Status != contract.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", r.Status)
 	}
 	if !r.Value.IsNull {
@@ -1266,7 +1266,7 @@ func TestReadOne_FabricScoped_FallThrough(t *testing.T) {
 		readOK:  true,
 	}
 	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, 0x0000))
-	if r.Status != im.StatusSuccess {
+	if r.Status != contract.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", r.Status)
 	}
 	if r.Value.Value != uint8(7) {
@@ -1280,7 +1280,7 @@ func TestReadOne_MatterRead_NilValue(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, readVal: nil, readOK: true}
 	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, 0x0000))
-	if r.Status != im.StatusSuccess {
+	if r.Status != contract.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", r.Status)
 	}
 	if !r.Value.IsNull {
@@ -1576,12 +1576,12 @@ func TestInvokeUnsupportedCommandMapsTo0x81(t *testing.T) {
 	for name, err := range map[string]error{
 		"typed sentinel":     im.ErrUnsupportedCommand,
 		"typed with message": im.UnsupportedCommandf("matter: Identify command 0x%02X not supported", 0x01),
-		"typed status error": spec.Errorf(im.StatusUnsupportedCommand, "measurement: cluster has no commands"),
+		"typed status error": spec.Errorf(contract.StatusUnsupportedCommand, "measurement: cluster has no commands"),
 	} {
 		srv := &fakeServerFull{id: 0x0003, invokeErr: err}
 		d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
 		r := d.Invoke(context.Background(), contract.InternalSubject(), concreteCmdPath(2, 0x0003, 0x01), nil)
-		if r.Status != im.StatusUnsupportedCommand {
+		if r.Status != contract.StatusUnsupportedCommand {
 			t.Errorf("%s: status = %v, want StatusUnsupportedCommand (0x81)", name, r.Status)
 		}
 	}

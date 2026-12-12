@@ -72,7 +72,7 @@ func (m *mockPush) ModifyPushTransport(_ context.Context, id uint16, o padef.Tra
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if _, ok := m.allocated[id]; !ok {
-		return spec.Errorf(im.StatusNotFound, "no stream")
+		return spec.Errorf(contract.StatusNotFound, "no stream")
 	}
 	m.allocated[id] = o
 	return nil
@@ -208,7 +208,7 @@ func motionOptions() padef.TransportOptionsStruct {
 func allocatePush(t *testing.T, p *camera.PushTransport, o padef.TransportOptionsStruct) padef.TransportConfigurationStruct {
 	t.Helper()
 	resp, err := p.MatterInvoke(peer(1, 0x55), padef.CmdAllocatePushTransport, padef.AllocatePushTransportRequest{TransportOptions: o})
-	wantCode(t, "AllocatePushTransport", statusOf(err), im.StatusSuccess)
+	wantCode(t, "AllocatePushTransport", statusOf(err), contract.StatusSuccess)
 	return resp.(padef.AllocatePushTransportResponse).TransportConfiguration
 }
 
@@ -248,11 +248,11 @@ func TestPushTransportOptionsConstraints(t *testing.T) {
 	o := motionOptions()
 	o.TriggerOptions.MotionZones = nil
 	o.ContainerOptions.CmafContainerOptions = &padef.CMAFContainerOptionsStruct{ChunkDuration: 1000}
-	wantCode(t, "no zones", statusOf(invoke(o)), im.StatusInvalidCommand)
+	wantCode(t, "no zones", statusOf(invoke(o)), contract.StatusInvalidCommand)
 	o = motionOptions()
 	o.ContainerOptions.CmafContainerOptions = &padef.CMAFContainerOptionsStruct{ChunkDuration: 1000}
-	wantCode(t, "no segment duration", statusOf(invoke(o)), im.StatusConstraintError)
-	wantCode(t, "valid", statusOf(invoke(motionOptions())), im.StatusSuccess)
+	wantCode(t, "no segment duration", statusOf(invoke(o)), contract.StatusConstraintError)
+	wantCode(t, "valid", statusOf(invoke(motionOptions())), contract.StatusSuccess)
 }
 
 // TestValidateIncomingTransportOptions_StreamCountConstraint (:610-771):
@@ -269,7 +269,7 @@ func TestPushStreamCountConstraint(t *testing.T) {
 	}
 	o.VideoStreams = &videos
 	_, err := p.MatterInvoke(peer(1, 0x55), padef.CmdAllocatePushTransport, padef.AllocatePushTransportRequest{TransportOptions: o})
-	wantCode(t, "17 video streams", statusOf(err), im.StatusConstraintError)
+	wantCode(t, "17 video streams", statusOf(err), contract.StatusConstraintError)
 	o.VideoStreams = nil
 	audios := make([]padef.AudioStreamStruct, 17)
 	for i := range audios {
@@ -277,7 +277,7 @@ func TestPushStreamCountConstraint(t *testing.T) {
 	}
 	o.AudioStreams = &audios
 	_, err = p.MatterInvoke(peer(1, 0x55), padef.CmdAllocatePushTransport, padef.AllocatePushTransportRequest{TransportOptions: o})
-	wantCode(t, "17 audio streams", statusOf(err), im.StatusConstraintError)
+	wantCode(t, "17 audio streams", statusOf(err), contract.StatusConstraintError)
 }
 
 // Test_AllocateTransport_AllocateTransportResponse_ReadAttribute_DeallocateTransport
@@ -317,7 +317,7 @@ func TestPushAllocateReadDeallocate(t *testing.T) {
 		t.Fatalf("credentials %+v", cred)
 	}
 	_, err := p.MatterInvoke(peer(1, 0x55), padef.CmdDeallocatePushTransport, padef.DeallocatePushTransportRequest{ConnectionId: conn.ConnectionId})
-	wantCode(t, "DeallocatePushTransport", statusOf(err), im.StatusSuccess)
+	wantCode(t, "DeallocatePushTransport", statusOf(err), contract.StatusSuccess)
 	if len(p.Connections()) != 0 {
 		t.Fatal("the connection survived")
 	}
@@ -336,7 +336,7 @@ func TestPushPersistence(t *testing.T) {
 		t.Fatalf("restored %+v", got)
 	}
 	_, err := q.MatterInvoke(peer(1, 0x55), padef.CmdDeallocatePushTransport, padef.DeallocatePushTransportRequest{ConnectionId: conn.ConnectionId})
-	wantCode(t, "DeallocatePushTransport", statusOf(err), im.StatusSuccess)
+	wantCode(t, "DeallocatePushTransport", statusOf(err), contract.StatusSuccess)
 }
 
 // Test_AllocateTransport_ModifyTransport_FindTransport_FindTransportResponse
@@ -352,9 +352,9 @@ func TestPushModifyFind(t *testing.T) {
 	o.TriggerOptions.MotionTimeControl = &padef.TransportMotionTriggerTimeControlStruct{InitialDuration: 1000, AugmentationDuration: 1000, MaxDuration: 10000, BlindDuration: 1000}
 	o.ContainerOptions.CmafContainerOptions = &padef.CMAFContainerOptionsStruct{SegmentDuration: 30000, ChunkDuration: 1000}
 	_, err := p.MatterInvoke(peer(1, 0x55), padef.CmdModifyPushTransport, padef.ModifyPushTransportRequest{ConnectionId: conn.ConnectionId, TransportOptions: o})
-	wantCode(t, "ModifyPushTransport", statusOf(err), im.StatusSuccess)
+	wantCode(t, "ModifyPushTransport", statusOf(err), contract.StatusSuccess)
 	resp, err := p.MatterInvoke(peer(1, 0x55), padef.CmdFindTransport, padef.FindTransportRequest{ConnectionId: spec.ValueOf(conn.ConnectionId)})
-	wantCode(t, "FindTransport", statusOf(err), im.StatusSuccess)
+	wantCode(t, "FindTransport", statusOf(err), contract.StatusSuccess)
 	found := resp.(padef.FindTransportResponse).TransportConfigurations
 	if len(found) != 1 {
 		t.Fatalf("found %+v", found)
@@ -374,12 +374,12 @@ func TestPushSetStatusTrigger(t *testing.T) {
 	p, m := newPush(t)
 	conn := allocatePush(t, p, motionOptions())
 	_, err := p.MatterInvoke(peer(1, 0x55), padef.CmdSetTransportStatus, padef.SetTransportStatusRequest{ConnectionId: spec.ValueOf(conn.ConnectionId), TransportStatus: padef.TransportStatusActive})
-	wantCode(t, "SetTransportStatus", statusOf(err), im.StatusSuccess)
+	wantCode(t, "SetTransportStatus", statusOf(err), contract.StatusSuccess)
 	if p.Connections()[0].TransportStatus != padef.TransportStatusActive {
 		t.Fatal("the transport is not active")
 	}
 	_, err = p.MatterInvoke(peer(1, 0x55), padef.CmdManuallyTriggerTransport, padef.ManuallyTriggerTransportRequest{ConnectionId: conn.ConnectionId, ActivationReason: padef.TriggerActivationReasonUserInitiated})
-	wantCode(t, "ManuallyTriggerTransport", statusOf(err), im.StatusSuccess)
+	wantCode(t, "ManuallyTriggerTransport", statusOf(err), contract.StatusSuccess)
 	if len(m.triggers) != 1 || m.triggers[0] == nil || m.triggers[0].MaxDuration != 30000 {
 		t.Fatalf("triggers %+v", m.triggers)
 	}
@@ -472,7 +472,7 @@ func TestPushValidateURL(t *testing.T) {
 				code, isURL := pushCluster(err)
 				rejected := isURL && code == uint8(padef.StatusCodeInvalidUrl)
 				if len(c.url) < 13 {
-					rejected = statusOf(err) == im.StatusConstraintError
+					rejected = statusOf(err) == contract.StatusConstraintError
 				}
 				if c.want == rejected || (c.want && err != nil) {
 					t.Errorf("%q: %v", c.url, err)

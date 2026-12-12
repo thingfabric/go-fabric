@@ -25,8 +25,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -84,7 +84,7 @@ func TestServerSubscriptionShutdownFlushRefused(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			r, st, exch, flushed := flushing(t, 0x1801)
-			if !r.dev.br.signalStatusResponseRX(r.reportSID, datatype.ExchangeID(exch), true, im.StatusInvalidSubscription) {
+			if !r.dev.br.signalStatusResponseRX(r.reportSID, datatype.ExchangeID(exch), true, contract.StatusInvalidSubscription) {
 				t.Fatal("the refusal found no waiting flush report")
 			}
 			<-flushed
@@ -119,7 +119,7 @@ func TestServerSubscriptionShutdownFlushRefused(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			r, st, exch, flushed := flushing(t, 0x1805)
-			if !r.dev.br.signalStatusResponseRX(r.reportSID, datatype.ExchangeID(exch), true, im.StatusSuccess) {
+			if !r.dev.br.signalStatusResponseRX(r.reportSID, datatype.ExchangeID(exch), true, contract.StatusSuccess) {
 				t.Fatal("the answer found no waiting flush report")
 			}
 			<-flushed

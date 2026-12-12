@@ -14,7 +14,6 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
@@ -69,7 +68,7 @@ func TestWiFiNetworkCommandAfterTheWindowExpired(t *testing.T) {
 
 			expireNext = true
 			_, err = w.MatterInvoke(ctx, datatype.CommandID(cmd.id), cmd.req)
-			if got := threadStatusOf(t, err); got != im.StatusFailsafeRequired {
+			if got := threadStatusOf(t, err); got != contract.StatusFailsafeRequired {
 				t.Fatalf("%s after the window expired = %v, want FAILSAFE_REQUIRED", cmd.name, err)
 			}
 			w.mu.Lock()

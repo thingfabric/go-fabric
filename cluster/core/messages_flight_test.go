@@ -157,7 +157,7 @@ func TestMessagesRepresentRechecksTheBound(t *testing.T) {
 	close(p.release)
 	err := <-done
 	var sc im.StatusCodeError
-	if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusResourceExhausted {
+	if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusResourceExhausted {
 		t.Errorf("re-present: %v, want RESOURCE_EXHAUSTED", err)
 	}
 	if ids := queuedIDs(m); len(ids) > messagesMax {

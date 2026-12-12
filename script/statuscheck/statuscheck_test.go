@@ -17,6 +17,12 @@
 //   - No call of spec.Errorf or spec.ClusterErrorf anywhere in the module
 //     formats an operand of type error with %v or %s: the chain breaks
 //     there and errors.Is no longer reaches the cause; %w keeps it.
+//   - Exactly one named type in the module carries the Interaction Model
+//     status codes: contract.Status (review finding #31, WC-31). A type
+//     counts when its underlying type is uint8 and its package declares
+//     constants of it with the values 0x81 (UNSUPPORTED_COMMAND) and 0x87
+//     (CONSTRAINT_ERROR), Matter Core §8.10.1 — no cluster-specific
+//     status enum spells both.
 //
 // The format rule reads the constant format string and pairs each verb
 // with its operand; a call with a non-constant format, an argument
@@ -171,6 +177,88 @@ func formatVerbs(format string) ([]rune, bool) {
 		}
 	}
 	return verbs, true
+}
+
+// imStatusPath is the one home of the IM status code type.
+const imStatusPath = "thingfabric.dev/go-fabric/contract.Status"
+
+// imStatusTypes returns, as "pkg.Type", every named type of pkgs whose
+// underlying type is uint8 and of which the type's package declares
+// constants with the IM status values 0x81 and 0x87.
+func imStatusTypes(pkgs []*packages.Package) []string {
+	var out []string
+	for _, p := range pkgs {
+		scope := p.Types.Scope()
+		seen := map[*types.TypeName]map[uint64]bool{}
+		for _, name := range scope.Names() {
+			c, ok := scope.Lookup(name).(*types.Const)
+			if !ok {
+				continue
+			}
+			named, ok := c.Type().(*types.Named)
+			if !ok || named.Obj().Pkg() != p.Types {
+				continue
+			}
+			if b, ok := named.Underlying().(*types.Basic); !ok || b.Kind() != types.Uint8 {
+				continue
+			}
+			v, ok := constant.Uint64Val(c.Val())
+			if !ok {
+				continue
+			}
+			if seen[named.Obj()] == nil {
+				seen[named.Obj()] = map[uint64]bool{}
+			}
+			seen[named.Obj()][v] = true
+		}
+		for tn, vals := range seen {
+			if vals[0x81] && vals[0x87] {
+				out = append(out, p.PkgPath+"."+tn.Name())
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// generatedStatusEnums are the cluster definitions script/clustergen
+// generates with a Status enum of their own, because a command field of
+// the cluster is typed with the schema's Status datatype
+// (cluster/spec/<name>/definition_gen.go). They are generated, not a
+// hand-written second home; folding them into contract.Status is a
+// generator change outside WC-31. The list is exact both ways: a new
+// generated copy and one that is gone both fail.
+var generatedStatusEnums = []string{
+	"thingfabric.dev/go-fabric/cluster/spec/commissionercontrol.Status",
+	"thingfabric.dev/go-fabric/cluster/spec/doorlock.Status",
+	"thingfabric.dev/go-fabric/cluster/spec/groups.Status",
+	"thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore.Status",
+	"thingfabric.dev/go-fabric/cluster/spec/scenesmanagement.Status",
+	"thingfabric.dev/go-fabric/cluster/spec/thermostat.Status",
+}
+
+// TestOneIMStatusType: contract.Status is the module's one hand-written
+// type for the Interaction Model status codes (WC-31); a second one —
+// im.StatusCode was one until review wave C — fails here.
+func TestOneIMStatusType(t *testing.T) {
+	t.Parallel()
+	pkgs := load(t, repoRoot, "./...")
+	want := slices.Sorted(slices.Values(append([]string{imStatusPath}, generatedStatusEnums...)))
+	if got := imStatusTypes(pkgs); !slices.Equal(got, want) {
+		t.Errorf("IM status types %v, want exactly %v: spell an IM status as contract.Status", got, want)
+	}
+}
+
+// TestTheGuardSeesASecondIMStatusType holds the IM status rule to the
+// fixture, which declares a second status code type (secondStatus) and a
+// uint8 enum that spells only one of the two values (notStatus).
+func TestTheGuardSeesASecondIMStatusType(t *testing.T) {
+	t.Parallel()
+	pkgs := load(t, repoRoot, "./script/statuscheck/testdata/cluster/fixture")
+	const want = "thingfabric.dev/go-fabric/script/statuscheck/testdata/cluster/fixture.secondStatus"
+	if got := imStatusTypes(pkgs); !slices.Equal(got, []string{want}) {
+		t.Errorf("IM status types %v, want [%s]", got, want)
+	}
 }
 
 // underCluster is the scope of the type rule: cluster/ outside

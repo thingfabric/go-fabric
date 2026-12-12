@@ -7,6 +7,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
@@ -73,7 +74,7 @@ func TestPanickingRuntimeErrorIsContainedP10(t *testing.T) {
 		case 1:
 			sawOne = !r.IsStatus
 		case 9:
-			failedNine = r.IsStatus && r.Status.Status == im.StatusFailure
+			failedNine = r.IsStatus && r.Status.Status == contract.StatusFailure
 		}
 	}
 	if !sawOne || !failedNine {

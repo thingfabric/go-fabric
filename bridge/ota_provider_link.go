@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -173,7 +174,7 @@ func (e *invokeStatusError) Error() string {
 }
 
 // MatterStatusCode implements [im.StatusCodeError].
-func (e *invokeStatusError) MatterStatusCode() im.StatusCode { return e.status.Status }
+func (e *invokeStatusError) MatterStatusCode() contract.Status { return e.status.Status }
 
 // Invoke implements [core.OtaProviderSession]: one InvokeRequest on a new
 // exchange, the InvokeResponse awaited for as long as matter.js's exchange

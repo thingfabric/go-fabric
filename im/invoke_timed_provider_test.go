@@ -39,7 +39,7 @@ func TestHandleInvokeRequest_TimedFromProvider(t *testing.T) {
 
 	d := &timedProviderDispatcher{timed: map[uint32]bool{0x01: true}}
 	resp := HandleInvokeRequest(unchecked(), d, func() contract.Subject { s := contract.SubjectOf(unchecked()); s.Timed = false; return s }(), req)
-	if len(resp.Responses) != 1 || !resp.Responses[0].IsStatus || resp.Responses[0].Status.Status != StatusNeedsTimedInteraction {
+	if len(resp.Responses) != 1 || !resp.Responses[0].IsStatus || resp.Responses[0].Status.Status != contract.StatusNeedsTimedInteraction {
 		t.Fatalf("untimed invoke of a provider-timed command: %+v, want NEEDS_TIMED_INTERACTION", resp.Responses)
 	}
 	if d.asked != 1 || d.invokes != 0 {
@@ -47,7 +47,7 @@ func TestHandleInvokeRequest_TimedFromProvider(t *testing.T) {
 	}
 
 	resp = HandleInvokeRequest(unchecked(), d, func() contract.Subject { s := contract.SubjectOf(unchecked()); s.Timed = true; return s }(), req)
-	if len(resp.Responses) != 1 || (resp.Responses[0].IsStatus && resp.Responses[0].Status.Status == StatusNeedsTimedInteraction) {
+	if len(resp.Responses) != 1 || (resp.Responses[0].IsStatus && resp.Responses[0].Status.Status == contract.StatusNeedsTimedInteraction) {
 		t.Fatalf("timed invoke: %+v, want the command dispatched", resp.Responses)
 	}
 	if d.invokes != 1 {
@@ -59,7 +59,7 @@ func TestHandleInvokeRequest_TimedFromProvider(t *testing.T) {
 	// schema, but the gate takes the resolved server's answer.
 	acPath := ConcreteCommandPath{Endpoint: 0, Cluster: 0x003C, Command: 0x00}
 	resp = HandleInvokeRequest(unchecked(), d, func() contract.Subject { s := contract.SubjectOf(unchecked()); s.Timed = false; return s }(), InvokeRequest{Invokes: []CommandInvocation{{Path: acPath}}})
-	if len(resp.Responses) == 1 && resp.Responses[0].IsStatus && resp.Responses[0].Status.Status == StatusNeedsTimedInteraction {
+	if len(resp.Responses) == 1 && resp.Responses[0].IsStatus && resp.Responses[0].Status.Status == contract.StatusNeedsTimedInteraction {
 		t.Errorf("provider answered not-timed, gate still answered NEEDS_TIMED_INTERACTION")
 	}
 }
@@ -72,7 +72,7 @@ func TestHandleInvokeRequest_TimedSchemaFallback(t *testing.T) {
 	path := ConcreteCommandPath{Endpoint: 1, Cluster: 0x0099, Command: 0x02}
 	d := &invokeCountingDispatcher{}
 	resp := HandleInvokeRequest(unchecked(), d, func() contract.Subject { s := contract.SubjectOf(unchecked()); s.Timed = false; return s }(), InvokeRequest{Invokes: []CommandInvocation{{Path: path}}})
-	if len(resp.Responses) != 1 || !resp.Responses[0].IsStatus || resp.Responses[0].Status.Status != StatusNeedsTimedInteraction {
+	if len(resp.Responses) != 1 || !resp.Responses[0].IsStatus || resp.Responses[0].Status.Status != contract.StatusNeedsTimedInteraction {
 		t.Fatalf("untimed EnableCharging: %+v, want NEEDS_TIMED_INTERACTION", resp.Responses)
 	}
 	if d.invokes != 0 {

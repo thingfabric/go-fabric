@@ -28,7 +28,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -517,7 +516,7 @@ func camChimeSounds() []chimedef.ChimeSoundStruct {
 
 // statusErr is a port refusal with the status the camera-app's manager
 // answers.
-func statusErr(status im.StatusCode, format string, args ...any) error {
+func statusErr(status contract.Status, format string, args ...any) error {
 	return spec.Errorf(status, "camera-sim: "+format, args...)
 }
 
@@ -534,7 +533,7 @@ func (p camVideoPort) VideoStreamAllocate(_ context.Context, args csdef.VideoStr
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if !slices.ContainsFunc(c.videos, func(v camAvailableVideo) bool { return camVideoCompatible(v.params, args) }) {
-		return 0, statusErr(im.StatusDynamicConstraintError, "no available video stream is compatible")
+		return 0, statusErr(contract.StatusDynamicConstraintError, "no available video stream is compatible")
 	}
 	host := c.camera.CameraAvStreamManagement().Host()
 	if id, ok := host.ReusableVideoStreamID(args); ok {
@@ -546,14 +545,14 @@ func (p camVideoPort) VideoStreamAllocate(_ context.Context, args csdef.VideoStr
 		}
 		rate := uint32(args.MaxFrameRate) * uint32(args.MaxResolution.Height) * uint32(args.MaxResolution.Width)
 		if !host.ResourceAvailable(rate, true) {
-			return 0, statusErr(im.StatusResourceExhausted, "no encoder for the stream")
+			return 0, statusErr(contract.StatusResourceExhausted, "no encoder for the stream")
 		}
 		c.videos[i].allocated = true
 		vp := c.camera.CameraAvStreamManagement().Get().Viewport
 		c.videos[i].viewport = avdef.ViewportStruct{X1: vp.X1, Y1: vp.Y1, X2: vp.X2, Y2: vp.Y2}
 		return c.videos[i].params.VideoStreamId, nil
 	}
-	return 0, statusErr(im.StatusResourceExhausted, "no compatible video stream is free")
+	return 0, statusErr(contract.StatusResourceExhausted, "no compatible video stream is free")
 }
 
 // VideoStreamAllocated hands a new stream to the DPTZ streams with the
@@ -587,7 +586,7 @@ func (p camVideoPort) VideoStreamModify(_ context.Context, id uint16, _, _ *bool
 			return nil
 		}
 	}
-	return statusErr(im.StatusNotFound, "video stream %d", id)
+	return statusErr(contract.StatusNotFound, "video stream %d", id)
 }
 
 // VideoStreamDeallocate is the manager's VideoStreamDeallocate (:474-494).
@@ -601,7 +600,7 @@ func (p camVideoPort) VideoStreamDeallocate(_ context.Context, id uint16) error 
 	}
 	p.c.mu.Unlock()
 	if !found {
-		return statusErr(im.StatusNotFound, "video stream %d", id)
+		return statusErr(contract.StatusNotFound, "video stream %d", id)
 	}
 	if err := p.c.camera.CameraAvSettingsUserLevelManagement().Host().RemoveMoveCapableVideoStream(id); err != nil {
 		p.c.logger.Warn("camerasim.dptzremove", slog.Any("err", err))
@@ -623,7 +622,7 @@ func (p camAudioPort) AudioStreamAllocate(_ context.Context, args csdef.AudioStr
 			return s.AudioStreamId, nil
 		}
 	}
-	return 0, statusErr(im.StatusDynamicConstraintError, "no available audio stream is compatible")
+	return 0, statusErr(contract.StatusDynamicConstraintError, "no available audio stream is compatible")
 }
 
 // AudioStreamDeallocate is the manager's AudioStreamDeallocate (:526-544).
@@ -636,7 +635,7 @@ func (p camAudioPort) AudioStreamDeallocate(_ context.Context, id uint16) error 
 			return nil
 		}
 	}
-	return statusErr(im.StatusNotFound, "audio stream %d", id)
+	return statusErr(contract.StatusNotFound, "audio stream %d", id)
 }
 
 type camSnapshotPort struct{ c *demoCamera }
@@ -652,7 +651,7 @@ func (p camSnapshotPort) SnapshotStreamAllocate(_ context.Context, args csdef.Sn
 		camMinWidth <= args.MinResolution.Width && camMinHeight <= args.MinResolution.Height &&
 		camMaxWidth >= args.MaxResolution.Width && camMaxHeight >= args.MaxResolution.Height
 	if !compatible {
-		return 0, statusErr(im.StatusDynamicConstraintError, "the snapshot stream is not compatible")
+		return 0, statusErr(contract.StatusDynamicConstraintError, "the snapshot stream is not compatible")
 	}
 	host := c.camera.CameraAvStreamManagement().Host()
 	if id, ok := host.ReusableSnapshotStreamID(args); ok {
@@ -664,7 +663,7 @@ func (p camSnapshotPort) SnapshotStreamAllocate(_ context.Context, args csdef.Sn
 		encoder = args.HardwareEncoder
 	}
 	if !host.ResourceAvailable(rate, encoder) {
-		return 0, statusErr(im.StatusResourceExhausted, "no encoder for the snapshot stream")
+		return 0, statusErr(contract.StatusResourceExhausted, "no encoder for the snapshot stream")
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -682,7 +681,7 @@ func (p camSnapshotPort) SnapshotStreamModify(_ context.Context, id uint16, _, _
 	p.c.mu.Lock()
 	defer p.c.mu.Unlock()
 	if !p.c.snapshots[id] {
-		return statusErr(im.StatusNotFound, "snapshot stream %d", id)
+		return statusErr(contract.StatusNotFound, "snapshot stream %d", id)
 	}
 	return nil
 }
@@ -693,7 +692,7 @@ func (p camSnapshotPort) SnapshotStreamDeallocate(_ context.Context, id uint16) 
 	p.c.mu.Lock()
 	defer p.c.mu.Unlock()
 	if !p.c.snapshots[id] {
-		return statusErr(im.StatusNotFound, "snapshot stream %d", id)
+		return statusErr(contract.StatusNotFound, "snapshot stream %d", id)
 	}
 	p.c.snapshots[id] = false
 	return nil
@@ -706,7 +705,7 @@ type camCapturePort struct{ c *demoCamera }
 // the camera-app has no video device to capture from and fails.
 func (p camCapturePort) CaptureSnapshot(_ context.Context, _ *uint16, res csdef.VideoResolutionStruct) (csdef.CaptureSnapshotResponse, error) {
 	if !p.c.opts.testVideoSource {
-		return csdef.CaptureSnapshotResponse{}, statusErr(im.StatusFailure, "no video source (the camera-app captures from /dev/video0 without --camera-test-videosrc)")
+		return csdef.CaptureSnapshotResponse{}, statusErr(contract.StatusFailure, "no video source (the camera-app captures from /dev/video0 without --camera-test-videosrc)")
 	}
 	w, h := min(max(res.Width, 1), camMaxWidth), min(max(res.Height, 1), camMaxHeight)
 	img := image.NewGray(image.Rect(0, 0, int(w), int(h)))
@@ -885,7 +884,7 @@ func (p camPushPort) SetTransportStatus(_ context.Context, ids []uint16, status 
 	if status == padef.TransportStatusActive {
 		if av := p.c.camera.CameraAvStreamManagement().Host(); av != nil {
 			if hard, rec, live := av.PrivacyModes(); hard || rec || live {
-				return statusErr(im.StatusInvalidInState, "a privacy mode is on")
+				return statusErr(contract.StatusInvalidInState, "a privacy mode is on")
 			}
 		}
 	}
@@ -924,7 +923,7 @@ func (p camPushPort) ManuallyTriggerTransport(_ context.Context, id uint16, reas
 	t, ok := p.c.transports[id]
 	if !ok {
 		p.c.mu.Unlock()
-		return statusErr(im.StatusNotFound, "connection %d", id)
+		return statusErr(contract.StatusNotFound, "connection %d", id)
 	}
 	active := t.status == padef.TransportStatusActive
 	d, maxClip := time.Second, time.Second
@@ -1140,16 +1139,16 @@ func (p camPTZ) DptzSetViewport(_ context.Context, id uint16, vp avdef.ViewportS
 		if v.params.VideoStreamId == id && v.allocated {
 			w, h := vp.X2-vp.X1, vp.Y2-vp.Y1
 			if w < camMinWidth || h < camMinHeight || w > camMaxWidth || h > camMaxHeight {
-				return statusErr(im.StatusConstraintError, "viewport %dx%d", w, h)
+				return statusErr(contract.StatusConstraintError, "viewport %dx%d", w, h)
 			}
 			if ratio(w, h) != ratio(v.params.MaxResolution.Width, v.params.MaxResolution.Height) {
-				return statusErr(im.StatusConstraintError, "viewport %dx%d has not the stream's aspect ratio", w, h)
+				return statusErr(contract.StatusConstraintError, "viewport %dx%d has not the stream's aspect ratio", w, h)
 			}
 			v.viewport = vp
 			return nil
 		}
 	}
-	return statusErr(im.StatusNotFound, "video stream %d", id)
+	return statusErr(contract.StatusNotFound, "video stream %d", id)
 }
 
 // DptzRelativeMove is the camera-app's DPTZRelativeMove
@@ -1213,7 +1212,7 @@ func (p camPTZ) DptzRelativeMove(_ context.Context, req avdef.DptzRelativeMoveRe
 		v.viewport = vp
 		return vp, nil
 	}
-	return avdef.ViewportStruct{}, statusErr(im.StatusNotFound, "video stream %d", req.VideoStreamId)
+	return avdef.ViewportStruct{}, statusErr(contract.StatusNotFound, "video stream %d", req.VideoStreamId)
 }
 
 // --- ZoneManagement (zone-manager.cpp) -------------------------------------
@@ -1234,7 +1233,7 @@ func (p camZonePort) UpdateTwoDCartesianZone(_ context.Context, id uint16, _ zmd
 	p.c.mu.Lock()
 	defer p.c.mu.Unlock()
 	if !slices.Contains(p.c.zones, id) {
-		return statusErr(im.StatusNotFound, "zone %d", id)
+		return statusErr(contract.StatusNotFound, "zone %d", id)
 	}
 	return nil
 }
@@ -1370,7 +1369,7 @@ func (camChimePort) InstalledChimeSounds() ([]chimedef.ChimeSoundStruct, error) 
 // PlayChimeSound fails while the chime is disabled (chime-manager.cpp:52-63).
 func (p camChimePort) PlayChimeSound(context.Context, uint8) error {
 	if !p.c.chime.Chime().Get().Enabled {
-		return statusErr(im.StatusFailure, "the chime is disabled")
+		return statusErr(contract.StatusFailure, "the chime is disabled")
 	}
 	return nil
 }

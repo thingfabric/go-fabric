@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
@@ -87,7 +88,7 @@ func dispatchWriteChunkedTestRequest(t *testing.T, b *Bridge, nw *memnet.Network
 // returns its Status code. Mirrors the decode sequence in
 // TestDispatchInvokeRequest_TimedRequiredWithoutWindow_NeedsTimedInteraction
 // (timed_conformance_test.go), reusing decodeStatusResponseCode.
-func decodeWriteChunkedStatusResponse(t *testing.T, got []byte) im.StatusCode {
+func decodeWriteChunkedStatusResponse(t *testing.T, got []byte) contract.Status {
 	t.Helper()
 	_, hdrLen, err := message.UnmarshalHeader(got)
 	if err != nil {
@@ -171,7 +172,7 @@ func TestDispatchWriteRequest_TimedWithMoreChunked_RejectsInvalidActionAndConsum
 
 		got := dispatchWriteChunkedTestRequest(t, b, nw, buf)
 		status := decodeWriteChunkedStatusResponse(t, got)
-		if status != im.StatusInvalidAction {
+		if status != contract.StatusInvalidAction {
 			t.Errorf("StatusResponse status = %v, want StatusInvalidAction (0x80)", status)
 		}
 

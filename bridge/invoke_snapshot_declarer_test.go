@@ -91,7 +91,7 @@ func TestInvokeCommitSeesAChangeTheInvokerMayNotRead(t *testing.T) {
 		path := im.ConcreteCommandPath{Endpoint: 7, Cluster: 0xFFF1FC08, Command: 0}
 		req := im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: path}}}
 		before := b.snapshotInvokedClusters(refused, d, req)
-		if res := d.Invoke(refused, contract.SubjectOf(refused), path, nil); res.Status != im.StatusSuccess {
+		if res := d.Invoke(refused, contract.SubjectOf(refused), path, nil); res.Status != contract.StatusSuccess {
 			t.Fatalf("invoke: %+v", res)
 		}
 		b.reportInvokeChanges(refused, d, before)

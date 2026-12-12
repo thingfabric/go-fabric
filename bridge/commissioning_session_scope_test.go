@@ -105,12 +105,12 @@ func TestCommissioningSessionForAWildcardAddNOCOnTheRoot(t *testing.T) {
 		t.Fatal("the scoped dispatcher is not an im.AuthorizingInvoker")
 	}
 	var asked []datatype.EndpointNumber
-	authorize := func(ep datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.CommandID) im.StatusCode {
+	authorize := func(ep datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.CommandID) contract.Status {
 		asked = append(asked, ep)
 		if ep == 3 {
-			return im.StatusUnsupportedAccess
+			return contract.StatusUnsupportedAccess
 		}
-		return im.StatusSuccess
+		return contract.StatusSuccess
 	}
 	wild := im.WildcardCommandPath{Cluster: opcredsdef.ClusterID, Command: opcredsdef.CmdAddNoc}
 	results := scoped.InvokeAuthorized(context.Background(), contract.InternalSubject(), wild, nil, authorize)

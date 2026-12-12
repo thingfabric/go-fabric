@@ -109,7 +109,7 @@ func (p *otaProviderPeer) answerInvoke(hdr *message.Header, proto message.Protoc
 		p.notifies = append(p.notifies, n)
 		p.mu.Unlock()
 		path.Command = provdef.CmdNotifyUpdateApplied
-		resp = im.InvokeResponseEntry{Path: path, IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess}}
+		resp = im.InvokeResponseEntry{Path: path, IsStatus: true, Status: im.StatusIB{Status: contract.StatusSuccess}}
 	default:
 		p.t.Errorf("provider: command %d", inv.Path.CommandID())
 		return

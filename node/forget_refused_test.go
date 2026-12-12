@@ -7,9 +7,9 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
@@ -58,7 +58,7 @@ func TestForgetRefusesAPartKeyAnotherEndpointServes(t *testing.T) {
 				t.Fatalf("%s is not served before the Forget", partKey)
 			}
 			mark := creds.mark()
-			if st := dispatchWrite(t, n, attrPath(before, 0x0006, 0x4003), uint64(1)); st != im.StatusSuccess {
+			if st := dispatchWrite(t, n, attrPath(before, 0x0006, 0x4003), uint64(1)); st != contract.StatusSuccess {
 				t.Fatalf("StartUpOnOff write on %s: %v", partKey, st)
 			}
 			stored := creds.written(mark)

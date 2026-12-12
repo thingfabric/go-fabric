@@ -150,7 +150,7 @@ func TestMaxPathsPerInvokeIsEnforced(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return sr.Status == im.StatusInvalidAction
+		return sr.Status == contract.StatusInvalidAction
 	}
 	if !refused(t, 1) {
 		t.Error("a batch of two at MaxPathsPerInvoke 1 was not refused with InvalidAction")

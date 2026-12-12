@@ -22,7 +22,6 @@ import (
 	timesyncdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -785,7 +784,7 @@ func (t *TimeSynchronization) setTrustedTimeSourceLocked(ctx context.Context, tt
 func (t *TimeSynchronization) handleSetTrustedTimeSource(ctx context.Context, fields any) error {
 	req, ok := requestFields[timesyncdef.SetTrustedTimeSourceRequest](fields)
 	if !ok {
-		return spec.Errorf(im.StatusInvalidCommand, "core: SetTrustedTimeSource carried %T", fields)
+		return spec.Errorf(contract.StatusInvalidCommand, "core: SetTrustedTimeSource carried %T", fields)
 	}
 	var p pending
 	var tts *timesyncdef.TrustedTimeSourceStruct
@@ -882,9 +881,9 @@ var (
 // otherwise.
 func timeSyncStatusOf(what string, err error) error {
 	if errors.Is(err, errTimeSyncTooMany) {
-		return spec.Errorf(im.StatusResourceExhausted, "core: %s: %w", what, err)
+		return spec.Errorf(contract.StatusResourceExhausted, "core: %s: %w", what, err)
 	}
-	return spec.Errorf(im.StatusConstraintError, "core: %s: %w", what, err)
+	return spec.Errorf(contract.StatusConstraintError, "core: %s: %w", what, err)
 }
 
 // setTimeZoneLocked is chip's SetTimeZone (:619-730): at most two
@@ -949,7 +948,7 @@ func checkTimeZoneEntry(i int, tz timesyncdef.TimeZoneStruct) error {
 func (t *TimeSynchronization) handleSetTimeZone(ctx context.Context, fields any) (any, error) {
 	req, ok := requestFields[timesyncdef.SetTimeZoneRequest](fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "core: SetTimeZone carried %T", fields)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "core: SetTimeZone carried %T", fields)
 	}
 	var p pending
 	t.mu.Lock()
@@ -1052,7 +1051,7 @@ func (t *TimeSynchronization) setDSTOffsetLocked(ctx context.Context, list []tim
 func (t *TimeSynchronization) handleSetDSTOffset(ctx context.Context, fields any) error {
 	req, ok := requestFields[timesyncdef.SetDstOffsetRequest](fields)
 	if !ok {
-		return spec.Errorf(im.StatusInvalidCommand, "core: SetDSTOffset carried %T", fields)
+		return spec.Errorf(contract.StatusInvalidCommand, "core: SetDSTOffset carried %T", fields)
 	}
 	var p pending
 	t.mu.Lock()
@@ -1090,7 +1089,7 @@ func ntpAddressDomain(s string) bool { return !ntpAddressValid(s) && strings.Con
 func (t *TimeSynchronization) handleSetDefaultNTP(ctx context.Context, fields any) error {
 	req, ok := requestFields[timesyncdef.SetDefaultNtpRequest](fields)
 	if !ok {
-		return spec.Errorf(im.StatusInvalidCommand, "core: SetDefaultNTP carried %T", fields)
+		return spec.Errorf(contract.StatusInvalidCommand, "core: SetDefaultNTP carried %T", fields)
 	}
 	var ntp *string
 	if !req.DefaultNtp.Null {
@@ -1115,7 +1114,7 @@ func (t *TimeSynchronization) handleSetDefaultNTP(ctx context.Context, fields an
 	t.mu.Unlock()
 	t.flush(contract.OriginFrom(ctx), &p)
 	if err != nil {
-		return spec.Errorf(im.StatusFailure, "core: SetDefaultNTP: %w", err)
+		return spec.Errorf(contract.StatusFailure, "core: SetDefaultNTP: %w", err)
 	}
 	return nil
 }
@@ -1125,10 +1124,10 @@ func (t *TimeSynchronization) checkDefaultNTP(ntp *string) error {
 		return nil
 	}
 	if len(*ntp) > defaultNTPMaxLen {
-		return spec.Errorf(im.StatusConstraintError, "core: DefaultNTP of %d bytes, at most %d", len(*ntp), defaultNTPMaxLen)
+		return spec.Errorf(contract.StatusConstraintError, "core: DefaultNTP of %d bytes, at most %d", len(*ntp), defaultNTPMaxLen)
 	}
 	if useable := ntpAddressValid(*ntp) || (ntpAddressDomain(*ntp) && t.cfg.SupportsDNSResolve); !useable {
-		return spec.Errorf(im.StatusInvalidCommand, "core: DefaultNTP %q is neither an IPv6 address nor a domain the node resolves", *ntp)
+		return spec.Errorf(contract.StatusInvalidCommand, "core: DefaultNTP %q is neither an IPv6 address nor a domain the node resolves", *ntp)
 	}
 	return nil
 }
@@ -1181,26 +1180,26 @@ func (t *TimeSynchronization) DefaultNTP() (string, bool) {
 func (t *TimeSynchronization) handleSetUTCTime(ctx context.Context, fields any) error {
 	req, ok := requestFields[timesyncdef.SetUtcTimeRequest](fields)
 	if !ok {
-		return spec.Errorf(im.StatusInvalidCommand, "core: SetUTCTime carried %T", fields)
+		return spec.Errorf(contract.StatusInvalidCommand, "core: SetUTCTime carried %T", fields)
 	}
 	if req.Granularity > timesyncdef.GranularityMicrosecondsGranularity { // :1119-1122
-		return spec.Errorf(im.StatusInvalidCommand, "core: SetUTCTime granularity %d", req.Granularity)
+		return spec.Errorf(contract.StatusInvalidCommand, "core: SetUTCTime granularity %d", req.Granularity)
 	}
 	if ts := req.TimeSource; ts != nil && *ts > timesyncdef.TimeSourceGnss { // :1123-1126
-		return spec.Errorf(im.StatusInvalidCommand, "core: SetUTCTime time source %d", *ts)
+		return spec.Errorf(contract.StatusInvalidCommand, "core: SetUTCTime time source %d", *ts)
 	}
 	var p pending
 	t.mu.Lock()
 	current := t.quality().granularity
 	// SetUTCTime's cluster-specific failure TimeNotAccepted is FAILURE with
 	// the cluster status (chip's ClusterSpecificFailure(StatusCode::kTimeNotAccepted)).
-	err := spec.ClusterErrorf(im.StatusFailure, uint8(timesyncdef.StatusCodeTimeNotAccepted), "core: SetUTCTime granularity %d is coarser than the node's %d", req.Granularity, current)
+	err := spec.ClusterErrorf(contract.StatusFailure, uint8(timesyncdef.StatusCodeTimeNotAccepted), "core: SetUTCTime granularity %d is coarser than the node's %d", req.Granularity, current)
 	if req.Granularity != timesyncdef.GranularityNoTimeGranularity &&
 		(current == timesyncdef.GranularityNoTimeGranularity || req.Granularity >= current) { // :1127-1129
 		if serr := t.setUTCLocked(ctx, req.UtcTime, req.Granularity, timesyncdef.TimeSourceAdmin, &p); serr == nil {
 			err = nil
 		} else {
-			err = spec.ClusterErrorf(im.StatusFailure, uint8(timesyncdef.StatusCodeTimeNotAccepted), "core: SetUTCTime %d: %w", req.UtcTime, serr)
+			err = spec.ClusterErrorf(contract.StatusFailure, uint8(timesyncdef.StatusCodeTimeNotAccepted), "core: SetUTCTime %d: %w", req.UtcTime, serr)
 		}
 	}
 	t.mu.Unlock()

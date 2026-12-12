@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/route"
@@ -51,7 +52,7 @@ func TestProbe(t *testing.T) {
 			// the next one read (:388, InteractionMessenger.readDataReports).
 			s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeReportData, reportChunk(t, true, false))
 			st := s.next(t)
-			if st.proto.Opcode != im.OpcodeStatusResponse || decodeStatus(t, st.payload) != im.StatusSuccess {
+			if st.proto.Opcode != im.OpcodeStatusResponse || decodeStatus(t, st.payload) != contract.StatusSuccess {
 				t.Fatalf("chunk answer opcode 0x%02X", st.proto.Opcode)
 			}
 			s.reply(t, st, im.InteractionModelProtocolID, im.OpcodeReportData, reportChunk(t, false, true))

@@ -17,7 +17,6 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -37,14 +36,14 @@ func TestACLWriteOfARemovedFabricStoresNothing(t *testing.T) {
 	}
 	gone := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, FabricFiltered: true}) // a fabric the store does not hold
 	ext := []acldef.AccessControlExtensionStruct{{Data: encodeExtensionTLV(t), FabricIndex: 2}}
-	if _, err := ac.MatterWrite(gone, 0x0001, ext); statusOf(err) != im.StatusUnsupportedAccess {
+	if _, err := ac.MatterWrite(gone, 0x0001, ext); statusOf(err) != contract.StatusUnsupportedAccess {
 		t.Errorf("Extension write of a removed fabric: %v, want UnsupportedAccess", err)
 	}
 	if v, ok, _ := fs.GetSetting(ctx, mstore.Setting("access_control.extension.2")); ok && v != "" {
 		t.Errorf("Extension of the removed fabric stored: %q", v)
 	}
 	acl := []acldef.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{112233}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 2}}
-	if _, err := ac.MatterWrite(gone, 0x0000, acl); statusOf(err) != im.StatusUnsupportedAccess {
+	if _, err := ac.MatterWrite(gone, 0x0000, acl); statusOf(err) != contract.StatusUnsupportedAccess {
 		t.Errorf("Acl write of a removed fabric: %v, want UnsupportedAccess", err)
 	}
 	if list, _ := fs.ListACL(ctx, 2); len(list) != 0 {
@@ -95,7 +94,7 @@ func TestACLExtensionWriteRefusedWhileItsLoadFailed(t *testing.T) {
 	ext := func(f uint8) []acldef.AccessControlExtensionStruct {
 		return []acldef.AccessControlExtensionStruct{{Data: encodeExtensionTLV(t), FabricIndex: datatype.FabricIndex(f)}}
 	}
-	if _, err := ac.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0001, ext(1)); statusOf(err) != im.StatusFailure {
+	if _, err := ac.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0001, ext(1)); statusOf(err) != contract.StatusFailure {
 		t.Errorf("Extension write over an unread stored value: %v, want FAILURE", err)
 	}
 	if v, _, _ := fs.GetSetting(ctx, mstore.Setting("access_control.extension.1")); v != "1718" {

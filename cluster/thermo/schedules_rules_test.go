@@ -15,9 +15,9 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestScheduleWriteRules holds the rules matter.js applies per schedule
@@ -40,7 +40,7 @@ func TestScheduleWriteRules(t *testing.T) {
 		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{
 			newSchedule(scTransitions(sixOnDays(tdef.ScheduleDayOfWeekMonday)...)),
 			newSchedule(scTransitions(sixOnDays(tdef.ScheduleDayOfWeekTuesday)...)),
-		}), im.StatusSuccess, im.StatusSuccess, im.StatusSuccess)
+		}), contract.StatusSuccess, contract.StatusSuccess, contract.StatusSuccess)
 	})
 
 	t.Run("a schedule type of no schedules exhausts its count", func(t *testing.T) {
@@ -49,14 +49,14 @@ func TestScheduleWriteRules(t *testing.T) {
 		p := schedulesThermostatPair(t, withScheduleTypes(schedulesConfig(5, nil),
 			autoType(0, tdef.ScheduleTypeFeaturesSupportsPresets|tdef.ScheduleTypeFeaturesSupportsSetpoints)))
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
-		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule()}), im.StatusSuccess, im.StatusResourceExhausted)
+		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule()}), contract.StatusSuccess, contract.StatusResourceExhausted)
 	})
 
 	t.Run("the count limits come after every schedule's own rules", func(t *testing.T) {
 		// TS:2793-2806 after the loop: the third schedule's unknown preset
 		// answers, not the second schedule's count.
 		srv := newSchedulesServer(t, schedulesConfig(1, nil))
-		wantStatusCode(t, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(), newSchedule(), newSchedule(scPreset(filled(16, 0xee)))}), im.StatusConstraintError, "names no preset")
+		wantStatusCode(t, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(), newSchedule(), newSchedule(scPreset(filled(16, 0xee)))}), contract.StatusConstraintError, "names no preset")
 	})
 
 	t.Run("the handle rules come before the schedule type", func(t *testing.T) {
@@ -65,7 +65,7 @@ func TestScheduleWriteRules(t *testing.T) {
 		p := schedulesThermostatPair(t, schedulesConfig(5, nil))
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
 		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule(scHandle([]byte{0xee}), scMode(tdef.SystemModeOff))}),
-			im.StatusSuccess, im.StatusNotFound)
+			contract.StatusSuccess, contract.StatusNotFound)
 	})
 
 	t.Run("a peer's preset references resolve against its own pending Presets", func(t *testing.T) {
@@ -77,13 +77,13 @@ func TestScheduleWriteRules(t *testing.T) {
 		p := schedulesThermostatPair(t, cfg)
 		second := p.secondPeer(t)
 		p.atomic(t, p.pair, beginWrite, presetsAttribute)
-		if statuses, err := p.writePresets(parityCtx(t), p.pair, []tdef.PresetStruct{}); err != nil || statuses[0].Status != im.StatusSuccess {
+		if statuses, err := p.writePresets(parityCtx(t), p.pair, []tdef.PresetStruct{}); err != nil || statuses[0].Status != contract.StatusSuccess {
 			t.Fatalf("Presets write %+v %v", statuses, err)
 		}
 		p.atomic(t, second, beginWrite, schedulesAttribute)
 		statusesAre(t, p.writeSchedulesUnchecked(t, second, []tdef.ScheduleStruct{
 			newSchedule(scTransitions(newScheduleTransition(trPreset(presetHandle)))),
-		}), im.StatusSuccess, im.StatusSuccess)
+		}), contract.StatusSuccess, contract.StatusSuccess)
 	})
 
 	t.Run("a Presets commit reads the stored schedules, not another peer's staged ones", func(t *testing.T) {
@@ -95,7 +95,7 @@ func TestScheduleWriteRules(t *testing.T) {
 		p := schedulesThermostatPair(t, cfg)
 		second := p.secondPeer(t)
 		p.atomic(t, second, beginWrite, schedulesAttribute)
-		statusesAre(t, p.writeSchedulesUnchecked(t, second, []tdef.ScheduleStruct{newSchedule(scHandle([]byte{1}))}), im.StatusSuccess, im.StatusSuccess)
+		statusesAre(t, p.writeSchedulesUnchecked(t, second, []tdef.ScheduleStruct{newSchedule(scHandle([]byte{1}))}), contract.StatusSuccess, contract.StatusSuccess)
 		p.atomic(t, p.pair, beginWrite, presetsAttribute)
 		if _, err := p.writePresets(parityCtx(t), p.pair, []tdef.PresetStruct{}); err != nil {
 			t.Fatal(err)
@@ -122,7 +122,7 @@ func TestScheduleStagedAsWritten(t *testing.T) {
 	statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{
 		newSchedule(scHandle(builtIn), nullBuiltIn),
 		newSchedule(nullBuiltIn),
-	}), im.StatusSuccess, im.StatusSuccess, im.StatusSuccess)
+	}), contract.StatusSuccess, contract.StatusSuccess, contract.StatusSuccess)
 
 	// The holder reads its pending list as written: BuiltIn null.
 	pending := p.readSchedules(t, p.pair)

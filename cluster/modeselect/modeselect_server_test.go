@@ -225,7 +225,7 @@ func TestChangeToModeUnsupportedModeIsInvalidCommand(t *testing.T) {
 	if !errors.As(err, &sc) {
 		t.Fatalf("err %v does not carry a Matter status code", err)
 	}
-	if got := sc.MatterStatusCode(); got != im.StatusInvalidCommand {
+	if got := sc.MatterStatusCode(); got != contract.StatusInvalidCommand {
 		t.Errorf("MatterStatusCode() = %v, want InvalidCommand (0x85)", got)
 	}
 	if len(src.changed) != 0 {
@@ -258,14 +258,14 @@ func TestMatterWriteRefusesEveryAttribute(t *testing.T) {
 	tests := []struct {
 		name   string
 		attrID datatype.AttributeID
-		want   im.StatusCode
+		want   contract.Status
 	}{
-		{name: "Description is R V", attrID: msdef.AttrDescription, want: im.StatusUnsupportedWrite},
-		{name: "StandardNamespace is R V", attrID: msdef.AttrStandardNamespace, want: im.StatusUnsupportedWrite},
-		{name: "SupportedModes is R V", attrID: msdef.AttrSupportedModes, want: im.StatusUnsupportedWrite},
-		{name: "CurrentMode is R V", attrID: msdef.AttrCurrentMode, want: im.StatusUnsupportedWrite},
-		{name: "StartUpMode is not implemented", attrID: msdef.AttrStartUpMode, want: im.StatusUnsupportedAttribute},
-		{name: "OnMode needs DEPONOFF", attrID: msdef.AttrOnMode, want: im.StatusUnsupportedAttribute},
+		{name: "Description is R V", attrID: msdef.AttrDescription, want: contract.StatusUnsupportedWrite},
+		{name: "StandardNamespace is R V", attrID: msdef.AttrStandardNamespace, want: contract.StatusUnsupportedWrite},
+		{name: "SupportedModes is R V", attrID: msdef.AttrSupportedModes, want: contract.StatusUnsupportedWrite},
+		{name: "CurrentMode is R V", attrID: msdef.AttrCurrentMode, want: contract.StatusUnsupportedWrite},
+		{name: "StartUpMode is not implemented", attrID: msdef.AttrStartUpMode, want: contract.StatusUnsupportedAttribute},
+		{name: "OnMode needs DEPONOFF", attrID: msdef.AttrOnMode, want: contract.StatusUnsupportedAttribute},
 	}
 
 	for _, tc := range tests {
@@ -538,8 +538,8 @@ func TestNilSourceReadsNullAndRefusesCommands(t *testing.T) {
 		}
 	}
 	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.CmdChangeToMode,
-		msdef.ChangeToModeRequest{NewMode: 1}); specserver.StatusOf(err) != im.StatusFailure {
-		t.Errorf("ChangeToMode without a host port: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
+		msdef.ChangeToModeRequest{NewMode: 1}); specserver.StatusOf(err) != contract.StatusFailure {
+		t.Errorf("ChangeToMode without a host port: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusFailure)
 	}
 }
 

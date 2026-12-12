@@ -36,20 +36,20 @@ const (
 type lmGateDispatcher struct {
 	grantingDispatcher
 	denyACL    bool
-	pathStatus StatusCode
+	pathStatus contract.Status
 	timed      bool
 }
 
-func (d *lmGateDispatcher) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) StatusCode {
+func (d *lmGateDispatcher) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {
 	if d.denyACL {
-		return StatusUnsupportedAccess
+		return contract.StatusUnsupportedAccess
 	}
-	return StatusSuccess
+	return contract.StatusSuccess
 }
 
-func (d *lmGateDispatcher) CommandPathStatus(ConcreteCommandPath) StatusCode {
+func (d *lmGateDispatcher) CommandPathStatus(ConcreteCommandPath) contract.Status {
 	if d.pathStatus == 0 {
-		return StatusSuccess
+		return contract.StatusSuccess
 	}
 	return d.pathStatus
 }
@@ -111,7 +111,7 @@ func TestInvokeLargeMessageGate(t *testing.T) {
 				}
 				return
 			}
-			if !got.IsStatus || got.Status.Status != StatusInvalidTransportType || len(d.invoked) != 0 {
+			if !got.IsStatus || got.Status.Status != contract.StatusInvalidTransportType || len(d.invoked) != 0 {
 				t.Errorf("answered %+v, ran %v; want InvalidTransportType and nothing run", got, d.invoked)
 			}
 		})
@@ -155,11 +155,11 @@ func TestInvokeLargeMessageGateOrder(t *testing.T) {
 	cases := []struct {
 		name string
 		d    *lmGateDispatcher
-		want StatusCode
+		want contract.Status
 	}{
-		{"existence first", &lmGateDispatcher{pathStatus: StatusUnsupportedCommand}, StatusUnsupportedCommand},
-		{"privilege first", &lmGateDispatcher{denyACL: true}, StatusUnsupportedAccess},
-		{"before timed", &lmGateDispatcher{timed: true}, StatusInvalidTransportType},
+		{"existence first", &lmGateDispatcher{pathStatus: contract.StatusUnsupportedCommand}, contract.StatusUnsupportedCommand},
+		{"privilege first", &lmGateDispatcher{denyACL: true}, contract.StatusUnsupportedAccess},
+		{"before timed", &lmGateDispatcher{timed: true}, contract.StatusInvalidTransportType},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

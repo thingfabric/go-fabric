@@ -15,7 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // ---- helpers ----
@@ -273,8 +272,8 @@ func TestNetcomm_WriteInterfaceEnabled_WrongType(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
 	_, err := nc.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004, "yes")
-	if specserver.StatusOf(err) != im.StatusFailure {
-		t.Fatalf("InterfaceEnabled of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
+	if specserver.StatusOf(err) != contract.StatusFailure {
+		t.Fatalf("InterfaceEnabled of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusFailure)
 	}
 }
 
@@ -283,8 +282,8 @@ func TestNetcomm_WriteReadOnlyAttr(t *testing.T) {
 	nc := defaultNetcomm()
 	// MaxNetworks (0x0000) is read-only.
 	_, err := nc.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, uint8(2))
-	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Fatalf("write to read-only MaxNetworks: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedWrite {
+		t.Fatalf("write to read-only MaxNetworks: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedWrite)
 	}
 }
 
@@ -296,8 +295,8 @@ func TestNetcomm_Invoke_AllRejected(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, cmdID := range []uint32{0x00, 0x02, 0x03, 0x04, 0x06, 0x08} {
 		_, err := nc.MatterInvoke(ctx, datatype.CommandID(cmdID), nil)
-		if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
-			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
+		if specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
+			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, contract.StatusUnsupportedCommand)
 		}
 	}
 }

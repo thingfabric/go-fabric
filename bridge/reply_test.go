@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	"thingfabric.dev/go-fabric/contract"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
@@ -726,7 +727,7 @@ func TestChunkReportData_OversizedSingleAttributeDowngradesToStatus(t *testing.T
 	if !got.IsStatus {
 		t.Fatal("oversized report was not downgraded to a status entry")
 	}
-	if got.Status.Status != im.StatusResourceExhausted {
+	if got.Status.Status != contract.StatusResourceExhausted {
 		t.Errorf("status=%v, want StatusResourceExhausted", got.Status.Status)
 	}
 	if got.Path != rep.Path {
@@ -774,7 +775,7 @@ func TestChunkReportData_OversizedSingleAttributeAmongOthers(t *testing.T) {
 			switch {
 			case r.IsStatus && r.Path.Endpoint == 2:
 				sawStatus = true
-				if r.Status.Status != im.StatusResourceExhausted {
+				if r.Status.Status != contract.StatusResourceExhausted {
 					t.Errorf("status=%v, want StatusResourceExhausted", r.Status.Status)
 				}
 			case !r.IsStatus && r.Path.Endpoint == 1:
@@ -820,7 +821,7 @@ func TestChunkReportData_OversizedSingleEventDowngradesToStatus(t *testing.T) {
 	if !got.IsStatus {
 		t.Fatal("oversized event report was not downgraded to a status entry")
 	}
-	if got.Status.Status != im.StatusResourceExhausted {
+	if got.Status.Status != contract.StatusResourceExhausted {
 		t.Errorf("status=%v, want StatusResourceExhausted", got.Status.Status)
 	}
 
@@ -1003,7 +1004,7 @@ func TestChunkReportData_OversizedListEntryFailsTheAttribute(t *testing.T) {
 		t.Fatalf("%d reports, want one status for the attribute: %+v", len(reports), reports)
 	}
 	got := reports[0]
-	if !got.IsStatus || got.Status.Status != im.StatusResourceExhausted {
+	if !got.IsStatus || got.Status.Status != contract.StatusResourceExhausted {
 		t.Fatalf("report %+v, want RESOURCE_EXHAUSTED", got)
 	}
 	if got.Path.ListAppend || got.Path.HasListIndex || got.Path.Attribute != 0x0003 {

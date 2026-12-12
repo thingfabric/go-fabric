@@ -7,17 +7,18 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // answerOf is the status the bridge answers a decode error with: the
 // error's own when it carries one, FAILURE otherwise
 // (bridge.replyDecodeError).
-func answerOf(err error) StatusCode {
+func answerOf(err error) contract.Status {
 	if sce, ok := errors.AsType[StatusCodeError](err); ok {
 		return sce.MatterStatusCode()
 	}
-	return StatusFailure
+	return contract.StatusFailure
 }
 
 // Builders of the nested members the table places a validation error in.
@@ -52,7 +53,7 @@ func clusterPathList(e *tlv.Encoder, tag tlv.Tag, endpoint uint64, withEndpoint 
 type nestedPayload struct {
 	name string
 	put  func(e *tlv.Encoder, readTags bool)
-	want StatusCode // the answer without a later type error
+	want contract.Status // the answer without a later type error
 }
 
 func readSubscribePayloads() []nestedPayload {
@@ -67,19 +68,19 @@ func readSubscribePayloads() []nestedPayload {
 			e.StartArray(tagOf(r, tagReadReqAttributeRequests, tagSubReqAttributeRequests))
 			attrPathList(e, tlv.AnonymousTag(), 70000)
 			_ = e.EndContainer()
-		}, StatusConstraintError},
+		}, contract.StatusConstraintError},
 		{"event path endpoint", func(e *tlv.Encoder, r bool) {
 			e.StartArray(tagOf(r, tagReadReqEventRequests, tagSubReqEventRequests))
 			eventPathList(e, tlv.AnonymousTag(), 70000)
 			_ = e.EndContainer()
-		}, StatusConstraintError},
+		}, contract.StatusConstraintError},
 		{"event filter without EventMin", func(e *tlv.Encoder, r bool) {
 			e.StartArray(tagOf(r, tagReadReqEventFilters, tagSubReqEventFilters))
 			e.StartStruct(tlv.AnonymousTag())
 			e.PutUint(ctx(0), 1)
 			_ = e.EndContainer()
 			_ = e.EndContainer()
-		}, StatusInvalidAction},
+		}, contract.StatusInvalidAction},
 		{"data version filter version", func(e *tlv.Encoder, r bool) {
 			e.StartArray(tagOf(r, tagReadReqDataVersionFilters, tagSubReqDataVersionFilters))
 			e.StartStruct(tlv.AnonymousTag())
@@ -87,7 +88,7 @@ func readSubscribePayloads() []nestedPayload {
 			e.PutUint(ctx(1), 1<<33)
 			_ = e.EndContainer()
 			_ = e.EndContainer()
-		}, StatusConstraintError},
+		}, contract.StatusConstraintError},
 		{"data version filter cluster path endpoint", func(e *tlv.Encoder, r bool) {
 			e.StartArray(tagOf(r, tagReadReqDataVersionFilters, tagSubReqDataVersionFilters))
 			e.StartStruct(tlv.AnonymousTag())
@@ -95,7 +96,7 @@ func readSubscribePayloads() []nestedPayload {
 			e.PutUint(ctx(1), 1)
 			_ = e.EndContainer()
 			_ = e.EndContainer()
-		}, StatusConstraintError},
+		}, contract.StatusConstraintError},
 		{"data version filter cluster path without endpoint", func(e *tlv.Encoder, r bool) {
 			e.StartArray(tagOf(r, tagReadReqDataVersionFilters, tagSubReqDataVersionFilters))
 			e.StartStruct(tlv.AnonymousTag())
@@ -103,14 +104,14 @@ func readSubscribePayloads() []nestedPayload {
 			e.PutUint(ctx(1), 1)
 			_ = e.EndContainer()
 			_ = e.EndContainer()
-		}, StatusInvalidAction},
+		}, contract.StatusInvalidAction},
 		{"data version filter without DataVersion", func(e *tlv.Encoder, r bool) {
 			e.StartArray(tagOf(r, tagReadReqDataVersionFilters, tagSubReqDataVersionFilters))
 			e.StartStruct(tlv.AnonymousTag())
 			clusterPathList(e, ctx(0), 1, true)
 			_ = e.EndContainer()
 			_ = e.EndContainer()
-		}, StatusInvalidAction},
+		}, contract.StatusInvalidAction},
 	}
 }
 
@@ -128,7 +129,7 @@ type laterCase struct {
 	name   string
 	decode func([]byte) error
 	build  func(e *tlv.Encoder, mistyped bool)
-	want   StatusCode
+	want   contract.Status
 }
 
 func laterCases() []laterCase {
@@ -167,7 +168,7 @@ func laterCases() []laterCase {
 			_ = e.EndContainer()
 			e.PutBool(ctx(tagReadReqFabricFiltered), false)
 			_ = e.EndContainer()
-		}, StatusConstraintError},
+		}, contract.StatusConstraintError},
 		laterCase{"SubscribeRequest: MinIntervalFloor", subReq, func(e *tlv.Encoder, m bool) {
 			e.StartStruct(tlv.AnonymousTag())
 			e.PutBool(ctx(tagSubReqKeepSubscriptions), false)
@@ -175,7 +176,7 @@ func laterCases() []laterCase {
 			e.PutUint(ctx(tagSubReqMaxIntervalCeiling), 10)
 			putBoolOrMistyped(e, ctx(tagSubReqFabricFiltered), m)
 			_ = e.EndContainer()
-		}, StatusConstraintError},
+		}, contract.StatusConstraintError},
 		laterCase{"SubscribeRequest: MaxIntervalCeiling", subReq, func(e *tlv.Encoder, m bool) {
 			e.StartStruct(tlv.AnonymousTag())
 			e.PutBool(ctx(tagSubReqKeepSubscriptions), false)
@@ -183,7 +184,7 @@ func laterCases() []laterCase {
 			e.PutUint(ctx(tagSubReqMaxIntervalCeiling), 70000)
 			putBoolOrMistyped(e, ctx(tagSubReqFabricFiltered), m)
 			_ = e.EndContainer()
-		}, StatusConstraintError},
+		}, contract.StatusConstraintError},
 	)
 	writeWith := func(data func(e *tlv.Encoder)) func(e *tlv.Encoder, m bool) {
 		return func(e *tlv.Encoder, m bool) {
@@ -226,24 +227,24 @@ func laterCases() []laterCase {
 			e.PutUint(ctx(tagAttributeDataDataVersion), 1<<33)
 			attrPathList(e, ctx(tagAttributeDataPath), 1)
 			e.PutBool(ctx(tagAttributeDataValue), true)
-		}), StatusConstraintError},
+		}), contract.StatusConstraintError},
 		laterCase{"WriteRequest: attribute path endpoint", writeReq, writeWith(func(e *tlv.Encoder) {
 			attrPathList(e, ctx(tagAttributeDataPath), 70000)
 			e.PutBool(ctx(tagAttributeDataValue), true)
-		}), StatusConstraintError},
+		}), contract.StatusConstraintError},
 		laterCase{"WriteRequest: AttributeDataIB without Data", writeReq, writeWith(func(e *tlv.Encoder) {
 			attrPathList(e, ctx(tagAttributeDataPath), 1)
-		}), StatusInvalidAction},
+		}), contract.StatusInvalidAction},
 		laterCase{"InvokeRequest: command path endpoint", invokeReq, invokeWith(func(e *tlv.Encoder) {
 			commandPath(e, 70000)
-		}, nil), StatusConstraintError},
+		}, nil), contract.StatusConstraintError},
 		laterCase{"InvokeRequest: CommandRef", invokeReq, invokeWith(func(e *tlv.Encoder) {
 			commandPath(e, 1)
 			e.PutUint(ctx(tagCmdDataRef), 70000)
-		}, nil), StatusConstraintError},
+		}, nil), contract.StatusConstraintError},
 		laterCase{"InvokeRequest: CommandDataIB without CommandPath", invokeReq, invokeWith(func(e *tlv.Encoder) {
 			e.PutUint(ctx(tagCmdDataRef), 1)
-		}, nil), StatusInvalidAction},
+		}, nil), contract.StatusInvalidAction},
 		laterCase{"InvokeRequest: DelayReportData", invokeReq, invokeWith(func(e *tlv.Encoder) {
 			commandPath(e, 1)
 		}, func(e *tlv.Encoder) {
@@ -251,7 +252,7 @@ func laterCases() []laterCase {
 			e.PutUint(ctx(0), 70000)
 			e.PutUint(ctx(1), 1)
 			_ = e.EndContainer()
-		}), StatusConstraintError},
+		}), contract.StatusConstraintError},
 		laterCase{"TimedRequest: Timeout", timedReq, func(e *tlv.Encoder, m bool) {
 			e.StartStruct(tlv.AnonymousTag())
 			e.PutUint(ctx(tagTimedReqTimeout), 70000)
@@ -259,7 +260,7 @@ func laterCases() []laterCase {
 				e.PutBool(tlv.AnonymousTag(), true) // a member without a context tag
 			}
 			_ = e.EndContainer()
-		}, StatusConstraintError},
+		}, contract.StatusConstraintError},
 		laterCase{"StatusResponse: Status", statusResp, func(e *tlv.Encoder, m bool) {
 			e.StartStruct(tlv.AnonymousTag())
 			e.PutUint(ctx(tagStatusResponseStatus), 300)
@@ -267,7 +268,7 @@ func laterCases() []laterCase {
 				e.PutBool(tlv.AnonymousTag(), true)
 			}
 			_ = e.EndContainer()
-		}, StatusConstraintError},
+		}, contract.StatusConstraintError},
 	)
 	return cases
 }
@@ -300,7 +301,7 @@ func TestValidationErrorsYieldToALaterTypeError(t *testing.T) {
 			}
 			want := tc.want
 			if mistyped {
-				want = StatusFailure
+				want = contract.StatusFailure
 			}
 			if got := answerOf(derr); got != want {
 				t.Errorf("%s (mistyped %v): answered %s, want %s (%v)", tc.name, mistyped, got, want, derr)

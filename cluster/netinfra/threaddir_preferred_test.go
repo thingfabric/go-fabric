@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/netinfra"
 	tdir "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestThreadDirectoryPreferredRoundTrip: the preferred network is saved
@@ -117,10 +116,10 @@ func TestThreadDirectoryUnknownPreferredIsCleared(t *testing.T) {
 	broken := &failingStore{datasets: [][]byte{dataset1}, savePref: errors.New("disk")}
 	b, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Store: broken})
 	mustT(t, err)
-	if _, err := b.MatterWrite(caseCtx(), tdir.AttrPreferredExtendedPanId, exPanID1); statusOf(err) != im.StatusFailure {
+	if _, err := b.MatterWrite(caseCtx(), tdir.AttrPreferredExtendedPanId, exPanID1); statusOf(err) != contract.StatusFailure {
 		t.Errorf("SavePreferred failing: %v, want FAILURE", err)
 	}
-	if err := b.SetPreferredExtendedPanID(exPanID1); statusOf(err) != im.StatusFailure {
+	if err := b.SetPreferredExtendedPanID(exPanID1); statusOf(err) != contract.StatusFailure {
 		t.Errorf("SavePreferred failing on the host's Set: %v, want FAILURE", err)
 	}
 	if v, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrPreferredExtendedPanId); v != nil {

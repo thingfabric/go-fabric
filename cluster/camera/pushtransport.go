@@ -24,7 +24,6 @@ import (
 	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The spec's bounds (connectedhomeip push-av-stream-transport-server/
@@ -297,7 +296,7 @@ func (p *PushTransport) change(edit func([]padef.TransportConfigurationStruct) (
 
 // commitError answers a command whose change the store refused.
 func commitError(err error) error {
-	return spec.Errorf(im.StatusFailure, "%w", err)
+	return spec.Errorf(contract.StatusFailure, "%w", err)
 }
 
 // indexLocked returns the index of the fabric's connection of the id (chip's
@@ -313,10 +312,10 @@ func (p *PushTransport) indexLocked(id uint16, fabric datatype.FabricIndex, anyF
 // (chip's AddClusterSpecificFailure): spec.ClusterErrorf.
 
 func pushErr(code padef.StatusCodeEnum, format string, args ...any) error {
-	return spec.ClusterErrorf(im.StatusFailure, uint8(code), "%s", fmt.Sprintf("PushAvStreamTransport: "+format, args...))
+	return spec.ClusterErrorf(contract.StatusFailure, uint8(code), "%s", fmt.Sprintf("PushAvStreamTransport: "+format, args...))
 }
 
-func pushf(status im.StatusCode, format string, args ...any) error {
+func pushf(status contract.Status, format string, args ...any) error {
 	return spec.Errorf(status, "PushAvStreamTransport: "+format, args...)
 }
 
@@ -324,39 +323,39 @@ func pushf(status im.StatusCode, format string, args ...any) error {
 // (:387-664).
 func (p *PushTransport) validateOptions(o padef.TransportOptionsStruct) error {
 	if uint8(o.StreamUsage) > usageLiveView { // :391-392
-		return pushf(im.StatusConstraintError, "StreamUsage %d", o.StreamUsage)
+		return pushf(contract.StatusConstraintError, "StreamUsage %d", o.StreamUsage)
 	}
 	if o.VideoStreams != nil {
 		if len(*o.VideoStreams) > maxPushStreams { // :405
-			return pushf(im.StatusConstraintError, "%d video streams", len(*o.VideoStreams))
+			return pushf(contract.StatusConstraintError, "%d video streams", len(*o.VideoStreams))
 		}
 		for _, s := range *o.VideoStreams {
 			if len(s.VideoStreamName) < minStreamNameLength || len(s.VideoStreamName) > maxStreamNameLength { // :413-415
-				return pushf(im.StatusConstraintError, "video stream name %q", s.VideoStreamName)
+				return pushf(contract.StatusConstraintError, "video stream name %q", s.VideoStreamName)
 			}
 		}
 	}
 	if o.AudioStreams != nil {
 		if len(*o.AudioStreams) > maxPushStreams { // :433
-			return pushf(im.StatusConstraintError, "%d audio streams", len(*o.AudioStreams))
+			return pushf(contract.StatusConstraintError, "%d audio streams", len(*o.AudioStreams))
 		}
 		for _, s := range *o.AudioStreams {
 			if len(s.AudioStreamName) < minStreamNameLength || len(s.AudioStreamName) > maxStreamNameLength { // :441-443
-				return pushf(im.StatusConstraintError, "audio stream name %q", s.AudioStreamName)
+				return pushf(contract.StatusConstraintError, "audio stream name %q", s.AudioStreamName)
 			}
 		}
 	}
 	if o.TlsEndpointId > maxTLSEndpointID { // :451
-		return pushf(im.StatusConstraintError, "TLSEndpointID %d", o.TlsEndpointId)
+		return pushf(contract.StatusConstraintError, "TLSEndpointID %d", o.TlsEndpointId)
 	}
 	if len(o.Url) < minURLLength || len(o.Url) > maxURLLength { // :456-457
-		return pushf(im.StatusConstraintError, "URL of %d characters", len(o.Url))
+		return pushf(contract.StatusConstraintError, "URL of %d characters", len(o.Url))
 	}
 	if err := p.validateTrigger(o.TriggerOptions); err != nil {
 		return err
 	}
 	if o.IngestMethod != padef.IngestMethodsCmafIngest { // :600-601
-		return pushf(im.StatusConstraintError, "IngestMethod %d", o.IngestMethod)
+		return pushf(contract.StatusConstraintError, "IngestMethod %d", o.IngestMethod)
 	}
 	return p.validateContainer(o.ContainerOptions)
 }
@@ -366,56 +365,56 @@ func (p *PushTransport) validateOptions(o padef.TransportOptionsStruct) error {
 func (p *PushTransport) validateTrigger(t padef.TransportTriggerOptionsStruct) error {
 	perZone := p.HasFeature(padef.FeaturePerZoneSensitivity)
 	if t.TriggerType > maxTriggerType { // :465-466
-		return pushf(im.StatusConstraintError, "TriggerType %d", t.TriggerType)
+		return pushf(contract.StatusConstraintError, "TriggerType %d", t.TriggerType)
 	}
 	if t.TriggerType == padef.TransportTriggerTypeMotion {
 		if t.MotionZones == nil { // :471-472
-			return pushf(im.StatusInvalidCommand, "a motion trigger without MotionZones")
+			return pushf(contract.StatusInvalidCommand, "a motion trigger without MotionZones")
 		}
 		if !t.MotionZones.Null {
 			for _, z := range t.MotionZones.Value {
 				switch {
 				case perZone && z.Sensitivity == nil: // :486-487
-					return pushf(im.StatusInvalidCommand, "a zone without its sensitivity")
+					return pushf(contract.StatusInvalidCommand, "a zone without its sensitivity")
 				case perZone && (*z.Sensitivity < 1 || *z.Sensitivity > 10): // :491-493
-					return pushf(im.StatusConstraintError, "zone sensitivity %d", *z.Sensitivity)
+					return pushf(contract.StatusConstraintError, "zone sensitivity %d", *z.Sensitivity)
 				case !perZone && z.Sensitivity != nil: // :500
-					return pushf(im.StatusInvalidCommand, "a zone sensitivity without PERZONESENS")
+					return pushf(contract.StatusInvalidCommand, "a zone sensitivity without PERZONESENS")
 				}
 			}
 		}
 		switch {
 		case t.MotionTimeControl == nil: // :516
-			return pushf(im.StatusInvalidCommand, "a motion trigger without MotionTimeControl")
+			return pushf(contract.StatusInvalidCommand, "a motion trigger without MotionTimeControl")
 		case t.MotionTimeControl.InitialDuration < 1: // :521-522
-			return pushf(im.StatusConstraintError, "InitialDuration 0")
+			return pushf(contract.StatusConstraintError, "InitialDuration 0")
 		case t.MotionTimeControl.MaxDuration < 1: // :528-529
-			return pushf(im.StatusConstraintError, "MaxDuration 0")
+			return pushf(contract.StatusConstraintError, "MaxDuration 0")
 		}
 	} else {
 		switch {
 		case t.MotionZones != nil: // :545
-			return pushf(im.StatusInvalidCommand, "MotionZones without a motion trigger")
+			return pushf(contract.StatusInvalidCommand, "MotionZones without a motion trigger")
 		case t.MotionTimeControl != nil: // :550
-			return pushf(im.StatusInvalidCommand, "MotionTimeControl without a motion trigger")
+			return pushf(contract.StatusInvalidCommand, "MotionTimeControl without a motion trigger")
 		}
 	}
 	if t.TriggerType == padef.TransportTriggerTypeMotion && !perZone {
 		if t.MotionSensitivity == nil { // :558-559
-			return pushf(im.StatusInvalidCommand, "a motion trigger without MotionSensitivity")
+			return pushf(contract.StatusInvalidCommand, "a motion trigger without MotionSensitivity")
 		}
 		if v := t.MotionSensitivity; !v.Null && (v.Value < 1 || v.Value > 10) { // :564-566
-			return pushf(im.StatusConstraintError, "MotionSensitivity %d", v.Value)
+			return pushf(contract.StatusConstraintError, "MotionSensitivity %d", v.Value)
 		}
 	} else if t.MotionSensitivity != nil { // :573-574
-		return pushf(im.StatusInvalidCommand, "an unexpected MotionSensitivity")
+		return pushf(contract.StatusInvalidCommand, "an unexpected MotionSensitivity")
 	}
 	if t.TriggerType == padef.TransportTriggerTypeMotion || t.TriggerType == padef.TransportTriggerTypeCommand {
 		if t.MaxPreRollLen == nil { // :584
-			return pushf(im.StatusInvalidCommand, "a trigger without MaxPreRollLen")
+			return pushf(contract.StatusInvalidCommand, "a trigger without MaxPreRollLen")
 		}
 	} else if t.MaxPreRollLen != nil { // :591-592
-		return pushf(im.StatusInvalidCommand, "an unexpected MaxPreRollLen")
+		return pushf(contract.StatusInvalidCommand, "an unexpected MaxPreRollLen")
 	}
 	return nil
 }
@@ -424,20 +423,20 @@ func (p *PushTransport) validateTrigger(t padef.TransportTriggerOptionsStruct) e
 // ValidateIncomingTransportOptions (:604-660).
 func (p *PushTransport) validateContainer(c padef.ContainerOptionsStruct) error {
 	if c.ContainerType != padef.ContainerFormatCmaf { // :606-607
-		return pushf(im.StatusConstraintError, "ContainerType %d", c.ContainerType)
+		return pushf(contract.StatusConstraintError, "ContainerType %d", c.ContainerType)
 	}
 	o := c.CmafContainerOptions
 	switch {
 	case o == nil: // :612
-		return pushf(im.StatusInvalidCommand, "CMAF without CMAFContainerOptions")
+		return pushf(contract.StatusInvalidCommand, "CMAF without CMAFContainerOptions")
 	case o.CmafInterface > maxCMAFInterface: // :617-622
-		return pushf(im.StatusConstraintError, "CMAFInterface %d", o.CmafInterface)
+		return pushf(contract.StatusConstraintError, "CMAFInterface %d", o.CmafInterface)
 	case o.SegmentDuration < minSegmentDuration || o.SegmentDuration > maxSegmentDuration: // :627-630
-		return pushf(im.StatusConstraintError, "SegmentDuration %d", o.SegmentDuration)
+		return pushf(contract.StatusConstraintError, "SegmentDuration %d", o.SegmentDuration)
 	case o.ChunkDuration > o.SegmentDuration/2: // :638
-		return pushf(im.StatusConstraintError, "ChunkDuration %d", o.ChunkDuration)
+		return pushf(contract.StatusConstraintError, "ChunkDuration %d", o.ChunkDuration)
 	case !p.HasFeature(padef.FeatureMetadata) && o.MetadataEnabled != nil: // :644-646
-		return pushf(im.StatusInvalidCommand, "MetadataEnabled without METADATA")
+		return pushf(contract.StatusInvalidCommand, "MetadataEnabled without METADATA")
 	}
 	return nil
 }
@@ -464,9 +463,9 @@ func (p *PushTransport) validateStreams(o padef.TransportOptionsStruct) (padef.T
 	hasOld := o.VideoStreamId != nil || o.AudioStreamId != nil
 	switch {
 	case hasNew && hasOld: // :681
-		return out, pushf(im.StatusInvalidCommand, "the stream lists and the stream ids together")
+		return out, pushf(contract.StatusInvalidCommand, "the stream lists and the stream ids together")
 	case !hasNew && !hasOld: // :684
-		return out, pushf(im.StatusInvalidCommand, "no stream")
+		return out, pushf(contract.StatusInvalidCommand, "no stream")
 	}
 	if hasNew {
 		return out, p.validateStreamLists(o)
@@ -508,7 +507,7 @@ func (p *PushTransport) validateStreamLists(o padef.TransportOptionsStruct) erro
 		}
 		for _, s := range *o.VideoStreams {
 			if !p.view.allocated(s.VideoStreamId, true) { // :718-723, SetVideoStream
-				return pushf(im.StatusInvalidCommand, "video stream %d is not allocated", s.VideoStreamId)
+				return pushf(contract.StatusInvalidCommand, "video stream %d is not allocated", s.VideoStreamId)
 			}
 		}
 		count += len(*o.VideoStreams)
@@ -526,7 +525,7 @@ func (p *PushTransport) validateStreamLists(o padef.TransportOptionsStruct) erro
 				return pushErr(padef.StatusCodeInvalidStream, "audio stream name %q is a video stream's", s.AudioStreamName)
 			}
 			if !p.view.allocated(s.AudioStreamId, false) { // :766-771, SetAudioStream
-				return pushf(im.StatusInvalidCommand, "audio stream %d is not allocated", s.AudioStreamId)
+				return pushf(contract.StatusInvalidCommand, "audio stream %d is not allocated", s.AudioStreamId)
 			}
 		}
 		count += len(*o.AudioStreams)
@@ -558,7 +557,7 @@ func (p *PushTransport) oldStream(usage padef.StreamUsageEnum, id spec.Nullable[
 				}
 			}
 		}
-		return 0, pushf(im.StatusInvalidInState, "no allocated stream of StreamUsage %d", usage)
+		return 0, pushf(contract.StatusInvalidInState, "no allocated stream of StreamUsage %d", usage)
 	}
 	if !p.view.allocated(id.Value, video) {
 		return 0, pushErr(padef.StatusCodeInvalidStream, "stream %d is not allocated", id.Value)
@@ -569,7 +568,7 @@ func (p *PushTransport) oldStream(usage padef.StreamUsageEnum, id spec.Nullable[
 func pushRequest[T any](fields any, name string) (T, error) {
 	req, ok := specserver.RequestOf[T](fields)
 	if !ok {
-		return req, pushf(im.StatusInvalidCommand, "%s payload %T", name, fields)
+		return req, pushf(contract.StatusInvalidCommand, "%s payload %T", name, fields)
 	}
 	return req, nil
 }
@@ -624,13 +623,13 @@ func (p *PushTransport) checkZones(t padef.TransportTriggerOptionsStruct) error 
 	for _, z := range zones {
 		if z.Zone.Null {
 			if null { // :1063-1068
-				return pushf(im.StatusAlreadyExists, "a second null zone")
+				return pushf(contract.StatusAlreadyExists, "a second null zone")
 			}
 			null = true
 			continue
 		}
 		if seen[z.Zone.Value] { // :1052-1057
-			return pushf(im.StatusAlreadyExists, "zone %d twice", z.Zone.Value)
+			return pushf(contract.StatusAlreadyExists, "zone %d twice", z.Zone.Value)
 		}
 		seen[z.Zone.Value] = true
 	}
@@ -640,7 +639,7 @@ func (p *PushTransport) checkZones(t padef.TransportTriggerOptionsStruct) error 
 		known, maxZones = p.cfg.Zones.ZoneList(), int(p.cfg.Zones.MaxZones())
 	}
 	if len(zones) > maxZones { // :1074-1078, push-av-stream-manager.cpp:549-562
-		return pushf(im.StatusDynamicConstraintError, "%d motion zones", len(zones))
+		return pushf(contract.StatusDynamicConstraintError, "%d motion zones", len(zones))
 	}
 	for _, z := range zones {
 		if !z.Zone.Null && !slices.ContainsFunc(known, func(k zmdef.ZoneInformationStruct) bool { return k.ZoneId == z.Zone.Value }) { // :1082-1095
@@ -684,7 +683,7 @@ func (p *PushTransport) allocate(ctx context.Context, fields any) (any, error) {
 	}
 	p.mu.Unlock()
 	if n >= p.cfg.MaxPerFabric { // :889-905
-		return nil, pushf(im.StatusResourceExhausted, "%d transports", n)
+		return nil, pushf(contract.StatusResourceExhausted, "%d transports", n)
 	}
 	o := req.TransportOptions
 	if err := p.validateOptions(o); err != nil { // :910-917
@@ -737,7 +736,7 @@ func (p *PushTransport) allocate(ctx context.Context, fields any) (any, error) {
 	}
 	id, ok := p.generateID() // :1183-1190
 	if !ok {
-		return nil, pushf(im.StatusResourceExhausted, "every connection id is in use")
+		return nil, pushf(contract.StatusResourceExhausted, "every connection id is in use")
 	}
 	if err := p.port.AllocatePushTransport(ctx, id, fabric, stored, cred); err != nil { // :1193-1194
 		return nil, portError("AllocatePushTransport", err)
@@ -860,9 +859,9 @@ func (p *PushTransport) deallocate(ctx context.Context, fields any) (any, error)
 	p.mu.Unlock()
 	switch {
 	case !found: // :1245
-		return nil, pushf(im.StatusNotFound, "connection %d not found", req.ConnectionId)
+		return nil, pushf(contract.StatusNotFound, "connection %d not found", req.ConnectionId)
 	case p.port.TransportBusy(req.ConnectionId): // :1250-1252
-		return nil, pushf(im.StatusBusy, "connection %d is busy", req.ConnectionId)
+		return nil, pushf(contract.StatusBusy, "connection %d is busy", req.ConnectionId)
 	}
 	if err := p.port.DeallocatePushTransport(ctx, req.ConnectionId); err != nil { // :1256-1273
 		return nil, portError("DeallocatePushTransport", err)
@@ -891,9 +890,9 @@ func (p *PushTransport) modify(ctx context.Context, fields any) (any, error) {
 	p.mu.Unlock()
 	switch {
 	case !found: // :1306
-		return nil, pushf(im.StatusNotFound, "connection %d not found", req.ConnectionId)
+		return nil, pushf(contract.StatusNotFound, "connection %d not found", req.ConnectionId)
 	case p.port.TransportBusy(req.ConnectionId): // :1311-1313
-		return nil, pushf(im.StatusBusy, "connection %d is busy", req.ConnectionId)
+		return nil, pushf(contract.StatusBusy, "connection %d is busy", req.ConnectionId)
 	}
 	stored, err := p.validateStreams(req.TransportOptions) // :1326-1332
 	if err != nil {
@@ -927,7 +926,7 @@ func (p *PushTransport) setStatus(ctx context.Context, fields any) (any, error) 
 		return nil, err
 	}
 	if req.TransportStatus > maxTransportStatus { // :1374-1377
-		return nil, pushf(im.StatusConstraintError, "TransportStatus %d", req.TransportStatus)
+		return nil, pushf(contract.StatusConstraintError, "TransportStatus %d", req.TransportStatus)
 	}
 	fabric := accessingFabricOf(ctx)
 	var ids []uint16
@@ -943,7 +942,7 @@ func (p *PushTransport) setStatus(ctx context.Context, fields any) (any, error) 
 	}
 	p.mu.Unlock()
 	if !req.ConnectionId.Null && len(ids) == 0 { // :1398-1402
-		return nil, pushf(im.StatusNotFound, "connection %d not found", req.ConnectionId.Value)
+		return nil, pushf(contract.StatusNotFound, "connection %d not found", req.ConnectionId.Value)
 	}
 	if err := p.port.SetTransportStatus(ctx, slices.Clone(ids), req.TransportStatus); err != nil { // :1406
 		return nil, portError("SetTransportStatus", err)
@@ -974,14 +973,14 @@ func (p *PushTransport) trigger(ctx context.Context, fields any) (any, error) {
 		return nil, err
 	}
 	if req.ActivationReason > maxActivationReason { // :1454-1458
-		return nil, pushf(im.StatusConstraintError, "ActivationReason %d", req.ActivationReason)
+		return nil, pushf(contract.StatusConstraintError, "ActivationReason %d", req.ActivationReason)
 	}
 	if tc := req.TimeControl; tc != nil {
 		if tc.InitialDuration < 1 { // :1463-1469
-			return nil, pushf(im.StatusConstraintError, "InitialDuration 0")
+			return nil, pushf(contract.StatusConstraintError, "InitialDuration 0")
 		}
 		if tc.MaxDuration < 1 { // :1470-1476
-			return nil, pushf(im.StatusConstraintError, "MaxDuration 0")
+			return nil, pushf(contract.StatusConstraintError, "MaxDuration 0")
 		}
 	}
 	p.mu.Lock()
@@ -992,7 +991,7 @@ func (p *PushTransport) trigger(ctx context.Context, fields any) (any, error) {
 	}
 	p.mu.Unlock()
 	if i < 0 || conn.TransportOptions == nil { // :1481-1487
-		return nil, pushf(im.StatusNotFound, "connection %d not found", req.ConnectionId)
+		return nil, pushf(contract.StatusNotFound, "connection %d not found", req.ConnectionId)
 	}
 	opts := conn.TransportOptions
 	if err := p.view.checkPrivacy("PushAvStreamTransport", uint8(opts.StreamUsage)); err != nil { // :1489-1494
@@ -1000,13 +999,13 @@ func (p *PushTransport) trigger(ctx context.Context, fields any) (any, error) {
 	}
 	switch {
 	case p.port.TransportBusy(req.ConnectionId): // :1496-1502
-		return nil, pushf(im.StatusBusy, "connection %d is busy", req.ConnectionId)
+		return nil, pushf(contract.StatusBusy, "connection %d is busy", req.ConnectionId)
 	case conn.TransportStatus == padef.TransportStatusInactive: // :1504-1510
 		return nil, pushErr(padef.StatusCodeInvalidTransportStatus, "connection %d is inactive", req.ConnectionId)
 	case opts.TriggerOptions.TriggerType == padef.TransportTriggerTypeContinuous: // :1512-1518
 		return nil, pushErr(padef.StatusCodeInvalidTriggerType, "connection %d is continuous", req.ConnectionId)
 	case opts.TriggerOptions.TriggerType == padef.TransportTriggerTypeCommand && req.TimeControl == nil: // :1520-1526
-		return nil, pushf(im.StatusDynamicConstraintError, "a command trigger without TimeControl")
+		return nil, pushf(contract.StatusDynamicConstraintError, "a command trigger without TimeControl")
 	}
 	tc := req.TimeControl
 	if tc == nil { // :1528-1531
@@ -1034,7 +1033,7 @@ func (p *PushTransport) find(ctx context.Context, fields any) (any, error) {
 		}
 	}
 	if len(out) == 0 {
-		return nil, pushf(im.StatusNotFound, "no connection")
+		return nil, pushf(contract.StatusNotFound, "no connection")
 	}
 	return padef.FindTransportResponse{TransportConfigurations: out}, nil
 }
@@ -1078,7 +1077,7 @@ func (p *PushTransport) eventFields(connectionID uint16) (padef.ContainerFormatE
 	}
 	p.mu.Unlock()
 	if i < 0 || conn.TransportOptions == nil {
-		return 0, nil, pushf(im.StatusNotFound, "connection %d not found", connectionID)
+		return 0, nil, pushf(contract.StatusNotFound, "connection %d not found", connectionID)
 	}
 	container := conn.TransportOptions.ContainerOptions.ContainerType
 	var number *uint64

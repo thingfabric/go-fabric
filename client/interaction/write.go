@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
@@ -82,7 +83,7 @@ type WriteOptions struct {
 // path with its ListIndex.
 type WriteStatus struct {
 	Path          im.ConcreteAttributePath
-	Status        im.StatusCode
+	Status        contract.Status
 	ClusterStatus *uint8
 }
 
@@ -95,7 +96,7 @@ type WriteStatuses []WriteStatus
 func (w WriteStatuses) Err() error {
 	var errs []error
 	for i := range w {
-		if w[i].Status == im.StatusSuccess {
+		if w[i].Status == contract.StatusSuccess {
 			continue
 		}
 		p := w[i].Path
@@ -235,7 +236,7 @@ func statusOf(msg *exchange.Message) error {
 	if err != nil {
 		return fmt.Errorf("%w: StatusResponse: %w", ErrUnexpectedMessage, err)
 	}
-	if sr.Status != im.StatusSuccess {
+	if sr.Status != contract.StatusSuccess {
 		return &StatusError{Status: sr.Status}
 	}
 	return nil

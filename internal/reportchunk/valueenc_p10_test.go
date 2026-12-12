@@ -6,6 +6,7 @@ package reportchunk_test
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
 	"thingfabric.dev/go-fabric/internal/valueenc"
@@ -66,7 +67,7 @@ func splitWithPanicP10(t *testing.T, pv any) {
 			sawOne = !r.IsStatus
 		case 9:
 			sawNine = true
-			if !r.IsStatus || r.Status.Status != im.StatusFailure {
+			if !r.IsStatus || r.Status.Status != contract.StatusFailure {
 				t.Fatalf("attribute 9: %+v, want FAILURE", r)
 			}
 		}
@@ -103,7 +104,7 @@ func TestSplitMalformedElementCostsOnePathP10(t *testing.T) {
 		case 1:
 			sawOne = !r.IsStatus
 		case 9:
-			failedNine = r.IsStatus && r.Status.Status == im.StatusFailure
+			failedNine = r.IsStatus && r.Status.Status == contract.StatusFailure
 		}
 	}
 	if !sawOne || !failedNine {

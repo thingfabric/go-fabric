@@ -101,7 +101,7 @@ func TestGroupWriteNeedsGroupSubject(t *testing.T) {
 		t.Parallel()
 		d := &groupFakeDispatcher{}
 		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 7})
-		if got := HandleGroupWrite(ctx, d, contract.SubjectOf(ctx), write(concrete)).Status; got != StatusSuccess {
+		if got := HandleGroupWrite(ctx, d, contract.SubjectOf(ctx), write(concrete)).Status; got != contract.StatusSuccess {
 			t.Errorf("status %v, want SUCCESS", got)
 		}
 		if len(d.written) != 0 || len(d.acl) != 0 {

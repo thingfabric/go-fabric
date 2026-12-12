@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -86,7 +87,7 @@ func TestSubscribe(t *testing.T) {
 		s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeReportData, reportChunk(t, true, false,
 			data(onOff, func(e *tlv.Encoder, tag tlv.Tag) { e.PutBool(tag, true) })))
 		ack := s.next(t)
-		if ack.proto.Opcode != im.OpcodeStatusResponse || decodeStatus(t, ack.payload) != im.StatusSuccess {
+		if ack.proto.Opcode != im.OpcodeStatusResponse || decodeStatus(t, ack.payload) != contract.StatusSuccess {
 			t.Fatalf("first chunk acknowledgement 0x%02X", ack.proto.Opcode)
 		}
 		if len(updates) != 0 {
@@ -196,9 +197,9 @@ func TestSubscribeReplaces(t *testing.T) {
 		default:
 			t.Fatal("the earlier subscription is still open")
 		}
-		s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, im.StatusInvalidAction))
+		s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, contract.StatusInvalidAction))
 		var se *interaction.StatusError
-		if r := await(t, done); !errors.As(r.err, &se) || se.Status != im.StatusInvalidAction {
+		if r := await(t, done); !errors.As(r.err, &se) || se.Status != contract.StatusInvalidAction {
 			t.Fatalf("refused subscribe: %v", r.err)
 		}
 	})

@@ -20,7 +20,7 @@ func TestReadParity_DataVersionFilterOnEveryVersion(t *testing.T) {
 	t.Parallel()
 	path := ConcreteAttributePath{Endpoint: 1, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true}
 	for _, v := range []uint32{0, 1, 2} {
-		d := &dataVersionDispatcher{readVal: AttributeValue{Value: true}, readStat: StatusSuccess, dataVersion: datatype.DataVersion(v)}
+		d := &dataVersionDispatcher{readVal: AttributeValue{Value: true}, readStat: contract.StatusSuccess, dataVersion: datatype.DataVersion(v)}
 		rd := HandleReadRequest(unchecked(), d, contract.SubjectOf(unchecked()), ReadRequest{
 			AttributeRequests:  []ConcreteAttributePath{path},
 			DataVersionFilters: []DataVersionFilter{{Endpoint: 1, Cluster: 0x0006, DataVersion: datatype.DataVersion(v)}},
@@ -29,7 +29,7 @@ func TestReadParity_DataVersionFilterOnEveryVersion(t *testing.T) {
 			t.Fatalf("version %d named by the filter: %d reports, want 0", v, len(rd.Reports))
 		}
 	}
-	unversioned := &fakeDispatcher{readVal: AttributeValue{Value: true}, readStat: StatusSuccess}
+	unversioned := &fakeDispatcher{readVal: AttributeValue{Value: true}, readStat: contract.StatusSuccess}
 	rd := HandleReadRequest(unchecked(), unversioned, contract.SubjectOf(unchecked()), ReadRequest{
 		AttributeRequests:  []ConcreteAttributePath{path},
 		DataVersionFilters: []DataVersionFilter{{Endpoint: 1, Cluster: 0x0006, DataVersion: 0}},
@@ -66,7 +66,7 @@ func TestReadParity_DataVersionFilterForAnotherNodeIgnored(t *testing.T) {
 	if len(decoded.DataVersionFilters) != 1 || !decoded.DataVersionFilters[0].HasNodeID || decoded.DataVersionFilters[0].NodeID != datatype.NodeID(other) {
 		t.Fatalf("decoded filters %+v, want one naming node %#x", decoded.DataVersionFilters, other)
 	}
-	d := &dataVersionDispatcher{readVal: AttributeValue{Value: true}, readStat: StatusSuccess, dataVersion: 5}
+	d := &dataVersionDispatcher{readVal: AttributeValue{Value: true}, readStat: contract.StatusSuccess, dataVersion: 5}
 	ctx := contract.WithSubject(unchecked(), func() contract.Subject {
 		s := contract.SubjectOf(unchecked())
 		s.LocalNodeID = datatype.NodeID(local)

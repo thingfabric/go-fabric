@@ -25,7 +25,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -105,12 +104,12 @@ func simPeer() context.Context {
 
 // simInvoke invokes a command on a camera server and returns its response
 // and status.
-func simInvoke(srv contract.ClusterServer, cmdID datatype.CommandID, req any) (any, im.StatusCode) {
+func simInvoke(srv contract.ClusterServer, cmdID datatype.CommandID, req any) (any, contract.Status) {
 	resp, err := srv.MatterInvoke(simPeer(), cmdID, req)
 	return resp, specserver.StatusOf(err)
 }
 
-func wantStatus(t *testing.T, what string, err error, want im.StatusCode) {
+func wantStatus(t *testing.T, what string, err error, want contract.Status) {
 	t.Helper()
 	if got := specserver.StatusOf(err); got != want {
 		t.Fatalf("%s: status %v (%v), want %v", what, got, err, want)
@@ -141,7 +140,7 @@ func TestCameraSimVideoStreams(t *testing.T) {
 	// an unused compatible stream is allocated, its viewport the camera's
 	// (:395-396), and DPTZ learns of it (:398-399).
 	resp, status := simInvoke(avsm, csdef.CmdVideoStreamAllocate, simVideoRequest())
-	if status != im.StatusSuccess {
+	if status != contract.StatusSuccess {
 		t.Fatalf("VideoStreamAllocate: %v", status)
 	}
 	if id := resp.(csdef.VideoStreamAllocateResponse).VideoStreamId; id != 1 {
@@ -156,7 +155,7 @@ func TestCameraSimVideoStreams(t *testing.T) {
 
 	// Mirrors chip examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp:368-377 at 6170af84:
 	// the same request reuses the allocated stream.
-	if resp, status := simInvoke(avsm, csdef.CmdVideoStreamAllocate, simVideoRequest()); status != im.StatusSuccess || resp.(csdef.VideoStreamAllocateResponse).VideoStreamId != 1 {
+	if resp, status := simInvoke(avsm, csdef.CmdVideoStreamAllocate, simVideoRequest()); status != contract.StatusSuccess || resp.(csdef.VideoStreamAllocateResponse).VideoStreamId != 1 {
 		t.Fatalf("a second VideoStreamAllocate = %v, %v; want stream 1 reused", resp, status)
 	}
 
@@ -165,23 +164,23 @@ func TestCameraSimVideoStreams(t *testing.T) {
 	// (camera-device.h kMaxConcurrentEncoders).
 	hd := camVideo(0, cam60fps, camMaxVideoFrameRate, cam720Width, cam720Height, camMaxWidth, camMaxHeight)
 	_, err := camVideoPort{c}.VideoStreamAllocate(ctx, hd)
-	wantStatus(t, "a second encoder", err, im.StatusResourceExhausted)
+	wantStatus(t, "a second encoder", err, contract.StatusResourceExhausted)
 
 	// Mirrors chip examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp:363-366 at 6170af84.
 	av1 := hd
 	av1.VideoCodec = csdef.VideoCodecAv1
 	_, err = camVideoPort{c}.VideoStreamAllocate(ctx, av1)
-	wantStatus(t, "an AV1 stream", err, im.StatusDynamicConstraintError)
+	wantStatus(t, "an AV1 stream", err, contract.StatusDynamicConstraintError)
 
 	// Mirrors chip examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp:447-472 at 6170af84:
 	// only an allocated stream is modified.
-	wantStatus(t, "VideoStreamModify of stream 1", camVideoPort{c}.VideoStreamModify(ctx, 1, nil, nil), im.StatusSuccess)
-	wantStatus(t, "VideoStreamModify of stream 2", camVideoPort{c}.VideoStreamModify(ctx, 2, nil, nil), im.StatusNotFound)
+	wantStatus(t, "VideoStreamModify of stream 1", camVideoPort{c}.VideoStreamModify(ctx, 1, nil, nil), contract.StatusSuccess)
+	wantStatus(t, "VideoStreamModify of stream 2", camVideoPort{c}.VideoStreamModify(ctx, 2, nil, nil), contract.StatusNotFound)
 
 	// Mirrors chip examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp:474-494 at 6170af84:
 	// the deallocation frees the stream and leaves DPTZ (:485); a second
 	// one finds nothing.
-	if _, status := simInvoke(avsm, csdef.CmdVideoStreamDeallocate, csdef.VideoStreamDeallocateRequest{VideoStreamId: 1}); status != im.StatusSuccess {
+	if _, status := simInvoke(avsm, csdef.CmdVideoStreamDeallocate, csdef.VideoStreamDeallocateRequest{VideoStreamId: 1}); status != contract.StatusSuccess {
 		t.Fatalf("VideoStreamDeallocate: %v", status)
 	}
 	if c.videos[0].allocated {
@@ -190,7 +189,7 @@ func TestCameraSimVideoStreams(t *testing.T) {
 	if dptz := c.camera.CameraAvSettingsUserLevelManagement().Get().DptzStreams; len(dptz) != 0 {
 		t.Fatalf("DptzStreams after the deallocation = %+v, want none", dptz)
 	}
-	wantStatus(t, "a second deallocation", camVideoPort{c}.VideoStreamDeallocate(ctx, 1), im.StatusNotFound)
+	wantStatus(t, "a second deallocation", camVideoPort{c}.VideoStreamDeallocate(ctx, 1), contract.StatusNotFound)
 }
 
 // TestCameraSimAudioAndSnapshotStreams: the audio and snapshot allocation.
@@ -205,17 +204,17 @@ func TestCameraSimAudioAndSnapshotStreams(t *testing.T) {
 	// DYNAMIC_CONSTRAINT_ERROR.
 	mono := csdef.AudioStreamAllocateRequest{StreamUsage: csdef.StreamUsageLiveView, AudioCodec: csdef.AudioCodecOpus, ChannelCount: 1, SampleRate: 48000, BitRate: 20000, BitDepth: 24}
 	resp, status := simInvoke(avsm, csdef.CmdAudioStreamAllocate, mono)
-	if status != im.StatusSuccess || resp.(csdef.AudioStreamAllocateResponse).AudioStreamId != 1 {
+	if status != contract.StatusSuccess || resp.(csdef.AudioStreamAllocateResponse).AudioStreamId != 1 {
 		t.Fatalf("AudioStreamAllocate = %v, %v; want stream 1", resp, status)
 	}
 	if id, err := (camAudioPort{c}).AudioStreamAllocate(ctx, csdef.AudioStreamStruct{AudioCodec: csdef.AudioCodecOpus, ChannelCount: 2, SampleRate: 48000, BitDepth: 24}); err != nil || id != 2 {
 		t.Fatalf("a stereo stream = %d, %v; want stream 2", id, err)
 	}
 	_, err := camAudioPort{c}.AudioStreamAllocate(ctx, csdef.AudioStreamStruct{AudioCodec: csdef.AudioCodecAacLc, ChannelCount: 1, SampleRate: 48000, BitDepth: 24})
-	wantStatus(t, "an AAC stream", err, im.StatusDynamicConstraintError)
+	wantStatus(t, "an AAC stream", err, contract.StatusDynamicConstraintError)
 	// Mirrors chip examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp:526-544 at 6170af84.
-	wantStatus(t, "AudioStreamDeallocate", camAudioPort{c}.AudioStreamDeallocate(ctx, 2), im.StatusSuccess)
-	wantStatus(t, "a second AudioStreamDeallocate", camAudioPort{c}.AudioStreamDeallocate(ctx, 2), im.StatusNotFound)
+	wantStatus(t, "AudioStreamDeallocate", camAudioPort{c}.AudioStreamDeallocate(ctx, 2), contract.StatusSuccess)
+	wantStatus(t, "a second AudioStreamDeallocate", camAudioPort{c}.AudioStreamDeallocate(ctx, 2), contract.StatusNotFound)
 
 	// Mirrors chip examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp:546-600 at 6170af84:
 	// a compatible request reuses or makes a stream (AllocateSnapshotStream:
@@ -228,15 +227,15 @@ func TestCameraSimAudioAndSnapshotStreams(t *testing.T) {
 		MinResolution: csdef.VideoResolutionStruct{Width: 640, Height: 480}, MaxResolution: csdef.VideoResolutionStruct{Width: 640, Height: 480},
 	}
 	resp, status = simInvoke(avsm, csdef.CmdSnapshotStreamAllocate, snap)
-	if status != im.StatusSuccess || resp.(csdef.SnapshotStreamAllocateResponse).SnapshotStreamId != 1 {
+	if status != contract.StatusSuccess || resp.(csdef.SnapshotStreamAllocateResponse).SnapshotStreamId != 1 {
 		t.Fatalf("SnapshotStreamAllocate = %v, %v; want stream 1", resp, status)
 	}
-	if resp, status := simInvoke(avsm, csdef.CmdSnapshotStreamAllocate, snap); status != im.StatusSuccess || resp.(csdef.SnapshotStreamAllocateResponse).SnapshotStreamId != 1 {
+	if resp, status := simInvoke(avsm, csdef.CmdSnapshotStreamAllocate, snap); status != contract.StatusSuccess || resp.(csdef.SnapshotStreamAllocateResponse).SnapshotStreamId != 1 {
 		t.Fatalf("the same SnapshotStreamAllocate = %v, %v; want stream 1 reused", resp, status)
 	}
 	slow := csdef.SnapshotStreamStruct{ImageCodec: csdef.ImageCodecJpeg, FrameRate: 10, MinResolution: snap.MinResolution, MaxResolution: snap.MaxResolution}
 	_, err = camSnapshotPort{c}.SnapshotStreamAllocate(ctx, slow)
-	wantStatus(t, "a 10 fps snapshot stream", err, im.StatusDynamicConstraintError)
+	wantStatus(t, "a 10 fps snapshot stream", err, contract.StatusDynamicConstraintError)
 	// Mirrors chip examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp:578-593 at 6170af84:
 	// encoded pixels from a hardware encoder count against the camera's
 	// one encoder.
@@ -250,10 +249,10 @@ func TestCameraSimAudioAndSnapshotStreams(t *testing.T) {
 
 	// Mirrors chip examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp:627-677 at 6170af84:
 	// modify and deallocate find only an allocated stream.
-	wantStatus(t, "SnapshotStreamModify", camSnapshotPort{c}.SnapshotStreamModify(ctx, 1, nil, nil), im.StatusSuccess)
-	wantStatus(t, "SnapshotStreamModify of stream 0", camSnapshotPort{c}.SnapshotStreamModify(ctx, 0, nil, nil), im.StatusNotFound)
-	wantStatus(t, "SnapshotStreamDeallocate", camSnapshotPort{c}.SnapshotStreamDeallocate(ctx, 1), im.StatusSuccess)
-	wantStatus(t, "a second SnapshotStreamDeallocate", camSnapshotPort{c}.SnapshotStreamDeallocate(ctx, 1), im.StatusNotFound)
+	wantStatus(t, "SnapshotStreamModify", camSnapshotPort{c}.SnapshotStreamModify(ctx, 1, nil, nil), contract.StatusSuccess)
+	wantStatus(t, "SnapshotStreamModify of stream 0", camSnapshotPort{c}.SnapshotStreamModify(ctx, 0, nil, nil), contract.StatusNotFound)
+	wantStatus(t, "SnapshotStreamDeallocate", camSnapshotPort{c}.SnapshotStreamDeallocate(ctx, 1), contract.StatusSuccess)
+	wantStatus(t, "a second SnapshotStreamDeallocate", camSnapshotPort{c}.SnapshotStreamDeallocate(ctx, 1), contract.StatusNotFound)
 }
 
 // TestCameraSimRestoresItsAllocations: a kept allocation the node's
@@ -372,7 +371,7 @@ func TestCameraSimWebRTCSessionBound(t *testing.T) {
 	ends := &simEnds{}
 	provider.AttachPeerConnector(ends)
 	resp, status := simInvoke(avsm, csdef.CmdVideoStreamAllocate, simVideoRequest())
-	if status != im.StatusSuccess {
+	if status != contract.StatusSuccess {
 		t.Fatalf("VideoStreamAllocate: %v", status)
 	}
 	video := resp.(csdef.VideoStreamAllocateResponse).VideoStreamId
@@ -381,11 +380,11 @@ func TestCameraSimWebRTCSessionBound(t *testing.T) {
 		WebRtcSessionId: spec.NullOf[uint16](), Sdp: "v=0", StreamUsage: &usage, OriginatingEndpointId: &origin, VideoStreams: &[]uint16{video},
 	}
 	for i := range camMaxWebRTCSessions {
-		if _, status := simInvoke(provider, wpdef.CmdProvideOffer, offer); status != im.StatusSuccess {
+		if _, status := simInvoke(provider, wpdef.CmdProvideOffer, offer); status != contract.StatusSuccess {
 			t.Fatalf("ProvideOffer %d: %v", i+1, status)
 		}
 	}
-	if _, status := simInvoke(provider, wpdef.CmdProvideOffer, offer); status != im.StatusResourceExhausted {
+	if _, status := simInvoke(provider, wpdef.CmdProvideOffer, offer); status != contract.StatusResourceExhausted {
 		t.Fatalf("a sixth ProvideOffer: %v, want RESOURCE_EXHAUSTED", status)
 	}
 	if n := len(provider.Sessions()); n != camMaxWebRTCSessions {
@@ -394,7 +393,7 @@ func TestCameraSimWebRTCSessionBound(t *testing.T) {
 	resp, status = simInvoke(provider, wpdef.CmdSolicitOffer, wpdef.SolicitOfferRequest{
 		StreamUsage: usage, OriginatingEndpointId: origin, VideoStreams: &[]uint16{video},
 	})
-	if status != im.StatusSuccess {
+	if status != contract.StatusSuccess {
 		t.Fatalf("a sixth SolicitOffer: %v, want a session id", status)
 	}
 	refused := resp.(wpdef.SolicitOfferResponse)
@@ -422,13 +421,13 @@ func TestCameraSimWebRTCReOffer(t *testing.T) {
 	// TC_WEBRTCP_2_30.py:117-122 at 6170af84: one audio and one video
 	// stream.
 	resp, status := simInvoke(avsm, csdef.CmdVideoStreamAllocate, simVideoRequest())
-	if status != im.StatusSuccess {
+	if status != contract.StatusSuccess {
 		t.Fatalf("VideoStreamAllocate: %v", status)
 	}
 	video := resp.(csdef.VideoStreamAllocateResponse).VideoStreamId
 	mono := csdef.AudioStreamAllocateRequest{StreamUsage: csdef.StreamUsageLiveView, AudioCodec: csdef.AudioCodecOpus, ChannelCount: 1, SampleRate: 48000, BitRate: 20000, BitDepth: 24}
 	resp, status = simInvoke(avsm, csdef.CmdAudioStreamAllocate, mono)
-	if status != im.StatusSuccess {
+	if status != contract.StatusSuccess {
 		t.Fatalf("AudioStreamAllocate: %v", status)
 	}
 	audio := resp.(csdef.AudioStreamAllocateResponse).AudioStreamId
@@ -444,7 +443,7 @@ func TestCameraSimWebRTCReOffer(t *testing.T) {
 
 	// TC_WEBRTCP_2_30.py:141-155 at 6170af84 (step 4): a new session.
 	resp, status = simInvoke(provider, wpdef.CmdProvideOffer, offer(spec.NullOf[uint16]()))
-	if status != im.StatusSuccess {
+	if status != contract.StatusSuccess {
 		t.Fatalf("ProvideOffer with a null session id: %v", status)
 	}
 	saved := resp.(wpdef.ProvideOfferResponse).WebRtcSessionId
@@ -455,7 +454,7 @@ func TestCameraSimWebRTCReOffer(t *testing.T) {
 	// only the deprecated ids), answers ProvideOfferResponse with the same
 	// id.
 	resp, status = simInvoke(provider, wpdef.CmdProvideOffer, offer(spec.Nullable[uint16]{Value: saved}))
-	if status != im.StatusSuccess {
+	if status != contract.StatusSuccess {
 		t.Fatalf("the re-offer of session %d: %v, want ProvideOfferResponse", saved, status)
 	}
 	if got := resp.(wpdef.ProvideOfferResponse).WebRtcSessionId; got != saved {
@@ -606,7 +605,7 @@ func TestCameraSimPushTransportLifecycle(t *testing.T) {
 	if !c.camera.CameraAvStreamManagement().Get().HardPrivacyModeOn {
 		t.Fatal("HardPrivacyModeOn is off after the app-pipe command")
 	}
-	wantStatus(t, "Active under hard privacy", port.SetTransportStatus(ctx, []uint16{3}, padef.TransportStatusActive), im.StatusInvalidInState)
+	wantStatus(t, "Active under hard privacy", port.SetTransportStatus(ctx, []uint16{3}, padef.TransportStatusActive), contract.StatusInvalidInState)
 	if err := f.applyCameraPipeCommand(`{"Name":"SetHardPrivacyModeOn","Value":false}`); err != nil {
 		t.Fatal(err)
 	}
@@ -633,7 +632,7 @@ func TestCameraSimPushTransportLifecycle(t *testing.T) {
 	rec.none(t)
 	fake.Advance(time.Second)
 	wantPush(t, rec, padef.EventPushTransportEnd, 3, 1)
-	wantStatus(t, "ManuallyTriggerTransport of an unknown connection", port.ManuallyTriggerTransport(ctx, 9, userInitiated, nil), im.StatusNotFound)
+	wantStatus(t, "ManuallyTriggerTransport of an unknown connection", port.ManuallyTriggerTransport(ctx, 9, userInitiated, nil), contract.StatusNotFound)
 
 	// The rest of the port: nothing uploads, nothing is limited.
 	if port.TransportBusy(1) {
@@ -808,7 +807,7 @@ func TestCameraSimMechanicalPTZ(t *testing.T) {
 	// Mirrors chip examples/camera-app/linux/src/clusters/camera-avsettingsuserlevel-mgmt/camera-avsettingsuserlevel-manager.cpp:70-76 at 6170af84:
 	// the move starts, a two-second timer mimics the movement, and its
 	// expiry completes it (onTimerExpiry, :298-306).
-	if _, status := simInvoke(avsum.Underlying(), avdef.CmdMptzSetPosition, avdef.MptzSetPositionRequest{Pan: &pan, Tilt: &tilt, Zoom: &zoom}); status != im.StatusSuccess {
+	if _, status := simInvoke(avsum.Underlying(), avdef.CmdMptzSetPosition, avdef.MptzSetPositionRequest{Pan: &pan, Tilt: &tilt, Zoom: &zoom}); status != contract.StatusSuccess {
 		t.Fatalf("MPTZSetPosition: %v", status)
 	}
 	if got := avsum.Get().MovementState; got != avdef.PhysicalMovementMoving {
@@ -852,7 +851,7 @@ func TestCameraSimDigitalPTZ(t *testing.T) {
 	t.Parallel()
 	c, _, _ := simCamera(t, cameraOptions{})
 	ctx := context.Background()
-	if _, status := simInvoke(c.camera.CameraAvStreamManagement().Underlying(), csdef.CmdVideoStreamAllocate, simVideoRequest()); status != im.StatusSuccess {
+	if _, status := simInvoke(c.camera.CameraAvStreamManagement().Underlying(), csdef.CmdVideoStreamAllocate, simVideoRequest()); status != contract.StatusSuccess {
 		t.Fatalf("VideoStreamAllocate: %v", status)
 	}
 	ptz := camPTZ{c}
@@ -861,12 +860,12 @@ func TestCameraSimDigitalPTZ(t *testing.T) {
 	// no smaller than the minimum viewport, no larger than the sensor, at
 	// the stream's aspect ratio to two places; an unallocated stream is
 	// NOT_FOUND.
-	wantStatus(t, "a 100x100 viewport", ptz.DptzSetViewport(ctx, 1, avdef.ViewportStruct{X2: 100, Y2: 100}), im.StatusConstraintError)
-	wantStatus(t, "a 2000x1200 viewport", ptz.DptzSetViewport(ctx, 1, avdef.ViewportStruct{X2: 2000, Y2: 1200}), im.StatusConstraintError)
-	wantStatus(t, "a 4:3 viewport on a 16:9 stream", ptz.DptzSetViewport(ctx, 1, avdef.ViewportStruct{X2: 640, Y2: 480}), im.StatusConstraintError)
-	wantStatus(t, "the viewport of stream 2", ptz.DptzSetViewport(ctx, 2, avdef.ViewportStruct{X2: 1280, Y2: 720}), im.StatusNotFound)
+	wantStatus(t, "a 100x100 viewport", ptz.DptzSetViewport(ctx, 1, avdef.ViewportStruct{X2: 100, Y2: 100}), contract.StatusConstraintError)
+	wantStatus(t, "a 2000x1200 viewport", ptz.DptzSetViewport(ctx, 1, avdef.ViewportStruct{X2: 2000, Y2: 1200}), contract.StatusConstraintError)
+	wantStatus(t, "a 4:3 viewport on a 16:9 stream", ptz.DptzSetViewport(ctx, 1, avdef.ViewportStruct{X2: 640, Y2: 480}), contract.StatusConstraintError)
+	wantStatus(t, "the viewport of stream 2", ptz.DptzSetViewport(ctx, 2, avdef.ViewportStruct{X2: 1280, Y2: 720}), contract.StatusNotFound)
 	if _, status := simInvoke(c.camera.CameraAvSettingsUserLevelManagement().Underlying(), avdef.CmdDptzSetViewport,
-		avdef.DptzSetViewportRequest{VideoStreamId: 1, Viewport: avdef.ViewportStruct{X2: 1280, Y2: 720}}); status != im.StatusSuccess {
+		avdef.DptzSetViewportRequest{VideoStreamId: 1, Viewport: avdef.ViewportStruct{X2: 1280, Y2: 720}}); status != contract.StatusSuccess {
 		t.Fatalf("DPTZSetViewport 1280x720: %v", status)
 	}
 
@@ -903,7 +902,7 @@ func TestCameraSimDigitalPTZ(t *testing.T) {
 		t.Fatalf("a zoom in past the sensor: %+v, %v; want the sensor", got, err)
 	}
 	_, err := ptz.DptzRelativeMove(ctx, avdef.DptzRelativeMoveRequest{VideoStreamId: 2, DeltaX: i16(1)})
-	wantStatus(t, "a relative move of stream 2", err, im.StatusNotFound)
+	wantStatus(t, "a relative move of stream 2", err, contract.StatusNotFound)
 }
 
 // simZone creates a triangle zone through the server.
@@ -913,7 +912,7 @@ func simZone(t *testing.T, c *demoCamera, offset uint16) uint16 {
 		{X: 10 + offset, Y: 20 + offset}, {X: 30 + offset, Y: 20 + offset}, {X: 20 + offset, Y: 40 + offset},
 	}}
 	resp, status := simInvoke(c.camera.ZoneManagement().Underlying(), zmdef.CmdCreateTwoDCartesianZone, zmdef.CreateTwoDCartesianZoneRequest{Zone: zone})
-	if status != im.StatusSuccess {
+	if status != contract.StatusSuccess {
 		t.Fatalf("CreateTwoDCartesianZone: %v", status)
 	}
 	return resp.(zmdef.CreateTwoDCartesianZoneResponse).ZoneId
@@ -956,7 +955,7 @@ func TestCameraSimZoneTriggers(t *testing.T) {
 	if zero != 0 || one != 1 {
 		t.Fatalf("the first zones = %d, %d; want 0, 1", zero, one)
 	}
-	if _, status := simInvoke(zones, zmdef.CmdRemoveZone, zmdef.RemoveZoneRequest{ZoneId: 0}); status != im.StatusSuccess {
+	if _, status := simInvoke(zones, zmdef.CmdRemoveZone, zmdef.RemoveZoneRequest{ZoneId: 0}); status != contract.StatusSuccess {
 		t.Fatalf("RemoveZone: %v", status)
 	}
 	if two := simZone(t, c, 200); two != 2 {
@@ -969,7 +968,7 @@ func TestCameraSimZoneTriggers(t *testing.T) {
 		t.Fatalf("the port keeps zones %v, want [1 2]", kept)
 	}
 	// Mirrors chip examples/camera-app/linux/src/clusters/zone-mgmt/zone-manager.cpp:56-72 at 6170af84.
-	wantStatus(t, "UpdateTwoDCartesianZone of zone 9", camZonePort{c}.UpdateTwoDCartesianZone(ctx, 9, zmdef.TwoDCartesianZoneStruct{}), im.StatusNotFound)
+	wantStatus(t, "UpdateTwoDCartesianZone of zone 9", camZonePort{c}.UpdateTwoDCartesianZone(ctx, 9, zmdef.TwoDCartesianZoneStruct{}), contract.StatusNotFound)
 	if err := (camZonePort{c}).UpdateTwoDCartesianZone(ctx, 2, zmdef.TwoDCartesianZoneStruct{}); err != nil {
 		t.Fatal(err)
 	}
@@ -979,7 +978,7 @@ func TestCameraSimZoneTriggers(t *testing.T) {
 		{ZoneId: 1, InitialDuration: 3, AugmentationDuration: 3, MaxDuration: 4, BlindDuration: 2, Sensitivity: &sens},
 		{ZoneId: 2, InitialDuration: 2, AugmentationDuration: 0, MaxDuration: 10, BlindDuration: 1, Sensitivity: &sens},
 	} {
-		if _, status := simInvoke(zones, zmdef.CmdCreateOrUpdateTrigger, zmdef.CreateOrUpdateTriggerRequest{Trigger: trig}); status != im.StatusSuccess {
+		if _, status := simInvoke(zones, zmdef.CmdCreateOrUpdateTrigger, zmdef.CreateOrUpdateTriggerRequest{Trigger: trig}); status != contract.StatusSuccess {
 			t.Fatalf("CreateOrUpdateTrigger %d: %v", trig.ZoneId, status)
 		}
 	}
@@ -1038,7 +1037,7 @@ func TestCameraSimZoneTriggers(t *testing.T) {
 
 	// Mirrors chip examples/camera-app/linux/src/clusters/zone-mgmt/zone-manager.cpp:233-235 at 6170af84:
 	// a zone without a trigger is not triggered.
-	if _, status := simInvoke(zones, zmdef.CmdRemoveTrigger, zmdef.RemoveTriggerRequest{ZoneId: 2}); status != im.StatusSuccess {
+	if _, status := simInvoke(zones, zmdef.CmdRemoveTrigger, zmdef.RemoveTriggerRequest{ZoneId: 2}); status != contract.StatusSuccess {
 		t.Fatalf("RemoveTrigger: %v", status)
 	}
 	c.mu.Lock()
@@ -1062,7 +1061,7 @@ func TestCameraSimChime(t *testing.T) {
 	c, _, _ := simCamera(t, cameraOptions{})
 	chime := c.chime.Chime()
 	// Mirrors chip examples/camera-app/linux/src/clusters/chime/chime-manager.cpp:52-63 at 6170af84.
-	if _, status := simInvoke(chime.Underlying(), chimedef.CmdPlayChimeSound, chimedef.PlayChimeSoundRequest{}); status != im.StatusSuccess {
+	if _, status := simInvoke(chime.Underlying(), chimedef.CmdPlayChimeSound, chimedef.PlayChimeSoundRequest{}); status != contract.StatusSuccess {
 		t.Fatalf("PlayChimeSound on an enabled chime: %v", status)
 	}
 	// A disabled chime's PlayChimeSound succeeds in the cluster
@@ -1072,10 +1071,10 @@ func TestCameraSimChime(t *testing.T) {
 	if err := chime.Set(chimedef.Patch{Enabled: &off}); err != nil {
 		t.Fatal(err)
 	}
-	if _, status := simInvoke(chime.Underlying(), chimedef.CmdPlayChimeSound, chimedef.PlayChimeSoundRequest{}); status != im.StatusSuccess {
+	if _, status := simInvoke(chime.Underlying(), chimedef.CmdPlayChimeSound, chimedef.PlayChimeSoundRequest{}); status != contract.StatusSuccess {
 		t.Fatalf("PlayChimeSound on a disabled chime: %v, want SUCCESS from the cluster", status)
 	}
-	wantStatus(t, "the manager's PlayChimeSound while disabled", camChimePort{c}.PlayChimeSound(context.Background(), 0), im.StatusFailure)
+	wantStatus(t, "the manager's PlayChimeSound while disabled", camChimePort{c}.PlayChimeSound(context.Background(), 0), contract.StatusFailure)
 	// Mirrors chip examples/camera-app/linux/include/clusters/chime/chime-manager.h:41-45 at 6170af84.
 	if got := chime.Get().InstalledChimeSounds; len(got) != 3 || got[2].Name != "Star Wars Door Chime" {
 		t.Fatalf("InstalledChimeSounds = %+v", got)

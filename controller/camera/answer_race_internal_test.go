@@ -22,7 +22,6 @@ import (
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // Issue 464: the camera sends its Answer as soon as its ProvideOfferResponse
@@ -191,7 +190,7 @@ func TestCameraAnswerAtEstablishing(t *testing.T) {
 			t.Fatal(err)
 		}
 		var status *spec.StatusError
-		if !errors.As(answerErr, &status) || status.Status != im.StatusNotFound {
+		if !errors.As(answerErr, &status) || status.Status != contract.StatusNotFound {
 			t.Fatalf("the early Answer answered %v, want NOT_FOUND", answerErr)
 		}
 		if got := port.refusals(); !slices.Equal(got, []uint16{9}) {

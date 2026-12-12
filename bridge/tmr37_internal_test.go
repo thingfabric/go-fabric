@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -126,7 +127,7 @@ func TestTMR37(t *testing.T) {
 				case im.OpcodeReportData:
 					parked++
 				case im.OpcodeStatusResponse:
-					if got := decodeStatusResponsePayload(t, body); got != im.StatusBusy {
+					if got := decodeStatusResponsePayload(t, body); got != contract.StatusBusy {
 						t.Fatalf("session %#x: a refused read was answered %v, want Busy", p.id, got)
 					}
 					busy++

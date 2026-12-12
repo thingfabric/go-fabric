@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -30,7 +31,7 @@ func mustInstance(def *spec.Cluster, opts specserver.Selection) *specserver.Elem
 // sentinel wrapped. A refusal the definition does not judge (no status) is
 // the server's "read-only": UNSUPPORTED_WRITE, never FAILURE.
 func refusedWrite(sentinel, status error) error {
-	code := im.StatusUnsupportedWrite
+	code := contract.StatusUnsupportedWrite
 	if sce, ok := errors.AsType[im.StatusCodeError](status); ok {
 		code = sce.MatterStatusCode()
 	}

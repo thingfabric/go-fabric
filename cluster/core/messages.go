@@ -317,19 +317,19 @@ func (m *Messages) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, f
 	if request && fabric == 0 {
 		// The commands are fabric-scoped ("F O", messages.element.ts:67,
 		// :84), as Binding refuses a write without a fabric.
-		return nil, spec.Errorf(im.StatusUnsupportedAccess, "core: Messages: the session has no fabric")
+		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "core: Messages: the session has no fabric")
 	}
 	switch cmdID {
 	case messagesdef.CmdPresentMessagesRequest:
 		req, ok := messagesRequest[messagesdef.PresentMessagesRequestRequest](fields)
 		if !ok {
-			return nil, spec.Errorf(im.StatusInvalidCommand, "core: Messages: fields %T", fields)
+			return nil, spec.Errorf(contract.StatusInvalidCommand, "core: Messages: fields %T", fields)
 		}
 		return nil, m.present(ctx, fabric, req)
 	case messagesdef.CmdCancelMessagesRequest:
 		req, ok := messagesRequest[messagesdef.CancelMessagesRequestRequest](fields)
 		if !ok {
-			return nil, spec.Errorf(im.StatusInvalidCommand, "core: Messages: fields %T", fields)
+			return nil, spec.Errorf(contract.StatusInvalidCommand, "core: Messages: fields %T", fields)
 		}
 		return nil, m.cancel(ctx, fabric, req.MessageIds)
 	}
@@ -354,7 +354,7 @@ func messagesRequest[T any](fields any) (T, bool) {
 func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req messagesdef.PresentMessagesRequestRequest) error {
 	if req.Responses != nil && !m.HasFeature(messagesdef.FeatureConfirmationResponse) {
 		// messages-server.cpp:359-363.
-		return spec.Errorf(im.StatusInvalidCommand, "core: Messages: Responses without ConfirmationResponse")
+		return spec.Errorf(contract.StatusInvalidCommand, "core: Messages: Responses without ConfirmationResponse")
 	}
 	req = req.Clone() // the queue keeps its own copy (decision 142)
 	msg := messagesdef.MessageStruct{
@@ -369,7 +369,7 @@ func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req
 	for {
 		if m.heldByAnotherLocked(msg.MessageId, fabric) {
 			m.unlock()
-			return spec.Errorf(im.StatusAlreadyExists, "core: Messages: another fabric's message holds the MessageID")
+			return spec.Errorf(contract.StatusAlreadyExists, "core: Messages: another fabric's message holds the MessageID")
 		}
 		// A take-down of the id under this fabric index runs at the
 		// presenter: this present waits for it, so the presenter sees the
@@ -390,7 +390,7 @@ func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req
 	reserved := m.indexLocked(msg.MessageId) < 0
 	if reserved && len(m.messages)+m.presenting >= messagesMax {
 		m.unlock()
-		return spec.Errorf(im.StatusResourceExhausted, "core: Messages: the queue holds its eight messages")
+		return spec.Errorf(contract.StatusResourceExhausted, "core: Messages: the queue holds its eight messages")
 	}
 	if reserved {
 		m.presenting++
@@ -422,7 +422,7 @@ func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req
 		// down what it showed. The id stays held until that cancel
 		// returned, so another fabric's present of it is refused meanwhile
 		// and not taken down by it (review II, R2-P6-sec-1201 rounds 2, 4).
-		return m.takeDown(ctx, flight, spec.Errorf(im.StatusUnsupportedAccess, "core: Messages: fabric %d was removed while its message was presented", fabric))
+		return m.takeDown(ctx, flight, spec.Errorf(contract.StatusUnsupportedAccess, "core: Messages: fabric %d was removed while its message was presented", fabric))
 	case flight.cancelled:
 		// The same fabric cancelled the id while the presenter had it: the
 		// present came first, the cancel after it, so the message is not
@@ -434,7 +434,7 @@ func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req
 		// A re-present took no slot: its message left the queue while the
 		// presenter had it and the slot went to another present. The
 		// bound is checked again, not exceeded (R2-C2-conc-1201).
-		return m.takeDown(ctx, flight, spec.Errorf(im.StatusResourceExhausted, "core: Messages: the queue holds its eight messages"))
+		return m.takeDown(ctx, flight, spec.Errorf(contract.StatusResourceExhausted, "core: Messages: the queue holds its eight messages"))
 	}
 	m.endFlightLocked(flight)
 	defer m.unlock()
@@ -631,7 +631,7 @@ func messagesStatus(err error) error {
 	if specserver.CarriesStatus(err) {
 		return err
 	}
-	return spec.Errorf(im.StatusFailure, "%s", "core: Messages: "+err.Error())
+	return spec.Errorf(contract.StatusFailure, "%s", "core: Messages: "+err.Error())
 }
 
 // heldByAnotherLocked reports whether a message of a fabric other than

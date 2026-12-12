@@ -17,8 +17,10 @@ import (
 // constraintFieldsError is a typed reader reject carrying ConstraintError.
 type constraintFieldsError struct{}
 
-func (constraintFieldsError) Error() string                { return "field out of range" }
-func (constraintFieldsError) MatterStatusCode() StatusCode { return StatusConstraintError }
+func (constraintFieldsError) Error() string { return "field out of range" }
+func (constraintFieldsError) MatterStatusCode() contract.Status {
+	return contract.StatusConstraintError
+}
 
 // invokeCountingDispatcher counts the commands that reach Invoke.
 type invokeCountingDispatcher struct {
@@ -90,10 +92,10 @@ func TestInvokeRequest_TypedFieldsRejectBecomesPerCommandStatus(t *testing.T) {
 	if len(req.Invokes) != 2 {
 		t.Fatalf("decoded %d invokes, want 2 (the batch must survive one rejected command)", len(req.Invokes))
 	}
-	if req.Invokes[0].DecodeStatus != StatusConstraintError || req.Invokes[0].Fields != nil {
+	if req.Invokes[0].DecodeStatus != contract.StatusConstraintError || req.Invokes[0].Fields != nil {
 		t.Errorf("invoke 0: DecodeStatus=%v Fields=%v, want ConstraintError and nil", req.Invokes[0].DecodeStatus, req.Invokes[0].Fields)
 	}
-	if req.Invokes[1].DecodeStatus != StatusSuccess || req.Invokes[1].Fields != "decoded" {
+	if req.Invokes[1].DecodeStatus != contract.StatusSuccess || req.Invokes[1].Fields != "decoded" {
 		t.Errorf("invoke 1: DecodeStatus=%v Fields=%v, want Success and decoded fields", req.Invokes[1].DecodeStatus, req.Invokes[1].Fields)
 	}
 
@@ -105,7 +107,7 @@ func TestInvokeRequest_TypedFieldsRejectBecomesPerCommandStatus(t *testing.T) {
 	if len(resp.Responses) != 2 {
 		t.Fatalf("%d responses, want 2", len(resp.Responses))
 	}
-	if !resp.Responses[0].IsStatus || resp.Responses[0].Status.Status != StatusConstraintError {
+	if !resp.Responses[0].IsStatus || resp.Responses[0].Status.Status != contract.StatusConstraintError {
 		t.Errorf("response 0 = %+v, want CommandStatusIB(ConstraintError)", resp.Responses[0])
 	}
 }
@@ -127,9 +129,9 @@ func TestInvokeRequest_UntypedFieldsErrorStillFailsTheRequest(t *testing.T) {
 // fields container's EndContainer (a mandatory field found missing).
 type consumedFieldsError struct{}
 
-func (consumedFieldsError) Error() string                 { return "mandatory field missing" }
-func (consumedFieldsError) MatterStatusCode() StatusCode  { return StatusInvalidCommand }
-func (consumedFieldsError) FieldsContainerConsumed() bool { return true }
+func (consumedFieldsError) Error() string                     { return "mandatory field missing" }
+func (consumedFieldsError) MatterStatusCode() contract.Status { return contract.StatusInvalidCommand }
+func (consumedFieldsError) FieldsContainerConsumed() bool     { return true }
 
 var _ FieldsContainerConsumed = consumedFieldsError{}
 
@@ -159,7 +161,7 @@ func TestInvokeRequest_ConsumedContainerRejectIsNotDrainedTwice(t *testing.T) {
 		t.Fatalf("decoded %d invokes, want 2", len(req.Invokes))
 	}
 	for i, inv := range req.Invokes {
-		if inv.DecodeStatus != StatusInvalidCommand || inv.Path.CommandID() != datatype.CommandID(i+1) {
+		if inv.DecodeStatus != contract.StatusInvalidCommand || inv.Path.CommandID() != datatype.CommandID(i+1) {
 			t.Errorf("invoke %d = %+v, want InvalidCommand on command %d", i, inv, i+1)
 		}
 	}

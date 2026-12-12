@@ -15,7 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -240,11 +239,11 @@ func (s *WaterHeaterManagementServer) boost(ctx context.Context, fields any) (an
 		info = r.BoostInfo
 	case *whm.BoostRequest:
 		if r == nil {
-			return nil, spec.Errorf(im.StatusInvalidCommand, "energy: Boost without fields")
+			return nil, spec.Errorf(contract.StatusInvalidCommand, "energy: Boost without fields")
 		}
 		info = r.BoostInfo
 	default:
-		return nil, spec.Errorf(im.StatusInvalidCommand, "energy: Boost fields %T", fields)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "energy: Boost fields %T", fields)
 	}
 	if err := s.checkBoost(info); err != nil {
 		return nil, err
@@ -262,7 +261,7 @@ func (s *WaterHeaterManagementServer) boost(ctx context.Context, fields any) (an
 // checkBoost applies chip's HandleBoost field rules
 // (WaterHeaterManagementCluster.cpp:153-189).
 func (s *WaterHeaterManagementServer) checkBoost(info whm.WaterHeaterBoostInfoStruct) error {
-	invalid := func(msg string) error { return spec.Errorf(im.StatusInvalidCommand, "%s", "energy: Boost: "+msg) }
+	invalid := func(msg string) error { return spec.Errorf(contract.StatusInvalidCommand, "%s", "energy: Boost: "+msg) }
 	if !s.HasFeature(whm.FeatureTankPercent) {
 		if info.TargetPercentage != nil || info.TargetReheat != nil {
 			return invalid("TargetPercentage or TargetReheat without the TankPercent feature") // :185-189

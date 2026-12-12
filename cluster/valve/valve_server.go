@@ -43,7 +43,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // maxLevel is the full level, 100 %: the level of an Open without
@@ -380,7 +379,7 @@ func (s *Server) writeDefaultOpenLevel(ctx context.Context, v any, veto func() e
 	n, _ := v.(uint64)
 	level := uint8(n) //nolint:gosec // percent, 1 to 100 per ValidateWrite
 	if !s.compliesWithLevelStep(level) {
-		return false, spec.Errorf(im.StatusConstraintError, "valve: DefaultOpenLevel %d is not 100 or a multiple of LevelStep %d", level, s.levelStep)
+		return false, spec.Errorf(contract.StatusConstraintError, "valve: DefaultOpenLevel %d is not 100 or a multiple of LevelStep %d", level, s.levelStep)
 	}
 	if s.defaults.DefaultOpenLevel() == level {
 		return false, nil
@@ -469,7 +468,7 @@ func (s *Server) resolveLevel(req *valvedef.OpenRequest) error {
 	}
 	if req.TargetLevel != nil {
 		if !s.compliesWithLevelStep(*req.TargetLevel) {
-			return spec.Errorf(im.StatusConstraintError, "valve: Open TargetLevel %d is not 100 or a multiple of LevelStep %d", *req.TargetLevel, s.levelStep)
+			return spec.Errorf(contract.StatusConstraintError, "valve: Open TargetLevel %d is not 100 or a multiple of LevelStep %d", *req.TargetLevel, s.levelStep)
 		}
 		return nil
 	}
@@ -595,7 +594,7 @@ func openRequestFrom(fields any) (valvedef.OpenRequest, error) {
 	if p, isPtr := fields.(*valvedef.OpenRequest); fields == nil || (isPtr && p == nil) {
 		return valvedef.OpenRequest{}, nil
 	}
-	return valvedef.OpenRequest{}, spec.Errorf(im.StatusInvalidCommand, "valve: Open expected valveconfigurationandcontrol.OpenRequest, got %T", fields)
+	return valvedef.OpenRequest{}, spec.Errorf(contract.StatusInvalidCommand, "valve: Open expected valveconfigurationandcontrol.OpenRequest, got %T", fields)
 }
 
 // openRequestFromGenerated takes a decoded request as it is: an absent
@@ -607,7 +606,7 @@ func openRequestFromGenerated(r valvedef.OpenRequest) (valvedef.OpenRequest, err
 // without the Level feature: the field is conformance "[LVL]" (element
 // :62). Ignoring it would open the valve to a level the controller never
 // got told was impossible.
-var errTargetLevel = spec.Errorf(im.StatusConstraintError, "valve: Open carries TargetLevel, which needs the Level feature this server does not advertise")
+var errTargetLevel = spec.Errorf(contract.StatusConstraintError, "valve: Open carries TargetLevel, which needs the Level feature this server does not advertise")
 
 // The description's Reportable lists the attributes that move while the valve runs:
 // the durations and states, and with the features AutoCloseTime and the

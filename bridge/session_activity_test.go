@@ -21,6 +21,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
@@ -196,7 +197,7 @@ func TestSendReplyOpts_SecureReplyMarksTxActivity(t *testing.T) {
 			ExchangeID: 1,
 			ProtocolID: im.InteractionModelProtocolID,
 		}
-		body, err := EncodeStatusResponse(im.StatusResponse{Status: im.StatusSuccess})
+		body, err := EncodeStatusResponse(im.StatusResponse{Status: contract.StatusSuccess})
 		if err != nil {
 			t.Fatalf("EncodeStatusResponse: %v", err)
 		}

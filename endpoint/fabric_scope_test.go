@@ -96,7 +96,7 @@ func TestReadOneAttachesTheScopeOnARequest(t *testing.T) {
 			a = uint32(s.attr)
 		}
 		res := readOne(c.ctx, ep, c.srv, path(c.srv, datatype.AttributeID(a)))
-		if res.Status != im.StatusSuccess {
+		if res.Status != contract.StatusSuccess {
 			t.Fatalf("%s: status %v", c.name, res.Status)
 		}
 		got := res.FabricScope

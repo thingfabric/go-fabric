@@ -21,15 +21,15 @@ type fakeEventACL struct {
 	maxPriv     datatype.Privilege
 }
 
-func (f fakeEventACL) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, requiredPriv datatype.Privilege) StatusCode {
+func (f fakeEventACL) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, requiredPriv datatype.Privilege) contract.Status {
 	fabricIndex := subject.Fabric
 	if fabricIndex == 0 {
-		return StatusSuccess
+		return contract.StatusSuccess
 	}
 	if fabricIndex == datatype.FabricIndex(f.allowFabric) && requiredPriv <= f.maxPriv {
-		return StatusSuccess
+		return contract.StatusSuccess
 	}
-	return StatusUnsupportedAccess
+	return contract.StatusUnsupportedAccess
 }
 
 var _ ACLChecker = fakeEventACL{}

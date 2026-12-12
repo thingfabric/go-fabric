@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // triggerServer is a cluster server that takes the triggers in codes and
@@ -140,29 +139,29 @@ func TestDGGEN23(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	status := func(key []byte, trigger uint64) im.StatusCode {
+	status := func(key []byte, trigger uint64) contract.Status {
 		t.Helper()
 		_, err := g.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), gendiagdef.CmdTestEventTrigger,
 			gendiagdef.TestEventTriggerRequest{EnableKey: key, EventTrigger: trigger})
 		if err == nil {
-			return im.StatusSuccess
+			return contract.StatusSuccess
 		}
-		var sc interface{ MatterStatusCode() im.StatusCode }
+		var sc interface{ MatterStatusCode() contract.Status }
 		if !errors.As(err, &sc) {
 			t.Fatalf("error %v is not a status", err)
 		}
 		return sc.MatterStatusCode()
 	}
-	if s := status(key, 0); s != im.StatusInvalidCommand {
+	if s := status(key, 0); s != contract.StatusInvalidCommand {
 		t.Errorf("step 3, EventTrigger 0: %v, want INVALID_COMMAND", s)
 	}
-	if s := status(make([]byte, 16), 0x1); s != im.StatusConstraintError {
+	if s := status(make([]byte, 16), 0x1); s != contract.StatusConstraintError {
 		t.Errorf("step 4, 16 zero bytes: %v, want CONSTRAINT_ERROR", s)
 	}
-	if s := status(make([]byte, 8), 0x1); s != im.StatusConstraintError {
+	if s := status(make([]byte, 8), 0x1); s != contract.StatusConstraintError {
 		t.Errorf("step 5, 8 zero bytes: %v, want CONSTRAINT_ERROR", s)
 	}
-	if s := status(key, 0x1); s != im.StatusSuccess {
+	if s := status(key, 0x1); s != contract.StatusSuccess {
 		t.Errorf("the right key and a taken trigger: %v", s)
 	}
 }

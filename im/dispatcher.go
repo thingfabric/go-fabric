@@ -62,9 +62,9 @@ type DataVersionReader interface {
 // Granting Algorithm before existence checks" — the IM gate calls this
 // BEFORE attribute dispatch.
 type ACLChecker interface {
-	// CheckACL returns [StatusUnsupportedAccess] when the requesting fabric
+	// CheckACL returns [contract.StatusUnsupportedAccess] when the requesting fabric
 	// does not hold the required privilege for (endpoint, clusterID) on
-	// behalf of the requesting subject. Returns [StatusSuccess] when access
+	// behalf of the requesting subject. Returns [contract.StatusSuccess] when access
 	// is granted.
 	//
 	// subject is the requesting subject ([contract.Subject]): its Fabric
@@ -80,7 +80,7 @@ type ACLChecker interface {
 	//
 	// requiredPrivilege is the minimum Matter privilege level required:
 	//   1=View, 3=Operate, 4=Manage, 5=Administer.
-	CheckACL(ctx context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, requiredPrivilege datatype.Privilege) StatusCode
+	CheckACL(ctx context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, requiredPrivilege datatype.Privilege) contract.Status
 }
 
 // AttributeReadPrivilegeProvider is the part of a [Dispatcher] that
@@ -120,16 +120,16 @@ type AttributeWritePrivilegeProvider interface {
 }
 
 // WriteAuthorizer decides whether the requesting subject may write the
-// RESOLVED (endpoint, cluster, attribute). It returns [StatusSuccess]
+// RESOLVED (endpoint, cluster, attribute). It returns [contract.StatusSuccess]
 // when access is granted and a denial status (typically
-// [StatusUnsupportedAccess]) otherwise.
+// [contract.StatusUnsupportedAccess]) otherwise.
 //
 // A wildcard-endpoint write carries no endpoint on the requested path,
 // so the only place its privilege can be evaluated is where the path
 // resolves. Authorizing the un-expanded request instead would check a
 // zero-value endpoint and then apply the value to every endpoint the
 // wildcard reaches.
-type WriteAuthorizer func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) StatusCode
+type WriteAuthorizer func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) contract.Status
 
 // AuthorizingWriter is an optional interface a [Dispatcher] may implement
 // so [HandleWrite] can gate every location a wildcard-endpoint
@@ -190,7 +190,7 @@ type TimedCommandProvider interface {
 // endpoint, cluster and command before it validates the request
 // (TC-IDM-1.2).
 type CommandPathChecker interface {
-	CommandPathStatus(path ConcreteCommandPath) StatusCode
+	CommandPathStatus(path ConcreteCommandPath) contract.Status
 }
 
 // Dispatcher is the cluster-server-side surface the IM layer routes
@@ -201,13 +201,13 @@ type CommandPathChecker interface {
 //
 // Implementations:
 //
-//   - MUST return [StatusUnsupportedEndpoint] for endpoints the bridge
+//   - MUST return [contract.StatusUnsupportedEndpoint] for endpoints the bridge
 //     does not advertise.
-//   - MUST return [StatusUnsupportedCluster] when the endpoint exists
+//   - MUST return [contract.StatusUnsupportedCluster] when the endpoint exists
 //     but the requested cluster is absent.
-//   - MUST return [StatusUnsupportedAttribute] / [StatusUnsupportedCommand]
+//   - MUST return [contract.StatusUnsupportedAttribute] / [contract.StatusUnsupportedCommand]
 //     when the cluster exists but the requested ID is missing.
-//   - SHOULD return [StatusBusy] when a transient backend condition
+//   - SHOULD return [contract.StatusBusy] when a transient backend condition
 //     prevents servicing the request.
 //
 // Wildcards: when a path field has its Has* flag false, the
@@ -218,7 +218,7 @@ type CommandPathChecker interface {
 // Subject: every call names the subject it serves ([contract.Subject]).
 // The implementation hands it to the cluster server in the server's
 // context ([contract.WithSubject]) and refuses the zero value — no subject
-// — with [StatusUnsupportedAccess] (a wildcard read selects nothing). A
+// — with [contract.StatusUnsupportedAccess] (a wildcard read selects nothing). A
 // caller that is the node itself passes [contract.InternalSubject].
 //
 // Capabilities: a dispatcher carries every check the IM gates apply — the
@@ -267,7 +267,7 @@ type Dispatcher interface {
 type ReadResult struct {
 	Path   ConcreteAttributePath
 	Value  AttributeValue
-	Status StatusCode
+	Status contract.Status
 	// DataVersion carries the per-cluster DataVersion that the cluster
 	// reported at read time when HasDataVersion is set; 0 is then an
 	// ordinary version, as every value is in matter.js
@@ -291,7 +291,7 @@ type ReadResult struct {
 // WriteResult is one (path, status) pair produced by a Write.
 type WriteResult struct {
 	Path   ConcreteAttributePath
-	Status StatusCode
+	Status contract.Status
 	// ClusterStatus carries the cluster-specific status byte from
 	// Matter §10.6.2.2 StatusIB. Surfaced when a cluster server
 	// returns an error that implements [MatterClusterStatusError]
@@ -327,7 +327,7 @@ type WriteCommit struct {
 type InvokeResult struct {
 	Path     ConcreteCommandPath
 	Response any // cluster-native response struct or nil for status-only
-	Status   StatusCode
+	Status   contract.Status
 	// ClusterStatus carries the cluster-specific status byte per
 	// Matter §10.6.2.2 — see [WriteResult.ClusterStatus] for the
 	// envelope semantics.

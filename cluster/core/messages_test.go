@@ -248,37 +248,37 @@ func TestMessagesRefusals(t *testing.T) {
 	ctx := msgCtx(1, true)
 	req := presentRequest(messageID(1), "x")
 	req.Responses = &[]messagesdef.MessageResponseOptionStruct{{MessageResponseId: 1, Label: "OK"}}
-	wantCoreStatus(t, decodeAndInvoke(t, m, ctx, messagesdef.CmdPresentMessagesRequest, req), im.StatusInvalidCommand)
+	wantCoreStatus(t, decodeAndInvoke(t, m, ctx, messagesdef.CmdPresentMessagesRequest, req), contract.StatusInvalidCommand)
 	for i := range 8 {
 		if err := decodeAndInvoke(t, m, ctx, messagesdef.CmdPresentMessagesRequest, presentRequest(messageID(byte(i+1)), "x")); err != nil {
 			t.Fatal(err)
 		}
 	}
-	wantCoreStatus(t, decodeAndInvoke(t, m, ctx, messagesdef.CmdPresentMessagesRequest, presentRequest(messageID(9), "x")), im.StatusResourceExhausted)
+	wantCoreStatus(t, decodeAndInvoke(t, m, ctx, messagesdef.CmdPresentMessagesRequest, presentRequest(messageID(9), "x")), contract.StatusResourceExhausted)
 	d.err = errors.New("display off")
-	wantCoreStatus(t, decodeAndInvoke(t, m, ctx, messagesdef.CmdPresentMessagesRequest, presentRequest(messageID(1), "x")), im.StatusFailure)
+	wantCoreStatus(t, decodeAndInvoke(t, m, ctx, messagesdef.CmdPresentMessagesRequest, presentRequest(messageID(1), "x")), contract.StatusFailure)
 	wantCoreStatus(t, decodeAndInvoke(t, m, ctx, messagesdef.CmdCancelMessagesRequest,
-		messagesdef.CancelMessagesRequestRequest{MessageIds: [][]byte{messageID(1)}}), im.StatusFailure)
+		messagesdef.CancelMessagesRequestRequest{MessageIds: [][]byte{messageID(1)}}), contract.StatusFailure)
 	// A presenter's refusal that names its status — a host's
 	// contract.StatusError — answers it (docs/guides/ports.md; review II
 	// R2-P0-err-D01).
-	d.err = contract.StatusError{Status: uint8(im.StatusBusy), Message: "display busy"}
-	if err := decodeAndInvoke(t, m, ctx, messagesdef.CmdPresentMessagesRequest, presentRequest(messageID(1), "x")); specserver.StatusOf(err) != im.StatusBusy {
+	d.err = contract.StatusError{Status: contract.StatusBusy, Message: "display busy"}
+	if err := decodeAndInvoke(t, m, ctx, messagesdef.CmdPresentMessagesRequest, presentRequest(messageID(1), "x")); specserver.StatusOf(err) != contract.StatusBusy {
 		t.Errorf("PresentMessages refused with a host status answered %v, want BUSY", err)
 	}
 	if err := decodeAndInvoke(t, m, ctx, messagesdef.CmdCancelMessagesRequest,
-		messagesdef.CancelMessagesRequestRequest{MessageIds: [][]byte{messageID(1)}}); specserver.StatusOf(err) != im.StatusBusy {
+		messagesdef.CancelMessagesRequestRequest{MessageIds: [][]byte{messageID(1)}}); specserver.StatusOf(err) != contract.StatusBusy {
 		t.Errorf("CancelMessages refused with a host status answered %v, want BUSY", err)
 	}
 	d.err = errors.New("display off")
-	wantCoreStatus(t, decodeAndInvoke(t, m, msgCtx(0, false), messagesdef.CmdPresentMessagesRequest, presentRequest(messageID(1), "x")), im.StatusUnsupportedAccess)
+	wantCoreStatus(t, decodeAndInvoke(t, m, msgCtx(0, false), messagesdef.CmdPresentMessagesRequest, presentRequest(messageID(1), "x")), contract.StatusUnsupportedAccess)
 	_, err := m.MatterInvoke(ctx, messagesdef.CmdPresentMessagesRequest, "garbage")
-	wantCoreStatus(t, err, im.StatusInvalidCommand)
+	wantCoreStatus(t, err, contract.StatusInvalidCommand)
 	_, err = m.MatterInvoke(ctx, messagesdef.CmdCancelMessagesRequest, 42)
-	wantCoreStatus(t, err, im.StatusInvalidCommand)
+	wantCoreStatus(t, err, contract.StatusInvalidCommand)
 	_, err = m.MatterInvoke(ctx, 0x05, nil)
-	wantCoreStatus(t, err, im.StatusUnsupportedCommand)
-	wantCoreStatus(t, func() error { _, err := m.MatterWrite(ctx, messagesdef.AttrActiveMessageIds, [][]byte{}); return err }(), im.StatusUnsupportedWrite)
+	wantCoreStatus(t, err, contract.StatusUnsupportedCommand)
+	wantCoreStatus(t, func() error { _, err := m.MatterWrite(ctx, messagesdef.AttrActiveMessageIds, [][]byte{}); return err }(), contract.StatusUnsupportedWrite)
 	if _, err := mattercore.NewMessages(mattercore.MessagesConfig{}); !errors.Is(err, mattercore.ErrNilPresenter) {
 		t.Errorf("no presenter: %v", err)
 	}
@@ -287,7 +287,7 @@ func TestMessagesRefusals(t *testing.T) {
 	}
 }
 
-func wantCoreStatus(t *testing.T, err error, code im.StatusCode) {
+func wantCoreStatus(t *testing.T, err error, code contract.Status) {
 	t.Helper()
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != code {
@@ -349,12 +349,12 @@ func TestMessagesResponseOptionRules(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		req  spec.Encodable
-		want im.StatusCode
+		want contract.Status
 	}{
-		{"MessageResponseID 0", with(messagesdef.MessageResponseOptionStruct{MessageResponseId: 0, Label: "OK"}), im.StatusConstraintError},
-		{"a 33-byte label", with(messagesdef.MessageResponseOptionStruct{MessageResponseId: 1, Label: strings.Repeat("l", 33)}), im.StatusConstraintError},
-		{"five options", with(five...), im.StatusConstraintError},
-		{"an option without a label", presentWithBareOption{presentRequest(messageID(2), "x")}, im.StatusInvalidCommand},
+		{"MessageResponseID 0", with(messagesdef.MessageResponseOptionStruct{MessageResponseId: 0, Label: "OK"}), contract.StatusConstraintError},
+		{"a 33-byte label", with(messagesdef.MessageResponseOptionStruct{MessageResponseId: 1, Label: strings.Repeat("l", 33)}), contract.StatusConstraintError},
+		{"five options", with(five...), contract.StatusConstraintError},
+		{"an option without a label", presentWithBareOption{presentRequest(messageID(2), "x")}, contract.StatusInvalidCommand},
 	} {
 		_, err := messagesdef.Definition.Command(messagesdef.CmdPresentMessagesRequest, spec.Request).
 			Decode(spectest.Decode(t, spectest.Encode(t, tc.req)))

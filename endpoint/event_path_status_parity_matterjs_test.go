@@ -46,14 +46,14 @@ func TestEventPathStatusWithoutEvent(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		path im.ConcreteEventPath
-		want im.StatusCode
+		want contract.Status
 	}{
-		{"cluster with an event", at(2, 0x0028), im.StatusSuccess},
-		{"cluster listing no event", at(2, 0x0006), im.StatusUnsupportedEvent},
-		{"cluster without an event lister", at(2, 0x0008), im.StatusUnsupportedEvent},
-		{"event of a cluster without an event lister", im.ConcreteEventPath{Endpoint: 2, Cluster: 0x0008, Event: 0x00, HasEndpoint: true, HasCluster: true, HasEvent: true}, im.StatusUnsupportedEvent},
-		{"cluster the endpoint lacks", at(2, 0x0300), im.StatusUnsupportedCluster},
-		{"endpoint the node lacks", at(9, 0x0028), im.StatusUnsupportedEndpoint},
+		{"cluster with an event", at(2, 0x0028), contract.StatusSuccess},
+		{"cluster listing no event", at(2, 0x0006), contract.StatusUnsupportedEvent},
+		{"cluster without an event lister", at(2, 0x0008), contract.StatusUnsupportedEvent},
+		{"event of a cluster without an event lister", im.ConcreteEventPath{Endpoint: 2, Cluster: 0x0008, Event: 0x00, HasEndpoint: true, HasCluster: true, HasEvent: true}, contract.StatusUnsupportedEvent},
+		{"cluster the endpoint lacks", at(2, 0x0300), contract.StatusUnsupportedCluster},
+		{"endpoint the node lacks", at(9, 0x0028), contract.StatusUnsupportedEndpoint},
 	} {
 		if got := d.EventPathStatus(c.path); got != c.want {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)

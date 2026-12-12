@@ -18,7 +18,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/caseauth"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
@@ -218,12 +217,12 @@ func (s *WiFiManagementServer) Passphrase() []byte {
 // without credentials INVALID_IN_STATE.
 func (s *WiFiManagementServer) networkPassphraseRequest(ctx context.Context, _ any) (any, error) {
 	if !isCASE(ctx) {
-		return nil, spec.Errorf(im.StatusUnsupportedAccess, "netinfra: NetworkPassphraseRequest needs a CASE session")
+		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "netinfra: NetworkPassphraseRequest needs a CASE session")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.ssid == nil {
-		return nil, spec.Errorf(im.StatusInvalidInState, "netinfra: no Wi-Fi network credentials")
+		return nil, spec.Errorf(contract.StatusInvalidInState, "netinfra: no Wi-Fi network credentials")
 	}
 	return wdef.NetworkPassphraseResponse{Passphrase: slices.Clone(s.passphrase)}, nil
 }

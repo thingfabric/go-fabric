@@ -217,7 +217,7 @@ func (b *Bridge) reestablishPeer(ctx context.Context, k peerKey, recs []subscrip
 		case errors.Is(err, errChunkWaitAborted):
 			// The bridge stopped while a chunk's answer was awaited.
 			return ok
-		case errors.As(err, &rejected) && rejected.status == im.StatusInvalidSubscription:
+		case errors.As(err, &rejected) && rejected.status == contract.StatusInvalidSubscription:
 			// The peer dropped its state for us; another of its
 			// subscriptions surviving is too unlikely to spend a priming
 			// report finding out.
@@ -229,7 +229,7 @@ func (b *Bridge) reestablishPeer(ctx context.Context, k peerKey, recs []subscrip
 
 // chunkStatusError is a priming-report chunk the peer answered with an
 // error status.
-type chunkStatusError struct{ status im.StatusCode }
+type chunkStatusError struct{ status contract.Status }
 
 func (e *chunkStatusError) Error() string {
 	return "bridge: peer answered priming report with " + e.status.String()
@@ -317,7 +317,7 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 		// matter.js #processAttributesAndEventsReport: "Subscription
 		// failed because no attributes or events are matching the query".
 		_ = m.Release(sub.ID)
-		return &chunkStatusError{status: im.StatusInvalidAction}
+		return &chunkStatusError{status: contract.StatusInvalidAction}
 	}
 	// The report is generated chunk by chunk, as a Subscribe's priming
 	// report (review II, decision 44). `suppressStatusReports`:

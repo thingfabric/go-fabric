@@ -14,7 +14,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -81,7 +80,7 @@ func TestTypedFanServer(t *testing.T) {
 	}
 
 	// OnWrite vetoes a controller write before the StateSource sees it.
-	refusal := spec.Errorf(im.StatusConstraintError, "the host says no")
+	refusal := spec.Errorf(contract.StatusConstraintError, "the host says no")
 	var seen []uint32
 	if err := s.OnWrite(func(_ context.Context, next fandef.State, attrID datatype.AttributeID) error {
 		seen = append(seen, uint32(attrID))
@@ -145,7 +144,7 @@ func TestStepRequestForms(t *testing.T) {
 			t.Errorf("step %d: %+v, want %+v", i, st.steps[i], want[i])
 		}
 	}
-	if _, err := srv.MatterInvoke(ctx, fandef.CmdStep, (*fandef.StepRequest)(nil)); statusOf(t, err) != im.StatusInvalidCommand {
+	if _, err := srv.MatterInvoke(ctx, fandef.CmdStep, (*fandef.StepRequest)(nil)); statusOf(t, err) != contract.StatusInvalidCommand {
 		t.Errorf("nil pointer: %v", err)
 	}
 }

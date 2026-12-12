@@ -29,7 +29,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The fixture's capabilities (:50-83).
@@ -85,10 +84,10 @@ func (m *mockStreams) VideoStreamAllocate(_ context.Context, args csdef.VideoStr
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if !slices.ContainsFunc(rateDistortionTradeOffPoints(), func(p csdef.RateDistortionTradeOffPointsStruct) bool { return p.Codec == args.VideoCodec }) {
-		return 0, spec.Errorf(im.StatusDynamicConstraintError, "codec")
+		return 0, spec.Errorf(contract.StatusDynamicConstraintError, "codec")
 	}
 	if m.videos >= 1 {
-		return 0, spec.Errorf(im.StatusResourceExhausted, "one video stream")
+		return 0, spec.Errorf(contract.StatusResourceExhausted, "one video stream")
 	}
 	m.videos++
 	m.videoN++
@@ -119,12 +118,12 @@ func (m *mockStreams) AudioStreamAllocate(_ context.Context, args csdef.AudioStr
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.audios >= 1 {
-		return 0, spec.Errorf(im.StatusResourceExhausted, "one audio stream")
+		return 0, spec.Errorf(contract.StatusResourceExhausted, "one audio stream")
 	}
 	caps := audioCapabilities()
 	if !slices.Contains(caps.SupportedCodecs, args.AudioCodec) || !slices.Contains(caps.SupportedSampleRates, args.SampleRate) ||
 		!slices.Contains(caps.SupportedBitDepths, args.BitDepth) {
-		return 0, spec.Errorf(im.StatusDynamicConstraintError, "audio capabilities")
+		return 0, spec.Errorf(contract.StatusDynamicConstraintError, "audio capabilities")
 	}
 	m.audios++
 	m.audioN++
@@ -142,10 +141,10 @@ func (m *mockStreams) SnapshotStreamAllocate(_ context.Context, args csdef.Snaps
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.snapshots >= 1 {
-		return 0, spec.Errorf(im.StatusResourceExhausted, "one snapshot stream")
+		return 0, spec.Errorf(contract.StatusResourceExhausted, "one snapshot stream")
 	}
 	if !slices.ContainsFunc(snapshotCapabilities(), func(c csdef.SnapshotCapabilitiesStruct) bool { return c.ImageCodec == args.ImageCodec }) {
-		return 0, spec.Errorf(im.StatusDynamicConstraintError, "image codec")
+		return 0, spec.Errorf(contract.StatusDynamicConstraintError, "image codec")
 	}
 	m.snapshots++
 	m.snapshotN++
@@ -258,7 +257,7 @@ func readStream[T any](t *testing.T, a *camera.AvStream, attrID datatype.Attribu
 
 // writeStream writes v as a controller's write arrives: an integer or
 // enum as the uint64 the TLV decoder yields.
-func writeStream(a *camera.AvStream, attrID datatype.AttributeID, v any) im.StatusCode {
+func writeStream(a *camera.AvStream, attrID datatype.AttributeID, v any) contract.Status {
 	if rv := reflect.ValueOf(v); rv.CanUint() {
 		v = rv.Uint()
 	}
@@ -268,12 +267,12 @@ func writeStream(a *camera.AvStream, attrID datatype.AttributeID, v any) im.Stat
 	}())
 }
 
-func invokeStream(a *camera.AvStream, cmdID datatype.CommandID, req any) (any, im.StatusCode) {
+func invokeStream(a *camera.AvStream, cmdID datatype.CommandID, req any) (any, contract.Status) {
 	resp, err := a.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmdID, req)
 	return resp, statusOf(err)
 }
 
-func wantCode(t *testing.T, what string, got, want im.StatusCode) {
+func wantCode(t *testing.T, what string, got, want contract.Status) {
 	t.Helper()
 	if got != want {
 		t.Fatalf("%s: status %s, want %s", what, got, want)
@@ -559,7 +558,7 @@ func TestChipAvStreamReadWrite(t *testing.T) {
 				t.Fatalf("initial, want %v", c.initial)
 			}
 			for _, w := range c.writes {
-				wantCode(t, "write", writeStream(a, c.attrID, w), im.StatusSuccess)
+				wantCode(t, "write", writeStream(a, c.attrID, w), contract.StatusSuccess)
 				if !same(w) {
 					t.Fatalf("after writing %v", w)
 				}
@@ -572,12 +571,12 @@ func TestChipAvStreamReadWrite(t *testing.T) {
 		if vp := readStream[csdef.ViewportStruct](t, a, csdef.AttrViewport); vp != full {
 			t.Fatalf("Viewport %+v", vp)
 		}
-		wantCode(t, "too small", writeStream(a, csdef.AttrViewport, csdef.ViewportStruct{X1: 10, Y1: 20, X2: 640, Y2: 480}), im.StatusConstraintError)
+		wantCode(t, "too small", writeStream(a, csdef.AttrViewport, csdef.ViewportStruct{X1: 10, Y1: 20, X2: 640, Y2: 480}), contract.StatusConstraintError)
 		if vp := readStream[csdef.ViewportStruct](t, a, csdef.AttrViewport); vp != full {
 			t.Fatalf("Viewport changed to %+v", vp)
 		}
 		for _, vp := range []csdef.ViewportStruct{{X2: 1280, Y2: 720}, full} {
-			wantCode(t, "valid", writeStream(a, csdef.AttrViewport, vp), im.StatusSuccess)
+			wantCode(t, "valid", writeStream(a, csdef.AttrViewport, vp), contract.StatusSuccess)
 			if got := readStream[csdef.ViewportStruct](t, a, csdef.AttrViewport); got != vp {
 				t.Fatalf("Viewport %+v, want %+v", got, vp)
 			}
@@ -598,21 +597,21 @@ func TestChipAvStreamReadWrite(t *testing.T) {
 			if readStream[uint8](t, a, datatype.AttributeID(l.level)) != 1 {
 				t.Fatal("initial level")
 			}
-			wantCode(t, "write", writeStream(a, datatype.AttributeID(l.level), l.write), im.StatusSuccess)
+			wantCode(t, "write", writeStream(a, datatype.AttributeID(l.level), l.write), contract.StatusSuccess)
 			if readStream[uint8](t, a, datatype.AttributeID(l.level)) != l.readBack {
 				t.Fatal("read back")
 			}
 			for _, bound := range []uint32{l.minA, l.maxA} {
 				b := readStream[uint8](t, a, datatype.AttributeID(bound))
-				wantCode(t, "bound", writeStream(a, datatype.AttributeID(l.level), b), im.StatusSuccess)
+				wantCode(t, "bound", writeStream(a, datatype.AttributeID(l.level), b), contract.StatusSuccess)
 				if readStream[uint8](t, a, datatype.AttributeID(l.level)) != b {
 					t.Fatalf("level at bound %d", b)
 				}
 			}
 			for _, v := range l.outOfRange {
-				wantCode(t, "out of range", writeStream(a, datatype.AttributeID(l.level), v), im.StatusConstraintError)
+				wantCode(t, "out of range", writeStream(a, datatype.AttributeID(l.level), v), contract.StatusConstraintError)
 			}
-			wantCode(t, "restore", writeStream(a, datatype.AttributeID(l.level), uint8(1)), im.StatusSuccess)
+			wantCode(t, "restore", writeStream(a, datatype.AttributeID(l.level), uint8(1)), contract.StatusSuccess)
 		})
 	}
 	t.Run("TestReadWriteImageRotation :876-898", func(t *testing.T) {
@@ -621,13 +620,13 @@ func TestChipAvStreamReadWrite(t *testing.T) {
 			t.Fatal("initial rotation")
 		}
 		for _, r := range []uint16{90, 180, 270} {
-			wantCode(t, "rotate", writeStream(a, csdef.AttrImageRotation, r), im.StatusSuccess)
+			wantCode(t, "rotate", writeStream(a, csdef.AttrImageRotation, r), contract.StatusSuccess)
 			if readStream[uint16](t, a, csdef.AttrImageRotation) != r {
 				t.Fatalf("rotation %d", r)
 			}
 		}
-		wantCode(t, "360", writeStream(a, csdef.AttrImageRotation, uint16(360)), im.StatusConstraintError)
-		wantCode(t, "restore", writeStream(a, csdef.AttrImageRotation, uint16(0)), im.StatusSuccess)
+		wantCode(t, "360", writeStream(a, csdef.AttrImageRotation, uint16(360)), contract.StatusConstraintError)
+		wantCode(t, "restore", writeStream(a, csdef.AttrImageRotation, uint16(0)), contract.StatusSuccess)
 	})
 }
 
@@ -635,22 +634,22 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 	t.Run("TestAudioStreamAllocateCommand", func(t *testing.T) { // :970-1029
 		a, _ := newChipAvStream(t)
 		resp, st := invokeStream(a, csdef.CmdAudioStreamAllocate, audioAllocate())
-		wantCode(t, "allocate", st, im.StatusSuccess)
+		wantCode(t, "allocate", st, contract.StatusSuccess)
 		if r, _ := resp.(csdef.AudioStreamAllocateResponse); r.AudioStreamId != 1 {
 			t.Fatalf("response %+v", resp)
 		}
 		for _, c := range []struct {
 			what string
 			edit func(*csdef.AudioStreamAllocateRequest)
-			want im.StatusCode
+			want contract.Status
 		}{
-			{"channelCount 0", func(r *csdef.AudioStreamAllocateRequest) { r.ChannelCount = 0 }, im.StatusConstraintError},
-			{"channelCount 9", func(r *csdef.AudioStreamAllocateRequest) { r.ChannelCount = 9 }, im.StatusConstraintError},
-			{"sampleRate 0", func(r *csdef.AudioStreamAllocateRequest) { r.SampleRate = 0 }, im.StatusConstraintError},
-			{"bitRate 0", func(r *csdef.AudioStreamAllocateRequest) { r.BitRate = 0 }, im.StatusConstraintError},
-			{"bitDepth 12", func(r *csdef.AudioStreamAllocateRequest) { r.BitDepth = 12 }, im.StatusConstraintError},
-			{"Analysis not prioritised", func(r *csdef.AudioStreamAllocateRequest) { r.StreamUsage = csdef.StreamUsageAnalysis }, im.StatusInvalidInState},
-			{"second stream", func(*csdef.AudioStreamAllocateRequest) {}, im.StatusResourceExhausted},
+			{"channelCount 0", func(r *csdef.AudioStreamAllocateRequest) { r.ChannelCount = 0 }, contract.StatusConstraintError},
+			{"channelCount 9", func(r *csdef.AudioStreamAllocateRequest) { r.ChannelCount = 9 }, contract.StatusConstraintError},
+			{"sampleRate 0", func(r *csdef.AudioStreamAllocateRequest) { r.SampleRate = 0 }, contract.StatusConstraintError},
+			{"bitRate 0", func(r *csdef.AudioStreamAllocateRequest) { r.BitRate = 0 }, contract.StatusConstraintError},
+			{"bitDepth 12", func(r *csdef.AudioStreamAllocateRequest) { r.BitDepth = 12 }, contract.StatusConstraintError},
+			{"Analysis not prioritised", func(r *csdef.AudioStreamAllocateRequest) { r.StreamUsage = csdef.StreamUsageAnalysis }, contract.StatusInvalidInState},
+			{"second stream", func(*csdef.AudioStreamAllocateRequest) {}, contract.StatusResourceExhausted},
 		} {
 			req := audioAllocate()
 			c.edit(&req)
@@ -663,24 +662,24 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 		req := audioAllocate()
 		req.BitDepth = 8
 		_, st := invokeStream(a, csdef.CmdAudioStreamAllocate, req)
-		wantCode(t, "bitDepth 8", st, im.StatusDynamicConstraintError)
+		wantCode(t, "bitDepth 8", st, contract.StatusDynamicConstraintError)
 	})
 	t.Run("TestAudioStreamDeallocateCommand", func(t *testing.T) { // :1052-1090
 		a, _ := newChipAvStream(t)
 		resp, st := invokeStream(a, csdef.CmdAudioStreamAllocate, audioAllocate())
-		wantCode(t, "allocate", st, im.StatusSuccess)
+		wantCode(t, "allocate", st, contract.StatusSuccess)
 		id := resp.(csdef.AudioStreamAllocateResponse).AudioStreamId
 		if len(a.AudioStreams()) != 1 {
 			t.Fatal("one stream")
 		}
 		_, st = invokeStream(a, csdef.CmdAudioStreamDeallocate, csdef.AudioStreamDeallocateRequest{AudioStreamId: id})
-		wantCode(t, "deallocate", st, im.StatusSuccess)
+		wantCode(t, "deallocate", st, contract.StatusSuccess)
 		if len(a.AudioStreams()) != 0 {
 			t.Fatal("no stream")
 		}
 		for _, id := range []uint16{id, 999} {
 			_, st = invokeStream(a, csdef.CmdAudioStreamDeallocate, csdef.AudioStreamDeallocateRequest{AudioStreamId: id})
-			wantCode(t, "unknown", st, im.StatusNotFound)
+			wantCode(t, "unknown", st, contract.StatusNotFound)
 		}
 	})
 	t.Run("TestVideoStreamAllocateCommand", func(t *testing.T) { // :1092-1158
@@ -688,22 +687,22 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 		req := videoAllocate()
 		req.MaxFrameRate = videoSensorParams().MaxFps
 		resp, st := invokeStream(a, csdef.CmdVideoStreamAllocate, req)
-		wantCode(t, "allocate", st, im.StatusSuccess)
+		wantCode(t, "allocate", st, contract.StatusSuccess)
 		if r, _ := resp.(csdef.VideoStreamAllocateResponse); r.VideoStreamId != 1 || len(a.VideoStreams()) != 1 {
 			t.Fatalf("response %+v, streams %d", resp, len(a.VideoStreams()))
 		}
 		for _, c := range []struct {
 			what string
 			edit func(*csdef.VideoStreamAllocateRequest)
-			want im.StatusCode
+			want contract.Status
 		}{
-			{"Analysis not prioritised", func(r *csdef.VideoStreamAllocateRequest) { r.StreamUsage = csdef.StreamUsageAnalysis }, im.StatusInvalidInState},
-			{"minFrameRate 121", func(r *csdef.VideoStreamAllocateRequest) { r.MinFrameRate = 121 }, im.StatusConstraintError},
-			{"minResolution 1281x720", func(r *csdef.VideoStreamAllocateRequest) { r.MinResolution = res(1281, 720) }, im.StatusConstraintError},
-			{"minBitRate 10001", func(r *csdef.VideoStreamAllocateRequest) { r.MinBitRate = 10001 }, im.StatusConstraintError},
-			{"keyFrameInterval 65501", func(r *csdef.VideoStreamAllocateRequest) { r.KeyFrameInterval = 65501 }, im.StatusConstraintError},
-			{"HEVC", func(r *csdef.VideoStreamAllocateRequest) { r.VideoCodec = csdef.VideoCodecHevc }, im.StatusDynamicConstraintError},
-			{"second stream", func(*csdef.VideoStreamAllocateRequest) {}, im.StatusResourceExhausted},
+			{"Analysis not prioritised", func(r *csdef.VideoStreamAllocateRequest) { r.StreamUsage = csdef.StreamUsageAnalysis }, contract.StatusInvalidInState},
+			{"minFrameRate 121", func(r *csdef.VideoStreamAllocateRequest) { r.MinFrameRate = 121 }, contract.StatusConstraintError},
+			{"minResolution 1281x720", func(r *csdef.VideoStreamAllocateRequest) { r.MinResolution = res(1281, 720) }, contract.StatusConstraintError},
+			{"minBitRate 10001", func(r *csdef.VideoStreamAllocateRequest) { r.MinBitRate = 10001 }, contract.StatusConstraintError},
+			{"keyFrameInterval 65501", func(r *csdef.VideoStreamAllocateRequest) { r.KeyFrameInterval = 65501 }, contract.StatusConstraintError},
+			{"HEVC", func(r *csdef.VideoStreamAllocateRequest) { r.VideoCodec = csdef.VideoCodecHevc }, contract.StatusDynamicConstraintError},
+			{"second stream", func(*csdef.VideoStreamAllocateRequest) {}, contract.StatusResourceExhausted},
 		} {
 			r := req
 			c.edit(&r)
@@ -714,52 +713,52 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 	t.Run("TestVideoStreamDeallocateCommand", func(t *testing.T) { // :1160-1202
 		a, _ := newChipAvStream(t)
 		resp, st := invokeStream(a, csdef.CmdVideoStreamAllocate, videoAllocate())
-		wantCode(t, "allocate", st, im.StatusSuccess)
+		wantCode(t, "allocate", st, contract.StatusSuccess)
 		id := resp.(csdef.VideoStreamAllocateResponse).VideoStreamId
 		_, st = invokeStream(a, csdef.CmdVideoStreamDeallocate, csdef.VideoStreamDeallocateRequest{VideoStreamId: id})
-		wantCode(t, "deallocate", st, im.StatusSuccess)
+		wantCode(t, "deallocate", st, contract.StatusSuccess)
 		if len(a.VideoStreams()) != 0 {
 			t.Fatal("no stream")
 		}
 		for _, id := range []uint16{id, 999} {
 			_, st = invokeStream(a, csdef.CmdVideoStreamDeallocate, csdef.VideoStreamDeallocateRequest{VideoStreamId: id})
-			wantCode(t, "unknown", st, im.StatusNotFound)
+			wantCode(t, "unknown", st, contract.StatusNotFound)
 		}
 	})
 	t.Run("TestVideoStreamModifyCommand", func(t *testing.T) { // :1204-1269
 		a, _ := newChipAvStream(t)
 		resp, st := invokeStream(a, csdef.CmdVideoStreamAllocate, videoAllocate())
-		wantCode(t, "allocate", st, im.StatusSuccess)
+		wantCode(t, "allocate", st, contract.StatusSuccess)
 		id := resp.(csdef.VideoStreamAllocateResponse).VideoStreamId
 		for _, wm := range []bool{true, false} {
 			_, st = invokeStream(a, csdef.CmdVideoStreamModify, csdef.VideoStreamModifyRequest{VideoStreamId: id, WatermarkEnabled: bptr(wm)})
-			wantCode(t, "modify", st, im.StatusSuccess)
+			wantCode(t, "modify", st, contract.StatusSuccess)
 			l := readStream[[]csdef.VideoStreamStruct](t, a, csdef.AttrAllocatedVideoStreams)
 			if len(l) != 1 || l[0].VideoStreamId != id || l[0].WatermarkEnabled == nil || *l[0].WatermarkEnabled != wm {
 				t.Fatalf("streams %+v", l)
 			}
 		}
 		_, st = invokeStream(a, csdef.CmdVideoStreamModify, csdef.VideoStreamModifyRequest{VideoStreamId: 999, WatermarkEnabled: bptr(false)})
-		wantCode(t, "unknown", st, im.StatusNotFound)
+		wantCode(t, "unknown", st, contract.StatusNotFound)
 	})
 	t.Run("TestSnapshotStreamAllocateCommand", func(t *testing.T) { // :1271-1327
 		a, _ := newChipAvStream(t)
 		resp, st := invokeStream(a, csdef.CmdSnapshotStreamAllocate, snapshotAllocate())
-		wantCode(t, "allocate", st, im.StatusSuccess)
+		wantCode(t, "allocate", st, contract.StatusSuccess)
 		if r, _ := resp.(csdef.SnapshotStreamAllocateResponse); r.SnapshotStreamId != 1 || len(a.SnapshotStreams()) != 1 {
 			t.Fatalf("response %+v", resp)
 		}
 		for _, c := range []struct {
 			what string
 			edit func(*csdef.SnapshotStreamAllocateRequest)
-			want im.StatusCode
+			want contract.Status
 		}{
-			{"maxFrameRate 0", func(r *csdef.SnapshotStreamAllocateRequest) { r.MaxFrameRate = 0 }, im.StatusConstraintError},
-			{"minResolution 1281x720", func(r *csdef.SnapshotStreamAllocateRequest) { r.MinResolution = res(1281, 720) }, im.StatusConstraintError},
-			{"quality 0", func(r *csdef.SnapshotStreamAllocateRequest) { r.Quality = 0 }, im.StatusConstraintError},
-			{"quality 101", func(r *csdef.SnapshotStreamAllocateRequest) { r.Quality = 101 }, im.StatusConstraintError},
-			{"maxFrameRate 200", func(r *csdef.SnapshotStreamAllocateRequest) { r.MaxFrameRate = 200 }, im.StatusDynamicConstraintError},
-			{"second stream", func(*csdef.SnapshotStreamAllocateRequest) {}, im.StatusResourceExhausted},
+			{"maxFrameRate 0", func(r *csdef.SnapshotStreamAllocateRequest) { r.MaxFrameRate = 0 }, contract.StatusConstraintError},
+			{"minResolution 1281x720", func(r *csdef.SnapshotStreamAllocateRequest) { r.MinResolution = res(1281, 720) }, contract.StatusConstraintError},
+			{"quality 0", func(r *csdef.SnapshotStreamAllocateRequest) { r.Quality = 0 }, contract.StatusConstraintError},
+			{"quality 101", func(r *csdef.SnapshotStreamAllocateRequest) { r.Quality = 101 }, contract.StatusConstraintError},
+			{"maxFrameRate 200", func(r *csdef.SnapshotStreamAllocateRequest) { r.MaxFrameRate = 200 }, contract.StatusDynamicConstraintError},
+			{"second stream", func(*csdef.SnapshotStreamAllocateRequest) {}, contract.StatusResourceExhausted},
 		} {
 			r := snapshotAllocate()
 			c.edit(&r)
@@ -772,16 +771,16 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 		req := snapshotAllocate()
 		req.MaxResolution = res(640, 480)
 		resp, st := invokeStream(a, csdef.CmdSnapshotStreamAllocate, req)
-		wantCode(t, "allocate", st, im.StatusSuccess)
+		wantCode(t, "allocate", st, contract.StatusSuccess)
 		id := resp.(csdef.SnapshotStreamAllocateResponse).SnapshotStreamId
 		_, st = invokeStream(a, csdef.CmdSnapshotStreamDeallocate, csdef.SnapshotStreamDeallocateRequest{SnapshotStreamId: id})
-		wantCode(t, "deallocate", st, im.StatusSuccess)
+		wantCode(t, "deallocate", st, contract.StatusSuccess)
 		if len(a.SnapshotStreams()) != 0 {
 			t.Fatal("no stream")
 		}
 		for _, id := range []uint16{id, 999} {
 			_, st = invokeStream(a, csdef.CmdSnapshotStreamDeallocate, csdef.SnapshotStreamDeallocateRequest{SnapshotStreamId: id})
-			wantCode(t, "unknown", st, im.StatusNotFound)
+			wantCode(t, "unknown", st, contract.StatusNotFound)
 		}
 	})
 	t.Run("TestSnapshotStreamModifyCommand", func(t *testing.T) { // :1369-1430
@@ -789,40 +788,40 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 		req := snapshotAllocate()
 		req.MinResolution, req.MaxResolution = res(1280, 720), res(1280, 720)
 		resp, st := invokeStream(a, csdef.CmdSnapshotStreamAllocate, req)
-		wantCode(t, "allocate", st, im.StatusSuccess)
+		wantCode(t, "allocate", st, contract.StatusSuccess)
 		id := resp.(csdef.SnapshotStreamAllocateResponse).SnapshotStreamId
 		for _, wm := range []bool{true, false} {
 			_, st = invokeStream(a, csdef.CmdSnapshotStreamModify, csdef.SnapshotStreamModifyRequest{SnapshotStreamId: id, WatermarkEnabled: bptr(wm)})
-			wantCode(t, "modify", st, im.StatusSuccess)
+			wantCode(t, "modify", st, contract.StatusSuccess)
 			l := readStream[[]csdef.SnapshotStreamStruct](t, a, csdef.AttrAllocatedSnapshotStreams)
 			if len(l) != 1 || l[0].SnapshotStreamId != id || l[0].WatermarkEnabled == nil || *l[0].WatermarkEnabled != wm {
 				t.Fatalf("streams %+v", l)
 			}
 		}
 		_, st = invokeStream(a, csdef.CmdSnapshotStreamModify, csdef.SnapshotStreamModifyRequest{SnapshotStreamId: 999, WatermarkEnabled: bptr(false)})
-		wantCode(t, "unknown", st, im.StatusNotFound)
+		wantCode(t, "unknown", st, contract.StatusNotFound)
 	})
 	t.Run("TestSetStreamPrioritiesCommand", func(t *testing.T) { // :1432-1523
 		a, _ := newChipAvStream(t)
-		set := func(p ...csdef.StreamUsageEnum) im.StatusCode {
+		set := func(p ...csdef.StreamUsageEnum) contract.Status {
 			_, st := invokeStream(a, csdef.CmdSetStreamPriorities, csdef.SetStreamPrioritiesRequest{StreamPriorities: p})
 			return st
 		}
-		wantCode(t, "Recording, LiveView", set(csdef.StreamUsageRecording, csdef.StreamUsageLiveView), im.StatusSuccess)
+		wantCode(t, "Recording, LiveView", set(csdef.StreamUsageRecording, csdef.StreamUsageLiveView), contract.StatusSuccess)
 		if l := readStream[[]csdef.StreamUsageEnum](t, a, csdef.AttrStreamUsagePriorities); !slices.Equal(l, []csdef.StreamUsageEnum{csdef.StreamUsageRecording, csdef.StreamUsageLiveView}) {
 			t.Fatalf("priorities %v", l)
 		}
-		wantCode(t, "unknown 0xFF", set(0xFF), im.StatusInvalidCommand)
-		wantCode(t, "repeated", set(csdef.StreamUsageLiveView, csdef.StreamUsageLiveView), im.StatusAlreadyExists)
-		wantCode(t, "Analysis unsupported", set(csdef.StreamUsageAnalysis), im.StatusDynamicConstraintError)
+		wantCode(t, "unknown 0xFF", set(0xFF), contract.StatusInvalidCommand)
+		wantCode(t, "repeated", set(csdef.StreamUsageLiveView, csdef.StreamUsageLiveView), contract.StatusAlreadyExists)
+		wantCode(t, "Analysis unsupported", set(csdef.StreamUsageAnalysis), contract.StatusDynamicConstraintError)
 		_, st := invokeStream(a, csdef.CmdVideoStreamAllocate, videoAllocate())
-		wantCode(t, "allocate", st, im.StatusSuccess)
-		wantCode(t, "with a stream", set(csdef.StreamUsageLiveView), im.StatusInvalidInState)
+		wantCode(t, "allocate", st, contract.StatusSuccess)
+		wantCode(t, "with a stream", set(csdef.StreamUsageLiveView), contract.StatusInvalidInState)
 		// The allocated-streams check comes before the unknown usage
 		// (CameraAVStreamManagementCluster.cpp:2577-2578, :2583-2585).
-		wantCode(t, "with a stream, unknown 0xFF", set(0xFF), im.StatusInvalidInState)
+		wantCode(t, "with a stream, unknown 0xFF", set(0xFF), contract.StatusInvalidInState)
 		_, st = invokeStream(a, csdef.CmdVideoStreamDeallocate, csdef.VideoStreamDeallocateRequest{VideoStreamId: 1})
-		wantCode(t, "deallocate", st, im.StatusSuccess)
+		wantCode(t, "deallocate", st, contract.StatusSuccess)
 		if len(a.VideoStreams()) != 0 {
 			t.Fatal("no stream")
 		}
@@ -830,7 +829,7 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 	t.Run("TestCaptureSnapshotCommand", func(t *testing.T) { // :1525-1579
 		a, _ := newChipAvStream(t)
 		resp, st := invokeStream(a, csdef.CmdSnapshotStreamAllocate, snapshotAllocate())
-		wantCode(t, "allocate", st, im.StatusSuccess)
+		wantCode(t, "allocate", st, contract.StatusSuccess)
 		id := resp.(csdef.SnapshotStreamAllocateResponse).SnapshotStreamId
 		privacy := func(on bool) {
 			t.Helper()
@@ -841,17 +840,17 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 		privacy(false)
 		req := csdef.CaptureSnapshotRequest{SnapshotStreamId: spec.Nullable[uint16]{Value: id}, RequestedResolution: res(640, 480)}
 		resp, st = invokeStream(a, csdef.CmdCaptureSnapshot, req)
-		wantCode(t, "capture", st, im.StatusSuccess)
+		wantCode(t, "capture", st, contract.StatusSuccess)
 		img, _ := resp.(csdef.CaptureSnapshotResponse)
 		if img.ImageCodec != csdef.ImageCodecJpeg || img.Resolution != res(640, 480) || len(img.Data) < 2 || img.Data[0] != 0xFF || img.Data[1] != 0xD8 {
 			t.Fatalf("image %+v", img)
 		}
 		privacy(true)
 		_, st = invokeStream(a, csdef.CmdCaptureSnapshot, req)
-		wantCode(t, "privacy", st, im.StatusInvalidInState)
+		wantCode(t, "privacy", st, contract.StatusInvalidInState)
 		req.SnapshotStreamId.Value = 999
 		_, st = invokeStream(a, csdef.CmdCaptureSnapshot, req)
-		wantCode(t, "unknown stream", st, im.StatusNotFound)
+		wantCode(t, "unknown stream", st, contract.StatusNotFound)
 	})
 	t.Run("TestCaptureSnapshotCommand_NoStreamAllocated", func(t *testing.T) { // :1581-1598
 		a, _ := newChipAvStream(t)
@@ -859,7 +858,7 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 			t.Fatal(err)
 		}
 		_, st := invokeStream(a, csdef.CmdCaptureSnapshot, csdef.CaptureSnapshotRequest{SnapshotStreamId: spec.NullOf[uint16](), RequestedResolution: res(640, 480)})
-		wantCode(t, "no stream", st, im.StatusNotFound)
+		wantCode(t, "no stream", st, contract.StatusNotFound)
 	})
 }
 

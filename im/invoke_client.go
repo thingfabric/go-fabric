@@ -6,6 +6,7 @@ package im
 import (
 	"fmt"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -327,7 +328,7 @@ func readStatusIBFields(dec *tlv.Decoder, st *StatusIB) error {
 			if err != nil {
 				return err
 			}
-			st.Status = StatusCode(status)
+			st.Status = contract.Status(status)
 			sawStatus = true
 		case tagStatusIBClusterStatus:
 			if st.ClusterStatus, err = statusIBField(f); err != nil {

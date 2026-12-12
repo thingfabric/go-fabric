@@ -18,8 +18,8 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // sliceDIO is the managerWith camera with an invoke that honours its
@@ -442,7 +442,7 @@ func TestSliceDDeviceCleanupBudgetParityMatterjsServer(t *testing.T) {
 			case cmdVideoStreamAllocate:
 				return sliceDVideoAlloc(9)
 			case callProvideOffer:
-				return nil, statusErr(im.StatusFailure)
+				return nil, statusErr(contract.StatusFailure)
 			case cmdVideoStreamDeallocate:
 				mu.Lock()
 				deallocates++
@@ -491,7 +491,7 @@ func TestSliceDDeviceCleanupBudgetParityMatterjsServer(t *testing.T) {
 			case cmdVideoStreamAllocate:
 				return sliceDVideoAlloc(9)
 			case callProvideOffer:
-				return nil, statusErr(im.StatusFailure)
+				return nil, statusErr(contract.StatusFailure)
 			case cmdVideoStreamDeallocate:
 				entered.open()
 				<-answer.ch
@@ -542,7 +542,7 @@ func TestSliceDDeviceCleanupBudgetParityMatterjsServer(t *testing.T) {
 			case cmdVideoStreamAllocate:
 				return sliceDVideoAlloc(9)
 			case callProvideOffer:
-				return nil, statusErr(im.StatusFailure)
+				return nil, statusErr(contract.StatusFailure)
 			case cmdVideoStreamDeallocate:
 				entered.open()
 				<-never
@@ -557,7 +557,7 @@ func TestSliceDDeviceCleanupBudgetParityMatterjsServer(t *testing.T) {
 		if outcome == nil {
 			t.Fatal("the start succeeded")
 		}
-		if s, ok := deviceStatusOf(outcome); !ok || s != im.StatusFailure {
+		if s, ok := deviceStatusOf(outcome); !ok || s != contract.StatusFailure {
 			t.Fatalf("device status = %v %v, want FAILURE", s, ok)
 		}
 	})
@@ -572,7 +572,7 @@ func sliceDAudioOnlyState() *cameraState {
 
 // sliceDRefusing is refusingManager: the establishing offer refused with
 // status, as a privacy switch makes the camera refuse it.
-func sliceDRefusing(state *cameraState, status im.StatusCode) (*manager, *sliceDIO) {
+func sliceDRefusing(state *cameraState, status contract.Status) (*manager, *sliceDIO) {
 	m, io, _ := sliceDManager(state, func(_ *fakeIO, r *recordedInvoke) (any, error) {
 		switch r.command {
 		case cmdVideoStreamAllocate:
@@ -773,10 +773,10 @@ func TestSliceDDeviceFeaturesAndPrivacyParityMatterjsServer(t *testing.T) {
 		}
 	})
 	t.Run("reports the hard privacy switch as the reason the camera refused the session", func(t *testing.T) {
-		m, io := sliceDRefusing(sliceDPrivacyState(privacyState{hard: boolp(true), softLivestream: boolp(false), softRecording: boolp(false)}), im.StatusInvalidInState)
+		m, io := sliceDRefusing(sliceDPrivacyState(privacyState{hard: boolp(true), softLivestream: boolp(false), softRecording: boolp(false)}), contract.StatusInvalidInState)
 		_, err := m.startStream(t.Context(), liveStart(liveView))
 		e := sliceDAs[*PrivacyError](t, err)
-		if !slices.Equal(e.Modes, []PrivacyMode{PrivacyHard}) || e.DeviceStatus != im.StatusInvalidInState {
+		if !slices.Equal(e.Modes, []PrivacyMode{PrivacyHard}) || e.DeviceStatus != contract.StatusInvalidInState {
 			t.Fatalf("= %+v", e)
 		}
 		if !slices.Contains(io.commands(), cmdVideoStreamDeallocate) {
@@ -784,41 +784,41 @@ func TestSliceDDeviceFeaturesAndPrivacyParityMatterjsServer(t *testing.T) {
 		}
 	})
 	t.Run("reports the soft livestream switch for a LiveView session", func(t *testing.T) {
-		m, _ := sliceDRefusing(sliceDPrivacyState(privacyState{softLivestream: boolp(true), softRecording: boolp(false), hard: boolp(false)}), im.StatusInvalidInState)
+		m, _ := sliceDRefusing(sliceDPrivacyState(privacyState{softLivestream: boolp(true), softRecording: boolp(false), hard: boolp(false)}), contract.StatusInvalidInState)
 		_, err := m.startStream(t.Context(), liveStart(liveView))
 		if e := sliceDAs[*PrivacyError](t, err); !slices.Equal(e.Modes, []PrivacyMode{PrivacySoftLivestream}) {
 			t.Fatalf("= %+v", e)
 		}
 	})
 	t.Run("does not blame the livestream switch for a Recording session it does not cover", func(t *testing.T) {
-		m, _ := sliceDRefusing(sliceDPrivacyState(privacyState{softLivestream: boolp(true), softRecording: boolp(false), hard: boolp(false)}), im.StatusInvalidInState)
+		m, _ := sliceDRefusing(sliceDPrivacyState(privacyState{softLivestream: boolp(true), softRecording: boolp(false), hard: boolp(false)}), contract.StatusInvalidInState)
 		_, err := m.startStream(t.Context(), liveStart(csdef.StreamUsageRecording))
 		if isTyped(err) {
 			t.Fatalf("err = %v, want the device's own", err)
 		}
-		if s, ok := deviceStatusOf(err); !ok || s != im.StatusInvalidInState {
+		if s, ok := deviceStatusOf(err); !ok || s != contract.StatusInvalidInState {
 			t.Fatalf("err = %v", err)
 		}
 	})
 	t.Run("reports the soft recording switch for a Recording session", func(t *testing.T) {
-		m, _ := sliceDRefusing(sliceDPrivacyState(privacyState{softRecording: boolp(true), softLivestream: boolp(false), hard: boolp(false)}), im.StatusInvalidInState)
+		m, _ := sliceDRefusing(sliceDPrivacyState(privacyState{softRecording: boolp(true), softLivestream: boolp(false), hard: boolp(false)}), contract.StatusInvalidInState)
 		_, err := m.startStream(t.Context(), liveStart(csdef.StreamUsageRecording))
 		if e := sliceDAs[*PrivacyError](t, err); !slices.Equal(e.Modes, []PrivacyMode{PrivacySoftRecording}) {
 			t.Fatalf("= %+v", e)
 		}
 	})
 	t.Run("does not blame the recording switch for a LiveView session it does not cover", func(t *testing.T) {
-		m, _ := sliceDRefusing(sliceDPrivacyState(privacyState{softRecording: boolp(true), softLivestream: boolp(false), hard: boolp(false)}), im.StatusInvalidInState)
+		m, _ := sliceDRefusing(sliceDPrivacyState(privacyState{softRecording: boolp(true), softLivestream: boolp(false), hard: boolp(false)}), contract.StatusInvalidInState)
 		_, err := m.startStream(t.Context(), liveStart(liveView))
 		if isTyped(err) {
 			t.Fatalf("err = %v, want the device's own", err)
 		}
-		if s, ok := deviceStatusOf(err); !ok || s != im.StatusInvalidInState {
+		if s, ok := deviceStatusOf(err); !ok || s != contract.StatusInvalidInState {
 			t.Fatalf("err = %v", err)
 		}
 	})
 	t.Run("leaves an INVALID_IN_STATE no switch explains as the device's own error", func(t *testing.T) {
-		m, _ := sliceDRefusing(sliceDPrivacyState(privacyState{}), im.StatusInvalidInState)
+		m, _ := sliceDRefusing(sliceDPrivacyState(privacyState{}), contract.StatusInvalidInState)
 		_, err := m.startStream(t.Context(), liveStart(liveView))
 		if err == nil || isTyped(err) {
 			t.Fatalf("err = %v, want the device's own", err)
@@ -831,7 +831,7 @@ func TestSliceDDeviceFeaturesAndPrivacyParityMatterjsServer(t *testing.T) {
 			case cmdVideoStreamAllocate:
 				return sliceDVideoAlloc(9)
 			case callProvideOffer:
-				return nil, fmt.Errorf("%w: %w", &StackError{msg: "provider relay failed"}, statusErr(im.StatusInvalidInState))
+				return nil, fmt.Errorf("%w: %w", &StackError{msg: "provider relay failed"}, statusErr(contract.StatusInvalidInState))
 			}
 			return nil, nil
 		})
@@ -849,7 +849,7 @@ func TestSliceDDeviceFeaturesAndPrivacyParityMatterjsServer(t *testing.T) {
 				return sliceDVideoAlloc(9)
 			case callProvideOffer:
 				io.setState(nil)
-				return nil, statusErr(im.StatusInvalidInState)
+				return nil, statusErr(contract.StatusInvalidInState)
 			}
 			return nil, nil
 		})
@@ -857,7 +857,7 @@ func TestSliceDDeviceFeaturesAndPrivacyParityMatterjsServer(t *testing.T) {
 		if isTyped(err) {
 			t.Fatalf("err = %v, want the device's own", err)
 		}
-		if s, ok := deviceStatusOf(err); !ok || s != im.StatusInvalidInState {
+		if s, ok := deviceStatusOf(err); !ok || s != contract.StatusInvalidInState {
 			t.Fatalf("err = %v", err)
 		}
 	})
@@ -873,7 +873,7 @@ func TestSliceDDeviceFeaturesAndPrivacyParityMatterjsServer(t *testing.T) {
 				mu.Lock()
 				refused = true
 				mu.Unlock()
-				return nil, statusErr(im.StatusInvalidInState)
+				return nil, statusErr(contract.StatusInvalidInState)
 			}
 			return nil, nil
 		})
@@ -886,7 +886,7 @@ func TestSliceDDeviceFeaturesAndPrivacyParityMatterjsServer(t *testing.T) {
 			return state, nil
 		}
 		_, err := m.startStream(t.Context(), liveStart(liveView))
-		if s, ok := deviceStatusOf(err); !ok || s != im.StatusInvalidInState {
+		if s, ok := deviceStatusOf(err); !ok || s != contract.StatusInvalidInState {
 			t.Fatalf("err = %v", err)
 		}
 		if strings.Contains(err.Error(), "node is gone") {
@@ -898,7 +898,7 @@ func TestSliceDDeviceFeaturesAndPrivacyParityMatterjsServer(t *testing.T) {
 		case cmdSnapshotStreamAllocate:
 			return sliceDSnapshotAlloc(3)
 		case cmdCaptureSnapshot:
-			return nil, statusErr(im.StatusInvalidInState)
+			return nil, statusErr(contract.StatusInvalidInState)
 		}
 		return nil, nil
 	}
@@ -911,7 +911,7 @@ func TestSliceDDeviceFeaturesAndPrivacyParityMatterjsServer(t *testing.T) {
 		m, _, _ := sliceDManager(snapshotPrivacy(privacyState{hard: boolp(false), softLivestream: boolp(true), softRecording: boolp(false)}), snapshotRefused)
 		_, err := m.snapshot(t.Context(), snapshotArgs{t: tTarget})
 		e := sliceDAs[*PrivacyError](t, err)
-		if !slices.Equal(e.Modes, []PrivacyMode{PrivacySoftLivestream}) || e.DeviceStatus != im.StatusInvalidInState {
+		if !slices.Equal(e.Modes, []PrivacyMode{PrivacySoftLivestream}) || e.DeviceStatus != contract.StatusInvalidInState {
 			t.Fatalf("= %+v", e)
 		}
 	})
@@ -921,7 +921,7 @@ func TestSliceDDeviceFeaturesAndPrivacyParityMatterjsServer(t *testing.T) {
 		if isTyped(err) {
 			t.Fatalf("err = %v, want the device's own", err)
 		}
-		if s, ok := deviceStatusOf(err); !ok || s != im.StatusInvalidInState {
+		if s, ok := deviceStatusOf(err); !ok || s != contract.StatusInvalidInState {
 			t.Fatalf("err = %v", err)
 		}
 	})
@@ -1001,7 +1001,7 @@ func TestSliceDOverlaysParityMatterjsServer(t *testing.T) {
 	exhaustedManager := func(state *cameraState) *manager {
 		m, _, _ := sliceDManager(state, func(_ *fakeIO, r *recordedInvoke) (any, error) {
 			if r.command == cmdVideoStreamAllocate {
-				return nil, statusErr(im.StatusResourceExhausted)
+				return nil, statusErr(contract.StatusResourceExhausted)
 			}
 			return nil, nil
 		})
@@ -1015,7 +1015,7 @@ func TestSliceDOverlaysParityMatterjsServer(t *testing.T) {
 			if r.command == cmdVideoStreamAllocate {
 				allocates++
 				if allocates <= maxVideoAsks {
-					return nil, statusErr(im.StatusResourceExhausted)
+					return nil, statusErr(contract.StatusResourceExhausted)
 				}
 				return sliceDVideoAlloc(12)
 			}
@@ -1282,7 +1282,7 @@ func sliceDAnswerSnapshotWith5(r *recordedInvoke) (any, error) {
 		return sliceDFrame(640, 480), nil
 	case cmdSnapshotStreamAllocate:
 		if r.fields.(csdef.SnapshotStreamAllocateRequest).MaxResolution.Width == 1920 {
-			return nil, statusErr(im.StatusDynamicConstraintError)
+			return nil, statusErr(contract.StatusDynamicConstraintError)
 		}
 		return sliceDSnapshotAlloc(5)
 	}
@@ -1394,7 +1394,7 @@ func TestSliceDAllocateAnsweredWithExistingStreamParityMatterjsServer(t *testing
 			case cmdVideoStreamAllocate:
 				return sliceDVideoAlloc(7)
 			case callProvideOffer:
-				return nil, statusErr(im.StatusFailure)
+				return nil, statusErr(contract.StatusFailure)
 			}
 			return nil, nil
 		})
@@ -1414,7 +1414,7 @@ func TestSliceDAllocateAnsweredWithExistingStreamParityMatterjsServer(t *testing
 			case cmdAudioStreamAllocate:
 				return sliceDAudioAlloc(4)
 			case callProvideOffer:
-				return nil, statusErr(im.StatusFailure)
+				return nil, statusErr(contract.StatusFailure)
 			}
 			return nil, nil
 		})
@@ -1430,7 +1430,7 @@ func TestSliceDAllocateAnsweredWithExistingStreamParityMatterjsServer(t *testing
 	t.Run("leaves a snapshot stream another controller holds on the camera when the capture fails", func(t *testing.T) {
 		m, io, _ := sliceDManager(fixtureState().with(func(s *cameraState) { s.snapshot = []allocatedSnapshotStream{sliceDJpeg640()} }), func(_ *fakeIO, r *recordedInvoke) (any, error) {
 			if r.command == cmdCaptureSnapshot {
-				return nil, statusErr(im.StatusFailure)
+				return nil, statusErr(contract.StatusFailure)
 			}
 			return sliceDAnswerSnapshotWith5(r)
 		})
@@ -1475,7 +1475,7 @@ func TestSliceDAllocateAnsweredWithExistingStreamParityMatterjsServer(t *testing
 			case cmdCaptureSnapshot:
 				captures++
 				if captures == 1 {
-					return nil, statusErr(im.StatusNotFound)
+					return nil, statusErr(contract.StatusNotFound)
 				}
 				return sliceDFrame(640, 480), nil
 			}
@@ -1579,7 +1579,7 @@ func TestSliceDAllocateAnsweredOutsideBoundsParityMatterjsServer(t *testing.T) {
 				return sliceDVideoAlloc(20)
 			}
 			if !freed {
-				return nil, statusErr(im.StatusResourceExhausted)
+				return nil, statusErr(contract.StatusResourceExhausted)
 			}
 			return sliceDVideoAlloc(7)
 		})
@@ -1747,7 +1747,7 @@ func TestSliceDAllocateAnsweredOutsideBoundsParityMatterjsServer(t *testing.T) {
 		m, _, _ := sliceDManager(videoState(sliceDWider()), func(*fakeIO, *recordedInvoke) (any, error) {
 			asked++
 			if asked == 1 {
-				return nil, statusErr(im.StatusDynamicConstraintError)
+				return nil, statusErr(contract.StatusDynamicConstraintError)
 			}
 			return sliceDVideoAlloc(7)
 		})
@@ -1859,7 +1859,7 @@ func sliceDWithoutRoom(recordingIDs ...uint16) (*manager, *sliceDIO, func() stri
 				return sliceDVideoAlloc(id)
 			}
 			if !freed {
-				return nil, statusErr(im.StatusResourceExhausted)
+				return nil, statusErr(contract.StatusResourceExhausted)
 			}
 			return sliceDVideoAlloc(11)
 		}
@@ -1888,7 +1888,7 @@ func sliceDStaysFull(answers ...any) (*manager, *sliceDIO, func() int) {
 			return nil, nil
 		}
 		if r.fields.(csdef.VideoStreamAllocateRequest).StreamUsage == liveView {
-			return nil, statusErr(im.StatusResourceExhausted)
+			return nil, statusErr(contract.StatusResourceExhausted)
 		}
 		var a any
 		if len(answers) > 0 {
@@ -2052,7 +2052,7 @@ func TestSliceDEvictionOrderParityMatterjsServer(t *testing.T) {
 		name   string
 		answer any
 	}{
-		{"fails", statusErr(im.StatusResourceExhausted)},
+		{"fails", statusErr(contract.StatusResourceExhausted)},
 		{"is answered with a stream the camera already held", uint16(9)},
 	} {
 		t.Run("fails with 103 when allocating its freed stream again "+c.name, func(t *testing.T) {
@@ -2110,13 +2110,13 @@ func TestSliceDDeallocateNotFoundWhileMakingRoomParityMatterjsServer(t *testing.
 			switch r.command {
 			case cmdVideoStreamDeallocate, cmdSnapshotStreamDeallocate:
 				gone = true
-				return nil, statusErr(im.StatusNotFound)
+				return nil, statusErr(contract.StatusNotFound)
 			case cmdVideoStreamAllocate:
 				if r.fields.(csdef.VideoStreamAllocateRequest).StreamUsage != liveView {
 					return sliceDVideoAlloc(30)
 				}
 				if !gone {
-					return nil, statusErr(im.StatusResourceExhausted)
+					return nil, statusErr(contract.StatusResourceExhausted)
 				}
 				return sliceDVideoAlloc(11)
 			case cmdSnapshotStreamAllocate:

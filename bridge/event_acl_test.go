@@ -163,7 +163,7 @@ func TestConcreteDeniedEventPathIsAnsweredWithAStatus(t *testing.T) {
 			{Endpoint: 0, HasEndpoint: true, Cluster: 0x001F, HasCluster: true, Event: 0, HasEvent: true},
 			{Endpoint: 0, HasEndpoint: true, Cluster: 0x001F, HasCluster: true}, // wildcard event
 		}, nil)
-		if len(got) != 1 || !got[0].IsStatus || got[0].Status.Status != im.StatusUnsupportedAccess {
+		if len(got) != 1 || !got[0].IsStatus || got[0].Status.Status != contract.StatusUnsupportedAccess {
 			t.Fatalf("statuses %+v, want one UNSUPPORTED_ACCESS for the concrete path", got)
 		}
 	})

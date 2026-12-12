@@ -78,7 +78,7 @@ func wireRead(t *testing.T, topo *endpoint.Topology, id uint16) map[uint32]surfa
 	d := endpoint.NewTopologyDispatcher(topo)
 	out := map[uint32]surface.Cluster{}
 	for _, r := range d.Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{Endpoint: datatype.EndpointNumber(id), HasEndpoint: true}) {
-		if r.Status != im.StatusSuccess {
+		if r.Status != contract.StatusSuccess {
 			continue
 		}
 		c := out[uint32(r.Path.Cluster)]
@@ -110,7 +110,7 @@ func wireRead(t *testing.T, topo *endpoint.Topology, id uint16) map[uint32]surfa
 		c.Events = []uint32{}
 		const probe = 0x100
 		for ev := range uint32(probe) {
-			if d.EventPathStatus(im.ConcreteEventPath{Endpoint: datatype.EndpointNumber(id), HasEndpoint: true, Cluster: datatype.ClusterID(cid), HasCluster: true, Event: datatype.EventID(ev), HasEvent: true}) == im.StatusSuccess {
+			if d.EventPathStatus(im.ConcreteEventPath{Endpoint: datatype.EndpointNumber(id), HasEndpoint: true, Cluster: datatype.ClusterID(cid), HasCluster: true, Event: datatype.EventID(ev), HasEvent: true}) == contract.StatusSuccess {
 				c.Events = append(c.Events, ev)
 			}
 		}
@@ -561,7 +561,7 @@ func TestEveryKitServerListsItsCommandsAscending(t *testing.T) {
 	lists := 0
 	for _, ep := range topo.Bridged() {
 		for _, r := range d.Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{Endpoint: ep.ID, HasEndpoint: true}) {
-			if r.Status != im.StatusSuccess || (r.Path.Attribute != spec.AttrAcceptedCommandList && r.Path.Attribute != spec.AttrGeneratedCommandList) {
+			if r.Status != contract.StatusSuccess || (r.Path.Attribute != spec.AttrAcceptedCommandList && r.Path.Attribute != spec.AttrGeneratedCommandList) {
 				continue
 			}
 			ids, ok := idvalue.Plain(r.Value.Value).([]uint32)

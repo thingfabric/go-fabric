@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -21,7 +22,7 @@ import (
 // interface stays so that the dispatcher needs no import of the type
 // that carries the status.
 type StatusCodeError interface {
-	MatterStatusCode() StatusCode
+	MatterStatusCode() contract.Status
 	Error() string
 }
 
@@ -42,52 +43,6 @@ type MatterClusterStatusError interface {
 	MatterClusterStatus() (uint8, bool)
 }
 
-// StatusCode is a Matter Interaction Model status code per Core Spec
-// §8.10 Table 96. Only the values that have a non-trivial mapping to
-// our [Dispatcher] surface are spelled out — extending is a one-line
-// constant addition.
-type StatusCode uint8
-
-// StatusCode values.
-const (
-	StatusSuccess               StatusCode = 0x00
-	StatusFailure               StatusCode = 0x01
-	StatusInvalidSubscription   StatusCode = 0x7d
-	StatusUnsupportedAccess     StatusCode = 0x7e
-	StatusUnsupportedEndpoint   StatusCode = 0x7f
-	StatusInvalidAction         StatusCode = 0x80
-	StatusUnsupportedCommand    StatusCode = 0x81
-	StatusInvalidCommand        StatusCode = 0x85
-	StatusUnsupportedAttribute  StatusCode = 0x86
-	StatusConstraintError       StatusCode = 0x87
-	StatusUnsupportedWrite      StatusCode = 0x88
-	StatusResourceExhausted     StatusCode = 0x89
-	StatusNotFound              StatusCode = 0x8b
-	StatusInvalidDataType       StatusCode = 0x8d
-	StatusUnsupportedRead       StatusCode = 0x8f
-	StatusDataVersionMismatch   StatusCode = 0x92
-	StatusTimeout               StatusCode = 0x94
-	StatusBusy                  StatusCode = 0x9c
-	StatusUnsupportedCluster    StatusCode = 0xc3
-	StatusNeedsTimedInteraction StatusCode = 0xc6
-	StatusUnsupportedEvent      StatusCode = 0xc7
-
-	// Matter 1.4–1.5 additions per matter.js
-	// packages/types/src/globals/Status.ts (HEAD 2025-05).
-	StatusUnsupportedNode           StatusCode = 0x9b
-	StatusAccessRestricted          StatusCode = 0x9d
-	StatusPathsExhausted            StatusCode = 0xc8
-	StatusTimedRequestMismatch      StatusCode = 0xc9
-	StatusFailsafeRequired          StatusCode = 0xca
-	StatusInvalidInState            StatusCode = 0xcb
-	StatusNoCommandResponse         StatusCode = 0xcc
-	StatusTermsAndConditionsChanged StatusCode = 0xcd
-	StatusMaintenanceRequired       StatusCode = 0xce
-	StatusDynamicConstraintError    StatusCode = 0xcf
-	StatusAlreadyExists             StatusCode = 0xd0
-	StatusInvalidTransportType      StatusCode = 0xd1
-)
-
 // unsupportedCommandError is the typed carrier for "this cluster does
 // not implement that command". Cluster servers return it from the
 // default branch of MatterInvoke so the dispatcher maps the failure to
@@ -99,7 +54,9 @@ type unsupportedCommandError struct{ msg string }
 func (e unsupportedCommandError) Error() string { return e.msg }
 
 // MatterStatusCode implements [StatusCodeError].
-func (unsupportedCommandError) MatterStatusCode() StatusCode { return StatusUnsupportedCommand }
+func (unsupportedCommandError) MatterStatusCode() contract.Status {
+	return contract.StatusUnsupportedCommand
+}
 
 // Is makes every [UnsupportedCommandf] value match [ErrUnsupportedCommand]
 // under errors.Is regardless of its message.
@@ -113,53 +70,11 @@ func (unsupportedCommandError) Is(target error) bool {
 var ErrUnsupportedCommand StatusCodeError = unsupportedCommandError{"im: unsupported command"}
 
 // UnsupportedCommandf builds an error that carries the message verbatim
-// and maps to [StatusUnsupportedCommand]. Use it in the default branch
+// and maps to [contract.StatusUnsupportedCommand]. Use it in the default branch
 // of a cluster server's MatterInvoke.
 func UnsupportedCommandf(format string, args ...any) error {
 	return unsupportedCommandError{msg: fmt.Sprintf(format, args...)}
 }
-
-// String returns a short label for diagnostics; not part of the wire
-// format.
-func (s StatusCode) String() string {
-	switch s {
-	case StatusSuccess:
-		return "Success"
-	case StatusFailure:
-		return "Failure"
-	case StatusUnsupportedAttribute:
-		return "UnsupportedAttribute"
-	case StatusUnsupportedCommand:
-		return "UnsupportedCommand"
-	case StatusUnsupportedCluster:
-		return "UnsupportedCluster"
-	case StatusUnsupportedEndpoint:
-		return "UnsupportedEndpoint"
-	case StatusUnsupportedWrite:
-		return "UnsupportedWrite"
-	case StatusUnsupportedRead:
-		return "UnsupportedRead"
-	case StatusInvalidAction:
-		return "InvalidAction"
-	case StatusInvalidCommand:
-		return "InvalidCommand"
-	case StatusConstraintError:
-		return "ConstraintError"
-	case StatusResourceExhausted:
-		return "ResourceExhausted"
-	case StatusBusy:
-		return "Busy"
-	case StatusTimeout:
-		return "Timeout"
-	default:
-		return fmt.Sprintf("Status(0x%02X)", uint8(s))
-	}
-}
-
-// IsSuccess reports whether the status code is the canonical success
-// value (0x00). Used at every Dispatcher boundary to short-circuit
-// error paths.
-func (s StatusCode) IsSuccess() bool { return s == StatusSuccess }
 
 // StatusIB tag numbers (Matter Core Spec §10.6.2).
 const (
@@ -171,7 +86,7 @@ const (
 // (status, cluster-status) tuple that rides inside Read / Write /
 // Invoke responses.
 type StatusIB struct {
-	Status           StatusCode
+	Status           contract.Status
 	ClusterStatus    uint8
 	HasClusterStatus bool
 }
@@ -201,7 +116,7 @@ func (s StatusIB) MarshalTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // CHIP_ERROR_INVALID_INTEGER_VALUE); matter.js reads both as a 32-bit enum
 // (packages/types/src/protocol/types/TlvStatus.ts:15-16,
 // packages/types/src/tlv/TlvNumber.ts:303 at db91886c) and keeps the
-// number, which the 8-bit [StatusCode] cannot.
+// number, which the 8-bit [contract.Status] cannot.
 func statusIBField(el tlv.Element) (uint8, error) {
 	return uint8Field(el)
 }
@@ -238,7 +153,7 @@ func UnmarshalStatusIBTLV(dec *tlv.Decoder) (StatusIB, error) {
 			if err != nil {
 				return StatusIB{}, fmt.Errorf("%w: %w", ErrInvalidStatusIB, err)
 			}
-			sib.Status = StatusCode(status)
+			sib.Status = contract.Status(status)
 			sawStatus = true
 		case tagStatusIBClusterStatus:
 			if sib.ClusterStatus, err = statusIBField(el); err != nil {

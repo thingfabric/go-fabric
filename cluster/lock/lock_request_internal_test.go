@@ -8,7 +8,7 @@ import (
 
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
 )
 
 // TestLockRequestReadsBothFormsAndRefusesANilPointer (review of PR A, L3
@@ -31,7 +31,7 @@ func TestLockRequestReadsBothFormsAndRefusesANilPointer(t *testing.T) {
 		t.Fatalf("lockRequest(nil) = %v, %v, %v, want nothing", pin, timeout, err)
 	}
 	for _, fields := range []any{(*lockdef.LockDoorRequest)(nil), (*lockdef.UnlockWithTimeoutRequest)(nil)} {
-		if _, _, err := lockRequest(fields); specserver.StatusOf(err) != im.StatusInvalidCommand {
+		if _, _, err := lockRequest(fields); specserver.StatusOf(err) != contract.StatusInvalidCommand {
 			t.Fatalf("lockRequest(%T nil) = %v, want INVALID_COMMAND", fields, err)
 		}
 	}

@@ -14,8 +14,8 @@ import (
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The cases of matterjs-server's
@@ -274,14 +274,14 @@ func TestDeviceIORoutingParityMatterjsServer(t *testing.T) {
 		}
 	})
 	t.Run("untracks the session when the device answers NotFound, as the manager does", func(t *testing.T) {
-		left, err := endWith(t, statusErr(im.StatusNotFound))
-		if !statusIs(err, im.StatusNotFound) || len(left) != 1 {
+		left, err := endWith(t, statusErr(contract.StatusNotFound))
+		if !statusIs(err, contract.StatusNotFound) || len(left) != 1 {
 			t.Errorf("%v %+v", err, left)
 		}
 	})
 	t.Run("keeps tracking the session when endSession fails with any other status", func(t *testing.T) {
-		left, err := endWith(t, statusErr(im.StatusBusy))
-		if !statusIs(err, im.StatusBusy) || len(left) != 2 {
+		left, err := endWith(t, statusErr(contract.StatusBusy))
+		if !statusIs(err, contract.StatusBusy) || len(left) != 2 {
 			t.Errorf("%v %+v", err, left)
 		}
 	})
@@ -347,8 +347,8 @@ func TestDeviceIOStreamListReadParityMatterjsServer(t *testing.T) {
 		}
 	})
 	t.Run("does not read when the camera refuses the command", func(t *testing.T) {
-		io, events := routed(statusErr(im.StatusResourceExhausted), nil)
-		if _, err := io.invoke(ctx, deviceCall{target: at, cluster: clusterAVSM, command: cmdVideoStreamAllocate, fields: csdef.VideoStreamAllocateRequest{}}); !statusIs(err, im.StatusResourceExhausted) || len(*events) != 1 {
+		io, events := routed(statusErr(contract.StatusResourceExhausted), nil)
+		if _, err := io.invoke(ctx, deviceCall{target: at, cluster: clusterAVSM, command: cmdVideoStreamAllocate, fields: csdef.VideoStreamAllocateRequest{}}); !statusIs(err, contract.StatusResourceExhausted) || len(*events) != 1 {
 			t.Errorf("%v %+v", err, *events)
 		}
 	})

@@ -85,7 +85,7 @@ func TestAttachClustersConcurrentWithLiveRead(t *testing.T) {
 				continue
 			}
 			for _, res := range results {
-				if res.Status == im.StatusUnsupportedCluster {
+				if res.Status == contract.StatusUnsupportedCluster {
 					t.Errorf("%s: attached cluster 0x%04X reads as UnsupportedCluster", tc.name, tc.cluster)
 					break
 				}

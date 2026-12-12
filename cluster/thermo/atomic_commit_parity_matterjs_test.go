@@ -80,8 +80,8 @@ func presetsAndSchedulesServer(t *testing.T, extra ...func(*ThermostatConfig)) *
 // privilege, invoking on endpoint 1 — matter.js invokeAs (:126-140).
 func peerContext() context.Context {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 1, FabricFiltered: true})
-	ctx = im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) im.StatusCode {
-		return im.StatusSuccess
+	ctx = im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {
+		return contract.StatusSuccess
 	})
 	return im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdAtomicRequest})
 }

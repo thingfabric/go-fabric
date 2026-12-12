@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -40,7 +39,7 @@ func TestIdentifyReachesTheHost(t *testing.T) {
 			mu.Lock()
 			defer mu.Unlock()
 			if refuse {
-				return struct{}{}, contract.StatusError{Status: uint8(im.StatusBusy)}
+				return struct{}{}, contract.StatusError{Status: contract.StatusBusy}
 			}
 			times = append(times, req.IdentifyTime)
 			return struct{}{}, nil
@@ -82,7 +81,7 @@ func TestIdentifyReachesTheHost(t *testing.T) {
 	mu.Unlock()
 	_, err = fabrictest.Invoke(ctx, pair, ep, identifydef.IdentifyRequest{IdentifyTime: 0})
 	var se *client.StatusError
-	if !errors.As(err, &se) || se.Status != im.StatusBusy {
+	if !errors.As(err, &se) || se.Status != contract.StatusBusy {
 		t.Fatalf("a refused Identify: %v, want BUSY", err)
 	}
 	if got := identifyTime(); got == 0 {

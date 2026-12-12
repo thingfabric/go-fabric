@@ -34,7 +34,6 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -74,15 +73,15 @@ func TestDotQualifiedConstraintParity(t *testing.T) {
 	holdTimeCases := []struct {
 		name  string
 		value uint64
-		want  im.StatusCode
+		want  contract.Status
 	}{
-		{"accepts a value within the declared limits", 50, im.StatusSuccess},
-		{"accepts the lower bound", 10, im.StatusSuccess},
-		{"accepts the upper bound", 100, im.StatusSuccess},
-		{"rejects a value below the declared limits", 9, im.StatusConstraintError},
-		{"rejects a value above the declared limits", 101, im.StatusConstraintError},
-		{"rejects the far end of the type range", 65535, im.StatusConstraintError},
-		{"rejects zero", 0, im.StatusConstraintError},
+		{"accepts a value within the declared limits", 50, contract.StatusSuccess},
+		{"accepts the lower bound", 10, contract.StatusSuccess},
+		{"accepts the upper bound", 100, contract.StatusSuccess},
+		{"rejects a value below the declared limits", 9, contract.StatusConstraintError},
+		{"rejects a value above the declared limits", 101, contract.StatusConstraintError},
+		{"rejects the far end of the type range", 65535, contract.StatusConstraintError},
+		{"rejects zero", 0, contract.StatusConstraintError},
 	}
 	for _, group := range []struct {
 		name    string
@@ -158,7 +157,7 @@ func TestDotQualifiedConstraintParity(t *testing.T) {
 				t.Parallel()
 				_, err := set(t, c.v)
 				var se *spec.StatusError
-				if !errors.As(err, &se) || se.Status != im.StatusConstraintError || !bound.MatchString(se.Msg) {
+				if !errors.As(err, &se) || se.Status != contract.StatusConstraintError || !bound.MatchString(se.Msg) {
 					t.Fatalf("Set(%d): %v, want a CONSTRAINT_ERROR naming the bound", c.v, err)
 				}
 			})
@@ -175,7 +174,7 @@ func TestDotQualifiedConstraintParity(t *testing.T) {
 			t.Parallel()
 			_, err := occupancyDevice(quietSite(t), 5)
 			var se *spec.StatusError
-			if !errors.As(err, &se) || se.Status != im.StatusConstraintError ||
+			if !errors.As(err, &se) || se.Status != contract.StatusConstraintError ||
 				!regexp.MustCompile(`holdTimeLimits\.holdTimeMin to holdTimeLimits\.holdTimeMax`).MatchString(se.Msg) {
 				t.Fatalf("a HoldTime of 5 built: %v, want a CONSTRAINT_ERROR naming the bound", err)
 			}

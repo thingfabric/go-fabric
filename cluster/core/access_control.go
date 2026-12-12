@@ -868,12 +868,12 @@ func (a *AccessControl) fabricGone(ctx context.Context, fabric datatype.FabricIn
 		// A security-path server's refusal because its store failed is
 		// FAILURE, whatever the store's error carries: storeFailure keeps
 		// it for errors.Is and from the wire (review II, R2-P6-err-1027).
-		return spec.Errorf(im.StatusFailure, "core: AccessControl: %s write for fabric %d: list fabrics: %w", attr, fabric, storeFailure(err))
+		return spec.Errorf(contract.StatusFailure, "core: AccessControl: %s write for fabric %d: list fabrics: %w", attr, fabric, storeFailure(err))
 	}
 	if listed {
 		return nil
 	}
-	return spec.Errorf(im.StatusUnsupportedAccess, "core: AccessControl: %s write for fabric %d, which no longer exists", attr, fabric)
+	return spec.Errorf(contract.StatusUnsupportedAccess, "core: AccessControl: %s write for fabric %d, which no longer exists", attr, fabric)
 }
 
 // writeFabric resolves the accessing fabric of a write to the
@@ -897,7 +897,7 @@ func (a *AccessControl) writeFabric(ctx context.Context, attr string, entryFabri
 		fabric = entryFabric
 	}
 	if fabric == 0 {
-		return 0, spec.Errorf(im.StatusUnsupportedAccess, "core: AccessControl: %s", attr+" is fabric-scoped; the write has no accessing fabric")
+		return 0, spec.Errorf(contract.StatusUnsupportedAccess, "core: AccessControl: %s", attr+" is fabric-scoped; the write has no accessing fabric")
 	}
 	return fabric, nil
 }
@@ -927,7 +927,7 @@ func (a *AccessControl) MatterWrite(ctx context.Context, attrID datatype.Attribu
 	case accessControlAttrExtension:
 		return a.writeExtension(ctx, value)
 	}
-	return nil, spec.Errorf(im.StatusUnsupportedWrite, "core: AccessControl attribute 0x%04X is read-only", attrID)
+	return nil, spec.Errorf(contract.StatusUnsupportedWrite, "core: AccessControl attribute 0x%04X is read-only", attrID)
 }
 
 // writeACL is the ACL (0x0000) write, in four steps: the written list is
@@ -953,7 +953,7 @@ func (a *AccessControl) writeACL(ctx context.Context, value any) ([]datatype.Att
 	// answers FAILURE".
 	for i, e := range written {
 		if e.AuxiliaryType != nil {
-			return nil, spec.Errorf(im.StatusFailure, "core: AccessControl: ACL[%d] must not include AuxiliaryType", i)
+			return nil, spec.Errorf(contract.StatusFailure, "core: AccessControl: ACL[%d] must not include AuxiliaryType", i)
 		}
 	}
 	// The checks below read each written entry as the store keeps it
@@ -1018,7 +1018,7 @@ func (a *AccessControl) validateACLEntries(entries []store.ACLEntry) error {
 	// entries tagged with a foreign index pass the limit and then be
 	// stored, all of them, on the writer's fabric.
 	if fabricACLs := len(entries); fabricACLs > int(a.entriesPerFabric()) {
-		return spec.Errorf(im.StatusResourceExhausted, "core: AccessControl.ACL write: resource exhausted: AccessControlEntriesPerFabric=%d > limit=%d", fabricACLs, a.entriesPerFabric())
+		return spec.Errorf(contract.StatusResourceExhausted, "core: AccessControl.ACL write: resource exhausted: AccessControlEntriesPerFabric=%d > limit=%d", fabricACLs, a.entriesPerFabric())
 	}
 	for i, e := range entries {
 		if err := a.validateACLEntry(i, e); err != nil {
@@ -1031,10 +1031,10 @@ func (a *AccessControl) validateACLEntries(entries []store.ACLEntry) error {
 // validateACLEntry validates the written entry i.
 func (a *AccessControl) validateACLEntry(i int, e store.ACLEntry) error {
 	if len(e.Subjects) > int(a.subjectsPerEntry()) {
-		return spec.Errorf(im.StatusResourceExhausted, "core: AccessControl.ACL[%d] write: resource exhausted: SubjectsPerAccessControlEntry=%d > limit=%d", i, len(e.Subjects), a.subjectsPerEntry())
+		return spec.Errorf(contract.StatusResourceExhausted, "core: AccessControl.ACL[%d] write: resource exhausted: SubjectsPerAccessControlEntry=%d > limit=%d", i, len(e.Subjects), a.subjectsPerEntry())
 	}
 	if len(e.Targets) > int(a.targetsPerEntry()) {
-		return spec.Errorf(im.StatusResourceExhausted, "core: AccessControl.ACL[%d] write: resource exhausted: TargetsPerAccessControlEntry=%d > limit=%d", i, len(e.Targets), a.targetsPerEntry())
+		return spec.Errorf(contract.StatusResourceExhausted, "core: AccessControl.ACL[%d] write: resource exhausted: TargetsPerAccessControlEntry=%d > limit=%d", i, len(e.Targets), a.targetsPerEntry())
 	}
 	// Enum validity: reject out-of-range Privilege / AuthMode values
 	// before the semantic checks below. matter.js enforces these via
@@ -1043,16 +1043,16 @@ func (a *AccessControl) validateACLEntry(i int, e store.ACLEntry) error {
 	// Privilege=7 / AuthMode=9. Mirrors chip AccessControl.cpp
 	// Entry::IsValid() privilege/authMode guards.
 	if !e.Privilege.IsValid() {
-		return spec.Errorf(im.StatusConstraintError, "core: AccessControl.ACL[%d] write: constraint error: Privilege=%d not in 1..5 (View..Administer)", i, e.Privilege)
+		return spec.Errorf(contract.StatusConstraintError, "core: AccessControl.ACL[%d] write: constraint error: Privilege=%d not in 1..5 (View..Administer)", i, e.Privilege)
 	}
 	if !e.AuthMode.IsEntry() {
-		return spec.Errorf(im.StatusConstraintError, "core: AccessControl.ACL[%d] write: constraint error: AuthMode=%d not in 1..3 (PASE/CASE/Group)", i, e.AuthMode)
+		return spec.Errorf(contract.StatusConstraintError, "core: AccessControl.ACL[%d] write: constraint error: AuthMode=%d not in 1..3 (PASE/CASE/Group)", i, e.AuthMode)
 	}
 	if e.AuthMode == datatype.AuthModePASE {
-		return spec.Errorf(im.StatusConstraintError, "core: AccessControl.ACL[%d] write: constraint error: AuthMode=PASE is forbidden in ACL", i)
+		return spec.Errorf(contract.StatusConstraintError, "core: AccessControl.ACL[%d] write: constraint error: AuthMode=PASE is forbidden in ACL", i)
 	}
 	if e.AuthMode == datatype.AuthModeGroup && e.Privilege == datatype.PrivilegeAdminister {
-		return spec.Errorf(im.StatusConstraintError, "core: AccessControl.ACL[%d] write: constraint error: Group authmode + Administer privilege rejected", i)
+		return spec.Errorf(contract.StatusConstraintError, "core: AccessControl.ACL[%d] write: constraint error: Group authmode + Administer privilege rejected", i)
 	}
 	if err := validateACLSubjects(i, e); err != nil {
 		return err
@@ -1067,18 +1067,18 @@ func validateACLSubjects(i int, e store.ACLEntry) error {
 	// IsValidGroupNodeId per-subject checks inside Entry::IsValid().
 	for j, subj := range e.Subjects {
 		if subj == 0 {
-			return spec.Errorf(im.StatusConstraintError, "core: AccessControl.ACL[%d].Subjects[%d] write: constraint error: subject 0 is the undefined node ID", i, j)
+			return spec.Errorf(contract.StatusConstraintError, "core: AccessControl.ACL[%d].Subjects[%d] write: constraint error: subject 0 is the undefined node ID", i, j)
 		}
 		if e.AuthMode == datatype.AuthModeCASE {
 			// CASE subjects: operational node ID or CASE Auth Tag (CAT).
 			if !aclIsValidCASESubject(subj) {
-				return spec.Errorf(im.StatusConstraintError, "core: AccessControl.ACL[%d].Subjects[%d] write: constraint error: CASE subject 0x%016X is not a valid operational node ID or CASE auth tag", i, j, subj)
+				return spec.Errorf(contract.StatusConstraintError, "core: AccessControl.ACL[%d].Subjects[%d] write: constraint error: CASE subject 0x%016X is not a valid operational node ID or CASE auth tag", i, j, subj)
 			}
 		}
 		if e.AuthMode == datatype.AuthModeGroup {
 			// Group subjects: a Group ID, 0x0001 .. 0xFFFF.
 			if !aclIsValidGroupSubject(subj) {
-				return spec.Errorf(im.StatusConstraintError, "core: AccessControl.ACL[%d].Subjects[%d] write: constraint error: Group subject 0x%016X is not a group id", i, j, subj)
+				return spec.Errorf(contract.StatusConstraintError, "core: AccessControl.ACL[%d].Subjects[%d] write: constraint error: Group subject 0x%016X is not a group id", i, j, subj)
 			}
 		}
 	}
@@ -1093,10 +1093,10 @@ func validateACLTargets(i int, e store.ACLEntry) error {
 	// Additionally validate cluster/endpoint/device-type ID ranges.
 	for j, t := range e.Targets {
 		if t.DeviceType != nil && t.Endpoint != nil {
-			return spec.Errorf(im.StatusConstraintError, "core: AccessControl.ACL[%d].Targets[%d] write: constraint error: DeviceType and Endpoint mutually exclusive", i, j)
+			return spec.Errorf(contract.StatusConstraintError, "core: AccessControl.ACL[%d].Targets[%d] write: constraint error: DeviceType and Endpoint mutually exclusive", i, j)
 		}
 		if t.Cluster == nil && t.Endpoint == nil && t.DeviceType == nil {
-			return spec.Errorf(im.StatusConstraintError, "core: AccessControl.ACL[%d].Targets[%d] write: constraint error: at least one of Cluster/Endpoint/DeviceType must be set", i, j)
+			return spec.Errorf(contract.StatusConstraintError, "core: AccessControl.ACL[%d].Targets[%d] write: constraint error: at least one of Cluster/Endpoint/DeviceType must be set", i, j)
 		}
 		// Cluster / Endpoint / DeviceType ID validity, in the same
 		// order matter.js checks them. Mirrors matter.js
@@ -1106,16 +1106,16 @@ func validateACLTargets(i int, e store.ACLEntry) error {
 		// AccessControl.cpp:747-749 at 6170af84 IsValidClusterId / IsValidEndpointId /
 		// IsValidDeviceTypeId guards in Entry::IsValid().
 		if t.Cluster != nil && !aclIsValidClusterID(*t.Cluster) {
-			return spec.Errorf(im.StatusConstraintError, "core: AccessControl.ACL[%d].Targets[%d] write: constraint error: Cluster 0x%08X is not a valid ClusterId", i, j, *t.Cluster)
+			return spec.Errorf(contract.StatusConstraintError, "core: AccessControl.ACL[%d].Targets[%d] write: constraint error: Cluster 0x%08X is not a valid ClusterId", i, j, *t.Cluster)
 		}
 		// EndpointNumber.isValid rejects 0xFFFF (the reserved wildcard);
 		// a uint16 endpoint cannot exceed that, so 0xFFFF is the only
 		// invalid value.
 		if t.Endpoint != nil && *t.Endpoint == 0xFFFF {
-			return spec.Errorf(im.StatusConstraintError, "core: AccessControl.ACL[%d].Targets[%d] write: constraint error: EndpointId 0xFFFF is reserved", i, j)
+			return spec.Errorf(contract.StatusConstraintError, "core: AccessControl.ACL[%d].Targets[%d] write: constraint error: EndpointId 0xFFFF is reserved", i, j)
 		}
 		if t.DeviceType != nil && !aclIsValidDeviceTypeID(*t.DeviceType) {
-			return spec.Errorf(im.StatusConstraintError, "core: AccessControl.ACL[%d].Targets[%d] write: constraint error: DeviceType 0x%08X is not a valid DeviceTypeId", i, j, *t.DeviceType)
+			return spec.Errorf(contract.StatusConstraintError, "core: AccessControl.ACL[%d].Targets[%d] write: constraint error: DeviceType 0x%08X is not a valid DeviceTypeId", i, j, *t.DeviceType)
 		}
 	}
 	return nil
@@ -1166,7 +1166,7 @@ func (a *AccessControl) commitACL(ctx context.Context, fabric datatype.FabricInd
 		// (src/app/clusters/access-control-server/access-control-cluster.cpp:376-401
 		// at 6170af84, applied in WriteAttribute :529-535), and an error that is no IM status is FAILURE
 		// (src/protocols/interaction_model/StatusCode.cpp:41-63).
-		return nil, false, spec.Errorf(im.StatusFailure, "core: AccessControl.ACL write: %w", storeFailure(err))
+		return nil, false, spec.Errorf(contract.StatusFailure, "core: AccessControl.ACL write: %w", storeFailure(err))
 	}
 	a.markACLHeld(fabric, len(out) > 0)
 	// Bump DataVersion after a successful mutation so DataVersionFilter
@@ -1281,11 +1281,11 @@ func validateExtensionEntries(entries []acldef.AccessControlExtensionStruct) err
 	// (#validateAccessControlExtensionChanges): a fabric may hold at
 	// most one AccessControlExtensionStruct.
 	if len(entries) > 1 {
-		return spec.Errorf(im.StatusConstraintError, "core: AccessControl.Extension write: constraint error: a fabric may hold at most one entry, got %d", len(entries))
+		return spec.Errorf(contract.StatusConstraintError, "core: AccessControl.Extension write: constraint error: a fabric may hold at most one entry, got %d", len(entries))
 	}
 	for i, e := range entries {
 		if len(e.Data) > 128 {
-			return spec.Errorf(im.StatusConstraintError, "core: AccessControl.Extension[%d] write: constraint error: Data length %d exceeds max 128", i, len(e.Data))
+			return spec.Errorf(contract.StatusConstraintError, "core: AccessControl.Extension[%d] write: constraint error: Data length %d exceeds max 128", i, len(e.Data))
 		}
 		// Data must itself decode as a well-formed TLV List — mirrors
 		// matter.js AccessControlServer.ts:416-434 at db91886c
@@ -1293,7 +1293,7 @@ func validateExtensionEntries(entries []acldef.AccessControlExtensionStruct) err
 		// that fails this is rejected rather than stored, so a
 		// garbage write cannot wedge a later fabric-scoped read.
 		if err := validateAccessControlExtensionData(e.Data); err != nil {
-			return spec.Errorf(im.StatusConstraintError, "core: AccessControl.Extension[%d] write: constraint error: %w", i, err)
+			return spec.Errorf(contract.StatusConstraintError, "core: AccessControl.Extension[%d] write: constraint error: %w", i, err)
 		}
 	}
 	return nil
@@ -1342,7 +1342,7 @@ func (a *AccessControl) commitExtension(ctx context.Context, fabric datatype.Fab
 			// error carries: storeFailure keeps a host status in it
 			// from the wire on this security path (review II,
 			// R2-P6-err-1027).
-			return c, false, spec.Errorf(im.StatusFailure, "core: AccessControl.Extension write: the stored Extension of fabric %d could not be read: %w", fabric, storeFailure(loadErr))
+			return c, false, spec.Errorf(contract.StatusFailure, "core: AccessControl.Extension write: the stored Extension of fabric %d could not be read: %w", fabric, storeFailure(loadErr))
 		}
 	}
 	// A removed fabric's setting still stored at this index is cleared
@@ -1350,7 +1350,7 @@ func (a *AccessControl) commitExtension(ctx context.Context, fabric datatype.Fab
 	// stores nothing, and would leave it to the next start (review II,
 	// R2-C2-store-1004).
 	if err := a.settleOwedClear(ctx, fabric); err != nil {
-		return c, false, spec.Errorf(im.StatusFailure, "core: AccessControl.Extension write: %w", storeFailure(err))
+		return c, false, spec.Errorf(contract.StatusFailure, "core: AccessControl.Extension write: %w", storeFailure(err))
 	}
 	a.mu.RLock()
 	oldExtensions := a.extensions[fabric]
@@ -1360,7 +1360,7 @@ func (a *AccessControl) commitExtension(ctx context.Context, fabric datatype.Fab
 	}
 	if err := a.persistExtension(ctx, fabric, stamped); err != nil {
 		// FAILURE, as for the ACL write (chip access-control-cluster.cpp:376-401).
-		return c, false, spec.Errorf(im.StatusFailure, "core: AccessControl.Extension write: persist: %w", storeFailure(err))
+		return c, false, spec.Errorf(contract.StatusFailure, "core: AccessControl.Extension write: persist: %w", storeFailure(err))
 	}
 	a.mu.Lock()
 	if a.extensions == nil {
@@ -1425,7 +1425,7 @@ func (a *AccessControl) notifyExtensionChanged(ctx context.Context, fabric datat
 // (ValidateError, packages/protocol/src/action/errors.ts:55-57
 // at db021da0; owner decision 234, review II, W6-test-17, R2-P6-err-3112).
 // A command's payload of the wrong Go type stays INVALID_COMMAND.
-var errAccessControlInvalidValue error = spec.Errorf(im.StatusInvalidDataType, "core: AccessControl invalid value")
+var errAccessControlInvalidValue error = spec.Errorf(contract.StatusInvalidDataType, "core: AccessControl invalid value")
 
 // MatterInvoke — no commands; AccessControl in 1.5.1 is attribute-only.
 func (a *AccessControl) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {

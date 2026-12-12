@@ -78,7 +78,7 @@ func TestSplit(t *testing.T) {
 			attr(3, strings.Repeat("b", 500)),
 			attr(4, strings.Repeat("c", 80)),
 		},
-		EventReports: []im.EventReport{{Path: im.ConcreteEventPath{Endpoint: 1, Cluster: 6, Event: 0, HasEndpoint: true, HasCluster: true, HasEvent: true}, IsStatus: true, Status: im.StatusIB{Status: im.StatusUnsupportedEvent}}},
+		EventReports: []im.EventReport{{Path: im.ConcreteEventPath{Endpoint: 1, Cluster: 6, Event: 0, HasEndpoint: true, HasCluster: true, HasEvent: true}, IsStatus: true, Status: im.StatusIB{Status: contract.StatusUnsupportedEvent}}},
 	}
 	const budget, hardCap = 200, 300
 	chunks, err := reportchunk.Split(rd, budget, hardCap, write, nil)
@@ -101,7 +101,7 @@ func TestSplit(t *testing.T) {
 			if r.Path.ListAppend {
 				appends++
 			}
-			if r.IsStatus && r.Status.Status == im.StatusResourceExhausted && r.Path.Attribute == 3 {
+			if r.IsStatus && r.Status.Status == contract.StatusResourceExhausted && r.Path.Attribute == 3 {
 				exhausted++
 			}
 		}
@@ -144,14 +144,14 @@ func TestApplyFabricScope(t *testing.T) {
 	if got := reportchunk.ApplyFabricScope(plain, write); got.Value.Value != "x" {
 		t.Fatalf("an unscoped report changed: %+v", got)
 	}
-	status := reportchunk.AttributeStatus(attr(1, "x"), im.StatusFailure)
+	status := reportchunk.AttributeStatus(attr(1, "x"), contract.StatusFailure)
 	status.FabricScope = &im.FabricScope{}
 	if got := reportchunk.ApplyFabricScope(status, write); !got.IsStatus {
 		t.Fatalf("a status changed: %+v", got)
 	}
 	scoped := attr(2, "not a list")
 	scoped.FabricScope = &im.FabricScope{Fabric: 1, Filtered: true}
-	if got := reportchunk.ApplyFabricScope(scoped, write); !got.IsStatus || got.Status.Status != im.StatusFailure {
+	if got := reportchunk.ApplyFabricScope(scoped, write); !got.IsStatus || got.Status.Status != contract.StatusFailure {
 		t.Fatalf("a scope over a value that is no list: %+v, want FAILURE", got)
 	}
 }
@@ -188,7 +188,7 @@ func TestSplitOversizedListMember(t *testing.T) {
 	for i := range 40 {
 		rd.EventReports = append(rd.EventReports, im.EventReport{
 			Path:     im.ConcreteEventPath{Endpoint: 1, Cluster: 6, Event: datatype.EventID(i), HasEndpoint: true, HasCluster: true, HasEvent: true},
-			IsStatus: true, Status: im.StatusIB{Status: im.StatusUnsupportedEvent},
+			IsStatus: true, Status: im.StatusIB{Status: contract.StatusUnsupportedEvent},
 		})
 	}
 	chunks, err := reportchunk.Split(rd, 200, 300, write, nil)
@@ -196,7 +196,7 @@ func TestSplitOversizedListMember(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := chunks[0].Reports[0]
-	if !first.IsStatus || first.Status.Status != im.StatusResourceExhausted || first.Path.ListAppend || first.Path.HasListIndex {
+	if !first.IsStatus || first.Status.Status != contract.StatusResourceExhausted || first.Path.ListAppend || first.Path.HasListIndex {
 		t.Fatalf("first report %+v, want ResourceExhausted on the attribute's path", first)
 	}
 	events := 0

@@ -48,7 +48,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
-	"thingfabric.dev/go-fabric/im"
 )
 
 func TestParityMatterJS_SchedulesLocalWriteTest(t *testing.T) {
@@ -58,7 +57,7 @@ func TestParityMatterJS_SchedulesLocalWriteTest(t *testing.T) {
 		return newSchedulesServer(t, schedulesConfig(n, schedules))
 	}
 	// refused checks a refused write's status and that nothing is stored.
-	refused := func(t *testing.T, srv *thermo.ThermostatServer, err error, status im.StatusCode) {
+	refused := func(t *testing.T, srv *thermo.ThermostatServer, err error, status contract.Status) {
 		t.Helper()
 		wantStatusCode(t, err, status, "")
 		if got := srv.Schedules(); len(got) != 0 {
@@ -146,7 +145,7 @@ func TestParityMatterJS_SchedulesLocalWriteTest(t *testing.T) {
 	t.Run("rejects more schedules than the thermostat supports", func(t *testing.T) {
 		t.Parallel()
 		srv := thermostat(t, 2)
-		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(), newSchedule(), newSchedule()}), im.StatusResourceExhausted)
+		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(), newSchedule(), newSchedule()}), contract.StatusResourceExhausted)
 	})
 
 	t.Run("checks every schedule's own rules before the schedule count limits", func(t *testing.T) {
@@ -157,26 +156,26 @@ func TestParityMatterJS_SchedulesLocalWriteTest(t *testing.T) {
 		// content rule of the second schedule instead: a preset no preset
 		// carries. Its refusal still answers before the count.
 		srv := thermostat(t, 1)
-		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(), newSchedule(scPreset(filled(16, 0xee)))}), im.StatusConstraintError)
+		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(), newSchedule(scPreset(filled(16, 0xee)))}), contract.StatusConstraintError)
 	})
 
 	t.Run("rejects more schedules than a systemMode scenario supports", func(t *testing.T) {
 		t.Parallel()
 		srv := newSchedulesServer(t, withScheduleTypes(schedulesConfig(5, nil),
 			autoType(1, tdef.ScheduleTypeFeaturesSupportsPresets|tdef.ScheduleTypeFeaturesSupportsSetpoints)))
-		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(), newSchedule()}), im.StatusResourceExhausted)
+		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(), newSchedule()}), contract.StatusResourceExhausted)
 	})
 
 	t.Run("rejects a schedule for an unsupported systemMode", func(t *testing.T) {
 		t.Parallel()
 		srv := thermostat(t, 5)
-		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scMode(tdef.SystemModeCool))}), im.StatusConstraintError)
+		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scMode(tdef.SystemModeCool))}), contract.StatusConstraintError)
 	})
 
 	t.Run("rejects a named schedule when the schedule type does not support names", func(t *testing.T) {
 		t.Parallel()
 		srv := thermostat(t, 5)
-		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scName("Weekdays"))}), im.StatusConstraintError)
+		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scName("Weekdays"))}), contract.StatusConstraintError)
 	})
 
 	t.Run("accepts an unnamed schedule, which carries no name", func(t *testing.T) {
@@ -189,13 +188,13 @@ func TestParityMatterJS_SchedulesLocalWriteTest(t *testing.T) {
 	t.Run("rejects a schedule presetHandle when the schedule type does not support presets", func(t *testing.T) {
 		t.Parallel()
 		srv := newSchedulesServer(t, withScheduleTypes(schedulesConfig(5, nil), autoType(5, tdef.ScheduleTypeFeaturesSupportsSetpoints)))
-		wantStatusCode(t, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scPreset(filled(16, 1)))}), im.StatusConstraintError, "")
+		wantStatusCode(t, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scPreset(filled(16, 1)))}), contract.StatusConstraintError, "")
 	})
 
 	t.Run("rejects a schedule presetHandle that matches no existing preset", func(t *testing.T) {
 		t.Parallel()
 		srv := thermostat(t, 5)
-		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scPreset(filled(16, 1)))}), im.StatusConstraintError)
+		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scPreset(filled(16, 1)))}), contract.StatusConstraintError)
 	})
 
 	t.Run("accepts a schedule presetHandle that matches an existing preset", func(t *testing.T) {
@@ -210,26 +209,26 @@ func TestParityMatterJS_SchedulesLocalWriteTest(t *testing.T) {
 	t.Run("rejects a transition presetHandle that matches no existing preset", func(t *testing.T) {
 		t.Parallel()
 		srv := thermostat(t, 5)
-		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trPreset(filled(16, 3)))))}), im.StatusConstraintError)
+		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trPreset(filled(16, 3)))))}), contract.StatusConstraintError)
 	})
 
 	t.Run("rejects a transition combining a presetHandle with a setpoint", func(t *testing.T) {
 		t.Parallel()
 		preset := newPreset(withHandle(filled(16, 4)))
 		srv := newSchedulesServer(t, withPresets(schedulesConfig(5, nil), preset))
-		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trPreset(preset.PresetHandle.Value), trHeat(2000))))}), im.StatusConstraintError)
+		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trPreset(preset.PresetHandle.Value), trHeat(2000))))}), contract.StatusConstraintError)
 	})
 
 	t.Run("rejects a transition system mode Off when the schedule type does not support Off", func(t *testing.T) {
 		t.Parallel()
 		srv := thermostat(t, 5)
-		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trMode(tdef.SystemModeOff))))}), im.StatusConstraintError)
+		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trMode(tdef.SystemModeOff))))}), contract.StatusConstraintError)
 	})
 
 	t.Run("rejects a transition setpoint when the schedule type does not support setpoints", func(t *testing.T) {
 		t.Parallel()
 		srv := newSchedulesServer(t, withScheduleTypes(schedulesConfig(5, nil), autoType(5, tdef.ScheduleTypeFeaturesSupportsPresets)))
-		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trHeat(2000), trCool(2600))))}), im.StatusConstraintError)
+		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trHeat(2000), trCool(2600))))}), contract.StatusConstraintError)
 	})
 
 	t.Run("rejects transitions exceeding NumberOfScheduleTransitionPerDay", func(t *testing.T) {
@@ -241,7 +240,7 @@ func TestParityMatterJS_SchedulesLocalWriteTest(t *testing.T) {
 		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(
 			newScheduleTransition(trDay(tdef.ScheduleDayOfWeekMonday), trTime(360)),
 			newScheduleTransition(trDay(tdef.ScheduleDayOfWeekMonday), trTime(480)),
-		))}), im.StatusResourceExhausted)
+		))}), contract.StatusResourceExhausted)
 	})
 
 	t.Run("rejects duplicate transitions on the same day and time", func(t *testing.T) {
@@ -250,13 +249,13 @@ func TestParityMatterJS_SchedulesLocalWriteTest(t *testing.T) {
 		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(
 			newScheduleTransition(trDay(tdef.ScheduleDayOfWeekMonday|tdef.ScheduleDayOfWeekTuesday), trTime(360)),
 			newScheduleTransition(trDay(tdef.ScheduleDayOfWeekTuesday), trTime(360)),
-		))}), im.StatusConstraintError)
+		))}), contract.StatusConstraintError)
 	})
 
 	t.Run("rejects a transition whose dayOfWeek sets the away/vacation bit", func(t *testing.T) {
 		t.Parallel()
 		srv := thermostat(t, 5)
-		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trDay(tdef.ScheduleDayOfWeekAway))))}), im.StatusConstraintError)
+		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trDay(tdef.ScheduleDayOfWeekAway))))}), contract.StatusConstraintError)
 	})
 
 	t.Run("accepts a transition without setpoints that overrides systemMode when the schedule carries a presetHandle", func(t *testing.T) {
@@ -273,7 +272,7 @@ func TestParityMatterJS_SchedulesLocalWriteTest(t *testing.T) {
 	t.Run("rejects a transition without setpoints or presetHandle when the schedule carries no presetHandle", func(t *testing.T) {
 		t.Parallel()
 		srv := thermostat(t, 5)
-		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trNoHeat, trNoCool)))}), im.StatusConstraintError)
+		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trNoHeat, trNoCool)))}), contract.StatusConstraintError)
 	})
 
 	t.Run("rejects a schedule with more transitions than NumberOfScheduleTransitions", func(t *testing.T) {
@@ -283,19 +282,19 @@ func TestParityMatterJS_SchedulesLocalWriteTest(t *testing.T) {
 		for i := range 11 {
 			trs = append(trs, newScheduleTransition(trTime(uint16(i*10)))) //nolint:gosec // i < 11
 		}
-		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(trs...))}), im.StatusResourceExhausted)
+		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(trs...))}), contract.StatusResourceExhausted)
 	})
 
 	t.Run("rejects a transition systemMode equal to the schedule's systemMode", func(t *testing.T) {
 		t.Parallel()
 		srv := thermostat(t, 5)
-		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trMode(tdef.SystemModeAuto))))}), im.StatusConstraintError)
+		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trMode(tdef.SystemModeAuto))))}), contract.StatusConstraintError)
 	})
 
 	t.Run("rejects a transition systemMode other than Auto, Heat, Cool or Off", func(t *testing.T) {
 		t.Parallel()
 		srv := thermostat(t, 5)
-		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trMode(tdef.SystemModeEmergencyHeat), trNoHeat, trNoCool)))}), im.StatusConstraintError)
+		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trMode(tdef.SystemModeEmergencyHeat), trNoHeat, trNoCool)))}), contract.StatusConstraintError)
 	})
 
 	// matter.js refuses these through SystemModeEnum's value conformance
@@ -305,14 +304,14 @@ func TestParityMatterJS_SchedulesLocalWriteTest(t *testing.T) {
 		t.Parallel()
 		srv := newSchedulesServer(t, heatingOnlySchedulesConfig(nil))
 		wantStatusCode(t, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scMode(tdef.SystemModeHeat),
-			scTransitions(newScheduleTransition(trMode(tdef.SystemModeCool), trNoHeat)))}), im.StatusConstraintError, "")
+			scTransitions(newScheduleTransition(trMode(tdef.SystemModeCool), trNoHeat)))}), contract.StatusConstraintError, "")
 	})
 
 	t.Run("rejects a transition systemMode Auto without the AutoMode feature through SystemModeEnum conformance", func(t *testing.T) {
 		t.Parallel()
 		srv := newSchedulesServer(t, heatingOnlySchedulesConfig(nil))
 		wantStatusCode(t, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scMode(tdef.SystemModeHeat),
-			scTransitions(newScheduleTransition(trMode(tdef.SystemModeAuto))))}), im.StatusConstraintError, "")
+			scTransitions(newScheduleTransition(trMode(tdef.SystemModeAuto))))}), contract.StatusConstraintError, "")
 	})
 
 	t.Run("accepts a transition systemMode Heat on a thermostat that supports heating", func(t *testing.T) {
@@ -326,19 +325,19 @@ func TestParityMatterJS_SchedulesLocalWriteTest(t *testing.T) {
 	t.Run("rejects a heatingSetpoint on a transition whose effective systemMode is Cool", func(t *testing.T) {
 		t.Parallel()
 		srv := thermostat(t, 5)
-		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trMode(tdef.SystemModeCool))))}), im.StatusConstraintError)
+		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trMode(tdef.SystemModeCool))))}), contract.StatusConstraintError)
 	})
 
 	t.Run("rejects a coolingSetpoint on a transition whose effective systemMode is Heat", func(t *testing.T) {
 		t.Parallel()
 		srv := thermostat(t, 5)
-		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trMode(tdef.SystemModeHeat))))}), im.StatusConstraintError)
+		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trMode(tdef.SystemModeHeat))))}), contract.StatusConstraintError)
 	})
 
 	t.Run("rejects a setpoint on a transition to Off", func(t *testing.T) {
 		t.Parallel()
 		srv := offCapable(t)
-		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trMode(tdef.SystemModeOff), trNoCool)))}), im.StatusConstraintError)
+		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trMode(tdef.SystemModeOff), trNoCool)))}), contract.StatusConstraintError)
 	})
 
 	t.Run("accepts a transition to Off without setpoints when the schedule type supports Off", func(t *testing.T) {
@@ -354,7 +353,7 @@ func TestParityMatterJS_SchedulesLocalWriteTest(t *testing.T) {
 		// MinSetpointDeadBand is 2.5 °C in thermostatConfig, so a 2 °C gap
 		// is too narrow.
 		srv := thermostat(t, 5)
-		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trHeat(2400), trCool(2600))))}), im.StatusConstraintError)
+		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trHeat(2400), trCool(2600))))}), contract.StatusConstraintError)
 	})
 
 	t.Run("accepts Auto transition setpoints exactly MinSetpointDeadBand apart", func(t *testing.T) {
@@ -365,7 +364,7 @@ func TestParityMatterJS_SchedulesLocalWriteTest(t *testing.T) {
 	t.Run("rejects a transition whose dayOfWeek sets no day", func(t *testing.T) {
 		t.Parallel()
 		srv := thermostat(t, 5)
-		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trDay(0))))}), im.StatusConstraintError)
+		refused(t, srv, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trDay(0))))}), contract.StatusConstraintError)
 	})
 
 	t.Run("clears an activeScheduleHandle no schedule carries", func(t *testing.T) {
@@ -392,7 +391,7 @@ func TestParityMatterJS_SchedulesLocalWriteTest(t *testing.T) {
 		srv := newSchedulesServer(t, withPresets(schedulesConfig(5, []tdef.ScheduleStruct{
 			newSchedule(scHandle(filled(16, 9)), scPreset(preset.PresetHandle.Value)),
 		}), preset))
-		wantStatusCode(t, srv.SetPresets(context.Background(), []tdef.PresetStruct{}), im.StatusInvalidInState, "")
+		wantStatusCode(t, srv.SetPresets(context.Background(), []tdef.PresetStruct{}), contract.StatusInvalidInState, "")
 	})
 
 	t.Run("refuses to remove a preset a schedule transition's presetHandle still references", func(t *testing.T) {
@@ -401,7 +400,7 @@ func TestParityMatterJS_SchedulesLocalWriteTest(t *testing.T) {
 		srv := newSchedulesServer(t, withPresets(schedulesConfig(5, []tdef.ScheduleStruct{
 			newSchedule(scHandle(filled(16, 11)), scTransitions(newScheduleTransition(trPreset(preset.PresetHandle.Value)))),
 		}), preset))
-		wantStatusCode(t, srv.SetPresets(context.Background(), []tdef.PresetStruct{}), im.StatusInvalidInState, "")
+		wantStatusCode(t, srv.SetPresets(context.Background(), []tdef.PresetStruct{}), contract.StatusInvalidInState, "")
 	})
 
 	t.Run("sets the active schedule via SetActiveScheduleRequest", func(t *testing.T) {
@@ -419,7 +418,7 @@ func TestParityMatterJS_SchedulesLocalWriteTest(t *testing.T) {
 	t.Run("rejects SetActiveScheduleRequest for an unknown handle", func(t *testing.T) {
 		t.Parallel()
 		srv := thermostat(t, 5)
-		wantStatusCode(t, invokeSetActiveSchedule(srv, filled(16, 1)), im.StatusInvalidCommand, "")
+		wantStatusCode(t, invokeSetActiveSchedule(srv, filled(16, 1)), contract.StatusInvalidCommand, "")
 		if h := srv.ActiveScheduleHandle(); h != nil {
 			t.Errorf("ActiveScheduleHandle %x, want null", h)
 		}

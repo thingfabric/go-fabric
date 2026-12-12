@@ -15,6 +15,7 @@ import (
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -67,7 +68,7 @@ func readRequest(t *testing.T, cluster datatype.ClusterID, cmd datatype.CommandI
 }
 
 // statusOfErr is err's Matter status, 0 without one.
-func statusOfErr(err error) im.StatusCode {
+func statusOfErr(err error) contract.Status {
 	if sce, ok := errors.AsType[im.StatusCodeError](err); ok {
 		return sce.MatterStatusCode()
 	}
@@ -120,7 +121,7 @@ func TestCommandFieldsReaderRefusesWhatTheDefinitionRefuses(t *testing.T) {
 				t.Errorf("%s %s: reader %v, generated %v", d.name, label, err, genErr)
 				return
 			}
-			if err != nil && statusOfErr(err) != im.StatusInvalidCommand {
+			if err != nil && statusOfErr(err) != contract.StatusInvalidCommand {
 				t.Errorf("%s %s: reader %v, want INVALID_COMMAND", d.name, label, err)
 			}
 		}
@@ -158,8 +159,8 @@ func TestCommandFieldsReaderFieldCases(t *testing.T) {
 		cluster datatype.ClusterID
 		command datatype.CommandID
 		payload []byte
-		want    any           // the decoded request, when accepted
-		status  im.StatusCode // the refusal's status; 0 for a refusal without one
+		want    any             // the decoded request, when accepted
+		status  contract.Status // the refusal's status; 0 for a refusal without one
 		refused bool
 	}{
 		{
@@ -221,7 +222,7 @@ func TestCommandFieldsReaderFieldCases(t *testing.T) {
 		{
 			name: "MoveToLevel Level 300", cluster: lvldef.ClusterID, command: lvldef.CmdMoveToLevel,
 			payload: structPayload(t, func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(0), 300) }),
-			refused: true, status: im.StatusConstraintError,
+			refused: true, status: contract.StatusConstraintError,
 		},
 		{
 			name: "MoveToLevel TransitionTime 70000", cluster: lvldef.ClusterID, command: lvldef.CmdMoveToLevel,
@@ -229,12 +230,12 @@ func TestCommandFieldsReaderFieldCases(t *testing.T) {
 				e.PutUint(tlv.ContextTag(0), 1)
 				e.PutUint(tlv.ContextTag(1), 70000)
 			}),
-			refused: true, status: im.StatusConstraintError,
+			refused: true, status: contract.StatusConstraintError,
 		},
 		{
 			name: "MoveToLevel Level as a string", cluster: lvldef.ClusterID, command: lvldef.CmdMoveToLevel,
 			payload: structPayload(t, func(e *tlv.Encoder) { e.PutUTF8(tlv.ContextTag(0), "x") }),
-			refused: true, status: im.StatusInvalidCommand,
+			refused: true, status: contract.StatusInvalidCommand,
 		},
 		{
 			name: "Move null Rate", cluster: lvldef.ClusterID, command: lvldef.CmdMove,
@@ -273,7 +274,7 @@ func TestCommandFieldsReaderFieldCases(t *testing.T) {
 				e.PutUint(tlv.ContextTag(0), 0)
 				e.PutUint(tlv.ContextTag(1), 256)
 			}),
-			refused: true, status: im.StatusConstraintError,
+			refused: true, status: contract.StatusConstraintError,
 		},
 		{
 			name: "Stop all fields", cluster: lvldef.ClusterID, command: lvldef.CmdStop,
@@ -305,7 +306,7 @@ func TestCommandFieldsReaderFieldCases(t *testing.T) {
 		{
 			name: "OnWithTimedOff without OnTime and OffWaitTime", cluster: onoffdef.ClusterID, command: onoffdef.CmdOnWithTimedOff,
 			payload: structPayload(t, func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(0), 1) }),
-			refused: true, status: im.StatusInvalidCommand,
+			refused: true, status: contract.StatusInvalidCommand,
 		},
 		{
 			name: "OnWithTimedOff OnTime 65536", cluster: onoffdef.ClusterID, command: onoffdef.CmdOnWithTimedOff,
@@ -314,7 +315,7 @@ func TestCommandFieldsReaderFieldCases(t *testing.T) {
 				e.PutUint(tlv.ContextTag(1), 65536)
 				e.PutUint(tlv.ContextTag(2), 0)
 			}),
-			refused: true, status: im.StatusConstraintError,
+			refused: true, status: contract.StatusConstraintError,
 		},
 		{
 			name: "OnWithTimedOff truncated", cluster: onoffdef.ClusterID, command: onoffdef.CmdOnWithTimedOff,
@@ -338,7 +339,7 @@ func TestCommandFieldsReaderFieldCases(t *testing.T) {
 				e.PutUint(tlv.ContextTag(0), 0)
 				e.PutUint(tlv.ContextTag(1), 256)
 			}),
-			refused: true, status: im.StatusConstraintError,
+			refused: true, status: contract.StatusConstraintError,
 		},
 		{
 			name: "LockDoor with a PIN", cluster: lockdef.ClusterID, command: lockdef.CmdLockDoor,
@@ -368,7 +369,7 @@ func TestCommandFieldsReaderFieldCases(t *testing.T) {
 		{
 			name: "LockDoor PIN as an integer", cluster: lockdef.ClusterID, command: lockdef.CmdLockDoor,
 			payload: structPayload(t, func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(0), 1234) }),
-			refused: true, status: im.StatusInvalidCommand,
+			refused: true, status: contract.StatusInvalidCommand,
 		},
 		{
 			name: "LockDoor truncated", cluster: lockdef.ClusterID, command: lockdef.CmdLockDoor,

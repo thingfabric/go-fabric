@@ -32,7 +32,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -106,7 +105,7 @@ func TestParityMatterJS_PresetsConfigurationTest(t *testing.T) {
 		err := act(t, dev, func(ctx context.Context) error {
 			return srv.SetPresets(ctx, []tdef.PresetStruct{newPreset(withHandle([]byte{1, 2, 3, 4}))})
 		})
-		wantStatusCode(t, err, im.StatusNotFound, "does not exist in old Presets")
+		wantStatusCode(t, err, contract.StatusNotFound, "does not exist in old Presets")
 
 		if err := act(t, dev, func(ctx context.Context) error { return srv.SetPresets(ctx, []tdef.PresetStruct{newPreset()}) }); err != nil {
 			t.Fatal(err)

@@ -61,7 +61,7 @@ func TestDeniedReadDoesNotReadTheServer(t *testing.T) {
 	if n := srv.reads.Load(); n != 0 {
 		t.Errorf("a denied subject drove %d reads of the server", n)
 	}
-	if len(rd.Reports) != 1 || !rd.Reports[0].IsStatus || rd.Reports[0].Status.Status != im.StatusUnsupportedAccess {
+	if len(rd.Reports) != 1 || !rd.Reports[0].IsStatus || rd.Reports[0].Status.Status != contract.StatusUnsupportedAccess {
 		t.Errorf("denied: reports %+v, want one UnsupportedAccess (the concrete path)", rd.Reports)
 	}
 	rd = im.HandleReadRequest(granted, d, contract.SubjectOf(granted), im.ReadRequest{AttributeRequests: paths[:1]})

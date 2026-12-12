@@ -87,83 +87,83 @@ func TestTopologyDispatcher_CheckACL(t *testing.T) {
 		subjCATs   []uint32
 		cluster    datatype.ClusterID
 		required   datatype.Privilege
-		want       im.StatusCode
+		want       contract.Status
 	}{
 		// A dispatcher with no ACL source cannot tell an authorised
 		// controller from any other node that completed CASE, so it must
 		// deny. Granting instead made the whole gate hang off one wiring
 		// line in the composition root whose removal nothing observed.
-		{"nil lister denies operational access", nil, 1, datatype.NodeID(peerA), nil, onOff, privManage, im.StatusUnsupportedAccess},
-		{"nil lister denies even a view read", nil, 1, datatype.NodeID(peerA), nil, onOff, privView, im.StatusUnsupportedAccess},
+		{"nil lister denies operational access", nil, 1, datatype.NodeID(peerA), nil, onOff, privManage, contract.StatusUnsupportedAccess},
+		{"nil lister denies even a view read", nil, 1, datatype.NodeID(peerA), nil, onOff, privView, contract.StatusUnsupportedAccess},
 		// Fabric 0 is no grant: the implicit Administer is keyed on the
 		// PASE auth mode (TestPASEStillPassesTheAccessCheck), not on a
 		// missing fabric (review 2026-11 W2-sec-03).
-		{"nil lister denies fabric 0 without the PASE auth mode", nil, 0, 0, nil, onOff, privManage, im.StatusUnsupportedAccess},
+		{"nil lister denies fabric 0 without the PASE auth mode", nil, 0, 0, nil, onOff, privManage, contract.StatusUnsupportedAccess},
 		// The deliberate opt-out: a setup that runs without stored entries
 		// says so, and then behaves as an all-granting fabric.
-		{"unenforced lister grants", UnenforcedACL{}, 1, datatype.NodeID(peerA), nil, onOff, privManage, im.StatusSuccess},
-		{"fabric 0 without the PASE auth mode is denied", fakeACLLister{}, 0, 0, nil, onOff, privManage, im.StatusUnsupportedAccess},
+		{"unenforced lister grants", UnenforcedACL{}, 1, datatype.NodeID(peerA), nil, onOff, privManage, contract.StatusSuccess},
+		{"fabric 0 without the PASE auth mode is denied", fakeACLLister{}, 0, 0, nil, onOff, privManage, contract.StatusUnsupportedAccess},
 		{
 			"administer wildcard subjects grants operate",
 			fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeAdminister, nil)}},
-			1, datatype.NodeID(peerA), nil, onOff, privOperate, im.StatusSuccess,
+			1, datatype.NodeID(peerA), nil, onOff, privOperate, contract.StatusSuccess,
 		},
 		{
 			"view wildcard subjects denies operate",
 			fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeView, nil)}},
-			1, datatype.NodeID(peerA), nil, onOff, privOperate, im.StatusUnsupportedAccess,
+			1, datatype.NodeID(peerA), nil, onOff, privOperate, contract.StatusUnsupportedAccess,
 		},
 		{
 			"view wildcard subjects grants view",
 			fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeView, nil)}},
-			1, datatype.NodeID(peerA), nil, onOff, privView, im.StatusSuccess,
+			1, datatype.NodeID(peerA), nil, onOff, privView, contract.StatusSuccess,
 		},
 		{
 			"cluster-scoped operate matches target cluster",
 			fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeOperate, []contract.ACLTarget{{Cluster: new(onOff)}})}},
-			1, datatype.NodeID(peerA), nil, onOff, privOperate, im.StatusSuccess,
+			1, datatype.NodeID(peerA), nil, onOff, privOperate, contract.StatusSuccess,
 		},
 		{
 			"cluster-scoped operate denies other cluster",
 			fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeOperate, []contract.ACLTarget{{Cluster: new(onOff)}})}},
-			1, datatype.NodeID(peerA), nil, otherCluster, privOperate, im.StatusUnsupportedAccess,
+			1, datatype.NodeID(peerA), nil, otherCluster, privOperate, contract.StatusUnsupportedAccess,
 		},
 		{
 			"foreign fabric with no entry is denied",
 			fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeAdminister, nil)}},
-			2, datatype.NodeID(peerA), nil, onOff, privView, im.StatusUnsupportedAccess,
+			2, datatype.NodeID(peerA), nil, onOff, privView, contract.StatusUnsupportedAccess,
 		},
 		{
 			"non-CASE (group) entry does not grant CASE access",
 			fakeACLLister{entries: []contract.ACLEntry{{FabricIndex: 1, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeGroup}}},
-			1, datatype.NodeID(peerA), nil, onOff, privView, im.StatusUnsupportedAccess,
+			1, datatype.NodeID(peerA), nil, onOff, privView, contract.StatusUnsupportedAccess,
 		},
 		{
 			"store error fails closed",
 			fakeACLLister{err: errors.New("db down")},
-			1, datatype.NodeID(peerA), nil, onOff, privView, im.StatusUnsupportedAccess,
+			1, datatype.NodeID(peerA), nil, onOff, privView, contract.StatusUnsupportedAccess,
 		},
 
 		// Subject matching (Matter §9.10.5.6 + chip AccessControl.cpp:463-509).
 		{
 			"explicit subject node id matches",
 			fakeACLLister{entries: []contract.ACLEntry{caseEntryWithSubjects(1, datatype.PrivilegeAdminister, []uint64{peerA}, nil)}},
-			1, datatype.NodeID(peerA), nil, onOff, privOperate, im.StatusSuccess,
+			1, datatype.NodeID(peerA), nil, onOff, privOperate, contract.StatusSuccess,
 		},
 		{
 			"explicit subject node id mismatch denies",
 			fakeACLLister{entries: []contract.ACLEntry{caseEntryWithSubjects(1, datatype.PrivilegeAdminister, []uint64{peerA}, nil)}},
-			1, datatype.NodeID(peerB), nil, onOff, privOperate, im.StatusUnsupportedAccess,
+			1, datatype.NodeID(peerB), nil, onOff, privOperate, contract.StatusUnsupportedAccess,
 		},
 		{
 			"multi-subject list grants on any match",
 			fakeACLLister{entries: []contract.ACLEntry{caseEntryWithSubjects(1, datatype.PrivilegeOperate, []uint64{peerA, peerB}, nil)}},
-			1, datatype.NodeID(peerB), nil, onOff, privOperate, im.StatusSuccess,
+			1, datatype.NodeID(peerB), nil, onOff, privOperate, contract.StatusSuccess,
 		},
 		{
 			"explicit subject list with no match denies even with wildcard target",
 			fakeACLLister{entries: []contract.ACLEntry{caseEntryWithSubjects(1, datatype.PrivilegeAdminister, []uint64{peerA}, nil)}},
-			1, datatype.NodeID(peerB), nil, otherCluster, privView, im.StatusUnsupportedAccess,
+			1, datatype.NodeID(peerB), nil, otherCluster, privView, contract.StatusUnsupportedAccess,
 		},
 
 		// CAT subject matching (chip CASEAuthTag.h:174-190).
@@ -172,57 +172,57 @@ func TestTopologyDispatcher_CheckACL(t *testing.T) {
 			fakeACLLister{entries: []contract.ACLEntry{caseEntryWithSubjects(1, datatype.PrivilegeAdminister, []uint64{catSubjectAdminV1}, nil)}},
 			1, datatype.NodeID(peerA),
 			[]uint32{catNocAdminV1},
-			onOff, privManage, im.StatusSuccess,
+			onOff, privManage, contract.StatusSuccess,
 		},
 		{
 			"CAT subject grants when peer holds higher version than entry",
 			fakeACLLister{entries: []contract.ACLEntry{caseEntryWithSubjects(1, datatype.PrivilegeAdminister, []uint64{catSubjectAdminV1}, nil)}},
 			1, datatype.NodeID(peerA),
 			[]uint32{catNocAdminV2},
-			onOff, privManage, im.StatusSuccess,
+			onOff, privManage, contract.StatusSuccess,
 		},
 		{
 			"CAT subject denies when peer holds lower version than entry",
 			fakeACLLister{entries: []contract.ACLEntry{caseEntryWithSubjects(1, datatype.PrivilegeAdminister, []uint64{catSubjectAdminV2}, nil)}},
 			1, datatype.NodeID(peerA),
 			[]uint32{catNocAdminV1},
-			onOff, privView, im.StatusUnsupportedAccess,
+			onOff, privView, contract.StatusUnsupportedAccess,
 		},
 		{
 			"CAT subject denies when identifier differs",
 			fakeACLLister{entries: []contract.ACLEntry{caseEntryWithSubjects(1, datatype.PrivilegeAdminister, []uint64{catSubjectAdminV1}, nil)}},
 			1, datatype.NodeID(peerA),
 			[]uint32{catNocOpsV1},
-			onOff, privView, im.StatusUnsupportedAccess,
+			onOff, privView, contract.StatusUnsupportedAccess,
 		},
 		{
 			"CAT subject denies when peer has no CATs",
 			fakeACLLister{entries: []contract.ACLEntry{caseEntryWithSubjects(1, datatype.PrivilegeAdminister, []uint64{catSubjectAdminV1}, nil)}},
-			1, datatype.NodeID(peerA), nil, onOff, privView, im.StatusUnsupportedAccess,
+			1, datatype.NodeID(peerA), nil, onOff, privView, contract.StatusUnsupportedAccess,
 		},
 		{
 			"mixed subjects: CAT match wins even when node id mismatches",
 			fakeACLLister{entries: []contract.ACLEntry{caseEntryWithSubjects(1, datatype.PrivilegeAdminister, []uint64{peerA, catSubjectOpsV1}, nil)}},
 			1, datatype.NodeID(peerB),
 			[]uint32{catNocOpsV1},
-			onOff, privOperate, im.StatusSuccess,
+			onOff, privOperate, contract.StatusSuccess,
 		},
 		// R2-P6-acl-0408: a granted set, not a rank. ProxyView brings
 		// View; Operate, Manage and Administer do not bring ProxyView, and
 		// View does not either (matter.js FabricAccessControl.ts:148-173,
 		// #addGrantedPrivilege).
-		{"Operate does not grant ProxyView", fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeOperate, nil)}}, 1, 0, nil, onOff, datatype.PrivilegeProxyView, im.StatusUnsupportedAccess},
-		{"Administer does not grant ProxyView", fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeAdminister, nil)}}, 1, 0, nil, onOff, datatype.PrivilegeProxyView, im.StatusUnsupportedAccess},
-		{"View does not grant ProxyView", fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeView, nil)}}, 1, 0, nil, onOff, datatype.PrivilegeProxyView, im.StatusUnsupportedAccess},
-		{"ProxyView grants ProxyView", fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeProxyView, nil)}}, 1, 0, nil, onOff, datatype.PrivilegeProxyView, im.StatusSuccess},
-		{"ProxyView grants View", fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeProxyView, nil)}}, 1, 0, nil, onOff, privView, im.StatusSuccess},
-		{"ProxyView does not grant Operate", fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeProxyView, nil)}}, 1, 0, nil, onOff, privOperate, im.StatusUnsupportedAccess},
+		{"Operate does not grant ProxyView", fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeOperate, nil)}}, 1, 0, nil, onOff, datatype.PrivilegeProxyView, contract.StatusUnsupportedAccess},
+		{"Administer does not grant ProxyView", fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeAdminister, nil)}}, 1, 0, nil, onOff, datatype.PrivilegeProxyView, contract.StatusUnsupportedAccess},
+		{"View does not grant ProxyView", fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeView, nil)}}, 1, 0, nil, onOff, datatype.PrivilegeProxyView, contract.StatusUnsupportedAccess},
+		{"ProxyView grants ProxyView", fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeProxyView, nil)}}, 1, 0, nil, onOff, datatype.PrivilegeProxyView, contract.StatusSuccess},
+		{"ProxyView grants View", fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeProxyView, nil)}}, 1, 0, nil, onOff, privView, contract.StatusSuccess},
+		{"ProxyView does not grant Operate", fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeProxyView, nil)}}, 1, 0, nil, onOff, privOperate, contract.StatusUnsupportedAccess},
 		{
 			"ProxyView beside Operate keeps ProxyView",
 			fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeProxyView, nil), caseEntry(1, datatype.PrivilegeOperate, nil)}},
-			1, 0, nil, onOff, datatype.PrivilegeProxyView, im.StatusSuccess,
+			1, 0, nil, onOff, datatype.PrivilegeProxyView, contract.StatusSuccess,
 		},
-		{"Manage grants Operate", fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeManage, nil)}}, 1, 0, nil, onOff, privOperate, im.StatusSuccess},
+		{"Manage grants Operate", fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeManage, nil)}}, 1, 0, nil, onOff, privOperate, contract.StatusSuccess},
 	}
 
 	for _, tt := range tests {

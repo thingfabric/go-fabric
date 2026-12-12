@@ -19,7 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -303,11 +302,11 @@ func TestAmbientContextServerHeld(t *testing.T) {
 	}
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, id := range []datatype.AttributeID{def.AttrSimultaneousDetectionLimit, def.AttrHumanActivityDetected, def.AttrHoldTimeLimits} {
-		if _, err := c.MatterWrite(ctx, id, uint64(1)); statusOf(err) != im.StatusUnsupportedWrite {
+		if _, err := c.MatterWrite(ctx, id, uint64(1)); statusOf(err) != contract.StatusUnsupportedWrite {
 			t.Errorf("write 0x%04X: %v", id, err)
 		}
 	}
-	if _, err := c.MatterInvoke(ctx, 0x00, nil); statusOf(err) != im.StatusUnsupportedCommand {
+	if _, err := c.MatterInvoke(ctx, 0x00, nil); statusOf(err) != contract.StatusUnsupportedCommand {
 		t.Errorf("a command: %v", err)
 	}
 	if _, err := c.MatterWrite(ctx, def.AttrHoldTime, uint64(sensing.DefaultHoldTimeDefault)); err != nil { // :153

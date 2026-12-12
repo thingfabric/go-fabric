@@ -12,7 +12,6 @@ import (
 
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestThreadNetworkCommandAfterTheWindowExpired (review II, R3-fsm-3055):
@@ -50,7 +49,7 @@ func TestThreadNetworkCommandAfterTheWindowExpired(t *testing.T) {
 			br.mu.Unlock()
 
 			_, err := n.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}), datatype.CommandID(cmd.id), cmd.req)
-			if got := threadStatusOf(t, err); got != im.StatusFailsafeRequired {
+			if got := threadStatusOf(t, err); got != contract.StatusFailsafeRequired {
 				t.Fatalf("%s after the window expired = %v, want FAILSAFE_REQUIRED", cmd.name, err)
 			}
 			n.mu.Lock()

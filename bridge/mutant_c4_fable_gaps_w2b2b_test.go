@@ -87,7 +87,7 @@ func TestRefusedSubscribeIsLoggedAtWarnW2B2b(t *testing.T) {
 		if err != nil {
 			t.Fatalf("handleSubscribeRequest: %v", err)
 		}
-		if got := onlyStatusW2B2b(t, c); got != im.StatusFailure {
+		if got := onlyStatusW2B2b(t, c); got != contract.StatusFailure {
 			t.Fatalf("answered %v, want Failure (the manager's refusal)", got)
 		}
 		if got := logs.lines("level=WARN", "msg=matter.rx.im.subscribe.manager"); len(got) != 1 {
@@ -119,7 +119,7 @@ func TestStopBLEWithNothingToStopLogsNothingW2B2b(t *testing.T) {
 type versionedStatusDispatcherW2B2b struct{ paritytest.Dispatcher }
 
 func (versionedStatusDispatcherW2B2b) Read(_ context.Context, subject contract.Subject, path im.ConcreteAttributePath) []im.ReadResult {
-	return []im.ReadResult{{Path: path, Status: im.StatusFailure, DataVersion: 42, HasDataVersion: true}}
+	return []im.ReadResult{{Path: path, Status: contract.StatusFailure, DataVersion: 42, HasDataVersion: true}}
 }
 
 // TestPrimingReportsAStatusWhateverItsVersionW2B2b: a status result is
@@ -136,7 +136,7 @@ func TestPrimingReportsAStatusWhateverItsVersionW2B2b(t *testing.T) {
 		DataVersionFilters: []im.DataVersionFilter{{Endpoint: 1, Cluster: 6, DataVersion: 42}},
 	})
 	rep, ok := src.next()
-	if !ok || !rep.IsStatus || rep.Status.Status != im.StatusFailure {
+	if !ok || !rep.IsStatus || rep.Status.Status != contract.StatusFailure {
 		t.Fatalf("first report = %+v (ok=%v), want the Failure status", rep, ok)
 	}
 }
@@ -187,7 +187,7 @@ func (*udpLikeConnW2B2b) Remote() net.Addr { return &net.UDPAddr{IP: net.IPv6loo
 
 func (c *udpLikeConnW2B2b) Send(msg []byte) error {
 	_ = c.fakeConn.Send(msg)
-	c.b.signalStatusResponseRX(paseTestSessionID, c.exchange, false, im.StatusSuccess)
+	c.b.signalStatusResponseRX(paseTestSessionID, c.exchange, false, contract.StatusSuccess)
 	return nil
 }
 

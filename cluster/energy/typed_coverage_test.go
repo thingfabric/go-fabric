@@ -23,7 +23,6 @@ import (
 	whm "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -235,7 +234,7 @@ func TestEvseSetAttributes(t *testing.T) {
 			t.Errorf("%s: accepted", tt.name)
 			continue
 		}
-		if !errors.Is(err, tt.is) && statusOf(err) == im.StatusSuccess {
+		if !errors.Is(err, tt.is) && statusOf(err) == contract.StatusSuccess {
 			t.Errorf("%s: %v, want %v or an IM status", tt.name, err, tt.is)
 		}
 	}
@@ -316,7 +315,7 @@ func TestWaterHeaterBoostErrorMessage(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "Boost without fields") {
 		t.Errorf("err = %v, want the Boost message", err)
 	}
-	wantStatus(t, err, im.StatusInvalidCommand)
+	wantStatus(t, err, contract.StatusInvalidCommand)
 }
 
 // TestPreferenceDataVersionAndPriorityEncoding: the DataVersion follows

@@ -17,7 +17,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 func TestDiagLogs_ClusterID(t *testing.T) {
@@ -92,8 +91,8 @@ func TestDiagLogs_InvokeUnknownCmdReturnsError(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, cmdID := range []uint32{0x01, 0x02, 0xFF} {
 		_, err := d.MatterInvoke(ctx, datatype.CommandID(cmdID), nil)
-		if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
-			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
+		if specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
+			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, contract.StatusUnsupportedCommand)
 		}
 	}
 }
@@ -103,8 +102,8 @@ func TestDiagLogs_WriteReturnsError(t *testing.T) {
 	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	// A global is UNSUPPORTED_WRITE, as on the wire.
-	for attrID, want := range map[uint32]im.StatusCode{
-		0x0000: im.StatusUnsupportedAttribute, 0xFFFD: im.StatusUnsupportedWrite, 0xBEEF: im.StatusUnsupportedAttribute,
+	for attrID, want := range map[uint32]contract.Status{
+		0x0000: contract.StatusUnsupportedAttribute, 0xFFFD: contract.StatusUnsupportedWrite, 0xBEEF: contract.StatusUnsupportedAttribute,
 	} {
 		_, err := d.MatterWrite(ctx, datatype.AttributeID(attrID), nil)
 		if specserver.StatusOf(err) != want {

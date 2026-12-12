@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -33,7 +34,7 @@ type chunkedWrite struct {
 // WriteResponse — status decides each status, Success when nil — until
 // the last; errorAt, when positive, answers that chunk (1-based) with a
 // StatusResponse Failure instead and stops.
-func respondChunks(t *testing.T, s *scripted, status func(im.AttributeWrite) im.StatusCode, errorAt int) []chunkedWrite {
+func respondChunks(t *testing.T, s *scripted, status func(im.AttributeWrite) contract.Status, errorAt int) []chunkedWrite {
 	t.Helper()
 	var received []chunkedWrite
 	for {
@@ -47,12 +48,12 @@ func respondChunks(t *testing.T, s *scripted, status func(im.AttributeWrite) im.
 		}
 		received = append(received, chunkedWrite{len(m.payload), wr, m.payload})
 		if errorAt > 0 && len(received) == errorAt {
-			s.reply(t, m, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, im.StatusFailure))
+			s.reply(t, m, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, contract.StatusFailure))
 			return received
 		}
 		statuses := make([]im.AttributeStatus, 0, len(wr.Writes))
 		for _, w := range wr.Writes {
-			st := im.StatusSuccess
+			st := contract.StatusSuccess
 			if status != nil {
 				st = status(w)
 			}
@@ -228,11 +229,11 @@ func TestInteractionClientMessengerWriteChunking(t *testing.T) {
 		s := newScripted(t)
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		done := writeAsync(c, []interaction.WriteRequest{versioned(icmWrite(1, icmOctetList(2)), 7)}, interaction.WriteOptions{})
-		received := respondChunks(t, s, func(w im.AttributeWrite) im.StatusCode {
+		received := respondChunks(t, s, func(w im.AttributeWrite) contract.Status {
 			if !w.Path.HasListIndex {
-				return im.StatusDataVersionMismatch
+				return contract.StatusDataVersionMismatch
 			}
-			return im.StatusSuccess
+			return contract.StatusSuccess
 		}, 0)
 		await(t, done)
 		if len(received) != 2 || len(received[0].req.Writes) != 1 || len(received[1].req.Writes) != 2 {
@@ -253,14 +254,14 @@ func TestInteractionClientMessengerWriteChunking(t *testing.T) {
 		done := writeAsync(c, []interaction.WriteRequest{
 			versioned(icmWrite(1, icmOctetList(1)), 7), versioned(icmWrite(1, icmOctetList(1)), 7),
 		}, interaction.WriteOptions{})
-		received := respondChunks(t, s, func(w im.AttributeWrite) im.StatusCode {
+		received := respondChunks(t, s, func(w im.AttributeWrite) contract.Status {
 			if !w.Path.HasListIndex {
 				replaces++
 				if replaces > 1 {
-					return im.StatusDataVersionMismatch
+					return contract.StatusDataVersionMismatch
 				}
 			}
-			return im.StatusSuccess
+			return contract.StatusSuccess
 		}, 0)
 		await(t, done)
 		if len(received) != 3 {
@@ -345,7 +346,7 @@ func worstResponseOf(t *testing.T, writes []im.AttributeWrite) int {
 	t.Helper()
 	resp := im.WriteResponse{}
 	for _, w := range writes {
-		resp.Responses = append(resp.Responses, im.AttributeStatus{Path: w.Path, Status: im.StatusIB{Status: im.StatusFailure, ClusterStatus: uint8(im.StatusFailure), HasClusterStatus: true}})
+		resp.Responses = append(resp.Responses, im.AttributeStatus{Path: w.Path, Status: im.StatusIB{Status: contract.StatusFailure, ClusterStatus: uint8(contract.StatusFailure), HasClusterStatus: true}})
 	}
 	return len(encode(t, resp.MarshalTLV))
 }

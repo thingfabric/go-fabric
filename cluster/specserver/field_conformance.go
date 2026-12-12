@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/schema"
@@ -710,13 +711,13 @@ func (i *Elements) fieldValidator(where string, s *spec.Struct, f *spec.Field, e
 	nullable := f.Quality.Nullable
 	require := func(own confValue) error {
 		if !own.defined {
-			return spec.Errorf(im.StatusConstraintError, "%s.%s: Conformance %q: Matter requires you to set this attribute: %w", where, f.Name, text, ErrConformance)
+			return spec.Errorf(contract.StatusConstraintError, "%s.%s: Conformance %q: Matter requires you to set this attribute: %w", where, f.Name, text, ErrConformance)
 		}
 		return nil
 	}
 	disallow := func(own confValue) error {
 		if own.defined {
-			return spec.Errorf(im.StatusConstraintError, "%s.%s: Conformance %q: Matter does not allow you to set this attribute: %w", where, f.Name, text, ErrConformance)
+			return spec.Errorf(contract.StatusConstraintError, "%s.%s: Conformance %q: Matter does not allow you to set this attribute: %w", where, f.Name, text, ErrConformance)
 		}
 		return nil
 	}
@@ -838,7 +839,7 @@ func (i *Elements) withEnumMembers(where string, f *spec.Field, c *confCompiler,
 			code = asConformance(m.node.eval(confValue{v: true, defined: true}, loc)).code
 		}
 		if code == codeNonconformant || code == codeDisallowed {
-			return spec.Errorf(im.StatusConstraintError, "%s.%s: Conformance %q: Matter does not allow enum value %s (%s) here: %w", where, f.Name, m.text, m.name, m.what, ErrEnumValueConformance)
+			return spec.Errorf(contract.StatusConstraintError, "%s.%s: Conformance %q: Matter does not allow enum value %s (%s) here: %w", where, f.Name, m.text, m.name, m.what, ErrEnumValueConformance)
 		}
 		return nil
 	}
@@ -888,9 +889,9 @@ func (i *Elements) checkFields(where string, s *spec.Struct, rv reflect.Value, s
 		var err error
 		switch {
 		case ch.count < ch.target && !ch.orLess:
-			err = spec.Errorf(im.StatusConstraintError, "%s: Conformance choice %q: Too few fields present (%d of min %d): %w", where, name, ch.count, ch.target, ErrConformance)
+			err = spec.Errorf(contract.StatusConstraintError, "%s: Conformance choice %q: Too few fields present (%d of min %d): %w", where, name, ch.count, ch.target, ErrConformance)
 		case ch.count > ch.target && !ch.orMore:
-			err = spec.Errorf(im.StatusConstraintError, "%s: Conformance choice %q: Too many fields present (%d of max %d): %w", where, name, ch.count, ch.target, ErrConformance)
+			err = spec.Errorf(contract.StatusConstraintError, "%s: Conformance choice %q: Too many fields present (%d of max %d): %w", where, name, ch.count, ch.target, ErrConformance)
 		}
 		if err := scope.reject(err); err != nil {
 			return err
@@ -974,7 +975,7 @@ func (i *Elements) checkResponse(cmdID datatype.CommandID, request, response any
 		return nil, false
 	}}
 	if err := i.checkFieldConformance(i.def.Name+": "+resp.Name, &spec.Struct{Name: resp.Name, Fields: resp.Fields}, rv, scope); err != nil {
-		return spec.Errorf(im.StatusFailure, "%s: response validation failed for %s: %w", i.def.Name, req.Name, err)
+		return spec.Errorf(contract.StatusFailure, "%s: response validation failed for %s: %w", i.def.Name, req.Name, err)
 	}
 	return nil
 }

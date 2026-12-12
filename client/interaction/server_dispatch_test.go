@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -35,7 +36,7 @@ func TestServeDispatchOfTheMoment(t *testing.T) {
 			},
 		})
 		s.push(t, 0x7401, im.OpcodeInvokeRequest, invokeRequest(t, false, false, 20))
-		s.ackPushed(t, expectStatus(t, s, im.StatusFailure))
+		s.ackPushed(t, expectStatus(t, s, contract.StatusFailure))
 
 		d := &fakeDispatcher{sizes: map[uint32]int{20: 10}}
 		current.Store(d)

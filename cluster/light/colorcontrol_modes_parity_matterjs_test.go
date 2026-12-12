@@ -16,7 +16,6 @@ import (
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // colorSink records every colour the server pushes.
@@ -341,7 +340,7 @@ func TestXYCommands(t *testing.T) {
 			t.Errorf("StepColor at once: x %d y %d", x, y2)
 		}
 		_, err := invokeWire(context.Background(), srv, ccdef.CmdStepColor, ccdef.StepColorRequest{})
-		if !statusIs(err, im.StatusInvalidCommand) {
+		if !statusIs(err, contract.StatusInvalidCommand) {
 			t.Errorf("StepColor 0/0: %v, want INVALID_COMMAND", err)
 		}
 	})
@@ -380,24 +379,24 @@ func TestHueAndSaturationCommands(t *testing.T) {
 	for name, tc := range map[string]struct {
 		cmd    datatype.CommandID
 		fields any
-		want   im.StatusCode
+		want   contract.Status
 	}{
-		"MoveHue rate 0":           {ccdef.CmdMoveHue, ccdef.MoveHueRequest{MoveMode: ccdef.MoveModeUp}, im.StatusInvalidCommand},
-		"MoveSaturation rate 0":    {ccdef.CmdMoveSaturation, ccdef.MoveSaturationRequest{MoveMode: ccdef.MoveModeDown}, im.StatusInvalidCommand},
-		"StepHue size 0":           {ccdef.CmdStepHue, ccdef.StepHueRequest{StepMode: ccdef.StepModeUp}, im.StatusInvalidCommand},
-		"StepSaturation size 0":    {ccdef.CmdStepSaturation, ccdef.StepSaturationRequest{StepMode: ccdef.StepModeUp}, im.StatusInvalidCommand},
-		"EnhancedStepHue size 0":   {ccdef.CmdEnhancedStepHue, ccdef.EnhancedStepHueRequest{StepMode: ccdef.StepModeUp}, im.StatusInvalidCommand},
-		"EnhancedMoveHue rate 0":   {ccdef.CmdEnhancedMoveHue, ccdef.EnhancedMoveHueRequest{MoveMode: ccdef.MoveModeUp}, im.StatusInvalidCommand},
-		"MoveToHue hue 255":        {ccdef.CmdMoveToHue, map[uint8]any{0: uint64(255), 1: uint64(0), 2: uint64(0), 3: uint64(0), 4: uint64(0)}, im.StatusConstraintError},
-		"MoveToHue direction 4":    {ccdef.CmdMoveToHue, ccdef.MoveToHueRequest{Direction: 4}, im.StatusConstraintError},
-		"MoveHue mode 2":           {ccdef.CmdMoveHue, ccdef.MoveHueRequest{MoveMode: 2, Rate: 1}, im.StatusConstraintError},
-		"StepSaturation mode 0":    {ccdef.CmdStepSaturation, ccdef.StepSaturationRequest{StepMode: 0, StepSize: 1}, im.StatusConstraintError},
-		"MoveToSaturation 255":     {ccdef.CmdMoveToSaturation, ccdef.MoveToSaturationRequest{Saturation: 255}, im.StatusConstraintError},
-		"MoveToColor x 65280":      {ccdef.CmdMoveToColor, ccdef.MoveToColorRequest{ColorX: 65280}, im.StatusConstraintError},
-		"MoveToColor tt 65535":     {ccdef.CmdMoveToColor, ccdef.MoveToColorRequest{TransitionTime: 65535}, im.StatusConstraintError},
-		"ColorLoopSet action 3":    {ccdef.CmdColorLoopSet, ccdef.ColorLoopSetRequest{Action: 3}, im.StatusConstraintError},
-		"ColorLoopSet direction 2": {ccdef.CmdColorLoopSet, ccdef.ColorLoopSetRequest{Direction: 2}, im.StatusConstraintError},
-		"MoveToHue no fields":      {ccdef.CmdMoveToHue, nil, im.StatusInvalidCommand},
+		"MoveHue rate 0":           {ccdef.CmdMoveHue, ccdef.MoveHueRequest{MoveMode: ccdef.MoveModeUp}, contract.StatusInvalidCommand},
+		"MoveSaturation rate 0":    {ccdef.CmdMoveSaturation, ccdef.MoveSaturationRequest{MoveMode: ccdef.MoveModeDown}, contract.StatusInvalidCommand},
+		"StepHue size 0":           {ccdef.CmdStepHue, ccdef.StepHueRequest{StepMode: ccdef.StepModeUp}, contract.StatusInvalidCommand},
+		"StepSaturation size 0":    {ccdef.CmdStepSaturation, ccdef.StepSaturationRequest{StepMode: ccdef.StepModeUp}, contract.StatusInvalidCommand},
+		"EnhancedStepHue size 0":   {ccdef.CmdEnhancedStepHue, ccdef.EnhancedStepHueRequest{StepMode: ccdef.StepModeUp}, contract.StatusInvalidCommand},
+		"EnhancedMoveHue rate 0":   {ccdef.CmdEnhancedMoveHue, ccdef.EnhancedMoveHueRequest{MoveMode: ccdef.MoveModeUp}, contract.StatusInvalidCommand},
+		"MoveToHue hue 255":        {ccdef.CmdMoveToHue, map[uint8]any{0: uint64(255), 1: uint64(0), 2: uint64(0), 3: uint64(0), 4: uint64(0)}, contract.StatusConstraintError},
+		"MoveToHue direction 4":    {ccdef.CmdMoveToHue, ccdef.MoveToHueRequest{Direction: 4}, contract.StatusConstraintError},
+		"MoveHue mode 2":           {ccdef.CmdMoveHue, ccdef.MoveHueRequest{MoveMode: 2, Rate: 1}, contract.StatusConstraintError},
+		"StepSaturation mode 0":    {ccdef.CmdStepSaturation, ccdef.StepSaturationRequest{StepMode: 0, StepSize: 1}, contract.StatusConstraintError},
+		"MoveToSaturation 255":     {ccdef.CmdMoveToSaturation, ccdef.MoveToSaturationRequest{Saturation: 255}, contract.StatusConstraintError},
+		"MoveToColor x 65280":      {ccdef.CmdMoveToColor, ccdef.MoveToColorRequest{ColorX: 65280}, contract.StatusConstraintError},
+		"MoveToColor tt 65535":     {ccdef.CmdMoveToColor, ccdef.MoveToColorRequest{TransitionTime: 65535}, contract.StatusConstraintError},
+		"ColorLoopSet action 3":    {ccdef.CmdColorLoopSet, ccdef.ColorLoopSetRequest{Action: 3}, contract.StatusConstraintError},
+		"ColorLoopSet direction 2": {ccdef.CmdColorLoopSet, ccdef.ColorLoopSetRequest{Direction: 2}, contract.StatusConstraintError},
+		"MoveToHue no fields":      {ccdef.CmdMoveToHue, nil, contract.StatusInvalidCommand},
 	} {
 		_, err := invokeWire(context.Background(), srv, tc.cmd, tc.fields)
 		if !statusIs(err, tc.want) {

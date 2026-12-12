@@ -15,10 +15,10 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/sqlitestore"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
@@ -83,7 +83,7 @@ func TestEndpointPersistenceForHostTopology(t *testing.T) {
 	if !ok {
 		t.Fatal("host endpoint missing")
 	}
-	if st, err := s.Write(ctx, attr(id, clusterBridgedBasicInformation, attrBridgedNodeLabel), putLabel("Kitchen")); err != nil || st != im.StatusSuccess {
+	if st, err := s.Write(ctx, attr(id, clusterBridgedBasicInformation, attrBridgedNodeLabel), putLabel("Kitchen")); err != nil || st != contract.StatusSuccess {
 		t.Fatalf("bridged NodeLabel write = %s, %v", st, err)
 	}
 	if err := ep1.SaveScenes(ctx, key, []byte("scene-table")); err != nil {
@@ -172,7 +172,7 @@ func TestEndpointStateOverrideRestoresAndSaves(t *testing.T) {
 	if got := n.Bridge().Topology().FindByID(id).NodeLabel(); got != "Hall" {
 		t.Errorf("restored NodeLabel %q, want the override's Hall", got)
 	}
-	if st, err := s.Write(ctx, attr(id, clusterBridgedBasicInformation, attrBridgedNodeLabel), putLabel("Office")); err != nil || st != im.StatusSuccess {
+	if st, err := s.Write(ctx, attr(id, clusterBridgedBasicInformation, attrBridgedNodeLabel), putLabel("Office")); err != nil || st != contract.StatusSuccess {
 		t.Fatalf("bridged NodeLabel write = %s, %v", st, err)
 	}
 	if got, _ := fake.LoadNodeLabel(ctx, endpoint.StringKey("plug:1")); got != "Office" {

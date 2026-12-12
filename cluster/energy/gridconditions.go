@@ -14,7 +14,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // ElectricalGridConditions (0x00A0). Its chip rules are in
@@ -96,10 +95,10 @@ func (s *GridConditionsServer) setLocalGenerationAvailable(tx *specserver.Tx, av
 // (electrical-grid-conditions-server.cpp:119-136).
 func validGridConditions(c egc.ElectricalGridConditionsStruct) error {
 	if c.GridCarbonLevel > egc.ThreeLevelHigh || c.LocalCarbonLevel > egc.ThreeLevelHigh {
-		return spec.Errorf(im.StatusConstraintError, "energy: ElectricalGridConditions: carbon level outside the enum")
+		return spec.Errorf(contract.StatusConstraintError, "energy: ElectricalGridConditions: carbon level outside the enum")
 	}
 	if !c.PeriodEnd.Null && c.PeriodStart > c.PeriodEnd.Value {
-		return spec.Errorf(im.StatusConstraintError, "energy: ElectricalGridConditions: PeriodEnd before PeriodStart")
+		return spec.Errorf(contract.StatusConstraintError, "energy: ElectricalGridConditions: PeriodEnd before PeriodStart")
 	}
 	return nil
 }

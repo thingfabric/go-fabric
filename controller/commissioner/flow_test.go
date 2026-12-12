@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
@@ -220,7 +221,7 @@ func TestFlowCumulativeTimeout(t *testing.T) {
 func TestFlowErrorClasses(t *testing.T) {
 	t.Parallel()
 	boom := errors.New("boom")
-	status := &interaction.StatusError{Status: im.StatusFailure}
+	status := &interaction.StatusError{Status: contract.StatusFailure}
 	rows := []struct {
 		name   string
 		err    error

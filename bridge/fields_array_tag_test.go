@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -40,7 +41,7 @@ func TestCommandFieldsWithATaggedArrayElementAreInvalidCommand(t *testing.T) {
 			t.Fatalf("command %d: the fields were accepted", cmd)
 		}
 		sc, ok := errors.AsType[im.StatusCodeError](err)
-		if !ok || sc.MatterStatusCode() != im.StatusInvalidCommand {
+		if !ok || sc.MatterStatusCode() != contract.StatusInvalidCommand {
 			t.Fatalf("command %d: err = %v, want a refusal with INVALID_COMMAND", cmd, err)
 		}
 		c, ok := errors.AsType[im.FieldsContainerConsumed](err)

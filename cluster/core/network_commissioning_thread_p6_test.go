@@ -157,10 +157,10 @@ func TestThreadSecondConnectIsBusy(t *testing.T) {
 	_, err = n.MatterInvoke(ctx, netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: threadExtPANID})
 	close(br.release)
 	<-done
-	if got := threadStatusOf(t, err); got != im.StatusBusy {
+	if got := threadStatusOf(t, err); got != contract.StatusBusy {
 		t.Errorf("second ConnectNetwork while one runs: %v, want Busy", got)
 	}
-	if _, err := n.MatterInvoke(ctx, netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: threadExtPANID}); threadStatusOf(t, err) != im.StatusSuccess {
+	if _, err := n.MatterInvoke(ctx, netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: threadExtPANID}); threadStatusOf(t, err) != contract.StatusSuccess {
 		t.Errorf("ConnectNetwork after the first returned: %v, want it served", err)
 	}
 }

@@ -6,6 +6,7 @@ package spec
 import (
 	"fmt"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -16,7 +17,7 @@ import (
 // travels in the same type ([ClusterErrorf]); no server declares a status
 // type of its own (script/statuscheck holds cluster/** to it).
 type StatusError struct {
-	Status im.StatusCode
+	Status contract.Status
 	// ClusterStatus is the cluster-specific status sent beside Status;
 	// nil sends none.
 	ClusterStatus *uint8
@@ -33,7 +34,7 @@ func (e *StatusError) Error() string { return e.Msg }
 func (e *StatusError) Unwrap() []error { return e.wrapped }
 
 // MatterStatusCode implements [im.StatusCodeError].
-func (e *StatusError) MatterStatusCode() im.StatusCode { return e.Status }
+func (e *StatusError) MatterStatusCode() contract.Status { return e.Status }
 
 // MatterClusterStatus implements [im.MatterClusterStatusError]: the
 // cluster-specific status and whether the error carries one.
@@ -46,7 +47,7 @@ func (e *StatusError) MatterClusterStatus() (uint8, bool) {
 
 // Errorf returns a [StatusError] with status and a formatted message;
 // a %w verb wraps its operand as [fmt.Errorf] does.
-func Errorf(status im.StatusCode, format string, args ...any) error {
+func Errorf(status contract.Status, format string, args ...any) error {
 	return newStatusError(status, format, args...)
 }
 
@@ -54,14 +55,14 @@ func Errorf(status im.StatusCode, format string, args ...any) error {
 // (Matter §10.6.2.2): the dispatcher answers StatusIB with both, as for
 // AdministratorCommissioning's Busy — FAILURE with the cluster status
 // 0x02.
-func ClusterErrorf(status im.StatusCode, clusterStatus uint8, format string, args ...any) error {
+func ClusterErrorf(status contract.Status, clusterStatus uint8, format string, args ...any) error {
 	e := newStatusError(status, format, args...)
 	e.ClusterStatus = &clusterStatus
 	return e
 }
 
 // newStatusError builds the [StatusError] of [Errorf] and [ClusterErrorf].
-func newStatusError(status im.StatusCode, format string, args ...any) *StatusError {
+func newStatusError(status contract.Status, format string, args ...any) *StatusError {
 	err := fmt.Errorf(format, args...)
 	e := &StatusError{Status: status, Msg: err.Error()}
 	switch u := err.(type) { //nolint:errorlint // the wrapping fmt.Errorf built, not a chain

@@ -10,6 +10,7 @@ package bridgetest
 import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -88,7 +89,7 @@ type AttributeData struct {
 // AttributeStatus is one AttributeStatusIB of a report.
 type AttributeStatus struct {
 	Path   im.ConcreteAttributePath
-	Status im.StatusCode
+	Status contract.Status
 }
 
 // Report is a ReportData, its chunks merged.
@@ -123,7 +124,7 @@ func (r *Report) Value(endpoint datatype.EndpointNumber, cluster datatype.Cluste
 }
 
 // Status returns the status the report carries for the attribute.
-func (r *Report) Status(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) (im.StatusCode, bool) {
+func (r *Report) Status(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) (contract.Status, bool) {
 	for _, s := range r.Statuses {
 		if s.Path.Endpoint == endpoint && s.Path.Cluster == cluster && s.Path.Attribute == attribute {
 			return s.Status, true

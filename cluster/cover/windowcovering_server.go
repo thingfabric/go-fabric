@@ -567,7 +567,7 @@ func (s *WindowCoveringServer) MatterWrite(ctx context.Context, attrID datatype.
 	v, err := s.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {
 		if attrID == wcdef.AttrMode {
-			return nil, spec.Errorf(im.StatusConstraintError, "cover: Mode %v exceeds constraint max 15: %w", value, err)
+			return nil, spec.Errorf(contract.StatusConstraintError, "cover: Mode %v exceeds constraint max 15: %w", value, err)
 		}
 		return nil, err
 	}
@@ -578,7 +578,7 @@ func (s *WindowCoveringServer) MatterWrite(ctx context.Context, attrID datatype.
 		mode &^= calibration
 	}
 	if mode&calibration != 0 {
-		return nil, spec.Errorf(im.StatusConstraintError, "cover: Mode CalibrationMode: calibration not supported")
+		return nil, spec.Errorf(contract.StatusConstraintError, "cover: Mode CalibrationMode: calibration not supported")
 	}
 	// A write of the Mode in effect changes nothing and reaches no veto;
 	// the host's veto ([specserver.WriteVeto.Check]) hears a change only.
@@ -650,7 +650,7 @@ func (s *WindowCoveringServer) parseCommand(cmdID datatype.CommandID, fields any
 		return command{stop: true}, nil
 	case wcdef.CmdGoToLiftPercentage:
 		if s.lift == nil {
-			return command{}, spec.Errorf(im.StatusUnsupportedCommand, "cover: GoToLiftPercentage without the Lift feature")
+			return command{}, spec.Errorf(contract.StatusUnsupportedCommand, "cover: GoToLiftPercentage without the Lift feature")
 		}
 		pct, err := liftPercent100ths(fields)
 		if err != nil {
@@ -662,7 +662,7 @@ func (s *WindowCoveringServer) parseCommand(cmdID datatype.CommandID, fields any
 		return command{lift: &pct}, nil
 	case wcdef.CmdGoToTiltPercentage:
 		if s.tilt == nil {
-			return command{}, spec.Errorf(im.StatusUnsupportedCommand, "cover: GoToTiltPercentage without the Tilt feature")
+			return command{}, spec.Errorf(contract.StatusUnsupportedCommand, "cover: GoToTiltPercentage without the Tilt feature")
 		}
 		pct, err := tiltPercent100ths(fields)
 		if err != nil {
@@ -698,7 +698,7 @@ func (s *WindowCoveringServer) MatterInvoke(ctx context.Context, cmdID datatype.
 	inMaintenance := s.wcMode&uint8(wcdef.ModeMaintenanceMode) != 0
 	s.mu.RUnlock()
 	if inMaintenance {
-		return nil, spec.Errorf(im.StatusBusy, "cover: device is in maintenance mode")
+		return nil, spec.Errorf(contract.StatusBusy, "cover: device is in maintenance mode")
 	}
 	if s.mover != nil {
 		return nil, s.invokeMover(ctx, cmdID, c)
@@ -858,7 +858,7 @@ func (s *WindowCoveringServer) invokeMover(ctx context.Context, cmdID datatype.C
 	if specserver.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
 		return err
 	}
-	return spec.Errorf(im.StatusFailure, "cover: command 0x%02X refused: %w", cmdID, err)
+	return spec.Errorf(contract.StatusFailure, "cover: command 0x%02X refused: %w", cmdID, err)
 }
 
 // SetCurrentPosition records the positions the device reports: lift is
@@ -1103,7 +1103,7 @@ func (s *WindowCoveringServer) MatterDescribe() contract.ClusterDescription {
 func liftPercent100ths(fields any) (uint16, error) {
 	r, ok := specserver.RequestOf[wcdef.GoToLiftPercentageRequest](fields)
 	if !ok {
-		return 0, spec.Errorf(im.StatusInvalidCommand, "cover: GoToLiftPercentage expected windowcovering.GoToLiftPercentageRequest, got %T", fields)
+		return 0, spec.Errorf(contract.StatusInvalidCommand, "cover: GoToLiftPercentage expected windowcovering.GoToLiftPercentageRequest, got %T", fields)
 	}
 	return checkPercent100ths(r.LiftPercent100thsValue, "GoToLiftPercentage")
 }
@@ -1112,7 +1112,7 @@ func liftPercent100ths(fields any) (uint16, error) {
 func tiltPercent100ths(fields any) (uint16, error) {
 	r, ok := specserver.RequestOf[wcdef.GoToTiltPercentageRequest](fields)
 	if !ok {
-		return 0, spec.Errorf(im.StatusInvalidCommand, "cover: GoToTiltPercentage expected windowcovering.GoToTiltPercentageRequest, got %T", fields)
+		return 0, spec.Errorf(contract.StatusInvalidCommand, "cover: GoToTiltPercentage expected windowcovering.GoToTiltPercentageRequest, got %T", fields)
 	}
 	return checkPercent100ths(r.TiltPercent100thsValue, "GoToTiltPercentage")
 }
@@ -1123,7 +1123,7 @@ func tiltPercent100ths(fields any) (uint16, error) {
 func checkPercent100ths(pct uint16, cmd string) (uint16, error) {
 	// Constraint max 10000 per matter.js window-covering-cluster.element.ts:72, :76.
 	if pct > 10000 {
-		return 0, spec.Errorf(im.StatusConstraintError, "cover: %s value %d exceeds constraint max 10000", cmd, pct)
+		return 0, spec.Errorf(contract.StatusConstraintError, "cover: %s value %d exceeds constraint max 10000", cmd, pct)
 	}
 	return pct, nil
 }

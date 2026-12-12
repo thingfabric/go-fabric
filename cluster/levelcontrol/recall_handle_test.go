@@ -13,7 +13,6 @@ import (
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestSceneRecallBypassesTheHostHandler: a scene recall is the server's
@@ -55,7 +54,7 @@ func TestSceneRecallBypassesTheHostHandler(t *testing.T) {
 			{AttributeId: lvldef.AttrCurrentLevel, ValueUnsigned8: new(uint8(200))},
 		}}},
 	}).(core.SceneStatusResponse)
-	if add.Status != im.StatusSuccess {
+	if add.Status != contract.StatusSuccess {
 		t.Fatalf("AddScene: %v", add.Status)
 	}
 	valid := func() bool {

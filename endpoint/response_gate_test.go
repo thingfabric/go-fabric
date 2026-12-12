@@ -43,16 +43,16 @@ func TestResponseCheckReachesEveryServer(t *testing.T) {
 		cluster datatype.ClusterID
 		cmd     datatype.CommandID
 		resp    any
-		status  im.StatusCode
+		status  contract.Status
 	}{
-		{"GeneralCommissioning ArmFailSafe, no response", gencommdef.ClusterID, gencommdef.CmdArmFailSafe, nil, im.StatusFailure},
-		{"OperationalCredentials CertificateChainRequest, no response", opcredsdef.ClusterID, opcredsdef.CmdCertificateChainRequest, nil, im.StatusFailure},
-		{"Groups AddGroup, no response", groupsdef.ClusterID, groupsdef.CmdAddGroup, nil, im.StatusFailure},
-		{"Groups AddGroup, a nil generated response", groupsdef.ClusterID, groupsdef.CmdAddGroup, (*groupsdef.AddGroupResponse)(nil), im.StatusFailure},
-		{"Groups AddGroup, the generated response", groupsdef.ClusterID, groupsdef.CmdAddGroup, groupsdef.AddGroupResponse{GroupId: 1}, im.StatusSuccess},
-		{"GeneralCommissioning ArmFailSafe, the hand response (not judged)", gencommdef.ClusterID, gencommdef.CmdArmFailSafe, gencommdef.ArmFailSafeResponse{}, im.StatusSuccess},
-		{"Groups AddGroup, NoResponse", groupsdef.ClusterID, groupsdef.CmdAddGroup, im.NoResponse{}, im.StatusSuccess},
-		{"GeneralCommissioning CommissioningComplete, no response", gencommdef.ClusterID, gencommdef.CmdCommissioningComplete, nil, im.StatusFailure},
+		{"GeneralCommissioning ArmFailSafe, no response", gencommdef.ClusterID, gencommdef.CmdArmFailSafe, nil, contract.StatusFailure},
+		{"OperationalCredentials CertificateChainRequest, no response", opcredsdef.ClusterID, opcredsdef.CmdCertificateChainRequest, nil, contract.StatusFailure},
+		{"Groups AddGroup, no response", groupsdef.ClusterID, groupsdef.CmdAddGroup, nil, contract.StatusFailure},
+		{"Groups AddGroup, a nil generated response", groupsdef.ClusterID, groupsdef.CmdAddGroup, (*groupsdef.AddGroupResponse)(nil), contract.StatusFailure},
+		{"Groups AddGroup, the generated response", groupsdef.ClusterID, groupsdef.CmdAddGroup, groupsdef.AddGroupResponse{GroupId: 1}, contract.StatusSuccess},
+		{"GeneralCommissioning ArmFailSafe, the hand response (not judged)", gencommdef.ClusterID, gencommdef.CmdArmFailSafe, gencommdef.ArmFailSafeResponse{}, contract.StatusSuccess},
+		{"Groups AddGroup, NoResponse", groupsdef.ClusterID, groupsdef.CmdAddGroup, im.NoResponse{}, contract.StatusSuccess},
+		{"GeneralCommissioning CommissioningComplete, no response", gencommdef.ClusterID, gencommdef.CmdCommissioningComplete, nil, contract.StatusFailure},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			srv := answeringServer{handFormServer{uint32(c.cluster)}, c.resp}

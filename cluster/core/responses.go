@@ -9,8 +9,8 @@ import (
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -144,7 +144,7 @@ func (LeaveGroupResponse) ResponseCommand() (datatype.ClusterID, datatype.Comman
 
 // putStatusGroup writes the Status / GroupId pair that opens the Groups
 // responses (groups.element.ts field order).
-func putStatusGroup(enc *tlv.Encoder, status im.StatusCode, group datatype.GroupID) {
+func putStatusGroup(enc *tlv.Encoder, status contract.Status, group datatype.GroupID) {
 	enc.PutUint(tlv.ContextTag(0), uint64(status))
 	enc.PutUint(tlv.ContextTag(1), uint64(group))
 }
@@ -228,7 +228,7 @@ func (r ViewSceneResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	putStatusGroup(enc, r.Status, r.GroupID)
 	enc.PutUint(tlv.ContextTag(2), uint64(r.SceneID))
-	if r.Status == im.StatusSuccess {
+	if r.Status == contract.StatusSuccess {
 		enc.PutUint(tlv.ContextTag(3), uint64(r.TransitionTime))
 		enc.PutUTF8(tlv.ContextTag(4), r.SceneName)
 		enc.StartArray(tlv.ContextTag(5))

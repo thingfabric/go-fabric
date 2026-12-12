@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"unicode/utf8"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/valueenc"
@@ -108,7 +109,7 @@ var ErrWrongType = errors.New("spec: value of another type than its field's")
 // has been read completely when one is returned, so it also reports
 // [im.FieldsContainerConsumed].
 type FieldError struct {
-	Status im.StatusCode
+	Status contract.Status
 	Msg    string
 	// class is the error's class for errors.Is ([ErrWrongType]); nil for
 	// any other refusal.
@@ -123,7 +124,7 @@ func (e *FieldError) Error() string { return e.Msg }
 func (e *FieldError) Unwrap() error { return e.class }
 
 // MatterStatusCode implements [im.StatusCodeError].
-func (e *FieldError) MatterStatusCode() im.StatusCode { return e.Status }
+func (e *FieldError) MatterStatusCode() contract.Status { return e.Status }
 
 // FieldsContainerConsumed implements [im.FieldsContainerConsumed].
 func (*FieldError) FieldsContainerConsumed() bool { return true }
@@ -131,16 +132,16 @@ func (*FieldError) FieldsContainerConsumed() bool { return true }
 var _ im.FieldsContainerConsumed = (*FieldError)(nil)
 
 func invalid(format string, args ...any) error {
-	return &FieldError{Status: im.StatusInvalidCommand, Msg: fmt.Sprintf(format, args...)}
+	return &FieldError{Status: contract.StatusInvalidCommand, Msg: fmt.Sprintf(format, args...)}
 }
 
 // wrongType is [invalid] of class [ErrWrongType].
 func wrongType(format string, args ...any) error {
-	return &FieldError{Status: im.StatusInvalidCommand, Msg: fmt.Sprintf(format, args...), class: ErrWrongType}
+	return &FieldError{Status: contract.StatusInvalidCommand, Msg: fmt.Sprintf(format, args...), class: ErrWrongType}
 }
 
 func outOfRange(format string, args ...any) error {
-	return &FieldError{Status: im.StatusConstraintError, Msg: fmt.Sprintf(format, args...)}
+	return &FieldError{Status: contract.StatusConstraintError, Msg: fmt.Sprintf(format, args...)}
 }
 
 // Decoder decodes one value from a node.

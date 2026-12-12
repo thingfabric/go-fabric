@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -33,10 +34,10 @@ func TestDispatchInvoke_ExistenceBeforePayload(t *testing.T) {
 		}
 		for _, c := range []struct {
 			endpoint datatype.EndpointNumber
-			want     im.StatusCode
+			want     contract.Status
 		}{
-			{1, im.StatusUnsupportedCluster},
-			{9, im.StatusUnsupportedEndpoint},
+			{1, contract.StatusUnsupportedCluster},
+			{9, contract.StatusUnsupportedEndpoint},
 		} {
 			b, nw := newStartedBridgeNet(t)
 			peerConn := memPeer(t, nw)

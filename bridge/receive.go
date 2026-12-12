@@ -801,7 +801,7 @@ func (b *Bridge) handleIMOpcode(ctx context.Context, src net.Addr, requestHdr *m
 		if err != nil {
 			b.logger.Warn("matter.rx.im.write_decode", slog.Any("err", err))
 			if im.SuppressResponseOf(payload) {
-				b.suppressStatus(src, requestHdr, proto, "write_decode", im.StatusInvalidAction)
+				b.suppressStatus(src, requestHdr, proto, "write_decode", contract.StatusInvalidAction)
 				return err
 			}
 			return b.replyDecodeError(src, requestHdr, proto, "write", err)
@@ -812,7 +812,7 @@ func (b *Bridge) handleIMOpcode(ctx context.Context, src net.Addr, requestHdr *m
 		if err != nil {
 			b.logger.Warn("matter.rx.im.invoke_decode", slog.Any("err", err))
 			if im.SuppressResponseOf(payload) {
-				b.suppressStatus(src, requestHdr, proto, "invoke_decode", im.StatusInvalidAction)
+				b.suppressStatus(src, requestHdr, proto, "invoke_decode", contract.StatusInvalidAction)
 				return err
 			}
 			return b.replyDecodeError(src, requestHdr, proto, "invoke", err)
@@ -880,15 +880,15 @@ func (b *Bridge) unsolicitedRequest(src net.Addr, requestHdr *message.Header, pr
 // src/app/TimedHandler.cpp:61-72 at 6170af84 answers Timeout before it
 // looks at the message. The mismatch for a set flag without a window was
 // found by the CHIP Python harness (TC-IDM-1.2 step 8).
-func (b *Bridge) checkTimedGate(timedFlag bool, sessionID datatype.SessionID, exchangeID datatype.ExchangeID) (im.StatusCode, bool) {
+func (b *Bridge) checkTimedGate(timedFlag bool, sessionID datatype.SessionID, exchangeID datatype.ExchangeID) (contract.Status, bool) {
 	raw, window := b.routing.timedDeadlines.LoadAndDelete(timedKey{sessionID: sessionID, exchangeID: exchangeID})
 	if window {
 		if deadline, isTime := raw.(time.Time); !isTime || b.clk().Now().After(deadline) {
-			return im.StatusTimeout, true
+			return contract.StatusTimeout, true
 		}
 	}
 	if timedFlag != window {
-		return im.StatusTimedRequestMismatch, true
+		return contract.StatusTimedRequestMismatch, true
 	}
 	return 0, false
 }
@@ -968,7 +968,7 @@ func (b *Bridge) bridgedEndpoint(endpointID datatype.EndpointNumber) *endpoint.E
 // suppressed Write or Invoke — timed mismatch or timeout, a chunked or
 // batch InvalidAction, a decode failure — is suppressed, as the CHIP SDK
 // 1.6.1 does. Read, Subscribe and Timed requests have no such field.
-func (b *Bridge) replyStatusUnlessSuppressed(suppress bool, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, stage string, status im.StatusCode) error {
+func (b *Bridge) replyStatusUnlessSuppressed(suppress bool, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, stage string, status contract.Status) error {
 	if suppress {
 		b.suppressStatus(src, requestHdr, proto, stage, status)
 		return nil
@@ -979,7 +979,7 @@ func (b *Bridge) replyStatusUnlessSuppressed(suppress bool, src net.Addr, reques
 // suppressStatus ends a suppressed request's transaction without a
 // StatusResponse; the acknowledgement it owes goes out
 // ([Bridge.ackUnansweredRequest]).
-func (b *Bridge) suppressStatus(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, stage string, status im.StatusCode) {
+func (b *Bridge) suppressStatus(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, stage string, status contract.Status) {
 	b.ackUnansweredRequest(requestHdr, proto)
 	b.logger.Debug("matter.rx.im.status_suppressed",
 		slog.String("src", srcString(src)),
@@ -1003,7 +1003,7 @@ func (b *Bridge) ackUnansweredRequest(requestHdr *message.Header, proto message.
 	b.runAckPumpOnce(b.clk().Now())
 }
 
-func (b *Bridge) replyTimedStatus(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, stage string, status im.StatusCode) error {
+func (b *Bridge) replyTimedStatus(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, stage string, status contract.Status) error {
 	body, err := EncodeStatusResponse(im.StatusResponse{Status: status})
 	if err != nil {
 		debugReplyError(b.logger, "encode_timed_"+stage, src, err)
@@ -1224,7 +1224,7 @@ func markConfigurationVersionDirty(mgr *subscription.Manager, ep datatype.Endpoi
 // handling of a request throws. Found by the CHIP harness (TC-ACL-2.3 waited
 // ten seconds for a WriteResponse to a write it could not decode).
 func (b *Bridge) replyDecodeError(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, op string, decodeErr error) error {
-	status := im.StatusFailure
+	status := contract.StatusFailure
 	var sce im.StatusCodeError
 	if errors.As(decodeErr, &sce) {
 		status = sce.MatterStatusCode()

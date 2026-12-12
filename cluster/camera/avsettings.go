@@ -19,7 +19,6 @@ import (
 	avdef "thingfabric.dev/go-fabric/cluster/spec/cameraavsettingsuserlevelmanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The limits and defaults of chip's
@@ -558,7 +557,7 @@ func (a *AvSettings) startMovement(pan, tilt *int16, zoom *uint8) error {
 }
 
 // avStatus answers a command with an IM status.
-func avStatus(status im.StatusCode, format string, args ...any) error {
+func avStatus(status contract.Status, format string, args ...any) error {
 	return spec.Errorf(status, "CameraAvSettingsUserLevelManagement: "+format, args...)
 }
 
@@ -571,40 +570,40 @@ func avStatus(status im.StatusCode, format string, args ...any) error {
 func (a *AvSettings) mptzSetPosition(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[avdef.MptzSetPositionRequest](fields)
 	if !ok {
-		return nil, avStatus(im.StatusInvalidCommand, "MPTZSetPosition payload %T", fields)
+		return nil, avStatus(contract.StatusInvalidCommand, "MPTZSetPosition payload %T", fields)
 	}
 	a.mu.Lock()
 	panMin, panMax, tiltMin, tiltMax, zoomMax, moving := a.panMin, a.panMax, a.tiltMin, a.tiltMax, a.zoomMax, a.movement == avdef.PhysicalMovementMoving
 	a.mu.Unlock()
 	if req.Pan != nil { // :733-746
 		if !a.HasFeature(avdef.FeatureMechanicalPan) {
-			return nil, avStatus(im.StatusInvalidCommand, "Pan without MechanicalPan")
+			return nil, avStatus(contract.StatusInvalidCommand, "Pan without MechanicalPan")
 		}
 		if *req.Pan > panMax || *req.Pan < panMin {
-			return nil, avStatus(im.StatusConstraintError, "Pan %d outside %d to %d", *req.Pan, panMin, panMax)
+			return nil, avStatus(contract.StatusConstraintError, "Pan %d outside %d to %d", *req.Pan, panMin, panMax)
 		}
 	}
 	if req.Tilt != nil { // :748-761
 		if !a.HasFeature(avdef.FeatureMechanicalTilt) {
-			return nil, avStatus(im.StatusInvalidCommand, "Tilt without MechanicalTilt")
+			return nil, avStatus(contract.StatusInvalidCommand, "Tilt without MechanicalTilt")
 		}
 		if *req.Tilt > tiltMax || *req.Tilt < tiltMin {
-			return nil, avStatus(im.StatusConstraintError, "Tilt %d outside %d to %d", *req.Tilt, tiltMin, tiltMax)
+			return nil, avStatus(contract.StatusConstraintError, "Tilt %d outside %d to %d", *req.Tilt, tiltMin, tiltMax)
 		}
 	}
 	if req.Zoom != nil { // :763-777
 		if !a.HasFeature(avdef.FeatureMechanicalZoom) {
-			return nil, avStatus(im.StatusInvalidCommand, "Zoom without MechanicalZoom")
+			return nil, avStatus(contract.StatusInvalidCommand, "Zoom without MechanicalZoom")
 		}
 		if *req.Zoom > zoomMax || *req.Zoom < ZoomMinValue {
-			return nil, avStatus(im.StatusConstraintError, "Zoom %d outside %d to %d", *req.Zoom, ZoomMinValue, zoomMax)
+			return nil, avStatus(contract.StatusConstraintError, "Zoom %d outside %d to %d", *req.Zoom, ZoomMinValue, zoomMax)
 		}
 	}
 	if req.Pan == nil && req.Tilt == nil && req.Zoom == nil { // :780
-		return nil, avStatus(im.StatusInvalidCommand, "MPTZSetPosition names no value")
+		return nil, avStatus(contract.StatusInvalidCommand, "MPTZSetPosition names no value")
 	}
 	if moving { // :788
-		return nil, avStatus(im.StatusBusy, "the camera is moving")
+		return nil, avStatus(contract.StatusBusy, "the camera is moving")
 	}
 	if err := a.mech.MptzSetPosition(ctx, avdef.MPTZStruct(req)); err != nil { // :797-802
 		return nil, portError("MPTZSetPosition", err)
@@ -622,7 +621,7 @@ func (a *AvSettings) mptzSetPosition(ctx context.Context, fields any) (any, erro
 func (a *AvSettings) mptzRelativeMove(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[avdef.MptzRelativeMoveRequest](fields)
 	if !ok {
-		return nil, avStatus(im.StatusInvalidCommand, "MPTZRelativeMove payload %T", fields)
+		return nil, avStatus(contract.StatusInvalidCommand, "MPTZRelativeMove payload %T", fields)
 	}
 	a.mu.Lock()
 	panMin, panMax, tiltMin, tiltMax, zoomMax, moving := int(a.panMin), int(a.panMax), int(a.tiltMin), int(a.tiltMax), int(a.zoomMax), a.movement == avdef.PhysicalMovementMoving
@@ -632,39 +631,39 @@ func (a *AvSettings) mptzRelativeMove(ctx context.Context, fields any) (any, err
 	var newZoom *uint8
 	if req.PanDelta != nil { // :833-862
 		if !a.HasFeature(avdef.FeatureMechanicalPan) {
-			return nil, avStatus(im.StatusInvalidCommand, "PanDelta without MechanicalPan")
+			return nil, avStatus(contract.StatusInvalidCommand, "PanDelta without MechanicalPan")
 		}
 		d, span := int(*req.PanDelta), panMax-panMin
 		if d > span || d < -span {
-			return nil, avStatus(im.StatusConstraintError, "PanDelta %d outside ±%d", d, span)
+			return nil, avStatus(contract.StatusConstraintError, "PanDelta %d outside ±%d", d, span)
 		}
 		newPan = ptr(int16(min(max(int(deref(pos.Pan))+d, panMin), panMax))) //nolint:gosec // held to the int16 limits
 	}
 	if req.TiltDelta != nil { // :864-894
 		if !a.HasFeature(avdef.FeatureMechanicalTilt) {
-			return nil, avStatus(im.StatusInvalidCommand, "TiltDelta without MechanicalTilt")
+			return nil, avStatus(contract.StatusInvalidCommand, "TiltDelta without MechanicalTilt")
 		}
 		d, span := int(*req.TiltDelta), tiltMax-tiltMin
 		if d > span || d < -span {
-			return nil, avStatus(im.StatusConstraintError, "TiltDelta %d outside ±%d", d, span)
+			return nil, avStatus(contract.StatusConstraintError, "TiltDelta %d outside ±%d", d, span)
 		}
 		newTilt = ptr(int16(min(max(int(deref(pos.Tilt))+d, tiltMin), tiltMax))) //nolint:gosec // held to the int16 limits
 	}
 	if req.ZoomDelta != nil { // :896-928
 		if !a.HasFeature(avdef.FeatureMechanicalZoom) {
-			return nil, avStatus(im.StatusInvalidCommand, "ZoomDelta without MechanicalZoom")
+			return nil, avStatus(contract.StatusInvalidCommand, "ZoomDelta without MechanicalZoom")
 		}
 		d, span := int(*req.ZoomDelta), zoomMax-1
 		if d > span || d < -span {
-			return nil, avStatus(im.StatusConstraintError, "ZoomDelta %d outside ±%d", d, span)
+			return nil, avStatus(contract.StatusConstraintError, "ZoomDelta %d outside ±%d", d, span)
 		}
 		newZoom = ptr(uint8(min(max(int(deref(pos.Zoom))+d, 1), zoomMax))) //nolint:gosec // held to 1 to ZoomMax, a uint8
 	}
 	if req.PanDelta == nil && req.TiltDelta == nil && req.ZoomDelta == nil { // :931
-		return nil, avStatus(im.StatusInvalidCommand, "MPTZRelativeMove names no delta")
+		return nil, avStatus(contract.StatusInvalidCommand, "MPTZRelativeMove names no delta")
 	}
 	if moving { // :939
-		return nil, avStatus(im.StatusBusy, "the camera is moving")
+		return nil, avStatus(contract.StatusBusy, "the camera is moving")
 	}
 	if err := a.mech.MptzRelativeMove(ctx, avdef.MPTZStruct{Pan: newPan, Tilt: newTilt, Zoom: newZoom}); err != nil { // :949-954
 		return nil, portError("MPTZRelativeMove", err)
@@ -683,7 +682,7 @@ func deref[T any](p *T) T {
 // checkPresetID holds a preset id to 1 to MaxPresets (CONSTRAINT_ERROR).
 func (a *AvSettings) checkPresetID(id uint8) error {
 	if id < 1 || id > a.maxPresets {
-		return avStatus(im.StatusConstraintError, "preset %d outside 1 to %d", id, a.maxPresets)
+		return avStatus(contract.StatusConstraintError, "preset %d outside 1 to %d", id, a.maxPresets)
 	}
 	return nil
 }
@@ -696,7 +695,7 @@ func (a *AvSettings) checkPresetID(id uint8) error {
 func (a *AvSettings) mptzMoveToPreset(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[avdef.MptzMoveToPresetRequest](fields)
 	if !ok {
-		return nil, avStatus(im.StatusInvalidCommand, "MPTZMoveToPreset payload %T", fields)
+		return nil, avStatus(contract.StatusInvalidCommand, "MPTZMoveToPreset payload %T", fields)
 	}
 	if err := a.checkPresetID(req.PresetId); err != nil { // :975
 		return nil, err
@@ -710,10 +709,10 @@ func (a *AvSettings) mptzMoveToPreset(ctx context.Context, fields any) (any, err
 	moving := a.movement == avdef.PhysicalMovementMoving
 	a.mu.Unlock()
 	if i < 0 { // :981-996
-		return nil, avStatus(im.StatusNotFound, "no preset %d", req.PresetId)
+		return nil, avStatus(contract.StatusNotFound, "no preset %d", req.PresetId)
 	}
 	if moving { // :1000
-		return nil, avStatus(im.StatusBusy, "the camera is moving")
+		return nil, avStatus(contract.StatusBusy, "the camera is moving")
 	}
 	if err := a.presets.MptzMoveToPreset(ctx, req.PresetId, settings); err != nil { // :1012-1017
 		return nil, portError("MPTZMoveToPreset", err)
@@ -730,7 +729,7 @@ func (a *AvSettings) mptzMoveToPreset(ctx context.Context, fields any) (any, err
 func (a *AvSettings) mptzSavePreset(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[avdef.MptzSavePresetRequest](fields)
 	if !ok {
-		return nil, avStatus(im.StatusInvalidCommand, "MPTZSavePreset payload %T", fields)
+		return nil, avStatus(contract.StatusInvalidCommand, "MPTZSavePreset payload %T", fields)
 	}
 	a.mu.Lock()
 	id := a.currentPresetID
@@ -747,7 +746,7 @@ func (a *AvSettings) mptzSavePreset(ctx context.Context, fields any) (any, error
 	full := len(a.mptzPresets) >= int(a.maxPresets)
 	a.mu.Unlock()
 	if !updating && full { // :1064-1073
-		return nil, avStatus(im.StatusResourceExhausted, "every one of %d presets is taken", a.maxPresets)
+		return nil, avStatus(contract.StatusResourceExhausted, "every one of %d presets is taken", a.maxPresets)
 	}
 	if err := a.presets.MptzSavePreset(ctx, id); err != nil { // :1078-1083
 		return nil, portError("MPTZSavePreset", err)
@@ -774,7 +773,7 @@ func (a *AvSettings) mptzSavePreset(ctx context.Context, fields any) (any, error
 func (a *AvSettings) mptzRemovePreset(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[avdef.MptzRemovePresetRequest](fields)
 	if !ok {
-		return nil, avStatus(im.StatusInvalidCommand, "MPTZRemovePreset payload %T", fields)
+		return nil, avStatus(contract.StatusInvalidCommand, "MPTZRemovePreset payload %T", fields)
 	}
 	if err := a.checkPresetID(req.PresetId); err != nil { // :1151
 		return nil, err
@@ -783,7 +782,7 @@ func (a *AvSettings) mptzRemovePreset(ctx context.Context, fields any) (any, err
 	found := slices.ContainsFunc(a.mptzPresets, func(p avdef.MPTZPresetStruct) bool { return p.PresetId == req.PresetId })
 	a.mu.Unlock()
 	if !found { // :1162-1166
-		return nil, avStatus(im.StatusNotFound, "no preset %d", req.PresetId)
+		return nil, avStatus(contract.StatusNotFound, "no preset %d", req.PresetId)
 	}
 	if err := a.presets.MptzRemovePreset(ctx, req.PresetId); err != nil { // :1170-1175
 		return nil, portError("MPTZRemovePreset", err)
@@ -801,10 +800,10 @@ func (a *AvSettings) mptzRemovePreset(ctx context.Context, fields any) (any, err
 func (a *AvSettings) dptzSetViewport(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[avdef.DptzSetViewportRequest](fields)
 	if !ok {
-		return nil, avStatus(im.StatusInvalidCommand, "DPTZSetViewport payload %T", fields)
+		return nil, avStatus(contract.StatusInvalidCommand, "DPTZSetViewport payload %T", fields)
 	}
 	if !a.knownVideoStreamID(req.VideoStreamId) { // :1207
-		return nil, avStatus(im.StatusNotFound, "no DPTZ stream %d", req.VideoStreamId)
+		return nil, avStatus(contract.StatusNotFound, "no DPTZ stream %d", req.VideoStreamId)
 	}
 	if err := a.digital.DptzSetViewport(ctx, req.VideoStreamId, req.Viewport); err != nil { // :1212
 		return nil, portError("DPTZSetViewport", err)
@@ -824,13 +823,13 @@ func (a *AvSettings) dptzSetViewport(ctx context.Context, fields any) (any, erro
 func (a *AvSettings) dptzRelativeMove(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[avdef.DptzRelativeMoveRequest](fields)
 	if !ok {
-		return nil, avStatus(im.StatusInvalidCommand, "DPTZRelativeMove payload %T", fields)
+		return nil, avStatus(contract.StatusInvalidCommand, "DPTZRelativeMove payload %T", fields)
 	}
 	if req.ZoomDelta != nil && (*req.ZoomDelta < -100 || *req.ZoomDelta > 100) { // :1235-1243
-		return nil, avStatus(im.StatusConstraintError, "ZoomDelta %d outside -100 to 100", *req.ZoomDelta)
+		return nil, avStatus(contract.StatusConstraintError, "ZoomDelta %d outside -100 to 100", *req.ZoomDelta)
 	}
 	if !a.knownVideoStreamID(req.VideoStreamId) { // :1247
-		return nil, avStatus(im.StatusNotFound, "no DPTZ stream %d", req.VideoStreamId)
+		return nil, avStatus(contract.StatusNotFound, "no DPTZ stream %d", req.VideoStreamId)
 	}
 	viewport, err := a.digital.DptzRelativeMove(ctx, req) // :1253
 	if err != nil {

@@ -63,15 +63,15 @@ func TestReadAccessDeclarerIsAskedBeforeTheRead(t *testing.T) {
 	concrete := concreteAttrPath(2, 0xFFF1FC05, 1)
 
 	res := d.Read(fabric2, contract.SubjectOf(fabric2), concrete)
-	if len(res) != 1 || res[0].Status != im.StatusUnsupportedAccess || srv.reads.Load() != 0 {
+	if len(res) != 1 || res[0].Status != contract.StatusUnsupportedAccess || srv.reads.Load() != 0 {
 		t.Fatalf("concrete refused read: %+v, server reads %d — want one UnsupportedAccess, no read", res, srv.reads.Load())
 	}
-	if st := d.AttributePathStatus(fabric2, contract.SubjectOf(fabric2), concrete); st != im.StatusUnsupportedAccess {
+	if st := d.AttributePathStatus(fabric2, contract.SubjectOf(fabric2), concrete); st != contract.StatusUnsupportedAccess {
 		t.Errorf("AttributePathStatus = %v, want UnsupportedAccess", st)
 	}
 	// Through the IM read: the status reaches the wire as the path's.
 	rd := im.HandleReadRequest(fabric2, d, contract.SubjectOf(fabric2), im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{concrete}})
-	if len(rd.Reports) != 1 || !rd.Reports[0].IsStatus || rd.Reports[0].Status.Status != im.StatusUnsupportedAccess {
+	if len(rd.Reports) != 1 || !rd.Reports[0].IsStatus || rd.Reports[0].Status.Status != contract.StatusUnsupportedAccess {
 		t.Errorf("IM read reports %+v, want one UnsupportedAccess status", rd.Reports)
 	}
 	// Wildcards: attribute 1 left out, attribute 0 (and the globals) read.
@@ -85,13 +85,13 @@ func TestReadAccessDeclarerIsAskedBeforeTheRead(t *testing.T) {
 			}
 		}
 	}
-	if got := d.Read(fabric2, contract.SubjectOf(fabric2), concreteAttrPath(2, 0xFFF1FC05, 0)); len(got) != 1 || got[0].Status != im.StatusSuccess {
+	if got := d.Read(fabric2, contract.SubjectOf(fabric2), concreteAttrPath(2, 0xFFF1FC05, 0)); len(got) != 1 || got[0].Status != contract.StatusSuccess {
 		t.Errorf("an admitted attribute: %+v", got)
 	}
-	if got := d.Read(fabric1, contract.SubjectOf(fabric1), concrete); len(got) != 1 || got[0].Status != im.StatusSuccess {
+	if got := d.Read(fabric1, contract.SubjectOf(fabric1), concrete); len(got) != 1 || got[0].Status != contract.StatusSuccess {
 		t.Errorf("the admitted fabric: %+v", got)
 	}
-	if got := d.Read(context.Background(), contract.InternalSubject(), concrete); len(got) != 1 || got[0].Status != im.StatusSuccess {
+	if got := d.Read(context.Background(), contract.InternalSubject(), concrete); len(got) != 1 || got[0].Status != contract.StatusSuccess {
 		t.Errorf("a local read: %+v", got)
 	}
 }

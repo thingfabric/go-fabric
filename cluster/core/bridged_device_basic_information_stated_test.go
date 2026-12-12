@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestBridgedBasicInfoServesNodeLabelAndSerialNumberOnlyWhenStated (review
@@ -41,7 +40,7 @@ func TestBridgedBasicInfoServesNodeLabelAndSerialNumberOnlyWhenStated(t *testing
 		t.Error("NodeLabel reportable although not served")
 	}
 	_, err = b.MatterWrite(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}), bdbidef.AttrNodeLabel, "kitchen")
-	if statusOf(err) != im.StatusUnsupportedAttribute {
+	if statusOf(err) != contract.StatusUnsupportedAttribute {
 		t.Errorf("NodeLabel write when not served: %v, want UNSUPPORTED_ATTRIBUTE", err)
 	}
 

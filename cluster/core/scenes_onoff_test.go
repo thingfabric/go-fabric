@@ -16,7 +16,6 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestScenesManagementGlobalSceneWithOnOff runs the global-scene paths of
@@ -71,7 +70,7 @@ func TestScenesManagementGlobalSceneWithOnOff(t *testing.T) {
 		t.Fatal(err)
 	}
 	v := view.(core.ViewSceneResponse) //nolint:forcetypeassert // ViewScene answers a ViewSceneResponse
-	if v.Status != im.StatusSuccess || v.SceneName != "Global Scene" || v.TransitionTime != 0 ||
+	if v.Status != contract.StatusSuccess || v.SceneName != "Global Scene" || v.TransitionTime != 0 ||
 		len(v.ExtensionFieldSets) != 1 || v.ExtensionFieldSets[0].ClusterID != 0x0006 || v.ExtensionFieldSets[0].AttributeValueList[0].Unsigned != 1 {
 		t.Fatalf("global scene %+v", v)
 	}

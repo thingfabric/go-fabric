@@ -11,9 +11,9 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -82,7 +82,7 @@ func TestCommissionerReachReadsConcretePaths(t *testing.T) {
 			continue
 		}
 		if w.status {
-			if s := rep.Statuses[0]; len(rep.Statuses) != 1 || s.Path.Cluster != w.cluster || s.Path.Attribute != w.attr || s.Status != im.StatusUnsupportedCluster {
+			if s := rep.Statuses[0]; len(rep.Statuses) != 1 || s.Path.Cluster != w.cluster || s.Path.Attribute != w.attr || s.Status != contract.StatusUnsupportedCluster {
 				t.Errorf("read of 0x%04X/0x%04X: %+v, want UNSUPPORTED_CLUSTER", w.cluster, w.attr, rep.Statuses)
 			}
 			continue

@@ -17,7 +17,6 @@ import (
 	ep "thingfabric.dev/go-fabric/cluster/spec/energypreference"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -145,7 +144,7 @@ type preferenceSink struct{ s *PreferenceServer }
 func (p preferenceSink) MatterWriteAttribute(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	index, _ := value.(uint8)
 	if n := p.s.lengths[attrID]; int(index) >= n {
-		return spec.Errorf(im.StatusConstraintError, "EnergyPreference: index %d outside a list of %d", index, n)
+		return spec.Errorf(contract.StatusConstraintError, "EnergyPreference: index %d outside a list of %d", index, n)
 	}
 	if p.s.changer == nil {
 		return nil

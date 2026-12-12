@@ -119,7 +119,7 @@ func TestGroupKeyManagementTooManyGroupKeys(t *testing.T) {
 		}
 	}
 	_, err = gkm.MatterInvoke(ctx, 0x00, keySetWrite(gkmKeySet(3)))
-	if statusOf(err) != im.StatusResourceExhausted { // 0x89, code 137
+	if statusOf(err) != contract.StatusResourceExhausted { // 0x89, code 137
 		t.Errorf("KeySetWrite 3: %v, want ResourceExhausted (137)", err)
 	}
 }

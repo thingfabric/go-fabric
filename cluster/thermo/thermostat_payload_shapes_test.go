@@ -145,7 +145,7 @@ func TestSetpointRaiseLowerRejectsAPayloadItCannotRead(t *testing.T) {
 			if !errors.As(err, &status) {
 				t.Fatalf("err = %v (%T), want an im.StatusCodeError", err, err)
 			}
-			if got := status.MatterStatusCode(); got != im.StatusInvalidCommand {
+			if got := status.MatterStatusCode(); got != contract.StatusInvalidCommand {
 				t.Errorf("status = %v, want InvalidCommand", got)
 			}
 			if got := readInt16(t, srv, attrOccupiedHeatingSetpint); got != 2000 {
@@ -195,7 +195,7 @@ func TestSetpointRaiseLowerCoolOnlyRejectsHeatMode(t *testing.T) {
 	if !errors.As(err, &status) {
 		t.Fatalf("err = %v (%T), want an im.StatusCodeError", err, err)
 	}
-	if got := status.MatterStatusCode(); got != im.StatusInvalidCommand {
+	if got := status.MatterStatusCode(); got != contract.StatusInvalidCommand {
 		t.Errorf("status = %v, want InvalidCommand", got)
 	}
 }
@@ -215,7 +215,7 @@ func TestThermostatUnknownCommandIsUnsupported(t *testing.T) {
 	if !errors.As(err, &status) {
 		t.Fatalf("err = %v (%T), want an im.StatusCodeError", err, err)
 	}
-	if got := status.MatterStatusCode(); got != im.StatusUnsupportedCommand {
+	if got := status.MatterStatusCode(); got != contract.StatusUnsupportedCommand {
 		t.Errorf("status = %v, want UnsupportedCommand", got)
 	}
 }
@@ -378,7 +378,7 @@ func TestThermostatCoolOnlySystemModeGuard(t *testing.T) {
 		if !errors.As(err, &status) {
 			t.Fatalf("SystemMode %d: err = %v (%T), want an im.StatusCodeError", mode, err, err)
 		}
-		if got := status.MatterStatusCode(); got != im.StatusConstraintError {
+		if got := status.MatterStatusCode(); got != contract.StatusConstraintError {
 			t.Errorf("SystemMode %d: status = %v, want ConstraintError", mode, got)
 		}
 	}

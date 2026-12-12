@@ -22,7 +22,6 @@ import (
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -70,7 +69,7 @@ func DecodePresets(b []byte) ([]tdef.PresetStruct, error) {
 
 // asStatus is the IM status an error carries, if any ([specserver.CarriesStatus]:
 // a host's contract.StatusError or an im.StatusCodeError).
-func asStatus(err error) (im.StatusCode, bool) {
+func asStatus(err error) (contract.Status, bool) {
 	if specserver.CarriesStatus(err) {
 		return specserver.StatusOf(err), true
 	}
@@ -86,7 +85,7 @@ func presetsValue(v any) ([]tdef.PresetStruct, error) {
 	case []tdef.PresetStruct:
 		return x, nil
 	}
-	return nil, spec.Errorf(im.StatusConstraintError, "thermo: Presets value %T is not a list of PresetStruct", v)
+	return nil, spec.Errorf(contract.StatusConstraintError, "thermo: Presets value %T is not a list of PresetStruct", v)
 }
 
 // handleKey is a handle's map key (matter.js Bytes.toHex).
@@ -168,67 +167,67 @@ func (r presetRules) validatePresetWrite(presets, old []tdef.PresetStruct, seedi
 		if !p.PresetHandle.Null {
 			key := handleKey(p.PresetHandle.Value)
 			if seen[key] {
-				return spec.Errorf(im.StatusConstraintError, "Duplicate presetHandle %s in new Presets", key)
+				return spec.Errorf(contract.StatusConstraintError, "Duplicate presetHandle %s in new Presets", key)
 			}
 			oldPreset, known := oldByHandle[key]
 			switch {
 			case known:
 				if !p.BuiltIn.Null && oldPreset.BuiltIn != p.BuiltIn {
-					return spec.Errorf(im.StatusConstraintError, "Cannot change built-in status of preset with presetHandle %s", key)
+					return spec.Errorf(contract.StatusConstraintError, "Cannot change built-in status of preset with presetHandle %s", key)
 				}
 			case seeding:
 				// Initial seeding, where the application states the presets
 				// the device ships with.
 			case !issued[key]:
-				return spec.Errorf(im.StatusNotFound, "Preset with presetHandle %s does not exist in old Presets, cannot add new Presets with non-null presetHandle", key)
+				return spec.Errorf(contract.StatusNotFound, "Preset with presetHandle %s does not exist in old Presets, cannot add new Presets with non-null presetHandle", key)
 			case builtIn:
 				// The handle is one this write asked for, so the preset is
 				// an addition whatever it now carries.
-				return spec.Errorf(im.StatusConstraintError, "Can not add a new built-in preset")
+				return spec.Errorf(contract.StatusConstraintError, "Can not add a new built-in preset")
 			}
 			seen[key] = true
 		} else if builtIn {
-			return spec.Errorf(im.StatusConstraintError, "Can not add a new built-in preset")
+			return spec.Errorf(contract.StatusConstraintError, "Can not add a new built-in preset")
 		}
 
 		t, ok := types[p.PresetScenario]
 		if !ok {
-			return spec.Errorf(im.StatusConstraintError, "No PresetType defined for scenario %s", scenario)
+			return spec.Errorf(contract.StatusConstraintError, "No PresetType defined for scenario %s", scenario)
 		}
 		if name != nil && t.PresetTypeFeatures&tdef.PresetTypeFeaturesSupportsNames == 0 {
-			return spec.Errorf(im.StatusConstraintError, "Preset names are not supported for scenario %s", scenario)
+			return spec.Errorf(contract.StatusConstraintError, "Preset names are not supported for scenario %s", scenario)
 		}
 		// Mirrors matter.js ThermostatServer.ts:1919-1932 at b25ed960
 		// (#validatePresetWriteRequest): the total and the per-scenario
 		// count, for this appended preset.
 		if index+1 > r.numberOfPresets {
-			return spec.Errorf(im.StatusResourceExhausted, "Number of presets (%d) exceeds NumberOfPresets (%d)", len(presets), r.numberOfPresets)
+			return spec.Errorf(contract.StatusResourceExhausted, "Number of presets (%d) exceeds NumberOfPresets (%d)", len(presets), r.numberOfPresets)
 		}
 		if count := counts[p.PresetScenario]; count == int(t.NumberOfPresets) {
-			return spec.Errorf(im.StatusResourceExhausted, "Number of presets (%d) for scenario %s exceeds allowed number (%d)", count+1, scenario, t.NumberOfPresets)
+			return spec.Errorf(contract.StatusResourceExhausted, "Number of presets (%d) for scenario %s exceeds allowed number (%d)", count+1, scenario, t.NumberOfPresets)
 		}
 		counts[p.PresetScenario]++
 		// The specification counts null — "no name" — as a value that may
 		// not repeat within a scenario (:1934-1943 at b25ed960).
 		if slices.ContainsFunc(names[p.PresetScenario], func(n *string) bool { return equalName(n, name) }) {
-			return spec.Errorf(im.StatusConstraintError, "Duplicate preset name %s for scenario %s", nameJSON(name), scenario)
+			return spec.Errorf(contract.StatusConstraintError, "Duplicate preset name %s for scenario %s", nameJSON(name), scenario)
 		}
 		names[p.PresetScenario] = append(names[p.PresetScenario], name)
 
 		if r.cool {
 			if p.CoolingSetpoint == nil {
-				return spec.Errorf(im.StatusConstraintError, "Preset for scenario %s is missing required coolingSetpoint", scenario)
+				return spec.Errorf(contract.StatusConstraintError, "Preset for scenario %s is missing required coolingSetpoint", scenario)
 			}
 			if c := int(*p.CoolingSetpoint); c < r.coolMin || c > r.coolMax {
-				return spec.Errorf(im.StatusConstraintError, "Preset coolingSetpoint (%d) for scenario %s is out of bounds [%d, %d]", c, scenario, r.coolMin, r.coolMax)
+				return spec.Errorf(contract.StatusConstraintError, "Preset coolingSetpoint (%d) for scenario %s is out of bounds [%d, %d]", c, scenario, r.coolMin, r.coolMax)
 			}
 		}
 		if r.heat {
 			if p.HeatingSetpoint == nil {
-				return spec.Errorf(im.StatusConstraintError, "Preset for scenario %s is missing required heatingSetpoint", scenario)
+				return spec.Errorf(contract.StatusConstraintError, "Preset for scenario %s is missing required heatingSetpoint", scenario)
 			}
 			if h := int(*p.HeatingSetpoint); h < r.heatMin || h > r.heatMax {
-				return spec.Errorf(im.StatusConstraintError, "Preset heatingSetpoint (%d) for scenario %s is out of bounds [%d, %d]", h, scenario, r.heatMin, r.heatMax)
+				return spec.Errorf(contract.StatusConstraintError, "Preset heatingSetpoint (%d) for scenario %s is out of bounds [%d, %d]", h, scenario, r.heatMin, r.heatMax)
 			}
 		}
 	}
@@ -293,7 +292,7 @@ func normalizePresetCommit(presets, old []tdef.PresetStruct, seeding bool, issue
 	}
 	for _, o := range old {
 		if !o.BuiltIn.Null && o.BuiltIn.Value && !o.PresetHandle.Null && !newBuiltIn[handleKey(o.PresetHandle.Value)] {
-			return spec.Errorf(im.StatusConstraintError, "Cannot remove built-in preset with presetHandle %s", handleKey(o.PresetHandle.Value))
+			return spec.Errorf(contract.StatusConstraintError, "Cannot remove built-in preset with presetHandle %s", handleKey(o.PresetHandle.Value))
 		}
 	}
 	// The specification refuses the removal of the active preset, not a
@@ -301,7 +300,7 @@ func normalizePresetCommit(presets, old []tdef.PresetStruct, seeding bool, issue
 	if active != nil && !handles[handleKey(active)] && slices.ContainsFunc(old, func(o tdef.PresetStruct) bool {
 		return !o.PresetHandle.Null && bytes.Equal(o.PresetHandle.Value, active)
 	}) {
-		return spec.Errorf(im.StatusInvalidInState, "Cannot remove preset %s while it is the active preset", handleKey(active))
+		return spec.Errorf(contract.StatusInvalidInState, "Cannot remove preset %s while it is the active preset", handleKey(active))
 	}
 	return nil
 }
@@ -398,7 +397,7 @@ func (s *ThermostatServer) SetPresets(ctx context.Context, presets []tdef.Preset
 // (internal/changetx); nil outside one.
 func (s *ThermostatServer) setPresets(ctx context.Context, tx *changetx.Tx, presets []tdef.PresetStruct) error {
 	if s.features&tdef.FeaturePresets == 0 {
-		return spec.Errorf(im.StatusUnsupportedAttribute, "thermo: Presets needs the Presets feature")
+		return spec.Errorf(contract.StatusUnsupportedAttribute, "thermo: Presets needs the Presets feature")
 	}
 	s.op.Lock()
 	defer s.op.Unlock()
@@ -435,7 +434,7 @@ func (s *ThermostatServer) SetActivePresetHandle(ctx context.Context, handle []b
 // (internal/changetx); nil outside one.
 func (s *ThermostatServer) setActivePresetHandle(ctx context.Context, tx *changetx.Tx, handle []byte) error {
 	if s.features&tdef.FeaturePresets == 0 {
-		return spec.Errorf(im.StatusUnsupportedAttribute, "thermo: ActivePresetHandle needs the Presets feature")
+		return spec.Errorf(contract.StatusUnsupportedAttribute, "thermo: ActivePresetHandle needs the Presets feature")
 	}
 	if handle != nil {
 		if _, err := s.inst.CheckValue(tdef.AttrActivePresetHandle, handle, nil); err != nil {
@@ -469,7 +468,7 @@ func (s *ThermostatServer) setActivePresetHandle(ctx context.Context, tx *change
 // method's documented contract (:505-521).
 func (s *ThermostatServer) ActivatePreset(ctx context.Context, handle []byte) error {
 	if s.features&tdef.FeaturePresets == 0 {
-		return spec.Errorf(im.StatusUnsupportedCommand, "thermo: SetActivePresetRequest needs the Presets feature")
+		return spec.Errorf(contract.StatusUnsupportedCommand, "thermo: SetActivePresetRequest needs the Presets feature")
 	}
 	handle = bytes.Clone(handle) // nil stays null, an empty handle empty
 	s.op.Lock()
@@ -578,7 +577,7 @@ func presetRequest(fields any) (tdef.SetActivePresetRequestRequest, error) {
 			return *v, nil
 		}
 	}
-	return tdef.SetActivePresetRequestRequest{}, spec.Errorf(im.StatusInvalidCommand, "thermo: SetActivePresetRequest carried %T", fields)
+	return tdef.SetActivePresetRequestRequest{}, spec.Errorf(contract.StatusInvalidCommand, "thermo: SetActivePresetRequest carried %T", fields)
 }
 
 // handleSetActivePresetRequest is matter.js setActivePresetRequest
@@ -627,7 +626,7 @@ func (s *ThermostatServer) activatePreset(ctx context.Context, handle []byte) er
 	unoccupied := !s.occupiedLocked()
 	s.mu.RUnlock()
 	if handle != nil && preset == nil {
-		return spec.Errorf(im.StatusInvalidCommand, "Requested PresetHandle not found")
+		return spec.Errorf(contract.StatusInvalidCommand, "Requested PresetHandle not found")
 	}
 	s.logger().Info("matter.thermostat.active_preset", slog.String("preset_handle", handleKey(handle)))
 

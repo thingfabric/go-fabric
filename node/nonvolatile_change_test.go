@@ -42,7 +42,7 @@ var nvHeat = nvCase{key: "thermo", build: nvDevice(device.NewThermostat, thermos
 func nvRaise(t *testing.T, n *node.Node, ep datatype.EndpointNumber) {
 	t.Helper()
 	res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Invoke(t.Context(), contract.InternalSubject(), im.ConcreteCommandPath{Endpoint: ep, Cluster: thermostatdef.ClusterID, Command: thermostatdef.CmdSetpointRaiseLower}, thermostatdef.SetpointRaiseLowerRequest{Mode: thermostatdef.SetpointRaiseLowerModeHeat, Amount: 10})
-	if res.Status != im.StatusSuccess {
+	if res.Status != contract.StatusSuccess {
 		t.Fatalf("SetpointRaiseLower: %v", res.Status)
 	}
 }
@@ -76,14 +76,14 @@ func TestNonVolatileChangeSurvivesARestart(t *testing.T) {
 	}{
 		"command": {tc: nvHeat, paths: []func(datatype.EndpointNumber) im.ConcreteAttributePath{heat}, change: func(t *testing.T, n *node.Node, ep datatype.EndpointNumber) {
 			t.Helper()
-			if st := dispatchWrite(t, n, heat(ep), int64(2100)); st != im.StatusSuccess {
+			if st := dispatchWrite(t, n, heat(ep), int64(2100)); st != contract.StatusSuccess {
 				t.Fatalf("write: %v", st)
 			}
 			nvRaise(t, n, ep)
 		}},
 		"host set": {tc: nvHeat, paths: []func(datatype.EndpointNumber) im.ConcreteAttributePath{heat}, change: func(t *testing.T, n *node.Node, ep datatype.EndpointNumber) {
 			t.Helper()
-			if st := dispatchWrite(t, n, heat(ep), int64(2100)); st != im.StatusSuccess {
+			if st := dispatchWrite(t, n, heat(ep), int64(2100)); st != contract.StatusSuccess {
 				t.Fatalf("write: %v", st)
 			}
 			srv := n.Bridge().Topology().FindByID(ep).Source.(*device.Device).Server(thermostatdef.ClusterID)
@@ -93,10 +93,10 @@ func TestNonVolatileChangeSurvivesARestart(t *testing.T) {
 		}},
 		"companion": {tc: auto, paths: []func(datatype.EndpointNumber) im.ConcreteAttributePath{heat, cool}, change: func(t *testing.T, n *node.Node, ep datatype.EndpointNumber) {
 			t.Helper()
-			if st := dispatchWrite(t, n, heat(ep), int64(2300)); st != im.StatusSuccess {
+			if st := dispatchWrite(t, n, heat(ep), int64(2300)); st != contract.StatusSuccess {
 				t.Fatalf("write heat: %v", st)
 			}
-			if st := dispatchWrite(t, n, cool(ep), int64(2400)); st != im.StatusSuccess {
+			if st := dispatchWrite(t, n, cool(ep), int64(2400)); st != contract.StatusSuccess {
 				t.Fatalf("write cool: %v", st)
 			}
 		}},
@@ -143,7 +143,7 @@ func TestNonVolatileRejoinKeepsTheServedValue(t *testing.T) {
 	}
 	ep, _ := endpointOf(t, n, nvHeat.key)
 	path := attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint)
-	if st := dispatchWrite(t, n, path, int64(2100)); st != im.StatusSuccess {
+	if st := dispatchWrite(t, n, path, int64(2100)); st != contract.StatusSuccess {
 		t.Fatalf("write: %v", st)
 	}
 	nvRaise(t, n, ep)
@@ -174,7 +174,7 @@ func TestNonVolatileForgottenDeviceIsReleased(t *testing.T) {
 	cfg.Store = node.StorePorts{Credentials: mem, Endpoints: epmem.New()}
 	n, ep := nvRun(t, cfg, nvHeat)
 	path := attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint)
-	if st := dispatchWrite(t, n, path, int64(2100)); st != im.StatusSuccess {
+	if st := dispatchWrite(t, n, path, int64(2100)); st != contract.StatusSuccess {
 		t.Fatalf("write: %v", st)
 	}
 	srv := n.Bridge().Topology().FindByID(ep).Source.(*device.Device).Server(thermostatdef.ClusterID)
@@ -203,10 +203,10 @@ func nvForgetCase(t *testing.T, n *node.Node, ep datatype.EndpointNumber) (heat,
 	heatPath := attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint)
 	labelPath := attrPath(ep, userlabeldef.ClusterID, userlabeldef.AttrLabelList)
 	heat, labels = dispatchRead(t, n, heatPath), dispatchRead(t, n, labelPath)
-	if s := dispatchWrite(t, n, heatPath, int64(2100)); s != im.StatusSuccess {
+	if s := dispatchWrite(t, n, heatPath, int64(2100)); s != contract.StatusSuccess {
 		t.Fatalf("write heat: %v", s)
 	}
-	if s := dispatchWrite(t, n, labelPath, spec.List[userlabeldef.LabelStruct]{{Label: "room", Value: "attic"}}); s != im.StatusSuccess {
+	if s := dispatchWrite(t, n, labelPath, spec.List[userlabeldef.LabelStruct]{{Label: "room", Value: "attic"}}); s != contract.StatusSuccess {
 		t.Fatalf("write labels: %v", s)
 	}
 	return heat, labels
@@ -289,7 +289,7 @@ func TestNonVolatileForgetReportsAStoreError(t *testing.T) {
 	cfg := minimalConfig(nil)
 	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	n, ep := nvRun(t, cfg, nvHeat)
-	if s := dispatchWrite(t, n, attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint), int64(2100)); s != im.StatusSuccess {
+	if s := dispatchWrite(t, n, attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint), int64(2100)); s != contract.StatusSuccess {
 		t.Fatalf("write: %v", s)
 	}
 	st.refuse.Store(true)
@@ -308,7 +308,7 @@ func TestNonVolatileChangeOwedWhileTheStoreRefuses(t *testing.T) {
 	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	n, ep := nvRun(t, cfg, nvHeat)
 	path := attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint)
-	if s := dispatchWrite(t, n, path, int64(2100)); s != im.StatusSuccess {
+	if s := dispatchWrite(t, n, path, int64(2100)); s != contract.StatusSuccess {
 		t.Fatalf("write: %v", s)
 	}
 	st.refuse.Store(true)
@@ -348,7 +348,7 @@ func TestNonVolatileHostRootServerIsTheHosts(t *testing.T) {
 	c.RootServers = []contract.ClusterServer{hostFan(t)}
 	n, _ := nvRun(t, c, nvCase{})
 	before := dispatchRead(t, n, path)
-	if s := dispatchWrite(t, n, path, uint64(1)); s != im.StatusSuccess {
+	if s := dispatchWrite(t, n, path, uint64(1)); s != contract.StatusSuccess {
 		t.Fatalf("write: %v", s)
 	}
 	if err := n.Stop(t.Context()); err != nil {
@@ -389,15 +389,15 @@ func TestNonVolatileWriteNotHeldBehindAnotherAttributesVeto(t *testing.T) {
 	}
 	slowEP, _ := endpointOf(t, n, "slow")
 	quickEP, _ := endpointOf(t, n, "quick")
-	write := func(ep datatype.EndpointNumber, level uint64, out chan<- im.StatusCode) {
+	write := func(ep datatype.EndpointNumber, level uint64, out chan<- contract.Status) {
 		res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Write(ctx, contract.InternalSubject(), attrPath(ep, levelcontroldef.ClusterID, levelcontroldef.AttrStartUpCurrentLevel), im.AttributeValue{Value: level})
-		status := im.StatusFailure
+		status := contract.StatusFailure
 		if len(res) == 1 {
 			status = res[0].Status
 		}
 		out <- status
 	}
-	slowDone, quickDone := make(chan im.StatusCode, 1), make(chan im.StatusCode, 1)
+	slowDone, quickDone := make(chan contract.Status, 1), make(chan contract.Status, 1)
 	go write(slowEP, 10, slowDone)
 	<-entered
 	go write(quickEP, 20, quickDone)
@@ -406,7 +406,7 @@ func TestNonVolatileWriteNotHeldBehindAnotherAttributesVeto(t *testing.T) {
 	defer cancel()
 	select {
 	case s := <-quickDone:
-		if s != im.StatusSuccess {
+		if s != contract.StatusSuccess {
 			t.Errorf("the other endpoint's write: %v", s)
 		}
 	case <-wait.Done():
@@ -417,7 +417,7 @@ func TestNonVolatileWriteNotHeldBehindAnotherAttributesVeto(t *testing.T) {
 		return
 	}
 	close(release)
-	if s := <-slowDone; s != im.StatusSuccess {
+	if s := <-slowDone; s != contract.StatusSuccess {
 		t.Errorf("the vetoed write: %v", s)
 	}
 }
@@ -500,10 +500,10 @@ func TestNonVolatileRestoreStoresNoValueNobodyChose(t *testing.T) {
 		return attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedCoolingSetpoint)
 	}
 	n, ep := nvRun(t, cfg, auto)
-	if s := dispatchWrite(t, n, heat(ep), int64(1600)); s != im.StatusSuccess {
+	if s := dispatchWrite(t, n, heat(ep), int64(1600)); s != contract.StatusSuccess {
 		t.Fatalf("write heat: %v", s)
 	}
-	if s := dispatchWrite(t, n, cool(ep), int64(1900)); s != im.StatusSuccess {
+	if s := dispatchWrite(t, n, cool(ep), int64(1900)); s != contract.StatusSuccess {
 		t.Fatalf("write cool: %v", s)
 	}
 	served := []string{dispatchRead(t, n, heat(ep)), dispatchRead(t, n, cool(ep))}
@@ -559,7 +559,7 @@ func TestForgetErasesEveryKeyedRoot(t *testing.T) {
 	n, ep := nvRun(t, cfg, nvHeat)
 	const bdbi, nodeLabel, configVersion = 0x0039, 0x0005, 0x0018
 	declared := dispatchRead(t, n, attrPath(ep, bdbi, nodeLabel))
-	if s := dispatchWrite(t, n, attrPath(ep, bdbi, nodeLabel), "written"); s != im.StatusSuccess {
+	if s := dispatchWrite(t, n, attrPath(ep, bdbi, nodeLabel), "written"); s != contract.StatusSuccess {
 		t.Fatalf("NodeLabel write: %v", s)
 	}
 	keyed := map[store.SettingKey]string{
@@ -637,7 +637,7 @@ func TestNonVolatileWriteOfTheStoredValueStoresNothing(t *testing.T) {
 	n, ep := nvRun(t, cfg, nvHeat)
 	path := attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint)
 	for range 2 {
-		if s := dispatchWrite(t, n, path, int64(2100)); s != im.StatusSuccess {
+		if s := dispatchWrite(t, n, path, int64(2100)); s != contract.StatusSuccess {
 			t.Fatalf("write: %v", s)
 		}
 	}
@@ -665,7 +665,7 @@ func TestNonVolatileWriteOfTheHeldValueStoresNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s := dispatchWrite(t, n, path, held); s != im.StatusSuccess {
+	if s := dispatchWrite(t, n, path, held); s != contract.StatusSuccess {
 		t.Fatalf("write of the held %d: %v", held, s)
 	}
 	if w := st.writes.Load(); w != 0 {
@@ -674,7 +674,7 @@ func TestNonVolatileWriteOfTheHeldValueStoresNothing(t *testing.T) {
 	if _, ok, err := st.GetSetting(t.Context(), store.Setting(st.key)); err != nil || ok {
 		t.Errorf("the key is stored (found %v, %v); want it absent", ok, err)
 	}
-	if s := dispatchWrite(t, n, path, held+100); s != im.StatusSuccess {
+	if s := dispatchWrite(t, n, path, held+100); s != contract.StatusSuccess {
 		t.Fatalf("write of %d: %v", held+100, s)
 	}
 	if v, ok, err := st.GetSetting(t.Context(), store.Setting(st.key)); err != nil || !ok || v != nvStoredTLV(t, held+100) {
@@ -705,7 +705,7 @@ func TestNonVolatileWriteOfTheHeldValueStoresAnOwedKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s := dispatchWrite(t, n, path, held); s != im.StatusSuccess {
+	if s := dispatchWrite(t, n, path, held); s != contract.StatusSuccess {
 		t.Fatalf("write of the held %d: %v", held, s)
 	}
 	if v, ok, err := st.GetSetting(t.Context(), store.Setting(key)); err != nil || !ok || v != nvStoredTLV(t, held) {

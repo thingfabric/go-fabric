@@ -10,6 +10,7 @@ import (
 
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -59,12 +60,12 @@ func TestStoredGroupNameOverSixteenBytesIsServed(t *testing.T) {
 	for _, ch := range res.Fields.Children {
 		switch ch.El.Tag.Number {
 		case 0:
-			status = im.StatusCode(ch.El.Uint).String()
+			status = contract.Status(ch.El.Uint).String()
 		case 2:
 			got = ch.El.String
 		}
 	}
-	if status != im.StatusSuccess.String() || got != name {
+	if status != contract.StatusSuccess.String() || got != name {
 		t.Fatalf("ViewGroupResponse status %s name %q, want SUCCESS %q", status, got, name)
 	}
 

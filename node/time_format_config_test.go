@@ -18,20 +18,19 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
 // tflRead reads one attribute of the root's TimeFormatLocalization as a
 // controller does: its status and, on success, the value formatted.
-func tflRead(t *testing.T, n *node.Node, attr datatype.AttributeID) (status im.StatusCode, value string) {
+func tflRead(t *testing.T, n *node.Node, attr datatype.AttributeID) (status contract.Status, value string) {
 	t.Helper()
 	res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Read(t.Context(), contract.InternalSubject(), attrPath(0, tfldef.ClusterID, attr))
 	if len(res) != 1 {
 		t.Fatalf("read 0x%04x: %d results", attr, len(res))
 	}
-	if res[0].Status != im.StatusSuccess {
+	if res[0].Status != contract.StatusSuccess {
 		return res[0].Status, ""
 	}
 	return res[0].Status, fmt.Sprint(res[0].Value.Value)
@@ -110,7 +109,7 @@ func TestTimeFormatConfig(t *testing.T) {
 			}
 			if tc.noCalendarAttribute {
 				for _, attr := range []uint32{uint32(tfldef.AttrActiveCalendarType), uint32(tfldef.AttrSupportedCalendarTypes)} {
-					if st, v := tflRead(t, n, datatype.AttributeID(attr)); st != im.StatusUnsupportedAttribute {
+					if st, v := tflRead(t, n, datatype.AttributeID(attr)); st != contract.StatusUnsupportedAttribute {
 						t.Errorf("attribute 0x%04x: status %v value %q, want UNSUPPORTED_ATTRIBUTE", attr, st, v)
 					}
 				}
@@ -182,7 +181,7 @@ func TestTimeFormatConfigStoredParityMatterJS(t *testing.T) {
 			return n
 		}
 		first := run([]tfldef.CalendarTypeEnum{tfldef.CalendarTypeGregorian, tfldef.CalendarTypeBuddhist}, nil)
-		if got := dispatchWrite(t, first, attrPath(0, tfldef.ClusterID, tfldef.AttrActiveCalendarType), uint64(tfldef.CalendarTypeBuddhist)); got != im.StatusSuccess {
+		if got := dispatchWrite(t, first, attrPath(0, tfldef.ClusterID, tfldef.AttrActiveCalendarType), uint64(tfldef.CalendarTypeBuddhist)); got != contract.StatusSuccess {
 			t.Fatalf("write of Buddhist: %v", got)
 		}
 		if err := first.Stop(t.Context()); err != nil {

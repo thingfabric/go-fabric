@@ -148,7 +148,7 @@ func partsListOf(t *testing.T, topo *endpoint.Topology, ep datatype.EndpointNumb
 	res := endpoint.NewTopologyDispatcher(topo).Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{
 		Endpoint: ep, Cluster: 0x001D, Attribute: 0x0003, HasEndpoint: true, HasCluster: true, HasAttribute: true,
 	})
-	if len(res) != 1 || res[0].Status != im.StatusSuccess {
+	if len(res) != 1 || res[0].Status != contract.StatusSuccess {
 		t.Fatalf("PartsList of endpoint %d: %+v", ep, res)
 	}
 	l, ok := res[0].Value.Value.([]datatype.EndpointNumber)

@@ -11,7 +11,6 @@ import (
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestIdentifyTypeIsTheConfiguredOne (#137): matter.js's IdentifyServer
@@ -43,8 +42,8 @@ func TestIdentifyTypeIsTheConfiguredOne(t *testing.T) {
 			if !ok || v != uint8(tc.want) {
 				t.Fatalf("IdentifyType = %v (ok %v), want %d", v, ok, tc.want)
 			}
-			if _, err := id.MatterWrite(ctx, identifydef.AttrIdentifyType, uint8(identifydef.IdentifyTypeDisplay)); specserver.StatusOf(err) != im.StatusUnsupportedWrite {
-				t.Fatalf("IdentifyType write: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
+			if _, err := id.MatterWrite(ctx, identifydef.AttrIdentifyType, uint8(identifydef.IdentifyTypeDisplay)); specserver.StatusOf(err) != contract.StatusUnsupportedWrite {
+				t.Fatalf("IdentifyType write: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedWrite)
 			}
 			if v, _ := id.MatterRead(ctx, identifydef.AttrIdentifyType); v != uint8(tc.want) {
 				t.Fatalf("IdentifyType after the refused write = %v, want %d", v, tc.want)

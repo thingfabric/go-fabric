@@ -108,7 +108,7 @@ func ctSleep(d time.Duration) {
 	synctest.Wait()
 }
 
-func statusIs(err error, want im.StatusCode) bool {
+func statusIs(err error, want contract.Status) bool {
 	var sce im.StatusCodeError
 	return errors.As(err, &sce) && sce.MatterStatusCode() == want
 }
@@ -181,11 +181,11 @@ func TestMoveColorTemperatureRateAndStop(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv, _, _ := managedCT(true)
 		for _, mode := range []uint64{1, 3} {
-			if err := ctInvoke(t, srv, ccdef.CmdMoveColorTemperature, moveCT(mode, 0, 0, 0)); !statusIs(err, im.StatusInvalidCommand) {
+			if err := ctInvoke(t, srv, ccdef.CmdMoveColorTemperature, moveCT(mode, 0, 0, 0)); !statusIs(err, contract.StatusInvalidCommand) {
 				t.Errorf("MoveMode %d at Rate 0 = %v, want INVALID_COMMAND", mode, err)
 			}
 		}
-		if err := ctInvoke(t, srv, ccdef.CmdMoveColorTemperature, moveCT(2, 10, 0, 0)); !statusIs(err, im.StatusConstraintError) {
+		if err := ctInvoke(t, srv, ccdef.CmdMoveColorTemperature, moveCT(2, 10, 0, 0)); !statusIs(err, contract.StatusConstraintError) {
 			t.Errorf("MoveMode 2 = %v, want CONSTRAINT_ERROR (not in MoveModeEnum)", err)
 		}
 		if err := ctInvoke(t, srv, ccdef.CmdMoveColorTemperature, moveCT(0, 0, 0, 0)); err != nil {
@@ -233,7 +233,7 @@ func TestStepColorTemperatureReadsPartWay(t *testing.T) {
 			t.Errorf("a step below the command's minimum = %d, want 200 (ColorTemperatureMinimumMireds)", m)
 		}
 		for _, mode := range []uint64{1, 3} {
-			if err := ctInvoke(t, srv, ccdef.CmdStepColorTemperature, stepCT(mode, 0, 0, 0, 0)); !statusIs(err, im.StatusInvalidCommand) {
+			if err := ctInvoke(t, srv, ccdef.CmdStepColorTemperature, stepCT(mode, 0, 0, 0, 0)); !statusIs(err, contract.StatusInvalidCommand) {
 				t.Errorf("StepSize 0 = %v, want INVALID_COMMAND", err)
 			}
 		}
@@ -359,7 +359,7 @@ func TestUnmanagedCommandsApplyAtOnce(t *testing.T) {
 		t.Error("MoveToHue accepted by a CT-only server")
 	}
 	for _, cmd := range []datatype.CommandID{ccdef.CmdMoveToColorTemperature, ccdef.CmdMoveColorTemperature, ccdef.CmdStepColorTemperature} {
-		if err := ctInvoke(t, srv, cmd, "bogus"); !statusIs(err, im.StatusInvalidCommand) {
+		if err := ctInvoke(t, srv, cmd, "bogus"); !statusIs(err, contract.StatusInvalidCommand) {
 			t.Errorf("command 0x%02X with a bogus payload = %v, want INVALID_COMMAND", cmd, err)
 		}
 	}

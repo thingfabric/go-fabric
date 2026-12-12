@@ -10,7 +10,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestRequestFabricNeedsAPeer (Fable W7 C6 A60-R, outside cluster/core):
@@ -23,7 +22,7 @@ func TestRequestFabricNeedsAPeer(t *testing.T) {
 		"the node itself naming fabric 1":   {AuthMode: datatype.AuthModeInternal, Fabric: 1},
 		"no authentication naming fabric 1": {AuthMode: datatype.AuthModeNone, Fabric: 1},
 	} {
-		if _, err := requestFabric(contract.WithSubject(context.Background(), s)); specserver.StatusOf(err) != im.StatusUnsupportedAccess {
+		if _, err := requestFabric(contract.WithSubject(context.Background(), s)); specserver.StatusOf(err) != contract.StatusUnsupportedAccess {
 			t.Errorf("requestFabric for %s = %v, want UnsupportedAccess", name, err)
 		}
 	}

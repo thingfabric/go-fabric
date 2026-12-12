@@ -34,7 +34,7 @@ import (
 // answerOngoingReport answers the ongoing report of sessionID that waits
 // for the peer's StatusResponse with status, as an inbound StatusResponse
 // does (absorbStatusResponse → signalStatusResponseRX).
-func answerOngoingReport(t *testing.T, b *Bridge, sessionID datatype.SessionID, status im.StatusCode) {
+func answerOngoingReport(t *testing.T, b *Bridge, sessionID datatype.SessionID, status contract.Status) {
 	t.Helper()
 	var key mrp.ExchangeKey
 	settle(t, "a report waiting for its StatusResponse", func() bool {
@@ -150,7 +150,7 @@ func TestEventAndAttributeChangeDueTogetherAreOneReportData(t *testing.T) {
 		if !ok {
 			t.Fatal("no report when the floor ended")
 		}
-		answerOngoingReport(t, b, sessionID, im.StatusSuccess)
+		answerOngoingReport(t, b, sessionID, contract.StatusSuccess)
 		<-ticked
 		if !got.HasSubscription || got.SubscriptionID != sub.ID {
 			t.Fatalf("report of subscription %d (present %v), want %d", got.SubscriptionID, got.HasSubscription, sub.ID)

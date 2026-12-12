@@ -7,6 +7,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -20,7 +21,7 @@ func TestAdmCommBusyIsTheClusterSpecificStatus(t *testing.T) {
 	if !errors.As(ErrAdmCommBusy, &cs) {
 		t.Fatal("ErrAdmCommBusy carries no cluster status")
 	}
-	if code, has := cs.MatterClusterStatus(); cs.MatterStatusCode() != im.StatusFailure || !has || code != 0x02 {
+	if code, has := cs.MatterClusterStatus(); cs.MatterStatusCode() != contract.StatusFailure || !has || code != 0x02 {
 		t.Fatalf("Busy = status %v, cluster status %#x (%v); want FAILURE with 0x02", cs.MatterStatusCode(), code, has)
 	}
 }

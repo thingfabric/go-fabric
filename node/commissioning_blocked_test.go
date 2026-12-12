@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/core"
 	admincommdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
@@ -90,7 +91,7 @@ func TestCommissioningBlockedRefusesAdministrator(t *testing.T) {
 		CommissioningTimeout: 180, PakePasscodeVerifier: verifier, Discriminator: 0x0133, Iterations: 1000, Salt: salt,
 	}, interaction.InvokeOptions{Timed: true, TimedTimeout: 5 * time.Second})
 	var se *interaction.StatusError
-	if !errors.As(err, &se) || se.Status != im.StatusFailure || se.ClusterStatus != nil {
+	if !errors.As(err, &se) || se.Status != contract.StatusFailure || se.ClusterStatus != nil {
 		t.Fatalf("OpenCommissioningWindow while blocked: %v, want FAILURE without a cluster status", err)
 	}
 	if n.Bridge().CommissioningWindow().IsOpen() {

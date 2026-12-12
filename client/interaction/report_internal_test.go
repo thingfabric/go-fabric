@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -55,7 +56,7 @@ func TestAssemblerTagCompression(t *testing.T) {
 	compressed.TagCompression = true
 	status := im.AttributeReport{
 		IsStatus: true, Path: im.ConcreteAttributePath{Attribute: 0x4001, HasAttribute: true}, TagCompression: true,
-		Status: im.StatusIB{Status: im.StatusUnsupportedAttribute, ClusterStatus: 1, HasClusterStatus: true},
+		Status: im.StatusIB{Status: contract.StatusUnsupportedAttribute, ClusterStatus: 1, HasClusterStatus: true},
 	}
 	a.add(&im.ReportData{Reports: []im.AttributeReport{
 		{TagCompression: true, Path: full(9, 9, 9), Value: im.AttributeValue{Value: uintNode(9)}}, // no previous path
@@ -135,7 +136,7 @@ func TestAssemblerEvents(t *testing.T) {
 		{Path: path, Number: 2, Timestamp: 30, Received: &im.ReceivedEventData{HasEpochTimestamp: true, DeltaSystemTimestamp: 40, HasDeltaSystemTimestamp: true, HasData: true}, Data: im.AttributeValue{Value: uintNode(5)}},
 		{Path: path, Number: 3, Received: &im.ReceivedEventData{DeltaSystemTimestamp: 50, HasDeltaSystemTimestamp: true}},
 		{Path: im.ConcreteEventPath{Cluster: 0x3B, HasCluster: true}, Number: 4},
-		{Path: path, IsStatus: true, Status: im.StatusIB{Status: im.StatusUnsupportedEvent, ClusterStatus: 2, HasClusterStatus: true}},
+		{Path: path, IsStatus: true, Status: im.StatusIB{Status: contract.StatusUnsupportedEvent, ClusterStatus: 2, HasClusterStatus: true}},
 	}})
 	r := a.report
 	if len(r.Events) != 3 || len(r.EventStatuses) != 1 {
@@ -150,7 +151,7 @@ func TestAssemblerEvents(t *testing.T) {
 	if e := r.Events[2]; e.Timestamp != 50 {
 		t.Fatalf("third %+v", e)
 	}
-	if s := r.EventStatuses[0]; s.Status != im.StatusUnsupportedEvent || *s.ClusterStatus != 2 || r.Empty() {
+	if s := r.EventStatuses[0]; s.Status != contract.StatusUnsupportedEvent || *s.ClusterStatus != 2 || r.Empty() {
 		t.Fatalf("status %+v", s)
 	}
 }

@@ -15,7 +15,6 @@ import (
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -186,8 +185,8 @@ func TestClosureControlMoveToAndStopFailWithoutAHandler(t *testing.T) {
 	if _, err := srv.MatterInvoke(
 		context.Background(), closuredef.CmdMoveTo,
 		closuredef.MoveToRequest{Position: &pos},
-	); specserver.StatusOf(err) != im.StatusInvalidInState {
-		t.Errorf("MoveTo on an unready closure without a handler: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidInState)
+	); specserver.StatusOf(err) != contract.StatusInvalidInState {
+		t.Errorf("MoveTo on an unready closure without a handler: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusInvalidInState)
 	}
 	// The state must not claim a move that never left the process.
 	if raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrMainState); !ok ||
@@ -202,8 +201,8 @@ func TestClosureControlMoveToAndStopFailWithoutAHandler(t *testing.T) {
 	srv.SetMainState(closuredef.MainStateMoving)
 	if _, err := srv.MatterInvoke(
 		context.Background(), closuredef.CmdStop, nil,
-	); specserver.StatusOf(err) != im.StatusFailure {
-		t.Errorf("Stop of a moving closure without a handler: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
+	); specserver.StatusOf(err) != contract.StatusFailure {
+		t.Errorf("Stop of a moving closure without a handler: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusFailure)
 	}
 }
 

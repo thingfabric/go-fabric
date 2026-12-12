@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -41,7 +42,7 @@ func subscribeOnConnW2B2b(t *testing.T, b *Bridge, exchange datatype.ExchangeID,
 
 // onlyStatusW2B2b asserts c carried exactly one datagram, a
 // StatusResponse, and returns its status.
-func onlyStatusW2B2b(t *testing.T, c *fakeConn) im.StatusCode {
+func onlyStatusW2B2b(t *testing.T, c *fakeConn) contract.Status {
 	t.Helper()
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -85,25 +86,25 @@ func TestSubscribeGatesAnswerBeforeTheRegistrationW2B2b(t *testing.T) {
 		cases := []struct {
 			name string
 			req  im.SubscribeRequest
-			want im.StatusCode
+			want contract.Status
 		}{
 			// No path at all: InvalidAction from the empty gate, not the
 			// manager's Failure (:2170).
-			{"empty", im.SubscribeRequest{MaxIntervalCeiling: 60}, im.StatusInvalidAction},
+			{"empty", im.SubscribeRequest{MaxIntervalCeiling: 60}, contract.StatusInvalidAction},
 			// Wildcard cluster with a concrete non-global attribute: the
 			// illegal-path gate's InvalidAction (:2180).
 			{"illegal", im.SubscribeRequest{
 				AttributeRequests:  []im.ConcreteAttributePath{{HasEndpoint: true, Endpoint: 0, HasAttribute: true, Attribute: 0}},
 				MaxIntervalCeiling: 60,
-			}, im.StatusInvalidAction},
+			}, contract.StatusInvalidAction},
 			// Exactly MaxReadPaths paths is within the bound: the request
 			// reaches the manager, whose refusal is Failure (:2150, :2236).
-			{"at the path bound", im.SubscribeRequest{AttributeRequests: noMatchPathsW2B2b(im.MaxReadPaths), MaxIntervalCeiling: 60}, im.StatusFailure},
+			{"at the path bound", im.SubscribeRequest{AttributeRequests: noMatchPathsW2B2b(im.MaxReadPaths), MaxIntervalCeiling: 60}, contract.StatusFailure},
 			// One more is PathsExhausted.
-			{"beyond the path bound", im.SubscribeRequest{AttributeRequests: noMatchPathsW2B2b(im.MaxReadPaths + 1), MaxIntervalCeiling: 60}, im.StatusPathsExhausted},
+			{"beyond the path bound", im.SubscribeRequest{AttributeRequests: noMatchPathsW2B2b(im.MaxReadPaths + 1), MaxIntervalCeiling: 60}, contract.StatusPathsExhausted},
 			// The manager's refusal is answered with its status, not by
 			// carrying on to the no-match gate's InvalidAction (:2236).
-			{"manager refuses", im.SubscribeRequest{AttributeRequests: noMatchPathsW2B2b(1), MaxIntervalCeiling: 60}, im.StatusFailure},
+			{"manager refuses", im.SubscribeRequest{AttributeRequests: noMatchPathsW2B2b(1), MaxIntervalCeiling: 60}, contract.StatusFailure},
 		}
 		for i, tc := range cases {
 			c, err := subscribeOnConnW2B2b(t, b, datatype.ExchangeID(0x4100+i), tc.req)
@@ -138,7 +139,7 @@ func TestSubscribeBeyondTheChunkWaitBoundIsBusyW2B2b(t *testing.T) {
 		if err != nil {
 			t.Fatalf("handleSubscribeRequest: %v", err)
 		}
-		if got := onlyStatusW2B2b(t, c); got != im.StatusBusy {
+		if got := onlyStatusW2B2b(t, c); got != contract.StatusBusy {
 			t.Fatalf("answered %v, want Busy", got)
 		}
 	})
@@ -186,7 +187,7 @@ func TestRejectSubscribeStatusDischargesTheOwedAckW2B2b(t *testing.T) {
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: exchange, Initiator: true}
 
 		tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchange, Initiator: false}, 7, time.Now())
-		if err := b.rejectSubscribeStatus(&connRoute{conn: &fakeConn{}}, hdr, proto, "test", im.StatusInvalidAction); err != nil {
+		if err := b.rejectSubscribeStatus(&connRoute{conn: &fakeConn{}}, hdr, proto, "test", contract.StatusInvalidAction); err != nil {
 			t.Fatalf("rejectSubscribeStatus: %v", err)
 		}
 		if tracker.Owes(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchange, Initiator: false}) {
@@ -197,7 +198,7 @@ func TestRejectSubscribeStatusDischargesTheOwedAckW2B2b(t *testing.T) {
 		// acknowledgement stays owed.
 		tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchange + 1, Initiator: false}, 8, time.Now())
 		proto.ExchangeID = exchange + 1
-		if err := b.rejectSubscribeStatus(&connRoute{}, hdr, proto, "test", im.StatusInvalidAction); err == nil {
+		if err := b.rejectSubscribeStatus(&connRoute{}, hdr, proto, "test", contract.StatusInvalidAction); err == nil {
 			t.Error("a refusal with no route to the peer returned no error")
 		}
 		if !tracker.Owes(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchange + 1, Initiator: false}) {
@@ -255,7 +256,7 @@ func TestSubscribeAtQuotaMatchingNothingEvictsNobodyW2B2b(t *testing.T) {
 		if err != nil {
 			t.Fatalf("handleSubscribeRequest: %v", err)
 		}
-		if got := onlyStatusW2B2b(t, c); got != im.StatusInvalidAction {
+		if got := onlyStatusW2B2b(t, c); got != contract.StatusInvalidAction {
 			t.Errorf("answered %v, want InvalidAction", got)
 		}
 		if _, err := mgr.Get(oldest.ID); err != nil {
@@ -281,7 +282,7 @@ func (c *failingSecondSendConnW2B2b) Send(msg []byte) error {
 		return errNoRoute
 	}
 	_ = c.fakeConn.Send(msg)
-	c.b.signalStatusResponseRX(paseTestSessionID, c.exchange, false, im.StatusSuccess)
+	c.b.signalStatusResponseRX(paseTestSessionID, c.exchange, false, contract.StatusSuccess)
 	return nil
 }
 

@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
@@ -507,7 +508,7 @@ func assertUnsupportedOpcodeAnswered(t *testing.T, opcode uint8, sessionID datat
 	if !ok || proto.Opcode != im.OpcodeStatusResponse {
 		t.Fatalf("opcode %#x as initiator: no StatusResponse (got %#x, %v)", opcode, proto.Opcode, ok)
 	}
-	if status := decodeStatusResponseCode(t, payload); status != im.StatusInvalidAction {
+	if status := decodeStatusResponseCode(t, payload); status != contract.StatusInvalidAction {
 		t.Errorf("opcode %#x: status = %v, want InvalidAction", opcode, status)
 	}
 	responder := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
@@ -569,7 +570,7 @@ func TestDispatch_IMSubscribeReplies(t *testing.T) {
 		if rproto.Opcode != im.OpcodeStatusResponse {
 			t.Fatalf("reply opcode = 0x%02X, want StatusResponse (0x%02X) — an empty Subscribe must be rejected, not established", rproto.Opcode, im.OpcodeStatusResponse)
 		}
-		if status := decodeStatusResponseCode(t, got[hdrLen+protoLen:]); status != im.StatusInvalidAction {
+		if status := decodeStatusResponseCode(t, got[hdrLen+protoLen:]); status != contract.StatusInvalidAction {
 			t.Errorf("StatusResponse status = %v, want StatusInvalidAction (0x80)", status)
 		}
 	})
@@ -634,7 +635,7 @@ func TestCheckTimedGate_UntimedRequestWithPriorRejects(t *testing.T) {
 	if !gated {
 		t.Fatal("untimed/with-prior: gated=false, want true")
 	}
-	if status != im.StatusTimedRequestMismatch {
+	if status != contract.StatusTimedRequestMismatch {
 		t.Errorf("status = %v, want StatusTimedRequestMismatch (0xC9)", status)
 	}
 	if _, ok := b.routing.timedDeadlines.Load(timedKey{sessionID: 1, exchangeID: 7}); ok {
@@ -653,7 +654,7 @@ func TestCheckTimedGate_TimedFlagWithoutPriorRejects(t *testing.T) {
 	if !gated {
 		t.Fatal("timed without prior: gated=false, want true")
 	}
-	if status != im.StatusTimedRequestMismatch {
+	if status != contract.StatusTimedRequestMismatch {
 		t.Errorf("status = %v, want StatusTimedRequestMismatch (0xC9)", status)
 	}
 }
@@ -669,7 +670,7 @@ func TestCheckTimedGate_ExpiredDeadlineRejects(t *testing.T) {
 	if !gated {
 		t.Fatal("expired: gated=false, want true")
 	}
-	if status != im.StatusTimeout {
+	if status != contract.StatusTimeout {
 		t.Errorf("status = %v, want StatusTimeout (0x94)", status)
 	}
 	if _, ok := b.routing.timedDeadlines.Load(timedKey{sessionID: 2, exchangeID: 11}); ok {
@@ -693,7 +694,7 @@ func TestCheckTimedGate_ValidDeadlineProceeds(t *testing.T) {
 	}
 	// Re-check on the same exchange now reads as missing-prior.
 	status, gated := b.checkTimedGate(true, 3, 13)
-	if !gated || status != im.StatusTimedRequestMismatch {
+	if !gated || status != contract.StatusTimedRequestMismatch {
 		t.Errorf("re-check: gated=%v status=%v, want gated=true status=TimedRequestMismatch", gated, status)
 	}
 }
@@ -719,7 +720,7 @@ func TestTimedRequest_SessionScopeIsolation(t *testing.T) {
 	if !gated {
 		t.Fatal("session B: gated=false, want true (different session must not consume session A's deadline)")
 	}
-	if status != im.StatusTimedRequestMismatch {
+	if status != contract.StatusTimedRequestMismatch {
 		t.Errorf("session B: status=%v, want StatusTimedRequestMismatch", status)
 	}
 	// Session A's deadline must still be present — session B's miss must not

@@ -6,6 +6,7 @@ package im
 import (
 	"fmt"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -292,7 +293,7 @@ func (rep EventReport) marshal(enc *tlv.Encoder, valueWriter EventDataWriter) {
 				// EventStatusIB FAILURE, as the report chunker answers
 				// it (internal/reportchunk, resolver.event).
 				rewindOrPanic(enc, mark)
-				EventReport{Path: rep.Path, IsStatus: true, Status: StatusIB{Status: StatusFailure}}.marshal(enc, valueWriter)
+				EventReport{Path: rep.Path, IsStatus: true, Status: StatusIB{Status: contract.StatusFailure}}.marshal(enc, valueWriter)
 				return
 			}
 		}

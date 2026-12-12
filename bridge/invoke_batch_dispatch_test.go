@@ -26,6 +26,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
@@ -134,7 +135,7 @@ func TestDispatchInvokeRequest_BatchMissingCommandRef_RejectsInvalidAction(t *te
 			t.Fatal("expected a StatusResponse(InvalidAction), got no reply")
 		}
 		status := decodeWriteChunkedStatusResponse(t, got)
-		if status != im.StatusInvalidAction {
+		if status != contract.StatusInvalidAction {
 			t.Errorf("StatusResponse status = %v, want StatusInvalidAction (0x80)", status)
 		}
 	})
@@ -172,7 +173,7 @@ func TestDispatchInvokeRequest_BatchExceedsMaxPaths_RejectsInvalidAction(t *test
 			t.Fatal("expected a StatusResponse(InvalidAction), got no reply")
 		}
 		status := decodeWriteChunkedStatusResponse(t, got)
-		if status != im.StatusInvalidAction {
+		if status != contract.StatusInvalidAction {
 			t.Errorf("StatusResponse status = %v, want StatusInvalidAction (0x80)", status)
 		}
 	})

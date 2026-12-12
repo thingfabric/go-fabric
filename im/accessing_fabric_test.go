@@ -23,12 +23,12 @@ type grantingDispatcher struct {
 }
 
 func (d *grantingDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
-	return []ReadResult{{Path: p, Status: StatusSuccess}}
+	return []ReadResult{{Path: p, Status: contract.StatusSuccess}}
 }
 
 func (d *grantingDispatcher) Write(_ context.Context, subject contract.Subject, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
 	d.written = append(d.written, p)
-	return []WriteResult{{Path: p, Status: StatusSuccess}}
+	return []WriteResult{{Path: p, Status: contract.StatusSuccess}}
 }
 
 func (d *grantingDispatcher) Invoke(ctx context.Context, subject contract.Subject, p ConcreteCommandPath, _ any) InvokeResult {
@@ -66,10 +66,10 @@ func (d *grantingDispatcher) WriteAuthorized(ctx context.Context, subject contra
 	return out
 }
 
-func (d *grantingDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.Privilege) StatusCode {
+func (d *grantingDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.Privilege) contract.Status {
 	fabric := subject.Fabric
 	d.checked = append(d.checked, uint8(fabric))
-	return StatusSuccess
+	return contract.StatusSuccess
 }
 
 var (
@@ -126,7 +126,7 @@ func TestGatesTreatAnUnresolvableFabricAsNoFabric(t *testing.T) {
 		resp := HandleInvokeRequest(pase, d, contract.SubjectOf(pase), InvokeRequest{Invokes: []CommandInvocation{{
 			Path: ConcreteCommandPath{Endpoint: 0, Cluster: datatype.ClusterID(groupKeyManagement), Command: datatype.CommandID(keySetRead)},
 		}}})
-		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != StatusUnsupportedAccess || len(d.invoked) != 0 {
+		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != contract.StatusUnsupportedAccess || len(d.invoked) != 0 {
 			t.Errorf("fabric %d, PASE: KeySetRead answered %+v and ran %v, want UnsupportedAccess and no dispatch", index, resp.Responses, d.invoked)
 		}
 		d = &grantingDispatcher{}
@@ -141,7 +141,7 @@ func TestGatesTreatAnUnresolvableFabricAsNoFabric(t *testing.T) {
 		resp = HandleInvokeRequest(cas, d, contract.SubjectOf(cas), InvokeRequest{Invokes: []CommandInvocation{{
 			Path: ConcreteCommandPath{Endpoint: 2, Cluster: datatype.ClusterID(onOff), Command: datatype.CommandID(toggle)},
 		}}})
-		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != StatusUnsupportedAccess || len(d.invoked) != 0 || len(d.checked) != 0 {
+		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != contract.StatusUnsupportedAccess || len(d.invoked) != 0 || len(d.checked) != 0 {
 			t.Errorf("fabric %d, not PASE: Toggle answered %+v, ran %v, asked the ACL for %v; want UnsupportedAccess, no dispatch, no ACL lookup", index, resp.Responses, d.invoked, d.checked)
 		}
 		d = &grantingDispatcher{}
@@ -153,7 +153,7 @@ func TestGatesTreatAnUnresolvableFabricAsNoFabric(t *testing.T) {
 		wr := HandleWrite(cas, d, contract.SubjectOf(cas), WriteRequest{Writes: []AttributeWrite{{
 			Path: ConcreteAttributePath{Endpoint: 2, Cluster: datatype.ClusterID(onOff), Attribute: datatype.AttributeID(onTime), HasEndpoint: true, HasCluster: true, HasAttribute: true},
 		}}}).Response
-		if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusUnsupportedAccess || len(d.written) != 0 || len(d.checked) != 0 {
+		if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != contract.StatusUnsupportedAccess || len(d.written) != 0 || len(d.checked) != 0 {
 			t.Errorf("fabric %d, not PASE: OnTime write answered %+v, stored %v, asked the ACL for %v", index, wr.Responses, d.written, d.checked)
 		}
 		d = &grantingDispatcher{}
@@ -164,7 +164,7 @@ func TestGatesTreatAnUnresolvableFabricAsNoFabric(t *testing.T) {
 			t.Errorf("fabric %d, not PASE: wildcard OnTime write stored %v, asked the ACL for %v", index, d.written, d.checked)
 		}
 		d = &grantingDispatcher{}
-		if got := checkSubjectACL(cas, d, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(index), NodeID: 0x77}, 2, datatype.ClusterID(onOff), 1); got != StatusUnsupportedAccess || len(d.checked) != 0 {
+		if got := checkSubjectACL(cas, d, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(index), NodeID: 0x77}, 2, datatype.ClusterID(onOff), 1); got != contract.StatusUnsupportedAccess || len(d.checked) != 0 {
 			t.Errorf("fabric %d: checkSubjectACL = %v after asking the ACL for %v, want UnsupportedAccess without a lookup", index, got, d.checked)
 		}
 
@@ -173,7 +173,7 @@ func TestGatesTreatAnUnresolvableFabricAsNoFabric(t *testing.T) {
 		wr = HandleWrite(pase, d, contract.SubjectOf(pase), WriteRequest{Writes: []AttributeWrite{{
 			Path: ConcreteAttributePath{Endpoint: 0, Cluster: datatype.ClusterID(groupKeyManagement), Attribute: datatype.AttributeID(groupKeyMap), HasEndpoint: true, HasCluster: true, HasAttribute: true},
 		}}}).Response
-		if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusUnsupportedAccess || len(d.written) != 0 {
+		if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != contract.StatusUnsupportedAccess || len(d.written) != 0 {
 			t.Errorf("fabric %d, PASE: GroupKeyMap write answered %+v and stored %v", index, wr.Responses, d.written)
 		}
 
@@ -202,28 +202,28 @@ func TestGatesPassAnAccessingFabric(t *testing.T) {
 		resp := HandleInvokeRequest(pase, d, contract.SubjectOf(pase), InvokeRequest{Invokes: []CommandInvocation{{
 			Path: ConcreteCommandPath{Endpoint: 0, Cluster: 0x003F, Command: 0x01},
 		}}})
-		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != StatusSuccess || len(d.invoked) != 1 {
+		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != contract.StatusSuccess || len(d.invoked) != 1 {
 			t.Errorf("fabric %d, PASE after AddNOC: KeySetRead answered %+v, ran %v", index, resp.Responses, d.invoked)
 		}
 		d = &grantingDispatcher{}
 		resp = HandleInvokeRequest(cas, d, contract.SubjectOf(cas), InvokeRequest{Invokes: []CommandInvocation{{
 			Path: ConcreteCommandPath{Endpoint: 2, Cluster: 0x0006, Command: 0x02},
 		}}})
-		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != StatusSuccess || len(d.invoked) != 1 || len(d.checked) == 0 || d.checked[0] != index {
+		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != contract.StatusSuccess || len(d.invoked) != 1 || len(d.checked) == 0 || d.checked[0] != index {
 			t.Errorf("fabric %d, CASE: Toggle answered %+v, ran %v, asked the ACL for %v", index, resp.Responses, d.invoked, d.checked)
 		}
 		d = &grantingDispatcher{}
 		wr := HandleWrite(cas, d, contract.SubjectOf(cas), WriteRequest{Writes: []AttributeWrite{{
 			Path: ConcreteAttributePath{Endpoint: 2, Cluster: 0x0006, Attribute: 0x4001, HasEndpoint: true, HasCluster: true, HasAttribute: true},
 		}}}).Response
-		if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusSuccess || len(d.written) != 1 {
+		if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != contract.StatusSuccess || len(d.written) != 1 {
 			t.Errorf("fabric %d, CASE: OnTime write answered %+v, stored %v", index, wr.Responses, d.written)
 		}
 		d = &grantingDispatcher{}
 		wr = HandleWrite(pase, d, contract.SubjectOf(pase), WriteRequest{Writes: []AttributeWrite{{
 			Path: ConcreteAttributePath{Endpoint: 0, Cluster: 0x003F, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true},
 		}}}).Response
-		if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusSuccess || len(d.written) != 1 {
+		if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != contract.StatusSuccess || len(d.written) != 1 {
 			t.Errorf("fabric %d, PASE after AddNOC: GroupKeyMap write answered %+v, stored %v", index, wr.Responses, d.written)
 		}
 		d = &grantingDispatcher{}

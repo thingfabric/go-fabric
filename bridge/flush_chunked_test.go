@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
@@ -101,7 +102,7 @@ func TestChunkedFlushAwaitsTheLastChunk(t *testing.T) {
 					if events != 0 {
 						t.Fatalf("chunk %d announces more and carries %d events, want the Leave last", chunks-1, events)
 					}
-					b.signalStatusResponseRX(sessionID, exch, true, im.StatusSuccess)
+					b.signalStatusResponseRX(sessionID, exch, true, contract.StatusSuccess)
 					exch, more, events = readFlushChunk(t, peerConn, peerSess)
 					chunks++
 				}
@@ -130,7 +131,7 @@ func TestChunkedFlushAwaitsTheLastChunk(t *testing.T) {
 				default:
 				}
 				if tc.answered {
-					if !b.signalStatusResponseRX(sessionID, exch, true, im.StatusSuccess) {
+					if !b.signalStatusResponseRX(sessionID, exch, true, contract.StatusSuccess) {
 						t.Fatal("the last chunk's answer found no waiter")
 					}
 				} else {
@@ -141,7 +142,7 @@ func TestChunkedFlushAwaitsTheLastChunk(t *testing.T) {
 				case <-ctx.Done():
 					t.Fatal("the flush did not end")
 				}
-				if b.signalStatusResponseRX(sessionID, exch, true, im.StatusSuccess) {
+				if b.signalStatusResponseRX(sessionID, exch, true, contract.StatusSuccess) {
 					t.Fatal("the flush's waiter stayed armed after it ended")
 				}
 			})

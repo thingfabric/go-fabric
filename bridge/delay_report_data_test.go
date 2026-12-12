@@ -79,9 +79,9 @@ func TestInvokeDelayReportDataDefersSubscriptions(t *testing.T) {
 // deferDispatcher resolves OnOff on endpoint 7 only.
 type deferDispatcher struct{ paritytest.Dispatcher }
 
-func (deferDispatcher) CommandPathStatus(p im.ConcreteCommandPath) im.StatusCode {
+func (deferDispatcher) CommandPathStatus(p im.ConcreteCommandPath) contract.Status {
 	if p.Endpoint == 7 && p.Cluster == 0x0006 {
-		return im.StatusSuccess
+		return contract.StatusSuccess
 	}
-	return im.StatusUnsupportedEndpoint
+	return contract.StatusUnsupportedEndpoint
 }

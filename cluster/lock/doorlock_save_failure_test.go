@@ -13,7 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/lock"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -51,7 +51,7 @@ func TestUnlockWhoseRecordsAreNotSavedKeepsThePhysicalOutcome(t *testing.T) {
 
 	err := f.unlockScheduled()
 	var se *interaction.StatusError
-	if !errors.As(err, &se) || se.Status != im.StatusFailure {
+	if !errors.As(err, &se) || se.Status != contract.StatusFailure {
 		t.Fatalf("unlock with records not saved: %v, want FAILURE", err)
 	}
 	if got := f.userStatus(); got != lockdef.UserStatusOccupiedDisabled {

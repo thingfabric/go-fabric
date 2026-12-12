@@ -132,7 +132,7 @@ func wholePath(enc *tlv.Encoder) {
 // CHIP_ERROR_INVALID_INTEGER_VALUE); matter.js reads both as a 32-bit enum
 // (packages/types/src/protocol/types/TlvStatus.ts:15-16,
 // packages/types/src/tlv/TlvNumber.ts:303 at db91886c), which this module's
-// 8-bit StatusCode cannot hold.
+// 8-bit contract.Status cannot hold.
 func TestClientDecodersRefuseOutOfRangeIntegers(t *testing.T) {
 	t.Parallel()
 	report := func(b []byte) error {

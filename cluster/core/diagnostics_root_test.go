@@ -15,7 +15,6 @@ import (
 	swdiagdef "thingfabric.dev/go-fabric/cluster/spec/softwarediagnostics"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 type heap struct {
@@ -80,7 +79,7 @@ func TestParityMatterJS_SoftwareDiagnostics(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, swdiagdef.CmdResetWatermarks, nil); err == nil {
 		t.Error("ResetWatermarks error not answered")
 	}
-	if _, err := bare.MatterInvoke(ctx, swdiagdef.CmdResetWatermarks, nil); statusOf(err) != im.StatusUnsupportedCommand {
+	if _, err := bare.MatterInvoke(ctx, swdiagdef.CmdResetWatermarks, nil); statusOf(err) != contract.StatusUnsupportedCommand {
 		t.Errorf("ResetWatermarks without WTRMRK: %v", err)
 	}
 }

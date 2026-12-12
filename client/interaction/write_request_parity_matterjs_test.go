@@ -25,6 +25,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -46,7 +47,7 @@ func writeCaptured(t *testing.T, writes []interaction.WriteRequest, opts interac
 			t.Fatal(err)
 		}
 		timedMs = uint32(tr.TimeoutMs)
-		s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, im.StatusSuccess))
+		s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, contract.StatusSuccess))
 		req = s.next(t)
 	}
 	if req.proto.Opcode != im.OpcodeWriteRequest {

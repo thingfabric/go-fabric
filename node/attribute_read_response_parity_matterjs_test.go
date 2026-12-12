@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -112,7 +113,7 @@ func TestAttributeReadResponseParity(t *testing.T) {
 		m := newMockPair(t, mockOptions{})
 		p := vendorName
 		p.Endpoint = 2
-		assertOneStatus(t, m, p, im.StatusUnsupportedEndpoint, datatype.PrivilegeAdminister)
+		assertOneStatus(t, m, p, contract.StatusUnsupportedEndpoint, datatype.PrivilegeAdminister)
 	})
 
 	t.Run("reads non-existent concrete attribute", func(t *testing.T) {
@@ -121,7 +122,7 @@ func TestAttributeReadResponseParity(t *testing.T) {
 		// Go node always serves it (cluster/core/basic_information.go), so
 		// the port reads ManufacturingDate (11), absent on both.
 		m := newMockPair(t, mockOptions{light: true})
-		assertOneStatus(t, m, attrPath(0, basicinfo.ClusterID, basicinfo.AttrManufacturingDate), im.StatusUnsupportedAttribute, datatype.PrivilegeAdminister)
+		assertOneStatus(t, m, attrPath(0, basicinfo.ClusterID, basicinfo.AttrManufacturingDate), contract.StatusUnsupportedAttribute, datatype.PrivilegeAdminister)
 	})
 
 	t.Run("reads model-known absent high-privilege attribute as unsupported attribute for view-only subject", func(t *testing.T) {
@@ -129,7 +130,7 @@ func TestAttributeReadResponseParity(t *testing.T) {
 		m := newMockPair(t, mockOptions{light: true})
 		// GeneralCommissioning.TCAcceptedVersion: read privilege
 		// Administer, absent without the TC feature.
-		assertOneStatus(t, m, attrPath(0, gencomm.ClusterID, gencomm.AttrTcAcceptedVersion), im.StatusUnsupportedAttribute, datatype.PrivilegeView)
+		assertOneStatus(t, m, attrPath(0, gencomm.ClusterID, gencomm.AttrTcAcceptedVersion), contract.StatusUnsupportedAttribute, datatype.PrivilegeView)
 	})
 
 	t.Run("reads wildcard endpoint & attributes", func(t *testing.T) {
@@ -235,7 +236,7 @@ func assertOneValue(t *testing.T, r *interaction.Report, path im.ConcreteAttribu
 
 // assertOneStatus reads path as a subject of privilege and asserts exactly
 // one attribute status at path.
-func assertOneStatus(t *testing.T, m *mockPair, path im.ConcreteAttributePath, want im.StatusCode, privilege datatype.Privilege) {
+func assertOneStatus(t *testing.T, m *mockPair, path im.ConcreteAttributePath, want contract.Status, privilege datatype.Privilege) {
 	t.Helper()
 	ctx := parityCtx(t)
 	if privilege != datatype.PrivilegeAdminister {

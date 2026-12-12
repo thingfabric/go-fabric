@@ -8,7 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
 )
 
 // TestRequestValidationOverTheWire holds the bridge's DoorLock request
@@ -19,13 +19,13 @@ import (
 func TestRequestValidationOverTheWire(t *testing.T) {
 	f := setUpScheduledLock(t, nil, scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
 
-	if se := f.refused(lockdef.CmdGetUser, lockdef.GetUserRequest{UserIndex: 0}); se.Status != im.StatusInvalidCommand {
+	if se := f.refused(lockdef.CmdGetUser, lockdef.GetUserRequest{UserIndex: 0}); se.Status != contract.StatusInvalidCommand {
 		t.Errorf("GetUser 0: 0x%02X, want INVALID_COMMAND", se.Status)
 	}
-	if se := f.refused(lockdef.CmdSetYearDaySchedule, lockdef.SetYearDayScheduleRequest{YearDayIndex: 0, UserIndex: 15, LocalStartTime: 1020, LocalEndTime: 2040}); se.Status != im.StatusInvalidCommand {
+	if se := f.refused(lockdef.CmdSetYearDaySchedule, lockdef.SetYearDayScheduleRequest{YearDayIndex: 0, UserIndex: 15, LocalStartTime: 1020, LocalEndTime: 2040}); se.Status != contract.StatusInvalidCommand {
 		t.Errorf("SetYearDaySchedule 0: 0x%02X, want INVALID_COMMAND", se.Status)
 	}
-	if se := f.refused(lockdef.CmdSetWeekDaySchedule, lockdef.SetWeekDayScheduleRequest{WeekDayIndex: 1, UserIndex: 1, DaysMask: 1, StartHour: 24}); se.Status != im.StatusInvalidCommand {
+	if se := f.refused(lockdef.CmdSetWeekDaySchedule, lockdef.SetWeekDayScheduleRequest{WeekDayIndex: 1, UserIndex: 1, DaysMask: 1, StartHour: 24}); se.Status != contract.StatusInvalidCommand {
 		t.Errorf("SetWeekDaySchedule hour 24: 0x%02X, want INVALID_COMMAND", se.Status)
 	}
 	// The responses echo the index out of range, which their own schema

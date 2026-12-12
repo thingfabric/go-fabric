@@ -37,7 +37,7 @@ func TestEventsNeedTEVT(t *testing.T) {
 	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedHeatingSetpoint, int16(2100)); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetThermostatRunningMode(tdef.ThermostatRunningModeHeat); !isStatus(err, im.StatusUnsupportedAttribute) {
+	if err := srv.SetThermostatRunningMode(tdef.ThermostatRunningModeHeat); !isStatus(err, contract.StatusUnsupportedAttribute) {
 		t.Errorf("SetThermostatRunningMode without TEVT: %v, want UnsupportedAttribute", err)
 	}
 	wantIDs(t, rec.take())

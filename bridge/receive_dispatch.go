@@ -66,7 +66,7 @@ var errChunkWaitDisarmed = errors.New("bridge: chunk wait disarmed")
 
 // chunkRejectedError is [errChunkRejected] with the status the peer
 // answered.
-type chunkRejectedError struct{ status im.StatusCode }
+type chunkRejectedError struct{ status contract.Status }
 
 func (e *chunkRejectedError) Error() string {
 	return errChunkRejected.Error() + ": " + e.status.String()
@@ -91,7 +91,7 @@ func (b *Bridge) absorbStatusResponse(src net.Addr, requestHdr *message.Header, 
 	// throwIfErrorStatusMessage) and throws on anything else; an
 	// undecodable one is treated as Failure so the waiting interaction
 	// stops rather than carries on blind.
-	status, undecodable := im.StatusFailure, false
+	status, undecodable := contract.StatusFailure, false
 	if sr, err := im.UnmarshalStatusResponseTLV(tlv.NewDecoder(payload)); err != nil {
 		undecodable = true
 		b.logger.Warn("matter.rx.im.status_decode",
@@ -199,7 +199,7 @@ func (b *Bridge) rejectUnsupportedOpcode(src net.Addr, requestHdr *message.Heade
 	if !proto.Initiator || requestHdr.SessionType == message.SessionGroup {
 		return err
 	}
-	body, encErr := EncodeStatusResponse(im.StatusResponse{Status: im.StatusInvalidAction})
+	body, encErr := EncodeStatusResponse(im.StatusResponse{Status: contract.StatusInvalidAction})
 	if encErr != nil {
 		debugReplyError(b.logger, "encode_unsupported_reject", src, encErr)
 		return encErr
@@ -240,7 +240,7 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 	// with PathsExhausted. Mirrors matter.js InteractionServer.ts
 	// validateReadPaths (#3926, Matter §8.4.3.2) and the MAX_READ_PATHS
 	// check that follows it (:373, :375-381 at db021da0).
-	if status := im.ValidateReadPaths(req.AttributeRequests, req.EventRequests); status != im.StatusSuccess {
+	if status := im.ValidateReadPaths(req.AttributeRequests, req.EventRequests); status != contract.StatusSuccess {
 		body, err := EncodeStatusResponse(im.StatusResponse{Status: status})
 		if err != nil {
 			debugReplyError(b.logger, "encode_read_path_reject", src, err)
@@ -330,7 +330,7 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 	// the last chunk suppresses the answer.
 	release, claimed := b.claimChunkWait(ctx, requestHdr.SessionID, readWaitsForChunks([]im.ReportData{chunk}))
 	if !claimed {
-		return b.replyStatusUnlessSuppressed(false, src, requestHdr, proto, "read_chunk_waits", im.StatusBusy)
+		return b.replyStatusUnlessSuppressed(false, src, requestHdr, proto, "read_chunk_waits", contract.StatusBusy)
 	}
 	defer release()
 	chunks := 0
@@ -385,7 +385,7 @@ func (b *Bridge) sendReadChunk(ctx context.Context, src net.Addr, requestHdr *me
 		if errors.Is(err, errChunkAnswerUndecodable) {
 			// The peer's answer carried no status: the read ends with
 			// FAILURE on its exchange (owner decision 176).
-			_ = b.replyStatusUnlessSuppressed(false, src, requestHdr, proto, "read_answer_undecodable", im.StatusFailure)
+			_ = b.replyStatusUnlessSuppressed(false, src, requestHdr, proto, "read_answer_undecodable", contract.StatusFailure)
 		}
 		return err
 	}
@@ -539,7 +539,7 @@ func (b *Bridge) dispatchWriteRequest(ctx context.Context, src net.Addr, request
 	if b.writeContinues(txKey) {
 		if req.SuppressResponse {
 			b.endWriteInteraction(txKey)
-			return b.replyStatusUnlessSuppressed(true, src, requestHdr, proto, "write_chunk_suppress", im.StatusInvalidAction)
+			return b.replyStatusUnlessSuppressed(true, src, requestHdr, proto, "write_chunk_suppress", contract.StatusInvalidAction)
 		}
 		req.TimedRequest = false
 		return b.applyWrite(ctx, src, requestHdr, proto, dispatcher, req, txKey)
@@ -549,7 +549,7 @@ func (b *Bridge) dispatchWriteRequest(ctx context.Context, src net.Addr, request
 	// db021da0 rejects the combination with InvalidAction before any
 	// timed-interaction handling.
 	if req.MoreChunkedMessages && req.SuppressResponse {
-		return b.replyStatusUnlessSuppressed(req.SuppressResponse, src, requestHdr, proto, "write_chunked_suppress", im.StatusInvalidAction)
+		return b.replyStatusUnlessSuppressed(req.SuppressResponse, src, requestHdr, proto, "write_chunked_suppress", contract.StatusInvalidAction)
 	}
 	// A write inside a running timed window may not be chunked, whatever
 	// its own Timed flag says, and this is judged before the timed gate —
@@ -560,7 +560,7 @@ func (b *Bridge) dispatchWriteRequest(ctx context.Context, src net.Addr, request
 	// in matter.js.
 	if req.MoreChunkedMessages && b.timedWindowRunning(requestHdr.SessionID, proto.ExchangeID) {
 		b.routing.timedDeadlines.Delete(timedKey{sessionID: requestHdr.SessionID, exchangeID: proto.ExchangeID})
-		return b.replyStatusUnlessSuppressed(req.SuppressResponse, src, requestHdr, proto, "write_timed_chunked", im.StatusInvalidAction)
+		return b.replyStatusUnlessSuppressed(req.SuppressResponse, src, requestHdr, proto, "write_timed_chunked", contract.StatusInvalidAction)
 	}
 	if status, gated := b.checkTimedGate(req.TimedRequest, requestHdr.SessionID, proto.ExchangeID); gated {
 		return b.replyStatusUnlessSuppressed(req.SuppressResponse, src, requestHdr, proto, "write", status)
@@ -624,7 +624,7 @@ func (b *Bridge) applyWrite(ctx context.Context, src net.Addr, requestHdr *messa
 	// ([maxChunkedWritesPerSession]).
 	tx := b.chunkWriteTransaction(txKey, req.MoreChunkedMessages)
 	if tx == nil {
-		return b.replyStatusUnlessSuppressed(req.SuppressResponse, src, requestHdr, proto, "write_chunked_open", im.StatusBusy)
+		return b.replyStatusUnlessSuppressed(req.SuppressResponse, src, requestHdr, proto, "write_chunked_open", contract.StatusBusy)
 	}
 	writeCtx = im.WithWriteTransaction(writeCtx, tx)
 	// Each result names the attributes its write changed
@@ -734,7 +734,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	// aborts the whole invoke before a producer runs. Runs after the timed gate
 	// because matter.js validates the timed window first (InteractionServer.ts
 	// handleInvokeRequest).
-	if status := im.ValidateInvokeBatch(req, int(b.cfg.MaxPathsPerInvoke)); status != im.StatusSuccess {
+	if status := im.ValidateInvokeBatch(req, int(b.cfg.MaxPathsPerInvoke)); status != contract.StatusSuccess {
 		if req.SuppressResponse {
 			return b.replyStatusUnlessSuppressed(true, src, requestHdr, proto, "invoke_batch", status)
 		}
@@ -760,7 +760,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	// and beyond them is answered Busy (review II, R2-P1-req2-01).
 	release, claimed := b.claimChunkWait(ctx, requestHdr.SessionID, len(req.Invokes) > 1)
 	if !claimed {
-		return b.replyStatusUnlessSuppressed(req.SuppressResponse, src, requestHdr, proto, "invoke_chunk_waits", im.StatusBusy)
+		return b.replyStatusUnlessSuppressed(req.SuppressResponse, src, requestHdr, proto, "invoke_chunk_waits", contract.StatusBusy)
 	}
 	defer release()
 	// The session's subject goes with the command so cluster handlers
@@ -956,7 +956,7 @@ func (b *Bridge) dispatchTimedRequest(src net.Addr, requestHdr *message.Header, 
 	// Busy when its pool of timed handlers is exhausted
 	// (src/app/InteractionModelEngine.cpp:963-973 at 6170af84).
 	if b.routing.pendingTimedRequests(requestHdr.SessionID, proto.ExchangeID, now) >= maxPendingTimedRequests {
-		return b.replyTimedStatus(src, requestHdr, proto, "too_many_pending", im.StatusBusy)
+		return b.replyTimedStatus(src, requestHdr, proto, "too_many_pending", contract.StatusBusy)
 	}
 	// A TimedRequest on an exchange whose timed window still runs ends
 	// that window and is answered InvalidAction. Mirrors matter.js
@@ -968,7 +968,7 @@ func (b *Bridge) dispatchTimedRequest(src net.Addr, requestHdr *message.Header, 
 	// expired is replaced.
 	if b.timedWindowRunning(requestHdr.SessionID, proto.ExchangeID) {
 		b.routing.timedDeadlines.Delete(timedKey{sessionID: requestHdr.SessionID, exchangeID: proto.ExchangeID})
-		return b.replyTimedStatus(src, requestHdr, proto, "already_running", im.StatusInvalidAction)
+		return b.replyTimedStatus(src, requestHdr, proto, "already_running", contract.StatusInvalidAction)
 	}
 	deadline := now.Add(time.Duration(req.TimeoutMs) * time.Millisecond)
 	// Key on (sessionID, exchangeID) so a different session cannot
@@ -980,7 +980,7 @@ func (b *Bridge) dispatchTimedRequest(src net.Addr, requestHdr *message.Header, 
 	// entry nothing consumes, so the table would otherwise grow for the
 	// daemon's whole uptime. Amortised — see [timedSweepInterval].
 	b.routing.maybeSweepExpiredTimedDeadlines(now, clock.MonotonicOf(b.clk()))
-	body, err := EncodeStatusResponse(im.StatusResponse{Status: im.StatusSuccess})
+	body, err := EncodeStatusResponse(im.StatusResponse{Status: contract.StatusSuccess})
 	if err != nil {
 		debugReplyError(b.logger, "encode_status", src, err)
 		return err
@@ -1320,7 +1320,7 @@ func readCluster(_ context.Context, d im.Dispatcher, key invokedCluster) map[dat
 	path := im.ConcreteAttributePath{Endpoint: key.endpoint, Cluster: key.cluster, HasEndpoint: true, HasCluster: true}
 	//nolint:contextcheck // the snapshot reads without the request behind the command (above)
 	for _, r := range d.Read(context.Background(), contract.InternalSubject(), path) {
-		if r.Status == im.StatusSuccess {
+		if r.Status == contract.StatusSuccess {
 			out[r.Path.Attribute] = readingOf(r.Value)
 		}
 	}
@@ -1413,7 +1413,7 @@ func chunkInvokeResponse(logger *slog.Logger, req im.InvokeRequest, resp im.Invo
 func oversizedInvokeEntry(ent im.InvokeResponseEntry) im.InvokeResponseEntry {
 	return im.InvokeResponseEntry{
 		Path: ent.Path, CommandRef: ent.CommandRef, HasCommandRef: ent.HasCommandRef,
-		IsStatus: true, Status: im.StatusIB{Status: im.StatusResourceExhausted},
+		IsStatus: true, Status: im.StatusIB{Status: contract.StatusResourceExhausted},
 	}
 }
 
@@ -1462,12 +1462,12 @@ func (d rootCommissioningDispatcher) InvokeAuthorized(ctx context.Context, subje
 		return d.TopologyDispatcher.InvokeAuthorized(ctx, subject, path, fields, authorize)
 	}
 	only := func(root bool) im.CommandAuthorizer {
-		return func(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, command datatype.CommandID) im.StatusCode {
+		return func(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, command datatype.CommandID) contract.Status {
 			if (endpoint == 0) != root {
-				return im.StatusUnsupportedEndpoint
+				return contract.StatusUnsupportedEndpoint
 			}
 			if authorize == nil {
-				return im.StatusSuccess
+				return contract.StatusSuccess
 			}
 			return authorize(endpoint, cluster, command)
 		}

@@ -45,7 +45,7 @@ func TestAttributeReadResponseWildcardStatusParity(t *testing.T) {
 		t.Parallel()
 		p := im.ConcreteAttributePath{Endpoint: 9, Cluster: 0x0006, Attribute: 0xFFFD, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		got := read(t, p)
-		if len(got) != 1 || !got[0].IsStatus || got[0].Status.Status != im.StatusUnsupportedEndpoint || got[0].Path != p {
+		if len(got) != 1 || !got[0].IsStatus || got[0].Status.Status != contract.StatusUnsupportedEndpoint || got[0].Path != p {
 			t.Fatalf("reports %+v, want one UNSUPPORTED_ENDPOINT for %+v", got, p)
 		}
 	})

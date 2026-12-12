@@ -410,7 +410,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 
 			t.Run("refuses a request with an enum value the enum does not define with CONSTRAINT_ERROR", func(t *testing.T) {
 				received, err := invokeOffWithEffect(t, onoffdef.OffWithEffectRequest{EffectIdentifier: 2, EffectVariant: 0})
-				if status := imStatus(t, err); status != im.StatusConstraintError {
+				if status := imStatus(t, err); status != contract.StatusConstraintError {
 					t.Errorf("invoke: %v, want CONSTRAINT_ERROR", err)
 				}
 				if received != nil {
@@ -436,7 +436,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 				}})
 				ep, _ := p.Device.EndpointOf("light")
 				_, err = fabrictest.Invoke(parityCtx(t), p, ep, ccdef.ColorLoopSetRequest{UpdateFlags: 0x11, Action: 3})
-				if status := imStatus(t, err); status != im.StatusConstraintError {
+				if status := imStatus(t, err); status != contract.StatusConstraintError {
 					t.Errorf("invoke: %v, want CONSTRAINT_ERROR", err)
 				}
 				if ran.Load() {
@@ -478,14 +478,14 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 				t.Run("answers an undefined certificate type with INVALID_COMMAND", func(t *testing.T) {
 					_, err := invokeOnNode(t, root(t), 0, opcredsdef.ClusterID, opcredsdef.CmdCertificateChainRequest,
 						opcredsdef.CertificateChainRequestRequest{CertificateType: 3})
-					if status := imStatus(t, err); status != im.StatusInvalidCommand {
+					if status := imStatus(t, err); status != contract.StatusInvalidCommand {
 						t.Errorf("invoke: %v, want INVALID_COMMAND", err)
 					}
 				})
 
 				t.Run("keeps the TLV check for a command without configuration in a cluster with configured commands", func(t *testing.T) {
 					_, err := invokeOnNode(t, root(t), 0, opcredsdef.ClusterID, opcredsdef.CmdAttestationRequest, tlvFields(func(*tlv.Encoder) {}))
-					if status := imStatus(t, err); status != im.StatusInvalidCommand {
+					if status := imStatus(t, err); status != contract.StatusInvalidCommand {
 						t.Errorf("invoke: %v, want INVALID_COMMAND", err)
 					}
 				})
@@ -506,7 +506,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 						enc.PutUTF8(tlv.ContextTag(1), "XX")
 						spec.PutUint[uint8](enc, tlv.ContextTag(2), 1)
 					}))
-					if status := imStatus(t, err); status != im.StatusInvalidCommand {
+					if status := imStatus(t, err); status != contract.StatusInvalidCommand {
 						t.Errorf("invoke: %v, want INVALID_COMMAND", err)
 					}
 				})
@@ -606,7 +606,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, s := range r.Statuses {
-				if s.Status != im.StatusUnsupportedRead && s.Status != im.StatusUnsupportedAccess {
+				if s.Status != contract.StatusUnsupportedRead && s.Status != contract.StatusUnsupportedAccess {
 					t.Errorf("%v answered %v", s.Path, s.Status)
 				}
 			}
@@ -642,7 +642,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 			})
 			res, err := fabrictest.Invoke(parityCtx(t), p, ep, spec.CustomRequest{Cluster: testClusterID, Command: 1, Fields: testRequestFields{Enable: true, Value: 99}})
 			var se *interaction.StatusError
-			if !errors.As(err, &se) || se.Status != im.StatusConstraintError {
+			if !errors.As(err, &se) || se.Status != contract.StatusConstraintError {
 				t.Fatalf("invoke = %+v, %v; want CONSTRAINT_ERROR", res, err)
 			}
 			if ran.Load() {
@@ -654,7 +654,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 			p, ep := testDevice(t, func(testRequest) testResponse { return testResponse{} })
 			_, err := fabrictest.Invoke(parityCtx(t), p, ep, spec.CustomRequest{Cluster: testClusterID, Command: 1, Fields: testRequestFields{Enable: true, Value: 5}})
 			var se *interaction.StatusError
-			if !errors.As(err, &se) || se.Status != im.StatusFailure {
+			if !errors.As(err, &se) || se.Status != contract.StatusFailure {
 				t.Fatalf("invoke = %v, want FAILURE", err)
 			}
 		})

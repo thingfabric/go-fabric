@@ -163,7 +163,7 @@ const (
 
 // errBridgedBasicInfoUnknown is returned for unsupported writes /
 // unknown attributes.
-var errBridgedBasicInfoUnknown = spec.Errorf(im.StatusUnsupportedWrite, "core: BridgedDeviceBasicInformation unknown / read-only attribute")
+var errBridgedBasicInfoUnknown = spec.Errorf(contract.StatusUnsupportedWrite, "core: BridgedDeviceBasicInformation unknown / read-only attribute")
 
 // BridgedConfig carries the bridged device's description. Reachable +
 // UniqueID are mandatory; the rest, NodeLabel included, are optional —

@@ -41,10 +41,10 @@ func TestRefusedStoreWriteFailsOnlyItsPath(t *testing.T) {
 
 	refused := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, onTime), im.AttributeValue{Value: uint64(10)})
 	stored := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, offWaitTime), im.AttributeValue{Value: uint64(20)})
-	if len(refused) != 1 || refused[0].Status != im.StatusFailure {
+	if len(refused) != 1 || refused[0].Status != contract.StatusFailure {
 		t.Fatalf("the refused store write answered %+v, want one FAILURE", refused)
 	}
-	if len(stored) != 1 || stored[0].Status != im.StatusSuccess {
+	if len(stored) != 1 || stored[0].Status != contract.StatusSuccess {
 		t.Fatalf("the other path answered %+v, want one SUCCESS", stored)
 	}
 	if recordedWrite(srv.writeCalls, onTime) || !recordedWrite(srv.writeCalls, offWaitTime) {

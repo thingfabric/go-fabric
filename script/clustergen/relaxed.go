@@ -48,7 +48,7 @@ type relaxation struct {
 	ref     string // the reference line, written into the definition
 }
 
-// statusInvalidCommand is IM INVALID_COMMAND (Core §8.10.1, im.StatusInvalidCommand).
+// statusInvalidCommand is IM INVALID_COMMAND (Core §8.10.1, contract.StatusInvalidCommand).
 const statusInvalidCommand = 0x85
 
 // serverRelaxations is the table, one section per server.

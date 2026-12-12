@@ -14,7 +14,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestOpCredsWithoutFailSafeControlIsRefused pins what a missing fail-safe
@@ -37,7 +36,7 @@ func TestOpCredsWithoutFailSafeControlIsRefused(t *testing.T) {
 			t.Fatalf("NewOperationalCredentials with FailSafe %v succeeded, want an error", ctl)
 		}
 	}
-	type statusCoder interface{ MatterStatusCode() im.StatusCode }
+	type statusCoder interface{ MatterStatusCode() contract.Status }
 	for _, tc := range []struct {
 		name    string
 		command datatype.CommandID
@@ -60,7 +59,7 @@ func TestOpCredsWithoutFailSafeControlIsRefused(t *testing.T) {
 			// OperationalCredentialsServer.ts:126 at db021da0).
 			_, err = oc.MatterInvoke(sessionChallengeCtx(context.Background()), tc.command, tc.fields)
 			var sc statusCoder
-			if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusFailsafeRequired {
+			if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusFailsafeRequired {
 				t.Fatalf("%s with a disarmed fail-safe = %v, want FailsafeRequired (0xCA)", tc.name, err)
 			}
 		})
@@ -76,7 +75,7 @@ func TestOpCredsWithoutFailSafeControlIsRefused(t *testing.T) {
 // go on to consume it (R2-P5-tmut-07).
 func TestOpCredsWithDisarmedFailSafePortFailsClosed(t *testing.T) {
 	t.Parallel()
-	type statusCoder interface{ MatterStatusCode() im.StatusCode }
+	type statusCoder interface{ MatterStatusCode() contract.Status }
 	for _, tc := range []struct {
 		name       string
 		command    datatype.CommandID
@@ -116,7 +115,7 @@ func TestOpCredsWithDisarmedFailSafePortFailsClosed(t *testing.T) {
 			}
 			_, err = oc.MatterInvoke(sessionChallengeCtx(ctx), tc.command, tc.fields)
 			var sc statusCoder
-			if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusFailsafeRequired {
+			if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusFailsafeRequired {
 				t.Fatalf("%s with a disarmed fail-safe port = %v, want FailsafeRequired (0xCA)", tc.name, err)
 			}
 		})

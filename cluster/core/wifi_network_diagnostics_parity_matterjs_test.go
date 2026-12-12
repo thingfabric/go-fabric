@@ -15,7 +15,6 @@ import (
 	wifidiagdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkdiagnostics"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -142,7 +141,7 @@ func TestParityMatterJS_WiFiNetworkDiagnostics(t *testing.T) {
 	if len(bare.MatterDescribe().AcceptedCommands) != 0 {
 		t.Errorf("bare server accepts %v", bare.MatterDescribe().AcceptedCommands)
 	}
-	if _, err := bare.MatterInvoke(ctx, wifidiagdef.CmdResetCounts, wifidiagdef.ResetCountsRequest{}); statusOf(err) != im.StatusUnsupportedCommand {
+	if _, err := bare.MatterInvoke(ctx, wifidiagdef.CmdResetCounts, wifidiagdef.ResetCountsRequest{}); statusOf(err) != contract.StatusUnsupportedCommand {
 		t.Errorf("ResetCounts without ERRCNT: %v", err)
 	}
 	for _, id := range wifiMandatory {
@@ -212,7 +211,7 @@ func TestParityMatterJS_WiFiNetworkDiagnostics(t *testing.T) {
 	}); !slices.Equal(pkt.MatterDescribe().Attributes, want) {
 		t.Errorf("PKTCNT server serves %v, want %v", pkt.MatterDescribe().Attributes, want)
 	}
-	if _, err := pkt.MatterInvoke(ctx, wifidiagdef.CmdResetCounts, nil); statusOf(err) != im.StatusUnsupportedCommand || link.resets != 1 {
+	if _, err := pkt.MatterInvoke(ctx, wifidiagdef.CmdResetCounts, nil); statusOf(err) != contract.StatusUnsupportedCommand || link.resets != 1 {
 		t.Errorf("ResetCounts without ERRCNT: %v, %d resets", err, link.resets)
 	}
 

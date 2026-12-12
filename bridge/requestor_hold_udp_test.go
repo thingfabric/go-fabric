@@ -13,7 +13,6 @@ import (
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -63,7 +62,7 @@ func TestRequestorSignalOverUDPIsNeverHeld(t *testing.T) {
 			enc.PutUint(tlv.ContextTag(0), 7)
 			enc.PutUTF8(tlv.ContextTag(1), "offer")
 		})
-		if _, _, status, isStatus := invokeResult(t, resp); !isStatus || status != im.StatusInvalidTransportType {
+		if _, _, status, isStatus := invokeResult(t, resp); !isStatus || status != contract.StatusInvalidTransportType {
 			t.Fatalf("status %v (status %v), want InvalidTransportType", status, isStatus)
 		}
 		if waited := time.Since(start); waited >= camera.EarlySignalHoldTime {

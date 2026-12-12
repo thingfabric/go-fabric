@@ -291,10 +291,10 @@ func TestWritesAreRefused(t *testing.T) {
 	t.Parallel()
 	srv := newWasher(t, &device{}, nil)
 	var sce im.StatusCodeError
-	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrOperationalState, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrOperationalState, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusUnsupportedWrite {
 		t.Errorf("OperationalState write: %v", err)
 	}
-	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrCountdownTime, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedAttribute {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrCountdownTime, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusUnsupportedAttribute {
 		t.Errorf("CountdownTime write without the attribute: %v", err)
 	}
 }
@@ -404,7 +404,7 @@ func TestDeviceRepliesAndFailures(t *testing.T) {
 	// An undefined error state is the host's bug: FAILURE.
 	d.reply = opstate.ErrorState{ID: opstate.ErrorStuck}
 	var sce im.StatusCodeError
-	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.CmdStart, nil); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusFailure {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.CmdStart, nil); !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusFailure {
 		t.Errorf("RVC error from a washer: %v", err)
 	}
 	// A device error fails the invoke.
@@ -414,7 +414,7 @@ func TestDeviceRepliesAndFailures(t *testing.T) {
 	}
 	// Unknown and unsupported commands.
 	for _, cmd := range []uint32{uint32(rvcdef.CmdGoHome), uint32(opdef.CmdOperationalCommandResponse), 0x42} {
-		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.CommandID(cmd), nil); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedCommand {
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.CommandID(cmd), nil); !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusUnsupportedCommand {
 			t.Errorf("command 0x%02X: %v", cmd, err)
 		}
 	}
@@ -422,7 +422,7 @@ func TestDeviceRepliesAndFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := stopOnly.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.CmdStart, nil); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedCommand {
+	if _, err := stopOnly.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.CmdStart, nil); !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusUnsupportedCommand {
 		t.Errorf("Start on a Stop-only server: %v", err)
 	}
 }

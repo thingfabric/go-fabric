@@ -36,7 +36,6 @@ import (
 	switchserver "thingfabric.dev/go-fabric/cluster/switch"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // --- fakes ---
@@ -188,8 +187,8 @@ func TestTemperatureServerWriteIsReadOnly(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: fakeFloat{val: 21.5, obs: true}}))
 	_, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, int16(100))
-	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Errorf("MatterWrite: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedWrite {
+		t.Errorf("MatterWrite: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedWrite)
 	}
 }
 
@@ -198,8 +197,8 @@ func TestTemperatureServerInvokeRejected(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: fakeFloat{val: 21.5, obs: true}}))
 	_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
-	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
-		t.Errorf("MatterInvoke: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
+		t.Errorf("MatterInvoke: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedCommand)
 	}
 }
 
@@ -970,8 +969,8 @@ func TestCO2ConcentrationServerWriteRejected(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewCO2Concentration(measurement.ConcentrationConfig{Source: fakeFloat{val: 425.0, obs: true}}))
 	_, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, float32(500.0))
-	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Errorf("MatterWrite: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedWrite {
+		t.Errorf("MatterWrite: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedWrite)
 	}
 }
 
@@ -980,8 +979,8 @@ func TestCO2ConcentrationServerInvokeRejected(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewCO2Concentration(measurement.ConcentrationConfig{Source: fakeFloat{val: 425.0, obs: true}}))
 	_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
-	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
-		t.Errorf("MatterInvoke: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
+		t.Errorf("MatterInvoke: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedCommand)
 	}
 }
 
@@ -1232,8 +1231,8 @@ func TestPowerSourceServerWriteRejected(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewPowerSource(measurement.PowerSourceConfig{Supply: measurement.BatteryChargeLevel{Source: fakeBool{class: contract.MeasurementBattery, val: false, obs: true}}}))
 	_, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, uint8(0))
-	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Errorf("MatterWrite: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedWrite {
+		t.Errorf("MatterWrite: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedWrite)
 	}
 }
 
@@ -1242,8 +1241,8 @@ func TestPowerSourceServerInvokeRejected(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewPowerSource(measurement.PowerSourceConfig{Supply: measurement.BatteryChargeLevel{Source: fakeBool{class: contract.MeasurementBattery, val: false, obs: true}}}))
 	_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
-	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
-		t.Errorf("MatterInvoke: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
+		t.Errorf("MatterInvoke: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedCommand)
 	}
 }
 
@@ -1561,8 +1560,8 @@ func TestElectricalPowerServerWriteRejected(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewElectricalPower(measurement.ElectricalPowerConfig{Source: fakeFloat{val: 1500.0, obs: true}}))
 	_, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0008, int64(0))
-	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Errorf("MatterWrite: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedWrite {
+		t.Errorf("MatterWrite: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedWrite)
 	}
 }
 
@@ -1923,8 +1922,8 @@ func TestHumidityServer_MatterInvoke_Rejected(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewHumidity(measurement.HumidityConfig{Source: fakeFloat{val: 50, obs: true}}))
 	_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
-	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
-		t.Errorf("MatterInvoke: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
+		t.Errorf("MatterInvoke: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedCommand)
 	}
 }
 
@@ -1977,8 +1976,8 @@ func TestIlluminanceServer_MatterInvoke_Rejected(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewIlluminance(measurement.IlluminanceConfig{Source: fakeFloat{val: 500, obs: true}}))
 	_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
-	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
-		t.Errorf("MatterInvoke: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
+		t.Errorf("MatterInvoke: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedCommand)
 	}
 }
 
@@ -2031,8 +2030,8 @@ func TestPressureServer_MatterInvoke_Rejected(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewPressure(measurement.PressureConfig{Source: fakeFloat{val: 1013.25, obs: true}}))
 	_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
-	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
-		t.Errorf("MatterInvoke: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
+		t.Errorf("MatterInvoke: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedCommand)
 	}
 }
 
@@ -2067,8 +2066,8 @@ func TestBooleanStateServer_MatterInvoke_Rejected(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.SourcedBooleanState(fakeBool{val: true, obs: true}))
 	_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
-	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
-		t.Errorf("MatterInvoke: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
+		t.Errorf("MatterInvoke: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedCommand)
 	}
 }
 
@@ -2108,8 +2107,8 @@ func TestElectricalPowerServer_MatterInvoke_Rejected(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewElectricalPower(measurement.ElectricalPowerConfig{Source: fakeFloat{val: 1500, obs: true}}))
 	_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
-	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
-		t.Errorf("MatterInvoke: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
+		t.Errorf("MatterInvoke: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedCommand)
 	}
 }
 
@@ -2143,8 +2142,8 @@ func TestElectricalEnergyServer_MatterInvoke_Rejected(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewElectricalEnergy(measurement.ElectricalEnergyConfig{Source: fakeFloat{val: 100, obs: true}}))
 	_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
-	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
-		t.Errorf("MatterInvoke: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
+		t.Errorf("MatterInvoke: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedCommand)
 	}
 }
 

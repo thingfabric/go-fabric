@@ -19,7 +19,6 @@ import (
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -34,7 +33,7 @@ func TestTimeSyncRefusedStoreKeepsTheValue(t *testing.T) {
 	srv, rec, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tzAll, Store: &tsSettings{fail: true}})
 	var changed []datatype.AttributeID
 	srv.OnAttributeChange(func(c contract.Change) { changed = append(changed, c.Attributes...) })
-	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetDefaultNtp, tsdef.SetDefaultNtpRequest{DefaultNtp: spec.ValueOf("fd00::1")}); tsStatus(err) != im.StatusFailure {
+	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetDefaultNtp, tsdef.SetDefaultNtpRequest{DefaultNtp: spec.ValueOf("fd00::1")}); tsStatus(err) != contract.StatusFailure {
 		t.Errorf("SetDefaultNTP: %v, want FAILURE", err)
 	}
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrDefaultNtp); v != nil {
@@ -42,7 +41,7 @@ func TestTimeSyncRefusedStoreKeepsTheValue(t *testing.T) {
 	}
 	h := uint64(time.Hour / time.Microsecond)
 	list := []tsdef.DSTOffsetStruct{{Offset: 3600, ValidUntil: spec.ValueOf(epochUs(tsNow) + h)}}
-	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetDstOffset, tsdef.SetDstOffsetRequest{DstOffset: list}); tsStatus(err) != im.StatusConstraintError {
+	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetDstOffset, tsdef.SetDstOffsetRequest{DstOffset: list}); tsStatus(err) != contract.StatusConstraintError {
 		t.Errorf("SetDSTOffset: %v, want CONSTRAINT_ERROR", err)
 	}
 	if dst, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrDstOffset); len(dst.(spec.List[tsdef.DSTOffsetStruct])) != 0 {

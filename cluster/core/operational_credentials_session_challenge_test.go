@@ -18,7 +18,6 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestOpcredsSignaturesNeedTheSessionChallenge pins the one source of the
@@ -57,7 +56,7 @@ func TestOpcredsSignaturesNeedTheSessionChallenge(t *testing.T) {
 		req := opcredsdef.AttestationRequestRequest{AttestationNonce: bytes.Repeat([]byte{0x42}, 32)}
 		if resp, err := oc.MatterInvoke(bg, 0x00, req); err == nil {
 			t.Fatalf("AttestationRequest without a session challenge answered %T, want FAILURE", resp)
-		} else if got := vidStatusOf(t, err); got != im.StatusFailure {
+		} else if got := vidStatusOf(t, err); got != contract.StatusFailure {
 			t.Fatalf("AttestationRequest without a session challenge: status %v, want FAILURE", got)
 		}
 		resp, err := oc.MatterInvoke(stamped, 0x00, req)
@@ -74,7 +73,7 @@ func TestOpcredsSignaturesNeedTheSessionChallenge(t *testing.T) {
 		req := opcredsdef.CsrRequestRequest{CsrNonce: bytes.Repeat([]byte{0x42}, 32)}
 		if resp, err := oc.MatterInvoke(bg, 0x04, req); err == nil {
 			t.Fatalf("CSRRequest without a session challenge answered %T, want FAILURE", resp)
-		} else if got := vidStatusOf(t, err); got != im.StatusFailure {
+		} else if got := vidStatusOf(t, err); got != contract.StatusFailure {
 			t.Fatalf("CSRRequest without a session challenge: status %v, want FAILURE", got)
 		}
 		resp, err := oc.MatterInvoke(stamped, 0x04, req)
@@ -93,7 +92,7 @@ func TestOpcredsSignaturesNeedTheSessionChallenge(t *testing.T) {
 		req := opcredsdef.SignVidVerificationRequestRequest{FabricIndex: fabricIndex, ClientChallenge: clientChallenge}
 		if resp, err := oc.MatterInvoke(contract.WithSubject(bg, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true}), 0x0D, req); err == nil {
 			t.Fatalf("SignVIDVerificationRequest without a session challenge answered %T, want FAILURE", resp)
-		} else if got := vidStatusOf(t, err); got != im.StatusFailure {
+		} else if got := vidStatusOf(t, err); got != contract.StatusFailure {
 			t.Fatalf("SignVIDVerificationRequest without a session challenge: status %v, want FAILURE", got)
 		}
 		resp, err := oc.MatterInvoke(contract.WithSubject(stamped, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true}), 0x0D, req)

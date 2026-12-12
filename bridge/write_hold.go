@@ -34,7 +34,7 @@ type writeRecord struct {
 func recordOf(results []im.WriteResult) writeRecord {
 	var r writeRecord
 	for _, res := range results {
-		if res.Status != im.StatusSuccess || !res.Path.HasEndpoint || !res.Path.HasCluster || !res.Path.HasAttribute {
+		if res.Status != contract.StatusSuccess || !res.Path.HasEndpoint || !res.Path.HasCluster || !res.Path.HasAttribute {
 			continue
 		}
 		if res.Commit == nil {
@@ -467,7 +467,7 @@ func (t *writeHoldTable) noteAttributeData(phase uint64, results []im.WriteResul
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for _, res := range results {
-		if res.Status != im.StatusSuccess || !res.Path.HasEndpoint || !res.Path.HasCluster {
+		if res.Status != contract.StatusSuccess || !res.Path.HasEndpoint || !res.Path.HasCluster {
 			continue
 		}
 		if res.Commit != nil && len(res.Commit.Changed) == 0 {

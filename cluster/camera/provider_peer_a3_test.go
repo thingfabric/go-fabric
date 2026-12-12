@@ -14,8 +14,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // blockingPeersA3 is a PeerConnector whose ConnectPeer (blockConnect) or
@@ -59,7 +59,7 @@ func TestProviderEndRemovesBeforeTheSendA3(t *testing.T) {
 		blockConnect bool
 		err          error
 	}{
-		{"invoke in flight", false, statusErr{im.StatusNotFound}},
+		{"invoke in flight", false, statusErr{contract.StatusNotFound}},
 		{"connect in flight, requestor unreachable", true, errors.New("no route")},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -101,7 +101,7 @@ func TestProviderSignalLogsThroughTheConfigLoggerA3(t *testing.T) {
 	p, _ := newProvider(t, nil, func(cfg *camera.ProviderConfig) {
 		cfg.Logger = slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	})
-	peers := &fakePeers{invokeErr: statusErr{im.StatusNotFound}}
+	peers := &fakePeers{invokeErr: statusErr{contract.StatusNotFound}}
 	p.AttachPeerConnector(peers)
 	if err := p.UpsertSession(wpdef.WebRTCSessionStruct{
 		Id: 5, PeerNodeId: datatype.NodeID(sigPeerNode), PeerEndpointId: sigPeerEndpoint, FabricIndex: datatype.FabricIndex(sigPeerFabric), StreamUsage: wpdef.StreamUsageLiveView,

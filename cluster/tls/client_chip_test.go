@@ -22,6 +22,7 @@ import (
 	tcldef "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/tls"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -51,7 +52,7 @@ func provisionRequest(caid uint16) tcldef.ProvisionEndpointRequest {
 func provisionEndpoint(t *testing.T, m *tls.ClientManagement, req tcldef.ProvisionEndpointRequest) uint16 {
 	t.Helper()
 	resp, err := invoke[tcldef.ProvisionEndpointResponse](peer(datatype.FabricIndex(testFabric)), t, m, tcldef.CmdProvisionEndpoint, req)
-	wantStatus(t, "ProvisionEndpoint", err, im.StatusSuccess)
+	wantStatus(t, "ProvisionEndpoint", err, contract.StatusSuccess)
 	return resp.EndpointId
 }
 
@@ -136,10 +137,10 @@ func TestProvisionEndpointConstraintErrors(t *testing.T) {
 	req := provisionRequest(roots[0])
 	req.Hostname = []byte("abc")
 	_, err := m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdProvisionEndpoint, req)
-	wantStatus(t, "short hostname", err, im.StatusConstraintError)
+	wantStatus(t, "short hostname", err, contract.StatusConstraintError)
 	req = provisionRequest(256)
 	_, err = m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdProvisionEndpoint, req)
-	wantStatus(t, "CAID 256", err, im.StatusFailure)
+	wantStatus(t, "CAID 256", err, contract.StatusFailure)
 	if code, ok := clusterCode(err); !ok || code != uint8(tcldef.StatusCodeRootCertificateNotFound) {
 		t.Errorf("CAID 256: cluster status %d (%v), want RootCertificateNotFound", code, err)
 	}
@@ -149,7 +150,7 @@ func TestProvisionEndpointConstraintErrors(t *testing.T) {
 func TestProvisionEndpointRootCertNotFound(t *testing.T) {
 	m, _, _ := newClient(t)
 	_, err := m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdProvisionEndpoint, provisionRequest(99))
-	wantStatus(t, "unknown root", err, im.StatusFailure)
+	wantStatus(t, "unknown root", err, contract.StatusFailure)
 	if code, ok := clusterCode(err); !ok || code != uint8(tcldef.StatusCodeRootCertificateNotFound) {
 		t.Fatalf("cluster status %d %v", code, ok)
 	}
@@ -172,7 +173,7 @@ func TestFindEndpointSuccess(t *testing.T) {
 	req := provisionRequest(roots[0])
 	id := provisionEndpoint(t, m, req)
 	resp, err := invoke[tcldef.FindEndpointResponse](peer(datatype.FabricIndex(testFabric)), t, m, tcldef.CmdFindEndpoint, tcldef.FindEndpointRequest{EndpointId: id})
-	wantStatus(t, "FindEndpoint", err, im.StatusSuccess)
+	wantStatus(t, "FindEndpoint", err, contract.StatusSuccess)
 	if resp.Endpoint.EndpointId != id || !bytes.Equal(resp.Endpoint.Hostname, req.Hostname) {
 		t.Fatalf("FindEndpointResponse %+v", resp)
 	}
@@ -182,14 +183,14 @@ func TestFindEndpointSuccess(t *testing.T) {
 func TestFindEndpointNotFound(t *testing.T) {
 	m, _, _ := newClient(t)
 	_, err := m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdFindEndpoint, tcldef.FindEndpointRequest{EndpointId: 999})
-	wantStatus(t, "FindEndpoint", err, im.StatusNotFound)
+	wantStatus(t, "FindEndpoint", err, contract.StatusNotFound)
 }
 
 // TestFindEndpointConstraintError (:490-501).
 func TestFindEndpointConstraintError(t *testing.T) {
 	m, _, _ := newClient(t)
 	_, err := m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdFindEndpoint, tcldef.FindEndpointRequest{EndpointId: 65535})
-	wantStatus(t, "FindEndpoint", err, im.StatusConstraintError)
+	wantStatus(t, "FindEndpoint", err, contract.StatusConstraintError)
 }
 
 // TestRemoveEndpointSuccess (:503-532).
@@ -197,7 +198,7 @@ func TestRemoveEndpointSuccess(t *testing.T) {
 	m, _, roots := newClient(t)
 	id := provisionEndpoint(t, m, provisionRequest(roots[0]))
 	_, err := m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: id})
-	wantStatus(t, "RemoveEndpoint", err, im.StatusSuccess)
+	wantStatus(t, "RemoveEndpoint", err, contract.StatusSuccess)
 	if got := readAs[[]tcldef.TLSEndpointStruct](t, specserver.LocalRead(m), tcldef.AttrProvisionedEndpoints); len(got) != 0 {
 		t.Fatalf("ProvisionedEndpoints %+v", got)
 	}
@@ -207,12 +208,12 @@ func TestRemoveEndpointSuccess(t *testing.T) {
 func TestRemoveEndpointNotFound(t *testing.T) {
 	m, _, _ := newClient(t)
 	_, err := m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: 999})
-	wantStatus(t, "RemoveEndpoint", err, im.StatusNotFound)
+	wantStatus(t, "RemoveEndpoint", err, contract.StatusNotFound)
 }
 
 // TestRemoveEndpointConstraintError (:547-558).
 func TestRemoveEndpointConstraintError(t *testing.T) {
 	m, _, _ := newClient(t)
 	_, err := m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: 65535})
-	wantStatus(t, "RemoveEndpoint", err, im.StatusConstraintError)
+	wantStatus(t, "RemoveEndpoint", err, contract.StatusConstraintError)
 }

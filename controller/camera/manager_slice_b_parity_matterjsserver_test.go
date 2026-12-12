@@ -19,8 +19,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -268,7 +268,7 @@ func sliceBLocal(t *testing.T, err error) *StackError {
 	return le
 }
 
-func sliceBStatus(t *testing.T, err error, want im.StatusCode) {
+func sliceBStatus(t *testing.T, err error, want contract.Status) {
 	t.Helper()
 	if s, ok := deviceStatusOf(err); !ok || s != want {
 		t.Fatalf("err = %v, want device status %v", err, want)
@@ -1040,7 +1040,7 @@ func TestSliceBSessionsStopsParityMatterjsServer(t *testing.T) {
 	t.Run("announces nothing for a session the camera says it does not hold", func(t *testing.T) {
 		m, _, _ := managerWith(fixtureState(), func(r *recordedInvoke) (any, error) {
 			if r.command == callEndSession {
-				return nil, statusErr(im.StatusNotFound)
+				return nil, statusErr(contract.StatusNotFound)
 			}
 			return nil, nil
 		})
@@ -1054,14 +1054,14 @@ func TestSliceBSessionsStopsParityMatterjsServer(t *testing.T) {
 	t.Run("announces nothing while a session is still open because EndSession failed", func(t *testing.T) {
 		m, _, _ := managerWith(fixtureState(), func(r *recordedInvoke) (any, error) {
 			if r.command == callEndSession {
-				return nil, statusErr(im.StatusBusy)
+				return nil, statusErr(contract.StatusBusy)
 			}
 			return sliceBAnswers{video: 9, offer: 42}.respond(r)
 		})
 		endings := endingsOf(m)
 		sliceBMustStart(t, m, "conn-1")
 		_, err := m.stopStream(sliceBCtx, tTarget, 42, "")
-		sliceBStatus(t, err, im.StatusBusy)
+		sliceBStatus(t, err, contract.StatusBusy)
 		sliceBSameEndings(t, endings(), nil)
 	})
 
@@ -1088,7 +1088,7 @@ func TestSliceBSessionsStopsParityMatterjsServer(t *testing.T) {
 	t.Run("reports false for an untracked id the camera answers NotFound for", func(t *testing.T) {
 		m, _, _ := managerWith(fixtureState(), func(r *recordedInvoke) (any, error) {
 			if r.command == callEndSession {
-				return nil, statusErr(im.StatusNotFound)
+				return nil, statusErr(contract.StatusNotFound)
 			}
 			return nil, nil
 		})
@@ -1100,12 +1100,12 @@ func TestSliceBSessionsStopsParityMatterjsServer(t *testing.T) {
 	t.Run("raises any other refusal of an untracked session rather than reporting a stop", func(t *testing.T) {
 		m, _, _ := managerWith(fixtureState(), func(r *recordedInvoke) (any, error) {
 			if r.command == callEndSession {
-				return nil, statusErr(im.StatusBusy)
+				return nil, statusErr(contract.StatusBusy)
 			}
 			return nil, nil
 		})
 		_, err := m.stopStream(sliceBCtx, tTarget, 999, "")
-		sliceBStatus(t, err, im.StatusBusy)
+		sliceBStatus(t, err, contract.StatusBusy)
 	})
 
 	t.Run("leaves a session tracked for another node alone and asks the named node instead", func(t *testing.T) {
@@ -1195,7 +1195,7 @@ func TestSliceBSessionsEndpointLockParityMatterjsServer(t *testing.T) {
 				}
 				// The second call needs a size stream 20 cannot cover.
 				if allocs < 4 {
-					return nil, statusErr(im.StatusResourceExhausted)
+					return nil, statusErr(contract.StatusResourceExhausted)
 				}
 				return csdef.VideoStreamAllocateResponse{VideoStreamId: 30}, nil
 			case callProvideOffer:
@@ -1288,14 +1288,14 @@ func sliceBEndAsClient(m *manager, id uint16, requestedBy string, send func(cont
 	switch {
 	case err == nil:
 		return "ended"
-	case statusIs(err, im.StatusNotFound):
+	case statusIs(err, contract.StatusNotFound):
 		return "not_found"
 	default:
 		return "failed"
 	}
 }
 
-func sliceBNotFound(context.Context) error { return statusErr(im.StatusNotFound) }
+func sliceBNotFound(context.Context) error { return statusErr(contract.StatusNotFound) }
 
 // Session ids, failed and peer-ended stops, a client's own EndSession,
 // registrations in flight and reissued ids (CameraStreamManagerTest.ts:3903-4269,
@@ -1345,7 +1345,7 @@ func TestSliceBSessionsRegistryParityMatterjsServer(t *testing.T) {
 	t.Run("reports no session ended, and drops tracking, when the device answers NotFound", func(t *testing.T) {
 		m, io, _ := managerWith(fixtureState(), func(r *recordedInvoke) (any, error) {
 			if r.command == callEndSession {
-				return nil, statusErr(im.StatusNotFound)
+				return nil, statusErr(contract.StatusNotFound)
 			}
 			return sliceBAnswers{video: 9, offer: 42}.respond(r)
 		})
@@ -1392,7 +1392,7 @@ func TestSliceBSessionsRegistryParityMatterjsServer(t *testing.T) {
 	t.Run("forgets a session the peer ended, so shutdown sends no EndSession for it", func(t *testing.T) {
 		m, io, _ := managerWith(fixtureState(), func(r *recordedInvoke) (any, error) {
 			if r.command == callEndSession {
-				return nil, statusErr(im.StatusNotFound)
+				return nil, statusErr(contract.StatusNotFound)
 			}
 			return sliceBAnswers{video: 9, offer: 42}.respond(r)
 		})
@@ -1467,7 +1467,7 @@ func TestSliceBSessionsRegistryParityMatterjsServer(t *testing.T) {
 				foundNoEntry = append(foundNoEntry, !m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false))
 				return wpdef.ProvideOfferResponse{WebRtcSessionId: 42}, nil
 			case callEndSession:
-				return nil, statusErr(im.StatusNotFound)
+				return nil, statusErr(contract.StatusNotFound)
 			}
 			return sliceBAnswers{video: 9}.respond(r)
 		})
@@ -1620,9 +1620,9 @@ func (g *sliceBGatedEnd) camera(context.Context) error {
 	g.entered <- struct{}{}
 	switch <-g.answers {
 	case "busy":
-		return statusErr(im.StatusBusy)
+		return statusErr(contract.StatusBusy)
 	case "not_found":
-		return statusErr(im.StatusNotFound)
+		return statusErr(contract.StatusNotFound)
 	}
 	return nil
 }
@@ -2746,7 +2746,7 @@ func TestSliceBSessionsClientSessionKeysParityMatterjsServer(t *testing.T) {
 	})
 
 	t.Run("says a cancelled start's session was gone, not ended, when the camera answers EndSession NOT_FOUND", func(t *testing.T) {
-		c := sliceBCancelAfterOffer(t, func() error { return statusErr(im.StatusNotFound) })
+		c := sliceBCancelAfterOffer(t, func() error { return statusErr(contract.StatusNotFound) })
 		le := sliceBLocal(t, sliceBRecv(t, c.started, "the start").err)
 		sliceBRecv(t, c.stopping, "the stop")
 		if !strings.Contains(le.msg, "the camera no longer held it (EndSession answered NOT_FOUND)") || strings.Contains(le.msg, "was ended") || len(c.io.abandoned) != 0 {

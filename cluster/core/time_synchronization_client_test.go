@@ -398,7 +398,7 @@ func TestTimeSyncSetUTCTimeSetsTheOffset(t *testing.T) {
 	if err := set(day, tsdef.GranularityMicrosecondsGranularity); err != nil {
 		t.Fatalf("microseconds after seconds: %v", err)
 	}
-	if got := tsStatus(set(tsNow, tsdef.GranularityMillisecondsGranularity)); got != im.StatusFailure {
+	if got := tsStatus(set(tsNow, tsdef.GranularityMillisecondsGranularity)); got != contract.StatusFailure {
 		t.Errorf("milliseconds after microseconds: %v, want TimeNotAccepted", got)
 	}
 	_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.CmdSetUtcTime,

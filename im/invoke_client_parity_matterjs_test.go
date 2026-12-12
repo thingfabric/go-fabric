@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -57,7 +58,7 @@ func TestInvokeClientResponseRoundTrip(t *testing.T) {
 	path := ConcreteCommandPath{Endpoint: 0, Cluster: 0x29, Command: 1}
 	in := InvokeResponse{Responses: []InvokeResponseEntry{
 		{Path: path, Response: uint64(7), HasResponse: true, CommandRef: 1, HasCommandRef: true},
-		{Path: path, IsStatus: true, Status: StatusIB{Status: StatusFailure, ClusterStatus: 3, HasClusterStatus: true}, CommandRef: 2, HasCommandRef: true},
+		{Path: path, IsStatus: true, Status: StatusIB{Status: contract.StatusFailure, ClusterStatus: 3, HasClusterStatus: true}, CommandRef: 2, HasCommandRef: true},
 	}, MoreChunkedMessages: true}
 	enc := tlv.NewEncoder()
 	in.MarshalTLV(enc, func(enc *tlv.Encoder, tag tlv.Tag, v any) {
@@ -92,7 +93,7 @@ func TestInvokeClientResponseRoundTrip(t *testing.T) {
 	if data.IsStatus || !data.HasResponse || data.Path != path || data.CommandRef != 1 || len(seen) != 1 || seen[0] != 7 {
 		t.Fatalf("command data %+v", data)
 	}
-	if !status.IsStatus || status.Status.Status != StatusFailure || status.Status.ClusterStatus != 3 || !status.Status.HasClusterStatus || status.CommandRef != 2 || status.Path != path {
+	if !status.IsStatus || status.Status.Status != contract.StatusFailure || status.Status.ClusterStatus != 3 || !status.Status.HasClusterStatus || status.CommandRef != 2 || status.Path != path {
 		t.Fatalf("command status %+v", status)
 	}
 }

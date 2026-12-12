@@ -9,8 +9,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -62,7 +62,7 @@ func TestPushTransportCertificationSteps(t *testing.T) {
 		v := spec.ValueOf[uint8](11)
 		o.TriggerOptions.MotionSensitivity = &v
 		_, err := pushWire(t, p, padef.CmdAllocatePushTransport, padef.AllocatePushTransportRequest{TransportOptions: o})
-		wantCode(t, "AllocatePushTransport with MotionSensitivity 11", statusOf(err), im.StatusInvalidCommand)
+		wantCode(t, "AllocatePushTransport with MotionSensitivity 11", statusOf(err), contract.StatusInvalidCommand)
 	})
 	// Without PERZONESENS the value is judged by the server against 1 to
 	// 10, CONSTRAINT_ERROR as the model would (:556-569).
@@ -73,7 +73,7 @@ func TestPushTransportCertificationSteps(t *testing.T) {
 		v := spec.ValueOf[uint8](11)
 		o.TriggerOptions.MotionSensitivity = &v
 		_, err := pushWire(t, p, padef.CmdAllocatePushTransport, padef.AllocatePushTransportRequest{TransportOptions: o})
-		wantCode(t, "AllocatePushTransport with MotionSensitivity 11", statusOf(err), im.StatusConstraintError)
+		wantCode(t, "AllocatePushTransport with MotionSensitivity 11", statusOf(err), contract.StatusConstraintError)
 	})
 
 	// TC-PAVST-2.4 step 5 (TC_PAVST_2_4.py:198-212) and TC-PAVST-2.6
@@ -88,7 +88,7 @@ func TestPushTransportCertificationSteps(t *testing.T) {
 		o := motionOptions()
 		empty(&o)
 		_, err := pushWire(t, p, padef.CmdModifyPushTransport, padef.ModifyPushTransportRequest{ConnectionId: conn.ConnectionId, TransportOptions: o})
-		wantCode(t, "ModifyPushTransport with empty stream lists", statusOf(err), im.StatusSuccess)
+		wantCode(t, "ModifyPushTransport with empty stream lists", statusOf(err), contract.StatusSuccess)
 	})
 
 	// TC-PAVST-2.11 step 21a (TC_PAVST_2_11.py:462-490): VideoStreamID
@@ -103,7 +103,7 @@ func TestPushTransportCertificationSteps(t *testing.T) {
 		v, a := []padef.VideoStreamStruct{{VideoStreamId: 1, VideoStreamName: "video"}}, []padef.AudioStreamStruct{}
 		o.VideoStreams, o.AudioStreams = &v, &a
 		_, err := pushWire(t, p, padef.CmdAllocatePushTransport, padef.AllocatePushTransportRequest{TransportOptions: o})
-		wantCode(t, "AllocatePushTransport with old and new stream fields", statusOf(err), im.StatusInvalidCommand)
+		wantCode(t, "AllocatePushTransport with old and new stream fields", statusOf(err), contract.StatusInvalidCommand)
 	})
 
 	// More than 16 streams stays a CONSTRAINT_ERROR, now the server's
@@ -118,6 +118,6 @@ func TestPushTransportCertificationSteps(t *testing.T) {
 		}
 		o.VideoStreams = &v
 		_, err := pushWire(t, p, padef.CmdAllocatePushTransport, padef.AllocatePushTransportRequest{TransportOptions: o})
-		wantCode(t, "AllocatePushTransport with 17 video streams", statusOf(err), im.StatusConstraintError)
+		wantCode(t, "AllocatePushTransport with 17 video streams", statusOf(err), contract.StatusConstraintError)
 	})
 }

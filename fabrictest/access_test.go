@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -35,7 +36,7 @@ func TestPairGrant(t *testing.T) {
 		t.Fatalf("View read: %v", err)
 	}
 	var se *interaction.StatusError
-	if err := fabrictest.Write(ctx, p, label, stringValue("x")); !errors.As(err, &se) || se.Status != im.StatusUnsupportedAccess {
+	if err := fabrictest.Write(ctx, p, label, stringValue("x")); !errors.As(err, &se) || se.Status != contract.StatusUnsupportedAccess {
 		t.Fatalf("View write of NodeLabel (Manage): %v", err)
 	}
 	if err := p.Grant(ctx, datatype.PrivilegeAdminister); err != nil {

@@ -13,8 +13,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The fixtures of matterjs-server's CameraStreamManagerTest.ts:52-337 and
@@ -81,7 +81,7 @@ var (
 
 // statusErr is a device rejection carrying a Matter status
 // (CameraStreamManagerTest.ts:95-100, matterjs-server at 0bd06f2).
-func statusErr(s im.StatusCode) error { return &interaction.StatusError{Status: s} }
+func statusErr(s contract.Status) error { return &interaction.StatusError{Status: s} }
 
 // recordedInvoke is one invoke the fake camera saw.
 type recordedInvoke struct {

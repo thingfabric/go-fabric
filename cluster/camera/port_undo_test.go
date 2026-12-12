@@ -14,8 +14,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/camera"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // undoStreams is the chip mock that records every deallocation and, with
@@ -124,7 +124,7 @@ func TestRefusedCommitUndoesThePortsAllocation(t *testing.T) {
 			a, u := newUndoAvStream(t)
 			camera.SetAvStreamCommitRefusal(a, refuseOnce())
 			_, st := invokeStream(a, c.cmd, c.req)
-			wantCode(t, c.name, st, im.StatusFailure)
+			wantCode(t, c.name, st, contract.StatusFailure)
 			if got := u.undoneList(); !slices.Equal(got, []string{c.undone}) {
 				t.Errorf("deallocated at the port %v, want [%s]", got, c.undone)
 			}
@@ -133,7 +133,7 @@ func TestRefusedCommitUndoesThePortsAllocation(t *testing.T) {
 			}
 			// The port's slot is free again: the next allocation succeeds.
 			_, st = invokeStream(a, c.cmd, c.req)
-			wantCode(t, c.name+" again", st, im.StatusSuccess)
+			wantCode(t, c.name+" again", st, contract.StatusSuccess)
 		})
 	}
 	t.Run("CreateTwoDCartesianZone", func(t *testing.T) {
@@ -142,7 +142,7 @@ func TestRefusedCommitUndoesThePortsAllocation(t *testing.T) {
 		z, _ := newChipZones(t, twoDUser, func(cfg *camera.ZonesConfig) { cfg.Port = u })
 		camera.SetZoneCommitRefusal(z, refuseOnce())
 		_, st := invokeZones(z, zmdef.CmdCreateTwoDCartesianZone, createZoneRequest("Zone One", triangle(0)))
-		wantCode(t, "create", st, im.StatusFailure)
+		wantCode(t, "create", st, contract.StatusFailure)
 		u.undoMu.Lock()
 		removed := slices.Clone(u.removed)
 		u.undoMu.Unlock()
@@ -154,7 +154,7 @@ func TestRefusedCommitUndoesThePortsAllocation(t *testing.T) {
 		}
 		// The ID the port gave up is handed out again.
 		resp, st := invokeZones(z, zmdef.CmdCreateTwoDCartesianZone, createZoneRequest("Zone One", triangle(0)))
-		wantCode(t, "create again", st, im.StatusSuccess)
+		wantCode(t, "create again", st, contract.StatusSuccess)
 		if id := resp.(zmdef.CreateTwoDCartesianZoneResponse).ZoneId; id != 0 {
 			t.Errorf("zone id %d, want 0", id)
 		}
@@ -169,13 +169,13 @@ func TestRefusedNarrowingKeepsTheReusedStream(t *testing.T) {
 	t.Parallel()
 	a, u := newUndoAvStream(t)
 	resp, st := invokeStream(a, csdef.CmdVideoStreamAllocate, videoAllocate()) // 30 to 120 fps
-	wantCode(t, "allocate", st, im.StatusSuccess)
+	wantCode(t, "allocate", st, contract.StatusSuccess)
 	u.reuse = resp.(csdef.VideoStreamAllocateResponse).VideoStreamId
 	camera.SetAvStreamCommitRefusal(a, refuseOnce())
 	req := videoAllocate()
 	req.MinFrameRate = 60 // narrows the stream to 60 to 120
 	_, st = invokeStream(a, csdef.CmdVideoStreamAllocate, req)
-	wantCode(t, "reuse", st, im.StatusFailure)
+	wantCode(t, "reuse", st, contract.StatusFailure)
 	if got := u.undoneList(); len(got) != 0 {
 		t.Errorf("deallocated at the port %v, want none", got)
 	}

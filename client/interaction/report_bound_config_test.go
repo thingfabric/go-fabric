@@ -11,6 +11,7 @@ import (
 	"testing/synctest"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -44,8 +45,8 @@ func readPastBound(t *testing.T, s *scripted, c *interaction.Interaction) (sent,
 		s.reply(t, to, im.InteractionModelProtocolID, im.OpcodeReportData, chunk)
 		sent += charge
 		to = s.next(t)
-		if st := decodeStatus(t, to.payload); st != im.StatusSuccess {
-			if st != im.StatusResourceExhausted {
+		if st := decodeStatus(t, to.payload); st != contract.StatusSuccess {
+			if st != contract.StatusResourceExhausted {
 				t.Fatalf("status %v after %d bytes", st, sent)
 			}
 			break
@@ -110,9 +111,9 @@ func TestPushedReportBoundFromSubscriptions(t *testing.T) {
 			Updated:    func(*interaction.Report) error { return nil },
 		}, 5)
 		s.push(t, 0x7001, im.OpcodeReportData, chunk) // the pushed report's first chunk holds the bound exactly
-		to := expectStatus(t, s, im.StatusSuccess)
+		to := expectStatus(t, s, contract.StatusSuccess)
 		s.continueOn(t, to, im.OpcodeReportData, chunk)
-		if m := s.next(t); m.proto.Opcode != im.OpcodeStatusResponse || decodeStatus(t, m.payload) != im.StatusResourceExhausted {
+		if m := s.next(t); m.proto.Opcode != im.OpcodeStatusResponse || decodeStatus(t, m.payload) != contract.StatusResourceExhausted {
 			t.Fatalf("the chunk past the bound answered opcode 0x%02X status %v, want ResourceExhausted", m.proto.Opcode, decodeStatus(t, m.payload))
 		}
 	})

@@ -158,12 +158,12 @@ const (
 // errGroupKeyMgmtInvalidArg is returned for a payload of the wrong Go type
 // and answers INVALID_COMMAND (review II, W6-test-17,
 // R2-P6-err-3112).
-var errGroupKeyMgmtInvalidArg error = spec.Errorf(im.StatusInvalidCommand, "core: GroupKeyManagement invalid argument")
+var errGroupKeyMgmtInvalidArg error = spec.Errorf(contract.StatusInvalidCommand, "core: GroupKeyManagement invalid argument")
 
 // errGroupKeyMgmtInvalidValue is returned for an attribute write's value of
 // the wrong Go type: INVALID_DATA_TYPE (owner decision
 // 234).
-var errGroupKeyMgmtInvalidValue error = spec.Errorf(im.StatusInvalidDataType, "core: GroupKeyManagement invalid value")
+var errGroupKeyMgmtInvalidValue error = spec.Errorf(contract.StatusInvalidDataType, "core: GroupKeyManagement invalid value")
 
 // GroupKeyMgmtConfig drives [NewGroupKeyManagement]. Defaults mirror
 // matter.js GroupKeyManagementServer.ts:613-614 at db91886c
@@ -886,7 +886,7 @@ func (g *GroupKeyManagement) writeFabric(ctx context.Context) (datatype.FabricIn
 	subject := contract.SubjectOf(ctx)
 	fabric, _ := subject.AccessingFabric()
 	if fabric == 0 {
-		return 0, spec.Errorf(im.StatusUnsupportedAccess, "core: GroupKeyManagement: GroupKeyMap is fabric-scoped; the write has no accessing fabric")
+		return 0, spec.Errorf(contract.StatusUnsupportedAccess, "core: GroupKeyManagement: GroupKeyMap is fabric-scoped; the write has no accessing fabric")
 	}
 	return fabric, nil
 }
@@ -905,7 +905,7 @@ func (g *GroupKeyManagement) writeFabric(ctx context.Context) (datatype.FabricIn
 func (g *GroupKeyManagement) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	g.reloadStale(ctx)
 	if attrID != groupKeyMgmtAttrGroupKeyMap {
-		return nil, spec.Errorf(im.StatusUnsupportedWrite, "core: GroupKeyManagement attribute 0x%04X is read-only", attrID)
+		return nil, spec.Errorf(contract.StatusUnsupportedWrite, "core: GroupKeyManagement attribute 0x%04X is read-only", attrID)
 	}
 	list, ok := value.([]gkmdef.GroupKeyMapStruct)
 	if !ok {
@@ -941,7 +941,7 @@ func (g *GroupKeyManagement) MatterWrite(ctx context.Context, attrID datatype.At
 	if err != nil {
 		// FAILURE whatever the store's error carries: storeFailure keeps a
 		// host status in it from the wire (R2-P6-err-1027).
-		return nil, spec.Errorf(im.StatusFailure, "core: GroupKeyMap write: list current bindings: %w", storeFailure(err))
+		return nil, spec.Errorf(contract.StatusFailure, "core: GroupKeyMap write: list current bindings: %w", storeFailure(err))
 	}
 	if sameGroupKeyMap(existing, list) {
 		return nil, nil
@@ -958,7 +958,7 @@ func (g *GroupKeyManagement) MatterWrite(ctx context.Context, attrID datatype.At
 		// (src/app/clusters/group-key-mgmt-server/GroupKeyManagementCluster.cpp:202-203, :223
 		// at 6170af84), and an error that is no IM status is FAILURE
 		// (src/protocols/interaction_model/StatusCode.cpp:41-63).
-		return nil, spec.Errorf(im.StatusFailure, "core: GroupKeyMap write: %w", storeFailure(err))
+		return nil, spec.Errorf(contract.StatusFailure, "core: GroupKeyMap write: %w", storeFailure(err))
 	}
 	g.markHeld(false, fabric, len(mappings) > 0)
 	// A GroupKeyMap that changed advances DataVersion so DataVersionFilter
@@ -998,7 +998,7 @@ func isApplicationGroupID(id datatype.GroupID) bool { return id >= 0x0001 && id 
 // mapped to a group.
 func checkMappedKeySet(id uint16) error {
 	if id == 0 {
-		return spec.Errorf(im.StatusConstraintError, "core: GroupKeyManagement: GroupKeyMap: GroupKeySetId 0 (the IPK) cannot be mapped to a group")
+		return spec.Errorf(contract.StatusConstraintError, "core: GroupKeyManagement: GroupKeyMap: GroupKeySetId 0 (the IPK) cannot be mapped to a group")
 	}
 	return nil
 }
@@ -1031,10 +1031,10 @@ func (g *GroupKeyManagement) validateGroupKeyMap(list []gkmdef.GroupKeyMapStruct
 	seen := make(map[datatype.GroupID]struct{}, len(list))
 	for _, m := range list {
 		if !isApplicationGroupID(m.GroupId) {
-			return spec.Errorf(im.StatusInvalidAction, "core: GroupKeyManagement: GroupKeyMap: GroupId 0x%04X is not an operational group id", m.GroupId)
+			return spec.Errorf(contract.StatusInvalidAction, "core: GroupKeyManagement: GroupKeyMap: GroupId 0x%04X is not an operational group id", m.GroupId)
 		}
 		if _, dup := seen[m.GroupId]; dup {
-			return spec.Errorf(im.StatusConstraintError, "core: GroupKeyManagement: GroupKeyMap: duplicate GroupId 0x%04X", m.GroupId)
+			return spec.Errorf(contract.StatusConstraintError, "core: GroupKeyManagement: GroupKeyMap: duplicate GroupId 0x%04X", m.GroupId)
 		}
 		seen[m.GroupId] = struct{}{}
 	}
@@ -1042,7 +1042,7 @@ func (g *GroupKeyManagement) validateGroupKeyMap(list []gkmdef.GroupKeyMapStruct
 	maxGroups := g.maxGroupsPerFabric
 	g.mu.RUnlock()
 	if len(list) > int(maxGroups) {
-		return spec.Errorf(im.StatusResourceExhausted, "core: GroupKeyManagement: GroupKeyMap: too many groups per fabric, maximum is %d", maxGroups)
+		return spec.Errorf(contract.StatusResourceExhausted, "core: GroupKeyManagement: GroupKeyMap: too many groups per fabric, maximum is %d", maxGroups)
 	}
 	return nil
 }
@@ -1094,44 +1094,44 @@ func validateKeySet(gks GroupKeySetStruct, start1Set, start2Set bool) error {
 	// Status::ConstraintError: the error below carries that status.
 	const epochKeyLen = 16
 	if len(gks.EpochKey0) > 0 && len(gks.EpochKey0) != epochKeyLen {
-		return spec.Errorf(im.StatusConstraintError, "core: KeySetWrite: constraint error: EpochKey0 must be exactly %d bytes, got %d", epochKeyLen, len(gks.EpochKey0))
+		return spec.Errorf(contract.StatusConstraintError, "core: KeySetWrite: constraint error: EpochKey0 must be exactly %d bytes, got %d", epochKeyLen, len(gks.EpochKey0))
 	}
 	if len(gks.EpochKey1) > 0 && len(gks.EpochKey1) != epochKeyLen {
-		return spec.Errorf(im.StatusConstraintError, "core: KeySetWrite: constraint error: EpochKey1 must be exactly %d bytes, got %d", epochKeyLen, len(gks.EpochKey1))
+		return spec.Errorf(contract.StatusConstraintError, "core: KeySetWrite: constraint error: EpochKey1 must be exactly %d bytes, got %d", epochKeyLen, len(gks.EpochKey1))
 	}
 	if len(gks.EpochKey2) > 0 && len(gks.EpochKey2) != epochKeyLen {
-		return spec.Errorf(im.StatusConstraintError, "core: KeySetWrite: constraint error: EpochKey2 must be exactly %d bytes, got %d", epochKeyLen, len(gks.EpochKey2))
+		return spec.Errorf(contract.StatusConstraintError, "core: KeySetWrite: constraint error: EpochKey2 must be exactly %d bytes, got %d", epochKeyLen, len(gks.EpochKey2))
 	}
 
 	if len(gks.EpochKey0) == 0 || gks.EpochStartTime0 == 0 {
-		return spec.Errorf(im.StatusInvalidCommand, "core: KeySetWrite: invalid command argument: EpochKey0 and EpochStartTime0 must be set")
+		return spec.Errorf(contract.StatusInvalidCommand, "core: KeySetWrite: invalid command argument: EpochKey0 and EpochStartTime0 must be set")
 	}
 	if gks.EpochStartTime0 <= ipkDefaultEpochStartTime {
-		return spec.Errorf(im.StatusInvalidCommand, "core: KeySetWrite: invalid command argument: EpochStartTime0 must be > IPK default")
+		return spec.Errorf(contract.StatusInvalidCommand, "core: KeySetWrite: invalid command argument: EpochStartTime0 must be > IPK default")
 	}
 
 	if len(gks.EpochKey1) > 0 && (gks.EpochStartTime1 == 0 || gks.EpochStartTime1 <= gks.EpochStartTime0) {
-		return spec.Errorf(im.StatusInvalidCommand, "core: KeySetWrite: invalid command argument: EpochStartTime1 must be set and greater than EpochStartTime0")
+		return spec.Errorf(contract.StatusInvalidCommand, "core: KeySetWrite: invalid command argument: EpochStartTime1 must be set and greater than EpochStartTime0")
 	}
 	// A null key with a start time that is not null — 0 included — is
 	// refused, as matter.js refuses it (GroupKeyManagementServer.ts:335-337,
 	// :351-353 at db91886c; review II, R2-P6-par-1013).
 	if len(gks.EpochKey1) == 0 && start1Set {
-		return spec.Errorf(im.StatusInvalidCommand, "core: KeySetWrite: invalid command argument: EpochKey1 must be set if EpochStartTime1 is set")
+		return spec.Errorf(contract.StatusInvalidCommand, "core: KeySetWrite: invalid command argument: EpochKey1 must be set if EpochStartTime1 is set")
 	}
 
 	if len(gks.EpochKey2) > 0 && len(gks.EpochKey1) == 0 {
-		return spec.Errorf(im.StatusInvalidCommand, "core: KeySetWrite: invalid command argument: EpochKey1 must be set if EpochKey2 is set")
+		return spec.Errorf(contract.StatusInvalidCommand, "core: KeySetWrite: invalid command argument: EpochKey1 must be set if EpochKey2 is set")
 	}
 	if len(gks.EpochKey2) > 0 && (gks.EpochStartTime2 == 0 || gks.EpochStartTime1 == 0 || gks.EpochStartTime2 <= gks.EpochStartTime1) {
-		return spec.Errorf(im.StatusInvalidCommand, "core: KeySetWrite: invalid command argument: EpochStartTime2 must be set and greater than EpochStartTime1")
+		return spec.Errorf(contract.StatusInvalidCommand, "core: KeySetWrite: invalid command argument: EpochStartTime2 must be set and greater than EpochStartTime1")
 	}
 	if len(gks.EpochKey2) == 0 && start2Set {
-		return spec.Errorf(im.StatusInvalidCommand, "core: KeySetWrite: invalid command argument: EpochKey2 must be set if EpochStartTime2 is set")
+		return spec.Errorf(contract.StatusInvalidCommand, "core: KeySetWrite: invalid command argument: EpochKey2 must be set if EpochStartTime2 is set")
 	}
 
 	if store.SecurityPolicy(gks.GroupKeySecurityPolicy) != store.SecurityPolicyTrustFirst {
-		return spec.Errorf(im.StatusInvalidCommand, "core: KeySetWrite: invalid command argument: GroupKeySecurityPolicy must be TrustFirst")
+		return spec.Errorf(contract.StatusInvalidCommand, "core: KeySetWrite: invalid command argument: GroupKeySecurityPolicy must be TrustFirst")
 	}
 	return nil
 }
@@ -1168,7 +1168,7 @@ func (g *GroupKeyManagement) MatterInvoke(ctx context.Context, cmdID datatype.Co
 		// db91886c); the dispatcher's ACL gate refuses such a request
 		// before the server sees it (endpoint/dispatcher.go CheckACL), so
 		// this is the server's own answer on a direct call.
-		return nil, spec.Errorf(im.StatusUnsupportedAccess, "core: GroupKeyManagement command without active fabric")
+		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "core: GroupKeyManagement command without active fabric")
 	}
 
 	switch cmdID {
@@ -1341,7 +1341,7 @@ func (g *GroupKeyManagement) handleKeySetWrite(ctx context.Context, fabric datat
 	// the set and refuses it (:384, FabricGroups.ts:144-146; see above).
 	if gks.EpochStartTime0 == max64BitTime {
 		g.keySetMu.Unlock()
-		return nil, spec.Errorf(im.StatusFailure, "core: KeySetWrite: EpochStartTime0 of MAX_64BIT_TIME leaves the key set without EpochKey0")
+		return nil, spec.Errorf(contract.StatusFailure, "core: KeySetWrite: EpochStartTime0 of MAX_64BIT_TIME leaves the key set without EpochKey0")
 	}
 
 	rec := store.GroupKeySet{
@@ -1364,7 +1364,7 @@ func (g *GroupKeyManagement) handleKeySetWrite(ctx context.Context, fabric datat
 		// 6170af84; src/protocols/interaction_model/StatusCode.cpp:41-63);
 		// a host status in the store's error does not reach the wire
 		// (R2-P6-err-1027).
-		return nil, spec.Errorf(im.StatusFailure, "core: KeySetWrite: %w", storeFailure(err))
+		return nil, spec.Errorf(contract.StatusFailure, "core: KeySetWrite: %w", storeFailure(err))
 	}
 	// Bump DataVersion after a successful KeySetWrite so DataVersionFilter
 	// evaluation correctly detects the cluster changed.
@@ -1384,7 +1384,7 @@ func (g *GroupKeyManagement) handleKeySetWrite(ctx context.Context, fabric datat
 func (g *GroupKeyManagement) enforceKeySetBudget(ctx context.Context, fabric datatype.FabricIndex, id uint16) error {
 	existing, err := g.store.ListGroupKeySets(ctx, fabric)
 	if err != nil {
-		return spec.Errorf(im.StatusFailure, "core: KeySetWrite: %w", storeFailure(err))
+		return spec.Errorf(contract.StatusFailure, "core: KeySetWrite: %w", storeFailure(err))
 	}
 	written := 0
 	for _, ks := range existing {
@@ -1402,7 +1402,7 @@ func (g *GroupKeyManagement) enforceKeySetBudget(ctx context.Context, fabric dat
 		// A KeySetWrite that would exceed the fabric's
 		// MaxGroupKeysPerFabric budget answers IM ResourceExhausted
 		// (0x89), matching matter.js GroupKeyManagementServer.ts:386-394.
-		return spec.Errorf(im.StatusResourceExhausted, "core: GroupKeyManagement key sets exhausted: max=%d per fabric", limit)
+		return spec.Errorf(contract.StatusResourceExhausted, "core: GroupKeyManagement key sets exhausted: max=%d per fabric", limit)
 	}
 	return nil
 }
@@ -1418,7 +1418,7 @@ func (g *GroupKeyManagement) handleKeySetRead(ctx context.Context, fabric dataty
 		// does not exist on the fabric answers IM NotFound (0x8b), matching
 		// matter.js GroupKeyManagementServer.ts (Status.NotFound) rather
 		// than a generic failure.
-		return nil, spec.Errorf(im.StatusNotFound, "core: GroupKeyManagement key set not found: id=%d", req.GroupKeySetId)
+		return nil, spec.Errorf(contract.StatusNotFound, "core: GroupKeyManagement key set not found: id=%d", req.GroupKeySetId)
 	}
 	if err != nil {
 		// A store failure answers FAILURE, not NotFound (R2-P6-err-1027).
@@ -1428,7 +1428,7 @@ func (g *GroupKeyManagement) handleKeySetRead(ctx context.Context, fabric dataty
 		// it does not hold
 		// (packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:388-398
 		// at db91886c).
-		return nil, spec.Errorf(im.StatusFailure, "core: KeySetRead: %w", storeFailure(err))
+		return nil, spec.Errorf(contract.StatusFailure, "core: KeySetRead: %w", storeFailure(err))
 	}
 	return KeySetReadResponse{
 		GroupKeySet: GroupKeySetStruct{
@@ -1460,17 +1460,17 @@ func (g *GroupKeyManagement) handleKeySetRemove(ctx context.Context, fabric data
 	// StatusResponseError with InvalidCommand; we surface the same
 	// status as a typed spec.Errorf.
 	if req.GroupKeySetId == 0 {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "core: KeySetRemove: invalid command argument: GroupKeySet 0 (IPK) cannot be removed")
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "core: KeySetRemove: invalid command argument: GroupKeySet 0 (IPK) cannot be removed")
 	}
 	// Removing a non-existent key set must return NotFound, not silent
 	// success. matter.js GroupKeyManagementServer.ts throws Status.NotFound
 	// (the bridge's store RemoveGroupKeySet is idempotent, so an existence
 	// check is needed to surface the correct status).
 	if _, err := g.store.GetGroupKeySet(ctx, fabric, req.GroupKeySetId); errors.Is(err, store.ErrGroupKeySetNotFound) {
-		return nil, spec.Errorf(im.StatusNotFound, "core: GroupKeyManagement key set not found: id=%d", req.GroupKeySetId)
+		return nil, spec.Errorf(contract.StatusNotFound, "core: GroupKeyManagement key set not found: id=%d", req.GroupKeySetId)
 	} else if err != nil {
 		// FAILURE whatever the store's error carries (R2-P6-err-1027).
-		return nil, spec.Errorf(im.StatusFailure, "core: KeySetRemove: %w", storeFailure(err))
+		return nil, spec.Errorf(contract.StatusFailure, "core: KeySetRemove: %w", storeFailure(err))
 	}
 	if err := g.store.RemoveGroupKeySet(ctx, fabric, req.GroupKeySetId); err != nil {
 		// chip answers NotFound for CHIP_ERROR_NOT_FOUND /
@@ -1478,7 +1478,7 @@ func (g *GroupKeyManagement) handleKeySetRemove(ctx context.Context, fabric data
 		// RemoveKeySet (GroupKeyManagementCluster.cpp:558-568 at 6170af84);
 		// a host status in the store's error does not reach the wire
 		// (R2-P6-err-1027).
-		return nil, spec.Errorf(im.StatusFailure, "core: KeySetRemove: %w", storeFailure(err))
+		return nil, spec.Errorf(contract.StatusFailure, "core: KeySetRemove: %w", storeFailure(err))
 	}
 	// Bump DataVersion after a successful KeySetRemove. The store has
 	// dropped the fabric's GroupKeyMap entries that referred to the key
@@ -1494,7 +1494,7 @@ func (g *GroupKeyManagement) handleKeySetReadAllIndices(ctx context.Context, fab
 	if err != nil {
 		// chip answers FAILURE when the key set iterator cannot be had
 		// (GroupKeyManagementCluster.cpp:578-582 at 6170af84).
-		return nil, spec.Errorf(im.StatusFailure, "core: KeySetReadAllIndices: %w", storeFailure(err))
+		return nil, spec.Errorf(contract.StatusFailure, "core: KeySetReadAllIndices: %w", storeFailure(err))
 	}
 	// Key set 0 (the IPK) is always listed, first, whether or not the
 	// store holds a row for it. Mirrors matter.js
@@ -1570,7 +1570,7 @@ func (g *GroupKeyManagement) checkGroupKeyMapping(ctx context.Context, fabric da
 		return err
 	}
 	if !isApplicationGroupID(groupID) {
-		return spec.Errorf(im.StatusInvalidAction, "core: GroupKeyManagement: GroupKeyMap: GroupId 0x%04X is not an operational group id", groupID)
+		return spec.Errorf(contract.StatusInvalidAction, "core: GroupKeyManagement: GroupKeyMap: GroupId 0x%04X is not an operational group id", groupID)
 	}
 	existing, err := g.store.ListGroupKeyMappings(ctx, fabric)
 	if err != nil {
@@ -1584,7 +1584,7 @@ func (g *GroupKeyManagement) checkGroupKeyMapping(ctx context.Context, fabric da
 	maxGroups := g.maxGroupsPerFabric
 	g.mu.RUnlock()
 	if n > int(maxGroups) {
-		return spec.Errorf(im.StatusResourceExhausted, "core: GroupKeyManagement: GroupKeyMap: too many groups per fabric, maximum is %d", maxGroups)
+		return spec.Errorf(contract.StatusResourceExhausted, "core: GroupKeyManagement: GroupKeyMap: too many groups per fabric, maximum is %d", maxGroups)
 	}
 	return nil
 }

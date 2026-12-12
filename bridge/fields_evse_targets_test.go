@@ -30,10 +30,10 @@ func TestSetTargetsEleventhTargetIsServerJudged(t *testing.T) {
 	added := int64(25000000)
 	for name, c := range map[string]struct {
 		targets int
-		status  im.StatusCode
+		status  contract.Status
 	}{
-		"eleven targets: the server's RESOURCE_EXHAUSTED": {11, im.StatusResourceExhausted},
-		"ten targets: applied":                            {10, im.StatusSuccess},
+		"eleven targets: the server's RESOURCE_EXHAUSTED": {11, contract.StatusResourceExhausted},
+		"ten targets: applied":                            {10, contract.StatusSuccess},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -63,7 +63,7 @@ func TestSetTargetsEleventhTargetIsServerJudged(t *testing.T) {
 			}
 			t.Cleanup(srv.Close)
 			_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), evse.CmdSetTargets, fields)
-			if c.status == im.StatusSuccess {
+			if c.status == contract.StatusSuccess {
 				if err != nil {
 					t.Fatalf("SetTargets: %v; want applied", err)
 				}

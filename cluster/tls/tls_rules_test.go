@@ -19,8 +19,8 @@ import (
 	tcldef "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/tls"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -78,23 +78,23 @@ func TestProvisionRootRules(t *testing.T) {
 		return tcmdef.ProvisionRootCertificateRequest{Certificate: cert, Caid: caid}
 	}
 	_, err := c.MatterInvoke(ctx, tcmdef.CmdProvisionRootCertificate, req(make([]byte, 3001), spec.NullOf[uint16]())) // :236
-	wantStatus(t, "oversized", err, im.StatusConstraintError)
+	wantStatus(t, "oversized", err, contract.StatusConstraintError)
 	cert := testCertificate(t, 1)
 	caid := provisionRoot(t, c, cert)
 	_, err = c.MatterInvoke(ctx, tcmdef.CmdProvisionRootCertificate, req(cert, spec.NullOf[uint16]())) // :245
-	wantStatus(t, "duplicate", err, im.StatusAlreadyExists)
+	wantStatus(t, "duplicate", err, contract.StatusAlreadyExists)
 	_, err = c.MatterInvoke(ctx, tcmdef.CmdProvisionRootCertificate, req(testCertificate(t, 2), spec.ValueOf[uint16](65535))) // :256
-	wantStatus(t, "CAID 65535", err, im.StatusConstraintError)
+	wantStatus(t, "CAID 65535", err, contract.StatusConstraintError)
 	_, err = c.MatterInvoke(ctx, tcmdef.CmdProvisionRootCertificate, req(testCertificate(t, 2), spec.ValueOf[uint16](77))) // :257
-	wantStatus(t, "unknown CAID", err, im.StatusNotFound)
+	wantStatus(t, "unknown CAID", err, contract.StatusNotFound)
 	bad := testCertificate(t, 3)
 	keys.invalid[string(bad)] = true
 	_, err = c.MatterInvoke(ctx, tcmdef.CmdProvisionRootCertificate, req(bad, spec.NullOf[uint16]())) // :263
-	wantStatus(t, "invalid", err, im.StatusDynamicConstraintError)
+	wantStatus(t, "invalid", err, contract.StatusDynamicConstraintError)
 	// An update replaces the entry under its CAID.
 	next := testCertificate(t, 4)
 	resp, err := invoke[tcmdef.ProvisionRootCertificateResponse](ctx, t, c, tcmdef.CmdProvisionRootCertificate, req(next, spec.ValueOf(caid)))
-	wantStatus(t, "update", err, im.StatusSuccess)
+	wantStatus(t, "update", err, contract.StatusSuccess)
 	if got, _ := c.RootCertificate(datatype.FabricIndex(testFabric), caid); resp.Caid != caid || !bytes.Equal(*got.Certificate, next) {
 		t.Fatalf("update: CAID %d", resp.Caid)
 	}
@@ -102,10 +102,10 @@ func TestProvisionRootRules(t *testing.T) {
 		provisionRoot(t, c, testCertificate(t, i))
 	}
 	_, err = c.MatterInvoke(ctx, tcmdef.CmdProvisionRootCertificate, req(testCertificate(t, 20), spec.NullOf[uint16]())) // :251
-	wantStatus(t, "capacity", err, im.StatusResourceExhausted)
+	wantStatus(t, "capacity", err, contract.StatusResourceExhausted)
 	// The capacity is per fabric; the ids are the node's.
 	resp, err = invoke[tcmdef.ProvisionRootCertificateResponse](peer(datatype.FabricIndex(otherFabric)), t, c, tcmdef.CmdProvisionRootCertificate, req(cert, spec.NullOf[uint16]()))
-	wantStatus(t, "other fabric", err, im.StatusSuccess)
+	wantStatus(t, "other fabric", err, contract.StatusSuccess)
 	if resp.Caid != 5 {
 		t.Fatalf("other fabric's CAID %d, want 5", resp.Caid)
 	}
@@ -118,55 +118,55 @@ func TestLookupAndFindRules(t *testing.T) {
 	caid := provisionRoot(t, c, cert)
 	sum := sha256.Sum256(cert)
 	resp, err := invoke[tcmdef.LookupRootCertificateResponse](ctx, t, c, tcmdef.CmdLookupRootCertificate, tcmdef.LookupRootCertificateRequest{Fingerprint: sum[:]})
-	wantStatus(t, "lookup", err, im.StatusSuccess)
+	wantStatus(t, "lookup", err, contract.StatusSuccess)
 	if resp.Caid != caid {
 		t.Fatalf("lookup CAID %d", resp.Caid)
 	}
 	_, err = c.MatterInvoke(ctx, tcmdef.CmdLookupRootCertificate, tcmdef.LookupRootCertificateRequest{Fingerprint: make([]byte, 65)}) // :337
-	wantStatus(t, "long fingerprint", err, im.StatusConstraintError)
+	wantStatus(t, "long fingerprint", err, contract.StatusConstraintError)
 	_, err = c.MatterInvoke(ctx, tcmdef.CmdLookupRootCertificate, tcmdef.LookupRootCertificateRequest{Fingerprint: make([]byte, 32)}) // :350
-	wantStatus(t, "unknown fingerprint", err, im.StatusNotFound)
+	wantStatus(t, "unknown fingerprint", err, contract.StatusNotFound)
 	_, err = c.MatterInvoke(peer(datatype.FabricIndex(otherFabric)), tcmdef.CmdLookupRootCertificate, tcmdef.LookupRootCertificateRequest{Fingerprint: sum[:]})
-	wantStatus(t, "other fabric's lookup", err, im.StatusNotFound)
+	wantStatus(t, "other fabric's lookup", err, contract.StatusNotFound)
 	all, err := invoke[tcmdef.FindRootCertificateResponse](ctx, t, c, tcmdef.CmdFindRootCertificate, tcmdef.FindRootCertificateRequest{Caid: spec.NullOf[uint16]()})
-	wantStatus(t, "find all", err, im.StatusSuccess)
+	wantStatus(t, "find all", err, contract.StatusSuccess)
 	if len(all.CertificateDetails) != 1 {
 		t.Fatalf("find all %+v", all)
 	}
 	_, err = c.MatterInvoke(peer(datatype.FabricIndex(otherFabric)), tcmdef.CmdFindRootCertificate, tcmdef.FindRootCertificateRequest{Caid: spec.NullOf[uint16]()}) // :291-294
-	wantStatus(t, "find none", err, im.StatusNotFound)
+	wantStatus(t, "find none", err, contract.StatusNotFound)
 	_, err = c.MatterInvoke(ctx, tcmdef.CmdFindRootCertificate, tcmdef.FindRootCertificateRequest{Caid: spec.ValueOf[uint16](65535)}) // :308
-	wantStatus(t, "find CAID 65535", err, im.StatusConstraintError)
+	wantStatus(t, "find CAID 65535", err, contract.StatusConstraintError)
 	_, err = c.MatterInvoke(ctx, tcmdef.CmdRemoveRootCertificate, tcmdef.RemoveRootCertificateRequest{Caid: 65535}) // :363
-	wantStatus(t, "remove CAID 65535", err, im.StatusConstraintError)
+	wantStatus(t, "remove CAID 65535", err, contract.StatusConstraintError)
 	_, err = c.MatterInvoke(ctx, tcmdef.CmdFindClientCertificate, tcmdef.FindClientCertificateRequest{Ccdid: spec.ValueOf[uint16](65535)}) // :484
-	wantStatus(t, "find CCDID 65535", err, im.StatusConstraintError)
+	wantStatus(t, "find CCDID 65535", err, contract.StatusConstraintError)
 	_, err = c.MatterInvoke(ctx, tcmdef.CmdRemoveClientCertificate, tcmdef.RemoveClientCertificateRequest{Ccdid: 65535}) // :540
-	wantStatus(t, "remove CCDID 65535", err, im.StatusConstraintError)
+	wantStatus(t, "remove CCDID 65535", err, contract.StatusConstraintError)
 	_, err = c.MatterInvoke(ctx, tcmdef.CmdLookupClientCertificate, tcmdef.LookupClientCertificateRequest{Fingerprint: make([]byte, 65)}) // :513
-	wantStatus(t, "client long fingerprint", err, im.StatusConstraintError)
+	wantStatus(t, "client long fingerprint", err, contract.StatusConstraintError)
 }
 
 func TestClientCSRRules(t *testing.T) {
 	c, keys := newCerts(t, func(cfg *tls.CertificateManagementConfig) { cfg.MaxClientCertificates = 5 })
 	ctx := peer(datatype.FabricIndex(testFabric))
 	_, err := c.MatterInvoke(ctx, tcmdef.CmdClientCsr, tcmdef.ClientCsrRequest{Nonce: make([]byte, 31), Ccdid: spec.NullOf[uint16]()}) // :383
-	wantStatus(t, "short nonce", err, im.StatusConstraintError)
+	wantStatus(t, "short nonce", err, contract.StatusConstraintError)
 	_, err = c.MatterInvoke(ctx, tcmdef.CmdClientCsr, tcmdef.ClientCsrRequest{Nonce: make([]byte, 32), Ccdid: spec.ValueOf[uint16](9)}) // CertificateTableImpl.cpp:475
-	wantStatus(t, "unknown CCDID", err, im.StatusFailure)
+	wantStatus(t, "unknown CCDID", err, contract.StatusFailure)
 	first := clientCSR(t, c).Ccdid
 	// A CSR of an existing CCDID adds no entry.
 	resp, err := invoke[tcmdef.ClientCsrResponse](ctx, t, c, tcmdef.CmdClientCsr, tcmdef.ClientCsrRequest{Nonce: make([]byte, 32), Ccdid: spec.ValueOf(first)})
-	wantStatus(t, "renew", err, im.StatusSuccess)
+	wantStatus(t, "renew", err, contract.StatusSuccess)
 	if resp.Ccdid != first || len(readAs[[]tcmdef.TLSClientCertificateDetailStruct](t, specserver.LocalRead(c), tcmdef.AttrProvisionedClientCertificates)) != 1 {
 		t.Fatalf("renew %+v", resp)
 	}
-	keys.csrErr = spec.Errorf(im.StatusBusy, "busy")
+	keys.csrErr = spec.Errorf(contract.StatusBusy, "busy")
 	_, err = c.MatterInvoke(ctx, tcmdef.CmdClientCsr, tcmdef.ClientCsrRequest{Nonce: make([]byte, 32), Ccdid: spec.NullOf[uint16]()})
-	wantStatus(t, "port status", err, im.StatusBusy)
+	wantStatus(t, "port status", err, contract.StatusBusy)
 	keys.csrErr = errors.New("no key")
 	_, err = c.MatterInvoke(ctx, tcmdef.CmdClientCsr, tcmdef.ClientCsrRequest{Nonce: make([]byte, 32), Ccdid: spec.NullOf[uint16]()})
-	wantStatus(t, "port error", err, im.StatusFailure)
+	wantStatus(t, "port error", err, contract.StatusFailure)
 	keys.csrErr = nil
 	if next := clientCSR(t, c).Ccdid; next != first+1 {
 		t.Fatalf("a failed CSR took an id: %d", next)
@@ -175,7 +175,7 @@ func TestClientCSRRules(t *testing.T) {
 		clientCSR(t, c)
 	}
 	_, err = c.MatterInvoke(ctx, tcmdef.CmdClientCsr, tcmdef.ClientCsrRequest{Nonce: make([]byte, 32), Ccdid: spec.NullOf[uint16]()}) // :392
-	wantStatus(t, "capacity", err, im.StatusResourceExhausted)
+	wantStatus(t, "capacity", err, contract.StatusResourceExhausted)
 }
 
 type mismatchedKeys struct{ *mockKeys }
@@ -194,13 +194,13 @@ func TestProvisionClientRules(t *testing.T) {
 	cases := []struct {
 		name string
 		req  tcmdef.ProvisionClientCertificateRequest
-		want im.StatusCode
+		want contract.Status
 	}{
-		{"CCDID 65535", tcmdef.ProvisionClientCertificateRequest{Ccdid: 65535, ClientCertificate: []byte{1}}, im.StatusConstraintError},     // :419
-		{"oversized", req(make([]byte, 3001), nil), im.StatusConstraintError},                                                               // :420
-		{"eleven intermediates", req(testCertificate(t, 2), make([][]byte, 11)), im.StatusConstraintError},                                  // :431
-		{"oversized intermediate", req(testCertificate(t, 2), [][]byte{make([]byte, 3001)}), im.StatusConstraintError},                      // :437
-		{"unknown CCDID", tcmdef.ProvisionClientCertificateRequest{Ccdid: 50, ClientCertificate: testCertificate(t, 3)}, im.StatusNotFound}, // :451
+		{"CCDID 65535", tcmdef.ProvisionClientCertificateRequest{Ccdid: 65535, ClientCertificate: []byte{1}}, contract.StatusConstraintError},     // :419
+		{"oversized", req(make([]byte, 3001), nil), contract.StatusConstraintError},                                                               // :420
+		{"eleven intermediates", req(testCertificate(t, 2), make([][]byte, 11)), contract.StatusConstraintError},                                  // :431
+		{"oversized intermediate", req(testCertificate(t, 2), [][]byte{make([]byte, 3001)}), contract.StatusConstraintError},                      // :437
+		{"unknown CCDID", tcmdef.ProvisionClientCertificateRequest{Ccdid: 50, ClientCertificate: testCertificate(t, 3)}, contract.StatusNotFound}, // :451
 	}
 	for _, tc := range cases {
 		_, err := c.MatterInvoke(ctx, tcmdef.CmdProvisionClientCertificate, tc.req)
@@ -209,17 +209,17 @@ func TestProvisionClientRules(t *testing.T) {
 	bad := testCertificate(t, 4)
 	keys.invalid[string(bad)] = true
 	_, err := c.MatterInvoke(ctx, tcmdef.CmdProvisionClientCertificate, req(bad, nil)) // :425
-	wantStatus(t, "invalid", err, im.StatusDynamicConstraintError)
+	wantStatus(t, "invalid", err, contract.StatusDynamicConstraintError)
 	_, err = c.MatterInvoke(ctx, tcmdef.CmdProvisionClientCertificate, req(testCertificate(t, 5), [][]byte{bad})) // :438
-	wantStatus(t, "invalid intermediate", err, im.StatusDynamicConstraintError)
+	wantStatus(t, "invalid intermediate", err, contract.StatusDynamicConstraintError)
 	cert := testCertificate(t, 6)
 	_, err = c.MatterInvoke(ctx, tcmdef.CmdProvisionClientCertificate, req(cert, [][]byte{testCertificate(t, 7)}))
-	wantStatus(t, "provision", err, im.StatusSuccess)
+	wantStatus(t, "provision", err, contract.StatusSuccess)
 	_, err = c.MatterInvoke(ctx, tcmdef.CmdProvisionClientCertificate, req(cert, nil)) // :450
-	wantStatus(t, "duplicate", err, im.StatusAlreadyExists)
+	wantStatus(t, "duplicate", err, contract.StatusAlreadyExists)
 	sum := sha256.Sum256(cert)
 	resp, err := invoke[tcmdef.LookupClientCertificateResponse](ctx, t, c, tcmdef.CmdLookupClientCertificate, tcmdef.LookupClientCertificateRequest{Fingerprint: sum[:]})
-	wantStatus(t, "lookup", err, im.StatusSuccess)
+	wantStatus(t, "lookup", err, contract.StatusSuccess)
 	if resp.Ccdid != ccdid {
 		t.Fatalf("lookup CCDID %d", resp.Ccdid)
 	}
@@ -229,7 +229,7 @@ func TestProvisionClientRules(t *testing.T) {
 	}
 	id := clientCSR(t, m).Ccdid
 	_, err = m.MatterInvoke(ctx, tcmdef.CmdProvisionClientCertificate, tcmdef.ProvisionClientCertificateRequest{Ccdid: id, ClientCertificate: testCertificate(t, 8)}) // CertificateTableImpl.cpp:526-529
-	wantStatus(t, "key mismatch", err, im.StatusDynamicConstraintError)
+	wantStatus(t, "key mismatch", err, contract.StatusDynamicConstraintError)
 }
 
 func TestDependencyAndFabricRemoval(t *testing.T) {
@@ -240,11 +240,11 @@ func TestDependencyAndFabricRemoval(t *testing.T) {
 	req.Ccdid = spec.ValueOf(ccdid)
 	provisionEndpoint(t, m, req)
 	_, err := certs.MatterInvoke(ctx, tcmdef.CmdRemoveRootCertificate, tcmdef.RemoveRootCertificateRequest{Caid: roots[0]}) // :366
-	wantStatus(t, "root in use", err, im.StatusInvalidInState)
+	wantStatus(t, "root in use", err, contract.StatusInvalidInState)
 	_, err = certs.MatterInvoke(ctx, tcmdef.CmdRemoveClientCertificate, tcmdef.RemoveClientCertificateRequest{Ccdid: ccdid}) // :543
-	wantStatus(t, "client in use", err, im.StatusInvalidInState)
+	wantStatus(t, "client in use", err, contract.StatusInvalidInState)
 	_, err = certs.MatterInvoke(ctx, tcmdef.CmdRemoveRootCertificate, tcmdef.RemoveRootCertificateRequest{Caid: roots[1]})
-	wantStatus(t, "root unused", err, im.StatusSuccess)
+	wantStatus(t, "root unused", err, contract.StatusSuccess)
 	// Fabric isolation of the reads.
 	if v, _ := m.MatterRead(peer(datatype.FabricIndex(otherFabric)), tcldef.AttrProvisionedEndpoints); len(v.(spec.List[tcldef.TLSEndpointStruct])) != 0 {
 		t.Fatal("another fabric reads the endpoint")
@@ -286,15 +286,15 @@ func TestProvisionEndpointRules(t *testing.T) {
 	long := provisionRequest(roots[0])
 	long.Hostname = make([]byte, 254)
 	_, err = m.MatterInvoke(ctx, tcldef.CmdProvisionEndpoint, long) // :182-185
-	wantStatus(t, "long hostname", err, im.StatusConstraintError)
+	wantStatus(t, "long hostname", err, contract.StatusConstraintError)
 	big := provisionRequest(65535)
 	_, err = m.MatterInvoke(ctx, tcldef.CmdProvisionEndpoint, big) // :187-190
-	wantStatus(t, "CAID 65535", err, im.StatusConstraintError)
+	wantStatus(t, "CAID 65535", err, contract.StatusConstraintError)
 	upd := provisionRequest(roots[1])
 	upd.Port = 8443
 	upd.EndpointId = spec.ValueOf[uint16](42)
 	_, err = m.MatterInvoke(ctx, tcldef.CmdProvisionEndpoint, upd) // instance :309-311
-	wantStatus(t, "unknown endpoint", err, im.StatusNotFound)
+	wantStatus(t, "unknown endpoint", err, contract.StatusNotFound)
 	if err := m.MutateEndpointReferenceCount(datatype.FabricIndex(testFabric), id, 2); err != nil {
 		t.Fatal(err)
 	}
@@ -305,7 +305,7 @@ func TestProvisionEndpointRules(t *testing.T) {
 	// An update keeps the id and resets the count (instance :315-321).
 	upd.EndpointId = spec.ValueOf(id)
 	resp, err := invoke[tcldef.ProvisionEndpointResponse](ctx, t, m, tcldef.CmdProvisionEndpoint, upd)
-	wantStatus(t, "update", err, im.StatusSuccess)
+	wantStatus(t, "update", err, contract.StatusSuccess)
 	if e, _ := m.ProvisionedEndpoint(datatype.FabricIndex(testFabric), id); resp.EndpointId != id || e.ReferenceCount != 0 || e.Port != 8443 {
 		t.Fatalf("update %+v", e)
 	}
@@ -332,7 +332,7 @@ func TestProvisionEndpointRules(t *testing.T) {
 	r := provisionRequest(roots[0])
 	r.Port = 2000
 	_, err = m.MatterInvoke(ctx, tcldef.CmdProvisionEndpoint, r) // instance :296-297
-	wantStatus(t, "capacity", err, im.StatusResourceExhausted)
+	wantStatus(t, "capacity", err, contract.StatusResourceExhausted)
 }
 
 func TestNoCertificatesLookup(t *testing.T) {
@@ -381,7 +381,7 @@ func TestPersistence(t *testing.T) {
 	st.failSet = true
 	_, err = c2.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdProvisionRootCertificate,
 		tcmdef.ProvisionRootCertificateRequest{Certificate: testCertificate(t, 3), Caid: spec.NullOf[uint16]()})
-	wantStatus(t, "failed save", err, im.StatusFailure)
+	wantStatus(t, "failed save", err, contract.StatusFailure)
 	if n := len(readAs[[]tcmdef.TLSCertStruct](t, specserver.LocalRead(c2), tcmdef.AttrProvisionedRootCertificates)); n != 2 {
 		t.Fatalf("%d root certificates after a failed save", n)
 	}

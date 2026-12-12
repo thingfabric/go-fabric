@@ -173,7 +173,7 @@ var commandCases = []commandCase{
 	}},
 }
 
-func wantStatus(t *testing.T, err error, want im.StatusCode) {
+func wantStatus(t *testing.T, err error, want contract.Status) {
 	t.Helper()
 	var sc im.StatusCodeError
 	if !errors.As(err, &sc) || sc.MatterStatusCode() != want {
@@ -313,21 +313,21 @@ func TestParityMatterJS_RequestorCommands(t *testing.T) { //nolint:gocognit,gocy
 	for _, c := range commandCases { // :403-427
 		t.Run(c.name+" returns NOT_FOUND when session id is unknown", func(t *testing.T) {
 			r, _ := signallingRequestor(t)
-			wantStatus(t, c.invoke(peer(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)), r, 999), im.StatusNotFound)
+			wantStatus(t, c.invoke(peer(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)), r, 999), contract.StatusNotFound)
 		})
 		t.Run(c.name+" returns NOT_FOUND when fabric mismatches", func(t *testing.T) {
 			r, _ := signallingRequestor(t)
-			wantStatus(t, c.invoke(peer(2, datatype.NodeID(peerNode)), r, sessionID), im.StatusNotFound)
+			wantStatus(t, c.invoke(peer(2, datatype.NodeID(peerNode)), r, sessionID), contract.StatusNotFound)
 		})
 		t.Run(c.name+" returns NOT_FOUND when peer node id mismatches", func(t *testing.T) {
 			r, _ := signallingRequestor(t)
-			wantStatus(t, c.invoke(peer(datatype.FabricIndex(fabric1), 99), r, sessionID), im.StatusNotFound)
+			wantStatus(t, c.invoke(peer(datatype.FabricIndex(fabric1), 99), r, sessionID), contract.StatusNotFound)
 		})
 	}
 	t.Run("refused names the signal, the unknown session id and the peer", func(t *testing.T) { // :429
 		r, rec := signallingRequestor(t)
 		_, err := r.MatterInvoke(peer(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)), wrdef.CmdOffer, wrdef.OfferRequest{WebRtcSessionId: 999, Sdp: "offer"})
-		wantStatus(t, err, im.StatusNotFound)
+		wantStatus(t, err, contract.StatusNotFound)
 		if want := []refusal{{wrdef.Signal("offer"), 999, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)}}; !slices.Equal(rec.refusals, want) {
 			t.Fatalf("refusals %+v, want %+v", rec.refusals, want)
 		}
@@ -351,14 +351,14 @@ func TestParityMatterJS_RequestorCommands(t *testing.T) { //nolint:gocognit,gocy
 	t.Run("iceCandidates returns CONSTRAINT_ERROR for an empty list", func(t *testing.T) { // :496
 		r, _ := signallingRequestor(t)
 		_, err := r.MatterInvoke(peer(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)), wrdef.CmdIceCandidates, wrdef.IceCandidatesRequest{WebRtcSessionId: sessionID})
-		wantStatus(t, err, im.StatusConstraintError)
+		wantStatus(t, err, contract.StatusConstraintError)
 	})
 	t.Run("end removes the session and a subsequent answer returns NOT_FOUND", func(t *testing.T) { // :512
 		r, _ := signallingRequestor(t)
 		if err := end(r, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode), sessionID); err != nil {
 			t.Fatal(err)
 		}
-		wantStatus(t, answer(r, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode), sessionID, "answer"), im.StatusNotFound)
+		wantStatus(t, answer(r, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode), sessionID, "answer"), contract.StatusNotFound)
 	})
 	t.Run("end keeps the sessions of other fabrics", func(t *testing.T) { // :530
 		r, _ := signallingRequestor(t)
@@ -574,14 +574,14 @@ func TestRequestorSignallingOverTheWire(t *testing.T) {
 		makeSession(withID(sessionID), withPeer(bridgetest.DefaultControllerNodeID), withFabric(uint8(own))),
 		makeSession(withID(sessionID), withPeer(bridgetest.DefaultControllerNodeID), withFabric(uint8(own+1))))
 	res, err := fabrictest.Invoke(ctx, pair, datatype.EndpointNumber(ep), wrdef.AnswerRequest{WebRtcSessionId: sessionID, Sdp: "v=0"})
-	if err != nil || res.Status != im.StatusSuccess {
+	if err != nil || res.Status != contract.StatusSuccess {
 		t.Fatalf("Answer: %+v, %v", res, err)
 	}
 	if want := []answered{{bridgetest.DefaultControllerNodeID, "v=0"}}; !slices.Equal(rec.answers, want) {
 		t.Fatalf("answers %+v", rec.answers)
 	}
 	res, err = fabrictest.Invoke(ctx, pair, datatype.EndpointNumber(ep), wrdef.OfferRequest{WebRtcSessionId: 999, Sdp: "v=0"})
-	if res.Status != im.StatusNotFound {
+	if res.Status != contract.StatusNotFound {
 		t.Fatalf("Offer of an unknown session: %+v, %v", res, err)
 	}
 	d, err := fabrictest.Read(ctx, pair, im.ConcreteAttributePath{Endpoint: datatype.EndpointNumber(ep), Cluster: wrdef.ClusterID, Attribute: wrdef.AttrCurrentSessions, HasEndpoint: true, HasCluster: true, HasAttribute: true})

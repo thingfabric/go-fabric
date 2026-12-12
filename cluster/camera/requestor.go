@@ -22,7 +22,6 @@ import (
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // EarlySignalHoldTime is how long a signal for an untracked session waits,
@@ -462,7 +461,7 @@ func (r *Requestor) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, 
 func (r *Requestor) offer(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[wrdef.OfferRequest](fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "WebRtcTransportRequestor: Offer payload %T", fields)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "WebRtcTransportRequestor: Offer payload %T", fields)
 	}
 	key, err := r.awaitSession(ctx, wrdef.SignalOffer, req.WebRtcSessionId)
 	if err != nil {
@@ -485,7 +484,7 @@ func (r *Requestor) offer(ctx context.Context, fields any) (any, error) {
 func (r *Requestor) answer(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[wrdef.AnswerRequest](fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "WebRtcTransportRequestor: Answer payload %T", fields)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "WebRtcTransportRequestor: Answer payload %T", fields)
 	}
 	key, err := r.awaitSession(ctx, wrdef.SignalAnswer, req.WebRtcSessionId)
 	if err != nil {
@@ -511,10 +510,10 @@ func (r *Requestor) answer(ctx context.Context, fields any) (any, error) {
 func (r *Requestor) iceCandidates(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[wrdef.IceCandidatesRequest](fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "WebRtcTransportRequestor: IceCandidates payload %T", fields)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "WebRtcTransportRequestor: IceCandidates payload %T", fields)
 	}
 	if len(req.IceCandidates) == 0 { // :280-284
-		return nil, spec.Errorf(im.StatusConstraintError, "WebRtcTransportRequestor: ICE candidates list must not be empty")
+		return nil, spec.Errorf(contract.StatusConstraintError, "WebRtcTransportRequestor: ICE candidates list must not be empty")
 	}
 	key, err := r.awaitSession(ctx, wrdef.SignalIceCandidates, req.WebRtcSessionId)
 	if err != nil {
@@ -544,7 +543,7 @@ func (r *Requestor) iceCandidates(ctx context.Context, fields any) (any, error) 
 func (r *Requestor) end(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[wrdef.EndRequest](fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "WebRtcTransportRequestor: End payload %T", fields)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "WebRtcTransportRequestor: End payload %T", fields)
 	}
 	key, err := r.awaitSession(ctx, wrdef.SignalEnd, req.WebRtcSessionId)
 	if err != nil {
@@ -604,7 +603,7 @@ func (r *Requestor) refuse(ctx context.Context, signal wrdef.Signal, key wrdef.S
 	if obs, ok := r.port.(wrdef.RequestorRefusals); ok {
 		obs.Refused(ctx, signal, key.ID, key.FabricIndex, key.PeerNodeID)
 	}
-	return spec.Errorf(im.StatusNotFound, "WebRTC session %d not found", key.ID)
+	return spec.Errorf(contract.StatusNotFound, "WebRTC session %d not found", key.ID)
 }
 
 // awaitSession returns the session key a signal names for the invoking
@@ -629,7 +628,7 @@ func (r *Requestor) awaitSession(ctx context.Context, signal wrdef.Signal, id ui
 	// node itself is no request, and a group message has no session.
 	subject := contract.SubjectOf(ctx)
 	if !subject.IsPeer() || subject.IsGroup() {
-		return wrdef.SessionKey{}, spec.Errorf(im.StatusFailure, "WebRtcTransportRequestor: %s needs a peer's node session", signal)
+		return wrdef.SessionKey{}, spec.Errorf(contract.StatusFailure, "WebRtcTransportRequestor: %s needs a peer's node session", signal)
 	}
 	fabric, _, _ := subject.FabricView()
 	node := subject.NodeID

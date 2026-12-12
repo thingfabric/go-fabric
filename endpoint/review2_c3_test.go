@@ -239,7 +239,7 @@ func TestNilMeasurementServerIsDropped(t *testing.T) {
 			}
 		}()
 		res := NewTopologyDispatcher(topo).Read(ctx, contract.InternalSubject(), im.ConcreteAttributePath{Endpoint: ep.ID, Cluster: 0x001D, Attribute: 0x0001, HasEndpoint: true, HasCluster: true, HasAttribute: true})
-		if len(res) != 1 || res[0].Status != im.StatusSuccess {
+		if len(res) != 1 || res[0].Status != contract.StatusSuccess {
 			t.Errorf("ServerList read = %+v, want one Success", res)
 		}
 	}()

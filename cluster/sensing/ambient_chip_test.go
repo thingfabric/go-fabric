@@ -100,15 +100,15 @@ func read[T any](t *testing.T, c *sensing.AmbientContext, id uint32) T {
 func set(c *sensing.AmbientContext, p def.Patch) error { return wrapseam.Wrap[def.Server](c).Set(p) }
 
 // statusOf is the IM status an error answers, SUCCESS for none.
-func statusOf(err error) im.StatusCode {
+func statusOf(err error) contract.Status {
 	if err == nil {
-		return im.StatusSuccess
+		return contract.StatusSuccess
 	}
 	var sc im.StatusCodeError
 	if errors.As(err, &sc) {
 		return sc.MatterStatusCode()
 	}
-	return im.StatusFailure
+	return contract.StatusFailure
 }
 
 // events records the emitted events.
@@ -225,7 +225,7 @@ func TestHoldTimeAttribute(t *testing.T) {
 		t.Errorf("the same HoldTime: %v", err)
 	}
 	for _, h := range []uint16{5, 250} { // :462, :465
-		if err := set(c, def.Patch{HoldTime: &h}); statusOf(err) != im.StatusConstraintError {
+		if err := set(c, def.Patch{HoldTime: &h}); statusOf(err) != contract.StatusConstraintError {
 			t.Errorf("HoldTime %d: %v", h, err)
 		}
 	}
@@ -237,7 +237,7 @@ func TestHoldTimeAttribute(t *testing.T) {
 		t.Errorf("HoldTime %d / %d", got, c.HoldTime())
 	}
 	for _, h := range []uint64{5, 250} { // :474-479
-		if _, err := c.MatterWrite(ctx, def.AttrHoldTime, h); statusOf(err) != im.StatusConstraintError {
+		if _, err := c.MatterWrite(ctx, def.AttrHoldTime, h); statusOf(err) != contract.StatusConstraintError {
 			t.Errorf("write HoldTime %d: %v", h, err)
 		}
 	}
@@ -382,7 +382,7 @@ func TestObjectCount(t *testing.T) {
 		HoldTime: ptr(sensing.DefaultHoldTimeDefault), Clock: clk,
 	})
 	cfg := def.ObjectCountConfigStruct{CountingObject: ptr(oiAdult), ObjectCountThreshold: ptr[uint16](10)}
-	if err := set(c, def.Patch{ObjectCountConfig: &cfg}); statusOf(err) != im.StatusConstraintError { // :727-728
+	if err := set(c, def.Patch{ObjectCountConfig: &cfg}); statusOf(err) != contract.StatusConstraintError { // :727-728
 		t.Errorf("before the supported list: %v", err)
 	}
 	sup := supportedArray()
@@ -514,7 +514,7 @@ func TestObjectCountConfigRejectsOverlongLabel(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
 	label := strings.Repeat("a", 200)
 	cfg := def.ObjectCountConfigStruct{CountingObject: mfgTag(datatype.VendorID(testVendor1), &label), ObjectCountThreshold: ptr[uint16](5)}
-	if err := set(c, def.Patch{ObjectCountConfig: &cfg}); statusOf(err) != im.StatusConstraintError {
+	if err := set(c, def.Patch{ObjectCountConfig: &cfg}); statusOf(err) != contract.StatusConstraintError {
 		t.Errorf("a 200-character label: %v", err)
 	}
 }
@@ -523,7 +523,7 @@ func TestObjectCountConfigRejectsOverlongLabel(t *testing.T) {
 func TestObjectCountConfigRequiresLabelWithMfgCode(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
 	cfg := def.ObjectCountConfigStruct{CountingObject: mfgTag(datatype.VendorID(testVendor1), nil), ObjectCountThreshold: ptr[uint16](5)}
-	if err := set(c, def.Patch{ObjectCountConfig: &cfg}); statusOf(err) != im.StatusConstraintError {
+	if err := set(c, def.Patch{ObjectCountConfig: &cfg}); statusOf(err) != contract.StatusConstraintError {
 		t.Errorf("a MfgCode without a label: %v", err)
 	}
 }

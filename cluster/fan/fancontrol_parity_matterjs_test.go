@@ -16,7 +16,6 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/fan"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -166,7 +165,7 @@ func TestParityMatterJS_FanControlConstraints(t *testing.T) {
 		if _, err := srv.MatterWrite(ctx, w.attr, w.ok); err != nil {
 			t.Errorf("0x%04X = %d rejected: %v", w.attr, w.ok, err)
 		}
-		if _, err := srv.MatterWrite(ctx, w.attr, w.bad); statusOf(t, err) != im.StatusConstraintError {
+		if _, err := srv.MatterWrite(ctx, w.attr, w.bad); statusOf(t, err) != contract.StatusConstraintError {
 			t.Errorf("0x%04X = %d: %v, want ConstraintError", w.attr, w.bad, err)
 		}
 	}

@@ -22,7 +22,6 @@ import (
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The camera's WebRTC signalling, as connectedhomeip's camera-app at the
@@ -267,7 +266,7 @@ func (c *demoCamera) answerOffer(ctx context.Context, id uint16, offer string) {
 				c.logger.Debug("camerasim.answer.sent", session, slog.Int("attempt", attempt))
 				return
 			}
-			if specserver.StatusOf(err) != im.StatusNotFound || attempt >= camAnswerAttempts {
+			if specserver.StatusOf(err) != contract.StatusNotFound || attempt >= camAnswerAttempts {
 				c.logger.Info("camerasim.answer", session, slog.Int("attempt", attempt), slog.Any("err", err))
 				return
 			}

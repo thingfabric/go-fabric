@@ -13,6 +13,7 @@ import (
 	"time"
 
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
@@ -62,7 +63,7 @@ func TestFieldsAs(t *testing.T) {
 	for _, fields := range []any{(*req)(nil), "other", nil} {
 		_, err := fieldsAs[req](fields)
 		var sc im.StatusCodeError
-		if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusInvalidCommand || err.Error() == "" {
+		if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusInvalidCommand || err.Error() == "" {
 			t.Errorf("fields %T: %v, want InvalidCommand", fields, err)
 		}
 	}

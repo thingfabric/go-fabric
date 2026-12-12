@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -104,7 +105,7 @@ func TestAgainstTheNode(t *testing.T) {
 
 	_, err = c.Invoke(ctx, 0, spec.CustomRequest{Cluster: gencomm.ClusterID, Command: 0x77}, interaction.InvokeOptions{ExtendedFailSafeTimeout: true})
 	var se *interaction.StatusError
-	if !errors.As(err, &se) || se.Status != im.StatusUnsupportedCommand {
+	if !errors.As(err, &se) || se.Status != contract.StatusUnsupportedCommand {
 		t.Fatalf("unknown command: %v", err)
 	}
 

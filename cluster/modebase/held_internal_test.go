@@ -78,7 +78,7 @@ func TestHostHandlerAndEvents(t *testing.T) {
 	veto := errors.New("vetoed")
 	s.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { return veto })
 	var sce im.StatusCodeError
-	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.AttrCurrentMode, uint8(0)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
+	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.AttrCurrentMode, uint8(0)); !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusUnsupportedWrite {
 		t.Errorf("a write of the read-only CurrentMode: %v, want UNSUPPORTED_WRITE before the veto", err)
 	}
 	s.SetEndpoint(3)

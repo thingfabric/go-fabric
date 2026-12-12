@@ -33,7 +33,7 @@ import (
 // BasicInformation (0x0028) with the StartUp event (0x00).
 func startUpEventDispatcher() eventPathDispatcher {
 	revision := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0028, Attribute: clusterRevisionAttributeID, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	ok := []im.ReadResult{{Path: revision, Value: im.AttributeValue{Value: uint16(4)}, Status: im.StatusSuccess}}
+	ok := []im.ReadResult{{Path: revision, Value: im.AttributeValue{Value: uint16(4)}, Status: contract.StatusSuccess}}
 	return eventPathDispatcher{pathDispatcher{
 		revision: ok,
 		{HasAttribute: true, Attribute: clusterRevisionAttributeID}:                                    ok,
@@ -43,7 +43,7 @@ func startUpEventDispatcher() eventPathDispatcher {
 }
 
 // eventReportsOf splits reports into event data and statuses.
-func eventReportsOf(reports []im.EventReport) (data int, statuses []im.StatusCode) {
+func eventReportsOf(reports []im.EventReport) (data int, statuses []contract.Status) {
 	for _, r := range reports {
 		if r.IsStatus {
 			statuses = append(statuses, r.Status.Status)
@@ -74,10 +74,10 @@ func TestPrimingEventPathNamingAnotherNode(t *testing.T) {
 			path     im.ConcreteEventPath
 			matched  int
 			data     int
-			statuses []im.StatusCode
+			statuses []contract.Status
 		}{
 			{"concrete, this node", named(startUp, datatype.NodeID(local)), 1, 1, nil},
-			{"concrete, another node", named(startUp, datatype.NodeID(other)), 0, 0, []im.StatusCode{im.StatusUnsupportedNode}},
+			{"concrete, another node", named(startUp, datatype.NodeID(other)), 0, 0, []contract.Status{contract.StatusUnsupportedNode}},
 			{"wildcard, another node", im.ConcreteEventPath{Node: datatype.NodeID(other), HasNode: true}, 0, 0, nil},
 			{"wildcard, this node", im.ConcreteEventPath{Node: datatype.NodeID(local), HasNode: true}, 1, 1, nil},
 		} {
@@ -169,7 +169,7 @@ func TestReadEventPathNamingAnotherNode(t *testing.T) {
 		}
 		rd := readEventReport(t, peerConn, peerSess)
 		data, statuses := eventReportsOf(rd.EventReports)
-		if data != 0 || len(statuses) != 1 || statuses[0] != im.StatusUnsupportedNode {
+		if data != 0 || len(statuses) != 1 || statuses[0] != contract.StatusUnsupportedNode {
 			t.Fatalf("events %d, statuses %v; want no event and one UNSUPPORTED_NODE", data, statuses)
 		}
 	})

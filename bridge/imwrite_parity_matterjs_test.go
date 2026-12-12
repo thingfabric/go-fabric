@@ -79,7 +79,7 @@ func (p *imPeer) next(wait time.Duration) (message.ProtocolHeader, []byte, bool)
 }
 
 // status returns the status of the StatusResponse the bridge answers next.
-func (p *imPeer) status() im.StatusCode {
+func (p *imPeer) status() contract.Status {
 	p.t.Helper()
 	proto, body, ok := p.next(2 * time.Second)
 	if !ok {
@@ -172,7 +172,7 @@ func TestWriteWildcardPathFlagsEndsTheInteractionParity(t *testing.T) {
 			{Path: onTimePath(), Value: im.AttributeValue{Value: uint16(7)}},
 			{Path: flagged, Value: im.AttributeValue{Value: uint16(9)}},
 		}}))
-		if got := p.status(); got != im.StatusInvalidAction {
+		if got := p.status(); got != contract.StatusInvalidAction {
 			t.Fatalf("status %v, want INVALID_ACTION", got)
 		}
 		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x4001); fmt.Sprint(v) != "7" || srv.writes() != 1 {
@@ -194,7 +194,7 @@ func TestWriteNumericListIndexEndsTheInteractionParity(t *testing.T) {
 		p.send(0x4102, im.OpcodeWriteRequest, writeRequestBytes(t, im.WriteRequest{Writes: []im.AttributeWrite{
 			{Path: indexed, Value: im.AttributeValue{Value: uint16(7)}},
 		}}))
-		if got := p.status(); got != im.StatusInvalidAction {
+		if got := p.status(); got != contract.StatusInvalidAction {
 			t.Fatalf("status %v, want INVALID_ACTION", got)
 		}
 		if n := srv.writes(); n != 0 {
@@ -225,7 +225,7 @@ func TestWriteOtherNodeParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != im.StatusUnsupportedNode {
+		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != contract.StatusUnsupportedNode {
 			t.Fatalf("responses %+v, want one UNSUPPORTED_NODE", resp.Responses)
 		}
 		if n := srv.writes(); n != 0 {
@@ -303,15 +303,15 @@ func TestSecondTimedRequestParity(t *testing.T) {
 		p := newIMPeer(t, b, nw)
 		const x = 0x4201
 		p.send(x, im.OpcodeTimedRequest, timedRequestBytes(t, 30000))
-		if got := p.status(); got != im.StatusSuccess {
+		if got := p.status(); got != contract.StatusSuccess {
 			t.Fatalf("first TimedRequest: %v, want SUCCESS", got)
 		}
 		p.send(x, im.OpcodeTimedRequest, timedRequestBytes(t, 30000))
-		if got := p.status(); got != im.StatusInvalidAction {
+		if got := p.status(); got != contract.StatusInvalidAction {
 			t.Fatalf("second TimedRequest: %v, want INVALID_ACTION", got)
 		}
 		p.send(x, im.OpcodeInvokeRequest, encodeTimedTestInvokeRequest(t, true, im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x003C, Command: 0x02}))
-		if got := p.status(); got != im.StatusTimedRequestMismatch {
+		if got := p.status(); got != contract.StatusTimedRequestMismatch {
 			t.Fatalf("timed Invoke after the refused TimedRequest: %v, want TIMED_REQUEST_MISMATCH", got)
 		}
 	})
@@ -328,7 +328,7 @@ func TestExpiredTimedWindowParity(t *testing.T) {
 		b := &Bridge{}
 		b.routing.timedDeadlines.Store(timedKey{sessionID: 4, exchangeID: 21}, time.Now().Add(-time.Millisecond))
 		status, gated := b.checkTimedGate(flag, 4, 21)
-		if !gated || status != im.StatusTimeout {
+		if !gated || status != contract.StatusTimeout {
 			t.Errorf("timed flag %t: gated %t status %v, want TIMEOUT", flag, gated, status)
 		}
 		if _, ok := b.routing.timedDeadlines.Load(timedKey{sessionID: 4, exchangeID: 21}); ok {
@@ -348,13 +348,13 @@ func TestChunkedWriteInTimedWindowParity(t *testing.T) {
 		p := newIMPeer(t, b, nw)
 		const x = 0x4202
 		p.send(x, im.OpcodeTimedRequest, timedRequestBytes(t, 30000))
-		if got := p.status(); got != im.StatusSuccess {
+		if got := p.status(); got != contract.StatusSuccess {
 			t.Fatalf("TimedRequest: %v", got)
 		}
 		p.send(x, im.OpcodeWriteRequest, writeRequestBytes(t, im.WriteRequest{MoreChunkedMessages: true, Writes: []im.AttributeWrite{
 			{Path: onTimePath(), Value: im.AttributeValue{Value: uint16(7)}},
 		}}))
-		if got := p.status(); got != im.StatusInvalidAction {
+		if got := p.status(); got != contract.StatusInvalidAction {
 			t.Fatalf("chunked write, Timed flag clear, in a running window: %v, want INVALID_ACTION", got)
 		}
 		if n := srv.writes(); n != 0 {

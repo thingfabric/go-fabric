@@ -90,16 +90,16 @@ func newFeatured(t *testing.T, fm closuredef.Feature, m *fullMover) *closure.Con
 	return ready(s)
 }
 
-func invokeStatus(t *testing.T, s *closure.ControlServer, cmd datatype.CommandID, fields any) im.StatusCode {
+func invokeStatus(t *testing.T, s *closure.ControlServer, cmd datatype.CommandID, fields any) contract.Status {
 	t.Helper()
 	_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmd, fields)
 	if err == nil {
-		return im.StatusSuccess
+		return contract.StatusSuccess
 	}
 	if sce, ok := errors.AsType[im.StatusCodeError](err); ok {
 		return sce.MatterStatusCode()
 	}
-	return im.StatusFailure
+	return contract.StatusFailure
 }
 
 func moveTo(pos *closuredef.TargetPositionEnum, latch *bool, speed *closuredef.ThreeLevelAutoEnum) closuredef.MoveToRequest {
@@ -165,35 +165,35 @@ func TestClosureControlFeatureLists(t *testing.T) {
 // TestHandleCalibrateDelegateFailure (ClosureControlCluster.cpp:642-665).
 func TestClosureControlHandleCalibrateChip(t *testing.T) {
 	t.Parallel()
-	if got := invokeStatus(t, newFeatured(t, fPS, &fullMover{}), closuredef.CmdCalibrate, nil); got != im.StatusUnsupportedCommand {
+	if got := invokeStatus(t, newFeatured(t, fPS, &fullMover{}), closuredef.CmdCalibrate, nil); got != contract.StatusUnsupportedCommand {
 		t.Errorf("Calibrate without CL = %v, want UNSUPPORTED_COMMAND", got)
 	}
 	m := &fullMover{}
 	s := newFeatured(t, fPS|fCL, m)
 	s.SetMainState(closuredef.MainStateMoving)
-	if got := invokeStatus(t, s, closuredef.CmdCalibrate, nil); got != im.StatusInvalidInState {
+	if got := invokeStatus(t, s, closuredef.CmdCalibrate, nil); got != contract.StatusInvalidInState {
 		t.Errorf("Calibrate while Moving = %v, want INVALID_IN_STATE", got)
 	}
 	s.SetMainState(closuredef.MainStateStopped)
-	if got := invokeStatus(t, s, closuredef.CmdCalibrate, nil); got != im.StatusSuccess {
+	if got := invokeStatus(t, s, closuredef.CmdCalibrate, nil); got != contract.StatusSuccess {
 		t.Errorf("Calibrate while Stopped = %v", got)
 	}
 	if st, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrMainState); st != uint8(closuredef.MainStateCalibrating) {
 		t.Errorf("MainState after Calibrate = %v, want Calibrating", st)
 	}
 	// Already Calibrating: SUCCESS without another call (chip :650).
-	if got := invokeStatus(t, s, closuredef.CmdCalibrate, nil); got != im.StatusSuccess || !slices.Equal(m.calls, []string{"calibrate"}) {
+	if got := invokeStatus(t, s, closuredef.CmdCalibrate, nil); got != contract.StatusSuccess || !slices.Equal(m.calls, []string{"calibrate"}) {
 		t.Errorf("Calibrate while Calibrating = %v, calls %v; want SUCCESS and one call", got, m.calls)
 	}
 	// SetupRequired is a starting state too (chip :655).
 	sr := &fullMover{}
 	s2, _ := closure.NewControl(closure.ControlConfig{Features: fPS | fCL, Mover: sr})
-	if got := invokeStatus(t, s2, closuredef.CmdCalibrate, nil); got != im.StatusSuccess {
+	if got := invokeStatus(t, s2, closuredef.CmdCalibrate, nil); got != contract.StatusSuccess {
 		t.Errorf("Calibrate in SetupRequired = %v", got)
 	}
 	failing := &fullMover{err: errors.New("busy")}
 	s3 := newFeatured(t, fPS|fCL, failing)
-	if got := invokeStatus(t, s3, closuredef.CmdCalibrate, nil); got == im.StatusSuccess {
+	if got := invokeStatus(t, s3, closuredef.CmdCalibrate, nil); got == contract.StatusSuccess {
 		t.Error("a failing Calibrator answered SUCCESS")
 	}
 	if st, _ := s3.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrMainState); st != uint8(closuredef.MainStateStopped) {
@@ -201,7 +201,7 @@ func TestClosureControlHandleCalibrateChip(t *testing.T) {
 	}
 	// Stop ends a calibration (chip :541).
 	s.SetMainState(closuredef.MainStateCalibrating)
-	if got := invokeStatus(t, s, closuredef.CmdStop, nil); got != im.StatusSuccess {
+	if got := invokeStatus(t, s, closuredef.CmdStop, nil); got != contract.StatusSuccess {
 		t.Errorf("Stop while Calibrating = %v", got)
 	}
 }
@@ -213,7 +213,7 @@ func TestClosureControlInstantaneousStopChip(t *testing.T) {
 	m := &fullMover{}
 	s := newFeatured(t, fPS|fIS, m)
 	s.SetMainState(closuredef.MainStateMoving)
-	if got := invokeStatus(t, s, closuredef.CmdStop, nil); got != im.StatusUnsupportedCommand || len(m.calls) != 0 {
+	if got := invokeStatus(t, s, closuredef.CmdStop, nil); got != contract.StatusUnsupportedCommand || len(m.calls) != 0 {
 		t.Errorf("Stop with IS = %v, calls %v; want UNSUPPORTED_COMMAND and no call", got, m.calls)
 	}
 }
@@ -231,7 +231,7 @@ func TestClosureControlMoveToAllFeaturesChip(t *testing.T) {
 	s.SetCurrentLatch(ptr(true))
 	s.SetCurrentSpeed(closuredef.ThreeLevelAutoLow)
 	req := moveTo(ptr(closuredef.TargetPositionMoveToFullyOpen), ptr(false), ptr(closuredef.ThreeLevelAutoHigh))
-	if got := invokeStatus(t, s, closuredef.CmdMoveTo, req); got != im.StatusSuccess {
+	if got := invokeStatus(t, s, closuredef.CmdMoveTo, req); got != contract.StatusSuccess {
 		t.Fatalf("MoveTo = %v", got)
 	}
 	if want := []string{"unlatch", "speed3", "move1"}; !slices.Equal(m.calls, want) {
@@ -252,7 +252,7 @@ func TestClosureControlMoveToAllFeaturesChip(t *testing.T) {
 	// A latch after the motion: latch last.
 	m.calls = nil
 	s.SetCurrentLatch(ptr(false))
-	if got := invokeStatus(t, s, closuredef.CmdMoveTo, moveTo(ptr(closuredef.TargetPositionMoveToFullyClosed), ptr(true), nil)); got != im.StatusSuccess {
+	if got := invokeStatus(t, s, closuredef.CmdMoveTo, moveTo(ptr(closuredef.TargetPositionMoveToFullyClosed), ptr(true), nil)); got != contract.StatusSuccess {
 		t.Fatalf("MoveTo close+latch = %v", got)
 	}
 	if want := []string{"move0", "latch"}; !slices.Equal(m.calls, want) {
@@ -270,8 +270,8 @@ func TestClosureControlMoveToLatchedNeedsUnlatchChip(t *testing.T) {
 	open := ptr(closuredef.TargetPositionMoveToFullyOpen)
 	for _, c := range []struct {
 		latch *bool
-		want  im.StatusCode
-	}{{nil, im.StatusInvalidInState}, {ptr(true), im.StatusInvalidInState}, {ptr(false), im.StatusSuccess}} {
+		want  contract.Status
+	}{{nil, contract.StatusInvalidInState}, {ptr(true), contract.StatusInvalidInState}, {ptr(false), contract.StatusSuccess}} {
 		if got := invokeStatus(t, s, closuredef.CmdMoveTo, moveTo(open, c.latch, nil)); got != c.want {
 			t.Errorf("MoveTo FullyOpen latch %v on a latched closure = %v, want %v", c.latch, got, c.want)
 		}
@@ -287,19 +287,19 @@ func TestClosureControlMoveToRemoteLatchingChip(t *testing.T) {
 	for _, c := range []struct {
 		modes closuredef.LatchControlModesBitmap
 		latch bool
-		want  im.StatusCode
+		want  contract.Status
 	}{
-		{closuredef.LatchControlModesRemoteLatching, false, im.StatusInvalidInState},
-		{closuredef.LatchControlModesRemoteLatching, true, im.StatusSuccess},
-		{closuredef.LatchControlModesRemoteUnlatching, true, im.StatusInvalidInState},
-		{closuredef.LatchControlModesRemoteUnlatching, false, im.StatusSuccess},
-		{0, true, im.StatusInvalidInState},
-		{0, false, im.StatusInvalidInState},
+		{closuredef.LatchControlModesRemoteLatching, false, contract.StatusInvalidInState},
+		{closuredef.LatchControlModesRemoteLatching, true, contract.StatusSuccess},
+		{closuredef.LatchControlModesRemoteUnlatching, true, contract.StatusInvalidInState},
+		{closuredef.LatchControlModesRemoteUnlatching, false, contract.StatusSuccess},
+		{0, true, contract.StatusInvalidInState},
+		{0, false, contract.StatusInvalidInState},
 	} {
 		m := &fullMover{modes: c.modes}
 		s := newFeatured(t, fPS|fLT, m)
 		got := invokeStatus(t, s, closuredef.CmdMoveTo, moveTo(nil, ptr(c.latch), nil))
-		if got != c.want || (got != im.StatusSuccess && len(m.calls) != 0) {
+		if got != c.want || (got != contract.StatusSuccess && len(m.calls) != 0) {
 			t.Errorf("modes %d latch %t = %v, calls %v; want %v", c.modes, c.latch, got, m.calls, c.want)
 		}
 	}
@@ -312,21 +312,21 @@ func TestClosureControlMoveToConstraintChip(t *testing.T) {
 	t.Parallel()
 	m := &fullMover{}
 	s := newFeatured(t, fPS|fLT|fSP, m)
-	if got := invokeStatus(t, s, closuredef.CmdMoveTo, moveTo(ptr(closuredef.TargetPositionEnum(9)), nil, nil)); got != im.StatusConstraintError {
+	if got := invokeStatus(t, s, closuredef.CmdMoveTo, moveTo(ptr(closuredef.TargetPositionEnum(9)), nil, nil)); got != contract.StatusConstraintError {
 		t.Errorf("unknown Position = %v, want CONSTRAINT_ERROR", got)
 	}
-	if got := invokeStatus(t, s, closuredef.CmdMoveTo, moveTo(nil, nil, ptr(closuredef.ThreeLevelAutoEnum(4)))); got != im.StatusConstraintError {
+	if got := invokeStatus(t, s, closuredef.CmdMoveTo, moveTo(nil, nil, ptr(closuredef.ThreeLevelAutoEnum(4)))); got != contract.StatusConstraintError {
 		t.Errorf("unknown Speed = %v, want CONSTRAINT_ERROR", got)
 	}
 	// Speed alone: accepted, recorded, Moving (chip :592-597, :626-635).
-	if got := invokeStatus(t, s, closuredef.CmdMoveTo, moveTo(nil, nil, ptr(closuredef.ThreeLevelAutoMedium))); got != im.StatusSuccess || !slices.Equal(m.calls, []string{"speed2"}) {
+	if got := invokeStatus(t, s, closuredef.CmdMoveTo, moveTo(nil, nil, ptr(closuredef.ThreeLevelAutoMedium))); got != contract.StatusSuccess || !slices.Equal(m.calls, []string{"speed2"}) {
 		t.Errorf("Speed alone = %v, calls %v", got, m.calls)
 	}
 	// Latch and Speed without their features: ignored; the request falls
 	// back to OverallTargetState.Position, null here, so nothing moves.
 	plain := &fullMover{}
 	ps := newFeatured(t, fPS, plain)
-	if got := invokeStatus(t, ps, closuredef.CmdMoveTo, moveTo(nil, ptr(true), ptr(closuredef.ThreeLevelAutoHigh))); got != im.StatusSuccess || len(plain.calls) != 0 {
+	if got := invokeStatus(t, ps, closuredef.CmdMoveTo, moveTo(nil, ptr(true), ptr(closuredef.ThreeLevelAutoHigh))); got != contract.StatusSuccess || len(plain.calls) != 0 {
 		t.Errorf("unserved Latch/Speed = %v, calls %v; want SUCCESS and nothing forwarded", got, plain.calls)
 	}
 	if tgt := readOverallTarget(t, ps); tgt.HasLatch || tgt.Speed != nil {
@@ -373,7 +373,7 @@ func TestClosureControlSetAttributesLatchSpeedChip(t *testing.T) {
 	}
 	m := &fullMover{modes: bothLatchModes}
 	s := newFeatured(t, fPS|fLT|fSP, m)
-	if got := invokeStatus(t, s, closuredef.CmdMoveTo, moveTo(nil, ptr(true), nil)); got != im.StatusSuccess {
+	if got := invokeStatus(t, s, closuredef.CmdMoveTo, moveTo(nil, ptr(true), nil)); got != contract.StatusSuccess {
 		t.Fatalf("MoveTo latch = %v", got)
 	}
 	err := s.SetAttributes(specbase.Values{closuredef.AttrOverallCurrentState: closuredef.OverallCurrentStateStruct{

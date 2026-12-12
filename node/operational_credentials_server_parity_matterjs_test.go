@@ -97,10 +97,10 @@ func field(n spec.Node, tag uint32) (tlv.Element, bool) {
 
 // imStatus is the IM status of a command's answer: Success, or the status
 // of the *interaction.StatusError.
-func imStatus(t *testing.T, err error) im.StatusCode {
+func imStatus(t *testing.T, err error) contract.Status {
 	t.Helper()
 	if err == nil {
-		return im.StatusSuccess
+		return contract.StatusSuccess
 	}
 	var se *interaction.StatusError
 	if !errors.As(err, &se) {
@@ -213,11 +213,11 @@ func TestOperationalCredentialsAddNOCAdminVendor(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		vendor datatype.VendorID
-		want   im.StatusCode
+		want   contract.Status
 	}{
-		{"refuses the Matter Standard vendor ID as admin vendor ID", 0x0000, im.StatusInvalidCommand},
-		{"refuses a reserved vendor ID as admin vendor ID", 0xFFF5, im.StatusInvalidCommand},
-		{"checks the fail-safe after a valid admin vendor ID", 0xFFF1, im.StatusFailsafeRequired},
+		{"refuses the Matter Standard vendor ID as admin vendor ID", 0x0000, contract.StatusInvalidCommand},
+		{"refuses a reserved vendor ID as admin vendor ID", 0xFFF5, contract.StatusInvalidCommand},
+		{"checks the fail-safe after a valid admin vendor ID", 0xFFF1, contract.StatusFailsafeRequired},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := quietSite(t).CommissionedPair(fabrictest.PairOptions{})
@@ -290,7 +290,7 @@ func TestOperationalCredentialsSetVIDVerificationStatementVendor(t *testing.T) {
 	_, err := invokeOC(t, p, ocSetVIDStmt, tlvFields(func(enc *tlv.Encoder) {
 		enc.PutUint(tlv.ContextTag(0), 0)
 	}))
-	if got := imStatus(t, err); got != im.StatusConstraintError {
+	if got := imStatus(t, err); got != contract.StatusConstraintError {
 		t.Errorf("SetVIDVerificationStatement with VendorID 0: %v, want ConstraintError", got)
 	}
 }
@@ -343,8 +343,8 @@ func groupStateOf(t *testing.T, n *node.Node, fabric datatype.FabricIndex, ep da
 		s.Group = contract.GroupSubject{GroupID: updateNOCGroup, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{ep}}
 		return s
 	}())
-	gs.operate = checker.CheckACL(group, contract.Subject{AuthMode: datatype.AuthModeGroup, Group: contract.SubjectOf(group).Group, Fabric: fabric}, ep, 0x0006, 3) == im.StatusSuccess
-	gs.manage = checker.CheckACL(group, contract.Subject{AuthMode: datatype.AuthModeGroup, Group: contract.SubjectOf(group).Group, Fabric: fabric}, ep, 0x0006, 4) == im.StatusSuccess
+	gs.operate = checker.CheckACL(group, contract.Subject{AuthMode: datatype.AuthModeGroup, Group: contract.SubjectOf(group).Group, Fabric: fabric}, ep, 0x0006, 3) == contract.StatusSuccess
+	gs.manage = checker.CheckACL(group, contract.Subject{AuthMode: datatype.AuthModeGroup, Group: contract.SubjectOf(group).Group, Fabric: fabric}, ep, 0x0006, 4) == contract.StatusSuccess
 	return gs
 }
 
@@ -422,8 +422,8 @@ func newGroupDevice(t *testing.T) *groupDevice {
 // adminContext is a CASE request of the fabric's administrator.
 func adminContext(fabric datatype.FabricIndex) context.Context {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, NodeID: 112233, FabricFiltered: true})
-	return im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) im.StatusCode {
-		return im.StatusSuccess
+	return im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {
+		return contract.StatusSuccess
 	})
 }
 

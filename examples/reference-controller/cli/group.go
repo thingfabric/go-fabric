@@ -21,6 +21,7 @@ import (
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
@@ -138,7 +139,7 @@ func invokeOK(ctx context.Context, n invoker, req spec.RequestPayload) error {
 	if err != nil {
 		return err
 	}
-	if res.Status != im.StatusSuccess {
+	if res.Status != contract.StatusSuccess {
 		return fmt.Errorf("status %s", res.Status)
 	}
 	return nil
@@ -350,8 +351,8 @@ func addGroupOK(res interaction.Result, groupID datatype.GroupID) error {
 	if err := rsp.DecodeTLV(res.Fields); err != nil {
 		return fmt.Errorf("AddGroupResponse: %w", err)
 	}
-	if rsp.Status != groupsdef.Status(im.StatusSuccess) {
-		return fmt.Errorf("status %s", im.StatusCode(rsp.Status))
+	if rsp.Status != groupsdef.Status(contract.StatusSuccess) {
+		return fmt.Errorf("status %s", contract.Status(rsp.Status))
 	}
 	if rsp.GroupId != groupID {
 		return fmt.Errorf("AddGroupResponse for group %d, want %d", rsp.GroupId, groupID)

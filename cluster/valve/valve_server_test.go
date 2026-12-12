@@ -325,7 +325,7 @@ func TestServer_OpenRejectsFieldsTheFeatureSetCannotHonour(t *testing.T) {
 			if err == nil {
 				t.Fatal("Open accepted a request it cannot honour")
 			}
-			if got := statusOf(t, err); got != im.StatusConstraintError {
+			if got := statusOf(t, err); got != contract.StatusConstraintError {
 				t.Fatalf("status = %v, want ConstraintError", got)
 			}
 			if len(host.openCalls) != 0 {
@@ -345,7 +345,7 @@ func TestServer_UnknownCommand(t *testing.T) {
 	if !errors.Is(err, im.ErrUnsupportedCommand) {
 		t.Fatalf("error = %v, want im.ErrUnsupportedCommand", err)
 	}
-	if got := statusOf(t, err); got != im.StatusUnsupportedCommand {
+	if got := statusOf(t, err); got != contract.StatusUnsupportedCommand {
 		t.Fatalf("status = %v, want UnsupportedCommand", got)
 	}
 }
@@ -380,13 +380,13 @@ func TestServer_WriteStatuses(t *testing.T) {
 		name   string
 		attrID datatype.AttributeID
 		value  any
-		want   im.StatusCode
+		want   contract.Status
 	}{
-		{"read-only OpenDuration", valvedef.AttrOpenDuration, uint64(10), im.StatusUnsupportedWrite},
-		{"read-only CurrentState", valvedef.AttrCurrentState, uint64(1), im.StatusUnsupportedWrite},
-		{"unknown attribute", 0x1234, uint64(1), im.StatusUnsupportedAttribute},
-		{"DefaultOpenDuration min 1", valvedef.AttrDefaultOpenDuration, uint64(0), im.StatusConstraintError},
-		{"DefaultOpenDuration not numeric", valvedef.AttrDefaultOpenDuration, "600", im.StatusConstraintError},
+		{"read-only OpenDuration", valvedef.AttrOpenDuration, uint64(10), contract.StatusUnsupportedWrite},
+		{"read-only CurrentState", valvedef.AttrCurrentState, uint64(1), contract.StatusUnsupportedWrite},
+		{"unknown attribute", 0x1234, uint64(1), contract.StatusUnsupportedAttribute},
+		{"DefaultOpenDuration min 1", valvedef.AttrDefaultOpenDuration, uint64(0), contract.StatusConstraintError},
+		{"DefaultOpenDuration not numeric", valvedef.AttrDefaultOpenDuration, "600", contract.StatusConstraintError},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -457,7 +457,7 @@ func TestServer_DataVersionAdvancesOnCommand(t *testing.T) {
 
 // statusOf extracts the Matter status an error carries, so a test
 // asserts the code that reaches the wire rather than the message.
-func statusOf(t *testing.T, err error) im.StatusCode {
+func statusOf(t *testing.T, err error) contract.Status {
 	t.Helper()
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) {

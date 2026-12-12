@@ -459,7 +459,7 @@ const (
 // status for the class on every such server, INVALID_COMMAND, as
 // errOpcredsInvalidArg answers it (review II, W6-test-17,
 // R2-P6-err-3112).
-var errOpcredsInvalidArg error = spec.Errorf(im.StatusInvalidCommand, "core: OperationalCredentials invalid argument")
+var errOpcredsInvalidArg error = spec.Errorf(contract.StatusInvalidCommand, "core: OperationalCredentials invalid argument")
 
 // OpcredsConfig drives [NewOperationalCredentials].
 type OpcredsConfig struct {
@@ -1227,7 +1227,7 @@ func (o *OperationalCredentials) notifyChanged() {
 // AddTrustedRootCertificate is invoked without an armed FailSafe: the IM
 // dispatcher returns Status::FailsafeRequired (0xCA) per Matter
 // §11.18.6.4/.8/.9.
-var errOpcredsFailsafeRequired error = spec.Errorf(im.StatusFailsafeRequired, "core: OperationalCredentials: FailSafe must be armed before fabric mutation")
+var errOpcredsFailsafeRequired error = spec.Errorf(contract.StatusFailsafeRequired, "core: OperationalCredentials: FailSafe must be armed before fabric mutation")
 
 // Compile-time assertions.
 var (
@@ -1580,7 +1580,7 @@ func (o *OperationalCredentials) MatterRead(ctx context.Context, attrID datatype
 
 // MatterWrite always rejects — every state change goes through commands.
 func (o *OperationalCredentials) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
-	return nil, spec.Errorf(im.StatusUnsupportedWrite, "core: OperationalCredentials is read-only via attributes (got 0x%04X)", attrID)
+	return nil, spec.Errorf(contract.StatusUnsupportedWrite, "core: OperationalCredentials is read-only via attributes (got 0x%04X)", attrID)
 }
 
 // Request / response payload structs. The requests arrive as the
@@ -2018,7 +2018,7 @@ func (o *OperationalCredentials) handleCSRRequest(ctx context.Context, fields an
 	// Fable W7 C6 A60-R).
 	subject := contract.SubjectOf(ctx)
 	if req.IsForUpdateNOC && subject.IsPASE() {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "core: CSRRequest: invalid command argument: IsForUpdateNOC requires CASE session (got PASE)")
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "core: CSRRequest: invalid command argument: IsForUpdateNOC requires CASE session (got PASE)")
 	}
 	// A CSRRequest requires an armed FailSafe window — the generated CSR is a
 	// FailSafe-scoped ephemeral, so issuing one outside the window leaves
@@ -2062,7 +2062,7 @@ func (o *OperationalCredentials) handleCSRRequest(ctx context.Context, fields an
 	// !== undefined) throw ConstraintError`). Matter §11.18.6.5.
 	if nocInvoked {
 		o.nocMu.Unlock()
-		return nil, spec.Errorf(im.StatusConstraintError, "core: CSRRequest illegal after AddNOC/UpdateNOC in same FailSafe context")
+		return nil, spec.Errorf(contract.StatusConstraintError, "core: CSRRequest illegal after AddNOC/UpdateNOC in same FailSafe context")
 	}
 	if attestationErr != nil {
 		o.nocMu.Unlock()
@@ -2278,13 +2278,13 @@ func validateAddNOCRequest(req addNOCRequest) error {
 	// INVALID_COMMAND (OperationalCredentialsCluster.cpp:469 at 6170af84);
 	// matter.js wins (review 2026-11 W3-clusec-07).
 	if len(req.IPKValue) != 16 {
-		return spec.Errorf(im.StatusConstraintError, "core: AddNOC IPKValue of %d bytes, want 16", len(req.IPKValue))
+		return spec.Errorf(contract.StatusConstraintError, "core: AddNOC IPKValue of %d bytes, want 16", len(req.IPKValue))
 	}
 	if len(req.NOCValue) > 400 {
-		return spec.Errorf(im.StatusConstraintError, "core: AddNOC NOCValue of %d bytes, over 400", len(req.NOCValue))
+		return spec.Errorf(contract.StatusConstraintError, "core: AddNOC NOCValue of %d bytes, over 400", len(req.NOCValue))
 	}
 	if len(req.ICACValue) > 400 {
-		return spec.Errorf(im.StatusConstraintError, "core: AddNOC ICACValue of %d bytes, over 400", len(req.ICACValue))
+		return spec.Errorf(contract.StatusConstraintError, "core: AddNOC ICACValue of %d bytes, over 400", len(req.ICACValue))
 	}
 	// A reserved AdminVendorId is an IM-level InvalidCommand, checked
 	// before the fail-safe and every other guard of the handler. Mirrors matter.js
@@ -2296,7 +2296,7 @@ func validateAddNOCRequest(req addNOCRequest) error {
 	// IsVendorIdValidOperationally(adminVendorId), errorStatus =
 	// Status::InvalidCommand)`).
 	if !isOperationalAdminVendorID(req.AdminVendorID) {
-		return spec.Errorf(im.StatusInvalidCommand, "core: AdminVendorId 0x%04X is reserved", req.AdminVendorID)
+		return spec.Errorf(contract.StatusInvalidCommand, "core: AdminVendorId 0x%04X is reserved", req.AdminVendorID)
 	}
 	return nil
 }
@@ -2321,7 +2321,7 @@ func (o *OperationalCredentials) addNOCFailSafeGate(ctx context.Context) error {
 	// undefined` → StatusResponseError(ConstraintError)); TC-OPCREDS-3.1
 	// step 25.
 	if nocInvoked {
-		return spec.Errorf(im.StatusConstraintError, "core: AddNOC illegal after AddNOC/UpdateNOC in same FailSafe context")
+		return spec.Errorf(contract.StatusConstraintError, "core: AddNOC illegal after AddNOC/UpdateNOC in same FailSafe context")
 	}
 	return nil
 }
@@ -2399,7 +2399,7 @@ func (o *OperationalCredentials) validateAddNOC(ctx context.Context, req addNOCR
 	// StatusResponseError("AddNoc is illegal after CsrRequest for UpdateNOC
 	// in same failsafe context", Status.ConstraintError)).
 	if pendingForUpdate {
-		return addNOCValidated{}, nil, spec.Errorf(im.StatusConstraintError, "core: AddNOC illegal after CSRRequest for UpdateNOC in same FailSafe context")
+		return addNOCValidated{}, nil, spec.Errorf(contract.StatusConstraintError, "core: AddNOC illegal after CSRRequest for UpdateNOC in same FailSafe context")
 	}
 	// TableFull-Guard before persisting (matter.js
 	// OperationalCredentialsServer.ts:254-260), and before the fabric is
@@ -2862,7 +2862,7 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	// matter.js updateNoc: `timedOp.fabricIndex !== undefined` →
 	// ConstraintError, ahead of every other check.
 	if nocInvoked {
-		return nil, spec.Errorf(im.StatusConstraintError, "core: UpdateNOC illegal after AddNOC/UpdateNOC in same FailSafe context")
+		return nil, spec.Errorf(contract.StatusConstraintError, "core: UpdateNOC illegal after AddNOC/UpdateNOC in same FailSafe context")
 	}
 	// As AddNOC: a row an earlier rollback could not land goes first, so
 	// the fabric this update reads is the restored one (review II,
@@ -2881,7 +2881,7 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	// StatusResponseError("UpdateNoc is illegal after CsrRequest for AddNOC in
 	// same failsafe context", Status.ConstraintError)).
 	if !pendingForUpdate {
-		return nil, spec.Errorf(im.StatusConstraintError, "core: UpdateNOC illegal after CSRRequest for AddNOC in same FailSafe context")
+		return nil, spec.Errorf(contract.StatusConstraintError, "core: UpdateNOC illegal after CSRRequest for AddNOC in same FailSafe context")
 	}
 	// A root added in this fail-safe (AddTrustedRootCertificate) belongs
 	// to an AddNOC: in-band MissingCsr, matter.js's certification
@@ -2898,7 +2898,7 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	// timedOp.associatedFabric?.fabricIndex`).
 	sessionFabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if armedFabric, _ := failSafe.FailSafeFabric(); armedFabric != sessionFabric {
-		return nil, spec.Errorf(im.StatusConstraintError, "core: UpdateNOC: session fabric %d does not match the FailSafe context's fabric %d", sessionFabric, armedFabric)
+		return nil, spec.Errorf(contract.StatusConstraintError, "core: UpdateNOC: session fabric %d does not match the FailSafe context's fabric %d", sessionFabric, armedFabric)
 	}
 	// UpdateNOC is fabric-scoped (Matter §11.18.6.9 — the NOC update
 	// SHALL target the fabric of the invoking session). Read the
@@ -2913,7 +2913,7 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	// direct call.
 	idx, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if idx == 0 {
-		return nil, spec.Errorf(im.StatusUnsupportedAccess, "core: UpdateNOC needs an accessing fabric")
+		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "core: UpdateNOC needs an accessing fabric")
 	}
 	// Validate the new NOC before persisting anything. UpdateNOC has no
 	// AddTrustedRootCertificate step — the trust anchor is the fabric's
@@ -3011,7 +3011,7 @@ func (o *OperationalCredentials) handleUpdateFabricLabel(ctx context.Context, fi
 		// packages/types/src/common/ValidationError.ts:16-22).
 		// connectedhomeip 6170af84 answers InvalidCommand here under a TODO
 		// that names ConstraintError (OperationalCredentialsCluster.cpp:711-717).
-		return nil, spec.Errorf(im.StatusConstraintError, "UpdateFabricLabel: label exceeds 32 UTF-8 bytes")
+		return nil, spec.Errorf(contract.StatusConstraintError, "UpdateFabricLabel: label exceeds 32 UTF-8 bytes")
 	}
 	// Fabric-scoped command (Matter §11.18.6.10): SHALL target the
 	// fabric of the session that issued the Invoke, NOT a globally
@@ -3036,7 +3036,7 @@ func (o *OperationalCredentials) handleUpdateFabricLabel(ctx context.Context, fi
 		slog.Int("fabric_index", int(idx)),
 		slog.String("label", req.Label))
 	if idx == 0 {
-		return nil, spec.Errorf(im.StatusUnsupportedAccess, "core: UpdateFabricLabel needs an accessing fabric")
+		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "core: UpdateFabricLabel needs an accessing fabric")
 	}
 	resp, relabelled, err := o.relabel(ctx, idx, req.Label)
 	// The fabric changed: matter.js Fabric.setLabel persists it and the
@@ -3073,7 +3073,7 @@ func (o *OperationalCredentials) relabel(ctx context.Context, idx datatype.Fabri
 	// the wire (R2-P6-err-1027).
 	fabrics, err := o.store.ListFabrics(ctx)
 	if err != nil {
-		return nil, false, spec.Errorf(im.StatusFailure, "core: UpdateFabricLabel: the fabric list: %w", storeFailure(err))
+		return nil, false, spec.Errorf(contract.StatusFailure, "core: UpdateFabricLabel: the fabric list: %w", storeFailure(err))
 	}
 	for i := range fabrics {
 		f := &fabrics[i]
@@ -3106,7 +3106,7 @@ func (o *OperationalCredentials) relabel(ctx context.Context, idx datatype.Fabri
 // status in it from the wire.
 func opcredsFabricReadFailure(cmd string, idx datatype.FabricIndex, err, notFound error) (any, error) {
 	if !errors.Is(err, notFound) {
-		return nil, spec.Errorf(im.StatusFailure, "core: %s on fabric %d: %w", cmd, idx, storeFailure(err))
+		return nil, spec.Errorf(contract.StatusFailure, "core: %s on fabric %d: %w", cmd, idx, storeFailure(err))
 	}
 	return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidFabricIndex, DebugText: err.Error()}, nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
 }
@@ -3124,7 +3124,7 @@ func (o *OperationalCredentials) handleRemoveFabric(ctx context.Context, fields 
 		// II, R2-P6-err-1027). FAILURE whatever the store's error
 		// carries: storeFailure keeps a host status in it from the wire.
 		if !errors.Is(err, store.ErrFabricNotFound) {
-			return nil, spec.Errorf(im.StatusFailure, "core: RemoveFabric %d: %w", req.FabricIndex, storeFailure(err))
+			return nil, spec.Errorf(contract.StatusFailure, "core: RemoveFabric %d: %w", req.FabricIndex, storeFailure(err))
 		}
 		return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidFabricIndex, DebugText: err.Error()}, nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
 	}
@@ -3260,10 +3260,10 @@ func (o *OperationalCredentials) handleAddTrustedRootCertificate(ctx context.Con
 	nocInvoked := o.pendingFabric != 0
 	o.mu.RUnlock()
 	if dupRoot {
-		return nil, spec.Errorf(im.StatusConstraintError, "core: AddTrustedRootCertificate: constraint error: root already set for this FailSafe window")
+		return nil, spec.Errorf(contract.StatusConstraintError, "core: AddTrustedRootCertificate: constraint error: root already set for this FailSafe window")
 	}
 	if nocInvoked {
-		return nil, spec.Errorf(im.StatusConstraintError, "core: AddTrustedRootCertificate: constraint error: NOC command already invoked in this FailSafe window")
+		return nil, spec.Errorf(contract.StatusConstraintError, "core: AddTrustedRootCertificate: constraint error: NOC command already invoked in this FailSafe window")
 	}
 
 	root, err := mattercert.Decode(req.RootCACertificate)

@@ -353,7 +353,7 @@ func (b *Bridge) subscribeWith(
 	// (validateReadPaths, :699). A request refused for naming no path or
 	// an illegal one has cost the peer its subscriptions, as there.
 	if len(req.AttributeRequests)+len(req.EventRequests) > im.MaxReadPaths {
-		return b.rejectSubscribeStatus(src, requestHdr, proto, "path", im.StatusPathsExhausted)
+		return b.rejectSubscribeStatus(src, requestHdr, proto, "path", contract.StatusPathsExhausted)
 	}
 
 	// The priming report waits for the peer's answer to each chunk; a
@@ -363,7 +363,7 @@ func (b *Bridge) subscribeWith(
 	// own bound refuses side-effect free, and the controller retries.
 	release, claimed := b.claimChunkWait(ctx, requestHdr.SessionID, true)
 	if !claimed {
-		return b.rejectSubscribeStatus(src, requestHdr, proto, "chunk_waits", im.StatusBusy)
+		return b.rejectSubscribeStatus(src, requestHdr, proto, "chunk_waits", contract.StatusBusy)
 	}
 	defer release()
 
@@ -382,7 +382,7 @@ func (b *Bridge) subscribeWith(
 	// matter.js InteractionServer.ts validateReadPaths (#3926, Matter
 	// §8.4.3.2; :138, called for a subscribe at :699 at db021da0), which
 	// gates Read and Subscribe through the same check.
-	if status := im.ValidateReadPaths(req.AttributeRequests, req.EventRequests); status != im.StatusSuccess {
+	if status := im.ValidateReadPaths(req.AttributeRequests, req.EventRequests); status != contract.StatusSuccess {
 		return b.rejectSubscribeStatus(src, requestHdr, proto, "path", status)
 	}
 
@@ -512,13 +512,13 @@ func (b *Bridge) subscribeWith(
 // established (illegal paths, no paths, or zero matching paths) and
 // discharges the owed MRP ack. stage tags the debug log line.
 func (b *Bridge) rejectSubscribeInvalidAction(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, stage string) error {
-	return b.rejectSubscribeStatus(src, requestHdr, proto, stage, im.StatusInvalidAction)
+	return b.rejectSubscribeStatus(src, requestHdr, proto, stage, contract.StatusInvalidAction)
 }
 
 // rejectSubscribeStatus ships a top-level StatusResponse carrying status
 // for a Subscribe that cannot be established and discharges the owed MRP
 // ack. stage tags the debug log line.
-func (b *Bridge) rejectSubscribeStatus(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, stage string, status im.StatusCode) error {
+func (b *Bridge) rejectSubscribeStatus(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, stage string, status contract.Status) error {
 	body, err := EncodeStatusResponse(im.StatusResponse{Status: status})
 	if err != nil {
 		debugReplyError(b.logger, "encode_subscribe_reject_"+stage, src, err)

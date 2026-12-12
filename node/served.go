@@ -37,7 +37,7 @@ type AttributeValue struct {
 	// path (the value a [contract.StatusError] carries). Only
 	// [Node.ReadCluster] returns a failed attribute; [Node.ReadAttribute]
 	// returns its failure as the error.
-	Status uint8
+	Status contract.Status
 }
 
 // JSON renders Value by name, as a controller of this module renders the
@@ -83,9 +83,9 @@ func (n *Node) ReadAttribute(ctx context.Context, endpoint datatype.EndpointNumb
 		return AttributeValue{}, err
 	}
 	if len(results) == 0 {
-		return AttributeValue{}, contract.StatusError{Status: uint8(im.StatusUnsupportedAttribute)}
+		return AttributeValue{}, contract.StatusError{Status: contract.StatusUnsupportedAttribute}
 	}
-	if r := results[0]; r.Status != im.StatusSuccess {
+	if r := results[0]; r.Status != contract.StatusSuccess {
 		return AttributeValue{}, statusError(r)
 	}
 	return attributeValueOf(results[0]), nil
@@ -109,12 +109,12 @@ func (n *Node) ReadCluster(ctx context.Context, endpoint datatype.EndpointNumber
 	}
 	out := make([]AttributeValue, 0, len(results))
 	for _, r := range results {
-		if r.Status != im.StatusSuccess {
-			if !r.Path.HasAttribute || r.Status == im.StatusUnsupportedEndpoint || r.Status == im.StatusUnsupportedCluster {
+		if r.Status != contract.StatusSuccess {
+			if !r.Path.HasAttribute || r.Status == contract.StatusUnsupportedEndpoint || r.Status == contract.StatusUnsupportedCluster {
 				return nil, statusError(r)
 			}
 			out = append(out, AttributeValue{
-				Endpoint: r.Path.Endpoint, Cluster: r.Path.Cluster, Attribute: r.Path.Attribute, Status: uint8(r.Status),
+				Endpoint: r.Path.Endpoint, Cluster: r.Path.Cluster, Attribute: r.Path.Attribute, Status: r.Status,
 			})
 			continue
 		}
@@ -147,7 +147,7 @@ func attributeValueOf(r im.ReadResult) AttributeValue {
 
 func statusError(r im.ReadResult) error {
 	return contract.StatusError{
-		Status:  uint8(r.Status),
+		Status:  r.Status,
 		Message: fmt.Sprintf("read %d/0x%04X/0x%04X", r.Path.Endpoint, r.Path.Cluster, r.Path.Attribute),
 	}
 }

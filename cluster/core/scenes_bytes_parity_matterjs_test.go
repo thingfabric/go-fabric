@@ -10,10 +10,10 @@ import (
 	"testing"
 
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestScenesManagementServerParityMatterJS ports two cases of
@@ -46,15 +46,15 @@ func TestScenesManagementServerParityMatterJS(t *testing.T) {
 		if membership.Capacity == nil || *membership.Capacity != 3 {
 			t.Fatalf("GetSceneMembership capacity %v, want 3", membership.Capacity)
 		}
-		add := func(sceneID uint8) im.StatusCode {
+		add := func(sceneID uint8) contract.Status {
 			return invoke(t, srv, 0x00, scenesdef.AddSceneRequest{GroupId: 0, SceneId: sceneID}).(core.SceneStatusResponse).Status
 		}
 		for _, id := range []uint8{1, 2, 3} {
-			if s := add(id); s != im.StatusSuccess {
+			if s := add(id); s != contract.StatusSuccess {
 				t.Fatalf("AddScene %d: %v, want SUCCESS", id, s)
 			}
 		}
-		if s := add(4); s != im.StatusResourceExhausted {
+		if s := add(4); s != contract.StatusResourceExhausted {
 			t.Fatalf("AddScene 4: %v, want RESOURCE_EXHAUSTED", s)
 		}
 	})
@@ -62,14 +62,14 @@ func TestScenesManagementServerParityMatterJS(t *testing.T) {
 		t.Parallel()
 		var stored []byte
 		s, _ := newScenes(t, &sceneOnOff{}, func(b []byte) { stored = b })
-		addScene := func(sceneID uint8, name string) im.StatusCode {
+		addScene := func(sceneID uint8, name string) contract.Status {
 			return invoke(t, s, 0x00, scenesdef.AddSceneRequest{GroupId: 0, SceneId: sceneID, SceneName: name}).(core.SceneStatusResponse).Status
 		}
 		// 9 × "é" is 18 bytes in UTF-8 but only 9 UTF-16 code units.
-		if got := addScene(1, strings.Repeat("é", 9)); got != im.StatusConstraintError {
+		if got := addScene(1, strings.Repeat("é", 9)); got != contract.StatusConstraintError {
 			t.Fatalf("18 bytes: %v, want CONSTRAINT_ERROR", got)
 		}
-		if got := addScene(2, strings.Repeat("é", 8)); got != im.StatusSuccess {
+		if got := addScene(2, strings.Repeat("é", 8)); got != contract.StatusSuccess {
 			t.Fatalf("16 bytes: %v, want SUCCESS", got)
 		}
 		var table []core.SceneEntry
@@ -108,7 +108,7 @@ func TestScenesRestoreCutsANameOverSixteenBytes(t *testing.T) {
 	}
 	for id, want := range map[uint8]string{1: strings.Repeat("é", 8), 2: "a" + strings.Repeat("é", 7), 3: strings.Repeat("é", 8)} {
 		v := invoke(t, srv, 0x01, scenesdef.ViewSceneRequest{SceneId: id}).(core.ViewSceneResponse)
-		if v.Status != im.StatusSuccess || v.SceneName != want {
+		if v.Status != contract.StatusSuccess || v.SceneName != want {
 			t.Errorf("scene %d: %v %q, want SUCCESS %q", id, v.Status, v.SceneName, want)
 		}
 	}

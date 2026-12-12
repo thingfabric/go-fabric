@@ -7,11 +7,11 @@ import (
 	"fmt"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 
 	commtr "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -73,7 +73,7 @@ func (s *CommodityMeteringServer) SetAttributes(patch specserver.Patch) error {
 			checked[id] = out
 		case commtr.AttrTariffUnit:
 			if u, ok := v.(uint8); ok && commtr.TariffUnitEnum(u) > commtr.TariffUnitKVAh {
-				return spec.Errorf(im.StatusConstraintError, "energy: CommodityMetering: TariffUnit outside the enum")
+				return spec.Errorf(contract.StatusConstraintError, "energy: CommodityMetering: TariffUnit outside the enum")
 			}
 		}
 	}

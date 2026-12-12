@@ -19,7 +19,7 @@ import (
 )
 
 // statusOf is the IM status an error carries; 0xFF for none.
-func statusOf(err error) im.StatusCode {
+func statusOf(err error) contract.Status {
 	var sce im.StatusCodeError
 	if errors.As(err, &sce) {
 		return sce.MatterStatusCode()
@@ -62,15 +62,15 @@ func TestParityMatterJS_UserLabel(t *testing.T) {
 	if _, err := srv.MatterWrite(ctx, userlabeldef.AttrLabelList, labels(DefaultUserLabelMaxLabels)); err != nil {
 		t.Fatalf("255 labels: %v", err)
 	}
-	if _, err := srv.MatterWrite(ctx, userlabeldef.AttrLabelList, labels(DefaultUserLabelMaxLabels+1)); statusOf(err) != im.StatusResourceExhausted {
+	if _, err := srv.MatterWrite(ctx, userlabeldef.AttrLabelList, labels(DefaultUserLabelMaxLabels+1)); statusOf(err) != contract.StatusResourceExhausted {
 		t.Errorf("256 labels: %v, want RESOURCE_EXHAUSTED", err)
 	}
 	for _, l := range []userlabeldef.LabelStruct{{Label: "seventeen-chars-x"}, {Value: "seventeen-chars-x"}} {
-		if _, err := srv.MatterWrite(ctx, userlabeldef.AttrLabelList, spec.List[userlabeldef.LabelStruct]{l}); statusOf(err) != im.StatusConstraintError {
+		if _, err := srv.MatterWrite(ctx, userlabeldef.AttrLabelList, spec.List[userlabeldef.LabelStruct]{l}); statusOf(err) != contract.StatusConstraintError {
 			t.Errorf("label %+v: %v, want CONSTRAINT_ERROR", l, err)
 		}
 	}
-	if _, err := srv.MatterWrite(ctx, userlabeldef.AttrLabelList, []userlabeldef.LabelStruct{}); statusOf(err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, userlabeldef.AttrLabelList, []userlabeldef.LabelStruct{}); statusOf(err) != contract.StatusConstraintError {
 		t.Errorf("plain slice: %v, want CONSTRAINT_ERROR", err)
 	}
 	if len(persisted) != 1 || len(persisted[0]) != DefaultUserLabelMaxLabels {
@@ -87,7 +87,7 @@ func TestParityMatterJS_UserLabel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := small.MatterWrite(ctx, userlabeldef.AttrLabelList, labels(5)); statusOf(err) != im.StatusResourceExhausted {
+	if _, err := small.MatterWrite(ctx, userlabeldef.AttrLabelList, labels(5)); statusOf(err) != contract.StatusResourceExhausted {
 		t.Errorf("5 of 4: %v", err)
 	}
 	if _, err := small.MatterWrite(ctx, userlabeldef.AttrLabelList, labels(4)); err == nil {

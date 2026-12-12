@@ -21,7 +21,7 @@ import (
 )
 
 // statusCodeOf is the IM status an error carries.
-func statusCodeOf(tb testing.TB, err error) im.StatusCode {
+func statusCodeOf(tb testing.TB, err error) contract.Status {
 	tb.Helper()
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) {
@@ -217,7 +217,7 @@ func TestHandleReplacesSelectAreas(t *testing.T) {
 		t.Errorf("Handle(0x42) = %v, want ErrNotAccepted", err)
 	}
 	_, err := srv.MatterInvoke(ctx, 0x42, nil)
-	if statusCodeOf(t, err) != im.StatusUnsupportedCommand {
+	if statusCodeOf(t, err) != contract.StatusUnsupportedCommand {
 		t.Errorf("MatterInvoke(0x42) = %v, want UnsupportedCommand", err)
 	}
 }
@@ -245,7 +245,7 @@ func TestSetBeforeWriteAcceptsAVeto(t *testing.T) {
 		return errors.New("vetoed")
 	})
 	_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), sa.AttrSelectedAreas, []uint32{7})
-	if statusCodeOf(t, err) != im.StatusUnsupportedWrite {
+	if statusCodeOf(t, err) != contract.StatusUnsupportedWrite {
 		t.Errorf("MatterWrite = %v, want UnsupportedWrite", err)
 	}
 	if ran {

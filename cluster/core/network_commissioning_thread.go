@@ -344,7 +344,7 @@ func (n *ThreadNetworkCommissioning) MatterWrite(_ context.Context, attrID datat
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if v != n.enabled {
-		if err := netcommStatus(im.StatusFailure, "%v", errThreadInterfaceEnabled); err != nil {
+		if err := netcommStatus(contract.StatusFailure, "%v", errThreadInterfaceEnabled); err != nil {
 			return nil, err
 		}
 		return nil, nil
@@ -358,7 +358,7 @@ func (n *ThreadNetworkCommissioning) MatterInvoke(ctx context.Context, cmdID dat
 	n.mu.Lock()
 	if n.busy {
 		n.mu.Unlock()
-		return nil, netcommStatus(im.StatusBusy, "core: NetworkCommissioning is busy")
+		return nil, netcommStatus(contract.StatusBusy, "core: NetworkCommissioning is busy")
 	}
 	if cmdID == netcommdef.CmdScanNetworks || cmdID == netcommdef.CmdConnectNetwork {
 		// Checked and claimed in one hold: two commands never both pass.
@@ -371,31 +371,31 @@ func (n *ThreadNetworkCommissioning) MatterInvoke(ctx context.Context, cmdID dat
 	case netcommdef.CmdScanNetworks:
 		req, ok := fields.(netcommdef.ScanNetworksRequest)
 		if !ok {
-			return nil, netcommStatus(im.StatusInvalidCommand, "core: ScanNetworks fields %T", fields)
+			return nil, netcommStatus(contract.StatusInvalidCommand, "core: ScanNetworks fields %T", fields)
 		}
 		return n.scanNetworks(ctx, req)
 	case netcommdef.CmdAddOrUpdateThreadNetwork:
 		req, ok := fields.(netcommdef.AddOrUpdateThreadNetworkRequest)
 		if !ok {
-			return nil, netcommStatus(im.StatusInvalidCommand, "core: AddOrUpdateThreadNetwork fields %T", fields)
+			return nil, netcommStatus(contract.StatusInvalidCommand, "core: AddOrUpdateThreadNetwork fields %T", fields)
 		}
 		return n.addOrUpdate(ctx, req)
 	case netcommdef.CmdRemoveNetwork:
 		req, ok := fields.(netcommdef.RemoveNetworkRequest)
 		if !ok {
-			return nil, netcommStatus(im.StatusInvalidCommand, "core: RemoveNetwork fields %T", fields)
+			return nil, netcommStatus(contract.StatusInvalidCommand, "core: RemoveNetwork fields %T", fields)
 		}
 		return n.remove(ctx, req)
 	case netcommdef.CmdConnectNetwork:
 		req, ok := fields.(netcommdef.ConnectNetworkRequest)
 		if !ok {
-			return nil, netcommStatus(im.StatusInvalidCommand, "core: ConnectNetwork fields %T", fields)
+			return nil, netcommStatus(contract.StatusInvalidCommand, "core: ConnectNetwork fields %T", fields)
 		}
 		return n.connect(ctx, req)
 	case netcommdef.CmdReorderNetwork:
 		req, ok := fields.(netcommdef.ReorderNetworkRequest)
 		if !ok {
-			return nil, netcommStatus(im.StatusInvalidCommand, "core: ReorderNetwork fields %T", fields)
+			return nil, netcommStatus(contract.StatusInvalidCommand, "core: ReorderNetwork fields %T", fields)
 		}
 		return n.reorder(req)
 	}
@@ -429,7 +429,7 @@ func (n *ThreadNetworkCommissioning) expiryWindow() uint64 {
 // expired after its gate passed ([ThreadNetworkCommissioning.expiryWindow],
 // [WiFiNetworkCommissioning.expiryWindow]).
 func errWindowExpired(cmd string) error {
-	return netcommStatus(im.StatusFailsafeRequired, "core: %s: the failsafe expired while the command ran", cmd)
+	return netcommStatus(contract.StatusFailsafeRequired, "core: %s: the failsafe expired while the command ran", cmd)
 }
 
 // releaseBusy ends the command's claim gen.
@@ -538,7 +538,7 @@ func scanResult(ds []byte) (netcommdef.ThreadInterfaceScanResultStruct, bool) {
 func (n *ThreadNetworkCommissioning) addOrUpdate(ctx context.Context, req netcommdef.AddOrUpdateThreadNetworkRequest) (any, error) {
 	window := n.expiryWindow()
 	if !n.armedFor(ctx) {
-		return nil, netcommStatus(im.StatusFailsafeRequired, "core: AddOrUpdateThreadNetwork needs an armed failsafe")
+		return nil, netcommStatus(contract.StatusFailsafeRequired, "core: AddOrUpdateThreadNetwork needs an armed failsafe")
 	}
 	xp, ok := extPANIDOf(req.OperationalDataset)
 	if !ok {
@@ -569,7 +569,7 @@ func (n *ThreadNetworkCommissioning) addOrUpdate(ctx context.Context, req netcom
 func (n *ThreadNetworkCommissioning) remove(ctx context.Context, req netcommdef.RemoveNetworkRequest) (any, error) {
 	window := n.expiryWindow()
 	if !n.armedFor(ctx) {
-		return nil, netcommStatus(im.StatusFailsafeRequired, "core: RemoveNetwork needs an armed failsafe")
+		return nil, netcommStatus(contract.StatusFailsafeRequired, "core: RemoveNetwork needs an armed failsafe")
 	}
 	n.mu.Lock()
 	if n.expiries != window {
@@ -621,11 +621,11 @@ func (n *ThreadNetworkCommissioning) reorder(req netcommdef.ReorderNetworkReques
 // decision 673).
 func (n *ThreadNetworkCommissioning) connect(ctx context.Context, req netcommdef.ConnectNetworkRequest) (any, error) {
 	if len(req.NetworkId) > maxNetworkIDLength {
-		return nil, netcommStatus(im.StatusConstraintError, "core: ConnectNetwork network id of %d bytes", len(req.NetworkId))
+		return nil, netcommStatus(contract.StatusConstraintError, "core: ConnectNetwork network id of %d bytes", len(req.NetworkId))
 	}
 	window := n.expiryWindow()
 	if !n.armedFor(ctx) {
-		return nil, netcommStatus(im.StatusFailsafeRequired, "core: ConnectNetwork needs an armed failsafe")
+		return nil, netcommStatus(contract.StatusFailsafeRequired, "core: ConnectNetwork needs an armed failsafe")
 	}
 	n.mu.Lock()
 	if n.expiries != window {

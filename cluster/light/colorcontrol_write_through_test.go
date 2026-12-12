@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // fakeColorTemperatureWriter is a test double for ColorTemperatureWriter that
@@ -96,8 +95,8 @@ func TestColorControl_WriteThrough_WriterError(t *testing.T) {
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.CmdMoveToColorTemperature,
 		ccdef.MoveToColorTemperatureRequest{ColorTemperatureMireds: 300})
 
-	if specserver.StatusOf(err) != im.StatusFailure {
-		t.Fatalf("MatterInvoke when the writer fails: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
+	if specserver.StatusOf(err) != contract.StatusFailure {
+		t.Fatalf("MatterInvoke when the writer fails: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusFailure)
 	}
 	if !errors.Is(err, sentinel) {
 		t.Errorf("error = %v, want wrapped sentinel %v", err, sentinel)
@@ -214,8 +213,8 @@ func TestColorControlOptionsWritable(t *testing.T) {
 		t.Fatalf("Options = %v, want 1", v)
 	}
 	_, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrOptions, uint8(0x80))
-	var sc interface{ MatterStatusCode() im.StatusCode }
-	if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusConstraintError {
+	var sc interface{ MatterStatusCode() contract.Status }
+	if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusConstraintError {
 		t.Fatalf("an undefined bit: %v, want CONSTRAINT_ERROR", err)
 	}
 	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrOptions); v != uint8(1) {

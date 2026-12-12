@@ -6,6 +6,7 @@ package im
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -206,7 +207,7 @@ func TestEventReport_Marshal_StatusIB(t *testing.T) {
 			Cluster: 0x003B, HasCluster: true,
 			Event: 0x01, HasEvent: true,
 		},
-		Status:   StatusIB{Status: StatusFailure},
+		Status:   StatusIB{Status: contract.StatusFailure},
 		IsStatus: true,
 	}
 
@@ -639,7 +640,7 @@ func TestReportData_MarshalTLV_WithEventReports_ArrayPresent(t *testing.T) {
 					Event: 0x01, HasEvent: true,
 				},
 				IsStatus: true,
-				Status:   StatusIB{Status: StatusSuccess},
+				Status:   StatusIB{Status: contract.StatusSuccess},
 			},
 		},
 	}

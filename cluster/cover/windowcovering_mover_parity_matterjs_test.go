@@ -159,7 +159,7 @@ func TestMoverErrorAnswersFailureAndRestoresTheTarget(t *testing.T) {
 	for _, cmd := range []datatype.CommandID{wcdef.CmdUpOrOpen, wcdef.CmdStopMotion} {
 		_, err := srv.MatterInvoke(ctx, cmd, nil)
 		var sc im.StatusCodeError
-		if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusFailure {
+		if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusFailure {
 			t.Fatalf("command 0x%02X: error %v, want FAILURE", cmd, err)
 		}
 		if got := readU16(t, srv, wcdef.AttrTargetPositionLiftPercent100ths); got != 6000 {
@@ -169,7 +169,7 @@ func TestMoverErrorAnswersFailureAndRestoresTheTarget(t *testing.T) {
 	// A command the server refuses itself never reaches the Mover.
 	_, err := srv.MatterInvoke(ctx, wcdef.CmdGoToLiftPercentage, wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 10001})
 	var sc im.StatusCodeError
-	if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusConstraintError {
+	if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusConstraintError {
 		t.Errorf("GoToLiftPercentage 10001: error %v, want CONSTRAINT_ERROR", err)
 	}
 	if n := len(m.recorded()); n != 2 {
@@ -273,12 +273,12 @@ func TestMoverPathRefusesWhatTheServerRefuses(t *testing.T) {
 // target goes back.
 func TestMoverStatusErrorPassesThrough(t *testing.T) {
 	t.Parallel()
-	m := &recordingMover{err: spec.Errorf(im.StatusBusy, "motor busy")}
+	m := &recordingMover{err: spec.Errorf(contract.StatusBusy, "motor busy")}
 	srv := newMoverServer(t, m, 3000)
 	for _, cmd := range []datatype.CommandID{wcdef.CmdDownOrClose, wcdef.CmdStopMotion} {
 		_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmd, nil)
 		var sc im.StatusCodeError
-		if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusBusy {
+		if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusBusy {
 			t.Errorf("command 0x%02X: error %v, want BUSY", cmd, err)
 		}
 		if got := readU16(t, srv, wcdef.AttrTargetPositionLiftPercent100ths); got != 3000 {

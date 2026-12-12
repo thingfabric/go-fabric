@@ -121,13 +121,13 @@ func TestWriteToReadOnlyAttributeParity(t *testing.T) {
 		name string
 		priv datatype.Privilege
 		// concrete is the status of a concrete path.
-		concrete im.StatusCode
+		concrete contract.Status
 	}{
-		{"Administer", datatype.PrivilegeAdminister, im.StatusUnsupportedWrite},
-		{"Operate", datatype.PrivilegeOperate, im.StatusUnsupportedWrite},
-		{"View", datatype.PrivilegeView, im.StatusUnsupportedWrite},
+		{"Administer", datatype.PrivilegeAdminister, contract.StatusUnsupportedWrite},
+		{"Operate", datatype.PrivilegeOperate, contract.StatusUnsupportedWrite},
+		{"View", datatype.PrivilegeView, contract.StatusUnsupportedWrite},
 		// Without View the first pass refuses, and nothing is disclosed.
-		{"no privilege", 0, im.StatusUnsupportedAccess},
+		{"no privilege", 0, contract.StatusUnsupportedAccess},
 	}
 	for _, a := range attributes {
 		if writable, known := schema.AttributeWritable(a.cluster, a.attr); !known || writable {
@@ -178,14 +178,14 @@ func TestWriteToWritableAttributeKeepsItsGates(t *testing.T) {
 		name   string
 		priv   datatype.Privilege
 		stale  bool
-		want   im.StatusCode
+		want   contract.Status
 		stored bool
 	}{
-		{"an administrator's write is stored", datatype.PrivilegeAdminister, false, im.StatusSuccess, true},
-		{"an Operate subject's write is stored", datatype.PrivilegeOperate, false, im.StatusSuccess, true},
-		{"a stale DataVersion is a mismatch", datatype.PrivilegeAdminister, true, im.StatusDataVersionMismatch, false},
-		{"a View subject lacks the write privilege", datatype.PrivilegeView, false, im.StatusUnsupportedAccess, false},
-		{"the write privilege is judged before the DataVersion", datatype.PrivilegeView, true, im.StatusUnsupportedAccess, false},
+		{"an administrator's write is stored", datatype.PrivilegeAdminister, false, contract.StatusSuccess, true},
+		{"an Operate subject's write is stored", datatype.PrivilegeOperate, false, contract.StatusSuccess, true},
+		{"a stale DataVersion is a mismatch", datatype.PrivilegeAdminister, true, contract.StatusDataVersionMismatch, false},
+		{"a View subject lacks the write privilege", datatype.PrivilegeView, false, contract.StatusUnsupportedAccess, false},
+		{"the write privilege is judged before the DataVersion", datatype.PrivilegeView, true, contract.StatusUnsupportedAccess, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -215,7 +215,7 @@ func TestWriteToAnAbsentAttributeStaysUnsupportedAttribute(t *testing.T) {
 	d, root, _ := readOnlyRig(0x005B, []datatype.AttributeID{0x7777}, datatype.PrivilegeView)
 	w := im.AttributeWrite{Path: concreteAttrPath(0, 0x005B, 0x0000), Value: im.AttributeValue{Value: uint8(1)}, DataVersion: 99, HasDataVersion: true}
 	resp := im.HandleWrite(privilegeEnforcementCtx(), d, contract.SubjectOf(privilegeEnforcementCtx()), im.WriteRequest{Writes: []im.AttributeWrite{w}}).Response
-	if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != im.StatusUnsupportedAttribute {
+	if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != contract.StatusUnsupportedAttribute {
 		t.Errorf("answered %+v, want one UNSUPPORTED_ATTRIBUTE", resp.Responses)
 	}
 	if len(root.written) != 0 {
@@ -268,7 +268,7 @@ func TestEveryReadOnlyAttributeOfTheSnapshotIsRefused(t *testing.T) {
 		for _, id := range readOnly {
 			w := im.AttributeWrite{Path: concreteAttrPath(0, datatype.ClusterID(c.ID), id), Value: im.AttributeValue{Value: uint8(1)}, DataVersion: 99, HasDataVersion: true}
 			resp := im.HandleWrite(privilegeEnforcementCtx(), d, contract.SubjectOf(privilegeEnforcementCtx()), im.WriteRequest{Writes: []im.AttributeWrite{w}}).Response
-			if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != im.StatusUnsupportedWrite {
+			if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != contract.StatusUnsupportedWrite {
 				t.Errorf("%s (0x%04X) attribute 0x%04X: answered %+v, want one UNSUPPORTED_WRITE", c.Name, c.ID, id, resp.Responses)
 				continue
 			}

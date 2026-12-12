@@ -406,7 +406,7 @@ func (s *Server) checkIn(attrID datatype.AttributeID, v any, peers Siblings) err
 		return nil
 	}
 	if !s.inPeer(a.Constraint.In, v, peers) {
-		return spec.Errorf(im.StatusConstraintError, "%s: %s %v is not one of the values allowed by %q", s.def.Name, a.Name, v, a.Constraint.Text)
+		return spec.Errorf(contract.StatusConstraintError, "%s: %s %v is not one of the values allowed by %q", s.def.Name, a.Name, v, a.Constraint.Text)
 	}
 	return nil
 }

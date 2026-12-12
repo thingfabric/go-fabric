@@ -30,6 +30,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
@@ -55,24 +56,24 @@ func TestAttributeWriteResponseParity(t *testing.T) {
 		{
 			name: "writes concrete attribute", privilege: datatype.PrivilegeAdminister,
 			write: interaction.WriteRequest{Path: nodeLabel, Value: strVal("Test Label")},
-			want:  []interaction.WriteStatus{{Path: nodeLabel, Status: im.StatusSuccess}},
+			want:  []interaction.WriteStatus{{Path: nodeLabel, Status: contract.StatusSuccess}},
 		},
 		{
 			name: "writes endpoint wildcard attribute", privilege: datatype.PrivilegeAdminister,
 			write: interaction.WriteRequest{Path: wildLabel, Value: strVal("Test Label 2")},
-			want:  []interaction.WriteStatus{{Path: nodeLabel, Status: im.StatusSuccess}},
+			want:  []interaction.WriteStatus{{Path: nodeLabel, Status: contract.StatusSuccess}},
 		},
 		{
 			name: "writes concrete attribute with ACL error", privilege: datatype.PrivilegeOperate,
 			write: interaction.WriteRequest{Path: nodeLabel, Value: strVal("Test Label")},
-			want:  []interaction.WriteStatus{{Path: nodeLabel, Status: im.StatusUnsupportedAccess}},
+			want:  []interaction.WriteStatus{{Path: nodeLabel, Status: contract.StatusUnsupportedAccess}},
 		},
 		{
 			// BasicInformation.LocalConfigDisabled (0x10): optional, absent
 			// here, write privilege Manage.
 			name: "writes model-known absent high-privilege attribute as unsupported attribute for view-only subject", privilege: datatype.PrivilegeView,
 			write: interaction.WriteRequest{Path: attrPath(0, basicinfo.ClusterID, basicinfo.AttrLocalConfigDisabled), Value: boolVal(true)},
-			want:  []interaction.WriteStatus{{Path: attrPath(0, basicinfo.ClusterID, basicinfo.AttrLocalConfigDisabled), Status: im.StatusUnsupportedAttribute}},
+			want:  []interaction.WriteStatus{{Path: attrPath(0, basicinfo.ClusterID, basicinfo.AttrLocalConfigDisabled), Status: contract.StatusUnsupportedAttribute}},
 		},
 		{
 			name: "writes endpoint wildcard attribute with ACL issue", privilege: datatype.PrivilegeOperate,
@@ -81,7 +82,7 @@ func TestAttributeWriteResponseParity(t *testing.T) {
 		{
 			name: "writes non-writable concrete attribute with error", privilege: datatype.PrivilegeAdminister,
 			write: interaction.WriteRequest{Path: vendorName, Value: strVal(mockVendorName)},
-			want:  []interaction.WriteStatus{{Path: vendorName, Status: im.StatusUnsupportedWrite}},
+			want:  []interaction.WriteStatus{{Path: vendorName, Status: contract.StatusUnsupportedWrite}},
 		},
 		{
 			name: "writes non-writable wildcard attribute with no error returned", privilege: datatype.PrivilegeAdminister,
@@ -90,17 +91,17 @@ func TestAttributeWriteResponseParity(t *testing.T) {
 		{
 			name: "writes version mismatch concrete attribute with error", privilege: datatype.PrivilegeAdminister,
 			write: interaction.WriteRequest{Path: nodeLabel, Value: strVal("Test Label"), DataVersion: new(datatype.DataVersion(99))},
-			want:  []interaction.WriteStatus{{Path: nodeLabel, Status: im.StatusDataVersionMismatch}},
+			want:  []interaction.WriteStatus{{Path: nodeLabel, Status: contract.StatusDataVersionMismatch}},
 		},
 		{
 			name: "writes concrete attribute with constraint error", privilege: datatype.PrivilegeAdminister,
 			write: interaction.WriteRequest{Path: nodeLabel, Value: strVal(tooLong)},
-			want:  []interaction.WriteStatus{{Path: nodeLabel, Status: im.StatusConstraintError}},
+			want:  []interaction.WriteStatus{{Path: nodeLabel, Status: contract.StatusConstraintError}},
 		},
 		{
 			name: "writes wildcard attribute with constraint error", privilege: datatype.PrivilegeAdminister,
 			write: interaction.WriteRequest{Path: wildLabel, Value: strVal(tooLong)},
-			want:  []interaction.WriteStatus{{Path: nodeLabel, Status: im.StatusConstraintError}},
+			want:  []interaction.WriteStatus{{Path: nodeLabel, Status: contract.StatusConstraintError}},
 		},
 	}
 	for _, c := range cases {
@@ -127,7 +128,7 @@ func TestAttributeWriteResponseParity(t *testing.T) {
 		if a.status != nil {
 			t.Fatalf("StatusResponse 0x%02x", *a.status)
 		}
-		if len(a.resp.Responses) != 1 || a.resp.Responses[0].Status.Status != im.StatusSuccess || !samePath(a.resp.Responses[0].Path, nodeLabel) {
+		if len(a.resp.Responses) != 1 || a.resp.Responses[0].Status.Status != contract.StatusSuccess || !samePath(a.resp.Responses[0].Path, nodeLabel) {
 			t.Fatalf("responses %+v, want Success at 0/40/5", a.resp.Responses)
 		}
 	})

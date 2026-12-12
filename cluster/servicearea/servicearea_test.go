@@ -300,25 +300,25 @@ func TestInvokeRefusals(t *testing.T) {
 	srv := newServer(t, servicearea.Config{Selector: &device{}})
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	_, err := srv.MatterInvoke(ctx, sa.CmdSkipArea, sa.SkipAreaRequest{})
-	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusUnsupportedCommand {
+	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != contract.StatusUnsupportedCommand {
 		t.Errorf("SkipArea not accepted: %v", err)
 	}
 	for _, fields := range []any{nil, (*sa.SelectAreasRequest)(nil), sa.SkipAreaRequest{}} {
 		_, err := srv.MatterInvoke(ctx, sa.CmdSelectAreas, fields)
-		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusInvalidCommand {
+		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != contract.StatusInvalidCommand {
 			t.Errorf("SelectAreas %T: %v", fields, err)
 		}
 	}
 	full := newServer(t, vacuum(&device{}))
 	_, err = full.MatterInvoke(ctx, sa.CmdSkipArea, sa.SelectAreasRequest{})
-	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusInvalidCommand {
+	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != contract.StatusInvalidCommand {
 		t.Errorf("SkipArea with SelectAreas fields: %v", err)
 	}
-	if _, err := full.MatterWrite(ctx, sa.AttrSelectedAreas, []uint32{}); specserver.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Errorf("a write to SelectedAreas: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if _, err := full.MatterWrite(ctx, sa.AttrSelectedAreas, []uint32{}); specserver.StatusOf(err) != contract.StatusUnsupportedWrite {
+		t.Errorf("a write to SelectedAreas: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedWrite)
 	}
-	if changedIDs, err := full.MatterWrite(ctx, sa.AttrSelectedAreas, []uint32{}); (len(changedIDs) > 0) || specserver.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Errorf("MatterWrite of SelectedAreas: %v, %v; want unchanged and %v", (len(changedIDs) > 0), err, im.StatusUnsupportedWrite)
+	if changedIDs, err := full.MatterWrite(ctx, sa.AttrSelectedAreas, []uint32{}); (len(changedIDs) > 0) || specserver.StatusOf(err) != contract.StatusUnsupportedWrite {
+		t.Errorf("MatterWrite of SelectedAreas: %v, %v; want unchanged and %v", (len(changedIDs) > 0), err, contract.StatusUnsupportedWrite)
 	}
 }
 

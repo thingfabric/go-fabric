@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -74,7 +75,7 @@ func TestSustainedSubscription(t *testing.T) {
 		s.clock.waitTimer(t, 16875*time.Millisecond)
 		s.clock.Advance(16875 * time.Millisecond)
 		refused := s.next(t)
-		s.reply(t, refused, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, im.StatusResourceExhausted))
+		s.reply(t, refused, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, contract.StatusResourceExhausted))
 		s.clock.waitTimer(t, 33750*time.Millisecond)
 		s.clock.Advance(33750 * time.Millisecond)
 		establish(t, s, 11)
@@ -133,7 +134,7 @@ func TestSustainedCloseWhileRetrying(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		s.reply(t, s.next(t), im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, im.StatusBusy))
+		s.reply(t, s.next(t), im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, contract.StatusBusy))
 		s.clock.waitTimer(t, 15*time.Second)
 		sub.Close()
 		select {
@@ -186,7 +187,7 @@ func TestSustainedRefreshRequest(t *testing.T) {
 		if dv, ev := filters(first); len(dv) != 0 || len(ev) != 0 {
 			t.Fatalf("the first attempt was refreshed: %+v %+v", dv, ev)
 		}
-		s.reply(t, first, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, im.StatusBusy))
+		s.reply(t, first, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, contract.StatusBusy))
 		s.clock.waitTimer(t, 15*time.Second)
 		s.clock.Advance(15 * time.Second)
 		second := s.next(t)

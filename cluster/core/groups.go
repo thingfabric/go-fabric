@@ -47,13 +47,13 @@ const (
 
 // AddGroupResponse is Groups AddGroupResponse (Matter §1.3.7.7).
 type AddGroupResponse struct {
-	Status  im.StatusCode
+	Status  contract.Status
 	GroupID datatype.GroupID
 }
 
 // ViewGroupResponse is Groups ViewGroupResponse (Matter §1.3.7.8).
 type ViewGroupResponse struct {
-	Status    im.StatusCode
+	Status    contract.Status
 	GroupID   datatype.GroupID
 	GroupName string
 }
@@ -68,7 +68,7 @@ type GetGroupMembershipResponse struct {
 
 // RemoveGroupResponse is Groups RemoveGroupResponse (Matter §1.3.7.10).
 type RemoveGroupResponse struct {
-	Status  im.StatusCode
+	Status  contract.Status
 	GroupID datatype.GroupID
 }
 
@@ -177,31 +177,31 @@ func (s *Groups) MatterDescribe() contract.ClusterDescription {
 func (s *Groups) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if fabric == 0 {
-		return nil, spec.Errorf(im.StatusUnsupportedAccess, "core: Groups: command requires an accessing fabric")
+		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "core: Groups: command requires an accessing fabric")
 	}
 	switch cmdID {
 	case groupsCmdAddGroup:
 		req, ok := specserver.RequestOf[groupsdef.AddGroupRequest](fields)
 		if !ok {
-			return nil, spec.Errorf(im.StatusInvalidCommand, "core: Groups: AddGroupRequest expected, got %T", fields)
+			return nil, spec.Errorf(contract.StatusInvalidCommand, "core: Groups: AddGroupRequest expected, got %T", fields)
 		}
 		return s.addGroup(ctx, fabric, req.GroupId, req.GroupName)
 	case groupsCmdViewGroup:
 		req, ok := specserver.RequestOf[groupsdef.ViewGroupRequest](fields)
 		if !ok {
-			return nil, spec.Errorf(im.StatusInvalidCommand, "core: Groups: ViewGroupRequest expected, got %T", fields)
+			return nil, spec.Errorf(contract.StatusInvalidCommand, "core: Groups: ViewGroupRequest expected, got %T", fields)
 		}
 		return s.viewGroup(ctx, fabric, req.GroupId)
 	case groupsCmdGetGroupMembership:
 		req, ok := specserver.RequestOf[groupsdef.GetGroupMembershipRequest](fields)
 		if !ok {
-			return nil, spec.Errorf(im.StatusInvalidCommand, "core: Groups: GetGroupMembershipRequest expected, got %T", fields)
+			return nil, spec.Errorf(contract.StatusInvalidCommand, "core: Groups: GetGroupMembershipRequest expected, got %T", fields)
 		}
 		return s.getGroupMembership(ctx, fabric, req.GroupList)
 	case groupsCmdRemoveGroup:
 		req, ok := specserver.RequestOf[groupsdef.RemoveGroupRequest](fields)
 		if !ok {
-			return nil, spec.Errorf(im.StatusInvalidCommand, "core: Groups: RemoveGroupRequest expected, got %T", fields)
+			return nil, spec.Errorf(contract.StatusInvalidCommand, "core: Groups: RemoveGroupRequest expected, got %T", fields)
 		}
 		return s.removeGroup(ctx, fabric, req.GroupId)
 	case groupsCmdRemoveAllGroups:
@@ -209,7 +209,7 @@ func (s *Groups) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 	case groupsCmdAddGroupIfIdentifying:
 		req, ok := specserver.RequestOf[groupsdef.AddGroupIfIdentifyingRequest](fields)
 		if !ok {
-			return nil, spec.Errorf(im.StatusInvalidCommand, "core: Groups: AddGroupIfIdentifyingRequest expected, got %T", fields)
+			return nil, spec.Errorf(contract.StatusInvalidCommand, "core: Groups: AddGroupIfIdentifyingRequest expected, got %T", fields)
 		}
 		return s.addGroupIfIdentifying(ctx, fabric, req.GroupId, req.GroupName)
 	}
@@ -228,28 +228,28 @@ func nameLength(name string) int { return spec.StringLength(name) }
 // UnsupportedAccess, a fabric at MaxGroupsPerFabric ResourceExhausted.
 func (s *Groups) addGroup(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID, name string) (any, error) {
 	if groupID < 1 || nameLength(name) > groupsMaxNameLength {
-		return AddGroupResponse{Status: im.StatusConstraintError, GroupID: groupID}, nil
+		return AddGroupResponse{Status: contract.StatusConstraintError, GroupID: groupID}, nil
 	}
 	mapped, err := s.groups.HasKeyMapping(ctx, fabric, groupID)
 	if err != nil {
 		return nil, fmt.Errorf("core: Groups.AddGroup: %w", err)
 	}
 	if !mapped {
-		return AddGroupResponse{Status: im.StatusUnsupportedAccess, GroupID: groupID}, nil
+		return AddGroupResponse{Status: contract.StatusUnsupportedAccess, GroupID: groupID}, nil
 	}
 	if err := s.groups.AddEndpointForGroup(ctx, fabric, groupID, s.endpoint, name); err != nil {
 		if errors.Is(err, groups.ErrResourceExhausted) {
-			return AddGroupResponse{Status: im.StatusResourceExhausted, GroupID: groupID}, nil
+			return AddGroupResponse{Status: contract.StatusResourceExhausted, GroupID: groupID}, nil
 		}
 		return nil, fmt.Errorf("core: Groups.AddGroup: %w", err)
 	}
-	return AddGroupResponse{Status: im.StatusSuccess, GroupID: groupID}, nil
+	return AddGroupResponse{Status: contract.StatusSuccess, GroupID: groupID}, nil
 }
 
 // viewGroup mirrors GroupsServer.viewGroup.
 func (s *Groups) viewGroup(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID) (any, error) {
 	if groupID < 1 {
-		return ViewGroupResponse{Status: im.StatusConstraintError, GroupID: groupID}, nil
+		return ViewGroupResponse{Status: contract.StatusConstraintError, GroupID: groupID}, nil
 	}
 	table, err := s.groups.GroupTable(ctx, fabric)
 	if err != nil {
@@ -257,10 +257,10 @@ func (s *Groups) viewGroup(ctx context.Context, fabric datatype.FabricIndex, gro
 	}
 	for _, e := range table {
 		if e.GroupID == groupID && slices.Contains(e.Endpoints, s.endpoint) {
-			return ViewGroupResponse{Status: im.StatusSuccess, GroupID: groupID, GroupName: e.GroupName}, nil
+			return ViewGroupResponse{Status: contract.StatusSuccess, GroupID: groupID, GroupName: e.GroupName}, nil
 		}
 	}
-	return ViewGroupResponse{Status: im.StatusNotFound, GroupID: groupID}, nil
+	return ViewGroupResponse{Status: contract.StatusNotFound, GroupID: groupID}, nil
 }
 
 // getGroupMembership mirrors GroupsServer.getGroupMembership: an empty
@@ -270,7 +270,7 @@ func (s *Groups) viewGroup(ctx context.Context, fabric datatype.FabricIndex, gro
 // model's "all[min 1]" constraint, which this command keeps.
 func (s *Groups) getGroupMembership(ctx context.Context, fabric datatype.FabricIndex, list []datatype.GroupID) (any, error) {
 	if slices.Contains(list, 0) {
-		return nil, spec.Errorf(im.StatusConstraintError, "core: Groups: GetGroupMembership: GroupList entries must be at least 1")
+		return nil, spec.Errorf(contract.StatusConstraintError, "core: Groups: GetGroupMembership: GroupList entries must be at least 1")
 	}
 	table, err := s.groups.GroupTable(ctx, fabric)
 	if err != nil {
@@ -300,20 +300,20 @@ func (s *Groups) getGroupMembership(ctx context.Context, fabric datatype.FabricI
 // attached.
 func (s *Groups) removeGroup(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID) (any, error) {
 	if groupID < 1 {
-		return RemoveGroupResponse{Status: im.StatusConstraintError, GroupID: groupID}, nil
+		return RemoveGroupResponse{Status: contract.StatusConstraintError, GroupID: groupID}, nil
 	}
 	existed, err := s.groups.RemoveEndpoint(ctx, fabric, s.endpoint, groupID, false)
 	if err != nil {
 		return nil, fmt.Errorf("core: Groups.RemoveGroup: %w", err)
 	}
 	if !existed {
-		return RemoveGroupResponse{Status: im.StatusNotFound, GroupID: groupID}, nil
+		return RemoveGroupResponse{Status: contract.StatusNotFound, GroupID: groupID}, nil
 	}
 	if s.scenes != nil {
 		_, err := s.scenes.removeScenesForGroup(ctx, false, fabric, groupID)
 		s.scenes.logConsequence("the removal of a group's scenes", fabric, err)
 	}
-	return RemoveGroupResponse{Status: im.StatusSuccess, GroupID: groupID}, nil
+	return RemoveGroupResponse{Status: contract.StatusSuccess, GroupID: groupID}, nil
 }
 
 // removeAllGroups mirrors GroupsServer.removeAllGroups.
@@ -339,7 +339,7 @@ func (s *Groups) addGroupIfIdentifying(ctx context.Context, fabric datatype.Fabr
 	if err != nil {
 		return nil, err
 	}
-	if r, ok := resp.(AddGroupResponse); ok && r.Status != im.StatusSuccess {
+	if r, ok := resp.(AddGroupResponse); ok && r.Status != contract.StatusSuccess {
 		return nil, spec.Errorf(r.Status, "core: Groups: failed to add group %d", groupID)
 	}
 	return nil, nil

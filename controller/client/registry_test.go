@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/client"
@@ -392,7 +393,7 @@ func TestRegistryDecommissionConfirmed(t *testing.T) {
 			sr.send(t, message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: im.OpcodeReportData, ExchangeID: 0x7777, ProtocolID: im.InteractionModelProtocolID},
 				dataReport(t, 33, nil, leaveEvent(20, 3)))
 			waitUntil(t, "the leave event", func() bool { sr.hooks.mu.Lock(); defer sr.hooks.mu.Unlock(); return len(sr.hooks.events) > 0 })
-			sr.reply(t, inv, im.InteractionModelProtocolID, im.OpcodeStatusResponse, encode(t, func(e *tlv.Encoder) { im.StatusResponse{Status: im.StatusFailure}.MarshalTLV(e) }))
+			sr.reply(t, inv, im.InteractionModelProtocolID, im.OpcodeStatusResponse, encode(t, func(e *tlv.Encoder) { im.StatusResponse{Status: contract.StatusFailure}.MarshalTLV(e) }))
 			if err := <-done; err != nil {
 				t.Fatal(err)
 			}
@@ -428,7 +429,7 @@ func TestRegistryDecommissionConfirmed(t *testing.T) {
 			go func() { done <- sr.reg.Decommission(context.Background(), n) }()
 			sr.answerCurrentFabricIndex(t, 3)
 			inv := sr.next(t)
-			sr.reply(t, inv, im.InteractionModelProtocolID, im.OpcodeStatusResponse, encode(t, func(e *tlv.Encoder) { im.StatusResponse{Status: im.StatusFailure}.MarshalTLV(e) }))
+			sr.reply(t, inv, im.InteractionModelProtocolID, im.OpcodeStatusResponse, encode(t, func(e *tlv.Encoder) { im.StatusResponse{Status: contract.StatusFailure}.MarshalTLV(e) }))
 			if err := <-done; err == nil || !n.IsCommissioned() {
 				t.Fatalf("an unconfirmed removal: %v", err)
 			}

@@ -31,7 +31,7 @@ func TestUndecodableValueReachesNoServer(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, NodeID: 0x2222})
 
 	d, srv := newDispatcher()
-	if res := d.Write(ctx, contract.SubjectOf(ctx), path, bad); len(res) != 1 || res[0].Status != im.StatusFailure {
+	if res := d.Write(ctx, contract.SubjectOf(ctx), path, bad); len(res) != 1 || res[0].Status != contract.StatusFailure {
 		t.Errorf("direct Write: %+v, want one FAILURE", res)
 	}
 	if len(srv.writes) != 0 {
@@ -41,7 +41,7 @@ func TestUndecodableValueReachesNoServer(t *testing.T) {
 	d, srv = newDispatcher()
 	good := im.AttributeValue{Value: []ownedEntry{{1, 2}}}
 	wr := im.HandleWrite(ctx, d, contract.SubjectOf(ctx), im.WriteRequest{Writes: []im.AttributeWrite{{Path: path, Value: good}, {Path: path, Value: bad}}}).Response
-	if wr.Status != im.StatusFailure || len(wr.Responses) != 1 || wr.Responses[0].Status.Status != im.StatusSuccess {
+	if wr.Status != contract.StatusFailure || len(wr.Responses) != 1 || wr.Responses[0].Status.Status != contract.StatusSuccess {
 		t.Errorf("unicast: status %v responses %+v, want FAILURE after the first data's SUCCESS", wr.Status, wr.Responses)
 	}
 	if len(srv.writes) != 1 {
@@ -53,7 +53,7 @@ func TestUndecodableValueReachesNoServer(t *testing.T) {
 	wild.HasEndpoint, wild.Endpoint = false, 0
 	gctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeGroup, Fabric: 2, Group: contract.GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2}}, FabricFiltered: true})
 	out := im.HandleGroupWrite(gctx, d, contract.SubjectOf(gctx), im.WriteRequest{SuppressResponse: true, Writes: []im.AttributeWrite{{Path: wild, Value: bad}}})
-	if out.Status != im.StatusFailure || len(srv.writes) != 0 {
+	if out.Status != contract.StatusFailure || len(srv.writes) != 0 {
 		t.Errorf("group: status %v, server writes %d — want FAILURE and none", out.Status, len(srv.writes))
 	}
 }

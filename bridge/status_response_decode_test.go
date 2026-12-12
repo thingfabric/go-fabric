@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
@@ -59,7 +60,7 @@ func TestStatusResponseWithErrorStatusEndsTheOngoingSubscription(t *testing.T) {
 			peerInitiator:       true,
 		})
 
-		answer := func(status im.StatusCode) {
+		answer := func(status contract.Status) {
 			t.Helper()
 			// The reporter waits for the answer ([Bridge.deliverOngoingReport]).
 			reported := make(chan struct{})
@@ -89,7 +90,7 @@ func TestStatusResponseWithErrorStatusEndsTheOngoingSubscription(t *testing.T) {
 		}
 
 		// Negative control: a Success answer leaves the subscription alone.
-		answer(im.StatusSuccess)
+		answer(contract.StatusSuccess)
 		if mgr.Active() != 1 {
 			t.Fatalf("manager.Active() = %d after a Success StatusResponse, want 1", mgr.Active())
 		}
@@ -97,7 +98,7 @@ func TestStatusResponseWithErrorStatusEndsTheOngoingSubscription(t *testing.T) {
 			t.Fatal("subTarget dropped after a Success StatusResponse")
 		}
 
-		answer(im.StatusInvalidSubscription)
+		answer(contract.StatusInvalidSubscription)
 		if mgr.Active() != 0 {
 			t.Errorf("manager.Active() = %d after an InvalidSubscription StatusResponse, want 0 (the peer reported the subscription invalid)", mgr.Active())
 		}
@@ -152,7 +153,7 @@ func TestReadChunkLoopAbortsOnErrorStatusResponse(t *testing.T) {
 			t.Fatalf("chunk exchange = %d, want the read exchange %d", proto.ExchangeID, readExchange)
 		}
 		// The peer rejects the first chunk.
-		body, err := EncodeStatusResponse(im.StatusResponse{Status: im.StatusFailure})
+		body, err := EncodeStatusResponse(im.StatusResponse{Status: contract.StatusFailure})
 		if err != nil {
 			t.Fatalf("EncodeStatusResponse: %v", err)
 		}

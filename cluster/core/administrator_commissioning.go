@@ -637,13 +637,13 @@ var (
 	// at b25ed960: :218 with a fail-safe armed, :222 with an administrator
 	// window open) — not the IM-level BUSY.
 	// TC-CADMIN-1.5 step 14 reads the cluster status from the error.
-	errAdmCommBusy               = spec.ClusterErrorf(im.StatusFailure, 0x02, "core: AdministratorCommissioning busy (no controller wired)")
+	errAdmCommBusy               = spec.ClusterErrorf(contract.StatusFailure, 0x02, "core: AdministratorCommissioning busy (no controller wired)")
 	errAdmCommUnsupportedCommand = im.UnsupportedCommandf("core: AdministratorCommissioning command unsupported")
 	// errAdmCommInvalidFields: a malformed command field is
 	// InvalidCommand (0x85) per Matter §10.6.7.4 — matter.js
 	// AdministratorCommissioningServer.ts validates the same fields and
 	// raises StatusResponseError(InvalidCommand).
-	errAdmCommInvalidFields = spec.Errorf(im.StatusInvalidCommand, "core: AdministratorCommissioning fields malformed")
+	errAdmCommInvalidFields = spec.Errorf(contract.StatusInvalidCommand, "core: AdministratorCommissioning fields malformed")
 	// errAdmCommPakeParameter mirrors Matter §11.19.7.3
 	// PakeParameterError (0x03). Surfaces when OpenCommissioningWindow
 	// receives Iterations / Salt / PAKEPasscodeVerifier values outside
@@ -653,7 +653,7 @@ var (
 	// packages/model/src/standard/elements/
 	// administrator-commissioning.element.ts:61 defines PakeParameterError
 	// with id 0x3. The wire result is Status=Failure(0x01), ClusterStatus=0x03.
-	errAdmCommPakeParameter = spec.ClusterErrorf(im.StatusFailure, 0x03, "core: AdministratorCommissioning PAKE parameter out of range")
+	errAdmCommPakeParameter = spec.ClusterErrorf(contract.StatusFailure, 0x03, "core: AdministratorCommissioning PAKE parameter out of range")
 	// errAdmCommWindowNotOpen mirrors Matter §11.19.8.3 Step 2 WindowNotOpen
 	// cluster-specific failure, returned when RevokeCommissioning is
 	// called while no window is open. Both matter.js
@@ -661,7 +661,7 @@ var (
 	// WindowNotOpenError)
 	// and chip AdministratorCommissioningLogic.cpp:115-119
 	// (ClusterStatusCode::kWindowNotOpen = 0x04) require ClusterStatus=0x04.
-	errAdmCommWindowNotOpen = spec.ClusterErrorf(im.StatusFailure, 0x04, "core: AdministratorCommissioning window not open")
+	errAdmCommWindowNotOpen = spec.ClusterErrorf(contract.StatusFailure, 0x04, "core: AdministratorCommissioning window not open")
 )
 
 // ErrAdmCommBusy is exported so a caller can answer the cluster's Busy:

@@ -117,8 +117,8 @@ const (
 	featAutoTEVT     = featHeatCoolTEVT | tdef.FeatureAutoMode
 )
 
-func isStatus(err error, code im.StatusCode) bool {
-	var s interface{ MatterStatusCode() im.StatusCode }
+func isStatus(err error, code contract.Status) bool {
+	var s interface{ MatterStatusCode() contract.Status }
 	return errors.As(err, &s) && s.MatterStatusCode() == code
 }
 
@@ -345,7 +345,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 			t.Parallel()
 			c := onlineEvents(t, basicConfig(func(cfg *thermo.ThermostatConfig) { cfg.Sink = refusingSink{} }))
 			c.record()
-			if _, err := c.srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrSystemMode, uint8(tdef.SystemModeHeat)); !isStatus(err, im.StatusFailure) {
+			if _, err := c.srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrSystemMode, uint8(tdef.SystemModeHeat)); !isStatus(err, contract.StatusFailure) {
 				t.Fatalf("the refused write: %v, want FAILURE", err)
 			}
 			if got := c.rec.of(uint32(tdef.EventSystemModeChange)); len(got) != 0 {

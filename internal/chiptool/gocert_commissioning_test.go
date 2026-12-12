@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/spec/wifinetworkdiagnostics"
+	"thingfabric.dev/go-fabric/contract"
 	gocontroller "thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
@@ -972,7 +973,7 @@ func windowHandlingCase(tc string, basic bool) goCertCase {
 				// isWindowNotOpenRefusal (:112-118): Failure carrying the
 				// cluster status WindowNotOpen.
 				var se *client.StatusError
-				if !errors.As(err, &se) || se.Status != im.StatusFailure || se.ClusterStatus == nil ||
+				if !errors.As(err, &se) || se.Status != contract.StatusFailure || se.ClusterStatus == nil ||
 					admincomm.StatusCodeEnum(*se.ClusterStatus) != admincomm.StatusCodeWindowNotOpen {
 					return fmt.Errorf("DUT_CR1's RevokeCommissioning with no window open: want Failure with cluster status WindowNotOpen (%d), got %w",
 						admincomm.StatusCodeWindowNotOpen, err)
@@ -1230,7 +1231,7 @@ func postRemovalRefusal(err error) error {
 	}
 	var se *client.StatusError
 	if errors.As(err, &se) {
-		if se.Status != im.StatusUnsupportedAccess {
+		if se.Status != contract.StatusUnsupportedAccess {
 			return fmt.Errorf("the TH answered status %s, which the removal does not explain (want UnsupportedAccess): %w", se.Status, err)
 		}
 		return nil

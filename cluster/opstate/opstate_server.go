@@ -927,7 +927,7 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 		return nil, fmt.Errorf("opstate: command 0x%02X: %w", cmdID, err)
 	}
 	if err := s.checkErrorState(reply); err != nil {
-		return nil, spec.Errorf(im.StatusFailure, "%w: %w", ErrInvalidHandlerReply, err)
+		return nil, spec.Errorf(contract.StatusFailure, "%w: %w", ErrInvalidHandlerReply, err)
 	}
 	return s.v.gen.response(reply), nil
 }

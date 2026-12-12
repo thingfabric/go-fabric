@@ -68,7 +68,7 @@ func TestRootReadersFollowTheNodesUTC(t *testing.T) {
 	defer cancel()
 	set := time.Now().Add(time.Hour)
 	res, err := fabrictest.Invoke(ctx, pair, 0, tsdef.SetUtcTimeRequest{UtcTime: uint64(set.UnixMicro() - 946684800_000_000), Granularity: tsdef.GranularityMillisecondsGranularity}) //nolint:gosec // after the epoch
-	if err != nil || res.Status != im.StatusSuccess {
+	if err != nil || res.Status != contract.StatusSuccess {
 		t.Fatalf("SetUTCTime: %+v %v", res, err)
 	}
 	nearSet := func(unixMS int64) bool {
@@ -100,7 +100,7 @@ func TestRootReadersFollowTheNodesUTC(t *testing.T) {
 
 	// DiagnosticLogs' UTCTimeStamp.
 	res, err = fabrictest.Invoke(ctx, pair, 0, diaglogsdef.RetrieveLogsRequestRequest{Intent: diaglogsdef.IntentEndUserSupport, RequestedProtocol: diaglogsdef.TransferProtocolResponsePayload})
-	if err != nil || res.Status != im.StatusSuccess || !res.HasFields {
+	if err != nil || res.Status != contract.StatusSuccess || !res.HasFields {
 		t.Fatalf("RetrieveLogs: %+v %v", res, err)
 	}
 	var resp diaglogsdef.RetrieveLogsResponse

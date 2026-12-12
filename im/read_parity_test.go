@@ -100,7 +100,7 @@ func TestReadParity_GenerateInvalidAttributePathList(t *testing.T) {
 // dispatcher returns a status-only report.
 func TestReadParity_InvalidAttributePathRoundtrip(t *testing.T) {
 	t.Parallel()
-	d := &fakeDispatcher{readStat: StatusUnsupportedCluster}
+	d := &fakeDispatcher{readStat: contract.StatusUnsupportedCluster}
 	req := ReadRequest{
 		AttributeRequests: []ConcreteAttributePath{
 			{Endpoint: 1, HasEndpoint: true, Cluster: 0x07, HasCluster: true, Attribute: 1, HasAttribute: true},
@@ -116,7 +116,7 @@ func TestReadParity_InvalidAttributePathRoundtrip(t *testing.T) {
 	if !rd.Reports[0].IsStatus {
 		t.Fatal("expected status-only report for invalid cluster")
 	}
-	if rd.Reports[0].Status.Status != StatusUnsupportedCluster {
+	if rd.Reports[0].Status.Status != contract.StatusUnsupportedCluster {
 		t.Fatalf("status=%v, want UnsupportedCluster", rd.Reports[0].Status.Status)
 	}
 }
@@ -132,7 +132,7 @@ func TestReadParity_ReadWildcard(t *testing.T) {
 	t.Parallel()
 	d := &fakeDispatcher{
 		readVal:  AttributeValue{Value: uint8(1)},
-		readStat: StatusSuccess,
+		readStat: contract.StatusSuccess,
 	}
 	req := ReadRequest{
 		AttributeRequests: []ConcreteAttributePath{
@@ -161,7 +161,7 @@ func TestReadParity_DataVersionFilterHit(t *testing.T) {
 
 	d := &dispatcherWithVersion{
 		readVal:     AttributeValue{Value: true},
-		readStat:    StatusSuccess,
+		readStat:    contract.StatusSuccess,
 		dataVersion: datatype.DataVersion(clusterVersion),
 	}
 	req := ReadRequest{
@@ -191,7 +191,7 @@ func TestReadParity_DataVersionFilterMiss(t *testing.T) {
 
 	d := &dispatcherWithVersion{
 		readVal:     AttributeValue{Value: true},
-		readStat:    StatusSuccess,
+		readStat:    contract.StatusSuccess,
 		dataVersion: datatype.DataVersion(clusterVersion),
 	}
 	req := ReadRequest{
@@ -319,7 +319,7 @@ func TestValidateReadPaths_WildcardCluster_NonGlobalAttribute(t *testing.T) {
 		{HasAttribute: true, Attribute: 0x0006}, // concrete non-global, wildcard cluster
 	}
 	got := ValidateReadPaths(attrs, nil)
-	if got != StatusInvalidAction {
+	if got != contract.StatusInvalidAction {
 		t.Fatalf("got=%v, want StatusInvalidAction", got)
 	}
 }
@@ -334,7 +334,7 @@ func TestValidateReadPaths_WildcardCluster_GlobalAttribute(t *testing.T) {
 		{HasAttribute: true, Attribute: 0xFFFD}, // ClusterRevision — global
 	}
 	got := ValidateReadPaths(attrs, nil)
-	if got != StatusSuccess {
+	if got != contract.StatusSuccess {
 		t.Fatalf("got=%v, want StatusSuccess for global attribute on wildcard cluster", got)
 	}
 }
@@ -349,7 +349,7 @@ func TestValidateReadPaths_WildcardCluster_ConcreteEvent(t *testing.T) {
 		{HasEvent: true, Event: 0x0001}, // concrete event, wildcard cluster
 	}
 	got := ValidateReadPaths(nil, events)
-	if got != StatusInvalidAction {
+	if got != contract.StatusInvalidAction {
 		t.Fatalf("got=%v, want StatusInvalidAction", got)
 	}
 }
@@ -363,7 +363,7 @@ func TestValidateReadPaths_FullyConcrete_ReturnsSuccess(t *testing.T) {
 		{HasCluster: true, Cluster: 0x0006, HasAttribute: true, Attribute: 0x0000},
 	}
 	got := ValidateReadPaths(attrs, nil)
-	if got != StatusSuccess {
+	if got != contract.StatusSuccess {
 		t.Fatalf("got=%v, want StatusSuccess for fully-concrete path", got)
 	}
 }
@@ -377,7 +377,7 @@ func TestValidateReadPaths_PureWildcard_ReturnsSuccess(t *testing.T) {
 		{}, // pure wildcard — no Has* set
 	}
 	got := ValidateReadPaths(attrs, nil)
-	if got != StatusSuccess {
+	if got != contract.StatusSuccess {
 		t.Fatalf("got=%v, want StatusSuccess for pure wildcard", got)
 	}
 }
@@ -390,7 +390,7 @@ type dispatcherWithVersion struct {
 	testCapabilities
 
 	readVal     AttributeValue
-	readStat    StatusCode
+	readStat    contract.Status
 	dataVersion datatype.DataVersion
 }
 
@@ -399,11 +399,11 @@ func (d *dispatcherWithVersion) Read(_ context.Context, subject contract.Subject
 }
 
 func (d *dispatcherWithVersion) Write(_ context.Context, subject contract.Subject, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
-	return []WriteResult{{Path: p, Status: StatusSuccess}}
+	return []WriteResult{{Path: p, Status: contract.StatusSuccess}}
 }
 
 func (d *dispatcherWithVersion) Invoke(_ context.Context, subject contract.Subject, p ConcreteCommandPath, _ any) InvokeResult {
-	return InvokeResult{Path: p, Status: StatusSuccess}
+	return InvokeResult{Path: p, Status: contract.StatusSuccess}
 }
 
 // Compile-time assertion.
@@ -424,15 +424,15 @@ type aclDispatcher struct {
 	allowedCluster uint32
 }
 
-func (d *aclDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, clusterID datatype.ClusterID, _ datatype.Privilege) StatusCode {
+func (d *aclDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, clusterID datatype.ClusterID, _ datatype.Privilege) contract.Status {
 	fabricIndex := subject.Fabric
 	if fabricIndex == 0 {
-		return StatusSuccess // PASE bypass
+		return contract.StatusSuccess // PASE bypass
 	}
 	if clusterID == datatype.ClusterID(d.allowedCluster) {
-		return StatusSuccess
+		return contract.StatusSuccess
 	}
-	return StatusUnsupportedAccess
+	return contract.StatusUnsupportedAccess
 }
 
 // Compile-time assertions.
@@ -449,7 +449,7 @@ func TestHandleReadRequest_ACL_CASEDenied(t *testing.T) {
 	t.Parallel()
 	d := &aclDispatcher{
 		readVal:        AttributeValue{Value: true},
-		readStat:       StatusSuccess,
+		readStat:       contract.StatusSuccess,
 		allowedCluster: 0x0006, // only OnOff is allowed
 	}
 	// Request cluster 0x0300 (ColorControl) — denied by the fake ACL.
@@ -467,7 +467,7 @@ func TestHandleReadRequest_ACL_CASEDenied(t *testing.T) {
 	if !rep.IsStatus {
 		t.Fatal("denied report must be IsStatus=true")
 	}
-	if rep.Status.Status != StatusUnsupportedAccess {
+	if rep.Status.Status != contract.StatusUnsupportedAccess {
 		t.Fatalf("Status=%v, want UnsupportedAccess (0x7E)", rep.Status.Status)
 	}
 }
@@ -479,7 +479,7 @@ func TestHandleReadRequest_ACL_CASEAllowed(t *testing.T) {
 	t.Parallel()
 	d := &aclDispatcher{
 		readVal:        AttributeValue{Value: true},
-		readStat:       StatusSuccess,
+		readStat:       contract.StatusSuccess,
 		allowedCluster: 0x0006,
 	}
 	req := ReadRequest{
@@ -508,7 +508,7 @@ func TestHandleReadRequest_ACL_PASEBypass(t *testing.T) {
 	t.Parallel()
 	d := &aclDispatcher{
 		readVal:        AttributeValue{Value: uint8(42)},
-		readStat:       StatusSuccess,
+		readStat:       contract.StatusSuccess,
 		allowedCluster: 0, // deny everything under ACL
 	}
 	req := ReadRequest{
@@ -539,7 +539,7 @@ func TestHandleReadRequest_ACL_PASEBypass(t *testing.T) {
 func TestIMACLFailsClosedWithoutFabric(t *testing.T) {
 	t.Parallel()
 	d := &aclDispatcher{
-		fakeDispatcher: fakeDispatcher{readVal: AttributeValue{Value: true}, readStat: StatusSuccess, writeStat: StatusSuccess, invokeStat: StatusSuccess},
+		fakeDispatcher: fakeDispatcher{readVal: AttributeValue{Value: true}, readStat: contract.StatusSuccess, writeStat: contract.StatusSuccess, invokeStat: contract.StatusSuccess},
 		allowedCluster: 0x0006, // a fabric's subject would pass
 	}
 	attr := ConcreteAttributePath{Endpoint: 1, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0x0000, HasAttribute: true}
@@ -547,15 +547,15 @@ func TestIMACLFailsClosedWithoutFabric(t *testing.T) {
 	noFabric := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, FabricFiltered: true})
 
 	rd := HandleReadRequest(noFabric, d, contract.SubjectOf(noFabric), ReadRequest{AttributeRequests: []ConcreteAttributePath{attr}})
-	if len(rd.Reports) != 1 || !rd.Reports[0].IsStatus || rd.Reports[0].Status.Status != StatusUnsupportedAccess {
+	if len(rd.Reports) != 1 || !rd.Reports[0].IsStatus || rd.Reports[0].Status.Status != contract.StatusUnsupportedAccess {
 		t.Errorf("read without fabric = %+v, want one UnsupportedAccess status", rd.Reports)
 	}
 	wr := HandleWrite(noFabric, d, contract.SubjectOf(noFabric), WriteRequest{Writes: []AttributeWrite{{Path: attr, Value: AttributeValue{Value: true}}}}).Response
-	if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusUnsupportedAccess {
+	if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != contract.StatusUnsupportedAccess {
 		t.Errorf("write without fabric = %+v, want one UnsupportedAccess status", wr.Responses)
 	}
 	ir := HandleInvokeRequest(noFabric, d, contract.SubjectOf(noFabric), InvokeRequest{Invokes: []CommandInvocation{{Path: cmd}}})
-	if len(ir.Responses) != 1 || !ir.Responses[0].IsStatus || ir.Responses[0].Status.Status != StatusUnsupportedAccess {
+	if len(ir.Responses) != 1 || !ir.Responses[0].IsStatus || ir.Responses[0].Status.Status != contract.StatusUnsupportedAccess {
 		t.Errorf("invoke without fabric = %+v, want one UnsupportedAccess status", ir.Responses)
 	}
 
@@ -569,7 +569,7 @@ func TestIMACLFailsClosedWithoutFabric(t *testing.T) {
 	if rd := HandleReadRequest(pase, d, contract.SubjectOf(pase), ReadRequest{AttributeRequests: []ConcreteAttributePath{attr}}); len(rd.Reports) != 1 || rd.Reports[0].IsStatus {
 		t.Errorf("read over PASE = %+v, want the value", rd.Reports)
 	}
-	if wr := HandleWrite(pase, d, contract.SubjectOf(pase), WriteRequest{Writes: []AttributeWrite{{Path: attr, Value: AttributeValue{Value: true}}}}).Response; len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusSuccess {
+	if wr := HandleWrite(pase, d, contract.SubjectOf(pase), WriteRequest{Writes: []AttributeWrite{{Path: attr, Value: AttributeValue{Value: true}}}}).Response; len(wr.Responses) != 1 || wr.Responses[0].Status.Status != contract.StatusSuccess {
 		t.Errorf("write over PASE = %+v, want Success", wr.Responses)
 	}
 }

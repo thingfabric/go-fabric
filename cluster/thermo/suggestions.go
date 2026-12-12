@@ -16,7 +16,6 @@ import (
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -161,7 +160,7 @@ func (s *ThermostatServer) seedSuggestions(cfg ThermostatConfig) error {
 		limit = defaultMaxSuggestions
 	}
 	if _, err := s.inst.CheckValue(tdef.AttrMaxThermostatSuggestions, limit, nil); err != nil {
-		return fmt.Errorf("%w: %w", ErrFeatures, spec.Errorf(im.StatusConstraintError, "thermo: MaxThermostatSuggestions %d: %w", limit, err))
+		return fmt.Errorf("%w: %w", ErrFeatures, spec.Errorf(contract.StatusConstraintError, "thermo: MaxThermostatSuggestions %d: %w", limit, err))
 	}
 	s.suggest = suggestions{max: limit, store: cfg.SuggestionStore}
 	if s.suggest.store == nil {
@@ -405,7 +404,7 @@ func suggestionAddRequest(fields any) (tdef.AddThermostatSuggestionRequest, erro
 			return *v, nil
 		}
 	}
-	return tdef.AddThermostatSuggestionRequest{}, spec.Errorf(im.StatusInvalidCommand, "thermo: AddThermostatSuggestion carried %T", fields)
+	return tdef.AddThermostatSuggestionRequest{}, spec.Errorf(contract.StatusInvalidCommand, "thermo: AddThermostatSuggestion carried %T", fields)
 }
 
 // suggestionRemoveRequest normalises the RemoveThermostatSuggestion payload.
@@ -418,7 +417,7 @@ func suggestionRemoveRequest(fields any) (tdef.RemoveThermostatSuggestionRequest
 			return *v, nil
 		}
 	}
-	return tdef.RemoveThermostatSuggestionRequest{}, spec.Errorf(im.StatusInvalidCommand, "thermo: RemoveThermostatSuggestion carried %T", fields)
+	return tdef.RemoveThermostatSuggestionRequest{}, spec.Errorf(contract.StatusInvalidCommand, "thermo: RemoveThermostatSuggestion carried %T", fields)
 }
 
 // handleAddThermostatSuggestion is AddThermostatSuggestion. Mirrors
@@ -438,15 +437,15 @@ func (s *ThermostatServer) handleAddThermostatSuggestion(ctx context.Context, fi
 		return nil, err
 	}
 	if len(req.PresetHandle) > presetHandleLength {
-		return nil, spec.Errorf(im.StatusConstraintError, "thermo: PresetHandle of %d bytes, at most %d", len(req.PresetHandle), presetHandleLength)
+		return nil, spec.Errorf(contract.StatusConstraintError, "thermo: PresetHandle of %d bytes, at most %d", len(req.PresetHandle), presetHandleLength)
 	}
 	if req.ExpirationInMinutes < minSuggestionMinutes || req.ExpirationInMinutes > maxSuggestionMinutes {
-		return nil, spec.Errorf(im.StatusConstraintError, "thermo: ExpirationInMinutes %d outside %d to %d",
+		return nil, spec.Errorf(contract.StatusConstraintError, "thermo: ExpirationInMinutes %d outside %d to %d",
 			req.ExpirationInMinutes, minSuggestionMinutes, maxSuggestionMinutes)
 	}
 	now, synced := s.matterNow()
 	if !synced {
-		return nil, spec.Errorf(im.StatusInvalidInState, "thermo: the node's Matter time is not synchronised")
+		return nil, spec.Errorf(contract.StatusInvalidInState, "thermo: the node's Matter time is not synchronised")
 	}
 	s.op.Lock()
 	defer s.op.Unlock()
@@ -456,13 +455,13 @@ func (s *ThermostatServer) handleAddThermostatSuggestion(ctx context.Context, fi
 	switch {
 	case !known:
 		s.mu.Unlock()
-		return nil, spec.Errorf(im.StatusNotFound, "thermo: PresetHandle %s names no preset", handleKey(req.PresetHandle))
+		return nil, spec.Errorf(contract.StatusNotFound, "thermo: PresetHandle %s names no preset", handleKey(req.PresetHandle))
 	case full:
 		s.mu.Unlock()
-		return nil, spec.Errorf(im.StatusResourceExhausted, "thermo: %d thermostat suggestions held, the most there may be", s.suggest.max)
+		return nil, spec.Errorf(contract.StatusResourceExhausted, "thermo: %d thermostat suggestions held, the most there may be", s.suggest.max)
 	case !req.EffectiveTime.Null && uint64(req.EffectiveTime.Value) > uint64(now)+suggestionHorizon:
 		s.mu.Unlock()
-		return nil, spec.Errorf(im.StatusInvalidCommand, "thermo: EffectiveTime %d is more than 24 h after %d", req.EffectiveTime.Value, now)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "thermo: EffectiveTime %d is more than 24 h after %d", req.EffectiveTime.Value, now)
 	}
 	// The id is taken against the list as stored, expired entries
 	// included; they go after (matter.js ThermostatServer.ts:624, :637 at
@@ -509,7 +508,7 @@ func (s *ThermostatServer) handleRemoveThermostatSuggestion(ctx context.Context,
 	i := slices.IndexFunc(s.suggest.list, func(sg tdef.ThermostatSuggestionStruct) bool { return sg.UniqueId == req.UniqueId })
 	if i < 0 {
 		s.mu.Unlock()
-		return spec.Errorf(im.StatusNotFound, "thermo: no thermostat suggestion has UniqueID %d", req.UniqueId)
+		return spec.Errorf(contract.StatusNotFound, "thermo: no thermostat suggestion has UniqueID %d", req.UniqueId)
 	}
 	s.suggest.list = slices.Delete(s.suggest.list, i, i+1)
 	currentGone := s.suggest.has && s.suggest.current == req.UniqueId

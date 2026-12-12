@@ -6,6 +6,7 @@ package im
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -87,7 +88,7 @@ func TestClientDecodersRefuseMissingMandatoryMembers(t *testing.T) {
 		}), decodeInvoke},
 		{"invoke: a CommandStatusIB without its path", invoke(func(e *tlv.Encoder) {
 			e.StartStruct(ctx(tagInvokeRespCommandStatus))
-			StatusIB{Status: StatusSuccess}.MarshalTLV(e, ctx(tagCmdStatusStatus))
+			StatusIB{Status: contract.StatusSuccess}.MarshalTLV(e, ctx(tagCmdStatusStatus))
 			_ = e.EndContainer()
 		}), decodeInvoke},
 		{"invoke: an empty InvokeResponseIB", invoke(func(*tlv.Encoder) {}), decodeInvoke},
@@ -97,7 +98,7 @@ func TestClientDecodersRefuseMissingMandatoryMembers(t *testing.T) {
 			_ = e.EndContainer()
 		}), decodeWrite},
 		{"write: an AttributeStatusIB without its path", write(func(e *tlv.Encoder) {
-			StatusIB{Status: StatusSuccess}.MarshalTLV(e, ctx(tagAttributeStatusStatus))
+			StatusIB{Status: contract.StatusSuccess}.MarshalTLV(e, ctx(tagAttributeStatusStatus))
 		}), decodeWrite},
 		{"report: an empty AttributeReportIB", attrReports(func(*tlv.Encoder) {}), decodeReport},
 		{"report: a signed SubscriptionId", report(func(e *tlv.Encoder) {

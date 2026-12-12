@@ -555,14 +555,14 @@ func (s *Server) invoke(ctx context.Context, cmdID datatype.CommandID, fields an
 	if cmdID == sa.CmdSelectAreas {
 		req, ok := request[sa.SelectAreasRequest](fields)
 		if !ok {
-			return nil, spec.Errorf(im.StatusInvalidCommand, "servicearea: SelectAreas fields %T", fields)
+			return nil, spec.Errorf(contract.StatusInvalidCommand, "servicearea: SelectAreas fields %T", fields)
 		}
 		return s.selectAreas(ctx, req.NewAreas)
 	}
 	// SkipArea, the other command Accepts admits.
 	req, ok := request[sa.SkipAreaRequest](fields)
 	if !ok {
-		return nil, spec.Errorf(im.StatusInvalidCommand, "servicearea: SkipArea fields %T", fields)
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "servicearea: SkipArea fields %T", fields)
 	}
 	return s.skipArea(ctx, req.SkippedArea)
 }

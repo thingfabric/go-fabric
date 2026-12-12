@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/client/interaction"
@@ -94,7 +95,7 @@ func chunkRigClock(t *testing.T, log *handlerLog, xid datatype.ExchangeID, withC
 	c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{Subscriptions: reg})
 	sub := subscribed(t, s, c, interaction.SubscribeRequest{Attributes: []im.ConcreteAttributePath{{}}}, 5)
 	s.push(t, xid, im.OpcodeReportData, pushedReport(t, 5, true, true, false, true))
-	status := expectStatus(t, s, im.StatusSuccess)
+	status := expectStatus(t, s, contract.StatusSuccess)
 	s.ackPushed(t, status)
 	return s, reg, sub, 30*time.Second + 2*c.MaximumPeerResponseTime(interaction.SubscriptionProcessingTime, false), status
 }
@@ -141,7 +142,7 @@ func TestClientSubscriptionHandlerParity(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			s, _, sub, timeout := keepaliveRig(t, true)
 			s.push(t, 0x7301, im.OpcodeReportData, pushedReport(t, 5, false, false, false, false))
-			expectStatus(t, s, im.StatusSuccess)
+			expectStatus(t, s, contract.StatusSuccess)
 			unanswered(t, s, timeout)
 			if !isClosed(sub) {
 				t.Fatal("the subscription stayed open")
@@ -153,7 +154,7 @@ func TestClientSubscriptionHandlerParity(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			s, _, sub, timeout := keepaliveRig(t, false)
 			s.push(t, 0x7302, im.OpcodeReportData, pushedReport(t, 5, false, false, false, false))
-			expectStatus(t, s, im.StatusSuccess)
+			expectStatus(t, s, contract.StatusSuccess)
 			unanswered(t, s, timeout)
 			if isClosed(sub) {
 				t.Fatal("the subscription closed")
@@ -166,7 +167,7 @@ func TestClientSubscriptionHandlerParity(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			s, _, sub, timeout := keepaliveRig(t, false)
 			s.push(t, 0x7303, im.OpcodeReportData, pushedReport(t, 5, false, true, false, false))
-			expectStatus(t, s, im.StatusSuccess)
+			expectStatus(t, s, contract.StatusSuccess)
 			unanswered(t, s, timeout)
 			if !isClosed(sub) {
 				t.Fatal("the subscription stayed open")
@@ -178,7 +179,7 @@ func TestClientSubscriptionHandlerParity(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			s, _, sub, timeout := keepaliveRig(t, true)
 			s.push(t, 0x7304, im.OpcodeReportData, pushedReport(t, 5, false, false, false, false))
-			s.ackPushed(t, expectStatus(t, s, im.StatusSuccess))
+			s.ackPushed(t, expectStatus(t, s, contract.StatusSuccess))
 			s.clock.waitTimer(t, timeout)
 			if isClosed(sub) {
 				t.Fatal("the subscription closed")
@@ -229,7 +230,7 @@ func TestClientSubscriptionHandlerParity(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			var log handlerLog
 			s, _, sub, _, status := chunkRig(t, &log, 0x7312)
-			s.continueOn(t, status, im.OpcodeStatusResponse, statusResponse(t, im.StatusFailure))
+			s.continueOn(t, status, im.OpcodeStatusResponse, statusResponse(t, contract.StatusFailure))
 			synctest.Wait()
 			if isClosed(sub) {
 				t.Fatal("the subscription closed")
@@ -279,7 +280,7 @@ func TestClientSubscriptionHandlerParity(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			s, reg, sub, timeout := keepaliveRig(t, true)
 			s.push(t, 0x7306, im.OpcodeReportData, pushedReport(t, 5, false, false, false, false))
-			expectStatus(t, s, im.StatusSuccess)
+			expectStatus(t, s, contract.StatusSuccess)
 			blocked := make(chan error, 1)
 			go func() { blocked <- reg.BlockNewActivity(context.Background()) }()
 			unanswered(t, s, timeout)

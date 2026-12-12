@@ -22,7 +22,6 @@ import (
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/thread"
 )
 
@@ -108,10 +107,10 @@ func (b *simBorderRouter) Diagnostics(context.Context) (thread.NodeDiagnostics, 
 }
 
 // threadStatusOf is the IM status of err, Success for nil.
-func threadStatusOf(t *testing.T, err error) im.StatusCode {
+func threadStatusOf(t *testing.T, err error) contract.Status {
 	t.Helper()
 	if err == nil {
-		return im.StatusSuccess
+		return contract.StatusSuccess
 	}
 	return wifiStatusOf(t, err)
 }
@@ -227,7 +226,7 @@ func TestThreadNetworkCommissioningCommands(t *testing.T) {
 	armed, crumbs := false, []uint64{}
 	n := newThreadNC(t, br, &armed, &crumbs)
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
-	invoke := func(cmd datatype.CommandID, req any) (any, im.StatusCode) {
+	invoke := func(cmd datatype.CommandID, req any) (any, contract.Status) {
 		resp, err := n.MatterInvoke(ctx, cmd, req)
 		return resp, threadStatusOf(t, err)
 	}
@@ -242,13 +241,13 @@ func TestThreadNetworkCommissioningCommands(t *testing.T) {
 		return 0
 	}
 	add := netcommdef.AddOrUpdateThreadNetworkRequest{OperationalDataset: threadDataset, Breadcrumb: bc(1)}
-	if _, st := invoke(netcommdef.CmdAddOrUpdateThreadNetwork, add); st != im.StatusFailsafeRequired {
+	if _, st := invoke(netcommdef.CmdAddOrUpdateThreadNetwork, add); st != contract.StatusFailsafeRequired {
 		t.Errorf("unarmed AddOrUpdate = %v", st)
 	}
-	if _, st := invoke(netcommdef.CmdRemoveNetwork, netcommdef.RemoveNetworkRequest{NetworkId: threadExtPANID}); st != im.StatusFailsafeRequired {
+	if _, st := invoke(netcommdef.CmdRemoveNetwork, netcommdef.RemoveNetworkRequest{NetworkId: threadExtPANID}); st != contract.StatusFailsafeRequired {
 		t.Errorf("unarmed Remove = %v", st)
 	}
-	if _, st := invoke(netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: threadExtPANID}); st != im.StatusFailsafeRequired {
+	if _, st := invoke(netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: threadExtPANID}); st != contract.StatusFailsafeRequired {
 		t.Errorf("unarmed Connect = %v", st)
 	}
 	armed = true
@@ -273,7 +272,7 @@ func TestThreadNetworkCommissioningCommands(t *testing.T) {
 	if resp, _ := invoke(netcommdef.CmdReorderNetwork, netcommdef.ReorderNetworkRequest{NetworkId: threadExtPANID, Breadcrumb: bc(2)}); statusIn(resp) != netcommdef.NetworkCommissioningStatusSuccess {
 		t.Errorf("Reorder to 0 = %v", statusIn(resp))
 	}
-	if _, st := invoke(netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: make([]byte, 33)}); st != im.StatusConstraintError {
+	if _, st := invoke(netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: make([]byte, 33)}); st != contract.StatusConstraintError {
 		t.Errorf("an overlong network id = %v", st)
 	}
 	if resp, _ := invoke(netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte{9}}); statusIn(resp) != netcommdef.NetworkCommissioningStatusNetworkIdNotFound {
@@ -333,11 +332,11 @@ func TestThreadNetworkCommissioningCommands(t *testing.T) {
 		t.Errorf("LastNetworkID = %v", v)
 	}
 	for _, cmd := range []datatype.CommandID{netcommdef.CmdScanNetworks, netcommdef.CmdAddOrUpdateThreadNetwork, netcommdef.CmdRemoveNetwork, netcommdef.CmdConnectNetwork, netcommdef.CmdReorderNetwork} {
-		if _, st := invoke(cmd, "foreign"); st != im.StatusInvalidCommand {
+		if _, st := invoke(cmd, "foreign"); st != contract.StatusInvalidCommand {
 			t.Errorf("command 0x%02X with a foreign payload = %v", cmd, st)
 		}
 	}
-	if _, st := invoke(netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{}); st != im.StatusUnsupportedCommand {
+	if _, st := invoke(netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{}); st != contract.StatusUnsupportedCommand {
 		t.Errorf("AddOrUpdateWiFiNetwork = %v", st)
 	}
 }
@@ -353,7 +352,7 @@ func TestThreadNetworkCommissioningInterfaceEnabled(t *testing.T) {
 	if _, err := n.MatterWrite(ctx, netcommAttrInterfaceEnabled, true); err != nil {
 		t.Errorf("write of the served value = %v", err)
 	}
-	if _, err := n.MatterWrite(ctx, netcommAttrInterfaceEnabled, false); wifiStatusOf(t, err) != im.StatusFailure {
+	if _, err := n.MatterWrite(ctx, netcommAttrInterfaceEnabled, false); wifiStatusOf(t, err) != contract.StatusFailure {
 		t.Errorf("write of false = %v, want FAILURE", err)
 	}
 	if _, err := n.MatterWrite(ctx, netcommAttrInterfaceEnabled, "x"); err == nil {
@@ -399,7 +398,7 @@ func TestThreadNetworkCommissioningFailSafeOfAnotherFabric(t *testing.T) {
 		{"ConnectNetwork", uint32(netcommdef.CmdConnectNetwork), netcommdef.ConnectNetworkRequest{NetworkId: threadExtPANID}},
 	} {
 		other := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
-		if _, err := n.MatterInvoke(other, datatype.CommandID(cmd.id), cmd.req); threadStatusOf(t, err) != im.StatusFailsafeRequired {
+		if _, err := n.MatterInvoke(other, datatype.CommandID(cmd.id), cmd.req); threadStatusOf(t, err) != contract.StatusFailsafeRequired {
 			t.Errorf("%s under fabric 2's window from fabric 1 = %v, want FAILSAFE_REQUIRED", cmd.name, err)
 		}
 	}

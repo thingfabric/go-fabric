@@ -55,13 +55,12 @@ import (
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // statusCoder is a local alias for the im.StatusCodeError interface so this
 // file needs no direct knowledge of unexported error types.
 type statusCoder interface {
-	MatterStatusCode() im.StatusCode
+	MatterStatusCode() contract.Status
 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -281,7 +280,7 @@ type negativeWriteCase struct {
 	}
 	attrID     datatype.AttributeID
 	value      any
-	wantStatus im.StatusCode
+	wantStatus contract.Status
 }
 
 // TestNegativeWriteParity is the consolidated suite that asserts every
@@ -309,7 +308,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			},
 			attrID:     boolcfgdef.AttrCurrentSensitivityLevel,
 			value:      uint64(3),
-			wantStatus: im.StatusConstraintError,
+			wantStatus: contract.StatusConstraintError,
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:890
@@ -322,7 +321,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			},
 			attrID:     0x0012, // OccupiedHeatingSetpoint
 			value:      int16(3001),
-			wantStatus: im.StatusConstraintError,
+			wantStatus: contract.StatusConstraintError,
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:890
@@ -335,7 +334,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			},
 			attrID:     0x0012, // OccupiedHeatingSetpoint
 			value:      int16(699),
-			wantStatus: im.StatusConstraintError,
+			wantStatus: contract.StatusConstraintError,
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:610-629
@@ -348,7 +347,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			},
 			attrID:     0x001C, // SystemMode
 			value:      uint8(4),
-			wantStatus: im.StatusConstraintError,
+			wantStatus: contract.StatusConstraintError,
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:594-601
@@ -362,7 +361,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			},
 			attrID:     0x0012, // OccupiedHeatingSetpoint
 			value:      int16(2100),
-			wantStatus: im.StatusFailure,
+			wantStatus: contract.StatusFailure,
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:614
@@ -375,7 +374,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			},
 			attrID:     0x001C, // SystemMode
 			value:      uint8(4),
-			wantStatus: im.StatusFailure,
+			wantStatus: contract.StatusFailure,
 		},
 		{
 			// Mirrors matter.js packages/model/src/standard/elements/window-covering-cluster.element.ts:70-73
@@ -392,7 +391,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			},
 			attrID:     0xFFFF, // sentinel — skip: constraint is on invoke, not write
 			value:      nil,
-			wantStatus: im.StatusConstraintError,
+			wantStatus: contract.StatusConstraintError,
 		},
 		{
 			// Mirrors matter.js packages/model/src/standard/elements/window-covering-cluster.element.ts:78-80
@@ -405,7 +404,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			},
 			attrID:     wcdef.AttrMode, // 0x0017
 			value:      uint8(16),
-			wantStatus: im.StatusConstraintError,
+			wantStatus: contract.StatusConstraintError,
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:172-175
@@ -419,7 +418,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			},
 			attrID:     wcdef.AttrMode, // 0x0017
 			value:      uint8(0x02),
-			wantStatus: im.StatusConstraintError,
+			wantStatus: contract.StatusConstraintError,
 		},
 		{
 			// matter.js fan-control.element.ts:106 — FanModeEnum Auto has
@@ -434,7 +433,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			},
 			attrID:     fandef.AttrFanMode,
 			value:      uint64(fandef.FanModeAuto),
-			wantStatus: im.StatusConstraintError,
+			wantStatus: contract.StatusConstraintError,
 		},
 		{
 			// fan-control.resource.ts:48-51 + :62-63 — Medium is offered
@@ -447,7 +446,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			},
 			attrID:     fandef.AttrFanMode,
 			value:      uint64(fandef.FanModeMedium),
-			wantStatus: im.StatusConstraintError,
+			wantStatus: contract.StatusConstraintError,
 		},
 		{
 			// fan-control.element.ts:39 — PercentSetting "max 100".
@@ -459,7 +458,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			},
 			attrID:     fandef.AttrPercentSetting,
 			value:      uint64(101),
-			wantStatus: im.StatusConstraintError,
+			wantStatus: contract.StatusConstraintError,
 		},
 		{
 			// fan-control.element.ts:48 — SpeedSetting "max speedMax".
@@ -471,7 +470,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			},
 			attrID:     fandef.AttrSpeedSetting,
 			value:      uint64(5),
-			wantStatus: im.StatusConstraintError,
+			wantStatus: contract.StatusConstraintError,
 		},
 		{
 			// fan-control.resource.ts:162-164 — a RockSetting bit not in
@@ -484,7 +483,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			},
 			attrID:     fandef.AttrRockSetting,
 			value:      uint64(fandef.RockRockUpDown),
-			wantStatus: im.StatusConstraintError,
+			wantStatus: contract.StatusConstraintError,
 		},
 		{
 			// fan-control.element.ts:41 — PercentCurrent is access "R V".
@@ -496,7 +495,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			},
 			attrID:     fandef.AttrPercentCurrent,
 			value:      uint64(10),
-			wantStatus: im.StatusUnsupportedWrite,
+			wantStatus: contract.StatusUnsupportedWrite,
 		},
 		{
 			// matter.js pump-configuration-and-control.element.ts:146 —
@@ -511,7 +510,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			},
 			attrID:     pumpdef.AttrOperationMode,
 			value:      uint64(pumpdef.OperationModeMinimum),
-			wantStatus: im.StatusConstraintError,
+			wantStatus: contract.StatusConstraintError,
 		},
 		{
 			// pump-configuration-and-control.element.ts:156 — ControlMode
@@ -524,7 +523,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			},
 			attrID:     pumpdef.AttrControlMode,
 			value:      uint64(pumpdef.ControlModeConstantFlow),
-			wantStatus: im.StatusConstraintError,
+			wantStatus: contract.StatusConstraintError,
 		},
 		{
 			// pump-configuration-and-control.element.ts:95 —
@@ -538,7 +537,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			},
 			attrID:     pumpdef.AttrLifetimeRunningHours,
 			value:      uint64(0xFFFFFF),
-			wantStatus: im.StatusConstraintError,
+			wantStatus: contract.StatusConstraintError,
 		},
 		{
 			// matter.js smoke-co-alarm-cluster.element.ts:44 + :82-87 —
@@ -553,7 +552,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			},
 			attrID:     smokedef.AttrSmokeSensitivityLevel,
 			value:      uint64(3),
-			wantStatus: im.StatusConstraintError,
+			wantStatus: contract.StatusConstraintError,
 		},
 		{
 			// smoke-co-alarm-cluster.element.ts:28 — ExpressedState is
@@ -566,7 +565,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			},
 			attrID:     smokedef.AttrExpressedState,
 			value:      uint64(0),
-			wantStatus: im.StatusUnsupportedWrite,
+			wantStatus: contract.StatusUnsupportedWrite,
 		},
 		{
 			// operational-state.element.ts:40 — OperationalState is
@@ -580,7 +579,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			},
 			attrID:     opdef.AttrOperationalState,
 			value:      uint64(opstate.StateStopped),
-			wantStatus: im.StatusUnsupportedWrite,
+			wantStatus: contract.StatusUnsupportedWrite,
 		},
 		{
 			// rvc-operational-state.element.ts: OperationalError is
@@ -593,7 +592,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			},
 			attrID:     opdef.AttrOperationalError,
 			value:      map[uint8]any{0: uint64(0)},
-			wantStatus: im.StatusUnsupportedWrite,
+			wantStatus: contract.StatusUnsupportedWrite,
 		},
 		{
 			// mode-base.element.ts:34 — CurrentMode is "R V".
@@ -605,7 +604,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			},
 			attrID:     rvcrundef.AttrCurrentMode,
 			value:      uint64(1),
-			wantStatus: im.StatusUnsupportedWrite,
+			wantStatus: contract.StatusUnsupportedWrite,
 		},
 		{
 			// dishwasher-mode.element.ts — StartUpMode is "X": not an
@@ -618,7 +617,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			},
 			attrID:     0x0002,
 			value:      uint64(1),
-			wantStatus: im.StatusUnsupportedAttribute,
+			wantStatus: contract.StatusUnsupportedAttribute,
 		},
 	}
 
@@ -656,7 +655,7 @@ type negativeInvokeCase struct {
 	}
 	cmdID      datatype.CommandID
 	fields     any
-	wantStatus im.StatusCode
+	wantStatus contract.Status
 }
 
 // TestNegativeInvokeParity asserts that Matter commands matter.js rejects
@@ -677,7 +676,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 			},
 			cmdID:      fandef.CmdStep,
 			fields:     fandef.StepRequest{Direction: 2},
-			wantStatus: im.StatusConstraintError,
+			wantStatus: contract.StatusConstraintError,
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:189-193
@@ -692,7 +691,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 			},
 			cmdID:      0x00, // SetpointRaiseLower
 			fields:     tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeHeat, Amount: 5},
-			wantStatus: im.StatusInvalidCommand,
+			wantStatus: contract.StatusInvalidCommand,
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:188-220
@@ -706,7 +705,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 			},
 			cmdID:      0x00, // SetpointRaiseLower
 			fields:     tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeBoth, Amount: 5},
-			wantStatus: im.StatusFailure,
+			wantStatus: contract.StatusFailure,
 		},
 		{
 			// Mirrors matter.js packages/model/src/standard/elements/window-covering-cluster.element.ts:90-96
@@ -719,7 +718,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 			},
 			cmdID:      wcdef.CmdGoToLiftPercentage, // 0x05
 			fields:     wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 10001},
-			wantStatus: im.StatusConstraintError,
+			wantStatus: contract.StatusConstraintError,
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:289-292
@@ -736,7 +735,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 			},
 			cmdID:      wcdef.CmdDownOrClose,
 			fields:     nil,
-			wantStatus: im.StatusBusy,
+			wantStatus: contract.StatusBusy,
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:338
@@ -749,7 +748,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 				return mustServer(cover.New(cover.Config{Features: 0x05, Mover: refusingMover{}}))
 			},
 			cmdID:      wcdef.CmdUpOrOpen,
-			wantStatus: im.StatusFailure,
+			wantStatus: contract.StatusFailure,
 		},
 		{
 			// rvc-operational-state.element.ts:23 — Start is "X" in the
@@ -761,7 +760,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 				return newOpStateServer(true)
 			},
 			cmdID:      opdef.CmdStart,
-			wantStatus: im.StatusUnsupportedCommand,
+			wantStatus: contract.StatusUnsupportedCommand,
 		},
 		{
 			// operational-state.element.ts:65-68 — Start is "O"; a server
@@ -773,7 +772,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 				return newOpStateServer(false)
 			},
 			cmdID:      opdef.CmdStart,
-			wantStatus: im.StatusUnsupportedCommand,
+			wantStatus: contract.StatusUnsupportedCommand,
 		},
 		{
 			// mode-base.element.ts:49 — NewMode is mandatory; a request the
@@ -786,7 +785,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 			},
 			cmdID:      rvcrundef.CmdChangeToMode,
 			fields:     map[uint8]any{},
-			wantStatus: im.StatusInvalidCommand,
+			wantStatus: contract.StatusInvalidCommand,
 		},
 	}
 
@@ -1011,12 +1010,12 @@ func TestEnumManufacturerRangeParity(t *testing.T) {
 	}
 	_, err = inst.CheckValue(opdef.AttrOperationalState, uint8(192), nil)
 	var sc statusCoder
-	if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusConstraintError {
+	if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusConstraintError {
 		t.Errorf("OperationalState 192: err = %v, want CONSTRAINT_ERROR", err)
 	}
 	// A read-only attribute stays UNSUPPORTED_WRITE whatever the value.
 	_, err = inst.ValidateWrite(opdef.AttrOperationalState, uint8(191), nil)
-	if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusUnsupportedWrite {
+	if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusUnsupportedWrite {
 		t.Errorf("write OperationalState 191: err = %v, want UNSUPPORTED_WRITE", err)
 	}
 }

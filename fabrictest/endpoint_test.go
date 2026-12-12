@@ -9,13 +9,13 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/device"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -45,7 +45,7 @@ func TestEndpointServesItsServers(t *testing.T) {
 	}
 	_, err = fabrictest.Invoke(ctx, p, ep, spec.CustomRequest{Cluster: onoffdef.ClusterID, Command: datatype.CommandID(uint32(onoffdef.CmdOn))})
 	var se *interaction.StatusError
-	if !errors.As(err, &se) || se.Status != im.StatusUnsupportedCommand {
+	if !errors.As(err, &se) || se.Status != contract.StatusUnsupportedCommand {
 		t.Fatalf("On on an OffOnly server: %v, want UNSUPPORTED_COMMAND", err)
 	}
 	got, err := fabrictest.Read(ctx, p, onOffPath(ep))

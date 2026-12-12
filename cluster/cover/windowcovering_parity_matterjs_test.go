@@ -281,8 +281,8 @@ func TestWindowCoveringServer_UnknownCommandReturnsError(t *testing.T) {
 
 	srv := mustServer(cover.New(cover.Config{}))
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFF, nil)
-	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
-		t.Errorf("unknown command: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
+		t.Errorf("unknown command: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedCommand)
 	}
 }
 
@@ -294,8 +294,8 @@ func TestWindowCoveringServer_WriteReturnsError(t *testing.T) {
 	srv := mustServer(cover.New(cover.Config{}))
 	// Type (0x0000) is read-only; writes must be rejected.
 	_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrType, uint8(0))
-	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Errorf("MatterWrite on read-only attribute Type: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedWrite {
+		t.Errorf("MatterWrite on read-only attribute Type: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedWrite)
 	}
 }
 
@@ -332,12 +332,12 @@ func TestWindowCoveringServer_WriteModeConstraint(t *testing.T) {
 	if err == nil {
 		t.Fatal("MatterWrite(Mode, 16) expected ConstraintError, got nil")
 	}
-	type statusCoder interface{ MatterStatusCode() im.StatusCode }
+	type statusCoder interface{ MatterStatusCode() contract.Status }
 	sc, ok := err.(statusCoder)
 	if !ok {
 		t.Fatalf("error %v does not implement MatterStatusCode()", err)
 	}
-	if sc.MatterStatusCode() != im.StatusConstraintError {
+	if sc.MatterStatusCode() != contract.StatusConstraintError {
 		t.Errorf("MatterStatusCode()=0x%02X, want StatusConstraintError (0x87)", sc.MatterStatusCode())
 	}
 }
@@ -353,12 +353,12 @@ func TestWindowCoveringServer_GoToLiftPercent_ConstraintMax10000(t *testing.T) {
 	if err == nil {
 		t.Fatal("GoToLiftPercentage(10001) expected ConstraintError, got nil")
 	}
-	type statusCoder interface{ MatterStatusCode() im.StatusCode }
+	type statusCoder interface{ MatterStatusCode() contract.Status }
 	sc, ok := err.(statusCoder)
 	if !ok {
 		t.Fatalf("error %v does not implement MatterStatusCode()", err)
 	}
-	if sc.MatterStatusCode() != im.StatusConstraintError {
+	if sc.MatterStatusCode() != contract.StatusConstraintError {
 		t.Errorf("MatterStatusCode()=0x%02X, want StatusConstraintError (0x87)", sc.MatterStatusCode())
 	}
 }
@@ -489,11 +489,11 @@ func TestParityMatterJS_WindowCoveringGoToLiftPercentageAcceptsTheBridgeTagMap(t
 	}
 
 	var sc im.StatusCodeError
-	if _, err := decode(10001); !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusConstraintError {
+	if _, err := decode(10001); !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusConstraintError {
 		t.Fatalf("definition decode of 10001: %v, want ConstraintError", err)
 	}
 	_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.CmdGoToLiftPercentage, wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 10001})
-	if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusConstraintError {
+	if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusConstraintError {
 		t.Fatalf("GoToLiftPercentage(10001) error = %v, want ConstraintError", err)
 	}
 }
@@ -568,7 +568,7 @@ func TestWindowCoveringMaintenanceMode(t *testing.T) {
 	for _, cmd := range []datatype.CommandID{wcdef.CmdDownOrClose, wcdef.CmdStopMotion} {
 		_, err := srv.MatterInvoke(ctx, cmd, nil)
 		var sc im.StatusCodeError
-		if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusBusy {
+		if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusBusy {
 			t.Errorf("command 0x%02X in maintenance: %v, want BUSY", cmd, err)
 		}
 	}

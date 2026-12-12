@@ -460,10 +460,10 @@ func TestOverlappingWritesSettleTheHoldOnce(t *testing.T) {
 	}
 	before := ep.ClusterDataVersion(onoffdef.ClusterID)
 	// The first write changed nothing of the endpoint.
-	b.settleWrite(first, recordOf([]im.WriteResult{{Path: p, Status: im.StatusSuccess, Commit: &im.WriteCommit{Changed: []datatype.AttributeID{}}}}))
+	b.settleWrite(first, recordOf([]im.WriteResult{{Path: p, Status: contract.StatusSuccess, Commit: &im.WriteCommit{Changed: []datatype.AttributeID{}}}}))
 	// The second changed OnTime; its dispatcher advanced the cluster.
 	ep.BumpClusterDataVersion(onoffdef.ClusterID)
-	b.settleWrite(second, recordOf([]im.WriteResult{{Path: p, Status: im.StatusSuccess, Commit: &im.WriteCommit{Changed: []datatype.AttributeID{onoffdef.AttrOnTime}}}}))
+	b.settleWrite(second, recordOf([]im.WriteResult{{Path: p, Status: contract.StatusSuccess, Commit: &im.WriteCommit{Changed: []datatype.AttributeID{onoffdef.AttrOnTime}}}}))
 	if got := ep.ClusterDataVersion(onoffdef.ClusterID) - before; got != 1 {
 		t.Errorf("DataVersion advanced %d times, want once", got)
 	}

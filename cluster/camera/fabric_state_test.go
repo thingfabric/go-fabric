@@ -9,10 +9,10 @@ import (
 	"testing"
 
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/contract"
 
 	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestProviderDropFabricEndsItsSessions: a removed fabric's WebRTC
@@ -73,7 +73,7 @@ func TestRequestorDropFabricStripsItsSessions(t *testing.T) {
 func TestPushDropFabricDeallocatesItsConnections(t *testing.T) {
 	p, m := newPush(t)
 	own := allocatePush(t, p, motionOptions())
-	if _, err := p.MatterInvoke(peer(2, 0x56), padef.CmdAllocatePushTransport, padef.AllocatePushTransportRequest{TransportOptions: motionOptions()}); statusOf(err) != im.StatusSuccess {
+	if _, err := p.MatterInvoke(peer(2, 0x56), padef.CmdAllocatePushTransport, padef.AllocatePushTransportRequest{TransportOptions: motionOptions()}); statusOf(err) != contract.StatusSuccess {
 		t.Fatalf("allocate as fabric 2: %v", err)
 	}
 	if got := p.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {

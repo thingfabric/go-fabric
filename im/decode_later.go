@@ -3,7 +3,11 @@
 
 package im
 
-import "errors"
+import (
+	"errors"
+
+	"thingfabric.dev/go-fabric/contract"
+)
 
 // laterErrors keeps the first error of a request decode that matter.js
 // finds only once the request is decoded: a value outside its type's
@@ -41,5 +45,5 @@ func validatedLater(err error) bool {
 		return true
 	}
 	sce, ok := errors.AsType[StatusCodeError](err)
-	return ok && sce.MatterStatusCode() == StatusConstraintError
+	return ok && sce.MatterStatusCode() == contract.StatusConstraintError
 }

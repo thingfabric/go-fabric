@@ -27,10 +27,10 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/node"
 )
@@ -86,28 +86,28 @@ func createEndpoint(t *testing.T, edit ...func(*camera.ZonesConfig)) (*camera.Zo
 }
 
 // mjCreate is create (:127-129): the new zone's ID and the status.
-func mjCreate(z *camera.Zones, zone zmdef.TwoDCartesianZoneStruct) (uint16, im.StatusCode) {
+func mjCreate(z *camera.Zones, zone zmdef.TwoDCartesianZoneStruct) (uint16, contract.Status) {
 	resp, st := invokeZones(z, zmdef.CmdCreateTwoDCartesianZone, zmdef.CreateTwoDCartesianZoneRequest{Zone: zone})
 	r, _ := resp.(zmdef.CreateTwoDCartesianZoneResponse)
 	return r.ZoneId, st
 }
 
-func mjUpdate(z *camera.Zones, id uint16, zone zmdef.TwoDCartesianZoneStruct) im.StatusCode {
+func mjUpdate(z *camera.Zones, id uint16, zone zmdef.TwoDCartesianZoneStruct) contract.Status {
 	_, st := invokeZones(z, zmdef.CmdUpdateTwoDCartesianZone, zmdef.UpdateTwoDCartesianZoneRequest{ZoneId: id, Zone: zone})
 	return st
 }
 
-func mjRemove(z *camera.Zones, id uint16) im.StatusCode {
+func mjRemove(z *camera.Zones, id uint16) contract.Status {
 	_, st := invokeZones(z, zmdef.CmdRemoveZone, zmdef.RemoveZoneRequest{ZoneId: id})
 	return st
 }
 
-func mjSetTrigger(z *camera.Zones, tr zmdef.ZoneTriggerControlStruct) im.StatusCode {
+func mjSetTrigger(z *camera.Zones, tr zmdef.ZoneTriggerControlStruct) contract.Status {
 	_, st := invokeZones(z, zmdef.CmdCreateOrUpdateTrigger, zmdef.CreateOrUpdateTriggerRequest{Trigger: tr})
 	return st
 }
 
-func mjRemoveTrigger(z *camera.Zones, id uint16) im.StatusCode {
+func mjRemoveTrigger(z *camera.Zones, id uint16) contract.Status {
 	_, st := invokeZones(z, zmdef.CmdRemoveTrigger, zmdef.RemoveTriggerRequest{ZoneId: id})
 	return st
 }
@@ -116,7 +116,7 @@ func mjRemoveTrigger(z *camera.Zones, id uint16) im.StatusCode {
 func wantCreated(t *testing.T, z *camera.Zones, zone zmdef.TwoDCartesianZoneStruct, want uint16) {
 	t.Helper()
 	id, st := mjCreate(z, zone)
-	wantCode(t, "create", st, im.StatusSuccess)
+	wantCode(t, "create", st, contract.StatusSuccess)
 	if id != want {
 		t.Fatalf("zone ID %d, want %d", id, want)
 	}
@@ -195,7 +195,7 @@ func TestParityMatterJS_ZoneManagementServerTest(t *testing.T) { //nolint:gocogn
 			for offset := range uint16(3) {
 				wantCreated(t, z, shiftedZone(offset), offset)
 			}
-			wantCode(t, "remove", mjRemove(z, 2), im.StatusSuccess)
+			wantCode(t, "remove", mjRemove(z, 2), contract.StatusSuccess)
 			wantCreated(t, z, shiftedZone(3), 3)
 		})
 		t.Run("does not reuse the ID of a removed zone after a restart", func(t *testing.T) { // :272-292
@@ -203,7 +203,7 @@ func TestParityMatterJS_ZoneManagementServerTest(t *testing.T) { //nolint:gocogn
 			for offset := range uint16(3) {
 				wantCreated(t, z, shiftedZone(offset), offset)
 			}
-			wantCode(t, "remove", mjRemove(z, 2), im.StatusSuccess)
+			wantCode(t, "remove", mjRemove(z, 2), contract.StatusSuccess)
 			// The host persisted the zones and the last ID its port saw.
 			last := m.ids[len(m.ids)-1]
 			restarted, _ := createEndpoint(t, func(c *camera.ZonesConfig) { c.Zones, c.LastZoneID = z.ZoneList(), &last })
@@ -219,7 +219,7 @@ func TestParityMatterJS_ZoneManagementServerTest(t *testing.T) { //nolint:gocogn
 			focus := mjPrivacy
 			focus.Use = zmdef.ZoneUseFocus
 			_, st := mjCreate(z, focus)
-			wantCode(t, "create", st, im.StatusConstraintError)
+			wantCode(t, "create", st, contract.StatusConstraintError)
 		})
 		t.Run("adds a focus zone with the FocusZones feature", func(t *testing.T) { // :309-324
 			z, _ := createEndpoint(t, func(c *camera.ZonesConfig) { c.Features |= zmdef.FeatureFocusZones })
@@ -233,7 +233,7 @@ func TestParityMatterJS_ZoneManagementServerTest(t *testing.T) { //nolint:gocogn
 				wantCreated(t, z, shiftedZone(offset), offset)
 			}
 			_, st := mjCreate(z, mjMotion)
-			wantCode(t, "a sixth user-defined zone", st, im.StatusResourceExhausted)
+			wantCode(t, "a sixth user-defined zone", st, contract.StatusResourceExhausted)
 		})
 		t.Run("refuses a zone beyond MaxZones", func(t *testing.T) { // :335-342
 			z, _ := createEndpoint(t, func(c *camera.ZonesConfig) {
@@ -244,7 +244,7 @@ func TestParityMatterJS_ZoneManagementServerTest(t *testing.T) { //nolint:gocogn
 				}
 			})
 			_, st := mjCreate(z, mjPrivacy)
-			wantCode(t, "a sixth zone", st, im.StatusResourceExhausted)
+			wantCode(t, "a sixth zone", st, contract.StatusResourceExhausted)
 		})
 		t.Run("checks the zone limit before the polygon check", func(t *testing.T) { // :344-354
 			z, _ := createEndpoint(t, func(c *camera.ZonesConfig) {
@@ -256,14 +256,14 @@ func TestParityMatterJS_ZoneManagementServerTest(t *testing.T) { //nolint:gocogn
 			crossing := mjPrivacy
 			crossing.Vertices = mjCrossing
 			_, st := mjCreate(z, crossing)
-			wantCode(t, "create", st, im.StatusResourceExhausted)
+			wantCode(t, "create", st, contract.StatusResourceExhausted)
 		})
 		t.Run("refuses a vertex beyond TwoDCartesianMax", func(t *testing.T) { // :356-363
 			z, _ := createEndpoint(t)
 			zone := mjPrivacy
 			zone.Vertices = append(slices.Clone(mjSquare[:3]), zmdef.TwoDCartesianVertexStruct{X: 10, Y: 1080})
 			_, st := mjCreate(z, zone)
-			wantCode(t, "create", st, im.StatusDynamicConstraintError)
+			wantCode(t, "create", st, contract.StatusDynamicConstraintError)
 		})
 		t.Run("accepts a vertex at TwoDCartesianMax", func(t *testing.T) { // :365-373
 			z, _ := createEndpoint(t)
@@ -277,14 +277,14 @@ func TestParityMatterJS_ZoneManagementServerTest(t *testing.T) { //nolint:gocogn
 			other := mjPrivacy
 			other.Name = "Other"
 			_, st := mjCreate(z, other)
-			wantCode(t, "create", st, im.StatusAlreadyExists)
+			wantCode(t, "create", st, contract.StatusAlreadyExists)
 		})
 		t.Run("refuses a zone with the same use and vertices as a manufacturer zone", func(t *testing.T) { // :382-386
 			z, _ := createEndpoint(t, func(c *camera.ZonesConfig) { c.Zones = []zmdef.ZoneInformationStruct{mjMfgZone} })
 			cp := mjMfgArea
 			cp.Name = "Copy"
 			_, st := mjCreate(z, cp)
-			wantCode(t, "create", st, im.StatusAlreadyExists)
+			wantCode(t, "create", st, contract.StatusAlreadyExists)
 		})
 		t.Run("adds a zone with the same vertices and another use", func(t *testing.T) { // :388-393
 			z, _ := createEndpoint(t)
@@ -295,9 +295,9 @@ func TestParityMatterJS_ZoneManagementServerTest(t *testing.T) { //nolint:gocogn
 			// The override that refuses after super is the host's port
 			// refusing the zone the server hands it.
 			z, m := createEndpoint(t)
-			m.createErr = spec.Errorf(im.StatusFailure, "Camera refused the zone")
+			m.createErr = spec.Errorf(contract.StatusFailure, "Camera refused the zone")
 			_, st := mjCreate(z, mjPrivacy)
-			wantCode(t, "create", st, im.StatusFailure)
+			wantCode(t, "create", st, contract.StatusFailure)
 			if len(z.ZoneList()) != 0 {
 				t.Fatalf("zones %+v", z.ZoneList())
 			}
@@ -356,7 +356,7 @@ func TestParityMatterJS_ZoneManagementServerTest(t *testing.T) { //nolint:gocogn
 					zone := mjPrivacy
 					zone.Vertices = p.vertices
 					_, st := mjCreate(z, zone)
-					wantCode(t, "create", st, im.StatusDynamicConstraintError)
+					wantCode(t, "create", st, contract.StatusDynamicConstraintError)
 					if !camera.ZoneSelfIntersecting(p.vertices) {
 						t.Fatal("not ZoneSelfIntersecting")
 					}
@@ -372,7 +372,7 @@ func TestParityMatterJS_ZoneManagementServerTest(t *testing.T) { //nolint:gocogn
 			changed := shiftedZone(5)
 			red := "#FF0000"
 			changed.Name, changed.Color = "Door", &red
-			wantCode(t, "update", mjUpdate(z, 0, changed), im.StatusSuccess)
+			wantCode(t, "update", mjUpdate(z, 0, changed), contract.StatusSuccess)
 			if !zonesEqual(z.ZoneList(), []zmdef.ZoneInformationStruct{userZone(0, changed)}) {
 				t.Fatalf("zones %+v", z.ZoneList())
 			}
@@ -382,7 +382,7 @@ func TestParityMatterJS_ZoneManagementServerTest(t *testing.T) { //nolint:gocogn
 			wantCreated(t, z, mjPrivacy, 0)
 			renamed := mjPrivacy
 			renamed.Name = "Renamed"
-			wantCode(t, "update", mjUpdate(z, 0, renamed), im.StatusSuccess)
+			wantCode(t, "update", mjUpdate(z, 0, renamed), contract.StatusSuccess)
 			if got := z.ZoneList()[0].TwoDCartesianZone.Name; got != "Renamed" {
 				t.Fatalf("name %q", got)
 			}
@@ -391,25 +391,25 @@ func TestParityMatterJS_ZoneManagementServerTest(t *testing.T) { //nolint:gocogn
 			z, _ := createEndpoint(t)
 			crossing := mjPrivacy
 			crossing.Vertices = mjCrossing
-			wantCode(t, "update", mjUpdate(z, 7, crossing), im.StatusNotFound)
+			wantCode(t, "update", mjUpdate(z, 7, crossing), contract.StatusNotFound)
 		})
 		t.Run("refuses a manufacturer zone before checking the vertices", func(t *testing.T) { // :567-574
 			z, _ := createEndpoint(t, func(c *camera.ZonesConfig) { c.Zones = []zmdef.ZoneInformationStruct{mjMfgZone} })
 			crossing := mjPrivacy
 			crossing.Vertices = mjCrossing
-			wantCode(t, "update", mjUpdate(z, 1, crossing), im.StatusConstraintError)
+			wantCode(t, "update", mjUpdate(z, 1, crossing), contract.StatusConstraintError)
 		})
 		refused := []struct { // :576-589
 			name string
 			edit func(*zmdef.TwoDCartesianZoneStruct)
-			want im.StatusCode
+			want contract.Status
 		}{
-			{"a focus zone without the FocusZones feature", func(z *zmdef.TwoDCartesianZoneStruct) { z.Use = zmdef.ZoneUseFocus }, im.StatusConstraintError},
+			{"a focus zone without the FocusZones feature", func(z *zmdef.TwoDCartesianZoneStruct) { z.Use = zmdef.ZoneUseFocus }, contract.StatusConstraintError},
 			{"a vertex beyond TwoDCartesianMax", func(z *zmdef.TwoDCartesianZoneStruct) {
 				z.Vertices = append(slices.Clone(mjSquare[:3]), zmdef.TwoDCartesianVertexStruct{X: 1920, Y: 20})
-			}, im.StatusDynamicConstraintError},
-			{"vertices another zone already has with the same use", func(z *zmdef.TwoDCartesianZoneStruct) { *z = shiftedZone(1) }, im.StatusAlreadyExists},
-			{"crossing edges", func(z *zmdef.TwoDCartesianZoneStruct) { z.Vertices = mjCrossing }, im.StatusDynamicConstraintError},
+			}, contract.StatusDynamicConstraintError},
+			{"vertices another zone already has with the same use", func(z *zmdef.TwoDCartesianZoneStruct) { *z = shiftedZone(1) }, contract.StatusAlreadyExists},
+			{"crossing edges", func(z *zmdef.TwoDCartesianZoneStruct) { z.Vertices = mjCrossing }, contract.StatusDynamicConstraintError},
 		}
 		for _, c := range refused {
 			t.Run("refuses "+c.name, func(t *testing.T) { // :590-598
@@ -427,24 +427,24 @@ func TestParityMatterJS_ZoneManagementServerTest(t *testing.T) { //nolint:gocogn
 		t.Run("removes the zone", func(t *testing.T) { // :602-609
 			z, _ := createEndpoint(t, func(c *camera.ZonesConfig) { c.Zones = []zmdef.ZoneInformationStruct{mjMfgZone} })
 			wantCreated(t, z, mjPrivacy, 2)
-			wantCode(t, "remove", mjRemove(z, 2), im.StatusSuccess)
+			wantCode(t, "remove", mjRemove(z, 2), contract.StatusSuccess)
 			if !zonesEqual(z.ZoneList(), []zmdef.ZoneInformationStruct{mjMfgZone}) {
 				t.Fatalf("zones %+v", z.ZoneList())
 			}
 		})
 		t.Run("refuses an unknown zone", func(t *testing.T) { // :611-615
 			z, _ := createEndpoint(t)
-			wantCode(t, "remove", mjRemove(z, 7), im.StatusNotFound)
+			wantCode(t, "remove", mjRemove(z, 7), contract.StatusNotFound)
 		})
 		t.Run("refuses a manufacturer zone", func(t *testing.T) { // :617-621
 			z, _ := createEndpoint(t, func(c *camera.ZonesConfig) { c.Zones = []zmdef.ZoneInformationStruct{mjMfgZone} })
-			wantCode(t, "remove", mjRemove(z, 1), im.StatusConstraintError)
+			wantCode(t, "remove", mjRemove(z, 1), contract.StatusConstraintError)
 		})
 		t.Run("refuses a zone that a trigger uses", func(t *testing.T) { // :623-630
 			z, _ := createEndpoint(t)
 			wantCreated(t, z, mjMotion, 0)
-			wantCode(t, "trigger", mjSetTrigger(z, mjTrigger), im.StatusSuccess)
-			wantCode(t, "remove", mjRemove(z, 0), im.StatusInvalidInState)
+			wantCode(t, "trigger", mjSetTrigger(z, mjTrigger), contract.StatusSuccess)
+			wantCode(t, "remove", mjRemove(z, 0), contract.StatusInvalidInState)
 			if n := len(z.ZoneList()); n != 1 {
 				t.Fatalf("%d zones", n)
 			}
@@ -455,13 +455,13 @@ func TestParityMatterJS_ZoneManagementServerTest(t *testing.T) { //nolint:gocogn
 		t.Run("adds a trigger and replaces it on update", func(t *testing.T) { // :634-644
 			z, _ := createEndpoint(t)
 			wantCreated(t, z, mjMotion, 0)
-			wantCode(t, "create", mjSetTrigger(z, mjTrigger), im.StatusSuccess)
+			wantCode(t, "create", mjSetTrigger(z, mjTrigger), contract.StatusSuccess)
 			if !triggersEqual(z.TriggerList(), []zmdef.ZoneTriggerControlStruct{mjTrigger}) {
 				t.Fatalf("triggers %+v", z.TriggerList())
 			}
 			longer := mjTrigger
 			longer.MaxDuration = 120
-			wantCode(t, "update", mjSetTrigger(z, longer), im.StatusSuccess)
+			wantCode(t, "update", mjSetTrigger(z, longer), contract.StatusSuccess)
 			if !triggersEqual(z.TriggerList(), []zmdef.ZoneTriggerControlStruct{longer}) {
 				t.Fatalf("triggers %+v", z.TriggerList())
 			}
@@ -470,19 +470,19 @@ func TestParityMatterJS_ZoneManagementServerTest(t *testing.T) { //nolint:gocogn
 			z, _ := createEndpoint(t, func(c *camera.ZonesConfig) { c.Zones = []zmdef.ZoneInformationStruct{mjMfgZone} })
 			tr := mjTrigger
 			tr.ZoneId = 1
-			wantCode(t, "trigger", mjSetTrigger(z, tr), im.StatusSuccess)
+			wantCode(t, "trigger", mjSetTrigger(z, tr), contract.StatusSuccess)
 			if !triggersEqual(z.TriggerList(), []zmdef.ZoneTriggerControlStruct{tr}) {
 				t.Fatalf("triggers %+v", z.TriggerList())
 			}
 		})
 		t.Run("refuses an unknown zone", func(t *testing.T) { // :654-658
 			z, _ := createEndpoint(t)
-			wantCode(t, "trigger", mjSetTrigger(z, mjTrigger), im.StatusNotFound)
+			wantCode(t, "trigger", mjSetTrigger(z, mjTrigger), contract.StatusNotFound)
 		})
 		t.Run("refuses a zone that is not a motion zone", func(t *testing.T) { // :660-665
 			z, _ := createEndpoint(t)
 			wantCreated(t, z, mjPrivacy, 0)
-			wantCode(t, "trigger", mjSetTrigger(z, mjTrigger), im.StatusConstraintError)
+			wantCode(t, "trigger", mjSetTrigger(z, mjTrigger), contract.StatusConstraintError)
 		})
 		for _, c := range []struct { // :667-678
 			name string
@@ -497,7 +497,7 @@ func TestParityMatterJS_ZoneManagementServerTest(t *testing.T) { //nolint:gocogn
 				wantCreated(t, z, mjMotion, 0)
 				tr := mjTrigger
 				c.edit(&tr)
-				wantCode(t, "trigger", mjSetTrigger(z, tr), im.StatusConstraintError)
+				wantCode(t, "trigger", mjSetTrigger(z, tr), contract.StatusConstraintError)
 			})
 		}
 		t.Run("refuses a sensitivity without the PerZoneSensitivity feature", func(t *testing.T) { // :680-685
@@ -506,7 +506,7 @@ func TestParityMatterJS_ZoneManagementServerTest(t *testing.T) { //nolint:gocogn
 			two := uint8(2)
 			tr := mjTrigger
 			tr.Sensitivity = &two
-			wantCode(t, "trigger", mjSetTrigger(z, tr), im.StatusInvalidCommand)
+			wantCode(t, "trigger", mjSetTrigger(z, tr), contract.StatusInvalidCommand)
 		})
 		t.Run("with the PerZoneSensitivity feature", func(t *testing.T) { // :687-727
 			// createPerZoneEndpoint (:694-697): no Sensitivity, one motion zone.
@@ -524,21 +524,21 @@ func TestParityMatterJS_ZoneManagementServerTest(t *testing.T) { //nolint:gocogn
 				five := uint8(5)
 				tr := mjTrigger
 				tr.Sensitivity = &five
-				wantCode(t, "trigger", mjSetTrigger(z, tr), im.StatusSuccess)
+				wantCode(t, "trigger", mjSetTrigger(z, tr), contract.StatusSuccess)
 				if !triggersEqual(z.TriggerList(), []zmdef.ZoneTriggerControlStruct{tr}) {
 					t.Fatalf("triggers %+v", z.TriggerList())
 				}
 			})
 			t.Run("refuses a trigger without a sensitivity", func(t *testing.T) { // :711-715
 				z := createPerZone(t)
-				wantCode(t, "trigger", mjSetTrigger(z, mjTrigger), im.StatusInvalidCommand)
+				wantCode(t, "trigger", mjSetTrigger(z, mjTrigger), contract.StatusInvalidCommand)
 			})
 			for _, s := range []uint8{0, 6} { // :717-726
 				t.Run(fmt.Sprintf("refuses a sensitivity of %d", s), func(t *testing.T) {
 					z := createPerZone(t)
 					tr := mjTrigger
 					tr.Sensitivity = &s
-					wantCode(t, "trigger", mjSetTrigger(z, tr), im.StatusConstraintError)
+					wantCode(t, "trigger", mjSetTrigger(z, tr), contract.StatusConstraintError)
 				})
 			}
 		})
@@ -548,9 +548,9 @@ func TestParityMatterJS_ZoneManagementServerTest(t *testing.T) { //nolint:gocogn
 		t.Run("removes the trigger, after which the zone can be removed", func(t *testing.T) { // :731-741
 			z, _ := createEndpoint(t)
 			wantCreated(t, z, mjMotion, 0)
-			wantCode(t, "trigger", mjSetTrigger(z, mjTrigger), im.StatusSuccess)
-			wantCode(t, "remove trigger", mjRemoveTrigger(z, 0), im.StatusSuccess)
-			wantCode(t, "remove zone", mjRemove(z, 0), im.StatusSuccess)
+			wantCode(t, "trigger", mjSetTrigger(z, mjTrigger), contract.StatusSuccess)
+			wantCode(t, "remove trigger", mjRemoveTrigger(z, 0), contract.StatusSuccess)
+			wantCode(t, "remove zone", mjRemove(z, 0), contract.StatusSuccess)
 			if len(z.TriggerList()) != 0 || len(z.ZoneList()) != 0 {
 				t.Fatalf("triggers %+v, zones %+v", z.TriggerList(), z.ZoneList())
 			}
@@ -558,7 +558,7 @@ func TestParityMatterJS_ZoneManagementServerTest(t *testing.T) { //nolint:gocogn
 		t.Run("refuses a zone without a trigger", func(t *testing.T) { // :743-748
 			z, _ := createEndpoint(t)
 			wantCreated(t, z, mjMotion, 0)
-			wantCode(t, "remove trigger", mjRemoveTrigger(z, 0), im.StatusNotFound)
+			wantCode(t, "remove trigger", mjRemoveTrigger(z, 0), contract.StatusNotFound)
 		})
 	})
 }
@@ -582,7 +582,7 @@ func TestParityMatterJS_ZoneManagementServerTestInteraction(t *testing.T) {
 	invoke := func(t *testing.T, cmd datatype.CommandID, fields spec.Encodable) client.Result {
 		t.Helper()
 		res, err := fabrictest.Invoke(wireCtx(t), pair, ep, spec.CustomRequest{Cluster: zmdef.ClusterID, Command: cmd, Fields: fields})
-		if err != nil && res.Status == im.StatusSuccess { // a refusal comes back as its status and an error
+		if err != nil && res.Status == contract.StatusSuccess { // a refusal comes back as its status and an error
 			t.Fatal(err)
 		}
 		return res
@@ -590,21 +590,21 @@ func TestParityMatterJS_ZoneManagementServerTestInteraction(t *testing.T) {
 	t.Run("returns the ID of the new zone", func(t *testing.T) { // :752-754
 		res := invoke(t, zmdef.CmdCreateTwoDCartesianZone, zmdef.CreateTwoDCartesianZoneRequest{Zone: mjPrivacy})
 		var r zmdef.CreateTwoDCartesianZoneResponse
-		if res.Status != im.StatusSuccess || !res.HasFields || r.DecodeTLV(res.Fields) != nil || r.ZoneId != 1 {
+		if res.Status != contract.StatusSuccess || !res.HasFields || r.DecodeTLV(res.Fields) != nil || r.ZoneId != 1 {
 			t.Fatalf("result %+v, response %+v", res, r)
 		}
 	})
 	t.Run("refuses a name longer than 32 bytes before the command handler", func(t *testing.T) { // :756-761
 		zone := mjPrivacy
 		zone.Name = strings.Repeat("X", 33)
-		if res := invoke(t, zmdef.CmdCreateTwoDCartesianZone, zmdef.CreateTwoDCartesianZoneRequest{Zone: zone}); res.Status != im.StatusConstraintError || res.HasFields {
+		if res := invoke(t, zmdef.CmdCreateTwoDCartesianZone, zmdef.CreateTwoDCartesianZoneRequest{Zone: zone}); res.Status != contract.StatusConstraintError || res.HasFields {
 			t.Fatalf("result %+v", res)
 		}
 	})
 	t.Run("refuses fewer than 3 vertices before the command handler", func(t *testing.T) { // :763-768
 		zone := mjPrivacy
 		zone.Vertices = mjSquare[:2]
-		if res := invoke(t, zmdef.CmdCreateTwoDCartesianZone, zmdef.CreateTwoDCartesianZoneRequest{Zone: zone}); res.Status != im.StatusConstraintError || res.HasFields {
+		if res := invoke(t, zmdef.CmdCreateTwoDCartesianZone, zmdef.CreateTwoDCartesianZoneRequest{Zone: zone}); res.Status != contract.StatusConstraintError || res.HasFields {
 			t.Fatalf("result %+v", res)
 		}
 	})
@@ -612,7 +612,7 @@ func TestParityMatterJS_ZoneManagementServerTestInteraction(t *testing.T) {
 		two := uint8(2)
 		tr := mjTrigger
 		tr.Sensitivity = &two
-		if res := invoke(t, zmdef.CmdCreateOrUpdateTrigger, zmdef.CreateOrUpdateTriggerRequest{Trigger: tr}); res.Status != im.StatusInvalidCommand || res.HasFields {
+		if res := invoke(t, zmdef.CmdCreateOrUpdateTrigger, zmdef.CreateOrUpdateTriggerRequest{Trigger: tr}); res.Status != contract.StatusInvalidCommand || res.HasFields {
 			t.Fatalf("result %+v", res)
 		}
 	})
@@ -629,7 +629,7 @@ func TestZonesLastZoneIDNilContinuesAfterTheHighest(t *testing.T) {
 	for offset := range uint16(3) {
 		wantCreated(t, z, shiftedZone(offset), offset)
 	}
-	wantCode(t, "remove", mjRemove(z, 2), im.StatusSuccess)
+	wantCode(t, "remove", mjRemove(z, 2), contract.StatusSuccess)
 	restarted, _ := createEndpoint(t, func(c *camera.ZonesConfig) { c.Zones = z.ZoneList() })
 	wantCreated(t, restarted, shiftedZone(3), 2)
 }
@@ -641,9 +641,9 @@ func TestZonesLastZoneIDNilContinuesAfterTheHighest(t *testing.T) {
 func TestZonesRefusedCreateKeepsTheLastID(t *testing.T) {
 	z, m := createEndpoint(t)
 	wantCreated(t, z, shiftedZone(0), 0)
-	wantCode(t, "remove", mjRemove(z, 0), im.StatusSuccess)
+	wantCode(t, "remove", mjRemove(z, 0), contract.StatusSuccess)
 	m.createErr = errors.New("storage full")
-	if _, st := mjCreate(z, shiftedZone(1)); st != im.StatusFailure {
+	if _, st := mjCreate(z, shiftedZone(1)); st != contract.StatusFailure {
 		t.Fatalf("refused create: %v", st)
 	}
 	m.createErr = nil

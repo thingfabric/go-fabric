@@ -330,7 +330,7 @@ func TestParityMatterJS_ColorControlStartUpColorTemperatureMireds(t *testing.T) 
 	for _, bad := range []any{uint64(0), uint64(65280)} {
 		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), attr, bad)
 		var sce im.StatusCodeError
-		if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusConstraintError {
+		if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusConstraintError {
 			t.Errorf("write %v = %v, want CONSTRAINT_ERROR", bad, err)
 		}
 	}

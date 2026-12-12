@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -59,13 +60,13 @@ func TestUnencodableValueAnswersFailure(t *testing.T) {
 	if len(got.Reports) != 2 || len(got.EventReports) != 2 {
 		t.Fatalf("reports %+v events %+v", got.Reports, got.EventReports)
 	}
-	if r := got.Reports[0]; !r.IsStatus || r.Status.Status != StatusFailure || r.Path.Attribute != 0 {
+	if r := got.Reports[0]; !r.IsStatus || r.Status.Status != contract.StatusFailure || r.Path.Attribute != 0 {
 		t.Errorf("refused attribute: %+v, want FAILURE", r)
 	}
 	if r := got.Reports[1]; r.IsStatus || r.Path.Attribute != 1 {
 		t.Errorf("neighbour attribute: %+v, want its data", r)
 	}
-	if e := got.EventReports[0]; !e.IsStatus || e.Status.Status != StatusFailure || e.Path.Event != 1 {
+	if e := got.EventReports[0]; !e.IsStatus || e.Status.Status != contract.StatusFailure || e.Path.Event != 1 {
 		t.Errorf("refused event: %+v, want FAILURE", e)
 	}
 	if e := got.EventReports[1]; e.IsStatus || e.Path.Event != 2 {
@@ -156,7 +157,7 @@ func TestUnencodableValueRewindTable(t *testing.T) {
 			t.Fatalf("%s: decode %v, reports %+v", tc.name, err, got.Reports)
 		}
 		r := got.Reports[0]
-		if !r.IsStatus || r.Status.Status != StatusFailure || r.Path.ListAppend || r.Path.HasListIndex {
+		if !r.IsStatus || r.Status.Status != contract.StatusFailure || r.Path.ListAppend || r.Path.HasListIndex {
 			t.Errorf("%s: %+v, want FAILURE for the whole attribute", tc.name, r)
 		}
 		if n := got.Reports[1]; n.IsStatus || n.Path.Attribute != 1 {

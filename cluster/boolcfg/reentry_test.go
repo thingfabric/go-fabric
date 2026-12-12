@@ -14,7 +14,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // setterDelegate calls a device-side setter from AlarmsEnabledChanged, as
@@ -148,7 +147,7 @@ func TestSuppressAlarmOutsideSupportedAnswersWhileACommandRuns(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
 		_, err := srv.MatterInvoke(ctx, def.CmdSuppressAlarm, def.SuppressAlarmRequest{AlarmsToSuppress: 0x04})
-		if specserver.StatusOf(err) != im.StatusConstraintError {
+		if specserver.StatusOf(err) != contract.StatusConstraintError {
 			t.Errorf("SuppressAlarm(0x04) while a command runs: %v, want CONSTRAINT_ERROR", err)
 		}
 		close(d.release)

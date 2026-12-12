@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 
@@ -231,7 +232,7 @@ func TestEnumAndValidatorBranches(t *testing.T) {
 type ctAnswer struct{ Yes *any }
 
 // isStatus reports whether err carries the status want.
-func isStatus(err error, want im.StatusCode) bool {
+func isStatus(err error, want contract.Status) bool {
 	var sce im.StatusCodeError
 	return errors.As(err, &sce) && sce.MatterStatusCode() == want
 }
@@ -262,10 +263,10 @@ func TestResponseCheckShapes(t *testing.T) {
 	// An absent response is judged as {}: its mandatory Yes is missing
 	// (matter.js ProtocolService.ts:624-625, :718-733 at b25ed960;
 	// F-b25ed960-30).
-	if err := inst.checkResponse(2, nil, nil, nil, nil); !isStatus(err, im.StatusFailure) {
+	if err := inst.checkResponse(2, nil, nil, nil, nil); !isStatus(err, contract.StatusFailure) {
 		t.Errorf("an absent answer: %v, want FAILURE", err)
 	}
-	if err := inst.checkResponse(2, nil, (*ctAnswer)(nil), nil, nil); !isStatus(err, im.StatusFailure) {
+	if err := inst.checkResponse(2, nil, (*ctAnswer)(nil), nil, nil); !isStatus(err, contract.StatusFailure) {
 		t.Errorf("a nil *answer: %v, want FAILURE", err)
 	}
 	if err := inst.checkResponse(1, nil, nil, nil, nil); err != nil {

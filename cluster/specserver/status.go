@@ -30,20 +30,20 @@ func CarriesStatus(err error) bool {
 // status naming Success (an error never answers Success) — as the
 // dispatcher answers them, in its order (a host's status first). A
 // cluster-specific status the error carries is not part of it.
-func StatusOf(err error) im.StatusCode {
+func StatusOf(err error) contract.Status {
 	if err == nil {
-		return im.StatusSuccess
+		return contract.StatusSuccess
 	}
 	if se, ok := hostStatus(err); ok {
-		if se.Status == uint8(im.StatusSuccess) {
-			return im.StatusFailure
+		if se.Status == contract.StatusSuccess {
+			return contract.StatusFailure
 		}
-		return im.StatusCode(se.Status)
+		return se.Status
 	}
 	if sce, ok := errors.AsType[im.StatusCodeError](err); ok {
 		return sce.MatterStatusCode()
 	}
-	return im.StatusFailure
+	return contract.StatusFailure
 }
 
 // hostStatus is the [contract.StatusError] in err's chain, by value or by

@@ -15,7 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 func TestBinding_ClusterID(t *testing.T) {
@@ -79,8 +78,8 @@ func TestBinding_WriteWrongType(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
 	_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, "not-a-slice")
-	if specserver.StatusOf(err) != im.StatusConstraintError {
-		t.Fatalf("Binding of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
+	if specserver.StatusOf(err) != contract.StatusConstraintError {
+		t.Fatalf("Binding of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusConstraintError)
 	}
 }
 
@@ -88,8 +87,8 @@ func TestBinding_WriteUnknownAttribute(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
 	_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xBEEF, []bindingdef.TargetStruct{})
-	if specserver.StatusOf(err) != im.StatusUnsupportedAttribute {
-		t.Fatalf("unknown attribute: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedAttribute)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedAttribute {
+		t.Fatalf("unknown attribute: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedAttribute)
 	}
 }
 
@@ -117,8 +116,8 @@ func TestBinding_InvokeReturnsError(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, cmdID := range []uint32{0x00, 0x01} {
 		_, err := b.MatterInvoke(ctx, datatype.CommandID(cmdID), nil)
-		if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
-			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
+		if specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
+			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, contract.StatusUnsupportedCommand)
 		}
 	}
 }

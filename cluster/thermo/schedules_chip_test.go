@@ -145,7 +145,7 @@ func invokeSetActiveSchedule(srv *thermo.ThermostatServer, handle []byte) error 
 	return err
 }
 
-func statusOfErr(t *testing.T, err error) im.StatusCode {
+func statusOfErr(t *testing.T, err error) contract.Status {
 	t.Helper()
 	var sc im.StatusCodeError
 	if !errors.As(err, &sc) {
@@ -250,10 +250,10 @@ func TestChipSetActiveScheduleRequestPropagatesDelegateSetError(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		err  error
-		want im.StatusCode
+		want contract.Status
 	}{
-		{"plain error is FAILURE", errors.New("radio timeout"), im.StatusFailure},
-		{"status passes through", spec.Errorf(im.StatusBusy, "device busy"), im.StatusBusy},
+		{"plain error is FAILURE", errors.New("radio timeout"), contract.StatusFailure},
+		{"status passes through", spec.Errorf(contract.StatusBusy, "device busy"), contract.StatusBusy},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -301,7 +301,7 @@ func chipThermostat(t *testing.T, edit ...func(*thermo.ThermostatConfig)) *therm
 
 // chipWrite writes Schedules from q and returns the first status other
 // than SUCCESS, SUCCESS when every chunk succeeded.
-func (p *thermostatPair) chipWrite(t *testing.T, q *fabrictest.Pair, list []tdef.ScheduleStruct) im.StatusCode {
+func (p *thermostatPair) chipWrite(t *testing.T, q *fabrictest.Pair, list []tdef.ScheduleStruct) contract.Status {
 	t.Helper()
 	ctx := parityCtx(t)
 	ia, err := fabrictestseam.PairOf(q).Connect(ctx)
@@ -318,14 +318,14 @@ func (p *thermostatPair) chipWrite(t *testing.T, q *fabrictest.Pair, list []tdef
 		t.Fatal(err)
 	}
 	for _, s := range statuses {
-		if s.Status != im.StatusSuccess {
+		if s.Status != contract.StatusSuccess {
 			return s.Status
 		}
 	}
-	return im.StatusSuccess
+	return contract.StatusSuccess
 }
 
-func wantWrite(t *testing.T, got, want im.StatusCode) {
+func wantWrite(t *testing.T, got, want contract.Status) {
 	t.Helper()
 	if got != want {
 		t.Errorf("write status %s, want %s", got, want)
@@ -385,7 +385,7 @@ func TestChipThermostatSchedulesWrite(t *testing.T) {
 			p.atomic(t, p.pair, beginWrite, schedulesAttribute)
 			sc := chipSchedule()
 			c.edit(&sc)
-			wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{sc}), im.StatusConstraintError)
+			wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{sc}), contract.StatusConstraintError)
 		})
 	}
 
@@ -393,7 +393,7 @@ func TestChipThermostatSchedulesWrite(t *testing.T) {
 		port := &recordingSchedulePort{}
 		p := chipThermostat(t, func(cfg *thermo.ThermostatConfig) { cfg.SchedulePort = port })
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
-		wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{chipSchedule()}), im.StatusSuccess)
+		wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{chipSchedule()}), contract.StatusSuccess)
 		wantCommit(t, p.atomic(t, p.pair, commitWrite, schedulesAttribute), tdef.StatusSuccess, tdef.StatusSuccess)
 		got := p.srv.Schedules()
 		if len(got) != 1 || len(got[0].ScheduleHandle.Value) != 16 {
@@ -408,7 +408,7 @@ func TestChipThermostatSchedulesWrite(t *testing.T) {
 		port := &recordingSchedulePort{}
 		p := chipThermostat(t, withSchedules(builtInSchedule(0x01)), func(cfg *thermo.ThermostatConfig) { cfg.SchedulePort = port })
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
-		wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{builtInSchedule(0x01), chipSchedule()}), im.StatusSuccess)
+		wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{builtInSchedule(0x01), chipSchedule()}), contract.StatusSuccess)
 		if r := p.atomic(t, p.pair, rollbackWrite, schedulesAttribute); r.StatusCode != tdef.StatusSuccess {
 			t.Fatalf("RollbackWrite answered %+v", r)
 		}
@@ -423,7 +423,7 @@ func TestChipThermostatSchedulesWrite(t *testing.T) {
 	t.Run("ReadSchedulesDuringAtomicWriteReturnsPendingList (:533)", func(t *testing.T) {
 		p := chipThermostat(t)
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
-		wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{chipSchedule()}), im.StatusSuccess)
+		wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{chipSchedule()}), contract.StatusSuccess)
 		if pending := p.readSchedules(t, p.pair); len(pending) != 1 {
 			t.Errorf("pending %+v, want one schedule", pending)
 		}
@@ -438,14 +438,14 @@ func TestChipThermostatSchedulesWrite(t *testing.T) {
 		p := chipThermostat(t)
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
 		q := p.secondPeer(t)
-		wantWrite(t, p.chipWrite(t, q, []tdef.ScheduleStruct{chipSchedule()}), im.StatusInvalidInState)
+		wantWrite(t, p.chipWrite(t, q, []tdef.ScheduleStruct{chipSchedule()}), contract.StatusInvalidInState)
 	})
 
 	t.Run("AppendItemListOperationAppendsSingleSchedule (:581)", func(t *testing.T) {
 		p := chipThermostat(t)
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
-		wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{}), im.StatusSuccess)
-		wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{chipSchedule(), chipSchedule()}), im.StatusSuccess)
+		wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{}), contract.StatusSuccess)
+		wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{chipSchedule(), chipSchedule()}), contract.StatusSuccess)
 		if pending := p.readSchedules(t, p.pair); len(pending) != 2 {
 			t.Errorf("pending %+v, want two schedules", pending)
 		}
@@ -456,7 +456,7 @@ func TestChipThermostatSchedulesWrite(t *testing.T) {
 		p := chipThermostat(t, func(cfg *thermo.ThermostatConfig) { cfg.SchedulePort = port })
 		changes := recordThermostatChanges(p.srv)
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
-		wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{chipSchedule()}), im.StatusSuccess)
+		wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{chipSchedule()}), contract.StatusSuccess)
 		wantCommit(t, p.atomic(t, p.pair, commitWrite, schedulesAttribute), tdef.StatusFailure, tdef.StatusFailure)
 		if got := p.srv.Schedules(); len(got) != 0 {
 			t.Errorf("schedules %+v after a refused commit", got)

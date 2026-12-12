@@ -10,8 +10,8 @@ import (
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // privacyState is the camera's three privacy switches; a nil switch is one
@@ -312,7 +312,7 @@ func snapshotPrivacyModes(p privacyState) []PrivacyMode {
 // false for any other failure (a timeout, a local error). Mirrors
 // matterjs-server packages/ws-controller/src/camera/deviceStatus.ts:9-15 at
 // 0bd06f2.
-func deviceStatusOf(err error) (im.StatusCode, bool) {
+func deviceStatusOf(err error) (contract.Status, bool) {
 	var se *interaction.StatusError
 	if errors.As(err, &se) {
 		return se.Status, true
@@ -321,7 +321,7 @@ func deviceStatusOf(err error) (im.StatusCode, bool) {
 }
 
 // statusIs reports whether err is the device's answer status.
-func statusIs(err error, status im.StatusCode) bool {
+func statusIs(err error, status contract.Status) bool {
 	s, ok := deviceStatusOf(err)
 	return ok && s == status
 }

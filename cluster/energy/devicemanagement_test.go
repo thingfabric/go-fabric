@@ -117,7 +117,7 @@ func newDEM(t *testing.T, features dem.Feature, host *demHost) (*energy.DeviceEn
 }
 
 // demWantStatus fails unless err carries status.
-func demWantStatus(t *testing.T, what string, err error, status im.StatusCode) {
+func demWantStatus(t *testing.T, what string, err error, status contract.Status) {
 	t.Helper()
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != status {
@@ -182,12 +182,12 @@ func TestDEMPowerAdjustLifecycle(t *testing.T) {
 		host := &demHost{energyUs: 300}
 		srv, ev := newDEM(t, demPFRSet, host)
 		req := dem.PowerAdjustRequestRequest{Power: 10000000, Duration: 20, Cause: dem.AdjustmentCauseLocalOptimization}
-		demWantStatus(t, "no capability", demInvoke(srv, dem.CmdPowerAdjustRequest, req), im.StatusConstraintError)
+		demWantStatus(t, "no capability", demInvoke(srv, dem.CmdPowerAdjustRequest, req), contract.StatusConstraintError)
 		if err := srv.SetPowerAdjustmentCapability(triggerCapability()); err != nil {
 			t.Fatal(err)
 		}
-		demWantStatus(t, "out of range", demInvoke(srv, dem.CmdPowerAdjustRequest, dem.PowerAdjustRequestRequest{Power: 1, Duration: 20}), im.StatusConstraintError)
-		demWantStatus(t, "cancel idle", demInvoke(srv, dem.CmdCancelPowerAdjustRequest, dem.CancelPowerAdjustRequestRequest{}), im.StatusInvalidInState)
+		demWantStatus(t, "out of range", demInvoke(srv, dem.CmdPowerAdjustRequest, dem.PowerAdjustRequestRequest{Power: 1, Duration: 20}), contract.StatusConstraintError)
+		demWantStatus(t, "cancel idle", demInvoke(srv, dem.CmdCancelPowerAdjustRequest, dem.CancelPowerAdjustRequestRequest{}), contract.StatusInvalidInState)
 
 		if err := demInvoke(srv, dem.CmdPowerAdjustRequest, req); err != nil {
 			t.Fatal(err)
@@ -226,11 +226,11 @@ func TestDEMPowerAdjustLifecycle(t *testing.T) {
 		}
 
 		host.fail = errors.New("refused")
-		demWantStatus(t, "host refusal", demInvoke(srv, dem.CmdPowerAdjustRequest, req), im.StatusFailure)
+		demWantStatus(t, "host refusal", demInvoke(srv, dem.CmdPowerAdjustRequest, req), contract.StatusFailure)
 		// A refusal that names its status — a host's contract.StatusError
 		// — answers it (docs/guides/ports.md; review II R2-P0-err-D01).
-		host.fail = contract.StatusError{Status: uint8(im.StatusBusy), Message: "defrosting"}
-		if err := demInvoke(srv, dem.CmdPowerAdjustRequest, req); specserver.StatusOf(err) != im.StatusBusy {
+		host.fail = contract.StatusError{Status: contract.StatusBusy, Message: "defrosting"}
+		if err := demInvoke(srv, dem.CmdPowerAdjustRequest, req); specserver.StatusOf(err) != contract.StatusBusy {
 			t.Errorf("PowerAdjustRequest refused with a host status answered %v, want BUSY", err)
 		}
 		if srv.EsaState() != dem.ESAStateOnline {
@@ -240,7 +240,7 @@ func TestDEMPowerAdjustLifecycle(t *testing.T) {
 			t.Fatal(err)
 		}
 		host.fail = nil
-		demWantStatus(t, "offline", demInvoke(srv, dem.CmdPowerAdjustRequest, req), im.StatusInvalidInState)
+		demWantStatus(t, "offline", demInvoke(srv, dem.CmdPowerAdjustRequest, req), contract.StatusInvalidInState)
 	})
 }
 
@@ -255,7 +255,7 @@ func TestDEMOptOut(t *testing.T) {
 	local := dem.PowerAdjustRequestRequest{Power: 10000000, Duration: 20, Cause: dem.AdjustmentCauseLocalOptimization}
 	grid := local
 	grid.Cause = dem.AdjustmentCauseGridOptimization
-	demWantStatus(t, "unknown cause", demInvoke(srv, dem.CmdPowerAdjustRequest, dem.PowerAdjustRequestRequest{Power: 10000000, Duration: 20, Cause: 7}), im.StatusConstraintError)
+	demWantStatus(t, "unknown cause", demInvoke(srv, dem.CmdPowerAdjustRequest, dem.PowerAdjustRequestRequest{Power: 10000000, Duration: 20, Cause: 7}), contract.StatusConstraintError)
 
 	if err := demInvoke(srv, dem.CmdPowerAdjustRequest, local); err != nil {
 		t.Fatal(err)
@@ -269,7 +269,7 @@ func TestDEMOptOut(t *testing.T) {
 	if len(evs) != 1 || evs[0].data.(dem.PowerAdjustEndEvent).Cause != dem.CauseUserOptOut {
 		t.Errorf("events %+v, want PowerAdjustEnd(UserOptOut)", evs)
 	}
-	demWantStatus(t, "local opted out", demInvoke(srv, dem.CmdPowerAdjustRequest, local), im.StatusConstraintError)
+	demWantStatus(t, "local opted out", demInvoke(srv, dem.CmdPowerAdjustRequest, local), contract.StatusConstraintError)
 	if err := demInvoke(srv, dem.CmdPowerAdjustRequest, grid); err != nil {
 		t.Errorf("grid while local opted out: %v", err)
 	}
@@ -280,7 +280,7 @@ func TestDEMOptOut(t *testing.T) {
 	if srv.OptOutState() != dem.OptOutStateOptOut {
 		t.Errorf("OptOutState %d, want OptOut", srv.OptOutState())
 	}
-	demWantStatus(t, "all opted out", demInvoke(srv, dem.CmdPowerAdjustRequest, grid), im.StatusConstraintError)
+	demWantStatus(t, "all opted out", demInvoke(srv, dem.CmdPowerAdjustRequest, grid), contract.StatusConstraintError)
 	if err := srv.SetOptOutState(dem.OptOutStateNoOptOut); err != nil {
 		t.Fatal(err)
 	}
@@ -297,12 +297,12 @@ func TestDEMPauseResume(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv, ev := newDEM(t, demPFRSet, &demHost{})
 		pause := dem.PauseRequestRequest{Duration: 20, Cause: dem.AdjustmentCauseLocalOptimization}
-		demWantStatus(t, "no forecast", demInvoke(srv, dem.CmdPauseRequest, pause), im.StatusFailure)
+		demWantStatus(t, "no forecast", demInvoke(srv, dem.CmdPauseRequest, pause), contract.StatusFailure)
 		if err := srv.SetForecast(triggerForecast(demEpoch(time.Now()))); err != nil {
 			t.Fatal(err)
 		}
-		demWantStatus(t, "too short", demInvoke(srv, dem.CmdPauseRequest, dem.PauseRequestRequest{Duration: 5}), im.StatusConstraintError)
-		demWantStatus(t, "resume unpaused", demInvoke(srv, dem.CmdResumeRequest, dem.ResumeRequestRequest{}), im.StatusInvalidInState)
+		demWantStatus(t, "too short", demInvoke(srv, dem.CmdPauseRequest, dem.PauseRequestRequest{Duration: 5}), contract.StatusConstraintError)
+		demWantStatus(t, "resume unpaused", demInvoke(srv, dem.CmdResumeRequest, dem.ResumeRequestRequest{}), contract.StatusInvalidInState)
 		if err := demInvoke(srv, dem.CmdPauseRequest, pause); err != nil {
 			t.Fatal(err)
 		}
@@ -335,7 +335,7 @@ func TestDEMPauseResume(t *testing.T) {
 		if err := srv.SetForecast(f); err != nil {
 			t.Fatal(err)
 		}
-		demWantStatus(t, "unpausable slot", demInvoke(srv, dem.CmdPauseRequest, pause), im.StatusFailure)
+		demWantStatus(t, "unpausable slot", demInvoke(srv, dem.CmdPauseRequest, pause), contract.StatusFailure)
 	})
 }
 
@@ -354,9 +354,9 @@ func TestDEMStartTimeAndCancel(t *testing.T) {
 		t.Fatal(err)
 	}
 	duration := f.EndTime - f.StartTime
-	demWantStatus(t, "before earliest", demInvoke(srv, dem.CmdStartTimeAdjustRequest, dem.StartTimeAdjustRequestRequest{RequestedStartTime: now - 61}), im.StatusConstraintError)
-	demWantStatus(t, "after latest", demInvoke(srv, dem.CmdStartTimeAdjustRequest, dem.StartTimeAdjustRequestRequest{RequestedStartTime: now + 61}), im.StatusConstraintError)
-	demWantStatus(t, "cancel unadjusted", demInvoke(srv, dem.CmdCancelRequest, dem.CancelRequestRequest{}), im.StatusInvalidInState)
+	demWantStatus(t, "before earliest", demInvoke(srv, dem.CmdStartTimeAdjustRequest, dem.StartTimeAdjustRequestRequest{RequestedStartTime: now - 61}), contract.StatusConstraintError)
+	demWantStatus(t, "after latest", demInvoke(srv, dem.CmdStartTimeAdjustRequest, dem.StartTimeAdjustRequestRequest{RequestedStartTime: now + 61}), contract.StatusConstraintError)
+	demWantStatus(t, "cancel unadjusted", demInvoke(srv, dem.CmdCancelRequest, dem.CancelRequestRequest{}), contract.StatusInvalidInState)
 	if err := demInvoke(srv, dem.CmdStartTimeAdjustRequest, dem.StartTimeAdjustRequestRequest{RequestedStartTime: now + 30, Cause: dem.AdjustmentCauseGridOptimization}); err != nil {
 		t.Fatal(err)
 	}
@@ -393,14 +393,14 @@ func TestDEMModifyAndConstraints(t *testing.T) {
 	bad := power * 10
 	for name, c := range map[string]struct {
 		req    dem.ModifyForecastRequestRequest
-		status im.StatusCode
+		status contract.Status
 	}{
-		"slot index":   {dem.ModifyForecastRequestRequest{SlotAdjustments: []dem.SlotAdjustmentStruct{{SlotIndex: 5, NominalPower: &power, Duration: 180}}}, im.StatusFailure},
-		"power":        {dem.ModifyForecastRequestRequest{SlotAdjustments: []dem.SlotAdjustmentStruct{{SlotIndex: 0, NominalPower: &bad, Duration: 180}}}, im.StatusConstraintError},
-		"no power":     {dem.ModifyForecastRequestRequest{SlotAdjustments: []dem.SlotAdjustmentStruct{{SlotIndex: 0, Duration: 180}}}, im.StatusConstraintError},
-		"duration":     {dem.ModifyForecastRequestRequest{SlotAdjustments: []dem.SlotAdjustmentStruct{{SlotIndex: 0, NominalPower: &power, Duration: 60}}}, im.StatusConstraintError},
-		"unadjustable": {dem.ModifyForecastRequestRequest{SlotAdjustments: []dem.SlotAdjustmentStruct{{SlotIndex: 1, NominalPower: &power, Duration: 180}}}, im.StatusConstraintError},
-		"forecast id":  {dem.ModifyForecastRequestRequest{ForecastId: 9, SlotAdjustments: ok.SlotAdjustments}, im.StatusFailure},
+		"slot index":   {dem.ModifyForecastRequestRequest{SlotAdjustments: []dem.SlotAdjustmentStruct{{SlotIndex: 5, NominalPower: &power, Duration: 180}}}, contract.StatusFailure},
+		"power":        {dem.ModifyForecastRequestRequest{SlotAdjustments: []dem.SlotAdjustmentStruct{{SlotIndex: 0, NominalPower: &bad, Duration: 180}}}, contract.StatusConstraintError},
+		"no power":     {dem.ModifyForecastRequestRequest{SlotAdjustments: []dem.SlotAdjustmentStruct{{SlotIndex: 0, Duration: 180}}}, contract.StatusConstraintError},
+		"duration":     {dem.ModifyForecastRequestRequest{SlotAdjustments: []dem.SlotAdjustmentStruct{{SlotIndex: 0, NominalPower: &power, Duration: 60}}}, contract.StatusConstraintError},
+		"unadjustable": {dem.ModifyForecastRequestRequest{SlotAdjustments: []dem.SlotAdjustmentStruct{{SlotIndex: 1, NominalPower: &power, Duration: 180}}}, contract.StatusConstraintError},
+		"forecast id":  {dem.ModifyForecastRequestRequest{ForecastId: 9, SlotAdjustments: ok.SlotAdjustments}, contract.StatusFailure},
 	} {
 		demWantStatus(t, name, demInvoke(srv, dem.CmdModifyForecastRequest, c.req), c.status)
 	}
@@ -416,13 +416,13 @@ func TestDEMModifyAndConstraints(t *testing.T) {
 	tooLow := int64(1)
 	for name, c := range map[string]struct {
 		cons   []dem.ConstraintsStruct
-		status im.StatusCode
+		status contract.Status
 	}{
-		"past":        {[]dem.ConstraintsStruct{{StartTime: now - 10, Duration: 60, NominalPower: &nominal, MaximumEnergy: &maxEnergy}}, im.StatusConstraintError},
-		"no power":    {[]dem.ConstraintsStruct{{StartTime: now + 120, Duration: 60, MaximumEnergy: &maxEnergy}}, im.StatusInvalidCommand},
-		"power range": {[]dem.ConstraintsStruct{{StartTime: now + 120, Duration: 60, NominalPower: &tooLow, MaximumEnergy: &maxEnergy}}, im.StatusConstraintError},
-		"no energy":   {[]dem.ConstraintsStruct{{StartTime: now + 120, Duration: 60, NominalPower: &nominal}}, im.StatusInvalidCommand},
-		"overlap":     {[]dem.ConstraintsStruct{good, {StartTime: now + 150, Duration: 60}}, im.StatusConstraintError},
+		"past":        {[]dem.ConstraintsStruct{{StartTime: now - 10, Duration: 60, NominalPower: &nominal, MaximumEnergy: &maxEnergy}}, contract.StatusConstraintError},
+		"no power":    {[]dem.ConstraintsStruct{{StartTime: now + 120, Duration: 60, MaximumEnergy: &maxEnergy}}, contract.StatusInvalidCommand},
+		"power range": {[]dem.ConstraintsStruct{{StartTime: now + 120, Duration: 60, NominalPower: &tooLow, MaximumEnergy: &maxEnergy}}, contract.StatusConstraintError},
+		"no energy":   {[]dem.ConstraintsStruct{{StartTime: now + 120, Duration: 60, NominalPower: &nominal}}, contract.StatusInvalidCommand},
+		"overlap":     {[]dem.ConstraintsStruct{good, {StartTime: now + 150, Duration: 60}}, contract.StatusConstraintError},
 	} {
 		demWantStatus(t, name, demInvoke(srv, dem.CmdRequestConstraintBasedForecast, dem.RequestConstraintBasedForecastRequest{Constraints: c.cons}), c.status)
 	}
@@ -435,8 +435,8 @@ func TestDEMModifyAndConstraints(t *testing.T) {
 		t.Errorf("constrained forecast id %d reason %d", g.ForecastId, g.ForecastUpdateReason)
 	}
 	host.fail = errors.New("refused")
-	demWantStatus(t, "host refusal", demInvoke(srv, dem.CmdModifyForecastRequest, dem.ModifyForecastRequestRequest{ForecastId: 2, SlotAdjustments: ok.SlotAdjustments}), im.StatusFailure)
-	demWantStatus(t, "malformed", demInvoke(srv, dem.CmdModifyForecastRequest, "x"), im.StatusInvalidCommand)
+	demWantStatus(t, "host refusal", demInvoke(srv, dem.CmdModifyForecastRequest, dem.ModifyForecastRequestRequest{ForecastId: 2, SlotAdjustments: ok.SlotAdjustments}), contract.StatusFailure)
+	demWantStatus(t, "malformed", demInvoke(srv, dem.CmdModifyForecastRequest, "x"), contract.StatusInvalidCommand)
 }
 
 func TestDEMConfig(t *testing.T) {

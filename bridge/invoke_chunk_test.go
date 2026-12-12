@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -54,7 +55,7 @@ func TestChunkInvokeResponseSplitsWhatDoesNotFit(t *testing.T) {
 	if err != nil || len(huge) != 1 {
 		t.Fatalf("oversized response: %d chunks, %v", len(huge), err)
 	}
-	if !bytes.Contains(huge[0], []byte{0x24, 0x00, byte(im.StatusResourceExhausted)}) {
+	if !bytes.Contains(huge[0], []byte{0x24, 0x00, byte(contract.StatusResourceExhausted)}) {
 		t.Errorf("an oversized response was not replaced by ResourceExhausted: % x", huge[0])
 	}
 }
@@ -107,7 +108,7 @@ func TestChunkInvokeResponseAtTheBudgetAndHardCap(t *testing.T) {
 		t.Fatalf("no payload encodes to %d bytes", want)
 		return 0
 	}
-	resourceExhausted := []byte{0x24, 0x00, byte(im.StatusResourceExhausted)}
+	resourceExhausted := []byte{0x24, 0x00, byte(contract.StatusResourceExhausted)}
 	isExhausted := func(c []byte) bool { return bytes.Contains(c, resourceExhausted) }
 
 	// Two responses exactly the budget long in one message: one chunk.

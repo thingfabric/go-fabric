@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -89,22 +90,22 @@ func TestWrite(t *testing.T) {
 	}
 	failed := attrPath(1, 0x0006, 0x4003)
 	s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeWriteResponse, writeResponse(t,
-		im.AttributeStatus{Path: label, Status: im.StatusIB{Status: im.StatusSuccess}},
-		im.AttributeStatus{Path: failed, Status: im.StatusIB{Status: im.StatusConstraintError, ClusterStatus: 4, HasClusterStatus: true}},
+		im.AttributeStatus{Path: label, Status: im.StatusIB{Status: contract.StatusSuccess}},
+		im.AttributeStatus{Path: failed, Status: im.StatusIB{Status: contract.StatusConstraintError, ClusterStatus: 4, HasClusterStatus: true}},
 	))
 	r := await(t, done)
-	if r.err != nil || len(r.res) != 2 || r.res[1].Status != im.StatusConstraintError || *r.res[1].ClusterStatus != 4 {
+	if r.err != nil || len(r.res) != 2 || r.res[1].Status != contract.StatusConstraintError || *r.res[1].ClusterStatus != 4 {
 		t.Fatalf("result %+v, %v", r.res, r.err)
 	}
 	var se *interaction.StatusError
-	if err := r.res.Err(); !errors.As(err, &se) || se.Status != im.StatusConstraintError || se.Path == nil || se.Path.Attribute != 0x4003 {
+	if err := r.res.Err(); !errors.As(err, &se) || se.Status != contract.StatusConstraintError || se.Path == nil || se.Path.Attribute != 0x4003 {
 		t.Fatalf("Err() = %v", err)
 	}
 	if err := r.res[:1].Err(); err != nil {
 		t.Fatalf("Err() of a success = %v", err)
 	}
 	both := interaction.WriteStatuses{r.res[1], r.res[1]}
-	if err := both.Err(); err == nil || errors.As(err, &se) && se.Status != im.StatusConstraintError {
+	if err := both.Err(); err == nil || errors.As(err, &se) && se.Status != contract.StatusConstraintError {
 		t.Fatalf("joined Err() = %v", err)
 	}
 	// An empty WriteResponse is an empty result (ClientInteraction.ts:385-387).
@@ -131,7 +132,7 @@ func TestWriteChunksLists(t *testing.T) {
 	if timed.proto.Opcode != im.OpcodeTimedRequest || err != nil || tr.TimeoutMs != 3000 {
 		t.Fatalf("TimedRequest %+v (%v)", tr, err)
 	}
-	s.reply(t, timed, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, im.StatusSuccess))
+	s.reply(t, timed, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, contract.StatusSuccess))
 	req := s.next(t)
 	wr, err := im.UnmarshalWriteRequestTLV(tlv.NewDecoder(req.payload), nodeReader)
 	if err != nil || !wr.TimedRequest || len(wr.Writes) != 3 {
@@ -194,9 +195,9 @@ func TestWriteSuppressed(t *testing.T) {
 		t.Fatalf("stray WriteResponse: %v", r.err)
 	}
 	done = writeAsync(c, writes, opts)
-	s.reply(t, s.next(t), im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, im.StatusUnsupportedAccess))
+	s.reply(t, s.next(t), im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, contract.StatusUnsupportedAccess))
 	var se *interaction.StatusError
-	if r := await(t, done); !errors.As(r.err, &se) || se.Status != im.StatusUnsupportedAccess {
+	if r := await(t, done); !errors.As(r.err, &se) || se.Status != contract.StatusUnsupportedAccess {
 		t.Fatalf("error StatusResponse: %v", r.err)
 	}
 }

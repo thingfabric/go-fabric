@@ -267,7 +267,7 @@ func TestProviderSessionBoundsThroughTheFacade(t *testing.T) {
 			t.Fatalf("%s: the first ProvideOffer: %v", tc.name, err)
 		}
 		var sc im.StatusCodeError
-		if err := offer(p); !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusResourceExhausted {
+		if err := offer(p); !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusResourceExhausted {
 			t.Fatalf("%s: the second ProvideOffer = %v, want RESOURCE_EXHAUSTED", tc.name, err)
 		}
 	}
@@ -298,7 +298,7 @@ func TestProviderSessionBoundsThroughTheFacade(t *testing.T) {
 	}
 	fake.Advance(time.Minute - time.Second)
 	var sc im.StatusCodeError
-	if err := offer(p); !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusResourceExhausted {
+	if err := offer(p); !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusResourceExhausted {
 		t.Fatalf("the second ProvideOffer before EvictIdle = %v, want RESOURCE_EXHAUSTED", err)
 	}
 	fake.Advance(time.Second)

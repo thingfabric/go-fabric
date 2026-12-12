@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -34,7 +34,7 @@ func TestTlvStringBoundsInBytesParityMatterJS(t *testing.T) {
 	t.Run("enforces maxLength in UTF-8 bytes on the string before Information Separator 1 truncation", func(t *testing.T) {
 		t.Parallel()
 		_, err := spec.DecodeStringIn(0, 4)(wireNode(t, "0c06c3a9c3a91f61"))
-		wantStatus(t, "6 bytes before the IS1", err, im.StatusConstraintError)
+		wantStatus(t, "6 bytes before the IS1", err, contract.StatusConstraintError)
 		if err == nil || !strings.Contains(err.Error(), "6") {
 			t.Errorf("err %v does not name the 6 bytes", err)
 		}
@@ -47,7 +47,7 @@ func TestTlvStringBoundsInBytesParityMatterJS(t *testing.T) {
 			t.Errorf("63 bytes refused: %v", err)
 		}
 		_, err := dec(str(t, strings.Repeat("日", 22)))
-		wantStatus(t, "66 bytes", err, im.StatusConstraintError)
+		wantStatus(t, "66 bytes", err, contract.StatusConstraintError)
 	})
 	// :139-144: "éé" is four bytes, "éa" three.
 	t.Run("counts minLength in UTF-8 bytes", func(t *testing.T) {
@@ -57,6 +57,6 @@ func TestTlvStringBoundsInBytesParityMatterJS(t *testing.T) {
 			t.Errorf("4 bytes refused: %v", err)
 		}
 		_, err := dec(str(t, "éa"))
-		wantStatus(t, "3 bytes", err, im.StatusConstraintError)
+		wantStatus(t, "3 bytes", err, contract.StatusConstraintError)
 	})
 }

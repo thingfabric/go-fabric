@@ -10,10 +10,10 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -58,13 +58,13 @@ func TestAwaitFlushedReport(t *testing.T) {
 		if ended(done) {
 			t.Fatal("the wait ended before the answer")
 		}
-		if !b.signalStatusResponseRX(0, 21, true, im.StatusSuccess) {
+		if !b.signalStatusResponseRX(0, 21, true, contract.StatusSuccess) {
 			t.Fatal("the flushed report's exchange had no waiter")
 		}
 		if !ended(done) {
 			t.Fatal("the wait did not end with the answer")
 		}
-		if b.signalStatusResponseRX(0, 21, true, im.StatusSuccess) {
+		if b.signalStatusResponseRX(0, 21, true, contract.StatusSuccess) {
 			t.Fatal("the waiter stayed armed after the answer")
 		}
 
@@ -74,7 +74,7 @@ func TestAwaitFlushedReport(t *testing.T) {
 		if !ended(done) {
 			t.Fatal("the wait did not end with the context")
 		}
-		if b.signalStatusResponseRX(0, 22, true, im.StatusSuccess) {
+		if b.signalStatusResponseRX(0, 22, true, contract.StatusSuccess) {
 			t.Fatal("the waiter stayed armed after the context ended")
 		}
 
@@ -90,7 +90,7 @@ func TestAwaitFlushedReport(t *testing.T) {
 		if !ended(done) {
 			t.Fatalf("the wait did not end after %v", flushStatusResponseTimeout)
 		}
-		if b.signalStatusResponseRX(0, 23, true, im.StatusSuccess) {
+		if b.signalStatusResponseRX(0, 23, true, contract.StatusSuccess) {
 			t.Fatal("the waiter stayed armed after the bound")
 		}
 	})

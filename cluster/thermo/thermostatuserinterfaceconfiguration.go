@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -140,7 +139,7 @@ func (p persistingSink) MatterWriteAttribute(ctx context.Context, attrID datatyp
 	p.keypad.mu <- struct{}{}
 	defer func() { <-p.keypad.mu }()
 	if err := p.keypad.save(ctx, value); err != nil {
-		return spec.Errorf(im.StatusFailure, "thermostatuserinterfaceconfiguration: save KeypadLockout: %w", err)
+		return spec.Errorf(contract.StatusFailure, "thermostatuserinterfaceconfiguration: save KeypadLockout: %w", err)
 	}
 	return nil
 }

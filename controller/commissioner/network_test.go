@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	netcomm "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -66,7 +67,7 @@ func reportOfMany(vs ...netValue) []byte {
 	})
 }
 
-func invokeStatusOf(path im.ConcreteCommandPath, st im.StatusCode) []byte {
+func invokeStatusOf(path im.ConcreteCommandPath, st contract.Status) []byte {
 	return encodeTLV(func(e *tlv.Encoder) {
 		im.InvokeResponse{Responses: []im.InvokeResponseEntry{{Path: path, IsStatus: true, Status: im.StatusIB{Status: st}}}}.MarshalTLV(e, nil)
 	})
@@ -128,7 +129,7 @@ func (d *netDevice) handle(req imRequest) (opcode uint8, payload []byte, ok bool
 				if p, ok := d.scan(r); ok {
 					return im.OpcodeInvokeResponse, p, true
 				}
-				return im.OpcodeInvokeResponse, invokeStatusOf(path, im.StatusFailure), true
+				return im.OpcodeInvokeResponse, invokeStatusOf(path, contract.StatusFailure), true
 			}
 			path.Command = netcomm.CmdScanNetworksResponse
 			return im.OpcodeInvokeResponse, invokeResponseOf(path, netcomm.ScanNetworksResponse{}), true

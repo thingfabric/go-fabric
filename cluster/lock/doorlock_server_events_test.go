@@ -182,7 +182,7 @@ func TestDoorLockServer_NoFabricIsUnsupportedAccess(t *testing.T) {
 		src := &eventTestSource{observed: true}
 		srv, emitter := newWiredServer(t, src, 3)
 		_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.CommandID(cmdID), nil)
-		if got := statusOf(err); got != im.StatusUnsupportedAccess {
+		if got := statusOf(err); got != contract.StatusUnsupportedAccess {
 			t.Errorf("0x%02X: status = %v (%v), want UnsupportedAccess", cmdID, got, err)
 		}
 		if len(src.invoked) != 0 || len(emitter.calls) != 0 {
@@ -235,7 +235,7 @@ func lockOperationError(t *testing.T, emitter *fakeEventEmitter) lockdef.LockOpe
 	return payload
 }
 
-func statusOf(err error) im.StatusCode {
+func statusOf(err error) contract.Status {
 	var sc im.StatusCodeError
 	if errors.As(err, &sc) {
 		return sc.MatterStatusCode()
@@ -254,10 +254,10 @@ func TestDoorLockServer_InvokeErrorEmitsLockOperationError(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		err  error
-		want im.StatusCode
+		want contract.Status
 	}{
-		{errInvokeFailed, im.StatusFailure},
-		{spec.Errorf(im.StatusBusy, "busy"), im.StatusBusy},
+		{errInvokeFailed, contract.StatusFailure},
+		{spec.Errorf(contract.StatusBusy, "busy"), contract.StatusBusy},
 	} {
 		src := &eventTestSource{observed: true, invokeErr: tc.err}
 		srv, emitter := newWiredServer(t, src, 4)
@@ -307,7 +307,7 @@ func TestDoorLockServer_NoRemoteLockUnlockRefusesRemoteOperations(t *testing.T) 
 			t.Fatalf("write OperatingMode=3: %v", err)
 		}
 		_, err := srv.MatterInvoke(fabricCtx(), tc.cmdID, nil)
-		if got := statusOf(err); got != im.StatusFailure {
+		if got := statusOf(err); got != contract.StatusFailure {
 			t.Errorf("0x%02X: status = %v (%v), want Failure", tc.cmdID, got, err)
 		}
 		if len(src.invoked) != 0 {

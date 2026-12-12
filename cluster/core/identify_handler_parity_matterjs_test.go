@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // recordingIdentify is a host IdentifyHandler that records every
@@ -104,9 +103,9 @@ func TestParityMatterJS_IdentifyTimeReachesTheHost(t *testing.T) {
 		t.Parallel()
 		id := mustNew(core.NewIdentify(core.IdentifyConfig{}))
 		t.Cleanup(id.Close)
-		id.SetHandler(&recordingIdentify{refuse: contract.StatusError{Status: uint8(im.StatusBusy)}})
+		id.SetHandler(&recordingIdentify{refuse: contract.StatusError{Status: contract.StatusBusy}})
 		_, err := id.MatterWrite(ctx, 0x0000, uint64(5))
-		if se, ok := errors.AsType[contract.StatusError](err); !ok || se.Status != uint8(im.StatusBusy) {
+		if se, ok := errors.AsType[contract.StatusError](err); !ok || se.Status != contract.StatusBusy {
 			t.Fatalf("write: %v, want the handler's BUSY", err)
 		}
 		if v, _ := id.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); v != uint16(0) {

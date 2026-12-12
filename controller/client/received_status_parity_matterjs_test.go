@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/controller/client"
@@ -46,7 +47,7 @@ func TestReceivedStatusParity(t *testing.T) {
 			t.Fatal("the read reported no status for the removed endpoint")
 		}
 		for _, s := range rep.Statuses {
-			if s.Status != im.StatusUnsupportedEndpoint {
+			if s.Status != contract.StatusUnsupportedEndpoint {
 				t.Fatalf("status %+v, want UNSUPPORTED_ENDPOINT", s)
 			}
 		}

@@ -21,6 +21,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -115,7 +116,7 @@ func TestClientSubscriptionsReportStarted(t *testing.T) {
 			s, _, c, started := handlerRig(t)
 			subscribed(t, s, c, interaction.SubscribeRequest{Attributes: []im.ConcreteAttributePath{onOff}}, 5)
 			s.push(t, 0x7201, im.OpcodeReportData, pushedReport(t, 5, true, false, false, true))
-			s.ackPushed(t, expectStatus(t, s, im.StatusSuccess))
+			s.ackPushed(t, expectStatus(t, s, contract.StatusSuccess))
 			if got := await(t, started); got != s.session {
 				t.Fatal("announced another session")
 			}
@@ -143,7 +144,7 @@ func TestClientSubscriptionsReportStarted(t *testing.T) {
 			}, 5)
 			<-updates // the priming report
 			s.push(t, 0x7202, im.OpcodeReportData, pushedReport(t, 5, true, false, false, true))
-			s.ackPushed(t, expectStatus(t, s, im.StatusSuccess))
+			s.ackPushed(t, expectStatus(t, s, contract.StatusSuccess))
 			if r := await(t, updates); r.SubscriptionID != 5 {
 				t.Fatalf("report %+v", r)
 			}
@@ -160,7 +161,7 @@ func TestClientSubscriptionsReportStarted(t *testing.T) {
 				t.Fatal(err)
 			}
 			s.push(t, 0x7203, im.OpcodeReportData, pushedReport(t, 5, true, false, false, true))
-			s.ackPushed(t, expectStatus(t, s, im.StatusInvalidSubscription))
+			s.ackPushed(t, expectStatus(t, s, contract.StatusInvalidSubscription))
 			if len(started) != 0 {
 				t.Fatalf("announced %d times after close", len(started))
 			}

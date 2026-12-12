@@ -55,14 +55,14 @@ func newLevelHost() *levelHost {
 	return &levelHost{fakeHost: fullyObservedHost(), current: 0, currentKnown: true, defaultLevel: 100}
 }
 
-func status(err error) im.StatusCode {
+func status(err error) contract.Status {
 	if err == nil {
-		return im.StatusSuccess
+		return contract.StatusSuccess
 	}
 	if sce, ok := errors.AsType[im.StatusCodeError](err); ok {
 		return sce.MatterStatusCode()
 	}
-	return im.StatusFailure
+	return contract.StatusFailure
 }
 
 // TestValveSelectionRefusalNamesTheInterface: a declared LVL or
@@ -151,8 +151,8 @@ func TestValveWriteDefaultOpenLevelChip(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, c := range []struct {
 		value uint64
-		want  im.StatusCode
-	}{{0, im.StatusConstraintError}, {101, im.StatusConstraintError}, {30, im.StatusConstraintError}, {40, im.StatusSuccess}, {100, im.StatusSuccess}} {
+		want  contract.Status
+	}{{0, contract.StatusConstraintError}, {101, contract.StatusConstraintError}, {30, contract.StatusConstraintError}, {40, contract.StatusSuccess}, {100, contract.StatusSuccess}} {
 		if got := status(func() error { _, err := srv.MatterWrite(ctx, valvedef.AttrDefaultOpenLevel, c.value); return err }()); got != c.want {
 			t.Errorf("DefaultOpenLevel %d = %v, want %v", c.value, got, c.want)
 		}
@@ -194,7 +194,7 @@ func TestValveOpenLevelChip(t *testing.T) {
 	if err := open(stepped, valvedef.OpenRequest{}); err != nil || *h.openCalls[0].TargetLevel != 60 {
 		t.Errorf("Open without TargetLevel: %v, %+v; want DefaultOpenLevel 60", err, h.openCalls)
 	}
-	if got := status(open(stepped, valvedef.OpenRequest{TargetLevel: lvl(30)})); got != im.StatusConstraintError || len(h.openCalls) != 1 {
+	if got := status(open(stepped, valvedef.OpenRequest{TargetLevel: lvl(30)})); got != contract.StatusConstraintError || len(h.openCalls) != 1 {
 		t.Errorf("TargetLevel 30 off a 20 step = %v, calls %d; want CONSTRAINT_ERROR and no call", got, len(h.openCalls))
 	}
 	for _, l := range []uint8{40, 100} {
@@ -203,7 +203,7 @@ func TestValveOpenLevelChip(t *testing.T) {
 		}
 	}
 	// The wire payload's TargetLevel: "1 to 100" (element :62).
-	if _, err := invokeWire(ctx, stepped, valvedef.CmdOpen, map[uint8]any{1: uint64(0)}); status(err) != im.StatusConstraintError {
+	if _, err := invokeWire(ctx, stepped, valvedef.CmdOpen, map[uint8]any{1: uint64(0)}); status(err) != contract.StatusConstraintError {
 		t.Errorf("tag-map TargetLevel 0 = %v, want CONSTRAINT_ERROR", err)
 	}
 	if _, err := invokeWire(ctx, stepped, valvedef.CmdOpen, map[uint8]any{1: uint64(80)}); err != nil || *h.openCalls[len(h.openCalls)-1].TargetLevel != 80 {
@@ -211,7 +211,7 @@ func TestValveOpenLevelChip(t *testing.T) {
 	}
 
 	plain := mustServer(valve.New(valve.Config{Source: fullyObservedHost()}))
-	if got := status(open(plain, valvedef.OpenRequest{TargetLevel: lvl(50)})); got != im.StatusConstraintError {
+	if got := status(open(plain, valvedef.OpenRequest{TargetLevel: lvl(50)})); got != contract.StatusConstraintError {
 		t.Errorf("TargetLevel without LVL = %v, want CONSTRAINT_ERROR", got)
 	}
 }

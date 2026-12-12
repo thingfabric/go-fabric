@@ -14,7 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/camera"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
 )
 
 // unknownReason is WebRTCEndReasonEnum UnknownReason, the reason the node
@@ -136,7 +136,7 @@ func TestProviderPeerGoneWaitsForACommandInFlight(t *testing.T) {
 	}
 	ctx := peer(1, 0x55)
 	resp, err := p.MatterInvoke(ctx, wpdef.CmdSolicitOffer, solicit(wpdef.StreamUsageLiveView))
-	if statusOf(err) != im.StatusSuccess {
+	if statusOf(err) != contract.StatusSuccess {
 		t.Fatalf("solicit: %v", err)
 	}
 	id := resp.(wpdef.SolicitOfferResponse).WebRtcSessionId
@@ -160,7 +160,7 @@ func TestProviderPeerGoneWaitsForACommandInFlight(t *testing.T) {
 	default:
 	}
 	close(port.release)
-	if err := <-answered; statusOf(err) != im.StatusSuccess {
+	if err := <-answered; statusOf(err) != contract.StatusSuccess {
 		t.Fatalf("answer: %v", err)
 	}
 	if err := <-gone; err != nil {
@@ -213,7 +213,7 @@ func TestProviderPeerGoneChecksUnderTheSerialisation(t *testing.T) {
 	}
 	ctx := peer(1, 0x55)
 	resp, err := p.MatterInvoke(ctx, wpdef.CmdSolicitOffer, solicit(wpdef.StreamUsageLiveView))
-	if statusOf(err) != im.StatusSuccess {
+	if statusOf(err) != contract.StatusSuccess {
 		t.Fatalf("solicit: %v", err)
 	}
 	id := resp.(wpdef.SolicitOfferResponse).WebRtcSessionId
@@ -240,7 +240,7 @@ func TestProviderPeerGoneChecksUnderTheSerialisation(t *testing.T) {
 	}()
 	waitGoroutineLocksIn(t, <-header, "camera.(*Provider).EndLostPeer")
 	close(port.release)
-	if err := <-answered; statusOf(err) != im.StatusSuccess {
+	if err := <-answered; statusOf(err) != contract.StatusSuccess {
 		t.Fatalf("answer: %v", err)
 	}
 	if r := <-gone; r.err != nil || r.ran {
@@ -311,7 +311,7 @@ func TestProviderPeerGoneWaitEndsWithItsContext(t *testing.T) {
 	}
 	ctx := peer(1, 0x55)
 	resp, err := p.MatterInvoke(ctx, wpdef.CmdSolicitOffer, solicit(wpdef.StreamUsageLiveView))
-	if statusOf(err) != im.StatusSuccess {
+	if statusOf(err) != contract.StatusSuccess {
 		t.Fatalf("solicit: %v", err)
 	}
 	id := resp.(wpdef.SolicitOfferResponse).WebRtcSessionId
@@ -362,7 +362,7 @@ func TestProviderPeerGoneWaitEndsWithItsContext(t *testing.T) {
 	}
 	released = true
 	close(port.release)
-	if err := <-answered; statusOf(err) != im.StatusSuccess {
+	if err := <-answered; statusOf(err) != contract.StatusSuccess {
 		t.Fatalf("answer: %v", err)
 	}
 	if port.overlap.Load() {

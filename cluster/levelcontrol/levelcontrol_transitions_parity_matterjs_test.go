@@ -433,7 +433,7 @@ func TestMoveAndStop(t *testing.T) {
 
 		err := invoke(t, srv, lvldef.CmdMove, lvldef.MoveRequest{MoveMode: lvldef.MoveModeUp, Rate: nullable(u8(0))})
 		var sce im.StatusCodeError
-		if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusInvalidCommand {
+		if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusInvalidCommand {
 			t.Errorf("Move with Rate 0 = %v, want INVALID_COMMAND", err)
 		}
 		if l := level(t, srv); l != stopped {
@@ -859,7 +859,7 @@ func TestQuiesceAndRefusal(t *testing.T) {
 		d.mu.Unlock()
 		err := invoke(t, srv, lvldef.CmdStep, lvldef.StepRequest{StepMode: lvldef.StepModeUp, StepSize: 1, TransitionTime: spec.NullOf[uint16]()})
 		var sce im.StatusCodeError
-		if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusFailure {
+		if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusFailure {
 			t.Errorf("Step from a null level = %v, want FAILURE", err)
 		}
 	})
@@ -902,10 +902,10 @@ func TestRatedMoveAtANullLevel(t *testing.T) {
 		t.Fatal(err)
 	}
 	var st im.StatusCodeError
-	if err := invoke(t, srv, lvldef.CmdStep, lvldef.StepRequest{StepMode: lvldef.StepModeUp, StepSize: 10, TransitionTime: spec.ValueOf(uint16(10))}); !errors.As(err, &st) || st.MatterStatusCode() != im.StatusFailure {
+	if err := invoke(t, srv, lvldef.CmdStep, lvldef.StepRequest{StepMode: lvldef.StepModeUp, StepSize: 10, TransitionTime: spec.ValueOf(uint16(10))}); !errors.As(err, &st) || st.MatterStatusCode() != contract.StatusFailure {
 		t.Errorf("Step at a null level = %v, want FAILURE", err)
 	}
-	if err := invoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 100, TransitionTime: spec.ValueOf(uint16(10))}); !errors.As(err, &st) || st.MatterStatusCode() != im.StatusFailure {
+	if err := invoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 100, TransitionTime: spec.ValueOf(uint16(10))}); !errors.As(err, &st) || st.MatterStatusCode() != contract.StatusFailure {
 		t.Errorf("MoveToLevel over a TransitionTime at a null level = %v, want FAILURE", err)
 	}
 }

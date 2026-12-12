@@ -237,7 +237,7 @@ func (t *TimeSynchronization) MatterWrite(_ context.Context, attrID datatype.Att
 		}
 		return nil, nil
 	}
-	return nil, spec.Errorf(im.StatusUnsupportedWrite, "core: TimeSynchronization attribute 0x%04X is read-only", attrID)
+	return nil, spec.Errorf(contract.StatusUnsupportedWrite, "core: TimeSynchronization attribute 0x%04X is read-only", attrID)
 }
 
 // timeSyncCmdSetUTCTime is the SetUTCTime command ID (Matter §11.16.9.1).

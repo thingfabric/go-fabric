@@ -12,7 +12,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // hookOnOff is a sceneOnOff that runs during its On/Off command — while
@@ -67,11 +66,11 @@ func TestScenesRecallOfASceneRemovedDuringTheApplyLeavesItInvalid(t *testing.T) 
 					{AttributeId: 0, ValueUnsigned8: new(uint8(1))},
 				}}},
 			}).(core.SceneStatusResponse)
-			if add.Status != im.StatusSuccess {
+			if add.Status != contract.StatusSuccess {
 				t.Fatalf("AddScene: %v", add.Status)
 			}
 			light.during = func() {
-				if r := invoke(t, s, 0x02, scenesdef.RemoveSceneRequest{GroupId: tc.group, SceneId: tc.scene}).(core.SceneStatusResponse); r.Status != im.StatusSuccess {
+				if r := invoke(t, s, 0x02, scenesdef.RemoveSceneRequest{GroupId: tc.group, SceneId: tc.scene}).(core.SceneStatusResponse); r.Status != contract.StatusSuccess {
 					t.Errorf("RemoveScene during the apply: %v", r.Status)
 				}
 			}

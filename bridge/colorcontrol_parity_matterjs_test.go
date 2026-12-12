@@ -158,24 +158,24 @@ func TestColorControlRequestsRefusedAsMatterJS(t *testing.T) {
 		name   string
 		cmd    datatype.CommandID
 		fields func(enc *tlv.Encoder)
-		want   im.StatusCode
+		want   contract.Status
 	}{
 		{"MoveToColor.ColorX above 65279", ccdef.CmdMoveToColor, func(enc *tlv.Encoder) {
 			enc.PutUint(tlv.ContextTag(0), 65280)
-		}, im.StatusConstraintError},
+		}, contract.StatusConstraintError},
 		{"MoveColor.RateX wider than int16", ccdef.CmdMoveColor, func(enc *tlv.Encoder) {
 			enc.PutInt(tlv.ContextTag(0), 40000)
-		}, im.StatusConstraintError},
+		}, contract.StatusConstraintError},
 		{"StepHue.TransitionTime wider than uint8", ccdef.CmdStepHue, func(enc *tlv.Encoder) {
 			enc.PutUint(tlv.ContextTag(2), 256)
-		}, im.StatusConstraintError},
+		}, contract.StatusConstraintError},
 		{"EnhancedMoveToHueAndSaturation.Saturation above 254", ccdef.CmdEnhancedMoveToHueAndSaturation, func(enc *tlv.Encoder) {
 			enc.PutUint(tlv.ContextTag(1), 255)
-		}, im.StatusConstraintError},
-		{"ColorLoopSet without fields", ccdef.CmdColorLoopSet, func(*tlv.Encoder) {}, im.StatusInvalidCommand},
+		}, contract.StatusConstraintError},
+		{"ColorLoopSet without fields", ccdef.CmdColorLoopSet, func(*tlv.Encoder) {}, contract.StatusInvalidCommand},
 		{"StopMoveStep without OptionsOverride", ccdef.CmdStopMoveStep, func(enc *tlv.Encoder) {
 			enc.PutUint(tlv.ContextTag(0), 0)
-		}, im.StatusInvalidCommand},
+		}, contract.StatusInvalidCommand},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

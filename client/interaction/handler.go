@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -61,12 +62,12 @@ func (r *Subscriptions) HandleExchange(x *exchange.Exchange, first *exchange.Mes
 	ctx := r.readingCtx
 	if first.Opcode != im.OpcodeReportData {
 		r.log.Debug("matter.controller.interaction.unsupported_message", slog.Int("opcode", int(first.Opcode)))
-		r.sendStatus(ctx, m, im.StatusInvalidAction)
+		r.sendStatus(ctx, m, contract.StatusInvalidAction)
 		return
 	}
 	done, ok := r.beginReading()
 	if !ok {
-		r.sendStatus(ctx, m, im.StatusInvalidSubscription)
+		r.sendStatus(ctx, m, contract.StatusInvalidSubscription)
 		return
 	}
 	defer done()
@@ -82,7 +83,7 @@ func (r *Subscriptions) HandleExchange(x *exchange.Exchange, first *exchange.Mes
 // sendStatus answers with a StatusResponse — messenger.sendInvalidSubscription
 // (ClientSubscriptionHandler.ts:38, :81, :99 at db91886c) and the
 // InvalidAction answer.
-func (r *Subscriptions) sendStatus(ctx context.Context, m *messenger, status im.StatusCode) {
+func (r *Subscriptions) sendStatus(ctx context.Context, m *messenger, status contract.Status) {
 	if err := m.sendStatus(context.WithoutCancel(ctx), status); err != nil {
 		r.log.Debug("matter.controller.interaction.status_failed", slog.Any("err", err))
 	}
@@ -104,7 +105,7 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 	}
 	if !initial.HasSubscription {
 		r.log.Debug("matter.controller.interaction.report_without_subscription")
-		r.sendStatus(ctx, m, im.StatusInvalidSubscription)
+		r.sendStatus(ctx, m, contract.StatusInvalidSubscription)
 		return nil
 	}
 	session := m.x.Session()
@@ -112,7 +113,7 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 	sub := r.GetPeer(peer, initial.SubscriptionID)
 	if sub == nil {
 		r.log.Info("matter.controller.interaction.report_for_unknown_subscription", slog.Uint64("subscription_id", uint64(initial.SubscriptionID)))
-		r.sendStatus(ctx, m, im.StatusInvalidSubscription)
+		r.sendStatus(ctx, m, contract.StatusInvalidSubscription)
 		return nil
 	}
 	reportNumber := sub.nextReportNumber()
@@ -156,7 +157,7 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 	return readDataReports(ctx, r.log, m, initial, first.Payload, func(rd *im.ReportData) error {
 		if rd != initial && (!rd.HasSubscription || rd.SubscriptionID != initial.SubscriptionID) {
 			r.log.Debug("matter.controller.interaction.report_for_another_subscription", slog.Uint64("subscription_id", uint64(rd.SubscriptionID)))
-			r.sendStatus(ctx, m, im.StatusInvalidSubscription)
+			r.sendStatus(ctx, m, contract.StatusInvalidSubscription)
 			return errStopReports
 		}
 		a.add(rd)

@@ -19,7 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -104,8 +103,8 @@ func TestPin_ValidateRCAC_SubjectVsIssuer(t *testing.T) {
 	}
 	_, ierr := ocBad.MatterInvoke(ctx, 0x0B,
 		opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: subjectMismatch})
-	if specserver.StatusOf(ierr) != im.StatusInvalidCommand {
-		t.Fatalf("AddTrustedRootCertificate(subject-mismatch): status %v (%v), want %v", specserver.StatusOf(ierr), ierr, im.StatusInvalidCommand)
+	if specserver.StatusOf(ierr) != contract.StatusInvalidCommand {
+		t.Fatalf("AddTrustedRootCertificate(subject-mismatch): status %v (%v), want %v", specserver.StatusOf(ierr), ierr, contract.StatusInvalidCommand)
 	}
 	if !errors.Is(ierr, mattercert.ErrInvalidRCAC) {
 		t.Errorf("AddTrustedRootCertificate(subject-mismatch) error = %v, want one wrapping mattercert.ErrInvalidRCAC", ierr)

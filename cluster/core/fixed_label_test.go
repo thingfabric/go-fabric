@@ -38,7 +38,7 @@ func TestParityMatterJS_FixedLabel(t *testing.T) {
 	}
 	_, err = srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), fixedlabeldef.AttrLabelList, spec.List[fixedlabeldef.LabelStruct]{})
 	var sce im.StatusCodeError
-	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
+	if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusUnsupportedWrite {
 		t.Errorf("write LabelList: %v", err)
 	}
 	if empty, err := NewFixedLabel(FixedLabelConfig{}); err != nil || len(empty.MatterDescribe().Attributes) != 1 {

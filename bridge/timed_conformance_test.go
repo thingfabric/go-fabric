@@ -53,7 +53,7 @@ func encodeTimedTestInvokeRequest(t *testing.T, timedRequest bool, paths ...im.C
 // decodeStatusResponseCode extracts the Status field (tag 0) from a
 // StatusResponseMessage body. Mirrors the tag layout in
 // im/timed.go (tagStatusResponseStatus = 0).
-func decodeStatusResponseCode(t *testing.T, body []byte) im.StatusCode {
+func decodeStatusResponseCode(t *testing.T, body []byte) contract.Status {
 	t.Helper()
 	dec := tlv.NewDecoder(body)
 	open, err := dec.Next()
@@ -69,7 +69,7 @@ func decodeStatusResponseCode(t *testing.T, body []byte) im.StatusCode {
 			t.Fatal("decode StatusResponse: no Status (tag 0) field found")
 		}
 		if el.Tag.Kind == tlv.TagKindContext && el.Tag.Number == 0 {
-			return im.StatusCode(el.Uint)
+			return contract.Status(el.Uint)
 		}
 	}
 }
@@ -126,7 +126,7 @@ func TestDispatchInvokeRequest_TimedRequiredWithoutWindow_NeedsTimedInteraction(
 		if rproto.Opcode != im.OpcodeInvokeResponse {
 			t.Fatalf("reply opcode = 0x%02X, want InvokeResponse (0x%02X)", rproto.Opcode, im.OpcodeInvokeResponse)
 		}
-		if status, found := firstStatusIBCode(t, got[hdrLen+protoLen:]); !found || status != im.StatusNeedsTimedInteraction {
+		if status, found := firstStatusIBCode(t, got[hdrLen+protoLen:]); !found || status != contract.StatusNeedsTimedInteraction {
 			t.Errorf("path status = %v (found %v), want StatusNeedsTimedInteraction (0xC6)", status, found)
 		}
 	})
@@ -135,7 +135,7 @@ func TestDispatchInvokeRequest_TimedRequiredWithoutWindow_NeedsTimedInteraction(
 // firstStatusIBCode returns the Status of the first StatusIB in an
 // InvokeResponseMessage: InvokeResponses (tag 1) → InvokeResponseIB →
 // CommandStatusIB (tag 1) → StatusIB (tag 1) → Status (tag 0).
-func firstStatusIBCode(t *testing.T, body []byte) (im.StatusCode, bool) {
+func firstStatusIBCode(t *testing.T, body []byte) (contract.Status, bool) {
 	t.Helper()
 	dec := tlv.NewDecoder(body)
 	var stack []uint64
@@ -161,7 +161,7 @@ func firstStatusIBCode(t *testing.T, body []byte) (im.StatusCode, bool) {
 		}
 		// [anon, 1(array), anon(InvokeResponseIB), 1(CommandStatusIB), 1(StatusIB)] → tag 0
 		if tag == 0 && len(stack) == 5 && stack[1] == 1 && stack[3] == 1 && stack[4] == 1 {
-			return im.StatusCode(el.Uint), true
+			return contract.Status(el.Uint), true
 		}
 	}
 }

@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
-	"thingfabric.dev/go-fabric/im"
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -36,7 +36,7 @@ func TestCheckScheduleSizes(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			err := checkScheduleSizes(c.sc)
 			var se *spec.StatusError
-			if !errors.As(err, &se) || se.Status != im.StatusConstraintError || !strings.Contains(err.Error(), c.reason) {
+			if !errors.As(err, &se) || se.Status != contract.StatusConstraintError || !strings.Contains(err.Error(), c.reason) {
 				t.Fatalf("checkScheduleSizes: %v; want CONSTRAINT_ERROR, %q", err, c.reason)
 			}
 		})

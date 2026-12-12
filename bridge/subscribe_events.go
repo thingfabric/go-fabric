@@ -320,14 +320,14 @@ func withReadAuthority(ctx context.Context, dispatcher im.Dispatcher) context.Co
 	if subject.IsPASE() {
 		return ctx
 	}
-	refuse := func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) im.StatusCode {
-		return im.StatusUnsupportedAccess
+	refuse := func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {
+		return contract.StatusUnsupportedAccess
 	}
 	if !subject.IsPeer() || !im.HasAccessingFabric(subject.Fabric) {
 		return im.WithAuthority(ctx, refuse)
 	}
 	base := ctx
-	return im.WithAuthority(ctx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege datatype.Privilege) im.StatusCode {
+	return im.WithAuthority(ctx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege datatype.Privilege) contract.Status {
 		return dispatcher.CheckACL(base, subject, endpoint, clusterID, privilege)
 	})
 }

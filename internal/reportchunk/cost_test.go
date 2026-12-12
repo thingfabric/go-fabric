@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
@@ -111,7 +112,7 @@ func TestChunkerFillIsTheExactGreedyFill(t *testing.T) {
 	reps := smallReports(500)
 	reps = append(reps[:250], append([]im.AttributeReport{
 		{Path: im.ConcreteAttributePath{Endpoint: 3, Cluster: 0x1F, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}, Value: im.AttributeValue{Value: list}},
-		{Path: im.ConcreteAttributePath{Endpoint: 3, Cluster: 0x1F, Attribute: 9, HasEndpoint: true, HasCluster: true, HasAttribute: true}, IsStatus: true, Status: im.StatusIB{Status: im.StatusUnsupportedAttribute}},
+		{Path: im.ConcreteAttributePath{Endpoint: 3, Cluster: 0x1F, Attribute: 9, HasEndpoint: true, HasCluster: true, HasAttribute: true}, IsStatus: true, Status: im.StatusIB{Status: contract.StatusUnsupportedAttribute}},
 	}, reps[250:]...)...)
 	for _, budget := range []int{200, 1032, 4096, tcpBudget} {
 		t.Run(strconv.Itoa(budget), func(t *testing.T) {

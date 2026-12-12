@@ -17,7 +17,6 @@ import (
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestDEMRefusals walks the remaining refusals of chip's DEM cluster and
@@ -36,14 +35,14 @@ func TestDEMRefusals(t *testing.T) {
 	demWantStatus(t, "write", func() error {
 		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), dem.AttrEsaState, uint64(1))
 		return err
-	}(), im.StatusUnsupportedWrite)
+	}(), contract.StatusUnsupportedWrite)
 	now := demEpoch(time.Now())
 
 	// Null forecast.
-	demWantStatus(t, "start time, no forecast", demInvoke(srv, dem.CmdStartTimeAdjustRequest, dem.StartTimeAdjustRequestRequest{}), im.StatusFailure)
-	demWantStatus(t, "cancel, no forecast", demInvoke(srv, dem.CmdCancelRequest, nil), im.StatusFailure)
-	demWantStatus(t, "modify, no forecast", demInvoke(srv, dem.CmdModifyForecastRequest, dem.ModifyForecastRequestRequest{}), im.StatusFailure)
-	demWantStatus(t, "constraints, no forecast", demInvoke(srv, dem.CmdRequestConstraintBasedForecast, dem.RequestConstraintBasedForecastRequest{}), im.StatusFailure)
+	demWantStatus(t, "start time, no forecast", demInvoke(srv, dem.CmdStartTimeAdjustRequest, dem.StartTimeAdjustRequestRequest{}), contract.StatusFailure)
+	demWantStatus(t, "cancel, no forecast", demInvoke(srv, dem.CmdCancelRequest, nil), contract.StatusFailure)
+	demWantStatus(t, "modify, no forecast", demInvoke(srv, dem.CmdModifyForecastRequest, dem.ModifyForecastRequestRequest{}), contract.StatusFailure)
+	demWantStatus(t, "constraints, no forecast", demInvoke(srv, dem.CmdRequestConstraintBasedForecast, dem.RequestConstraintBasedForecastRequest{}), contract.StatusFailure)
 
 	// A forecast without EarliestStartTime / LatestEndTime: under STA
 	// both are "STA" and the store refuses it, so chip's "no window"
@@ -60,16 +59,16 @@ func TestDEMRefusals(t *testing.T) {
 	if err := srv.SetForecast(f); err != nil {
 		t.Fatal(err)
 	}
-	demWantStatus(t, "start time, before now", demInvoke(srv, dem.CmdStartTimeAdjustRequest, dem.StartTimeAdjustRequestRequest{RequestedStartTime: now - 100}), im.StatusConstraintError)
+	demWantStatus(t, "start time, before now", demInvoke(srv, dem.CmdStartTimeAdjustRequest, dem.StartTimeAdjustRequestRequest{RequestedStartTime: now - 100}), contract.StatusConstraintError)
 	host.fail = errors.New("refused")
 	before := srv.Forecast()
-	demWantStatus(t, "start time, host refusal", demInvoke(srv, dem.CmdStartTimeAdjustRequest, dem.StartTimeAdjustRequestRequest{RequestedStartTime: now + 10}), im.StatusFailure)
+	demWantStatus(t, "start time, host refusal", demInvoke(srv, dem.CmdStartTimeAdjustRequest, dem.StartTimeAdjustRequestRequest{RequestedStartTime: now + 10}), contract.StatusFailure)
 	if after := srv.Forecast(); after.StartTime != before.StartTime || after.ForecastId != before.ForecastId+1 ||
 		after.ForecastUpdateReason != dem.ForecastUpdateReasonInternalOptimization {
 		t.Errorf("after a refused start-time adjustment: %+v", after)
 	}
-	demWantStatus(t, "constraints, host refusal", demInvoke(srv, dem.CmdRequestConstraintBasedForecast, dem.RequestConstraintBasedForecastRequest{}), im.StatusFailure)
-	demWantStatus(t, "pause, host refusal", demInvoke(srv, dem.CmdPauseRequest, dem.PauseRequestRequest{Duration: 20}), im.StatusFailure)
+	demWantStatus(t, "constraints, host refusal", demInvoke(srv, dem.CmdRequestConstraintBasedForecast, dem.RequestConstraintBasedForecastRequest{}), contract.StatusFailure)
+	demWantStatus(t, "pause, host refusal", demInvoke(srv, dem.CmdPauseRequest, dem.PauseRequestRequest{Duration: 20}), contract.StatusFailure)
 	if srv.EsaState() != dem.ESAStateOnline {
 		t.Errorf("ESAState %d after a refused pause", srv.EsaState())
 	}
@@ -86,7 +85,7 @@ func TestDEMRefusals(t *testing.T) {
 	if srv.Forecast().ForecastUpdateReason != dem.ForecastUpdateReasonInternalOptimization {
 		t.Error("the grid opt-out left the forecast's Grid reason")
 	}
-	demWantStatus(t, "grid opted out", demInvoke(srv, dem.CmdPauseRequest, dem.PauseRequestRequest{Duration: 20, Cause: dem.AdjustmentCauseGridOptimization}), im.StatusConstraintError)
+	demWantStatus(t, "grid opted out", demInvoke(srv, dem.CmdPauseRequest, dem.PauseRequestRequest{Duration: 20, Cause: dem.AdjustmentCauseGridOptimization}), contract.StatusConstraintError)
 	if err := srv.SetOptOutState(dem.OptOutStateNoOptOut); err != nil {
 		t.Fatal(err)
 	}
@@ -111,10 +110,10 @@ func TestDEMRefusals(t *testing.T) {
 	g := srv.Forecast()
 	g.ActiveSlotNumber = spec.NullOf[uint16]()
 	_ = srv.SetForecast(g)
-	demWantStatus(t, "pause, no active slot", demInvoke(srv, dem.CmdPauseRequest, dem.PauseRequestRequest{Duration: 20}), im.StatusFailure)
+	demWantStatus(t, "pause, no active slot", demInvoke(srv, dem.CmdPauseRequest, dem.PauseRequestRequest{Duration: 20}), contract.StatusFailure)
 	g.ActiveSlotNumber = spec.ValueOf(uint16(7))
 	_ = srv.SetForecast(g)
-	demWantStatus(t, "pause, active slot beyond", demInvoke(srv, dem.CmdPauseRequest, dem.PauseRequestRequest{Duration: 20}), im.StatusFailure)
+	demWantStatus(t, "pause, active slot beyond", demInvoke(srv, dem.CmdPauseRequest, dem.PauseRequestRequest{Duration: 20}), contract.StatusFailure)
 	g.ActiveSlotNumber = spec.ValueOf(uint16(0))
 	// A slot without SlotIsPausable, chip's "pause fields" refusal
 	// (Cluster.cpp:562-578), cannot be stored under PAU, whose field it is
@@ -126,12 +125,12 @@ func TestDEMRefusals(t *testing.T) {
 	if err := srv.SetEsaState(dem.ESAStateFault); err != nil {
 		t.Fatal(err)
 	}
-	demWantStatus(t, "pause, faulted", demInvoke(srv, dem.CmdPauseRequest, dem.PauseRequestRequest{Duration: 20}), im.StatusConstraintError)
-	demWantStatus(t, "resume, not paused", demInvoke(srv, dem.CmdResumeRequest, nil), im.StatusInvalidInState)
+	demWantStatus(t, "pause, faulted", demInvoke(srv, dem.CmdPauseRequest, dem.PauseRequestRequest{Duration: 20}), contract.StatusConstraintError)
+	demWantStatus(t, "resume, not paused", demInvoke(srv, dem.CmdResumeRequest, nil), contract.StatusInvalidInState)
 	if err := srv.SetEsaState(dem.ESAStatePaused); err != nil {
 		t.Fatal(err)
 	}
-	demWantStatus(t, "resume, no pause running", demInvoke(srv, dem.CmdResumeRequest, nil), im.StatusFailure)
+	demWantStatus(t, "resume, no pause running", demInvoke(srv, dem.CmdResumeRequest, nil), contract.StatusFailure)
 	if err := srv.SetEsaState(dem.ESAStateOnline); err != nil {
 		t.Fatal(err)
 	}
@@ -151,11 +150,11 @@ func TestDEMRefusals(t *testing.T) {
 	if err := demInvoke(srv3, dem.CmdRequestConstraintBasedForecast, dem.RequestConstraintBasedForecastRequest{Cause: dem.AdjustmentCauseLocalOptimization}); err != nil {
 		t.Fatal(err)
 	}
-	demWantStatus(t, "cancel, host refusal", demInvoke(srv3, dem.CmdCancelRequest, nil), im.StatusFailure)
+	demWantStatus(t, "cancel, host refusal", demInvoke(srv3, dem.CmdCancelRequest, nil), contract.StatusFailure)
 	if err := demInvoke(srv3, dem.CmdPowerAdjustRequest, dem.PowerAdjustRequestRequest{Power: 10000000, Duration: 20}); err != nil {
 		t.Fatal(err)
 	}
-	demWantStatus(t, "cancel adjustment, host refusal", demInvoke(srv3, dem.CmdCancelPowerAdjustRequest, nil), im.StatusFailure)
+	demWantStatus(t, "cancel adjustment, host refusal", demInvoke(srv3, dem.CmdCancelPowerAdjustRequest, nil), contract.StatusFailure)
 	if changed == 0 {
 		t.Error("no change reported")
 	}
@@ -272,8 +271,8 @@ func TestEvseTransitions(t *testing.T) {
 		if srv.SupplyState() != evse.SupplyStateDisabled {
 			t.Errorf("SupplyState %d after a past ChargingEnabledUntil", srv.SupplyState())
 		}
-		demWantStatus(t, "malformed discharging", demInvoke(srv, evse.CmdEnableDischarging, 1), im.StatusInvalidCommand)
-		demWantStatus(t, "malformed targets", demInvoke(srv, evse.CmdSetTargets, 1), im.StatusInvalidCommand)
+		demWantStatus(t, "malformed discharging", demInvoke(srv, evse.CmdEnableDischarging, 1), contract.StatusInvalidCommand)
+		demWantStatus(t, "malformed targets", demInvoke(srv, evse.CmdSetTargets, 1), contract.StatusInvalidCommand)
 		// A write to another writable attribute, and an unchanged user limit.
 		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), evse.AttrRandomizationDelayWindow, uint64(60)); err != nil {
 			t.Error(err)
@@ -296,8 +295,8 @@ func TestEvseSoCTargets(t *testing.T) {
 	set := func(tg evse.ChargingTargetStruct) error {
 		return demInvoke(srv, evse.CmdSetTargets, evse.SetTargetsRequest{ChargingTargetSchedules: []evse.ChargingTargetScheduleStruct{{DayOfWeekForSequence: 1, ChargingTargets: []evse.ChargingTargetStruct{tg}}}})
 	}
-	demWantStatus(t, "no SoC", set(target(60, nil, &added)), im.StatusInvalidCommand)
-	demWantStatus(t, "SoC above 100", set(target(60, &over, nil)), im.StatusConstraintError)
+	demWantStatus(t, "no SoC", set(target(60, nil, &added)), contract.StatusInvalidCommand)
+	demWantStatus(t, "SoC above 100", set(target(60, &over, nil)), contract.StatusConstraintError)
 	fifty := uint8(50)
 	if err := set(target(60, &fifty, nil)); err != nil {
 		t.Fatal(err)

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
@@ -21,7 +22,7 @@ import (
 
 // decodeStatusResponsePayload reads the Status of an IM StatusResponse
 // body.
-func decodeStatusResponsePayload(t *testing.T, payload []byte) im.StatusCode {
+func decodeStatusResponsePayload(t *testing.T, payload []byte) contract.Status {
 	t.Helper()
 	sr, err := im.UnmarshalStatusResponseTLV(tlv.NewDecoder(payload))
 	if err != nil {
@@ -61,7 +62,7 @@ func TestReadRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing.T) {
 		if proto.Opcode != im.OpcodeStatusResponse {
 			t.Fatalf("reply opcode = %#x, want StatusResponse %#x (the oversized read was served instead of rejected)", proto.Opcode, im.OpcodeStatusResponse)
 		}
-		if got := decodeStatusResponsePayload(t, body); got != im.StatusPathsExhausted {
+		if got := decodeStatusResponsePayload(t, body); got != contract.StatusPathsExhausted {
 			t.Errorf("status = %v, want PathsExhausted", got)
 		}
 	})
@@ -99,7 +100,7 @@ func TestSubscribeRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing
 		if proto.Opcode != im.OpcodeStatusResponse {
 			t.Fatalf("reply opcode = %#x, want StatusResponse %#x (the oversized subscribe was served instead of rejected)", proto.Opcode, im.OpcodeStatusResponse)
 		}
-		if got := decodeStatusResponsePayload(t, body); got != im.StatusPathsExhausted {
+		if got := decodeStatusResponsePayload(t, body); got != contract.StatusPathsExhausted {
 			t.Errorf("status = %v, want PathsExhausted", got)
 		}
 	})
@@ -140,7 +141,7 @@ func TestSubscribeCountsItsPathsBeforeValidatingThem(t *testing.T) {
 		if proto.Opcode != im.OpcodeStatusResponse {
 			t.Fatalf("reply opcode = %#x, want StatusResponse %#x", proto.Opcode, im.OpcodeStatusResponse)
 		}
-		if got := decodeStatusResponsePayload(t, body); got != im.StatusPathsExhausted {
+		if got := decodeStatusResponsePayload(t, body); got != contract.StatusPathsExhausted {
 			t.Errorf("status = %v, want PathsExhausted: the count is checked before the paths", got)
 		}
 	})

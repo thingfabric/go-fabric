@@ -22,7 +22,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -332,8 +331,8 @@ func TestBasicInfo_WriteNodeLabelTooLong(t *testing.T) {
 	b := newValidBasicInfo(t)
 	long := strings.Repeat("x", 33)
 	_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005, long)
-	if specserver.StatusOf(err) != im.StatusConstraintError {
-		t.Fatalf("NodeLabel > 32 bytes: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
+	if specserver.StatusOf(err) != contract.StatusConstraintError {
+		t.Fatalf("NodeLabel > 32 bytes: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusConstraintError)
 	}
 }
 
@@ -341,8 +340,8 @@ func TestBasicInfo_WriteNodeLabelWrongType(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
 	_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005, 42)
-	if specserver.StatusOf(err) != im.StatusConstraintError {
-		t.Fatalf("NodeLabel of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
+	if specserver.StatusOf(err) != contract.StatusConstraintError {
+		t.Fatalf("NodeLabel of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusConstraintError)
 	}
 }
 
@@ -364,8 +363,8 @@ func TestBasicInfo_WriteLocationWrongLength(t *testing.T) {
 	b := newValidBasicInfo(t)
 	for _, s := range []string{"", "D", "DEU", "DEUU"} {
 		_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0006, s)
-		if specserver.StatusOf(err) != im.StatusConstraintError {
-			t.Errorf("Location=%q (len=%d): status %v (%v), want %v", s, len(s), specserver.StatusOf(err), err, im.StatusConstraintError)
+		if specserver.StatusOf(err) != contract.StatusConstraintError {
+			t.Errorf("Location=%q (len=%d): status %v (%v), want %v", s, len(s), specserver.StatusOf(err), err, contract.StatusConstraintError)
 		}
 	}
 }
@@ -376,8 +375,8 @@ func TestBasicInfo_WriteReadOnlyAttrReturnsErrBasicInfoUnknown(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	// VendorID (0x0002) is read-only.
 	_, err := b.MatterWrite(ctx, 0x0002, uint16(0x9999))
-	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Fatalf("read-only VendorID: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedWrite {
+		t.Fatalf("read-only VendorID: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedWrite)
 	}
 	// errBasicInfoUnknown is unexported; verify the error chain contains a non-nil wrapped err.
 	// We can only check that errors.Is doesn't panic and that err is non-nil (already checked).
@@ -388,8 +387,8 @@ func TestBasicInfo_WriteReadOnlyAttrSentinelViaIs(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
 	_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004, uint16(1))
-	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Fatalf("read-only ProductID: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if specserver.StatusOf(err) != contract.StatusUnsupportedWrite {
+		t.Fatalf("read-only ProductID: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedWrite)
 	}
 	// errBasicInfoUnknown is unexported, but we can check it is wrapped.
 	if se, ok := errors.AsType[*spec.StatusError](err); !ok || len(se.Unwrap()) == 0 {
@@ -503,8 +502,8 @@ func TestBasicInfo_InvokeReturnsError(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, cmdID := range []uint32{0x00, 0x01, 0xFF} {
 		_, err := b.MatterInvoke(ctx, datatype.CommandID(cmdID), nil)
-		if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
-			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
+		if specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
+			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, contract.StatusUnsupportedCommand)
 		}
 	}
 }
@@ -1077,8 +1076,8 @@ func TestBasicInfo_MatterWrite_LocationTypeMismatch(t *testing.T) {
 	bi := newValidBasicInfo(t)
 	const attrLocation = 0x0006
 	_, err := bi.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), attrLocation, uint32(42))
-	if specserver.StatusOf(err) != im.StatusConstraintError {
-		t.Fatalf("MatterWrite(Location, uint32): status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
+	if specserver.StatusOf(err) != contract.StatusConstraintError {
+		t.Fatalf("MatterWrite(Location, uint32): status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusConstraintError)
 	}
 }
 
@@ -1416,8 +1415,8 @@ func TestBasicInfo_LocalConfigDisabledWriteIsUnsupportedAttribute(t *testing.T) 
 	b.SetOnPersistentWrite(func(string, string) error { calls++; return nil })
 	before := b.MatterDataVersion()
 	_, err = b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0010, true)
-	var sc interface{ MatterStatusCode() im.StatusCode }
-	if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusUnsupportedAttribute {
+	var sc interface{ MatterStatusCode() contract.Status }
+	if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusUnsupportedAttribute {
 		t.Fatalf("LocalConfigDisabled write = %v, want UNSUPPORTED_ATTRIBUTE", err)
 	}
 	if b.MatterDataVersion() != before {

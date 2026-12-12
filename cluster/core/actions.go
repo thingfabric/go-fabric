@@ -16,7 +16,6 @@ import (
 	actionsdef "thingfabric.dev/go-fabric/cluster/spec/actions"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // actionsMaxListLength bounds ActionList and EndpointLists: connectedhomeip
@@ -188,14 +187,14 @@ func (a *Actions) changed(attrID datatype.AttributeID) {
 func (a *Actions) invoke(ctx context.Context, cmd datatype.CommandID, fields any) error {
 	req, ok := actionRequest(cmd, fields)
 	if !ok {
-		return spec.Errorf(im.StatusInvalidCommand, "Actions: command 0x%02X payload %T", cmd, fields)
+		return spec.Errorf(contract.StatusInvalidCommand, "Actions: command 0x%02X payload %T", cmd, fields)
 	}
 	action, found := a.findAction(req.ActionID)
 	if !found {
-		return spec.Errorf(im.StatusNotFound, "Actions: no action 0x%04X", req.ActionID)
+		return spec.Errorf(contract.StatusNotFound, "Actions: no action 0x%04X", req.ActionID)
 	}
 	if uint32(action.SupportedCommands)&(1<<cmd) == 0 {
-		return spec.Errorf(im.StatusInvalidCommand, "Actions: action 0x%04X does not support command 0x%02X", req.ActionID, cmd)
+		return spec.Errorf(contract.StatusInvalidCommand, "Actions: action 0x%04X does not support command 0x%02X", req.ActionID, cmd)
 	}
 	if err := a.host.HandleAction(ctx, req); err != nil {
 		return fmt.Errorf("core: Actions: %w", err)

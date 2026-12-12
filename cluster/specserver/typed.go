@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The typed layer: script/clustergen generates, beside each cluster
@@ -255,7 +254,7 @@ func HandlerOf[Req, Resp any](fn func(ctx context.Context, req Req) (Resp, error
 			}
 		}
 		if !ok {
-			return nil, spec.Errorf(im.StatusInvalidCommand, "specserver: request payload %T, want %T", fields, req)
+			return nil, spec.Errorf(contract.StatusInvalidCommand, "specserver: request payload %T, want %T", fields, req)
 		}
 		resp, err := fn(ctx, req)
 		if err != nil {

@@ -16,7 +16,6 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -76,7 +75,7 @@ func TestGroupKeyManagementCommandsOverTheWire(t *testing.T) {
 
 		// KeySetWrite with GroupKeyMulticastPolicy=AllNodes: matter.js 452d6f5c
 		// accepts any policy and ignores it.
-		if _, _, status, isStatus := invokeResult(t, h.invoke(0, gkmCluster, gkmCmdKeySetWrite, putKeySet(0x01A1, key, 2220000, 1))); !isStatus || status != im.StatusSuccess {
+		if _, _, status, isStatus := invokeResult(t, h.invoke(0, gkmCluster, gkmCmdKeySetWrite, putKeySet(0x01A1, key, 2220000, 1))); !isStatus || status != contract.StatusSuccess {
 			t.Fatalf("KeySetWrite status = %v (isStatus=%v), want Success", status, isStatus)
 		}
 		stored, err := h.store.GetGroupKeySet(t.Context(), h.fabric, 0x01A1)
@@ -123,14 +122,14 @@ func TestGroupKeyManagementCommandsOverTheWire(t *testing.T) {
 		}
 
 		// KeySetRemove, then KeySetRead answers NotFound.
-		if _, _, status, _ := invokeResult(t, h.invoke(0, gkmCluster, gkmCmdKeySetRemove, putUint16Field(0x01A1))); status != im.StatusSuccess {
+		if _, _, status, _ := invokeResult(t, h.invoke(0, gkmCluster, gkmCmdKeySetRemove, putUint16Field(0x01A1))); status != contract.StatusSuccess {
 			t.Fatalf("KeySetRemove status = %v, want Success", status)
 		}
-		if _, _, status, _ := invokeResult(t, h.invoke(0, gkmCluster, gkmCmdKeySetRead, putUint16Field(0x01A1))); status != im.StatusNotFound {
+		if _, _, status, _ := invokeResult(t, h.invoke(0, gkmCluster, gkmCmdKeySetRead, putUint16Field(0x01A1))); status != contract.StatusNotFound {
 			t.Fatalf("KeySetRead after remove status = %v, want NotFound", status)
 		}
 		// Key set 0 cannot be removed.
-		if _, _, status, _ := invokeResult(t, h.invoke(0, gkmCluster, gkmCmdKeySetRemove, putUint16Field(0))); status != im.StatusInvalidCommand {
+		if _, _, status, _ := invokeResult(t, h.invoke(0, gkmCluster, gkmCmdKeySetRemove, putUint16Field(0))); status != contract.StatusInvalidCommand {
 			t.Fatalf("KeySetRemove(0) status = %v, want InvalidCommand", status)
 		}
 	})
@@ -150,10 +149,10 @@ func TestGroupKeyManagementMalformedPayloadsOverTheWire(t *testing.T) {
 			name   string
 			cmd    datatype.CommandID
 			fields func(enc *tlv.Encoder)
-			want   im.StatusCode
+			want   contract.Status
 		}{
-			{"KeySetWrite without GroupKeySet", gkmCmdKeySetWrite, nil, im.StatusInvalidCommand},
-			{"KeySetWrite GroupKeySet not a struct", gkmCmdKeySetWrite, func(enc *tlv.Encoder) { enc.PutUint(tlv.ContextTag(0), 1) }, im.StatusInvalidCommand},
+			{"KeySetWrite without GroupKeySet", gkmCmdKeySetWrite, nil, contract.StatusInvalidCommand},
+			{"KeySetWrite GroupKeySet not a struct", gkmCmdKeySetWrite, func(enc *tlv.Encoder) { enc.PutUint(tlv.ContextTag(0), 1) }, contract.StatusInvalidCommand},
 			{"KeySetWrite missing EpochStartTime0", gkmCmdKeySetWrite, func(enc *tlv.Encoder) {
 				enc.StartStruct(tlv.ContextTag(0))
 				enc.PutUint(tlv.ContextTag(0), 5)
@@ -163,10 +162,10 @@ func TestGroupKeyManagementMalformedPayloadsOverTheWire(t *testing.T) {
 					enc.PutNull(tlv.ContextTag(tag))
 				}
 				_ = enc.EndContainer()
-			}, im.StatusInvalidCommand},
-			{"KeySetWrite short epoch key", gkmCmdKeySetWrite, putKeySet(5, make([]byte, 15), 10, 0), im.StatusConstraintError},
-			{"KeySetRead without id", gkmCmdKeySetRead, nil, im.StatusInvalidCommand},
-			{"KeySetRemove id is a string", gkmCmdKeySetRemove, func(enc *tlv.Encoder) { enc.PutUTF8(tlv.ContextTag(0), "x") }, im.StatusInvalidCommand},
+			}, contract.StatusInvalidCommand},
+			{"KeySetWrite short epoch key", gkmCmdKeySetWrite, putKeySet(5, make([]byte, 15), 10, 0), contract.StatusConstraintError},
+			{"KeySetRead without id", gkmCmdKeySetRead, nil, contract.StatusInvalidCommand},
+			{"KeySetRemove id is a string", gkmCmdKeySetRemove, func(enc *tlv.Encoder) { enc.PutUTF8(tlv.ContextTag(0), "x") }, contract.StatusInvalidCommand},
 		}
 		for _, tc := range cases {
 			_, _, status, isStatus := invokeResult(t, h.invoke(0, gkmCluster, tc.cmd, tc.fields))

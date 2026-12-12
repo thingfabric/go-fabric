@@ -13,8 +13,8 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The cases of matterjs-server's CameraStreamManagerTest.ts:5602-7815 at
@@ -291,7 +291,7 @@ func sliceCAllocating(state *cameraState, ids ...uint16) (*manager, *fakeIO, *cl
 		mu.Lock()
 		defer mu.Unlock()
 		if len(remaining) == 0 {
-			return nil, statusErr(im.StatusResourceExhausted)
+			return nil, statusErr(contract.StatusResourceExhausted)
 		}
 		next := remaining[0]
 		remaining = remaining[1:]
@@ -504,7 +504,7 @@ func TestSliceCSnapshotParityMatterjsServer(t *testing.T) { //nolint:gocognit,go
 				defer mu.Unlock()
 				attempts++
 				if attempts == 1 {
-					return nil, statusErr(im.StatusDynamicConstraintError)
+					return nil, statusErr(contract.StatusDynamicConstraintError)
 				}
 				return csdef.SnapshotStreamAllocateResponse{SnapshotStreamId: 3}, nil
 			case cmdCaptureSnapshot:
@@ -522,10 +522,10 @@ func TestSliceCSnapshotParityMatterjsServer(t *testing.T) { //nolint:gocognit,go
 			if r.command != cmdSnapshotStreamAllocate {
 				return nil, nil
 			}
-			return nil, statusErr(im.StatusConstraintError)
+			return nil, statusErr(contract.StatusConstraintError)
 		})
 		e := sliceCAs[*IncompatibleError](t, sliceCSnapshotErr(t, m, snapshotArgs{}))
-		if e.DeviceStatus == nil || *e.DeviceStatus != im.StatusConstraintError {
+		if e.DeviceStatus == nil || *e.DeviceStatus != contract.StatusConstraintError {
 			t.Errorf("device status = %v, want ConstraintError", e.DeviceStatus)
 		}
 		sliceCEq(t, "allocate attempts", sliceCCount(io, cmdSnapshotStreamAllocate), 1)
@@ -536,7 +536,7 @@ func TestSliceCSnapshotParityMatterjsServer(t *testing.T) { //nolint:gocognit,go
 			if r.command != cmdSnapshotStreamAllocate {
 				return nil, nil
 			}
-			return nil, statusErr(im.StatusResourceExhausted)
+			return nil, statusErr(contract.StatusResourceExhausted)
 		})
 		sliceCAs[*ExhaustedError](t, sliceCSnapshotErr(t, m, snapshotArgs{}))
 	})
@@ -547,7 +547,7 @@ func TestSliceCSnapshotParityMatterjsServer(t *testing.T) { //nolint:gocognit,go
 			case cmdSnapshotStreamAllocate:
 				return csdef.SnapshotStreamAllocateResponse{SnapshotStreamId: 3}, nil
 			case cmdCaptureSnapshot:
-				return nil, statusErr(im.StatusResourceExhausted)
+				return nil, statusErr(contract.StatusResourceExhausted)
 			}
 			return nil, nil
 		})
@@ -555,7 +555,7 @@ func TestSliceCSnapshotParityMatterjsServer(t *testing.T) { //nolint:gocognit,go
 	})
 
 	t.Run("propagates a snapshot rejection the ladder does not know how to react to", func(t *testing.T) {
-		const unsupported = im.StatusCode(0x81)
+		const unsupported = contract.Status(0x81)
 		m, _, _ := managerWith(fixtureState(), func(r *recordedInvoke) (any, error) {
 			if r.command != cmdSnapshotStreamAllocate {
 				return nil, nil
@@ -579,7 +579,7 @@ func TestSliceCSnapshotParityMatterjsServer(t *testing.T) { //nolint:gocognit,go
 				defer mu.Unlock()
 				attempts++
 				if attempts == 1 {
-					return nil, statusErr(im.StatusDynamicConstraintError)
+					return nil, statusErr(contract.StatusDynamicConstraintError)
 				}
 				return csdef.SnapshotStreamAllocateResponse{SnapshotStreamId: 3}, nil
 			case cmdCaptureSnapshot:
@@ -618,7 +618,7 @@ func TestSliceCSnapshotParityMatterjsServer(t *testing.T) { //nolint:gocognit,go
 				defer mu.Unlock()
 				attempts++
 				if attempts == 1 {
-					return nil, statusErr(im.StatusDynamicConstraintError)
+					return nil, statusErr(contract.StatusDynamicConstraintError)
 				}
 				return csdef.SnapshotStreamAllocateResponse{SnapshotStreamId: 3}, nil
 			case cmdCaptureSnapshot:
@@ -637,7 +637,7 @@ func TestSliceCSnapshotParityMatterjsServer(t *testing.T) { //nolint:gocognit,go
 			case cmdSnapshotStreamAllocate:
 				return csdef.SnapshotStreamAllocateResponse{SnapshotStreamId: 3}, nil
 			case cmdCaptureSnapshot:
-				return nil, statusErr(im.StatusResourceExhausted)
+				return nil, statusErr(contract.StatusResourceExhausted)
 			}
 			return nil, nil
 		})
@@ -669,7 +669,7 @@ func TestSliceCSnapshotParityMatterjsServer(t *testing.T) { //nolint:gocognit,go
 		m, io, _ := managerWith(encoderTaken, func(r *recordedInvoke) (any, error) {
 			switch r.command {
 			case cmdSnapshotStreamAllocate:
-				return nil, statusErr(im.StatusResourceExhausted)
+				return nil, statusErr(contract.StatusResourceExhausted)
 			case cmdCaptureSnapshot:
 				return small, nil
 			}
@@ -775,7 +775,7 @@ func TestSliceCSnapshotParityMatterjsServer(t *testing.T) { //nolint:gocognit,go
 				return csdef.SnapshotStreamAllocateResponse{SnapshotStreamId: 3}, nil
 			case cmdCaptureSnapshot:
 				if r.fields.(csdef.CaptureSnapshotRequest).SnapshotStreamId.Value == 8 {
-					return nil, statusErr(im.StatusNotFound)
+					return nil, statusErr(contract.StatusNotFound)
 				}
 				return full, nil
 			}
@@ -834,12 +834,12 @@ func TestSliceCCameraNotSupportedParityMatterjsServer(t *testing.T) {
 // (CameraStreamManagerTest.ts:6619-6783, matterjs-server at 0bd06f2). The
 // error-104 message text is the host's wire; the fields are asserted.
 func TestSliceCReleaseStreamParityMatterjsServer(t *testing.T) {
-	refuse := func(s im.StatusCode) func(*recordedInvoke) (any, error) {
+	refuse := func(s contract.Status) func(*recordedInvoke) (any, error) {
 		return func(*recordedInvoke) (any, error) { return nil, statusErr(s) }
 	}
 
 	t.Run("refuses to release a stream the device still references, naming the count it read", func(t *testing.T) {
-		m, io, _ := managerWith(sliceCWithVideo(liveStream(1, 1)), refuse(im.StatusInvalidInState))
+		m, io, _ := managerWith(sliceCWithVideo(liveStream(1, 1)), refuse(contract.StatusInvalidInState))
 		err := sliceCRelease(t, m, StreamVideo, 1)
 		if !errors.Is(err, ErrStreamInUse) {
 			t.Fatalf("error %v, want ErrStreamInUse", err)
@@ -864,12 +864,12 @@ func TestSliceCReleaseStreamParityMatterjsServer(t *testing.T) {
 	})
 
 	t.Run("answers the camera's own INVALID_IN_STATE with the in-use error, not the generic one", func(t *testing.T) {
-		m, _, _ := managerWith(sliceCWithVideo(liveStream(1, 0)), refuse(im.StatusInvalidInState))
+		m, _, _ := managerWith(sliceCWithVideo(liveStream(1, 0)), refuse(contract.StatusInvalidInState))
 		e := sliceCAs[*InUseError](t, sliceCRelease(t, m, StreamVideo, 1))
 		sliceCEq(t, "stream", e.StreamID, 1)
 		sliceCEq(t, "reference count (none stated)", e.ReferenceCount, 0)
 		status, ok := deviceStatusOf(e.Unwrap())
-		if !ok || status != im.StatusInvalidInState {
+		if !ok || status != contract.StatusInvalidInState {
 			t.Errorf("cause %v, want the device's INVALID_IN_STATE", e.Unwrap())
 		}
 	})
@@ -877,10 +877,10 @@ func TestSliceCReleaseStreamParityMatterjsServer(t *testing.T) {
 	t.Run("forwards the camera's own refusal rather than deciding for it", func(t *testing.T) {
 		foreign := liveStream(1, 0)
 		foreign.streamUsage = csdef.StreamUsageInternal
-		m, _, _ := managerWith(sliceCWithVideo(foreign), refuse(im.StatusDynamicConstraintError))
+		m, _, _ := managerWith(sliceCWithVideo(foreign), refuse(contract.StatusDynamicConstraintError))
 		err := sliceCRelease(t, m, StreamVideo, 1)
 		status, ok := deviceStatusOf(err)
-		if !ok || status != im.StatusDynamicConstraintError {
+		if !ok || status != contract.StatusDynamicConstraintError {
 			t.Errorf("error %v, want the device's DYNAMIC_CONSTRAINT_ERROR", err)
 		}
 	})
@@ -896,7 +896,7 @@ func TestSliceCLeasesParityMatterjsServer(t *testing.T) { //nolint:gocognit,gocy
 				return nil, nil
 			}
 			if r.fields.(csdef.VideoStreamAllocateRequest).StreamUsage == liveView {
-				return nil, statusErr(im.StatusResourceExhausted)
+				return nil, statusErr(contract.StatusResourceExhausted)
 			}
 			return csdef.VideoStreamAllocateResponse{VideoStreamId: id}, nil
 		}
@@ -937,7 +937,7 @@ func TestSliceCLeasesParityMatterjsServer(t *testing.T) { //nolint:gocognit,gocy
 	t.Run("leases nothing when the only stream left fails the caller's bounds", func(t *testing.T) {
 		otherCodec := reusable
 		otherCodec.videoCodec, otherCodec.referenceCount = csdef.VideoCodecVvc, 1
-		m, _, _ := managerWith(sliceCWithVideo(otherCodec), func(*recordedInvoke) (any, error) { return nil, statusErr(im.StatusResourceExhausted) })
+		m, _, _ := managerWith(sliceCWithVideo(otherCodec), func(*recordedInvoke) (any, error) { return nil, statusErr(contract.StatusResourceExhausted) })
 		_, err := sliceCResolve(t, m, liveView, nil)
 		sliceCAs[*ExhaustedError](t, err)
 		sliceCEq(t, "leased endpoints", m.leasedEndpoints(), 0)
@@ -946,7 +946,7 @@ func TestSliceCLeasesParityMatterjsServer(t *testing.T) { //nolint:gocognit,gocy
 	t.Run("leases a foreign stream the degraded rung hands out", func(t *testing.T) {
 		busy := reusable
 		busy.referenceCount, busy.maxResolution = 1, resolution{3840, 2160}
-		m, _, _ := managerWith(sliceCWithVideo(busy), func(*recordedInvoke) (any, error) { return nil, statusErr(im.StatusResourceExhausted) })
+		m, _, _ := managerWith(sliceCWithVideo(busy), func(*recordedInvoke) (any, error) { return nil, statusErr(contract.StatusResourceExhausted) })
 		r := sliceCLiveView(t, m)
 		sliceCEq(t, "degraded", r.degraded, true)
 		sliceCEq(t, "provenance", r.provenance, ProvenanceAdopted)
@@ -1031,7 +1031,7 @@ func TestSliceCLeasesParityMatterjsServer(t *testing.T) { //nolint:gocognit,gocy
 	t.Run("holds no entry for an endpoint that only ever gave up a foreign stream", func(t *testing.T) {
 		m, io, _ := managerWith(sliceCWithVideo(sliceCForeign()), func(r *recordedInvoke) (any, error) {
 			if r.command == cmdVideoStreamAllocate {
-				return nil, statusErr(im.StatusResourceExhausted)
+				return nil, statusErr(contract.StatusResourceExhausted)
 			}
 			return nil, nil
 		})
@@ -1068,11 +1068,11 @@ func TestSliceCLeasesParityMatterjsServer(t *testing.T) { //nolint:gocognit,gocy
 					return csdef.VideoStreamAllocateResponse{VideoStreamId: 21}, nil
 				}
 				if freed == 0 {
-					return nil, statusErr(im.StatusResourceExhausted)
+					return nil, statusErr(contract.StatusResourceExhausted)
 				}
 				return csdef.VideoStreamAllocateResponse{VideoStreamId: 20}, nil
 			case cmdAudioStreamAllocate:
-				return nil, statusErr(im.StatusConstraintError)
+				return nil, statusErr(contract.StatusConstraintError)
 			}
 			return nil, nil
 		})
@@ -1118,7 +1118,7 @@ func TestSliceCLeasesParityMatterjsServer(t *testing.T) { //nolint:gocognit,gocy
 				return csdef.VideoStreamAllocateResponse{VideoStreamId: 20}, nil
 			}
 			if freed == 0 {
-				return nil, statusErr(im.StatusResourceExhausted)
+				return nil, statusErr(contract.StatusResourceExhausted)
 			}
 			narrowed := held
 			narrowed.minResolution = resolution{1920, 1080}
@@ -1157,7 +1157,7 @@ func TestSliceCReuseBeforeTheDeviceHasReportedParityMatterjsServer(t *testing.T)
 		})
 	}
 	watermark := func(on bool) *videoHints { return &videoHints{overlays: overlayBounds{watermark: flagOf(on)}} }
-	leasedProbe := func(deallocate im.StatusCode) *manager {
+	leasedProbe := func(deallocate contract.Status) *manager {
 		m, _, _ := managerWith(empty(), func(r *recordedInvoke) (any, error) {
 			switch r.command {
 			case cmdVideoStreamAllocate:
@@ -1318,7 +1318,7 @@ func TestSliceCReuseBeforeTheDeviceHasReportedParityMatterjsServer(t *testing.T)
 	})
 
 	t.Run("keeps the lease when the camera refuses the release as in use", func(t *testing.T) {
-		m := leasedProbe(im.StatusInvalidInState)
+		m := leasedProbe(contract.StatusInvalidInState)
 		sliceCLiveView(t, m)
 		sliceCEq(t, "leased endpoints", m.leasedEndpoints(), 1)
 		if err := sliceCRelease(t, m, StreamVideo, 9); !errors.Is(err, ErrStreamInUse) {
@@ -1328,11 +1328,11 @@ func TestSliceCReuseBeforeTheDeviceHasReportedParityMatterjsServer(t *testing.T)
 	})
 
 	t.Run("drops the lease when the camera states it has no such stream", func(t *testing.T) {
-		m := leasedProbe(im.StatusNotFound)
+		m := leasedProbe(contract.StatusNotFound)
 		sliceCLiveView(t, m)
 		sliceCEq(t, "leased endpoints", m.leasedEndpoints(), 1)
 		err := sliceCRelease(t, m, StreamVideo, 9)
-		if !statusIs(err, im.StatusNotFound) {
+		if !statusIs(err, contract.StatusNotFound) {
 			t.Fatalf("error %v, want the device's NOT_FOUND", err)
 		}
 		sliceCEq(t, "leased endpoints after", m.leasedEndpoints(), 0)
