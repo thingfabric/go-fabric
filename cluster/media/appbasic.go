@@ -98,9 +98,3 @@ func readAppBasic(srv *specserver.Server) AppBasicState {
 	st, _ := c.Interface().(AppBasicState)
 	return st
 }
-
-// SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
-func (s *AppBasicServer) SetAttributes(patch specserver.Patch) error {
-	values := patch.AttributeValues()
-	return s.setAttributes(values)
-}

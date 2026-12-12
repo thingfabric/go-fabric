@@ -65,9 +65,3 @@ func NewOutputs(cfg OutputsConfig) (*OutputsServer, error) {
 	}
 	return s, nil
 }
-
-// SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
-func (s *OutputsServer) SetAttributes(patch specserver.Patch) error {
-	values := patch.AttributeValues()
-	return s.setAttributes(values)
-}
