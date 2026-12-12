@@ -516,7 +516,8 @@ exists only while a backup runs:
 1. **Snapshot before the copy.** The host's pre-backup hook asks the
    running daemon for the snapshot, `SnapshotStore` into a file in the
    backed-up directory under a name the exclusion below does not match
-   (`node.snapshot`, and a second one for a controller's database).
+   (the store file's name with `.snapshot` appended, `node.db.snapshot`, and
+   a second one for a controller's database).
 2. **Exclude the live files.** The backup leaves out the live store and
    its companions: `*.db`, `*-wal`, `*-shm`, `*-journal`. It contains the
    snapshot and not the live store.
