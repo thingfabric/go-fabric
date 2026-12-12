@@ -4,6 +4,8 @@
 package store_test
 
 import (
+	"context"
+	"database/sql"
 	"os"
 	"path/filepath"
 	"testing"
@@ -81,5 +83,88 @@ func TestOpenSQLiteCreatesTheFileOwnerOnly(t *testing.T) {
 		if perm := info.Mode().Perm(); perm&0o077 != 0 {
 			t.Errorf("%s has mode %v, want no group or other access", filepath.Base(p), perm)
 		}
+	}
+}
+
+// A transaction that reads before it writes holds the write lock from its
+// BEGIN, so a writer on another connection cannot slip in between its
+// read and its write. Begun as a plain BEGIN it would start as a read
+// transaction: the other writer commits, and SQLite then refuses the
+// transaction's write with SQLITE_BUSY at once, busy_timeout or not
+// (issue 778: a controller's client store failed a commissioning that
+// way). The other connection runs with busy_timeout 0, so the test needs
+// no clock: with the lock taken at BEGIN its write is refused at once,
+// and the transaction's write and commit succeed.
+func TestOpenSQLiteTransactionHoldsTheWriteLockFromItsBegin(t *testing.T) {
+	db, err := store.OpenSQLite(filepath.Join(t.TempDir(), "tx.db"), "journal_mode(WAL)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	ctx := context.Background()
+	if _, err := db.ExecContext(ctx, "CREATE TABLE t (k TEXT PRIMARY KEY, v INTEGER)"); err != nil {
+		t.Fatal(err)
+	}
+	other, err := db.Conn(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = other.Close() }()
+	if _, err := other.ExecContext(ctx, "PRAGMA busy_timeout = 0"); err != nil {
+		t.Fatal(err)
+	}
+
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	var n int
+	if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM t").Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := other.ExecContext(ctx, "INSERT INTO t(k, v) VALUES('other', 1)"); err == nil {
+		t.Error("another connection wrote between the transaction's BEGIN and its commit")
+	}
+	if _, err := tx.ExecContext(ctx, "INSERT INTO t(k, v) VALUES('mine', ?)", n); err != nil {
+		t.Fatalf("the transaction's write after its read: %v", err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if _, err := other.ExecContext(ctx, "INSERT INTO t(k, v) VALUES('other', 1)"); err != nil {
+		t.Fatalf("the other connection's write after the commit: %v", err)
+	}
+}
+
+// A read-only transaction takes no write lock: it begins beside an open
+// write transaction and reads the last committed state.
+func TestOpenSQLiteReadOnlyTransactionDoesNotWaitForAWriter(t *testing.T) {
+	db, err := store.OpenSQLite(filepath.Join(t.TempDir(), "ro.db"), "journal_mode(WAL)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	db.SetMaxOpenConns(2)
+	ctx := context.Background()
+	if _, err := db.ExecContext(ctx, "CREATE TABLE t (x INTEGER)"); err != nil {
+		t.Fatal(err)
+	}
+	w, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = w.Rollback() }()
+	if _, err := w.ExecContext(ctx, "INSERT INTO t VALUES (1)"); err != nil {
+		t.Fatal(err)
+	}
+	r, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		t.Fatalf("begin read-only beside a writer: %v", err)
+	}
+	defer func() { _ = r.Rollback() }()
+	var n int
+	if err := r.QueryRowContext(ctx, "SELECT COUNT(*) FROM t").Scan(&n); err != nil || n != 0 {
+		t.Fatalf("read-only count = %d (%v), want 0 (the writer has not committed)", n, err)
 	}
 }

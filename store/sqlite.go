@@ -28,6 +28,18 @@ const sqliteDriver = "sqlite"
 // the facade opened the file itself.
 var sqlitePragmas = []string{"foreign_keys(1)", "busy_timeout(5000)"}
 
+// sqliteTxLock makes every transaction begun on a pool [OpenSQLite]
+// opens — except one begun with [database/sql.TxOptions].ReadOnly — a
+// BEGIN IMMEDIATE (modernc.org/sqlite's `_txlock`, driver.go:200; read-only
+// transactions keep a plain BEGIN, tx.go:27). The store's transactions read
+// before they write: a plain BEGIN starts them as read transactions that
+// upgrade on the first write, and SQLite refuses an upgrade beside another
+// writer with SQLITE_BUSY *without* consulting the busy handler, because
+// waiting could deadlock (endpoint/sqlitestore's UpsertEndpointAssigning
+// explains the same). Taking the write lock at BEGIN makes a contended
+// transaction wait out busy_timeout instead (issue 778).
+const sqliteTxLock = "immediate"
+
 // OpenSQLite opens the SQLite database file at path (created on first
 // use) with the module's pure-Go driver (modernc.org/sqlite), foreign keys
 // on and a busy timeout of 5 s on every pooled connection, plus the
@@ -35,7 +47,11 @@ var sqlitePragmas = []string{"foreign_keys(1)", "busy_timeout(5000)"}
 // URI is built with net/url, so a path holding `#`, `?` or `%` names that
 // file and keeps the pragmas instead of ending the file name early; a
 // relative path stays relative (no authority). The caller owns the
-// handle. It is the module's one SQLite opener: node.StorePath,
+// handle. Every transaction that is not read-only begins IMMEDIATE
+// ([sqliteTxLock]), so a transaction that reads before it writes waits
+// for a concurrent writer instead of failing. A host that hands the
+// module a handle of its own (node.StoreDB, controller Config.DB) should
+// open it the same way. It is the module's one SQLite opener: node.StorePath,
 // controller.OpenDB, fabrictest and the examples open their files with it.
 //
 // A file OpenSQLite creates is readable and writable by its owner only
@@ -53,7 +69,10 @@ func OpenSQLite(path string, pragmas ...string) (*sql.DB, error) {
 		Scheme:   "file",
 		OmitHost: true, // file:rel.db and file:/abs.db — never file://rel.db, whose authority SQLite refuses
 		Path:     path,
-		RawQuery: url.Values{"_pragma": append(append([]string(nil), sqlitePragmas...), pragmas...)}.Encode(),
+		RawQuery: url.Values{
+			"_pragma": append(append([]string(nil), sqlitePragmas...), pragmas...),
+			"_txlock": {sqliteTxLock},
+		}.Encode(),
 	}
 	db, err := sql.Open(sqliteDriver, dsn.String())
 	if err != nil {

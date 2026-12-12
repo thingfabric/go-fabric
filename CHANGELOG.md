@@ -12,6 +12,8 @@ pseudo-version of `main`.
 
 ### Changed
 
+- `store.OpenSQLite`, and with it `node.StorePath` and `controller.OpenDB`: every transaction that is not read-only begins IMMEDIATE (modernc.org/sqlite's `_txlock=immediate` in the DSN), so a store transaction that reads before it writes waits out `busy_timeout` for a concurrent writer instead of failing (issue 778). Before, such a transaction began as a read transaction, and SQLite refused its upgrade beside another writer with `SQLITE_BUSY` at once. A controller's client store failed a node record's save that way during a commissioning, and `Pair` then waited for its context because the discovery had no candidate left. `(*store.Store).LoadDoorLockAuth` reads in a read-only transaction and takes no write lock. A host that hands the module its own handle (`node.StoreDB`, `controller.Config.DB`) should add `_txlock=immediate` to its DSN; `docs/guides/persistence.md` shows it.
+
 - `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.38.0` (was `v0.37.0`) and are tagged `ble/bluez/v0.38.0`, `ble/esphome/v0.38.0` and `wifi/wpasupplicant/v0.38.0` at this commit; `examples/ble-wifi-light` requires the three at `v0.38.0`. `ble/bluez` and `ble/esphome` changed since `v0.37.0` — breaking for `ble/bluez` (concrete radios, a leading `ctx` on the platform constructors, `NewPeripheral` taking the `PeripheralOptions`) and for the `ble/esphome` constructor's `ctx`; the entries and their migrations are under [0.38.0]. `wifi/wpasupplicant` changed only in its dependencies.
 
 ## [0.38.0] — 2026-12-12

@@ -127,7 +127,8 @@ const (
 // then starts from its configured initial records. Its reads share one
 // transaction, so a save beside it is read whole or not at all.
 func (s *Store) LoadDoorLockAuth(ctx context.Context, endpointKey string) (auth DoorLockAuth, saved bool, err error) {
-	tx, err := s.db.BeginTx(ctx, nil)
+	// Read-only: it takes no write lock and waits for no writer.
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return DoorLockAuth{}, false, fmt.Errorf("store: load door lock records: begin tx: %w", err)
 	}

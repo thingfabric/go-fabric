@@ -166,7 +166,7 @@ opaque values.
 ## Opening the database
 
 ```go
-db, err := sql.Open("sqlite", "file:node.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)")
+db, err := sql.Open("sqlite", "file:node.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_txlock=immediate")
 ```
 
 - `foreign_keys(1)` is required: the schema refuses a row that names a
@@ -174,20 +174,26 @@ db, err := sql.Open("sqlite", "file:node.db?_pragma=foreign_keys(1)&_pragma=busy
   `store.Apply` and `store.Upgrade` refuse a handle without it
   (`store.ErrForeignKeysOff`), and with them `node.New`. Removing a fabric does not rest on it: the store
   deletes every row the fabric owns itself.
-- `busy_timeout` makes a contended endpoint-number allocation wait
-  instead of failing.
-- Both pragmas go in the DSN. A pragma set with a statement applies to
+- `busy_timeout` makes a contended write wait instead of failing.
+- `_txlock=immediate` begins every transaction that is not read-only
+  with BEGIN IMMEDIATE. The store's transactions read before they write;
+  begun with a plain BEGIN, such a transaction starts as a read
+  transaction, and SQLite refuses its upgrade beside another writer with
+  `SQLITE_BUSY` at once, without waiting out `busy_timeout`. A
+  `sql.TxOptions{ReadOnly: true}` transaction keeps a plain BEGIN.
+- All three go in the DSN. A pragma set with a statement applies to
   one pooled connection only.
 
 `node.StorePath` has the node open a file with exactly this DSN
-(modernc.org/sqlite) and close it on `Stop`; `node.StoreDB` takes a
-handle you opened.
+(modernc.org/sqlite, through `store.OpenSQLite`) and close it on `Stop`;
+`node.StoreDB` takes a handle you opened. `controller.OpenDB` opens a
+controller's database the same way, in WAL mode.
 
 `node.New` applies the device schemas (`store.Apply` and
 `sqlitestore.Apply`) to the database on every boot. Both scripts are
 idempotent.
 
-*Source: `node/store_path.go`, `store/doc.go` (package doc), `node/node.go` (`openStores`).*
+*Source: `node/store_path.go`, `store/sqlite.go` (`OpenSQLite`), `controller/open.go` (`OpenDB`), `store/doc.go` (package doc), `node/node.go` (`openStores`).*
 
 ## The device database
 

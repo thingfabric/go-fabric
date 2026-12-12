@@ -182,7 +182,7 @@ func TestNewSealedWithAnOwedScrub(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = reader.Close() }()
-	tx, err := reader.BeginTx(ctx, nil)
+	tx, err := reader.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		t.Fatal(err)
 	}
