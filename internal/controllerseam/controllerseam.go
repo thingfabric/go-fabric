@@ -2,7 +2,10 @@
 // Copyright (C) 2026 SukramJ.
 
 // Package controllerseam carries the controller's test seams: the scripted
-// OTA provider a certification harness drives (UseOTAScript).
+// OTA provider a certification harness drives (UseOTAScript), and the
+// stack below the role's API and the edit of the node registry's
+// composition that fabrictest's controller is built with (StackOf,
+// EditRegistry).
 //
 // A certification case needs the controller's OTA provider to answer a
 // command as the case says, and to read back what it answered. matter.js
@@ -23,8 +26,50 @@ package controllerseam
 import (
 	"time"
 
+	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/interaction"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
+	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/controller/client"
+)
+
+// Stack is the part of a controller's stack below the role's API that
+// package fabrictest reaches (its Controller.CA and the
+// internal/fabrictestseam view of a site's controller): the components
+// controller.New built, as they stood when StackOf read them. The role's
+// own seams — the fabric, the peer set, the commissioner, the registry —
+// are the controller's public methods and are not repeated here.
+type Stack struct {
+	// CA is the controller's certificate authority.
+	CA *ca.CA
+	// Exchanges is the exchange manager on the controller's socket.
+	Exchanges *exchange.Manager
+	// Names is the controller's DNS-SD cache.
+	Names *discovery.Names
+	// Subscriptions is the controller's client subscription registry.
+	Subscriptions *interaction.Subscriptions
+	// Resumption is the CASE resumption store of the peers and the CASE
+	// responder, on the controller's database.
+	Resumption handshake.ResumptionStore
+}
+
+// The resolvers, Form R (internal/fabrictestseam): each takes its subject
+// as any — a *controller.Controller, a *controller.Config — since this
+// package must not import controller, and panics on any other value. Set
+// by package controller's init; nil until that package is linked.
+var (
+	// StackOf returns the stack of c, a *controller.Controller, read
+	// under the controller's closed gate: the zero Stack once Close has
+	// begun.
+	StackOf func(c any) Stack
+	// EditRegistry sets on cfg, a *controller.Config, the edit New makes
+	// to the node registry's configuration before it builds the registry
+	// (client.RegistryConfig: the store, the loggers, AutoStart), for
+	// fabrictest's ControllerOptions.Registry; nil makes none. A program's
+	// configuration has no such field.
+	EditRegistry func(cfg any, edit func(*client.RegistryConfig))
 )
 
 // UseOTAScript is func(*controller.Controller, OTAScript): it sets the

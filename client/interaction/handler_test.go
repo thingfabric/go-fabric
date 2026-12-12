@@ -145,6 +145,10 @@ func TestInboundReportsRefused(t *testing.T) {
 		s.continueOn(t, first, im.OpcodeReportData, pushedReport(t, 6, true, false, false, true))
 		s.ackPushed(t, expectStatus(t, s, contract.StatusInvalidSubscription))
 
+		// A named divergence (by_design.md
+		// BD-Matter-Controller-BlockedReportInvalidSubscription): one block,
+		// and a first report while it holds is answered InvalidSubscription;
+		// matter.js's InteractionServer ignores it once its own block is set.
 		if err := reg.BlockNewActivity(context.Background()); err != nil {
 			t.Fatal(err)
 		}

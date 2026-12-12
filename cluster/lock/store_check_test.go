@@ -243,7 +243,7 @@ func TestLocalStoreRefusesFeatureDisallowedEnumValues(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if st := res.(lockdef.SetCredentialResponse).Status; st != lockdef.StatusSuccess {
+		if st := res.(lockdef.SetCredentialResponse).Status; st != contract.StatusSuccess {
 			t.Errorf("fingerprint status %d, want SUCCESS", st)
 		}
 	})

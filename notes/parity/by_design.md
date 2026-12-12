@@ -3814,17 +3814,60 @@ empty array's three bytes, so what fits is what fits matter.js. Report AI.
 By design. Go's nil and empty slice are one value; an empty optional
 list carries no information the receiver reads.
 
-### BD-Matter-Controller-NoIMServer — a first Interaction Model message other than a report is answered InvalidAction
+### BD-Matter-Controller-NoIMServer — the controller's endpoints serve no SubscribeRequest; it is answered InvalidAction
 
-matter.js's controller is a ServerNode whose InteractionServer serves a
-Read or Invoke a peer opens (`InteractionServer.ts:240-262` at `862ad75f`);
-only a ReportData reaches the `ClientSubscriptionHandler`.
-`interaction.Subscriptions.HandleExchange` answers any other first IM
-message with StatusResponse InvalidAction. Report AI.
+matter.js's controller has one `InteractionServer`: it keeps every first
+message other than a ReportData (`packages/node/src/node/server/InteractionServer.ts:240-268`
+at `db91886c`) and serves a SubscribeRequest
+(`packages/protocol/src/interaction/InteractionMessenger.ts:383-394`); a
+type it does not know it answers InvalidAction (`:416-420`). Here the
+controller role's `interaction.Server` serves Read, Write, Invoke and Timed
+(`serves`, `client/interaction/server.go:131-137` at `fbf9983e5`, type
+comment `:70-74`, `:92-93`); every other first message goes to the
+registry (`:146-148`), which answers anything but a ReportData with
+InvalidAction (`client/interaction/handler.go:62-65`). Report AI (as
+"serves no attributes", before `Server` existed); restated in review wave
+C, C-G3.
 
-By design. The controller of ADR 0020 is not a node and serves no
-attributes; InvalidAction is what an InteractionServer answers an
-unsupported message (`InteractionMessenger.ts:415-419` at `862ad75f`).
+By design. The controller role's endpoints have no subscription machinery
+— that is the node's, in `bridge/` — and InvalidAction is matter.js's own
+answer to a type it does not serve. It is a restriction against matter.js,
+not a step ahead of it; whether an ecosystem peer subscribes to a
+controller's endpoints (a camera to its WebRtcTransportRequestor) is
+unverified. Pinned by `client/interaction:TestServerHandsReportsToItsSubscriptions`
+(a first SubscribeRequest at the server answers InvalidAction).
+
+### BD-Matter-Controller-BlockedReportInvalidSubscription — with new activity blocked, a first report is answered InvalidSubscription
+
+matter.js has two blocks. `InteractionServer.onNewExchange` returns without
+an answer while `#newActivityBlocked` or `isClosing` holds, before it hands a
+ReportData to the client handler (`packages/node/src/node/server/InteractionServer.ts:240-250`
+at `db91886c`); the client handler answers InvalidSubscription while
+`subscriptions.isBlocked`, "so the remote device can clean up its
+subscription state" (`packages/protocol/src/action/client/subscription/ClientSubscriptionHandler.ts:33-43`).
+The handler hangs only on the InteractionServer (`packages/node/src/node/client/Peers.ts:579-595`),
+and when the runtime aborts, both blocks are set in one listener, the
+server's first (`packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:414-420`),
+so a ReportData is then ignored; InvalidSubscription reaches the peer only
+while `ClientSubscriptions` alone is blocked (`ClientSubscriptions.ts:200-206`,
+`close`). Here there is one block (`Subscriptions.blocked`,
+`client/interaction/subscriptions.go:96-121` at `fbf9983e5`, set from
+`controller/controller.go:858` and `subscriptions.go:241`): a served request
+is closed unanswered (`client/interaction/server.go:152-162`, as
+`InteractionServer.ts:241-244`), and a first ReportData is answered
+InvalidSubscription (`client/interaction/handler.go:67-70`), through the
+`Server` too (`server.go:146-148`). A type the server does not serve
+(SubscribeRequest, an unknown one) is answered InvalidAction also while
+blocked (`handler.go:62-65` runs before the block check at `:67`), where
+matter.js ignores it. Review wave C, C-G3.
+
+By design. One block instead of two, and for a report during shutdown
+InvalidSubscription is matter.js's own reasoned answer of the client
+handler: the peer drops its subscription at once instead of sending until
+its timeout. That matter.js's silence there follows from the order of its
+two blocks rather than from a decision of its own is a reading, not a
+statement of its code. Pinned by `client/interaction:TestInboundReportsRefused`
+(the blocked registry's case).
 
 ### BD-Matter-Controller-ListIndexPastEnd — a list index past the end of a chunked list makes the entry malformed
 
@@ -4937,6 +4980,62 @@ reason. Report BH (phase 16, 2026-10-18).
 By design. Go's zero value is the absence matter.js spells `undefined`;
 the one real gap (an oversized wire value masked) is in the findings
 register.
+
+### BD-Matter-SessionIntervalZeroIsUnstated — an MRP interval a peer sends as 0 is read as not stated
+
+matter.js takes a sent 0 for the idle interval, the active interval and the
+active threshold: the fields have no lower bound (`packages/protocol/src/session/pase/PaseMessages.ts:30`,
+`:33`, `:36` at `db91886c`), `reported` drops only `undefined`
+(`session/SessionParameters.ts:107-110`), the factory lays the reported
+values over the fallbacks (`:84-86`), and `SessionIntervals` takes them with
+`??` (`session/SessionIntervals.ts:36-41`; setter `Session.ts:261-266`); a
+search of `session/`, `securechannel/` and `protocol/` found no filter
+between the decoder and the session. A base interval of 0 makes the backoff
+0 plus `fixedBackoff` (`protocol/MRP.ts:181-189`). Only `maxTcpMessageSize`
+(`SessionParameters.ts:70`) and `maxPathsPerInvoke` (`:78-82`) read a 0 as
+not stated. connectedhomeip at `6170af84` takes the 0 too
+(`src/protocols/secure_channel/PairingSession.cpp:175-179`, `:185-189`,
+`:195-199`; selection `src/transport/SecureSession.h:264-267`); whether its
+backoff adds a minimum is unverified. Here 0 is "not stated" for the whole
+type (`secure/sessionparams/sessionparams.go:46-52` at `fbf9983e5`, the
+encoder omits 0 `:158-164`), and the readers take the spec default
+(`operational.Entry.PeerMRPSchedule` — on the node's initiator the
+resumption record's value first, F-db91886c-16 —,
+`bridge/outbound_reliable.go:279` f., `client/exchange/params.go:83-91`). Whether any peer sends an explicit 0 is
+unverified. Findings register F-db91886c-17 (C-S2, 2026-12-10).
+
+By design. A 0 a peer sends would set this node's base interval to 0 —
+every retransmission without a pause — so the spec default is the more
+robust reading, and "0 = not stated" stays one type instead of nine pointer
+fields (aligning would need presence per field, a break of
+`sessionparams.Parameters`). Pinned by
+`secure/sessionparams:TestSessionIntervalZeroIsUnstatedDivergence`;
+matter.js's `packages/protocol/test/session/SessionParametersTest.ts` has
+no case for an interval of 0 (its 0 cases are `maxPathsPerInvoke`, `:22-23`,
+and `maxTcpMessageSize`, `:93-94`).
+
+### BD-Matter-Controller-EmptyLabelKeepsStored — an empty configured fabric label leaves a loaded fabric's label as stored
+
+matter.js sets the configured label again on every start: `defaultFabric`
+re-sets it on a loaded fabric whenever it differs, with no exception for
+an empty one (`packages/protocol/src/fabric/FabricAuthority.ts:96-98` at
+`db91886c`; a new fabric takes it in `createFabric`, `:155`), and the node
+controller refuses an undefined or empty `adminFabricLabel` outright
+(`packages/node/src/behavior/system/controller/ControllerBehavior.ts:57-58`;
+it updates every pre-existing fabric's label, `:230-235`). Here
+`controller.Config.Label` is applied on every start too, but `""` skips the
+re-set and keeps the label the loaded fabric holds
+(`controller/commissioner/fabricauthority.go:165-169`, documented at
+`controller/controller.go:132-137`, at `590ee011f`); `controller.New` does
+not refuse it. `fabrictest`'s restart passes `""`
+(`fabrictest/controller.go:209-212`), plan decision WC-C6-769-5.
+
+By design. A label a program sets at run time (`client.Registry.SetFabricLabel`)
+survives a restart without the program writing it back into its
+configuration, and a program that names no label needs none; a non-empty
+configured label still wins, as in matter.js. Pinned by
+`controller/client:TestSetFabricLabel` (the label set at run time is kept
+across `Restart`). Review C6 N4, plan decision WC-C6-FIX-1.
 
 ### BD-Matter-MonotonicClockTests — session and peer-loss time runs on the monotonic clock
 

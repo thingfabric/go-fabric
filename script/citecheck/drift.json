@@ -187,7 +187,7 @@
   },
   {
     "file": "bridge/bridge_assembly.go",
-    "line": 300,
+    "line": 309,
     "citation": "packages/node/src/node/integration/ProtocolService.ts:290-296",
     "resolved": "packages/node/src/node/integration/ProtocolService.ts",
     "at": "db91886c",
@@ -977,7 +977,7 @@
   },
   {
     "file": "client/interaction/server_test.go",
-    "line": 482,
+    "line": 483,
     "citation": "InteractionMessenger.ts:458-460",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "db021da0",
@@ -987,7 +987,7 @@
   },
   {
     "file": "client/interaction/subscribe.go",
-    "line": 384,
+    "line": 394,
     "citation": "InteractionMessenger.ts:1052-1055",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "#encodeReadingRequest",
@@ -2779,7 +2779,7 @@
   },
   {
     "file": "im/read.go",
-    "line": 593,
+    "line": 595,
     "citation": "packages/protocol/src/action/server/AttributeReadResponse.ts:238-274",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
     "identifier": "addConcrete",
@@ -2853,7 +2853,7 @@
   },
   {
     "file": "im/write.go",
-    "line": 640,
+    "line": 643,
     "citation": "AttributeWriteResponse.ts:355-358",
     "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
     "identifier": "isHeldByOtherWrite",
@@ -3048,7 +3048,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 146,
+    "line": 147,
     "citation": "FabricManager.ts:325-331",
     "resolved": "packages/protocol/src/fabric/FabricManager.ts",
     "identifier": "findFabricFromDestinationId",
@@ -3057,7 +3057,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 1302,
+    "line": 1329,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:204-217",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "b25ed960",
@@ -3169,7 +3169,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 109,
+    "line": 110,
     "citation": "packages/protocol/src/protocol/ExchangeManager.ts:693",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "gracefulClose",
@@ -3178,7 +3178,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 113,
+    "line": 114,
     "citation": "packages/protocol/src/session/NodeSession.ts:368",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "gracefulClose",
@@ -3187,7 +3187,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 116,
+    "line": 117,
     "citation": "NodeSession.ts:305",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "handlePeerClose",
@@ -3196,7 +3196,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 245,
+    "line": 246,
     "citation": "NodeSession.ts:368",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "gracefulClose",
@@ -3205,7 +3205,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 696,
+    "line": 709,
     "citation": "SessionManager.ts:484",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "getPaseSession",
@@ -3214,7 +3214,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 1003,
+    "line": 1037,
     "citation": "packages/protocol/src/session/SessionManager.ts:213",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "#nextSessionId",
@@ -3223,7 +3223,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 1302,
+    "line": 1348,
     "citation": "packages/protocol/src/session/NodeSession.ts:82",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "attestationKey",
@@ -3232,7 +3232,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 1514,
+    "line": 1561,
     "citation": "packages/protocol/src/session/SessionManager.ts:490-508",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "getNextAvailableSessionId",
@@ -3241,7 +3241,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 1573,
+    "line": 1620,
     "citation": "packages/protocol/src/session/SessionManager.ts:513",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "getSession",
@@ -3250,7 +3250,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 1638,
+    "line": 1685,
     "citation": "NodeSession.ts:305-309",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "handlePeerClose",
@@ -3259,7 +3259,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 2133,
+    "line": 2180,
     "citation": "ExchangeManager.ts:693",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "gracefulClose",

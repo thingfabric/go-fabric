@@ -76,8 +76,8 @@ func unmarshalID(dst *uint32, b []byte) error {
 	return nil
 }
 
-// ids32 and plain32 convert an id list to its JSON form and back.
-func ids32(ids []uint32) []id32 {
+// ids32 and plain convert an id list to its JSON form and back.
+func ids32[T ~uint32](ids []T) []id32 {
 	out := make([]id32, len(ids))
 	for i, id := range ids {
 		out[i] = id32(id)
@@ -85,13 +85,13 @@ func ids32(ids []uint32) []id32 {
 	return out
 }
 
-func plain32(ids []id32) []uint32 {
+func plain[T ~uint32](ids []id32) []T {
 	if ids == nil {
 		return nil
 	}
-	out := make([]uint32, len(ids))
+	out := make([]T, len(ids))
 	for i, id := range ids {
-		out[i] = uint32(id)
+		out[i] = T(id)
 	}
 	return out
 }

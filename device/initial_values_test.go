@@ -32,6 +32,7 @@ import (
 	tbrmdef "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	whmdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
 	whmodedef "thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -139,7 +140,7 @@ var initialValues = map[string][]Declaration{
 		jfddef.AttrAdminList: spec.List[jfddef.DatastoreAdministratorInformationEntryStruct]{{
 			NodeId: 1, FriendlyName: "Test Admin", VendorId: 1, Icac: []byte{0x00},
 		}},
-		jfddef.AttrStatus: jfddef.DatastoreStatusEntryStruct{State: jfddef.DatastoreStateCommitted, UpdateTimestamp: 946684800, FailureCode: jfddef.StatusSuccess},
+		jfddef.AttrStatus: jfddef.DatastoreStatusEntryStruct{State: jfddef.DatastoreStateCommitted, UpdateTimestamp: 946684800, FailureCode: contract.StatusSuccess},
 	})},
 	"LaundryDryer":  {operationalStateStopped}, // :248
 	"LaundryWasher": {operationalStateStopped}, // :249

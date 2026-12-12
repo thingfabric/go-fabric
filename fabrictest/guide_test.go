@@ -48,7 +48,7 @@ func TestPlugToggles(t *testing.T) {
 	// The page's Time section: a change made locally reaches the
 	// subscriber once the clock passes the subscription's floor.
 	reports := make(chan *client.Report, 8)
-	sub, err := fabrictest.Subscribe(ctx, pair, client.SubscribePaths{
+	sub, err := fabrictest.Subscribe(ctx, pair, client.SubscribeRequest{
 		Attributes: []client.AttributePath{client.AttributeAt(ep, onoffdef.ClusterID, onoffdef.AttrOnOff)},
 		Updated:    func(r *client.Report) error { reports <- r; return nil },
 	})

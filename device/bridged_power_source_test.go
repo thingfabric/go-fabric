@@ -188,7 +188,7 @@ func TestMeasurementBatteryReportsItsChanges(t *testing.T) {
 	defer cancel()
 
 	reports := make(chan *client.Report, 16)
-	sub, err := fabrictest.Subscribe(ctx, pair, client.SubscribePaths{
+	sub, err := fabrictest.Subscribe(ctx, pair, client.SubscribeRequest{
 		Attributes: []client.AttributePath{client.AttributeAt(ep, psdef.ClusterID, psdef.AttrBatPercentRemaining)},
 		Updated:    func(r *client.Report) error { reports <- r; return nil },
 	})

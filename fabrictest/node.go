@@ -21,7 +21,7 @@ import (
 // that finds nothing returns an empty slice.
 func (c *Controller) Discover(ctx context.Context, id discovery.Identifier, timeout time.Duration) ([]client.Device, error) {
 	c.mu.RLock()
-	names := c.names
+	names := c.stack.Names
 	c.mu.RUnlock()
 	s := discovery.NewScanner(names)
 	defer s.Close()

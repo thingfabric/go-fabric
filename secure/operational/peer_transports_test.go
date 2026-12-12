@@ -5,8 +5,11 @@ package operational
 
 import (
 	"testing"
+	"time"
 
 	"thingfabric.dev/go-fabric/secure/sessionparams"
+	"thingfabric.dev/go-fabric/tlv"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // TestEntryKeepsPeerTransportParameters: the peer's effective transports
@@ -45,7 +48,7 @@ func TestOpenPathsRecordThePeerParameters(t *testing.T) {
 			return m.OpenEstablishing(s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1), p)
 		},
 		"OpenFromSigmaAsInitiator": func(m *Manager, s Stake, p *sessionparams.Parameters) (*Entry, error) {
-			return m.OpenFromSigmaAsInitiator(s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1), p)
+			return m.OpenFromSigmaAsInitiator(s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1), p, nil)
 		},
 		"OpenFromPase": func(m *Manager, s Stake, p *sessionparams.Parameters) (*Entry, error) {
 			return m.OpenFromPase(s, 0, 0, 0x2000, []byte("shared-secret"), p)
@@ -117,5 +120,100 @@ func TestEntryAttestationChallengeIsACopy(t *testing.T) {
 	}
 	if (&Entry{}).AttestationChallenge() != nil {
 		t.Fatal("an entry without a challenge returned one")
+	}
+}
+
+// TestInitiatorFallsBackToKnownParameters (F-db91886c-16): a field the
+// responder's Sigma2 or Sigma2Resume leaves out takes what the initiator
+// knew of the peer before the answer — the resumption record's — and the
+// spec default only where neither states it, the overlay
+// client/handshake/case.go builds; PeerMRPIntervals stays what the peer
+// stated.
+func TestInitiatorFallsBackToKnownParameters(t *testing.T) {
+	t.Parallel()
+	known := &sessionparams.Parameters{SessionIdleInterval: 4321, SessionActiveInterval: 765, SessionActiveThreshold: 2345}
+	cases := []struct {
+		name                     string
+		peer                     *sessionparams.Parameters
+		idle, active, threshold  time.Duration
+		reportedIdle, reportedAc uint32
+	}{
+		{"no peer parameters", nil, 4321 * time.Millisecond, 765 * time.Millisecond, 2345 * time.Millisecond, 0, 0},
+		{"peer states the idle interval", &sessionparams.Parameters{SessionIdleInterval: 1500}, 1500 * time.Millisecond, 765 * time.Millisecond, 2345 * time.Millisecond, 1500, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			m := NewManager(newMinimalFakeStore())
+			s, err := m.AllocateStake()
+			if err != nil {
+				t.Fatal(err)
+			}
+			e, err := m.OpenFromSigmaAsInitiator(s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1), tc.peer, known)
+			if err != nil {
+				t.Fatal(err)
+			}
+			idle, active, threshold, _ := e.PeerMRPSchedule()
+			if idle != tc.idle || active != tc.active || threshold != tc.threshold {
+				t.Errorf("PeerMRPSchedule = %v/%v/%v, want %v/%v/%v", idle, active, threshold, tc.idle, tc.active, tc.threshold)
+			}
+			if ri, ra, _ := e.PeerMRPIntervals(); ri != tc.reportedIdle || ra != tc.reportedAc {
+				t.Errorf("PeerMRPIntervals = %d/%d, want the stated %d/%d", ri, ra, tc.reportedIdle, tc.reportedAc)
+			}
+		})
+	}
+	t.Run("nothing known", func(t *testing.T) {
+		t.Parallel()
+		m := NewManager(newMinimalFakeStore())
+		s, err := m.AllocateStake()
+		if err != nil {
+			t.Fatal(err)
+		}
+		e, err := m.OpenFromSigmaAsInitiator(s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1), nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		idle, active, threshold, _ := e.PeerMRPSchedule()
+		if idle != mrp.SessionIdleIntervalDefault || active != mrp.SessionActiveIntervalDefault || threshold != mrp.SessionActiveThresholdDefault {
+			t.Errorf("PeerMRPSchedule = %v/%v/%v, want the spec defaults", idle, active, threshold)
+		}
+	})
+}
+
+// TestSentZeroIntervalsScheduleTheDefaults runs
+// BD-Matter-SessionIntervalZeroIsUnstated (F-db91886c-17) through to the
+// schedule: SessionParameters that state the idle interval, the active
+// interval and the active threshold as 0 open a session whose
+// PeerMRPSchedule is the spec defaults, as one whose peer stated none
+// (secure/sessionparams:TestSessionIntervalZeroIsUnstatedDivergence holds
+// the decoding).
+func TestSentZeroIntervalsScheduleTheDefaults(t *testing.T) {
+	t.Parallel()
+	dec := tlv.NewDecoder([]byte{
+		0x15,                               // anonymous structure
+		0x26, 0x01, 0x00, 0x00, 0x00, 0x00, // [1] idle interval 0
+		0x26, 0x02, 0x00, 0x00, 0x00, 0x00, // [2] active interval 0
+		0x25, 0x03, 0x00, 0x00, // [3] active threshold 0
+		0x18,
+	})
+	if _, err := dec.Next(); err != nil {
+		t.Fatal(err)
+	}
+	zeros, err := sessionparams.DecodeFields(dec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := NewManager(newMinimalFakeStore())
+	s, err := m.AllocateStake()
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := m.OpenFromSigmaAsInitiator(s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1), &zeros, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	idle, active, threshold, _ := e.PeerMRPSchedule()
+	if idle != mrp.SessionIdleIntervalDefault || active != mrp.SessionActiveIntervalDefault || threshold != mrp.SessionActiveThresholdDefault {
+		t.Errorf("PeerMRPSchedule = %v/%v/%v for intervals sent as 0, want the spec defaults", idle, active, threshold)
 	}
 }

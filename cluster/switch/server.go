@@ -44,6 +44,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -156,15 +157,14 @@ type Server struct {
 
 	endpoint datatype.EndpointNumber
 
-	// State (SwitchServer.ts:454-476).
-	numberOfPositions uint8
-	multiPressMax     uint8
-	currentPosition   uint8
-	rawPosition       uint8
-	debounceDelay     time.Duration
-	longPressDelay    time.Duration
-	multiPressDelay   time.Duration
-	neutralPosition   uint8
+	// State (SwitchServer.ts:454-476). NumberOfPositions and MultiPressMax
+	// are the store's ([Server.positions], [Server.pressMax]).
+	currentPosition uint8
+	rawPosition     uint8
+	debounceDelay   time.Duration
+	longPressDelay  time.Duration
+	multiPressDelay time.Duration
+	neutralPosition uint8
 
 	// Internal (SwitchServer.ts:401-452).
 	debounceTimer   timerSlot
@@ -187,6 +187,38 @@ type Server struct {
 	// observe is the parity tests' seam: told about every change of
 	// currentPosition and rawPosition, in delivery order.
 	observe func(kind changeKind, oldValue, newValue uint8)
+
+	// reported is CurrentPosition as the server reports it: the position
+	// [Server.deliver] wrote last, which a read answers through the
+	// server's [specserver.Source] ([positionSource]) and no store path
+	// changes ([Server.aroundStore]). currentPosition runs ahead of it by
+	// the writes still in the outbox.
+	reported atomic.Uint32
+}
+
+// positionSource is the Switch server's [specserver.Source]: it answers
+// CurrentPosition with the position the server reported last, so the
+// press logic, not the store, holds it (review #91, issue #768).
+type positionSource struct{ s *Server }
+
+func (p positionSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
+	if attrID != swdef.AttrCurrentPosition {
+		return nil, false
+	}
+	return uint8(p.s.reported.Load()), true //nolint:gosec // a uint8 stored by deliver
+}
+
+// Value is the value the server answers for attrID: CurrentPosition the
+// position it reported last — its Source, as MatterRead and StateOf answer
+// it — and every other attribute the stored one
+// ([specserver.Server.Value]). The press logic holds CurrentPosition, not
+// the store, so the promoted Value would answer the position of New
+// (review C6 N5).
+func (s *Server) Value(attrID datatype.AttributeID) (any, bool) {
+	if v, ok := (positionSource{s}).MatterAttribute(attrID); ok {
+		return v, true
+	}
+	return s.Server.Value(attrID)
 }
 
 // result is one decided consequence of an input (SwitchBaseServer.Result,
@@ -264,17 +296,7 @@ func New(cfg Config) (*Server, error) {
 	if msm {
 		initial[swdef.AttrMultiPressMax] = mpm
 	}
-	srv, err := specserver.New(swdef.Definition, specserver.Selection{Features: uint32(cfg.Features)},
-		specserver.Config{Initial: initial})
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrConfig, err)
-	}
-	if cfg.CurrentPosition >= n || cfg.MomentaryNeutralPosition >= n {
-		return nil, fmt.Errorf("%w: CurrentPosition %d, MomentaryNeutralPosition %d with %d positions",
-			ErrConfig, cfg.CurrentPosition, cfg.MomentaryNeutralPosition, n)
-	}
 	s := &Server{
-		Server:                     srv,
 		clock:                      clock.Or(cfg.Clock),
 		ls:                         cfg.Features&swdef.FeatureLatchingSwitch != 0,
 		msr:                        cfg.Features&swdef.FeatureMomentarySwitchRelease != 0,
@@ -282,8 +304,6 @@ func New(cfg Config) (*Server, error) {
 		msm:                        msm,
 		as:                         cfg.Features&swdef.FeatureActionSwitch != 0,
 		endpoint:                   cfg.Endpoint,
-		numberOfPositions:          n,
-		multiPressMax:              mpm,
 		currentPosition:            cfg.CurrentPosition,
 		rawPosition:                cfg.CurrentPosition,
 		debounceDelay:              cfg.DebounceDelay,
@@ -296,6 +316,17 @@ func New(cfg Config) (*Server, error) {
 		previousMultiPressPosition: -1,
 		currentLongPressPosition:   -1,
 	}
+	s.reported.Store(uint32(cfg.CurrentPosition))
+	srv, err := specserver.New(swdef.Definition, specserver.Selection{Features: uint32(cfg.Features)},
+		specserver.Config{Initial: initial, Source: positionSource{s}, AroundStore: s.aroundStore})
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrConfig, err)
+	}
+	if cfg.CurrentPosition >= n || cfg.MomentaryNeutralPosition >= n {
+		return nil, fmt.Errorf("%w: CurrentPosition %d, MomentaryNeutralPosition %d with %d positions",
+			ErrConfig, cfg.CurrentPosition, cfg.MomentaryNeutralPosition, n)
+	}
+	s.Server = srv
 	s.lockFree = sync.NewCond(&s.mu)
 	if cfg.Endpoint != 0 {
 		// An endpoint the host states is the one the events go to, as
@@ -303,6 +334,39 @@ func New(cfg Config) (*Server, error) {
 		s.Server.SetEndpoint(cfg.Endpoint)
 	}
 	return s, nil
+}
+
+// aroundStore is the server's reaction to every store
+// ([specserver.Config.AroundStore]): a store of CurrentPosition through
+// the embedded server — Set, SetAttributesFrom, SetAttributesKept, a
+// [specserver.Tx] — is refused ([specserver.ErrNotHeld]), as the position
+// is the press logic's ([Server.SetCurrentPosition], the typed Set through
+// [Server.SetAttributes]) and a store would pass its events by. A
+// controller's write of the read-only attribute never reaches a store.
+func (s *Server) aroundStore(_ context.Context, call specserver.StoreCall, store func(keep func(stored specserver.Siblings)) error) error {
+	if _, ok := call.Values[swdef.AttrCurrentPosition]; ok && call.Path != specserver.StoreWrite {
+		return fmt.Errorf("%w: switch: CurrentPosition is the press logic's; set it with SetCurrentPosition or SetAttributes", specserver.ErrNotHeld)
+	}
+	return store(nil)
+}
+
+// positions is NumberOfPositions as the store holds it.
+//
+// It runs under s.mu, and so takes the embedded server's lock under it
+// (mu → server lock). No path under the server's lock takes s.mu: the
+// Source reads the atomic reported, the AroundStore hook takes no s.mu,
+// and deliver runs without it.
+func (s *Server) positions() uint8 {
+	v, _ := s.Value(swdef.AttrNumberOfPositions)
+	n, _ := v.(uint8)
+	return n
+}
+
+// pressMax is MultiPressMax as the store holds it (served with MSM).
+func (s *Server) pressMax() uint8 {
+	v, _ := s.Value(swdef.AttrMultiPressMax)
+	n, _ := v.(uint8)
+	return n
 }
 
 func cmpOr(d, def time.Duration) time.Duration {
@@ -376,7 +440,7 @@ func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) {
 // assertPositionInRange mirrors matter.js SwitchServer.ts:122-126; the
 // caller holds s.mu.
 func (s *Server) assertPositionInRange(position uint8) error {
-	if position >= s.numberOfPositions {
+	if position >= s.positions() {
 		return spec.Errorf(contract.StatusConstraintError, "%w", fmt.Errorf("%w: position %d invalid", ErrPositionOutOfRange, position))
 	}
 	return nil
@@ -646,7 +710,7 @@ func (s *Server) countFurtherPress(position uint8) {
 	s.currentNumberOfPresses++
 	counted := s.currentNumberOfPresses
 
-	if counted > int(s.multiPressMax) {
+	if counted > int(s.pressMax()) {
 		s.multiPressReportingAborted = true
 		return
 	}
@@ -822,8 +886,10 @@ func (s *Server) deliver(observe func(changeKind, uint8, uint8), d delivery) {
 		_ = s.EmitEvent(d.event, d.payload)
 		return
 	case changeCurrentPosition:
-		// Validated on input: the store's own check cannot fail.
-		_ = s.Set(swdef.AttrCurrentPosition, d.newValue)
+		// Validated on input; CurrentPosition is served and reportable,
+		// so the report cannot fail. The Source answers the new value.
+		s.reported.Store(uint32(d.newValue))
+		_ = s.MarkChanged(swdef.AttrCurrentPosition)
 	case changeRawPosition:
 	}
 	if observe != nil {
@@ -881,7 +947,7 @@ func (s *Server) gesture(event datatype.EventID, payload any, position uint8, mo
 	if served {
 		s.push(delivery{kind: changeEvent, event: event, payload: payload})
 	}
-	if move && position < s.numberOfPositions && position != s.currentPosition {
+	if move && position < s.positions() && position != s.currentPosition {
 		old := s.currentPosition
 		s.currentPosition, s.rawPosition, s.previouslyReportedPosition = position, position, position
 		s.push(delivery{kind: changeCurrentPosition, oldValue: old, newValue: position})

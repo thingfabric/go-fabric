@@ -107,3 +107,15 @@ func TestOnePrivilegeAndAuthModeType(t *testing.T) {
 		t.Errorf("type Privilege declared in %v, want %v", got, want)
 	}
 }
+
+// TestPrivilegeIsRequirement pins the predicate the assembly applies:
+// ProxyView is a valid privilege, granted by an entry, but no requirement.
+func TestPrivilegeIsRequirement(t *testing.T) {
+	t.Parallel()
+	for p := range Privilege(8) {
+		want := p == PrivilegeView || p == PrivilegeOperate || p == PrivilegeManage || p == PrivilegeAdminister
+		if got := p.IsRequirement(); got != want {
+			t.Errorf("Privilege(%d).IsRequirement() = %v, want %v", p, got, want)
+		}
+	}
+}

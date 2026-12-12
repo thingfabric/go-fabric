@@ -332,7 +332,7 @@ func wantWrite(t *testing.T, got, want contract.Status) {
 	}
 }
 
-func wantCommit(t *testing.T, got tdef.AtomicResponse, command, attr tdef.Status) {
+func wantCommit(t *testing.T, got tdef.AtomicResponse, command, attr contract.Status) {
 	t.Helper()
 	if got.StatusCode != command || len(got.AttributeStatus) != 1 || got.AttributeStatus[0].StatusCode != attr {
 		t.Errorf("AtomicResponse %+v, want command %d, Schedules %d", got, command, attr)
@@ -357,7 +357,7 @@ func TestChipThermostatSchedulesWrite(t *testing.T) {
 	t.Run("PrecommitSucceedsWhenBuiltInScheduleIsPreserved (:254)", func(t *testing.T) {
 		p := chipThermostat(t, withSchedules(builtInSchedule(0x01)))
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
-		wantCommit(t, p.atomic(t, p.pair, commitWrite, schedulesAttribute), tdef.StatusSuccess, tdef.StatusSuccess)
+		wantCommit(t, p.atomic(t, p.pair, commitWrite, schedulesAttribute), contract.StatusSuccess, contract.StatusSuccess)
 		if got := p.srv.Schedules(); len(got) != 1 {
 			t.Errorf("schedules %+v, want the built-in one", got)
 		}
@@ -394,7 +394,7 @@ func TestChipThermostatSchedulesWrite(t *testing.T) {
 		p := chipThermostat(t, func(cfg *thermo.ThermostatConfig) { cfg.SchedulePort = port })
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
 		wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{chipSchedule()}), contract.StatusSuccess)
-		wantCommit(t, p.atomic(t, p.pair, commitWrite, schedulesAttribute), tdef.StatusSuccess, tdef.StatusSuccess)
+		wantCommit(t, p.atomic(t, p.pair, commitWrite, schedulesAttribute), contract.StatusSuccess, contract.StatusSuccess)
 		got := p.srv.Schedules()
 		if len(got) != 1 || len(got[0].ScheduleHandle.Value) != 16 {
 			t.Fatalf("schedules %+v, want one with an issued 16-byte handle", got)
@@ -409,7 +409,7 @@ func TestChipThermostatSchedulesWrite(t *testing.T) {
 		p := chipThermostat(t, withSchedules(builtInSchedule(0x01)), func(cfg *thermo.ThermostatConfig) { cfg.SchedulePort = port })
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
 		wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{builtInSchedule(0x01), chipSchedule()}), contract.StatusSuccess)
-		if r := p.atomic(t, p.pair, rollbackWrite, schedulesAttribute); r.StatusCode != tdef.StatusSuccess {
+		if r := p.atomic(t, p.pair, rollbackWrite, schedulesAttribute); r.StatusCode != contract.StatusSuccess {
 			t.Fatalf("RollbackWrite answered %+v", r)
 		}
 		if got := p.srv.Schedules(); len(got) != 1 {
@@ -457,7 +457,7 @@ func TestChipThermostatSchedulesWrite(t *testing.T) {
 		changes := recordThermostatChanges(p.srv)
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
 		wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{chipSchedule()}), contract.StatusSuccess)
-		wantCommit(t, p.atomic(t, p.pair, commitWrite, schedulesAttribute), tdef.StatusFailure, tdef.StatusFailure)
+		wantCommit(t, p.atomic(t, p.pair, commitWrite, schedulesAttribute), contract.StatusFailure, contract.StatusFailure)
 		if got := p.srv.Schedules(); len(got) != 0 {
 			t.Errorf("schedules %+v after a refused commit", got)
 		}

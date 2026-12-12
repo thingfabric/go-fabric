@@ -83,7 +83,7 @@ func TestMetricsSubscriptionsActive(t *testing.T) {
 	pair, light := observedPair(t, site, m, nil)
 	ctx := observeContext(t)
 	ep, _ := light.EndpointNumber()
-	sub, err := fabrictest.Subscribe(ctx, pair, client.SubscribePaths{
+	sub, err := fabrictest.Subscribe(ctx, pair, client.SubscribeRequest{
 		Attributes: []client.AttributePath{client.AttributeAt(ep, onoffdef.ClusterID, onoffdef.AttrOnOff)},
 	})
 	if err != nil {

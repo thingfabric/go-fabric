@@ -403,6 +403,24 @@ Not covered: the name matching of `spec.Convert` (`cluster/spec/convert.go`,
 `convertStruct`), which seven callers outside these forms still use; it is
 counted again after the clustergen waves.
 
+## Amendment of 2026-12-12 — the global status is contract.Status
+
+Review wave C (WC-C6-GEN-1, after WC-31). A field the snapshot types with
+the global datatype `status` (`globalDatatypes`, enum8, the Interaction
+Model status codes; the field carries `"scope": "global"`) is a
+`contract.Status`, and its field descriptor names `spec.StatusDef`. No
+cluster package declares a `Status` type of its own for it any more — six
+did (CommissionerControl, DoorLock, Groups, JointFabricDatastore,
+ScenesManagement, Thermostat). The mapping is `moduleDatatypes` in
+`script/clustergen/gen.go`; it applies only to the global datatype, never
+to a cluster's own datatype of the same name. `spec.StatusDef` is written
+by hand from the `contract.Status` constants and
+`TestStatusDefIsTheSnapshotStatus` holds it to the snapshot value for
+value, in its order; `script/statuscheck` `TestOneIMStatusType` holds the
+module to the one type without exceptions. The "exist once, in its
+generated package" of the amendment of 2026-12-06 reads, for this one
+datatype, "exists once, in `contract`".
+
 ## Migration list
 
 Every cluster server in the module, whether it is a candidate for its

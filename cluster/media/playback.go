@@ -147,12 +147,6 @@ func NewPlayback(cfg PlaybackConfig) (*PlaybackServer, error) {
 	return s, nil
 }
 
-// SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
-func (s *PlaybackServer) SetAttributes(patch specserver.Patch) error {
-	values := patch.AttributeValues()
-	return s.setAttributes(values)
-}
-
 // EmitStateChanged emits StateChanged (event 0x00, info; :83-95), which the
 // server emits when cfg.Events lists it.
 func (s *PlaybackServer) EmitStateChanged(ev mpdef.StateChangedEvent) error {

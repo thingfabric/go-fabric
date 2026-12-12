@@ -217,7 +217,7 @@ func TestAttachedDescriptorGetsTheLivePartsList(t *testing.T) {
 	}
 	endpoints := []endpointCase{
 		{"root", 0x0016, func(b *Bridge, s []contract.ClusterServer) { _ = b.AttachRootClusters(s) }, []datatype.EndpointNumber{1, 2}},
-		{"Aggregator", 0x000E, (*Bridge).AttachAggregatorClusters, []datatype.EndpointNumber{2}},
+		{"Aggregator", 0x000E, func(b *Bridge, s []contract.ClusterServer) { _ = b.AttachAggregatorClusters(s) }, []datatype.EndpointNumber{2}},
 	}
 	for _, ep := range endpoints {
 		for _, afterStart := range []bool{false, true} {

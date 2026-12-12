@@ -118,15 +118,17 @@ func SetPatch(srv contract.ClusterServer, patch Patch) error {
 // It reads as a local actor does, with no request behind the read: every
 // fabric's entries whole.
 //
-//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
+// For a *[Server] the stored values are the ones one store left: they
+// are taken together under the server's lock ([Server.snapshotRead]), so
+// a SetAttributes that sets two attributes is seen whole or not at all,
+// never one of them beside the other's value from the store before. A
+// [Source] answers at the read, as MatterRead asks it.
 func StateOf[S any, P interface {
 	*S
 	spec.StateReader
 }](srv contract.ClusterServer) S {
 	var st S
-	P(&st).FromAttributeValues(func(id datatype.AttributeID) (any, bool) {
-		return srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
-	})
+	P(&st).FromAttributeValues(localRead(srv))
 	return st
 }
 
@@ -136,13 +138,26 @@ func stateWith[S any, P interface {
 	spec.StateReader
 }](srv contract.ClusterServer, attrID datatype.AttributeID, value any) S {
 	var st S
+	read := localRead(srv)
 	P(&st).FromAttributeValues(func(id datatype.AttributeID) (any, bool) {
 		if id == attrID {
 			return value, true
 		}
-		return srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
+		return read(id)
 	})
 	return st
+}
+
+// localRead is the read of a State over srv: a *[Server]'s
+// [Server.snapshotRead], any other server's MatterRead per attribute.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
+func localRead(srv contract.ClusterServer) func(datatype.AttributeID) (any, bool) {
+	if s, ok := srv.(*Server); ok {
+		return s.snapshotRead()
+	}
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	return func(id datatype.AttributeID) (any, bool) { return srv.MatterRead(ctx, id) }
 }
 
 // OnChanged calls fn with the State S of srv and the change after every

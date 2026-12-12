@@ -17,19 +17,19 @@ func TestClusterSurfaceReadsAsTheDispatcher(t *testing.T) {
 	g := ClusterSurface(&globalAttrServer{id: 0x0006})
 	want := surface.Cluster{
 		ID: 0x0006, Revision: 7, FeatureMap: 0x42,
-		Attributes: []uint32{
-			uint32(spec.AttrGeneratedCommandList), uint32(spec.AttrAcceptedCommandList),
-			uint32(spec.AttrAttributeList), uint32(spec.AttrFeatureMap), uint32(spec.AttrClusterRevision),
+		Attributes: []datatype.AttributeID{
+			spec.AttrGeneratedCommandList, spec.AttrAcceptedCommandList,
+			spec.AttrAttributeList, spec.AttrFeatureMap, spec.AttrClusterRevision,
 		},
-		Accepted: []uint32{}, Generated: []uint32{}, Events: []uint32{},
+		Accepted: []datatype.CommandID{}, Generated: []datatype.CommandID{}, Events: []datatype.EventID{},
 	}
 	if !reflect.DeepEqual(g, want) {
 		t.Fatalf("globals-only server:\n got %+v\nwant %+v", g, want)
 	}
 	s := dtServer{id: 0x0008, features: uint8(3), attrs: []datatype.AttributeID{0x4000, 0}, cmds: []datatype.CommandID{4, 0}, events: []datatype.EventID{2, 1}}
 	c := ClusterSurface(s)
-	if c.FeatureMap != 3 || !reflect.DeepEqual(c.Accepted, []uint32{0, 4}) || !reflect.DeepEqual(c.Events, []uint32{1, 2}) ||
-		!reflect.DeepEqual(c.Attributes, []uint32{0, 0x4000, 0xFFF8, 0xFFF9, 0xFFFB, 0xFFFC, 0xFFFD}) || c.Revision != 0 {
+	if c.FeatureMap != 3 || !reflect.DeepEqual(c.Accepted, []datatype.CommandID{0, 4}) || !reflect.DeepEqual(c.Events, []datatype.EventID{1, 2}) ||
+		!reflect.DeepEqual(c.Attributes, []datatype.AttributeID{0, 0x4000, 0xFFF8, 0xFFF9, 0xFFFB, 0xFFFC, 0xFFFD}) || c.Revision != 0 {
 		t.Fatalf("listing server: %+v", c)
 	}
 	// A server whose AttributeList is no id list reads as none, as the
@@ -55,11 +55,11 @@ func TestSurfaceEndpoint(t *testing.T) {
 	if want := []surface.DeviceTypeRef{{ID: 0x0100, Revision: 1}, {ID: 0x0013, Revision: 1}}; !reflect.DeepEqual(ep.DeviceTypes, want) {
 		t.Fatalf("device types %v", ep.DeviceTypes)
 	}
-	ids := make([]uint32, 0, len(ep.Clusters))
+	ids := make([]datatype.ClusterID, 0, len(ep.Clusters))
 	for _, c := range ep.Clusters {
 		ids = append(ids, c.ID)
 	}
-	if !reflect.DeepEqual(ids, []uint32{0x0003, 0x0006, 0x001D}) {
+	if !reflect.DeepEqual(ids, []datatype.ClusterID{0x0003, 0x0006, 0x001D}) {
 		t.Fatalf("clusters %v", ids)
 	}
 	if got := ep.Clusters[1].Attributes; len(got) != 6 {

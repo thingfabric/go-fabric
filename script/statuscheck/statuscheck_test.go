@@ -221,31 +221,17 @@ func imStatusTypes(pkgs []*packages.Package) []string {
 	return out
 }
 
-// generatedStatusEnums are the cluster definitions script/clustergen
-// generates with a Status enum of their own, because a command field of
-// the cluster is typed with the schema's Status datatype
-// (cluster/spec/<name>/definition_gen.go). They are generated, not a
-// hand-written second home; folding them into contract.Status is a
-// generator change outside WC-31. The list is exact both ways: a new
-// generated copy and one that is gone both fail.
-var generatedStatusEnums = []string{
-	"thingfabric.dev/go-fabric/cluster/spec/commissionercontrol.Status",
-	"thingfabric.dev/go-fabric/cluster/spec/doorlock.Status",
-	"thingfabric.dev/go-fabric/cluster/spec/groups.Status",
-	"thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore.Status",
-	"thingfabric.dev/go-fabric/cluster/spec/scenesmanagement.Status",
-	"thingfabric.dev/go-fabric/cluster/spec/thermostat.Status",
-}
-
-// TestOneIMStatusType: contract.Status is the module's one hand-written
-// type for the Interaction Model status codes (WC-31); a second one —
-// im.StatusCode was one until review wave C — fails here.
+// TestOneIMStatusType: contract.Status is the module's one type for the
+// Interaction Model status codes (WC-31), generated code included: a
+// cluster field of the snapshot's global "status" is a contract.Status
+// (script/clustergen moduleDatatypes, WC-C6-GEN-1). A second one —
+// im.StatusCode was one until review wave C, each of six cluster
+// definitions declared one until WC-C6-GEN-1 — fails here.
 func TestOneIMStatusType(t *testing.T) {
 	t.Parallel()
 	pkgs := load(t, repoRoot, "./...")
-	want := slices.Sorted(slices.Values(append([]string{imStatusPath}, generatedStatusEnums...)))
-	if got := imStatusTypes(pkgs); !slices.Equal(got, want) {
-		t.Errorf("IM status types %v, want exactly %v: spell an IM status as contract.Status", got, want)
+	if got := imStatusTypes(pkgs); !slices.Equal(got, []string{imStatusPath}) {
+		t.Errorf("IM status types %v, want exactly [%s]: spell an IM status as contract.Status", got, imStatusPath)
 	}
 }
 

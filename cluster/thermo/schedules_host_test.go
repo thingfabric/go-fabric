@@ -147,7 +147,7 @@ func TestSchedulePortConfirmsACommit(t *testing.T) {
 	port.srv = p.srv
 	p.atomic(t, p.pair, beginWrite, schedulesAttribute)
 	wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{chipSchedule()}), contract.StatusSuccess)
-	wantCommit(t, p.atomic(t, p.pair, commitWrite, schedulesAttribute), tdef.StatusSuccess, tdef.StatusSuccess)
+	wantCommit(t, p.atomic(t, p.pair, commitWrite, schedulesAttribute), contract.StatusSuccess, contract.StatusSuccess)
 	if port.err != nil {
 		t.Errorf("the port's SetSchedules: %v", port.err)
 	}

@@ -351,8 +351,8 @@ func addGroupOK(res interaction.Result, groupID datatype.GroupID) error {
 	if err := rsp.DecodeTLV(res.Fields); err != nil {
 		return fmt.Errorf("AddGroupResponse: %w", err)
 	}
-	if rsp.Status != groupsdef.Status(contract.StatusSuccess) {
-		return fmt.Errorf("status %s", contract.Status(rsp.Status))
+	if rsp.Status != contract.StatusSuccess {
+		return fmt.Errorf("status %s", rsp.Status)
 	}
 	if rsp.GroupId != groupID {
 		return fmt.Errorf("AddGroupResponse for group %d, want %d", rsp.GroupId, groupID)

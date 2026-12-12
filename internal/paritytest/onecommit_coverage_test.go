@@ -179,7 +179,9 @@ func TestEverySetterIsHeldToOneCommit(t *testing.T) {
 	for _, p := range problems {
 		t.Error(p)
 	}
-	if len(setters) < 50 {
+	// The floor is a sanity check of the scan: 49 since the media servers
+	// take SetAttributes from the embedded server (issue #768).
+	if len(setters) < 45 {
 		t.Fatalf("the scan found %d setters: it broke", len(setters))
 	}
 	for name, dir := range setters {

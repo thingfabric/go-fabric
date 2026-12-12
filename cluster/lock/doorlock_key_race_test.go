@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/lock"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -84,7 +85,7 @@ func TestConcurrentLocksOnOneStoreShareOneCredentialKey(t *testing.T) {
 			})
 			for i, srv := range servers {
 				res, err := srv.MatterInvoke(ctx, lockdef.CmdSetCredential, addPin(2, "4711", user1))
-				if err != nil || res.(lockdef.SetCredentialResponse).Status != lockdef.StatusSuccess {
+				if err != nil || res.(lockdef.SetCredentialResponse).Status != contract.StatusSuccess {
 					t.Fatalf("%s SetCredential: %+v, %v", keys[i], res, err)
 				}
 			}

@@ -355,8 +355,11 @@ type WriteOutcome struct {
 // refused at the ACL gate with UnsupportedAccess (checkSubjectACL). A PASE
 // subject bypasses the ACL check by its auth mode
 // ([datatype.AuthModePASE]), before AddNOC and after it, mirroring matter.js
-// packages/protocol/src/interaction/FabricAccessControl.ts:189-191, which
-// keys the implicit Administer grant on the session's auth mode.
+// packages/protocol/src/interaction/FabricAccessControl.ts:190 at db91886c,
+// which keys the implicit Administer grant on the session's auth mode
+// (`authMode === Pase && isCommissioning`; isCommissioning is set only in
+// the PASE branch of #getIsdFromMessage, :320-323, so the auth mode is the
+// whole condition).
 //
 // The outcome carries the dispatcher's results with the response: a
 // transport that reports the written attributes to its subscribers, or settles a host's notifications

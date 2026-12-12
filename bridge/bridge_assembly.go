@@ -94,6 +94,15 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	if err := b.unattachedRootGeneralCommissioning(topology, len(rootClusters) > 0); err != nil {
 		return fmt.Errorf("bridge: assemble: %w", err)
 	}
+	// Every endpoint's servers — a host snapshotter's own topology, the
+	// root and Aggregator sets included — require only View, Operate,
+	// Manage or Administer of an element (F-db91886c-15); the topology is
+	// refused otherwise and the served one stays.
+	for _, ep := range topology.Endpoints {
+		if err := endpoint.CheckRequirementPrivileges(endpoint.ClusterServers(ep)); err != nil {
+			return fmt.Errorf("bridge: assemble: endpoint %d: %w", ep.ID, err)
+		}
+	}
 	if err := b.validateDeviceTypes(topology); err != nil {
 		return fmt.Errorf("bridge: assemble: %w", err)
 	}
@@ -434,7 +443,10 @@ func (withoutValues) Value(any) any { return nil }
 // for endpoint 0. Pass nil to clear (root endpoint reverts to no
 // cluster servers — every read returns UnsupportedCluster). The
 // supplied slice is defensively copied; subsequent mutations by the
-// caller do not affect the bridge.
+// caller do not affect the bridge. A server whose description requires
+// an element level outside View, Operate, Manage and Administer is
+// refused with [endpoint.ErrPrivilegeNotRequirement] before anything is
+// attached.
 //
 // Calling this after [Bridge.Start] swaps in the new servers on the
 // next [Bridge.Reassemble] *and* on the live topology immediately —
@@ -470,6 +482,9 @@ func (withoutValues) Value(any) any { return nil }
 // the port (Fable W6 R2).
 func (b *Bridge) AttachRootClusters(servers []contract.ClusterServer) error {
 	cp := append([]contract.ClusterServer(nil), servers...)
+	if err := endpoint.CheckRequirementPrivileges(cp); err != nil {
+		return fmt.Errorf("bridge: AttachRootClusters: %w", err)
+	}
 	gcs, err := rootGeneralCommissioning(cp)
 	if err != nil {
 		return err
@@ -592,11 +607,19 @@ func (b *Bridge) liveEndpointIDs(keep func(*endpoint.Endpoint) bool) []datatype.
 // new servers on the next [Bridge.Reassemble] and on the live topology
 // immediately.
 //
+// A server whose description requires an element level outside View,
+// Operate, Manage and Administer is refused with
+// [endpoint.ErrPrivilegeNotRequirement] and nothing is attached, as
+// [Bridge.AttachRootClusters] refuses it.
+//
 // The Aggregator's Descriptor among servers gets the bridge's live
 // PartsList, as [Bridge.Start] installs it — before Start and after it
 // alike (review II, R2-P6-api-0604).
-func (b *Bridge) AttachAggregatorClusters(servers []contract.ClusterServer) {
+func (b *Bridge) AttachAggregatorClusters(servers []contract.ClusterServer) error {
 	cp := append([]contract.ClusterServer(nil), servers...)
+	if err := endpoint.CheckRequirementPrivileges(cp); err != nil {
+		return fmt.Errorf("bridge: AttachAggregatorClusters: %w", err)
+	}
 	b.mu.Lock()
 	b.aggregatorClusters = cp
 	setPartsListProvider(cp, b.aggregatorPartsList)
@@ -606,6 +629,7 @@ func (b *Bridge) AttachAggregatorClusters(servers []contract.ClusterServer) {
 		}
 	}
 	b.mu.Unlock()
+	return nil
 }
 
 // reconcileQuiescers brings the servers with a [contract.Lifecycle] and

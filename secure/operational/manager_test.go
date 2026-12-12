@@ -335,7 +335,7 @@ func TestManager_PeerCap_InitiatorSessionsNeverClaimASlot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AllocateStake: %v", err)
 	}
-	initiated, err := m.OpenFromSigmaAsInitiator(stake, 1, 0x100, 0xABCD, 0x300, nil, keys, nil)
+	initiated, err := m.OpenFromSigmaAsInitiator(stake, 1, 0x100, 0xABCD, 0x300, nil, keys, nil, nil)
 	if err != nil {
 		t.Fatalf("OpenFromSigmaAsInitiator: %v", err)
 	}

@@ -210,7 +210,7 @@ func invoke(ctx context.Context, p *Pair, ep datatype.EndpointNumber, req spec.R
 // priming report and SubscribeResponse — node-helpers.ts
 // interaction.subscribe (:465). The reports that follow arrive through
 // req.Updated as the site's clock reaches the subscription's intervals.
-func Subscribe(ctx context.Context, p *Pair, req client.SubscribePaths) (*client.Subscription, error) {
+func Subscribe(ctx context.Context, p *Pair, req client.SubscribeRequest) (*client.Subscription, error) {
 	return runFor(ctx, p, func(ctx context.Context) (*client.Subscription, error) {
 		return p.interaction.Subscribe(ctx, req)
 	})

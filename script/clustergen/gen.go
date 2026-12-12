@@ -113,6 +113,34 @@ type dataInfo struct {
 	// this one is (#103, [generator.sameAsBase]); empty for a type of its
 	// own.
 	alias string
+	// def is the descriptor's expression when the type is a module-wide
+	// one ([moduleDatatypes]); empty for a declared type, whose
+	// descriptor is goName+"Def".
+	def string
+}
+
+// defName is the expression of di's descriptor.
+func (di *dataInfo) defName() string {
+	if di.def != "" {
+		return di.def
+	}
+	return di.goName + "Def"
+}
+
+// moduleDatatype is a global datatype of the snapshot the module types
+// once, outside every cluster package: a field of it is goType, its
+// descriptor def, and no cluster package declares it (WC-C6-GEN-1).
+type moduleDatatype struct {
+	goType string
+	def    string
+}
+
+// moduleDatatypes are the global datatypes of the snapshot
+// ("globalDatatypes") the module types once. "status" is the Interaction
+// Model status code, contract.Status; spec.StatusDef is its descriptor,
+// held to the snapshot's datatype by TestStatusDefIsTheSnapshotStatus.
+var moduleDatatypes = map[string]moduleDatatype{
+	"status": {goType: "contract.Status", def: "spec.StatusDef"},
 }
 
 // payload is a struct type the package declares for a command or event
@@ -308,6 +336,15 @@ func (g *generator) declare(d *datatype) (*dataInfo, error) {
 	if di, ok := g.data[d.Name]; ok {
 		return di, nil
 	}
+	if m, ok := moduleDatatypes[d.Name]; ok && g.isGlobal(d) {
+		// Typed once for the module: named, never declared here.
+		if d.Metatype != "enum" {
+			return nil, fmt.Errorf("module datatype %s is a %s, not an enum", d.Name, d.Metatype)
+		}
+		di := &dataInfo{dt: d, goName: m.goType, kind: kindEnum, bits: primitiveBits(d.Primitive), def: m.def}
+		g.data[d.Name] = di
+		return di, nil
+	}
 	var k kind
 	switch d.Metatype {
 	case "enum":
@@ -338,6 +375,12 @@ func (g *generator) declare(d *datatype) (*dataInfo, error) {
 		di.fields = fields
 	}
 	return di, nil
+}
+
+// isGlobal reports whether d is one of the snapshot's global datatypes,
+// not a cluster's own datatype of the same name.
+func (g *generator) isGlobal(d *datatype) bool {
+	return slices.Contains(g.snap.GlobalDatatypes, d)
 }
 
 // sameAsBase reports whether the cluster's datatype name is its base
@@ -1598,7 +1641,7 @@ func (g *generator) typeLiteral(t typeInfo, v *value) string {
 	if t.dt != nil {
 		switch t.kind {
 		case kindEnum:
-			parts = append(parts, "Enum: "+t.dt.goName+"Def")
+			parts = append(parts, "Enum: "+t.dt.defName())
 		case kindBitmap:
 			parts = append(parts, "Bitmap: "+t.dt.goName+"Def")
 		case kindStruct:

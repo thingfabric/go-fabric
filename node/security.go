@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bridge"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
@@ -820,7 +821,13 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 			return nil, fmt.Errorf("allocate CASE session id: %w", err)
 		}
 		sessionID := stake.ID
-		var resumption *sigma.ResumptionRecord
+		var (
+			resumption *sigma.ResumptionRecord
+			// recordParams is what the record knew of the peer's
+			// parameters: the new session's fallback for a field the peer's
+			// Sigma2Resume leaves out.
+			recordParams *sessionparams.Parameters
+		)
 		rec, rerr := st.GetResumptionByPeer(ctx, fabricIndex, peerNodeID)
 		if rerr != nil && !errors.Is(rerr, store.ErrResumptionNotFound) {
 			// A store that could not answer: logged, then a full CASE
@@ -835,6 +842,7 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 				PeerNodeID:   peerNodeID,
 				PeerCATs:     rec.CASEAuthTags,
 			}
+			recordParams = &rec.SessionParameters
 		}
 		initiator, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
 			Identity:      fabric.identity,
@@ -858,8 +866,14 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 					// allocation at a full table took over installs nothing
 					// (operational.ErrStakeLost, N3-findev-1).
 					// The responder's SessionParameters, when sent, are
-					// recorded on the entry before it enters the table.
-					return sessions.OpenFromSigmaAsInitiator(stake, fabricIndex, localNodeID, res.PeerNodeID, res.PeerSessionID, res.PeerCATs, res.Keys, res.PeerSessionParams)
+					// recorded on the entry before it enters the table; on a
+					// resumption the record's parameters fill what the
+					// Sigma2Resume leaves out (operational.Manager.OpenFromSigmaAsInitiator).
+					var known *sessionparams.Parameters
+					if res.Resumed {
+						known = recordParams
+					}
+					return sessions.OpenFromSigmaAsInitiator(stake, fabricIndex, localNodeID, res.PeerNodeID, res.PeerSessionID, res.PeerCATs, res.Keys, res.PeerSessionParams, known)
 				})
 				if err != nil {
 					return err
@@ -881,9 +895,7 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 					FabricIndex: fabricIndex, PeerNodeID: res.PeerNodeID, ResumptionID: res.ResumptionID,
 					SharedSecret: res.SharedSecret, CASEAuthTags: res.PeerCATs,
 				}
-				if p := res.PeerSessionParams; p != nil {
-					rec.SessionParameters = *p
-				}
+				rec.SessionParameters = initiatorRecordParameters(res, recordParams)
 				if err := ids.persistAdmitted(ctx, sessions, gen, rec); err != nil {
 					logger.Debug("case.initiator.resumption_persist", slog.Any("err", err))
 				}
@@ -892,6 +904,21 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 			OnAbandoned: func() { sessions.ReleaseStake(stake) },
 		}, nil
 	}
+}
+
+// initiatorRecordParameters is the session parameters the node's
+// initiator saves in its new resumption record: what the session knows
+// of the peer — on a resumption the old record's parameters with the
+// Sigma2Resume's laid over them, after a full CASE the Sigma2's. The
+// record keeps what the session knows of the peer, as matter.js stores
+// the session's merged parameters (CaseClient.ts:218, full CASE :365, at
+// db91886c).
+func initiatorRecordParameters(res sigma.InitiatorResult, recordParams *sessionparams.Parameters) sessionparams.Parameters {
+	var p sessionparams.Parameters
+	if res.Resumed && recordParams != nil {
+		p = *recordParams
+	}
+	return exchange.Overlay(p, res.PeerSessionParams)
 }
 
 // sessionDescriptorOf answers a session's [bridge.SessionDescriptor] from

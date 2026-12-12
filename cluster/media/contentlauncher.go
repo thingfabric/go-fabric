@@ -65,9 +65,3 @@ func NewContentLauncher(cfg ContentLauncherConfig) (*ContentLauncherServer, erro
 	}
 	return s, nil
 }
-
-// SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
-func (s *ContentLauncherServer) SetAttributes(patch specserver.Patch) error {
-	values := patch.AttributeValues()
-	return s.setAttributes(values)
-}

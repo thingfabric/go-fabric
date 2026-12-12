@@ -493,7 +493,9 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 	if err != nil {
 		return nil, fmt.Errorf("node: %w", err)
 	}
-	n.br.AttachAggregatorClusters(aggregatorServers)
+	if err := n.br.AttachAggregatorClusters(aggregatorServers); err != nil {
+		return nil, fmt.Errorf("node: %w", err)
+	}
 	n.aggServers = aggregatorServers
 	// The OTA provider and its BDX responder (ADR 0021).
 	if err := n.buildOTAProvider(); err != nil {

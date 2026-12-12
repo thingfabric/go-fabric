@@ -15,6 +15,7 @@ package scenesmanagement
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
@@ -355,83 +356,6 @@ var SceneInfoStructDef = &spec.Struct{Name: "SceneInfoStruct", Fields: []spec.Fi
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
 
-// Status is the status enum8.
-type Status uint8
-
-// Status values.
-const (
-	StatusSuccess                   Status = 0
-	StatusFailure                   Status = 1
-	StatusInvalidSubscription       Status = 125
-	StatusUnsupportedAccess         Status = 126
-	StatusUnsupportedEndpoint       Status = 127
-	StatusInvalidAction             Status = 128
-	StatusUnsupportedCommand        Status = 129
-	StatusInvalidCommand            Status = 133
-	StatusUnsupportedAttribute      Status = 134
-	StatusConstraintError           Status = 135
-	StatusUnsupportedWrite          Status = 136
-	StatusResourceExhausted         Status = 137
-	StatusNotFound                  Status = 139
-	StatusInvalidDataType           Status = 141
-	StatusUnsupportedRead           Status = 143
-	StatusDataVersionMismatch       Status = 146
-	StatusTimeout                   Status = 148
-	StatusUnsupportedNode           Status = 155
-	StatusBusy                      Status = 156
-	StatusAccessRestricted          Status = 157
-	StatusUnsupportedCluster        Status = 195
-	StatusNeedsTimedInteraction     Status = 198
-	StatusUnsupportedEvent          Status = 199
-	StatusPathsExhausted            Status = 200
-	StatusTimedRequestMismatch      Status = 201
-	StatusFailsafeRequired          Status = 202
-	StatusInvalidInState            Status = 203
-	StatusNoCommandResponse         Status = 204
-	StatusTermsAndConditionsChanged Status = 205
-	StatusMaintenanceRequired       Status = 206
-	StatusDynamicConstraintError    Status = 207
-	StatusAlreadyExists             Status = 208
-	StatusInvalidTransportType      Status = 209
-)
-
-// StatusDef describes status.
-var StatusDef = &spec.Enum{Name: "status", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Success"},
-	{Value: 1, Name: "Failure"},
-	{Value: 125, Name: "InvalidSubscription"},
-	{Value: 126, Name: "UnsupportedAccess"},
-	{Value: 127, Name: "UnsupportedEndpoint"},
-	{Value: 128, Name: "InvalidAction"},
-	{Value: 129, Name: "UnsupportedCommand"},
-	{Value: 133, Name: "InvalidCommand"},
-	{Value: 134, Name: "UnsupportedAttribute"},
-	{Value: 135, Name: "ConstraintError"},
-	{Value: 136, Name: "UnsupportedWrite"},
-	{Value: 137, Name: "ResourceExhausted"},
-	{Value: 139, Name: "NotFound"},
-	{Value: 141, Name: "InvalidDataType"},
-	{Value: 143, Name: "UnsupportedRead"},
-	{Value: 146, Name: "DataVersionMismatch"},
-	{Value: 148, Name: "Timeout"},
-	{Value: 155, Name: "UnsupportedNode"},
-	{Value: 156, Name: "Busy"},
-	{Value: 157, Name: "AccessRestricted"},
-	{Value: 195, Name: "UnsupportedCluster"},
-	{Value: 198, Name: "NeedsTimedInteraction"},
-	{Value: 199, Name: "UnsupportedEvent"},
-	{Value: 200, Name: "PathsExhausted"},
-	{Value: 201, Name: "TimedRequestMismatch"},
-	{Value: 202, Name: "FailsafeRequired"},
-	{Value: 203, Name: "InvalidInState"},
-	{Value: 204, Name: "NoCommandResponse"},
-	{Value: 205, Name: "TermsAndConditionsChanged"},
-	{Value: 206, Name: "MaintenanceRequired"},
-	{Value: 207, Name: "DynamicConstraintError"},
-	{Value: 208, Name: "AlreadyExists"},
-	{Value: 209, Name: "InvalidTransportType"},
-}}
-
 // AddSceneRequest is the AddScene command payload.
 type AddSceneRequest struct {
 	GroupId                  datatype.GroupID          // 0: group-id, M
@@ -491,7 +415,7 @@ func (AddSceneRequest) RequestCommand() (clusterID datatype.ClusterID, commandID
 
 // AddSceneResponse is the AddSceneResponse command payload.
 type AddSceneResponse struct {
-	Status  Status           // 0: status, M, desc
+	Status  contract.Status  // 0: status, M, desc
 	GroupId datatype.GroupID // 1: group-id, M
 	SceneId uint8            // 2: uint8, M, max 254
 }
@@ -499,7 +423,7 @@ type AddSceneResponse struct {
 // EncodeTLV implements spec.Encodable.
 func (v AddSceneResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[Status](enc, tlv.ContextTag(0), v.Status)
+	spec.PutUint[contract.Status](enc, tlv.ContextTag(0), v.Status)
 	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(1), v.GroupId)
 	spec.PutUint[uint8](enc, tlv.ContextTag(2), v.SceneId)
 	_ = enc.EndContainer()
@@ -508,7 +432,7 @@ func (v AddSceneResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *AddSceneResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AddSceneResponse",
-		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[Status](8)),
+		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[contract.Status](8)),
 		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 		spec.Bind(2, "SceneId", true, &v.SceneId, spec.DecodeUintIn[uint8](8, 0, 254)),
 	)
@@ -549,7 +473,7 @@ func (ViewSceneRequest) RequestCommand() (clusterID datatype.ClusterID, commandI
 
 // ViewSceneResponse is the ViewSceneResponse command payload.
 type ViewSceneResponse struct {
-	Status                   Status                     // 0: status, M, desc
+	Status                   contract.Status            // 0: status, M, desc
 	GroupId                  datatype.GroupID           // 1: group-id, M
 	SceneId                  uint8                      // 2: uint8, M, max 254
 	TransitionTime           *uint32                    // 3: uint32, Status == Success, max 60000000
@@ -560,7 +484,7 @@ type ViewSceneResponse struct {
 // EncodeTLV implements spec.Encodable.
 func (v ViewSceneResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[Status](enc, tlv.ContextTag(0), v.Status)
+	spec.PutUint[contract.Status](enc, tlv.ContextTag(0), v.Status)
 	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(1), v.GroupId)
 	spec.PutUint[uint8](enc, tlv.ContextTag(2), v.SceneId)
 	spec.PutOptional(enc, tlv.ContextTag(3), v.TransitionTime, spec.PutUint[uint32])
@@ -572,7 +496,7 @@ func (v ViewSceneResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *ViewSceneResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "ViewSceneResponse",
-		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[Status](8)),
+		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[contract.Status](8)),
 		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 		spec.Bind(2, "SceneId", true, &v.SceneId, spec.DecodeUintIn[uint8](8, 0, 254)),
 		spec.Bind(3, "TransitionTime", false, &v.TransitionTime, spec.DecodeOptional(spec.DecodeUintIn[uint32](32, 0, 60000000))),
@@ -654,7 +578,7 @@ func (RemoveSceneRequest) RequestCommand() (clusterID datatype.ClusterID, comman
 
 // RemoveSceneResponse is the RemoveSceneResponse command payload.
 type RemoveSceneResponse struct {
-	Status  Status           // 0: status, M, desc
+	Status  contract.Status  // 0: status, M, desc
 	GroupId datatype.GroupID // 1: group-id, M
 	SceneId uint8            // 2: uint8, M, max 254
 }
@@ -662,7 +586,7 @@ type RemoveSceneResponse struct {
 // EncodeTLV implements spec.Encodable.
 func (v RemoveSceneResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[Status](enc, tlv.ContextTag(0), v.Status)
+	spec.PutUint[contract.Status](enc, tlv.ContextTag(0), v.Status)
 	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(1), v.GroupId)
 	spec.PutUint[uint8](enc, tlv.ContextTag(2), v.SceneId)
 	_ = enc.EndContainer()
@@ -671,7 +595,7 @@ func (v RemoveSceneResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *RemoveSceneResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveSceneResponse",
-		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[Status](8)),
+		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[contract.Status](8)),
 		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 		spec.Bind(2, "SceneId", true, &v.SceneId, spec.DecodeUintIn[uint8](8, 0, 254)),
 	)
@@ -708,14 +632,14 @@ func (RemoveAllScenesRequest) RequestCommand() (clusterID datatype.ClusterID, co
 
 // RemoveAllScenesResponse is the RemoveAllScenesResponse command payload.
 type RemoveAllScenesResponse struct {
-	Status  Status           // 0: status, M, desc
+	Status  contract.Status  // 0: status, M, desc
 	GroupId datatype.GroupID // 1: group-id, M
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v RemoveAllScenesResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[Status](enc, tlv.ContextTag(0), v.Status)
+	spec.PutUint[contract.Status](enc, tlv.ContextTag(0), v.Status)
 	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(1), v.GroupId)
 	_ = enc.EndContainer()
 }
@@ -723,7 +647,7 @@ func (v RemoveAllScenesResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *RemoveAllScenesResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveAllScenesResponse",
-		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[Status](8)),
+		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[contract.Status](8)),
 		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 	)
 }
@@ -763,7 +687,7 @@ func (StoreSceneRequest) RequestCommand() (clusterID datatype.ClusterID, command
 
 // StoreSceneResponse is the StoreSceneResponse command payload.
 type StoreSceneResponse struct {
-	Status  Status           // 0: status, M, desc
+	Status  contract.Status  // 0: status, M, desc
 	GroupId datatype.GroupID // 1: group-id, M
 	SceneId uint8            // 2: uint8, M, max 254
 }
@@ -771,7 +695,7 @@ type StoreSceneResponse struct {
 // EncodeTLV implements spec.Encodable.
 func (v StoreSceneResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[Status](enc, tlv.ContextTag(0), v.Status)
+	spec.PutUint[contract.Status](enc, tlv.ContextTag(0), v.Status)
 	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(1), v.GroupId)
 	spec.PutUint[uint8](enc, tlv.ContextTag(2), v.SceneId)
 	_ = enc.EndContainer()
@@ -780,7 +704,7 @@ func (v StoreSceneResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *StoreSceneResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "StoreSceneResponse",
-		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[Status](8)),
+		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[contract.Status](8)),
 		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 		spec.Bind(2, "SceneId", true, &v.SceneId, spec.DecodeUintIn[uint8](8, 0, 254)),
 	)
@@ -862,7 +786,7 @@ func (GetSceneMembershipRequest) RequestCommand() (clusterID datatype.ClusterID,
 
 // GetSceneMembershipResponse is the GetSceneMembershipResponse command payload.
 type GetSceneMembershipResponse struct {
-	Status    Status               // 0: status, M, desc
+	Status    contract.Status      // 0: status, M, desc
 	Capacity  spec.Nullable[uint8] // 1: uint8, M, X
 	GroupId   datatype.GroupID     // 2: group-id, M
 	SceneList *[]uint8             // 3: list[uint8], Status == Success
@@ -871,7 +795,7 @@ type GetSceneMembershipResponse struct {
 // EncodeTLV implements spec.Encodable.
 func (v GetSceneMembershipResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[Status](enc, tlv.ContextTag(0), v.Status)
+	spec.PutUint[contract.Status](enc, tlv.ContextTag(0), v.Status)
 	spec.PutNullable(spec.PutUint[uint8])(enc, tlv.ContextTag(1), v.Capacity)
 	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(2), v.GroupId)
 	spec.PutOptional(enc, tlv.ContextTag(3), v.SceneList, spec.PutList(spec.PutUint[uint8]))
@@ -881,7 +805,7 @@ func (v GetSceneMembershipResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *GetSceneMembershipResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "GetSceneMembershipResponse",
-		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[Status](8)),
+		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[contract.Status](8)),
 		spec.Bind(1, "Capacity", true, &v.Capacity, spec.DecodeNullable(spec.DecodeUint[uint8](8))),
 		spec.Bind(2, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 		spec.Bind(3, "SceneList", false, &v.SceneList, spec.DecodeOptional(spec.DecodeList(spec.DecodeUint[uint8](8)))),
@@ -955,7 +879,7 @@ func (CopySceneRequest) RequestCommand() (clusterID datatype.ClusterID, commandI
 
 // CopySceneResponse is the CopySceneResponse command payload.
 type CopySceneResponse struct {
-	Status              Status           // 0: status, M, desc
+	Status              contract.Status  // 0: status, M, desc
 	GroupIdentifierFrom datatype.GroupID // 1: group-id, M
 	SceneIdentifierFrom uint8            // 2: uint8, M, max 254
 }
@@ -963,7 +887,7 @@ type CopySceneResponse struct {
 // EncodeTLV implements spec.Encodable.
 func (v CopySceneResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[Status](enc, tlv.ContextTag(0), v.Status)
+	spec.PutUint[contract.Status](enc, tlv.ContextTag(0), v.Status)
 	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(1), v.GroupIdentifierFrom)
 	spec.PutUint[uint8](enc, tlv.ContextTag(2), v.SceneIdentifierFrom)
 	_ = enc.EndContainer()
@@ -972,7 +896,7 @@ func (v CopySceneResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *CopySceneResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "CopySceneResponse",
-		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[Status](8)),
+		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[contract.Status](8)),
 		spec.Bind(1, "GroupIdentifierFrom", true, &v.GroupIdentifierFrom, spec.DecodeUint[datatype.GroupID](16)),
 		spec.Bind(2, "SceneIdentifierFrom", true, &v.SceneIdentifierFrom, spec.DecodeUintIn[uint8](8, 0, 254)),
 	)
@@ -1090,7 +1014,7 @@ var Definition = &spec.Cluster{
 			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 1, Name: "GroupId", Type: spec.Type{Name: "group-id", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 2, Name: "SceneId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 254", Max: &spec.Bound{Int: 254}}},
 			},
@@ -1112,7 +1036,7 @@ var Definition = &spec.Cluster{
 			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 1, Name: "GroupId", Type: spec.Type{Name: "group-id", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 2, Name: "SceneId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 254", Max: &spec.Bound{Int: 254}}},
 				{ID: 3, Name: "TransitionTime", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "Status == Success", Op: schema.ConfEq, Args: []spec.Conformance{{Op: schema.ConfName, Name: "Status"}, {Op: schema.ConfName, Name: "Success"}}}, Constraint: spec.Constraint{Text: "max 60000000", Max: &spec.Bound{Int: 60000000}}},
@@ -1137,7 +1061,7 @@ var Definition = &spec.Cluster{
 			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 1, Name: "GroupId", Type: spec.Type{Name: "group-id", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 2, Name: "SceneId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 254", Max: &spec.Bound{Int: 254}}},
 			},
@@ -1158,7 +1082,7 @@ var Definition = &spec.Cluster{
 			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 1, Name: "GroupId", Type: spec.Type{Name: "group-id", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeRemoveAllScenesResponse,
@@ -1179,7 +1103,7 @@ var Definition = &spec.Cluster{
 			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 1, Name: "GroupId", Type: spec.Type{Name: "group-id", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 2, Name: "SceneId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 254", Max: &spec.Bound{Int: 254}}},
 			},
@@ -1212,7 +1136,7 @@ var Definition = &spec.Cluster{
 			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 1, Name: "Capacity", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 				{ID: 2, Name: "GroupId", Type: spec.Type{Name: "group-id", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 3, Name: "SceneList", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}}}, Conformance: spec.Conformance{Text: "Status == Success", Op: schema.ConfEq, Args: []spec.Conformance{{Op: schema.ConfName, Name: "Status"}, {Op: schema.ConfName, Name: "Success"}}}},
@@ -1238,7 +1162,7 @@ var Definition = &spec.Cluster{
 			Conformance: spec.Conformance{Text: "CopyScene", Op: schema.ConfName, Name: "CopyScene"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "Status", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 1, Name: "GroupIdentifierFrom", Type: spec.Type{Name: "group-id", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 2, Name: "SceneIdentifierFrom", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 254", Max: &spec.Bound{Int: 254}}},
 			},

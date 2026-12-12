@@ -34,14 +34,14 @@ import (
 )
 
 func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
-	schedulesOK := []tdef.AtomicResponseAttributeStatusEntry{{AttributeId: schedulesAttribute, StatusCode: tdef.StatusSuccess}}
+	schedulesOK := []tdef.AtomicResponseAttributeStatusEntry{{AttributeId: schedulesAttribute, StatusCode: contract.StatusSuccess}}
 	commissioned := func(t *testing.T) *thermostatPair {
 		t.Helper()
 		return schedulesThermostatPair(t, schedulesConfig(5, nil))
 	}
 	begin := func(t *testing.T, p *thermostatPair) {
 		t.Helper()
-		wantAtomic(t, p.atomic(t, p.pair, beginWrite, schedulesAttribute), tdef.StatusSuccess, schedulesOK, timeoutMs(5000))
+		wantAtomic(t, p.atomic(t, p.pair, beginWrite, schedulesAttribute), contract.StatusSuccess, schedulesOK, timeoutMs(5000))
 	}
 	noneStored := func(t *testing.T, p *thermostatPair) {
 		t.Helper()
@@ -73,7 +73,7 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 		// until commit.
 		noneStored(t, p)
 
-		wantAtomic(t, p.atomic(t, p.pair, commitWrite, schedulesAttribute), tdef.StatusSuccess, schedulesOK, nil)
+		wantAtomic(t, p.atomic(t, p.pair, commitWrite, schedulesAttribute), contract.StatusSuccess, schedulesOK, nil)
 
 		persisted := p.srv.Schedules()
 		if len(persisted) != 1 || len(persisted[0].ScheduleHandle.Value) != 16 || persisted[0].SystemMode != tdef.SystemModeAuto ||
@@ -162,7 +162,7 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 		p := commissioned(t)
 		begin(t, p)
 		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule()}), contract.StatusSuccess, contract.StatusSuccess)
-		wantAtomic(t, p.atomic(t, p.pair, rollbackWrite, schedulesAttribute), tdef.StatusSuccess, schedulesOK, nil)
+		wantAtomic(t, p.atomic(t, p.pair, rollbackWrite, schedulesAttribute), contract.StatusSuccess, schedulesOK, nil)
 		noneStored(t, p)
 	})
 
@@ -179,7 +179,7 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 			}
 			return p
 		}
-		failedWith := func(status tdef.Status) []tdef.AtomicResponseAttributeStatusEntry {
+		failedWith := func(status contract.Status) []tdef.AtomicResponseAttributeStatusEntry {
 			return []tdef.AtomicResponseAttributeStatusEntry{{AttributeId: schedulesAttribute, StatusCode: status}}
 		}
 
@@ -204,7 +204,7 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 			stored := p.srv.Schedules()
 			p.atomic(t, p.pair, beginWrite, schedulesAttribute)
 			p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule(scHandle(builtIn), scBuiltIn(true))})
-			wantAtomic(t, p.atomic(t, p.pair, commitWrite, schedulesAttribute), tdef.StatusFailure, failedWith(tdef.StatusInvalidInState), nil)
+			wantAtomic(t, p.atomic(t, p.pair, commitWrite, schedulesAttribute), contract.StatusFailure, failedWith(contract.StatusInvalidInState), nil)
 			if got := p.srv.Schedules(); !schedulesEqual(got, stored) {
 				t.Errorf("stored schedules %+v, want %+v", got, stored)
 			}
@@ -215,7 +215,7 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 			stored := p.srv.Schedules()
 			p.atomic(t, p.pair, beginWrite, schedulesAttribute)
 			p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule(scHandle(active))})
-			wantAtomic(t, p.atomic(t, p.pair, commitWrite, schedulesAttribute), tdef.StatusFailure, failedWith(tdef.StatusConstraintError), nil)
+			wantAtomic(t, p.atomic(t, p.pair, commitWrite, schedulesAttribute), contract.StatusFailure, failedWith(contract.StatusConstraintError), nil)
 			if got := p.srv.Schedules(); !schedulesEqual(got, stored) {
 				t.Errorf("stored schedules %+v, want %+v", got, stored)
 			}
@@ -278,7 +278,7 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 			cfg.Presets = []tdef.PresetStruct{newPreset(withHandle(presetHandle))}
 			return schedulesThermostatPair(t, cfg)
 		}
-		entry := func(attr datatype.AttributeID, status tdef.Status) tdef.AtomicResponseAttributeStatusEntry {
+		entry := func(attr datatype.AttributeID, status contract.Status) tdef.AtomicResponseAttributeStatusEntry {
 			return tdef.AtomicResponseAttributeStatusEntry{AttributeId: attr, StatusCode: status}
 		}
 		writePresets := func(t *testing.T, p *thermostatPair, ps []tdef.PresetStruct) []contract.Status {
@@ -299,8 +299,8 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 			p.atomic(t, p.pair, beginWrite, both...)
 			writePresets(t, p, []tdef.PresetStruct{})
 			p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{usingSetpoints()})
-			wantAtomic(t, p.atomic(t, p.pair, commitWrite, both...), tdef.StatusSuccess,
-				[]tdef.AtomicResponseAttributeStatusEntry{entry(presetsAttribute, tdef.StatusSuccess), entry(schedulesAttribute, tdef.StatusSuccess)}, nil)
+			wantAtomic(t, p.atomic(t, p.pair, commitWrite, both...), contract.StatusSuccess,
+				[]tdef.AtomicResponseAttributeStatusEntry{entry(presetsAttribute, contract.StatusSuccess), entry(schedulesAttribute, contract.StatusSuccess)}, nil)
 			if got := p.srv.Presets(); len(got) != 0 {
 				t.Errorf("presets %+v, want none", got)
 			}
@@ -314,8 +314,8 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 			p.atomic(t, p.pair, beginWrite, both...)
 			statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{usingPreset()}), contract.StatusSuccess, contract.StatusSuccess)
 			statusesAre(t, writePresets(t, p, []tdef.PresetStruct{}), contract.StatusSuccess)
-			wantAtomic(t, p.atomic(t, p.pair, commitWrite, both...), tdef.StatusFailure,
-				[]tdef.AtomicResponseAttributeStatusEntry{entry(presetsAttribute, tdef.StatusInvalidInState), entry(schedulesAttribute, tdef.StatusConstraintError)}, nil)
+			wantAtomic(t, p.atomic(t, p.pair, commitWrite, both...), contract.StatusFailure,
+				[]tdef.AtomicResponseAttributeStatusEntry{entry(presetsAttribute, contract.StatusInvalidInState), entry(schedulesAttribute, contract.StatusConstraintError)}, nil)
 			if got := p.srv.Presets(); len(got) != 1 {
 				t.Errorf("presets %+v, want the stored one", got)
 			}

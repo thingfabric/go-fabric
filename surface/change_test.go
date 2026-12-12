@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -72,7 +73,7 @@ func TestReportChangedAndAssembledJSON(t *testing.T) {
 // one.
 func TestServerInternalKeepsTheSurfaceChangeSignal(t *testing.T) {
 	t.Parallel()
-	ep := surface.Endpoint{Key: "b", Clusters: []surface.Cluster{{ID: 0x0039, Attributes: []uint32{0x0005, 0x0011, 0x0018}}}}
+	ep := surface.Endpoint{Key: "b", Clusters: []surface.Cluster{{ID: 0x0039, Attributes: []datatype.AttributeID{0x0005, 0x0011, 0x0018}}}}
 	got := (surface.Policies{Level: "1.4.1"}).ServerInternal(ep, nil)
 	reasons := map[uint32]surface.Reason{}
 	for _, d := range got {

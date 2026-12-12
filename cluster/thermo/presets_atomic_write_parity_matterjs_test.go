@@ -54,7 +54,7 @@ func statusesAre(t *testing.T, got []contract.Status, want ...contract.Status) {
 
 func TestParityMatterJS_PresetsAtomicWriteTest(t *testing.T) {
 	presets := []datatype.AttributeID{presetsAttribute}
-	presetsOK := []tdef.AtomicResponseAttributeStatusEntry{{AttributeId: presetsAttribute, StatusCode: tdef.StatusSuccess}}
+	presetsOK := []tdef.AtomicResponseAttributeStatusEntry{{AttributeId: presetsAttribute, StatusCode: contract.StatusSuccess}}
 
 	begin := func(t *testing.T, p *thermostatPair) {
 		t.Helper()
@@ -62,7 +62,7 @@ func TestParityMatterJS_PresetsAtomicWriteTest(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantAtomic(t, decodeAtomicResponse(t, r), tdef.StatusSuccess, presetsOK, timeoutMs(5000))
+		wantAtomic(t, decodeAtomicResponse(t, r), contract.StatusSuccess, presetsOK, timeoutMs(5000))
 	}
 	write := func(t *testing.T, p *thermostatPair, ps []tdef.PresetStruct) []contract.Status {
 		t.Helper()
@@ -112,7 +112,7 @@ func TestParityMatterJS_PresetsAtomicWriteTest(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantAtomic(t, decodeAtomicResponse(t, r), tdef.StatusSuccess, presetsOK, nil)
+		wantAtomic(t, decodeAtomicResponse(t, r), contract.StatusSuccess, presetsOK, nil)
 
 		persisted := p.srv.Presets()
 		if len(persisted) != 1 {
@@ -192,7 +192,7 @@ func TestParityMatterJS_PresetsAtomicWriteTest(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantAtomic(t, decodeAtomicResponse(t, r), tdef.StatusSuccess, presetsOK, nil)
+		wantAtomic(t, decodeAtomicResponse(t, r), contract.StatusSuccess, presetsOK, nil)
 		if got := p.srv.Presets(); len(got) != 0 {
 			t.Errorf("persisted presets %+v, want none", got)
 		}

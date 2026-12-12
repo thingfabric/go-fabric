@@ -273,18 +273,12 @@ func (d *device) doTestPress(t *testing.T, delay int, seq []uint8, want ...strin
 // setNumberOfPositions and setMultiPressMax are device.set of the two fixed
 // attributes, which matter.js's tests change on a running server.
 func (s *Server) setNumberOfPositions(n uint8) {
-	s.mu.Lock()
-	s.numberOfPositions = n
-	s.mu.Unlock()
 	if err := s.Set(swdef.AttrNumberOfPositions, n); err != nil {
 		panic(err)
 	}
 }
 
 func (s *Server) setMultiPressMax(n uint8) {
-	s.mu.Lock()
-	s.multiPressMax = n
-	s.mu.Unlock()
 	if err := s.Set(swdef.AttrMultiPressMax, n); err != nil {
 		panic(err)
 	}

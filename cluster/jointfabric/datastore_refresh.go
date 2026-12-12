@@ -10,6 +10,7 @@ import (
 	"slices"
 
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -303,8 +304,8 @@ func (d *Datastore) mergeBindingsLocked(nodeID datatype.NodeID, ep datatype.Endp
 
 // permanent reports a failure a retry would not cure: ConstraintError or
 // ResourceExhausted (:497-498, :615-616, :872-873, :1034-1035).
-func permanent(code dsdef.Status) bool {
-	return code == dsdef.StatusConstraintError || code == dsdef.StatusResourceExhausted
+func permanent(code contract.Status) bool {
+	return code == contract.StatusConstraintError || code == contract.StatusResourceExhausted
 }
 
 // syncBindingsOfNode pushes the node's Pending, Committed and retryable

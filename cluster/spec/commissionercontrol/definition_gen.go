@@ -15,6 +15,7 @@ package commissionercontrol
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
@@ -55,83 +56,6 @@ const (
 // SupportedDeviceCategoryBitmapDef describes SupportedDeviceCategoryBitmap.
 var SupportedDeviceCategoryBitmapDef = &spec.Bitmap{Name: "SupportedDeviceCategoryBitmap", Bits: 32, Members: []spec.BitmapMember{
 	{Name: "FabricSynchronization", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-}}
-
-// Status is the status enum8.
-type Status uint8
-
-// Status values.
-const (
-	StatusSuccess                   Status = 0
-	StatusFailure                   Status = 1
-	StatusInvalidSubscription       Status = 125
-	StatusUnsupportedAccess         Status = 126
-	StatusUnsupportedEndpoint       Status = 127
-	StatusInvalidAction             Status = 128
-	StatusUnsupportedCommand        Status = 129
-	StatusInvalidCommand            Status = 133
-	StatusUnsupportedAttribute      Status = 134
-	StatusConstraintError           Status = 135
-	StatusUnsupportedWrite          Status = 136
-	StatusResourceExhausted         Status = 137
-	StatusNotFound                  Status = 139
-	StatusInvalidDataType           Status = 141
-	StatusUnsupportedRead           Status = 143
-	StatusDataVersionMismatch       Status = 146
-	StatusTimeout                   Status = 148
-	StatusUnsupportedNode           Status = 155
-	StatusBusy                      Status = 156
-	StatusAccessRestricted          Status = 157
-	StatusUnsupportedCluster        Status = 195
-	StatusNeedsTimedInteraction     Status = 198
-	StatusUnsupportedEvent          Status = 199
-	StatusPathsExhausted            Status = 200
-	StatusTimedRequestMismatch      Status = 201
-	StatusFailsafeRequired          Status = 202
-	StatusInvalidInState            Status = 203
-	StatusNoCommandResponse         Status = 204
-	StatusTermsAndConditionsChanged Status = 205
-	StatusMaintenanceRequired       Status = 206
-	StatusDynamicConstraintError    Status = 207
-	StatusAlreadyExists             Status = 208
-	StatusInvalidTransportType      Status = 209
-)
-
-// StatusDef describes status.
-var StatusDef = &spec.Enum{Name: "status", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Success"},
-	{Value: 1, Name: "Failure"},
-	{Value: 125, Name: "InvalidSubscription"},
-	{Value: 126, Name: "UnsupportedAccess"},
-	{Value: 127, Name: "UnsupportedEndpoint"},
-	{Value: 128, Name: "InvalidAction"},
-	{Value: 129, Name: "UnsupportedCommand"},
-	{Value: 133, Name: "InvalidCommand"},
-	{Value: 134, Name: "UnsupportedAttribute"},
-	{Value: 135, Name: "ConstraintError"},
-	{Value: 136, Name: "UnsupportedWrite"},
-	{Value: 137, Name: "ResourceExhausted"},
-	{Value: 139, Name: "NotFound"},
-	{Value: 141, Name: "InvalidDataType"},
-	{Value: 143, Name: "UnsupportedRead"},
-	{Value: 146, Name: "DataVersionMismatch"},
-	{Value: 148, Name: "Timeout"},
-	{Value: 155, Name: "UnsupportedNode"},
-	{Value: 156, Name: "Busy"},
-	{Value: 157, Name: "AccessRestricted"},
-	{Value: 195, Name: "UnsupportedCluster"},
-	{Value: 198, Name: "NeedsTimedInteraction"},
-	{Value: 199, Name: "UnsupportedEvent"},
-	{Value: 200, Name: "PathsExhausted"},
-	{Value: 201, Name: "TimedRequestMismatch"},
-	{Value: 202, Name: "FailsafeRequired"},
-	{Value: 203, Name: "InvalidInState"},
-	{Value: 204, Name: "NoCommandResponse"},
-	{Value: 205, Name: "TermsAndConditionsChanged"},
-	{Value: 206, Name: "MaintenanceRequired"},
-	{Value: 207, Name: "DynamicConstraintError"},
-	{Value: 208, Name: "AlreadyExists"},
-	{Value: 209, Name: "InvalidTransportType"},
 }}
 
 // RequestCommissioningApprovalRequest is the RequestCommissioningApproval command payload.
@@ -273,7 +197,7 @@ func (ReverseOpenCommissioningWindowResponse) ResponseCommand() (clusterID datat
 type CommissioningRequestResultEvent struct {
 	RequestId    uint64               // 0: uint64, M
 	ClientNodeId datatype.NodeID      // 1: node-id, M
-	StatusCode   Status               // 2: status, M, desc
+	StatusCode   contract.Status      // 2: status, M, desc
 	FabricIndex  datatype.FabricIndex // 254: FabricIndex, M, 1 to 254
 }
 
@@ -282,7 +206,7 @@ func (v CommissioningRequestResultEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag
 	enc.StartStruct(tag)
 	spec.PutUint[uint64](enc, tlv.ContextTag(0), v.RequestId)
 	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(1), v.ClientNodeId)
-	spec.PutUint[Status](enc, tlv.ContextTag(2), v.StatusCode)
+	spec.PutUint[contract.Status](enc, tlv.ContextTag(2), v.StatusCode)
 	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
@@ -292,7 +216,7 @@ func (v *CommissioningRequestResultEvent) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "CommissioningRequestResult",
 		spec.Bind(0, "RequestId", true, &v.RequestId, spec.DecodeUint[uint64](64)),
 		spec.Bind(1, "ClientNodeId", true, &v.ClientNodeId, spec.DecodeUint[datatype.NodeID](64)),
-		spec.Bind(2, "StatusCode", true, &v.StatusCode, spec.DecodeUint[Status](8)),
+		spec.Bind(2, "StatusCode", true, &v.StatusCode, spec.DecodeUint[contract.Status](8)),
 		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
@@ -372,7 +296,7 @@ var Definition = &spec.Cluster{
 			Fields: []spec.Field{
 				{ID: 0, Name: "RequestId", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
 				{ID: 1, Name: "ClientNodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
-				{ID: 2, Name: "StatusCode", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}, FabricSensitive: true},
+				{ID: 2, Name: "StatusCode", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}, FabricSensitive: true},
 				{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 			},
 			Decode: decodeCommissioningRequestResultEvent,

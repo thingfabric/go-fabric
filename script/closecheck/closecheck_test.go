@@ -60,7 +60,6 @@ var exceptions = map[string]string{
 	"controller/dcl.CertificateStore":      "its only go statement is a fan-out joined within the call (controller/dcl/revocation.go:315); Close cancels the periodic update and awaits it (certstore.go:246-249)",
 	"controller/internal/updates.Manager":  "waits for the announcements, the timer work and the saves (controller/internal/updates/manager.go:648-649); the event delivery goroutine (observe.go:69) is not waited for by design — an observer may close the manager from its callback (:91-93)",
 	"controller/topology.Service":          "cancels the reads (life) and waits for every refresh, timer rebuild and read worker on work (controller/topology/service.go:664), the workers counted when they start (:516)",
-	"fabrictest.Controller":                "test harness: the close runs under Site.Run bounded by closeTimeout (fabrictest/controller.go:362, :370) and waits for the serve (<-st.served, :439)",
 	"fabrictest.Site":                      "test harness: runs every host's close in turn (fabrictest/site.go:272), each bounded by closeTimeout; Run's goroutine (:710) is Run's, which cancels fn's context when it gives up",
 	"im/subscription.Manager":              "Close(id) ends one subscription, not the manager (im/subscription/manager.go:536); the lifecycle is Start/Stop, and Stop waits for the run and the ticks on wg (:342)",
 	"transport/tcp.Listener":               "Close only signals because it runs on Serve's cancel and from handlers (transport/tcp/listener.go:405-410); the bounded wait is WaitIdle(ctx) (:411)",

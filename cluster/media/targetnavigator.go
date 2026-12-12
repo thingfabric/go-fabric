@@ -64,12 +64,6 @@ func NewTargets(cfg TargetsConfig) (*TargetsServer, error) {
 	return s, nil
 }
 
-// SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
-func (s *TargetsServer) SetAttributes(patch specserver.Patch) error {
-	values := patch.AttributeValues()
-	return s.setAttributes(values)
-}
-
 // EmitTargetUpdated emits TargetUpdated (event 0x00, info; :31-39), which
 // the server emits when cfg.Events lists it.
 func (s *TargetsServer) EmitTargetUpdated(ev targetdef.TargetUpdatedEvent) error {

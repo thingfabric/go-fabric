@@ -390,10 +390,10 @@ func (s *ThermostatServer) beginWrite(ctx context.Context, req tdef.AtomicReques
 	// The location of the access check: the endpoint the command runs at
 	// (:187-193).
 	path, _ := im.CommandPathFromContext(ctx)
-	command := tdef.StatusSuccess
+	command := contract.StatusSuccess
 	statuses := make([]tdef.AtomicResponseAttributeStatusEntry, 0, len(req.AttributeRequests))
 	for _, attr := range req.AttributeRequests {
-		status := tdef.StatusSuccess
+		status := contract.StatusSuccess
 		a := tdef.Definition.Attribute(attr)
 		writePrivilege := datatype.PrivilegeOperate
 		if a != nil {
@@ -401,18 +401,18 @@ func (s *ThermostatServer) beginWrite(ctx context.Context, req tdef.AtomicReques
 		}
 		switch {
 		case !im.AuthorityAt(ctx, path.Endpoint, tdef.ClusterID, writePrivilege).IsSuccess():
-			status = tdef.StatusUnsupportedAccess
+			status = contract.StatusUnsupportedAccess
 		case a == nil || !a.Quality.Atomic:
-			status = tdef.StatusInvalidCommand
+			status = contract.StatusInvalidCommand
 		case s.atomic.forAttribute(now, attr) != nil:
-			status = tdef.StatusBusy
+			status = contract.StatusBusy
 		}
-		if status != tdef.StatusSuccess {
-			command = tdef.StatusFailure
+		if status != contract.StatusSuccess {
+			command = contract.StatusFailure
 		}
 		statuses = append(statuses, tdef.AtomicResponseAttributeStatusEntry{AttributeId: attr, StatusCode: status})
 	}
-	if command != tdef.StatusSuccess {
+	if command != contract.StatusSuccess {
 		return tdef.AtomicResponse{StatusCode: command, AttributeStatus: statuses}, nil
 	}
 
@@ -438,9 +438,9 @@ func (s *ThermostatServer) rollbackWrite(ctx context.Context, req tdef.AtomicReq
 	st.close()
 	statuses := make([]tdef.AtomicResponseAttributeStatusEntry, 0, len(st.attrs))
 	for _, attr := range st.attrs {
-		statuses = append(statuses, tdef.AtomicResponseAttributeStatusEntry{AttributeId: attr, StatusCode: tdef.StatusSuccess})
+		statuses = append(statuses, tdef.AtomicResponseAttributeStatusEntry{AttributeId: attr, StatusCode: contract.StatusSuccess})
 	}
-	return tdef.AtomicResponse{StatusCode: tdef.StatusSuccess, AttributeStatus: statuses}, nil
+	return tdef.AtomicResponse{StatusCode: contract.StatusSuccess, AttributeStatus: statuses}, nil
 }
 
 // commitWrite is matter.js AtomicWriteHandler.commitWrite
@@ -469,17 +469,17 @@ func (s *ThermostatServer) commitWrite(ctx context.Context, req tdef.AtomicReque
 	unit := st.snapshot()
 	statuses := make([]tdef.AtomicResponseAttributeStatusEntry, len(req.AttributeRequests))
 	for i, attr := range req.AttributeRequests {
-		statuses[i] = tdef.AtomicResponseAttributeStatusEntry{AttributeId: attr, StatusCode: tdef.StatusSuccess}
+		statuses[i] = tdef.AtomicResponseAttributeStatusEntry{AttributeId: attr, StatusCode: contract.StatusSuccess}
 	}
 	run := func(step string, fn func(attr datatype.AttributeID, v any) error) bool {
 		ok := true
 		for i, attr := range req.AttributeRequests {
 			v, staged := unit.staged(attr)
-			if !staged || statuses[i].StatusCode != tdef.StatusSuccess {
+			if !staged || statuses[i].StatusCode != contract.StatusSuccess {
 				continue
 			}
 			if err := fn(attr, v); err != nil {
-				statuses[i].StatusCode = tdef.Status(statusOf(err, step+" attribute "+atomicAttributeName(attr), s.logger()))
+				statuses[i].StatusCode = statusOf(err, step+" attribute "+atomicAttributeName(attr), s.logger())
 				ok = false
 			}
 		}
@@ -491,7 +491,7 @@ func (s *ThermostatServer) commitWrite(ctx context.Context, req tdef.AtomicReque
 	// ThermostatServer.ts:2051).
 	var unitSchedules []tdef.ScheduleStruct
 	for i, attr := range req.AttributeRequests {
-		if attr != tdef.AttrSchedules || statuses[i].StatusCode != tdef.StatusSuccess {
+		if attr != tdef.AttrSchedules || statuses[i].StatusCode != contract.StatusSuccess {
 			continue
 		}
 		if v, staged := unit.staged(attr); staged {
@@ -509,9 +509,9 @@ func (s *ThermostatServer) commitWrite(ctx context.Context, req tdef.AtomicReque
 		// transaction does (ThermostatServer.ts:1792-1794 at b25ed960).
 		s.reevaluateOnPresetsChange(ctx, nil)
 	}
-	command := tdef.StatusSuccess
+	command := contract.StatusSuccess
 	if !done {
-		command = tdef.StatusFailure
+		command = contract.StatusFailure
 	}
 	return tdef.AtomicResponse{StatusCode: command, AttributeStatus: statuses}, nil
 }
@@ -539,7 +539,7 @@ func (s *ThermostatServer) commitAll(ctx context.Context, unit atomicStaged, att
 			continue
 		}
 		if err := s.commitAtomic(ctx, attr, v); err != nil {
-			code := tdef.Status(statusOf(err, "committing attribute "+atomicAttributeName(attr), s.logger()))
+			code := statusOf(err, "committing attribute "+atomicAttributeName(attr), s.logger())
 			for i := range statuses {
 				statuses[i].StatusCode = code
 			}

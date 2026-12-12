@@ -27,8 +27,8 @@ import (
 // narrowed by the stored options (the options branch of
 // NetworkClient.#defaultSubscribe, NetworkClient.ts:265-271 at db91886c).
 // The caller holds the lock.
-func (n *Node) defaultRequest() SubscribePaths {
-	r := SubscribePaths{
+func (n *Node) defaultRequest() SubscribeRequest {
+	r := SubscribeRequest{
 		Attributes:           []AttributePath{{}},
 		Events:               []EventPath{{IsUrgent: true}},
 		ReplaceSubscriptions: true,
@@ -347,7 +347,7 @@ func (n *Node) recordCacheFabricFilteredLocked(filtered bool) error {
 // establishDefaultSubscription establishes the default subscription of
 // req, sustained, and adopts it while it is still current — the tail of
 // NetworkClient.#syncAutoSubscribe (NetworkClient.ts:130-236).
-func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribePaths, didRead bool) error {
+func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRequest, didRead bool) error {
 	sreq := req
 	sreq.Sustain = true
 	n.mu.RLock()
@@ -407,7 +407,7 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribePa
 	}
 	n.subOwner = owner
 	n.mu.Unlock()
-	s, err := n.subscribe(ctx, SubscribeRequest{SubscribeRequest: sreq}, isCurrent)
+	s, err := n.subscribe(ctx, sreq, isCurrent)
 	if err != nil {
 		n.mu.Lock()
 		if n.subOwner == owner {
@@ -530,7 +530,7 @@ func (n *Node) adoptDefaultSubscription(s *Subscription, own **Subscription, own
 // before its first attempt — SustainedSubscription.ts:187-204 reading the
 // subscription's request, its version filters and event minimum, and
 // handing the result to the request's updated (here: the image).
-func (n *Node) bootstrapRead(ctx context.Context, req SubscribePaths, emitEvents bool) error {
+func (n *Node) bootstrapRead(ctx context.Context, req SubscribeRequest, emitEvents bool) error {
 	sc := newScope(req.Attributes, req.NoFabricFilter)
 	n.mu.RLock()
 	r := ReadRequest{
@@ -876,7 +876,7 @@ func (n *Node) Seeded() bool {
 
 // icdSustainHooks gives the default subscription the ICD branches of the
 // sustained subscription (ClientNodeInteraction.ts:174, :178).
-func (n *Node) icdSustainHooks(req *SubscribePaths) {
+func (n *Node) icdSustainHooks(req *SubscribeRequest) {
 	if n.icd != nil {
 		req.Wakefulness = n.icd.Wakefulness
 		req.PeerFed = n.icd.peerFed

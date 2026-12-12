@@ -200,7 +200,7 @@ func use(ctx context.Context, n *client.Node) error {
 	if _, err := n.Invoke(ctx, 1, onoffdef.ToggleRequest{}, client.InvokeOptions{}); err != nil {
 		return err
 	}
-	sub, err := n.Subscribe(ctx, client.SubscribeRequest{SubscribeRequest: client.SubscribePaths{
+	sub, err := n.Subscribe(ctx, client.SubscribeRequest{
 		Attributes:         []client.AttributePath{client.AttributeAt(1, onoffdef.ClusterID, onoffdef.AttrOnOff)},
 		MaxIntervalCeiling: client.Interval(time.Minute),
 		Updated: func(r *client.Report) error { // keep it short: it runs on the report's exchange
@@ -210,7 +210,7 @@ func use(ctx context.Context, n *client.Node) error {
 			}
 			return nil
 		},
-	}})
+	})
 	if err != nil {
 		return err
 	}
@@ -657,8 +657,7 @@ doc comment names the fields a host sets.
   `client.CustomRequest{Cluster, Command, Fields}`.
   `InvokeOptions{Timed: true}` sends a TimedRequest first.
 - **Subscribe.** `Node.Subscribe` takes a `client.SubscribeRequest`, which
-  embeds the paths as `ReadRequest` does (`req.Attributes = …`, or
-  `client.SubscribeRequest{SubscribeRequest: client.SubscribePaths{…}}`);
+  carries the paths as `ReadRequest` does (`client.SubscribeRequest{Attributes: …}`);
   `IncludeKnownVersions` keeps the cached versions out of the first and
   every later request. It applies each report to the image before
   `Updated` sees it. `Updated` runs on the goroutine that reads the report,

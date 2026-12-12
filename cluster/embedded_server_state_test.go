@@ -32,6 +32,7 @@ var embedderHooks = map[string][]string{
 	"cluster/core.WiFiNetworkDiagnostics":   {"Source"},
 	"cluster/lock.DoorLockServer":           {"Sink", "Source"},
 	"cluster/measurement.HeldBooleanState":  {"AroundStore"},
+	"cluster/switch.Server":                 {"AroundStore", "Source"},
 	"cluster/thermo.ThermostatUIServer":     {"AroundStore", "Sink"},
 }
 
@@ -41,29 +42,22 @@ var embedderNoAttributeState = map[string]string{
 	"cluster/core.CommissionerControl":       "the approval flow (step, request, approvedAt) is no attribute; SupportedDeviceCategories is fixed",
 	"cluster/core.OTAProvider":               "the cluster has no attribute of its own; the fields are the update manager, its store and its scope",
 	"cluster/energy.CommodityMeteringServer": "mu serialises its setters; the server holds no value of its own",
+	"cluster/media.AppBasicServer":           mediaNoState,
+	"cluster/media.AppLauncherServer":        mediaNoState,
+	"cluster/media.OutputsServer":            mediaNoState,
+	"cluster/media.ChannelsServer":           mediaNoState,
+	"cluster/media.ContentControlServer":     mediaNoState,
+	"cluster/media.ContentLauncherServer":    mediaNoState,
+	"cluster/media.InputsServer":             mediaNoState,
+	"cluster/media.PlaybackServer":           mediaNoState,
+	"cluster/media.TargetsServer":            mediaNoState,
+	"cluster/media.WakeOnLanServer":          mediaNoState,
 }
 
-// embedderStateOpen are the embedders that hold attribute state in a
-// field of their own and wire no kit hook for it: a store through a
-// promoted path of the embedded server — Set, SetAttributesFrom,
-// SetAttributesKept, a Tx — passes their state by. They are the open
-// rest of review #91's follow-up (plan-wave-c §3, reported by C-M); the
-// list only shrinks.
-var embedderStateOpen = map[string]string{
-	"cluster/switch.Server":               "CurrentPosition and the press state are fields; SetAttributes is shadowed, the other store paths are not",
-	"cluster/media.AppBasicServer":        mediaStateOpen,
-	"cluster/media.AppLauncherServer":     mediaStateOpen,
-	"cluster/media.OutputsServer":         mediaStateOpen,
-	"cluster/media.ChannelsServer":        mediaStateOpen,
-	"cluster/media.ContentControlServer":  mediaStateOpen,
-	"cluster/media.ContentLauncherServer": mediaStateOpen,
-	"cluster/media.InputsServer":          mediaStateOpen,
-	"cluster/media.PlaybackServer":        mediaStateOpen,
-	"cluster/media.TargetsServer":         mediaStateOpen,
-	"cluster/media.WakeOnLanServer":       mediaStateOpen,
-}
-
-const mediaStateOpen = "stateful caches the committed state; SetAttributes refreshes it, the other store paths do not"
+// mediaNoState is the reason of the media servers: their stateful reads
+// the state from the store on every command and State; its fields are the
+// conversions and the command queue.
+const mediaNoState = "stateful caches no state: a command and State read it from the store; the fields are its conversions and the command queue"
 
 // embedder is one struct type that embeds *specserver.Server.
 type embedder struct {
@@ -76,8 +70,7 @@ type embedder struct {
 // and keeps state of its own keeps it behind a kit hook (the
 // ThermostatUIServer's AroundStore is the example), not behind a wrapper
 // method that a promoted store path passes by. Every such embedder under
-// cluster/ is classified once: hooked, holding no attribute state, or
-// open.
+// cluster/ is classified once: hooked, or holding no attribute state.
 func TestEmbeddedServersHoldTheirStateThroughAKitHook(t *testing.T) {
 	t.Parallel()
 	found := embedders(t, "..")
@@ -88,10 +81,9 @@ func TestEmbeddedServersHoldTheirStateThroughAKitHook(t *testing.T) {
 		e := found[name]
 		want, hooked := embedderHooks[name]
 		_, exempt := embedderNoAttributeState[name]
-		_, open := embedderStateOpen[name]
 		switch {
 		case !e.fields:
-			if hooked || exempt || open {
+			if hooked || exempt {
 				t.Errorf("%s has no field of its own: drop it from the tables", name)
 			}
 		case hooked:
@@ -100,17 +92,13 @@ func TestEmbeddedServersHoldTheirStateThroughAKitHook(t *testing.T) {
 					t.Errorf("%s: its file wires no %s (it wires %v)", name, h, e.hooks)
 				}
 			}
-		case open && len(e.hooks) > 0:
-			t.Errorf("%s now wires %v: move it from embedderStateOpen to embedderHooks", name, e.hooks)
-		case !exempt && !open:
+		case !exempt:
 			t.Errorf("%s embeds *specserver.Server and has fields of its own but is in no table: put its state behind a kit hook (%v) or classify it", name, kitHooks)
 		}
 	}
-	for _, table := range []map[string]string{embedderNoAttributeState, embedderStateOpen} {
-		for name := range table {
-			if _, ok := found[name]; !ok {
-				t.Errorf("%s embeds *specserver.Server no longer: drop it from the tables", name)
-			}
+	for name := range embedderNoAttributeState {
+		if _, ok := found[name]; !ok {
+			t.Errorf("%s embeds *specserver.Server no longer: drop it from embedderNoAttributeState", name)
 		}
 	}
 	for name := range embedderHooks {

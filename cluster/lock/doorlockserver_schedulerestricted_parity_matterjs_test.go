@@ -101,7 +101,7 @@ func TestDoorLockServerScheduleRestrictedAccessParity(t *testing.T) {
 	t.Run("answers a GetWeekDaySchedule index outside the supported range in the response", func(t *testing.T) {
 		f := setUpScheduledLock(t, nil, scheduledUser(lockdef.UserTypeWeekDayScheduleUser, nil))
 		res := f.must(lockdef.CmdGetWeekDaySchedule, lockdef.GetWeekDayScheduleRequest{WeekDayIndex: 0, UserIndex: 1})
-		if st := statusField(res, 2); st != uint64(lockdef.StatusInvalidCommand) {
+		if st := statusField(res, 2); st != uint64(contract.StatusInvalidCommand) {
 			t.Errorf("payload status %d, want INVALID_COMMAND", st)
 		}
 	})

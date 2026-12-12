@@ -85,18 +85,18 @@ func typedIDs[T ~uint32](ids []uint32) []T {
 //nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func ClusterSurface(srv contract.ClusterServer) surface.Cluster {
 	c := surface.Cluster{
-		ID:         uint32(srv.MatterDescribe().ID),
+		ID:         srv.MatterDescribe().ID,
 		FeatureMap: featureMapOf(srv),
-		Attributes: sortedIDs(GlobalList(srv, spec.AttrAttributeList)),
-		Accepted:   sortedIDs(GlobalList(srv, spec.AttrAcceptedCommandList)),
-		Generated:  sortedIDs(GlobalList(srv, spec.AttrGeneratedCommandList)),
-		Events:     []uint32{},
+		Attributes: sortedIDs[datatype.AttributeID](GlobalList(srv, spec.AttrAttributeList)),
+		Accepted:   sortedIDs[datatype.CommandID](GlobalList(srv, spec.AttrAcceptedCommandList)),
+		Generated:  sortedIDs[datatype.CommandID](GlobalList(srv, spec.AttrGeneratedCommandList)),
+		Events:     []datatype.EventID{},
 	}
 	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); ok {
 		c.Revision = uint16(uintOf(v)) //nolint:gosec // a ClusterRevision is a uint16
 	}
 	if events := srv.MatterDescribe().Events; len(events) > 0 {
-		c.Events = sortedIDs(plainIDs(events))
+		c.Events = slices.Sorted(slices.Values(events))
 	}
 	return c
 }
@@ -127,7 +127,7 @@ func SurfaceEndpoint(key string, servers []contract.ClusterServer) surface.Endpo
 		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), descriptorAttrDeviceTypeList); ok {
 			if list, ok := v.([]descdef.DeviceTypeStruct); ok {
 				for _, dt := range list {
-					ep.DeviceTypes = append(ep.DeviceTypes, surface.DeviceTypeRef{ID: uint32(dt.DeviceType), Revision: dt.Revision})
+					ep.DeviceTypes = append(ep.DeviceTypes, surface.DeviceTypeRef{ID: dt.DeviceType, Revision: dt.Revision})
 				}
 			}
 		}
@@ -141,9 +141,13 @@ func SurfaceEndpoint(key string, servers []contract.ClusterServer) surface.Endpo
 // from (renderSourceKey).
 func RenderSourceKey(key SourceKey) string { return renderSourceKey(key) }
 
-// sortedIDs is an ascending copy of ids; [] for none.
-func sortedIDs(ids []uint32) []uint32 {
-	out := append(make([]uint32, 0, len(ids)), ids...)
+// sortedIDs is an ascending copy of ids as identifiers of type T; [] for
+// none.
+func sortedIDs[T ~uint32](ids []uint32) []T {
+	out := make([]T, len(ids))
+	for i, id := range ids {
+		out[i] = T(id)
+	}
 	slices.Sort(out)
 	return out
 }

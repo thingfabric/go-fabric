@@ -141,7 +141,7 @@ func stage(t *testing.T, s *ThermostatServer, attr datatype.AttributeID, v any) 
 	}
 }
 
-func wantStatuses(t *testing.T, got tdef.AtomicResponse, command tdef.Status, entries ...tdef.AtomicResponseAttributeStatusEntry) {
+func wantStatuses(t *testing.T, got tdef.AtomicResponse, command contract.Status, entries ...tdef.AtomicResponseAttributeStatusEntry) {
 	t.Helper()
 	if got.StatusCode != command || len(got.AttributeStatus) != len(entries) {
 		t.Fatalf("AtomicResponse %+v, want %d with %+v", got, command, entries)
@@ -158,7 +158,7 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 	presetsAttr, schedulesAttr := tdef.AttrPresets, tdef.AttrSchedules
 	both := []datatype.AttributeID{presetsAttr, schedulesAttr}
 	ok := func(attr datatype.AttributeID) tdef.AtomicResponseAttributeStatusEntry {
-		return tdef.AtomicResponseAttributeStatusEntry{AttributeId: attr, StatusCode: tdef.StatusSuccess}
+		return tdef.AtomicResponseAttributeStatusEntry{AttributeId: attr, StatusCode: contract.StatusSuccess}
 	}
 
 	t.Run("applies every pending write when all of them succeed", func(t *testing.T) {
@@ -166,7 +166,7 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 		atomicAs(t, s, atomicBeginWrite, both)
 		stage(t, s, presetsAttr, append(s.Presets(), newUnoccupiedPreset()))
 		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{scheduleAt(360)})
-		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), tdef.StatusSuccess, ok(presetsAttr), ok(schedulesAttr))
+		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), contract.StatusSuccess, ok(presetsAttr), ok(schedulesAttr))
 		presets := s.Presets()
 		if len(presets) != 2 || len(presets[1].PresetHandle.Value) != 16 || presets[1].BuiltIn.Value {
 			t.Errorf("presets %+v, want the added one with a 16-byte handle, not built in", presets)
@@ -180,7 +180,7 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 		s := presetsAndSchedulesServer(t)
 		atomicAs(t, s, atomicBeginWrite, both)
 		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{scheduleAt(360)})
-		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, []datatype.AttributeID{schedulesAttr, presetsAttr}), tdef.StatusSuccess, ok(schedulesAttr), ok(presetsAttr))
+		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, []datatype.AttributeID{schedulesAttr, presetsAttr}), contract.StatusSuccess, ok(schedulesAttr), ok(presetsAttr))
 		if len(s.Presets()) != 1 || len(s.Schedules()) != 1 {
 			t.Errorf("presets %d schedules %d, want 1 and 1", len(s.Presets()), len(s.Schedules()))
 		}
@@ -203,7 +203,7 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 		atomicAs(t, s, atomicBeginWrite, both)
 		stage(t, s, presetsAttr, withoutPreset2(s))
 		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{scheduleWithHandle1(360)})
-		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), tdef.StatusSuccess, ok(presetsAttr), ok(schedulesAttr))
+		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), contract.StatusSuccess, ok(presetsAttr), ok(schedulesAttr))
 		if len(s.Presets()) != 1 || len(s.Schedules()) != 1 || s.Schedules()[0].Transitions[0].PresetHandle != nil {
 			t.Errorf("presets %+v schedules %+v, want preset 02 gone with its reference", s.Presets(), s.Schedules())
 		}
@@ -213,9 +213,9 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 		atomicAs(t, s, atomicBeginWrite, both)
 		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{usesPreset2()})
 		stage(t, s, presetsAttr, withoutPreset2(s))
-		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), tdef.StatusFailure,
-			tdef.AtomicResponseAttributeStatusEntry{AttributeId: presetsAttr, StatusCode: tdef.StatusInvalidInState},
-			tdef.AtomicResponseAttributeStatusEntry{AttributeId: schedulesAttr, StatusCode: tdef.StatusConstraintError})
+		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), contract.StatusFailure,
+			tdef.AtomicResponseAttributeStatusEntry{AttributeId: presetsAttr, StatusCode: contract.StatusInvalidInState},
+			tdef.AtomicResponseAttributeStatusEntry{AttributeId: schedulesAttr, StatusCode: contract.StatusConstraintError})
 		if len(s.Presets()) != 2 || len(s.Schedules()) != 1 {
 			t.Errorf("presets %d schedules %d after the refusal, want 2 and 1", len(s.Presets()), len(s.Schedules()))
 		}
@@ -227,8 +227,8 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 		// Removing the built-in preset is refused on CommitWrite, not when staged.
 		stage(t, s, presetsAttr, []tdef.PresetStruct{})
 		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{scheduleAt(360)})
-		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), tdef.StatusFailure,
-			tdef.AtomicResponseAttributeStatusEntry{AttributeId: presetsAttr, StatusCode: tdef.StatusConstraintError}, ok(schedulesAttr))
+		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), contract.StatusFailure,
+			tdef.AtomicResponseAttributeStatusEntry{AttributeId: presetsAttr, StatusCode: contract.StatusConstraintError}, ok(schedulesAttr))
 		if len(s.Presets()) != 1 || len(s.Schedules()) != 0 {
 			t.Errorf("presets %d schedules %d, want 1 and 0", len(s.Presets()), len(s.Schedules()))
 		}
@@ -243,8 +243,8 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 		// stageAs does.
 		st := s.atomic.forPeer(s.clk.Now(), atomicPeer{fabricIndex: 1, nodeID: 1})
 		st.stage(schedulesAttr, []tdef.ScheduleStruct{scheduleAt(1440)})
-		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), tdef.StatusFailure,
-			ok(presetsAttr), tdef.AtomicResponseAttributeStatusEntry{AttributeId: schedulesAttr, StatusCode: tdef.StatusConstraintError})
+		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), contract.StatusFailure,
+			ok(presetsAttr), tdef.AtomicResponseAttributeStatusEntry{AttributeId: schedulesAttr, StatusCode: contract.StatusConstraintError})
 		if len(s.Presets()) != 1 || len(s.Schedules()) != 0 {
 			t.Errorf("presets %d schedules %d, want 1 and 0", len(s.Presets()), len(s.Schedules()))
 		}

@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -58,7 +57,7 @@ func TestClientSubscribeCancelledParity(t *testing.T) {
 		ctx, cancel := context.WithCancel(parityCtx(t))
 		errc := make(chan error, 1)
 		go func() {
-			_, err := cp.node.Subscribe(ctx, client.SubscribeRequest{SubscribeRequest: request()})
+			_, err := cp.node.Subscribe(ctx, request())
 			errc <- err
 		}()
 		// The device primes the subscription; its replies are held.
@@ -81,7 +80,7 @@ func TestClientSubscribeCancelledParity(t *testing.T) {
 		req.Updated = func(*interaction.Report) error { cancel(); return nil }
 		var err error
 		cp.run(t, func(context.Context) error {
-			_, err = cp.node.Subscribe(ctx, client.SubscribeRequest{SubscribeRequest: req})
+			_, err = cp.node.Subscribe(ctx, req)
 			return nil
 		})
 		if !errors.Is(err, context.Canceled) {

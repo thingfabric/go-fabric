@@ -65,7 +65,7 @@ func supersessionOpen(t *testing.T, m *Manager, next *uint16, o supersessionOpts
 	if peer == 0 {
 		peer = establishingPeer
 	}
-	e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(peer), datatype.SessionID(id), o.cats, closeParityKeys(byte(id)), o.initiator, o.establishing, nil)
+	e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(peer), datatype.SessionID(id), o.cats, closeParityKeys(byte(id)), o.initiator, o.establishing, nil, nil)
 	if err != nil {
 		t.Fatalf("open session %#x: %v", id, err)
 	}
@@ -138,11 +138,11 @@ func TestSessionManagerSupersession(t *testing.T) {
 		// index and node id (SessionManager.ts:1242-1244 at db91886c); the
 		// test above varies only the node id.
 		m, log, _ := setup(t)
-		older, err := m.openFromSigma(0x0100, nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(establishingPeer), 1, nil, closeParityKeys(1), false, false, nil)
+		older, err := m.openFromSigma(0x0100, nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(establishingPeer), 1, nil, closeParityKeys(1), false, false, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := m.openFromSigma(0x0101, nil, sessionManagerFabric+1, datatype.NodeID(sessionManagerLocal), datatype.NodeID(establishingPeer), 2, nil, closeParityKeys(2), false, false, nil); err != nil {
+		if _, err := m.openFromSigma(0x0101, nil, sessionManagerFabric+1, datatype.NodeID(sessionManagerLocal), datatype.NodeID(establishingPeer), 2, nil, closeParityKeys(2), false, false, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		expectSupersededBy(t, log.of(older))

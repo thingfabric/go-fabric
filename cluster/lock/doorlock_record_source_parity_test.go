@@ -77,7 +77,7 @@ func TestParity_DoorLock_RecordSource(t *testing.T) {
 		t.Errorf("Matter-made user: creator %+v, last modified %+v; want %d", u.CreatorFabricIndex, u.LastModifiedFabricIndex, pairFabric)
 	}
 	res, st := invokeStatus(t, srv, ctx, lockdef.CmdSetCredential, addPin(2, "4321", spec.ValueOf[uint16](2)))
-	if st != contract.StatusSuccess || res.(lockdef.SetCredentialResponse).Status != lockdef.StatusSuccess {
+	if st != contract.StatusSuccess || res.(lockdef.SetCredentialResponse).Status != contract.StatusSuccess {
 		t.Fatalf("SetCredential Add PIN 2: 0x%02X %+v", st, res)
 	}
 	if c := credStatus(2); c.CreatorFabricIndex != pair || c.LastModifiedFabricIndex != pair {

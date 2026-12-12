@@ -81,7 +81,7 @@ func readClusters(t *testing.T, cp *clientPair, req client.ReadRequest) map[uint
 // priming report, and the clusters that report carried.
 func primingClusters(t *testing.T, cp *clientPair, req interaction.SubscribeRequest) map[uint32]uint32 {
 	t.Helper()
-	return primingClustersOf(t, cp, client.SubscribeRequest{SubscribeRequest: req})
+	return primingClustersOf(t, cp, req)
 }
 
 // primingClustersOf is primingClusters over a node subscription request.
@@ -119,7 +119,7 @@ func primingClustersOf(t *testing.T, cp *clientPair, req client.SubscribeRequest
 // as TestLiveClientNode does) and keeps the device's versions.
 func resubscribedClusters(t *testing.T, req interaction.SubscribeRequest) map[uint32]uint32 {
 	t.Helper()
-	return resubscribedClustersOf(t, client.SubscribeRequest{SubscribeRequest: req})
+	return resubscribedClustersOf(t, req)
 }
 
 // resubscribedClustersOf is resubscribedClusters over a node subscription
@@ -331,10 +331,7 @@ func TestClientSubscribeDataVersionFiltersParity(t *testing.T) {
 			t.Fatalf("priming clusters %v, want BasicInformation and AccessControl", all)
 		}
 		filters := []im.DataVersionFilter{{Endpoint: 0, Cluster: basicinfo.ClusterID, DataVersion: datatype.DataVersion(all[uint32(basicinfo.ClusterID)])}}
-		filtered := primingClustersOf(t, cp, client.SubscribeRequest{
-			SubscribeRequest:     interaction.SubscribeRequest{DataVersionFilters: filters},
-			IncludeKnownVersions: true,
-		})
+		filtered := primingClustersOf(t, cp, interaction.SubscribeRequest{DataVersionFilters: filters, IncludeKnownVersions: true})
 		if has(filtered, basicinfo.ClusterID) || !has(filtered, accesscontrol.ClusterID) {
 			t.Fatalf("priming clusters %v, want AccessControl without BasicInformation", filtered)
 		}
@@ -412,7 +409,7 @@ func TestClientSubscribeCacheFabricFilterParity(t *testing.T) {
 		var s *interaction.Subscription
 		cp.run(t, func(ctx context.Context) error {
 			var err error
-			s, err = cp.node.Subscribe(ctx, client.SubscribeRequest{SubscribeRequest: req})
+			s, err = cp.node.Subscribe(ctx, req)
 			return err
 		})
 		defer s.Close()

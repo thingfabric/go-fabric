@@ -30,13 +30,13 @@ func TestRequestValidationOverTheWire(t *testing.T) {
 	}
 	// The responses echo the index out of range, which their own schema
 	// refuses, as matter.js's do (:704-707); the status field is read raw.
-	if st := statusField(f.must(lockdef.CmdGetWeekDaySchedule, lockdef.GetWeekDayScheduleRequest{WeekDayIndex: 0, UserIndex: 1}), 2); st != uint64(lockdef.StatusInvalidCommand) {
+	if st := statusField(f.must(lockdef.CmdGetWeekDaySchedule, lockdef.GetWeekDayScheduleRequest{WeekDayIndex: 0, UserIndex: 1}), 2); st != uint64(contract.StatusInvalidCommand) {
 		t.Errorf("GetWeekDaySchedule 0: status %d, want INVALID_COMMAND in the response", st)
 	}
-	if st := statusField(f.must(lockdef.CmdGetYearDaySchedule, lockdef.GetYearDayScheduleRequest{YearDayIndex: 1, UserIndex: 0}), 2); st != uint64(lockdef.StatusInvalidCommand) {
+	if st := statusField(f.must(lockdef.CmdGetYearDaySchedule, lockdef.GetYearDayScheduleRequest{YearDayIndex: 1, UserIndex: 0}), 2); st != uint64(contract.StatusInvalidCommand) {
 		t.Errorf("GetYearDaySchedule user 0: status %d, want INVALID_COMMAND in the response", st)
 	}
-	if st := statusField(f.must(lockdef.CmdGetHolidaySchedule, lockdef.GetHolidayScheduleRequest{HolidayIndex: 0}), 1); st != uint64(lockdef.StatusInvalidCommand) {
+	if st := statusField(f.must(lockdef.CmdGetHolidaySchedule, lockdef.GetHolidayScheduleRequest{HolidayIndex: 0}), 1); st != uint64(contract.StatusInvalidCommand) {
 		t.Errorf("GetHolidaySchedule 0: status %d, want INVALID_COMMAND in the response", st)
 	}
 }
