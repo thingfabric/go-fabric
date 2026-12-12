@@ -52,9 +52,11 @@ func TestServeExitIsLogged(t *testing.T) {
 	if err := l.Close(); err != nil {
 		t.Fatal(err)
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
 	select {
 	case <-h.exited:
-	case <-time.After(30 * time.Second):
+	case <-ctx.Done():
 		t.Fatal("the end of the socket serve was not reported")
 	}
 }
