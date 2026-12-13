@@ -1466,7 +1466,7 @@ func (c *Controller) pair(ctx context.Context, opts PairOptions, prepare func() 
 	commissioner.ReportDiscovery(opts.Progress, PairingSkipped, nil)
 	bctx, cancel, ended, remaining := opts.commissionContext(ctx, c.clock)
 	defer cancel()
-	n, err := st.reg.ForDevice(bctx, *known, "")
+	n, err := c.forDevice(bctx, st.reg, *known)
 	if err != nil {
 		return nil, ended(err)
 	}

@@ -10,6 +10,30 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+## [0.38.2] — 2026-12-13
+
+After v0.38.1, a patch release: `controller.Pair` commissions a device whose node record could not be saved. No API change.
+
+### Fixed
+
+- `controller`: `Pair` commissions a device whose node record could not be saved when it looked the device up (issue 778). `client.Registry.ForDevice` returns that node with `client.ErrNotPersisted`, which says the change took effect and the node works on; `Pair` took the error for the attempt's failure. Over discovery the race then waited for another candidate until its timeout (`DefaultCommissioningTimeout`, 3 minutes, or the caller's context) and reported the save's error; at a known address `Pair` returned it at once, for a device it never tried. `Pair` now logs `matter.controller.pair.record_not_saved` and commissions the node, and the commissioning saves the record again.
+
+## [0.38.1] — 2026-12-12
+
+After v0.38.0, a patch release: a store transaction that reads before it writes waits out `busy_timeout` for a concurrent writer instead of failing with `SQLITE_BUSY` (issue 778), which go-fabric-server's commissionings ran into. No API change.
+
+### Fixed
+
+- `store.OpenSQLite`, and with it `node.StorePath` and `controller.OpenDB`: every transaction that is not read-only begins IMMEDIATE (modernc.org/sqlite's `_txlock=immediate` in the DSN), so a store transaction that reads before it writes waits out `busy_timeout` for a concurrent writer instead of failing (issue 778). Before, such a transaction began as a read transaction, and SQLite refused its upgrade beside another writer with `SQLITE_BUSY` at once. A controller's client store failed a node record's save that way during a commissioning, and `Pair` then waited for its context because the discovery had no candidate left. `(*store.Store).LoadDoorLockAuth` reads in a read-only transaction and takes no write lock. A host that hands the module its own handle (`node.StoreDB`, `controller.Config.DB`) should add `_txlock=immediate` to its DSN; `docs/guides/persistence.md` shows it.
+
+### Changed
+
+- `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.38.0` (was `v0.37.0`) and are tagged `ble/bluez/v0.38.0`, `ble/esphome/v0.38.0` and `wifi/wpasupplicant/v0.38.0` at this commit; `examples/ble-wifi-light` requires the three at `v0.38.0`. `ble/bluez` and `ble/esphome` changed since `v0.37.0` — breaking for `ble/bluez` (concrete radios, a leading `ctx` on the platform constructors, `NewPeripheral` taking the `PeripheralOptions`) and for the `ble/esphome` constructor's `ctx`; the entries and their migrations are under [0.38.0]. `wifi/wpasupplicant` changed only in its dependencies.
+
+## [0.38.0] — 2026-12-12
+
+After v0.37.0, and breaking across the public API (architecture review waves B and C, no deprecation window before v1.0.0): cluster servers whose host setters return their refusal, the bridge and Interaction Model paths of wave B, the security path, client and controller API and BLE of wave B; in wave C one `datatype.Privilege` and `AuthMode` in the foundation, typed cluster definitions and ports (`HasFeature`, enum types in port signatures, one port method per command), a typed host surface (an accessor per cluster and device type, typed nullable patches), one IM status type `contract.Status` (`im.StatusCode` removed, generated cluster definitions included), the bridge decomposed into components with their own locks (ADR 0005 amendment) and its attribute values written by `cluster/wire` at the smallest width, and `fabrictest` building its controllers through `controller.New`. Also in this release: store snapshots for hot add-on backups (issue 763), `Close(ctx)` across the exchange port (issue 739), the responder's mDNS sockets and the multicast interface on Windows (issues 744, 741), the store schema applied in one transaction (issue 749), and the dependency bumps for v0.38.0. Upgrading requires source changes; every entry marked **Breaking** under Changed and Removed carries its migration.
+
 ### Added
 
 - `datatype.Privilege.IsRequirement()`: whether a privilege is a level an element may require — View, Operate, Manage or Administer; ProxyView is valid (an entry may grant it) but no requirement. `endpoint.CheckRequirementPrivileges(servers)` and `endpoint.ErrPrivilegeNotRequirement`: the check and the refusal of a server set whose cluster description requires another level (findings register F-db91886c-15; see Changed).
@@ -8281,7 +8305,10 @@ consumer of an older pseudo-version should read.
   earlier than it was. Both fields are gone; the commit holding the file is
   its provenance.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.37.0...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.38.2...HEAD
+[0.38.2]: https://github.com/thingfabric/go-fabric/compare/v0.38.1...v0.38.2
+[0.38.1]: https://github.com/thingfabric/go-fabric/compare/v0.38.0...v0.38.1
+[0.38.0]: https://github.com/thingfabric/go-fabric/compare/v0.37.0...v0.38.0
 [0.37.0]: https://github.com/thingfabric/go-fabric/compare/v0.36.1...v0.37.0
 [0.36.1]: https://github.com/thingfabric/go-fabric/compare/v0.36.0...v0.36.1
 [0.36.0]: https://github.com/thingfabric/go-fabric/compare/v0.35.0...v0.36.0
