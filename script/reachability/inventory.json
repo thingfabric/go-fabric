@@ -1866,14 +1866,14 @@
       "identifier": "TestCASEInitiatorSessionResetsOnAPartialSigma2Struct",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/case_initiator_peer_timing_test.go",
-      "line": 211
+      "line": 213
     },
     {
       "package": "bridge",
       "identifier": "TestCASEInitiatorSessionTakesComposedTimingWithoutSigma2Parameters",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/case_initiator_peer_timing_test.go",
-      "line": 193
+      "line": 195
     },
     {
       "package": "bridge",
@@ -5499,7 +5499,7 @@
       "identifier": "TestKnownAfterHandshake",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/case_initiator_peer_timing_test.go",
-      "line": 229
+      "line": 231
     },
     {
       "package": "bridge",
