@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Fixed
+
+- `controller`: `Pair` commissions a device whose node record could not be saved when it looked the device up (issue 778). `client.Registry.ForDevice` returns that node with `client.ErrNotPersisted`, which says the change took effect and the node works on; `Pair` took the error for the attempt's failure. Over discovery the race then waited for another candidate until its timeout (`DefaultCommissioningTimeout`, 3 minutes, or the caller's context) and reported the save's error; at a known address `Pair` returned it at once, for a device it never tried. `Pair` now logs `matter.controller.pair.record_not_saved` and commissions the node, and the commissioning saves the record again.
+
 ## [0.38.1] — 2026-12-12
 
 After v0.38.0, a patch release: a store transaction that reads before it writes waits out `busy_timeout` for a concurrent writer instead of failing with `SQLITE_BUSY` (issue 778), which go-fabric-server's commissionings ran into. No API change.

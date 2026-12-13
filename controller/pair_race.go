@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -132,7 +133,7 @@ func (c *Controller) commissionCandidate(actx, unbounded context.Context, remain
 		// The peripheral answered once it accepted the connection:
 		// ble.Dial marks the attempt (N3-rwrace-2).
 	}
-	n, err = reg.ForDevice(actx, dev, "")
+	n, err = c.forDevice(actx, reg, dev)
 	if err != nil {
 		return nil, false, err
 	}
@@ -149,6 +150,23 @@ func (c *Controller) commissionCandidate(actx, unbounded context.Context, remain
 		return nodeID, true
 	}
 	return n, true, reg.Commission(unbounded, n, client.CommissionOptions{Options: o, AutoSubscribe: opts.AutoSubscribe, OnboardingCode: opts.keptCode(o, passcode), CommissionTimeout: remaining()})
+}
+
+// forDevice is [client.Registry.ForDevice] for a Pair: the node of the
+// device, found or created. A node whose record could not be saved comes
+// back with [client.ErrNotPersisted], which says the change took effect
+// and the node works on; Pair commissions it all the same, and the
+// commissioning saves the record again. Taken for the attempt's failure,
+// a passing store error ended a commissioning the device never saw: over
+// discovery the race then waited for another candidate until its timeout
+// (issue 778).
+func (c *Controller) forDevice(ctx context.Context, reg *client.Registry, d client.Device) (*client.Node, error) {
+	n, err := reg.ForDevice(ctx, d, "")
+	if n != nil && errors.Is(err, client.ErrNotPersisted) {
+		c.log.Warn("matter.controller.pair.record_not_saved", slog.String("node", n.ID()), slog.Any("err", err))
+		return n, nil
+	}
+	return n, err
 }
 
 // serialProgress is progress called one report at a time; nil stays nil.
