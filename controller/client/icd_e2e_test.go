@@ -41,7 +41,7 @@ func TestICDEndToEnd(t *testing.T) {
 	}
 
 	// The client auto-registers on the LIT peer (IcdClient.ts LIT auto-registration).
-	p.eventually(t, "the LIT auto-registration", p.icd().Registered)
+	p.settleAutoRegistration(t)
 	if regs := p.deviceServerRegistrations(t); len(regs) != 1 {
 		t.Fatalf("device registrations %+v", regs)
 	}
@@ -66,10 +66,23 @@ func TestICDEndToEnd(t *testing.T) {
 	// The auto-registration moves the sustained subscription onto a new
 	// underlying one; between the two its id is NoSubscription
 	// (ClientSubscription.ts:34, :104), so the id to hold through the
-	// cycles is read once the peer granted it (#306, coverage job).
+	// cycles is read once the peer granted it (#306, coverage job). The
+	// move runs on the subscription's goroutine after the registration fed
+	// the peer, so until it tore the old one down the old id reads as
+	// granted too: the id is read once the new one holds the peer's
+	// wakefulness, which hides the Check-In deadline (NextCheckInDue) the
+	// feed's seed of activity set.
 	p.eventually(t, "the subscription granted", func() bool {
 		active := fabrictestseam.ControllerOf(p.pair.Controller).Subscriptions().Active()
-		return len(active) == 1 && active[0].ID() != interaction.NoSubscription
+		if len(active) != 1 || active[0].ID() == interaction.NoSubscription {
+			return false
+		}
+		w := p.icd().Wakefulness()
+		if w == nil || !w.RequiresAwait() {
+			return false
+		}
+		_, due := w.NextCheckInDue()
+		return !due
 	})
 	before := subID()
 	for cycle := 1; cycle <= 3; cycle++ {

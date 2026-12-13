@@ -302,6 +302,14 @@ func OnRegisterChecked(c *ICDClient, fn func()) {
 	c.mu.Unlock()
 }
 
+// AwaitICDCommit waits until the registration commit in flight on c, if
+// any, has finished: Registered reads true from the commit's persist on,
+// before the commit fed the peer to the fabric's table (registerOnPeer).
+func AwaitICDCommit(c *ICDClient) {
+	c.commitMu.Lock()
+	c.commitMu.Unlock() //nolint:gocritic,staticcheck // badLock, SA2001: the empty critical section is the barrier
+}
+
 // ICDRegistering reports a registration operation in flight.
 func ICDRegistering(c *ICDClient) bool {
 	c.mu.Lock()
