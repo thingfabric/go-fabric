@@ -321,9 +321,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28152,
+    "total_exported": 28153,
     "reachable": 21660,
-    "whitelisted": 6473,
+    "whitelisted": 6474,
     "unreachable": 19
   },
   "by_package": [
@@ -10189,14 +10189,14 @@
       "identifier": "TestOmap_N3Disc2",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/omap_test.go",
-      "line": 49
+      "line": 60
     },
     {
       "package": "client/discovery",
       "identifier": "TestOmap_Order",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/omap_test.go",
-      "line": 14
+      "line": 16
     },
     {
       "package": "client/discovery",
@@ -23874,7 +23874,7 @@
       "identifier": "AddRecordAddress",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/export_test.go",
-      "line": 320
+      "line": 328
     },
     {
       "package": "controller/client",
@@ -23920,6 +23920,13 @@
     },
     {
       "package": "controller/client",
+      "identifier": "AwaitICDCommit",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/client/export_test.go",
+      "line": 308
+    },
+    {
+      "package": "controller/client",
       "identifier": "BenchmarkRawIDList",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/raw_id_list_internal_test.go",
@@ -23944,7 +23951,7 @@
       "identifier": "CompleteOperation",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/export_test.go",
-      "line": 314
+      "line": 322
     },
     {
       "package": "controller/client",
@@ -24077,7 +24084,7 @@
       "identifier": "ICDRegistering",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/export_test.go",
-      "line": 306
+      "line": 314
     },
     {
       "package": "controller/client",
