@@ -458,15 +458,7 @@ func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *
 			b.sendCASEError(addr, exchangeID, ephemeral, reply.counter, b.handshakeReplyUnacknowledged(key), answered)
 			return 0, perr
 		}
-		// A Sigma2 that states SessionParameters replaces the unsecured
-		// session's three intervals, each stated or the spec default,
-		// before the Sigma3 goes out (CaseClient.ts:246-248, :335;
-		// Session.ts:261-266, SessionIntervals.ts:36-42); without one the
-		// composed timing stays.
-		if stated := init.Initiator.PeerSessionParameters(); stated != nil {
-			clamped := sessionparams.ClampUnauthenticated(*stated)
-			answered = newHandshakePeerTiming(&clamped, rxAt)
-		}
+		answered = sigma2Timing(init.Initiator.PeerSessionParameters(), answered)
 		if err := b.sendInitiatedUnsecured(addr, exchangeID, ephemeral, mrp.SCOpcodeSigma3, sigma3, &reply.counter, answered); err != nil {
 			return 0, err
 		}
@@ -523,14 +515,29 @@ func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *
 	return sessionID, nil
 }
 
+// sigma2Timing is the peer timing after a Sigma2 that verified: a Sigma2
+// that states SessionParameters replaces the unsecured session's three
+// intervals, each stated or the spec default, before the Sigma3 goes out
+// (packages/protocol/src/session/case/CaseClient.ts:246-248, :335;
+// session/Session.ts:261-266, session/SessionIntervals.ts:36-42), clamped
+// for the handshake as the composed ones; without one composed stays. The
+// peer stays active from the Sigma2's receipt.
+func sigma2Timing(stated *sessionparams.Parameters, composed *handshakePeerTiming) *handshakePeerTiming {
+	if stated == nil {
+		return composed
+	}
+	clamped := sessionparams.ClampUnauthenticated(*stated)
+	return newHandshakePeerTiming(&clamped, composed.activeAt)
+}
+
 // composePeerTiming is the peer's MRP timing as this node's initiator
 // knows it before the peer answers: per interval, what the host recorded of
 // the peer (known, the resumption record's parameters), else what the
 // peer's operational TXT record states (discovered), else nothing — a zero
 // field, which every reader takes as the spec default. Mirrors the
-// interval half of matter.js Peer.sessionParameters
-// (packages/protocol/src/peer/Peer.ts:303-305: reported, then DNS-SD SII /
-// SAI / SAT, then the fallback). The LIT rule of that getter (:312-320,
+// interval half of matter.js's getter of the peer's session parameters
+// (packages/protocol/src/peer/Peer.ts:287, the intervals :303-305:
+// reported, then DNS-SD SII / SAI / SAT, then the fallback). The LIT rule of that getter (:312-320,
 // idle raised to 5 s for a peer that is long-idle-time operating) is not
 // applied: its input is the peer's physical properties, which the node's
 // initiator does not have (notes/parity/by_design.md

@@ -153,9 +153,9 @@ func trackedBase(t *testing.T, r *unsecuredRig, exchangeID datatype.ExchangeID) 
 // fallback, peer/Peer.ts:303-305) and counts the peer idle
 // (session/UnsecuredSession.ts:36); MRP paces on it (protocol/MRP.ts:172-181).
 // The intervals are clamped to sessionparams.MaxUnauthenticatedInterval for
-// the handshake. The Sigma3, sent after the peer's Sigma2 without
-// SessionParameters, goes at the composed active interval: every decoded
-// message marks the peer active (protocol/ExchangeManager.ts:302-363,
+// the handshake. The Sigma3 goes at the composed active interval when the
+// peer's Sigma2 states no intervals: matter.js marks the peer active on
+// every decoded message (protocol/ExchangeManager.ts:302-363,
 // session/Session.ts:142-148, :150-152, MRP.ts:181).
 func TestCASEInitiatorPacesSigma1OnThePeersComposedTiming(t *testing.T) {
 	t.Parallel()
