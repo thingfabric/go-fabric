@@ -70,6 +70,20 @@ func (n *Node) endDefaultSubscription() {
 	}
 }
 
+// dropSubOwner clears owner, a default subscription whose subscribe
+// failed, when it is still current; it was never adopted, so there is
+// nothing to announce. It takes owner's announce lock as every ender does
+// (lockSubOwner).
+func (n *Node) dropSubOwner(owner *subscriptionOwner) {
+	owner.announce.Lock()
+	defer owner.announce.Unlock()
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.subOwner == owner {
+		n.subOwner, n.subLatched = nil, false
+	}
+}
+
 // lockSubOwner takes the announce lock of the current default
 // subscription's owner, then n.mu, and returns the owner with n.mu held and
 // n.subOwner still naming it (nil when there is none). An ender clears the
@@ -80,8 +94,11 @@ func (n *Node) endDefaultSubscription() {
 func (n *Node) lockSubOwner() *subscriptionOwner {
 	for {
 		n.mu.RLock()
-		owner := n.subOwner
+		owner, seam := n.subOwner, n.subOwnerLocking
 		n.mu.RUnlock()
+		if owner != nil && seam != nil {
+			seam()
+		}
 		owner.lockAnnounce()
 		n.mu.Lock()
 		if n.subOwner == owner {
@@ -452,13 +469,7 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 	n.mu.Unlock()
 	s, err := n.subscribe(ctx, sreq, isCurrent)
 	if err != nil {
-		owner.announce.Lock()
-		n.mu.Lock()
-		if n.subOwner == owner {
-			n.subOwner, n.subLatched = nil, false
-		}
-		n.mu.Unlock()
-		owner.announce.Unlock()
+		n.dropSubOwner(owner)
 		return err
 	}
 	// Ended or replaced while it was being established — Stop cleared the

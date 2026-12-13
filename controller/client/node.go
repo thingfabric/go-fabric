@@ -132,6 +132,9 @@ type Node struct {
 	// once it adopted a subscription whose ActiveChanged latched true,
 	// before it announces it.
 	adoptAnnouncing func()
+	// subOwnerLocking is a test seam: lockSubOwner calls it before it
+	// takes a current owner's announce lock.
+	subOwnerLocking func()
 	// requestObserver is a test seam: it sees each subscription request the
 	// node hands to the interaction.
 	requestObserver func(SubscribeRequest)

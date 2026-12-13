@@ -7,6 +7,7 @@ import (
 	"context"
 	"runtime"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -104,23 +105,31 @@ func TestDefaultSubscriptionActiveBeforeAdoption(t *testing.T) {
 			}
 			return s, err
 		})
-		// Between the adoption and its announcement a Stop starts and is
-		// given the time to announce the end first, as it could while the
-		// enders did not take the owner's announce lock.
+		// Between the adoption and its announcement a Stop starts, and the
+		// adoption goes on once the Stop is about to take the owner's
+		// announce lock — or has announced the end, as it did while the
+		// enders did not take that lock.
 		stopped := make(chan error, 1)
 		client.OnAdoptAnnouncing(fp.node, func() {
-			done := make(chan error, 1)
-			go func() { done <- fp.node.Stop(context.Background()) }()
+			var lockOnce, endOnce sync.Once
+			locking, ended := make(chan struct{}), make(chan struct{})
+			client.OnSubOwnerLocking(fp.node, func() { lockOnce.Do(func() { close(locking) }) })
+			stopEnded := fp.node.OnSubscriptionStatusChanged(func(active bool) {
+				if !active {
+					endOnce.Do(func() { close(ended) })
+				}
+			})
+			defer stopEnded()
+			go func() { stopped <- fp.node.Stop(context.Background()) }()
 			select {
-			case err := <-done:
-				stopped <- err
-			case <-time.After(200 * time.Millisecond):
-				go func() { stopped <- <-done }()
+			case <-locking:
+			case <-ended:
 			}
 		})
 		fp.setAuto(t, true)
 		client.InterceptSubscribe(fp.node, nil)
 		client.OnAdoptAnnouncing(fp.node, nil)
+		client.OnSubOwnerLocking(fp.node, nil)
 		var err error
 		fp.eventually(t, "the stop", func() bool {
 			select {

@@ -318,6 +318,15 @@ func OnAdoptAnnouncing(n *Node, fn func()) {
 	n.mu.Unlock()
 }
 
+// OnSubOwnerLocking sets the test seam an ender (Stop,
+// endDefaultSubscription) calls before it takes the current default
+// subscription owner's announce lock.
+func OnSubOwnerLocking(n *Node, fn func()) {
+	n.mu.Lock()
+	n.subOwnerLocking = fn
+	n.mu.Unlock()
+}
+
 // AwaitICDCommit waits until the registration commit in flight on c, if
 // any, has finished: Registered reads true from the commit's persist on,
 // before the commit fed the peer to the fabric's table (registerOnPeer).
