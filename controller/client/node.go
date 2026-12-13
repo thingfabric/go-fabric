@@ -114,6 +114,10 @@ type Node struct {
 	// current default subscription — subscriptionActive as
 	// #endDefaultSubscription reads it (NetworkClient.ts:242-250).
 	subReported bool
+	// subLatched is the last ActiveChanged of the current owner's
+	// subscription before adoption, announced at adoption
+	// (adoptDefaultSubscription); reset wherever subOwner is cleared.
+	subLatched bool
 	// likelyOffline is the latch of NetworkClient.ts:404-407 at db91886c.
 	likelyOffline bool
 	seeded        bool
@@ -572,7 +576,7 @@ func (n *Node) Stop(ctx context.Context) error {
 	n.started = false
 	n.labelReconciled = false
 	sub, stop, wasActive := n.sub, n.stopObserve, n.subReported
-	n.sub, n.stopObserve, n.subOwner, n.subReported = nil, nil, nil, false
+	n.sub, n.stopObserve, n.subOwner, n.subReported, n.subLatched = nil, nil, nil, false, false
 	if !n.frozen {
 		n.propertiesLocked()
 		n.frozen = true

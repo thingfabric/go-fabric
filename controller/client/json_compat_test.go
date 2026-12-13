@@ -267,7 +267,12 @@ func TestJSONOnASite(t *testing.T) {
 		if err := st.Err(); err != nil {
 			return err
 		}
-		var req client.ReadRequest
+		// The read asks for the values whatever the image holds: the
+		// default subscription's reports of the invoke and the write may
+		// reach the image first, and a read that sent the image's data
+		// version as a filter would get the cluster omitted (client.Node.Read
+		// sends the cached versions unless IncludeKnownVersions).
+		req := client.ReadRequest{IncludeKnownVersions: true}
 		req.Attributes = []client.AttributePath{client.ClusterAt(ep, onoffdef.ClusterID)}
 		rep, err = n.Read(ctx, req)
 		return err
