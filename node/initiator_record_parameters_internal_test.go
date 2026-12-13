@@ -32,9 +32,18 @@ func TestInitiatorRecordKeepsTheMergedParameters(t *testing.T) {
 	if want := (sessionparams.Parameters{SessionIdleInterval: 1500, SessionActiveInterval: 765, MaxPathsPerInvoke: 4}); stated != want {
 		t.Fatalf("partly stated parameters saved %+v, want %+v", stated, want)
 	}
+	// A full CASE whose Sigma2 states a struct keeps the record's other
+	// fields under the Sigma2's, the three intervals reset to the Sigma2's
+	// or the default (matter.js CaseClient.ts:246-248, :252-255, :365 at
+	// db91886c).
 	full := initiatorRecordParameters(sigma.InitiatorResult{PeerSessionParams: &sessionparams.Parameters{SessionActiveInterval: 300}}, record, nil)
-	if want := (sessionparams.Parameters{SessionActiveInterval: 300}); full != want {
-		t.Fatalf("full CASE saved %+v, want only the Sigma2's %+v", full, want)
+	if want := (sessionparams.Parameters{SessionActiveInterval: 300, MaxPathsPerInvoke: 4}); full != want {
+		t.Fatalf("full CASE saved %+v, want the record's MaxPathsPerInvoke under the Sigma2's intervals %+v", full, want)
+	}
+	over := initiatorRecordParameters(sigma.InitiatorResult{PeerSessionParams: &sessionparams.Parameters{SessionIdleInterval: 1200, MaxPathsPerInvoke: 8, DataModelRevision: 19}},
+		&sessionparams.Parameters{SessionIdleInterval: 4321, SessionActiveThreshold: 3000, MaxPathsPerInvoke: 4, SpecificationVersion: 0x01040200}, nil)
+	if want := (sessionparams.Parameters{SessionIdleInterval: 1200, MaxPathsPerInvoke: 8, DataModelRevision: 19, SpecificationVersion: 0x01040200}); over != want {
+		t.Fatalf("full CASE with a struct saved %+v, want %+v", over, want)
 	}
 	// A full CASE whose Sigma2 states no SessionParameters keeps the old
 	// record's parameters, with the intervals the session ran on (the

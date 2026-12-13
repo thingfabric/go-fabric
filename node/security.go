@@ -911,24 +911,35 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 // initiatorRecordParameters is the session parameters the node's
 // initiator saves in its new resumption record: what the session knows
 // of the peer — on a resumption the old record's parameters with the
-// Sigma2Resume's laid over them; after a full CASE whose Sigma2 stated
-// SessionParameters the Sigma2's; after one whose Sigma2 stated none the
-// old record's parameters with the intervals the session ran on (known,
-// the bridge's composed record → TXT timing) laid over them, so a peer
-// that reports nothing keeps what was known of it. The record keeps what
-// the session knows of the peer, as matter.js stores the session's
-// merged parameters (packages/protocol/src/session/case/CaseClient.ts:218,
-// full CASE :365, at db91886c) and keeps the last report when a session
-// reported nothing (peer/PeerDescriptor.ts:141-143).
+// Sigma2Resume's laid over them; after a full CASE the old record's
+// parameters — what the node knew before, standing in for matter.js's
+// unsecured session — with, when the Sigma2 stated none, the intervals
+// the session ran on (known, the bridge's composed record → TXT timing)
+// laid over them, so a peer that reports nothing keeps what was known of
+// it; and, when the Sigma2 stated SessionParameters, the Sigma2's laid
+// over them with the three intervals reset first, each the Sigma2's or
+// the spec default. The record keeps what the session knows of the peer,
+// as matter.js stores the session's merged parameters
+// (packages/protocol/src/session/case/CaseClient.ts:218, full CASE :365,
+// at db91886c): `{...exchange.session.parameters,
+// ...(responderSessionParams ?? {})}` (:252-255) after the unsecured
+// session's intervals were replaced by the Sigma2's (:246-248); and it
+// keeps the last report when a session reported nothing
+// (peer/PeerDescriptor.ts:141-143).
 func initiatorRecordParameters(res sigma.InitiatorResult, recordParams, known *sessionparams.Parameters) sessionparams.Parameters {
 	var p sessionparams.Parameters
-	if (res.Resumed || res.PeerSessionParams == nil) && recordParams != nil {
+	if recordParams != nil {
 		p = *recordParams
 	}
-	if !res.Resumed && res.PeerSessionParams == nil {
+	switch {
+	case res.Resumed:
+		return exchange.Overlay(p, res.PeerSessionParams)
+	case res.PeerSessionParams == nil:
 		return exchange.Overlay(p, known)
+	default:
+		p.SessionIdleInterval, p.SessionActiveInterval, p.SessionActiveThreshold = 0, 0, 0
+		return exchange.Overlay(p, res.PeerSessionParams)
 	}
-	return exchange.Overlay(p, res.PeerSessionParams)
 }
 
 // sessionDescriptorOf answers a session's [bridge.SessionDescriptor] from
