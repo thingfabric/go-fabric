@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+## [0.38.2] — 2026-12-13
+
+After v0.38.1, a patch release: `controller.Pair` commissions a device whose node record could not be saved. No API change.
+
 ### Fixed
 
 - `controller`: `Pair` commissions a device whose node record could not be saved when it looked the device up (issue 778). `client.Registry.ForDevice` returns that node with `client.ErrNotPersisted`, which says the change took effect and the node works on; `Pair` took the error for the attempt's failure. Over discovery the race then waited for another candidate until its timeout (`DefaultCommissioningTimeout`, 3 minutes, or the caller's context) and reported the save's error; at a known address `Pair` returned it at once, for a device it never tried. `Pair` now logs `matter.controller.pair.record_not_saved` and commissions the node, and the commissioning saves the record again.
@@ -8301,7 +8305,8 @@ consumer of an older pseudo-version should read.
   earlier than it was. Both fields are gone; the commit holding the file is
   its provenance.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.38.1...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.38.2...HEAD
+[0.38.2]: https://github.com/thingfabric/go-fabric/compare/v0.38.1...v0.38.2
 [0.38.1]: https://github.com/thingfabric/go-fabric/compare/v0.38.0...v0.38.1
 [0.38.0]: https://github.com/thingfabric/go-fabric/compare/v0.37.0...v0.38.0
 [0.37.0]: https://github.com/thingfabric/go-fabric/compare/v0.36.1...v0.37.0
