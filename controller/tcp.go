@@ -146,6 +146,10 @@ const maxPortAssignmentRetries = 10
 // a bind fail (export_test.go).
 var tcpListen = tcp.Listen
 
+// retryAddr is the UDP address of the next attempt after a TCP refusal
+// (portbind.RetryAddr); a test replaces it (export_test.go).
+var retryAddr = portbind.RetryAddr
+
 // bindTransports binds the UDP socket — the one given, or one per listen —
 // and the TCP listener on its port. Mirrors matter.js
 // ServerNetworkRuntime.ts:212-231 at db021da0 (MatterController.ts:349
@@ -158,17 +162,31 @@ var tcpListen = tcp.Listen
 // replaced: its port is the host's choice, as a configured one is.
 // "Taken" is portbind.Taken, shared with the bridge's openTransports: the
 // port in use, and on Windows also a port excluded for TCP (WSAEACCES,
-// #732, notes/parity/by_design.md).
+// #732, notes/parity/by_design.md). After such an exclusion the next
+// pair's UDP socket binds a random port of the dynamic range
+// (portbind.RetryAddr), and a UDP bind that finds that port taken is an
+// attempt too (#PRNUM).
 func (c *Controller) bindTransports(listen string, given *UDPListener) (udpListener *UDPListener, tcpListener *tcp.Listener, err error) {
 	attempts := 1
 	if given == nil && autoAssignedPort(listen) {
 		attempts = maxPortAssignmentRetries
 	}
+	addr := listen
+	var refused error // the TCP refusal that moved the pair off the OS's port
 	for attempt := 1; ; attempt++ {
 		udpListener = given
 		if udpListener == nil {
-			if udpListener, err = udp.New(udp.Config{LocalAddr: listen, Logger: c.log}); err != nil {
-				return nil, nil, err
+			if udpListener, err = udp.New(udp.Config{LocalAddr: addr, Logger: c.log}); err != nil {
+				if refused == nil || !portbind.Taken(err) || attempt >= attempts {
+					return nil, nil, err
+				}
+				c.log.Info("matter.udp.port_in_use",
+					slog.String("listen", addr),
+					slog.Int("attempt", attempt),
+					slog.Int("max_attempts", attempts),
+					slog.Any("err", err))
+				addr = retryAddr(listen, refused)
+				continue
 			}
 		}
 		ua := udpListener.LocalAddr()
@@ -192,6 +210,10 @@ func (c *Controller) bindTransports(listen string, given *UDPListener) (udpListe
 			slog.Int("attempt", attempt),
 			slog.Int("max_attempts", attempts),
 			slog.Any("err", err))
+		addr, refused = retryAddr(listen, err), nil
+		if addr != listen {
+			refused = err
+		}
 	}
 }
 

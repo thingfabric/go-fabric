@@ -33,6 +33,14 @@ func SetTCPListen(fn func(tcp.Config) (*tcp.Listener, error)) (restore func()) {
 	return func() { tcpListen = old }
 }
 
+// SetRetryAddr replaces the address of the next UDP bind after a TCP
+// refusal (portbind.RetryAddr) until restore runs; not in parallel.
+func SetRetryAddr(fn func(listen string, err error) string) (restore func()) {
+	old := retryAddr
+	retryAddr = fn
+	return func() { retryAddr = old }
+}
+
 // SessionMigrated runs what the controller does when the address monitor
 // moved a session of addr to another address (Set.OnSessionMigrated).
 func SessionMigrated(c *Controller, addr exchange.PeerAddress) { c.sessionMigrated(addr) }

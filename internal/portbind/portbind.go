@@ -10,3 +10,40 @@
 // Windows: there syscall.EADDRINUSE is an invented value no socket call
 // returns, and Winsock's own code arrives as a bare syscall.Errno.
 package portbind
+
+import (
+	"math/rand/v2"
+	"net"
+	"strconv"
+)
+
+// The dynamic port range (IANA, RFC 6335 §6), the range Windows assigns
+// ephemeral ports from by default.
+const (
+	dynamicPortFirst = 49152
+	dynamicPortLast  = 65535
+)
+
+// randomPort picks the port [RetryAddr] binds; a test replaces it.
+var randomPort = func() int {
+	return dynamicPortFirst + rand.IntN(dynamicPortLast-dynamicPortFirst+1) //nolint:gosec // spreads binds, not a secret
+}
+
+// RetryAddr is the address the next attempt of an auto-assigned pair binds
+// its UDP socket on, after the TCP twin was refused with err. As a rule it
+// is listen itself: the OS assigns again, as matter.js does
+// (ServerNetworkRuntime.ts:167-226 at db91886c). After an [Excluded]
+// refusal it is listen's host with a random port of the dynamic range:
+// the OS would hand out the next port of the same excluded block, and ten
+// attempts in sequence stay inside it (#PRNUM). A random port may be in use
+// for UDP; the caller counts that bind as an attempt too ([Taken]).
+func RetryAddr(listen string, err error) string {
+	if !Excluded(err) {
+		return listen
+	}
+	host, _, splitErr := net.SplitHostPort(listen)
+	if splitErr != nil {
+		return listen
+	}
+	return net.JoinHostPort(host, strconv.Itoa(randomPort()))
+}

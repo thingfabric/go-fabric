@@ -38,3 +38,13 @@ func Taken(err error) bool {
 		errors.Is(err, syscall.WSAEACCES) ||
 		errors.Is(err, syscall.EADDRINUSE)
 }
+
+// Excluded reports whether err is a bind refused because the port lies in
+// a range Windows excludes for the protocol (WSAEACCES, 10013): the
+// Hyper-V / WinNAT reservations `netsh int ipv4 show excludedportrange`
+// lists. Such a range is tens of ports wide, and Windows hands
+// auto-assigned UDP ports out in sequence, so the next pair the OS assigns
+// lies in the same range (#PRNUM); [RetryAddr] leaves it.
+func Excluded(err error) bool {
+	return errors.Is(err, syscall.WSAEACCES)
+}
