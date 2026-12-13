@@ -371,7 +371,7 @@ const citecheckDriftRatchet = 386
 // (fact-ce3 §2, judgement 6). 3083 after review wave C, charge 6: the
 // defaultFabric citation of controller.go and the setLabel citation of
 // controller/commissioner/fabric.go lifted to the pin (review C6 N8).
-const citecheckOffPinRatchet = 3083
+const citecheckOffPinRatchet = 3082
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)
