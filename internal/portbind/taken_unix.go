@@ -18,3 +18,9 @@ import (
 func Taken(err error) bool {
 	return errors.Is(err, syscall.EADDRINUSE)
 }
+
+// Excluded reports whether err is a bind refused because the port lies in
+// a range the operating system excludes for the protocol. Only Windows
+// has such ranges (WSAEACCES); elsewhere a refused bind is no reason to
+// leave the port the OS assigned, so Excluded is false.
+func Excluded(error) bool { return false }

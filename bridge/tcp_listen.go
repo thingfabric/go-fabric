@@ -59,6 +59,11 @@ const maxPortAssignmentRetries = 10
 // a bind fail (as controller/tcp.go's tcpListen).
 var tcpListen = tcp.Listen
 
+// retryAddr is the UDP address of the next attempt after a TCP refusal
+// (portbind.RetryAddr); a test replaces it to move the pair off the OS's
+// port on every platform.
+var retryAddr = portbind.RetryAddr
+
 // openTransports binds the UDP socket and, with TCP incoming, the TCP
 // listener on the same port. Mirrors matter.js
 // ServerNetworkRuntime.ts:203-226: the TCP transport listens on the UDP
@@ -66,7 +71,10 @@ var tcpListen = tcp.Listen
 // auto-assigned, both sockets are closed and the pair is tried again.
 // "Taken" is portbind.Taken: the port in use, and on Windows also a port
 // excluded for TCP (WSAEACCES), a divergence recorded in
-// notes/parity/by_design.md (#732).
+// notes/parity/by_design.md (#732). After such an exclusion the next
+// pair's UDP socket binds a random port of the dynamic range
+// (portbind.RetryAddr), and a UDP bind that finds that port taken is an
+// attempt too (#784).
 func (b *Bridge) openTransports() (udpListener *udp.Listener, tcpListener *tcp.Listener, err error) {
 	if open := b.cfg.OpenListener; open != nil {
 		udpListener, err = open()
@@ -81,10 +89,20 @@ func (b *Bridge) openTransports() (udpListener *udp.Listener, tcpListener *tcp.L
 	if autoAssignedPort(b.cfg.Listen) {
 		attempts = maxPortAssignmentRetries
 	}
+	var refused error // the TCP refusal that moved the pair off the OS's port
 	for attempt := 1; ; attempt++ {
 		udpListener, err = udp.New(udpCfg)
 		if err != nil {
-			return nil, nil, err
+			if refused == nil || !portbind.Taken(err) || attempt >= attempts {
+				return nil, nil, err
+			}
+			b.logger.Info("matter.udp.port_in_use",
+				slog.String("listen", udpCfg.LocalAddr),
+				slog.Int("attempt", attempt),
+				slog.Int("max_attempts", attempts),
+				slog.Any("err", err))
+			udpCfg.LocalAddr = retryAddr(b.cfg.Listen, refused)
+			continue
 		}
 		port := udpListener.LocalAddr().Port
 		tcpListener, err = tcpListen(tcp.Config{
@@ -107,6 +125,10 @@ func (b *Bridge) openTransports() (udpListener *udp.Listener, tcpListener *tcp.L
 			slog.Int("attempt", attempt),
 			slog.Int("max_attempts", attempts),
 			slog.Any("err", err))
+		udpCfg.LocalAddr, refused = retryAddr(b.cfg.Listen, err), nil
+		if udpCfg.LocalAddr != b.cfg.Listen {
+			refused = err
+		}
 	}
 }
 

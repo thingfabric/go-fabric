@@ -62,3 +62,27 @@ func TestTakenOnARealBind(t *testing.T) {
 		t.Fatalf("Taken(%v) = false", err)
 	}
 }
+
+// TestExcludedWindows: WSAEACCES is an excluded port, a port in use is
+// not; after an exclusion RetryAddr names listen's host and a random
+// dynamic port (#784), and a listen without a port stays as it is.
+func TestExcludedWindows(t *testing.T) {
+	bind := func(errno syscall.Errno) error {
+		return fmt.Errorf("tcp: %w", &net.OpError{Op: "listen", Net: "tcp", Err: os.NewSyscallError("bind", errno)})
+	}
+	if !Excluded(bind(syscall.WSAEACCES)) || Excluded(bind(wsaeaddrinuse)) || Excluded(nil) {
+		t.Fatal("Excluded: want WSAEACCES alone")
+	}
+	old := randomPort
+	randomPort = func() int { return 50000 }
+	t.Cleanup(func() { randomPort = old })
+	if got := RetryAddr("[::1]:0", bind(syscall.WSAEACCES)); got != "[::1]:50000" {
+		t.Fatalf("RetryAddr after WSAEACCES = %q, want [::1]:50000", got)
+	}
+	if got := RetryAddr("[::1]:0", bind(wsaeaddrinuse)); got != "[::1]:0" {
+		t.Fatalf("RetryAddr after WSAEADDRINUSE = %q, want [::1]:0", got)
+	}
+	if got := RetryAddr("nohost", bind(syscall.WSAEACCES)); got != "nohost" {
+		t.Fatalf("RetryAddr on a listen without a port = %q", got)
+	}
+}

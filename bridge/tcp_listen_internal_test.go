@@ -7,11 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"strconv"
 	"sync"
 	"syscall"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/portbind"
 	"thingfabric.dev/go-fabric/transport/tcp"
 )
 
@@ -134,4 +136,112 @@ func TestOpenTransportsKeepsAConfiguredPort(t *testing.T) {
 	} else if len(f.asked) > 1 {
 		t.Fatalf("TCP binds %d on a configured port, want at most 1 (%v)", len(f.asked), err)
 	}
+}
+
+// setRetryAddr replaces the bridge's retry address until the test ends
+// and records the refusals it was asked about.
+func setRetryAddr(t *testing.T, next func(call int) string) *[]error {
+	t.Helper()
+	var asked []error
+	old := retryAddr
+	retryAddr = func(_ string, err error) string {
+		asked = append(asked, err)
+		return next(len(asked))
+	}
+	t.Cleanup(func() { retryAddr = old })
+	return &asked
+}
+
+// freeUDPPort is a port no socket of this test holds on the IPv6
+// loopback.
+func freeUDPPort(t *testing.T) int {
+	t.Helper()
+	l, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv6loopback})
+	if err != nil {
+		t.Fatalf("binding on the IPv6 loopback: %v", err)
+	}
+	port := l.LocalAddr().(*net.UDPAddr).Port
+	_ = l.Close()
+	return port
+}
+
+// TestOpenTransportsLeavesAnExcludedBlock: when the refusal moves the
+// pair off the OS's port (portbind.RetryAddr, on Windows after
+// WSAEACCES, #784), the next UDP socket binds the address RetryAddr
+// names and the TCP listener its twin.
+func TestOpenTransportsLeavesAnExcludedBlock(t *testing.T) {
+	port := freeUDPPort(t)
+	f := &failingTCPListen{fail: 1, err: syscall.EADDRINUSE}
+	setTCPListen(t, f.listen)
+	asked := setRetryAddr(t, func(int) string { return "[::1]:" + strconv.Itoa(port) })
+	udpL, tcpL, err := transportsBridge("[::1]:0").openTransports()
+	if err != nil {
+		t.Fatalf("openTransports: %v", err)
+	}
+	defer func() { _ = tcpL.Close(); _ = udpL.Close() }()
+	if got := udpL.LocalAddr().Port; got != port {
+		t.Fatalf("UDP on port %d, want the retry address's %d", got, port)
+	}
+	if len(f.asked) != 2 || f.asked[1] != "[::1]:"+strconv.Itoa(port) {
+		t.Fatalf("TCP binds %v, want the refused one and [::1]:%d", f.asked, port)
+	}
+	if len(*asked) != 1 || !errors.Is((*asked)[0], syscall.EADDRINUSE) {
+		t.Fatalf("retry address asked about %v, want the one TCP refusal", *asked)
+	}
+}
+
+// TestOpenTransportsCountsATakenRetryPort: a retry address whose port is
+// taken for UDP is an attempt: the next one asks RetryAddr again, with the
+// TCP refusal that moved the pair, and the attempts stay bounded by
+// maxPortAssignmentRetries.
+func TestOpenTransportsCountsATakenRetryPort(t *testing.T) {
+	held, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv6loopback})
+	if err != nil {
+		t.Fatalf("binding on the IPv6 loopback: %v", err)
+	}
+	defer func() { _ = held.Close() }()
+	heldAddr := held.LocalAddr().String()
+
+	t.Run("taken once", func(t *testing.T) {
+		port := freeUDPPort(t)
+		f := &failingTCPListen{fail: 1, err: syscall.EADDRINUSE}
+		setTCPListen(t, f.listen)
+		asked := setRetryAddr(t, func(call int) string {
+			if call == 1 {
+				return heldAddr
+			}
+			return "[::1]:" + strconv.Itoa(port)
+		})
+		udpL, tcpL, err := transportsBridge("[::1]:0").openTransports()
+		if err != nil {
+			t.Fatalf("openTransports: %v", err)
+		}
+		defer func() { _ = tcpL.Close(); _ = udpL.Close() }()
+		if got := udpL.LocalAddr().Port; got != port {
+			t.Fatalf("UDP on port %d, want %d after the taken %s", got, port, heldAddr)
+		}
+		if len(*asked) != 2 || !errors.Is((*asked)[1], syscall.EADDRINUSE) {
+			t.Fatalf("retry address asked about %v, want the TCP refusal twice", *asked)
+		}
+		if len(f.asked) != 2 {
+			t.Fatalf("TCP binds %v, want 2: none beside the taken UDP port", f.asked)
+		}
+	})
+	t.Run("always taken", func(t *testing.T) {
+		f := &failingTCPListen{fail: 1, err: syscall.EADDRINUSE}
+		setTCPListen(t, f.listen)
+		asked := setRetryAddr(t, func(int) string { return heldAddr })
+		udpL, tcpL, err := transportsBridge("[::1]:0").openTransports()
+		if err == nil {
+			_ = tcpL.Close()
+			_ = udpL.Close()
+			t.Fatal("openTransports succeeded")
+		}
+		if !portbind.Taken(err) {
+			t.Fatalf("err %v, want the UDP bind's taken port", err)
+		}
+		if len(*asked) != maxPortAssignmentRetries-1 || len(f.asked) != 1 {
+			t.Fatalf("retry addresses %d, TCP binds %d; want %d and 1", len(*asked), len(f.asked), maxPortAssignmentRetries-1)
+		}
+	})
 }

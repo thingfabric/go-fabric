@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11588,
+  "entry_points": 11595,
   "initializers": 399,
   "entry_packages": [
     ".",
@@ -321,9 +321,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28143,
-    "reachable": 21658,
-    "whitelisted": 6466,
+    "total_exported": 28152,
+    "reachable": 21660,
+    "whitelisted": 6473,
     "unreachable": 19
   },
   "by_package": [
@@ -5769,24 +5769,38 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestOpenTransportsCountsATakenRetryPort",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/tcp_listen_internal_test.go",
+      "line": 197
+    },
+    {
+      "package": "bridge",
       "identifier": "TestOpenTransportsGivesUpOnATakenPair",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/tcp_listen_internal_test.go",
-      "line": 83
+      "line": 85
     },
     {
       "package": "bridge",
       "identifier": "TestOpenTransportsKeepsAConfiguredPort",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/tcp_listen_internal_test.go",
-      "line": 117
+      "line": 119
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestOpenTransportsLeavesAnExcludedBlock",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/tcp_listen_internal_test.go",
+      "line": 172
     },
     {
       "package": "bridge",
       "identifier": "TestOpenTransportsRetriesATakenPair",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/tcp_listen_internal_test.go",
-      "line": 60
+      "line": 62
     },
     {
       "package": "bridge",
@@ -21886,7 +21900,7 @@
       "identifier": "PeerSubscriptions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/export_test.go",
-      "line": 42
+      "line": 50
     },
     {
       "package": "controller",
@@ -21926,6 +21940,13 @@
     {
       "package": "controller",
       "identifier": "SessionMigrated",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/export_test.go",
+      "line": 46
+    },
+    {
+      "package": "controller",
+      "identifier": "SetRetryAddr",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/export_test.go",
       "line": 38
@@ -36944,6 +36965,34 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/paritytest/paritytest_test.go",
       "line": 131
+    },
+    {
+      "package": "internal/portbind",
+      "identifier": "TestExcludedUnix",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/portbind/taken_unix_test.go",
+      "line": 58
+    },
+    {
+      "package": "internal/portbind",
+      "identifier": "TestRandomPortIsDynamic",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/portbind/portbind_test.go",
+      "line": 25
+    },
+    {
+      "package": "internal/portbind",
+      "identifier": "TestRetryAddrKeepsListenWithoutAnExclusion",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/portbind/portbind_test.go",
+      "line": 15
+    },
+    {
+      "package": "internal/portbind",
+      "identifier": "TestRetryAddrLeavesAnExcludedPort",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/portbind/portbind_test.go",
+      "line": 36
     },
     {
       "package": "internal/portbind",

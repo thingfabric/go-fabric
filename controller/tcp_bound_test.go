@@ -182,3 +182,49 @@ func TestControllerRetriesAnAutoAssignedPortTakenForTCP(t *testing.T) {
 		_ = again.Close()
 	})
 }
+
+// TestControllerLeavesAnExcludedBlock: when the TCP refusal moves the pair
+// off the OS's port (portbind.RetryAddr, on Windows after WSAEACCES,
+// #784), the next UDP socket binds the address RetryAddr names; one
+// whose port is taken for UDP is an attempt, and RetryAddr is asked
+// again.
+func TestControllerLeavesAnExcludedBlock(t *testing.T) {
+	held, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = held.Close() }()
+	probe, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	free := probe.LocalAddr().String()
+	_ = probe.Close()
+
+	ports := &takenTCPPorts{taken: 1}
+	defer controller.SetTCPListen(ports.listen)()
+	var asked []error
+	defer controller.SetRetryAddr(func(_ string, err error) string {
+		asked = append(asked, err)
+		if len(asked) == 1 {
+			return held.LocalAddr().String()
+		}
+		return free
+	})()
+	cfg := config(openDB(t))
+	cfg.TCP = controller.TCPConfig{Incoming: true}
+	c, err := controller.New(t.Context(), cfg)
+	if err != nil {
+		t.Fatalf("New: %v (TCP binds %q)", err, ports.attempts())
+	}
+	t.Cleanup(func() { _ = c.Close(context.Background()) })
+	if c.Addr().String() != free || c.TCPAddr().Port != c.Addr().Port {
+		t.Fatalf("UDP on %v, TCP on %v; want both on %s", c.Addr(), c.TCPAddr(), free)
+	}
+	if len(asked) != 2 || !errors.Is(asked[1], syscall.EADDRINUSE) {
+		t.Fatalf("retry address asked about %v, want the TCP refusal twice", asked)
+	}
+	if got := ports.attempts(); len(got) != 2 {
+		t.Fatalf("TCP binds %q, want 2: none beside the taken UDP port", got)
+	}
+}

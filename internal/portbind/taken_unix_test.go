@@ -52,3 +52,13 @@ func TestTakenOnARealBind(t *testing.T) {
 		t.Fatalf("Taken(%v) = false", err)
 	}
 }
+
+// TestExcludedUnix: no range is excluded outside Windows; a refused bind
+// (EACCES) or a port in use is no exclusion.
+func TestExcludedUnix(t *testing.T) {
+	for _, err := range []error{syscall.EACCES, syscall.EADDRINUSE, nil} {
+		if Excluded(err) {
+			t.Errorf("Excluded(%v) = true", err)
+		}
+	}
+}
