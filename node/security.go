@@ -897,7 +897,7 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 					FabricIndex: fabricIndex, PeerNodeID: res.PeerNodeID, ResumptionID: res.ResumptionID,
 					SharedSecret: res.SharedSecret, CASEAuthTags: res.PeerCATs,
 				}
-				rec.SessionParameters = initiatorRecordParameters(res, recordParams)
+				rec.SessionParameters = initiatorRecordParameters(res, recordParams, known)
 				if err := ids.persistAdmitted(ctx, sessions, gen, rec); err != nil {
 					logger.Debug("case.initiator.resumption_persist", slog.Any("err", err))
 				}
@@ -911,14 +911,22 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 // initiatorRecordParameters is the session parameters the node's
 // initiator saves in its new resumption record: what the session knows
 // of the peer — on a resumption the old record's parameters with the
-// Sigma2Resume's laid over them, after a full CASE the Sigma2's. The
-// record keeps what the session knows of the peer, as matter.js stores
-// the session's merged parameters (CaseClient.ts:218, full CASE :365, at
-// db91886c).
-func initiatorRecordParameters(res sigma.InitiatorResult, recordParams *sessionparams.Parameters) sessionparams.Parameters {
+// Sigma2Resume's laid over them; after a full CASE whose Sigma2 stated
+// SessionParameters the Sigma2's; after one whose Sigma2 stated none the
+// old record's parameters with the intervals the session ran on (known,
+// the bridge's composed record → TXT timing) laid over them, so a peer
+// that reports nothing keeps what was known of it. The record keeps what
+// the session knows of the peer, as matter.js stores the session's
+// merged parameters (packages/protocol/src/session/case/CaseClient.ts:218,
+// full CASE :365, at db91886c) and keeps the last report when a session
+// reported nothing (peer/PeerDescriptor.ts:141-143).
+func initiatorRecordParameters(res sigma.InitiatorResult, recordParams, known *sessionparams.Parameters) sessionparams.Parameters {
 	var p sessionparams.Parameters
-	if res.Resumed && recordParams != nil {
+	if (res.Resumed || res.PeerSessionParams == nil) && recordParams != nil {
 		p = *recordParams
+	}
+	if !res.Resumed && res.PeerSessionParams == nil {
+		return exchange.Overlay(p, known)
 	}
 	return exchange.Overlay(p, res.PeerSessionParams)
 }

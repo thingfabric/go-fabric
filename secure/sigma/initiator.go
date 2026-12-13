@@ -465,6 +465,20 @@ type InitiatorResult struct {
 	ResumptionID []byte
 }
 
+// PeerSessionParameters returns the session parameters the responder's
+// Sigma2 or Sigma2_Resume stated, nil until one was processed or when it
+// stated none. Unlike [Initiator.Result] it answers before the handshake
+// finished, so the Sigma3 can be paced on them.
+func (i *Initiator) PeerSessionParameters() *sessionparams.Parameters {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	if i.peerSessionParams == nil {
+		return nil
+	}
+	sp := *i.peerSessionParams
+	return &sp
+}
+
 // Result returns the handshake outcome. The second return is false until
 // the handshake finished.
 func (i *Initiator) Result() (InitiatorResult, bool) {

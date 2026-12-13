@@ -20,20 +20,33 @@ import (
 func TestInitiatorRecordKeepsTheMergedParameters(t *testing.T) {
 	t.Parallel()
 	record := &sessionparams.Parameters{SessionIdleInterval: 4321, SessionActiveInterval: 765, MaxPathsPerInvoke: 4}
-	first := initiatorRecordParameters(sigma.InitiatorResult{Resumed: true}, record)
+	first := initiatorRecordParameters(sigma.InitiatorResult{Resumed: true}, record, nil)
 	if first != *record {
 		t.Fatalf("resumption without parameters saved %+v, want the record's %+v", first, *record)
 	}
-	second := initiatorRecordParameters(sigma.InitiatorResult{Resumed: true}, &first)
+	second := initiatorRecordParameters(sigma.InitiatorResult{Resumed: true}, &first, nil)
 	if second != *record {
 		t.Fatalf("second resumption saved %+v, want the record's %+v", second, *record)
 	}
-	stated := initiatorRecordParameters(sigma.InitiatorResult{Resumed: true, PeerSessionParams: &sessionparams.Parameters{SessionIdleInterval: 1500}}, record)
+	stated := initiatorRecordParameters(sigma.InitiatorResult{Resumed: true, PeerSessionParams: &sessionparams.Parameters{SessionIdleInterval: 1500}}, record, nil)
 	if want := (sessionparams.Parameters{SessionIdleInterval: 1500, SessionActiveInterval: 765, MaxPathsPerInvoke: 4}); stated != want {
 		t.Fatalf("partly stated parameters saved %+v, want %+v", stated, want)
 	}
-	full := initiatorRecordParameters(sigma.InitiatorResult{PeerSessionParams: &sessionparams.Parameters{SessionActiveInterval: 300}}, record)
+	full := initiatorRecordParameters(sigma.InitiatorResult{PeerSessionParams: &sessionparams.Parameters{SessionActiveInterval: 300}}, record, nil)
 	if want := (sessionparams.Parameters{SessionActiveInterval: 300}); full != want {
 		t.Fatalf("full CASE saved %+v, want only the Sigma2's %+v", full, want)
+	}
+	// A full CASE whose Sigma2 states no SessionParameters keeps the old
+	// record's parameters, with the intervals the session ran on (the
+	// bridge's composed known) laid over them — matter.js keeps the last
+	// report when a session reported nothing (PeerDescriptor.ts:141-143 at
+	// db91886c) and saves the session's parameters (CaseClient.ts:365).
+	known := &sessionparams.Parameters{SessionIdleInterval: 4321, SessionActiveInterval: 765, SessionActiveThreshold: 2000}
+	silent := initiatorRecordParameters(sigma.InitiatorResult{}, record, known)
+	if want := (sessionparams.Parameters{SessionIdleInterval: 4321, SessionActiveInterval: 765, SessionActiveThreshold: 2000, MaxPathsPerInvoke: 4}); silent != want {
+		t.Fatalf("full CASE without Sigma2 parameters saved %+v, want %+v", silent, want)
+	}
+	if none := initiatorRecordParameters(sigma.InitiatorResult{}, nil, nil); none != (sessionparams.Parameters{}) {
+		t.Fatalf("full CASE with nothing known saved %+v, want nothing", none)
 	}
 }

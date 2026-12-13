@@ -395,13 +395,17 @@ func (b *Bridge) deliverInitiatedSecureChannel(hdr *message.Header, proto messag
 func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *CaseInitiation, discovered sessionparams.Intervals) (datatype.SessionID, error) {
 	exchangeID := b.nextOutboundExchangeID()
 	peer := composePeerTiming(init.KnownPeerParameters, discovered)
-	// Sigma1 and Sigma3 are paced on the peer's composed timing with the
-	// peer assumed idle (zero activeAt): matter.js's initiator creates its
-	// unsecured session with the peer's sessionParameters
+	// Sigma1 is paced on the peer's composed timing with the peer assumed
+	// idle (zero activeAt): matter.js's initiator creates its unsecured
+	// session with the peer's sessionParameters
 	// (packages/protocol/src/peer/PeerConnection.ts:582-586) and
 	// `setActiveTimestamp: !isInitiator` (session/UnsecuredSession.ts:36),
-	// and MRP paces on its idle interval (protocol/MRP.ts:172-181).
-	timing := newHandshakePeerTiming(&peer, time.Time{})
+	// and MRP paces on its idle interval (protocol/MRP.ts:172-181). The
+	// peer has not authenticated, so the intervals are clamped to
+	// [sessionparams.MaxUnauthenticatedInterval] for the handshake, as the
+	// responder side clamps the initiator's ([handshakePeerTimingOf]).
+	clampedPeer := sessionparams.ClampUnauthenticated(peer)
+	timing := newHandshakePeerTiming(&clampedPeer, time.Time{})
 	// The unsecured session of the initiator is identified by an
 	// ephemeral source node id (Matter §4.13.2.1 / chip
 	// UnauthenticatedSession); the responder addresses its replies to it,
@@ -438,14 +442,32 @@ func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *
 	if err != nil {
 		return 0, err
 	}
+	// Everything sent after the peer's reply is paced with the peer active
+	// from that reply's receipt: matter.js marks the unsecured session
+	// active on every message it decodes (protocol/ExchangeManager.ts:302-363
+	// → session/Session.ts:142-148 notifyActivity; isPeerActive :150-152,
+	// MRP.ts:181), and the CASE error report goes on the same unsecured
+	// exchange (session/case/CaseClient.ts:84-93,
+	// securechannel/SecureChannelMessenger.ts:170-171, :218-245).
+	rxAt := b.clk().Now()
+	answered := newHandshakePeerTiming(&clampedPeer, rxAt)
 	switch reply.opcode {
 	case mrp.SCOpcodeSigma2:
 		sigma3, perr := init.Initiator.ProcessSigma2Bytes(reply.payload)
 		if perr != nil {
-			b.sendCASEError(addr, exchangeID, ephemeral, reply.counter, b.handshakeReplyUnacknowledged(key), timing)
+			b.sendCASEError(addr, exchangeID, ephemeral, reply.counter, b.handshakeReplyUnacknowledged(key), answered)
 			return 0, perr
 		}
-		if err := b.sendInitiatedUnsecured(addr, exchangeID, ephemeral, mrp.SCOpcodeSigma3, sigma3, &reply.counter, timing); err != nil {
+		// A Sigma2 that states SessionParameters replaces the unsecured
+		// session's three intervals, each stated or the spec default,
+		// before the Sigma3 goes out (CaseClient.ts:246-248, :335;
+		// Session.ts:261-266, SessionIntervals.ts:36-42); without one the
+		// composed timing stays.
+		if stated := init.Initiator.PeerSessionParameters(); stated != nil {
+			clamped := sessionparams.ClampUnauthenticated(*stated)
+			answered = newHandshakePeerTiming(&clamped, rxAt)
+		}
+		if err := b.sendInitiatedUnsecured(addr, exchangeID, ephemeral, mrp.SCOpcodeSigma3, sigma3, &reply.counter, answered); err != nil {
 			return 0, err
 		}
 		status, err := awaitInitiated(ctx, ex)
@@ -465,14 +487,14 @@ func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *
 		b.sendInitiatedAck(addr, exchangeID, ephemeral, status.counter)
 	case mrp.SCOpcodeSigma2Resume:
 		if perr := init.Initiator.ProcessSigma2Resume(reply.payload); perr != nil {
-			b.sendCASEError(addr, exchangeID, ephemeral, reply.counter, b.handshakeReplyUnacknowledged(key), timing)
+			b.sendCASEError(addr, exchangeID, ephemeral, reply.counter, b.handshakeReplyUnacknowledged(key), answered)
 			return 0, perr
 		}
 		abandon()
 		ok := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
 		// matter.js CaseClient: "Error sending Sigma2Resume-Success,
 		// assume session still valid" — a send failure is not fatal.
-		if err := b.sendInitiatedUnsecured(addr, exchangeID, ephemeral, mrp.SCOpcodeStatusReport, ok, &reply.counter, timing); err != nil {
+		if err := b.sendInitiatedUnsecured(addr, exchangeID, ephemeral, mrp.SCOpcodeStatusReport, ok, &reply.counter, answered); err != nil {
 			b.logger.Debug("matter.case.initiator.resume_success_send", slog.Any("err", err))
 		}
 	default:
@@ -507,7 +529,7 @@ func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *
 // peer's operational TXT record states (discovered), else nothing — a zero
 // field, which every reader takes as the spec default. Mirrors the
 // interval half of matter.js Peer.sessionParameters
-// (packages/protocol/src/peer/Peer.ts:300-302: reported, then DNS-SD SII /
+// (packages/protocol/src/peer/Peer.ts:303-305: reported, then DNS-SD SII /
 // SAI / SAT, then the fallback). The LIT rule of that getter (:312-320,
 // idle raised to 5 s for a peer that is long-idle-time operating) is not
 // applied: its input is the peer's physical properties, which the node's

@@ -21,10 +21,10 @@ import (
 )
 
 // initiatedTiming is what one full CASE this node opened showed of the
-// peer's timing: the base interval its Sigma1 was tracked on, and the
-// MRP schedule of the session it opened.
+// peer's timing: the base intervals its Sigma1 and its Sigma3 were tracked
+// on, and the MRP schedule of the session it opened.
 type initiatedTiming struct {
-	sigma1Base              time.Duration
+	sigma1Base, sigma3Base  time.Duration
 	idle, active, threshold time.Duration
 }
 
@@ -103,9 +103,7 @@ func runInitiatedTiming(t *testing.T, record *sessionparams.Parameters, txt sess
 		if mrp.SCOpcode(s3Proto.Opcode) != mrp.SCOpcodeSigma3 {
 			t.Fatalf("the peer got opcode %#x, want Sigma3", s3Proto.Opcode)
 		}
-		if base := trackedBase(t, r, s1Proto.ExchangeID); base != got.sigma1Base {
-			t.Errorf("Sigma3 tracked on %v, Sigma1 on %v: want the handshake's one timing", base, got.sigma1Base)
-		}
+		got.sigma3Base = trackedBase(t, r, s1Proto.ExchangeID)
 		op, ok, err := replyParts(adapter.ProcessSigma3(s3))
 		if err != nil || op != mrp.SCOpcodeStatusReport {
 			t.Fatalf("the responder answered Sigma3 with opcode %#x, err %v", op, err)
@@ -152,26 +150,36 @@ func trackedBase(t *testing.T, r *unsecuredRig, exchangeID datatype.ExchangeID) 
 // spec default — with the peer assumed idle. Mirrors matter.js: the
 // initiator's unsecured session takes Peer.sessionParameters
 // (packages/protocol/src/peer/PeerConnection.ts:582-586; reported → SII →
-// fallback, peer/Peer.ts:300-302) and counts the peer idle
+// fallback, peer/Peer.ts:303-305) and counts the peer idle
 // (session/UnsecuredSession.ts:36); MRP paces on it (protocol/MRP.ts:172-181).
+// The intervals are clamped to sessionparams.MaxUnauthenticatedInterval for
+// the handshake. The Sigma3, sent after the peer's Sigma2 without
+// SessionParameters, goes at the composed active interval: every decoded
+// message marks the peer active (protocol/ExchangeManager.ts:302-363,
+// session/Session.ts:142-148, :150-152, MRP.ts:181).
 func TestCASEInitiatorPacesSigma1OnThePeersComposedTiming(t *testing.T) {
 	t.Parallel()
 	txt := sessionparams.Intervals{Idle: 5 * time.Second, Active: time.Second, ActiveThreshold: 2 * time.Second}
 	for _, c := range []struct {
-		name   string
-		record *sessionparams.Parameters
-		txt    sessionparams.Intervals
-		want   time.Duration
+		name         string
+		record       *sessionparams.Parameters
+		txt          sessionparams.Intervals
+		want, sigma3 time.Duration
 	}{
-		{"record beats TXT", &sessionparams.Parameters{SessionIdleInterval: 7000}, txt, 7 * time.Second},
-		{"TXT where the record states none", &sessionparams.Parameters{SessionActiveInterval: 900}, txt, 5 * time.Second},
-		{"TXT without a record", nil, txt, 5 * time.Second},
-		{"default with neither", nil, sessionparams.Intervals{}, mrp.SessionIdleIntervalDefault},
+		{"record beats TXT", &sessionparams.Parameters{SessionIdleInterval: 7000}, txt, 7 * time.Second, time.Second},
+		{"TXT where the record states none", &sessionparams.Parameters{SessionActiveInterval: 900}, txt, 5 * time.Second, 900 * time.Millisecond},
+		{"TXT without a record", nil, txt, 5 * time.Second, time.Second},
+		{"default with neither", nil, sessionparams.Intervals{}, mrp.SessionIdleIntervalDefault, mrp.SessionActiveIntervalDefault},
+		{"clamped for the handshake", &sessionparams.Parameters{SessionIdleInterval: 36_000_000}, sessionparams.Intervals{}, time.Hour, mrp.SessionActiveIntervalDefault},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			if got := runInitiatedTiming(t, c.record, c.txt, nil).sigma1Base; got != c.want {
-				t.Errorf("Sigma1 base interval %v, want %v", got, c.want)
+			got := runInitiatedTiming(t, c.record, c.txt, nil)
+			if got.sigma1Base != c.want {
+				t.Errorf("Sigma1 base interval %v, want %v", got.sigma1Base, c.want)
+			}
+			if got.sigma3Base != c.sigma3 {
+				t.Errorf("Sigma3 base interval %v, want the active %v", got.sigma3Base, c.sigma3)
 			}
 		})
 	}
@@ -196,18 +204,22 @@ func TestCASEInitiatorSessionTakesComposedTimingWithoutSigma2Parameters(t *testi
 // TestCASEInitiatorSessionResetsOnAPartialSigma2Struct: a Sigma2 that
 // states a SessionParameters struct replaces all three intervals, each the
 // stated value or the spec default — neither the record nor the TXT record
-// fills a field it leaves out. Mirrors matter.js CaseClient.ts:246-248
-// (`timingParameters = responderSessionParams`), Session.ts:261-266 and
-// SessionIntervals.ts:36-42.
+// fills a field it leaves out — already for the Sigma3, which goes at
+// Sigma2's stated-or-default active interval. Mirrors matter.js
+// CaseClient.ts:246-248 (`timingParameters = responderSessionParams`,
+// before sendSigma3 :335), Session.ts:261-266 and SessionIntervals.ts:36-42.
 func TestCASEInitiatorSessionResetsOnAPartialSigma2Struct(t *testing.T) {
 	t.Parallel()
 	got := runInitiatedTiming(t,
-		&sessionparams.Parameters{SessionIdleInterval: 7000},
+		&sessionparams.Parameters{SessionIdleInterval: 7000, SessionActiveInterval: 900},
 		sessionparams.Intervals{Idle: 5 * time.Second, Active: time.Second, ActiveThreshold: 2 * time.Second},
-		&sessionparams.Parameters{SessionActiveInterval: 700})
-	if got.idle != mrp.SessionIdleIntervalDefault || got.active != 700*time.Millisecond || got.threshold != mrp.SessionActiveThresholdDefault {
-		t.Errorf("session schedule idle %v active %v threshold %v, want %v 700ms %v",
-			got.idle, got.active, got.threshold, mrp.SessionIdleIntervalDefault, mrp.SessionActiveThresholdDefault)
+		&sessionparams.Parameters{SessionIdleInterval: 1200})
+	if got.sigma3Base != mrp.SessionActiveIntervalDefault {
+		t.Errorf("Sigma3 base interval %v, want Sigma2's default active %v", got.sigma3Base, mrp.SessionActiveIntervalDefault)
+	}
+	if got.idle != 1200*time.Millisecond || got.active != mrp.SessionActiveIntervalDefault || got.threshold != mrp.SessionActiveThresholdDefault {
+		t.Errorf("session schedule idle %v active %v threshold %v, want 1.2s %v %v",
+			got.idle, got.active, got.threshold, mrp.SessionActiveIntervalDefault, mrp.SessionActiveThresholdDefault)
 	}
 }
 
@@ -229,5 +241,11 @@ func TestKnownAfterHandshake(t *testing.T) {
 	}
 	if composed.SessionIdleInterval != 7000 || composed.SessionActiveInterval != 1000 || composed.SessionActiveThreshold != 0 {
 		t.Errorf("composed %+v, want idle 7000 (record), active 1000 (TXT), threshold 0 (default)", composed)
+	}
+	// The record wins per field over a TXT record that states all three.
+	perField := composePeerTiming(&sessionparams.Parameters{SessionActiveInterval: 900, SessionActiveThreshold: 3000},
+		sessionparams.Intervals{Idle: 5 * time.Second, Active: time.Second, ActiveThreshold: 2 * time.Second})
+	if perField.SessionIdleInterval != 5000 || perField.SessionActiveInterval != 900 || perField.SessionActiveThreshold != 3000 {
+		t.Errorf("composed %+v, want idle 5000 (TXT), active 900 and threshold 3000 (record)", perField)
 	}
 }

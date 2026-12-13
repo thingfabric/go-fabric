@@ -97,7 +97,7 @@ func (s *Service) resolve(ctx context.Context, knownSuffices bool) ([]Address, P
 // of its TXT record (zero when no TXT record is known), read as one state
 // of the cache. The TXT record's SII, SAI and SAT are the node's MRP
 // intervals where nothing better is known of them (matter.js
-// packages/protocol/src/peer/Peer.ts:300-302 at db91886c).
+// packages/protocol/src/peer/Peer.ts:303-305 at db91886c).
 type OperationalInstance struct {
 	Addresses []Address
 	TXT       TXTData

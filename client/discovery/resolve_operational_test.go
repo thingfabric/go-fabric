@@ -226,7 +226,7 @@ func TestResolveOperational_EndsWhenCancelled(t *testing.T) {
 // returns the instance's TXT parameters with its addresses — on the
 // resolution that waited for the answer and on the one the cache answered
 // at once — so the node can take the SII, SAI and SAT the peer states as
-// its MRP intervals (matter.js packages/protocol/src/peer/Peer.ts:300-302
+// its MRP intervals (matter.js packages/protocol/src/peer/Peer.ts:303-305
 // at db91886c).
 func TestResolveOperational_ReturnsTheTXTWithTheAddresses(t *testing.T) {
 	t.Parallel()
