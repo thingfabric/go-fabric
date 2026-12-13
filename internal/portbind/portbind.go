@@ -24,6 +24,10 @@ const (
 	dynamicPortLast  = 65535
 )
 
+// excluded is [Excluded]; a test replaces it to take RetryAddr's
+// exclusion branch on an OS without excluded ranges.
+var excluded = Excluded
+
 // randomPort picks the port [RetryAddr] binds; a test replaces it.
 var randomPort = func() int {
 	return dynamicPortFirst + rand.IntN(dynamicPortLast-dynamicPortFirst+1) //nolint:gosec // spreads binds, not a secret
@@ -38,7 +42,7 @@ var randomPort = func() int {
 // attempts in sequence stay inside it (#PRNUM). A random port may be in use
 // for UDP; the caller counts that bind as an attempt too ([Taken]).
 func RetryAddr(listen string, err error) string {
-	if !Excluded(err) {
+	if !excluded(err) {
 		return listen
 	}
 	host, _, splitErr := net.SplitHostPort(listen)
