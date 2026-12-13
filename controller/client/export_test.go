@@ -302,6 +302,22 @@ func OnRegisterChecked(c *ICDClient, fn func()) {
 	c.mu.Unlock()
 }
 
+// DefaultSubscriptionLatched reports whether the default subscription's
+// ActiveChanged latched true before its adoption.
+func DefaultSubscriptionLatched(n *Node) bool {
+	n.mu.RLock()
+	defer n.mu.RUnlock()
+	return n.subLatched
+}
+
+// OnAdoptAnnouncing sets the test seam adoptDefaultSubscription calls
+// between adopting a subscription that latched true and announcing it.
+func OnAdoptAnnouncing(n *Node, fn func()) {
+	n.mu.Lock()
+	n.adoptAnnouncing = fn
+	n.mu.Unlock()
+}
+
 // AwaitICDCommit waits until the registration commit in flight on c, if
 // any, has finished: Registered reads true from the commit's persist on,
 // before the commit fed the peer to the fabric's table (registerOnPeer).

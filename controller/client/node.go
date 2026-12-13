@@ -112,7 +112,7 @@ type Node struct {
 	subOwner *subscriptionOwner
 	// subReported is the subscription status last announced for the
 	// current default subscription — subscriptionActive as
-	// #endDefaultSubscription reads it (NetworkClient.ts:242-250).
+	// #endDefaultSubscription reads it (NetworkClient.ts:243-252 at db91886c).
 	subReported bool
 	// subLatched is the last ActiveChanged of the current owner's
 	// subscription before adoption, announced at adoption
@@ -128,6 +128,10 @@ type Node struct {
 	stopObserve     func()
 	warned          map[[2]uint64]bool
 	warnedFull      bool // warned reached maxUnknownWarned, and that was logged
+	// adoptAnnouncing is a test seam: adoptDefaultSubscription calls it
+	// once it adopted a subscription whose ActiveChanged latched true,
+	// before it announces it.
+	adoptAnnouncing func()
 	// requestObserver is a test seam: it sees each subscription request the
 	// node hands to the interaction.
 	requestObserver func(SubscribeRequest)
@@ -572,7 +576,9 @@ func (n *Node) start(ctx context.Context) (started bool, err error) {
 // flush and returns nil once the stop is complete. Erase and the
 // registry's delete stop first and do nothing after a Stop that failed.
 func (n *Node) Stop(ctx context.Context) error {
-	n.mu.Lock()
+	// The owner's announce lock serialises the end's announcement after the
+	// subscription's own (lockSubOwner); it is released before Stop waits.
+	owner := n.lockSubOwner()
 	n.started = false
 	n.labelReconciled = false
 	sub, stop, wasActive := n.sub, n.stopObserve, n.subReported
@@ -601,6 +607,7 @@ func (n *Node) Stop(ctx context.Context) error {
 	if wasActive {
 		n.announceSubscriptionStatus(false, nil) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 	}
+	owner.unlockAnnounce()
 	// The flush timer stops before anything is waited for: no path out of
 	// Stop leaves it armed (review II, R2-P0-rv-C03).
 	n.persist.halt()
