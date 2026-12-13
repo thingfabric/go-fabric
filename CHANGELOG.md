@@ -13,6 +13,7 @@ pseudo-version of `main`.
 ### Fixed
 
 - `bridge`, `controller`: on Windows, an auto-assigned UDP/TCP port pair whose TCP port is refused as excluded (WSAEACCES) now retries on a random port of the dynamic range. Before, it retried on the next port Windows assigns. Windows hands auto-assigned UDP ports out in sequence and excludes TCP ranges tens of ports wide, so all ten attempts could fall inside one excluded range and `Start` / `New` failed. A random port that is taken for UDP counts as one of the ten attempts. Other errors and other operating systems retry as before (#784).
+- `controller/client`: a default subscription that closed while it was being established is no longer reported subscribed and then not subscribed. Its loop runs on its own goroutine and could go active before the node adopted it, and `OnSubscriptionStatusChanged` then announced `true` and, on the close, `false` for a subscription the node never held. The status is now announced only for the adopted subscription, as matter.js does: an activation before the adoption is announced once, at the adoption, and one that closes before it is announced not at all.
 
 ## [0.38.2] — 2026-12-13
 
