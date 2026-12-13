@@ -42,11 +42,11 @@ func TestControllerConfigOnLoopbackLeavesThePortToNew(t *testing.T) {
 	}
 	defer func() { _ = site.Run(ctx, c.Close) }()
 	f := c.Fabric()
-	addrs, err := siteResolver{site}.ResolveOperational(ctx, f.Identity.CompressedFabricID, f.RootNodeID)
-	if err != nil || len(addrs) != 1 {
-		t.Fatalf("the site resolves the controller to %v, %v", addrs, err)
+	inst, err := siteResolver{site}.ResolveOperational(ctx, f.Identity.CompressedFabricID, f.RootNodeID)
+	if err != nil || len(inst.Addresses) != 1 {
+		t.Fatalf("the site resolves the controller to %v, %v", inst, err)
 	}
-	if got, want := addrs[0], c.Addr(); !got.IP.Equal(want.IP) || got.Port != want.Port {
+	if got, want := inst.Addresses[0], c.Addr(); !got.IP.Equal(want.IP) || got.Port != want.Port {
 		t.Fatalf("the site answers the controller at %v, it serves on %v", got, want)
 	}
 }

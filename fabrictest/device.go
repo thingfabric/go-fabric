@@ -655,15 +655,15 @@ func (d *Device) advertised() (mdns.Advertiser, net.IP, string) {
 // when it re-establishes a subscription (bridge.OperationalResolver).
 type siteResolver struct{ s *Site }
 
-func (r siteResolver) ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) ([]*net.UDPAddr, error) {
+func (r siteResolver) ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) (bridge.OperationalInstance, error) {
 	for _, c := range r.s.Controllers() {
 		if c.answers(compressedFabricID, nodeID) {
-			return []*net.UDPAddr{c.Addr()}, nil
+			return bridge.OperationalInstance{Addresses: []*net.UDPAddr{c.Addr()}}, nil
 		}
 	}
 	for _, a := range r.s.controllerAdvertisers() {
 		if addr := a.answersOperational(compressedFabricID, nodeID); addr != nil {
-			return []*net.UDPAddr{addr}, nil
+			return bridge.OperationalInstance{Addresses: []*net.UDPAddr{addr}}, nil
 		}
 	}
 	// A device of the site, as its operational record names it: a node's
@@ -671,10 +671,10 @@ func (r siteResolver) ResolveOperational(ctx context.Context, compressedFabricID
 	// node of its fabric.
 	for _, d := range r.s.Devices() {
 		if d.answers(ctx, compressedFabricID, nodeID) {
-			return []*net.UDPAddr{d.Addr()}, nil
+			return bridge.OperationalInstance{Addresses: []*net.UDPAddr{d.Addr()}}, nil
 		}
 	}
-	return nil, fmt.Errorf("fabrictest: no node %016X-%016X on the site", compressedFabricID, nodeID)
+	return bridge.OperationalInstance{}, fmt.Errorf("fabrictest: no node %016X-%016X on the site", compressedFabricID, nodeID)
 }
 
 // answers reports whether the running device is node nodeID of the fabric

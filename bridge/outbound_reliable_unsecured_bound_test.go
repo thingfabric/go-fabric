@@ -482,7 +482,7 @@ func TestInitiatedHandshakeIsTrackedAtAFullTable(t *testing.T) {
 			r.b.outboundReliable.trackUnsecured(datatype.MessageCounter(1000+i), onExchange(datatype.ExchangeID(0x6000+i)), []byte{1}, r.peer.LocalAddr(), now, nil)
 		}
 		peerAddr, _ := r.peer.LocalAddr().(*net.UDPAddr)
-		if err := r.b.sendInitiatedUnsecured(peerAddr, 0x0042, 0xE0E0, mrp.SCOpcodeSigma1, []byte{0x15, 0x18}, nil); err != nil {
+		if err := r.b.sendInitiatedUnsecured(peerAddr, 0x0042, 0xE0E0, mrp.SCOpcodeSigma1, []byte{0x15, 0x18}, nil, nil); err != nil {
 			t.Fatalf("sendInitiatedUnsecured: %v", err)
 		}
 		if got := r.next(t, "the Sigma1 this node sends"); mrp.SCOpcode(got.Opcode) != mrp.SCOpcodeSigma1 || !got.NeedsAck {
@@ -528,7 +528,7 @@ func TestInitiatedHandshakeKeepsItsFailureReportTracked(t *testing.T) {
 		peerAddr, _ := r.peer.LocalAddr().(*net.UDPAddr)
 		done := make(chan error, 1)
 		go func() {
-			_, err := r.b.runCASEInitiator(ctx, peerAddr, &CaseInitiation{Initiator: initiator})
+			_, err := r.b.runCASEInitiator(ctx, peerAddr, &CaseInitiation{Initiator: initiator}, sessionparams.Intervals{})
 			done <- err
 		}()
 		sigma1Hdr, sigma1 := r.nextMessage(t, "the Sigma1 this node sends")

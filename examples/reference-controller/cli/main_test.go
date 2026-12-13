@@ -23,6 +23,7 @@ import (
 	"github.com/miekg/dns"
 
 	"thingfabric.dev/go-fabric/bdx/otaimage"
+	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
@@ -513,8 +514,8 @@ func hideGroupcast(t *testing.T, n *node.Node) {
 // node/ota_live_test.go's.
 type staticOperational struct{ addr *net.UDPAddr }
 
-func (s staticOperational) ResolveOperational(context.Context, [8]byte, datatype.NodeID) ([]*net.UDPAddr, error) {
-	return []*net.UDPAddr{s.addr}, nil
+func (s staticOperational) ResolveOperational(context.Context, [8]byte, datatype.NodeID) (bridge.OperationalInstance, error) {
+	return bridge.OperationalInstance{Addresses: []*net.UDPAddr{s.addr}}, nil
 }
 
 // TestReferenceControllerOTA: "ota serve --announce" serves an image from

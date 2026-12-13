@@ -209,8 +209,8 @@ func TestPeerSessionAddressIsPerFabric(t *testing.T) {
 // emptyResolver answers a resolve with no address and no error.
 type emptyResolver struct{}
 
-func (emptyResolver) ResolveOperational(context.Context, [8]byte, datatype.NodeID) ([]*net.UDPAddr, error) {
-	return nil, nil
+func (emptyResolver) ResolveOperational(context.Context, [8]byte, datatype.NodeID) (OperationalInstance, error) {
+	return OperationalInstance{}, nil
 }
 
 // TestResolveOperationalAddressEmptyAnswer: a resolver that finds nothing

@@ -824,8 +824,10 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 		var (
 			resumption *sigma.ResumptionRecord
 			// recordParams is what the record knew of the peer's
-			// parameters: the new session's fallback for a field the peer's
-			// Sigma2Resume leaves out.
+			// parameters: the bridge composes the peer's timing from it
+			// first (bridge.CaseInitiation.KnownPeerParameters) and hands
+			// back the session's fallback for a field the peer's answer
+			// leaves out (OnEstablished's known).
 			recordParams *sessionparams.Parameters
 		)
 		rec, rerr := st.GetResumptionByPeer(ctx, fabricIndex, peerNodeID)
@@ -858,21 +860,21 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 		}
 		localNodeID := fabric.identity.NodeID
 		return &bridge.CaseInitiation{
-			Initiator:          initiator,
-			CompressedFabricID: fabric.identity.CompressedFabricID,
-			OnEstablished: func(ctx context.Context, res sigma.InitiatorResult) error {
+			Initiator:           initiator,
+			CompressedFabricID:  fabric.identity.CompressedFabricID,
+			KnownPeerParameters: recordParams,
+			OnEstablished: func(ctx context.Context, res sigma.InitiatorResult, known *sessionparams.Parameters) error {
 				entry, err := ids.admitSessionAt(sessions, fabricIndex, gen, func() (*operational.Entry, error) {
 					// The install takes the stake, not the bare id: a stake an
 					// allocation at a full table took over installs nothing
 					// (operational.ErrStakeLost, N3-findev-1).
 					// The responder's SessionParameters, when sent, are
-					// recorded on the entry before it enters the table; on a
-					// resumption the record's parameters fill what the
-					// Sigma2Resume leaves out (operational.Manager.OpenFromSigmaAsInitiator).
-					var known *sessionparams.Parameters
-					if res.Resumed {
-						known = recordParams
-					}
+					// recorded on the entry before it enters the table;
+					// known fills what its answer leaves out
+					// (operational.Manager.OpenFromSigmaAsInitiator) — the
+					// bridge decides it: the record on a resumption, the
+					// composed record → TXT timing after a Sigma2 without
+					// SessionParameters, nothing after one with them.
 					return sessions.OpenFromSigmaAsInitiator(stake, fabricIndex, localNodeID, res.PeerNodeID, res.PeerSessionID, res.PeerCATs, res.Keys, res.PeerSessionParams, known)
 				})
 				if err != nil {
@@ -895,7 +897,7 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 					FabricIndex: fabricIndex, PeerNodeID: res.PeerNodeID, ResumptionID: res.ResumptionID,
 					SharedSecret: res.SharedSecret, CASEAuthTags: res.PeerCATs,
 				}
-				rec.SessionParameters = initiatorRecordParameters(res, recordParams)
+				rec.SessionParameters = initiatorRecordParameters(res, recordParams, known)
 				if err := ids.persistAdmitted(ctx, sessions, gen, rec); err != nil {
 					logger.Debug("case.initiator.resumption_persist", slog.Any("err", err))
 				}
@@ -909,16 +911,35 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 // initiatorRecordParameters is the session parameters the node's
 // initiator saves in its new resumption record: what the session knows
 // of the peer — on a resumption the old record's parameters with the
-// Sigma2Resume's laid over them, after a full CASE the Sigma2's. The
-// record keeps what the session knows of the peer, as matter.js stores
-// the session's merged parameters (CaseClient.ts:218, full CASE :365, at
-// db91886c).
-func initiatorRecordParameters(res sigma.InitiatorResult, recordParams *sessionparams.Parameters) sessionparams.Parameters {
+// Sigma2Resume's laid over them; after a full CASE the old record's
+// parameters — what the node knew before, standing in for matter.js's
+// unsecured session — with, when the Sigma2 stated none, the intervals
+// the session ran on (known, the bridge's composed record → TXT timing)
+// laid over them, so a peer that reports nothing keeps what was known of
+// it; and, when the Sigma2 stated SessionParameters, the Sigma2's laid
+// over them with the three intervals reset first, each the Sigma2's or
+// the spec default. The record keeps what the session knows of the peer,
+// as matter.js stores the session's merged parameters
+// (packages/protocol/src/session/case/CaseClient.ts:218, full CASE :365,
+// at db91886c): `{...exchange.session.parameters,
+// ...(responderSessionParams ?? {})}` (:252-255) after the unsecured
+// session's intervals were replaced by the Sigma2's (:246-248); and it
+// keeps the last report when a session reported nothing
+// (peer/PeerDescriptor.ts:141-143).
+func initiatorRecordParameters(res sigma.InitiatorResult, recordParams, known *sessionparams.Parameters) sessionparams.Parameters {
 	var p sessionparams.Parameters
-	if res.Resumed && recordParams != nil {
+	if recordParams != nil {
 		p = *recordParams
 	}
-	return exchange.Overlay(p, res.PeerSessionParams)
+	switch {
+	case res.Resumed:
+		return exchange.Overlay(p, res.PeerSessionParams)
+	case res.PeerSessionParams == nil:
+		return exchange.Overlay(p, known)
+	default:
+		p.SessionIdleInterval, p.SessionActiveInterval, p.SessionActiveThreshold = 0, 0, 0
+		return exchange.Overlay(p, res.PeerSessionParams)
+	}
 }
 
 // sessionDescriptorOf answers a session's [bridge.SessionDescriptor] from

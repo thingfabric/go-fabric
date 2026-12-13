@@ -168,7 +168,7 @@ func TestCASEInitiatorRefusesASessionOfARemovedFabric(t *testing.T) {
 	var keys sigma.SessionKeys
 	_, _ = rand.Read(keys.I2RKey[:])
 	_, _ = rand.Read(keys.R2IKey[:])
-	err = init.OnEstablished(context.Background(), sigma.InitiatorResult{PeerNodeID: fx.peer.NodeID, PeerSessionID: 0x2002, Keys: keys})
+	err = init.OnEstablished(context.Background(), sigma.InitiatorResult{PeerNodeID: fx.peer.NodeID, PeerSessionID: 0x2002, Keys: keys}, nil)
 	if err == nil {
 		t.Fatal("a handshake whose fabric was removed opened its session")
 	}

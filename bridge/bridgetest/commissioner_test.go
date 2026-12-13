@@ -135,8 +135,8 @@ func TestCommissionerSessions(t *testing.T) {
 	if s.PeerNodeID() != deviceNodeID || s.LocalNodeID() != bridgetest.DefaultControllerNodeID {
 		t.Errorf("session nodes %X → %X", s.LocalNodeID(), s.PeerNodeID())
 	}
-	if addrs, err := c.ResolveOperational(ctx, c.CompressedFabricID(), bridgetest.DefaultControllerNodeID); err != nil || len(addrs) != 1 || addrs[0].String() != c.Addr().String() {
-		t.Errorf("ResolveOperational = %v, %v", addrs, err)
+	if inst, err := c.ResolveOperational(ctx, c.CompressedFabricID(), bridgetest.DefaultControllerNodeID); err != nil || len(inst.Addresses) != 1 || inst.Addresses[0].String() != c.Addr().String() {
+		t.Errorf("ResolveOperational = %v, %v", inst, err)
 	}
 
 	// A wildcard read of the root spans several chunks.

@@ -117,8 +117,19 @@ func newICDPair(t *testing.T, o icdPairOptions) *icdPair {
 func litOperatingPair(t *testing.T) *icdPair {
 	t.Helper()
 	p := newICDPair(t, icdPairOptions{cfg: icdLITConfig(true), forceLIT: true})
-	p.eventually(t, "the LIT auto-registration", p.node.ICD().Registered)
+	p.settleAutoRegistration(t)
 	return p
+}
+
+// settleAutoRegistration is IcdClientTest.ts:86-92: it waits until the LIT
+// auto-registration committed. matter.js awaits the registered event; here
+// Registered reads true from the commit's store write on, while the commit
+// has still to feed the peer its wakefulness, so the wait ends at the
+// commit's end.
+func (p *icdPair) settleAutoRegistration(t *testing.T) {
+	t.Helper()
+	p.eventually(t, "the LIT auto-registration", p.icd().Registered)
+	client.AwaitICDCommit(p.icd())
 }
 
 func (p *icdPair) icd() *client.ICDClient { return p.node.ICD() }
@@ -946,7 +957,7 @@ func TestIcdClientParity(t *testing.T) {
 			cfg := icdLITConfig(true)
 			cfg.ActiveModeDuration = 60 * time.Second
 			p := newICDPair(t, icdPairOptions{cfg: cfg, forceLIT: true})
-			p.eventually(t, "the LIT auto-registration", p.icd().Registered)
+			p.settleAutoRegistration(t)
 			w := p.wakefulness(t)
 			p.silence(true)
 			w.NoteCheckIn(nil)

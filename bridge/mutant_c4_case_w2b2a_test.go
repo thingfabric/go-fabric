@@ -18,11 +18,11 @@ import (
 // twoAddrResolverW2B2a resolves every peer to two addresses.
 type twoAddrResolverW2B2a struct{}
 
-func (twoAddrResolverW2B2a) ResolveOperational(context.Context, [8]byte, datatype.NodeID) ([]*net.UDPAddr, error) {
-	return []*net.UDPAddr{
+func (twoAddrResolverW2B2a) ResolveOperational(context.Context, [8]byte, datatype.NodeID) (OperationalInstance, error) {
+	return OperationalInstance{Addresses: []*net.UDPAddr{
 		{IP: net.IPv6loopback, Port: 5541},
 		{IP: net.IPv6loopback, Port: 5542},
-	}, nil
+	}}, nil
 }
 
 // TestCaseInitiatorStopsWhenTheNextInitiatorFailsW2B2a (C4, case_initiator.go

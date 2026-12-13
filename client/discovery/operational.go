@@ -6,7 +6,6 @@ package discovery
 import (
 	"context"
 	"fmt"
-	"net"
 	"net/netip"
 	"strings"
 
@@ -41,30 +40,35 @@ func (n *Names) Service(compressedFabricID [8]byte, nodeID datatype.NodeID) *Ser
 // packages/general/src/net/dns-sd/IpServiceResolution.ts:26-134 at
 // db91886c.
 func (s *Service) Resolve(ctx context.Context) ([]Address, error) {
-	return s.resolve(ctx, false)
+	addrs, _, err := s.resolve(ctx, false)
+	return addrs, err
 }
 
 // resolve is [Service.Resolve]; with knownSuffices it returns the
 // addresses the service already knows, most desirable first, without
 // starting a resolution, and resolves only when it knows none — checked
 // and started in one step on the loop, so an address arriving in between
-// is not taken for the known set.
-func (s *Service) resolve(ctx context.Context, knownSuffices bool) ([]Address, error) {
+// is not taken for the known set. The TXT parameters it returns are read
+// in the same loop call as the addresses, so the two are one state of the
+// cache.
+func (s *Service) resolve(ctx context.Context, knownSuffices bool) ([]Address, Parameters, error) {
 	found := make(chan struct{})
 	var stop func()
 	var known []Address
+	var params Parameters
 	if err := s.names.loop.call(func() {
 		if knownSuffices {
 			if known = s.orderedAddresses(); len(known) > 0 {
+				params = s.name.parameters()
 				return
 			}
 		}
 		stop = s.startResolution(found)
 	}); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if len(known) > 0 {
-		return known, nil
+		return known, params, nil
 	}
 	var err error
 	select {
@@ -72,30 +76,41 @@ func (s *Service) resolve(ctx context.Context, knownSuffices bool) ([]Address, e
 	case <-ctx.Done():
 		err = ctx.Err()
 	case <-s.names.loop.done:
-		return nil, ErrClosed
+		return nil, nil, ErrClosed
 	}
 	var addrs []Address
 	if cerr := s.names.loop.call(func() {
 		stop()
 		addrs = s.orderedAddresses()
+		params = s.name.parameters()
 	}); cerr != nil {
-		return nil, cerr
+		return nil, nil, cerr
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return addrs, nil
+	return addrs, params, nil
 }
 
-// ResolveOperational returns the addresses of nodeID's operational
-// instance on the fabric with compressedFabricID, most desirable first.
-// Addresses the cache holds for it (records not yet expired) are returned
-// at once; only when it holds none does it run one [Service.Resolve] on a
-// view of the cache, closed when it returns. It is the bridge's port
-// bridge.OperationalResolver, so a *Names is attached to a bridge as it is
-// (Bridge.AttachOperationalResolver) and the bridge never imports this
-// package. It returns ctx's error when ctx ends before an address is
-// known and [ErrClosed] when the cache closes.
+// OperationalInstance is what one resolution of a node's operational
+// instance found: its addresses, most desirable first, and the parameters
+// of its TXT record (zero when no TXT record is known), read as one state
+// of the cache. The TXT record's SII, SAI and SAT are the node's MRP
+// intervals where nothing better is known of them (matter.js
+// packages/protocol/src/peer/Peer.ts:303-305 at db91886c).
+type OperationalInstance struct {
+	Addresses []Address
+	TXT       TXTData
+}
+
+// ResolveOperational returns nodeID's operational instance on the fabric
+// with compressedFabricID: its addresses, most desirable first, with its
+// TXT parameters. Addresses the cache holds for it (records not yet
+// expired) are returned at once; only when it holds none does it run one
+// [Service.Resolve] on a view of the cache, closed when it returns. node
+// adapts it to the bridge's port bridge.OperationalResolver, so the
+// bridge never imports this package. It returns ctx's error when ctx
+// ends before an address is known and [ErrClosed] when the cache closes.
 //
 // Mirrors matter.js's cut at db91886c: a peer's address stream starts
 // with every known address (packages/general/src/net/dns-sd/IpService.ts:151-170),
@@ -105,18 +120,14 @@ func (s *Service) resolve(ctx context.Context, knownSuffices bool) ([]Address, e
 // has no "unreachable" report back, so a cached address that fails is
 // returned again until its record expires or the peer re-announces
 // (notes/parity/by_design.md BD-Matter-OperationalResolveKnownFirst).
-func (n *Names) ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) ([]*net.UDPAddr, error) {
+func (n *Names) ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) (OperationalInstance, error) {
 	svc := n.Service(compressedFabricID, nodeID) //nolint:contextcheck // the view takes no ctx: a status resolution it may start runs on the cache's context (status.go maybeStartResolving); this call's work, svc.resolve, takes ctx
 	defer svc.Close()
-	found, err := svc.resolve(ctx, true)
+	found, params, err := svc.resolve(ctx, true)
 	if err != nil {
-		return nil, fmt.Errorf("discovery: resolve %s: %w", OperationalQName(compressedFabricID, nodeID), err)
+		return OperationalInstance{}, fmt.Errorf("discovery: resolve %s: %w", OperationalQName(compressedFabricID, nodeID), err)
 	}
-	addrs := make([]*net.UDPAddr, len(found))
-	for i, a := range found {
-		addrs[i] = a.UDPAddr()
-	}
-	return addrs, nil
+	return OperationalInstance{Addresses: found, TXT: ParseTXTData(params)}, nil
 }
 
 // maxHostDiscoveries is how many host discoveries one service resolution

@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -183,9 +184,12 @@ func TestCASEInitiatorRefusesAFailureReportAfterSigma3AR630(t *testing.T) {
 		done := make(chan error, 1)
 		go func() {
 			_, err := r.b.runCASEInitiator(ctx, peerAddr, &CaseInitiation{
-				Initiator:     initiator,
-				OnEstablished: func(context.Context, sigma.InitiatorResult) error { established.Store(true); return nil },
-			})
+				Initiator: initiator,
+				OnEstablished: func(context.Context, sigma.InitiatorResult, *sessionparams.Parameters) error {
+					established.Store(true)
+					return nil
+				},
+			}, sessionparams.Intervals{})
 			done <- err
 		}()
 		s1Hdr, s1Proto, s1 := readPayloadAR630(t, r, "the Sigma1 this node sends")

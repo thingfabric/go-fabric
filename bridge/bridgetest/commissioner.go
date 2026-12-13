@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
@@ -333,14 +334,14 @@ func (c *Commissioner) RootPublicKey() []byte { return c.ca.RootPublicKey() }
 // commissioner's own address for a controller of its fabric. A device
 // under test attaches it (Bridge.AttachOperationalResolver) to reach the
 // commissioner when it re-establishes a former subscription.
-func (c *Commissioner) ResolveOperational(_ context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) ([]*net.UDPAddr, error) {
+func (c *Commissioner) ResolveOperational(_ context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) (bridge.OperationalInstance, error) {
 	c.mu.Lock()
 	_, known := c.identities[nodeID]
 	c.mu.Unlock()
 	if compressedFabricID != c.cfid || !known {
-		return nil, fmt.Errorf("bridgetest: no controller %016X-%016X here", compressedFabricID, nodeID)
+		return bridge.OperationalInstance{}, fmt.Errorf("bridgetest: no controller %016X-%016X here", compressedFabricID, nodeID)
 	}
-	return []*net.UDPAddr{c.Addr()}, nil
+	return bridge.OperationalInstance{Addresses: []*net.UDPAddr{c.Addr()}}, nil
 }
 
 // Commission commissions the device onto the commissioner's fabric and

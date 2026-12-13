@@ -121,7 +121,7 @@ func TestNoResumptionRecordOutlivesAnUpdateAfterTheAdmit(t *testing.T) {
 		id := make([]byte, 16)
 		_, _ = rand.Read(id)
 		secret := make([]byte, 32)
-		_ = init.OnEstablished(context.Background(), sigma.InitiatorResult{PeerNodeID: fx.peer.NodeID, PeerSessionID: 0x2002, Keys: keys, ResumptionID: id, SharedSecret: secret})
+		_ = init.OnEstablished(context.Background(), sigma.InitiatorResult{PeerNodeID: fx.peer.NodeID, PeerSessionID: 0x2002, Keys: keys, ResumptionID: id, SharedSecret: secret}, nil)
 		if rec, err := st.GetResumptionByPeer(context.Background(), 1, fx.peer.NodeID); err == nil {
 			t.Fatalf("a resumption record made under the replaced identity outlived the update: %x", rec.ResumptionID)
 		}

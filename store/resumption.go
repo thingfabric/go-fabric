@@ -29,8 +29,11 @@ import (
 // record resumes — what a CASE client keeps to resume it
 // (client/handshake.ResumptionRecord.SessionParameters). One record per
 // peer serves both roles, the responder's and the client's. Every field
-// is optional: zero is absent, and a record a responder wrote carries
-// none.
+// is optional: zero is absent. A responder writes the parameters the
+// initiator stated in its Sigma1, or on a resumption those of the record
+// it resumed from (node's CASE responder, node/security.go). The node's
+// own CASE initiator reads them as what it last knew of the peer's MRP
+// timing (bridge.CaseInitiation.KnownPeerParameters).
 //
 // Initiator records which role wrote the record last: true when the CASE
 // client of client/handshake saved it, false for a CASE responder and for

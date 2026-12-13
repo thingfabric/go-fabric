@@ -99,7 +99,7 @@ func TestCASEInitiatorRefusesASessionAcrossAnUpdate(t *testing.T) {
 	var keys sigma.SessionKeys
 	_, _ = rand.Read(keys.I2RKey[:])
 	_, _ = rand.Read(keys.R2IKey[:])
-	err = init.OnEstablished(context.Background(), sigma.InitiatorResult{PeerNodeID: fx.peer.NodeID, PeerSessionID: 0x2002, Keys: keys, ResumptionID: make([]byte, 16), SharedSecret: make([]byte, 32)})
+	err = init.OnEstablished(context.Background(), sigma.InitiatorResult{PeerNodeID: fx.peer.NodeID, PeerSessionID: 0x2002, Keys: keys, ResumptionID: make([]byte, 16), SharedSecret: make([]byte, 32)}, nil)
 	if !errors.Is(err, errCASEFabricUpdated) {
 		t.Fatalf("OnEstablished across an update: %v, want errCASEFabricUpdated", err)
 	}
@@ -133,7 +133,7 @@ func TestCASEHandshakeWithinOneIdentityIsAdmitted(t *testing.T) {
 	var keys sigma.SessionKeys
 	_, _ = rand.Read(keys.I2RKey[:])
 	_, _ = rand.Read(keys.R2IKey[:])
-	if err := init.OnEstablished(context.Background(), sigma.InitiatorResult{PeerNodeID: fx.peer.NodeID, PeerSessionID: 0x2002, Keys: keys, ResumptionID: make([]byte, 16), SharedSecret: make([]byte, 32)}); err != nil {
+	if err := init.OnEstablished(context.Background(), sigma.InitiatorResult{PeerNodeID: fx.peer.NodeID, PeerSessionID: 0x2002, Keys: keys, ResumptionID: make([]byte, 16), SharedSecret: make([]byte, 32)}, nil); err != nil {
 		t.Fatalf("OnEstablished: %v", err)
 	}
 }

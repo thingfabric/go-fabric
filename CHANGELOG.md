@@ -10,9 +10,16 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** `bridge.OperationalResolver.ResolveOperational` returns a `bridge.OperationalInstance` — the instance's `Addresses` (most desirable first) and the `Intervals` (`sessionparams.Intervals`) its TXT record states as `SII` / `SAI` / `SAT` — instead of `[]*net.UDPAddr` (findings register F-db91886c-16). `client/discovery.Names.ResolveOperational` returns its own `discovery.OperationalInstance` (the addresses and the `TXTData`, read in one resolution) and no longer implements the port itself; `node` adapts it. `bridgetest.Commissioner.ResolveOperational` answers the same type. `bridge.CaseInitiation` gains `KnownPeerParameters`, and `bridge.CaseInitiation.OnEstablished` takes a third argument, `known *sessionparams.Parameters`, to pass to `OpenFromSigmaAsInitiator`. Migration: a resolver returns `bridge.OperationalInstance{Addresses: addrs}` (with `Intervals` when it reads a TXT record), and a host that attached a `*discovery.Names` to a bare bridge wraps it the same way. None of the four known consumers implements the port.
+
 ### Fixed
 
+- `bridge`, `node`: the node's CASE initiator, which re-establishes former subscriptions after a restart, paces its Sigma1 on the peer's MRP intervals — per field its resumption record's, else its DNS-SD TXT record's `SII` / `SAI` / `SAT`, else the spec default, the peer counted idle — paces what it sends after the peer's reply with the peer active (on Sigma2's stated intervals when it states any), and opens the session on them when Sigma2 states no SessionParameters, as matter.js does (`Peer.sessionParameters`, `CaseClient.ts:252-255`); before, it used the spec defaults, so it retransmitted to a sleepy peer up to ten times sooner than matter.js. A Sigma2 that states a SessionParameters struct still sets all three intervals, each stated or the spec default; the new resumption record keeps the old record's other parameters under the Sigma2's, and after a Sigma2 that states none it keeps them with the intervals the session ran on. The record stands in for matter.js's last reported parameters and the LIT rule is not applied (`notes/parity/by_design.md` BD-Matter-InitiatorPeerTimingFromRecord).
+
 - `bridge`, `controller`: on Windows, an auto-assigned UDP/TCP port pair whose TCP port is refused as excluded (WSAEACCES) now retries on a random port of the dynamic range. Before, it retried on the next port Windows assigns. Windows hands auto-assigned UDP ports out in sequence and excludes TCP ranges tens of ports wide, so all ten attempts could fall inside one excluded range and `Start` / `New` failed. A random port that is taken for UDP counts as one of the ten attempts. Other errors and other operating systems retry as before (#784).
+- `controller/client`: a default subscription that closed while it was being established is no longer reported subscribed and then not subscribed. Its loop runs on its own goroutine and could go active before the node adopted it, and `OnSubscriptionStatusChanged` then announced `true` and, on the close, `false` for a subscription the node never held. The status is now announced only for the adopted subscription, as matter.js does: an activation before the adoption is announced once, at the adoption, and one that closes before it is announced not at all.
 
 ## [0.38.2] — 2026-12-13
 
