@@ -159,14 +159,14 @@ func (n *Node) OnConnectionStateChanged(fn func(s ConnectionState)) (stop func()
 
 // OnSubscriptionStatusChanged registers fn for every time the default
 // subscription gained or lost its underlying subscription
-// (NetworkClient.ts:181-188).
+// (NetworkClient.ts:226-231 at db91886c).
 func (n *Node) OnSubscriptionStatusChanged(fn func(active bool)) (stop func()) {
 	return n.on.subscriptionStatusChanged.Add(fn)
 }
 
 // OnSubscriptionAlive registers fn for every report or keepalive the
 // default subscription delivered, and its establishment
-// (NetworkClient.ts:157-172, :185-187). For a report it runs after the
+// (NetworkClient.ts:179-200, :233-235 at db91886c). For a report it runs after the
 // report's other events — its endpoint, cluster and peer events — as
 // matter.js emits subscriptionAlive once the report's mutate has finished.
 func (n *Node) OnSubscriptionAlive(fn func()) (stop func()) {

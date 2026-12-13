@@ -321,9 +321,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28163,
+    "total_exported": 28166,
     "reachable": 21663,
-    "whitelisted": 6481,
+    "whitelisted": 6484,
     "unreachable": 19
   },
   "by_package": [
@@ -23909,7 +23909,7 @@
       "identifier": "AddRecordAddress",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/export_test.go",
-      "line": 328
+      "line": 353
     },
     {
       "package": "controller/client",
@@ -23958,7 +23958,7 @@
       "identifier": "AwaitICDCommit",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/export_test.go",
-      "line": 308
+      "line": 333
     },
     {
       "package": "controller/client",
@@ -23986,7 +23986,7 @@
       "identifier": "CompleteOperation",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/export_test.go",
-      "line": 322
+      "line": 347
     },
     {
       "package": "controller/client",
@@ -24008,6 +24008,13 @@
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
       "line": 35
+    },
+    {
+      "package": "controller/client",
+      "identifier": "DefaultSubscriptionLatched",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/client/export_test.go",
+      "line": 307
     },
     {
       "package": "controller/client",
@@ -24119,7 +24126,7 @@
       "identifier": "ICDRegistering",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/export_test.go",
-      "line": 314
+      "line": 339
     },
     {
       "package": "controller/client",
@@ -24200,10 +24207,24 @@
     },
     {
       "package": "controller/client",
+      "identifier": "OnAdoptAnnouncing",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/client/export_test.go",
+      "line": 315
+    },
+    {
+      "package": "controller/client",
       "identifier": "OnRegisterChecked",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/export_test.go",
       "line": 299
+    },
+    {
+      "package": "controller/client",
+      "identifier": "OnSubOwnerLocking",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/client/export_test.go",
+      "line": 324
     },
     {
       "package": "controller/client",

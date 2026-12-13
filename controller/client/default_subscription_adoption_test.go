@@ -4,8 +4,10 @@
 package client_test
 
 import (
+	"context"
 	"runtime"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -13,16 +15,18 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 )
 
-// untilActive waits, on the wall clock, until s went active: the
-// subscription's loop runs on its own goroutine, so the interceptor that
-// spins here holds the default subscription between its establishment and
-// its adoption while it goes live.
-func untilActive(t *testing.T, s *interaction.Subscription) {
+// untilLatched waits, on the wall clock, until n's default subscription
+// latched its ActiveChanged(true): the subscription's loop runs on its own
+// goroutine, so the interceptor that spins here holds the subscription
+// between its establishment and its adoption until its going live reached
+// the node. Waiting for the latch rather than for the subscription's
+// Active is exact: Active turns true before the loop calls ActiveChanged.
+func untilLatched(t *testing.T, n *client.Node) {
 	t.Helper()
 	deadline := time.Now().Add(30 * time.Second)
-	for !s.Active() {
+	for !client.DefaultSubscriptionLatched(n) {
 		if time.Now().After(deadline) {
-			t.Error("the subscription did not go active before its adoption")
+			t.Error("the subscription's going active did not reach the node before its adoption")
 			return
 		}
 		runtime.Gosched()
@@ -45,7 +49,7 @@ func TestDefaultSubscriptionActiveBeforeAdoption(t *testing.T) {
 			s, err := subscribe()
 			if err == nil {
 				created = append(created, s)
-				untilActive(t, s)
+				untilLatched(t, fp.node)
 				r.Closed()
 			}
 			return s, err
@@ -78,7 +82,7 @@ func TestDefaultSubscriptionActiveBeforeAdoption(t *testing.T) {
 		client.InterceptSubscribe(fp.node, func(_ interaction.SubscribeRequest, subscribe func() (*interaction.Subscription, error)) (*interaction.Subscription, error) {
 			s, err := subscribe()
 			if err == nil {
-				untilActive(t, s)
+				untilLatched(t, fp.node)
 			}
 			return s, err
 		})
@@ -88,6 +92,59 @@ func TestDefaultSubscriptionActiveBeforeAdoption(t *testing.T) {
 		fp.settle(t)
 		if statuses, _ := fp.hooksSeen(); !slices.Equal(statuses, []bool{true}) {
 			t.Fatalf("statuses %v, want [true]", statuses)
+		}
+	})
+
+	t.Run("stopped while its adoption announces", func(t *testing.T) {
+		fp := newFilterPair(t, false)
+		fp.hooksSeen()
+		client.InterceptSubscribe(fp.node, func(_ interaction.SubscribeRequest, subscribe func() (*interaction.Subscription, error)) (*interaction.Subscription, error) {
+			s, err := subscribe()
+			if err == nil {
+				untilLatched(t, fp.node)
+			}
+			return s, err
+		})
+		// Between the adoption and its announcement a Stop starts, and the
+		// adoption goes on once the Stop is about to take the owner's
+		// announce lock — or has announced the end, as it did while the
+		// enders did not take that lock.
+		stopped := make(chan error, 1)
+		client.OnAdoptAnnouncing(fp.node, func() {
+			var lockOnce, endOnce sync.Once
+			locking, ended := make(chan struct{}), make(chan struct{})
+			client.OnSubOwnerLocking(fp.node, func() { lockOnce.Do(func() { close(locking) }) })
+			stopEnded := fp.node.OnSubscriptionStatusChanged(func(active bool) {
+				if !active {
+					endOnce.Do(func() { close(ended) })
+				}
+			})
+			defer stopEnded()
+			go func() { stopped <- fp.node.Stop(context.Background()) }()
+			select {
+			case <-locking:
+			case <-ended:
+			}
+		})
+		fp.setAuto(t, true)
+		client.InterceptSubscribe(fp.node, nil)
+		client.OnAdoptAnnouncing(fp.node, nil)
+		client.OnSubOwnerLocking(fp.node, nil)
+		var err error
+		fp.eventually(t, "the stop", func() bool {
+			select {
+			case err = <-stopped:
+				return true
+			default:
+				return false
+			}
+		})
+		if err != nil {
+			t.Fatalf("Stop: %v", err)
+		}
+		fp.settle(t)
+		if statuses, _ := fp.hooksSeen(); !slices.Equal(statuses, []bool{true, false}) {
+			t.Fatalf("statuses %v, want [true false]: the end announced last", statuses)
 		}
 	})
 }

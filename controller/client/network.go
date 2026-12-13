@@ -57,15 +57,55 @@ func (n *Node) defaultRequest() SubscribeRequest {
 // activeSubscription is unset (NetworkClient.ts:362-367) — so it ends
 // without an announcement, whatever its ActiveChanged latched.
 func (n *Node) endDefaultSubscription() {
-	n.mu.Lock()
+	owner := n.lockSubOwner()
 	s, wasActive := n.sub, n.subReported
 	n.sub, n.subOwner, n.subReported, n.subLatched = nil, nil, false, false
 	n.mu.Unlock()
+	if wasActive {
+		n.announceSubscriptionStatus(false, nil)
+	}
+	owner.unlockAnnounce()
 	if s != nil {
 		s.Close()
 	}
-	if wasActive {
-		n.announceSubscriptionStatus(false, nil)
+}
+
+// dropSubOwner clears owner, a default subscription whose subscribe
+// failed, when it is still current; it was never adopted, so there is
+// nothing to announce. It takes owner's announce lock as every ender does
+// (lockSubOwner).
+func (n *Node) dropSubOwner(owner *subscriptionOwner) {
+	owner.announce.Lock()
+	defer owner.announce.Unlock()
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.subOwner == owner {
+		n.subOwner, n.subLatched = nil, false
+	}
+}
+
+// lockSubOwner takes the announce lock of the current default
+// subscription's owner, then n.mu, and returns the owner with n.mu held and
+// n.subOwner still naming it (nil when there is none). An ender clears the
+// owner and announces the end under that lock, so every announcement of
+// one owner — its ActiveChanged, its adoption's, its end — is serialised
+// and the end's is the last. The order is owner.announce before n.mu,
+// everywhere.
+func (n *Node) lockSubOwner() *subscriptionOwner {
+	for {
+		n.mu.RLock()
+		owner, seam := n.subOwner, n.subOwnerLocking
+		n.mu.RUnlock()
+		if owner != nil && seam != nil {
+			seam()
+		}
+		owner.lockAnnounce()
+		n.mu.Lock()
+		if n.subOwner == owner {
+			return owner
+		}
+		n.mu.Unlock()
+		owner.unlockAnnounce()
 	}
 }
 
@@ -350,7 +390,7 @@ func (n *Node) recordCacheFabricFilteredLocked(filtered bool) error {
 
 // establishDefaultSubscription establishes the default subscription of
 // req, sustained, and adopts it while it is still current — the tail of
-// NetworkClient.#syncAutoSubscribe (NetworkClient.ts:130-238 at db91886c).
+// NetworkClient.#syncAutoSubscribe (NetworkClient.ts:131-238 at db91886c).
 func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRequest, didRead bool) error {
 	sreq := req
 	sreq.Sustain = true
@@ -429,16 +469,12 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 	n.mu.Unlock()
 	s, err := n.subscribe(ctx, sreq, isCurrent)
 	if err != nil {
-		n.mu.Lock()
-		if n.subOwner == owner {
-			n.subOwner, n.subLatched = nil, false
-		}
-		n.mu.Unlock()
+		n.dropSubOwner(owner)
 		return err
 	}
 	// Ended or replaced while it was being established — Stop cleared the
 	// owner: the new subscription closes instead of running on a stopped
-	// node (NetworkClient.ts:217-221, W4-ctlim-09).
+	// node (NetworkClient.ts:219-223 at db91886c, W4-ctlim-09).
 	if !n.adoptDefaultSubscription(s, &sub, owner) { //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 		s.Close()
 	}
@@ -526,6 +562,20 @@ func (n *Node) queueAlive(owner *subscriptionOwner, needID bool) {
 // adoption's.
 type subscriptionOwner struct{ announce sync.Mutex }
 
+// lockAnnounce takes o's announce lock; a nil owner has none.
+func (o *subscriptionOwner) lockAnnounce() {
+	if o != nil {
+		o.announce.Lock()
+	}
+}
+
+// unlockAnnounce releases what lockAnnounce took.
+func (o *subscriptionOwner) unlockAnnounce() {
+	if o != nil {
+		o.announce.Unlock()
+	}
+}
+
 // adoptDefaultSubscription makes s the default subscription, also in the
 // caller's own variable its callbacks compare against, and announces it
 // active when its ActiveChanged latched true before adoption.
@@ -540,9 +590,9 @@ type subscriptionOwner struct{ announce sync.Mutex }
 // adopted, then status true, then alive. The latch is taken in the
 // n.mu section that sets n.sub, so each ActiveChanged is either latched
 // here or announced by the hook, and owner.announce keeps a later hook
-// announcement from overtaking this one. announceSubscriptionStatus also
-// gives the ICD client the edge it may have missed while
-// SubscriptionActive read false.
+// announcement, and an ender's (lockSubOwner), from overtaking this one.
+// announceSubscriptionStatus also gives the ICD client the edge it may
+// have missed while SubscriptionActive read false.
 //
 // It adopts s only while owner is current, checked under the lock that
 // Stop clears the owner under, and reports whether it did.
@@ -560,8 +610,12 @@ func (n *Node) adoptDefaultSubscription(s *Subscription, own **Subscription, own
 	if active {
 		n.subReported = true
 	}
+	seam := n.adoptAnnouncing
 	n.mu.Unlock()
 	if active {
+		if seam != nil {
+			seam()
+		}
 		n.announceSubscriptionStatus(true, owner)
 	}
 	return true
@@ -602,12 +656,12 @@ func (n *Node) SubscriptionActive() bool {
 	return s != nil && s.Active()
 }
 
-// observePeer binds the peer's signals (NetworkClient.ts:84-88 at
-// db021da0): an unresponsive establishment sets the likely-offline latch
+// observePeer binds the peer's signals (NetworkClient.ts:85-88 at
+// db91886c): an unresponsive establishment sets the likely-offline latch
 // (:404-407), a new session clears it (:414-417), a deleted session and a
 // change of the peer's operational service recompute the connection state —
 // the service's addresses decide whether the peer has any address to try
-// (:88, :390-392).
+// (:87-88, :390-392).
 func (n *Node) observePeer() func() {
 	p := n.peer()
 	if p == nil {
