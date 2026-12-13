@@ -59,7 +59,7 @@ give the reasons. The routes a host meets most:
 | `exchange.StatusReport`, `bdx.StatusReport`, `mrp.EncodeStatusReport` | `mrp.StatusReport{…}.Encode()`, `mrp.DecodeStatusReport` |
 | a `bridge.PaseHandler` / `CaseHandler` method returning `(uint8, []byte, error)` | `(mrp.HandshakeReply, error)` |
 | `node.SessionIntervals`, `controller.SessionIntervals` with their own checks | aliases of `sessionparams.Intervals`; `Validate` names the reason |
-| `mdns.OperationalResolver` on a bare bridge | `br.AttachOperationalResolver(names)` with a `*discovery.Names`; a node attaches its own |
+| `mdns.OperationalResolver` on a bare bridge | `br.AttachOperationalResolver(r)` with a resolver that answers a `bridge.OperationalInstance` — a `*discovery.Names` wrapped, its addresses and TXT `SII` / `SAI` / `SAT` translated; a node attaches its own |
 | `exchange.Session.Addr`, `SetAddr`, `exchange.TransportTCP`, `Manager.HandleDatagram`, an `AddressOverride` `*net.UDPAddr` | `Session.Route`, `SetRoute`, `route.TransportTCP`, `Manager.HandleMessage(buf, route)`, `route.FromUDPAddr(addr)` |
 | `message.Header.Marshal()` | `MarshalPacket()` (`ProtocolHeader.MarshalPayload()`), with its error |
 | a `cluster/wire` identifier or request type, a second name of a generated identifier in a `cluster/` server package (`onoff.FeatureLT`, `energy.EvseState`, `camera.ZonePort`, `levelcontrol.LevelSource`, …) | the identifier of `cluster/spec/<cluster>` (`onoffdef.FeatureLighting`, `energyevsedef.StateEnum`, `zonemanagementdef.ZonePort`, `levelcontroldef.LevelSource`; the CHANGELOG lists every name); a server takes the generated request (`lvldef.MoveToLevelRequest{…}`), not a tag map |
