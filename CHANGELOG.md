@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+## [0.39.0] — 2026-12-13
+
+After v0.38.2, a minor release: the CASE initiator paces on the peer's recorded and DNS-SD MRP intervals, which breaks the `bridge.OperationalResolver` port (migration below); a default subscription's status is announced only once it is adopted; on Windows an auto-assigned port pair leaves a TCP-excluded range.
+
 ### Changed
 
 - **Breaking:** `bridge.OperationalResolver.ResolveOperational` returns a `bridge.OperationalInstance` — the instance's `Addresses` (most desirable first) and the `Intervals` (`sessionparams.Intervals`) its TXT record states as `SII` / `SAI` / `SAT` — instead of `[]*net.UDPAddr` (findings register F-db91886c-16). `client/discovery.Names.ResolveOperational` returns its own `discovery.OperationalInstance` (the addresses and the `TXTData`, read in one resolution) and no longer implements the port itself; `node` adapts it. `bridgetest.Commissioner.ResolveOperational` answers the same type. `bridge.CaseInitiation` gains `KnownPeerParameters`, and `bridge.CaseInitiation.OnEstablished` takes a third argument, `known *sessionparams.Parameters`, to pass to `OpenFromSigmaAsInitiator`. Migration: a resolver returns `bridge.OperationalInstance{Addresses: addrs}` (with `Intervals` when it reads a TXT record), and a host that attached a `*discovery.Names` to a bare bridge wraps it the same way. None of the four known consumers implements the port.
@@ -8316,7 +8320,8 @@ consumer of an older pseudo-version should read.
   earlier than it was. Both fields are gone; the commit holding the file is
   its provenance.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.38.2...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.39.0...HEAD
+[0.39.0]: https://github.com/thingfabric/go-fabric/compare/v0.38.2...v0.39.0
 [0.38.2]: https://github.com/thingfabric/go-fabric/compare/v0.38.1...v0.38.2
 [0.38.1]: https://github.com/thingfabric/go-fabric/compare/v0.38.0...v0.38.1
 [0.38.0]: https://github.com/thingfabric/go-fabric/compare/v0.37.0...v0.38.0
