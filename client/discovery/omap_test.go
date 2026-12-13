@@ -4,6 +4,8 @@
 package discovery
 
 import (
+	"runtime"
+	"runtime/debug"
 	"slices"
 	"testing"
 	"time"
@@ -40,33 +42,44 @@ func TestOmap_Order(t *testing.T) {
 
 // TestOmap_N3Disc2 (N3-disc-2): deleting every key costs about as much a
 // key whatever the map's size. The time of the larger map is compared with
-// the smaller one's, the best of several runs, so a busy machine moves
-// both; a cost a key that grows with the size multiplies the ratio by the
-// size factor. The test runs alone (no t.Parallel) and the smaller map is
-// large enough (4096 keys) that its time is not lost in timer and scheduler
-// noise: at 1024 keys a coverage run on a shared CI runner measured 47µs and
-// tipped the ratio over the bound without any change to omap.
+// the smaller one's, the best of several runs; a cost a key that grows with
+// the size multiplies the ratio by the size factor. The test runs alone (no
+// t.Parallel) and the smaller map is large enough (4096 keys) that its time
+// is not lost in timer and scheduler noise: at 1024 keys a coverage run on a
+// shared CI runner measured 47µs and tipped the ratio over the bound without
+// any change to omap.
+//
+// The two sizes are measured in alternating rounds, not one after the
+// other: on a CI runner whose cores the other packages' test binaries share,
+// a busy stretch that covered every run of one size and none of the other
+// moved the ratio past the bound. Interleaved, a busy stretch slows both
+// sizes' runs within it and the best of each comes from the quiet rounds.
+// The collector is off while a map is deleted: filling the larger map
+// allocates enough to start a cycle that would otherwise mark concurrently
+// with the deletions being timed.
 func TestOmap_N3Disc2(t *testing.T) {
-	run := func(n int) time.Duration {
-		best := time.Duration(1 << 62)
-		for range 5 {
-			o := newOmap[int, int]()
-			for i := range n {
-				o.set(i, i)
-			}
-			start := time.Now()
-			for i := n - 1; i >= 0; i -= 2 {
-				o.del(i)
-			}
-			for i := 0; i < n; i += 2 {
-				o.del(i)
-			}
-			best = min(best, time.Since(start))
+	defer debug.SetGCPercent(debug.SetGCPercent(-1))
+	once := func(n int) time.Duration {
+		o := newOmap[int, int]()
+		for i := range n {
+			o.set(i, i)
 		}
-		return best
+		runtime.GC()
+		start := time.Now()
+		for i := n - 1; i >= 0; i -= 2 {
+			o.del(i)
+		}
+		for i := 0; i < n; i += 2 {
+			o.del(i)
+		}
+		return time.Since(start)
 	}
-	const small, factor = 1 << 12, 16
-	ds, dl := run(small), run(small*factor)
+	const small, factor, rounds = 1 << 12, 16, 7
+	ds, dl := time.Duration(1<<62), time.Duration(1<<62)
+	for range rounds {
+		ds = min(ds, once(small))
+		dl = min(dl, once(small*factor))
+	}
 	if ds <= 0 {
 		ds = time.Nanosecond
 	}
