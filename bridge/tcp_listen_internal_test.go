@@ -167,7 +167,7 @@ func freeUDPPort(t *testing.T) int {
 
 // TestOpenTransportsLeavesAnExcludedBlock: when the refusal moves the
 // pair off the OS's port (portbind.RetryAddr, on Windows after
-// WSAEACCES, #PRNUM), the next UDP socket binds the address RetryAddr
+// WSAEACCES, #784), the next UDP socket binds the address RetryAddr
 // names and the TCP listener its twin.
 func TestOpenTransportsLeavesAnExcludedBlock(t *testing.T) {
 	port := freeUDPPort(t)

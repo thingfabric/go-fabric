@@ -12,7 +12,7 @@ pseudo-version of `main`.
 
 ### Fixed
 
-- `bridge`, `controller`: on Windows, an auto-assigned UDP/TCP port pair whose TCP port is refused as excluded (WSAEACCES) now retries on a random port of the dynamic range. Before, it retried on the next port Windows assigns. Windows hands auto-assigned UDP ports out in sequence and excludes TCP ranges tens of ports wide, so all ten attempts could fall inside one excluded range and `Start` / `New` failed. A random port that is taken for UDP counts as one of the ten attempts. Other errors and other operating systems retry as before (#PRNUM).
+- `bridge`, `controller`: on Windows, an auto-assigned UDP/TCP port pair whose TCP port is refused as excluded (WSAEACCES) now retries on a random port of the dynamic range. Before, it retried on the next port Windows assigns. Windows hands auto-assigned UDP ports out in sequence and excludes TCP ranges tens of ports wide, so all ten attempts could fall inside one excluded range and `Start` / `New` failed. A random port that is taken for UDP counts as one of the ten attempts. Other errors and other operating systems retry as before (#784).
 
 ## [0.38.2] — 2026-12-13
 

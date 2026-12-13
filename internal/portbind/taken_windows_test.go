@@ -65,7 +65,7 @@ func TestTakenOnARealBind(t *testing.T) {
 
 // TestExcludedWindows: WSAEACCES is an excluded port, a port in use is
 // not; after an exclusion RetryAddr names listen's host and a random
-// dynamic port (#PRNUM), and a listen without a port stays as it is.
+// dynamic port (#784), and a listen without a port stays as it is.
 func TestExcludedWindows(t *testing.T) {
 	bind := func(errno syscall.Errno) error {
 		return fmt.Errorf("tcp: %w", &net.OpError{Op: "listen", Net: "tcp", Err: os.NewSyscallError("bind", errno)})

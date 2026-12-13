@@ -165,7 +165,7 @@ var retryAddr = portbind.RetryAddr
 // #732, notes/parity/by_design.md). After such an exclusion the next
 // pair's UDP socket binds a random port of the dynamic range
 // (portbind.RetryAddr), and a UDP bind that finds that port taken is an
-// attempt too (#PRNUM).
+// attempt too (#784).
 func (c *Controller) bindTransports(listen string, given *UDPListener) (udpListener *UDPListener, tcpListener *tcp.Listener, err error) {
 	attempts := 1
 	if given == nil && autoAssignedPort(listen) {

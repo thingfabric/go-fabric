@@ -39,7 +39,7 @@ var randomPort = func() int {
 // (ServerNetworkRuntime.ts:167-226 at db91886c). After an [Excluded]
 // refusal it is listen's host with a random port of the dynamic range:
 // the OS would hand out the next port of the same excluded block, and ten
-// attempts in sequence stay inside it (#PRNUM). A random port may be in use
+// attempts in sequence stay inside it (#784). A random port may be in use
 // for UDP; the caller counts that bind as an attempt too ([Taken]).
 func RetryAddr(listen string, err error) string {
 	if !excluded(err) {

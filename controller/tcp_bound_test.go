@@ -185,7 +185,7 @@ func TestControllerRetriesAnAutoAssignedPortTakenForTCP(t *testing.T) {
 
 // TestControllerLeavesAnExcludedBlock: when the TCP refusal moves the pair
 // off the OS's port (portbind.RetryAddr, on Windows after WSAEACCES,
-// #PRNUM), the next UDP socket binds the address RetryAddr names; one
+// #784), the next UDP socket binds the address RetryAddr names; one
 // whose port is taken for UDP is an attempt, and RetryAddr is asked
 // again.
 func TestControllerLeavesAnExcludedBlock(t *testing.T) {
