@@ -439,7 +439,7 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 	// Ended or replaced while it was being established — Stop cleared the
 	// owner: the new subscription closes instead of running on a stopped
 	// node (NetworkClient.ts:217-221, W4-ctlim-09).
-	if !n.adoptDefaultSubscription(s, &sub, owner) {
+	if !n.adoptDefaultSubscription(s, &sub, owner) { //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 		s.Close()
 	}
 	return nil
@@ -562,7 +562,7 @@ func (n *Node) adoptDefaultSubscription(s *Subscription, own **Subscription, own
 	}
 	n.mu.Unlock()
 	if active {
-		n.announceSubscriptionStatus(true, owner) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
+		n.announceSubscriptionStatus(true, owner)
 	}
 	return true
 }
