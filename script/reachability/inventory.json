@@ -321,8 +321,8 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28161,
-    "reachable": 21662,
+    "total_exported": 28162,
+    "reachable": 21663,
     "whitelisted": 6480,
     "unreachable": 19
   },
@@ -1845,7 +1845,7 @@
       "identifier": "TestCASEInitiatorPacesSigma1OnThePeersComposedTiming",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/case_initiator_peer_timing_test.go",
-      "line": 157
+      "line": 160
     },
     {
       "package": "bridge",
@@ -1866,14 +1866,14 @@
       "identifier": "TestCASEInitiatorSessionResetsOnAPartialSigma2Struct",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/case_initiator_peer_timing_test.go",
-      "line": 202
+      "line": 211
     },
     {
       "package": "bridge",
       "identifier": "TestCASEInitiatorSessionTakesComposedTimingWithoutSigma2Parameters",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/case_initiator_peer_timing_test.go",
-      "line": 185
+      "line": 193
     },
     {
       "package": "bridge",
@@ -5499,7 +5499,7 @@
       "identifier": "TestKnownAfterHandshake",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/case_initiator_peer_timing_test.go",
-      "line": 217
+      "line": 229
     },
     {
       "package": "bridge",

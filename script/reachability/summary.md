@@ -7,8 +7,8 @@ Entry points: 11602 across 316 test packages, and 399 package initializers.
 
 | Metric | Count |
 |---|---|
-| Total exported | 28161 |
-| Reached by a test | 21662 |
+| Total exported | 28162 |
+| Reached by a test | 21663 |
 | Whitelisted | 6480 |
 | **Unreached** | **19** |
 
