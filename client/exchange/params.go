@@ -74,7 +74,7 @@ func PeerParameters(reported *sessionparams.Parameters) sessionparams.Parameters
 
 // Overlay returns base with every field over states replacing it — the
 // object spread `{...base, ...over}` matter.js uses to combine parameter
-// sets (PaseClient.ts:168-171, CaseClient.ts:184-188).
+// sets (PaseClient.ts:168-171, CaseClient.ts:185-189).
 func Overlay(base sessionparams.Parameters, over *sessionparams.Parameters) sessionparams.Parameters {
 	if over == nil {
 		return base

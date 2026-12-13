@@ -165,16 +165,18 @@ func TestCASEInitiatorPacesSigma1OnThePeersComposedTiming(t *testing.T) {
 		record       *sessionparams.Parameters
 		txt          sessionparams.Intervals
 		want, sigma3 time.Duration
+		sigma2       *sessionparams.Parameters
 	}{
-		{"record beats TXT", &sessionparams.Parameters{SessionIdleInterval: 7000}, txt, 7 * time.Second, time.Second},
-		{"TXT where the record states none", &sessionparams.Parameters{SessionActiveInterval: 900}, txt, 5 * time.Second, 900 * time.Millisecond},
-		{"TXT without a record", nil, txt, 5 * time.Second, time.Second},
-		{"default with neither", nil, sessionparams.Intervals{}, mrp.SessionIdleIntervalDefault, mrp.SessionActiveIntervalDefault},
-		{"clamped for the handshake", &sessionparams.Parameters{SessionIdleInterval: 36_000_000}, sessionparams.Intervals{}, time.Hour, mrp.SessionActiveIntervalDefault},
+		{"record beats TXT", &sessionparams.Parameters{SessionIdleInterval: 7000}, txt, 7 * time.Second, time.Second, nil},
+		{"TXT where the record states none", &sessionparams.Parameters{SessionActiveInterval: 900}, txt, 5 * time.Second, 900 * time.Millisecond, nil},
+		{"TXT without a record", nil, txt, 5 * time.Second, time.Second, nil},
+		{"default with neither", nil, sessionparams.Intervals{}, mrp.SessionIdleIntervalDefault, mrp.SessionActiveIntervalDefault, nil},
+		{"clamped for the handshake", &sessionparams.Parameters{SessionIdleInterval: 36_000_000}, sessionparams.Intervals{}, time.Hour, mrp.SessionActiveIntervalDefault, nil},
+		{"Sigma3 on Sigma2's stated active interval", nil, txt, 5 * time.Second, 450 * time.Millisecond, &sessionparams.Parameters{SessionActiveInterval: 450}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			got := runInitiatedTiming(t, c.record, c.txt, nil)
+			got := runInitiatedTiming(t, c.record, c.txt, c.sigma2)
 			if got.sigma1Base != c.want {
 				t.Errorf("Sigma1 base interval %v, want %v", got.sigma1Base, c.want)
 			}
