@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -266,7 +267,7 @@ func TestInitiatedHandshakeFailureUnreportedWhileSigma1IsUnacknowledged(t *testi
 		peerAddr, _ := r.peer.LocalAddr().(*net.UDPAddr)
 		done := make(chan error, 1)
 		go func() {
-			_, err := r.b.runCASEInitiator(ctx, peerAddr, &CaseInitiation{Initiator: initiator})
+			_, err := r.b.runCASEInitiator(ctx, peerAddr, &CaseInitiation{Initiator: initiator}, sessionparams.Intervals{})
 			done <- err
 		}()
 		sigma1Hdr, sigma1 := r.nextMessage(t, "the Sigma1 this node sends")

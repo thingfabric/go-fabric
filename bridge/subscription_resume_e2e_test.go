@@ -35,6 +35,7 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
@@ -631,17 +632,19 @@ func (d *resumeDevice) addr(t *testing.T) *net.UDPAddr {
 	return a
 }
 
-// staticResolver answers the operational query with a fixed address.
+// staticResolver answers the operational query with a fixed address and
+// the TXT intervals in intervals (zero: none stated).
 type staticResolver struct {
-	addr  *net.UDPAddr
-	calls chan [8]byte
+	addr      *net.UDPAddr
+	calls     chan [8]byte
+	intervals sessionparams.Intervals
 }
 
-func (r staticResolver) ResolveOperational(_ context.Context, cfid [8]byte, _ datatype.NodeID) ([]*net.UDPAddr, error) {
+func (r staticResolver) ResolveOperational(_ context.Context, cfid [8]byte, _ datatype.NodeID) (OperationalInstance, error) {
 	if r.calls != nil {
 		r.calls <- cfid
 	}
-	return []*net.UDPAddr{r.addr}, nil
+	return OperationalInstance{Addresses: []*net.UDPAddr{r.addr}, Intervals: r.intervals}, nil
 }
 
 func resumeInitiatorProvider(fab resumeFabric, sessions *operational.Manager) CaseInitiatorProvider {
@@ -660,7 +663,7 @@ func resumeInitiatorProvider(fab resumeFabric, sessions *operational.Manager) Ca
 		return &CaseInitiation{
 			Initiator:          ini,
 			CompressedFabricID: fab.cfid,
-			OnEstablished: func(_ context.Context, res sigma.InitiatorResult) error {
+			OnEstablished: func(_ context.Context, res sigma.InitiatorResult, _ *sessionparams.Parameters) error {
 				_, err := sessions.OpenFromSigmaAsInitiator(stake, fabricIndex, datatype.NodeID(resumeDeviceNode), res.PeerNodeID, res.PeerSessionID, res.PeerCATs, res.Keys, nil, nil)
 				return err
 			},

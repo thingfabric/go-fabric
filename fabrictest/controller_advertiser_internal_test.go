@@ -50,7 +50,7 @@ func TestControllerAdvertiser(t *testing.T) {
 		t.Fatal("answersOperational")
 	}
 	got, err := siteResolver{s: s}.ResolveOperational(ctx, cfid, 0x42)
-	if err != nil || len(got) != 1 || got[0] != addr {
+	if err != nil || len(got.Addresses) != 1 || got.Addresses[0] != addr {
 		t.Fatalf("ResolveOperational = %v, %v; want the advertiser's address", got, err)
 	}
 	if _, err := (siteResolver{s: s}).ResolveOperational(ctx, cfid, 0x43); err == nil {

@@ -20,6 +20,7 @@ import (
 
 	"github.com/miekg/dns"
 
+	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
@@ -464,8 +465,9 @@ func (f *fakeMDNS) Close() error                         { return nil }
 
 type resolverFunc func(ctx context.Context, cfid [8]byte, nodeID datatype.NodeID) ([]*net.UDPAddr, error)
 
-func (f resolverFunc) ResolveOperational(ctx context.Context, cfid [8]byte, nodeID datatype.NodeID) ([]*net.UDPAddr, error) {
-	return f(ctx, cfid, nodeID)
+func (f resolverFunc) ResolveOperational(ctx context.Context, cfid [8]byte, nodeID datatype.NodeID) (bridge.OperationalInstance, error) {
+	addrs, err := f(ctx, cfid, nodeID)
+	return bridge.OperationalInstance{Addresses: addrs}, err
 }
 
 func discardLog() *slog.Logger { return slog.New(slog.DiscardHandler) }

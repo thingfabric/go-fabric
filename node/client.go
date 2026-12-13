@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 
 	"thingfabric.dev/go-fabric/binding"
+	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
@@ -344,8 +345,8 @@ func (cs *clientStack) close(ctx context.Context) {
 }
 
 // attachOperationalResolver attaches the node's one operational
-// resolution to the bridge's port: a [discovery.Names] implements
-// bridge.OperationalResolver itself. The cache is the configured client
+// resolution to the bridge's port: a [discovery.Names], adapted
+// ([operationalNames]). The cache is the configured client
 // stack's ([ClientConfig].Names, or the one that stack opened), else the
 // one the host gave the peer path ([Config].PeerClient), else one
 // the node opens now, keeps for its lifetime and closes at Stop — the peer
@@ -370,7 +371,41 @@ func (n *Node) attachOperationalResolver() {
 		n.resolverNames, names = own, own
 		n.peerClient.template.Names = own
 	}
-	n.br.AttachOperationalResolver(names)
+	n.br.AttachOperationalResolver(operationalNames{names})
+}
+
+// operationalNames adapts a DNS-SD cache to the bridge's port
+// bridge.OperationalResolver: the addresses as UDP addresses, the TXT
+// record's SII, SAI and SAT as the stated intervals (absent keys stay
+// zero, not stated). The bridge cannot name client/discovery's types
+// (ADR 0032), so the composition translates.
+type operationalNames struct{ names *discovery.Names }
+
+func (o operationalNames) ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) (bridge.OperationalInstance, error) {
+	inst, err := o.names.ResolveOperational(ctx, compressedFabricID, nodeID)
+	if err != nil {
+		return bridge.OperationalInstance{}, err
+	}
+	return operationalInstanceOf(inst), nil
+}
+
+// operationalInstanceOf is [operationalNames]' translation of one
+// resolution.
+func operationalInstanceOf(inst discovery.OperationalInstance) bridge.OperationalInstance {
+	out := bridge.OperationalInstance{Addresses: make([]*net.UDPAddr, len(inst.Addresses))}
+	for i, a := range inst.Addresses {
+		out.Addresses[i] = a.UDPAddr()
+	}
+	if inst.TXT.SII != nil {
+		out.Intervals.Idle = *inst.TXT.SII
+	}
+	if inst.TXT.SAI != nil {
+		out.Intervals.Active = *inst.TXT.SAI
+	}
+	if inst.TXT.SAT != nil {
+		out.Intervals.ActiveThreshold = *inst.TXT.SAT
+	}
+	return out
 }
 
 // resolverCacheLocked is the DNS-SD cache a client stack brings for the

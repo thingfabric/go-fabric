@@ -178,6 +178,24 @@ func TestInitiatorFallsBackToKnownParameters(t *testing.T) {
 			t.Errorf("PeerMRPSchedule = %v/%v/%v, want the spec defaults", idle, active, threshold)
 		}
 	})
+	// The bridge's composed timing (record → TXT) may know some intervals
+	// only: a field it leaves zero is the spec default.
+	t.Run("partly known", func(t *testing.T) {
+		t.Parallel()
+		m := NewManager(newMinimalFakeStore())
+		s, err := m.AllocateStake()
+		if err != nil {
+			t.Fatal(err)
+		}
+		e, err := m.OpenFromSigmaAsInitiator(s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1), nil, &sessionparams.Parameters{SessionIdleInterval: 5000})
+		if err != nil {
+			t.Fatal(err)
+		}
+		idle, active, threshold, _ := e.PeerMRPSchedule()
+		if idle != 5*time.Second || active != mrp.SessionActiveIntervalDefault || threshold != mrp.SessionActiveThresholdDefault {
+			t.Errorf("PeerMRPSchedule = %v/%v/%v, want 5s and the spec defaults", idle, active, threshold)
+		}
+	})
 }
 
 // TestSentZeroIntervalsScheduleTheDefaults runs

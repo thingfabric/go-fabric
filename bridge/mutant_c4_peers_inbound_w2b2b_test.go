@@ -50,8 +50,8 @@ func (p *countingProviderW2B2b) count() int {
 // resolverW2B2b resolves nothing.
 type resolverW2B2b struct{}
 
-func (resolverW2B2b) ResolveOperational(context.Context, [8]byte, datatype.NodeID) ([]*net.UDPAddr, error) {
-	return nil, nil
+func (resolverW2B2b) ResolveOperational(context.Context, [8]byte, datatype.NodeID) (OperationalInstance, error) {
+	return OperationalInstance{}, nil
 }
 
 // withInitiatorW2B2b wires p and a resolver into b.

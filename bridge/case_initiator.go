@@ -10,9 +10,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net"
+	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -47,11 +50,24 @@ type CaseInitiation struct {
 	Initiator *sigma.Initiator
 	// CompressedFabricID names the peer's operational DNS-SD instance.
 	CompressedFabricID [8]byte
+	// KnownPeerParameters, optional, is what the host last recorded of the
+	// peer's session parameters — the node's resumption record of the
+	// peer, set whether or not the record is offered for resumption. It
+	// stands in for matter.js's PeerDescriptor.reportedSessionParameters
+	// (packages/protocol/src/peer/PeerDescriptor.ts:60): its intervals come
+	// first when the bridge composes the peer's timing
+	// ([Bridge.initiateCASE]).
+	KnownPeerParameters *sessionparams.Parameters
 	// OnEstablished registers the session under Initiator.SessionID()
 	// (secure/operational.Manager.OpenFromSigmaAsInitiator) and may
-	// persist the new resumption record. ctx is the handshake's. Returning
-	// an error abandons the session.
-	OnEstablished func(ctx context.Context, result sigma.InitiatorResult) error
+	// persist the new resumption record. ctx is the handshake's. known is
+	// what the session falls back to for an interval the peer's answer
+	// left out, decided by the bridge: on a resumption
+	// KnownPeerParameters; after a full CASE whose Sigma2 stated no
+	// SessionParameters the composed timing the handshake ran on; nil
+	// after a Sigma2 that stated any. Returning an error abandons the
+	// session.
+	OnEstablished func(ctx context.Context, result sigma.InitiatorResult, known *sessionparams.Parameters) error
 	// OnAbandoned, optional, releases what the provider reserved — the
 	// local session id — when the handshake does not complete.
 	OnAbandoned func()
@@ -62,13 +78,23 @@ type CaseInitiation struct {
 // subscriptions; ctx bounds the attempt.
 type CaseInitiatorProvider func(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (*CaseInitiation, error)
 
-// OperationalResolver finds the addresses of a peer's operational instance
-// (`<CompressedFabricID>-<NodeID>._matter._tcp.local`), most desirable
-// first. client/discovery's DNS-SD cache (*discovery.Names) implements it
-// with the module's one operational resolution, and node attaches one at
-// Start; the bridge stays off client/ (ADR 0032).
+// OperationalInstance is what one resolution of a peer's operational
+// instance (`<CompressedFabricID>-<NodeID>._matter._tcp.local`) found.
+type OperationalInstance struct {
+	// Addresses are the instance's addresses, most desirable first.
+	Addresses []*net.UDPAddr
+	// Intervals are the MRP intervals its TXT record states (SII, SAI,
+	// SAT); a zero field is not stated. They are the peer's timing where
+	// no record of the peer states one ([Bridge.initiateCASE]).
+	Intervals sessionparams.Intervals
+}
+
+// OperationalResolver resolves a peer's operational instance. node adapts
+// client/discovery's DNS-SD cache (*discovery.Names), the module's one
+// operational resolution, and attaches it at Start; the bridge stays off
+// client/ (ADR 0032).
 type OperationalResolver interface {
-	ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) ([]*net.UDPAddr, error)
+	ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) (OperationalInstance, error)
 }
 
 // AttachCaseInitiatorProvider wires the CASE initiator the re-establishment
@@ -157,7 +183,8 @@ func (b *Bridge) initiateCASE(ctx context.Context, provider CaseInitiatorProvide
 	// 60 s), so its start and outcome are logged here.
 	started := b.clk().Now()
 	b.logger.Debug("matter.case.initiator.resolving", slog.Int("fabric_index", int(fabricIndex)), slog.Uint64("node_id", uint64(peerNodeID)))
-	addrs, err := resolver.ResolveOperational(ctx, init.CompressedFabricID, peerNodeID)
+	inst, err := resolver.ResolveOperational(ctx, init.CompressedFabricID, peerNodeID)
+	addrs := inst.Addresses
 	if err != nil {
 		b.logger.Debug("matter.case.initiator.resolve_failed", slog.Uint64("node_id", uint64(peerNodeID)), slog.Duration("took", b.clk().Now().Sub(started)), slog.Any("err", err))
 		abandon(init)
@@ -173,7 +200,7 @@ func (b *Bridge) initiateCASE(ctx context.Context, provider CaseInitiatorProvide
 				break
 			}
 		}
-		sessionID, err := b.runCASEInitiator(ctx, addr, init)
+		sessionID, err := b.runCASEInitiator(ctx, addr, init, inst.Intervals)
 		if err == nil {
 			return peerLink{sessionID: sessionID, addr: addr}, nil
 		}
@@ -365,8 +392,16 @@ func (b *Bridge) deliverInitiatedSecureChannel(hdr *message.Header, proto messag
 // CaseClient.ts:pair on an unsecured exchange: Sigma1 → Sigma2 → Sigma3 →
 // StatusReport(Success), or Sigma1 → Sigma2_Resume → StatusReport(Success)
 // sent by the initiator.
-func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *CaseInitiation) (datatype.SessionID, error) {
+func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *CaseInitiation, discovered sessionparams.Intervals) (datatype.SessionID, error) {
 	exchangeID := b.nextOutboundExchangeID()
+	peer := composePeerTiming(init.KnownPeerParameters, discovered)
+	// Sigma1 and Sigma3 are paced on the peer's composed timing with the
+	// peer assumed idle (zero activeAt): matter.js's initiator creates its
+	// unsecured session with the peer's sessionParameters
+	// (packages/protocol/src/peer/PeerConnection.ts:582-586) and
+	// `setActiveTimestamp: !isInitiator` (session/UnsecuredSession.ts:36),
+	// and MRP paces on its idle interval (protocol/MRP.ts:172-181).
+	timing := newHandshakePeerTiming(&peer, time.Time{})
 	// The unsecured session of the initiator is identified by an
 	// ephemeral source node id (Matter §4.13.2.1 / chip
 	// UnauthenticatedSession); the responder addresses its replies to it,
@@ -395,7 +430,7 @@ func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *
 	if err != nil {
 		return 0, err
 	}
-	if err := b.sendInitiatedUnsecured(addr, exchangeID, ephemeral, mrp.SCOpcodeSigma1, sigma1, nil); err != nil {
+	if err := b.sendInitiatedUnsecured(addr, exchangeID, ephemeral, mrp.SCOpcodeSigma1, sigma1, nil, timing); err != nil {
 		return 0, err
 	}
 
@@ -407,10 +442,10 @@ func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *
 	case mrp.SCOpcodeSigma2:
 		sigma3, perr := init.Initiator.ProcessSigma2Bytes(reply.payload)
 		if perr != nil {
-			b.sendCASEError(addr, exchangeID, ephemeral, reply.counter, b.handshakeReplyUnacknowledged(key))
+			b.sendCASEError(addr, exchangeID, ephemeral, reply.counter, b.handshakeReplyUnacknowledged(key), timing)
 			return 0, perr
 		}
-		if err := b.sendInitiatedUnsecured(addr, exchangeID, ephemeral, mrp.SCOpcodeSigma3, sigma3, &reply.counter); err != nil {
+		if err := b.sendInitiatedUnsecured(addr, exchangeID, ephemeral, mrp.SCOpcodeSigma3, sigma3, &reply.counter, timing); err != nil {
 			return 0, err
 		}
 		status, err := awaitInitiated(ctx, ex)
@@ -430,14 +465,14 @@ func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *
 		b.sendInitiatedAck(addr, exchangeID, ephemeral, status.counter)
 	case mrp.SCOpcodeSigma2Resume:
 		if perr := init.Initiator.ProcessSigma2Resume(reply.payload); perr != nil {
-			b.sendCASEError(addr, exchangeID, ephemeral, reply.counter, b.handshakeReplyUnacknowledged(key))
+			b.sendCASEError(addr, exchangeID, ephemeral, reply.counter, b.handshakeReplyUnacknowledged(key), timing)
 			return 0, perr
 		}
 		abandon()
 		ok := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
 		// matter.js CaseClient: "Error sending Sigma2Resume-Success,
 		// assume session still valid" — a send failure is not fatal.
-		if err := b.sendInitiatedUnsecured(addr, exchangeID, ephemeral, mrp.SCOpcodeStatusReport, ok, &reply.counter); err != nil {
+		if err := b.sendInitiatedUnsecured(addr, exchangeID, ephemeral, mrp.SCOpcodeStatusReport, ok, &reply.counter, timing); err != nil {
 			b.logger.Debug("matter.case.initiator.resume_success_send", slog.Any("err", err))
 		}
 	default:
@@ -450,7 +485,7 @@ func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *
 		return 0, errors.New("bridge: CASE initiator finished without a result")
 	}
 	if init.OnEstablished != nil {
-		if err := init.OnEstablished(ctx, result); err != nil {
+		if err := init.OnEstablished(ctx, result, knownAfterHandshake(result, init.KnownPeerParameters, peer)); err != nil {
 			return 0, fmt.Errorf("bridge: register initiated session: %w", err)
 		}
 	}
@@ -464,6 +499,75 @@ func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *
 		slog.Int("session_id", int(sessionID)),
 		slog.Bool("resumed", result.Resumed))
 	return sessionID, nil
+}
+
+// composePeerTiming is the peer's MRP timing as this node's initiator
+// knows it before the peer answers: per interval, what the host recorded of
+// the peer (known, the resumption record's parameters), else what the
+// peer's operational TXT record states (discovered), else nothing — a zero
+// field, which every reader takes as the spec default. Mirrors the
+// interval half of matter.js Peer.sessionParameters
+// (packages/protocol/src/peer/Peer.ts:300-302: reported, then DNS-SD SII /
+// SAI / SAT, then the fallback). The LIT rule of that getter (:312-320,
+// idle raised to 5 s for a peer that is long-idle-time operating) is not
+// applied: its input is the peer's physical properties, which the node's
+// initiator does not have (notes/parity/by_design.md
+// BD-Matter-InitiatorPeerTimingFromRecord).
+func composePeerTiming(known *sessionparams.Parameters, discovered sessionparams.Intervals) sessionparams.Parameters {
+	var p sessionparams.Parameters
+	if known != nil {
+		p.SessionIdleInterval = known.SessionIdleInterval
+		p.SessionActiveInterval = known.SessionActiveInterval
+		p.SessionActiveThreshold = known.SessionActiveThreshold
+	}
+	if p.SessionIdleInterval == 0 {
+		p.SessionIdleInterval = durationMs32(discovered.Idle)
+	}
+	if p.SessionActiveInterval == 0 {
+		p.SessionActiveInterval = durationMs32(discovered.Active)
+	}
+	if p.SessionActiveThreshold == 0 {
+		p.SessionActiveThreshold = durationMs16(discovered.ActiveThreshold)
+	}
+	return p
+}
+
+// knownAfterHandshake is what a session the initiator opened falls back to
+// for an interval the peer's answer left out ([CaseInitiation].OnEstablished
+// known). On a resumption it is the record (matter.js overlays the record
+// only there, packages/protocol/src/session/case/CaseClient.ts:185-189).
+// After a full CASE it is the composed timing the handshake ran on when
+// Sigma2 stated no SessionParameters (:252-255 spreads the unsecured
+// session's parameters), and nothing when it stated any: matter.js then
+// replaces all three intervals of the unsecured session, each stated or
+// the spec default (:246-248, session/Session.ts:261-266,
+// session/SessionIntervals.ts:36-42), so a struct that omits one resets it
+// to the default rather than keeping the discovered value.
+func knownAfterHandshake(res sigma.InitiatorResult, record *sessionparams.Parameters, composed sessionparams.Parameters) *sessionparams.Parameters {
+	switch {
+	case res.Resumed:
+		return record
+	case res.PeerSessionParams != nil:
+		return nil
+	default:
+		return &composed
+	}
+}
+
+// durationMs32 and durationMs16 are d in whole milliseconds, saturated at
+// the field's width; zero stays zero (not stated).
+func durationMs32(d time.Duration) uint32 {
+	if d <= 0 {
+		return 0
+	}
+	return uint32(min(d.Milliseconds(), math.MaxUint32)) //nolint:gosec // bounded by the min
+}
+
+func durationMs16(d time.Duration) uint16 {
+	if d <= 0 {
+		return 0
+	}
+	return uint16(min(d.Milliseconds(), math.MaxUint16)) //nolint:gosec // bounded by the min
 }
 
 // awaitInitiated waits for the next message on the exchange. A
@@ -512,7 +616,7 @@ func statusReportSuccessOr(payload []byte, failure error) error {
 // [Bridge.endHandshakeUnreported] on the responder side, which also says
 // where the guard is still reached since decision 277: a reply that does
 // not acknowledge the Sigma1 is refused on receive).
-func (b *Bridge) sendCASEError(addr *net.UDPAddr, exchangeID datatype.ExchangeID, ephemeral datatype.NodeID, ackCounter datatype.MessageCounter, sigma1Unacked bool) {
+func (b *Bridge) sendCASEError(addr *net.UDPAddr, exchangeID datatype.ExchangeID, ephemeral datatype.NodeID, ackCounter datatype.MessageCounter, sigma1Unacked bool, peer *handshakePeerTiming) {
 	if sigma1Unacked {
 		b.logger.Debug("matter.sc.handshake.failure_report_skipped",
 			slog.String("stage", "case_initiator"),
@@ -521,7 +625,7 @@ func (b *Bridge) sendCASEError(addr *net.UDPAddr, exchangeID datatype.ExchangeID
 		return
 	}
 	report := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
-	if err := b.sendInitiatedUnsecured(addr, exchangeID, ephemeral, mrp.SCOpcodeStatusReport, report, &ackCounter); err != nil {
+	if err := b.sendInitiatedUnsecured(addr, exchangeID, ephemeral, mrp.SCOpcodeStatusReport, report, &ackCounter, peer); err != nil {
 		b.logger.Debug("matter.case.initiator.error_send", slog.Any("err", err))
 	}
 }
@@ -533,7 +637,7 @@ func (b *Bridge) sendCASEError(addr *net.UDPAddr, exchangeID datatype.ExchangeID
 // entry and never leaves a new message untracked ([unsecuredEntryLimit]).
 // ackCounter, when non-nil, piggybacks the acknowledgement of the peer's
 // last message and discharges the pump's standalone-ack obligation for it.
-func (b *Bridge) sendInitiatedUnsecured(addr *net.UDPAddr, exchangeID datatype.ExchangeID, ephemeral datatype.NodeID, opcode mrp.SCOpcode, payload []byte, ackCounter *datatype.MessageCounter) error {
+func (b *Bridge) sendInitiatedUnsecured(addr *net.UDPAddr, exchangeID datatype.ExchangeID, ephemeral datatype.NodeID, opcode mrp.SCOpcode, payload []byte, ackCounter *datatype.MessageCounter, peer *handshakePeerTiming) error {
 	b.mu.RLock()
 	listener := b.listener
 	tracker := b.outboundReliable
@@ -569,7 +673,7 @@ func (b *Bridge) sendInitiatedUnsecured(addr *net.UDPAddr, exchangeID datatype.E
 	// Tracked before it is sent, so an ack handled before Send returns is
 	// not lost (bridge/reply.go sendReplyReliable).
 	if tracker != nil {
-		tracker.trackUnsecured(hdr.MessageCounter, HandshakeKey{InitiatorNodeID: ephemeral, ExchangeID: exchangeID}, datagram, addr, b.clk().Now(), nil)
+		tracker.trackUnsecured(hdr.MessageCounter, HandshakeKey{InitiatorNodeID: ephemeral, ExchangeID: exchangeID}, datagram, addr, b.clk().Now(), peer)
 	}
 	if err := listener.Send(addr, datagram); err != nil {
 		if tracker != nil {

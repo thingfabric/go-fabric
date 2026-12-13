@@ -824,8 +824,10 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 		var (
 			resumption *sigma.ResumptionRecord
 			// recordParams is what the record knew of the peer's
-			// parameters: the new session's fallback for a field the peer's
-			// Sigma2Resume leaves out.
+			// parameters: the bridge composes the peer's timing from it
+			// first (bridge.CaseInitiation.KnownPeerParameters) and hands
+			// back the session's fallback for a field the peer's answer
+			// leaves out (OnEstablished's known).
 			recordParams *sessionparams.Parameters
 		)
 		rec, rerr := st.GetResumptionByPeer(ctx, fabricIndex, peerNodeID)
@@ -858,21 +860,21 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 		}
 		localNodeID := fabric.identity.NodeID
 		return &bridge.CaseInitiation{
-			Initiator:          initiator,
-			CompressedFabricID: fabric.identity.CompressedFabricID,
-			OnEstablished: func(ctx context.Context, res sigma.InitiatorResult) error {
+			Initiator:           initiator,
+			CompressedFabricID:  fabric.identity.CompressedFabricID,
+			KnownPeerParameters: recordParams,
+			OnEstablished: func(ctx context.Context, res sigma.InitiatorResult, known *sessionparams.Parameters) error {
 				entry, err := ids.admitSessionAt(sessions, fabricIndex, gen, func() (*operational.Entry, error) {
 					// The install takes the stake, not the bare id: a stake an
 					// allocation at a full table took over installs nothing
 					// (operational.ErrStakeLost, N3-findev-1).
 					// The responder's SessionParameters, when sent, are
-					// recorded on the entry before it enters the table; on a
-					// resumption the record's parameters fill what the
-					// Sigma2Resume leaves out (operational.Manager.OpenFromSigmaAsInitiator).
-					var known *sessionparams.Parameters
-					if res.Resumed {
-						known = recordParams
-					}
+					// recorded on the entry before it enters the table;
+					// known fills what its answer leaves out
+					// (operational.Manager.OpenFromSigmaAsInitiator) — the
+					// bridge decides it: the record on a resumption, the
+					// composed record → TXT timing after a Sigma2 without
+					// SessionParameters, nothing after one with them.
 					return sessions.OpenFromSigmaAsInitiator(stake, fabricIndex, localNodeID, res.PeerNodeID, res.PeerSessionID, res.PeerCATs, res.Keys, res.PeerSessionParams, known)
 				})
 				if err != nil {

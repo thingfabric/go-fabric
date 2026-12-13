@@ -17,14 +17,19 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 )
 
-// operationalResolver is the bridge's port bridge.OperationalResolver,
-// restated: this package does not import bridge (node asserts that *Names
-// implements the port itself).
-type operationalResolver interface {
-	ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) ([]*net.UDPAddr, error)
+// resolveAddrs is [Names.ResolveOperational] of the test's operational
+// instance, its addresses as socket addresses.
+func resolveAddrs(ctx context.Context, n *Names) ([]*net.UDPAddr, error) {
+	inst, err := n.ResolveOperational(ctx, opCFID, datatype.NodeID(opNode))
+	if err != nil {
+		return nil, err
+	}
+	addrs := make([]*net.UDPAddr, len(inst.Addresses))
+	for i, a := range inst.Addresses {
+		addrs[i] = a.UDPAddr()
+	}
+	return addrs, nil
 }
-
-var _ operationalResolver = (*Names)(nil)
 
 // TestResolveOperational_AnswersTheSRVTargetsAddresses: the port answers
 // with the SRV target's addresses as socket addresses, most desirable
@@ -45,7 +50,7 @@ func TestResolveOperational_AnswersTheSRVTargetsAddresses(t *testing.T) {
 	})
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 	defer cancel()
-	addrs, err := n.ResolveOperational(ctx, opCFID, datatype.NodeID(opNode))
+	addrs, err := resolveAddrs(ctx, n)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +78,7 @@ func TestResolveOperational_EndsWithItsContext(t *testing.T) {
 	n, _, _ := testNames(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer cancel()
-	if _, err := n.ResolveOperational(ctx, opCFID, datatype.NodeID(opNode)); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := resolveAddrs(ctx, n); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err %v, want the context's deadline", err)
 	}
 }
@@ -84,7 +89,7 @@ func TestResolveOperational_OnAClosedCache(t *testing.T) {
 	t.Parallel()
 	n, _, _ := testNames(t)
 	_ = n.Close()
-	if _, err := n.ResolveOperational(t.Context(), opCFID, datatype.NodeID(opNode)); !errors.Is(err, ErrClosed) {
+	if _, err := resolveAddrs(t.Context(), n); !errors.Is(err, ErrClosed) {
 		t.Fatalf("err %v, want ErrClosed", err)
 	}
 }
@@ -100,7 +105,7 @@ func TestResolveOperational_ZonesLinkLocalByInterface(t *testing.T) {
 	go func() {
 		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 		defer cancel()
-		addrs, err := n.ResolveOperational(ctx, opCFID, datatype.NodeID(opNode))
+		addrs, err := resolveAddrs(ctx, n)
 		if err != nil {
 			t.Error(err)
 		}
@@ -130,7 +135,7 @@ func TestResolveOperational_KnownAddressesAnswerAtOnce(t *testing.T) {
 	})
 	for i := range 2 {
 		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
-		addrs, err := n.ResolveOperational(ctx, opCFID, datatype.NodeID(opNode))
+		addrs, err := resolveAddrs(ctx, n)
 		cancel()
 		if err != nil {
 			t.Fatalf("resolution %d: %v", i+1, err)
@@ -159,7 +164,7 @@ func TestResolveOperational_WithoutAnAddressWaitsForTheAnswer(t *testing.T) {
 	go func() {
 		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 		defer cancel()
-		a, err := n.ResolveOperational(ctx, opCFID, datatype.NodeID(opNode))
+		a, err := resolveAddrs(ctx, n)
 		done <- res{a, err}
 	}()
 	waitFor(t, func() bool { return asked(t, conn, opQ, mdns.DNSTypeSRV) })
@@ -186,7 +191,7 @@ func TestResolveOperational_ExpiredAddressIsResolvedAgain(t *testing.T) {
 	go func() {
 		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 		defer cancel()
-		a, err := n.ResolveOperational(ctx, opCFID, datatype.NodeID(opNode))
+		a, err := resolveAddrs(ctx, n)
 		if err != nil {
 			t.Error(err)
 		}
@@ -207,12 +212,47 @@ func TestResolveOperational_EndsWhenCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() {
-		_, err := n.ResolveOperational(ctx, opCFID, datatype.NodeID(opNode))
+		_, err := resolveAddrs(ctx, n)
 		done <- err
 	}()
 	waitFor(t, func() bool { return asked(t, conn, opQ, mdns.DNSTypeSRV) })
 	cancel()
 	if err := <-done; !errors.Is(err, context.Canceled) {
 		t.Fatalf("err %v, want context.Canceled", err)
+	}
+}
+
+// TestResolveOperational_ReturnsTheTXTWithTheAddresses: the resolution
+// returns the instance's TXT parameters with its addresses — on the
+// resolution that waited for the answer and on the one the cache answered
+// at once — so the node can take the SII, SAI and SAT the peer states as
+// its MRP intervals (matter.js packages/protocol/src/peer/Peer.ts:300-302
+// at db91886c).
+func TestResolveOperational_ReturnsTheTXTWithTheAddresses(t *testing.T) {
+	t.Parallel()
+	n, conn, _ := testNames(t)
+	respond(t, conn, func(q mdns.DNSMessage) []dns.RR {
+		if hasQuestion(q, opQ, mdns.DNSTypeSRV) {
+			return []dns.RR{
+				srvRR(opQ, "ctrl.local", 5540, 120, true),
+				txtRR(opQ, 120, true, "SII=5000", "SAI=1000", "SAT=2000"),
+				aRR("ctrl.local", "192.168.1.20", 120, true),
+			}
+		}
+		return nil
+	})
+	for i := range 2 {
+		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+		inst, err := n.ResolveOperational(ctx, opCFID, datatype.NodeID(opNode))
+		cancel()
+		if err != nil {
+			t.Fatalf("resolution %d: %v", i+1, err)
+		}
+		if len(inst.Addresses) != 1 || inst.Addresses[0].UDPAddr().String() != "192.168.1.20:5540" {
+			t.Fatalf("resolution %d: addresses %v, want 192.168.1.20:5540", i+1, inst.Addresses)
+		}
+		if inst.TXT.SII == nil || *inst.TXT.SII != 5*time.Second || inst.TXT.SAI == nil || *inst.TXT.SAI != time.Second || inst.TXT.SAT == nil || *inst.TXT.SAT != 2*time.Second {
+			t.Fatalf("resolution %d: TXT %+v, want SII 5s SAI 1s SAT 2s", i+1, inst.TXT)
+		}
 	}
 }

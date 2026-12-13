@@ -465,7 +465,8 @@ func (t *outboundReliableTracker) TrackWithMargin(counter datatype.MessageCounte
 // trackUnsecured tracks a reliable message on session 0: a responder's
 // reply with the initiator's timing (peer set, its base interval then comes
 // from peer, not from the session resolver, which knows no session 0), a
-// message of a handshake this node opened on the idle default (peer nil).
+// message of a handshake this node opened with the peer's composed timing
+// (composePeerTiming), on the idle default when peer is nil.
 //
 // It always tracks. At a full table the entry tracked first loses its place
 // ([unsecuredEntryLimit]) and the tracker reports it through its evicted

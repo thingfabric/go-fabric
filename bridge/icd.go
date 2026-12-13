@@ -202,11 +202,11 @@ func (b *Bridge) ResolveOperationalAddress(ctx context.Context, compressedFabric
 	if r == nil {
 		return nil, nil
 	}
-	addrs, err := r.ResolveOperational(ctx, compressedFabricID, nodeID)
-	if err != nil || len(addrs) == 0 {
+	inst, err := r.ResolveOperational(ctx, compressedFabricID, nodeID)
+	if err != nil || len(inst.Addresses) == 0 {
 		return nil, err
 	}
-	return addrs[0], nil
+	return inst.Addresses[0], nil
 }
 
 // ActiveSubscriptionSubjects is the subject of every CASE session on
