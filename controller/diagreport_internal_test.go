@@ -6,7 +6,6 @@ package controller
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"strings"
 	"testing"
@@ -59,7 +58,7 @@ func TestCaptureRedactsAtTheSource(t *testing.T) {
 	if c.captures.running.Load() != 0 {
 		t.Fatal("a capture still runs")
 	}
-	if g := slog.New(newCaptureHandler(slog.NewTextHandler(io.Discard, nil), c.captures)).WithGroup(""); g == nil {
+	if g := slog.New(newCaptureHandler(slog.DiscardHandler, c.captures)).WithGroup(""); g == nil {
 		t.Fatal("WithGroup")
 	}
 }

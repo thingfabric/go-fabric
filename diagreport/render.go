@@ -6,6 +6,7 @@ package diagreport
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -48,12 +49,23 @@ func (r *Report) Markdown(v Variant) string {
 	r = r.variant(v)
 	var b strings.Builder
 	w := func(format string, args ...any) { fmt.Fprintf(&b, format, args...) }
+	r.markdownHead(w)
+	r.markdownTimeline(w)
+	r.markdownContext(w)
+	r.markdownDetails(w)
+	return b.String()
+}
+
+// writer is Markdown's formatted append.
+type writer func(format string, args ...any)
+
+// markdownHead is the diagnosis, its steps and evidence, and the attempt.
+func (r *Report) markdownHead(w writer) {
 	w("## Diagnostic report `%s` (%s)\n\n", r.ID, r.Kind)
 	d := r.Diagnosis
-	switch {
-	case r.Outcome == OutcomeSucceeded:
+	if r.Outcome == OutcomeSucceeded {
 		w("**Outcome:** succeeded\n\n")
-	default:
+	} else {
 		w("**Outcome:** %s — **Diagnosis:** `%s` (%s", r.Outcome, d.Code, d.Responsibility)
 		if d.Shared != "" {
 			w(", %s", d.Shared)
@@ -88,6 +100,10 @@ func (r *Report) Markdown(v Variant) string {
 		w("| Error | %s |\n", cell(r.Error))
 	}
 	w("\n")
+}
+
+// markdownTimeline is the steps and the discovery.
+func (r *Report) markdownTimeline(w writer) {
 	if len(r.Steps) > 0 {
 		w("### Steps\n\n| # | Step | Result | Duration | Error |\n| --- | --- | --- | --- | --- |\n")
 		for _, s := range r.Steps {
@@ -107,10 +123,11 @@ func (r *Report) Markdown(v Variant) string {
 			w(", won over %s", disc.Winner)
 		}
 		w(".\n\n")
-		for _, c := range disc.Candidates {
+		for i := range disc.Candidates {
+			c := &disc.Candidates[i]
 			cm := "?"
 			if c.CommissioningMode != nil {
-				cm = fmt.Sprint(*c.CommissioningMode)
+				cm = strconv.FormatUint(uint64(*c.CommissioningMode), 10)
 			}
 			addrs := make([]string, 0, len(c.Addresses))
 			for _, a := range c.Addresses {
@@ -120,6 +137,11 @@ func (r *Report) Markdown(v Variant) string {
 		}
 		w("\n")
 	}
+}
+
+// markdownContext is the fabrics, the probe findings, the host's
+// sections, the environment and the size cap's cuts.
+func (r *Report) markdownContext(w writer) {
 	if len(r.Fabrics) > 0 {
 		w("### Fabrics\n\n")
 		for _, f := range r.Fabrics {
@@ -131,7 +153,8 @@ func (r *Report) Markdown(v Variant) string {
 		}
 		w("\nWhat an ecosystem decides internally is not visible to this report.\n\n")
 	}
-	for _, f := range r.Findings {
+	for i := range r.Findings {
+		f := &r.Findings[i]
 		res := "ok"
 		if !f.OK {
 			res = string(f.Diagnosis.Code)
@@ -164,14 +187,19 @@ func (r *Report) Markdown(v Variant) string {
 	for _, t := range r.Truncated {
 		w("_The size cap dropped %d %s entries from the middle._\n\n", t.Dropped, t.Section)
 	}
+}
+
+// markdownDetails is the messages and the log, folded.
+func (r *Report) markdownDetails(w writer) {
 	if len(r.Messages) > 0 {
 		msgs := r.Messages[max(0, len(r.Messages)-markdownMessages):]
 		w("<details><summary>Messages (last %d of %d)</summary>\n\n", len(msgs), len(r.Messages))
 		w("| Time | Dir | Session | Exchange | Message | Counter | Ack | Retx | Bytes |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
-		for _, m := range msgs {
+		for i := range msgs {
+			m := &msgs[i]
 			ack := ""
 			if m.HasAck {
-				ack = fmt.Sprint(m.AckFor)
+				ack = strconv.FormatUint(uint64(m.AckFor), 10)
 			}
 			name := nonEmpty(m.Name, fmt.Sprintf("0x%04X/0x%02X", m.ProtocolID, m.Opcode))
 			if m.Status != nil {
@@ -196,7 +224,6 @@ func (r *Report) Markdown(v Variant) string {
 		}
 		w("```\n\n</details>\n")
 	}
-	return b.String()
 }
 
 // inputLine is an [Input] in one line.

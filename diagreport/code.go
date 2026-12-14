@@ -14,7 +14,7 @@ const (
 	CodePASERefused              Code = "pase-refused"
 	CodePASENoResponse           Code = "pase-no-response"
 	CodeWindowClosed             Code = "window-closed"
-	CodePasscodeMismatch         Code = "passcode-mismatch"
+	CodePasscodeMismatch         Code = "passcode-mismatch" //nolint:gosec // G101: a diagnosis code's name, no credential
 	CodeDeviceBusy               Code = "device-busy"
 	CodeAttestationTestDevice    Code = "attestation-test-device"
 	CodeAttestationUntrusted     Code = "attestation-untrusted"

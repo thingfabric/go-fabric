@@ -32,9 +32,23 @@ func kinds(k ...diagreport.ErrorKind) *diagreport.StepError {
 
 // pbkdf is a PBKDFParamRequest to peer and the device's answers.
 func pbkdf(answers ...diagreport.Message) []diagreport.Message {
-	out := []diagreport.Message{{Direction: diagreport.Outbound, Session: diagreport.SessionUnsecured, Peer: "[fe80::1]:5540", Opcode: 0x20, Counter: 7}}
-	for _, a := range answers {
+	out := make([]diagreport.Message, 0, 1+len(answers))
+	out = append(out, diagreport.Message{Direction: diagreport.Outbound, Session: diagreport.SessionUnsecured, Peer: "[fe80::1]:5540", Opcode: 0x20, Counter: 7})
+	for i := range answers {
+		a := answers[i]
 		a.Direction, a.Session, a.Peer = diagreport.Inbound, diagreport.SessionUnsecured, "[fe80::1]:5540"
+		out = append(out, a)
+	}
+	return out
+}
+
+// sigma is a Sigma1 to an operational peer and the device's answers.
+func sigma(answers ...diagreport.Message) []diagreport.Message {
+	out := make([]diagreport.Message, 0, 1+len(answers))
+	out = append(out, diagreport.Message{Direction: diagreport.Outbound, Session: diagreport.SessionUnsecured, Peer: "[fd00::1]:5540", Opcode: 0x30})
+	for i := range answers {
+		a := answers[i]
+		a.Direction, a.Session, a.Peer = diagreport.Inbound, diagreport.SessionUnsecured, "[fd00::1]:5540"
 		out = append(out, a)
 	}
 	return out
@@ -153,6 +167,34 @@ func TestClassifyPairing(t *testing.T) {
 			r.Messages = []diagreport.Message{{Direction: diagreport.Outbound, Session: diagreport.SessionUnsecured, Peer: "[fd00::1]:5540", Opcode: 0x30}}
 			return r
 		}, diagreport.CodeOperationalNoResponse, "Sigma1 was sent"},
+		{"Sigma1 answered with Busy", func() *diagreport.Report {
+			r := failed("Reconnect", kinds(diagreport.KindOperativeConnection), nil)
+			r.Messages = sigma(diagreport.Message{Opcode: 0x40, Status: &diagreport.StatusReport{General: 1, Code: 4}})
+			return r
+		}, diagreport.CodeDeviceBusy, "Busy"},
+		{"Sigma1 answered with another StatusReport", func() *diagreport.Report {
+			r := failed("Reconnect", kinds(diagreport.KindOperativeConnection), nil)
+			r.Messages = sigma(diagreport.Message{Opcode: 0x40, Status: &diagreport.StatusReport{General: 1, Code: 2}})
+			return r
+		}, diagreport.CodeInternal, "code 2"},
+		{"Sigma1 answered with Sigma2", func() *diagreport.Report {
+			r := failed("Reconnect", kinds(diagreport.KindOperativeConnection), nil)
+			r.Messages = sigma(diagreport.Message{Opcode: 0x31})
+			return r
+		}, diagreport.CodeInternal, "Sigma1 was answered"},
+		{"CASE Busy in the error", func() *diagreport.Report {
+			e := kinds(diagreport.KindOperativeConnection, diagreport.KindSecureChannelStatus)
+			e.SecureChannel = &diagreport.StatusReport{General: 1, Code: 4}
+			return failed("Reconnect", e, nil)
+		}, diagreport.CodeDeviceBusy, "Busy"},
+		{"Sigma1 success status ignored", func() *diagreport.Report {
+			r := failed("Reconnect", kinds(diagreport.KindOperativeConnection), nil)
+			r.Messages = sigma(diagreport.Message{Opcode: 0x40, Status: &diagreport.StatusReport{}})
+			return r
+		}, diagreport.CodeOperationalNoResponse, "not answered"},
+		{"CertificateIdNotVerified", func() *diagreport.Report {
+			return attestationStep(diagreport.AttestationFinding{Level: "error", Check: "CertificateIdNotVerified"})
+		}, diagreport.CodeAttestationUnverifiable, "CertificateIdNotVerified"},
 		{"NoSharedRoot", func() *diagreport.Report {
 			e := kinds(diagreport.KindOperativeConnection, diagreport.KindSecureChannelStatus)
 			e.SecureChannel = &diagreport.StatusReport{General: 1, Code: 1}

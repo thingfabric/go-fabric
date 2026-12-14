@@ -92,18 +92,18 @@ OperationalCredentials codes, the attestation findings.
 | `pase-no-response` | environment, user | A candidate was found, the PBKDFParamRequest was acknowledged or not, no PBKDFParamResponse came. |
 | `window-closed` | user | As above, and a candidate advertises CM=0. |
 | `passcode-mismatch` | user | Pake2 arrived and its confirmation did not verify against the setup code. |
-| `device-busy` | user, device | ArmFailSafe answered BusyWithOtherAdmin, or PASE a Busy StatusReport. |
+| `device-busy` | user, device | ArmFailSafe answered BusyWithOtherAdmin, or PASE or CASE a Busy StatusReport. |
 | `attestation-test-device` | user | A test PAA, the test CD signer, or a CD of type test or provisional. |
 | `attestation-untrusted` | user, vendor | PAA unknown, CD signer unknown. |
 | `attestation-revoked` | device, vendor | DAC or PAI revoked. No bypass step. |
 | `attestation-invalid` | device | Signature, nonce, chain, VID/PID mismatch. No bypass step. |
-| `attestation-unverifiable` | environment | DCL unreachable, trust store and clock disagree. |
+| `attestation-unverifiable` | environment | DCL unreachable, trust store and clock disagree, a certificate id not verified. |
 | `network-auth-failed` | user | NetworkingStatus AuthFailure. |
 | `network-not-found` | user, environment | NetworkingStatus NetworkNotFound. |
 | `network-unsupported` | environment | UnsupportedSecurity, RegulatoryError. |
 | `network-ip-failed` | environment | IpBindFailed. |
 | `network-connect-failed` | open | OtherConnectionFailure, UnknownError; the error value is kept. |
-| `operational-not-discovered` | environment | After AddNOC no operational answer was observed. |
+| `operational-not-discovered` | environment | After AddNOC no Sigma1 was sent: the device was not found on the operational network. A Sigma1 answered with Sigma2 or another StatusReport is `internal`, with its evidence. |
 | `operational-no-response` | environment | Sigma1 sent, not answered. |
 | `failsafe-expired` | device, environment | NoFailSafe, FAILSAFE_REQUIRED, or CASE NoSharedRoot; the evidence names which. |
 | `commissioning-timeout` | environment | The commissioner's own budget or the caller's deadline ran out. |
@@ -130,5 +130,5 @@ records `pairing` on the controller; the device side and further kinds
 (reachability, composition, command, OTA, camera, startup) follow.
 
 This goes beyond matter.js, which keeps a per-step result code without
-time or error and folds every StatusReport during PASE into "unreachable"
+time or error and folds every error StatusReport during PASE into "unreachable"
 (register row `BD-Matter-DiagnosticReport` in `notes/parity/by_design.md`).

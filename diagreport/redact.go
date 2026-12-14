@@ -119,33 +119,21 @@ func (p *publicizer) report(r *Report) {
 		}
 	}
 	for i := range r.Log {
-		for j := range r.Log[i].Attrs {
-			a := &r.Log[i].Attrs[j]
-			if class, ok := publicAttrClass(a.Key); ok {
-				if class == "addr" {
-					a.Value = p.ipList(a.Value)
-				} else {
-					a.Value = p.token(class, a.Value)
-				}
-			}
-		}
+		p.attrs(r.Log[i].Attrs)
 	}
 	for i := range r.Fabrics {
 		r.Fabrics[i].FabricID = p.token("fabric", r.Fabrics[i].FabricID)
 	}
 	for i := range r.Sections {
-		for j := range r.Sections[i].Attrs {
-			a := &r.Sections[i].Attrs[j]
-			if class, ok := publicAttrClass(a.Key); ok {
-				if class == "addr" {
-					a.Value = p.ipList(a.Value)
-				} else {
-					a.Value = p.token(class, a.Value)
-				}
-			}
-		}
+		p.attrs(r.Sections[i].Attrs)
 	}
-	// Free text, with every identifier now known.
+	p.freeText(r, pb)
+}
+
+// freeText scrubs every free text of r — errors, debug texts, log
+// messages and values, evidence, section texts — with every identifier
+// the report names now known.
+func (p *publicizer) freeText(r *Report, pb *Pairing) {
 	s := p.scrubber()
 	r.Error = s(r.Error)
 	p.stepError(r.Failure, s)
@@ -184,6 +172,21 @@ func (p *publicizer) report(r *Report) {
 		sec.Text = s(sec.Text)
 		for j := range sec.Attrs {
 			sec.Attrs[j].Value = s(sec.Attrs[j].Value)
+		}
+	}
+}
+
+// attrs hashes the values of the attributes whose key names an
+// identifier.
+func (p *publicizer) attrs(attrs []Attr) {
+	for j := range attrs {
+		a := &attrs[j]
+		if class, ok := publicAttrClass(a.Key); ok {
+			if class == "addr" {
+				a.Value = p.ipList(a.Value)
+			} else {
+				a.Value = p.token(class, a.Value)
+			}
 		}
 	}
 }
@@ -235,9 +238,8 @@ var (
 
 // replaceAddresses replaces every IP address in v by its hash, and
 // reports how many it replaced.
-func (p *publicizer) replaceAddresses(v string) (string, int) {
-	n := 0
-	out := addrPattern.ReplaceAllStringFunc(v, func(m string) string {
+func (p *publicizer) replaceAddresses(v string) (out string, n int) {
+	out = addrPattern.ReplaceAllStringFunc(v, func(m string) string {
 		trimmed := strings.TrimRight(m, ".:")
 		a, err := netip.ParseAddr(trimmed)
 		if err != nil || (a.Is4() && strings.Count(trimmed, ".") != 3) {

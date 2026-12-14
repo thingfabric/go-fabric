@@ -6,8 +6,10 @@ package controller_test
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -161,25 +163,37 @@ func TestPairingReportPasscodeMismatch(t *testing.T) {
 
 // TestPairingReportHoldsNoSecret (concept v14 §D.3): a pairing with a
 // known passcode, a Wi-Fi password and a Thread dataset with its network
-// key and PSKc leaves no trace of them in either variant of its report —
+// key and PSKc — and the fabric's IPK — leaves no trace of them in either variant of its report —
 // JSON or Markdown, the log capture included.
 func TestPairingReportHoldsNoSecret(t *testing.T) {
 	t.Parallel()
 	site, dev, c := siteController(t, fabrictest.Topology{}, nil)
 	networkKey := []byte{0xa1, 0xb2, 0xc3, 0xd4, 0xe5, 0xf6, 0x07, 0x18, 0x29, 0x3a, 0x4b, 0x5c, 0x6d, 0x7e, 0x8f, 0x90}
 	pskc := []byte{0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x01}
-	var ds []byte
-	ds = append(ds, 0x00, 0x03, 0x00, 0x00, 0x0f)                  // channel 15
-	ds = append(ds, 0x0e, 0x08, 0, 0, 0, 0, 0, 1, 0, 0)            // active timestamp
-	ds = append(append(ds, 0x05, 0x10), networkKey...)             // network key
-	ds = append(append(ds, 0x04, 0x10), pskc...)                   // PSKc
-	ds = append(ds, 0x03, 0x07, 'S', 'e', 'c', 'r', 'e', 't', 'N') // network name
-	ds = append(ds, 0x01, 0x02, 0x12, 0x34)                        // PAN ID
+	ds := slices.Concat(
+		[]byte{
+			0x00, 0x03, 0x00, 0x00, 0x0f, // channel 15
+			0x0e, 0x08, 0, 0, 0, 0, 0, 1, 0, 0, // active timestamp
+			0x05, 0x10, // network key …
+		},
+		networkKey,
+		[]byte{0x04, 0x10}, // PSKc …
+		pskc,
+		[]byte{
+			0x03, 0x07, 'S', 'e', 'c', 'r', 'e', 't', 'N', // network name
+			0x01, 0x02, 0x12, 0x34, // PAN ID
+		},
+	)
 	code := manualCode(t, dev)
+	ipk := c.Fabric().IPK
+	if len(ipk) != 16 {
+		t.Fatalf("the test fabric's IPK has %d bytes", len(ipk))
+	}
 	secrets := []string{
 		strconv.FormatUint(uint64(dev.Passcode()), 10), code, strings.ReplaceAll(code, "-", ""),
 		"wifi-pass-Xyzzy-42", hex.EncodeToString(networkKey), strings.ToUpper(hex.EncodeToString(networkKey)),
 		hex.EncodeToString(pskc), strings.ToUpper(hex.EncodeToString(pskc)), hex.EncodeToString(ds),
+		hex.EncodeToString(ipk), strings.ToUpper(hex.EncodeToString(ipk)), base64.StdEncoding.EncodeToString(ipk),
 	}
 	opts := []controller.PairOptions{
 		{OnAttestationFailure: attestation.Reject(), WiFi: &controller.WiFiNetwork{SSID: "HomeNet", Credentials: "wifi-pass-Xyzzy-42"}},

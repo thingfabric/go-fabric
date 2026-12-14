@@ -710,14 +710,8 @@ func (f *flow) getInitialData(ctx context.Context) (stepResult, error) {
 		return 0, err
 	}
 	if ok[0] && ok[1] {
-		supported, err1 := spec.DecodeUint[uint8](8)(v[0])
-		commissioned, err2 := spec.DecodeUint[uint8](8)(v[1])
-		if err := errors.Join(err1, err2); err != nil {
-			return 0, fmt.Errorf("%w: fabrics: %w", errUnexpectedResponse, err)
-		}
-		f.noteEvidence(func(e *StepEvidence) { e.CommissionedFabrics, e.SupportedFabrics = &commissioned, &supported })
-		if commissioned >= supported {
-			return 0, newError(ErrMaximumCommissionedFabricsReached, fmt.Sprintf("Commissioned fabrics (%d) exceed supported fabrics (%d). Please remove some fabrics before commissioning.", commissioned, supported), nil)
+		if err := f.checkFabricCapacity(v[0], v[1]); err != nil {
+			return 0, err
 		}
 	}
 	d := &f.data
@@ -796,6 +790,22 @@ func (f *flow) getInitialData(ctx context.Context) (stepResult, error) {
 		return 0, err
 	}
 	return stepSuccess, nil
+}
+
+// checkFabricCapacity refuses a device whose fabric table is full: the
+// SupportedFabrics and CommissionedFabrics values GetInitialData read,
+// noted as the step's evidence.
+func (f *flow) checkFabricCapacity(supportedValue, commissionedValue spec.Node) error {
+	supported, err1 := spec.DecodeUint[uint8](8)(supportedValue)
+	commissioned, err2 := spec.DecodeUint[uint8](8)(commissionedValue)
+	if err := errors.Join(err1, err2); err != nil {
+		return fmt.Errorf("%w: fabrics: %w", errUnexpectedResponse, err)
+	}
+	f.noteEvidence(func(e *StepEvidence) { e.CommissionedFabrics, e.SupportedFabrics = &commissioned, &supported })
+	if commissioned >= supported {
+		return newError(ErrMaximumCommissionedFabricsReached, fmt.Sprintf("Commissioned fabrics (%d) exceed supported fabrics (%d). Please remove some fabrics before commissioning.", commissioned, supported), nil)
+	}
+	return nil
 }
 
 // readTerms is the device's terms-and-conditions requirement from the

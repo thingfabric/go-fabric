@@ -124,7 +124,7 @@ func failure(r *Report) (*Step, *StepError) {
 }
 
 // classify is the pairing classifier's code and evidence.
-func classify(r *Report) (Code, []string) {
+func classify(r *Report) (code Code, evidence []string) {
 	var ev []string
 	note := func(format string, args ...any) { ev = append(ev, fmt.Sprintf(format, args...)) }
 	st, fe := failure(r)
@@ -262,8 +262,12 @@ var (
 	testChecks    = map[string]bool{
 		"TrustedAsTestCertificate": true, "CertificationTypeTest": true, "CertificationTypeProvisional": true,
 	}
-	unverifiableChecks = map[string]bool{"DclServiceUnavailable": true, "PaaTrustStoreTimeMismatch": true}
-	untrustedChecks    = map[string]bool{"PaaNotTrusted": true, "CdSignerUnknown": true, "CertificateIdNotVerified": true}
+	// CertificateIdNotVerified is declared by matter.js and never emitted
+	// (DeviceAttestationValidator.ts:53, the TODO at :577-578 at
+	// db91886c): the certificate id could not be checked, which says
+	// nothing about trust.
+	unverifiableChecks = map[string]bool{"DclServiceUnavailable": true, "PaaTrustStoreTimeMismatch": true, "CertificateIdNotVerified": true}
+	untrustedChecks    = map[string]bool{"PaaNotTrusted": true, "CdSignerUnknown": true}
 )
 
 // classifyAttestation splits an attestation failure by responsibility:
@@ -333,16 +337,31 @@ func classifyAttestation(r *Report, fe *StepError, note func(string, ...any)) Co
 // its fail-safe expired), a Sigma1 that went unanswered, or no
 // operational record at all.
 func classifyOperational(r *Report, errs []*StepError, note func(string, ...any)) Code {
+	sigma := wireSigma(r)
+	status := sigma.status
 	for _, e := range errs {
-		if e != nil && e.SecureChannel != nil && e.SecureChannel.Code == scNoSharedRoot {
-			note("CASE was answered with StatusReport NoSharedRoot: the device no longer holds the new fabric.")
-			return CodeFailsafeExpired
+		if e == nil || e.SecureChannel == nil {
+			continue
+		}
+		if e.SecureChannel.Code == scNoSharedRoot {
+			sigma.noSharedRoot = true
+		} else {
+			status = e.SecureChannel
 		}
 	}
-	sigma := wireSigma(r)
-	if sigma.noSharedRoot {
+	switch {
+	case sigma.noSharedRoot:
 		note("CASE was answered with StatusReport NoSharedRoot: the device no longer holds the new fabric.")
 		return CodeFailsafeExpired
+	case status != nil && status.Code == scBusy: // a CASE responder busy with another handshake (chip src/protocols/secure_channel/CASEServer.cpp:122 at 6170af84)
+		note("CASE was answered with StatusReport Busy: the device is establishing another session.")
+		return CodeDeviceBusy
+	case status != nil:
+		note("CASE was answered with StatusReport general %d, protocol %#x, code %d.", status.General, status.ProtocolID, status.Code)
+		return CodeInternal
+	case sigma.answered:
+		note("Sigma1 was answered; the operational CASE handshake failed after it.")
+		return CodeInternal
 	}
 	for _, e := range errs {
 		if e.Has(KindPeerUnresponsive) {
@@ -350,11 +369,11 @@ func classifyOperational(r *Report, errs []*StepError, note func(string, ...any)
 			return CodeOperationalNoResponse
 		}
 	}
-	if sigma.sent && !sigma.answered {
+	if sigma.sent {
 		note("Sigma1 was sent %d time(s) and not answered.", sigma.count)
 		return CodeOperationalNoResponse
 	}
-	note("No operational CASE answer was observed after AddNOC.")
+	note("No operational CASE answer was observed after AddNOC: no Sigma1 was sent.")
 	return CodeOperationalNotDiscovered
 }
 
@@ -369,8 +388,9 @@ func classifyReach(r *Report, st *Step, has func(ErrorKind) bool, note func(stri
 		return "", false
 	}
 	mismatch := has(KindPasscodeMismatch)
-	for _, c := range pairingBody(r).Discovery.Candidates {
-		mismatch = mismatch || c.Error.Has(KindPasscodeMismatch)
+	cands := pairingBody(r).Discovery.Candidates
+	for i := range cands {
+		mismatch = mismatch || cands[i].Error.Has(KindPasscodeMismatch)
 	}
 	if mismatch {
 		note("The device's PASE key confirmation (Pake2) did not verify against the setup code.")
@@ -383,10 +403,11 @@ func classifyReach(r *Report, st *Step, has func(ErrorKind) bool, note func(stri
 		}
 		return CodePASERefused, true
 	}
-	if len(pairingBody(r).Discovery.Candidates) == 0 && !pase.sent {
+	if len(cands) == 0 && !pase.sent {
 		return reachNoCandidate(r, note), true
 	}
-	for _, c := range pairingBody(r).Discovery.Candidates {
+	for i := range cands {
+		c := &cands[i]
 		if c.CommissioningMode != nil && *c.CommissioningMode == 0 {
 			note("Candidate %s advertises CM=0: it is not in commissioning mode.", nonEmpty(c.Instance, "?"))
 			return CodeWindowClosed, true
@@ -472,6 +493,8 @@ func wirePASE(r *Report) paseWire {
 type sigmaWire struct {
 	sent, answered, noSharedRoot bool
 	count                        int
+	// status is the last error StatusReport other than NoSharedRoot.
+	status *StatusReport
 }
 
 // wireSigma reads the attempt's Sigma1s and their answers.
@@ -493,8 +516,12 @@ func wireSigma(r *Report) sigmaWire {
 			case opSigma2, opSigma2Resume:
 				w.answered = true
 			case opStatusReport:
-				if m.Status != nil && m.Status.Code == scNoSharedRoot {
+				switch {
+				case m.Status == nil || m.Status.General == 0:
+				case m.Status.Code == scNoSharedRoot:
 					w.noSharedRoot = true
+				default:
+					w.status = m.Status
 				}
 			}
 		}

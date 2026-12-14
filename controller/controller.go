@@ -531,14 +531,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 			_ = c.Close(context.WithoutCancel(ctx))
 		}
 	}()
-	if err := errors.Join(store.Apply(ctx, cfg.DB), sqlstore.Apply(ctx, cfg.DB)); err != nil {
-		return nil, err
-	}
-	if c.st, c.nodeStore, err = openStores(ctx, cfg, log); err != nil {
-		return nil, err
-	}
-	c.reports = newReportKeeper(c.st, log)
-	if err := c.reports.load(ctx); err != nil {
+	if err := c.openState(ctx, cfg, log); err != nil {
 		return nil, err
 	}
 	keep := ca.SettingStore{Settings: c.st} // "controller.ca" and "controller.ca.fabric"
@@ -623,6 +616,19 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 
 // openRegistry builds the node registry over the commissioner and, with
 // OTA, starts the OTA push: the steps of [New] after the commissioner.
+// openState migrates cfg.DB, opens the controller's stores and loads the
+// kept diagnostic reports.
+func (c *Controller) openState(ctx context.Context, cfg Config, log *slog.Logger) (err error) {
+	if err := errors.Join(store.Apply(ctx, cfg.DB), sqlstore.Apply(ctx, cfg.DB)); err != nil {
+		return err
+	}
+	if c.st, c.nodeStore, err = openStores(ctx, cfg, log); err != nil {
+		return err
+	}
+	c.reports = newReportKeeper(c.st, log)
+	return c.reports.load(ctx)
+}
+
 func (c *Controller) openRegistry(ctx context.Context, cfg Config, fabrics []*Fabric, clk Clock, log *slog.Logger) error {
 	nodeCfg := cfg.Node
 	if nodeCfg.Logger == nil {
@@ -1290,6 +1296,10 @@ type PairOptions struct {
 	// rec is the attempt's diagnostic recorder (diagreport.go), set by
 	// the pairing pipeline.
 	rec *pairRecorder
+	// withoutIP leaves the IP network out of a Pair's search: a package
+	// test's seam (WithoutIPSearch) for a device that is on the site's
+	// network and must be reached over BLE.
+	withoutIP bool
 	// onboardingCode is the code Pair was called with, set when
 	// Config.KeepOnboardingCodes is on.
 	onboardingCode string

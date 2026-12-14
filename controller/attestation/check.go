@@ -4,12 +4,12 @@
 package attestation
 
 // Check names a check of the validation — matter.js DeviceAttestationCheck
-// (DeviceAttestationValidator.ts:32-93 at db021da0). The string values are
+// (DeviceAttestationValidator.ts:33-107 at db91886c). The string values are
 // matter.js's.
 type Check string
 
-// The checks, DeviceAttestationValidator.ts:32-93 at db021da0, without
-// CdSignerVerificationSkipped (:81-82 at db021da0), which matter.js keeps
+// The checks, DeviceAttestationValidator.ts:33-107 at db91886c, without
+// CdSignerVerificationSkipped (:95-96 at db91886c), which matter.js keeps
 // for compatibility but no longer emits.
 const (
 	PaaNotTrusted                            Check = "PaaNotTrusted"

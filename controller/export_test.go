@@ -85,3 +85,10 @@ func DeviceAtForTest(ip string, port uint16) client.Device {
 
 // addrPort is ip on the Matter port.
 func addrPort(ip string) netip.AddrPort { return netip.AddrPortFrom(netip.MustParseAddr(ip), 5540) }
+
+// WithoutIPSearch is opts with the IP network left out of Pair's search,
+// so a site device that is on the network is reached over BLE.
+func WithoutIPSearch(opts PairOptions) PairOptions {
+	opts.withoutIP = true
+	return opts
+}

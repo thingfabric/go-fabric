@@ -310,7 +310,7 @@ const (
 	KindCancelled             ErrorKind = "cancelled"
 	KindDeadlineExceeded      ErrorKind = "deadline-exceeded"
 	KindNoDevice              ErrorKind = "no-device"
-	KindPasscodeMismatch      ErrorKind = "passcode-mismatch"
+	KindPasscodeMismatch      ErrorKind = "passcode-mismatch" //nolint:gosec // G101: an error class's name, no credential
 	KindPASEUnreachable       ErrorKind = "pase-unreachable"
 	KindUnexpectedData        ErrorKind = "unexpected-data"
 	KindPeerUnresponsive      ErrorKind = "peer-unresponsive"
@@ -641,9 +641,19 @@ type Fabric struct {
 // Ecosystems are the vendor ids the module names an ecosystem for. The
 // list is deliberately short: a vendor id it does not hold leaves
 // [Fabric].Ecosystem empty rather than guessed.
+//
+// Sources: the test vendor ids, Apple and Google are connectedhomeip's
+// src/lib/core/CHIPVendorIdentifiers.hpp:46-51 at 6170af84; Apple
+// Keychain, Samsung and the Open Home Foundation are matter.js
+// packages/node/src/behavior/system/icd/IcdMultiAdminError.ts:37-39 at
+// db91886c, and Apple Keychain was observed as a fabric's
+// FabricDescriptor VendorID on a live bridge, 2026-12-13. 0x1217 is
+// connectedhomeip's manufacturers.xml:464 (Amazon Lab126), observed as an
+// Alexa fabric's FabricDescriptor VendorID on a live bridge, 2026-12-13.
 var ecosystems = map[uint16]string{
 	0xFFF1: "test", 0xFFF2: "test", 0xFFF3: "test", 0xFFF4: "test",
-	0x1349: "apple-home", 0x6006: "google-home", 0x1217: "amazon-alexa", 0x110A: "samsung-smartthings",
+	0x1349: "apple-home", 0x1384: "apple-home", 0x6006: "google-home",
+	0x1217: "amazon-alexa", 0x110A: "samsung-smartthings", 0x134B: "home-assistant",
 }
 
 // EcosystemOf is the ecosystem of vendor id v, "" for one the module

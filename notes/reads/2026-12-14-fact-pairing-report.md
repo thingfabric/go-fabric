@@ -20,7 +20,7 @@ proxy); the go-fabric tree beyond the concept, `controller/commissioner/errors.g
 
 ### 1.1 "matter.js loggt den Ablauf, bündelt aber keinen Versuch" — CORRECT, with one precision
 
-- The flow logs each step (`protocol/src/peer/ControllerCommissioningFlow.ts:411`, failures `:460-474`) and keeps a per-flow map of step results, but a result is only `{code, breadcrumb}` with `code ∈ Success|Failure|Skipped|Stop` (`:180-194`, `:344`, `:694-700`). `getCommissioningStepResult` has no caller outside the class in `packages/` (grep at the pin). No timestamps, no error, no export.
+- The flow logs each step (`protocol/src/peer/ControllerCommissioningFlow.ts:411`, failures `:460-474`) and keeps a per-flow map of step results, but a result is only `{code, breadcrumb}` with `code ∈ Success|Failure|Skipped|Stop` (`:180-194`, `:344`, `:694-700`). `getCommissioningStepResult` has no production caller in `packages/` (grep at the pin; a test subclass calls it, `packages/node/test/node/CommissioningClosedSessionReArmTest.ts:37`, see §5.1). No timestamps, no error, no export.
 - Failures surface as typed errors, not as a record: `CommissioningError` (`protocol/src/peer/CommissioningError.ts:14`), `PairRetransmissionLimitReachedError` (`:19`), and in the flow `MaximumCommissionedFabricsReachedError`, `CommissioningTimeoutError`, `DeviceAlreadyCommissionedToThisFabricError`, `FabricLabelConflictError`, `WifiOrThreadNetworkCredentialsNotConfiguredError`, `WifiNetworkSetupFailedError`, `ThreadNetworkSetupFailedError`, `NodeIdConflictError`, `OperativeConnectionFailedError`, `ThreadNetworkNameMismatchError` (`ControllerCommissioningFlow.ts:240-270`), plus `PasscodeMismatchError` (`protocol/src/session/pase/PaseClient.ts:41`). That is a coarse classification by error class — no responsibility, no user steps.
 - Typed sub-status is lost in places: a failed AddOrUpdateWiFiNetwork / ConnectNetwork throws `WifiNetworkSetupFailedError` with the debug text only, the `networkingStatus` value is not carried (`:1803-1806`, `:1854-1857`); GeneralCommissioning and NOC status go into the message string (`:733-737`, `:745-747`).
 - Attestation is the exception: structured findings `{level, type, message}` with the `DeviceAttestationCheck` enum (`protocol/src/certificate/DeviceAttestationValidator.ts:33-107`), handed to an `onFailure` policy (`ControllerCommissioningFlow.ts:1404-1432`, `:1461-1488`).
@@ -74,7 +74,7 @@ Wire constants used below. Secure Channel protocol status: NoSharedRoot `0x0001`
 | `host-no-ipv6` / `host-no-ble` | Local. matter.js folds both into `PairRetransmissionLimitReachedError` with a message (`ControllerCommissioner.ts:453-464`). | Unambiguous locally; nothing to mirror. |
 | `internal` | — | Keep. Add beside it a non-user code for **cancel** (matter.js rethrows the abort reason, `:479-486`; chip `CHIP_ERROR_CANCELLED`, `CHIPDeviceController.cpp:2219`) so a user cancel is never `internal`. |
 
-One more matter.js behaviour that matters for the classifier: it turns **every** StatusReport received during PASE into `NoResponseTimeoutError` (`ControllerCommissioner.ts:504-510`), which `CommissioningConnection.ts:180-186`, `:238-244` then reports as "unreachable" → `PairRetransmissionLimitReachedError`. So in matter.js "device refused PASE" and "device unreachable" are one error. Classifying from the wire (StatusReport seen vs. nothing seen) is where we are more precise than the reference; if go-fabric mirrored that collapse in its error type, the classifier must read the recorded message, not the error.
+One more matter.js behaviour that matters for the classifier: it turns **every error** StatusReport received during PASE (non-Success, `securechannel/SecureChannelMessenger.ts:247-266`, see §5.1) into `NoResponseTimeoutError` (`ControllerCommissioner.ts:504-510`), which `CommissioningConnection.ts:180-186`, `:238-244` then reports as "unreachable" → `PairRetransmissionLimitReachedError`. So in matter.js "device refused PASE" and "device unreachable" are one error. Classifying from the wire (StatusReport seen vs. nothing seen) is where we are more precise than the reference; if go-fabric mirrored that collapse in its error type, the classifier must read the recorded message, not the error.
 
 ### 2.2 Commissionee side (our node is commissioned)
 
@@ -148,3 +148,46 @@ Prior art for the redaction side: HA redacts selected attributes and server info
 | Device side | Key the classifier on (last command, how the fail-safe ended); record the cause of the fail-safe's end — neither reference keeps it. |
 | `controller-rejected-attestation` | Not sound as "fail-safe expires"; chip disarms. Rename, carry sub-signal, offer the bypass step only on a deliberate stop. |
 | §D.3 | Add items 1–14 above; the debug-log capture and the raw onboarding payload are the two that would actually leak. |
+
+---
+
+## 5. PR-A verification
+
+2026-12-14, reader: Fable. Branch `feat/pairing-report` at `f6fadefd9`; matter.js `db91886c`, connectedhomeip `6170af84`. Lines of this repository are located by content (another agent was editing).
+
+### 5.1 Reference statements
+
+| Where | Verdict |
+| --- | --- |
+| `diagreport/doc.go:39-45` | **Correct, one precision.** `{code, breadcrumb}` with the result-code enum is `ControllerCommissioningFlow.ts:180-194` (enum `:180-185`, type `:191-194`; the map itself is `:344`). `ControllerCommissioner.ts:504-510` is the catch that rethrows `ChannelStatusResponseError` as `NoResponseTimeoutError`. Precision: that error is thrown only for a StatusReport whose general or protocol status is not Success (`securechannel/SecureChannelMessenger.ts:247-266`) — write "every **error** StatusReport", here and in the three places below. |
+| `diagreport/classify.go:14-15` | **Correct.** `Constants.h:80-83` = NoSharedRoot 0x0001, InvalidParam 0x0002, CloseSession 0x0003, Busy 0x0004. The uncited constants also hold: opcodes `Constants.h:61-73` (0x20, 0x21, 0x23, 0x30, 0x31, 0x33, 0x40); `FAILSAFE_REQUIRED` 0xca (`src/protocols/interaction_model/StatusCodeList.h:75`); GeneralCommissioning 3/4/5/6/7 (`general-commissioning.element.ts:122-126`); NetworkCommissioning 1, 5–9, 0xb, 0xc (`network-commissioning.element.ts:205-216`, no 0xa); NOC TableFull 5, FabricConflict 9 (`operational-credentials.element.ts:179`, `:181`). |
+| `diagreport/classify.go:258-259` | **Correct.** The names are the string values of `DeviceAttestationCheck` (`DeviceAttestationValidator.ts:33-107`), and `controller/attestation/check.go` keeps them. See 5.3 for `CertificateIdNotVerified`. |
+| `diagreport/report.go:288-290` | **Correct.** matter.js's steps are 0.1, 7.1, 8.1, 8.2, 10.1, 11.1, 15.1, 16.1–16.3, 18.1, 20.1, 98.1, 99.1 (`ControllerCommissioningFlow.ts:567-681`); 2.1, 2.2 and 21.1 are free. |
+| `diagreport/report.go:440-441` | **Correct.** `level: "error" \| "warning" \| "info"` (`DeviceAttestationValidator.ts:112`); matter.js's field for the check is `type`, ours `check` — not a reference claim. |
+| `controller/commissioner/progress.go:117-122` | **Correct.** `:1803-1806` is the AddOrUpdateWiFiNetwork throw: message = SSID + debug text + scan hint, `addNetworkingStatus` only tested, not carried. Same for ConnectNetwork `:1854-1857`. `CommissioningDelegate.h:179-200` is `CompletionStatus` up to `operationalCertStatus`; the debug-text members follow from `:201` (not needed for the sentence). |
+| `notes/parity/by_design.md:151` (row) | **Correct**, with the "error StatusReport" precision. The marker `type CommissioningStepResult = {` occurs once, at `:191`. |
+| `notes/parity/by_design.md:1264` (entry) | **Two fixes.** (1) The citation `:240-270` is **verified**: the ten exported error classes sit at `:240`, `:243`, `:246`, `:249`, `:252`, `:255`, `:258`, `:261`, `:264`, `:270` (plus the unexported `RecoverableCommissioningError` `:267`); `CommissioningError.ts:14`, `:19` and `PaseClient.ts:41` hold too. (2) "`getCommissioningStepResult` has no caller outside the class" is too strong — and so is §1.1 of this note: a test subclass calls it (`packages/node/test/node/CommissioningClosedSessionReArmTest.ts:37`). Write "no caller outside the class and a test subclass of it" or "no production caller". (3) "every error StatusReport". |
+| `docs/guides/diagnostic-reports.md`, last paragraph | **Correct**, same precision ("every error StatusReport"). "into unreachable" holds: `NoResponseTimeoutError` is logged as "Address … unreachable" and ends as `PairRetransmissionLimitReachedError` (`CommissioningConnection.ts:180-186`, `:238-244`). |
+
+### 5.2 Ecosystem table (`diagreport.EcosystemOf`)
+
+The numbers are right as **vendor ids**; what the trees say about them as *ecosystem fabric* ids differs per row:
+
+| Id | Source | Verdict |
+| --- | --- | --- |
+| 0xFFF1–0xFFF4 | chip `src/lib/core/CHIPVendorIdentifiers.hpp:48-51` (`TestVendor1..4`) | Correct. |
+| 0x1349 Apple | chip `CHIPVendorIdentifiers.hpp:46` (`Apple`); `src/app/zap-templates/zcl/data-model/manufacturers.xml:674` "Apple Inc." | Correct. |
+| 0x6006 Google | `CHIPVendorIdentifiers.hpp:47`; `manufacturers.xml:903` "Google LLC" | Correct. |
+| 0x110A SmartThings | matter.js `node/src/behavior/system/icd/IcdMultiAdminError.ts:38` (named there as an ecosystem admin vendor); `manufacturers.xml:292` "SmartThings, Inc." | Correct. |
+| 0x1217 Amazon | `manufacturers.xml:464` "Amazon Lab126" — the manufacturer id only | **Value correct; the claim "an Alexa fabric carries 0x1217" is not shown by either tree (unverified).** Keep, but mark it so in the comment, or confirm from a real Fabrics read. |
+| missing | matter.js `IcdMultiAdminError.ts:37` 0x1384 "Apple Keychain" (`manufacturers.xml:733`), `:39` 0x134B "Open Home Foundation/Home Assistant" (`manufacturers.xml:676` "Nabu Casa, Inc.") | **Add** (additive): Apple's second fabric is 0x1384, and without it an Apple system fabric reads as unknown. |
+
+### 5.3 Classifier against §2.1
+
+No code contradicts §2.1. Confirmed mappings: InvalidParam/any StatusReport to PBKDFParamRequest → `pase-refused`; ack or silence → `pase-no-response`; `window-closed` only with CM=0; `device-busy` = BusyWithOtherAdmin or a literal PASE Busy; the networking-status split; TableFull / `commissioned >= supported` / FabricConflict; the three device-side fail-safe signals → `failsafe-expired`, own budget → `commissioning-timeout`; terms 5/6/7; cancel before everything. Three points:
+
+1. `classifyOperational` (`classify.go:353-358`): a Sigma1 that **was answered** (Sigma2 seen, the handshake failed later, or a StatusReport other than NoSharedRoot) falls through to `operational-not-discovered` with the evidence "No operational CASE answer was observed" — false for that case. §2.1 keys `operational-not-discovered` on "no operational DNS-SD answer". Fix: `sigma.answered` (or any CASE StatusReport other than NoSharedRoot) → `internal` with its own evidence line; `operational-not-discovered` only when no Sigma1 was sent.
+2. A Busy StatusReport to Sigma1 is real on chip (`CASEServer.cpp:122`, §2.1 row `device-busy`); `wireSigma` reads it as unanswered → `operational-no-response`. Optional: map it to `device-busy`.
+3. `untrustedChecks` holds `CertificateIdNotVerified`: matter.js declares the value (`DeviceAttestationValidator.ts:53`) and never emits it (`:577-578`, a TODO for the DCL lookup), and `controller/attestation` does not emit it either. Its meaning (certificate id not checked against the DCL) is "unverifiable", not "untrusted": move it to `unverifiableChecks` or drop it. No behaviour today.
+
+Not part of PR-A, noticed: `controller/attestation/check.go:6-12` cites `DeviceAttestationValidator.ts:32-93` at the older pin `db021da0`; at `db91886c` the enum is `:33-107`.

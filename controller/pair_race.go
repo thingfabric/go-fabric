@@ -49,7 +49,7 @@ func (c *Controller) pairDiscovered(ctx context.Context, st stack, pc PairingCod
 	log := opts.rec.logger(c.log)
 	opts.rec.searchStarted()
 	var transports []discovery.Transport
-	if st.names != nil {
+	if st.names != nil && !opts.withoutIP {
 		sc := discovery.NewScanner(st.names)
 		defer sc.Close()
 		transports = append(transports, r.observe(discovery.IPTransport(sc), PairingStepDiscoveryIP))
@@ -130,6 +130,7 @@ func (c *Controller) commissionCandidate(actx, unbounded context.Context, remain
 		if err != nil {
 			return nil, false, err
 		}
+		opts.rec.observeBLE(ch.Exchanges())
 		// Under unbounded, not actx: the channel outlives the
 		// connection's bound, and its close is released either way.
 		defer func() { _ = ch.Close(unbounded) }()

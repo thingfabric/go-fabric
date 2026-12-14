@@ -24,11 +24,11 @@ func (r *Report) Fit(limit int) bool {
 		over := len(b) - limit
 		switch {
 		case len(r.Log) > 2 && logBytes(r.Log) >= over/2:
-			r.Log = dropMiddle(r, "log", r.Log, over, func(l LogRecord) int { return recordBytes(l) })
+			r.Log = dropMiddle(r, "log", r.Log, over, recordBytes)
 		case len(r.Messages) > 2:
 			r.Messages = dropMiddle(r, "messages", r.Messages, over, func(Message) int { return messageBytes })
 		case len(r.Log) > 2:
-			r.Log = dropMiddle(r, "log", r.Log, over, func(l LogRecord) int { return recordBytes(l) })
+			r.Log = dropMiddle(r, "log", r.Log, over, recordBytes)
 		default:
 			return cut
 		}
@@ -76,10 +76,8 @@ func dropMiddle[T any](r *Report, section string, list []T, over int, size func(
 	if hi == lo {
 		hi = lo + 1
 	}
-	dropped := hi - lo
-	out := append(list[:lo:lo], list[hi:]...)
-	r.noteTruncated(section, dropped)
-	return out
+	r.noteTruncated(section, hi-lo)
+	return append(list[:lo:lo], list[hi:]...)
 }
 
 // noteTruncated adds n dropped entries of section to r.Truncated.

@@ -142,8 +142,7 @@ func (rec *pairRecorder) begin(secrets []string, ble bool) {
 	rec.r.Environment = environment(rec.c, ble)
 	rec.mu.Unlock()
 	if mgr := rec.c.mgr; mgr != nil {
-		observe := exchangeseam.ObserveMessages.(func(*exchange.Manager, func(exchangeseam.MessageEvent)) func())
-		rec.stop = append(rec.stop, observe(mgr, rec.message))
+		rec.observe(mgr, rec.message)
 	}
 	if hub := rec.c.captures; hub != nil {
 		hub.add(rec)
@@ -283,9 +282,44 @@ func (rec *pairRecorder) progress(st PairingStep) {
 	case PairingFailed:
 		s.Result = diagreport.StepFailed
 		rec.failedStep = st.Name
+	case PairingStarted:
+		// Handled above: a started step opens its entry and returns.
 	}
 	s.Error = rec.stepError(st.Err)
 	s.Data = rec.stepData(st.Evidence)
+}
+
+// observeMessages hands fn every message of mgr: the exchange manager's
+// message observer (internal/exchangeseam), set by client/exchange's init.
+func observeMessages(mgr *exchange.Manager, fn func(exchangeseam.MessageEvent)) (stop func()) {
+	observe, ok := exchangeseam.ObserveMessages.(func(*exchange.Manager, func(exchangeseam.MessageEvent)) func())
+	if !ok {
+		return func() {}
+	}
+	return observe(mgr, fn)
+}
+
+// observe hands fn every message of mgr until the recording ends.
+func (rec *pairRecorder) observe(mgr *exchange.Manager, fn func(exchangeseam.MessageEvent)) {
+	stop := observeMessages(mgr, fn)
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	rec.stop = append(rec.stop, stop)
+}
+
+// observeBLE records every message of a BTP channel's exchange manager:
+// the manager is the attempt's own, opened for this peripheral, so
+// nothing on it belongs to another attempt (PASE and the commissioning
+// steps before the device joins the operational network).
+func (rec *pairRecorder) observeBLE(mgr *exchange.Manager) {
+	if rec == nil || mgr == nil {
+		return
+	}
+	rec.observe(mgr, func(ev exchangeseam.MessageEvent) {
+		rec.mu.Lock()
+		defer rec.mu.Unlock()
+		rec.add(ev)
+	})
 }
 
 // lastFailed is the name of the step that failed last, "" for none.
@@ -441,6 +475,11 @@ func (rec *pairRecorder) message(ev exchangeseam.MessageEvent) {
 	if ev.Secure {
 		rec.sessions[ev.SessionID] = true
 	}
+	rec.add(ev)
+}
+
+// add records ev at header level; rec.mu is held.
+func (rec *pairRecorder) add(ev exchangeseam.MessageEvent) {
 	m := diagreport.Message{
 		At: ev.At, Direction: diagreport.Inbound, Session: diagreport.SessionUnsecured, SessionID: ev.SessionID, Peer: ev.Peer,
 		Exchange: ev.ExchangeID, Initiator: ev.Initiator, ProtocolID: ev.ProtocolID, Opcode: ev.Opcode,
@@ -675,7 +714,11 @@ func environment(c *Controller, ble bool) diagreport.Environment {
 // report: classified, its lists bounded, cut to the size cap; nil for an
 // attempt that reported no step (an argument the entry refused).
 func (rec *pairRecorder) finish(ctx context.Context, err error) *diagreport.Report {
-	for _, stop := range rec.stop {
+	rec.mu.Lock()
+	stops := rec.stop
+	rec.stop = nil
+	rec.mu.Unlock()
+	for _, stop := range stops {
 		stop()
 	}
 	rec.mu.Lock()
