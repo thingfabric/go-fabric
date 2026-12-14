@@ -119,7 +119,7 @@ func (k *reportKeeper) load(ctx context.Context) error {
 		}
 		r, err := diagreport.Parse([]byte(raw))
 		if err != nil {
-			k.log.Warn("matter.controller.diagreport.unreadable", slog.String("id", id), slog.Any("err", err))
+			k.log.Warn("matter.controller.diagreport.unreadable", slog.String("report", id), slog.Any("err", err))
 			continue
 		}
 		k.byKind[r.Kind] = append(k.byKind[r.Kind], r)
@@ -146,7 +146,7 @@ func (k *reportKeeper) add(ctx context.Context, r *diagreport.Report) {
 	k.mu.Unlock()
 	if k.st != nil {
 		if err := k.persist(ctx, r, dropped, index); err != nil {
-			k.log.Warn("matter.controller.diagreport.not_saved", slog.String("id", r.ID), slog.Any("err", err))
+			k.log.Warn("matter.controller.diagreport.not_saved", slog.String("report", r.ID), slog.Any("err", err))
 		}
 	}
 	k.listeners.Emit(k.log, "matter.controller.diagreport.observer_panic", "diagnostic_report", r.Summary())

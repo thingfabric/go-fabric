@@ -97,6 +97,7 @@ nav:
       - Concurrency: guides/concurrency.md
       - Persistence: guides/persistence.md
       - Observability: guides/observability.md
+      - Diagnostic reports: guides/diagnostic-reports.md
       - Intermittently connected devices: guides/icd.md
       - Limits: guides/limits.md
       - Operations: guides/operations.md
