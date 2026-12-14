@@ -23,6 +23,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock"
+
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
@@ -84,7 +86,7 @@ type pairRecorder struct {
 func (c *Controller) newPairRecorder(entry string) *pairRecorder {
 	clk := c.clock
 	if clk == nil {
-		clk = systemClock{}
+		clk = clock.System{}
 	}
 	rec := &pairRecorder{
 		c: c, id: newReportID(), clk: clk, open: map[string]int{}, addrs: map[netip.Addr]bool{}, sessions: map[uint16]bool{},
@@ -99,12 +101,6 @@ func (c *Controller) newPairRecorder(entry string) *pairRecorder {
 	}
 	return rec
 }
-
-// systemClock is the wall clock of a controller built without one (a
-// package test's bare Controller).
-type systemClock struct{ Clock }
-
-func (systemClock) Now() time.Time { return time.Now() }
 
 // newReportID is a random report id: 16 hex digits.
 func newReportID() string {
