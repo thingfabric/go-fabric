@@ -1460,6 +1460,25 @@ func (g *GeneralCommissioning) expireFailSafeArmedOverPASE(ctx context.Context) 
 	g.expireNowLocked(ctx, pairsignal.FailSafeRevoked)
 }
 
+// expireFailSafeOnPASEClosed ends a fail-safe armed over a PASE session
+// once the peer closed that session with CloseSession, with the rollback
+// its timeout runs; a fail-safe armed over CASE is left alone. Mirrors
+// matter.js packages/protocol/src/common/FailsafeContext.ts:77-86 at
+// db91886c (the context ends through #failSafeExpired when the session it
+// was armed over is closed by the peer, unless the fail-safe completed)
+// and connectedhomeip CommissioningWindowManager::OnSessionReleased →
+// ExpireFailSafeIfArmed (src/app/server/CommissioningWindowManager.cpp:623-637
+// at 6170af84). Only the peer's CloseSession ends it here, as in matter.js;
+// connectedhomeip expires on any release of the PASE session.
+func (g *GeneralCommissioning) expireFailSafeOnPASEClosed(ctx context.Context) {
+	g.mu.Lock()
+	if !g.failSafeArmed || !g.failSafeOverPASE {
+		g.mu.Unlock()
+		return
+	}
+	g.expireNowLocked(ctx, pairsignal.FailSafeSessionClosed)
+}
+
 // fabricRemoved expires the fail-safe armed for fabricIndex, a fabric
 // whose row is gone, with the rollback its timeout runs; a fail-safe armed
 // for another fabric, or over PASE before an AddNOC, is left alone. The

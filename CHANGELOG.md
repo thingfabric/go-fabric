@@ -27,6 +27,11 @@ pseudo-version of `main`.
 - `controller`: `New` wraps the configured logger's handler so a running pairing captures its records at debug level; the host's handler still receives only what its own level enables.
 - `node`: `New` wraps the configured logger's handler the same way while a commissioning attempt runs.
 - `bridge`: `CommissioningWindow.EndCommissioning` closes with the reason `commissioned`; a window the attempts limit closes reports `failed-attempts`, and `Node.CloseWindow` `host-closed`.
+- `bridge`: `FailSafeExpirer` gains `ExpireFailSafeOnPASEClosed(ctx)`, which the bridge calls after the peer closed a PASE session. Migration: a host's own `FailSafeExpirer` implements it (`core.FailSafeControl` does).
+
+### Fixed
+
+- `bridge`, `cluster/core`: the peer's CloseSession on the PASE session a fail-safe was armed over ends the fail-safe at once, with the rollback its timeout runs (cause `session-closed`), as matter.js and connectedhomeip do; before, it ran to its timer. A fail-safe armed over CASE is left alone.
 
 ## [0.39.0] — 2026-12-13
 

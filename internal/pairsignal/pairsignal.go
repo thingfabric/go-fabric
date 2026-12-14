@@ -79,10 +79,10 @@ const (
 
 // The causes a fail-safe ends with (concept v14 §D.2; the entry points of
 // the fact note §1.4). FailSafeFabricRemoved is this module's own cause:
-// connectedhomeip leaves the fail-safe alone when a fabric is removed. The
-// peer's CloseSession on the PASE session has no cause constant: it
-// arrives as [PeerClosedSession], and the recorder derives
-// "session-closed" from it.
+// connectedhomeip leaves the fail-safe alone when a fabric is removed.
+// FailSafeSessionClosed is the peer's CloseSession on the PASE session the
+// fail-safe was armed over, which also arrives as [PeerClosedSession]
+// just before.
 const (
 	FailSafeTimer         = "timer-expired"
 	FailSafeCumulative    = "max-cumulative"
@@ -91,6 +91,7 @@ const (
 	FailSafeShutdown      = "shutdown"
 	FailSafeFabricRemoved = "fabric-removed"
 	FailSafeCommissioned  = "commissioned"
+	FailSafeSessionClosed = "session-closed"
 )
 
 // Event is one signal. The fields a kind does not name are zero.

@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"context"
 	"log/slog"
 	"net"
 	"strconv"
@@ -332,7 +333,8 @@ func (b *Bridge) handleSecureChannelStatusReport(src net.Addr, requestHdr *messa
 			slog.Int("session_id", int(requestHdr.SessionID)))
 		return nil
 	}
-	b.pairSignal(pairsignal.Event{Kind: pairsignal.PeerClosedSession, PASE: b.sessionIsPASE(requestHdr.SessionID), SessionID: uint16(requestHdr.SessionID), Peer: srcString(src), Transport: transportOf(src)})
+	pase := b.sessionIsPASE(requestHdr.SessionID)
+	b.pairSignal(pairsignal.Event{Kind: pairsignal.PeerClosedSession, PASE: pase, SessionID: uint16(requestHdr.SessionID), Peer: srcString(src), Transport: transportOf(src)})
 	// The fabric is read before the close takes the session away.
 	detail := b.sessionEventDetail(requestHdr.SessionID, map[string]string{
 		diagevent.DetailPeer:      srcString(src),
@@ -348,6 +350,9 @@ func (b *Bridge) handleSecureChannelStatusReport(src net.Addr, requestHdr *messa
 	b.logger.Info("matter.rx.sc.close_session",
 		slog.String("src", srcString(src)),
 		slog.Int("session_id", int(requestHdr.SessionID)))
+	if pase {
+		b.expireFailSafeOnPASEClosed()
+	}
 	b.diagRing().Record(diagevent.Event{
 		Kind:     diagevent.KindSession,
 		Severity: diagevent.SeverityInfo,
@@ -526,4 +531,19 @@ func (b *Bridge) closeSecureSessionsForShutdown() {
 		b.logger.Warn("matter.bridge.stop.session_close_timeout",
 			slog.Duration("budget", stopSessionCloseBudget))
 	}
+}
+
+// expireFailSafeOnPASEClosed ends the fail-safe armed over the PASE session
+// the peer just closed with CloseSession: matter.js ends the fail-safe
+// context when the session it was armed over is closed by the peer
+// (packages/protocol/src/common/FailsafeContext.ts:77-86 at db91886c),
+// connectedhomeip when the PASE session is released
+// (src/app/server/CommissioningWindowManager.cpp:623-637 at 6170af84).
+// A fail-safe armed over CASE is the expirer's to leave alone.
+func (b *Bridge) expireFailSafeOnPASEClosed() {
+	w := b.CommissioningWindow()
+	if w == nil || w.failSafeExpirer == nil {
+		return
+	}
+	w.failSafeExpirer.ExpireFailSafeOnPASEClosed(context.Background())
 }

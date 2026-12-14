@@ -51,6 +51,11 @@ type FailSafeChecker interface {
 // be goroutine-safe.
 type FailSafeExpirer interface {
 	ExpireFailSafeArmedOverPASE(ctx context.Context)
+	// ExpireFailSafeOnPASEClosed ends a fail-safe armed over a PASE
+	// session the peer closed with CloseSession, with the rollback its
+	// timeout runs (matter.js FailsafeContext.ts:77-86 at db91886c); the
+	// bridge calls it after it closed that session.
+	ExpireFailSafeOnPASEClosed(ctx context.Context)
 }
 
 // PaseVerifierInstaller is the optional daemon-side hook CommissioningWindow
