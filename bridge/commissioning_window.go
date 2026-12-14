@@ -191,7 +191,7 @@ type CommissioningWindow struct {
 
 	// transitions are the callbacks every change of the window's state
 	// runs ([CommissioningWindow.OnTransition]), in registration order.
-	transitions observe.Listeners[struct{}]
+	transitions observe.Listeners[WindowState]
 	// log is the logger a transition callback's panic is logged to: the
 	// bridge's, set when the window is attached; nil logs to
 	// slog.Default.
@@ -398,7 +398,7 @@ func (w *CommissioningWindow) OnTransition(fn func()) (stop func()) {
 	if fn == nil {
 		return func() {}
 	}
-	return w.transitions.Add(func(struct{}) { fn() })
+	return w.transitions.Add(func(WindowState) { fn() })
 }
 
 // IsOpen reports whether a commissioning window is open, whoever opened it:
@@ -483,6 +483,22 @@ const (
 func (w *CommissioningWindow) Snapshot() WindowState {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
+	return w.snapshotLocked()
+}
+
+// onTransitionState is [CommissioningWindow.OnTransition] with the state
+// the transition left, taken under the lock where it changed — not read
+// again when the callback runs, when a later transition may have moved it
+// (the node's pairing recorder, internal/bridgeseam).
+func (w *CommissioningWindow) onTransitionState(fn func(WindowState)) (stop func()) {
+	if fn == nil {
+		return func() {}
+	}
+	return w.transitions.Add(fn)
+}
+
+// snapshotLocked is [CommissioningWindow.Snapshot]; caller holds w.mu.
+func (w *CommissioningWindow) snapshotLocked() WindowState {
 	st := WindowState{
 		Open:          w.open,
 		Own:           w.open && w.own,
@@ -1397,6 +1413,7 @@ func (w *CommissioningWindow) FabricRemoved(fabricIndex datatype.FabricIndex) {
 // endTransition.
 func (w *CommissioningWindow) transitionHooks() func() {
 	own := w.onStateChanged
+	state := w.snapshotLocked()
 	if w.running == 0 {
 		w.settled = make(chan struct{})
 	}
@@ -1407,7 +1424,7 @@ func (w *CommissioningWindow) transitionHooks() func() {
 		if own != nil {
 			own()
 		}
-		w.transitions.Emit(w.log.Load(), "matter.window.observer.panic", "window_transition", struct{}{})
+		w.transitions.Emit(w.log.Load(), "matter.window.observer.panic", "window_transition", state)
 	}
 }
 

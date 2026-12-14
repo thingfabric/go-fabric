@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"strconv"
 
+	"thingfabric.dev/go-fabric/cluster/core"
 	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
@@ -82,7 +83,7 @@ func commandOf(e pairsignal.Event, secrets func(...string)) (cmd diagreport.Comm
 			n := len(req.Credentials)
 			cmd.SSID, cmd.CredentialBytes = string(req.Ssid), &n
 			if n > 0 {
-				secrets(string(req.Credentials), hex.EncodeToString(req.Credentials), strconv.Quote(string(req.Credentials)))
+				secrets(credentialForms(req.Credentials)...)
 			}
 		}
 	}
@@ -100,6 +101,14 @@ func commandOf(e pairsignal.Event, secrets func(...string)) (cmd diagreport.Comm
 			cmd.DebugText = v.DebugText
 		} else if v, ok := specserver.RequestOf[gencommdef.SetTcAcknowledgementsResponse](resp); ok {
 			code(uint8(v.ErrorCode))
+		} else if v, ok := specserver.RequestOf[core.NOCResponse](resp); ok {
+			// The server's own response type (cluster/core
+			// OperationalCredentials.handleAddNOC).
+			code(uint8(v.StatusCode))
+			cmd.DebugText = v.DebugText
+			if v.StatusCode == opcredsdef.NodeOperationalCertStatusOk {
+				fabric = uint8(v.FabricIndex)
+			}
 		} else if v, ok := specserver.RequestOf[opcredsdef.NocResponse](resp); ok {
 			code(uint8(v.StatusCode))
 			if v.DebugText != nil {
@@ -127,4 +136,10 @@ func commandOf(e pairsignal.Event, secrets func(...string)) (cmd diagreport.Comm
 		}
 	}
 	return cmd, fabric, true
+}
+
+// credentialForms are the forms a Wi-Fi credential may take in a log
+// line: raw, hex and quoted.
+func credentialForms(c []byte) []string {
+	return []string{string(c), hex.EncodeToString(c), strconv.Quote(string(c))}
 }

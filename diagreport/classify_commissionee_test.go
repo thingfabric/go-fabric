@@ -110,6 +110,7 @@ func TestClassifyCommissionee(t *testing.T) {
 		{"joined, no address", &diagreport.Commissionee{Attempts: established(), FailSafe: armedOnPASE("timer-expired", 61), Commands: append(attest, ok("AddNOC", 7), ok("AddOrUpdateWiFiNetwork", 8), ok("ConnectNetwork", 9)), Handover: &diagreport.Handover{Shape: "concurrent", ConnectNetworkAt: at(9)}}, diagreport.CodeNetworkIPFailed, "no usable IPv6", ""},
 		{"joined, address, no Sigma1", &diagreport.Commissionee{Attempts: established(), FailSafe: armedOnPASE("timer-expired", 61), Commands: append(attest, ok("AddNOC", 7), ok("AddOrUpdateWiFiNetwork", 8), ok("ConnectNetwork", 9)), Handover: &diagreport.Handover{Shape: "concurrent", AddressAt: at(12)}}, diagreport.CodeControllerNeverOperational, "no CASE Sigma1", ""},
 		{"Sigma1, CASE failed", &diagreport.Commissionee{Attempts: established(), FailSafe: armedOnPASE("timer-expired", 61), Commands: append(attest, ok("AddNOC", 7)), Operational: diagreport.Operational{Sigma1At: at(20), CASEFailure: &diagreport.StatusReport{General: 1, ProtocolID: 0, Code: 1}}}, diagreport.CodeInternal, "Sigma1", ""},
+		{"IP attempt, stray BLE drop", &diagreport.Commissionee{Attempts: established(), FailSafe: armedOnPASE("timer-expired", 61), Commands: attest, WindowBLE: bleClosed("remote-disconnected", 5)}, diagreport.CodeControllerStoppedAfterAttestation, "Radio: ip.", ""},
 		{"Sigma1, handshake unfinished", &diagreport.Commissionee{Attempts: established(), FailSafe: armedOnPASE("timer-expired", 61), Commands: append(attest, ok("AddNOC", 7)), Operational: diagreport.Operational{Sigma1At: at(20)}}, diagreport.CodeControllerNeverOperational, "never finished", ""},
 		{"CASE, no complete", &diagreport.Commissionee{Attempts: established(), FailSafe: armedOnPASE("timer-expired", 61), Commands: append(attest, ok("AddNOC", 7)), Operational: diagreport.Operational{Sigma1At: at(20), CASEAt: at(21)}}, diagreport.CodeCommissioningCompleteMissing, "no CommissioningComplete", ""},
 		{"complete refused", &diagreport.Commissionee{Attempts: established(), FailSafe: armedOnPASE("timer-expired", 61), Commands: append(attest, ok("AddNOC", 7), diagreport.Command{At: at(22), Name: "CommissioningComplete", Code: u8(3)})}, diagreport.CodeCommissioningCompleteMissing, "refused", ""},
@@ -156,9 +157,10 @@ func TestCommissioneePublic(t *testing.T) {
 	t.Parallel()
 	r := device(&diagreport.Commissionee{
 		Window:        diagreport.Window{Kind: "enhanced", Opened: t0, Discriminator: u16(1234), Transports: []string{"ip"}},
-		Advertisement: diagreport.Advertisement{DNSSD: true, Instance: "0123456789ABCDEF", CommissioningMode: 2},
+		Advertisement: diagreport.Advertisement{DNSSD: true, Instance: "0123456789ABCDEF", CommissioningMode: 2, Discriminator: u16(3841)},
 		Attempts:      []diagreport.PASEAttempt{{Start: t0, Peer: "[fe80::1]:5540", Transport: "ip", Result: diagreport.AttemptEstablished}},
 		BLE:           []diagreport.BLEEvent{{At: t0, Kind: "connected", Peer: "11:22:33:44:55:66"}},
+		WindowBLE:     []diagreport.BLEEvent{{At: t0, Kind: "closed", Peer: "66:55:44:33:22:11", Reason: "remote-disconnected"}},
 		Commands: []diagreport.Command{
 			{At: at(2), Name: "AddOrUpdateWiFiNetwork", SSID: "HomeNet"},
 			{At: at(3), Name: "ConnectNetwork", Code: u8(12), DebugText: "join HomeNet failed"},
@@ -172,7 +174,7 @@ func TestCommissioneePublic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, leak := range []string{"HomeNet", "0123456789ABCDEF", "fe80::1", "11:22:33:44:55:66", "1234"} {
+	for _, leak := range []string{"HomeNet", "0123456789ABCDEF", "fe80::1", "11:22:33:44:55:66", "1234", "3841", "66:55:44:33:22:11"} {
 		if strings.Contains(string(b), leak) {
 			t.Errorf("public report holds %q", leak)
 		}

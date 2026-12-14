@@ -65,6 +65,11 @@ const (
 	// WiFiConnect: the Wi-Fi driver answered a ConnectNetwork (Code the
 	// NetworkingStatus, ErrorValue, DebugText, Duration).
 	WiFiConnect Kind = "wifi-connect"
+	// Secret: a request carries a secret value (Secret), handed over
+	// before the request is handled, so the capture scrubs it from every
+	// log line the handling writes (the Wi-Fi credentials of
+	// AddOrUpdateWiFiNetwork).
+	Secret Kind = "secret"
 	// BTP: a BLE connection event (Stage the transport/btp EventKind:
 	// "connected", "handshake-request", "session", "closed"; Cause the
 	// close reason; Peer the central; Versions, MTU, LinkMTU, Window,
@@ -112,6 +117,8 @@ type Event struct {
 	// read the few it keeps (an ArmFailSafe's expiry, AddNOC's
 	// AdminVendorID); never recorded whole.
 	Fields any
+	// Secret is a [Secret] event's value.
+	Secret []byte
 	// Response is the command's response struct, for the recorder to read
 	// the scalars it keeps.
 	Response    any

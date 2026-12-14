@@ -35,6 +35,10 @@ const (
 	// successful Wi-Fi join, up to addressWait.
 	addressPoll = time.Second
 	addressWait = 30 * time.Second
+	// windowRing is how many log records at Info and above the recorder
+	// keeps while a window is open and no attempt runs; an attempt
+	// captures down to Debug from its start, the ring before it included.
+	windowRing = 200
 )
 
 // The node's diagnostic report store keys and log messages
@@ -76,7 +80,9 @@ type pairRecorder struct {
 	// past are the window's earlier attempts, for the window's report.
 	past []diagreport.PASEAttempt
 	cur  *attemptRec
-	logs diagrecord.Bounded[diagreport.LogRecord]
+	// winBLE are BLE events that belong to no BLE attempt (WindowBLE).
+	winBLE []diagreport.BLEEvent
+	logs   diagrecord.Bounded[diagreport.LogRecord]
 	// base are the window's secrets (the passcode, its codes), extra an
 	// attempt's (Wi-Fi credentials); scrub is both.
 	base, extra []string
@@ -164,13 +170,33 @@ func fmtPasscode(p uint32) string {
 }
 
 // startCaptureLocked begins a report: a new id, an empty log, the
-// recorder in the hub.
-func (rec *pairRecorder) startCaptureLocked() {
+// recorder in the hub — for an attempt (attempt) down to Debug, for a
+// window with no attempt running at Info into a short ring, so an open
+// window does not turn the node's Debug logging on for its whole life.
+func (rec *pairRecorder) startCaptureLocked(attempt bool) {
 	rec.id = diagrecord.NewReportID()
-	rec.logs = diagrecord.Bounded[diagreport.LogRecord]{}
-	if !rec.capturing && rec.hub != nil {
+	level := slog.LevelInfo
+	rec.logs = diagrecord.Ring[diagreport.LogRecord](windowRing)
+	if attempt {
+		level, rec.logs = slog.LevelDebug, diagrecord.Bounded[diagreport.LogRecord]{}
+	}
+	if rec.hub != nil {
 		rec.capturing = true
-		rec.hub.Add(rec)
+		rec.hub.AddAt(rec, level)
+	}
+}
+
+// captureAttemptLocked moves a window's capture to an attempt's: down to
+// Debug from here, the window's ring kept as the log's start.
+func (rec *pairRecorder) captureAttemptLocked() {
+	ring := rec.logs.Items()
+	rec.logs = diagrecord.Bounded[diagreport.LogRecord]{}
+	for i := range ring {
+		rec.logs.Add(ring[i])
+	}
+	if rec.hub != nil {
+		rec.capturing = true
+		rec.hub.AddAt(rec, slog.LevelDebug)
 	}
 }
 
@@ -185,8 +211,12 @@ func (rec *pairRecorder) stopCaptureLocked() {
 
 // window records a window transition: an open starts the window's
 // recording, a close ends it with its reason.
-func (rec *pairRecorder) window(win *bridge.CommissioningWindow, h *commissioningHost) {
-	st := win.Snapshot()
+//
+// st is the state the transition left (bridge.CommissioningWindow's
+// transition hook), not the window's live state: a later transition —
+// an administrator's window replacing the node's own — may have moved
+// that before this runs.
+func (rec *pairRecorder) window(win *bridge.CommissioningWindow, st bridge.WindowState, h *commissioningHost) {
 	secrets := rec.n.windowSecrets()
 	now := rec.clk.Now()
 	var snap WindowSnapshot
@@ -209,7 +239,8 @@ func (rec *pairRecorder) window(win *bridge.CommissioningWindow, h *commissionin
 			rec.win = &diagreport.Window{Opened: now}
 			rec.past = nil
 			if rec.cur == nil {
-				rec.startCaptureLocked()
+				rec.startCaptureLocked(false)
+				rec.winBLE = nil
 			}
 		}
 		rec.base = secrets
@@ -231,7 +262,7 @@ func (rec *pairRecorder) window(win *bridge.CommissioningWindow, h *commissionin
 			}
 		}
 		rec.adv = diagreport.Advertisement{
-			DNSSD: snap.CommissioningMode != 0, CommissioningMode: snap.CommissioningMode, Discriminator: snap.Discriminator,
+			DNSSD: snap.CommissioningMode != 0, CommissioningMode: snap.CommissioningMode, Discriminator: new(snap.Discriminator),
 			VendorID: uint16(h.advert.VendorID), ProductID: h.advert.ProductID,
 		}
 		rec.adv.Instance = instance
@@ -288,15 +319,22 @@ func (rec *pairRecorder) signal(e pairsignal.Event) {
 		if a := rec.cur; a != nil && e.PASE && a.closed.IsZero() {
 			a.closed = e.At
 		}
+	case pairsignal.Secret:
+		if rec.capturing && len(e.Secret) > 0 {
+			rec.addSecretsLocked(credentialForms(e.Secret)...)
+		}
 	case pairsignal.Sigma1Received:
-		if a := rec.cur; a != nil && a.armed && a.op.Sigma1At.IsZero() {
+		// Only after AddNOC: before it a Sigma1 is another fabric's — a
+		// multi-admin commissioning while an earlier fabric reconnects.
+		// The responder does not know the fabric at Sigma1 yet.
+		if a := rec.cur; a != nil && a.armed && a.fabric != 0 && a.op.Sigma1At.IsZero() {
 			a.op.Sigma1At = e.At
 			if a.handover != nil && a.handover.Sigma1At.IsZero() {
 				a.handover.Sigma1At = e.At
 			}
 		}
 	case pairsignal.CASEFailed:
-		if a := rec.cur; a != nil && a.armed && a.op.CASEFailure == nil {
+		if a := rec.cur; a != nil && a.armed && a.fabric != 0 && a.op.CASEFailure == nil {
 			a.op.CASEFailure = &diagreport.StatusReport{General: e.General, ProtocolID: 0, Code: e.Code}
 		}
 	}
@@ -310,7 +348,9 @@ func (rec *pairRecorder) beginLocked(e pairsignal.Event) *attemptRec {
 	if rec.win == nil {
 		// An attempt outside a recorded window (a PASE request after the
 		// window closed): recorded on its own.
-		rec.startCaptureLocked()
+		rec.startCaptureLocked(true)
+	} else {
+		rec.captureAttemptLocked()
 	}
 	a := &attemptRec{start: e.At}
 	a.pase = diagreport.PASEAttempt{Start: e.At, Peer: e.Peer, Transport: nonEmptyString(e.Transport, "ip"), Result: diagreport.AttemptRunning}
@@ -323,12 +363,18 @@ func (rec *pairRecorder) beginLocked(e pairsignal.Event) *attemptRec {
 func (rec *pairRecorder) btpLocked(e pairsignal.Event) {
 	ev := diagreport.BLEEvent{At: e.At, Kind: e.Stage, Peer: e.Peer, Versions: e.Versions, RequestMTU: e.MTU, LinkMTU: e.LinkMTU, Window: e.Window, SegmentSize: e.SegmentSize, Reason: e.Cause}
 	a := rec.cur
-	if a == nil {
-		if e.Stage != "connected" {
-			return
-		}
+	if a == nil && e.Stage == "connected" {
 		a = rec.beginLocked(e)
 		a.pase.Transport = "ble"
+	}
+	if a == nil || a.pase.Transport != "ble" {
+		// A central's event while no BLE attempt runs — a stray connect
+		// or drop while an attempt runs over IP: the window's evidence,
+		// never the attempt's radio state.
+		if rec.win != nil && len(rec.winBLE) < 64 {
+			rec.winBLE = append(rec.winBLE, ev)
+		}
+		return
 	}
 	if len(a.ble) < 64 {
 		a.ble = append(a.ble, ev)
@@ -345,6 +391,10 @@ func (rec *pairRecorder) btpLocked(e pairsignal.Event) {
 	}
 }
 
+// paseStages name the bridge's PASE stages (bridge/securechannel.go
+// handlePase) by their opcode names.
+var paseStages = map[string]string{"pbkdf_param_req": "PBKDFParamRequest", "pake1": "Pake1", "pake3": "Pake3"}
+
 // opcodeNames name the PASE messages the recorder notes.
 var opcodeNames = map[uint8]string{0x20: "PBKDFParamRequest", 0x21: "PBKDFParamResponse", 0x22: "Pake1", 0x23: "Pake2", 0x24: "Pake3", 0x40: "StatusReport"}
 
@@ -358,6 +408,9 @@ func (rec *pairRecorder) paseLocked(e pairsignal.Event) {
 			}
 		}
 		return
+	}
+	if name, ok := paseStages[e.Stage]; ok {
+		e.Stage = name
 	}
 	a := rec.cur
 	if a == nil {
@@ -469,7 +522,7 @@ func (rec *pairRecorder) failSafeLocked(e pairsignal.Event) {
 				rec.timer.Stop()
 			}
 			a.pase.Result = diagreport.AttemptEstablished
-			rec.markRunningLocked()
+			rec.markRunningLocked("")
 		}
 		if len(a.failSafe) < 64 {
 			a.failSafe = append(a.failSafe, ev)
@@ -491,6 +544,9 @@ func (rec *pairRecorder) failSafeLocked(e pairsignal.Event) {
 		a.pase.FailSafeEnd = "session-closed"
 	}
 	if e.Cause == pairsignal.FailSafeCommissioned {
+		// The marker now says commissioned: a restart in the wait for the
+		// first subscription keeps a succeeded report, not a cancelled one.
+		rec.markRunningLocked(pairsignal.FailSafeCommissioned)
 		if !a.op.SubscriptionAt.IsZero() {
 			rec.finishLocked()
 			return
@@ -603,7 +659,7 @@ func (rec *pairRecorder) pollAddress(a *attemptRec, since time.Time) {
 func (rec *pairRecorder) caseOpened(fabric uint8) {
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
-	if a := rec.cur; a != nil && a.armed && a.op.CASEAt.IsZero() && (a.fabric == 0 || a.fabric == fabric) {
+	if a := rec.cur; a != nil && a.armed && a.op.CASEAt.IsZero() && a.fabric != 0 && a.fabric == fabric {
 		a.op.CASEAt = rec.clk.Now()
 	}
 }
@@ -614,7 +670,7 @@ func (rec *pairRecorder) subscribed(fabric uint8) {
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
 	a := rec.cur
-	if a == nil || !a.op.SubscriptionAt.IsZero() || (a.fabric != 0 && a.fabric != fabric) {
+	if a == nil || !a.op.SubscriptionAt.IsZero() || a.fabric == 0 || a.fabric != fabric {
 		return
 	}
 	a.op.SubscriptionAt = rec.clk.Now()
@@ -682,7 +738,7 @@ func (rec *pairRecorder) finishLocked() {
 	armed := a.armed
 	rec.queue.run(func() { rec.keepReport(r, armed) })
 	if rec.win != nil {
-		rec.startCaptureLocked()
+		rec.startCaptureLocked(false)
 	}
 	rec.stopCaptureLocked()
 }
@@ -707,6 +763,7 @@ func (rec *pairRecorder) bodyLocked() *diagreport.Commissionee {
 		c.Window.Transports = append([]string(nil), rec.win.Transports...)
 	}
 	c.Attempts = append([]diagreport.PASEAttempt(nil), rec.past...)
+	c.WindowBLE = append([]diagreport.BLEEvent(nil), rec.winBLE...)
 	return c
 }
 
@@ -756,15 +813,20 @@ type runningMarker struct {
 	Start time.Time `json:"start"`
 	// Window is the window's kind.
 	Window string `json:"window,omitempty"`
+	// End is "commissioned" once CommissioningComplete succeeded, the
+	// attempt waiting for its first subscription.
+	End string `json:"end,omitempty"`
+	// AdminVendorID is AddNOC's, once it succeeded.
+	AdminVendorID *uint16 `json:"admin_vendor_id,omitempty"`
 }
 
 // markRunningLocked persists the marker of the attempt that just armed the
-// fail-safe.
-func (rec *pairRecorder) markRunningLocked() {
+// fail-safe, or rewrites it with the attempt's end.
+func (rec *pairRecorder) markRunningLocked(end string) {
 	if rec.n.st == nil || rec.cur == nil {
 		return
 	}
-	m := runningMarker{ID: rec.id, Start: rec.cur.start}
+	m := runningMarker{ID: rec.id, Start: rec.cur.start, End: end, AdminVendorID: rec.cur.admin}
 	if rec.win != nil {
 		m.Window = rec.win.Kind
 	}
@@ -793,11 +855,20 @@ func (rec *pairRecorder) restarted(ctx context.Context) {
 	var m runningMarker
 	if json.Unmarshal([]byte(v), &m) == nil && m.ID != "" {
 		now := rec.clk.Now()
+		c := &diagreport.Commissionee{Window: diagreport.Window{Kind: m.Window}, End: "restart", Ecosystem: "unknown"}
+		outcome := diagreport.OutcomeCancelled
+		if m.End == pairsignal.FailSafeCommissioned {
+			// Commissioned; only the wait for the first subscription was
+			// cut short.
+			outcome, c.End = diagreport.OutcomeSucceeded, m.End
+		}
+		if m.AdminVendorID != nil {
+			c.AdminVendorID, c.Ecosystem = m.AdminVendorID, nonEmptyString(diagreport.EcosystemOf(*m.AdminVendorID), "unknown")
+		}
 		r := &diagreport.Report{
 			Schema: diagreport.SchemaID, Kind: diagreport.KindPairing, ID: m.ID, Role: diagreport.RoleDevice,
-			Start: m.Start, End: now, Outcome: diagreport.OutcomeCancelled, Module: diagrecord.ModuleInfo(), Salt: diagrecord.NewSalt(),
-			Steps:        []diagreport.Step{},
-			Commissionee: &diagreport.Commissionee{Window: diagreport.Window{Kind: m.Window}, End: "restart", Ecosystem: "unknown"},
+			Start: m.Start, End: now, Outcome: outcome, Module: diagrecord.ModuleInfo(), Salt: diagrecord.NewSalt(),
+			Steps: []diagreport.Step{}, Commissionee: c,
 		}
 		rec.keepReport(r, true) //nolint:contextcheck // a kept report is written under the node's lifetime (keepReport), not a caller's context
 		return

@@ -66,14 +66,21 @@ type Options struct {
 	// TimeSource paces the session's timers; nil is [clock.System].
 	TimeSource clock.Clock
 	Logger     *slog.Logger
-	// Observe, when set, receives the peripheral side's connection events
-	// ([Accept]): the connect, the handshake request, the established
-	// session and the close with its typed reason. It runs inline, outside
-	// the server's lock, and must not block.
-	Observe func(Event)
+	// Observer, when set, receives the peripheral side's connection
+	// events ([Accept]): the connect, the handshake request, the
+	// established session and the close with its typed reason. An
+	// interface, not a func field, so Options stays comparable.
+	Observer Observer
 }
 
-// EventKind names a BTP connection event ([Options].Observe).
+// Observer receives a peripheral's BTP connection events ([Options]).
+// ObserveBTP runs inline on the connection's goroutine, outside the
+// server's lock, and must not block.
+type Observer interface {
+	ObserveBTP(e Event)
+}
+
+// EventKind names a BTP connection event ([Options].Observer).
 type EventKind string
 
 // The BTP connection events.
@@ -125,7 +132,7 @@ const (
 	CloseIndicateFailed CloseReason = "gatt-indicate-failed"
 )
 
-// Event is one BTP connection event ([Options].Observe). It carries the
+// Event is one BTP connection event ([Options].Observer). It carries the
 // header-level facts only, never a segment's payload.
 type Event struct {
 	At   time.Time

@@ -103,6 +103,11 @@ func (rd radio) failedBefore(t time.Time) bool {
 
 func radioOf(c *Commissionee, a *PASEAttempt) radio {
 	rd := radio{ble: (a != nil && a.Transport == "ble") || (a == nil && slices.Contains(c.Window.Transports, "ble"))}
+	if a != nil && a.Transport != "ble" {
+		// An attempt over IP has no radio state: a central's events while
+		// it ran are the window's (WindowBLE).
+		return rd
+	}
 	for i := range c.BLE {
 		e := &c.BLE[i]
 		rd.ble = true

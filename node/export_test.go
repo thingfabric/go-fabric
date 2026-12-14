@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 )
 
 // SetGroupSendAddr makes n's Start bind its group send socket at addr.
@@ -140,3 +141,28 @@ func RollBackCredentials(ctx context.Context, n *Node, fabricIndex datatype.Fabr
 // RecordDiagnostic records e in n's diagnostic ring, the log DiagnosticLogs
 // serves.
 func RecordDiagnostic(n *Node, e DiagnosticEvent) { n.diagRing.Record(e) }
+
+// PairSignal hands e to n's pairing recorder, as the bridge and the core
+// servers do.
+func PairSignal(n *Node, e pairsignal.Event) { n.pairRec.signal(e) }
+
+// PairCASEOpened and PairSubscribed report a CASE session and a
+// subscription on fabric to n's pairing recorder, as sessionEvents does.
+func PairCASEOpened(n *Node, fabric uint8) { n.pairRec.caseOpened(fabric) }
+
+// PairSubscribed: see PairCASEOpened.
+func PairSubscribed(n *Node, fabric uint8) { n.pairRec.subscribed(fabric) }
+
+// PairFlush waits for the pairing recorder's queue to run what it holds.
+func PairFlush(n *Node) {
+	done := make(chan struct{})
+	n.pairRec.queue.run(func() { close(done) })
+	<-done
+}
+
+// PairRestarted runs the recorder's restart check, as New does at a start.
+func PairRestarted(n *Node) { n.pairRec.restarted(context.Background()) }
+
+// PairLog logs msg at Debug through n's logger, which the pairing
+// recorder's capture wraps.
+func PairLog(n *Node, msg string) { n.logger.Debug(msg) }

@@ -64,14 +64,15 @@ its own.
 | Section | Content |
 | --- | --- |
 | `commissionee.window` | basic or enhanced, opened and closed, **why it closed** (`timeout`, `commissioned`, `failed-attempts`, `revoked`, `replaced`, `host-closed`, `blocked`, `open-failed`, `shutdown`), the timeout, the transports (IP, BLE), the administrator that opened it, the failed attempts it counted; an enhanced window's discriminator — never its verifier, salt or iterations |
-| `commissionee.advertisement` | the commissionable record (instance, CM, discriminator, VID/PID) and whether the window was on BLE |
+| `commissionee.advertisement` | the commissionable record (instance, CM, discriminator, VID/PID) and whether the window was on BLE; the public variant drops the discriminator |
 | `commissionee.attempts` | each PASE attempt: transport, peer, the last message each way, the result and its sub-signal (`peer-rejected-confirmation`, `confirmation-mismatch`, `peer-cancelled`, `timer`, `malformed`, `no-request`, a refusal's reason), the peer's StatusReport, and how a fail-safe it armed ended |
 | `commissionee.fail_safe` | every arm and extension (on PASE or by ArmFailSafe, the seconds) and the end **with its cause**: `timer-expired`, `max-cumulative`, `disarmed` (ArmFailSafe 0), `revoked`, `shutdown`, `restart`, `fabric-removed`, `commissioned`; at an end that was not a timer's, both timers' rest |
 | `commissionee.commands` | every command of GeneralCommissioning, OperationalCredentials, NetworkCommissioning and AdministratorCommissioning the node answered, with the answer (IM status, the ErrorCode, StatusCode or NetworkingStatus, error value, debug text); of a request only what is no secret: ArmFailSafe's expiry, AddNOC's AdminVendorID, NOC length and whether an ICAC came, AddOrUpdateWiFiNetwork's SSID and credential length |
 | `commissionee.network` | each Wi-Fi connect result as the driver answered it — status, error value (wpa_supplicant's 802.11 reason), debug text, duration — recorded when the server received it, because the NetworkCommissioning attributes are cleared on a rollback |
 | `commissionee.ble` | the BLE connection at header level: connect, handshake request (versions, MTU, window), session (link MTU, segment size), close with connectedhomeip's typed reason (`central-unsubscribed`, `remote-device-disconnected`, `app-closed-connection`, `receive-timed-out`, `incompatible-protocol-versions`, `fragment-ack-timed-out`, `protocol-error`, `gatt-indicate-failed`); never a characteristic's payload |
+| `commissionee.window_ble` | BLE connection events that belong to no BLE attempt — a central that connected or dropped while an attempt ran over IP: evidence only, never the attempt's radio state |
 | `commissionee.handover` | over BLE: when ConnectNetwork came, when the host had a usable IPv6 address, when BLE closed and why, when the first Sigma1 came |
-| `commissionee.operational` | the first Sigma1, CASE on the new fabric (or the status the responder refused it with), the first subscription (waited for 30 s after CommissioningComplete, never a reason to fail) |
+| `commissionee.operational` | the first Sigma1, CASE on the new fabric (or the status the responder refused it with), the first subscription (waited for 30 s after CommissioningComplete, never a reason to fail); only after AddNOC, and CASE and the subscription only on the fabric AddNOC added — another fabric reconnecting meanwhile is not the attempt's. A restart in the 30 s wait keeps a succeeded report |
 | `commissionee.admin_vendor_id`, `ecosystem` | AddNOC's AdminVendorID and its ecosystem — the one identification of the commissioner a device has; `unknown` before AddNOC |
 
 The device-side classifier reads three axes: the furthest commissioning
@@ -103,7 +104,14 @@ status, the error value and the debug text, and classifies from them.
 
 What the capture never holds: the node's passcode, its QR payload and
 manual code (the configured ones and an open window's), the Wi-Fi
-credentials, an OpenCommissioningWindow verifier and salt, BLE payloads.
+credentials (handed to the capture before AddOrUpdateWiFiNetwork is
+handled, so a line the handling logs is scrubbed too), an
+OpenCommissioningWindow verifier and salt, BLE payloads.
+
+The node's log is captured down to Debug only from an attempt's start.
+While a window is open and no attempt runs, the capture keeps the last
+200 records at Info and above, which become the start of the next
+attempt's log; an open window does not turn Debug logging on.
 
 ```go
 n.OnDiagnosticReport(func(s node.DiagnosticReportSummary) {

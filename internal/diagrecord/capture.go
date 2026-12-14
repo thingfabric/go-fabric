@@ -49,24 +49,36 @@ const (
 )
 
 // Bounded keeps the first [KeepHead] and the last [KeepTail] entries it is
-// given and counts the others in Dropped.
+// given and counts the others in Dropped; [Ring] bounds it otherwise.
 type Bounded[T any] struct {
 	head    []T
 	tail    []T // a ring once full; next is its oldest entry
 	next    int
 	Dropped int
+	// ring marks a Bounded from [Ring]: no head, tailN the last kept.
+	ring  bool
+	tailN int
+}
+
+// Ring is a Bounded that keeps only the last n entries.
+func Ring[T any](n int) Bounded[T] {
+	return Bounded[T]{ring: true, tailN: max(1, n)}
 }
 
 // Add keeps v, or counts an entry dropped.
 func (b *Bounded[T]) Add(v T) {
+	headN, tailN := KeepHead, KeepTail
+	if b.ring {
+		headN, tailN = 0, b.tailN
+	}
 	switch {
-	case len(b.head) < KeepHead:
+	case len(b.head) < headN:
 		b.head = append(b.head, v)
-	case len(b.tail) < KeepTail:
+	case len(b.tail) < tailN:
 		b.tail = append(b.tail, v)
 	default:
 		b.tail[b.next] = v
-		b.next = (b.next + 1) % KeepTail
+		b.next = (b.next + 1) % tailN
 		b.Dropped++
 	}
 }
@@ -91,47 +103,90 @@ type Capturer interface {
 }
 
 // Hub is the set of running recorders a role's log handler copies records
-// to.
+// to, each from its own level up.
 type Hub struct {
 	running atomic.Int32
-	mu      sync.Mutex
-	recs    []Capturer
+	// min is the lowest level a running recorder takes.
+	min  atomic.Int64
+	mu   sync.Mutex
+	recs []hubEntry
 }
 
-// Add starts copying records to rec.
-func (h *Hub) Add(rec Capturer) {
+// hubEntry is a running recorder and the lowest level it takes.
+type hubEntry struct {
+	rec   Capturer
+	level slog.Level
+}
+
+// Add starts copying records to rec at every level down to Debug.
+func (h *Hub) Add(rec Capturer) { h.AddAt(rec, slog.LevelDebug) }
+
+// AddAt starts copying records from level up to rec, or moves a running
+// rec to level.
+func (h *Hub) AddAt(rec Capturer, level slog.Level) {
 	h.mu.Lock()
-	h.recs = append(h.recs, rec)
-	h.running.Store(int32(len(h.recs))) //nolint:gosec // a handful of operations
-	h.mu.Unlock()
+	defer h.mu.Unlock()
+	for i := range h.recs {
+		if h.recs[i].rec == rec {
+			h.recs[i].level = level
+			h.updateLocked()
+			return
+		}
+	}
+	h.recs = append(h.recs, hubEntry{rec: rec, level: level})
+	h.updateLocked()
 }
 
 // Remove stops copying records to rec.
 func (h *Hub) Remove(rec Capturer) {
 	h.mu.Lock()
-	for i, r := range h.recs {
-		if r == rec {
+	defer h.mu.Unlock()
+	for i := range h.recs {
+		if h.recs[i].rec == rec {
 			h.recs = append(h.recs[:i:i], h.recs[i+1:]...)
 			break
 		}
 	}
+	h.updateLocked()
+}
+
+func (h *Hub) updateLocked() {
+	lowest := slog.Level(0)
+	for i := range h.recs {
+		if i == 0 || h.recs[i].level < lowest {
+			lowest = h.recs[i].level
+		}
+	}
+	h.min.Store(int64(lowest))
 	h.running.Store(int32(len(h.recs))) //nolint:gosec // a handful of operations
-	h.mu.Unlock()
 }
 
 // Running is how many recorders run.
 func (h *Hub) Running() int { return int(h.running.Load()) }
 
-func (h *Hub) snapshot() []Capturer {
+// takes reports a running recorder that takes records of level.
+func (h *Hub) takes(level slog.Level) bool {
+	return h.running.Load() > 0 && int64(level) >= h.min.Load()
+}
+
+// snapshot is the running recorders that take records of level.
+func (h *Hub) snapshot(level slog.Level) []Capturer {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return append([]Capturer(nil), h.recs...)
+	out := make([]Capturer, 0, len(h.recs))
+	for i := range h.recs {
+		if level >= h.recs[i].level {
+			out = append(out, h.recs[i].rec)
+		}
+	}
+	return out
 }
 
 // Handler is a role's log handler: inner as the host configured it, and
-// while an operation runs a copy of every record, at every level down to
-// Debug whatever inner's level, to the running recorders — to the one a
-// record's [ReportAttr] names, else to all.
+// while an operation runs a copy of every record from the level each
+// running recorder takes ([Hub.AddAt]; Debug for [Hub.Add]) whatever
+// inner's level, to the running recorders — to the one a record's
+// [ReportAttr] names, else to all.
 type Handler struct {
 	hub    *Hub
 	inner  slog.Handler
@@ -144,14 +199,14 @@ func NewHandler(inner slog.Handler, hub *Hub) *Handler {
 	return &Handler{hub: hub, inner: inner}
 }
 
-// Enabled implements slog.Handler: every level while a recorder runs.
+// Enabled implements slog.Handler: every level a running recorder takes.
 func (h *Handler) Enabled(ctx context.Context, level slog.Level) bool {
-	return h.hub.running.Load() > 0 || h.inner.Enabled(ctx, level)
+	return h.hub.takes(level) || h.inner.Enabled(ctx, level)
 }
 
 // Handle implements slog.Handler.
 func (h *Handler) Handle(ctx context.Context, r slog.Record) error {
-	if h.hub.running.Load() > 0 {
+	if h.hub.takes(r.Level) {
 		attrs := make([]slog.Attr, len(h.attrs), len(h.attrs)+r.NumAttrs())
 		copy(attrs, h.attrs)
 		r.Attrs(func(a slog.Attr) bool {
@@ -164,7 +219,7 @@ func (h *Handler) Handle(ctx context.Context, r slog.Record) error {
 				target = a.Value.String()
 			}
 		}
-		recs := h.hub.snapshot()
+		recs := h.hub.snapshot(r.Level)
 		msg := r.Message
 		if target == "" && len(recs) > 1 {
 			// A record no operation is named in goes to every running

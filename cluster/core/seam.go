@@ -32,9 +32,17 @@ func init() {
 		d.setPartsListProvider(p)
 	}
 	coreseam.ObserveFailSafe = func(g *GeneralCommissioning, sink pairsignal.Sink) {
+		if sink == nil {
+			g.pairSink.Store(nil)
+			return
+		}
 		g.pairSink.Store(&sink)
 	}
 	coreseam.ObserveWiFiConnect = func(w *WiFiNetworkCommissioning, sink pairsignal.Sink) {
+		if sink == nil {
+			w.pairSink.Store(nil)
+			return
+		}
 		w.pairSink.Store(&sink)
 	}
 }

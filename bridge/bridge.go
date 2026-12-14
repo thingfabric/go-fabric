@@ -509,8 +509,6 @@ type Config struct {
 type Bridge struct {
 	// clock is cfg.Clock resolved; it never changes after New.
 	clock clock.Clock
-	// pairing is the node's pairing recorder's sink (pairsignal.go).
-	pairing pairSignals
 	// groupRx serialises the group-message receive path: decode, replay
 	// check, dispatch and the GroupcastTesting outcome of one datagram
 	// complete before the next group datagram is looked at. See

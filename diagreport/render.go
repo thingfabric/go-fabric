@@ -290,7 +290,11 @@ func markdownCommissionee(w writer, c *Commissionee) {
 		w(" Opened by fabric %d (vendor 0x%04X).", win.OpenerFabric, win.OpenerVendorID)
 	}
 	adv := c.Advertisement
-	w("\n\nAdvertised: DNS-SD %t (CM=%d), BLE %t, D=%d.", adv.DNSSD, adv.CommissioningMode, adv.BLE, adv.Discriminator)
+	d := "-"
+	if adv.Discriminator != nil {
+		d = strconv.Itoa(int(*adv.Discriminator))
+	}
+	w("\n\nAdvertised: DNS-SD %t (CM=%d), BLE %t, D=%s.", adv.DNSSD, adv.CommissioningMode, adv.BLE, d)
 	if q := adv.Queries; q != nil {
 		w(" Queries for the commissionable service: %d.", q.Count)
 	}
@@ -303,7 +307,7 @@ func markdownCommissionee(w writer, c *Commissionee) {
 		}
 		w("\n")
 	}
-	if len(c.FailSafe)+len(c.Commands)+len(c.Network)+len(c.BLE) > 0 {
+	if len(c.FailSafe)+len(c.Commands)+len(c.Network)+len(c.BLE)+len(c.WindowBLE) > 0 {
 		w("| Time | Event | Detail |\n| --- | --- | --- |\n")
 		for _, e := range c.FailSafe {
 			w("| %s | fail-safe %s | %s |\n", e.At.UTC().Format("15:04:05.000"), e.Event, cell(strings.TrimSpace(fmt.Sprintf("%s %s %ds", e.Via, e.Cause, e.Seconds))))
@@ -318,6 +322,10 @@ func markdownCommissionee(w writer, c *Commissionee) {
 		for i := range c.BLE {
 			b := &c.BLE[i]
 			w("| %s | BLE %s | %s |\n", b.At.UTC().Format("15:04:05.000"), b.Kind, cell(strings.TrimSpace(fmt.Sprintf("MTU %d/%d window %d %s", b.RequestMTU, b.LinkMTU, b.Window, b.Reason))))
+		}
+		for i := range c.WindowBLE {
+			b := &c.WindowBLE[i]
+			w("| %s | BLE %s (no BLE attempt) | %s |\n", b.At.UTC().Format("15:04:05.000"), b.Kind, cell(b.Reason))
 		}
 		w("\n")
 	}

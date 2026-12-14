@@ -5,7 +5,6 @@ package diagrecord
 
 import (
 	"context"
-	"io"
 	"log/slog"
 	"strings"
 	"sync"
@@ -24,12 +23,13 @@ func (c *testCapturer) ReportID() string           { return c.id }
 func (c *testCapturer) Secrets() *strings.Replacer { return c.secrets }
 func (c *testCapturer) Capture(at time.Time, level slog.Level, msg string, attrs []slog.Attr) {
 	lr := LogRecord(c.secrets, at, level, msg, attrs)
-	line := lr.Level + " " + lr.Message
+	var line strings.Builder
+	line.WriteString(lr.Level + " " + lr.Message)
 	for _, a := range lr.Attrs {
-		line += " " + a.Key + "=" + a.Value
+		line.WriteString(" " + a.Key + "=" + a.Value)
 	}
 	c.mu.Lock()
-	c.got = append(c.got, line)
+	c.got = append(c.got, line.String())
 	c.mu.Unlock()
 }
 
@@ -40,7 +40,7 @@ func (c *testCapturer) Capture(at time.Time, level slog.Level, msg string, attrs
 // the recorders are removed.
 func TestHandlerCapture(t *testing.T) {
 	hub := &Hub{}
-	log := slog.New(NewHandler(slog.NewTextHandler(io.Discard, &slog.HandlerOptions{Level: slog.LevelInfo}), hub))
+	log := slog.New(NewHandler(slog.DiscardHandler, hub))
 	if log.Enabled(context.Background(), slog.LevelDebug) {
 		t.Fatal("Debug enabled with no recorder running")
 	}
@@ -97,5 +97,34 @@ func TestSecretAttrAndIdentity(t *testing.T) {
 	}
 	if e := Environment("go-fabric mdns", true, true); e.Clock != "injected" || !e.BLE {
 		t.Errorf("Environment = %+v", e)
+	}
+}
+
+// TestHubLevels: a recorder added at Info leaves Debug to the inner
+// handler's level; moved to Debug it takes Debug records too.
+func TestHubLevels(t *testing.T) {
+	hub := &Hub{}
+	log := slog.New(NewHandler(slog.DiscardHandler, hub))
+	c := &testCapturer{id: "c", secrets: Secrets(nil)}
+	hub.AddAt(c, slog.LevelInfo)
+	if log.Enabled(context.Background(), slog.LevelDebug) {
+		t.Fatal("Debug enabled for an Info recorder")
+	}
+	log.Debug("dropped")
+	log.Info("kept")
+	hub.AddAt(c, slog.LevelDebug)
+	log.Debug("debug kept")
+	if hub.Running() != 1 || len(c.got) != 2 || c.got[0] != "INFO kept" || c.got[1] != "DEBUG debug kept" {
+		t.Fatalf("running %d, got %q", hub.Running(), c.got)
+	}
+}
+
+func TestRing(t *testing.T) {
+	r := Ring[int](3)
+	for i := range 5 {
+		r.Add(i)
+	}
+	if got := r.Items(); len(got) != 3 || got[0] != 2 || got[2] != 4 || r.Dropped != 2 {
+		t.Fatalf("Items %v, Dropped %d", got, r.Dropped)
 	}
 }

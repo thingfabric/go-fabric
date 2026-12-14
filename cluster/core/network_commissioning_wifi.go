@@ -1001,6 +1001,11 @@ func (w *WiFiNetworkCommissioning) MatterInvoke(ctx context.Context, cmdID datat
 		if !ok {
 			return nil, netcommStatus(contract.StatusInvalidCommand, "core: AddOrUpdateWiFiNetwork fields %T", fields)
 		}
+		if p := w.pairSink.Load(); p != nil && len(req.Credentials) > 0 {
+			// Before the handling logs anything: the pairing recorder's
+			// capture scrubs the credentials from every line.
+			(*p)(pairsignal.Event{At: w.clk.Now(), Kind: pairsignal.Secret, Secret: req.Credentials})
+		}
 		return w.addOrUpdate(ctx, req)
 	case netcommdef.CmdRemoveNetwork:
 		req, ok := fields.(netcommdef.RemoveNetworkRequest)

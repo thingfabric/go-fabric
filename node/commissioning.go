@@ -16,6 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/internal/bridgeseam"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/spake2"
@@ -104,8 +105,9 @@ type commissioningHost struct {
 	announcedDiscriminator uint16 // its discriminator
 
 	// onWindow is the pairing recorder's view of every transition
-	// (pairRecorder.window); nil: none.
-	onWindow func(*bridge.CommissioningWindow)
+	// (pairRecorder.window), with the state the transition left; nil:
+	// none.
+	onWindow func(*bridge.CommissioningWindow, bridge.WindowState)
 }
 
 // wireCommissioningWindow builds the window, gives it to the bridge and the
@@ -140,14 +142,18 @@ func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store
 	// reachable by a host ([Node.Bridge] hands it out after New), so every
 	// host callback registers after it, runs after it and cannot remove it
 	// — the stop is dropped.
-	window.OnTransition(func() {
+	//
+	// Registered through the seam, so each transition hands over the state
+	// it left, taken where it changed: the pairing recorder records that
+	// state, not one a later transition may have moved.
+	bridgeseam.Of(h.br).OnWindowTransition(func(state any) {
 		//nolint:contextcheck // the hook fires on a window transition, outside any request; the announce is bounded by the node's lifetime
 		reopen := h.transition(ctx, window)
 		// The host's observer runs after the facade's handling, the pairing
 		// recorder after it.
 		h.notifyTransition(window)
-		if h.onWindow != nil {
-			h.onWindow(window)
+		if st, ok := state.(bridge.WindowState); ok && h.onWindow != nil {
+			h.onWindow(window, st)
 		}
 		if reopen && ctx.Err() == nil {
 			// A basic window closed on a node without a fabric: the node's

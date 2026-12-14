@@ -30,6 +30,10 @@ type Commissionee struct {
 	Network []NetworkConnect `json:"network,omitempty"`
 	// BLE are the BLE connection events at header level.
 	BLE []BLEEvent `json:"ble,omitempty"`
+	// WindowBLE are BLE connection events while the window was open that
+	// belong to no BLE attempt — a central that connected or dropped while
+	// an attempt ran over IP: evidence, never the attempt's radio state.
+	WindowBLE []BLEEvent `json:"window_ble,omitempty"`
 	// Handover is the BLE → IP handover, when the attempt ran on BLE.
 	Handover *Handover `json:"handover,omitempty"`
 	// PASEClosedByPeer is when the commissioner closed the PASE session
@@ -79,9 +83,11 @@ type Advertisement struct {
 	DNSSD             bool   `json:"dns_sd"`
 	Instance          string `json:"instance,omitempty"`
 	CommissioningMode uint8  `json:"commissioning_mode,omitempty"`
-	Discriminator     uint16 `json:"discriminator"`
-	VendorID          uint16 `json:"vendor_id,omitempty"`
-	ProductID         uint16 `json:"product_id,omitempty"`
+	// Discriminator is the advertised long discriminator; nil in the
+	// Public variant (a 12-bit value a hash would not hide).
+	Discriminator *uint16 `json:"discriminator,omitempty"`
+	VendorID      uint16  `json:"vendor_id,omitempty"`
+	ProductID     uint16  `json:"product_id,omitempty"`
 	// BLE reports the BLE advertisement.
 	BLE bool `json:"ble,omitempty"`
 	// Queries is what the node's responder saw of queries for the

@@ -150,11 +150,11 @@ type gattServer struct {
 
 // observe hands e to [Options].Observe, stamped and named.
 func (s *gattServer) observe(e Event) {
-	if s.opts.Observe == nil {
+	if s.opts.Observer == nil {
 		return
 	}
 	e.At, e.Peer = s.clock.Now(), s.c.Remote()
-	s.opts.Observe(e)
+	s.opts.Observer.ObserveBTP(e)
 }
 
 // observeClosed reports the end once, with the first reason recorded:
@@ -216,7 +216,7 @@ func (s *gattServer) handleC1Write(data []byte) {
 		s.handshake = data
 		s.mu.Unlock()
 		s.log.Debug("matter.btp.handshake_request", slog.String("peer", s.c.Remote()))
-		if s.opts.Observe != nil {
+		if s.opts.Observer != nil {
 			if req, err := DecodeHandshakeRequest(data); err == nil {
 				s.observe(Event{Kind: EventHandshakeRequest, Versions: req.Versions, RequestMTU: req.ATTMTU, Window: int(req.ClientWindowSize)})
 			}
@@ -238,33 +238,39 @@ func (s *gattServer) handleC1Write(data []byte) {
 // handleC2Subscribe is handleC2SubscribeRequest (:288-327). A kept
 // handshake request that opens no session drops the connection.
 func (s *gattServer) handleC2Subscribe(attMTU int) {
-	if !s.subscribe(attMTU) {
+	ok, opened := s.subscribe(attMTU)
+	if opened != nil {
+		// Inline, off the lock: the observer must not run under it.
+		s.observe(*opened)
+	}
+	if !ok {
 		s.close()
 	}
 }
 
 // subscribe is handleC2Subscribe; false when the handshake opened no
-// session and the connection is to be dropped. s.mu is released while
+// session and the connection is to be dropped, opened the session event
+// for the observer when one opened. s.mu is released while
 // the session is created (subscribing marks the span), so the handshake
 // response's indication, which waits for the central's confirmation,
 // does not keep the accept timer from dropping the connection.
-func (s *gattServer) subscribe(attMTU int) bool {
+func (s *gattServer) subscribe(attMTU int) (ok bool, opened *Event) {
 	s.mu.Lock()
 	if s.closing {
 		s.mu.Unlock()
-		return true
+		return true, nil
 	}
 	if s.handshake == nil {
 		s.mu.Unlock()
 		s.log.Warn("matter.btp.c2_refused", slog.String("peer", s.c.Remote()),
 			slog.Any("err", &FlowError{Message: "Subscription request received before handshake Request"}))
-		return true
+		return true, nil
 	}
 	if s.session != nil || s.subscribing {
 		s.mu.Unlock()
 		s.log.Warn("matter.btp.c2_refused", slog.String("peer", s.c.Remote()),
 			slog.Any("err", &FlowError{Message: "Subscription request received but BTP session already initialized. Cannot handle two sessions!"}))
-		return true
+		return true, nil
 	}
 	handshake := s.handshake
 	s.subscribing = true
@@ -284,7 +290,7 @@ func (s *gattServer) subscribe(attMTU int) bool {
 		// The timer or the connection's drop ended the server while the
 		// response waited; the session goes with it.
 		go func() { _ = session.Close() }()
-		return true
+		return true, nil
 	}
 	if err != nil {
 		// No session: the connection goes, and the accept timer with it
@@ -303,7 +309,7 @@ func (s *gattServer) subscribe(attMTU int) bool {
 		} else {
 			s.setReasonLocked(CloseProtocolError)
 		}
-		return false
+		return false, nil
 	}
 	// The timer stops once the session exists; one that fired meanwhile
 	// waits for s.mu and finds its generation gone.
@@ -312,15 +318,13 @@ func (s *gattServer) subscribe(attMTU int) bool {
 	s.session = session
 	conn := NewConn(session, Addr{Peripheral: s.c.Remote()})
 	s.handle = s.open(conn)
-	if s.opts.Observe != nil {
-		// Off the lock: the observer must not run under it.
-		ev := Event{Kind: EventSession, LinkMTU: attMTU, SegmentSize: session.FragmentSize(), Window: session.WindowSize()}
-		go s.observe(ev)
+	if s.opts.Observer != nil {
+		opened = &Event{Kind: EventSession, LinkMTU: attMTU, SegmentSize: session.FragmentSize(), Window: session.WindowSize()}
 	}
 	// A close the session starts itself (the acknowledgement timeout, a
 	// protocol violation) drops the connection through its Disconnect
 	// callback (:313, :326).
-	return true
+	return true, opened
 }
 
 // handleC2Unsubscribe is the C2 unsubscribe: the server closes (:81-84).

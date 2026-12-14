@@ -52,10 +52,18 @@ func (s seamBridge) SubscriptionPersistence() (enabled bool, former int) {
 
 func (s seamBridge) SetPairingSink(sink pairsignal.Sink) {
 	if sink == nil {
-		s.br.pairing.sink.Store(nil)
+		s.br.gate.signals.sink.Store(nil)
 		return
 	}
-	s.br.pairing.sink.Store(&sink)
+	s.br.gate.signals.sink.Store(&sink)
+}
+
+func (s seamBridge) OnWindowTransition(fn func(state any)) (stop func()) {
+	w := s.br.CommissioningWindow()
+	if w == nil || fn == nil {
+		return func() {}
+	}
+	return w.onTransitionState(func(st WindowState) { fn(st) })
 }
 
 func (s seamBridge) CommissionableInstance() string {

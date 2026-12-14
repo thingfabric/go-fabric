@@ -60,6 +60,11 @@ type Bridge interface {
 	// hands it the commissionee side's signals (internal/pairsignal);
 	// nil removes it.
 	SetPairingSink(sink pairsignal.Sink)
+	// OnWindowTransition registers fn on the attached commissioning
+	// window's transitions, with the bridge.WindowState each transition
+	// left, taken where it changed; a no-op stop when no window is
+	// attached.
+	OnWindowTransition(fn func(state any)) (stop func())
 	// CommissionableInstance is the instance name of the commissionable
 	// record the bridge published, "" for none.
 	CommissionableInstance() string

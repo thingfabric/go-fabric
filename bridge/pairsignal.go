@@ -27,7 +27,7 @@ type pairSignals struct {
 
 // pairSignal hands e to the recorder, stamped with the bridge's clock.
 func (b *Bridge) pairSignal(e pairsignal.Event) {
-	p := b.pairing.sink.Load()
+	p := b.gate.signals.sink.Load()
 	if p == nil {
 		return
 	}
@@ -39,7 +39,7 @@ func (b *Bridge) pairSignal(e pairsignal.Event) {
 
 // pairSignalsOn reports whether a recorder listens, so a producer skips
 // building an event nobody reads.
-func (b *Bridge) pairSignalsOn() bool { return b.pairing.sink.Load() != nil }
+func (b *Bridge) pairSignalsOn() bool { return b.gate.signals.sink.Load() != nil }
 
 // transportOf is "ble" for a BTP route, else "ip".
 func transportOf(src net.Addr) string {
@@ -96,6 +96,12 @@ func (b *Bridge) observeCommissioningInvoke(subject contract.Subject, req im.Inv
 		b.pairSignal(e)
 	}
 }
+
+// btpObserver is the bridge as a [btp.Observer].
+type btpObserver struct{ b *Bridge }
+
+// ObserveBTP implements btp.Observer.
+func (o btpObserver) ObserveBTP(e btp.Event) { o.b.observeBTP(e) }
 
 // observeBTP hands the recorder a BLE connection event at header level.
 func (b *Bridge) observeBTP(e btp.Event) {

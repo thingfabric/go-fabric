@@ -145,16 +145,20 @@ func (p *publicizer) report(r *Report) {
 
 // commissionee replaces a device-side body's identifiers: the
 // advertisement's instance, the peers and BLE centrals, the Wi-Fi network
-// names; an enhanced window's discriminator is dropped (a 12-bit value a
-// hash would not hide).
+// names; the discriminators — the enhanced window's and the advertised
+// one — are dropped (a 12-bit value a hash would not hide).
 func (p *publicizer) commissionee(c *Commissionee) {
 	c.Window.Discriminator = nil
+	c.Advertisement.Discriminator = nil
 	c.Advertisement.Instance = p.token("instance", c.Advertisement.Instance)
 	for i := range c.Attempts {
 		c.Attempts[i].Peer = p.peer(c.Attempts[i].Peer)
 	}
 	for i := range c.BLE {
 		c.BLE[i].Peer = p.peer(c.BLE[i].Peer)
+	}
+	for i := range c.WindowBLE {
+		c.WindowBLE[i].Peer = p.peer(c.WindowBLE[i].Peer)
 	}
 	for i := range c.Commands {
 		c.Commands[i].SSID = p.token("ssid", c.Commands[i].SSID)

@@ -33,6 +33,8 @@ import (
 // atomics stand alone.
 type commissioningGate struct {
 	mu sync.Mutex
+	// signals is the node's pairing recorder's sink (pairsignal.go).
+	signals pairSignals
 	// failedAttempts counts the failed commissioning attempts — PASE
 	// pairings that failed, fail-safes that ended without commissioning in
 	// the window they were armed in — so the bridge closes the window at

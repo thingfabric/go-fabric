@@ -548,7 +548,7 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 	}
 	if rec := n.pairRec; rec != nil {
 		h := n.window
-		h.onWindow = func(w *bridge.CommissioningWindow) { rec.window(w, h) } //nolint:contextcheck // a kept report is written under the node's lifetime (keepReport), not a caller's context
+		h.onWindow = func(w *bridge.CommissioningWindow, st bridge.WindowState) { rec.window(w, st, h) } //nolint:contextcheck // a kept report is written under the node's lifetime (keepReport), not a caller's context
 	}
 	if cm.RotatingDeviceID {
 		n.window.rotatingID = (&rotatingDeviceID{st: n.st, logger: n.logger}).next
