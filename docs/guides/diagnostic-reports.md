@@ -305,13 +305,16 @@ identity changes (`unique-id`: the same host key with a new UniqueID;
 `endpoint-reused`: an endpoint number now held by another host key).
 
 Per fabric of the node, a change is `delivered` once a subscription
-that lived at the change acknowledges a report carrying a Descriptor
-PartsList, or a subscription with a path without an endpoint is
-established afterwards (its priming report carries the whole
-composition); `pending` while such a subscription lives; `not-delivered`
-when they all ended first; `no-subscription` when the fabric had none.
-Only a subscription with a path without an endpoint receives a new
-endpoint's data by report; the report marks it `wildcard`. Requests of
+that lived at the change acknowledges a report that was read after the
+change and carries a Descriptor PartsList the change moved, or a
+subscription whose paths cover such a PartsList (a path without an
+endpoint, or one naming the endpoint; the Descriptor or any cluster;
+PartsList or any attribute) is established afterwards and primes it;
+`pending` while such a subscription lives; `not-delivered` when they
+all ended first; `no-subscription` when the fabric had none that covers
+a moved PartsList. A subscription to `*/OnOff/*` covers none. Only a
+subscription with a path without an endpoint receives a new endpoint's
+data by report; the report marks it `wildcard`. Requests of
 a fabric that name an added endpoint, or a removed one after its removal
 reached the fabric (answered UNSUPPORTED_ENDPOINT), are counted as
 `Uses`. Reachable transitions, a controller's NodeLabel write and the
@@ -332,8 +335,13 @@ The node does not raise the root's ConfigurationVersion when an
 endpoint is added or removed — neither reference does; it raises it
 when an assembled endpoint's surface changed (register row
 `BD-Matter-SurfaceChange-ConfigurationVersion`). The record holds the
-last ten changes and 200 events; endpoint-number holders are kept in
-memory, so a reuse across a restart is not seen.
+last ten changes, 200 events and the uses of the endpoints those
+changes name. At a start, the first assembly is compared with the
+surfaces the run before persisted: an endpoint served now without a
+persisted surface is added, one whose device types differ is changed
+(the change is marked `restart`). An endpoint removed while the node
+was down, and an identity change across a restart, are not seen:
+endpoint-number holders and UniqueIDs are kept in memory.
 
 ## Commands
 
@@ -363,11 +371,25 @@ endpoints, the least recently used first out), each with:
 
 `W` is how long a subscriber could take to learn the new value: the
 larger of 2 s and the fabric's subscriptions' MinIntervalFloor, plus one
-MRP round each way at this module's default session intervals; without
-a subscription, 2 s. It starts when the response is sent and restarts at
-the attribute's first change. The controller's budget for an answer
-(`budget_ms`) is one MRP round each way plus 2 s of processing; a
-handler slower than that was likely a timeout at the controller.
+MRP round each way — the ack leg at the idle interval the controller
+stated for the request's session, the receipt leg at the node's active
+interval; without a subscription, 2 s. It starts when the response is
+sent and restarts at the attribute's first change. The target is read
+and watched only on a cluster server that holds its state itself
+(`contract.AttributeChangeNotifier`): the node judges every change the
+server reports, so a change and its revert between two reads are still
+a revert, and recording never asks the host. A newer request on the
+same attribute ends the watch: `applied` if the attribute had moved,
+`superseded` if not — On and then Off is not a revert. The controller's
+budget for an answer (`budget_ms`) is one MRP round each way at the
+node's advertised active interval plus 2 s of processing; a handler
+slower than that was likely a timeout at the controller, one a little
+faster may have been one too.
+
+The request path only hands each signal over: the payload summaries,
+the Reachable read and the session lookup run on the recorder's queue,
+which holds 256 signals and notes what it dropped (`command.signals`).
+`DiagnoseCommand` waits for the signals queued before it.
 
 | Code | Meaning |
 | --- | --- |
