@@ -87,8 +87,12 @@ type Report struct {
 	Module Module `json:"module"`
 	// Environment is the host the operation ran on.
 	Environment Environment `json:"environment"`
-	// Pairing is the body of a [KindPairing] report.
+	// Pairing is the body of a [KindPairing] report the controller
+	// recorded.
 	Pairing *Pairing `json:"pairing,omitempty"`
+	// Commissionee is the body of a [KindPairing] report the device side
+	// recorded ([RoleDevice]).
+	Commissionee *Commissionee `json:"commissionee,omitempty"`
 	// Steps are the operation's timeline: its steps in the order they
 	// started.
 	Steps []Step `json:"steps"`

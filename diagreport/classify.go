@@ -95,6 +95,13 @@ type pairingClassifier struct{}
 func (pairingClassifier) Kind() Kind { return KindPairing }
 
 func (pairingClassifier) Classify(r *Report) Diagnosis {
+	if r.Role == RoleDevice {
+		code, ev, extra := classifyCommissionee(r)
+		d := Describe(code)
+		d.Steps = append(d.Steps, extra...)
+		d.Evidence = ev
+		return d
+	}
 	code, ev := classify(r)
 	d := Describe(code)
 	d.Evidence = ev

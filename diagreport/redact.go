@@ -119,6 +119,9 @@ func (p *publicizer) report(r *Report) {
 		delete(c.TXT, "DN")
 		delete(c.TXT, "RI")
 	}
+	if c := r.Commissionee; c != nil {
+		p.commissionee(c)
+	}
 	for i := range r.Messages {
 		r.Messages[i].Peer = p.peer(r.Messages[i].Peer)
 	}
@@ -138,6 +141,24 @@ func (p *publicizer) report(r *Report) {
 		p.attrs(r.Sections[i].Attrs)
 	}
 	p.freeText(r, pb)
+}
+
+// commissionee replaces a device-side body's identifiers: the
+// advertisement's instance, the peers and BLE centrals, the Wi-Fi network
+// names; an enhanced window's discriminator is dropped (a 12-bit value a
+// hash would not hide).
+func (p *publicizer) commissionee(c *Commissionee) {
+	c.Window.Discriminator = nil
+	c.Advertisement.Instance = p.token("instance", c.Advertisement.Instance)
+	for i := range c.Attempts {
+		c.Attempts[i].Peer = p.peer(c.Attempts[i].Peer)
+	}
+	for i := range c.BLE {
+		c.BLE[i].Peer = p.peer(c.BLE[i].Peer)
+	}
+	for i := range c.Commands {
+		c.Commands[i].SSID = p.token("ssid", c.Commands[i].SSID)
+	}
 }
 
 // freeText scrubs every free text of r — errors, debug texts, log
@@ -161,6 +182,14 @@ func (p *publicizer) freeText(r *Report, pb *Pairing) {
 					d.Attestation.Findings[j].Message = s(d.Attestation.Findings[j].Message)
 				}
 			}
+		}
+	}
+	if c := r.Commissionee; c != nil {
+		for i := range c.Commands {
+			c.Commands[i].DebugText = s(c.Commands[i].DebugText)
+		}
+		for i := range c.Network {
+			c.Network[i].DebugText = s(c.Network[i].DebugText)
 		}
 	}
 	for i := range r.Log {
@@ -340,7 +369,7 @@ func publicAttrClass(key string) (string, bool) {
 	switch k {
 	case "name", "network", "proxy", "device", "service", "label", "node_label", "peripheral":
 		return "id", true
-	case "address", "addresses", "peer", "src", "target", "targets", "srv_target", "listen":
+	case "address", "addresses", "peer", "src", "target", "targets", "srv_target", "listen", "central":
 		return "addr", true
 	case "host", "hostname", "host_name":
 		return "host", true

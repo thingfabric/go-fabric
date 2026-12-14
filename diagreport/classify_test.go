@@ -298,7 +298,7 @@ func TestClassifyPairing(t *testing.T) {
 		}
 	}
 	for _, code := range diagreport.Codes(diagreport.KindPairing) {
-		if !seen[code] {
+		if !seen[code] && !deviceOnly[code] {
 			t.Errorf("code %s has no case", code)
 		}
 	}
