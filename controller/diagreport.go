@@ -7,7 +7,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/x509"
-	"encoding/asn1"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -23,16 +22,16 @@ import (
 	"sync/atomic"
 	"time"
 
-	"thingfabric.dev/go-fabric/clock"
-
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/diagreport"
+	"thingfabric.dev/go-fabric/internal/attestids"
 	"thingfabric.dev/go-fabric/internal/exchangeseam"
 	"thingfabric.dev/go-fabric/thread"
 )
@@ -605,13 +604,6 @@ func (rec *pairRecorder) stepData(ev *commissioner.StepEvidence) *diagreport.Ste
 	return d
 }
 
-// The Matter DN attributes of a vendor and a product id (Matter core
-// specification §6.1.1, the 1.3.6.1.4.1.37244.2 arc).
-var (
-	oidMatterVendorID  = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 37244, 2, 1}
-	oidMatterProductID = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 37244, 2, 2}
-)
-
 // certificateOf identifies an attestation certificate (X.509 DER); nil
 // for one that does not parse.
 func certificateOf(der []byte) *diagreport.Certificate {
@@ -626,22 +618,14 @@ func certificateOf(der []byte) *diagreport.Certificate {
 	if cert.SerialNumber != nil {
 		c.Serial = cert.SerialNumber.Text(16)
 	}
-	for _, n := range cert.Subject.Names {
-		s, ok := n.Value.(string)
-		if !ok {
-			continue
+	// The DN's Matter vendor and product id attributes, read leniently:
+	// a report describes the certificate, it does not judge it.
+	if vid, pid, err := attestids.FromName(cert.Subject, true); err == nil {
+		if vid != nil {
+			v := uint16(*vid)
+			c.VendorID = &v
 		}
-		v, err := strconv.ParseUint(s, 16, 16)
-		if err != nil {
-			continue
-		}
-		id := uint16(v)
-		switch {
-		case n.Type.Equal(oidMatterVendorID):
-			c.VendorID = &id
-		case n.Type.Equal(oidMatterProductID):
-			c.ProductID = &id
-		}
+		c.ProductID = pid
 	}
 	return c
 }
