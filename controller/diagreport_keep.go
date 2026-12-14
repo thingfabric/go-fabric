@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"slices"
 	"sync"
+	"time"
 
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/internal/observe"
@@ -39,6 +40,52 @@ type reportKeeper struct {
 	byKind map[diagreport.Kind][]*diagreport.Report
 
 	listeners observe.Listeners[diagreport.Summary]
+
+	srcMu   sync.Mutex
+	sources map[diagreport.Kind][]*diagreport.SectionSource
+}
+
+// sectionTimeout bounds a host's section sources for one report.
+const sectionTimeout = 2 * time.Second
+
+// sections runs the host's sources for r's kind, each on a copy of r,
+// bounded by [sectionTimeout]; a panicking source is logged and adds
+// nothing.
+func (k *reportKeeper) sections(ctx context.Context, r *diagreport.Report) []diagreport.Section {
+	k.srcMu.Lock()
+	srcs := slices.Clone(k.sources[r.Kind])
+	k.srcMu.Unlock()
+	if len(srcs) == 0 {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, sectionTimeout)
+	defer cancel()
+	var out []diagreport.Section
+	for _, src := range srcs {
+		observe.Contain(k.log, "matter.controller.diagreport.observer_panic", "diagnostic_section", func() {
+			out = append(out, (*src)(ctx, r.Clone())...)
+		})
+	}
+	return out
+}
+
+// addSource registers src for kind.
+func (k *reportKeeper) addSource(kind diagreport.Kind, src diagreport.SectionSource) (remove func()) {
+	entry := &src
+	k.srcMu.Lock()
+	if k.sources == nil {
+		k.sources = map[diagreport.Kind][]*diagreport.SectionSource{}
+	}
+	k.sources[kind] = append(k.sources[kind], entry)
+	k.srcMu.Unlock()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			k.srcMu.Lock()
+			k.sources[kind] = slices.DeleteFunc(k.sources[kind], func(e *diagreport.SectionSource) bool { return e == entry })
+			k.srcMu.Unlock()
+		})
+	}
 }
 
 func newReportKeeper(st *store.Store, log *slog.Logger) *reportKeeper {
@@ -216,4 +263,19 @@ func (c *Controller) OnDiagnosticReport(fn func(diagreport.Summary)) (unsubscrib
 		return func() {}
 	}
 	return c.reports.listeners.Add(fn)
+}
+
+// AddDiagnosticSection registers src as a source of the host's own
+// sections in every report of kind the controller keeps from now on —
+// the host's view of the operation (a mapping decision, a channel), which
+// the module cannot see (concept v14 §I.3). src runs before the report is
+// kept and the observers hear of it, on a copy of the report, bounded by
+// 2 s; it returns its sections structured and already free of secrets,
+// and the public rendering redacts them again. It returns the function
+// that removes src; once Close has begun it registers nothing.
+func (c *Controller) AddDiagnosticSection(kind diagreport.Kind, src diagreport.SectionSource) (remove func()) {
+	if _, ok := c.open(); !ok || src == nil || c.reports == nil {
+		return func() {}
+	}
+	return c.reports.addSource(kind, src)
 }

@@ -130,6 +130,21 @@ func (p *publicizer) report(r *Report) {
 			}
 		}
 	}
+	for i := range r.Fabrics {
+		r.Fabrics[i].FabricID = p.token("fabric", r.Fabrics[i].FabricID)
+	}
+	for i := range r.Sections {
+		for j := range r.Sections[i].Attrs {
+			a := &r.Sections[i].Attrs[j]
+			if class, ok := publicAttrClass(a.Key); ok {
+				if class == "addr" {
+					a.Value = p.ipList(a.Value)
+				} else {
+					a.Value = p.token(class, a.Value)
+				}
+			}
+		}
+	}
 	// Free text, with every identifier now known.
 	s := p.scrubber()
 	r.Error = s(r.Error)
@@ -158,6 +173,18 @@ func (p *publicizer) report(r *Report) {
 	}
 	for i := range r.Diagnosis.Evidence {
 		r.Diagnosis.Evidence[i] = s(r.Diagnosis.Evidence[i])
+	}
+	for i := range r.Findings {
+		for j := range r.Findings[i].Diagnosis.Evidence {
+			r.Findings[i].Diagnosis.Evidence[j] = s(r.Findings[i].Diagnosis.Evidence[j])
+		}
+	}
+	for i := range r.Sections {
+		sec := &r.Sections[i]
+		sec.Text = s(sec.Text)
+		for j := range sec.Attrs {
+			sec.Attrs[j].Value = s(sec.Attrs[j].Value)
+		}
 	}
 }
 

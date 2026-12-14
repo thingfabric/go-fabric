@@ -120,6 +120,34 @@ func (r *Report) Markdown(v Variant) string {
 		}
 		w("\n")
 	}
+	if len(r.Fabrics) > 0 {
+		w("### Fabrics\n\n")
+		for _, f := range r.Fabrics {
+			w("- index %d, admin vendor 0x%04X, root vendor 0x%04X, ecosystem %s", f.Index, f.AdminVendorID, f.RootVendorID, nonEmpty(f.Ecosystem, "unknown"))
+			if f.Own {
+				w(" (this controller)")
+			}
+			w("\n")
+		}
+		w("\nWhat an ecosystem decides internally is not visible to this report.\n\n")
+	}
+	for _, f := range r.Findings {
+		res := "ok"
+		if !f.OK {
+			res = string(f.Diagnosis.Code)
+		}
+		w("- Probe %s: %s\n", f.Probe, res)
+	}
+	for _, sec := range r.Sections {
+		w("### %s (%s)\n\n", cell(sec.Title), cell(sec.Source))
+		for _, a := range sec.Attrs {
+			w("- %s: %s\n", a.Key, oneLine(a.Value))
+		}
+		if sec.Text != "" {
+			w("\n%s\n", sec.Text)
+		}
+		w("\n")
+	}
 	env := r.Environment
 	w("### Environment\n\nIPv6: %t, multicast: %t, mDNS: %s, BLE: %t, clock: %s.\n\n", env.IPv6, env.Multicast, nonEmpty(env.MDNS, "none"), env.BLE, nonEmpty(env.Clock, "?"))
 	for _, in := range env.Interfaces {

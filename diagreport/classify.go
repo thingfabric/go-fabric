@@ -48,7 +48,7 @@ const (
 	stepDiscovery   = "Discovery"
 	stepPASE        = "PASE"
 	stepReconnect   = "Reconnect"
-	stepAttestation = "DeviceAttestation"
+	stepAttestation = "OperationalCredentials.DeviceAttestation"
 )
 
 // Classifier reads the reports of one [Kind] into a [Diagnosis]. Each
@@ -271,7 +271,7 @@ var (
 // unverifiable (DCL, clock), untrusted — in that precedence, so a device
 // whose chain does not verify never gets the "allow uncertified" step.
 func classifyAttestation(r *Report, fe *StepError, note func(string, ...any)) Code {
-	var findings []Finding
+	var findings []AttestationFinding
 	var att *Attestation
 	for i := range r.Steps {
 		if d := r.Steps[i].Data; d != nil && d.Attestation != nil {
@@ -284,7 +284,7 @@ func classifyAttestation(r *Report, fe *StepError, note func(string, ...any)) Co
 	if fe != nil && fe.Attestation != nil {
 		findings = append(findings, *fe.Attestation)
 	}
-	var hard []Finding
+	var hard []AttestationFinding
 	for _, f := range findings {
 		if f.Level == "error" || f.Level == "" {
 			hard = append(hard, f)

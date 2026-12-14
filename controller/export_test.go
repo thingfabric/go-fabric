@@ -4,8 +4,17 @@
 package controller
 
 import (
+	"context"
+	"database/sql"
+	"log/slog"
+	"net/netip"
+
+	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/diagreport"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/transport/tcp"
 )
 
@@ -58,3 +67,21 @@ func PeerSubscriptions(c *Controller) []*interaction.Subscription {
 	}
 	return out
 }
+
+// LoadDiagnosticReports is what a controller on db would load of the kept
+// diagnostic reports: their heads, newest first.
+func LoadDiagnosticReports(ctx context.Context, db *sql.DB) ([]diagreport.Summary, error) {
+	k := newReportKeeper(store.New(db), slog.Default())
+	if err := k.load(ctx); err != nil {
+		return nil, err
+	}
+	return k.summaries(""), nil
+}
+
+// DeviceAtForTest is a device at ip and port, for a package test.
+func DeviceAtForTest(ip string, port uint16) client.Device {
+	return client.Device{Addresses: []discovery.Address{{IP: netip.MustParseAddr(ip), Port: port}}}
+}
+
+// addrPort is ip on the Matter port.
+func addrPort(ip string) netip.AddrPort { return netip.AddrPortFrom(netip.MustParseAddr(ip), 5540) }

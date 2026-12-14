@@ -4,6 +4,7 @@
 package diagreport
 
 import (
+	"context"
 	"encoding/json"
 	"time"
 )
@@ -98,6 +99,20 @@ type Report struct {
 	Log []LogRecord `json:"log,omitempty"`
 	// Diagnosis is [Classify] of the report.
 	Diagnosis Diagnosis `json:"diagnosis"`
+	// Findings are the results of active probes the operation ran
+	// (concept v14 §I.4: multicast loopback, the own DNS-SD record, port
+	// binding, clock, DCL), each with its own code and steps beside the
+	// Diagnosis. No kind of this release probes.
+	Findings []Finding `json:"findings,omitempty"`
+	// Fabrics are the fabrics the report concerns, each mapped to its
+	// ecosystem by vendor id (concept v14 §I.5), so a step can name the
+	// ecosystem. What an ecosystem decides internally is not visible to
+	// the module; a report says so rather than guess (see [Fabric]).
+	Fabrics []Fabric `json:"fabrics,omitempty"`
+	// Sections are what the host added ([SectionSource]): its own view of
+	// the operation, structured and redacted by the host; the public
+	// rendering redacts them again.
+	Sections []Section `json:"sections,omitempty"`
 	// Compact reports that Messages and Log were dropped: a successful
 	// attempt is kept that way.
 	Compact bool `json:"compact,omitempty"`
@@ -341,7 +356,7 @@ type StepError struct {
 	// terms the attempt did not acknowledge.
 	TermsVersion *uint16 `json:"terms_version,omitempty"`
 	// Attestation is the attestation check that failed hard.
-	Attestation *Finding `json:"attestation,omitempty"`
+	Attestation *AttestationFinding `json:"attestation,omitempty"`
 }
 
 // Has reports whether e matched k; false for a nil e.
@@ -410,7 +425,7 @@ type StepData struct {
 // Attestation is the attestation step's verdict.
 type Attestation struct {
 	// Findings are the validator's findings, the hard failure last.
-	Findings []Finding `json:"findings,omitempty"`
+	Findings []AttestationFinding `json:"findings,omitempty"`
 	// TestPAA and TestCDSigner report a chain ending in a test root and a
 	// declaration the test signer signed.
 	TestPAA      bool `json:"test_paa,omitempty"`
@@ -422,9 +437,9 @@ type Attestation struct {
 	PAI *Certificate `json:"pai,omitempty"`
 }
 
-// Finding is one attestation finding: its level ("error", "warning",
+// AttestationFinding is one attestation finding: its level ("error", "warning",
 // "info"), its check (matter.js DeviceAttestationCheck names) and message.
-type Finding struct {
+type AttestationFinding struct {
 	Level   string `json:"level"`
 	Check   string `json:"check"`
 	Message string `json:"message,omitempty"`
@@ -593,3 +608,61 @@ type SchemaError struct{ Schema string }
 func (e *SchemaError) Error() string {
 	return "diagreport: schema " + e.Schema + " is not " + SchemaID
 }
+
+// Finding is the result of one active probe: what was checked, whether it
+// passed, and — when it did not — a diagnosis of its own, in the shape of
+// [Diagnosis] (code, responsibility, steps, evidence).
+type Finding struct {
+	// Probe names the check ("multicast-loopback", "own-dns-sd-record").
+	Probe string `json:"probe"`
+	OK    bool   `json:"ok"`
+	// Diagnosis is the failed probe's diagnosis; zero when OK.
+	Diagnosis Diagnosis `json:"diagnosis,omitempty"`
+}
+
+// Fabric is a fabric a report concerns, mapped to its ecosystem. The
+// public rendering hashes FabricID and keeps the vendor ids and the
+// ecosystem.
+type Fabric struct {
+	Index    uint8  `json:"index,omitempty"`
+	FabricID string `json:"fabric_id,omitempty"`
+	// AdminVendorID is the vendor that administers the fabric (its
+	// AdminVendorId), RootVendorID its root certificate's vendor; 0 when
+	// unknown.
+	AdminVendorID uint16 `json:"admin_vendor_id,omitempty"`
+	RootVendorID  uint16 `json:"root_vendor_id,omitempty"`
+	// Ecosystem is [EcosystemOf] the vendor, "" when the module does not
+	// know it.
+	Ecosystem string `json:"ecosystem,omitempty"`
+	// Own marks the fabric of the module that recorded the report.
+	Own bool `json:"own,omitempty"`
+}
+
+// Ecosystems are the vendor ids the module names an ecosystem for. The
+// list is deliberately short: a vendor id it does not hold leaves
+// [Fabric].Ecosystem empty rather than guessed.
+var ecosystems = map[uint16]string{
+	0xFFF1: "test", 0xFFF2: "test", 0xFFF3: "test", 0xFFF4: "test",
+	0x1349: "apple-home", 0x6006: "google-home", 0x1217: "amazon-alexa", 0x110A: "samsung-smartthings",
+}
+
+// EcosystemOf is the ecosystem of vendor id v, "" for one the module
+// does not know.
+func EcosystemOf(v uint16) string { return ecosystems[v] }
+
+// Section is a part of a report a host supplied: a title, its source
+// (the host's name for itself) and its content as key/value pairs and
+// free text. The host redacts its secrets; the public rendering hashes
+// the values by key as it does log attributes and scrubs the text.
+type Section struct {
+	Source string `json:"source"`
+	Title  string `json:"title"`
+	Attrs  []Attr `json:"attrs,omitempty"`
+	Text   string `json:"text,omitempty"`
+}
+
+// SectionSource supplies a host's sections for a report of its kind. It
+// gets a copy of the finished report (the full variant) and returns the
+// sections to add; it runs on the goroutine that finished the operation,
+// bounded by ctx, and must not block beyond it.
+type SectionSource func(ctx context.Context, r *Report) []Section

@@ -1458,6 +1458,7 @@ func (c *Controller) runPairing(ctx context.Context, opts PairOptions, prepare f
 	report := rec.finish(ctx, err)
 	reportID := ""
 	if report != nil && c.reports != nil {
+		rec.hostSections(context.WithoutCancel(ctx), report)
 		reportID = report.ID
 		c.reports.add(context.WithoutCancel(ctx), report)
 	}

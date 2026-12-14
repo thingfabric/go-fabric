@@ -5,7 +5,8 @@ package diagreport
 
 import "encoding/json"
 
-// Fit shortens r until its JSON is at most limit bytes (≤ 0 is
+// Fit shortens r until its JSON — indented, as [Report.JSON] writes it —
+// is at most limit bytes (≤ 0 is
 // [MaxBytes]): it drops entries from the middle of the log and then of
 // the messages — the first entries show how the attempt began, the last
 // how it ended — and names each cut in r.Truncated, adding to a cut a
@@ -16,7 +17,7 @@ func (r *Report) Fit(limit int) bool {
 	}
 	cut := false
 	for range 64 {
-		b, err := json.Marshal(r)
+		b, err := json.MarshalIndent(r, "", "  ")
 		if err != nil || len(b) <= limit {
 			return cut
 		}
@@ -37,7 +38,7 @@ func (r *Report) Fit(limit int) bool {
 }
 
 // messageBytes is about one message's JSON.
-const messageBytes = 260
+const messageBytes = 420
 
 func recordBytes(l LogRecord) int {
 	n := 80 + len(l.Message)

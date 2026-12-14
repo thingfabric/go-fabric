@@ -575,7 +575,7 @@ func (rec *pairRecorder) stepError(err error) *diagreport.StepError {
 	var ae *attestation.Error
 	if errors.As(err, &ae) {
 		e.Kinds = append(e.Kinds, diagreport.KindAttestationValidation)
-		e.Attestation = &diagreport.Finding{Level: string(attestation.LevelError), Check: string(ae.Check), Message: rec.scrub(ae.Message)}
+		e.Attestation = &diagreport.AttestationFinding{Level: string(attestation.LevelError), Check: string(ae.Check), Message: rec.scrub(ae.Message)}
 	}
 	return e
 }
@@ -602,7 +602,7 @@ func (rec *pairRecorder) stepData(ev *commissioner.StepEvidence) *diagreport.Ste
 	if a := ev.Attestation; a != nil {
 		att := &diagreport.Attestation{TestPAA: a.TestPAA, TestCDSigner: a.TestCDSigner, Accepted: a.Accepted, DAC: certificateOf(a.DAC), PAI: certificateOf(a.PAI)}
 		for _, f := range a.Findings {
-			att.Findings = append(att.Findings, diagreport.Finding{Level: string(f.Level), Check: string(f.Check), Message: rec.scrub(f.Message)})
+			att.Findings = append(att.Findings, diagreport.AttestationFinding{Level: string(f.Level), Check: string(f.Check), Message: rec.scrub(f.Message)})
 		}
 		d.Attestation = att
 	}
@@ -724,6 +724,13 @@ func (rec *pairRecorder) finish(ctx context.Context, err error) *diagreport.Repo
 		r.Error = rec.scrub(err.Error())
 		r.Failure = rec.stepError(err)
 	}
+	if f := rec.c.fabric; f != nil {
+		v := uint16(f.RootVendorID)
+		r.Fabrics = append(r.Fabrics, diagreport.Fabric{
+			Index: uint8(f.FabricIndex), FabricID: fmt.Sprintf("%016X", uint64(f.FabricID)),
+			AdminVendorID: v, RootVendorID: v, Ecosystem: diagreport.EcosystemOf(v), Own: true,
+		})
+	}
 	r.Messages = rec.msgs.items()
 	r.Log = rec.logs.items()
 	r.NoteTruncated("messages", rec.msgs.dropped)
@@ -732,6 +739,30 @@ func (rec *pairRecorder) finish(ctx context.Context, err error) *diagreport.Repo
 	out.Diagnosis = diagreport.Classify(out)
 	out.Fit(diagreport.MaxBytes)
 	return out
+}
+
+// hostSections adds the sections the host's sources supply for r, their
+// texts scrubbed of the attempt's secrets as everything else.
+func (rec *pairRecorder) hostSections(ctx context.Context, r *diagreport.Report) {
+	k := rec.c.reports
+	if k == nil {
+		return
+	}
+	secs := k.sections(ctx, r)
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	for _, s := range secs {
+		s.Text = rec.scrub(s.Text)
+		for i := range s.Attrs {
+			if secretAttr(s.Attrs[i].Key) {
+				s.Attrs[i].Value = "[redacted]"
+			} else {
+				s.Attrs[i].Value = rec.scrub(s.Attrs[i].Value)
+			}
+		}
+		r.Sections = append(r.Sections, s)
+	}
+	r.Fit(diagreport.MaxBytes)
 }
 
 // bounded keeps the first keepHead and the last keepTail entries it is
