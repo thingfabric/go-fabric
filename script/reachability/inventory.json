@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11698,
+  "entry_points": 11708,
   "initializers": 404,
   "entry_packages": [
     ".",
@@ -324,9 +324,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28734,
-    "reachable": 22181,
-    "whitelisted": 6534,
+    "total_exported": 28749,
+    "reachable": 22192,
+    "whitelisted": 6538,
     "unreachable": 19
   },
   "by_package": [
@@ -2891,7 +2891,7 @@
       "identifier": "TestCommandTargets",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/cmdsignal_test.go",
-      "line": 45
+      "line": 73
     },
     {
       "package": "bridge",
@@ -4620,14 +4620,14 @@
       "identifier": "TestFailedUpdateCountDoesNotOutliveItsSubscription",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/failed_update_count_test.go",
-      "line": 56
+      "line": 57
     },
     {
       "package": "bridge",
       "identifier": "TestFailedUpdateCountIsOneStep",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/failed_update_count_test.go",
-      "line": 19
+      "line": 20
     },
     {
       "package": "bridge",
@@ -8589,14 +8589,14 @@
       "identifier": "TestSignalInvokeAndWrite",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/cmdsignal_test.go",
-      "line": 128
+      "line": 163
     },
     {
       "package": "bridge",
       "identifier": "TestSignalRefusedAndNamed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/cmdsignal_test.go",
-      "line": 187
+      "line": 248
     },
     {
       "package": "bridge",
@@ -8618,6 +8618,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bridge_helpers_test.go",
       "line": 81
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestSignalWithoutAnIndex",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/cmdsignal_test.go",
+      "line": 322
     },
     {
       "package": "bridge",
@@ -35774,6 +35781,13 @@
     },
     {
       "package": "im",
+      "identifier": "TestTraceNamesEachElement",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "im/trace_test.go",
+      "line": 18
+    },
+    {
+      "package": "im",
       "identifier": "TestUnencodableValueAnswersFailure",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/unencodable_value_test.go",
@@ -38168,6 +38182,13 @@
     },
     {
       "package": "node",
+      "identifier": "CommandWatches",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/export_test.go",
+      "line": 193
+    },
+    {
+      "package": "node",
       "identifier": "CommissionerControlServer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
@@ -38193,6 +38214,13 @@
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
       "line": 245
+    },
+    {
+      "package": "node",
+      "identifier": "CompositionSignal",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/export_test.go",
+      "line": 189
     },
     {
       "package": "node",

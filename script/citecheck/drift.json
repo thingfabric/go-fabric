@@ -302,7 +302,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 655,
+    "line": 659,
     "citation": "InteractionMessenger.ts:431-460",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "db021da0",
@@ -312,7 +312,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 737,
+    "line": 741,
     "citation": "CommandInvokeResponse.ts:292-295",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
     "at": "db021da0",
@@ -2853,7 +2853,7 @@
   },
   {
     "file": "im/write.go",
-    "line": 647,
+    "line": 650,
     "citation": "AttributeWriteResponse.ts:355-358",
     "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
     "identifier": "isHeldByOtherWrite",

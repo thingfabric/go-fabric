@@ -6,15 +6,15 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 
 | Metric | Count |
 |---|---|
-| Citations | 12164 |
-| Go files citing | 1987 |
+| Citations | 12165 |
+| Go files citing | 1988 |
 | Resolved: exact path from a tree root (packages/, support/, examples/) | 3570 |
 | Resolved: unique suffix | 269 |
-| Resolved: unique basename | 8325 |
-| Checked at their own `at <sha>`, the pin | 2607 |
+| Resolved: unique basename | 8326 |
+| Checked at their own `at <sha>`, the pin | 2608 |
 | **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 3079 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 668 |
-| Drift-checked (the sentence names a name the file contains) | 5479 |
+| Drift-checked (the sentence names a name the file contains) | 5480 |
 | Hard-checked only | 6685 |
 | **Hard errors** | 0 |
 | **Drift** | 386 |
@@ -43,7 +43,7 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 | … checked at another matter.js commit | 313 |
 | … with a hard error at the commit it was checked at | 3 |
 | A bare line part after a .ts citation or after no file (not checked) | 3309 |
-| A chip citation (a chip source in a sentence naming chip or connectedhomeip) | 1917 |
+| A chip citation (a chip source in a sentence naming chip or connectedhomeip) | 1919 |
 | … naming a commit that is no matter.js commit | 988 |
 | … at a commit other than the harness commit `6170af84` (Makefile CHIP_TEST_IMAGE_COMMIT) | 5 |
 
