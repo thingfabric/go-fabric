@@ -306,7 +306,10 @@ func SecretAttr(key string) bool {
 	case "passcode", "manual_code", "qr_code", "onboarding_code", "pending_key", "key", "credentials", "password",
 		"psk", "pskc", "network_key", "dataset", "operational_dataset", "ipk", "ipk_value", "epoch_key", "verifier",
 		"pake_verifier", "salt_verifier", "w0", "w1", "ke", "secret", "shared_secret", "resumption_secret",
-		"challenge", "attestation_challenge", "private_key", "symmetric_key", "verification_key":
+		"challenge", "attestation_challenge", "private_key", "symmetric_key", "verification_key",
+		// An OTA update token authorises ApplyUpdateRequest for the offered
+		// version (fact note notes/reads/2026-12-14-fact-ota-camera-report.md §C).
+		"token", "update_token":
 		return true
 	}
 	return strings.Contains(k, "passcode") || strings.Contains(k, "password") || strings.Contains(k, "secret") || strings.Contains(k, "private")

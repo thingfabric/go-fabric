@@ -38,6 +38,7 @@ pseudo-version of `main`.
 
 ### Fixed
 
+- `cluster/core`, `controller`: the OTA provider no longer logs the update token. The consent's log line (`ota.provider.consent`) carried it in hex under the key `token`, and `OTAUpdateAttempt.String` — logged by the busy and reset lines — printed it too; both now state its length only (`token_bytes`, "token of N bytes"). An update token authorises ApplyUpdateRequest for the offered version, so it is a capability; matter.js logs it in hex, connectedhomeip its length. A diagnostic report's log capture also treats the keys `token` and `update_token` as secret.
 - `bridge`, `cluster/core`: the peer's CloseSession on the PASE session a fail-safe was armed over ends the fail-safe at once, with the rollback its timeout runs (cause `session-closed`), as matter.js and connectedhomeip do; before, it ran to its timer. A fail-safe an administrator armed over CASE is left alone, as connectedhomeip leaves it (matter.js would end it on that CASE session's close too; `by_design.md` BD-chip-FailSafeEndsOnPASECloseOnly).
 
 ## [0.39.0] — 2026-12-13

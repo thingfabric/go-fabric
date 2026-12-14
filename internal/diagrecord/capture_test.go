@@ -78,7 +78,7 @@ func TestHandlerCapture(t *testing.T) {
 }
 
 func TestSecretAttrAndIdentity(t *testing.T) {
-	for k, want := range map[string]bool{"passcode": true, "g.credentials": true, "wifi_password": true, "my_secret_x": true, "ssid": false, "peer": false} {
+	for k, want := range map[string]bool{"passcode": true, "g.credentials": true, "wifi_password": true, "my_secret_x": true, "token": true, "ota.update_token": true, "token_bytes": false, "ssid": false, "peer": false} {
 		if SecretAttr(k) != want {
 			t.Errorf("SecretAttr(%q) = %t", k, !want)
 		}
