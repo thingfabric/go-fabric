@@ -22181,14 +22181,14 @@
       "identifier": "TestPairOptionsReachTheCommissioner",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/pair_options_internal_test.go",
-      "line": 23
+      "line": 24
     },
     {
       "package": "controller",
       "identifier": "TestPairRefusesANonOperationalNodeID",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/pair_options_internal_test.go",
-      "line": 73
+      "line": 76
     },
     {
       "package": "controller",
