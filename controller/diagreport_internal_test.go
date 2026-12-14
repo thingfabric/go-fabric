@@ -28,7 +28,7 @@ func TestCaptureRedactsAtTheSource(t *testing.T) {
 	var host strings.Builder
 	log := slog.New(diagrecord.NewHandler(slog.NewTextHandler(&host, &slog.HandlerOptions{Level: slog.LevelWarn}), c.captures))
 	rec := c.newPairRecorder("pair")
-	rec.begin(attemptSecrets(20202021, "MT:Y.K90AFN00KA0648G00", PairOptions{WiFi: &WiFiNetwork{SSID: "HomeNet", Credentials: "hunter2-wifi"}}), false)
+	rec.begin(stack{}, attemptSecrets(20202021, "MT:Y.K90AFN00KA0648G00", PairOptions{WiFi: &WiFiNetwork{SSID: "HomeNet", Credentials: "hunter2-wifi"}}), false)
 	other := c.newPairRecorder("pair")
 	c.captures.Add(other)
 	log.With(slog.Group("g", slog.String("note", "MT:Y.K90AFN00KA0648G00"))).Debug("matter.test.debug",
@@ -118,8 +118,8 @@ func TestCaptureAcrossAttempts(t *testing.T) {
 	c.captures = &diagrecord.Hub{}
 	log := slog.New(diagrecord.NewHandler(slog.DiscardHandler, c.captures))
 	one, two := c.newPairRecorder("pair"), c.newPairRecorder("pair")
-	one.begin([]string{"11112222"}, false)
-	two.begin([]string{"33334444"}, false)
+	one.begin(stack{}, []string{"11112222"}, false)
+	two.begin(stack{}, []string{"33334444"}, false)
 	log.Info("matter.test.unbound", slog.String("detail", "codes 11112222 and 33334444"))
 	log.WithGroup("g").With(slog.String(diagrecord.ReportAttr, two.id)).Info("matter.test.grouped")
 	for _, rec := range []*pairRecorder{one, two} {

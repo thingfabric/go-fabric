@@ -1118,6 +1118,7 @@ func (c *Controller) Nodes() []*client.Node {
 // stack is what Close tears down, as a method read it under closeMu
 // while the controller was open.
 type stack struct {
+	mgr    *exchange.Manager
 	reg    *client.Registry
 	peers  *PeerSet
 	com    *Commissioner
@@ -1136,7 +1137,7 @@ func (c *Controller) open() (stack, bool) {
 	if c.closed {
 		return stack{}, false
 	}
-	st := stack{reg: c.reg, peers: c.peers, com: c.com, names: c.names, groups: c.groups}
+	st := stack{mgr: c.mgr, reg: c.reg, peers: c.peers, com: c.com, names: c.names, groups: c.groups}
 	if c.otaProvider != nil {
 		st.bdx = c.otaProvider.bdx
 	}
@@ -1515,7 +1516,7 @@ func (c *Controller) pair(ctx context.Context, opts PairOptions, prepare func() 
 		return nil, err
 	}
 	rec.input(opts, req.input)
-	rec.begin(attemptSecrets(req.passcode, req.code, opts), opts.BLE != nil)
+	rec.begin(st, attemptSecrets(req.passcode, req.code, opts), opts.BLE != nil)
 	if known == nil {
 		return req.search(ctx, st, opts)
 	}

@@ -85,20 +85,23 @@ func (c *Controller) newPairRecorder(entry string) *pairRecorder {
 
 // begin starts what the recorder observes beyond the progress hook: the
 // environment, the exchange manager's messages and the log capture.
-// secrets are the attempt's secret values.
-func (rec *pairRecorder) begin(secrets []string, ble bool) {
+// secrets are the attempt's secret values. st is the stack the pairing
+// took under the closed gate ([Controller.open]): the controller's own
+// fields are not read again, Close clears them without that gate's
+// readers.
+func (rec *pairRecorder) begin(st stack, secrets []string, ble bool) {
 	rec.mu.Lock()
 	rec.secrets = diagrecord.Secrets(secrets)
 	mdns := ""
-	if rec.c.names != nil {
+	if st.names != nil {
 		mdns = "go-fabric client/discovery"
 	}
 	rec.r.Environment = diagrecord.Environment(mdns, ble, rec.c.injectedClock)
 	rec.mu.Unlock()
-	if mgr := rec.c.mgr; mgr != nil {
+	if mgr := st.mgr; mgr != nil {
 		rec.observe(mgr, rec.message)
 	}
-	if set := rec.c.peers; set != nil {
+	if set := st.peers; set != nil {
 		if observe, ok := exchangeseam.ObserveContactAttempts.(func(*peer.Set, func(exchangeseam.ContactAttempt)) func()); ok {
 			rec.addStop(observe(set, rec.contactAttempt))
 		}
