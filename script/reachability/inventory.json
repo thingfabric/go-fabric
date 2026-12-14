@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11623,
-  "initializers": 400,
+  "entry_points": 11648,
+  "initializers": 402,
   "entry_packages": [
     ".",
     "bdx",
@@ -241,6 +241,7 @@
     "internal/dclfetch",
     "internal/deepcopy",
     "internal/der",
+    "internal/diagrecord",
     "internal/failsafetest",
     "internal/forward",
     "internal/idvalue",
@@ -248,6 +249,7 @@
     "internal/memnet",
     "internal/netwatch",
     "internal/observe",
+    "internal/pairsignal",
     "internal/paritytest",
     "internal/portbind",
     "internal/reportchunk",
@@ -322,9 +324,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28345,
-    "reachable": 21828,
-    "whitelisted": 6498,
+    "total_exported": 28496,
+    "reachable": 21962,
+    "whitelisted": 6515,
     "unreachable": 19
   },
   "by_package": [
@@ -1664,7 +1666,7 @@
       "identifier": "TestBridge_PaseAbortedByPeerStatusReport",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_bruteforce_test.go",
-      "line": 421
+      "line": 425
     },
     {
       "package": "bridge",
@@ -1699,49 +1701,49 @@
       "identifier": "TestBridge_PaseInFlightSlotReleasedBeforePake3Reply",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_bruteforce_test.go",
-      "line": 471
+      "line": 475
     },
     {
       "package": "bridge",
       "identifier": "TestBridge_PaseInFlightSlotReleasedOnPake1Failure",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_bruteforce_test.go",
-      "line": 304
+      "line": 308
     },
     {
       "package": "bridge",
       "identifier": "TestBridge_PaseLockedOutAtCap",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_bruteforce_test.go",
-      "line": 199
+      "line": 203
     },
     {
       "package": "bridge",
       "identifier": "TestBridge_PaseLockoutBacksOffOnRepeatedCaps",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_bruteforce_test.go",
-      "line": 367
+      "line": 371
     },
     {
       "package": "bridge",
       "identifier": "TestBridge_PaseLockoutClosesOnlyTheWindow",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_bruteforce_test.go",
-      "line": 166
+      "line": 170
     },
     {
       "package": "bridge",
       "identifier": "TestBridge_PaseLockoutExpiresOnItsOwn",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_bruteforce_test.go",
-      "line": 334
+      "line": 338
     },
     {
       "package": "bridge",
       "identifier": "TestBridge_PaseLockout_SurvivesInternalRestore",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_bruteforce_test.go",
-      "line": 258
+      "line": 262
     },
     {
       "package": "bridge",
@@ -6446,6 +6448,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/boolean_state_event_test.go",
       "line": 112
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestPeerCloseSessionOnPASEEndsTheFailSafe",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/pase_close_failsafe_parity_matterjs_test.go",
+      "line": 39
     },
     {
       "package": "bridge",
@@ -21957,14 +21966,14 @@
       "identifier": "PairingPhase",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1323
+      "line": 1324
     },
     {
       "package": "controller",
       "identifier": "PairingStep",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1319
+      "line": 1320
     },
     {
       "package": "controller",
@@ -22083,14 +22092,14 @@
       "identifier": "TestCaptureAcrossAttempts",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/diagreport_internal_test.go",
-      "line": 122
+      "line": 115
     },
     {
       "package": "controller",
       "identifier": "TestCaptureRedactsAtTheSource",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/diagreport_internal_test.go",
-      "line": 23
+      "line": 24
     },
     {
       "package": "controller",
@@ -22195,28 +22204,7 @@
       "identifier": "TestRecorderMessages",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/diagreport_internal_test.go",
-      "line": 71
-    },
-    {
-      "package": "controller",
-      "identifier": "TestReportKeeperConcurrentSaves",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/diagreport_keep_internal_test.go",
-      "line": 44
-    },
-    {
-      "package": "controller",
-      "identifier": "TestReportKeeperSectionSources",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/diagreport_keep_internal_test.go",
-      "line": 109
-    },
-    {
-      "package": "controller",
-      "identifier": "TestReportKeeperSkipsAnUnreadableReport",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/diagreport_keep_internal_test.go",
-      "line": 85
+      "line": 72
     },
     {
       "package": "controller",
@@ -37080,11 +37068,74 @@
       "line": 85
     },
     {
+      "package": "internal/diagrecord",
+      "identifier": "TestBounded",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/diagrecord/keep_test.go",
+      "line": 141
+    },
+    {
+      "package": "internal/diagrecord",
+      "identifier": "TestHandlerCapture",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/diagrecord/capture_test.go",
+      "line": 41
+    },
+    {
+      "package": "internal/diagrecord",
+      "identifier": "TestHubLevels",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/diagrecord/capture_test.go",
+      "line": 105
+    },
+    {
+      "package": "internal/diagrecord",
+      "identifier": "TestReportKeeperConcurrentSaves",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/diagrecord/keep_test.go",
+      "line": 44
+    },
+    {
+      "package": "internal/diagrecord",
+      "identifier": "TestReportKeeperSectionSources",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/diagrecord/keep_test.go",
+      "line": 109
+    },
+    {
+      "package": "internal/diagrecord",
+      "identifier": "TestReportKeeperSkipsAnUnreadableReport",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/diagrecord/keep_test.go",
+      "line": 85
+    },
+    {
+      "package": "internal/diagrecord",
+      "identifier": "TestRing",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/diagrecord/capture_test.go",
+      "line": 122
+    },
+    {
+      "package": "internal/diagrecord",
+      "identifier": "TestSecretAttrAndIdentity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/diagrecord/capture_test.go",
+      "line": 80
+    },
+    {
       "package": "internal/idvalue",
       "identifier": "TestPlain",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/idvalue/idvalue_test.go",
       "line": 13
+    },
+    {
+      "package": "internal/pairsignal",
+      "identifier": "TestSinkEmit",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/pairsignal/pairsignal_test.go",
+      "line": 8
     },
     {
       "package": "internal/paritytest",
@@ -37889,14 +37940,14 @@
       "identifier": "AESGCMSealer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 46
+      "line": 47
     },
     {
       "package": "node",
       "identifier": "AccessControlServer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 89
+      "line": 106
     },
     {
       "package": "node",
@@ -37931,7 +37982,7 @@
       "identifier": "AdministratorCommissioningServer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 93
+      "line": 110
     },
     {
       "package": "node",
@@ -37945,7 +37996,7 @@
       "identifier": "AttachedBindings",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 118
+      "line": 119
     },
     {
       "package": "node",
@@ -37980,7 +38031,7 @@
       "identifier": "BeforeStartBindingSync",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 114
+      "line": 115
     },
     {
       "package": "node",
@@ -37994,21 +38045,21 @@
       "identifier": "BindingManager",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 33
+      "line": 34
     },
     {
       "package": "node",
       "identifier": "Bridge",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 30
+      "line": 31
     },
     {
       "package": "node",
       "identifier": "CallbacksDropped",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 130
+      "line": 131
     },
     {
       "package": "node",
@@ -38022,7 +38073,7 @@
       "identifier": "Clock",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 49
+      "line": 50
     },
     {
       "package": "node",
@@ -38036,14 +38087,14 @@
       "identifier": "CommissionerReachReports",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 56
+      "line": 57
     },
     {
       "package": "node",
       "identifier": "CommissionerReachSign",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 37
+      "line": 38
     },
     {
       "package": "node",
@@ -38078,7 +38129,7 @@
       "identifier": "DescriptorServer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 96
+      "line": 113
     },
     {
       "package": "node",
@@ -38099,7 +38150,35 @@
       "identifier": "DiagnosticLogsServer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 99
+      "line": 116
+    },
+    {
+      "package": "node",
+      "identifier": "DiagnosticReport",
+      "reason": "auto-whitelist:pattern=type-alias",
+      "file": "node/facade_types.go",
+      "line": 63
+    },
+    {
+      "package": "node",
+      "identifier": "DiagnosticReportKind",
+      "reason": "auto-whitelist:pattern=type-alias",
+      "file": "node/facade_types.go",
+      "line": 69
+    },
+    {
+      "package": "node",
+      "identifier": "DiagnosticReportSummary",
+      "reason": "auto-whitelist:pattern=type-alias",
+      "file": "node/facade_types.go",
+      "line": 66
+    },
+    {
+      "package": "node",
+      "identifier": "DiagnosticSectionSource",
+      "reason": "auto-whitelist:pattern=type-alias",
+      "file": "node/facade_types.go",
+      "line": 72
     },
     {
       "package": "node",
@@ -38134,77 +38213,77 @@
       "identifier": "EndpointPersistence",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 68
+      "line": 85
     },
     {
       "package": "node",
       "identifier": "EndpointSpec",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 62
+      "line": 79
     },
     {
       "package": "node",
       "identifier": "EndpointStore",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 65
+      "line": 82
     },
     {
       "package": "node",
       "identifier": "FabricUpdated",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 108
+      "line": 109
     },
     {
       "package": "node",
       "identifier": "FailSafeHookCommit",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 81
+      "line": 82
     },
     {
       "package": "node",
       "identifier": "FailSafeHookExpiry",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 83
+      "line": 84
     },
     {
       "package": "node",
       "identifier": "FailSafeHookStarting",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 82
+      "line": 83
     },
     {
       "package": "node",
       "identifier": "FailSafeHooksForTest",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/export_test.go",
-      "line": 90
+      "line": 91
     },
     {
       "package": "node",
       "identifier": "FailSafeOf",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 94
+      "line": 95
     },
     {
       "package": "node",
       "identifier": "FloodCallbacks",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 122
+      "line": 123
     },
     {
       "package": "node",
       "identifier": "GeneralCommissioningServer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 102
+      "line": 119
     },
     {
       "package": "node",
@@ -38218,21 +38297,21 @@
       "identifier": "GeneralDiagnosticsServer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 105
+      "line": 122
     },
     {
       "package": "node",
       "identifier": "GroupKeyManagementServer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 108
+      "line": 125
     },
     {
       "package": "node",
       "identifier": "GroupcastServer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 111
+      "line": 128
     },
     {
       "package": "node",
@@ -38246,7 +38325,7 @@
       "identifier": "HasCASEIdentity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 101
+      "line": 102
     },
     {
       "package": "node",
@@ -38260,7 +38339,7 @@
       "identifier": "ICDManagementServer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 114
+      "line": 131
     },
     {
       "package": "node",
@@ -38295,7 +38374,7 @@
       "identifier": "NetworkCommissioningServer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 117
+      "line": 134
     },
     {
       "package": "node",
@@ -38428,21 +38507,63 @@
       "identifier": "OnReopenCheck",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 74
+      "line": 75
     },
     {
       "package": "node",
       "identifier": "OperationalCredentialsServer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 123
+      "line": 140
+    },
+    {
+      "package": "node",
+      "identifier": "PairCASEOpened",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/export_test.go",
+      "line": 151
+    },
+    {
+      "package": "node",
+      "identifier": "PairFlush",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/export_test.go",
+      "line": 157
+    },
+    {
+      "package": "node",
+      "identifier": "PairLog",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/export_test.go",
+      "line": 168
+    },
+    {
+      "package": "node",
+      "identifier": "PairRestarted",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/export_test.go",
+      "line": 164
+    },
+    {
+      "package": "node",
+      "identifier": "PairSignal",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/export_test.go",
+      "line": 147
+    },
+    {
+      "package": "node",
+      "identifier": "PairSubscribed",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/export_test.go",
+      "line": 154
     },
     {
       "package": "node",
       "identifier": "PairingHints",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 55
+      "line": 56
     },
     {
       "package": "node",
@@ -38470,7 +38591,7 @@
       "identifier": "PeerSet",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 36
+      "line": 37
     },
     {
       "package": "node",
@@ -38484,35 +38605,35 @@
       "identifier": "Reassemble",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 24
+      "line": 25
     },
     {
       "package": "node",
       "identifier": "Reassemblies",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 49
+      "line": 50
     },
     {
       "package": "node",
       "identifier": "RecordDiagnostic",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 142
+      "line": 143
     },
     {
       "package": "node",
       "identifier": "RemoveFabricBindings",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 29
+      "line": 30
     },
     {
       "package": "node",
       "identifier": "ReopenPending",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 98
+      "line": 99
     },
     {
       "package": "node",
@@ -38526,7 +38647,7 @@
       "identifier": "RollBackCredentials",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 136
+      "line": 137
     },
     {
       "package": "node",
@@ -38582,21 +38703,21 @@
       "identifier": "SetAfterFailedReassembly",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 21
+      "line": 22
     },
     {
       "package": "node",
       "identifier": "SetGroupSendAddr",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 17
+      "line": 18
     },
     {
       "package": "node",
       "identifier": "Settings",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 43
+      "line": 44
     },
     {
       "package": "node",
@@ -38610,7 +38731,7 @@
       "identifier": "StorePort",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 40
+      "line": 41
     },
     {
       "package": "node",
@@ -38631,21 +38752,21 @@
       "identifier": "SurfaceChange",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 81
+      "line": 98
     },
     {
       "package": "node",
       "identifier": "SurfacePolicies",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 75
+      "line": 92
     },
     {
       "package": "node",
       "identifier": "SurfaceReport",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 78
+      "line": 95
     },
     {
       "package": "node",
@@ -38659,21 +38780,21 @@
       "identifier": "TLSCertificateManagementServer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 129
+      "line": 146
     },
     {
       "package": "node",
       "identifier": "TLSCertificateStore",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 135
+      "line": 152
     },
     {
       "package": "node",
       "identifier": "TLSClientManagementServer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 132
+      "line": 149
     },
     {
       "package": "node",
@@ -39590,7 +39711,7 @@
       "identifier": "TimeSynchronizationServer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 126
+      "line": 143
     },
     {
       "package": "node",
@@ -39604,14 +39725,14 @@
       "identifier": "UDPListener",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 52
+      "line": 53
     },
     {
       "package": "node",
       "identifier": "WiFiNetworkCommissioningServer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
-      "line": 120
+      "line": 137
     },
     {
       "package": "node",
@@ -39639,7 +39760,7 @@
       "identifier": "WithoutFailSafeHooks",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 87
+      "line": 88
     },
     {
       "package": "schema",

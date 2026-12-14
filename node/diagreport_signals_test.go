@@ -219,3 +219,28 @@ func TestNodeDiagnosticReportSecretBeforeHandling(t *testing.T) {
 		t.Fatalf("the scrubbed line is missing: %+v", rs[0].Log)
 	}
 }
+
+// TestNodeDiagnosticReportHostSection: a host's section is added to the
+// node's device-side report, a secret attribute in it redacted; removed,
+// it adds nothing.
+func TestNodeDiagnosticReportHostSection(t *testing.T) {
+	_, dev, send := signalDevice(t)
+	remove := dev.Node().AddDiagnosticSection(diagreport.KindPairing, func(_ context.Context, _ *diagreport.Report) []diagreport.Section {
+		return []diagreport.Section{{Source: "host", Title: "Host view", Attrs: []diagreport.Attr{{Key: "entity", Value: "light.kitchen"}, {Key: "password", Value: "nope"}}}}
+	})
+	beginArmed(send)
+	send(pairsignal.Event{Kind: pairsignal.FailSafeEnded, Cause: pairsignal.FailSafeTimer})
+	rs := deviceReports(t, dev)
+	if len(rs) != 1 || len(rs[0].Sections) != 1 {
+		t.Fatalf("reports %d", len(rs))
+	}
+	if a := rs[0].Sections[0].Attrs; a[0].Value != "light.kitchen" || a[1].Value != "[redacted]" {
+		t.Fatalf("section attrs %+v", a)
+	}
+	remove()
+	beginArmed(send)
+	send(pairsignal.Event{Kind: pairsignal.FailSafeEnded, Cause: pairsignal.FailSafeTimer})
+	if rs := deviceReports(t, dev); len(rs) != 2 || len(rs[0].Sections)+len(rs[1].Sections) != 1 {
+		t.Fatalf("after remove: %d reports", len(rs))
+	}
+}
