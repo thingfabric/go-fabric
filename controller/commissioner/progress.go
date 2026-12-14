@@ -3,6 +3,11 @@
 
 package commissioner
 
+import (
+	netcomm "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	"thingfabric.dev/go-fabric/controller/attestation"
+)
+
 // StepPhase is where a commissioning step stands in a [Step] report.
 type StepPhase uint8
 
@@ -70,6 +75,10 @@ type Step struct {
 	Name   string
 	Phase  StepPhase
 	Err    error
+	// Data is what the step's responses said ([StepData]), on the
+	// report that ends a step of the flow; nil on a Started report and
+	// for a step that gathered none.
+	Data *StepData
 }
 
 // The names of the two steps before the flow and the one after it, this
@@ -81,9 +90,9 @@ const (
 )
 
 // report calls the progress hook, if any.
-func (o *Options) report(number, sub uint8, name string, phase StepPhase, err error) {
+func (o *Options) report(number, sub uint8, name string, phase StepPhase, err error, ev *StepData) {
 	if o.Progress != nil {
-		o.Progress(Step{Number: number, Sub: sub, Name: name, Phase: phase, Err: err})
+		o.Progress(Step{Number: number, Sub: sub, Name: name, Phase: phase, Err: err, Data: ev})
 	}
 }
 
@@ -103,4 +112,89 @@ func ReportDiscovery(progress func(Step), phase StepPhase, err error) {
 	if progress != nil {
 		progress(Step{Number: 2, Sub: 1, Name: StepDiscovery, Phase: phase, Err: err})
 	}
+}
+
+// StepData is what a step's responses said beside its error: the
+// codes a device answered that the step's error keeps only as text, as
+// matter.js's errors do (WifiNetworkSetupFailedError carries the debug
+// text, not the networkingStatus; ControllerCommissioningFlow.ts:1803-1806
+// at db91886c). It is the typed sub-status chip's CompletionStatus
+// carries (src/controller/CommissioningDelegate.h:179-200 at 6170af84).
+// A [Step] report that ends a step carries the data the step
+// gathered, nil when it gathered none; the controller's diagnostic report
+// reads it (diagreport.StepData).
+type StepData struct {
+	// NetworkCommand is the NetworkCommissioning command the network
+	// fields answer: "addOrUpdateWiFiNetwork", "addOrUpdateThreadNetwork"
+	// or "connectNetwork".
+	NetworkCommand    string
+	NetworkingStatus  *netcomm.NetworkCommissioningStatusEnum
+	NetworkErrorValue *int32
+	NetworkDebugText  string
+	// ScanStatus, ScanResults and ScanMatched are the ScanNetworks the
+	// network step ran: its status, the networks found, and whether the
+	// wanted one was among them (nil when the scan did not say).
+	ScanStatus  *netcomm.NetworkCommissioningStatusEnum
+	ScanResults *int
+	ScanMatched *bool
+	// NOCCommand and NOCStatus are an OperationalCredentials response's
+	// command ("addNoc", "updateFabricLabel", …) and StatusCode.
+	NOCCommand string
+	NOCStatus  *uint8
+	// CommissionedFabrics and SupportedFabrics are the counts the fabric
+	// check read.
+	CommissionedFabrics *uint8
+	SupportedFabrics    *uint8
+	// Attestation is the attestation step's verdict.
+	Attestation *AttestationData
+	// ReconnectProbe is the device's last network state the reconnect
+	// probe read (reconnect_probe.go), "" when it read none.
+	ReconnectProbe string
+}
+
+// AttestationData is the attestation step's verdict: the findings the
+// policy judged, the validator's test-root and test-signer marks, whether
+// the policy accepted, and the device's DAC and PAI (DER; certificates
+// are public).
+type AttestationData struct {
+	Findings     []attestation.Finding
+	TestPAA      bool
+	TestCDSigner bool
+	Accepted     bool
+	DAC, PAI     []byte
+}
+
+// noteData edits the data of the step that runs.
+func (f *flow) noteData(edit func(*StepData)) {
+	f.evMu.Lock()
+	defer f.evMu.Unlock()
+	if f.ev == nil {
+		f.ev = &StepData{}
+	}
+	edit(f.ev)
+}
+
+// takeData is the data gathered since the last take.
+func (f *flow) takeData() *StepData {
+	f.evMu.Lock()
+	defer f.evMu.Unlock()
+	ev := f.ev
+	f.ev = nil
+	return ev
+}
+
+// noteNetwork records a NetworkCommissioning response.
+func (f *flow) noteNetwork(command string, status netcomm.NetworkCommissioningStatusEnum, errorValue *int32, debug *string) {
+	f.noteData(func(e *StepData) {
+		e.NetworkCommand, e.NetworkingStatus, e.NetworkErrorValue = command, &status, errorValue
+		e.NetworkDebugText = ""
+		if debug != nil {
+			e.NetworkDebugText = *debug
+		}
+	})
+}
+
+// noteScan records a ScanNetworks result.
+func (f *flow) noteScan(status netcomm.NetworkCommissioningStatusEnum, results int, matched *bool) {
+	f.noteData(func(e *StepData) { e.ScanStatus, e.ScanResults, e.ScanMatched = &status, &results, matched })
 }

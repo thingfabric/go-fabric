@@ -1,0 +1,274 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package diagreport
+
+import (
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// MaxBytes is the size a recorder keeps a report's JSON under: the middle
+// of its messages and its log is dropped first, and the cut is named in
+// [Report].Truncated.
+const MaxBytes = 2 << 20
+
+// The number of messages and log records Markdown shows, the last ones.
+const (
+	markdownMessages = 60
+	markdownLog      = 120
+)
+
+// variant is r in the rendering v.
+func (r *Report) variant(v Variant) *Report {
+	if v == Public {
+		return r.Public()
+	}
+	return r
+}
+
+// JSON is r in the rendering v, indented: the machine-readable report a
+// host serves for download. [Parse] reads it back.
+func (r *Report) JSON(v Variant) ([]byte, error) {
+	out := r.variant(v)
+	if v == Full && out.Variant == "" {
+		out = out.Clone()
+		out.Variant = Full
+	}
+	return json.MarshalIndent(out, "", "  ")
+}
+
+// Markdown is r in the rendering v as an issue text: the diagnosis, the
+// guided steps and the evidence first, then the operation, its steps, its
+// kind's body (a pairing's input and candidates), the host's environment, and — folded — the last messages
+// and log records. The JSON of the same variant is its attachment.
+func (r *Report) Markdown(v Variant) string {
+	r = r.variant(v)
+	var b strings.Builder
+	w := func(format string, args ...any) { fmt.Fprintf(&b, format, args...) }
+	r.markdownHead(w)
+	r.markdownTimeline(w)
+	r.markdownContext(w)
+	r.markdownDetails(w)
+	return b.String()
+}
+
+// writer is Markdown's formatted append.
+type writer func(format string, args ...any)
+
+// markdownHead is the diagnosis, its steps and evidence, and the attempt.
+func (r *Report) markdownHead(w writer) {
+	w("## Diagnostic report `%s` (%s)\n\n", r.ID, r.Kind)
+	d := r.Diagnosis
+	if r.Outcome == OutcomeSucceeded {
+		w("**Outcome:** succeeded\n\n")
+	} else {
+		w("**Outcome:** %s — **Diagnosis:** `%s` (%s", r.Outcome, d.Code, d.Responsibility)
+		if d.Shared != "" {
+			w(", %s", d.Shared)
+		}
+		w(")\n\n> %s\n\n", cell(d.Summary))
+	}
+	if len(d.Steps) > 0 {
+		w("### What to try\n\n")
+		for i, s := range d.Steps {
+			w("%d. %s\n", i+1, s.Text)
+		}
+		w("\n")
+	}
+	if len(d.Evidence) > 0 {
+		w("### Evidence\n\n")
+		for _, e := range d.Evidence {
+			w("- %s\n", e)
+		}
+		w("\n")
+	}
+	w("### Attempt\n\n| | |\n| --- | --- |\n")
+	w("| Role | %s |\n", r.Role)
+	w("| Report | `%s`, %s variant |\n", SchemaID, nonEmpty(string(r.Variant), string(Full)))
+	w("| Module | %s, %s, %s/%s |\n", cell(r.Module.Version), r.Module.GoVersion, r.Module.OS, r.Module.Arch)
+	w("| Started | %s |\n", r.Start.UTC().Format(time.RFC3339))
+	w("| Duration | %s |\n", r.End.Sub(r.Start).Round(time.Millisecond))
+	w("| Kind | %s |\n", r.Kind)
+	if r.Pairing != nil {
+		w("| Input | %s |\n", cell(inputLine(r.Pairing.Input)))
+	}
+	if r.Error != "" {
+		w("| Error | %s |\n", cell(r.Error))
+	}
+	w("\n")
+}
+
+// markdownTimeline is the steps and the discovery.
+func (r *Report) markdownTimeline(w writer) {
+	if len(r.Steps) > 0 {
+		w("### Steps\n\n| # | Step | Result | Duration | Error |\n| --- | --- | --- | --- | --- |\n")
+		for _, s := range r.Steps {
+			errText := ""
+			if s.Error != nil {
+				errText = s.Error.Text
+			}
+			w("| %d.%d | %s | %s | %d ms | %s |\n", s.Number, s.Sub, cell(s.Name), s.Result, s.DurationMS, cell(errText))
+		}
+		w("\n")
+	}
+	if r.Pairing != nil && (r.Pairing.Discovery.Searched || len(r.Pairing.Discovery.Candidates) > 0) {
+		disc := r.Pairing.Discovery
+		w("### Discovery\n\n")
+		w("Searched: %t, %d ms, %d candidate(s)", disc.Searched, disc.DurationMS, len(disc.Candidates))
+		if disc.Winner != "" {
+			w(", won over %s", disc.Winner)
+		}
+		w(".\n\n")
+		for i := range disc.Candidates {
+			c := &disc.Candidates[i]
+			cm := "?"
+			if c.CommissioningMode != nil {
+				cm = strconv.FormatUint(uint64(*c.CommissioningMode), 10)
+			}
+			addrs := make([]string, 0, len(c.Addresses))
+			for _, a := range c.Addresses {
+				addrs = append(addrs, a.IP+" ("+string(a.Class)+")")
+			}
+			w("- %s `%s` D=%d CM=%s %s → %s\n", c.Transport, c.Instance, c.Discriminator, cm, strings.Join(addrs, ", "), nonEmpty(c.Result, "running"))
+		}
+		w("\n")
+	}
+}
+
+// markdownContext is the fabrics, the probe findings, the host's
+// sections, the environment and the size cap's cuts.
+func (r *Report) markdownContext(w writer) {
+	if len(r.Fabrics) > 0 {
+		w("### Fabrics\n\n")
+		for _, f := range r.Fabrics {
+			w("- index %d, admin vendor 0x%04X, root vendor 0x%04X, ecosystem %s", f.Index, f.AdminVendorID, f.RootVendorID, nonEmpty(f.Ecosystem, "unknown"))
+			if f.Own {
+				w(" (this controller)")
+			}
+			w("\n")
+		}
+		w("\nWhat an ecosystem decides internally is not visible to this report.\n\n")
+	}
+	for i := range r.Findings {
+		f := &r.Findings[i]
+		res := "ok"
+		if !f.OK {
+			res = string(f.Diagnosis.Code)
+		}
+		w("- Probe %s: %s\n", f.Probe, res)
+	}
+	for _, sec := range r.Sections {
+		w("### %s (%s)\n\n", cell(sec.Title), cell(sec.Source))
+		for _, a := range sec.Attrs {
+			w("- %s: %s\n", a.Key, oneLine(a.Value))
+		}
+		if sec.Text != "" {
+			w("\n%s\n", sec.Text)
+		}
+		w("\n")
+	}
+	env := r.Environment
+	w("### Environment\n\nIPv6: %t, multicast: %t, mDNS: %s, BLE: %t, clock: %s.\n\n", env.IPv6, env.Multicast, nonEmpty(env.MDNS, "none"), env.BLE, nonEmpty(env.Clock, "?"))
+	for _, in := range env.Interfaces {
+		if in.Loopback {
+			continue
+		}
+		classes := make([]string, 0, len(in.Addresses))
+		for _, a := range in.Addresses {
+			classes = append(classes, string(a.Class))
+		}
+		w("- %s: up=%t multicast=%t [%s]\n", in.Name, in.Up, in.Multicast, strings.Join(classes, ", "))
+	}
+	w("\n")
+	for _, t := range r.Truncated {
+		switch t.Section {
+		case "over-limit":
+			w("_The report is still %d bytes over the size cap after every cut._\n\n", t.Dropped)
+		case "log", "messages":
+			w("_The size cap dropped %d %s entries from the middle._\n\n", t.Dropped, t.Section)
+		default:
+			w("_The size cap dropped %d %s entries._\n\n", t.Dropped, t.Section)
+		}
+	}
+}
+
+// markdownDetails is the messages and the log, folded.
+func (r *Report) markdownDetails(w writer) {
+	if len(r.Messages) > 0 {
+		msgs := r.Messages[max(0, len(r.Messages)-markdownMessages):]
+		w("<details><summary>Messages (last %d of %d)</summary>\n\n", len(msgs), len(r.Messages))
+		w("| Time | Dir | Session | Exchange | Message | Counter | Ack | Retx | Bytes |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
+		for i := range msgs {
+			m := &msgs[i]
+			ack := ""
+			if m.HasAck {
+				ack = strconv.FormatUint(uint64(m.AckFor), 10)
+			}
+			name := nonEmpty(m.Name, fmt.Sprintf("0x%04X/0x%02X", m.ProtocolID, m.Opcode))
+			if m.Status != nil {
+				name += fmt.Sprintf(" (general %d, code %d)", m.Status.General, m.Status.Code)
+			}
+			if m.IMStatus != nil {
+				name += fmt.Sprintf(" (status 0x%02X)", *m.IMStatus)
+			}
+			w("| %s | %s | %s %d | %d | %s | %d | %s | %d | %d |\n", m.At.UTC().Format("15:04:05.000"), m.Direction, m.Session, m.SessionID, m.Exchange, cell(name), m.Counter, ack, m.Retransmission, m.Size)
+		}
+		w("\n</details>\n\n")
+	}
+	if len(r.Log) > 0 {
+		recs := r.Log[max(0, len(r.Log)-markdownLog):]
+		w("<details><summary>Log (last %d of %d)</summary>\n\n```text\n", len(recs), len(r.Log))
+		for _, l := range recs {
+			w("%s %-5s %s", l.At.UTC().Format("15:04:05.000"), l.Level, oneLine(l.Message))
+			for _, a := range l.Attrs {
+				w(" %s=%s", a.Key, oneLine(a.Value))
+			}
+			w("\n")
+		}
+		w("```\n\n</details>\n")
+	}
+}
+
+// inputLine is an [Input] in one line.
+func inputLine(in Input) string {
+	parts := []string{in.Entry}
+	if in.CodeKind != "" {
+		parts = append(parts, in.CodeKind+" code")
+	}
+	if in.Discriminator != nil {
+		s := fmt.Sprintf("discriminator %d", *in.Discriminator)
+		if in.ShortDiscriminator {
+			s += " (short)"
+		}
+		parts = append(parts, s)
+	}
+	if in.VendorID != nil && in.ProductID != nil {
+		parts = append(parts, fmt.Sprintf("VID/PID 0x%04X/0x%04X", *in.VendorID, *in.ProductID))
+	}
+	parts = append(parts, "transport "+in.Transport)
+	if in.BLE {
+		parts = append(parts, "BLE")
+	}
+	net := "network " + in.Network
+	if in.WiFiSSID != "" {
+		net += " " + in.WiFiSSID
+	}
+	if in.ThreadChannel != nil {
+		net += fmt.Sprintf(" channel %d", *in.ThreadChannel)
+	}
+	return strings.Join(append(parts, net), ", ")
+}
+
+// cell is s fit for a Markdown table cell.
+func cell(s string) string {
+	return strings.ReplaceAll(oneLine(s), "|", `\|`)
+}
+
+// oneLine is s with its line breaks as spaces.
+func oneLine(s string) string {
+	return strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ").Replace(s)
+}

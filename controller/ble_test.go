@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ble/bletest"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
 )
@@ -69,5 +70,55 @@ func TestPairOverBLE(t *testing.T) {
 	}
 	if len(c.Nodes()) != 1 {
 		t.Fatalf("%d nodes", len(c.Nodes()))
+	}
+}
+
+// TestPairingReportOverBLE: a pairing over BTP records the messages of
+// the BLE channel's own exchange manager — PASE and the commissioning
+// steps before the device joins the network — beside the BLE candidate;
+// the Wi-Fi credentials stay out of the report.
+func TestPairingReportOverBLE(t *testing.T) {
+	t.Parallel()
+	drv := &wifiDriver{}
+	site, dev, c := siteController(t, fabrictest.Topology{BLE: true, Configure: func(cfg *node.Config) {
+		cfg.Network.WiFi = &node.WiFi{Driver: drv}
+	}}, nil)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	var err error
+	_ = site.Run(ctx, func(ctx context.Context) error {
+		_, err = c.Pair(ctx, manualCode(t, dev), controller.WithoutIPSearch(controller.PairOptions{
+			BLE: bletest.NewCentral(dev.BLE()), WiFi: &commissioner.WiFiNetwork{SSID: "lab", Credentials: "secret12"},
+			OnAttestationFailure: attestation.Reject(),
+		}))
+		return nil
+	})
+	id, ok := diagreport.ReportID(err)
+	r, found := c.DiagnosticReport(id)
+	if !ok || !found || r.Diagnosis.Code != diagreport.CodeAttestationTestDevice {
+		t.Fatalf("Pair over BLE: %v, report %v", err, r)
+	}
+	var pbkdf, pase, invoke bool
+	for _, m := range r.Messages {
+		switch {
+		case m.Session == diagreport.SessionUnsecured && m.Opcode == 0x20 && m.Direction == diagreport.Outbound:
+			pbkdf = true
+		case m.Session == diagreport.SessionPASE:
+			pase = true
+			invoke = invoke || (m.ProtocolID == 1 && m.Opcode == 0x08)
+		}
+	}
+	if !pbkdf || !pase || !invoke {
+		t.Fatalf("BLE messages: PBKDFParamRequest %v, PASE session %v, invoke %v (%d messages)", pbkdf, pase, invoke, len(r.Messages))
+	}
+	cands := r.Pairing.Discovery.Candidates
+	if len(cands) == 0 || cands[len(cands)-1].Transport != "ble" {
+		t.Fatalf("candidates %+v", cands)
+	}
+	for _, v := range []diagreport.Variant{diagreport.Full, diagreport.Public} {
+		b, _ := r.JSON(v)
+		if bytes.Contains(b, []byte("secret12")) {
+			t.Fatalf("the %s variant holds the Wi-Fi credentials", v)
+		}
 	}
 }

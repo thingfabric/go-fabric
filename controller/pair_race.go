@@ -46,15 +46,17 @@ func (c *Controller) pairDiscovered(ctx context.Context, st stack, pc PairingCod
 	// R2-P6-doc-2313).
 	opts.Progress = serialProgress(opts.Progress)
 	r := &pairRace{progress: opts.Progress}
+	log := opts.rec.logger(c.log)
+	opts.rec.searchStarted()
 	var transports []discovery.Transport
-	if st.names != nil {
+	if st.names != nil && !opts.withoutIP {
 		sc := discovery.NewScanner(st.names)
 		defer sc.Close()
 		transports = append(transports, r.observe(discovery.IPTransport(sc), PairingStepDiscoveryIP))
 	}
 	var bsc *ble.Scanner
 	if opts.BLE != nil {
-		bsc = ble.NewScanner(opts.BLE, ble.ScannerOptions{Clock: c.clock, Logger: c.log})
+		bsc = ble.NewScanner(opts.BLE, ble.ScannerOptions{Clock: c.clock, Logger: log})
 		defer func() { _ = bsc.Close(context.WithoutCancel(ctx)) }()
 		transports = append(transports, r.observe(ble.Transport(bsc), PairingStepDiscoveryBLE))
 	}
@@ -66,7 +68,7 @@ func (c *Controller) pairDiscovered(ctx context.Context, st stack, pc PairingCod
 	r.multi = len(discovery.SelectTransports(transports, caps)) > 1
 	commissioner.ReportDiscovery(opts.Progress, PairingStarted, nil)
 	s := discovery.CommissioningRace(ctx, transports, discovery.SessionOptions{
-		Identifier: pc.Identifier(), Capabilities: caps, Timeout: searchTimeout, Clock: c.clock, Logger: c.log,
+		Identifier: pc.Identifier(), Capabilities: caps, Timeout: searchTimeout, Clock: c.clock, Logger: log,
 	}, identity, func(actx context.Context, cand discovery.Candidate, win func() bool) (*client.Node, error) {
 		return c.pairAttempt(actx, ctx, st.reg, cand, win, bsc, pc.Passcode, opts, r)
 	})
@@ -116,16 +118,19 @@ func (c *Controller) pairAttempt(actx, pairCtx context.Context, reg *client.Regi
 func (c *Controller) commissionCandidate(actx, unbounded context.Context, remaining func() time.Duration, reg *client.Registry, cand discovery.Candidate, bsc *ble.Scanner, passcode uint32, opts PairOptions, r *pairRace, win func() bool) (n *client.Node, commissioned bool, err error) {
 	r.attemptStarted()
 	dev := cand.Device
+	ci := opts.rec.candidate(string(cand.Transport), dev)
+	defer func() { opts.rec.candidateEnded(ci, false, err) }()
 	var channel commissioner.Channel
 	if cand.Transport == discovery.TransportBLE {
 		bd, err := bsc.Device(dev.InstanceID)
 		if err != nil {
 			return nil, false, err
 		}
-		ch, err := ble.Dial(actx, opts.BLE, bd.Peripheral, ble.DialOptions{Clock: c.clock, Logger: c.log})
+		ch, err := ble.Dial(actx, opts.BLE, bd.Peripheral, ble.DialOptions{Clock: c.clock, Logger: opts.rec.logger(c.log)})
 		if err != nil {
 			return nil, false, err
 		}
+		opts.rec.observeBLE(ch.Exchanges())
 		// Under unbounded, not actx: the channel outlives the
 		// connection's bound, and its close is released either way.
 		defer func() { _ = ch.Close(unbounded) }()
@@ -137,6 +142,7 @@ func (c *Controller) commissionCandidate(actx, unbounded context.Context, remain
 	if err != nil {
 		return nil, false, err
 	}
+	opts.rec.setNode(n)
 	o := c.pairOptions(passcode, channel, opts, r.attemptProgress)
 	claim, nodeID := o.ClaimNodeIDAfterPASE, o.NodeID
 	o.ClaimNodeIDAfterPASE = func() (datatype.NodeID, bool) {
@@ -144,6 +150,7 @@ func (c *Controller) commissionCandidate(actx, unbounded context.Context, remain
 			return 0, false
 		}
 		r.won(cand.Transport, n)
+		opts.rec.candidateWon(ci)
 		if claim != nil {
 			return claim()
 		}

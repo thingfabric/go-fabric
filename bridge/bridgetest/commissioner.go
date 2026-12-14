@@ -363,6 +363,7 @@ func (c *Commissioner) Commission(ctx context.Context) (*Session, error) {
 	c.feedOperational()
 	res, err := c.com.Commission(ctx, commissioner.Options{
 		Fabric: c.fabric, Passcode: c.opts.Passcode, NodeID: c.opts.NodeID, CATs: c.opts.DeviceCAT, Addresses: []*net.UDPAddr{addr},
+		Logger: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {
 		if handshakeFailure(err) {

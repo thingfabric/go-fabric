@@ -1,0 +1,218 @@
+{
+  "schema": "go-fabric.diagreport/v1",
+  "kind": "pairing",
+  "variant": "public",
+  "id": "0123456789abcdef",
+  "role": "controller",
+  "start": "2026-12-14T10:00:00Z",
+  "end": "2026-12-14T10:00:30.5Z",
+  "outcome": "failed",
+  "error": "commissioner: Failed to connect on any discovered server",
+  "failure": {
+    "text": "boom",
+    "kinds": [
+      "pase-unreachable"
+    ]
+  },
+  "module": {
+    "version": "v0.40.0",
+    "go_version": "go1.25.5",
+    "os": "linux",
+    "arch": "amd64"
+  },
+  "environment": {
+    "interfaces": [
+      {
+        "name": "eth0",
+        "up": true,
+        "multicast": true,
+        "addresses": [
+          {
+            "ip": "link-local-3d6ebf20",
+            "class": "link-local"
+          },
+          {
+            "ip": "ipv4-private-8a29e3b3",
+            "class": "ipv4-private"
+          }
+        ]
+      }
+    ],
+    "ipv6": true,
+    "multicast": true,
+    "mdns": "go-fabric client/discovery",
+    "ble": false,
+    "clock": "system"
+  },
+  "pairing": {
+    "input": {
+      "entry": "pair",
+      "code_kind": "qr",
+      "discriminator": 3840,
+      "vendor_id": 65521,
+      "product_id": 32768,
+      "capabilities": 4,
+      "transport": "search",
+      "network": "wifi",
+      "wifi_ssid": "ssid-7b880e74"
+    },
+    "discovery": {
+      "searched": true,
+      "duration_ms": 800,
+      "candidates": [
+        {
+          "at": "2026-12-14T10:00:00.8Z",
+          "transport": "ip",
+          "instance": "instance-5dd45905",
+          "hostname": "host-4bede97d",
+          "addresses": [
+            {
+              "ip": "link-local-267803e1",
+              "port": 5540,
+              "class": "link-local"
+            }
+          ],
+          "discriminator": 3840,
+          "commissioning_mode": 1,
+          "txt": {
+            "VP": "65521+32768"
+          },
+          "result": "failed",
+          "error": {
+            "text": "boom",
+            "kinds": [
+              "pase-unreachable"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "number": 2,
+      "sub": 1,
+      "name": "Discovery",
+      "start": "2026-12-14T10:00:00Z",
+      "duration_ms": 800,
+      "result": "succeeded"
+    },
+    {
+      "number": 2,
+      "sub": 2,
+      "name": "PASE",
+      "start": "2026-12-14T10:00:00.8Z",
+      "duration_ms": 29700,
+      "result": "failed",
+      "error": {
+        "text": "boom",
+        "kinds": [
+          "pase-unreachable"
+        ]
+      }
+    }
+  ],
+  "messages": [
+    {
+      "at": "2026-12-14T10:00:01Z",
+      "direction": "out",
+      "session": "unsecured",
+      "session_id": 0,
+      "peer": "link-local-267803e1:5540",
+      "exchange": 0,
+      "initiator": false,
+      "protocol_id": 0,
+      "opcode": 32,
+      "counter": 7,
+      "size": 0
+    },
+    {
+      "at": "2026-12-14T10:00:01.001Z",
+      "direction": "in",
+      "session": "unsecured",
+      "session_id": 0,
+      "peer": "link-local-267803e1:5540",
+      "exchange": 0,
+      "initiator": false,
+      "protocol_id": 0,
+      "opcode": 16,
+      "name": "StandaloneAck",
+      "counter": 0,
+      "has_ack": true,
+      "ack_for": 7,
+      "size": 0
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-12-14T10:00:00.9Z",
+      "level": "WARN",
+      "message": "matter.controller.commissioning.address_unreachable",
+      "attrs": [
+        {
+          "key": "peer",
+          "value": "[link-local-267803e1]:5540"
+        },
+        {
+          "key": "candidate",
+          "value": "instance-5dd45905"
+        },
+        {
+          "key": "ssid",
+          "value": "ssid-7b880e74"
+        }
+      ]
+    }
+  ],
+  "diagnosis": {
+    "code": "pase-no-response",
+    "responsibility": "environment",
+    "shared": "user",
+    "summary": "The device was found but did not answer the pairing request.",
+    "steps": [
+      {
+        "id": "window-open",
+        "text": "Check that the pairing window is open: on the device, or in the app of the ecosystem it is already paired with (\"share device\" / \"pairing mode\")."
+      },
+      {
+        "id": "other-attempt",
+        "text": "Make sure no other app or controller is pairing the device at the same time."
+      },
+      {
+        "id": "reachability",
+        "text": "Check that the device is reachable from this host (same network, IPv6)."
+      }
+    ],
+    "evidence": [
+      "Step 2.2 PASE failed.",
+      "PBKDFParamRequest was acknowledged but not answered: the device is there and not listening for pairing."
+    ]
+  },
+  "fabrics": [
+    {
+      "index": 1,
+      "fabric_id": "fabric-6cd66dd5",
+      "admin_vendor_id": 65521,
+      "root_vendor_id": 65521,
+      "ecosystem": "test",
+      "own": true
+    }
+  ],
+  "sections": [
+    {
+      "source": "host",
+      "title": "Mapping",
+      "attrs": [
+        {
+          "key": "entity",
+          "value": "v-2ab70ff9"
+        },
+        {
+          "key": "address",
+          "value": "ipv4-private-d67c0f89"
+        }
+      ],
+      "text": "mapped as dimmable light on ssid-7b880e74"
+    }
+  ]
+}

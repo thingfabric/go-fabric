@@ -59,6 +59,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/internal/updates"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
+	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/internal/commissionbound"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/thread/brdiscovery"
@@ -358,6 +359,12 @@ type Controller struct {
 	// Config.Sealer when one is set.
 	nodeStore *sqlstore.Store
 	log       *slog.Logger
+	// captures are the running pairing recorders the log handler copies
+	// records to, reports the kept diagnostic reports (diagreport.go,
+	// diagreport_keep.go); injectedClock is Config.Clock set.
+	captures      *captureHub
+	reports       *reportKeeper
+	injectedClock bool
 	// keepCodes is Config.KeepOnboardingCodes.
 	keepCodes bool
 	clock     Clock
@@ -500,6 +507,11 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	if log == nil {
 		log = slog.Default()
 	}
+	// Every logger of the stack goes through the capture handler: while a
+	// pairing runs, its records reach the attempt's report at debug level,
+	// whatever the host's level (diagreport.go).
+	captures := &captureHub{}
+	log = slog.New(newCaptureHandler(log.Handler(), captures))
 	listen := cfg.Listen
 	if listen == "" {
 		listen = "[::]:0"
@@ -513,16 +525,13 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 		openNames = discovery.Open
 	}
 	clk := clock.Or(cfg.Clock)
-	c := &Controller{db: cfg.DB, sealed: cfg.Sealer != nil, log: log, clock: clk, stop: func() {}, dcl: cfg.DCL, tcp: cfg.TCP, metrics: cfg.Metrics, diagRing: newTrace(cfg.Diagnostics, clk), keepCodes: cfg.KeepOnboardingCodes}
+	c := &Controller{db: cfg.DB, sealed: cfg.Sealer != nil, log: log, clock: clk, stop: func() {}, dcl: cfg.DCL, tcp: cfg.TCP, metrics: cfg.Metrics, diagRing: newTrace(cfg.Diagnostics, clk), keepCodes: cfg.KeepOnboardingCodes, captures: captures, injectedClock: cfg.Clock != nil}
 	defer func() {
 		if err != nil {
 			_ = c.Close(context.WithoutCancel(ctx))
 		}
 	}()
-	if err := errors.Join(store.Apply(ctx, cfg.DB), sqlstore.Apply(ctx, cfg.DB)); err != nil {
-		return nil, err
-	}
-	if c.st, c.nodeStore, err = openStores(ctx, cfg, log); err != nil {
+	if err := c.openState(ctx, cfg, log); err != nil {
 		return nil, err
 	}
 	keep := ca.SettingStore{Settings: c.st} // "controller.ca" and "controller.ca.fabric"
@@ -607,6 +616,19 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 
 // openRegistry builds the node registry over the commissioner and, with
 // OTA, starts the OTA push: the steps of [New] after the commissioner.
+// openState migrates cfg.DB, opens the controller's stores and loads the
+// kept diagnostic reports.
+func (c *Controller) openState(ctx context.Context, cfg Config, log *slog.Logger) (err error) {
+	if err := errors.Join(store.Apply(ctx, cfg.DB), sqlstore.Apply(ctx, cfg.DB)); err != nil {
+		return err
+	}
+	if c.st, c.nodeStore, err = openStores(ctx, cfg, log); err != nil {
+		return err
+	}
+	c.reports = newReportKeeper(c.st, log)
+	return c.reports.load(ctx)
+}
+
 func (c *Controller) openRegistry(ctx context.Context, cfg Config, fabrics []*Fabric, clk Clock, log *slog.Logger) error {
 	nodeCfg := cfg.Node
 	if nodeCfg.Logger == nil {
@@ -1271,6 +1293,13 @@ type PairOptions struct {
 	// there (go-fabric#666).
 	SearchTimeout time.Duration
 
+	// rec is the attempt's diagnostic recorder (diagreport.go), set by
+	// the pairing pipeline.
+	rec *pairRecorder
+	// withoutIP leaves the IP network out of a Pair's search: a package
+	// test's seam (WithoutIPSearch) for a device that is on the site's
+	// network and must be reached over BLE.
+	withoutIP bool
 	// onboardingCode is the code Pair was called with, set when
 	// Config.KeepOnboardingCodes is on.
 	onboardingCode string
@@ -1332,7 +1361,7 @@ func (c *Controller) Pair(ctx context.Context, code string, opts PairOptions) (*
 			return pairRequest{}, err
 		}
 		return pairRequest{
-			start: codeStart(pc), passcode: pc.Passcode, code: code,
+			start: codeStart(pc), input: codeInput(pc), passcode: pc.Passcode, code: code,
 			reach: func(opts PairOptions) (*client.Device, error) {
 				if opts.BLE != nil && opts.Address != nil {
 					return nil, fmt.Errorf("%w: PairOptions.BLE and Address name two ways to reach the device", ErrConfiguration)
@@ -1363,7 +1392,7 @@ func (c *Controller) Pair(ctx context.Context, code string, opts PairOptions) (*
 				return c.pairDiscovered(ctx, st, pc, identity, opts, searchTimeout)
 			},
 		}, nil
-	})
+	}, "pair")
 }
 
 // PairDiscovered commissions dev, a commissionable device a discovery
@@ -1386,7 +1415,7 @@ func (c *Controller) Pair(ctx context.Context, code string, opts PairOptions) (*
 func (c *Controller) PairDiscovered(ctx context.Context, dev client.Device, passcode uint32, opts PairOptions) (*client.Node, error) {
 	return c.runPairing(ctx, opts, func() (pairRequest, error) {
 		return pairRequest{
-			start: deviceStart(dev), passcode: passcode,
+			start: deviceStart(dev), input: deviceInput(dev), passcode: passcode,
 			reach: func(opts PairOptions) (*client.Device, error) {
 				switch {
 				case opts.BLE != nil:
@@ -1407,7 +1436,7 @@ func (c *Controller) PairDiscovered(ctx context.Context, dev client.Device, pass
 				return &dev, nil
 			},
 		}, nil
-	})
+	}, "pair-discovered")
 }
 
 // pairRequest is what one pairing entry hands [Controller.runPairing]:
@@ -1417,6 +1446,7 @@ func (c *Controller) PairDiscovered(ctx context.Context, dev client.Device, pass
 // always knows its device).
 type pairRequest struct {
 	start    map[string]string
+	input    func(*diagreport.Input)
 	passcode uint32
 	code     string
 	reach    func(PairOptions) (*client.Device, error)
@@ -1427,12 +1457,27 @@ type pairRequest struct {
 // [Controller.PairDiscovered]: prepare's request, the trace around the
 // progress hook, the commissioning — of the known device, or the
 // request's search — and the trace's final record with pair.failures.
-func (c *Controller) runPairing(ctx context.Context, opts PairOptions, prepare func() (pairRequest, error)) (*client.Node, error) {
-	tr := &pairTrace{}
-	n, err := c.pair(ctx, opts, prepare, tr)
+//
+// The attempt is recorded into a diagnostic report of
+// [diagreport.KindPairing] (diagreport.go): kept once it reported a step
+// ([Controller.DiagnosticReport]), and named by the error it returns
+// ([diagreport.Error]).
+func (c *Controller) runPairing(ctx context.Context, opts PairOptions, prepare func() (pairRequest, error), entry string) (*client.Node, error) {
+	rec := c.newPairRecorder(entry)
+	n, err := c.pair(ctx, opts, prepare, rec)
+	report := rec.finish(ctx, err)
+	reportID := ""
+	if report != nil && c.reports != nil {
+		rec.hostSections(context.WithoutCancel(ctx), report)
+		reportID = report.ID
+		c.reports.add(context.WithoutCancel(ctx), report)
+	}
 	switch {
 	case err != nil:
-		c.recordPairFailed(tr, err)
+		c.recordPairFailed(rec, err, reportID)
+		if reportID != "" {
+			err = &diagreport.Error{ReportID: reportID, Err: err}
+		}
 	case n != nil:
 		c.recordPaired(n)
 	}
@@ -1440,7 +1485,7 @@ func (c *Controller) runPairing(ctx context.Context, opts PairOptions, prepare f
 }
 
 // pair is [Controller.runPairing] without the trace's final record.
-func (c *Controller) pair(ctx context.Context, opts PairOptions, prepare func() (pairRequest, error), tr *pairTrace) (*client.Node, error) {
+func (c *Controller) pair(ctx context.Context, opts PairOptions, prepare func() (pairRequest, error), rec *pairRecorder) (*client.Node, error) {
 	if opts.NodeID != 0 && !opts.NodeID.IsOperational() {
 		return nil, fmt.Errorf("%w: PairOptions.NodeID %v is not an operational node id", ErrConfiguration, opts.NodeID)
 	}
@@ -1452,7 +1497,8 @@ func (c *Controller) pair(ctx context.Context, opts PairOptions, prepare func() 
 	if !ok {
 		return nil, ErrClosed
 	}
-	opts.Progress = c.traceSteps(req.start, tr, opts.Progress)
+	opts.Progress = c.traceSteps(req.start, rec, opts.Progress)
+	opts.rec = rec
 	if c.keepCodes {
 		opts.onboardingCode = req.code
 	}
@@ -1460,18 +1506,26 @@ func (c *Controller) pair(ctx context.Context, opts PairOptions, prepare func() 
 	if err != nil {
 		return nil, err
 	}
+	rec.input(opts, req.input)
+	rec.begin(attemptSecrets(req.passcode, req.code, opts), opts.BLE != nil)
 	if known == nil {
 		return req.search(ctx, st, opts)
 	}
 	commissioner.ReportDiscovery(opts.Progress, PairingSkipped, nil)
+	ci := rec.candidate(string(discovery.TransportIP), *known)
 	bctx, cancel, ended, remaining := opts.commissionContext(ctx, c.clock)
 	defer cancel()
 	n, err := c.forDevice(bctx, st.reg, *known)
 	if err != nil {
-		return nil, ended(err)
+		err = ended(err)
+		rec.candidateEnded(ci, false, err)
+		return nil, err
 	}
+	rec.setNode(n)
 	o := c.pairOptions(req.passcode, nil, opts, opts.Progress)
-	if err := st.reg.Commission(ctx, n, client.CommissionOptions{Options: o, AutoSubscribe: opts.AutoSubscribe, OnboardingCode: opts.keptCode(o, req.passcode), CommissionTimeout: remaining()}); err != nil {
+	err = st.reg.Commission(ctx, n, client.CommissionOptions{Options: o, AutoSubscribe: opts.AutoSubscribe, OnboardingCode: opts.keptCode(o, req.passcode), CommissionTimeout: remaining()})
+	rec.candidateEnded(ci, err == nil, err)
+	if err != nil {
 		return n, err
 	}
 	return n, nil
@@ -1511,6 +1565,7 @@ func (c *Controller) pairOptions(passcode uint32, channel commissioner.Channel, 
 		TermsAndConditions: opts.TermsAndConditions, Progress: progress,
 		CATs: opts.CATs, JointFabric: opts.JointFabric, Timeout: opts.PASETimeout,
 		CASEConnectionTimeout: opts.CASEConnectionTimeout, CASEConnectionTiming: opts.CASEConnectionTiming,
+		Logger: opts.rec.logger(c.log),
 	}
 	if o.OnAttestationFailure.Decide == nil && o.OnAttestationFailure.OnFailure == nil {
 		o.OnAttestationFailure = attestation.Reject()

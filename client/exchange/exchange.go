@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 
+	"thingfabric.dev/go-fabric/internal/exchangeseam"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -183,9 +184,12 @@ type pending struct {
 	datagram   []byte
 	hasAck     bool
 	ackCounter datatype.MessageCounter
-	started    time.Time
-	done       chan sendResult
-	resolved   bool
+	// event is the message's observer event, nil without an observer:
+	// a retransmission reports it again (observe.go).
+	event    *exchangeseam.MessageEvent
+	started  time.Time
+	done     chan sendResult
+	resolved bool
 }
 
 type sendResult struct {
@@ -629,6 +633,14 @@ func (x *Exchange) transmitLocked(opcode uint8, payload []byte, ackFor *datatype
 	if err := x.m.send(x.session, x.dest(), datagram); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrNetwork, err)
 	}
+	if x.m.observing() {
+		// Under x.mu: the observer only records (exchangeseam.ObserveMessages).
+		ev := x.m.messageEvent(x.session, true, proto, counter, payload)
+		x.m.emitMessage(ev)
+		if p != nil {
+			p.event = &ev
+		}
+	}
 	if !isAck {
 		x.lastTransmitAt = x.m.clock.Now() // MessageExchange.ts:799-801
 	}
@@ -863,6 +875,11 @@ func (x *Exchange) retransmit(p *pending, expectedProcessingTime time.Duration) 
 	}
 	if err := x.m.send(x.session, x.dest(), p.datagram); err != nil {
 		x.m.log.Debug("matter.controller.retransmit_failed", slog.Int("exchange_id", int(x.id)), slog.Any("err", err))
+	}
+	if ev := p.event; ev != nil {
+		again := *ev
+		again.At, again.Retransmission = x.m.clock.Now(), count
+		x.m.emitMessage(again)
 	}
 	x.m.log.Debug("matter.controller.retransmit", slog.Int("exchange_id", int(x.id)), slog.Int("retransmission", count), slog.Duration("backoff", backoff))
 	x.mu.Lock()

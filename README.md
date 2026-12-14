@@ -137,7 +137,7 @@ which only the controller's packages can import. Nothing else is private by conv
 else may be changed as if it were.
 
 Depend freely on `bdx/`, `binding/`, `bridge/`, `client/…`, `clock/`, `cluster/…`,
-`contract/`, `controller/…`, `datatype/`, `dcl/`, `device/`, `diag/`, `diagevent/`,
+`contract/`, `controller/…`, `datatype/`, `dcl/`, `device/`, `diag/`, `diagevent/`, `diagreport/`,
 `eligibility/`, `endpoint/` (including `endpoint/sqlitestore`), `groups/`,
 `icd/`, `im/`, `im/subscription`, `logring/`, `mdns/`, `node/`,
 `parity/`, `schema/`, `secure/…`, `store/`, `surface/`, `thread/`, `tlv/` and `transport/…`. The

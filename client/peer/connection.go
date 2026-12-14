@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/internal/exchangeseam"
 	"thingfabric.dev/go-fabric/transport/mrp"
 	"thingfabric.dev/go-fabric/transport/route"
 )
@@ -1379,6 +1380,9 @@ func (c *connection) attemptOnce(att *attempt, schedule *initialContactSchedule,
 	if !c.waitOutBusy(att) {
 		return nil
 	}
+	p.set.events.contactAttempt.Emit(p.log, observerPanic, "contact_attempt", exchangeseam.ContactAttempt{
+		FabricIndex: uint8(p.address.FabricIndex), NodeID: uint64(p.address.NodeID), Addr: att.addr.AddrPort(), TCP: att.tcp,
+	})
 	c.mu.Lock()
 	markedFallback := c.fallback != nil && c.fallback.AddrPort() == att.addr.AddrPort()
 	retained := c.retained[att.addr.AddrPort()] != nil

@@ -73,7 +73,7 @@ func only(t *testing.T, c *Controller) diagevent.Event {
 func TestTracePairing(t *testing.T) {
 	t.Parallel()
 	c, m := traced()
-	tr := &pairTrace{}
+	tr := c.newPairRecorder("pair")
 	var host []PairingStep
 	progress := c.tracePairing(PairingCode{Manual: true, Discriminator: 15}, tr, func(st PairingStep) {
 		if st.Phase == PairingFailed && c.DiagnosticEvents()[0].Severity != diagevent.SeverityWarning {
@@ -98,18 +98,18 @@ func TestTracePairing(t *testing.T) {
 	if got := m.counter(MetricPairFailures); got != 0 {
 		t.Fatalf("pair.failures %d after a failed step", got)
 	}
-	c.recordPairFailed(tr, errors.New("boom"))
+	c.recordPairFailed(tr, errors.New("boom"), "")
 	if e := c.DiagnosticEvents()[0]; e.Severity != diagevent.SeverityError || e.Message != "Pairing failed at step PASE: boom." || e.Detail["step"] != "PASE" {
 		t.Fatalf("failed pairing %+v", e)
 	}
 	if got := m.counter(MetricPairFailures); got != 1 {
 		t.Fatalf("pair.failures %d", got)
 	}
-	c.recordPairFailed(&pairTrace{}, nil)
+	c.recordPairFailed(c.newPairRecorder("pair"), nil, "")
 	if e := c.DiagnosticEvents()[0]; e.Message != "Pairing failed." || e.Detail["step"] != "" {
 		t.Fatalf("a failure without a step %+v", e)
 	}
-	qr := c.tracePairing(PairingCode{}, &pairTrace{}, nil)
+	qr := c.tracePairing(PairingCode{}, c.newPairRecorder("pair"), nil)
 	qr(PairingStep{Name: "PASE", Phase: PairingStarted})
 	qr(PairingStep{Name: "PASE", Phase: PairingFailed})
 	if e := c.DiagnosticEvents()[0]; e.Message != "Pairing step PASE failed." {

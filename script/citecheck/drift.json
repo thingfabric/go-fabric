@@ -424,7 +424,7 @@
   },
   {
     "file": "client/exchange/exchange.go",
-    "line": 57,
+    "line": 58,
     "citation": "MessageExchange.ts:1272-1273",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "suppressPeerLoss",
@@ -433,7 +433,7 @@
   },
   {
     "file": "client/exchange/exchange.go",
-    "line": 82,
+    "line": 83,
     "citation": "MessageExchange.ts:1289-1295",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "peerAdditionalMrpDelay",
@@ -442,7 +442,7 @@
   },
   {
     "file": "client/exchange/exchange.go",
-    "line": 168,
+    "line": 169,
     "citation": "MessageExchange.ts:134-148",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "ExchangeReceiveOptions",
@@ -451,7 +451,7 @@
   },
   {
     "file": "client/exchange/exchange.go",
-    "line": 403,
+    "line": 407,
     "citation": "MessageExchange.ts:410-413",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "retransmissionCount",
@@ -460,7 +460,7 @@
   },
   {
     "file": "client/exchange/exchange.go",
-    "line": 430,
+    "line": 434,
     "citation": "MessageExchange.ts:376-378",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "considerClosed",
@@ -469,7 +469,7 @@
   },
   {
     "file": "client/exchange/exchange.go",
-    "line": 448,
+    "line": 452,
     "citation": "MessageExchange.ts:376-378",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "considerClosed",
@@ -478,7 +478,7 @@
   },
   {
     "file": "client/exchange/exchange.go",
-    "line": 670,
+    "line": 682,
     "citation": "MessageExchange.ts:812-818",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "#endAckWait",
@@ -487,7 +487,7 @@
   },
   {
     "file": "client/exchange/exchange.go",
-    "line": 695,
+    "line": 707,
     "citation": "MessageExchange.ts:987-997",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "#endAckWait",
@@ -550,7 +550,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 284,
+    "line": 288,
     "citation": "ExchangeManager.ts:391-440",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "addProtocolHandler",
@@ -559,7 +559,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 291,
+    "line": 295,
     "citation": "SecureChannelProtocol.ts:146-148",
     "resolved": "packages/protocol/src/securechannel/SecureChannelProtocol.ts",
     "identifier": "CaseServer",
@@ -568,7 +568,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 298,
+    "line": 302,
     "citation": "ExchangeManager.ts:393-405",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "requiresSecureSession",
@@ -577,7 +577,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 412,
+    "line": 416,
     "citation": "SessionManager.ts:504-557",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "getNextAvailableSessionId",
@@ -586,7 +586,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 475,
+    "line": 479,
     "citation": "NodeSession.ts:316-318",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "suppressPeerLoss",
@@ -1086,7 +1086,7 @@
   },
   {
     "file": "client/peer/connection.go",
-    "line": 1768,
+    "line": 1772,
     "citation": "PeerConnection.ts:674-696",
     "resolved": "packages/protocol/src/peer/PeerConnection.ts",
     "identifier": "handleConnectionError",
@@ -1095,7 +1095,7 @@
   },
   {
     "file": "client/peer/connection.go",
-    "line": 1812,
+    "line": 1816,
     "citation": "SessionManager.ts:468-480",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "deleteResumptionRecord",
@@ -1104,7 +1104,7 @@
   },
   {
     "file": "client/peer/observer.go",
-    "line": 75,
+    "line": 89,
     "citation": "Peer.ts:190-195",
     "resolved": "packages/protocol/src/peer/Peer.ts",
     "at": "db91886c",
@@ -2261,7 +2261,7 @@
   },
   {
     "file": "controller/commissioner/commissioner.go",
-    "line": 222,
+    "line": 227,
     "citation": "ControllerCommissioner.ts:740-746",
     "resolved": "packages/protocol/src/peer/ControllerCommissioner.ts",
     "identifier": "CommissionResult",
@@ -2270,7 +2270,7 @@
   },
   {
     "file": "controller/commissioner/commissioner.go",
-    "line": 468,
+    "line": 473,
     "citation": "NodeSession.ts:349-352",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "initiateForceClose",

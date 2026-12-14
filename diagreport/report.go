@@ -1,0 +1,687 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package diagreport
+
+import (
+	"context"
+	"encoding/json"
+	"time"
+)
+
+// SchemaID names the report's format and its version. A reader that finds
+// another value does not read the report as this one.
+const SchemaID = "go-fabric.diagreport/v1"
+
+// Kind is the operation a report records. Each kind brings its own body
+// on [Report] and its own [Classifier]; the frame — head, environment,
+// steps, messages, log capture, diagnosis, variants, retention — is the
+// same for every kind. Concept v14 §H plans further kinds (reachability,
+// composition, command, ota, camera, startup); a kind is added as a
+// constant, a body field and a classifier, which breaks no reader.
+type Kind string
+
+// The kinds this release records.
+const (
+	// KindPairing is one pairing attempt ([Report].Pairing).
+	KindPairing Kind = "pairing"
+)
+
+// Role is the side a report was recorded on.
+type Role string
+
+// The roles.
+const (
+	// RoleController is a controller; in a pairing, the commissioner.
+	RoleController Role = "controller"
+	// RoleDevice is a node a controller talks to; in a pairing, the
+	// commissionee.
+	RoleDevice Role = "device"
+)
+
+// Outcome is how an attempt ended.
+type Outcome string
+
+// The outcomes.
+const (
+	OutcomeSucceeded Outcome = "succeeded"
+	OutcomeFailed    Outcome = "failed"
+	OutcomeCancelled Outcome = "cancelled"
+)
+
+// Variant is a rendering of a report.
+type Variant string
+
+// The variants.
+const (
+	// Full is the report as recorded: no secret, but every identifier.
+	// It stays with the host or goes to an assistant the user trusts.
+	Full Variant = "full"
+	// Public is the report with every identifier replaced (§D.3 of
+	// concept v14): fit for a public issue.
+	Public Variant = "public"
+)
+
+// Report is one recorded operation of a [Kind]. A report a recorder
+// returns is a copy: the caller may keep and change it.
+type Report struct {
+	// Schema is [SchemaID].
+	Schema string `json:"schema"`
+	// Kind is the operation; the body of that kind is set, the others
+	// are nil.
+	Kind Kind `json:"kind"`
+	// Variant is the rendering this value is: [Full] as recorded,
+	// [Public] after [Report.Public].
+	Variant Variant `json:"variant"`
+	// ID identifies the report; [Error].ReportID names it.
+	ID      string    `json:"id"`
+	Role    Role      `json:"role"`
+	Start   time.Time `json:"start"`
+	End     time.Time `json:"end"`
+	Outcome Outcome   `json:"outcome"`
+	// Error is the text of the error the operation returned, "" on success.
+	Error string `json:"error,omitempty"`
+	// Failure is the typed data of that error, nil on success.
+	Failure *StepError `json:"failure,omitempty"`
+	// Module is the software that recorded the report.
+	Module Module `json:"module"`
+	// Environment is the host the operation ran on.
+	Environment Environment `json:"environment"`
+	// Pairing is the body of a [KindPairing] report.
+	Pairing *Pairing `json:"pairing,omitempty"`
+	// Steps are the operation's timeline: its steps in the order they
+	// started.
+	Steps []Step `json:"steps"`
+	// Messages are the attempt's messages at header level, in the order
+	// they were sent or received. A compact report has none.
+	Messages []Message `json:"messages,omitempty"`
+	// Log is the attempt's log capture. A compact report has none.
+	Log []LogRecord `json:"log,omitempty"`
+	// Diagnosis is [Classify] of the report.
+	Diagnosis Diagnosis `json:"diagnosis"`
+	// Findings are the results of active probes the operation ran
+	// (concept v14 §I.4: multicast loopback, the own DNS-SD record, port
+	// binding, clock, DCL), each with its own code and steps beside the
+	// Diagnosis. No kind of this release probes.
+	Findings []Finding `json:"findings,omitempty"`
+	// Fabrics are the fabrics the report concerns, each mapped to its
+	// ecosystem by vendor id (concept v14 §I.5), so a step can name the
+	// ecosystem. What an ecosystem decides internally is not visible to
+	// the module; a report says so rather than guess (see [Fabric]).
+	Fabrics []Fabric `json:"fabrics,omitempty"`
+	// Sections are what the host added ([SectionSource]): its own view of
+	// the operation, structured and redacted by the host; the public
+	// rendering redacts them again.
+	Sections []Section `json:"sections,omitempty"`
+	// Compact reports that Messages and Log were dropped: a successful
+	// attempt is kept that way.
+	Compact bool `json:"compact,omitempty"`
+	// Truncated names each section the size cap shortened.
+	Truncated []Truncation `json:"truncated,omitempty"`
+	// Salt keys the hashes of [Report.Public]: one random value per
+	// report, so a hash is stable within the report and unrelated across
+	// reports, and a public variant rendered later from the stored full
+	// report carries the same hashes. The public rendering omits it. The
+	// full variant carries it: whoever holds a full report can link the
+	// public variant's hashes back to its values — which the full report
+	// shows anyway. The full variant is for the host, its operator and an
+	// assistant they trust; what is shared further is the public one.
+	Salt []byte `json:"salt,omitempty"`
+}
+
+// Module is the software that recorded a report.
+type Module struct {
+	// Version is the go-fabric module version, "(devel)" in a build that
+	// does not know it.
+	Version   string `json:"version"`
+	GoVersion string `json:"go_version"`
+	OS        string `json:"os"`
+	Arch      string `json:"arch"`
+}
+
+// Pairing is the body of a pairing report: what the attempt was asked to
+// do and how it searched for the device.
+type Pairing struct {
+	Input     Input     `json:"input"`
+	Discovery Discovery `json:"discovery"`
+}
+
+// Input is what a pairing attempt was asked to do. The passcode and the raw
+// onboarding payload (QR string, manual code) are never recorded: they
+// are the passcode.
+type Input struct {
+	// Entry is the API the attempt came through: "pair" or
+	// "pair-discovered" on the commissioner.
+	Entry string `json:"entry"`
+	// CodeKind is "qr" or "manual" for an onboarding code, "" without.
+	CodeKind string `json:"code_kind,omitempty"`
+	// Discriminator is the code's discriminator (4 bits for a manual
+	// code, ShortDiscriminator then true) or the discovered device's.
+	Discriminator      *uint16 `json:"discriminator,omitempty"`
+	ShortDiscriminator bool    `json:"short_discriminator,omitempty"`
+	// VendorID and ProductID are the code's, nil when it names none.
+	VendorID  *uint16 `json:"vendor_id,omitempty"`
+	ProductID *uint16 `json:"product_id,omitempty"`
+	// Capabilities is a QR code's discovery capabilities bit map.
+	Capabilities *uint8 `json:"capabilities,omitempty"`
+	// Transport is how the device was to be reached: "search" (DNS-SD,
+	// and BLE when BLE is true), "address" or "discovered".
+	Transport string `json:"transport"`
+	// BLE reports that the search included BLE.
+	BLE bool `json:"ble,omitempty"`
+	// Network is the network the commissioning provisions: "wifi",
+	// "thread" or "none".
+	Network string `json:"network"`
+	// WiFiSSID is the Wi-Fi network's name (never its credentials).
+	WiFiSSID string `json:"wifi_ssid,omitempty"`
+	// ThreadChannel, ThreadActiveTimestamp, ThreadNetworkName and
+	// ThreadExtPANID (hex) are the only fields of the Thread dataset a
+	// report keeps: an allow-list, so the network key and the PSKc stay
+	// out. The public variant hashes the name and the Extended PAN ID,
+	// as it does the Wi-Fi SSID, and with them every text that names them.
+	ThreadChannel         *uint16 `json:"thread_channel,omitempty"`
+	ThreadActiveTimestamp *uint64 `json:"thread_active_timestamp,omitempty"`
+	ThreadNetworkName     string  `json:"thread_network_name,omitempty"`
+	ThreadExtPANID        string  `json:"thread_ext_pan_id,omitempty"`
+	// SearchTimeoutMS and CommissionTimeoutMS are the attempt's bounds in
+	// milliseconds, 0 for none.
+	SearchTimeoutMS     int64 `json:"search_timeout_ms,omitempty"`
+	CommissionTimeoutMS int64 `json:"commission_timeout_ms,omitempty"`
+}
+
+// Environment is the host an attempt ran on.
+type Environment struct {
+	// Interfaces are the host's network interfaces.
+	Interfaces []Interface `json:"interfaces,omitempty"`
+	// IPv6 reports an interface that is up, not loopback, multicast
+	// capable and holds an IPv6 address — what Matter over IP needs.
+	IPv6 bool `json:"ipv6"`
+	// Multicast reports an interface that is up, not loopback and
+	// multicast capable.
+	Multicast bool `json:"multicast"`
+	// MDNS names the DNS-SD stack the attempt used, "" for none.
+	MDNS string `json:"mdns,omitempty"`
+	// BLE reports that a BLE central was configured for the attempt.
+	BLE bool `json:"ble"`
+	// Clock is the time source: "system" or "injected".
+	Clock string `json:"clock,omitempty"`
+	// Hostname is the host's name; the public rendering drops it.
+	Hostname string `json:"hostname,omitempty"`
+	// Error is why the interfaces could not be listed, "" when they were.
+	Error string `json:"error,omitempty"`
+}
+
+// Interface is one network interface of the host.
+type Interface struct {
+	Name      string    `json:"name"`
+	MAC       string    `json:"mac,omitempty"`
+	Up        bool      `json:"up"`
+	Loopback  bool      `json:"loopback,omitempty"`
+	Multicast bool      `json:"multicast"`
+	Addresses []Address `json:"addresses,omitempty"`
+}
+
+// AddressClass is the kind of an IP address, kept in the public rendering
+// where the address itself is replaced.
+type AddressClass string
+
+// The address classes.
+const (
+	ClassLinkLocal     AddressClass = "link-local"
+	ClassULA           AddressClass = "ula"
+	ClassGlobal        AddressClass = "global"
+	ClassLoopback      AddressClass = "loopback"
+	ClassIPv4          AddressClass = "ipv4"
+	ClassIPv4LinkLocal AddressClass = "ipv4-link-local"
+	ClassIPv4Private   AddressClass = "ipv4-private"
+	ClassMulticast     AddressClass = "multicast"
+	ClassOther         AddressClass = "other"
+)
+
+// Address is an IP address with its class, and the port when it has one.
+type Address struct {
+	IP    string       `json:"ip"`
+	Port  uint16       `json:"port,omitempty"`
+	Class AddressClass `json:"class"`
+}
+
+// Discovery is the search for the device.
+type Discovery struct {
+	// Searched reports that the attempt searched; false when it was given
+	// the device's addresses.
+	Searched bool `json:"searched"`
+	// DurationMS is the search's duration in milliseconds.
+	DurationMS int64 `json:"duration_ms,omitempty"`
+	// Winner is the transport of the candidate that won PASE, "" when none
+	// did.
+	Winner string `json:"winner,omitempty"`
+	// Candidates are the devices the attempt tried, in the order found.
+	Candidates []Candidate `json:"candidates,omitempty"`
+}
+
+// Candidate is one device an attempt tried.
+type Candidate struct {
+	At time.Time `json:"at"`
+	// Transport is "ip" or "ble".
+	Transport string `json:"transport"`
+	// Instance is the DNS-SD instance name (or the BLE peripheral's id).
+	Instance string `json:"instance,omitempty"`
+	// Hostname is the SRV target.
+	Hostname      string    `json:"hostname,omitempty"`
+	Addresses     []Address `json:"addresses,omitempty"`
+	Discriminator uint16    `json:"discriminator"`
+	// CommissioningMode is the TXT record's CM: 0 not in commissioning
+	// mode, 1 after a power cycle, 2 a window an administrator opened.
+	CommissioningMode *uint8 `json:"commissioning_mode,omitempty"`
+	// TXT are the TXT record's further keys; the public rendering removes
+	// DN (a user-chosen name) and RI (a rotating tracking identifier).
+	TXT map[string]string `json:"txt,omitempty"`
+	// Result is "won", "failed" or "abandoned" (another candidate won),
+	// "" while it ran.
+	Result string `json:"result,omitempty"`
+	// Error is the typed error of a failed candidate.
+	Error *StepError `json:"error,omitempty"`
+}
+
+// StepResult is how a step ended.
+type StepResult string
+
+// The step results.
+const (
+	StepRunning   StepResult = "running"
+	StepSucceeded StepResult = "succeeded"
+	StepFailed    StepResult = "failed"
+	StepSkipped   StepResult = "skipped"
+)
+
+// Step is one step of an operation's timeline. A pairing on the
+// controller has matter.js's commissioning steps by name and number plus
+// the module's Discovery 2.1, PASE 2.2 and Subscribe 21.1.
+type Step struct {
+	Number     uint8      `json:"number"`
+	Sub        uint8      `json:"sub"`
+	Name       string     `json:"name"`
+	Start      time.Time  `json:"start"`
+	DurationMS int64      `json:"duration_ms"`
+	Result     StepResult `json:"result"`
+	// Error is the typed error of a failed step.
+	Error *StepError `json:"error,omitempty"`
+	// Data is what the step's responses said beside an error.
+	Data *StepData `json:"data,omitempty"`
+}
+
+// ErrorKind is a class an error matched: the commissioner's sentinel
+// errors and the transport's classes, by a stable name.
+type ErrorKind string
+
+// The error kinds.
+const (
+	KindCancelled             ErrorKind = "cancelled"
+	KindDeadlineExceeded      ErrorKind = "deadline-exceeded"
+	KindNoDevice              ErrorKind = "no-device"
+	KindPasscodeMismatch      ErrorKind = "passcode-mismatch" //nolint:gosec // G101: an error class's name, no credential
+	KindPASEUnreachable       ErrorKind = "pase-unreachable"
+	KindUnexpectedData        ErrorKind = "unexpected-data"
+	KindPeerUnresponsive      ErrorKind = "peer-unresponsive"
+	KindTransient             ErrorKind = "transient"
+	KindNetwork               ErrorKind = "network"
+	KindCommissioningTimeout  ErrorKind = "commissioning-timeout"
+	KindFabricTableFull       ErrorKind = "fabric-table-full"
+	KindAlreadyOnFabric       ErrorKind = "already-on-fabric"
+	KindFabricLabelConflict   ErrorKind = "fabric-label-conflict"
+	KindNodeIDConflict        ErrorKind = "node-id-conflict"
+	KindOperativeConnection   ErrorKind = "operative-connection-failed"
+	KindAttestationRejected   ErrorKind = "attestation-rejected"
+	KindWiFiSetupFailed       ErrorKind = "wifi-setup-failed"
+	KindThreadSetupFailed     ErrorKind = "thread-setup-failed"
+	KindNetworkNotConfigured  ErrorKind = "network-not-configured"
+	KindTermsRequired         ErrorKind = "terms-required"
+	KindGeneralCommissioning  ErrorKind = "general-commissioning"
+	KindCommissioning         ErrorKind = "commissioning"
+	KindIMStatus              ErrorKind = "im-status"
+	KindSecureChannelStatus   ErrorKind = "secure-channel-status"
+	KindConfiguration         ErrorKind = "configuration"
+	KindNotPersisted          ErrorKind = "not-persisted"
+	KindHostTransportMissing  ErrorKind = "host-transport-missing"
+	KindAttestationValidation ErrorKind = "attestation-validation"
+)
+
+// StepError is an error with the typed data it carried — the shape of
+// chip's CompletionStatus (failed stage, attestation result, commissioning
+// error, network status and error value, NOC status, debug texts).
+type StepError struct {
+	// Text is the error's text, secrets removed.
+	Text string `json:"text"`
+	// Kinds are the classes the error matched.
+	Kinds []ErrorKind `json:"kinds,omitempty"`
+	// SecureChannel is a StatusReport the peer answered with.
+	SecureChannel *StatusReport `json:"secure_channel,omitempty"`
+	// IMStatus and ClusterStatus are an Interaction Model status.
+	IMStatus      *uint8 `json:"im_status,omitempty"`
+	ClusterStatus *uint8 `json:"cluster_status,omitempty"`
+	// GeneralCommissioning is a GeneralCommissioning command's ErrorCode.
+	GeneralCommissioning *GeneralCommissioningResult `json:"general_commissioning,omitempty"`
+	// TermsVersion is the device's TCMinRequiredVersion when it requires
+	// terms the attempt did not acknowledge.
+	TermsVersion *uint16 `json:"terms_version,omitempty"`
+	// Attestation is the attestation check that failed hard.
+	Attestation *AttestationFinding `json:"attestation,omitempty"`
+}
+
+// Has reports whether e matched k; false for a nil e.
+func (e *StepError) Has(k ErrorKind) bool {
+	if e == nil {
+		return false
+	}
+	for _, have := range e.Kinds {
+		if have == k {
+			return true
+		}
+	}
+	return false
+}
+
+// StatusReport is a Secure Channel StatusReport: the general code, the
+// protocol id (vendor in the upper half) and the protocol code. Its body
+// beyond these is never recorded.
+type StatusReport struct {
+	General    uint16 `json:"general"`
+	ProtocolID uint32 `json:"protocol_id"`
+	Code       uint16 `json:"code"`
+}
+
+// GeneralCommissioningResult is a GeneralCommissioning command's answer.
+type GeneralCommissioningResult struct {
+	// Command is "armFailSafe", "setRegulatoryConfig",
+	// "setTCAcknowledgements" or "commissioningComplete".
+	Command   string `json:"command"`
+	Code      uint8  `json:"code"`
+	DebugText string `json:"debug_text,omitempty"`
+}
+
+// StepData is what a step's responses said.
+type StepData struct {
+	// NetworkingStatus, NetworkErrorValue and NetworkDebugText are a
+	// NetworkCommissioning response's (NetworkConfigResponse,
+	// ConnectNetworkResponse).
+	NetworkingStatus  *uint8 `json:"networking_status,omitempty"`
+	NetworkErrorValue *int32 `json:"network_error_value,omitempty"`
+	NetworkDebugText  string `json:"network_debug_text,omitempty"`
+	// NetworkCommand names the response: "addOrUpdateWiFiNetwork",
+	// "addOrUpdateThreadNetwork", "connectNetwork".
+	NetworkCommand string `json:"network_command,omitempty"`
+	// ScanResults is the number of networks a ScanNetworks found and
+	// ScanMatched whether the wanted one was among them; ScanStatus the
+	// scan's NetworkingStatus. A missing network is a hint, not a verdict.
+	ScanStatus  *uint8 `json:"scan_status,omitempty"`
+	ScanResults *int   `json:"scan_results,omitempty"`
+	ScanMatched *bool  `json:"scan_matched,omitempty"`
+	// NOCCommand and NOCStatus are an OperationalCredentials response's
+	// command and StatusCode.
+	NOCCommand string `json:"noc_command,omitempty"`
+	NOCStatus  *uint8 `json:"noc_status,omitempty"`
+	// CommissionedFabrics and SupportedFabrics are the device's counts the
+	// fabric check read.
+	CommissionedFabrics *uint8 `json:"commissioned_fabrics,omitempty"`
+	SupportedFabrics    *uint8 `json:"supported_fabrics,omitempty"`
+	// Attestation is the attestation step's verdict.
+	Attestation *Attestation `json:"attestation,omitempty"`
+	// ReconnectProbe is the device's network state the operational
+	// reconnect read over the commissioning session.
+	ReconnectProbe string `json:"reconnect_probe,omitempty"`
+}
+
+// Attestation is the attestation step's verdict.
+type Attestation struct {
+	// Findings are the validator's findings, the hard failure last.
+	Findings []AttestationFinding `json:"findings,omitempty"`
+	// TestPAA and TestCDSigner report a chain ending in a test root and a
+	// declaration the test signer signed.
+	TestPAA      bool `json:"test_paa,omitempty"`
+	TestCDSigner bool `json:"test_cd_signer,omitempty"`
+	// Accepted reports that the policy accepted the findings.
+	Accepted bool `json:"accepted,omitempty"`
+	// DAC and PAI are the device's certificates.
+	DAC *Certificate `json:"dac,omitempty"`
+	PAI *Certificate `json:"pai,omitempty"`
+}
+
+// AttestationFinding is one attestation finding: its level ("error", "warning",
+// "info"), its check (matter.js DeviceAttestationCheck names) and message.
+type AttestationFinding struct {
+	Level   string `json:"level"`
+	Check   string `json:"check"`
+	Message string `json:"message,omitempty"`
+}
+
+// Certificate identifies an attestation certificate. The public rendering
+// replaces Subject, Serial and KeyID and keeps VendorID and ProductID.
+type Certificate struct {
+	Subject   string  `json:"subject,omitempty"`
+	Serial    string  `json:"serial,omitempty"`
+	KeyID     string  `json:"key_id,omitempty"`
+	VendorID  *uint16 `json:"vendor_id,omitempty"`
+	ProductID *uint16 `json:"product_id,omitempty"`
+}
+
+// Direction is a message's direction.
+type Direction string
+
+// The directions.
+const (
+	Outbound Direction = "out"
+	Inbound  Direction = "in"
+)
+
+// SessionKind is the kind of session a message travelled on.
+type SessionKind string
+
+// The session kinds.
+const (
+	SessionUnsecured SessionKind = "unsecured"
+	SessionPASE      SessionKind = "pase"
+	SessionCASE      SessionKind = "case"
+)
+
+// Message is one message of an attempt at header level. Its payload is
+// never recorded; the one exception is the decoded status of a Secure
+// Channel StatusReport or an Interaction Model StatusResponse.
+type Message struct {
+	At        time.Time   `json:"at"`
+	Direction Direction   `json:"direction"`
+	Session   SessionKind `json:"session"`
+	SessionID uint16      `json:"session_id"`
+	// Peer is the peer's address ("[ip]:port", or a BLE peripheral).
+	Peer       string `json:"peer,omitempty"`
+	Exchange   uint16 `json:"exchange"`
+	Initiator  bool   `json:"initiator"`
+	ProtocolID uint16 `json:"protocol_id"`
+	Opcode     uint8  `json:"opcode"`
+	// Name is the message's name ("PBKDFParamRequest", "InvokeRequest").
+	Name      string `json:"name,omitempty"`
+	Counter   uint32 `json:"counter"`
+	NeedsAck  bool   `json:"needs_ack,omitempty"`
+	HasAck    bool   `json:"has_ack,omitempty"`
+	AckFor    uint32 `json:"ack_for,omitempty"`
+	Duplicate bool   `json:"duplicate,omitempty"`
+	// Retransmission is 0 for a first transmission, n for the n-th
+	// retransmission.
+	Retransmission int `json:"retransmission,omitempty"`
+	Size           int `json:"size"`
+	// Status is a Secure Channel StatusReport's status.
+	Status *StatusReport `json:"status,omitempty"`
+	// IMStatus is an Interaction Model StatusResponse's status.
+	IMStatus *uint8 `json:"im_status,omitempty"`
+}
+
+// LogRecord is one log record of an attempt's capture.
+type LogRecord struct {
+	At      time.Time `json:"at"`
+	Level   string    `json:"level"`
+	Message string    `json:"message"`
+	Attrs   []Attr    `json:"attrs,omitempty"`
+}
+
+// Attr is one log attribute, its value as text.
+type Attr struct {
+	Key   string `json:"key"`
+	Value string `json:"value"`
+}
+
+// Truncation names a section the size cap shortened and how many entries
+// it dropped from its middle: the first and the last entries stay.
+type Truncation struct {
+	Section string `json:"section"`
+	Dropped int    `json:"dropped"`
+}
+
+// Summary is a report's head: what a list of reports shows. VendorID and
+// ProductID name the device when the kind knows it.
+type Summary struct {
+	ID             string         `json:"id"`
+	Kind           Kind           `json:"kind"`
+	Role           Role           `json:"role"`
+	Start          time.Time      `json:"start"`
+	End            time.Time      `json:"end"`
+	Outcome        Outcome        `json:"outcome"`
+	Code           Code           `json:"code,omitempty"`
+	Responsibility Responsibility `json:"responsibility,omitempty"`
+	// Summary is the diagnosis's sentence, "" on success.
+	Summary   string  `json:"summary,omitempty"`
+	VendorID  *uint16 `json:"vendor_id,omitempty"`
+	ProductID *uint16 `json:"product_id,omitempty"`
+}
+
+// Summary is r's head.
+func (r *Report) Summary() Summary {
+	s := Summary{
+		ID: r.ID, Kind: r.Kind, Role: r.Role, Start: r.Start, End: r.End, Outcome: r.Outcome,
+		Code: r.Diagnosis.Code, Responsibility: r.Diagnosis.Responsibility, Summary: r.Diagnosis.Summary,
+	}
+	if r.Pairing != nil {
+		s.VendorID, s.ProductID = r.Pairing.Input.VendorID, r.Pairing.Input.ProductID
+	}
+	return s
+}
+
+// Clone is a deep copy of r.
+func (r *Report) Clone() *Report {
+	if r == nil {
+		return nil
+	}
+	b, err := json.Marshal(r)
+	if err != nil {
+		panic("diagreport: a report does not marshal: " + err.Error())
+	}
+	var out Report
+	if err := json.Unmarshal(b, &out); err != nil {
+		panic("diagreport: a report does not unmarshal: " + err.Error())
+	}
+	return &out
+}
+
+// Compacted is r without its messages and log: how a successful attempt
+// is kept.
+func (r *Report) Compacted() *Report {
+	out := r.Clone()
+	out.Messages, out.Log, out.Compact = nil, nil, true
+	return out
+}
+
+// FailedStep is the last failed step of r, nil when none failed.
+func (r *Report) FailedStep() *Step {
+	for i := len(r.Steps) - 1; i >= 0; i-- {
+		if r.Steps[i].Result == StepFailed {
+			return &r.Steps[i]
+		}
+	}
+	return nil
+}
+
+// Parse reads a report r.JSON wrote. A report of another schema is an
+// error.
+func Parse(b []byte) (*Report, error) {
+	var r Report
+	if err := json.Unmarshal(b, &r); err != nil {
+		return nil, err
+	}
+	if r.Schema != SchemaID {
+		return nil, &SchemaError{Schema: r.Schema}
+	}
+	return &r, nil
+}
+
+// SchemaError is a report of a schema this package does not read.
+type SchemaError struct{ Schema string }
+
+func (e *SchemaError) Error() string {
+	return "diagreport: schema " + e.Schema + " is not " + SchemaID
+}
+
+// Finding is the result of one active probe: what was checked, whether it
+// passed, and — when it did not — a diagnosis of its own, in the shape of
+// [Diagnosis] (code, responsibility, steps, evidence).
+type Finding struct {
+	// Probe names the check ("multicast-loopback", "own-dns-sd-record").
+	Probe string `json:"probe"`
+	OK    bool   `json:"ok"`
+	// Diagnosis is the failed probe's diagnosis; zero when OK.
+	Diagnosis Diagnosis `json:"diagnosis,omitempty"`
+}
+
+// Fabric is a fabric a report concerns, mapped to its ecosystem. The
+// public rendering hashes FabricID and keeps the vendor ids and the
+// ecosystem.
+type Fabric struct {
+	Index    uint8  `json:"index,omitempty"`
+	FabricID string `json:"fabric_id,omitempty"`
+	// AdminVendorID is the vendor that administers the fabric (its
+	// AdminVendorId), RootVendorID its root certificate's vendor; 0 when
+	// unknown.
+	AdminVendorID uint16 `json:"admin_vendor_id,omitempty"`
+	RootVendorID  uint16 `json:"root_vendor_id,omitempty"`
+	// Ecosystem is [EcosystemOf] the vendor, "" when the module does not
+	// know it.
+	Ecosystem string `json:"ecosystem,omitempty"`
+	// Own marks the fabric of the module that recorded the report.
+	Own bool `json:"own,omitempty"`
+}
+
+// Ecosystems are the vendor ids the module names an ecosystem for. The
+// list is deliberately short: a vendor id it does not hold leaves
+// [Fabric].Ecosystem empty rather than guessed.
+//
+// Sources: the test vendor ids, Apple and Google are connectedhomeip's
+// src/lib/core/CHIPVendorIdentifiers.hpp:46-51 at 6170af84; Apple
+// Keychain, Samsung and the Open Home Foundation are matter.js
+// packages/node/src/behavior/system/icd/IcdMultiAdminError.ts:37-39 at
+// db91886c, and Apple Keychain was observed as a fabric's
+// FabricDescriptor VendorID on a live bridge, 2026-12-13. 0x1217 is
+// connectedhomeip's manufacturers.xml:464 (Amazon Lab126), observed as an
+// Alexa fabric's FabricDescriptor VendorID on a live bridge, 2026-12-13.
+var ecosystems = map[uint16]string{
+	0xFFF1: "test", 0xFFF2: "test", 0xFFF3: "test", 0xFFF4: "test",
+	0x1349: "apple-home", 0x1384: "apple-home", 0x6006: "google-home",
+	0x1217: "amazon-alexa", 0x110A: "samsung-smartthings", 0x134B: "home-assistant",
+}
+
+// EcosystemOf is the ecosystem of vendor id v, "" for one the module
+// does not know.
+func EcosystemOf(v uint16) string { return ecosystems[v] }
+
+// Section is a part of a report a host supplied: a title, its source
+// (the host's name for itself) and its content as key/value pairs and
+// free text. The host redacts its secrets; the public rendering hashes
+// the values by key as it does log attributes and scrubs the text.
+type Section struct {
+	Source string `json:"source"`
+	Title  string `json:"title"`
+	Attrs  []Attr `json:"attrs,omitempty"`
+	Text   string `json:"text,omitempty"`
+}
+
+// SectionSource supplies a host's sections for a report of its kind. It
+// gets a copy of the finished report (the full variant) and returns the
+// sections to add; it runs on the goroutine that finished the operation,
+// bounded by ctx, and must not block beyond it.
+type SectionSource func(ctx context.Context, r *Report) []Section

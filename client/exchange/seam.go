@@ -18,6 +18,7 @@ func init() {
 	exchangeseam.ActivateSecureSession = (*Session).activate
 	exchangeseam.CompleteSecureSessionEstablishment = (*Session).completeEstablishmentWith
 	exchangeseam.ReleaseManager = (*Manager).closeAll
+	exchangeseam.ObserveMessages = (*Manager).observeMessages
 }
 
 // newEstablishingSecureSession registers the secure session cfg describes

@@ -10,6 +10,18 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Added
+
+- `diagreport`: a diagnostic report frame (schema `go-fabric.diagreport/v1`) — the head, the host's environment, the steps with typed error data, the messages at header level, the log capture, a diagnosis (`Code`, `Responsibility`, guided `Steps`, `Evidence`), probe `Findings`, the fabrics with their ecosystem, host `Sections` — with `Classify`, `JSON` and `Markdown` in a `Full` and a `Public` variant (every identifier hashed per report, secrets in neither), the code catalogue (`Codes`, `Describe`) and `Parse`. Kind `pairing` is the first; the frame carries further kinds without a break. Docs: guides/diagnostic-reports.md.
+- `controller`: every `Pair` and `PairDiscovered` attempt that reaches its first step leaves a `pairing` report — candidates, steps, the attempt's messages (PASE StatusReport, acknowledgement and Pake2 confirmation kept apart), a log capture at debug level redacted at the source, the environment — classified into one of 27 codes. `Controller.DiagnosticReports(kind)`, `DiagnosticReport(id)`, `OnDiagnosticReport` and `AddDiagnosticSection`, with the facade aliases `DiagnosticReport`, `DiagnosticReportSummary`, `DiagnosticReportKind` and `DiagnosticSectionSource`; the newest `KeptDiagnosticReports` (20) per kind are kept in the store, successes compact.
+- `controller/commissioner`: `Step.Data` (`*StepData`) carries a step's typed data — NetworkingStatus and error value, the network scan, the NOC command and status, the fabric counts, the attestation verdict with DAC and PAI, the reconnect probe.
+- `controller/commissioner`: `Options.Logger`, when set, receives one commissioning's log (PASE and the flow) in place of the commissioner's; `controller.Pair` binds it to the attempt's diagnostic report.
+
+### Changed
+
+- `controller`: the error `Pair` and `PairDiscovered` return for an attempt that left a report is a `*diagreport.Error` carrying the report's id (`diagreport.ReportID(err)`); `errors.Is` and `errors.As` see through it as before, and its text is the cause's. **Migration:** a caller that compares the error with `==` (`err == context.Canceled`, `err == controller.ErrNoDevice`) or type-asserts it at the top level must use `errors.Is` / `errors.As`.
+- `controller`: `New` wraps the configured logger's handler so a running pairing captures its records at debug level; the host's handler still receives only what its own level enables.
+
 ## [0.39.0] — 2026-12-13
 
 After v0.38.2, a minor release: the CASE initiator paces on the peer's recorded and DNS-SD MRP intervals, which breaks the `bridge.OperationalResolver` port (migration below); a default subscription's status is announced only once it is adopted; on Windows an auto-assigned port pair leaves a TCP-excluded range.
