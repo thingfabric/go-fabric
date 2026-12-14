@@ -122,6 +122,9 @@ func (p *publicizer) report(r *Report) {
 	if c := r.Commissionee; c != nil {
 		p.commissionee(c)
 	}
+	if b := r.Reachability; b != nil {
+		p.reachability(b)
+	}
 	for i := range r.Messages {
 		r.Messages[i].Peer = p.peer(r.Messages[i].Peer)
 	}
@@ -165,6 +168,28 @@ func (p *publicizer) commissionee(c *Commissionee) {
 	}
 }
 
+// reachability replaces a reachability body's identifiers (fact note §5
+// of notes/reads/2026-12-14-fact-reachability-report.md): node ids — the
+// peer's, a subscriber's, a remover's subject — and DNS-SD instance and
+// query names are hashed, a name as a whole (it is the compressed fabric
+// id and the node id), addresses keep their class and port. Session and
+// subscription ids, intervals, status codes, vendor ids and fabric
+// indexes stay.
+func (p *publicizer) reachability(b *Reachability) {
+	b.NodeID = p.token("node", b.NodeID)
+	b.Instance = p.token("instance", b.Instance)
+	p.addresses(b.Addresses)
+	for i := range b.Subscriptions {
+		b.Subscriptions[i].Peer = p.token("node", b.Subscriptions[i].Peer)
+	}
+	for i := range b.Events {
+		e := &b.Events[i]
+		e.Peer = p.peer(e.Peer)
+		e.NodeID = p.token("node", e.NodeID)
+		e.Instance = p.token("instance", e.Instance)
+	}
+}
+
 // freeText scrubs every free text of r — errors, debug texts, log
 // messages and values, evidence, section texts — with every identifier
 // the report names now known.
@@ -186,6 +211,11 @@ func (p *publicizer) freeText(r *Report, pb *Pairing) {
 					d.Attestation.Findings[j].Message = s(d.Attestation.Findings[j].Message)
 				}
 			}
+		}
+	}
+	if b := r.Reachability; b != nil {
+		for i := range b.Events {
+			b.Events[i].Text = s(b.Events[i].Text)
 		}
 	}
 	if c := r.Commissionee; c != nil {

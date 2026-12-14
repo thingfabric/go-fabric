@@ -8,8 +8,8 @@ package diagreport
 type Code string
 
 // The pairing codes of the controller: concept v14 §D.2's controller
-// rows, and [CodeCancelled] and [CodeInternal], which every kind uses.
-// The network codes serve the device side too.
+// rows, and [CodeCancelled], [CodeInternal] and [CodeHostNoIPv6], which
+// every kind uses. The network codes serve the device side too.
 const (
 	CodeDeviceNotFound           Code = "device-not-found"
 	CodePASERefused              Code = "pase-refused"
@@ -103,6 +103,10 @@ type Diagnosis struct {
 	Steps []StepHint `json:"steps,omitempty"`
 	// Evidence are the observations the diagnosis rests on, as sentences.
 	Evidence []string `json:"evidence,omitempty"`
+	// Likely marks a verdict that rests on a correlation the signal does
+	// not prove: the report states it as likely, never as certain, and
+	// its evidence names what it cannot tell apart.
+	Likely bool `json:"likely,omitempty"`
 }
 
 // entry is one row of the catalogue.
@@ -322,10 +326,15 @@ var catalogue = map[Code]entry{
 }
 
 // Codes are the codes [Classify] returns for reports of k, in catalogue
-// order — the controller's, then the device side's; none for a kind
-// without a classifier.
+// order — for a pairing the controller's, then the device side's; for a
+// reachability report the device side's, then the controller's, then the
+// shared ones; none for a kind without a classifier.
 func Codes(k Kind) []Code {
-	if k != KindPairing {
+	switch k {
+	case KindReachability:
+		return reachabilityCodes()
+	case KindPairing:
+	default:
 		return nil
 	}
 	return []Code{
@@ -347,10 +356,13 @@ func Codes(k Kind) []Code {
 func Describe(c Code) Diagnosis {
 	e, ok := catalogue[c]
 	if !ok {
+		e, ok = reachCatalogue[c]
+	}
+	if !ok {
 		c, e = CodeInternal, catalogue[CodeInternal]
 	}
 	return Diagnosis{
 		Code: c, Responsibility: e.responsibility, Shared: e.shared, Summary: e.summary,
-		Steps: append([]StepHint(nil), e.steps...),
+		Steps: append([]StepHint(nil), e.steps...), Likely: likelyCodes[c],
 	}
 }

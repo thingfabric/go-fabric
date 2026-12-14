@@ -276,8 +276,12 @@ func (r *Responder) publishLocked(l link, services map[string]bool, all bool) {
 	answers := make([]dns.RR, 0, len(goodbye)+len(announced))
 	answers = append(answers, goodbye...)
 	answers = append(answers, sendable(announced, complete, false)...)
-	if rc := r.sendLocked(splitResponse(0, answers, nil), l, nil, nil); rc != reachAll && len(goodbye) > 0 {
+	rc := r.sendLocked(splitResponse(0, answers, nil), l, nil, nil)
+	if rc != reachAll && len(goodbye) > 0 {
 		r.logger().Debug("mdns.responder.goodbye_not_sent", slog.Int("iface", l.index))
+	}
+	if r.observing() {
+		r.observePublishLocked(l, services, all, len(goodbye) > 0, len(announced) > 0, rc)
 	}
 	r.settleGoodbyesLocked(l, st)
 }

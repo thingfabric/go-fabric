@@ -831,6 +831,7 @@ func (b *Bridge) sendSubscribeResponse(
 		debugReplyError(b.logger, "send_subscribe_response", src, err)
 		return err
 	}
+	b.signalSubscriptionEstablished(subID, req.MaxIntervalCeiling)
 	// Do NOT call dischargeOwedAck here. The piggyback ack on the
 	// SubscribeResponse itself fulfils the obligation for the original
 	// SubscribeRequest counter, but the tracker is exchange-keyed:

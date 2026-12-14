@@ -33,7 +33,9 @@ func newReportKeeper(st store.Settings, log *slog.Logger) *diagrecord.Keeper {
 // controller keeps, newest first: of kind, or of every kind for "". This
 // release records [diagreport.KindPairing]: one report per
 // [Controller.Pair] and [Controller.PairDiscovered] that got as far as
-// its first step; the newest [KeptDiagnosticReports] of each kind are
+// its first step — and [diagreport.KindReachability]: per node, on
+// demand ([Controller.DiagnoseReachability]) and when a node goes
+// offline, leaves the fabric or no longer holds it; the newest [KeptDiagnosticReports] of each kind are
 // kept in the store and survive a restart, a successful attempt compact.
 // None once Close has begun.
 func (c *Controller) DiagnosticReports(kind DiagnosticReportKind) []DiagnosticReportSummary {

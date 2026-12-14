@@ -421,6 +421,9 @@ func (r *Responder) answerLocked(query *dns.Msg, ifIndex int, src *net.UDPAddr) 
 	if !slices.ContainsFunc(query.Question, func(q dns.Question) bool { return link.owned[strings.ToLower(q.Name)] }) {
 		return
 	}
+	if r.observing() {
+		r.observeQueryLocked(query, ifIndex, src, link.owned)
+	}
 	r.answerNextLocked(query, ifIndex, src, map[string]bool{}, now)
 }
 

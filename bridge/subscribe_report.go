@@ -21,6 +21,7 @@ import (
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -164,6 +165,7 @@ func (b *Bridge) endIfSubjectReadsNothing(ctx context.Context, dispatcher im.Dis
 	b.resetFailedUpdates(sub.ID)
 	b.reports.access.Delete(sub.ID)
 	b.forgetReportExchange(sub.ID)
+	b.signalSubscription(pairsignal.SubscriptionEnding, sub.ID, "subject-reads-nothing", 0)
 	if m := b.subscriptionManagerLocked(); m != nil {
 		_ = m.Close(sub.ID) // ErrNotFound is fine — racing with peer Close
 	}
@@ -652,6 +654,7 @@ func (b *Bridge) noteSubscriptionSendError(subID uint32, op string, err error) {
 	// Cap reached — the routing target is dropped; evict the subscription
 	// from the manager so the engine stops ticking a dead subscription.
 	b.forgetReportExchange(subID)
+	b.signalSubscription(pairsignal.SubscriptionEnding, subID, "report-unacknowledged", failures)
 	if m := b.subscriptionManagerLocked(); m != nil {
 		_ = m.Close(subID) // ErrNotFound is fine — racing with peer or ACK-pump Close
 	}
@@ -681,8 +684,9 @@ func (b *Bridge) resetFailedUpdates(subID uint32) {
 // returned, which is after the peer's Success StatusResponse.
 func (b *Bridge) noteUpdateDelivered(subID uint32) {
 	b.reports.updateMu.Lock()
-	defer b.reports.updateMu.Unlock()
 	b.reports.sendErrorCount.Delete(subID)
+	b.reports.updateMu.Unlock()
+	b.signalSubscription(pairsignal.ReportDelivered, subID, "", 0)
 }
 
 // owedReport is what an ongoing report owes its subscription until the
@@ -1008,6 +1012,7 @@ func (b *Bridge) closeRefusedSubscription(subID uint32, exchangeID datatype.Exch
 	b.reports.targets.Delete(subID)
 	b.resetFailedUpdates(subID)
 	b.forgetReportExchange(subID)
+	b.signalSubscription(pairsignal.SubscriptionEnding, subID, "peer-refused", 0)
 	if m := b.subscriptionManagerLocked(); m != nil {
 		_ = m.Close(subID) // ErrNotFound is fine — racing with peer Close
 	}

@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-// Package pairsignal carries the commissionee side's pairing signals from
+// Package pairsignal carries the device side's diagnostic signals from
 // where they happen — the bridge's PASE responder and invoke path, the
 // root's GeneralCommissioning fail-safe, the Wi-Fi NetworkCommissioning
-// server, the CASE responder — to the node's diagnostic recorder
-// (node/diagreport.go). A producer holds a [Sink] (nil: none) and calls
+// server, the CASE responder, the subscription reporter, the fabric
+// teardown and the operational advertisement — to the node's diagnostic
+// recorders: the pairing recorder (node/diagreport.go) and the
+// reachability recorder (node/diagreport_reach.go), which share one sink. A producer holds a [Sink] (nil: none) and calls
 // it inline: the sink only records and never blocks.
 //
 // The events carry the cause where a producer has it and the shared path
@@ -49,7 +51,8 @@ const (
 	// Sigma1Received: a CASE Sigma1 arrived (Peer, Transport).
 	Sigma1Received Kind = "sigma1-received"
 	// CASEFailed: the CASE responder answered with an error StatusReport
-	// (Code: NoSharedRoot 1, InvalidParam 2, Busy 4).
+	// (Code: NoSharedRoot 1, InvalidParam 2, Busy 4; DebugText our own
+	// error, which names the reason).
 	CASEFailed Kind = "case-failed"
 	// Command: a command of the root's commissioning clusters was
 	// answered (Cluster, Command, Status, Code, ErrorValue, DebugText,
@@ -75,6 +78,32 @@ const (
 	// close reason; Peer the central; Versions, MTU, LinkMTU, Window,
 	// SegmentSize).
 	BTP Kind = "btp"
+
+	// The reachability signals (notes/reads/2026-12-14-fact-reachability-report.md
+	// §1.1, §2.1).
+
+	// SubscriptionEstablished: a SubscribeResponse went out
+	// (SubscriptionID, FabricIndex, PeerNodeID, SessionID, MinInterval,
+	// MaxInterval the granted one, RequestedMax the subscriber's ceiling,
+	// Duration the send interval).
+	SubscriptionEstablished Kind = "subscription-established"
+	// ReportDelivered: the subscriber acknowledged a report of
+	// SubscriptionID.
+	ReportDelivered Kind = "report-delivered"
+	// SubscriptionEnding: the reporter ends SubscriptionID for Cause
+	// ("report-unacknowledged" with Count the failed updates,
+	// "peer-refused", "subject-reads-nothing"), just before it closes it.
+	SubscriptionEnding Kind = "subscription-ending"
+	// SubscriptionClosed: the subscription manager closed SubscriptionID
+	// (Cause "terminated" when it closed it for good: the peer replaced
+	// it, or its fabric went; "" for a close with its session).
+	SubscriptionClosed Kind = "subscription-closed"
+	// FabricClosing: the bridge is about to close FabricIndex's
+	// subscriptions and sessions (Cause "removed" or "noc-updated").
+	FabricClosing Kind = "fabric-closing"
+	// DNSSD: the fabric's operational record (Instance) was published or
+	// withdrawn (Cause "published", "withdrawn").
+	DNSSD Kind = "dns-sd"
 )
 
 // The causes a fail-safe ends with (concept v14 §D.2; the entry points of
@@ -138,6 +167,19 @@ type Event struct {
 	LinkMTU     int
 	Window      int
 	SegmentSize int
+	// PeerNodeID is the peer's operational node id: a command's subject
+	// on a CASE session, a subscriber.
+	PeerNodeID uint64
+	// SubscriptionID, MinInterval, MaxInterval and RequestedMax are a
+	// subscription's (intervals in seconds).
+	SubscriptionID uint32
+	MinInterval    uint16
+	MaxInterval    uint16
+	RequestedMax   uint16
+	// Count is a count the kind names.
+	Count int
+	// Instance is a DNS-SD instance name.
+	Instance string
 }
 
 // Sink receives the events. It runs inline on the producer's goroutine,

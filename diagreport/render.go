@@ -63,12 +63,15 @@ type writer func(format string, args ...any)
 func (r *Report) markdownHead(w writer) {
 	w("## Diagnostic report `%s` (%s)\n\n", r.ID, r.Kind)
 	d := r.Diagnosis
-	if r.Outcome == OutcomeSucceeded {
+	if r.Outcome == OutcomeSucceeded && d.Code == "" {
 		w("**Outcome:** succeeded\n\n")
 	} else {
 		w("**Outcome:** %s — **Diagnosis:** `%s` (%s", r.Outcome, d.Code, d.Responsibility)
 		if d.Shared != "" {
 			w(", %s", d.Shared)
+		}
+		if d.Likely {
+			w("; likely, not certain")
 		}
 		w(")\n\n> %s\n\n", cell(d.Summary))
 	}
@@ -117,6 +120,9 @@ func (r *Report) markdownTimeline(w writer) {
 	}
 	if c := r.Commissionee; c != nil {
 		markdownCommissionee(w, c)
+	}
+	if b := r.Reachability; b != nil {
+		markdownReachability(w, b)
 	}
 	if r.Pairing != nil && (r.Pairing.Discovery.Searched || len(r.Pairing.Discovery.Candidates) > 0) {
 		disc := r.Pairing.Discovery

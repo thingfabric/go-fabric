@@ -1057,7 +1057,7 @@ func (b *Bridge) handleCase(
 			// NoSharedTrustRoots, every other failure (decode error,
 			// bad ephemeral key, signature verify) InvalidParameter —
 			// matter.js CaseServer.ts:88-95.
-			b.pairSignal(pairsignal.Event{Kind: pairsignal.CASEFailed, Stage: stage, Code: uint16(caseFailureProtocolCode(err)), Peer: srcString(src), Transport: transportOf(src)})
+			b.pairSignal(pairsignal.Event{Kind: pairsignal.CASEFailed, Stage: stage, Code: uint16(caseFailureProtocolCode(err)), DebugText: err.Error(), Peer: srcString(src), Transport: transportOf(src)})
 			body := secureChannelReport(mrp.GeneralStatusFailure, caseFailureProtocolCode(err))
 			// The handshake is over. While the Sigma2 still waits for its
 			// acknowledgement no report is sent and the Sigma2 goes on

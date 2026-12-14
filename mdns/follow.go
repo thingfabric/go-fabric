@@ -106,6 +106,7 @@ func (r *Responder) interfacesChanged(names []string) {
 	if r.closed || len(r.order) == 0 || r.wire == nil {
 		return
 	}
+	r.observeLocked(ResponderEvent{Kind: ResponderInterfacesChanged})
 	if retaken && r.moveHostLocked(kept) {
 		r.repeatAll, r.repeatOn = true, nil
 		r.armChangeRepeatLocked()

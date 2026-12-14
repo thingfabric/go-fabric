@@ -205,14 +205,102 @@ Each code carries English default texts and guided steps with stable ids
 A revoked or invalid attestation never offers the step that allows
 uncertified devices.
 
+## Reachability
+
+A device an ecosystem shows as "No response", or a node the controller
+cannot reach, leaves a report of kind `reachability`. Both roles keep a
+rolling record — per fabric on the node, per commissioned node on the
+controller, bounded rings in memory — and cut it into a report on demand
+and on their own when the peer goes offline.
+
+| | Node (`RoleDevice`) | Controller (`RoleController`) |
+| --- | --- | --- |
+| On demand | `Node.DiagnoseReachability(ctx, fabricIndex)` | `Controller.DiagnoseReachability(ctx, node)` |
+| On its own | a fabric's subscriptions all ended (unacknowledged report or closed session) and no Sigma1 and no session followed within their maximum interval (at least a minute); a fabric removed | the node waits for its operational record (`WaitingForDeviceDiscovery`), sent a Leave event, or answered Sigma1 with NoSharedTrustRoots — once per offline episode |
+| Records | each subscription with its negotiated intervals, last acknowledged report and end reason (`peer-cancel`, `peer-refused`, `report-unacknowledged`, `session-closed`, `fabric-removed`, `subject-reads-nothing`); CASE sessions with their close reason (`peer-closed`, `evicted-per-peer`, `evicted-table-full`, `idle`, `fabric-removed`, `noc-updated`); every Sigma1 and the node's CASE rejections; the peer-loss sweep; AddNOC, UpdateNOC and RemoveFabric with the accessing fabric and its ecosystem; the fail-safe's rollback; the operational record's publication, its announcements and goodbyes per interface with their reach, and the queries for it | CASE sessions established, closed and lost; the StatusReports a handshake was answered with (NoSharedTrustRoots, InvalidParam, Busy) and CloseSession; contact attempts; the address monitor's probes; the operational record appearing and leaving DNS-SD; connection states; StartUp, ShutDown and Leave events; the subscription's state; ICD Check-Ins |
+| Probes | the host's IPv6 addresses, the clock, whether DNS-SD queries are observable, a route to each controller address, and on demand the self-resolve of its own record over multicast | the host's IPv6 addresses, the clock, a route to each node address, and on demand the operational resolve and an empty read on each node address over the session — never on a Long Idle Time ICD |
+
+A RemoveFabric names its remover: the accessing fabric of the command,
+its administrator's node id (hashed in the public variant) and the
+ecosystem from that fabric's AdminVendorID. A fabric that removed itself
+is the ecosystem deleting the device in its app; a removal without the
+command is the host's or a factory reset.
+
+DNS-SD queries are observable only when the node runs its own responder
+(`mdns.Responder`); behind a host's advertiser the report says so with
+the finding `mdns-queries-not-observable` rather than reading their
+absence as evidence.
+
+The diagnosis has a code of either role, or none when the peer is
+reachable and nothing explains an incident. Four verdicts rest on
+inference and carry `Diagnosis.Likely`: `controller-resolving-not-connecting`,
+`peer-not-advertising`, `peer-no-response`, `session-lost`. Where the
+wire cannot tell causes apart the evidence says so in a sentence: a
+controller that is off, one in its own backoff and one that cannot reach
+the device look the same from the device; a dropped session and a restart
+whose StartUp event never arrived look the same from the controller; why
+a device no longer holds a fabric is never visible to the controller;
+what an ecosystem decides in its cloud is not visible to the device;
+faults in a Thread mesh behind a border router are not visible from the
+host.
+
+| Node code | Meaning |
+| --- | --- |
+| `fabric-removed` | The fabric was removed: by another administrator, by itself, or locally. |
+| `fabric-rolled-back` | A fabric added during a pairing was rolled back when the fail-safe expired. |
+| `fabric-noc-updated` | UpdateNOC closed the fabric's sessions. |
+| `sigma1-unknown-fabric` | A controller asked for a fabric this device does not hold. |
+| `case-rejected-by-us` | This device rejected the controller's certificate or signature. |
+| `controller-silent` | The subscription ended and no controller came back. |
+| `controller-resolving-not-connecting` | A host resolves this device and does not connect (likely). |
+| `handshake-not-completing` | Sigma1 arrives, Sigma3 never does. |
+| `controller-session-churn` | A controller opens sessions in a loop (three per-peer evictions in ten minutes). |
+| `session-evicted` | The subscription's session was evicted from the session table. |
+| `node-restarted` | This device restarted and no controller has connected since. |
+| `subscription-refused-by-peer` | The controller answered a report with an error status. |
+| `mdns-announce-missing` | The host's addresses changed and no announcement followed. |
+| `mdns-send-failed` | The last announcement reached no interface. |
+| `mdns-self-unresolvable` | This host cannot resolve its own record over multicast. |
+| `host-no-ipv6` | No usable interface holds an IPv6 address (both roles). |
+
+| Controller code | Meaning |
+| --- | --- |
+| `peer-left-fabric` | The node sent a Leave event for our fabric. |
+| `peer-not-on-fabric` | The node answered Sigma1 with NoSharedTrustRoots. |
+| `peer-closed-session` | The node closed its session with CloseSession. |
+| `peer-not-advertising` | The node's operational record is gone (likely: off, moved, or filtered). |
+| `peer-no-response` | The record is current and nothing answers (likely). |
+| `peer-address-changed` | The session moved to an alternate address that answered. |
+| `peer-restarted` | The node restarted (a StartUp event after the loss). |
+| `session-lost` | The session was lost and came back without a StartUp event (likely). |
+| `case-rejected-by-peer` | The node answered the handshake with InvalidParam. |
+| `peer-busy` | The node answered Busy repeatedly. |
+| `ipv6-route-missing` | This host has no route to the node's address. |
+| `icd-asleep` | A Long Idle Time ICD between check-ins; not probed. |
+| `icd-checkin-missed` | The ICD's expected check-in did not come. |
+| `icd-not-registered` | A Long Idle Time ICD without our check-in registration. |
+| `retry-pending` | Nothing failed with a recorded reason; the controller tries again. |
+| `mdns-self-unresolvable` | This host cannot resolve its own record over multicast (both roles). |
+
+The findings `ipv6-link-local-only`, `clock-implausible` and
+`mdns-queries-not-observable` come from the probes and do not decide the
+diagnosis.
+
+The resumption secret, the IPK and the ICD key are never recorded; a
+resumption id, its MIC and Sigma1's destination id are not recorded
+either. The public variant hashes the operational instance name as a
+whole, every node id (the remover's included) and the DNS-SD query names,
+and reduces addresses to their class and a salted token.
+
 ## Further kinds
 
 The frame is the same for every kind: the head, the environment, the
 steps, the messages, the log capture, the diagnosis, the variants, the
 retention, host sections, ecosystem fabrics and probe `findings`. A kind
 adds its body and its classifier (`diagreport.Classifier`). This release
-records `pairing` on the controller and on the device; further kinds
-(reachability, composition, command, OTA, camera, startup) follow.
+records `pairing` and `reachability` on the controller and on the
+device; further kinds (composition, command, OTA, camera, startup)
+follow.
 
 This goes beyond matter.js, which keeps a per-step result code without
 time or error and folds every error StatusReport during PASE into "unreachable";

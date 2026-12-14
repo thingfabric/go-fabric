@@ -146,6 +146,12 @@ type Manager struct {
 	// pair and the close's cause ([Manager.SetOnPeerGone]).
 	onPeerGone func(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, cause PeerGoneCause)
 
+	// onEvicted, when non-nil, fires once per session this manager closes
+	// on its own initiative — the per-peer cap, the full table, the idle
+	// reaper — before that session's close observers
+	// ([Manager.SetOnSessionEvicted]).
+	onEvicted func(sessionID datatype.SessionID, cause EvictionCause)
+
 	// reapExempt, when non-nil, is asked by the idle reaper for every
 	// session it found idle; true spares the session
 	// ([Manager.SetReapExemption]).
@@ -221,6 +227,73 @@ func (m *Manager) SetOnPeerGone(fn func(fabricIndex datatype.FabricIndex, peerNo
 	m.mu.Lock()
 	m.onPeerGone = fn
 	m.mu.Unlock()
+}
+
+// EvictionCause is why the manager closed a session on its own initiative
+// ([Manager.SetOnSessionEvicted]).
+type EvictionCause uint8
+
+const (
+	// EvictedPerPeer is the per-peer cap: a peer established more than
+	// [MaxSessionsPerPeer] sessions and its least recently active one is
+	// force-closed without CloseSession (matter.js
+	// packages/protocol/src/session/SessionManager.ts:779-808 at
+	// db91886c, "Closing least recently used session").
+	EvictedPerPeer EvictionCause = iota
+	// EvictedTableFull is the full session table: [Manager.AllocateStake]
+	// took the id of the least recently used session.
+	EvictedTableFull
+	// EvictedIdle is the idle reaper ([Manager.StartReaper]).
+	EvictedIdle
+)
+
+// String names the cause for logs and reports.
+func (c EvictionCause) String() string {
+	switch c {
+	case EvictedPerPeer:
+		return "evicted-per-peer"
+	case EvictedTableFull:
+		return "evicted-table-full"
+	case EvictedIdle:
+		return "idle"
+	default:
+		return fmt.Sprintf("EvictionCause(%d)", uint8(c))
+	}
+}
+
+// SetOnSessionEvicted registers the callback fired once per session the
+// manager closes on its own initiative, with the cause: the per-peer cap
+// ([EvictedPerPeer]), the full table ([EvictedTableFull]) and the idle
+// reaper ([EvictedIdle]). It fires after the session left the table and
+// before its [Manager.OnSessionClose] observers, so an observer that
+// records why a session closed has the cause before the close. Every other
+// close — the peer's CloseSession, a fabric's removal, a NOC rotation,
+// the peer-loss sweep, the shutdown — fires nothing here. The callback
+// runs outside the manager's lock and must not block; passing nil clears
+// it. The node's reachability recorder is its user
+// (notes/reads/2026-12-14-fact-reachability-report.md §1.3, "Eviction").
+func (m *Manager) SetOnSessionEvicted(fn func(sessionID datatype.SessionID, cause EvictionCause)) {
+	m.mu.Lock()
+	m.onEvicted = fn
+	m.mu.Unlock()
+}
+
+// fireEvicted hands the eviction hook each established entry with cause.
+// Caller holds no manager lock.
+func (m *Manager) fireEvicted(entries []*Entry, cause EvictionCause) {
+	m.mu.RLock()
+	hook := m.onEvicted
+	m.mu.RUnlock()
+	if hook == nil {
+		return
+	}
+	for _, e := range entries {
+		if e == nil || e.session == nil {
+			continue
+		}
+		id := e.sessionID
+		observe.Contain(nil, "operational.session_evicted.observer_panic", "session_evicted", func() { hook(id, cause) })
+	}
 }
 
 // SetReapExemption registers the callback the idle reaper
@@ -1181,6 +1254,7 @@ func (m *Manager) closeEvicted(e *Entry) {
 	victims := []*Entry{e}
 	m.notifyGracefulClose(victims, time.Time{})
 	closeStaleEntries(victims)
+	m.fireEvicted(victims, EvictedTableFull)
 	m.fireOnSessionClose(victims)
 	m.fireReannounceIfPeerGone(victims, PeerGoneClosed)
 }
@@ -1429,6 +1503,7 @@ func (m *Manager) openFromSigma(id datatype.SessionID, stake *Stake, fabricIndex
 	// The per-peer cap force-closes without CloseSession — see
 	// openFromSigma for the matter.js provenance.
 	closeStaleEntries(excess)
+	m.fireEvicted(excess, EvictedPerPeer)
 	m.fireOnSessionClose(excess)
 	return entry, nil
 }
@@ -1772,6 +1847,7 @@ func (m *Manager) CompleteEstablishment(e *Entry) bool {
 	m.fireOnSessionSuperseded(superseded, e)
 	m.establishMu.Unlock()
 	closeStaleEntries(excess)
+	m.fireEvicted(excess, EvictedPerPeer)
 	m.fireOnSessionClose(excess)
 	return true
 }
@@ -2181,6 +2257,7 @@ func (m *Manager) reapIdle(idleTimeout time.Duration) {
 	// #sendCloseSession) + DeviceAdvertiser.ts:132-149.
 	m.notifyGracefulClose(victims, time.Time{})
 	closeStaleEntries(victims)
+	m.fireEvicted(victims, EvictedIdle)
 	m.fireOnSessionClose(victims)
 	m.fireReannounceIfPeerGone(victims, PeerGoneClosed)
 }

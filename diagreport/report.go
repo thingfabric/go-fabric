@@ -25,6 +25,10 @@ type Kind string
 const (
 	// KindPairing is one pairing attempt ([Report].Pairing).
 	KindPairing Kind = "pairing"
+	// KindReachability is one peer's reachability record
+	// ([Report].Reachability): on the device side a fabric, on the
+	// controller a commissioned node.
+	KindReachability Kind = "reachability"
 )
 
 // Role is the side a report was recorded on.
@@ -93,6 +97,8 @@ type Report struct {
 	// Commissionee is the body of a [KindPairing] report the device side
 	// recorded ([RoleDevice]).
 	Commissionee *Commissionee `json:"commissionee,omitempty"`
+	// Reachability is the body of a [KindReachability] report.
+	Reachability *Reachability `json:"reachability,omitempty"`
 	// Steps are the operation's timeline: its steps in the order they
 	// started.
 	Steps []Step `json:"steps"`
@@ -106,7 +112,7 @@ type Report struct {
 	// Findings are the results of active probes the operation ran
 	// (concept v14 §I.4: multicast loopback, the own DNS-SD record, port
 	// binding, clock, DCL), each with its own code and steps beside the
-	// Diagnosis. No kind of this release probes.
+	// Diagnosis. A [KindReachability] report carries its probes here.
 	Findings []Finding `json:"findings,omitempty"`
 	// Fabrics are the fabrics the report concerns, each mapped to its
 	// ecosystem by vendor id (concept v14 §I.5), so a step can name the

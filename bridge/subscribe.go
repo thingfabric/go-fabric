@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -208,6 +209,7 @@ func (b *Bridge) AttachSubscriptionManager(m *subscription.Manager) error {
 		// re-subscribe, endpoint removal, fabric teardown and session
 		// reap all terminate subscriptions the bridge never hears about.
 		m.SetOnSubscriptionClosed(func(subID uint32) {
+			b.signalSubscription(pairsignal.SubscriptionClosed, subID, "", 0)
 			b.releaseSubscriptionRouting(subID)
 			b.recordSubscriptionsActive(m)
 		})
@@ -225,6 +227,7 @@ func (b *Bridge) AttachSubscriptionManager(m *subscription.Manager) error {
 		// so a stopping bridge starts nothing; a fabric being removed
 		// has no announced service left and starts nothing either.
 		m.SetOnSubscriptionTerminated(func(subID uint32, fabricIndex datatype.FabricIndex) {
+			b.signalSubscription(pairsignal.SubscriptionClosed, subID, "terminated", 0)
 			b.forgetPersistedSubscription(subID)
 			if b.reports.terminatingQuietly(subID) {
 				return

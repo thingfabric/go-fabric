@@ -84,6 +84,9 @@ func (e *sessionEvents) opened(id datatype.SessionID) {
 		if n.pairRec != nil {
 			n.pairRec.caseOpened(uint8(info.FabricIndex))
 		}
+		if n.reachRec != nil {
+			n.reachRec.sessionOpened(info)
+		}
 	}
 	e.emit("session_opened", info, func(o Observers) func(SessionInfo) { return o.OnSessionOpened })
 	e.mu.Lock()
@@ -95,6 +98,7 @@ func (e *sessionEvents) opened(id datatype.SessionID) {
 	}
 	e.mu.Unlock()
 	if closedMeanwhile {
+		e.reachClosed(last)
 		e.emit("session_closed", last, func(o Observers) func(SessionInfo) { return o.OnSessionClosed })
 	}
 }
@@ -125,6 +129,7 @@ func (e *sessionEvents) closed(id datatype.SessionID) {
 	if !ok {
 		return
 	}
+	e.reachClosed(info)
 	e.emit("session_closed", info, func(o Observers) func(SessionInfo) { return o.OnSessionClosed })
 }
 
@@ -165,5 +170,13 @@ func (e *sessionEvents) emit(event string, info SessionInfo, hook func(Observers
 		if fn := hook(o); fn != nil {
 			observe(n.logger, event, func() { fn(info) })
 		}
+	}
+}
+
+// reachClosed hands the reachability recorder a closed session's last
+// state.
+func (e *sessionEvents) reachClosed(info SessionInfo) {
+	if n := e.n; n != nil && n.reachRec != nil {
+		n.reachRec.sessionClosed(info)
 	}
 }

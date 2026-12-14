@@ -328,6 +328,7 @@ func (c *Controller) peerAdded(p *peer.Peer) {
 		d := sessionDetail(s)
 		d["transport"], d["resumed"] = s.Transport().String(), strconv.FormatBool(s.Resumed())
 		c.record(diagevent.KindSession, diagevent.SeverityInfo, "A secure session with node "+id+" was established.", d)
+		c.reach.sessionOpened(addr, s)
 		c.gaugeSessions()
 	})
 	p.OnSessionDeleted(func(s *exchange.Session) {
@@ -336,15 +337,18 @@ func (c *Controller) peerAdded(p *peer.Peer) {
 		} else {
 			c.record(diagevent.KindSession, diagevent.SeverityInfo, "The secure session with node "+id+" was closed.", sessionDetail(s))
 		}
+		c.reach.sessionClosed(addr, s)
 		c.gaugeSessions()
 	})
 	p.OnEstablishmentUnresponsive(func() {
 		c.count(MetricCASEUnresponsive)
 		c.record(diagevent.KindSession, diagevent.SeverityWarning, "CASE with node "+id+" got no answer within the MRP budget.",
 			map[string]string{"node_id": id, "fabric_index": fabric})
+		c.reach.caseUnresponsive(addr)
 	})
 	p.OnReachabilityVerified(func(r peer.Reachability) {
 		c.count(MetricReachabilityProbes)
+		c.reach.probe(addr, r)
 		d := map[string]string{"node_id": id, "fabric_index": fabric, "reason": r.Reason.String(), "address": r.Address}
 		if r.OK {
 			c.record(diagevent.KindReachability, diagevent.SeverityInfo, fmt.Sprintf("Node %s answered a %s probe at %s.", id, r.Reason, r.Address), d)
@@ -366,7 +370,10 @@ func (c *Controller) peerRemoved(*peer.Peer) { c.gaugeSessions() }
 func (c *Controller) observeTrace(r *client.Registry) {
 	r.OnNodeConnectionStateChanged(func(n *client.Node, s client.ConnectionState) {
 		c.connectionStateChanged(n.ID(), s)
+		c.reach.state(n, s)
 	})
+	r.OnNodeSubscriptionStatusChanged(c.reach.subscription)
+	r.OnNodeEvent(c.reach.event)
 	r.OnNodeCommissioned(func(n *client.Node) {
 		if c.nodeByID(n.ID()) == n {
 			c.watchICD(n)
@@ -443,11 +450,13 @@ func (c *Controller) watchICD(n *client.Node) {
 			who, detail := nodeDetail(n, id)
 			detail["counter"] = strconv.FormatUint(uint64(in.Counter), 10)
 			c.record(diagevent.KindICD, diagevent.SeverityInfo, fmt.Sprintf("%s checked in (counter %d).", who, in.Counter), detail)
+			c.reach.checkIn(n, false)
 		}),
 		icd.OnCheckInMissed(func() {
 			c.count(MetricICDCheckInsMissed)
 			who, detail := nodeDetail(n, id)
 			c.record(diagevent.KindICD, diagevent.SeverityWarning, who+" missed its expected check-in.", detail)
+			c.reach.checkIn(n, true)
 		}),
 	}
 	if c.icdWatched == nil {
@@ -533,9 +542,11 @@ func (c *Controller) watchDiscovery() func() {
 		case st.Discovered && !seen[key]:
 			seen[key] = true
 			c.record(diagevent.KindDiscovery, diagevent.SeverityInfo, "Node "+node+"'s operational record appeared.", detail)
+			c.reach.record(node, st.QName, true)
 		case !st.Discovered && seen[key]:
 			delete(seen, key)
 			c.record(diagevent.KindDiscovery, diagevent.SeverityInfo, "Node "+node+"'s operational record disappeared.", detail)
+			c.reach.record(node, st.QName, false)
 		}
 	})
 	stopBRs := c.brs.OnChange(func(e brdiscovery.Event) {

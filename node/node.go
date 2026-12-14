@@ -167,10 +167,12 @@ type Node struct {
 	sessionEvents sessionEvents
 	// captures are the running pairing recorders the logger's handler
 	// copies records to; reports keeps the diagnostic reports, pairRec
-	// records the commissionee side (diagreport.go).
+	// records the commissionee side (diagreport.go), reachRec each
+	// fabric's reachability (diagreport_reach.go).
 	captures *diagrecord.Hub
 	reports  *diagrecord.Keeper
 	pairRec  *pairRecorder
+	reachRec *reachRecorder
 	// healthListeners and otaStatusListeners are the host's On…
 	// callbacks of the health probe and the OTA provider, in registration
 	// order. Every node event follows the one callback rule (ADR 0025
@@ -530,7 +532,8 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 		return nil, err
 	}
 	n.sessionEvents.n = n
-	n.wirePairRecorder()
+	n.wirePairRecorder() //nolint:contextcheck // a kept report is written under the node's lifetime (keepReport), not a caller's context
+	n.wireReachRecorder()
 	n.wireICD()
 
 	// --- the commissioning window (main.go:329-360 at b4ea1f96^) ---------------------
@@ -949,6 +952,9 @@ func (n *Node) fabricLeaving(ctx context.Context, fabricIndex datatype.FabricInd
 // terms-and-conditions acceptance and the node's own window once the
 // last fabric is gone. The Leave event went out in [Node.fabricLeaving].
 func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
+	if n.reachRec != nil {
+		n.reachRec.fabricGone(fabricIndex)
+	}
 	n.invalidateFabricCount()
 	n.dropFabricState(ctx, fabricIndex)
 	compressedID, nodeID, hadIdentity := n.caseIDs.forget(fabricIndex)
@@ -1557,6 +1563,7 @@ func (n *Node) startLocked(ctx context.Context) (incomplete []error, err error) 
 	// hear it (review II, R2-P6-err-2402). A failed bridge start stops
 	// the queue again, after the owed callbacks ran.
 	n.callbacks.Start()
+	n.startReachRecorder(ctx)
 	n.deliverOwedFabricEvents(ctx)
 	// The bridge's start is the last step that can fail; it leaves
 	// nothing bound or published when it does (bridge.Bridge.Start).
@@ -1854,6 +1861,7 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) error {
 	// After the fail-safe's expiry above: an attempt still running ends as
 	// shut down, and its report is kept while the store is open.
 	n.pairRec.stop() //nolint:contextcheck // a kept report is written under the node's lifetime (keepReport), not a caller's context
+	n.reachRec.stop()
 	n.sec.casep.StopReaper()
 	n.sec.sessions.StopReaper()
 	n.sec.subs.Stop()

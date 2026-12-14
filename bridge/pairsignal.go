@@ -66,7 +66,7 @@ func (b *Bridge) observeCommissioningInvoke(subject contract.Subject, req im.Inv
 		}
 		e := pairsignal.Event{
 			Kind: pairsignal.Command, Cluster: uint32(ent.Path.Cluster), Command: uint32(ent.Path.Command),
-			PASE: subject.IsPASE(), FabricIndex: uint8(subject.Fabric),
+			PASE: subject.IsPASE(), FabricIndex: uint8(subject.Fabric), PeerNodeID: uint64(subject.NodeID),
 		}
 		for j := range req.Invokes {
 			inv := &req.Invokes[j]

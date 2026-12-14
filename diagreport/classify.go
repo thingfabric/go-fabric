@@ -66,13 +66,16 @@ func ClassifierOf(k Kind) (Classifier, bool) {
 	return c, ok
 }
 
-var classifiers = map[Kind]Classifier{KindPairing: pairingClassifier{}}
+var classifiers = map[Kind]Classifier{KindPairing: pairingClassifier{}, KindReachability: reachabilityClassifier{}}
 
 // Classify is r's diagnosis by its kind's classifier ([ClassifierOf]). A
-// successful operation is the zero Diagnosis; a kind without a
-// classifier is [CodeInternal]. It is a pure function of r.
+// successful operation is the zero Diagnosis — except a reachability
+// report, whose classifier also reads a reachable peer's record for the
+// incident it recovered from (a restart, a moved address, a lost
+// session); a kind without a classifier is [CodeInternal]. It is a pure
+// function of r.
 func Classify(r *Report) Diagnosis {
-	if r == nil || r.Outcome == OutcomeSucceeded {
+	if r == nil || (r.Outcome == OutcomeSucceeded && r.Kind != KindReachability) {
 		return Diagnosis{}
 	}
 	c, ok := ClassifierOf(r.Kind)

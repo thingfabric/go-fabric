@@ -12,6 +12,8 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
+	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/secure/operational"
 )
 
 // SetGroupSendAddr makes n's Start bind its group send socket at addr.
@@ -166,3 +168,15 @@ func PairRestarted(n *Node) { n.pairRec.restarted(context.Background()) }
 // PairLog logs msg at Debug through n's logger, which the pairing
 // recorder's capture wraps.
 func PairLog(n *Node, msg string) { n.logger.Debug(msg) }
+
+// ReachMDNSEvent hands the reachability recorder a responder event, as
+// the node's own responder does.
+func ReachMDNSEvent(n *Node, e mdns.ResponderEvent) { n.reachRec.mdnsEvent(e) }
+
+// ReachEvicted hands the reachability recorder a session table eviction.
+func ReachEvicted(n *Node, id datatype.SessionID, cause operational.EvictionCause) {
+	n.reachRec.evicted(id, cause)
+}
+
+// ReachSessionClosed hands the reachability recorder a session's close.
+func ReachSessionClosed(n *Node, info SessionInfo) { n.reachRec.sessionClosed(info) }

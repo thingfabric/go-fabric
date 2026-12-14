@@ -438,8 +438,10 @@ type Controller struct {
 	// clears peers), the nodes whose ICD Check-Ins are watched and the
 	// stop of the discovery watch.
 	diagRing *diagevent.Ring
-	metrics  contract.Metrics
-	peerSet  atomic.Pointer[PeerSet]
+	// reach is the reachability recorder (diagreport_reach.go).
+	reach   *reachRecorder
+	metrics contract.Metrics
+	peerSet atomic.Pointer[PeerSet]
 	// live holds the components the background callbacks reach — the
 	// reboot armer's timers, the peer set's and the subscriptions'
 	// session hooks, the update manager's session lookup. Those run on
@@ -646,18 +648,22 @@ func (c *Controller) openRegistry(ctx context.Context, cfg Config, fabrics []*Fa
 	if cfg.editRegistry != nil {
 		cfg.editRegistry(&rc)
 	}
+	// The reachability recorder exists before the registry adopts the
+	// first peer, whose observers feed it.
+	c.reach = newReachRecorder(c)
 	var err error
 	if c.reg, err = client.NewRegistry(ctx, rc); err != nil {
 		return err
 	}
 	// The controller observes its nodes as a host does, and first: the
 	// trace, then the update manager, then whatever the host registers.
-	c.observeTrace(c.reg)
+	c.observeTrace(c.reg) //nolint:contextcheck // an offline reachability report is cut on the recorder's own bounded context (cutOnce), as the observers carry none
 	if cfg.OTA != nil {
 		c.observeOTA(c.reg) //nolint:contextcheck // the observers carry no context; the manager's work runs on its own lifetime
 	}
 	c.registry.Store(c.reg)
 	c.startTrace()
+	c.reach.observe(c.mgr, c.peers)
 	return nil
 }
 
@@ -911,6 +917,7 @@ func (c *Controller) Close(ctx context.Context) error {
 		_ = c.subs.BlockNewActivity(ctx)
 	}
 	c.unwatchAllICD()
+	c.reach.stop()
 	c.clearLive()
 	if c.stopDiscover != nil {
 		c.stopDiscover()

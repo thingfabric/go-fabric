@@ -86,6 +86,8 @@ type Responder struct {
 
 	// log is the responder's logger, set by [Responder.SetLogger].
 	log atomic.Pointer[slog.Logger]
+	// observer is the [Responder.SetObserver] callback, nil for none.
+	observer atomic.Pointer[func(ResponderEvent)]
 	// clock paces the broadcast schedule and the answer windows.
 	clock clockvar.Var
 	// random32, when set, replaces the schedule's jitter source (tests).
