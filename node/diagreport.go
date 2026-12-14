@@ -956,6 +956,18 @@ func (q *recorderQueue) drain() {
 	}
 }
 
+// settle waits until the jobs queued before it have run, ctx ends or the
+// queue stops. It must not be called from a job of the queue.
+func (q *recorderQueue) settle(ctx context.Context) {
+	ran := make(chan struct{})
+	q.run(func() { close(ran) })
+	select {
+	case <-ran:
+	case <-ctx.Done():
+	case <-q.done:
+	}
+}
+
 // goTrack runs fn on its own goroutine, waited for by stop.
 func (q *recorderQueue) goTrack(fn func()) {
 	q.mu.Lock()

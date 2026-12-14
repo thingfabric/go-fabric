@@ -369,7 +369,8 @@ type WriteOutcome struct {
 func HandleWrite(ctx context.Context, d Dispatcher, subject contract.Subject, req WriteRequest) WriteOutcome {
 	h := newWriteHandler(ctx, d, subject, req)
 	defer func() { h.tx.lastWritten = h.lastWritten }()
-	for _, w := range req.Writes {
+	for i, w := range req.Writes {
+		pairsignal.Enter(ctx, i)
 		if h.writeElement(w) == elementEnd {
 			break
 		}
@@ -485,6 +486,7 @@ func (h *writeHandler) answer(path ConcreteAttributePath, status contract.Status
 		Path:   path,
 		Status: StatusIB{Status: status},
 	})
+	pairsignal.Answered(h.ctx, 1)
 	return elementDone
 }
 
@@ -516,6 +518,7 @@ func (h *writeHandler) interactionGate(w AttributeWrite) elementStep {
 	// (packages/node/src/node/server/InteractionServer.ts:505-531).
 	if w.Path.WildcardPathFlags != 0 {
 		h.wr.Status = contract.StatusInvalidAction
+		pairsignal.MarkEnd(h.ctx, pairsignal.OriginMessage)
 		return elementEnd
 	}
 	// A path that names another node is not written. A wildcard path
@@ -676,6 +679,7 @@ func (h *writeHandler) dispatch(w AttributeWrite) elementStep {
 	}
 	if gate != nil && gate.reached {
 		h.wr.Status = gate.status
+		pairsignal.MarkEnd(h.ctx, gate.origin)
 		return elementEnd
 	}
 	h.record(w, results)
@@ -705,6 +709,7 @@ func (h *writeHandler) record(w AttributeWrite, results []WriteResult) {
 			Status: StatusIB{Status: res.Status, ClusterStatus: res.ClusterStatus, HasClusterStatus: res.HasClusterStatus},
 		})
 	}
+	pairsignal.Answered(h.ctx, len(results))
 }
 
 // valueGate ends a write interaction at the point a path's value would be
@@ -729,15 +734,18 @@ func (h *writeHandler) record(w AttributeWrite, results []WriteResult) {
 type valueGate struct {
 	reached bool
 	status  contract.Status
+	// origin is the layer the device side's command report names for
+	// status: the path's shape, or the value's decoding.
+	origin pairsignal.Origin
 }
 
 // valueGateFor is the gate of w, nil for an element that takes none.
 func valueGateFor(w AttributeWrite) *valueGate {
 	switch {
 	case w.Path.HasListIndex && !w.Path.ListAppend:
-		return &valueGate{status: contract.StatusInvalidAction}
+		return &valueGate{status: contract.StatusInvalidAction, origin: pairsignal.OriginMessage}
 	case IsUndecodable(w.Value):
-		return &valueGate{status: contract.StatusFailure}
+		return &valueGate{status: contract.StatusFailure, origin: pairsignal.OriginValidation}
 	}
 	return nil
 }

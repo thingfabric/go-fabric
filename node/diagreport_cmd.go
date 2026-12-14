@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
@@ -20,7 +21,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/diagrecord"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -36,8 +36,10 @@ const (
 	// cmdWatches is how many target attributes are watched at once; a
 	// command beyond it gets no verdict on its target.
 	cmdWatches = 32
-	// cmdPoll is how often a watched attribute is read.
-	cmdPoll = 250 * time.Millisecond
+	// cmdPending is how many signals wait for the recorder's queue; a
+	// signal beyond it is dropped and counted ([diagreport.Report]
+	// Truncated "command.signals").
+	cmdPending = 256
 	// cmdProcessing is the references' allowance for processing a
 	// request: chip kExpectedIMProcessingTime (InteractionModelTimeout.h:27
 	// at 6170af84), matter.js DEFAULT_EXPECTED_PROCESSING_TIME (MRP.ts:55
@@ -61,6 +63,12 @@ const (
 // attribute took it within the window W of fact note §E.4. A report is
 // cut on demand ([Node.DiagnoseCommand]) and on its own when the host
 // refused or failed a request or answered it late.
+//
+// The request path only hands the signal over: the payloads' summaries,
+// the Reachable read and the session lookup run on the recorder's queue,
+// which holds at most cmdPending signals. A target attribute is read and
+// watched only on a server that holds its state itself
+// (contract.AttributeChangeNotifier): recording never asks the host.
 type cmdRecorder struct {
 	n     *Node
 	clk   Clock
@@ -71,6 +79,8 @@ type cmdRecorder struct {
 	// the node's run, and a hash cannot be tried against a guessed value
 	// without it.
 	salt []byte
+	// pending is how many signals wait on the queue.
+	pending atomic.Int32
 
 	mu      sync.Mutex
 	stopped bool
@@ -79,6 +89,10 @@ type cmdRecorder struct {
 	subs    map[uint32]cmdSub
 	cutAt   map[uint16]time.Time
 	seq     uint64
+	// signalsDropped are the signals the queue's bound left out,
+	// untraced the elements whose origin a request trace's bound left out.
+	signalsDropped int
+	untraced       int
 }
 
 // cmdRing is one endpoint's ring.
@@ -101,17 +115,23 @@ type cmdSub struct {
 	floor  time.Duration
 }
 
-// cmdWatch is one watched target attribute.
+// cmdWatch is one watched target attribute: its server, which reports
+// every change of it (contract.AttributeChangeNotifier), and the
+// subscription to those reports.
 type cmdWatch struct {
 	endpoint uint16
 	seq      uint64
-	path     im.ConcreteAttributePath
+	fabric   uint8
+	srv      contract.ClusterServer
+	attr     datatype.AttributeID
+	cluster  uint32
 	before   string
 	expect   string
 	window   time.Duration
 	deadline time.Time
 	changed  bool
 	last     string
+	unsub    func()
 }
 
 // newCmdRecorder is the node's command recorder over its keeper.
@@ -124,29 +144,59 @@ func newCmdRecorder(n *Node, keep *diagrecord.Keeper) *cmdRecorder {
 	}
 }
 
-// mrpRound is one MRP exchange's worst wait at this module's default
-// idle interval: every transmission at its largest jitter (chip
-// GetAckTimeout / GetMessageReceiptTimeout, Session.cpp:76-79 at
-// 6170af84). The peer's negotiated parameters are not carried to the
-// recorder; the default stands for them.
-func mrpRound() time.Duration {
+// mrpRound is one MRP exchange's worst wait at base: every transmission
+// at its largest backoff, as chip sums it (GetRetransmissionTimeout,
+// src/messaging/ReliableMessageProtocolConfig.cpp:134-156 at 6170af84,
+// computeMaxPossible). chip takes the ack leg from the peer's advertised
+// intervals and the receipt leg from its own active interval
+// (src/transport/SecureSession.h:165-173, :185-195; Session.cpp:76-79).
+// The window W takes its ack leg at the idle interval the controller
+// stated for the request's session and its receipt leg at this node's
+// active interval; the budget takes both legs at this node's advertised
+// active interval, the one a controller computes its wait from.
+func mrpRound(base time.Duration) time.Duration {
 	var d time.Duration
 	for i := 0; i <= mrp.MaxRetransmissions; i++ {
-		d += mrp.BackoffDuration(mrp.SessionIdleIntervalDefault, i, func() float64 { return 1 })
+		d += mrp.BackoffDuration(base, i, func() float64 { return 1 })
 	}
 	return d
 }
 
-// cmdBudget is the controller's likely wait for an answer: ack timeout
-// plus processing plus receipt timeout (chip ComputeRoundTripTimeout,
-// Session.cpp:68-79 at 6170af84).
-func cmdBudget() time.Duration { return 2*mrpRound() + cmdProcessing }
+// activeInterval is the active interval this node advertises.
+func (rec *cmdRecorder) activeInterval() time.Duration {
+	if a := resolvedSessions(rec.n.cfg.Sessions).Active; a > 0 {
+		return a
+	}
+	return mrp.SessionActiveIntervalDefault
+}
+
+// budget is the controller's likely wait for an answer: ack timeout plus
+// processing plus receipt timeout (chip ComputeRoundTripTimeout,
+// Session.cpp:68-79 at 6170af84), both legs at this node's advertised
+// active interval.
+func (rec *cmdRecorder) budget() time.Duration {
+	return 2*mrpRound(rec.activeInterval()) + cmdProcessing
+}
+
+// peerIdle is the idle interval the controller of session stated, the
+// default when the session is gone or stated none.
+func (rec *cmdRecorder) peerIdle(session uint16) time.Duration {
+	if sec := rec.n.sec; sec != nil && sec.sessions != nil {
+		if e, err := sec.sessions.Get(datatype.SessionID(session)); err == nil {
+			if idle, _, _ := e.PeerMRPIntervals(); idle > 0 {
+				return time.Duration(idle) * time.Millisecond
+			}
+		}
+	}
+	return mrp.SessionIdleIntervalDefault
+}
 
 // windowLocked is W(S) of fact note §E.4 for fabric: the largest
 // MinIntervalFloor of its live subscriptions (at least the processing
-// allowance) plus one MRP round each way; without a subscription the
+// allowance) plus one MRP round each way — the ack leg at peerIdle, the
+// receipt leg at this node's active interval; without a subscription the
 // processing allowance alone.
-func (rec *cmdRecorder) windowLocked(fabric uint8) time.Duration {
+func (rec *cmdRecorder) windowLocked(fabric uint8, peerIdle time.Duration) time.Duration {
 	floor, live := cmdProcessing, false
 	for _, s := range rec.subs {
 		if s.fabric == fabric {
@@ -157,7 +207,7 @@ func (rec *cmdRecorder) windowLocked(fabric uint8) time.Duration {
 	if !live {
 		return cmdProcessing
 	}
-	return floor + 2*mrpRound()
+	return floor + mrpRound(peerIdle) + mrpRound(rec.activeInterval())
 }
 
 // hash is a payload's redacted bytes keyed with the recorder's salt.
@@ -175,7 +225,7 @@ func (rec *cmdRecorder) summary(p *pairsignal.Payload) *diagreport.PayloadSummar
 	if p == nil {
 		return nil
 	}
-	return &diagreport.PayloadSummary{Fields: slices.Clone(p.Fields), Size: p.Size, Hash: rec.hash(p.Redacted), Value: capText(p.Value, cmdValueMax)}
+	return &diagreport.PayloadSummary{Fields: slices.Clone(p.Fields), Size: p.Size, Hash: rec.hash(p.Scrubbed), Value: capText(p.Value, cmdValueMax)}
 }
 
 func capText(s string, n int) string {
@@ -201,13 +251,48 @@ func (rec *cmdRecorder) reachableOf(ep uint16) *bool {
 	return nil
 }
 
-// signal records the interactions and the subscriptions' floors.
+// heldServer is the server of cluster on ep when it holds its attribute
+// state itself, nil otherwise: only such a server is read and watched.
+func (rec *cmdRecorder) heldServer(ep uint16, cluster uint32) contract.ClusterServer {
+	topo := rec.n.br.Topology()
+	if topo == nil {
+		return nil
+	}
+	e := topo.FindByID(datatype.EndpointNumber(ep))
+	if e == nil {
+		return nil
+	}
+	for _, srv := range endpoint.ClusterServers(e) {
+		if srv == nil || srv.MatterDescribe().ID != datatype.ClusterID(cluster) {
+			continue
+		}
+		if _, held := srv.(contract.AttributeChangeNotifier); held {
+			return srv
+		}
+		return nil
+	}
+	return nil
+}
+
+// heldRead is attr's value on srv as [pairsignal.Canon] renders it.
+//
+//nolint:contextcheck // a local read of a server's own state, with no request behind it
+func heldRead(srv contract.ClusterServer, attr datatype.AttributeID) (string, bool) {
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
+	if !ok {
+		return "", false
+	}
+	return pairsignal.Canon(v)
+}
+
+// signal takes the interactions to the queue and records the
+// subscriptions' floors.
 func (rec *cmdRecorder) signal(e pairsignal.Event) {
 	switch e.Kind {
 	case pairsignal.Interaction:
-		rec.interaction(e)
+		rec.enqueue(func() { rec.interaction(e) })
 	case pairsignal.InteractionRefused:
-		rec.refused(e)
+		rec.enqueue(func() { rec.refused(e) })
 	case pairsignal.SubscriptionEstablished:
 		rec.mu.Lock()
 		rec.subs[e.SubscriptionID] = cmdSub{fabric: e.FabricIndex, floor: time.Duration(e.MinInterval) * time.Second}
@@ -220,12 +305,33 @@ func (rec *cmdRecorder) signal(e pairsignal.Event) {
 	}
 }
 
-// interaction records one answered command or written attribute.
+// enqueue runs fn on the queue, or drops and counts it when cmdPending
+// signals already wait.
+func (rec *cmdRecorder) enqueue(fn func()) {
+	if rec.pending.Add(1) > cmdPending {
+		rec.pending.Add(-1)
+		rec.mu.Lock()
+		rec.signalsDropped++
+		rec.mu.Unlock()
+		return
+	}
+	rec.queue.run(func() {
+		rec.pending.Add(-1)
+		fn()
+	})
+}
+
+// interaction records one answered command or written attribute; it runs
+// on the queue.
 func (rec *cmdRecorder) interaction(e pairsignal.Event) {
 	if e.Op != pairsignal.OpInvoke && e.Op != pairsignal.OpWrite {
 		return
 	}
 	reach := rec.reachableOf(e.Endpoint)
+	var request, response *pairsignal.Payload
+	if e.Payloads != nil {
+		request, response = e.Payloads()
+	}
 	at := e.At
 	if at.IsZero() {
 		at = rec.clk.Now()
@@ -233,45 +339,166 @@ func (rec *cmdRecorder) interaction(e pairsignal.Event) {
 	ent := diagreport.CommandEntry{
 		At: at, Op: e.Op, Cluster: e.Cluster, Element: e.Element, FabricIndex: e.FabricIndex, Subject: nodeHex(e.PeerNodeID),
 		Timed: e.Timed, Status: e.Status, ClusterStatus: e.ClusterCode, Origin: string(e.Origin), HostError: e.HostError,
-		HandlerMS: e.Duration.Milliseconds(), Reachable: reach, Request: rec.summary(e.Payload), Response: rec.summary(e.Answer),
+		HandlerMS: e.Duration.Milliseconds(), Reachable: reach, Request: rec.summary(request), Response: rec.summary(response),
 		Text: capText(e.DebugText, cmdTextMax),
 	}
+	succeeded := e.Status == 0 && e.ClusterCode == nil
+	var (
+		srv     contract.ClusterServer
+		current string
+		read    bool
+	)
+	if t := e.Target; t != nil && succeeded && t.Expect != t.Before {
+		if srv = rec.heldServer(e.Endpoint, t.Cluster); srv != nil {
+			current, read = heldRead(srv, datatype.AttributeID(t.Attribute))
+		}
+	}
+	peerIdle := rec.peerIdle(e.SessionID)
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
 	if rec.stopped {
 		return
 	}
+	rec.untraced += e.Count
 	seq := rec.addLocked(e.Endpoint, ent)
-	if t := e.Target; t != nil && e.Status == 0 && e.ClusterCode == nil && t.Expect != t.Before && len(rec.watches) < cmdWatches {
-		w := rec.windowLocked(e.FabricIndex)
-		wt := &cmdWatch{
-			endpoint: e.Endpoint, seq: seq, before: t.Before, expect: t.Expect, window: w, deadline: rec.clk.Now().Add(w), last: t.Before,
-			path: im.ConcreteAttributePath{
-				Endpoint: datatype.EndpointNumber(e.Endpoint), Cluster: datatype.ClusterID(t.Cluster), Attribute: datatype.AttributeID(t.Attribute),
-				HasEndpoint: true, HasCluster: true, HasAttribute: true,
-			},
+	if t := e.Target; t != nil && succeeded {
+		rec.supersedeLocked(e.Endpoint, t.Cluster, t.Attribute)
+		if read && len(rec.watches) < cmdWatches {
+			rec.watchLocked(e, seq, srv, current, rec.windowLocked(e.FabricIndex, peerIdle))
 		}
-		rec.watches[wt] = true
-		if p := rec.entryLocked(e.Endpoint, seq); p != nil {
-			p.Target = &diagreport.CommandTarget{
-				Cluster: t.Cluster, Attribute: t.Attribute, Before: t.Before, Expect: t.Expect, Applied: diagreport.AppliedPending, WindowMS: w.Milliseconds(),
-			}
-		}
-		rec.armLocked(wt)
 	}
-	if hostFailure(&ent) {
+	if rec.hostFailure(&ent) {
 		rec.autoCutLocked(e.Endpoint)
 	}
 }
 
+// supersedeLocked ends the watches of the attribute a newer element
+// targets: one whose attribute changed is applied, any other superseded —
+// the newer element decides its value from now on.
+func (rec *cmdRecorder) supersedeLocked(ep uint16, cluster, attr uint32) {
+	for w := range rec.watches {
+		if w.endpoint != ep || w.cluster != cluster || uint32(w.attr) != attr {
+			continue
+		}
+		verdict := diagreport.AppliedSuperseded
+		if w.changed {
+			verdict = diagreport.AppliedYes
+		}
+		rec.finishLocked(w, verdict)
+	}
+}
+
+// watchLocked starts watching e's target on srv, current its value now:
+// every change srv reports is judged on the queue, and the window's end
+// decides.
+func (rec *cmdRecorder) watchLocked(e pairsignal.Event, seq uint64, srv contract.ClusterServer, current string, window time.Duration) {
+	t := e.Target
+	w := &cmdWatch{
+		endpoint: e.Endpoint, seq: seq, fabric: e.FabricIndex, srv: srv, attr: datatype.AttributeID(t.Attribute), cluster: t.Cluster,
+		before: t.Before, expect: t.Expect, window: window, deadline: rec.clk.Now().Add(window), last: t.Before,
+	}
+	rec.watches[w] = true
+	if p := rec.entryLocked(e.Endpoint, seq); p != nil {
+		p.Target = &diagreport.CommandTarget{
+			Cluster: t.Cluster, Attribute: t.Attribute, Before: t.Before, Expect: t.Expect, Applied: diagreport.AppliedPending, WindowMS: window.Milliseconds(),
+		}
+	}
+	if n, ok := srv.(contract.AttributeChangeNotifier); ok {
+		w.unsub = n.OnAttributeChange(func(c contract.Change) {
+			if slices.Contains(c.Attributes, w.attr) {
+				byRequest := c.Origin == contract.OriginCommand || c.Origin == contract.OriginControllerWrite
+				rec.enqueue(func() { rec.observe(w, byRequest) })
+			}
+		})
+	}
+	rec.judgeLocked(w, current, false)
+	if rec.watches[w] {
+		rec.armLocked(w)
+	}
+}
+
+// armLocked schedules w's window end.
+func (rec *cmdRecorder) armLocked(w *cmdWatch) {
+	rec.clk.AfterFunc(max(w.deadline.Sub(rec.clk.Now()), time.Millisecond), func() { rec.queue.run(func() { rec.expire(w) }) })
+}
+
+// observe judges w's attribute after its server reported a change of it;
+// byRequest reports a change a controller's command or write made. Such a
+// change that takes the attribute back to its value before is a newer
+// request, not a revert: its own entry carries the verdict, and w ends
+// applied when it had changed, superseded otherwise.
+func (rec *cmdRecorder) observe(w *cmdWatch, byRequest bool) {
+	val, ok := heldRead(w.srv, w.attr)
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	if rec.stopped || !rec.watches[w] || !ok {
+		return
+	}
+	if byRequest && val == w.before {
+		verdict := diagreport.AppliedSuperseded
+		if w.changed {
+			verdict = diagreport.AppliedYes
+		}
+		w.last = val
+		rec.finishLocked(w, verdict)
+		return
+	}
+	rec.judgeLocked(w, val, true)
+}
+
+// judgeLocked judges val, w's attribute now; fired reports that its server
+// reported a change, so it left the value it had even when val is that
+// value again. A first departure from the value before restarts the
+// window (fact note §E.4, "restart at the first change"); a return to it
+// is a revert.
+func (rec *cmdRecorder) judgeLocked(w *cmdWatch, val string, fired bool) {
+	w.last = val
+	if !w.changed && (fired || val != w.before) {
+		w.changed = true
+		w.deadline = rec.clk.Now().Add(w.window)
+		if p := rec.entryLocked(w.endpoint, w.seq); p != nil && p.Target != nil {
+			p.Target.Changed = true
+		}
+	}
+	if w.changed && val == w.before {
+		rec.finishLocked(w, diagreport.AppliedReverted)
+	}
+}
+
+// expire ends w at its window's end, or waits on when a change restarted
+// the window.
+func (rec *cmdRecorder) expire(w *cmdWatch) {
+	val, ok := heldRead(w.srv, w.attr)
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	if rec.stopped || !rec.watches[w] {
+		return
+	}
+	if ok {
+		rec.judgeLocked(w, val, false)
+		if !rec.watches[w] {
+			return
+		}
+	}
+	if rec.clk.Now().Before(w.deadline) {
+		rec.armLocked(w)
+		return
+	}
+	verdict := diagreport.AppliedYes
+	if !w.changed {
+		verdict = diagreport.AppliedNo
+	}
+	rec.finishLocked(w, verdict)
+}
+
 // hostFailure reports an entry the host refused or failed, or answered
 // after the controller's budget.
-func hostFailure(e *diagreport.CommandEntry) bool {
-	return e.Origin == diagreport.OriginHost || time.Duration(e.HandlerMS)*time.Millisecond > cmdBudget()
+func (rec *cmdRecorder) hostFailure(e *diagreport.CommandEntry) bool {
+	return e.Origin == diagreport.OriginHost || time.Duration(e.HandlerMS)*time.Millisecond > rec.budget()
 }
 
 // refused records a request the interaction refused as a whole, on each
-// endpoint it named.
+// endpoint it named; it runs on the queue.
 func (rec *cmdRecorder) refused(e pairsignal.Event) {
 	if e.Op != pairsignal.OpInvoke && e.Op != pairsignal.OpWrite {
 		return
@@ -344,72 +571,26 @@ func (rec *cmdRecorder) entryLocked(ep uint16, seq uint64) *diagreport.CommandEn
 	return nil
 }
 
-// armLocked schedules w's next read.
-func (rec *cmdRecorder) armLocked(w *cmdWatch) {
-	rec.clk.AfterFunc(cmdPoll, func() { rec.queue.run(func() { rec.poll(w) }) })
-}
-
-// poll reads w's attribute and judges it: a first change restarts the
-// window (fact note §E.4, "restart at the first change"), a return to
-// the value before is a revert, the window's end without a change is
-// "not applied".
-func (rec *cmdRecorder) poll(w *cmdWatch) {
-	val, ok := rec.read(w.path)
-	now := rec.clk.Now()
-	rec.mu.Lock()
-	defer rec.mu.Unlock()
-	if rec.stopped || !rec.watches[w] {
-		return
-	}
-	if ok {
-		w.last = val
-		switch {
-		case !w.changed && val != w.before:
-			w.changed = true
-			w.deadline = now.Add(w.window)
-			if p := rec.entryLocked(w.endpoint, w.seq); p != nil && p.Target != nil {
-				p.Target.Changed = true
-			}
-		case w.changed && val == w.before:
-			rec.finishLocked(w, diagreport.AppliedReverted)
-			return
-		}
-	}
-	if now.Before(w.deadline) {
-		rec.armLocked(w)
-		return
-	}
-	verdict := diagreport.AppliedYes
-	if !w.changed {
-		verdict = diagreport.AppliedNo
-	}
-	rec.finishLocked(w, verdict)
-}
-
 // finishLocked ends w with verdict.
 func (rec *cmdRecorder) finishLocked(w *cmdWatch, verdict string) {
-	delete(rec.watches, w)
+	rec.dropWatchLocked(w)
 	if p := rec.entryLocked(w.endpoint, w.seq); p != nil && p.Target != nil {
 		p.Target.Applied, p.Target.After, p.Target.Changed = verdict, w.last, w.changed
 	}
-	if verdict != diagreport.AppliedYes {
+	if verdict == diagreport.AppliedNo || verdict == diagreport.AppliedReverted {
 		rec.autoCutLocked(w.endpoint)
 	}
 }
 
-// read is the canonical value of path, false when it cannot be read.
-func (rec *cmdRecorder) read(path im.ConcreteAttributePath) (string, bool) {
-	res, err := rec.n.readServed(context.Background(), path)
-	if err != nil {
-		return "", false
+// dropWatchLocked ends w's subscription to its server's changes. The
+// callback takes no lock of the recorder's, so ending it here waits for
+// nothing the recorder holds (contract.ChangeNotifier).
+func (rec *cmdRecorder) dropWatchLocked(w *cmdWatch) {
+	delete(rec.watches, w)
+	if w.unsub != nil {
+		w.unsub()
+		w.unsub = nil
 	}
-	if len(res) == 0 || res[0].Status != contract.StatusSuccess {
-		return "", false
-	}
-	if res[0].Value.IsNull {
-		return "null", true
-	}
-	return pairsignal.Canon(res[0].Value.Value)
 }
 
 // autoCutLocked cuts ep's report on the queue, at most once per
@@ -453,13 +634,14 @@ func (rec *cmdRecorder) endpointsGone(served *endpoint.Topology) {
 	}
 	for w := range rec.watches {
 		if !keep(w.endpoint) {
-			delete(rec.watches, w)
+			rec.dropWatchLocked(w)
 		}
 	}
 }
 
-// fabricGone drops a removed fabric's subscriptions and the subject of
-// its entries.
+// fabricGone drops a removed fabric's subscriptions, entries and watches:
+// a later fabric at the same index inherits none of them, and the values
+// its requests carried (a label, a network name) leave with it.
 func (rec *cmdRecorder) fabricGone(fabric datatype.FabricIndex) {
 	if rec == nil {
 		return
@@ -472,11 +654,15 @@ func (rec *cmdRecorder) fabricGone(fabric datatype.FabricIndex) {
 			delete(rec.subs, id)
 		}
 	}
-	for _, r := range rec.rings {
-		for i := range r.entries {
-			if e := &r.entries[i].e; e.FabricIndex == f {
-				e.Subject = ""
-			}
+	for w := range rec.watches {
+		if w.fabric == f {
+			rec.dropWatchLocked(w)
+		}
+	}
+	for ep, r := range rec.rings {
+		r.entries = slices.DeleteFunc(r.entries, func(e cmdEntry) bool { return e.e.FabricIndex == f })
+		if len(r.entries) == 0 && r.dropped == 0 {
+			delete(rec.rings, ep)
 		}
 	}
 }
@@ -488,7 +674,9 @@ func (rec *cmdRecorder) stop() {
 	}
 	rec.mu.Lock()
 	rec.stopped = true
-	clear(rec.watches)
+	for w := range rec.watches {
+		rec.dropWatchLocked(w)
+	}
 	rec.mu.Unlock()
 	rec.queue.stop()
 }
@@ -498,9 +686,10 @@ func (rec *cmdRecorder) stop() {
 func (rec *cmdRecorder) report(ctx context.Context, ep uint16, since time.Time, trigger string) (*diagreport.Report, error) {
 	reach := rec.reachableOf(ep)
 	now := rec.clk.Now()
-	b := &diagreport.CommandRecord{Trigger: trigger, Endpoint: ep, Since: since, Reachable: reach, BudgetMS: cmdBudget().Milliseconds()}
+	b := &diagreport.CommandRecord{Trigger: trigger, Endpoint: ep, Since: since, Reachable: reach, BudgetMS: rec.budget().Milliseconds()}
 	dropped := 0
 	rec.mu.Lock()
+	signalsDropped, untraced := rec.signalsDropped, rec.untraced
 	if r := rec.rings[ep]; r != nil {
 		dropped = r.dropped
 		for i := range r.entries {
@@ -518,7 +707,7 @@ func (rec *cmdRecorder) report(ctx context.Context, ep uint16, since time.Time, 
 	rec.mu.Unlock()
 	if topo := rec.n.br.Topology(); topo == nil || topo.FindByID(datatype.EndpointNumber(ep)) == nil {
 		if len(b.Entries) == 0 {
-			return nil, ErrEndpointNotFound
+			return nil, ErrUnknownEndpoint
 		}
 	}
 	r := &diagreport.Report{
@@ -541,6 +730,8 @@ func (rec *cmdRecorder) report(ctx context.Context, ep uint16, since time.Time, 
 		}
 	}
 	r.NoteTruncated("command.entries", dropped)
+	r.NoteTruncated("command.signals", signalsDropped)
+	r.NoteTruncated("command.origins", untraced)
 	r.Environment = diagrecord.Environment(rec.n.advertiserName(), rec.n.cfg.Network.hasBLE(), rec.n.cfg.Clock != nil)
 	r.Diagnosis = diagreport.Classify(r)
 	if r.Diagnosis.Code != "" {
@@ -553,12 +744,9 @@ func (rec *cmdRecorder) report(ctx context.Context, ep uint16, since time.Time, 
 	return r.Clone(), nil
 }
 
-// errNoCmdRecorder is a node without its command recorder.
-var errNoCmdRecorder = errors.New("node: no command recorder")
-
-// ErrEndpointNotFound is [Node.DiagnoseCommand]'s answer for an endpoint
+// ErrUnknownEndpoint is [Node.DiagnoseCommand]'s answer for an endpoint
 // the node neither serves nor holds a record of.
-var ErrEndpointNotFound = errors.New("node: endpoint not served")
+var ErrUnknownEndpoint = errors.New("node: no endpoint with this number")
 
 // DiagnoseCommand cuts a [diagreport.KindCommand] report of endpoint ep now
 // and keeps it: the Invokes and Writes the endpoint received since since
@@ -574,12 +762,16 @@ var ErrEndpointNotFound = errors.New("node: endpoint not served")
 // node also cuts such a report on its own when the host refused or failed
 // a request, answered it later than a controller waits, or a target
 // attribute did not follow, at most once a minute per endpoint. An
-// endpoint the node neither serves nor recorded is [ErrEndpointNotFound].
+// endpoint the node neither serves nor recorded is [ErrUnknownEndpoint];
+// a node [New] did not build answers [ErrNoRecorder].
 // The report is the full variant; [diagreport.Report.Public] is the one
 // fit for a public issue.
 func (n *Node) DiagnoseCommand(ctx context.Context, ep datatype.EndpointNumber, since time.Time) (*DiagnosticReport, error) {
 	if n.cmdRec == nil {
-		return nil, errNoCmdRecorder
+		return nil, ErrNoRecorder
 	}
+	// The requests answered before the call are in the report: their
+	// signals wait on the recorder's queue until it ran them.
+	n.cmdRec.queue.settle(ctx)
 	return n.cmdRec.report(ctx, uint16(ep), since, diagreport.TriggerOnDemand)
 }

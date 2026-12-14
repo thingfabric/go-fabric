@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/diagreport"
+	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/node"
@@ -264,7 +265,8 @@ func TestNodeCommandAcceptedNotApplied(t *testing.T) {
 	n := p.Device.Node()
 	node.CommandSignal(n, pairsignal.Event{
 		Kind: pairsignal.Interaction, Op: pairsignal.OpInvoke, Endpoint: uint16(ep), Cluster: uint32(onoffdef.ClusterID), Element: uint32(onoffdef.CmdOn),
-		FabricIndex: 1, Target: &pairsignal.Target{Cluster: uint32(onoffdef.ClusterID), Attribute: uint32(onoffdef.AttrOnOff), Before: "false", Expect: "true"},
+		FabricIndex: uint8(fabricIndexOf(t, p)), PeerNodeID: uint64(p.Controller.Fabric().RootNodeID),
+		Target: &pairsignal.Target{Cluster: uint32(onoffdef.ClusterID), Attribute: uint32(onoffdef.AttrOnOff), Before: "false", Expect: "true"},
 	})
 	var r *diagreport.Report
 	if err := site.Eventually(ctx, "the verdict", func() bool {
@@ -339,5 +341,189 @@ func TestNodeCommandSecretsAndTwoFabrics(t *testing.T) {
 		if e.Request != nil && e.Request.Value != "" {
 			t.Errorf("public payload value %q", e.Request.Value)
 		}
+	}
+}
+
+// TestNodeCommandOnThenOff: On and then Off within the window is normal
+// use — the On's watch ends applied when the Off arrives (it had
+// changed), not reverted, and no host-failure report is cut. A target
+// that never moved before a newer request on it is superseded.
+func TestNodeCommandOnThenOff(t *testing.T) {
+	site, p, _, _, ep := lampPair(t)
+	ctx := parityCtx(t)
+	n := p.Device.Node()
+	if _, err := fabrictest.Invoke(ctx, p, ep, onCmd()); err != nil {
+		t.Fatal(err)
+	}
+	off := spec.CustomRequest{Cluster: onoffdef.ClusterID, Command: datatype.CommandID(uint32(onoffdef.CmdOff))}
+	if _, err := fabrictest.Invoke(ctx, p, ep, off); err != nil {
+		t.Fatal(err)
+	}
+	if err := site.Eventually(ctx, "the Off's verdict", func() bool {
+		_, e := lastEntry(t, p, ep)
+		return e.Target != nil && e.Target.Applied != diagreport.AppliedPending
+	}); err != nil {
+		t.Fatal(err)
+	}
+	r, err := n.DiagnoseCommand(ctx, ep, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Command.Entries) != 2 {
+		t.Fatalf("entries %+v", r.Command.Entries)
+	}
+	if on := r.Command.Entries[0].Target; on == nil || on.Applied != diagreport.AppliedYes {
+		t.Fatalf("the On's target %+v, want applied", on)
+	}
+	if r.Diagnosis.Code != "" {
+		t.Fatalf("diagnosis %+v, want none", r.Diagnosis)
+	}
+	for _, s := range n.DiagnosticReports(diagreport.KindCommand) {
+		if got, ok := n.DiagnosticReport(s.ID); ok && got.Command != nil && got.Command.Trigger == diagreport.TriggerHostFailure {
+			t.Fatalf("a host-failure report was cut on normal use: %+v", got.Diagnosis)
+		}
+	}
+
+	// The server keeps Off; an On whose value never arrived, then another
+	// request on the attribute: superseded.
+	fab, peer := uint8(fabricIndexOf(t, p)), uint64(p.Controller.Fabric().RootNodeID)
+	target := func(before, expect string) *pairsignal.Target {
+		return &pairsignal.Target{Cluster: uint32(onoffdef.ClusterID), Attribute: uint32(onoffdef.AttrOnOff), Before: before, Expect: expect}
+	}
+	signal := func(cmd uint32, tg *pairsignal.Target) {
+		node.CommandSignal(n, pairsignal.Event{
+			Kind: pairsignal.Interaction, Op: pairsignal.OpInvoke, Endpoint: uint16(ep), Cluster: uint32(onoffdef.ClusterID), Element: cmd,
+			FabricIndex: fab, PeerNodeID: peer, Target: tg,
+		})
+	}
+	signal(uint32(onoffdef.CmdOn), target("false", "true"))
+	if got := node.CommandWatches(ctx, n); got != 1 {
+		t.Fatalf("watches %d, want the On's", got)
+	}
+	signal(uint32(onoffdef.CmdOff), target("false", "false"))
+	if got := node.CommandWatches(ctx, n); got != 0 {
+		t.Fatalf("watches %d after the Off, want none", got)
+	}
+	r, err = n.DiagnoseCommand(ctx, ep, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if on := r.Command.Entries[len(r.Command.Entries)-2].Target; on == nil || on.Applied != diagreport.AppliedSuperseded {
+		t.Fatalf("the unmoved On's target %+v, want superseded", on)
+	}
+}
+
+// TestNodeCommandQuickRevert: a change and its revert that both happen
+// before the recorder reads the attribute are still a revert: the
+// server's change report says it moved.
+func TestNodeCommandQuickRevert(t *testing.T) {
+	site, p, srv, _, ep := lampPair(t)
+	ctx := parityCtx(t)
+	n := p.Device.Node()
+	node.CommandSignal(n, pairsignal.Event{
+		Kind: pairsignal.Interaction, Op: pairsignal.OpInvoke, Endpoint: uint16(ep), Cluster: uint32(onoffdef.ClusterID), Element: uint32(onoffdef.CmdOn),
+		FabricIndex: uint8(fabricIndexOf(t, p)), PeerNodeID: uint64(p.Controller.Fabric().RootNodeID),
+		Target: &pairsignal.Target{Cluster: uint32(onoffdef.ClusterID), Attribute: uint32(onoffdef.AttrOnOff), Before: "false", Expect: "true"},
+	})
+	if got := node.CommandWatches(ctx, n); got != 1 {
+		t.Fatalf("watches %d", got)
+	}
+	_ = p.Device.Act(func(*node.Node) error { srv.Set(true); srv.Set(false); return nil })
+	var r *diagreport.Report
+	if err := site.Eventually(ctx, "the verdict", func() bool {
+		var e diagreport.CommandEntry
+		r, e = lastEntry(t, p, ep)
+		return e.Target != nil && e.Target.Applied != diagreport.AppliedPending
+	}); err != nil {
+		t.Fatal(err)
+	}
+	wantCode(t, r, diagreport.CodeAcceptedThenReverted)
+}
+
+// TestNodeCommandWatchesEnd: a watch ends when its endpoint is removed —
+// its ring goes with it — and when the node stops; a removed fabric's
+// entries leave with it.
+func TestNodeCommandWatchesEnd(t *testing.T) {
+	_, p, _, _, ep := lampPair(t)
+	ctx := parityCtx(t)
+	n := p.Device.Node()
+	fab := uint8(fabricIndexOf(t, p))
+	watch := func() {
+		node.CommandSignal(n, pairsignal.Event{
+			Kind: pairsignal.Interaction, Op: pairsignal.OpInvoke, Endpoint: uint16(ep), Cluster: uint32(onoffdef.ClusterID), Element: uint32(onoffdef.CmdOn),
+			FabricIndex: fab, PeerNodeID: uint64(p.Controller.Fabric().RootNodeID),
+			Target: &pairsignal.Target{Cluster: uint32(onoffdef.ClusterID), Attribute: uint32(onoffdef.AttrOnOff), Before: "false", Expect: "true"},
+		})
+	}
+	watch()
+	if got := node.CommandWatches(ctx, n); got != 1 {
+		t.Fatalf("watches %d", got)
+	}
+	if err := p.Device.Act(func(n *node.Node) error {
+		return n.Aggregator().Remove(context.Background(), endpoint.StringKey("lamp"))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := node.CommandWatches(ctx, n); got != 0 {
+		t.Fatalf("watches %d after the endpoint's removal", got)
+	}
+	if _, err := n.DiagnoseCommand(ctx, ep, time.Time{}); !errors.Is(err, node.ErrUnknownEndpoint) {
+		t.Fatalf("a removed endpoint's report: %v, want ErrUnknownEndpoint", err)
+	}
+
+	_, p2, _, _, ep2 := lampPair(t)
+	n2 := p2.Device.Node()
+	node.CommandSignal(n2, pairsignal.Event{
+		Kind: pairsignal.Interaction, Op: pairsignal.OpInvoke, Endpoint: uint16(ep2), Cluster: uint32(onoffdef.ClusterID), Element: uint32(onoffdef.CmdOn),
+		FabricIndex: uint8(fabricIndexOf(t, p2)), Target: &pairsignal.Target{Cluster: uint32(onoffdef.ClusterID), Attribute: uint32(onoffdef.AttrOnOff), Before: "false", Expect: "true"},
+	})
+	if got := node.CommandWatches(ctx, n2); got != 1 {
+		t.Fatalf("watches %d", got)
+	}
+	if err := n2.Stop(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := node.CommandWatches(ctx, n2); got != 0 {
+		t.Fatalf("watches %d after Stop", got)
+	}
+	if _, err := (&node.Node{}).DiagnoseCommand(ctx, ep2, time.Time{}); !errors.Is(err, node.ErrNoRecorder) {
+		t.Fatalf("a node New did not build: %v, want ErrNoRecorder", err)
+	}
+}
+
+// TestNodeCommandFabricRemoved: the entries of a removed fabric leave
+// the record, so a fabric later given the same index inherits none.
+func TestNodeCommandFabricRemoved(t *testing.T) {
+	site, p, _, _, ep := lampPair(t)
+	ctx := parityCtx(t)
+	if err := p.Device.OpenWindow(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	cb := site.AddController(fabrictest.ControllerOptions{FabricID: 0xB, NodeID: 0xB001})
+	b, err := cb.Commission(ctx, p.Device, fabrictest.CommissionOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fabrictest.Invoke(ctx, b, ep, onCmd()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fabrictest.Invoke(ctx, p, ep, onCmd()); err != nil {
+		t.Fatal(err)
+	}
+	bi := fabricIndexOf(t, b)
+	if err := p.Device.Act(func(n *node.Node) error { return n.RemoveFabric(context.Background(), bi) }); err != nil {
+		t.Fatal(err)
+	}
+	r, err := p.Device.Node().DiagnoseCommand(ctx, ep, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range r.Command.Entries {
+		if e.FabricIndex == uint8(bi) {
+			t.Fatalf("an entry of the removed fabric stayed: %+v", e)
+		}
+	}
+	if len(r.Command.Entries) != 1 {
+		t.Fatalf("entries %+v, want fabric A's", r.Command.Entries)
 	}
 }

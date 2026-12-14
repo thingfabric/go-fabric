@@ -5,73 +5,100 @@ package bridge
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/onoff"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	doorlockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 )
 
-// readStub is a dispatcher whose reads answer from values, the rest of
-// its surface unused.
-type readStub struct {
-	im.Dispatcher
-	values map[im.ConcreteAttributePath]im.ReadResult
+// hostStub is an OnOff server that holds no state of its own: every read
+// asks the host, and counts.
+type hostStub struct {
+	reads atomic.Int32
 }
 
-func (d readStub) Read(_ context.Context, _ contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
-	if r, ok := d.values[p]; ok {
-		return []im.ReadResult{r}
-	}
-	return []im.ReadResult{{Path: p, Status: contract.StatusUnsupportedAttribute}}
+func (h *hostStub) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{ID: onoffdef.ClusterID}
+}
+
+func (h *hostStub) MatterRead(context.Context, datatype.AttributeID) (any, bool) {
+	h.reads.Add(1)
+	return false, true
+}
+
+func (h *hostStub) MatterWrite(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error) {
+	return nil, nil
+}
+
+func (h *hostStub) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
 }
 
 func concrete(ep datatype.EndpointNumber, c datatype.ClusterID, a datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: ep, Cluster: c, Attribute: a, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
+// serveBare installs a topology of bare endpoints with the given servers
+// on b.
+func serveBare(b *Bridge, servers map[datatype.EndpointNumber][]contract.ClusterServer) {
+	topo := &endpoint.Topology{}
+	for id, srvs := range servers {
+		ep := &endpoint.Endpoint{ID: id}
+		ep.PublishClusterServers(srvs)
+		topo.Endpoints = append(topo.Endpoints, ep)
+	}
+	b.mu.Lock()
+	b.topology = topo
+	b.mu.Unlock()
+}
+
 // TestCommandTargets: the attribute each named command implies, read
-// before it runs — Toggle's opposite, MoveToLevel's level — and each
-// concretely written scalar; none for an unknown command, an unreadable
-// attribute, a wildcard write or a write of a struct.
+// before it runs from a server that holds its state — Toggle's opposite —
+// and each concretely written scalar; none for an unknown command, an
+// endpoint not served, a server that asks the host (which is not read at
+// all), a wildcard write or a write of a struct.
 func TestCommandTargets(t *testing.T) {
 	t.Parallel()
 	b := newStartedBridge(t)
-	d := readStub{values: map[im.ConcreteAttributePath]im.ReadResult{
-		concrete(1, onoffdef.ClusterID, onoffdef.AttrOnOff):                      {Value: im.AttributeValue{Value: false}},
-		concrete(2, levelcontroldef.ClusterID, levelcontroldef.AttrCurrentLevel): {Value: im.AttributeValue{IsNull: true}},
-		concrete(1, onoffdef.ClusterID, onoffdef.AttrOnTime):                     {Value: im.AttributeValue{Value: uint16(5)}},
-	}}
+	lamp, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Bridged: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := &hostStub{}
+	serveBare(b, map[datatype.EndpointNumber][]contract.ClusterServer{1: {lamp}, 3: {host}})
 	inv := func(ep datatype.EndpointNumber, c datatype.ClusterID, cmd datatype.CommandID, f any) im.CommandInvocation {
 		return im.CommandInvocation{Path: im.ConcreteCommandPath{Endpoint: ep, Cluster: c, Command: cmd}, Fields: f}
 	}
 	req := im.InvokeRequest{Invokes: []im.CommandInvocation{
 		inv(1, onoffdef.ClusterID, onoffdef.CmdToggle, nil),
-		inv(2, levelcontroldef.ClusterID, levelcontroldef.CmdMoveToLevel, &levelcontroldef.MoveToLevelRequest{Level: 128}),
-		inv(3, onoffdef.ClusterID, onoffdef.CmdOn, nil), // unreadable
+		inv(3, onoffdef.ClusterID, onoffdef.CmdOn, nil), // the host's: not read
+		inv(9, onoffdef.ClusterID, onoffdef.CmdOn, nil), // not served
 		inv(1, doorlockdef.ClusterID, doorlockdef.CmdLockDoor, nil),
+		inv(1, levelcontroldef.ClusterID, levelcontroldef.CmdMoveToLevel, &levelcontroldef.MoveToLevelRequest{Level: 128}), // no such server
 	}}
-	if got := b.invokeTargets(context.Background(), d, req); got != nil {
+	if got := b.invokeTargets(context.Background(), req); got != nil {
 		t.Fatalf("targets without a recorder: %v", got)
 	}
 	b.gate.setPairingSink(func(pairsignal.Event) {})
-	got := b.invokeTargets(context.Background(), d, req)
-	if tg := got[elementKey{1, onoffdef.ClusterID, uint32(onoffdef.CmdToggle)}]; tg == nil || tg.Before != "false" || tg.Expect != "true" {
+	got := b.invokeTargets(context.Background(), req)
+	if tg := got[0]; tg == nil || tg.Before != "false" || tg.Expect != "true" || tg.Cluster != uint32(onoffdef.ClusterID) {
 		t.Errorf("Toggle: %+v", tg)
 	}
-	if tg := got[elementKey{2, levelcontroldef.ClusterID, uint32(levelcontroldef.CmdMoveToLevel)}]; tg == nil || tg.Before != "null" || tg.Expect != "128" {
-		t.Errorf("MoveToLevel: %+v", tg)
-	}
-	if len(got) != 2 {
-		t.Errorf("targets %v, want two", got)
+	if len(got) != 1 {
+		t.Errorf("targets %v, want one", got)
 	}
 	for _, c := range []struct {
 		cmd    datatype.CommandID
@@ -81,6 +108,7 @@ func TestCommandTargets(t *testing.T) {
 		{onoffdef.CmdOff, nil, "false"},
 		{onoffdef.CmdOn, nil, "true"},
 		{levelcontroldef.CmdMoveToLevel, levelcontroldef.MoveToLevelRequest{Level: 7}, "7"},
+		{levelcontroldef.CmdMoveToLevel, &levelcontroldef.MoveToLevelRequest{Level: 6}, "6"},
 		{levelcontroldef.CmdMoveToLevelWithOnOff, levelcontroldef.MoveToLevelWithOnOffRequest{Level: 8}, "8"},
 		{levelcontroldef.CmdMoveToLevelWithOnOff, &levelcontroldef.MoveToLevelWithOnOffRequest{Level: 9}, "9"},
 	} {
@@ -104,20 +132,27 @@ func TestCommandTargets(t *testing.T) {
 		{Path: concrete(1, onoffdef.ClusterID, onoffdef.AttrOnOff), Value: im.AttributeValue{IsNull: true}},
 		{Path: im.ConcreteAttributePath{Cluster: onoffdef.ClusterID, Attribute: onoffdef.AttrOnTime, HasCluster: true, HasAttribute: true}, Value: im.AttributeValue{Value: uint16(1)}},
 		{Path: concrete(1, onoffdef.ClusterID, onoffdef.AttrOffWaitTime), Value: im.AttributeValue{Value: []int{1}}},
-		{Path: concrete(1, onoffdef.ClusterID, onoffdef.AttrOffWaitTime), Value: im.AttributeValue{Value: uint16(2)}}, // unreadable
+		{Path: concrete(3, onoffdef.ClusterID, onoffdef.AttrOnTime), Value: im.AttributeValue{Value: uint16(2)}}, // the host's
+		{Path: concrete(1, onoffdef.ClusterID, 0x7777), Value: im.AttributeValue{Value: uint16(2)}},              // unreadable
 	}}
-	wt := b.writeTargets(context.Background(), d, wreq)
-	if tg := wt[elementKey{1, onoffdef.ClusterID, uint32(onoffdef.AttrOnTime)}]; tg == nil || tg.Before != "5" || tg.Expect != "9" {
+	wt := b.writeTargets(context.Background(), wreq)
+	if tg := wt[0]; tg == nil || tg.Before != "0" || tg.Expect != "9" {
 		t.Errorf("OnTime: %+v", tg)
 	}
-	if tg := wt[elementKey{1, onoffdef.ClusterID, uint32(onoffdef.AttrOnOff)}]; tg == nil || tg.Expect != "null" {
+	if tg := wt[1]; tg == nil || tg.Before != "false" || tg.Expect != "null" {
 		t.Errorf("OnOff null: %+v", tg)
 	}
 	if len(wt) != 2 {
 		t.Errorf("write targets %v, want two", wt)
 	}
-	if b.writeTargets(context.Background(), nil, wreq) != nil || b.invokeTargets(context.Background(), nil, req) != nil {
-		t.Error("targets without a dispatcher")
+	if n := host.reads.Load(); n != 0 {
+		t.Errorf("a server that asks the host was read %d times", n)
+	}
+	b.mu.Lock()
+	b.topology = nil
+	b.mu.Unlock()
+	if _, ok := b.heldCanon(context.Background(), 1, onoffdef.ClusterID, onoffdef.AttrOnOff); ok {
+		t.Error("a read without a topology")
 	}
 }
 
@@ -142,7 +177,11 @@ func TestSignalInvokeAndWrite(t *testing.T) {
 	if tr == nil {
 		t.Fatal("no trace with a recorder")
 	}
+	pairsignal.Enter(ctx, 0)
 	pairsignal.MarkHandlerError(ctx, 1, uint32(doorlockdef.ClusterID), uint32(doorlockdef.CmdLockDoor), pairsignal.OriginHost, true, "motor jammed")
+	pairsignal.Answered(ctx, 1)
+	pairsignal.Enter(ctx, 1)
+	pairsignal.Answered(ctx, 1)
 	pin := []byte("135792")
 	req := im.InvokeRequest{Invokes: []im.CommandInvocation{
 		{Path: im.ConcreteCommandPath{Endpoint: 1, Cluster: doorlockdef.ClusterID, Command: doorlockdef.CmdLockDoor}, Fields: doorlockdef.LockDoorRequest{PinCode: &pin}},
@@ -154,36 +193,58 @@ func TestSignalInvokeAndWrite(t *testing.T) {
 	}}
 	b.signalInvoke(nil, subject, 7, req, resp, nil)
 	b.signalInvoke(tr, subject, 7, req, resp, nil)
-	wreq := im.WriteRequest{Writes: []im.AttributeWrite{{Path: concrete(1, onoffdef.ClusterID, onoffdef.AttrOnTime), Value: im.AttributeValue{Value: uint16(9)}}}}
-	wresp := im.WriteResponse{Responses: []im.AttributeStatus{{Path: concrete(1, onoffdef.ClusterID, onoffdef.AttrOnTime), Status: im.StatusIB{Status: contract.StatusSuccess}}}}
+	// Two data elements on one attribute in one Write: each keeps its own
+	// mark, its own payload and its own target.
+	wctx, wtr := b.commandTrace(context.Background())
+	pairsignal.Enter(wctx, 0)
+	pairsignal.MarkHandlerError(wctx, 1, uint32(onoffdef.ClusterID), uint32(onoffdef.AttrOnTime), pairsignal.OriginHost, true, "first refused")
+	pairsignal.Answered(wctx, 1)
+	pairsignal.Enter(wctx, 1)
+	pairsignal.Answered(wctx, 1)
+	onTime := concrete(1, onoffdef.ClusterID, onoffdef.AttrOnTime)
+	wreq := im.WriteRequest{Writes: []im.AttributeWrite{{Path: onTime, Value: im.AttributeValue{Value: uint16(8)}}, {Path: onTime, Value: im.AttributeValue{Value: uint16(9)}}}}
+	wresp := im.WriteResponse{Responses: []im.AttributeStatus{{Path: onTime, Status: im.StatusIB{Status: contract.StatusFailure}}, {Path: onTime, Status: im.StatusIB{Status: contract.StatusSuccess}}}}
 	b.signalWrite(nil, subject, 7, wreq, wresp, nil)
-	b.signalWrite(tr, subject, 7, wreq, wresp, map[elementKey]*pairsignal.Target{{1, onoffdef.ClusterID, uint32(onoffdef.AttrOnTime)}: {Before: "5", Expect: "9"}})
+	b.signalWrite(wtr, subject, 7, wreq, wresp, map[int]*pairsignal.Target{1: {Before: "5", Expect: "9"}})
 	mu.Lock()
 	defer mu.Unlock()
-	if len(got) != 3 {
-		t.Fatalf("events %+v, want three", got)
+	if len(got) != 4 {
+		t.Fatalf("events %+v, want four", got)
 	}
 	lock := got[0]
 	if lock.Kind != pairsignal.Interaction || lock.Origin != pairsignal.OriginHost || !lock.HostError || lock.DebugText != "motor jammed" ||
 		lock.FabricIndex != 2 || lock.ClusterCode == nil || *lock.ClusterCode != 3 {
 		t.Errorf("lock %+v", lock)
 	}
-	if p := lock.Payload; p == nil || len(p.Fields) != 1 || p.Fields[0] != "PinCode" || p.Size == 0 || len(p.Redacted) == 0 ||
-		strings.Contains(p.Value, "135792") || strings.Contains(string(p.Redacted), "135792") {
-		t.Errorf("lock payload %+v", lock.Payload)
+	p, _ := lock.Payloads()
+	if p == nil || len(p.Fields) != 1 || p.Fields[0] != "PinCode" || p.Size == 0 || len(p.Scrubbed) == 0 ||
+		strings.Contains(p.Value, "135792") || strings.Contains(string(p.Scrubbed), "135792") {
+		t.Errorf("lock payload %+v", p)
 	}
-	if unknown := got[1]; unknown.Payload != nil || unknown.Origin != "" {
+	if unknown := got[1]; unknown.Origin != "" {
 		t.Errorf("an unmodelled command %+v", unknown)
+	} else if req, answer := unknown.Payloads(); req != nil || answer != nil {
+		t.Errorf("an unmodelled command's payloads %+v %+v", req, answer)
 	}
-	w := got[2]
-	if w.Op != pairsignal.OpWrite || w.Target == nil || w.Payload == nil || w.Payload.Fields[0] != "OnTime" || w.Payload.Value != "9" {
-		t.Errorf("write %+v payload %+v", w, w.Payload)
+	first, second := got[2], got[3]
+	if first.Origin != pairsignal.OriginHost || first.DebugText != "first refused" || first.Target != nil {
+		t.Errorf("first element %+v", first)
+	}
+	if second.Origin != "" || second.HostError || second.DebugText != "" || second.Target == nil || second.Target.Expect != "9" {
+		t.Errorf("second element %+v", second)
+	}
+	if fp, _ := first.Payloads(); fp == nil || fp.Value != "8" {
+		t.Errorf("first payload %+v", fp)
+	}
+	if sp, _ := second.Payloads(); sp == nil || sp.Fields[0] != "OnTime" || sp.Value != "9" {
+		t.Errorf("second payload %+v", sp)
 	}
 }
 
 // TestSignalRefusedAndNamed: a whole-request refusal names its endpoints
 // and lateness; a request of no fabric names none; the helpers collect
-// concrete endpoints once and spot a PartsList and a wildcard path.
+// concrete endpoints once — built only with a recorder — and tell which
+// PartsLists a report carries and a subscription covers.
 func TestSignalRefusedAndNamed(t *testing.T) {
 	t.Parallel()
 	b := newStartedBridge(t)
@@ -191,32 +252,58 @@ func TestSignalRefusedAndNamed(t *testing.T) {
 		mu  sync.Mutex
 		got []pairsignal.Event
 	)
-	b.signalRefused(pairsignal.OpInvoke, 1, contract.StatusTimeout, pairsignal.OriginTimed, []uint16{1}, time.Second)
-	b.signalEndpointsNamed(pairsignal.OpRead, 1, []uint16{1})
+	one := func() []uint16 { return []uint16{1} }
+	built := 0
+	counted := func() []uint16 { built++; return []uint16{1} }
+	b.signalRefused(pairsignal.OpInvoke, 1, contract.StatusTimeout, pairsignal.OriginTimed, counted, time.Second)
+	b.signalEndpointsNamed(pairsignal.OpRead, 1, counted)
+	if built != 0 {
+		t.Errorf("endpoints built %d times without a recorder", built)
+	}
 	b.gate.setPairingSink(func(e pairsignal.Event) { mu.Lock(); got = append(got, e); mu.Unlock() })
-	b.signalRefused(pairsignal.OpInvoke, 1, contract.StatusTimeout, pairsignal.OriginTimed, []uint16{1}, time.Second)
-	b.signalRefused(pairsignal.OpInvoke, 1, contract.StatusTimeout, pairsignal.OriginTimed, nil, 0)
-	b.signalEndpointsNamed(pairsignal.OpRead, 1, []uint16{1}) // session 1 has no fabric
+	b.signalRefused(pairsignal.OpInvoke, 1, contract.StatusTimeout, pairsignal.OriginTimed, one, time.Second)
+	b.signalRefused(pairsignal.OpInvoke, 1, contract.StatusTimeout, pairsignal.OriginTimed, func() []uint16 { return nil }, 0)
+	b.signalEndpointsNamed(pairsignal.OpRead, 1, counted) // session 1 has no fabric
 	mu.Lock()
 	if len(got) != 1 || got[0].Kind != pairsignal.InteractionRefused || got[0].Duration != time.Second || got[0].Origin != pairsignal.OriginTimed {
 		t.Errorf("events %+v", got)
 	}
 	mu.Unlock()
-	paths := []im.ConcreteAttributePath{concrete(3, onoffdef.ClusterID, 0), concrete(3, onoffdef.ClusterID, 1), {Cluster: descdef.ClusterID, Attribute: descdef.AttrPartsList, HasCluster: true, HasAttribute: true}}
+	if built != 0 {
+		t.Errorf("endpoints built %d times for a session of no fabric", built)
+	}
+	parts := im.ConcreteAttributePath{Cluster: descdef.ClusterID, Attribute: descdef.AttrPartsList, HasCluster: true, HasAttribute: true}
+	paths := []im.ConcreteAttributePath{concrete(3, onoffdef.ClusterID, 0), concrete(3, onoffdef.ClusterID, 1), parts}
 	if eps := attributeEndpoints(paths); len(eps) != 1 || eps[0] != 3 {
 		t.Errorf("endpoints %v", eps)
 	}
-	if !carriesPartsList(paths) || carriesPartsList(paths[:2]) {
-		t.Error("PartsList detection")
+	reported := []im.ConcreteAttributePath{concrete(0, descdef.ClusterID, descdef.AttrPartsList), concrete(1, descdef.ClusterID, descdef.AttrDeviceTypeList), concrete(0, onoffdef.ClusterID, 0)}
+	if eps := partsListEndpoints(reported); len(eps) != 1 || eps[0] != 0 {
+		t.Errorf("PartsList endpoints %v", eps)
+	}
+	for _, c := range []struct {
+		name  string
+		paths []im.ConcreteAttributePath
+		all   bool
+		eps   []uint16
+	}{
+		{"*/OnOff/* covers no PartsList", []im.ConcreteAttributePath{{Cluster: onoffdef.ClusterID, HasCluster: true}}, false, nil},
+		{"*/*/* covers every PartsList", []im.ConcreteAttributePath{{}}, true, nil},
+		{"*/Descriptor/PartsList", []im.ConcreteAttributePath{parts}, true, nil},
+		{"0/Descriptor/PartsList", []im.ConcreteAttributePath{concrete(0, descdef.ClusterID, descdef.AttrPartsList)}, false, []uint16{0}},
+		{"1/*/*", []im.ConcreteAttributePath{{Endpoint: 1, HasEndpoint: true}}, false, []uint16{1}},
+		{"0/Descriptor/DeviceTypeList", []im.ConcreteAttributePath{concrete(0, descdef.ClusterID, descdef.AttrDeviceTypeList)}, false, nil},
+	} {
+		all, eps := partsListCoverage(c.paths)
+		if all != c.all || !slices.Equal(eps, c.eps) {
+			t.Errorf("%s: %v %v, want %v %v", c.name, all, eps, c.all, c.eps)
+		}
 	}
 	if !wildcardEndpointPath(paths) || wildcardEndpointPath(paths[:2]) {
 		t.Error("wildcard detection")
 	}
 	if s := canonOr([]int{1}); s != "" {
 		t.Errorf("canonOr of a list %q", s)
-	}
-	if _, ok := canonRead(nil); ok {
-		t.Error("canonRead of nothing")
 	}
 	if _, err := encodeFields(nil); err == nil {
 		t.Error("nil fields encoded")
@@ -226,5 +313,39 @@ func TestSignalRefusedAndNamed(t *testing.T) {
 	}
 	if p := payloadSummary(nil, nil, errNotEncodable); p != nil {
 		t.Errorf("summary of an unencodable payload %+v", p)
+	}
+}
+
+// TestSignalWithoutAnIndex: a response entry the trace did not record
+// is still signalled — no mark, no target, no payload — and a read of a
+// cluster the endpoint does not serve finds nothing.
+func TestSignalWithoutAnIndex(t *testing.T) {
+	t.Parallel()
+	b := newStartedBridge(t)
+	var (
+		mu  sync.Mutex
+		got []pairsignal.Event
+	)
+	b.gate.setPairingSink(func(e pairsignal.Event) { mu.Lock(); got = append(got, e); mu.Unlock() })
+	_, tr := b.commandTrace(context.Background())
+	onTime := concrete(1, onoffdef.ClusterID, onoffdef.AttrOnTime)
+	b.signalWrite(tr, contract.Subject{Fabric: 1}, 3, im.WriteRequest{}, im.WriteResponse{Responses: []im.AttributeStatus{{Path: onTime}}}, map[int]*pairsignal.Target{0: {}})
+	cmd := im.ConcreteCommandPath{Endpoint: 1, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdOn}
+	b.signalInvoke(tr, contract.Subject{Fabric: 1}, 3, im.InvokeRequest{}, im.InvokeResponse{Responses: []im.InvokeResponseEntry{{Path: cmd, IsStatus: true}}}, map[int]*pairsignal.Target{0: {}})
+	mu.Lock()
+	defer mu.Unlock()
+	if len(got) != 2 || got[0].Target != nil || got[0].Payloads != nil || got[1].Target != nil {
+		t.Fatalf("events %+v", got)
+	}
+	if req, resp := got[1].Payloads(); req != nil || resp != nil {
+		t.Errorf("payloads %+v %+v", req, resp)
+	}
+	host := &hostStub{}
+	serveBare(b, map[datatype.EndpointNumber][]contract.ClusterServer{1: {host}})
+	if _, ok := b.heldCanon(context.Background(), 1, levelcontroldef.ClusterID, 0); ok {
+		t.Error("a cluster the endpoint does not serve was read")
+	}
+	if _, ok := b.heldCanon(context.Background(), 2, onoffdef.ClusterID, 0); ok {
+		t.Error("an endpoint not served was read")
 	}
 }

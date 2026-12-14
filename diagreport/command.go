@@ -22,11 +22,13 @@ type CommandRecord struct {
 	// at the cut, nil for an endpoint without one.
 	Reachable *bool `json:"reachable,omitempty"`
 	// BudgetMS is the controller's likely wait for an answer, in
-	// milliseconds: the MRP round trip at this module's default session
-	// intervals plus the 2 s processing allowance (chip's formula,
-	// src/transport/Session.cpp:68-79 at 6170af84; the value the peer's
-	// own session parameters give is not carried here). A handler slower
-	// than it was likely a timeout at the controller.
+	// milliseconds: the MRP round trip at the active interval this node
+	// advertises plus the 2 s processing allowance (chip's formula,
+	// src/transport/Session.cpp:68-79 at 6170af84). It is an upper bound
+	// for a controller at the default intervals (chip takes the receipt
+	// leg at the active interval), so a handler slower than it was likely
+	// a timeout at the controller; one a little faster may have been one
+	// too.
 	BudgetMS int64 `json:"budget_ms"`
 	// Entries are the endpoint's requests, oldest first: a bounded ring
 	// ([Report].Truncated names what it dropped).
@@ -65,6 +67,9 @@ const (
 	AppliedReverted = "reverted"
 	// AppliedPending: the window has not ended.
 	AppliedPending = "pending"
+	// AppliedSuperseded: a newer request targeted the attribute before it
+	// changed; that request's entry carries the verdict.
+	AppliedSuperseded = "superseded"
 )
 
 // CommandEntry is one Invoke command or written attribute of the ring.

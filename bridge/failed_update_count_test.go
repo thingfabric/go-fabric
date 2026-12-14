@@ -7,6 +7,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"time"
 )
 
 // TestFailedUpdateCountIsOneStep: the count of a subscription's failed
@@ -36,7 +37,7 @@ func TestFailedUpdateCountIsOneStep(t *testing.T) {
 		})
 		wg.Go(func() {
 			<-start
-			b.noteUpdateDelivered(subID, false)
+			b.noteUpdateDelivered(subID, nil, time.Time{})
 		})
 		close(start)
 		wg.Wait()

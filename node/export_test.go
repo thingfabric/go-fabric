@@ -183,3 +183,16 @@ func ReachSessionClosed(n *Node, info SessionInfo) { n.reachRec.sessionClosed(in
 
 // CommandSignal hands e to n's command recorder, as the bridge does.
 func CommandSignal(n *Node, e pairsignal.Event) { n.cmdRec.signal(e) }
+
+// CompositionSignal hands e to n's composition recorder, as the bridge
+// does.
+func CompositionSignal(n *Node, e pairsignal.Event) { n.compRec.signal(e) }
+
+// CommandWatches is how many target attributes n's command recorder
+// watches, once the signals before the call ran.
+func CommandWatches(ctx context.Context, n *Node) int {
+	n.cmdRec.queue.settle(ctx)
+	n.cmdRec.mu.Lock()
+	defer n.cmdRec.mu.Unlock()
+	return len(n.cmdRec.watches)
+}

@@ -5,10 +5,8 @@ package node
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -20,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/internal/diagrecord"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // The bounds of the device-side composition recorder.
@@ -63,14 +62,20 @@ type compRecorder struct {
 	events   []diagreport.CompEvent
 	evDrop   int
 	uses     map[compUseKey]*diagreport.EndpointUse
+	// usesDropped are the uses the bound left out.
+	usesDropped int
+	// seeded is what the surfaces persisted by the run before say of the
+	// endpoints the first assembly serves ([compRecorder.seed]); nil
+	// once the first assembly is recorded.
+	seeded *compSeed
 	// holders is each endpoint number's last holder (host key), uids each
 	// host key's last UniqueID; both bounded, oldest out first.
 	holders  map[uint16]string
 	holderAt []uint16
 	uids     map[string]string
 	uidAt    []string
-	// subs are the live subscriptions: fabric and whether a path has no
-	// endpoint.
+	// subs are the live subscriptions: fabric, whether a path has no
+	// endpoint, and the PartsLists the paths cover.
 	subs map[uint32]compSub
 }
 
@@ -78,14 +83,34 @@ type compRecorder struct {
 type compSub struct {
 	fabric   uint8
 	wildcard bool
+	allParts bool
+	parts    []uint16
+}
+
+// covers reports that s is sent a change of ch by report: a path of it
+// covers a PartsList ch moved.
+func (s compSub) covers(ch *compChange) bool {
+	return len(ch.moved) > 0 && (s.allParts || slices.ContainsFunc(s.parts, func(ep uint16) bool { return slices.Contains(ch.moved, ep) }))
 }
 
 // compChange is one change with the subscriptions each fabric held at it.
 type compChange struct {
 	c diagreport.CompChange
-	// pending are, per fabric, the subscriptions that lived at the change
-	// and have not acknowledged a report with the new PartsList.
+	// moved are the endpoints whose PartsList the change moved: a report
+	// carrying one of them, read after the change, delivers it.
+	moved []uint16
+	// pending are, per fabric, the subscriptions that lived at the change,
+	// covered a moved PartsList and have not acknowledged a report of it.
 	pending map[uint8]map[uint32]bool
+}
+
+// compSeed is what the surfaces the run before persisted say of the
+// endpoints the first assembly serves: per endpoint number its device
+// types then, absent for an endpoint with no persisted surface; and the
+// root's ConfigurationVersion before this start raised it.
+type compSeed struct {
+	deviceTypes map[uint16][]uint32
+	cv          uint32
 }
 
 // compUseKey keys a use.
@@ -157,10 +182,78 @@ func servedValue(ep *endpoint.Endpoint, cluster datatype.ClusterID, attr datatyp
 	return nil
 }
 
+// startSeed is the seed of the first assembly's record, nil once that is
+// recorded: [Node.announceSurface] fills it while it reads what the run
+// before persisted ([compSeed.add]), the root's ConfigurationVersion taken
+// now, before the announcement raises it. A seed nothing was added to is a
+// first start, and the first assembly is the baseline. announceSurface
+// and the assembly's record run one after the other on one goroutine.
+func (rec *compRecorder) startSeed(topo *endpoint.Topology) *compSeed {
+	if !rec.wantsSeed() {
+		return nil
+	}
+	sd := &compSeed{deviceTypes: map[uint16][]uint32{}}
+	if root := topo.FindByID(0); root != nil {
+		sd.cv, _ = servedValue(root, bidef.ClusterID, bidef.AttrConfigurationVersion).(uint32)
+	}
+	rec.mu.Lock()
+	rec.seeded = sd
+	rec.mu.Unlock()
+	return sd
+}
+
+// add records the device types the run before persisted for endpoint ep
+// (persisted false: none): those of prev, of assembled when only a digest
+// was persisted.
+func (sd *compSeed) add(ep uint16, assembled, prev *surface.Endpoint, persisted bool) {
+	if sd == nil || !persisted {
+		return
+	}
+	src := assembled
+	if prev != nil {
+		src = prev
+	}
+	dts := make([]uint32, 0, len(src.DeviceTypes))
+	for _, dt := range src.DeviceTypes {
+		dts = append(dts, uint32(dt.ID))
+	}
+	sd.deviceTypes[ep] = dts
+}
+
+// wantsSeed reports that the first assembly is not recorded yet, so
+// [Node.announceSurface] hands over what the run before persisted.
+func (rec *compRecorder) wantsSeed() bool {
+	if rec == nil {
+		return false
+	}
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	return !rec.observed && !rec.stopped && rec.seeded == nil
+}
+
+// baselineOf is the composition the seed describes, for the endpoints of
+// now: each endpoint with a persisted surface, with its device types then
+// and its PartsList without the endpoints the seed does not know.
+func (sd *compSeed) baselineOf(now []diagreport.CompEndpoint) []diagreport.CompEndpoint {
+	out := make([]diagreport.CompEndpoint, 0, len(now))
+	for _, e := range now {
+		dts, ok := sd.deviceTypes[e.Endpoint]
+		if !ok {
+			continue
+		}
+		b := e
+		b.DeviceTypes = slices.Clone(dts)
+		b.Parts = slices.DeleteFunc(slices.Clone(e.Parts), func(ep uint16) bool { _, known := sd.deviceTypes[ep]; return !known })
+		out = append(out, b)
+	}
+	return out
+}
+
 // assembled records the served composition after an assembly: the first
-// is the baseline, every later one that differs is a change. It runs
-// after [Node.announceSurface], so the root's ConfigurationVersion is the
-// raised one.
+// is the baseline — or, with a seed, a change against the composition the
+// run before persisted — every later one that differs is a change. It
+// runs after [Node.announceSurface], so the root's ConfigurationVersion
+// is the raised one.
 func (rec *compRecorder) assembled(ctx context.Context) {
 	if rec == nil {
 		return
@@ -178,21 +271,29 @@ func (rec *compRecorder) assembled(ctx context.Context) {
 		return
 	}
 	before, cvBefore, first := rec.current, rec.cv, !rec.observed
-	rec.current, rec.cv, rec.observed = now, cv, true
+	sd := rec.seeded
+	rec.current, rec.cv, rec.observed, rec.seeded = now, cv, true, nil
 	identity := rec.identityLocked(now)
 	if first {
-		return
+		if sd == nil || len(sd.deviceTypes) == 0 {
+			return
+		}
+		before, cvBefore, identity = sd.baselineOf(now), sd.cv, nil
 	}
 	c := diffComposition(before, now)
-	c.At, c.ConfigurationVersionBefore, c.ConfigurationVersionAfter, c.Identity = at, cvBefore, cv, identity
+	c.At, c.ConfigurationVersionBefore, c.ConfigurationVersionAfter, c.Identity, c.Restart = at, cvBefore, cv, identity, first
 	if len(c.Added)+len(c.Removed)+len(c.Changed)+len(c.Identity) == 0 {
 		return
 	}
-	ch := &compChange{c: c, pending: map[uint8]map[uint32]bool{}}
+	ch := &compChange{c: c, moved: partsMoved(before, now), pending: map[uint8]map[uint32]bool{}}
 	for _, fab := range held {
 		d := diagreport.FabricDelivery{FabricIndex: fab, State: diagreport.DeliveryNoSubscription}
 		for id, s := range rec.subs {
 			if s.fabric != fab {
+				continue
+			}
+			d.Wildcard = d.Wildcard || s.wildcard
+			if !s.covers(ch) {
 				continue
 			}
 			if ch.pending[fab] == nil {
@@ -200,7 +301,6 @@ func (rec *compRecorder) assembled(ctx context.Context) {
 			}
 			ch.pending[fab][id] = true
 			d.Subscriptions++
-			d.Wildcard = d.Wildcard || s.wildcard
 			d.State = diagreport.DeliveryPending
 		}
 		ch.c.Delivery = append(ch.c.Delivery, d)
@@ -209,7 +309,22 @@ func (rec *compRecorder) assembled(ctx context.Context) {
 	if len(rec.changes) > compChanges {
 		rec.changes = slices.Delete(rec.changes, 0, len(rec.changes)-compChanges)
 		rec.dropped++
+		rec.pruneUsesLocked()
 	}
+}
+
+// partsMoved are the endpoints served before and after whose PartsList
+// differs.
+func partsMoved(before, after []diagreport.CompEndpoint) []uint16 {
+	var out []uint16
+	for i := range after {
+		for j := range before {
+			if before[j].Endpoint == after[i].Endpoint && !slices.Equal(before[j].Parts, after[i].Parts) {
+				out = append(out, after[i].Endpoint)
+			}
+		}
+	}
+	return out
 }
 
 // identityLocked records the holders of now and returns the identity
@@ -363,14 +478,24 @@ func (rec *compRecorder) signal(e pairsignal.Event) {
 	}
 	switch e.Kind {
 	case pairsignal.SubscriptionEstablished:
-		rec.subs[e.SubscriptionID] = compSub{fabric: e.FabricIndex, wildcard: e.Wildcard}
-		if e.Wildcard {
-			rec.deliveredLocked(e.FabricIndex, 0, "priming", e.At)
-		}
+		s := compSub{fabric: e.FabricIndex, wildcard: e.Wildcard, allParts: e.AllParts, parts: slices.Clone(e.Parts)}
+		rec.subs[e.SubscriptionID] = s
+		// Its priming report carried what it covers as it was at the
+		// establishment: every change before it that it covers.
+		rec.deliveredLocked(e.FabricIndex, 0, "priming", e.At, e.At, s.covers)
 	case pairsignal.ReportDelivered:
-		if s, ok := rec.subs[e.SubscriptionID]; ok && e.Parts {
-			rec.deliveredLocked(s.fabric, e.SubscriptionID, "report", e.At)
+		s, ok := rec.subs[e.SubscriptionID]
+		if !ok || len(e.Parts) == 0 {
+			return
 		}
+		generated := e.Generated
+		if generated.IsZero() {
+			generated = e.At
+		}
+		carried := func(ch *compChange) bool {
+			return slices.ContainsFunc(e.Parts, func(ep uint16) bool { return slices.Contains(ch.moved, ep) })
+		}
+		rec.deliveredLocked(s.fabric, e.SubscriptionID, "report", e.At, generated, carried)
 	case pairsignal.SubscriptionClosed:
 		s, ok := rec.subs[e.SubscriptionID]
 		if !ok {
@@ -382,8 +507,8 @@ func (rec *compRecorder) signal(e pairsignal.Event) {
 		rec.useLocked(e.FabricIndex, []uint16{e.Endpoint}, e.Op, e.At)
 		if e.Op == pairsignal.OpWrite && e.Cluster == uint32(bdbidef.ClusterID) && e.Element == uint32(bdbidef.AttrNodeLabel) && e.Status == 0 {
 			label := ""
-			if e.Payload != nil {
-				label = strings.Trim(e.Payload.Value, `"`)
+			if e.Target != nil {
+				label = e.Target.Expect
 			}
 			rec.eventLocked(diagreport.CompEvent{At: e.At, Kind: diagreport.CompLabelWritten, Endpoint: e.Endpoint, FabricIndex: e.FabricIndex, Text: label})
 		}
@@ -393,13 +518,15 @@ func (rec *compRecorder) signal(e pairsignal.Event) {
 	}
 }
 
-// deliveredLocked marks every pending change of fabric delivered: by a
-// report on subscription id, or (id 0) by a new wildcard subscription's
-// priming report, which carries the whole composition.
-func (rec *compRecorder) deliveredLocked(fabric uint8, id uint32, via string, at time.Time) {
+// deliveredLocked marks delivered every change of fabric that reached it:
+// one made no later than generated, when the data was read, whose moved
+// PartsLists the delivery carried (carried) — by a report on subscription
+// id that was pending for it, or (id 0) by a subscription's priming
+// report.
+func (rec *compRecorder) deliveredLocked(fabric uint8, id uint32, via string, at, generated time.Time, carried func(*compChange) bool) {
 	for _, ch := range rec.changes {
 		d := ch.deliveryOf(fabric)
-		if d == nil || d.State == diagreport.DeliveryDelivered || at.Before(ch.c.At) {
+		if d == nil || d.State == diagreport.DeliveryDelivered || generated.Before(ch.c.At) || !carried(ch) {
 			continue
 		}
 		if id != 0 && !ch.pending[fabric][id] {
@@ -453,6 +580,7 @@ func (rec *compRecorder) useLocked(fabric uint8, endpoints []uint16, op string, 
 		u := rec.uses[k]
 		if u == nil {
 			if len(rec.uses) >= compUses {
+				rec.usesDropped++
 				continue
 			}
 			u = &diagreport.EndpointUse{Endpoint: ep, FabricIndex: fabric, Removed: removed, First: at}
@@ -460,6 +588,19 @@ func (rec *compRecorder) useLocked(fabric uint8, endpoints []uint16, op string, 
 		}
 		u.Last, u.Op = at, op
 		u.Count++
+	}
+}
+
+// pruneUsesLocked drops the uses of the endpoints no kept change added
+// or removed any longer: a use outlives no change it belongs to.
+func (rec *compRecorder) pruneUsesLocked() {
+	for k := range rec.uses {
+		kept := slices.ContainsFunc(rec.changes, func(ch *compChange) bool {
+			return slices.Contains(ch.c.Added, k.endpoint) || slices.Contains(ch.c.Removed, k.endpoint)
+		})
+		if !kept {
+			delete(rec.uses, k)
+		}
 	}
 }
 
@@ -502,11 +643,9 @@ func (rec *compRecorder) fabricGone(fabric datatype.FabricIndex) {
 		delete(ch.pending, f)
 		ch.c.Delivery = slices.DeleteFunc(ch.c.Delivery, func(d diagreport.FabricDelivery) bool { return d.FabricIndex == f })
 	}
-	for i := range rec.events {
-		if rec.events[i].FabricIndex == f {
-			rec.events[i].FabricIndex = 0
-		}
-	}
+	// A label the fabric wrote leaves with it: a later fabric at the same
+	// index inherits nothing of it.
+	rec.events = slices.DeleteFunc(rec.events, func(e diagreport.CompEvent) bool { return e.FabricIndex == f })
 }
 
 // stop ends the recording.
@@ -519,8 +658,9 @@ func (rec *compRecorder) stop() {
 	rec.mu.Unlock()
 }
 
-// body is a copy of the record as a report's body.
-func (rec *compRecorder) body() (b diagreport.Composition, dropped, evDrop int) {
+// body is a copy of the record as a report's body, with what the bounds
+// left out.
+func (rec *compRecorder) body() (b diagreport.Composition, dropped, evDrop, usesDropped int) {
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
 	b = diagreport.Composition{Trigger: diagreport.TriggerOnDemand, Endpoints: slices.Clone(rec.current), Events: slices.Clone(rec.events)}
@@ -538,12 +678,12 @@ func (rec *compRecorder) body() (b diagreport.Composition, dropped, evDrop int) 
 		}
 		return int(x.FabricIndex) - int(y.FabricIndex)
 	})
-	return b, rec.dropped, rec.evDrop
+	return b, rec.dropped, rec.evDrop, rec.usesDropped
 }
 
 // report cuts the composition report and keeps it.
 func (rec *compRecorder) report(ctx context.Context) (*diagreport.Report, error) {
-	b, dropped, evDrop := rec.body()
+	b, dropped, evDrop, usesDropped := rec.body()
 	now := rec.clk.Now()
 	r := &diagreport.Report{
 		Schema: diagreport.SchemaID, Kind: diagreport.KindComposition, Variant: diagreport.Full, ID: diagrecord.NewReportID(),
@@ -562,6 +702,7 @@ func (rec *compRecorder) report(ctx context.Context) (*diagreport.Report, error)
 	}
 	r.NoteTruncated("composition.changes", dropped)
 	r.NoteTruncated("composition.events", evDrop)
+	r.NoteTruncated("composition.uses", usesDropped)
 	r.Environment = diagrecord.Environment(rec.n.advertiserName(), rec.n.cfg.Network.hasBLE(), rec.n.cfg.Clock != nil)
 	r.Diagnosis = diagreport.Classify(r)
 	if c := r.Diagnosis.Code; c != "" && c != diagreport.CodeCompositionInUse {
@@ -583,9 +724,6 @@ func (n *Node) advertiserName() string {
 	return "host advertiser"
 }
 
-// errNoCompRecorder is a node without its composition recorder.
-var errNoCompRecorder = errors.New("node: no composition recorder")
-
 // DiagnoseComposition cuts a [diagreport.KindComposition] report now and
 // keeps it: the node's composition, each recorded composition change —
 // the endpoints a reassembly added, removed and changed, the identity
@@ -601,7 +739,7 @@ var errNoCompRecorder = errors.New("node: no composition recorder")
 // for a public issue.
 func (n *Node) DiagnoseComposition(ctx context.Context) (*DiagnosticReport, error) {
 	if n.compRec == nil {
-		return nil, errNoCompRecorder
+		return nil, ErrNoRecorder
 	}
 	return n.compRec.report(ctx)
 }

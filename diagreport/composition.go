@@ -71,6 +71,11 @@ type CompChange struct {
 	// Delivery is, per fabric the node held at the change, whether the
 	// change reached it.
 	Delivery []FabricDelivery `json:"delivery,omitempty"`
+	// Restart reports a change found at the node's start against the
+	// surfaces the run before persisted: the endpoints it added and
+	// changed are listed; an endpoint removed meanwhile is not, and
+	// neither is an identity change.
+	Restart bool `json:"restart,omitempty"`
 }
 
 // The identity changes of [IdentityChange].
@@ -94,9 +99,10 @@ type IdentityChange struct {
 
 // The delivery states of [FabricDelivery].
 const (
-	// DeliveryDelivered: a report carrying the new PartsList was
-	// acknowledged on a subscription of the fabric, or a subscription
-	// established after the change primed it.
+	// DeliveryDelivered: a report read after the change and carrying a
+	// PartsList the change moved was acknowledged on a subscription of the
+	// fabric, or a subscription covering such a PartsList was established
+	// after the change and primed it.
 	DeliveryDelivered = "delivered"
 	// DeliveryPending: a subscription of the fabric lives and has not
 	// acknowledged such a report yet.
@@ -104,8 +110,9 @@ const (
 	// DeliveryNotDelivered: the fabric's subscriptions ended without
 	// acknowledging such a report.
 	DeliveryNotDelivered = "not-delivered"
-	// DeliveryNoSubscription: the fabric had no subscription at the change
-	// and none since: its controller learns it at its next subscribe.
+	// DeliveryNoSubscription: the fabric had no subscription covering a
+	// PartsList the change moved at the change, and none since: its
+	// controller learns it at its next subscribe or read.
 	DeliveryNoSubscription = "no-subscription"
 )
 
@@ -113,7 +120,8 @@ const (
 type FabricDelivery struct {
 	FabricIndex uint8 `json:"fabric_index"`
 	// Subscriptions is how many subscriptions of the fabric lived at the
-	// change; Wildcard reports one with an attribute path without an
+	// change and covered a PartsList it moved; Wildcard reports a
+	// subscription of the fabric with an attribute path without an
 	// endpoint — only such a subscription receives a new endpoint's data
 	// by report (fact note §E.3).
 	Subscriptions int    `json:"subscriptions"`

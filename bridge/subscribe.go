@@ -399,7 +399,7 @@ func (b *Bridge) subscribeWith(
 	// A path naming a node is answered for this node's id on the
 	// session's fabric only (review II, R2-P2-alloc-07).
 	subSubject := b.sessionSubject(requestHdr.SessionID, req.FabricFiltered)
-	b.signalEndpointsNamed(pairsignal.OpSubscribe, requestHdr.SessionID, attributeEndpoints(req.AttributeRequests))
+	b.signalEndpointsNamed(pairsignal.OpSubscribe, requestHdr.SessionID, func() []uint16 { return attributeEndpoints(req.AttributeRequests) })
 	subFabricIndex, subSubjectNodeID := subSubject.Fabric, subSubject.NodeID
 	subCtx := withReadAuthority(contract.WithSubject(ctx, subSubject), dispatcher)
 

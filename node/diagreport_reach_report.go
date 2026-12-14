@@ -266,8 +266,9 @@ func (n *Node) reachResolver() *discovery.Names {
 	return n.resolverCacheLocked()
 }
 
-// errNoReachRecorder is a node without its recorder (before New finished).
-var errNoReachRecorder = errors.New("node: no reachability recorder")
+// ErrNoRecorder is the answer of the Diagnose methods of a node [New]
+// did not build: it holds no diagnostic recorder.
+var ErrNoRecorder = errors.New("node: no diagnostic recorder")
 
 // DiagnoseReachability cuts a [diagreport.KindReachability] report of
 // fabricIndex now and keeps it: this node's record of the fabric — its
@@ -287,7 +288,7 @@ var errNoReachRecorder = errors.New("node: no reachability recorder")
 // fit for a public issue.
 func (n *Node) DiagnoseReachability(ctx context.Context, fabricIndex datatype.FabricIndex) (*DiagnosticReport, error) {
 	if n.reachRec == nil {
-		return nil, errNoReachRecorder
+		return nil, ErrNoRecorder
 	}
 	return n.reachRec.report(ctx, uint8(fabricIndex), diagreport.TriggerOnDemand, true)
 }

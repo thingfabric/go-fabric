@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -33,18 +34,38 @@ func (b *Bridge) signalSubscriptionEstablished(subID uint32, requestedMax uint16
 	if err != nil {
 		return
 	}
+	all, parts := partsListCoverage(sub.AttributePaths)
 	b.pairSignal(pairsignal.Event{
 		Kind: pairsignal.SubscriptionEstablished, SubscriptionID: subID, FabricIndex: uint8(sub.FabricIndex),
 		PeerNodeID: uint64(sub.PeerNodeID), SessionID: uint16(sub.CurrentSessionID()),
 		MinInterval: sub.MinIntervalFloor, MaxInterval: sub.MaxIntervalCeiling, RequestedMax: requestedMax,
 		Duration: sub.SendInterval(), Cause: cause, Wildcard: wildcardEndpointPath(sub.AttributePaths),
+		AllParts: all, Parts: parts,
 	})
 }
 
+// partsListCoverage is which Descriptor PartsLists paths cover: every
+// endpoint's (a path without an endpoint whose cluster and attribute
+// admit it), or the endpoints a concrete path names — a cluster wildcard
+// or the Descriptor, and an attribute wildcard or PartsList. Only such a
+// subscription is sent a composition change by report.
+func partsListCoverage(paths []im.ConcreteAttributePath) (all bool, endpoints []uint16) {
+	for _, p := range paths {
+		if (p.HasCluster && p.Cluster != descdef.ClusterID) || (p.HasAttribute && p.Attribute != descdef.AttrPartsList) {
+			continue
+		}
+		if !p.HasEndpoint {
+			return true, nil
+		}
+		endpoints = addEndpoint(endpoints, p.Endpoint)
+	}
+	return false, endpoints
+}
+
 // wildcardEndpointPath reports an attribute path without an endpoint:
-// only such a subscription receives a new endpoint by report (fact note
-// §E.3: the dirty set is processed against the subscription's own
-// request).
+// such a subscription receives a new endpoint's attributes without a
+// request (fact note §E.3: the dirty set is processed against the
+// subscription's own request).
 func wildcardEndpointPath(paths []im.ConcreteAttributePath) bool {
 	for _, p := range paths {
 		if !p.HasEndpoint {

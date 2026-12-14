@@ -788,7 +788,8 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 	// dispatch layer: a suppressed invoke is never answered, matter.js
 	// InteractionServer.ts:1104-1109 at b25ed960), not the
 	// value of this wire field — so it stays at its zero value here.
-	for _, inv := range req.Invokes {
+	for i, inv := range req.Invokes {
+		pairsignal.Enter(ctx, i)
 		// A wildcard-endpoint command runs on every endpoint that serves
 		// the cluster, accepts the command and on which the session may
 		// invoke it; an endpoint it may not is skipped, not reported.
@@ -802,7 +803,9 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 		wp, isWildcard := inv.Path.(WildcardCommandPath)
 		if wild, ok := d.(AuthorizingInvoker); ok && isWildcard {
 			if !inv.DecodeStatus.IsSuccess() {
-				ir.Responses = append(ir.Responses, undecodedWildcardEntries(ctx, wild, g, inv, wp)...)
+				entries := undecodedWildcardEntries(ctx, wild, g, inv, wp)
+				ir.Responses = append(ir.Responses, entries...)
+				pairsignal.Answered(ctx, len(entries))
 				continue
 			}
 			for _, res := range wild.InvokeAuthorized(ctx, subject, wp, inv.Fields, g.wildcardTarget) {
@@ -813,6 +816,7 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 					continue
 				}
 				ir.Responses = append(ir.Responses, resultEntry(inv, res))
+				pairsignal.Answered(ctx, 1)
 			}
 			continue
 		}
@@ -826,6 +830,7 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 		}
 		if status := g.concrete(at); !status.IsSuccess() {
 			ir.Responses = append(ir.Responses, pathStatusEntry(inv, at, status))
+			pairsignal.Answered(ctx, 1)
 			continue
 		}
 		// Fields the reader rejected never reach the cluster server: the
@@ -835,6 +840,7 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 		if !inv.DecodeStatus.IsSuccess() {
 			g.refuse(at, inv.DecodeStatus, pairsignal.OriginValidation)
 			ir.Responses = append(ir.Responses, pathStatusEntry(inv, at, inv.DecodeStatus))
+			pairsignal.Answered(ctx, 1)
 			continue
 		}
 		res := d.Invoke(ctx, subject, at, inv.Fields)
@@ -843,6 +849,7 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 			continue
 		}
 		ir.Responses = append(ir.Responses, resultEntry(inv, res))
+		pairsignal.Answered(ctx, 1)
 	}
 	return ir
 }

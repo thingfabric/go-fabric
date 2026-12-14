@@ -47,8 +47,12 @@ const (
 )
 
 // Mark is the origin of one element's status and how long its handler
-// ran. Element is the command or attribute id.
+// ran. Index is the element's place in the request's list (an Invoke's
+// command, a Write's data element), Element the command or attribute id:
+// two data elements on one attribute — a list replaced and appended to in
+// one Write — keep a mark each.
 type Mark struct {
+	Index    int
 	Endpoint uint16
 	Cluster  uint32
 	Element  uint32
@@ -64,15 +68,23 @@ type Mark struct {
 
 // Trace collects the marks of one request. The interaction model and the
 // dispatcher mark into the trace the bridge puts into the request's
-// context ([WithTrace]); without one, marking does nothing.
+// context ([WithTrace]); without one, marking does nothing. The
+// interaction model names the element it works on ([Enter]) and each
+// response entry it appends for it ([Answered]), so a response entry
+// finds its element's mark and its place in the request ([Trace.IndexOf]).
 type Trace struct {
-	now   func() time.Time
-	mu    sync.Mutex
-	marks []Mark
+	now     func() time.Time
+	mu      sync.Mutex
+	cur     int
+	marks   []Mark
+	answers []int
+	dropped int
+	end     Origin
 }
 
-// maxMarks bounds a trace: a request's paths are bounded by the
-// interaction's path limit, and a trace beyond it keeps the first.
+// maxMarks bounds a trace's marks and its answered entries: a request's
+// paths are bounded by the interaction's path limit, and a trace beyond
+// it keeps the first and counts the rest ([Trace.Dropped]).
 const maxMarks = 256
 
 type traceKey struct{}
@@ -87,6 +99,44 @@ func WithTrace(ctx context.Context, now func() time.Time) (context.Context, *Tra
 func traceOf(ctx context.Context) *Trace {
 	t, _ := ctx.Value(traceKey{}).(*Trace)
 	return t
+}
+
+// Enter names the request element the marks that follow belong to: its
+// index in the request's list.
+func Enter(ctx context.Context, index int) {
+	if t := traceOf(ctx); t != nil {
+		t.mu.Lock()
+		t.cur = index
+		t.mu.Unlock()
+	}
+}
+
+// Answered records that n response entries were appended for the
+// current element, in the response's order.
+func Answered(ctx context.Context, n int) {
+	t := traceOf(ctx)
+	if t == nil || n <= 0 {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for range n {
+		if len(t.answers) >= maxMarks {
+			t.dropped++
+			continue
+		}
+		t.answers = append(t.answers, t.cur)
+	}
+}
+
+// MarkEnd records origin as the creator of the status that ended the
+// interaction as a whole (an im.WriteResponse's Status).
+func MarkEnd(ctx context.Context, origin Origin) {
+	if t := traceOf(ctx); t != nil {
+		t.mu.Lock()
+		t.end = origin
+		t.mu.Unlock()
+	}
 }
 
 // MarkOrigin records origin as the creator of the status of the element
@@ -112,43 +162,90 @@ func BeginHandler(ctx context.Context, endpoint uint16, cluster, element uint32)
 	if t == nil || t.now == nil {
 		return func() {}
 	}
+	t.mu.Lock()
+	index := t.cur
+	t.mu.Unlock()
 	start := t.now()
 	return func() {
 		d := t.now().Sub(start)
-		t.update(endpoint, cluster, element, func(m *Mark) { m.Handler += d })
+		t.updateAt(index, endpoint, cluster, element, func(m *Mark) { m.Handler += d })
 	}
 }
 
 func (t *Trace) update(endpoint uint16, cluster, element uint32, fn func(*Mark)) {
 	t.mu.Lock()
+	index := t.cur
+	t.mu.Unlock()
+	t.updateAt(index, endpoint, cluster, element, fn)
+}
+
+func (t *Trace) updateAt(index int, endpoint uint16, cluster, element uint32, fn func(*Mark)) {
+	t.mu.Lock()
 	defer t.mu.Unlock()
 	for i := range t.marks {
-		if m := &t.marks[i]; m.Endpoint == endpoint && m.Cluster == cluster && m.Element == element {
+		if m := &t.marks[i]; m.Index == index && m.Endpoint == endpoint && m.Cluster == cluster && m.Element == element {
 			fn(m)
 			return
 		}
 	}
 	if len(t.marks) >= maxMarks {
+		t.dropped++
 		return
 	}
-	m := Mark{Endpoint: endpoint, Cluster: cluster, Element: element}
+	m := Mark{Index: index, Endpoint: endpoint, Cluster: cluster, Element: element}
 	fn(&m)
 	t.marks = append(t.marks, m)
 }
 
-// Of is the mark of the element, false for one nothing marked.
-func (t *Trace) Of(endpoint uint16, cluster, element uint32) (Mark, bool) {
+// Of is the mark of the element at index, false for one nothing marked.
+func (t *Trace) Of(index int, endpoint uint16, cluster, element uint32) (Mark, bool) {
 	if t == nil {
 		return Mark{}, false
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for _, m := range t.marks {
-		if m.Endpoint == endpoint && m.Cluster == cluster && m.Element == element {
+		if m.Index == index && m.Endpoint == endpoint && m.Cluster == cluster && m.Element == element {
 			return m, true
 		}
 	}
 	return Mark{}, false
+}
+
+// IndexOf is the request element the response entry at position i was
+// appended for, false when the trace did not record it.
+func (t *Trace) IndexOf(i int) (int, bool) {
+	if t == nil {
+		return 0, false
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if i < 0 || i >= len(t.answers) {
+		return 0, false
+	}
+	return t.answers[i], true
+}
+
+// End is the origin of the status that ended the interaction as a whole,
+// false when none was marked.
+func (t *Trace) End() (Origin, bool) {
+	if t == nil {
+		return "", false
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.end, t.end != ""
+}
+
+// Dropped is how many marks and answered entries the trace's bound left
+// out.
+func (t *Trace) Dropped() int {
+	if t == nil {
+		return 0
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.dropped
 }
 
 // Canon renders a scalar attribute value for comparison: a bool, a

@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/internal/valueenc"
@@ -39,14 +40,6 @@ func (b *Bridge) commandTrace(ctx context.Context) (context.Context, *pairsignal
 		return ctx, nil
 	}
 	return pairsignal.WithTrace(ctx, b.clk().Now)
-}
-
-// elementKey names one element of a request: a command or an attribute
-// at an endpoint.
-type elementKey struct {
-	endpoint datatype.EndpointNumber
-	cluster  datatype.ClusterID
-	element  uint32
 }
 
 // toggleExpect marks a command whose implied value is the opposite of the
@@ -98,24 +91,34 @@ func canonOr(v any) string {
 	return s
 }
 
-// readCanon is the attribute's value as [pairsignal.Canon] renders it,
-// read without an access check (as [readCluster]); false when it does
-// not read or is no scalar.
-func readCanon(ctx context.Context, d im.Dispatcher, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) (string, bool) {
-	path := im.ConcreteAttributePath{Endpoint: endpoint, Cluster: cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	return canonRead(d.Read(ctx, contract.InternalSubject(), path))
-}
-
-// canonRead is [pairsignal.Canon] of the one value a concrete read
-// returned: "null" for a null, false for another status or no result.
-func canonRead(res []im.ReadResult) (string, bool) {
-	if len(res) == 0 || res[0].Status != contract.StatusSuccess {
+// heldCanon is the attribute's value as [pairsignal.Canon] renders it,
+// read from its server only when the server holds its attribute state
+// itself (contract.AttributeChangeNotifier): a server that may ask the
+// host is not read, so recording adds no host round trip to a request.
+// false when it is not read or is no scalar.
+func (b *Bridge) heldCanon(ctx context.Context, ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) (string, bool) {
+	topo := b.Topology()
+	if topo == nil {
 		return "", false
 	}
-	if res[0].Value.IsNull {
-		return "null", true
+	e := topo.FindByID(ep)
+	if e == nil {
+		return "", false
 	}
-	return pairsignal.Canon(res[0].Value.Value)
+	for _, srv := range endpoint.ClusterServers(e) {
+		if srv == nil || srv.MatterDescribe().ID != cluster {
+			continue
+		}
+		if _, held := srv.(contract.AttributeChangeNotifier); !held {
+			return "", false
+		}
+		v, ok := srv.MatterRead(contract.WithSubject(ctx, contract.InternalSubject()), attr)
+		if !ok {
+			return "", false
+		}
+		return pairsignal.Canon(v)
+	}
+	return "", false
 }
 
 // secretAttribute reports an attribute the model marks secret, or one
@@ -125,12 +128,13 @@ func secretAttribute(cluster datatype.ClusterID, attr datatype.AttributeID) bool
 }
 
 // invokeTargets reads, before req runs, the attribute each concrete
-// command of it implies; nil without a recorder.
-func (b *Bridge) invokeTargets(ctx context.Context, d im.Dispatcher, req im.InvokeRequest) map[elementKey]*pairsignal.Target {
-	if !b.pairSignalsOn() || d == nil {
+// command of it implies, by the command's index in req; nil without a
+// recorder.
+func (b *Bridge) invokeTargets(ctx context.Context, req im.InvokeRequest) map[int]*pairsignal.Target {
+	if !b.pairSignalsOn() {
 		return nil
 	}
-	out := map[elementKey]*pairsignal.Target{}
+	var out map[int]*pairsignal.Target
 	for i := range req.Invokes {
 		inv := &req.Invokes[i]
 		at, ok := inv.Path.(im.ConcreteCommandPath)
@@ -141,27 +145,29 @@ func (b *Bridge) invokeTargets(ctx context.Context, d im.Dispatcher, req im.Invo
 		if !ok {
 			continue
 		}
-		before, ok := readCanon(ctx, d, at.Endpoint, at.Cluster, attr)
+		before, ok := b.heldCanon(ctx, at.Endpoint, at.Cluster, attr)
 		if !ok {
 			continue
 		}
 		if expect == toggleExpect {
 			expect = map[string]string{"true": "false", "false": "true"}[before]
 		}
-		out[elementKey{at.Endpoint, at.Cluster, uint32(at.Command)}] = &pairsignal.Target{
-			Cluster: uint32(at.Cluster), Attribute: uint32(attr), Before: before, Expect: expect,
+		if out == nil {
+			out = map[int]*pairsignal.Target{}
 		}
+		out[i] = &pairsignal.Target{Cluster: uint32(at.Cluster), Attribute: uint32(attr), Before: before, Expect: expect}
 	}
 	return out
 }
 
 // writeTargets reads, before req runs, each concretely written scalar
-// attribute that holds no secret; nil without a recorder.
-func (b *Bridge) writeTargets(ctx context.Context, d im.Dispatcher, req im.WriteRequest) map[elementKey]*pairsignal.Target {
-	if !b.pairSignalsOn() || d == nil {
+// attribute that holds no secret, by its data element's index in req;
+// nil without a recorder.
+func (b *Bridge) writeTargets(ctx context.Context, req im.WriteRequest) map[int]*pairsignal.Target {
+	if !b.pairSignalsOn() {
 		return nil
 	}
-	out := map[elementKey]*pairsignal.Target{}
+	var out map[int]*pairsignal.Target
 	for i := range req.Writes {
 		w := &req.Writes[i]
 		p := w.Path
@@ -175,13 +181,14 @@ func (b *Bridge) writeTargets(ctx context.Context, d im.Dispatcher, req im.Write
 				continue
 			}
 		}
-		before, ok := readCanon(ctx, d, p.Endpoint, p.Cluster, p.Attribute)
+		before, ok := b.heldCanon(ctx, p.Endpoint, p.Cluster, p.Attribute)
 		if !ok {
 			continue
 		}
-		out[elementKey{p.Endpoint, p.Cluster, uint32(p.Attribute)}] = &pairsignal.Target{
-			Cluster: uint32(p.Cluster), Attribute: uint32(p.Attribute), Before: before, Expect: expect,
+		if out == nil {
+			out = map[int]*pairsignal.Target{}
 		}
+		out[i] = &pairsignal.Target{Cluster: uint32(p.Cluster), Attribute: uint32(p.Attribute), Before: before, Expect: expect}
 	}
 	return out
 }
@@ -219,7 +226,7 @@ func payloadSummary(model *spec.Field, encoded []byte, err error) *pairsignal.Pa
 		red.EncodeTLV(enc, tag)
 		return nil
 	}); err == nil {
-		p.Redacted = raw
+		p.Scrubbed = raw
 	}
 	if j, err := spec.DecodeJSON(nil, red); err == nil {
 		p.Value = string(j)
@@ -286,10 +293,12 @@ func attributeModel(cluster datatype.ClusterID, attr datatype.AttributeID) *spec
 }
 
 // interactionEvent is the [pairsignal.Interaction] of one answered
-// element, its origin and handler time from the trace.
-func interactionEvent(op string, subject contract.Subject, sessionID datatype.SessionID, k elementKey, status im.StatusIB, trace *pairsignal.Trace, target *pairsignal.Target) pairsignal.Event {
+// element at path (ep, cluster, element), the request's element index
+// (-1 when the trace did not record it), its origin and handler time from
+// the trace.
+func interactionEvent(op string, subject contract.Subject, sessionID datatype.SessionID, ep datatype.EndpointNumber, cluster datatype.ClusterID, element uint32, index int, status im.StatusIB, trace *pairsignal.Trace, target *pairsignal.Target) pairsignal.Event {
 	e := pairsignal.Event{
-		Kind: pairsignal.Interaction, Op: op, Endpoint: uint16(k.endpoint), Cluster: uint32(k.cluster), Element: k.element,
+		Kind: pairsignal.Interaction, Op: op, Endpoint: uint16(ep), Cluster: uint32(cluster), Element: element,
 		Status: uint8(status.Status), FabricIndex: uint8(subject.Fabric), PeerNodeID: uint64(subject.NodeID),
 		SessionID: uint16(sessionID), PASE: subject.IsPASE(), Timed: subject.Timed, Target: target,
 	}
@@ -297,7 +306,7 @@ func interactionEvent(op string, subject contract.Subject, sessionID datatype.Se
 		c := status.ClusterStatus
 		e.ClusterCode = &c
 	}
-	if m, ok := trace.Of(uint16(k.endpoint), uint32(k.cluster), k.element); ok {
+	if m, ok := trace.Of(index, uint16(ep), uint32(cluster), element); ok {
 		e.Duration, e.HostError, e.DebugText = m.Handler, m.HostError, m.Text
 		if !status.Status.IsSuccess() || status.HasClusterStatus {
 			e.Origin = m.Origin
@@ -306,88 +315,125 @@ func interactionEvent(op string, subject contract.Subject, sessionID datatype.Se
 	return e
 }
 
+// requestIndex is the request element the response entry at i answers
+// ([pairsignal.Trace.IndexOf]), -1 when the trace did not record it.
+func requestIndex(trace *pairsignal.Trace, i int) int {
+	if idx, ok := trace.IndexOf(i); ok {
+		return idx
+	}
+	return -1
+}
+
 // signalInvoke hands the recorder every answered command of req: its
 // status with the origin, the handler's run, the request's and the
-// response's summaries and the attribute it implies.
-func (b *Bridge) signalInvoke(trace *pairsignal.Trace, subject contract.Subject, sessionID datatype.SessionID, req im.InvokeRequest, resp im.InvokeResponse, targets map[elementKey]*pairsignal.Target) {
+// response's summaries (built by the recorder, [pairsignal.Event].Payloads)
+// and the attribute it implies.
+func (b *Bridge) signalInvoke(trace *pairsignal.Trace, subject contract.Subject, sessionID datatype.SessionID, req im.InvokeRequest, resp im.InvokeResponse, targets map[int]*pairsignal.Target) {
 	if trace == nil || !b.pairSignalsOn() {
 		return
 	}
+	dropped := trace.Dropped()
 	for i := range resp.Responses {
 		ent := &resp.Responses[i]
-		k := elementKey{ent.Path.Endpoint, ent.Path.Cluster, uint32(ent.Path.Command)}
 		status := im.StatusIB{Status: contract.StatusSuccess}
 		if ent.IsStatus {
 			status = ent.Status
 		}
-		e := interactionEvent(pairsignal.OpInvoke, subject, sessionID, k, status, trace, targets[k])
-		reqModel, respModel := commandModels(ent.Path.Cluster, ent.Path.Command)
-		for j := range req.Invokes {
-			inv := &req.Invokes[j]
-			if inv.Path != nil && inv.Path.ClusterID() == ent.Path.Cluster && inv.Path.CommandID() == ent.Path.Command &&
-				(!ent.HasCommandRef || !inv.HasCommandRef || inv.CommandRef == ent.CommandRef) {
-				raw, err := encodeFields(inv.Fields)
-				e.Payload = payloadSummary(reqModel, raw, err)
-				break
-			}
+		idx := requestIndex(trace, i)
+		var target *pairsignal.Target
+		if idx >= 0 {
+			target = targets[idx]
 		}
+		e := interactionEvent(pairsignal.OpInvoke, subject, sessionID, ent.Path.Endpoint, ent.Path.Cluster, uint32(ent.Path.Command), idx, status, trace, target)
+		var fields any
+		if idx >= 0 && idx < len(req.Invokes) {
+			fields = req.Invokes[idx].Fields
+		}
+		var response any
 		if ent.HasResponse {
-			raw, err := encodeFields(ent.Response)
-			e.Answer = payloadSummary(respModel, raw, err)
+			response = ent.Response
 		}
+		cluster, command, hasFields, hasResponse := ent.Path.Cluster, ent.Path.Command, idx >= 0, ent.HasResponse
+		e.Payloads = func() (request, answer *pairsignal.Payload) {
+			reqModel, respModel := commandModels(cluster, command)
+			if hasFields {
+				raw, err := encodeFields(fields)
+				request = payloadSummary(reqModel, raw, err)
+			}
+			if hasResponse {
+				raw, err := encodeFields(response)
+				answer = payloadSummary(respModel, raw, err)
+			}
+			return request, answer
+		}
+		e.Count, dropped = dropped, 0
 		b.pairSignal(e)
 	}
 }
 
 // signalWrite hands the recorder every answered attribute of req: its
 // status with the origin, the handler's run, the written value's summary
-// and the value before.
-func (b *Bridge) signalWrite(trace *pairsignal.Trace, subject contract.Subject, sessionID datatype.SessionID, req im.WriteRequest, resp im.WriteResponse, targets map[elementKey]*pairsignal.Target) {
+// (built by the recorder) and the value before.
+func (b *Bridge) signalWrite(trace *pairsignal.Trace, subject contract.Subject, sessionID datatype.SessionID, req im.WriteRequest, resp im.WriteResponse, targets map[int]*pairsignal.Target) {
 	if trace == nil || !b.pairSignalsOn() {
 		return
 	}
+	dropped := trace.Dropped()
 	for i := range resp.Responses {
 		r := &resp.Responses[i]
-		k := elementKey{r.Path.Endpoint, r.Path.Cluster, uint32(r.Path.Attribute)}
-		e := interactionEvent(pairsignal.OpWrite, subject, sessionID, k, r.Status, trace, targets[k])
-		for j := range req.Writes {
-			w := &req.Writes[j]
-			if w.Path.Cluster == r.Path.Cluster && w.Path.Attribute == r.Path.Attribute && (!w.Path.HasEndpoint || w.Path.Endpoint == r.Path.Endpoint) {
-				raw, err := encodeValueIsolated(w.Value)
-				e.Payload = payloadSummary(attributeModel(r.Path.Cluster, r.Path.Attribute), raw, err)
-				break
+		idx := requestIndex(trace, i)
+		var target *pairsignal.Target
+		if idx >= 0 {
+			target = targets[idx]
+		}
+		e := interactionEvent(pairsignal.OpWrite, subject, sessionID, r.Path.Endpoint, r.Path.Cluster, uint32(r.Path.Attribute), idx, r.Status, trace, target)
+		if idx >= 0 && idx < len(req.Writes) {
+			value, cluster, attr := req.Writes[idx].Value, r.Path.Cluster, r.Path.Attribute
+			e.Payloads = func() (request, _ *pairsignal.Payload) {
+				raw, err := encodeValueIsolated(value)
+				return payloadSummary(attributeModel(cluster, attr), raw, err), nil
 			}
 		}
+		e.Count, dropped = dropped, 0
 		b.pairSignal(e)
 	}
 }
 
 // signalRefused hands the recorder a Write or an Invoke refused as a
 // whole with status: origin the layer, endpoints the concrete endpoints
-// it named, lateBy how late a timed action came after its window.
-func (b *Bridge) signalRefused(op string, sessionID datatype.SessionID, status contract.Status, origin pairsignal.Origin, endpoints []uint16, lateBy time.Duration) {
-	if !b.pairSignalsOn() || len(endpoints) == 0 {
+// it named (built only with a recorder), lateBy how late a timed action
+// came after its window.
+func (b *Bridge) signalRefused(op string, sessionID datatype.SessionID, status contract.Status, origin pairsignal.Origin, endpoints func() []uint16, lateBy time.Duration) {
+	if !b.pairSignalsOn() {
+		return
+	}
+	eps := endpoints()
+	if len(eps) == 0 {
 		return
 	}
 	subject := b.sessionSubject(sessionID, false)
 	b.pairSignal(pairsignal.Event{
-		Kind: pairsignal.InteractionRefused, Op: op, Status: uint8(status), Origin: origin, Endpoints: endpoints,
+		Kind: pairsignal.InteractionRefused, Op: op, Status: uint8(status), Origin: origin, Endpoints: eps,
 		FabricIndex: uint8(subject.Fabric), PeerNodeID: uint64(subject.NodeID), SessionID: uint16(sessionID), Duration: lateBy,
 	})
 }
 
 // signalEndpointsNamed hands the recorder the endpoints a request named
-// concretely, with the session's fabric.
-func (b *Bridge) signalEndpointsNamed(op string, sessionID datatype.SessionID, endpoints []uint16) {
-	if !b.pairSignalsOn() || len(endpoints) == 0 {
+// concretely (built only with a recorder), with the session's fabric.
+func (b *Bridge) signalEndpointsNamed(op string, sessionID datatype.SessionID, endpoints func() []uint16) {
+	if !b.pairSignalsOn() {
 		return
 	}
 	subject := b.sessionSubject(sessionID, false)
 	if subject.Fabric == 0 {
 		return
 	}
+	eps := endpoints()
+	if len(eps) == 0 {
+		return
+	}
 	b.pairSignal(pairsignal.Event{
-		Kind: pairsignal.EndpointsNamed, Op: op, Endpoints: endpoints,
+		Kind: pairsignal.EndpointsNamed, Op: op, Endpoints: eps,
 		FabricIndex: uint8(subject.Fabric), PeerNodeID: uint64(subject.NodeID), SessionID: uint16(sessionID),
 	})
 }
@@ -435,13 +481,14 @@ func attributeEndpoints(paths []im.ConcreteAttributePath) []uint16 {
 	return out
 }
 
-// carriesPartsList reports a report path list holding a Descriptor
-// PartsList.
-func carriesPartsList(paths []im.ConcreteAttributePath) bool {
+// partsListEndpoints are the endpoints whose Descriptor PartsList a
+// report's paths carry.
+func partsListEndpoints(paths []im.ConcreteAttributePath) []uint16 {
+	var out []uint16
 	for _, p := range paths {
-		if p.Cluster == descdef.ClusterID && (!p.HasAttribute || p.Attribute == descdef.AttrPartsList) {
-			return true
+		if p.HasEndpoint && p.Cluster == descdef.ClusterID && (!p.HasAttribute || p.Attribute == descdef.AttrPartsList) {
+			out = addEndpoint(out, p.Endpoint)
 		}
 	}
-	return false
+	return out
 }

@@ -148,9 +148,11 @@ type Payload struct {
 	Fields []string
 	// Size is the encoded size in bytes.
 	Size int
-	// Redacted is the encoded value with every secret replaced, for the
-	// recorder's keyed hash; nil when no model describes it.
-	Redacted []byte
+	// Scrubbed is the encoded value with every secret replaced, for the
+	// recorder's keyed hash; nil when no model describes it. (Secrets,
+	// not fabric scope: the dispatcher's fabric-scope mask is another
+	// matter, script/fabricscopecheck.)
+	Scrubbed []byte
 	// Value is the redacted value as untyped JSON (members keyed by field
 	// id), "" when no model describes it.
 	Value string
@@ -240,8 +242,8 @@ type Event struct {
 	Count int
 	// Instance is a DNS-SD instance name.
 	Instance string
-	// Op, Endpoint, Element, Origin, HostError, Endpoints, Payload, Answer
-	// and Target are an [Interaction]'s, an [InteractionRefused]'s and an
+	// Op, Endpoint, Element, Origin, HostError, Endpoints, Payloads and
+	// Target are an [Interaction]'s, an [InteractionRefused]'s and an
 	// [EndpointsNamed]'s.
 	Op        string
 	Endpoint  uint16
@@ -250,14 +252,22 @@ type Event struct {
 	HostError bool
 	Timed     bool
 	Endpoints []uint16
-	Payload   *Payload
-	Answer    *Payload
-	Target    *Target
-	// Parts reports, on a [ReportDelivered], that the report carried a
-	// Descriptor PartsList; Wildcard, on a [SubscriptionEstablished], that
-	// the subscription has an attribute path without an endpoint.
-	Parts    bool
-	Wildcard bool
+	// Payloads builds the summaries of the request's and the response's
+	// payload; the recorder calls it off the producer's goroutine, so the
+	// encoding and the redaction cost the request nothing. nil without
+	// one.
+	Payloads func() (request, response *Payload)
+	Target   *Target
+	// Parts are, on a [ReportDelivered], the endpoints whose Descriptor
+	// PartsList the report carried, Generated when its data was read; on a
+	// [SubscriptionEstablished], the endpoints whose PartsList a concrete
+	// path covers, AllParts that a path without an endpoint covers every
+	// endpoint's. Wildcard, on a [SubscriptionEstablished], reports an
+	// attribute path without an endpoint.
+	Parts     []uint16
+	Generated time.Time
+	AllParts  bool
+	Wildcard  bool
 }
 
 // Sink receives the events. It runs inline on the producer's goroutine,
