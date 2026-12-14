@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -107,6 +108,7 @@ func Accept(c GATTConnection, open func(conn *Conn) (handle func(msg []byte)), o
 	c.OnWrite(s.handleC1Write)
 	c.OnSubscribe(s.handleC2Subscribe)
 	c.OnUnsubscribe(s.handleC2Unsubscribe)
+	s.observe(Event{Kind: EventConnected})
 	go s.watch()
 	return nil
 }
@@ -140,6 +142,53 @@ type gattServer struct {
 	handle      func(msg []byte)
 	closing     bool
 	subscribing bool
+	// reason is why the connection is ending, the first one set
+	// ([gattServer.setReasonLocked]); closedOnce reports it once.
+	reason     CloseReason
+	closedOnce sync.Once
+}
+
+// observe hands e to [Options].Observe, stamped and named.
+func (s *gattServer) observe(e Event) {
+	if s.opts.Observe == nil {
+		return
+	}
+	e.At, e.Peer = s.clock.Now(), s.c.Remote()
+	s.opts.Observe(e)
+}
+
+// observeClosed reports the end once, with the first reason recorded:
+// this side's, else the session's own, else this side closing.
+func (s *gattServer) observeClosed() {
+	s.closedOnce.Do(func() {
+		s.mu.Lock()
+		r := s.reason
+		session := s.session
+		s.mu.Unlock()
+		if r == "" {
+			r = session.closeReason()
+		}
+		if r == "" {
+			r = CloseAppClosed
+		}
+		s.observe(Event{Kind: EventClosed, Reason: r})
+	})
+}
+
+// setReasonLocked records why the connection ends; the first reason
+// stays. Caller holds s.mu.
+func (s *gattServer) setReasonLocked(r CloseReason) {
+	if s.reason == "" {
+		s.reason = r
+	}
+}
+
+// closeFor closes the connection for r.
+func (s *gattServer) closeFor(r CloseReason) {
+	s.mu.Lock()
+	s.setReasonLocked(r)
+	s.mu.Unlock()
+	s.close()
 }
 
 // isHandshakeRequest is matter.js's test for a handshake request on C1:
@@ -167,6 +216,11 @@ func (s *gattServer) handleC1Write(data []byte) {
 		s.handshake = data
 		s.mu.Unlock()
 		s.log.Debug("matter.btp.handshake_request", slog.String("peer", s.c.Remote()))
+		if s.opts.Observe != nil {
+			if req, err := DecodeHandshakeRequest(data); err == nil {
+				s.observe(Event{Kind: EventHandshakeRequest, Versions: req.Versions, RequestMTU: req.ATTMTU, Window: int(req.ClientWindowSize)})
+			}
+		}
 		return
 	}
 	session := s.session
@@ -243,6 +297,12 @@ func (s *gattServer) subscribe(attMTU int) bool {
 		// is only logged (BlenoBleServer.ts:76-78) and keeps the
 		// connection with no timer left.
 		s.log.Warn("matter.btp.session_failed", slog.String("peer", s.c.Remote()), slog.Any("err", err))
+		var pe *ProtocolError
+		if errors.As(err, &pe) && strings.HasPrefix(pe.Message, "No supported BTP version") {
+			s.setReasonLocked(CloseIncompatibleVersions)
+		} else {
+			s.setReasonLocked(CloseProtocolError)
+		}
 		return false
 	}
 	// The timer stops once the session exists; one that fired meanwhile
@@ -252,6 +312,11 @@ func (s *gattServer) subscribe(attMTU int) bool {
 	s.session = session
 	conn := NewConn(session, Addr{Peripheral: s.c.Remote()})
 	s.handle = s.open(conn)
+	if s.opts.Observe != nil {
+		// Off the lock: the observer must not run under it.
+		ev := Event{Kind: EventSession, LinkMTU: attMTU, SegmentSize: session.FragmentSize(), Window: session.WindowSize()}
+		go s.observe(ev)
+	}
 	// A close the session starts itself (the acknowledgement timeout, a
 	// protocol violation) drops the connection through its Disconnect
 	// callback (:313, :326).
@@ -261,7 +326,7 @@ func (s *gattServer) subscribe(attMTU int) bool {
 // handleC2Unsubscribe is the C2 unsubscribe: the server closes (:81-84).
 func (s *gattServer) handleC2Unsubscribe() {
 	s.log.Debug("matter.btp.c2_unsubscribe", slog.String("peer", s.c.Remote()))
-	s.close()
+	s.closeFor(CloseCentralUnsubscribed)
 }
 
 // indicate is the session's write callback: an indication on C2 that
@@ -331,6 +396,7 @@ func (s *gattServer) close() {
 	if session != nil {
 		_ = session.Close()
 	}
+	s.observeClosed()
 }
 
 // watch closes the session when the connection drops — the platform's
@@ -339,6 +405,9 @@ func (s *gattServer) watch() {
 	<-s.c.Disconnected()
 	s.cancel()
 	s.mu.Lock()
+	if !s.closing {
+		s.setReasonLocked(CloseRemoteDisconnected)
+	}
 	s.closing = true
 	s.stopTimerLocked()
 	s.settled.Broadcast()
@@ -347,6 +416,7 @@ func (s *gattServer) watch() {
 	if session != nil {
 		_ = session.Close()
 	}
+	s.observeClosed()
 }
 
 // startTimerLocked starts the handshake timer at the accept ([Accept];
@@ -368,7 +438,7 @@ func (s *gattServer) startTimerLocked() {
 			return
 		}
 		s.log.Warn("matter.btp.handshake_timeout", slog.String("peer", s.c.Remote()))
-		s.close()
+		s.closeFor(CloseHandshakeTimeout)
 	})
 }
 
