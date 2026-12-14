@@ -6454,7 +6454,7 @@
       "identifier": "TestPeerCloseSessionOnPASEEndsTheFailSafe",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_close_failsafe_parity_matterjs_test.go",
-      "line": 39
+      "line": 41
     },
     {
       "package": "bridge",
