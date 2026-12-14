@@ -239,6 +239,13 @@ var variableKeySites = map[string][]string{
 	"controller/ca/persist.go:SettingStore.save": {"controller.ca", "controller.ca.fabric"},
 	// SettingStore.Key: the host's
 	"dcl/store.go:SettingStore.Save": nil,
+	// Keeper.ReportKey and Keeper.IndexKey under the role's prefix:
+	// "controller.diagreport." (controller/diagreport_keep.go) and
+	// "node.diagreport." (node/diagreport.go)
+	"internal/diagrecord/keep.go:Keeper.persist": {
+		"controller.diagreport.index", "controller.diagreport.report.<id>",
+		"node.diagreport.index", "node.diagreport.report.<id>",
+	},
 	// nonVolatileKey: nonVolatileKeyRoot + key or "@" + the endpoint
 	// number, the cluster and the attribute; or bridgedUserLabelKeyRoot + key
 	"node/nonvolatile.go:nonVolatile.PersistWrite": {

@@ -61,6 +61,7 @@ import (
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/internal/commissionbound"
+	"thingfabric.dev/go-fabric/internal/diagrecord"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/thread/brdiscovery"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -362,8 +363,8 @@ type Controller struct {
 	// captures are the running pairing recorders the log handler copies
 	// records to, reports the kept diagnostic reports (diagreport.go,
 	// diagreport_keep.go); injectedClock is Config.Clock set.
-	captures      *captureHub
-	reports       *reportKeeper
+	captures      *diagrecord.Hub
+	reports       *diagrecord.Keeper
 	injectedClock bool
 	// keepCodes is Config.KeepOnboardingCodes.
 	keepCodes bool
@@ -510,8 +511,8 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	// Every logger of the stack goes through the capture handler: while a
 	// pairing runs, its records reach the attempt's report at debug level,
 	// whatever the host's level (diagreport.go).
-	captures := &captureHub{}
-	log = slog.New(newCaptureHandler(log.Handler(), captures))
+	captures := &diagrecord.Hub{}
+	log = slog.New(diagrecord.NewHandler(log.Handler(), captures))
 	listen := cfg.Listen
 	if listen == "" {
 		listen = "[::]:0"
@@ -626,7 +627,7 @@ func (c *Controller) openState(ctx context.Context, cfg Config, log *slog.Logger
 		return err
 	}
 	c.reports = newReportKeeper(c.st, log)
-	return c.reports.load(ctx)
+	return c.reports.Load(ctx)
 }
 
 func (c *Controller) openRegistry(ctx context.Context, cfg Config, fabrics []*Fabric, clk Clock, log *slog.Logger) error {
@@ -1470,7 +1471,7 @@ func (c *Controller) runPairing(ctx context.Context, opts PairOptions, prepare f
 	if report != nil && c.reports != nil {
 		rec.hostSections(context.WithoutCancel(ctx), report)
 		reportID = report.ID
-		c.reports.add(context.WithoutCancel(ctx), report)
+		c.reports.Add(context.WithoutCancel(ctx), report)
 	}
 	switch {
 	case err != nil:

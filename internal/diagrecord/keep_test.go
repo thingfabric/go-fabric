@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-package controller
+package diagrecord
 
 import (
 	"context"
@@ -20,7 +20,7 @@ import (
 // keeperStore is a migrated store on a fresh database.
 func keeperStore(t *testing.T) *store.Store {
 	t.Helper()
-	db, err := store.OpenSQLite(filepath.Join(t.TempDir(), "controller.db"))
+	db, err := store.OpenSQLite(filepath.Join(t.TempDir(), "role.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,18 +44,18 @@ func keptReport(i int) *diagreport.Report {
 func TestReportKeeperConcurrentSaves(t *testing.T) {
 	t.Parallel()
 	st := keeperStore(t)
-	k := newReportKeeper(st, slog.New(slog.DiscardHandler))
+	k := NewKeeper(st, slog.New(slog.DiscardHandler), "role.diagreport.", "matter.role.diagreport")
 	ctx := context.Background()
 	var wg sync.WaitGroup
-	for i := range 2 * KeptDiagnosticReports {
-		wg.Go(func() { k.add(ctx, keptReport(i)) })
+	for i := range 2 * Kept {
+		wg.Go(func() { k.Add(ctx, keptReport(i)) })
 	}
 	wg.Wait()
-	kept := k.summaries("")
-	if len(kept) != KeptDiagnosticReports {
+	kept := k.Summaries("")
+	if len(kept) != Kept {
 		t.Fatalf("kept %d", len(kept))
 	}
-	raw, ok, err := st.GetSetting(ctx, store.Setting(diagReportIndexKey))
+	raw, ok, err := st.GetSetting(ctx, k.IndexKey())
 	if err != nil || !ok {
 		t.Fatalf("index %v %v", ok, err)
 	}
@@ -70,35 +70,35 @@ func TestReportKeeperConcurrentSaves(t *testing.T) {
 		if id != kept[i].ID {
 			t.Fatalf("index %v, kept %+v", index, kept)
 		}
-		if _, ok, err := st.GetSetting(ctx, store.Setting(diagReportKeyPrefix+id)); err != nil || !ok {
+		if _, ok, err := st.GetSetting(ctx, k.ReportKey(id)); err != nil || !ok {
 			t.Fatalf("report %s orphaned by the index: %v %v", id, ok, err)
 		}
 	}
-	again := newReportKeeper(st, slog.New(slog.DiscardHandler))
-	if err := again.load(ctx); err != nil || len(again.summaries("")) != KeptDiagnosticReports {
-		t.Fatalf("reload %d, %v", len(again.summaries("")), err)
+	again := NewKeeper(st, slog.New(slog.DiscardHandler), "role.diagreport.", "matter.role.diagreport")
+	if err := again.Load(ctx); err != nil || len(again.Summaries("")) != Kept {
+		t.Fatalf("reload %d, %v", len(again.Summaries("")), err)
 	}
 }
 
 // TestReportKeeperSkipsAnUnreadableReport: a stored report that does not
-// parse is skipped with a log line; the controller starts with the rest.
+// parse is skipped with a log line; the role starts with the rest.
 func TestReportKeeperSkipsAnUnreadableReport(t *testing.T) {
 	t.Parallel()
 	st := keeperStore(t)
 	ctx := context.Background()
 	good, _ := json.Marshal(keptReport(1))
 	if err := st.SetSettings(ctx, map[store.SettingKey]string{
-		store.Setting(diagReportIndexKey):          `["bad","r01"]`,
-		store.Setting(diagReportKeyPrefix + "bad"): "{",
-		store.Setting(diagReportKeyPrefix + "r01"): string(good),
+		store.Setting("role.diagreport.index"):      `["bad","r01"]`,
+		store.Setting("role.diagreport.report.bad"): "{",
+		store.Setting("role.diagreport.report.r01"): string(good),
 	}); err != nil {
 		t.Fatal(err)
 	}
-	k := newReportKeeper(st, slog.New(slog.DiscardHandler))
-	if err := k.load(ctx); err != nil {
+	k := NewKeeper(st, slog.New(slog.DiscardHandler), "role.diagreport.", "matter.role.diagreport")
+	if err := k.Load(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if s := k.summaries(""); len(s) != 1 || s[0].ID != "r01" {
+	if s := k.Summaries(""); len(s) != 1 || s[0].ID != "r01" {
 		t.Fatalf("loaded %+v", s)
 	}
 }
@@ -108,30 +108,44 @@ func TestReportKeeperSkipsAnUnreadableReport(t *testing.T) {
 // adds nothing; the others' sections arrive in registration order.
 func TestReportKeeperSectionSources(t *testing.T) {
 	t.Parallel()
-	k := newReportKeeper(nil, slog.New(slog.DiscardHandler))
+	k := NewKeeper(nil, slog.New(slog.DiscardHandler), "role.diagreport.", "matter.role.diagreport")
 	release := make(chan struct{})
 	defer close(release)
-	k.addSource(diagreport.KindPairing, func(context.Context, *diagreport.Report) []diagreport.Section {
+	k.AddSource(diagreport.KindPairing, func(context.Context, *diagreport.Report) []diagreport.Section {
 		return []diagreport.Section{{Title: "first"}}
 	})
-	k.addSource(diagreport.KindPairing, func(context.Context, *diagreport.Report) []diagreport.Section {
+	k.AddSource(diagreport.KindPairing, func(context.Context, *diagreport.Report) []diagreport.Section {
 		<-release // ignores its context
 		return []diagreport.Section{{Title: "late"}}
 	})
-	k.addSource(diagreport.KindPairing, func(context.Context, *diagreport.Report) []diagreport.Section {
+	k.AddSource(diagreport.KindPairing, func(context.Context, *diagreport.Report) []diagreport.Section {
 		panic("host bug")
 	})
-	k.addSource(diagreport.KindPairing, func(_ context.Context, r *diagreport.Report) []diagreport.Section {
+	k.AddSource(diagreport.KindPairing, func(_ context.Context, r *diagreport.Report) []diagreport.Section {
 		r.ID = "changed" // its own copy
 		return []diagreport.Section{{Title: "last"}}
 	})
 	r := keptReport(1)
 	start := time.Now()
-	got := k.sections(context.Background(), r)
+	got := k.Sections(context.Background(), r)
 	if took := time.Since(start); took < sectionTimeout || took > sectionTimeout+5*time.Second {
 		t.Fatalf("took %v", took)
 	}
 	if len(got) != 2 || got[0].Title != "first" || got[1].Title != "last" || r.ID != "r01" {
 		t.Fatalf("sections %+v, id %s", got, r.ID)
+	}
+}
+
+// TestBounded: the first KeepHead and the last KeepTail entries are kept,
+// the middle counted.
+func TestBounded(t *testing.T) {
+	t.Parallel()
+	var b Bounded[int]
+	for i := range KeepHead + KeepTail + 10 {
+		b.Add(i)
+	}
+	items := b.Items()
+	if b.Dropped != 10 || items[0] != 0 || items[len(items)-1] != KeepHead+KeepTail+9 || items[KeepHead] != KeepHead+10 {
+		t.Fatalf("bounded dropped %d, items %d…%d", b.Dropped, items[0], items[len(items)-1])
 	}
 }

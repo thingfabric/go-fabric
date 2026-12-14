@@ -72,10 +72,10 @@ func PeerSubscriptions(c *Controller) []*interaction.Subscription {
 // diagnostic reports: their heads, newest first.
 func LoadDiagnosticReports(ctx context.Context, db *sql.DB) ([]diagreport.Summary, error) {
 	k := newReportKeeper(store.New(db), slog.Default())
-	if err := k.load(ctx); err != nil {
+	if err := k.Load(ctx); err != nil {
 		return nil, err
 	}
-	return k.summaries(""), nil
+	return k.Summaries(""), nil
 }
 
 // DeviceAtForTest is a device at ip and port, for a package test.

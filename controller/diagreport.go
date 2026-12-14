@@ -5,21 +5,15 @@ package controller
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/x509"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"net/netip"
-	"os"
-	"runtime"
-	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"thingfabric.dev/go-fabric/client/discovery"
@@ -33,22 +27,9 @@ import (
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/internal/attestids"
+	"thingfabric.dev/go-fabric/internal/diagrecord"
 	"thingfabric.dev/go-fabric/internal/exchangeseam"
 	"thingfabric.dev/go-fabric/thread"
-)
-
-// reportAttr is the log attribute that binds a record to one recorder:
-// the pairing path's own loggers carry it, so a record of one attempt
-// does not enter another's capture. A record without it enters every
-// running capture.
-const reportAttr = "diag_report"
-
-// The recorder's bounds while an attempt runs: the first and the last
-// entries of each list are kept, the middle counted as dropped; the
-// report's JSON is cut to [diagreport.MaxBytes] at the end.
-const (
-	keepHead = 500
-	keepTail = 2500
 )
 
 // pairRecorder records one pairing attempt (Pair or PairDiscovered) into
@@ -76,8 +57,8 @@ type pairRecorder struct {
 	opNode       uint64
 	searchStart  time.Time
 	node         *client.Node
-	msgs         bounded[diagreport.Message]
-	logs         bounded[diagreport.LogRecord]
+	msgs         diagrecord.Bounded[diagreport.Message]
+	logs         diagrecord.Bounded[diagreport.LogRecord]
 	stop         []func()
 }
 
@@ -90,58 +71,29 @@ func (c *Controller) newPairRecorder(entry string) *pairRecorder {
 		clk = clock.System{}
 	}
 	rec := &pairRecorder{
-		c: c, id: newReportID(), clk: clk, open: map[string]int{}, addrs: map[netip.Addr]bool{}, sessions: map[uint16]bool{},
+		c: c, id: diagrecord.NewReportID(), clk: clk, open: map[string]int{}, addrs: map[netip.Addr]bool{}, sessions: map[uint16]bool{},
 		secrets: strings.NewReplacer(),
 	}
-	salt := make([]byte, 16)
-	_, _ = rand.Read(salt)
+	salt := diagrecord.NewSalt()
 	rec.r = diagreport.Report{
 		Schema: diagreport.SchemaID, Variant: diagreport.Full, Kind: diagreport.KindPairing, ID: rec.id,
-		Role: diagreport.RoleController, Start: clk.Now(), Module: moduleInfo(), Salt: salt,
+		Role: diagreport.RoleController, Start: clk.Now(), Module: diagrecord.ModuleInfo(), Salt: salt,
 		Pairing: &diagreport.Pairing{Input: diagreport.Input{Entry: entry}},
 	}
 	return rec
 }
 
-// newReportID is a random report id: 16 hex digits.
-func newReportID() string {
-	var b [8]byte
-	_, _ = rand.Read(b[:])
-	return hex.EncodeToString(b[:])
-}
-
-// moduleInfo is the build's module version, Go version and platform.
-func moduleInfo() diagreport.Module {
-	m := diagreport.Module{Version: "(devel)", GoVersion: runtime.Version(), OS: runtime.GOOS, Arch: runtime.GOARCH}
-	if bi, ok := debug.ReadBuildInfo(); ok {
-		if bi.Main.Path == modulePath && bi.Main.Version != "" {
-			m.Version = bi.Main.Version
-		}
-		for _, d := range bi.Deps {
-			if d.Path == modulePath {
-				m.Version = d.Version
-			}
-		}
-	}
-	return m
-}
-
-// modulePath is this module's path.
-const modulePath = "thingfabric.dev/go-fabric"
-
 // begin starts what the recorder observes beyond the progress hook: the
 // environment, the exchange manager's messages and the log capture.
 // secrets are the attempt's secret values.
 func (rec *pairRecorder) begin(secrets []string, ble bool) {
-	var pairs []string
-	for _, s := range secrets {
-		if len(s) >= 4 {
-			pairs = append(pairs, s, "[redacted]")
-		}
-	}
 	rec.mu.Lock()
-	rec.secrets = strings.NewReplacer(pairs...)
-	rec.r.Environment = environment(rec.c, ble)
+	rec.secrets = diagrecord.Secrets(secrets)
+	mdns := ""
+	if rec.c.names != nil {
+		mdns = "go-fabric client/discovery"
+	}
+	rec.r.Environment = diagrecord.Environment(mdns, ble, rec.c.injectedClock)
 	rec.mu.Unlock()
 	if mgr := rec.c.mgr; mgr != nil {
 		rec.observe(mgr, rec.message)
@@ -152,33 +104,31 @@ func (rec *pairRecorder) begin(secrets []string, ble bool) {
 		}
 	}
 	if hub := rec.c.captures; hub != nil {
-		hub.add(rec)
-		rec.addStop(func() { hub.remove(rec) })
+		hub.Add(rec)
+		rec.addStop(func() { hub.Remove(rec) })
 	}
 }
 
-// logger is log bound to the recorder (reportAttr).
+// logger is log bound to the recorder (diagrecord.ReportAttr).
 func (rec *pairRecorder) logger(log *slog.Logger) *slog.Logger {
 	if rec == nil || log == nil {
 		return log
 	}
-	return log.With(slog.String(reportAttr, rec.id))
+	return log.With(slog.String(diagrecord.ReportAttr, rec.id))
 }
 
 // scrub is s without the attempt's secret values; rec.mu is held.
 func (rec *pairRecorder) scrub(s string) string { return rec.secrets.Replace(s) }
 
-// secretsReplacer is the attempt's secret scrubber, read under rec.mu.
-func (rec *pairRecorder) secretsReplacer() *strings.Replacer {
+// ReportID implements [diagrecord.Capturer].
+func (rec *pairRecorder) ReportID() string { return rec.id }
+
+// Secrets implements [diagrecord.Capturer]: the attempt's secret
+// scrubber, read under rec.mu.
+func (rec *pairRecorder) Secrets() *strings.Replacer {
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
 	return rec.secrets
-}
-
-// isReportAttr reports the attribute that binds a record to a recorder,
-// also inside a group (a logger's WithGroup prefixes it).
-func isReportAttr(key string) bool {
-	return key == reportAttr || strings.HasSuffix(key, "."+reportAttr)
 }
 
 // input records what the attempt was asked to do: opts' transport,
@@ -552,43 +502,16 @@ func (rec *pairRecorder) add(ev exchangeseam.MessageEvent) {
 		s := uint8(ev.IMStatus) //nolint:gosec // a one-byte TLV value
 		m.IMStatus = &s
 	}
-	rec.msgs.add(m)
+	rec.msgs.Add(m)
 }
 
-// secretAttr reports a log attribute key whose value is a secret: never
-// in a report, in either variant (concept v14 §D.3).
-func secretAttr(key string) bool {
-	k := strings.ToLower(key)
-	if i := strings.LastIndexByte(k, '.'); i >= 0 {
-		k = k[i+1:]
-	}
-	switch k {
-	case "passcode", "manual_code", "qr_code", "onboarding_code", "pending_key", "key", "credentials", "password",
-		"psk", "pskc", "network_key", "dataset", "operational_dataset", "ipk", "ipk_value", "epoch_key", "verifier",
-		"pake_verifier", "salt_verifier", "w0", "w1", "ke", "secret", "shared_secret", "resumption_secret",
-		"challenge", "attestation_challenge", "private_key", "symmetric_key", "verification_key":
-		return true
-	}
-	return strings.Contains(k, "passcode") || strings.Contains(k, "password") || strings.Contains(k, "secret") || strings.Contains(k, "private")
-}
-
-// capture records a log record: secret attributes' values replaced, the
-// attempt's secret values scrubbed from every text.
-func (rec *pairRecorder) capture(at time.Time, level slog.Level, msg string, attrs []slog.Attr) {
+// Capture implements [diagrecord.Capturer]: a log record with secret
+// attributes' values replaced and the attempt's secret values scrubbed
+// from every text.
+func (rec *pairRecorder) Capture(at time.Time, level slog.Level, msg string, attrs []slog.Attr) {
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
-	lr := diagreport.LogRecord{At: at, Level: level.String(), Message: rec.scrub(msg)}
-	for _, a := range attrs {
-		if isReportAttr(a.Key) {
-			continue
-		}
-		v := "[redacted]"
-		if !secretAttr(a.Key) {
-			v = rec.scrub(a.Value.String())
-		}
-		lr.Attrs = append(lr.Attrs, diagreport.Attr{Key: a.Key, Value: v})
-	}
-	rec.logs.add(lr)
+	rec.logs.Add(diagrecord.LogRecord(rec.secrets, at, level, msg, attrs))
 }
 
 // stepError is err's typed data, its text scrubbed; nil for nil. rec.mu
@@ -716,47 +639,6 @@ func certificateOf(der []byte) *diagreport.Certificate {
 	return c
 }
 
-// environment is the host as the attempt sees it: its interfaces with
-// their address classes, whether one carries IPv6 with multicast, the
-// DNS-SD stack, BLE and the clock.
-func environment(c *Controller, ble bool) diagreport.Environment {
-	env := diagreport.Environment{BLE: ble, Clock: "system"}
-	if c.names != nil {
-		env.MDNS = "go-fabric client/discovery"
-	}
-	if c.injectedClock {
-		env.Clock = "injected"
-	}
-	env.Hostname, _ = os.Hostname()
-	ifs, err := net.Interfaces()
-	if err != nil {
-		env.Error = err.Error()
-		return env
-	}
-	for _, ifc := range ifs {
-		in := diagreport.Interface{
-			Name: ifc.Name, MAC: ifc.HardwareAddr.String(), Up: ifc.Flags&net.FlagUp != 0,
-			Loopback: ifc.Flags&net.FlagLoopback != 0, Multicast: ifc.Flags&net.FlagMulticast != 0,
-		}
-		addrs, _ := ifc.Addrs()
-		v6 := false
-		for _, a := range addrs {
-			pfx, err := netip.ParsePrefix(a.String())
-			if err != nil {
-				continue
-			}
-			ip := pfx.Addr().Unmap()
-			v6 = v6 || ip.Is6()
-			in.Addresses = append(in.Addresses, diagreport.Address{IP: ip.String(), Class: diagreport.ClassOf(ip)})
-		}
-		usable := in.Up && !in.Loopback && in.Multicast
-		env.Multicast = env.Multicast || usable
-		env.IPv6 = env.IPv6 || (usable && v6)
-		env.Interfaces = append(env.Interfaces, in)
-	}
-	return env
-}
-
 // finish ends the recording with the attempt's result and returns the
 // report: classified, its lists bounded, cut to the size cap; nil for an
 // attempt that reported no step (an argument the entry refused).
@@ -801,10 +683,10 @@ func (rec *pairRecorder) finish(ctx context.Context, err error) *diagreport.Repo
 			AdminVendorID: v, RootVendorID: v, Ecosystem: diagreport.EcosystemOf(v), Own: true,
 		})
 	}
-	r.Messages = rec.msgs.items()
-	r.Log = rec.logs.items()
-	r.NoteTruncated("messages", rec.msgs.dropped)
-	r.NoteTruncated("log", rec.logs.dropped)
+	r.Messages = rec.msgs.Items()
+	r.Log = rec.logs.Items()
+	r.NoteTruncated("messages", rec.msgs.Dropped)
+	r.NoteTruncated("log", rec.logs.Dropped)
 	out := r.Clone()
 	out.Diagnosis = diagreport.Classify(out)
 	out.Fit(diagreport.MaxBytes)
@@ -818,13 +700,13 @@ func (rec *pairRecorder) hostSections(ctx context.Context, r *diagreport.Report)
 	if k == nil {
 		return
 	}
-	secs := k.sections(ctx, r)
+	secs := k.Sections(ctx, r)
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
 	for _, s := range secs {
 		s.Text = rec.scrub(s.Text)
 		for i := range s.Attrs {
-			if secretAttr(s.Attrs[i].Key) {
+			if diagrecord.SecretAttr(s.Attrs[i].Key) {
 				s.Attrs[i].Value = "[redacted]"
 			} else {
 				s.Attrs[i].Value = rec.scrub(s.Attrs[i].Value)
@@ -833,174 +715,4 @@ func (rec *pairRecorder) hostSections(ctx context.Context, r *diagreport.Report)
 		r.Sections = append(r.Sections, s)
 	}
 	r.Fit(diagreport.MaxBytes)
-}
-
-// bounded keeps the first keepHead and the last keepTail entries it is
-// given and counts the others.
-type bounded[T any] struct {
-	head    []T
-	tail    []T // a ring once full; next is its oldest entry
-	next    int
-	dropped int
-}
-
-func (b *bounded[T]) add(v T) {
-	switch {
-	case len(b.head) < keepHead:
-		b.head = append(b.head, v)
-	case len(b.tail) < keepTail:
-		b.tail = append(b.tail, v)
-	default:
-		b.tail[b.next] = v
-		b.next = (b.next + 1) % keepTail
-		b.dropped++
-	}
-}
-
-// items are the kept entries in order.
-func (b *bounded[T]) items() []T {
-	out := make([]T, 0, len(b.head)+len(b.tail))
-	out = append(out, b.head...)
-	out = append(out, b.tail[b.next:]...)
-	return append(out, b.tail[:b.next]...)
-}
-
-// captureHub is the set of running recorders the controller's log
-// handler copies records to.
-type captureHub struct {
-	running atomic.Int32
-	mu      sync.Mutex
-	recs    []*pairRecorder
-}
-
-func (h *captureHub) add(rec *pairRecorder) {
-	h.mu.Lock()
-	h.recs = append(h.recs, rec)
-	h.running.Store(int32(len(h.recs))) //nolint:gosec // a handful of attempts
-	h.mu.Unlock()
-}
-
-func (h *captureHub) remove(rec *pairRecorder) {
-	h.mu.Lock()
-	for i, r := range h.recs {
-		if r == rec {
-			h.recs = append(h.recs[:i:i], h.recs[i+1:]...)
-			break
-		}
-	}
-	h.running.Store(int32(len(h.recs))) //nolint:gosec // a handful of attempts
-	h.mu.Unlock()
-}
-
-func (h *captureHub) snapshot() []*pairRecorder {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return append([]*pairRecorder(nil), h.recs...)
-}
-
-// captureHandler is the controller's log handler: inner as the host
-// configured it, and while an attempt runs a copy of every record, at
-// every level down to Debug whatever inner's level, to the running
-// recorders — to the one a record's reportAttr names, else to all.
-type captureHandler struct {
-	hub    *captureHub
-	inner  slog.Handler
-	attrs  []slog.Attr
-	prefix string
-}
-
-func newCaptureHandler(inner slog.Handler, hub *captureHub) *captureHandler {
-	return &captureHandler{hub: hub, inner: inner}
-}
-
-func (h *captureHandler) Enabled(ctx context.Context, level slog.Level) bool {
-	return h.hub.running.Load() > 0 || h.inner.Enabled(ctx, level)
-}
-
-func (h *captureHandler) Handle(ctx context.Context, r slog.Record) error {
-	if h.hub.running.Load() > 0 {
-		attrs := make([]slog.Attr, len(h.attrs), len(h.attrs)+r.NumAttrs())
-		copy(attrs, h.attrs)
-		r.Attrs(func(a slog.Attr) bool {
-			attrs = flattenAttr(attrs, h.prefix, a)
-			return true
-		})
-		target := ""
-		for _, a := range attrs {
-			if isReportAttr(a.Key) {
-				target = a.Value.String()
-			}
-		}
-		recs := h.hub.snapshot()
-		msg := r.Message
-		if target == "" && len(recs) > 1 {
-			// A record no attempt is named in goes to every running
-			// recorder: scrubbed first with every attempt's secrets, so no
-			// attempt's report holds another's.
-			msg, attrs = scrubAll(recs, msg, attrs)
-		}
-		for _, rec := range recs {
-			if target == "" || target == rec.id {
-				rec.capture(r.Time, r.Level, msg, attrs)
-			}
-		}
-	}
-	if h.inner.Enabled(ctx, r.Level) {
-		return h.inner.Handle(ctx, r)
-	}
-	return nil
-}
-
-func (h *captureHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
-	if len(attrs) == 0 {
-		return h
-	}
-	own := append([]slog.Attr(nil), h.attrs...)
-	for _, a := range attrs {
-		own = flattenAttr(own, h.prefix, a)
-	}
-	return &captureHandler{hub: h.hub, inner: h.inner.WithAttrs(attrs), attrs: own, prefix: h.prefix}
-}
-
-func (h *captureHandler) WithGroup(name string) slog.Handler {
-	if name == "" {
-		return h
-	}
-	return &captureHandler{hub: h.hub, inner: h.inner.WithGroup(name), attrs: h.attrs, prefix: h.prefix + name + "."}
-}
-
-// scrubAll is msg and attrs with the secrets of every recorder in recs
-// replaced; a secret attribute's value is left to capture, which drops it.
-func scrubAll(recs []*pairRecorder, msg string, attrs []slog.Attr) (string, []slog.Attr) {
-	out := make([]slog.Attr, len(attrs))
-	copy(out, attrs)
-	for _, rec := range recs {
-		rp := rec.secretsReplacer()
-		msg = rp.Replace(msg)
-		for i := range out {
-			out[i].Value = slog.StringValue(rp.Replace(out[i].Value.String()))
-		}
-	}
-	return msg, out
-}
-
-// flattenAttr appends a to dst resolved, its key prefixed, groups
-// expanded (logring's flatten).
-func flattenAttr(dst []slog.Attr, prefix string, a slog.Attr) []slog.Attr {
-	a.Value = a.Value.Resolve()
-	if a.Value.Kind() == slog.KindGroup {
-		p := prefix
-		if a.Key != "" {
-			p = prefix + a.Key + "."
-		}
-		for _, m := range a.Value.Group() {
-			dst = flattenAttr(dst, p, m)
-		}
-		return dst
-	}
-	if a.Equal(slog.Attr{}) {
-		return dst
-	}
-	a.Key = prefix + a.Key
-	return append(dst, a)
 }

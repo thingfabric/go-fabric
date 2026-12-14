@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/diagreport"
+	"thingfabric.dev/go-fabric/internal/diagrecord"
 	"thingfabric.dev/go-fabric/internal/exchangeseam"
 )
 
@@ -23,13 +24,13 @@ import (
 func TestCaptureRedactsAtTheSource(t *testing.T) {
 	t.Parallel()
 	c, _ := traced()
-	c.captures = &captureHub{}
+	c.captures = &diagrecord.Hub{}
 	var host strings.Builder
-	log := slog.New(newCaptureHandler(slog.NewTextHandler(&host, &slog.HandlerOptions{Level: slog.LevelWarn}), c.captures))
+	log := slog.New(diagrecord.NewHandler(slog.NewTextHandler(&host, &slog.HandlerOptions{Level: slog.LevelWarn}), c.captures))
 	rec := c.newPairRecorder("pair")
 	rec.begin(attemptSecrets(20202021, "MT:Y.K90AFN00KA0648G00", PairOptions{WiFi: &WiFiNetwork{SSID: "HomeNet", Credentials: "hunter2-wifi"}}), false)
 	other := c.newPairRecorder("pair")
-	c.captures.add(other)
+	c.captures.Add(other)
 	log.With(slog.Group("g", slog.String("note", "MT:Y.K90AFN00KA0648G00"))).Debug("matter.test.debug",
 		slog.Int("passcode", 20202021), slog.String("detail", "passcode 20202021, password hunter2-wifi"), slog.String("ssid", "HomeNet"))
 	rec.logger(log).Info("matter.test.own")
@@ -39,7 +40,7 @@ func TestCaptureRedactsAtTheSource(t *testing.T) {
 	rec.progress(PairingStep{Number: 2, Sub: 2, Name: "PASE", Phase: PairingFailed, Err: errors.New("bad code 20202021")})
 	r := rec.finish(context.Background(), errors.New("failed with hunter2-wifi"))
 	log.Debug("matter.test.after")
-	c.captures.remove(other)
+	c.captures.Remove(other)
 	b, _ := r.JSON(diagreport.Full)
 	out := string(b)
 	for _, leak := range []string{"20202021", "hunter2-wifi", "Y.K90AFN00KA0648G00", "matter.test.other", "matter.test.after"} {
@@ -55,10 +56,10 @@ func TestCaptureRedactsAtTheSource(t *testing.T) {
 	if strings.Contains(host.String(), "matter.test.debug") || !strings.Contains(host.String(), "matter.test.warn") {
 		t.Fatalf("the host's handler saw %q", host.String())
 	}
-	if c.captures.running.Load() != 0 {
+	if c.captures.Running() != 0 {
 		t.Fatal("a capture still runs")
 	}
-	if g := slog.New(newCaptureHandler(slog.DiscardHandler, c.captures)).WithGroup(""); g == nil {
+	if g := slog.New(diagrecord.NewHandler(slog.DiscardHandler, c.captures)).WithGroup(""); g == nil {
 		t.Fatal("WithGroup")
 	}
 }
@@ -106,14 +107,6 @@ func TestRecorderMessages(t *testing.T) {
 	if r.Pairing.Discovery.Candidates[0].Result != "failed" {
 		t.Fatalf("candidate %+v", r.Pairing.Discovery.Candidates[0])
 	}
-	var b bounded[int]
-	for i := range keepHead + keepTail + 10 {
-		b.add(i)
-	}
-	items := b.items()
-	if b.dropped != 10 || items[0] != 0 || items[len(items)-1] != keepHead+keepTail+9 || items[keepHead] != keepHead+10 {
-		t.Fatalf("bounded dropped %d, items %d…%d", b.dropped, items[0], items[len(items)-1])
-	}
 }
 
 // TestCaptureAcrossAttempts: a record no attempt is named in reaches every
@@ -122,13 +115,13 @@ func TestRecorderMessages(t *testing.T) {
 func TestCaptureAcrossAttempts(t *testing.T) {
 	t.Parallel()
 	c, _ := traced()
-	c.captures = &captureHub{}
-	log := slog.New(newCaptureHandler(slog.DiscardHandler, c.captures))
+	c.captures = &diagrecord.Hub{}
+	log := slog.New(diagrecord.NewHandler(slog.DiscardHandler, c.captures))
 	one, two := c.newPairRecorder("pair"), c.newPairRecorder("pair")
 	one.begin([]string{"11112222"}, false)
 	two.begin([]string{"33334444"}, false)
 	log.Info("matter.test.unbound", slog.String("detail", "codes 11112222 and 33334444"))
-	log.WithGroup("g").With(slog.String(reportAttr, two.id)).Info("matter.test.grouped")
+	log.WithGroup("g").With(slog.String(diagrecord.ReportAttr, two.id)).Info("matter.test.grouped")
 	for _, rec := range []*pairRecorder{one, two} {
 		rec.progress(PairingStep{Number: 2, Sub: 2, Name: "PASE", Phase: PairingStarted})
 	}
