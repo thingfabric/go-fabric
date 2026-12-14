@@ -386,6 +386,7 @@ func (c *Controller) Commission(ctx context.Context, d *Device, opts CommissionO
 	c.mu.RUnlock()
 	o := commissioner.Options{
 		Fabric: fabric, Passcode: d.Passcode(), NodeID: opts.NodeID, Addresses: []*net.UDPAddr{d.Addr()},
+		Logger: c.opts.Logger,
 	}
 	if opts.Edit != nil {
 		opts.Edit(&o)

@@ -6,6 +6,7 @@ package controller
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -22,7 +23,8 @@ import (
 // commissioner's defaults and rejects a failed attestation.
 func TestPairOptionsReachTheCommissioner(t *testing.T) {
 	t.Parallel()
-	var c *Controller
+	log := slog.New(slog.DiscardHandler)
+	c := &Controller{log: log}
 	indoor := gencomm.RegulatoryLocationTypeIndoor
 	wifi := &WiFiNetwork{SSID: "lab", Credentials: "secret12"}
 	thread := &ThreadNetwork{}
@@ -41,7 +43,8 @@ func TestPairOptionsReachTheCommissioner(t *testing.T) {
 	case o.Passcode != 20202021, o.NodeID != 0x1234, o.RegulatoryLocation != &indoor, o.RegulatoryCountryCode != "DE",
 		o.WiFiNetwork != wifi, o.ThreadNetwork != thread, o.TermsAndConditions != terms, o.OnAttestationFailure.OnFailure == nil,
 		len(o.CATs) != 1 || o.CATs[0] != 0xFFFF_0001, o.JointFabric != jf, o.Timeout != 7*time.Second,
-		o.CASEConnectionTimeout != 9*time.Second, o.CASEConnectionTiming != timing:
+		o.CASEConnectionTimeout != 9*time.Second, o.CASEConnectionTiming != timing,
+		o.Logger != log:
 		t.Fatalf("pairOptions = %+v; want every stated field carried", o)
 	}
 	o.Progress(commissioner.Step{})
