@@ -255,3 +255,42 @@ Reihenfolge der Wellen, alle in **v0.40.0** (Owner): A Rahmen + Koppeln
 (Controller) → B Koppeln (Gerät) → C Erreichbarkeit → D Zusammensetzung +
 Befehle → E OTA + Kamera → F Start/Store. Jede Art beginnt mit einer
 Fable-Fakten-Notiz zu ihren Signalen. Server und UI danach, generisch über `Kind`.
+
+## I. So vollständig wie möglich (Owner 2026-12-14)
+
+Ergänzungen zu §H, damit jede bekannte Stelle einen Bericht und eine Führung hat:
+
+1. **Fabric-Lebenszyklus** gehört zu `reachability`: AddNOC/UpdateNOC/RemoveFabric
+   mit Absender-Fabric und Zeit, Fabric-Tabelle vorher/nachher, Fail-Safe-Rollbacks.
+   Hilfe: „von welchem Ökosystem entfernt“, erneut koppeln.
+2. **Funk beim Koppeln (Geräteseite, M7)** gehört zu Welle B: BLE-Advertising,
+   BTP-Handshake und -Fenster, Wi-Fi-Verbindungsversuche (wpa_supplicant-Zustände,
+   Gründe), Übergang BLE → IP.
+3. **Host-Abschnitte.** Der Rahmen nimmt Abschnitte vom Host auf: ein Host
+   registriert am Facade einen Lieferanten je Art (z. B. go-hamapping: Mapping-Entscheidung
+   je Entität; loom: CCU-Kanal). Kein `contract/`-Eintrag — ein Funktionswert am
+   Facade, der strukturierte, bereits bereinigte Daten liefert; der Rahmen
+   wendet trotzdem die öffentliche Bereinigung an. So zeigt `command` nicht nur
+   „Host-Port lehnte ab“, sondern warum.
+4. **Aktive Proben statt nur Beobachtung**, wo das Modul die Umgebung prüfen
+   kann (`startup`, auf Abruf auch `reachability`): Multicast-Loopback, eigener
+   DNS-SD-Record per Abfrage auflösbar, IPv6-Adressen und Routen je Schnittstelle,
+   Port-Bindung, Uhrzeit-Plausibilität, DCL-Erreichbarkeit. Ergebnis als Befunde
+   mit Schritten.
+5. **Ökosystem-Kennung.** Jeder Bericht ordnet Fabrics dem Ökosystem zu
+   (AdminVendorID / RCAC-VendorID), damit Schritte ökosystemspezifisch sein
+   können („Apple Home: …“). Was ein Ökosystem intern entscheidet, bleibt
+   unsichtbar; der Bericht sagt das ausdrücklich, statt zu raten.
+6. **Server, UI, Hosts.** Welle G: go-fabric-server — WS/HTTP generisch über
+   `Kind`, eigene Art `server` (Protokollversion, WS-Abbrüche, Konsumentenversionen);
+   go-fabric-ui — Diagnoseseite für alle Arten, Fehlerpanel im Kopplungsdialog,
+   „offline“-Hinweis am Node mit Bericht, Download beider Fassungen, Issue-Text,
+   Issue-URL vom Host. Welle H: go-hamapping und go-ha2fabric liefern ihre
+   Host-Abschnitte und binden die UI ein; loom folgt in seiner nächsten Welle.
+7. **Katalogpflege.** Jedes Issue mit Diagnose `internal` endet, wenn die Ursache
+   klar ist, in einem neuen Code mit Test (`docs/` beschreibt den Ablauf); der
+   Issue-Text nennt Schema-Version und Code, damit die KI-Analyse das erkennt.
+
+Grenzen, die bleiben und im Bericht benannt werden: interne Entscheidungen der
+Ökosysteme, Netzinfrastruktur jenseits der Proben, Thread-Mesh (kein eigener
+Funk), Host-Logik ohne gelieferten Abschnitt.
