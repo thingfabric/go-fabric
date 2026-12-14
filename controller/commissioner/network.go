@@ -290,6 +290,15 @@ func (f *flow) configureNetworkWifi(ctx context.Context) (stepResult, error) {
 		case scan.WiFiScanResults == nil || len(*scan.WiFiScanResults) == 0:
 			hint = "network not found in scan results"
 		}
+		if scan != nil {
+			n := 0
+			if scan.WiFiScanResults != nil {
+				n = len(*scan.WiFiScanResults)
+			}
+			// The scan names the SSID, so a result is the network.
+			matched := scan.NetworkingStatus == netcomm.NetworkCommissioningStatusSuccess && n > 0
+			f.noteScan(scan.NetworkingStatus, n, &matched)
+		}
 		if hint != "" {
 			f.log.Warn("matter.controller.commissioning.wifi_scan", slog.String("ssid", wifi.SSID), slog.String("hint", hint))
 		}
@@ -307,6 +316,7 @@ func (f *flow) configureNetworkWifi(ctx context.Context) (stepResult, error) {
 		if err := response(res, "NetworkConfigResponse", resp.DecodeTLV); err != nil {
 			return netcomm.NetworkInfoStruct{}, err
 		}
+		f.noteNetwork("addOrUpdateWiFiNetwork", resp.NetworkingStatus, nil, resp.DebugText)
 		if resp.NetworkingStatus != netcomm.NetworkCommissioningStatusSuccess {
 			return netcomm.NetworkInfoStruct{}, newError(ErrWifiNetworkSetupFailed, "Commissionee failed to add WiFi network \""+wifi.SSID+"\""+debugSuffix(": ", resp.DebugText)+scanHintSuffix(hint), nil)
 		}
@@ -390,6 +400,7 @@ func (f *flow) configureNetworkThread(ctx context.Context) (stepResult, error) {
 		if err := response(res, "NetworkConfigResponse", resp.DecodeTLV); err != nil {
 			return netcomm.NetworkInfoStruct{}, err
 		}
+		f.noteNetwork("addOrUpdateThreadNetwork", resp.NetworkingStatus, nil, resp.DebugText)
 		if resp.NetworkingStatus != netcomm.NetworkCommissioningStatusSuccess {
 			return netcomm.NetworkInfoStruct{}, newError(ErrThreadNetworkSetupFailed, "Commissionee failed to add Thread network: status="+statusText(resp.NetworkingStatus)+debugSuffix(", ", resp.DebugText)+scanHintSuffix(hint), nil)
 		}
@@ -450,6 +461,16 @@ func (f *flow) threadScanHint(ctx context.Context, name string, scanMax time.Dur
 		if !found {
 			hint = "network \"" + name + "\" not found in scan results"
 		}
+	}
+	if scan != nil {
+		n, matched := 0, false
+		if scan.ThreadScanResults != nil {
+			n = len(*scan.ThreadScanResults)
+			for _, r := range *scan.ThreadScanResults {
+				matched = matched || r.NetworkName == name
+			}
+		}
+		f.noteScan(scan.NetworkingStatus, n, &matched)
 	}
 	if hint != "" {
 		f.log.Warn("matter.controller.commissioning.thread_scan", slog.String("name", name), slog.String("hint", hint))
@@ -527,6 +548,12 @@ func (f *flow) invokeConnectNetwork(ctx context.Context, networkID []byte, conne
 		if err := response(res, "ConnectNetworkResponse", resp.DecodeTLV); err != nil {
 			return netcomm.ConnectNetworkResponse{}, err
 		}
+		var errorValue *int32
+		if !resp.ErrorValue.Null {
+			v := resp.ErrorValue.Value
+			errorValue = &v
+		}
+		f.noteNetwork("connectNetwork", resp.NetworkingStatus, errorValue, resp.DebugText)
 		return resp, nil
 	})
 }

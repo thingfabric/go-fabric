@@ -157,6 +157,10 @@ type transitionFunc func(ctx context.Context, addr exchange.PeerAddress, concurr
 
 // flow is ControllerCommissioningFlow (:312-2141).
 type flow struct {
+	// evMu guards ev, the running step's evidence (progress.go).
+	evMu sync.Mutex
+	ev   *StepEvidence
+
 	c          *Commissioner
 	log        *slog.Logger
 	ia         *interaction.Interaction
@@ -435,7 +439,13 @@ func (e *canceledError) Unwrap() []error { return []error{e.cause, e.ctxErr} }
 // report reports the step through Options.Progress ([Step]); a failed
 // step's err is the error the flow returns or, recoverable, goes on after.
 func (f *flow) report(s step, phase StepPhase, err error) {
-	f.opts.report(uint8(s.number), uint8(s.sub), s.name, phase, err) //nolint:gosec // step numbers are 0-99 (:536-656)
+	var ev *StepEvidence
+	if phase != StepStarted {
+		ev = f.takeEvidence()
+	} else {
+		f.takeEvidence() // a step starts without the previous one's
+	}
+	f.opts.report(uint8(s.number), uint8(s.sub), s.name, phase, err, ev) //nolint:gosec // step numbers are 0-99 (:536-656)
 }
 
 // phaseOf is the phase a step's result reports: Stop as Succeeded.
@@ -647,6 +657,8 @@ func (f *flow) ensureOperationalCredentialsSuccess(what string, r nocResponse) e
 		suffix += fmt.Sprintf(", fabricIndex: %d", *r.fabricIndex)
 	}
 	f.log.Debug("matter.controller.commissioning.operational_credentials_result", slog.String("context", what), slog.String("status", nocStatusName(r.status)))
+	status := r.status
+	f.noteEvidence(func(e *StepEvidence) { e.NOCCommand, e.NOCStatus = what, &status })
 	if r.status == nocStatusOk {
 		return nil
 	}
@@ -703,6 +715,7 @@ func (f *flow) getInitialData(ctx context.Context) (stepResult, error) {
 		if err := errors.Join(err1, err2); err != nil {
 			return 0, fmt.Errorf("%w: fabrics: %w", errUnexpectedResponse, err)
 		}
+		f.noteEvidence(func(e *StepEvidence) { e.CommissionedFabrics, e.SupportedFabrics = &commissioned, &supported })
 		if commissioned >= supported {
 			return 0, newError(ErrMaximumCommissionedFabricsReached, fmt.Sprintf("Commissioned fabrics (%d) exceed supported fabrics (%d). Please remove some fabrics before commissioning.", commissioned, supported), nil)
 		}
@@ -1333,6 +1346,11 @@ func (f *flow) deviceAttestation(ctx context.Context) (stepResult, error) {
 		}
 	}
 
+	evidence := &AttestationEvidence{
+		Findings: slices.Clone(findings), TestPAA: result.TestPAA, TestCDSigner: result.TestCDSigner,
+		Accepted: len(findings) == 0, DAC: chain[0], PAI: chain[1],
+	}
+	f.noteEvidence(func(e *StepEvidence) { e.Attestation = evidence })
 	if len(findings) > 0 {
 		proceed, reason, perr := f.opts.OnAttestationFailure.Resolve(findings, f.log)
 		if perr != nil {
@@ -1349,6 +1367,7 @@ func (f *flow) deviceAttestation(ctx context.Context) (stepResult, error) {
 			}
 			return 0, attestationRejected{baseErr}
 		}
+		evidence.Accepted = true
 		f.log.Info("matter.controller.commissioning.attestation_verified", slog.Int("accepted_findings", len(findings)))
 	} else {
 		f.log.Info("matter.controller.commissioning.attestation_verified")
@@ -1533,6 +1552,10 @@ func (f *flow) reconnectWithDevice(ctx context.Context) (stepResult, error) {
 	// The re-arm timer ends with the transition (:2031-2033).
 	f.stopArmInterval()
 	last := probe.stop()
+	if last != nil {
+		summary := last.summary()
+		f.noteEvidence(func(e *StepEvidence) { e.ReconnectProbe = summary })
+	}
 	if err != nil {
 		msg := "Operative reconnection with device failed"
 		if last != nil {

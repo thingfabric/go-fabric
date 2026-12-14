@@ -41,6 +41,11 @@
 // method of exchange.Manager.
 package exchangeseam
 
+import (
+	"net/netip"
+	"time"
+)
+
 // The hooks, in form V: this package must not import client/exchange
 // (client/exchange imports it to install them), so each is held as any and
 // carries its function type in its comment; a consumer asserts that type
@@ -83,4 +88,51 @@ var (
 	// handlers — the release half of exchange.Manager.Close, which a
 	// later Close repeats as a no-op before its wait.
 	ReleaseManager any
+	// ObserveMessages is func(*exchange.Manager, func(MessageEvent))
+	// (stop func()): it registers fn for every message the manager sends,
+	// retransmits or receives, at header level, until stop. fn runs inline
+	// on the sending or receiving goroutine, outside the manager's locks:
+	// it must not block. The pairing report's recorder
+	// (controller/pairreport.go) is its one user.
+	ObserveMessages any
 )
+
+// MessageEvent is one message an exchange manager sent or received, at
+// header level: never its payload, only the decoded status of a Secure
+// Channel StatusReport or an Interaction Model StatusResponse.
+type MessageEvent struct {
+	At       time.Time
+	Outbound bool
+	// Secure reports an encrypted session, FabricIndex its fabric (0 on a
+	// PASE session).
+	Secure      bool
+	FabricIndex uint8
+	SessionID   uint16
+	PeerNodeID  uint64
+	// Peer is the session's route: its address, or a BLE peripheral.
+	Peer       string
+	PeerAddr   netip.AddrPort
+	ExchangeID uint16
+	Initiator  bool
+	ProtocolID uint16
+	Opcode     uint8
+	Counter    uint32
+	NeedsAck   bool
+	HasAck     bool
+	AckCounter uint32
+	Duplicate  bool
+	// Retransmission is 0 for a first transmission, n for the n-th
+	// retransmission.
+	Retransmission int
+	// Size is the application payload's length in bytes.
+	Size int
+	// HasStatus marks a Secure Channel StatusReport: General, StatusProtocol
+	// (vendor in the upper half) and StatusCode are its fields.
+	HasStatus      bool
+	General        uint16
+	StatusProtocol uint32
+	StatusCode     uint16
+	// IMStatus is an Interaction Model StatusResponse's status, -1 for
+	// another message.
+	IMStatus int
+}

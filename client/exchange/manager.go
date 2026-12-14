@@ -189,6 +189,10 @@ type Manager struct {
 	nextSessionID  datatype.SessionID
 	sessionIDLimit datatype.SessionID
 
+	// observers are the message observers of exchangeseam.ObserveMessages
+	// (observe.go).
+	observers messageObservers
+
 	// afterUnsecuredLookup, when set (tests only), runs after an
 	// unsecured message found the session it names, before the message
 	// is delivered on it.
@@ -1257,6 +1261,9 @@ func (m *Manager) releaseInbound(s *Session) {
 // exchange on an inbound unsecured session released meanwhile
 // ([Manager.releaseInbound]) and was not taken.
 func (m *Manager) route(s *Session, msg *Message, duplicate bool, src route.Route) (released bool) {
+	if m.observing() {
+		m.emitMessage(m.inboundEvent(s, msg, duplicate))
+	}
 	idx := uint32(msg.ExchangeID)
 	if !msg.Initiator {
 		idx |= initiatedExchangeFlag
@@ -1528,11 +1535,14 @@ func (m *Manager) sendAck(s *Session, msg *Message, dest uint64) {
 		HasAck:     true,
 		AckCounter: msg.Counter,
 	}
-	datagram, _, err := m.seal(s, proto, nil, dest)
+	datagram, counter, err := m.seal(s, proto, nil, dest)
 	if err != nil {
 		return
 	}
 	_ = m.send(s, s.Route(), datagram)
+	if m.observing() {
+		m.emitMessage(m.messageEvent(s, true, proto, counter, nil))
+	}
 }
 
 // seal frames one message on s: on the unsecured session with the global

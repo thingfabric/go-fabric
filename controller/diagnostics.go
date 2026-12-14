@@ -6,6 +6,7 @@ package controller
 import (
 	"encoding/hex"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -215,25 +216,6 @@ func printable(s string) string {
 // the operational instance name's form.
 func nodeHex(id datatype.NodeID) string { return fmt.Sprintf("%016X", id) }
 
-// pairTrace is one Pair's state in the trace: the step that failed
-// last, which names the pairing's failure.
-type pairTrace struct {
-	mu         sync.Mutex
-	failedStep string
-}
-
-func (t *pairTrace) failed(step string) {
-	t.mu.Lock()
-	t.failedStep = step
-	t.mu.Unlock()
-}
-
-func (t *pairTrace) lastFailed() string {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return t.failedStep
-}
-
 // sentence is prefix as one sentence, with err's text after a colon when
 // there is one: "Pairing failed: no device." — a full stop of err's own is
 // not doubled.
@@ -257,8 +239,8 @@ func errText(err error) string {
 }
 
 // tracePairing is [Controller.traceSteps] for a pairing by the code pc.
-func (c *Controller) tracePairing(pc PairingCode, tr *pairTrace, host func(PairingStep)) func(PairingStep) {
-	return c.traceSteps(codeStart(pc), tr, host)
+func (c *Controller) tracePairing(pc PairingCode, rec *pairRecorder, host func(PairingStep)) func(PairingStep) {
+	return c.traceSteps(codeStart(pc), rec, host)
 }
 
 // codeStart is the detail of "Pairing started." for a pairing by the code
@@ -282,21 +264,24 @@ func deviceStart(d client.Device) map[string]string {
 	return detail
 }
 
-// traceSteps wraps a pairing's progress hook: the first started step
-// records "Pairing started." with start as its detail, a failed step a
-// warning — one discovery transport of a race may fail while another
-// wins, so a failed step is not yet a failed pairing
+// traceSteps wraps a pairing's progress hook: the attempt's recorder
+// takes the report first; then the first started step records "Pairing
+// started." in the trace with start as its detail and the report's id, a
+// failed step a warning — one discovery transport of a race may fail
+// while another wins, so a failed step is not yet a failed pairing
 // ([Controller.runPairing] records that) — and then host runs.
-func (c *Controller) traceSteps(start map[string]string, tr *pairTrace, host func(PairingStep)) func(PairingStep) {
+func (c *Controller) traceSteps(start map[string]string, rec *pairRecorder, host func(PairingStep)) func(PairingStep) {
 	var started sync.Once
 	return func(st PairingStep) {
+		rec.progress(st)
 		switch st.Phase {
 		case PairingStarted:
 			started.Do(func() {
-				c.record(diagevent.KindPairing, diagevent.SeverityInfo, "Pairing started.", start)
+				d := maps.Clone(start)
+				d["report"] = rec.id
+				c.record(diagevent.KindPairing, diagevent.SeverityInfo, "Pairing started.", d)
 			})
 		case PairingFailed:
-			tr.failed(st.Name)
 			c.record(diagevent.KindPairing, diagevent.SeverityWarning, sentence("Pairing step "+st.Name+" failed", st.Err),
 				map[string]string{"step": st.Name, "err": errText(st.Err)})
 		case PairingSucceeded, PairingSkipped:
@@ -308,12 +293,16 @@ func (c *Controller) traceSteps(start map[string]string, tr *pairTrace, host fun
 }
 
 // recordPairFailed records a pairing that returned err: one pair.failures and
-// an error naming the step that failed last, when one did.
-func (c *Controller) recordPairFailed(tr *pairTrace, err error) {
+// an error naming the step that failed last, when one did, and the
+// attempt's report when it has one.
+func (c *Controller) recordPairFailed(rec *pairRecorder, err error, reportID string) {
 	c.count(MetricPairFailures)
 	detail := map[string]string{"err": errText(err)}
+	if reportID != "" {
+		detail["report"] = reportID
+	}
 	prefix := "Pairing failed"
-	if step := tr.lastFailed(); step != "" {
+	if step := rec.lastFailed(); step != "" {
 		detail["step"] = step
 		prefix += " at step " + step
 	}

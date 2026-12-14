@@ -381,24 +381,24 @@ func (c *Commissioner) Commission(ctx context.Context, opts Options) (Result, er
 		opts.Timeout = DefaultPASETimeout
 	}
 	var session *exchange.Session
-	opts.report(2, 2, StepPASE, StepStarted, nil)
+	opts.report(2, 2, StepPASE, StepStarted, nil, nil)
 	if opts.Channel != nil {
 		s, err := c.establishOverChannel(ctx, opts.Channel, opts.Timeout, opts.Passcode)
 		if err != nil {
 			_ = opts.Channel.Close(ctx)
-			opts.report(2, 2, StepPASE, StepFailed, err)
+			opts.report(2, 2, StepPASE, StepFailed, err, nil)
 			return Result{}, err
 		}
 		session = s
 	} else {
 		res, err := c.establishFromCandidates(ctx, addressesToCandidates(opts.Addresses, opts.DiscoveryData), opts.Timeout, opts.Passcode, true)
 		if err != nil {
-			opts.report(2, 2, StepPASE, StepFailed, err)
+			opts.report(2, 2, StepPASE, StepFailed, err, nil)
 			return Result{}, err
 		}
 		session = res.session
 	}
-	opts.report(2, 2, StepPASE, StepSucceeded, nil)
+	opts.report(2, 2, StepPASE, StepSucceeded, nil, nil)
 	nodeID := opts.NodeID
 	if opts.ClaimNodeIDAfterPASE != nil {
 		id, ok := opts.ClaimNodeIDAfterPASE()
