@@ -246,6 +246,7 @@ report" vs. "report forth and back".
 | `payload-invalid` (R) | controller odd | INVALID_COMMAND, INVALID_ACTION, INVALID_DATA_TYPE with the field name (`CIR:529-532`). | controller defect; public report keeps field name, not value. |
 | `constraint-refused` (R) | Matter refused | CONSTRAINT_ERROR, origin `validation`: the constraint that failed. | value outside the range the device declares; if the range is wrong, host mapping. |
 | `data-version-mismatch`, `write-busy` (R) | Matter refused, transient | DATA_VERSION_MISMATCH; BUSY origin `message`. | none once; repeated = two controllers writing the same attribute. |
+| `server-refused` (R) | device logic refused | origin `server`: a cluster server's own StatusResponseError passed through with its code (`CIR:518-523`). | the device's state refused it; the status names why. |
 | `host-refused` (O) | host refused | status created from the host port's answer (origin `host`): the status the host chose, its reason from the host section (§I.3). | host repository; the section says why. |
 | `host-error` (R for the mapping) | host failed | FAILURE from an unclassified host/handler error (`CIR:512-520`). | host repository, with the error text (Full only). |
 | `host-slow` (O) | host slow | handler duration above the controller's budget (B.2); response sent late. The ack of the late response proves nothing (§E.2). | host repository; the controller reported a timeout although the action may have happened. |
@@ -400,7 +401,7 @@ exceeding the budget (O). `host-slow` keeps its verdict "likely timed out at the
   matter.js `FabricAccessControl.ts`, `PairedNode` past `:905`: still unread; **no code depends on
   them** (the statuses they lead to are cited at the point they are emitted).
 
-Code list change: none added or removed. `acl-denied` gains the sub-reason `restricted` (chip only);
+Code list change: the implementation added `server-refused` (B.4) and, for statuses of origin `message` that are neither payload nor write contention, `no-accessing-fabric`, `transport-unsupported` and `interaction-busy`. `acl-denied` gains the sub-reason `restricted` (chip only);
 `accepted-not-applied` is defined on attribute state, see E.4.
 
 ### E.4 Observation window for B.3

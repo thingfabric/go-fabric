@@ -59,8 +59,10 @@ type CompChange struct {
 	Before  []CompEndpoint `json:"before,omitempty"`
 	After   []CompEndpoint `json:"after,omitempty"`
 	// ConfigurationVersionBefore and ConfigurationVersionAfter are the
-	// root BasicInformation's; this module raises it on a changed surface
-	// (ahead of matter.js, which leaves the raise to the application).
+	// root BasicInformation's; this module raises it when a returning
+	// endpoint's surface differs, not for an added or a removed endpoint
+	// (ahead of matter.js, which leaves every raise to the application:
+	// BasicInformationServer.ts:132-138 at db91886c).
 	ConfigurationVersionBefore uint32 `json:"configuration_version_before,omitempty"`
 	ConfigurationVersionAfter  uint32 `json:"configuration_version_after,omitempty"`
 	// Identity are the changes of a bridged device's identity the change

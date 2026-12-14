@@ -27,6 +27,7 @@ const (
 	imNeedsTimed             = 0xc6
 	imTimedRequestMismatch   = 0xc9
 	imDynamicConstraintError = 0xcf
+	imInvalidTransportType   = 0xd1
 )
 
 // commandClassifier reads [KindCommand] reports: each entry by the layer
@@ -85,8 +86,12 @@ func (commandClassifier) Classify(r *Report) Diagnosis {
 	if code == CodeACLDenied && which.Status == imAccessRestricted {
 		d.Steps = append([]StepHint{hintRestrictedARL}, d.Steps...)
 	}
-	if code == CodeHostSlow || code == CodeHostRefused || code == CodeHostError {
-		note("The controller gets the status only; a late answer is acknowledged and dropped by it, and the session stays (fact note §E.2).")
+	switch code {
+	case CodeHostSlow:
+		note("The controller likely reported a timeout; it acknowledges and drops the late answer, and the session stays (fact note §E.2).")
+	case CodeHostRefused, CodeHostError:
+		note("The controller gets the status only: nothing changed, so no report follows (fact note §B.3, case 2).")
+	default:
 	}
 	d.Evidence = ev
 	return d
@@ -125,19 +130,12 @@ func entryCode(e *CommandEntry, budget time.Duration) Code {
 		}
 		return CodePayloadInvalid
 	case OriginMessage:
-		switch e.Status {
-		case imDataVersionMismatch:
-			return CodeDataVersionMismatch
-		case imBusy:
-			return CodeWriteBusy
-		default:
-			return CodePayloadInvalid
-		}
+		return messageCode(e)
 	case OriginServer:
-		switch e.Status {
-		case imConstraintError, imDynamicConstraintError:
+		switch {
+		case e.Status == imConstraintError || e.Status == imDynamicConstraintError:
 			return CodeConstraintRefused
-		case imBusy:
+		case e.Status == imBusy && e.Op == "write":
 			return CodeWriteBusy
 		default:
 			return CodeServerRefused
@@ -149,6 +147,26 @@ func entryCode(e *CommandEntry, budget time.Duration) Code {
 		return CodeHostRefused
 	default:
 		return statusOnlyCode(e.Status)
+	}
+}
+
+// messageCode is the finding of a status the interaction's own checks
+// created: the status, not the origin alone, names what was wrong.
+func messageCode(e *CommandEntry) Code {
+	switch e.Status {
+	case imDataVersionMismatch:
+		return CodeDataVersionMismatch
+	case imBusy:
+		if e.Whole {
+			return CodeInteractionBusy
+		}
+		return CodeWriteBusy
+	case imUnsupportedAccess:
+		return CodeNoAccessingFabric
+	case imInvalidTransportType:
+		return CodeTransportUnsupported
+	default:
+		return CodePayloadInvalid
 	}
 }
 
@@ -182,6 +200,8 @@ func statusOnlyCode(status uint8) Code {
 		return CodeDataVersionMismatch
 	case imBusy:
 		return CodeWriteBusy
+	case imInvalidTransportType:
+		return CodeTransportUnsupported
 	case imFailure:
 		return CodeHostError
 	default:

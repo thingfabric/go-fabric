@@ -26,7 +26,7 @@ var (
 	hintRemoveStale      = StepHint{"remove-stale", "Restart the controller; if the removed device still shows, remove it in the ecosystem's app."}
 	hintEndpointReused   = StepHint{"endpoint-reused", "An endpoint number now names another device: a controller may show the old device's name and room on it until it reads it again. Check the host's device keys and its endpoint store; remove and add the device in the app if it shows wrong."}
 	hintUniqueIDChanged  = StepHint{"unique-id-changed", "The device kept its host key but got a new UniqueID: controllers may treat it as a new device and show a duplicate. Check that the host persists the UniqueID; remove the duplicate in the app."}
-	hintRenameInApp      = StepHint{"rename-in-app", "Rename the device in the ecosystem's app: a label a controller wrote outlives the host's name, and ecosystems keep names of their own."}
+	hintRenameInApp      = StepHint{"rename-in-app", "Rename the device in the ecosystem's app: a label a controller wrote outlives the host's name, and ecosystems may keep names of their own."}
 	hintHostReachability = StepHint{"host-reachability", "The host reports the device unreachable and reachable again in quick succession: check the host's link to the device (the host's section says why it reports it)."}
 )
 

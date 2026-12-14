@@ -376,6 +376,9 @@ handler slower than that was likely a timeout at the controller.
 | `path-unknown`, `not-writable` | the element is not served, or not writable |
 | `payload-invalid`, `constraint-refused` | the payload does not decode, or a value is outside the declared range |
 | `data-version-mismatch`, `write-busy` | another write came first |
+| `no-accessing-fabric` | a fabric-scoped element on a session without a fabric (UNSUPPORTED_ACCESS before AddNOC) |
+| `transport-unsupported` | a command that needs a large-message transport, on a session without one |
+| `interaction-busy` | the session already held as many batched or chunked interactions as the node serves at once |
 | `server-refused` | the device's cluster logic answered a status of its own |
 | `host-refused`, `host-error` | the host returned a status, or failed with an error of no status |
 | `host-slow` | likely: the host answered after the controller stopped waiting |
