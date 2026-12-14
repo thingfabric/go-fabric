@@ -27,7 +27,7 @@ pseudo-version of `main`.
 - `controller`: `New` wraps the configured logger's handler so a running pairing captures its records at debug level; the host's handler still receives only what its own level enables.
 - `node`: `New` wraps the configured logger's handler the same way while a commissioning attempt runs.
 - `bridge`: `CommissioningWindow.EndCommissioning` closes with the reason `commissioned`; a window the attempts limit closes reports `failed-attempts`, and `Node.CloseWindow` `host-closed`.
-- `bridge`: `FailSafeExpirer` gains `ExpireFailSafeOnPASEClosed(ctx)`, which the bridge calls after the peer closed a PASE session. Migration: a host's own `FailSafeExpirer` implements it (`core.FailSafeControl` does).
+- `bridge`: `FailSafeExpirer.ExpireFailSafeOnPASEClosed(ctx)` is added to the interface; the bridge calls it after the peer closed a PASE session. Migration: a host's own `FailSafeExpirer` implements it (`core.FailSafeControl` does).
 
 ### Fixed
 

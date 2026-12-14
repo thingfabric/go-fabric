@@ -321,11 +321,13 @@ func stageCode(c *Commissionee, st stage, end, sub string, note func(string, ...
 			note("The controller extended the fail-safe after reading the attestation and then disarmed it: the pattern chip's commissioner shows when it asks the user whether to accept a device it does not trust — not a verdict the device can see.")
 			return CodeControllerStoppedAfterAttestation, []StepHint{hintControllerAllowTest}
 		case endDisarmed:
-			// A commissioner disarms when a step fails: chip's
-			// CommissioningStageComplete sends a failed step to kCleanup →
-			// CleanupCommissioning (CHIPDeviceController.cpp:2386-2394), which
-			// sends ArmFailSafe(0) (:2276-2278) at 6170af84;
-			// ControllerCommissioningFlow.ts:477, :1153 at db91886c.
+			// A commissioner disarms when a step fails: chip's AutoCommissioner
+			// moves a failed step to kCleanup (AutoCommissioner.cpp:465-468),
+			// whose step is CleanupCommissioning (CHIPDeviceController.cpp:4593-4594;
+			// the fallback when the delegate itself fails is :2386-2394), which
+			// sends ArmFailSafe(0) when the failure was before network setup
+			// (:2271-2278) at 6170af84; ControllerCommissioningFlow.ts:477, :1153
+			// at db91886c.
 			note("The controller disarmed the fail-safe after reading the attestation: a deliberate stop, which is what chip's and matter.js's commissioners do when a step fails.")
 			return CodeControllerStoppedAfterAttestation, []StepHint{hintControllerAllowTest}
 		}

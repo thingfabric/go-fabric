@@ -340,8 +340,19 @@ func (b *Bridge) handleSecureChannelStatusReport(src net.Addr, requestHdr *messa
 		diagevent.DetailPeer:      srcString(src),
 		diagevent.DetailSessionID: strconv.Itoa(int(requestHdr.SessionID)),
 	})
-	if err := reg.Close(requestHdr.SessionID); err != nil {
-		// Already gone — racing a local reap / fabric teardown.
+	if pase {
+		// Before the session goes, as matter.js emits closedByPeer — and
+		// awaits the fail-safe's end — before the session's loss
+		// (packages/protocol/src/session/NodeSession.ts:406-409 at
+		// db91886c): the rollback has run by the time the PASE session is
+		// gone, so a commissioner's next PBKDFParamRequest, which waits for
+		// that, meets no rollback still in flight.
+		b.expireFailSafeOnPASEClosed()
+	}
+	if err := reg.Close(requestHdr.SessionID); err != nil && !pase {
+		// Already gone — racing a local reap / fabric teardown. A PASE
+		// session the fail-safe's rollback above closed is the peer's
+		// close all the same, and is reported below.
 		b.logger.Debug("matter.rx.sc.close_session.miss",
 			slog.Int("session_id", int(requestHdr.SessionID)),
 			slog.Any("err", err))
@@ -350,9 +361,6 @@ func (b *Bridge) handleSecureChannelStatusReport(src net.Addr, requestHdr *messa
 	b.logger.Info("matter.rx.sc.close_session",
 		slog.String("src", srcString(src)),
 		slog.Int("session_id", int(requestHdr.SessionID)))
-	if pase {
-		b.expireFailSafeOnPASEClosed()
-	}
 	b.diagRing().Record(diagevent.Event{
 		Kind:     diagevent.KindSession,
 		Severity: diagevent.SeverityInfo,

@@ -5,7 +5,6 @@ package bridge
 
 import (
 	"net"
-	"sync/atomic"
 
 	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	"thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
@@ -18,16 +17,9 @@ import (
 	"thingfabric.dev/go-fabric/transport/btp"
 )
 
-// pairSignals is the node's pairing recorder's sink
-// (internal/pairsignal), set through internal/bridgeseam; nil records
-// nothing.
-type pairSignals struct {
-	sink atomic.Pointer[pairsignal.Sink]
-}
-
 // pairSignal hands e to the recorder, stamped with the bridge's clock.
 func (b *Bridge) pairSignal(e pairsignal.Event) {
-	p := b.gate.signals.sink.Load()
+	p := b.gate.pairingSink()
 	if p == nil {
 		return
 	}
@@ -39,7 +31,7 @@ func (b *Bridge) pairSignal(e pairsignal.Event) {
 
 // pairSignalsOn reports whether a recorder listens, so a producer skips
 // building an event nobody reads.
-func (b *Bridge) pairSignalsOn() bool { return b.gate.signals.sink.Load() != nil }
+func (b *Bridge) pairSignalsOn() bool { return b.gate.pairingSink() != nil }
 
 // transportOf is "ble" for a BTP route, else "ip".
 func transportOf(src net.Addr) string {
