@@ -280,7 +280,7 @@ func nodeDNSSD(r *Report, es events, note func(string, ...any)) Code {
 func nodeSilence(b *Reachability, es events, fab uint8, end *ReachEvent, since time.Time, note func(string, ...any)) Code {
 	if end == nil {
 		if es.count(ReachSessionOpened, fab, b.Started, nil) == 0 && es.last(ReachStarted, 0, time.Time{}) != nil {
-			note("This device started at %s, and no controller of the fabric has connected since; it announced itself again (fact note §3.1).", at(b.Started))
+			note("This device started at %s, and no controller of the fabric has connected since; it announced itself again.", at(b.Started))
 			note(ambiguityControllerSilent)
 			return CodeNodeRestarted
 		}
