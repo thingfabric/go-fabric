@@ -683,3 +683,19 @@ Ergänzte Entscheidungen U-OTA-1 (Koordinator, nach dem Bericht der Umsetzung):
 | Zusätzlicher Gürtel: leere Prüfung zieht Updates eines anderen Produkts zurück (Review M2, optional) | ja / nein | nein | `NodeChanged` sieht jeden Report, der Wechsel wird dort erkannt; `TestAvailableUpdatesOtherProductUntouched` hält bewusst fest, dass eine Prüfung ein fremdes Produkt nicht berührt | gering: eine Bedingung in `productHasNoUpdate` |
 | Unlesbarer gespeicherter Eintrag (Review L2) | wie I/O-Fehler (nie mehr speichern) / verwerfen und überschreiben | neuer Sentinel `softwareupdate.ErrAvailableUpdatesUnreadable`; der Store meldet ihn, der Manager warnt (`ota.manager.available_unreadable_dropped`), startet leer und überschreibt mit dem ersten Speichern | der Manager kennt das Format eines Host-Stores nicht, der Sentinel ist der Vertrag des Ports. Der Controller-Store meldet jeden `json.Unmarshal`-Fehler als unlesbar, nicht nur `*json.SyntaxError`/`*json.UnmarshalTypeError`: der Wert ist dann schon gelesen, auch ein unparsbares `checkedAt` (`*time.ParseError`) ist Inhalt; `GetSetting`-Fehler bleiben I/O | additiv (neuer Sentinel) |
 | Ereignisreihenfolge (Review L3) | Events nach dem Save / vor jeder Freigabe von `m.mu` in die Beobachter-Queue | vor jeder Freigabe: Events in `m.events` (statt Closures in `m.post`), `unlock` hängt sie unter `m.mu` an die Queue der Beobachter (eigenes Lock, blockiert nie, wie schon `transferProgress`); `m.post` trägt nur noch Arbeit wie `Disarm` | die Reihenfolge folgt der Lock-Reihenfolge, die Zusage von `Observe` (`controller/software_updates.go:44`) gilt auch mit einem synchronen Save; deterministischer Test `TestAvailableUpdatesEventsKeepTheLockOrder` | gering |
+
+## Kopplungsbericht (Konzept v14, Owner 2026-12-14) → v0.40.0
+
+Konzept `docs/concept-v14-pairing-report.md`, Fakten `notes/reads/2026-12-14-fact-pairing-report.md`, Brief `notes/briefs/brief-pairing-report-a.md`. Owner-Entscheidungen: beide Rollen (Controller zuerst), zwei Fassungen (voll/öffentlich), sofort, Release v0.40.0, Konsumenten-Migration v0.37.0 entfällt.
+
+### Angenommene Entscheidungen
+
+| Frage | Optionen | Wahl | Grund | Kosten der Umkehr |
+| --- | --- | --- | --- | --- |
+| Ort | in `diag` / neues Paket `pairreport` | `pairreport` (öffentlich) | eigenes Schema, eigener Lebenszyklus; `diag` bleibt Momentaufnahme | Paket-Umzug, Bruch vor v1.0.0 |
+| Katalog | 12 grobe / ~25 feine Codes | fein (Fakten-Notiz §2) | ein Code je Verantwortung und Nutzerschritt; die UI gruppiert | Codes zusammenlegen = Bruch im Schema |
+| Debug-Mitschnitt | nur auf Wunsch / immer während eines Versuchs | immer | Kopplungen sind selten; der Fehlschlag ist nicht wiederholbar | Option nachrüsten |
+| Bereinigung des Logs | Regex über Text / typisierte Attribute an der Quelle | Attribute | Regex verfehlt freie Texte (Fakten-Notiz §3.2) | gering |
+| Aufbewahrung | Speicher / persistiert | letzte 20 persistiert, Erfolge kompakt | nach einem Fehlschlag wird oft neu gestartet | Store-Schlüssel entfernen |
+| Diagnosetexte | im Modul / in der UI | Codes + englische Standardtexte im Modul, Übersetzung in der UI | Einordnung an einer Stelle, Sprache bei der Oberfläche | gering |
+| Issue-Ziel | fest / vom Host | Host konfiguriert die URL | das Modul kennt kein Repository | gering |
