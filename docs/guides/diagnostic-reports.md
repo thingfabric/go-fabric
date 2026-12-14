@@ -258,7 +258,7 @@ host.
 | `session-evicted` | The subscription's session was evicted from the session table. |
 | `node-restarted` | This device restarted holding the fabric (no AddNOC for it since the start) and no controller of it has connected since. |
 | `subscription-refused-by-peer` | The controller answered a report with an error status. |
-| `mdns-announce-missing` | An interface of the host gained an address and no announcement followed there (an interface that only lost addresses owes goodbyes, not an announcement). |
+| `mdns-announce-missing` | An interface of the host gained an address and no announcement followed there (an interface that only lost addresses is not judged: its goodbyes go out, and an announcement only while it still has an address). |
 | `mdns-send-failed` | The last announcement reached no interface. |
 | `mdns-self-unresolvable` | This host cannot resolve its own record over multicast. |
 | `host-no-ipv6` | No usable interface holds an IPv6 address (both roles). |

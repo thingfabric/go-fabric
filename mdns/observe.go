@@ -59,7 +59,9 @@ type ResponderEvent struct {
 	// Change is an interface change's direction on Interface:
 	// [ChangeGained] when the interface holds an address its last
 	// publication did not carry (an announcement follows there),
-	// [ChangeLost] when it only lost addresses (goodbyes follow for them).
+	// [ChangeLost] when it only lost addresses (goodbyes follow for them,
+	// with an announcement of the current records while the interface
+	// still has an address).
 	// A host-name move is one ChangeGained without an Interface: every
 	// interface is announced again.
 	Change string

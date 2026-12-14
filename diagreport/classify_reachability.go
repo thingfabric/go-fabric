@@ -332,8 +332,9 @@ func nodeDNSSD(r *Report, es events, note func(string, ...any)) Code {
 			return CodeMDNSSendFailed
 		}
 	}
-	// Only an interface that gained an address owes an announcement; one
-	// that only lost addresses owes goodbyes, which are no announcement.
+	// Only a gained address is judged: after a loss the publication carries
+	// goodbyes, and announces again only while the interface is still
+	// listed, so a missing announcement proves nothing there.
 	if c := es.last(ReachAddressChange, 0, time.Time{}); c != nil && c.Reason == ChangeGained && r.End.Sub(c.At) > 5*time.Second {
 		followed := es.count(ReachDNSSDAnnounce, 0, c.At, func(e *ReachEvent) bool { return c.Interface == "" || e.Interface == c.Interface })
 		if followed == 0 {
