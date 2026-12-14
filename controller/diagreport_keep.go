@@ -231,7 +231,7 @@ func (k *reportKeeper) get(id string) (*diagreport.Report, bool) {
 // its first step; the newest [KeptDiagnosticReports] of each kind are
 // kept in the store and survive a restart, a successful attempt compact.
 // None once Close has begun.
-func (c *Controller) DiagnosticReports(kind diagreport.Kind) []diagreport.Summary {
+func (c *Controller) DiagnosticReports(kind DiagnosticReportKind) []DiagnosticReportSummary {
 	if _, ok := c.open(); !ok || c.reports == nil {
 		return nil
 	}
@@ -243,7 +243,7 @@ func (c *Controller) DiagnosticReports(kind diagreport.Kind) []diagreport.Summar
 // [Controller.Pair] names its report in its error ([diagreport.ReportID]).
 // The report is the full variant: no secret, every identifier;
 // [diagreport.Report.Public] is the one fit for a public issue.
-func (c *Controller) DiagnosticReport(id string) (*diagreport.Report, bool) {
+func (c *Controller) DiagnosticReport(id string) (*DiagnosticReport, bool) {
 	if _, ok := c.open(); !ok || c.reports == nil {
 		return nil, false
 	}
@@ -258,7 +258,7 @@ func (c *Controller) DiagnosticReport(id string) (*diagreport.Report, bool) {
 // (matter.controller.diagreport.observer_panic) and the others run. It
 // returns the unsubscribe function; once Close has begun it registers
 // nothing.
-func (c *Controller) OnDiagnosticReport(fn func(diagreport.Summary)) (unsubscribe func()) {
+func (c *Controller) OnDiagnosticReport(fn func(DiagnosticReportSummary)) (unsubscribe func()) {
 	if _, ok := c.open(); !ok || fn == nil || c.reports == nil {
 		return func() {}
 	}
@@ -273,7 +273,7 @@ func (c *Controller) OnDiagnosticReport(fn func(diagreport.Summary)) (unsubscrib
 // 2 s; it returns its sections structured and already free of secrets,
 // and the public rendering redacts them again. It returns the function
 // that removes src; once Close has begun it registers nothing.
-func (c *Controller) AddDiagnosticSection(kind diagreport.Kind, src diagreport.SectionSource) (remove func()) {
+func (c *Controller) AddDiagnosticSection(kind DiagnosticReportKind, src DiagnosticSectionSource) (remove func()) {
 	if _, ok := c.open(); !ok || src == nil || c.reports == nil {
 		return func() {}
 	}

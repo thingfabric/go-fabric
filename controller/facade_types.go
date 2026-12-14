@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/dcl"
 	"thingfabric.dev/go-fabric/diag"
 	"thingfabric.dev/go-fabric/diagevent"
+	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store"
@@ -154,6 +155,18 @@ type (
 	// MDNSFinding is one diagnosed condition of the advertised records
 	// ([mdns.Finding]).
 	MDNSFinding = mdns.Finding
+	// DiagnosticReport is one recorded operation with its diagnosis
+	// ([diagreport.Report]).
+	DiagnosticReport = diagreport.Report
+	// DiagnosticReportSummary is the head of a kept report
+	// ([diagreport.Summary]).
+	DiagnosticReportSummary = diagreport.Summary
+	// DiagnosticReportKind is the operation a report records
+	// ([diagreport.Kind]).
+	DiagnosticReportKind = diagreport.Kind
+	// DiagnosticSectionSource supplies a host's sections of a report
+	// ([diagreport.SectionSource]).
+	DiagnosticSectionSource = diagreport.SectionSource
 )
 
 // The software updates ([SoftwareUpdates], [OTAConfig]).
