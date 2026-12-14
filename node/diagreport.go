@@ -1009,6 +1009,7 @@ func (n *Node) loadDiagnosticReports(ctx context.Context) error {
 	n.reachRec = newReachRecorder(n, n.reports)
 	n.compRec = newCompRecorder(n, n.reports)
 	n.cmdRec = newCmdRecorder(n, n.reports)
+	n.otaRec = newOTARecorder(n, n.reports)
 	n.pairRec.restarted(ctx)
 	return nil
 }
@@ -1056,7 +1057,10 @@ const KeptDiagnosticReports = diagrecord.Kept
 // and its controller did not come back, and when a fabric is removed —
 // and [diagreport.KindComposition] on demand ([Node.DiagnoseComposition])
 // and [diagreport.KindCommand] per endpoint, on demand
-// ([Node.DiagnoseCommand]) and after a host's failure. The newest
+// ([Node.DiagnoseCommand]) and after a host's failure — and
+// [diagreport.KindOTA] per update attempt, as a requestor and per
+// requestor of the node's provider, on demand ([Node.DiagnoseUpdate]) and
+// when the attempt ends. The newest
 // [KeptDiagnosticReports] of each kind are kept in the store and survive
 // a restart, a successful attempt compact.
 func (n *Node) DiagnosticReports(kind DiagnosticReportKind) []DiagnosticReportSummary {

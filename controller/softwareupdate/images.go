@@ -1031,7 +1031,8 @@ type CheckOptions struct {
 // stored images (production ones only when IsProduction is true), then the
 // production and test-net ledgers; the highest version wins, on equal
 // versions a stored image before a ledger one, or the target version
-// alone. Nothing found is [dcl.ErrNotFound]; a ledger lookup that failed
+// alone. Nothing found is [dcl.ErrNotFound] ([dcl.ErrNoApplicableVersion]
+// when a ledger lists versions of which none applies); a ledger lookup that failed
 // is returned when nothing else was found, and is no error beside a
 // stored image found.
 //
@@ -1042,6 +1043,7 @@ type CheckOptions struct {
 func (i *Images) CheckForUpdate(ctx context.Context, vid datatype.VendorID, pid uint16, current uint32, opts CheckOptions) (UpdateInfo, error) {
 	var found []UpdateInfo
 	var failed error
+	none := dcl.ErrNotFound
 	if opts.IncludeStored {
 		modes := opts.StoredModes
 		if modes == 0 {
@@ -1080,6 +1082,9 @@ func (i *Images) CheckForUpdate(ctx context.Context, vid datatype.VendorID, pid 
 		if err != nil && !errors.Is(err, dcl.ErrNotFound) {
 			failed = err
 		}
+		if errors.Is(err, dcl.ErrNoApplicableVersion) {
+			none = err
+		}
 		if err == nil {
 			v := u.SoftwareVersion
 			info := UpdateInfo{
@@ -1097,7 +1102,7 @@ func (i *Images) CheckForUpdate(ctx context.Context, vid datatype.VendorID, pid 
 		if failed != nil {
 			return UpdateInfo{}, failed
 		}
-		return UpdateInfo{}, dcl.ErrNotFound
+		return UpdateInfo{}, none
 	}
 	slices.SortStableFunc(found, func(a, b UpdateInfo) int { return cmp.Compare(b.SoftwareVersion, a.SoftwareVersion) })
 	return found[0], nil

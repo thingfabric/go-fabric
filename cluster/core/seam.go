@@ -45,4 +45,18 @@ func init() {
 		}
 		w.pairSink.Store(&sink)
 	}
+	coreseam.ObserveOTAProvider = func(p *OTAProvider, sink pairsignal.Sink) {
+		if sink == nil {
+			p.diagSink.Store(nil)
+			return
+		}
+		p.diagSink.Store(&sink)
+	}
+	coreseam.ObserveOTARequestor = func(r *OTASoftwareUpdateRequestor, sink pairsignal.Sink) {
+		if sink == nil {
+			r.diagSink.Store(nil)
+			return
+		}
+		r.diagSink.Store(&sink)
+	}
 }

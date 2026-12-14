@@ -415,3 +415,18 @@ func Environment(mdns string, ble, injectedClock bool) diagreport.Environment {
 	}
 	return env
 }
+
+// replaceLast replaces the newest kept entry with v; nothing when none is
+// kept.
+func (b *Bounded[T]) replaceLast(v T) {
+	switch {
+	case len(b.tail) > 0 && b.ring && len(b.tail) == b.tailN:
+		b.tail[(b.next+b.tailN-1)%b.tailN] = v
+	case len(b.tail) > 0 && !b.ring && len(b.tail) == KeepTail:
+		b.tail[(b.next+KeepTail-1)%KeepTail] = v
+	case len(b.tail) > 0:
+		b.tail[len(b.tail)-1] = v
+	case len(b.head) > 0:
+		b.head[len(b.head)-1] = v
+	}
+}

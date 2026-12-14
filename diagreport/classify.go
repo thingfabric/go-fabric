@@ -69,16 +69,19 @@ func ClassifierOf(k Kind) (Classifier, bool) {
 var classifiers = map[Kind]Classifier{
 	KindPairing: pairingClassifier{}, KindReachability: reachabilityClassifier{},
 	KindComposition: compositionClassifier{}, KindCommand: commandClassifier{},
+	KindOTA: otaClassifier{}, KindCamera: cameraClassifier{},
 }
 
 // recordKinds are the kinds whose classifier reads a successful report
-// too: a rolling record, which holds the incident it recovered from.
-var recordKinds = map[Kind]bool{KindReachability: true, KindComposition: true, KindCommand: true}
+// too: a rolling record, which holds the incident it recovered from, and
+// an update or a stream session, whose outcome alone does not say whether
+// something went wrong on the way (a refused signal, a retried transfer).
+var recordKinds = map[Kind]bool{KindReachability: true, KindComposition: true, KindCommand: true, KindOTA: true, KindCamera: true}
 
 // Classify is r's diagnosis by its kind's classifier ([ClassifierOf]). A
 // successful operation is the zero Diagnosis — except a rolling record
-// (a reachability, composition or command report), whose classifier also
-// reads a successful record for the incident it recovered from (a
+// (a reachability, composition or command report) or an ota or camera
+// report, whose classifier also reads a successful record for the incident it recovered from (a
 // restart, a moved address, a lost session, a change in use); a kind
 // without a classifier is [CodeInternal]. It is a pure function of r.
 func Classify(r *Report) Diagnosis {

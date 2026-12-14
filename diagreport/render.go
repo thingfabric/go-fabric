@@ -130,6 +130,12 @@ func (r *Report) markdownTimeline(w writer) {
 	if b := r.Command; b != nil {
 		markdownCommand(w, b)
 	}
+	if b := r.OTA; b != nil {
+		markdownOTA(w, b)
+	}
+	if b := r.Camera; b != nil {
+		markdownCamera(w, b)
+	}
 	if r.Pairing != nil && (r.Pairing.Discovery.Searched || len(r.Pairing.Discovery.Candidates) > 0) {
 		disc := r.Pairing.Discovery
 		w("### Discovery\n\n")

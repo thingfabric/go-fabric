@@ -131,6 +131,12 @@ func (p *publicizer) report(r *Report) {
 	if b := r.Command; b != nil {
 		p.command(b)
 	}
+	if b := r.OTA; b != nil {
+		p.ota(b)
+	}
+	if b := r.Camera; b != nil {
+		p.camera(b)
+	}
 	for i := range r.Messages {
 		r.Messages[i].Peer = p.peer(r.Messages[i].Peer)
 	}
@@ -223,6 +229,12 @@ func (p *publicizer) freeText(r *Report, pb *Pairing) {
 		for i := range b.Events {
 			b.Events[i].Text = s(b.Events[i].Text)
 		}
+	}
+	if b := r.OTA; b != nil {
+		p.otaText(b, s)
+	}
+	if b := r.Camera; b != nil && b.Failure != nil {
+		b.Failure.Text = s(b.Failure.Text)
 	}
 	if c := r.Commissionee; c != nil {
 		for i := range c.Commands {
@@ -353,6 +365,10 @@ func (p *publicizer) stepError(e *StepError, s func(string) string) {
 var (
 	macPattern  = regexp.MustCompile(`\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b`)
 	addrPattern = regexp.MustCompile(`[0-9A-Fa-f:.]*[:.][0-9A-Fa-f:.]*(?:%[A-Za-z0-9_.-]+)?`)
+	// urlPattern finds a URI with an authority (https://, bdx://, turns:
+	// URLs have none and are scrubbed by their host): its user info, path
+	// and query may carry credentials, tokens and file names.
+	urlPattern = regexp.MustCompile(`\b[A-Za-z][A-Za-z0-9+.-]*://[^\s"'<>|]+`)
 )
 
 // replaceAddresses replaces every IP address in v by its hash, and
@@ -373,7 +389,8 @@ func (p *publicizer) replaceAddresses(v string) (out string, n int) {
 // scrubber is the free-text replacement: every known identifier, longest
 // first and in any letter case — a log line may print a node id or an
 // instance name in lower case where the record holds it in upper case —
-// then any MAC and IP address.
+// then any URI with an authority (scheme and host hash only), then any MAC
+// and IP address.
 func (p *publicizer) scrubber() func(string) string {
 	type pair struct{ from, to string }
 	var pairs []pair
@@ -406,6 +423,7 @@ func (p *publicizer) scrubber() func(string) string {
 		if known != nil {
 			v = known.ReplaceAllStringFunc(v, func(m string) string { return to[strings.ToLower(m)] })
 		}
+		v = urlPattern.ReplaceAllStringFunc(v, p.uri)
 		v = macPattern.ReplaceAllStringFunc(v, func(m string) string { return p.token("mac", strings.ToLower(m)) })
 		v, _ = p.replaceAddresses(v)
 		return v

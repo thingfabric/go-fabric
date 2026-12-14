@@ -15,6 +15,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 )
 
 // ForceUpdate is [controller.SoftwareUpdates].ForceUpdate, whose documentation states
@@ -364,6 +365,7 @@ func (m *Manager) dropUndeliverableUpdate(p exchange.PeerAddress, reported uint3
 		return
 	}
 	m.log.Info("ota.manager.undeliverable", slog.String("node", peerString(p)), slog.Uint64("target", uint64(e.TargetSoftwareVersion)))
+	m.signal(p, pairsignal.OTAUndeliverable, reported, e.TargetSoftwareVersion)
 	m.failUpdateLocked(e)
 	m.unlock()
 }

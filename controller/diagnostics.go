@@ -385,10 +385,12 @@ func (c *Controller) observeTrace(r *client.Registry) {
 			c.unwatchICD(n)
 		}
 		c.reach.forget(n)
+		c.otaRec.forget(n)
 	})
 	r.OnNodeDeleted(func(n *client.Node) {
 		c.unwatchDeletedICD(n.ID())
 		c.reach.forget(n)
+		c.otaRec.forget(n)
 	})
 }
 

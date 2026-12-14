@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 )
 
 func (m *Manager) indexOfLocked(p exchange.PeerAddress) int {
@@ -66,6 +67,7 @@ func (m *Manager) onSoftwareVersionChanged(p exchange.PeerAddress, newVersion ui
 	if newVersion < target && isStartUp && previous != nil && *previous == mattercore.OTAUpdateApplying {
 		m.log.Warn("ota.manager.apply_failed_reboot", slog.String("node", peerString(p)),
 			slog.Uint64("version", uint64(newVersion)), slog.Uint64("target", uint64(target)))
+		m.signal(p, pairsignal.OTAAppliedBelowStartUp, newVersion, target)
 		m.failUpdateLocked(e)
 		m.unlock()
 		return
@@ -123,6 +125,7 @@ func (m *Manager) subscribedAfterApply(p exchange.PeerAddress, version uint32) {
 		return
 	}
 	m.log.Warn("ota.manager.apply_failed_resubscribed", slog.String("node", peerString(p)), slog.Uint64("version", uint64(version)))
+	m.signal(p, pairsignal.OTAAppliedBelowResub, version, e.TargetSoftwareVersion)
 	m.failUpdateLocked(e)
 	m.unlock()
 }

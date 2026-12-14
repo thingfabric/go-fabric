@@ -35,6 +35,12 @@ const (
 	// KindCommand is the device side's record of the Invokes and Writes
 	// one endpoint received ([Report].Command).
 	KindCommand Kind = "command"
+	// KindOTA is one software update attempt ([Report].OTA), on the side
+	// this module played: provider or requestor.
+	KindOTA Kind = "ota"
+	// KindCamera is one camera stream session the controller opened
+	// ([Report].Camera).
+	KindCamera Kind = "camera"
 )
 
 // Role is the side a report was recorded on.
@@ -109,6 +115,10 @@ type Report struct {
 	Composition *Composition `json:"composition,omitempty"`
 	// Command is the body of a [KindCommand] report.
 	Command *CommandRecord `json:"command,omitempty"`
+	// OTA is the body of a [KindOTA] report.
+	OTA *OTARecord `json:"ota,omitempty"`
+	// Camera is the body of a [KindCamera] report.
+	Camera *CameraSession `json:"camera,omitempty"`
 	// Steps are the operation's timeline: its steps in the order they
 	// started.
 	Steps []Step `json:"steps"`
@@ -580,6 +590,9 @@ func (r *Report) Summary() Summary {
 	}
 	if r.Pairing != nil {
 		s.VendorID, s.ProductID = r.Pairing.Input.VendorID, r.Pairing.Input.ProductID
+	}
+	if r.OTA != nil {
+		s.VendorID, s.ProductID = r.OTA.VendorID, r.OTA.ProductID
 	}
 	return s
 }

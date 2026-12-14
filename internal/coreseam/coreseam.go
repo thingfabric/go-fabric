@@ -62,4 +62,16 @@ var (
 	// attributes a rollback clears. The node's pairing recorder is its
 	// one user; nil removes it.
 	ObserveWiFiConnect any
+	// ObserveOTAProvider is func(*core.OTAProvider, pairsignal.Sink): the
+	// provider hands sink each answer of a QueryImage and an
+	// ApplyUpdateRequest with its reason, and each NotifyUpdateApplied,
+	// outside its locks. The ota recorders of the node and the controller
+	// are its users; nil removes it.
+	ObserveOTAProvider any
+	// ObserveOTARequestor is func(*core.OTASoftwareUpdateRequestor,
+	// pairsignal.Sink): the requestor hands sink its UpdateState
+	// transitions, its queries' and applies' ends, its download attempts
+	// and its events, outside its lock. The node's ota recorder is its one
+	// user; nil removes it.
+	ObserveOTARequestor any
 )

@@ -177,6 +177,9 @@ type Node struct {
 	reachRec *reachRecorder
 	compRec  *compRecorder
 	cmdRec   *cmdRecorder
+	// otaRec records the node's updates, as a requestor and as a
+	// provider (diagreport_ota.go).
+	otaRec *otaRecorder
 	// healthListeners and otaStatusListeners are the host's On…
 	// callbacks of the health probe and the OTA provider, in registration
 	// order. Every node event follows the one callback rule (ADR 0025
@@ -538,6 +541,7 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 	n.sessionEvents.n = n
 	n.wirePairRecorder() //nolint:contextcheck // a kept report is written under the node's lifetime (keepReport), not a caller's context
 	n.wireReachRecorder()
+	n.wireOTARecorder()
 	n.wireICD()
 
 	// --- the commissioning window (main.go:329-360 at b4ea1f96^) ---------------------
@@ -961,6 +965,7 @@ func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricInd
 	}
 	n.compRec.fabricGone(fabricIndex)
 	n.cmdRec.fabricGone(fabricIndex)
+	n.otaRec.fabricGone(fabricIndex)
 	n.invalidateFabricCount()
 	n.dropFabricState(ctx, fabricIndex)
 	compressedID, nodeID, hadIdentity := n.caseIDs.forget(fabricIndex)
@@ -1871,6 +1876,7 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) error {
 	n.reachRec.stop()
 	n.compRec.stop()
 	n.cmdRec.stop()
+	n.otaRec.stop()
 	n.sec.casep.StopReaper()
 	n.sec.sessions.StopReaper()
 	n.sec.subs.Stop()

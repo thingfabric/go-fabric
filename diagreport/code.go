@@ -341,6 +341,10 @@ func Codes(k Kind) []Code {
 		return CompositionCodes()
 	case KindCommand:
 		return CommandCodes()
+	case KindOTA:
+		return OTACodes()
+	case KindCamera:
+		return CameraCodes()
 	case KindPairing:
 	default:
 		return nil
@@ -373,10 +377,16 @@ func Describe(c Code) Diagnosis {
 		e, ok = commandCatalogue[c]
 	}
 	if !ok {
+		e, ok = otaCatalogue[c]
+	}
+	if !ok {
+		e, ok = cameraCatalogue[c]
+	}
+	if !ok {
 		c, e = CodeInternal, catalogue[CodeInternal]
 	}
 	return Diagnosis{
 		Code: c, Responsibility: e.responsibility, Shared: e.shared, Summary: e.summary,
-		Steps: append([]StepHint(nil), e.steps...), Likely: likelyCodes[c] || compLikely[c] || commandLikely[c],
+		Steps: append([]StepHint(nil), e.steps...), Likely: likelyCodes[c] || compLikely[c] || commandLikely[c] || otaLikely[c] || cameraLikely[c],
 	}
 }

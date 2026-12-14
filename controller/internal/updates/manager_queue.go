@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 )
 
 // queueUpdateLocked queues an update of the peer to the version of its
@@ -71,6 +72,7 @@ func (m *Manager) runQueueLocked(gone func(exchange.PeerAddress) bool) {
 		}
 		if !m.refreshBdxProgressLocked(e) && e.phase.stalled(now) {
 			m.log.Info("ota.manager.stalled_reset", slog.String("node", peerString(e.peer)))
+			m.signal(e.peer, pairsignal.OTAStalledReset, 0, e.TargetSoftwareVersion)
 			m.resetEntryProgressLocked(e)
 			continue
 		}
@@ -176,6 +178,7 @@ func (m *Manager) startAnnouncementLocked(e *queueEntry, gone func(exchange.Peer
 	m.running[run] = struct{}{}
 	p, endpoint := e.peer, e.endpoint
 	m.log.Info("ota.manager.announcing", slog.String("node", peerString(p)))
+	m.signal(p, pairsignal.OTAAnnounced, 0, e.TargetSoftwareVersion)
 	m.work.Go(func() { m.runAnnouncement(a, e, phase, run, p, endpoint) })
 }
 
@@ -224,10 +227,12 @@ func (m *Manager) logAnnouncement(ctx context.Context, p exchange.PeerAddress, e
 	case ctx.Err() != nil:
 		if errors.Is(context.Cause(ctx), errAnnouncementTimeout) {
 			m.log.Info("ota.manager.announce_unanswered", slog.String("node", peerString(p)), slog.Duration("within", softwareupdate.ProgressTimeout))
+			m.signal(p, pairsignal.OTAAnnounceUnanswered, 0, 0)
 		}
 	case errors.Is(err, exchange.ErrSessionClosed) || errors.Is(err, peer.ErrClosed):
 		m.log.Debug("ota.manager.announce_closed", slog.String("node", peerString(p)), slog.Any("err", err))
 	default:
 		m.log.Info("ota.manager.announce_failed", slog.String("node", peerString(p)), slog.Any("err", err))
+		m.signal(p, pairsignal.OTAAnnounceFailed, 0, 0)
 	}
 }

@@ -7,7 +7,10 @@
 // server, the CASE responder, the subscription reporter, the fabric
 // teardown and the operational advertisement — to the node's diagnostic
 // recorders: the pairing recorder (node/diagreport.go) and the
-// reachability recorder (node/diagreport_reach.go), which share one sink. A producer holds a [Sink] (nil: none) and calls
+// reachability recorder (node/diagreport_reach.go), which share one sink —
+// and the OTA signals of both roles (cluster/core's provider and
+// requestor, the controller's update manager) to the ota recorders
+// (internal/diagrecord/ota.go). A producer holds a [Sink] (nil: none) and calls
 // it inline: the sink only records and never blocks.
 //
 // The events carry the cause where a producer has it and the shared path
@@ -18,7 +21,11 @@
 // credential, no verifier.
 package pairsignal
 
-import "time"
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"time"
+)
 
 // Kind names an event.
 type Kind string
@@ -129,6 +136,81 @@ const (
 	// EndpointsNamed: a Read, Subscribe, Write or Invoke named Endpoints
 	// concretely (Op, FabricIndex, PeerNodeID, SessionID).
 	EndpointsNamed Kind = "endpoints-named"
+
+	// The OTA signals (notes/reads/2026-12-14-fact-ota-camera-report.md
+	// §A, §D.4), of both roles: the provider's answers with the reason
+	// beside each status, the controller's update manager's reasons and
+	// lookups, and the requestor's own steps. They never carry the update
+	// token, only its length and fingerprint.
+
+	// OTAQuery: a provider answered a QueryImage (FabricIndex, PeerNodeID
+	// the requestor; Status the answer's StatusEnum, Seconds its
+	// DelayedActionTime with HasDelay; Cause the reason; Version the
+	// requestor's running version, TargetVersion the version offered; VendorID,
+	// ProductID; URI the image URI, TokenID and TokenBytes the token's
+	// fingerprint and length; CanConsent, Extended the answer's
+	// UserConsentNeeded; Duration how long the answer took).
+	OTAQuery Kind = "ota-query"
+	// OTAApply: a provider answered an ApplyUpdateRequest (FabricIndex,
+	// PeerNodeID; Version the requested version; Status the action
+	// (0 Proceed, 1 AwaitNextAction, 2 Discontinue), Seconds the delay;
+	// Cause the reason; TokenID).
+	OTAApply Kind = "ota-apply"
+	// OTANotify: a requestor's NotifyUpdateApplied arrived (FabricIndex,
+	// PeerNodeID, Version).
+	OTANotify Kind = "ota-notify"
+	// OTAReason: the controller's update manager decided about a node's
+	// update (FabricIndex, PeerNodeID; Cause the decision, one of the
+	// OTA… causes; Version, TargetVersion where it names them).
+	OTAReason Kind = "ota-reason"
+	// OTALookup: the update manager checked a product (VendorID,
+	// ProductID, Version the current version; Cause the outcome — the
+	// diagreport Lookup… outcomes; TargetVersion the version found; Duration;
+	// Code the ledger's HTTP status when it named one; DebugText the
+	// error).
+	OTALookup Kind = "ota-lookup"
+	// OTAState: this node's requestor changed its UpdateState (From, To
+	// the UpdateStateEnum values; Cause the ChangeReasonEnum's name;
+	// TargetVersion the target version, 0 for none).
+	OTAState Kind = "ota-state"
+	// OTARequestorQuery: this node's query of a provider ended
+	// (FabricIndex, PeerNodeID the provider; HasStatus with Status, the
+	// answer's StatusEnum, and Seconds with HasDelay; Cause what the node
+	// did with it; Version the node's running version, TargetVersion the offered
+	// one; CanConsent; DebugText the error of a query without an answer).
+	OTARequestorQuery Kind = "ota-requestor-query"
+	// OTARequestorApply: this node's ApplyUpdateRequest ended (PeerNodeID,
+	// Version; HasStatus with Status the action, Seconds; DebugText).
+	OTARequestorApply Kind = "ota-requestor-apply"
+	// OTADownload: one download attempt of this node's requestor ended
+	// (Count the attempt; Cause "finished", "failed", "timeout"; Code and
+	// HasStatus a BDX status the provider sent (General its general
+	// status), Extended a status this node sent; Bytes, Length; Duration;
+	// DebugText).
+	OTADownload Kind = "ota-download"
+	// OTARequestorEvent: this node's requestor reports Cause
+	// ("download-error", "version-applied", "image-invalid",
+	// "storage-failed", "consent-asked", "consent-denied") with Version,
+	// Bytes, PlatformCode, DebugText.
+	OTARequestorEvent Kind = "ota-requestor-event"
+)
+
+// The causes of [OTAReason]: the update manager's decisions, by the
+// names of its log lines.
+const (
+	OTANoCandidate          = "no-candidate"
+	OTAPeerMismatch         = "peer-details-mismatch"
+	OTANoConsent            = "no-consent"
+	OTAQueryBusy            = "transfer-running"
+	OTAAnnounced            = "announced"
+	OTAAnnounceUnanswered   = "announce-unanswered"
+	OTAAnnounceFailed       = "announce-failed"
+	OTAStalledReset         = "stalled-reset"
+	OTAAppliedBelowStartUp  = "apply-failed-startup"
+	OTAAppliedBelowResub    = "apply-failed-resubscribed"
+	OTAAppliedBelowQuery    = "apply-failed-query"
+	OTAUndeliverable        = "undeliverable"
+	OTAUnknownTokenVersion0 = "unknown-token-version-zero"
 )
 
 // The operations of [Interaction], [InteractionRefused] and
@@ -268,6 +350,24 @@ type Event struct {
 	Generated time.Time
 	AllParts  bool
 	Wildcard  bool
+	// Version, TargetVersion, VendorID, ProductID, URI, TokenID, TokenBytes,
+	// HasStatus, HasDelay, CanConsent, From, To, Bytes, Length and
+	// PlatformCode are the OTA signals'.
+	Version       uint32
+	TargetVersion uint32
+	VendorID      uint16
+	ProductID     uint16
+	URI           string
+	TokenID       string
+	TokenBytes    int
+	HasStatus     bool
+	HasDelay      bool
+	CanConsent    bool
+	From          uint8
+	To            uint8
+	Bytes         uint64
+	Length        *uint64
+	PlatformCode  *int64
 }
 
 // Sink receives the events. It runs inline on the producer's goroutine,
@@ -280,4 +380,15 @@ func (s Sink) Emit(e Event) {
 	if s != nil {
 		s(e)
 	}
+}
+
+// TokenID is an OTA update token's fingerprint: the first four bytes of
+// its SHA-256, hex — enough to link a query to its apply, never enough to
+// use the token, which authorises ApplyUpdateRequest; "" for none.
+func TokenID(token []byte) string {
+	if len(token) == 0 {
+		return ""
+	}
+	sum := sha256.Sum256(token)
+	return hex.EncodeToString(sum[:4])
 }

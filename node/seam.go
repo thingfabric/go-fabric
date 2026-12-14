@@ -24,8 +24,10 @@ var setSpecificationVersion = coreseam.SetSpecificationVersion.(func(*BasicInfor
 //
 //nolint:errcheck,forcetypeassert // a hook of the wrong type is a build defect: it panics at initialisation, by design
 var (
-	observeFailSafe    = coreseam.ObserveFailSafe.(func(*GeneralCommissioningServer, pairsignal.Sink))
-	observeWiFiConnect = coreseam.ObserveWiFiConnect.(func(*WiFiNetworkCommissioningServer, pairsignal.Sink))
+	observeFailSafe     = coreseam.ObserveFailSafe.(func(*GeneralCommissioningServer, pairsignal.Sink))
+	observeWiFiConnect  = coreseam.ObserveWiFiConnect.(func(*WiFiNetworkCommissioningServer, pairsignal.Sink))
+	observeOTAProvider  = coreseam.ObserveOTAProvider.(func(*OTAProviderServer, pairsignal.Sink))
+	observeOTARequestor = coreseam.ObserveOTARequestor.(func(*OTARequestorServer, pairsignal.Sink))
 )
 
 // The facade's setters of cluster/core and bridge (internal/facadeseam,

@@ -432,6 +432,9 @@ type Controller struct {
 	// otaProvider is the OTA provider on the controller's identity
 	// (ota_provider.go), nil without Config.OTA.
 	otaProvider *otaProvider
+	// otaRec records the provider's update attempts (diagreport_ota.go);
+	// it hears nothing without OTA.
+	otaRec *otaRecorder
 
 	// The diagnostics (diagnostics.go): the trace, the metrics port, the
 	// peer set the observers count sessions over (kept past Close, which
@@ -651,6 +654,7 @@ func (c *Controller) openRegistry(ctx context.Context, cfg Config, fabrics []*Fa
 	// The reachability recorder exists before the registry adopts the
 	// first peer, whose observers feed it.
 	c.reach = newReachRecorder(c)
+	c.otaRec = newOTARecorder(c)
 	var err error
 	if c.reg, err = client.NewRegistry(ctx, rc); err != nil {
 		return err
@@ -924,6 +928,7 @@ func (c *Controller) Close(ctx context.Context) error {
 		c.stopDiscover = nil
 	}
 	c.closeVendorInfo()
+	c.otaRec.stop()
 	c.closeOTA(ctx)
 	if c.groups != nil {
 		c.groups.SetTransport(nil)

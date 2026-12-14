@@ -57,6 +57,12 @@ var ErrOTAImageTooLarge = errors.New("dcl: OTA image exceeds the size bound")
 // own error instead, so "nothing" and "failed" stay apart.
 var ErrNotFound = errors.New("dcl: not found")
 
+// ErrNoApplicableVersion is a check whose ledger lists versions above the
+// current one of which none applies — outside its applicable range, not
+// valid, or without an https URL: a vendor's matter, where [ErrNotFound]
+// alone is nothing published. It matches ErrNotFound with errors.Is.
+var ErrNoApplicableVersion = fmt.Errorf("dcl: versions published, none applicable: %w", ErrNotFound)
+
 // Update sources — OtaUpdateSource (DclOtaUpdateService.ts:39 at db91886c), the whole
 // set in one place as matter.js declares it: an update this package finds
 // is of SourceProduction or SourceTest; SourceLocal is an image a host
@@ -111,10 +117,12 @@ func (o *OTAVersions) log() *slog.Logger {
 // highest version of the two. With target set only that version is
 // considered. A ledger that fails is logged and the other one's answer
 // stands; when neither found an update, [ErrNotFound] says there is none
+// ([ErrNoApplicableVersion] when versions are listed, none applicable)
 // and any other error that a lookup failed.
 func (o *OTAVersions) CheckForUpdate(ctx context.Context, vid datatype.VendorID, pid uint16, current uint32, target *uint32) (OTAUpdate, error) {
 	var found []OTAUpdate
 	var failed error
+	none := ErrNotFound
 	for _, src := range []struct {
 		client *Client
 		source string
@@ -124,7 +132,9 @@ func (o *OTAVersions) CheckForUpdate(ctx context.Context, vid datatype.VendorID,
 		}
 		v, err := o.queryDCLForUpdate(ctx, src.client, src.source, vid, pid, current, target)
 		if err != nil {
-			if !errors.Is(err, ErrNotFound) {
+			if errors.Is(err, ErrNoApplicableVersion) {
+				none = ErrNoApplicableVersion
+			} else if !errors.Is(err, ErrNotFound) {
 				failed = errors.Join(failed, err)
 			}
 			continue
@@ -140,7 +150,7 @@ func (o *OTAVersions) CheckForUpdate(ctx context.Context, vid datatype.VendorID,
 		if failed != nil {
 			return OTAUpdate{}, failed
 		}
-		return OTAUpdate{}, ErrNotFound
+		return OTAUpdate{}, none
 	}
 	slices.SortStableFunc(found, func(a, b OTAUpdate) int {
 		switch {
@@ -218,6 +228,9 @@ func (o *OTAVersions) queryDCLForUpdate(ctx context.Context, c *Client, source s
 		return SoftwareVersion{}, failed
 	}
 	o.log().Debug("dcl.ota.no_applicable_update", attrs...)
+	if len(newer) > 0 {
+		return SoftwareVersion{}, ErrNoApplicableVersion
+	}
 	return SoftwareVersion{}, ErrNotFound
 }
 
