@@ -26,6 +26,8 @@ import (
 )
 
 // observeOTAProvider is the provider's recorder hook (internal/coreseam).
+//
+//nolint:errcheck,forcetypeassert // a hook of the wrong type is a build defect: it panics at initialisation, by design
 var observeOTAProvider = coreseam.ObserveOTAProvider.(func(*mattercore.OTAProvider, pairsignal.Sink))
 
 // otaBDXScope is the storage scope the OTA provider serves its images

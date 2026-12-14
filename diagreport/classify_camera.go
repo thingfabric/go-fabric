@@ -48,10 +48,10 @@ func (cameraClassifier) Classify(r *Report) Diagnosis {
 		code = cameraSessionCode(r, b, note)
 	}
 	if code == "" {
-		switch {
-		case r.Outcome == OutcomeCancelled:
+		switch r.Outcome {
+		case OutcomeCancelled:
 			code = CodeCancelled
-		case r.Outcome == OutcomeFailed:
+		case OutcomeFailed:
 			note("The session failed with no signal this release classifies.")
 			code = CodeInternal
 		default:

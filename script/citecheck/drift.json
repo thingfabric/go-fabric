@@ -1299,7 +1299,7 @@
   },
   {
     "file": "cluster/core/ota_provider.go",
-    "line": 78,
+    "line": 83,
     "citation": "SoftwareUpdateManager.ts:95-102",
     "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
     "identifier": "OtaUpdateAvailableDetails",

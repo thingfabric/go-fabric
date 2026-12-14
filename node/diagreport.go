@@ -343,6 +343,10 @@ func (rec *pairRecorder) signal(e pairsignal.Event) {
 	case pairsignal.Interaction, pairsignal.InteractionRefused, pairsignal.EndpointsNamed:
 		// The composition and command recorders' signals
 		// (diagreport_comp.go, diagreport_cmd.go).
+	case pairsignal.OTAQuery, pairsignal.OTAApply, pairsignal.OTANotify, pairsignal.OTAReason, pairsignal.OTALookup,
+		pairsignal.OTAState, pairsignal.OTARequestorQuery, pairsignal.OTARequestorApply, pairsignal.OTADownload,
+		pairsignal.OTARequestorEvent:
+		// The ota recorder's signals (diagreport_ota.go).
 	}
 }
 
@@ -1009,7 +1013,7 @@ func (n *Node) loadDiagnosticReports(ctx context.Context) error {
 	n.reachRec = newReachRecorder(n, n.reports)
 	n.compRec = newCompRecorder(n, n.reports)
 	n.cmdRec = newCmdRecorder(n, n.reports)
-	n.otaRec = newOTARecorder(n, n.reports)
+	n.otaRec = newOTARecorder(n, n.reports) //nolint:contextcheck // a kept report is written under the node's lifetime, as the reachability recorder's
 	n.pairRec.restarted(ctx)
 	return nil
 }

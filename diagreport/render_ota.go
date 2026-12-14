@@ -54,7 +54,8 @@ func markdownOTA(w writer, b *OTARecord) {
 	}
 	if len(b.Transfers) > 0 {
 		w("| Start | Attempt | Block | Bytes | Blocks | Last block | Result | Status |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n")
-		for _, t := range b.Transfers {
+		for i := range b.Transfers {
+			t := &b.Transfers[i]
 			status := ""
 			if t.Status != nil {
 				status = fmt.Sprintf("0x%02X by %s", *t.Status, t.StatusBy)

@@ -53,12 +53,13 @@ func (otaClassifier) Classify(r *Report) Diagnosis {
 	note := func(format string, args ...any) { ev = append(ev, fmt.Sprintf(format, args...)) }
 	code := otaCode(r, b, note)
 	if code == "" {
-		if r.Outcome == OutcomeCancelled {
+		switch r.Outcome {
+		case OutcomeCancelled:
 			code = CodeCancelled
-		} else if r.Outcome == OutcomeFailed {
+		case OutcomeFailed:
 			note("The update failed with no signal this release classifies.")
 			code = CodeInternal
-		} else {
+		default:
 			if len(ev) == 0 {
 				return Diagnosis{}
 			}

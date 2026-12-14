@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11712,
+  "entry_points": 11731,
   "initializers": 404,
   "entry_packages": [
     ".",
@@ -324,10 +324,10 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28753,
-    "reachable": 22192,
-    "whitelisted": 6542,
-    "unreachable": 19
+    "total_exported": 28941,
+    "reachable": 22369,
+    "whitelisted": 6552,
+    "unreachable": 20
   },
   "by_package": [
     {
@@ -337,13 +337,13 @@
       "unreachable_other": 0
     },
     {
-      "package": "icd",
-      "unreachable_funcs": 3,
+      "package": "node",
+      "unreachable_funcs": 4,
       "unreachable_types": 0,
       "unreachable_other": 0
     },
     {
-      "package": "node",
+      "package": "icd",
       "unreachable_funcs": 3,
       "unreachable_types": 0,
       "unreachable_other": 0
@@ -499,16 +499,23 @@
     },
     {
       "package": "node",
+      "identifier": "Node.DiagnoseUpdate",
+      "file": "node/diagreport_ota.go",
+      "line": 146,
+      "kind": "method"
+    },
+    {
+      "package": "node",
       "identifier": "Node.OTAProviderEndpoint",
       "file": "node/ota_provider.go",
-      "line": 203,
+      "line": 207,
       "kind": "method"
     },
     {
       "package": "node",
       "identifier": "Node.OnOTAProviderStatusAsync",
       "file": "node/ota_provider.go",
-      "line": 173,
+      "line": 177,
       "kind": "method"
     },
     {
@@ -14235,6 +14242,13 @@
     },
     {
       "package": "cluster/core",
+      "identifier": "TestOTAProviderNeverLogsTheUpdateToken",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/ota_provider_token_test.go",
+      "line": 20
+    },
+    {
+      "package": "cluster/core",
       "identifier": "TestOTAProviderRefusesDefaultManagerSettingsBesideAManager",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
@@ -22029,14 +22043,14 @@
       "identifier": "PairingPhase",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1332
+      "line": 1337
     },
     {
       "package": "controller",
       "identifier": "PairingStep",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1328
+      "line": 1333
     },
     {
       "package": "controller",
@@ -22999,6 +23013,13 @@
     },
     {
       "package": "controller/camera",
+      "identifier": "TestCameraFailureByType",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/camera/diagreport_internal_test.go",
+      "line": 28
+    },
+    {
+      "package": "controller/camera",
       "identifier": "TestCameraFieldRangesFromModel",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/camera_internal_test.go",
@@ -23020,10 +23041,24 @@
     },
     {
       "package": "controller/camera",
+      "identifier": "TestCameraRecorderSignalTimeout",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/camera/diagreport_internal_test.go",
+      "line": 100
+    },
+    {
+      "package": "controller/camera",
       "identifier": "TestCameraRefusalReachesTheObserver",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/answer_race_internal_test.go",
       "line": 309
+    },
+    {
+      "package": "controller/camera",
+      "identifier": "TestCameraSummariesKeepNoSecret",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/camera/diagreport_internal_test.go",
+      "line": 65
     },
     {
       "package": "controller/camera",
@@ -37181,6 +37216,41 @@
     },
     {
       "package": "internal/diagrecord",
+      "identifier": "TestOTABookBounds",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/diagrecord/ota_transfer_test.go",
+      "line": 139
+    },
+    {
+      "package": "internal/diagrecord",
+      "identifier": "TestOTABookNoImageCycleTrims",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/diagrecord/ota_test.go",
+      "line": 115
+    },
+    {
+      "package": "internal/diagrecord",
+      "identifier": "TestOTABookProviderPeersApart",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/diagrecord/ota_test.go",
+      "line": 135
+    },
+    {
+      "package": "internal/diagrecord",
+      "identifier": "TestOTABookRequestorCases",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/diagrecord/ota_test.go",
+      "line": 36
+    },
+    {
+      "package": "internal/diagrecord",
+      "identifier": "TestOTABookTransfer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/diagrecord/ota_transfer_test.go",
+      "line": 108
+    },
+    {
+      "package": "internal/diagrecord",
       "identifier": "TestReportKeeperConcurrentSaves",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/diagrecord/keep_test.go",
@@ -37227,6 +37297,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/pairsignal/pairsignal_test.go",
       "line": 8
+    },
+    {
+      "package": "internal/pairsignal",
+      "identifier": "TestTokenID",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/pairsignal/pairsignal_test.go",
+      "line": 21
     },
     {
       "package": "internal/paritytest",

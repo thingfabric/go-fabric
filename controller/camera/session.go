@@ -630,6 +630,7 @@ func (s *Service) StartStream(ctx context.Context, req StartRequest) (*Session, 
 			s.mu.Unlock()
 		}
 		sess.box.discard()
+		//nolint:contextcheck // a kept report is written under the controller's lifetime, not the start's request
 		s.diag.failed(registered, rec, err, req.Node != nil && req.Node.ConnectionState() == client.Connected)
 		return nil, err
 	}

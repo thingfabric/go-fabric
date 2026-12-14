@@ -6,16 +6,16 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 
 | Metric | Count |
 |---|---|
-| Citations | 12165 |
-| Go files citing | 1988 |
+| Citations | 12169 |
+| Go files citing | 1991 |
 | Resolved: exact path from a tree root (packages/, support/, examples/) | 3570 |
 | Resolved: unique suffix | 269 |
-| Resolved: unique basename | 8326 |
-| Checked at their own `at <sha>`, the pin | 2608 |
+| Resolved: unique basename | 8330 |
+| Checked at their own `at <sha>`, the pin | 2609 |
 | **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 3079 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 668 |
-| Drift-checked (the sentence names a name the file contains) | 5480 |
-| Hard-checked only | 6685 |
+| Drift-checked (the sentence names a name the file contains) | 5481 |
+| Hard-checked only | 6688 |
 | **Hard errors** | 0 |
 | **Drift** | 386 |
 

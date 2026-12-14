@@ -71,8 +71,6 @@ type otaPeer struct {
 	// reason is a manager's reason for an answer of no image, taken by the
 	// query answer that follows it within the same QueryImage.
 	reason string
-	// attempt is the requestor's open transfer of a download attempt.
-	attempt *diagreport.OTATransfer
 }
 
 // NewOTABook is a book of side, its times from now; ended, when not nil,
@@ -176,6 +174,8 @@ func (b *OTABook) signalLocked(k OTAKey, e pairsignal.Event) bool {
 		p.download(e)
 	case pairsignal.OTARequestorEvent:
 		p.requestorEvent(e)
+	default:
+		// Another recorder's signal; a lookup arrives through its own path.
 	}
 	return p.endedBy(b.side, e)
 }

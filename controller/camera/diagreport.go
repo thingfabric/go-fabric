@@ -25,6 +25,8 @@ import (
 )
 
 // keepReport is the controller's keeper (internal/controllerseam).
+//
+//nolint:errcheck,forcetypeassert // a hook of the wrong type is a build defect: it panics at initialisation, by design
 var keepReport = controllerseam.KeepReport.(func(*controller.Controller, context.Context, *diagreport.Report))
 
 // The bounds of the camera recorder.
@@ -289,7 +291,7 @@ func (r *camRecorder) ended(e cameraSessionEnded) {
 	}
 	end := &diagreport.CameraEnd{At: r.now(), Cause: string(e.cause)}
 	if e.hasReason {
-		reason := uint8(e.reason)
+		reason := e.reason
 		end.Reason = &reason
 	}
 	rec.body.End, rec.body.Trigger = end, diagreport.TriggerSessionEnded
@@ -434,7 +436,7 @@ func sdpSummary(sdp string) *diagreport.SDPSummary {
 // scheme, the host and the port, and whether a username and a credential
 // were set — never their values.
 func iceServers(s wpdef.ICEServerStruct) []diagreport.ICEServer {
-	var out []diagreport.ICEServer
+	out := make([]diagreport.ICEServer, 0, len(s.Urls))
 	for _, u := range s.Urls {
 		scheme, rest, _ := strings.Cut(u, ":")
 		rest, _, _ = strings.Cut(strings.TrimPrefix(rest, "//"), "?")

@@ -747,6 +747,7 @@ func (c *Controller) clearLive() {
 // hooks handed off reached the host's callback or returned, within ctx,
 // and refuses further ones (otaHandoffs).
 func (c *Controller) closeOTA(ctx context.Context) {
+	c.otaRec.stop() // before the manager: its last signals end no report
 	m := c.ota.Swap(nil)
 	if m == nil {
 		return
@@ -928,7 +929,6 @@ func (c *Controller) Close(ctx context.Context) error {
 		c.stopDiscover = nil
 	}
 	c.closeVendorInfo()
-	c.otaRec.stop()
 	c.closeOTA(ctx)
 	if c.groups != nil {
 		c.groups.SetTransport(nil)

@@ -993,6 +993,8 @@ func changeReasonName(r otadef.ChangeReasonEnum) string {
 		return "time-out"
 	case otadef.ChangeReasonDelayByProvider:
 		return "delay-by-provider"
+	case otadef.ChangeReasonUnknown:
+		return "unknown"
 	}
 	return "unknown"
 }
