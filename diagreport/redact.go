@@ -234,7 +234,16 @@ func (p *publicizer) freeText(r *Report, pb *Pairing) {
 		p.otaText(b, s)
 	}
 	if b := r.Camera; b != nil && b.Failure != nil {
-		b.Failure.Text = s(b.Failure.Text)
+		// A camera start's error text can quote an SDP or an ICE server
+		// URL with its credentials; the failure's class and typed fields
+		// carry what the public variant needs. The evidence that quotes
+		// the text quotes it no longer.
+		if t := b.Failure.Text; t != "" {
+			for i := range r.Diagnosis.Evidence {
+				r.Diagnosis.Evidence[i] = strings.ReplaceAll(r.Diagnosis.Evidence[i], t, "(the error's text, withheld)")
+			}
+		}
+		b.Failure.Text = ""
 	}
 	if c := r.Commissionee; c != nil {
 		for i := range c.Commands {
@@ -369,6 +378,10 @@ var (
 	// URLs have none and are scrubbed by their host): its user info, path
 	// and query may carry credentials, tokens and file names.
 	urlPattern = regexp.MustCompile(`\b[A-Za-z][A-Za-z0-9+.-]*://[^\s"'<>|]+`)
+	// secretHexPattern finds a hex run of 16 bytes or more: an update
+	// token, a key or a digest a free text quotes (a node id is 8 bytes and
+	// a known identifier).
+	secretHexPattern = regexp.MustCompile(`\b[0-9A-Fa-f]{32,}\b`)
 )
 
 // replaceAddresses replaces every IP address in v by its hash, and
@@ -424,6 +437,7 @@ func (p *publicizer) scrubber() func(string) string {
 			v = known.ReplaceAllStringFunc(v, func(m string) string { return to[strings.ToLower(m)] })
 		}
 		v = urlPattern.ReplaceAllStringFunc(v, p.uri)
+		v = secretHexPattern.ReplaceAllStringFunc(v, func(m string) string { return p.token("opaque", strings.ToLower(m)) })
 		v = macPattern.ReplaceAllStringFunc(v, func(m string) string { return p.token("mac", strings.ToLower(m)) })
 		v, _ = p.replaceAddresses(v)
 		return v

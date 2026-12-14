@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/dcl"
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 )
@@ -391,7 +392,7 @@ func (b *OTABook) Event(k OTAKey, e diagreport.OTAEvent) {
 func (b *OTABook) lookup(e pairsignal.Event) {
 	l := diagreport.OTALookup{
 		At: e.At, VendorID: e.VendorID, ProductID: e.ProductID, Current: e.Version, Outcome: e.Cause,
-		DurationMS: e.Duration.Milliseconds(), Error: e.DebugText,
+		DurationMS: e.Duration.Milliseconds(), BoundMS: dcl.DefaultTimeout.Milliseconds(), Error: e.DebugText,
 	}
 	if e.TargetVersion != 0 {
 		v := e.TargetVersion

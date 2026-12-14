@@ -420,15 +420,119 @@ values and the handler's text, hashes the payload hashes again with the
 report's salt and the target values, so "the same" and "different" stay
 readable; the composition's host keys, UniqueIDs and names are hashed.
 
+## Updates
+
+A software update leaves one report of kind `ota` (body
+`diagreport.OTARecord`) per **update attempt**, in each role the module
+plays: the controller's OTA provider, a node's own provider (`side`
+`provider`, one record per requestor) and a node as a requestor (`side`
+`requestor`). A query answered NotAvailable is no attempt: it keeps only
+the newest query and cuts nothing.
+
+| Recorded | Content |
+| --- | --- |
+| `queries` | each QueryImage answer with its status, delay, offered version — and on the provider side the reason the provider decided it: `no-candidate`, `no-consent`, `peer-details-mismatch` (the update manager's), `transfer-running`, `consent-obtaining`, `consent-denied`, `no-common-protocol`, `bdx-scope-busy`, …; on the requestor side what it did with the answer (`version-not-newer`, `uri-node-mismatch`, `consent-impossible`, …) or, with no answer, `provider-unreachable` |
+| `lookups` | the ledger checks of the device's product (controller): outcome `update`, `none`, `not-applicable` (versions published, none applicable — `dcl.ErrNoApplicableVersion`), `timeout` or `error` with the HTTP status, the duration against the 5 s bound |
+| `transfers` | each BDX transfer: negotiated block size and drive, blocks, bytes, the last block's time against the 5 min idle bound, the StatusReport either side sent; on the requestor each download attempt with its result |
+| `applies` | each ApplyUpdateRequest with its answer (`proceed`, `await-next-action`, `discontinue`), delay and reason |
+| `states` | the requestor's UpdateState transitions with their reasons |
+| `events` | the update manager's and the requestor's events: queued, announced, announcement unanswered, stall reset, done, failed, the version a device came back with, DownloadError (with the bytes the session counted, which matter.js's event leaves at 0), an invalid image, a failed write |
+| head | peer, VID/PID, running and target version, the image URI, the update token's size and a 4-byte fingerprint — never its bytes — the consent state, and (controller) the device's UpdateState as its subscription last reported it |
+
+`Controller.DiagnoseUpdate(ctx, n)` and `Node.DiagnoseUpdate(ctx, peer)`
+(nil: the node's requestor) cut one on demand. Recording never sends:
+the provider's reason travels beside its answer, and the cut runs off the
+protocol's goroutine.
+
+| Code | Meaning |
+| --- | --- |
+| `ota-no-image` | nothing was offered: no image for the device |
+| `ota-dcl-unreachable` | the ledger check failed, so nothing was found |
+| `ota-not-applicable` | newer versions are published, none applies to the running version |
+| `ota-consent-missing` | the update waits for a consent, was denied one, or the device cannot give one |
+| `ota-device-not-querying` | likely: announced, and the device did not query |
+| `ota-provider-unreachable` | the requestor's query reached no provider (a requestor answers this with Idle and reason Success, like NotAvailable) |
+| `ota-provider-busy` | three consecutive Busy answers |
+| `ota-download-stalled` | no block within the 5 min idle bound, or the manager's stall reset |
+| `ota-transfer-aborted` | the transfer ended with a BDX status or without one |
+| `ota-image-rejected`, `ota-storage-failed` | the image was refused, or could not be written (0x16 and 0x1F as a connectedhomeip Linux requestor sends them) |
+| `ota-apply-refused` | the apply was answered Discontinue |
+| `ota-applied-version-unchanged` | the device came back below the target |
+| `ota-restart-not-observed` | likely: neither the new version nor a failure within the apply delay plus 3 min |
+| `ota-peer-stuck-downloading` | the device aborted with 0x16 or 0x1F and still reports Downloading |
+
+The public variant hashes the peer, the image URI's host and path (the
+scheme stays), the token's fingerprint, and any URL or 16-byte hex run in
+free text.
+
+## Camera sessions
+
+The camera `Service` (package `controller/camera`) leaves one report of
+kind `camera` (body `diagreport.CameraSession`) per stream session: when a
+start fails (trigger `start-failed`) and when a session ends
+(`session-ended`). It is kept in the controller's keeper with the rest.
+
+- The request as a summary: usage, tracks, the offer's length, media,
+  codecs and directions and whether ICE credentials and a fingerprint are
+  present; each ICE server's scheme, host and port and whether a username
+  and a credential were set — never the SDP, a credential or a username.
+- The streams the start got, or the failure classified by the error's
+  type: `incompatible`, `exhausted`, `in-use`, `not-supported`,
+  `privacy` (with the switches), `stack`, `invalid-argument`, `tcp`, the
+  camera's IM status, `cancelled`.
+- Every signal the camera sent — offer, answer, ICE candidates (type,
+  transport, address and its class, an mDNS name flagged), end with its
+  reason, a refused signal — and a first signal (the offer for a
+  solicited session, the answer for a provided offer) that did not come
+  within 5 s.
+- The end with its cause (`peer`, `released`, `camera_dropped`,
+  `camera_restarted`, `signal_overflow`, …) and reason.
+
+ICE and media run in the application's WebRTC stack, which the module
+does not see. A host adds them as a section with the attributes
+`ice_state` (`new`, `checking`, `connected`, `completed`, `failed`, …) and
+`media_received` (`yes`, `no`); the classifier reads both.
+
+```go
+c.AddDiagnosticSection(diagreport.KindCamera, func(_ context.Context, r *diagreport.Report) []diagreport.Section {
+	pc := peerConnectionOf(r.Camera.SessionID) // the host's own
+	return []diagreport.Section{{Title: "Peer connection", Attrs: []diagreport.Attr{
+		{Key: diagreport.CameraHostICEState, Value: pc.ICEState()},
+		{Key: diagreport.CameraHostMedia, Value: pc.MediaReceived()},
+	}}}
+})
+```
+
+| Code | Meaning |
+| --- | --- |
+| `camera-privacy-mode` | the camera's privacy switches refused the stream, or it ended the session with reason PrivacyMode |
+| `camera-time-not-set` | likely: INVALID_IN_STATE with a `turns:`/`stuns:` ICE server and the switches off |
+| `camera-stream-usage-unsupported` | INVALID_IN_STATE without a secure ICE server and the switches off |
+| `camera-stream-unsupported` | the camera cannot serve the codec, bounds, feature or offer |
+| `camera-out-of-resources` | no capacity: exhausted, RESOURCE_EXHAUSTED, or an end with reason OutOfResources |
+| `camera-signalling-timeout` | the offer or answer did not come within 5 s |
+| `camera-signal-refused` | this controller refused a signal for a session it does not hold |
+| `camera-ice-failed` | the camera ended with reason IceFailed or IceTimeout, or the host reports ICE failed |
+| `camera-no-media` | the host reports the connection up and no media |
+| `camera-session-dropped` | the session left the camera's CurrentSessions without an end |
+| `camera-restarted` | the camera restarted during the session |
+| `camera-tcp-unavailable` | no TCP session to the camera — a camera without TCP and a firewall look alike |
+| `camera-host-not-reading` | the application did not read the session's signals; the module ended it |
+| `camera-not-supported`, `camera-stream-in-use`, `camera-protocol-violation` | the endpoint lacks the clusters, the stream is held, the camera answered out of protocol |
+
+The public variant hashes the camera's node id, the ICE servers' hosts
+(scheme and port stay) and the candidates' addresses (type and class
+stay), and drops the start's error text, which can quote an SDP.
+
 ## Further kinds
 
 The frame is the same for every kind: the head, the environment, the
 steps, the messages, the log capture, the diagnosis, the variants, the
 retention, host sections, ecosystem fabrics and probe `findings`. A kind
 adds its body and its classifier (`diagreport.Classifier`). This release
-records `pairing` and `reachability` on the controller and on the
-device, and `composition` and `command` on the device; further kinds
-(OTA, camera, startup) follow.
+records `pairing`, `reachability` and `ota` on the controller and on
+the device, `composition` and `command` on the device, and `camera` on
+the controller; a further kind (startup) follows.
 
 This goes beyond matter.js, which keeps a per-step result code without
 time or error and folds every error StatusReport during PASE into "unreachable";

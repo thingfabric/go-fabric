@@ -11,7 +11,8 @@ import (
 // The wire values the camera classifier reads.
 const (
 	// Interaction Model statuses (Matter Core §8.10.1).
-	imInvalidInState = 0xcb
+	imInvalidInState    = 0xcb
+	imResourceExhausted = 0x89
 	// WebRTCEndReasonEnum (cluster/spec/webrtctransportrequestor).
 	endIceFailed      = 0
 	endIceTimeout     = 1
@@ -120,6 +121,10 @@ func cameraFailureCode(b *CameraSession, note func(string, ...any)) Code {
 			}
 			note("A camera answers INVALID_IN_STATE also for a stream usage it does not serve in its state, and for an automatic stream with nothing allocated.")
 			return CodeCameraStreamUsageUnsupported
+		}
+		if f.Status != nil && *f.Status == imResourceExhausted {
+			note("The camera answered RESOURCE_EXHAUSTED: it has no room for another session or stream.")
+			return CodeCameraOutOfResources
 		}
 		note("The camera refused the start%s.", status)
 		return CodeInternal

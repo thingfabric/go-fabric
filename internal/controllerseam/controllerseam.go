@@ -5,7 +5,7 @@
 // OTA provider a certification harness drives (UseOTAScript), and the
 // stack below the role's API and the edit of the node registry's
 // composition that fabrictest's controller is built with (StackOf,
-// EditRegistry).
+// EditRegistry), and the keeper a camera report is kept in (KeepReport).
 //
 // A certification case needs the controller's OTA provider to answer a
 // command as the case says, and to read back what it answered. matter.js
@@ -71,6 +71,16 @@ var (
 	// configuration has no such field.
 	EditRegistry func(cfg any, edit func(*client.RegistryConfig))
 )
+
+// KeepReport is func(*controller.Controller, context.Context,
+// *diagreport.Report): it completes a report a package beside controller
+// recorded — the camera Service's camera reports — with the controller's
+// fabric, environment and the host's sections, classifies it again over
+// those sections, fits and keeps it in the controller's keeper, so
+// Controller.DiagnosticReports lists it with the rest. After Close it does
+// nothing. Set by package controller's init; a production seam, not a
+// test one.
+var KeepReport any
 
 // UseOTAScript is func(*controller.Controller, OTAScript): it sets the
 // script of the controller's OTA provider, replacing the one set before;

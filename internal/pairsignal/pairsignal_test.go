@@ -15,3 +15,16 @@ func TestSinkEmit(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 }
+
+// TestTokenID: a token's fingerprint is 4 bytes of its SHA-256, the same
+// for the same token, different for another, and never its bytes.
+func TestTokenID(t *testing.T) {
+	a := []byte{0xA1, 0xB2, 0xC3, 0xD4, 0xE5, 0xF6, 0x07, 0x18}
+	id := TokenID(a)
+	if TokenID(nil) != "" {
+		t.Error("a missing token has a fingerprint")
+	}
+	if len(id) != 8 || id != TokenID(append([]byte(nil), a...)) || id == TokenID([]byte{0xA1}) || id == "a1b2c3d4" {
+		t.Fatalf("TokenID %q", id)
+	}
+}

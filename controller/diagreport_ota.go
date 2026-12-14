@@ -253,3 +253,25 @@ func peerUpdateState(n *client.Node) string {
 	}
 	return diagrecord.UpdateStateName(uint8(v.El.Uint)) //nolint:gosec // an enum8
 }
+
+// keepForeignReport completes and keeps a report a package beside the
+// controller recorded (internal/controllerseam KeepReport): the own
+// fabric, the environment, the host's sections, the classification over
+// them.
+func (c *Controller) keepForeignReport(ctx context.Context, r *diagreport.Report) {
+	if _, open := c.open(); !open || c.reports == nil || r == nil {
+		return
+	}
+	r.Fabrics = []diagreport.Fabric{{Index: uint8(c.fabricIndex()), Own: true}}
+	r.Environment = diagrecord.Environment("", false, c.injectedClock)
+	r.Sections = c.reports.Sections(ctx, r)
+	r.Diagnosis = diagreport.Classify(r)
+	if r.Diagnosis.Code != "" && r.Diagnosis.Responsibility != diagreport.ResponsibilityNone && r.Outcome == diagreport.OutcomeSucceeded {
+		r.Outcome = diagreport.OutcomeFailed
+	}
+	if r.Outcome != diagreport.OutcomeSucceeded {
+		r.Error = r.Diagnosis.Summary
+	}
+	r.Fit(diagreport.MaxBytes)
+	c.reports.Add(context.WithoutCancel(ctx), r)
+}
