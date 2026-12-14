@@ -15,13 +15,16 @@ import (
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	doorlockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
+	"thingfabric.dev/go-fabric/tlv"
 )
 
 // hostStub is an OnOff server that holds no state of its own: every read
@@ -347,5 +350,134 @@ func TestSignalWithoutAnIndex(t *testing.T) {
 	}
 	if _, ok := b.heldCanon(context.Background(), 2, onoffdef.ClusterID, 0); ok {
 		t.Error("an endpoint not served was read")
+	}
+}
+
+// TestSignalEndpointsNamedAndEstablished: a request of a fabric's session
+// names its concrete endpoints once each (wildcards name none), nothing
+// when it names none; a subscription established carries the PartsLists
+// its paths cover, and nothing is signalled for one the manager does not
+// hold or without a manager.
+func TestSignalEndpointsNamedAndEstablished(t *testing.T) {
+	t.Parallel()
+	b := newStartedBridge(t)
+	b.mu.Lock()
+	b.sessions = sessionTable{7: {2, 0x1234}}
+	b.mu.Unlock()
+	var (
+		mu  sync.Mutex
+		got []pairsignal.Event
+	)
+	b.gate.setPairingSink(func(e pairsignal.Event) { mu.Lock(); got = append(got, e); mu.Unlock() })
+	b.signalSubscriptionEstablished(1, 60, "") // no manager
+	on := im.ConcreteCommandPath{Endpoint: 3, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdOn}
+	inv := im.InvokeRequest{Invokes: []im.CommandInvocation{
+		{Path: on}, {Path: im.WildcardCommandPath{}}, {Path: on}, {Path: im.ConcreteCommandPath{Endpoint: 4, Cluster: onoffdef.ClusterID}},
+	}}
+	if eps := invokeEndpoints(inv); !slices.Equal(eps, []uint16{3, 4}) {
+		t.Errorf("invoke endpoints %v", eps)
+	}
+	wr := im.WriteRequest{Writes: []im.AttributeWrite{
+		{Path: im.ConcreteAttributePath{Endpoint: 5, HasEndpoint: true}}, {Path: im.ConcreteAttributePath{}}, {Path: im.ConcreteAttributePath{Endpoint: 5, HasEndpoint: true}},
+	}}
+	if eps := writeEndpoints(wr); !slices.Equal(eps, []uint16{5}) {
+		t.Errorf("write endpoints %v", eps)
+	}
+	b.signalEndpointsNamed(pairsignal.OpInvoke, 7, func() []uint16 { return invokeEndpoints(inv) })
+	b.signalEndpointsNamed(pairsignal.OpWrite, 7, func() []uint16 { return nil })
+	m := subscription.NewManager(subscription.Config{}, nil)
+	b.AttachSubscriptionManager(m)
+	s, err := m.Subscribe(subscription.SubscribeArgs{
+		FabricIndex: 2, PeerNodeID: 0x1234, SessionID: 7, MaxIntervalCeiling: 60,
+		AttributePaths: []im.ConcreteAttributePath{concrete(0, descdef.ClusterID, descdef.AttrPartsList)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.signalSubscriptionEstablished(s.ID+1, 60, "") // not held
+	b.signalSubscriptionEstablished(s.ID, 90, "reestablished")
+	mu.Lock()
+	defer mu.Unlock()
+	if len(got) != 2 {
+		t.Fatalf("events %+v", got)
+	}
+	if e := got[0]; e.Kind != pairsignal.EndpointsNamed || e.FabricIndex != 2 || e.PeerNodeID != 0x1234 || !slices.Equal(e.Endpoints, []uint16{3, 4}) {
+		t.Errorf("named %+v", e)
+	}
+	if e := got[1]; e.Kind != pairsignal.SubscriptionEstablished || e.SubscriptionID != s.ID || e.FabricIndex != 2 || e.RequestedMax != 90 ||
+		e.Cause != "reestablished" || e.AllParts || e.Wildcard || !slices.Equal(e.Parts, []uint16{0}) {
+		t.Errorf("established %+v", e)
+	}
+}
+
+// TestPayloadModels: a registered cluster's command and attribute have
+// models; an unknown cluster, command or attribute has none, and a member
+// the model does not define is named by its number.
+func TestPayloadModels(t *testing.T) {
+	t.Parallel()
+	if req, _ := commandModels(onoffdef.ClusterID, onoffdef.CmdOn); req == nil {
+		t.Error("OnOff.On has no request model")
+	}
+	if req, resp := commandModels(0xFFF1_FC00, 0); req != nil || resp != nil {
+		t.Error("an unknown cluster has command models")
+	}
+	if req, resp := commandModels(onoffdef.ClusterID, 0xFE); req != nil || resp != nil {
+		t.Error("an unknown command has models")
+	}
+	if attributeModel(onoffdef.ClusterID, onoffdef.AttrOnTime) == nil {
+		t.Error("OnOff.OnTime has no model")
+	}
+	if attributeModel(0xFFF1_FC00, 0) != nil || attributeModel(onoffdef.ClusterID, 0xFFF0) != nil {
+		t.Error("an unknown attribute has a model")
+	}
+	req, _ := commandModels(onoffdef.ClusterID, onoffdef.CmdOffWithEffect)
+	if req == nil {
+		t.Fatal("OffWithEffect has no request model")
+	}
+	if got := fieldName(req, tlv.ContextTag(0)); got == "#0" || got == "" {
+		t.Errorf("member 0 named %q", got)
+	}
+	if got := fieldName(req, tlv.ContextTag(9)); got != "#9" {
+		t.Errorf("undefined member named %q, want #9", got)
+	}
+	if got := fieldName(attributeModel(onoffdef.ClusterID, onoffdef.AttrOnTime), tlv.ContextTag(0)); got != "#0" {
+		t.Errorf("a scalar's member named %q, want #0", got)
+	}
+}
+
+// TestObserveCommissioningInvoke: only the root's commissioning clusters
+// are signalled, each with the fields of the request its command
+// reference names, its status with the cluster code or its response.
+func TestObserveCommissioningInvoke(t *testing.T) {
+	t.Parallel()
+	b := newStartedBridge(t)
+	subject := contract.Subject{AuthMode: datatype.AuthModePASE}
+	arm := im.ConcreteCommandPath{Cluster: gencommdef.ClusterID, Command: gencommdef.CmdArmFailSafe}
+	req := im.InvokeRequest{Invokes: []im.CommandInvocation{
+		{Path: arm, Fields: "first", CommandRef: 1, HasCommandRef: true},
+		{Path: arm, Fields: "second", CommandRef: 2, HasCommandRef: true},
+	}}
+	code := uint8(4)
+	resp := im.InvokeResponse{Responses: []im.InvokeResponseEntry{
+		{Path: arm, IsStatus: true, Status: im.StatusIB{Status: contract.StatusFailure, ClusterStatus: code, HasClusterStatus: true}, CommandRef: 2, HasCommandRef: true},
+		{Path: arm, HasResponse: true, Response: "answer", CommandRef: 1, HasCommandRef: true},
+		{Path: im.ConcreteCommandPath{Endpoint: 1, Cluster: gencommdef.ClusterID, Command: gencommdef.CmdArmFailSafe}, IsStatus: true},
+		{Path: im.ConcreteCommandPath{Cluster: onoffdef.ClusterID, Command: onoffdef.CmdOn}, IsStatus: true},
+	}}
+	b.observeCommissioningInvoke(subject, req, resp) // no recorder
+	var got []pairsignal.Event
+	b.gate.setPairingSink(func(e pairsignal.Event) { got = append(got, e) })
+	b.observeCommissioningInvoke(subject, req, resp)
+	if len(got) != 2 {
+		t.Fatalf("events %+v, want the two root GeneralCommissioning answers", got)
+	}
+	if e := got[0]; e.Kind != pairsignal.Command || !e.PASE || e.Fields != "second" || e.Status != uint8(contract.StatusFailure) || e.ClusterCode == nil || *e.ClusterCode != code {
+		t.Errorf("status answer %+v", e)
+	}
+	if e := got[1]; e.Fields != "first" || e.Response != "answer" || e.ClusterCode != nil {
+		t.Errorf("response answer %+v", e)
+	}
+	if transportOf(nil) != "ip" {
+		t.Error("a nil route is not ip")
 	}
 }
