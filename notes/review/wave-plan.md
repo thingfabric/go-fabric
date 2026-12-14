@@ -744,3 +744,9 @@ Ergänzte Entscheidungen Review #787 (13 Befunde, Fable-Korrekturen zu 1–6):
 | Fit über Log und Nachrichten hinaus (L12) | aufgeben / weiter kürzen | Host-Abschnitte, dann Schritt-Daten (letzter zuerst), danach Kürzung `over-limit` mit dem Überschuss in Bytes; keine Rundengrenze, jede Runde kürzt | nie stilles Aufgeben | gering |
 | Salz im vollen Bericht (L13) | weglassen / mitliefern, dokumentiert | mitliefern: ein später aus dem gespeicherten vollen Bericht erzeugter öffentlicher Bericht trägt dieselben Hashes; dokumentiert (Feld, Leitfaden), dass ein geteilter voller Bericht die Hashes verknüpft — geteilt wird der öffentliche | der volle Bericht zeigt die Werte ohnehin | Feld weglassen |
 | `==`-Vergleich des Pair-Fehlers (L13) | — | CHANGELOG-Migration: `errors.Is`/`errors.As` statt `==` und Typzusicherung | — | — |
+
+Ergänzte Entscheidungen PR-B (Geräteseite, Brief `notes/briefs/brief-pairing-report-b.md`, Fakten `notes/reads/2026-12-14-fact-pairing-report-node.md`):
+
+| Frage | Optionen | Wahl | Grund | Kosten der Umkehr |
+| --- | --- | --- | --- | --- |
+| Wi-Fi-Status auf dem Draht (PR-B) | typisiert (ESP32-Form) / UnknownError + 802.11-Grund (chip Linux, heutiger Treiber) | unverändert; der Bericht hält Status, errorValue und Supplicant-Grund fest | Verhaltensänderung gegenüber Ökosystemen gehört nicht in einen Diagnose-PR; typisierte Werte sind eine eigene Frage | gering |
