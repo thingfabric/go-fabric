@@ -444,10 +444,13 @@ type WindowState struct {
 }
 
 // WindowCloseReason is why a commissioning window closed. Neither
-// reference keeps it — matter.js's #closeWindow and connectedhomeip's
-// Cleanup log the close without a reason
-// (notes/reads/2026-12-14-fact-pairing-report-node.md §1.1); the window
-// records it at each caller, for the node's pairing report.
+// reference keeps it: matter.js's #closeWindow logs "No longer
+// commissioning" with no reason (DeviceCommissioner.ts:318-334 at
+// db91886c); connectedhomeip's Cleanup keeps none, and its delegate's
+// OnCommissioningWindowClosed carries none
+// (CommissioningWindowManager.cpp:123-152, :598-601 at 6170af84; fact
+// note notes/reads/2026-12-14-fact-pairing-report-node.md §1.1). The
+// window records it at each caller, for the node's pairing report.
 type WindowCloseReason string
 
 // The reasons a window closes.

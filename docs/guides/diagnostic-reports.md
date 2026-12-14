@@ -87,7 +87,7 @@ reason). Its codes:
 | `passcode-attempts` | the controller answered our Pake2 with InvalidParam instead of Pake3 (how a wrong setup code shows on the device), or a Pake3 did not verify |
 | `window-closed-after-failures` | the window closed after the attempts limit; the attempts' reasons are listed |
 | `controller-stopped-early` | the fail-safe ended before the attestation; also a disarm after AddNOC |
-| `controller-stopped-after-attestation` | the attestation was the furthest step. A disarm here — with or without an extension between (`disarmed-after-extension`) — is the pattern chip's commissioner shows when it asks the user whether to accept a device it does not trust; only then the report offers the step to allow uncertified devices in the ecosystem's app. The device cannot see the controller's reason |
+| `controller-stopped-after-attestation` | the attestation was the furthest step. A disarm after an extension (`disarmed-after-extension`) is the pattern chip's commissioner shows when, with an attestation delegate, it asks the user whether to accept a device it does not trust; a plain disarm is a deliberate stop, which chip's and matter.js's commissioners make when a step fails. Only after a disarm the report offers the step to allow uncertified devices in the ecosystem's app. The device cannot see the controller's reason |
 | `controller-stopped-before-noc` | CSRRequest or AddTrustedRootCertificate was the furthest step |
 | `noc-rejected` | the node refused AddNOC; the status is carried |
 | `network-provisioning-abandoned` | a network was added and no ConnectNetwork followed |

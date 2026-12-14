@@ -151,9 +151,10 @@ func paseInvoke(t *testing.T, site *fabrictest.Site, c *fabrictest.Controller, d
 }
 
 // TestNodeDiagnosticReportStoppedAfterAttestation: a controller that
-// disarms the fail-safe after the attestation — with and without an
-// extension between — is chip's commissioner pattern; the
-// allow-uncertified step is offered on the controller's side.
+// disarms the fail-safe after the attestation — a deliberate stop, or
+// after an extension chip's commissioner pattern of asking the user — is
+// stopped after attestation, and the allow-uncertified step is offered on
+// the controller's side.
 func TestNodeDiagnosticReportStoppedAfterAttestation(t *testing.T) {
 	for _, tc := range []struct {
 		name string

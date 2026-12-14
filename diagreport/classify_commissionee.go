@@ -308,8 +308,17 @@ func stageCode(c *Commissionee, st stage, end, sub string, note func(string, ...
 		if sub == endTimer || sub == endCumulative {
 			note("The controller fell silent after the attestation (lost contact, or it stopped without disarming).")
 		}
-		if sub == endDisarmed || sub == "disarmed-after-extension" {
-			note("The controller disarmed the fail-safe after reading the attestation: the pattern chip's commissioner shows when it asks the user whether to accept a device it does not trust — not a verdict the device can see.")
+		switch sub {
+		case "disarmed-after-extension":
+			// chip's commissioner, with an attestation delegate, extends the
+			// fail-safe while it asks the user (CHIPDeviceController.cpp:1569-1574,
+			// :1725-1745 at 6170af84).
+			note("The controller extended the fail-safe after reading the attestation and then disarmed it: the pattern chip's commissioner shows when it asks the user whether to accept a device it does not trust — not a verdict the device can see.")
+			return CodeControllerStoppedAfterAttestation, []StepHint{hintControllerAllowTest}
+		case endDisarmed:
+			// A commissioner disarms when a step fails (CHIPDeviceController.cpp:2164-2167
+			// at 6170af84; ControllerCommissioningFlow.ts:477, :1153 at db91886c).
+			note("The controller disarmed the fail-safe after reading the attestation: a deliberate stop, which is what chip's and matter.js's commissioners do when a step fails.")
 			return CodeControllerStoppedAfterAttestation, []StepHint{hintControllerAllowTest}
 		}
 		return CodeControllerStoppedAfterAttestation, nil
@@ -336,8 +345,10 @@ func stageCode(c *Commissionee, st stage, end, sub string, note func(string, ...
 	case stageSigma1:
 		if f := c.Operational.CASEFailure; f != nil {
 			note("The CASE responder answered Sigma1 with status (general %d, code %d).", f.General, f.Code)
+			return CodeInternal, nil
 		}
-		return CodeInternal, nil
+		note("A CASE Sigma1 arrived but the handshake never finished (%s).", sub)
+		return CodeControllerNeverOperational, nil
 	case stageOperational:
 	}
 	note("CASE on the new fabric was established; no CommissioningComplete (%s).", sub)

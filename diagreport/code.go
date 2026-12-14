@@ -292,7 +292,7 @@ var catalogue = map[Code]entry{
 		[]StepHint{hintControllerLog, hintRetryPairing},
 	},
 	CodeControllerStoppedAfterAttestation: {
-		ResponsibilityOpen, "", "The controller stopped after reading the device's attestation. A controller that does not accept a device's certificates stops here; chip's commissioner pattern is to ask the user first. The device cannot see the controller's reason.",
+		ResponsibilityOpen, "", "The controller stopped after reading the device's attestation. A controller that does not accept a device's certificates stops here; chip's commissioner, when it has an attestation delegate, asks the user first (CHIPDeviceController.cpp:1569-1574, :1725-1745). The device cannot see the controller's reason.",
 		[]StepHint{hintControllerLog},
 	},
 	CodeControllerStoppedBeforeNOC: {
