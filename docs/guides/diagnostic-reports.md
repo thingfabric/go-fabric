@@ -6,7 +6,8 @@ attempt: what was asked, what the host looked like, every step with its
 duration and typed error data, every message at header level, the log at
 debug level, and a diagnosis — a stable code, who acts on it, and what to
 try. Package [`diagreport`](../../diagreport/doc.go) holds the format,
-the classifier and the renderings; the controller records the reports.
+the classifier and the renderings; the controller records the reports of
+its pairings, and a node those of being commissioned.
 
 ## What the controller records
 
@@ -48,6 +49,74 @@ if id, ok := diagreport.ReportID(err); ok {
 `OnDiagnosticReport` tells a host of each new one. The error `Pair`
 returns is a `*diagreport.Error` carrying the report's id; `errors.Is` and
 `errors.As` see through it to the cause as before.
+
+## What the node records
+
+A node records the same kind, `pairing`, from the other side: role
+`device`, the body `commissionee`. It cuts one report per **attempt** —
+from a central's BLE connection or a PBKDFParamRequest to the end of the
+fail-safe that followed — and one for a commissioning **window** that
+closed with no attempt to blame: no controller came (timeout), or too many
+attempts failed. A refused PASE request (window closed, another pairing,
+the lockout) is listed in the window's attempts and makes no report of
+its own.
+
+| Section | Content |
+| --- | --- |
+| `commissionee.window` | basic or enhanced, opened and closed, **why it closed** (`timeout`, `commissioned`, `failed-attempts`, `revoked`, `replaced`, `host-closed`, `blocked`, `open-failed`, `shutdown`), the timeout, the transports (IP, BLE), the administrator that opened it, the failed attempts it counted; an enhanced window's discriminator — never its verifier, salt or iterations |
+| `commissionee.advertisement` | the commissionable record (instance, CM, discriminator, VID/PID) and whether the window was on BLE |
+| `commissionee.attempts` | each PASE attempt: transport, peer, the last message each way, the result and its sub-signal (`peer-rejected-confirmation`, `confirmation-mismatch`, `peer-cancelled`, `timer`, `malformed`, `no-request`, a refusal's reason), the peer's StatusReport, and how a fail-safe it armed ended |
+| `commissionee.fail_safe` | every arm and extension (on PASE or by ArmFailSafe, the seconds) and the end **with its cause**: `timer-expired`, `max-cumulative`, `disarmed` (ArmFailSafe 0), `revoked`, `shutdown`, `restart`, `fabric-removed`, `commissioned`; at an end that was not a timer's, both timers' rest |
+| `commissionee.commands` | every command of GeneralCommissioning, OperationalCredentials, NetworkCommissioning and AdministratorCommissioning the node answered, with the answer (IM status, the ErrorCode, StatusCode or NetworkingStatus, error value, debug text); of a request only what is no secret: ArmFailSafe's expiry, AddNOC's AdminVendorID, NOC length and whether an ICAC came, AddOrUpdateWiFiNetwork's SSID and credential length |
+| `commissionee.network` | each Wi-Fi connect result as the driver answered it — status, error value (wpa_supplicant's 802.11 reason), debug text, duration — recorded when the server received it, because the NetworkCommissioning attributes are cleared on a rollback |
+| `commissionee.ble` | the BLE connection at header level: connect, handshake request (versions, MTU, window), session (link MTU, segment size), close with connectedhomeip's typed reason (`central-unsubscribed`, `remote-device-disconnected`, `app-closed-connection`, `receive-timed-out`, `incompatible-protocol-versions`, `fragment-ack-timed-out`, `protocol-error`, `gatt-indicate-failed`); never a characteristic's payload |
+| `commissionee.handover` | over BLE: when ConnectNetwork came, when the host had a usable IPv6 address, when BLE closed and why, when the first Sigma1 came |
+| `commissionee.operational` | the first Sigma1, CASE on the new fabric (or the status the responder refused it with), the first subscription (waited for 30 s after CommissioningComplete, never a reason to fail) |
+| `commissionee.admin_vendor_id`, `ecosystem` | AddNOC's AdminVendorID and its ecosystem — the one identification of the commissioner a device has; `unknown` before AddNOC |
+
+The device-side classifier reads three axes: the furthest commissioning
+command answered with success, how the fail-safe or the attempt ended,
+and the radio state (IP, BLE not connected, BLE up, BLE closed with its
+reason). Its codes:
+
+| Code | When |
+| --- | --- |
+| `controller-never-connected` | the window timed out with no attempt; over BLE no central connected. The DNS-SD queries the responder saw are a hint only |
+| `ble-transport-failed` | a central connected and the BTP session failed (handshake bound, link lost, protocol error), or BLE failed before the fail-safe timer ended an attempt |
+| `pase-abandoned` | the controller stopped before the setup code was checked |
+| `passcode-attempts` | the controller answered our Pake2 with InvalidParam instead of Pake3 (how a wrong setup code shows on the device), or a Pake3 did not verify |
+| `window-closed-after-failures` | the window closed after the attempts limit; the attempts' reasons are listed |
+| `controller-stopped-early` | the fail-safe ended before the attestation; also a disarm after AddNOC |
+| `controller-stopped-after-attestation` | the attestation was the furthest step. A disarm here — with or without an extension between (`disarmed-after-extension`) — is the pattern chip's commissioner shows when it asks the user whether to accept a device it does not trust; only then the report offers the step to allow uncertified devices in the ecosystem's app. The device cannot see the controller's reason |
+| `controller-stopped-before-noc` | CSRRequest or AddTrustedRootCertificate was the furthest step |
+| `noc-rejected` | the node refused AddNOC; the status is carried |
+| `network-provisioning-abandoned` | a network was added and no ConnectNetwork followed |
+| `network-auth-failed`, `network-not-found`, `network-unsupported`, `network-ip-failed`, `network-connect-failed` | the join failed: from a typed NetworkingStatus, else from the driver's 802.11 reason (an authentication reason, among them the four-way-handshake timeout of a wrong WPA2 passphrase, is `network-auth-failed`); joined but no usable IPv6 address is `network-ip-failed` |
+| `controller-never-operational` | AddNOC (and, on Wi-Fi, the join) succeeded and no Sigma1 came |
+| `commissioning-complete-missing` | CASE on the new fabric was established and no CommissioningComplete came, or it was refused (its code is carried) |
+| `cancelled` | the node's side ended it: a revoke, a shutdown, a restart while fail-safed, the host closing the window |
+| `internal` | a controller protocol error the node refused, or CASE that failed otherwise |
+
+The Wi-Fi status on the wire is unchanged (UnknownError with the 802.11
+reason, as connectedhomeip's Linux driver answers); the report records the
+status, the error value and the debug text, and classifies from them.
+
+What the capture never holds: the node's passcode, its QR payload and
+manual code (the configured ones and an open window's), the Wi-Fi
+credentials, an OpenCommissioningWindow verifier and salt, BLE payloads.
+
+```go
+n.OnDiagnosticReport(func(s node.DiagnosticReportSummary) {
+	if s.Outcome != diagreport.OutcomeSucceeded {
+		r, _ := n.DiagnosticReport(s.ID)
+		log.Println(r.Diagnosis.Code, r.Diagnosis.Summary)
+	}
+})
+```
+
+`Node.DiagnosticReports`, `DiagnosticReport`, `OnDiagnosticReport` and
+`AddDiagnosticSection` have the controller's shape. The node keeps the
+newest 20 reports per kind in its store (`node.diagreport.…`).
 
 ## Two variants
 
@@ -134,9 +203,11 @@ The frame is the same for every kind: the head, the environment, the
 steps, the messages, the log capture, the diagnosis, the variants, the
 retention, host sections, ecosystem fabrics and probe `findings`. A kind
 adds its body and its classifier (`diagreport.Classifier`). This release
-records `pairing` on the controller; the device side and further kinds
+records `pairing` on the controller and on the device; further kinds
 (reachability, composition, command, OTA, camera, startup) follow.
 
 This goes beyond matter.js, which keeps a per-step result code without
-time or error and folds every error StatusReport during PASE into "unreachable"
+time or error and folds every error StatusReport during PASE into "unreachable";
+on the device side neither matter.js nor connectedhomeip keeps why a
+window closed or what ended a fail-safe, which the node records
 (register row `BD-Matter-DiagnosticReport` in `notes/parity/by_design.md`).
