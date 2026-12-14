@@ -6,7 +6,9 @@ package mdns
 import (
 	"net"
 	"net/netip"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/miekg/dns"
@@ -27,8 +29,9 @@ const (
 	// answered on Interface; Names are its questions that name a record
 	// of the responder, Source where it came from.
 	ResponderQuery ResponderEventKind = "query"
-	// ResponderInterfacesChanged: the addresses of the interfaces the
-	// responder sends on changed; announcements follow (matter.js
+	// ResponderInterfacesChanged: the addresses of an interface the
+	// responder sends on changed (Interface, Change); announcements
+	// follow (matter.js
 	// packages/protocol/src/mdns/MdnsServer.ts:40-43, :298-300 at
 	// db91886c announces again, with goodbyes for lost addresses).
 	ResponderInterfacesChanged ResponderEventKind = "interfaces-changed"
@@ -53,35 +56,106 @@ type ResponderEvent struct {
 	Names []string
 	// Source is a query's source address.
 	Source netip.AddrPort
+	// Change is an interface change's direction on Interface:
+	// [ChangeGained] when the interface holds an address its last
+	// publication did not carry (an announcement follows there),
+	// [ChangeLost] when it only lost addresses (goodbyes follow for them).
+	// A host-name move is one ChangeGained without an Interface: every
+	// interface is announced again.
+	Change string
 }
 
-// SetObserver registers fn for every announcement, goodbye and answered
-// query of the responder; nil removes it. fn runs on the responder's
-// goroutine under its lock: it must not block and must not call the
-// responder. The node's reachability recorder is its user
-// (notes/reads/2026-12-14-fact-reachability-report.md §1.5, §7.4, §7.5):
-// a responder of its own sees the queries a system responder in front of
-// it would hide.
-func (r *Responder) SetObserver(fn func(ResponderEvent)) {
-	if fn == nil {
-		r.observer.Store(nil)
+// The directions of a [ResponderInterfacesChanged] event.
+const (
+	ChangeGained = "gained"
+	ChangeLost   = "lost"
+)
+
+// observeChangeLocked tells the observers ifIndex's change against the
+// addresses its last publication carried. Caller holds r.mu.
+func (r *Responder) observeChangeLocked(ifIndex int) {
+	if !r.observing() {
 		return
 	}
-	r.observer.Store(&fn)
+	l := r.wire.link(ifIndex)
+	var before []string
+	if st := r.linkStates[ifIndex]; st != nil {
+		before = st.published
+	}
+	change := ChangeLost
+	for _, a := range ipStrings(l.addrs) {
+		if !slices.Contains(before, a) {
+			change = ChangeGained
+			break
+		}
+	}
+	r.observeLocked(ResponderEvent{Kind: ResponderInterfacesChanged, Interface: l.name, Change: change})
 }
 
-// observeLocked hands the observer e, stamped. Caller holds r.mu.
+// ipStrings is ips as strings.
+func ipStrings(ips []net.IP) []string {
+	out := make([]string, 0, len(ips))
+	for _, ip := range ips {
+		out = append(out, ip.String())
+	}
+	return out
+}
+
+// OnObserve registers fn for every announcement, goodbye, answered query
+// and interface change of the responder and returns the function that
+// removes it; several observers run in registration order. fn runs on
+// the goroutine that did the work, after the responder released its
+// lock, so it may call the responder; a panic in it is logged and
+// contained, and the observers after it still run. A nil fn registers
+// nothing; calling stop more than once is safe. The node's reachability
+// recorder is one user (notes/reads/2026-12-14-fact-reachability-report.md
+// §1.5, §7.4, §7.5): a responder of its own sees the queries a system
+// responder in front of it would hide.
+func (r *Responder) OnObserve(fn func(ResponderEvent)) (stop func()) {
+	if fn == nil {
+		return func() {}
+	}
+	remove := r.observers.Add(fn)
+	r.observerCount.Add(1)
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			remove()
+			r.observerCount.Add(-1)
+		})
+	}
+}
+
+// maxObservedPending bounds the events one critical section collects
+// for the observers; the oldest beyond it are dropped.
+const maxObservedPending = 256
+
+// observeLocked stamps e and keeps it for the observers, who get it once
+// the lock is released ([Responder.unlock]). Caller holds r.mu.
 func (r *Responder) observeLocked(e ResponderEvent) {
-	p := r.observer.Load()
-	if p == nil {
+	if !r.observing() {
 		return
 	}
 	e.At = r.clock.Load().Now()
-	(*p)(e)
+	if len(r.observed) >= maxObservedPending {
+		r.observed = slices.Delete(r.observed, 0, 1)
+	}
+	r.observed = append(r.observed, e)
+}
+
+// unlock releases r.mu and then hands the observers the events the
+// critical section collected, in order: no observer runs under the lock.
+func (r *Responder) unlock() {
+	pending := r.observed
+	r.observed = nil
+	r.mu.Unlock()
+	for i := range pending {
+		r.observers.Emit(r.logger(), "mdns.observer.panic", "responder_event", pending[i])
+	}
 }
 
 // observing reports whether an observer listens.
-func (r *Responder) observing() bool { return r.observer.Load() != nil }
+func (r *Responder) observing() bool { return r.observerCount.Load() > 0 }
 
 // String names the reach as a [ResponderEvent] carries it.
 func (a reach) String() string {

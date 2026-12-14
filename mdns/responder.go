@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/internal/clockvar"
 	"thingfabric.dev/go-fabric/internal/netwatch"
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // Responder is the production [Advertiser]: the module's own mDNS
@@ -86,8 +87,13 @@ type Responder struct {
 
 	// log is the responder's logger, set by [Responder.SetLogger].
 	log atomic.Pointer[slog.Logger]
-	// observer is the [Responder.SetObserver] callback, nil for none.
-	observer atomic.Pointer[func(ResponderEvent)]
+	// observers are the [Responder.OnObserve] callbacks, observerCount
+	// their number (an event is built only while one listens), and
+	// observed the events of the current critical section, emitted by
+	// [Responder.unlock] once mu is released.
+	observers     observe.Listeners[ResponderEvent]
+	observerCount atomic.Int32
+	observed      []ResponderEvent
 	// clock paces the broadcast schedule and the answer windows.
 	clock clockvar.Var
 	// random32, when set, replaces the schedule's jitter source (tests).
@@ -265,7 +271,7 @@ func (r *Responder) receive(buf []byte, ifIndex int, src *net.UDPAddr) {
 		return
 	}
 	r.mu.Lock()
-	defer r.mu.Unlock()
+	defer r.unlock()
 	r.receiveLocked(msg, ifIndex, src)
 }
 
@@ -301,7 +307,7 @@ func (r *Responder) Publish(_ context.Context, svc Service) error {
 	}
 	defer r.follow()
 	r.mu.Lock()
-	defer r.mu.Unlock()
+	defer r.unlock()
 	if r.closed {
 		return errors.New("mdns: responder is closed")
 	}
@@ -392,7 +398,7 @@ func (r *Responder) resetLocked() {
 func (r *Responder) Withdraw(_ context.Context, instanceName, serviceType string) error {
 	defer r.follow()
 	r.mu.Lock()
-	defer r.mu.Unlock()
+	defer r.unlock()
 	e, ok := r.services[noopKey(instanceName, serviceType)]
 	if !ok {
 		return fmt.Errorf("%w: %s/%s", ErrServiceNotFound, instanceName, serviceType)
@@ -404,7 +410,7 @@ func (r *Responder) Withdraw(_ context.Context, instanceName, serviceType string
 // Active implements [Advertiser].
 func (r *Responder) Active() []Service {
 	r.mu.Lock()
-	defer r.mu.Unlock()
+	defer r.unlock()
 	out := make([]Service, 0, len(r.order))
 	for _, k := range r.order {
 		out = append(out, r.services[k].svc)
@@ -422,7 +428,7 @@ func (r *Responder) Active() []Service {
 // changed and repeats it a second later.
 func (r *Responder) TriggerReannounce(context.Context) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
+	defer r.unlock()
 	if r.closed {
 		return
 	}
@@ -438,7 +444,7 @@ func (r *Responder) TriggerReannounce(context.Context) {
 // operational service when a CASE session opens (DeviceAdvertiser.ts:114-129).
 func (r *Responder) ServiceConnected(instanceName, serviceType string) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
+	defer r.unlock()
 	if e, ok := r.services[noopKey(instanceName, serviceType)]; ok {
 		r.stopLocked(e)
 	}
@@ -450,7 +456,7 @@ func (r *Responder) ServiceConnected(instanceName, serviceType string) {
 // (MdnsAdvertisement.ts:133-135, DeviceAdvertiser.ts:131-150 at db021da0).
 func (r *Responder) ServiceDisconnected(instanceName, serviceType string) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
+	defer r.unlock()
 	if e, ok := r.services[noopKey(instanceName, serviceType)]; ok {
 		r.startLocked(e, eventReconnect)
 	}
@@ -462,7 +468,7 @@ func (r *Responder) ServiceDisconnected(instanceName, serviceType string) {
 // (DeviceAdvertiser.ts:164-172, MdnsAdvertiser.ts:234-242 at db021da0).
 func (r *Responder) ServiceRetransmission(instanceName, serviceType string) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
+	defer r.unlock()
 	if e, ok := r.services[noopKey(instanceName, serviceType)]; ok {
 		r.startLocked(e, eventRetransmit)
 	}
@@ -475,7 +481,7 @@ func (r *Responder) ServiceRetransmission(instanceName, serviceType string) {
 func (r *Responder) Err() error {
 	r.mu.Lock()
 	socks := r.socks
-	r.mu.Unlock()
+	r.unlock()
 	if socks == nil {
 		return nil
 	}
@@ -488,7 +494,7 @@ func (r *Responder) Err() error {
 func (r *Responder) Close() error {
 	r.mu.Lock()
 	if r.closed {
-		r.mu.Unlock()
+		r.unlock()
 		return nil
 	}
 	for _, k := range r.order {
@@ -507,7 +513,7 @@ func (r *Responder) Close() error {
 	r.stopChangeRepeatLocked()
 	r.closed = true
 	socks := r.socks
-	r.mu.Unlock()
+	r.unlock()
 	r.follow()
 	// The receive loops take r.mu; they are waited for outside it.
 	if socks != nil {

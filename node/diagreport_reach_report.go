@@ -68,6 +68,20 @@ func (rec *reachRecorder) snapshot(fabric uint8, trigger string) (reachSnapshot,
 	}
 	slices.SortFunc(b.Subscriptions, func(a, c diagreport.ReachSubscription) int { return a.Established.Compare(c.Established) })
 	b.Events = append(append(b.Events, f.events.items...), rec.node.items...)
+	// Other fabrics' session opens, without their peers: a Sigma1 or a
+	// rejection no fabric can be named for is not this fabric's verdict
+	// while other controllers connected in the same time (the classifier
+	// reads them, nothing else of another fabric enters the report).
+	for idx, o := range rec.fabrics {
+		if idx == fabric {
+			continue
+		}
+		for i := range o.events.items {
+			if e := o.events.items[i]; e.Kind == diagreport.ReachSessionOpened {
+				b.Events = append(b.Events, diagreport.ReachEvent{At: e.At, Kind: e.Kind, FabricIndex: idx, Session: e.Session})
+			}
+		}
+	}
 	slices.SortStableFunc(b.Events, func(a, c diagreport.ReachEvent) int { return a.At.Compare(c.At) })
 	for i := len(f.events.items) - 1; i >= 0; i-- {
 		e := &f.events.items[i]
@@ -81,7 +95,7 @@ func (rec *reachRecorder) snapshot(fabric uint8, trigger string) (reachSnapshot,
 	}
 	seen := map[netip.AddrPort]bool{}
 	for i := range f.events.items {
-		if e := &f.events.items[i]; e.Kind != diagreport.ReachDNSSDQuery && e.Kind != diagreport.ReachSigma1 {
+		if e := &f.events.items[i]; e.Kind != diagreport.ReachDNSSDQuery {
 			if ap, err := netip.ParseAddrPort(e.Peer); err == nil && !seen[ap] {
 				seen[ap] = true
 				s.peers = append(s.peers, ap)
@@ -143,7 +157,9 @@ func (rec *reachRecorder) report(ctx context.Context, fabric uint8, trigger stri
 	}
 	r.Fit(diagreport.MaxBytes)
 	r.Sections = rec.keep.Sections(ctx, r)
-	rec.keep.Add(ctx, r)
+	// The report is kept whatever becomes of the caller's context, as the
+	// controller keeps its own (controller/diagreport_reach_report.go).
+	rec.keep.Add(context.WithoutCancel(ctx), r)
 	return r.Clone(), nil
 }
 
@@ -210,13 +226,16 @@ func (n *Node) wireReachRecorder() {
 	if rec == nil {
 		return
 	}
-	n.sec.sessions.SetOnSessionEvicted(rec.evicted)
+	stops := []func(){n.sec.sessions.OnSessionEvicted(rec.evicted)}
+	observable := false
 	if r, ok := n.advertiser.(*mdns.Responder); ok {
-		rec.mu.Lock()
-		rec.observable = true
-		rec.mu.Unlock()
-		r.SetObserver(rec.mdnsEvent)
+		observable = true
+		stops = append(stops, r.OnObserve(rec.mdnsEvent))
 	}
+	rec.mu.Lock()
+	rec.observable = observable
+	rec.unwire = append(rec.unwire, stops...)
+	rec.mu.Unlock()
 }
 
 // startReachRecorder stamps the start and takes the vendors of the

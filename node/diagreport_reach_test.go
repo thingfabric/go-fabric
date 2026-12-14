@@ -6,6 +6,7 @@ package node_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -14,10 +15,12 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/fabrictestseam"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -180,7 +183,8 @@ func TestNodeReachabilitySubscriptionLost(t *testing.T) {
 
 // TestNodeReachabilityRestarted: a device restarted while its controller
 // is away records its start, and no controller connected since:
-// node-restarted.
+// node-restarted. Before the restart the same silence is no restart: the
+// fabric was added since the device started.
 func TestNodeReachabilityRestarted(t *testing.T) {
 	site := quietSite(t)
 	ctx := parityCtx(t)
@@ -192,6 +196,13 @@ func TestNodeReachabilityRestarted(t *testing.T) {
 	}
 	fi := fabricIndexOf(t, p)
 	c.Close()
+	before, err := dev.Node().DiagnoseReachability(ctx, fi)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if before.Diagnosis.Code == diagreport.CodeNodeRestarted {
+		t.Fatalf("before the restart: code %q; evidence %q", before.Diagnosis.Code, before.Diagnosis.Evidence)
+	}
 	if err := dev.Restart(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -259,5 +270,213 @@ func TestNodeReachabilityInjected(t *testing.T) {
 	}
 	if closes != 3 {
 		t.Errorf("%d evicted closes recorded, want 3", closes)
+	}
+}
+
+// subscribeNodeLabel subscribes p's controller to the device's NodeLabel
+// with a minute's maximum interval.
+func subscribeNodeLabel(t *testing.T, p *fabrictest.Pair) {
+	t.Helper()
+	sub, err := fabrictest.Subscribe(parityCtx(t), p, interaction.SubscribeRequest{
+		Attributes:       []im.ConcreteAttributePath{attrPath(0, bidef.ClusterID, bidef.AttrNodeLabel)},
+		MinIntervalFloor: interaction.Interval(time.Second), MaxIntervalCeiling: interaction.Interval(60 * time.Second),
+		Updated: func(*interaction.Report) error { return nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(sub.Close)
+}
+
+// dropFrom drops every datagram c sends.
+func dropFrom(site *fabrictest.Site, c *fabrictest.Controller) {
+	addr := c.Addr()
+	site.Net().Filter(func(d fabrictest.Datagram) bool { return !d.From.IP.Equal(addr.IP) || d.From.Port != addr.Port })
+}
+
+// awaitReachable waits, moving the site's clock, until fabric fi's
+// on-demand report says reachable is want.
+func awaitReachable(t *testing.T, site *fabrictest.Site, dev *fabrictest.Device, fi datatype.FabricIndex, want bool) *diagreport.Report {
+	t.Helper()
+	var got *diagreport.Report
+	if err := site.Eventually(parityCtx(t), "the fabric's reachability", func() bool {
+		r, err := dev.Node().DiagnoseReachability(parityCtx(t), fi)
+		got = r
+		return err == nil && r.Reachability.Reachable == want
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+// TestNodeReachabilityReestablished: a subscription the restarted device
+// re-establishes is recorded as live (reason "reestablished"), so the
+// fabric is reachable on demand, and losing its controller afterwards
+// cuts the offline report with the subscription's end.
+func TestNodeReachabilityReestablished(t *testing.T) {
+	site := quietSite(t)
+	ctx := parityCtx(t)
+	dev := site.AddDevice(fabrictest.Topology{})
+	c := site.AddController(fabrictest.ControllerOptions{})
+	p, err := c.Commission(ctx, dev, fabrictest.CommissionOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fi := fabricIndexOf(t, p)
+	subscribeNodeLabel(t, p)
+	if err := site.Eventually(ctx, "the device to persist the subscription", func() bool {
+		rows, err := dev.Node().Store().LoadServerSubscriptions(ctx)
+		return err == nil && len(rows) > 0
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Stopped without a word to the controller, so the subscription stays
+	// persisted and the restarted device re-establishes it.
+	dropFrom(site, c)
+	devAddr := dev.Addr().String()
+	site.Net().Filter(func(d fabrictest.Datagram) bool { return d.From.String() != devAddr })
+	if err := dev.Stop(ctx); err != nil {
+		t.Fatal(err)
+	}
+	site.Net().Filter(nil)
+	if err := dev.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	live := awaitReachable(t, site, dev, fi, true)
+	reestablished := false
+	for _, e := range live.Reachability.Events {
+		reestablished = reestablished || (e.Kind == diagreport.ReachSubscriptionEstablished && e.Reason == "reestablished")
+	}
+	if !reestablished || len(live.Reachability.Subscriptions) != 1 {
+		t.Fatalf("subscriptions %+v, events without a re-established subscription: %+v", live.Reachability.Subscriptions, live.Reachability.Events)
+	}
+	dropFrom(site, c)
+	r := awaitReachReport(t, site, dev, "the offline report", func(r *diagreport.Report) bool {
+		return r.Reachability != nil && r.Reachability.Trigger == diagreport.TriggerOffline
+	})
+	site.Net().Filter(nil)
+	subs := r.Reachability.Subscriptions
+	if len(subs) != 1 || subs[0].Ended.IsZero() {
+		t.Fatalf("subscriptions %+v, want the re-established one ended", subs)
+	}
+}
+
+// TestNodeReachabilityTwoFabrics: another fabric's controller connecting
+// while this fabric's is gone neither holds back this fabric's offline
+// report nor becomes its handshake verdict, and its Sigma1 is recorded
+// for its own fabric with the address the route probe checks.
+func TestNodeReachabilityTwoFabrics(t *testing.T) {
+	site := quietSite(t)
+	ctx := parityCtx(t)
+	dev := site.AddDevice(fabrictest.Topology{})
+	ca := site.AddController(fabrictest.ControllerOptions{FabricID: 0xA, NodeID: 0xA001})
+	a, err := ca.Commission(ctx, dev, fabrictest.CommissionOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := dev.OpenWindow(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	cb := site.AddController(fabrictest.ControllerOptions{FabricID: 0xB, NodeID: 0xB001})
+	b, err := cb.Commission(ctx, dev, fabrictest.CommissionOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ai, bi := fabricIndexOf(t, a), fabricIndexOf(t, b)
+	subscribeNodeLabel(t, a)
+	dropFrom(site, ca)
+	awaitReachable(t, site, dev, ai, false)
+	// B's controller opens a new session: its Sigma1 arrives while A's
+	// offline check waits.
+	bn, err := b.Node()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cb.Restart(ctx); err != nil {
+		t.Fatal(err)
+	}
+	restored := cb.Registry().Get(bn.ID())
+	if restored == nil {
+		t.Fatal("B's node not restored")
+	}
+	if err := site.Run(ctx, func(ctx context.Context) error {
+		_, err := restored.Read(ctx, client.ReadRequest{Attributes: []im.ConcreteAttributePath{attrPath(0, bidef.ClusterID, bidef.AttrNodeLabel)}})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	r := awaitReachReport(t, site, dev, "fabric A's offline report", func(r *diagreport.Report) bool {
+		return r.Reachability != nil && r.Reachability.Trigger == diagreport.TriggerOffline && r.Reachability.FabricIndex == uint8(ai)
+	})
+	site.Net().Filter(nil)
+	wantReachCode(t, r, diagreport.CodeControllerSilent)
+	for _, e := range r.Reachability.Events {
+		if e.Kind == diagreport.ReachSigma1 && e.FabricIndex == uint8(bi) {
+			t.Fatalf("fabric A's report holds fabric B's Sigma1 %+v", e)
+		}
+	}
+	rb, err := dev.Node().DiagnoseReachability(ctx, bi)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sigma1, opened bool
+	for _, e := range rb.Reachability.Events {
+		sigma1 = sigma1 || (e.Kind == diagreport.ReachSigma1 && e.FabricIndex == uint8(bi) && e.Peer != "")
+		opened = opened || (e.Kind == diagreport.ReachSessionOpened && e.FabricIndex == uint8(bi) && e.Peer != "")
+	}
+	if !sigma1 || !opened {
+		t.Fatalf("fabric B's record: attributed Sigma1 %v, session with its address %v; events %+v", sigma1, opened, rb.Reachability.Events)
+	}
+	route := false
+	for _, f := range rb.Findings {
+		route = route || f.Probe == diagreport.ProbeRoute
+	}
+	if !route {
+		t.Fatalf("findings %+v, want the route probe to B's controller", rb.Findings)
+	}
+}
+
+// TestNodeReachabilityEvictionRecorded drives a real per-peer eviction —
+// a controller that opens more sessions than the device keeps for one
+// peer — and holds the record to the order the session table runs: the
+// eviction's cause first, then the close, recorded with that cause.
+func TestNodeReachabilityEvictionRecorded(t *testing.T) {
+	site := quietSite(t)
+	ctx := parityCtx(t)
+	dev := site.AddDevice(fabrictest.Topology{})
+	p, err := site.AddController(fabrictest.ControllerOptions{}).Commission(ctx, dev, fabrictest.CommissionOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fi := fabricIndexOf(t, p)
+	for i := range operational.MaxSessionsPerPeer + 1 {
+		if err := site.Step(ctx, time.Second); err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range fabrictestseam.PairOf(p).Peer().Sessions() {
+			s.HandlePeerLoss(errors.New("test: dropped on the controller"))
+		}
+		if _, err := fabrictest.Read(ctx, p, attrPath(0, bidef.ClusterID, bidef.AttrNodeLabel)); err != nil {
+			t.Fatalf("read %d on a new session: %v", i, err)
+		}
+	}
+	var evicted *diagreport.ReachEvent
+	if err := site.Eventually(ctx, "the evicted session's close", func() bool {
+		r, err := dev.Node().DiagnoseReachability(ctx, fi)
+		if err != nil {
+			return false
+		}
+		for i := range r.Reachability.Events {
+			if e := r.Reachability.Events[i]; e.Kind == diagreport.ReachSessionClosed && e.Reason == diagreport.CloseEvictedPerPeer {
+				evicted = &e
+				return true
+			}
+		}
+		return false
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if evicted.Session == 0 || evicted.FabricIndex != uint8(fi) {
+		t.Fatalf("evicted close %+v", evicted)
 	}
 }

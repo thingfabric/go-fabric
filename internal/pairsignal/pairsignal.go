@@ -82,10 +82,15 @@ const (
 	// The reachability signals (notes/reads/2026-12-14-fact-reachability-report.md
 	// §1.1, §2.1).
 
-	// SubscriptionEstablished: a SubscribeResponse went out
-	// (SubscriptionID, FabricIndex, PeerNodeID, SessionID, MinInterval,
-	// MaxInterval the granted one, RequestedMax the subscriber's ceiling,
-	// Duration the send interval).
+	// Sigma1Resolved: the CASE responder resolved the Sigma1 from Peer to
+	// FabricIndex (its destination identifier named that fabric); the
+	// identifier itself is not carried.
+	Sigma1Resolved Kind = "sigma1-resolved"
+	// SubscriptionEstablished: a SubscribeResponse went out, or a former
+	// subscription re-established after a restart reports again (Cause
+	// "reestablished") (SubscriptionID, FabricIndex, PeerNodeID,
+	// SessionID, MinInterval, MaxInterval the granted one, RequestedMax
+	// the subscriber's ceiling, Duration the send interval).
 	SubscriptionEstablished Kind = "subscription-established"
 	// ReportDelivered: the subscriber acknowledged a report of
 	// SubscriptionID.

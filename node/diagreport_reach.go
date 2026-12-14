@@ -38,6 +38,14 @@ const (
 	// reachClosingWindow is how long a fabric's announced teardown
 	// (pairsignal.FabricClosing) names the reason of its closes.
 	reachClosingWindow = 5 * time.Second
+	// reachHandshakeWindow is how long after its Sigma1 a CASE failure or
+	// an opened session is that handshake's.
+	reachHandshakeWindow = 30 * time.Second
+	// scNoSharedTrustRoots is the Secure Channel status a Sigma1 for a
+	// fabric this node does not hold is answered with (chip
+	// src/protocols/secure_channel/Constants.h:80-83 at 6170af84, as
+	// diagreport's classifier reads it).
+	scNoSharedTrustRoots = 0x0001
 )
 
 // reachRecorder is the node's reachability recorder (concept v14 §H row
@@ -66,11 +74,13 @@ type reachRecorder struct {
 	// closeReason is a session's close reason learned before its close:
 	// the peer's CloseSession, an eviction.
 	closeReason map[uint16]string
-	// sessionFabric is each open CASE session's fabric.
-	sessionFabric map[uint16]uint8
 	// observable reports that the node's own responder reports queries.
 	observable bool
 	stopped    bool
+	// unwire removes the observers the recorder registered on the session
+	// table and the responder ([Node.wireReachRecorder]); a host's own
+	// observers of either stay.
+	unwire []func()
 }
 
 // fabricReach is one fabric's record.
@@ -135,7 +145,7 @@ func newReachRecorder(n *Node, keep *diagrecord.Keeper) *reachRecorder {
 	return &reachRecorder{
 		n: n, clk: n.Clock(), keep: keep, log: n.logger, queue: newRecorderQueue(),
 		node: eventRing{max: reachNodeEvents}, fabrics: map[uint8]*fabricReach{}, subs: map[uint32]*subReach{},
-		closeReason: map[uint16]string{}, sessionFabric: map[uint16]uint8{},
+		closeReason: map[uint16]string{},
 	}
 }
 
@@ -179,11 +189,19 @@ func (rec *reachRecorder) signal(e pairsignal.Event) {
 	switch e.Kind {
 	case pairsignal.Sigma1Received:
 		rec.node.add(diagreport.ReachEvent{At: e.At, Kind: diagreport.ReachSigma1, Peer: e.Peer})
+	case pairsignal.Sigma1Resolved:
+		rec.sigma1ResolvedLocked(e)
 	case pairsignal.CASEFailed:
-		rec.node.add(diagreport.ReachEvent{
+		ev := diagreport.ReachEvent{
 			At: e.At, Kind: diagreport.ReachCASEFailed, Peer: e.Peer, Text: e.DebugText,
 			Status: &diagreport.StatusReport{General: e.General, Code: e.Code},
-		})
+		}
+		if fab := rec.handshakeFabricLocked(e); fab != 0 {
+			ev.FabricIndex = fab
+			rec.fabricLocked(fab).events.add(ev)
+			return
+		}
+		rec.node.add(ev)
 	case pairsignal.PeerClosedSession:
 		if !e.PASE {
 			rec.closeReason[e.SessionID] = diagreport.CloseByPeer
@@ -204,6 +222,64 @@ func (rec *reachRecorder) signal(e pairsignal.Event) {
 	default:
 		// The pairing recorder's signals (diagreport.go).
 	}
+}
+
+// sigma1ResolvedLocked attributes the Sigma1 from e.Peer the node-wide
+// record holds to the fabric the CASE responder resolved its destination
+// identifier to: the newest unattributed Sigma1 of that peer moves into
+// the fabric's record with the peer's address (the route probe's target).
+func (rec *reachRecorder) sigma1ResolvedLocked(e pairsignal.Event) {
+	ev := diagreport.ReachEvent{At: e.At, Kind: diagreport.ReachSigma1, Peer: e.Peer}
+	items := rec.node.items
+	for i := len(items) - 1; i >= 0; i-- {
+		if items[i].Kind == diagreport.ReachSigma1 && items[i].FabricIndex == 0 && items[i].Peer == e.Peer {
+			ev.At = items[i].At
+			rec.node.items = slices.Delete(items, i, i+1)
+			break
+		}
+	}
+	ev.FabricIndex = e.FabricIndex
+	f := rec.fabricLocked(e.FabricIndex)
+	f.events.add(ev)
+	// A resumption installs its session inside the Sigma1's step, before
+	// this signal: that session takes the address now.
+	for i := len(f.events.items) - 2; i >= 0; i-- {
+		o := &f.events.items[i]
+		if ev.At.Sub(o.At) > reachHandshakeWindow {
+			break
+		}
+		if o.Kind == diagreport.ReachSessionOpened && o.Peer == "" {
+			o.Peer = e.Peer
+			break
+		}
+	}
+}
+
+// handshakeFabricLocked is the fabric a CASE failure belongs to: the
+// fabric a Sigma1 of the same peer resolved to within reachHandshakeWindow
+// — a failure after the responder named the fabric. A NoSharedTrustRoots
+// names no fabric, and a failure without such a Sigma1 is the node's.
+func (rec *reachRecorder) handshakeFabricLocked(e pairsignal.Event) uint8 {
+	if e.Code == scNoSharedTrustRoots || e.Peer == "" {
+		return 0
+	}
+	var (
+		fab    uint8
+		newest time.Time
+	)
+	for idx, f := range rec.fabrics {
+		for i := len(f.events.items) - 1; i >= 0; i-- {
+			s := &f.events.items[i]
+			if s.Kind != diagreport.ReachSigma1 || s.Peer != e.Peer {
+				continue
+			}
+			if e.At.Sub(s.At) <= reachHandshakeWindow && s.At.After(newest) {
+				fab, newest = idx, s.At
+			}
+			break
+		}
+	}
+	return fab
 }
 
 // commandLocked records the fabric lifecycle's commands: AddNOC,
@@ -299,7 +375,7 @@ func (rec *reachRecorder) subscriptionLocked(e pairsignal.Event) {
 		f := rec.fabricLocked(e.FabricIndex)
 		f.reported = false
 		rec.cancelOfflineLocked(f)
-		f.events.add(diagreport.ReachEvent{At: e.At, Kind: diagreport.ReachSubscriptionEstablished, FabricIndex: e.FabricIndex, Session: e.SessionID, Subscription: e.SubscriptionID, NodeID: nodeHex(e.PeerNodeID)})
+		f.events.add(diagreport.ReachEvent{At: e.At, Kind: diagreport.ReachSubscriptionEstablished, FabricIndex: e.FabricIndex, Session: e.SessionID, Subscription: e.SubscriptionID, NodeID: nodeHex(e.PeerNodeID), Reason: e.Cause})
 	case pairsignal.ReportDelivered:
 		if s := rec.subs[e.SubscriptionID]; s != nil {
 			s.s.LastReport = e.At
@@ -334,6 +410,9 @@ func (rec *reachRecorder) subscriptionEndedLocked(e pairsignal.Event) {
 		reason = diagreport.EndSessionClosed
 		if f.closing != "" && e.At.Sub(f.closingAt) <= reachClosingWindow {
 			reason = diagreport.EndFabricRemoved
+			if f.closing == "noc-updated" {
+				reason = diagreport.EndNOCUpdated
+			}
 		}
 	}
 	s.s.Ended, s.s.EndReason, s.s.Failures = e.At, reason, s.count
@@ -342,24 +421,29 @@ func (rec *reachRecorder) subscriptionEndedLocked(e pairsignal.Event) {
 		f.ended = slices.Delete(f.ended, 0, len(f.ended)-reachEndedSubs)
 	}
 	f.events.add(diagreport.ReachEvent{At: e.At, Kind: diagreport.ReachSubscriptionEnded, FabricIndex: s.fabric, Session: s.s.Session, Subscription: s.s.ID, Reason: reason, Count: s.count})
-	if reason == diagreport.EndReportUnacknowledged || reason == diagreport.EndSessionClosed {
+	// After an UpdateNOC the controller must come back on a new session:
+	// when it does not, the offline report says so.
+	if reason == diagreport.EndReportUnacknowledged || reason == diagreport.EndSessionClosed || reason == diagreport.EndNOCUpdated {
 		rec.armOfflineLocked(s.fabric, f, time.Duration(s.s.MaxIntervalS)*time.Second, e.At)
 	}
 }
 
-// terminatedLocked turns the end of a subscription its session's close
-// was provisionally blamed for into the subscriber's cancel: the manager
-// reports a subscription closed for good right after its close.
+// terminatedLocked corrects the end of a subscription its session's
+// close was provisionally blamed for: the manager reports a subscription
+// closed for good right after its close, so its session did not close
+// it. A subscriber's replacement and every reporter's reason arrive
+// before the close (pairsignal.SubscriptionEnding) and are kept; what
+// is left is this device's eviction at the fabric's subscription limit.
 func (rec *reachRecorder) terminatedLocked(id uint32) {
 	for idx, f := range rec.fabrics {
 		ev := f.events.lastOf(diagreport.ReachSubscriptionEnded, id)
 		if ev == nil || ev.Reason != diagreport.EndSessionClosed {
 			continue
 		}
-		ev.Reason = diagreport.EndPeerCancel
+		ev.Reason = diagreport.EndSubscriptionLimit
 		for i := range f.ended {
 			if f.ended[i].ID == id {
-				f.ended[i].EndReason = diagreport.EndPeerCancel
+				f.ended[i].EndReason = diagreport.EndSubscriptionLimit
 			}
 		}
 		rec.cancelOfflineLocked(rec.fabrics[idx])
@@ -410,13 +494,11 @@ func (rec *reachRecorder) offlineCheck(fabric uint8, gen uint64, since time.Time
 	if rec.stopped || f == nil || f.offlineGen != gen || f.reported || rec.liveSubsLocked(fabric) {
 		return
 	}
-	for i := range rec.node.items {
-		if e := &rec.node.items[i]; e.Kind == diagreport.ReachSigma1 && !e.At.Before(since) {
-			return
-		}
-	}
+	// Only a Sigma1 the responder resolved to this fabric, or a session
+	// of it, shows its controller came back: another fabric's Sigma1 says
+	// nothing about this one (fact note §3.1, "no Sigma1 for this fabric").
 	for i := range f.events.items {
-		if e := &f.events.items[i]; e.Kind == diagreport.ReachSessionOpened && !e.At.Before(since) {
+		if e := &f.events.items[i]; (e.Kind == diagreport.ReachSessionOpened || e.Kind == diagreport.ReachSigma1) && !e.At.Before(since) {
 			return
 		}
 	}
@@ -445,10 +527,21 @@ func (rec *reachRecorder) sessionOpened(info SessionInfo) {
 		return
 	}
 	fab := uint8(info.FabricIndex)
-	rec.sessionFabric[uint16(info.ID)] = fab
 	f := rec.fabricLocked(fab)
 	rec.cancelOfflineLocked(f)
-	f.events.add(diagreport.ReachEvent{At: rec.clk.Now(), Kind: diagreport.ReachSessionOpened, FabricIndex: fab, Session: uint16(info.ID), NodeID: nodeHex(uint64(info.PeerNodeID))})
+	now := rec.clk.Now()
+	ev := diagreport.ReachEvent{At: now, Kind: diagreport.ReachSessionOpened, FabricIndex: fab, Session: uint16(info.ID), NodeID: nodeHex(uint64(info.PeerNodeID))}
+	// The session's peer address is the one its Sigma1 came from: the
+	// newest Sigma1 the responder resolved to this fabric just before.
+	for i := len(f.events.items) - 1; i >= 0; i-- {
+		if s := &f.events.items[i]; s.Kind == diagreport.ReachSigma1 {
+			if now.Sub(s.At) <= reachHandshakeWindow {
+				ev.Peer = s.Peer
+			}
+			break
+		}
+	}
+	f.events.add(ev)
 }
 
 // sessionClosed records a CASE session's close with the reason the
@@ -456,14 +549,13 @@ func (rec *reachRecorder) sessionOpened(info SessionInfo) {
 func (rec *reachRecorder) sessionClosed(info SessionInfo) {
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
-	if info.PASE || info.FabricIndex == 0 {
-		return
-	}
+	// The reason learned for this id belongs to this session only: it is
+	// forgotten whatever the session was, so it cannot reach the next
+	// session that takes the id.
 	id := uint16(info.ID)
 	reason := rec.closeReason[id]
 	delete(rec.closeReason, id)
-	delete(rec.sessionFabric, id)
-	if rec.stopped {
+	if rec.stopped || info.PASE || info.FabricIndex == 0 {
 		return
 	}
 	now := rec.clk.Now()
@@ -483,6 +575,9 @@ func (rec *reachRecorder) sessionClosed(info SessionInfo) {
 func (rec *reachRecorder) evicted(id datatype.SessionID, cause operational.EvictionCause) {
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
+	if rec.stopped {
+		return
+	}
 	rec.closeReason[uint16(id)] = cause.String()
 }
 
@@ -502,8 +597,8 @@ func (rec *reachRecorder) peerGone(fabric datatype.FabricIndex, peer datatype.No
 
 // mdnsEvent is the node's own responder's observer: announcements and
 // goodbyes with their reach per interface, the queries that name a
-// fabric's instance, and the host's address changes. It runs under the
-// responder's lock and only records.
+// fabric's instance, and the host's address changes per interface. It
+// only records.
 func (rec *reachRecorder) mdnsEvent(e mdns.ResponderEvent) {
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
@@ -512,14 +607,22 @@ func (rec *reachRecorder) mdnsEvent(e mdns.ResponderEvent) {
 	}
 	switch e.Kind {
 	case mdns.ResponderInterfacesChanged:
-		rec.node.add(diagreport.ReachEvent{At: e.At, Kind: diagreport.ReachAddressChange})
+		rec.node.add(diagreport.ReachEvent{At: e.At, Kind: diagreport.ReachAddressChange, Interface: e.Interface, Reason: e.Change})
 	case mdns.ResponderGoodbye:
 		rec.node.add(diagreport.ReachEvent{At: e.At, Kind: diagreport.ReachDNSSDGoodbye, Interface: e.Interface, Reach: e.Reach})
 	case mdns.ResponderAnnounced:
+		matched := false
 		for idx, f := range rec.fabrics {
 			if f.instance != "" && slices.Contains(e.Instances, f.instance) {
+				matched = true
 				f.events.add(diagreport.ReachEvent{At: e.At, Kind: diagreport.ReachDNSSDAnnounce, FabricIndex: idx, Interface: e.Interface, Reach: e.Reach, Instance: f.instance})
 			}
+		}
+		// An announcement of no known fabric's instance (one published
+		// before its fabric's record names it, the commissionable
+		// record) still shows the host announced after a change.
+		if !matched {
+			rec.node.add(diagreport.ReachEvent{At: e.At, Kind: diagreport.ReachDNSSDAnnounce, Interface: e.Interface, Reach: e.Reach})
 		}
 	case mdns.ResponderQuery:
 		rec.queryLocked(e)
@@ -553,6 +656,7 @@ func (rec *reachRecorder) stop() {
 		return
 	}
 	rec.mu.Lock()
+	var unwire []func()
 	if !rec.stopped {
 		rec.stopped = true
 		for _, f := range rec.fabrics {
@@ -560,7 +664,11 @@ func (rec *reachRecorder) stop() {
 				f.offline.Stop()
 			}
 		}
+		unwire, rec.unwire = rec.unwire, nil
 	}
 	rec.mu.Unlock()
+	for _, stop := range unwire {
+		stop()
+	}
 	rec.queue.stop()
 }

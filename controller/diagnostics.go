@@ -375,6 +375,7 @@ func (c *Controller) observeTrace(r *client.Registry) {
 	r.OnNodeSubscriptionStatusChanged(c.reach.subscription)
 	r.OnNodeEvent(c.reach.event)
 	r.OnNodeCommissioned(func(n *client.Node) {
+		c.reach.revive(n)
 		if c.nodeByID(n.ID()) == n {
 			c.watchICD(n)
 		}
@@ -383,8 +384,12 @@ func (c *Controller) observeTrace(r *client.Registry) {
 		if c.nodeByID(n.ID()) == n {
 			c.unwatchICD(n)
 		}
+		c.reach.forget(n)
 	})
-	r.OnNodeDeleted(func(n *client.Node) { c.unwatchDeletedICD(n.ID()) })
+	r.OnNodeDeleted(func(n *client.Node) {
+		c.unwatchDeletedICD(n.ID())
+		c.reach.forget(n)
+	})
 }
 
 // nodeByID is the registry's node with local id, nil before the registry

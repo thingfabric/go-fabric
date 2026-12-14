@@ -21,8 +21,10 @@ import (
 
 // The bounds of the controller's reachability recorder.
 const (
-	// reachNodeEvents is how many events the record of one node keeps.
+	// reachNodeEvents is how many events the record of one node keeps,
+	// reachNodeAddrs how many of its contacted addresses it remembers.
 	reachNodeEvents = 200
+	reachNodeAddrs  = 8
 	// Secure Channel StatusReport protocol codes the recorder reads
 	// (connectedhomeip src/protocols/secure_channel/Constants.h:80-83 at
 	// 6170af84, as diagreport/classify.go reads them).
@@ -56,9 +58,12 @@ type reachRecorder struct {
 	mu      sync.Mutex
 	started time.Time
 	nodes   map[string]*nodeReach
-	// addrs maps an address a contact attempt tried to its node, so an
-	// unsecured StatusReport from it names the node.
-	addrs   map[netip.Addr]string
+	// gone are the nodes the registry decommissioned or deleted: their
+	// sessions' closes and state changes that follow make no new record
+	// (a commissioning of the same id records again, revive).
+	gone map[string]bool
+	// local maps a node's local id to its operational id (addressOf).
+	local   map[string]string
 	stops   []func()
 	stopped bool
 	wg      sync.WaitGroup
@@ -72,11 +77,15 @@ type nodeReach struct {
 	// report cut in this offline episode.
 	active   bool
 	reported bool
+	// addrs are the addresses contact attempts tried for the node, with
+	// the time of the last, at most reachNodeAddrs: an unsecured
+	// StatusReport from one names the node that tried it last.
+	addrs map[netip.Addr]time.Time
 }
 
 // newReachRecorder is the controller's recorder.
 func newReachRecorder(c *Controller) *reachRecorder {
-	return &reachRecorder{c: c, clk: c.clock, log: c.log, started: c.clock.Now(), nodes: map[string]*nodeReach{}, addrs: map[netip.Addr]string{}}
+	return &reachRecorder{c: c, clk: c.clock, log: c.log, started: c.clock.Now(), nodes: map[string]*nodeReach{}}
 }
 
 // nodeLocked is the record of the node with operational id node (16 hex
@@ -100,7 +109,7 @@ func (rec *reachRecorder) add(node string, fabric uint8, e diagreport.ReachEvent
 	}
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
-	if rec.stopped {
+	if rec.stopped || rec.gone[node] {
 		return
 	}
 	if e.At.IsZero() {
@@ -136,8 +145,8 @@ func (rec *reachRecorder) observe(mgr *exchange.Manager, set *peer.Set) {
 func (rec *reachRecorder) contact(a exchangeseam.ContactAttempt) {
 	node := nodeHex(nodeIDOf(a.NodeID))
 	rec.mu.Lock()
-	if a.Addr.IsValid() {
-		rec.addrs[a.Addr.Addr().Unmap()] = node
+	if a.Addr.IsValid() && node != "" && !rec.stopped && !rec.gone[node] {
+		rec.nodeLocked(node, a.FabricIndex).rememberAddr(a.Addr.Addr().Unmap(), rec.clk.Now())
 	}
 	rec.mu.Unlock()
 	e := diagreport.ReachEvent{Kind: diagreport.ReachContact}
@@ -145,6 +154,93 @@ func (rec *reachRecorder) contact(a exchangeseam.ContactAttempt) {
 		e.Peer = a.Addr.String()
 	}
 	rec.add(node, a.FabricIndex, e)
+}
+
+// rememberAddr notes that a contact attempt tried addr at now, dropping
+// the longest unused address beyond reachNodeAddrs.
+func (nr *nodeReach) rememberAddr(addr netip.Addr, now time.Time) {
+	if nr.addrs == nil {
+		nr.addrs = map[netip.Addr]time.Time{}
+	}
+	nr.addrs[addr] = now
+	for len(nr.addrs) > reachNodeAddrs {
+		var oldest netip.Addr
+		var at time.Time
+		for a, t := range nr.addrs {
+			if !oldest.IsValid() || t.Before(at) {
+				oldest, at = a, t
+			}
+		}
+		delete(nr.addrs, oldest)
+	}
+}
+
+// nodeOfAddrLocked is the node a contact attempt tried addr for last, ""
+// for none: an address a node gave up and another took names the one
+// that tried it most recently.
+func (rec *reachRecorder) nodeOfAddrLocked(addr netip.Addr) string {
+	var (
+		node string
+		last time.Time
+	)
+	for id, nr := range rec.nodes {
+		if t, ok := nr.addrs[addr]; ok && (node == "" || t.After(last)) {
+			node, last = id, t
+		}
+	}
+	return node
+}
+
+// addressOf is n's peer address, and remembers n's operational id under
+// its local id: a decommission clears the address before it is announced
+// (forget).
+func (rec *reachRecorder) addressOf(n *client.Node) (client.PeerAddress, bool) {
+	a, ok := n.PeerAddress()
+	if ok {
+		rec.mu.Lock()
+		if rec.local == nil {
+			rec.local = map[string]string{}
+		}
+		rec.local[n.ID()] = nodeHex(a.NodeID)
+		rec.mu.Unlock()
+	}
+	return a, ok
+}
+
+// forget drops the record of a node the registry decommissioned or
+// deleted, found by its peer address or, once that is cleared, by the
+// operational id last seen for its local id.
+func (rec *reachRecorder) forget(n *client.Node) {
+	if rec == nil || n == nil {
+		return
+	}
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	node := rec.local[n.ID()]
+	if a, ok := n.PeerAddress(); ok {
+		node = nodeHex(a.NodeID)
+	}
+	delete(rec.local, n.ID())
+	if node == "" {
+		return
+	}
+	delete(rec.nodes, node)
+	if rec.gone == nil {
+		rec.gone = map[string]bool{}
+	}
+	rec.gone[node] = true
+}
+
+// revive records again a node commissioned under an id forget dropped.
+func (rec *reachRecorder) revive(n *client.Node) {
+	if rec == nil || n == nil {
+		return
+	}
+	if a, ok := rec.addressOf(n); ok {
+		rec.mu.Lock()
+		delete(rec.gone, nodeHex(a.NodeID))
+		rec.mu.Unlock()
+	}
 }
 
 // message records the inbound Secure Channel StatusReports a reachability
@@ -161,7 +257,7 @@ func (rec *reachRecorder) message(m exchangeseam.MessageEvent) {
 		rec.add(nodeHex(nodeIDOf(m.PeerNodeID)), m.FabricIndex, diagreport.ReachEvent{At: m.At, Kind: diagreport.ReachPeerClosedSession, Session: m.SessionID})
 	case !m.Secure && (m.StatusCode == scNoSharedRoot || m.StatusCode == scInvalidParam || m.StatusCode == scBusy):
 		rec.mu.Lock()
-		node := rec.addrs[m.PeerAddr.Addr().Unmap()]
+		node := rec.nodeOfAddrLocked(m.PeerAddr.Addr().Unmap())
 		rec.mu.Unlock()
 		rec.add(node, 0, diagreport.ReachEvent{At: m.At, Kind: diagreport.ReachCASEFailed, Status: status, Peer: m.Peer})
 		if m.StatusCode == scNoSharedRoot {
@@ -205,7 +301,7 @@ func (rec *reachRecorder) state(n *client.Node, s client.ConnectionState) {
 	if rec == nil || n == nil {
 		return
 	}
-	a, ok := n.PeerAddress()
+	a, ok := rec.addressOf(n)
 	if !ok {
 		return
 	}
@@ -214,10 +310,17 @@ func (rec *reachRecorder) state(n *client.Node, s client.ConnectionState) {
 	switch s {
 	case client.Connected:
 		rec.mu.Lock()
-		rec.nodeLocked(node, 0).reported = false
+		if !rec.gone[node] {
+			rec.nodeLocked(node, 0).reported = false
+		}
 		rec.mu.Unlock()
 	case client.WaitingForDeviceDiscovery:
-		rec.cutOnce(node)
+		// A Long Idle Time ICD asleep until its next expected Check-In
+		// waits for its record as a matter of course: no report is cut
+		// before the Check-In is missed (checkIn).
+		if !litAsleep(n, rec.clk.Now()) {
+			rec.cutOnce(node)
+		}
 	case client.Disconnected, client.Reconnecting:
 	}
 }
@@ -249,7 +352,7 @@ func (rec *reachRecorder) record(node, qname string, appeared bool) {
 
 // checkIn records an ICD Check-In, or one that did not come.
 func (rec *reachRecorder) checkIn(n *client.Node, missed bool) {
-	a, ok := n.PeerAddress()
+	a, ok := rec.addressOf(n)
 	if !ok {
 		return
 	}
@@ -257,7 +360,22 @@ func (rec *reachRecorder) checkIn(n *client.Node, missed bool) {
 	if missed {
 		kind = diagreport.ReachCheckInMissed
 	}
-	rec.add(nodeHex(a.NodeID), uint8(a.FabricIndex), diagreport.ReachEvent{Kind: kind})
+	node := nodeHex(a.NodeID)
+	rec.add(node, uint8(a.FabricIndex), diagreport.ReachEvent{Kind: kind})
+	if missed && n.ConnectionState() != client.Connected {
+		rec.cutOnce(node)
+	}
+}
+
+// litAsleep reports a Long Idle Time ICD registered for Check-Ins whose
+// next expected Check-In is still ahead at now.
+func litAsleep(n *client.Node, now time.Time) bool {
+	ic := n.ICD()
+	if ic == nil || !ic.PeerSupportsLIT() || !ic.Registered() {
+		return false
+	}
+	next, ok := ic.NextExpectedCheckIn()
+	return ok && !next.Before(now)
 }
 
 // subscription records the node's subscription becoming active or not.
@@ -265,13 +383,15 @@ func (rec *reachRecorder) subscription(n *client.Node, active bool) {
 	if rec == nil {
 		return
 	}
-	a, ok := n.PeerAddress()
+	a, ok := rec.addressOf(n)
 	if !ok {
 		return
 	}
 	node := nodeHex(a.NodeID)
 	rec.mu.Lock()
-	rec.nodeLocked(node, 0).active = active
+	if !rec.gone[node] {
+		rec.nodeLocked(node, 0).active = active
+	}
 	rec.mu.Unlock()
 	rec.add(node, uint8(a.FabricIndex), diagreport.ReachEvent{Kind: diagreport.ReachSubscriptionState, OK: active})
 }
@@ -296,13 +416,13 @@ func (rec *reachRecorder) event(n *client.Node, e client.RecordedEvent) {
 	default:
 		return
 	}
-	a, ok := n.PeerAddress()
+	a, ok := rec.addressOf(n)
 	if !ok {
 		return
 	}
 	node := nodeHex(a.NodeID)
 	rec.mu.Lock()
-	live := rec.nodeLocked(node, 0).active
+	live := !rec.gone[node] && rec.nodeLocked(node, 0).active
 	rec.mu.Unlock()
 	rec.add(node, uint8(a.FabricIndex), diagreport.ReachEvent{Kind: diagreport.ReachPeerEvent, Reason: reason, OK: live})
 	if reason == "leave" {
@@ -317,8 +437,12 @@ func (rec *reachRecorder) cutOnce(node string) {
 		return
 	}
 	rec.mu.Lock()
+	if rec.stopped || rec.gone[node] {
+		rec.mu.Unlock()
+		return
+	}
 	nr := rec.nodeLocked(node, 0)
-	if rec.stopped || nr.reported {
+	if nr.reported {
 		rec.mu.Unlock()
 		return
 	}

@@ -662,7 +662,7 @@ func (c *Controller) openRegistry(ctx context.Context, cfg Config, fabrics []*Fa
 		c.observeOTA(c.reg) //nolint:contextcheck // the observers carry no context; the manager's work runs on its own lifetime
 	}
 	c.registry.Store(c.reg)
-	c.startTrace()
+	c.startTrace() //nolint:contextcheck // a missed ICD Check-In cuts the offline report on the recorder's own bounded context (cutOnce), as the observers carry none
 	c.reach.observe(c.mgr, c.peers)
 	return nil
 }

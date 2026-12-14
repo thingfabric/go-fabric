@@ -47,7 +47,7 @@ func TestResponderObserverReportsAnnouncementsAndQueries(t *testing.T) {
 	r, w, clk := newWiredResponder(map[int][]string{1: {dummyIP}})
 	t.Cleanup(func() { _ = r.Close() })
 	o := &observed{}
-	r.SetObserver(o.add)
+	t.Cleanup(r.OnObserve(o.add))
 	svc := operationalFixture(port1)
 	if err := r.Publish(context.Background(), svc); err != nil {
 		t.Fatal(err)
@@ -86,7 +86,7 @@ func TestResponderObserverReportsAnnouncementsAndQueries(t *testing.T) {
 }
 
 // TestResponderObserverUnset: a responder without an observer does not
-// observe, and clearing it stops the reports.
+// observe, and removing it — twice is safe — stops the reports.
 func TestResponderObserverUnset(t *testing.T) {
 	t.Parallel()
 	r, _, clk := newWiredResponder(map[int][]string{1: {dummyIP}})
@@ -95,13 +95,93 @@ func TestResponderObserverUnset(t *testing.T) {
 		t.Fatal("observing without an observer")
 	}
 	o := &observed{}
-	r.SetObserver(o.add)
-	r.SetObserver(nil)
+	stop := r.OnObserve(o.add)
+	stop()
+	stop()
 	if err := r.Publish(context.Background(), operationalFixture(port1)); err != nil {
 		t.Fatal(err)
 	}
 	clk.Advance(2 * time.Second)
 	if n := len(o.of(ResponderAnnounced)); n != 0 {
 		t.Errorf("%d events after the observer was cleared", n)
+	}
+	if r.observing() {
+		t.Error("observing after the observer was removed")
+	}
+}
+
+// TestResponderObserversOutsideTheLock: every observer hears each event
+// in registration order, after the responder released its lock — an
+// observer may call the responder — and one that panics neither stops
+// the others nor the responder.
+func TestResponderObserversOutsideTheLock(t *testing.T) {
+	t.Parallel()
+	r, _, clk := newWiredResponder(map[int][]string{1: {dummyIP}})
+	t.Cleanup(func() { _ = r.Close() })
+	var order []string
+	var mu sync.Mutex
+	t.Cleanup(r.OnObserve(func(e ResponderEvent) {
+		mu.Lock()
+		order = append(order, "first")
+		mu.Unlock()
+		// Under the responder's lock this would deadlock.
+		r.ServiceConnected("nobody", ServiceTypeOperational)
+		panic("observer fails")
+	}))
+	second := &observed{}
+	t.Cleanup(r.OnObserve(func(e ResponderEvent) {
+		mu.Lock()
+		order = append(order, "second")
+		mu.Unlock()
+		second.add(e)
+	}))
+	if err := r.Publish(context.Background(), operationalFixture(port1)); err != nil {
+		t.Fatal(err)
+	}
+	clk.Advance(2 * time.Second)
+	if len(second.of(ResponderAnnounced)) == 0 {
+		t.Fatal("the second observer heard no announcement after the first panicked")
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(order) < 2 || order[0] != "first" || order[1] != "second" {
+		t.Fatalf("order %v, want first then second", order)
+	}
+	if err := r.Publish(context.Background(), operationalFixture(port1+1)); err != nil {
+		t.Fatalf("the responder after a panicking observer: %v", err)
+	}
+}
+
+// TestResponderObserverInterfaceChange: an interface change is told per
+// interface against the addresses its last publication carried — a gain
+// when it holds a new address, a loss when it only lost some.
+func TestResponderObserverInterfaceChange(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name  string
+		addrs []string
+		want  string
+	}{
+		{"gained", []string{"10.0.0.2", "2001:db8:1::10", "2001:db8:2::10"}, ChangeGained},
+		{"lost", []string{"10.0.0.2"}, ChangeLost},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			r, w, clk := newWiredResponder(map[int][]string{1: {"10.0.0.2", "2001:db8:1::10"}})
+			t.Cleanup(func() { _ = r.Close() })
+			o := &observed{}
+			t.Cleanup(r.OnObserve(o.add))
+			if err := r.Publish(context.Background(), operationalFixture(port1)); err != nil {
+				t.Fatal(err)
+			}
+			clk.Advance(2 * time.Second)
+			w.take()
+			w.setAddrs(1, c.addrs...)
+			r.CheckInterfaces()
+			got := o.of(ResponderInterfacesChanged)
+			if len(got) != 1 || got[0].Change != c.want || got[0].Interface == "" {
+				t.Fatalf("changes %+v, want one %s on the interface", got, c.want)
+			}
+		})
 	}
 }

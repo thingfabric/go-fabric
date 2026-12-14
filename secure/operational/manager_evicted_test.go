@@ -38,10 +38,16 @@ func TestOnSessionEvictedNamesThePerPeerCap(t *testing.T) {
 	t.Parallel()
 	m := NewManager(newMinimalFakeStore())
 	ev := &evictions{}
-	m.SetOnSessionEvicted(ev.hook)
 	var order []string
 	var mu sync.Mutex
-	m.SetOnSessionEvicted(func(id datatype.SessionID, c EvictionCause) {
+	// Several observers each hear the eviction; a removed one does not,
+	// and one that panics stops neither the others nor the close.
+	stopped := &evictions{}
+	stop := m.OnSessionEvicted(stopped.hook)
+	stop()
+	stop()
+	m.OnSessionEvicted(func(datatype.SessionID, EvictionCause) { panic("observer fails") })
+	m.OnSessionEvicted(func(id datatype.SessionID, c EvictionCause) {
 		mu.Lock()
 		order = append(order, "evicted")
 		mu.Unlock()
@@ -79,6 +85,9 @@ func TestOnSessionEvictedNamesThePerPeerCap(t *testing.T) {
 	if len(order) < 2 || order[0] != "evicted" || order[1] != "closed" {
 		t.Errorf("hook order %v, want the eviction before the close", order)
 	}
+	if ids, _ := stopped.snapshot(); len(ids) != 0 {
+		t.Errorf("a removed observer heard %v", ids)
+	}
 }
 
 // TestOnSessionEvictedNamesTheFullTable: a stake at a full table evicts a
@@ -87,7 +96,7 @@ func TestOnSessionEvictedNamesTheFullTable(t *testing.T) {
 	t.Parallel()
 	m := NewManager(newMinimalFakeStore())
 	ev := &evictions{}
-	m.SetOnSessionEvicted(ev.hook)
+	m.OnSessionEvicted(ev.hook)
 	keys := lifecycleKeys(1)
 	sess, err := channel.New(channel.Config{EncryptKey: keys.R2IKey[:], DecryptKey: keys.I2RKey[:], LocalNodeID: 1, PeerNodeID: 2})
 	if err != nil {

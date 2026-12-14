@@ -5,6 +5,7 @@ package bridge
 
 import (
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 )
 
@@ -16,9 +17,10 @@ import (
 // publication. Each is a no-op without a recorder.
 
 // signalSubscriptionEstablished hands the recorder subID's negotiated
-// intervals once its SubscribeResponse went out; requestedMax is the
-// subscriber's ceiling.
-func (b *Bridge) signalSubscriptionEstablished(subID uint32, requestedMax uint16) {
+// intervals once its SubscribeResponse went out, or once a former
+// subscription re-established after a restart reports (cause
+// "reestablished"); requestedMax is the subscriber's ceiling.
+func (b *Bridge) signalSubscriptionEstablished(subID uint32, requestedMax uint16, cause string) {
 	if !b.pairSignalsOn() {
 		return
 	}
@@ -34,7 +36,7 @@ func (b *Bridge) signalSubscriptionEstablished(subID uint32, requestedMax uint16
 		Kind: pairsignal.SubscriptionEstablished, SubscriptionID: subID, FabricIndex: uint8(sub.FabricIndex),
 		PeerNodeID: uint64(sub.PeerNodeID), SessionID: uint16(sub.CurrentSessionID()),
 		MinInterval: sub.MinIntervalFloor, MaxInterval: sub.MaxIntervalCeiling, RequestedMax: requestedMax,
-		Duration: sub.SendInterval(),
+		Duration: sub.SendInterval(), Cause: cause,
 	})
 }
 
@@ -45,6 +47,47 @@ func (b *Bridge) signalSubscription(kind pairsignal.Kind, subID uint32, cause st
 		return
 	}
 	b.pairSignal(pairsignal.Event{Kind: kind, SubscriptionID: subID, Cause: cause, Count: count})
+}
+
+// resolvedFabric is the fabric the adapter's responder resolved the
+// Sigma1's destination identifier to, 0 for none (a Sigma1 it refused
+// leaves the responder without an identity).
+func (a *CaseAdapter) resolvedFabric() datatype.FabricIndex {
+	r := a.snapshotResponder()
+	if r == nil {
+		return 0
+	}
+	fi, _, ok := r.SessionIdentity()
+	if !ok {
+		return 0
+	}
+	return fi
+}
+
+// markPeerCancel names the subscriber's replacement as the end reason of
+// every subscription of m that match selects, before a call that may end
+// them for good (a KeepSubscriptions=false teardown, a same-session
+// re-subscribe); the returned undo takes the mark back from each one the
+// call left alive (one still priming is not the peer's yet). Without a
+// recorder it does nothing.
+func (b *Bridge) markPeerCancel(m *subscription.Manager, match func(subscription.Info) bool) (undo func()) {
+	if !b.pairSignalsOn() {
+		return func() {}
+	}
+	var ids []uint32
+	for _, info := range m.Snapshot() {
+		if match(info) {
+			ids = append(ids, info.ID)
+			b.signalSubscription(pairsignal.SubscriptionEnding, info.ID, "peer-cancel", 0)
+		}
+	}
+	return func() {
+		for _, id := range ids {
+			if _, err := m.Get(id); err == nil {
+				b.signalSubscription(pairsignal.SubscriptionEnding, id, "", 0)
+			}
+		}
+	}
 }
 
 // signalFabricClosing tells the recorder that fabricIndex's subscriptions

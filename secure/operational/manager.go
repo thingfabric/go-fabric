@@ -146,11 +146,11 @@ type Manager struct {
 	// pair and the close's cause ([Manager.SetOnPeerGone]).
 	onPeerGone func(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, cause PeerGoneCause)
 
-	// onEvicted, when non-nil, fires once per session this manager closes
-	// on its own initiative — the per-peer cap, the full table, the idle
-	// reaper — before that session's close observers
-	// ([Manager.SetOnSessionEvicted]).
-	onEvicted func(sessionID datatype.SessionID, cause EvictionCause)
+	// evictObservers are the [Manager.OnSessionEvicted] observers, run
+	// once per session this manager closes on its own initiative — the
+	// per-peer cap, the full table, the idle reaper — before that
+	// session's close observers.
+	evictObservers observe.Listeners[eviction]
 
 	// reapExempt, when non-nil, is asked by the idle reaper for every
 	// session it found idle; true spares the session
@@ -230,7 +230,7 @@ func (m *Manager) SetOnPeerGone(fn func(fabricIndex datatype.FabricIndex, peerNo
 }
 
 // EvictionCause is why the manager closed a session on its own initiative
-// ([Manager.SetOnSessionEvicted]).
+// ([Manager.OnSessionEvicted]).
 type EvictionCause uint8
 
 const (
@@ -261,38 +261,41 @@ func (c EvictionCause) String() string {
 	}
 }
 
-// SetOnSessionEvicted registers the callback fired once per session the
-// manager closes on its own initiative, with the cause: the per-peer cap
-// ([EvictedPerPeer]), the full table ([EvictedTableFull]) and the idle
-// reaper ([EvictedIdle]). It fires after the session left the table and
-// before its [Manager.OnSessionClose] observers, so an observer that
-// records why a session closed has the cause before the close. Every other
-// close — the peer's CloseSession, a fabric's removal, a NOC rotation,
-// the peer-loss sweep, the shutdown — fires nothing here. The callback
-// runs outside the manager's lock and must not block; passing nil clears
-// it. The node's reachability recorder is its user
-// (notes/reads/2026-12-14-fact-reachability-report.md §1.3, "Eviction").
-func (m *Manager) SetOnSessionEvicted(fn func(sessionID datatype.SessionID, cause EvictionCause)) {
-	m.mu.Lock()
-	m.onEvicted = fn
-	m.mu.Unlock()
+// eviction is one [Manager.OnSessionEvicted] emission.
+type eviction struct {
+	id    datatype.SessionID
+	cause EvictionCause
 }
 
-// fireEvicted hands the eviction hook each established entry with cause.
-// Caller holds no manager lock.
-func (m *Manager) fireEvicted(entries []*Entry, cause EvictionCause) {
-	m.mu.RLock()
-	hook := m.onEvicted
-	m.mu.RUnlock()
-	if hook == nil {
-		return
+// OnSessionEvicted registers fn, called once per session the manager
+// closes on its own initiative, with the cause: the per-peer cap
+// ([EvictedPerPeer]), the full table ([EvictedTableFull]) and the idle
+// reaper ([EvictedIdle]); it returns the function that removes it.
+// Observers run in registration order, after the session left the table
+// and before its [Manager.OnSessionClose] observers, so an observer that
+// records why a session closed has the cause before the close. Every
+// other close — the peer's CloseSession, a fabric's removal, a NOC
+// rotation, the peer-loss sweep, the shutdown — calls nothing here. They
+// run outside the manager's lock and must not block; one that panics is
+// logged and contained, and the observers after it still run. A nil fn
+// registers nothing; calling stop more than once is safe. The node's
+// reachability recorder is one user
+// (notes/reads/2026-12-14-fact-reachability-report.md §1.3, "Eviction").
+func (m *Manager) OnSessionEvicted(fn func(sessionID datatype.SessionID, cause EvictionCause)) (stop func()) {
+	if fn == nil {
+		return func() {}
 	}
+	return m.evictObservers.Add(func(e eviction) { fn(e.id, e.cause) })
+}
+
+// fireEvicted hands the eviction observers each established entry with
+// cause. Caller holds no manager lock.
+func (m *Manager) fireEvicted(entries []*Entry, cause EvictionCause) {
 	for _, e := range entries {
 		if e == nil || e.session == nil {
 			continue
 		}
-		id := e.sessionID
-		observe.Contain(nil, "operational.session_evicted.observer_panic", "session_evicted", func() { hook(id, cause) })
+		m.evictObservers.Emit(nil, "operational.session_evicted.observer_panic", "session_evicted", eviction{id: e.sessionID, cause: cause})
 	}
 }
 

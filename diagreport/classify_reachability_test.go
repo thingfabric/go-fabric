@@ -93,7 +93,7 @@ func reachCases() []struct {
 		{"session evicted", reach(dev, nodeBody(diagreport.EndSessionClosed, diagreport.ReachEvent{At: rt(10 * time.Minute), Kind: diagreport.ReachSessionClosed, FabricIndex: 1, Session: 7, Reason: diagreport.CloseEvictedTableFull})), diagreport.CodeSessionEvicted},
 		{"node restarted", reach(dev, diagreport.Reachability{FabricIndex: 1, FabricPresent: true, Events: []diagreport.ReachEvent{{At: rt(0), Kind: diagreport.ReachStarted}}}), diagreport.CodeNodeRestarted},
 		{"refused by peer", reach(dev, nodeBody(diagreport.EndPeerRefused)), diagreport.CodeSubscriptionRefusedByPeer},
-		{"announce missing", reach(dev, nodeBody(diagreport.EndSessionClosed, diagreport.ReachEvent{At: rt(20 * time.Minute), Kind: diagreport.ReachAddressChange})), diagreport.CodeMDNSAnnounceMissing},
+		{"announce missing", reach(dev, nodeBody(diagreport.EndSessionClosed, diagreport.ReachEvent{At: rt(20 * time.Minute), Kind: diagreport.ReachAddressChange, Interface: "eth0", Reason: diagreport.ChangeGained})), diagreport.CodeMDNSAnnounceMissing},
 		{"send failed", reach(dev, nodeBody(diagreport.EndSessionClosed, diagreport.ReachEvent{At: rt(20 * time.Minute), Kind: diagreport.ReachDNSSDAnnounce, FabricIndex: 1, Interface: "eth0", Reach: "failed"})), diagreport.CodeMDNSSendFailed},
 		{"self unresolvable", reach(dev, nodeBody(diagreport.EndSessionClosed), failedProbe(diagreport.ProbeOwnRecord)), diagreport.CodeMDNSSelfUnresolvable},
 		{"device no ipv6", noV6, diagreport.CodeHostNoIPv6},
@@ -237,9 +237,13 @@ func TestReachabilityPublicLeaksNothing(t *testing.T) {
 			{At: rt(time.Minute), Kind: diagreport.ReachFabricRemoved, FabricIndex: 1, AccessingFabric: 2, NodeID: remover},
 			{At: rt(time.Minute), Kind: diagreport.ReachDNSSDQuery, FabricIndex: 1, Instance: instance + "._matter._tcp.local", Peer: query},
 			{At: rt(time.Minute), Kind: diagreport.ReachContact, Peer: "[" + addr + "]:5540", Text: "dial udp [" + addr + "]:5540: network is unreachable"},
+			// Free text that prints the identifiers in another case.
+			{At: rt(2 * time.Minute), Kind: diagreport.ReachCASEFailed, Text: "no fabric for node " + strings.ToLower(nodeID) + " at " + strings.ToLower(instance) + "._matter._tcp.local"},
 		},
 	}
-	r := reach(diagreport.RoleDevice, b)
+	r := reach(diagreport.RoleDevice, b, diagreport.Finding{Probe: diagreport.ProbeOwnRecord, Diagnosis: diagreport.Diagnosis{
+		Evidence: []string{"no answer for " + strings.ToLower(instance) + "._matter._tcp.local from node " + strings.ToLower(remover)},
+	}})
 	r.Salt = []byte("0123456789abcdef")
 	pub := r.Public()
 	raw, err := json.Marshal(pub)
@@ -247,8 +251,8 @@ func TestReachabilityPublicLeaksNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, secret := range []string{instance, nodeID, remover, addr, "fd12:3456:789a::43"} {
-		if strings.Contains(string(raw), secret) {
-			t.Errorf("public report holds %q", secret)
+		if strings.Contains(strings.ToLower(string(raw)), strings.ToLower(secret)) {
+			t.Errorf("public report holds %q in some case", secret)
 		}
 	}
 	md := pub.Markdown(diagreport.Public)
@@ -259,5 +263,119 @@ func TestReachabilityPublicLeaksNothing(t *testing.T) {
 	}
 	if !strings.Contains(r.Markdown(diagreport.Full), "fabric-removed") {
 		t.Error("Markdown lacks the timeline's fabric-removed event")
+	}
+}
+
+// TestClassifyReachabilityAttribution holds the device-side handshake
+// verdicts to the fabric they are about: a Sigma1 or a rejection of
+// another fabric says nothing of this one, one no fabric can be named for
+// is weighed only while no other fabric connected and is then likely, and
+// one this fabric's controller caused is stated plainly.
+func TestClassifyReachabilityAttribution(t *testing.T) {
+	dev := diagreport.RoleDevice
+	other := diagreport.ReachEvent{At: rt(25 * time.Minute), Kind: diagreport.ReachSessionOpened, FabricIndex: 2, Session: 30}
+	cases := []struct {
+		name       string
+		r          *diagreport.Report
+		want       diagreport.Code
+		wantLikely bool
+	}{
+		{"own rejection", reach(dev, nodeBody(diagreport.EndSessionClosed,
+			diagreport.ReachEvent{At: rt(20 * time.Minute), Kind: diagreport.ReachCASEFailed, FabricIndex: 1, Status: sc(2)})), diagreport.CodeCASERejectedByUs, false},
+		{"own sigma1s", reach(dev, nodeBody(diagreport.EndSessionClosed,
+			diagreport.ReachEvent{At: rt(20 * time.Minute), Kind: diagreport.ReachSigma1, FabricIndex: 1},
+			diagreport.ReachEvent{At: rt(21 * time.Minute), Kind: diagreport.ReachSigma1, FabricIndex: 1})), diagreport.CodeHandshakeNotCompleting, false},
+		{"unattributed unknown fabric", reach(dev, nodeBody(diagreport.EndSessionClosed,
+			diagreport.ReachEvent{At: rt(20 * time.Minute), Kind: diagreport.ReachCASEFailed, Status: sc(1)})), diagreport.CodeSigma1UnknownFabric, true},
+		{"unknown fabric while another fabric connected", reach(dev, nodeBody(diagreport.EndSessionClosed,
+			diagreport.ReachEvent{At: rt(20 * time.Minute), Kind: diagreport.ReachCASEFailed, Status: sc(1)}, other)), diagreport.CodeControllerSilent, false},
+		{"other fabric's sigma1s", reach(dev, nodeBody(diagreport.EndSessionClosed,
+			diagreport.ReachEvent{At: rt(20 * time.Minute), Kind: diagreport.ReachSigma1, FabricIndex: 2},
+			diagreport.ReachEvent{At: rt(21 * time.Minute), Kind: diagreport.ReachSigma1, FabricIndex: 2})), diagreport.CodeControllerSilent, false},
+		{"other fabric's rejection", reach(dev, nodeBody(diagreport.EndSessionClosed,
+			diagreport.ReachEvent{At: rt(20 * time.Minute), Kind: diagreport.ReachCASEFailed, FabricIndex: 2, Status: sc(2)})), diagreport.CodeControllerSilent, false},
+		{"unattributed sigma1s while another fabric connected", reach(dev, nodeBody(diagreport.EndSessionClosed,
+			diagreport.ReachEvent{At: rt(20 * time.Minute), Kind: diagreport.ReachSigma1},
+			diagreport.ReachEvent{At: rt(21 * time.Minute), Kind: diagreport.ReachSigma1}, other)), diagreport.CodeControllerSilent, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			d := diagreport.Classify(c.r)
+			if d.Code != c.want || d.Likely != c.wantLikely {
+				t.Fatalf("code %q likely %v, want %q likely %v; evidence %q", d.Code, d.Likely, c.want, c.wantLikely, d.Evidence)
+			}
+		})
+	}
+}
+
+// TestClassifyReachabilityRestartNeedsTheFabricBeforeStart: a fabric
+// that no controller connected to since the start is a restart only when
+// the device held it before it started; one added since is new.
+func TestClassifyReachabilityRestartNeedsTheFabricBeforeStart(t *testing.T) {
+	held := reach(diagreport.RoleDevice, diagreport.Reachability{FabricIndex: 1, FabricPresent: true, Events: []diagreport.ReachEvent{{At: rt(0), Kind: diagreport.ReachStarted}}})
+	if d := diagreport.Classify(held); d.Code != diagreport.CodeNodeRestarted {
+		t.Fatalf("held fabric: code %q, want %q", d.Code, diagreport.CodeNodeRestarted)
+	}
+	added := reach(diagreport.RoleDevice, diagreport.Reachability{FabricIndex: 1, FabricPresent: true, Events: []diagreport.ReachEvent{
+		{At: rt(0), Kind: diagreport.ReachStarted},
+		{At: rt(time.Minute), Kind: diagreport.ReachFabricAdded, FabricIndex: 1, AccessingFabric: 1},
+	}})
+	if d := diagreport.Classify(added); d.Code == diagreport.CodeNodeRestarted {
+		t.Fatalf("fabric added since the start: code %q, want no restart", d.Code)
+	}
+}
+
+// TestClassifyReachabilityEvictionAtTheEnd: the close at the
+// subscription's end decides, not a later ordinary close of the fabric.
+func TestClassifyReachabilityEvictionAtTheEnd(t *testing.T) {
+	r := reach(diagreport.RoleDevice, nodeBody(diagreport.EndSessionClosed,
+		diagreport.ReachEvent{At: rt(10 * time.Minute), Kind: diagreport.ReachSessionClosed, FabricIndex: 1, Session: 7, Reason: diagreport.CloseEvictedTableFull},
+		diagreport.ReachEvent{At: rt(10*time.Minute + 500*time.Millisecond), Kind: diagreport.ReachSessionClosed, FabricIndex: 1, Session: 8}))
+	if d := diagreport.Classify(r); d.Code != diagreport.CodeSessionEvicted {
+		t.Fatalf("code %q, want %q; evidence %q", d.Code, diagreport.CodeSessionEvicted, d.Evidence)
+	}
+}
+
+// TestClassifyReachabilityAddressChange: only an interface that gained an
+// address and was not announced on is mdns-announce-missing; a loss, and
+// a gain announced on that interface, are not.
+func TestClassifyReachabilityAddressChange(t *testing.T) {
+	change := func(reason string) diagreport.ReachEvent {
+		return diagreport.ReachEvent{At: rt(20 * time.Minute), Kind: diagreport.ReachAddressChange, Interface: "eth0", Reason: reason}
+	}
+	announce := func(iface string) diagreport.ReachEvent {
+		return diagreport.ReachEvent{At: rt(20*time.Minute + time.Second), Kind: diagreport.ReachDNSSDAnnounce, Interface: iface, Reach: "all"}
+	}
+	for _, c := range []struct {
+		name    string
+		events  []diagreport.ReachEvent
+		missing bool
+	}{
+		{"lost, goodbyes only", []diagreport.ReachEvent{change(diagreport.ChangeLost), {At: rt(20*time.Minute + time.Second), Kind: diagreport.ReachDNSSDGoodbye, Interface: "eth0", Reach: "all"}}, false},
+		{"lost, nothing", []diagreport.ReachEvent{change(diagreport.ChangeLost)}, false},
+		{"gained, announced there", []diagreport.ReachEvent{change(diagreport.ChangeGained), announce("eth0")}, false},
+		{"gained, announced elsewhere", []diagreport.ReachEvent{change(diagreport.ChangeGained), announce("wlan0")}, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			d := diagreport.Classify(reach(diagreport.RoleDevice, nodeBody(diagreport.EndSessionClosed, c.events...)))
+			if (d.Code == diagreport.CodeMDNSAnnounceMissing) != c.missing {
+				t.Fatalf("code %q, want missing %v; evidence %q", d.Code, c.missing, d.Evidence)
+			}
+		})
+	}
+}
+
+// TestClassifyReachabilityRecoveredIncident: a StartUp of an incident the
+// node recovered from earlier does not explain the last one.
+func TestClassifyReachabilityRecoveredIncident(t *testing.T) {
+	r := reach(diagreport.RoleController, diagreport.Reachability{Reachable: true, Events: []diagreport.ReachEvent{
+		{At: rt(time.Minute), Kind: diagreport.ReachSessionOpened},
+		{At: rt(2 * time.Minute), Kind: diagreport.ReachPeerEvent, Reason: "startup", OK: true},
+		{At: rt(30 * time.Minute), Kind: diagreport.ReachSessionClosed, Reason: "lost"},
+		{At: rt(30 * time.Minute), Kind: diagreport.ReachPeerLost},
+		{At: rt(31 * time.Minute), Kind: diagreport.ReachSessionOpened},
+	}})
+	if d := diagreport.Classify(r); d.Code != diagreport.CodeSessionLost {
+		t.Fatalf("code %q, want %q; evidence %q", d.Code, diagreport.CodeSessionLost, d.Evidence)
 	}
 }

@@ -347,6 +347,7 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 		sub.PrimedEvents(latest)
 	}
 	b.activateSubscription(sub, b.clk().Now())
+	b.signalSubscriptionEstablished(sub.ID, rec.MaxIntervalCeiling, "reestablished")
 	b.logger.Info("matter.subscription.reestablished_one",
 		slog.Int("subscription_id", int(sub.ID)),
 		slog.Int("session_id", int(link.sessionID)),

@@ -1278,6 +1278,9 @@ func (b *Bridge) handleSigma1(src net.Addr, requestHdr *message.Header, proto me
 	step := &sigma1Step{handler: ch}
 	processSigma1 := func(p []byte) (mrp.HandshakeReply, error) {
 		reply, err := processSigma1With(ch, p, step)
+		if step.fabric != 0 {
+			b.pairSignal(pairsignal.Event{Kind: pairsignal.Sigma1Resolved, FabricIndex: uint8(step.fabric), Peer: srcString(src)})
+		}
 		begun = sigma1Began(reply, err)
 		established = err == nil && establishedBy(reply)
 		if !begun && overRecord {
@@ -1348,6 +1351,11 @@ type caseStepTaken struct {
 	// it to the Sigma2_Resume's retransmission entry ([Bridge.handleCase];
 	// R5-sec-5103).
 	resumeInstalled datatype.SessionID
+	// fabric is the fabric the responder resolved a Sigma1's destination
+	// identifier to, zero when it resolved none or the handler is not a
+	// [CaseAdapter]: the reachability record attributes the Sigma1 to it
+	// (no identifier of the destination is kept, only the index).
+	fabric datatype.FabricIndex
 }
 
 // establishedSession implements [establishedSessionReporter].
@@ -1392,6 +1400,9 @@ type sigma1Step struct {
 func processSigma1With(h CaseHandler, payload []byte, step *sigma1Step) (reply mrp.HandshakeReply, err error) {
 	if a, ok := h.(*CaseAdapter); ok {
 		reply, step.caseStepTaken, err = a.processSigma1(payload)
+		if err == nil && reply.Opcode != mrp.SCOpcodeStatusReport {
+			step.fabric = a.resolvedFabric()
+		}
 		return reply, err
 	}
 	reply, err = h.ProcessSigma1(payload)

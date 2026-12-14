@@ -365,7 +365,9 @@ func (p *publicizer) replaceAddresses(v string) (out string, n int) {
 }
 
 // scrubber is the free-text replacement: every known identifier, longest
-// first, then any MAC and IP address.
+// first and in any letter case — a log line may print a node id or an
+// instance name in lower case where the record holds it in upper case —
+// then any MAC and IP address.
 func (p *publicizer) scrubber() func(string) string {
 	type pair struct{ from, to string }
 	var pairs []pair
@@ -377,16 +379,27 @@ func (p *publicizer) scrubber() func(string) string {
 	slices.SortFunc(pairs, func(a, b pair) int {
 		return cmp.Or(cmp.Compare(len(b.from), len(a.from)), strings.Compare(a.from, b.from))
 	})
-	args := make([]string, 0, 2*len(pairs))
+	to := make(map[string]string, len(pairs))
+	alts := make([]string, 0, len(pairs))
 	for _, pr := range pairs {
-		args = append(args, pr.from, pr.to)
+		k := strings.ToLower(pr.from)
+		if _, dup := to[k]; dup {
+			continue
+		}
+		to[k] = pr.to
+		alts = append(alts, regexp.QuoteMeta(pr.from))
 	}
-	known := strings.NewReplacer(args...)
+	var known *regexp.Regexp
+	if len(alts) > 0 {
+		known = regexp.MustCompile("(?i)" + strings.Join(alts, "|"))
+	}
 	return func(v string) string {
 		if v == "" {
 			return v
 		}
-		v = known.Replace(v)
+		if known != nil {
+			v = known.ReplaceAllStringFunc(v, func(m string) string { return to[strings.ToLower(m)] })
+		}
 		v = macPattern.ReplaceAllStringFunc(v, func(m string) string { return p.token("mac", strings.ToLower(m)) })
 		v, _ = p.replaceAddresses(v)
 		return v

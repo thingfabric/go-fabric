@@ -388,7 +388,7 @@ func (r *Responder) prepareLocked(msg *dns.Msg, ifIndex int, src *net.UDPAddr) *
 // (#processTruncatedQuery, MdnsServer.ts:489-501 at db91886c).
 func (r *Responder) processTruncated(key string, ifIndex int, src *net.UDPAddr) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
+	defer r.unlock()
 	t, ok := r.answers.truncated[key]
 	if !ok {
 		return
@@ -492,7 +492,7 @@ func (r *Responder) answerNextLocked(query *dns.Msg, ifIndex int, src *net.UDPAd
 		delay := 20*time.Millisecond + time.Duration(rand.IntN(100))*time.Millisecond //nolint:gosec // G404: a timing jitter
 		r.clock.Load().AfterFunc(delay, func() {
 			r.mu.Lock()
-			defer r.mu.Unlock()
+			defer r.unlock()
 			r.answerNextLocked(query, ifIndex, src, visited, receivedAt)
 		})
 		return

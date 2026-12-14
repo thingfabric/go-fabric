@@ -124,10 +124,17 @@ type ReachSubscription struct {
 	Failures int `json:"failures,omitempty"`
 }
 
+// The directions of a [ReachAddressChange].
+const (
+	ChangeGained = "gained"
+	ChangeLost   = "lost"
+)
+
 // The end reasons of a subscription (fact note §1.1).
 const (
 	// EndPeerCancel: the subscriber replaced it (a new Subscribe with
-	// KeepSubscriptions false).
+	// KeepSubscriptions false, on any of its sessions or on the same
+	// one).
 	EndPeerCancel = "peer-cancel"
 	// EndPeerRefused: the subscriber answered a report with an error
 	// status (InvalidSubscription, Failure).
@@ -138,8 +145,14 @@ const (
 	// EndSessionClosed: its session closed (the session's own close
 	// reason is in the events).
 	EndSessionClosed = "session-closed"
-	// EndFabricRemoved: its fabric was removed or its NOC updated.
+	// EndFabricRemoved: its fabric was removed.
 	EndFabricRemoved = "fabric-removed"
+	// EndNOCUpdated: an UpdateNOC closed its fabric's sessions.
+	EndNOCUpdated = "noc-updated"
+	// EndSubscriptionLimit: this device ended it for good while its
+	// session lived, without the subscriber asking: a new subscription of
+	// the fabric took its place at the fabric's subscription limit.
+	EndSubscriptionLimit = "subscription-limit"
 	// EndSubjectReadsNothing: the subscriber may read none of its paths
 	// any more (an ACL change; the module's own rule).
 	EndSubjectReadsNothing = "subject-reads-nothing"
@@ -207,17 +220,23 @@ const (
 	// peer's sessions were given up (MRP give-up, fact note §1.4).
 	ReachPeerLost = "peer-lost"
 	// ReachSubscriptionEstablished and ReachSubscriptionEnded: a
-	// subscription began or ended (Reason the end reason).
+	// subscription began ("reestablished" for a former subscription the
+	// device re-established after its restart) or ended (Reason the end
+	// reason).
 	ReachSubscriptionEstablished = "subscription-established"
 	ReachSubscriptionEnded       = "subscription-ended"
 	// ReachCASEFailed: a CASE handshake failed with a StatusReport —
-	// sent by us on the device side (Text our reason), received from the
-	// peer on the controller.
+	// sent by us on the device side (Text our reason; FabricIndex the
+	// fabric whose Sigma1 the responder resolved before the failure, 0
+	// when it named none, as for a NoSharedTrustRoots), received from
+	// the peer on the controller.
 	ReachCASEFailed = "case-failed"
 
 	// ReachStarted: this node started.
 	ReachStarted = "started"
-	// ReachSigma1: a Sigma1 arrived (the fabric is not known yet).
+	// ReachSigma1: a Sigma1 arrived. FabricIndex is the fabric the CASE
+	// responder resolved its destination identifier to, 0 for one it
+	// resolved to none (Peer the sender's address).
 	ReachSigma1 = "sigma1-received"
 	// ReachFabricAdded, ReachNOCUpdated, ReachFabricRemoved: the fabric
 	// lifecycle (AccessingFabric the command's fabric, NodeID its subject,
@@ -240,7 +259,10 @@ const (
 	// ReachDNSSDQuery: a query naming the fabric's instance was answered
 	// (Peer its source, Instance the name).
 	ReachDNSSDQuery = "dns-sd-query"
-	// ReachAddressChange: this host's interface addresses changed.
+	// ReachAddressChange: this host's interface addresses changed
+	// (Interface the interface, Reason [ChangeGained] when it holds an
+	// address its last announcement did not carry, [ChangeLost] when it
+	// only lost addresses).
 	ReachAddressChange = "address-change"
 
 	// ReachState: the controller's connection state of the node changed

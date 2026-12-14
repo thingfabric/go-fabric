@@ -66,7 +66,7 @@ func (r *Responder) follow() {
 	if !want {
 		r.stopChangeRepeatLocked()
 	}
-	r.mu.Unlock()
+	r.unlock()
 	if want {
 		r.watch.Start()
 	} else {
@@ -80,7 +80,7 @@ func (r *Responder) follow() {
 func (r *Responder) interfaceSnapshot() map[string]string {
 	r.mu.Lock()
 	w := r.wire
-	r.mu.Unlock()
+	r.unlock()
 	if w == nil {
 		return nil
 	}
@@ -102,12 +102,12 @@ func (r *Responder) interfaceSnapshot() map[string]string {
 func (r *Responder) interfacesChanged(names []string) {
 	kept, retaken := r.retakeHostName()
 	r.mu.Lock()
-	defer r.mu.Unlock()
+	defer r.unlock()
 	if r.closed || len(r.order) == 0 || r.wire == nil {
 		return
 	}
-	r.observeLocked(ResponderEvent{Kind: ResponderInterfacesChanged})
 	if retaken && r.moveHostLocked(kept) {
+		r.observeLocked(ResponderEvent{Kind: ResponderInterfacesChanged, Change: ChangeGained})
 		r.repeatAll, r.repeatOn = true, nil
 		r.armChangeRepeatLocked()
 		r.publishEverywhereLocked(nil, true)
@@ -120,6 +120,7 @@ func (r *Responder) interfacesChanged(names []string) {
 			continue
 		}
 		changed[ifIndex] = true
+		r.observeChangeLocked(ifIndex)
 		// The interface's records are built again from its addresses.
 		delete(r.links, ifIndex)
 	}
@@ -163,7 +164,7 @@ func (r *Responder) retakeHostName() (kept string, retaken bool) {
 			break
 		}
 	}
-	r.mu.Unlock()
+	r.unlock()
 	if fallback == "" {
 		return "", false
 	}
@@ -205,7 +206,7 @@ func (r *Responder) moveHostLocked(kept string) bool {
 // the last repeat (MdnsServer.ts #repeatChange, :341-349 at db91886c).
 func (r *Responder) repeatChange(gen uint64) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
+	defer r.unlock()
 	if gen != r.changeRepeatGen {
 		return // a stale timer; the current one repeats
 	}

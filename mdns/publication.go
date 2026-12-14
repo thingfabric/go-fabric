@@ -138,6 +138,10 @@ type linkState struct {
 	// family and cleared by one that reached every family: only the first
 	// miss of an outage logs at Info (#isMulticastOutage, :105-106).
 	outage bool
+	// published are the addresses the interface's last publication went
+	// out with, kept while an observer listens: an interface change is
+	// told to the observers as a gain or a loss against them.
+	published []string
 }
 
 // goodbyeRetry is one interface's retry schedule (InterfaceResponder.ts
@@ -281,6 +285,7 @@ func (r *Responder) publishLocked(l link, services map[string]bool, all bool) {
 		r.logger().Debug("mdns.responder.goodbye_not_sent", slog.Int("iface", l.index))
 	}
 	if r.observing() {
+		st.published = ipStrings(l.addrs)
 		r.observePublishLocked(l, services, all, len(goodbye) > 0, len(announced) > 0, rc)
 	}
 	r.settleGoodbyesLocked(l, st)
@@ -314,7 +319,7 @@ func (r *Responder) retryGoodbyesLocked(ifIndex int, st *linkState) {
 	st.retry = retry
 	retry.timer = r.clock.Load().AfterFunc(interval, func() {
 		r.mu.Lock()
-		defer r.mu.Unlock()
+		defer r.unlock()
 		if r.closed || st.retry != retry {
 			return
 		}

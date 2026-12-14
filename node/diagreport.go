@@ -338,7 +338,7 @@ func (rec *pairRecorder) signal(e pairsignal.Event) {
 			a.op.CASEFailure = &diagreport.StatusReport{General: e.General, ProtocolID: 0, Code: e.Code}
 		}
 	case pairsignal.SubscriptionEstablished, pairsignal.ReportDelivered, pairsignal.SubscriptionEnding,
-		pairsignal.SubscriptionClosed, pairsignal.FabricClosing, pairsignal.DNSSD:
+		pairsignal.SubscriptionClosed, pairsignal.FabricClosing, pairsignal.DNSSD, pairsignal.Sigma1Resolved:
 		// The reachability recorder's signals (diagreport_reach.go).
 	}
 }

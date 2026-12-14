@@ -162,3 +162,25 @@ func siteControllerClosable(t *testing.T) (*fabrictest.Site, *controller.Control
 	site, _, c := siteController(t, fabrictest.Topology{}, nil)
 	return site, c
 }
+
+// TestControllerReachabilityForgetsDecommissioned: a decommissioned
+// node's record goes with it.
+func TestControllerReachabilityForgetsDecommissioned(t *testing.T) {
+	t.Parallel()
+	site, _, c, n := sitePair(t, fabrictest.Topology{}, nil)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	if err := site.Eventually(ctx, "the node is connected", func() bool { return n.ConnectionState() == client.Connected }); err != nil {
+		t.Fatal(err)
+	}
+	a, ok := n.PeerAddress()
+	if !ok || !controller.ReachRecorded(c, uint64(a.NodeID)) {
+		t.Fatal("no record of the connected node")
+	}
+	if err := site.Run(ctx, func(ctx context.Context) error { return c.Registry().Decommission(ctx, n) }); err != nil {
+		t.Fatal(err)
+	}
+	if err := site.Eventually(ctx, "the record to go", func() bool { return !controller.ReachRecorded(c, uint64(a.NodeID)) }); err != nil {
+		t.Fatal(err)
+	}
+}
