@@ -819,6 +819,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 		defer b.reportInvokeChanges(invokeCtx, dispatcher, before)
 		resp = im.HandleInvokeRequest(invokeCtx, invokeDispatcher, invokeSubject, req)
 	}()
+	b.observeCommissioningInvoke(invokeSubject, req, resp)
 	for i := range resp.Responses {
 		rewriteInvokeResponseCommand(&resp.Responses[i])
 	}

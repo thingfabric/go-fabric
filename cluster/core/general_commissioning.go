@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -20,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -53,6 +55,9 @@ type GeneralCommissioning struct {
 	clock clock.Clock
 	// log is [GeneralCommissioningConfig.Logger]; slog.Default() when nil.
 	log *slog.Logger
+	// pairSink is the node's pairing recorder (internal/coreseam
+	// ObserveFailSafe); nil records nothing.
+	pairSink atomic.Pointer[pairsignal.Sink]
 
 	breadcrumb                   uint64
 	regulatoryConfig             gencommdef.RegulatoryLocationTypeEnum
@@ -618,6 +623,7 @@ func (g *GeneralCommissioning) MatterDescribe() contract.ClusterDescription {
 	return d
 }
 
+//nolint:funlen // the arm and the disarm share one hold of g.mu; the pairing signals run after its release
 func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[gencommdef.ArmFailSafeRequest](fields)
 	if !ok {
@@ -684,6 +690,10 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 		// would leak a half-installed NOC: AddNOC's pending fabric is never
 		// rolled back, so a re-pair attempt collides with the orphaned entry.
 		wasArmed, expiredFabric, expiry := g.failSafeArmed, g.failSafeFabricIndex, g.expiryLocked()
+		ended := func() {}
+		if wasArmed {
+			ended = g.failSafeEndSignalLocked(pairsignal.FailSafeDisarmed)
+		}
 		g.failSafeArmed = false
 		g.failSafeOverPASE = false
 		g.stopFailSafeWatchLocked()
@@ -725,6 +735,7 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 		}
 		g.mu.Unlock()
 		unlocked = true
+		ended()
 		if termsReverted {
 			g.changes.Notify(gencommTCAttrs...)
 		}
@@ -793,6 +804,7 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 	g.dataVersion.Bump()
 
 	g.startFailSafeWatchLocked(ctx, g.failSafeFabricIndex, g.failSafeExpiresAt)
+	armed := g.failSafeArmSignalLocked("command", extending, uint32(req.ExpiryLengthSeconds))
 	// A new fail-safe context started after the arm was judged and before
 	// it was recorded (startFailSafeLocked, the role's FailSafeStarting), as
 	// matter.js GeneralCommissioningServer.ts:90-116 at db91886c extends the
@@ -801,6 +813,7 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 	// commissioning (:113).
 	g.mu.Unlock()
 	unlocked = true
+	armed()
 	return gencommdef.ArmFailSafeResponse{ErrorCode: gencommdef.CommissioningErrorOk}, nil
 }
 
@@ -977,6 +990,11 @@ func (g *GeneralCommissioning) watchFailSafeExpiry(ctx context.Context, fabricIn
 // hook, recorded as a rollback in flight until it returns. Caller holds
 // g.mu.
 func (g *GeneralCommissioning) expireLocked(fabricIndex datatype.FabricIndex) func(ctx context.Context) {
+	cause := pairsignal.FailSafeTimer
+	if g.failSafeCumulativeStarted && !g.failSafeExpiresAt.Before(g.failSafeCumulativeDeadline) {
+		cause = pairsignal.FailSafeCumulative
+	}
+	ended := g.failSafeEndSignalLocked(cause)
 	hadBreadcrumb := g.breadcrumb != 0
 	expiry := g.expiryLocked()
 	g.failSafeArmed = false
@@ -999,6 +1017,7 @@ func (g *GeneralCommissioning) expireLocked(fabricIndex datatype.FabricIndex) fu
 	g.dataVersion.Bump()
 	hook := g.trackRollbackLocked(g.failSafeExpiryHooksLocked(expiry), g.failSafeFabricIndex)
 	return func(ctx context.Context) {
+		ended()
 		if termsReverted {
 			g.changes.Notify(gencommTCAttrs...)
 		}
@@ -1217,6 +1236,7 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 	if g.tcTouched {
 		g.tcCommitted, g.tcTemporal, g.tcTouched = g.tcTemporal, nil, false
 	}
+	ended := g.failSafeEndSignalLocked(pairsignal.FailSafeCommissioned)
 	g.failSafeArmed = false
 	g.failSafeOverPASE = false
 	g.stopFailSafeWatchLocked()
@@ -1235,6 +1255,7 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 	// (commissioning window mutex, mDNS unpublish, …) — and after the
 	// commit's hold is released.
 	g.mu.Unlock()
+	ended()
 	return gencommdef.CommissioningCompleteResponse{ErrorCode: gencommdef.CommissioningErrorOk}, func() {
 		// The window's end and the PASE sessions' clearing are deferred,
 		// in that order, so they run after the commissioning-complete
@@ -1382,8 +1403,14 @@ func (g *GeneralCommissioning) armFailSafeFor(ctx context.Context, seconds uint3
 	g.setArmFabricLocked(ctx, fabricIndex, fresh)
 	g.dataVersion.Bump()
 	g.startFailSafeWatchLocked(ctx, fabricIndex, g.failSafeExpiresAt)
+	via := "internal"
+	if forSession {
+		via = "pase"
+	}
+	armed := g.failSafeArmSignalLocked(via, !fresh, seconds)
 	g.mu.Unlock()
 	unlocked = true
+	armed()
 	// An arm from the disarmed state starts a new fail-safe context — the
 	// PASE auto-arm included, as matter.js arms a new
 	// ServerNodeFailsafeContext when the PASE session is established — so
@@ -1409,7 +1436,7 @@ func (g *GeneralCommissioning) expireFailSafe(ctx context.Context) {
 		g.mu.Unlock()
 		return
 	}
-	g.expireNowLocked(ctx)
+	g.expireNowLocked(ctx, pairsignal.FailSafeShutdown)
 }
 
 // expireFailSafeArmedOverPASE is [GeneralCommissioning.expireFailSafe] for
@@ -1430,7 +1457,7 @@ func (g *GeneralCommissioning) expireFailSafeArmedOverPASE(ctx context.Context) 
 		g.mu.Unlock()
 		return
 	}
-	g.expireNowLocked(ctx)
+	g.expireNowLocked(ctx, pairsignal.FailSafeRevoked)
 }
 
 // fabricRemoved expires the fail-safe armed for fabricIndex, a fabric
@@ -1451,12 +1478,13 @@ func (g *GeneralCommissioning) fabricRemoved(ctx context.Context, fabricIndex da
 		g.mu.Unlock()
 		return
 	}
-	g.expireNowLocked(ctx)
+	g.expireNowLocked(ctx, pairsignal.FailSafeFabricRemoved)
 }
 
 // expireNowLocked expires the armed fail-safe at once and runs its
 // rollback; g.mu is held and released.
-func (g *GeneralCommissioning) expireNowLocked(ctx context.Context) {
+func (g *GeneralCommissioning) expireNowLocked(ctx context.Context, cause string) {
+	ended := g.failSafeEndSignalLocked(cause)
 	fabric := g.failSafeFabricIndex
 	expiry := g.expiryLocked()
 	g.failSafeArmed = false
@@ -1469,6 +1497,7 @@ func (g *GeneralCommissioning) expireNowLocked(ctx context.Context) {
 	g.dataVersion.Bump()
 	hook := g.trackRollbackLocked(g.failSafeExpiryHooksLocked(expiry), fabric)
 	g.mu.Unlock()
+	ended()
 	if termsReverted {
 		g.changes.Notify(gencommTCAttrs...)
 	}
@@ -1598,4 +1627,41 @@ func (g *GeneralCommissioning) logger() *slog.Logger {
 		return g.log
 	}
 	return slog.Default()
+}
+
+// failSafeEndSignalLocked is the pairing recorder's record of the end of
+// the armed fail-safe for cause — the cause both references drop at their
+// shared rollback path (connectedhomeip FailSafeContext.cpp:88-95, matter.js
+// FailsafeContext.ts:269-273 at the pins of
+// notes/reads/2026-12-14-fact-pairing-report-node.md §1.4), so it is taken
+// at the entry — to run once g.mu is released. Caller holds g.mu, before
+// the end resets the state.
+func (g *GeneralCommissioning) failSafeEndSignalLocked(cause string) func() {
+	p := g.pairSink.Load()
+	if p == nil {
+		return func() {}
+	}
+	e := pairsignal.Event{
+		At: g.clock.Now(), Kind: pairsignal.FailSafeEnded, Cause: cause,
+		FabricIndex: uint8(g.failSafeFabricIndex), FabricAdded: g.failSafeFabricAdded, Expires: g.failSafeExpiresAt,
+	}
+	if g.failSafeCumulativeStarted {
+		e.Cumulative = g.failSafeCumulativeDeadline
+	}
+	return func() { (*p)(e) }
+}
+
+// failSafeArmSignalLocked is the pairing recorder's record of an arm (via
+// "pase", "command" or "internal"; extended when it extended an armed
+// one), to run once g.mu is released. Caller holds g.mu, after the arm.
+func (g *GeneralCommissioning) failSafeArmSignalLocked(via string, extended bool, seconds uint32) func() {
+	p := g.pairSink.Load()
+	if p == nil {
+		return func() {}
+	}
+	e := pairsignal.Event{
+		At: g.clock.Now(), Kind: pairsignal.FailSafeArmed, Cause: via, Extended: extended, Seconds: seconds,
+		FabricIndex: uint8(g.failSafeFabricIndex), Expires: g.failSafeExpiresAt, Cumulative: g.failSafeCumulativeDeadline,
+	}
+	return func() { (*p)(e) }
 }

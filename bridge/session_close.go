@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -247,6 +248,7 @@ func (b *Bridge) abortPaseOnStatusReport(src net.Addr, requestHdr *message.Heade
 	if !ours {
 		return false
 	}
+	b.pairSignal(pairsignal.Event{Kind: pairsignal.PASEPeerStatus, General: uint16(r.General), Code: r.Protocol, Peer: srcString(src), Transport: transportOf(src)})
 	b.logger.Info("matter.rx.sc.pase_aborted_by_peer",
 		slog.String("src", srcString(src)),
 		slog.Int("exchange_id", int(proto.ExchangeID)),
@@ -330,6 +332,7 @@ func (b *Bridge) handleSecureChannelStatusReport(src net.Addr, requestHdr *messa
 			slog.Int("session_id", int(requestHdr.SessionID)))
 		return nil
 	}
+	b.pairSignal(pairsignal.Event{Kind: pairsignal.PeerClosedSession, PASE: b.sessionIsPASE(requestHdr.SessionID), SessionID: uint16(requestHdr.SessionID), Peer: srcString(src), Transport: transportOf(src)})
 	// The fabric is read before the close takes the session away.
 	detail := b.sessionEventDetail(requestHdr.SessionID, map[string]string{
 		diagevent.DetailPeer:      srcString(src),

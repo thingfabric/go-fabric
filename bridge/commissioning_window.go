@@ -139,6 +139,8 @@ type CommissioningWindow struct {
 	// RevokeCommissioning closes it. Mirrors matter.js
 	// DeviceCommissioner.ts CommissioningWindow.byAdministrator == false.
 	own bool
+	// closeReason is why the last window closed ([WindowState].CloseReason).
+	closeReason WindowCloseReason
 	// generation names the window open now, or the last one: it moves on
 	// every open — an administrator's window, the node's own, a restart of
 	// the node's own — as matter.js makes a new CommissioningWindow object
@@ -436,7 +438,40 @@ type WindowState struct {
 	// ([CommissioningWindow.Timing]); zero while none is open.
 	OpenedAt, Deadline time.Time
 	Timeout            time.Duration
+	// CloseReason is why the last window closed, "" before the first
+	// close and while a window is open.
+	CloseReason WindowCloseReason
 }
+
+// WindowCloseReason is why a commissioning window closed. Neither
+// reference keeps it — matter.js's #closeWindow and connectedhomeip's
+// Cleanup log the close without a reason
+// (notes/reads/2026-12-14-fact-pairing-report-node.md §1.1); the window
+// records it at each caller, for the node's pairing report.
+type WindowCloseReason string
+
+// The reasons a window closes.
+const (
+	// WindowClosedTimeout: the window's timer ran out.
+	WindowClosedTimeout WindowCloseReason = "timeout"
+	// WindowClosedCommissioned: CommissioningComplete ended it.
+	WindowClosedCommissioned WindowCloseReason = "commissioned"
+	// WindowClosedFailedAttempts: the failed-attempt limit closed it.
+	WindowClosedFailedAttempts WindowCloseReason = "failed-attempts"
+	// WindowClosedRevoked: an administrator's RevokeCommissioning.
+	WindowClosedRevoked WindowCloseReason = "revoked"
+	// WindowClosedReplaced: an administrator's window replaced the
+	// node's own.
+	WindowClosedReplaced WindowCloseReason = "replaced"
+	// WindowClosedByHost: the host closed it (node CloseWindow).
+	WindowClosedByHost WindowCloseReason = "host-closed"
+	// WindowClosedBlocked: the host blocked commissioning.
+	WindowClosedBlocked WindowCloseReason = "blocked"
+	// WindowClosedOpenFailed: the open failed after the window opened.
+	WindowClosedOpenFailed WindowCloseReason = "open-failed"
+	// WindowClosedShutdown: the bridge stopped.
+	WindowClosedShutdown WindowCloseReason = "shutdown"
+)
 
 // Snapshot is the window under one read lock: whether it is open and the
 // node's own, its generation (with none open, the last window's), its
@@ -453,6 +488,8 @@ func (w *CommissioningWindow) Snapshot() WindowState {
 	}
 	if w.open {
 		st.OpenedAt, st.Deadline, st.Timeout = w.openedAt, w.expiresAt, w.timeout
+	} else {
+		st.CloseReason = w.closeReason
 	}
 	return st
 }
@@ -527,7 +564,7 @@ func (w *CommissioningWindow) SetBlocked(ctx context.Context, err error) {
 	w.blocked = err
 	w.mu.Unlock()
 	if err != nil {
-		_ = w.RevokeWindow(ctx)
+		_ = w.revokeWindow(ctx, WindowClosedBlocked)
 	}
 }
 
@@ -629,7 +666,7 @@ func (w *CommissioningWindow) OpenOwnWindow(ctx context.Context, timeout time.Du
 			w.mu.Unlock()
 			return
 		}
-		hook, restore := w.closeLocked()
+		hook, restore := w.closeLocked(WindowClosedTimeout)
 		w.mu.Unlock()
 		runClose(hook, restore)
 	})
@@ -673,13 +710,15 @@ func (w *CommissioningWindow) stopTimer() {
 	// closeLocked stops the timer (a callback already running sees it is
 	// stale); what it returns for the transition is not run, and the
 	// transition is given back.
-	_, _ = w.closeLocked()
+	_, _ = w.closeLocked(WindowClosedShutdown)
 	w.endTransitionLocked()
 }
 
-// closeLocked closes the window and returns what the transition fires:
-// the hooks and the restore closure of the opener. Caller holds w.mu.
-func (w *CommissioningWindow) closeLocked() (hook, restore func()) {
+// closeLocked closes the window for reason and returns what the
+// transition fires: the hooks and the restore closure of the opener.
+// Caller holds w.mu.
+func (w *CommissioningWindow) closeLocked(reason WindowCloseReason) (hook, restore func()) {
+	w.closeReason = reason
 	w.open = false
 	w.own = false
 	w.adminFabricSet = false
@@ -821,7 +860,7 @@ func (w *CommissioningWindow) OpenWindow(ctx context.Context, params core.OpenWi
 		// node's window is closed — PASE commissioner removed, commissioning
 		// mode exited — before the administrator's opens). The close's
 		// hooks run before the open's, below.
-		hook, restore := w.closeLocked()
+		hook, restore := w.closeLocked(WindowClosedReplaced)
 		replaced = func() { runClose(hook, restore) }
 	}
 	w.open = true
@@ -854,7 +893,7 @@ func (w *CommissioningWindow) OpenWindow(ctx context.Context, params core.OpenWi
 			w.mu.Unlock()
 			return
 		}
-		closeHook, restore := w.closeLocked()
+		closeHook, restore := w.closeLocked(WindowClosedTimeout)
 		w.mu.Unlock()
 		runClose(closeHook, restore)
 	})
@@ -913,7 +952,7 @@ func (w *CommissioningWindow) installSuppliedVerifier(ctx context.Context, param
 			// w.mu — is closed by the revoke, as an administrator's
 			// RevokeCommissioning closes it; nobody gains a session the
 			// failed open promised (review II, N-noc-5).
-			_ = w.RevokeWindow(ctx)
+			_ = w.revokeWindow(ctx, WindowClosedOpenFailed)
 			return fmt.Errorf("install PASE verifier: %w", err)
 		}
 		if !w.setRestore(restore) {
@@ -950,6 +989,11 @@ func (w *CommissioningWindow) setRestore(restore func()) bool {
 // commissioning window is open. Then the window is closed (if open) and
 // the transition hook fires.
 func (w *CommissioningWindow) RevokeWindow(ctx context.Context) error {
+	return w.revokeWindow(ctx, WindowClosedRevoked)
+}
+
+// revokeWindow is [CommissioningWindow.RevokeWindow] closing for reason.
+func (w *CommissioningWindow) revokeWindow(ctx context.Context, reason WindowCloseReason) error {
 	// Matter §11.19.7.3 step 1: close any open PASE session before
 	// touching window state. Mirrors matter.js
 	// packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:143-147
@@ -1005,7 +1049,7 @@ func (w *CommissioningWindow) RevokeWindow(ctx context.Context) error {
 		// error on a no-op revoke.
 		return nil
 	}
-	hook, restore := w.closeLocked()
+	hook, restore := w.closeLocked(reason)
 	w.mu.Unlock()
 	runClose(hook, restore)
 	return nil
@@ -1188,12 +1232,12 @@ func (o *CommissioningWindowOpener) OpenCommissioningWindow(ctx context.Context,
 	if err != nil {
 		// Best-effort: revoke the window so the daemon doesn't dangle
 		// a half-open state. RevokeWindow itself fires the restore.
-		_ = o.window.RevokeWindow(ctx)
+		_ = o.window.revokeWindow(ctx, WindowClosedOpenFailed)
 		return OpenCommissioningWindowResult{}, err
 	}
 	manual, err := setup.ManualCode(disc, pass)
 	if err != nil {
-		_ = o.window.RevokeWindow(ctx)
+		_ = o.window.revokeWindow(ctx, WindowClosedOpenFailed)
 		return OpenCommissioningWindowResult{}, err
 	}
 	return OpenCommissioningWindowResult{
@@ -1302,12 +1346,20 @@ var (
 // OpenCommissioningWindow right after a commissioning answered BUSY
 // (TC-CADMIN-1.3 step 9, TC-ACL-2.8).
 func (w *CommissioningWindow) EndCommissioning() {
+	w.CloseFor(WindowClosedCommissioned)
+}
+
+// CloseFor closes the open window as [CommissioningWindow.EndCommissioning]
+// does — neither PASE sessions nor the fail-safe are touched — and records
+// reason as why it closed ([WindowState].CloseReason). No-op when no window
+// is open.
+func (w *CommissioningWindow) CloseFor(reason WindowCloseReason) {
 	w.mu.Lock()
 	if !w.open {
 		w.mu.Unlock()
 		return
 	}
-	hook, restore := w.closeLocked()
+	hook, restore := w.closeLocked(reason)
 	w.mu.Unlock()
 	runClose(hook, restore)
 }

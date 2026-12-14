@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/transport"
 
 	"thingfabric.dev/go-fabric/internal/bridgeseam"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 )
 
 func init() {
@@ -47,6 +48,20 @@ func (s seamBridge) SubscriptionPersistence() (enabled bool, former int) {
 	s.br.resumption.mu.Lock()
 	defer s.br.resumption.mu.Unlock()
 	return !s.br.resumption.disabled, len(s.br.resumption.former)
+}
+
+func (s seamBridge) SetPairingSink(sink pairsignal.Sink) {
+	if sink == nil {
+		s.br.pairing.sink.Store(nil)
+		return
+	}
+	s.br.pairing.sink.Store(&sink)
+}
+
+func (s seamBridge) CommissionableInstance() string {
+	s.br.mu.RLock()
+	defer s.br.mu.RUnlock()
+	return s.br.commissioningInstanceName
 }
 
 // seamAdapter is the bridgeseam view of a CASE adapter.

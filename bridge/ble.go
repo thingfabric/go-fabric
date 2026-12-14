@@ -599,7 +599,7 @@ func (b *Bridge) acceptBLE(c contract.BLEConnection) {
 			b.untrackBLEReceiver(r)
 		}()
 		return r.deliver
-	}, btp.Options{TimeSource: b.clk(), Logger: b.logger})
+	}, btp.Options{TimeSource: b.clk(), Logger: b.logger, Observe: b.observeBTP})
 	if err != nil {
 		b.logger.Warn("matter.ble.accept", slog.Any("err", err))
 		_ = c.Disconnect(context.Background())

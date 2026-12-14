@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -22,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -55,6 +57,9 @@ type WiFiNetworkCommissioning struct {
 	changes cluster.AttributeChanges
 
 	driver contract.WiFiDriver
+	// pairSink is the node's pairing recorder (internal/coreseam
+	// ObserveWiFiConnect); nil records nothing.
+	pairSink atomic.Pointer[pairsignal.Sink]
 	// onConnected is WiFiNetworkCommissioningConfig.OnConnected.
 	onConnected   func(ctx context.Context)
 	failSafe      func() (datatype.FabricIndex, bool)
@@ -1331,8 +1336,14 @@ func (w *WiFiNetworkCommissioning) connect(ctx context.Context, req netcommdef.C
 	var link []byte
 	if i >= 0 {
 		var code uint8
+		began := w.clk.Now()
 		code, text, errValue = w.driver.ConnectNetwork(join, target.ssid, target.credentials)
 		status = netcommdef.NetworkCommissioningStatusEnum(code)
+		if p := w.pairSink.Load(); p != nil {
+			ev := errValue
+			c := code
+			(*p)(pairsignal.Event{At: w.clk.Now(), Kind: pairsignal.WiFiConnect, ClusterCode: &c, ErrorValue: &ev, DebugText: text, Duration: w.clk.Now().Sub(began)})
+		}
 		if !statusOK(status) {
 			link = w.linkAfterFailure(ctx)
 		} else {
