@@ -105,8 +105,9 @@ type cmdRing struct {
 // cmdEntry is a ring entry with its sequence number, which a watch finds
 // it by.
 type cmdEntry struct {
-	seq uint64
-	e   diagreport.CommandEntry
+	seq    uint64
+	e      diagreport.CommandEntry
+	budget time.Duration
 }
 
 // cmdSub is one live subscription: its fabric and MinIntervalFloor.
@@ -152,8 +153,11 @@ func newCmdRecorder(n *Node, keep *diagrecord.Keeper) *cmdRecorder {
 // (src/transport/SecureSession.h:165-173, :185-195; Session.cpp:76-79).
 // The window W takes its ack leg at the idle interval the controller
 // stated for the request's session and its receipt leg at this node's
-// active interval; the budget takes both legs at this node's advertised
-// active interval, the one a controller computes its wait from.
+// active interval; the budget takes its ack leg at this node's advertised
+// idle interval (chip uses the active one only while the node was active
+// within the threshold, ReliableMessageProtocolConfig.cpp:145-152) and its
+// receipt leg at the active interval the controller stated for the
+// session.
 func mrpRound(base time.Duration) time.Duration {
 	var d time.Duration
 	for i := 0; i <= mrp.MaxRetransmissions; i++ {
@@ -170,25 +174,42 @@ func (rec *cmdRecorder) activeInterval() time.Duration {
 	return mrp.SessionActiveIntervalDefault
 }
 
-// budget is the controller's likely wait for an answer: ack timeout plus
-// processing plus receipt timeout (chip ComputeRoundTripTimeout,
-// Session.cpp:68-79 at 6170af84), both legs at this node's advertised
-// active interval.
-func (rec *cmdRecorder) budget() time.Duration {
-	return 2*mrpRound(rec.activeInterval()) + cmdProcessing
+// idleInterval is the idle interval this node advertises.
+func (rec *cmdRecorder) idleInterval() time.Duration {
+	if i := resolvedSessions(rec.n.cfg.Sessions).Idle; i > 0 {
+		return i
+	}
+	return mrp.SessionIdleIntervalDefault
 }
 
-// peerIdle is the idle interval the controller of session stated, the
-// default when the session is gone or stated none.
-func (rec *cmdRecorder) peerIdle(session uint16) time.Duration {
+// budget is the controller's likely wait for an answer: ack timeout plus
+// processing plus receipt timeout (chip ComputeRoundTripTimeout,
+// Session.cpp:68-79 at 6170af84); the ack leg at this node's advertised
+// idle interval (chip uses the active one only while the node was active
+// within the threshold, ReliableMessageProtocolConfig.cpp:145-152) and the
+// receipt leg at peerActive, the active interval the controller stated
+// for the session.
+func (rec *cmdRecorder) budget(peerActive time.Duration) time.Duration {
+	return mrpRound(rec.idleInterval()) + cmdProcessing + mrpRound(peerActive)
+}
+
+// peerIntervals are the idle and active intervals the controller of
+// session stated, each the default when the session is gone or stated
+// none.
+func (rec *cmdRecorder) peerIntervals(session uint16) (idle, active time.Duration) {
+	idle, active = mrp.SessionIdleIntervalDefault, mrp.SessionActiveIntervalDefault
 	if sec := rec.n.sec; sec != nil && sec.sessions != nil {
 		if e, err := sec.sessions.Get(datatype.SessionID(session)); err == nil {
-			if idle, _, _ := e.PeerMRPIntervals(); idle > 0 {
-				return time.Duration(idle) * time.Millisecond
+			i, a, _ := e.PeerMRPIntervals()
+			if i > 0 {
+				idle = time.Duration(i) * time.Millisecond
+			}
+			if a > 0 {
+				active = time.Duration(a) * time.Millisecond
 			}
 		}
 	}
-	return mrp.SessionIdleIntervalDefault
+	return idle, active
 }
 
 // windowLocked is W(S) of fact note §E.4 for fabric: the largest
@@ -353,21 +374,22 @@ func (rec *cmdRecorder) interaction(e pairsignal.Event) {
 			current, read = heldRead(srv, datatype.AttributeID(t.Attribute))
 		}
 	}
-	peerIdle := rec.peerIdle(e.SessionID)
+	peerIdle, peerActive := rec.peerIntervals(e.SessionID)
+	budget := rec.budget(peerActive)
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
 	if rec.stopped {
 		return
 	}
 	rec.untraced += e.Count
-	seq := rec.addLocked(e.Endpoint, ent)
+	seq := rec.addLocked(e.Endpoint, ent, budget)
 	if t := e.Target; t != nil && succeeded {
 		rec.supersedeLocked(e.Endpoint, t.Cluster, t.Attribute)
 		if read && len(rec.watches) < cmdWatches {
 			rec.watchLocked(e, seq, srv, current, rec.windowLocked(e.FabricIndex, peerIdle))
 		}
 	}
-	if rec.hostFailure(&ent) {
+	if hostFailure(&ent, budget) {
 		rec.autoCutLocked(e.Endpoint)
 	}
 }
@@ -493,8 +515,8 @@ func (rec *cmdRecorder) expire(w *cmdWatch) {
 
 // hostFailure reports an entry the host refused or failed, or answered
 // after the controller's budget.
-func (rec *cmdRecorder) hostFailure(e *diagreport.CommandEntry) bool {
-	return e.Origin == diagreport.OriginHost || time.Duration(e.HandlerMS)*time.Millisecond > rec.budget()
+func hostFailure(e *diagreport.CommandEntry, budget time.Duration) bool {
+	return e.Origin == diagreport.OriginHost || time.Duration(e.HandlerMS)*time.Millisecond > budget
 }
 
 // refused records a request the interaction refused as a whole, on each
@@ -516,12 +538,13 @@ func (rec *cmdRecorder) refused(e pairsignal.Event) {
 		rec.addLocked(ep, diagreport.CommandEntry{
 			At: at, Op: e.Op, Whole: true, FabricIndex: e.FabricIndex, Subject: nodeHex(e.PeerNodeID), Status: e.Status,
 			Origin: string(e.Origin), LateByMS: e.Duration.Milliseconds(),
-		})
+		}, 0)
 	}
 }
 
-// addLocked appends ent to ep's ring and returns its sequence number.
-func (rec *cmdRecorder) addLocked(ep uint16, ent diagreport.CommandEntry) uint64 {
+// addLocked appends ent, judged against budget (zero: no handler ran), to
+// ep's ring and returns its sequence number.
+func (rec *cmdRecorder) addLocked(ep uint16, ent diagreport.CommandEntry, budget time.Duration) uint64 {
 	r := rec.rings[ep]
 	if r == nil {
 		if len(rec.rings) >= cmdEndpoints {
@@ -532,7 +555,7 @@ func (rec *cmdRecorder) addLocked(ep uint16, ent diagreport.CommandEntry) uint64
 	}
 	rec.seq++
 	r.touched = ent.At
-	r.entries = append(r.entries, cmdEntry{seq: rec.seq, e: ent})
+	r.entries = append(r.entries, cmdEntry{seq: rec.seq, e: ent, budget: budget})
 	if len(r.entries) > cmdEntries {
 		r.entries = slices.Delete(r.entries, 0, len(r.entries)-cmdEntries)
 		r.dropped++
@@ -686,7 +709,8 @@ func (rec *cmdRecorder) stop() {
 func (rec *cmdRecorder) report(ctx context.Context, ep uint16, since time.Time, trigger string) (*diagreport.Report, error) {
 	reach := rec.reachableOf(ep)
 	now := rec.clk.Now()
-	b := &diagreport.CommandRecord{Trigger: trigger, Endpoint: ep, Since: since, Reachable: reach, BudgetMS: rec.budget().Milliseconds()}
+	b := &diagreport.CommandRecord{Trigger: trigger, Endpoint: ep, Since: since, Reachable: reach}
+	budget := time.Duration(0)
 	dropped := 0
 	rec.mu.Lock()
 	signalsDropped, untraced := rec.signalsDropped, rec.untraced
@@ -702,9 +726,14 @@ func (rec *cmdRecorder) report(ctx context.Context, ep uint16, since time.Time, 
 				e.Target = &t
 			}
 			b.Entries = append(b.Entries, e)
+			budget = max(budget, r.entries[i].budget)
 		}
 	}
 	rec.mu.Unlock()
+	if budget == 0 {
+		budget = rec.budget(mrp.SessionActiveIntervalDefault)
+	}
+	b.BudgetMS = budget.Milliseconds()
 	if topo := rec.n.br.Topology(); topo == nil || topo.FindByID(datatype.EndpointNumber(ep)) == nil {
 		if len(b.Entries) == 0 {
 			return nil, ErrUnknownEndpoint

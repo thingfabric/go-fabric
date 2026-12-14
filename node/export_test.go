@@ -5,6 +5,7 @@ package node
 
 import (
 	"context"
+	"time"
 
 	jointfabricadministrator "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 
@@ -183,6 +184,12 @@ func ReachSessionClosed(n *Node, info SessionInfo) { n.reachRec.sessionClosed(in
 
 // CommandSignal hands e to n's command recorder, as the bridge does.
 func CommandSignal(n *Node, e pairsignal.Event) { n.cmdRec.signal(e) }
+
+// CommandBudget is the controller's budget n's command recorder judges a
+// handler by, for a controller that stated peerActive for its session.
+func CommandBudget(n *Node, peerActive time.Duration) time.Duration {
+	return n.cmdRec.budget(peerActive)
+}
 
 // CompositionSignal hands e to n's composition recorder, as the bridge
 // does.

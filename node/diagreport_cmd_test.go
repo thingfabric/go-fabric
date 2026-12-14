@@ -14,6 +14,9 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/controller"
+	"thingfabric.dev/go-fabric/transport/mrp"
+
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	admincommdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
@@ -61,13 +64,19 @@ func (s *hostSink) set(fn func(ctx context.Context, on bool) error) {
 // OnOff server over sink.
 func lampPair(t *testing.T) (*fabrictest.Site, *fabrictest.Pair, *onoff.Server, *hostSink, datatype.EndpointNumber) {
 	t.Helper()
+	return lampPairWith(t, fabrictest.ControllerOptions{})
+}
+
+// lampPairWith is lampPair with the controller configured by ctrl.
+func lampPairWith(t *testing.T, ctrl fabrictest.ControllerOptions) (*fabrictest.Site, *fabrictest.Pair, *onoff.Server, *hostSink, datatype.EndpointNumber) {
+	t.Helper()
 	sink := &hostSink{}
 	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Sink: sink})
 	if err != nil {
 		t.Fatal(err)
 	}
 	site := quietSite(t)
-	p := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{
+	p := site.CommissionedPair(fabrictest.PairOptions{Controller: ctrl, Device: fabrictest.Topology{
 		Bridged: []node.Endpoint{fabrictest.Endpoint("lamp", device.OnOffLightID, srv)},
 	}})
 	ep, ok := p.Device.EndpointOf("lamp")
@@ -525,5 +534,34 @@ func TestNodeCommandFabricRemoved(t *testing.T) {
 	}
 	if len(r.Command.Entries) != 1 {
 		t.Fatalf("entries %+v, want fabric A's", r.Command.Entries)
+	}
+}
+
+// TestNodeCommandBudgetFollowsTheController: the budget's receipt leg is
+// at the active interval the controller stated for the session, so a
+// handler slower than the budget at the default intervals but faster
+// than this controller's is not host-slow; the ack leg is at the node's
+// advertised idle interval.
+func TestNodeCommandBudgetFollowsTheController(t *testing.T) {
+	const active = 5 * time.Second
+	site, p, _, sink, ep := lampPairWith(t, fabrictest.ControllerOptions{Sessions: &controller.SessionIntervals{Active: active}})
+	ctx := parityCtx(t)
+	n := p.Device.Node()
+	short, long := node.CommandBudget(n, mrp.SessionActiveIntervalDefault), node.CommandBudget(n, active)
+	if long <= short {
+		t.Fatalf("budgets %v, %v", short, long)
+	}
+	handler := (short + long) / 2
+	sink.set(func(context.Context, bool) error {
+		site.Fake().Advance(handler)
+		return nil
+	})
+	_, _ = fabrictest.Invoke(ctx, p, ep, onCmd())
+	r, e := lastEntry(t, p, ep)
+	if r.Command.BudgetMS != long.Milliseconds() || time.Duration(e.HandlerMS)*time.Millisecond < short {
+		t.Fatalf("budget %d ms (want %d), handler %d ms", r.Command.BudgetMS, long.Milliseconds(), e.HandlerMS)
+	}
+	if d := diagreport.Classify(r); d.Code == diagreport.CodeHostSlow {
+		t.Fatalf("host-slow within this controller's budget: %+v", d)
 	}
 }

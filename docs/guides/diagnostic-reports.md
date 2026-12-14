@@ -381,10 +381,11 @@ server reports, so a change and its revert between two reads are still
 a revert, and recording never asks the host. A newer request on the
 same attribute ends the watch: `applied` if the attribute had moved,
 `superseded` if not — On and then Off is not a revert. The controller's
-budget for an answer (`budget_ms`) is one MRP round each way at the
-node's advertised active interval plus 2 s of processing; a handler
-slower than that was likely a timeout at the controller, one a little
-faster may have been one too.
+budget for an answer (`budget_ms`) is one MRP round each way — the ack
+leg at the node's advertised idle interval, the receipt leg at the
+active interval the controller stated for the session — plus 2 s of
+processing, the largest of the report's sessions; a handler slower than
+that was likely a timeout at the controller.
 
 The request path only hands each signal over: the payload summaries,
 the Reachable read and the session lookup run on the recorder's queue,
