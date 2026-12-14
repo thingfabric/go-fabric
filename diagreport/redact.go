@@ -125,6 +125,12 @@ func (p *publicizer) report(r *Report) {
 	if b := r.Reachability; b != nil {
 		p.reachability(b)
 	}
+	if b := r.Composition; b != nil {
+		p.composition(b)
+	}
+	if b := r.Command; b != nil {
+		p.command(b)
+	}
 	for i := range r.Messages {
 		r.Messages[i].Peer = p.peer(r.Messages[i].Peer)
 	}

@@ -109,7 +109,62 @@ const (
 	// DNSSD: the fabric's operational record (Instance) was published or
 	// withdrawn (Cause "published", "withdrawn").
 	DNSSD Kind = "dns-sd"
+
+	// The composition and command signals (notes/reads/2026-12-14-fact-composition-command-report.md
+	// §A.4, §B.1).
+
+	// Interaction: an element of an Invoke or Write was answered (Op
+	// [OpInvoke] or [OpWrite]; Endpoint, Cluster, Element the command or
+	// attribute id; Status, ClusterCode; Origin the layer that created a
+	// status other than Success, Duration the handler's run, HostError a
+	// host's error of no status type and DebugText its text; FabricIndex,
+	// PeerNodeID, SessionID; Timed a timed interaction; Payload the
+	// request's summary, Answer the response's; Target the attribute the
+	// element implies and its value before).
+	Interaction Kind = "interaction"
+	// InteractionRefused: a Write or Invoke was refused as a whole before
+	// any element ran (Op, Status, Origin, Endpoints the concrete endpoints
+	// it named, Duration how late a timed action came after its window).
+	InteractionRefused Kind = "interaction-refused"
+	// EndpointsNamed: a Read, Subscribe, Write or Invoke named Endpoints
+	// concretely (Op, FabricIndex, PeerNodeID, SessionID).
+	EndpointsNamed Kind = "endpoints-named"
 )
+
+// The operations of [Interaction], [InteractionRefused] and
+// [EndpointsNamed].
+const (
+	OpInvoke    = "invoke"
+	OpWrite     = "write"
+	OpRead      = "read"
+	OpSubscribe = "subscribe"
+)
+
+// Payload is the summary of a request's or a response's payload: never
+// a value the model marks secret (matter.js isSecret, at any depth).
+type Payload struct {
+	// Fields are the top-level field names, an attribute's name for a
+	// written value; nil when no model describes it.
+	Fields []string
+	// Size is the encoded size in bytes.
+	Size int
+	// Redacted is the encoded value with every secret replaced, for the
+	// recorder's keyed hash; nil when no model describes it.
+	Redacted []byte
+	// Value is the redacted value as untyped JSON (members keyed by field
+	// id), "" when no model describes it.
+	Value string
+}
+
+// Target is the attribute an element implies (a command's target state,
+// a write's attribute) and its value before the element ran, as [Canon]
+// renders it; Expect is the value the element implies, "" when unknown.
+type Target struct {
+	Cluster   uint32
+	Attribute uint32
+	Before    string
+	Expect    string
+}
 
 // The causes a fail-safe ends with (concept v14 §D.2; the entry points of
 // the fact note §1.4). FailSafeFabricRemoved is this module's own cause:
@@ -185,6 +240,24 @@ type Event struct {
 	Count int
 	// Instance is a DNS-SD instance name.
 	Instance string
+	// Op, Endpoint, Element, Origin, HostError, Endpoints, Payload, Answer
+	// and Target are an [Interaction]'s, an [InteractionRefused]'s and an
+	// [EndpointsNamed]'s.
+	Op        string
+	Endpoint  uint16
+	Element   uint32
+	Origin    Origin
+	HostError bool
+	Timed     bool
+	Endpoints []uint16
+	Payload   *Payload
+	Answer    *Payload
+	Target    *Target
+	// Parts reports, on a [ReportDelivered], that the report carried a
+	// Descriptor PartsList; Wildcard, on a [SubscriptionEstablished], that
+	// the subscription has an attribute path without an endpoint.
+	Parts    bool
+	Wildcard bool
 }
 
 // Sink receives the events. It runs inline on the producer's goroutine,

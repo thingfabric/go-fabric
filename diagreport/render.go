@@ -124,6 +124,12 @@ func (r *Report) markdownTimeline(w writer) {
 	if b := r.Reachability; b != nil {
 		markdownReachability(w, b)
 	}
+	if b := r.Composition; b != nil {
+		markdownComposition(w, b)
+	}
+	if b := r.Command; b != nil {
+		markdownCommand(w, b)
+	}
 	if r.Pairing != nil && (r.Pairing.Discovery.Searched || len(r.Pairing.Discovery.Candidates) > 0) {
 		disc := r.Pairing.Discovery
 		w("### Discovery\n\n")

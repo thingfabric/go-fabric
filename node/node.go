@@ -168,11 +168,15 @@ type Node struct {
 	// captures are the running pairing recorders the logger's handler
 	// copies records to; reports keeps the diagnostic reports, pairRec
 	// records the commissionee side (diagreport.go), reachRec each
-	// fabric's reachability (diagreport_reach.go).
+	// fabric's reachability (diagreport_reach.go), compRec the
+	// composition changes (diagreport_comp.go), cmdRec each endpoint's
+	// commands and writes (diagreport_cmd.go).
 	captures *diagrecord.Hub
 	reports  *diagrecord.Keeper
 	pairRec  *pairRecorder
 	reachRec *reachRecorder
+	compRec  *compRecorder
+	cmdRec   *cmdRecorder
 	// healthListeners and otaStatusListeners are the host's On…
 	// callbacks of the health probe and the OTA provider, in registration
 	// order. Every node event follows the one callback rule (ADR 0025
@@ -955,6 +959,8 @@ func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricInd
 	if n.reachRec != nil {
 		n.reachRec.fabricGone(fabricIndex)
 	}
+	n.compRec.fabricGone(fabricIndex)
+	n.cmdRec.fabricGone(fabricIndex)
 	n.invalidateFabricCount()
 	n.dropFabricState(ctx, fabricIndex)
 	compressedID, nodeID, hadIdentity := n.caseIDs.forget(fabricIndex)
@@ -1584,6 +1590,7 @@ func (n *Node) startLocked(ctx context.Context) (incomplete []error, err error) 
 	// The assembled surface against the one a previous run persisted: a
 	// change raises the ConfigurationVersions (surface_stability.go).
 	n.announceSurface(ctx)
+	n.compRec.assembled(ctx)
 	n.deliverSurfaceChanges()
 	if n.agg != nil {
 		n.agg.setStarted()
@@ -1862,6 +1869,8 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) error {
 	// shut down, and its report is kept while the store is open.
 	n.pairRec.stop() //nolint:contextcheck // a kept report is written under the node's lifetime (keepReport), not a caller's context
 	n.reachRec.stop()
+	n.compRec.stop()
+	n.cmdRec.stop()
 	n.sec.casep.StopReaper()
 	n.sec.sessions.StopReaper()
 	n.sec.subs.Stop()

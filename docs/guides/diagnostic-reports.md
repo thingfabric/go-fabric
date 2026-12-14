@@ -292,6 +292,108 @@ either. The public variant hashes the operational instance name as a
 whole, every node id (the remover's included) and the DNS-SD query names,
 and reduces addresses to their class and a salted token.
 
+## Composition
+
+`Node.DiagnoseComposition(ctx)` cuts a `composition` report (role
+`device`, body `diagreport.Composition`). The node records the served
+composition after every assembly — each endpoint's number, host key,
+device types, PartsList, and for a bridged endpoint its UniqueID,
+NodeLabel and Reachable — and every reassembly that changed it as one
+`CompChange`: the endpoints added, removed and changed (device types or
+PartsList), the root's ConfigurationVersion before and after, and the
+identity changes (`unique-id`: the same host key with a new UniqueID;
+`endpoint-reused`: an endpoint number now held by another host key).
+
+Per fabric of the node, a change is `delivered` once a subscription
+that lived at the change acknowledges a report carrying a Descriptor
+PartsList, or a subscription with a path without an endpoint is
+established afterwards (its priming report carries the whole
+composition); `pending` while such a subscription lives; `not-delivered`
+when they all ended first; `no-subscription` when the fabric had none.
+Only a subscription with a path without an endpoint receives a new
+endpoint's data by report; the report marks it `wildcard`. Requests of
+a fabric that name an added endpoint, or a removed one after its removal
+reached the fabric (answered UNSUPPORTED_ENDPOINT), are counted as
+`Uses`. Reachable transitions, a controller's NodeLabel write and the
+host's names are kept as events.
+
+| Code | Meaning |
+| --- | --- |
+| `composition-not-delivered` | a fabric's controller did not get the change: no subscription acknowledged it |
+| `composition-delivered-unused` | likely: delivered, and no request named the new endpoint since — what the app shows is the ecosystem's |
+| `composition-in-use` | delivered and used |
+| `stale-endpoint-use` | likely: a controller keeps using an endpoint whose removal it acknowledged |
+| `endpoint-reused` | an endpoint number names another device than before |
+| `unique-id-changed` | a device kept its host key and changed its UniqueID |
+| `stale-name` | the host renamed a device whose label a controller wrote: the written label keeps being served |
+| `reachable-flapping` | Reachable changed six times within ten minutes |
+
+The node does not raise the root's ConfigurationVersion when an
+endpoint is added or removed — neither reference does; it raises it
+when an assembled endpoint's surface changed (register row
+`BD-Matter-SurfaceChange-ConfigurationVersion`). The record holds the
+last ten changes and 200 events; endpoint-number holders are kept in
+memory, so a reuse across a restart is not seen.
+
+## Commands
+
+`Node.DiagnoseCommand(ctx, endpoint, since)` cuts a `command` report of
+one endpoint (body `diagreport.CommandRecord`). The node keeps, per
+endpoint, the last 32 Invokes and attribute Writes it answered (256
+endpoints, the least recently used first out), each with:
+
+- the status and the layer that created it (`origin`), recorded where
+  the status is created: `acl` (the access check), `path` (an endpoint,
+  cluster, command or attribute not served; a write to a read-only
+  attribute), `timed` (the timed interaction), `validation` (the payload
+  does not decode or breaks a constraint), `message` (the interaction: a
+  fabric-scoped request without a fabric, a data version, a write held
+  by another), `server` (the cluster server's own status), `host` (a
+  `contract.StatusError` the host returned, or an error of no status
+  type, answered FAILURE — `host_error`);
+- how long the cluster server and the host port ran (`handler_ms`), and
+  for a timed action that came after its window, by how much;
+- the request's and the response's summary: field names, encoded size,
+  a keyed hash of the value and, in the full variant, the value — every
+  field the data model marks secret (matter.js `isSecret`, at any depth)
+  is replaced before anything is kept, in both variants;
+- for On, Off, Toggle, MoveToLevel, MoveToLevelWithOnOff and a written
+  scalar attribute, the target attribute: its value before, the value
+  the request implies and what became of it within the window `W`.
+
+`W` is how long a subscriber could take to learn the new value: the
+larger of 2 s and the fabric's subscriptions' MinIntervalFloor, plus one
+MRP round each way at this module's default session intervals; without
+a subscription, 2 s. It starts when the response is sent and restarts at
+the attribute's first change. The controller's budget for an answer
+(`budget_ms`) is one MRP round each way plus 2 s of processing; a
+handler slower than that was likely a timeout at the controller.
+
+| Code | Meaning |
+| --- | --- |
+| `acl-denied` | the access check refused (an ACCESS_RESTRICTED leads with the restriction list) |
+| `timed-required`, `timed-mismatch`, `timed-expired` | the timed interaction: missing, not matching, too late |
+| `path-unknown`, `not-writable` | the element is not served, or not writable |
+| `payload-invalid`, `constraint-refused` | the payload does not decode, or a value is outside the declared range |
+| `data-version-mismatch`, `write-busy` | another write came first |
+| `server-refused` | the device's cluster logic answered a status of its own |
+| `host-refused`, `host-error` | the host returned a status, or failed with an error of no status |
+| `host-slow` | likely: the host answered after the controller stopped waiting |
+| `accepted-not-applied` | accepted, and the target attribute did not move within `W` |
+| `accepted-then-reverted` | accepted, the target attribute moved and came back within `W` |
+| `request-not-received` | likely: no request for the endpoint since `since` |
+| `device-unreachable-command` | the request failed while the bridged device was unreachable |
+
+The node also cuts a command report on its own when the host refused or
+failed a request, answered it beyond the budget, or a target attribute
+did not follow — at most once a minute per endpoint (trigger
+`host-failure`). A host adds its own view — its device's answer, its
+queue — with `Node.AddDiagnosticSection(diagreport.KindCommand, src)`.
+The public variant hashes the requester's node id, drops the payload
+values and the handler's text, hashes the payload hashes again with the
+report's salt and the target values, so "the same" and "different" stay
+readable; the composition's host keys, UniqueIDs and names are hashed.
+
 ## Further kinds
 
 The frame is the same for every kind: the head, the environment, the
@@ -299,8 +401,8 @@ steps, the messages, the log capture, the diagnosis, the variants, the
 retention, host sections, ecosystem fabrics and probe `findings`. A kind
 adds its body and its classifier (`diagreport.Classifier`). This release
 records `pairing` and `reachability` on the controller and on the
-device; further kinds (composition, command, OTA, camera, startup)
-follow.
+device, and `composition` and `command` on the device; further kinds
+(OTA, camera, startup) follow.
 
 This goes beyond matter.js, which keeps a per-step result code without
 time or error and folds every error StatusReport during PASE into "unreachable";

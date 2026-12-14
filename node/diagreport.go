@@ -340,6 +340,9 @@ func (rec *pairRecorder) signal(e pairsignal.Event) {
 	case pairsignal.SubscriptionEstablished, pairsignal.ReportDelivered, pairsignal.SubscriptionEnding,
 		pairsignal.SubscriptionClosed, pairsignal.FabricClosing, pairsignal.DNSSD, pairsignal.Sigma1Resolved:
 		// The reachability recorder's signals (diagreport_reach.go).
+	case pairsignal.Interaction, pairsignal.InteractionRefused, pairsignal.EndpointsNamed:
+		// The composition and command recorders' signals
+		// (diagreport_comp.go, diagreport_cmd.go).
 	}
 }
 
@@ -992,6 +995,8 @@ func (n *Node) loadDiagnosticReports(ctx context.Context) error {
 	}
 	n.pairRec = newPairRecorder(n, n.captures, n.reports)
 	n.reachRec = newReachRecorder(n, n.reports)
+	n.compRec = newCompRecorder(n, n.reports)
+	n.cmdRec = newCmdRecorder(n, n.reports)
 	n.pairRec.restarted(ctx)
 	return nil
 }
@@ -1003,13 +1008,15 @@ func (n *Node) wirePairRecorder() {
 	if rec == nil {
 		return
 	}
-	// One sink, two recorders: the pairing recorder and the reachability
-	// recorder hear the same signals.
+	// One sink, four recorders: the pairing, reachability, composition
+	// and command recorders hear the same signals.
 	sink := pairsignal.Sink(rec.signal)
-	if reach := n.reachRec; reach != nil {
+	if reach, comp, cmd := n.reachRec, n.compRec, n.cmdRec; reach != nil && comp != nil && cmd != nil {
 		sink = func(e pairsignal.Event) {
 			rec.signal(e)
 			reach.signal(e)
+			comp.signal(e)
+			cmd.signal(e)
 		}
 	}
 	bridgeseam.Of(n.br).SetPairingSink(sink)
@@ -1034,9 +1041,12 @@ const KeptDiagnosticReports = diagrecord.Kept
 // with no controller or after too many failed attempts — and
 // [diagreport.KindReachability]: per fabric, on demand
 // ([Node.DiagnoseReachability]), when a fabric's subscriptions all ended
-// and its controller did not come back, and when a fabric is removed. The
-// newest [KeptDiagnosticReports] of each kind are kept in the store and
-// survive a restart, a successful attempt compact.
+// and its controller did not come back, and when a fabric is removed —
+// and [diagreport.KindComposition] on demand ([Node.DiagnoseComposition])
+// and [diagreport.KindCommand] per endpoint, on demand
+// ([Node.DiagnoseCommand]) and after a host's failure. The newest
+// [KeptDiagnosticReports] of each kind are kept in the store and survive
+// a restart, a successful attempt compact.
 func (n *Node) DiagnosticReports(kind DiagnosticReportKind) []DiagnosticReportSummary {
 	if n.reports == nil {
 		return nil

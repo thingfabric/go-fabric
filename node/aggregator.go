@@ -1769,6 +1769,8 @@ func (a *Aggregator) reassembleLocked(ctx context.Context) error {
 	a.mu.Unlock()
 	a.n.attachCameraPeers()
 	a.n.announceSurface(ctx)
+	a.n.compRec.assembled(ctx)
+	a.n.cmdRec.endpointsGone(served)
 	a.reassemblies.Add(1)
 	a.n.count(MetricAggregatorReassemblies)
 	return nil

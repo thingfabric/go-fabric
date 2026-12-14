@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -595,12 +596,12 @@ type WritePersister interface {
 // gate.
 func (d *TopologyDispatcher) WriteAuthorized(ctx context.Context, subject contract.Subject, path im.ConcreteAttributePath, value im.AttributeValue, authorize im.WriteAuthorizer) []im.WriteResult {
 	if refusesSubject(subject) {
-		return []im.WriteResult{{Path: path, Status: contract.StatusUnsupportedAccess}}
+		return []im.WriteResult{refusedWrite(ctx, path, contract.StatusUnsupportedAccess, pairsignal.OriginACL)}
 	}
 	ctx = contract.WithSubject(ctx, subject)
 	endpoints := d.resolveEndpoints(path)
 	if len(endpoints) == 0 {
-		return []im.WriteResult{{Path: path, Status: contract.StatusUnsupportedEndpoint}}
+		return []im.WriteResult{refusedWrite(ctx, path, contract.StatusUnsupportedEndpoint, pairsignal.OriginPath)}
 	}
 	w := &attributeWrite{d: d, path: path, value: value, authorize: authorize, wildcardEndpoint: !path.HasEndpoint}
 	// Whether the write runs inside a valid timed interaction. A peer's
@@ -639,12 +640,14 @@ type writeGate struct {
 	stop   bool
 	report bool
 	status contract.Status
+	// origin is the layer that refused (pairsignal.MarkOrigin).
+	origin pairsignal.Origin
 }
 
 // refuseWrite is the verdict that ends an attribute's write with status,
 // answered when report.
-func refuseWrite(status contract.Status, report bool) writeGate {
-	return writeGate{stop: true, report: report, status: status}
+func refuseWrite(status contract.Status, report bool, origin pairsignal.Origin) writeGate {
+	return writeGate{stop: true, report: report, status: status, origin: origin}
 }
 
 // concrete is a request path naming its endpoint and its attribute, the
@@ -668,7 +671,7 @@ func (w *attributeWrite) writeEndpoint(ctx context.Context, results []im.WriteRe
 		if w.wildcardEndpoint {
 			return results
 		}
-		return append(results, im.WriteResult{Path: ePath, Status: contract.StatusUnsupportedCluster})
+		return append(results, refusedWrite(ctx, ePath, contract.StatusUnsupportedCluster, pairsignal.OriginPath))
 	}
 	for _, srv := range servers {
 		cPath := ePath
@@ -692,11 +695,11 @@ func (w *attributeWrite) writeAttribute(ctx context.Context, ep *Endpoint, srv c
 	aPath.Attribute = attrID
 	aPath.HasAttribute = true
 	if g := w.attributeGate(srv, cPath.Cluster, attrID); g.stop {
-		return im.WriteResult{Path: aPath, Status: g.status}, g.report
+		return refusedWrite(ctx, aPath, g.status, g.origin), g.report
 	}
 	g, scope := w.accessGate(ctx, srv, aPath)
 	if g.stop {
-		return im.WriteResult{Path: aPath, Status: g.status}, g.report
+		return refusedWrite(ctx, aPath, g.status, g.origin), g.report
 	}
 	return w.apply(ctx, ep, srv, aPath, scope), true
 }
@@ -736,10 +739,10 @@ func (w *attributeWrite) attributeGate(srv contract.ClusterServer, clusterID dat
 	// cluster server, which answered Failure or
 	// UNSUPPORTED_ATTRIBUTE (TC-ACE-2.2).
 	if isGlobalAttribute(attrID) {
-		return refuseWrite(contract.StatusUnsupportedWrite, w.concrete())
+		return refuseWrite(contract.StatusUnsupportedWrite, w.concrete(), pairsignal.OriginPath)
 	}
 	if w.path.HasAttribute && !attributeListed(srv, attrID) {
-		return refuseWrite(contract.StatusUnsupportedAttribute, !w.wildcardEndpoint)
+		return refuseWrite(contract.StatusUnsupportedAttribute, !w.wildcardEndpoint, pairsignal.OriginPath)
 	}
 	if writable, known := schema.AttributeWritable(clusterID, attrID); known && !writable {
 		// "Concrete" means endpoint AND cluster AND attribute are
@@ -750,7 +753,7 @@ func (w *attributeWrite) attributeGate(srv contract.ClusterServer, clusterID dat
 		// would both diverge from the spec and enumerate which
 		// endpoints host the cluster to a peer whose authorization
 		// the gate below has not evaluated yet.
-		return refuseWrite(contract.StatusUnsupportedWrite, w.concrete())
+		return refuseWrite(contract.StatusUnsupportedWrite, w.concrete(), pairsignal.OriginPath)
 	}
 	return writeGate{}
 }
@@ -783,11 +786,11 @@ func (w *attributeWrite) accessGate(ctx context.Context, srv contract.ClusterSer
 	// attribute without a status.
 	gated := (w.path.HasListIndex && !w.path.ListAppend) || im.IsUndecodable(w.value)
 	if gated && (timedRefused || noFabric) {
-		status := contract.StatusNeedsTimedInteraction
+		status, origin := contract.StatusNeedsTimedInteraction, pairsignal.OriginTimed
 		if !timedRefused {
-			status = contract.StatusUnsupportedAccess
+			status, origin = contract.StatusUnsupportedAccess, pairsignal.OriginMessage
 		}
-		return refuseWrite(status, w.concrete()), scope
+		return refuseWrite(status, w.concrete(), origin), scope
 	}
 
 	// Access-control gate at the RESOLVED location, evaluated
@@ -801,7 +804,7 @@ func (w *attributeWrite) accessGate(ctx context.Context, srv contract.ClusterSer
 	// concrete path keeps the explicit status.
 	if w.authorize != nil {
 		if status := w.authorize(aPath.Endpoint, aPath.Cluster, aPath.Attribute); !status.IsSuccess() {
-			return refuseWrite(status, w.path.HasEndpoint), scope
+			return refuseWrite(status, w.path.HasEndpoint, pairsignal.OriginACL), scope
 		}
 	}
 
@@ -814,10 +817,10 @@ func (w *attributeWrite) accessGate(ctx context.Context, srv contract.ClusterSer
 	// and :343-345 for the wildcard path; chip
 	// src/app/WriteHandler.cpp:798-802.
 	if timedRefused {
-		return refuseWrite(contract.StatusNeedsTimedInteraction, w.concrete()), scope
+		return refuseWrite(contract.StatusNeedsTimedInteraction, w.concrete(), pairsignal.OriginTimed), scope
 	}
 	if noFabric {
-		return refuseWrite(contract.StatusUnsupportedAccess, w.concrete()), scope
+		return refuseWrite(contract.StatusUnsupportedAccess, w.concrete(), pairsignal.OriginMessage), scope
 	}
 	return writeGate{}, scope
 }
@@ -833,7 +836,7 @@ func (w *attributeWrite) apply(ctx context.Context, ep *Endpoint, srv contract.C
 	// is not reached; a caller without one gets FAILURE for
 	// the path.
 	if im.IsUndecodable(w.value) {
-		return im.WriteResult{Path: aPath, Status: contract.StatusFailure}
+		return refusedWrite(ctx, aPath, contract.StatusFailure, pairsignal.OriginValidation)
 	}
 
 	writeCtx := ctx
@@ -849,7 +852,7 @@ func (w *attributeWrite) apply(ctx context.Context, ep *Endpoint, srv contract.C
 	if w.path.ListAppend {
 		merged, status := appendListValue(ctx, srv, attrID, w.value)
 		if status != contract.StatusSuccess {
-			return im.WriteResult{Path: aPath, Status: status}
+			return refusedWrite(ctx, aPath, status, pairsignal.OriginValidation)
 		}
 		v = merged
 		// The server sees the whole list; the mark tells it
@@ -874,7 +877,7 @@ func (w *attributeWrite) apply(ctx context.Context, ep *Endpoint, srv contract.C
 	// at db021da0), for every server with a generated
 	// definition, the hand-written ones included.
 	if status := writtenHeld(srv, attrID, v); !status.IsSuccess() {
-		return im.WriteResult{Path: aPath, Status: status}
+		return refusedWrite(ctx, aPath, status, pairsignal.OriginValidation)
 	}
 	res := w.d.writeStored(writeCtx, ep, srv, aPath, v)
 	// A successful write that changed the cluster advances the
@@ -907,22 +910,22 @@ func (w *attributeWrite) apply(ctx context.Context, ep *Endpoint, srv contract.C
 // dispatches it to every endpoint that hosts the cluster (R2-P6-doc-0407).
 func (d *TopologyDispatcher) Invoke(ctx context.Context, subject contract.Subject, path im.ConcreteCommandPath, fields any) im.InvokeResult {
 	if refusesSubject(subject) {
-		return im.InvokeResult{Path: path, Status: contract.StatusUnsupportedAccess}
+		return refusedInvoke(ctx, path, contract.StatusUnsupportedAccess, pairsignal.OriginACL)
 	}
 	ctx = contract.WithSubject(ctx, subject)
 	ep := d.topology.FindByID(path.Endpoint)
 	if ep == nil {
-		return im.InvokeResult{Path: path, Status: contract.StatusUnsupportedEndpoint}
+		return refusedInvoke(ctx, path, contract.StatusUnsupportedEndpoint, pairsignal.OriginPath)
 	}
 	for _, srv := range d.servers(ep) {
 		if srv.MatterDescribe().ID != path.Cluster {
 			continue
 		}
 		if !slices.Contains(srv.MatterDescribe().AcceptedCommands, path.Command) {
-			return im.InvokeResult{Path: path, Status: contract.StatusUnsupportedCommand}
+			return refusedInvoke(ctx, path, contract.StatusUnsupportedCommand, pairsignal.OriginPath)
 		}
 		invokeCtx := contract.WithOrigin(im.WithCommandPath(ctx, path), contract.OriginCommand)
-		resp, err := invokeHeld(invokeCtx, srv, path.Command, fields, d.responseWriter())
+		resp, err := invokeHeld(invokeCtx, srv, path, fields, d.responseWriter())
 		if err != nil {
 			status, cs, hasCS := classifyError(err)
 			return im.InvokeResult{Path: path, Response: resp, Status: status, ClusterStatus: cs, HasClusterStatus: hasCS}
@@ -930,7 +933,70 @@ func (d *TopologyDispatcher) Invoke(ctx context.Context, subject contract.Subjec
 		ep.invalidateSceneOnCommand(srv, path.Cluster)
 		return im.InvokeResult{Path: path, Response: resp, Status: contract.StatusSuccess}
 	}
-	return im.InvokeResult{Path: path, Status: contract.StatusUnsupportedCluster}
+	return refusedInvoke(ctx, path, contract.StatusUnsupportedCluster, pairsignal.OriginPath)
+}
+
+// refusedInvoke is the result refusing the command at path with status,
+// its origin marked for the device side's command report
+// ([pairsignal.MarkOrigin]).
+func refusedInvoke(ctx context.Context, path im.ConcreteCommandPath, status contract.Status, origin pairsignal.Origin) im.InvokeResult {
+	pairsignal.MarkOrigin(ctx, uint16(path.Endpoint), uint32(path.Cluster), uint32(path.Command), origin)
+	return im.InvokeResult{Path: path, Status: status}
+}
+
+// refusedWrite is the result refusing the write at path with status, its
+// origin marked for the device side's command report
+// ([pairsignal.MarkOrigin]).
+func refusedWrite(ctx context.Context, path im.ConcreteAttributePath, status contract.Status, origin pairsignal.Origin) im.WriteResult {
+	pairsignal.MarkOrigin(ctx, uint16(path.Endpoint), uint32(path.Cluster), uint32(path.Attribute), origin)
+	return im.WriteResult{Path: path, Status: status}
+}
+
+// markHandlerError marks the origin of a handler's error for the device
+// side's command report: a host's [contract.StatusError], or an error of
+// no status type (answered FAILURE, as matter.js answers an unhandled
+// error, packages/protocol/src/action/server/CommandInvokeResponse.ts:512,
+// :519-520 at db91886c), is the host's; a
+// typed Interaction Model status of a cluster server is the server's —
+// unless it wraps an error of no status type, the host port's failure a
+// server answered FAILURE for (cluster/onoff's sink, say).
+func markHandlerError(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, element uint32, err error) {
+	if _, ok := hostStatusError(err); ok {
+		pairsignal.MarkHandlerError(ctx, uint16(endpoint), uint32(cluster), element, pairsignal.OriginHost, false, err.Error())
+		return
+	}
+	if carriesStatus(err) && !untypedCause(err) {
+		pairsignal.MarkHandlerError(ctx, uint16(endpoint), uint32(cluster), element, pairsignal.OriginServer, false, err.Error())
+		return
+	}
+	pairsignal.MarkHandlerError(ctx, uint16(endpoint), uint32(cluster), element, pairsignal.OriginHost, true, err.Error())
+}
+
+// carriesStatus reports an error that is, or wraps, a typed Interaction
+// Model status.
+func carriesStatus(err error) bool {
+	_, typedCluster := errors.AsType[im.MatterClusterStatusError](err)
+	_, typedStatus := errors.AsType[im.StatusCodeError](err)
+	return typedCluster || typedStatus
+}
+
+// untypedCause reports an error whose wrap tree ends in an error of no
+// status type: the cause a server wrapped into its FAILURE.
+func untypedCause(err error) bool {
+	switch u := err.(type) { //nolint:errorlint // walking the tree by hand
+	case interface{ Unwrap() error }:
+		if next := u.Unwrap(); next != nil {
+			return untypedCause(next)
+		}
+	case interface{ Unwrap() []error }:
+		for _, next := range u.Unwrap() {
+			if next != nil && untypedCause(next) {
+				return true
+			}
+		}
+		return false
+	}
+	return !carriesStatus(err)
 }
 
 // CommandPathStatus implements [im.CommandPathChecker]: UNSUPPORTED_ENDPOINT
@@ -1006,7 +1072,7 @@ func (d *TopologyDispatcher) InvokeAuthorized(ctx context.Context, subject contr
 	for _, t := range d.commandTargets(path, authorize) {
 		ePath := path.At(t.ep.ID)
 		invokeCtx := contract.WithOrigin(im.WithCommandPath(ctx, ePath), contract.OriginCommand)
-		resp, err := invokeHeld(invokeCtx, t.srv, path.Command, fields, d.responseWriter())
+		resp, err := invokeHeld(invokeCtx, t.srv, ePath, fields, d.responseWriter())
 		res := im.InvokeResult{Path: ePath, Response: resp, Status: contract.StatusSuccess}
 		if err != nil {
 			res.Status, res.ClusterStatus, res.HasClusterStatus = classifyError(err)
@@ -1434,7 +1500,7 @@ func (d *TopologyDispatcher) writeStored(ctx context.Context, ep *Endpoint, srv 
 	}
 	done, err := p.PersistWrite(ctx, ep, srv, path.Attribute, value)
 	if err != nil {
-		return im.WriteResult{Path: path, Status: contract.StatusFailure}
+		return refusedWrite(ctx, path, contract.StatusFailure, pairsignal.OriginServer)
 	}
 	return persistedWrite(ctx, srv, path, value, done)
 }
@@ -1460,15 +1526,27 @@ func persistedWrite(ctx context.Context, srv contract.ClusterServer, path im.Con
 // Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:641-797
 // at b25ed960 (invokeCommand: the request gate :671-705, the behavior's
 // method, completeResponse :717-733).
-func invokeHeld(ctx context.Context, srv contract.ClusterServer, cmdID datatype.CommandID, fields any, write im.CommandFieldsWriter) (any, error) {
+//
+// Each stage marks the origin of the status it fails with for the device
+// side's command report ([pairsignal.MarkOrigin]): the request check is
+// the validation, the server's error its own or the host's
+// ([markHandlerError]), the response check the server's; the server's
+// run is timed ([pairsignal.BeginHandler]).
+func invokeHeld(ctx context.Context, srv contract.ClusterServer, at im.ConcreteCommandPath, fields any, write im.CommandFieldsWriter) (any, error) {
+	cmdID := at.Command
 	if err := requestHeld(ctx, srv, cmdID, fields); err != nil {
+		pairsignal.MarkOrigin(ctx, uint16(at.Endpoint), uint32(at.Cluster), uint32(cmdID), pairsignal.OriginValidation)
 		return nil, err
 	}
+	done := pairsignal.BeginHandler(ctx, uint16(at.Endpoint), uint32(at.Cluster), uint32(cmdID))
 	resp, err := srv.MatterInvoke(ctx, cmdID, fields)
+	done()
 	if err != nil {
+		markHandlerError(ctx, at.Endpoint, at.Cluster, uint32(cmdID), err)
 		return resp, err
 	}
 	if err := responseHeld(ctx, srv, cmdID, fields, resp, write); err != nil {
+		pairsignal.MarkOrigin(ctx, uint16(at.Endpoint), uint32(at.Cluster), uint32(cmdID), pairsignal.OriginServer)
 		return nil, err
 	}
 	return resp, nil
@@ -1563,8 +1641,11 @@ func writeOne(ctx context.Context, srv contract.ClusterServer, path im.ConcreteA
 		v = nil
 	}
 	ctx = contract.WithOrigin(ctx, contract.OriginControllerWrite)
+	done := pairsignal.BeginHandler(ctx, uint16(path.Endpoint), uint32(path.Cluster), uint32(path.Attribute))
 	changed, err := srv.MatterWrite(ctx, path.Attribute, v)
+	done()
 	if err != nil {
+		markHandlerError(ctx, path.Endpoint, path.Cluster, uint32(path.Attribute), err)
 		status, cs, hasCS := classifyError(err)
 		return im.WriteResult{Path: path, Status: status, ClusterStatus: cs, HasClusterStatus: hasCS}
 	}

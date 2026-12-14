@@ -547,7 +547,7 @@ func (b *Bridge) reportSubscriptionFlush(ctx context.Context, sub *subscription.
 	// The flushed chunks are untracked, so no counter comes back and no
 	// counter→subscription entry is owed: nothing retransmits them, and
 	// their acks find no entry (outboundReliableTracker.Ack is a no-op).
-	b.noteUpdateDelivered(sub.ID)
+	b.noteUpdateDelivered(sub.ID, carriesPartsList(paths))
 	b.rememberReportExchange(sub.ID, target.sessionID, freshExch)
 	b.releaseReportOfClosed(sub)
 	b.logger.Debug("matter.tx.subscribe.flush",
@@ -682,11 +682,17 @@ func (b *Bridge) resetFailedUpdates(subID uint32) {
 // failed updates starts again — matter.js ServerSubscription.ts:555-557 at
 // db021da0 resets #sendUpdateErrorCounter once #sendUpdateMessage
 // returned, which is after the peer's Success StatusResponse.
-func (b *Bridge) noteUpdateDelivered(subID uint32) {
+//
+// parts reports that the update carried a Descriptor PartsList: the
+// device side's composition report takes it as the delivery of a
+// composition change (fact note §A.4).
+func (b *Bridge) noteUpdateDelivered(subID uint32, parts bool) {
 	b.reports.updateMu.Lock()
 	b.reports.sendErrorCount.Delete(subID)
 	b.reports.updateMu.Unlock()
-	b.signalSubscription(pairsignal.ReportDelivered, subID, "", 0)
+	if b.pairSignalsOn() {
+		b.pairSignal(pairsignal.Event{Kind: pairsignal.ReportDelivered, SubscriptionID: subID, Parts: parts})
+	}
 }
 
 // owedReport is what an ongoing report owes its subscription until the
@@ -813,7 +819,7 @@ func (b *Bridge) deliverOngoingReport(sub *subscription.Subscription, target sub
 		b.noteSubscriptionSendError(sub.ID, op, fmt.Errorf("%w: exchange %d", errChunkAnswerUndecodable, exch))
 		owed.requeue(sub)
 	case answered && status.IsSuccess():
-		b.noteUpdateDelivered(sub.ID)
+		b.noteUpdateDelivered(sub.ID, carriesPartsList(owed.paths))
 		b.releaseReportOfClosed(sub)
 		return exch, true
 	case answered:

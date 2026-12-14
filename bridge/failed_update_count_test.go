@@ -36,7 +36,7 @@ func TestFailedUpdateCountIsOneStep(t *testing.T) {
 		})
 		wg.Go(func() {
 			<-start
-			b.noteUpdateDelivered(subID)
+			b.noteUpdateDelivered(subID, false)
 		})
 		close(start)
 		wg.Wait()

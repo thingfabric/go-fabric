@@ -881,16 +881,27 @@ func (b *Bridge) unsolicitedRequest(src net.Addr, requestHdr *message.Header, pr
 // looks at the message. The mismatch for a set flag without a window was
 // found by the CHIP Python harness (TC-IDM-1.2 step 8).
 func (b *Bridge) checkTimedGate(timedFlag bool, sessionID datatype.SessionID, exchangeID datatype.ExchangeID) (contract.Status, bool) {
+	status, gated, _ := b.checkTimedGateLate(timedFlag, sessionID, exchangeID)
+	return status, gated
+}
+
+// checkTimedGateLate is [Bridge.checkTimedGate] with how late an expired
+// window's action came, for the device side's command report.
+func (b *Bridge) checkTimedGateLate(timedFlag bool, sessionID datatype.SessionID, exchangeID datatype.ExchangeID) (status contract.Status, gated bool, lateBy time.Duration) {
 	raw, window := b.routing.timedDeadlines.LoadAndDelete(timedKey{sessionID: sessionID, exchangeID: exchangeID})
 	if window {
-		if deadline, isTime := raw.(time.Time); !isTime || b.clk().Now().After(deadline) {
-			return contract.StatusTimeout, true
+		deadline, isTime := raw.(time.Time)
+		if now := b.clk().Now(); !isTime || now.After(deadline) {
+			if isTime {
+				lateBy = now.Sub(deadline)
+			}
+			return contract.StatusTimeout, true, lateBy
 		}
 	}
 	if timedFlag != window {
-		return contract.StatusTimedRequestMismatch, true
+		return contract.StatusTimedRequestMismatch, true, 0
 	}
-	return 0, false
+	return 0, false, 0
 }
 
 // timedWindowRunning reports whether the exchange has a timed window that

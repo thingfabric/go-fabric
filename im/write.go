@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -475,8 +476,11 @@ func (h *writeHandler) authorizeWildcard(endpoint datatype.EndpointNumber, clust
 	return checkSubjectACL(h.ctx, h.aclChecker, h.subject, endpoint, clusterID, h.writePrivilege(endpoint, clusterID, attrID))
 }
 
-// answer answers the element at path with status.
-func (h *writeHandler) answer(path ConcreteAttributePath, status contract.Status) elementStep {
+// answer answers the element at path with status, created by origin
+// (pairsignal.MarkOrigin: the device side's command report keeps the
+// layer next to the status).
+func (h *writeHandler) answer(path ConcreteAttributePath, status contract.Status, origin pairsignal.Origin) elementStep {
+	pairsignal.MarkOrigin(h.ctx, uint16(path.Endpoint), uint32(path.Cluster), uint32(path.Attribute), origin)
 	h.wr.Responses = append(h.wr.Responses, AttributeStatus{
 		Path:   path,
 		Status: StatusIB{Status: status},
@@ -500,7 +504,7 @@ func (h *writeHandler) writeElement(w AttributeWrite) elementStep {
 func (h *writeHandler) interactionGate(w AttributeWrite) elementStep {
 	// The interaction's BUSY checks come first (busyBefore).
 	if h.tx.busyBefore(w.Path, h.fabricIndex) {
-		return h.answer(w.Path, contract.StatusBusy)
+		return h.answer(w.Path, contract.StatusBusy, pairsignal.OriginMessage)
 	}
 	// WildcardPathFlags belong to Read and Subscribe only: a write path
 	// that carries them ends the interaction with InvalidAction when it
@@ -538,7 +542,7 @@ func (h *writeHandler) interactionGate(w AttributeWrite) elementStep {
 	// side answers the path alone and goes on — an open finding
 	// (notes/parity/matter_behaviour_findings.md, brief BI).
 	if !w.Path.HasCluster || !w.Path.HasAttribute {
-		return h.answer(w.Path, contract.StatusInvalidAction)
+		return h.answer(w.Path, contract.StatusInvalidAction, pairsignal.OriginMessage)
 	}
 	// A concrete path this interaction accepts becomes the marker a
 	// following ADD is checked against (matter.js
@@ -548,7 +552,7 @@ func (h *writeHandler) interactionGate(w AttributeWrite) elementStep {
 	// A concrete path naming another node: UnsupportedNode, the first
 	// check of #writeConcrete (AttributeWriteResponse.ts:171-173).
 	if otherNode {
-		return h.answer(w.Path, contract.StatusUnsupportedNode)
+		return h.answer(w.Path, contract.StatusUnsupportedNode, pairsignal.OriginPath)
 	}
 	return elementNext
 }
@@ -570,7 +574,7 @@ func (h *writeHandler) accessGate(w AttributeWrite) elementStep {
 	if h.aclActive && w.Path.HasEndpoint && !sameAsLast {
 		priv := h.writePrivilege(w.Path.Endpoint, w.Path.Cluster, w.Path.Attribute)
 		if status := checkSubjectACL(h.ctx, h.aclChecker, h.subject, w.Path.Endpoint, w.Path.Cluster, priv); !status.IsSuccess() {
-			return h.answer(w.Path, status)
+			return h.answer(w.Path, status, pairsignal.OriginACL)
 		}
 	}
 	// A fabric-scoped attribute needs an accessing fabric: without one
@@ -595,7 +599,7 @@ func (h *writeHandler) accessGate(w AttributeWrite) elementStep {
 			return elementDone
 		}
 		if reachesWriteGates(h.ctx, h.d, h.subject, w.Path) {
-			return h.answer(w.Path, contract.StatusUnsupportedAccess)
+			return h.answer(w.Path, contract.StatusUnsupportedAccess, pairsignal.OriginMessage)
 		}
 	}
 	// The hold of a chunked write is taken here, once the subject's
@@ -607,7 +611,7 @@ func (h *writeHandler) accessGate(w AttributeWrite) elementStep {
 	// BD-chip-ChunkedWritesBounded). Another interaction that took the
 	// hold since busyBefore makes the path BUSY.
 	if !h.tx.hold(w.Path, h.fabricIndex, h.req.MoreChunkedMessages) {
-		return h.answer(w.Path, contract.StatusBusy)
+		return h.answer(w.Path, contract.StatusBusy, pairsignal.OriginMessage)
 	}
 	// A DataVersion on a wildcard-endpoint path is ignored: Matter
 	// §8.9.2.8.1 forbids a client to send one (the controller refuses
@@ -624,7 +628,7 @@ func (h *writeHandler) accessGate(w AttributeWrite) elementStep {
 	// WriteHandler.cpp DataVersion guard: a DataVersion that is present
 	// is compared, 0 included.
 	if namesStaleDataVersion(h.ctx, h.d, h.subject, w) {
-		return h.answer(w.Path, contract.StatusDataVersionMismatch)
+		return h.answer(w.Path, contract.StatusDataVersionMismatch, pairsignal.OriginMessage)
 	}
 	return elementNext
 }
@@ -668,7 +672,7 @@ func (h *writeHandler) dispatch(w AttributeWrite) elementStep {
 		// the endpoints a wildcard resolves to. Fail closed rather
 		// than write everywhere on the strength of one check against
 		// a zero-value endpoint.
-		return h.answer(w.Path, contract.StatusUnsupportedAccess)
+		return h.answer(w.Path, contract.StatusUnsupportedAccess, pairsignal.OriginACL)
 	}
 	if gate != nil && gate.reached {
 		h.wr.Status = gate.status

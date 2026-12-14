@@ -5,6 +5,7 @@ package bridge
 
 import (
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 )
@@ -36,8 +37,21 @@ func (b *Bridge) signalSubscriptionEstablished(subID uint32, requestedMax uint16
 		Kind: pairsignal.SubscriptionEstablished, SubscriptionID: subID, FabricIndex: uint8(sub.FabricIndex),
 		PeerNodeID: uint64(sub.PeerNodeID), SessionID: uint16(sub.CurrentSessionID()),
 		MinInterval: sub.MinIntervalFloor, MaxInterval: sub.MaxIntervalCeiling, RequestedMax: requestedMax,
-		Duration: sub.SendInterval(), Cause: cause,
+		Duration: sub.SendInterval(), Cause: cause, Wildcard: wildcardEndpointPath(sub.AttributePaths),
 	})
+}
+
+// wildcardEndpointPath reports an attribute path without an endpoint:
+// only such a subscription receives a new endpoint by report (fact note
+// §E.3: the dirty set is processed against the subscription's own
+// request).
+func wildcardEndpointPath(paths []im.ConcreteAttributePath) bool {
+	for _, p := range paths {
+		if !p.HasEndpoint {
+			return true
+		}
+	}
+	return false
 }
 
 // signalSubscription hands the recorder a subscription signal of kind

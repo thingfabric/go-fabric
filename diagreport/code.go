@@ -80,6 +80,10 @@ const (
 	ResponsibilityOpen Responsibility = "open"
 	// ResponsibilityNone: nothing to act on (a cancel).
 	ResponsibilityNone Responsibility = "none"
+	// ResponsibilityHost: the host application that embeds this module —
+	// its device mapping, its answers to commands and writes; its
+	// repository is where the report belongs.
+	ResponsibilityHost Responsibility = "host"
 )
 
 // StepHint is one guided step of a diagnosis: a stable ID a user
@@ -333,6 +337,10 @@ func Codes(k Kind) []Code {
 	switch k {
 	case KindReachability:
 		return reachabilityCodes()
+	case KindComposition:
+		return CompositionCodes()
+	case KindCommand:
+		return CommandCodes()
 	case KindPairing:
 	default:
 		return nil
@@ -359,10 +367,16 @@ func Describe(c Code) Diagnosis {
 		e, ok = reachCatalogue[c]
 	}
 	if !ok {
+		e, ok = compCatalogue[c]
+	}
+	if !ok {
+		e, ok = commandCatalogue[c]
+	}
+	if !ok {
 		c, e = CodeInternal, catalogue[CodeInternal]
 	}
 	return Diagnosis{
 		Code: c, Responsibility: e.responsibility, Shared: e.shared, Summary: e.summary,
-		Steps: append([]StepHint(nil), e.steps...), Likely: likelyCodes[c],
+		Steps: append([]StepHint(nil), e.steps...), Likely: likelyCodes[c] || compLikely[c] || commandLikely[c],
 	}
 }

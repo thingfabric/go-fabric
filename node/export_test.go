@@ -180,3 +180,6 @@ func ReachEvicted(n *Node, id datatype.SessionID, cause operational.EvictionCaus
 
 // ReachSessionClosed hands the reachability recorder a session's close.
 func ReachSessionClosed(n *Node, info SessionInfo) { n.reachRec.sessionClosed(info) }
+
+// CommandSignal hands e to n's command recorder, as the bridge does.
+func CommandSignal(n *Node, e pairsignal.Event) { n.cmdRec.signal(e) }

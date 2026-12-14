@@ -29,6 +29,12 @@ const (
 	// ([Report].Reachability): on the device side a fabric, on the
 	// controller a commissioned node.
 	KindReachability Kind = "reachability"
+	// KindComposition is the device side's record of its composition
+	// changes and their delivery ([Report].Composition).
+	KindComposition Kind = "composition"
+	// KindCommand is the device side's record of the Invokes and Writes
+	// one endpoint received ([Report].Command).
+	KindCommand Kind = "command"
 )
 
 // Role is the side a report was recorded on.
@@ -99,6 +105,10 @@ type Report struct {
 	Commissionee *Commissionee `json:"commissionee,omitempty"`
 	// Reachability is the body of a [KindReachability] report.
 	Reachability *Reachability `json:"reachability,omitempty"`
+	// Composition is the body of a [KindComposition] report.
+	Composition *Composition `json:"composition,omitempty"`
+	// Command is the body of a [KindCommand] report.
+	Command *CommandRecord `json:"command,omitempty"`
 	// Steps are the operation's timeline: its steps in the order they
 	// started.
 	Steps []Step `json:"steps"`

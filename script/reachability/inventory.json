@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11682,
-  "initializers": 403,
+  "entry_points": 11698,
+  "initializers": 404,
   "entry_packages": [
     ".",
     "bdx",
@@ -324,9 +324,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28639,
-    "reachable": 22090,
-    "whitelisted": 6530,
+    "total_exported": 28734,
+    "reachable": 22181,
+    "whitelisted": 6534,
     "unreachable": 19
   },
   "by_package": [
@@ -2885,6 +2885,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/transition_reporting_test.go",
       "line": 103
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestCommandTargets",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/cmdsignal_test.go",
+      "line": 45
     },
     {
       "package": "bridge",
@@ -8576,6 +8583,20 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/case_established_r5_test.go",
       "line": 179
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestSignalInvokeAndWrite",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/cmdsignal_test.go",
+      "line": 128
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestSignalRefusedAndNamed",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/cmdsignal_test.go",
+      "line": 187
     },
     {
       "package": "bridge",
@@ -38137,6 +38158,13 @@
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade_types.go",
       "line": 50
+    },
+    {
+      "package": "node",
+      "identifier": "CommandSignal",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/export_test.go",
+      "line": 185
     },
     {
       "package": "node",
