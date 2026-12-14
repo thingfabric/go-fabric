@@ -692,7 +692,8 @@ Konzept `docs/concept-v14-pairing-report.md`, Fakten `notes/reads/2026-12-14-fac
 
 | Frage | Optionen | Wahl | Grund | Kosten der Umkehr |
 | --- | --- | --- | --- | --- |
-| Ort | in `diag` / neues Paket `pairreport` | `pairreport` (öffentlich) | eigenes Schema, eigener Lebenszyklus; `diag` bleibt Momentaufnahme | Paket-Umzug, Bruch vor v1.0.0 |
+| Ort | in `diag` / `pairreport` / allgemeiner Rahmen | `diagreport` mit `Kind` (Owner wählte den Rahmen, 2026-12-14; Name meine Wahl) | ein Mechanismus für alle Vorgänge (Konzept §H); `diag`/`diagevent` bleiben Momentaufnahme und Ereignisring, der Name reiht sich ein | Paket-Umbenennung, Bruch |
+| Umfang v0.40.0 | Rahmen + Koppeln / + Erreichbarkeit / alle Arten | alle Arten (Owner; meine Empfehlung war Rahmen + Koppeln, um das Release klein zu halten — Gründe auf Record) | — | — |
 | Katalog | 12 grobe / ~25 feine Codes | fein (Fakten-Notiz §2) | ein Code je Verantwortung und Nutzerschritt; die UI gruppiert | Codes zusammenlegen = Bruch im Schema |
 | Debug-Mitschnitt | nur auf Wunsch / immer während eines Versuchs | immer | Kopplungen sind selten; der Fehlschlag ist nicht wiederholbar | Option nachrüsten |
 | Bereinigung des Logs | Regex über Text / typisierte Attribute an der Quelle | Attribute | Regex verfehlt freie Texte (Fakten-Notiz §3.2) | gering |

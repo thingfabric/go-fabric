@@ -1,4 +1,6 @@
-# Brief PR-A — pairing report, controller side (concept v14)
+# Brief PR-A — diagnostic report frame + pairing, controller side (concept v14)
+
+**Changed 2026-12-14 (owner):** the package is the general frame `diagreport/` (concept §H), not `pairreport/`. Pairing is its first `Kind`; the frame must carry the later kinds of §H (reachability, composition, command, ota, camera, startup) without a break — design the envelope, recorder, log capture, redaction, variants, retention and the per-kind classifier interface for them, but implement only `pairing`. Facade names follow: `Controller.DiagnosticReports(kind)`, `DiagnosticReport(id)`, `OnDiagnosticReport` (or a better shape — record it). Wherever this brief says `pairreport`, read `diagreport`.
 
 Branch `feat/pairing-report`, worktree `../go-fabric-pairreport`, base v0.39.0 (43355a07). Release target v0.40.0 (PR-B, the node side, follows on the same branch or a stacked one — not in this brief).
 

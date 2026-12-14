@@ -1,4 +1,4 @@
-# Konzept v14 — Kopplungsbericht und Fehlerbehebung beim Koppeln
+# Konzept v14 — Diagnoseberichte: Koppeln, Erreichbarkeit, Zusammensetzung, OTA, Kamera, Start
 
 Stand 2026-12-14, nach v0.39.0 (43355a07). Ziel-Release: v0.40.0. Owner-Auftrag (2026-12-14):
 Jeder Kopplungsversuch wird aufgezeichnet, ausführlicher als das normale
@@ -231,3 +231,27 @@ Codes im Modul, Texte in der UI; Issue-URL beim Host; neues öffentliches Paket
 `pairreport`; der feinere Katalog nach der Fakten-Notiz (rund 25 statt 12 Codes —
 die UI gruppiert nach Verantwortung). Sie gehen beim Start der Welle in den Wellenplan unter
 „Angenommene Entscheidungen“.
+
+## H. Erweiterung: ein Rahmen für alle Vorgänge (Owner 2026-12-14)
+
+Der Kopplungsbericht ist die erste Art eines allgemeinen **Diagnoseberichts**.
+Paket `diagreport/` (statt `pairreport/`): Rahmen = Umschlag (Schema
+`go-fabric.diagreport/v1`, `Kind`, Kopf, Umgebung, Zeitlinie, Nachrichten,
+Log-Mitschnitt, Diagnose), Recorder mit versuchsgebundenem Debug-Mitschnitt,
+Bereinigung an der Quelle, zwei Fassungen, Aufbewahrung je Art, Klassifikator
+je Art hinter einer Schnittstelle. Jede Art bringt ihren Katalog.
+
+| Art | Rolle | Auslöser | Inhalt über den Rahmen hinaus | Hilfe |
+| --- | --- | --- | --- | --- |
+| `pairing` | beide | jeder Kopplungsversuch | §D | §D.2 |
+| `reachability` | beide | laufend (Ring auf `diagevent`), Bericht auf Abruf oder bei „offline“-Übergang | je Fabric/Node: Sessions, Subscriptions (Intervalle, letzte Meldung, Abbruchgrund), Adressen mit Ergebnis, mDNS-Verkehr, Resumption, CASE-Versuche, ICD | Controller/Hub neu starten, IPv6, mDNS-Reflektor, Border-Router, Gerät aufwecken |
+| `composition` | Gerät | Reassemble; auf Abruf | Zusammensetzung vorher/nachher, PartsList/ConfigurationVersion, Lesezugriffe der Controller danach | Ökosystem-Verhalten bei neuen Bridged Devices |
+| `command` | Gerät | auf Abruf, Ring je Endpoint | letzte Befehle/Schreibzugriffe mit IM-Status, Laufzeit, Host-Port-Antwort | Host-Mapping vs. Matter-Ablehnung (richtiges Repository) |
+| `ota` | beide | jeder Update-Vorgang | Query/Apply, BDX-Blöcke, Zustimmung, Image-Prüfung | Neustart, Akku/ICD, Speicher |
+| `camera` | Controller | jede Stream-Sitzung | Transport-/WebRTC-Aushandlung, Codec | Netz/NAT, Codec |
+| `startup` | beide | jeder Start, Selbsttest | Schnittstellen, IPv6, Multicast-Beitritt, Port-Bindung, Store-Schema/Migration/Sperren | Host konfigurieren |
+
+Reihenfolge der Wellen, alle in **v0.40.0** (Owner): A Rahmen + Koppeln
+(Controller) → B Koppeln (Gerät) → C Erreichbarkeit → D Zusammensetzung +
+Befehle → E OTA + Kamera → F Start/Store. Jede Art beginnt mit einer
+Fable-Fakten-Notiz zu ihren Signalen. Server und UI danach, generisch über `Kind`.
