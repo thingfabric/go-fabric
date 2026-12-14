@@ -102,6 +102,10 @@ type commissioningHost struct {
 	announcedMu            sync.Mutex
 	announcedMode          uint8  // CM of the published commissionable record; 0 none
 	announcedDiscriminator uint16 // its discriminator
+
+	// onWindow is the pairing recorder's view of every transition
+	// (pairRecorder.window); nil: none.
+	onWindow func(*bridge.CommissioningWindow)
 }
 
 // wireCommissioningWindow builds the window, gives it to the bridge and the
@@ -139,8 +143,12 @@ func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store
 	window.OnTransition(func() {
 		//nolint:contextcheck // the hook fires on a window transition, outside any request; the announce is bounded by the node's lifetime
 		reopen := h.transition(ctx, window)
-		// The host's observer runs after the facade's handling.
+		// The host's observer runs after the facade's handling, the pairing
+		// recorder after it.
 		h.notifyTransition(window)
+		if h.onWindow != nil {
+			h.onWindow(window)
+		}
 		if reopen && ctx.Err() == nil {
 			// A basic window closed on a node without a fabric: the node's
 			// own window with the configured credentials comes back, as at
@@ -791,6 +799,6 @@ func (n *Node) CloseWindow(ctx context.Context) error {
 	if !n.started.Load() {
 		return ErrNotStarted
 	}
-	n.br.CommissioningWindow().EndCommissioning()
+	n.br.CommissioningWindow().CloseFor(bridge.WindowClosedByHost)
 	return nil
 }

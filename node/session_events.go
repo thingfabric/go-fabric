@@ -81,6 +81,9 @@ func (e *sessionEvents) opened(id datatype.SessionID) {
 	}
 	if n := e.n; n != nil {
 		n.operationalConnected(info.FabricIndex)
+		if n.pairRec != nil {
+			n.pairRec.caseOpened(uint8(info.FabricIndex))
+		}
 	}
 	e.emit("session_opened", info, func(o Observers) func(SessionInfo) { return o.OnSessionOpened })
 	e.mu.Lock()
@@ -145,6 +148,9 @@ func (e *sessionEvents) subscriptionsChanged(id datatype.SessionID) {
 		e.known[id] = info
 	}
 	e.mu.Unlock()
+	if n := e.n; n != nil && n.pairRec != nil && info.Subscriptions > 0 {
+		n.pairRec.subscribed(uint8(info.FabricIndex))
+	}
 	e.emit("subscriptions_changed", info, func(o Observers) func(SessionInfo) { return o.OnSubscriptionsChanged })
 }
 

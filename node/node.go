@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/sqlitestore"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/diagrecord"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	obs "thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/serialqueue"
@@ -164,6 +165,12 @@ type Node struct {
 	// sessionEvents turns session and subscription changes into the
 	// Observers' session hooks (sessions_events.go).
 	sessionEvents sessionEvents
+	// captures are the running pairing recorders the logger's handler
+	// copies records to; reports keeps the diagnostic reports, pairRec
+	// records the commissionee side (diagreport.go).
+	captures *diagrecord.Hub
+	reports  *diagrecord.Keeper
+	pairRec  *pairRecorder
 	// healthListeners and otaStatusListeners are the host's On…
 	// callbacks of the health probe and the OTA provider, in registration
 	// order. Every node event follows the one callback rule (ADR 0025
@@ -332,9 +339,15 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
 	}
+	// The pairing recorder's capture: while an attempt runs, every record
+	// of the node's logger down to Debug is copied to it, whatever the
+	// host's level (internal/diagrecord, node/diagreport.go).
+	captures := &diagrecord.Hub{}
+	cfg.Logger = slog.New(diagrecord.NewHandler(cfg.Logger.Handler(), captures))
 	cfg.Clock = clock.Or(cfg.Clock)
 	n := &Node{
-		cfg: cfg, logger: cfg.Logger, advertiser: hostAdvertiser(cfg.Network.MDNS), callbacks: newCallbackQueue(cfg.Clock, cfg.Logger), bootReason: cfg.BootReason,
+		captures: captures,
+		cfg:      cfg, logger: cfg.Logger, advertiser: hostAdvertiser(cfg.Network.MDNS), callbacks: newCallbackQueue(cfg.Clock, cfg.Logger), bootReason: cfg.BootReason,
 		attestationErr: attestationErr, lifecycle: make(chan struct{}, 1),
 		store: cfg.Store.spec(),
 	}
@@ -357,6 +370,11 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 		return nil, err
 	}
 	n.store.Credentials = n.st
+	// The kept diagnostic reports, and the report of an attempt a restart
+	// interrupted under an armed fail-safe.
+	if err := n.loadDiagnosticReports(ctx); err != nil {
+		return nil, err
+	}
 	n.persisted = persisted{st: n.st, logger: n.logger, salt: uniqueIDRotationSalt(cfg.RotateUniqueIDs)}
 	n.nonVolatile = &nonVolatile{n: n}
 	n.endpoints = cfg.endpointState(n.persisted)
@@ -512,6 +530,7 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 		return nil, err
 	}
 	n.sessionEvents.n = n
+	n.wirePairRecorder()
 	n.wireICD()
 
 	// --- the commissioning window (main.go:329-360 at b4ea1f96^) ---------------------
@@ -526,6 +545,10 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 		responderParams: n.sec.responderParams, life: n.life,
 		ble: cfg.Network.hasBLE(), clk: clock.Or(n.cfg.Clock),
 		onDemand: cm.WindowOnDemand,
+	}
+	if rec := n.pairRec; rec != nil {
+		h := n.window
+		h.onWindow = func(w *bridge.CommissioningWindow) { rec.window(w, h) } //nolint:contextcheck // a kept report is written under the node's lifetime (keepReport), not a caller's context
 	}
 	if cm.RotatingDeviceID {
 		n.window.rotatingID = (&rotatingDeviceID{st: n.st, logger: n.logger}).next
@@ -1828,6 +1851,9 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) error {
 	}
 	n.sec.pase.Stop()
 	n.window.stop()
+	// After the fail-safe's expiry above: an attempt still running ends as
+	// shut down, and its report is kept while the store is open.
+	n.pairRec.stop() //nolint:contextcheck // a kept report is written under the node's lifetime (keepReport), not a caller's context
 	n.sec.casep.StopReaper()
 	n.sec.sessions.StopReaper()
 	n.sec.subs.Stop()
