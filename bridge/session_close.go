@@ -537,9 +537,10 @@ func (b *Bridge) closeSecureSessionsForShutdown() {
 // the peer just closed with CloseSession: matter.js ends the fail-safe
 // context when the session it was armed over is closed by the peer
 // (packages/protocol/src/common/FailsafeContext.ts:77-86 at db91886c),
-// connectedhomeip when the PASE session is released
-// (src/app/server/CommissioningWindowManager.cpp:623-637 at 6170af84).
-// A fail-safe armed over CASE is the expirer's to leave alone.
+// an administrator's CASE session included; connectedhomeip when the PASE
+// session is released (src/app/server/CommissioningWindowManager.cpp:623-637
+// at 6170af84). Only a PASE session's close reaches the expirer, as in
+// connectedhomeip (notes/parity/by_design.md BD-chip-FailSafeEndsOnPASECloseOnly).
 func (b *Bridge) expireFailSafeOnPASEClosed() {
 	w := b.CommissioningWindow()
 	if w == nil || w.failSafeExpirer == nil {

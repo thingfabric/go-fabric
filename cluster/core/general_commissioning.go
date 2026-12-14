@@ -1462,13 +1462,16 @@ func (g *GeneralCommissioning) expireFailSafeArmedOverPASE(ctx context.Context) 
 
 // expireFailSafeOnPASEClosed ends a fail-safe armed over a PASE session
 // once the peer closed that session with CloseSession, with the rollback
-// its timeout runs; a fail-safe armed over CASE is left alone. Mirrors
-// matter.js packages/protocol/src/common/FailsafeContext.ts:77-86 at
-// db91886c (the context ends through #failSafeExpired when the session it
-// was armed over is closed by the peer, unless the fail-safe completed)
-// and connectedhomeip CommissioningWindowManager::OnSessionReleased →
-// ExpireFailSafeIfArmed (src/app/server/CommissioningWindowManager.cpp:623-637
-// at 6170af84). Only the peer's CloseSession ends it here, as in matter.js;
+// its timeout runs. matter.js ends the fail-safe context when the session
+// it was armed over is closed by the peer, unless the fail-safe completed
+// (packages/protocol/src/common/FailsafeContext.ts:77-86 at db91886c) —
+// for an administrator's CASE session too (:54, :85). The exemption of a
+// fail-safe armed over CASE follows connectedhomeip, whose
+// CommissioningWindowManager::OnSessionReleased → ExpireFailSafeIfArmed is
+// the PASE session's delegate only
+// (src/app/server/CommissioningWindowManager.cpp:623-637 at 6170af84):
+// a deliberate divergence, notes/parity/by_design.md BD-chip-FailSafeEndsOnPASECloseOnly.
+// The trigger is the peer's CloseSession only, as in matter.js;
 // connectedhomeip expires on any release of the PASE session.
 func (g *GeneralCommissioning) expireFailSafeOnPASEClosed(ctx context.Context) {
 	g.mu.Lock()

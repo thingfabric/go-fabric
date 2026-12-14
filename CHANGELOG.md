@@ -31,7 +31,7 @@ pseudo-version of `main`.
 
 ### Fixed
 
-- `bridge`, `cluster/core`: the peer's CloseSession on the PASE session a fail-safe was armed over ends the fail-safe at once, with the rollback its timeout runs (cause `session-closed`), as matter.js and connectedhomeip do; before, it ran to its timer. A fail-safe armed over CASE is left alone.
+- `bridge`, `cluster/core`: the peer's CloseSession on the PASE session a fail-safe was armed over ends the fail-safe at once, with the rollback its timeout runs (cause `session-closed`), as matter.js and connectedhomeip do; before, it ran to its timer. A fail-safe an administrator armed over CASE is left alone, as connectedhomeip leaves it (matter.js would end it on that CASE session's close too; `by_design.md` BD-chip-FailSafeEndsOnPASECloseOnly).
 
 ## [0.39.0] — 2026-12-13
 

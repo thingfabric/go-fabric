@@ -14,8 +14,8 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 | Checked at their own `at <sha>`, the pin | 2591 |
 | **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 3079 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 668 |
-| Drift-checked (the sentence names a name the file contains) | 5477 |
-| Hard-checked only | 6670 |
+| Drift-checked (the sentence names a name the file contains) | 5476 |
+| Hard-checked only | 6671 |
 | **Hard errors** | 0 |
 | **Drift** | 386 |
 
@@ -42,9 +42,9 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 | A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 624 |
 | … checked at another matter.js commit | 313 |
 | … with a hard error at the commit it was checked at | 3 |
-| A bare line part after a .ts citation or after no file (not checked) | 3300 |
-| A chip citation (a chip source in a sentence naming chip or connectedhomeip) | 1908 |
-| … naming a commit that is no matter.js commit | 979 |
+| A bare line part after a .ts citation or after no file (not checked) | 3302 |
+| A chip citation (a chip source in a sentence naming chip or connectedhomeip) | 1909 |
+| … naming a commit that is no matter.js commit | 980 |
 | … at a commit other than the harness commit `6170af84` (Makefile CHIP_TEST_IMAGE_COMMIT) | 5 |
 
 | chip commit | chip citations |

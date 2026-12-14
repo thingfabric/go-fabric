@@ -16,8 +16,9 @@ import (
 // the fail-safe context on the arming session's closedByPeer
 // (packages/protocol/src/common/FailsafeContext.ts:77-86 at db91886c) and
 // connectedhomeip on the PASE session's release
-// (src/app/server/CommissioningWindowManager.cpp:623-637 at 6170af84). A
-// fail-safe armed over CASE is left alone.
+// (src/app/server/CommissioningWindowManager.cpp:623-637 at 6170af84). The
+// CASE case is connectedhomeip's: a fail-safe armed over CASE is left
+// alone, where matter.js would end it too (by_design BD-chip-FailSafeEndsOnPASECloseOnly).
 func TestFailSafeEndsWhenThePeerClosesThePASESession(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
