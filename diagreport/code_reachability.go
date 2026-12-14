@@ -54,15 +54,15 @@ var reachabilityFindings = []Code{CodeIPv6LinkLocalOnly, CodeClockImplausible, C
 
 // The reachability report's guided steps.
 var (
-	hintPairAgainEcosystem = StepHint{"pair-again-ecosystem", "Pair the device again in the ecosystem that removed it, if that was not intended."}
+	hintPairAgainEcosystem = StepHint{"pair-again-ecosystem", "Pair the device again with the ecosystem whose fabric was removed, if the removal was not intended; the report names who removed it."}
 	hintSeePairingReport   = StepHint{"see-pairing-report", "The pairing did not finish: see the pairing report of that attempt."}
 	hintNone               = StepHint{"none", "Nothing to do: the controller reconnects on its own."}
 	hintPairAgainLost      = StepHint{"pair-again-lost", "If an ecosystem lost this device (a reset of its hub or app), pair the device again there."}
-	hintRejectReason       = StepHint{"reject-reason", "Act on the reason this device gave for the rejection (certificate chain, signature, resumption); a certificate valid only in the future is a clock problem."}
-	hintRestartHub         = StepHint{"restart-hub", "Restart the ecosystem's hub or controller, or wait: a controller may wait up to an hour before it tries again."}
+	hintRejectReason       = StepHint{"reject-reason", "Act on the reason this device gave for the rejection (certificate chain, signature, resumption); this device does not reject a certificate for its validity period, so its clock is not the cause."}
+	hintRestartHub         = StepHint{"restart-hub", "Restart the ecosystem's hub or controller, or wait: a controller may wait an hour or more (up to about 90 minutes) before it tries again."}
 	hintOneNetwork         = StepHint{"one-network", "Check that the hub and this device are on one network, with IPv6 and multicast passing."}
 	hintAdvertisedAddrs    = StepHint{"advertised-addresses", "Check the addresses this device advertises: the controller must be able to route to one of them."}
-	hintFirewallUDP        = StepHint{"firewall-udp", "Check that no firewall blocks the Matter UDP port (5540) in either direction."}
+	hintFirewallUDP        = StepHint{"firewall-udp", "Check that no firewall blocks the Matter UDP port (5540 by default; the report's addresses show the one in use) in either direction."}
 	hintReturnPath         = StepHint{"return-path", "This device's answers do not reach the controller: check the return path (asymmetric routing, the source address, a firewall on the way back)."}
 	hintControllerLoop     = StepHint{"controller-loop", "A controller opens sessions in a loop: restart it; if it repeats, report it to the ecosystem."}
 	hintRestartedWait      = StepHint{"restarted-wait", "Wait for the controller's next attempt, or restart the hub; this device announced itself again after its restart."}
@@ -138,7 +138,7 @@ var reachCatalogue = map[Code]entry{
 		steps: []StepHint{hintControllerLoop},
 	},
 	CodeSessionEvicted: {
-		responsibility: ResponsibilityNone, summary: "This device closed a controller's oldest session: the controller held more sessions than the per-peer limit.",
+		responsibility: ResponsibilityNone, summary: "This device closed a controller's least recently used session to stay within a session limit (per peer, or the full session table).",
 		steps: []StepHint{hintNone},
 	},
 	CodeNodeRestarted: {

@@ -47,7 +47,7 @@ func (reachabilityClassifier) Classify(r *Report) Diagnosis {
 // The ambiguities a reachability report states rather than resolves
 // (fact note §3.2, "Cannot be told apart").
 const (
-	ambiguityControllerSilent = "From this device, a controller that is off, one that waits out its own backoff (up to an hour) and one that cannot reach this device without even resolving it look the same."
+	ambiguityControllerSilent = "From this device, a controller that is off, one that waits out its own backoff (an hour or more) and one that cannot reach this device without even resolving it look the same."
 	ambiguitySessionLost      = "From the controller, a device that dropped the session and one that restarted without its StartUp event reaching the controller look the same."
 	ambiguityNotOnFabric      = "Why the device no longer holds the fabric is not visible: removal by another administrator, removal at the device, a factory reset and lost storage are the same on the wire."
 	ambiguityEcosystem        = "What an ecosystem decides in its cloud or app is not visible to this device."
