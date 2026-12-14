@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11668,
+  "entry_points": 11682,
   "initializers": 403,
   "entry_packages": [
     ".",
@@ -324,9 +324,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28626,
-    "reachable": 22083,
-    "whitelisted": 6524,
+    "total_exported": 28639,
+    "reachable": 22090,
+    "whitelisted": 6530,
     "unreachable": 19
   },
   "by_package": [
@@ -5580,6 +5580,20 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscribe_stop_unanswered_chunk_test.go",
       "line": 29
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestMarkPeerCancel",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/reachsignal_test.go",
+      "line": 18
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestMarkPeerCancelWithoutRecorder",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/reachsignal_test.go",
+      "line": 59
     },
     {
       "package": "bridge",
@@ -21966,14 +21980,14 @@
       "identifier": "PairingPhase",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1331
+      "line": 1332
     },
     {
       "package": "controller",
       "identifier": "PairingStep",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1327
+      "line": 1328
     },
     {
       "package": "controller",
@@ -22001,7 +22015,14 @@
       "identifier": "ReachProbe",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/export_diag_test.go",
-      "line": 16
+      "line": 17
+    },
+    {
+      "package": "controller",
+      "identifier": "ReachRecorded",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/export_diag_test.go",
+      "line": 25
     },
     {
       "package": "controller",
@@ -22208,6 +22229,13 @@
     },
     {
       "package": "controller",
+      "identifier": "TestReachRecorderAddressesPerNode",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/diagreport_reach_internal_test.go",
+      "line": 20
+    },
+    {
+      "package": "controller",
       "identifier": "TestRecorderMessages",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/diagreport_internal_test.go",
@@ -22372,7 +22400,7 @@
       "identifier": "WatchingICD",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/export_diag_test.go",
-      "line": 12
+      "line": 13
     },
     {
       "package": "controller",
@@ -37783,6 +37811,13 @@
     },
     {
       "package": "mdns",
+      "identifier": "TestResponderObserverInterfaceChange",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/observe_test.go",
+      "line": 158
+    },
+    {
+      "package": "mdns",
       "identifier": "TestResponderObserverReportsAnnouncementsAndQueries",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/observe_test.go",
@@ -37794,6 +37829,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/observe_test.go",
       "line": 90
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestResponderObserversOutsideTheLock",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/observe_test.go",
+      "line": 117
     },
     {
       "package": "mdns",
@@ -41020,7 +41062,7 @@
       "identifier": "TestEvictionCauseString",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/operational/manager_evicted_test.go",
-      "line": 116
+      "line": 125
     },
     {
       "package": "secure/operational",
@@ -41069,7 +41111,7 @@
       "identifier": "TestOnSessionEvictedNamesTheFullTable",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/operational/manager_evicted_test.go",
-      "line": 86
+      "line": 95
     },
     {
       "package": "secure/operational",

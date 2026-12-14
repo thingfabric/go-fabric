@@ -216,8 +216,8 @@ and on their own when the peer goes offline.
 | | Node (`RoleDevice`) | Controller (`RoleController`) |
 | --- | --- | --- |
 | On demand | `Node.DiagnoseReachability(ctx, fabricIndex)` | `Controller.DiagnoseReachability(ctx, node)` |
-| On its own | a fabric's subscriptions all ended (unacknowledged report or closed session) and no Sigma1 and no session followed within their maximum interval (at least a minute); a fabric removed | the node waits for its operational record (`WaitingForDeviceDiscovery`), sent a Leave event, or answered Sigma1 with NoSharedTrustRoots — once per offline episode |
-| Records | each subscription with its negotiated intervals, last acknowledged report and end reason (`peer-cancel`, `peer-refused`, `report-unacknowledged`, `session-closed`, `fabric-removed`, `subject-reads-nothing`); CASE sessions with their close reason (`peer-closed`, `evicted-per-peer`, `evicted-table-full`, `idle`, `fabric-removed`, `noc-updated`); every Sigma1 and the node's CASE rejections; the peer-loss sweep; AddNOC, UpdateNOC and RemoveFabric with the accessing fabric and its ecosystem; the fail-safe's rollback; the operational record's publication, its announcements and goodbyes per interface with their reach, and the queries for it | CASE sessions established, closed and lost; the StatusReports a handshake was answered with (NoSharedTrustRoots, InvalidParam, Busy) and CloseSession; contact attempts; the address monitor's probes; the operational record appearing and leaving DNS-SD; connection states; StartUp, ShutDown and Leave events; the subscription's state; ICD Check-Ins |
+| On its own | a fabric's subscriptions all ended (unacknowledged report, closed session or an UpdateNOC) and no Sigma1 for that fabric and no session of it followed within their maximum interval (at least a minute) — another fabric's controller connecting does not count; a fabric removed | the node waits for its operational record (`WaitingForDeviceDiscovery`) — a registered Long Idle Time ICD only once its expected Check-In was missed —, sent a Leave event, or answered Sigma1 with NoSharedTrustRoots — once per offline episode |
+| Records | each subscription with its negotiated intervals, last acknowledged report and end reason (`peer-cancel`, `peer-refused`, `report-unacknowledged`, `session-closed`, `fabric-removed`, `noc-updated`, `subscription-limit`, `subject-reads-nothing`; a subscription the node re-established after a restart is recorded as established with `reestablished`); CASE sessions with their close reason (`peer-closed`, `evicted-per-peer`, `evicted-table-full`, `idle`, `fabric-removed`, `noc-updated`) and the peer address of their Sigma1; every Sigma1, attributed to the fabric the CASE responder resolved it to (one it resolved to none, and a NoSharedTrustRoots, stay unattributed and decide a verdict only while no other fabric connected, then as likely), and the node's CASE rejections; the peer-loss sweep; AddNOC, UpdateNOC and RemoveFabric with the accessing fabric and its ecosystem; the fail-safe's rollback; the operational record's publication, its announcements and goodbyes per interface with their reach, and the queries for it | CASE sessions established, closed and lost; the StatusReports a handshake was answered with (NoSharedTrustRoots, InvalidParam, Busy) and CloseSession; contact attempts; the address monitor's probes; the operational record appearing and leaving DNS-SD; connection states; StartUp, ShutDown and Leave events; the subscription's state; ICD Check-Ins |
 | Probes | the host's IPv6 addresses, the clock, whether DNS-SD queries are observable, a route to each controller address, and on demand the self-resolve of its own record over multicast | the host's IPv6 addresses, the clock, a route to each node address, and on demand the operational resolve and an empty read on each node address over the session — never on a Long Idle Time ICD |
 
 A RemoveFabric names its remover: the accessing fabric of the command,
@@ -249,16 +249,16 @@ host.
 | `fabric-removed` | The fabric was removed: by another administrator, by itself, or locally. |
 | `fabric-rolled-back` | A fabric added during a pairing was rolled back when the fail-safe expired. |
 | `fabric-noc-updated` | UpdateNOC closed the fabric's sessions. |
-| `sigma1-unknown-fabric` | A controller asked for a fabric this device does not hold. |
+| `sigma1-unknown-fabric` | A controller asked for a fabric this device does not hold; stated as likely, and only while no other fabric's controller connected. |
 | `case-rejected-by-us` | This device rejected the controller's certificate or signature. |
 | `controller-silent` | The subscription ended and no controller came back. |
 | `controller-resolving-not-connecting` | A host resolves this device and does not connect (likely). |
 | `handshake-not-completing` | Sigma1 arrives, Sigma3 never does. |
 | `controller-session-churn` | A controller opens sessions in a loop (three per-peer evictions in ten minutes). |
 | `session-evicted` | The subscription's session was evicted from the session table. |
-| `node-restarted` | This device restarted and no controller has connected since. |
+| `node-restarted` | This device restarted holding the fabric (no AddNOC for it since the start) and no controller of it has connected since. |
 | `subscription-refused-by-peer` | The controller answered a report with an error status. |
-| `mdns-announce-missing` | The host's addresses changed and no announcement followed. |
+| `mdns-announce-missing` | An interface of the host gained an address and no announcement followed there (an interface that only lost addresses owes goodbyes, not an announcement). |
 | `mdns-send-failed` | The last announcement reached no interface. |
 | `mdns-self-unresolvable` | This host cannot resolve its own record over multicast. |
 | `host-no-ipv6` | No usable interface holds an IPv6 address (both roles). |
