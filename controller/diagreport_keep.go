@@ -36,6 +36,10 @@ type reportKeeper struct {
 	st  *store.Store
 	log *slog.Logger
 
+	// saveMu orders the saves: each computes the index it writes under
+	// mu inside saveMu, so the stored index is always the last one; mu is
+	// never held across store I/O.
+	saveMu sync.Mutex
 	mu     sync.Mutex
 	byKind map[diagreport.Kind][]*diagreport.Report
 
@@ -48,9 +52,11 @@ type reportKeeper struct {
 // sectionTimeout bounds a host's section sources for one report.
 const sectionTimeout = 2 * time.Second
 
-// sections runs the host's sources for r's kind, each on a copy of r,
-// bounded by [sectionTimeout]; a panicking source is logged and adds
-// nothing.
+// sections runs the host's sources for r's kind, each on its own copy of
+// r and its own goroutine, bounded by [sectionTimeout]: what a source
+// returns after the bound is dropped, and a source that never returns
+// leaks its goroutine, logged. A panicking source is logged and adds
+// nothing. The sections keep the sources' registration order.
 func (k *reportKeeper) sections(ctx context.Context, r *diagreport.Report) []diagreport.Section {
 	k.srcMu.Lock()
 	srcs := slices.Clone(k.sources[r.Kind])
@@ -60,13 +66,32 @@ func (k *reportKeeper) sections(ctx context.Context, r *diagreport.Report) []dia
 	}
 	ctx, cancel := context.WithTimeout(ctx, sectionTimeout)
 	defer cancel()
-	var out []diagreport.Section
-	for _, src := range srcs {
-		observe.Contain(k.log, "matter.controller.diagreport.observer_panic", "diagnostic_section", func() {
-			out = append(out, (*src)(ctx, r.Clone())...)
-		})
+	type result struct {
+		i        int
+		sections []diagreport.Section
 	}
-	return out
+	results := make(chan result, len(srcs)) // buffered: a late source never blocks
+	for i, src := range srcs {
+		copied := r.Clone()
+		go func() {
+			var out []diagreport.Section
+			observe.Contain(k.log, "matter.controller.diagreport.observer_panic", "diagnostic_section", func() {
+				out = (*src)(ctx, copied)
+			})
+			results <- result{i, out}
+		}()
+	}
+	got := make([][]diagreport.Section, len(srcs))
+	for range srcs {
+		select {
+		case res := <-results:
+			got[res.i] = res.sections
+		case <-ctx.Done():
+			k.log.Warn("matter.controller.diagreport.section_late", slog.String("report", r.ID), slog.Any("err", ctx.Err()))
+			return slices.Concat(got...)
+		}
+	}
+	return slices.Concat(got...)
 }
 
 // addSource registers src for kind.
@@ -92,8 +117,9 @@ func newReportKeeper(st *store.Store, log *slog.Logger) *reportKeeper {
 	return &reportKeeper{st: st, log: log, byKind: map[diagreport.Kind][]*diagreport.Report{}}
 }
 
-// load reads the kept reports from the store; one that does not read is
-// dropped with a log line.
+// load reads the kept reports from the store; one that does not read —
+// a store error on its key, or JSON that does not parse — is dropped with
+// a log line, so one damaged report never stops the controller.
 func (k *reportKeeper) load(ctx context.Context) error {
 	if k.st == nil {
 		return nil
@@ -112,7 +138,8 @@ func (k *reportKeeper) load(ctx context.Context) error {
 	for _, id := range ids {
 		raw, ok, err := k.st.GetSetting(ctx, store.Setting(diagReportKeyPrefix+id))
 		if err != nil {
-			return err
+			k.log.Warn("matter.controller.diagreport.unreadable", slog.String("report", id), slog.Any("err", err))
+			continue
 		}
 		if !ok {
 			continue
@@ -134,6 +161,7 @@ func (k *reportKeeper) add(ctx context.Context, r *diagreport.Report) {
 	if r.Outcome == diagreport.OutcomeSucceeded {
 		r = r.Compacted()
 	}
+	k.saveMu.Lock()
 	k.mu.Lock()
 	list := append([]*diagreport.Report{r}, k.byKind[r.Kind]...)
 	var dropped []*diagreport.Report
@@ -149,6 +177,7 @@ func (k *reportKeeper) add(ctx context.Context, r *diagreport.Report) {
 			k.log.Warn("matter.controller.diagreport.not_saved", slog.String("report", r.ID), slog.Any("err", err))
 		}
 	}
+	k.saveMu.Unlock()
 	k.listeners.Emit(k.log, "matter.controller.diagreport.observer_panic", "diagnostic_report", r.Summary())
 }
 

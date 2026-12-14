@@ -75,10 +75,10 @@ type Step struct {
 	Name   string
 	Phase  StepPhase
 	Err    error
-	// Evidence is what the step's responses said ([StepEvidence]), on the
+	// Data is what the step's responses said ([StepData]), on the
 	// report that ends a step of the flow; nil on a Started report and
 	// for a step that gathered none.
-	Evidence *StepEvidence
+	Data *StepData
 }
 
 // The names of the two steps before the flow and the one after it, this
@@ -90,9 +90,9 @@ const (
 )
 
 // report calls the progress hook, if any.
-func (o *Options) report(number, sub uint8, name string, phase StepPhase, err error, ev *StepEvidence) {
+func (o *Options) report(number, sub uint8, name string, phase StepPhase, err error, ev *StepData) {
 	if o.Progress != nil {
-		o.Progress(Step{Number: number, Sub: sub, Name: name, Phase: phase, Err: err, Evidence: ev})
+		o.Progress(Step{Number: number, Sub: sub, Name: name, Phase: phase, Err: err, Data: ev})
 	}
 }
 
@@ -114,16 +114,16 @@ func ReportDiscovery(progress func(Step), phase StepPhase, err error) {
 	}
 }
 
-// StepEvidence is what a step's responses said beside its error: the
+// StepData is what a step's responses said beside its error: the
 // codes a device answered that the step's error keeps only as text, as
 // matter.js's errors do (WifiNetworkSetupFailedError carries the debug
 // text, not the networkingStatus; ControllerCommissioningFlow.ts:1803-1806
 // at db91886c). It is the typed sub-status chip's CompletionStatus
 // carries (src/controller/CommissioningDelegate.h:179-200 at 6170af84).
-// A [Step] report that ends a step carries the evidence the step
+// A [Step] report that ends a step carries the data the step
 // gathered, nil when it gathered none; the controller's diagnostic report
 // reads it (diagreport.StepData).
-type StepEvidence struct {
+type StepData struct {
 	// NetworkCommand is the NetworkCommissioning command the network
 	// fields answer: "addOrUpdateWiFiNetwork", "addOrUpdateThreadNetwork"
 	// or "connectNetwork".
@@ -146,17 +146,17 @@ type StepEvidence struct {
 	CommissionedFabrics *uint8
 	SupportedFabrics    *uint8
 	// Attestation is the attestation step's verdict.
-	Attestation *AttestationEvidence
+	Attestation *AttestationData
 	// ReconnectProbe is the device's last network state the reconnect
 	// probe read (reconnect_probe.go), "" when it read none.
 	ReconnectProbe string
 }
 
-// AttestationEvidence is the attestation step's verdict: the findings the
+// AttestationData is the attestation step's verdict: the findings the
 // policy judged, the validator's test-root and test-signer marks, whether
 // the policy accepted, and the device's DAC and PAI (DER; certificates
 // are public).
-type AttestationEvidence struct {
+type AttestationData struct {
 	Findings     []attestation.Finding
 	TestPAA      bool
 	TestCDSigner bool
@@ -164,18 +164,18 @@ type AttestationEvidence struct {
 	DAC, PAI     []byte
 }
 
-// noteEvidence edits the evidence of the step that runs.
-func (f *flow) noteEvidence(edit func(*StepEvidence)) {
+// noteData edits the data of the step that runs.
+func (f *flow) noteData(edit func(*StepData)) {
 	f.evMu.Lock()
 	defer f.evMu.Unlock()
 	if f.ev == nil {
-		f.ev = &StepEvidence{}
+		f.ev = &StepData{}
 	}
 	edit(f.ev)
 }
 
-// takeEvidence is the evidence gathered since the last take.
-func (f *flow) takeEvidence() *StepEvidence {
+// takeData is the data gathered since the last take.
+func (f *flow) takeData() *StepData {
 	f.evMu.Lock()
 	defer f.evMu.Unlock()
 	ev := f.ev
@@ -185,7 +185,7 @@ func (f *flow) takeEvidence() *StepEvidence {
 
 // noteNetwork records a NetworkCommissioning response.
 func (f *flow) noteNetwork(command string, status netcomm.NetworkCommissioningStatusEnum, errorValue *int32, debug *string) {
-	f.noteEvidence(func(e *StepEvidence) {
+	f.noteData(func(e *StepData) {
 		e.NetworkCommand, e.NetworkingStatus, e.NetworkErrorValue = command, &status, errorValue
 		e.NetworkDebugText = ""
 		if debug != nil {
@@ -196,5 +196,5 @@ func (f *flow) noteNetwork(command string, status netcomm.NetworkCommissioningSt
 
 // noteScan records a ScanNetworks result.
 func (f *flow) noteScan(status netcomm.NetworkCommissioningStatusEnum, results int, matched *bool) {
-	f.noteEvidence(func(e *StepEvidence) { e.ScanStatus, e.ScanResults, e.ScanMatched = &status, &results, matched })
+	f.noteData(func(e *StepData) { e.ScanStatus, e.ScanResults, e.ScanMatched = &status, &results, matched })
 }

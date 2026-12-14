@@ -118,9 +118,14 @@ type Report struct {
 	Compact bool `json:"compact,omitempty"`
 	// Truncated names each section the size cap shortened.
 	Truncated []Truncation `json:"truncated,omitempty"`
-	// Salt keys the hashes of [Report.Public]: one value per report, so a
-	// hash is stable within the report and unrelated across reports. The
-	// public rendering omits it.
+	// Salt keys the hashes of [Report.Public]: one random value per
+	// report, so a hash is stable within the report and unrelated across
+	// reports, and a public variant rendered later from the stored full
+	// report carries the same hashes. The public rendering omits it. The
+	// full variant carries it: whoever holds a full report can link the
+	// public variant's hashes back to its values — which the full report
+	// shows anyway. The full variant is for the host, its operator and an
+	// assistant they trust; what is shared further is the public one.
 	Salt []byte `json:"salt,omitempty"`
 }
 
@@ -169,11 +174,15 @@ type Input struct {
 	Network string `json:"network"`
 	// WiFiSSID is the Wi-Fi network's name (never its credentials).
 	WiFiSSID string `json:"wifi_ssid,omitempty"`
-	// ThreadChannel and ThreadActiveTimestamp are the only fields of the
-	// Thread dataset a report keeps: an allow-list, so the network key and
-	// the PSKc stay out.
+	// ThreadChannel, ThreadActiveTimestamp, ThreadNetworkName and
+	// ThreadExtPANID (hex) are the only fields of the Thread dataset a
+	// report keeps: an allow-list, so the network key and the PSKc stay
+	// out. The public variant hashes the name and the Extended PAN ID,
+	// as it does the Wi-Fi SSID, and with them every text that names them.
 	ThreadChannel         *uint16 `json:"thread_channel,omitempty"`
 	ThreadActiveTimestamp *uint64 `json:"thread_active_timestamp,omitempty"`
+	ThreadNetworkName     string  `json:"thread_network_name,omitempty"`
+	ThreadExtPANID        string  `json:"thread_ext_pan_id,omitempty"`
 	// SearchTimeoutMS and CommissionTimeoutMS are the attempt's bounds in
 	// milliseconds, 0 for none.
 	SearchTimeoutMS     int64 `json:"search_timeout_ms,omitempty"`

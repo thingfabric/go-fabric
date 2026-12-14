@@ -157,9 +157,9 @@ type transitionFunc func(ctx context.Context, addr exchange.PeerAddress, concurr
 
 // flow is ControllerCommissioningFlow (:312-2141).
 type flow struct {
-	// evMu guards ev, the running step's evidence (progress.go).
+	// evMu guards ev, the running step's data (progress.go).
 	evMu sync.Mutex
-	ev   *StepEvidence
+	ev   *StepData
 
 	c          *Commissioner
 	log        *slog.Logger
@@ -216,7 +216,7 @@ type flow struct {
 
 func newFlow(c *Commissioner, ia *interaction.Interaction, opts Options, address exchange.PeerAddress, challenge []byte, transition transitionFunc) *flow {
 	f := &flow{
-		c: c, log: c.log, ia: ia, opts: opts, fabric: opts.Fabric, address: address,
+		c: c, log: c.logFor(opts), ia: ia, opts: opts, fabric: opts.Fabric, address: address,
 		challenge: append([]byte(nil), challenge...), transition: transition,
 		results:         map[[2]int]stepResult{},
 		reArmBefore:     map[[2]int]bool{},
@@ -439,11 +439,11 @@ func (e *canceledError) Unwrap() []error { return []error{e.cause, e.ctxErr} }
 // report reports the step through Options.Progress ([Step]); a failed
 // step's err is the error the flow returns or, recoverable, goes on after.
 func (f *flow) report(s step, phase StepPhase, err error) {
-	var ev *StepEvidence
+	var ev *StepData
 	if phase != StepStarted {
-		ev = f.takeEvidence()
+		ev = f.takeData()
 	} else {
-		f.takeEvidence() // a step starts without the previous one's
+		f.takeData() // a step starts without the previous one's
 	}
 	f.opts.report(uint8(s.number), uint8(s.sub), s.name, phase, err, ev) //nolint:gosec // step numbers are 0-99 (:536-656)
 }
@@ -658,7 +658,7 @@ func (f *flow) ensureOperationalCredentialsSuccess(what string, r nocResponse) e
 	}
 	f.log.Debug("matter.controller.commissioning.operational_credentials_result", slog.String("context", what), slog.String("status", nocStatusName(r.status)))
 	status := r.status
-	f.noteEvidence(func(e *StepEvidence) { e.NOCCommand, e.NOCStatus = what, &status })
+	f.noteData(func(e *StepData) { e.NOCCommand, e.NOCStatus = what, &status })
 	if r.status == nocStatusOk {
 		return nil
 	}
@@ -794,14 +794,14 @@ func (f *flow) getInitialData(ctx context.Context) (stepResult, error) {
 
 // checkFabricCapacity refuses a device whose fabric table is full: the
 // SupportedFabrics and CommissionedFabrics values GetInitialData read,
-// noted as the step's evidence.
+// noted as the step's data.
 func (f *flow) checkFabricCapacity(supportedValue, commissionedValue spec.Node) error {
 	supported, err1 := spec.DecodeUint[uint8](8)(supportedValue)
 	commissioned, err2 := spec.DecodeUint[uint8](8)(commissionedValue)
 	if err := errors.Join(err1, err2); err != nil {
 		return fmt.Errorf("%w: fabrics: %w", errUnexpectedResponse, err)
 	}
-	f.noteEvidence(func(e *StepEvidence) { e.CommissionedFabrics, e.SupportedFabrics = &commissioned, &supported })
+	f.noteData(func(e *StepData) { e.CommissionedFabrics, e.SupportedFabrics = &commissioned, &supported })
 	if commissioned >= supported {
 		return newError(ErrMaximumCommissionedFabricsReached, fmt.Sprintf("Commissioned fabrics (%d) exceed supported fabrics (%d). Please remove some fabrics before commissioning.", commissioned, supported), nil)
 	}
@@ -1356,11 +1356,11 @@ func (f *flow) deviceAttestation(ctx context.Context) (stepResult, error) {
 		}
 	}
 
-	evidence := &AttestationEvidence{
+	evidence := &AttestationData{
 		Findings: slices.Clone(findings), TestPAA: result.TestPAA, TestCDSigner: result.TestCDSigner,
 		Accepted: len(findings) == 0, DAC: chain[0], PAI: chain[1],
 	}
-	f.noteEvidence(func(e *StepEvidence) { e.Attestation = evidence })
+	f.noteData(func(e *StepData) { e.Attestation = evidence })
 	if len(findings) > 0 {
 		proceed, reason, perr := f.opts.OnAttestationFailure.Resolve(findings, f.log)
 		if perr != nil {
@@ -1564,7 +1564,7 @@ func (f *flow) reconnectWithDevice(ctx context.Context) (stepResult, error) {
 	last := probe.stop()
 	if last != nil {
 		summary := last.summary()
-		f.noteEvidence(func(e *StepEvidence) { e.ReconnectProbe = summary })
+		f.noteData(func(e *StepData) { e.ReconnectProbe = summary })
 	}
 	if err != nil {
 		msg := "Operative reconnection with device failed"

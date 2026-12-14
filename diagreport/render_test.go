@@ -146,7 +146,7 @@ func TestPublicRedaction(t *testing.T) {
 	if !strings.HasPrefix(p.Messages[0].Peer, "link-local-") || !strings.HasSuffix(p.Messages[0].Peer, ":5540") {
 		t.Fatalf("message peer %q", p.Messages[0].Peer)
 	}
-	if !strings.Contains(p.Sections[0].Text, p.Pairing.Input.WiFiSSID) || p.Sections[0].Attrs[0].Value != "light.kitchen" {
+	if !strings.Contains(p.Sections[0].Text, p.Pairing.Input.WiFiSSID) || !strings.HasPrefix(p.Sections[0].Attrs[0].Value, "v-") {
 		t.Fatalf("host section %+v", p.Sections[0])
 	}
 	if again := r.Public(); again.Pairing.Input.WiFiSSID != p.Pairing.Input.WiFiSSID {
@@ -243,5 +243,26 @@ func TestCompactSummaryError(t *testing.T) {
 	var nilReport *diagreport.Report
 	if nilReport.Clone() != nil {
 		t.Fatal("Clone of nil")
+	}
+}
+
+// TestFitBeyondLogAndMessages: a report the log and message cuts cannot
+// bring under the limit loses its host sections, then its steps' data,
+// and one still over the limit says so.
+func TestFitBeyondLogAndMessages(t *testing.T) {
+	t.Parallel()
+	r := sample()
+	r.Sections = append(r.Sections, diagreport.Section{Source: "host", Text: strings.Repeat("s", 4000)})
+	r.Steps[1].Data = &diagreport.StepData{NetworkDebugText: strings.Repeat("d", 4000)}
+	b, _ := r.JSON(diagreport.Full)
+	if !r.Fit(len(b) - 3000) {
+		t.Fatal("nothing cut")
+	}
+	if r.Sections != nil || r.Steps[1].Data == nil {
+		t.Fatalf("sections %d, step data %v", len(r.Sections), r.Steps[1].Data)
+	}
+	r = sample()
+	if !r.Fit(100) || r.Truncated[len(r.Truncated)-1].Section != "over-limit" || r.Steps[1].Data != nil {
+		t.Fatalf("truncated %+v", r.Truncated)
 	}
 }

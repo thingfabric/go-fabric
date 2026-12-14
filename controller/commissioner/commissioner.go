@@ -133,6 +133,11 @@ type Channel interface {
 type Options struct {
 	// Fabric is the fabric to commission into. Required.
 	Fabric *Fabric
+	// Logger, when set, receives this commissioning's log in place of the
+	// commissioner's: PASE and the flow. A host binds it to the attempt
+	// (the controller's diagnostic report does); nil is the
+	// commissioner's logger.
+	Logger *slog.Logger
 	// Passcode is the device's setup passcode. Required.
 	Passcode uint32
 	// NodeID is the node id to assign; 0 draws a random operational node
@@ -383,7 +388,7 @@ func (c *Commissioner) Commission(ctx context.Context, opts Options) (Result, er
 	var session *exchange.Session
 	opts.report(2, 2, StepPASE, StepStarted, nil, nil)
 	if opts.Channel != nil {
-		s, err := c.establishOverChannel(ctx, opts.Channel, opts.Timeout, opts.Passcode)
+		s, err := c.establishOverChannel(ctx, opts.Channel, opts.Timeout, opts.Passcode, c.logFor(opts))
 		if err != nil {
 			_ = opts.Channel.Close(ctx)
 			opts.report(2, 2, StepPASE, StepFailed, err, nil)
@@ -391,7 +396,7 @@ func (c *Commissioner) Commission(ctx context.Context, opts Options) (Result, er
 		}
 		session = s
 	} else {
-		res, err := c.establishFromCandidates(ctx, addressesToCandidates(opts.Addresses, opts.DiscoveryData), opts.Timeout, opts.Passcode, true)
+		res, err := c.establishFromCandidates(ctx, addressesToCandidates(opts.Addresses, opts.DiscoveryData), opts.Timeout, opts.Passcode, true, c.logFor(opts))
 		if err != nil {
 			opts.report(2, 2, StepPASE, StepFailed, err, nil)
 			return Result{}, err
@@ -510,8 +515,8 @@ func (c *Commissioner) closePASE(ctx context.Context, s *exchange.Session, ch Ch
 // matter.js's other half — a BLE close as an address-local failure among
 // a device's candidates (CommissioningConnection.ts) — has no counterpart:
 // a Channel is the attempt's only address here.
-func (c *Commissioner) establishOverChannel(ctx context.Context, ch Channel, timeout time.Duration, passcode uint32) (*exchange.Session, error) {
-	c.log.Info("matter.controller.commissioning.establish_pase", slog.String("peer", ch.Route().String()), slog.String("channel", "ble"))
+func (c *Commissioner) establishOverChannel(ctx context.Context, ch Channel, timeout time.Duration, passcode uint32, log *slog.Logger) (*exchange.Session, error) {
+	log.Info("matter.controller.commissioning.establish_pase", slog.String("peer", ch.Route().String()), slog.String("channel", "ble"))
 	pctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	paired := make(chan struct{})
@@ -525,7 +530,7 @@ func (c *Commissioner) establishOverChannel(ctx context.Context, ch Channel, tim
 		}
 	}()
 	s, err := handshake.PASE(pctx, ch.Exchanges(), ch.Route(), passcode, handshake.PASEOptions{
-		SuppressPeerLoss: true, Logger: c.log,
+		SuppressPeerLoss: true, Logger: log,
 		OnPBKDFParamResponse: func() { discovery.AttemptAnswered(pctx) },
 	})
 	close(paired)
@@ -562,6 +567,15 @@ func (c *Commissioner) establishOverChannel(ctx context.Context, ch Channel, tim
 	return s, nil
 }
 
+// logFor is the logger of one commissioning: opts.Logger, else the
+// commissioner's.
+func (c *Commissioner) logFor(opts Options) *slog.Logger {
+	if opts.Logger != nil {
+		return opts.Logger
+	}
+	return c.log
+}
+
 // EstablishPASE establishes a PASE session without running the flow.
 // Mirrors matter.js ControllerCommissioner.establishPase (:352-376): the
 // candidates, the connection, then ContinueAfterPASE's decision; a session
@@ -571,7 +585,7 @@ func (c *Commissioner) EstablishPASE(ctx context.Context, opts PASEOptions) (*ex
 	if opts.Timeout == 0 {
 		opts.Timeout = DefaultPASETimeout
 	}
-	res, err := c.establishFromCandidates(ctx, addressesToCandidates(opts.Addresses, opts.DiscoveryData), opts.Timeout, opts.Passcode, false)
+	res, err := c.establishFromCandidates(ctx, addressesToCandidates(opts.Addresses, opts.DiscoveryData), opts.Timeout, opts.Passcode, false, c.log)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -593,15 +607,15 @@ func (c *Commissioner) EstablishPASE(ctx context.Context, opts PASEOptions) (*ex
 // gives up is. A device that follows matter.js's PaseServer accepts no
 // second PASE while one is being established or exists (PaseServer.ts:76-86
 // at db021da0), so a losing session is not one to the winner's device.
-func (c *Commissioner) establishFromCandidates(ctx context.Context, devices []*candidate, timeout time.Duration, passcode uint32, suppressPeerLoss bool) (connectionResult, error) {
+func (c *Commissioner) establishFromCandidates(ctx context.Context, devices []*candidate, timeout time.Duration, passcode uint32, suppressPeerLoss bool, log *slog.Logger) (connectionResult, error) {
 	res, err := connectPASE(ctx, connectionConfig{
 		devices: devices,
 		timeout: timeout,
 		clock:   c.ctx.Clock,
-		log:     c.log,
+		log:     log,
 		giveUp:  c.giveUpPASE(ctx),
 		establish: func(actx context.Context, addr *net.UDPAddr, cand *candidate, onPBKDF func()) (*exchange.Session, error) {
-			return c.establishEphemeralNodeSession(actx, addr, passcode, cand, suppressPeerLoss, func() {
+			return c.establishEphemeralNodeSession(actx, addr, passcode, cand, suppressPeerLoss, log, func() {
 				onPBKDF()
 				discovery.AttemptAnswered(actx)
 			})
@@ -617,13 +631,13 @@ func (c *Commissioner) establishFromCandidates(ctx context.Context, devices []*c
 // establishEphemeralNodeSession is #establishEphemeralNodeSession
 // (:413-492): PASE over UDP with the device's TXT session parameters
 // (:454-463); a wrong passcode is handshake.ErrPasscodeMismatch.
-func (c *Commissioner) establishEphemeralNodeSession(ctx context.Context, addr *net.UDPAddr, passcode uint32, cand *candidate, suppressPeerLoss bool, onPBKDF func()) (*exchange.Session, error) {
-	c.log.Info("matter.controller.commissioning.establish_pase", slog.String("peer", addr.String()), slog.String("candidate", cand.identifier))
+func (c *Commissioner) establishEphemeralNodeSession(ctx context.Context, addr *net.UDPAddr, passcode uint32, cand *candidate, suppressPeerLoss bool, log *slog.Logger, onPBKDF func()) (*exchange.Session, error) {
+	log.Info("matter.controller.commissioning.establish_pase", slog.String("peer", addr.String()), slog.String("candidate", cand.identifier))
 	return handshake.PASE(ctx, c.ctx.Exchanges, route.FromUDPAddr(addr), passcode, handshake.PASEOptions{
 		PeerParameters:       txtParameters(cand.device.TXTData),
 		SuppressPeerLoss:     suppressPeerLoss,
 		OnPBKDFParamResponse: onPBKDF,
-		Logger:               c.log,
+		Logger:               log,
 	})
 }
 
@@ -774,7 +788,7 @@ func (c *Commissioner) commissionConnectedNode(ctx context.Context, pase *exchan
 		return Result{}, err
 	}
 	defer c.releaseAddress(address)
-	c.log.Info("matter.controller.commissioning.start", slog.Uint64("node_id", uint64(address.NodeID)), slog.Uint64("fabric_id", uint64(opts.Fabric.FabricID)))
+	c.logFor(opts).Info("matter.controller.commissioning.start", slog.Uint64("node_id", uint64(address.NodeID)), slog.Uint64("fabric_id", uint64(opts.Fabric.FabricID)))
 	mgr := c.ctx.Exchanges
 	if opts.Channel != nil {
 		mgr = opts.Channel.Exchanges()

@@ -473,7 +473,7 @@ func (f *flow) threadScanHint(ctx context.Context, name string, scanMax time.Dur
 		f.noteScan(scan.NetworkingStatus, n, &matched)
 	}
 	if hint != "" {
-		f.log.Warn("matter.controller.commissioning.thread_scan", slog.String("name", name), slog.String("hint", hint))
+		f.log.Warn("matter.controller.commissioning.thread_scan", slog.String("network_name", name), slog.String("hint", hint))
 	}
 	return hint, nil
 }

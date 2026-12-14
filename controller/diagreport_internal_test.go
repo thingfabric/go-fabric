@@ -64,8 +64,10 @@ func TestCaptureRedactsAtTheSource(t *testing.T) {
 }
 
 // TestRecorderMessages: the recorder keeps a candidate's messages and
-// the sessions they travelled on, the operational CASE handshake's
-// messages once the reconnect started, and nothing of another peer.
+// the sessions they travelled on; while the operational reconnect runs,
+// the messages to and from the addresses the peer set dials for the
+// commissioned node — not another node's CASE in the same window, and
+// nothing the set dials after the reconnect ended.
 func TestRecorderMessages(t *testing.T) {
 	t.Parallel()
 	c, _ := traced()
@@ -78,16 +80,27 @@ func TestRecorderMessages(t *testing.T) {
 	rec.message(ev("fe80::2", false, 0, 0x20))
 	rec.message(exchangeseam.MessageEvent{PeerAddr: addrPort("fe80::1"), Secure: true, SessionID: 9, Opcode: 8, ProtocolID: 1, IMStatus: -1})
 	rec.message(exchangeseam.MessageEvent{Secure: true, SessionID: 9, Opcode: 1, ProtocolID: 1, IMStatus: 0x80})
-	rec.message(ev("fd00::7", false, 0, 0x30))
+	rec.message(ev("fd00::7", false, 0, 0x30)) // before the reconnect: no attempt named it
+	rec.mu.Lock()
+	rec.opNode = 0x77
+	rec.mu.Unlock()
 	rec.progress(PairingStep{Number: 18, Sub: 1, Name: "Reconnect", Phase: PairingStarted})
+	rec.contactAttempt(exchangeseam.ContactAttempt{NodeID: 0x77, Addr: addrPort("fd00::7")})
+	rec.contactAttempt(exchangeseam.ContactAttempt{NodeID: 0x88, Addr: addrPort("fd00::8")})
 	rec.message(ev("fd00::7", false, 0, 0x30))
-	rec.message(exchangeseam.MessageEvent{PeerAddr: addrPort("fd00::7"), Opcode: 0x40, HasStatus: true, StatusCode: 1, IMStatus: -1})
+	rec.message(ev("fd00::8", false, 0, 0x30)) // a second node's CASE in the window
+	rec.message(exchangeseam.MessageEvent{PeerAddr: addrPort("fd00::8"), Opcode: 0x31, IMStatus: -1})
+	rec.message(exchangeseam.MessageEvent{PeerAddr: addrPort("fd00::7"), Opcode: 0x40, HasStatus: true, General: 1, StatusCode: 1, IMStatus: -1})
+	rec.message(exchangeseam.MessageEvent{PeerAddr: addrPort("fd00::9"), Secure: true, FabricIndex: 1, PeerNodeID: 0x88, SessionID: 20, Opcode: 8, ProtocolID: 1, IMStatus: -1})
+	rec.progress(PairingStep{Number: 18, Sub: 1, Name: "Reconnect", Phase: PairingFailed, Err: errors.New("x")})
+	rec.contactAttempt(exchangeseam.ContactAttempt{NodeID: 0x77, Addr: addrPort("fd00::a")})
+	rec.message(ev("fd00::a", false, 0, 0x30)) // after the reconnect
 	rec.candidateEnded(idx, false, errors.New("x"))
 	r := rec.finish(context.Background(), errors.New("x"))
 	if len(r.Messages) != 5 {
 		t.Fatalf("messages %+v", r.Messages)
 	}
-	if r.Messages[1].Session != diagreport.SessionPASE || r.Messages[2].IMStatus == nil || *r.Messages[2].IMStatus != 0x80 || r.Messages[4].Status == nil {
+	if r.Messages[1].Session != diagreport.SessionPASE || r.Messages[2].IMStatus == nil || *r.Messages[2].IMStatus != 0x80 || r.Messages[3].Opcode != 0x30 || r.Messages[4].Status == nil {
 		t.Fatalf("messages %+v", r.Messages)
 	}
 	if r.Pairing.Discovery.Candidates[0].Result != "failed" {
@@ -100,5 +113,38 @@ func TestRecorderMessages(t *testing.T) {
 	items := b.items()
 	if b.dropped != 10 || items[0] != 0 || items[len(items)-1] != keepHead+keepTail+9 || items[keepHead] != keepHead+10 {
 		t.Fatalf("bounded dropped %d, items %d…%d", b.dropped, items[0], items[len(items)-1])
+	}
+}
+
+// TestCaptureAcrossAttempts: a record no attempt is named in reaches every
+// running recorder scrubbed of every attempt's secrets, and the binding
+// holds inside a logger's group.
+func TestCaptureAcrossAttempts(t *testing.T) {
+	t.Parallel()
+	c, _ := traced()
+	c.captures = &captureHub{}
+	log := slog.New(newCaptureHandler(slog.DiscardHandler, c.captures))
+	one, two := c.newPairRecorder("pair"), c.newPairRecorder("pair")
+	one.begin([]string{"11112222"}, false)
+	two.begin([]string{"33334444"}, false)
+	log.Info("matter.test.unbound", slog.String("detail", "codes 11112222 and 33334444"))
+	log.WithGroup("g").With(slog.String(reportAttr, two.id)).Info("matter.test.grouped")
+	for _, rec := range []*pairRecorder{one, two} {
+		rec.progress(PairingStep{Number: 2, Sub: 2, Name: "PASE", Phase: PairingStarted})
+	}
+	r1 := one.finish(context.Background(), nil)
+	r2 := two.finish(context.Background(), nil)
+	b1, _ := r1.JSON(diagreport.Full)
+	b2, _ := r2.JSON(diagreport.Full)
+	for _, b := range [][]byte{b1, b2} {
+		if strings.Contains(string(b), "11112222") || strings.Contains(string(b), "33334444") {
+			t.Fatalf("a report holds an attempt's secret: %s", b)
+		}
+		if !strings.Contains(string(b), "matter.test.unbound") {
+			t.Fatal("the unbound record is missing")
+		}
+	}
+	if strings.Contains(string(b1), "matter.test.grouped") || !strings.Contains(string(b2), "matter.test.grouped") {
+		t.Fatal("the grouped binding was not honoured")
 	}
 }

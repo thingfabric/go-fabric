@@ -5,8 +5,19 @@ package peer
 
 import (
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/internal/exchangeseam"
 	"thingfabric.dev/go-fabric/internal/observe"
 )
+
+func init() {
+	exchangeseam.ObserveContactAttempts = (*Set).observeContactAttempts
+}
+
+// observeContactAttempts registers fn for every contact attempt of the
+// set's connection processes (internal/exchangeseam.ObserveContactAttempts).
+func (s *Set) observeContactAttempts(fn func(exchangeseam.ContactAttempt)) (stop func()) {
+	return s.events.contactAttempt.Add(fn)
+}
 
 // The events of a [Set] and of its peers. Each event has one
 // registration, on the object that emits it — a set's on the [Set], a
@@ -45,6 +56,9 @@ type peerEvents struct {
 type setEvents struct {
 	peerAdded, peerRemoved, disconnected observe.Listeners[*Peer]
 	sessionMigrated                      observe.Listeners[exchange.PeerAddress]
+	// contactAttempt is the module-internal attempt observer
+	// (internal/exchangeseam.ObserveContactAttempts).
+	contactAttempt observe.Listeners[exchangeseam.ContactAttempt]
 }
 
 // signal adapts an observer without a value; nil stays nil, so it

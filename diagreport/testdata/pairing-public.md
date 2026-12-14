@@ -49,7 +49,7 @@ What an ecosystem decides internally is not visible to this report.
 
 ### Mapping (host)
 
-- entity: light.kitchen
+- entity: v-2ab70ff9
 - address: ipv4-private-d67c0f89
 
 mapped as dimmable light on ssid-7b880e74

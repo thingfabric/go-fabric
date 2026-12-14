@@ -52,17 +52,25 @@ returns is a `*diagreport.Error` carrying the report's id; `errors.Is` and
 ## Two variants
 
 - **Full** — no secret, every identifier: for the host, its operator, an
-  assistant they trust.
+  assistant they trust. It also carries the report's random salt, so
+  whoever holds the full report can link the public variant's hashes to
+  their values; share the public variant.
 - **Public** — every identifier replaced by a hash that is stable within
   the report (addresses keep their class: `link-local-…`, `global-…`):
   SSIDs, instance and host names, MACs, the host name, certificate
   subjects, serials and key ids, node and fabric ids; the TXT keys DN and
-  RI are dropped. VID/PID, the ecosystem and the codes stay. Free text
-  (errors, log messages) has every identifier the report names replaced by
-  the same hash, and any further IP or MAC address by its own.
+  RI are dropped; the Thread network name and Extended PAN ID are hashed
+  like the SSID. VID/PID, the ecosystem and the codes stay. A log or
+  section attribute keeps its value only when its key is a known
+  descriptive one (`err`, `reason`, `step`, `state`, …) or the value is a
+  number, a boolean or a duration; every other value is hashed, so a key
+  added later is hidden until it is classified. Free text (errors, log
+  messages) has every identifier the report names replaced by the same
+  hash, and any further IP or MAC address by its own.
 
 Secrets are in neither: the passcode and the onboarding code, Wi-Fi
-credentials, the Thread dataset beyond channel and active timestamp,
+credentials, the Thread dataset beyond channel, active timestamp, network
+name and Extended PAN ID,
 PASE/CASE key material, the IPK. The recorder redacts at the source — a
 log attribute whose key names a secret (`passcode`, `credentials`,
 `pskc`, …) is replaced, and the attempt's own secret values are scrubbed

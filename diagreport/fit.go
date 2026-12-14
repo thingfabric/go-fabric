@@ -6,17 +6,19 @@ package diagreport
 import "encoding/json"
 
 // Fit shortens r until its JSON — indented, as [Report.JSON] writes it —
-// is at most limit bytes (≤ 0 is
-// [MaxBytes]): it drops entries from the middle of the log and then of
-// the messages — the first entries show how the attempt began, the last
-// how it ended — and names each cut in r.Truncated, adding to a cut a
-// recorder made before. It reports whether it cut anything.
+// is at most limit bytes (≤ 0 is [MaxBytes]). It drops entries from the
+// middle of the log and then of the messages — the first entries show how
+// the attempt began, the last how it ended — then the host's sections,
+// then the steps' data, and names each cut in r.Truncated, adding to a
+// cut a recorder made before. A report still over the limit after every
+// cut carries the cut "over-limit" with its excess in bytes: it is never
+// given up on silently. Fit reports whether it cut anything.
 func (r *Report) Fit(limit int) bool {
 	if limit <= 0 {
 		limit = MaxBytes
 	}
 	cut := false
-	for range 64 {
+	for {
 		b, err := json.MarshalIndent(r, "", "  ")
 		if err != nil || len(b) <= limit {
 			return cut
@@ -29,12 +31,29 @@ func (r *Report) Fit(limit int) bool {
 			r.Messages = dropMiddle(r, "messages", r.Messages, over, func(Message) int { return messageBytes })
 		case len(r.Log) > 2:
 			r.Log = dropMiddle(r, "log", r.Log, over, recordBytes)
+		case len(r.Sections) > 0:
+			r.noteTruncated("sections", len(r.Sections))
+			r.Sections = nil
+		case r.dropStepData():
 		default:
-			return cut
+			r.noteTruncated("over-limit", over)
+			return true
 		}
 		cut = true
 	}
-	return cut
+}
+
+// dropStepData removes the steps' data, last step first, one per call,
+// noting it; it reports whether there was any.
+func (r *Report) dropStepData() bool {
+	for i := len(r.Steps) - 1; i >= 0; i-- {
+		if r.Steps[i].Data != nil {
+			r.Steps[i].Data = nil
+			r.noteTruncated("step-data", 1)
+			return true
+		}
+	}
+	return false
 }
 
 // messageBytes is about one message's JSON.

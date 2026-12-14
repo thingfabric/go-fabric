@@ -185,7 +185,14 @@ func (r *Report) markdownContext(w writer) {
 	}
 	w("\n")
 	for _, t := range r.Truncated {
-		w("_The size cap dropped %d %s entries from the middle._\n\n", t.Dropped, t.Section)
+		switch t.Section {
+		case "over-limit":
+			w("_The report is still %d bytes over the size cap after every cut._\n\n", t.Dropped)
+		case "log", "messages":
+			w("_The size cap dropped %d %s entries from the middle._\n\n", t.Dropped, t.Section)
+		default:
+			w("_The size cap dropped %d %s entries._\n\n", t.Dropped, t.Section)
+		}
 	}
 }
 

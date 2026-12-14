@@ -215,9 +215,16 @@ func TestPairingReportHoldsNoSecret(t *testing.T) {
 						t.Errorf("attempt %d, %s variant: holds the secret %q", i, v, s)
 					}
 				}
+				// The network names are identifiers: in the full variant,
+				// hashed in the public one.
+				for _, id := range []string{"HomeNet", "SecretN"} {
+					if v == diagreport.Public && strings.Contains(out, id) {
+						t.Errorf("attempt %d, public variant: holds the network name %q", i, id)
+					}
+				}
 			}
 		}
-		if i == 1 && (r.Pairing.Input.ThreadChannel == nil || *r.Pairing.Input.ThreadChannel != 15 || r.Pairing.Input.ThreadActiveTimestamp == nil) {
+		if i == 1 && (r.Pairing.Input.ThreadChannel == nil || *r.Pairing.Input.ThreadChannel != 15 || r.Pairing.Input.ThreadActiveTimestamp == nil || r.Pairing.Input.ThreadNetworkName != "SecretN") {
 			t.Fatalf("thread input %+v", r.Pairing.Input)
 		}
 	}

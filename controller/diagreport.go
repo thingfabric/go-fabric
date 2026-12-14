@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/client"
@@ -68,8 +69,9 @@ type pairRecorder struct {
 	secrets    *strings.Replacer
 	addrs      map[netip.Addr]bool
 	sessions   map[uint16]bool
-	// reconnecting is set once step 18.1 started: the operational CASE
-	// handshake's messages are taken by opcode, and opNode's sessions.
+	// reconnecting is set while step 18.1 runs: the addresses the peer
+	// set tries for opNode join addrs, and opNode's secure sessions are
+	// kept.
 	reconnecting bool
 	opNode       uint64
 	searchStart  time.Time
@@ -144,9 +146,14 @@ func (rec *pairRecorder) begin(secrets []string, ble bool) {
 	if mgr := rec.c.mgr; mgr != nil {
 		rec.observe(mgr, rec.message)
 	}
+	if set := rec.c.peers; set != nil {
+		if observe, ok := exchangeseam.ObserveContactAttempts.(func(*peer.Set, func(exchangeseam.ContactAttempt)) func()); ok {
+			rec.addStop(observe(set, rec.contactAttempt))
+		}
+	}
 	if hub := rec.c.captures; hub != nil {
 		hub.add(rec)
-		rec.stop = append(rec.stop, func() { hub.remove(rec) })
+		rec.addStop(func() { hub.remove(rec) })
 	}
 }
 
@@ -160,6 +167,19 @@ func (rec *pairRecorder) logger(log *slog.Logger) *slog.Logger {
 
 // scrub is s without the attempt's secret values; rec.mu is held.
 func (rec *pairRecorder) scrub(s string) string { return rec.secrets.Replace(s) }
+
+// secretsReplacer is the attempt's secret scrubber, read under rec.mu.
+func (rec *pairRecorder) secretsReplacer() *strings.Replacer {
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	return rec.secrets
+}
+
+// isReportAttr reports the attribute that binds a record to a recorder,
+// also inside a group (a logger's WithGroup prefixes it).
+func isReportAttr(key string) bool {
+	return key == reportAttr || strings.HasSuffix(key, "."+reportAttr)
+}
 
 // input records what the attempt was asked to do: opts' transport,
 // network and bounds. The passcode is never recorded.
@@ -183,6 +203,12 @@ func (rec *pairRecorder) input(opts PairOptions, edit func(*diagreport.Input)) {
 			}
 			if ts, err := v.ActiveTimestamp(); err == nil {
 				in.ThreadActiveTimestamp = &ts
+			}
+			if name, err := v.NetworkName(); err == nil {
+				in.ThreadNetworkName = name
+			}
+			if id, err := v.ExtPANID(); err == nil {
+				in.ThreadExtPANID = hex.EncodeToString(id)
 			}
 		}
 	}
@@ -251,19 +277,28 @@ func deviceInput(dev client.Device) func(*diagreport.Input) {
 func (rec *pairRecorder) progress(st PairingStep) {
 	now := rec.clk.Now()
 	key := fmt.Sprintf("%d.%d %s", st.Number, st.Sub, st.Name)
+	reconnect := st.Name == stepReconnect
+	var opNode uint64
+	if reconnect && st.Phase == PairingStarted {
+		// The node is read before rec.mu: its own lock is never taken
+		// under the recorder's.
+		if n := rec.currentNode(); n != nil {
+			if a, ok := n.PeerAddress(); ok {
+				opNode = uint64(a.NodeID)
+			}
+		}
+	}
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
+	if reconnect {
+		rec.reconnecting = st.Phase == PairingStarted
+		if opNode != 0 {
+			rec.opNode = opNode
+		}
+	}
 	if st.Phase == PairingStarted {
 		rec.open[key] = len(rec.r.Steps)
 		rec.r.Steps = append(rec.r.Steps, diagreport.Step{Number: st.Number, Sub: st.Sub, Name: st.Name, Start: now, Result: diagreport.StepRunning})
-		if st.Name == "Reconnect" {
-			rec.reconnecting = true
-			if rec.node != nil {
-				if a, ok := rec.node.PeerAddress(); ok {
-					rec.opNode = uint64(a.NodeID)
-				}
-			}
-		}
 		return
 	}
 	i, ok := rec.open[key]
@@ -286,7 +321,7 @@ func (rec *pairRecorder) progress(st PairingStep) {
 		// Handled above: a started step opens its entry and returns.
 	}
 	s.Error = rec.stepError(st.Err)
-	s.Data = rec.stepData(st.Evidence)
+	s.Data = rec.stepData(st.Data)
 }
 
 // observeMessages hands fn every message of mgr: the exchange manager's
@@ -301,10 +336,26 @@ func observeMessages(mgr *exchange.Manager, fn func(exchangeseam.MessageEvent)) 
 
 // observe hands fn every message of mgr until the recording ends.
 func (rec *pairRecorder) observe(mgr *exchange.Manager, fn func(exchangeseam.MessageEvent)) {
-	stop := observeMessages(mgr, fn)
+	rec.addStop(observeMessages(mgr, fn))
+}
+
+// addStop adds what ends one of the recorder's observations.
+func (rec *pairRecorder) addStop(stop func()) {
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
 	rec.stop = append(rec.stop, stop)
+}
+
+// contactAttempt takes the address the peer set tries for the
+// commissioned node while the operational reconnect runs: the
+// reconnect's CASE messages are those to and from the addresses it
+// dials, and nothing else on the wire is attributed to the attempt.
+func (rec *pairRecorder) contactAttempt(a exchangeseam.ContactAttempt) {
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	if rec.reconnecting && rec.opNode != 0 && a.NodeID == rec.opNode && a.Addr.IsValid() {
+		rec.addrs[a.Addr.Addr().Unmap()] = true
+	}
 }
 
 // observeBLE records every message of a BTP channel's exchange manager:
@@ -320,6 +371,16 @@ func (rec *pairRecorder) observeBLE(mgr *exchange.Manager) {
 		defer rec.mu.Unlock()
 		rec.add(ev)
 	})
+}
+
+// stepReconnect is the commissioning's operational reconnect (18.1).
+const stepReconnect = "Reconnect"
+
+// currentNode is the node the attempt commissions, nil before it is known.
+func (rec *pairRecorder) currentNode() *client.Node {
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	return rec.node
 }
 
 // lastFailed is the name of the step that failed last, "" for none.
@@ -445,30 +506,16 @@ func (rec *pairRecorder) searchStarted() {
 	rec.r.Pairing.Discovery.Searched, rec.searchStart = true, rec.clk.Now()
 }
 
-// sigmaOpcodes are the Secure Channel opcodes of the CASE handshake and
-// its StatusReport, taken during the operational reconnect.
-var sigmaOpcodes = map[uint8]bool{0x30: true, 0x31: true, 0x32: true, 0x33: true, 0x40: true, 0x10: true}
-
 // message records a message of the exchange manager that belongs to the
-// attempt: one to or from a candidate's address, one of a session such a
-// message travelled on, and during the operational reconnect the CASE
-// handshake's messages and the new node's sessions.
+// attempt: one to or from a candidate's address or an address the
+// operational reconnect dialled, one of a session such a message travelled
+// on, and while the reconnect runs the commissioned node's sessions.
 func (rec *pairRecorder) message(ev exchangeseam.MessageEvent) {
 	ip := ev.PeerAddr.Addr().Unmap()
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
-	keep := (ip.IsValid() && rec.addrs[ip]) || (ev.Secure && rec.sessions[ev.SessionID])
-	if !keep && rec.reconnecting {
-		switch {
-		case !ev.Secure && ev.ProtocolID == 0 && sigmaOpcodes[ev.Opcode]:
-			keep = ev.Opcode != 0x10 && ev.Opcode != 0x40 // an ack or a status alone names no attempt
-			if keep && ip.IsValid() {
-				rec.addrs[ip] = true
-			}
-		case ev.Secure && ev.FabricIndex != 0 && rec.opNode != 0 && ev.PeerNodeID == rec.opNode:
-			keep = true
-		}
-	}
+	keep := (ip.IsValid() && rec.addrs[ip]) || (ev.Secure && rec.sessions[ev.SessionID]) ||
+		(rec.reconnecting && ev.Secure && ev.FabricIndex != 0 && rec.opNode != 0 && ev.PeerNodeID == rec.opNode)
 	if !keep {
 		return
 	}
@@ -532,7 +579,7 @@ func (rec *pairRecorder) capture(at time.Time, level slog.Level, msg string, att
 	defer rec.mu.Unlock()
 	lr := diagreport.LogRecord{At: at, Level: level.String(), Message: rec.scrub(msg)}
 	for _, a := range attrs {
-		if a.Key == reportAttr {
+		if isReportAttr(a.Key) {
 			continue
 		}
 		v := "[redacted]"
@@ -616,7 +663,7 @@ func (rec *pairRecorder) stepError(err error) *diagreport.StepError {
 
 // stepData is the commissioner's evidence of a step, nil for none. rec.mu
 // is held.
-func (rec *pairRecorder) stepData(ev *commissioner.StepEvidence) *diagreport.StepData {
+func (rec *pairRecorder) stepData(ev *commissioner.StepData) *diagreport.StepData {
 	if ev == nil {
 		return nil
 	}
@@ -880,13 +927,21 @@ func (h *captureHandler) Handle(ctx context.Context, r slog.Record) error {
 		})
 		target := ""
 		for _, a := range attrs {
-			if a.Key == reportAttr {
+			if isReportAttr(a.Key) {
 				target = a.Value.String()
 			}
 		}
-		for _, rec := range h.hub.snapshot() {
+		recs := h.hub.snapshot()
+		msg := r.Message
+		if target == "" && len(recs) > 1 {
+			// A record no attempt is named in goes to every running
+			// recorder: scrubbed first with every attempt's secrets, so no
+			// attempt's report holds another's.
+			msg, attrs = scrubAll(recs, msg, attrs)
+		}
+		for _, rec := range recs {
 			if target == "" || target == rec.id {
-				rec.capture(r.Time, r.Level, r.Message, attrs)
+				rec.capture(r.Time, r.Level, msg, attrs)
 			}
 		}
 	}
@@ -912,6 +967,21 @@ func (h *captureHandler) WithGroup(name string) slog.Handler {
 		return h
 	}
 	return &captureHandler{hub: h.hub, inner: h.inner.WithGroup(name), attrs: h.attrs, prefix: h.prefix + name + "."}
+}
+
+// scrubAll is msg and attrs with the secrets of every recorder in recs
+// replaced; a secret attribute's value is left to capture, which drops it.
+func scrubAll(recs []*pairRecorder, msg string, attrs []slog.Attr) (string, []slog.Attr) {
+	out := make([]slog.Attr, len(attrs))
+	copy(out, attrs)
+	for _, rec := range recs {
+		rp := rec.secretsReplacer()
+		msg = rp.Replace(msg)
+		for i := range out {
+			out[i].Value = slog.StringValue(rp.Replace(out[i].Value.String()))
+		}
+	}
+	return msg, out
 }
 
 // flattenAttr appends a to dst resolved, its key prefixed, groups

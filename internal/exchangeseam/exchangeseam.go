@@ -91,11 +91,31 @@ var (
 	// ObserveMessages is func(*exchange.Manager, func(MessageEvent))
 	// (stop func()): it registers fn for every message the manager sends,
 	// retransmits or receives, at header level, until stop. fn runs inline
-	// on the sending or receiving goroutine, outside the manager's locks:
-	// it must not block. The pairing report's recorder
-	// (controller/pairreport.go) is its one user.
+	// on the sending or receiving goroutine, outside the manager's locks;
+	// a message an exchange sends is reported under that exchange's own
+	// lock (the send and its record are one step there), so fn must not
+	// block and must not call into the exchange layer. The diagnostic
+	// report's recorder (controller/diagreport.go) is its one user.
 	ObserveMessages any
+	// ObserveContactAttempts is func(*peer.Set, func(ContactAttempt))
+	// (stop func()), set by client/peer's init: it registers fn for every
+	// operational contact attempt of the set's connection processes — the
+	// peer and the address a CASE handshake is about to be tried on —
+	// until stop. fn runs on the attempt's goroutine, outside the set's
+	// and the peer's locks. The diagnostic report's recorder takes the
+	// addresses a commissioning's operational reconnect dials from it, so
+	// it attributes the reconnect's Sigma1s by address and not by opcode.
+	ObserveContactAttempts any
 )
+
+// ContactAttempt is one operational contact attempt of a peer set: the
+// peer by fabric index and node id, and the address tried.
+type ContactAttempt struct {
+	FabricIndex uint8
+	NodeID      uint64
+	Addr        netip.AddrPort
+	TCP         bool
+}
 
 // MessageEvent is one message an exchange manager sent or received, at
 // header level: never its payload, only the decoded status of a Secure

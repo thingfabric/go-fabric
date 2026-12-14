@@ -101,7 +101,7 @@ func TestPASESessionThatLostTheRaceIsFreed(t *testing.T) {
 					return nil, context.Cause(actx)
 				}
 			}
-			s, err := c.com.establishEphemeralNodeSession(actx, addr, nodePasscode, cand, true, onPBKDF)
+			s, err := c.com.establishEphemeralNodeSession(actx, addr, nodePasscode, cand, true, c.com.log, onPBKDF)
 			if cand == loser {
 				loserErr = err
 				close(loserEstablished)

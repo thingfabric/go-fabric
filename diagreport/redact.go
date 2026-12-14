@@ -6,6 +6,7 @@ package diagreport
 import (
 	"cmp"
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"net/netip"
@@ -13,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Public is r as fit for a public issue (concept v14 §D.3): every
@@ -47,8 +49,11 @@ type publicizer struct {
 func newPublicizer(r *Report) *publicizer {
 	salt := r.Salt
 	if len(salt) == 0 {
-		sum := sha256.Sum256([]byte("diagreport:" + r.ID))
-		salt = sum[:]
+		// A report without its salt (one built by hand, or a public one
+		// parsed back) gets a fresh random salt: its hashes then link to
+		// nothing, never to a value anyone could derive from the report.
+		salt = make([]byte, 16)
+		_, _ = rand.Read(salt)
 	}
 	return &publicizer{salt: salt, known: map[string]string{}}
 }
@@ -95,6 +100,11 @@ func (p *publicizer) report(r *Report) {
 		pb = &Pairing{}
 	}
 	pb.Input.WiFiSSID = p.token("ssid", pb.Input.WiFiSSID)
+	pb.Input.ThreadNetworkName = p.token("net", pb.Input.ThreadNetworkName)
+	if id := pb.Input.ThreadExtPANID; id != "" {
+		pb.Input.ThreadExtPANID = p.token("net", id)
+		p.known[strings.ToUpper(id)] = pb.Input.ThreadExtPANID
+	}
 	env := &r.Environment
 	env.Hostname = ""
 	for i := range env.Interfaces {
@@ -176,19 +186,59 @@ func (p *publicizer) freeText(r *Report, pb *Pairing) {
 	}
 }
 
-// attrs hashes the values of the attributes whose key names an
-// identifier.
+// attrs replaces the attribute values of the public variant: a key that
+// names an identifier is hashed in its class; a key of publicKeys, and a
+// value that is a number, a boolean or a duration, stays (free text is
+// scrubbed afterwards); every other value is hashed. An allow-list, so a
+// key the module adds later is hidden until it is classified.
 func (p *publicizer) attrs(attrs []Attr) {
 	for j := range attrs {
 		a := &attrs[j]
-		if class, ok := publicAttrClass(a.Key); ok {
-			if class == "addr" {
-				a.Value = p.ipList(a.Value)
-			} else {
-				a.Value = p.token(class, a.Value)
-			}
+		class, ok := publicAttrClass(a.Key)
+		switch {
+		case ok && class == "addr":
+			a.Value = p.ipList(a.Value)
+		case ok:
+			a.Value = p.token(class, a.Value)
+		case publicKeys[lastKey(a.Key)] || plainValue(a.Value):
+		default:
+			a.Value = p.token("v", a.Value)
 		}
 	}
+}
+
+// publicKeys are the attribute keys whose text the public variant keeps:
+// descriptions, states and errors, which name no identifier of their
+// own (the free-text scrubber still replaces any it finds).
+var publicKeys = map[string]bool{
+	"err": true, "error": true, "reason": true, "why": true, "hint": true, "step": true, "phase": true,
+	"state": true, "status": true, "result": true, "outcome": true, "code": true, "kind": true,
+	"transport": true, "origin": true, "event": true, "discovery": true, "command": true,
+	"attribute": true, "cluster": true, "check": true, "level": true, "policy": true, "mode": true,
+	"role": true, "direction": true, "code_kind": true, "entry": true, "subsystem": true,
+	"protocol": true, "opcode": true, "message": true, "detail": true,
+}
+
+// lastKey is key's last dotted segment (a group's attribute).
+func lastKey(key string) string {
+	if i := strings.LastIndexByte(key, '.'); i >= 0 {
+		return key[i+1:]
+	}
+	return key
+}
+
+// plainValue reports a value that is a number, a boolean or a duration.
+func plainValue(v string) bool {
+	if v == "" || v == "true" || v == "false" {
+		return true
+	}
+	if _, err := strconv.ParseFloat(v, 64); err == nil {
+		return true
+	}
+	if _, err := time.ParseDuration(v); err == nil {
+		return true
+	}
+	return false
 }
 
 func (p *publicizer) addresses(as []Address) {
@@ -288,6 +338,8 @@ func publicAttrClass(key string) (string, bool) {
 		k = k[i+1:]
 	}
 	switch k {
+	case "name", "network", "proxy", "device", "service", "label", "node_label", "peripheral":
+		return "id", true
 	case "address", "addresses", "peer", "src", "target", "targets", "srv_target", "listen":
 		return "addr", true
 	case "host", "hostname", "host_name":

@@ -42,6 +42,19 @@ func pbkdf(answers ...diagreport.Message) []diagreport.Message {
 	return out
 }
 
+// paseThrough is a complete PASE handshake with peer on the wire.
+func paseThrough(peer string) []diagreport.Message {
+	out := make([]diagreport.Message, 0, 5)
+	for i, op := range []uint8{0x20, 0x21, 0x22, 0x23, 0x24} {
+		dir := diagreport.Outbound
+		if i%2 == 1 {
+			dir = diagreport.Inbound
+		}
+		out = append(out, diagreport.Message{Direction: dir, Session: diagreport.SessionUnsecured, Peer: peer, Opcode: op, Counter: uint32(10 + i)})
+	}
+	return out
+}
+
 // sigma is a Sigma1 to an operational peer and the device's answers.
 func sigma(answers ...diagreport.Message) []diagreport.Message {
 	out := make([]diagreport.Message, 0, 1+len(answers))
@@ -195,6 +208,35 @@ func TestClassifyPairing(t *testing.T) {
 		{"CertificateIdNotVerified", func() *diagreport.Report {
 			return attestationStep(diagreport.AttestationFinding{Level: "error", Check: "CertificateIdNotVerified"})
 		}, diagreport.CodeAttestationUnverifiable, "CertificateIdNotVerified"},
+		{"attestation step without a verdict", func() *diagreport.Report {
+			return failed("OperationalCredentials.DeviceAttestation", kinds(diagreport.KindPeerUnresponsive), nil)
+		}, diagreport.CodeInternal, "DeviceAttestation"},
+		{"attestation rejected without findings", func() *diagreport.Report {
+			return failed("OperationalCredentials.DeviceAttestation", kinds(diagreport.KindAttestationRejected), nil)
+		}, diagreport.CodeAttestationInvalid, "DeviceAttestation"},
+		{"PASE through, a later deadline", func() *diagreport.Report {
+			r := failed("GeneralCommissioning.ArmFailsafe", kinds(diagreport.KindDeadlineExceeded), nil)
+			r.Messages = paseThrough("[fe80::1]:5540")
+			return r
+		}, diagreport.CodeCommissioningTimeout, "deadline"},
+		{"a losing candidate's Busy", func() *diagreport.Report {
+			r := failed("Subscribe", kinds(diagreport.KindCommissioning), nil)
+			r.Messages = append(pbkdf(diagreport.Message{Opcode: 0x40, Status: &diagreport.StatusReport{General: 1, Code: 4}}), paseThrough("[fe80::2]:5540")...)
+			return r
+		}, diagreport.CodeInternal, "Subscribe"},
+		{"PASE stopped mid-handshake", func() *diagreport.Report {
+			r := failed("PASE", kinds(diagreport.KindPASEUnreachable), nil)
+			r.Messages = pbkdf(diagreport.Message{Opcode: 0x21})
+			return r
+		}, diagreport.CodePASENoResponse, "stopped before it completed"},
+		{"a Success StatusReport is no refusal", func() *diagreport.Report {
+			r := failed("PASE", kinds(diagreport.KindPASEUnreachable), nil)
+			r.Messages = pbkdf(diagreport.Message{Opcode: 0x40, Status: &diagreport.StatusReport{}})
+			return r
+		}, diagreport.CodePASENoResponse, "neither acknowledged"},
+		{"cancelled in the error only", func() *diagreport.Report {
+			return failed("Subscribe", kinds(diagreport.KindCancelled), nil)
+		}, diagreport.CodeInternal, "Subscribe"},
 		{"NoSharedRoot", func() *diagreport.Report {
 			e := kinds(diagreport.KindOperativeConnection, diagreport.KindSecureChannelStatus)
 			e.SecureChannel = &diagreport.StatusReport{General: 1, Code: 1}

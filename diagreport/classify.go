@@ -45,10 +45,9 @@ const (
 	// The Interaction Model status FAILSAFE_REQUIRED.
 	imFailsafeRequired = 0xca
 	// The step names the classifier reads.
-	stepDiscovery   = "Discovery"
-	stepPASE        = "PASE"
-	stepReconnect   = "Reconnect"
-	stepAttestation = "OperationalCredentials.DeviceAttestation"
+	stepDiscovery = "Discovery"
+	stepPASE      = "PASE"
+	stepReconnect = "Reconnect"
 )
 
 // Classifier reads the reports of one [Kind] into a [Diagnosis]. Each
@@ -131,7 +130,7 @@ func classify(r *Report) (code Code, evidence []string) {
 	if st != nil {
 		note("Step %d.%d %s failed.", st.Number, st.Sub, st.Name)
 	}
-	if r.Outcome == OutcomeCancelled || r.Failure.Has(KindCancelled) {
+	if r.Outcome == OutcomeCancelled {
 		note("The caller cancelled the attempt.")
 		return CodeCancelled, ev
 	}
@@ -178,7 +177,7 @@ func classify(r *Report) (code Code, evidence []string) {
 		return CodeFabricTableFull, ev
 	case has(KindAlreadyOnFabric):
 		return CodeAlreadyOnThisFabric, ev
-	case has(KindAttestationRejected) || (st != nil && st.Name == stepAttestation):
+	case has(KindAttestationRejected) || has(KindAttestationValidation) || attestationFindings(st, fe):
 		return classifyAttestation(r, fe, note), ev
 	case has(KindWiFiSetupFailed) || has(KindThreadSetupFailed):
 		note("The network setup failed without a networking status.")
@@ -332,6 +331,17 @@ func classifyAttestation(r *Report, fe *StepError, note func(string, ...any)) Co
 	return CodeAttestationInvalid
 }
 
+// attestationFindings reports whether the failed step recorded
+// attestation findings: an attestation step that failed for another
+// reason (the device did not answer, an IM error, a timeout) is not an
+// attestation verdict and falls through to the other readings.
+func attestationFindings(st *Step, fe *StepError) bool {
+	if fe != nil && fe.Attestation != nil {
+		return true
+	}
+	return st != nil && st.Data != nil && st.Data.Attestation != nil && len(st.Data.Attestation.Findings) > 0
+}
+
 // classifyOperational splits a failed operational reconnect by what was
 // observed: a NoSharedRoot answer (the device rolled the fabric back:
 // its fail-safe expired), a Sigma1 that went unanswered, or no
@@ -395,6 +405,15 @@ func classifyReach(r *Report, st *Step, has func(ErrorKind) bool, note func(stri
 	if mismatch {
 		note("The device's PASE key confirmation (Pake2) did not verify against the setup code.")
 		return CodePasscodeMismatch, true
+	}
+	if pase.answered {
+		if !stage {
+			// PASE went through: a later step failed, and what a losing
+			// race candidate answered says nothing about it.
+			return "", false
+		}
+		note("The device answered PBKDFParamRequest; the PASE handshake stopped before it completed.")
+		return CodePASENoResponse, true
 	}
 	if pase.status != nil {
 		note("The device answered PBKDFParamRequest with StatusReport general %d, protocol code %d.", pase.status.General, pase.status.Code)
@@ -479,7 +498,7 @@ func wirePASE(r *Report) paseWire {
 			case opPBKDFParamResponse, opPake2:
 				w.answered = true
 			case opStatusReport:
-				if m.Status != nil && w.status == nil && !w.answered {
+				if m.Status != nil && m.Status.General != 0 && w.status == nil && !w.answered {
 					s := *m.Status
 					w.status = &s
 				}

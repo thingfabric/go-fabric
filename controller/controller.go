@@ -1565,6 +1565,7 @@ func (c *Controller) pairOptions(passcode uint32, channel commissioner.Channel, 
 		TermsAndConditions: opts.TermsAndConditions, Progress: progress,
 		CATs: opts.CATs, JointFabric: opts.JointFabric, Timeout: opts.PASETimeout,
 		CASEConnectionTimeout: opts.CASEConnectionTimeout, CASEConnectionTiming: opts.CASEConnectionTiming,
+		Logger: opts.rec.logger(c.log),
 	}
 	if o.OnAttestationFailure.Decide == nil && o.OnAttestationFailure.OnFailure == nil {
 		o.OnAttestationFailure = attestation.Reject()
