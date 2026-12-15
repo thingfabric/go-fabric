@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -46,11 +47,24 @@ func otaReportNode(t *testing.T, edit func(*node.OTAProviderConfig)) (*node.Node
 		edit(cfg.OTAProvider)
 	}
 	n := newNode(t, cfg)
-	// A listener that holds the provider at an ending status: a signal
-	// sent after the status would reach the recorder only after the cut.
+	// A listener that holds the provider at an ending status until the
+	// report the status cuts is kept: a signal sent after the status
+	// reaches the recorder only after the cut.
+	kept := make(chan struct{})
+	var once sync.Once
+	n.OnDiagnosticReport(func(s node.DiagnosticReportSummary) {
+		if s.Kind == diagreport.KindOTA {
+			once.Do(func() { close(kept) })
+		}
+	})
 	n.OnOTAProviderStatus(func(_ node.OTAPeer, s node.OTAUpdateStatus, _ uint32) {
 		if s == mattercore.OTAUpdateCancelled || s == mattercore.OTAUpdateDone {
-			time.Sleep(100 * time.Millisecond)
+			hold, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			select {
+			case <-kept:
+			case <-hold.Done():
+			}
 		}
 	})
 	if err := n.Start(context.Background()); err != nil {
@@ -66,25 +80,25 @@ var otaQuery = provdef.QueryImageRequest{
 	ProtocolsSupported: []provdef.DownloadProtocolEnum{provdef.DownloadProtocolBdxSynchronous},
 }
 
-// keptOTAReport waits for the node's one kept ota report.
+// keptOTAReport waits for the node's one kept ota report: the signals
+// queued before the call have run (node.SettleOTAReports) when it reads.
 func keptOTAReport(t *testing.T, n *node.Node) *diagreport.Report {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		if l := n.DiagnosticReports(diagreport.KindOTA); len(l) > 0 {
-			if len(l) != 1 {
-				t.Fatalf("%d ota reports, want 1: a signal after the cut started a second record", len(l))
-			}
-			r, ok := n.DiagnosticReport(l[0].ID)
-			if !ok {
-				t.Fatal("listed, not kept")
-			}
-			return r
-		}
-		time.Sleep(5 * time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	node.SettleOTAReports(ctx, n)
+	l := n.DiagnosticReports(diagreport.KindOTA)
+	switch {
+	case len(l) == 0:
+		t.Fatal("no ota report kept")
+	case len(l) != 1:
+		t.Fatalf("%d ota reports, want 1: a signal after the cut started a second record", len(l))
 	}
-	t.Fatal("no ota report kept")
-	return nil
+	r, ok := n.DiagnosticReport(l[0].ID)
+	if !ok {
+		t.Fatal("listed, not kept")
+	}
+	return r
 }
 
 // TestOTAReportProviderEndsAfterItsReason: the provider hands the
@@ -109,7 +123,6 @@ func TestOTAReportProviderEndsAfterItsReason(t *testing.T) {
 		if len(q) != 1 || q[0].Reason != diagreport.ReasonConsentDenied || r.Diagnosis.Code != diagreport.CodeOTAConsentMissing {
 			t.Errorf("%q; queries %+v", r.Diagnosis.Code, q)
 		}
-		time.Sleep(20 * time.Millisecond)
 		keptOTAReport(t, n)
 	})
 	t.Run("apply refused", func(t *testing.T) {
@@ -128,7 +141,6 @@ func TestOTAReportProviderEndsAfterItsReason(t *testing.T) {
 		if len(a) != 1 || a[0].Reason != diagreport.ReasonApplyRefused || r.Diagnosis.Code != diagreport.CodeOTAApplyRefused {
 			t.Errorf("%q; applies %+v", r.Diagnosis.Code, a)
 		}
-		time.Sleep(20 * time.Millisecond)
 		keptOTAReport(t, n)
 	})
 	t.Run("update applied", func(t *testing.T) {
@@ -149,7 +161,6 @@ func TestOTAReportProviderEndsAfterItsReason(t *testing.T) {
 		if !notified {
 			t.Errorf("events %+v: want the notified version", r.OTA.Events)
 		}
-		time.Sleep(20 * time.Millisecond)
 		keptOTAReport(t, n)
 	})
 }

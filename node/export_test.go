@@ -204,6 +204,10 @@ func CommandBudget(n *Node, peerActive time.Duration) time.Duration {
 // does.
 func CompositionSignal(n *Node, e pairsignal.Event) { n.compRec.signal(e) }
 
+// SettleOTAReports waits until the signals n's OTA recorder queued
+// before the call have run, ctx ends or the recorder stops.
+func SettleOTAReports(ctx context.Context, n *Node) { n.otaRec.queue.settle(ctx) }
+
 // CommandWatches is how many target attributes n's command recorder
 // watches, once the signals before the call ran.
 func CommandWatches(ctx context.Context, n *Node) int {
