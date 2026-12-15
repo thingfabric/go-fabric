@@ -502,6 +502,13 @@ F-db91886c-19, found in the device-side pairing report (PR-B), closed
 - **Review II, phase 4 (2026-11-14):** since owner decision 64 a controller's written value is held to the attribute's type, nullability and constraint by the cluster's definition in the dispatcher, before any server runs, and refused there with CONSTRAINT_ERROR (`spec.CheckWritten`, `cluster/specserver/written.go:100-114`; `writtenHeld`, `endpoint/dispatcher.go:521`); a value the definition did not decode is not judged there. For a cluster with a definition the servers' own statuses above are therefore a host-side matter; that no wire write reaches them any more was not measured (unverified). Of the lines under "Where", `bridged_device_basic_information.go:459` and `cluster/specserver/write.go:126-128` hold; the Breadcrumb refusal is `general_commissioning.go:529` and InterfaceEnabled's `network_commissioning.go:252` now; `access_control.go:674` and `identify.go:453-457` are other lines today and were not located again.
 - **Review II, phase 6b (owner decision 234, R2-P6-err-3112):** GeneralCommissioning (Breadcrumb) and GroupKeyManagement (GroupKeyMap) answer an attribute write's value of the wrong Go type with INVALID_DATA_TYPE for the path, the status matter.js's write validation gives a value of the wrong datatype (`packages/protocol/src/action/errors.ts:55-57` at `db021da0`); a command payload of the wrong Go type keeps INVALID_COMMAND. Whether a wrong TLV type from the wire reaches these servers as a wrong Go type was not traced (unverified). The other sites under "Where" are unchanged.
 
+### T3-DF-1 — one operational socket where both references open an IPv6-only and an IPv4 socket (wave F, 2026-12-15)
+
+- **Where:** `transport/udp/listener.go` binds one socket, `udp` on `[::]:5540` (or `udp4` with `PreferIPv4`); whether IPv4 reaches it depends on the host's `net.ipv6.bindv6only`.
+- **References:** matter.js opens `udp6` with `ipv6Only` (`NodeJsUdpSocket.ts:119-122` at `db91886c`) and `udp4` on the port the IPv6 socket got (`ServerNetworkRuntime.ts:183-190`); connectedhomeip opens the IPv6 transport `IPV6_V6ONLY` and a second IPv4 transport on the same port (`src/app/server/Server.cpp:373-383`, `src/inet/UDPEndPointImplSockets.cpp:526-533` at `6170af84`). Fact note `notes/reads/2026-12-14-fact-startup-report.md` §1.4.
+- **Effect:** on a host with `bindv6only=1` the node is not reachable over IPv4; the startup report records the default (`StartListen.V6Only`). No failure code.
+- **Open:** whether to open the two sockets as the references do is a decision for a transport wave; not judged here.
+
 ---
 
 ## Certification harness — open certifiability findings

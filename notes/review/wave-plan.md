@@ -885,3 +885,24 @@ Ergänzte Entscheidungen Welle E (`ota`, `camera`, Brief `notes/briefs/brief-dia
 | Kamera-Evidenz öffentlich (Review L11) | Textersetzung / neu klassifizieren | die öffentliche Variante klassifiziert den Körper ohne Fehlertext neu und nimmt dessen Evidenz | hängt nicht vom wörtlichen Zitat ab | gering |
 | Schichtung diagrecord → dcl (CI) | Tabelle ändern / Grenze im Signal | `pairsignal.Event.Bound`, der Manager setzt `dcl.DefaultTimeout` | diagrecord bleibt unter dcl | gering |
 | Befehlsrekorder und Fabric-Entfernung (CI) | Test lockern / Reihenfolge | `fabricGone` löscht sofort und erneut auf der Queue; Ursache: eine vor der Entfernung beantwortete Interaktion wartete noch auf der Queue (Welle D, durch Laufzeit in CI sichtbar) | deterministischer Test hält die Queue an | gering |
+
+Ergänzte Entscheidungen Welle F (`startup`, Brief `notes/briefs/brief-diagreport-f-startup.md`, Fakten `notes/reads/2026-12-14-fact-startup-report.md`):
+
+| Frage | Optionen | Wahl | Grund | Kosten der Umkehr |
+| --- | --- | --- | --- | --- |
+| Verantwortung der Start-Befunde (Koordinator) | `module` / `host` | `host` (`ResponsibilityHost` aus Welle D) für Verdrahtung, Fremdschlüssel, Siegel, Attestierung, Schnittstellen und Sperre | Fakten §6: `module` legte den Bericht im falschen Repository ab | gering |
+| Instanzsperre (Koordinator) | keine / matter.js `lock-utils.ts` | `store.OpenSQLite` sperrt die Datei: `<path>.lock` exklusiv, `<path>.pid` mit „pid token“, dieselben Stale-Gründe und ein Wiederholungsversuch; `store.LockError`/`ErrLocked` mit pid | Fakten §1.8: Parität, macht `store-locked` eindeutig | Verhalten von `OpenSQLite` |
+| Sperre im selben Prozess | ablehnen wie matter.js / teilen | teilen, mit Referenzzähler; Freigabe beim letzten `Close` | ein Host öffnet die Datei absichtlich mehrfach (Knoten, Controller, Tests); Ablehnen brach ~40 Tests und eine unterstützte Konfiguration; `BD-Matter-StoreInstanceLock` | gering |
+| Schema-Stempel (Koordinator) | keiner / Stempel | `store.SchemaVersion` (= Anzahl Migrationen, 12) in `matter_metadata`; neuer → `ErrSchemaNewer` vor jedem Schreiben; `Erase` stempelt neu | Fakten §2 Lücke b; `BD-Matter-StoreSchemaStamp`, Register-Zeile wartet auf Fables Marker | Datenformat (additiv) |
+| Uhr-Boden (Koordinator) | Release-Datum / max(Build, LKG) | max(Build-Zeit aus `vcs.time`, sonst Release-Boden; persistierte Last-Known-Good-Zeit), nach chip `LKGT:88-121`; Fehler nicht fatal | Fakten §1.7; Register-Zeile `BD-Matter-StartupClockFloor` | gering |
+| Ein Socket statt zwei (Koordinator) | Code / Befund | nur Befund `T3-DF-1` in `matter_behaviour_findings.md`, Bericht trägt `V6Only` | Fakten §1.4; keine Entscheidung über den Transport in dieser Welle | — |
+| Pfade im Bericht | Regex über Fehlertext / typisiertes Feld | `StartStore.Path` aus der Konfiguration, öffentlich als Token mit Endung; Fehlertexte über die bekannte Token-Tabelle geschrubbt | Fakten §5: typisiert, Regex nur als Rückfall | gering |
+| Schnittstellennamen öffentlich | behalten / Regel | Kernel-Namen bleiben, Namen mit 12 Hex-Ziffern in Folge oder außerhalb `[a-z0-9.-]+` werden Token; MACs, Host-Name, Gruppen (außer `ff02::fb`, `224.0.0.251`) gehasht | Fakten §5 | gering |
+| Sammelcode für Startfehler | `internal` / eigener | `start-failed` (nicht in den Fakten) für einen Fehler ohne passende Art | ein Start ist kein Kopplungsversuch; `start-incomplete` ist die degradierte Variante | gering |
+| Bericht eines gescheiterten `New` | verwerfen / am Fehler | `diagreport.Error.Report` + `ReportOf(err)`; der Knoten hat dann noch keinen Keeper | der wichtigste Startbericht ist der, der den Start verhindert | additiv |
+| Namensprüfung (mDNS) | beim Start blockierend / nach `Start` | auf einer Keeper-Goroutine nach `Start` (1,5 s), eigener Query-Socket; gleiche Daten aus fremder Quelle ignoriert | `Start` wartet nicht; Fakten §3 Mehrdeutigkeit (Reflektor) | gering |
+| BLE-Codes | `host-no-ble`, `ble-adapter-off` / weglassen | weggelassen | die bluez-Fehler sind Konstruktorfehler des Hosts; das Modul sieht beim Start kein Signal (Fakten §1.6) | additiv |
+| Abgebrochener Kontext | Store-Art / keine | keine Art (`start-failed`) | ein vom Host beendeter Start ist keine Migration | gering |
+| Schlafende Tests (CI, Koordinator) | Ratchet heben / Signale | OTA-Tests warten über `OnDiagnosticReport` und `SettleOTAReports`; Ratchet bleibt 57 | Ratchet nur fallend | gering |
+| `redactor`-Typ (CI, Koordinator) | Ausnahme im Wächter / Funktionen | Funktionen mit `also`-Parameter, wie vor Welle E | fabricscopecheck (a) verbietet redigierende Typen; Verhalten gleich | gering |
+
