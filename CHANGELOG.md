@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Changed
+
+- `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.41.0` (was `v0.38.0`) and are tagged `ble/bluez/v0.41.0`, `ble/esphome/v0.41.0` and `wifi/wpasupplicant/v0.41.0` at this commit; `examples/ble-wifi-light` requires the three at `v0.41.0`. None of the three changed since `v0.38.0` apart from this requirement; v0.39.0 and v0.40.0 got no module tags, so these tags carry them.
+
 ## [0.41.0] — 2026-12-15
 
 After v0.40.0, a minor release: a diagnostic report's head names the node, fabric or endpoint it is about and what cut it (`diagreport.Summary.Subject`, `Summary.Trigger`), so a list of reports names the device without fetching each report; a release pull request waiting for its base commit's chip-tool run shows the wait and re-evaluates itself, and a tag waits for its commit's ci run. No break.
