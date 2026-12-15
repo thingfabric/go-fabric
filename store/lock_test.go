@@ -5,9 +5,9 @@ package store_test
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"testing"
 
@@ -81,22 +81,15 @@ func TestOpenSQLiteTakesAStaleLock(t *testing.T) {
 	}
 }
 
-// TestOpenSQLiteLockInAReadOnlyDirectory: the lock that cannot be created
-// fails the open with the cause.
-func TestOpenSQLiteLockInAReadOnlyDirectory(t *testing.T) {
-	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
-		t.Skip("directory permissions do not bind here")
-	}
-	dir := t.TempDir()
-	path := filepath.Join(dir, "matter.db")
-	if err := os.WriteFile(path, nil, 0o600); err != nil {
+// TestOpenSQLiteLockThatCannotBeCreated: a lock file that cannot be
+// created — its directory is a regular file, which no user, root included,
+// can create a file in — fails the open with the cause, not as locked.
+func TestOpenSQLiteLockThatCannotBeCreated(t *testing.T) {
+	notADir := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(notADir, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(dir, 0o500); err != nil { //nolint:gosec // a test directory made read-only on purpose
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) }) //nolint:gosec // restores the test directory
-	if _, err := store.OpenSQLite(path); err == nil || errors.Is(err, store.ErrLocked) {
+	if _, err := store.OpenSQLite(filepath.Join(notADir, "matter.db")); err == nil || errors.Is(err, store.ErrLocked) {
 		t.Fatalf("open: %v", err)
 	}
 }
@@ -130,4 +123,19 @@ func deadPID(t *testing.T) int {
 		t.Fatal(err)
 	}
 	return p.Pid
+}
+
+// TestOpenSQLiteLockPIDUnwritable: a pid file that cannot be written fails
+// the open and leaves no lock behind.
+func TestOpenSQLiteLockPIDUnwritable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "matter.db")
+	if err := os.Mkdir(path+".pid", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.OpenSQLite(path); err == nil || errors.Is(err, store.ErrLocked) {
+		t.Fatalf("OpenSQLite: %v, want the pid file's error", err)
+	}
+	if _, err := os.Stat(path + ".lock"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("lock left behind: %v", err)
+	}
 }

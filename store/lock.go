@@ -91,8 +91,8 @@ func acquireLock(path string) (release func(), err error) {
 	if err != nil {
 		return nil, fmt.Errorf("store: lock %q: %w", path, err)
 	}
-	if real, err := filepath.EvalSymlinks(key); err == nil {
-		key = real
+	if resolved, err := filepath.EvalSymlinks(key); err == nil {
+		key = resolved
 	}
 	held.Lock()
 	defer held.Unlock()
@@ -105,7 +105,8 @@ func acquireLock(path string) (release func(), err error) {
 	return func() {
 		held.Lock()
 		defer held.Unlock()
-		if held.locks[key]--; held.locks[key] > 0 {
+		held.locks[key]--
+		if held.locks[key] > 0 {
 			return
 		}
 		delete(held.locks, key)

@@ -69,3 +69,24 @@ func TestApplyStampsAndRefusesANewerSchema(t *testing.T) {
 		t.Fatalf("stamp after upgrade %d", got)
 	}
 }
+
+// TestSchemaStampUnreadable: a stamp that is no number fails Apply with
+// the read, never as a newer schema.
+func TestSchemaStampUnreadable(t *testing.T) {
+	ctx := t.Context()
+	db, err := store.OpenSQLite(filepath.Join(t.TempDir(), "matter.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := store.Apply(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE matter_metadata SET value = 'not a number' WHERE key = 'store.schema_version'`); err != nil {
+		t.Fatal(err)
+	}
+	err = store.Apply(ctx, db)
+	if err == nil || errors.Is(err, store.ErrSchemaNewer) || !strings.Contains(err.Error(), "read the schema version") {
+		t.Fatalf("Apply: %v", err)
+	}
+}
