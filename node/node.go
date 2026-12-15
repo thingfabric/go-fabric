@@ -186,9 +186,10 @@ type Node struct {
 	// the start's report is cut (diagreport_startup.go); envHook replaces
 	// the host's environment in a test, queryConn opens the name check's
 	// query socket.
-	startRec  *diagrecord.StartRecorder
-	envHook   func() diagreport.Environment
-	queryConn func() (mdns.QueryConn, error)
+	startRec     *diagrecord.StartRecorder
+	startObsStop func()
+	envHook      func() diagreport.Environment
+	queryConn    func() (mdns.QueryConn, error)
 	// healthListeners and otaStatusListeners are the host's On…
 	// callbacks of the health probe and the OTA provider, in registration
 	// order. Every node event follows the one callback rule (ADR 0025
@@ -1614,6 +1615,7 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	// The devices count as served before the bridge's snapshot, so no
 	// part moves between that snapshot and Start's end (decision 225).
 	n.markDevicesLive(true)
+	n.observeStart(rec)
 	begun := rec.Now()
 	err = n.br.Start(ctx)
 	n.networkStep(rec, begun, err)
@@ -1755,7 +1757,10 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 // table's idle reaper, the subscription engine, the re-announce loop, the health probe, the
 // bridge, the advertiser and the store the node opened for StorePath.Path.
 // Stop is idempotent
-// (matter.js Node.stop, Node.ts:193) and safe without Start. A context
+// (matter.js Node.stop, Node.ts:193) and safe without Start. Stop waits
+// for the start report's probes when they are still running — the name
+// check's wait (up to 1.5 s) ends at once when Stop cancels it, and the
+// report is kept with that probe marked as not run. A context
 // already done cuts short only Stop's waits; Stop returns an error only
 // when the bridge did not stop (a bridge Start or Stop the host runs
 // itself held it until ctx ended, or a Start of the node's own was still
@@ -1815,6 +1820,7 @@ func (n *Node) stopLocked(ctx context.Context) error {
 	defer work.pause()
 	// A node stopped before it started cuts no start report.
 	if n.startRec != nil {
+		n.stopObserving()
 		n.startRec.Abandon()
 		n.startRec = nil
 	}

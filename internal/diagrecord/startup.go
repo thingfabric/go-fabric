@@ -20,6 +20,7 @@ import (
 
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/internal/portbind"
+	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -136,6 +137,35 @@ func (r *StartRecorder) mdnsRecordLocked(msg string, attrs []slog.Attr) {
 		}
 	}
 }
+
+// Observe records a responder's announcement (mdns.Responder.OnObserve):
+// the last reach per interface while the start is recorded.
+func (r *StartRecorder) Observe(e mdns.ResponderEvent) {
+	if e.Kind != mdns.ResponderAnnounced || e.Interface == "" {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.stopped {
+		return
+	}
+	if r.body.MDNS == nil {
+		r.body.MDNS = &diagreport.StartMDNS{}
+	}
+	m := r.body.MDNS
+	for i := range m.Sends {
+		if m.Sends[i].Interface == e.Interface {
+			m.Sends[i].Reach = e.Reach
+			return
+		}
+	}
+	if len(m.Sends) < maxStartSends {
+		m.Sends = append(m.Sends, diagreport.StartSend{Interface: e.Interface, Reach: e.Reach})
+	}
+}
+
+// maxStartSends bounds the interfaces a start report lists sends for.
+const maxStartSends = 32
 
 // Started is when the recording began.
 func (r *StartRecorder) Started() time.Time { return r.start }
@@ -356,10 +386,11 @@ func LastKnownGood(ctx context.Context, st store.Settings, key store.SettingKey,
 }
 
 // ClockCheck is the start's clock check: now against floor, the later of
-// the build floor and the last-known-good time. A clock behind it is
+// the build floor and the last-known-good time — the persisted floor, the
+// newest build time seen on this store. A clock behind it is
 // [diagreport.CodeClockImplausible] — a finding: only "behind a time
-// already passed" is decidable from one host (fact note §3, the clock
-// row).
+// already passed" is decidable from one host (fact note §1.7, the
+// verdict, and §4, "Clock floor").
 func ClockCheck(now, build time.Time, buildSource string, lastKnownGood time.Time) (*diagreport.StartClock, diagreport.Finding) {
 	c := &diagreport.StartClock{Now: now, Floor: build, Source: buildSource}
 	if lastKnownGood.After(build) {

@@ -170,11 +170,21 @@ func TestLastKnownGoodAndClockCheck(t *testing.T) {
 func TestStartProbes(t *testing.T) {
 	t.Parallel()
 	joins := &diagreport.StartMDNS{Joins: []diagreport.StartJoin{{Interface: "eth0", Family: "ipv6", OK: true}, {Interface: "wlan0", Family: "ipv6", Error: "x"}}}
-	if f := JoinsFinding(joins); f.Diagnosis.Code != diagreport.CodeMulticastJoinPartial {
+	if f := JoinsFinding(joins, ""); f.Diagnosis.Code != diagreport.CodeMulticastJoinPartial {
 		t.Errorf("partial: %+v", f)
 	}
-	if f := JoinsFinding(nil); !f.OK {
+	if f := JoinsFinding(nil, ""); !f.OK {
 		t.Errorf("none: %+v", f)
+	}
+	// A host's advertiser: its joins are not in the log, never a pass.
+	if f := JoinsFinding(nil, "host advertiser"); f.OK || f.Diagnosis.Code != diagreport.CodeProbeNotRun || f.Diagnosis.Evidence[0] != "host advertiser" {
+		t.Errorf("unobserved: %+v", f)
+	}
+	if f := StoreLockFinding(true); !f.OK {
+		t.Errorf("locked store: %+v", f)
+	}
+	if f := StoreLockFinding(false); f.Diagnosis.Code != diagreport.CodeStoreUnlocked {
+		t.Errorf("unlocked store: %+v", f)
 	}
 	if f := AttestationFinding(diagreport.AttestationTestChain); f.Diagnosis.Code != diagreport.CodeAttestationTestChain {
 		t.Errorf("test chain: %+v", f)
@@ -197,13 +207,23 @@ func TestStartProbes(t *testing.T) {
 	}
 }
 
-// fakeQueryConn answers every Send with its answers.
+// fakeQueryConn answers a Send with its answers and then closes its
+// channel, unless open is set; sendErr fails the Send.
 type fakeQueryConn struct {
 	answers [][]mdns.DNSRecord
 	out     chan mdns.QueryResponse
+	open    bool
+	sendErr error
+}
+
+func newFakeQueryConn(answers ...[]mdns.DNSRecord) *fakeQueryConn {
+	return &fakeQueryConn{answers: answers, out: make(chan mdns.QueryResponse, len(answers))}
 }
 
 func (c *fakeQueryConn) Send([]byte) error {
+	if c.sendErr != nil {
+		return c.sendErr
+	}
 	for _, a := range c.answers {
 		msg, err := mdns.PackDNSQuery(nil, a)
 		if err != nil {
@@ -211,6 +231,9 @@ func (c *fakeQueryConn) Send([]byte) error {
 		}
 		msg[2] |= 0x80 // a response
 		c.out <- mdns.QueryResponse{Msg: msg}
+	}
+	if !c.open {
+		close(c.out)
 	}
 	return nil
 }
@@ -221,13 +244,12 @@ func TestNameConflictFinding(t *testing.T) {
 	t.Parallel()
 	own := netip.MustParseAddr("fd00::1")
 	svc := mdns.Service{InstanceName: "ABCD-0001", ServiceType: "_matter._tcp", Port: 5540, HostName: "B827EB000001", Addresses: []net.IP{net.IP(own.AsSlice())}}
+	svcs := []mdns.Service{svc}
 	host := "B827EB000001.local"
 	inst := "ABCD-0001._matter._tcp.local"
+	// The channel closes after the answers: the wait never ends the probe.
 	run := func(answers ...[]mdns.DNSRecord) diagreport.Finding {
-		conn := &fakeQueryConn{answers: answers, out: make(chan mdns.QueryResponse, len(answers))}
-		ctx, cancel := context.WithCancel(t.Context())
-		defer cancel()
-		return NameConflictFinding(ctx, conn, []mdns.Service{svc}, []netip.Addr{own}, 50*time.Millisecond)
+		return NameConflictFinding(t.Context(), newFakeQueryConn(answers...), svcs, []netip.Addr{own}, time.Hour)
 	}
 	// The node's own records, repeated by anyone, are no conflict.
 	if f := run([]mdns.DNSRecord{
@@ -236,13 +258,50 @@ func TestNameConflictFinding(t *testing.T) {
 	}); !f.OK {
 		t.Fatalf("own records: %+v", f)
 	}
+	// A conflict collected before the channel closed is kept.
 	if f := run([]mdns.DNSRecord{{Name: host, Type: mdns.DNSTypeAAAA, TTL: 120, IP: netip.MustParseAddr("fd00::99")}}); f.Diagnosis.Code != diagreport.CodeMDNSNameConflict {
 		t.Fatalf("foreign address: %+v", f)
 	}
 	if f := run([]mdns.DNSRecord{{Name: inst, Type: mdns.DNSTypeSRV, TTL: 120, SRV: mdns.DNSSRV{Target: "other.local", Port: 5540}}}); f.Diagnosis.Code != diagreport.CodeMDNSNameConflict {
 		t.Fatalf("foreign SRV: %+v", f)
 	}
-	if f := NameConflictFinding(t.Context(), nil, []mdns.Service{svc}, nil, time.Millisecond); !f.OK {
-		t.Fatalf("no conn: %+v", f)
+	notRun := func(name string, f diagreport.Finding) {
+		t.Helper()
+		if f.OK || f.Diagnosis.Code != diagreport.CodeProbeNotRun || len(f.Diagnosis.Evidence) == 0 {
+			t.Errorf("%s: %+v, want not run with a reason", name, f)
+		}
+	}
+	notRun("no conn", NameConflictFinding(t.Context(), nil, svcs, nil, time.Hour))
+	notRun("no service", NameConflictFinding(t.Context(), newFakeQueryConn(), nil, nil, time.Hour))
+	notRun("send failed", NameConflictFinding(t.Context(), &fakeQueryConn{sendErr: errors.New("no route")}, svcs, nil, time.Hour))
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+	quiet := newFakeQueryConn()
+	quiet.open = true
+	notRun("cancelled", NameConflictFinding(cancelled, quiet, svcs, nil, time.Hour))
+	// The wait ending with no answer is a pass.
+	if f := NameConflictFinding(t.Context(), quiet, svcs, nil, time.Nanosecond); !f.OK {
+		t.Fatalf("quiet wait: %+v", f)
+	}
+}
+
+// TestStartRecorderObserve: announcements fill Sends, the last reach per
+// interface; other events and announcements after the record ends do not.
+func TestStartRecorderObserve(t *testing.T) {
+	t.Parallel()
+	r := NewStartRecorder(diagreport.RoleDevice, diagreport.TriggerStart, time.Now, nil)
+	r.Observe(mdns.ResponderEvent{Kind: mdns.ResponderAnnounced, Interface: "eth0", Reach: "failed"})
+	r.Observe(mdns.ResponderEvent{Kind: mdns.ResponderAnnounced, Interface: "wlan0", Reach: "some"})
+	r.Observe(mdns.ResponderEvent{Kind: mdns.ResponderAnnounced, Interface: "eth0", Reach: "all"})
+	r.Observe(mdns.ResponderEvent{Kind: mdns.ResponderQuery, Interface: "eth1"})
+	r.Observe(mdns.ResponderEvent{Kind: mdns.ResponderAnnounced})
+	for i := range maxStartSends + 2 {
+		r.Observe(mdns.ResponderEvent{Kind: mdns.ResponderAnnounced, Interface: fmt.Sprintf("veth%d", i), Reach: "all"})
+	}
+	rep := r.Finish(diagreport.OutcomeSucceeded, "", diagreport.Environment{}, nil)
+	r.Observe(mdns.ResponderEvent{Kind: mdns.ResponderAnnounced, Interface: "late", Reach: "all"})
+	sends := rep.Startup.MDNS.Sends
+	if len(sends) != maxStartSends || sends[0] != (diagreport.StartSend{Interface: "eth0", Reach: "all"}) || sends[1] != (diagreport.StartSend{Interface: "wlan0", Reach: "some"}) {
+		t.Fatalf("sends %+v", sends)
 	}
 }

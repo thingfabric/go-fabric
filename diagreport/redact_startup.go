@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -19,7 +20,12 @@ import (
 func (p *publicizer) startup(b *Startup) {
 	if s := b.Store; s != nil {
 		s.Path = p.path(s.Path)
-		s.LockedBy = 0
+		if s.LockedBy != 0 {
+			// The holder's pid as store.LockError prints it; a bare
+			// number would rewrite every equal number of the report.
+			p.known["pid "+strconv.Itoa(s.LockedBy)] = "pid " + p.token("pid", strconv.Itoa(s.LockedBy))
+			s.LockedBy = 0
+		}
 	}
 	if l := b.Listen; l != nil {
 		l.Configured = p.listen(l.Configured)
@@ -63,13 +69,33 @@ func (p *publicizer) path(v string) string {
 	if t, ok := p.known[v]; ok {
 		return t
 	}
-	t := p.token("path", v) + filepath.Ext(v)
-	if filepath.IsAbs(v) {
+	t := p.token("path", v) + pathExt(v)
+	if absPath(v) {
 		t = "/" + t
 	}
 	p.known[v] = t
+	// An error text quotes the path with %q: a Windows path's backslashes
+	// are doubled there.
+	if q := strconv.Quote(v); q[1:len(q)-1] != v {
+		p.known[q[1:len(q)-1]] = t
+	}
 	p.hashes[t] = true
 	return t
+}
+
+// windowsAbs is a Windows drive or UNC path.
+var windowsAbs = regexp.MustCompile(`^([A-Za-z]:[\\/]|\\\\)`)
+
+// absPath reports an absolute path of either operating system's form,
+// whichever one the report is read on.
+func absPath(v string) bool { return strings.HasPrefix(v, "/") || windowsAbs.MatchString(v) }
+
+// pathExt is v's extension, with either separator.
+func pathExt(v string) string {
+	if i := strings.LastIndexAny(v, `/\`); i >= 0 {
+		v = v[i+1:]
+	}
+	return filepath.Ext(v)
 }
 
 // listen is a listen address with its IP hashed; an unspecified address

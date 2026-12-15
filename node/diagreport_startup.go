@@ -161,17 +161,46 @@ func (n *Node) finishStart(ctx context.Context, rec *diagrecord.StartRecorder, e
 	if rec == nil {
 		return err
 	}
+	stopObserving := n.startObsStop
+	n.startObsStop = nil
+	if stopObserving == nil {
+		stopObserving = func() {}
+	}
 	if err != nil {
-		r := rec.Finish(diagreport.OutcomeFailed, err.Error(), n.startEnv(), n.startFindings(ctx, rec, false))
+		stopObserving()
+		r := rec.Finish(diagreport.OutcomeFailed, err.Error(), n.startEnv(), n.startFindings(ctx, rec, false, n.joinsUnobserved()))
 		n.keepStartReport(ctx, r)
 		return &diagreport.Error{ReportID: r.ID, Err: err, Report: r}
 	}
-	n.goKeeper(func() {
-		findings := n.startFindings(n.life, rec, true)
+	// The announcements of the probes' wait are the start's too.
+	if !n.goKeeper(func() {
+		findings := n.startFindings(n.life, rec, true, n.joinsUnobserved())
+		stopObserving()
 		r := rec.Finish(diagreport.OutcomeSucceeded, "", n.startEnv(), findings)
 		n.keepStartReport(n.life, r)
-	})
+	}) {
+		// Stop has begun: no report for a start it ends at once.
+		stopObserving()
+		rec.Abandon()
+	}
 	return nil
+}
+
+// observeStart records the announcements of the node's mDNS responder
+// into rec while the start is recorded (diagreport.StartMDNS.Sends); the
+// start's end stops it (stopObserving).
+func (n *Node) observeStart(rec *diagrecord.StartRecorder) {
+	if r, ok := n.advertiser.(*mdns.Responder); ok && rec != nil {
+		n.startObsStop = r.OnObserve(rec.Observe)
+	}
+}
+
+// stopObserving ends observeStart's subscription.
+func (n *Node) stopObserving() {
+	if stop := n.startObsStop; stop != nil {
+		n.startObsStop = nil
+		stop()
+	}
 }
 
 // keepStartReport adds the host's sections and keeps r, also when ctx
@@ -199,7 +228,7 @@ func (n *Node) startEnv() diagreport.Environment {
 // advertiser's interfaces and addresses, and — with network, on a node
 // whose own responder advertises — the name check by query
 // (notes/reads/2026-12-14-fact-startup-report.md §4).
-func (n *Node) startFindings(ctx context.Context, rec *diagrecord.StartRecorder, network bool) []diagreport.Finding {
+func (n *Node) startFindings(ctx context.Context, rec *diagrecord.StartRecorder, network bool, unobservedJoins string) []diagreport.Finding {
 	env := n.startEnv()
 	out := []diagreport.Finding{diagrecord.IPv6Finding(env)}
 	build, source := diagrecord.BuildFloor()
@@ -214,8 +243,11 @@ func (n *Node) startFindings(ctx context.Context, rec *diagrecord.StartRecorder,
 		b.Clock = c
 		body = *b
 	})
-	out = append(out, diagrecord.JoinsFinding(body.MDNS), diagrecord.AttestationFinding(body.Attestation),
+	out = append(out, diagrecord.JoinsFinding(body.MDNS, unobservedJoins), diagrecord.AttestationFinding(body.Attestation),
 		diagrecord.InterfacesFinding(n.advertisedInterfaces()))
+	if n.store.Path != "" {
+		out = append(out, diagrecord.StoreLockFinding(store.LocksInstances))
+	}
 	if r, ok := n.advertiser.(*mdns.Responder); ok {
 		svcs := r.Active()
 		out = append(out, diagrecord.ContainerFinding(svcs))
@@ -228,12 +260,12 @@ func (n *Node) startFindings(ctx context.Context, rec *diagrecord.StartRecorder,
 
 // nameConflict runs the name check over a query socket of its own.
 func (n *Node) nameConflict(ctx context.Context, svcs []mdns.Service) diagreport.Finding {
-	if len(svcs) == 0 || n.queryConn == nil {
-		return diagreport.Finding{Probe: diagreport.ProbeNameConflict, OK: true}
+	if n.queryConn == nil {
+		return diagrecord.NotRun(diagreport.ProbeNameConflict, "No query socket is configured.")
 	}
 	conn, err := n.queryConn()
 	if err != nil {
-		return diagreport.Finding{Probe: diagreport.ProbeNameConflict, OK: true}
+		return diagrecord.NotRun(diagreport.ProbeNameConflict, "The query socket did not open: "+err.Error()+".")
 	}
 	defer func() { _ = conn.Close() }()
 	var own []netip.Addr
@@ -255,7 +287,9 @@ func (n *Node) nameConflict(ctx context.Context, svcs []mdns.Service) diagreport
 // DNS-SD names that another device must not answer (it waits up to
 // 1.5 s for answers). The report is the full variant; Public is the one
 // fit for a public issue. A node New did not finish has no recorder
-// ([diagreport.ErrNoRecorder]).
+// ([diagreport.ErrNoRecorder]). After Stop, as the other Diagnose
+// methods, it reads a store that is closed and reports the failure in the
+// report's Fabrics step rather than refusing.
 func (n *Node) DiagnoseStartup(ctx context.Context) (*DiagnosticReport, error) {
 	if n.reports == nil || n.st == nil {
 		return nil, diagreport.ErrNoRecorder
@@ -270,13 +304,21 @@ func (n *Node) DiagnoseStartup(ctx context.Context) (*DiagnosticReport, error) {
 	}
 	t := rec.Now()
 	infos, err := n.st.ListFabrics(ctx)
-	f := &diagreport.StartFabrics{Stored: len(infos), Loaded: len(infos)}
+	f := &diagreport.StartFabrics{Stored: len(infos)}
 	if err != nil {
 		f.ListError = err.Error()
 	}
+	// Loaded: the fabrics whose CASE identity the node holds now.
+	for i := range infos {
+		if _, _, _, ok := n.caseIDs.resolveFabricIndex(infos[i].FabricIndex); ok {
+			f.Loaded++
+			continue
+		}
+		f.Failed = append(f.Failed, diagreport.StartFabricFailure{Index: uint8(infos[i].FabricIndex), Error: "no CASE identity is loaded for this fabric"})
+	}
 	rec.Step(diagreport.StepFabrics, t, err)
 	rec.Body(func(b *diagreport.Startup) { b.Fabrics = f })
-	findings := n.startFindings(ctx, rec, n.started.Load())
+	findings := n.startFindings(ctx, rec, n.started.Load(), "A self-test does not see the joins: they are recorded at the start.")
 	if n.started.Load() && len(infos) > 0 {
 		if names := n.reachResolver(); names != nil {
 			rctx, cancel := clock.WithTimeout(ctx, n.cfg.Clock, selfResolveTimeout)
@@ -289,6 +331,15 @@ func (n *Node) DiagnoseStartup(ctx context.Context) (*DiagnosticReport, error) {
 	r := rec.Finish(diagreport.OutcomeSucceeded, "", n.startEnv(), findings)
 	n.keepStartReport(ctx, r)
 	return r.Clone(), nil
+}
+
+// joinsUnobserved is why a start's joins are not recorded, "" when they
+// are.
+func (n *Node) joinsUnobserved() string {
+	if n.ownsAdvertiser {
+		return ""
+	}
+	return "The advertiser is the host's, not the node's own mDNS responder: its multicast joins are not in the node's log."
 }
 
 // openQueryConn is the production query socket of the name check.

@@ -4,17 +4,21 @@
 package node
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"log/slog"
 	"net"
+	"net/netip"
 	"os"
+	"os/exec"
 	"strconv"
 	"testing"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/diagreport"
+	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -136,15 +140,17 @@ func TestStartupReportPortInUse(t *testing.T) {
 func TestStartupReportSecondInstance(t *testing.T) {
 	cfg := startupTestConfig(t)
 	path := cfg.Store.(StorePath).Path
-	// Another live process — this test's parent — holds the lock.
-	pid := os.Getppid()
-	if err := os.WriteFile(path+".lock", nil, 0o600); err != nil {
-		t.Fatal(err)
+	// Another process — this test binary, run again — holds the lock.
+	pid := startStoreHolder(t, path)
+	n, err := New(t.Context(), cfg)
+	if !store.LocksInstances {
+		// No instance lock on this operating system: the open succeeds.
+		if err != nil {
+			t.Fatalf("New without a lock: %v", err)
+		}
+		_ = n.Stop(t.Context())
+		return
 	}
-	if err := os.WriteFile(path+".pid", []byte(strconv.Itoa(pid)+" other"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	_, err := New(t.Context(), cfg)
 	if !errors.Is(err, store.ErrLocked) {
 		t.Fatalf("New: %v, want ErrLocked", err)
 	}
@@ -155,6 +161,38 @@ func TestStartupReportSecondInstance(t *testing.T) {
 	if pub := r.Public(); pub.Startup.Store.LockedBy != 0 || pub.Startup.Store.Path == path {
 		t.Fatalf("public store %+v", pub.Startup.Store)
 	}
+}
+
+// startStoreHolder runs this test binary again to hold path's instance
+// lock (holdStoreLock in lockholder_test.go) and returns its pid once it
+// holds it; the test's cleanup ends it.
+func startStoreHolder(t *testing.T, path string) int {
+	t.Helper()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(exe, "-test.run=^$") //nolint:gosec // this test binary
+	cmd.Env = append(os.Environ(), "GOFABRIC_NODE_STORE_LOCK_HOLDER="+path)
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = stdin.Close()
+		_ = cmd.Wait()
+	})
+	if line, err := bufio.NewReader(out).ReadString('\n'); err != nil || line != "ready\n" {
+		t.Fatalf("holder: %q %v", line, err)
+	}
+	return cmd.Process.Pid
 }
 
 func TestStartupReportSchemaNewer(t *testing.T) {
@@ -254,6 +292,15 @@ func TestStartupReportFabricLoadFailed(t *testing.T) {
 	if f == nil || f.Stored != 1 || f.Loaded != 0 || len(f.Failed) != 1 || f.Failed[0].Index != uint8(idx) {
 		t.Fatalf("fabrics %+v", f)
 	}
+	// The self-test checks each stored fabric too, rather than counting
+	// it loaded.
+	self, err := n.DiagnoseStartup(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f := self.Startup.Fabrics; f == nil || f.Stored != 1 || f.Loaded != 0 || len(f.Failed) != 1 {
+		t.Fatalf("self-test fabrics %+v", f)
+	}
 }
 
 // TestStartupReportStoppedBeforeStart: a node stopped before it started
@@ -269,6 +316,12 @@ func TestStartupReportStoppedBeforeStart(t *testing.T) {
 	if n.startRec != nil {
 		t.Fatal("the start recorder outlived Stop")
 	}
+	// After Stop the self-test answers, with the closed store's failure
+	// in its body, as the other Diagnose methods answer after Stop.
+	r, err := n.DiagnoseStartup(context.Background())
+	if err != nil || r.Startup.Fabrics == nil || r.Startup.Fabrics.ListError == "" {
+		t.Fatalf("DiagnoseStartup after Stop: %v %+v", err, r)
+	}
 }
 
 func hasFinding(r *diagreport.Report, code diagreport.Code) bool {
@@ -278,4 +331,113 @@ func hasFinding(r *diagreport.Report, code diagreport.Code) bool {
 		}
 	}
 	return false
+}
+
+// startupQueryConn is the name check's socket in a test: it answers the
+// query with answers and closes, or stays quiet when open is set.
+type startupQueryConn struct {
+	answers []mdns.DNSRecord
+	out     chan mdns.QueryResponse
+	open    bool
+}
+
+func (c *startupQueryConn) Send([]byte) error {
+	if len(c.answers) > 0 {
+		msg, err := mdns.PackDNSQuery(nil, c.answers)
+		if err != nil {
+			return err
+		}
+		msg[2] |= 0x80 // a response
+		c.out <- mdns.QueryResponse{Msg: msg}
+	}
+	if !c.open {
+		close(c.out)
+	}
+	return nil
+}
+func (c *startupQueryConn) Responses() <-chan mdns.QueryResponse { return c.out }
+func (c *startupQueryConn) Close() error                         { return nil }
+
+// startupServices is an operational advertisement of the node at fd00::1.
+func startupServices() []mdns.Service {
+	return []mdns.Service{{InstanceName: "ABCD-0001", ServiceType: "_matter._tcp", Port: 5540, HostName: "B827EB000001", Addresses: []net.IP{net.ParseIP("fd00::1")}}}
+}
+
+// TestStartupNameCheck: the node's name check against a responder that
+// answers for the node's host name with another address is a conflict; a
+// socket that does not open is a check not run, never a pass.
+func TestStartupNameCheck(t *testing.T) {
+	n := newMDNSTestNode(t, startupTestConfig(t))
+	n.queryConn = func() (mdns.QueryConn, error) {
+		return &startupQueryConn{
+			answers: []mdns.DNSRecord{{Name: "B827EB000001.local", Type: mdns.DNSTypeAAAA, TTL: 120, IP: netip.MustParseAddr("fd00::99")}},
+			out:     make(chan mdns.QueryResponse, 1),
+		}, nil
+	}
+	if f := n.nameConflict(t.Context(), startupServices()); f.Diagnosis.Code != diagreport.CodeMDNSNameConflict {
+		t.Fatalf("foreign answer: %+v", f)
+	}
+	n.queryConn = func() (mdns.QueryConn, error) { return nil, errors.New("no multicast route") }
+	if f := n.nameConflict(t.Context(), startupServices()); f.OK || f.Diagnosis.Code != diagreport.CodeProbeNotRun {
+		t.Fatalf("socket not opened: %+v", f)
+	}
+	n.queryConn = nil
+	if f := n.nameConflict(t.Context(), startupServices()); f.OK || f.Diagnosis.Code != diagreport.CodeProbeNotRun {
+		t.Fatalf("no socket: %+v", f)
+	}
+}
+
+// TestStartupNameCheckStoppedDuringTheWait: Stop during the name check's
+// 1.5 s wait cancels it at once, and the check reads as not run.
+func TestStartupNameCheckStoppedDuringTheWait(t *testing.T) {
+	n := newMDNSTestNode(t, startupTestConfig(t))
+	sent := make(chan struct{})
+	n.queryConn = func() (mdns.QueryConn, error) {
+		close(sent)
+		return &startupQueryConn{out: make(chan mdns.QueryResponse), open: true}, nil
+	}
+	done := make(chan diagreport.Finding, 1)
+	if !n.goKeeper(func() { done <- n.nameConflict(n.life, startupServices()) }) {
+		t.Fatal("keeper refused")
+	}
+	<-sent
+	if err := n.Stop(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case f := <-done:
+		if f.OK || f.Diagnosis.Code != diagreport.CodeProbeNotRun {
+			t.Fatalf("stopped check: %+v", f)
+		}
+	default:
+		t.Fatal("Stop returned before the check ended")
+	}
+}
+
+// TestStartupObservesTheOwnResponder: the start subscribes to the node's
+// own responder for its announcements (StartMDNS.Sends) and the start's
+// end unsubscribes; a node without one subscribes to nothing.
+func TestStartupObservesTheOwnResponder(t *testing.T) {
+	cfg := startupTestConfig(t)
+	cfg.Network.MDNS = MDNSResponder{}
+	n := newMDNSTestNode(t, cfg)
+	rec := newStartRecorder(n.cfg.Clock, nil, diagreport.TriggerStart)
+	n.observeStart(rec)
+	if n.startObsStop == nil {
+		t.Fatal("no subscription to the node's responder")
+	}
+	n.stopObserving()
+	if n.startObsStop != nil {
+		t.Fatal("subscription kept")
+	}
+	off := newMDNSTestNode(t, startupTestConfig(t))
+	off.observeStart(rec)
+	if off.startObsStop != nil || off.joinsUnobserved() != "" {
+		t.Fatal("mDNS off: subscribed, or joins read as unobserved")
+	}
+	host := startupTestConfig(t)
+	host.Network.MDNS = MDNSAdvertiser{Advertiser: mdns.NewNoop()}
+	if newMDNSTestNode(t, host).joinsUnobserved() == "" {
+		t.Fatal("a host's advertiser's joins read as observed")
+	}
 }

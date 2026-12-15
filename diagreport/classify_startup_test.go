@@ -232,3 +232,36 @@ func TestReportOf(t *testing.T) {
 var errBase = errors.New("diagreport_test: base")
 
 func wrap(err error) error { return fmt.Errorf("diagreport_test: wrapped: %w", err) }
+
+// TestStartupPublicLeaksALockedWindowsStore: the text of a refused lock
+// on a Windows path — %q doubles its backslashes — names neither the
+// path, the user nor the holder's pid in the public variant.
+func TestStartupPublicLeaksALockedWindowsStore(t *testing.T) {
+	const (
+		path = `C:\Users\alice\matter\bridge.db`
+		pid  = 4242
+	)
+	lockText := fmt.Sprintf("store: %q is locked by another process (pid %d)", path, pid)
+	r := startReport(diagreport.OutcomeFailed, diagreport.Startup{
+		Store: &diagreport.StartStore{Path: path, SchemaVersion: 12, LockedBy: pid},
+	}, failedStep(diagreport.StepStore, lockText, diagreport.KindStoreLocked))
+	r.Error = "node: " + lockText
+	r.Diagnosis = diagreport.Classify(r)
+	r.Salt = []byte("0123456789abcdef")
+	pub := r.Public()
+	raw, err := json.Marshal(pub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, secret := range []string{"alice", `Users\\`, "4242"} {
+		if strings.Contains(strings.ToLower(string(raw)), strings.ToLower(secret)) {
+			t.Errorf("public report holds %q: %s", secret, raw)
+		}
+	}
+	if s := pub.Startup.Store.Path; !strings.HasPrefix(s, "/path-") || !strings.HasSuffix(s, ".db") {
+		t.Errorf("path token %q", s)
+	}
+	if !strings.Contains(r.Markdown(diagreport.Full), "4242") {
+		t.Error("the full variant lost the pid")
+	}
+}

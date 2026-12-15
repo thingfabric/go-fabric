@@ -96,13 +96,18 @@ type StartMDNS struct {
 	BindError string `json:"bind_error,omitempty"`
 	// NoInterface reports that no multicast interface was up at start.
 	NoInterface bool `json:"no_interface,omitempty"`
-	// Joins are the per-interface group joins.
+	// Joins are the per-interface group joins, read from the responder's
+	// log records: only a responder the node built itself logs through
+	// the node's logger, so a host-supplied advertiser's joins — an
+	// mdns.Responder the host built included — are not captured, and the
+	// joins probe then says it did not run.
 	Joins []StartJoin `json:"joins,omitempty"`
 	// PublishError is why the start's publication failed, "" when it
 	// went out.
 	PublishError string `json:"publish_error,omitempty"`
-	// Sends are the start's announcements, per interface, with their
-	// reach ("all", "some", "failed", "none").
+	// Sends are the announcements while the start is recorded, the last
+	// per interface, with their reach ("all", "some", "failed", "none"),
+	// from an mdns.Responder's observer.
 	Sends []StartSend `json:"sends,omitempty"`
 }
 
@@ -206,4 +211,6 @@ const (
 	ProbeAttestation = "attestation"
 	// ProbeJoins states the per-interface multicast joins.
 	ProbeJoins = "multicast-joins"
+	// ProbeStoreLock states whether the database file is instance-locked.
+	ProbeStoreLock = "store-lock"
 )

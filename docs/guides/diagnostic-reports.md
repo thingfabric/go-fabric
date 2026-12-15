@@ -575,11 +575,24 @@ allow-list, container-internal addresses in the advertisement and — on a
 node that runs its own responder — a query for its own host name and
 instance: an answer with an address or an SRV that is not the node's is
 a name conflict; an answer equal to the node's own record is ignored,
-whoever sent it.
+whoever sent it. The query waits up to 1.5 s; a `Stop` in that time
+cancels it, and `Stop` returns once it has ended. A check that could not
+run — no query socket, a send that failed, cancelled by `Stop` — is the
+finding `probe-not-run` with the reason, never a pass.
+
+The joins and the announcements come from the node's own responder: the
+joins from its log records, the announcements' reach per interface
+(`sends`) from its observer while the start is recorded. A host-supplied
+advertiser — an `mdns.Responder` the host built and handed over through
+`node.MDNSAdvertiser` included — logs through the host's logger, so its
+joins are not captured and the joins check reads `probe-not-run`; a
+self-test (`DiagnoseStartup`) does not see them either.
 
 The clock's floor is the later of the build's time (the release floor
 when the build carries none) and a last-known-good time the module keeps
-in the store and raises to the build's time at each start. A clock
+in the store and raises to the build's time at each start: the newest
+build time this store has seen. It is not raised from certificates or a
+time source. A clock
 behind the floor is the finding `clock-implausible`.
 
 | Code | Meaning |
@@ -600,24 +613,35 @@ behind the floor is the finding `clock-implausible`.
 | `start-incomplete` | the start ran with a degraded service |
 
 Findings without a diagnosis: `multicast-join-partial`,
-`container-network`, `attestation-test-chain`, `clock-implausible`,
+`container-network`, `attestation-test-chain`, `store-unlocked` (the
+operating system offers no instance lock), `probe-not-run` (a check did
+not run; its evidence says why), `clock-implausible`,
 `ipv6-link-local-only`.
 
 The public variant replaces the store's path by a token (it keeps whether
-the path is absolute and its extension), drops the lock holder's process
-id, hashes a configured listen address and a multicast group other than
+the path is absolute and its extension, for a Windows path too, and
+replaces the path also where an error text quotes it), drops the lock
+holder's process id from the body and from the lock error's text, hashes a configured listen address and a multicast group other than
 the mDNS groups, and replaces an interface name that carries a MAC (such
 as `enx…`) or is not a plain kernel name.
 
 ### Operations: the instance lock and the schema stamp
 
 `store.OpenSQLite` (and so `node.StorePath`) takes an instance lock on
-the database file: `<path>.lock`, created exclusively, and `<path>.pid`
-with the holder's process id. A second process on the same file is
+the database file: the operating system's advisory lock (`flock` on
+Linux, macOS and the BSDs, `LockFileEx` on Windows) on `<path>.lock`,
+held while a handle is open, and `<path>.pid` with the holder's process
+id, for the refusal's text only. A second process on the same file is
 refused with a `store.LockError` (`errors.Is(err, store.ErrLocked)`)
 naming the holder; within one process the lock is shared, so a host that
-opens the file twice is not refused. A lock whose holder no longer runs
-is taken over; after a crash nothing needs removing by hand. A database
+opens the file twice is not refused. The lock is released when the last
+handle and its last connection have closed. The kernel frees it when the
+holder exits, a crash included: after a crash nothing needs removing by
+hand, and a pid file left behind refuses nothing. `<path>.lock` stays
+on disk; do not delete it while a process runs. Where the operating
+system offers neither lock (`store.LocksInstances` is false, illumos for
+one) the file opens unlocked and the startup report says so
+(`store-unlocked`). A database
 the host opens itself (`node.StoreDB`, `controller.Config.DB`) carries
 no lock: a second writer shows only as SQLite's busy timeout, which the
 report names as a likely `store-locked`.

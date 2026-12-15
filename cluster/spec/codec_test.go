@@ -286,3 +286,23 @@ func TestReadContainerRefusesATaggedArrayElement(t *testing.T) {
 		t.Fatalf("an array of anonymous elements: %v", err)
 	}
 }
+
+// TestNullableOfAndClusterStatus: NullableOf maps a State's pointer field
+// to a Patch's nullable (nil the null, else the value), and a StatusError
+// reports its cluster status only when it carries one.
+func TestNullableOfAndClusterStatus(t *testing.T) {
+	if n := spec.NullableOf[uint8](nil); !n.Null {
+		t.Fatalf("nil: %+v", n)
+	}
+	v := uint8(7)
+	if n := spec.NullableOf(&v); n.Null || n.Value != 7 {
+		t.Fatalf("value: %+v", n)
+	}
+	if _, ok := (&spec.StatusError{Status: contract.StatusFailure}).MatterClusterStatus(); ok {
+		t.Fatal("a status without a cluster status reports one")
+	}
+	cs := uint8(3)
+	if got, ok := (&spec.StatusError{Status: contract.StatusFailure, ClusterStatus: &cs}).MatterClusterStatus(); !ok || got != 3 {
+		t.Fatalf("cluster status %d %v", got, ok)
+	}
+}

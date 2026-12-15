@@ -19,13 +19,35 @@ import (
 // The startup probes (notes/reads/2026-12-14-fact-startup-report.md §4):
 // neither reference probes at start; each is the module's own.
 
+// NotRun is probe's finding when it did not run or could not observe what
+// it checks: never a pass, the reason its evidence.
+func NotRun(probe, reason string) diagreport.Finding {
+	return finding(probe, diagreport.CodeProbeNotRun, reason)
+}
+
+// StoreLockFinding states whether the database file is instance-locked:
+// where the operating system offers no lock (store.LocksInstances false)
+// it is [diagreport.CodeStoreUnlocked].
+func StoreLockFinding(locks bool) diagreport.Finding {
+	if locks {
+		return diagreport.Finding{Probe: diagreport.ProbeStoreLock, OK: true}
+	}
+	return finding(diagreport.ProbeStoreLock, diagreport.CodeStoreUnlocked,
+		"This operating system offers no file lock the store uses: a second process on the same database file is not refused.")
+}
+
 // JoinsFinding states the responder's per-interface joins: some refused
 // beside some joined is [diagreport.CodeMulticastJoinPartial] — a finding,
 // expected for some virtual interfaces; all refused is the diagnosis
 // [diagreport.CodeMulticastJoinFailed], which the classifier reads from
-// the body.
-func JoinsFinding(m *diagreport.StartMDNS) diagreport.Finding {
+// the body. unobserved, when not empty, says why the joins are not in
+// the record (an advertiser the host supplied, a self-test after the
+// start): the probe did not run.
+func JoinsFinding(m *diagreport.StartMDNS, unobserved string) diagreport.Finding {
 	ok := diagreport.Finding{Probe: diagreport.ProbeJoins, OK: true}
+	if unobserved != "" {
+		return NotRun(diagreport.ProbeJoins, unobserved)
+	}
 	if m == nil {
 		return ok
 	}
@@ -92,12 +114,16 @@ const NameConflictWait = 1500 * time.Millisecond
 // every address its interfaces hold) or an SRV with another target or
 // port is [diagreport.CodeMDNSNameConflict]. An answer whose data equals
 // the node's own is ignored, whatever its source: a reflector repeating
-// the node's record, or the node's own responder. It waits until ctx ends
-// or wait passes. conn nil, or no service, passes.
+// the node's record, or the node's own responder. It collects until wait
+// passes or conn's channel closes; the conflicts collected by then are
+// the result. A probe that could not run — no socket, no service, a send
+// that failed, ctx ended before the wait — is [NotRun], never a pass.
 func NameConflictFinding(ctx context.Context, conn mdns.QueryConn, services []mdns.Service, own []netip.Addr, wait time.Duration) diagreport.Finding {
-	pass := diagreport.Finding{Probe: diagreport.ProbeNameConflict, OK: true}
-	if conn == nil || len(services) == 0 {
-		return pass
+	switch {
+	case conn == nil:
+		return NotRun(diagreport.ProbeNameConflict, "No query socket was open.")
+	case len(services) == 0:
+		return NotRun(diagreport.ProbeNameConflict, "The node advertised no service to check.")
 	}
 	hosts := map[string]bool{}
 	srvs := map[string]mdns.Service{}
@@ -114,23 +140,32 @@ func NameConflictFinding(ctx context.Context, conn mdns.QueryConn, services []md
 		qs = append(qs, mdns.DNSQuestion{Name: inst, Type: mdns.DNSTypeSRV})
 	}
 	msg, err := mdns.PackDNSQuery(qs, nil)
-	if err != nil || conn.Send(msg) != nil {
-		return pass
+	if err == nil {
+		err = conn.Send(msg)
+	}
+	if err != nil {
+		return NotRun(diagreport.ProbeNameConflict, fmt.Sprintf("The query could not be sent: %v.", err))
 	}
 	mine := ownAddrs(own)
 	var conflicts []string
+	result := func() diagreport.Finding {
+		if len(conflicts) > 0 {
+			return finding(diagreport.ProbeNameConflict, diagreport.CodeMDNSNameConflict, conflicts...)
+		}
+		return diagreport.Finding{Probe: diagreport.ProbeNameConflict, OK: true}
+	}
 	wctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	for {
 		select {
 		case <-wctx.Done():
-			if len(conflicts) == 0 {
-				return pass
+			if ctx.Err() != nil && len(conflicts) == 0 {
+				return NotRun(diagreport.ProbeNameConflict, "The check was cancelled before its wait ended (the node stopped).")
 			}
-			return finding(diagreport.ProbeNameConflict, diagreport.CodeMDNSNameConflict, conflicts...)
+			return result()
 		case resp, ok := <-conn.Responses():
 			if !ok {
-				return pass
+				return result()
 			}
 			m, err := mdns.ParseDNSMessage(resp.Msg)
 			if err != nil || !m.Response {

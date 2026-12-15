@@ -44,6 +44,12 @@ const (
 	CodeMulticastJoinPartial Code = "multicast-join-partial"
 	CodeContainerNetwork     Code = "container-network"
 	CodeAttestationTestChain Code = "attestation-test-chain"
+	// CodeStoreUnlocked: the operating system offers no instance lock, so
+	// a second process on the database file is not refused.
+	CodeStoreUnlocked Code = "store-unlocked"
+	// CodeProbeNotRun: a check did not run or could not observe what it
+	// checks; its evidence says why. It is never a pass.
+	CodeProbeNotRun Code = "probe-not-run"
 )
 
 // The startup report's guided steps.
@@ -190,6 +196,14 @@ var startupCatalogue = map[Code]entry{
 		responsibility: ResponsibilityNone,
 		summary:        "The device attests with the CSA test chain: ecosystems show it as a test device.",
 	},
+	CodeStoreUnlocked: {
+		responsibility: ResponsibilityNone,
+		summary:        "This operating system offers no instance lock: a second process on the database file is not refused.",
+	},
+	CodeProbeNotRun: {
+		responsibility: ResponsibilityNone,
+		summary:        "A check did not run or could not observe what it checks.",
+	},
 }
 
 // StartupCodes are the diagnoses the startup classifier returns, in
@@ -210,5 +224,5 @@ func StartupCodes() []Code {
 // StartupFindingCodes are the startup report's finding codes: its own and
 // the shared clock and IPv6 findings.
 func StartupFindingCodes() []Code {
-	return []Code{CodeMulticastJoinPartial, CodeContainerNetwork, CodeAttestationTestChain, CodeClockImplausible, CodeIPv6LinkLocalOnly}
+	return []Code{CodeMulticastJoinPartial, CodeContainerNetwork, CodeAttestationTestChain, CodeStoreUnlocked, CodeProbeNotRun, CodeClockImplausible, CodeIPv6LinkLocalOnly}
 }
