@@ -398,7 +398,7 @@ func ClockCheck(now, build time.Time, buildSource string, lastKnownGood time.Tim
 	}
 	if now.Before(c.Floor) {
 		return c, finding(diagreport.ProbeClock, diagreport.CodeClockImplausible,
-			fmt.Sprintf("The host's clock reads %s, before %s (%s): a time already passed.", now.UTC().Format(time.RFC3339), c.Floor.UTC().Format(time.RFC3339), c.Source))
+			fmt.Sprintf("The host's clock reads %s: before the release (floor %s, %s).", now.UTC().Format(time.RFC3339), c.Floor.UTC().Format(time.RFC3339), c.Source))
 	}
 	return c, diagreport.Finding{Probe: diagreport.ProbeClock, OK: true}
 }

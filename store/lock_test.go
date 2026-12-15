@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/store"
@@ -226,4 +227,30 @@ func TestOpenSQLiteLockPIDUnwritable(t *testing.T) {
 		t.Fatalf("the lock was not freed: %v", err)
 	}
 	_ = db.Close()
+}
+
+// TestOpenSQLiteRefusalWithoutAReadablePID: the refusal does not depend
+// on the information file — a holder whose pid file is gone, empty,
+// malformed or not positive is still refused, with PID 0 and a text that
+// names no pid.
+func TestOpenSQLiteRefusalWithoutAReadablePID(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "matter.db")
+	startHolder(t, path)
+	if !store.LocksInstances {
+		return // no lock, no refusal: TestOpenSQLiteRefusesAnotherProcess
+	}
+	for name, content := range map[string]string{"missing": "", "empty": " ", "malformed": "x token", "zero": "0 token", "negative": "-4 token"} {
+		if content == "" {
+			if err := os.Remove(path + ".pid"); err != nil && !os.IsNotExist(err) {
+				t.Fatal(err)
+			}
+		} else if err := os.WriteFile(path+".pid", []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		_, err := store.OpenSQLite(path)
+		var le *store.LockError
+		if !errors.As(err, &le) || le.PID != 0 || strings.Contains(le.Error(), "pid") {
+			t.Errorf("%s: %v (%+v), want a refusal without a pid", name, err, le)
+		}
+	}
 }

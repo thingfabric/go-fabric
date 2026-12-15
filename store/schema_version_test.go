@@ -90,3 +90,28 @@ func TestSchemaStampUnreadable(t *testing.T) {
 		t.Fatalf("Apply: %v", err)
 	}
 }
+
+// TestSchemaStampUnwritable: a stamp that cannot be written fails Upgrade
+// with the cause — the database is not left looking current.
+func TestSchemaStampUnwritable(t *testing.T) {
+	ctx := t.Context()
+	db, err := store.OpenSQLite(filepath.Join(t.TempDir(), "matter.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := store.Apply(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	// INSERT OR REPLACE deletes the old row first; refuse that.
+	if _, err := db.ExecContext(ctx, `CREATE TRIGGER no_stamp BEFORE DELETE ON matter_metadata WHEN old.key = 'store.schema_version' BEGIN SELECT RAISE(ABORT, 'stamp frozen'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `CREATE TRIGGER no_stamp_insert BEFORE INSERT ON matter_metadata WHEN new.key = 'store.schema_version' BEGIN SELECT RAISE(ABORT, 'stamp frozen'); END`); err != nil {
+		t.Fatal(err)
+	}
+	err = store.Upgrade(ctx, db)
+	if err == nil || !strings.Contains(err.Error(), "stamp the schema version") || !strings.Contains(err.Error(), "stamp frozen") {
+		t.Fatalf("Upgrade: %v", err)
+	}
+}
