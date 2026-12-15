@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11778,
+  "entry_points": 11780,
   "initializers": 404,
   "entry_packages": [
     ".",
@@ -324,8 +324,8 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29086,
-    "reachable": 22487,
+    "total_exported": 29087,
+    "reachable": 22488,
     "whitelisted": 6580,
     "unreachable": 19
   },

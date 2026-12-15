@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Added
+
+- `diagreport`: `Summary.Subject` (`*Subject`: `NodeID`, `Node`, `FabricIndex`, `Endpoint`; JSON `subject` with `node_id`, `node`, `fabric_index`, `endpoint`) and `Summary.Trigger` (JSON `trigger`) — the node, fabric or endpoint a report is about and why it was cut, taken from the kind's body (reachability, command, ota, camera name a subject; every kind but pairing a trigger), so a list of reports names the device without fetching each report. The head of a public report carries the public body's hashes.
+
 ## [0.40.0] — 2026-12-15
 
 After v0.39.0, a minor release: diagnostic reports (concept v14, schema `go-fabric.diagreport/v1`) record every pairing, reachability, composition, command, OTA, camera and startup attempt in both roles, with a classified diagnosis, guided steps and a full and a public, redacted variant; the store takes an instance lock and refuses a database a newer release wrote; the peer's close of a PASE session ends the fail-safe armed over it; the OTA provider no longer logs the update token. `bridge.FailSafeExpirer` gains a method (migration below).
