@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+## [0.41.0] — 2026-12-15
+
+After v0.40.0, a minor release: a diagnostic report's head names the node, fabric or endpoint it is about and what cut it (`diagreport.Summary.Subject`, `Summary.Trigger`), so a list of reports names the device without fetching each report; a release pull request waiting for its base commit's chip-tool run shows the wait and re-evaluates itself, and a tag waits for its commit's ci run. No break.
+
 ### Added
 
 - `diagreport`: `Summary.Subject` (`*Subject`: `NodeID`, `Node`, `FabricIndex`, `Endpoint`; JSON `subject` with `node_id`, `node`, `fabric_index`, `endpoint`) and `Summary.Trigger` (JSON `trigger`) — the node, fabric or endpoint a report is about and why it was cut, taken from the kind's body (reachability, command, ota, camera name a subject; every kind but pairing a trigger), so a list of reports names the device without fetching each report. The head of a public report carries the public body's hashes.
@@ -8378,7 +8382,8 @@ consumer of an older pseudo-version should read.
   earlier than it was. Both fields are gone; the commit holding the file is
   its provenance.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.40.0...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.41.0...HEAD
+[0.41.0]: https://github.com/thingfabric/go-fabric/compare/v0.40.0...v0.41.0
 [0.40.0]: https://github.com/thingfabric/go-fabric/compare/v0.39.0...v0.40.0
 [0.39.0]: https://github.com/thingfabric/go-fabric/compare/v0.38.2...v0.39.0
 [0.38.2]: https://github.com/thingfabric/go-fabric/compare/v0.38.1...v0.38.2
