@@ -228,7 +228,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/attestids", min: 99},
 	{pkg: "thingfabric.dev/go-fabric/internal/deepcopy", min: 99},
 	{pkg: "thingfabric.dev/go-fabric/internal/der", min: 99},
-	{pkg: "thingfabric.dev/go-fabric/internal/diagrecord", min: 86, why: "pairing report B: the capture handler and the report keeper the controller and the node share; measured 87.2 (Environment's interface walk depends on the host); wave E (the ota book, its BDX transfer hooks): 88.3"},
+	{pkg: "thingfabric.dev/go-fabric/internal/diagrecord", min: 89, why: "pairing report B: the capture handler and the report keeper the controller and the node share; measured 87.2 (Environment's interface walk depends on the host); wave E (the ota book, its BDX transfer hooks): 88.3; CloneMDNS and its race test: 92.2"},
 	{pkg: "thingfabric.dev/go-fabric/internal/pairsignal", min: 100},
 	{
 		pkg:          "thingfabric.dev/go-fabric/internal/bridgeseam",
