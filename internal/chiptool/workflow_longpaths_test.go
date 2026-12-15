@@ -281,12 +281,24 @@ func TestWorkflowLongOnBasePathScoped(t *testing.T) {
 			"commit-p1.json": commit("p2", day1), "compare-p1.json": files(many...),
 			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),
 		}), 0, "pending", "300 files or more"},
-		{"ancestor failed, an older one passed", "false", with(map[string]string{
+		// Strict: an older pass never masks a newer failure.
+		{"ancestor failed, an older one passed: wait for the base commit", "false", with(map[string]string{
 			"commit-p1.json": commit("p2", day1), "compare-p1.json": files("controller/pair.go"),
 			"runs-p1.json": run("31", "completed"), "31.json": jobs("failure"),
 			"commit-p2.json": commit("p3", day1), "compare-p2.json": files("controller/pair.go"),
 			"runs-p2.json": run("32", "completed"), "32.json": jobs("success"),
-		}), 0, "passed", "since p2"},
+		}), 0, "pending", "an older pass does not mask a newer failure"},
+		{"the base commit's run failed, an older one passed", "false", map[string]string{
+			"contents.json": contents, "commit-abc.json": commit("p1", day0),
+			"runs-abc.json": run("30", "completed"), "30.json": jobs("failure"),
+			"commit-p1.json": commit("p2", day1), "compare-p1.json": files("controller/pair.go"),
+			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),
+		}, 1, "", "an older pass does not mask a newer failure"},
+		{"the base commit's long failed while its run goes on", "false", with(map[string]string{
+			"30.json":        jobs("failure"),
+			"commit-p1.json": commit("p2", day1), "compare-p1.json": files("controller/pair.go"),
+			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),
+		}), 1, "", "an older pass does not mask a newer failure"},
 		{"ancestor failed, nothing older", "false", map[string]string{
 			"contents.json": contents, "commit-abc.json": commit("p1", day0),
 			"commit-p1.json": commit("", day1), "compare-p1.json": files("controller/pair.go"),
@@ -347,17 +359,19 @@ func TestWorkflowLongOnBasePathScoped(t *testing.T) {
 	}
 }
 
-// TestWorkflowLongOnBaseReleaseShapeNotPathScoped: in release shape every
-// leg is read on the base commit, and the legs exercise everything — the
-// path list does not widen that walk.
-func TestWorkflowLongOnBaseReleaseShapeNotPathScoped(t *testing.T) {
+// TestWorkflowLongOnBaseReleaseShapePathScoped: a release pull request in
+// release shape takes every leg but `long` from one run on the base commit,
+// each by its own jobs — they count while that run's `long` is still in
+// progress — and `long` by the path-scoped walk.
+func TestWorkflowLongOnBaseReleaseShapePathScoped(t *testing.T) {
 	if _, err := exec.LookPath("jq"); err != nil {
 		t.Fatalf("jq, which gh's --jq and the step run, is not on PATH: %v", err)
 	}
 	wf := chiptoolWorkflow(t)
 	script := runBlockAfter(t, wf, "  long-on-base:")
-	const families = `{"include":[{"group":"long","families":"DGGEN"}]}`
-	names := []string{
+	const families = `{"include":[{"group":"core-su","families":"SU"},{"group":"long","families":"DGGEN"}]}`
+	longJob := familiesJobName(t, wf, "long", false)
+	others := []string{
 		"chip-tool commissions the reference daemon",
 		"chip-tool control leg (CHIP app, no go-fabric)",
 		"chip-tool commissions over BLE onto Wi-Fi (chip's mocks)",
@@ -365,21 +379,101 @@ func TestWorkflowLongOnBaseReleaseShapeNotPathScoped(t *testing.T) {
 		"Go-TH certification cases (gocert-cadmin)",
 		"Go-TH certification cases (gocert-dd)",
 		"Go-TH certification cases (gocert-rest)",
-		familiesJobName(t, wf, "long", false),
+		familiesJobName(t, wf, "core-su", false),
 	}
-	js := make([]string, 0, len(names))
-	for _, n := range names {
-		js = append(js, `{"name":`+strconv.Quote(n)+`,"conclusion":"success"}`)
+	data, err := os.ReadFile(longPathsFile)
+	if err != nil {
+		t.Fatal(err)
 	}
-	fixtures := map[string]string{
-		"contents.json":   `{"content":"` + base64.StdEncoding.EncodeToString([]byte("store/\n")) + `"}`,
-		"commit-abc.json": `{"parents":[{"sha":"p1"}],"commit":{"committer":{"date":"2026-12-15T12:00:00Z"}}}`,
-		"commit-p1.json":  `{"parents":[],"commit":{"committer":{"date":"2026-12-14T12:00:00Z"}}}`,
-		"compare-p1.json": `{"files":[{"filename":"controller/pair.go"}]}`,
-		"runs-p1.json":    `{"workflow_runs":[{"id":31,"event":"schedule","status":"completed","html_url":"https://example.invalid/runs/31"}]}`,
-		"31.json":         `{"jobs":[` + strings.Join(js, ",") + `]}`,
+	contents := `{"content":"` + base64.StdEncoding.EncodeToString(data) + `"}`
+	jobs := func(conclusions map[string]string) string {
+		js := make([]string, 0, len(conclusions))
+		for n, c := range conclusions {
+			js = append(js, `{"name":`+strconv.Quote(n)+`,"conclusion":`+c+`}`)
+		}
+		return `{"jobs":[` + strings.Join(js, ",") + `]}`
 	}
-	if got, _, printed := runLongOnBase(t, wf, script, "true", families, fixtures); got != 1 || !strings.Contains(printed, "controller/pair.go") {
-		t.Errorf("exit %d, want 1, stopping at controller/pair.go", got)
+	baseJobs := func(otherC, longC string) string {
+		m := map[string]string{longJob: longC}
+		for _, n := range others {
+			m[n] = `"success"`
+		}
+		if otherC != "" {
+			m[others[1]] = otherC
+		}
+		return jobs(m)
+	}
+	run := func(id, status string) string {
+		return `{"workflow_runs":[{"id":` + id + `,"event":"schedule","status":"` + status + `","html_url":"https://example.invalid/runs/` + id + `"}]}`
+	}
+	commit := func(parent, date string) string {
+		return `{"parents":[{"sha":"` + parent + `"}],"commit":{"committer":{"date":"` + date + `"}}}`
+	}
+	files := func(names ...string) string {
+		fs := make([]string, 0, len(names))
+		for _, n := range names {
+			fs = append(fs, `{"filename":`+strconv.Quote(n)+`}`)
+		}
+		return `{"files":[` + strings.Join(fs, ",") + `]}`
+	}
+	fixtures := func(baseRun, p1Diff string) map[string]string {
+		return map[string]string{
+			"contents.json":   contents,
+			"commit-abc.json": commit("p1", "2026-12-15T12:00:00Z"),
+			"runs-abc.json":   run("30", "in_progress"), "30.json": baseRun,
+			"commit-p1.json": commit("p2", "2026-12-14T12:00:00Z"), "compare-p1.json": p1Diff,
+			"runs-p1.json": run("31", "completed"), "31.json": jobs(map[string]string{longJob: `"success"`}),
+		}
+	}
+	for _, tc := range []struct {
+		name     string
+		fixtures map[string]string
+		want     int
+		verdict  string
+		says     string
+	}{
+		{
+			"only outside paths changed, the base run's long in progress", fixtures(baseJobs("", "null"), files("CHANGELOG.md", "controller/pair.go")),
+			0, "passed", "accepted: no exercised path changed since p1",
+		},
+		{
+			"an exercised path changed: wait for the base run's long", fixtures(baseJobs("", "null"), files("controller/pair.go", "node/root.go")),
+			0, "pending", "node/root.go",
+		},
+		{
+			"a leg but long failed on the base commit", fixtures(baseJobs(`"failure"`, "null"), files("controller/pair.go")),
+			1, "", "chip-tool control leg (CHIP app, no go-fabric) (failure)",
+		},
+		{
+			"a leg but long still running, long accepted", fixtures(baseJobs("null", "null"), files("controller/pair.go")),
+			0, "pending", "chip-tool control leg",
+		},
+		{
+			"the base run's long failed", fixtures(baseJobs("", `"failure"`), files("controller/pair.go")),
+			1, "", "an older pass does not mask a newer failure",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, out, printed := runLongOnBase(t, wf, script, "true", families, tc.fixtures)
+			if got != tc.want {
+				t.Errorf("exit %d, want %d", got, tc.want)
+			}
+			if v := outputValue(out, "verdict"); v != tc.verdict {
+				t.Errorf("verdict %q, want %q (output %q)", v, tc.verdict, out)
+			}
+			if !strings.Contains(printed+out, tc.says) {
+				t.Errorf("neither the step's log nor its outputs say %q", tc.says)
+			}
+			switch tc.verdict {
+			case "passed":
+				if outputValue(out, "run_url") != "https://example.invalid/runs/31" || !strings.Contains(outputValue(out, "basis"), "every other leg passed on the base commit abc") {
+					t.Errorf("a passed verdict does not name long's ancestor run and the other legs' base run: %q", out)
+				}
+			case "pending":
+				if outputValue(out, "run_id") != "30" {
+					t.Errorf("a pending verdict does not wait for the base commit's run 30: %q", out)
+				}
+			}
+		})
 	}
 }

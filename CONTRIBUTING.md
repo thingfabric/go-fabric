@@ -140,13 +140,15 @@ whose commit is not on `main` or has no run of the `ci` workflow in which
 every required check `ci.yml` defines passed (`script/release-provenance.sh`;
 the required checks are `script/requiredchecks/required.txt`); a tag
 pushed while that run is still going waits for it, up to an hour. A
-release pull request that changes documentation only takes the `long`
+release pull request that changes documentation only (or is in release
+shape) takes the `long`
 family group (TC-DGGEN-2.1, 3 h 10 min of literal waits) from a nightly or
 dispatched `chip-tool` run on its base commit, or on an older commit on
 `main` (at most 7 days and 50 commits back) from which nothing the group
 exercises changed — `internal/chiptool/long-exercised-paths.txt`, which a
 change to the group, the harness, the CHIP image pin or the workflow
-always counts as touched; while the run it needs is still in progress the
+always counts as touched, and a failed `long` on a newer commit always
+stops; while the run it needs is still in progress the
 release gate shows the wait as pending and re-evaluates itself when that
 run ends. When you move or add a package the reference daemon links,
 `TestLongExercisedPaths` asks you to classify it there. A nested

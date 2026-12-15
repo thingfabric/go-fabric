@@ -21,9 +21,10 @@
 # group: long=DGGEN
 #
 # The DGGEN family at the harness image's CHIP commit (connectedhomeip
-# 7f6e5396dc3, src/app/tests/suites/certification/Test_TC_DGGEN_*.yaml and
+# 6170af84, CHIP_TEST_IMAGE_COMMIT in the Makefile;
+# src/app/tests/suites/certification/Test_TC_DGGEN_*.yaml and
 # src/python_testing/TC_DGGEN_*.py): TC-DGGEN-2.1 commissions (PairWithCode,
-# :55-57), reboots the DUT twice (SystemCommands Reboot, :84-87, :310-313,
+# :55-57), reboots the DUT three times (SystemCommands Reboot, :84-87, :310-313,
 # :347-350) and reads RebootCount (:73-76, :110-115), NetworkInterfaces
 # (:123), UpTime (:281-303, :336-340), BootReason (:373-376), subscribes to
 # and reads the three fault lists (:382-435), reads TestEventTriggersEnabled
@@ -31,11 +32,13 @@
 # around a wait of 2 h 5 min (:481-502), factory-resets and recommissions the
 # DUT and reads it as 0 (:516-559), waits 1 h 5 min and reads it as 1
 # (:563-575);
-# TC-DGGEN-2.3 sends TestEventTrigger and PayloadTestRequest (:64-113);
-# TC-DGGEN-3.1 reads AttributeList (:35-36); TC_DGGEN_2_4.py writes
-# SetUTCTime (:81) and invokes TimeSnapshot (:95) against UpTime (:134);
-# TC_DGGEN_2_5.py commissions the DUT into a second fabric and reads
-# DeviceLoadStatus around subscriptions from both (:60-75, :146-162);
+# TC-DGGEN-2.3 reads TestEventTriggersEnabled (:38-44) and sends
+# TestEventTrigger and PayloadTestRequest (:64-147);
+# TC-DGGEN-3.1 reads AttributeList (:34-36); TC_DGGEN_2_4.py writes
+# SetUTCTime (:69) and invokes TimeSnapshot (:83) against UpTime (:122);
+# TC_DGGEN_2_5.py opens a commissioning window and commissions the DUT into
+# a second fabric (:64, :116-121), reads DeviceLoadStatus (:128, :168)
+# around RebootCount subscriptions from both fabrics (:150-162);
 # TC_DGGEN_3_2.py reads BasicInformation MaxPathsPerInvoke (:41).
 
 # --- How the group runs: definition, harness, image, dependencies -------

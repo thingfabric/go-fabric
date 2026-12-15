@@ -36,7 +36,8 @@ harness, the CHIP image pin, `go.mod`/`go.sum` and the workflow itself,
 listed in
 [`internal/chiptool/long-exercised-paths.txt`](../internal/chiptool/long-exercised-paths.txt);
 a merge that changes only the controller, diagnostic reports or another
-cluster's server no longer makes the next release wait for a new run), the
+cluster's server no longer makes the next release wait for a new run; a
+failed `long` on a newer commit is never masked by an older pass), the
 chip-tool suite, the Go-TH groups (`gocert-cadmin`,
 `gocert-dd`, `gocert-rest`), the control leg, the BLE-Wi-Fi leg and the BLE
 cases leg — and, beyond it, the nested modules' release shape (`make
@@ -50,7 +51,8 @@ against that sibling's checked copy). A release pull request in release shape
 replaces with a local path, read from the diff line by line — builds nothing
 its base commit did not: it runs the nested modules' release shape (and
 `ci.yml`) and takes every other job's result from one nightly or dispatched
-run on the base commit in which all of them passed. Its required
+run on the base commit in which all of them passed — `long` excepted,
+which it may take from an older commit as described above. Its required
 check `chip certification cases against the reference daemon` stays red until
 all of them have run and passed, so no release is tagged over a family only
 the nightly run would have shown; the virtual
