@@ -18,8 +18,12 @@ const (
 	// them (fact note §A.3, §D.1, §D.2).
 	bdxBadMessageContent     = 0x16
 	bdxTransferFailedUnknown = 0x1F
-	// otaBusyRetries is how many Busy answers a requestor takes before it
-	// gives the query up (matter.js RQ:669-688, chip DORD:222-229 — three).
+	// otaBusyRetries is how often a requestor retries a Busy provider
+	// (matter.js MAX_BUSY_RETRIES,
+	// OtaSoftwareUpdateRequestorServer.ts:61, :669-688; chip
+	// kMaxBusyProviderRetryCount, DefaultOTARequestorDriver.h:117,
+	// DefaultOTARequestorDriver.cpp:222-229 — three each); the Busy answer
+	// after the last retry, the fourth in a row, is the finding.
 	otaBusyRetries = 3
 	// otaRestartGrace is the time after an apply's delay in which a
 	// restarted node is expected back (matter.js RebootResubscribeArmer,
@@ -68,7 +72,31 @@ func (otaClassifier) Classify(r *Report) Diagnosis {
 	}
 	d := Describe(code)
 	d.Evidence = ev
+	if code == CodeOTAImageRejected && otaImageRejectInferred(b) {
+		d.Likely, d.Summary = true, otaImageRejectedLikely
+	}
 	return d
+}
+
+// otaImageRejectedLikely is the summary of an image refusal read from the
+// device's BDX status alone (fact note §A.10): what 0x16 stands for is
+// the device stack's choice.
+const otaImageRejectedLikely = "Likely: the device refused the image as invalid."
+
+// otaImageRejectInferred reports whether b's image refusal rests on the
+// device's BDX status alone, not on this node's own image check.
+func otaImageRejectInferred(b *OTARecord) bool {
+	for i := range b.Events {
+		if b.Events[i].Kind == OTAEventImageInvalid {
+			return false
+		}
+	}
+	n := len(b.Transfers)
+	if n == 0 || b.Side != OTASideProvider {
+		return false
+	}
+	t := &b.Transfers[n-1]
+	return t.Status != nil && *t.Status == bdxBadMessageContent && t.StatusBy == "peer"
 }
 
 // otaCode is the finding of b, "" for none; note collects the evidence.
@@ -180,10 +208,12 @@ func otaTransferCode(r *Report, b *OTARecord, note func(string, ...any)) Code {
 				return CodeOTAPeerStuckDownloading
 			}
 			if code == bdxBadMessageContent {
-				note("From a connectedhomeip Linux requestor 0x16 means the image's header did not parse; other platforms decide in their own image processors.")
+				// matter.js: an empty block, BdxMessenger.ts:203-205 at db91886c
+				// (fact note §D.1); the verdict is inferred, [otaImageRejectInferred].
+				note("From a connectedhomeip Linux requestor 0x16 means the image's header did not parse; other platforms decide in their own image processors. A matter.js requestor sends 0x16 for an empty block, not for a refused image.")
 				return CodeOTAImageRejected
 			}
-			note("From a connectedhomeip Linux requestor 0x1F means a block could not be written; from a matter.js requestor it means a malformed skip instead, so the device's stack decides.")
+			note("From a connectedhomeip Linux requestor 0x1F means a block could not be written; a matter.js requestor that cannot store the image sends no status at all, so the device's stack decides.")
 			return CodeOTAStorageFailed
 		}
 		if code == 0x51 && b.Side == OTASideProvider {
@@ -222,7 +252,8 @@ func otaQueryCode(_ *Report, b *OTARecord, note func(string, ...any)) Code {
 	if q.Status == nil {
 		if q.Error != "" && b.Side == OTASideRequestor {
 			note("At %s this node's query could not reach the provider: %s.", at(q.At), q.Error)
-			note("A requestor answers this with Idle and reason Success, as it does NotAvailable; only the query's error tells them apart.")
+			// matter.js OtaSoftwareUpdateRequestorServer.ts:628-640 at db91886c.
+			note("This node's requestor goes Idle with reason Success after it, as matter.js's does, the same as after NotAvailable; only the query's error tells them apart.")
 			return CodeOTAProviderUnreachable
 		}
 		return ""
@@ -247,7 +278,7 @@ func otaQueryCode(_ *Report, b *OTARecord, note func(string, ...any)) Code {
 			note("At %s the query was answered Busy while the consent was being obtained.", at(q.At))
 			return CodeOTAConsentMissing
 		}
-		if run < otaBusyRetries {
+		if run <= otaBusyRetries {
 			return ""
 		}
 		note("%d consecutive queries were answered Busy, the last at %s (reason %s).", run, at(q.At), nonEmpty(q.Reason, "not recorded"))

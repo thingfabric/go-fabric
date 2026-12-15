@@ -452,10 +452,10 @@ protocol's goroutine.
 | `ota-consent-missing` | the update waits for a consent, was denied one, or the device cannot give one |
 | `ota-device-not-querying` | likely: announced, and the device did not query |
 | `ota-provider-unreachable` | the requestor's query reached no provider (a requestor answers this with Idle and reason Success, like NotAvailable) |
-| `ota-provider-busy` | three consecutive Busy answers |
+| `ota-provider-busy` | four consecutive Busy answers: the requestor's three retries exhausted |
 | `ota-download-stalled` | no block within the 5 min idle bound, or the manager's stall reset |
 | `ota-transfer-aborted` | the transfer ended with a BDX status or without one |
-| `ota-image-rejected`, `ota-storage-failed` | the image was refused, or could not be written (0x16 and 0x1F as a connectedhomeip Linux requestor sends them) |
+| `ota-image-rejected`, `ota-storage-failed` | the image was refused, or could not be written (0x16 and 0x1F as a connectedhomeip Linux requestor sends them; a refusal read from the device's 0x16 alone is likely, since a matter.js requestor sends 0x16 for an empty block) |
 | `ota-apply-refused` | the apply was answered Discontinue |
 | `ota-applied-version-unchanged` | the device came back below the target |
 | `ota-restart-not-observed` | likely: neither the new version nor a failure within the apply delay plus 3 min |

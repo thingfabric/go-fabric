@@ -114,12 +114,17 @@ func cameraFailureCode(b *CameraSession, note func(string, ...any)) Code {
 					secure = true
 				}
 			}
-			note("The camera answered INVALID_IN_STATE; its privacy switches were not on, which rules privacy out.")
+			// Both verdicts below are Likely ([cameraLikely]): a failed read of
+			// the switches keeps the camera's refusal unchanged
+			// (controller/camera privacyFailure), so it cannot be told apart.
+			note("The camera answered INVALID_IN_STATE, and the privacy switches read after it showed none on (a failed read looks the same).")
 			if secure {
 				note("The start sent a turns:/stuns: ICE server URL, which a camera refuses while its UTC time is not set; the module pushed its clock and retried once before. Other causes answer INVALID_IN_STATE too, so this is an inference.")
 				return CodeCameraTimeNotSet
 			}
-			note("A camera answers INVALID_IN_STATE also for a stream usage it does not serve in its state, and for an automatic stream with nothing allocated.")
+			// connectedhomeip CameraAVStreamManagementCluster.cpp:2118-2123,
+			// WebRTCTransportProviderCluster.cpp:512-517 at 6170af84.
+			note("A connectedhomeip camera answers INVALID_IN_STATE also for an allocation whose stream usage is not in its StreamUsagePriorities and for an automatic stream with nothing allocated.")
 			return CodeCameraStreamUsageUnsupported
 		}
 		if f.Status != nil && *f.Status == imResourceExhausted {
@@ -179,7 +184,7 @@ func cameraSessionCode(r *Report, b *CameraSession, note func(string, ...any)) C
 	}
 	if e := b.End; e != nil && e.Cause == causeCameraDropped {
 		note("At %s the session was gone from the camera's CurrentSessions without an End.", at(e.At))
-		note("On a connectedhomeip camera a peer connection not connected within 30 s and a closed one both end so; an ICE failure is consistent with it, not proven.")
+		note("On connectedhomeip's camera app a closed peer connection ends so; one that reports no state within 30 s is cleaned up with a log line only, and its leaving CurrentSessions is inferred. An ICE failure is consistent with it, not proven.")
 		if ice == "" {
 			note("The application supplied no peer connection state.")
 		}

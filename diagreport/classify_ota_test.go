@@ -67,7 +67,7 @@ func otaCases() []struct {
 			{At: reachT0, Reason: diagreport.ReasonProviderUnreachable, Error: "no route"},
 		}}), diagreport.CodeOTAProviderUnreachable},
 		{"provider busy", otaReport(diagreport.OTARecord{Side: diagreport.OTASideRequestor, Queries: []diagreport.OTAQuery{
-			query(0, 1, ""), query(time.Minute, 1, ""), query(2*time.Minute, 1, ""),
+			query(0, 1, ""), query(time.Minute, 1, ""), query(2*time.Minute, 1, ""), query(3*time.Minute, 1, ""),
 		}}), diagreport.CodeOTAProviderBusy},
 		{"download stalled", otaReport(diagreport.OTARecord{Transfers: []diagreport.OTATransfer{stalled}}), diagreport.CodeOTADownloadStalled},
 		{"transfer aborted", aborted(0x51, ""), diagreport.CodeOTATransferAborted},
@@ -103,6 +103,24 @@ func TestClassifyOTA(t *testing.T) {
 		if !slices.Contains(diagreport.Codes(diagreport.KindOTA), code) {
 			t.Errorf("%q missing from Codes(ota)", code)
 		}
+	}
+	// Three Busy answers leave a retry: the fourth in a row is the
+	// finding (MAX_BUSY_RETRIES, kMaxBusyProviderRetryCount).
+	if d := diagreport.Classify(otaReport(diagreport.OTARecord{Side: diagreport.OTASideRequestor, Queries: []diagreport.OTAQuery{
+		query(0, 1, ""), query(time.Minute, 1, ""), query(2*time.Minute, 1, ""),
+	}})); d.Code != "" {
+		t.Errorf("three Busy answers: code %q, want none", d.Code)
+	}
+	// An image refusal read from the device's BDX status alone is Likely;
+	// this node's own image check is certain.
+	if d := diagreport.Classify(otaCases()[findOTACase("image rejected")].r); !d.Likely || !strings.HasPrefix(d.Summary, "Likely:") {
+		t.Errorf("peer 0x16: diagnosis %+v, want Likely", d)
+	}
+	own := diagreport.Classify(otaReport(diagreport.OTARecord{Side: diagreport.OTASideRequestor, Events: []diagreport.OTAEvent{
+		{At: reachT0, Kind: diagreport.OTAEventImageInvalid, Text: "header"},
+	}}))
+	if own.Code != diagreport.CodeOTAImageRejected || own.Likely {
+		t.Errorf("own image check: diagnosis %+v, want a certain image rejection", own)
 	}
 	// No update and an unreachable ledger answer the device alike; the
 	// lookup tells them apart.
@@ -366,4 +384,14 @@ func TestOTAQuietAndRendering(t *testing.T) {
 			}
 		}
 	}
+}
+
+// findOTACase is the index of the named case of otaCases.
+func findOTACase(name string) int {
+	for i, c := range otaCases() {
+		if c.name == name {
+			return i
+		}
+	}
+	panic("no ota case " + name)
 }

@@ -25,13 +25,13 @@ const (
 
 // The OTA report's guided steps.
 var (
-	hintOTACheckUpdates = StepHint{"ota-check-updates", "Nothing to do: no update is published for this device. Check for updates again later."}
+	hintOTACheckUpdates = StepHint{"ota-check-updates", "Nothing to do here: the provider holds no update for this device. Check for updates again later."}
 	hintOTAInternet     = StepHint{"ota-internet", "Check this host's internet connection to the Distributed Compliance Ledger, then check for updates again."}
 	hintOTAVendor       = StepHint{"ota-vendor", "The update is published but does not apply to the version the device runs: ask the manufacturer, or install an intermediate version first."}
 	hintOTAApprove      = StepHint{"ota-approve", "Approve the update for this device."}
 	hintOTAWakeDevice   = StepHint{"ota-wake-device", "Wake the device or keep it powered while it updates; the reachability report tells whether it is reachable."}
-	hintOTAControllerUp = StepHint{"ota-controller-online", "Check that the controller that offers the update is online and that this node's access control lets it reach the provider."}
-	hintOTAWait         = StepHint{"ota-wait", "Wait and let the device query again: a provider serves one transfer per device at a time."}
+	hintOTAControllerUp = StepHint{"ota-controller-online", "Check that the controller that offers the update is online and that its access control admits this node on its OTA Provider cluster."}
+	hintOTAWait         = StepHint{"ota-wait", "Wait and let the device query again: a provider busy with a transfer answers so."}
 	hintOTARange        = StepHint{"ota-range", "Keep the device powered and close to the network (Thread border router, access point), then retry the update."}
 	hintOTAPerCode      = StepHint{"ota-status", "The transfer ended with the BDX status the report shows; retry the update."}
 	hintOTAOtherImage   = StepHint{"ota-other-image", "The device refused the image: check that it is the right image for this device, or ask the manufacturer."}
@@ -51,7 +51,7 @@ var otaLikely = map[Code]bool{CodeOTADeviceNotQuerying: true, CodeOTARestartNotO
 // otaCatalogue holds the OTA codes' responsibility, sentence and steps.
 var otaCatalogue = map[Code]entry{
 	CodeOTANoImage: {
-		responsibility: ResponsibilityNone, summary: "No update was offered: none is available for this device.",
+		responsibility: ResponsibilityNone, summary: "No update was offered: the provider answered that none is available.",
 		steps: []StepHint{hintOTACheckUpdates},
 	},
 	CodeOTADCLUnreachable: {
@@ -76,7 +76,7 @@ var otaCatalogue = map[Code]entry{
 		steps: []StepHint{hintOTAControllerUp},
 	},
 	CodeOTAProviderBusy: {
-		responsibility: ResponsibilityNone, summary: "The provider answered Busy: it was serving another transfer to this device or could not start one.",
+		responsibility: ResponsibilityNone, summary: "The provider answered Busy: it was serving another transfer or could not start one.",
 		steps: []StepHint{hintOTAWait},
 	},
 	CodeOTADownloadStalled: {
