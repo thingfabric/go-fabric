@@ -58,12 +58,9 @@ func longPathCovers(entry, f string) bool {
 // daemon links that the `long` group does not exercise. A package the
 // daemon links must be covered by the list or match a prefix here, so a
 // new package on the daemon's path is classified before a release can
-// skip the wait over a change to it. The list's entries take precedence
-// (cluster/core/ is exercised, cluster/ otherwise not).
+// skip the wait over a change to it.
 var longOutside = map[string]string{
 	"client/":              "the initiator side (Binding, the time and WebRTC peers, the joint-fabric client); the DGGEN cases are answered by the DUT, never initiated by it",
-	"cluster/":             "the other clusters' servers; the DGGEN cases read the root endpoint",
-	"device/":              "the bridged device types; the DGGEN cases read the root endpoint",
 	"bdx/":                 "BDX transfers (OTA, diagnostic logs); no DGGEN case transfers anything",
 	"binding/":             "the Binding initiator; no DGGEN case writes a binding",
 	"thread/":              "Thread network commissioning and the border router; the DUT runs on IP, no Thread radio",
@@ -214,7 +211,7 @@ func TestWorkflowLongOnBasePathScoped(t *testing.T) {
 		many[i] = "controller/c" + strconv.Itoa(i) + ".go"
 	}
 	const day0, day1, day9 = "2026-12-15T12:00:00Z", "2026-12-14T12:00:00Z", "2026-12-06T12:00:00Z"
-	outside := []string{"CHANGELOG.md", "diagreport/report.go", "controller/pair.go", "cluster/energy/evse.go", ".github/workflows/ci.yml"}
+	outside := []string{"CHANGELOG.md", "diagreport/report.go", "controller/pair.go", "dcl/fetch.go", ".github/workflows/ci.yml"}
 	// base: abc, its own run in progress; p1 one commit back.
 	with := func(m map[string]string) map[string]string {
 		f := map[string]string{
@@ -244,7 +241,19 @@ func TestWorkflowLongOnBasePathScoped(t *testing.T) {
 			"commit-p2.json": commit("p3", day1), "compare-p2.json": files("controller/pair.go", "diagreport/report.go"),
 			"runs-p2.json": run("32", "completed"), "32.json": jobs("success"),
 		}), 0, "passed", "accepted: no exercised path changed since p2"},
-		{"another cluster's server, beside cluster/*", "false", with(map[string]string{
+		// TC_DGGEN_2_5 reads every cluster on every endpoint: any server
+		// and the bridged device types are exercised.
+		{"another cluster's server", "false", with(map[string]string{
+			"commit-p1.json": commit("p2", day1), "compare-p1.json": files("cluster/energy/evse.go"),
+			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),
+		}), 0, "pending", "cluster/energy/evse.go"},
+		{"a bridged device type", "false", with(map[string]string{
+			"commit-p1.json": commit("p2", day1), "compare-p1.json": files("device/light.go"),
+			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),
+		}), 0, "pending", "device/light.go"},
+		// The `dir/*` form, with a list of its own: directly in dir only.
+		{"dir/* leaves the subdirectories outside", "false", with(map[string]string{
+			"contents.json":  `{"content":"` + base64.StdEncoding.EncodeToString([]byte("cluster/*\n")) + `"}`,
 			"commit-p1.json": commit("p2", day1), "compare-p1.json": files("cluster/energy/evse.go", "cluster/spec_notes.md"),
 			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),
 		}), 0, "passed", "since p1"},
@@ -252,7 +261,8 @@ func TestWorkflowLongOnBasePathScoped(t *testing.T) {
 			"commit-p1.json": commit("p2", day1), "compare-p1.json": files("controller/pair.go", "cluster/core/general_diagnostics.go"),
 			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),
 		}), 0, "pending", "cluster/core/general_diagnostics.go"},
-		{"cluster/* covers a file directly in cluster/", "false", with(map[string]string{
+		{"dir/* covers a file directly in dir", "false", with(map[string]string{
+			"contents.json":  `{"content":"` + base64.StdEncoding.EncodeToString([]byte("cluster/*\n")) + `"}`,
 			"commit-p1.json": commit("p2", day1), "compare-p1.json": files("cluster/globals.go"),
 			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),
 		}), 0, "pending", "cluster/globals.go"},
