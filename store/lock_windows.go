@@ -7,26 +7,34 @@ package store
 
 import (
 	"errors"
+	"os"
 	"syscall"
+	"unsafe"
 )
 
-// The access right and the exit code processAlive reads.
+// osLocks: LockFileEx is the instance lock here.
+const osLocks = true
+
+// The LockFileEx flags and the error of a region another handle locks.
 const (
-	processQueryLimitedInformation = 0x1000
-	stillActive                    = 259
+	lockfileFailImmediately = 0x1
+	lockfileExclusiveLock   = 0x2
+	errorLockViolation      = syscall.Errno(33)
 )
 
-// processAlive reports that a process with pid runs: it opens and has not
-// exited, or it exists and refuses this process access.
-func processAlive(pid int) bool {
-	h, err := syscall.OpenProcess(processQueryLimitedInformation, false, uint32(pid)) //nolint:gosec // a pid read from the lock's own file, positive
-	if err != nil {
-		return errors.Is(err, syscall.ERROR_ACCESS_DENIED)
+var procLockFileEx = syscall.NewLazyDLL("kernel32.dll").NewProc("LockFileEx")
+
+// lockFD takes an exclusive lock on the first byte of f without waiting;
+// held reports that another handle holds it. Closing the handle releases
+// it.
+func lockFD(f *os.File) (held bool, err error) {
+	var ol syscall.Overlapped
+	r, _, e := procLockFileEx.Call(f.Fd(), lockfileExclusiveLock|lockfileFailImmediately, 0, 1, 0, uintptr(unsafe.Pointer(&ol)))
+	if r != 0 {
+		return false, nil
 	}
-	defer func() { _ = syscall.CloseHandle(h) }()
-	var code uint32
-	if err := syscall.GetExitCodeProcess(h, &code); err != nil {
-		return true
+	if errors.Is(e, errorLockViolation) {
+		return true, nil
 	}
-	return code == stillActive
+	return false, e
 }

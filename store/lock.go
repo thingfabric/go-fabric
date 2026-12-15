@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -19,17 +18,21 @@ import (
 // The instance lock of a database file [OpenSQLite] opens: a second
 // process on the same file is refused at open instead of both writing it.
 //
-// It mirrors matter.js's storage lock (packages/nodejs/src/fs/lock-utils.ts
+// The lock is the operating system's advisory lock on <path>.lock (flock
+// on unix, LockFileEx on Windows), held for as long as a handle of this
+// process is open. The kernel frees it when the holder exits, however it
+// exits, so a crashed holder leaves nothing to clean and a reused pid
+// refuses nothing. Beside it <path>.pid holds "<pid> <token>" — for the
+// refusal's message and the startup report only, never read to decide.
+//
+// matter.js's storage lock is a pid file (packages/nodejs/src/fs/lock-utils.ts
 // at db91886c): a lock file created exclusively and a pid file holding
-// "<pid> <token>" beside it (:15-16, :80-106), a lock held by a live other
-// process refused with its pid (:136-140), and a stale lock — no pid
-// file, an owner that no longer exists, a pid reused with another token —
-// cleaned and taken again once (:117-135, :148-170). matter.js locks the
-// storage directory (matter.lock, matter.pid); a store here is one file,
-// so the two files are named after it: <path>.lock and <path>.pid.
-// matter.js refuses this process too ("already locked by this process",
-// :136-137); here the handles of one process share the lock
-// (notes/parity/by_design.md BD-Matter-StoreInstanceLock).
+// "pid token" (:15-16, :80-106), a live other holder refused with its pid
+// (:136-140), staleness judged from the pid file (:148-170) and a stale
+// lock taken again once (:117-135). Here the kernel decides — a crashed
+// holder whose pid a later process reuses refuses nothing — and the
+// handles of one process share the lock (notes/parity/by_design.md
+// BD-Matter-StoreInstanceLock, a divergence).
 
 // lockSuffix and pidSuffix name the lock's two files after the database
 // file.
@@ -47,14 +50,14 @@ var ErrLocked = errors.New("store: the database is locked by another instance")
 type LockError struct {
 	// Path is the database file.
 	Path string
-	// PID is the holder's process id, 0 when the lock was taken between
-	// the cleaning of a stale lock and the retry.
+	// PID is the holder's process id as its pid file states it, 0 when
+	// the file was not readable.
 	PID int
 }
 
 func (e *LockError) Error() string {
 	if e.PID == 0 {
-		return fmt.Sprintf("store: %q is locked by another process (lock reclaimed during retry)", e.Path)
+		return fmt.Sprintf("store: %q is locked by another process", e.Path)
 	}
 	return fmt.Sprintf("store: %q is locked by another process (pid %d)", e.Path, e.PID)
 }
@@ -62,27 +65,32 @@ func (e *LockError) Error() string {
 // Is reports target == [ErrLocked].
 func (e *LockError) Is(target error) bool { return target == ErrLocked }
 
+// LocksInstances reports whether [OpenSQLite] takes the instance lock on
+// this operating system; where it does not, a second process on the same
+// file is not refused.
+const LocksInstances = osLocks
+
+// heldLock is a lock this process holds: its open lock file and the
+// number of handles that share it.
+type heldLock struct {
+	file  *os.File
+	count int
+}
+
 // held are the locks this process holds, by the database file's absolute
-// path, with the number of handles that share each.
+// path.
 var held = struct {
 	sync.Mutex
-	locks map[string]int
-}{locks: map[string]int{}}
+	locks map[string]*heldLock
+}{locks: map[string]*heldLock{}}
 
 // processToken is a random value unique to this process, written beside
-// the pid so a reused pid (a container's entrypoint after a restart) is
-// told apart from this process (lock-utils.ts:18-22).
+// the pid in the information file.
 var processToken = sync.OnceValue(func() string {
 	var b [8]byte
 	_, _ = rand.Read(b[:])
 	return hex.EncodeToString(b[:])
 })
-
-// lockInfo is a pid file's content.
-type lockInfo struct {
-	pid   int
-	token string
-}
 
 // acquireLock takes the instance lock of the database file at path, or
 // shares the one this process holds, and returns its release.
@@ -96,99 +104,82 @@ func acquireLock(path string) (release func(), err error) {
 	}
 	held.Lock()
 	defer held.Unlock()
-	if held.locks[key] == 0 {
-		if err := lockFile(path); err != nil {
+	h := held.locks[key]
+	if h == nil {
+		f, err := lockFile(path)
+		if err != nil {
 			return nil, err
 		}
+		h = &heldLock{file: f}
+		held.locks[key] = h
 	}
-	held.locks[key]++
-	return func() {
-		held.Lock()
-		defer held.Unlock()
-		held.locks[key]--
-		if held.locks[key] > 0 {
-			return
-		}
-		delete(held.locks, key)
-		// The lock file first: a pid file left behind is overwritten by
-		// the next holder, a lock file left behind needs the stale check
-		// (lock-utils.ts:98-102).
-		_ = os.Remove(path + lockSuffix)
-		_ = os.Remove(path + pidSuffix)
-	}, nil
+	h.count++
+	var once sync.Once
+	return func() { once.Do(func() { releaseLock(key, path) }) }, nil
 }
 
-// lockFile creates the lock's files for the database file at path.
-func lockFile(path string) error {
-	lockPath, pidPath := path+lockSuffix, path+pidSuffix
-	if err := createExclusive(lockPath); err != nil {
-		if !errors.Is(err, fs.ErrExist) {
-			return fmt.Errorf("store: lock %q: %w", path, err)
-		}
-		info, found := readLockInfo(pidPath)
-		if !staleLock(info, found) {
-			return &LockError{Path: path, PID: info.pid}
-		}
-		_ = os.Remove(pidPath)
-		_ = os.Remove(lockPath)
-		if err := createExclusive(lockPath); err != nil {
-			if errors.Is(err, fs.ErrExist) {
-				return &LockError{Path: path}
-			}
-			return fmt.Errorf("store: lock %q: %w", path, err)
-		}
+// releaseLock drops one handle's share of key's lock and frees the lock
+// with the last. The pid file goes first, while the lock is still held;
+// the lock file stays: removing a file another process may be opening to
+// lock would let two processes lock two different files.
+func releaseLock(key, path string) {
+	held.Lock()
+	defer held.Unlock()
+	h := held.locks[key]
+	if h == nil {
+		return
 	}
-	if err := os.WriteFile(pidPath, []byte(strconv.Itoa(os.Getpid())+" "+processToken()), 0o600); err != nil {
-		_ = os.Remove(lockPath)
-		return fmt.Errorf("store: lock %q: %w", path, err)
+	h.count--
+	if h.count > 0 {
+		return
 	}
-	return nil
+	delete(held.locks, key)
+	_ = os.Remove(path + pidSuffix)
+	if h.file != nil {
+		_ = h.file.Close() // closing the descriptor releases the lock
+	}
 }
 
-// createExclusive creates name and fails when it exists.
-func createExclusive(name string) error {
-	f, err := os.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600) //nolint:gosec // the caller's own store path
+// lockFile opens <path>.lock and takes the operating system's lock on it,
+// then writes the information file. Another holder is a [*LockError].
+func lockFile(path string) (*os.File, error) {
+	if !osLocks {
+		return nil, nil
+	}
+	f, err := os.OpenFile(path+lockSuffix, os.O_RDWR|os.O_CREATE, 0o600) //nolint:gosec // the caller's own store path
 	if err != nil {
-		return err
+		return nil, fmt.Errorf("store: lock %q: %w", path, err)
 	}
-	return f.Close()
+	held, err := lockFD(f)
+	if err != nil {
+		_ = f.Close()
+		return nil, fmt.Errorf("store: lock %q: %w", path, err)
+	}
+	if held {
+		_ = f.Close()
+		return nil, &LockError{Path: path, PID: readLockPID(path + pidSuffix)}
+	}
+	if err := os.WriteFile(path+pidSuffix, []byte(strconv.Itoa(os.Getpid())+" "+processToken()), 0o600); err != nil {
+		_ = f.Close()
+		return nil, fmt.Errorf("store: lock %q: %w", path, err)
+	}
+	return f, nil
 }
 
-// readLockInfo reads a pid file: "<pid> <token>", the token absent in
-// an old-format file; found is false for a file that is missing or does
-// not hold a pid.
-func readLockInfo(pidPath string) (info lockInfo, found bool) {
+// readLockPID is the pid an information file states, 0 when it is
+// missing or holds none.
+func readLockPID(pidPath string) int {
 	b, err := os.ReadFile(pidPath) //nolint:gosec // the caller's own store path
 	if err != nil {
-		return lockInfo{}, false
+		return 0
 	}
 	parts := strings.Fields(string(b))
 	if len(parts) == 0 {
-		return lockInfo{}, false
+		return 0
 	}
 	pid, err := strconv.Atoi(parts[0])
 	if err != nil || pid <= 0 {
-		return lockInfo{}, false
+		return 0
 	}
-	info.pid = pid
-	if len(parts) > 1 {
-		info.token = parts[1]
-	}
-	return info, true
-}
-
-// staleLock reports a lock no live holder has: no pid file (the owner
-// died before it wrote one), this process's pid — with another token the
-// pid was reused (lock-utils.ts:148-170); with this process's token the
-// lock is one this process left behind, since it holds none of the file
-// ([held]) — or a pid no process has.
-func staleLock(info lockInfo, found bool) bool {
-	switch {
-	case !found:
-		return true
-	case info.pid == os.Getpid():
-		return true
-	default:
-		return !processAlive(info.pid)
-	}
+	return pid
 }
