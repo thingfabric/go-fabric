@@ -196,13 +196,14 @@ func (b *Bridge) writeTargets(ctx context.Context, req im.WriteRequest) map[int]
 // errNotEncodable is a payload the module cannot encode for its summary.
 var errNotEncodable = errors.New("bridge: payload not encodable")
 
-// payloadSummary is the summary of an encoded payload by its model: the
-// top-level field names, its size, and — redacted by the model (matter.js
-// isSecret, at any depth: spec.Redact, mirroring
-// packages/model/src/logic/SecretRedaction.ts:13-37, :62-73 at db91886c) — its
-// encoded form and its untyped JSON. Without a model only the size is
-// kept: what a value holds cannot be told without one.
-func payloadSummary(model *spec.Field, encoded []byte, err error) *pairsignal.Payload {
+// payloadSummary is the summary of an encoded payload of cluster by its
+// model: the top-level field names, its size, and — redacted by the model
+// (matter.js isSecret, at any depth: spec.Redact, mirroring
+// packages/model/src/logic/SecretRedaction.ts:13-37, :62-73 at db91886c)
+// and by the module's own list ([diagSecrets]) — its encoded form and its
+// untyped JSON. Without a model only the size is kept: what a value holds
+// cannot be told without one.
+func payloadSummary(cluster datatype.ClusterID, model *spec.Field, encoded []byte, err error) *pairsignal.Payload {
 	if err != nil {
 		return nil
 	}
@@ -214,7 +215,7 @@ func payloadSummary(model *spec.Field, encoded []byte, err error) *pairsignal.Pa
 	if err != nil {
 		return p
 	}
-	red := spec.Redact(model, n)
+	red := spec.RedactAlso(model, n, diagSecret(cluster))
 	if model.Type.Kind == spec.KindStruct {
 		for _, c := range red.Children {
 			p.Fields = append(p.Fields, fieldName(model, c.El.Tag))
@@ -358,11 +359,11 @@ func (b *Bridge) signalInvoke(trace *pairsignal.Trace, subject contract.Subject,
 			reqModel, respModel := commandModels(cluster, command)
 			if hasFields {
 				raw, err := encodeFields(fields)
-				request = payloadSummary(reqModel, raw, err)
+				request = payloadSummary(cluster, reqModel, raw, err)
 			}
 			if hasResponse {
 				raw, err := encodeFields(response)
-				answer = payloadSummary(respModel, raw, err)
+				answer = payloadSummary(cluster, respModel, raw, err)
 			}
 			return request, answer
 		}
@@ -391,7 +392,7 @@ func (b *Bridge) signalWrite(trace *pairsignal.Trace, subject contract.Subject, 
 			value, cluster, attr := req.Writes[idx].Value, r.Path.Cluster, r.Path.Attribute
 			e.Payloads = func() (request, _ *pairsignal.Payload) {
 				raw, err := encodeValueIsolated(value)
-				return payloadSummary(attributeModel(cluster, attr), raw, err), nil
+				return payloadSummary(cluster, attributeModel(cluster, attr), raw, err), nil
 			}
 		}
 		e.Count, dropped = dropped, 0

@@ -273,9 +273,18 @@ func TestOTAAndCameraPublicLeakNothing(t *testing.T) {
 		}}},
 		Failure: &diagreport.CameraFailure{Class: diagreport.CameraOther, Text: "sdp " + sdp + " via turns:" + turnHost + ":5349 user " + user + " from " + candIP},
 	})
-	for _, r := range []*diagreport.Report{o, c} {
+	// A probe's finding quotes identifiers too; a stack failure's text
+	// reaches the evidence through the classifier's own wording.
+	finding := diagreport.Finding{Probe: "dcl", Diagnosis: diagreport.Diagnosis{Code: diagreport.CodeOTADCLUnreachable, Evidence: []string{
+		"GET https://" + host + "/dcl for node " + node + " token " + token,
+	}}}
+	stack := camReport(diagreport.CameraSession{Node: node, Endpoint: 1, Failure: &diagreport.CameraFailure{
+		Class: diagreport.CameraStack, Text: "answer a=ice-pwd:" + pwd + " for " + user,
+	}})
+	for _, r := range []*diagreport.Report{o, c, stack} {
 		r.Salt = []byte("0123456789abcdef")
 		r.Diagnosis = diagreport.Classify(r)
+		r.Findings = []diagreport.Finding{finding}
 		pub := r.Public()
 		raw, err := json.Marshal(pub)
 		if err != nil {
@@ -298,8 +307,20 @@ func TestOTAAndCameraPublicLeakNothing(t *testing.T) {
 	if cand := pc.Signals[0].Candidates[0]; cand.Type != "srflx" || cand.Class == "" || cand.Address == "" {
 		t.Errorf("public candidate %+v: want type and class kept, the address hashed", cand)
 	}
-	if po := o.Public().OTA; !strings.HasPrefix(po.ImageURI, "https://") || po.Token == nil || po.Token.Bytes != 32 {
-		t.Errorf("public ota %+v: want the URI's scheme and the token's size kept", po)
+	po := o.Public()
+	if !strings.HasPrefix(po.OTA.ImageURI, "https://") || po.OTA.Token == nil || po.OTA.Token.Bytes != 32 {
+		t.Errorf("public ota %+v: want the URI's scheme and the token's size kept", po.OTA)
+	}
+	// One host, one hash: the image URI's host and the same host in free
+	// text (the lookup's error, the finding) hash alike.
+	hostHash := strings.TrimSuffix(strings.TrimPrefix(po.OTA.ImageURI, "https://"), "/…")
+	if !strings.Contains(po.OTA.Lookups[0].Error, "https://"+hostHash+"/") || !strings.Contains(po.Findings[0].Diagnosis.Evidence[0], "https://"+hostHash+"/") {
+		t.Errorf("host hashed twice: URI %q, lookup %q, finding %q", po.OTA.ImageURI, po.OTA.Lookups[0].Error, po.Findings[0].Diagnosis.Evidence[0])
+	}
+	// The stack failure's evidence keeps the classifier's sentence without
+	// the text.
+	if ev := stack.Public().Diagnosis.Evidence; len(ev) == 0 || strings.Contains(strings.Join(ev, " "), "ice-pwd") {
+		t.Errorf("stack failure evidence %q", ev)
 	}
 	if md := o.Markdown(diagreport.Full); !strings.Contains(md, "### Update") {
 		t.Error("full Markdown lacks the update section")

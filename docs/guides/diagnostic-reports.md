@@ -364,7 +364,10 @@ endpoints, the least recently used first out), each with:
 - the request's and the response's summary: field names, encoded size,
   a keyed hash of the value and, in the full variant, the value — every
   field the data model marks secret (matter.js `isSecret`, at any depth)
-  is replaced before anything is kept, in both variants;
+  is replaced before anything is kept, in both variants, and so is every
+  field on the module's own list of values the model leaves unmarked —
+  the OTA update token and the OTA metadata fields, a WebRTC SDP and an
+  ICE server's username, a push transport's user-defined metadata;
 - for On, Off, Toggle, MoveToLevel, MoveToLevelWithOnOff and a written
   scalar attribute, the target attribute: its value before, the value
   the request implies and what became of it within the window `W`.
@@ -437,7 +440,7 @@ the newest query and cuts nothing.
 | `applies` | each ApplyUpdateRequest with its answer (`proceed`, `await-next-action`, `discontinue`), delay and reason |
 | `states` | the requestor's UpdateState transitions with their reasons |
 | `events` | the update manager's and the requestor's events: queued, announced, announcement unanswered, stall reset, done, failed, the version a device came back with, DownloadError (with the bytes the session counted, which matter.js's event leaves at 0), an invalid image, a failed write |
-| head | peer, VID/PID, running and target version, the image URI, the update token's size and a 4-byte fingerprint — never its bytes — the consent state, and (controller) the device's UpdateState as its subscription last reported it |
+| head | peer, VID/PID, running and target version, the image URI without its user info, query and fragment (a signed URL's credential is never recorded), the update token's size and a 4-byte fingerprint — never its bytes — the consent state, and (controller) the device's UpdateState as its subscription last reported it |
 
 `Controller.DiagnoseUpdate(ctx, n)` and `Node.DiagnoseUpdate(ctx, peer)`
 (nil: the node's requestor) cut one on demand. Recording never sends:

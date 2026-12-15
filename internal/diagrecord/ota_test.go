@@ -4,6 +4,7 @@
 package diagrecord
 
 import (
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -163,5 +164,30 @@ func TestOTABookProviderPeersApart(t *testing.T) {
 	b.Forget(2)
 	if b.Has(z) || !b.Has(a) {
 		t.Error("Forget dropped the wrong fabric")
+	}
+}
+
+// TestOTAImageURIKeepsNoCredential: a signed download URL keeps its
+// scheme, host and path; its user info, query and fragment are never
+// recorded, in either variant (wave E review M4).
+func TestOTAImageURIKeepsNoCredential(t *testing.T) {
+	for raw, want := range map[string]string{
+		"https://user:pa55@cdn.example.org/fw/v2.bin?X-Amz-Signature=deadbeef&X-Amz-Credential=AKIA#frag": "https://cdn.example.org/fw/v2.bin",
+		"bdx://000000000001B669/ota/img.ota": "bdx://000000000001B669/ota/img.ota",
+		"https://cdn.example.org/fw?":        "https://cdn.example.org/fw",
+		"https://bad host/%zz?sig=1":         "https:",
+	} {
+		if got := imageURI(raw); got != want {
+			t.Errorf("imageURI(%q) = %q, want %q", raw, got, want)
+		}
+	}
+	b := NewOTABook(diagreport.OTASideRequestor, time.Now, nil)
+	b.Sink(pairsignal.Event{
+		Kind: pairsignal.OTARequestorQuery, PeerNodeID: 1, FabricIndex: 1, Status: 0, HasStatus: true,
+		URI: "https://u:secret@cdn.example.org/fw.bin?sig=topsecret", Version: 1,
+	})
+	r := b.Report(OTAKey{}, diagreport.RoleDevice, diagreport.TriggerOnDemand, nil, nil, nil)
+	if r == nil || strings.Contains(r.OTA.ImageURI, "secret") || r.OTA.ImageURI != "https://cdn.example.org/fw.bin" {
+		t.Errorf("recorded image URI %+v", r)
 	}
 }

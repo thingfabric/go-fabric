@@ -4,7 +4,10 @@
 package bridge
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
+	"encoding/hex"
 	"slices"
 	"strings"
 	"sync"
@@ -13,11 +16,14 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	doorlockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	otaprov "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
+	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -311,10 +317,10 @@ func TestSignalRefusedAndNamed(t *testing.T) {
 	if _, err := encodeFields(nil); err == nil {
 		t.Error("nil fields encoded")
 	}
-	if p := payloadSummary(nil, []byte{1, 2}, nil); p == nil || p.Size != 2 || p.Fields != nil {
+	if p := payloadSummary(0, nil, []byte{1, 2}, nil); p == nil || p.Size != 2 || p.Fields != nil {
 		t.Errorf("modelless summary %+v", p)
 	}
-	if p := payloadSummary(nil, nil, errNotEncodable); p != nil {
+	if p := payloadSummary(0, nil, nil, errNotEncodable); p != nil {
 		t.Errorf("summary of an unencodable payload %+v", p)
 	}
 }
@@ -479,5 +485,50 @@ func TestObserveCommissioningInvoke(t *testing.T) {
 	}
 	if transportOf(nil) != "ip" {
 		t.Error("a nil route is not ip")
+	}
+}
+
+// TestPayloadSummaryKeepsNoDiagnosticSecret: the values on the module's
+// own list — an OTA update token, an SDP, an ICE server's username —
+// are redacted from a payload summary like matter.js's isSecret ones,
+// for the commands that carry them in either direction (wave E review
+// M3); a field off the list stays.
+func TestPayloadSummaryKeepsNoDiagnosticSecret(t *testing.T) {
+	t.Parallel()
+	token := bytes.Repeat([]byte{0xA7, 0x3C}, 16)
+	const sdp, user = "v=0\r\na=ice-pwd:s3cr3tpwd\r\n", "turn-user-42"
+	for _, c := range []struct {
+		name    string
+		cluster datatype.ClusterID
+		command datatype.CommandID
+		answer  bool
+		fields  any
+		keep    string
+	}{
+		{"QueryImageResponse", otaprov.ClusterID, otaprov.CmdQueryImage, true, otaprov.QueryImageResponse{Status: otaprov.StatusUpdateAvailable, UpdateToken: &token, MetadataForRequestor: &token}, "Status"},
+		{"ApplyUpdateRequest", otaprov.ClusterID, otaprov.CmdApplyUpdateRequest, false, otaprov.ApplyUpdateRequestRequest{UpdateToken: token, NewVersion: 7}, "NewVersion"},
+		{"NotifyUpdateApplied", otaprov.ClusterID, otaprov.CmdNotifyUpdateApplied, false, otaprov.NotifyUpdateAppliedRequest{UpdateToken: token, SoftwareVersion: 7}, "SoftwareVersion"},
+		{"ProvideOffer", wpdef.ClusterID, wpdef.CmdProvideOffer, false, wpdef.ProvideOfferRequest{WebRtcSessionId: spec.ValueOf(uint16(1)), Sdp: sdp, IceServers: &[]wpdef.ICEServerStruct{{Urls: []string{"turn:turn.example.org"}, Username: ptr(user)}}}, "turn.example.org"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			raw, err := encodeFields(c.fields)
+			if err != nil {
+				t.Fatal(err)
+			}
+			req, resp := commandModels(c.cluster, c.command)
+			model := req
+			if c.answer {
+				model = resp
+			}
+			p := payloadSummary(c.cluster, model, raw, nil)
+			if p == nil || !strings.Contains(p.Value, "(redacted)") || !(strings.Contains(p.Value, c.keep) || slices.Contains(p.Fields, c.keep)) {
+				t.Fatalf("summary %+v: want the secret redacted and %q kept", p, c.keep)
+			}
+			for _, leak := range []string{hex.EncodeToString(token), strings.ToUpper(hex.EncodeToString(token)), base64.StdEncoding.EncodeToString(token), "s3cr3tpwd", user} {
+				if strings.Contains(p.Value, leak) || bytes.Contains(p.Scrubbed, []byte(leak)) || bytes.Contains(p.Scrubbed, token) {
+					t.Errorf("summary holds %q: %s", leak, p.Value)
+				}
+			}
+		})
 	}
 }

@@ -49,6 +49,11 @@ func (p *publicizer) uri(raw string) string {
 	if host == "" {
 		return strings.ToLower(u.Scheme) + "://"
 	}
+	if p.hashes[host] {
+		// Free text whose host the known identifiers already replaced: one
+		// host keeps one hash.
+		return strings.ToLower(u.Scheme) + "://" + host + "/…"
+	}
 	return strings.ToLower(u.Scheme) + "://" + p.token(class, host) + "/…"
 }
 

@@ -44,6 +44,9 @@ type publicizer struct {
 	salt []byte
 	// known maps an identifier's text to its hash, for free text.
 	known map[string]string
+	// hashes are the hashes [publicizer.token] gave: free text the known
+	// identifiers already replaced is not hashed a second time.
+	hashes map[string]bool
 }
 
 func newPublicizer(r *Report) *publicizer {
@@ -55,7 +58,7 @@ func newPublicizer(r *Report) *publicizer {
 		salt = make([]byte, 16)
 		_, _ = rand.Read(salt)
 	}
-	return &publicizer{salt: salt, known: map[string]string{}}
+	return &publicizer{salt: salt, known: map[string]string{}, hashes: map[string]bool{}}
 }
 
 // token is value's hash in class, remembered for free text.
@@ -70,6 +73,7 @@ func (p *publicizer) token(class, value string) string {
 	m.Write([]byte(value))
 	t := class + "-" + hex.EncodeToString(m.Sum(nil)[:4])
 	p.known[value] = t
+	p.hashes[t] = true
 	return t
 }
 
@@ -236,14 +240,13 @@ func (p *publicizer) freeText(r *Report, pb *Pairing) {
 	if b := r.Camera; b != nil && b.Failure != nil {
 		// A camera start's error text can quote an SDP or an ICE server
 		// URL with its credentials; the failure's class and typed fields
-		// carry what the public variant needs. The evidence that quotes
-		// the text quotes it no longer.
-		if t := b.Failure.Text; t != "" {
-			for i := range r.Diagnosis.Evidence {
-				r.Diagnosis.Evidence[i] = strings.ReplaceAll(r.Diagnosis.Evidence[i], t, "(the error's text, withheld)")
-			}
+		// carry what the public variant needs. The evidence is read again
+		// from the body without the text, so no quoting of it — verbatim
+		// or not — survives.
+		if b.Failure.Text != "" {
+			b.Failure.Text = ""
+			r.Diagnosis.Evidence = cameraClassifier{}.Classify(r).Evidence
 		}
-		b.Failure.Text = ""
 	}
 	if c := r.Commissionee; c != nil {
 		for i := range c.Commands {

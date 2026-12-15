@@ -6,7 +6,9 @@ package diagrecord
 import (
 	"encoding/binary"
 	"fmt"
+	"net/url"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -257,7 +259,7 @@ func (p *otaPeer) query(e pairsignal.Event) {
 		p.rec.VendorID, p.rec.ProductID = &vid, &pid
 	}
 	if e.URI != "" {
-		p.rec.ImageURI = e.URI
+		p.rec.ImageURI = imageURI(e.URI)
 	}
 	if e.TokenID != "" {
 		p.rec.Token = &diagreport.OTAToken{Bytes: e.TokenBytes, ID: e.TokenID}
@@ -657,4 +659,19 @@ func (b *OTABook) Report(k OTAKey, role diagreport.Role, trigger string, vid, pi
 		r.Error = r.Diagnosis.Summary
 	}
 	return r
+}
+
+// imageURI is an offered image's URI as a report keeps it in both
+// variants: scheme, host and path, without user info, query or fragment
+// — a signed download URL carries its credential there, as an ICE
+// server's URL does its user name. A URI that does not parse keeps its
+// scheme only.
+func imageURI(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		scheme, _, _ := strings.Cut(raw, ":")
+		return scheme + ":"
+	}
+	u.User, u.RawQuery, u.ForceQuery, u.Fragment, u.RawFragment = nil, "", false, "", ""
+	return u.String()
 }
