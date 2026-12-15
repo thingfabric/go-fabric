@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11780,
+  "entry_points": 11784,
   "initializers": 404,
   "entry_packages": [
     ".",
@@ -324,9 +324,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29087,
+    "total_exported": 29090,
     "reachable": 22488,
-    "whitelisted": 6580,
+    "whitelisted": 6583,
     "unreachable": 19
   },
   "by_package": [
@@ -36974,7 +36974,7 @@
       "identifier": "TestMutateWorkflowWideInput",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 805
+      "line": 920
     },
     {
       "package": "internal/chiptool",
@@ -37037,7 +37037,14 @@
       "identifier": "TestWorkflowFilterVerdict",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 626
+      "line": 741
+    },
+    {
+      "package": "internal/chiptool",
+      "identifier": "TestWorkflowGateShowsTheWait",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/chiptool/workflow_wait_test.go",
+      "line": 87
     },
     {
       "package": "internal/chiptool",
@@ -37065,35 +37072,49 @@
       "identifier": "TestWorkflowGroupsSelection",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 257
+      "line": 291
     },
     {
       "package": "internal/chiptool",
       "identifier": "TestWorkflowLongOnBaseAncestor",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 449
+      "line": 562
     },
     {
       "package": "internal/chiptool",
       "identifier": "TestWorkflowLongOnBaseNamesEveryLeg",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 561
+      "line": 676
     },
     {
       "package": "internal/chiptool",
       "identifier": "TestWorkflowLongOnBaseVerdict",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 303
+      "line": 337
     },
     {
       "package": "internal/chiptool",
       "identifier": "TestWorkflowNoGoCacheOverACheckedOutRef",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 847
+      "line": 962
+    },
+    {
+      "package": "internal/chiptool",
+      "identifier": "TestWorkflowReleaseWaitReruns",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/chiptool/workflow_wait_test.go",
+      "line": 232
+    },
+    {
+      "package": "internal/chiptool",
+      "identifier": "TestWorkflowReleaseWaitTrigger",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/chiptool/workflow_wait_test.go",
+      "line": 186
     },
     {
       "package": "internal/chiptool",
