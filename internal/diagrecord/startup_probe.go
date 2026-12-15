@@ -36,6 +36,19 @@ func StoreLockFinding(locks bool) diagreport.Finding {
 		"This operating system offers no file lock the store uses: a second process on the same database file is not refused.")
 }
 
+// CloneMDNS is a copy of m that shares no slice with it: a start's DNS-SD
+// part keeps growing under the recorder's lock while the responder joins
+// interfaces, so a probe that reads it after [StartRecorder.Body] returns
+// reads a clone taken inside the callback.
+func CloneMDNS(m *diagreport.StartMDNS) *diagreport.StartMDNS {
+	if m == nil {
+		return nil
+	}
+	c := *m
+	c.Joins = slices.Clone(m.Joins)
+	return &c
+}
+
 // JoinsFinding states the responder's per-interface joins: some refused
 // beside some joined is [diagreport.CodeMulticastJoinPartial] — a finding,
 // expected for some virtual interfaces; all refused is the diagnosis

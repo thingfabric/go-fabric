@@ -305,3 +305,31 @@ func TestStartRecorderObserve(t *testing.T) {
 		t.Fatalf("sends %+v", sends)
 	}
 }
+
+// A probe reads the joins after Body returns while the responder keeps
+// joining interfaces: the clone it reads shares no slice with the body
+// the recorder appends to (go-ha2fabric's TestHotBackup caught the shared
+// one under -race).
+func TestStartRecorder_JoinsCloneOutlivesTheLock(t *testing.T) {
+	r := NewStartRecorder(diagreport.RoleDevice, diagreport.TriggerStart, time.Now, nil)
+	joined := []slog.Attr{slog.String("iface", "eth0"), slog.String("ipv4", "true"), slog.String("ipv6", "true")}
+	r.Capture(time.Now(), slog.LevelDebug, recJoined, joined)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for range 200 {
+			r.Capture(time.Now(), slog.LevelDebug, recJoined, joined)
+		}
+	}()
+	for range 200 {
+		var m *diagreport.StartMDNS
+		r.Body(func(b *diagreport.Startup) { m = CloneMDNS(b.MDNS) })
+		if f := JoinsFinding(m, ""); !f.OK {
+			t.Fatalf("joins finding %+v", f)
+		}
+	}
+	<-done
+	if CloneMDNS(nil) != nil {
+		t.Fatal("CloneMDNS(nil) is not nil")
+	}
+}

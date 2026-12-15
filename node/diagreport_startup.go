@@ -242,6 +242,9 @@ func (n *Node) startFindings(ctx context.Context, rec *diagrecord.StartRecorder,
 	rec.Body(func(b *diagreport.Startup) {
 		b.Clock = c
 		body = *b
+		// The responder keeps appending joins under the recorder's lock
+		// (Capture); the probe reads its own copy after the lock.
+		body.MDNS = diagrecord.CloneMDNS(b.MDNS)
 	})
 	out = append(out, diagrecord.JoinsFinding(body.MDNS, unobservedJoins), diagrecord.AttestationFinding(body.Attestation),
 		diagrecord.InterfacesFinding(n.advertisedInterfaces()))
