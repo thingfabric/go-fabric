@@ -32,11 +32,13 @@ when nothing between that commit and the base commit touches a path the
 `long` group exercises: every cluster server and device type (TC_DGGEN_2_5
 reads every cluster on every endpoint), the node's persisted counters, the
 store, the clock, commissioning, sessions, transport, the interaction
-model, the bridge, the reference daemon, the harness, the CHIP image pin, `go.mod`/`go.sum` and the workflow itself,
-listed in
+model, the bridge, the client machinery, BDX, the diagnostic reports and
+whatever else the daemon runs on its start, logging or request path, the
+reference daemon, the harness, the CHIP image pin, `go.mod`/`go.sum` and
+the workflow itself, listed in
 [`internal/chiptool/long-exercised-paths.txt`](../internal/chiptool/long-exercised-paths.txt);
-a merge that changes only the controller, the client side or diagnostic
-reports no longer makes the next release wait for a new run; a
+a merge that changes only the controller (the Go-TH leg's side),
+documentation or other CI files no longer makes the next release wait for a new run; a
 failed `long` on a newer commit is never masked by an older pass), the
 chip-tool suite, the Go-TH groups (`gocert-cadmin`,
 `gocert-dd`, `gocert-rest`), the control leg, the BLE-Wi-Fi leg and the BLE

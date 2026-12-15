@@ -91,8 +91,8 @@
 # CHANGELOG, and the 3 h 10 min wait need not be paid twice for one tree;
 # a release pull request that changes code runs `long` itself; owner,
 # 2026-12-15: nor for a tree whose exercised paths are those of an older
-# commit's passed run — a merge that touches none of them, a controller or
-# diagnostic-report change, no longer makes the next release wait), and every
+# commit's passed run — a merge that touches none of them, such as a
+# controller change, no longer makes the next release wait), and every
 # chip job by its result on the base commit when the release pull request
 # is in release shape (owner, 2026-11-26, issue 632: a nested release
 # raises require lines that a replace makes inert, so no leg builds
@@ -906,7 +906,12 @@ jobs:
   # walk as before: the base commit's own run is waited for, and the
   # verdict names the paths that forced the wait (output `forced`). A
   # walked commit whose runs failed `long` and passed it in none ends the
-  # walk: an older pass never masks a newer failure.
+  # walk: an older pass never masks a newer failure. Two trade-offs are
+  # kept on purpose: an older pass is accepted while a newer commit's
+  # `long` run is still in progress (if that run later fails, the failure
+  # shows on main's run and the next nightly, and the next release pull
+  # request's walk stops at it), and one passed run on a commit outweighs
+  # a failed run on the same commit (a re-run that passed, as before).
   #
   # A run that has not ended is not a failure (issue 782). A nightly or
   # dispatched run still in progress on the walked commits, with no job
@@ -1083,7 +1088,9 @@ jobs:
           # most ANCESTORS commits. Strict: a commit whose runs failed a
           # named job and passed none ends the walk, so an older pass never
           # masks a newer failure. The compare API lists at most 300 files;
-          # a longer list counts as code that touches an exercised path.
+          # a longer list counts as code that touches an exercised path. A
+          # renamed file counts under both names, so a move out of an
+          # exercised directory (or into documentation) is seen.
           # Sets w_state (passed, pending or red), w_sha, w_url, w_basis,
           # w_stop, w_forced and the wait.
           walk() {
@@ -1101,7 +1108,7 @@ jobs:
               if [ "$i" -eq 0 ]; then base_when=$when; fi
               if [ "$i" -gt 0 ]; then
                 files=$(gh api "repos/$REPO/compare/$sha...$BASE" \
-                  --jq 'if (.files | length) >= 300 then "<300 files or more>" else .files[].filename end')
+                  --jq 'if (.files | length) >= 300 then "<300 files or more>" else .files[] | .filename, (.previous_filename // empty) end')
                 if [ -n "$files" ] && grep -Evq "$DOCS_ONLY" <<<"$files"; then
                   code=$(grep -Ev "$DOCS_ONLY" <<<"$files")
                   if [ "$scoped" != 1 ]; then

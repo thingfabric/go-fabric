@@ -55,21 +55,30 @@ func longPathCovers(entry, f string) bool {
 }
 
 // longOutside names, with the reason, the go-fabric packages the reference
-// daemon links that the `long` group does not exercise. A package the
-// daemon links must be covered by the list or match a prefix here, so a
-// new package on the daemon's path is classified before a release can
-// skip the wait over a change to it.
+// daemon links that are on none of the DUT's start, logging or request
+// paths under the harness's flags: no init() and no package state built
+// from module code, and never called. A package the daemon links must be
+// covered by the list or match a prefix here, so a new package on the
+// daemon's path is classified before a release can skip the wait over a
+// change to it.
 var longOutside = map[string]string{
-	"client/":              "the initiator side (Binding, the time and WebRTC peers, the joint-fabric client); the DGGEN cases are answered by the DUT, never initiated by it",
-	"bdx/":                 "BDX transfers (OTA, diagnostic logs); no DGGEN case transfers anything",
-	"binding/":             "the Binding initiator; no DGGEN case writes a binding",
-	"thread/":              "Thread network commissioning and the border router; the DUT runs on IP, no Thread radio",
-	"dcl/":                 "the DCL client; the DUT's attestation is local",
-	"internal/dclguard/":   "the DCL client's guard",
-	"internal/dclseam/":    "the DCL client's seam",
-	"diag/":                "the diagnostics snapshot facade; no DGGEN case reads it",
-	"diagreport/":          "diagnostic reports (concept v14), recorded beside the request path",
-	"internal/diagrecord/": "the diagnostic reports' recorder",
+	"internal/dclguard/": "the guard of dcl's ledger HTTP client: no init(), built lazily (dcl's sharedGuard, a sync.OnceValue) on a ledger lookup, which only --dcl enables; the harness never passes --dcl",
+	"thread/otbr/":       "the OTBR REST client: no init(), constant regexps only, constructed only with --otbr, which the harness passes to the Thread variant alone (familyrun_test.go variantThread), never to DGGEN's daemon",
+}
+
+// longHarnessOnly names, with the reason, the go-fabric packages the
+// harness's test binary (`go test -tags=chiptool ./internal/chiptool`,
+// what `make chiptool-families` runs) links beyond the daemon and the
+// list. They run in the test process, never in the DUT.
+var longHarnessOnly = map[string]string{
+	"controller/":               "the Go-TH leg's commissioner and controller (gocert_*.go, gocontroller_test.go); TestChipCertificationFamilies, which chiptool-families runs alone, calls none of it, and a change that breaks the binary's build fails that change's own lint (make lint builds -tags chiptool)",
+	"internal/commissionbound/": "linked through controller/ only, as above",
+	"internal/controllerseam/":  "linked through controller/ only, as above",
+	"internal/dclcert/":         "linked through controller/ only, as above",
+	"internal/der/":             "linked through controller/ only, as above",
+	"internal/forward/":         "linked through controller/ only, as above",
+	"thread/brdiscovery/":       "linked through controller/ only, as above",
+	"internal/chiptool.test":    "the test binary's main package itself",
 }
 
 // TestLongExercisedPaths holds long-exercised-paths.txt to the tree and to
@@ -126,30 +135,63 @@ func TestLongExercisedPaths(t *testing.T) {
 		t.Errorf("chiptool.yml's `long` group is not %q, the group %s was read for: read the new families' cases, extend the list, then its group line", group[1], longPathsFile)
 	}
 
+	// The guard measures what the harness builds and runs: the daemon as
+	// `make chiptool-build` builds it, the test binary as
+	// `make chiptool-families` runs it. A change to either recipe fails
+	// here until the go list calls below follow it.
+	mk, err := os.ReadFile(filepath.Join(root, "Makefile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, recipe := range []string{
+		"chiptool-build: ## build the reference daemon the chip-tool guard commissions\n\t$(GO) build -o $(CHIPTOOL_BIN_DIR)/reference-bridge ./examples/reference-bridge\n",
+		"\t$(GO) test -tags=chiptool -count=1 -timeout=$(CHIP_FAMILIES_TIMEOUT) -v \\\n\t\t-run '^TestChipCertificationFamilies$$' ./internal/chiptool/...\n",
+	} {
+		if !strings.Contains(string(mk), recipe) {
+			t.Errorf("the Makefile no longer has the recipe %q this guard lists packages for: follow it in the go list calls below", recipe)
+		}
+	}
 	goBin, err := exec.LookPath("go")
 	if err != nil {
-		t.Fatalf("go, which lists the reference daemon's packages, is not on PATH: %v", err)
+		t.Fatalf("go, which lists the harness's packages, is not on PATH: %v", err)
 	}
 	const module = "thingfabric.dev/go-fabric"
-	cmd := exec.Command(goBin, "list", "-deps", "-f", `{{if .Module}}{{if eq .Module.Path "`+module+`"}}{{.ImportPath}}{{end}}{{end}}`, "./examples/reference-bridge") //nolint:gosec // the go tool on fixed arguments
-	cmd.Dir = root
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("go list: %v", err)
+	list := func(args ...string) []string {
+		args = append([]string{"list", "-deps", "-f", `{{if .Module}}{{if eq .Module.Path "` + module + `"}}{{.ImportPath}}{{end}}{{end}}`}, args...)
+		cmd := exec.Command(goBin, args...) //nolint:gosec // the go tool on fixed arguments
+		cmd.Dir = root
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("go %s: %v", strings.Join(args, " "), err)
+		}
+		var pkgs []string
+		for _, f := range strings.Fields(string(out)) {
+			if !strings.HasPrefix(f, "[") { // a test variant's "[pkg.test]" suffix
+				pkgs = append(pkgs, f)
+			}
+		}
+		return pkgs
 	}
-	for _, pkg := range strings.Fields(string(out)) {
+	classify := func(pkg, what string, maps ...map[string]string) {
 		dir := strings.TrimPrefix(strings.TrimPrefix(pkg, module), "/")
 		probe := dir + "/x.go"
 		if slicesAnyCovers(entries, probe) {
-			continue
+			return
 		}
-		outside := false
-		for prefix := range longOutside {
-			outside = outside || strings.HasPrefix(probe, prefix)
+		for _, m := range maps {
+			for prefix := range m {
+				if strings.HasPrefix(probe, prefix) || dir == prefix {
+					return
+				}
+			}
 		}
-		if !outside {
-			t.Errorf("the reference daemon links %s, which %s neither covers nor longOutside names: classify it", pkg, longPathsFile)
-		}
+		t.Errorf("%s links %s, which %s neither covers nor a classification names: classify it", what, pkg, longPathsFile)
+	}
+	for _, pkg := range list("./examples/reference-bridge") {
+		classify(pkg, "the reference daemon", longOutside)
+	}
+	for _, pkg := range list("-tags", "chiptool", "-test", "./internal/chiptool") {
+		classify(pkg, "the harness's test binary", longOutside, longHarnessOnly)
 	}
 }
 
@@ -211,7 +253,11 @@ func TestWorkflowLongOnBasePathScoped(t *testing.T) {
 		many[i] = "controller/c" + strconv.Itoa(i) + ".go"
 	}
 	const day0, day1, day9 = "2026-12-15T12:00:00Z", "2026-12-14T12:00:00Z", "2026-12-06T12:00:00Z"
-	outside := []string{"CHANGELOG.md", "diagreport/report.go", "controller/pair.go", "dcl/fetch.go", ".github/workflows/ci.yml"}
+	outside := []string{"CHANGELOG.md", "controller/pair.go", "controller/commissioner/flow.go", "examples/reference-controller/main.go", ".github/workflows/ci.yml"}
+	// renamed is a compare entry for a file moved from one path to another.
+	renamed := func(from, to string) string {
+		return `{"files":[{"filename":` + strconv.Quote(to) + `,"previous_filename":` + strconv.Quote(from) + `}]}`
+	}
 	// base: abc, its own run in progress; p1 one commit back.
 	with := func(m map[string]string) map[string]string {
 		f := map[string]string{
@@ -238,7 +284,7 @@ func TestWorkflowLongOnBasePathScoped(t *testing.T) {
 		}), 0, "passed", "accepted: no exercised path changed since p1"},
 		{"outside paths only, two commits back", "false", with(map[string]string{
 			"commit-p1.json": commit("p2", day1), "compare-p1.json": files("controller/pair.go"),
-			"commit-p2.json": commit("p3", day1), "compare-p2.json": files("controller/pair.go", "diagreport/report.go"),
+			"commit-p2.json": commit("p3", day1), "compare-p2.json": files("controller/pair.go", "examples/reference-controller/main.go"),
 			"runs-p2.json": run("32", "completed"), "32.json": jobs("success"),
 		}), 0, "passed", "accepted: no exercised path changed since p2"},
 		// TC_DGGEN_2_5 reads every cluster on every endpoint: any server
@@ -247,6 +293,20 @@ func TestWorkflowLongOnBasePathScoped(t *testing.T) {
 			"commit-p1.json": commit("p2", day1), "compare-p1.json": files("cluster/energy/evse.go"),
 			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),
 		}), 0, "pending", "cluster/energy/evse.go"},
+		// A rename counts under both names.
+		{"an exercised file moved into notes/", "false", with(map[string]string{
+			"commit-p1.json": commit("p2", day1), "compare-p1.json": renamed("store/store.go", "notes/store.go"),
+			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),
+		}), 0, "pending", "store/store.go"},
+		{"an exercised file moved out of the list", "false", with(map[string]string{
+			"commit-p1.json": commit("p2", day1), "compare-p1.json": renamed("node/root.go", "controller/root.go"),
+			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),
+		}), 0, "pending", "node/root.go"},
+		{"no list: a code file moved into notes/ is code", "false", map[string]string{
+			"commit-abc.json": commit("p1", day0), "runs-abc.json": run("30", "in_progress"), "30.json": `{"jobs":[]}`,
+			"commit-p1.json": commit("p2", day1), "compare-p1.json": renamed("controller/pair.go", "notes/pair.md"),
+			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),
+		}, 0, "pending", "controller/pair.go"},
 		{"a bridged device type", "false", with(map[string]string{
 			"commit-p1.json": commit("p2", day1), "compare-p1.json": files("device/light.go"),
 			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),

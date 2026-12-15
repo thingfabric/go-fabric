@@ -121,6 +121,32 @@ mdns/
 icd/
 # Emitted on the bridge's request path.
 diagevent/
+
+# --- On every start, the logging and the request path -------------------
+# The node's logger is wrapped in diagrecord.NewHandler and a start
+# recorder records each start (node/node.go:353-358) — six starts in 2.1.
+internal/diagrecord/
+diagreport/
+# The diagnostics ring is sized from diag at every start (node/node.go:495).
+diag/
+# init() wires internal/exchangeseam on every start (client/exchange/seam.go,
+# client/peer/observer.go); the binding manager is built on every start
+# (node/node.go:654, :1723) over client/interaction; cluster/jointfabric's
+# constructor uses client/jcm.
+client/
+binding/
+# BDX on the bridge's exchange dispatch (bridge/bdx_responder.go); every
+# harness daemon runs with --ota-harness (bridge_test.go:284).
+bdx/
+# init() wires internal/dclseam on every start (dcl/seam.go:17-20).
+dcl/
+internal/dclseam/
+# Package thread builds its TLV tables at start and cluster/core's
+# NetworkCommissioning imports it; thread/otbr is outside (longOutside).
+thread/*
+# The schema snapshot the harness derives the PICS checks from
+# (datamodel_test.go: parity.SchemaJSON).
+parity/
 internal/attestids/
 internal/bridgeseam/
 internal/caseauth/
