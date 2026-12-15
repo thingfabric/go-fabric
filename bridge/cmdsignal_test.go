@@ -511,6 +511,7 @@ func TestPayloadSummaryKeepsNoDiagnosticSecret(t *testing.T) {
 		{"ProvideOffer", wpdef.ClusterID, wpdef.CmdProvideOffer, false, wpdef.ProvideOfferRequest{WebRtcSessionId: spec.ValueOf(uint16(1)), Sdp: sdp, IceServers: &[]wpdef.ICEServerStruct{{Urls: []string{"turn:turn.example.org"}, Username: ptr(user)}}}, "turn.example.org"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
 			raw, err := encodeFields(c.fields)
 			if err != nil {
 				t.Fatal(err)
@@ -521,7 +522,7 @@ func TestPayloadSummaryKeepsNoDiagnosticSecret(t *testing.T) {
 				model = resp
 			}
 			p := payloadSummary(c.cluster, model, raw, nil)
-			if p == nil || !strings.Contains(p.Value, "(redacted)") || !(strings.Contains(p.Value, c.keep) || slices.Contains(p.Fields, c.keep)) {
+			if p == nil || !strings.Contains(p.Value, "(redacted)") || (!strings.Contains(p.Value, c.keep) && !slices.Contains(p.Fields, c.keep)) {
 				t.Fatalf("summary %+v: want the secret redacted and %q kept", p, c.keep)
 			}
 			for _, leak := range []string{hex.EncodeToString(token), strings.ToUpper(hex.EncodeToString(token)), base64.StdEncoding.EncodeToString(token), "s3cr3tpwd", user} {

@@ -604,6 +604,7 @@ func (s *Service) StartStream(ctx context.Context, req StartRequest) (*Session, 
 	rec := s.diag.begin(req)
 	args, err := req.args()
 	if err != nil {
+		//nolint:contextcheck // a kept report is written under the controller's lifetime, not the start's request
 		s.diag.failed(nil, rec, err, false)
 		return nil, err
 	}
