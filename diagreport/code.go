@@ -3,6 +3,8 @@
 
 package diagreport
 
+import "slices"
+
 // Code is a diagnosis: why an operation failed, stable across releases
 // so a user interface translates by it. Codes are unique across kinds.
 type Code string
@@ -345,6 +347,8 @@ func Codes(k Kind) []Code {
 		return OTACodes()
 	case KindCamera:
 		return CameraCodes()
+	case KindStartup:
+		return slices.Concat(StartupCodes(), StartupFindingCodes())
 	case KindPairing:
 	default:
 		return nil
@@ -381,6 +385,9 @@ func Describe(c Code) Diagnosis {
 	}
 	if !ok {
 		e, ok = cameraCatalogue[c]
+	}
+	if !ok {
+		e, ok = startupCatalogue[c]
 	}
 	if !ok {
 		c, e = CodeInternal, catalogue[CodeInternal]

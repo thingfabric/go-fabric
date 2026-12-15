@@ -112,6 +112,7 @@ func (p *publicizer) report(r *Report) {
 	env := &r.Environment
 	env.Hostname = ""
 	for i := range env.Interfaces {
+		env.Interfaces[i].Name = p.iface(env.Interfaces[i].Name)
 		env.Interfaces[i].MAC = ""
 		p.addresses(env.Interfaces[i].Addresses)
 	}
@@ -140,6 +141,9 @@ func (p *publicizer) report(r *Report) {
 	}
 	if b := r.Camera; b != nil {
 		p.camera(b)
+	}
+	if b := r.Startup; b != nil {
+		p.startup(b)
 	}
 	for i := range r.Messages {
 		r.Messages[i].Peer = p.peer(r.Messages[i].Peer)
@@ -237,6 +241,9 @@ func (p *publicizer) freeText(r *Report, pb *Pairing) {
 	if b := r.OTA; b != nil {
 		p.otaText(b, s)
 	}
+	if b := r.Startup; b != nil {
+		p.startupText(b, s)
+	}
 	if b := r.Camera; b != nil && b.Failure != nil {
 		// A camera start's error text can quote an SDP or an ICE server
 		// URL with its credentials; the failure's class and typed fields
@@ -289,6 +296,8 @@ func (p *publicizer) attrs(attrs []Attr) {
 		a := &attrs[j]
 		class, ok := publicAttrClass(a.Key)
 		switch {
+		case lastKey(a.Key) == "iface" || lastKey(a.Key) == "interface":
+			a.Value = p.iface(a.Value)
 		case ok && class == "addr":
 			a.Value = p.ipList(a.Value)
 		case ok:

@@ -123,14 +123,18 @@ func TestPairingReportOnASite(t *testing.T) {
 	if len(heard) != 4 || heard[0].Code != diagreport.CodeAttestationTestDevice || heard[3].Outcome != diagreport.OutcomeSucceeded {
 		t.Fatalf("observer heard %+v", heard)
 	}
-	sums := c.DiagnosticReports("")
+	// Beside the four pairings, New kept its startup report.
+	if all := c.DiagnosticReports(""); len(all) != 5 {
+		t.Fatalf("kept %d reports, want the four pairings and the start", len(all))
+	}
+	sums := c.DiagnosticReports(diagreport.KindPairing)
 	if len(sums) != 4 || sums[0].ID != r.ID || len(c.DiagnosticReports("other")) != 0 {
 		t.Fatalf("kept %+v", sums)
 	}
 	ctx, cancelLoad := context.WithTimeout(context.Background(), time.Minute)
 	defer cancelLoad()
 	loaded, err := controller.LoadDiagnosticReports(ctx, db)
-	if err != nil || len(loaded) != 4 || loaded[0].ID != r.ID {
+	if err != nil || len(loaded) != 5 || loaded[0].ID != r.ID {
 		t.Fatalf("stored %+v, %v", loaded, err)
 	}
 	if _, ok := c.DiagnosticReport("nope"); ok {
@@ -242,8 +246,8 @@ func TestPairingReportArgumentErrors(t *testing.T) {
 		_, err = c.Pair(ctx, "not a code", controller.PairOptions{})
 		return nil
 	})
-	if err == nil || len(c.DiagnosticReports("")) != 0 {
-		t.Fatalf("a refused code: %v, reports %d", err, len(c.DiagnosticReports("")))
+	if err == nil || len(c.DiagnosticReports(diagreport.KindPairing)) != 0 {
+		t.Fatalf("a refused code: %v, reports %d", err, len(c.DiagnosticReports(diagreport.KindPairing)))
 	}
 	if _, ok := diagreport.ReportID(err); ok {
 		t.Fatal("a refused code names a report")

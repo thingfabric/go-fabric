@@ -366,6 +366,9 @@ type Controller struct {
 	captures      *diagrecord.Hub
 	reports       *diagrecord.Keeper
 	injectedClock bool
+	// envHook replaces the host's environment in a start report's test
+	// (diagreport_startup.go).
+	envHook func() diagreport.Environment
 	// keepCodes is Config.KeepOnboardingCodes.
 	keepCodes bool
 	clock     Clock
@@ -518,26 +521,23 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	// whatever the host's level (diagreport.go).
 	captures := &diagrecord.Hub{}
 	log = slog.New(diagrecord.NewHandler(log.Handler(), captures))
-	listen := cfg.Listen
-	if listen == "" {
-		listen = "[::]:0"
-	}
-	vendor := cfg.VendorID
-	if vendor == 0 {
-		vendor = DefaultVendorID
-	}
+	listen := cmp.Or(cfg.Listen, "[::]:0")
+	vendor := cmp.Or(cfg.VendorID, DefaultVendorID)
 	openNames := cfg.Names
 	if openNames == nil {
 		openNames = discovery.Open
 	}
 	clk := clock.Or(cfg.Clock)
 	c := &Controller{db: cfg.DB, sealed: cfg.Sealer != nil, log: log, clock: clk, stop: func() {}, dcl: cfg.DCL, tcp: cfg.TCP, metrics: cfg.Metrics, diagRing: newTrace(cfg.Diagnostics, clk), keepCodes: cfg.KeepOnboardingCodes, captures: captures, injectedClock: cfg.Clock != nil}
+	// The start's report (diagreport_startup.go): kept at New's end, and
+	// carried by a failed New's error before Close tears the rest down.
+	rec := diagrecord.NewStartRecorder(diagreport.RoleController, diagreport.TriggerStart, clk.Now, captures)
 	defer func() {
-		if err != nil {
+		if err = c.finishStart(ctx, rec, err); err != nil {
 			_ = c.Close(context.WithoutCancel(ctx))
 		}
 	}()
-	if err := c.openState(ctx, cfg, log); err != nil {
+	if err := c.openStateRecorded(ctx, cfg, log, rec); err != nil {
 		return nil, err
 	}
 	keep := ca.SettingStore{Settings: c.st} // "controller.ca" and "controller.ca.fabric"
@@ -569,7 +569,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	if err := c.ensureFabricRow(ctx, c.st); err != nil {
 		return nil, err
 	}
-	networks, err := c.openTransports(ctx, cfg, listen, openNames, clk, log)
+	networks, err := c.openTransportsRecorded(ctx, cfg, listen, openNames, clk, log, rec)
 	if err != nil {
 		return nil, err
 	}

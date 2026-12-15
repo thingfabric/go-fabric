@@ -5,14 +5,17 @@ package diagreport
 
 import "errors"
 
-// Error is the error of a pairing attempt that has a report: Err as the
-// attempt returned it, and the ID of its report. It adds nothing to Err's
-// text, and errors.Is and errors.As see through it to Err's chain, so a
-// caller that tests the error as before keeps working; one that wants the
-// report takes the ID with errors.As or [ReportID].
+// Error is the error of an operation that has a report: Err as the
+// operation returned it, and the ID of its report. It adds nothing to
+// Err's text, and errors.Is and errors.As see through it to Err's chain,
+// so a caller that tests the error as before keeps working; one that
+// wants the report takes the ID with errors.As or [ReportID]. Report is
+// set where no keeper holds the report — a start that failed before the
+// role's store was open — and [ReportOf] reads it.
 type Error struct {
 	ReportID string
 	Err      error
+	Report   *Report
 }
 
 func (e *Error) Error() string { return e.Err.Error() }
@@ -28,6 +31,16 @@ func ReportID(err error) (string, bool) {
 		return e.ReportID, true
 	}
 	return "", false
+}
+
+// ReportOf is the report err carries itself ([Error].Report), false when
+// it carries none.
+func ReportOf(err error) (*Report, bool) {
+	var e *Error
+	if errors.As(err, &e) && e.Report != nil {
+		return e.Report, true
+	}
+	return nil, false
 }
 
 // The answers of every Diagnose… method of the node and the controller

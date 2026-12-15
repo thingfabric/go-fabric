@@ -208,7 +208,7 @@ idempotent.
 | `matter_acl_entries` | v1 | the AccessControl list per fabric, in order |
 | `matter_resumption` | v1, columns added in v9, v10, v11 and v12 | CASE resumption records with the peer's CATs, at most 16 of the CASE responder's per fabric (the least recently written goes first, by the store's own write counter `write_seq`, added in v11); the records the CASE client writes have a bound of their own, 1024 per fabric, and each role evicts only its own (the role, `initiator`, added in v12; a record from before v12 counts as the responder's); the record's shared secret is stored in clear, like the fabric's keys ([security model](../security.md#what-the-store-holds-in-clear)), unless the store seals it (v10's seal mark) |
 | `matter_diagnostics` | v1 | a single-row counter table, created and seeded but read by nothing (its typed API is removed in v0.10.0); the facade keeps its counters in `matter_settings`. `Erase` seeds its row again, as every row the schema seeds |
-| `matter_metadata` | v1 | integer counters: `next_fabric_index`, `event_number_ceiling`, since v0.12.0 an ICD node's `icd_management.counter`, and with `Commissioning.RotatingDeviceID` the Rotating Device Identifier's `rotating_device_id_lifetime_counter`, advanced at every advertised commissioning window |
+| `matter_metadata` | v1 | integer counters: `next_fabric_index`, `event_number_ceiling`, since v0.12.0 an ICD node's `icd_management.counter`, and with `Commissioning.RotatingDeviceID` the Rotating Device Identifier's `rotating_device_id_lifetime_counter`, advanced at every advertised commissioning window; since this release `store.schema_version`, the schema version the database was last written by (`store.SchemaVersion`), which refuses an older release (`store.ErrSchemaNewer`) |
 | `matter_settings` | v1, a column added in v10 | string key/value pairs (next section); since v10 the seal mark of a secret setting |
 | `matter_persistent_subscriptions` | v1 | unused since v0.3.0; kept so old and new databases have the same schema |
 | `matter_group_table` | v2 (v0.2.0) | GroupTable: the endpoints of each group |
@@ -285,6 +285,7 @@ with its value, in the same transaction, when the value is deleted.
 | `jointfabric.datastore:<key>` | `cluster/jointfabric` | the JointFabricDatastore server's record, when it is given a `Store`; `<key>` is the server's `Key`. It carries the joint fabric's group key sets; sealed under `store.NewSealed` |
 | `node.diagreport.index` | the facade | the heads of the node's kept diagnostic reports, newest first, the newest 20 per kind ([Diagnostic reports](diagnostic-reports.md); JSON) |
 | `node.diagreport.report.<…>` | the facade | one kept device-side diagnostic report by its id: the full variant, free of secrets, a successful one compact (JSON, schema `go-fabric.diagreport/v1`) |
+| `node.diagreport.last_known_good` | the facade | the last-known-good time the startup report's clock check rests on: the build's time at the first start, raised to it when a later release starts (RFC 3339, UTC; [Diagnostic reports](diagnostic-reports.md#startup)) |
 | `node.diagreport.running` | the facade | the id, start and window kind of a commissioning attempt running under an armed fail-safe, written at the arm and deleted when its report is kept; a start that finds it keeps that attempt's report as cancelled with the end `restart` (JSON) |
 | `store.secret_sealed:<name>` | `store` | the mark `store.AdoptSecretSetting` keeps once the host secret `<name>` is sealed: from then on a clear row of `<name>` is refused, not adopted. Reserved: no Settings write sets it, and it is deleted only with `<name>` |
 
@@ -378,6 +379,7 @@ and `sqlstore.Apply`:
 | `matter_settings` `controller.ota.consents` | the OTA update manager's consents, with `Config.OTA`: peer, target, transfer options, the time a failed update failed (JSON; no key while there is none) |
 | `matter_settings` `controller.ota.available` | the updates the OTA update manager's checks found, with `Config.OTA`: peer, the update's details, the node's version it was found against, when, whether the finding check asked the ledgers only, the last failed check of its product (JSON; no key while there is none) |
 | `matter_settings` `controller.diagreport.index` | the heads of the kept diagnostic reports, newest first, the newest 20 per kind ([Diagnostic reports](diagnostic-reports.md); JSON) |
+| `matter_settings` `controller.diagreport.last_known_good` | the last-known-good time the startup report's clock check rests on (RFC 3339, UTC; [Diagnostic reports](diagnostic-reports.md#startup)) |
 | `matter_settings` `controller.diagreport.report.<…>` | one kept diagnostic report by its id: the full variant, free of secrets, a successful one compact (JSON, schema `go-fabric.diagreport/v1`) |
 | `matter_client_values` | each paired node's attribute values, as TLV |
 | `matter_client_versions` | each stored cluster's DataVersion |

@@ -531,6 +531,103 @@ The public variant hashes the camera's node id, the ICE servers' hosts
 (scheme and port stay) and the candidates' addresses (type and class
 stay), and drops the start's error text, which can quote an SDP.
 
+## Startup
+
+Every start leaves one report of kind `startup` (body
+`diagreport.Startup`), on the node and on the controller: from `New` to
+the end of `Start` on the node, `New` on the controller. A start that ran
+clean is kept compact; one with a finding or a diagnosis keeps its body,
+its steps and its log capture. `Node.DiagnoseStartup(ctx)` and
+`Controller.DiagnoseStartup(ctx)` run the same checks on demand (trigger
+`self-test`).
+
+- The steps with their outcome and duration: `Attestation`, `Store`,
+  `Network`, `Fabrics`, `Services` on the node (`Store` and `Network` on
+  the controller), and `Wiring` for a failure no step owns. A start that
+  only degraded (the node's `ErrStartIncomplete`) records the step that
+  degraded it as well.
+- The store: its path (typed, from the configuration), the schema version
+  this release writes and, when the open was refused, the process id that
+  holds the instance lock.
+- The socket: the configured and the bound address, the network
+  (`udp` or `udp4`) and, on Linux, the host's `bindv6only` default.
+- The node's mDNS responder: each interface's IPv4 and IPv6 multicast
+  join, a refused bind of port 5353, a failed publish and each
+  announcement's reach.
+- The stored fabrics: how many, how many loaded, and each one that did
+  not with its index and error.
+- The attestation material (`configured`, `test-chain`, `invalid`) and
+  the clock against its floor.
+
+A failed `New` or `Start` carries its report on the error:
+`diagreport.ReportOf(err)` returns it, also when no keeper exists yet.
+
+```go
+n, err := node.New(ctx, cfg)
+if r, ok := diagreport.ReportOf(err); ok {
+	fmt.Println(r.Diagnosis.Code, r.Diagnosis.Summary)
+}
+```
+
+The checks after a start: the host's IPv6 addresses, the clock, the
+multicast joins, the attestation material, the advertiser's interface
+allow-list, container-internal addresses in the advertisement and — on a
+node that runs its own responder — a query for its own host name and
+instance: an answer with an address or an SRV that is not the node's is
+a name conflict; an answer equal to the node's own record is ignored,
+whoever sent it.
+
+The clock's floor is the later of the build's time (the release floor
+when the build carries none) and a last-known-good time the module keeps
+in the store and raises to the build's time at each start. A clock
+behind the floor is the finding `clock-implausible`.
+
+| Code | Meaning |
+| --- | --- |
+| `store-locked` | another process holds the database's instance lock; likely, when SQLite only reports the database busy |
+| `store-schema-newer` | a newer release wrote the database; this release refuses it rather than downgrade it |
+| `store-corrupt`, `store-open-failed`, `store-migration-failed` | the file is not a database, cannot be opened or written, or did not migrate |
+| `store-foreign-keys-off`, `store-seal-key-missing`, `store-seal-key-mismatch` | a host-supplied handle without foreign keys; sealed rows without a sealer, or with another key |
+| `port-in-use`, `listen-address-unavailable`, `port-bind-denied` | the operational socket could not be bound |
+| `host-wiring-incomplete` | a required port was not attached before `Start` |
+| `attestation-files-invalid`, `attestation-product-mismatch` | the configured attestation files did not load, or name another product |
+| `start-failed` | the start failed in a way no other code names |
+| `host-no-ipv6`, `host-no-multicast-interface` | no usable IPv6 address, no multicast-capable interface |
+| `multicast-join-failed`, `mdns-port-unavailable`, `mdns-publish-failed`, `mdns-send-failed` | the responder could not join, bind, publish or send |
+| `mdns-name-conflict`, `mdns-self-unresolvable` | another device answers for the node's names; the node's own record does not resolve |
+| `interface-not-found`, `interface-filtered`, `interface-no-addresses` | the advertiser's interface allow-list names no usable interface |
+| `fabric-load-failed`, `fabric-load-failed-all` | a stored fabric did not load, or none did |
+| `start-incomplete` | the start ran with a degraded service |
+
+Findings without a diagnosis: `multicast-join-partial`,
+`container-network`, `attestation-test-chain`, `clock-implausible`,
+`ipv6-link-local-only`.
+
+The public variant replaces the store's path by a token (it keeps whether
+the path is absolute and its extension), drops the lock holder's process
+id, hashes a configured listen address and a multicast group other than
+the mDNS groups, and replaces an interface name that carries a MAC (such
+as `enx…`) or is not a plain kernel name.
+
+### Operations: the instance lock and the schema stamp
+
+`store.OpenSQLite` (and so `node.StorePath`) takes an instance lock on
+the database file: `<path>.lock`, created exclusively, and `<path>.pid`
+with the holder's process id. A second process on the same file is
+refused with a `store.LockError` (`errors.Is(err, store.ErrLocked)`)
+naming the holder; within one process the lock is shared, so a host that
+opens the file twice is not refused. A lock whose holder no longer runs
+is taken over; after a crash nothing needs removing by hand. A database
+the host opens itself (`node.StoreDB`, `controller.Config.DB`) carries
+no lock: a second writer shows only as SQLite's busy timeout, which the
+report names as a likely `store-locked`.
+
+`store.Apply` and `store.Upgrade` stamp the schema version
+(`store.SchemaVersion`) into the database. A database stamped by a newer
+release is refused with `store.ErrSchemaNewer` before anything is
+written: going back to an older release needs the backup taken before
+the upgrade.
+
 ## Further kinds
 
 The frame is the same for every kind: the head, the environment, the
@@ -538,8 +635,8 @@ steps, the messages, the log capture, the diagnosis, the variants, the
 retention, host sections, ecosystem fabrics and probe `findings`. A kind
 adds its body and its classifier (`diagreport.Classifier`). This release
 records `pairing`, `reachability` and `ota` on the controller and on
-the device, `composition` and `command` on the device, and `camera` on
-the controller; a further kind (startup) follows.
+the device, `composition` and `command` on the device, `camera` on
+the controller, and `startup` on both.
 
 This goes beyond matter.js, which keeps a per-step result code without
 time or error and folds every error StatusReport during PASE into "unreachable";

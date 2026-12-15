@@ -41,6 +41,9 @@ const (
 	// KindCamera is one camera stream session the controller opened
 	// ([Report].Camera).
 	KindCamera Kind = "camera"
+	// KindStartup is one start of a node or a controller, or a self-test
+	// of a running one ([Report].Startup).
+	KindStartup Kind = "startup"
 )
 
 // Role is the side a report was recorded on.
@@ -119,6 +122,8 @@ type Report struct {
 	OTA *OTARecord `json:"ota,omitempty"`
 	// Camera is the body of a [KindCamera] report.
 	Camera *CameraSession `json:"camera,omitempty"`
+	// Startup is the body of a [KindStartup] report.
+	Startup *Startup `json:"startup,omitempty"`
 	// Steps are the operation's timeline: its steps in the order they
 	// started.
 	Steps []Step `json:"steps"`

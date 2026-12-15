@@ -242,6 +242,9 @@ var variableKeySites = map[string][]string{
 	// Keeper.ReportKey and Keeper.IndexKey under the role's prefix:
 	// "controller.diagreport." (controller/diagreport_keep.go) and
 	// "node.diagreport." (node/diagreport.go)
+	// the role's settingLastKnownGood: "controller.diagreport." and
+	// "node.diagreport." + "last_known_good"
+	"internal/diagrecord/startup.go:LastKnownGood": {"controller.diagreport.last_known_good", "node.diagreport.last_known_good"},
 	"internal/diagrecord/keep.go:Keeper.persist": {
 		"controller.diagreport.index", "controller.diagreport.report.<id>",
 		"node.diagreport.index", "node.diagreport.report.<id>",
