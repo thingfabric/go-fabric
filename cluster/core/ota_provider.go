@@ -402,12 +402,25 @@ func (p *OTAProvider) QueryImage(ctx context.Context, req provdef.QueryImageRequ
 	attempt := p.mgr.BeginQuery(peer)
 	defer p.mgr.EndQuery(attempt)
 	start := p.cfg.Clock.Now()
-	why := ""
-	resp, err := p.answerQuery(ctx, req, peer, sessionID, attempt, &why)
+	var q queryNote
+	resp, err := p.answerQuery(ctx, req, peer, sessionID, attempt, &q)
 	if err == nil {
-		p.signalQuery(peer, req, resp, why, p.cfg.Clock.Now().Sub(start))
+		p.signalQuery(peer, req, resp, q.why, p.cfg.Clock.Now().Sub(start))
+	}
+	if q.cancel {
+		// After the answer's signal: the status ends the attempt's record,
+		// which then holds the reason (wave E review M2).
+		p.reportStatus(attempt, OTAUpdateCancelled)
 	}
 	return resp, err
+}
+
+// queryNote is what answerQuery leaves its caller beside the answer: the
+// reason (the diagreport Reason… names), and whether the attempt is to be
+// reported cancelled once the answer is signalled.
+type queryNote struct {
+	why    string
+	cancel bool
 }
 
 // signalQuery hands the answer of a query to the ota recorder with the
@@ -445,22 +458,23 @@ func (p *OTAProvider) signalQuery(peer OTAPeer, req provdef.QueryImageRequest, r
 // Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:161-315 at db91886c
 // (#answerQuery).
 //
-// why receives the reason of the answer (the diagreport Reason… names),
+// why receives the reason of the answer (the diagreport Reason… names)
+// and whether the attempt is to be reported cancelled after it,
 // for the ota recorder.
-func (p *OTAProvider) answerQuery(ctx context.Context, req provdef.QueryImageRequest, peer OTAPeer, sessionID datatype.SessionID, attempt *OTAUpdateAttempt, why *string) (provdef.QueryImageResponse, error) {
+func (p *OTAProvider) answerQuery(ctx context.Context, req provdef.QueryImageRequest, peer OTAPeer, sessionID datatype.SessionID, attempt *OTAUpdateAttempt, why *queryNote) (provdef.QueryImageResponse, error) {
 	img, ok, err := p.cfg.ImageSource.QueryImage(ctx, peer, req)
 	if err != nil {
 		return provdef.QueryImageResponse{}, err
 	}
 	if !ok {
-		*why = "no-image"
+		why.why = "no-image"
 		return provdef.QueryImageResponse{Status: provdef.StatusNotAvailable}, nil // OP:173-178
 	}
 	if fd := img.FileDesignator; len(fd) == 0 || fd.Text() != string(fd) || slices.Contains(fd, '/') {
 		return provdef.QueryImageResponse{}, fmt.Errorf("core: OTA image designator %q is not a plain file name", fd.Text())
 	}
 	if !p.mgr.AdmitQuery(ctx, peer, sessionID, req.SoftwareVersion) { // OP:188-194
-		*why = "transfer-running"
+		why.why = "transfer-running"
 		return provdef.QueryImageResponse{Status: provdef.StatusBusy, DelayedActionTime: seconds(otaBusyRetry)}, nil
 	}
 	token := make([]byte, otaUpdateTokenLength) // OP:196-197
@@ -485,12 +499,12 @@ func (p *OTAProvider) answerQuery(ctx context.Context, req provdef.QueryImageReq
 		httpsURI = img.HTTPSURI
 	}
 	if !viaBDX && httpsURI == "" {
-		*why = "no-common-protocol"
+		why.why = "no-common-protocol"
 		return provdef.QueryImageResponse{Status: provdef.StatusDownloadProtocolNotSupported}, nil
 	}
 
 	if !p.mgr.OfferUpdate(attempt, token, img.SoftwareVersion) { // OP:246-248
-		*why = "offer-refused"
+		why.why = "offer-refused"
 		return provdef.QueryImageResponse{Status: provdef.StatusNotAvailable}, nil
 	}
 	p.reportStatus(attempt, OTAUpdateQuerying) // OP:249
@@ -499,7 +513,7 @@ func (p *OTAProvider) answerQuery(ctx context.Context, req provdef.QueryImageReq
 	if viaBDX {
 		uri, busy := p.offerBDX(peer, img, attempt)
 		if busy {
-			*why = "bdx-scope-busy"
+			why.why = "bdx-scope-busy"
 			return provdef.QueryImageResponse{Status: provdef.StatusBusy, DelayedActionTime: seconds(otaBdxBusyRetry)}, nil
 		}
 		imageURI = uri
@@ -509,14 +523,14 @@ func (p *OTAProvider) answerQuery(ctx context.Context, req provdef.QueryImageReq
 	// the transfer options ran: an ended attempt is offered nothing
 	// (review II, R2-C2-conc-1202).
 	if attempt.Ended() {
-		*why = "attempt-ended"
+		why.why = "attempt-ended"
 		return provdef.QueryImageResponse{Status: provdef.StatusNotAvailable}, nil
 	}
 
 	// OP:305-314.
-	*why = "offered"
+	why.why = "offered"
 	if delegated {
-		*why = "consent-delegated" // diagreport.ReasonConsentDelegated
+		why.why = "consent-delegated" // diagreport.ReasonConsentDelegated
 	}
 	p.mgr.OfferAnswered(attempt)
 	version, versionString := img.SoftwareVersion, img.SoftwareVersionString
@@ -545,7 +559,7 @@ func (p *OTAProvider) answerQuery(ctx context.Context, req provdef.QueryImageReq
 //
 // Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:202-231 at db91886c
 // (the consent of the query's answer).
-func (p *OTAProvider) askConsent(ctx context.Context, req provdef.QueryImageRequest, peer OTAPeer, img OTAImage, token []byte, attempt *OTAUpdateAttempt, why *string) (provdef.QueryImageResponse, bool, error) {
+func (p *OTAProvider) askConsent(ctx context.Context, req provdef.QueryImageRequest, peer OTAPeer, img OTAImage, token []byte, attempt *OTAUpdateAttempt, why *queryNote) (provdef.QueryImageResponse, bool, error) {
 	p.reportStatus(attempt, OTAUpdateWaitForConsent)
 	state, delay := OTAConsentUnknown, time.Duration(0)
 	if p.cfg.Consent != nil {
@@ -562,14 +576,14 @@ func (p *OTAProvider) askConsent(ctx context.Context, req provdef.QueryImageRequ
 	case OTAConsentGranted:
 		return provdef.QueryImageResponse{}, false, nil
 	case OTAConsentObtaining:
-		*why = "consent-obtaining"
+		why.why = "consent-obtaining"
 		return provdef.QueryImageResponse{Status: provdef.StatusBusy, DelayedActionTime: seconds(delay)}, true, nil
 	default:
-		*why = "consent-unknown"
+		why.why = "consent-unknown"
 		if state == OTAConsentDenied {
-			*why = "consent-denied"
+			why.why = "consent-denied"
 		}
-		p.reportStatus(attempt, OTAUpdateCancelled)
+		why.cancel = true
 		return provdef.QueryImageResponse{Status: provdef.StatusNotAvailable}, true, nil
 	}
 }
@@ -720,16 +734,18 @@ func (p *OTAProvider) ApplyUpdateRequest(ctx context.Context, req provdef.ApplyU
 		version, _ = attempt.Version()
 	}
 	if !p.mgr.ApplyUpdate(ctx, peer, req.UpdateToken, req.NewVersion, time.Duration(delayed)*time.Second) { // OP:352-358
+		resp := provdef.ApplyUpdateResponse{Action: provdef.ApplyUpdateActionDiscontinue, DelayedActionTime: *seconds(otaBusyRetry)}
+		// The signal before the status: the status ends the attempt's
+		// record, which then holds the refusal's reason.
+		p.signalApply(peer, req, resp, applyRefusal(attempt, req.NewVersion))
 		if attempt != nil {
 			p.observe(peer, OTAUpdateCancelled, version)
 		}
-		resp := provdef.ApplyUpdateResponse{Action: provdef.ApplyUpdateActionDiscontinue, DelayedActionTime: *seconds(otaBusyRetry)}
-		p.signalApply(peer, req, resp, applyRefusal(attempt, req.NewVersion))
 		return resp, nil
 	}
-	p.observe(peer, OTAUpdateApplying, version)
 	resp := provdef.ApplyUpdateResponse{Action: provdef.ApplyUpdateActionProceed, DelayedActionTime: delayed}
 	p.signalApply(peer, req, resp, "allowed")
+	p.observe(peer, OTAUpdateApplying, version)
 	return resp, nil
 }
 
@@ -768,13 +784,14 @@ func (p *OTAProvider) NotifyUpdateApplied(ctx context.Context, req provdef.Notif
 		return err
 	}
 	p.mgr.UpdateApplied(peer, req.UpdateToken, req.SoftwareVersion)
-	p.observe(peer, OTAUpdateDone, req.SoftwareVersion)
+	// The signal before the status, which ends the attempt's record.
 	if sink := p.diagSink.Load(); sink != nil {
 		(*sink)(pairsignal.Event{
 			At: p.cfg.Clock.Now(), Kind: pairsignal.OTANotify, FabricIndex: uint8(peer.FabricIndex), PeerNodeID: uint64(peer.NodeID),
 			Version: req.SoftwareVersion, TokenID: pairsignal.TokenID(req.UpdateToken),
 		})
 	}
+	p.observe(peer, OTAUpdateDone, req.SoftwareVersion)
 	return nil
 }
 

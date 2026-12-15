@@ -526,6 +526,11 @@ func (b *OTABook) SetPeerState(k OTAKey, state string) {
 func (b *OTABook) Snapshot(k OTAKey, vid, pid *uint16) (rec *diagreport.OTARecord, started time.Time, dropped int) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	return b.snapshotLocked(k, vid, pid)
+}
+
+// snapshotLocked is [OTABook.Snapshot] under b.mu.
+func (b *OTABook) snapshotLocked(k OTAKey, vid, pid *uint16) (rec *diagreport.OTARecord, started time.Time, dropped int) {
 	p := b.peers[k]
 	if p == nil {
 		return nil, time.Time{}, 0
@@ -624,12 +629,16 @@ func UpdateStateName(s uint8) string {
 // sections, fits and keeps it. A report trigger TriggerUpdateEnded resets
 // k's record, so the next update starts one of its own.
 func (b *OTABook) Report(k OTAKey, role diagreport.Role, trigger string, vid, pid *uint16, extra func(*diagreport.OTARecord)) *diagreport.Report {
-	rec, started, dropped := b.Snapshot(k, vid, pid)
+	// One lock for the copy and the reset: a signal between them would
+	// be lost with the record.
+	b.mu.Lock()
+	rec, started, dropped := b.snapshotLocked(k, vid, pid)
+	if rec != nil && trigger == diagreport.TriggerUpdateEnded {
+		delete(b.peers, k)
+	}
+	b.mu.Unlock()
 	if rec == nil {
 		return nil
-	}
-	if trigger == diagreport.TriggerUpdateEnded {
-		b.Reset(k)
 	}
 	rec.Trigger = trigger
 	if extra != nil {
