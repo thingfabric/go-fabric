@@ -571,7 +571,10 @@ type Truncation struct {
 }
 
 // Summary is a report's head: what a list of reports shows. VendorID and
-// ProductID name the device when the kind knows it.
+// ProductID name the device when the kind knows it; Subject names the node,
+// fabric or endpoint the report is about and Trigger why it was cut, both
+// taken from the kind's body. A summary of a [Report.Public] variant
+// carries that variant's hashes.
 type Summary struct {
 	ID             string         `json:"id"`
 	Kind           Kind           `json:"kind"`
@@ -585,6 +588,33 @@ type Summary struct {
 	Summary   string  `json:"summary,omitempty"`
 	VendorID  *uint16 `json:"vendor_id,omitempty"`
 	ProductID *uint16 `json:"product_id,omitempty"`
+	// Subject is what the report is about, nil for a body that names no
+	// node, fabric or endpoint (pairing, composition, startup).
+	Subject *Subject `json:"subject,omitempty"`
+	// Trigger is the body's Trigger — why the report was cut (the
+	// Trigger… constants) — and "" for a kind whose body records none
+	// (pairing: every pairing report is cut by its attempt).
+	Trigger string `json:"trigger,omitempty"`
+}
+
+// Subject is what a report is about, as its body names it. Each field is
+// the body's value, so the public variant carries the body's hash: NodeID
+// is hashed there, Node, FabricIndex and Endpoint stay as the body keeps
+// them.
+//
+//   - reachability: NodeID — on the controller the peer's operational
+//     node id, on the device side this node's on the fabric — Node (the
+//     controller's local id of the peer) and FabricIndex.
+//   - command: Endpoint, on this node.
+//   - ota: NodeID (the other side: the requestor on the provider side, the
+//     provider on the requestor side) and FabricIndex.
+//   - camera: NodeID (the camera) and Endpoint.
+type Subject struct {
+	// NodeID is an operational node id (16 hex digits).
+	NodeID      string  `json:"node_id,omitempty"`
+	Node        string  `json:"node,omitempty"`
+	FabricIndex uint8   `json:"fabric_index,omitempty"`
+	Endpoint    *uint16 `json:"endpoint,omitempty"`
 }
 
 // Summary is r's head.
@@ -596,10 +626,40 @@ func (r *Report) Summary() Summary {
 	if r.Pairing != nil {
 		s.VendorID, s.ProductID = r.Pairing.Input.VendorID, r.Pairing.Input.ProductID
 	}
-	if r.OTA != nil {
-		s.VendorID, s.ProductID = r.OTA.VendorID, r.OTA.ProductID
+	if b := r.Reachability; b != nil {
+		s.Trigger = b.Trigger
+		s.Subject = subjectOf(Subject{NodeID: b.NodeID, Node: b.Node, FabricIndex: b.FabricIndex})
+	}
+	if b := r.Composition; b != nil {
+		s.Trigger = b.Trigger
+	}
+	if b := r.Command; b != nil {
+		s.Trigger = b.Trigger
+		ep := b.Endpoint
+		s.Subject = &Subject{Endpoint: &ep}
+	}
+	if b := r.OTA; b != nil {
+		s.VendorID, s.ProductID = b.VendorID, b.ProductID
+		s.Trigger = b.Trigger
+		s.Subject = subjectOf(Subject{NodeID: b.Peer, FabricIndex: b.FabricIndex})
+	}
+	if b := r.Camera; b != nil {
+		s.Trigger = b.Trigger
+		ep := b.Endpoint
+		s.Subject = &Subject{NodeID: b.Node, Endpoint: &ep}
+	}
+	if b := r.Startup; b != nil {
+		s.Trigger = b.Trigger
 	}
 	return s
+}
+
+// subjectOf is &v, nil when v names nothing.
+func subjectOf(v Subject) *Subject {
+	if v == (Subject{}) {
+		return nil
+	}
+	return &v
 }
 
 // Clone is a deep copy of r.

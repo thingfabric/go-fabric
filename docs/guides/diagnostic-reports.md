@@ -46,7 +46,16 @@ if id, ok := diagreport.ReportID(err); ok {
 ```
 
 `Controller.DiagnosticReports(kind)` lists the kept reports' heads,
-`OnDiagnosticReport` tells a host of each new one. The error `Pair`
+`OnDiagnosticReport` tells a host of each new one. A head
+(`diagreport.Summary`) carries, besides the id, kind, role, times, outcome
+and diagnosis, what a list needs to name the device without the full
+report: `vendor_id`/`product_id` where the kind knows them, `subject` —
+the node, fabric or endpoint the body names (reachability: `node_id`,
+`node`, `fabric_index`; command: `endpoint`; ota: `node_id` of the other
+side, `fabric_index`; camera: `node_id`, `endpoint`; none for pairing,
+composition and startup) — and `trigger`, the body's reason for the cut
+(none for pairing). Each value is the body's: the head of a public report
+carries the public body's hashes. The error `Pair`
 returns is a `*diagreport.Error` carrying the report's id; `errors.Is` and
 `errors.As` see through it to the cause as before.
 
