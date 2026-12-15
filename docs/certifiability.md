@@ -26,7 +26,20 @@ In CI (`.github/workflows/chiptool.yml`) the nightly run covers every family.
 A release pull request (head branch `release/*`) runs that same full set —
 every family group (`long`, whose one case TC-DGGEN-2.1 waits 3 h 10 min by
 design, by its result on the pull request's base commit from a nightly or
-dispatched run, when the pull request changes documentation only), the
+dispatched run, when the pull request changes documentation only — or by the
+passed run of an older commit on `main`, at most 7 days and 50 commits back,
+when nothing between that commit and the base commit touches a path the
+`long` group exercises: every cluster server and device type (TC_DGGEN_2_5
+reads every cluster on every endpoint), the node's persisted counters, the
+store, the clock, commissioning, sessions, transport, the interaction
+model, the bridge, the client machinery, BDX, the diagnostic reports and
+whatever else the daemon runs on its start, logging or request path, the
+reference daemon, the harness, the CHIP image pin, `go.mod`/`go.sum` and
+the workflow itself, listed in
+[`internal/chiptool/long-exercised-paths.txt`](../internal/chiptool/long-exercised-paths.txt);
+a merge that changes only the controller (the Go-TH leg's side),
+documentation or other CI files no longer makes the next release wait for a new run; a
+failed `long` on a newer commit is never masked by an older pass), the
 chip-tool suite, the Go-TH groups (`gocert-cadmin`,
 `gocert-dd`, `gocert-rest`), the control leg, the BLE-Wi-Fi leg and the BLE
 cases leg — and, beyond it, the nested modules' release shape (`make
@@ -40,7 +53,8 @@ against that sibling's checked copy). A release pull request in release shape
 replaces with a local path, read from the diff line by line — builds nothing
 its base commit did not: it runs the nested modules' release shape (and
 `ci.yml`) and takes every other job's result from one nightly or dispatched
-run on the base commit in which all of them passed. Its required
+run on the base commit in which all of them passed — `long` excepted,
+which it may take from an older commit as described above. Its required
 check `chip certification cases against the reference daemon` stays red until
 all of them have run and passed, so no release is tagged over a family only
 the nightly run would have shown; the virtual

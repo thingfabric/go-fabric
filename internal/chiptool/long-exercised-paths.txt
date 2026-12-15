@@ -1,0 +1,177 @@
+# The paths the `long` family group exercises (owner, 2026-12-15).
+#
+# A release pull request that changes documentation only takes `long`'s
+# verdict from a nightly or dispatched chiptool.yml run (job long-on-base).
+# It may take it from an older first-parent ancestor on main when
+# `git diff --name-only <ancestor> <base commit>` touches none of the paths
+# below; any one of them makes it wait for the run on the base commit as
+# before. The list is read by long-on-base at the base commit and held to
+# the tree by TestLongExercisedPaths (internal/chiptool): every entry
+# exists, and every go-fabric package the reference daemon links is either
+# covered here or named outside, with its reason, in that test.
+#
+# Syntax: one entry per line, `#` starts a comment.
+#   dir/      every file below dir
+#   dir/*     the files directly in dir, not below it
+#   path      that one file
+#
+# The group this list was read for; TestLongExercisedPaths fails when the
+# workflow's `long` group names other families, so a family added to it
+# is read before the list is trusted again.
+# group: long=DGGEN
+#
+# The DGGEN family at the harness image's CHIP commit (connectedhomeip
+# 6170af84, CHIP_TEST_IMAGE_COMMIT in the Makefile), read with
+# `git show <pin>:<path>`; 2.1 is
+# src/app/tests/suites/certification/Test_TC_DGGEN_2_1.yaml, 2_5.py is
+# src/python_testing/TC_DGGEN_2_5.py, and so on.
+#   2.1: factory reset (:37-40) and commissioning (PairWithCode :55-57);
+#     RebootCount (:73-76) and four reboots (SystemCommands Reboot :84-87,
+#     :310-313, :347-350, :584-587) with RebootCount read again (:110-115,
+#     :610-617); UpTime (:281-303, :336-340); TestEventTriggersEnabled
+#     (:442-446); TestEventTrigger (:467-473); TotalOperationalHours
+#     (:481-486), a 2 h 5 min wait (:495-502) and a read (:504-509); factory
+#     reset and recommissioning (:516-519 ff.) and TotalOperationalHours 0
+#     (:552-559); a 1 h 5 min wait (:564-571) and TotalOperationalHours 1
+#     (:573-580). NetworkInterfaces (:123) is a UserPrompt step
+#     (PICS_USER_PROMPT, :271-273), and BootReason (:373-376) and the fault
+#     lists (:382-435) are skipped by PICS in the harness run
+#     (testdata/pics/ep0.txt:666-669): not read here.
+#   2.2: manual, every step disabled (:38-186; chip-cases.golden.json:4024).
+#   2.3: TestEventTriggersEnabled (:38-42), TestEventTrigger (:64-105),
+#     PayloadTestRequest (:107-155).
+#   3.1: AttributeList (:34-36).
+#   2_4.py: Descriptor ServerList on the root (:93), Time Synchronization
+#     AttributeList (:100), SetUTCTime (:69), UTCTime (:115), TimeSnapshot
+#     (:83), UpTime (:122).
+#   2_5.py: runs on every endpoint with General Diagnostics
+#     (run_if_endpoint_matches :88) and reads, through attribute_guard
+#     (:166 → decorators.py:277, matter_testing.py:2285-2287), Descriptor
+#     and the AttributeList / FeatureMap / AcceptedCommandList of every
+#     cluster on every endpoint — the bridged endpoints included;
+#     ClusterRevision (:98-99); opens a commissioning window (:117) and
+#     commissions a second fabric (:118-123); DeviceLoadStatus (:128,
+#     :168); RebootCount subscriptions from both fabrics (:150-162);
+#     RemoveFabric (:206-214).
+#   3_2.py: Basic Information MaxPathsPerInvoke (:41), General Diagnostics
+#     FeatureMap (:44).
+# The daemon is started six times in 2.1 (the commissioning, four reboots,
+# the factory reset), constructing every server on every endpoint.
+
+# --- How the group runs: definition, harness, image, dependencies -------
+# The `long` group's definition, the families matrix job, the walk itself.
+.github/workflows/chiptool.yml
+# `make chiptool-families`, chiptool-image and the CHIP image pin
+# (CHIP_TEST_IMAGE, CHIP_TEST_IMAGE_COMMIT).
+Makefile
+# The harness: the families table (families_table_test.go: DGGEN's key
+# edits and the 3 h 40 min budget), the PICS, the image Dockerfile, the
+# accessory protocol that serves Reboot and FactoryReset (accessory_test.go),
+# and this list.
+internal/chiptool/
+# Every dependency of the daemon and the harness.
+go.mod
+go.sum
+
+# --- The DUT: the reference daemon and the node facade ------------------
+# The daemon's composition, --enable-key (TestEventTrigger), its store and
+# timers.
+examples/reference-bridge/
+# RebootCount, TotalOperationalHours and BootReason persistence
+# (node/root.go, node/persist.go, node/nonvolatile.go), the root endpoint.
+node/
+# The storage behind the counters across the four reboots and the factory
+# reset (2.1 :84-87, :310-313, :347-350, :584-587; :516-519).
+store/
+endpoint/
+# UpTime and the operational-hours tick.
+clock/
+internal/clockvar/
+# NetworkInterfaces, among the global reads of every cluster in 2_5.py
+# (:166); 2.1 :123 does not read it in the harness (a UserPrompt step).
+internal/netwatch/
+
+# --- Every endpoint's servers -------------------------------------------
+# The root's General Diagnostics (cluster/core/general_diagnostics.go),
+# Basic Information, Time Synchronization (2_4.py), Operational
+# Credentials, General Commissioning, Administrator Commissioning (the
+# second fabric of 2_5.py), Access Control and Descriptor; and every other
+# cluster server, because 2_5.py reads Descriptor and the AttributeList /
+# FeatureMap / AcceptedCommandList of every cluster on every endpoint
+# (:88, :166), and the daemon constructs every server on each of its six
+# starts.
+cluster/
+# The bridged endpoints' device types, read by 2_5.py's global reads.
+device/
+# The endpoint assembler's group table and the composition surface
+# (endpoint/assembler.go, endpoint/types.go, endpoint/surface.go).
+groups/
+surface/
+schema/
+datatype/
+contract/
+
+# --- Commissioning, sessions, transport, interaction model --------------
+bridge/
+im/
+tlv/
+secure/
+transport/
+mdns/
+icd/
+# Emitted on the bridge's request path.
+diagevent/
+
+# --- On every start, the logging and the request path -------------------
+# The node's logger is wrapped in diagrecord.NewHandler and a start
+# recorder records each start (node/node.go:353-358) — six starts in 2.1.
+internal/diagrecord/
+diagreport/
+# The diagnostics ring is sized from diag at every start (node/node.go:495).
+diag/
+# init() wires internal/exchangeseam on every start (client/exchange/seam.go,
+# client/peer/observer.go); the binding manager is built on every start
+# (node/node.go:654, :1723) over client/interaction; cluster/jointfabric's
+# constructor uses client/jcm.
+client/
+binding/
+# BDX on the bridge's exchange dispatch (bridge/bdx_responder.go); every
+# harness daemon runs with --ota-harness (bridge_test.go:284).
+bdx/
+# init() wires internal/dclseam on every start (dcl/seam.go:17-20).
+dcl/
+internal/dclseam/
+# Package thread builds its TLV tables at start and cluster/core's
+# NetworkCommissioning imports it; thread/otbr is outside (longOutside).
+thread/*
+# The schema snapshot the harness derives the PICS checks from
+# (datamodel_test.go: parity.SchemaJSON).
+parity/
+internal/attestids/
+internal/bridgeseam/
+internal/caseauth/
+internal/changetx/
+internal/coreseam/
+internal/deepcopy/
+internal/deviceseam/
+internal/exchangeseam/
+internal/facadeseam/
+internal/idvalue/
+internal/inflight/
+internal/nodeseam/
+internal/observe/
+internal/pairsignal/
+internal/portbind/
+internal/reportchunk/
+internal/sealseam/
+internal/serialqueue/
+internal/serverlife/
+internal/sessionseam/
+internal/sessionturn/
+internal/specbase/
+internal/subscriptionseam/
+internal/surfaceseam/
+internal/valueenc/
+internal/valuejson/
+internal/vocabseam/
+internal/wrapseam/
