@@ -166,6 +166,15 @@ func TestCameraReportStartFailures(t *testing.T) {
 	if r.Diagnosis.Code != diagreport.CodeCameraOutOfResources {
 		t.Errorf("RESOURCE_EXHAUSTED: %q; failure %+v", r.Diagnosis.Code, r.Camera.Failure)
 	}
+
+	// A request that fails its validation leaves a report too.
+	if _, err = s.start(camera.StartRequest{Usage: csdef.StreamUsageLiveView, Talkback: true}); !errors.Is(err, camera.ErrInvalidArgument) {
+		t.Fatalf("talkback without an offer: %v, want ErrInvalidArgument", err)
+	}
+	r = s.report(4)
+	if r.Diagnosis.Code != diagreport.CodeCameraInvalidRequest || r.Camera.Failure.Class != diagreport.CameraInvalidArgument {
+		t.Errorf("invalid request: %q; failure %+v", r.Diagnosis.Code, r.Camera.Failure)
+	}
 }
 
 // TestCameraReportTCPUnavailable: a camera the controller holds a UDP

@@ -148,6 +148,47 @@ func TestCameraRecorderSignalTimeout(t *testing.T) {
 	if kinds := []string{answered.Camera.Signals[0].Kind, answered.Camera.Signals[1].Kind}; !slices.Equal(kinds, []string{"answer", "ice-candidates"}) {
 		t.Errorf("signals %v", kinds)
 	}
+	// The camera's Answer may arrive between bind and started: started
+	// arms no timeout for a signal already received.
+	{
+		k := sessionKey{7, 1, 14}
+		rec := r.begin(StartRequest{})
+		life := &lifecycle{}
+		r.bind(k, rec, life)
+		r.signal(k, controller.CameraSignal{Kind: controller.CameraSignalAnswer, SDP: "v=0\r\n"})
+		armed := len(fire)
+		r.started(k, rec, &startResult{sessionID: 14, mode: ModeProvideOffer})
+		if len(fire) != armed {
+			t.Error("started armed the timeout for an answer already received")
+		}
+		r.ended(cameraSessionEnded{sessionEnd: sessionEnd{cause: "released"}, life: life, nodeID: 7, endpointID: 1, webRTCSessionID: 14})
+		r.wg.Wait()
+		mu.Lock()
+		early := kept[len(kept)-1]
+		mu.Unlock()
+		if early.Camera.SignalTimeout != nil {
+			t.Errorf("early answer: timeout %+v", early.Camera.SignalTimeout)
+		}
+		if d := diagreport.Classify(early); d.Code == diagreport.CodeCameraSignallingTimeout {
+			t.Errorf("early answer: classified %q", d.Code)
+		}
+	}
+	// A start that fails after its timeout was armed disarms it.
+	{
+		stopped := false
+		after := r.after
+		r.after = func(time.Duration, func()) func() bool { return func() bool { stopped = true; return true } }
+		k := sessionKey{7, 1, 15}
+		rec := r.begin(StartRequest{})
+		r.bind(k, rec, &lifecycle{})
+		r.started(k, rec, &startResult{sessionID: 15, mode: ModeSolicitOffer})
+		r.failed(&k, rec, errors.New("late failure"), true)
+		r.wg.Wait()
+		r.after = after
+		if !stopped {
+			t.Error("failed left the signal timeout armed")
+		}
+	}
 	// A late end of an older session under the id leaves the record alone.
 	k := sessionKey{7, 1, 13}
 	rec := r.begin(StartRequest{})

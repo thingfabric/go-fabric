@@ -22,6 +22,7 @@ const (
 	CodeCameraNotSupported           Code = "camera-not-supported"
 	CodeCameraStreamInUse            Code = "camera-stream-in-use"
 	CodeCameraProtocolViolation      Code = "camera-protocol-violation"
+	CodeCameraInvalidRequest         Code = "camera-invalid-request"
 )
 
 // The camera report's guided steps.
@@ -40,6 +41,7 @@ var (
 	hintCamHost        = StepHint{"camera-host", "The application did not read the session's signals: report it to the application's project."}
 	hintCamEndpoint    = StepHint{"camera-endpoint", "This endpoint is not a streaming camera: pick the camera's streaming endpoint."}
 	hintCamOtherViewer = StepHint{"camera-other-viewer", "Stop the other viewer that uses the stream first."}
+	hintCamRequest     = StepHint{"camera-request", "The application's start request was invalid before the camera was asked: report it to the application's project."}
 	hintCamVendor      = StepHint{"camera-vendor", "The camera answered out of protocol: retry; if it repeats, report it to the manufacturer with this report."}
 )
 
@@ -120,6 +122,10 @@ var cameraCatalogue = map[Code]entry{
 		summary: "The camera answered in a way the protocol does not allow, or gave the session up while it was being set up.",
 		steps:   []StepHint{hintCamVendor},
 	},
+	CodeCameraInvalidRequest: {
+		responsibility: ResponsibilityHost, summary: "The application's start request was invalid; the camera was not asked.",
+		steps: []StepHint{hintCamRequest},
+	},
 }
 
 // CameraCodes are the codes the camera classifier returns.
@@ -129,5 +135,6 @@ func CameraCodes() []Code {
 		CodeCameraStreamUsageUnsupported, CodeCameraSignallingTimeout, CodeCameraSignalRefused, CodeCameraICEFailed,
 		CodeCameraNoMedia, CodeCameraSessionDropped, CodeCameraRestarted, CodeCameraTCPUnavailable,
 		CodeCameraHostNotReading, CodeCameraNotSupported, CodeCameraStreamInUse, CodeCameraProtocolViolation,
+		CodeCameraInvalidRequest,
 	}
 }

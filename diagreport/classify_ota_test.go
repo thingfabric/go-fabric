@@ -198,6 +198,7 @@ func camCases() []struct {
 		{"not supported", fail(diagreport.CameraFailure{Class: diagreport.CameraNotSupported, Missing: []uint32{0x0553}}), diagreport.CodeCameraNotSupported},
 		{"in use", fail(diagreport.CameraFailure{Class: diagreport.CameraInUse}), diagreport.CodeCameraStreamInUse},
 		{"protocol violation", fail(diagreport.CameraFailure{Class: diagreport.CameraStack, Text: "answer without session"}), diagreport.CodeCameraProtocolViolation},
+		{"invalid request", fail(diagreport.CameraFailure{Class: diagreport.CameraInvalidArgument, Text: "no track"}), diagreport.CodeCameraInvalidRequest},
 	}
 }
 

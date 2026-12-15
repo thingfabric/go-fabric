@@ -601,13 +601,14 @@ func (s *Service) StartStream(ctx context.Context, req StartRequest) (*Session, 
 	if s.isClosed() {
 		return nil, ErrClosed
 	}
+	rec := s.diag.begin(req)
 	args, err := req.args()
 	if err != nil {
+		s.diag.failed(nil, rec, err, false)
 		return nil, err
 	}
 	sess := &Session{Node: req.Node, Endpoint: req.Endpoint, SessionRef: req.SessionRef, svc: s, t: args.t, box: newMailbox(s.life, s.m.clk)} //nolint:contextcheck // the mailbox lives as long as the service, not the call
 	var registered *sessionKey
-	rec := s.diag.begin(req)
 	args.establishing = func(id uint16, life *lifecycle) {
 		k := sessionKey{args.t.nodeID, args.t.endpointID, id}
 		registered = &k

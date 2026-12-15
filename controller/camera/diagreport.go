@@ -86,6 +86,9 @@ type camRecord struct {
 	// stopTimer disarms its timeout.
 	expect    string
 	stopTimer func() bool
+	// seen are the signal kinds that arrived: the camera's Offer or Answer
+	// may arrive between bind and started, before expect is set.
+	seen map[string]bool
 	// life is the session's identity: a late end of an older session
 	// under the same id leaves this record alone.
 	life *lifecycle
@@ -182,10 +185,14 @@ func (r *camRecorder) started(k sessionKey, rec *camRecord, res *startResult) {
 	if r.live[k] != rec || rec.expect != "" {
 		return
 	}
-	rec.expect = "offer"
+	expect := "offer"
 	if res.mode == ModeProvideOffer {
-		rec.expect = "answer"
+		expect = "answer"
 	}
+	if rec.seen[expect] {
+		return // it came before the start returned: nothing to wait for
+	}
+	rec.expect = expect
 	since := r.now()
 	rec.stopTimer = r.after(camSignalTimeout, func() {
 		r.mu.Lock()
@@ -208,15 +215,20 @@ func (r *camRecorder) failed(k *sessionKey, rec *camRecord, err error, connected
 	if k != nil && r.live[*k] == rec {
 		delete(r.live, *k)
 	}
-	rec.body.Trigger = diagreport.TriggerStartFailed
-	rec.body.Failure = cameraFailure(err)
-	var unreachable *peer.UnreachableError
-	if rec.body.Failure.Class == diagreport.CameraOther && connected && errors.As(err, &unreachable) {
-		rec.body.Failure.Class = diagreport.CameraTCP
+	rec.expect = ""
+	if rec.stopTimer != nil {
+		rec.stopTimer()
 	}
+	rec.body.Trigger = diagreport.TriggerStartFailed
+	f := cameraFailure(err)
+	var unreachable *peer.UnreachableError
+	if f.Class == diagreport.CameraOther && connected && errors.As(err, &unreachable) {
+		f.Class = diagreport.CameraTCP
+	}
+	rec.body.Failure = f
 	r.mu.Unlock()
 	outcome := diagreport.OutcomeFailed
-	if rec.body.Failure.Class == diagreport.CameraCancelled {
+	if f.Class == diagreport.CameraCancelled {
 		outcome = diagreport.OutcomeCancelled
 	}
 	r.cut(rec, outcome)
@@ -255,6 +267,10 @@ func (r *camRecorder) signal(k sessionKey, sig controller.CameraSignal) {
 	default:
 		return
 	}
+	if rec.seen == nil {
+		rec.seen = map[string]bool{}
+	}
+	rec.seen[s.Kind] = true
 	if s.Kind == rec.expect {
 		rec.expect = ""
 		if rec.stopTimer != nil {

@@ -519,6 +519,7 @@ c.AddDiagnosticSection(diagreport.KindCamera, func(_ context.Context, r *diagrep
 | `camera-tcp-unavailable` | no TCP session to the camera — a camera without TCP and a firewall look alike |
 | `camera-host-not-reading` | the application did not read the session's signals; the module ended it |
 | `camera-not-supported`, `camera-stream-in-use`, `camera-protocol-violation` | the endpoint lacks the clusters, the stream is held, the camera answered out of protocol |
+| `camera-invalid-request` | the application's start request failed its validation; the camera was not asked |
 
 The public variant hashes the camera's node id, the ICE servers' hosts
 (scheme and port stay) and the candidates' addresses (type and class

@@ -104,6 +104,9 @@ func cameraFailureCode(b *CameraSession, note func(string, ...any)) Code {
 		note("The start could not get a session for large messages (TCP) to the camera: %s.", nonEmpty(f.Text, "no TCP"))
 		note("A camera without TCP and a firewall look alike here.")
 		return CodeCameraTCPUnavailable
+	case CameraInvalidArgument:
+		note("The start request failed its validation before the camera was asked.")
+		return CodeCameraInvalidRequest
 	case CameraCancelled:
 		return CodeCancelled
 	case CameraStatus:
