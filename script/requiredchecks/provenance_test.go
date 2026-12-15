@@ -148,22 +148,45 @@ func TestProvenanceVerdict(t *testing.T) {
 	repo := scratchRepo(t)
 	for _, tc := range []struct {
 		name  string
-		files map[string]string // runs, jobs-<id>, fail
+		files map[string]string // runs, jobs-<id>, each optionally @<round>; fail; wait (minutes)
 		want  int
 	}{
-		{"every required check passed", map[string]string{"runs": "1\n7\n", "jobs-7": allPass()}, 0},
-		{"pending non-required jobs failed", map[string]string{"runs": "1\n7\n", "jobs-7": allPass(pending...)}, 0},
-		{"a required check failed", map[string]string{"runs": "1\n7\n", "jobs-7": without("test (linux, race)", "failure")}, 1},
-		{"a required check still running", map[string]string{"runs": "1\n7\n", "jobs-7": without("lint", "none")}, 1},
-		{"a required check missing from the run", map[string]string{"runs": "1\n7\n", "jobs-7": without("build", "")}, 1},
+		{"every required check passed", map[string]string{"runs": "1\n7\tcompleted\n", "jobs-7": allPass()}, 0},
+		{"pending non-required jobs failed", map[string]string{"runs": "1\n7\tcompleted\n", "jobs-7": allPass(pending...)}, 0},
+		{"a required check failed", map[string]string{"runs": "1\n7\tcompleted\n", "jobs-7": without("test (linux, race)", "failure")}, 1},
+		{"a required check still running", map[string]string{"runs": "1\n7\tcompleted\n", "jobs-7": without("lint", "none")}, 1},
+		{"a required check missing from the run", map[string]string{"runs": "1\n7\tcompleted\n", "jobs-7": without("build", "")}, 1},
 		{"no run", map[string]string{"runs": "0\n"}, 1},
-		{"the newest run failed, an older one passed", map[string]string{"runs": "2\n9\n7\n", "jobs-9": without("vet", "cancelled"), "jobs-7": allPass()}, 0},
-		{"total_count null", map[string]string{"runs": "null\n7\n", "jobs-7": allPass()}, 2},
+		{"the newest run failed, an older one passed", map[string]string{"runs": "2\n9\tcompleted\n7\tcompleted\n", "jobs-9": without("vet", "cancelled"), "jobs-7": allPass()}, 0},
+		{"total_count null", map[string]string{"runs": "null\n7\tcompleted\n", "jobs-7": allPass()}, 2},
 		{"total_count missing", map[string]string{"runs": ""}, 2},
-		{"listing shorter than total_count", map[string]string{"runs": "2\n7\n", "jobs-7": allPass()}, 2},
+		{"listing shorter than total_count", map[string]string{"runs": "2\n7\tcompleted\n", "jobs-7": allPass()}, 2},
 		{"run id not a number", map[string]string{"runs": "1\nnull\n"}, 2},
-		{"jobs total_count null", map[string]string{"runs": "1\n7\n", "jobs-7": "null\n" + strings.Join(required, "\n")}, 2},
-		{"gh fails", map[string]string{"runs": "1\n7\n", "fail": ""}, 2},
+		{"jobs total_count null", map[string]string{"runs": "1\n7\tcompleted\n", "jobs-7": "null\n" + strings.Join(required, "\n")}, 2},
+		{"gh fails", map[string]string{"runs": "1\n7\tcompleted\n", "fail": ""}, 2},
+		// A tag pushed while the commit's ci run is still going (v0.40.0 on
+		// 4c306e4e5): the check waits for the run and decides on its end. A
+		// file name@N answers the Nth reading of the runs.
+		{"in progress, then passed", map[string]string{
+			"runs": "1\n7\tin_progress\n", "jobs-7": without("lint", "none"),
+			"runs@2": "1\n7\tcompleted\n", "jobs-7@2": allPass(),
+		}, 0},
+		{"queued, then passed", map[string]string{
+			"runs": "1\n7\tqueued\n", "jobs-7": "0\n",
+			"runs@2": "1\n7\tin_progress\n", "jobs-7@2": without("build", "none"),
+			"runs@3": "1\n7\tcompleted\n", "jobs-7@3": allPass(),
+		}, 0},
+		{"in progress, then failed", map[string]string{
+			"runs": "1\n7\tin_progress\n", "jobs-7": without("lint", "none"),
+			"runs@2": "1\n7\tcompleted\n", "jobs-7@2": without("lint", "failure"),
+		}, 1},
+		{"in progress, a required check already failed", map[string]string{
+			"runs": "1\n7\tin_progress\n", "jobs-7": without("vet", "failure"),
+		}, 1},
+		{"in progress at the bound", map[string]string{
+			"runs": "1\n7\tin_progress\n", "jobs-7": without("lint", "none"), "wait": "0",
+		}, 1},
+		{"a run with no status", map[string]string{"runs": "1\n7\n", "jobs-7": allPass()}, 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -174,11 +197,15 @@ func TestProvenanceVerdict(t *testing.T) {
 				}
 			}
 			bin := t.TempDir()
+			// answer prints $STUB/<name>@<round> when it exists, else
+			// $STUB/<name>; the round counts the readings of the runs.
 			gh := "#!/usr/bin/env bash\n" +
 				"[ -e \"$STUB/fail\" ] && { echo 'gh: HTTP 502' >&2; exit 1; }\n" +
+				"answer() { if [ -e \"$STUB/$1@$round\" ]; then cat \"$STUB/$1@$round\"; else cat \"$STUB/$1\"; fi; }\n" +
+				"round=$(cat \"$STUB/.round\" 2>/dev/null || echo 1)\n" +
 				"case \"$2\" in\n" +
-				"  */actions/workflows/ci.yml/runs\\?*) cat \"$STUB/runs\" ;;\n" +
-				"  */actions/runs/*/jobs\\?*) id=${2#*/actions/runs/}; cat \"$STUB/jobs-${id%%/*}\" ;;\n" +
+				"  */actions/workflows/ci.yml/runs\\?*) [ -e \"$STUB/.round\" ] && round=$((round + 1)); echo \"$round\" >\"$STUB/.round\"; answer runs ;;\n" +
+				"  */actions/runs/*/jobs\\?*) id=${2#*/actions/runs/}; answer \"jobs-${id%%/*}\" ;;\n" +
 				"  *) echo \"stub gh: unexpected $*\" >&2; exit 1 ;;\n" +
 				"esac\n"
 			if err := os.WriteFile(filepath.Join(bin, "gh"), []byte(gh), 0o700); err != nil { //nolint:gosec // an executable stub
@@ -190,8 +217,12 @@ func TestProvenanceVerdict(t *testing.T) {
 			}
 			cmd := exec.Command(bash, abs, "v9.9.9") //nolint:gosec // the repository's own script
 			cmd.Dir = repo
+			wait, ok := tc.files["wait"]
+			if !ok {
+				wait = "1"
+			}
 			cmd.Env = append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
-				"STUB="+stub, "GITHUB_REPOSITORY=o/r")
+				"STUB="+stub, "GITHUB_REPOSITORY=o/r", "PROVENANCE_WAIT_MINUTES="+wait, "PROVENANCE_POLL_SECONDS=0")
 			out, err := cmd.CombinedOutput()
 			got := 0
 			var ee *exec.ExitError
@@ -211,6 +242,32 @@ func TestProvenanceVerdict(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestProvenanceCheckRunsKeepsErrexit: release-provenance.sh calls
+// check_runs as a plain command. Called in a condition (`if`, `||`, `&&`,
+// `!`), bash would suspend set -e for its whole body, and a command in it
+// that fails unhandled would let the check go on as if it had not.
+func TestProvenanceCheckRunsKeepsErrexit(t *testing.T) {
+	data, err := os.ReadFile(provenanceScript)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain := 0
+	for i, line := range strings.Split(string(data), "\n") {
+		code := strings.TrimSpace(line)
+		if strings.HasPrefix(code, "#") || !strings.Contains(code, "check_runs") || strings.HasPrefix(code, "check_runs()") {
+			continue
+		}
+		if code == "check_runs" {
+			plain++
+			continue
+		}
+		t.Errorf("release-provenance.sh:%d: check_runs in %q; call it as a plain command so set -e holds in its body", i+1, code)
+	}
+	if plain != 1 {
+		t.Errorf("release-provenance.sh calls check_runs as a plain command %d times, want 1", plain)
 	}
 }
 

@@ -138,7 +138,8 @@ release is a commit that turns `## [Unreleased]` into a dated
 release workflow refuses a tag without its CHANGELOG section, and a tag
 whose commit is not on `main` or has no run of the `ci` workflow in which
 every required check `ci.yml` defines passed (`script/release-provenance.sh`;
-the required checks are `script/requiredchecks/required.txt`). A nested
+the required checks are `script/requiredchecks/required.txt`); a tag
+pushed while that run is still going waits for it, up to an hour. A nested
 module's tag (`ble/bluez/vX.Y.Z`) gets no GitHub release; the workflow
 checks that the module builds against the versions it requires
 (`script/nested-release-check.sh`).

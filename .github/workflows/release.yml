@@ -67,7 +67,9 @@ jobs:
       # required check ci.yml defines — race detector included
       # (script/release-provenance.sh; a ci job not yet required does not
       # block). Otherwise a tag could publish a commit no pull request and
-      # no required check ever saw.
+      # no required check ever saw. A tag pushed while that commit's ci run
+      # is still going waits for it, up to an hour, and goes on only once
+      # it has passed (the v0.40.0 tag on 4c306e4e5 failed here instead).
       - name: verify where the tag points
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
