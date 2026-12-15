@@ -95,6 +95,14 @@ func TestWorkflowGateShowsTheWait(t *testing.T) {
 		{"id":504,"external_id":"chiptool-base-run:41","app":{"slug":"another-app"}},
 		{"id":505,"external_id":null,"app":{"slug":"github-actions"}}
 	]}`
+	waitingEarlier := `{"check_runs":[
+		{"id":499,"external_id":"chiptool-base-run:39","app":{"slug":"github-actions"}},
+		{"id":501,"external_id":"chiptool-base-run:41","app":{"slug":"github-actions"}}
+	]}`
+	const (
+		post1 = "-X POST repos/o/r/check-runs --silent -f name=chip-tool verdicts on the base commit -f head_sha=h1 -f status=in_progress -f external_id=chiptool-base-run:41 -f details_url=https://example.invalid/runs/41"
+		post2 = "-X POST repos/o/r/check-runs --silent -f name=chip certification cases against the reference daemon -f head_sha=h1 -f status=in_progress -f external_id=chiptool-base-run:41 -f details_url=https://example.invalid/runs/41"
+	)
 	for _, tc := range []struct {
 		name     string
 		state    string
@@ -104,10 +112,14 @@ func TestWorkflowGateShowsTheWait(t *testing.T) {
 		want     int
 		calls    []string // a substring of each logged call, in order
 	}{
-		{"pending", "pending", "failure", "41", nil, 0, []string{
-			"-X POST repos/o/r/check-runs --silent -f name=chip-tool verdicts on the base commit -f head_sha=h1 -f status=in_progress -f external_id=chiptool-base-run:41 -f details_url=https://example.invalid/runs/41",
-			"-X POST repos/o/r/check-runs --silent -f name=chip certification cases against the reference daemon -f head_sha=h1 -f status=in_progress -f external_id=chiptool-base-run:41 -f details_url=https://example.invalid/runs/41",
+		{"pending", "pending", "failure", "41", map[string]string{checks: `{"check_runs":[]}`}, 0, []string{post1, post2}},
+		// A wait for another run is over (L2): completed neutral, the
+		// waits for run 41 left open.
+		{"pending, a wait for an earlier run", "pending", "failure", "41", map[string]string{checks: waitingEarlier}, 0, []string{
+			post1, post2, "-X PATCH repos/o/r/check-runs/499 --silent -f status=completed -f conclusion=neutral",
 		}},
+		// Reading or completing other waits is best effort (M2).
+		{"pending, the check runs unreadable", "pending", "failure", "41", nil, 0, []string{post1, post2}},
 		{"pending without a run id", "pending", "failure", "", nil, 1, nil},
 		{"pending, the check run refused", "pending", "failure", "41", map[string]string{"fail POST repos/o/r/check-runs": ""}, 1, []string{"-X POST repos/o/r/check-runs"}},
 		{"passed after the wait", "", "success", "", map[string]string{checks: waiting}, 0, []string{
@@ -119,6 +131,12 @@ func TestWorkflowGateShowsTheWait(t *testing.T) {
 			"-X PATCH repos/o/r/check-runs/502 --silent -f status=completed -f conclusion=failure",
 		}},
 		{"nothing waited for", "", "success", "", map[string]string{checks: `{"check_runs":[]}`}, 0, nil},
+		// A transient API error never turns a passed gate red (M2).
+		{"passed, the check runs unreadable", "", "success", "", nil, 0, nil},
+		{"passed, a completion refused", "", "success", "", map[string]string{checks: waiting, "fail PATCH repos/o/r/check-runs/501": ""}, 0, []string{
+			"-X PATCH repos/o/r/check-runs/501 --silent -f status=completed -f conclusion=success",
+			"-X PATCH repos/o/r/check-runs/502 --silent -f status=completed -f conclusion=success",
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			bin, log := apiStub(t, tc.fixtures)
@@ -139,9 +157,9 @@ func TestWorkflowGateShowsTheWait(t *testing.T) {
 					t.Errorf("call %d:\n  %s\nwant it to contain\n  %s", i, got[i], want)
 				}
 			}
-			if tc.state == "pending" && len(got) == 2 {
-				for _, c := range got {
-					for _, want := range []string{"run 41", "certification families (long)", "moves the base commit and restarts the wait"} {
+			if tc.state == "pending" && len(got) >= 2 {
+				for _, c := range got[:2] {
+					for _, want := range []string{"run 41", "certification families (long)", "cancels this one", "updated onto main", "the wait starts again on the new base commit"} {
 						if !strings.Contains(c, want) {
 							t.Errorf("the wait shown does not say %q: %s", want, c)
 						}
@@ -187,6 +205,19 @@ func TestWorkflowReleaseWaitTrigger(t *testing.T) {
 			t.Errorf("chiptool-release-wait.yml does not look up %q", job)
 		}
 	}
+	if !regexp.MustCompile(`(?m)^permissions: \{\}$`).MatchString(wf) {
+		t.Error("chiptool-release-wait.yml does not set permissions: {} at the top")
+	}
+	perms := regexp.MustCompile(`(?m)^ {4}permissions:\n((?: {6}.*\n)+)`).FindAllStringSubmatch(wf, -1)
+	var got []string
+	if len(perms) == 1 {
+		for _, l := range strings.Split(strings.TrimRight(perms[0][1], "\n"), "\n") {
+			got = append(got, strings.TrimSpace(strings.SplitN(l, "#", 2)[0]))
+		}
+	}
+	if want := []string{"actions: write", "checks: read", "pull-requests: read"}; len(perms) != 1 || strings.Join(got, ";") != strings.Join(want, ";") {
+		t.Errorf("chiptool-release-wait.yml's job permissions are %q (%d blocks), want exactly %q", got, len(perms), want)
+	}
 	if !strings.Contains(chip, `prefix="chiptool-base-run:"`) || !strings.Contains(wf, `prefix="chiptool-base-run:"`) {
 		t.Error("the gate and chiptool-release-wait.yml do not share the external_id prefix chiptool-base-run:")
 	}
@@ -206,47 +237,85 @@ func TestWorkflowReleaseWaitReruns(t *testing.T) {
 		runs1   = "repos/o/r/actions/workflows/chiptool.yml/runs?head_sha=h1&event=pull_request&per_page=1"
 		jobs1   = "repos/o/r/actions/runs/71/jobs?filter=latest&per_page=100"
 		base41  = "repos/o/r/actions/runs/41"
+		ended41 = "repos/o/r/actions/runs/41/jobs?filter=latest&per_page=100"
 		rerun   = "-X POST repos/o/r/actions/jobs/7101/rerun --silent"
 	)
-	pr := func(ref, repo string) string {
-		return `[{"number":789,"head":{"sha":"h1","ref":"` + ref + `","repo":{"full_name":"` + repo + `"}}}]`
+	pr := func(num, sha, ref, repo string) string {
+		return `{"number":` + num + `,"head":{"sha":"` + sha + `","ref":"` + ref + `","repo":{"full_name":"` + repo + `"}}}`
 	}
-	wait := `{"check_runs":[{"id":501,"external_id":"chiptool-base-run:41","app":{"slug":"github-actions"}},{"id":503,"external_id":"5f2c","app":{"slug":"github-actions"}}]}`
-	prRun := func(status, started string) string {
-		return `{"workflow_runs":[{"id":71,"status":"` + status + `","run_started_at":"` + started + `"}]}`
+	one := func(ref, repo string) string { return "[" + pr("789", "h1", ref, repo) + "]" }
+	wait := func(id string) string {
+		return `{"check_runs":[{"id":501,"external_id":"chiptool-base-run:` + id + `","app":{"slug":"github-actions"}},{"id":503,"external_id":"5f2c","app":{"slug":"github-actions"}}]}`
 	}
-	baseRun := func(status, ended string) string { return `{"status":"` + status + `","updated_at":"` + ended + `"}` }
-	jobs := `{"jobs":[{"id":7100,"name":"code touched"},{"id":7101,"name":"chip-tool verdicts on the base commit"},{"id":7102,"name":"chip certification cases against the reference daemon"}]}`
+	prRun := func(id, status, started string) string {
+		return `{"workflow_runs":[{"id":` + id + `,"status":"` + status + `","run_started_at":"` + started + `"}]}`
+	}
+	baseRun := func(status string) string { return `{"status":"` + status + `","updated_at":"2026-12-16T00:00:00Z"}` }
+	// The base run ended when its last job did, not at updated_at (L3).
+	baseJobs := `{"jobs":[{"completed_at":"2026-12-15T08:10:00Z"},{"completed_at":"2026-12-15T09:05:00Z"},{"completed_at":null}]}`
+	jobs := func(run string) string {
+		return `{"jobs":[{"id":` + run + `00,"name":"code touched"},{"id":` + run + `01,"name":"chip-tool verdicts on the base commit"},{"id":` + run + `02,"name":"chip certification cases against the reference daemon"}]}`
+	}
 	due := map[string]string{
-		pulls: pr("release/v0.40.0", "o/r"), checks1: wait, runs1: prRun("completed", "2026-12-15T05:40:00Z"),
-		base41: baseRun("completed", "2026-12-15T09:05:00Z"), jobs1: jobs,
+		pulls: one("release/v0.40.0", "o/r"), checks1: wait("41"), runs1: prRun("71", "completed", "2026-12-15T05:40:00Z"),
+		base41: baseRun("completed"), ended41: baseJobs, jobs1: jobs("71"),
 	}
-	with := func(k, v string) map[string]string {
-		m := map[string]string{k: v}
-		for dk, dv := range due {
-			if dk != k {
-				m[dk] = dv
-			}
+	with := func(set map[string]string, drop ...string) map[string]string {
+		m := map[string]string{}
+		for k, v := range due {
+			m[k] = v
+		}
+		for _, k := range drop {
+			delete(m, k)
+		}
+		for k, v := range set {
+			m[k] = v
 		}
 		return m
 	}
+	// Two release pull requests: #789 first, whose lookups the case
+	// breaks, then #790, waiting for run 42, due for a re-run (M1).
+	second := map[string]string{
+		pulls: "[" + pr("789", "h1", "release/v0.40.0", "o/r") + "," + pr("790", "h2", "release/nested-v0.40.0", "o/r") + "]",
+		"repos/o/r/commits/h2/check-runs?status=in_progress&per_page=100":                         wait("42"),
+		"repos/o/r/actions/workflows/chiptool.yml/runs?head_sha=h2&event=pull_request&per_page=1": prRun("72", "completed", "2026-12-15T05:41:00Z"),
+		"repos/o/r/actions/runs/42":                                 baseRun("completed"),
+		"repos/o/r/actions/runs/42/jobs?filter=latest&per_page=100": baseJobs,
+		"repos/o/r/actions/runs/72/jobs?filter=latest&per_page=100": jobs("72"),
+	}
+	const rerun2 = "-X POST repos/o/r/actions/jobs/7201/rerun --silent"
 	for _, tc := range []struct {
 		name     string
 		fixtures map[string]string
 		want     int
-		rerun    bool
+		calls    []string
 	}{
-		{"the base run ended after the pull request's run", due, 0, true},
-		{"the base run still in progress", with(base41, baseRun("in_progress", "2026-12-15T06:00:00Z")), 0, false},
-		{"the pull request's run still in progress", with(runs1, prRun("in_progress", "2026-12-15T05:40:00Z")), 0, false},
-		{"the attempt started after the base run ended", with(runs1, prRun("completed", "2026-12-15T09:06:00Z")), 0, false},
-		{"no wait shown", with(checks1, `{"check_runs":[{"id":503,"external_id":"5f2c","app":{"slug":"github-actions"}}]}`), 0, false},
-		{"a wait shown by another app", with(checks1, `{"check_runs":[{"id":501,"external_id":"chiptool-base-run:41","app":{"slug":"another-app"}}]}`), 0, false},
-		{"not a release pull request", with(pulls, pr("feature/x", "o/r")), 0, false},
-		{"a release branch of a fork", with(pulls, pr("release/v0.40.0", "fork/r")), 0, false},
-		{"no open pull request", with(pulls, `[]`), 0, false},
-		{"the run has no verdict job", with(jobs1, `{"jobs":[{"id":7100,"name":"code touched"}]}`), 1, false},
-		{"the re-run refused", with("fail POST repos/o/r/actions/jobs/7101/rerun", ""), 1, true},
+		{"the base run ended after the pull request's run", due, 0, []string{rerun}},
+		{"the base run still in progress", with(map[string]string{base41: baseRun("in_progress")}), 0, nil},
+		{"the pull request's run still in progress", with(map[string]string{runs1: prRun("71", "in_progress", "2026-12-15T05:40:00Z")}), 0, nil},
+		{"the attempt started after the base run's last job ended", with(map[string]string{runs1: prRun("71", "completed", "2026-12-15T09:06:00Z")}), 0, nil},
+		{"the attempt started before the last job ended, after the first", with(map[string]string{runs1: prRun("71", "completed", "2026-12-15T08:30:00Z")}), 0, []string{rerun}},
+		{"the base run has no ended job", with(map[string]string{ended41: `{"jobs":[]}`}), 0, []string{rerun}},
+		{"no wait shown", with(map[string]string{checks1: `{"check_runs":[{"id":503,"external_id":"5f2c","app":{"slug":"github-actions"}}]}`}), 0, nil},
+		{"a wait shown by another app", with(map[string]string{checks1: `{"check_runs":[{"id":501,"external_id":"chiptool-base-run:41","app":{"slug":"another-app"}}]}`}), 0, nil},
+		{"two waits, one ended", with(map[string]string{
+			checks1: `{"check_runs":[` +
+				`{"id":501,"external_id":"chiptool-base-run:43","app":{"slug":"github-actions"}},` +
+				`{"id":502,"external_id":"chiptool-base-run:41","app":{"slug":"github-actions"}}]}`,
+			"repos/o/r/actions/runs/43": baseRun("in_progress"),
+		}), 0, []string{rerun}},
+		{"not a release pull request", with(map[string]string{pulls: one("feature/x", "o/r")}), 0, nil},
+		{"a release branch of a fork", with(map[string]string{pulls: one("release/v0.40.0", "fork/r")}), 0, nil},
+		{"no open pull request", with(map[string]string{pulls: `[]`}), 0, nil},
+		{"the run has no verdict job", with(map[string]string{jobs1: `{"jobs":[{"id":7100,"name":"code touched"}]}`}), 1, nil},
+		{"the re-run refused", with(map[string]string{"fail POST repos/o/r/actions/jobs/7101/rerun": ""}), 1, []string{rerun}},
+		// One pull request's failed lookup never stops the scan (M1).
+		{"base run lookup fails, next PR still re-run", with(second, base41), 1, []string{rerun2}},
+		{"base run's jobs unreadable, next PR still re-run", with(second, ended41), 1, []string{rerun2}},
+		{"check runs unreadable, next PR still re-run", with(second, checks1), 1, []string{rerun2}},
+		{"pull request's runs unreadable, next PR still re-run", with(second, runs1), 1, []string{rerun2}},
+		{"pull request's jobs unreadable, next PR still re-run", with(second, jobs1), 1, []string{rerun2}},
+		{"both due", with(second), 0, []string{rerun, rerun2}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			bin, log := apiStub(t, tc.fixtures)
@@ -254,13 +323,8 @@ func TestWorkflowReleaseWaitReruns(t *testing.T) {
 			if got := runStepScript(t, script, env); got != tc.want {
 				t.Errorf("exit %d, want %d", got, tc.want)
 			}
-			got := calls(t, log)
-			var want []string
-			if tc.rerun {
-				want = []string{rerun}
-			}
-			if strings.Join(got, "\n") != strings.Join(want, "\n") {
-				t.Errorf("writing calls:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+			if got := calls(t, log); strings.Join(got, "\n") != strings.Join(tc.calls, "\n") {
+				t.Errorf("writing calls:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(tc.calls, "\n"))
 			}
 		})
 	}

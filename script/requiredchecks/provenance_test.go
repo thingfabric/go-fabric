@@ -245,6 +245,32 @@ func TestProvenanceVerdict(t *testing.T) {
 	}
 }
 
+// TestProvenanceCheckRunsKeepsErrexit: release-provenance.sh calls
+// check_runs as a plain command. Called in a condition (`if`, `||`, `&&`,
+// `!`), bash would suspend set -e for its whole body, and a command in it
+// that fails unhandled would let the check go on as if it had not.
+func TestProvenanceCheckRunsKeepsErrexit(t *testing.T) {
+	data, err := os.ReadFile(provenanceScript)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain := 0
+	for i, line := range strings.Split(string(data), "\n") {
+		code := strings.TrimSpace(line)
+		if strings.HasPrefix(code, "#") || !strings.Contains(code, "check_runs") || strings.HasPrefix(code, "check_runs()") {
+			continue
+		}
+		if code == "check_runs" {
+			plain++
+			continue
+		}
+		t.Errorf("release-provenance.sh:%d: check_runs in %q; call it as a plain command so set -e holds in its body", i+1, code)
+	}
+	if plain != 1 {
+		t.Errorf("release-provenance.sh calls check_runs as a plain command %d times, want 1", plain)
+	}
+}
+
 // scratchRepo is a git repository with one commit, tagged v9.9.9, that
 // refs/remotes/origin/main points at.
 func scratchRepo(t *testing.T) string {

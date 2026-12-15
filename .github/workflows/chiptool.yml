@@ -887,8 +887,13 @@ jobs:
   # instead of a failure (its step `show the wait`). When that run ends,
   # chiptool-release-wait.yml re-runs this job and the gate. A run in
   # progress in which a job above already failed is a failure, as a
-  # completed one is. The verdict is `passed` only from a run in which
-  # every job above passed — never from one that is still running.
+  # completed one is. A run in which a job above was cancelled (the next
+  # merge's dispatch cancels the run on the commit main moved past) is no
+  # verdict either way: a run still going on the walked commits is waited
+  # for, and without one the error says that main moved on and the release
+  # pull request must be updated onto main. The verdict is `passed` only
+  # from a run in which every job above passed; jobs not read here may
+  # still be running.
   long-on-base:
     name: chip-tool verdicts on the base commit
     needs: changes
@@ -942,10 +947,11 @@ jobs:
           # required job failed is a failure, named in `failed`.
           looked=()
           failed=()
+          cancelled=()
           wait_id="" wait_url="" wait_left=""
           passed_on() {
             local sha=$1 runs line id status url jobs name conclusion
-            local -a lines missing bad
+            local -a lines missing bad stopped
             runs=$(gh api "repos/$REPO/actions/workflows/chiptool.yml/runs?head_sha=$sha&per_page=100" \
               --jq '.workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch") | "\(.id)\t\(.status)\t\(.html_url)"')
             mapfile -t lines <<<"$runs"
@@ -957,11 +963,13 @@ jobs:
                 --jq '.jobs[] | "\(.conclusion // "none")\t\(.name)"')
               missing=()
               bad=()
+              stopped=()
               for name in "${required[@]}"; do
                 conclusion=$(awk -F'\t' -v n="$name" '$2 == n { print $1; exit }' <<<"$jobs")
                 case "$conclusion" in
                   success) ;;
                   "" | none) missing+=("$name") ;;
+                  cancelled) missing+=("$name"); stopped+=("$name") ;;
                   *) missing+=("$name"); bad+=("$name ($conclusion)") ;;
                 esac
               done
@@ -972,6 +980,13 @@ jobs:
               if [ "${#bad[@]}" -gt 0 ]; then
                 echo "run $id on $sha ($status): failed: $(printf '%s; ' "${bad[@]}")"
                 failed+=("run $id on $sha: $(printf '%s; ' "${bad[@]}")")
+              elif [ "${#stopped[@]}" -gt 0 ]; then
+                # Cancelled, not failed: chiptool-on-merge's dispatch after
+                # the next merge to main cancels the run on the commit main
+                # moved past (concurrency cancel-in-progress). No verdict
+                # either way; a later run on the commit may still give one.
+                echo "run $id on $sha ($status): cancelled before it ended: $(printf '%s; ' "${stopped[@]}")"
+                cancelled+=("$id")
               elif [ "$status" != "completed" ]; then
                 echo "run $id on $sha in progress ($status): jobs left: $(printf '%s; ' "${missing[@]}")"
                 if [ -z "$wait_id" ]; then
@@ -1019,8 +1034,12 @@ jobs:
               echo "run_url=$wait_url"
               echo "left=$wait_left"
             } >>"$GITHUB_OUTPUT"
-            echo "::warning::pending, not failed: base commit run $wait_id in progress ($wait_url), jobs left: $wait_left -- this pull request is re-evaluated when that run ends; merging anything else to main moves the base commit and restarts the wait"
+            echo "::warning::pending, not failed: base commit run $wait_id in progress ($wait_url), jobs left: $wait_left -- this pull request is re-evaluated when that run ends. If anything else merges to main before then, the run on the new main cancels this one: update this pull request onto main, and the wait starts again on the new base commit"
             exit 0
+          fi
+          if [ "${#failed[@]}" -eq 0 ] && [ "${#cancelled[@]}" -gt 0 ]; then
+            echo "::error::no verdict, nothing failed: run(s) ${cancelled[*]} on the base commit $BASE were cancelled before they ended -- main has moved on (a merge's dispatch cancels the run on the commit before it). Update this release pull request onto main; its run then waits for the run on the new base commit"
+            exit 1
           fi
           echo "::error::no run in which every job above passed on the base commit $BASE or a documentation-only ancestor of it (commits looked at: ${walked[*]}; stopped at $stop; runs looked at: ${looked[*]:-none}; failed: $(printf '%s ' "${failed[@]:-none}")); dispatch chiptool.yml without families and without update_fixtures on main while main is $BASE, or wait for the nightly run"
           exit 1
@@ -1127,7 +1146,7 @@ jobs:
               # Closed, but waiting rather than failed: the next step shows
               # the wait on the pull request.
               echo "state=pending" >>"$GITHUB_OUTPUT"
-              echo "::warning::release gate pending, not failed: the base commit's run is in progress ($LONG_RUN_URL), jobs left: $LONG_LEFT -- re-evaluated when that run ends; merging anything else to main moves the base commit and restarts the wait"
+              echo "::warning::release gate pending, not failed: the base commit's run is in progress ($LONG_RUN_URL), jobs left: $LONG_LEFT -- re-evaluated when that run ends. If anything else merges to main before then, the run on the new main cancels this one: update this pull request onto main, and the wait starts again on the new base commit"
               exit 1
             fi
           fi
@@ -1157,10 +1176,37 @@ jobs:
           set -euo pipefail
           names=("chip-tool verdicts on the base commit" "chip certification cases against the reference daemon")
           prefix="chiptool-base-run:"
+          # complete <conclusion> <title> <summary> <keep>: completes every
+          # wait this workflow shows on the head commit, but the one for run
+          # <keep>. Best effort: a failed read or write is a warning, so a
+          # transient API error cannot turn a passed gate red, and a wait
+          # left open is closed at the next verdict.
+          complete() {
+            local conclusion=$1 title=$2 summary=$3 keep=$4 waits line id ext
+            if ! waits=$(gh api "repos/$REPO/commits/$HEAD/check-runs?status=in_progress&per_page=100" \
+              --jq '.check_runs[] | select(.app.slug == "github-actions" and ((.external_id // "") | startswith("chiptool-base-run:"))) | "\(.id)\t\(.external_id)"'); then
+              echo "::warning::cannot read the check runs of $HEAD; a wait shown there stays open until the next verdict"
+              return 0
+            fi
+            mapfile -t lines <<<"$waits"
+            for line in "${lines[@]}"; do
+              [ -n "$line" ] || continue
+              IFS=$'\t' read -r id ext <<<"$line"
+              if [ -n "$keep" ] && [ "$ext" = "$prefix$keep" ]; then continue; fi
+              if gh api -X PATCH "repos/$REPO/check-runs/$id" --silent \
+                -f status=completed -f conclusion="$conclusion" \
+                -f "output[title]=$title" -f "output[summary]=$summary"; then
+                echo "completed the wait shown as check run $id ($ext): $conclusion"
+              else
+                echo "::warning::cannot complete the wait shown as check run $id ($ext)"
+              fi
+            done
+          }
           if [ "$STATE" = "pending" ]; then
+            # Strict: the wait must show, or the job says why it does not.
             case "$RUN_ID" in '' | *[!0-9]*) echo "::error::long-on-base reported a pending verdict without a run id ('$RUN_ID')"; exit 1 ;; esac
             title="Pending: waiting for the base commit's chip-tool run $RUN_ID"
-            summary="This release pull request takes its chip-tool verdicts from its base commit, and that commit's run $RUN_URL is still in progress. Jobs left: $LEFT. Nothing has failed: the gate stays closed until the run ends, and chiptool-release-wait.yml then re-runs \`chip-tool verdicts on the base commit\` and this gate on its own. Merging anything else to main moves the base commit and restarts the wait."
+            summary="This release pull request takes its chip-tool verdicts from its base commit, and that commit's run $RUN_URL is still in progress. Jobs left: $LEFT. Nothing has failed: the gate stays closed until the run ends, and chiptool-release-wait.yml then re-runs \`chip-tool verdicts on the base commit\` and this gate on its own. If anything else merges to main before then, chiptool-on-merge dispatches a run on the new main, which cancels this one: this pull request then has to be updated onto main, and the wait starts again on the new base commit."
             for name in "${names[@]}"; do
               gh api -X POST "repos/$REPO/check-runs" --silent \
                 -f name="$name" -f head_sha="$HEAD" -f status=in_progress \
@@ -1168,16 +1214,11 @@ jobs:
                 -f "output[title]=$title" -f "output[summary]=$summary"
               echo "shown on $HEAD: $name -- $title"
             done
+            # A wait for another run is over: neutral, so that it never
+            # holds the pull request once the wait above has ended.
+            complete neutral "Superseded: now waiting for run $RUN_ID" "This pull request now waits for the base commit's chip-tool run $RUN_URL instead." "$RUN_ID"
             exit 0
           fi
           conclusion=failure
           if [ "$OUTCOME" = "success" ]; then conclusion=success; fi
-          ids=$(gh api "repos/$REPO/commits/$HEAD/check-runs?status=in_progress&per_page=100" \
-            --jq '.check_runs[] | select(.app.slug == "github-actions" and ((.external_id // "") | startswith("chiptool-base-run:"))) | .id')
-          for id in $ids; do
-            gh api -X PATCH "repos/$REPO/check-runs/$id" --silent \
-              -f status=completed -f conclusion="$conclusion" \
-              -f "output[title]=The wait ended: $conclusion" \
-              -f "output[summary]=The base commit's run ended and this pull request was re-evaluated; the gate's verdict is $conclusion."
-            echo "completed the wait shown as check run $id: $conclusion"
-          done
+          complete "$conclusion" "The wait ended: $conclusion" "The base commit's run ended and this pull request was re-evaluated; the gate's verdict is $conclusion." ""

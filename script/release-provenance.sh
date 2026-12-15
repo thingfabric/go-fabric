@@ -113,11 +113,16 @@ is_count() {
 	case "$1" in '' | *[!0-9]*) return 1 ;; esac
 }
 
-# check_runs reads the ci runs of the commit once. 0: a run proves it; 1:
-# none does and none is still going; 3: none proves it yet but one is still
-# in progress (queued, waiting, in progress) — its required checks may yet
-# pass. An unreadable answer exits 2 from here.
+# check_runs reads the ci runs of the commit once and sets result: pass (a
+# run proves it), fail (none does and none is still going) or running (none
+# proves it yet but one is still queued, waiting or in progress — its
+# required checks may yet pass). An unreadable answer exits 2 from here.
+# It always returns 0 and is called as a plain command, never in a
+# condition (`if`, `||`, `&&`, `!`): bash suspends set -e for the whole
+# body of a function called there, so an unhandled failing command would
+# pass unseen (TestProvenanceCheckRunsKeepsErrexit).
 running=""
+result=""
 check_runs() {
 	local listing total ids n id status jobs jtotal jlines missing ended ctx
 	listing=$(gh api "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$commit&per_page=100" \
@@ -181,6 +186,7 @@ check_runs() {
 		done <<<"$required"
 		if [ -z "$missing" ]; then
 			echo "tag $tag: $commit has ci run $id with every required ci check passed ($(printf '%s\n' "$required" | wc -l | tr -d ' ') checks)"
+			result=pass
 			return 0
 		fi
 		if [ "$status" != "completed" ] && [ -z "$ended" ]; then
@@ -190,8 +196,12 @@ check_runs() {
 			echo "ci run $id on $commit: not passed: $missing"
 		fi
 	done 3<<<"$ids"
-	if [ -n "$running" ]; then return 3; fi
-	return 1
+	if [ -n "$running" ]; then
+		result=running
+	else
+		result=fail
+	fi
+	return 0
 }
 
 # A tag pushed on a merge commit whose ci run is still going (v0.40.0 on
@@ -208,12 +218,16 @@ if ! is_count "$wait_minutes" || ! is_count "$poll_seconds"; then
 fi
 deadline=$(($(date +%s) + wait_minutes * 60))
 while :; do
-	rc=0
-	check_runs || rc=$?
-	case "$rc" in
-		0) exit 0 ;;
-		3) ;;
-		*) break ;;
+	result=""
+	check_runs
+	case "$result" in
+		pass) exit 0 ;;
+		running) ;;
+		fail) break ;;
+		*)
+			echo "release-provenance: no result from the check of the ci runs"
+			exit 2
+			;;
 	esac
 	if [ "$(date +%s)" -ge "$deadline" ]; then
 		echo "::error::tag $tag: ci run $running on $commit is still in progress after waiting $wait_minutes minutes; re-run the release when it has passed, or tag a commit whose ci passed"

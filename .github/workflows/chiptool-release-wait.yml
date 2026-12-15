@@ -65,6 +65,9 @@ jobs:
           prefix="chiptool-base-run:"
           prs=$(gh api "repos/$REPO/pulls?state=open&base=main&per_page=100" \
             --jq '.[] | "\(.number)\t\(.head.sha)\t\(.head.ref)\t\(.head.repo.full_name // "")"')
+          # One pull request's failed lookup (a deleted run, a 5xx) is a
+          # warning for that pull request and a red run at the end; it never
+          # stops the scan of the others.
           rc=0
           mapfile -t lines <<<"$prs"
           for line in "${lines[@]}"; do
@@ -76,13 +79,22 @@ jobs:
               continue
             fi
             waits=$(gh api "repos/$REPO/commits/$sha/check-runs?status=in_progress&per_page=100" \
-              --jq '.check_runs[] | select(.app.slug == "github-actions") | (.external_id // "") | select(startswith("chiptool-base-run:")) | ltrimstr("chiptool-base-run:")' | sort -u)
+              --jq '.check_runs[] | select(.app.slug == "github-actions") | (.external_id // "") | select(startswith("chiptool-base-run:")) | ltrimstr("chiptool-base-run:")') || {
+              echo "::warning::#$num: cannot read the check runs of its head commit $sha"
+              rc=1
+              continue
+            }
+            mapfile -t wids < <(sort -u <<<"$waits")
             if [ -z "$waits" ]; then
               echo "#$num: waits for no base run"
               continue
             fi
             run=$(gh api "repos/$REPO/actions/workflows/chiptool.yml/runs?head_sha=$sha&event=pull_request&per_page=1" \
-              --jq '.workflow_runs[0] // empty | "\(.id)\t\(.status)\t\(.run_started_at)"')
+              --jq '.workflow_runs[0] // empty | "\(.id)\t\(.status)\t\(.run_started_at)"') || {
+              echo "::warning::#$num: cannot read the chiptool.yml runs of its head commit $sha"
+              rc=1
+              continue
+            }
             if [ -z "$run" ]; then
               echo "#$num: no chiptool.yml run on its head commit $sha"
               continue
@@ -93,24 +105,40 @@ jobs:
               continue
             fi
             due=""
-            for wid in $waits; do
+            for wid in "${wids[@]}"; do
+              [ -n "$wid" ] || continue
               case "$wid" in *[!0-9]*) echo "::warning::#$num: the wait names '$prefix$wid', which is no run id"; continue ;; esac
-              base=$(gh api "repos/$REPO/actions/runs/$wid" --jq '"\(.status)\t\(.updated_at)"')
-              IFS=$'\t' read -r wstatus wended <<<"$base"
+              if ! wstatus=$(gh api "repos/$REPO/actions/runs/$wid" --jq '.status'); then
+                echo "::warning::#$num: cannot read base run $wid (deleted?)"
+                rc=1
+                continue
+              fi
               if [ "$wstatus" != "completed" ]; then
                 echo "#$num: waits for base run $wid, still $wstatus"
                 continue
               fi
+              # The base run ended when its last job did: the latest
+              # completed_at of its jobs (updated_at moves on later edits).
+              if ! wended=$(gh api "repos/$REPO/actions/runs/$wid/jobs?filter=latest&per_page=100" \
+                --jq '[.jobs[].completed_at // empty] | max // ""'); then
+                echo "::warning::#$num: cannot read the jobs of base run $wid"
+                rc=1
+                continue
+              fi
               # ISO 8601 UTC times as the API writes them compare as strings.
-              if [[ "$rstarted" > "$wended" ]]; then
+              if [ -n "$wended" ] && [[ "$rstarted" > "$wended" ]]; then
                 echo "#$num: its run $rid (attempt started $rstarted) began after base run $wid ended ($wended) and has read its verdict"
                 continue
               fi
               due=$wid
             done
             [ -n "$due" ] || continue
-            job=$(gh api "repos/$REPO/actions/runs/$rid/jobs?filter=latest&per_page=100" \
-              --jq '.jobs[] | select(.name == "chip-tool verdicts on the base commit") | .id')
+            if ! job=$(gh api "repos/$REPO/actions/runs/$rid/jobs?filter=latest&per_page=100" \
+              --jq '.jobs[] | select(.name == "chip-tool verdicts on the base commit") | .id'); then
+              echo "::warning::#$num: cannot read the jobs of its run $rid"
+              rc=1
+              continue
+            fi
             case "$job" in
               '' | *[!0-9]*)
                 echo "::warning::#$num: run $rid has no single job 'chip-tool verdicts on the base commit' ('$job')"
