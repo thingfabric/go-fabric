@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package store_test
+
+import (
+	"errors"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+
+	"thingfabric.dev/go-fabric/store"
+)
+
+// TestSchemaVersionCountsTheMigrations: the stamp is the number of
+// migrations, so a new migration moves it.
+func TestSchemaVersionCountsTheMigrations(t *testing.T) {
+	if got := len(store.Migrations()); got != store.SchemaVersion {
+		t.Fatalf("SchemaVersion %d, %d migrations", store.SchemaVersion, got)
+	}
+}
+
+// TestApplyStampsAndRefusesANewerSchema: Apply stamps the version; a
+// database stamped higher is refused by Apply and Upgrade with
+// ErrSchemaNewer; the stamp of an earlier version is raised.
+func TestApplyStampsAndRefusesANewerSchema(t *testing.T) {
+	ctx := t.Context()
+	db, err := store.OpenSQLite(filepath.Join(t.TempDir(), "matter.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := store.Apply(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	stamp := func() int {
+		var v int
+		if err := db.QueryRowContext(ctx, `SELECT value FROM matter_metadata WHERE key = 'store.schema_version'`).Scan(&v); err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	if got := stamp(); got != store.SchemaVersion {
+		t.Fatalf("stamp %d", got)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE matter_metadata SET value = ? WHERE key = 'store.schema_version'`, store.SchemaVersion+1); err != nil {
+		t.Fatal(err)
+	}
+	for name, run := range map[string]func() error{
+		"Apply":   func() error { return store.Apply(ctx, db) },
+		"Upgrade": func() error { return store.Upgrade(ctx, db) },
+	} {
+		err := run()
+		if !errors.Is(err, store.ErrSchemaNewer) {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if want := "schema version " + strconv.Itoa(store.SchemaVersion+1); !strings.Contains(err.Error(), want) {
+			t.Fatalf("%s: %v lacks %q", name, err, want)
+		}
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE matter_metadata SET value = 3 WHERE key = 'store.schema_version'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Upgrade(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	if got := stamp(); got != store.SchemaVersion {
+		t.Fatalf("stamp after upgrade %d", got)
+	}
+}
