@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11787,
+  "entry_points": 11788,
   "initializers": 404,
   "entry_packages": [
     ".",
@@ -324,9 +324,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29093,
-    "reachable": 22488,
-    "whitelisted": 6586,
+    "total_exported": 29095,
+    "reachable": 22489,
+    "whitelisted": 6587,
     "unreachable": 19
   },
   "by_package": [
@@ -37416,6 +37416,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/diagrecord/startup_test.go",
       "line": 108
+    },
+    {
+      "package": "internal/diagrecord",
+      "identifier": "TestStartRecorder_JoinsCloneOutlivesTheLock",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/diagrecord/startup_test.go",
+      "line": 313
     },
     {
       "package": "internal/idvalue",
