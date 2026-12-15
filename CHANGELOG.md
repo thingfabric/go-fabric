@@ -36,6 +36,8 @@ pseudo-version of `main`.
 
 ### Changed
 
+- `store`: `OpenSQLite` takes an instance lock on the database file — `<path>.lock`, created exclusively, and `<path>.pid` holding the process id and a per-process token — and refuses the file while another live process holds it, with `*store.LockError` (`LockError.Error`, `LockError.Is`; `Path` and the holder's `PID`) matching `store.ErrLocked`; a lock whose holder is gone (no pid file, a pid no process has, a pid reused by this process) is taken over, as matter.js's storage lock does (`packages/nodejs/src/fs/lock-utils.ts:108-170` at `db91886c`). Handles of one process share the lock; closing the last releases it. **A second process on the same store — a node's `StorePath`, a controller's `OpenDB` — now fails at open** where both used to start and collide later on SQLite's busy timeout. Migration: run one instance per database file; a host that opened two processes on one file on purpose opens one of them with a driver of its own.
+
 - `controller`: the error `Pair` and `PairDiscovered` return for an attempt that left a report is a `*diagreport.Error` carrying the report's id (`diagreport.ReportID(err)`); `errors.Is` and `errors.As` see through it as before, and its text is the cause's. **Migration:** a caller that compares the error with `==` (`err == context.Canceled`, `err == controller.ErrNoDevice`) or type-asserts it at the top level must use `errors.Is` / `errors.As`.
 - `controller`: `New` wraps the configured logger's handler so a running pairing captures its records at debug level; the host's handler still receives only what its own level enables.
 - `node`: `New` wraps the configured logger's handler the same way while a commissioning attempt runs.

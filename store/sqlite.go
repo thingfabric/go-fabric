@@ -5,20 +5,18 @@ package store
 
 import (
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"io/fs"
 	"net/url"
 	"os"
+	"sync"
 
 	// The pure-Go SQLite driver behind [OpenSQLite]. A host that hands the
 	// node its own handle (node.StoreDB) picks its driver itself.
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
 )
-
-// sqliteDriver is the database/sql driver name modernc.org/sqlite
-// registers.
-const sqliteDriver = "sqlite"
 
 // sqlitePragmas are applied to every connection of the pool
 // [OpenSQLite] opens, as the DSN's `_pragma` parameters (a pragma set by a
@@ -54,6 +52,14 @@ const sqliteTxLock = "immediate"
 // open it the same way. It is the module's one SQLite opener: node.StorePath,
 // controller.OpenDB, fabrictest and the examples open their files with it.
 //
+// The file is locked to this process: an OpenSQLite of it in another
+// process while a handle of this one is open is refused with a
+// [*LockError] ([ErrLocked]) naming the holder's pid, as matter.js refuses
+// a second process on its storage. Handles of one process share the lock
+// (SQLite serialises them); closing the last releases it, and a lock
+// whose holder died is taken over. The lock is two files beside the
+// database, <path>.lock and <path>.pid.
+//
 // A file OpenSQLite creates is readable and writable by its owner only
 // (0600): it holds the node's private operational keys (a controller's
 // CA root key too) unencrypted. SQLite creates the -wal and -shm files
@@ -74,9 +80,28 @@ func OpenSQLite(path string, pragmas ...string) (*sql.DB, error) {
 			"_txlock": {sqliteTxLock},
 		}.Encode(),
 	}
-	db, err := sql.Open(sqliteDriver, dsn.String())
+	conn, err := sqlite.NewConnector(dsn.String())
 	if err != nil {
 		return nil, fmt.Errorf("store: open sqlite %q: %w", path, err)
 	}
-	return db, nil
+	release, err := acquireLock(path)
+	if err != nil {
+		return nil, err
+	}
+	return sql.OpenDB(&lockedConnector{Connector: conn, release: release}), nil
+}
+
+// lockedConnector is the connector of a database [OpenSQLite] opened: it
+// releases the file's instance lock when the handle closes
+// (database/sql's DB.Close closes a connector that is an io.Closer).
+type lockedConnector struct {
+	driver.Connector
+	once    sync.Once
+	release func()
+}
+
+// Close releases the instance lock, once.
+func (c *lockedConnector) Close() error {
+	c.once.Do(c.release)
+	return nil
 }
