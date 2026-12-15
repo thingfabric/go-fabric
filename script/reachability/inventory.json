@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11784,
+  "entry_points": 11787,
   "initializers": 404,
   "entry_packages": [
     ".",
@@ -324,9 +324,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29090,
+    "total_exported": 29093,
     "reachable": 22488,
-    "whitelisted": 6583,
+    "whitelisted": 6586,
     "unreachable": 19
   },
   "by_package": [
@@ -36957,6 +36957,13 @@
     },
     {
       "package": "internal/chiptool",
+      "identifier": "TestLongExercisedPaths",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/chiptool/workflow_longpaths_test.go",
+      "line": 89
+    },
+    {
+      "package": "internal/chiptool",
       "identifier": "TestMakefileImagesPinnedByDigest",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/image_pin_test.go",
@@ -36974,7 +36981,7 @@
       "identifier": "TestMutateWorkflowWideInput",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 920
+      "line": 933
     },
     {
       "package": "internal/chiptool",
@@ -37037,7 +37044,7 @@
       "identifier": "TestWorkflowFilterVerdict",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 741
+      "line": 754
     },
     {
       "package": "internal/chiptool",
@@ -37079,14 +37086,28 @@
       "identifier": "TestWorkflowLongOnBaseAncestor",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 562
+      "line": 575
     },
     {
       "package": "internal/chiptool",
       "identifier": "TestWorkflowLongOnBaseNamesEveryLeg",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 676
+      "line": 689
+    },
+    {
+      "package": "internal/chiptool",
+      "identifier": "TestWorkflowLongOnBasePathScoped",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/chiptool/workflow_longpaths_test.go",
+      "line": 213
+    },
+    {
+      "package": "internal/chiptool",
+      "identifier": "TestWorkflowLongOnBaseReleaseShapePathScoped",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/chiptool/workflow_longpaths_test.go",
+      "line": 436
     },
     {
       "package": "internal/chiptool",
@@ -37100,7 +37121,7 @@
       "identifier": "TestWorkflowNoGoCacheOverACheckedOutRef",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 962
+      "line": 975
     },
     {
       "package": "internal/chiptool",

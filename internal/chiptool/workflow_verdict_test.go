@@ -488,8 +488,11 @@ func TestWorkflowLongOnBaseVerdict(t *testing.T) {
 // fixtures, by file name: runs-<sha>.json for a commit's runs (none when
 // absent), <id>.json for a run's jobs, commit-<sha>.json for a commit
 // (no parent when absent), compare-<sha>.json for the diff from <sha> to
-// abc. It returns the step's exit status, what it wrote to $GITHUB_OUTPUT
-// and what it printed.
+// abc, contents.json for the path list at abc (a failed call, as for a
+// missing file, when absent). The bounds and the list's path are the
+// workflow's own (MAX_AGE_DAYS, LONG_PATHS) but ANCESTORS, which is 4. It
+// returns the step's exit status, what it wrote to $GITHUB_OUTPUT and what
+// it printed.
 func runLongOnBase(t *testing.T, wf, script, shape, families string, fixtures map[string]string) (code int, output, printed string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -506,6 +509,14 @@ func runLongOnBase(t *testing.T, wf, script, shape, families string, fixtures ma
 	if m == nil {
 		t.Fatal("chiptool.yml's filter step has no docs_only='…' pattern")
 	}
+	envOf := func(key string) string {
+		m := regexp.MustCompile(`(?m)^ +` + key + `: "?([^"\n]+)"?$`).FindStringSubmatch(wf)
+		if m == nil {
+			t.Fatalf("long-on-base sets no %s", key)
+		}
+		return m[1]
+	}
+	longPaths, maxAge := envOf("LONG_PATHS"), envOf("MAX_AGE_DAYS")
 	stub := "#!/usr/bin/env bash\nset -euo pipefail\n" +
 		"[ \"$1\" = api ] && [ \"$3\" = --jq ] || { echo \"unexpected gh call: $*\" >&2; exit 2; }\n" +
 		"case \"$2\" in\n" +
@@ -513,6 +524,7 @@ func runLongOnBase(t *testing.T, wf, script, shape, families string, fixtures ma
 		"  repos/o/r/actions/runs/*/jobs\\?*) id=${2#repos/o/r/actions/runs/}; f=\"$FIXTURES/${id%%/*}.json\"; d= ;;\n" +
 		"  repos/o/r/commits/*) f=\"$FIXTURES/commit-${2#repos/o/r/commits/}.json\"; d='{\"parents\":[]}' ;;\n" +
 		"  repos/o/r/compare/*...abc) s=${2#repos/o/r/compare/}; f=\"$FIXTURES/compare-${s%...abc}.json\"; d= ;;\n" +
+		"  repos/o/r/contents/" + longPaths + "\\?ref=abc) f=\"$FIXTURES/contents.json\"; d= ;;\n" +
 		"  *) echo \"unexpected gh path: $2\" >&2; exit 2 ;;\n" +
 		"esac\n" +
 		"if [ ! -f \"$f\" ] && [ -n \"$d\" ]; then jq -r \"$4\" <<<\"$d\"; exit 0; fi\n" +
@@ -526,6 +538,7 @@ func runLongOnBase(t *testing.T, wf, script, shape, families string, fixtures ma
 	env := []string{
 		"PATH=" + bin + ":" + os.Getenv("PATH"), "FIXTURES=" + dir, "REPO=o/r", "BASE=abc", "GH_TOKEN=x",
 		"SHAPE=" + shape, "FAMILIES=" + families, "DOCS_ONLY=" + m[1], "ANCESTORS=4", "GITHUB_OUTPUT=" + out,
+		"LONG_PATHS=" + longPaths, "MAX_AGE_DAYS=" + maxAge,
 		"PRINTED=" + logf,
 	}
 	code = runStepScript(t, script, env)
