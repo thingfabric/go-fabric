@@ -191,3 +191,23 @@ func TestOTAImageURIKeepsNoCredential(t *testing.T) {
 		t.Errorf("recorded image URI %+v", r)
 	}
 }
+
+// TestOTABookRequestorForgetsItsProviderFabric: the requestor's one
+// record names its provider's fabric in the record, not in its key; a
+// removed fabric drops it, another fabric's removal keeps it (wave E
+// review L6).
+func TestOTABookRequestorForgetsItsProviderFabric(t *testing.T) {
+	b := NewOTABook(diagreport.OTASideRequestor, time.Now, nil)
+	b.Sink(pairsignal.Event{Kind: pairsignal.OTARequestorQuery, PeerNodeID: 0x55, FabricIndex: 2, HasStatus: true, Status: 2, Version: 1})
+	b.Forget(3)
+	if !b.Has(OTAKey{}) {
+		t.Fatal("another fabric's removal dropped the record")
+	}
+	if r := b.Report(OTAKey{}, diagreport.RoleDevice, diagreport.TriggerOnDemand, nil, nil, nil); r == nil || r.OTA.FabricIndex != 2 {
+		t.Fatalf("report %+v: want the provider's fabric", r)
+	}
+	b.Forget(2)
+	if b.Has(OTAKey{}) {
+		t.Error("the provider's fabric's removal kept the record")
+	}
+}

@@ -42,7 +42,7 @@ func (r *otaRig) diagnoseAfterQuery(t *testing.T) *diagreport.Report {
 		ctx, cancel := context.WithTimeout(context.Background(), 5e9)
 		defer cancel()
 		rep, err = r.c.DiagnoseUpdate(ctx, r.n)
-		if errors.Is(err, controller.ErrNoUpdateRecord) {
+		if errors.Is(err, diagreport.ErrNoRecord) {
 			return false
 		}
 		if err != nil {

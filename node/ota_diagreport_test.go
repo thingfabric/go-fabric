@@ -5,6 +5,7 @@ package node_test
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -151,4 +152,26 @@ func TestOTAReportProviderEndsAfterItsReason(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 		keptOTAReport(t, n)
 	})
+}
+
+// TestOTAReportAnswersWithoutARecord: the node's two update reports
+// answer the shared sentinels — no recorder for a node New did not build,
+// no record for a peer the provider has not heard from and for a node
+// without a requestor (wave E review L10).
+func TestOTAReportAnswersWithoutARecord(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	if _, err := (&node.Node{}).DiagnoseOwnUpdate(ctx); !errors.Is(err, diagreport.ErrNoRecorder) {
+		t.Errorf("own update, no recorder: %v", err)
+	}
+	if _, err := (&node.Node{}).DiagnoseUpdate(ctx, node.OTAPeer{FabricIndex: 1, NodeID: 0x55}); !errors.Is(err, diagreport.ErrNoRecorder) {
+		t.Errorf("served update, no recorder: %v", err)
+	}
+	n, _ := otaReportNode(t, nil)
+	if _, err := n.DiagnoseOwnUpdate(ctx); !errors.Is(err, diagreport.ErrNoRecord) {
+		t.Errorf("own update without a requestor: %v", err)
+	}
+	if _, err := n.DiagnoseUpdate(ctx, node.OTAPeer{FabricIndex: 1, NodeID: 0x99}); !errors.Is(err, diagreport.ErrNoRecord) {
+		t.Errorf("served update of an unknown peer: %v", err)
+	}
 }

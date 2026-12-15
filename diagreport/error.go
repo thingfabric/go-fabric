@@ -29,3 +29,16 @@ func ReportID(err error) (string, bool) {
 	}
 	return "", false
 }
+
+// The answers of every Diagnose… method of the node and the controller
+// that has no report to cut, one pair for both roles.
+var (
+	// ErrNoRecorder: the diagnostic recorder the method reads does not
+	// exist — a node New did not build, a controller without an OTA
+	// provider asked for an update report.
+	ErrNoRecorder = errors.New("diagreport: no diagnostic recorder")
+	// ErrNoRecord: the recorder holds no record of what was asked for —
+	// a peer the provider has not heard from since the start or the
+	// last report of it, a node that runs no OTA requestor.
+	ErrNoRecord = errors.New("diagreport: no record")
+)

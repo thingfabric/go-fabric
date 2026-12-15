@@ -567,8 +567,10 @@ func (b *OTABook) Reset(k OTAKey) {
 func (b *OTABook) Forget(fabric uint8) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	for k := range b.peers {
-		if k.Fabric == fabric {
+	for k, p := range b.peers {
+		// A requestor's one record names its provider's fabric in the
+		// record, not in the key.
+		if k.Fabric == fabric || p.rec.FabricIndex == fabric {
 			delete(b.peers, k)
 		}
 	}

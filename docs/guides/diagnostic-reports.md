@@ -443,7 +443,10 @@ the newest query and cuts nothing.
 | head | peer, VID/PID, running and target version, the image URI without its user info, query and fragment (a signed URL's credential is never recorded), the update token's size and a 4-byte fingerprint — never its bytes — the consent state, and (controller) the device's UpdateState as its subscription last reported it |
 
 `Controller.DiagnoseUpdate(ctx, n)` and `Node.DiagnoseUpdate(ctx, peer)`
-(nil: the node's requestor) cut one on demand. Recording never sends:
+(a requestor of the node's own provider) cut one on demand, and
+`Node.DiagnoseOwnUpdate(ctx)` the node's own update as a requestor;
+without a recorder they answer `diagreport.ErrNoRecorder`, without a
+record `diagreport.ErrNoRecord`. Recording never sends:
 the provider's reason travels beside its answer, and the cut runs off the
 protocol's goroutine.
 

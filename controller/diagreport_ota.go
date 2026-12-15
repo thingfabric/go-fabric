@@ -49,8 +49,12 @@ const otaCutLimit = 10 * time.Second
 type otaRecorder struct {
 	c    *Controller
 	book *diagrecord.OTABook
+	// report cuts and keeps k's report ([Controller.updateReport]).
+	report func(ctx context.Context, k diagrecord.OTAKey) error
 
-	mu      sync.Mutex
+	mu sync.Mutex
+	// pending holds a key whose cut runs; true when another end of it
+	// arrived meanwhile, which cuts once more after it.
 	pending map[diagrecord.OTAKey]bool
 	stopped bool
 	wg      sync.WaitGroup
@@ -59,6 +63,13 @@ type otaRecorder struct {
 
 func newOTARecorder(c *Controller) *otaRecorder {
 	rec := &otaRecorder{c: c, pending: map[diagrecord.OTAKey]bool{}}
+	rec.report = func(ctx context.Context, k diagrecord.OTAKey) error {
+		_, err := c.updateReport(ctx, k, nil, diagreport.TriggerUpdateEnded)
+		if err != nil && !errors.Is(err, diagreport.ErrNoRecord) {
+			c.log.Debug(diagReportLogs+".ota", slog.String("node_id", nodeHex(datatype.NodeID(k.Node))), slog.Any("err", err))
+		}
+		return err
+	}
 	rec.book = diagrecord.NewOTABook(diagreport.OTASideProvider, c.clock.Now, rec.cut)
 	return rec
 }
@@ -123,25 +134,40 @@ func (rec *otaRecorder) event(ev softwareupdate.UpdateEvent) {
 }
 
 // cut cuts k's report once its update ended, on a goroutine of its own
-// that stop waits for; a second end of k while one is pending is the same.
+// that stop waits for. One cut of k runs at a time: an end of k that
+// arrives while it runs cuts once more after it, so neither two reports
+// of one record nor a later attempt's end is lost.
 func (rec *otaRecorder) cut(k diagrecord.OTAKey) {
 	rec.mu.Lock()
-	if rec.stopped || rec.pending[k] {
+	if rec.stopped {
 		rec.mu.Unlock()
 		return
 	}
-	rec.pending[k] = true
+	if _, running := rec.pending[k]; running {
+		rec.pending[k] = true
+		rec.mu.Unlock()
+		return
+	}
+	rec.pending[k] = false
 	rec.wg.Add(1)
 	rec.mu.Unlock()
 	go func() {
 		defer rec.wg.Done()
-		ctx, cancel := context.WithTimeout(context.Background(), otaCutLimit)
-		defer cancel()
-		rec.mu.Lock()
-		delete(rec.pending, k)
-		rec.mu.Unlock()
-		if _, err := rec.c.updateReport(ctx, k, nil, diagreport.TriggerUpdateEnded); err != nil && !errors.Is(err, ErrNoUpdateRecord) {
-			rec.c.log.Debug(diagReportLogs+".ota", slog.String("node_id", nodeHex(datatype.NodeID(k.Node))), slog.Any("err", err))
+		for {
+			ctx, cancel := context.WithTimeout(context.Background(), otaCutLimit)
+			_ = rec.report(ctx, k)
+			cancel()
+			rec.mu.Lock()
+			again := rec.pending[k] && !rec.stopped
+			if !again {
+				delete(rec.pending, k)
+			} else {
+				rec.pending[k] = false
+			}
+			rec.mu.Unlock()
+			if !again {
+				return
+			}
 		}
 	}()
 }
@@ -172,11 +198,6 @@ func (rec *otaRecorder) stop() {
 	rec.wg.Wait()
 }
 
-// ErrNoUpdateRecord is [Controller.DiagnoseUpdate]'s answer for a node the
-// controller's OTA provider holds no record of since its start or the
-// last report of it.
-var ErrNoUpdateRecord = errors.New("controller: no update record")
-
 // DiagnoseUpdate cuts a [diagreport.KindOTA] report of node n's update now
 // and keeps it: the answers of the controller's OTA provider to the
 // node's queries, each with the reason it was decided (no image, no
@@ -188,14 +209,18 @@ var ErrNoUpdateRecord = errors.New("controller: no update record")
 // update manager's events, and the node's UpdateState as its
 // subscription last reported it — classified into a diagnosis of where
 // the update stopped. The controller also cuts one on its own when an
-// update attempt ends (Done or Cancelled). A node the provider holds no
-// record of is [ErrNoUpdateRecord]; a node not commissioned
+// update attempt ends (Done or Cancelled). A controller without an OTA
+// provider answers [diagreport.ErrNoRecorder]; a node the provider holds
+// no record of [diagreport.ErrNoRecord]; a node not commissioned
 // [client.ErrNotCommissioned]; after Close, [ErrClosed]. The report is the
 // full variant; [diagreport.Report.Public] is the one fit for a public
 // issue.
 func (c *Controller) DiagnoseUpdate(ctx context.Context, n *client.Node) (*DiagnosticReport, error) {
 	if _, ok := c.open(); !ok {
 		return nil, ErrClosed
+	}
+	if c.ota.Load() == nil {
+		return nil, diagreport.ErrNoRecorder
 	}
 	if n == nil {
 		return nil, fmt.Errorf("controller: diagnose update: %w", client.ErrNotCommissioned)
@@ -231,7 +256,7 @@ func (c *Controller) updateReport(ctx context.Context, k diagrecord.OTAKey, n *c
 	}
 	r := rec.book.Report(k, diagreport.RoleController, trigger, vid, pid, func(o *diagreport.OTARecord) { o.Subscribed = subscribed })
 	if r == nil {
-		return nil, ErrNoUpdateRecord
+		return nil, diagreport.ErrNoRecord
 	}
 	r.Fabrics = []diagreport.Fabric{{Index: k.Fabric, Own: true}}
 	r.Environment = diagrecord.Environment("", false, c.injectedClock)

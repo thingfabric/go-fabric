@@ -792,12 +792,12 @@ var ErrUnknownEndpoint = errors.New("node: no endpoint with this number")
 // a request, answered it later than a controller waits, or a target
 // attribute did not follow, at most once a minute per endpoint. An
 // endpoint the node neither serves nor recorded is [ErrUnknownEndpoint];
-// a node [New] did not build answers [ErrNoRecorder].
+// a node [New] did not build answers [diagreport.ErrNoRecorder].
 // The report is the full variant; [diagreport.Report.Public] is the one
 // fit for a public issue.
 func (n *Node) DiagnoseCommand(ctx context.Context, ep datatype.EndpointNumber, since time.Time) (*DiagnosticReport, error) {
 	if n.cmdRec == nil {
-		return nil, ErrNoRecorder
+		return nil, diagreport.ErrNoRecorder
 	}
 	// The requests answered before the call are in the report: their
 	// signals wait on the recorder's queue until it ran them.

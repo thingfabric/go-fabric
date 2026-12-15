@@ -495,7 +495,7 @@ func TestNodeCommandWatchesEnd(t *testing.T) {
 	if got := node.CommandWatches(ctx, n2); got != 0 {
 		t.Fatalf("watches %d after Stop", got)
 	}
-	if _, err := (&node.Node{}).DiagnoseCommand(ctx, ep2, time.Time{}); !errors.Is(err, node.ErrNoRecorder) {
+	if _, err := (&node.Node{}).DiagnoseCommand(ctx, ep2, time.Time{}); !errors.Is(err, diagreport.ErrNoRecorder) {
 		t.Fatalf("a node New did not build: %v, want ErrNoRecorder", err)
 	}
 }

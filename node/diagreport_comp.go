@@ -739,7 +739,7 @@ func (n *Node) advertiserName() string {
 // for a public issue.
 func (n *Node) DiagnoseComposition(ctx context.Context) (*DiagnosticReport, error) {
 	if n.compRec == nil {
-		return nil, ErrNoRecorder
+		return nil, diagreport.ErrNoRecorder
 	}
 	return n.compRec.report(ctx)
 }

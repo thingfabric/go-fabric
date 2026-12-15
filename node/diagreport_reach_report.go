@@ -5,7 +5,6 @@ package node
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/netip"
 	"slices"
@@ -266,10 +265,6 @@ func (n *Node) reachResolver() *discovery.Names {
 	return n.resolverCacheLocked()
 }
 
-// ErrNoRecorder is the answer of the Diagnose methods of a node [New]
-// did not build: it holds no diagnostic recorder.
-var ErrNoRecorder = errors.New("node: no diagnostic recorder")
-
 // DiagnoseReachability cuts a [diagreport.KindReachability] report of
 // fabricIndex now and keeps it: this node's record of the fabric — its
 // subscriptions with their negotiated intervals, last acknowledged
@@ -288,7 +283,7 @@ var ErrNoRecorder = errors.New("node: no diagnostic recorder")
 // fit for a public issue.
 func (n *Node) DiagnoseReachability(ctx context.Context, fabricIndex datatype.FabricIndex) (*DiagnosticReport, error) {
 	if n.reachRec == nil {
-		return nil, ErrNoRecorder
+		return nil, diagreport.ErrNoRecorder
 	}
 	return n.reachRec.report(ctx, uint8(fabricIndex), diagreport.TriggerOnDemand, true)
 }

@@ -146,6 +146,11 @@ func TestControllerReachabilityArguments(t *testing.T) {
 	if _, err := c.DiagnoseReachability(context.Background(), nil); !errors.Is(err, client.ErrNotCommissioned) {
 		t.Fatalf("nil node: %v", err)
 	}
+	// A controller without an OTA provider has no update recorder, the
+	// answer a node gives too.
+	if _, err := c.DiagnoseUpdate(context.Background(), nil); !errors.Is(err, diagreport.ErrNoRecorder) {
+		t.Fatalf("update without OTA: %v, want diagreport.ErrNoRecorder", err)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	if err := site.Run(ctx, c.Close); err != nil {
