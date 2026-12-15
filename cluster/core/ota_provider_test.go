@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"io/fs"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -237,6 +236,23 @@ func (f *otaFixture) startDownload(t *testing.T, sessionID datatype.SessionID, u
 	}
 	req, resp := newOTAPipe()
 	init, _ := bdx.Init{TransferControl: bdx.TransferControl{ReceiverDrive: true}, MaxBlockSize: 1024, FileDesignator: fd}.Encode()
+	// The responder's flow reports its first progress right after the
+	// ReceiveAccept went out and the negotiation was recorded
+	// (outboundFlow.process in bdx/outbound.go), and the provider's
+	// progress observer touches the update attempt with it
+	// (OTAProvider.offerBDX). A test that moves the clock next would
+	// otherwise race that touch and find the attempt active at the new
+	// time. This observer is registered after the provider's, so it runs
+	// after the touch.
+	started := make(chan struct{})
+	var once sync.Once
+	off := f.bdx.OnSessionStarted(func(s *bdx.ServerSession, scope string) {
+		if p := s.Peer(); scope != otaScope || p.SessionID != sessionID || p.NodeID != datatype.NodeID(otaTestPeerNode) {
+			return
+		}
+		s.OnProgress(func(uint64, *uint64) { once.Do(func() { close(started) }) })
+	})
+	defer off()
 	done = make(chan struct{})
 	go func() {
 		defer close(done)
@@ -247,24 +263,18 @@ func (f *otaFixture) startDownload(t *testing.T, sessionID datatype.SessionID, u
 	if _, _, err := m.Next(context.Background(), bdx.MessageReceiveAccept); err != nil {
 		t.Fatalf("ReceiveAccept: %v", err)
 	}
-	// The responder stamps the transfer's last activity when it records
-	// the negotiation, after it sent the ReceiveAccept read above
-	// (serveSender in bdx/serve.go); a test that moves the clock next
-	// would otherwise race the stamp and find the transfer active at the
-	// new time (review II, F-db021da0-37).
-	peer := bdx.Peer{FabricIndex: datatype.FabricIndex(otaTestFabric), NodeID: datatype.NodeID(otaTestPeerNode)}
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		if s := f.bdx.SessionFor(peer, otaScope); s != nil {
-			if _, ok := s.Negotiated(); ok {
-				return m, done
-			}
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("the transfer was accepted and its negotiation never recorded")
-		}
-		runtime.Gosched()
+	// The first progress follows the negotiation, which stamps the
+	// transfer's last activity (serveSender in bdx/serve.go): waiting for
+	// it also keeps a clock move from racing that stamp (review II,
+	// F-db021da0-37).
+	limit := time.NewTimer(5 * time.Second)
+	defer limit.Stop()
+	select {
+	case <-started:
+	case <-limit.C:
+		t.Fatal("the transfer was accepted and never reported its first progress")
 	}
+	return m, done
 }
 
 // TestOTAProvider_BusyWhileDownloading: a query while the peer's transfer
