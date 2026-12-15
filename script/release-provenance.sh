@@ -18,7 +18,12 @@
 #     workflows are named in one line and not checked here
 #     (TestProvenanceRequiredCI holds that list). A ci job that is not a required check
 #     (a guard still pending its promotion) does not block a release, as it
-#     does not block a merge (review II, DR5a-ci-04). A merge whose push
+#     does not block a merge (review II, DR5a-ci-04). A run still in
+#     progress is waited for, bounded (PROVENANCE_WAIT_MINUTES, 60;
+#     PROVENANCE_POLL_SECONDS, 60): a tag pushed on a merge commit whose
+#     push run has not ended yet passes once that run has passed, and
+#     fails when it ends without passing or is still going at the bound.
+#     A merge whose push
 #     run was cancelled by the next merge, or a merge that started none (a
 #     merge by the GitHub Actions app starts no workflow), has none: re-run
 #     ci on the commit, or tag a commit that has one.
@@ -108,59 +113,114 @@ is_count() {
 	case "$1" in '' | *[!0-9]*) return 1 ;; esac
 }
 
-listing=$(gh api "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$commit&per_page=100" \
-	--jq '.total_count, (.workflow_runs[] | .id)') || {
-	echo "release-provenance: cannot list the ci runs of $commit"
-	exit 2
-}
-total=$(printf '%s\n' "$listing" | sed -n 1p)
-ids=$(printf '%s\n' "$listing" | sed 1d)
-is_count "$total" || { echo "release-provenance: unexpected total_count '$total' for the ci runs of $commit"; exit 2; }
-if [ "$total" -gt 100 ]; then
-	echo "release-provenance: $total ci runs on $commit; this check reads one page of 100"
-	exit 2
-fi
-n=0
-for id in $ids; do
-	is_count "$id" || { echo "release-provenance: unexpected run id '$id'"; exit 2; }
-	n=$((n + 1))
-done
-if [ "$n" -ne "$total" ]; then
-	echo "release-provenance: the listing names $n runs, its total_count $total"
-	exit 2
-fi
-if [ "$total" -eq 0 ]; then
-	echo "::error::tag $tag: no run of the ci workflow on $commit; re-run ci on it, or tag a commit that has one"
-	exit 1
-fi
-
-# A run proves the commit when each required ci check is one of its jobs
-# (the latest attempt) with conclusion success. The runs are listed newest
-# first; the first that proves it is enough.
-for id in $ids; do
-	jobs=$(gh api "repos/$repo/actions/runs/$id/jobs?filter=latest&per_page=100" \
-		--jq '.total_count, (.jobs[] | "\(.conclusion // "none")\t\(.name)")') || {
-		echo "release-provenance: cannot list the jobs of ci run $id"
+# check_runs reads the ci runs of the commit once. 0: a run proves it; 1:
+# none does and none is still going; 3: none proves it yet but one is still
+# in progress (queued, waiting, in progress) — its required checks may yet
+# pass. An unreadable answer exits 2 from here.
+running=""
+check_runs() {
+	local listing total ids n id status jobs jtotal jlines missing ended ctx
+	listing=$(gh api "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$commit&per_page=100" \
+		--jq '.total_count, (.workflow_runs[] | "\(.id)\t\(.status)")') || {
+		echo "release-provenance: cannot list the ci runs of $commit"
 		exit 2
 	}
-	jtotal=$(printf '%s\n' "$jobs" | sed -n 1p)
-	is_count "$jtotal" || { echo "release-provenance: unexpected total_count '$jtotal' for the jobs of ci run $id"; exit 2; }
-	if [ "$jtotal" -gt 100 ]; then
-		echo "release-provenance: ci run $id has $jtotal jobs; this check reads one page of 100"
+	total=$(printf '%s\n' "$listing" | sed -n 1p)
+	ids=$(printf '%s\n' "$listing" | sed 1d)
+	is_count "$total" || { echo "release-provenance: unexpected total_count '$total' for the ci runs of $commit"; exit 2; }
+	if [ "$total" -gt 100 ]; then
+		echo "release-provenance: $total ci runs on $commit; this check reads one page of 100"
 		exit 2
 	fi
-	jlines=$(printf '%s\n' "$jobs" | sed 1d)
-	missing=""
-	while IFS= read -r ctx; do
-		if ! grep -Fxq -- "$(printf 'success\t%s' "$ctx")" <<<"$jlines"; then
-			missing="$missing${missing:+, }$ctx"
-		fi
-	done <<<"$required"
-	if [ -z "$missing" ]; then
-		echo "tag $tag: $commit has ci run $id with every required ci check passed ($(printf '%s\n' "$required" | wc -l | tr -d ' ') checks)"
-		exit 0
+	n=0
+	while IFS=$'\t' read -r id status; do
+		[ -n "$id" ] || continue
+		is_count "$id" || { echo "release-provenance: unexpected run id '$id'"; exit 2; }
+		[ -n "$status" ] || { echo "release-provenance: ci run $id has no status"; exit 2; }
+		n=$((n + 1))
+	done <<<"$ids"
+	if [ "$n" -ne "$total" ]; then
+		echo "release-provenance: the listing names $n runs, its total_count $total"
+		exit 2
 	fi
-	echo "ci run $id on $commit: not passed: $missing"
+	if [ "$total" -eq 0 ]; then
+		echo "::error::tag $tag: no run of the ci workflow on $commit; re-run ci on it, or tag a commit that has one"
+		exit 1
+	fi
+
+	# A run proves the commit when each required ci check is one of its jobs
+	# (the latest attempt) with conclusion success. The runs are listed newest
+	# first; the first that proves it is enough.
+	running=""
+	while IFS=$'\t' read -r -u 3 id status; do
+		[ -n "$id" ] || continue
+		jobs=$(gh api "repos/$repo/actions/runs/$id/jobs?filter=latest&per_page=100" \
+			--jq '.total_count, (.jobs[] | "\(.conclusion // "none")\t\(.name)")') || {
+			echo "release-provenance: cannot list the jobs of ci run $id"
+			exit 2
+		}
+		jtotal=$(printf '%s\n' "$jobs" | sed -n 1p)
+		is_count "$jtotal" || { echo "release-provenance: unexpected total_count '$jtotal' for the jobs of ci run $id"; exit 2; }
+		if [ "$jtotal" -gt 100 ]; then
+			echo "release-provenance: ci run $id has $jtotal jobs; this check reads one page of 100"
+			exit 2
+		fi
+		jlines=$(printf '%s\n' "$jobs" | sed 1d)
+		missing=""
+		ended=""
+		while IFS= read -r ctx; do
+			if ! grep -Fxq -- "$(printf 'success\t%s' "$ctx")" <<<"$jlines"; then
+				missing="$missing${missing:+, }$ctx"
+				# A required job that ended without passing: this run
+				# cannot prove the commit, however long it still runs.
+				case "$(awk -F'\t' -v n="$ctx" '$2 == n { print $1; exit }' <<<"$jlines")" in
+					'' | none) ;;
+					*) ended="$ended${ended:+, }$ctx" ;;
+				esac
+			fi
+		done <<<"$required"
+		if [ -z "$missing" ]; then
+			echo "tag $tag: $commit has ci run $id with every required ci check passed ($(printf '%s\n' "$required" | wc -l | tr -d ' ') checks)"
+			return 0
+		fi
+		if [ "$status" != "completed" ] && [ -z "$ended" ]; then
+			echo "ci run $id on $commit is $status; not passed yet: $missing"
+			running="$running${running:+, }$id"
+		else
+			echo "ci run $id on $commit: not passed: $missing"
+		fi
+	done 3<<<"$ids"
+	if [ -n "$running" ]; then return 3; fi
+	return 1
+}
+
+# A tag pushed on a merge commit whose ci run is still going (v0.40.0 on
+# 4c306e4e5) waits for that run, bounded: PROVENANCE_WAIT_MINUTES (60, a ci
+# run takes about 25) polled every PROVENANCE_POLL_SECONDS (60). The rule
+# does not loosen: only a run in which every required ci check passed lets
+# the release go on; a run that ends without passing, or one still going at
+# the bound, fails it.
+wait_minutes=${PROVENANCE_WAIT_MINUTES:-60}
+poll_seconds=${PROVENANCE_POLL_SECONDS:-60}
+if ! is_count "$wait_minutes" || ! is_count "$poll_seconds"; then
+	echo "release-provenance: PROVENANCE_WAIT_MINUTES ('$wait_minutes') and PROVENANCE_POLL_SECONDS ('$poll_seconds') must be counts"
+	exit 2
+fi
+deadline=$(($(date +%s) + wait_minutes * 60))
+while :; do
+	rc=0
+	check_runs || rc=$?
+	case "$rc" in
+		0) exit 0 ;;
+		3) ;;
+		*) break ;;
+	esac
+	if [ "$(date +%s)" -ge "$deadline" ]; then
+		echo "::error::tag $tag: ci run $running on $commit is still in progress after waiting $wait_minutes minutes; re-run the release when it has passed, or tag a commit whose ci passed"
+		exit 1
+	fi
+	echo "tag $tag: waiting for ci run $running on $commit (polling every ${poll_seconds}s, up to $wait_minutes minutes in all)"
+	sleep "$poll_seconds"
 done
 echo "::error::tag $tag: no ci run on $commit passed every required check of ci.yml; re-run ci on it, or tag a commit that has one"
 exit 1

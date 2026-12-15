@@ -173,7 +173,8 @@ func TestWorkflowGateVerdict(t *testing.T) {
 	allPass := map[string]string{
 		"CHANGES": "success", "FAMILIES": "success", "GOCERT": "success", "RELEASE": "false",
 		"SUITE": "success", "CONTROL": "success", "BLE_WIFI": "success", "BLE_CASES": "success", "NESTED": "success",
-		"CODE": "true", "LONG_BASE": "skipped", "SHAPE": "false",
+		"CODE": "true", "LONG_BASE": "skipped", "LONG_VERDICT": "", "SHAPE": "false",
+		"LONG_RUN_URL": "https://example.invalid/runs/41", "LONG_LEFT": "certification families (long); ",
 	}
 	// A release pull request in release shape (issue 632): the `code
 	// touched` job reports code, every chip leg is skipped, nested-release
@@ -181,6 +182,7 @@ func TestWorkflowGateVerdict(t *testing.T) {
 	shape := map[string]string{
 		"RELEASE": "true", "SHAPE": "true", "SUITE": "skipped", "GOCERT": "skipped", "CONTROL": "skipped",
 		"BLE_WIFI": "skipped", "BLE_CASES": "skipped", "FAMILIES": "skipped", "LONG_BASE": "success",
+		"LONG_VERDICT": "passed",
 	}
 	shapeWith := func(k, v string) map[string]string {
 		m := map[string]string{k: v}
@@ -191,50 +193,75 @@ func TestWorkflowGateVerdict(t *testing.T) {
 		}
 		return m
 	}
+	// docsOnly is a release pull request that changes documentation only,
+	// with long-on-base's verdict.
+	docsOnly := func(result, verdict string) map[string]string {
+		return map[string]string{"RELEASE": "true", "CODE": "false", "LONG_BASE": result, "LONG_VERDICT": verdict}
+	}
+	pendingShape := shapeWith("LONG_VERDICT", "pending")
 	for _, tc := range []struct {
-		name string
-		set  map[string]string
-		want int
+		name    string
+		set     map[string]string
+		want    int
+		pending bool // the step reports state=pending
 	}{
-		{"all passed", nil, 0},
-		{"undue", map[string]string{"FAMILIES": "skipped", "GOCERT": "skipped"}, 0},
-		{"Go-TH failed", map[string]string{"GOCERT": "failure"}, 1},
-		{"Go-TH cancelled", map[string]string{"GOCERT": "cancelled"}, 1},
-		{"Go-TH skipped alone", map[string]string{"GOCERT": "skipped"}, 1},
-		{"families skipped alone", map[string]string{"FAMILIES": "skipped"}, 1},
-		{"families failed", map[string]string{"FAMILIES": "failure"}, 1},
-		{"changes failed", map[string]string{"CHANGES": "failure", "FAMILIES": "skipped", "GOCERT": "skipped"}, 1},
-		{"changes skipped", map[string]string{"CHANGES": "skipped", "FAMILIES": "skipped", "GOCERT": "skipped"}, 1},
-		{"release, all passed", map[string]string{"RELEASE": "true"}, 0},
-		{"release, Go-TH skipped", map[string]string{"RELEASE": "true", "GOCERT": "skipped"}, 1},
-		{"release, both undue", map[string]string{"RELEASE": "true", "GOCERT": "skipped", "FAMILIES": "skipped"}, 1},
-		{"release, suite skipped", map[string]string{"RELEASE": "true", "SUITE": "skipped"}, 1},
-		{"release, nested failed", map[string]string{"RELEASE": "true", "NESTED": "failure"}, 1},
-		{"release, control cancelled", map[string]string{"RELEASE": "true", "CONTROL": "cancelled"}, 1},
-		{"release, BLE-Wi-Fi skipped", map[string]string{"RELEASE": "true", "BLE_WIFI": "skipped"}, 1},
-		{"release, BLE cases failed", map[string]string{"RELEASE": "true", "BLE_CASES": "failure"}, 1},
-		{"release, docs only, long on base passed", map[string]string{"RELEASE": "true", "CODE": "false", "LONG_BASE": "success"}, 0},
-		{"release, docs only, long on base failed", map[string]string{"RELEASE": "true", "CODE": "false", "LONG_BASE": "failure"}, 1},
-		{"release, docs only, long on base skipped", map[string]string{"RELEASE": "true", "CODE": "false", "LONG_BASE": "skipped"}, 1},
-		{"release, code, long on base not read", map[string]string{"RELEASE": "true", "CODE": "true", "LONG_BASE": "failure"}, 0},
-		{"release shape, verdicts on base passed", shape, 0},
-		{"release shape, verdicts on base failed", shapeWith("LONG_BASE", "failure"), 1},
-		{"release shape, verdicts on base skipped", shapeWith("LONG_BASE", "skipped"), 1},
-		{"release shape, verdicts on base cancelled", shapeWith("LONG_BASE", "cancelled"), 1},
-		{"release shape, nested failed", shapeWith("NESTED", "failure"), 1},
-		{"release shape, nested skipped", shapeWith("NESTED", "skipped"), 1},
-		{"release shape, changes failed", shapeWith("CHANGES", "failure"), 1},
+		{"all passed", nil, 0, false},
+		{"undue", map[string]string{"FAMILIES": "skipped", "GOCERT": "skipped"}, 0, false},
+		{"Go-TH failed", map[string]string{"GOCERT": "failure"}, 1, false},
+		{"Go-TH cancelled", map[string]string{"GOCERT": "cancelled"}, 1, false},
+		{"Go-TH skipped alone", map[string]string{"GOCERT": "skipped"}, 1, false},
+		{"families skipped alone", map[string]string{"FAMILIES": "skipped"}, 1, false},
+		{"families failed", map[string]string{"FAMILIES": "failure"}, 1, false},
+		{"changes failed", map[string]string{"CHANGES": "failure", "FAMILIES": "skipped", "GOCERT": "skipped"}, 1, false},
+		{"changes skipped", map[string]string{"CHANGES": "skipped", "FAMILIES": "skipped", "GOCERT": "skipped"}, 1, false},
+		{"release, all passed", map[string]string{"RELEASE": "true"}, 0, false},
+		{"release, Go-TH skipped", map[string]string{"RELEASE": "true", "GOCERT": "skipped"}, 1, false},
+		{"release, both undue", map[string]string{"RELEASE": "true", "GOCERT": "skipped", "FAMILIES": "skipped"}, 1, false},
+		{"release, suite skipped", map[string]string{"RELEASE": "true", "SUITE": "skipped"}, 1, false},
+		{"release, nested failed", map[string]string{"RELEASE": "true", "NESTED": "failure"}, 1, false},
+		{"release, control cancelled", map[string]string{"RELEASE": "true", "CONTROL": "cancelled"}, 1, false},
+		{"release, BLE-Wi-Fi skipped", map[string]string{"RELEASE": "true", "BLE_WIFI": "skipped"}, 1, false},
+		{"release, BLE cases failed", map[string]string{"RELEASE": "true", "BLE_CASES": "failure"}, 1, false},
+		{"release, docs only, long on base passed", docsOnly("success", "passed"), 0, false},
+		{"release, docs only, long on base failed", docsOnly("failure", ""), 1, false},
+		{"release, docs only, long on base skipped", docsOnly("skipped", ""), 1, false},
+		{"release, code, long on base not read", map[string]string{"RELEASE": "true", "CODE": "true", "LONG_BASE": "failure"}, 0, false},
+		{"release shape, verdicts on base passed", shape, 0, false},
+		{"release shape, verdicts on base failed", shapeWith("LONG_BASE", "failure"), 1, false},
+		{"release shape, verdicts on base skipped", shapeWith("LONG_BASE", "skipped"), 1, false},
+		{"release shape, verdicts on base cancelled", shapeWith("LONG_BASE", "cancelled"), 1, false},
+		{"release shape, nested failed", shapeWith("NESTED", "failure"), 1, false},
+		{"release shape, nested skipped", shapeWith("NESTED", "skipped"), 1, false},
+		{"release shape, changes failed", shapeWith("CHANGES", "failure"), 1, false},
 		{"release, code, legs on base not accepted", map[string]string{
 			"RELEASE": "true", "SUITE": "skipped", "GOCERT": "skipped", "CONTROL": "skipped",
 			"BLE_WIFI": "skipped", "BLE_CASES": "skipped", "FAMILIES": "skipped", "LONG_BASE": "success",
-		}, 1},
+		}, 1, false},
 		{"release, docs only, legs on base not accepted", map[string]string{
 			"RELEASE": "true", "CODE": "false", "SUITE": "skipped", "GOCERT": "skipped", "CONTROL": "skipped",
 			"BLE_WIFI": "skipped", "BLE_CASES": "skipped", "FAMILIES": "skipped", "LONG_BASE": "success",
-		}, 1},
+		}, 1, false},
+		// Issue 782: the base commit's run is still in progress. The gate
+		// stays closed (non-zero) and reports the wait, never a pass; a
+		// real failure beside the wait is a failure.
+		{"release, docs only, long on base pending", docsOnly("success", "pending"), 1, true},
+		{"release, docs only, long on base passed without a verdict", docsOnly("success", ""), 1, false},
+		{"release shape, verdicts on base pending", pendingShape, 1, true},
+		{"release shape, verdicts on base passed without a verdict", shapeWith("LONG_VERDICT", ""), 1, false},
+		{"release shape, verdicts on base pending, nested failed", map[string]string{
+			"RELEASE": "true", "SHAPE": "true", "SUITE": "skipped", "GOCERT": "skipped", "CONTROL": "skipped",
+			"BLE_WIFI": "skipped", "BLE_CASES": "skipped", "FAMILIES": "skipped", "LONG_BASE": "success",
+			"LONG_VERDICT": "pending", "NESTED": "failure",
+		}, 1, false},
+		{"release, docs only, pending, families failed", map[string]string{
+			"RELEASE": "true", "CODE": "false", "LONG_BASE": "success", "LONG_VERDICT": "pending", "FAMILIES": "failure",
+		}, 1, false},
+		{"release, code, pending verdict not read", map[string]string{"RELEASE": "true", "CODE": "true", "LONG_BASE": "success", "LONG_VERDICT": "pending"}, 0, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			env := make([]string, 0, len(allPass))
+			out := filepath.Join(t.TempDir(), "out")
+			env := make([]string, 0, len(allPass)+1)
+			env = append(env, "GITHUB_OUTPUT="+out)
 			for k, v := range allPass {
 				if o, ok := tc.set[k]; ok {
 					v = o
@@ -243,6 +270,13 @@ func TestWorkflowGateVerdict(t *testing.T) {
 			}
 			if got := runStepScript(t, script, env); got != tc.want {
 				t.Errorf("exit %d, want %d", got, tc.want)
+			}
+			data, err := os.ReadFile(out)
+			if err != nil && !errors.Is(err, os.ErrNotExist) {
+				t.Fatal(err)
+			}
+			if got := strings.Contains(string(data), "state=pending\n"); got != tc.pending {
+				t.Errorf("reports state=pending: %v, want %v (output %q)", got, tc.pending, data)
 			}
 		})
 	}
@@ -346,6 +380,18 @@ func TestWorkflowLongOnBaseVerdict(t *testing.T) {
 		runs  []run
 		want  int
 	}{
+		// Issue 782: a run still in progress (event suffix +running) with
+		// no required job failed is the one waited for — exit 0 with the
+		// verdict pending, never passed; one in which a required job has
+		// failed already is a failure; one in which every required job
+		// passed proves the commit although other jobs still run.
+		{"docs only, in progress", "false", []run{{"11", "workflow_dispatch+running", nil, nil}}, 0},
+		{"docs only, in progress, long failed", "false", []run{{"11", "workflow_dispatch+running", nil, long}}, 1},
+		{"docs only, in progress, long passed", "false", []run{{"11", "workflow_dispatch+running", long, nil}}, 0},
+		{"release shape, in progress, some legs passed", "true", []run{{"11", "workflow_dispatch+running", legs[:5], nil}}, 0},
+		{"release shape, in progress, a Go-TH group failed", "true", []run{{"11", "workflow_dispatch+running", legs[:4], []string{"Go-TH certification cases (gocert-cadmin)"}}}, 1},
+		{"release shape, failed run, then one in progress", "true", []run{{"12", "workflow_dispatch+running", legs[:2], nil}, {"11", "schedule", without(coreSU), []string{coreSU}}}, 0},
+		{"docs only, a pull request's run in progress", "false", []run{{"11", "pull_request+running", nil, nil}}, 1},
 		{"docs only, passed", "false", []run{{"11", "schedule", long, nil}}, 0},
 		{"docs only, failed", "false", []run{{"11", "schedule", nil, long}}, 1},
 		{"docs only, no long job", "false", []run{{"11", "schedule", []string{coreSU}, nil}}, 1},
@@ -371,8 +417,13 @@ func TestWorkflowLongOnBaseVerdict(t *testing.T) {
 			fixtures := map[string]string{}
 			var runsJSON []string
 			for _, r := range tc.runs {
-				event, update := strings.CutSuffix(r.event, "+update")
-				runsJSON = append(runsJSON, `{"id":`+r.id+`,"event":"`+event+`"}`)
+				event, running := strings.CutSuffix(r.event, "+running")
+				event, update := strings.CutSuffix(event, "+update")
+				status := "completed"
+				if running {
+					status = "in_progress"
+				}
+				runsJSON = append(runsJSON, `{"id":`+r.id+`,"event":"`+event+`","status":"`+status+`","html_url":"https://example.invalid/runs/`+r.id+`"}`)
 				name := func(n string) string {
 					if u, ok := updated[n]; ok && update {
 						return u
@@ -390,8 +441,25 @@ func TestWorkflowLongOnBaseVerdict(t *testing.T) {
 				fixtures[r.id+".json"] = `{"jobs":[` + strings.Join(jobs, ",") + `]}`
 			}
 			fixtures["runs-abc.json"] = `{"workflow_runs":[` + strings.Join(runsJSON, ",") + `]}`
-			if got := runLongOnBase(t, wf, script, tc.shape, families, fixtures); got != tc.want {
+			got, out := runLongOnBase(t, wf, script, tc.shape, families, fixtures)
+			if got != tc.want {
 				t.Errorf("exit %d, want %d", got, tc.want)
+			}
+			wantVerdict := ""
+			if tc.want == 0 {
+				wantVerdict = "passed"
+				if strings.Contains(tc.name, "in progress") && !strings.Contains(tc.name, "long passed") {
+					wantVerdict = "pending"
+				}
+			}
+			if got := outputValue(out, "verdict"); got != wantVerdict {
+				t.Errorf("verdict %q, want %q (output %q)", got, wantVerdict, out)
+			}
+			if wantVerdict == "pending" {
+				id := tc.runs[0].id
+				if outputValue(out, "run_id") != id || outputValue(out, "run_url") != "https://example.invalid/runs/"+id || outputValue(out, "left") == "" {
+					t.Errorf("a pending verdict does not name run %s, its link and the jobs left: %q", id, out)
+				}
 			}
 		})
 	}
@@ -402,8 +470,9 @@ func TestWorkflowLongOnBaseVerdict(t *testing.T) {
 // fixtures, by file name: runs-<sha>.json for a commit's runs (none when
 // absent), <id>.json for a run's jobs, commit-<sha>.json for a commit
 // (no parent when absent), compare-<sha>.json for the diff from <sha> to
-// abc. It returns the step's exit status.
-func runLongOnBase(t *testing.T, wf, script, shape, families string, fixtures map[string]string) int {
+// abc. It returns the step's exit status and what it wrote to
+// $GITHUB_OUTPUT.
+func runLongOnBase(t *testing.T, wf, script, shape, families string, fixtures map[string]string) (code int, output string) {
 	t.Helper()
 	dir := t.TempDir()
 	bin := filepath.Join(dir, "bin")
@@ -433,11 +502,29 @@ func runLongOnBase(t *testing.T, wf, script, shape, families string, fixtures ma
 	if err := os.WriteFile(filepath.Join(bin, "gh"), []byte(stub), 0o700); err != nil { //nolint:gosec // a test stand-in
 		t.Fatal(err)
 	}
+	out := filepath.Join(dir, "github-output")
 	env := []string{
 		"PATH=" + bin + ":" + os.Getenv("PATH"), "FIXTURES=" + dir, "REPO=o/r", "BASE=abc", "GH_TOKEN=x",
-		"SHAPE=" + shape, "FAMILIES=" + families, "DOCS_ONLY=" + m[1], "ANCESTORS=4",
+		"SHAPE=" + shape, "FAMILIES=" + families, "DOCS_ONLY=" + m[1], "ANCESTORS=4", "GITHUB_OUTPUT=" + out,
 	}
-	return runStepScript(t, script, env)
+	code = runStepScript(t, script, env)
+	data, err := os.ReadFile(out)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
+	return code, string(data)
+}
+
+// outputValue returns the last value written for key to a $GITHUB_OUTPUT
+// file's text (key=value lines), or "".
+func outputValue(out, key string) string {
+	v := ""
+	for _, l := range strings.Split(out, "\n") {
+		if rest, ok := strings.CutPrefix(l, key+"="); ok {
+			v = rest
+		}
+	}
+	return v
 }
 
 // TestWorkflowLongOnBaseAncestor (issue 651): long-on-base takes a run on
@@ -456,7 +543,9 @@ func TestWorkflowLongOnBaseAncestor(t *testing.T) {
 	longJob := familiesJobName(t, wf, "long", false)
 	passed := `{"jobs":[{"name":` + strconv.Quote(longJob) + `,"conclusion":"success"}]}`
 	failed := `{"jobs":[{"name":` + strconv.Quote(longJob) + `,"conclusion":"failure"}]}`
-	run := func(id, event string) string { return `{"workflow_runs":[{"id":` + id + `,"event":"` + event + `"}]}` }
+	run := func(id, event string) string {
+		return `{"workflow_runs":[{"id":` + id + `,"event":"` + event + `","status":"completed","html_url":"https://example.invalid/runs/` + id + `"}]}`
+	}
 	parent := func(sha string) string { return `{"parents":[{"sha":"` + sha + `"}]}` }
 	files := func(names ...string) string {
 		fs := make([]string, 0, len(names))
@@ -525,7 +614,7 @@ func TestWorkflowLongOnBaseAncestor(t *testing.T) {
 		}, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := runLongOnBase(t, wf, script, "false", families, tc.fixtures); got != tc.want {
+			if got, _ := runLongOnBase(t, wf, script, "false", families, tc.fixtures); got != tc.want {
 				t.Errorf("exit %d, want %d", got, tc.want)
 			}
 		})

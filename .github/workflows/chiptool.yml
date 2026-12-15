@@ -64,7 +64,9 @@
 #     — `long`'s result on the pull request's base commit, or on an ancestor
 #     the base commit changes documentation only from (issue 651), from a
 #     nightly or dispatched run of this workflow; the gate is red without a
-#     passed one.
+#     passed one, and pending — closed, not failed — while such a run is
+#     still in progress (issue 782; chiptool-release-wait.yml re-evaluates
+#     the pull request when it ends).
 #     A release pull request in release shape (documentation plus
 #     thingfabric.dev require lines its go.mod replaces, issue 632) reads
 #     every chip-tool leg, Go-TH group and family group there instead of
@@ -112,6 +114,10 @@
 # migrations, parity/schema.json, the DCL trust roots). A list of what
 # starts it missed exactly those (R2-P5-sup-03); TestWorkflowCodeFilter
 # holds the rule.
+
+# The name chiptool-release-wait.yml's workflow_run trigger names (issue
+# 782); without one a workflow is known by its path.
+name: chip-tool
 
 on:
   schedule:
@@ -872,6 +878,17 @@ jobs:
   # shares the nightly run's concurrency group, so it cancels a nightly
   # run in progress). The job keeps its name, which branch protection does not
   # list (script/requiredchecks).
+  #
+  # A run that has not ended is not a failure (issue 782). A nightly or
+  # dispatched run still in progress on the walked commits, with no job
+  # above failed yet, makes the verdict `pending` (output `verdict`, with
+  # the run's id, link and the jobs left): this job passes with a warning
+  # that names the run, and the gate stays closed but shows the wait
+  # instead of a failure (its step `show the wait`). When that run ends,
+  # chiptool-release-wait.yml re-runs this job and the gate. A run in
+  # progress in which a job above already failed is a failure, as a
+  # completed one is. The verdict is `passed` only from a run in which
+  # every job above passed — never from one that is still running.
   long-on-base:
     name: chip-tool verdicts on the base commit
     needs: changes
@@ -880,8 +897,14 @@ jobs:
     timeout-minutes: 5
     permissions:
       actions: read
+    outputs:
+      verdict: ${{ steps.verdict.outputs.verdict }}
+      run_id: ${{ steps.verdict.outputs.run_id }}
+      run_url: ${{ steps.verdict.outputs.run_url }}
+      left: ${{ steps.verdict.outputs.left }}
     steps:
-      - env:
+      - id: verdict
+        env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -913,25 +936,51 @@ jobs:
           echo "verdicts read on the base commit $BASE:"; printf '  %s\n' "${required[@]}"
           if [ -z "$DOCS_ONLY" ]; then echo "::error::the changes job published no docs_only pattern"; exit 1; fi
           # passed_on <sha>: 0 when one nightly or dispatched run on <sha>
-          # passed every required job.
+          # passed every required job. A run still in progress in which no
+          # required job has failed yet is remembered as the one to wait for
+          # (the first such run the walk meets, issue 782); one in which a
+          # required job failed is a failure, named in `failed`.
           looked=()
+          failed=()
+          wait_id="" wait_url="" wait_left=""
           passed_on() {
-            local sha=$1 runs id passed missing name
-            runs=$(gh api "repos/$REPO/actions/workflows/chiptool.yml/runs?head_sha=$sha&status=completed&per_page=100" \
-              --jq '.workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch") | .id')
-            for id in $runs; do
+            local sha=$1 runs line id status url jobs name conclusion
+            local -a lines missing bad
+            runs=$(gh api "repos/$REPO/actions/workflows/chiptool.yml/runs?head_sha=$sha&per_page=100" \
+              --jq '.workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch") | "\(.id)\t\(.status)\t\(.html_url)"')
+            mapfile -t lines <<<"$runs"
+            for line in "${lines[@]}"; do
+              [ -n "$line" ] || continue
+              IFS=$'\t' read -r id status url <<<"$line"
               looked+=("$id")
-              passed=$(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=100" \
-                --jq '.jobs[] | select(.conclusion == "success") | .name')
+              jobs=$(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=100" \
+                --jq '.jobs[] | "\(.conclusion // "none")\t\(.name)"')
               missing=()
+              bad=()
               for name in "${required[@]}"; do
-                if ! grep -qxF "$name" <<<"$passed"; then missing+=("$name"); fi
+                conclusion=$(awk -F'\t' -v n="$name" '$2 == n { print $1; exit }' <<<"$jobs")
+                case "$conclusion" in
+                  success) ;;
+                  "" | none) missing+=("$name") ;;
+                  *) missing+=("$name"); bad+=("$name ($conclusion)") ;;
+                esac
               done
               if [ "${#missing[@]}" -eq 0 ]; then
                 echo "every one passed on $sha in run $id"
                 return 0
               fi
-              echo "run $id on $sha: not passed: $(printf '%s; ' "${missing[@]}")"
+              if [ "${#bad[@]}" -gt 0 ]; then
+                echo "run $id on $sha ($status): failed: $(printf '%s; ' "${bad[@]}")"
+                failed+=("run $id on $sha: $(printf '%s; ' "${bad[@]}")")
+              elif [ "$status" != "completed" ]; then
+                echo "run $id on $sha in progress ($status): jobs left: $(printf '%s; ' "${missing[@]}")"
+                if [ -z "$wait_id" ]; then
+                  wait_id=$id wait_url=$url wait_left=$(printf '%s; ' "${missing[@]}")
+                fi
+              else
+                echo "run $id on $sha: not passed: $(printf '%s; ' "${missing[@]}")"
+                failed+=("run $id on $sha: not run: $(printf '%s; ' "${missing[@]}")")
+              fi
             done
             return 1
           }
@@ -952,12 +1001,28 @@ jobs:
               echo "the base commit changes documentation only from $sha"
             fi
             walked+=("$sha")
-            if passed_on "$sha"; then exit 0; fi
+            if passed_on "$sha"; then
+              echo "verdict=passed" >>"$GITHUB_OUTPUT"
+              exit 0
+            fi
             parent=$(gh api "repos/$REPO/commits/$sha" --jq '.parents[0].sha // empty')
             if [ -z "$parent" ]; then stop="$sha, which has no parent"; break; fi
             sha=$parent
           done
-          echo "::error::no run in which every job above passed on the base commit $BASE or a documentation-only ancestor of it (commits looked at: ${walked[*]}; stopped at $stop; runs looked at: ${looked[*]:-none}); dispatch chiptool.yml without families and without update_fixtures on main while main is $BASE, or wait for the nightly run"
+          if [ -n "$wait_id" ]; then
+            # Not a failure: the gate stays closed and shows the wait
+            # (issue 782); chiptool-release-wait.yml re-runs this job when
+            # run $wait_id ends.
+            {
+              echo "verdict=pending"
+              echo "run_id=$wait_id"
+              echo "run_url=$wait_url"
+              echo "left=$wait_left"
+            } >>"$GITHUB_OUTPUT"
+            echo "::warning::pending, not failed: base commit run $wait_id in progress ($wait_url), jobs left: $wait_left -- this pull request is re-evaluated when that run ends; merging anything else to main moves the base commit and restarts the wait"
+            exit 0
+          fi
+          echo "::error::no run in which every job above passed on the base commit $BASE or a documentation-only ancestor of it (commits looked at: ${walked[*]}; stopped at $stop; runs looked at: ${looked[*]:-none}; failed: $(printf '%s ' "${failed[@]:-none}")); dispatch chiptool.yml without families and without update_fixtures on main while main is $BASE, or wait for the nightly run"
           exit 1
 
   # The required status check for the certification families. Branch
@@ -983,14 +1048,31 @@ jobs:
   # only class whose base-commit verdicts the gate accepts. That is why it
   # needs every leg; on every other event only the families and the Go-TH
   # groups are read.
+  #
+  # Pending is not failure (issue 782). When long-on-base's verdict is
+  # `pending` — the base commit's run is still in progress, no job of it
+  # failed yet — and nothing else is red, the verdict step still exits
+  # non-zero: the gate never passes on a verdict that does not exist, so
+  # it fails closed whatever the next step does. The step `show the wait`
+  # then reports the wait on the pull request's head commit as check runs
+  # in progress under this job's name and long-on-base's, linked to the
+  # base run, naming the jobs left and saying that a merge to main moves
+  # the base; it needs `checks: write` and runs no code of the pull
+  # request (nothing is checked out). When that run ends,
+  # chiptool-release-wait.yml re-runs long-on-base and this job; on any
+  # verdict that is not pending the same step completes those check runs
+  # with this job's conclusion.
   chip-families-gate:
     name: chip certification cases against the reference daemon
     needs: [changes, chiptool, gocert, chiptool-control, chiptool-ble-wifi, chiptool-ble-cases, chip-families, nested-release, long-on-base]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      checks: write # the wait for the base commit's run (issue 782)
     steps:
-      - env:
+      - id: verdict
+        env:
           FAMILIES: ${{ needs.chip-families.result }}
           GOCERT: ${{ needs.gocert.result }}
           CHANGES: ${{ needs.changes.result }}
@@ -1002,28 +1084,100 @@ jobs:
           NESTED: ${{ needs.nested-release.result }}
           CODE: ${{ needs.changes.outputs.code }}
           LONG_BASE: ${{ needs.long-on-base.result }}
+          LONG_VERDICT: ${{ needs.long-on-base.outputs.verdict }}
+          LONG_RUN_URL: ${{ needs.long-on-base.outputs.run_url }}
+          LONG_LEFT: ${{ needs.long-on-base.outputs.left }}
           SHAPE: ${{ needs.changes.outputs.release_shape }}
         run: |
           echo "code touched: $CHANGES; certification families: $FAMILIES; Go-TH groups: $GOCERT"
           if [ "$RELEASE" = "true" ]; then
             echo "release pull request: suite $SUITE, control leg $CONTROL, BLE-Wi-Fi leg $BLE_WIFI, BLE cases leg $BLE_CASES, nested modules $NESTED"
+            # long-on-base passes with a verdict: `passed`, or `pending`
+            # while the base commit's run is in progress (issue 782). A
+            # job that passed without either is no verdict.
+            base=$LONG_BASE
+            if [ "$LONG_BASE" = "success" ]; then
+              case "$LONG_VERDICT" in
+                passed) ;;
+                pending) base=pending ;;
+                *) base="success without a verdict" ;;
+              esac
+            fi
             failed=0
+            pending=0
             if [ "$SHAPE" = "true" ]; then
-              echo "release shape: the chip legs' verdicts come from the base commit ($LONG_BASE)"
-              legs=("nested modules' release shape=$NESTED" "chip legs' verdicts on the base commit=$LONG_BASE")
+              echo "release shape: the chip legs' verdicts come from the base commit ($base)"
+              legs=("nested modules' release shape=$NESTED" "chip legs' verdicts on the base commit=$base")
             else
               legs=("chip-tool suite=$SUITE" "Go-TH groups=$GOCERT" "control leg=$CONTROL" "BLE-Wi-Fi leg=$BLE_WIFI" "BLE cases leg=$BLE_CASES" "nested modules' release shape=$NESTED" "certification families=$FAMILIES")
-              if [ "$CODE" != "true" ]; then legs+=("long on the base commit=$LONG_BASE"); fi
+              if [ "$CODE" != "true" ]; then legs+=("long on the base commit=$base"); fi
             fi
             for leg in "${legs[@]}"; do
-              if [ "${leg#*=}" != "success" ]; then
-                echo "::error::release gate: the ${leg%%=*} did not pass (${leg#*=})"
-                failed=1
-              fi
+              case "${leg#*=}" in
+                success) ;;
+                pending) pending=1 ;;
+                *)
+                  echo "::error::release gate: the ${leg%%=*} did not pass (${leg#*=})"
+                  failed=1
+                  ;;
+              esac
             done
             if [ "$failed" -ne 0 ]; then exit 1; fi
+            if [ "$pending" -ne 0 ]; then
+              # Closed, but waiting rather than failed: the next step shows
+              # the wait on the pull request.
+              echo "state=pending" >>"$GITHUB_OUTPUT"
+              echo "::warning::release gate pending, not failed: the base commit's run is in progress ($LONG_RUN_URL), jobs left: $LONG_LEFT -- re-evaluated when that run ends; merging anything else to main moves the base commit and restarts the wait"
+              exit 1
+            fi
           fi
           case "$CHANGES/$FAMILIES/$GOCERT" in
             success/success/success|success/skipped/skipped) exit 0 ;;
             *) echo "::error::the certification families ($FAMILIES) and the Go-TH groups ($GOCERT) did not both pass or both stay undue (code touched: $CHANGES)"; exit 1 ;;
           esac
+      # The wait, shown on the pull request (issue 782): on a pending
+      # verdict, a check run in progress under this job's name and under
+      # long-on-base's, each linked to the base commit's run; on any other
+      # verdict, every such check run of this workflow on the head commit
+      # completed with this job's conclusion. external_id carries the run
+      # waited for, which chiptool-release-wait.yml reads. Nothing of the
+      # pull request is checked out or run.
+      - name: show the wait
+        if: always() && github.event_name == 'pull_request' && needs.changes.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          STATE: ${{ steps.verdict.outputs.state }}
+          OUTCOME: ${{ steps.verdict.outcome }}
+          RUN_ID: ${{ needs.long-on-base.outputs.run_id }}
+          RUN_URL: ${{ needs.long-on-base.outputs.run_url }}
+          LEFT: ${{ needs.long-on-base.outputs.left }}
+        run: |
+          set -euo pipefail
+          names=("chip-tool verdicts on the base commit" "chip certification cases against the reference daemon")
+          prefix="chiptool-base-run:"
+          if [ "$STATE" = "pending" ]; then
+            case "$RUN_ID" in '' | *[!0-9]*) echo "::error::long-on-base reported a pending verdict without a run id ('$RUN_ID')"; exit 1 ;; esac
+            title="Pending: waiting for the base commit's chip-tool run $RUN_ID"
+            summary="This release pull request takes its chip-tool verdicts from its base commit, and that commit's run $RUN_URL is still in progress. Jobs left: $LEFT. Nothing has failed: the gate stays closed until the run ends, and chiptool-release-wait.yml then re-runs \`chip-tool verdicts on the base commit\` and this gate on its own. Merging anything else to main moves the base commit and restarts the wait."
+            for name in "${names[@]}"; do
+              gh api -X POST "repos/$REPO/check-runs" --silent \
+                -f name="$name" -f head_sha="$HEAD" -f status=in_progress \
+                -f external_id="$prefix$RUN_ID" -f details_url="$RUN_URL" \
+                -f "output[title]=$title" -f "output[summary]=$summary"
+              echo "shown on $HEAD: $name -- $title"
+            done
+            exit 0
+          fi
+          conclusion=failure
+          if [ "$OUTCOME" = "success" ]; then conclusion=success; fi
+          ids=$(gh api "repos/$REPO/commits/$HEAD/check-runs?status=in_progress&per_page=100" \
+            --jq '.check_runs[] | select(.app.slug == "github-actions" and ((.external_id // "") | startswith("chiptool-base-run:"))) | .id')
+          for id in $ids; do
+            gh api -X PATCH "repos/$REPO/check-runs/$id" --silent \
+              -f status=completed -f conclusion="$conclusion" \
+              -f "output[title]=The wait ended: $conclusion" \
+              -f "output[summary]=The base commit's run ended and this pull request was re-evaluated; the gate's verdict is $conclusion."
+            echo "completed the wait shown as check run $id: $conclusion"
+          done
