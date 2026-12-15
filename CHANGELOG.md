@@ -10,13 +10,16 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Added
+
+- `diagreport`: `Summary.Subject` (`*Subject`: `NodeID`, `Node`, `FabricIndex`, `Endpoint`; JSON `subject` with `node_id`, `node`, `fabric_index`, `endpoint`) and `Summary.Trigger` (JSON `trigger`) — the node, fabric or endpoint a report is about and why it was cut, taken from the kind's body (reachability, command, ota, camera name a subject; every kind but pairing a trigger), so a list of reports names the device without fetching each report. The head of a public report carries the public body's hashes.
+
 ## [0.40.0] — 2026-12-15
 
 After v0.39.0, a minor release: diagnostic reports (concept v14, schema `go-fabric.diagreport/v1`) record every pairing, reachability, composition, command, OTA, camera and startup attempt in both roles, with a classified diagnosis, guided steps and a full and a public, redacted variant; the store takes an instance lock and refuses a database a newer release wrote; the peer's close of a PASE session ends the fail-safe armed over it; the OTA provider no longer logs the update token. `bridge.FailSafeExpirer` gains a method (migration below).
 
 ### Added
 
-- `diagreport`: `Summary.Subject` (`*Subject`: `NodeID`, `Node`, `FabricIndex`, `Endpoint`; JSON `subject` with `node_id`, `node`, `fabric_index`, `endpoint`) and `Summary.Trigger` (JSON `trigger`) — the node, fabric or endpoint a report is about and why it was cut, taken from the kind's body (reachability, command, ota, camera name a subject; every kind but pairing a trigger), so a list of reports names the device without fetching each report. The head of a public report carries the public body's hashes.
 - `diagreport`: a diagnostic report frame (schema `go-fabric.diagreport/v1`) — the head, the host's environment, the steps with typed error data, the messages at header level, the log capture, a diagnosis (`Code`, `Responsibility`, guided `Steps`, `Evidence`), probe `Findings`, the fabrics with their ecosystem, host `Sections` — with `Classify`, `JSON` and `Markdown` in a `Full` and a `Public` variant (every identifier hashed per report, secrets in neither), the code catalogue (`Codes`, `Describe`) and `Parse`. Kind `pairing` is the first; the frame carries further kinds without a break. Docs: guides/diagnostic-reports.md.
 - `controller`: every `Pair` and `PairDiscovered` attempt that reaches its first step leaves a `pairing` report — candidates, steps, the attempt's messages (PASE StatusReport, acknowledgement and Pake2 confirmation kept apart), a log capture at debug level redacted at the source, the environment — classified into one of 27 codes. `Controller.DiagnosticReports(kind)`, `DiagnosticReport(id)`, `OnDiagnosticReport` and `AddDiagnosticSection`, with the facade aliases `DiagnosticReport`, `DiagnosticReportSummary`, `DiagnosticReportKind` and `DiagnosticSectionSource`; the newest `KeptDiagnosticReports` (20) per kind are kept in the store, successes compact.
 - `controller/commissioner`: `Step.Data` (`*StepData`) carries a step's typed data — NetworkingStatus and error value, the network scan, the NOC command and status, the fabric counts, the attestation verdict with DAC and PAI, the reconnect probe.
