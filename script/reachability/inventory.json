@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11767,
+  "entry_points": 11775,
   "initializers": 404,
   "entry_packages": [
     ".",
@@ -324,9 +324,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29075,
-    "reachable": 22480,
-    "whitelisted": 6576,
+    "total_exported": 29086,
+    "reachable": 22487,
+    "whitelisted": 6580,
     "unreachable": 19
   },
   "by_package": [
@@ -37247,7 +37247,7 @@
       "identifier": "TestNameConflictFinding",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/diagrecord/startup_test.go",
-      "line": 220
+      "line": 243
     },
     {
       "package": "internal/diagrecord",
@@ -37360,6 +37360,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/diagrecord/startup_test.go",
       "line": 91
+    },
+    {
+      "package": "internal/diagrecord",
+      "identifier": "TestStartRecorderObserve",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/diagrecord/startup_test.go",
+      "line": 290
     },
     {
       "package": "internal/diagrecord",
@@ -39960,66 +39967,87 @@
     },
     {
       "package": "node",
+      "identifier": "TestStartupNameCheck",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/diagreport_startup_internal_test.go",
+      "line": 369
+    },
+    {
+      "package": "node",
+      "identifier": "TestStartupNameCheckStoppedDuringTheWait",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/diagreport_startup_internal_test.go",
+      "line": 392
+    },
+    {
+      "package": "node",
+      "identifier": "TestStartupObservesTheOwnResponder",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/diagreport_startup_internal_test.go",
+      "line": 420
+    },
+    {
+      "package": "node",
       "identifier": "TestStartupReportClean",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/diagreport_startup_internal_test.go",
-      "line": 84
+      "line": 88
     },
     {
       "package": "node",
       "identifier": "TestStartupReportClockBeforeBuild",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/diagreport_startup_internal_test.go",
-      "line": 193
+      "line": 231
     },
     {
       "package": "node",
       "identifier": "TestStartupReportFabricLoadFailed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/diagreport_startup_internal_test.go",
-      "line": 231
+      "line": 269
     },
     {
       "package": "node",
       "identifier": "TestStartupReportHostSignals",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/diagreport_startup_internal_test.go",
-      "line": 212
+      "line": 250
     },
     {
       "package": "node",
       "identifier": "TestStartupReportPortInUse",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/diagreport_startup_internal_test.go",
-      "line": 117
+      "line": 121
     },
     {
       "package": "node",
       "identifier": "TestStartupReportSchemaNewer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/diagreport_startup_internal_test.go",
-      "line": 160
+      "line": 198
     },
     {
       "package": "node",
       "identifier": "TestStartupReportSecondInstance",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/diagreport_startup_internal_test.go",
-      "line": 136
+      "line": 140
     },
     {
       "package": "node",
       "identifier": "TestStartupReportStoppedBeforeStart",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/diagreport_startup_internal_test.go",
-      "line": 261
+      "line": 308
     },
     {
       "package": "node",
       "identifier": "TestStartupReportWiring",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/diagreport_startup_internal_test.go",
-      "line": 183
+      "line": 221
     },
     {
       "package": "node",
