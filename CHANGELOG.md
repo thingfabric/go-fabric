@@ -17,6 +17,10 @@ pseudo-version of `main`.
   slice before, while the responder could still be appending a join — a
   data race under `-race` (go-ha2fabric's hot-backup test on macOS). No
   behaviour change otherwise.
+- `diagreport`: the public variant hashes an IPv4 address written with its
+  port in free text (a socket error's `read tcp 192.168.1.10:5580->…`); it
+  kept the address before, as only a bare IPv4 address or an IPv6 one
+  matched. The port stays.
 
 ### Changed
 

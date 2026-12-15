@@ -266,3 +266,23 @@ func TestFitBeyondLogAndMessages(t *testing.T) {
 		t.Fatalf("truncated %+v", r.Truncated)
 	}
 }
+
+// A socket error names IPv4 addresses with their ports
+// ("read tcp a.b.c.d:port->…"); the public variant hashes the address
+// and keeps the port (go-fabric-server's connection records).
+func TestPublicRedaction_IPv4WithPort(t *testing.T) {
+	t.Parallel()
+	r := sample()
+	r.Sections = append(r.Sections, diagreport.Section{Source: "host", Title: "Connections",
+		Text: "read tcp 10.20.30.40:5580->10.20.30.41:51234: connection reset by peer"})
+	p := r.Public()
+	b, _ := p.JSON(diagreport.Public)
+	for _, out := range []string{string(b), r.Markdown(diagreport.Public)} {
+		if strings.Contains(out, "10.20.30.4") {
+			t.Errorf("the public variant holds an IPv4 address: %s", out)
+		}
+		if !strings.Contains(out, ":5580-") || !strings.Contains(out, ":51234: connection reset") {
+			t.Errorf("the public variant lost the ports: %s", out)
+		}
+	}
+}
