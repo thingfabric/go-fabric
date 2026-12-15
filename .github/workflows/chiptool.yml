@@ -62,7 +62,10 @@
 #     is the slowest group. A group an event does not run gets no job.
 #   - long-on-base: a release pull request that changes documentation only
 #     — `long`'s result on the pull request's base commit, or on an ancestor
-#     the base commit changes documentation only from (issue 651), from a
+#     the base commit changes documentation only from (issue 651), or on an
+#     ancestor the base commit changes no path the `long` group exercises
+#     from (internal/chiptool/long-exercised-paths.txt, at most 7 days and
+#     50 commits back; owner, 2026-12-15), from a
 #     nightly or dispatched run of this workflow; the gate is red without a
 #     passed one, and pending — closed, not failed — while such a run is
 #     still in progress (issue 782; chiptool-release-wait.yml re-evaluates
@@ -84,7 +87,10 @@
 # `long` by its result on the base commit when the release pull request
 # changes documentation only (owner, 2026-11-24: the release diff is the
 # CHANGELOG, and the 3 h 10 min wait need not be paid twice for one tree;
-# a release pull request that changes code runs `long` itself), and every
+# a release pull request that changes code runs `long` itself; owner,
+# 2026-12-15: nor for a tree whose exercised paths are those of an older
+# commit's passed run — a merge that touches none of them, a controller or
+# diagnostic-report change, no longer makes the next release wait), and every
 # chip job by its result on the base commit when the release pull request
 # is in release shape (owner, 2026-11-26, issue 632: a nested release
 # raises require lines that a replace makes inert, so no leg builds
@@ -879,6 +885,22 @@ jobs:
   # run in progress). The job keeps its name, which branch protection does not
   # list (script/requiredchecks).
   #
+  # Path-scoped (owner, 2026-12-15; replaces the base-commit-only part of
+  # the 2026-11-24 rule for `long`): outside release shape, the walk goes on
+  # past an ancestor the base commit changes code from as long as that
+  # diff touches none of the paths the `long` group exercises —
+  # internal/chiptool/long-exercised-paths.txt, read at the base commit
+  # through the contents API (nothing is checked out) and held to the tree
+  # by TestLongExercisedPaths — and the ancestor is no more than
+  # MAX_AGE_DAYS older than the base commit. The first walked commit with
+  # a passed run gives the verdict, named in the output `basis` ("accepted:
+  # no exercised path changed since <sha>") with the run's link. An
+  # exercised path in the diff (the list itself, this workflow and the
+  # Makefile's image pin among them), a diff of 300 files or more, an
+  # ancestor past either bound, or a base commit without the list ends the
+  # walk as before: the base commit's own run is waited for, and the
+  # verdict names the paths that forced the wait (output `forced`).
+  #
   # A run that has not ended is not a failure (issue 782). A nightly or
   # dispatched run still in progress on the walked commits, with no job
   # above failed yet, makes the verdict `pending` (output `verdict`, with
@@ -907,6 +929,8 @@ jobs:
       run_id: ${{ steps.verdict.outputs.run_id }}
       run_url: ${{ steps.verdict.outputs.run_url }}
       left: ${{ steps.verdict.outputs.left }}
+      basis: ${{ steps.verdict.outputs.basis }}
+      forced: ${{ steps.verdict.outputs.forced }}
     steps:
       - id: verdict
         env:
@@ -916,7 +940,9 @@ jobs:
           SHAPE: ${{ needs.changes.outputs.release_shape }}
           FAMILIES: ${{ needs.changes.outputs.families }}
           DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
-          ANCESTORS: "20"
+          ANCESTORS: "50"
+          MAX_AGE_DAYS: "7"
+          LONG_PATHS: internal/chiptool/long-exercised-paths.txt
         run: |
           set -euo pipefail
           # The jobs whose verdicts this pull request takes from the base
@@ -949,6 +975,7 @@ jobs:
           failed=()
           cancelled=()
           wait_id="" wait_url="" wait_left=""
+          pass_url=""
           passed_on() {
             local sha=$1 runs line id status url jobs name conclusion
             local -a lines missing bad stopped
@@ -975,6 +1002,7 @@ jobs:
               done
               if [ "${#missing[@]}" -eq 0 ]; then
                 echo "every one passed on $sha in run $id"
+                pass_url=$url
                 return 0
               fi
               if [ "${#bad[@]}" -gt 0 ]; then
@@ -999,31 +1027,111 @@ jobs:
             done
             return 1
           }
+          # The paths the `long` group exercises (owner, 2026-12-15), read
+          # at the base commit: entries `dir/` (below dir), `dir/*` (directly
+          # in dir) or a file; `#` starts a comment. Not in release shape,
+          # whose legs exercise everything. Without the list the walk is
+          # documentation-only, as before.
+          exercised=()
+          if [ "$SHAPE" != "true" ]; then
+            if list=$(gh api "repos/$REPO/contents/$LONG_PATHS?ref=$BASE" --jq '.content') && [ -n "$list" ]; then
+              while IFS= read -r entry; do
+                entry=${entry%%#*}
+                entry=${entry//[[:space:]]/}
+                if [ -n "$entry" ]; then exercised+=("$entry"); fi
+              done < <(base64 -d <<<"$list")
+            fi
+            if [ "${#exercised[@]}" -eq 0 ]; then
+              echo "no $LONG_PATHS at the base commit: the walk takes documentation-only ancestors alone"
+            else
+              echo "paths the long group exercises ($LONG_PATHS at $BASE): ${#exercised[@]} entries"
+            fi
+          fi
+          # exercised_by <files>: the files of the newline-separated list
+          # that an entry of the path list covers, one per line.
+          exercised_by() {
+            local f entry dir
+            while IFS= read -r f; do
+              [ -n "$f" ] || continue
+              for entry in "${exercised[@]}"; do
+                case "$entry" in
+                  */\*)
+                    dir=${entry%\*}
+                    if [[ $f == "$dir"* && ${f#"$dir"} != */* ]]; then echo "$f"; break; fi
+                    ;;
+                  */) if [[ $f == "$entry"* ]]; then echo "$f"; break; fi ;;
+                  *) if [ "$f" = "$entry" ]; then echo "$f"; break; fi ;;
+                esac
+              done
+            done <<<"$1"
+          }
           # The base commit, then its first-parent ancestors while the base
-          # commit changes documentation only from them. The compare API
-          # lists at most 300 files; a longer list counts as code.
+          # commit changes documentation only from them, or — with the path
+          # list — no path it names, within MAX_AGE_DAYS of the base commit.
+          # The compare API lists at most 300 files; a longer list counts as
+          # code that touches an exercised path.
           walked=()
           stop="the walk's bound of $ANCESTORS commits"
+          since="" forced="" base_when=""
           sha=$BASE
           for ((i = 0; i < ANCESTORS; i++)); do
+            info=$(gh api "repos/$REPO/commits/$sha" --jq '"\(.parents[0].sha // "")|\(.commit.committer.date // "")"')
+            # `|`, not a tab: IFS whitespace would drop an empty parent.
+            IFS='|' read -r parent when <<<"$info"
+            if [ "$i" -eq 0 ]; then base_when=$when; fi
             if [ "$i" -gt 0 ]; then
               files=$(gh api "repos/$REPO/compare/$sha...$BASE" \
                 --jq 'if (.files | length) >= 300 then "<300 files or more>" else .files[].filename end')
               if [ -n "$files" ] && grep -Evq "$DOCS_ONLY" <<<"$files"; then
-                stop="$sha, from which the base commit changes $(grep -Ev -m1 "$DOCS_ONLY" <<<"$files")"
-                break
+                code=$(grep -Ev "$DOCS_ONLY" <<<"$files")
+                if [ "${#exercised[@]}" -eq 0 ]; then
+                  stop="$sha, from which the base commit changes $(head -n1 <<<"$code")"
+                  break
+                fi
+                if [ "$code" = "<300 files or more>" ]; then
+                  forced="300 files or more"
+                  stop="$sha, from which the base commit changes 300 files or more"
+                  break
+                fi
+                hits=$(exercised_by "$code")
+                if [ -n "$hits" ]; then
+                  forced=$(head -n 20 <<<"$hits" | paste -sd' ' -)
+                  if [ "$(wc -l <<<"$hits")" -gt 20 ]; then forced="$forced …"; fi
+                  stop="$sha, from which the base commit changes paths the long group exercises: $forced"
+                  break
+                fi
+                if [ -z "$when" ] || [ -z "$base_when" ] ||
+                  [ $(($(date -ud "$base_when" +%s) - $(date -ud "$when" +%s))) -gt $((MAX_AGE_DAYS * 86400)) ]; then
+                  stop="$sha, more than $MAX_AGE_DAYS days older than the base commit (committed ${when:-at an unknown time})"
+                  break
+                fi
+                since=$sha
+                echo "the base commit changes no path the long group exercises from $sha (only: $(head -n 5 <<<"$code" | paste -sd' ' -))"
+              else
+                echo "the base commit changes documentation only from $sha"
               fi
-              echo "the base commit changes documentation only from $sha"
             fi
             walked+=("$sha")
             if passed_on "$sha"; then
-              echo "verdict=passed" >>"$GITHUB_OUTPUT"
+              if [ "$sha" = "$BASE" ]; then
+                basis="passed on the base commit $BASE"
+              elif [ "$sha" = "$since" ]; then
+                basis="accepted: no exercised path changed since $sha"
+              else
+                basis="passed on $sha, from which the base commit changes documentation only"
+              fi
+              {
+                echo "verdict=passed"
+                echo "run_url=$pass_url"
+                echo "basis=$basis"
+              } >>"$GITHUB_OUTPUT"
+              echo "::notice::long-on-base: $basis (run $pass_url)"
               exit 0
             fi
-            parent=$(gh api "repos/$REPO/commits/$sha" --jq '.parents[0].sha // empty')
             if [ -z "$parent" ]; then stop="$sha, which has no parent"; break; fi
             sha=$parent
           done
+          if [ -n "$forced" ]; then echo "forced=$forced" >>"$GITHUB_OUTPUT"; fi
           if [ -n "$wait_id" ]; then
             # Not a failure: the gate stays closed and shows the wait
             # (issue 782); chiptool-release-wait.yml re-runs this job when
@@ -1034,14 +1142,14 @@ jobs:
               echo "run_url=$wait_url"
               echo "left=$wait_left"
             } >>"$GITHUB_OUTPUT"
-            echo "::warning::pending, not failed: base commit run $wait_id in progress ($wait_url), jobs left: $wait_left -- this pull request is re-evaluated when that run ends. If anything else merges to main before then, the run on the new main cancels this one: update this pull request onto main, and the wait starts again on the new base commit"
+            echo "::warning::pending, not failed: base commit run $wait_id in progress ($wait_url), jobs left: $wait_left -- this pull request is re-evaluated when that run ends (the walk stopped at $stop${forced:+; paths that forced the wait: $forced}). If anything else merges to main before then, the run on the new main cancels this one: update this pull request onto main, and the wait starts again on the new base commit"
             exit 0
           fi
           if [ "${#failed[@]}" -eq 0 ] && [ "${#cancelled[@]}" -gt 0 ]; then
             echo "::error::no verdict, nothing failed: run(s) ${cancelled[*]} on the base commit $BASE were cancelled before they ended -- main has moved on (a merge's dispatch cancels the run on the commit before it). Update this release pull request onto main; its run then waits for the run on the new base commit"
             exit 1
           fi
-          echo "::error::no run in which every job above passed on the base commit $BASE or a documentation-only ancestor of it (commits looked at: ${walked[*]}; stopped at $stop; runs looked at: ${looked[*]:-none}; failed: $(printf '%s ' "${failed[@]:-none}")); dispatch chiptool.yml without families and without update_fixtures on main while main is $BASE, or wait for the nightly run"
+          echo "::error::no run in which every job above passed on the base commit $BASE or an ancestor it may take one from (documentation only, or no path the long group exercises; commits looked at: ${walked[*]}; stopped at $stop; runs looked at: ${looked[*]:-none}; failed: $(printf '%s ' "${failed[@]:-none}")); dispatch chiptool.yml without families and without update_fixtures on main while main is $BASE, or wait for the nightly run"
           exit 1
 
   # The required status check for the certification families. Branch
@@ -1106,11 +1214,13 @@ jobs:
           LONG_VERDICT: ${{ needs.long-on-base.outputs.verdict }}
           LONG_RUN_URL: ${{ needs.long-on-base.outputs.run_url }}
           LONG_LEFT: ${{ needs.long-on-base.outputs.left }}
+          LONG_BASIS: ${{ needs.long-on-base.outputs.basis }}
           SHAPE: ${{ needs.changes.outputs.release_shape }}
         run: |
           echo "code touched: $CHANGES; certification families: $FAMILIES; Go-TH groups: $GOCERT"
           if [ "$RELEASE" = "true" ]; then
             echo "release pull request: suite $SUITE, control leg $CONTROL, BLE-Wi-Fi leg $BLE_WIFI, BLE cases leg $BLE_CASES, nested modules $NESTED"
+            if [ -n "$LONG_BASIS" ]; then echo "verdicts on the base commit: $LONG_BASIS ($LONG_RUN_URL)"; fi
             # long-on-base passes with a verdict: `passed`, or `pending`
             # while the base commit's run is in progress (issue 782). A
             # job that passed without either is no verdict.

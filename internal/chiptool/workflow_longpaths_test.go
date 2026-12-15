@@ -1,0 +1,385 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package chiptool
+
+import (
+	"encoding/base64"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+// The path-scoped part of long-on-base (owner, 2026-12-15): a release
+// pull request may take `long` from an older first-parent ancestor's
+// passed run when the base commit changes no path the group exercises
+// from it. The list is long-exercised-paths.txt; the workflow reads it at
+// the base commit.
+
+const longPathsFile = "long-exercised-paths.txt"
+
+// longPathEntries returns the entries of long-exercised-paths.txt, as the
+// workflow reads them: `#` starts a comment, blanks are dropped.
+func longPathEntries(t *testing.T) (entries []string, text string) {
+	t.Helper()
+	data, err := os.ReadFile(longPathsFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range strings.Split(string(data), "\n") {
+		l, _, _ = strings.Cut(l, "#")
+		l = strings.Join(strings.Fields(l), "")
+		if l != "" {
+			entries = append(entries, l)
+		}
+	}
+	return entries, string(data)
+}
+
+// longPathCovers reports whether entry covers the repository path f, with
+// the workflow's exercised_by semantics: `dir/` below dir, `dir/*`
+// directly in dir, anything else that one file.
+func longPathCovers(entry, f string) bool {
+	if dir, ok := strings.CutSuffix(entry, "*"); ok && strings.HasSuffix(dir, "/") {
+		rest, in := strings.CutPrefix(f, dir)
+		return in && !strings.Contains(rest, "/")
+	}
+	if strings.HasSuffix(entry, "/") {
+		return strings.HasPrefix(f, entry)
+	}
+	return f == entry
+}
+
+// longOutside names, with the reason, the go-fabric packages the reference
+// daemon links that the `long` group does not exercise. A package the
+// daemon links must be covered by the list or match a prefix here, so a
+// new package on the daemon's path is classified before a release can
+// skip the wait over a change to it. The list's entries take precedence
+// (cluster/core/ is exercised, cluster/ otherwise not).
+var longOutside = map[string]string{
+	"client/":              "the initiator side (Binding, the time and WebRTC peers, the joint-fabric client); the DGGEN cases are answered by the DUT, never initiated by it",
+	"cluster/":             "the other clusters' servers; the DGGEN cases read the root endpoint",
+	"device/":              "the bridged device types; the DGGEN cases read the root endpoint",
+	"bdx/":                 "BDX transfers (OTA, diagnostic logs); no DGGEN case transfers anything",
+	"binding/":             "the Binding initiator; no DGGEN case writes a binding",
+	"thread/":              "Thread network commissioning and the border router; the DUT runs on IP, no Thread radio",
+	"dcl/":                 "the DCL client; the DUT's attestation is local",
+	"internal/dclguard/":   "the DCL client's guard",
+	"internal/dclseam/":    "the DCL client's seam",
+	"diag/":                "the diagnostics snapshot facade; no DGGEN case reads it",
+	"diagreport/":          "diagnostic reports (concept v14), recorded beside the request path",
+	"internal/diagrecord/": "the diagnostic reports' recorder",
+}
+
+// TestLongExercisedPaths holds long-exercised-paths.txt to the tree and to
+// the workflow: every entry exists (a rename cannot silently empty it), its
+// `# group:` line is the workflow's `long` group (a family added to the
+// group is read before the list is trusted again), and every go-fabric
+// package the reference daemon links is covered or named in longOutside.
+func TestLongExercisedPaths(t *testing.T) {
+	entries, text := longPathEntries(t)
+	if len(entries) == 0 {
+		t.Fatal(longPathsFile + " has no entries")
+	}
+	root := filepath.Join("..", "..")
+	for _, e := range entries {
+		switch {
+		case strings.HasSuffix(e, "/*"):
+			dir := filepath.Join(root, strings.TrimSuffix(e, "/*"))
+			files, err := os.ReadDir(dir)
+			if err != nil {
+				t.Errorf("entry %q: %v", e, err)
+				continue
+			}
+			regular := false
+			for _, f := range files {
+				regular = regular || f.Type().IsRegular()
+			}
+			if !regular {
+				t.Errorf("entry %q: no file directly in the directory", e)
+			}
+		case strings.HasSuffix(e, "/"):
+			if fi, err := os.Stat(filepath.Join(root, e)); err != nil || !fi.IsDir() {
+				t.Errorf("entry %q: no such directory (%v)", e, err)
+			}
+		default:
+			if fi, err := os.Stat(filepath.Join(root, e)); err != nil || !fi.Mode().IsRegular() {
+				t.Errorf("entry %q: no such file (%v)", e, err)
+			}
+		}
+		if strings.Contains(strings.TrimSuffix(e, "*"), "*") {
+			t.Errorf("entry %q: `*` only as `dir/*`", e)
+		}
+	}
+	for _, must := range []string{".github/workflows/chiptool.yml", "Makefile", "internal/chiptool/" + longPathsFile, "go.mod", "go.sum", "examples/reference-bridge/main.go", "cluster/core/general_diagnostics.go"} {
+		if !slicesAnyCovers(entries, must) {
+			t.Errorf("%s does not cover %s, which must disable the shortcut", longPathsFile, must)
+		}
+	}
+
+	group := regexp.MustCompile(`(?m)^# group: (long=[A-Za-z0-9,]+)$`).FindStringSubmatch(text)
+	if group == nil {
+		t.Fatalf("%s names no `# group: long=…` line", longPathsFile)
+	}
+	if !strings.Contains(chiptoolWorkflow(t), `"`+group[1]+`"`) {
+		t.Errorf("chiptool.yml's `long` group is not %q, the group %s was read for: read the new families' cases, extend the list, then its group line", group[1], longPathsFile)
+	}
+
+	goBin, err := exec.LookPath("go")
+	if err != nil {
+		t.Fatalf("go, which lists the reference daemon's packages, is not on PATH: %v", err)
+	}
+	const module = "thingfabric.dev/go-fabric"
+	cmd := exec.Command(goBin, "list", "-deps", "-f", `{{if .Module}}{{if eq .Module.Path "`+module+`"}}{{.ImportPath}}{{end}}{{end}}`, "./examples/reference-bridge") //nolint:gosec // the go tool on fixed arguments
+	cmd.Dir = root
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("go list: %v", err)
+	}
+	for _, pkg := range strings.Fields(string(out)) {
+		dir := strings.TrimPrefix(strings.TrimPrefix(pkg, module), "/")
+		probe := dir + "/x.go"
+		if slicesAnyCovers(entries, probe) {
+			continue
+		}
+		outside := false
+		for prefix := range longOutside {
+			outside = outside || strings.HasPrefix(probe, prefix)
+		}
+		if !outside {
+			t.Errorf("the reference daemon links %s, which %s neither covers nor longOutside names: classify it", pkg, longPathsFile)
+		}
+	}
+}
+
+func slicesAnyCovers(entries []string, f string) bool {
+	for _, e := range entries {
+		if longPathCovers(e, f) {
+			return true
+		}
+	}
+	return false
+}
+
+// TestWorkflowLongOnBasePathScoped runs long-on-base with the committed
+// path list at the base commit abc: past an ancestor the base commit
+// changes code from, the walk goes on while that code is outside the
+// list, and takes the first passed run, naming it; an exercised path, the
+// list, the workflow, the Makefile, an ancestor too old, the bound, the
+// release shape or a missing list keep the wait for the base commit.
+func TestWorkflowLongOnBasePathScoped(t *testing.T) {
+	if _, err := exec.LookPath("jq"); err != nil {
+		t.Fatalf("jq, which gh's --jq and the step run, is not on PATH: %v", err)
+	}
+	wf := chiptoolWorkflow(t)
+	script := runBlockAfter(t, wf, "  long-on-base:")
+	const families = `{"include":[{"group":"long","families":"DGGEN"}]}`
+	longJob := familiesJobName(t, wf, "long", false)
+	data, err := os.ReadFile(longPathsFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The contents API wraps its base64 at 60 columns.
+	enc := base64.StdEncoding.EncodeToString(data)
+	var wrapped strings.Builder
+	for len(enc) > 60 {
+		wrapped.WriteString(enc[:60] + "\n")
+		enc = enc[60:]
+	}
+	wrapped.WriteString(enc + "\n")
+	contents := `{"content":` + strconv.Quote(wrapped.String()) + `}`
+
+	jobs := func(conclusion string) string {
+		return `{"jobs":[{"name":` + strconv.Quote(longJob) + `,"conclusion":"` + conclusion + `"}]}`
+	}
+	run := func(id, status string) string {
+		return `{"workflow_runs":[{"id":` + id + `,"event":"schedule","status":"` + status + `","html_url":"https://example.invalid/runs/` + id + `"}]}`
+	}
+	commit := func(parent, date string) string {
+		return `{"parents":[{"sha":"` + parent + `"}],"commit":{"committer":{"date":"` + date + `"}}}`
+	}
+	files := func(names ...string) string {
+		fs := make([]string, 0, len(names))
+		for _, n := range names {
+			fs = append(fs, `{"filename":`+strconv.Quote(n)+`}`)
+		}
+		return `{"files":[` + strings.Join(fs, ",") + `]}`
+	}
+	many := make([]string, 300)
+	for i := range many {
+		many[i] = "controller/c" + strconv.Itoa(i) + ".go"
+	}
+	const day0, day1, day9 = "2026-12-15T12:00:00Z", "2026-12-14T12:00:00Z", "2026-12-06T12:00:00Z"
+	outside := []string{"CHANGELOG.md", "diagreport/report.go", "controller/pair.go", "cluster/energy/evse.go", ".github/workflows/ci.yml"}
+	// base: abc, its own run in progress; p1 one commit back.
+	with := func(m map[string]string) map[string]string {
+		f := map[string]string{
+			"contents.json":   contents,
+			"commit-abc.json": commit("p1", day0),
+			"runs-abc.json":   run("30", "in_progress"), "30.json": `{"jobs":[]}`,
+		}
+		for k, v := range m {
+			f[k] = v
+		}
+		return f
+	}
+	for _, tc := range []struct {
+		name     string
+		shape    string
+		fixtures map[string]string
+		want     int
+		verdict  string
+		says     string // printed, or in an output value
+	}{
+		{"outside paths only, ancestor passed", "false", with(map[string]string{
+			"commit-p1.json": commit("p2", day1), "compare-p1.json": files(outside...),
+			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),
+		}), 0, "passed", "accepted: no exercised path changed since p1"},
+		{"outside paths only, two commits back", "false", with(map[string]string{
+			"commit-p1.json": commit("p2", day1), "compare-p1.json": files("controller/pair.go"),
+			"commit-p2.json": commit("p3", day1), "compare-p2.json": files("controller/pair.go", "diagreport/report.go"),
+			"runs-p2.json": run("32", "completed"), "32.json": jobs("success"),
+		}), 0, "passed", "accepted: no exercised path changed since p2"},
+		{"another cluster's server, beside cluster/*", "false", with(map[string]string{
+			"commit-p1.json": commit("p2", day1), "compare-p1.json": files("cluster/energy/evse.go", "cluster/spec_notes.md"),
+			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),
+		}), 0, "passed", "since p1"},
+		{"exercised path changed: wait for the base commit", "false", with(map[string]string{
+			"commit-p1.json": commit("p2", day1), "compare-p1.json": files("controller/pair.go", "cluster/core/general_diagnostics.go"),
+			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),
+		}), 0, "pending", "cluster/core/general_diagnostics.go"},
+		{"cluster/* covers a file directly in cluster/", "false", with(map[string]string{
+			"commit-p1.json": commit("p2", day1), "compare-p1.json": files("cluster/globals.go"),
+			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),
+		}), 0, "pending", "cluster/globals.go"},
+		{"exercised path changed, no base run", "false", map[string]string{
+			"contents.json": contents, "commit-abc.json": commit("p1", day0),
+			"commit-p1.json": commit("p2", day1), "compare-p1.json": files("store/store.go"),
+			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),
+		}, 1, "", "store/store.go"},
+		{"the path list changed", "false", with(map[string]string{
+			"commit-p1.json": commit("p2", day1), "compare-p1.json": files("internal/chiptool/" + longPathsFile),
+			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),
+		}), 0, "pending", longPathsFile},
+		{"the workflow changed", "false", with(map[string]string{
+			"commit-p1.json": commit("p2", day1), "compare-p1.json": files(".github/workflows/chiptool.yml"),
+			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),
+		}), 0, "pending", "chiptool.yml"},
+		{"the Makefile (image pin) changed", "false", with(map[string]string{
+			"commit-p1.json": commit("p2", day1), "compare-p1.json": files("Makefile"),
+			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),
+		}), 0, "pending", "Makefile"},
+		{"go.sum changed", "false", with(map[string]string{
+			"commit-p1.json": commit("p2", day1), "compare-p1.json": files("go.sum"),
+			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),
+		}), 0, "pending", "go.sum"},
+		{"300 files count as exercised", "false", with(map[string]string{
+			"commit-p1.json": commit("p2", day1), "compare-p1.json": files(many...),
+			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),
+		}), 0, "pending", "300 files or more"},
+		{"ancestor failed, an older one passed", "false", with(map[string]string{
+			"commit-p1.json": commit("p2", day1), "compare-p1.json": files("controller/pair.go"),
+			"runs-p1.json": run("31", "completed"), "31.json": jobs("failure"),
+			"commit-p2.json": commit("p3", day1), "compare-p2.json": files("controller/pair.go"),
+			"runs-p2.json": run("32", "completed"), "32.json": jobs("success"),
+		}), 0, "passed", "since p2"},
+		{"ancestor failed, nothing older", "false", map[string]string{
+			"contents.json": contents, "commit-abc.json": commit("p1", day0),
+			"commit-p1.json": commit("", day1), "compare-p1.json": files("controller/pair.go"),
+			"runs-p1.json": run("31", "completed"), "31.json": jobs("failure"),
+		}, 1, "", "run 31 on p1"},
+		{"past the bound", "false", with(map[string]string{
+			"commit-p1.json": commit("p2", day1), "compare-p1.json": files("controller/pair.go"),
+			"commit-p2.json": commit("p3", day1), "compare-p2.json": files("controller/pair.go"),
+			"commit-p3.json": commit("p4", day1), "compare-p3.json": files("controller/pair.go"),
+			"commit-p4.json": commit("p5", day1), "compare-p4.json": files("controller/pair.go"),
+			"runs-p4.json": run("34", "completed"), "34.json": jobs("success"),
+		}), 0, "pending", "bound of 4 commits"},
+		{"older than the age bound", "false", with(map[string]string{
+			"commit-p1.json": commit("p2", day9), "compare-p1.json": files("controller/pair.go"),
+			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),
+		}), 0, "pending", "days older than the base commit"},
+		{"no path list at the base commit", "false", map[string]string{
+			"commit-abc.json": commit("p1", day0), "runs-abc.json": run("30", "in_progress"), "30.json": `{"jobs":[]}`,
+			"commit-p1.json": commit("p2", day1), "compare-p1.json": files("controller/pair.go"),
+			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),
+		}, 0, "pending", "controller/pair.go"},
+		{"a list that ends in a comment", "false", with(map[string]string{
+			"contents.json":  `{"content":"` + base64.StdEncoding.EncodeToString([]byte("store/\n\n# the end\n")) + `"}`,
+			"commit-p1.json": commit("p2", day1), "compare-p1.json": files("controller/pair.go"),
+			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),
+		}), 0, "passed", "since p1"},
+		{"documentation only still says so", "false", with(map[string]string{
+			"commit-p1.json": commit("p2", day1), "compare-p1.json": files("CHANGELOG.md"),
+			"runs-p1.json": run("31", "completed"), "31.json": jobs("success"),
+		}), 0, "passed", "documentation only"},
+		{"the base commit's own run", "false", map[string]string{
+			"contents.json": contents, "commit-abc.json": commit("p1", day0),
+			"runs-abc.json": run("30", "completed"), "30.json": jobs("success"),
+		}, 0, "passed", "passed on the base commit abc"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, out, printed := runLongOnBase(t, wf, script, tc.shape, families, tc.fixtures)
+			if got != tc.want {
+				t.Errorf("exit %d, want %d", got, tc.want)
+			}
+			if v := outputValue(out, "verdict"); v != tc.verdict {
+				t.Errorf("verdict %q, want %q (output %q)", v, tc.verdict, out)
+			}
+			if !strings.Contains(printed+out, tc.says) {
+				t.Errorf("neither the step's log nor its outputs say %q", tc.says)
+			}
+			switch tc.verdict {
+			case "passed":
+				if outputValue(out, "basis") == "" || !strings.HasPrefix(outputValue(out, "run_url"), "https://example.invalid/runs/") {
+					t.Errorf("a passed verdict does not name its basis and run: %q", out)
+				}
+			case "pending":
+				if outputValue(out, "run_id") != "30" {
+					t.Errorf("a pending verdict does not wait for the base commit's run 30: %q", out)
+				}
+			}
+		})
+	}
+}
+
+// TestWorkflowLongOnBaseReleaseShapeNotPathScoped: in release shape every
+// leg is read on the base commit, and the legs exercise everything — the
+// path list does not widen that walk.
+func TestWorkflowLongOnBaseReleaseShapeNotPathScoped(t *testing.T) {
+	if _, err := exec.LookPath("jq"); err != nil {
+		t.Fatalf("jq, which gh's --jq and the step run, is not on PATH: %v", err)
+	}
+	wf := chiptoolWorkflow(t)
+	script := runBlockAfter(t, wf, "  long-on-base:")
+	const families = `{"include":[{"group":"long","families":"DGGEN"}]}`
+	names := []string{
+		"chip-tool commissions the reference daemon",
+		"chip-tool control leg (CHIP app, no go-fabric)",
+		"chip-tool commissions over BLE onto Wi-Fi (chip's mocks)",
+		"certification cases commissioning over BLE onto Wi-Fi (chip's mocks)",
+		"Go-TH certification cases (gocert-cadmin)",
+		"Go-TH certification cases (gocert-dd)",
+		"Go-TH certification cases (gocert-rest)",
+		familiesJobName(t, wf, "long", false),
+	}
+	js := make([]string, 0, len(names))
+	for _, n := range names {
+		js = append(js, `{"name":`+strconv.Quote(n)+`,"conclusion":"success"}`)
+	}
+	fixtures := map[string]string{
+		"contents.json":   `{"content":"` + base64.StdEncoding.EncodeToString([]byte("store/\n")) + `"}`,
+		"commit-abc.json": `{"parents":[{"sha":"p1"}],"commit":{"committer":{"date":"2026-12-15T12:00:00Z"}}}`,
+		"commit-p1.json":  `{"parents":[],"commit":{"committer":{"date":"2026-12-14T12:00:00Z"}}}`,
+		"compare-p1.json": `{"files":[{"filename":"controller/pair.go"}]}`,
+		"runs-p1.json":    `{"workflow_runs":[{"id":31,"event":"schedule","status":"completed","html_url":"https://example.invalid/runs/31"}]}`,
+		"31.json":         `{"jobs":[` + strings.Join(js, ",") + `]}`,
+	}
+	if got, _, printed := runLongOnBase(t, wf, script, "true", families, fixtures); got != 1 || !strings.Contains(printed, "controller/pair.go") {
+		t.Errorf("exit %d, want 1, stopping at controller/pair.go", got)
+	}
+}

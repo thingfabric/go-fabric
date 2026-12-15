@@ -26,7 +26,17 @@ In CI (`.github/workflows/chiptool.yml`) the nightly run covers every family.
 A release pull request (head branch `release/*`) runs that same full set —
 every family group (`long`, whose one case TC-DGGEN-2.1 waits 3 h 10 min by
 design, by its result on the pull request's base commit from a nightly or
-dispatched run, when the pull request changes documentation only), the
+dispatched run, when the pull request changes documentation only — or by the
+passed run of an older commit on `main`, at most 7 days and 50 commits back,
+when nothing between that commit and the base commit touches a path the
+`long` group exercises: the General Diagnostics server and the node's
+persisted counters, the store, the clock, commissioning, sessions,
+transport, the interaction model, the bridge, the reference daemon, the
+harness, the CHIP image pin, `go.mod`/`go.sum` and the workflow itself,
+listed in
+[`internal/chiptool/long-exercised-paths.txt`](../internal/chiptool/long-exercised-paths.txt);
+a merge that changes only the controller, diagnostic reports or another
+cluster's server no longer makes the next release wait for a new run), the
 chip-tool suite, the Go-TH groups (`gocert-cadmin`,
 `gocert-dd`, `gocert-rest`), the control leg, the BLE-Wi-Fi leg and the BLE
 cases leg — and, beyond it, the nested modules' release shape (`make
