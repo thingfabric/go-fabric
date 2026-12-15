@@ -137,7 +137,7 @@ func TestOTABookProviderPeersApart(t *testing.T) {
 	b, clk, ended := newTestBook(diagreport.OTASideProvider)
 	a, z := OTAKey{Fabric: 1, Node: 0xA}, OTAKey{Fabric: 2, Node: 0xA}
 	vid, pid := uint16(0xFFF1), uint16(0x8001)
-	b.Sink(pairsignal.Event{Kind: pairsignal.OTALookup, VendorID: vid, ProductID: pid, Version: 1, Cause: "timeout", Duration: 5 * time.Second, DebugText: "context deadline exceeded"})
+	b.Sink(pairsignal.Event{Kind: pairsignal.OTALookup, VendorID: vid, ProductID: pid, Version: 1, Cause: "timeout", Duration: 5 * time.Second, Bound: 5 * time.Second, DebugText: "context deadline exceeded"})
 	b.Sink(pairsignal.Event{Kind: pairsignal.OTAReason, Cause: pairsignal.OTANoConsent, FabricIndex: 1, PeerNodeID: 0xA})
 	b.Sink(pairsignal.Event{Kind: pairsignal.OTAQuery, FabricIndex: 1, PeerNodeID: 0xA, HasStatus: true, Status: 2, Cause: diagreport.ReasonNoImage, Version: 1, VendorID: vid, ProductID: pid})
 	b.Sink(pairsignal.Event{Kind: pairsignal.OTAQuery, FabricIndex: 2, PeerNodeID: 0xA, HasStatus: true, Status: 2, Cause: diagreport.ReasonNoImage, Version: 1, VendorID: vid, ProductID: pid})
@@ -148,6 +148,8 @@ func TestOTABookProviderPeersApart(t *testing.T) {
 	}
 	if rz.Diagnosis.Code != diagreport.CodeOTADCLUnreachable || len(rz.OTA.Lookups) != 1 {
 		t.Errorf("fabric 2: %q with %d lookups, want the ledger unreachable", rz.Diagnosis.Code, len(rz.OTA.Lookups))
+	} else if rz.OTA.Lookups[0].BoundMS != 5000 {
+		t.Errorf("lookup bound %d ms, want the signal's 5000", rz.OTA.Lookups[0].BoundMS)
 	}
 	if ra.OTA.Consent != "none" || rz.OTA.Consent != "" {
 		t.Errorf("consent: %q and %q", ra.OTA.Consent, rz.OTA.Consent)

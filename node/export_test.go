@@ -5,6 +5,7 @@ package node
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	jointfabricadministrator "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
@@ -181,6 +182,14 @@ func ReachEvicted(n *Node, id datatype.SessionID, cause operational.EvictionCaus
 
 // ReachSessionClosed hands the reachability recorder a session's close.
 func ReachSessionClosed(n *Node, info SessionInfo) { n.reachRec.sessionClosed(info) }
+
+// HoldCommandQueue holds n's command recorder's queue until release is
+// called: signals handed to it meanwhile wait, as on a slow machine.
+func HoldCommandQueue(n *Node) (release func()) {
+	ch := make(chan struct{})
+	n.cmdRec.queue.run(func() { <-ch })
+	return sync.OnceFunc(func() { close(ch) })
+}
 
 // CommandSignal hands e to n's command recorder, as the bridge does.
 func CommandSignal(n *Node, e pairsignal.Event) { n.cmdRec.signal(e) }

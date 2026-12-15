@@ -513,16 +513,21 @@ func TestNodeCommandFabricRemoved(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fabrictest.Invoke(ctx, b, ep, onCmd()); err != nil {
+	if _, err := fabrictest.Invoke(ctx, p, ep, onCmd()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fabrictest.Invoke(ctx, p, ep, onCmd()); err != nil {
+	// Fabric B's command still waits on the recorder's queue when the
+	// fabric is removed: its entry must not outlive the removal.
+	release := node.HoldCommandQueue(p.Device.Node())
+	defer release()
+	if _, err := fabrictest.Invoke(ctx, b, ep, onCmd()); err != nil {
 		t.Fatal(err)
 	}
 	bi := fabricIndexOf(t, b)
 	if err := p.Device.Act(func(n *node.Node) error { return n.RemoveFabric(context.Background(), bi) }); err != nil {
 		t.Fatal(err)
 	}
+	release()
 	r, err := p.Device.Node().DiagnoseCommand(ctx, ep, time.Time{})
 	if err != nil {
 		t.Fatal(err)

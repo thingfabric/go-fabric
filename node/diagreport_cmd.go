@@ -664,12 +664,20 @@ func (rec *cmdRecorder) endpointsGone(served *endpoint.Topology) {
 
 // fabricGone drops a removed fabric's subscriptions, entries and watches:
 // a later fabric at the same index inherits none of them, and the values
-// its requests carried (a label, a network name) leave with it.
+// its requests carried (a label, a network name) leave with it. It drops
+// them at once and again on the queue: an interaction of the fabric
+// answered before the removal may still wait there, and the queue runs
+// it before the second drop — a later fabric's requests come after.
 func (rec *cmdRecorder) fabricGone(fabric datatype.FabricIndex) {
 	if rec == nil {
 		return
 	}
-	f := uint8(fabric)
+	rec.dropFabric(uint8(fabric))
+	rec.queue.run(func() { rec.dropFabric(uint8(fabric)) })
+}
+
+// dropFabric is fabricGone's drop.
+func (rec *cmdRecorder) dropFabric(f uint8) {
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
 	for id, s := range rec.subs {

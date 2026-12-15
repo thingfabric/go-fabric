@@ -49,7 +49,7 @@ func (m *Manager) signalLookup(vid datatype.VendorID, pid uint16, current, found
 	if sink == nil {
 		return
 	}
-	e := pairsignal.Event{At: m.clock.Now(), Kind: pairsignal.OTALookup, VendorID: uint16(vid), ProductID: pid, Version: current, Duration: took}
+	e := pairsignal.Event{At: m.clock.Now(), Kind: pairsignal.OTALookup, VendorID: uint16(vid), ProductID: pid, Version: current, Duration: took, Bound: dcl.DefaultTimeout}
 	var re *dcl.ResponseError
 	var ne net.Error
 	switch {

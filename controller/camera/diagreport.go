@@ -477,7 +477,7 @@ func splitHostPort(s string) (host, port string, err error) {
 	if strings.HasPrefix(s, "[") {
 		end := strings.Index(s, "]")
 		if end < 0 {
-			return "", "", errors.New("unclosed bracket")
+			return "", "", errors.New("camera: unclosed bracket")
 		}
 		host, rest := s[1:end], s[end+1:]
 		if !strings.HasPrefix(rest, ":") {
@@ -487,7 +487,7 @@ func splitHostPort(s string) (host, port string, err error) {
 	}
 	i := strings.LastIndex(s, ":")
 	if i < 0 {
-		return "", "", errors.New("no port")
+		return "", "", errors.New("camera: no port")
 	}
 	if _, err := strconv.ParseUint(s[i+1:], 10, 16); err != nil {
 		return "", "", err

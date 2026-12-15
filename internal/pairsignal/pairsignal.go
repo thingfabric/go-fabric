@@ -305,6 +305,8 @@ type Event struct {
 	Expires     time.Time
 	Cumulative  time.Time
 	Duration    time.Duration
+	// Bound is the limit Duration ran against: an OTA lookup's timeout.
+	Bound time.Duration
 	// Versions, MTU, LinkMTU, Window and SegmentSize are a BTP event's.
 	Versions    []int
 	MTU         int
