@@ -164,7 +164,7 @@ func (r *Responder) stepLocked(e *entry, run *broadcastRun) {
 	r.broadcastLocked(e)
 	run.timer = r.clock.Load().AfterFunc(interval, func() {
 		r.mu.Lock()
-		defer r.mu.Unlock()
+		defer r.unlock()
 		r.stepLocked(e, run)
 	})
 }
@@ -213,7 +213,7 @@ func (r *Responder) announceLocked(keys []string, all bool) {
 		r.pending = p
 		r.clock.Load().AfterFunc(0, func() {
 			r.mu.Lock()
-			defer r.mu.Unlock()
+			defer r.unlock()
 			r.sendAnnouncementLocked(p)
 		})
 	}

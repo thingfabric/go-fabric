@@ -25,6 +25,25 @@ type Kind string
 const (
 	// KindPairing is one pairing attempt ([Report].Pairing).
 	KindPairing Kind = "pairing"
+	// KindReachability is one peer's reachability record
+	// ([Report].Reachability): on the device side a fabric, on the
+	// controller a commissioned node.
+	KindReachability Kind = "reachability"
+	// KindComposition is the device side's record of its composition
+	// changes and their delivery ([Report].Composition).
+	KindComposition Kind = "composition"
+	// KindCommand is the device side's record of the Invokes and Writes
+	// one endpoint received ([Report].Command).
+	KindCommand Kind = "command"
+	// KindOTA is one software update attempt ([Report].OTA), on the side
+	// this module played: provider or requestor.
+	KindOTA Kind = "ota"
+	// KindCamera is one camera stream session the controller opened
+	// ([Report].Camera).
+	KindCamera Kind = "camera"
+	// KindStartup is one start of a node or a controller, or a self-test
+	// of a running one ([Report].Startup).
+	KindStartup Kind = "startup"
 )
 
 // Role is the side a report was recorded on.
@@ -87,8 +106,24 @@ type Report struct {
 	Module Module `json:"module"`
 	// Environment is the host the operation ran on.
 	Environment Environment `json:"environment"`
-	// Pairing is the body of a [KindPairing] report.
+	// Pairing is the body of a [KindPairing] report the controller
+	// recorded.
 	Pairing *Pairing `json:"pairing,omitempty"`
+	// Commissionee is the body of a [KindPairing] report the device side
+	// recorded ([RoleDevice]).
+	Commissionee *Commissionee `json:"commissionee,omitempty"`
+	// Reachability is the body of a [KindReachability] report.
+	Reachability *Reachability `json:"reachability,omitempty"`
+	// Composition is the body of a [KindComposition] report.
+	Composition *Composition `json:"composition,omitempty"`
+	// Command is the body of a [KindCommand] report.
+	Command *CommandRecord `json:"command,omitempty"`
+	// OTA is the body of a [KindOTA] report.
+	OTA *OTARecord `json:"ota,omitempty"`
+	// Camera is the body of a [KindCamera] report.
+	Camera *CameraSession `json:"camera,omitempty"`
+	// Startup is the body of a [KindStartup] report.
+	Startup *Startup `json:"startup,omitempty"`
 	// Steps are the operation's timeline: its steps in the order they
 	// started.
 	Steps []Step `json:"steps"`
@@ -102,7 +137,7 @@ type Report struct {
 	// Findings are the results of active probes the operation ran
 	// (concept v14 §I.4: multicast loopback, the own DNS-SD record, port
 	// binding, clock, DCL), each with its own code and steps beside the
-	// Diagnosis. No kind of this release probes.
+	// Diagnosis. A [KindReachability] report carries its probes here.
 	Findings []Finding `json:"findings,omitempty"`
 	// Fabrics are the fabrics the report concerns, each mapped to its
 	// ecosystem by vendor id (concept v14 §I.5), so a step can name the
@@ -560,6 +595,9 @@ func (r *Report) Summary() Summary {
 	}
 	if r.Pairing != nil {
 		s.VendorID, s.ProductID = r.Pairing.Input.VendorID, r.Pairing.Input.ProductID
+	}
+	if r.OTA != nil {
+		s.VendorID, s.ProductID = r.OTA.VendorID, r.OTA.ProductID
 	}
 	return s
 }

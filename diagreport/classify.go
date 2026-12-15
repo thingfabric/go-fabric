@@ -66,13 +66,28 @@ func ClassifierOf(k Kind) (Classifier, bool) {
 	return c, ok
 }
 
-var classifiers = map[Kind]Classifier{KindPairing: pairingClassifier{}}
+var classifiers = map[Kind]Classifier{
+	KindPairing: pairingClassifier{}, KindReachability: reachabilityClassifier{},
+	KindComposition: compositionClassifier{}, KindCommand: commandClassifier{},
+	KindOTA: otaClassifier{}, KindCamera: cameraClassifier{}, KindStartup: startupClassifier{},
+}
+
+// recordKinds are the kinds whose classifier reads a successful report
+// too: a rolling record, which holds the incident it recovered from, and
+// an update or a stream session, whose outcome alone does not say whether
+// something went wrong on the way (a refused signal, a retried transfer),
+// and a start, which may have run degraded.
+var recordKinds = map[Kind]bool{KindReachability: true, KindComposition: true, KindCommand: true, KindOTA: true, KindCamera: true, KindStartup: true}
 
 // Classify is r's diagnosis by its kind's classifier ([ClassifierOf]). A
-// successful operation is the zero Diagnosis; a kind without a
-// classifier is [CodeInternal]. It is a pure function of r.
+// successful operation is the zero Diagnosis — except a rolling record
+// (a reachability, composition or command report) or an ota or camera
+// report, whose classifier also reads a successful record for the incident it recovered from (a
+// restart, a moved address, a lost session, a change in use), and a
+// startup report, whose start may have run degraded; a kind
+// without a classifier is [CodeInternal]. It is a pure function of r.
 func Classify(r *Report) Diagnosis {
-	if r == nil || r.Outcome == OutcomeSucceeded {
+	if r == nil || (r.Outcome == OutcomeSucceeded && !recordKinds[r.Kind]) {
 		return Diagnosis{}
 	}
 	c, ok := ClassifierOf(r.Kind)
@@ -95,6 +110,13 @@ type pairingClassifier struct{}
 func (pairingClassifier) Kind() Kind { return KindPairing }
 
 func (pairingClassifier) Classify(r *Report) Diagnosis {
+	if r.Role == RoleDevice {
+		code, ev, extra := classifyCommissionee(r)
+		d := Describe(code)
+		d.Steps = append(d.Steps, extra...)
+		d.Evidence = ev
+		return d
+	}
 	code, ev := classify(r)
 	d := Describe(code)
 	d.Evidence = ev

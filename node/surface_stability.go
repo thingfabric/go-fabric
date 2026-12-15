@@ -195,9 +195,15 @@ func (n *Node) announceSurface(ctx context.Context) {
 	n.announceMu.Lock()
 	defer n.announceMu.Unlock()
 	var drifts []surfaceDrift
+	// The composition record's first assembly is judged against what the
+	// run before persisted (diagreport_comp.go): the device types of each
+	// endpoint with a persisted surface, and the root's version before
+	// this announcement raises it.
+	seed := n.compRec.startSeed(topo)
 	for _, e := range assembledSurface(topo) {
 		after := e.surface.Digest()
 		before, prev, ok, err := n.persisted.loadSurface(ctx, e.storeKey)
+		seed.add(uint16(e.ep.ID), &e.surface, prev, err == nil && ok)
 		switch {
 		case err != nil:
 			// Neither a first assembly nor a known surface: nothing is

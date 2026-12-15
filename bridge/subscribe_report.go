@@ -21,6 +21,7 @@ import (
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -120,6 +121,7 @@ func (b *Bridge) reportSubscription(ctx context.Context, sub *subscription.Subsc
 	defer endAbort()
 	target.abort = abort
 
+	generated := b.clk().Now()
 	report := im.ReportData{
 		HasSubscription: true,
 		SubscriptionID:  sub.ID,
@@ -137,7 +139,7 @@ func (b *Bridge) reportSubscription(ctx context.Context, sub *subscription.Subsc
 	// db021da0 (the keep-alive's `suppressResponse: false`, "Requested so
 	// the peer's INVALID_SUBSCRIPTION answer (Core § 8.5) is read on every
 	// transport") and :938-950 (an error status ends it).
-	freshExch, sent := b.deliverOngoingReport(sub, target, report, &owedReport{paths: paths}, "report")
+	freshExch, sent := b.deliverOngoingReport(sub, target, report, &owedReport{paths: paths, generated: generated}, "report")
 	if !sent {
 		return
 	}
@@ -164,6 +166,7 @@ func (b *Bridge) endIfSubjectReadsNothing(ctx context.Context, dispatcher im.Dis
 	b.resetFailedUpdates(sub.ID)
 	b.reports.access.Delete(sub.ID)
 	b.forgetReportExchange(sub.ID)
+	b.signalSubscription(pairsignal.SubscriptionEnding, sub.ID, "subject-reads-nothing", 0)
 	if m := b.subscriptionManagerLocked(); m != nil {
 		_ = m.Close(sub.ID) // ErrNotFound is fine — racing with peer Close
 	}
@@ -496,6 +499,7 @@ func (b *Bridge) reportSubscriptionFlush(ctx context.Context, sub *subscription.
 		SubscriptionID:  sub.ID,
 	}
 	// One flush report is one request (review E17, finding 138).
+	generated := b.clk().Now()
 	dispatcher := b.requestDispatcher()
 	if dispatcher != nil && len(paths) > 0 {
 		report.Reports = b.subscriptionAttributeReports(ctx, dispatcher, target, sub, paths)
@@ -545,7 +549,7 @@ func (b *Bridge) reportSubscriptionFlush(ctx context.Context, sub *subscription.
 	// The flushed chunks are untracked, so no counter comes back and no
 	// counter→subscription entry is owed: nothing retransmits them, and
 	// their acks find no entry (outboundReliableTracker.Ack is a no-op).
-	b.noteUpdateDelivered(sub.ID)
+	b.noteUpdateDelivered(sub.ID, partsListEndpoints(paths), generated)
 	b.rememberReportExchange(sub.ID, target.sessionID, freshExch)
 	b.releaseReportOfClosed(sub)
 	b.logger.Debug("matter.tx.subscribe.flush",
@@ -652,6 +656,7 @@ func (b *Bridge) noteSubscriptionSendError(subID uint32, op string, err error) {
 	// Cap reached — the routing target is dropped; evict the subscription
 	// from the manager so the engine stops ticking a dead subscription.
 	b.forgetReportExchange(subID)
+	b.signalSubscription(pairsignal.SubscriptionEnding, subID, "report-unacknowledged", failures)
 	if m := b.subscriptionManagerLocked(); m != nil {
 		_ = m.Close(subID) // ErrNotFound is fine — racing with peer or ACK-pump Close
 	}
@@ -679,10 +684,18 @@ func (b *Bridge) resetFailedUpdates(subID uint32) {
 // failed updates starts again — matter.js ServerSubscription.ts:555-557 at
 // db021da0 resets #sendUpdateErrorCounter once #sendUpdateMessage
 // returned, which is after the peer's Success StatusResponse.
-func (b *Bridge) noteUpdateDelivered(subID uint32) {
+//
+// parts are the endpoints whose Descriptor PartsList the update carried,
+// generated when its data was read: the device side's composition report
+// takes it as the delivery of a composition change made before generated
+// (fact note §A.4).
+func (b *Bridge) noteUpdateDelivered(subID uint32, parts []uint16, generated time.Time) {
 	b.reports.updateMu.Lock()
-	defer b.reports.updateMu.Unlock()
 	b.reports.sendErrorCount.Delete(subID)
+	b.reports.updateMu.Unlock()
+	if b.pairSignalsOn() {
+		b.pairSignal(pairsignal.Event{Kind: pairsignal.ReportDelivered, SubscriptionID: subID, Parts: parts, Generated: generated})
+	}
 }
 
 // owedReport is what an ongoing report owes its subscription until the
@@ -691,7 +704,10 @@ func (b *Bridge) noteUpdateDelivered(subID uint32) {
 // [reporter.counterOwner] under the report's last message's counter
 // while its reporter waits ([Bridge.deliverOngoingReport]).
 type owedReport struct {
-	subID      uint32
+	subID uint32
+	// generated is when the report's data was read: the device side's
+	// composition report compares it with a composition change's time.
+	generated  time.Time
 	exchangeID datatype.ExchangeID // the report's exchange, whose wait the ACK pump ends
 	paths      []im.ConcreteAttributePath
 	eventsFrom datatype.EventNumber
@@ -809,7 +825,7 @@ func (b *Bridge) deliverOngoingReport(sub *subscription.Subscription, target sub
 		b.noteSubscriptionSendError(sub.ID, op, fmt.Errorf("%w: exchange %d", errChunkAnswerUndecodable, exch))
 		owed.requeue(sub)
 	case answered && status.IsSuccess():
-		b.noteUpdateDelivered(sub.ID)
+		b.noteUpdateDelivered(sub.ID, partsListEndpoints(owed.paths), owed.generated)
 		b.releaseReportOfClosed(sub)
 		return exch, true
 	case answered:
@@ -1008,6 +1024,7 @@ func (b *Bridge) closeRefusedSubscription(subID uint32, exchangeID datatype.Exch
 	b.reports.targets.Delete(subID)
 	b.resetFailedUpdates(subID)
 	b.forgetReportExchange(subID)
+	b.signalSubscription(pairsignal.SubscriptionEnding, subID, "peer-refused", 0)
 	if m := b.subscriptionManagerLocked(); m != nil {
 		_ = m.Close(subID) // ErrNotFound is fine — racing with peer Close
 	}

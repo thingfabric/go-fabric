@@ -59,7 +59,8 @@ var ErrScrubIncomplete = errors.New("store: erased, but the scrub did not finish
 
 // Erase empties every matter_* table in one transaction and seeds the rows
 // the schema seeds — every INSERT OR IGNORE of [Schema]: the next fabric
-// index and the diagnostics row ([Eraser]) — then scrubs the file:
+// index and the diagnostics row ([Eraser]) — and the schema version stamp
+// ([SchemaVersion]), then scrubs the file:
 // a DELETE only unlinks rows, and their bytes — and those of every row a
 // plain delete removed earlier, RemoveFabric's among them — stay in the
 // database's free pages and in the write-ahead log. VACUUM rebuilds the
@@ -90,6 +91,10 @@ func (s *Store) Erase(ctx context.Context) error {
 		if _, err := tx.ExecContext(ctx, seed); err != nil {
 			return fmt.Errorf("store: erase: seed: %w", err)
 		}
+	}
+	// The erased store keeps the schema version it holds (Upgrade's stamp).
+	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO matter_metadata (key, value) VALUES (?, ?)`, metadataKeySchemaVersion, SchemaVersion); err != nil {
+		return fmt.Errorf("store: erase: seed: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("store: erase: %w", err)

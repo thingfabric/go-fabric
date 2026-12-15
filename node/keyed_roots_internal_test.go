@@ -62,7 +62,10 @@ func TestKeyedSettingRootsAreForgotten(t *testing.T) {
 		t.Fatalf("found %d dot-terminated constants %v; want at least the %d keyed roots", len(roots), roots, len(keyedSettingRoots))
 	}
 	for _, root := range roots {
-		if root == nonVolatileKeyRoot || root == endpointReservedKeyRoot {
+		// nodeReportKeys is the diagnostic report keeper's root: keyed by
+		// report id, not by an endpoint's key; FactoryReset erases it with
+		// the settings table.
+		if root == nonVolatileKeyRoot || root == endpointReservedKeyRoot || root == nodeReportKeys {
 			continue
 		}
 		if !slices.Contains(keyedSettingRoots, root) {

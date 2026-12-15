@@ -7,6 +7,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/internal/coreseam"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 )
 
 // The one-way seams that set the SpecificationVersion a BasicInformation
@@ -29,5 +30,33 @@ func init() {
 	}
 	coreseam.SetPartsListProvider = func(d *Descriptor, p func() []datatype.EndpointNumber) {
 		d.setPartsListProvider(p)
+	}
+	coreseam.ObserveFailSafe = func(g *GeneralCommissioning, sink pairsignal.Sink) {
+		if sink == nil {
+			g.pairSink.Store(nil)
+			return
+		}
+		g.pairSink.Store(&sink)
+	}
+	coreseam.ObserveWiFiConnect = func(w *WiFiNetworkCommissioning, sink pairsignal.Sink) {
+		if sink == nil {
+			w.pairSink.Store(nil)
+			return
+		}
+		w.pairSink.Store(&sink)
+	}
+	coreseam.ObserveOTAProvider = func(p *OTAProvider, sink pairsignal.Sink) {
+		if sink == nil {
+			p.diagSink.Store(nil)
+			return
+		}
+		p.diagSink.Store(&sink)
+	}
+	coreseam.ObserveOTARequestor = func(r *OTASoftwareUpdateRequestor, sink pairsignal.Sink) {
+		if sink == nil {
+			r.diagSink.Store(nil)
+			return
+		}
+		r.diagSink.Store(&sink)
 	}
 }

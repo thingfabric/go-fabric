@@ -5,7 +5,6 @@ package core
 
 import (
 	"bytes"
-	"encoding/hex"
 	"fmt"
 	"slices"
 	"sync"
@@ -216,6 +215,11 @@ func (a *OTAUpdateAttempt) end() {
 	}
 }
 
+// String names the attempt: version, node and fabric, and the update
+// token's length. The token itself is a capability — it authorises
+// ApplyUpdateRequest for the offered version — so, unlike matter.js's
+// OtaUpdateAttempt.toString (OtaUpdateAttempts.ts:132-135 at db91886c),
+// which prints it in hex, it is never printed: the string is logged.
 func (a *OTAUpdateAttempt) String() string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -229,7 +233,7 @@ func (a *OTAUpdateAttempt) stringLocked() string {
 	}
 	s += fmt.Sprintf(" of node %d on fabric %d", a.peer.NodeID, a.peer.FabricIndex)
 	if a.offered {
-		s += " (" + hex.EncodeToString(a.token) + ")"
+		s += fmt.Sprintf(" (token of %d bytes)", len(a.token))
 	}
 	return s
 }

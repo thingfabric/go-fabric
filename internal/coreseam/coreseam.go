@@ -51,4 +51,27 @@ var (
 	// consults on every PartsList read, in place of its static list; nil
 	// reverts to the static list. The server must not be nil.
 	SetPartsListProvider any
+	// ObserveFailSafe is func(*core.GeneralCommissioning,
+	// pairsignal.Sink): the server hands sink every arm, extension and
+	// end of its fail-safe, the end with its cause, outside its lock. The
+	// node's pairing recorder is its one user; nil removes it.
+	ObserveFailSafe any
+	// ObserveWiFiConnect is func(*core.WiFiNetworkCommissioning,
+	// pairsignal.Sink): the server hands sink each answer of its driver
+	// to a ConnectNetwork command, at the driver's return — before the
+	// attributes a rollback clears. The node's pairing recorder is its
+	// one user; nil removes it.
+	ObserveWiFiConnect any
+	// ObserveOTAProvider is func(*core.OTAProvider, pairsignal.Sink): the
+	// provider hands sink each answer of a QueryImage and an
+	// ApplyUpdateRequest with its reason, and each NotifyUpdateApplied,
+	// outside its locks. The ota recorders of the node and the controller
+	// are its users; nil removes it.
+	ObserveOTAProvider any
+	// ObserveOTARequestor is func(*core.OTASoftwareUpdateRequestor,
+	// pairsignal.Sink): the requestor hands sink its UpdateState
+	// transitions, its queries' and applies' ends, its download attempts
+	// and its events, outside its lock. The node's ota recorder is its one
+	// user; nil removes it.
+	ObserveOTARequestor any
 )

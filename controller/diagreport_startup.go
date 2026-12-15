@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package controller
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"time"
+
+	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/diagreport"
+	"thingfabric.dev/go-fabric/internal/diagrecord"
+	"thingfabric.dev/go-fabric/store"
+)
+
+// The controller's startup report (concept v14 §H row `startup`,
+// notes/reads/2026-12-14-fact-startup-report.md): one per New — its store,
+// its socket and the rest of its wiring — and one per self-test
+// ([Controller.DiagnoseStartup]). The database file is the host's
+// ([OpenDB]): a second process on it is refused there, before New, with
+// a [store.LockError].
+
+// settingLastKnownGood is the persisted last-known-good time the clock
+// check's floor rests on (diagrecord.LastKnownGood).
+const settingLastKnownGood = store.Setting(diagReportKeys + "last_known_good")
+
+// startEnv is the host as the controller's start report records it; a
+// test replaces it (envHook).
+func (c *Controller) startEnv() diagreport.Environment {
+	if c.envHook != nil {
+		return c.envHook()
+	}
+	return diagrecord.Environment("", false, c.injectedClock)
+}
+
+// listenStep records the operational socket's bind.
+func (c *Controller) listenStep(rec *diagrecord.StartRecorder, begun time.Time, listen string, err error) {
+	rec.Step(diagreport.StepNetwork, begun, err)
+	l := &diagreport.StartListen{Configured: listen, Network: "udp"}
+	if c.udp != nil {
+		l.Bound = c.udp.LocalAddr().String()
+	}
+	l.V6Only = diagrecord.V6OnlyDefault()
+	rec.Body(func(b *diagreport.Startup) { b.Listen = l })
+}
+
+// startFindings are the controller's start probes: the host's IPv6
+// addresses and the clock against its floor.
+func (c *Controller) startFindings(ctx context.Context, rec *diagrecord.StartRecorder, env diagreport.Environment) []diagreport.Finding {
+	build, source := diagrecord.BuildFloor()
+	var lkg time.Time
+	if c.st != nil {
+		lkg, _ = diagrecord.LastKnownGood(ctx, c.st, settingLastKnownGood, build)
+	}
+	clk, finding := diagrecord.ClockCheck(c.clock.Now(), build, source, lkg)
+	rec.Body(func(b *diagreport.Startup) { b.Clock = clk })
+	return []diagreport.Finding{diagrecord.IPv6Finding(env), finding}
+}
+
+// finishStart ends New's record: kept when the keeper exists, and on a
+// failed New carried by its error ([diagreport.ReportOf]).
+func (c *Controller) finishStart(ctx context.Context, rec *diagrecord.StartRecorder, err error) error {
+	env := c.startEnv()
+	if err == nil {
+		r := rec.Finish(diagreport.OutcomeSucceeded, "", env, c.startFindings(ctx, rec, env))
+		c.keepStartReport(ctx, r)
+		return nil
+	}
+	if !rec.Failed() {
+		rec.Step(diagreport.StepWiring, rec.Started(), err)
+	}
+	r := rec.Finish(diagreport.OutcomeFailed, err.Error(), env, c.startFindings(ctx, rec, env))
+	c.keepStartReport(ctx, r)
+	return &diagreport.Error{ReportID: r.ID, Err: err, Report: r}
+}
+
+// keepStartReport adds the host's sections and keeps r.
+func (c *Controller) keepStartReport(ctx context.Context, r *diagreport.Report) {
+	if c.reports == nil {
+		return
+	}
+	ctx = context.WithoutCancel(ctx)
+	r.Sections = c.reports.Sections(ctx, r)
+	c.reports.Add(ctx, r)
+}
+
+// DiagnoseStartup runs the startup self-test now and keeps its
+// [diagreport.KindStartup] report: the schema version, the socket the
+// controller listens on, the clock against its floor and the host's IPv6
+// addresses. A closed controller is [ErrClosed].
+func (c *Controller) DiagnoseStartup(ctx context.Context) (*DiagnosticReport, error) {
+	if _, ok := c.open(); !ok {
+		return nil, ErrClosed
+	}
+	if c.reports == nil {
+		return nil, diagreport.ErrNoRecorder
+	}
+	rec := diagrecord.NewStartRecorder(diagreport.RoleController, diagreport.TriggerSelfTest, c.clock.Now, nil)
+	rec.Body(func(b *diagreport.Startup) { b.Store = &diagreport.StartStore{SchemaVersion: store.SchemaVersion} })
+	c.listenStep(rec, rec.Now(), "", nil)
+	env := c.startEnv()
+	r := rec.Finish(diagreport.OutcomeSucceeded, "", env, c.startFindings(ctx, rec, env))
+	c.keepStartReport(ctx, r)
+	return r.Clone(), nil
+}
+
+// storeStep records the database's migration and the controller's stores.
+func storeStep(rec *diagrecord.StartRecorder, begun time.Time, err error) {
+	rec.Step(diagreport.StepStore, begun, err)
+	rec.Body(func(b *diagreport.Startup) {
+		b.Store = &diagreport.StartStore{SchemaVersion: store.SchemaVersion}
+		var le *store.LockError
+		if errors.As(err, &le) {
+			b.Store.LockedBy = le.PID
+		}
+	})
+}
+
+// openStateRecorded is openState recorded as the start's store step.
+func (c *Controller) openStateRecorded(ctx context.Context, cfg Config, log *slog.Logger, rec *diagrecord.StartRecorder) error {
+	begun := rec.Now()
+	err := c.openState(ctx, cfg, log)
+	storeStep(rec, begun, err)
+	return err
+}
+
+// openTransportsRecorded is openTransports recorded as the start's
+// network step.
+func (c *Controller) openTransportsRecorded(ctx context.Context, cfg Config, listen string, openNames func(*slog.Logger) (*DiscoveryNames, error), clk Clock, log *slog.Logger, rec *diagrecord.StartRecorder) (*peer.NetworkProfiles, error) {
+	begun := rec.Now()
+	networks, err := c.openTransports(ctx, cfg, listen, openNames, clk, log)
+	c.listenStep(rec, begun, listen, err)
+	return networks, err
+}

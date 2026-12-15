@@ -25,6 +25,7 @@ import (
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
 	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -263,6 +264,7 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 	// session's fabric only (review II, R2-P2-alloc-07):
 	// readSubject.LocalNodeID.
 	readSubject := b.sessionSubject(requestHdr.SessionID, req.FabricFiltered)
+	b.signalEndpointsNamed(pairsignal.OpRead, requestHdr.SessionID, func() []uint16 { return attributeEndpoints(req.AttributeRequests) })
 	readCtx := contract.WithSubject(ctx, readSubject)
 	// The response is generated chunk by chunk (review II, decision 44):
 	// chunk N+1 is pulled from the reports only once chunk N went out and
@@ -539,6 +541,7 @@ func (b *Bridge) dispatchWriteRequest(ctx context.Context, src net.Addr, request
 	if b.writeContinues(txKey) {
 		if req.SuppressResponse {
 			b.endWriteInteraction(txKey)
+			b.signalRefused(pairsignal.OpWrite, requestHdr.SessionID, contract.StatusInvalidAction, pairsignal.OriginMessage, func() []uint16 { return writeEndpoints(req) }, 0)
 			return b.replyStatusUnlessSuppressed(true, src, requestHdr, proto, "write_chunk_suppress", contract.StatusInvalidAction)
 		}
 		req.TimedRequest = false
@@ -549,6 +552,7 @@ func (b *Bridge) dispatchWriteRequest(ctx context.Context, src net.Addr, request
 	// db021da0 rejects the combination with InvalidAction before any
 	// timed-interaction handling.
 	if req.MoreChunkedMessages && req.SuppressResponse {
+		b.signalRefused(pairsignal.OpWrite, requestHdr.SessionID, contract.StatusInvalidAction, pairsignal.OriginMessage, func() []uint16 { return writeEndpoints(req) }, 0)
 		return b.replyStatusUnlessSuppressed(req.SuppressResponse, src, requestHdr, proto, "write_chunked_suppress", contract.StatusInvalidAction)
 	}
 	// A write inside a running timed window may not be chunked, whatever
@@ -560,9 +564,11 @@ func (b *Bridge) dispatchWriteRequest(ctx context.Context, src net.Addr, request
 	// in matter.js.
 	if req.MoreChunkedMessages && b.timedWindowRunning(requestHdr.SessionID, proto.ExchangeID) {
 		b.routing.timedDeadlines.Delete(timedKey{sessionID: requestHdr.SessionID, exchangeID: proto.ExchangeID})
+		b.signalRefused(pairsignal.OpWrite, requestHdr.SessionID, contract.StatusInvalidAction, pairsignal.OriginTimed, func() []uint16 { return writeEndpoints(req) }, 0)
 		return b.replyStatusUnlessSuppressed(req.SuppressResponse, src, requestHdr, proto, "write_timed_chunked", contract.StatusInvalidAction)
 	}
-	if status, gated := b.checkTimedGate(req.TimedRequest, requestHdr.SessionID, proto.ExchangeID); gated {
+	if status, gated, lateBy := b.checkTimedGateLate(req.TimedRequest, requestHdr.SessionID, proto.ExchangeID); gated {
+		b.signalRefused(pairsignal.OpWrite, requestHdr.SessionID, status, pairsignal.OriginTimed, func() []uint16 { return writeEndpoints(req) }, lateBy)
 		return b.replyStatusUnlessSuppressed(req.SuppressResponse, src, requestHdr, proto, "write", status)
 	}
 	return b.applyWrite(ctx, src, requestHdr, proto, dispatcher, req, txKey)
@@ -624,15 +630,28 @@ func (b *Bridge) applyWrite(ctx context.Context, src net.Addr, requestHdr *messa
 	// ([maxChunkedWritesPerSession]).
 	tx := b.chunkWriteTransaction(txKey, req.MoreChunkedMessages)
 	if tx == nil {
+		b.signalRefused(pairsignal.OpWrite, requestHdr.SessionID, contract.StatusBusy, pairsignal.OriginMessage, func() []uint16 { return writeEndpoints(req) }, 0)
 		return b.replyStatusUnlessSuppressed(req.SuppressResponse, src, requestHdr, proto, "write_chunked_open", contract.StatusBusy)
 	}
 	writeCtx = im.WithWriteTransaction(writeCtx, tx)
+	// The device side's command report: the origin of each status and
+	// the value before each written scalar ([Bridge.signalWrite]).
+	writeCtx, trace := b.commandTrace(writeCtx)
+	targets := b.writeTargets(writeCtx, req)
 	// Each result names the attributes its write changed
 	// ([im.WriteResult.Commit]); only those are reported. A host notifier's
 	// changes of the endpoints written meanwhile are settled against the
 	// same results when the write ends ([Bridge.applyWriteHeld]).
 	outcome := b.applyWriteHeld(writeCtx, dispatcher, req)
 	resp := outcome.Response
+	b.signalWrite(trace, writeSubject, requestHdr.SessionID, req, resp, targets)
+	if !resp.Status.IsSuccess() {
+		origin, ok := trace.End()
+		if !ok {
+			origin = pairsignal.OriginMessage
+		}
+		b.signalRefused(pairsignal.OpWrite, requestHdr.SessionID, resp.Status, origin, func() []uint16 { return writeEndpoints(req) }, 0)
+	}
 	// An interaction that ended at a data element (im.WriteResponse.Status)
 	// ends the transaction: the elements before it were written and are
 	// reported, and the controller gets the StatusResponse — matter.js's
@@ -721,7 +740,8 @@ func allConcreteInvokes(invokes []im.CommandInvocation) bool {
 // NEEDS_TIMED_INTERACTION for its own path in the InvokeResponse
 // (CommandInvokeResponse.ts:292-295), via [contract.Subject.Timed].
 func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, dispatcher im.Dispatcher, req im.InvokeRequest) error { //nolint:funlen // the invoke path's gates in their wire order, read top to bottom
-	if status, gated := b.checkTimedGate(req.TimedRequest, requestHdr.SessionID, proto.ExchangeID); gated {
+	if status, gated, lateBy := b.checkTimedGateLate(req.TimedRequest, requestHdr.SessionID, proto.ExchangeID); gated {
+		b.signalRefused(pairsignal.OpInvoke, requestHdr.SessionID, status, pairsignal.OriginTimed, func() []uint16 { return invokeEndpoints(req) }, lateBy)
 		return b.replyStatusUnlessSuppressed(req.SuppressResponse, src, requestHdr, proto, "invoke", status)
 	}
 	// Batch-invoke path validation: a malformed batch (wildcard-endpoint path
@@ -735,6 +755,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	// because matter.js validates the timed window first (InteractionServer.ts
 	// handleInvokeRequest).
 	if status := im.ValidateInvokeBatch(req, int(b.cfg.MaxPathsPerInvoke)); status != contract.StatusSuccess {
+		b.signalRefused(pairsignal.OpInvoke, requestHdr.SessionID, status, pairsignal.OriginMessage, func() []uint16 { return invokeEndpoints(req) }, 0)
 		if req.SuppressResponse {
 			return b.replyStatusUnlessSuppressed(true, src, requestHdr, proto, "invoke_batch", status)
 		}
@@ -760,6 +781,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	// and beyond them is answered Busy (review II, R2-P1-req2-01).
 	release, claimed := b.claimChunkWait(ctx, requestHdr.SessionID, len(req.Invokes) > 1)
 	if !claimed {
+		b.signalRefused(pairsignal.OpInvoke, requestHdr.SessionID, contract.StatusBusy, pairsignal.OriginMessage, func() []uint16 { return invokeEndpoints(req) }, 0)
 		return b.replyStatusUnlessSuppressed(req.SuppressResponse, src, requestHdr, proto, "invoke_chunk_waits", contract.StatusBusy)
 	}
 	defer release()
@@ -812,6 +834,11 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 		b.deferReportsFor(invokeCtx, dispatcher, req)
 	}
 	before := b.snapshotInvokedClusters(invokeCtx, dispatcher, req)
+	// The device side's command report: the origin of each status and
+	// the attribute each command implies, read before it runs
+	// ([Bridge.signalInvoke]).
+	invokeCtx, trace := b.commandTrace(invokeCtx)
+	targets := b.invokeTargets(invokeCtx, req)
 	var resp im.InvokeResponse
 	func() {
 		// Deferred, so a command that panics still ends the commits
@@ -819,6 +846,8 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 		defer b.reportInvokeChanges(invokeCtx, dispatcher, before)
 		resp = im.HandleInvokeRequest(invokeCtx, invokeDispatcher, invokeSubject, req)
 	}()
+	b.observeCommissioningInvoke(invokeSubject, req, resp)
+	b.signalInvoke(trace, invokeSubject, requestHdr.SessionID, req, resp, targets)
 	for i := range resp.Responses {
 		rewriteInvokeResponseCommand(&resp.Responses[i])
 	}

@@ -66,6 +66,88 @@ type Options struct {
 	// TimeSource paces the session's timers; nil is [clock.System].
 	TimeSource clock.Clock
 	Logger     *slog.Logger
+	// Observer, when set, receives the peripheral side's connection
+	// events ([Accept]): the connect, the handshake request, the
+	// established session and the close with its typed reason. An
+	// interface, not a func field, so Options stays comparable.
+	Observer Observer
+}
+
+// Observer receives a peripheral's BTP connection events ([Options]).
+// ObserveBTP runs inline on the connection's goroutine, outside the
+// server's lock, and must not block.
+type Observer interface {
+	ObserveBTP(e Event)
+}
+
+// EventKind names a BTP connection event ([Options].Observer).
+type EventKind string
+
+// The BTP connection events.
+const (
+	// EventConnected: a central connected.
+	EventConnected EventKind = "connected"
+	// EventHandshakeRequest: the central wrote its handshake request
+	// (Versions, RequestMTU, Window).
+	EventHandshakeRequest EventKind = "handshake-request"
+	// EventSession: the central subscribed and the session began
+	// (LinkMTU the ATT_MTU, SegmentSize, Window).
+	EventSession EventKind = "session"
+	// EventClosed: the connection ended (Reason).
+	EventClosed EventKind = "closed"
+)
+
+// CloseReason is why a BTP connection ended, typed as connectedhomeip
+// types it (src/ble/BleError.h:58-300 at 6170af84, the BLE_ERROR_* names);
+// matter.js closes with one untyped close()
+// (packages/protocol/src/ble/BtpSessionHandler.ts:519-532 at db91886c).
+type CloseReason string
+
+// The close reasons.
+const (
+	// CloseCentralUnsubscribed: the central ended its C2 subscription
+	// (BLE_ERROR_CENTRAL_UNSUBSCRIBED).
+	CloseCentralUnsubscribed CloseReason = "central-unsubscribed"
+	// CloseRemoteDisconnected: the link went down
+	// (BLE_ERROR_REMOTE_DEVICE_DISCONNECTED).
+	CloseRemoteDisconnected CloseReason = "remote-device-disconnected"
+	// CloseAppClosed: this side closed it (BLE_ERROR_APP_CLOSED_CONNECTION).
+	CloseAppClosed CloseReason = "app-closed-connection"
+	// CloseHandshakeTimeout: the handshake was not completed in time
+	// (BLE_ERROR_RECEIVE_TIMED_OUT).
+	CloseHandshakeTimeout CloseReason = "receive-timed-out"
+	// CloseIncompatibleVersions: no common BTP version
+	// (BLE_ERROR_INCOMPATIBLE_PROTOCOL_VERSIONS).
+	CloseIncompatibleVersions CloseReason = "incompatible-protocol-versions"
+	// CloseAckTimeout: a fragment's acknowledgement did not come
+	// (BLE_ERROR_FRAGMENT_ACK_TIMED_OUT).
+	CloseAckTimeout CloseReason = "fragment-ack-timed-out"
+	// CloseProtocolError: an invalid ack, sequence number, header or
+	// reassembly (BLE_ERROR_INVALID_ACK, …_INVALID_BTP_SEQUENCE_NUMBER,
+	// …_INVALID_BTP_HEADER_FLAGS, …_REASSEMBLER_*), or a handshake this
+	// side refused.
+	CloseProtocolError CloseReason = "protocol-error"
+	// CloseIndicateFailed: an indication could not be sent
+	// (BLE_ERROR_GATT_INDICATE_FAILED).
+	CloseIndicateFailed CloseReason = "gatt-indicate-failed"
+)
+
+// Event is one BTP connection event ([Options].Observer). It carries the
+// header-level facts only, never a segment's payload.
+type Event struct {
+	At   time.Time
+	Kind EventKind
+	// Peer is the central's address as the platform names it.
+	Peer string
+	// Versions, RequestMTU and Window are the handshake request's (Window
+	// the session's on EventSession).
+	Versions   []int
+	RequestMTU uint16
+	Window     int
+	// LinkMTU is the ATT_MTU the subscription stated and SegmentSize the
+	// session's segment size.
+	LinkMTU, SegmentSize int
+	Reason               CloseReason
 }
 
 // maxQueuedMessages bounds the messages waiting in a session's send queue
@@ -126,6 +208,9 @@ type Session struct {
 	onStall         func(replay [][]byte)
 	// stalled is the session suspended by its stall report.
 	stalled bool
+	// reason is why the session closed itself, "" while it did not
+	// ([Session.closeReason]).
+	reason CloseReason
 
 	ackReceiveTimer, sendAckTimer, idleTimer *sessionTimer
 
@@ -363,6 +448,7 @@ func (s *Session) HandleIncoming(data []byte) error {
 		return nil
 	}
 	s.log.Warn("matter.btp.rx_error", slog.Any("err", err))
+	s.setReason(CloseProtocolError)
 	if cerr := s.Close(); cerr != nil {
 		return cerr
 	}
@@ -635,6 +721,11 @@ func (s *Session) handleFailedWriteLocked(err error) error {
 		s.log.Debug("matter.btp.write_failed_after_end", slog.Any("err", err))
 		return nil
 	}
+	if errors.Is(err, ErrDisconnected) {
+		s.reasonLocked(CloseRemoteDisconnected)
+	} else {
+		s.reasonLocked(CloseIndicateFailed)
+	}
 	s.mu.Unlock()
 	if cerr := s.Close(); cerr != nil {
 		s.log.Debug("matter.btp.close_after_write_failed", slog.Any("err", cerr))
@@ -749,9 +840,34 @@ func (s *Session) ackTimeoutTriggered() {
 		observer(replay)
 		return
 	}
+	s.reasonLocked(CloseAckTimeout)
 	s.mu.Unlock()
 	s.log.Warn("matter.btp.ack_timeout")
 	_ = s.Close()
+}
+
+// setReason records why the session is about to close itself; the first
+// reason stays.
+func (s *Session) setReason(r CloseReason) {
+	s.mu.Lock()
+	s.reasonLocked(r)
+	s.mu.Unlock()
+}
+
+func (s *Session) reasonLocked(r CloseReason) {
+	if s.reason == "" {
+		s.reason = r
+	}
+}
+
+// closeReason is why the session closed itself, "" when it did not.
+func (s *Session) closeReason() CloseReason {
+	if s == nil {
+		return ""
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.reason
 }
 
 // messagesToReplayOnStallLocked is #messagesToReplayOnStall

@@ -28,6 +28,7 @@ package bridgeseam
 import (
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport"
 )
@@ -55,6 +56,18 @@ type Bridge interface {
 	// whether it is on (Bridge.SetSubscriptionPersistence) and how many
 	// subscriptions of the previous run wait for their re-establishment.
 	SubscriptionPersistence() (enabled bool, former int)
+	// SetPairingSink installs the node's pairing recorder: the bridge
+	// hands it the commissionee side's signals (internal/pairsignal);
+	// nil removes it.
+	SetPairingSink(sink pairsignal.Sink)
+	// OnWindowTransition registers fn on the attached commissioning
+	// window's transitions, with the bridge.WindowState each transition
+	// left, taken where it changed; a no-op stop when no window is
+	// attached.
+	OnWindowTransition(fn func(state any)) (stop func())
+	// CommissionableInstance is the instance name of the commissionable
+	// record the bridge published, "" for none.
+	CommissionableInstance() string
 }
 
 // Adapter is the test-support view of a *bridge.CaseAdapter.

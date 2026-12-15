@@ -85,6 +85,9 @@ func (n *Node) wireCameraPeerGone() {
 // (the idle reaper, the peer's CloseSession, a closed TCP connection,
 // ClosePeer) is no evidence that the viewer is gone and ends nothing.
 func (n *Node) bridgePeerGone(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, cause operational.PeerGoneCause) {
+	if n.reachRec != nil {
+		n.reachRec.peerGone(fabricIndex, peerNodeID, cause)
+	}
 	if cause != operational.PeerGoneLost {
 		return
 	}

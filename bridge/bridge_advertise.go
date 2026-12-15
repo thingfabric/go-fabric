@@ -90,6 +90,7 @@ func (b *Bridge) AnnounceFabric(ctx context.Context, fabricIndex datatype.Fabric
 		return fmt.Errorf("bridge: announce fabric %s: %w", svc.InstanceName, err)
 	}
 	b.setOperationalInstance(fabricIndex, svc.InstanceName)
+	b.signalDNSSD(fabricIndex, "published", svc.InstanceName)
 	if b.advertiserIsNoop() {
 		b.logger.Warn("matter.mdns.fabric_not_advertised",
 			slog.String("instance", svc.InstanceName),
@@ -133,6 +134,7 @@ func (b *Bridge) WithdrawFabric(ctx context.Context, fabricIndex datatype.Fabric
 		TCPServer:          b.cfg.TCP.Incoming,
 	})
 	b.forgetOperationalInstance(fabricIndex, svc.InstanceName)
+	b.signalDNSSD(fabricIndex, "withdrawn", svc.InstanceName)
 	if err := b.advertiser.Withdraw(wCtx, svc.InstanceName, svc.ServiceType); err != nil {
 		if errors.Is(err, mdns.ErrServiceNotFound) {
 			return nil

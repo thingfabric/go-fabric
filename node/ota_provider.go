@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/diagrecord"
 )
 
 // OTAProviderConfig serves OTA software images to the requestors of the
@@ -126,6 +127,9 @@ func (n *Node) buildOTAProvider() error {
 		// The provider reports the statuses to the node's listeners,
 		// whichever manager runs.
 		OnAttemptStatus: func(peer OTAPeer, status OTAUpdateStatus, version uint32) {
+			if rec := n.otaRec; rec != nil {
+				rec.prov.Status(diagrecord.OTAKey{Fabric: uint8(peer.FabricIndex), Node: uint64(peer.NodeID)}, status.String(), version)
+			}
 			n.otaStatusListeners.Emit(n.logger, observerPanic, "ota_provider_status", otaProviderStatus{peer, status, version})
 		},
 	}

@@ -102,8 +102,8 @@ func (h nodeHost) EndpointNumber(key device.SourceKey) (datatype.EndpointNumber,
 
 // NotifyReachable implements [deviceseam.Host].
 func (h nodeHost) NotifyReachable(_ context.Context, key device.SourceKey, reachable bool) {
-	if ep := h.n.assembled(key); ep != nil {
-		ep.SetReachable(reachable)
+	if ep := h.n.assembled(key); ep != nil && ep.SetReachable(reachable) {
+		h.n.compRec.reachableChanged(ep.ID, reachable)
 	}
 }
 
@@ -149,6 +149,7 @@ func (h nodeHost) renameAssembled(ctx context.Context, key device.SourceKey, id 
 func (h nodeHost) HostName(_ context.Context, key device.SourceKey, name string) {
 	if ep := h.n.assembled(key); ep != nil {
 		h.n.br.NotifyEndpointHostName(ep.ID, name)
+		h.n.compRec.hostNamed(ep.ID, name, ep.NodeLabel() == name)
 	}
 }
 

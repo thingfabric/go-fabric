@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 )
 
 // The provider side: the manager as the ports of node/'s OTA provider
@@ -171,6 +172,7 @@ func (s providerPorts) AdmitQuery(_ context.Context, op mattercore.OTAPeer, sess
 			reportedVersion < e.TargetSoftwareVersion {
 			m.log.Warn("ota.manager.apply_failed_query", slog.String("node", peerString(p)),
 				slog.Uint64("version", uint64(reportedVersion)), slog.Uint64("target", uint64(e.TargetSoftwareVersion)))
+			m.signal(p, pairsignal.OTAAppliedBelowQuery, reportedVersion, e.TargetSoftwareVersion)
 			m.failUpdateLocked(e) //nolint:contextcheck // the queue's work runs on the manager's lifetime
 		}
 	}
@@ -308,6 +310,7 @@ func (s providerPorts) ApplyUpdate(ctx context.Context, p mattercore.OTAPeer, to
 		m.reportAttemptStatusLocked(a, mattercore.OTAUpdateCancelled, 0) //nolint:contextcheck // the queue's work runs on the manager's lifetime
 	default:
 		m.log.Info("ota.manager.apply_version_zero_unknown_token", slog.String("node", peerString(peerOf(p))))
+		m.signal(peerOf(p), pairsignal.OTAUnknownTokenVersion0, 0, 0)
 	}
 	return allowed
 }

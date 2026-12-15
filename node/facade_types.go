@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/tls"
+	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store"
@@ -53,6 +54,22 @@ type (
 	// PairingHints is the pairing hint bitmap of the commissionable
 	// record ([mdns.PairingHints]).
 	PairingHints = mdns.PairingHints
+)
+
+// The diagnostic reports [Node.DiagnosticReports] keeps.
+type (
+	// DiagnosticReport is one recorded operation with its diagnosis
+	// ([diagreport.Report]).
+	DiagnosticReport = diagreport.Report
+	// DiagnosticReportSummary is the head of a kept report
+	// ([diagreport.Summary]).
+	DiagnosticReportSummary = diagreport.Summary
+	// DiagnosticReportKind is the operation a report records
+	// ([diagreport.Kind]).
+	DiagnosticReportKind = diagreport.Kind
+	// DiagnosticSectionSource supplies a host's sections of a report
+	// ([diagreport.SectionSource]).
+	DiagnosticSectionSource = diagreport.SectionSource
 )
 
 // The endpoint layer's types the device lifecycle names.

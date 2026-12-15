@@ -120,6 +120,7 @@ func (c *Controller) openOTA(ctx context.Context, cfg Config) error {
 		return err
 	}
 	c.otaProvider = provider
+	c.otaRec.wire(mgr, provider)
 	mgr.SetBDX(provider.bdx)
 	mgr.SetProvider(c.fabric.RootNodeID, OTAProviderEndpoint)
 	return nil

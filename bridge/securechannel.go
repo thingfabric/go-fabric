@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/secure/spake2"
@@ -405,6 +406,9 @@ func (b *Bridge) dispatchSecureChannel(src net.Addr, requestHdr *message.Header,
 
 	case mrp.SCOpcodePBKDFParamRequest, mrp.SCOpcodePake1, mrp.SCOpcodePake3:
 		if b.paseLockedOut() {
+			if op == mrp.SCOpcodePBKDFParamRequest {
+				b.pairSignal(pairsignal.Event{Kind: pairsignal.PASERefused, Cause: "locked-out", Peer: srcString(src), Transport: transportOf(src)})
+			}
 			// Cap of failed commissioning attempts reached: stop
 			// processing PASE entirely until the lockout cooldown expires
 			// or a new commissioning window installs a fresh acceptor.
@@ -463,6 +467,7 @@ func (b *Bridge) dispatchSecureChannel(src net.Addr, requestHdr *message.Header,
 		// db91886c); a copy is a duplicate there and never read
 		// (ExchangeManager.ts:353-359, MessageExchange.ts:514-524).
 		b.endAwaitedResume(key)
+		b.pairSignal(pairsignal.Event{Kind: pairsignal.Sigma1Received, Peer: srcString(src), Transport: transportOf(src)})
 		// The handshake holds a TCP connection it runs on open until it
 		// ends (matter.js ExchangeManager.ts:634-648 counts the unsecured
 		// session on the channel). Over the record of another handshake
@@ -687,6 +692,7 @@ func (b *Bridge) dispatchPase(
 			return nil
 		}
 		if claim == paseClaimBusy {
+			b.pairSignal(pairsignal.Event{Kind: pairsignal.PASERefused, Cause: "busy", Peer: srcString(src), Transport: transportOf(src)})
 			// Single-active-PASE (Matter §4.13.1): a second
 			// commissioner's PBKDFParamRequest while a handshake is in
 			// progress is IGNORED — matter.js PaseServer.ts:80-86
@@ -875,6 +881,7 @@ func (b *Bridge) handlePase(
 		slog.String("src", srcString(src)),
 		slog.Int("exchange_id", int(proto.ExchangeID)))
 	rxAt := b.clk().Now()
+	b.pairSignal(pairsignal.Event{At: rxAt, Kind: pairsignal.PASEReceived, Stage: stage, Peer: srcString(src), Transport: transportOf(src)})
 	// Read before the handler runs: a step may drop what came before it.
 	replyUnacked := b.handshakeReplyUnacknowledged(handshakeKeyOf(requestHdr, proto.ExchangeID))
 	reply, err := process(payload)
@@ -924,6 +931,7 @@ func (b *Bridge) handlePase(
 			// PASE failure. Mirrors matter.js
 			// packages/protocol/src/session/pase/PaseServer.ts:207-212
 			// (cancelPairing → sendError(InvalidParam)).
+			b.pairSignal(pairsignal.Event{Kind: pairsignal.PASEFailed, Stage: stage, Cause: paseFailureCause(stage), Peer: srcString(src), Transport: transportOf(src)})
 			body := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 			if replyUnacked {
 				b.endHandshakeUnreported(handshakeKeyOf(requestHdr, proto.ExchangeID), stage)
@@ -978,8 +986,22 @@ func (b *Bridge) handlePase(
 		debugReplyError(b.logger, "send_"+stage, src, err)
 		return err
 	}
+	b.pairSignal(pairsignal.Event{Kind: pairsignal.PASEReplied, Stage: stage, Opcode: uint8(reply.Opcode), Peer: srcString(src), Transport: transportOf(src)})
 	b.dischargeOwedReplyAck(requestHdr, proto)
 	return nil
+}
+
+// paseFailureCause is the pairing report's name for a PASE message the
+// responder refused: a PBKDFParamRequest it could not read (or that named
+// another passcode id), a Pake3 whose key confirmation did not verify.
+func paseFailureCause(stage string) string {
+	switch stage {
+	case "pbkdf_param_req":
+		return "malformed"
+	case "pake3":
+		return "confirmation"
+	}
+	return "invalid"
 }
 
 func (b *Bridge) handleCase(
@@ -1035,6 +1057,7 @@ func (b *Bridge) handleCase(
 			// NoSharedTrustRoots, every other failure (decode error,
 			// bad ephemeral key, signature verify) InvalidParameter —
 			// matter.js CaseServer.ts:88-95.
+			b.pairSignal(pairsignal.Event{Kind: pairsignal.CASEFailed, Stage: stage, Code: uint16(caseFailureProtocolCode(err)), DebugText: err.Error(), Peer: srcString(src), Transport: transportOf(src)})
 			body := secureChannelReport(mrp.GeneralStatusFailure, caseFailureProtocolCode(err))
 			// The handshake is over. While the Sigma2 still waits for its
 			// acknowledgement no report is sent and the Sigma2 goes on
@@ -1079,6 +1102,11 @@ func (b *Bridge) handleCase(
 	// reads it. matter.js closes the session object, never an id
 	// (packages/protocol/src/session/case/CaseServer.ts:177-190, :192-211 at
 	// b25ed960).
+	if failureReport(reply) {
+		if r, ok := mrp.DecodeStatusReport(reply.Payload); ok {
+			b.pairSignal(pairsignal.Event{Kind: pairsignal.CASEFailed, Stage: stage, General: uint16(r.General), Code: r.Protocol, Peer: srcString(src), Transport: transportOf(src)})
+		}
+	}
 	key := handshakeKeyOf(requestHdr, proto.ExchangeID)
 	var installed, tracked datatype.SessionID
 	resumer := caseAdapterOf(handler)
@@ -1250,6 +1278,9 @@ func (b *Bridge) handleSigma1(src net.Addr, requestHdr *message.Header, proto me
 	step := &sigma1Step{handler: ch}
 	processSigma1 := func(p []byte) (mrp.HandshakeReply, error) {
 		reply, err := processSigma1With(ch, p, step)
+		if step.fabric != 0 {
+			b.pairSignal(pairsignal.Event{Kind: pairsignal.Sigma1Resolved, FabricIndex: uint8(step.fabric), Peer: srcString(src)})
+		}
 		begun = sigma1Began(reply, err)
 		established = err == nil && establishedBy(reply)
 		if !begun && overRecord {
@@ -1320,6 +1351,11 @@ type caseStepTaken struct {
 	// it to the Sigma2_Resume's retransmission entry ([Bridge.handleCase];
 	// R5-sec-5103).
 	resumeInstalled datatype.SessionID
+	// fabric is the fabric the responder resolved a Sigma1's destination
+	// identifier to, zero when it resolved none or the handler is not a
+	// [CaseAdapter]: the reachability record attributes the Sigma1 to it
+	// (no identifier of the destination is kept, only the index).
+	fabric datatype.FabricIndex
 }
 
 // establishedSession implements [establishedSessionReporter].
@@ -1364,6 +1400,9 @@ type sigma1Step struct {
 func processSigma1With(h CaseHandler, payload []byte, step *sigma1Step) (reply mrp.HandshakeReply, err error) {
 	if a, ok := h.(*CaseAdapter); ok {
 		reply, step.caseStepTaken, err = a.processSigma1(payload)
+		if err == nil && reply.Opcode != mrp.SCOpcodeStatusReport {
+			step.fabric = a.resolvedFabric()
+		}
 		return reply, err
 	}
 	reply, err = h.ProcessSigma1(payload)

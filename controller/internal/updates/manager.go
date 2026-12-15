@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/controllerseam"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 )
 
 // queueCheckInterval is the period of the stalled-update check
@@ -454,6 +455,9 @@ type Manager struct {
 	// script is the provider's script and exchange observer; nil runs the
 	// provider unwrapped (SetScript).
 	script atomic.Pointer[controllerseam.OTAScript]
+	// signals is the controller's ota recorder (SetSignals); nil records
+	// nothing.
+	signals atomic.Pointer[pairsignal.Sink]
 }
 
 // nodeView is what a test's registry says of a peer's node: its cached

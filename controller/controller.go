@@ -61,6 +61,7 @@ import (
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/internal/commissionbound"
+	"thingfabric.dev/go-fabric/internal/diagrecord"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/thread/brdiscovery"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -362,9 +363,12 @@ type Controller struct {
 	// captures are the running pairing recorders the log handler copies
 	// records to, reports the kept diagnostic reports (diagreport.go,
 	// diagreport_keep.go); injectedClock is Config.Clock set.
-	captures      *captureHub
-	reports       *reportKeeper
+	captures      *diagrecord.Hub
+	reports       *diagrecord.Keeper
 	injectedClock bool
+	// envHook replaces the host's environment in a start report's test
+	// (diagreport_startup.go).
+	envHook func() diagreport.Environment
 	// keepCodes is Config.KeepOnboardingCodes.
 	keepCodes bool
 	clock     Clock
@@ -431,14 +435,19 @@ type Controller struct {
 	// otaProvider is the OTA provider on the controller's identity
 	// (ota_provider.go), nil without Config.OTA.
 	otaProvider *otaProvider
+	// otaRec records the provider's update attempts (diagreport_ota.go);
+	// it hears nothing without OTA.
+	otaRec *otaRecorder
 
 	// The diagnostics (diagnostics.go): the trace, the metrics port, the
 	// peer set the observers count sessions over (kept past Close, which
 	// clears peers), the nodes whose ICD Check-Ins are watched and the
 	// stop of the discovery watch.
 	diagRing *diagevent.Ring
-	metrics  contract.Metrics
-	peerSet  atomic.Pointer[PeerSet]
+	// reach is the reachability recorder (diagreport_reach.go).
+	reach   *reachRecorder
+	metrics contract.Metrics
+	peerSet atomic.Pointer[PeerSet]
 	// live holds the components the background callbacks reach — the
 	// reboot armer's timers, the peer set's and the subscriptions'
 	// session hooks, the update manager's session lookup. Those run on
@@ -510,28 +519,25 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	// Every logger of the stack goes through the capture handler: while a
 	// pairing runs, its records reach the attempt's report at debug level,
 	// whatever the host's level (diagreport.go).
-	captures := &captureHub{}
-	log = slog.New(newCaptureHandler(log.Handler(), captures))
-	listen := cfg.Listen
-	if listen == "" {
-		listen = "[::]:0"
-	}
-	vendor := cfg.VendorID
-	if vendor == 0 {
-		vendor = DefaultVendorID
-	}
+	captures := &diagrecord.Hub{}
+	log = slog.New(diagrecord.NewHandler(log.Handler(), captures))
+	listen := cmp.Or(cfg.Listen, "[::]:0")
+	vendor := cmp.Or(cfg.VendorID, DefaultVendorID)
 	openNames := cfg.Names
 	if openNames == nil {
 		openNames = discovery.Open
 	}
 	clk := clock.Or(cfg.Clock)
 	c := &Controller{db: cfg.DB, sealed: cfg.Sealer != nil, log: log, clock: clk, stop: func() {}, dcl: cfg.DCL, tcp: cfg.TCP, metrics: cfg.Metrics, diagRing: newTrace(cfg.Diagnostics, clk), keepCodes: cfg.KeepOnboardingCodes, captures: captures, injectedClock: cfg.Clock != nil}
+	// The start's report (diagreport_startup.go): kept at New's end, and
+	// carried by a failed New's error before Close tears the rest down.
+	rec := diagrecord.NewStartRecorder(diagreport.RoleController, diagreport.TriggerStart, clk.Now, captures)
 	defer func() {
-		if err != nil {
+		if err = c.finishStart(ctx, rec, err); err != nil {
 			_ = c.Close(context.WithoutCancel(ctx))
 		}
 	}()
-	if err := c.openState(ctx, cfg, log); err != nil {
+	if err := c.openStateRecorded(ctx, cfg, log, rec); err != nil {
 		return nil, err
 	}
 	keep := ca.SettingStore{Settings: c.st} // "controller.ca" and "controller.ca.fabric"
@@ -563,7 +569,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	if err := c.ensureFabricRow(ctx, c.st); err != nil {
 		return nil, err
 	}
-	networks, err := c.openTransports(ctx, cfg, listen, openNames, clk, log)
+	networks, err := c.openTransportsRecorded(ctx, cfg, listen, openNames, clk, log, rec)
 	if err != nil {
 		return nil, err
 	}
@@ -626,7 +632,7 @@ func (c *Controller) openState(ctx context.Context, cfg Config, log *slog.Logger
 		return err
 	}
 	c.reports = newReportKeeper(c.st, log)
-	return c.reports.load(ctx)
+	return c.reports.Load(ctx)
 }
 
 func (c *Controller) openRegistry(ctx context.Context, cfg Config, fabrics []*Fabric, clk Clock, log *slog.Logger) error {
@@ -645,18 +651,23 @@ func (c *Controller) openRegistry(ctx context.Context, cfg Config, fabrics []*Fa
 	if cfg.editRegistry != nil {
 		cfg.editRegistry(&rc)
 	}
+	// The reachability recorder exists before the registry adopts the
+	// first peer, whose observers feed it.
+	c.reach = newReachRecorder(c)
+	c.otaRec = newOTARecorder(c)
 	var err error
 	if c.reg, err = client.NewRegistry(ctx, rc); err != nil {
 		return err
 	}
 	// The controller observes its nodes as a host does, and first: the
 	// trace, then the update manager, then whatever the host registers.
-	c.observeTrace(c.reg)
+	c.observeTrace(c.reg) //nolint:contextcheck // an offline reachability report is cut on the recorder's own bounded context (cutOnce), as the observers carry none
 	if cfg.OTA != nil {
 		c.observeOTA(c.reg) //nolint:contextcheck // the observers carry no context; the manager's work runs on its own lifetime
 	}
 	c.registry.Store(c.reg)
-	c.startTrace()
+	c.startTrace() //nolint:contextcheck // a missed ICD Check-In cuts the offline report on the recorder's own bounded context (cutOnce), as the observers carry none
+	c.reach.observe(c.mgr, c.peers)
 	return nil
 }
 
@@ -736,6 +747,7 @@ func (c *Controller) clearLive() {
 // hooks handed off reached the host's callback or returned, within ctx,
 // and refuses further ones (otaHandoffs).
 func (c *Controller) closeOTA(ctx context.Context) {
+	c.otaRec.stop() // before the manager: its last signals end no report
 	m := c.ota.Swap(nil)
 	if m == nil {
 		return
@@ -910,6 +922,7 @@ func (c *Controller) Close(ctx context.Context) error {
 		_ = c.subs.BlockNewActivity(ctx)
 	}
 	c.unwatchAllICD()
+	c.reach.stop()
 	c.clearLive()
 	if c.stopDiscover != nil {
 		c.stopDiscover()
@@ -1110,6 +1123,7 @@ func (c *Controller) Nodes() []*client.Node {
 // stack is what Close tears down, as a method read it under closeMu
 // while the controller was open.
 type stack struct {
+	mgr    *exchange.Manager
 	reg    *client.Registry
 	peers  *PeerSet
 	com    *Commissioner
@@ -1128,7 +1142,7 @@ func (c *Controller) open() (stack, bool) {
 	if c.closed {
 		return stack{}, false
 	}
-	st := stack{reg: c.reg, peers: c.peers, com: c.com, names: c.names, groups: c.groups}
+	st := stack{mgr: c.mgr, reg: c.reg, peers: c.peers, com: c.com, names: c.names, groups: c.groups}
 	if c.otaProvider != nil {
 		st.bdx = c.otaProvider.bdx
 	}
@@ -1470,7 +1484,7 @@ func (c *Controller) runPairing(ctx context.Context, opts PairOptions, prepare f
 	if report != nil && c.reports != nil {
 		rec.hostSections(context.WithoutCancel(ctx), report)
 		reportID = report.ID
-		c.reports.add(context.WithoutCancel(ctx), report)
+		c.reports.Add(context.WithoutCancel(ctx), report)
 	}
 	switch {
 	case err != nil:
@@ -1507,7 +1521,7 @@ func (c *Controller) pair(ctx context.Context, opts PairOptions, prepare func() 
 		return nil, err
 	}
 	rec.input(opts, req.input)
-	rec.begin(attemptSecrets(req.passcode, req.code, opts), opts.BLE != nil)
+	rec.begin(st, attemptSecrets(req.passcode, req.code, opts), opts.BLE != nil)
 	if known == nil {
 		return req.search(ctx, st, opts)
 	}

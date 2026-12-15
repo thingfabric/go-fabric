@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 )
 
 // validatePeerDetails is #matchingBasicInformation
@@ -71,10 +72,12 @@ func (m *Manager) noteAttestedIdentity(p exchange.PeerAddress, rec client.Record
 func (m *Manager) UpdateExistsFor(ctx context.Context, p exchange.PeerAddress, req provdef.QueryImageRequest) (softwareupdate.AvailableDetails, bool) {
 	if !m.validatePeerDetails(p, req.SoftwareVersion, req.VendorId, req.ProductId) {
 		m.log.Info("ota.manager.peer_details_mismatch", slog.String("node", peerString(p)))
+		m.signal(p, pairsignal.OTAPeerMismatch, req.SoftwareVersion, 0)
 		return softwareupdate.AvailableDetails{}, false
 	}
 	candidates := m.storedCandidates(ctx, req.VendorId, req.ProductId, req.SoftwareVersion)
 	if len(candidates) == 0 {
+		m.signal(p, pairsignal.OTANoCandidate, req.SoftwareVersion, 0)
 		return softwareupdate.AvailableDetails{}, false
 	}
 	delegate := m.mayDelegateConsentTo(p, req)
@@ -83,6 +86,7 @@ func (m *Manager) UpdateExistsFor(ctx context.Context, p exchange.PeerAddress, r
 	m.mu.Unlock()
 	if chosen == nil {
 		m.log.Info("ota.manager.no_candidate", slog.String("node", peerString(p)))
+		m.signal(p, pairsignal.OTANoConsent, req.SoftwareVersion, 0)
 		return softwareupdate.AvailableDetails{}, false
 	}
 	return softwareupdate.AvailableDetails{
@@ -362,7 +366,9 @@ func (m *Manager) checkProductForUpdates(ctx context.Context, vid datatype.Vendo
 		yes := true
 		opts.IsProduction = &yes
 	}
+	started := m.clock.Now()
 	info, err := m.cfg.Images.CheckForUpdate(ctx, vid, pid, version, opts)
+	m.signalLookup(vid, pid, version, info.SoftwareVersion, m.clock.Now().Sub(started), err)
 	if m.suppressed() {
 		return nil, nil
 	}

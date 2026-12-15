@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/tlv"
@@ -787,7 +788,8 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 	// dispatch layer: a suppressed invoke is never answered, matter.js
 	// InteractionServer.ts:1104-1109 at b25ed960), not the
 	// value of this wire field — so it stays at its zero value here.
-	for _, inv := range req.Invokes {
+	for i, inv := range req.Invokes {
+		pairsignal.Enter(ctx, i)
 		// A wildcard-endpoint command runs on every endpoint that serves
 		// the cluster, accepts the command and on which the session may
 		// invoke it; an endpoint it may not is skipped, not reported.
@@ -801,7 +803,9 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 		wp, isWildcard := inv.Path.(WildcardCommandPath)
 		if wild, ok := d.(AuthorizingInvoker); ok && isWildcard {
 			if !inv.DecodeStatus.IsSuccess() {
-				ir.Responses = append(ir.Responses, undecodedWildcardEntries(ctx, wild, g, inv, wp)...)
+				entries := undecodedWildcardEntries(ctx, wild, g, inv, wp)
+				ir.Responses = append(ir.Responses, entries...)
+				pairsignal.Answered(ctx, len(entries))
 				continue
 			}
 			for _, res := range wild.InvokeAuthorized(ctx, subject, wp, inv.Fields, g.wildcardTarget) {
@@ -812,6 +816,7 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 					continue
 				}
 				ir.Responses = append(ir.Responses, resultEntry(inv, res))
+				pairsignal.Answered(ctx, 1)
 			}
 			continue
 		}
@@ -825,6 +830,7 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 		}
 		if status := g.concrete(at); !status.IsSuccess() {
 			ir.Responses = append(ir.Responses, pathStatusEntry(inv, at, status))
+			pairsignal.Answered(ctx, 1)
 			continue
 		}
 		// Fields the reader rejected never reach the cluster server: the
@@ -832,7 +838,9 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 		// an out-of-range value), the way matter.js answers a failed
 		// requestTlv.validate (CommandInvokeResponse.ts:484-487, :509-546).
 		if !inv.DecodeStatus.IsSuccess() {
+			g.refuse(at, inv.DecodeStatus, pairsignal.OriginValidation)
 			ir.Responses = append(ir.Responses, pathStatusEntry(inv, at, inv.DecodeStatus))
+			pairsignal.Answered(ctx, 1)
 			continue
 		}
 		res := d.Invoke(ctx, subject, at, inv.Fields)
@@ -841,6 +849,7 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 			continue
 		}
 		ir.Responses = append(ir.Responses, resultEntry(inv, res))
+		pairsignal.Answered(ctx, 1)
 	}
 	return ir
 }
@@ -968,7 +977,7 @@ func (g *invokeGate) concrete(at ConcreteCommandPath) contract.Status {
 	// No fabric and not PASE fails closed (checkSubjectACL).
 	if !g.pase {
 		if status := checkSubjectACL(g.ctx, g.aclChecker, g.subject, at.Endpoint, at.Cluster, g.invokePrivilege(at)); !status.IsSuccess() {
-			return status
+			return g.refuse(at, status, pairsignal.OriginACL)
 		}
 	}
 	// Existence after the access check and before the command's flag
@@ -986,7 +995,7 @@ func (g *invokeGate) concrete(at ConcreteCommandPath) contract.Status {
 	// cluster the endpoint does not serve still answers UnsupportedCluster
 	// (TC-IDM-1.2).
 	if status := g.pathChecker.CommandPathStatus(at); !status.IsSuccess() {
-		return status
+		return g.refuse(at, status, pairsignal.OriginPath)
 	}
 	// A Large Message command ("L") on a session that carries no large
 	// messages answers InvalidTransportType for its path, after the
@@ -997,7 +1006,7 @@ func (g *invokeGate) concrete(at ConcreteCommandPath) contract.Status {
 	// :287-290, timed :292); connectedhomeip CheckCommandFlags
 	// (src/app/InteractionModelEngine.cpp:1875-1884 at 6170af84).
 	if g.refusesLargeMessage(at.Cluster, at.Command) {
-		return contract.StatusInvalidTransportType
+		return g.refuse(at, contract.StatusInvalidTransportType, pairsignal.OriginMessage)
 	}
 	// A fabric-scoped command needs an accessing fabric: invoked on a
 	// session without one — PASE before AddNOC, or a session whose fabric
@@ -1007,15 +1016,23 @@ func (g *invokeGate) concrete(at ConcreteCommandPath) contract.Status {
 	// at db021da0 (`limits.fabricScoped && !this.session.fabric`). Found by
 	// the CHIP Python harness: TC-IDM-1.2 step 5 sends KeySetRead over PASE.
 	if !HasAccessingFabric(g.fabricIndex) && schema.IsFabricScopedInvoke(at.Cluster, at.Command) {
-		return contract.StatusUnsupportedAccess
+		return g.refuse(at, contract.StatusUnsupportedAccess, pairsignal.OriginMessage)
 	}
 	// A timed-required command ("T") outside a timed interaction answers
 	// NeedsTimedInteraction for its own path, after the access and
 	// fabric checks — matter.js CommandInvokeResponse.ts:292-295.
 	if !g.timed && g.isTimed(at) {
-		return contract.StatusNeedsTimedInteraction
+		return g.refuse(at, contract.StatusNeedsTimedInteraction, pairsignal.OriginTimed)
 	}
 	return contract.StatusSuccess
+}
+
+// refuse marks origin as the creator of the status the command of at is
+// refused with (pairsignal.MarkOrigin: the device side's command report
+// keeps the layer next to the status) and returns the status.
+func (g *invokeGate) refuse(at ConcreteCommandPath, status contract.Status, origin pairsignal.Origin) contract.Status {
+	pairsignal.MarkOrigin(g.ctx, uint16(at.Endpoint), uint32(at.Cluster), uint32(at.Command), origin)
+	return status
 }
 
 // wildcardTarget is the [CommandAuthorizer] of a wildcard path's

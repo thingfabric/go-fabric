@@ -44,6 +44,9 @@ type publicizer struct {
 	salt []byte
 	// known maps an identifier's text to its hash, for free text.
 	known map[string]string
+	// hashes are the hashes [publicizer.token] gave: free text the known
+	// identifiers already replaced is not hashed a second time.
+	hashes map[string]bool
 }
 
 func newPublicizer(r *Report) *publicizer {
@@ -55,7 +58,7 @@ func newPublicizer(r *Report) *publicizer {
 		salt = make([]byte, 16)
 		_, _ = rand.Read(salt)
 	}
-	return &publicizer{salt: salt, known: map[string]string{}}
+	return &publicizer{salt: salt, known: map[string]string{}, hashes: map[string]bool{}}
 }
 
 // token is value's hash in class, remembered for free text.
@@ -70,6 +73,7 @@ func (p *publicizer) token(class, value string) string {
 	m.Write([]byte(value))
 	t := class + "-" + hex.EncodeToString(m.Sum(nil)[:4])
 	p.known[value] = t
+	p.hashes[t] = true
 	return t
 }
 
@@ -108,6 +112,7 @@ func (p *publicizer) report(r *Report) {
 	env := &r.Environment
 	env.Hostname = ""
 	for i := range env.Interfaces {
+		env.Interfaces[i].Name = p.iface(env.Interfaces[i].Name)
 		env.Interfaces[i].MAC = ""
 		p.addresses(env.Interfaces[i].Addresses)
 	}
@@ -118,6 +123,27 @@ func (p *publicizer) report(r *Report) {
 		p.addresses(c.Addresses)
 		delete(c.TXT, "DN")
 		delete(c.TXT, "RI")
+	}
+	if c := r.Commissionee; c != nil {
+		p.commissionee(c)
+	}
+	if b := r.Reachability; b != nil {
+		p.reachability(b)
+	}
+	if b := r.Composition; b != nil {
+		p.composition(b)
+	}
+	if b := r.Command; b != nil {
+		p.command(b)
+	}
+	if b := r.OTA; b != nil {
+		p.ota(b)
+	}
+	if b := r.Camera; b != nil {
+		p.camera(b)
+	}
+	if b := r.Startup; b != nil {
+		p.startup(b)
 	}
 	for i := range r.Messages {
 		r.Messages[i].Peer = p.peer(r.Messages[i].Peer)
@@ -138,6 +164,50 @@ func (p *publicizer) report(r *Report) {
 		p.attrs(r.Sections[i].Attrs)
 	}
 	p.freeText(r, pb)
+}
+
+// commissionee replaces a device-side body's identifiers: the
+// advertisement's instance, the peers and BLE centrals, the Wi-Fi network
+// names; the discriminators — the enhanced window's and the advertised
+// one — are dropped (a 12-bit value a hash would not hide).
+func (p *publicizer) commissionee(c *Commissionee) {
+	c.Window.Discriminator = nil
+	c.Advertisement.Discriminator = nil
+	c.Advertisement.Instance = p.token("instance", c.Advertisement.Instance)
+	for i := range c.Attempts {
+		c.Attempts[i].Peer = p.peer(c.Attempts[i].Peer)
+	}
+	for i := range c.BLE {
+		c.BLE[i].Peer = p.peer(c.BLE[i].Peer)
+	}
+	for i := range c.WindowBLE {
+		c.WindowBLE[i].Peer = p.peer(c.WindowBLE[i].Peer)
+	}
+	for i := range c.Commands {
+		c.Commands[i].SSID = p.token("ssid", c.Commands[i].SSID)
+	}
+}
+
+// reachability replaces a reachability body's identifiers (fact note §5
+// of notes/reads/2026-12-14-fact-reachability-report.md): node ids — the
+// peer's, a subscriber's, a remover's subject — and DNS-SD instance and
+// query names are hashed, a name as a whole (it is the compressed fabric
+// id and the node id), addresses keep their class and port. Session and
+// subscription ids, intervals, status codes, vendor ids and fabric
+// indexes stay.
+func (p *publicizer) reachability(b *Reachability) {
+	b.NodeID = p.token("node", b.NodeID)
+	b.Instance = p.token("instance", b.Instance)
+	p.addresses(b.Addresses)
+	for i := range b.Subscriptions {
+		b.Subscriptions[i].Peer = p.token("node", b.Subscriptions[i].Peer)
+	}
+	for i := range b.Events {
+		e := &b.Events[i]
+		e.Peer = p.peer(e.Peer)
+		e.NodeID = p.token("node", e.NodeID)
+		e.Instance = p.token("instance", e.Instance)
+	}
 }
 
 // freeText scrubs every free text of r — errors, debug texts, log
@@ -161,6 +231,36 @@ func (p *publicizer) freeText(r *Report, pb *Pairing) {
 					d.Attestation.Findings[j].Message = s(d.Attestation.Findings[j].Message)
 				}
 			}
+		}
+	}
+	if b := r.Reachability; b != nil {
+		for i := range b.Events {
+			b.Events[i].Text = s(b.Events[i].Text)
+		}
+	}
+	if b := r.OTA; b != nil {
+		p.otaText(b, s)
+	}
+	if b := r.Startup; b != nil {
+		p.startupText(b, s)
+	}
+	if b := r.Camera; b != nil && b.Failure != nil {
+		// A camera start's error text can quote an SDP or an ICE server
+		// URL with its credentials; the failure's class and typed fields
+		// carry what the public variant needs. The evidence is read again
+		// from the body without the text, so no quoting of it — verbatim
+		// or not — survives.
+		if b.Failure.Text != "" {
+			b.Failure.Text = ""
+			r.Diagnosis.Evidence = cameraClassifier{}.Classify(r).Evidence
+		}
+	}
+	if c := r.Commissionee; c != nil {
+		for i := range c.Commands {
+			c.Commands[i].DebugText = s(c.Commands[i].DebugText)
+		}
+		for i := range c.Network {
+			c.Network[i].DebugText = s(c.Network[i].DebugText)
 		}
 	}
 	for i := range r.Log {
@@ -196,6 +296,8 @@ func (p *publicizer) attrs(attrs []Attr) {
 		a := &attrs[j]
 		class, ok := publicAttrClass(a.Key)
 		switch {
+		case lastKey(a.Key) == "iface" || lastKey(a.Key) == "interface":
+			a.Value = p.iface(a.Value)
 		case ok && class == "addr":
 			a.Value = p.ipList(a.Value)
 		case ok:
@@ -284,6 +386,14 @@ func (p *publicizer) stepError(e *StepError, s func(string) string) {
 var (
 	macPattern  = regexp.MustCompile(`\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b`)
 	addrPattern = regexp.MustCompile(`[0-9A-Fa-f:.]*[:.][0-9A-Fa-f:.]*(?:%[A-Za-z0-9_.-]+)?`)
+	// urlPattern finds a URI with an authority (https://, bdx://, turns:
+	// URLs have none and are scrubbed by their host): its user info, path
+	// and query may carry credentials, tokens and file names.
+	urlPattern = regexp.MustCompile(`\b[A-Za-z][A-Za-z0-9+.-]*://[^\s"'<>|]+`)
+	// secretHexPattern finds a hex run of 16 bytes or more: an update
+	// token, a key or a digest a free text quotes (a node id is 8 bytes and
+	// a known identifier).
+	secretHexPattern = regexp.MustCompile(`\b[0-9A-Fa-f]{32,}\b`)
 )
 
 // replaceAddresses replaces every IP address in v by its hash, and
@@ -302,7 +412,10 @@ func (p *publicizer) replaceAddresses(v string) (out string, n int) {
 }
 
 // scrubber is the free-text replacement: every known identifier, longest
-// first, then any MAC and IP address.
+// first and in any letter case — a log line may print a node id or an
+// instance name in lower case where the record holds it in upper case —
+// then any URI with an authority (scheme and host hash only), then any MAC
+// and IP address.
 func (p *publicizer) scrubber() func(string) string {
 	type pair struct{ from, to string }
 	var pairs []pair
@@ -314,16 +427,29 @@ func (p *publicizer) scrubber() func(string) string {
 	slices.SortFunc(pairs, func(a, b pair) int {
 		return cmp.Or(cmp.Compare(len(b.from), len(a.from)), strings.Compare(a.from, b.from))
 	})
-	args := make([]string, 0, 2*len(pairs))
+	to := make(map[string]string, len(pairs))
+	alts := make([]string, 0, len(pairs))
 	for _, pr := range pairs {
-		args = append(args, pr.from, pr.to)
+		k := strings.ToLower(pr.from)
+		if _, dup := to[k]; dup {
+			continue
+		}
+		to[k] = pr.to
+		alts = append(alts, regexp.QuoteMeta(pr.from))
 	}
-	known := strings.NewReplacer(args...)
+	var known *regexp.Regexp
+	if len(alts) > 0 {
+		known = regexp.MustCompile("(?i)" + strings.Join(alts, "|"))
+	}
 	return func(v string) string {
 		if v == "" {
 			return v
 		}
-		v = known.Replace(v)
+		if known != nil {
+			v = known.ReplaceAllStringFunc(v, func(m string) string { return to[strings.ToLower(m)] })
+		}
+		v = urlPattern.ReplaceAllStringFunc(v, p.uri)
+		v = secretHexPattern.ReplaceAllStringFunc(v, func(m string) string { return p.token("opaque", strings.ToLower(m)) })
 		v = macPattern.ReplaceAllStringFunc(v, func(m string) string { return p.token("mac", strings.ToLower(m)) })
 		v, _ = p.replaceAddresses(v)
 		return v
@@ -340,7 +466,7 @@ func publicAttrClass(key string) (string, bool) {
 	switch k {
 	case "name", "network", "proxy", "device", "service", "label", "node_label", "peripheral":
 		return "id", true
-	case "address", "addresses", "peer", "src", "target", "targets", "srv_target", "listen":
+	case "address", "addresses", "peer", "src", "target", "targets", "srv_target", "listen", "central":
 		return "addr", true
 	case "host", "hostname", "host_name":
 		return "host", true

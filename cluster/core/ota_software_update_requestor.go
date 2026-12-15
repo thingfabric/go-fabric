@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
@@ -28,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
@@ -129,6 +131,19 @@ type OTASoftwareUpdateRequestor struct {
 	// bdxMaxImageSize caps the bytes a BDX download takes
 	// ([otaBdxMaxImageSize]; a test lowers it).
 	bdxMaxImageSize uint64
+
+	// diagSink is the node's ota recorder (internal/coreseam
+	// ObserveOTARequestor); nil records nothing.
+	diagSink atomic.Pointer[pairsignal.Sink]
+}
+
+// signal hands e to the ota recorder, stamped with the requestor's
+// clock; never under mu.
+func (r *OTASoftwareUpdateRequestor) signal(e pairsignal.Event) {
+	if sink := r.diagSink.Load(); sink != nil {
+		e.At = r.clock.Now()
+		(*sink)(e)
+	}
 }
 
 // OTARequestorConfig configures [NewOTASoftwareUpdateRequestor].

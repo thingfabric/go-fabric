@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"context"
 	"log/slog"
 	"net"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -247,6 +249,7 @@ func (b *Bridge) abortPaseOnStatusReport(src net.Addr, requestHdr *message.Heade
 	if !ours {
 		return false
 	}
+	b.pairSignal(pairsignal.Event{Kind: pairsignal.PASEPeerStatus, General: uint16(r.General), Code: r.Protocol, Peer: srcString(src), Transport: transportOf(src)})
 	b.logger.Info("matter.rx.sc.pase_aborted_by_peer",
 		slog.String("src", srcString(src)),
 		slog.Int("exchange_id", int(proto.ExchangeID)),
@@ -330,13 +333,26 @@ func (b *Bridge) handleSecureChannelStatusReport(src net.Addr, requestHdr *messa
 			slog.Int("session_id", int(requestHdr.SessionID)))
 		return nil
 	}
+	pase := b.sessionIsPASE(requestHdr.SessionID)
+	b.pairSignal(pairsignal.Event{Kind: pairsignal.PeerClosedSession, PASE: pase, SessionID: uint16(requestHdr.SessionID), Peer: srcString(src), Transport: transportOf(src)})
 	// The fabric is read before the close takes the session away.
 	detail := b.sessionEventDetail(requestHdr.SessionID, map[string]string{
 		diagevent.DetailPeer:      srcString(src),
 		diagevent.DetailSessionID: strconv.Itoa(int(requestHdr.SessionID)),
 	})
-	if err := reg.Close(requestHdr.SessionID); err != nil {
-		// Already gone — racing a local reap / fabric teardown.
+	if pase {
+		// Before the session goes, as matter.js emits closedByPeer — and
+		// awaits the fail-safe's end — before the session's loss
+		// (packages/protocol/src/session/NodeSession.ts:406-409 at
+		// db91886c): the rollback has run by the time the PASE session is
+		// gone, so a commissioner's next PBKDFParamRequest, which waits for
+		// that, meets no rollback still in flight.
+		b.expireFailSafeOnPASEClosed()
+	}
+	if err := reg.Close(requestHdr.SessionID); err != nil && !pase {
+		// Already gone — racing a local reap / fabric teardown. A PASE
+		// session the fail-safe's rollback above closed is the peer's
+		// close all the same, and is reported below.
 		b.logger.Debug("matter.rx.sc.close_session.miss",
 			slog.Int("session_id", int(requestHdr.SessionID)),
 			slog.Any("err", err))
@@ -523,4 +539,20 @@ func (b *Bridge) closeSecureSessionsForShutdown() {
 		b.logger.Warn("matter.bridge.stop.session_close_timeout",
 			slog.Duration("budget", stopSessionCloseBudget))
 	}
+}
+
+// expireFailSafeOnPASEClosed ends the fail-safe armed over the PASE session
+// the peer just closed with CloseSession: matter.js ends the fail-safe
+// context when the session it was armed over is closed by the peer
+// (packages/protocol/src/common/FailsafeContext.ts:77-86 at db91886c),
+// an administrator's CASE session included; connectedhomeip when the PASE
+// session is released (src/app/server/CommissioningWindowManager.cpp:623-637
+// at 6170af84). Only a PASE session's close reaches the expirer, as in
+// connectedhomeip (notes/parity/by_design.md BD-chip-FailSafeEndsOnPASECloseOnly).
+func (b *Bridge) expireFailSafeOnPASEClosed() {
+	w := b.CommissioningWindow()
+	if w == nil || w.failSafeExpirer == nil {
+		return
+	}
+	w.failSafeExpirer.ExpireFailSafeOnPASEClosed(context.Background())
 }

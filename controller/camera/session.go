@@ -601,8 +601,11 @@ func (s *Service) StartStream(ctx context.Context, req StartRequest) (*Session, 
 	if s.isClosed() {
 		return nil, ErrClosed
 	}
+	rec := s.diag.begin(req)
 	args, err := req.args()
 	if err != nil {
+		//nolint:contextcheck // a kept report is written under the controller's lifetime, not the start's request
+		s.diag.failed(nil, rec, err, false)
 		return nil, err
 	}
 	sess := &Session{Node: req.Node, Endpoint: req.Endpoint, SessionRef: req.SessionRef, svc: s, t: args.t, box: newMailbox(s.life, s.m.clk)} //nolint:contextcheck // the mailbox lives as long as the service, not the call
@@ -610,6 +613,7 @@ func (s *Service) StartStream(ctx context.Context, req StartRequest) (*Session, 
 	args.establishing = func(id uint16, life *lifecycle) {
 		k := sessionKey{args.t.nodeID, args.t.endpointID, id}
 		registered = &k
+		s.diag.bind(k, rec, life)
 		sess.ID = id
 		s.mu.Lock()
 		sess.life = life
@@ -628,8 +632,11 @@ func (s *Service) StartStream(ctx context.Context, req StartRequest) (*Session, 
 			s.mu.Unlock()
 		}
 		sess.box.discard()
+		//nolint:contextcheck // a kept report is written under the controller's lifetime, not the start's request
+		s.diag.failed(registered, rec, err, req.Node != nil && req.Node.ConnectionState() == client.Connected)
 		return nil, err
 	}
+	s.diag.started(sessionKey{args.t.nodeID, args.t.endpointID, res.sessionID}, rec, res)
 	sess.ID, sess.Mode, sess.Talkback = res.sessionID, res.mode, res.talkback
 	if res.video != nil {
 		sess.Streams = append(sess.Streams, leaseOf(StreamVideo, res.video))

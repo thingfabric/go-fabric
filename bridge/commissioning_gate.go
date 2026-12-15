@@ -8,6 +8,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/pairsignal"
+
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -33,6 +35,9 @@ import (
 // atomics stand alone.
 type commissioningGate struct {
 	mu sync.Mutex
+	// signals is the node's pairing recorder's sink (internal/pairsignal),
+	// set through internal/bridgeseam; nil records nothing.
+	signals atomic.Pointer[pairsignal.Sink]
 	// failedAttempts counts the failed commissioning attempts — PASE
 	// pairings that failed, fail-safes that ended without commissioning in
 	// the window they were armed in — so the bridge closes the window at
@@ -353,4 +358,17 @@ func (g *commissioningGate) turnsOf(sessionID datatype.SessionID) int32 {
 // forgetTurns drops sessionID's turn counter.
 func (g *commissioningGate) forgetTurns(sessionID datatype.SessionID) {
 	g.sessionTurns.Delete(sessionID)
+}
+
+// pairingSink is the node's pairing recorder's sink, nil for none
+// ([Bridge.pairSignal]).
+func (g *commissioningGate) pairingSink() *pairsignal.Sink { return g.signals.Load() }
+
+// setPairingSink installs sink; nil removes it.
+func (g *commissioningGate) setPairingSink(sink pairsignal.Sink) {
+	if sink == nil {
+		g.signals.Store(nil)
+		return
+	}
+	g.signals.Store(&sink)
 }

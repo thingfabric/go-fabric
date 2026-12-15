@@ -3,12 +3,15 @@
 
 package diagreport
 
+import "slices"
+
 // Code is a diagnosis: why an operation failed, stable across releases
 // so a user interface translates by it. Codes are unique across kinds.
 type Code string
 
 // The pairing codes of the controller: concept v14 §D.2's controller
-// rows, and [CodeCancelled] and [CodeInternal], which every kind uses.
+// rows, and [CodeCancelled], [CodeInternal] and [CodeHostNoIPv6], which
+// every kind uses. The network codes serve the device side too.
 const (
 	CodeDeviceNotFound           Code = "device-not-found"
 	CodePASERefused              Code = "pase-refused"
@@ -39,6 +42,25 @@ const (
 	CodeInternal                 Code = "internal"
 )
 
+// The pairing codes of the device side (the commissionee): the matrix of
+// notes/reads/2026-12-14-fact-pairing-report-node.md §4. The network
+// codes, [CodeCancelled] and [CodeInternal] are shared with the
+// controller.
+const (
+	CodeControllerNeverConnected          Code = "controller-never-connected"
+	CodeBLETransportFailed                Code = "ble-transport-failed"
+	CodePASEAbandoned                     Code = "pase-abandoned"
+	CodePasscodeAttempts                  Code = "passcode-attempts" //nolint:gosec // G101: a diagnosis code's name, no credential
+	CodeWindowClosedAfterFailures         Code = "window-closed-after-failures"
+	CodeControllerStoppedEarly            Code = "controller-stopped-early"
+	CodeControllerStoppedAfterAttestation Code = "controller-stopped-after-attestation"
+	CodeControllerStoppedBeforeNOC        Code = "controller-stopped-before-noc"
+	CodeNOCRejected                       Code = "noc-rejected"
+	CodeControllerNeverOperational        Code = "controller-never-operational"
+	CodeNetworkProvisioningAbandoned      Code = "network-provisioning-abandoned"
+	CodeCommissioningCompleteMissing      Code = "commissioning-complete-missing"
+)
+
 // Responsibility is who acts on a diagnosis. A user interface groups by
 // it.
 type Responsibility string
@@ -60,6 +82,10 @@ const (
 	ResponsibilityOpen Responsibility = "open"
 	// ResponsibilityNone: nothing to act on (a cancel).
 	ResponsibilityNone Responsibility = "none"
+	// ResponsibilityHost: the host application that embeds this module —
+	// its device mapping, its answers to commands and writes; its
+	// repository is where the report belongs.
+	ResponsibilityHost Responsibility = "host"
 )
 
 // StepHint is one guided step of a diagnosis: a stable ID a user
@@ -83,6 +109,10 @@ type Diagnosis struct {
 	Steps []StepHint `json:"steps,omitempty"`
 	// Evidence are the observations the diagnosis rests on, as sentences.
 	Evidence []string `json:"evidence,omitempty"`
+	// Likely marks a verdict that rests on a correlation the signal does
+	// not prove: the report states it as likely, never as certain, and
+	// its evidence names what it cannot tell apart.
+	Likely bool `json:"likely,omitempty"`
 }
 
 // entry is one row of the catalogue.
@@ -127,6 +157,21 @@ var (
 	hintHostIPv6          = StepHint{"host-ipv6", "Enable IPv6 on a network interface of this host that reaches the device."}
 	hintHostBLE           = StepHint{"host-ble", "This code pairs over Bluetooth only: configure a Bluetooth adapter for the host."}
 	hintReportIssue       = StepHint{"report-issue", "Download the report and open an issue with it."}
+
+	// The device side's steps.
+	hintControllerRange     = StepHint{"controller-range", "Keep the phone or hub that pairs within Bluetooth range of this device, and retry."}
+	hintStartPairing        = StepHint{"start-pairing", "Start the pairing in the ecosystem's app (\"add device\") while the pairing window is open, and scan this device's code."}
+	hintControllerNetwork   = StepHint{"controller-network", "Make sure the phone or hub is on the same network as this device, with IPv6 and mDNS passing."}
+	hintCheckCode           = StepHint{"check-code", "Check that the code the app scanned or typed is this device's setup code."}
+	hintRetryPairing        = StepHint{"retry-pairing", "Retry the pairing in the ecosystem's app; restart the app if it keeps stopping at the same point."}
+	hintReopenOwnWindow     = StepHint{"reopen-own-window", "Open the pairing window again, then retry."}
+	hintControllerLog       = StepHint{"controller-log", "Check the ecosystem app's message or log: the controller stopped, and the device cannot see why."}
+	hintControllerAllowTest = StepHint{"controller-allow-uncertified", "If this is a development or test device, allow uncertified devices in the ecosystem's app (where it offers that), then pair again."}
+	hintEcosystemCA         = StepHint{"ecosystem-ca", "The controller stopped before issuing the device its certificate: check the ecosystem's account and hub, then retry."}
+	hintNOCStatus           = StepHint{"noc-status", "The device refused the certificate the controller sent; the status says why (a full fabric table: remove the device from an ecosystem first)."}
+	hintOperationalReach    = StepHint{"operational-reach", "Check that the controller reaches the device on its operational network (same network, IPv6 routing, mDNS)."}
+	hintNetworkCredentials  = StepHint{"network-credentials", "The controller stored the network but did not ask the device to join it: check the network settings in the ecosystem's app, then retry."}
+	hintCompleteMissing     = StepHint{"complete-missing", "The controller reached the device operationally but did not finish: retry the pairing; if it repeats, report it with the ecosystem's log."}
 )
 
 // catalogue holds the code's responsibility, sentence and steps.
@@ -232,6 +277,54 @@ var catalogue = map[Code]entry{
 		[]StepHint{hintHostBLE},
 	},
 	CodeCancelled: {ResponsibilityNone, "", "The pairing was cancelled.", nil},
+	CodeControllerNeverConnected: {
+		ResponsibilityUser, ResponsibilityEnvironment, "No controller connected while the pairing window was open.",
+		[]StepHint{hintStartPairing, hintControllerNetwork, hintControllerRange},
+	},
+	CodeBLETransportFailed: {
+		ResponsibilityEnvironment, "", "The Bluetooth connection to the controller failed during pairing.",
+		[]StepHint{hintControllerRange, hintRetryPairing},
+	},
+	CodePASEAbandoned: {
+		ResponsibilityOpen, "", "A controller started pairing and stopped before the setup code was checked.",
+		[]StepHint{hintRetryPairing, hintControllerNetwork},
+	},
+	CodePasscodeAttempts: {
+		ResponsibilityUser, "", "The controller's setup code did not match this device.",
+		[]StepHint{hintCheckCode},
+	},
+	CodeWindowClosedAfterFailures: {
+		ResponsibilityUser, "", "The pairing window closed after too many failed attempts.",
+		[]StepHint{hintCheckCode, hintReopenOwnWindow},
+	},
+	CodeControllerStoppedEarly: {
+		ResponsibilityOpen, "", "The controller stopped pairing before it checked the device's attestation.",
+		[]StepHint{hintControllerLog, hintRetryPairing},
+	},
+	CodeControllerStoppedAfterAttestation: {
+		ResponsibilityOpen, "", "The controller stopped after reading the device's attestation. A controller that does not accept a device's certificates stops here; chip's commissioner, when it has an attestation delegate, asks the user first (CHIPDeviceController.cpp:1569-1574, :1725-1745). The device cannot see the controller's reason.",
+		[]StepHint{hintControllerLog},
+	},
+	CodeControllerStoppedBeforeNOC: {
+		ResponsibilityOpen, "", "The controller stopped before it sent the device its operational certificate.",
+		[]StepHint{hintEcosystemCA, hintRetryPairing},
+	},
+	CodeNOCRejected: {
+		ResponsibilityDevice, ResponsibilityUser, "The device refused the operational certificate the controller sent.",
+		[]StepHint{hintNOCStatus},
+	},
+	CodeControllerNeverOperational: {
+		ResponsibilityEnvironment, "", "The device was given its certificate, but the controller never connected to it on its operational network.",
+		[]StepHint{hintOperationalReach, hintRetryPairing},
+	},
+	CodeNetworkProvisioningAbandoned: {
+		ResponsibilityOpen, "", "The controller stored the network but never asked the device to join it.",
+		[]StepHint{hintNetworkCredentials},
+	},
+	CodeCommissioningCompleteMissing: {
+		ResponsibilityOpen, "", "The controller connected to the device operationally but did not complete the pairing.",
+		[]StepHint{hintCompleteMissing},
+	},
 	CodeInternal: {
 		ResponsibilityModule, "", "The pairing failed for a reason this software does not classify.",
 		[]StepHint{hintReportIssue},
@@ -239,9 +332,25 @@ var catalogue = map[Code]entry{
 }
 
 // Codes are the codes [Classify] returns for reports of k, in catalogue
-// order; none for a kind without a classifier.
+// order — for a pairing the controller's, then the device side's; for a
+// reachability report the device side's, then the controller's, then the
+// shared ones; none for a kind without a classifier.
 func Codes(k Kind) []Code {
-	if k != KindPairing {
+	switch k {
+	case KindReachability:
+		return reachabilityCodes()
+	case KindComposition:
+		return CompositionCodes()
+	case KindCommand:
+		return CommandCodes()
+	case KindOTA:
+		return OTACodes()
+	case KindCamera:
+		return CameraCodes()
+	case KindStartup:
+		return slices.Concat(StartupCodes(), StartupFindingCodes())
+	case KindPairing:
+	default:
 		return nil
 	}
 	return []Code{
@@ -251,6 +360,10 @@ func Codes(k Kind) []Code {
 		CodeNetworkUnsupported, CodeNetworkIPFailed, CodeNetworkConnectFailed, CodeOperationalNotDiscovered,
 		CodeOperationalNoResponse, CodeFailsafeExpired, CodeCommissioningTimeout, CodeFabricTableFull,
 		CodeAlreadyOnThisFabric, CodeTermsRequired, CodeHostNoIPv6, CodeHostNoBLE, CodeCancelled, CodeInternal,
+		CodeControllerNeverConnected, CodeBLETransportFailed, CodePASEAbandoned, CodePasscodeAttempts,
+		CodeWindowClosedAfterFailures, CodeControllerStoppedEarly, CodeControllerStoppedAfterAttestation,
+		CodeControllerStoppedBeforeNOC, CodeNOCRejected, CodeControllerNeverOperational,
+		CodeNetworkProvisioningAbandoned, CodeCommissioningCompleteMissing,
 	}
 }
 
@@ -259,10 +372,28 @@ func Codes(k Kind) []Code {
 func Describe(c Code) Diagnosis {
 	e, ok := catalogue[c]
 	if !ok {
+		e, ok = reachCatalogue[c]
+	}
+	if !ok {
+		e, ok = compCatalogue[c]
+	}
+	if !ok {
+		e, ok = commandCatalogue[c]
+	}
+	if !ok {
+		e, ok = otaCatalogue[c]
+	}
+	if !ok {
+		e, ok = cameraCatalogue[c]
+	}
+	if !ok {
+		e, ok = startupCatalogue[c]
+	}
+	if !ok {
 		c, e = CodeInternal, catalogue[CodeInternal]
 	}
 	return Diagnosis{
 		Code: c, Responsibility: e.responsibility, Shared: e.shared, Summary: e.summary,
-		Steps: append([]StepHint(nil), e.steps...),
+		Steps: append([]StepHint(nil), e.steps...), Likely: likelyCodes[c] || compLikely[c] || commandLikely[c] || otaLikely[c] || cameraLikely[c],
 	}
 }

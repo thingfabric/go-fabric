@@ -187,7 +187,7 @@ func (r *Responder) scheduleDeferredLocked(ifIndex int, st *linkState) {
 	wait := max(due.Sub(r.clock.Load().Now()), 0)
 	st.deferredTimer = r.clock.Load().AfterFunc(wait, func() {
 		r.mu.Lock()
-		defer r.mu.Unlock()
+		defer r.unlock()
 		if r.closed || r.wire == nil || r.linkStates[ifIndex] != st || st.deferredGen != gen {
 			return
 		}

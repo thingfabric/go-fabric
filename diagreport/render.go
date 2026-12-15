@@ -63,12 +63,15 @@ type writer func(format string, args ...any)
 func (r *Report) markdownHead(w writer) {
 	w("## Diagnostic report `%s` (%s)\n\n", r.ID, r.Kind)
 	d := r.Diagnosis
-	if r.Outcome == OutcomeSucceeded {
+	if r.Outcome == OutcomeSucceeded && d.Code == "" {
 		w("**Outcome:** succeeded\n\n")
 	} else {
 		w("**Outcome:** %s — **Diagnosis:** `%s` (%s", r.Outcome, d.Code, d.Responsibility)
 		if d.Shared != "" {
 			w(", %s", d.Shared)
+		}
+		if d.Likely {
+			w("; likely, not certain")
 		}
 		w(")\n\n> %s\n\n", cell(d.Summary))
 	}
@@ -114,6 +117,27 @@ func (r *Report) markdownTimeline(w writer) {
 			w("| %d.%d | %s | %s | %d ms | %s |\n", s.Number, s.Sub, cell(s.Name), s.Result, s.DurationMS, cell(errText))
 		}
 		w("\n")
+	}
+	if c := r.Commissionee; c != nil {
+		markdownCommissionee(w, c)
+	}
+	if b := r.Reachability; b != nil {
+		markdownReachability(w, b)
+	}
+	if b := r.Composition; b != nil {
+		markdownComposition(w, b)
+	}
+	if b := r.Command; b != nil {
+		markdownCommand(w, b)
+	}
+	if b := r.OTA; b != nil {
+		markdownOTA(w, b)
+	}
+	if b := r.Camera; b != nil {
+		markdownCamera(w, b)
+	}
+	if b := r.Startup; b != nil {
+		markdownStartup(w, b)
 	}
 	if r.Pairing != nil && (r.Pairing.Discovery.Searched || len(r.Pairing.Discovery.Candidates) > 0) {
 		disc := r.Pairing.Discovery
@@ -271,4 +295,63 @@ func cell(s string) string {
 // oneLine is s with its line breaks as spaces.
 func oneLine(s string) string {
 	return strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ").Replace(s)
+}
+
+// markdownCommissionee is a device-side body: the window, the
+// advertisement, the attempts, the fail-safe, the commands, the network,
+// BLE and the operational step.
+func markdownCommissionee(w writer, c *Commissionee) {
+	win := c.Window
+	w("### Commissioning window\n\n%s window, opened %s", nonEmpty(win.Kind, "?"), win.Opened.UTC().Format(time.RFC3339))
+	if !win.Closed.IsZero() {
+		w(", closed %s (%s)", win.Closed.UTC().Format(time.RFC3339), nonEmpty(win.CloseReason, "?"))
+	}
+	w(", transports %s, %d failed attempt(s).", strings.Join(win.Transports, "+"), win.Failures)
+	if win.OpenerFabric != 0 {
+		w(" Opened by fabric %d (vendor 0x%04X).", win.OpenerFabric, win.OpenerVendorID)
+	}
+	adv := c.Advertisement
+	d := "-"
+	if adv.Discriminator != nil {
+		d = strconv.Itoa(int(*adv.Discriminator))
+	}
+	w("\n\nAdvertised: DNS-SD %t (CM=%d), BLE %t, D=%s.", adv.DNSSD, adv.CommissioningMode, adv.BLE, d)
+	if q := adv.Queries; q != nil {
+		w(" Queries for the commissionable service: %d.", q.Count)
+	}
+	w(" Controller ecosystem: %s.\n\n", nonEmpty(c.Ecosystem, "unknown"))
+	if len(c.Attempts) > 0 {
+		w("| Attempt | Transport | Last sent | Last received | Result | Reason |\n| --- | --- | --- | --- | --- | --- |\n")
+		for i := range c.Attempts {
+			a := &c.Attempts[i]
+			w("| %s | %s | %s | %s | %s | %s |\n", a.Start.UTC().Format("15:04:05.000"), a.Transport, a.LastSent, a.LastReceived, a.Result, cell(nonEmpty(a.Reason, a.FailSafeEnd)))
+		}
+		w("\n")
+	}
+	if len(c.FailSafe)+len(c.Commands)+len(c.Network)+len(c.BLE)+len(c.WindowBLE) > 0 {
+		w("| Time | Event | Detail |\n| --- | --- | --- |\n")
+		for _, e := range c.FailSafe {
+			w("| %s | fail-safe %s | %s |\n", e.At.UTC().Format("15:04:05.000"), e.Event, cell(strings.TrimSpace(fmt.Sprintf("%s %s %ds", e.Via, e.Cause, e.Seconds))))
+		}
+		for i := range c.Commands {
+			cmd := &c.Commands[i]
+			w("| %s | %s | %s |\n", cmd.At.UTC().Format("15:04:05.000"), cmd.Name, cell(commandStatus(cmd)+" "+cmd.DebugText))
+		}
+		for _, n := range c.Network {
+			w("| %s | Wi-Fi connect | status %d, error value %s, %d ms %s |\n", n.At.UTC().Format("15:04:05.000"), n.Status, optInt(n.ErrorValue), n.DurationMS, cell(n.DebugText))
+		}
+		for i := range c.BLE {
+			b := &c.BLE[i]
+			w("| %s | BLE %s | %s |\n", b.At.UTC().Format("15:04:05.000"), b.Kind, cell(strings.TrimSpace(fmt.Sprintf("MTU %d/%d window %d %s", b.RequestMTU, b.LinkMTU, b.Window, b.Reason))))
+		}
+		for i := range c.WindowBLE {
+			b := &c.WindowBLE[i]
+			w("| %s | BLE %s (no BLE attempt) | %s |\n", b.At.UTC().Format("15:04:05.000"), b.Kind, cell(b.Reason))
+		}
+		w("\n")
+	}
+	op := c.Operational
+	if !op.Sigma1At.IsZero() || !op.CASEAt.IsZero() {
+		w("Operational: Sigma1 %t, CASE on the new fabric %t, first subscription %t.\n\n", !op.Sigma1At.IsZero(), !op.CASEAt.IsZero(), !op.SubscriptionAt.IsZero())
+	}
 }

@@ -4,9 +4,11 @@
 package controller
 
 import (
+	"context"
 	"fmt"
 
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/internal/controllerseam"
 )
 
@@ -16,6 +18,9 @@ func init() {
 		if m := c.ota.Load(); m != nil {
 			m.SetScript(s)
 		}
+	}
+	controllerseam.KeepReport = func(c *Controller, ctx context.Context, r *diagreport.Report) {
+		c.keepForeignReport(ctx, r)
 	}
 	controllerseam.StackOf = func(v any) controllerseam.Stack {
 		c, ok := v.(*Controller)

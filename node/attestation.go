@@ -43,7 +43,7 @@ func (c *Config) resolveAttestation() (blocked, err error) {
 	// certification against the product description after the servable
 	// check (DeviceCertification.ts:75-78 at db91886c).
 	if pd := c.ProductDescription; (pd.VendorID != 0 || pd.ProductID != 0) && validateProduct(chain, pd) != nil {
-		err := validateProduct(chain, pd)
+		err := productMismatch{validateProduct(chain, pd)}
 		if a.BlockCommissioningOnError {
 			return fmt.Errorf("node: attestation files: %w", err), nil
 		}

@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -79,6 +80,7 @@ func (b *Bridge) claimPase(key HandshakeKey) paseClaim {
 			b.abandonHandshakeReplies(expired)
 		}
 		if b.logger != nil {
+			b.pairSignal(pairsignal.Event{Kind: pairsignal.PASEClaimExpired})
 			b.logger.Info("matter.rx.sc.pase_claim_expired",
 				slog.Int("exchange_id", int(expired.ExchangeID)),
 				slog.Duration("timeout", pasePairingTimeout))

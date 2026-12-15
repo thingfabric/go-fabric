@@ -174,7 +174,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/thread/otbr/otbrtest", min: 97},
 	{pkg: "thingfabric.dev/go-fabric/diag", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/diagevent", min: 100},
-	{pkg: "thingfabric.dev/go-fabric/diagreport", min: 85},
+	{pkg: "thingfabric.dev/go-fabric/diagreport", min: 89},
 	{pkg: "thingfabric.dev/go-fabric/eligibility", min: 90},
 	{pkg: "thingfabric.dev/go-fabric/examples", min: 0, unmeasurable: true, why: "test only, no statements to cover: the small examples' import guard (review 2026-11 W5-ex-02)"},
 	{pkg: "thingfabric.dev/go-fabric/device", min: 96, why: "phase 34: measured 96.9 — the generated root accessors of the clusters the second compositions add (ThreadNetworkDiagnostics, TlsCertificateManagement, TlsClientManagement) are reached by the reference daemon, not by this package's tests"},
@@ -228,6 +228,8 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/attestids", min: 99},
 	{pkg: "thingfabric.dev/go-fabric/internal/deepcopy", min: 99},
 	{pkg: "thingfabric.dev/go-fabric/internal/der", min: 99},
+	{pkg: "thingfabric.dev/go-fabric/internal/diagrecord", min: 86, why: "pairing report B: the capture handler and the report keeper the controller and the node share; measured 87.2 (Environment's interface walk depends on the host); wave E (the ota book, its BDX transfer hooks): 88.3"},
+	{pkg: "thingfabric.dev/go-fabric/internal/pairsignal", min: 100},
 	{
 		pkg:          "thingfabric.dev/go-fabric/internal/bridgeseam",
 		min:          0,

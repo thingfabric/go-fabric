@@ -202,6 +202,9 @@ type Service struct {
 	w    *sessionWatch
 	// reports bring the cameras' reports from the controller's registry.
 	reports nodeReports
+	// diag records each stream session for its diagnostic report
+	// (diagreport.go).
+	diag *camRecorder
 
 	life   context.Context //nolint:containedctx // the service's lifetime, cancelled by Close
 	cancel context.CancelFunc
@@ -265,7 +268,7 @@ func newService(ctx context.Context, ctrl *controller.Controller, cfg Config, ob
 		log = slog.New(slog.DiscardHandler)
 	}
 	life, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	s := &Service{ctrl: ctrl, cfg: cfg, log: log, life: life, cancel: cancel, sessions: map[sessionKey]*Session{}, lastSeen: map[watchKey][]sessionPeer{}}
+	s := &Service{ctrl: ctrl, cfg: cfg, log: log, life: life, cancel: cancel, sessions: map[sessionKey]*Session{}, lastSeen: map[watchKey][]sessionPeer{}, diag: newCamRecorder(ctrl)}
 	if !claimController(ctrl, s) {
 		cancel()
 		return nil, &argumentError{msg: "a camera Service over this controller is not closed; one Service runs per controller, close that Service first", also: ErrServiceInUse}
@@ -396,6 +399,7 @@ func (s *Service) finishClose() {
 	for _, sess := range open {
 		sess.box.close()
 	}
+	s.diag.stop()
 	releaseController(s.ctrl, s)
 }
 
@@ -539,6 +543,7 @@ func (s *Service) Release(ctx context.Context, owner Owner) error {
 func (s *Service) sessionEnded(e cameraSessionEnded) {
 	k := sessionKey{e.nodeID, e.endpointID, e.webRTCSessionID}
 	s.ps.sessionEndedOf(s.ps.key(target{e.nodeID, e.endpointID}, e.webRTCSessionID), e.life)
+	s.diag.ended(e)
 	s.mu.Lock()
 	sess := s.sessions[k]
 	if sess != nil && sess.life == e.life {
@@ -566,6 +571,7 @@ func (s *Service) sessionEnded(e cameraSessionEnded) {
 // the observer; a refusal goes to the observer alone.
 func (s *Service) onSignal(sig controller.CameraSignal) {
 	if sig.Kind == controller.CameraSignalRefused {
+		s.diag.refused(sig)
 		// No session holds it: the requestor knew none of that id.
 		if s.cfg.Observer.Signal != nil {
 			s.cfg.Observer.Signal(sig)
@@ -579,6 +585,7 @@ func (s *Service) onSignal(sig controller.CameraSignal) {
 			sig.SDP, _ = answerWithinOfferedDirections(sig.SDP, offer)
 		}
 	}
+	s.diag.signal(k, sig)
 	s.mu.Lock()
 	sess := s.sessions[k]
 	s.mu.Unlock()

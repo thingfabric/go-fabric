@@ -4,6 +4,7 @@
 package node
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"database/sql"
@@ -29,10 +30,12 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
+	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/sqlitestore"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/diagrecord"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	obs "thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/serialqueue"
@@ -164,6 +167,29 @@ type Node struct {
 	// sessionEvents turns session and subscription changes into the
 	// Observers' session hooks (sessions_events.go).
 	sessionEvents sessionEvents
+	// captures are the running pairing recorders the logger's handler
+	// copies records to; reports keeps the diagnostic reports, pairRec
+	// records the commissionee side (diagreport.go), reachRec each
+	// fabric's reachability (diagreport_reach.go), compRec the
+	// composition changes (diagreport_comp.go), cmdRec each endpoint's
+	// commands and writes (diagreport_cmd.go).
+	captures *diagrecord.Hub
+	reports  *diagrecord.Keeper
+	pairRec  *pairRecorder
+	reachRec *reachRecorder
+	compRec  *compRecorder
+	cmdRec   *cmdRecorder
+	// otaRec records the node's updates, as a requestor and as a
+	// provider (diagreport_ota.go).
+	otaRec *otaRecorder
+	// startRec records the start from New to the end of Start, nil once
+	// the start's report is cut (diagreport_startup.go); envHook replaces
+	// the host's environment in a test, queryConn opens the name check's
+	// query socket.
+	startRec     *diagrecord.StartRecorder
+	startObsStop func()
+	envHook      func() diagreport.Environment
+	queryConn    func() (mdns.QueryConn, error)
 	// healthListeners and otaStatusListeners are the host's On…
 	// callbacks of the health probe and the OTA provider, in registration
 	// order. Every node event follows the one callback rule (ADR 0025
@@ -318,22 +344,43 @@ type Node struct {
 // the node was started. ctx bounds New only: the node's lifetime is its
 // own, ended by Stop. Mirrors matter.js ServerNode.create, the awaited
 // construction (packages/node/src/node/ServerNode.ts:107-127).
-func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyclo // the composition root: one sequential wiring pass, as main.go
+func New(ctx context.Context, cfg Config) (*Node, error) {
+	if cfg.Logger == nil {
+		cfg.Logger = slog.Default()
+	}
+	// The recorders' capture: while an attempt — or the start — runs,
+	// every record of the node's logger down to Debug is copied to it,
+	// whatever the host's level (internal/diagrecord, node/diagreport.go).
+	captures := &diagrecord.Hub{}
+	cfg.Logger = slog.New(diagrecord.NewHandler(cfg.Logger.Handler(), captures))
+	// The start's report (diagreport_startup.go) records from here to the
+	// end of Start; a New that fails carries it on its error.
+	rec := newStartRecorder(cfg.Clock, captures, diagreport.TriggerStart)
+	n, err := newNode(ctx, cfg, captures, rec)
+	if err != nil {
+		return nil, newFailed(rec, &cfg, err)
+	}
+	return n, nil
+}
+
+// newNode is New's composition, recorded by rec.
+func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *diagrecord.StartRecorder) (*Node, error) { //nolint:funlen,gocyclo // the composition root: one sequential wiring pass, as main.go
 	// The root's surface is decided before anything is opened or built.
 	rootDecisions, rootCandidates, err := validateAndComposeRoot(&cfg)
 	if err != nil {
 		return nil, err
 	}
 	cfg.BasicInformation.defaultNodeLabel()
+	begun := rec.Now()
 	attestationErr, err := cfg.resolveAttestation()
+	rec.Step(diagreport.StepAttestation, begun, cmp.Or(err, attestationErr), attestationKinds(cmp.Or(err, attestationErr))...)
 	if err != nil {
 		return nil, err
 	}
-	if cfg.Logger == nil {
-		cfg.Logger = slog.Default()
-	}
+	rec.Body(func(b *diagreport.Startup) { b.Attestation = attestationMaterial(&cfg, attestationErr) })
 	cfg.Clock = clock.Or(cfg.Clock)
 	n := &Node{
+		captures: captures, startRec: rec, queryConn: openQueryConn,
 		cfg: cfg, logger: cfg.Logger, advertiser: hostAdvertiser(cfg.Network.MDNS), callbacks: newCallbackQueue(cfg.Clock, cfg.Logger), bootReason: cfg.BootReason,
 		attestationErr: attestationErr, lifecycle: make(chan struct{}, 1),
 		store: cfg.Store.spec(),
@@ -353,10 +400,18 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 	n.resolveAdvertiser()
 
 	// --- persistence (main.go:146-165 at b4ea1f96^, persist.go openDB) ---------------
-	if err := n.openStores(ctx); err != nil {
+	begun = rec.Now()
+	err = n.openStores(ctx)
+	n.storeStep(rec, begun, err)
+	if err != nil {
 		return nil, err
 	}
 	n.store.Credentials = n.st
+	// The kept diagnostic reports, and the report of an attempt a restart
+	// interrupted under an armed fail-safe.
+	if err := n.loadDiagnosticReports(ctx); err != nil {
+		return nil, err
+	}
 	n.persisted = persisted{st: n.st, logger: n.logger, salt: uniqueIDRotationSalt(cfg.RotateUniqueIDs)}
 	n.nonVolatile = &nonVolatile{n: n}
 	n.endpoints = cfg.endpointState(n.persisted)
@@ -512,6 +567,9 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 		return nil, err
 	}
 	n.sessionEvents.n = n
+	n.wirePairRecorder() //nolint:contextcheck // a kept report is written under the node's lifetime (keepReport), not a caller's context
+	n.wireReachRecorder()
+	n.wireOTARecorder()
 	n.wireICD()
 
 	// --- the commissioning window (main.go:329-360 at b4ea1f96^) ---------------------
@@ -526,6 +584,10 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 		responderParams: n.sec.responderParams, life: n.life,
 		ble: cfg.Network.hasBLE(), clk: clock.Or(n.cfg.Clock),
 		onDemand: cm.WindowOnDemand,
+	}
+	if rec := n.pairRec; rec != nil {
+		h := n.window
+		h.onWindow = func(w *bridge.CommissioningWindow, st bridge.WindowState) { rec.window(w, st, h) } //nolint:contextcheck // a kept report is written under the node's lifetime (keepReport), not a caller's context
 	}
 	if cm.RotatingDeviceID {
 		n.window.rotatingID = (&rotatingDeviceID{st: n.st, logger: n.logger}).next
@@ -926,6 +988,12 @@ func (n *Node) fabricLeaving(ctx context.Context, fabricIndex datatype.FabricInd
 // terms-and-conditions acceptance and the node's own window once the
 // last fabric is gone. The Leave event went out in [Node.fabricLeaving].
 func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
+	if n.reachRec != nil {
+		n.reachRec.fabricGone(fabricIndex)
+	}
+	n.compRec.fabricGone(fabricIndex)
+	n.cmdRec.fabricGone(fabricIndex)
+	n.otaRec.fabricGone(fabricIndex)
 	n.invalidateFabricCount()
 	n.dropFabricState(ctx, fabricIndex)
 	compressedID, nodeID, hadIdentity := n.caseIDs.forget(fabricIndex)
@@ -1485,11 +1553,17 @@ func (n *Node) Start(ctx context.Context) error {
 	case n.started.Load():
 		return nil
 	}
-	incomplete, err := n.startLocked(ctx)
+	if n.startRec == nil {
+		// A Start after a failed one records afresh.
+		n.startRec = newStartRecorder(n.cfg.Clock, n.captures, diagreport.TriggerStart)
+	}
+	rec := n.startRec
+	incomplete, err := n.startLocked(ctx, rec)
 	if err != nil {
-		return err
+		return n.finishStart(ctx, rec, err)
 	}
 	n.started.Store(true)
+	_ = n.finishStart(ctx, rec, nil)
 	if len(incomplete) > 0 {
 		return errors.Join(append([]error{ErrStartIncomplete}, incomplete...)...)
 	}
@@ -1509,7 +1583,7 @@ func (n *Node) reestablishFormerSubscriptions(ctx context.Context, work *counted
 // after the bridge's start that fails closed is returned in incomplete.
 //
 //nolint:funlen // the start sequence; its order is the contract
-func (n *Node) startLocked(ctx context.Context) (incomplete []error, err error) {
+func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (incomplete []error, err error) {
 	// The start is work in hand of the node's in-flight group but for its
 	// wait on the controllers of re-established subscriptions: a
 	// fabrictest site does not move its clock under the start's own work,
@@ -1534,13 +1608,18 @@ func (n *Node) startLocked(ctx context.Context) (incomplete []error, err error) 
 	// hear it (review II, R2-P6-err-2402). A failed bridge start stops
 	// the queue again, after the owed callbacks ran.
 	n.callbacks.Start()
+	n.startReachRecorder(ctx)
 	n.deliverOwedFabricEvents(ctx)
 	// The bridge's start is the last step that can fail; it leaves
 	// nothing bound or published when it does (bridge.Bridge.Start).
 	// The devices count as served before the bridge's snapshot, so no
 	// part moves between that snapshot and Start's end (decision 225).
 	n.markDevicesLive(true)
-	if err := n.br.Start(ctx); err != nil {
+	n.observeStart(rec)
+	begun := rec.Now()
+	err = n.br.Start(ctx)
+	n.networkStep(rec, begun, err)
+	if err != nil {
 		n.markDevicesLive(false)
 		n.callbacks.Stop()
 		return nil, fmt.Errorf("node: bridge start: %w", err)
@@ -1554,11 +1633,14 @@ func (n *Node) startLocked(ctx context.Context) (incomplete []error, err error) 
 	// The assembled surface against the one a previous run persisted: a
 	// change raises the ConfigurationVersions (surface_stability.go).
 	n.announceSurface(ctx)
+	n.compRec.assembled(ctx)
 	n.deliverSurfaceChanges()
 	if n.agg != nil {
 		n.agg.setStarted()
 	}
+	begun = rec.Now()
 	if err := n.startGroupSender(); err != nil {
+		rec.Step(diagreport.StepServices, begun, err)
 		incomplete = append(incomplete, err)
 	}
 	n.startHealthProbe()
@@ -1592,6 +1674,7 @@ func (n *Node) startLocked(ctx context.Context) (incomplete []error, err error) 
 	// Fabrics of a previous run: their CASE identities, the subscriptions
 	// their controllers held, then their operational records — matter.js
 	// re-establishes before entering operational mode (main.go:461-489 at b4ea1f96^).
+	begun = rec.Now()
 	fabrics, err := n.st.ListFabrics(ctx)
 	if err != nil {
 		n.logger.Warn("fabrics.list_failed", slog.Any("err", err))
@@ -1606,6 +1689,7 @@ func (n *Node) startLocked(ctx context.Context) (incomplete []error, err error) 
 	// would mark it again from this stale count.
 	n.commissioned.Store(err == nil && stored > 0)
 	loaded, failed := n.loadStoredFabrics(ctx, fabrics)
+	n.fabricsStep(rec, begun, fabrics, loaded, failed, err)
 	incomplete = append(incomplete, failed...)
 	// The operational resolver is attached before anything that reaches a
 	// peer: the former subscriptions, an ICD check-in, a CASE initiator.
@@ -1628,7 +1712,9 @@ func (n *Node) startLocked(ctx context.Context) (incomplete []error, err error) 
 	if ts := n.root.TimeSynchronization; ts != nil {
 		ts.Start(n.life) //nolint:contextcheck // the time client runs for the node's lifetime, not the call's
 	}
+	begun = rec.Now()
 	if err := n.startICD(ctx); err != nil {
+		rec.Step(diagreport.StepServices, begun, err)
 		incomplete = append(incomplete, err)
 	}
 	// The Binding servers register their entries once the node is online
@@ -1671,7 +1757,10 @@ func (n *Node) startLocked(ctx context.Context) (incomplete []error, err error) 
 // table's idle reaper, the subscription engine, the re-announce loop, the health probe, the
 // bridge, the advertiser and the store the node opened for StorePath.Path.
 // Stop is idempotent
-// (matter.js Node.stop, Node.ts:193) and safe without Start. A context
+// (matter.js Node.stop, Node.ts:193) and safe without Start. Stop waits
+// for the start report's probes when they are still running — the name
+// check's wait (up to 1.5 s) ends at once when Stop cancels it, and the
+// report is kept with that probe marked as not run. A context
 // already done cuts short only Stop's waits; Stop returns an error only
 // when the bridge did not stop (a bridge Start or Stop the host runs
 // itself held it until ctx ended, or a Start of the node's own was still
@@ -1729,6 +1818,12 @@ func (n *Node) stopLocked(ctx context.Context) error {
 	// client stack's close, which waits on its peers (see Start).
 	work := countWork(n.cfg.Clock, inflight.NodeStop)
 	defer work.pause()
+	// A node stopped before it started cuts no start report.
+	if n.startRec != nil {
+		n.stopObserving()
+		n.startRec.Abandon()
+		n.startRec = nil
+	}
 	var partsErr error
 	if !n.stopBegun {
 		n.stopBegun = true
@@ -1828,6 +1923,13 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) error {
 	}
 	n.sec.pase.Stop()
 	n.window.stop()
+	// After the fail-safe's expiry above: an attempt still running ends as
+	// shut down, and its report is kept while the store is open.
+	n.pairRec.stop() //nolint:contextcheck // a kept report is written under the node's lifetime (keepReport), not a caller's context
+	n.reachRec.stop()
+	n.compRec.stop()
+	n.cmdRec.stop()
+	n.otaRec.stop()
 	n.sec.casep.StopReaper()
 	n.sec.sessions.StopReaper()
 	n.sec.subs.Stop()

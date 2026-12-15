@@ -4,21 +4,20 @@
 package store
 
 import (
+	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"io/fs"
 	"net/url"
 	"os"
+	"sync"
 
 	// The pure-Go SQLite driver behind [OpenSQLite]. A host that hands the
 	// node its own handle (node.StoreDB) picks its driver itself.
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
 )
-
-// sqliteDriver is the database/sql driver name modernc.org/sqlite
-// registers.
-const sqliteDriver = "sqlite"
 
 // sqlitePragmas are applied to every connection of the pool
 // [OpenSQLite] opens, as the DSN's `_pragma` parameters (a pragma set by a
@@ -54,6 +53,17 @@ const sqliteTxLock = "immediate"
 // open it the same way. It is the module's one SQLite opener: node.StorePath,
 // controller.OpenDB, fabrictest and the examples open their files with it.
 //
+// The file is locked to this process: an OpenSQLite of it in another
+// process while a handle of this one is open is refused with a
+// [*LockError] ([ErrLocked]) naming the holder's pid, as matter.js refuses
+// a second process on its storage. The lock is the operating system's
+// advisory lock on <path>.lock (flock, LockFileEx), which the kernel frees
+// when the holder exits, a crash included; <path>.pid names the holder.
+// Handles of one process share the lock (SQLite serialises them); it is
+// released when the last handle and its last connection have closed.
+// Where the operating system offers neither lock ([LocksInstances] is
+// false) the file is opened unlocked.
+//
 // A file OpenSQLite creates is readable and writable by its owner only
 // (0600): it holds the node's private operational keys (a controller's
 // CA root key too) unencrypted. SQLite creates the -wal and -shm files
@@ -74,9 +84,104 @@ func OpenSQLite(path string, pragmas ...string) (*sql.DB, error) {
 			"_txlock": {sqliteTxLock},
 		}.Encode(),
 	}
-	db, err := sql.Open(sqliteDriver, dsn.String())
+	conn, err := sqlite.NewConnector(dsn.String())
 	if err != nil {
 		return nil, fmt.Errorf("store: open sqlite %q: %w", path, err)
 	}
-	return db, nil
+	release, err := acquireLock(path)
+	if err != nil {
+		return nil, err
+	}
+	return sql.OpenDB(&lockedConnector{Connector: conn, release: release}), nil
+}
+
+// lockedConnector is the connector of a database [OpenSQLite] opened: it
+// releases the file's instance lock once the handle is closed and the
+// last of its connections with it — database/sql's DB.Close closes the
+// connector (an io.Closer) before a connection still in use returns and
+// closes, and SQLite holds the file until then.
+type lockedConnector struct {
+	driver.Connector
+	release func()
+
+	mu       sync.Mutex
+	open     int
+	closed   bool
+	released bool
+}
+
+// Connect opens a connection counted against the lock.
+func (c *lockedConnector) Connect(ctx context.Context) (driver.Conn, error) {
+	conn, err := c.Connector.Connect(ctx)
+	if err != nil {
+		return nil, err
+	}
+	full, ok := conn.(fullConn)
+	if !ok {
+		_ = conn.Close()
+		return nil, fmt.Errorf("store: the SQLite driver's connection %T lacks an interface database/sql uses", conn)
+	}
+	c.mu.Lock()
+	c.open++
+	c.mu.Unlock()
+	return &countedConn{fullConn: full, owner: c}, nil
+}
+
+// Close marks the handle closed and releases the lock when no connection
+// remains.
+func (c *lockedConnector) Close() error {
+	c.mu.Lock()
+	c.closed = true
+	c.mu.Unlock()
+	c.maybeRelease()
+	return nil
+}
+
+// connClosed counts one connection gone.
+func (c *lockedConnector) connClosed() {
+	c.mu.Lock()
+	c.open--
+	c.mu.Unlock()
+	c.maybeRelease()
+}
+
+// maybeRelease releases the lock, once, when the handle is closed and no
+// connection is open.
+func (c *lockedConnector) maybeRelease() {
+	c.mu.Lock()
+	ready := c.closed && c.open == 0 && !c.released
+	if ready {
+		c.released = true
+	}
+	c.mu.Unlock()
+	if ready {
+		c.release()
+	}
+}
+
+// fullConn is what database/sql uses of a modernc.org/sqlite connection:
+// countedConn passes every one of them on, so wrapping hides none.
+type fullConn interface {
+	driver.Conn
+	driver.ConnBeginTx
+	driver.ConnPrepareContext
+	driver.ExecerContext
+	driver.QueryerContext
+	driver.Pinger
+	driver.SessionResetter
+	driver.Validator
+}
+
+// countedConn is a connection that tells its connector when it closes.
+type countedConn struct {
+	fullConn
+	owner *lockedConnector
+	once  sync.Once
+}
+
+// Close closes the connection and counts it gone, once.
+func (c *countedConn) Close() error {
+	err := c.fullConn.Close()
+	c.once.Do(c.owner.connClosed)
+	return err
 }

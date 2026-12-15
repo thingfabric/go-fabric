@@ -1,6 +1,6 @@
 # Brief PR-B — pairing report, commissionee side (concept v14 §D.2 Geräteseite, §I.2)
 
-Branch: stacked on `feat/pairing-report` after PR-A's review fixes (new branch `feat/pairing-report-node` from its head), worktree `../go-fabric-pairreport` reused. Release v0.40.0. Machine is slow: targeted `go test`/lint only; CI runs the full guard set.
+Branch `feat/pairing-report-node` from main after PR-A merged (#787, 0e74c51c), worktree `../go-fabric-pairreport`. Release v0.40.0. Machine is slow: targeted `go test`/lint only; CI runs the full guard set.
 
 ## Read first (only these)
 

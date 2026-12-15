@@ -88,6 +88,7 @@ type failSafeOperator interface {
 	armOnPaseSession(ctx context.Context, sessionID datatype.SessionID) error
 	expireFailSafe(ctx context.Context)
 	expireFailSafeArmedOverPASE(ctx context.Context)
+	expireFailSafeOnPASEClosed(ctx context.Context)
 	close(ctx context.Context) error
 	fabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex)
 	lastFabricRemoved(ctx context.Context) error
@@ -177,6 +178,15 @@ func (c *FailSafeControl) ExpireFailSafe(ctx context.Context) {
 func (c *FailSafeControl) ExpireFailSafeArmedOverPASE(ctx context.Context) {
 	if c.g != nil {
 		c.g.expireFailSafeArmedOverPASE(ctx)
+	}
+}
+
+// ExpireFailSafeOnPASEClosed ends a fail-safe armed over a PASE session
+// the peer closed with CloseSession
+// ([GeneralCommissioning.expireFailSafeOnPASEClosed]); the bridge calls it.
+func (c *FailSafeControl) ExpireFailSafeOnPASEClosed(ctx context.Context) {
+	if c.g != nil {
+		c.g.expireFailSafeOnPASEClosed(ctx)
 	}
 }
 

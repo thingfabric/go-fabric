@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -98,6 +99,9 @@ func (b *Bridge) paseWindowAndSessionGates(src net.Addr, requestHdr *message.Hea
 		return true
 	}
 	if b.paseSessionExists() {
+		if mrp.SCOpcode(proto.Opcode) == mrp.SCOpcodePBKDFParamRequest {
+			b.pairSignal(pairsignal.Event{Kind: pairsignal.PASERefused, Cause: "session-exists", Peer: srcString(src), Transport: transportOf(src)})
+		}
 		// An established PASE session that is not closing: no new PASE
 		// exchange is accepted until it ends. matter.js ignores the
 		// exchange ("Pairing already in progress (PASE session exists)",
@@ -122,6 +126,7 @@ func (b *Bridge) paseWindowAndSessionGates(src net.Addr, requestHdr *message.Hea
 // II, owner decision 97). It begins no handshake: the single-active-PASE claim
 // is not taken and no PASE failure is counted.
 func (b *Bridge) refusePaseWindowClosed(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader) {
+	b.pairSignal(pairsignal.Event{Kind: pairsignal.PASERefused, Cause: "window-closed", Peer: srcString(src), Transport: transportOf(src)})
 	b.logger.Info("matter.rx.sc.pase_window_closed",
 		slog.String("src", srcString(src)),
 		slog.Int("exchange_id", int(proto.ExchangeID)))
@@ -290,7 +295,7 @@ func (b *Bridge) recordFailedAttempt(reason failedAttempt) {
 		// restore; a genuine operator-initiated window open takes a different
 		// path and still starts clean.
 		b.gate.preserveLockout(true)
-		win.EndCommissioning()
+		win.CloseFor(WindowClosedFailedAttempts)
 		b.gate.preserveLockout(false)
 	}
 }

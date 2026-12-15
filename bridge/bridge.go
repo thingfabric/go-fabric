@@ -925,6 +925,7 @@ func isNilPort(port any) bool {
 // Needs the subscription manager attached; without it there is nothing
 // to flush.
 func (b *Bridge) EmitFabricLeavingContext(ctx context.Context, fabricIndex datatype.FabricIndex) {
+	b.signalFabricClosing(fabricIndex, "removed")
 	m := b.subscriptionManagerLocked()
 	if m == nil {
 		return
@@ -966,6 +967,7 @@ func (b *Bridge) EmitFabricLeavingContext(ctx context.Context, fabricIndex datat
 // invoking session emits no gracefulClose — it closes after its exchange
 // without a CloseSession.
 func (b *Bridge) EmitFabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
+	b.signalFabricClosing(fabricIndex, "removed")
 	b.emitFabricRemoved(ctx, fabricIndex)
 	b.mu.RLock()
 	reg := b.sessionRegistry
@@ -1038,6 +1040,7 @@ func (b *Bridge) CloseFabricSessionsExcept(fabricIndex datatype.FabricIndex, exc
 // ends a handshake in flight (review II, R2-P6-sec-2412, owner decision
 // 233).
 func (b *Bridge) CloseFabricSessionsAfterUpdate(ctx context.Context, fabricIndex datatype.FabricIndex) {
+	b.signalFabricClosing(fabricIndex, "noc-updated")
 	b.abortFabricHandshakes(fabricIndex)
 	b.abortFabricInitiations(fabricIndex)
 	invoking := mattercore.InvokeSessionIDFromContext(ctx)

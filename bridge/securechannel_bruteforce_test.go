@@ -156,6 +156,10 @@ type countingFailSafeExpirer struct{ n atomic.Int32 }
 
 func (e *countingFailSafeExpirer) ExpireFailSafeArmedOverPASE(context.Context) { e.n.Add(1) }
 
+// ExpireFailSafeOnPASEClosed implements FailSafeExpirer; the lockout
+// tests count the window's expiries only.
+func (e *countingFailSafeExpirer) ExpireFailSafeOnPASEClosed(context.Context) {}
+
 // TestBridge_PaseLockoutClosesOnlyTheWindow pins that the brute-force
 // cap ends the window as the end of commissioning does: a commissioning
 // already past PASE keeps its PASE-armed fail-safe and its PASE session,

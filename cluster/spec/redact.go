@@ -46,10 +46,39 @@ const redactedText = "(redacted)"
 // Mirrors matter.js packages/model/src/logic/SecretRedaction.ts:32-37 at db91886c
 // (redact), without the Logger.redactSecrets switch.
 func Redact(model *Field, n Node) Node {
-	if model == nil || !ContainsSecret(model) {
+	return redactWith(model, n, nil)
+}
+
+// RedactAlso is [Redact] with every field also reports secret redacted
+// beside the model's own marks: a module's own list of values its
+// diagnostics never keep that matter.js does not mark isSecret, such as
+// an OTA update token or an SDP. A nil also is [Redact].
+func RedactAlso(model *Field, n Node, also func(*Field) bool) Node {
+	return redactWith(model, n, also)
+}
+
+// The walk is plain functions with also threaded through — also, when
+// set, marks further fields secret beside the model's own marks.
+
+// redactWith is [RedactAlso].
+func redactWith(model *Field, n Node, also func(*Field) bool) Node {
+	if model == nil || !containsSecret(model, also) {
 		return n
 	}
-	return redactValue(model, n)
+	return redactValue(model, n, also)
+}
+
+// isSecret reports whether f is secret: the model's mark or also's.
+func isSecret(f *Field, also func(*Field) bool) bool {
+	return f.Secret || (also != nil && also(f))
+}
+
+// containsSecret is [ContainsSecret] with also's marks.
+func containsSecret(f *Field, also func(*Field) bool) bool {
+	if f == nil {
+		return false
+	}
+	return searchSecret(f, map[*Struct]bool{}, also)
 }
 
 // RedactEntry is [Redact] for one entry of the list list describes, such
@@ -66,7 +95,7 @@ func RedactEntry(list *Field, entry Node) Node {
 	if list.Secret && !isNull(entry) {
 		return redactedNode(entry.El.Tag)
 	}
-	return Redact(list.Type.Entry, entry)
+	return redactWith(list.Type.Entry, entry, nil)
 }
 
 // ContainsSecret reports whether model, or any member of it at any depth —
@@ -78,19 +107,16 @@ func RedactEntry(list *Field, entry Node) Node {
 // matter.js packages/model/src/logic/SecretRedaction.ts:135-146 at db91886c
 // (childModelsOf).
 func ContainsSecret(model *Field) bool {
-	if model == nil {
-		return false
-	}
-	return searchSecret(model, map[*Struct]bool{})
+	return containsSecret(model, nil)
 }
 
-func searchSecret(f *Field, visiting map[*Struct]bool) bool {
-	if f.Secret {
+func searchSecret(f *Field, visiting map[*Struct]bool, also func(*Field) bool) bool {
+	if isSecret(f, also) {
 		return true
 	}
 	switch f.Type.Kind {
 	case KindList:
-		return f.Type.Entry != nil && searchSecret(f.Type.Entry, visiting)
+		return f.Type.Entry != nil && searchSecret(f.Type.Entry, visiting, also)
 	case KindStruct:
 		s := f.Type.Struct
 		if s == nil || visiting[s] {
@@ -98,7 +124,7 @@ func searchSecret(f *Field, visiting map[*Struct]bool) bool {
 		}
 		visiting[s] = true
 		for i := range s.Fields {
-			if searchSecret(&s.Fields[i], visiting) {
+			if searchSecret(&s.Fields[i], visiting, also) {
 				return true
 			}
 		}
@@ -111,14 +137,14 @@ func searchSecret(f *Field, visiting map[*Struct]bool) bool {
 // Mirrors matter.js packages/model/src/logic/SecretRedaction.ts:91-122 at db91886c
 // (redactValue), except that a secret-bearing node of another type than
 // its model is redacted whole ([Redact]).
-func redactValue(f *Field, n Node) Node {
+func redactValue(f *Field, n Node, also func(*Field) bool) Node {
 	if isNull(n) {
 		return n
 	}
-	if f.Secret {
+	if isSecret(f, also) {
 		return redactedNode(n.El.Tag)
 	}
-	if !ContainsSecret(f) {
+	if !containsSecret(f, also) {
 		return n
 	}
 	switch f.Type.Kind {
@@ -128,14 +154,14 @@ func redactValue(f *Field, n Node) Node {
 		}
 		out := Node{El: n.El, Children: make([]Node, len(n.Children))}
 		for i, c := range n.Children {
-			out.Children[i] = redactValue(f.Type.Entry, c)
+			out.Children[i] = redactValue(f.Type.Entry, c, also)
 		}
 		return out
 	case KindStruct:
 		if n.El.Type != tlv.TypeStructure {
 			return redactedNode(n.El.Tag)
 		}
-		return redactMembers(f.Type.Struct, n)
+		return redactMembers(f.Type.Struct, n, also)
 	default:
 		return n
 	}
@@ -145,7 +171,7 @@ func redactValue(f *Field, n Node) Node {
 // defines redacted by its model, matched by field id.
 // Mirrors matter.js packages/model/src/logic/SecretRedaction.ts:124-133 at db91886c
 // (redactProperties); a member the model does not define is kept.
-func redactMembers(s *Struct, n Node) Node {
+func redactMembers(s *Struct, n Node, also func(*Field) bool) Node {
 	out := Node{El: n.El, Children: make([]Node, len(n.Children))}
 	for i, c := range n.Children {
 		out.Children[i] = c
@@ -154,7 +180,7 @@ func redactMembers(s *Struct, n Node) Node {
 		}
 		for fi := range s.Fields {
 			if s.Fields[fi].ID == c.El.Tag.Number {
-				out.Children[i] = redactValue(&s.Fields[fi], c)
+				out.Children[i] = redactValue(&s.Fields[fi], c, also)
 				break
 			}
 		}

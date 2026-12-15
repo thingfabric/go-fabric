@@ -65,6 +65,9 @@ func Apply(ctx context.Context, db *sql.DB) error {
 	if err := requireForeignKeys(ctx, db); err != nil {
 		return fmt.Errorf("store: apply schema: %w", err)
 	}
+	if err := checkSchemaStamp(ctx, db); err != nil {
+		return fmt.Errorf("store: apply schema: %w", err)
+	}
 	if err := applyScript(ctx, db, schemaDDL); err != nil {
 		return fmt.Errorf("store: apply schema: %w", err)
 	}
@@ -156,8 +159,18 @@ var ErrForeignKeysOff = errors.New("store: the database handle has PRAGMA foreig
 //     unchanged, so the step has no migration of its own. It runs last,
 //     after the settings have their seal mark, which it reads with the
 //     key.
+//   - The schema version this release writes is stamped into
+//     matter_metadata ([SchemaVersion]). A database stamped with a higher
+//     version — written by a newer release — is refused before any step
+//     with [ErrSchemaNewer], by Upgrade and by Apply: this release would
+//     read it without the newer columns' meaning, and a downgrade is
+//     undone by running the newer release or restoring the snapshot taken
+//     before the update.
 func Upgrade(ctx context.Context, db *sql.DB) error {
 	if err := requireForeignKeys(ctx, db); err != nil {
+		return fmt.Errorf("store: upgrade: %w", err)
+	}
+	if err := checkSchemaStamp(ctx, db); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
 	}
 	if err := dropGroupKeyMapKeySetForeignKey(ctx, db); err != nil {
@@ -184,6 +197,56 @@ func Upgrade(ctx context.Context, db *sql.DB) error {
 	// After v10: the ICD key's setting is read with its seal mark.
 	if err := sealClearICDKeys(ctx, db); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
+	}
+	if err := stampSchema(ctx, db); err != nil {
+		return fmt.Errorf("store: upgrade: %w", err)
+	}
+	return nil
+}
+
+// SchemaVersion is the schema version this release writes: the number of
+// its [Migrations]. [Upgrade] stamps it into the database and refuses a
+// database stamped higher ([ErrSchemaNewer]). A release that changes the
+// schema adds a migration and moves the version with it
+// (TestSchemaVersionCountsTheMigrations).
+const SchemaVersion = 12
+
+// metadataKeySchemaVersion is the matter_metadata key of the stamp.
+const metadataKeySchemaVersion = "store.schema_version"
+
+// ErrSchemaNewer is [Apply]'s and [Upgrade]'s refusal of a database a
+// newer release wrote: its schema version stamp is higher than
+// [SchemaVersion]. Nothing is written.
+var ErrSchemaNewer = errors.New("store: the database was written by a newer release")
+
+// checkSchemaStamp refuses a database stamped with a version above
+// [SchemaVersion]. A database without matter_metadata, or without the
+// stamp (a new one, or one an earlier release wrote), passes.
+func checkSchemaStamp(ctx context.Context, db *sql.DB) error {
+	var tables int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'matter_metadata'`).Scan(&tables); err != nil {
+		return fmt.Errorf("read the schema version: %w", err)
+	}
+	if tables == 0 {
+		return nil
+	}
+	var stamped int64
+	err := db.QueryRowContext(ctx, `SELECT value FROM matter_metadata WHERE key = ?`, metadataKeySchemaVersion).Scan(&stamped)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return nil
+	case err != nil:
+		return fmt.Errorf("read the schema version: %w", err)
+	case stamped > int64(SchemaVersion):
+		return fmt.Errorf("%w: schema version %d, this release writes %d", ErrSchemaNewer, stamped, SchemaVersion)
+	}
+	return nil
+}
+
+// stampSchema writes [SchemaVersion] as the database's stamp.
+func stampSchema(ctx context.Context, db *sql.DB) error {
+	if _, err := db.ExecContext(ctx, `INSERT OR REPLACE INTO matter_metadata (key, value) VALUES (?, ?)`, metadataKeySchemaVersion, SchemaVersion); err != nil {
+		return fmt.Errorf("stamp the schema version: %w", err)
 	}
 	return nil
 }

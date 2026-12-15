@@ -415,6 +415,10 @@ func (b *Bridge) registerSubscriptionAt(
 		fabricIndex := d.Fabric
 		peerNodeID := subscriptionPeerNodeID(requestHdr, d.PeerNodeID)
 		localNodeID := d.localNodeID()
+		undo := func() {}
+		if !req.KeepSubscriptions && fabricIndex != 0 {
+			undo = b.markPeerCancel(m, func(i subscription.Info) bool { return i.SessionID == requestHdr.SessionID })
+		}
 		sub, err := m.Subscribe(subscription.SubscribeArgs{
 			FabricIndex:        fabricIndex,
 			PeerNodeID:         peerNodeID,
@@ -469,6 +473,7 @@ func (b *Bridge) registerSubscriptionAt(
 			ReplaceSessionDuplicate: !req.KeepSubscriptions && fabricIndex != 0,
 			EvictAtQuota:            evictAtQuota,
 		})
+		undo()
 		if err != nil {
 			// At the quota without eviction the caller decides what
 			// follows — the eviction that admits the request, or the
@@ -544,7 +549,10 @@ func (b *Bridge) teardownForSubscribe(src net.Addr, requestHdr *message.Header, 
 	// The peer is the session's subject, whatever source node id the
 	// frame's header claims (subscriptionPeerNodeID), as matter.js
 	// matches on session.peerAddress.
-	if cleared := m.ClosePeer(fabricIndex, peerNodeID); cleared > 0 {
+	undo := b.markPeerCancel(m, func(i subscription.Info) bool { return i.FabricIndex == fabricIndex && i.PeerNodeID == peerNodeID })
+	cleared := m.ClosePeer(fabricIndex, peerNodeID)
+	undo()
+	if cleared > 0 {
 		b.logger.Info("matter.rx.im.subscribe.peer_teardown",
 			slog.String("src", srcString(src)),
 			slog.Int("fabric_index", int(fabricIndex)),
@@ -831,6 +839,7 @@ func (b *Bridge) sendSubscribeResponse(
 		debugReplyError(b.logger, "send_subscribe_response", src, err)
 		return err
 	}
+	b.signalSubscriptionEstablished(subID, req.MaxIntervalCeiling, "")
 	// Do NOT call dischargeOwedAck here. The piggyback ack on the
 	// SubscribeResponse itself fulfils the obligation for the original
 	// SubscribeRequest counter, but the tracker is exchange-keyed:
