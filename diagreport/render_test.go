@@ -273,8 +273,10 @@ func TestFitBeyondLogAndMessages(t *testing.T) {
 func TestPublicRedaction_IPv4WithPort(t *testing.T) {
 	t.Parallel()
 	r := sample()
-	r.Sections = append(r.Sections, diagreport.Section{Source: "host", Title: "Connections",
-		Text: "read tcp 10.20.30.40:5580->10.20.30.41:51234: connection reset by peer"})
+	r.Sections = append(r.Sections, diagreport.Section{
+		Source: "host", Title: "Connections",
+		Text: "read tcp 10.20.30.40:5580->10.20.30.41:51234: connection reset by peer",
+	})
 	p := r.Public()
 	b, _ := p.JSON(diagreport.Public)
 	for _, out := range []string{string(b), r.Markdown(diagreport.Public)} {
