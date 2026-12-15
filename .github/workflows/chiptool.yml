@@ -1091,12 +1091,12 @@ jobs:
           # a longer list counts as code that touches an exercised path. A
           # renamed file counts under both names, so a move out of an
           # exercised directory (or into documentation) is seen.
-          # Sets w_state (passed, pending or red), w_sha, w_url, w_basis,
+          # Sets w_state (passed, pending or red), w_url, w_basis,
           # w_stop, w_forced and the wait.
           walk() {
             local scoped=$1 strict=$2 sha=$BASE i info parent when files code hits since="" base_when=""
             shift 2
-            w_state=red w_sha="" w_url="" w_basis="" w_forced=""
+            w_state=red w_url="" w_basis="" w_forced=""
             w_stop="the walk's bound of $ANCESTORS commits"
             w_wait_id="" w_wait_url="" w_wait_left=""
             w_failed=() w_cancelled=() w_walked=()
@@ -1141,7 +1141,7 @@ jobs:
               w_walked+=("$sha")
               judge "$sha" "$@"
               if [ "$j_state" = "passed" ]; then
-                w_state=passed w_sha=$sha w_url=$j_url
+                w_state=passed w_url=$j_url
                 if [ "$sha" = "$BASE" ]; then
                   w_basis="passed on the base commit $BASE"
                 elif [ "$sha" = "$since" ]; then
