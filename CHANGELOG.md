@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+## [0.40.0] — 2026-12-15
+
+After v0.39.0, a minor release: diagnostic reports (concept v14, schema `go-fabric.diagreport/v1`) record every pairing, reachability, composition, command, OTA, camera and startup attempt in both roles, with a classified diagnosis, guided steps and a full and a public, redacted variant; the store takes an instance lock and refuses a database a newer release wrote; the peer's close of a PASE session ends the fail-safe armed over it; the OTA provider no longer logs the update token. `bridge.FailSafeExpirer` gains a method (migration below).
+
 ### Added
 
 - `diagreport`: a diagnostic report frame (schema `go-fabric.diagreport/v1`) — the head, the host's environment, the steps with typed error data, the messages at header level, the log capture, a diagnosis (`Code`, `Responsibility`, guided `Steps`, `Evidence`), probe `Findings`, the fabrics with their ecosystem, host `Sections` — with `Classify`, `JSON` and `Markdown` in a `Full` and a `Public` variant (every identifier hashed per report, secrets in neither), the code catalogue (`Codes`, `Describe`) and `Parse`. Kind `pairing` is the first; the frame carries further kinds without a break. Docs: guides/diagnostic-reports.md.
@@ -8365,7 +8369,8 @@ consumer of an older pseudo-version should read.
   earlier than it was. Both fields are gone; the commit holding the file is
   its provenance.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.39.0...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.40.0...HEAD
+[0.40.0]: https://github.com/thingfabric/go-fabric/compare/v0.39.0...v0.40.0
 [0.39.0]: https://github.com/thingfabric/go-fabric/compare/v0.38.2...v0.39.0
 [0.38.2]: https://github.com/thingfabric/go-fabric/compare/v0.38.1...v0.38.2
 [0.38.1]: https://github.com/thingfabric/go-fabric/compare/v0.38.0...v0.38.1
