@@ -6,6 +6,8 @@ package node_test
 import (
 	"bytes"
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -74,6 +76,13 @@ func dirFilesHolding(t *testing.T, dir, needle string) []string {
 	var hits []string
 	for _, e := range entries {
 		b, err := os.ReadFile(filepath.Join(dir, e.Name())) //nolint:gosec // the test's own temp directory
+		if errors.Is(err, fs.ErrNotExist) {
+			// A running node writes in the background (the startup
+			// keeper's last-known-good time), so SQLite's rollback
+			// journal can vanish between ReadDir and ReadFile; a file
+			// that no longer exists holds no residue.
+			continue
+		}
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -14210,7 +14210,7 @@
       "identifier": "TestOTAProviderAttemptStatusObserver",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 696
+      "line": 706
     },
     {
       "package": "cluster/core",
@@ -14252,7 +14252,7 @@
       "identifier": "TestOTAProviderRefusesDefaultManagerSettingsBesideAManager",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 679
+      "line": 689
     },
     {
       "package": "cluster/core",
@@ -14266,56 +14266,56 @@
       "identifier": "TestOTAProvider_ApplyWhileTheTransferCloses",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 524
+      "line": 534
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTAProvider_BDXNotEnabled",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 476
+      "line": 486
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTAProvider_BusyWhileDownloading",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 273
+      "line": 283
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTAProvider_ClosedTransferCancelsOnlyUnsettled",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 556
+      "line": 566
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTAProvider_Consent",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 395
+      "line": 405
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTAProvider_DelayedActionTime",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 367
+      "line": 377
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTAProvider_DirectConsentApply",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 445
+      "line": 455
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTAProvider_DownloadToApply",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 320
+      "line": 330
     },
     {
       "package": "cluster/core",
@@ -14336,42 +14336,42 @@
       "identifier": "TestOTAProvider_NeedsACASEPeer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 498
+      "line": 508
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTAProvider_NotAvailable",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 163
+      "line": 162
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTAProvider_Protocols",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 459
+      "line": 469
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTAProvider_RebootDetected",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 299
+      "line": 309
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTAProvider_RebootJudgedBySessionActivity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 586
+      "line": 596
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTAProvider_UpdateAvailable",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 178
+      "line": 177
     },
     {
       "package": "cluster/core",
@@ -14714,7 +14714,7 @@
       "identifier": "TestOTAStandaloneManagerUnderItsLock",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 626
+      "line": 636
     },
     {
       "package": "cluster/core",
@@ -14728,7 +14728,7 @@
       "identifier": "TestOTAUpdateAttemptZeroValue",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 654
+      "line": 664
     },
     {
       "package": "cluster/core",
