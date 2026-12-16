@@ -37128,7 +37128,7 @@
       "identifier": "TestWorkflowReleaseWaitReruns",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_wait_test.go",
-      "line": 232
+      "line": 237
     },
     {
       "package": "internal/chiptool",

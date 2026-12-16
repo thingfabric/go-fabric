@@ -23,6 +23,15 @@
 # started after the base run ended has read the final state already and is
 # not re-run, so the workflow cannot re-run a pull request in a loop.
 #
+# The schedule is not redundant. The base commit's run after a merge is
+# dispatched by chiptool-on-merge.yml with the GITHUB_TOKEN, and GitHub
+# raises no workflow_run event for a run whose actor is
+# github-actions[bot], at its first end or after a re-run: on 2026-12-16
+# release pull request #797 waited for such a run that had ended, and
+# nothing re-evaluated it. A scan every 15 minutes finds that case; it
+# re-runs only what the rules above call due, so a scan that finds nothing
+# changes nothing. workflow_dispatch starts a scan by hand.
+#
 # workflow_run on purpose, and the risk zizmor's dangerous-triggers names
 # does not arise: the workflow runs the default branch's copy, checks out
 # nothing, downloads no artifact and runs nothing of any pull request. It
@@ -38,6 +47,9 @@ on:
   workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows: [chip-tool]
     types: [completed]
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
 
 permissions: {}
 
