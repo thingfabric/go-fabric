@@ -162,7 +162,7 @@ var offPullRequest = map[string]string{
 	"ble-virtual.yml":           "schedule,workflow_dispatch",
 	"chip-image.yml":            "workflow_dispatch",
 	"chiptool-on-merge.yml":     "push",
-	"chiptool-release-wait.yml": "workflow_run",
+	"chiptool-release-wait.yml": "schedule,workflow_dispatch,workflow_run",
 	"lock.yml":                  "schedule,workflow_dispatch",
 	"matterjs-pin.yml":          "schedule,workflow_dispatch",
 	"mutate.yml":                "workflow_dispatch",
