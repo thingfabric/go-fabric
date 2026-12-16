@@ -802,3 +802,36 @@ func TestAvailableUpdatesEventsKeepTheLockOrder(t *testing.T) {
 		t.Fatalf("events %v, want %v: the check's event first, as the check held the lock first", order, want)
 	}
 }
+
+// TestAvailableUpdatesFailedUpdateKept: a failed update leaves the found
+// update listed, so the host can offer it again — matter.js's #failUpdate
+// (SoftwareUpdateManager.ts:1142-1174 at db91886c) does not touch
+// knownUpdates, which only #completeUpdate (:1126-1127) and the peer's
+// deletion (:325-329) drop.
+func TestAvailableUpdatesFailedUpdateKept(t *testing.T) {
+	t.Parallel()
+	r := newAvailableRig()
+	m, l := r.start(t)
+	r.storeImage(t, 2)
+	check(t, m, 0)
+	addConsent(t, m, 2)
+	m.mu.Lock()
+	e := m.entryOfLocked(testPeer)
+	if e == nil {
+		m.mu.Unlock()
+		t.Fatal("no queued update")
+	}
+	m.failUpdateLocked(e)
+	m.unlock()
+	l.await(t, softwareupdate.UpdateFailed, 1)
+	got := m.AvailableUpdates()
+	if len(got) != 1 || got[0].Peer != testPeer || got[0].Info.SoftwareVersion != 2 {
+		t.Fatalf("AvailableUpdates = %+v after the update failed, want the found update", got)
+	}
+	if n := len(l.of(softwareupdate.UpdateWithdrawn)); n != 0 {
+		t.Fatalf("%d withdrawn events at the failure, want none", n)
+	}
+	if stored, _ := r.available.snapshot(); len(stored) != 1 {
+		t.Fatalf("stored %+v, want the found update", stored)
+	}
+}

@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11789,
+  "entry_points": 11791,
   "initializers": 404,
   "entry_packages": [
     ".",
@@ -324,9 +324,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29095,
+    "total_exported": 29097,
     "reachable": 22489,
-    "whitelisted": 6587,
+    "whitelisted": 6589,
     "unreachable": 19
   },
   "by_package": [
@@ -24269,14 +24269,14 @@
       "identifier": "Device",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 117
+      "line": 126
     },
     {
       "package": "controller/client",
       "identifier": "DeviceTypeViolation",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 127
+      "line": 136
     },
     {
       "package": "controller/client",
@@ -24465,7 +24465,14 @@
       "identifier": "PeerAddress",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 114
+      "line": 123
+    },
+    {
+      "package": "controller/client",
+      "identifier": "PeerUnreachableError",
+      "reason": "auto-whitelist:pattern=type-alias",
+      "file": "controller/client/surface.go",
+      "line": 119
     },
     {
       "package": "controller/client",
@@ -24535,7 +24542,7 @@
       "identifier": "SessionParameters",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 125
+      "line": 134
     },
     {
       "package": "controller/client",
@@ -24619,7 +24626,7 @@
       "identifier": "SupportedTransports",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 120
+      "line": 129
     },
     {
       "package": "controller/client",
@@ -25536,7 +25543,7 @@
       "identifier": "Timing",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
-      "line": 123
+      "line": 132
     },
     {
       "package": "controller/client",
@@ -27385,6 +27392,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/available_test.go",
       "line": 767
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestAvailableUpdatesFailedUpdateKept",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/available_test.go",
+      "line": 811
     },
     {
       "package": "controller/internal/updates",
