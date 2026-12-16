@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Changed
+
+- CI: the chip-tool, BLE and Thread workflows drop the runner's `packages.microsoft.com` apt source before `apt-get update`; it answers 403 and failed every leg at setup. Nothing they install comes from it.
+
 ## [0.41.1] — 2026-12-16
 
 After v0.41.0, a patch release: a data race in the start report's probes, an IPv4 address with its port left in a report's public variant, and a release pull request no longer waits for the `long` chip-tool group when nothing it exercises changed. No break.

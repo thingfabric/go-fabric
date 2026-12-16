@@ -402,6 +402,9 @@ jobs:
       # through the host's avahi (the container mounts /run/dbus).
       - name: start avahi
         run: |
+          # packages.microsoft.com answers 403 since 2026-12-16 and fails the
+          # update; nothing installed here comes from it.
+          sudo rm -f /etc/apt/sources.list.d/microsoft*
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends avahi-daemon
           # The runner's docker0 bridge has no carrier in a host-network
@@ -528,6 +531,9 @@ jobs:
       # the split, avahi included.
       - name: start avahi
         run: |
+          # packages.microsoft.com answers 403 since 2026-12-16 and fails the
+          # update; nothing installed here comes from it.
+          sudo rm -f /etc/apt/sources.list.d/microsoft*
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends avahi-daemon
           # The runner's docker0 bridge has no carrier in a host-network
@@ -598,6 +604,9 @@ jobs:
           persist-credentials: false
       - name: start avahi
         run: |
+          # packages.microsoft.com answers 403 since 2026-12-16 and fails the
+          # update; nothing installed here comes from it.
+          sudo rm -f /etc/apt/sources.list.d/microsoft*
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends avahi-daemon
           # The runner's docker0 bridge has no carrier in a host-network
@@ -742,6 +751,9 @@ jobs:
           cache: true
       - name: start avahi
         run: |
+          # packages.microsoft.com answers 403 since 2026-12-16 and fails the
+          # update; nothing installed here comes from it.
+          sudo rm -f /etc/apt/sources.list.d/microsoft*
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends avahi-daemon
           # The runner's docker0 bridge has no carrier in a host-network

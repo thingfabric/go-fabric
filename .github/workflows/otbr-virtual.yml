@@ -78,6 +78,9 @@ jobs:
           cache: true
       - name: start avahi
         run: |
+          # packages.microsoft.com answers 403 since 2026-12-16 and fails the
+          # update; nothing installed here comes from it.
+          sudo rm -f /etc/apt/sources.list.d/microsoft*
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends avahi-daemon
           sudo sed -i 's/^#\?deny-interfaces=.*$/deny-interfaces=docker0/' /etc/avahi/avahi-daemon.conf

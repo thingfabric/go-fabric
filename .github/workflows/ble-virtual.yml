@@ -63,6 +63,9 @@ jobs:
           cache-dependency-path: script/ble-virtual/package-lock.json
       - name: install BlueZ, its test tools and the node-gyp toolchain
         run: |
+          # packages.microsoft.com answers 403 since 2026-12-16 and fails the
+          # update; nothing installed here comes from it.
+          sudo rm -f /etc/apt/sources.list.d/microsoft*
           sudo apt-get update
           # make and g++: packages/nodejs-ble/README.md (node-gyp builds bleno and noble).
           sudo apt-get install -y --no-install-recommends bluez bluez-test-tools make g++
