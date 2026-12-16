@@ -234,6 +234,10 @@ func (n *Node) observeRequest(r SubscribeRequest) {
 
 // Read, Subscribe, Write and Invoke fail with [ErrNotCommissioned] on a
 // node a [Registry] holds before it is commissioned: it has no peer yet.
+// Read, Write and Invoke fail with a [*PeerUnreachableError] when no
+// session with the peer came up within the connection timeout, and with
+// an [*ICDPeerAsleepError] when a LIT ICD peer did not wake: in these
+// cases, as with ErrNotCommissioned, the request was never sent.
 
 // Write writes to the peer — ClientNodeInteraction.write
 // (ClientNodeInteraction.ts:188-199 at db91886c). The image changes when the peer

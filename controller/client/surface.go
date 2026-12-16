@@ -108,6 +108,15 @@ type (
 	// ClusterStatus when the peer sent one, and the attribute Path for an
 	// attribute's status.
 	StatusError = interaction.StatusError
+	// PeerUnreachableError is a Read, Write or Invoke whose
+	// wait for a session with the peer ran out (the peer's connection
+	// timeout, 90 s by default, less the time it has already been
+	// offline): no session came up, so the request was never sent. It
+	// matches [exchange.ErrTransient]. matter.js PeerUnreachableError
+	// (packages/protocol/src/peer/PeerCommunicationError.ts:28-35 at
+	// db91886c), thrown by Peer.connect (Peer.ts:464-489); the client
+	// machinery's [peer.UnreachableError].
+	PeerUnreachableError = peer.UnreachableError
 
 	// PeerAddress is a node on a fabric: the fabric's index and the
 	// node's id.

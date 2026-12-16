@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Added
+
+- `controller/client`: `PeerUnreachableError`, the facade's name for `client/peer.UnreachableError`. A `Read`, `Write` or `Invoke` returns it when no session with the peer came up within the connection timeout, so the request was never sent — as `*ICDPeerAsleepError` and `ErrNotCommissioned` already show. A host can now tell such a request apart from one the peer did not answer (go-fabric-server's `write_atomic_attribute` holds its lock only for the latter, as matterjs-server's `wasNeverSent`). The error was already returned; only the name in the facade is new.
+
 ### Changed
 
 - CI: `chiptool-release-wait.yml` also scans every 15 minutes and on dispatch. A base run that `chiptool-on-merge.yml` dispatched with the `GITHUB_TOKEN` raises no `workflow_run` event when it ends, so a release pull request waiting for it was never re-evaluated (#797 on 2026-12-16).
