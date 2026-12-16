@@ -13,6 +13,7 @@ pseudo-version of `main`.
 ### Changed
 
 - CI: the chip-tool, BLE and Thread workflows drop the runner's `packages.microsoft.com` apt source before `apt-get update`; it answers 403 and failed every leg at setup. Nothing they install comes from it.
+- `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.41.1` (was `v0.41.0`) and are tagged `ble/bluez/v0.41.1`, `ble/esphome/v0.41.1` and `wifi/wpasupplicant/v0.41.1` at this commit; `examples/ble-wifi-light` requires the three at `v0.41.1`. None of the three changed since `v0.41.0` apart from this requirement.
 
 ## [0.41.1] — 2026-12-16
 
