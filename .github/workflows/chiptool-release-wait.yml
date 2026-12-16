@@ -28,9 +28,13 @@
 # raises no workflow_run event for a run whose actor is
 # github-actions[bot], at its first end or after a re-run: on 2026-12-16
 # release pull request #797 waited for such a run that had ended, and
-# nothing re-evaluated it. A scan every 15 minutes finds that case; it
-# re-runs only what the rules above call due, so a scan that finds nothing
-# changes nothing. workflow_dispatch starts a scan by hand.
+# nothing re-evaluated it. An hourly scan finds that case; it re-runs only
+# what the rules above call due, so a scan that finds nothing changes
+# nothing. Hourly, not more often: a release pull request waits for a base
+# run of hours anyway, and a scan every few minutes is automated activity
+# with nothing to do almost every time. Minute 7, off the full hour, where
+# GitHub delays scheduled runs most. workflow_dispatch starts a scan by
+# hand.
 #
 # workflow_run on purpose, and the risk zizmor's dangerous-triggers names
 # does not arise: the workflow runs the default branch's copy, checks out
@@ -48,7 +52,7 @@ on:
     workflows: [chip-tool]
     types: [completed]
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "7 * * * *"
   workflow_dispatch:
 
 permissions: {}
