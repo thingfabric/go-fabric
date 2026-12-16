@@ -10,6 +10,18 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Fixed
+
+- `node`: a start's diagnostic probes read the multicast joins from a copy
+  taken under the start recorder's lock; they read the recorder's own
+  slice before, while the responder could still be appending a join — a
+  data race under `-race` (go-ha2fabric's hot-backup test on macOS). No
+  behaviour change otherwise.
+- `diagreport`: the public variant hashes an IPv4 address written with its
+  port in free text (a socket error's `read tcp 192.168.1.10:5580->…`); it
+  kept the address before, as only a bare IPv4 address or an IPv6 one
+  matched. The port stays.
+
 ### Changed
 
 - `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.41.0` (was `v0.38.0`) and are tagged `ble/bluez/v0.41.0`, `ble/esphome/v0.41.0` and `wifi/wpasupplicant/v0.41.0` at this commit; `examples/ble-wifi-light` requires the three at `v0.41.0`. None of the three changed since `v0.38.0` apart from this requirement; v0.39.0 and v0.40.0 got no module tags, so these tags carry them.

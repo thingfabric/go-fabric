@@ -402,7 +402,22 @@ func (p *publicizer) replaceAddresses(v string) (out string, n int) {
 	out = addrPattern.ReplaceAllStringFunc(v, func(m string) string {
 		trimmed := strings.TrimRight(m, ".:")
 		a, err := netip.ParseAddr(trimmed)
-		if err != nil || (a.Is4() && strings.Count(trimmed, ".") != 3) {
+		if err != nil {
+			// An IPv4 address with its port (a socket error's
+			// "192.168.1.10:5580->…") matches as one run; an IPv6 one
+			// carries brackets and matches without them.
+			ap, perr := netip.ParseAddrPort(trimmed)
+			if perr != nil || !ap.Addr().Is4() {
+				return m
+			}
+			host := trimmed[:strings.LastIndexByte(trimmed, ':')]
+			if strings.Count(host, ".") != 3 {
+				return m
+			}
+			n++
+			return p.ip(host) + m[len(host):]
+		}
+		if a.Is4() && strings.Count(trimmed, ".") != 3 {
 			return m
 		}
 		n++
