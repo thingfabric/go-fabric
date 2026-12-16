@@ -173,7 +173,11 @@ jobs:
     name: code touched
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # step `nightly`: the earlier runs on the same commit
     outputs:
+      nightly_due: ${{ steps.nightly.outputs.due }}
       code: ${{ steps.filter.outputs.code }}
       docs_only: ${{ steps.filter.outputs.docs_only }}
       release_shape: ${{ steps.filter.outputs.release_shape }}
@@ -372,6 +376,50 @@ jobs:
           done
           echo "matrix={\"include\":$include}" >> "$GITHUB_OUTPUT"
           echo "family groups this event runs: $(jq -r '.[].group' <<<"$include" | paste -sd, -)"
+      # Whether the nightly run has anything to do (owner 2026-12-16): main
+      # gets a full run after every merge that changes code
+      # (chiptool-on-merge.yml), so a night without a merge would test the
+      # same commit again. Due unless a scheduled or dispatched run on this
+      # commit, started within the last 7 days, passed the suite, the
+      # family group `long` and the gate -- the three jobs only a full run
+      # has (a dispatch that names families runs group `custom`, a fixture
+      # update suffixes its names, and a nightly run that found nothing to
+      # do skipped all three, so it never counts and the 7 days cannot
+      # slide). The 7 days keep drift in the image and the network
+      # environment from going unseen for longer than a week. Every other
+      # event: due, its own condition decides.
+      - id: nightly
+        env:
+          EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != "schedule" ]; then
+            echo "due=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # jq's own clock, not date(1): the cut-off is the same expression
+          # on every runner.
+          runs=$(gh api "repos/$REPO/actions/workflows/chiptool.yml/runs?head_sha=$SHA&status=completed&per_page=100" \
+            --jq '.workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch")
+              | select(.created_at >= (now - 7 * 86400 | todate)) | select((.id | tostring) != env.RUN_ID)
+              | "\(.id) \(.html_url)"')
+          while read -r id url; do
+            [ -n "$id" ] || continue
+            passed=$(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion == "success") | .name] as $ok
+              | all("chip-tool commissions the reference daemon", "certification families (long)", "chip certification cases against the reference daemon";
+                  . as $n | $ok | any(. == $n))')
+            if [ "$passed" = "true" ]; then
+              echo "due=false" >> "$GITHUB_OUTPUT"
+              echo "nightly not due: run $url passed the full set on $SHA within 7 days"
+              exit 0
+            fi
+          done <<<"$runs"
+          echo "due=true" >> "$GITHUB_OUTPUT"
+          echo "nightly due: no full run on $SHA passed within 7 days"
 
   chiptool:
     name: chip-tool commissions the reference daemon
@@ -380,7 +428,7 @@ jobs:
     # its base commit instead (job long-on-base, issue 632).
     if: |
       needs.changes.outputs.release_shape != 'true' && (
-        github.event_name == 'schedule' ||
+        (github.event_name == 'schedule' && needs.changes.outputs.nightly_due == 'true') ||
         github.event_name == 'workflow_dispatch' ||
         needs.changes.outputs.full == 'true' ||
         needs.changes.outputs.code == 'true')
@@ -503,7 +551,7 @@ jobs:
     # its base commit instead (job long-on-base, issue 632).
     if: |
       needs.changes.outputs.release_shape != 'true' && (
-        github.event_name == 'schedule' ||
+        (github.event_name == 'schedule' && needs.changes.outputs.nightly_due == 'true') ||
         github.event_name == 'workflow_dispatch' ||
         needs.changes.outputs.full == 'true' ||
         needs.changes.outputs.code == 'true')
@@ -592,7 +640,7 @@ jobs:
     # its base commit instead (job long-on-base, issue 632).
     if: |
       needs.changes.outputs.release_shape != 'true' && (
-        github.event_name == 'schedule' ||
+        (github.event_name == 'schedule' && needs.changes.outputs.nightly_due == 'true') ||
         github.event_name == 'workflow_dispatch' ||
         needs.changes.outputs.full == 'true' ||
         needs.changes.outputs.code == 'true')
@@ -670,7 +718,7 @@ jobs:
     # its base commit instead (job long-on-base, issue 632).
     if: |
       needs.changes.outputs.release_shape != 'true' && (
-        github.event_name == 'schedule' ||
+        (github.event_name == 'schedule' && needs.changes.outputs.nightly_due == 'true') ||
         github.event_name == 'workflow_dispatch' ||
         needs.changes.outputs.full == 'true' ||
         needs.changes.outputs.code == 'true')
@@ -699,7 +747,7 @@ jobs:
     # its base commit instead (job long-on-base, issue 632).
     if: |
       needs.changes.outputs.release_shape != 'true' && (
-        github.event_name == 'schedule' ||
+        (github.event_name == 'schedule' && needs.changes.outputs.nightly_due == 'true') ||
         github.event_name == 'workflow_dispatch' ||
         needs.changes.outputs.full == 'true' ||
         needs.changes.outputs.code == 'true')
@@ -731,7 +779,7 @@ jobs:
     # its base commit instead (job long-on-base, issue 632).
     if: |
       needs.changes.outputs.release_shape != 'true' && (
-        github.event_name == 'schedule' ||
+        (github.event_name == 'schedule' && needs.changes.outputs.nightly_due == 'true') ||
         github.event_name == 'workflow_dispatch' ||
         needs.changes.outputs.full == 'true' ||
         needs.changes.outputs.code == 'true')

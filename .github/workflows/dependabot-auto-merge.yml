@@ -29,7 +29,12 @@ name: Dependabot auto-merge
 # the merge step acts only on a pull request whose author is Dependabot
 # (owner decision 98 of review II).
 # yamllint disable-line rule:truthy
-on: pull_request_target # zizmor: ignore[dangerous-triggers]
+# Only when a pull request opens or reopens: auto-merge, once enabled,
+# stays across later pushes, and every other event of every pull request
+# would start a run whose job the dependabot condition skips.
+on:
+  pull_request_target: # zizmor: ignore[dangerous-triggers]
+    types: [opened, reopened]
 
 permissions: {}
 
