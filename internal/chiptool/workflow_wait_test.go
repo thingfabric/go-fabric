@@ -194,8 +194,8 @@ func TestWorkflowReleaseWaitTrigger(t *testing.T) {
 	}
 	// A run chiptool-on-merge.yml dispatches with the GITHUB_TOKEN raises
 	// no workflow_run event when it ends; the schedule finds that case.
-	if !strings.Contains(wf, "  schedule:\n    - cron: \"*/15 * * * *\"\n") {
-		t.Error("chiptool-release-wait.yml has no 15-minute schedule; a base run dispatched with the GITHUB_TOKEN would never re-evaluate a waiting pull request")
+	if !strings.Contains(wf, "  schedule:\n    - cron: \"7 * * * *\"\n") {
+		t.Error("chiptool-release-wait.yml has no hourly schedule; a base run dispatched with the GITHUB_TOKEN would never re-evaluate a waiting pull request")
 	}
 	for _, forbidden := range []string{"actions/checkout", "download-artifact", "pull_request_target"} {
 		if strings.Contains(wf, forbidden) {
