@@ -409,9 +409,8 @@ jobs:
               | "\(.id) \(.html_url)"')
           while read -r id url; do
             [ -n "$id" ] || continue
-            passed=$(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion == "success") | .name] as $ok
-              | all("chip-tool commissions the reference daemon", "certification families (long)", "chip certification cases against the reference daemon";
-                  . as $n | $ok | any(. == $n))')
+            passed=$(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=100" --jq '["chip-tool commissions the reference daemon", "certification families (long)", "chip certification cases against the reference daemon"]
+              - [.jobs[] | select(.conclusion == "success") | .name] | length == 0')
             if [ "$passed" = "true" ]; then
               echo "due=false" >> "$GITHUB_OUTPUT"
               echo "nightly not due: run $url passed the full set on $SHA within 7 days"
