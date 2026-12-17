@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+## [0.42.0] — 2026-12-16
+
+After v0.41.1, a minor release: the controller facade names the error a request that was never sent returns (`client.PeerUnreachableError`), so a host can tell it apart from a request the peer did not answer. No break.
+
 ### Added
 
 - `controller/client`: `PeerUnreachableError`, the facade's name for `client/peer.UnreachableError`. A `Read`, `Write` or `Invoke` returns it when no session with the peer came up within the connection timeout, so the request was never sent — as `*ICDPeerAsleepError` and `ErrNotCommissioned` already show. A host can now tell such a request apart from one the peer did not answer (go-fabric-server's `write_atomic_attribute` holds its lock only for the latter, as matterjs-server's `wasNeverSent`). The error was already returned; only the name in the facade is new.
@@ -8415,7 +8419,8 @@ consumer of an older pseudo-version should read.
   earlier than it was. Both fields are gone; the commit holding the file is
   its provenance.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.41.1...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.42.0...HEAD
+[0.42.0]: https://github.com/thingfabric/go-fabric/compare/v0.41.1...v0.42.0
 [0.41.1]: https://github.com/thingfabric/go-fabric/compare/v0.41.0...v0.41.1
 [0.41.0]: https://github.com/thingfabric/go-fabric/compare/v0.40.0...v0.41.0
 [0.40.0]: https://github.com/thingfabric/go-fabric/compare/v0.39.0...v0.40.0
