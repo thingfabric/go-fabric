@@ -10,6 +10,11 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Added
+
+- `diagreport`: `Section.Ref` (`*SectionRef`: `ID`, `Path`; JSON `ref` with `id`, `path`) names the host's own report about the same operation (issue 807). The path is relative to the host's base; one that is not (`diagreport.RelativePath`) is dropped when the section is added. The public variant keeps an id shaped like a random report id (optional lower-case prefix and hyphen, then 16–64 lower-case hex digits) and hashes any other, and keeps the path's segments that are the id or carry no digit. The Markdown rendering shows the reference.
+- `diagreport`: the attribute keys `model`, `paramset` and `parameter` keep their value in the public variant; they name a product type or a schema entry. A host section's device model was hashed before.
+
 ## [0.42.0] — 2026-12-16
 
 After v0.41.1, a minor release: the controller facade names the error a request that was never sent returns (`client.PeerUnreachableError`), so a host can tell it apart from a request the peer did not answer. No break.

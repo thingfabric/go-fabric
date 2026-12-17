@@ -190,6 +190,9 @@ func (r *Report) markdownContext(w writer) {
 		for _, a := range sec.Attrs {
 			w("- %s: %s\n", a.Key, oneLine(a.Value))
 		}
+		if ref := sec.Ref; ref != nil {
+			w("- report: %s\n", cell(strings.TrimSpace(ref.ID+" "+ref.Path)))
+		}
 		if sec.Text != "" {
 			w("\n%s\n", sec.Text)
 		}

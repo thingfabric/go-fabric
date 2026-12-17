@@ -171,6 +171,19 @@ copy of the finished report and returns `diagreport.Section`s, structured
 and free of secrets; it runs before the report is kept, bounded by 2 s.
 The public variant redacts sections again.
 
+A section can name the host's own report about the same operation in
+`Ref` (`diagreport.SectionRef`: the report's `ID` and the `Path` the
+host serves it at, relative to the host's base). A path with a scheme, a
+leading slash, a dot segment, a query or a character outside letters,
+digits and `._~-` is dropped when the section is added
+(`diagreport.RelativePath`). The public variant keeps an id shaped like
+a random report id — an optional lower-case prefix and a hyphen, then
+16 to 64 lower-case hex digits, as go-fabric's own — and hashes any
+other; of the path it keeps the segments that are the id or carry no
+digit and hashes the rest. The attribute keys `model`, `paramset` and
+`parameter` keep their value there: they name a product type or a
+schema entry, never one installation.
+
 ## The pairing codes
 
 The classifier reads the recorded wire signals, not only the error's type:

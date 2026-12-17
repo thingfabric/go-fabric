@@ -72,7 +72,8 @@ const sectionTimeout = 2 * time.Second
 // r and its own goroutine, bounded by 2 s: what a source returns after the
 // bound is dropped, and a source that never returns leaks its goroutine,
 // logged. A panicking source is logged and adds nothing. The sections keep
-// the sources' registration order.
+// the sources' registration order; a reference whose path is not relative
+// loses its path ([diagreport.Section.Sanitized]).
 func (k *Keeper) Sections(ctx context.Context, r *diagreport.Report) []diagreport.Section {
 	k.srcMu.Lock()
 	srcs := slices.Clone(k.sources[r.Kind])
@@ -104,10 +105,18 @@ func (k *Keeper) Sections(ctx context.Context, r *diagreport.Report) []diagrepor
 			got[res.i] = res.sections
 		case <-ctx.Done():
 			k.log.Warn(k.msg+".section_late", slog.String("report", r.ID), slog.Any("err", ctx.Err()))
-			return slices.Concat(got...)
+			return sanitized(slices.Concat(got...))
 		}
 	}
-	return slices.Concat(got...)
+	return sanitized(slices.Concat(got...))
+}
+
+// sanitized is secs, each [diagreport.Section.Sanitized].
+func sanitized(secs []diagreport.Section) []diagreport.Section {
+	for i := range secs {
+		secs[i] = secs[i].Sanitized()
+	}
+	return secs
 }
 
 // AddSource registers src for kind and returns its removal.

@@ -6,6 +6,7 @@ package diagreport
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"time"
 )
 
@@ -776,6 +777,73 @@ type Section struct {
 	Title  string `json:"title"`
 	Attrs  []Attr `json:"attrs,omitempty"`
 	Text   string `json:"text,omitempty"`
+	// Ref names the host's own report about the same operation, nil
+	// when the host keeps none.
+	Ref *SectionRef `json:"ref,omitempty"`
+}
+
+// SectionRef is a host's own report a [Section] refers to: its id and
+// the path the host serves it at, relative to the host's base (no
+// scheme, no leading slash, no dot segment, no query), so a UI resolves
+// it against the host it shows the report for. A path that is not
+// relative is dropped when the section is added.
+//
+// The public variant keeps an ID shaped like a random report id (an
+// optional lower-case prefix and a hyphen, then 16 to 64 lower-case hex
+// digits, as [Report].ID) and hashes any other; it keeps a path's
+// segments that are the ID or carry no digit and hashes the others, so a
+// link of words and the report id survives and an identifier in the path
+// does not.
+type SectionRef struct {
+	ID   string `json:"id"`
+	Path string `json:"path,omitempty"`
+}
+
+// maxRefPath bounds [SectionRef].Path.
+const maxRefPath = 256
+
+// RelativePath reports whether p is a path [SectionRef] keeps: non-empty,
+// at most 256 bytes, segments of letters, digits and ._~- separated by
+// single slashes, no leading slash and no "." or ".." segment.
+func RelativePath(p string) bool {
+	if p == "" || len(p) > maxRefPath {
+		return false
+	}
+	for seg := range strings.SplitSeq(p, "/") {
+		if seg == "" || seg == "." || seg == ".." {
+			return false
+		}
+		for _, c := range seg {
+			if !pathRune(c) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// pathRune reports whether c may stand in a [SectionRef] path segment.
+func pathRune(c rune) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.ContainsRune("._~-", c)
+}
+
+// Sanitized is s with a [SectionRef] whose path is not a [RelativePath]
+// stripped of it, and a reference left with neither id nor path removed.
+// The section's attributes and text are not changed.
+func (s Section) Sanitized() Section {
+	if s.Ref == nil {
+		return s
+	}
+	ref := *s.Ref
+	if !RelativePath(ref.Path) {
+		ref.Path = ""
+	}
+	if ref.ID == "" && ref.Path == "" {
+		s.Ref = nil
+		return s
+	}
+	s.Ref = &ref
+	return s
 }
 
 // SectionSource supplies a host's sections for a report of its kind. It
