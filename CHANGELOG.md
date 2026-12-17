@@ -20,7 +20,8 @@ After v0.41.1, a minor release: the controller facade names the error a request 
 
 ### Changed
 
-- CI: `chiptool-release-wait.yml` also scans every 15 minutes and on dispatch. A base run that `chiptool-on-merge.yml` dispatched with the `GITHUB_TOKEN` raises no `workflow_run` event when it ends, so a release pull request waiting for it was never re-evaluated (#797 on 2026-12-16).
+- CI: `codeql.yml` no longer runs on a push to `main`; every commit there was analysed in its pull request, and the weekly run keeps the default branch's Code scanning state.
+- CI: `chiptool-release-wait.yml` also scans hourly (minute 7) and on dispatch. A base run that `chiptool-on-merge.yml` dispatched with the `GITHUB_TOKEN` raises no `workflow_run` event when it ends, so a release pull request waiting for it was never re-evaluated (#797 on 2026-12-16).
 - CI: the chip-tool, BLE and Thread workflows drop the runner's `packages.microsoft.com` apt source before `apt-get update`; it answers 403 and failed every leg at setup. Nothing they install comes from it.
 - `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.41.1` (was `v0.41.0`) and are tagged `ble/bluez/v0.41.1`, `ble/esphome/v0.41.1` and `wifi/wpasupplicant/v0.41.1` at this commit; `examples/ble-wifi-light` requires the three at `v0.41.1`. None of the three changed since `v0.41.0` apart from this requirement.
 
