@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11792,
+  "entry_points": 11797,
   "initializers": 404,
   "entry_packages": [
     ".",
@@ -324,9 +324,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29098,
-    "reachable": 22489,
-    "whitelisted": 6590,
+    "total_exported": 29102,
+    "reachable": 22492,
+    "whitelisted": 6591,
     "unreachable": 19
   },
   "by_package": [
@@ -37367,6 +37367,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/diagrecord/keep_test.go",
       "line": 44
+    },
+    {
+      "package": "internal/diagrecord",
+      "identifier": "TestReportKeeperSectionRefSanitized",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/diagrecord/keep_test.go",
+      "line": 156
     },
     {
       "package": "internal/diagrecord",

@@ -162,6 +162,7 @@ func (p *publicizer) report(r *Report) {
 	}
 	for i := range r.Sections {
 		p.attrs(r.Sections[i].Attrs)
+		p.sectionRef(&r.Sections[i])
 	}
 	p.freeText(r, pb)
 }
@@ -309,9 +310,46 @@ func (p *publicizer) attrs(attrs []Attr) {
 	}
 }
 
+// sectionRef replaces a section's reference to the host's report as
+// [SectionRef] describes: a random-looking id stays, any other is hashed;
+// a path that is not relative is dropped, and of one that is, a segment
+// that is the id takes the id's public value, a segment without a digit
+// stays and every other is hashed.
+func (p *publicizer) sectionRef(sec *Section) {
+	*sec = sec.Sanitized()
+	ref := sec.Ref
+	if ref == nil {
+		return
+	}
+	id := ref.ID
+	if !opaqueReportID.MatchString(id) {
+		ref.ID = p.token("report", id)
+	}
+	if ref.Path == "" {
+		return
+	}
+	segs := strings.Split(ref.Path, "/")
+	for i, seg := range segs {
+		switch {
+		case id != "" && seg == id:
+			segs[i] = ref.ID
+		case strings.ContainsAny(seg, "0123456789"):
+			segs[i] = p.token("v", seg)
+		}
+	}
+	ref.Path = strings.Join(segs, "/")
+}
+
+// opaqueReportID is the shape of a random report id: an optional
+// lower-case prefix and a hyphen, then 16 to 64 lower-case hex digits
+// (64 bits at least) — [Report].ID's, and a host's that follows it.
+var opaqueReportID = regexp.MustCompile(`^([a-z]{1,16}-)?[0-9a-f]{16,64}$`)
+
 // publicKeys are the attribute keys whose text the public variant keeps:
 // descriptions, states and errors, which name no identifier of their
-// own (the free-text scrubber still replaces any it finds).
+// own (the free-text scrubber still replaces any it finds); and a
+// device's model, paramset and parameter, which name a product type or a
+// schema entry, never one installation.
 var publicKeys = map[string]bool{
 	"err": true, "error": true, "reason": true, "why": true, "hint": true, "step": true, "phase": true,
 	"state": true, "status": true, "result": true, "outcome": true, "code": true, "kind": true,
@@ -319,6 +357,7 @@ var publicKeys = map[string]bool{
 	"attribute": true, "cluster": true, "check": true, "level": true, "policy": true, "mode": true,
 	"role": true, "direction": true, "code_kind": true, "entry": true, "subsystem": true,
 	"protocol": true, "opcode": true, "message": true, "detail": true,
+	"model": true, "paramset": true, "parameter": true,
 }
 
 // lastKey is key's last dotted segment (a group's attribute).

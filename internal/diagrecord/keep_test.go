@@ -149,3 +149,24 @@ func TestBounded(t *testing.T) {
 		t.Fatalf("bounded dropped %d, items %d…%d", b.Dropped, items[0], items[len(items)-1])
 	}
 }
+
+// TestReportKeeperSectionRefSanitized: a source's reference whose path
+// is not relative reaches the report without the path, a relative one
+// unchanged.
+func TestReportKeeperSectionRefSanitized(t *testing.T) {
+	t.Parallel()
+	k := NewKeeper(nil, slog.New(slog.DiscardHandler), "role.diagreport.", "matter.role.diagreport")
+	k.AddSource(diagreport.KindCommand, func(context.Context, *diagreport.Report) []diagreport.Section {
+		return []diagreport.Section{
+			{Title: "abs", Ref: &diagreport.SectionRef{ID: "h1", Path: "https://evil.example/x"}},
+			{Title: "rel", Ref: &diagreport.SectionRef{ID: "h2", Path: "reports/h2"}},
+		}
+	})
+	r := keptReport(1)
+	r.Kind = diagreport.KindCommand
+	got := k.Sections(context.Background(), r)
+	if len(got) != 2 || got[0].Ref == nil || got[0].Ref.Path != "" || got[0].Ref.ID != "h1" ||
+		got[1].Ref == nil || got[1].Ref.Path != "reports/h2" {
+		t.Fatalf("sections %+v %+v", got[0].Ref, got[1].Ref)
+	}
+}
