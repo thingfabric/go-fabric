@@ -16,10 +16,14 @@ name: codeql
 # `make vuln` (nightly) asks whether a known advisory is reachable, and
 # gosec inside golangci-lint pattern-matches single functions. CodeQL is the
 # only one that follows a value across package boundaries.
+#
+# No push trigger on main: every commit there arrives through a pull
+# request that this job analysed already, so a second run per merge adds
+# nothing but Actions load. The weekly run keeps the default branch's
+# Code scanning state, and with it the baseline pull requests compare
+# against, at most a week old.
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
   schedule:

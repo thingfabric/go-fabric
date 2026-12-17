@@ -556,12 +556,20 @@ func TestNodeCommandBudgetFollowsTheController(t *testing.T) {
 	if long <= short {
 		t.Fatalf("budgets %v, %v", short, long)
 	}
-	handler := (short + long) / 2
+	// Just past the default budget, not midway to long: long models a
+	// chip controller's round trip (cmdRecorder.budget), but this
+	// module's own controller gives up after its response wait (41.4 s
+	// here, exchange.MaxPeerResponseTimePadded). A handler past that wait
+	// fails the Invoke, and the entry may not be recorded yet when the
+	// report is read (flaked about 1 in 15 under -race, PR 803).
+	handler := short + time.Second
 	sink.set(func(context.Context, bool) error {
 		site.Fake().Advance(handler)
 		return nil
 	})
-	_, _ = fabrictest.Invoke(ctx, p, ep, onCmd())
+	if _, err := fabrictest.Invoke(ctx, p, ep, onCmd()); err != nil {
+		t.Fatalf("invoke (handler %v): %v", handler, err)
+	}
 	r, e := lastEntry(t, p, ep)
 	if r.Command.BudgetMS != long.Milliseconds() || time.Duration(e.HandlerMS)*time.Millisecond < short {
 		t.Fatalf("budget %d ms (want %d), handler %d ms", r.Command.BudgetMS, long.Milliseconds(), e.HandlerMS)
