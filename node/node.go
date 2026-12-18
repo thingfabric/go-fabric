@@ -514,6 +514,8 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 	// The named counters and gauges (metrics.go), before the bridge
 	// opens a socket so its listeners' panic hook counts.
 	n.br.AttachMetrics(n.cfg.Metrics)
+	// The spans (tracing.go), before the bridge serves its first request.
+	n.br.AttachTracer(n.cfg.Tracer)
 
 	// --- root + Aggregator endpoints (main.go:253-321 at b4ea1f96^) ------------------
 	// UniqueID is pinned before the root is built: the host's value, or
