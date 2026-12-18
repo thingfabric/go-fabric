@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/thread"
 )
 
@@ -192,8 +193,12 @@ func (n *ThreadNetworkCommissioning) AttachFailSafe(failSafe func() (datatype.Fa
 
 // Refresh reads the border router's attachment and interface again
 // (Networks' Connected, InterfaceEnabled) and reports a change
-// ([ThreadNetworkCommissioning.OnAttributeChange]).
+// ([ThreadNetworkCommissioning.OnAttributeChange]). ctx is the host's,
+// entered as every host setter enters it (internal/hostcall.Enter): the
+// read and the report run under it without its cancellation and without
+// a module request value.
 func (n *ThreadNetworkCommissioning) Refresh(ctx context.Context) {
+	ctx = hostcall.Enter(ctx)
 	n.mu.Lock()
 	staging := slices.Clone(n.staging)
 	n.mu.Unlock()
