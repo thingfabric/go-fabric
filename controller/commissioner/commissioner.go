@@ -26,9 +26,11 @@ import (
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/mrp"
 	"thingfabric.dev/go-fabric/transport/route"
@@ -293,6 +295,9 @@ type Commissioner struct {
 	// certificate update reaches the peer through (nocUpdateSeam); nil in
 	// production.
 	nocSeamOverride atomic.Pointer[nocUpdateSeam]
+
+	// trace is the tracer port of [Context].Exchanges (tracing.go).
+	trace tracing.Port
 }
 
 // New returns a commissioner over c.
@@ -312,7 +317,7 @@ func New(c Context) (*Commissioner, error) {
 	if c.Rand == nil {
 		c.Rand = rand.Reader
 	}
-	com := &Commissioner{ctx: c, log: c.Logger}
+	com := &Commissioner{ctx: c, log: c.Logger, trace: managerTracer(c.Exchanges)}
 	if c.Subscriptions != nil {
 		c.Subscriptions.Register(c.Exchanges)
 	}
@@ -374,7 +379,36 @@ func (c *Commissioner) Interaction(p *peer.Peer) *interaction.Interaction {
 //
 // A node id the call determines is held until it returns: a concurrent
 // Commission with the same NodeID is [ErrNodeIDConflict].
+//
+// The call is the span matter.commissioning of the exchanges' tracer
+// (concept v16 §E): our fabric's index and the node's id — the
+// commissioned node's, or on failure the one requested or claimed after
+// PASE — failed with every error Commission returns; each step reported
+// through opts.Progress from PASE on is a matter.commissioning.step
+// under it.
 func (c *Commissioner) Commission(ctx context.Context, opts Options) (Result, error) {
+	ctx, sp := c.trace.Start(ctx, contract.SpanCommissioning, contract.SpanInternal)
+	res, err := c.commission(ctx, &opts)
+	if sp.Recording() {
+		if opts.Fabric != nil {
+			sp.SetAttributes(slog.Int(contract.TraceFabricIndex, int(opts.Fabric.FabricIndex)))
+		}
+		nodeID := opts.NodeID
+		if err == nil {
+			nodeID = res.Address.NodeID
+		}
+		if nodeID != 0 {
+			sp.SetAttributes(slog.Uint64(contract.TraceNodeID, uint64(nodeID)))
+		}
+	}
+	sp.Fail(err)
+	sp.End()
+	return res, err
+}
+
+// commission is [Commissioner.Commission] without its span; it leaves
+// the node id requested or claimed after PASE in opts.NodeID.
+func (c *Commissioner) commission(ctx context.Context, opts *Options) (Result, error) {
 	if opts.Fabric == nil {
 		return Result{}, errors.New("commissioner: Options.Fabric is required")
 	}
@@ -390,24 +424,28 @@ func (c *Commissioner) Commission(ctx context.Context, opts Options) (Result, er
 		opts.Timeout = DefaultPASETimeout
 	}
 	var session *exchange.Session
-	opts.report(ctx, 2, 2, StepPASE, StepStarted, nil, nil)
+	pctx, psp := startStep(ctx, c.trace, 2, 2, StepPASE)
+	opts.report(pctx, 2, 2, StepPASE, StepStarted, nil, nil)
 	if opts.Channel != nil {
-		s, err := c.establishOverChannel(ctx, opts.Channel, opts.Timeout, opts.Passcode, c.logFor(opts))
+		s, err := c.establishOverChannel(pctx, opts.Channel, opts.Timeout, opts.Passcode, c.logFor(*opts))
 		if err != nil {
-			_ = opts.Channel.Close(ctx)
-			opts.report(ctx, 2, 2, StepPASE, StepFailed, err, nil)
+			_ = opts.Channel.Close(pctx)
+			opts.report(pctx, 2, 2, StepPASE, StepFailed, err, nil)
+			endStep(psp, StepFailed, err)
 			return Result{}, err
 		}
 		session = s
 	} else {
-		res, err := c.establishFromCandidates(ctx, addressesToCandidates(opts.Addresses, opts.DiscoveryData), opts.Timeout, opts.Passcode, true, c.logFor(opts))
+		res, err := c.establishFromCandidates(pctx, addressesToCandidates(opts.Addresses, opts.DiscoveryData), opts.Timeout, opts.Passcode, true, c.logFor(*opts))
 		if err != nil {
-			opts.report(ctx, 2, 2, StepPASE, StepFailed, err, nil)
+			opts.report(pctx, 2, 2, StepPASE, StepFailed, err, nil)
+			endStep(psp, StepFailed, err)
 			return Result{}, err
 		}
 		session = res.session
 	}
-	opts.report(ctx, 2, 2, StepPASE, StepSucceeded, nil, nil)
+	opts.report(pctx, 2, 2, StepPASE, StepSucceeded, nil, nil)
+	endStep(psp, StepSucceeded, nil)
 	nodeID := opts.NodeID
 	if opts.ClaimNodeIDAfterPASE != nil {
 		id, ok := opts.ClaimNodeIDAfterPASE(ctx)
@@ -420,7 +458,7 @@ func (c *Commissioner) Commission(ctx context.Context, opts Options) (Result, er
 		nodeID = id
 	}
 	opts.NodeID = nodeID
-	result, err := c.commissionConnectedNode(ctx, session, opts)
+	result, err := c.commissionConnectedNode(ctx, session, *opts)
 	if err != nil {
 		c.closePASE(ctx, session, opts.Channel, err)
 		return Result{}, err

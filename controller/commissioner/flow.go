@@ -34,6 +34,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/tracing"
 )
 
 // Timing of the flow. Mirrors matter.js
@@ -320,8 +321,11 @@ func (f *flow) execute(ctx context.Context) error {
 	defer f.stopArmInterval()
 	rearmedAfterPrevious := false
 	for _, s := range f.steps {
-		f.log.InfoContext(ctx, "matter.controller.commissioning.step", slog.String("step", fmt.Sprintf("%d.%d", s.number, s.sub)), slog.String("name", s.name))
-		f.report(ctx, s, StepStarted, nil)
+		// The step is a span under the commissioning's (concept v16 §E):
+		// it runs under sctx, ended with every report that ends it.
+		sctx, sp := startStep(ctx, f.c.trace, s.number, s.sub, s.name)
+		f.log.InfoContext(sctx, "matter.controller.commissioning.step", slog.String("step", fmt.Sprintf("%d.%d", s.number, s.sub)), slog.String("name", s.name))
+		f.report(sctx, s, StepStarted, nil)
 		var err error
 		if f.canceled(ctx) {
 			err = cancelError(ctx)
@@ -330,42 +334,42 @@ func (f *flow) execute(ctx context.Context) error {
 		// step's bookkeeping just did or the BLE re-arm timer runs
 		// (:414-421).
 		if err == nil && f.reArmBefore[[2]int{s.number, s.sub}] && !rearmedAfterPrevious && !f.armIntervalRunning() {
-			f.log.DebugContext(ctx, "matter.controller.commissioning.rearm_before_step", slog.String("name", s.name))
-			_, err = f.reArmFailsafeBetweenSteps(f.requestContext(ctx))
+			f.log.DebugContext(sctx, "matter.controller.commissioning.rearm_before_step", slog.String("name", s.name))
+			_, err = f.reArmFailsafeBetweenSteps(f.requestContext(sctx))
 		}
 		rearmedAfterPrevious = false
 		var res stepResult
 		if err == nil {
-			res, err = s.run(f.requestContext(ctx))
+			res, err = s.run(f.requestContext(sctx))
 		}
 		if err == nil {
 			f.results[[2]int{s.number, s.sub}] = res
 			if res == stepStop {
-				f.report(ctx, s, phaseOf(res), nil)
+				f.endStep(sctx, sp, s, phaseOf(res), nil)
 				break
 			}
-			rearmedAfterPrevious, err = f.afterStep(f.requestContext(ctx), s)
+			rearmedAfterPrevious, err = f.afterStep(f.requestContext(sctx), s)
 			if err == nil {
-				f.report(ctx, s, phaseOf(res), nil)
+				f.endStep(sctx, sp, s, phaseOf(res), nil)
 				continue
 			}
 		}
 		canceledBeforeCleanup := f.canceled(ctx)
 		if ce, ok := err.(*CommissioningError); ok && ce.Kind == errRecoverable && !canceledBeforeCleanup { //nolint:errorlint // instanceof RecoverableCommissioningError (:459)
-			f.log.WarnContext(ctx, "matter.controller.commissioning.step_failed_recoverable", slog.String("name", s.name), slog.Any("err", err))
-			f.report(ctx, s, StepFailed, err)
+			f.log.WarnContext(sctx, "matter.controller.commissioning.step_failed_recoverable", slog.String("name", s.name), slog.Any("err", err))
+			f.endStep(sctx, sp, s, StepFailed, err)
 			continue
 		}
 		classed := isCommissioningError(err) || isStatusError(err)
 		if classed && !canceledBeforeCleanup {
-			f.log.WarnContext(ctx, "matter.controller.commissioning.step_failed", slog.String("name", s.name), slog.Any("err", err))
+			f.log.WarnContext(sctx, "matter.controller.commissioning.step_failed", slog.String("name", s.name), slog.Any("err", err))
 		}
-		f.expireFailsafe(ctx, err)
+		f.expireFailsafe(sctx, err)
 		switch {
 		case f.canceled(ctx):
 			// A cancel that came during the cleanup decides the outcome as
 			// well (:478-487).
-			f.log.InfoContext(ctx, "matter.controller.commissioning.aborted", slog.String("name", s.name), slog.Any("err", err))
+			f.log.InfoContext(sctx, "matter.controller.commissioning.aborted", slog.String("name", s.name), slog.Any("err", err))
 			err = cancelError(ctx)
 		case classed:
 			// StatusResponseError.accept rethrows anything else as is
@@ -374,7 +378,7 @@ func (f *flow) execute(ctx context.Context) error {
 				err = newError(ErrCommissioning, se.Error(), se)
 			}
 		}
-		f.report(ctx, s, StepFailed, err)
+		f.endStep(sctx, sp, s, StepFailed, err)
 		return err
 	}
 	return nil
@@ -446,6 +450,13 @@ func (f *flow) report(ctx context.Context, s step, phase StepPhase, err error) {
 		f.takeData() // a step starts without the previous one's
 	}
 	f.opts.report(ctx, uint8(s.number), uint8(s.sub), s.name, phase, err, ev) //nolint:gosec // step numbers are 0-99 (:536-656)
+}
+
+// endStep reports the phase step s ended in and ends its span
+// (tracing.go's endStep).
+func (f *flow) endStep(ctx context.Context, sp tracing.Span, s step, phase StepPhase, err error) {
+	f.report(ctx, s, phase, err)
+	endStep(sp, phase, err)
 }
 
 // phaseOf is the phase a step's result reports: Stop as Succeeded.

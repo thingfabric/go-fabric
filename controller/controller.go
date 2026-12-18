@@ -62,6 +62,7 @@ import (
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/internal/commissionbound"
 	"thingfabric.dev/go-fabric/internal/diagrecord"
+	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/thread/brdiscovery"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -332,6 +333,13 @@ type Config struct {
 	// icd.checkins_missed); nil records nothing. node/metrics/expvar
 	// implements it.
 	Metrics contract.Metrics
+	// Tracer receives the controller's spans (concept v16 §E):
+	// matter.controller.pair around each Pair and PairDiscovered,
+	// matter.commissioning and its steps under it, and the client
+	// stack's — the handshakes, the Interaction Model requests sent and
+	// served, every reliable send — over the controller's socket and a
+	// BLE commissioning channel alike. nil traces nothing.
+	Tracer contract.Tracer
 	// HandlerContext, when set, derives the context the controller's
 	// handlers run under from the base the controller would use without it
 	// (context.Background()) — net/http's Server.BaseContext for Matter,
@@ -461,6 +469,9 @@ type Controller struct {
 	// reach is the reachability recorder (diagreport_reach.go).
 	reach   *reachRecorder
 	metrics contract.Metrics
+	// trace is [Config].Tracer's port; the client stack holds the same
+	// tracer through exchange.Config.Tracer.
+	trace tracing.Port
 	// handlers is the handler base ([Config].HandlerContext, without its
 	// cancellation; runValues).
 	handlers context.Context
@@ -558,7 +569,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 		openNames = discovery.Open
 	}
 	clk := clock.Or(cfg.Clock)
-	c := &Controller{db: cfg.DB, sealed: cfg.Sealer != nil, log: log, clock: clk, stop: func() {}, dcl: cfg.DCL, tcp: cfg.TCP, metrics: cfg.Metrics, handlers: handlers, diagRing: newTrace(cfg.Diagnostics, clk), keepCodes: cfg.KeepOnboardingCodes, captures: captures, injectedClock: cfg.Clock != nil}
+	c := &Controller{db: cfg.DB, sealed: cfg.Sealer != nil, log: log, clock: clk, stop: func() {}, dcl: cfg.DCL, tcp: cfg.TCP, metrics: cfg.Metrics, trace: tracing.New(cfg.Tracer), handlers: handlers, diagRing: newTrace(cfg.Diagnostics, clk), keepCodes: cfg.KeepOnboardingCodes, captures: captures, injectedClock: cfg.Clock != nil}
 	c.life, c.endLife = context.WithCancel(context.WithoutCancel(ctx))
 	// The start's report (diagreport_startup.go): kept at New's end, and
 	// carried by a failed New's error before Close tears the rest down.
@@ -844,7 +855,7 @@ func (c *Controller) openTransports(ctx context.Context, cfg Config, listen stri
 	}
 	if err := c.openNetwork(ctx, listen, l, openNames, exchange.Config{
 		Logger: log, Clock: clk, LocalAdditionalMrpDelay: own.AdditionalMrpDelay, LocalParameters: localParameters(cfg.TCP, cfg.Sessions),
-		Retransmitted: c.retransmitted,
+		Retransmitted: c.retransmitted, Tracer: cfg.Tracer,
 	}); err != nil {
 		if tl != nil {
 			_ = tl.Close()
@@ -1557,8 +1568,31 @@ type pairRequest struct {
 // [diagreport.KindPairing] (diagreport.go): kept once it reported a step
 // ([Controller.DiagnosticReport]), and named by the error it returns
 // ([diagreport.Error]).
+//
+// The call is the span matter.controller.pair (concept v16 §E): the
+// discovery transport the device was reached over and, once paired, its
+// node id; failed with every error the call returns.
 func (c *Controller) runPairing(ctx context.Context, opts PairOptions, prepare func() (pairRequest, error), entry string) (*client.Node, error) {
+	ctx, sp := c.trace.Start(ctx, contract.SpanControllerPair, contract.SpanInternal)
 	rec := c.newPairRecorder(entry)
+	n, err := c.runPairingTraced(ctx, opts, prepare, rec)
+	if sp.Recording() {
+		if t := rec.transport(); t != "" {
+			sp.SetAttributes(slog.String(contract.TraceDiscovery, t))
+		}
+		if err == nil && n != nil {
+			if a, ok := n.PeerAddress(); ok {
+				sp.SetAttributes(slog.Uint64(contract.TraceNodeID, uint64(a.NodeID)))
+			}
+		}
+	}
+	sp.Fail(err)
+	sp.End()
+	return n, err
+}
+
+// runPairingTraced is [Controller.runPairing] under its span.
+func (c *Controller) runPairingTraced(ctx context.Context, opts PairOptions, prepare func() (pairRequest, error), rec *pairRecorder) (*client.Node, error) {
 	n, err := c.pair(ctx, opts, prepare, rec)
 	report := rec.finish(ctx, err)
 	reportID := ""

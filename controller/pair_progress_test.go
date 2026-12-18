@@ -60,25 +60,27 @@ func TestPairProgress(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Pair: %v", err)
 	}
-	want := []string{
-		"2.1 Discovery started", "2.1 Discovery succeeded",
-		"2.2 PASE started", "2.2 PASE succeeded",
-		"0.1 GetInitialData started", "0.1 GetInitialData succeeded",
-		"7.1 GeneralCommissioning.ArmFailsafe started", "7.1 GeneralCommissioning.ArmFailsafe succeeded",
-		"8.1 GeneralCommissioning.ConfigureRegulatoryInformation started", "8.1 GeneralCommissioning.ConfigureRegulatoryInformation skipped",
-		"8.2 TimeSynchronization.SynchronizeTime started", "8.2 TimeSynchronization.SynchronizeTime skipped",
-		"8.3 GeneralCommissioning.ConfigureTCAcknowledgements started", "8.3 GeneralCommissioning.ConfigureTCAcknowledgements skipped",
-		"10.1 OperationalCredentials.DeviceAttestation started", "10.1 OperationalCredentials.DeviceAttestation succeeded",
-		"11.1 OperationalCredentials.Certificates started", "11.1 OperationalCredentials.Certificates succeeded",
-		"15.1 AccessControl started", "15.1 AccessControl skipped",
-		"18.1 Reconnect started", "18.1 Reconnect succeeded",
-		"20.1 GeneralCommissioning.Complete started", "20.1 GeneralCommissioning.Complete succeeded",
-		"98.1 OperationalCredentials.UpdateFabricLabel started", "98.1 OperationalCredentials.UpdateFabricLabel succeeded",
-		"21.1 Subscribe started", "21.1 Subscribe succeeded",
+	if got := l.lines(); !slices.Equal(got, pairProgressWant) {
+		t.Fatalf("progress %q,\nwant %q", got, pairProgressWant)
 	}
-	if got := l.lines(); !slices.Equal(got, want) {
-		t.Fatalf("progress %q,\nwant %q", got, want)
-	}
+}
+
+// pairProgressWant are the reports of TestPairProgress's pairing.
+var pairProgressWant = []string{
+	"2.1 Discovery started", "2.1 Discovery succeeded",
+	"2.2 PASE started", "2.2 PASE succeeded",
+	"0.1 GetInitialData started", "0.1 GetInitialData succeeded",
+	"7.1 GeneralCommissioning.ArmFailsafe started", "7.1 GeneralCommissioning.ArmFailsafe succeeded",
+	"8.1 GeneralCommissioning.ConfigureRegulatoryInformation started", "8.1 GeneralCommissioning.ConfigureRegulatoryInformation skipped",
+	"8.2 TimeSynchronization.SynchronizeTime started", "8.2 TimeSynchronization.SynchronizeTime skipped",
+	"8.3 GeneralCommissioning.ConfigureTCAcknowledgements started", "8.3 GeneralCommissioning.ConfigureTCAcknowledgements skipped",
+	"10.1 OperationalCredentials.DeviceAttestation started", "10.1 OperationalCredentials.DeviceAttestation succeeded",
+	"11.1 OperationalCredentials.Certificates started", "11.1 OperationalCredentials.Certificates succeeded",
+	"15.1 AccessControl started", "15.1 AccessControl skipped",
+	"18.1 Reconnect started", "18.1 Reconnect succeeded",
+	"20.1 GeneralCommissioning.Complete started", "20.1 GeneralCommissioning.Complete succeeded",
+	"98.1 OperationalCredentials.UpdateFabricLabel started", "98.1 OperationalCredentials.UpdateFabricLabel succeeded",
+	"21.1 Subscribe started", "21.1 Subscribe succeeded",
 }
 
 // TestPairProgressAttestationFailure: a device whose attestation the
