@@ -85,7 +85,7 @@ func TestThermostatHostLocalTemperatureChangeThreshold(t *testing.T) {
 	t.Run("the threshold decides which change is reported", func(t *testing.T) {
 		t.Parallel()
 		host, em := newThermostatHost(t, "thermo-host-threshold", thermostatdef.FeatureHeating|thermostatdef.FeatureEvents, start)
-		if err := host.SetLocalTemperatureChangeThreshold(context.Background(), 200); err != nil {
+		if err := host.SetLocalTemperatureChangeThreshold(200); err != nil {
 			t.Fatal(err)
 		}
 		below := start + 100 // significant with the default 50, not with 200
@@ -103,7 +103,7 @@ func TestThermostatHostLocalTemperatureChangeThreshold(t *testing.T) {
 	t.Run("0 is refused with the event, the threshold kept", func(t *testing.T) {
 		t.Parallel()
 		host, em := newThermostatHost(t, "thermo-host-threshold-zero", thermostatdef.FeatureHeating|thermostatdef.FeatureEvents, start)
-		if err := host.SetLocalTemperatureChangeThreshold(context.Background(), 0); err == nil {
+		if err := host.SetLocalTemperatureChangeThreshold(0); err == nil {
 			t.Fatal("a threshold of 0 with the event accepted, want refused")
 		}
 		at := start + 50 // the default threshold still in effect
@@ -116,7 +116,7 @@ func TestThermostatHostLocalTemperatureChangeThreshold(t *testing.T) {
 	t.Run("0 is accepted without the event", func(t *testing.T) {
 		t.Parallel()
 		host, _ := newThermostatHost(t, "thermo-host-threshold-noevent", thermostatdef.FeatureHeating, start)
-		if err := host.SetLocalTemperatureChangeThreshold(context.Background(), 0); err != nil {
+		if err := host.SetLocalTemperatureChangeThreshold(0); err != nil {
 			t.Fatalf("a threshold of 0 without TEVT: %v, want accepted", err)
 		}
 	})

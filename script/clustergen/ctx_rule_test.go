@@ -46,6 +46,7 @@ var ctxRuleExempt = map[string]string{
 	"Switch.Host.SetDebounceDelay":                                      "configuration: no attribute, no event, no follow-on work",
 	"Switch.Host.SetLongPressDelay":                                     "configuration: no attribute, no event, no follow-on work",
 	"Switch.Host.SetMultiPressDelay":                                    "configuration: no attribute, no event, no follow-on work",
+	"Thermostat.Host.SetLocalTemperatureChangeThreshold":                "configuration only, no follow-on work (concept A17)",
 	"Binding.Host.Entries":                                              "an accessor of module state",
 	"Binding.Host.OnChange":                                             "a registration: fn takes the context",
 	"WebRtcTransportProvider.Host.Sessions":                             "an accessor of module state",
