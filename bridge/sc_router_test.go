@@ -41,13 +41,13 @@ func TestSCRouterDeadlineCallsTheHost(t *testing.T) {
 	if replay, over := r.markSigma1(key, [32]byte{1}); replay || over {
 		t.Fatalf("markSigma1 = %v, %v; want a fresh record", replay, over)
 	}
-	if !r.beganHandshake(h, key, [32]byte{1}, false, nil, false, time.Second) {
+	if held, _ := r.beganHandshake(h, key, [32]byte{1}, false, nil, false, time.Second, nil); !held {
 		t.Fatal("beganHandshake found no record")
 	}
 	if _, over := r.markSigma1(key, [32]byte{2}); !over {
 		t.Fatal("a Sigma1 of other bytes was not judged over the record")
 	}
-	if !r.beganHandshake(h, key, [32]byte{2}, true, nil, false, 2*time.Second) {
+	if held, _ := r.beganHandshake(h, key, [32]byte{2}, true, nil, false, 2*time.Second, nil); !held {
 		t.Fatal("beganHandshake over the record found no record")
 	}
 	h.clock.Advance(3 * time.Second)
@@ -86,7 +86,7 @@ func TestSCRouterHostCallbacksOutsideTheLocks(t *testing.T) {
 			if replay, _ := b.markSigma1Replied(key, hash); replay {
 				t.Fatal("a fresh Sigma1 read as a replay")
 			}
-			b.sc.beganHandshake(h, key, hash, false, nil, false, time.Second)
+			b.sc.beganHandshake(h, key, hash, false, nil, false, time.Second, nil)
 			b.sc.sigma3Handled(h, key, sigma3Established)
 			h.clock.Advance(unsecuredEntryLifetime + time.Second)
 			b.forgetSigma1Replied(key)

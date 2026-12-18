@@ -11,6 +11,7 @@ import (
 	"net"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
@@ -164,7 +165,7 @@ func (b *Bridge) AttachPaseHandlerProvider(p PaseHandlerProvider) {
 	// window its own PASE brute-force budget and a free
 	// single-active-PASE slot.
 	b.resetPaseFailures()
-	b.sc.attachPase(p)
+	b.sc.attachPase(p).end(errPASEEnded)
 }
 
 // resolvePaseHandler picks the PaseHandler for an inbound handshake: the
@@ -567,6 +568,8 @@ func (b *Bridge) dispatchSigma3(src net.Addr, requestHdr *message.Header, proto 
 	if !begun {
 		return b.dropHandshakeNotBegun(src, proto)
 	}
+	str := b.caseTraceOf(key)
+	str.event(contract.SpanEventSigma3)
 	// The session's route is bound, and its establishment recorded,
 	// for the one Sigma3 that established it ([sigma3Step]).
 	step := &sigma3Step{handler: ch}
@@ -591,16 +594,29 @@ func (b *Bridge) dispatchSigma3(src net.Addr, requestHdr *message.Header, proto 
 		}
 		return reply, err
 	}
+	str.beginStep()
 	err := b.handleCase(src, requestHdr, proto, payload, "sigma3", processSigma3, step)
+	if step.outcome == sigma3Failed {
+		str.endStep(errOr(err, errHandshakeRefused))
+	} else {
+		str.endStep(nil)
+	}
 	// A handler's error fails the handshake as a failure report does — its
 	// outcome is sigma3Failed — and ends the record with it (review II,
 	// R2-P4-fr-sec-02); a Sigma3 that established the session is recorded
-	// as completed even when its report could not be sent.
-	b.sigma3Handled(key, step.outcome)
+	// as completed even when its report could not be sent. The handshake's
+	// span ends with it: established, or failed with the handler's error.
+	tr := b.sigma3Handled(key, step.outcome)
 	// A success report that is not waiting for its acknowledgement — sent
 	// over TCP, or not sent at all — ends the completed handshake here
 	// ([Bridge.endSigma1RecordIfOver]).
 	b.endSigma1RecordIfOver(key)
+	if step.outcome != sigma3Established {
+		tr.end(errOr(err, errHandshakeRefused))
+	} else {
+		sid, _ := step.establishedSession()
+		b.endCaseTraceEstablished(tr, sid)
+	}
 	if err != nil {
 		return err
 	}
@@ -611,7 +627,7 @@ func (b *Bridge) dispatchSigma3(src net.Addr, requestHdr *message.Header, proto 
 	// operator reading the trace after a controller went quiet needs
 	// the open as much as the close: "it never came back after 14:02"
 	// is only readable when both ends of the session are recorded.
-	b.diagRing().Record(b.runValues(), diagevent.Event{
+	b.diagRing().Record(tr.context(b.runValues()), diagevent.Event{
 		Kind:     diagevent.KindSession,
 		Severity: diagevent.SeverityInfo,
 		Message:  "A controller completed a secure-session handshake with the bridge.",
@@ -728,6 +744,7 @@ func (b *Bridge) dispatchPase(
 		if !begun {
 			return b.dropHandshakeNotBegun(src, proto)
 		}
+		b.paseTraceOf(key).event(contract.SpanEventPake1)
 		return b.handlePase(src, requestHdr, proto, payload, "pake1",
 			h.ProcessPake1, h)
 	case mrp.SCOpcodePake3:
@@ -735,6 +752,7 @@ func (b *Bridge) dispatchPase(
 		if !begun {
 			return b.dropHandshakeNotBegun(src, proto)
 		}
+		b.paseTraceOf(key).event(contract.SpanEventPake3)
 		// A Pake3 the handler takes moves the commissioner past Pake2:
 		// whatever of the handshake still waits for an acknowledgement is
 		// done. After the handler and before its reply is sent, so the
@@ -895,8 +913,15 @@ func (b *Bridge) handlePase(
 		// after the MRP ack, so the commissioner waited out its whole
 		// timeout. matter.js clears #pairingMessenger when the pairing
 		// completes (PaseServer.ts:112-118), before its event loop handles
-		// the next exchange.
-		b.releasePaseInFlight(handshakeKeyOf(requestHdr, proto.ExchangeID))
+		// the next exchange. The handshake's span ends with it: established,
+		// unless the handler answered with a failure report.
+		key := handshakeKeyOf(requestHdr, proto.ExchangeID)
+		if failureReport(reply) {
+			b.endPaseTrace(key, errHandshakeRefused)
+		} else {
+			b.endPaseTrace(key, nil)
+		}
+		b.releasePaseInFlight(key)
 	}
 	b.settleHandshake(src, handshakeKeyOf(requestHdr, proto.ExchangeID), handler, reply, err)
 	if err != nil {
@@ -942,8 +967,8 @@ func (b *Bridge) handlePase(
 			}
 			// Brute-force protection: a genuine pairing failure (bad Pake1
 			// decode, confirmation mismatch, …). Count it and lock PASE
-			// once too many accumulate.
-			b.recordFailedAttempt(b.runValues(), attemptPASEPairing)
+			// once too many accumulate — under the handshake's span.
+			b.recordFailedAttempt(b.paseTraceOf(handshakeKeyOf(requestHdr, proto.ExchangeID)).context(b.runValues()), attemptPASEPairing)
 		}
 		// The handshake is over: it died before Pake3, so the Pake3
 		// branch's release never runs and the single-active-PASE slot
@@ -956,6 +981,7 @@ func (b *Bridge) handlePase(
 		// termination, not only on success.
 		if !isStateReplay {
 			key := handshakeKeyOf(requestHdr, proto.ExchangeID)
+			b.endPaseTrace(key, err)
 			b.releasePaseInFlight(key)
 			// Its replies go on waiting for their acknowledgement (owner
 			// decision 173); only a failure for want of a handler drops
@@ -1270,7 +1296,16 @@ func handshakePeerTimingOf(handler any, rxAt time.Time) *handshakePeerTiming {
 // (MessageExchange.ts:553-561); this module acknowledges it, as it
 // acknowledges a Sigma3 or Sigma2_Resume no handshake takes (owner
 // decision 70).
+//
+// The Sigma1 begins the handshake's span (matter.case, concept v16 §E). A
+// Sigma1 on a key of its own hands the span to its record at once, so
+// every end of the record ends it, a Sigma3 that overtakes this handling
+// included; over the record of another handshake the span joins the record
+// the Sigma1 makes once it began a handshake ([Bridge.sigma1BeganHandshake]).
+// A Sigma1 that began nothing fails the span.
 func (b *Bridge) handleSigma1(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte, key HandshakeKey, hash [32]byte, overRecord bool) error {
+	tr := b.beginHandshakeTrace(contract.SpanCASE, "case", contract.SpanEventSigma1)
+	stored := tr != nil && !overRecord && b.sc.setCaseTrace(key, hash, tr)
 	ch := b.resolveCaseHandler(key)
 	begun, established := true, false
 	// A resumed session's route is bound, and the reply paced, by what
@@ -1288,21 +1323,50 @@ func (b *Bridge) handleSigma1(src net.Addr, requestHdr *message.Header, proto me
 		}
 		return reply, err
 	}
+	tr.beginStep()
 	err := b.handleCase(src, requestHdr, proto, payload, "sigma1", processSigma1, step)
+	var stepErr error
 	switch {
 	case !begun && overRecord:
+		stepErr = errOr(err, errSigma1OverCompleted)
+	case !begun:
+		stepErr = errOr(err, errHandshakeRefused)
+	}
+	tr.endStep(stepErr)
+	switch {
+	case !begun && overRecord:
+		tr.end(stepErr)
 		b.sigma1BeganNothingOverRecord(key, hash)
 		return b.dropHandshakeNotBegun(src, proto)
 	case !begun:
+		tr.end(stepErr)
 		b.forgetSigma1Replied(key)
 		return err
 	}
+	if err == nil {
+		tr.event(contract.SpanEventSigma2)
+	}
+	caseTraceSigma1(tr, step.fabric, established)
 	if overRecord {
 		b.holdHandshake(src, key, false)
 	}
-	if !b.sigma1BeganHandshake(key, hash, overRecord, caseAdapterOf(step), isConnRoute(src)) {
+	if !b.sigma1BeganHandshake(key, hash, overRecord, caseAdapterOf(step), isConnRoute(src), tr) {
 		b.endUnrecordedHandshake(key, caseAdapterOf(step), established)
+		if established {
+			b.endCaseTraceEstablished(tr, sigma1Session(step))
+		} else {
+			tr.end(errHandshakeEvicted)
+		}
 		return err
+	}
+	if !stored && !overRecord {
+		// The record the Sigma1 made was gone or another's when the span
+		// would have joined it: nothing of the record ends the span.
+		if established {
+			b.endCaseTraceEstablished(tr, sigma1Session(step))
+		} else {
+			tr.end(errCASEEnded)
+		}
 	}
 	if established {
 		// The reply established the session — a Sigma2_Resume: the
@@ -1312,11 +1376,20 @@ func (b *Bridge) handleSigma1(src net.Addr, requestHdr *message.Header, proto me
 		// acknowledgement and no session for the initiator's Success
 		// ([Bridge.endSigma1RecordIfOver]) — at once when the
 		// Sigma2_Resume could not be sent.
-		b.sigma3Handled(key, sigma3Established)
+		b.endCaseTraceEstablished(b.sigma3Handled(key, sigma3Established), sigma1Session(step))
 		b.endSigma1RecordIfOver(key)
 	}
 	b.boundSigma1Records(key)
 	return err
+}
+
+// sigma1Session is the session a Sigma1 established by resumption, as its
+// step took it; zero for none.
+func sigma1Session(step *sigma1Step) datatype.SessionID {
+	if sid, ok := step.establishedSession(); ok && sid != 0 {
+		return sid
+	}
+	return step.resumeInstalled
 }
 
 // sigma1Began reports whether a Sigma1's handling left a handshake in

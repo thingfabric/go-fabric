@@ -57,7 +57,7 @@ func TestMetricsPortAttach(t *testing.T) {
 	if got := m.counter(contract.MetricPanicsRecovered); got != 1 {
 		t.Errorf("panics.recovered = %d, want 1", got)
 	}
-	b.sessionCount.Store(&sessionCounterRef{c: activeCount(3)})
+	b.obs.sessionCount.Store(&sessionCounterRef{c: activeCount(3)})
 	b.recordSessionsOpen(context.Background())
 	m.mu.Lock()
 	open := m.gauges[contract.MetricSessionsOpen]

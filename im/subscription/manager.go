@@ -805,7 +805,7 @@ func (m *Manager) flush(ctx context.Context, match func(*Subscription) bool) {
 			sub.endReport()
 			continue
 		}
-		events, dirty := work.events, work.paths
+		events, dirty, links := work.events, work.paths, work.links
 		wg.Add(1)
 		m.inflight.Enter(inflight.SubscriptionPending)
 		go func() {
@@ -813,7 +813,7 @@ func (m *Manager) flush(ctx context.Context, match func(*Subscription) bool) {
 			defer m.inflight.Leave(inflight.SubscriptionPending)
 			defer sub.endReport()
 			defer m.recoverReport(sub)
-			send(ctx, sub, Report{Events: events, Paths: dirty, Flush: true})
+			send(ctx, sub, Report{Events: events, Paths: dirty, Flush: true, Links: links})
 		}()
 	}
 	wg.Wait()
@@ -941,6 +941,52 @@ func (m *Manager) OnAttributeChanged(path im.ConcreteAttributePath) {
 	m.mu.RUnlock()
 	for _, sub := range matches {
 		sub.markDirty(path)
+	}
+}
+
+// OnAttributesChangedLinked is [Manager.OnAttributeChanged] for every path
+// of one change made under link — the context the change was told with:
+// each subscription it marks dirty keeps link for its next report
+// ([Report.Links]), once per change however many of its paths it covers,
+// up to eight per report. A caller with no use for the links (no tracer
+// attached) calls OnAttributeChanged per path; the dirty marks are the
+// same.
+func (m *Manager) OnAttributesChangedLinked(link context.Context, paths []im.ConcreteAttributePath) {
+	// A changesOmitted attribute is never reported on change
+	// ([Manager.OnAttributeChanged]).
+	reported := make([]im.ConcreteAttributePath, 0, len(paths))
+	for _, path := range paths {
+		if path.HasCluster && path.HasAttribute && schema.AttributeChangesOmitted(path.Cluster, path.Attribute) {
+			continue
+		}
+		reported = append(reported, path)
+	}
+	if len(reported) == 0 {
+		return
+	}
+	type match struct {
+		sub   *Subscription
+		paths []im.ConcreteAttributePath
+	}
+	m.mu.RLock()
+	var matches []match
+	for _, sub := range m.byID {
+		var covered []im.ConcreteAttributePath
+		for _, path := range reported {
+			for _, p := range sub.AttributePaths {
+				if pathMatches(p, path) {
+					covered = append(covered, path)
+					break
+				}
+			}
+		}
+		if len(covered) > 0 {
+			matches = append(matches, match{sub: sub, paths: covered})
+		}
+	}
+	m.mu.RUnlock()
+	for _, mt := range matches {
+		mt.sub.markDirtyLinked(link, mt.paths)
 	}
 }
 

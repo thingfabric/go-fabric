@@ -242,6 +242,7 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 	// validateReadPaths (#3926, Matter §8.4.3.2) and the MAX_READ_PATHS
 	// check that follows it (:373, :375-381 at db91886c).
 	if status := im.ValidateReadPaths(req.AttributeRequests, req.EventRequests); status != contract.StatusSuccess {
+		b.imTraceOf(ctx).noteStatus(status)
 		body, err := EncodeStatusResponse(im.StatusResponse{Status: status})
 		if err != nil {
 			debugReplyError(b.logger, "encode_read_path_reject", src, err)
@@ -264,6 +265,8 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 	// session's fabric only (review II, R2-P2-alloc-07):
 	// readSubject.LocalNodeID.
 	readSubject := b.sessionSubject(requestHdr.SessionID, req.FabricFiltered)
+	trace := b.imTraceOf(ctx)
+	trace.noteSubject(readSubject)
 	b.signalEndpointsNamed(pairsignal.OpRead, requestHdr.SessionID, func() []uint16 { return attributeEndpoints(req.AttributeRequests) })
 	readCtx := contract.WithSubject(ctx, readSubject)
 	// The response is generated chunk by chunk (review II, decision 44):
@@ -310,6 +313,7 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 			// every step, the ACL verdict included (finding #139).
 			evs, allowed := im.NewEventReports(readCtx, b.eventReadAuthorizer(dispatcher, readSubject), b.eventLog, req.EventRequests, req.EventFilters)
 			evs = append(evs, allowed...)
+			trace.noteEventReports(len(evs))
 			if len(evs) > 0 {
 				b.logger.DebugContext(readCtx, "matter.tx.im.read_event_reports",
 					slog.Int("event_reports", len(evs)))
@@ -332,10 +336,18 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 	// the last chunk suppresses the answer.
 	release, claimed := b.claimChunkWait(ctx, requestHdr.SessionID, readWaitsForChunks([]im.ReportData{chunk}))
 	if !claimed {
-		return b.replyStatusUnlessSuppressed(false, src, requestHdr, proto, "read_chunk_waits", contract.StatusBusy)
+		return b.replyStatusUnlessSuppressed(ctx, false, src, requestHdr, proto, "read_chunk_waits", contract.StatusBusy)
 	}
 	defer release()
 	chunks := 0
+	// The reports and chunks that went out are the read's outcome on its
+	// span, however it ends.
+	if trace != nil {
+		defer func() {
+			trace.noteAttributeReports(attributeReports)
+			trace.noteChunks(chunks)
+		}()
+	}
 	for i := 0; have; i++ {
 		if err := b.sendReadChunk(ctx, src, requestHdr, proto, i, chunk); err != nil {
 			return err
@@ -387,7 +399,7 @@ func (b *Bridge) sendReadChunk(ctx context.Context, src net.Addr, requestHdr *me
 		if errors.Is(err, errChunkAnswerUndecodable) {
 			// The peer's answer carried no status: the read ends with
 			// FAILURE on its exchange (owner decision 176).
-			_ = b.replyStatusUnlessSuppressed(false, src, requestHdr, proto, "read_answer_undecodable", contract.StatusFailure)
+			_ = b.replyStatusUnlessSuppressed(ctx, false, src, requestHdr, proto, "read_answer_undecodable", contract.StatusFailure)
 		}
 		return err
 	}
@@ -542,7 +554,7 @@ func (b *Bridge) dispatchWriteRequest(ctx context.Context, src net.Addr, request
 		if req.SuppressResponse {
 			b.endWriteInteraction(txKey)
 			b.signalRefused(pairsignal.OpWrite, requestHdr.SessionID, contract.StatusInvalidAction, pairsignal.OriginMessage, func() []uint16 { return writeEndpoints(req) }, 0)
-			return b.replyStatusUnlessSuppressed(true, src, requestHdr, proto, "write_chunk_suppress", contract.StatusInvalidAction)
+			return b.replyStatusUnlessSuppressed(ctx, true, src, requestHdr, proto, "write_chunk_suppress", contract.StatusInvalidAction)
 		}
 		req.TimedRequest = false
 		return b.applyWrite(ctx, src, requestHdr, proto, dispatcher, req, txKey)
@@ -553,7 +565,7 @@ func (b *Bridge) dispatchWriteRequest(ctx context.Context, src net.Addr, request
 	// timed-interaction handling.
 	if req.MoreChunkedMessages && req.SuppressResponse {
 		b.signalRefused(pairsignal.OpWrite, requestHdr.SessionID, contract.StatusInvalidAction, pairsignal.OriginMessage, func() []uint16 { return writeEndpoints(req) }, 0)
-		return b.replyStatusUnlessSuppressed(req.SuppressResponse, src, requestHdr, proto, "write_chunked_suppress", contract.StatusInvalidAction)
+		return b.replyStatusUnlessSuppressed(ctx, req.SuppressResponse, src, requestHdr, proto, "write_chunked_suppress", contract.StatusInvalidAction)
 	}
 	// A write inside a running timed window may not be chunked, whatever
 	// its own Timed flag says, and this is judged before the timed gate —
@@ -565,11 +577,11 @@ func (b *Bridge) dispatchWriteRequest(ctx context.Context, src net.Addr, request
 	if req.MoreChunkedMessages && b.timedWindowRunning(requestHdr.SessionID, proto.ExchangeID) {
 		b.routing.timedDeadlines.Delete(timedKey{sessionID: requestHdr.SessionID, exchangeID: proto.ExchangeID})
 		b.signalRefused(pairsignal.OpWrite, requestHdr.SessionID, contract.StatusInvalidAction, pairsignal.OriginTimed, func() []uint16 { return writeEndpoints(req) }, 0)
-		return b.replyStatusUnlessSuppressed(req.SuppressResponse, src, requestHdr, proto, "write_timed_chunked", contract.StatusInvalidAction)
+		return b.replyStatusUnlessSuppressed(ctx, req.SuppressResponse, src, requestHdr, proto, "write_timed_chunked", contract.StatusInvalidAction)
 	}
 	if status, gated, lateBy := b.checkTimedGateLate(req.TimedRequest, requestHdr.SessionID, proto.ExchangeID); gated {
 		b.signalRefused(pairsignal.OpWrite, requestHdr.SessionID, status, pairsignal.OriginTimed, func() []uint16 { return writeEndpoints(req) }, lateBy)
-		return b.replyStatusUnlessSuppressed(req.SuppressResponse, src, requestHdr, proto, "write", status)
+		return b.replyStatusUnlessSuppressed(ctx, req.SuppressResponse, src, requestHdr, proto, "write", status)
 	}
 	return b.applyWrite(ctx, src, requestHdr, proto, dispatcher, req, txKey)
 }
@@ -617,6 +629,7 @@ func (b *Bridge) applyWrite(ctx context.Context, src net.Addr, requestHdr *messa
 	// channel; without the PASE auth mode it is evaluated as fabric N /
 	// node-id 0 and denied.
 	writeSubject := b.sessionSubject(requestHdr.SessionID, false)
+	b.imTraceOf(ctx).noteSubject(writeSubject)
 	// The gate above passed, so a set TimedRequest flag means a valid
 	// window; the dispatcher answers an attribute with the timed quality
 	// outside one with NeedsTimedInteraction (endpoint.TopologyDispatcher,
@@ -631,7 +644,7 @@ func (b *Bridge) applyWrite(ctx context.Context, src net.Addr, requestHdr *messa
 	tx := b.chunkWriteTransaction(txKey, req.MoreChunkedMessages)
 	if tx == nil {
 		b.signalRefused(pairsignal.OpWrite, requestHdr.SessionID, contract.StatusBusy, pairsignal.OriginMessage, func() []uint16 { return writeEndpoints(req) }, 0)
-		return b.replyStatusUnlessSuppressed(req.SuppressResponse, src, requestHdr, proto, "write_chunked_open", contract.StatusBusy)
+		return b.replyStatusUnlessSuppressed(ctx, req.SuppressResponse, src, requestHdr, proto, "write_chunked_open", contract.StatusBusy)
 	}
 	writeCtx = im.WithWriteTransaction(writeCtx, tx)
 	// The device side's command report: the origin of each status and
@@ -660,7 +673,7 @@ func (b *Bridge) applyWrite(ctx context.Context, src net.Addr, requestHdr *messa
 	if !resp.Status.IsSuccess() {
 		b.endWriteInteraction(txKey)
 		b.reportWrittenAttributes(outcome.Results)
-		return b.replyStatusUnlessSuppressed(req.SuppressResponse, src, requestHdr, proto, "write_ended", resp.Status)
+		return b.replyStatusUnlessSuppressed(ctx, req.SuppressResponse, src, requestHdr, proto, "write_ended", resp.Status)
 	}
 	b.endWriteChunk(txKey, tx, req.MoreChunkedMessages)
 	b.reportWrittenAttributes(outcome.Results)
@@ -742,7 +755,7 @@ func allConcreteInvokes(invokes []im.CommandInvocation) bool {
 func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, dispatcher im.Dispatcher, req im.InvokeRequest) error { //nolint:funlen // the invoke path's gates in their wire order, read top to bottom
 	if status, gated, lateBy := b.checkTimedGateLate(req.TimedRequest, requestHdr.SessionID, proto.ExchangeID); gated {
 		b.signalRefused(pairsignal.OpInvoke, requestHdr.SessionID, status, pairsignal.OriginTimed, func() []uint16 { return invokeEndpoints(req) }, lateBy)
-		return b.replyStatusUnlessSuppressed(req.SuppressResponse, src, requestHdr, proto, "invoke", status)
+		return b.replyStatusUnlessSuppressed(ctx, req.SuppressResponse, src, requestHdr, proto, "invoke", status)
 	}
 	// Batch-invoke path validation: a malformed batch (wildcard-endpoint path
 	// mixed with others, a concrete path missing its CommandRef, a duplicate
@@ -757,8 +770,9 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	if status := im.ValidateInvokeBatch(req, int(b.cfg.MaxPathsPerInvoke)); status != contract.StatusSuccess {
 		b.signalRefused(pairsignal.OpInvoke, requestHdr.SessionID, status, pairsignal.OriginMessage, func() []uint16 { return invokeEndpoints(req) }, 0)
 		if req.SuppressResponse {
-			return b.replyStatusUnlessSuppressed(true, src, requestHdr, proto, "invoke_batch", status)
+			return b.replyStatusUnlessSuppressed(ctx, true, src, requestHdr, proto, "invoke_batch", status)
 		}
+		b.imTraceOf(ctx).noteStatus(status)
 		body, err := EncodeStatusResponse(im.StatusResponse{Status: status})
 		if err != nil {
 			debugReplyError(b.logger, "encode_invoke_batch_reject", src, err)
@@ -782,7 +796,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	release, claimed := b.claimChunkWait(ctx, requestHdr.SessionID, len(req.Invokes) > 1)
 	if !claimed {
 		b.signalRefused(pairsignal.OpInvoke, requestHdr.SessionID, contract.StatusBusy, pairsignal.OriginMessage, func() []uint16 { return invokeEndpoints(req) }, 0)
-		return b.replyStatusUnlessSuppressed(req.SuppressResponse, src, requestHdr, proto, "invoke_chunk_waits", contract.StatusBusy)
+		return b.replyStatusUnlessSuppressed(ctx, req.SuppressResponse, src, requestHdr, proto, "invoke_chunk_waits", contract.StatusBusy)
 	}
 	defer release()
 	// The session's subject goes with the command so cluster handlers
@@ -792,6 +806,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	// validation (AuthMode-vs-fabric coupling), and
 	// OperationalCredentials AddNOC PASE-only guard.
 	invokeSubject := b.sessionSubject(requestHdr.SessionID, false)
+	b.imTraceOf(ctx).noteSubject(invokeSubject)
 	invokeCtx := ctx
 	// Stamp the operational session ID so
 	// OperationalCredentials.handleAddNOC can verify it matches

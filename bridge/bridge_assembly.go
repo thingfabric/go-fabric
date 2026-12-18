@@ -206,6 +206,9 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	// replaces.
 	dispatcher.SetACLLister(pinnableACL(b.aclLister))
 	dispatcher.SetAuxiliaryACL(b.auxACL)
+	// The cluster spans go to the bridge's tracer; an AttachTracer after
+	// this swap reaches the dispatcher through [Bridge.propagateTracer].
+	dispatcher.SetTracer(b.trace().Tracer())
 	b.dispatcher = dispatcher
 	staleSwitchUnsubs := b.wiring.swapSwitchUnsubscribers(switchUnsubs)
 	hook := b.onReassembled

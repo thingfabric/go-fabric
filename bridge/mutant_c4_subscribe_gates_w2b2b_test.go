@@ -187,7 +187,7 @@ func TestRejectSubscribeStatusDischargesTheOwedAckW2B2b(t *testing.T) {
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: exchange, Initiator: true}
 
 		tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchange, Initiator: false}, 7, time.Now())
-		if err := b.rejectSubscribeStatus(&connRoute{conn: &fakeConn{}}, hdr, proto, "test", contract.StatusInvalidAction); err != nil {
+		if err := b.rejectSubscribeStatus(context.Background(), &connRoute{conn: &fakeConn{}}, hdr, proto, "test", contract.StatusInvalidAction); err != nil {
 			t.Fatalf("rejectSubscribeStatus: %v", err)
 		}
 		if tracker.Owes(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchange, Initiator: false}) {
@@ -198,7 +198,7 @@ func TestRejectSubscribeStatusDischargesTheOwedAckW2B2b(t *testing.T) {
 		// acknowledgement stays owed.
 		tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchange + 1, Initiator: false}, 8, time.Now())
 		proto.ExchangeID = exchange + 1
-		if err := b.rejectSubscribeStatus(&connRoute{}, hdr, proto, "test", contract.StatusInvalidAction); err == nil {
+		if err := b.rejectSubscribeStatus(context.Background(), &connRoute{}, hdr, proto, "test", contract.StatusInvalidAction); err == nil {
 			t.Error("a refusal with no route to the peer returned no error")
 		}
 		if !tracker.Owes(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchange + 1, Initiator: false}) {

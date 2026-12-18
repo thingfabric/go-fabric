@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -64,10 +65,19 @@ const (
 // every failed pairing it accepted against the open window (:100-118,
 // DeviceCommissioner.ts:181-198, :251); review II,
 // R2-P6-sec-0304.
+//
+// A claim taken begins the handshake's span (matter.pase, concept v16 §E),
+// held with the claim; the span of a claim that ran out ends failed.
 func (b *Bridge) claimPase(key HandshakeKey) paseClaim {
-	claim, expired, held := b.sc.claimPase(key, b.clk().Now())
+	claim, expired, held, old := b.sc.claimPase(key, b.clk().Now())
 	if claim != paseClaimTaken {
 		return claim
+	}
+	old.end(errPASEExpired)
+	if t := b.beginHandshakeTrace(contract.SpanPASE, "pase", contract.SpanEventPBKDFParamRequest); t != nil {
+		if !b.sc.setPaseTrace(key, t, b.clk()) {
+			t.end(errPASEEnded)
+		}
 	}
 	if held {
 		// The handshake that held the slot ran out and counts as a failed
@@ -86,7 +96,7 @@ func (b *Bridge) claimPase(key HandshakeKey) paseClaim {
 				slog.Int("exchange_id", int(expired.ExchangeID)),
 				slog.Duration("timeout", pasePairingTimeout))
 		}
-		b.recordFailedAttempt(b.runValues(), attemptPASEPairing)
+		b.recordFailedAttempt(old.context(b.runValues()), attemptPASEPairing)
 	}
 	return paseClaimTaken
 }
@@ -125,7 +135,9 @@ func (b *Bridge) endRepeatedPairing(src net.Addr, requestHdr *message.Header, pr
 	if err := b.sendHandshakeFailureReport(src, requestHdr, proto, body, handshakePeerTimingOf(nil, b.clk().Now())); err != nil {
 		b.logger.Debug("matter.rx.sc.pase_request_repeated.status_report_send_failed", slog.Any("err", err))
 	}
-	b.recordFailedAttempt(b.runValues(), attemptPASEPairing)
+	t := b.sc.takePaseTrace(key)
+	b.recordFailedAttempt(t.context(b.runValues()), attemptPASEPairing)
+	t.end(errPASERepeated)
 	b.releasePaseInFlight(key)
 	b.releaseHandshake(src, key)
 }
@@ -138,9 +150,11 @@ func (b *Bridge) paseHandshakeOfAnother(key HandshakeKey) bool {
 
 // releasePaseInFlight clears the single-active-PASE claim held by the
 // handshake key. A claim held by a DIFFERENT handshake — another exchange,
-// or another initiator on the same exchange id — stays untouched.
+// or another initiator on the same exchange id — stays untouched. A span
+// the claim still holds ends failed: an established handshake or a failed
+// step ended it before ([Bridge.endPaseTrace]).
 func (b *Bridge) releasePaseInFlight(key HandshakeKey) {
-	b.sc.releasePase(key)
+	b.sc.releasePase(key).end(errPASEEnded)
 }
 
 // markSigma1Replied records that we have produced a Sigma2 reply for
@@ -199,12 +213,17 @@ func (b *Bridge) markSigma1Replied(key HandshakeKey, hash [32]byte) (replay, ove
 // Reports whether a record holds the handshake: none does when its record
 // ended while the Sigma1 was judged, and the caller ends the handshake
 // then ([Bridge.endUnrecordedHandshake]).
-func (b *Bridge) sigma1BeganHandshake(key HandshakeKey, hash [32]byte, overRecord bool, adapter *CaseAdapter, overConn bool) bool {
+//
+// Over the record of another handshake the new record takes t, the
+// Sigma1's span, and the span of the handshake it replaces ends failed.
+func (b *Bridge) sigma1BeganHandshake(key HandshakeKey, hash [32]byte, overRecord bool, adapter *CaseAdapter, overConn bool, t *handshakeTrace) bool {
 	d := b.caseSigma3Wait(overConn)
 	if !overConn {
 		d += unsecuredEntryLifetime
 	}
-	return b.sc.beganHandshake(b, key, hash, overRecord, adapter, overConn, d)
+	held, replaced := b.sc.beganHandshake(b, key, hash, overRecord, adapter, overConn, d, t)
+	replaced.end(errCASEReplaced)
+	return held
 }
 
 // endUnrecordedHandshake ends a handshake a Sigma1 began on key whose
@@ -247,7 +266,7 @@ func (b *Bridge) abortFabricHandshakes(fabricIndex datatype.FabricIndex) int {
 		if !c.rec.adapter.pendingOnFabric(fabricIndex) {
 			continue
 		}
-		if !b.endSigma1Record(c.key, c.rec) {
+		if !b.endSigma1RecordFor(c.key, c.rec, errCASEFabricUpdated) {
 			continue
 		}
 		ended++
@@ -270,7 +289,10 @@ func (b *Bridge) sigma1BeganNothingOverRecord(key HandshakeKey, hash [32]byte) {
 // and ends their handshakes as evicted ones end
 // ([Bridge.ForgetSigma1Replied]).
 func (b *Bridge) boundSigma1Records(key HandshakeKey) {
-	evicted := b.sc.evictPast(maxCaseHandshakes, key)
+	evicted, traces := b.sc.evictPast(maxCaseHandshakes, key)
+	for _, t := range traces {
+		t.end(errHandshakeEvicted)
+	}
 	for _, k := range evicted {
 		b.releaseCASEHandshakeEverywhere(k)
 		b.abandonHandshakeReplies(k)
@@ -294,6 +316,10 @@ type sigma1Record struct {
 	adapter *CaseAdapter
 	// overConn is set when that Sigma1 arrived over a connection.
 	overConn bool
+	// trace is the span of the handshake in progress ([handshakeTrace]):
+	// nil without a tracer and once the handshake completed; every end of
+	// the record ends it ([scRouter.deleteRecordLocked]).
+	trace *handshakeTrace
 	// sigma2Acked is set once the Sigma2's acknowledgement re-armed the
 	// deadline ([Bridge.unsecuredReplyAcknowledged]), which happens once.
 	sigma2Acked bool
@@ -343,8 +369,12 @@ func oldestSigma1Record(records map[HandshakeKey]sigma1Record, except HandshakeK
 // already, or whose handshake the router had ended, leaves the record as it
 // is. A resumption completes a handshake at its Sigma1
 // ([Bridge.handleSigma1]) and records it here too.
-func (b *Bridge) sigma3Handled(key HandshakeKey, outcome sigma3Outcome) {
-	b.sc.sigma3Handled(b, key, outcome)
+//
+// It returns the handshake's span when the outcome ended the handshake —
+// established, or failed — for the caller to end with what it knows of the
+// outcome ([Bridge.endCaseTraceEstablished]); nil otherwise.
+func (b *Bridge) sigma3Handled(key HandshakeKey, outcome sigma3Outcome) *handshakeTrace {
+	return b.sc.sigma3Handled(b, key, outcome)
 }
 
 // sigma1RecordHeld reports whether the router holds a Sigma1 record of the
@@ -381,7 +411,7 @@ func (b *Bridge) unsecuredReplyGivenUp(key HandshakeKey, lastInterval time.Durat
 	wait := b.caseSigma3Wait(false) - lastInterval
 	rec, end := b.sc.replyGivenUp(b, key, wait)
 	if end {
-		b.endSigma1Record(key, rec)
+		b.endSigma1RecordFor(key, rec, errCASETimeout)
 		return
 	}
 	b.endSigma1RecordIfOver(key)
@@ -458,7 +488,7 @@ func (b *Bridge) sigma1DeadlineExpired(key HandshakeKey, seq uint64) {
 		b.endSigma1RecordIfOver(key)
 		return
 	}
-	if b.endSigma1Record(key, rec) {
+	if b.endSigma1RecordFor(key, rec, errCASETimeout) {
 		b.logger.Debug("matter.rx.sc.case_sigma3_timeout",
 			slog.Int("exchange_id", int(key.ExchangeID)))
 	}
@@ -510,10 +540,17 @@ func (b *Bridge) endSigma1RecordIfOver(key HandshakeKey) {
 // ([Bridge.ForgetSigma1Replied]): the record is gone, and a by-key forget
 // could reach the record a fresh adapter of the key began since.
 func (b *Bridge) endSigma1Record(key HandshakeKey, rec sigma1Record) bool {
+	return b.endSigma1RecordFor(key, rec, errCASEEnded)
+}
+
+// endSigma1RecordFor is [Bridge.endSigma1Record] whose cause, the reason
+// the handshake ends, fails the span of a handshake still in progress.
+func (b *Bridge) endSigma1RecordFor(key HandshakeKey, rec sigma1Record, cause error) bool {
 	cur, ended := b.sc.endIfUnchanged(key, rec)
 	if !ended {
 		return false
 	}
+	cur.trace.end(cause)
 	if !cur.completed {
 		b.releaseCASEHandshakeEverywhere(key)
 		b.abandonHandshakeReplies(key)
@@ -530,12 +567,15 @@ func (b *Bridge) endSigma1Record(key HandshakeKey, rec sigma1Record) bool {
 // [Bridge.Stop] — but the record of a resumption whose session still waits
 // for the initiator's Success: that wait outlives Stop and fails the
 // session at its own deadline, which ends the record then
-// ([Bridge.armResumeDeadline]); only the record's deadline stops.
+// ([Bridge.armResumeDeadline]); only the record's deadline stops. The span
+// of a handshake in progress ends failed, the PASE one's too, whose claim
+// stays (concept v16 §E).
 func (b *Bridge) endSigma1RecordsForStop() {
+	b.sc.takeAnyPaseTrace().end(errHandshakeStopped)
 	candidates := b.sc.records()
 	for _, c := range candidates {
 		if !c.rec.completed || c.rec.adapter == nil || !c.rec.adapter.awaitsResume(c.key) {
-			b.endSigma1Record(c.key, c.rec)
+			b.endSigma1RecordFor(c.key, c.rec, errHandshakeStopped)
 			continue
 		}
 		b.sc.stopDeadline(c.key, c.rec.seq)
@@ -617,7 +657,7 @@ func (b *Bridge) handshakeCompleted(key HandshakeKey) bool {
 // exchange-id rollover (uint16 wraps in long-lived daemons) must not see
 // a stale hash.
 func (b *Bridge) forgetSigma1Replied(key HandshakeKey) {
-	b.sc.deleteRecord(key)
+	b.sc.deleteRecord(key).end(errCASEEnded)
 }
 
 // ForgetSigma1Replied is the exported entry point the daemon wires into
@@ -637,10 +677,11 @@ func (b *Bridge) forgetSigma1Replied(key HandshakeKey) {
 // resolved for key after it let the evicted one go, which this eviction
 // does not end.
 func (b *Bridge) ForgetSigma1Replied(key HandshakeKey) {
-	forgotten := b.sc.forgetUnlessHeld(key)
+	forgotten, t := b.sc.forgetUnlessHeld(key)
 	if !forgotten {
 		return
 	}
+	t.end(errHandshakeEvicted)
 	b.releaseCASEHandshakeEverywhere(key)
 	// A Sigma2 or StatusReport still waiting for its acknowledgement
 	// goes with the responder it came from.

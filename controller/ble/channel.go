@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/btp"
 	"thingfabric.dev/go-fabric/transport/route"
@@ -58,6 +59,10 @@ type DialOptions struct {
 	Logger *slog.Logger
 	// LocalParameters are our session parameters in PASE.
 	LocalParameters *sessionparams.Parameters
+	// Tracer receives the spans of the channel's exchange manager — the
+	// PASE handshake over the channel (concept v16 §E); nil traces
+	// nothing.
+	Tracer contract.Tracer
 }
 
 // Channel is a BTP session to one peripheral as a commissioning channel:
@@ -240,7 +245,7 @@ func Dial(ctx context.Context, central Central, p Peripheral, opts DialOptions) 
 		_ = conn.Disconnect()
 		return nil, err
 	}
-	c.mgr, err = exchange.NewManager(c, exchange.Config{Clock: opts.Clock, Logger: opts.Logger, LocalParameters: opts.LocalParameters})
+	c.mgr, err = exchange.NewManager(c, exchange.Config{Clock: opts.Clock, Logger: opts.Logger, LocalParameters: opts.LocalParameters, Tracer: opts.Tracer})
 	if err != nil {
 		c.life.end()
 		_ = session.Close()

@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/tracing"
 )
 
 // maxCommandRef is the highest command reference the batcher hands out
@@ -421,7 +422,7 @@ func (c *Interaction) executeBatch(batch []*pendingCommand, network string) {
 			}
 			out := make([]Result, len(part))
 			answered := make([]bool, len(part))
-			err := c.invokeBatch(ctx, cmds, refs, out, answered, opts)
+			err := c.invokeBatch(ctx, tracing.Span{}, cmds, refs, out, answered, opts)
 			if err != nil {
 				err = c.closeReasonOr(err)
 			}

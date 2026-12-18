@@ -167,9 +167,9 @@ func (b *Bridge) AttachSessionRegistry(reg SessionRegistry) error {
 		prevStop()
 	}
 	if c, ok := reg.(SessionCounter); ok {
-		b.sessionCount.Store(&sessionCounterRef{c: c})
+		b.obs.sessionCount.Store(&sessionCounterRef{c: c})
 	} else {
-		b.sessionCount.Store(nil)
+		b.obs.sessionCount.Store(nil)
 	}
 	if reg == nil {
 		return nil

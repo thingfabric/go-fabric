@@ -241,6 +241,8 @@
 //   - AttachMetrics — silent. Without a port the named counters and
 //     gauges (contract.MetricNames) are recorded nowhere; the bridge's own
 //     readers (DeviceLoad, RecoveredPanics) count on.
+//   - AttachTracer — silent. Without a tracer no span is begun
+//     (contract.SpanNames); with one the bridge's behaviour is unchanged.
 //   - SetSubscriptionPersistence — on by default. Off on purpose, nothing
 //     is recorded or loaded and ReestablishFormerSubscriptions does
 //     nothing; controllers recover through their liveness timeout.
@@ -605,12 +607,8 @@ type Bridge struct {
 	// bridge, and taking b.mu per datagram would put the whole receive
 	// path behind the bridge's topology lock.
 	diagEvents atomic.Pointer[diagevent.Ring]
-	// metrics is the attached metrics port ([Bridge.AttachMetrics]); nil
-	// records nothing. sessionCount is the session registry's counter
-	// for the sessions.open gauge. Both atomic for the same reason as
-	// diagEvents.
-	metrics      atomic.Pointer[metricsPort]
-	sessionCount atomic.Pointer[sessionCounterRef]
+	// obs holds the observation ports: metrics and tracing.
+	obs observationPorts
 
 	subManager *subscription.Manager // optional; when set Subscribe is fully wired
 

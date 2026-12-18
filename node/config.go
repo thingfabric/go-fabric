@@ -293,6 +293,17 @@ type Config struct {
 	// the Metric… constants); nil records nothing. node/metrics/expvar
 	// publishes them on expvar.
 	Metrics Metrics
+	// Tracer receives the node's spans ([Tracer], the contract.Span…
+	// names): the Interaction Model requests it serves and the cluster
+	// calls under them, the subscription reports it pushes, the PASE and
+	// CASE handshakes it answers, and on every client stack it builds the
+	// requests, handshakes and reliable sends it initiates. Every host
+	// callback of the work — an OnChanged observer, a sink, a Set's own
+	// observers — runs under the span's context. nil traces nothing, at
+	// the cost of a nil check. node/tracing/logtrace writes spans to a
+	// slog logger. Tracing is observation only: the node sends the same
+	// bytes and keeps the same state with a tracer and without.
+	Tracer Tracer
 	// Diagnostics sizes the node's diagnostic trace ([Diagnostics],
 	// [Node.DiagnosticEvents]); the zero value keeps 256 events.
 	Diagnostics Diagnostics

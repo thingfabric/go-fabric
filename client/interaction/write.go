@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -144,8 +145,14 @@ var ErrMalformedRequest = errors.New("interaction: malformed request")
 //     of :1533), and the result is nil (ClientInteraction.ts:452-454);
 //   - otherwise the WriteResponse's statuses are the result, an empty one
 //     an empty result (:455-457).
-func (c *Interaction) Write(ctx context.Context, writes []WriteRequest, opts WriteOptions) (WriteStatuses, error) {
+//
+// With a tracer the write is a matter.im.write client span; its paths are
+// the caller's writes (concept v16 §E).
+func (c *Interaction) Write(ctx context.Context, writes []WriteRequest, opts WriteOptions) (_ WriteStatuses, err error) {
+	ctx, sp := c.trace().Start(ctx, contract.SpanIMWrite, contract.SpanClient)
+	defer func() { endClient(sp, err) }()
 	req, err := formulateWrite(writes, opts)
+	traceWrite(sp, writes, req, err)
 	if err != nil {
 		return nil, err
 	}
@@ -154,6 +161,7 @@ func (c *Interaction) Write(ctx context.Context, writes []WriteRequest, opts Wri
 		return nil, err
 	}
 	defer m.close()
+	traceExchange(sp, m.x)
 	// The chunks fit the payload of the session the exchange goes on — a
 	// TCP session takes larger messages — chosen by the exchange, not the
 	// provider's newest session. Mirrors matter.js
@@ -223,6 +231,24 @@ func (c *Interaction) Write(ctx context.Context, writes []WriteRequest, opts Wri
 		out = WriteStatuses{}
 	}
 	return out, nil
+}
+
+// traceWrite sets a write span's request attributes: the caller's paths,
+// and once the request is formulated (err nil) its flags.
+func traceWrite(sp tracing.Span, writes []WriteRequest, req im.WriteRequest, err error) {
+	if !sp.Recording() {
+		return
+	}
+	sp.SetAttributes(slog.Int(contract.TracePaths, len(writes)))
+	if len(writes) == 1 {
+		traceAttributePath(sp, writes[0].Path)
+	}
+	if err == nil {
+		sp.SetAttributes(
+			slog.Bool(contract.TraceTimed, req.TimedRequest),
+			slog.Bool(contract.TraceSuppressResponse, req.SuppressResponse),
+		)
+	}
 }
 
 // statusOf is throwIfErrorStatusMessage (InteractionMessenger.ts:201-214)

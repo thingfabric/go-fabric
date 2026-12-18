@@ -96,7 +96,7 @@ wherever it is logged. Each row below names a value's type and meaning:
 
 The keys one area uses for what only it logs, accepted as they stand:
 
-`accept_test`, `accepted_findings`, `ack_counter`, `action`, `active_preset_handle`, `adapter`, `additional_mrp_delay`, `address`, `address_index`, `addresses`, `adjusted`, `admin_vendor_id`, `advertised_ms`, `advertising`, `after`, `age`, `akid`, `also_named_by`, `att_mtu`, `attempt`, `attested_product_id`, `attested_vendor_id`, `attribute_reports`, `attribute_set`, `attribute_statuses`, `attributes`, `authorities`, `auxiliary_acl`, `backoff`, `boot_reason`, `bridged_endpoints`, `budget`, `built_at`, `by`, `bytes`, `camera`, `candidate`, `case_admin_subject`, `category`, `ceiling`, `changed`, `channel`, `check`, `chunk`, `chunks`, `cleared`, `client_node_id`, `client_type`, `closed`, `cluster_set`, `code`, `color_mode`, `command`, `command_name`, `concurrent`, `configured_ms`, `conn`, `connect_error`, `connected`, `consecutive_errors`, `context`, `count`, `counter`, `counter_start`, `country`, `current`, `datagram_bytes`, `debug`, `delay`, `detail`, `device_type`, `discovery`, `discriminator`, `dropped`, `duplicate`, `encrypted`, `endpoint_set`, `endpoints`, `entries`, `event`, `event_paths`, `event_reports`, `events`, `examined`, `exchanges`, `expected`, `fabric_filtered`, `fabric_id`, `fallback`, `family`, `feature_flags`, `features`, `field`, `file`, `final`, `floor`, `force`, `former`, `formerly`, `fragment_size`, `from`, `general_code`, `github`, `grace`, `hint`, `holds`, `host`, `icac_bytes`, `ideal`, `ids`, `iface`, `ignored`, `in`, `incoming`, `initial_events`, `initial_reports`, `instance`, `instead_of`, `interval`, `invoke_fabric_index`, `invokes`, `ipk_len`, `ipv4`, `ipv6`, `iterations`, `key`, `key_set`, `keys`, `kind`, `label`, `last_counter`, `last_offset`, `left`, `listen`, `location`, `lockout`, `manual_code`, `max`, `max_attempts`, `max_bytes`, `max_errors`, `max_interval`, `measurement_seen`, `message`, `message_bytes`, `message_id`, `min`, `min_interval`, `missing`, `monitored_subject`, `more`, `name`, `network_name`, `networking_status`, `new`, `next_check_in`, `next_query`, `noc_bytes`, `noc_subject_fabric_id`, `noc_subject_node_id`, `node`, `nodes`, `note`, `notifier_ok`, `offered`, `offline`, `op`, `opcode`, `origin`, `original_bytes`, `ota`, `outgoing`, `panic`, `parent`, `part`, `partition_id`, `passcode`, `path`, `path_index`, `paths`, `payload_bytes`, `pending_key`, `policy`, `port`, `preset_handle`, `previous`, `product_id`, `production`, `profile`, `protocol_code`, `protocol_id`, `provider`, `proxy`, `qr_code`, `queued`, `rearm_for`, `recovered`, `recovered_total`, `reestablished`, `registered`, `report`, `reported`, `reports`, `req_paths`, `request_id`, `requirement`, `resp`, `responder`, `response_type`, `responses`, `result`, `resumed`, `retained`, `retransmission`, `retry`, `retry_in`, `retry_limit`, `role`, `rssi`, `running`, `schedule_handle`, `scope`, `send_failures`, `send_interval`, `serial`, `served`, `service`, `serving`, `sessions`, `silent`, `since_last_restart`, `skid`, `source`, `source_endpoint`, `source_node_id`, `ssid`, `stack`, `stage`, `state`, `status_code`, `status_name`, `statuses`, `step`, `stored`, `stored_fabrics`, `stream_id`, `subject`, `subsystem`, `superseded`, `supported`, `suppress_response`, `suppressed_since_last`, `sw_version`, `target`, `targets`, `tcp`, `test`, `timed`, `timeout`, `timeout_ms`, `to`, `token_bytes`, `took`, `total`, `total_endpoints`, `track`, `transport`, `trimmed_bytes`, `type`, `undecodable`, `uri_node`, `url`, `valid`, `valid_mapping`, `value`, `value_type`, `vendor_id`, `vendors`, `version`, `violation`, `webrtc_session_id`, `what`, `with_paths`, `within`.
+`accept_test`, `accepted_findings`, `ack_counter`, `action`, `active_preset_handle`, `adapter`, `additional_mrp_delay`, `address`, `address_index`, `addresses`, `adjusted`, `admin_vendor_id`, `advertised_ms`, `advertising`, `after`, `age`, `akid`, `also_named_by`, `att_mtu`, `attempt`, `attested_product_id`, `attested_vendor_id`, `attribute_reports`, `attribute_set`, `attribute_statuses`, `attributes`, `authorities`, `auxiliary_acl`, `backoff`, `boot_reason`, `bridged_endpoints`, `budget`, `built_at`, `by`, `bytes`, `camera`, `candidate`, `case_admin_subject`, `category`, `ceiling`, `changed`, `channel`, `check`, `chunk`, `chunks`, `cleared`, `client_node_id`, `client_type`, `closed`, `cluster_set`, `code`, `color_mode`, `command`, `command_name`, `concurrent`, `configured_ms`, `conn`, `connect_error`, `connected`, `consecutive_errors`, `context`, `count`, `counter`, `counter_start`, `country`, `current`, `datagram_bytes`, `debug`, `delay`, `detail`, `device_type`, `discovery`, `discriminator`, `dropped`, `duplicate`, `encrypted`, `endpoint_set`, `endpoints`, `entries`, `event`, `event_paths`, `event_reports`, `events`, `examined`, `exchanges`, `expected`, `fabric_filtered`, `fabric_id`, `fallback`, `family`, `feature_flags`, `features`, `field`, `file`, `final`, `floor`, `force`, `former`, `formerly`, `fragment_size`, `from`, `general_code`, `github`, `grace`, `hint`, `holds`, `host`, `icac_bytes`, `ideal`, `ids`, `iface`, `ignored`, `in`, `incoming`, `initial_events`, `initial_reports`, `instance`, `instead_of`, `interval`, `invoke_fabric_index`, `invokes`, `ipk_len`, `ipv4`, `ipv6`, `iterations`, `key`, `key_set`, `keys`, `kind`, `label`, `last_counter`, `last_offset`, `left`, `links`, `listen`, `location`, `lockout`, `manual_code`, `max`, `max_attempts`, `max_bytes`, `max_errors`, `max_interval`, `measurement_seen`, `message`, `message_bytes`, `message_id`, `min`, `min_interval`, `missing`, `monitored_subject`, `more`, `name`, `network_name`, `networking_status`, `new`, `next_check_in`, `next_query`, `noc_bytes`, `noc_subject_fabric_id`, `noc_subject_node_id`, `node`, `nodes`, `note`, `notifier_ok`, `offered`, `offline`, `op`, `opcode`, `origin`, `original_bytes`, `ota`, `outgoing`, `panic`, `parent`, `part`, `partition_id`, `passcode`, `path`, `path_index`, `paths`, `payload_bytes`, `pending_key`, `policy`, `port`, `preset_handle`, `previous`, `product_id`, `production`, `profile`, `protocol_code`, `protocol_id`, `provider`, `proxy`, `qr_code`, `queued`, `rearm_for`, `recovered`, `recovered_total`, `reestablished`, `registered`, `report`, `reported`, `reports`, `req_paths`, `request_id`, `requirement`, `resp`, `responder`, `response_type`, `responses`, `result`, `resumed`, `retained`, `retransmission`, `retry`, `retry_in`, `retry_limit`, `role`, `rssi`, `running`, `schedule_handle`, `scope`, `send_failures`, `send_interval`, `serial`, `served`, `service`, `serving`, `sessions`, `silent`, `since_last_restart`, `skid`, `source`, `source_endpoint`, `source_node_id`, `span_id`, `ssid`, `stack`, `stage`, `state`, `status_code`, `status_name`, `statuses`, `step`, `stored`, `stored_fabrics`, `stream_id`, `subject`, `subsystem`, `superseded`, `supported`, `suppress_response`, `suppressed_since_last`, `sw_version`, `target`, `targets`, `tcp`, `test`, `timed`, `timeout`, `timeout_ms`, `to`, `token_bytes`, `took`, `total`, `total_endpoints`, `track`, `transport`, `trimmed_bytes`, `type`, `undecodable`, `uri_node`, `url`, `valid`, `valid_mapping`, `value`, `value_type`, `vendor_id`, `vendors`, `version`, `violation`, `webrtc_session_id`, `what`, `with_paths`, `within`.
 
 <!-- END slogkeys -->
 
@@ -172,6 +172,165 @@ variables you mean to serve instead. The reference bridge does: its
 the same JSON shape
 ([`metrics.go`](https://github.com/thingfabric/go-fabric/blob/main/examples/reference-bridge/metrics.go)),
 and belongs on a loopback address.
+
+## Tracing
+
+`node.Config.Tracer` takes a `node.Tracer`, an alias of
+`contract.Tracer`; `controller.Config.Tracer` takes the same port, and
+`Bridge.AttachTracer` wires it into a bridge of your own. The module
+imports no tracing library: a host adapts the port to OpenTelemetry (or
+anything else) on its side, and the module ships a standard-library
+adapter, `node/tracing/logtrace`.
+
+```go
+type Tracer interface {
+	StartSpan(ctx context.Context, name string, start SpanStart) (context.Context, Span)
+}
+
+type Span interface {
+	Recording() bool
+	SetAttributes(attrs ...slog.Attr)
+	AddEvent(name string, attrs ...slog.Attr)
+	Fail(err error)
+	End()
+}
+```
+
+What the module guarantees:
+
+- **Observation only.** With a tracer and without, the node sends the
+  same bytes, answers the same statuses in the same order and keeps the
+  same state. Nothing a tracer returns is evaluated except the context of
+  `StartSpan` and `Recording`.
+- **The span is your value.** `StartSpan` returns a context carrying your
+  span under your adapter's key; the module continues the work under it.
+  Every host callback of that work — an `OnChanged` observer, a command
+  handler, a sink, a `Set` made from inside one — receives it, and every
+  `logger.…Context(ctx, …)` record the module writes is correlated once
+  your `slog` handler reads the span from the context.
+- **Only the values count.** Of the context a tracer hands back, the
+  cancellation, deadline and cause stay the module's, and a module-owned
+  request value (the accessing subject, a change's origin) is always
+  answered from the module's context. A tracer that returns
+  `context.Background()`, a cancelled context or nil changes nothing.
+- **Off is free.** Without a tracer each span site costs a nil check: no
+  allocation, no context wrapper. Attributes are built only when
+  `Recording` reports true.
+- **No secrets, no payload, no addresses.** Attributes are scalars from a
+  fixed key set (`contract.TraceAttrKeys`): never a passcode, a key, an
+  attribute value, a command field or a peer's address. The error a span
+  fails with has every network address in its text replaced by `<addr>`
+  (a transport's send error names its destination); it still unwraps to
+  the module's error for `errors.Is` and `errors.As`.
+- **A faulty tracer is contained.** A panic in any call into the tracer
+  is recovered; the span it concerns is dropped and the work goes on.
+- **Nothing on the wire.** Matter has no field for trace context. A
+  controller's span and the device's span of one interaction share
+  `matter.session_id` and `matter.exchange_id`, which a backend joins on.
+
+### Spans
+
+| Span (`contract.Span…`) | Kind | From → to | Attributes (`matter.`…) |
+| --- | --- | --- | --- |
+| `matter.im.read` | server | a Read request received → the last report chunk answered | `session_id`, `exchange_id`, `session_type`, `fabric_index`, `node_id`, `paths`, `event_paths`, `fabric_filtered`, `attribute_reports`, `event_reports`, `chunks`, `status` |
+| `matter.im.write` | server | a Write request (a group write too) → the response | the session's, `paths`, `timed`, `suppress_response`, `group_id`, `status` |
+| `matter.im.invoke` | server | an Invoke request (a group invoke too) → the response | as the write |
+| `matter.im.subscribe` | server | a Subscribe request → the SubscribeResponse, priming report included | the session's, `paths`, `event_paths`, `fabric_filtered`, `subscription_id`, `min_interval`, `max_interval`, `status` |
+| `matter.im.report` | client | a subscription report the node pushes → its acknowledgement; links to the host changes that caused it (at most 8) | `subscription_id`, `attribute_reports`, `event_reports`, `chunks`, `session_id`, `exchange_id` |
+| `matter.cluster.invoke` | internal | one command path, around the cluster server's handler | `endpoint`, `cluster`, `command`, `status` |
+| `matter.cluster.write` | internal | one attribute path, around the cluster server's write | `endpoint`, `cluster`, `attribute`, `status` |
+| `matter.pase` | server | the PBKDFParamRequest claimed → the session established or the attempt ended; events `pbkdf_param_request`, `pake1`, `pake3` | `session_type` |
+| `matter.case` | server | the Sigma1 → the session established or the handshake ended; events `sigma1`, `sigma2`, `sigma3` | `session_type`, `resumed`, `fabric_index`, `node_id`, `session_id` |
+| `matter.pase`, `matter.case` | client | `client/handshake.PASE` / `CASE` → return | `session_id`; CASE also `node_id`, `fabric_index`, `resumed` |
+| `matter.im.read`, `…write`, `…invoke`, `…subscribe` | client | `client/interaction` `Read`, `Write`, `Invoke`, `InvokeBatch`, `Subscribe` (each attempt of a sustained one), `Probe` → return | as the server side; `endpoint`, `cluster` and `attribute` or `command` when the request has one path |
+| `matter.im.report` | server | a report a peer pushes to the client stack → its handling | `subscription_id`, `attribute_reports`, `event_reports`, `chunks`, `status` |
+| `matter.im.read`, `…write`, `…invoke` | server | a request a peer sends to the client stack's server | `paths`, `timed`, `suppress_response`, `fabric_filtered`, `status` |
+| `matter.mrp.send` | client | a reliable message of the client stack → its acknowledgement or giving up; event `retransmit` per retransmission | `session_id`, `exchange_id`, `message_counter`, `retransmissions` |
+| `matter.controller.pair` | internal | `Controller.Pair` → return; PASE over BLE too (`controller/ble.DialOptions.Tracer`) | `discovery`, `node_id` |
+| `matter.commissioning` | internal | the commissioner's `Commission` → return | `fabric_index`, `node_id` |
+| `matter.commissioning.step` | internal | one commissioning step of the commissioner's flow, PASE (2.2) included; discovery (2.1) and the final subscribe (21.1) run outside it | `step` (`n.sub`), `name` (the step's name, as the diagnostic report's), `result` (`succeeded`, `skipped`, `failed`) |
+
+When a span fails (`Span.Fail`, with the module's error value):
+
+- a **server** span only when the node could not serve: a send failed,
+  the status was `FAILURE`, `BUSY` or `RESOURCE_EXHAUSTED`, a handler
+  panicked, the peer never answered. A status meant for the requester —
+  `UNSUPPORTED_ACCESS`, `CONSTRAINT_ERROR`, `INVALID_ACTION` — is the
+  `matter.status` attribute only, so a prober does not turn a dashboard
+  red;
+- a **client** span on every error the caller gets back;
+- a **handshake** on every handshake not established;
+- a **cluster** span when the handler failed with `FAILURE` or panicked.
+
+Some spans are roots by design: the connection process of the
+controller's peer set (`client/peer`) is shared by every caller that
+waits for the same peer, so its CASE runs under its own context, not
+under one caller's span — and so does a sustained subscription's
+re-subscribe. A backend joins them to the caller's work through
+`matter.node_id` and `matter.session_id`.
+
+Not traced, by decision: one span per attribute of a read (a wildcard
+read is thousands of paths; the read span counts them), the device
+side's MRP sends (their seam carries no context), the Timed request
+(`matter.timed` on the write or invoke it announces), BDX, OTA, mDNS and
+BLE. The diagnostic trace and the pairing signals are not mirrored into
+span events: their records carry the span's context, and a host that
+wants them on the span adds them in its `OnDiagnosticEvent` observer.
+
+### logtrace
+
+`node/tracing/logtrace` writes each span as one `slog` record when it
+ends (`name`, `kind`, `span_id`, `parent`, `took`, `links`, `err` and the
+span's attributes) and each event as a record of its own:
+
+```go
+cfg.Tracer = logtrace.New(logger, logtrace.Options{Level: slog.LevelDebug})
+```
+
+`logtrace.SpanID(ctx)` returns the id of the span a host callback runs
+under. The adapter shows the port's shape; it exports nothing. The
+reference bridge's `--trace-log` sets it at Debug, so its spans show with
+`--log-level debug`.
+
+### An OpenTelemetry adapter
+
+A host adapts the port in about forty lines. The sketch below is **not
+compiled** in this repository — the module does not depend on
+OpenTelemetry — and is a starting point, not a supported API:
+
+```go
+type otelTracer struct{ t trace.Tracer }
+
+func (o otelTracer) StartSpan(ctx context.Context, name string, s contract.SpanStart) (context.Context, contract.Span) {
+	opts := []trace.SpanStartOption{trace.WithSpanKind(kindOf(s.Kind))}
+	for _, l := range s.Links {
+		opts = append(opts, trace.WithLinks(trace.LinkFromContext(l)))
+	}
+	ctx, sp := o.t.Start(ctx, name, opts...)
+	return ctx, otelSpan{sp}
+}
+
+type otelSpan struct{ sp trace.Span }
+
+func (s otelSpan) Recording() bool                     { return s.sp.IsRecording() }
+func (s otelSpan) SetAttributes(attrs ...slog.Attr)    { s.sp.SetAttributes(kvs(attrs)...) }
+func (s otelSpan) AddEvent(n string, attrs ...slog.Attr) { s.sp.AddEvent(n, trace.WithAttributes(kvs(attrs)...)) }
+func (s otelSpan) Fail(err error)                      { s.sp.RecordError(err); s.sp.SetStatus(codes.Error, err.Error()) }
+func (s otelSpan) End()                                { s.sp.End() }
+
+// kvs maps slog.Attr to attribute.KeyValue by slog.Kind
+// (Int64 → attribute.Int64, Uint64 → attribute.Int64, Bool → attribute.Bool,
+// String → attribute.String, Duration → attribute.Int64 of nanoseconds).
+```
+
+Because the context the adapter returns is OpenTelemetry's own, every
+OpenTelemetry-instrumented library the host calls from a callback
+continues the same trace.
+
+The metrics port (`contract.Metrics`) keeps its names without
+attributes: the per-fabric, per-peer and per-cluster split is what the
+span attributes answer, and the metrics context carries the span, so an
+exemplar can link a count to its trace.
 
 ## The diagnostic trace
 

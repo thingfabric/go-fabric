@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	clientpeer "thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/im"
@@ -755,7 +756,16 @@ func (c *Interaction) sustainAttempt(ctx context.Context, st *sustainedState, pe
 	if c.attemptHook != nil {
 		return c.attemptHook(ctx, *req, opts)
 	}
-	return c.subscribeOnce(ctx, peer, *req, floor, ceiling, opts, c.subs.AddPeer)
+	return c.tracedAttempt(ctx, peer, *req, floor, ceiling, opts)
+}
+
+// tracedAttempt is one sustained attempt's subscribe, a
+// matter.im.subscribe client span of its own (concept v16 §E).
+func (c *Interaction) tracedAttempt(ctx context.Context, peer exchange.PeerAddress, req SubscribeRequest, floor, ceiling time.Duration, opts ExchangeOptions) (sub *Subscription, err error) {
+	ctx, sp := c.trace().Start(ctx, contract.SpanIMSubscribe, contract.SpanClient)
+	defer func() { endSubscribe(sp, sub, err) }()
+	traceSubscribeRequest(sp, req)
+	return c.subscribeOnce(ctx, sp, peer, req, floor, ceiling, opts, c.subs.AddPeer)
 }
 
 // refreshed is the request its RefreshRequest hook rewrites, with the

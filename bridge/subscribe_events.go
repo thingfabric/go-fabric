@@ -131,7 +131,7 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 	// (ExchangeManager.ts:490-500 at db91886c), which the MRP layer here
 	// would then mistake for delivery. Ongoing server reports are always
 	// fresh server-initiated exchanges (ServerSubscription.ts:900).
-	freshExch, sent := b.deliverOngoingReport(sub, target, report, &owedReport{paths: paths, generated: generated, eventsFrom: events[0].Number, hasEvents: true}, "event_report")
+	freshExch, sent := b.deliverOngoingReport(ctx, sub, target, report, &owedReport{paths: paths, generated: generated, eventsFrom: events[0].Number, hasEvents: true}, "event_report")
 	if !sent {
 		return
 	}

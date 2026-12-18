@@ -119,6 +119,9 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 		// unanswered may leave a camera's requestor lost
 		// ([Node.clientPeerLost], #590 item 2).
 		PeerLost: n.clientPeerLost,
+		// The stack's spans: its requests, handshakes and reliable sends
+		// (Config.Tracer).
+		Tracer: n.cfg.Tracer,
 	})
 	if err != nil {
 		return fail(fmt.Errorf("node: client exchanges: %w", err))

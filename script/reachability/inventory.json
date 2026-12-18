@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11894,
-  "initializers": 407,
+  "entry_points": 11963,
+  "initializers": 411,
   "entry_packages": [
     ".",
     "bdx",
@@ -259,6 +259,8 @@
     "internal/sessionseam",
     "internal/sessionturn",
     "internal/specbase",
+    "internal/tracing",
+    "internal/tracing/tracetest",
     "internal/valueenc",
     "internal/valuejson",
     "internal/wrapseam",
@@ -266,6 +268,7 @@
     "mdns",
     "node",
     "node/metrics/expvar",
+    "node/tracing/logtrace",
     "parity",
     "schema",
     "script/aheadcheck",
@@ -325,9 +328,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29153,
-    "reachable": 22512,
-    "whitelisted": 6622,
+    "total_exported": 29285,
+    "reachable": 22608,
+    "whitelisted": 6658,
     "unreachable": 19
   },
   "by_package": [
@@ -411,14 +414,14 @@
       "package": "bridge",
       "identifier": "Bridge.ControllerRTT",
       "file": "bridge/bridge.go",
-      "line": 1296,
+      "line": 1294,
       "kind": "method"
     },
     {
       "package": "client/exchange",
       "identifier": "Manager.LocalFixedMrpBackoff",
       "file": "client/exchange/manager.go",
-      "line": 265,
+      "line": 276,
       "kind": "method"
     },
     {
@@ -1244,6 +1247,13 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestAttachTracer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/tracing_test.go",
+      "line": 13
+    },
+    {
+      "package": "bridge",
       "identifier": "TestAttachedDescriptorGetsTheLivePartsList",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_teardown_test.go",
@@ -1969,6 +1979,27 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/case_record_events_test.go",
       "line": 393
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestCASESpanEnds",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/tracing_handshake_test.go",
+      "line": 320
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestCASESpanOfAResumption",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/tracing_handshake_test.go",
+      "line": 289
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestCASESpanOfAnEstablishedHandshake",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/tracing_handshake_test.go",
+      "line": 267
     },
     {
       "package": "bridge",
@@ -5157,6 +5188,20 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestHandshakeSpansUnderAHostileTracer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/tracing_handshake_test.go",
+      "line": 399
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestHandshakeTraceOffAllocatesNothing",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/tracing_handshake_test.go",
+      "line": 456
+    },
+    {
+      "package": "bridge",
       "identifier": "TestHealthProbeRecordsUnderTheProbeValues",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/change_context_test.go",
@@ -5252,6 +5297,69 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/fields_reader_icd_test.go",
       "line": 29
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestIMFlushUnderRequestNotesNothingIntoIt",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/tracing_im_test.go",
+      "line": 533
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestIMGroupSpans",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/tracing_im_test.go",
+      "line": 571
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestIMReportLinksCapped",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/tracing_im_test.go",
+      "line": 413
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestIMReportSpanFailsUnacknowledged",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/tracing_im_test.go",
+      "line": 628
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestIMServerSpanStatusRule",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/tracing_im_test.go",
+      "line": 437
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestIMServerSpans",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/tracing_im_test.go",
+      "line": 330
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestIMTraceSurvivesDetach",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/tracing_im_test.go",
+      "line": 506
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestIMTracingIsObservationOnly",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/tracing_im_test.go",
+      "line": 243
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestIMTracingOffAllocatesNothing",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/tracing_im_test.go",
+      "line": 482
     },
     {
       "package": "bridge",
@@ -6155,6 +6263,27 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/handshake_session_id_test.go",
       "line": 75
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestPASESpanEnds",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/tracing_handshake_test.go",
+      "line": 179
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestPASESpanOfAWrongPasscode",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/tracing_handshake_test.go",
+      "line": 132
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestPASESpanOfAnEstablishedHandshake",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/tracing_handshake_test.go",
+      "line": 106
     },
     {
       "package": "bridge",
@@ -11128,6 +11257,34 @@
     },
     {
       "package": "client/exchange",
+      "identifier": "TestMRPSendSpanGiveUp",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/exchange/tracing_test.go",
+      "line": 86
+    },
+    {
+      "package": "client/exchange",
+      "identifier": "TestMRPSendSpanHostileTracer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/exchange/tracing_test.go",
+      "line": 152
+    },
+    {
+      "package": "client/exchange",
+      "identifier": "TestMRPSendSpanOnlyReliable",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/exchange/tracing_test.go",
+      "line": 124
+    },
+    {
+      "package": "client/exchange",
+      "identifier": "TestMRPSendSpanRetransmitThenAck",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/exchange/tracing_test.go",
+      "line": 37
+    },
+    {
+      "package": "client/exchange",
       "identifier": "TestMessageChannelSocketSwap",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/messagechannel_parity_matterjs_test.go",
@@ -11468,6 +11625,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
       "line": 373
+    },
+    {
+      "package": "client/exchange",
+      "identifier": "TestSendOffPathAllocs",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/exchange/tracing_test.go",
+      "line": 212
     },
     {
       "package": "client/exchange",
@@ -11965,6 +12129,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/sustained_internal_test.go",
       "line": 18
+    },
+    {
+      "package": "client/interaction",
+      "identifier": "TestServedSpanEndsOnPanic",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/interaction/served_internal_test.go",
+      "line": 20
     },
     {
       "package": "client/interaction",
@@ -22163,14 +22334,14 @@
       "identifier": "PairingPhase",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1418
+      "line": 1429
     },
     {
       "package": "controller",
       "identifier": "PairingStep",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1414
+      "line": 1425
     },
     {
       "package": "controller",
@@ -26437,6 +26608,13 @@
     },
     {
       "package": "controller/commissioner",
+      "identifier": "TestFlowTracing",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/tracing_internal_test.go",
+      "line": 26
+    },
+    {
+      "package": "controller/commissioner",
       "identifier": "TestForgetCommissionedByPeripheralAddress",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/node_test.go",
@@ -26798,6 +26976,20 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/progress_test.go",
       "line": 70
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestStepSpanEndsOnPanic",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/tracing_internal_test.go",
+      "line": 104
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestStepSpanOffAllocatesNothing",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/tracing_internal_test.go",
+      "line": 126
     },
     {
       "package": "controller/commissioner",
@@ -30749,6 +30941,20 @@
     },
     {
       "package": "endpoint",
+      "identifier": "TestClusterSpans",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "endpoint/tracing_test.go",
+      "line": 52
+    },
+    {
+      "package": "endpoint",
+      "identifier": "TestClusterSpansOffAllocateNothing",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "endpoint/tracing_test.go",
+      "line": 115
+    },
+    {
+      "package": "endpoint",
       "identifier": "TestClusterSurfaceReadsAsTheDispatcher",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/surface_test.go",
@@ -31719,6 +31925,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/set_node_label_test.go",
       "line": 58
+    },
+    {
+      "package": "endpoint",
+      "identifier": "TestSetTracerReachesRequestViews",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "endpoint/tracing_test.go",
+      "line": 135
     },
     {
       "package": "endpoint",
@@ -33266,6 +33479,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/wiring_test.go",
       "line": 325
+    },
+    {
+      "package": "examples/reference-bridge",
+      "identifier": "TestTraceLogFlag",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "examples/reference-bridge/tracing_test.go",
+      "line": 19
     },
     {
       "package": "examples/reference-bridge",
@@ -36699,6 +36919,13 @@
     },
     {
       "package": "im/subscription",
+      "identifier": "TestReportLinks",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "im/subscription/report_links_test.go",
+      "line": 21
+    },
+    {
+      "package": "im/subscription",
       "identifier": "TestRestore_BoundsThePersistedSendInterval",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/subscription/persistence_test.go",
@@ -37809,6 +38036,27 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/specbase/specbase_test.go",
       "line": 9
+    },
+    {
+      "package": "internal/tracing",
+      "identifier": "TestANilSpanIsNoSpan",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/tracing/guard_test.go",
+      "line": 68
+    },
+    {
+      "package": "internal/tracing",
+      "identifier": "TestATracerPanicIsRecovered",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/tracing/guard_test.go",
+      "line": 36
+    },
+    {
+      "package": "internal/tracing",
+      "identifier": "TestFailRedactsAddresses",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/tracing/guard_test.go",
+      "line": 79
     },
     {
       "package": "logring",
@@ -40448,6 +40696,13 @@
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
       "line": 45
+    },
+    {
+      "package": "node",
+      "identifier": "Tracer",
+      "reason": "auto-whitelist:pattern=type-alias",
+      "file": "node/tracing.go",
+      "line": 12
     },
     {
       "package": "node",

@@ -126,7 +126,7 @@ func (c *Controller) commissionCandidate(actx, unbounded context.Context, remain
 		if err != nil {
 			return nil, false, err
 		}
-		ch, err := ble.Dial(actx, opts.BLE, bd.Peripheral, ble.DialOptions{Clock: c.clock, Logger: opts.rec.logger(c.log)})
+		ch, err := ble.Dial(actx, opts.BLE, bd.Peripheral, ble.DialOptions{Clock: c.clock, Logger: opts.rec.logger(c.log), Tracer: c.trace.Tracer()})
 		if err != nil {
 			return nil, false, err
 		}
