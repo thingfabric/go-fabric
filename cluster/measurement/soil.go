@@ -121,7 +121,7 @@ func (s *SoilMeasurementServer) MatterRead(ctx context.Context, attrID datatype.
 	case soildef.AttrSoilMoistureMeasurementLimits:
 		return s.limits, true
 	case soildef.AttrSoilMoistureMeasuredValue:
-		if v := s.measured(); v != nil {
+		if v := s.measured(ctx); v != nil {
 			return *v, true
 		}
 		return nil, true
@@ -133,14 +133,14 @@ func (s *SoilMeasurementServer) MatterRead(ctx context.Context, attrID datatype.
 
 // measured is the value SoilMoistureMeasuredValue reads: the source's
 // reading when it lies inside the limits, else the last one that did; nil
-// for null.
-func (s *SoilMeasurementServer) measured() *uint8 {
+// for null. The source is read under ctx.
+func (s *SoilMeasurementServer) measured(ctx context.Context) *uint8 {
 	// The source is host code: it is read with mu released (ADR 0026 P6).
 	s.mu.Lock()
 	s.taken++
 	ticket := s.taken
 	s.mu.Unlock()
-	v, ok := s.src.MatterFloatValue()
+	v, ok := s.src.MatterFloatValue(ctx)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if ticket < s.applied {

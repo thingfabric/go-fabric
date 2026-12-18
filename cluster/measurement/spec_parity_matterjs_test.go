@@ -41,18 +41,21 @@ import (
 // specReadings is a consolidated electrical group for the parity check.
 type specReadings struct{ stubFloatSrc }
 
-func (specReadings) ActivePower() (float64, bool) { return 1, true }
-func (specReadings) Voltage() (float64, bool)     { return 230, true }
-func (specReadings) Current() (float64, bool)     { return 100, true }
-func (specReadings) Frequency() (float64, bool)   { return 50, true }
-func (specReadings) Energy() (float64, bool)      { return 10, true }
-func (specReadings) HasEnergy() bool              { return true }
+func (specReadings) ActivePower(_ context.Context) (float64, bool) { return 1, true }
+func (specReadings) Voltage(context.Context) (float64, bool)       { return 230, true }
+func (specReadings) Current(_ context.Context) (float64, bool)     { return 100, true }
+func (specReadings) Frequency(context.Context) (float64, bool)     { return 50, true }
+func (specReadings) Energy(context.Context) (float64, bool)        { return 10, true }
+func (specReadings) HasEnergy() bool                               { return true }
 
 // selectingOccupancy is an occupancy reading that states its sensor's
 // selection.
 type selectingOccupancy struct{ sel contract.OccupancySelection }
 
-func (selectingOccupancy) MatterBoolValue() (value, observed bool) { return true, true }
+func (selectingOccupancy) MatterBoolValue(_ context.Context) (value, observed bool) {
+	return true, true
+}
+
 func (selectingOccupancy) MatterMeasurementClass() contract.MeasurementClass {
 	return contract.MeasurementOccupancy
 }
@@ -171,16 +174,16 @@ type (
 	unobservedReadings struct{ unobservedFloat }
 )
 
-func (unobservedFloat) MatterFloatValue() (float64, bool)                 { return 0, false }
-func (unobservedFloat) MatterMeasurementClass() contract.MeasurementClass { return 0 }
-func (unobservedBool) MatterBoolValue() (value, observed bool)            { return false, false }
-func (unobservedBool) MatterMeasurementClass() contract.MeasurementClass  { return 0 }
-func (unobservedReadings) ActivePower() (float64, bool)                   { return 0, false }
-func (unobservedReadings) Voltage() (float64, bool)                       { return 0, false }
-func (unobservedReadings) Current() (float64, bool)                       { return 0, false }
-func (unobservedReadings) Frequency() (float64, bool)                     { return 0, false }
-func (unobservedReadings) Energy() (float64, bool)                        { return 0, false }
-func (unobservedReadings) HasEnergy() bool                                { return true }
+func (unobservedFloat) MatterFloatValue(_ context.Context) (float64, bool)      { return 0, false }
+func (unobservedFloat) MatterMeasurementClass() contract.MeasurementClass       { return 0 }
+func (unobservedBool) MatterBoolValue(_ context.Context) (value, observed bool) { return false, false }
+func (unobservedBool) MatterMeasurementClass() contract.MeasurementClass        { return 0 }
+func (unobservedReadings) ActivePower(_ context.Context) (float64, bool)        { return 0, false }
+func (unobservedReadings) Voltage(context.Context) (float64, bool)              { return 0, false }
+func (unobservedReadings) Current(_ context.Context) (float64, bool)            { return 0, false }
+func (unobservedReadings) Frequency(context.Context) (float64, bool)            { return 0, false }
+func (unobservedReadings) Energy(context.Context) (float64, bool)               { return 0, false }
+func (unobservedReadings) HasEnergy() bool                                      { return true }
 
 // TestUnobservedReadsAreNullOnlyWhereTheDefinitionAllows holds every
 // projection of a source that has observed nothing to its matter.js

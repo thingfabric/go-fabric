@@ -23,8 +23,8 @@ type selectedConc struct {
 	readings *contract.ConcentrationReadings
 }
 
-func (s selectedConc) MatterMeasurementClass() contract.MeasurementClass { return s.class }
-func (s selectedConc) MatterFloatValue() (float64, bool)                 { return s.val, true }
+func (s selectedConc) MatterMeasurementClass() contract.MeasurementClass  { return s.class }
+func (s selectedConc) MatterFloatValue(_ context.Context) (float64, bool) { return s.val, true }
 func (s selectedConc) MatterConcentrationSelection() contract.ConcentrationSelection {
 	return s.sel
 }
@@ -32,7 +32,7 @@ func (s selectedConc) MatterConcentrationSelection() contract.ConcentrationSelec
 // readingConc adds the readings capability.
 type readingConc struct{ selectedConc }
 
-func (s readingConc) MatterConcentrationReadings() contract.ConcentrationReadings {
+func (s readingConc) MatterConcentrationReadings(context.Context) contract.ConcentrationReadings {
 	return *s.readings
 }
 

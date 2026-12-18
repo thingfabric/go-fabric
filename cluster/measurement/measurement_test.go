@@ -55,8 +55,8 @@ type fakeFloat struct {
 	obs   bool
 }
 
-func (f fakeFloat) MatterMeasurementClass() contract.MeasurementClass { return f.class }
-func (f fakeFloat) MatterFloatValue() (float64, bool)                 { return f.val, f.obs }
+func (f fakeFloat) MatterMeasurementClass() contract.MeasurementClass  { return f.class }
+func (f fakeFloat) MatterFloatValue(_ context.Context) (float64, bool) { return f.val, f.obs }
 
 type fakeBool struct {
 	class contract.MeasurementClass
@@ -64,8 +64,8 @@ type fakeBool struct {
 	obs   bool
 }
 
-func (f fakeBool) MatterMeasurementClass() contract.MeasurementClass { return f.class }
-func (f fakeBool) MatterBoolValue() (value, observed bool)           { return f.val, f.obs }
+func (f fakeBool) MatterMeasurementClass() contract.MeasurementClass        { return f.class }
+func (f fakeBool) MatterBoolValue(_ context.Context) (value, observed bool) { return f.val, f.obs }
 
 // fakeFloatNotifier implements both MatterFloatMeasurementSource and
 // MatterChangeNotifier so tests can verify that a cluster server forwards
@@ -84,9 +84,11 @@ type fakeFloatNotifier struct {
 func (f *fakeFloatNotifier) MatterMeasurementClass() contract.MeasurementClass {
 	return f.class
 }
-func (f *fakeFloatNotifier) MatterFloatValue() (float64, bool) { return f.val, f.obs }
 
-func (f *fakeFloatNotifier) OnMatterValueChanged(cb func()) func() {
+func (f *fakeFloatNotifier) MatterFloatValue(_ context.Context) (float64, bool) { return f.val, f.obs }
+
+func (f *fakeFloatNotifier) OnMatterValueChanged(notify func(context.Context)) func() {
+	cb := func() { notify(context.Background()) }
 	f.cb = cb
 	return func() { f.unsubCalls++ }
 }
@@ -1696,7 +1698,7 @@ func TestElectricalPowerServerOnMatterValueChangedForwards(t *testing.T) {
 	s := mustServer(measurement.NewElectricalPower(measurement.ElectricalPowerConfig{Source: src}))
 
 	calls := 0
-	unsubscribe := s.OnMatterValueChanged(func() { calls++ })
+	unsubscribe := s.OnMatterValueChanged(func(_ context.Context) { calls++ })
 	if unsubscribe == nil {
 		t.Fatal("OnMatterValueChanged returned nil unsubscribe, want non-nil")
 	}
@@ -1721,7 +1723,7 @@ func TestElectricalPowerServerOnMatterValueChangedForwards(t *testing.T) {
 func TestElectricalPowerServerOnMatterValueChangedNoNotifierFallback(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewElectricalPower(measurement.ElectricalPowerConfig{Source: fakeFloat{val: 1500.0, obs: true}}))
-	unsubscribe := s.OnMatterValueChanged(func() {})
+	unsubscribe := s.OnMatterValueChanged(func(_ context.Context) {})
 	if unsubscribe == nil {
 		t.Fatal("OnMatterValueChanged returned nil unsubscribe, want non-nil no-op")
 	}
@@ -1737,7 +1739,7 @@ func TestElectricalEnergyServerOnMatterValueChangedForwards(t *testing.T) {
 	s := mustServer(measurement.NewElectricalEnergy(measurement.ElectricalEnergyConfig{Source: src}))
 
 	calls := 0
-	unsubscribe := s.OnMatterValueChanged(func() { calls++ })
+	unsubscribe := s.OnMatterValueChanged(func(_ context.Context) { calls++ })
 	if unsubscribe == nil {
 		t.Fatal("OnMatterValueChanged returned nil unsubscribe, want non-nil")
 	}
@@ -1762,7 +1764,7 @@ func TestElectricalEnergyServerOnMatterValueChangedForwards(t *testing.T) {
 func TestElectricalEnergyServerOnMatterValueChangedNoNotifierFallback(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewElectricalEnergy(measurement.ElectricalEnergyConfig{Source: fakeFloat{val: 12345.0, obs: true}}))
-	unsubscribe := s.OnMatterValueChanged(func() {})
+	unsubscribe := s.OnMatterValueChanged(func(_ context.Context) {})
 	if unsubscribe == nil {
 		t.Fatal("OnMatterValueChanged returned nil unsubscribe, want non-nil no-op")
 	}
