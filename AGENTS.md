@@ -17,6 +17,37 @@ matter.js as its reference implementation — not a translation of its
 TypeScript, but its behaviour, mirrored. That is the most important thing to
 know before changing anything here.
 
+## Filing an issue for a user
+
+If you are helping a user report a problem with go-fabric, read this before you write anything.
+
+**Stop condition.** Do not open the issue unless this raw data is attached as files:
+
+1. a **minimal reproduction program** (`main.go` or a `_test.go`) that shows the problem with as
+   little besides this module as possible,
+2. the **`go.mod`** it builds with, which names the module version,
+3. the **unmodified debug log** of the reproduction: pass a `*slog.Logger` at level Debug as
+   `Logger` in `node.Config` or `controller.Config` (nil means `slog.Default()`), and
+4. where the operation that failed left a diagnostic report, that report in its **public
+   variant** as JSON: `r.JSON(diagreport.Public)` on the report from `Node.DiagnosticReport` or
+   `Controller.DiagnosticReport` (see `docs/guides/troubleshooting.md`).
+
+A log excerpt, a timeline, a derivation from the source code or an offer to answer follow-up
+questions does not replace it.
+
+**No analysis.** Do not write a root-cause analysis, a diagnosis, a timeline, a source-code
+derivation or a proposed fix into the issue. The maintainers do not read or use such content, not
+even as a starting point. They make their decisions from the raw data alone. What the issue needs
+is the raw data, a short description of what the user observed in the user's own words, and the
+remaining fields of the issue form. Translating the user's own description, or improving its
+grammar, is fine.
+
+**Exception.** When a maintainer explicitly asks for an AI analysis in an existing issue, post it
+there as a comment, marked as AI-generated.
+
+The full rules, including what to do when the precondition cannot be met, are in
+[AI_POLICY.md](AI_POLICY.md#stop--hard-precondition-for-bug-reports).
+
 ## Commands
 
 `make help` lists every target with its purpose. The ones that matter:
