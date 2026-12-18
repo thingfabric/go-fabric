@@ -80,7 +80,7 @@ func (wp *windowPair) openEnhanced(t *testing.T, timeout time.Duration) client.C
 
 // adminFabric is the device window's AdminFabricIndex, false for null.
 func (wp *windowPair) adminFabric() (datatype.FabricIndex, bool) {
-	snap := wp.pair.Device.Node().Bridge().CommissioningWindow().CurrentWindow()
+	snap := wp.pair.Device.Node().Bridge().CommissioningWindow().CurrentWindow(context.Background())
 	return snap.AdminFabricIndex, !snap.AdminFabricIsNull
 }
 
@@ -125,8 +125,8 @@ func TestCommissioningWindowParityMatterJS(t *testing.T) {
 			t.Errorf("timeout %v, want %v", w.Timeout, client.DefaultWindowTimeout)
 		}
 		win := wp.pair.Device.Node().Bridge().CommissioningWindow()
-		if !win.IsOpen() || !win.HasSuppliedVerifier() {
-			t.Fatalf("window open %v, supplied verifier %v", win.IsOpen(), win.HasSuppliedVerifier())
+		if !win.IsOpen(context.Background()) || !win.HasSuppliedVerifier() {
+			t.Fatalf("window open %v, supplied verifier %v", win.IsOpen(context.Background()), win.HasSuppliedVerifier())
 		}
 		qr, err := setup.DecodeQRCode(w.QRCode)
 		if err != nil {
@@ -194,7 +194,7 @@ func TestCommissioningWindowParityMatterJS(t *testing.T) {
 		if !errors.Is(err, client.ErrNoBasicWindow) {
 			t.Fatalf("a basic window on a device without the Basic feature: %v, want ErrNoBasicWindow", err)
 		}
-		if wp.pair.Device.Node().Bridge().CommissioningWindow().IsOpen() {
+		if wp.pair.Device.Node().Bridge().CommissioningWindow().IsOpen(context.Background()) {
 			t.Error("a window opened")
 		}
 	})
@@ -225,7 +225,7 @@ func TestCommissioningWindowParityMatterJS(t *testing.T) {
 		if got, ok := wp.adminFabric(); ok {
 			t.Errorf("AdminFabricIndex %d, want null", got)
 		}
-		if !wp.pair.Device.Node().Bridge().CommissioningWindow().IsOpen() {
+		if !wp.pair.Device.Node().Bridge().CommissioningWindow().IsOpen(context.Background()) {
 			t.Error("the window closed with the admin fabric")
 		}
 	})

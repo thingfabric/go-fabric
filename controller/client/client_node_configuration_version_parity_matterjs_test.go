@@ -7,6 +7,7 @@
 package client_test
 
 import (
+	"context"
 	"sync"
 	"testing"
 
@@ -29,7 +30,7 @@ func TestClientNodeConfigurationVersionParity(t *testing.T) {
 			}})
 		}}})
 		if err := cp.pair.Device.Act(func(n *node.Node) error {
-			n.Bridge().IncreaseNodeConfigurationVersion()
+			n.Bridge().IncreaseNodeConfigurationVersion(context.Background())
 			return nil
 		}); err != nil {
 			t.Fatal(err)
