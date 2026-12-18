@@ -109,6 +109,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // OptionsBitmap bits (element :127-130). ExecuteIfOff carries
@@ -488,8 +489,11 @@ type forward struct {
 // onHost is the server's one subscription to the host's notifier: the
 // forwarded callbacks first, then, while a
 // change listener is registered, the server's own observation of
-// CurrentLevel, all under ctx, the host notification's context.
+// CurrentLevel, all under ctx, the host notification's context, entered
+// (internal/hostcall.Enter): the host's cancellation does not reach the
+// observation's read of CurrentLevel.
 func (s *Server) onHost(ctx context.Context) {
+	ctx = hostcall.Enter(ctx)
 	s.mu.Lock()
 	cbs := make([]func(context.Context), len(s.forwards))
 	for i, f := range s.forwards {
