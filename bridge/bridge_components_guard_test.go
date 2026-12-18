@@ -36,7 +36,7 @@ var bridgeComponentFiles = map[string][]string{
 // measured. The decomposition moves fields into components; a change that
 // lowers the count lowers the ratchet in the same commit, and no change
 // raises it without a decision recorded in ADR 0005.
-const bridgeFieldCountRatchet = 77
+const bridgeFieldCountRatchet = 76
 
 // bridgeFileLinesRatchet is the line count of the largest non-test file
 // of this package, measured; held as bridgeFieldCountRatchet is.

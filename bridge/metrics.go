@@ -30,10 +30,10 @@ func (b *Bridge) AttachMetrics(m contract.Metrics) {
 		return
 	}
 	if m == nil {
-		b.metrics.Store(nil)
+		b.obs.metrics.Store(nil)
 		return
 	}
-	b.metrics.Store(&metricsPort{m: m})
+	b.obs.metrics.Store(&metricsPort{m: m})
 }
 
 // count adds one to the counter name when a port is attached. ctx is the
@@ -41,7 +41,7 @@ func (b *Bridge) AttachMetrics(m contract.Metrics) {
 // counted, the run's values ([Bridge.runValues]) otherwise; the port gets
 // it without its cancellation ([contract.Metrics]).
 func (b *Bridge) count(ctx context.Context, name string) {
-	if p := b.metrics.Load(); p != nil {
+	if p := b.obs.metrics.Load(); p != nil {
 		p.m.Counter(context.WithoutCancel(ctx), name, 1)
 	}
 }
@@ -49,7 +49,7 @@ func (b *Bridge) count(ctx context.Context, name string) {
 // gauge sets the gauge name when a port is attached; ctx as for
 // [Bridge.count].
 func (b *Bridge) gauge(ctx context.Context, name string, value int64) {
-	if p := b.metrics.Load(); p != nil {
+	if p := b.obs.metrics.Load(); p != nil {
 		p.m.Gauge(context.WithoutCancel(ctx), name, value)
 	}
 }
@@ -81,10 +81,10 @@ type sessionCounterRef struct{ c SessionCounter }
 // registry, when a port is attached and the registry counts. ctx as for
 // [Bridge.count].
 func (b *Bridge) recordSessionsOpen(ctx context.Context) {
-	if b.metrics.Load() == nil {
+	if b.obs.metrics.Load() == nil {
 		return
 	}
-	if ref := b.sessionCount.Load(); ref != nil {
+	if ref := b.obs.sessionCount.Load(); ref != nil {
 		b.gauge(ctx, contract.MetricSessionsOpen, int64(ref.c.Active()))
 	}
 }
@@ -93,7 +93,7 @@ func (b *Bridge) recordSessionsOpen(ctx context.Context) {
 // when a port is attached. The callers hold m: the close hook runs where
 // the bridge's lock may be held. ctx as for [Bridge.count].
 func (b *Bridge) recordSubscriptionsActive(ctx context.Context, m *subscription.Manager) {
-	if m == nil || b.metrics.Load() == nil {
+	if m == nil || b.obs.metrics.Load() == nil {
 		return
 	}
 	b.gauge(ctx, contract.MetricSubscriptionsActive, int64(m.Active()))

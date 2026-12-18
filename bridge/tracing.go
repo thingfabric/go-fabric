@@ -4,9 +4,24 @@
 package bridge
 
 import (
+	"sync/atomic"
+
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/tracing"
 )
+
+// observationPorts are the bridge's observation ports. metrics is the
+// attached metrics port ([Bridge.AttachMetrics]), nil records nothing;
+// sessionCount is the session registry's counter for the sessions.open
+// gauge; tracer is the attached tracing port ([Bridge.AttachTracer]), nil
+// traces nothing. All atomic for the same reason as Bridge.diagEvents:
+// the record sites sit on the receive path, which runs concurrently with
+// an attach.
+type observationPorts struct {
+	metrics      atomic.Pointer[metricsPort]
+	sessionCount atomic.Pointer[sessionCounterRef]
+	tracer       atomic.Pointer[tracing.Port]
+}
 
 // AttachTracer wires the port the bridge reports its spans to
 // ([contract.Tracer], concept v16): the Interaction Model requests it
@@ -25,16 +40,16 @@ func (b *Bridge) AttachTracer(t contract.Tracer) {
 		return
 	}
 	if t == nil {
-		b.tracer.Store(nil)
+		b.obs.tracer.Store(nil)
 		return
 	}
 	p := tracing.New(t)
-	b.tracer.Store(&p)
+	b.obs.tracer.Store(&p)
 }
 
 // trace returns the attached tracer's port, the zero port when none is.
 func (b *Bridge) trace() tracing.Port {
-	if p := b.tracer.Load(); p != nil {
+	if p := b.obs.tracer.Load(); p != nil {
 		return *p
 	}
 	return tracing.Port{}

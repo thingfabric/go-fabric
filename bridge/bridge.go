@@ -294,7 +294,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/sessionturn"
-	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -608,15 +607,8 @@ type Bridge struct {
 	// bridge, and taking b.mu per datagram would put the whole receive
 	// path behind the bridge's topology lock.
 	diagEvents atomic.Pointer[diagevent.Ring]
-	// metrics is the attached metrics port ([Bridge.AttachMetrics]); nil
-	// records nothing. sessionCount is the session registry's counter
-	// for the sessions.open gauge. Both atomic for the same reason as
-	// diagEvents.
-	metrics      atomic.Pointer[metricsPort]
-	sessionCount atomic.Pointer[sessionCounterRef]
-	// tracer is the attached tracing port ([Bridge.AttachTracer]); nil
-	// traces nothing. Atomic for the same reason as diagEvents.
-	tracer atomic.Pointer[tracing.Port]
+	// obs holds the observation ports: metrics and tracing.
+	obs observationPorts
 
 	subManager *subscription.Manager // optional; when set Subscribe is fully wired
 
