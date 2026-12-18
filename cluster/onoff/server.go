@@ -188,7 +188,9 @@ type Server struct {
 	op sync.Mutex
 	// mu guards the stored state's read-modify-write ([Server.load],
 	// [Server.commit], [Server.Set]) and sceneApply. It is never held
-	// while a host port runs.
+	// while a host port runs, nor while change listeners are told: a
+	// store under it goes through a specserver.Tx committed after it is
+	// released.
 	mu sync.Mutex
 
 	// scenes is the ScenesManagement port, nil without one. It has its
@@ -255,7 +257,9 @@ func New(cfg Config) (*Server, error) {
 	// under an Aggregator.
 	if s.lighting && !cfg.Bridged && (cfg.BootReason == nil || cfg.BootReason() != bootReasonSoftwareUpdateCompleted) {
 		s.startUp, s.base = true, s.OnOff()
-		s.applyStartUp(context.Background()) // no request: construction
+		s.applyStartUp(func(on bool) {
+			_ = s.srv.Set(context.Background(), onoffdef.AttrOnOff, on) // no request: construction
+		})
 	}
 	return s, nil
 }
@@ -275,22 +279,30 @@ func (s *Server) RestoreAttributes(ctx context.Context, patch specserver.Patch) 
 		return s.SetAttributes(ctx, patch)
 	}
 	values := maps.Clone(patch.AttributeValues())
+	// Stored under s.mu, told after it (specserver.Server's lock rule): a
+	// listener that sets the server again does not wait for s.mu. The
+	// restore and the start-up's set stay two changes, told in order.
+	restore, startUp := s.srv.Begin(ctx), s.srv.Begin(ctx)
+	defer startUp.Commit()
+	defer restore.Commit()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := values[onoffdef.AttrOnOff]; !ok {
 		values[onoffdef.AttrOnOff] = s.base
 	}
-	if err := s.srv.SetAttributes(ctx, specbase.Values(values)); err != nil {
+	if err := restore.SetAttributes(contract.OriginHostSet, specbase.Values(values)); err != nil {
 		return err
 	}
 	s.base = s.OnOff()
-	s.applyStartUp(ctx)
+	s.applyStartUp(func(on bool) {
+		_ = startUp.SetAttributes(contract.OriginHostSet, specbase.Values{onoffdef.AttrOnOff: on})
+	})
 	return nil
 }
 
 // applyStartUp is OnOffServer.ts:39-49: a non-null StartUpOnOff sets
-// OnOff — Toggle inverts it, On / Off set it, under ctx.
-func (s *Server) applyStartUp(ctx context.Context) {
+// OnOff — Toggle inverts it, On / Off set it, through set.
+func (s *Server) applyStartUp(set func(on bool)) {
 	v, _ := s.srv.Value(onoffdef.AttrStartUpOnOff)
 	mode, ok := v.(uint8)
 	if !ok { // null
@@ -302,7 +314,7 @@ func (s *Server) applyStartUp(ctx context.Context) {
 		target = !current
 	}
 	if target != current {
-		_ = s.srv.Set(ctx, onoffdef.AttrOnOff, target)
+		set(target)
 	}
 }
 
@@ -351,8 +363,12 @@ func (s *Server) commit(ctx context.Context, st state) {
 	s.setTimer(ctx, &s.delayedOff, st.delayedOffRunning, s.delayedOffTick)
 }
 
-// store is commit's attribute half, under s.mu; its listeners see ctx.
+// store is commit's attribute half, stored under s.mu; its listeners see
+// ctx, told once s.mu is released (specserver.Server's lock rule), so a
+// listener that sets the server again does not wait for s.mu.
 func (s *Server) store(ctx context.Context, st state) {
+	tx := s.srv.Begin(ctx)
+	defer tx.Commit()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	// matter.js clears a pending scene apply whenever OnOff changes
@@ -369,7 +385,7 @@ func (s *Server) store(ctx context.Context, st state) {
 		values[onoffdef.AttrOnTime] = st.onTime
 		values[onoffdef.AttrOffWaitTime] = st.offWaitTime
 	}
-	_ = s.srv.SetAttributesFrom(ctx, contract.OriginCommand, specbase.Values(values)) // every value is one the model admits
+	_ = tx.SetAttributes(contract.OriginCommand, specbase.Values(values)) // every value is one the model admits
 }
 
 // command wraps one command's logic in the queue and the
@@ -901,10 +917,14 @@ func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) erro
 func (s *Server) SetAttributesFrom(ctx context.Context, origin contract.Origin, patch specserver.Patch) error {
 	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
+	// Stored under s.mu, told after it (specserver.Server's lock rule): a
+	// listener that sets the server again does not wait for s.mu.
+	tx := s.srv.Begin(ctx)
+	defer tx.Commit()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	before := s.OnOff()
-	if err := s.srv.SetAttributesFrom(ctx, origin, specbase.Values(values)); err != nil {
+	if err := tx.SetAttributes(origin, specbase.Values(values)); err != nil {
 		return err
 	}
 	if s.OnOff() != before {
