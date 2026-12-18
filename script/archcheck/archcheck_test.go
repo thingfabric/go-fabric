@@ -6,6 +6,7 @@ package archcheck
 import (
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -353,7 +354,7 @@ func loadRepoPackages() (map[string]modulePkg, error) {
 		return nil, err
 	}
 	if len(nested) == 0 {
-		return nil, fmt.Errorf("no nested module found; the walk is broken")
+		return nil, errors.New("no nested module found; the walk is broken")
 	}
 	dirs := append([]string{root}, nested...)
 	out := map[string]modulePkg{}
@@ -398,7 +399,7 @@ func loadRepoPackages() (map[string]modulePkg, error) {
 		}
 	}
 	if len(out) == 0 {
-		return nil, fmt.Errorf("no packages loaded")
+		return nil, errors.New("no packages loaded")
 	}
 	return out, nil
 }
