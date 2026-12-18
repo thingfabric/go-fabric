@@ -116,14 +116,14 @@ func (n *Node) noteICDActive() {
 }
 
 // Subscribe subscribes through the node — ClientNodeInteraction.subscribe
-// (ClientNodeInteraction.ts:119-182 at db91886c): the cached versions go
+// (ClientNodeInteraction.ts:119-182 at db021da0): the cached versions go
 // along as filters (:123-124, :136, no changes-omitted refresh), as for a
 // read none for a cluster the caller filters and none with the other
 // fabric filter than the cache's ([structure.withKnownVersions]); the
 // interval bounds are the node's for the request's (:137-141); each
 // report is applied to the image before req.Updated sees it (:147-159),
 // its store writes and hooks on the node's job queue, off the report's
-// exchange (ClientStructure.ts:431-453); a sustained subscription's
+// exchange (ClientStructure.ts:417-439); a sustained subscription's
 // re-subscriptions send the versions then current (:161-168) and the
 // event minimum past the highest event it delivered itself, the
 // request's own event filters until then (SustainedSubscription.ts:379-384).
@@ -133,7 +133,7 @@ func (n *Node) noteICDActive() {
 // versions, and its reports are applied by the scope of the request that
 // produced them. Mirrors matter.js
 // packages/node/src/node/client/ClientNodeInteraction.ts:119-182 at
-// db91886c (callerRefresh :125, sent :129-132, refreshRequest :162-168).
+// db021da0 (callerRefresh :125, sent :129-132, refreshRequest :162-168).
 // With IncludeKnownVersions no version goes along, in the first request
 // nor in a re-subscription's (withKnownVersions, :123-124).
 //

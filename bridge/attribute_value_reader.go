@@ -160,7 +160,7 @@ func scalarOfAnotherType(path im.ConcreteAttributePath, el tlv.Element) error {
 // TlvString.ts:66-67) before any validation — a throw that is no status
 // ends the write interaction with FAILURE
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts:436,
-// :452-460; fable-6a-w3 H3). It was answered CONSTRAINT_ERROR on its
+// :463-471; fable-6a-w3 H3). It was answered CONSTRAINT_ERROR on its
 // path. A null to a nullable attribute, and to a list or a struct, is the
 // definition's check on the path.
 func nullToNonNullableScalar(def *spec.Cluster, a *spec.Attribute) error {

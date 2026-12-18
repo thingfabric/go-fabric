@@ -42,13 +42,13 @@ type CompleteOptions struct {
 // commissioner.Options.FinalizeCommissioning) — Peers.completeCommissioning
 // (packages/node/src/node/client/Peers.ts:242-365 at db91886c): the node
 // of nodeID on the shared fabric, unless it is commissioned already
-// ([ErrAlreadyCommissioned], :258-266), is created, its peer seeded with
-// the discovery data and session parameters (:278-287), set up as a
-// commission sets it up and started (:289-300); CommissioningComplete goes
-// out with the extended fail-safe response timeout (:302-314), and a
+// ([ErrAlreadyCommissioned], :264-272), is created, its peer seeded with
+// the discovery data and session parameters (:284-293), set up as a
+// commission sets it up and started (:295-306); CommissioningComplete goes
+// out with the extended fail-safe response timeout (:308-320), and a
 // status or error code other than Ok is a commissioner.CommissioningError
-// (:316-340). Any failure up to an Ok deletes the node, so none is left
-// behind (:341-353). On the address of a node that failed to load the
+// (:322-346). Any failure up to an Ok deletes the node, so none is left
+// behind (:347-359). On the address of a node that failed to load the
 // fabric operation is refused with its load error and nothing is erased
 // (Peers.ts:278, :282, :641 at db91886c; [Registry.Forget] drops it). A
 // save that fails is no failure of the commissioning: the node is

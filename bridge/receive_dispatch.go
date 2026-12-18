@@ -54,11 +54,11 @@ var errChunkUnanswered = errors.New("bridge: peer did not answer ReportData chun
 // R2-P6-wire-0503, owner decision 176). matter.js decodes the Status
 // strictly and the decode error is not a StatusResponseError (fable-6a-w3
 // H2: packages/types/src/tlv/TlvNumber.ts:124-131,
-// packages/general/src/MatterError.ts:188 at db91886c): on the request's
+// packages/general/src/MatterError.ts:188 at db021da0): on the request's
 // own exchange the interaction answers FAILURE and closes the exchange
-// (packages/protocol/src/interaction/InteractionMessenger.ts:432,
+// (packages/protocol/src/interaction/InteractionMessenger.ts:431,
 // :458-463); on a subscription update it is a failed send that is retried
-// (packages/node/src/node/server/ServerSubscription.ts:976-982, :558-608).
+// (packages/node/src/node/server/ServerSubscription.ts:938-944, :558-608).
 var errChunkAnswerUndecodable = errors.New("bridge: peer's answer to a ReportData chunk is undecodable")
 
 // errChunkWaitDisarmed ends a chunk wait disarmed by another hand: the
@@ -160,7 +160,7 @@ func (b *Bridge) absorbStatusResponse(src net.Addr, requestHdr *message.Header, 
 	// bridge-initiated exchange, so the peer speaks as the responder —
 	// means the peer no longer honours the subscription
 	// (InvalidSubscription) or could not process the report (Failure).
-	// matter.js ServerSubscription.ts:976-988 at db91886c closes the
+	// matter.js ServerSubscription.ts:938-950 at db021da0 closes the
 	// subscription on either, as on any other error status (:947);
 	// nothing else ever would, because the report itself was
 	// MRP-acked and the reply refreshes the session's activity.
@@ -272,8 +272,8 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 	// the expansion's cursor and the chunk in flight, not the whole
 	// response. Mirrors matter.js
 	// packages/protocol/src/action/server/AttributeReadResponse.ts:64 at
-	// db91886c (*process, a generator) and its consumer,
-	// InteractionMessenger.ts:471-798 (sendDataReport, which pulls the next
+	// db021da0 (*process, a generator) and its consumer,
+	// InteractionMessenger.ts:470-797 (sendDataReport, which pulls the next
 	// report at :555).
 	reports := im.NewReadReports(im.WithElementQualities(readCtx, specElementQualities{}), dispatcher, readSubject, req)
 	attributeReports := 0
@@ -532,8 +532,8 @@ func (b *Bridge) dispatchWriteRequest(ctx context.Context, src net.Addr, request
 	txKey := mrp.ExchangeKey{SessionID: requestHdr.SessionID, ExchangeID: proto.ExchangeID, Initiator: !proto.Initiator}
 	// A chunk that continues a chunked write is not judged as a new
 	// request: of it matter.js reads only its writes, MoreChunkedMessages
-	// and SuppressResponse (packages/node/src/node/server/InteractionServer.ts:587-589
-	// at db91886c) — its Timed flag is not looked at, the timed checks ran
+	// and SuppressResponse (packages/node/src/node/server/InteractionServer.ts:582-584
+	// at db021da0) — its Timed flag is not looked at, the timed checks ran
 	// for the first chunk, and a chunked write is never timed (:417-424).
 	// A SuppressResponse on it ends the interaction with InvalidAction,
 	// the chunk not applied and the status itself suppressed (:594-599;
@@ -1047,8 +1047,8 @@ func (b *Bridge) dispatchTimedRequest(src net.Addr, requestHdr *message.Header, 
 // attribute. matter.js broadcasts only the properties a commit changed
 // (packages/node/src/behavior/state/managed/Datasource.ts:1527 at
 // db91886c, onChange with the change list; a name noted only when its
-// value differs, :1476-1484) and advances no version for an equal value
-// (:1456-1457), and the dispatcher left the version as it was.
+// value differs, :1692-1700) and advances no version for an equal value
+// (:1672-1673), and the dispatcher left the version as it was.
 func (b *Bridge) reportWrittenAttributes(results []im.WriteResult) {
 	mgr := b.subscriptionManagerLocked()
 	if mgr == nil {
@@ -1076,7 +1076,7 @@ type invokedCluster struct {
 // wildcard-endpoint or group invoke per endpoint exactly as a concrete
 // one, and the commit is what advances the DataVersion and announces the
 // change (CommandInvokeResponse.ts:330-358, :493; Datasource.ts:1671-1673,
-// :1319 at db91886c). A subscription manager is required for the
+// :1527 at db91886c). A subscription manager is required for the
 // comparison to matter; without one this is a no-op.
 func (b *Bridge) snapshotInvokedClusters(ctx context.Context, d im.Dispatcher, req im.InvokeRequest) map[invokedCluster]map[datatype.AttributeID]attributeReading {
 	if b.subscriptionManagerLocked() == nil {

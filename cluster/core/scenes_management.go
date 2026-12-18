@@ -943,7 +943,7 @@ func (s *ScenesManagement) readScoped(ctx context.Context, attrID datatype.Attri
 		// one for each fabric known when the server initialises and adds
 		// one only when a fabric's scene count is updated
 		// (ScenesManagementServer.ts:984-1005 #initializeFabricSceneInfo,
-		// :1003-1023 #updateFabricSceneInfoCountsForFabric at db91886c;
+		// :1009-1029 #updateFabricSceneInfoCountsForFabric at db91886c;
 		// a read creates none), so a fabric commissioned after start
 		// reads an empty list until its first scene or a restart. This
 		// module serves the entry from the start, on purpose (the
@@ -1178,8 +1178,8 @@ func (s *ScenesManagement) MatterInvoke(ctx context.Context, cmdID datatype.Comm
 
 // groupZeroInGroupMessage refuses a scene command that arrived as a group
 // message with a GroupID of 0. Mirrors matter.js
-// packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:238-243
-// at db91886c (#assertSceneCommandParameter, which every scene command
+// packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:229-234
+// at db021da0 (#assertSceneCommandParameter, which every scene command
 // calls, CopyScene for both of its groups, :491-499): `if (isGroupSession
 // && groupIdToValidate === 0) throw new StatusResponse.InvalidCommandError`.
 // The check runs before the command's own, on the request of any of the

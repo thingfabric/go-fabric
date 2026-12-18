@@ -127,8 +127,8 @@ type Interaction struct {
 	// estMu guards established: #established, the subscriptions this
 	// interaction established — each inner peer subscription and each
 	// returned one — removed again once it closed
-	// (packages/protocol/src/action/client/ClientInteraction.ts:249, :1121,
-	// :1129, :1169, :1190 at db91886c).
+	// (packages/protocol/src/action/client/ClientInteraction.ts:249, :1122,
+	// :1130, :1170, :1191 at db91886c).
 	estMu       sync.Mutex
 	established map[*Subscription]struct{}
 }
@@ -243,7 +243,7 @@ func (c *Interaction) Close(reason error) {
 // either is in the set Close snapshots or sees the interaction closed:
 // then it is closed once registered and register returns the close
 // reason, so no subscription outlives the interaction
-// (ClientInteraction.ts:1122, :1129, :1169, :1190 at db91886c).
+// (ClientInteraction.ts:1122, :1130, :1170, :1191 at db91886c).
 //
 // add runs outside closeMu, and s is in the set from before it runs, so
 // a Close on another goroutine — the interaction's, or one that reaches s

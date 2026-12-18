@@ -334,7 +334,7 @@
     "line": 58,
     "citation": "MRP.ts:100-108",
     "resolved": "packages/protocol/src/protocol/MRP.ts",
-    "at": "db91886c",
+    "at": "db021da0",
     "identifier": "maxPeerResponseTimeOf",
     "nearest": 79,
     "occurrences": 1
@@ -715,11 +715,11 @@
   {
     "file": "client/handshake/server_test.go",
     "line": 490,
-    "citation": "SessionManager.ts:206",
+    "citation": "SessionManager.ts:205",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "at": "db91886c",
+    "at": "db021da0",
     "identifier": "CloseSession",
-    "nearest": 806,
+    "nearest": 721,
     "occurrences": 1
   },
   {
@@ -2601,11 +2601,11 @@
   {
     "file": "groups/decode.go",
     "line": 168,
-    "citation": "GroupSession.ts:372-375",
+    "citation": "GroupSession.ts:371-374",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "db91886c",
+    "at": "db021da0",
     "identifier": "GroupKeyMap",
-    "nearest": 335,
+    "nearest": 334,
     "occurrences": 2
   },
   {
@@ -2623,9 +2623,9 @@
     "line": 170,
     "citation": "GroupSession.ts:432-434",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "db91886c",
+    "at": "db021da0",
     "identifier": "GroupKeyMap",
-    "nearest": 335,
+    "nearest": 334,
     "occurrences": 2
   },
   {

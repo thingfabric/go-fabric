@@ -108,8 +108,8 @@ func TestScheduleWriteRules(t *testing.T) {
 
 // TestScheduleStagedAsWritten holds the staged Schedules to the value as
 // written: matter.js keeps a written value pending unchanged
-// (AtomicWriteHandler.ts:272 at db91886c), checks it "not normalized"
-// (ThermostatServer.ts:2996-2999) and resolves a null BuiltIn only when
+// (AtomicWriteHandler.ts:272 at b25ed960), checks it "not normalized"
+// (ThermostatServer.ts:3004-3007) and resolves a null BuiltIn only when
 // it stores the value (#normalizeSchedules, :3041-3047); the holder's
 // read of its pending list returns the staged value (the schedules
 // getter, :3249-3261).

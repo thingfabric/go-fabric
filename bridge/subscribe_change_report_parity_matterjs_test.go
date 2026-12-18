@@ -154,7 +154,7 @@ func (d *countingTopology) Read(ctx context.Context, subject contract.Subject, p
 // endpoint or cluster is not read — and reads every other concrete path
 // once, the statuses still first. matter.js decides a concrete path's
 // status from the model (AttributeReadResponse.ts:255-270 at db91886c)
-// and reads its value once, in the producer (:283-308).
+// and reads its value once, in the producer (:283-309).
 func TestPrimingReportReadsEachPathOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

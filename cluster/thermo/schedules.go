@@ -62,10 +62,10 @@ func scheduleWithHandle(list []tdef.ScheduleStruct, h []byte) (tdef.ScheduleStru
 // seedSchedules takes the MSCH configuration as matter.js's initialize
 // does (ThermostatServer.ts:313-358 at db91886c): the schedule types
 // (#assertScheduleTypes) and counts (each checked against its attribute),
-// the configured schedules held to the content rules (:322-334, the
+// the configured schedules held to the content rules (:314-326, the
 // host's list as in [ThermostatServer.SetSchedules]) and normalised — a
 // handle issued where null, a null BuiltIn false — the active handle
-// (one that names no schedule is cleared with a warning, :353-366), and
+// (one that names no schedule is cleared with a warning, :345-358), and
 // the port.
 func (s *ThermostatServer) seedSchedules(cfg ThermostatConfig) error {
 	if _, err := s.inst.CheckValue(tdef.AttrScheduleTypes, spec.List[tdef.ScheduleTypeStruct](cfg.ScheduleTypes), nil); err != nil {
@@ -159,13 +159,13 @@ func (s *ThermostatServer) validateHostSchedules(stored, list []tdef.ScheduleStr
 // (#validateScheduleWriteRequest, #validateScheduleTransitions,
 // ThermostatServer.ts:2685-2995 at db91886c: the schedule types and
 // counts, names, presets, transitions, limits and deadband, each handle
-// once) and normalised (:3028-3049: a null handle gets one, a null BuiltIn
+// once) and normalised (:3020-3041: a null handle gets one, a null BuiltIn
 // takes the stored schedule's or false). matter.js's lifecycle rules of a
 // Matter write do not apply: a handle the device never issued is a new
 // schedule, a schedule may arrive built in or change its BuiltIn, and a
 // built-in schedule may be dropped. An active schedule the list drops is
 // cleared, as a start clears an active handle that names no schedule
-// (:353-366): the host's list says the program is gone, and the
+// (:345-358): the host's list says the program is gone, and the
 // ActiveScheduleHandle never names a missing schedule; with TEVT the clear
 // emits ActiveScheduleChange. The list is stored
 // and reported through the change notifier, without the port. The error

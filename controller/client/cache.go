@@ -276,7 +276,7 @@ func (p *persister) write(jobs []saveJob) {
 // the version when its deferred job runs, not when the report arrived: the
 // job sets it UNKNOWN when the epoch changed since the interaction began
 // (ClientStructure.ts:690-696 at db91886c) and applies values and version
-// through the cache's externalSet (:699).
+// through the cache's externalSet (:717).
 func (p *persister) writeLocked(jobs []saveJob) {
 	for _, j := range jobs {
 		if j.c.erased {

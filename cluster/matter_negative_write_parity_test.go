@@ -696,7 +696,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 		{
 			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:409-441
 			// (db91886c): setpointRaiseLower assigns the setpoints, which pass
-			// occupied*Setpoint$Changing (:594-601) where a host refuses.
+			// occupied*Setpoint$Changing (:1076-1083) where a host refuses.
 			name: "Thermostat/SetpointRaiseLower refused by the host Sink → Failure",
 			build: func() interface {
 				MatterInvoke(context.Context, datatype.CommandID, any) (any, error)

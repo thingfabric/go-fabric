@@ -157,9 +157,9 @@ func TestSuggestionUniqueIDs(t *testing.T) {
 
 // TestSuggestionUniqueIDSkipsAnExpiredEntryNotYetRemoved pins the next id
 // taken against the list as stored, expired entries included, before the
-// Add removes them — matter.js ThermostatServer.ts:616, :637 at
+// Add removes them — matter.js ThermostatServer.ts:616, :629 at
 // db91886c (addThermostatSuggestion), which prunes only in the
-// re-evaluation (:2429-2432): after the wrap, id 1 is still held by an
+// re-evaluation (:2421-2424): after the wrap, id 1 is still held by an
 // expired entry and is skipped.
 func TestSuggestionUniqueIDSkipsAnExpiredEntryNotYetRemoved(t *testing.T) {
 	t.Parallel()

@@ -207,9 +207,9 @@ func TestClientAttestationTrustStoreParity(t *testing.T) {
 		t.Parallel()
 		r := runAttestation(t, testOnly(), attestation.Policy{Decide: reject})
 		// ClientAttestationTest.ts:558-569 at db91886c: the message names the
-		// error finding (P2-D, #4939, :524); two TrustedAsTestCertificate
-		// findings, both errors (:526-527), one naming the test CD signer
-		// (:528).
+		// error finding (P2-D, #4939, :563); two TrustedAsTestCertificate
+		// findings, both errors (:565-566), one naming the test CD signer
+		// (:567).
 		r.expectRejected(t, `Device attestation rejected by policy: PAA .* is a test/development certificate`)
 		var levels []attestation.Level
 		cdSigner := false

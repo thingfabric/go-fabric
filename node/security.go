@@ -353,9 +353,9 @@ var errCASEFabricUpdated = errors.New("node: the CASE session's fabric was updat
 // end it (review II, R2-P2-sess-05, R2-P2-fabric-09). Ahead of matter.js
 // (BD-Matter-CASE-RemovedFabricRefusedAtCompletion): its CaseServer
 // resolves the fabric while it answers Sigma1
-// (packages/protocol/src/session/case/CaseServer.ts:237 at db91886c),
+// (packages/protocol/src/session/case/CaseServer.ts:239 at db021da0),
 // where a fabric that is being deleted is refused
-// (packages/protocol/src/fabric/FabricManager.ts:360-362), and creates
+// (packages/protocol/src/fabric/FabricManager.ts:331-333), and creates
 // the session with that fabric once Sigma3 is verified (:316-328);
 // CaseServer.ts itself does not look at the fabric's state again in
 // between.
@@ -1037,7 +1037,7 @@ func buildPaseAdapter(sessions *operational.Manager, root *RootClusters, p paseP
 // with the configured passcode — with the verifier context built from it.
 // A fresh 32-byte salt is drawn per window open, as matter.js draws one
 // for the PASE server of every window it opens
-// (packages/protocol/src/protocol/DeviceCommissioner.ts:128-135, :214 at
+// (packages/protocol/src/protocol/DeviceCommissioner.ts:128-135, :246 at
 // db91886c); nothing stores it, a commissioner learns it from the
 // PBKDFParamResponse of the window it uses (review II, decision 251).
 // connectedhomeip answers every basic window with the provisioned salt

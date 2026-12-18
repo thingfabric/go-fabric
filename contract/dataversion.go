@@ -69,7 +69,7 @@ type DataVersionTracker struct {
 	// F-db021da0-17). matter.js's datasource version starts at a random
 	// uint32 and wraps to 0, and is compared by `!== undefined`, never by
 	// truthiness (packages/node/src/behavior/state/managed/Datasource.ts:763,
-	// :690-699 at db91886c; AttributeWriteResponse.ts:261-264,
+	// :856-865 at db91886c; AttributeWriteResponse.ts:261-264,
 	// AttributeReadResponse.ts:276-281).
 	v atomic.Uint64
 }

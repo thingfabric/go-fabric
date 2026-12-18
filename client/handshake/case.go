@@ -81,7 +81,7 @@ type CASEOptions struct {
 // on a fresh exchange over a new unsecured session of mgr, and returns
 // the secure session, registered with mgr, and whether it was resumed.
 // Mirrors matter.js packages/protocol/src/session/case/CaseClient.ts:54-385
-// (pair, #doPair) at db91886c:
+// (pair, #doPair) at db021da0:
 //
 //  1. a free session id; with a resumption record for (fabric, peer)
 //     Sigma1 offers resumption, otherwise it is the plain Sigma1, the
@@ -97,7 +97,7 @@ type CASEOptions struct {
 //     fabric and its chain verify (an ICAC's fabric must match the NOC's,
 //     mattercert's chain check, so the fabric's); Sigma3 and the Success
 //     status; the session's CATs are the responder NOC's (:285, :355 at
-//     db91886c, matter.js #4884 — the subject CATs of the requests the
+//     db021da0, matter.js #4884 — the subject CATs of the requests the
 //     peer sends over this session), as are the channel's peer CATs; a
 //     new record with the responder's resumption id and those CATs
 //     (:360-366);
@@ -313,7 +313,7 @@ func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID 
 	// The session is registered before Sigma3 goes out, establishing: a
 	// responder can send on its session as soon as its Success is out
 	// (matter.js registers it before sending the Success, CaseServer.ts:314,
-	// :332 at db91886c; connectedhomeip activates right after,
+	// :331 at db91886c; connectedhomeip activates right after,
 	// CASESession.cpp:2138, :2150 at 6170af84), and this manager reads
 	// that message on its listener goroutine while this one still waits
 	// for the Success — registered after the Success, as matter.js does

@@ -55,12 +55,12 @@ func (r CommandRequest) Path() im.ConcreteCommandPath {
 // MaxPathsPerInvoke; at least 1), each on an exchange of its own, the
 // batches in parallel — matter.js ClientInteraction.invoke and
 // #invokeWithSplitting (packages/protocol/src/action/client/ClientInteraction.ts:675-746
-// at db91886c; a batch size below one is an error, :662-664). A batch of
+// at db91886c; a batch size below one is an error, :683-685). A batch of
 // several commands numbers them with a CommandRef and matches the
 // responses by it; a batch of one sends no CommandRef and takes the
-// responses by position (:510-517); a response for no command of the batch
+// responses by position (:528-535); a response for no command of the batch
 // is dropped, and a command without a response is NoCommandResponse
-// (:616-646). The batching of single commands across one batch window
+// (:637-667). The batching of single commands across one batch window
 // (#invokeWithBatching) is [Interaction.Invoke]'s, no part of it: the
 // caller's batch is the batch.
 func (c *Interaction) InvokeBatch(ctx context.Context, cmds []CommandRequest, maxPaths int, opts InvokeOptions) ([]Result, error) {

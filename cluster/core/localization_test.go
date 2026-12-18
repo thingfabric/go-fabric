@@ -134,7 +134,7 @@ func TestParityMatterJS_TimeFormatLocalization(t *testing.T) {
 	}
 	// Gregorian is the held ActiveCalendarType: its write reaches no Sink
 	// and persists nothing (matter.js observes and stores no equal field,
-	// Datasource.ts:1615-1616, :1447-1451 and :1479 at db91886c).
+	// Datasource.ts:1615-1616, :1663-1667 and :1695 at db91886c).
 	if want := []write{{tfldef.AttrHourFormat, uint8(tfldef.HourFormatV12Hr)}, {tfldef.AttrHourFormat, uint8(tfldef.HourFormatV24Hr)}}; !slices.Equal(written, want) {
 		t.Errorf("persisted %v, want %v", written, want)
 	}

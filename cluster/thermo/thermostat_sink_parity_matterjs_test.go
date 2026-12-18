@@ -224,7 +224,7 @@ func TestSetpointRaiseLowerGoesThroughTheSink(t *testing.T) {
 // TestUnchangedValueDoesNotCallTheSink: a write of the stored SystemMode
 // or setpoint, and a SetpointRaiseLower that moves nothing, answer SUCCESS
 // without the Sink — matter.js Datasource.ts:1692-1697 notes no change for
-// an equal value on commit and :1203-1213 with :1405-1408 fires $Changing
+// an equal value on commit and :1399-1409 with :1614-1617 fires $Changing
 // only for changed fields (db91886c).
 // A cooling-only Both moves one setpoint, which travels alone.
 func TestUnchangedValueDoesNotCallTheSink(t *testing.T) {

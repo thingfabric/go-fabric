@@ -436,7 +436,7 @@ func (b *Bridge) reportServerChange(ctx context.Context, mgr *subscription.Manag
 	// told by a server without a report view waits the same way: matter.js
 	// advances the version before the commit's changes are handed on
 	// (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673,
-	// :1319 at db91886c), so no report carries the written value under the
+	// :1527 at db91886c), so no report carries the written value under the
 	// version from before the write (review II, F-db021da0-59).
 	if change.Origin != contract.OriginControllerWrite && (b.wiring.invokeCommits.hold(ep.ID, clusterID, attrIDs) || b.holdWritten(mgr, ep, clusterID, attrIDs, !advance)) ||
 		change.Origin == contract.OriginControllerWrite && b.holdWritten(mgr, ep, clusterID, attrIDs, true) {
@@ -601,7 +601,7 @@ func (t *invokeCommitTable) advanceAtEnd(endpoint datatype.EndpointNumber, clust
 // advances the touched clusters' endpoint-hosted DataVersion BEFORE dirty-
 // marking (so the shipped report carries the post-change version and a
 // controller's DataVersionFilter misses on the next read — mirrors matter.js
-// Datasource.ts:1672-1673 at db91886c, where a commit advances the version in
+// Datasource.ts:1456-1457 at db021da0, where a commit advances the version in
 // its first phase, ahead of the change notifications of postCommit,
 // :1286-1326), then marks every path dirty on the Subscribe manager. The
 // unsubscribe is tracked so a reassemble tears every listener down.
@@ -612,12 +612,12 @@ func (t *invokeCommitTable) advanceAtEnd(endpoint datatype.EndpointNumber, clust
 // of the same notification as one commit, and only the dirty-marking waits
 // for the throttle. matter.js advances the version at the commit that
 // changed a value, a quieter property's included
-// (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
-// db91886c, #noteIfChanged :1476-1493), and broadcasts a quieter property
+// (packages/node/src/behavior/state/managed/Datasource.ts:1446-1457 at
+// db021da0, #noteIfChanged :1476-1493), and broadcasts a quieter property
 // only when its QuietEvent emits
-// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:256-267),
+// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:251-262),
 // whose advanceVersionFor adds an advance for a dynamic property alone
-// (Datasource.ts:845-854). Review II, R2-P4-nv-05b, R2-P4-dr-sub-03.
+// (Datasource.ts:679-688). Review II, R2-P4-nv-05b, R2-P4-dr-sub-03.
 func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Manager, ep *endpointpkg.Endpoint, notifier contract.ChangeNotifier, pathSet []im.ConcreteAttributePath) {
 	epID := ep.ID
 	energy := newElectricalEnergyEvents(b, ep, notifier)

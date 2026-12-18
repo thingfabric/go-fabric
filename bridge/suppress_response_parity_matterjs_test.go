@@ -285,10 +285,10 @@ func TestSuppressResponseErrorPathsParityMatterJS(t *testing.T) {
 // TestSuppressedRequestAcknowledgedParity: a reliable Write or Invoke that
 // ends without a reply because of its SuppressResponse is acknowledged when
 // it ends — one standalone acknowledgement and no other message. matter.js
-// suppresses only the status (packages/protocol/src/interaction/InteractionMessenger.ts:318-323
-// at db91886c) and closes the exchange after the handler (:462), and the
+// suppresses only the status (packages/protocol/src/interaction/InteractionMessenger.ts:317-322
+// at db021da0) and closes the exchange after the handler (:462), and the
 // close sends the standalone acknowledgement of the message it still owes
-// one for (packages/protocol/src/protocol/MessageExchange.ts:1172-1178). The
+// one for (packages/protocol/src/protocol/MessageExchange.ts:1150-1156). The
 // tracker's grace outlasts the test, so the acknowledgement the pump sends
 // is due when the request ends, not when the grace runs out.
 func TestSuppressedRequestAcknowledgedParity(t *testing.T) {

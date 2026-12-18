@@ -641,7 +641,7 @@ func (s *Server) writeChanged(ctx context.Context, attrID datatype.AttributeID, 
 		held := equalLevel(s.startUp, next)
 		s.mu.Unlock()
 		// A write of the value in effect changes nothing and leaves the
-		// DataVersion (Datasource.ts:1672-1673, :1476-1480 at db91886c
+		// DataVersion (Datasource.ts:1672-1673, :1692-1696 at db91886c
 		// #noteIfChanged).
 		if held {
 			return false, nil
@@ -724,7 +724,7 @@ func (s *Server) writeOptions(ctx context.Context, options uint8) (changed bool,
 	// The value in effect, written again, reaches no setter and changes
 	// nothing; another reaches the setter, advances the DataVersion and is
 	// reported to the server's listeners, whatever the host's state reads
-	// when the setter returns (Datasource.ts:1672-1673, :1476-1492 at
+	// when the setter returns (Datasource.ts:1672-1673, :1692-1708 at
 	// db91886c #noteIfChanged; LevelControlServer.ts:253-255 reacts to no
 	// Options write).
 	if s.src.Options(ctx) == options {

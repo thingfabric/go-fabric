@@ -283,9 +283,9 @@ func (h Header) NonceSecurityFlags() uint8 {
 // [Header.MarshalPacket]. Mirrors matter.js
 // authenticating the raw received header bytes — the AAD is the received
 // datagram up to its application payload
-// (packages/protocol/src/protocol/ExchangeManager.ts:296 at db91886c),
+// (packages/protocol/src/protocol/ExchangeManager.ts:297 at db021da0),
 // handed to session.decode (:345) and decrypted with
-// (packages/protocol/src/session/NodeSession.ts:296) — while still letting
+// (packages/protocol/src/session/NodeSession.ts:225) — while still letting
 // the outbound path bind against a freshly-marshaled header.
 func (h Header) AAD() []byte {
 	if len(h.Raw) > 0 {

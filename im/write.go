@@ -59,7 +59,7 @@ type WriteRequest struct {
 	// InteractionServer.ts:568-580 at db91886c sends a per-chunk
 	// WriteResponse and then reads the next chunk. The flag is invalid in
 	// combination with SuppressResponse or a timed interaction
-	// (InteractionServer.ts:410-415, :419-424 → InvalidAction).
+	// (InteractionServer.ts:410-415, :424-429 → InvalidAction).
 	MoreChunkedMessages bool
 }
 
@@ -335,8 +335,8 @@ type WriteOutcome struct {
 // returns the assembled WriteResponse in a [WriteOutcome].
 //
 // DataVersion mismatch check: mirrors matter.js
-// packages/protocol/src/action/server/AttributeWriteResponse.ts:261-264 at
-// db91886c (the DataVersion check before the value is written), and chip
+// packages/protocol/src/action/server/AttributeWriteResponse.ts:254-257 at
+// db021da0 (the DataVersion check before the value is written), and chip
 // src/app/WriteHandler.cpp
 // AttributeAccessInterface DataVersion verification. When the caller
 // supplies a DataVersion in an AttributeDataIB (0 included) and d implements
@@ -344,9 +344,9 @@ type WriteOutcome struct {
 // returns StatusDataVersionMismatch (0x92) instead of dispatching the write.
 //
 // ACL gate: mirrors matter.js's access passes of a write,
-// packages/protocol/src/action/server/AttributeWriteResponse.ts:222-225 (the
+// packages/protocol/src/action/server/AttributeWriteResponse.ts:215-218 (the
 // View pass before existence) and :236-241 (the write privilege) at
-// db91886c, and chip src/app/WriteHandler.cpp:770 at 6170af84 "Execute the
+// db021da0, and chip src/app/WriteHandler.cpp:770 at 6170af84 "Execute the
 // ACL Access Granting Algorithm before existence checks". When
 // d implements [ACLChecker], the requesting fabric's privilege is verified
 // before each write path is dispatched, at the location the path resolves
@@ -609,7 +609,7 @@ func (h *writeHandler) accessGate(w AttributeWrite) elementStep {
 	// access to write the path is granted and before the write is
 	// applied: a path the ACL or the accessing-fabric gate refuses
 	// holds nothing. matter.js takes the hold before the batch that
-	// checks access (InteractionServer.ts:541-548, :548 at db91886c);
+	// checks access (InteractionServer.ts:541-548, :553 at db91886c);
 	// this order departs from it (review II, owner decision 52;
 	// BD-chip-ChunkedWritesBounded). Another interaction that took the
 	// hold since busyBefore makes the path BUSY.
@@ -723,10 +723,10 @@ func (h *writeHandler) record(w AttributeWrite, results []WriteResult) {
 //     (packages/protocol/src/action/server/AttributeWriteResponse.ts:426-431
 //     at db91886c, "Unsupported Write path provided: listIndex"); on a
 //     wildcard or group path the first endpoint that reaches writeValue
-//     ends it (:360);
+//     ends it (:367);
 //   - an [UndecodableValue], which ends it with FAILURE (R2-P6-wire-0442,
 //     -1703; the matter.js lines at [UndecodableValue]). A numeric
-//     ListIndex is answered first (:419-424 before :429).
+//     ListIndex is answered first (:426-431 before :436).
 //
 // The gate rides on the dispatcher's authorizer, which
 // endpoint.TopologyDispatcher asks for such a path after its timed and
@@ -914,8 +914,8 @@ func (tx *WriteTransaction) heldByOther(fabricIndex datatype.FabricIndex, endpoi
 //     the same attribute in this interaction — across its chunks —
 //     whatever that write's outcome, as chip answers it; a lone ADD to a
 //     read-only list is BUSY too, and a BUSY path leaves the marker where
-//     it was (:511-531, the marker previousProcessedAttributePath
-//     :456-458, not moved by a BUSY path, :529).
+//     it was (:516-536, the marker previousProcessedAttributePath
+//     :461-463, not moved by a BUSY path, :534).
 func (tx *WriteTransaction) busyBefore(p ConcreteAttributePath, fabricIndex datatype.FabricIndex) bool {
 	if p.HasEndpoint && p.HasCluster && p.HasAttribute && tx.heldByOther(fabricIndex, p.Endpoint, p.Cluster, p.Attribute) {
 		return true

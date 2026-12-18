@@ -64,18 +64,18 @@ func (b *Bridge) buildInitialReport(
 // otherwise `_attributeValueDictionaryForAttributePath` reports "PartsList
 // absent from cache" and HAP-Build aborts with HAPErrorDomain Code=14 ~5s
 // after Subscribe-Initial. The ascending endpoint and cluster order is not
-// read from matter.js, which sorts nothing in a read at db91886c: a
+// read from matter.js, which sorts nothing in a read at db021da0: a
 // wildcard walks the node's endpoints, an endpoint's clusters and a
 // cluster's attributes
 // (packages/protocol/src/action/server/
 // AttributeReadResponse.ts:183-185, :337-339, :378-380) in the order each
 // was added to its Set or list (packages/node/src/node/integration/
-// ProtocolService.ts:162, :177, :206; :227, :248, :279; :432-434, :522).
+// ProtocolService.ts:153, :177, :206; :227, :248, :279; :432-434, :522).
 // matter.js emits the request's paths one after the other, a producer each
-// (AttributeReadResponse.ts:88-100 at db91886c) — so two paths are no longer
+// (AttributeReadResponse.ts:88-100 at db021da0) — so two paths are no longer
 // merged into one sorted run: the second path's reports follow the first's.
 //
-// Mirrors matter.js ServerSubscription.ts:649-742 at db91886c
+// Mirrors matter.js ServerSubscription.ts:629-722 at db021da0
 // (#processAttributesAndEventsReport: the attributes, then the events) for
 // the Subscribe path, generated as it pulls AttributeReadResponse.process
 // (:644-645).
@@ -153,7 +153,7 @@ func (b *Bridge) primingSourceInPathOrder(subCtx context.Context, dispatcher im.
 // denied concrete path with #authorize's status at its View pass and at
 // its read-level pass
 // (packages/protocol/src/action/server/AttributeReadResponse.ts:250-252,
-// :272-274, :462-484 at db91886c), as [im.ReadReports] answers it on a
+// :272-274, :463-485 at db91886c), as [im.ReadReports] answers it on a
 // Read (review II, R2-P4-nv-02).
 func readDenialStatus(ctx context.Context, dispatcher im.Dispatcher, rr im.ReadResult) contract.Status {
 	subject := contract.SubjectOf(ctx)
@@ -230,7 +230,7 @@ func (p *primingSource) next() (im.AttributeReport, bool) {
 		// Matter §10.6.5 — the controller infers "no change since
 		// cached" from the absence of reports for that cluster.
 		// Mirrors matter.js AttributeReadResponse.ts:69-85 at db91886c
-		// (the filters indexed) and :276-281, :366-385 (a cluster at its
+		// (the filters indexed) and :276-281, :367-386 (a cluster at its
 		// filter's version skipped). Only a result that has a version is
 		// compared (ReadResult.HasDataVersion); every value, 0 and 1
 		// included, is an ordinary version (review II, decision 46).
@@ -315,8 +315,8 @@ func eventPathsForThisNode(ctx context.Context, paths []im.ConcreteEventPath) []
 }
 
 // primingEvents returns the EventReports of a priming report.
-// EventRequests handling — matter.js's ServerSubscription.ts:697-725 at
-// db91886c (#processAttributesAndEventsReport, mirrored here) runs the
+// EventRequests handling — matter.js's ServerSubscription.ts:677-705 at
+// db021da0 (#processAttributesAndEventsReport, mirrored here) runs the
 // request through EventReadResponse and emits its reports. Apple
 // Home's MTRDevice (`MTRDevice_Concrete`) transitions from
 // `Subscribing` to `InitialSubscriptionEstablished` only AFTER
@@ -340,8 +340,8 @@ func eventPathsForThisNode(ctx context.Context, paths []im.ConcreteEventPath) []
 // suppressStatuses leaves the concrete event paths' statuses out, as a
 // re-established subscription's priming report leaves its attribute
 // statuses out ([primingSource.suppressStatuses]): matter.js suppresses
-// both with one flag (ServerSubscription.ts:701-704 beside :647-650 at
-// db91886c; review II, R2-P6-wire-0510, N-rw3req-2).
+// both with one flag (ServerSubscription.ts:681-684 beside :647-650 at
+// db021da0; review II, R2-P6-wire-0510, N-rw3req-2).
 //
 // One EventFilterIB applies, the first for this node (matter.js
 // EventReadResponse.ts:68-77; review 2026-11 W2-wire-05);
@@ -540,8 +540,8 @@ func (b *Bridge) teardownForSubscribe(src net.Addr, requestHdr *message.Header, 
 	// Mirrors matter.js packages/node/src/node/server/
 	// InteractionServer.ts:652-670 at db91886c: only on a session
 	// with a fabric (`fabric !== undefined && !keepSubscriptions`,
-	// :647), matching on the peer address, (fabric, peerNodeID) (the
-	// walk at :648-658). On a session without a fabric (PASE) nothing
+	// :652), matching on the peer address, (fabric, peerNodeID) (the
+	// walk at :653-663). On a session without a fabric (PASE) nothing
 	// is torn down.
 	if fabricIndex == 0 {
 		return
@@ -605,7 +605,7 @@ func latestEventNumber(reports []im.EventReport) (datatype.EventNumber, bool) {
 // names the peer there; only a frame of the unsecured session, which has
 // no subject, is attributed to its header's source node id. matter.js
 // takes the session's identity, never the header: InteractionServer.ts:652,
-// :651 (PeerAddress.is(sess.peerAddress, session.peerAddress)) and :723 at
+// :656 (PeerAddress.is(sess.peerAddress, session.peerAddress)) and :728 at
 // db91886c. Review II, R2-P1-req2-02.
 func subscriptionPeerNodeID(requestHdr *message.Header, subjectNodeID datatype.NodeID) datatype.NodeID {
 	if requestHdr.SessionID == 0 && requestHdr.HasSourceNodeID {

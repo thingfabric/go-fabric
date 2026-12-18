@@ -250,7 +250,7 @@ func TestUnobservedReadsAreNullOnlyWhereTheDefinitionAllows(t *testing.T) {
 // broadcasts the changes of a behavior's state, a quieter property's when
 // its QuietEvent emits and a changes-omitted one's never
 // (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:168-173,
-// :230-262 at db91886c); Voltage, ActiveCurrent, ActivePower and
+// :235-267 at db91886c); Voltage, ActiveCurrent, ActivePower and
 // Frequency are all of
 // the quieter quality (packages/model/src/standard/elements/
 // electrical-power-measurement.element.ts:54-55, :58-59, :70-71, :94-95).

@@ -21,7 +21,7 @@ import (
 
 // TestPresetWriteRules holds the remaining rules of matter.js
 // #validatePresetWriteRequest (ThermostatServer.ts:1842-1967 at db91886c),
-// #normalizePresets (:2001-2025) and #validatePresetCommit (:2032-2080) to
+// #normalizePresets (:1993-2017) and #validatePresetCommit (:2024-2072) to
 // their statuses and texts, on local writes.
 func TestPresetWriteRules(t *testing.T) {
 	t.Parallel()

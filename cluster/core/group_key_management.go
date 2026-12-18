@@ -48,7 +48,7 @@ type GroupKeyManagement struct {
 	// never leave a mixture of both lists (matter.js holds the datasource
 	// across a write's change and the commit's comparison,
 	// packages/node/src/behavior/state/managed/Datasource.ts:1554-1559 and
-	// :1446-1457 at db91886c). Groupcast's binding changes take it too
+	// :1662-1673 at db91886c). Groupcast's binding changes take it too
 	// (setGroupKeyMapping, removeGroupKeyMapping; review II,
 	// F-db021da0-42). It is taken before mu, never under it, and the store
 	// is called under it.
@@ -904,7 +904,7 @@ func (g *GroupKeyManagement) writeFabric(ctx context.Context) (datatype.FabricIn
 // It names the written attribute when it stored the
 // list — the fabric's bindings differed from the written ones. Bindings
 // equal to the held ones are not stored and leave the server's own
-// version (matter.js Datasource.ts:1672-1673, :1476-1492 at db91886c: an
+// version (matter.js Datasource.ts:1672-1673, :1692-1708 at db91886c: an
 // equal value is no change); the read, the comparison and the store hold
 // writeMu. The written order counts: the same bindings in another order
 // are a change (sameGroupKeyMap).

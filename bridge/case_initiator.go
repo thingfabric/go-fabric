@@ -294,7 +294,7 @@ func (b *Bridge) existingPeerSession(fabricIndex datatype.FabricIndex, peerNodeI
 // closing nor peer-lost, optionally of one channel type
 // (packages/protocol/src/peer/Peer.ts:572-592 at db91886c), the
 // requirement being that channel type: a required transport is the only
-// one considered (:369-376, :440-448). A registry without the activity
+// one considered (:374-381, :430-438). A registry without the activity
 // order falls back to the highest live id.
 func (b *Bridge) livePeerLink(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, req PeerSessionRequirement) (peerLink, bool) {
 	b.mu.RLock()
@@ -366,7 +366,7 @@ type initiatedExchange struct {
 // of a response by that destination node id ("Responses include our
 // ephemeral initiator nodeId as destNodeId",
 // packages/protocol/src/protocol/ExchangeManager.ts:305-311 at db91886c) and
-// the exchange inside it (:398-401), as the responder side does here.
+// the exchange inside it (:397-400), as the responder side does here.
 func (b *Bridge) deliverInitiatedSecureChannel(hdr *message.Header, proto message.ProtocolHeader, payload []byte) bool {
 	op := mrp.SCOpcode(proto.Opcode)
 	if proto.Initiator || hdr.SessionID != 0 || op == mrp.StandaloneAckOpcode {

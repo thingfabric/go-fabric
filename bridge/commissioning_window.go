@@ -878,10 +878,10 @@ func (w *CommissioningWindow) OpenWindow(ctx context.Context, params core.OpenWi
 		// src/app/clusters/administrator-commissioning-server/AdministratorCommissioningLogic.cpp:65,
 		// :95 apply. matter.js caps the command at
 		// maximumCommissioningTimeout
-		// (packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:229-239
-		// at db91886c), the 15-minute STANDARD_COMMISSIONING_TIMEOUT by
+		// (packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:226-236
+		// at db021da0), the 15-minute STANDARD_COMMISSIONING_TIMEOUT by
 		// default (:283); its 48 h belong to the window the node opens
-		// itself (packages/protocol/src/protocol/DeviceCommissioner.ts:344-349).
+		// itself (packages/protocol/src/protocol/DeviceCommissioner.ts:309-314).
 		// Commissioned bridges use the standard 900-s cap.
 		maxTimeout = commissioningWindowMaxSecUncommissioned
 	}

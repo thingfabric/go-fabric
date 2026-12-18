@@ -541,7 +541,7 @@ func (t *outboundReliableTracker) forgetInstalled(sessionID datatype.SessionID) 
 //
 // Neither reference has the rule. matter.js has no table: the message
 // awaiting its acknowledgement and its timer are fields of the exchange
-// (packages/protocol/src/protocol/MessageExchange.ts:301 and :293 at
+// (packages/protocol/src/protocol/MessageExchange.ts:301 and :309 at
 // db91886c). connectedhomeip has a table for all sessions whose default
 // size happens to be the same number (src/messaging/ReliableMessageMgr.h:267,
 // src/lib/core/CHIPConfig.h:303-305 at 6170af84) and does not send a
@@ -597,7 +597,7 @@ const unsecuredEntryLifetime = 60 * time.Second
 //
 // The number is matter.js's: at most 30 non-closed exchanges per secure
 // session, the least recently active closed beyond it
-// (packages/protocol/src/protocol/ExchangeManager.ts:62, :578-595 at
+// (packages/protocol/src/protocol/ExchangeManager.ts:62, :587-604 at
 // db91886c), the bound [maxExchangesPerSession] keeps on the bridge's
 // exchange tables too.
 const secureExchangeLimit = 30
@@ -955,8 +955,8 @@ func (t *outboundReliableTracker) Untrack(sessionID datatype.SessionID, counter 
 // (ExchangeContext.cpp:470-475, :499-509, :261-270), and matter.js's PASE
 // pairing timeout closes the exchange without a cause, which goes on
 // retransmitting a message whose send still waits for its acknowledgement
-// (packages/protocol/src/session/pase/PaseServer.ts:127-131, :207-221;
-// packages/protocol/src/protocol/MessageExchange.ts:1187-1215, :937-943 at
+// (packages/protocol/src/session/pase/PaseServer.ts:127-131, :208-222;
+// packages/protocol/src/protocol/MessageExchange.ts:1187-1215, :959-965 at
 // db91886c).
 //
 // Session 0 only, and that initiator's only: exchange ids are the
@@ -964,7 +964,7 @@ func (t *outboundReliableTracker) Untrack(sessionID datatype.SessionID, counter 
 // to pick the same id stays, and so does one of another initiator's
 // handshake on the same exchange id (matter.js keeps each initiator's
 // exchanges in its own unsecured session, ExchangeManager.ts:307-311 and
-// :401 at db91886c).
+// :400 at db91886c).
 func (t *outboundReliableTracker) AbandonUnsecuredExchange(hk HandshakeKey) int {
 	cleared, _ := t.abandonUnsecuredExchange(hk)
 	return cleared
@@ -1084,7 +1084,7 @@ func (t *outboundReliableTracker) ack(key outboundKey, belongs func(*outboundEnt
 // ([Bridge.nextUnsecuredCounter]), so the counter alone names no
 // handshake. matter.js acts on an acknowledgement inside the exchange of
 // the unsecured session the message names
-// (packages/protocol/src/protocol/ExchangeManager.ts:305-311 and :398-401,
+// (packages/protocol/src/protocol/ExchangeManager.ts:305-311 and :397-400,
 // MessageExchange.ts:534-550 at db91886c); an acknowledgement of another
 // handshake's counter is stray there and is here.
 func (t *outboundReliableTracker) AckUnsecured(hk HandshakeKey, acked datatype.MessageCounter) bool {
@@ -1162,7 +1162,7 @@ type outboundTickResult struct {
 // error is surfaced via the result slice and counts as the transmission:
 // the entry keeps the backoff the sweep scheduled, so a failing socket
 // spends the retry budget on the MRP schedule, not at the pump's cadence.
-// Mirrors matter.js MessageExchange.ts:963-964 and :1008-1014 at db91886c
+// Mirrors matter.js MessageExchange.ts:963-964 and :1030-1036 at db91886c
 // (#retransmitMessage counts the retransmission before it sends, and a
 // failed send that is not SessionClosedError still runs
 // #initializeResubmission with the computed backoff).

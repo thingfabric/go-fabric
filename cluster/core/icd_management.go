@@ -1122,7 +1122,7 @@ func (s *ICDManagement) registerClient(ctx context.Context, req icddef.RegisterC
 	// The entry enters RegisteredClients only with a ClientType its enum
 	// defines: matter.js validates the entry as it enters the list state
 	// (IcdManagementServer.ts:572-583 at db91886c, ListManager.ts:367-374 and
-	// :428-432, the enum validator packages/node/src/behavior/state/validation/
+	// :416-428, the enum validator packages/node/src/behavior/state/validation/
 	// ValueValidator.ts:162-183 — UnknownEnumValueError,
 	// Status.ConstraintError (packages/protocol/src/action/errors.ts:99-103));
 	// its request schema holds the field to its type only

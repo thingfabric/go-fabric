@@ -54,7 +54,7 @@ import (
 // (overridden, nil for none): matter.js's OverriddenSuggestionId, a
 // stored field of the server's own state ("Stored, so the override stays
 // in effect after a restart while its entry is still current",
-// ThermostatServer.ts:163, :3178-3183 at db91886c). LoadSuggestions
+// ThermostatServer.ts:163, :3170-3175 at db91886c). LoadSuggestions
 // reports ok=false when nothing was saved; the server then starts with no
 // suggestions. store.ThermostatSuggestionStore implements it on the
 // module's store.
@@ -157,12 +157,12 @@ type suggestions struct {
 // suggestions. Mirrors matter.js ThermostatServer.ts:2253-2285 at
 // db91886c (#setupSuggestions): MaxThermostatSuggestions (0 is 5) below
 // its constraint ("min 5") refuses the start with [ErrFeatures]
-// (:2266-2271); the stored entries that name no preset are dropped with a
-// notice (:2273-2280) and the rest saved; MaxThermostatSuggestions is
-// raised to cover the stored entries (:2281-2286, #limitCoveringStored);
-// the unique ids continue after the largest stored one (:2287). The
-// stored override (OverriddenSuggestionId, :3183) is taken as stored: the
-// first re-evaluation ends it unless its entry is current (:2474-2475). A
+// (:2258-2263); the stored entries that name no preset are dropped with a
+// notice (:2265-2272) and the rest saved; MaxThermostatSuggestions is
+// raised to cover the stored entries (:2273-2278, #limitCoveringStored);
+// the unique ids continue after the largest stored one (:2279). The
+// stored override (OverriddenSuggestionId, :3175) is taken as stored: the
+// first re-evaluation ends it unless its entry is current (:2466-2467). A
 // store that fails to load or to save the pruned list refuses the start
 // with [ErrPresets], as the presets' does. The caller ran seedPresets.
 func (s *ThermostatServer) seedSuggestions(cfg ThermostatConfig) error {
@@ -298,7 +298,7 @@ func equalOverride(a, b *uint8) bool {
 //
 // The first call after a start that restored stored suggestions or an
 // override re-evaluates them, as matter.js does when the node comes online
-// (#nodeOnline, ThermostatServer.ts:393-403 at db91886c): expired entries
+// (#nodeOnline, ThermostatServer.ts:401-411 at b25ed960): expired entries
 // leave, the current one is followed or stays overridden. matter.js
 // re-evaluates there unconditionally (:407-410); Go skips the evaluation
 // of an empty list without an override, which changes nothing.
@@ -440,7 +440,7 @@ func suggestionRemoveRequest(fields any) (tdef.RemoveThermostatSuggestionRequest
 // matter.js ThermostatServer.ts:605-638 at db91886c
 // (addThermostatSuggestion): the field constraints first — a preset handle
 // longer than 16 bytes or a lifetime outside 30 to 1440 minutes is
-// CONSTRAINT_ERROR, matter.js's schema check (:609) —, then a Matter time
+// CONSTRAINT_ERROR, matter.js's schema check (:601) —, then a Matter time
 // that is not synchronised INVALID_IN_STATE, a handle that names no preset
 // NOT_FOUND, a full list RESOURCE_EXHAUSTED (expired entries count) and
 // an EffectiveTime more than 24 h ahead INVALID_COMMAND. The suggestion
@@ -480,8 +480,8 @@ func (s *ThermostatServer) handleAddThermostatSuggestion(ctx context.Context, fi
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "thermo: EffectiveTime %d is more than 24 h after %d", req.EffectiveTime.Value, now)
 	}
 	// The id is taken against the list as stored, expired entries
-	// included; they go after (matter.js ThermostatServer.ts:616, :637 at
-	// db91886c, pruning only in the re-evaluation, :2429-2432).
+	// included; they go after (matter.js ThermostatServer.ts:616, :629 at
+	// db91886c, pruning only in the re-evaluation, :2421-2424).
 	id := s.nextSuggestionIDLocked()
 	_, currentGone := s.removeExpiredLocked(now)
 	effective := now
@@ -582,7 +582,7 @@ func (s *ThermostatServer) nextSuggestionIDLocked() uint8 {
 }
 
 // reevaluateSuggestions re-evaluates the current suggestion. Mirrors
-// matter.js ThermostatServer.ts:2360-2469 at db91886c
+// matter.js ThermostatServer.ts:2368-2477 at b25ed960
 // (#reevaluateSuggestions, #determineCurrentSuggestion,
 // #setCurrentSuggestion): without a synchronised Matter time
 // CurrentThermostatSuggestion and the reason are null, the override stays
@@ -651,7 +651,7 @@ func (s *ThermostatServer) reevaluateSuggestions(ctx context.Context, tx *change
 // earliest EffectiveTime or ExpirationTime still ahead (0: none). written
 // is suggest.setpointWritten. Mirrors matter.js ThermostatServer.ts:2426-2469
 // at db91886c (#determineCurrentSuggestion, #setCurrentSuggestion), the
-// timer's times :2505-2510 (#restartSuggestionTimer). The caller holds
+// timer's times :2497-2502 (#restartSuggestionTimer). The caller holds
 // s.mu.
 func (s *ThermostatServer) determineCurrentLocked(now uint32, written bool) (follow []byte, reason *uint16, wake uint32) {
 	var current *tdef.ThermostatSuggestionStruct
@@ -766,7 +766,7 @@ func (s *ThermostatServer) trackOverrideLocked(handle []byte, setpointWrite bool
 // reevaluateOnPresetsChange removes the suggestions that name a preset the
 // presets no longer carry and re-evaluates. Mirrors matter.js
 // ThermostatServer.ts:2548-2557 at db91886c (#reevaluateOnPresetsChange,
-// called from the presets' commit, :1792-1794). The caller holds s.op.
+// called from the presets' commit, :1784-1786). The caller holds s.op.
 func (s *ThermostatServer) reevaluateOnPresetsChange(ctx context.Context, tx *changetx.Tx) {
 	if s.features&tdef.FeatureThermostatSuggestions == 0 {
 		return

@@ -481,7 +481,7 @@ func TestServeChunkedWriteRefusedWhole(t *testing.T) {
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts:66-73 at
 // db91886c) and the messenger answers it as a StatusResponse unless the
 // request suppressed its response (InteractionMessenger.ts:459-461,
-// :317-322 at db91886c), as the device side does
+// :318-323 at db91886c), as the device side does
 // ([im.WriteResponse.Status]).
 func TestServeWriteEndedAtAnElement(t *testing.T) {
 	t.Parallel()
@@ -754,7 +754,7 @@ func (d *lazyDispatcher) AttributePathStatus(_ context.Context, subject contract
 // behind it are read, the next only after the peer's StatusResponse — and
 // each path is read once. matter.js fills a message from the read
 // response's generator and awaits the chunk's send before it pulls
-// further (InteractionMessenger.ts:471-511, :555 at db91886c).
+// further (InteractionMessenger.ts:471-511, :556 at db91886c).
 func TestServeReadGeneratesChunkByChunk(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

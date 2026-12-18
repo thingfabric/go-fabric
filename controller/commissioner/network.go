@@ -22,8 +22,8 @@ import (
 )
 
 // The network steps of the flow (steps 16 and 17). Mirrors matter.js
-// packages/protocol/src/peer/ControllerCommissioningFlow.ts:1638-2071 at
-// db91886c with its helpers (:910-1090, #scanNetworks :1976-2008) and
+// packages/protocol/src/peer/ControllerCommissioningFlow.ts:1542-1975 at
+// db021da0 with its helpers (:910-1090, #scanNetworks :1976-2008) and
 // constants (:293, :305-306).
 
 // WiFiNetwork are the credentials of the Wi-Fi network the device is to

@@ -234,7 +234,7 @@ func (r *otaRig) updateDone() bool {
 // a BDX download, the apply request and the applied notification — and the
 // device runs the new version (OtaTest.ts:262 at db91886c, "Successfully
 // processes a software update", the download followed by the
-// applyUpdateRequest at :102 and :171). It is the end-to-end proof of brief
+// applyUpdateRequest at :273 and :342). It is the end-to-end proof of brief
 // CM §1.4. The provider reports the states in their order: the final
 // BlockAckEof marks the download finished — WaitForApply — before the
 // ApplyUpdateRequest that follows it is served (issue 462).

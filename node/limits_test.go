@@ -74,7 +74,7 @@ func TestLimitsAttributes(t *testing.T) {
 // MaxInterval is granted Limits.SubscriptionMaxInterval, one hour when it is
 // zero (subscription.DefaultMaxIntervalCeilingSeconds) — matter.js
 // subscriptionOptions.maxInterval and MAX_INTERVAL_PUBLISHER_LIMIT
-// (ServerSubscription.ts:70, :314-344 at db91886c).
+// (ServerSubscription.ts:70, :317-347 at db91886c).
 //
 // The subtests run one after the other: a fake site clock moves only while
 // the process is quiet (holdSite).

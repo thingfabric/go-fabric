@@ -101,7 +101,7 @@ type OperationalCredentials struct {
 	// csrSessionId !== session.id guard of addNoc per Matter §11.18.7.5.5
 	// (OperationalCredentialsServer.ts:241-246 at db91886c). UpdateNOC
 	// compares no session: its CSR is consumed by any session of the
-	// fail-safe's fabric (matter.js updateNoc, :317-388, reads no
+	// fail-safe's fabric (matter.js updateNoc, :318-389, reads no
 	// csrSessionId; review II, Fable R3-1).
 	pendingCSRSession any
 
@@ -927,7 +927,7 @@ func (o *OperationalCredentials) prepareFreshFailSafe(ctx context.Context) (remo
 // rollback could not remove) is rolled back best-effort — a start would
 // remove it — and the CSR key and pending root go. Mirrors matter.js
 // FailsafeContext.completeCommission, which persists the fabric and
-// closes the context (FailsafeContext.ts:145-147, :155 at db91886c).
+// closes the context (FailsafeContext.ts:145-147, :159 at db91886c).
 func (o *OperationalCredentials) commitFailSafe(ctx context.Context, complete func(commit func(ctx context.Context) error)) {
 	var (
 		added, updated []store.FabricRecord
@@ -2482,12 +2482,12 @@ func verifyAddNOCCert(req addNOCRequest, pendingKey, root, rootDER []byte, exist
 	// public key compared with the fail-safe's key pair before the chain
 	// is verified: a NOC for another key is InvalidPublicKey whatever its
 	// chain, unless its CATs already make it InvalidNOC. Mirrors matter.js
-	// db91886c packages/protocol/src/fabric/Fabric.ts:623-625
+	// db021da0 packages/protocol/src/fabric/Fabric.ts:614-616
 	// (#verifyOperationalCert, `Bytes.areEqual(ellipticCurvePublicKey,
 	// this.#keyPair.publicKey)` → PublicKeyError) before :618-624 (the
 	// chain), after Noc.fromTlv (:602-605) — a NOC that does not decode is
 	// InvalidNOC — and CaseAuthenticatedTag.validateNocTagList (:610-612, a
-	// ValidationError → InvalidNOC, OperationalCredentialsServer.ts:185-193).
+	// ValidationError → InvalidNOC, OperationalCredentialsServer.ts:184-192).
 	noc, err := mattercert.Decode(req.NOCValue)
 	if err != nil {
 		return addNOCValidated{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: err.Error()}, nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
@@ -2985,7 +2985,7 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	// Track a NodeID change on the operational mDNS instance. The old
 	// <compressedID>-<oldNodeID> record must be withdrawn explicitly — a
 	// republish alone leaves it answering until TTL. Mirrors matter.js
-	// Fabric.ts:611-614, :636 (nodeId lifted from the new NOC) +
+	// Fabric.ts:611-614, :645 (nodeId lifted from the new NOC) +
 	// DeviceAdvertiser.ts:80-107 at db91886c (close the fabric's
 	// advertisement when nodeId changed, then re-advertise).
 	if noc.Subject.MatterNodeID != fab.NodeID {
@@ -3451,12 +3451,12 @@ func (o *OperationalCredentials) rollbackFailedNOC(ctx context.Context, fabricIn
 // nocVerificationFailure maps a failed NOC chain verification to its
 // NOCResponse: a matter-node-id outside the operational range is
 // InvalidNodeOpId, every other certificate failure InvalidNOC. Mirrors
-// matter.js db91886c packages/node/src/behaviors/operational-credentials/
-// OperationalCredentialsServer.ts:180-184 (#mapNocErrors:
+// matter.js 0ceb202d packages/node/src/behaviors/operational-credentials/
+// OperationalCredentialsServer.ts:179-183 (#mapNocErrors:
 // OperationalNodeIdError → InvalidNodeOpId, checked before the
 // CertificateError → InvalidNoc branch at :184-193), applied to addNoc
 // (:271-273) and updateNoc (:379-386) alike; the error is thrown by
-// packages/protocol/src/certificate/kinds/Noc.ts:86-88.
+// packages/protocol/src/certificate/kinds/Noc.ts:83-85.
 func nocVerificationFailure(err error) NOCResponse {
 	if errors.Is(err, mattercert.ErrNonOperationalNodeID) {
 		return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNodeOpId, DebugText: "NOC node id is not an operational node id: " + err.Error()}

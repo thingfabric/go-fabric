@@ -57,7 +57,7 @@ type DataVersionReader interface {
 // (Check, CheckACL) and the
 // access passes of matter.js at db91886c — a write's
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:222-225 and
-// :236-241, an invoke's CommandInvokeResponse.ts:257-260 and :273-279. chip
+// :243-248, an invoke's CommandInvokeResponse.ts:257-260 and :273-279. chip
 // src/app/WriteHandler.cpp:770 at 6170af84 says "Execute the ACL Access
 // Granting Algorithm before existence checks" — the IM gate calls this
 // BEFORE attribute dispatch.
@@ -317,7 +317,7 @@ type WriteResult struct {
 // specserver.Server names a sibling its Sink set inside the write. An empty Changed is a write that changed nothing: no
 // DataVersion advance and no report. It is matter.js's per-commit change
 // list (packages/node/src/behavior/state/managed/Datasource.ts:1692-1700
-// at db91886c, a name noted only when its value differs; :1319, the list
+// at db91886c, a name noted only when its value differs; :1527, the list
 // handed on), carried in the result instead of an observer.
 type WriteCommit struct {
 	Changed []datatype.AttributeID

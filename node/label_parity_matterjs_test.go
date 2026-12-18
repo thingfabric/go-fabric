@@ -397,7 +397,7 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 		// matter.js answers an ADD not preceded by a write path to the same
 		// attribute in the same interaction BUSY, as chip does
 		// (packages/node/src/node/server/InteractionServer.ts:516-536 at
-		// db91886c, previousProcessedAttributePath :456-458); im/write.go
+		// db91886c, previousProcessedAttributePath :461-463); im/write.go
 		// keeps the same marker (issue 438, findings T3-P3-1 closed).
 		lp := userLabelPair(t, 0)
 		lp.replaceAll(t, userLabels(2))

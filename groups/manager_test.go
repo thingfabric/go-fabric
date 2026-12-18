@@ -307,7 +307,7 @@ func TestDecodeRejections(t *testing.T) {
 }
 
 // TestDecodeReportsAnInvalidMapping pins matter.js GroupSession
-// .decodeWithCandidateKeys at db91886c (GroupSession.ts:430-434, :458-461):
+// .decodeWithCandidateKeys at db91886c (GroupSession.ts:430-434, :459-462):
 // a candidate whose key opens the message fails when GroupKeyMap maps the
 // message's group to a key set without that key; with no other candidate
 // the message is refused, naming the candidate's fabric and the group it

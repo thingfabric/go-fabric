@@ -445,7 +445,7 @@ func TestScenesRecallThroughTheServersApplier(t *testing.T) {
 // ScenesManagementServer.ts:234-243 at db91886c
 // (#assertSceneCommandParameter, which all eight commands call): a group
 // message whose GroupID is 0 fails with INVALID_COMMAND and changes
-// nothing — CopyScene for either of its groups (:491-499); a unicast
+// nothing — CopyScene for either of its groups (:497-505); a unicast
 // command on group 0 and a group message on a known group run.
 func TestScenesGroupZeroIsRefusedInAGroupSession(t *testing.T) {
 	t.Parallel()

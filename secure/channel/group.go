@@ -42,15 +42,15 @@ const privacyHeaderOffset = 4
 // matter.js GroupSession.encode (GroupSession.ts:298-326 at db91886c) line
 // by line:
 //
-//   - :300-303 the header must name a destination group and a source node
+//   - :301-304 the header must name a destination group and a source node
 //     id ([ErrNotGroupHeader], [ErrSourceNodeMismatch]);
-//   - :305 headerBytes = MessageCodec.encodePacketHeader(packetHeader) —
+//   - :306 headerBytes = MessageCodec.encodePacketHeader(packetHeader) —
 //     [message.Header.MarshalPacket], with its group constraint;
-//   - :306 securityFlags = headerBytes[3];
-//   - :309 nonce = Session.generateNonce(securityFlags, messageId,
+//   - :307 securityFlags = headerBytes[3];
+//   - :310 nonce = Session.generateNonce(securityFlags, messageId,
 //     header.sourceNodeId) — the 13-byte nonce of Matter §4.7.1.1 with the
 //     header's source node id (below);
-//   - :310 ciphertext = crypto.encrypt(operationalGroupKey, payload,
+//   - :311 ciphertext = crypto.encrypt(operationalGroupKey, payload,
 //     nonce, headerBytes) — AES-CCM, the unobfuscated header bytes as AAD.
 //
 // The header is the one the caller built (sessionId already the group

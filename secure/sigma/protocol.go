@@ -471,8 +471,8 @@ func (r *Responder) SessionID() datatype.SessionID {
 // verified) and carried a valid ephemeral key — so a Sigma1 that starts
 // no handshake stakes nothing (review II, R2-P3-dr-dev-08): matter.js
 // takes the id after the destination check and the key agreement
-// (packages/protocol/src/session/case/CaseServer.ts:237, :266 at
-// db91886c) and, resuming, after the resume MIC decrypted (:161-173).
+// (packages/protocol/src/session/case/CaseServer.ts:237, :264 at
+// db91886c) and, resuming, after the resume MIC decrypted (:163-175).
 //
 // matter.js takes the responder session id inside each Sigma1
 // handling (packages/protocol/src/session/case/CaseServer.ts:266
@@ -928,8 +928,8 @@ func (r *Responder) processSigma1Locked(sigma1Bytes []byte) (_ Sigma2, err error
 		// acknowledged
 		// (packages/protocol/src/protocol/MessageExchange.ts:514-524 at
 		// db91886c; the retransmission sent in the acknowledgement's
-		// place is for BDX alone, :580-583), and a message whose id the
-		// pending reply acknowledges gets that reply again (:512-520).
+		// place is for BDX alone, :593-596), and a message whose id the
+		// pending reply acknowledges gets that reply again (:525-533).
 		return r.sigma2, nil
 	}
 	// Any other Sigma1 — a different one, or any once the handshake
@@ -939,10 +939,10 @@ func (r *Responder) processSigma1Locked(sigma1Bytes []byte) (_ Sigma2, err error
 	// any more (review II, R2-P4-fr-sec-01). matter.js never sends the
 	// first Sigma2 again: on the handshake's live exchange the message
 	// is a duplicate or a flow error (MessageExchange.ts:514-524,
-	// :521-534 at db91886c), and once that exchange is gone
+	// :534-547 at db91886c), and once that exchange is gone
 	// (CaseServer.ts:97-100) the CASE server begins afresh with a new
 	// random and key pair (packages/protocol/src/session/case/CaseServer.ts:62-64,
-	// :102-146, :236, :241). Apple Home opens new CASE sessions on the
+	// :104-148, :234, :239). Apple Home opens new CASE sessions on the
 	// SAME ExchangeID after CommissioningComplete (the iCloud Hub
 	// Companion fabric grafts onto the existing exchange).
 	//

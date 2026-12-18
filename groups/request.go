@@ -81,7 +81,7 @@ func groupRequestEncoding(opts RequestOptions) im.RequestEncoding {
 // logInvoke logs a group invoke as it leaves, naming the group and the
 // multicast address it goes to. Mirrors matter.js packages/protocol/src/
 // action/client/ClientInteraction.ts:513-526 at db91886c, which logs every
-// invoke at info, and peerAddressDiagnostic (:86-95), which adds the group
+// invoke at info, and peerAddressDiagnostic (:105-114), which adds the group
 // and the destination for a group session; the path has no endpoint
 // (matter.js prints "*.onOff.on") and suppressResponse is set.
 func (s *Sender) logInvoke(path im.WildcardCommandPath) {

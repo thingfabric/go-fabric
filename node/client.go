@@ -148,7 +148,7 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 	}
 	// One resumption record per peer for both roles: the store's, which
 	// the CASE responder reads and writes (review II, R2-P5-port-06,
-	// F-db021da0-19; matter.js SessionManager.ts:263, :896-908 at
+	// F-db021da0-19; matter.js SessionManager.ts:263, :988-1000 at
 	// db91886c). A node restarted resumes with a bound peer.
 	cs.resumption = handshake.NewStoreResumption(n.st)
 	pctx := peer.Context{
@@ -451,7 +451,7 @@ func (n *Node) clientFabric(addr exchange.PeerAddress) (handshake.Fabric, bool) 
 // registers with its fabric whatever its role (NodeSession.ts:163-166),
 // the fabric's deletion force-closes them all (Fabric.ts:487-497) and
 // SessionManager deletes the fabric's resumption records
-// (SessionManager.ts:310-312, :537-552 at db91886c).
+// (SessionManager.ts:310-312, :583-598 at db91886c).
 //
 // A RemoveFabric invoked on one of the peer's own client-stack sessions
 // gets its response first: that peer is deleted once the response is out

@@ -247,7 +247,7 @@ func (h *commissioningHost) transition(ctx context.Context, window *bridge.Commi
 		// — matter.js allowBasicCommissioning builds the PASE server from
 		// the node's own passcode (DeviceCommissioner.ts:129-136 at
 		// db91886c) and #open advertises the configured discriminator
-		// (:236-256), the status BasicWindowOpen.
+		// (:269-289), the status BasicWindowOpen.
 		h.renewSalt(window)
 		h.attachPase(h.baseline)
 		if live {

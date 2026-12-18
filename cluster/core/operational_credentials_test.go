@@ -441,7 +441,7 @@ func TestOpcreds_CSRBindsToTheSessionIdentity(t *testing.T) {
 // fabric, whichever stack holds it; a session of another fabric is still
 // refused by the fail-safe check (ConstraintError). matter.js updateNoc
 // reads no csrSessionId (OperationalCredentialsServer.ts:318-389 at
-// db91886c; the fabric check at :355; review II, Fable R3-1).
+// db91886c; the fabric check at :356; review II, Fable R3-1).
 func TestOpcreds_UpdateNOCConsumesTheCSRFromAnySessionOfTheFabric(t *testing.T) {
 	t.Parallel()
 	type clientSession struct{ n int }

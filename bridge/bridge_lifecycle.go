@@ -560,9 +560,9 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	// Session farewell FIRST, while the listener can still ship the
 	// CloseSession StatusReports — without it controllers keep stale
 	// CASE sessions and show the bridge unresponsive for minutes after
-	// a restart. The order is matter.js's at db91886c: the runtime's
+	// a restart. The order is matter.js's at db021da0: the runtime's
 	// stop() (ServerNetworkRuntime.ts:427-498) ends the sessions
-	// (:456-459 prepareRuntimeShutdown → SessionManager.ts:1189-1205
+	// (:456-459 prepareRuntimeShutdown → SessionManager.ts:1097-1113
 	// closeAllSessions) before the exchanges and the transports close
 	// (:475-490). The CloseSession is this module's: closeAllSessions
 	// force-closes each session without one (the comment of

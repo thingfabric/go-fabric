@@ -150,8 +150,8 @@ func (r *Registry) cull(ctx context.Context) error {
 // (:382-388, the record's applyDevice); otherwise a new node is created
 // with id, or an allocated one when id is "" (:389; the id is the local
 // id a newly discovered node takes, matter.js Discovery.InstanceOptions.id,
-// packages/node/src/behavior/system/controller/discovery/Discovery.ts:272,
-// :355-357, :505-513 at db91886c — a found node keeps its own; an id
+// packages/node/src/behavior/system/controller/discovery/Discovery.ts:269,
+// :355-357, :505-513 at db021da0 — a found node keeps its own; an id
 // another node holds is [ErrConfig]; a given id is reserved, so no
 // allocation hands it out again). The host runs discovery.Scanner and hands
 // the device over; Commission commissions the node. A device known by its
@@ -159,7 +159,7 @@ func (r *Registry) cull(ctx context.Context) error {
 // (controller.DeviceAt) — is a supported input: it matches no node and a
 // new one is created, as matter.js's MatterController.commission hands
 // Peers.forDescriptor a descriptor of the known address only
-// (packages/matter.js/src/MatterController.ts:545-549 at db91886c) and
+// (packages/matter.js/src/MatterController.ts:545-549 at db021da0) and
 // RemoteDescriptor.is matches nothing on an absent identifier
 // (RemoteDescriptor.ts:37-50). A record that could not be saved returns
 // the node with [ErrNotPersisted]; it is in the registry all the same.

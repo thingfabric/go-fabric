@@ -89,7 +89,7 @@ type SubscribeOptions struct {
 	// keeps the values of one fabric view: those of interactions with its
 	// recorded filter, which adopts the default subscription's at Start and
 	// at [Node.SetDefaultSubscription] (ClientStructure.ts:357-404,
-	// :573-576 at db91886c).
+	// :587-590 at db91886c).
 	NoFabricFilter bool
 	// KeepSubscriptions keeps our other subscriptions with the peer
 	// (keepSubscriptions true); the default subscription replaces them.

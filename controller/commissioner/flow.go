@@ -38,8 +38,8 @@ import (
 
 // Timing of the flow. Mirrors matter.js
 // packages/protocol/src/peer/ControllerCommissioningFlow.ts:305
-// (DEFAULT_FAILSAFE_TIME = 1 min), :296 (CASE_RECONNECT_TIMEOUT = 5 min),
-// :299 (FAILSAFE_PROCESSING_MARGIN = 10 s) and :302
+// (DEFAULT_FAILSAFE_TIME = 1 min), :311 (CASE_RECONNECT_TIMEOUT = 5 min),
+// :314 (FAILSAFE_PROCESSING_MARGIN = 10 s) and :317
 // (FAILSAFE_MAX_SEND_TIME = 10 s) at db91886c.
 const (
 	DefaultFailSafeTime      = time.Minute
@@ -486,10 +486,10 @@ func (f *flow) afterStep(ctx context.Context, s step) (bool, error) {
 // reports whether it did. It skips the re-arm once the commissioning
 // session is closed — for example after the device left BLE for its
 // operational network, the Reconnect step then continuing over CASE.
-// Mirrors matter.js ControllerCommissioningFlow.ts:868-882
+// Mirrors matter.js ControllerCommissioningFlow.ts:835-849
 // (#reArmFailsafeBetweenSteps), called before a step with reArmFailsafe
 // (:385-393) and after a step that left less than half the failsafe
-// (:409-423) at db91886c.
+// (:409-423) at db021da0.
 func (f *flow) reArmFailsafeBetweenSteps(ctx context.Context) (bool, error) {
 	if s := f.interaction().Session(); s != nil && s.IsClosed() {
 		f.log.DebugContext(ctx, "matter.controller.commissioning.rearm_skipped", slog.String("reason", "session closed"))
@@ -534,7 +534,7 @@ func (f *flow) failsafeMayBeArmed() bool {
 
 // failsafeEnded records that the device confirmed the fail-safe's end,
 // by CommissioningComplete or by a zero expiry. matter.js then holds no
-// end time (ControllerCommissioningFlow.ts:2192 and :1104 at db91886c),
+// end time (ControllerCommissioningFlow.ts:2093 and :1104 at db021da0),
 // and a failure or a cancel owes no expiry.
 func (f *flow) failsafeEnded() {
 	f.mu.Lock()
@@ -1100,7 +1100,7 @@ func (f *flow) expiryOwed(failure error) bool {
 // only wait for its own timeout — but not a failed operational reconnect,
 // which reports that CASE could not be established while the
 // commissioning channel may still work (the top-level instanceof of
-// :1002).
+// :1055).
 func deviceStoppedResponding(failure error) bool {
 	if ce, ok := failure.(*CommissioningError); ok && ce.Kind == ErrOperativeConnectionFailed { //nolint:errorlint // the top-level instanceof of :1002
 		return false

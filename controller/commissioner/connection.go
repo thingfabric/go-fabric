@@ -107,8 +107,8 @@ type connection struct {
 
 // connectPASE attempts PASE with the candidates and returns the first
 // session established. Mirrors matter.js
-// packages/protocol/src/peer/CommissioningConnection.ts:61-255 at
-// db91886c:
+// packages/protocol/src/peer/CommissioningConnection.ts:60-250 at
+// db021da0:
 //
 //   - one Abort holds the budget (cfg.timeout) and the caller's ctx (:63);
 //   - the candidates are the devices' addresses in order (:86); one
@@ -136,7 +136,7 @@ type connection struct {
 // when no address is left, as connectedhomeip's SetUpCodePairer tries the
 // next address after any PASE failure (src/controller/SetUpCodePairer.cpp
 // :959-967 at 6170af84). matter.js drops every address of the device
-// (CommissioningConnection.ts:169-172 at db91886c), so a responder at any
+// (CommissioningConnection.ts:167-170 at db021da0), so a responder at any
 // address of the device — one a party on the link added to its host
 // record — decided for all of them. And an attempt that holds its
 // responder stops the scheduler for at most the delay; after it the next

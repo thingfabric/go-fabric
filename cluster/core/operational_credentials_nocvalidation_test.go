@@ -242,7 +242,7 @@ func TestUpdateNOC_DifferentFabricIDRejectedAsInvalidNOC(t *testing.T) {
 // updates the fabric row's NodeID via [store.Store.UpdateFabricNodeID]
 // and (b) fires onFabricWithdraw with the OLD (CompressedID, NodeID) so
 // the stale mDNS operational instance is retracted. Mirrors matter.js
-// Fabric.ts:611-614, :636 (nodeId lifted from the new NOC) +
+// Fabric.ts:611-614, :645 (nodeId lifted from the new NOC) +
 // DeviceAdvertiser.ts:80-107 at db91886c (close the fabric's advertisement
 // when nodeId changed, then re-advertise).
 func TestUpdateNOC_NewNodeIDUpdatesStoreAndFiresWithdraw(t *testing.T) {

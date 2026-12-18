@@ -736,7 +736,7 @@ func (s *ColorControlServer) writeChanged(ctx context.Context, attrID datatype.A
 	s.mu.Unlock()
 	// A change is reported to the server's listeners, as matter.js emits
 	// <attribute>$Changed when the write commits (#noteIfChanged queues it,
-	// Datasource.ts:1702-1708, and postCommit emits it, :1302-1317, at
+	// Datasource.ts:1702-1708, and postCommit emits it, :1510-1525, at
 	// db91886c).
 	if changed {
 		s.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), attrID)

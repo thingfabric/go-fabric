@@ -142,9 +142,9 @@ type Result struct {
 // ([CommandRequest.Path]), so path and payload cannot disagree. A nil req
 // is [ErrNoCommands].
 // Mirrors matter.js ClientInteraction.#invokeSingle
-// (ClientInteraction.ts:505-545) with InteractionClientMessenger
-// .sendInvokeCommand (interaction/InteractionMessenger.ts:1262-1310) at
-// db91886c:
+// (ClientInteraction.ts:487-527) with InteractionClientMessenger
+// .sendInvokeCommand (interaction/InteractionMessenger.ts:1206-1253) at
+// db021da0:
 //
 //   - a timed invoke first sends a TimedRequest and waits for its Success
 //     StatusResponse (:491-493, InteractionMessenger.ts:1440-1452);
@@ -210,7 +210,7 @@ func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, re
 //
 // Mirrors matter.js ClientInteraction.invoke (ClientInteraction.ts:725-728
 // at db91886c: "Copy instead of mutating the caller-owned request") with
-// inferLargeMessage (:111-127), which probes each command's schema for
+// inferLargeMessage (:130-146), which probes each command's schema for
 // effectiveQuality.largeMessage. matter.js skips a legacy command request,
 // which carries no model; here every command is named by its path, and a
 // path the snapshot does not model (a custom cluster) infers nothing.

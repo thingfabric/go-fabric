@@ -94,7 +94,7 @@ func TestFanWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 // rules hand the host whose value differs from the held one — and advances
 // the version once; the held value names nothing. Mirrors matter.js: a
 // commit names a property only when its value differs and advances once
-// (Datasource.ts:1692-1697, :1456-1457, :1319 at db91886c).
+// (Datasource.ts:1692-1697, :1672-1673, :1527 at db91886c).
 func TestFanWriteCommitNamesTheSiblings(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

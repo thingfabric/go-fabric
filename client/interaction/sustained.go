@@ -75,7 +75,7 @@ const NoJitter float64 = -1
 // sustainRetries)" (packages/protocol/src/action/client/ClientInteraction.ts:267-270),
 // "{ ...defaults, ...config }" (packages/general/src/net/RetrySchedule.ts:114-119)
 // at db91886c. matter.js sets that configuration per ClientInteraction
-// (ClientInteraction.ts:178, :1175), this module per request (review II,
+// (ClientInteraction.ts:178, :1176), this module per request (review II,
 // R3-api-3580, owner decision 566).
 func sustainRetries(req SubscribeRequest) RetrySchedule {
 	cfg, o := defaultSustainRetries, req.Retries

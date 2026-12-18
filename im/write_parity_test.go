@@ -204,7 +204,7 @@ func TestWriteParity_SuppressResponse(t *testing.T) {
 // field (Matter §10.6.5 tag 3): a WriteRequestMessage that sets tag 3
 // true MUST decode with MoreChunkedMessages==true so the dispatch
 // layer can enforce the chunked-write InvalidAction rules
-// (InteractionServer.ts:415-420, :419-424 at db91886c).
+// (InteractionServer.ts:415-420, :424-429 at db91886c).
 func TestWriteParity_MoreChunkedMessages_Preserved(t *testing.T) {
 	t.Parallel()
 	enc := tlv.NewEncoder()

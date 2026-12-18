@@ -250,7 +250,7 @@ func statusOf(err error) contract.Status {
 // the requester's fabric and node) and answers FAILURE — or the error's
 // own IM status when it carries one — without a DataVersion bump. Mirrors
 // matter.js db91886c DoorLockServer.ts:1033-1038 (hardwareFailureReason
-// :1605-1624 picks Unspecified for an error that is not a
+// :1610-1629 picks Unspecified for an error that is not a
 // LockOperationFailedError); matter.js answers FAILURE in both cases.
 func TestDoorLockServer_InvokeErrorEmitsLockOperationError(t *testing.T) {
 	t.Parallel()

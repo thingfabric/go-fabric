@@ -21,7 +21,7 @@ import (
 
 // TestParityConstants: matter.js packages/protocol/src/peer/ at db91886c —
 // ControllerCommissioningFlow.ts:305-317, ControllerCommissioner.ts:125,
-// :264, :603-604, :706 and CommissioningConnection.ts:36.
+// :282, :674-675, :763 and CommissioningConnection.ts:36.
 func TestParityConstants(t *testing.T) {
 	t.Parallel()
 	rows := []struct {

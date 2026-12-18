@@ -367,7 +367,7 @@ func TestChunkedWriteInTimedWindowParity(t *testing.T) {
 // write only its writes, MoreChunkedMessages and SuppressResponse are read
 // (InteractionServer.ts:587-589 at db91886c): its Timed flag is not judged
 // again, and a SuppressResponse on it ends the interaction with
-// INVALID_ACTION, itself suppressed, the chunk not applied (:594-599).
+// INVALID_ACTION, itself suppressed, the chunk not applied (:599-604).
 func TestWriteContinuationChunkParity(t *testing.T) {
 	t.Parallel()
 	chunk := func(v uint16, more, suppress, timed bool) im.WriteRequest {
@@ -419,8 +419,8 @@ func TestWriteContinuationChunkParity(t *testing.T) {
 // initiator message, on an exchange this node did not open, is not served
 // — matter.js opens an exchange for a protocol handler only for an
 // initiator message and otherwise acknowledges and ignores it
-// (packages/protocol/src/protocol/ExchangeManager.ts:456-461, :496-507 at
-// db91886c; the standalone acknowledgement at :502, sent at once). The
+// (packages/protocol/src/protocol/ExchangeManager.ts:462-467, :496-507 at
+// db021da0; the standalone acknowledgement at :502, sent at once). The
 // acknowledgement is the one message the bridge sends for it, and it goes
 // out when the request is ignored, not after the pump's grace window.
 func TestNonInitiatorRequestIgnoredParity(t *testing.T) {

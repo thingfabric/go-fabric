@@ -142,7 +142,7 @@ type Record struct {
 	AdvertisedIntervals *AdvertisedIntervals
 	// TCPUnsupported is set when a TCP session reported no TCP server
 	// support (CommissioningClient.ts:1218-1223): the peer's descriptor flag,
-	// saved with it (:737, :761 at db91886c).
+	// saved with it (:830, :854 at db91886c).
 	TCPUnsupported bool
 	// TCPSupport is the announced transports bitmap (T), nil when unknown
 	// (:1080-1084).
@@ -567,7 +567,7 @@ const (
 // from 0 to an hour, SAT whole milliseconds from 1 to 65535 ("DiscoveryData
 // treats an SAT of 0 as absent, so a stored 0 must not apply either"),
 // which RemoteDescriptor applies both into the long form and out of it
-// (RemoteDescriptor.ts:119, :223-227).
+// (RemoteDescriptor.ts:119, :239-243).
 func advertisable(ai AdvertisedIntervals) *AdvertisedIntervals {
 	keep := func(v *time.Duration, lowest, highest time.Duration) *time.Duration {
 		if v == nil || *v%time.Millisecond != 0 || *v < lowest || *v > highest {
@@ -606,11 +606,11 @@ func (r Record) device() *Device {
 }
 
 // applyDevice refreshes the record from a commissionable device the
-// scanner found — RemoteDescriptor.toLongForm (RemoteDescriptor.ts:183-261)
+// scanner found — RemoteDescriptor.toLongForm (RemoteDescriptor.ts:167-245)
 // over the device: discovered now (:191-193); the TTL unknown, so it is
-// [DefaultTTL] at expiry (Peers.ts:1014-1021) — as in matter.js, whose
+// [DefaultTTL] at expiry (Peers.ts:998-1005) — as in matter.js, whose
 // scanner states no TTL on a commissionable device or its addresses
-// (CommissionableMdnsScanner.ts:470-496, IpService.ts:316 at db91886c); the
+// (CommissionableMdnsScanner.ts:470-496, IpService.ts:316 at db021da0); the
 // addresses only when there are any (:199-201), each discovered now; the
 // instance id (:203-205), the host (:210-212), the TXT keys (applyTXT),
 // the discriminator and commissioning mode (:236-242).

@@ -32,7 +32,7 @@ import (
 // INTENTIONALLY_ENABLED table of matter.js
 // packages/node/test/behavior/cluster/ClusterBehaviorFeaturesTest.ts:28-38
 // at db91886c and the walk that holds every published behaviour to it
-// (:201-232): the nine default servers that enable features of their own
+// (:310-341): the nine default servers that enable features of their own
 // enable exactly those (none of the features is mandatory by conformance).
 // Each row is read off the FeatureMap of the server the node and the
 // device kit build by default — root, a light's Groups and

@@ -117,7 +117,7 @@ func (r *Registry) pushLabel(ctx context.Context, n *Node) error {
 // its next start, when the reconciliation runs again on its first
 // SubscriptionAlive — matter.js CommissioningController.updateFabricLabel
 // (packages/matter.js/src/CommissioningController.ts:998-1045 at
-// db91886c): the fabric's setLabel (MatterController.ts:798-800), then
+// db021da0): the fabric's setLabel (MatterController.ts:797-799), then
 // validateAndUpdateFabricLabel for each connected node (:953-992), an
 // offline node updated on its next connection. matter.js returns after
 // the first connected node it updated (:1008-1010); every connected node

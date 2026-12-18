@@ -608,8 +608,8 @@ func TestStopGroupNetworkingLeavesWithoutTheLock(t *testing.T) {
 // attribute a member endpoint's commit changed is marked for the
 // subscription that covers it, and a non-member's is not. matter.js writes
 // a group path through the same commit as any write and broadcasts its
-// change list (AttributeWriteResponse.ts:82-85, :125-149, :278-296,
-// :326-361 → :433-435; Datasource.ts:1672-1673, :1319 at db91886c).
+// change list (AttributeWriteResponse.ts:75-78, :125-149, :278-296,
+// :326-361 → :433-435; Datasource.ts:1456-1457, :1319 at db021da0).
 func TestGroupWriteReachesASubscriber(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

@@ -349,7 +349,7 @@ func (*checkingStatusOrderDispatcher) AttributePathStatus(_ context.Context, sub
 // than once — a path whose status the checker or the access gate decides
 // is not read at all. matter.js decides a concrete path's status from the
 // model and access (AttributeReadResponse.ts:250, :255-270, :272 at
-// db91886c) and reads its value once, in the producer (:283-308).
+// db91886c) and reads its value once, in the producer (:283-309).
 func TestReadReportsStatusesFirstReadsEachPathOnce(t *testing.T) {
 	t.Parallel()
 	at := func(cluster datatype.ClusterID, attr datatype.AttributeID) ConcreteAttributePath {

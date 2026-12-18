@@ -65,8 +65,8 @@ const (
 // !writable.
 //
 // Mirrors matter.js limits.writable
-// (packages/protocol/src/action/server/AccessControl.ts:523 at db91886c) as
-// AttributeWriteResponse.ts:238 (concrete write) and :331 (wildcard write)
+// (packages/protocol/src/action/server/AccessControl.ts:523 at db021da0) as
+// AttributeWriteResponse.ts:231 (concrete write) and :331 (wildcard write)
 // consume it.
 func AttributeWritable(clusterID datatype.ClusterID, attrID datatype.AttributeID) (writable, known bool) {
 	if attrID >= globalAttributeFirst && attrID <= globalAttributeLast {
@@ -96,7 +96,7 @@ func AttributeWritePrivilege(clusterID datatype.ClusterID, attrID datatype.Attri
 // into attributeReadPrivileges), View when it names none higher. Mirrors
 // AccessControl(attribute).limits.readLevel, which matter.js authorizes
 // every read against (packages/protocol/src/action/server/AttributeReadResponse.ts:272,
-// :410 at db91886c).
+// :411 at db91886c).
 func AttributeReadPrivilege(clusterID datatype.ClusterID, attrID datatype.AttributeID) datatype.Privilege {
 	if p, ok := attributeReadPrivileges[clusterID][attrID]; ok {
 		return p

@@ -77,8 +77,8 @@ func booleanFieldRequest(t *testing.T, msg, bad string) []byte {
 
 // booleanFieldCases is every boolean field of the four request decoders:
 // TlvReadRequest.ts:30, TlvSubscribeRequest.ts:21, :39,
-// TlvInvokeRequest.ts:23, :22, TlvWriteRequest.ts:22, :21, :25,
-// TlvAttributePath.ts:21 and TlvEventPath.ts:22 at db91886c, each a
+// TlvInvokeRequest.ts:19, :22, TlvWriteRequest.ts:18, :21, :25,
+// TlvAttributePath.ts:21 and TlvEventPath.ts:22 at db021da0, each a
 // TlvBoolean.
 var booleanFieldCases = []struct{ msg, field string }{
 	{"invoke", "SuppressResponse"},
@@ -114,10 +114,10 @@ func decodeBooleanFieldRequest(msg string, data []byte) error {
 // TestRequestBooleanFieldOfAnotherTypeFailsTheDecode: a boolean request
 // field that carries another TLV type fails the decode with an error that
 // names no status, so the bridge answers it FAILURE, never reads it as
-// false. Mirrors matter.js at db91886c: TlvBoolean.ts:22-24 throws
+// false. Mirrors matter.js at db021da0: TlvBoolean.ts:22-24 throws
 // UnexpectedDataError for a non-boolean element, and
 // InteractionMessenger.handleRequest
-// (packages/protocol/src/interaction/InteractionMessenger.ts:345) answers
+// (packages/protocol/src/interaction/InteractionMessenger.ts:344) answers
 // an error that carries no status with Status.Failure (:425-460), as
 // SuppressResponseTest.ts:395 asserts for SuppressResponse. The
 // well-formed request of each message decodes (the control).

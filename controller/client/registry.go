@@ -764,11 +764,11 @@ func (r *Registry) fabricByIndex(index datatype.FabricIndex) *commissioner.Fabri
 
 // ForAddress is the node of peer address addr, created when there is none
 // — Peers.forAddress (Peers.ts:463-504 at db91886c): the address must be
-// on one of our fabrics (:459-461); the creation is serialized (:468-471);
-// a new node takes id when given (:477-483, :960; reserved, so no
+// on one of our fabrics (:464-466); the creation is serialized (:473-476);
+// a new node takes id when given (:482-488, :976; reserved, so no
 // allocation hands it out again) and an allocated one otherwise, joins
 // the registry and takes the address, bound to its peer but neither
-// started nor auto-subscribed (:487-495). A record that could not be saved
+// started nor auto-subscribed (:492-500). A record that could not be saved
 // returns the node with [ErrNotPersisted]; it is in the registry all the
 // same.
 func (r *Registry) ForAddress(addr PeerAddress, id string) (*Node, error) {

@@ -63,7 +63,7 @@ func (b *Bridge) authorizedEventReports(ctx context.Context, dispatcher im.Dispa
 // report is going out. Called through the manager's engine tick. Mirrors matter.js
 // packages/node/src/node/server/ServerSubscription.ts:543-560 at db91886c
 // (#sendUpdate takes the attribute filter and the events' minimum number
-// together) and :860-887, :926-936 (#iterateDataUpdate yields the
+// together) and :898-925, :964-974 (#iterateDataUpdate yields the
 // attributes, then the events, into one DataReport).
 func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscription, events []im.EventReport, takePaths func() []im.ConcreteAttributePath) {
 	if sub == nil || len(events) == 0 {
@@ -108,10 +108,10 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 	// attribute path does: one rule, both references' (owner decision 169,
 	// which replaced decision 145; review II, F-db021da0-8). matter.js
 	// sends the DataReport empty here
-	// (packages/node/src/node/server/ServerSubscription.ts:959-974 at
-	// db91886c, `suppressEmptyReport: onlyWithData`, false for the pass a
+	// (packages/node/src/node/server/ServerSubscription.ts:921-936 at
+	// db021da0, `suppressEmptyReport: onlyWithData`, false for the pass a
 	// change or the send interval starts, :198-200; the messenger omits it
-	// only with that flag set, InteractionMessenger.ts:795-797), and so
+	// only with that flag set, InteractionMessenger.ts:794-796), and so
 	// does connectedhomeip for a dirtied subscription whose pass encodes
 	// nothing, restarting both the min and the max interval
 	// (src/app/reporting/Engine.cpp:818-853, src/app/ReadHandler.cpp:352-362,

@@ -135,8 +135,8 @@ type ClusterServer interface {
 	// port (a Sink) the host is told writes through was called. Such a write
 	// advances no DataVersion and is reported to no subscriber, as matter.js
 	// advances a datasource's version only for a commit that changed a value
-	// (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-	// db91886c), tells no one of a commit that changed none (postCommit,
+	// (packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 at
+	// db021da0), tells no one of a commit that changed none (postCommit,
 	// :1287-1289), holds an equal value as no change (:1479, oldval ===
 	// newval or isDeepEqual) and notes a property in a commit's change list
 	// only when its value differs (:1476-1484). A list written as the list

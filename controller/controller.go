@@ -124,7 +124,7 @@ type Config struct {
 	// advertisement, say: matter.js's ScannerSet, which the commissioner
 	// walks after the commissioning steps succeeded
 	// (packages/protocol/src/peer/ControllerCommissioner.ts:339-359,
-	// :721-723 at db91886c). nil is none.
+	// :778-780 at db91886c). nil is none.
 	Scanners []CommissionedScanner
 	// Listen is the UDP address to listen on; "" is "[::]:0".
 	Listen string

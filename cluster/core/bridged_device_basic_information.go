@@ -569,10 +569,10 @@ func (b *BridgedDeviceBasicInformation) MatterRead(ctx context.Context, attrID d
 // It names the written attribute when the NodeLabel differs from the one
 // served — the comparison, made under the lock that stores it, that
 // advances the server's own version (matter.js Datasource.ts:1672-1673,
-// :1479 at db91886c) — and reports it to the change listeners with the
+// :1695 at db91886c) — and reports it to the change listeners with the
 // request's origin. A label equal to the one served is not stored and
 // reaches no listener (matter.js observes no equal field,
-// Datasource.ts:1406-1407 and :1479).
+// Datasource.ts:1406-1407 and :1695).
 func (b *BridgedDeviceBasicInformation) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	b.mu.RLock()
 	served := b.nodeLabelServedLocked()

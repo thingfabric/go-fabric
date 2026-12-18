@@ -18,7 +18,7 @@ import (
 // it, whatever another initiator sends on the same exchange id meanwhile:
 // matter.js keeps each initiator's exchanges, and their acknowledgements, in
 // that initiator's own unsecured session
-// (packages/protocol/src/protocol/ExchangeManager.ts:307-311 and :401 at
+// (packages/protocol/src/protocol/ExchangeManager.ts:307-311 and :400 at
 // db91886c); review II, R2-P3-lan-dev-07.
 func TestAckOfAnUnsecuredMessageGoesToItsInitiator(t *testing.T) {
 	t.Parallel()

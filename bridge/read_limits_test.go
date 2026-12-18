@@ -70,7 +70,7 @@ func TestReadRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing.T) {
 
 // TestSubscribeRequestAbovePathCeilingIsRejectedWithPathsExhausted is
 // the Subscribe twin (InteractionServer.ts:94 MAX_SUBSCRIBE_PATHS,
-// :635-641 at db91886c).
+// :640-646 at db91886c).
 func TestSubscribeRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

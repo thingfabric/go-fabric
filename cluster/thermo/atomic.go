@@ -604,16 +604,16 @@ func atomicAttributeName(attr datatype.AttributeID) string {
 }
 
 // precommitAtomic is an attribute's $AtomicChanging and store at commit
-// (AtomicWriteHandler.ts:298-312 at db91886c): Presets validated as
+// (AtomicWriteHandler.ts:298-312 at b25ed960): Presets validated as
 // staged against the stored presets (presets$AtomicChanging,
-// ThermostatServer.ts:1752-1754) and, on a normalised copy, refused when
+// ThermostatServer.ts:1760-1762) and, on a normalised copy, refused when
 // it removes a built-in or the active preset (#validatePresetCommit
 // :2032-2080, which matter.js runs in presets$AtomicChanged, :1983-1985);
 // Schedules held to the attribute's schema and validated again against
 // the stored schedules and the peer's pending Presets (schedules$AtomicChanging,
 // :2581-2591; the presets getter, :3196-3222), which are the Presets staged
 // in st: a peer holds at most one atomic write on the cluster
-// (AtomicWriteHandler.ts:178-185 at db91886c, in beginWrite),
+// (AtomicWriteHandler.ts:178-185 at b25ed960, in beginWrite),
 // so the pending value matter.js's getter finds for it
 // (pendingValueForAttributeAndPeer, :433-458) is this unit's. unit is the
 // commit's snapshot of the state's staged values.
@@ -648,9 +648,9 @@ func (s *ThermostatServer) precommitAtomic(unit atomicStaged, attr datatype.Attr
 
 // atomicChanged is an attribute's $AtomicChanged at commit, after every
 // staged attribute of the unit was staged (AtomicWriteHandler.ts:314-320
-// at db91886c): with MSCH, Presets refused when it drops a preset a
+// at b25ed960): with MSCH, Presets refused when it drops a preset a
 // schedule of the unit's transaction names (#validatePresetCommit,
-// ThermostatServer.ts:2024-2072; its schedules half :2048-2065) —
+// ThermostatServer.ts:2032-2080; its schedules half :2048-2065) —
 // schedules the unit's Schedules when they staged, nil for the stored
 // ones; Schedules refused when it drops a built-in or the active schedule
 // (schedules$AtomicChanged, :3009-3014, #validateScheduleCommit
@@ -744,7 +744,7 @@ func (s *ThermostatServer) stageAtomicAttribute(ctx context.Context, attrID data
 // pendingAtomicValue is the value the peer of ctx staged for attrID, if it
 // holds the attribute — matter.js pendingValueForAttributeAndPeer
 // (AtomicWriteHandler.ts:433-458 at db91886c), which the Presets and
-// Schedules getters consult (ThermostatServer.ts:3188-3214, :3244-3270).
+// Schedules getters consult (ThermostatServer.ts:3188-3214, :3236-3262).
 func (s *ThermostatServer) pendingAtomicValue(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	peer, ok := atomicPeerOf(ctx)
 	if !ok {

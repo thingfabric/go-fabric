@@ -180,7 +180,7 @@ func (s *Subscription) markDirty(path im.ConcreteAttributePath) {
 // Caller must hold s.mu.
 //
 // Mirrors matter.js's `#determineSendingIntervals` formula in
-// `packages/node/src/node/server/ServerSubscription.ts:273-295` at db91886c
+// `packages/node/src/node/server/ServerSubscription.ts:270-292` at db021da0
 //
 //	sendInterval = maxInterval / 2           // ideally half
 //	if sendInterval < 60 s:
@@ -201,8 +201,8 @@ func (s *Subscription) markDirty(path im.ConcreteAttributePath) {
 // Randomisation window (by-design):
 // matter.js adds `subscriptionRandomizationWindow * Math.random()` to
 // the max interval the send interval is taken from
-// (`packages/node/src/node/server/ServerSubscription.ts:329-346` at
-// db91886c, the term at :338; the send interval at :278) to
+// (`packages/node/src/node/server/ServerSubscription.ts:326-343` at
+// db021da0, the term at :338; the send interval at :278) to
 // distribute heartbeat traffic across a fleet of subscriptions that
 // share the same JS event loop. chip (`src/app/ReadHandler.cpp:769`)
 // does NOT apply any randomisation — it uses the negotiated
@@ -615,8 +615,8 @@ func (s *Subscription) requestPathIndex(p im.ConcreteAttributePath) int {
 // subscriber: it lowers the watermark to number and, when urgent — an
 // urgent path of the subscriber covers the event — asks for a report.
 // Mirrors matter.js ServerSubscription.ts:388-402 at db91886c
-// (#handleAddedEvents: the number is kept for every event, :392-394, and
-// #prepareDataUpdate runs only for an urgent one, :396-398); the minimum
+// (#handleAddedEvents: the number is kept for every event, :395-397, and
+// #prepareDataUpdate runs only for an urgent one, :399-401); the minimum
 // rather than the first number keeps a firing that lost a race to a later
 // one in the report.
 func (s *Subscription) queueEvent(number datatype.EventNumber, urgent bool) {
@@ -666,9 +666,9 @@ func (s *Subscription) eventUrgency(path im.ConcreteEventPath) (selected, urgent
 // Mirrors matter.js at db91886c: after a failed update it puts the
 // attribute filter back through #addOutstandingAttributes, which only
 // fills the set (packages/node/src/node/server/ServerSubscription.ts:630-640,
-// :346-357), sets the event number back (:582-584) and schedules nothing
-// — #prepareDataUpdate is called by the change handler (:380-382), an
-// urgent event (:396-398) and the send-interval timer (:480-484), not
+// :349-360), sets the event number back (:641-643) and schedules nothing
+// — #prepareDataUpdate is called by the change handler (:383-385), an
+// urgent event (:399-401) and the send-interval timer (:484-488), not
 // there. It reported the retry once MinIntervalFloor had elapsed since the
 // failed report (review II, F-db021da0-3).
 //

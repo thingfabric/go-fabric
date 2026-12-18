@@ -204,7 +204,7 @@ func TestBasicInfo_RestoresUseTheDefinition(t *testing.T) {
 // store refuses the value, the write fails and nothing served changes — no
 // value, no DataVersion advance, no report — as matter.js rolls the
 // transaction back when its store write fails (Datasource.ts:1424-1469,
-// :1329-1340 at db91886c). The host gets the store's error; a controller's
+// :1539-1550 at db91886c). The host gets the store's error; a controller's
 // write gets an error with no IM status, which the dispatcher answers
 // FAILURE.
 func TestBasicInfo_StoreFailureFailsTheWrite(t *testing.T) {

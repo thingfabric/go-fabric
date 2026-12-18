@@ -214,7 +214,7 @@ var defaultCASEConnectionTiming = Timing{
 // the start's error. It is never skipped: every commission that succeeds
 // starts the node, and one that fails earlier reports nothing after its
 // failed step, as matter.js reports nothing after a failure
-// (ControllerCommissioningFlow.ts:456-494 at db91886c).
+// (ControllerCommissioningFlow.ts:437-465 at db021da0).
 func (r *Registry) Commission(ctx context.Context, n *Node, o CommissionOptions) error {
 	return r.runFabricOperation(n, opCommission, func() error { return r.commission(ctx, n, o) })
 }
@@ -236,7 +236,7 @@ func (r *Registry) commission(ctx context.Context, n *Node, o CommissionOptions)
 	// A node found over BLE is located by its commissioning channel. In
 	// matter.js its addresses hold the peripheral as a NetworkAddress of
 	// type "ble" (CommissioningClient.ts:1018-1053 at db91886c), which passes
-	// the check above (:254-257); a Record's NetworkAddress is IP only, so the
+	// the check above (:268-271); a Record's NetworkAddress is IP only, so the
 	// channel stands for it.
 	if len(opts.Addresses) == 0 && opts.Channel == nil {
 		return fmt.Errorf("%w: cannot commission %s", ErrNotLocated, n.ID())
@@ -265,7 +265,7 @@ func (r *Registry) commission(ctx context.Context, n *Node, o CommissionOptions)
 	// CommissioningClient.commission, which sets peerAddress and
 	// commissionedAt (packages/node/src/behavior/system/commissioning/
 	// CommissioningClient.ts:338-340 at db91886c) before PeerSet.for
-	// (:330) (review II, R2-P6-err-2318).
+	// (:344) (review II, R2-P6-err-2318).
 	// A save that fails does not stop the flow: the device is ours, the
 	// node is bound and started, and [ErrNotPersisted] is returned at the
 	// end so the caller knows a restart would lose the node.

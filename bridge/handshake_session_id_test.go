@@ -19,7 +19,7 @@ import (
 // adapter whose handshake does not finish returns its id (review II,
 // R2-P3-lan-dev-02). matter.js routes only a PBKDFParamRequest or a Sigma1
 // that opens an exchange to its PASE and CASE servers
-// (packages/protocol/src/securechannel/SecureChannelProtocol.ts:121, :146 at
+// (packages/protocol/src/securechannel/SecureChannelProtocol.ts:121, :132 at
 // db91886c) and reserves no id before the session
 // (SessionManager.ts:627-644).
 //

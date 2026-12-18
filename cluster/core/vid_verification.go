@@ -223,11 +223,11 @@ func InvokeAttestationChallengeFromContext(ctx context.Context) []byte {
 // the invoke arrived on — the only challenge AttestationRequest, CSRRequest
 // and SignVIDVerificationRequest sign over. matter.js signs with the session
 // and nothing else: packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:114
-// and :148 (`certification.sign(session, …)`), :491
+// and :149 (`certification.sign(session, …)`), :492
 // (`this.context.session.attestationChallengeKey`),
 // packages/protocol/src/certificate/DeviceCertification.ts:149 at db91886c;
 // each of the three refuses a context without a secure session first
-// (`NodeSession.assert`, OperationalCredentialsServer.ts:106, :126, :482).
+// (`NodeSession.assert`, OperationalCredentialsServer.ts:106, :127, :483).
 // A request whose context names no challenge answers FAILURE: a challenge
 // held outside the session would be another session's.
 func invokeSessionChallenge(ctx context.Context, command string) ([]byte, error) {

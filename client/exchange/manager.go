@@ -33,13 +33,13 @@ import (
 // secure session keeps; opening one more closes the least recently active
 // one. Mirrors matter.js packages/protocol/src/protocol/ExchangeManager.ts:62
 // (MAXIMUM_CONCURRENT_OUTGOING_EXCHANGES_PER_SESSION = 30) and the
-// eviction of :551-566, :578-596 at db91886c; the unsecured session is
-// exempt (:579-582).
+// eviction of :560-575, :587-605 at db91886c; the unsecured session is
+// exempt (:588-591).
 const MaxConcurrentExchangesPerSession = 30
 
 // initiatedExchangeFlag sets an initiated exchange's table index apart
 // from a received exchange with the same id — matter.js
-// ExchangeManager.ts:171 (`exchangeId | 0x10000`) and :400 at db91886c.
+// ExchangeManager.ts:171 (`exchangeId | 0x10000`) and :399 at db91886c.
 const initiatedExchangeFlag uint32 = 0x10000
 
 // sessionIDUpperBound is the largest local session id; ids cycle through
@@ -840,8 +840,8 @@ type exchangeKey struct {
 // Initiate opens an exchange on s for protocol — matter.js
 // ExchangeManager.ts:169-180 (initiateExchangeForSession): the exchange id
 // is the next value of a counter that starts at random and wraps at
-// 0xFFFF (:794-808), skipping an id an open exchange this node started on
-// s still holds (#freeExchangeIdFor, :189-199 at db91886c), and the
+// 0xFFFF (:803-817), skipping an id an open exchange this node started on
+// s still holds (#freeExchangeIdFor, :188-198 at db91886c), and the
 // exchange is indexed apart from received ones.
 //
 // A session closed, released or lost to its peer takes no new exchange:
@@ -1074,7 +1074,7 @@ func (m *Manager) openSession(hdr *message.Header, body *[]byte, src route.Route
 
 // newInboundSession creates the unsecured session of a peer's initiating
 // message, keyed by the peer's source node id — matter.js
-// ExchangeManager.ts:307-311, :325-328 at db91886c
+// ExchangeManager.ts:307-311, :324-327 at db91886c
 // (createUnsecuredSession with the initiator's node id). A request without a source node id is dropped: the session
 // could not be told apart from another peer's.
 func (m *Manager) newInboundSession(hdr *message.Header, src route.Route) *Session {
@@ -1596,7 +1596,7 @@ func (m *Manager) seal(s *Session, proto message.ProtocolHeader, payload []byte,
 // the peer is told with a CloseSession while the keys still seal, and the
 // session closes ([Session.closeIfDeferred]). Mirrors matter.js
 // packages/protocol/src/session/NodeSession.ts:469-483
-// (#scheduleRolloverClose → initiateClose) with :367-376 and :384-391 at
+// (#scheduleRolloverClose → initiateClose) with :438-447 and :455-462 at
 // db91886c: the close is deferred while exchanges are active, and no
 // timer bounds the wait — an exchange ends by its own MRP retransmission
 // limit, its receive timeout or its caller's context. The device side is
@@ -1733,7 +1733,7 @@ func (m *Manager) handlePeerLoss(peer PeerAddress, cause error, registeredBefore
 
 // accept registers the exchange the peer opened with msg — matter.js
 // MessageExchange.fromInitialMessage and #addExchange
-// (ExchangeManager.ts:472-483, :551-566 at db91886c). A Sigma1 on an inbound
+// (ExchangeManager.ts:472-483, :560-575 at db91886c). A Sigma1 on an inbound
 // unsecured session that holds [maxInboundUnsecuredHandshakes] handshakes
 // already registers none and returns nil, as does a closed session
 // (R2-P6-conc-1809): the exchange enters the table first and the session
@@ -1766,13 +1766,13 @@ func (m *Manager) acceptAs(s *Session, msg *Message, countHandshake bool) *Excha
 // handleSecureChannel is the Secure Channel handler of a controller for an
 // exchange the peer opened on a secure session. Mirrors matter.js
 // packages/protocol/src/securechannel/SecureChannelProtocol.ts:30-88
-// (StatusReportOnlySecureChannelProtocol) at db91886c: an initial
+// (StatusReportOnlySecureChannelProtocol) at db021da0: an initial
 // StatusReport Success / CloseSession means the peer closed the session —
-// NodeSession.handlePeerClose (NodeSession.ts:406-410), the session lost
+// NodeSession.handlePeerClose (NodeSession.ts:335-339), the session lost
 // with a [PeerInitiatedCloseError] — and the exchange that carried it
 // closes, acknowledging it; any other initial StatusReport is ignored
 // (:69-77); a standalone ack ends there, unacknowledged as every
-// standalone ack (:43-45, MessageExchange.ts:562-565);
+// standalone ack (:43-45, MessageExchange.ts:549-552);
 // any other message is refused as unexpected (:46-49). Every branch closes
 // the exchange, so an ack the message asked for goes out.
 func (m *Manager) handleSecureChannel(x *Exchange, msg *Message) {

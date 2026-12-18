@@ -19,7 +19,7 @@ func wildcardPaths(n int) []ConcreteAttributePath {
 // acceptance ceiling on paths in one read / subscribe interaction:
 // matter.js InteractionServer.ts:93-94 MAX_READ_PATHS /
 // MAX_SUBSCRIBE_PATHS = 10 000, rejected with PathsExhausted at
-// :375-381 and :635-641 at db91886c. Attribute and event paths count together.
+// :375-381 and :640-646 at db91886c. Attribute and event paths count together.
 func TestValidateReadPaths_PathsExhaustedAboveCeiling(t *testing.T) {
 	t.Parallel()
 	if got := ValidateReadPaths(wildcardPaths(MaxReadPaths), nil); got != contract.StatusSuccess {

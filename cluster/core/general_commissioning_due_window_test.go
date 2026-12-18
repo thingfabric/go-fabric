@@ -145,7 +145,7 @@ func TestGencomm_CommissioningCompleteOnADueWindowCommitsNothing(t *testing.T) {
 // an administrator armed over CASE is left as it is (extend refuses
 // another fabric). Check and arm are one step. The re-arm keeps the
 // Breadcrumb, as matter.js re-arms with the current one
-// (GeneralCommissioningServer.ts:66, :117-119 at db91886c).
+// (GeneralCommissioningServer.ts:66, :118-120 at db91886c).
 func TestGencomm_PASEAutoArmReArmsThePASEFailSafe(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

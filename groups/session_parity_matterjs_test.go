@@ -108,7 +108,7 @@ func secureSessionUnmap(t *testing.T, m *Manager, st *memStore) {
 // key set GroupKeyMap maps to nothing: the key set is never tried, so
 // there is no candidate fabric, and the group is the plain header's id
 // without a fabric — none behind privacy (SecureSessionTest.ts:453-458,
-// :488-493 at db91886c).
+// :510-515 at db91886c).
 func secureSessionWantNoCandidate(t *testing.T, err error, group datatype.GroupID, hasGroup bool) {
 	t.Helper()
 	var rejected *DecodeError

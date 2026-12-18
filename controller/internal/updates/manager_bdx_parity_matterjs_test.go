@@ -132,10 +132,10 @@ func (h *messageRecorder) has(msg string) bool {
 	return slices.Contains(h.msgs, msg)
 }
 
-// TestManagerBDXLivenessParity ports OtaTest.ts:2378-2753 (the manager's
+// TestManagerBDXLivenessParity ports OtaTest.ts:1902-2286 (the manager's
 // half): a running transfer is the update's progress
 // (#triggerQueuedUpdate, #isTransferring, queuedUpdates;
-// SoftwareUpdateManager.ts:392-447, :931-1025 at db91886c).
+// SoftwareUpdateManager.ts:293-336, :931-1025 at db021da0).
 func TestManagerBDXLivenessParity(t *testing.T) {
 	t.Parallel()
 	length := uint64(6_000_000)

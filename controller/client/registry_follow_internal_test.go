@@ -16,8 +16,8 @@ import (
 
 // TestRegistryRecordFollowsDescriptorSave: the record follows every save
 // of the peer's descriptor, not only a new session — CommissioningClient
-// observes peer.updated (CommissioningClient.ts:836, #update :753-773 at
-// db91886c), which Peer.#save emits (Peer.ts:566-570).
+// observes peer.updated (CommissioningClient.ts:743, #update :753-773 at
+// db021da0), which Peer.#save emits (Peer.ts:576-580).
 func TestRegistryRecordFollowsDescriptorSave(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

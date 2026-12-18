@@ -145,7 +145,7 @@ func (s *ThermostatServer) presetRules() presetRules {
 // admits the handles the application states). issued are the handles this
 // write's normalisation issued. Each appended preset is checked in order:
 // its handle, scenario and name support, then the total and per-scenario
-// counts, then the duplicate name (:1913-1943 at db91886c), so an unknown
+// counts, then the duplicate name (:1905-1935 at db91886c), so an unknown
 // handle in an over-long list is NOT_FOUND and one more unnamed preset for
 // a full scenario RESOURCE_EXHAUSTED.
 func (r presetRules) validatePresetWrite(presets, old []tdef.PresetStruct, seeding bool, issued map[string]bool) error {
@@ -335,7 +335,7 @@ func (s *ThermostatServer) savePresets(ctx context.Context, presets []tdef.Prese
 // commit). The caller holds s.op; presets are the caller's and are
 // normalised in place. local is a local write: with MSCH, a preset a
 // stored schedule names cannot be removed (#validatePresetCommit,
-// ThermostatServer.ts:2024-2072; its schedules half :2048-2065 at db91886c); an atomic commit checked
+// ThermostatServer.ts:2024-2072; its schedules half :2040-2057 at db91886c); an atomic commit checked
 // that against its own unit's schedules before (atomicChanged).
 func (s *ThermostatServer) applyPresets(ctx context.Context, tx *changetx.Tx, presets []tdef.PresetStruct, local bool) error {
 	s.lockPersist()
@@ -469,9 +469,9 @@ func (s *ThermostatServer) setActivePresetHandle(ctx context.Context, tx *change
 // server. A handle that leaves the current thermostat suggestion's preset
 // overrides it. [ThermostatServer.SetActivePresetHandle] sets the handle
 // alone. Mirrors matter.js ThermostatServer.ts:543-545 at db91886c
-// (setActivePresetRequest: handleSetActivePresetRequest, :523-538, then
-// #applyPresetSetpoints, :556-567); the preset staying active is the
-// method's documented contract (:505-521).
+// (setActivePresetRequest: handleSetActivePresetRequest, :515-530, then
+// #applyPresetSetpoints, :548-559); the preset staying active is the
+// method's documented contract (:497-513).
 //
 // ctx is the host's, entered as [ThermostatServer.SetLocalTemperature]
 // enters it; the [Sink] and the [tdef.PresetStore] get the entered context.
@@ -526,7 +526,7 @@ func (s *ThermostatServer) saveActiveHandle(ctx context.Context, tx *changetx.Tx
 // clearActivePresetOnDirectWrite clears the active preset after a direct
 // (not a command's) setpoint change of the setpoints in effect — matter.js
 // #assert(Un)occupied*SetpointChanging (ThermostatServer.ts:1142-1158,
-// :1203-1220 at db91886c) through #leavePresetOnSetpointWrite (:764-789):
+// :1195-1212 at db91886c) through #leavePresetOnSetpointWrite (:756-781):
 // a setpoint someone set by hand is no longer the preset's. It takes persist and s.mu, never s.op, so the inbound setters
 // may call it while a write waits on the Sink (issue #63); persist keeps
 // its save from overtaking a preset write's (R2-P6-store-1501). It
@@ -591,7 +591,7 @@ func presetRequest(fields any) (tdef.SetActivePresetRequestRequest, error) {
 }
 
 // handleSetActivePresetRequest is matter.js setActivePresetRequest
-// (ThermostatServer.ts:543-545 with :523-538 and :556-567 at db91886c): a
+// (ThermostatServer.ts:543-545 with :515-530 and :548-559 at db91886c): a
 // handle that names no stored preset is
 // INVALID_COMMAND; otherwise the handle becomes the active one (null
 // clears it) and — beyond the specification, as matter.js does — the
@@ -682,7 +682,7 @@ func (s *ThermostatServer) activatePreset(ctx context.Context, handle []byte) er
 // list does not exceed: a configuration that lowers a limit below what
 // clients already stored raises it, with a notice, and the stored entries
 // stay. Mirrors matter.js ThermostatServer.ts:385-391 at db91886c
-// (#limitCoveringStored), applied to NumberOfPresets at :299-304.
+// (#limitCoveringStored), applied to NumberOfPresets at :291-296.
 func (s *ThermostatServer) limitCoveringStored(name string, limit uint8, required int, found string) uint8 {
 	if required <= int(limit) {
 		return limit
@@ -696,7 +696,7 @@ func (s *ThermostatServer) limitCoveringStored(name string, limit uint8, require
 
 // seedPresets is matter.js initialize's preset part
 // (ThermostatServer.ts:286-311 at db91886c) with the validation its commit
-// runs (persistedPresets$Changing with no old value, :1774-1791): the
+// runs (persistedPresets$Changing with no old value, :1766-1783): the
 // stored presets when the PresetStore has them — NumberOfPresets raised to
 // cover them — else the configured ones — validated as a seed and
 // normalised — saved; then an ActivePresetHandle that matches no preset is

@@ -759,8 +759,8 @@ func (e *Endpoint) ClusterDataVersion(clusterID datatype.ClusterID) datatype.Dat
 // DataVersion after a state change so DataVersionFilters miss and
 // subscribers receive the fresh value. Mirrors matter.js
 // Datasource.ts:856-865 at db91886c (advanceVersion), which a commit that
-// changed a property calls once (:1456-1457); past 0xFFFF_FFFF it wraps to
-// 0 there (:696-698), and so does the tracker
+// changed a property calls once (:1672-1673); past 0xFFFF_FFFF it wraps to
+// 0 there (:862-864), and so does the tracker
 // ([contract.DataVersionTracker.Bump]).
 func (e *Endpoint) BumpClusterDataVersion(clusterID datatype.ClusterID) {
 	e.clusterTracker(clusterID).Bump()

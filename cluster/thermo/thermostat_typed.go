@@ -96,10 +96,10 @@ var setpointKeys = map[datatype.AttributeID]struct {
 // preset is kept until the next start drops it. A changed list is saved
 // and re-evaluated, after the call's setpoints, so a setpoint of the
 // occupancy in effect the same call writes overrides the entry it makes
-// current. Mirrors matter.js ThermostatServer.ts:2282, :2296-2307 at
+// current. Mirrors matter.js ThermostatServer.ts:2282, :2288-2299 at
 // db91886c (#reevaluateOnSuggestionsChange: a local write re-evaluates and
 // checks nothing; the schema's constraint, thermostat-cluster.element.ts:
-// 271-272 and the struct's :674-679, is the datasource's).
+// 271-272 and the struct's :666-671, is the datasource's).
 // MaxThermostatSuggestions is the configuration's, CurrentThermostatSuggestion
 // the server's own state: [specserver.ErrNotHeld].
 //
@@ -268,7 +268,7 @@ func (s *ThermostatServer) currentOccupancyWrittenLocked(direct []datatype.Attri
 // or the deadband keeps it. Mirrors matter.js
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts:756-781 at
 // db91886c (#leavePresetOnSetpointWrite skips a value
-// #noteReconciledSetpoints recorded, :1447-1482).
+// #noteReconciledSetpoints recorded, :1439-1474).
 func (s *ThermostatServer) clearActivePresetAfterSet(ctx context.Context, tx *changetx.Tx, direct []datatype.AttributeID) {
 	reevaluate := false
 	for _, id := range direct {

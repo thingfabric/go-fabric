@@ -29,7 +29,7 @@ import (
 // packages/protocol/src/session/SessionManager.ts:263 at db91886c, read by
 // the CASE client by address (session/case/CaseClient.ts:128) and by the
 // responder by id (CaseServer.ts:117), saved by both (CaseClient.ts:379;
-// CaseServer.ts:217, :344) through saveResumptionRecord
+// CaseServer.ts:217, :357) through saveResumptionRecord
 // (SessionManager.ts:988-1000).
 //
 // Each call runs on the caller's context. A lookup's

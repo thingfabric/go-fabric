@@ -18,7 +18,7 @@ import (
 // LocalTemperature attribute stays null whatever the host reports and no
 // LocalTemperatureChange is emitted — matter.js
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts:938-946,
-// :516-519 at db91886c (W3-clua1-03).
+// :998-1001 at db91886c (W3-clua1-03).
 func TestParityMatterJS_LocalTemperatureNotExposed(t *testing.T) {
 	t.Parallel()
 	srv, rec := tevtServer(t, featHeatTEVT|tdef.FeatureLocalTemperatureNotExposed)
@@ -40,7 +40,7 @@ func TestParityMatterJS_LocalTemperatureNotExposed(t *testing.T) {
 
 // TestParityMatterJS_SetpointRaiseLowerDoesNotWrap: the raise is computed
 // in a wide integer and cropped to the limit, as matter.js computes it in
-// numbers (ThermostatServer.ts:421, :222-224, cropValueRange :875-885 at
+// numbers (ThermostatServer.ts:421, :443-445, cropValueRange :1319-1329 at
 // db91886c); an int16 sum used to wrap and land on the minimum
 // (W3-clua1-04).
 func TestParityMatterJS_SetpointRaiseLowerDoesNotWrap(t *testing.T) {

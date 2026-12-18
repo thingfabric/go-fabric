@@ -51,7 +51,7 @@ type AccessControl struct {
 	// concurrent write's change is never undone under it (matter.js holds
 	// the datasource across a write's change and the commit's comparison,
 	// packages/node/src/behavior/state/managed/Datasource.ts:1554-1559 and
-	// :1446-1457 at db91886c). It is taken before mu, never under it, and
+	// :1662-1673 at db91886c). It is taken before mu, never under it, and
 	// the store is called under it. A write emits its events while it
 	// holds writeMu, and an emitter's hook may run synchronously on the
 	// writer's goroutine, so no read path takes it: a read of Acl orders
@@ -922,7 +922,7 @@ func (a *AccessControl) writeFabric(ctx context.Context, attr string, entryFabri
 // the accessing fabric's ACL or Extension list differed from the one it
 // held. A list equal to the held one is not stored, fires no change event
 // and leaves the server's own version (matter.js Datasource.ts:1672-1673,
-// :1476-1492 at db91886c); the read, the comparison and the store hold
+// :1692-1708 at db91886c); the read, the comparison and the store hold
 // writeMu, so a concurrent write is never undone under an unchanged verdict.
 func (a *AccessControl) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	switch attrID {

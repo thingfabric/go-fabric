@@ -60,7 +60,7 @@ type Node struct {
 	// SetAutoSubscribe do not both establish one.
 	subSync sync.Mutex
 	// adoptMu runs the cache's fabric filter adoptions one after the
-	// other (ClientStructure.#adoptions, ClientStructure.ts:129, :357-358
+	// other (ClientStructure.#adoptions, ClientStructure.ts:129, :371-372
 	// at db91886c).
 	adoptMu sync.Mutex
 
@@ -225,7 +225,7 @@ func newNode(ctx context.Context, cfg nodeSpec) (*Node, error) {
 
 // applyIn applies a report of an interaction that started in the epoch
 // in to the image under the lock and delivers what it produced after —
-// ClientStructure.mutate with options.epoch (ClientStructure.ts:423, :427 at
+// ClientStructure.mutate with options.epoch (ClientStructure.ts:423, :441 at
 // db91886c); nil is the current epoch. emitEvents is mutate's
 // options.emitEvents (ClientStructure.ts:412): the report's events reach
 // OnEvent and the cursor only when it is set. A read applies after its
@@ -333,7 +333,7 @@ func (n *Node) configurationVersionsLocked() map[datatype.EndpointNumber]uint64 
 // matter.js Peers #instrumentBasicInformation and
 // #instrumentBridgedConfigurationVersion, configurationVersion$Changed
 // emitting the endpoint's lifecycle.configurationVersionChanged
-// (packages/node/src/node/client/Peers.ts:775, :803-814 at db91886c).
+// (packages/node/src/node/client/Peers.ts:775, :821-832 at db91886c).
 // The caller holds the lock.
 func (n *Node) changedConfigurationVersionsLocked(before map[datatype.EndpointNumber]uint64) []*Endpoint {
 	var out []*Endpoint
@@ -809,7 +809,7 @@ func (n *Node) Disabled() bool {
 }
 
 // Erase stops the node and forgets its image, its store included —
-// ClientNode.erase (ClientNode.ts:265-267, :269-274 at db91886c). A store
+// ClientNode.erase (ClientNode.ts:265-267, :304-309 at db91886c). A store
 // that fails to erase the node's rows is returned: the image is gone, the
 // rows stay,
 // and an Erase again retries them (review II).

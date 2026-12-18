@@ -235,7 +235,7 @@ func TestOnEventFired_TwoSubscriptions_BothReceive(t *testing.T) {
 // A Critical event is reported no sooner than any other: matter.js reads
 // urgency from the subscriber's path (ServerSubscription.ts:404-412 at
 // db91886c), never from the event's priority, and the report an urgent
-// event asks for waits for the floor (:464-473). Until review II
+// event asks for waits for the floor (:468-477). Until review II
 // (W2-conc-05) a Critical event went out past the floor here.
 func TestOnEventFired_CriticalPriority_HonoursMinIntervalFloor(t *testing.T) {
 	t.Parallel()
@@ -471,8 +471,8 @@ func TestFlushFabricWaitsForTheReportInFlight(t *testing.T) {
 // TestFlushFabricOneReportPerSubscription: the flush hands each
 // subscription's events and dirty attributes to one flush reporter call —
 // one report, as matter.js's #flush triggers one #sendUpdate carrying the
-// attribute filter and the events together (ServerSubscription.ts:773-783,
-// :534-556 at db91886c) — and the ongoing reporters see nothing.
+// attribute filter and the events together (ServerSubscription.ts:753-763,
+// :534-556 at db021da0) — and the ongoing reporters see nothing.
 func TestFlushFabricOneReportPerSubscription(t *testing.T) {
 	t.Parallel()
 	events := make(chan eventReporterCall, 8)

@@ -79,7 +79,7 @@ type OTASoftwareUpdateRequestor struct {
 	// nothing and the stores land in the order the writes commit (matter.js
 	// holds the datasource across a write's change and the commit's
 	// comparison, packages/node/src/behavior/state/managed/
-	// Datasource.ts:1554-1559 and :1446-1457 at db91886c). It is taken
+	// Datasource.ts:1554-1559 and :1662-1673 at db91886c). It is taken
 	// before mu, never under it, and the store is called under it.
 	writeMu sync.Mutex
 	// mu guards the emitter, the endpoint, the attribute state, the

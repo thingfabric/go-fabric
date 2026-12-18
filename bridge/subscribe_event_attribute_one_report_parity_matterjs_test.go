@@ -7,7 +7,7 @@ package bridge
 // subscriber in one ReportData: matter.js
 // packages/node/src/node/server/ServerSubscription.ts:543-560 at db91886c
 // (#sendUpdate takes the attribute filter and the events' minimum number
-// in one pass and calls #sendUpdateMessage once) and :860-887, :926-936
+// in one pass and calls #sendUpdateMessage once) and :898-925, :964-974
 // (#iterateDataUpdate yields the attributes, then the events, into one
 // DataReport). matter.js has no test for it at that commit; this one is
 // the module's own (review II, W2-conc-04).

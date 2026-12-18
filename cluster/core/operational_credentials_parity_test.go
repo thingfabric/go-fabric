@@ -565,10 +565,10 @@ func TestParityOpcreds_AddNOCReservedAdminVendorIDIsInvalidCommand(t *testing.T)
 // the operational range 0x0000_0000_0000_0001..0xFFFF_FFEF_FFFF_FFFF with
 // NOCResponse InvalidNodeOpId, and that AddNOC stores no fabric.
 //
-// Mirrors matter.js db91886c packages/protocol/src/certificate/kinds/
-// Noc.ts:86-88 (`if (!NodeId.isOperationalNodeId(nodeId)) throw new
+// Mirrors matter.js 0ceb202d packages/protocol/src/certificate/kinds/
+// Noc.ts:83-85 (`if (!NodeId.isOperationalNodeId(nodeId)) throw new
 // OperationalNodeIdError(…)`), mapped by packages/node/src/behaviors/
-// operational-credentials/OperationalCredentialsServer.ts:180-184
+// operational-credentials/OperationalCredentialsServer.ts:179-183
 // (#mapNocErrors → InvalidNodeOpId) for addNoc (:271-273) and updateNoc
 // (:379-386).
 func TestParityOpcreds_NonOperationalNOCNodeIDIsInvalidNodeOpID(t *testing.T) {
@@ -840,11 +840,11 @@ func TestParityOpcreds_CSRRequestKeepsTheFailSafeKeyPair(t *testing.T) {
 // (InvalidAdminSubject), the NOC's CASE Authenticated Tags (InvalidNOC),
 // the NOC's public key (InvalidPublicKey), the chain (InvalidNOC).
 //
-// Mirrors matter.js db91886c packages/node/src/behaviors/
-// operational-credentials/OperationalCredentialsServer.ts:234-261 (addNoc),
-// packages/protocol/src/common/FailsafeContext.ts:240-244 (buildFabric's
+// Mirrors matter.js db021da0 packages/node/src/behaviors/
+// operational-credentials/OperationalCredentialsServer.ts:233-260 (addNoc),
+// packages/protocol/src/common/FailsafeContext.ts:236-240 (buildFabric's
 // CaseAdminSubject check before setOperationalCert) and
-// packages/protocol/src/fabric/Fabric.ts:611-633 (#verifyOperationalCert
+// packages/protocol/src/fabric/Fabric.ts:602-624 (#verifyOperationalCert
 // judges the CATs at the decode and with validateNocTagList, :610-612,
 // then compares the public key, :614-616, before it verifies the chain).
 func TestParityOpcreds_AddNOCChecksInMatterJSOrder(t *testing.T) {
@@ -999,8 +999,8 @@ func withCATs(t *testing.T, noc []byte, cats []uint32) []byte {
 //
 // Mirrors matter.js db91886c packages/protocol/src/fabric/Fabric.ts:588-594
 // (updateOperationalCert: #verifyOperationalCert, then the fabric id) and
-// :602-624 (#verifyOperationalCert judges the CATs, :610-612, compares the
-// public key, :614-616, before it verifies the chain; the node id is
+// :611-633 (#verifyOperationalCert judges the CATs, :619-621, compares the
+// public key, :623-625, before it verifies the chain; the node id is
 // checked inside Noc.verify).
 func TestParityOpcreds_UpdateNOCChecksInMatterJSOrder(t *testing.T) {
 	t.Parallel()

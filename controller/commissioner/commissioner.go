@@ -36,8 +36,8 @@ import (
 
 // Defaults of the commissioner. Mirrors matter.js
 // packages/protocol/src/peer/ControllerCommissioner.ts:125
-// (DEFAULT_CASE_CONNECTION_TIMEOUT = 255 s), :264 (the PASE budget,
-// 30 s), :603-604 (regulatory location Outdoor, country "XX") and :706
+// (DEFAULT_CASE_CONNECTION_TIMEOUT = 255 s), :282 (the PASE budget,
+// 30 s), :674-675 (regulatory location Outdoor, country "XX") and :763
 // (a NoSharedTrustRoots retry after 15 s) at db91886c.
 const (
 	DefaultCASEConnectionTimeout = 255 * time.Second
@@ -501,8 +501,8 @@ func (c *Commissioner) closePASE(ctx context.Context, s *exchange.Session, ch Ch
 // (discovery.AttemptAnswered, owner decision 55).
 //
 // The channel's loss ends the PASE session for its whole lifetime.
-// Mirrors matter.js packages/protocol/src/peer/ControllerCommissioner.ts:431-563
-// at db91886c (#establishEphemeralNodeSession, #closeOnBleLoss; #4908, #4922):
+// Mirrors matter.js packages/protocol/src/peer/ControllerCommissioner.ts:426-558
+// at b25ed960 (#establishEphemeralNodeSession, #closeOnBleLoss; #4908, #4922):
 //   - while PASE runs, a lost channel ends the handshake at once rather
 //     than after its response timeout (:482-483): here the channel's
 //     manager is closed, which ends every exchange on it — handshake.PASE

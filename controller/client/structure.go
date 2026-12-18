@@ -280,7 +280,7 @@ func (s *structure) withKnownVersions(sc scope, caller []DataVersionFilter, refr
 // changes-omitted quality in the cluster — every such attribute of the
 // model without the peer's AttributeList, the listed ones with it
 // (ClientStructure.ts:1970-1988 at db91886c). A cluster without a built
-// shape has none (:1967-1970). The schema's tables stand for the
+// shape has none (:1971-1974). The schema's tables stand for the
 // ClusterModel: they know every snapshot cluster, so a named cluster (no
 // generated definition) is judged exactly, as matter.js judges it.
 func hasChangesOmittedAttribute(c *Cluster) bool {
@@ -709,7 +709,7 @@ func (s *structure) synchronizeServerList(ep *Endpoint, v spec.Node, clustersWit
 // synchronizePartsList is the PartsList half of #synchronizeDescriptor.
 // Mirrors matter.js ClientStructure.ts:1099-1119 at db91886c: the list's
 // valid endpoint numbers (EndpointNumber.isValid, 0 to 0xFFFE) other than
-// the root's, which is no endpoint's part (:1104-1107), each given its
+// the root's, which is no endpoint's part (:1108-1111), each given its
 // endpoint; which endpoint owns a part is decided by
 // [structure.placeParts] once every list of the interaction is in.
 func (s *structure) synchronizePartsList(ep *Endpoint, v spec.Node) {
@@ -818,7 +818,7 @@ func (s *structure) ownerOf(ep *Endpoint) *Endpoint {
 // erase removes an endpoint that left the peer, and what it holds
 // (ClientStructure.ts:1241-1266 at db91886c, Endpoint.delete closing its
 // parts): its PartsList, composition, reported lists and kept mark go with
-// it (:1246-1249). Each endpoint is erased once: the walk does not rely on the tree
+// it (:1250-1253). Each endpoint is erased once: the walk does not rely on the tree
 // being acyclic (review II, R2-P2-alloc-01).
 func (s *structure) erase(ep *Endpoint) {
 	s.eraseOnce(ep, map[*Endpoint]bool{})
@@ -916,7 +916,7 @@ func (s *structure) install(ep *Endpoint) {
 // applyPendingChanges decides which endpoints are on the node and the owner
 // of every part whose owner is now known, then applies each queued change
 // in order: erase, else rebuild and install. Mirrors matter.js
-// ClientStructure.ts:1374-1400 at db91886c (#applyPendingChanges): the
+// ClientStructure.ts:1370-1396 at b25ed960 (#applyPendingChanges): the
 // endpoints on the node found again (:1371-1373), the root's list checked
 // (:1374), the endpoints that left the node erased (:1375-1377), the parts
 // placed (:1378), then the queued changes (:1380-1395).
@@ -951,15 +951,15 @@ func (s *structure) applyPendingChanges() {
 // owner and schedules its installation. Mirrors matter.js
 // ClientStructure.ts:1412-1460 at db91886c (#placeParts): the claimants of
 // each part are read from the current PartsLists on every call
-// (:1409-1424), so a part that cannot be placed yet is considered again on
+// (:1413-1428), so a part that cannot be placed yet is considered again on
 // the next apply; nothing is reparented and only a part on the node is
-// placed (:1430-1434), and only below a placed owner (:1436-1439); the
-// other claimants are warned about (:1442-1449). An endpoint naming itself
+// placed (:1434-1438), and only below a placed owner (:1440-1443); the
+// other claimants are warned about (:1446-1453). An endpoint naming itself
 // claims nothing there (review II, R2-P2-alloc-01): matter.js counts it
-// among its own claimants (:1104-1113, :1409-1424) and so never places it
+// among its own claimants (:1108-1117, :1413-1428) and so never places it
 // while its list names none of its other claimants — it is then the
-// chosen owner (:1607-1609, :1636-1643), and an owner must be placed
-// (:1437).
+// chosen owner (:1611-1613, :1640-1647), and an owner must be placed
+// (:1441).
 func (s *structure) placeParts() {
 	var parts []*Endpoint
 	claimantsOf := map[*Endpoint][]*Endpoint{}
@@ -1069,10 +1069,10 @@ func (s *structure) rootPartsList() *partsList {
 // eraseEndpointsOffTheNode schedules the erase of every placed endpoint
 // that left the node since previous. Mirrors matter.js
 // ClientStructure.ts:1533-1566 at db91886c (#eraseEndpointsOffTheNode):
-// only an endpoint the peer had on the node is erased (:1531-1536); one
+// only an endpoint the peer had on the node is erased (:1535-1540); one
 // that holds an endpoint still on the node is kept and checked again on
 // every apply, warned about the first time and logged at debug after
-// (:1538-1560).
+// (:1542-1564).
 func (s *structure) eraseEndpointsOffTheNode(previous, current map[datatype.EndpointNumber]bool) {
 	candidates := maps.Clone(previous)
 	for no := range s.keptOffTheNode {
@@ -1135,13 +1135,13 @@ func (s *structure) checkRootPartsList() {
 // conflict with that choice, nil while that cannot be told. Mirrors
 // matter.js packages/node/src/node/client/ClientStructure.ts:1591-1631 at
 // db91886c (#ownerFor): a claimant not on the node owns nothing
-// (:1591-1595), one whose composition is unknown makes the part wait
-// (:1597-1602); an ordinary claimant is closer to the part than any
-// full-family one (:1607-1612); among the candidates the closest wins
+// (:1595-1599), one whose composition is unknown makes the part wait
+// (:1601-1606); an ordinary claimant is closer to the part than any
+// full-family one (:1611-1616); among the candidates the closest wins
 // ([structure.closestClaimant]); a full-family owner waits until every
-// endpoint it names has reported its own parts (:1614-1617). The
+// endpoint it names has reported its own parts (:1618-1621). The
 // contenders are the other ordinary claimants, or the full-family ones
-// that do not name the owner (:1619-1624).
+// that do not name the owner (:1623-1628).
 func (s *structure) ownerFor(claimants []*Endpoint) (owner *Endpoint, contenders []*Endpoint) {
 	var ordinary, fullFamily []*Endpoint
 	for _, c := range claimants {

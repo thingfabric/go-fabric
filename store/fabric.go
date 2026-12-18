@@ -163,7 +163,7 @@ func (p FabricPending) String() string {
 // no free slot exists.
 //
 // Index allocation follows the matter.js FabricManager #nextFabricIndex
-// monotonic-counter strategy (FabricManager.ts:207-208, :194-199 at
+// monotonic-counter strategy (FabricManager.ts:207-208, :223-228 at
 // db91886c): a persisted counter advances after each successful AddFabric so
 // a freshly-removed index is not immediately reused — Apple Home caches
 // fabric metadata by fabricIndex and may conflate old and new entries on
@@ -317,7 +317,7 @@ WHERE fabric_index = ?`, label, fabricIndex)
 // UpdateNOC installs a NOC that may carry a new NodeID for the same
 // fabric; the stored row must follow so destinationID resolution and
 // the operational mDNS instance name (<compressedID>-<nodeID>) match
-// the new certificate. Mirrors matter.js Fabric.ts:588-605, :629-637
+// the new certificate. Mirrors matter.js Fabric.ts:588-605, :638-646
 // at db91886c lifting nodeId from the new NOC into the rebuilt
 // fabric. Returns [ErrFabricNotFound] when no row exists.
 func (s *Store) UpdateFabricNodeID(ctx context.Context, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) error {

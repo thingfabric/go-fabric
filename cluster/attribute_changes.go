@@ -187,7 +187,7 @@ const QuietMinimumInterval = time.Second
 // read sees it — and is not reported until the deferred report goes out:
 // matter.js broadcasts a quieter property only on its quiet emit
 // (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:168-173,
-// :242, :253-261 at db91886c). The throttle holds back the report, not the
+// :247, :258-266 at db91886c). The throttle holds back the report, not the
 // change: matter.js
 // advances the cluster's DataVersion at the commit that changed the value,
 // a quieter property's as any other's

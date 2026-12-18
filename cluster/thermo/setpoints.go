@@ -28,7 +28,7 @@ import (
 type setpointState struct {
 	// occ is the Occupancy feature: the Unoccupied setpoints take part
 	// (matter.js #setpointViolation and #fixSetpoints skip them without
-	// it, ThermostatServer.ts:1400-1402, :1069-1072 at db91886c).
+	// it, ThermostatServer.ts:1400-1402, :1536-1539 at db91886c).
 	heat, cool, auto, occ bool
 	// deadband is MinSetpointDeadBand in the setpoints' 0.01 °C unit
 	// (matter.js setpointDeadBand: minSetpointDeadBand * 10; 0 without

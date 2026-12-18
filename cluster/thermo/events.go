@@ -350,7 +350,7 @@ func (s *ThermostatServer) SetThermostatRunningMode(ctx context.Context, m tdef.
 // RunningModeChange through emitChanges. Auto and the other modes leave
 // it to the host ([ThermostatServer.SetThermostatRunningMode]). Mirrors
 // matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:1653,
-// :1669-1681 at db91886c (#handleSystemModeChange on systemMode$Changed;
+// :1661-1673 at db91886c (#handleSystemModeChange on systemMode$Changed;
 // W3-clua1-01).
 func (s *ThermostatServer) followSystemModeLocked(mode uint8) bool {
 	if !s.inst.Serves(tdef.AttrThermostatRunningMode) {
@@ -392,7 +392,7 @@ const defaultLocalTemperatureChangeThreshold = 50
 // [ThermostatServer.SetEndpoint] (started false) a change of
 // LocalTemperature is the configuration: it becomes the reported value
 // and emits nothing, as matter.js takes the configured value as reported
-// when the behavior initializes (:2198).
+// when the behavior initializes (:2190).
 type localTempEvent struct {
 	// threshold is the smallest significant change, > 0 with the event.
 	threshold int16

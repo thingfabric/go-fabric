@@ -214,7 +214,7 @@ func (c *completedCase) expectNoReply(t *testing.T, pendingBefore int, what stri
 // owed for it and the replies waiting for the peer's acknowledgement are
 // the ones that waited before it. matter.js throws for such a message
 // before it registers its acknowledgement or delivers it
-// (packages/protocol/src/protocol/MessageExchange.ts:534-547, :553-562 at
+// (packages/protocol/src/protocol/MessageExchange.ts:534-547, :566-575 at
 // db91886c); review II, phase 7, decisions 276, 277.
 func (c *completedCase) expectRefused(t *testing.T, err, want error, pendingBefore int, what string) {
 	t.Helper()
@@ -310,8 +310,8 @@ func TestSigma3AfterCompletionChangesNothingAboutTheSession(t *testing.T) {
 // Neither reference answers it: in matter.js it is a duplicate on the
 // handshake's live exchange, an error that is only logged, or an opening
 // message SecureChannel does not take (packages/protocol/src/protocol/
-// MessageExchange.ts:514-524 and :522-534, ExchangeManager.ts:429-431 and
-// :491-494, packages/protocol/src/securechannel/
+// MessageExchange.ts:514-524 and :535-547, ExchangeManager.ts:429-431 and
+// :485-488, packages/protocol/src/securechannel/
 // SecureChannelProtocol.ts:138-139 at db91886c); connectedhomeip takes only
 // Sigma1 unsolicited (src/protocols/secure_channel/CASEServer.cpp:54-55 at
 // 6170af84) and acknowledges the rest (src/messaging/ExchangeMgr.cpp:437).
@@ -475,7 +475,7 @@ func TestSigma3AfterCompletionKeepsTheSuccessReportPending(t *testing.T) {
 // fails before the retransmission timer is touched
 // (packages/protocol/src/protocol/MessageExchange.ts:534-547 at db91886c),
 // and nothing is sent for it: the exchange manager catches the error and
-// logs it (ExchangeManager.ts:429-432, :538-549).
+// logs it (ExchangeManager.ts:429-432, :547-558).
 func TestSigma1ThatBeginsNothingKeepsACompletedHandshake(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -555,10 +555,10 @@ func expectNoHandshakeState(t *testing.T, b *Bridge, when string) {
 // the handshake (review II, R2-P4-fr-sec-01). matter.js never sends the
 // first Sigma2 again: on the handshake's live exchange the message is a
 // duplicate or a flow error
-// (packages/protocol/src/protocol/MessageExchange.ts:514-524, :521-534 at
+// (packages/protocol/src/protocol/MessageExchange.ts:514-524, :534-547 at
 // db91886c); once the exchange is gone (CaseServer.ts:97-100) the CASE
 // server begins afresh with a new random and key pair (CaseServer.ts:62-64,
-// :102-146, :236, :241).
+// :104-148, :234, :239).
 func TestSigma1AgainAfterCompletionBeginsAfresh(t *testing.T) {
 	t.Parallel()
 	key := HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: datatype.ExchangeID(completedCaseExchange)}

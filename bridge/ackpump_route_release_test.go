@@ -201,7 +201,7 @@ func pendingCounterOfExchange(b *Bridge, sessionID datatype.SessionID, exchangeI
 // (matter.js packages/protocol/src/protocol/MessageExchange.ts:534-538 at
 // db91886c). The peer's answer here is such a message, so the priming
 // report's chunk wait runs out; were it processed, the reply would be
-// refused at the send (:701-705).
+// refused at the send (:715-719).
 func TestSubscribeResponseWaitsForThePrimingReportsAck(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

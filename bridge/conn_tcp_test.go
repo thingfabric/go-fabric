@@ -280,7 +280,7 @@ func TestTCPConnectionDropEvictsBoundSessions(t *testing.T) {
 // closed the other way round — here through the registry's close hook,
 // as the reaper or a fabric removal closes them — is closed when its
 // last session goes, and not before (matter.js ExchangeManager.ts:748-755
-// #closeTcpChannelIfLastSession, scheduled from :761-779 at db91886c).
+// #closeTcpChannelIfLastSession, scheduled from :770-788 at db91886c).
 func TestTCPConnClosedWhenLastSessionGoes(t *testing.T) {
 	h := newTCPHarness(t)
 	conn, replies := h.dial()

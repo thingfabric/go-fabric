@@ -170,7 +170,7 @@ func TestWriteFabricScopedAttributeNeedsAccessingFabric(t *testing.T) {
 // TestWriteFabricScopedGateOrder: the statuses matter.js answers before the
 // accessing-fabric check stay the answer (AttributeWriteResponse.ts:228-258
 // at db91886c: existence, writable, write privilege, timed, then the
-// fabric), and the check comes before the DataVersion (:254-257).
+// fabric), and the check comes before the DataVersion (:261-264).
 func TestWriteFabricScopedGateOrder(t *testing.T) {
 	t.Parallel()
 	acl := ConcreteAttributePath{Cluster: 0x001F, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}

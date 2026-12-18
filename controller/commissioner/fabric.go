@@ -81,11 +81,11 @@ var ErrFabricMismatch = errors.New("commissioner: stored fabric does not match")
 // Fabric is our side of a fabric the commissioner commissions into:
 // [handshake.Fabric] (our operational identity, the root public key, the
 // verifier) and what the flow needs of matter.js Fabric
-// (packages/protocol/src/fabric/Fabric.ts:61-74 at db91886c): the fabric
-// id, the root node id (caseAdminSubject, ControllerCommissioningFlow.ts:1565),
-// the root vendor id (adminVendorId, :1468, Fabric.ts:259), the identity
+// (packages/protocol/src/fabric/Fabric.ts:61-74 at db021da0): the fabric
+// id, the root node id (caseAdminSubject, ControllerCommissioningFlow.ts:1469),
+// the root vendor id (adminVendorId, :1468, Fabric.ts:257), the identity
 // protection key (:1467), the label (:1512, Fabric.ts:189) and the fabric
-// index (Fabric.ts:554).
+// index (Fabric.ts:545).
 //
 // A Fabric must not be copied after first use: it holds the label's
 // locks. The zero value is usable for [Fabric.SetLabel] and

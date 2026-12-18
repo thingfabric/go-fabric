@@ -34,7 +34,7 @@ import (
 // explicit SuppressResponse, TimedRequest, and MoreChunkedMessages
 // flags for exercising the two chunked-write InvalidAction rules
 // (Matter §10.6.5; matter.js InteractionServer.ts:415-420 and
-// :419-424 at db91886c). Tag layout mirrors the production decoder
+// :424-429 at db91886c). Tag layout mirrors the production decoder
 // (im.UnmarshalWriteRequestTLV's tagWriteReq{SuppressResponse,
 // TimedRequest,WriteRequests,MoreChunked}). Each path in writes gets
 // a bool payload so the production attributeValueReader decodes it

@@ -215,8 +215,8 @@ func TestFlowCumulativeTimeout(t *testing.T) {
 
 // TestFlowErrorClasses: a CommissioningError disarms and is returned as
 // is; an IM status error disarms and is repacked as a CommissioningError;
-// any other error disarms and is returned as is (ControllerCommissioningFlow.ts:468-493
-// at db91886c, #4928); a recoverable error is logged and the next step
+// any other error disarms and is returned as is (ControllerCommissioningFlow.ts:439-454
+// at b25ed960, #4928); a recoverable error is logged and the next step
 // runs (:430-437); Stop ends the loop (:425-427).
 func TestFlowErrorClasses(t *testing.T) {
 	t.Parallel()

@@ -90,7 +90,7 @@ type Observers struct {
 	// fabric's other sessions, and after an UpdateFabricLabel or a
 	// SetVIDVerificationStatement changed a fabric under the same
 	// identity (nothing for the facade to move). Mirrors matter.js
-	// FabricManager `events.replaced` (FabricManager.ts:265-278, :401),
+	// FabricManager `events.replaced` (FabricManager.ts:265-278, :430),
 	// which a fabric's persist emits too, and CommissioningServer's
 	// fabricsChanged(index, "updated") (CommissioningServer.ts:118-141 at
 	// db91886c).
@@ -136,11 +136,11 @@ type Observers struct {
 	// controller's subscription — with the session as [Node.SessionDiagnostics]
 	// lists it. A PASE session is not reported. Mirrors matter.js
 	// SessionsBehavior's `opened` event (packages/node/src/behavior/system/
-	// sessions/SessionsBehavior.ts:58-65, declared at :124, at db91886c).
+	// sessions/SessionsBehavior.ts:58-65, declared at :130, at db91886c).
 	OnSessionOpened func(ctx context.Context, session SessionInfo)
 	// OnSessionClosed runs after a session OnSessionOpened reported closed,
 	// with its last state. Mirrors SessionsBehavior's `closed` event
-	// (SessionsBehavior.ts:67-74, :125 at db91886c).
+	// (SessionsBehavior.ts:67-74, :131 at db91886c).
 	//
 	// Given in [Config] or through [Node.Observe], the hook runs on the
 	// goroutine of the event; for a session replaced under its id by a new one, that is inside the session table's
@@ -237,8 +237,8 @@ func fabricInfoOf(rec store.FabricRecord) FabricInfo {
 // at any time. matter.js keeps the same state in DeviceCommissioner's
 // window — its status, byAdministrator and its timer
 // (packages/protocol/src/protocol/DeviceCommissioner.ts:378-384,
-// :236-266 #openWindow at db91886c) — and the advertised discriminator
-// (`discriminator ?? commissioningConfig.discriminator`, :252).
+// :269-301 #openWindow at db91886c) — and the advertised discriminator
+// (`discriminator ?? commissioningConfig.discriminator`, :285).
 type WindowSnapshot struct {
 	// Open reports whether a window is open, whoever opened it.
 	Open bool

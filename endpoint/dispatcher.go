@@ -714,12 +714,12 @@ func (w *attributeWrite) attributeGate(srv contract.ClusterServer, clusterID dat
 	// is schema.AttributeWritable's, generated from the effective
 	// access of every attribute of every snapshot cluster. A
 	// concrete path is answered with UNSUPPORTED_WRITE (mirrors
-	// packages/protocol/src/action/server/AttributeWriteResponse.ts:238-241
-	// at db91886c, `if (!limits.writable) … return
+	// packages/protocol/src/action/server/AttributeWriteResponse.ts:231-234
+	// at db021da0, `if (!limits.writable) … return
 	// this.#asStatus(path, Status.UnsupportedWrite)`; chip
 	// src/app/WriteHandler.cpp:790-791 at 6170af84); a wildcard
 	// path silently skips the attribute (mirrors
-	// AttributeWriteResponse.ts:338-340 at db91886c,
+	// AttributeWriteResponse.ts:331-333 at db021da0,
 	// `if (!attribute.limits.writable) return;`). An attribute
 	// without a read-only record — a writable one, one of a
 	// cluster the snapshot does not have (known == false) — falls
@@ -779,7 +779,7 @@ func (w *attributeWrite) accessGate(ctx context.Context, srv contract.ClusterSer
 	// before authorize, so the gate fires where the value would
 	// be written, which matter.js does in writeValue
 	// (packages/protocol/src/action/server/AttributeWriteResponse.ts:250-258,
-	// :343-345 before :419-429 at db91886c). The order against
+	// :350-352 before :426-436 at db91886c). The order against
 	// the access check is kept: on a concrete path im decided
 	// access before dispatch and the authorizer is the gate
 	// alone, on a wildcard path every refusal skips the
@@ -886,7 +886,7 @@ func (w *attributeWrite) apply(ctx context.Context, ep *Endpoint, srv contract.C
 	// nothing leaves it, as matter.js advances a datasource's
 	// version once per commit, only when a value changed
 	// (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673
-	// at db91886c, an equal value no change at :1476-1481). The
+	// at db91886c, an equal value no change at :1692-1697). The
 	// verdict is the server's ([writeOne], res.Commit); a server
 	// without one changed the written attribute. A root or
 	// Aggregator server with a tracker of its own advances it
@@ -1765,7 +1765,7 @@ func (d *TopologyDispatcher) MinReadPrivilege(endpoint datatype.EndpointNumber, 
 //
 // An attribute that is not writable needs View only as well: both
 // references answer UNSUPPORTED_WRITE between the View pass and the
-// write-privilege pass (AttributeWriteResponse.ts:222, :231-234, :236-241 at
+// write-privilege pass (AttributeWriteResponse.ts:222, :238-241, :243-248 at
 // db91886c; chip src/app/WriteHandler.cpp:777, :790-791, :794-795 at
 // 6170af84 — a read-only attribute has no write privilege there at all), so
 // a subject that may view the cluster learns that the attribute is

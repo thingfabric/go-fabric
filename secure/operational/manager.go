@@ -681,10 +681,10 @@ const SessionIdleTimeout = 5 * time.Minute
 //
 // matter.js has no equivalent because it stakes nothing:
 // `getNextAvailableSessionId`
-// (packages/protocol/src/session/SessionManager.ts:627-645 at db91886c)
+// (packages/protocol/src/session/SessionManager.ts:581-599 at db021da0)
 // returns the next id no session holds and moves its cursor on
 // (#takeSessionId, :602-606); a handshake takes its id before its
-// session exists (the CASE responder for Sigma2, case/CaseServer.ts:264,
+// session exists (the CASE responder for Sigma2, case/CaseServer.ts:266,
 // the session created at :316) and nothing records the id until then.
 // Our CASE responder stakes the id it announces in Sigma2, so an aborted
 // handshake leaves an id behind and something has to reclaim it —
@@ -1160,7 +1160,7 @@ func (m *Manager) AllocateStake() (Stake, error) {
 	// open them for as many node ids as it issues NOCs: a session is
 	// closed and its id reused, as matter.js closes
 	// findOldestInactiveSession's session and takes its id
-	// (packages/protocol/src/session/SessionManager.ts:636-644, :564-572
+	// (packages/protocol/src/session/SessionManager.ts:636-644, :610-618
 	// at db91886c). Which session is [Manager.leastRecentlyActiveLocked]'s
 	// choice: inside the fabric holding the most (R2-P6-bound-0107). Its
 	// close runs below, outside the lock (review II, R2-P3-admin-05).
@@ -1199,8 +1199,8 @@ func (m *Manager) AllocateStake() (Stake, error) {
 // and filter it on another.
 //
 // matter.js's findOldestInactiveSession filters by no fabric
-// (SessionManager.ts:610-618, #leastRecentlyUsedSession :553-562 at
-// db91886c), so one fabric that keeps its sessions busy would push
+// (SessionManager.ts:564-572, #leastRecentlyUsedSession :553-562 at
+// db021da0), so one fabric that keeps its sessions busy would push
 // another fabric's idle ones out. The per-fabric choice is ahead of
 // matter.js (R2-P6-bound-0107): connectedhomeip evicts from the fabric
 // that holds the most sessions first and uses last activity only as the
@@ -1209,8 +1209,8 @@ func (m *Manager) AllocateStake() (Stake, error) {
 // pool sized for three CASE sessions per fabric (src/lib/core/CHIPConfig.h:808-821);
 // it counts by GetFabricIndex() equality, sessions without a fabric
 // included (SecureSessionTable.cpp:149-151). matter.js bounds sessions per
-// peer only (packages/protocol/src/session/SessionManager.ts:202-206 at
-// db91886c; MAX_SESSIONS_PER_PEER, :205, is that file's only cap). This
+// peer only (packages/protocol/src/session/SessionManager.ts:201-205 at
+// db021da0; MAX_SESSIONS_PER_PEER, :205, is that file's only cap). This
 // choice takes chip's first and last key only; Key2 :246-257 (the hint's
 // fabric), Key3 :259-265 (the peer holding the most), Key4 :286-303 (the
 // hinted peer) and Key5 :305-330 (the session state) are not applied.
@@ -1885,7 +1885,7 @@ func (m *Manager) finishClose(entry *Entry) {
 // session without a CloseSession (SessionManager.ts:1189-1205
 // closeAllSessions: closeSubscriptionsForShutdown, then
 // initiateForceClose, which marks the peer lost, NodeSession.ts:450-453,
-// so close() skips gracefulClose, :414-425). The flush is mirrored: the
+// so close() skips gracefulClose, :490-496). The flush is mirrored: the
 // bridge's Stop reports what the subscriptions owe before it calls this.
 // The CloseSession is kept by decision (review II, owner decision 49;
 // notes/parity/by_design.md, BD-Matter-Shutdown-CloseSessionKept).

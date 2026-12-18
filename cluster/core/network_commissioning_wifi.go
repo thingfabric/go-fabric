@@ -660,7 +660,7 @@ func (w *WiFiNetworkCommissioning) disarmRejoinLocked() {
 // when the link is on no committed network (review II, R2-P3-dr-net-07).
 // Only a change advances the DataVersion, as the Ethernet server's write.
 // Mirrors matter.js packages/node/src/behavior/state/managed/Datasource.ts:1672-1673
-// and :1476-1480 at db91886c (#noteIfChanged returns for an equal value;
+// and :1692-1696 at db91886c (#noteIfChanged returns for an equal value;
 // advanceVersion runs only when the commit changed something). w.mu is held.
 func (w *WiFiNetworkCommissioning) setInterfaceEnabledLocked(v bool) (changed bool) {
 	was := w.interfaceEnabled

@@ -437,8 +437,8 @@ func (r ReportData) MarshalTLV(enc *tlv.Encoder, valueWriter AttributeValueWrite
 	// Each report array is written only when it has an entry: a
 	// keep-alive, an event-only report and an empty read response carry no
 	// attributeReports field. Mirrors matter.js
-	// packages/protocol/src/interaction/InteractionMessenger.ts:491-492 at
-	// db91886c (`attributeReports: undefined, eventReports: undefined`),
+	// packages/protocol/src/interaction/InteractionMessenger.ts:490-491 at
+	// db021da0 (`attributeReports: undefined, eventReports: undefined`),
 	// :764-767 and :782-785 (an array is created with its first entry) and
 	// :512-513 (both deleted once a chunk went out) — for every message
 	// sendDataReport sends, the read response, the priming report and the
@@ -467,7 +467,7 @@ func (r ReportData) MarshalTLV(enc *tlv.Encoder, valueWriter AttributeValueWrite
 	// declares this as a TlvOptionalField that ServerSubscription always
 	// fills with a concrete value: `false` for every ongoing report, the
 	// keep-alive included
-	// (packages/node/src/node/server/ServerSubscription.ts:952, :928 at
+	// (packages/node/src/node/server/ServerSubscription.ts:952, :966 at
 	// db91886c). Apple Home's IM layer treats an absent SuppressResponse
 	// differently from an explicit `false` — without the
 	// field the controller answers with only a Standalone MRP-ACK and never
@@ -994,7 +994,7 @@ func eventPayloadFabricIndex(payload any) (datatype.FabricIndex, bool) {
 // packages/node/src/node/server/InteractionServer.ts:90-94 at db91886c
 // (MAX_READ_PATHS / MAX_SUBSCRIBE_PATHS = 10 000, the upper bound of the
 // CapabilityMinimaStruct field constraints); a request beyond it is
-// answered with PathsExhausted (:375-381, :635-641).
+// answered with PathsExhausted (:375-381, :640-646).
 const MaxReadPaths = 10_000
 
 // isGlobalAttributeID reports whether attrID is a universal global attribute

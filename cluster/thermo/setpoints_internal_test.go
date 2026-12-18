@@ -36,7 +36,7 @@ func TestCompanionsMovedNamesTheWrittenSetpoint(t *testing.T) {
 
 // TestSetpointRaiseLowerDeadbandRefusals: when the companion setpoint
 // cannot be clamped into its limits, Heat and Cool answer INVALID_COMMAND
-// and store nothing — matter.js ThermostatServer.ts:462-464, :263-265
+// and store nothing — matter.js ThermostatServer.ts:462-464, :484-486
 // (db91886c). The AUTO limit invariants make that state unreachable
 // through the server's API, so the limits are set here directly.
 func TestSetpointRaiseLowerDeadbandRefusals(t *testing.T) {

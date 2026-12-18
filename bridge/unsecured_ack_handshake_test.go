@@ -18,7 +18,7 @@ import (
 // its own acknowledgement. matter.js acts on an acknowledgement inside the
 // exchange the message belongs to (packages/protocol/src/protocol/MessageExchange.ts:534-550
 // at db91886c), found in the unsecured session of the initiator the message
-// names (ExchangeManager.ts:305-311 and :398-401).
+// names (ExchangeManager.ts:305-311 and :397-400).
 func TestUnsecuredAckReachesItsOwnHandshakeOnly(t *testing.T) {
 	t.Parallel()
 	const exchange = uint16(0x0505)

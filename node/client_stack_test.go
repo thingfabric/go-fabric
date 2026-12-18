@@ -208,7 +208,7 @@ func TestClientStackResumesAcrossARestart(t *testing.T) {
 // record's id and keeps its session parameters — those of the full
 // handshake — whatever the resuming Sigma1 states (review II, Fable P-5a;
 // matter.js re-saves the old record with the new id, CaseServer.ts:214,
-// :219 at db91886c).
+// :217 at db91886c).
 func TestResumedSessionKeepsTheRecordsParameters(t *testing.T) {
 	site := quietSite(t)
 	idle := 900 * time.Millisecond

@@ -108,16 +108,16 @@ func (p *pendingCommand) finish(res Result, answered bool, err error) {
 // (ClientInteraction.ts:753-827 at db91886c):
 //
 //   - a closed interaction refuses, and an already-aborted ctx fails
-//     before anything is queued (:745-751);
+//     before anything is queued (:754-760);
 //   - the peer is connected first, where a command addressed to an
-//     unreachable peer spends its time (:753-764); a close during the
+//     unreachable peer spends its time (:762-773); a close during the
 //     connect rejects with the close reason;
-//   - the command takes a CommandRef unique in its lane (:822-843) and
-//     waits for the lane's timer: BatchDuration, 0 Instant (:796); a timer
+//   - the command takes a CommandRef unique in its lane (:831-852) and
+//     waits for the lane's timer: BatchDuration, 0 Instant (:805); a timer
 //     already running restarts with the shorter duration when the new
-//     command needs a faster flush (:798-806);
+//     command needs a faster flush (:807-815);
 //   - an abort of ctx rejects this command only and leaves the batch to
-//     the others (:780-792).
+//     the others (:789-801).
 func (c *Interaction) invokeBatched(ctx context.Context, cmd CommandRequest, opts InvokeOptions) (Result, bool, error) {
 	c.closeMu.Lock()
 	closed := c.closed

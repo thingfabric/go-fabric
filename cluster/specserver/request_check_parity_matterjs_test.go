@@ -202,7 +202,7 @@ func TestDoorLockRefusalKindsParityMatterJS(t *testing.T) {
 // EncodedConstraint.ts:205-212, :236-241, and a list constraint fails when
 // every part fails, Constraint.ts:172-191, :207-209), and a bit no member
 // defines
-// (packages/node/src/behavior/state/validation/ValueValidator.ts:210-226, :307-311;
+// (packages/node/src/behavior/state/validation/ValueValidator.ts:210-226, :306-310;
 // DaysMaskBitmap, door-lock-cluster.element.ts:581-588) — answer INVALID_COMMAND for the
 // fifteen refusal commands (DoorLockServer.ts:1494-1516 at db91886c). The
 // decoder passes them (decision 64's split: types and constraints at the

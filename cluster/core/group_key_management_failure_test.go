@@ -383,7 +383,7 @@ func TestGKMGroupKeyMapWriteRejectsTheWrongValueType(t *testing.T) {
 // constraint on all three slots: CONSTRAINT_ERROR. In matter.js the length
 // is the request schema's, not the handler's — the model bounds each epoch
 // key to 16 bytes (packages/model/src/standard/elements/group-key-management.element.ts:117-120,
-// :119, :121 at db91886c), TlvOfModel builds the bound into the request
+// :122-125, :127-130 at db91886c), TlvOfModel builds the bound into the request
 // TLV (packages/types/src/tlv/TlvOfModel.ts:213-214, :320-326), and
 // CommandInvokeResponse validates it before the handler
 // (packages/protocol/src/action/server/CommandInvokeResponse.ts:486), a

@@ -209,7 +209,7 @@ func TestWriteToWritableAttributeKeepsItsGates(t *testing.T) {
 // TestWriteToAnAbsentAttributeStaysUnsupportedAttribute holds the status
 // ahead of UNSUPPORTED_WRITE: an attribute the schema marks read-only but
 // the server does not list answers UNSUPPORTED_ATTRIBUTE to a View subject
-// (AttributeWriteResponse.ts:234-236 at db91886c, before :231-234).
+// (AttributeWriteResponse.ts:234-236 at db91886c, before :238-241).
 func TestWriteToAnAbsentAttributeStaysUnsupportedAttribute(t *testing.T) {
 	t.Parallel()
 	d, root, _ := readOnlyRig(0x005B, []datatype.AttributeID{0x7777}, datatype.PrivilegeView)

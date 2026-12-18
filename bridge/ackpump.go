@@ -53,7 +53,7 @@ const pumpStopGrace = 500 * time.Millisecond
 // acknowledgement the message carries stops the exchange's
 // retransmission (packages/protocol/src/protocol/MessageExchange.ts:549-555
 // at db91886c), and a message that requires one is acknowledged in any
-// case (:553-560). Wired as the AckHandler port before (removed, review
+// case (:566-573). Wired as the AckHandler port before (removed, review
 // #58), a failure StatusReport that ended a handshake and acknowledged the
 // node's last reply was never acknowledged (review II, phase 3).
 //
@@ -237,7 +237,7 @@ func (b *Bridge) owedInboundAck(src net.Addr, hdr *message.Header, proto message
 				// that obligation. Its own acknowledgement goes to it at
 				// once. matter.js keeps each initiator's exchanges in its
 				// own unsecured session (ExchangeManager.ts:307-311 and
-				// :401 at db91886c); review II, R2-P3-lan-dev-07.
+				// :400 at db91886c); review II, R2-P3-lan-dev-07.
 				b.routing.ackRouteMu.Unlock()
 				b.emitStandaloneAck(mrp.AckObligation{
 					AckCounter: hdr.MessageCounter,
@@ -592,7 +592,7 @@ func (b *Bridge) runAckPump(ctx context.Context) {
 			// 50 ms at a time). matter.js arms a timer per exchange instead
 			// of polling — the ack receipt timer and the retransmission
 			// timer (packages/protocol/src/protocol/MessageExchange.ts:274,
-			// :789 at db91886c) — so its idle exchange layer holds no timer.
+			// :810 at db91886c) — so its idle exchange layer holds no timer.
 			p.idle = true
 			p.ticker.Stop()
 		}

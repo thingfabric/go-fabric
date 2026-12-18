@@ -51,9 +51,9 @@ const peerConnectTimeout = 90 * time.Second
 // exchangeMaxPayloadSize is what one message on a UDP session carries:
 // matter.js MAX_UDP_MESSAGE_SIZE (packages/general/src/net/udp/
 // UdpSocket.ts:12, 1280 - 48) minus MATTER_MESSAGE_OVERHEAD
-// (packages/protocol/src/protocol/MessageExchange.ts:189, 26 + 12 + the
+// (packages/protocol/src/protocol/MessageExchange.ts:182, 26 + 12 + the
 // 16-byte MIC), as MessageExchange.maxPayloadSize computes it (:465-469),
-// at db91886c.
+// at db021da0.
 const exchangeMaxPayloadSize = (1280 - 48) - matterMessageOverhead
 
 // matterMessageOverhead is matter.js MATTER_MESSAGE_OVERHEAD
@@ -84,7 +84,7 @@ type PeerSessionRequirement struct {
 	// bound to a TCP connection — for a command with the Large Message
 	// quality (schema.CommandLargeMessage). A required transport is the
 	// only one a session is taken from (matter.js
-	// packages/protocol/src/peer/Peer.ts:374-381, :440-448 at db91886c).
+	// packages/protocol/src/peer/Peer.ts:374-381, :430-438 at db91886c).
 	LargeMessage bool
 }
 
@@ -93,7 +93,7 @@ type PeerSessionRequirement struct {
 // peer's — the one the peer sent on last; false when there is none. It
 // never starts a handshake: a node establishes a missing session on its
 // client stack (docs/adr/0032). Mirrors matter.js Peer.connect's reuse of
-// newestSession (packages/protocol/src/peer/Peer.ts:430-450, :582-602 at
+// newestSession (packages/protocol/src/peer/Peer.ts:430-450, :572-592 at
 // db91886c), whose peer holds every session of the fabric whoever opened it
 // (packages/protocol/src/peer/PeerSet.ts:104, :108-110, :116-125).
 func (b *Bridge) LivePeerSession(fabricIndex datatype.FabricIndex, nodeID datatype.NodeID, req PeerSessionRequirement) (*PeerSession, bool) {
@@ -723,12 +723,12 @@ func (e *initiatedSecureExchange) Reliable() bool {
 // of the previous message ends the send unsent with
 // [mrp.ErrMaxRetransmissionsReached] (or the ended exchange's error), and so
 // do the exchange's end and ctx's. Mirrors matter.js
-// packages/protocol/src/protocol/MessageExchange.ts:800 and :822-830 at
+// packages/protocol/src/protocol/MessageExchange.ts:800 and :844-852 at
 // db91886c (send sets #sentMessageToAck and does not return before its
-// acknowledgement; a send while one is set throws, :701-705, which the
+// acknowledgement; a send while one is set throws, :715-719, which the
 // tracker's refusal keeps for a concurrent send —
 // [outboundReliableTracker.trackKickable]; the give-up rejects the
-// ack wait and leaves #sentMessageToAck set, :973-978); review II, phase 7,
+// ack wait and leaves #sentMessageToAck set, :995-1000); review II, phase 7,
 // decisions 276, 283. While it waits, the responder counts as waiting for the
 // peer ([responderTurn]), so the session's next message — the
 // acknowledgement — is dispatched.

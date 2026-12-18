@@ -260,7 +260,7 @@ func (r *identifyRecorder) handled() []uint16 {
 // handler hears 0 once — and leaves IdentifyTime and the version alone;
 // a Close with no countdown running, and a second Close, tell nothing.
 // Mirrors matter.js IdentifyServer.ts:117-120 → #stopIdentifying
-// (:100-106, only while the timer runs) at db91886c.
+// (:101-107, only while the timer runs) at db91886c.
 func TestIdentify_CloseReportsARunningCountdownsStop(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)

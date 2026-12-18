@@ -62,8 +62,8 @@ type Options struct {
 	// exchange with its retransmission number: 0 for a first
 	// transmission (a standalone ack included), n for the n-th
 	// retransmission — matter.js MessageExchange.Options.onSend
-	// (MessageExchange.ts:1343 at db91886c), a SendNotifier (:1367),
-	// called at :804 and :995. It runs on the sending
+	// (MessageExchange.ts:1343 at db91886c), a SendNotifier (:1389),
+	// called at :825 and :1017. It runs on the sending
 	// goroutine, for a first transmission with the exchange locked, so it
 	// must not block for long or call back into the exchange.
 	OnSend func(retransmission int)
@@ -89,9 +89,9 @@ type Options struct {
 	// OnReceive is called with every message the exchange takes, a
 	// duplicate and a standalone ack included, and whether it is a
 	// duplicate — matter.js MessageExchange.Options.onReceive
-	// (MessageExchange.ts:1348 at db91886c), a ReceiveNotifier (:1372),
-	// stored at :326 and called at :499 after the protocol check with the
-	// duplicate flag onMessageReceived takes (:475). It runs on the
+	// (MessageExchange.ts:1348 at db91886c), a ReceiveNotifier (:1394),
+	// stored at :342 and called at :512 after the protocol check with the
+	// duplicate flag onMessageReceived takes (:488). It runs on the
 	// receive goroutine before the acknowledgement bookkeeping, so it must
 	// not block and must not call back into the exchange or the manager.
 	// [Exchange.SetReceiveNotifier] installs one on an exchange the peer
@@ -348,9 +348,9 @@ func (x *Exchange) ID() datatype.ExchangeID { return x.id }
 // message the exchange queues for [Exchange.Next], just before it is
 // queued: never a duplicate, a standalone acknowledgement or a message the
 // acknowledgement checks drop (MessageExchange.ts:514-574 at db91886c,
-// the queue write at :562), so fn sees exactly the messages Next will
+// the queue write at :575), so fn sees exactly the messages Next will
 // return, before Next can return them. Unlike [Options].OnReceive, which matter.js calls for every
-// message before those checks (:499), it is Go only: a protocol that acts
+// message before those checks (:512), it is Go only: a protocol that acts
 // on a message at its arrival — the BDX flow finishing a transfer at its
 // final BlockAckEof — must not act on one the exchange then drops. fn must
 // not block and must not call back into the exchange or the manager. A
@@ -481,7 +481,7 @@ func (x *Exchange) notifySentLocked() {
 
 // Send sends one message on the exchange and, when it travels reliably,
 // returns once the peer acknowledged it. Mirrors matter.js
-// MessageExchange.ts:648-880 (send, #send) at db91886c:
+// MessageExchange.ts:635-858 (send, #send) at db021da0:
 //
 //   - a closed exchange refuses (:636-638);
 //   - the message asks for an acknowledgement unless SuppressAck
@@ -838,7 +838,7 @@ func (x *Exchange) retransmit(p *pending, expectedProcessingTime time.Duration) 
 	x.retransArmed = false
 	x.retransCount++
 	// Mirrors matter.js MessageExchange.ts:965 with considerClosed
-	// (:390-392) at db91886c: closed, or an initiator closing — a
+	// (:403-405) at db91886c: closed, or an initiator closing — a
 	// responder exchange keeps retransmitting within its close wait
 	// (W4-ctlnet-06).
 	closing := x.closed || (x.initiator && x.closing)

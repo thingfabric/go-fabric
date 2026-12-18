@@ -11,7 +11,7 @@ import (
 // maxPendingJobs is the bound past which the report consumer waits for
 // the node's jobs to drain — matter.js MAX_PENDING_JOBS
 // (packages/node/src/node/client/ClientStructure.ts:57 at db91886c,
-// applied at :469-471).
+// applied at :483-485).
 const maxPendingJobs = 100
 
 // jobQueue is a node's serial FIFO of the store writes and hook deliveries

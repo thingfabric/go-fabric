@@ -757,7 +757,7 @@ func (r *brRun) step3d(th *goTH) error {
 // names it any more, so it left the node and the image erases it
 // (ClientStructure.ts:1533-1566 at db91886c; controller/client
 // structure.go eraseEndpointsOffTheNode) —, and the root and the
-// aggregator no longer name it (:858-897).
+// aggregator no longer name it (TC-BR-4.test.ts:858-897).
 func (r *brRun) step3e(th *goTH) error {
 	start := time.Now()
 	if err := backchannel(th, "removeBridgedLight"); err != nil {

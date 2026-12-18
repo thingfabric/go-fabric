@@ -17,7 +17,7 @@ import (
 // mode when the attribute is served, by a controller's write and by the
 // host's SetSystemMode alike, and emits RunningModeChange; Auto leaves it
 // — matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:1653,
-// :1669-1681 at db91886c (#handleSystemModeChange; W3-clua1-01).
+// :1661-1673 at db91886c (#handleSystemModeChange; W3-clua1-01).
 func TestParityMatterJS_SystemModeDrivesRunningMode(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

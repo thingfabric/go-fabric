@@ -178,7 +178,7 @@ func TestChannelClosesWhenPeripheralDrops(t *testing.T) {
 
 // TestRenegotiationBoundsItsGATTCalls covers the bounds matter.js puts on
 // the renegotiation's GATT calls (packages/nodejs-ble/src/NobleBleChannel.ts:581,
-// :602-606 at db91886c): a peripheral that vanished without a disconnect
+// :604-608 at db91886c): a peripheral that vanished without a disconnect
 // event leaves the unsubscribe or the handshake write pending, and the
 // renegotiation fails within the bound, closing the channel.
 func TestRenegotiationBoundsItsGATTCalls(t *testing.T) {

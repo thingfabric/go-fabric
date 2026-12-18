@@ -29,7 +29,7 @@ func (l u8List) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // empty list, then one append per element (matter.js
 // ClientGroupInteraction.write → ClientInteraction.write → Write(),
 // Write.ts:162-184 at db91886c); AccessControl's ACL is not chunked
-// (:24-27, :157-162), nor a write with DisableListChunking.
+// (:26-29, :164-169), nor a write with DisableListChunking.
 func TestSenderWriteListChunked(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

@@ -28,7 +28,7 @@ type FabricResolver interface {
 	// false for none — matter.js FabricManager.findFabricFromDestinationId
 	// (packages/protocol/src/fabric/FabricManager.ts:354-382 at db91886c).
 	// A fabric being deleted is not returned: matter.js throws
-	// FabricNotFoundError for it (:331-333) as for no match (:352).
+	// FabricNotFoundError for it (:360-362) as for no match (:381).
 	FabricForDestination(destinationID [32]byte, initiatorRandom [sigma.RandomSize]byte) (Fabric, bool)
 	// FabricByIndex returns the fabric of a resumption record — matter.js
 	// keeps the fabric in the record (SessionManager.ts:837-839,

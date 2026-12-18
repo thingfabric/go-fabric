@@ -59,7 +59,7 @@ type FabricScope struct {
 // packages/node/src/behavior/state/managed/values/ListManager.ts:608-618
 // (createProxy filters a fabric-scoped list for a remote reader when the
 // read is fabric-filtered, or for every remote read of a fabric-sensitive
-// list) and the field mask of StructManager.ts:63, :78-80, :110-113 (an
+// list) and the field mask of StructManager.ts:63, :77-79, :109-112 (an
 // entry's owning fabric is its fabricIndex) with :303-306 and :373-378
 // (a member access.mayRead refuses reads undefined, its parent stays
 // visible): packages/protocol/src/action/server/AccessControl.ts:342-356
@@ -68,7 +68,7 @@ type FabricScope struct {
 // encoder leaves the undefined member out
 // (packages/types/src/tlv/TlvObject.ts:128-134;
 // packages/protocol/src/interaction/InteractionMessenger.ts:580-583,
-// :866). An entry without a FabricIndex is the one place it departs:
+// :867). An entry without a FabricIndex is the one place it departs:
 // matter.js's FabricFilteredListProxyHandler shows such an entry to every
 // fabric (ListManager.ts:480-481); connectedhomeip's list encoder refuses
 // it with CHIP_ERROR_INVALID_FABRIC_INDEX when its index is

@@ -302,8 +302,8 @@ func TestEstablishedAliveFollowsThePrimingReportsHooks(t *testing.T) {
 // TestOneAlivePerSubscriptionGoingLive: a subscription going live emits
 // exactly one SubscriptionAlive. matter.js gates a report's alive on the
 // subscription id (NetworkClient.ts:179-191 at db91886c) and assigns the id
-// only after the priming report's updated returned (ClientInteraction.ts:1098
-// before :1086, SustainedSubscription.ts:224 before :226 at db91886c), so
+// only after the priming report's updated returned (ClientInteraction.ts:1083
+// before :1086, SustainedSubscription.ts:224 before :226 at db021da0), so
 // the priming report emits none and the going-live emission
 // (NetworkClient.ts:226-236) is the one. Deciding the priming report's alive
 // when its job ran, after the SubscribeResponse had set the id, emitted two

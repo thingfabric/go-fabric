@@ -342,7 +342,7 @@ func TestPresetConfigurationRefused(t *testing.T) {
 // application's direct write of that setpoint ends it. Mirrors matter.js
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts:756-781 at
 // db91886c (#leavePresetOnSetpointWrite skips the value
-// #noteReconciledSetpoints recorded, :1447-1482); #4993 changed it.
+// #noteReconciledSetpoints recorded, :1439-1474); #4993 changed it.
 func TestLimitWriteThatMovesTheSetpointInEffectKeepsThePreset(t *testing.T) {
 	t.Parallel()
 	srv := mustNew(t, thermostatConfig(5, []tdef.PresetStruct{setpointPreset(1, 2200, 2700)}))

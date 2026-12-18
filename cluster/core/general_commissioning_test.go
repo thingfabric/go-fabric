@@ -984,7 +984,7 @@ func TestArmOnPaseSession_DoesNotOverwriteExistingArm(t *testing.T) {
 // TestArmOnPaseSession_KeepsTheBreadcrumb is R2-P2-rr-dev-07: a new
 // PASE session arms the fail-safe with the current Breadcrumb, fresh or
 // not, as matter.js does (GeneralCommissioningServer.ts:66 `breadcrumb:
-// this.state.breadcrumb`, written back at :117-119, at db91886c) — a value
+// this.state.breadcrumb`, written back at :118-120, at db91886c) — a value
 // written while the fail-safe was disarmed stays, and nothing moved that
 // a subscriber would miss.
 func TestArmOnPaseSession_KeepsTheBreadcrumb(t *testing.T) {

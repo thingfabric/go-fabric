@@ -13,14 +13,14 @@ package bridge
 // interval never left (R2-P0-rv-A03); after decision 145 it sent nothing
 // and did not count.
 //
-// matter.js at db91886c sends a DataReport in that pass, an empty one:
+// matter.js at db021da0 sends a DataReport in that pass, an empty one:
 // #sendUpdateMessage takes the data branch whenever an attribute filter or
 // an event number is outstanding
-// (packages/node/src/node/server/ServerSubscription.ts:947, :921-936),
+// (packages/node/src/node/server/ServerSubscription.ts:909, :921-936),
 // with `suppressEmptyReport: onlyWithData` — false on every pass but a
 // flush's and a follow-up's without a keep-alive owed (:520, :622, :757) —
 // and the messenger sends the report unless that flag is set and the
-// report is empty (packages/protocol/src/interaction/InteractionMessenger.ts:795-797).
+// report is empty (packages/protocol/src/interaction/InteractionMessenger.ts:794-796).
 // connectedhomeip at 6170af84 sends the empty ReportData for a dirtied
 // subscription whose pass encodes nothing and restarts the min and the max
 // interval (src/app/reporting/Engine.cpp:818-853, src/app/ReadHandler.cpp:352-362,

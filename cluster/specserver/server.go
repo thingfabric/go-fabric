@@ -76,7 +76,7 @@ type Source interface {
 // was, and answers the write with the IM status it carries, FAILURE when
 // it carries none. A write of the held value reaches no Sink and
 // answers unchanged (matter.js observes no field whose value is equal,
-// Datasource.ts:1615-1616 and :1479 at db91886c).
+// Datasource.ts:1615-1616 and :1695 at db91886c).
 //
 // value is the stored form described on [Server] — the Go type of the
 // attribute's width (a uint32 for an epoch-s, a uint8 for an enum8), nil
@@ -648,7 +648,7 @@ func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value
 	// The author's rule judges every write, the held value included:
 	// matter.js runs a property's schema validator on the assigned value
 	// with no comparison to the previous one (StructManager.ts:272 assign,
-	// :279-298 validate, :294-297 undo on failure, at db91886c).
+	// :278-298 validate, :294-297 undo on failure, at db91886c).
 	if s.rule != nil {
 		if err := s.rule(ctx, attrID, v); err != nil {
 			// As given: its IM status when it carries one, FAILURE
@@ -658,9 +658,9 @@ func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value
 	}
 	// The value the server holds reaches no veto and no Sink and stores
 	// nothing: matter.js emits `$Changing` only for a returned change, and
-	// a deep-equal value is none (Datasource.ts:1405-1408, :1406-1408 at
+	// a deep-equal value is none (Datasource.ts:1405-1408, :1615-1617 at
 	// db91886c), and notes no field, advances no version and emits no
-	// `$Changed` for it (:1476-1481, :1456-1457, :1486-1492). The store's
+	// `$Changed` for it (:1692-1697, :1672-1673, :1702-1708). The store's
 	// comparison below, under the lock that stores, stays the deciding
 	// one: this check skips only when every answer the server gives equals
 	// the value, so a write it lets through at worst stores an equal value

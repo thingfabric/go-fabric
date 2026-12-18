@@ -104,7 +104,7 @@ func TestInvokeResponseFieldsThatDoNotDecodeFailTheResponse(t *testing.T) {
 // ClientInteraction.ts:579 at db91886c, no catch in #invokeSingle) — never
 // an entry that reads as a Success without fields, never a per-command
 // status. It fails every command of the response, the ones that decoded
-// included (#executeBatch rejects them all, :1005-1010).
+// included (#executeBatch rejects them all, :1006-1011).
 func TestInvokeResponseFieldsATypedReaderRejectFailTheResponse(t *testing.T) {
 	t.Parallel()
 	reject := func(_ CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
@@ -178,7 +178,7 @@ func (missingFieldReject) FieldsContainerConsumed() bool     { return true }
 // entry when commandFields is undefined and the response schema is not
 // TlvVoid (packages/protocol/src/action/client/ClientInteraction.ts:572-577
 // at db91886c); the command then has no response, which the client reports
-// as NoCommandResponse (:636-664). The other entries stand; a reader that
+// as NoCommandResponse (:637-665). The other entries stand; a reader that
 // takes {} keeps the entry, as before.
 func TestInvokeResponseWithoutMandatedFieldsIsDiscarded(t *testing.T) {
 	t.Parallel()

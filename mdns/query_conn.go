@@ -230,7 +230,7 @@ const MaxMessageSize = 1232
 // questions, every message but the last flagged truncated (RFC 6762
 // §7.2). Mirrors matter.js
 // packages/general/src/net/dns-sd/MdnsSocket.ts:140-249 at db91886c (send)
-// and :235-265 (#splitQueries).
+// and :255-285 (#splitQueries).
 func PackDNSQueries(questions []DNSQuestion, knownAnswers []DNSRecord) ([][]byte, error) {
 	msgOf := func(qs []dns.Question, rrs []dns.RR, truncated bool) *dns.Msg {
 		m := new(dns.Msg)

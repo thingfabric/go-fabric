@@ -92,7 +92,7 @@ func TestTlvAnyGenericDecodingParityMatterJS(t *testing.T) {
 // TestTlvBoundsParityMatterJS mirrors the bounded schemas of
 // packages/types/test/tlv at db91886c: TlvNumberTest.ts:112-126
 // (TlvUInt32.bound({ min: 5, max: 10 }): 6 passes, 1 and 12 are refused),
-// TlvStringTest.ts:117-131 and :125-139 (a string and a byte string bound
+// TlvStringTest.ts:117-131 and :171-185 (a string and a byte string bound
 // to 4..6: 5 passes, 1 and 8 are refused) and TlvArrayTest.ts:119-150
 // (TlvArray(TlvString) bound to 2..4: 2 entries pass, 1 and 5 are
 // refused, a number among the strings is refused naming its index).

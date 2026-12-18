@@ -17,7 +17,7 @@ import (
 // TestExchangesAreKeyedBySession: two peers that open an exchange with the
 // same id each keep their own; a peer's next message reaches its exchange,
 // not a new handler. Mirrors matter.js ExchangeManager.ts:102 (#exchanges,
-// a map per session) and :401 (the lookup by session and index) at
+// a map per session) and :400 (the lookup by session and index) at
 // db91886c (review II, R2-P2-ctr-01).
 func TestExchangesAreKeyedBySession(t *testing.T) {
 	t.Parallel()

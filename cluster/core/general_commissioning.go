@@ -1420,7 +1420,7 @@ func (g *GeneralCommissioning) armFailSafeFor(ctx context.Context, seconds uint3
 	// The PASE auto-arm (forSession) keeps the Breadcrumb, fresh or not, as
 	// matter.js arms a new PASE session's fail-safe with the current one
 	// (GeneralCommissioningServer.ts:66 `breadcrumb: this.state.breadcrumb`,
-	// written back at :117-119, at db91886c): a value written while the
+	// written back at :118-120, at db91886c): a value written while the
 	// fail-safe was disarmed stays (review II, R2-P2-rr-dev-07). A re-arm
 	// keeps it too, and so does ArmFailSafeFor's fresh arm, which carries no
 	// Breadcrumb of its own (review II, N-findev-4).
@@ -1643,8 +1643,8 @@ const PaseSessionAutoArmSeconds uint16 = 60
 // the new PASE session sessionID: a fresh fail-safe when none is armed,
 // and one armed over PASE before is re-armed to 60 s from now, as
 // matter.js's GeneralCommissioningServer does on every new PASE session
-// (packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:56-67,
-// #armFailSafe → failsafeContext.extend when armed, :89-94, at db91886c).
+// (packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:55-66,
+// #armFailSafe → failsafeContext.extend when armed, :89-94, at db021da0).
 // A fail-safe another fabric armed is left as it is — matter.js's extend
 // refuses another fabric (FailsafeTimer.ts:53-57) — and nil is returned.
 // The check and the arm are one step (armFailSafeFor). Opening a

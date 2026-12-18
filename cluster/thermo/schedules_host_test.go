@@ -24,11 +24,11 @@ import (
 // decision O-8, BD-Thermostat-HostSchedules): held to matter.js's content
 // rules (ThermostatServer.ts:2685-2995 at db91886c) and normalised — a
 // null handle gets one, a null BuiltIn takes the stored schedule's or
-// false (:3028-3049) — while matter.js's lifecycle rules of a Matter write
+// false (:3020-3041) — while matter.js's lifecycle rules of a Matter write
 // do not apply: a handle the device never issued is a new schedule, a
 // schedule may arrive built in, a built-in schedule may be dropped, and a
 // dropped active schedule is cleared (as the start clears a dangling
-// handle, :353-366). A repeated handle and a configuration without a
+// handle, :345-358). A repeated handle and a configuration without a
 // schedule type are refused; the setters do not call the port and report
 // as the host's change.
 func TestSchedulesFromTheDevice(t *testing.T) {

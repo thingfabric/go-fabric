@@ -3,10 +3,10 @@
 
 // TemperatureSetpointHold, TemperatureSetpointHoldDuration and
 // ThermostatRunningState, the optional attributes a week-program
-// thermostat serves (issue #273, brief CO PR 1). matter.js at db91886c
+// thermostat serves (issue #273, brief CO PR 1). matter.js at db021da0
 // serves them as plain state: #setupThermostatLogic initialises
 // temperatureSetpointHoldDuration to null when temperatureSetpointHold is
-// present (packages/node/src/behaviors/thermostat/ThermostatServer.ts:859-863),
+// present (packages/node/src/behaviors/thermostat/ThermostatServer.ts:365-369),
 // leaves setpointHoldExpiryTimestamp unset (:372-379) and does not react to
 // a hold change (:381, the reactor commented out). connectedhomeip gives
 // the three no behaviour either (src/app/clusters/thermostat-server/

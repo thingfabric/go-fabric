@@ -168,7 +168,7 @@ func countInbound(m *Manager) int {
 
 // TestSigma1ReachesHandlerOnInboundSession: a Sigma1 on an unsecured
 // session the peer opens reaches the Secure Channel handler
-// (ExchangeManager.ts:307-311, :325-328, SecureChannelProtocol.ts:132-134
+// (ExchangeManager.ts:307-311, :324-327, SecureChannelProtocol.ts:132-134
 // at db91886c): the
 // session is keyed by the peer's source node id, our messages name it as
 // destination, a retransmitted Sigma1 is acknowledged on the same exchange,
