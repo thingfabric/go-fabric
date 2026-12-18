@@ -53,6 +53,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -330,7 +331,8 @@ func newServer(v variant, cfg config) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("alarmbase: %w", err)
 	}
-	if err := srv.SetAttributes(specbase.Values(initial)); err != nil {
+	// no request: the constructor's initial store, before any observer.
+	if err := srv.SetAttributes(context.Background(), specbase.Values(initial)); err != nil {
 		return nil, fmt.Errorf("alarmbase: %w", err)
 	}
 	s.Elements, s.srv, s.SelfHeld = srv.Elements, srv, specserver.NewSelfHeld(srv)
@@ -338,10 +340,10 @@ func newServer(v variant, cfg config) (*Server, error) {
 	// them (dishwasher-alarm-server/CodegenIntegration.cpp:158-167). No
 	// emitter is attached yet, so the State's Notify goes nowhere, as
 	// chip's goes nowhere before Startup (DishwasherAlarmCluster.cpp:28).
-	if err := s.SetMask(cfg.mask); err != nil {
+	if err := s.SetMask(context.Background(), cfg.mask); err != nil { // no request: assembly
 		return nil, err
 	}
-	if err := s.SetState(cfg.state); err != nil {
+	if err := s.SetState(context.Background(), cfg.state); err != nil { // no request: assembly
 		return nil, err
 	}
 	return s, nil
@@ -350,8 +352,9 @@ func newServer(v variant, cfg config) (*Server, error) {
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (s *Server) MatterDataVersion() datatype.DataVersion { return s.srv.MatterDataVersion() }
 
-// OnAttributeChange implements [contract.AttributeChangeNotifier].
-func (s *Server) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+// OnAttributeChange implements [contract.AttributeChangeNotifier]: cb gets
+// the change's context without its cancellation.
+func (s *Server) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.srv.OnAttributeChange(cb)
 }
 
@@ -410,13 +413,17 @@ func (s *Server) bitmap(attrID datatype.AttributeID) uint32 {
 // (AlarmBaseCluster.cpp:34-46). A mask with an alarm outside Supported is
 // refused ([ErrNotSupported]); an active alarm the new mask disables is
 // cleared from State, latched or not, and Notify reports it.
-func (s *Server) SetMask(mask uint32) error {
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers and the Notify event see it, and the call is not abortable.
+func (s *Server) SetMask(ctx context.Context, mask uint32) error {
+	ctx = hostcall.Enter(ctx)
 	s.op.Lock()
 	defer s.op.Unlock()
-	return s.setMask(nil, contract.OriginHostSet, mask)
+	return s.setMask(ctx, nil, contract.OriginHostSet, mask)
 }
 
-func (s *Server) setMask(tx *specserver.Tx, origin contract.Origin, mask uint32) error {
+func (s *Server) setMask(ctx context.Context, tx *specserver.Tx, origin contract.Origin, mask uint32) error {
 	if mask&^s.supported != 0 {
 		return fmt.Errorf("%w: Mask 0x%X, Supported 0x%X", ErrNotSupported, mask, s.supported)
 	}
@@ -425,11 +432,11 @@ func (s *Server) setMask(tx *specserver.Tx, origin contract.Origin, mask uint32)
 		// looks at State (AlarmBaseCluster.cpp:37).
 		return nil
 	}
-	if err := setIn(s.srv, tx, origin, dwa.Patch{Mask: new(dwa.AlarmBitmap(mask))}); err != nil {
+	if err := setIn(ctx, s.srv, tx, origin, dwa.Patch{Mask: new(dwa.AlarmBitmap(mask))}); err != nil {
 		return fmt.Errorf("alarmbase: %w", err)
 	}
 	if state := s.State(); state&^mask != 0 {
-		return s.setState(tx, origin, state&mask, true)
+		return s.setState(ctx, tx, origin, state&mask, true)
 	}
 	return nil
 }
@@ -438,36 +445,39 @@ func (s *Server) setMask(tx *specserver.Tx, origin contract.Origin, mask uint32)
 // (AlarmBaseCluster.cpp:48-82). A state with an alarm outside Supported or
 // Mask is refused ([ErrNotSupported]). With the Reset feature, a latched
 // alarm that is active stays active until a Reset clears it. A change
-// emits Notify.
-func (s *Server) SetState(state uint32) error {
+// emits Notify. ctx is the host's, entered as [Server.SetMask] enters it.
+func (s *Server) SetState(ctx context.Context, state uint32) error {
+	ctx = hostcall.Enter(ctx)
 	s.op.Lock()
 	defer s.op.Unlock()
-	return s.setState(nil, contract.OriginHostSet, state, false)
+	return s.setState(ctx, nil, contract.OriginHostSet, state, false)
 }
 
 // ResetLatchedAlarms clears alarms from State, latched or not — chip's
 // ResetLatchedAlarms (AlarmBaseCluster.cpp:84-91). Alarms outside
-// Supported are refused ([ErrNotSupported]).
-func (s *Server) ResetLatchedAlarms(alarms uint32) error {
+// Supported are refused ([ErrNotSupported]). ctx is the host's, entered as
+// [Server.SetMask] enters it.
+func (s *Server) ResetLatchedAlarms(ctx context.Context, alarms uint32) error {
+	ctx = hostcall.Enter(ctx)
 	s.op.Lock()
 	defer s.op.Unlock()
-	return s.resetLatched(contract.OriginHostSet, alarms)
+	return s.resetLatched(ctx, contract.OriginHostSet, alarms)
 }
 
 // resetLatched clears alarms from State with the change's origin: the
 // host's [Server.ResetLatchedAlarms] reports [contract.OriginHostSet], as
 // SetMask and SetState do, and the Reset command
-// [contract.OriginCommand].
-func (s *Server) resetLatched(origin contract.Origin, alarms uint32) error {
+// [contract.OriginCommand]; the change and Notify run under ctx.
+func (s *Server) resetLatched(ctx context.Context, origin contract.Origin, alarms uint32) error {
 	if alarms&^s.supported != 0 {
 		return fmt.Errorf("%w: alarms 0x%X, Supported 0x%X", ErrNotSupported, alarms, s.supported)
 	}
-	return s.setState(nil, origin, s.State()&^alarms, true)
+	return s.setState(ctx, nil, origin, s.State()&^alarms, true)
 }
 
 // setState is chip's SetStateInternal; tx is the host set it is a part
-// of, nil outside one.
-func (s *Server) setState(tx *specserver.Tx, origin contract.Origin, state uint32, ignoreLatch bool) error {
+// of, nil outside one. The change and Notify run under ctx.
+func (s *Server) setState(ctx context.Context, tx *specserver.Tx, origin contract.Origin, state uint32, ignoreLatch bool) error {
 	mask := s.Mask()
 	if state&^s.supported != 0 || state&^mask != 0 {
 		return fmt.Errorf("%w: State 0x%X, Supported 0x%X, Mask 0x%X", ErrNotSupported, state, s.supported, mask)
@@ -481,14 +491,14 @@ func (s *Server) setState(tx *specserver.Tx, origin contract.Origin, state uint3
 		// (AlarmBaseCluster.cpp:73).
 		return nil
 	}
-	if err := setIn(s.srv, tx, origin, dwa.Patch{State: new(dwa.AlarmBitmap(state))}); err != nil {
+	if err := setIn(ctx, s.srv, tx, origin, dwa.Patch{State: new(dwa.AlarmBitmap(state))}); err != nil {
 		return fmt.Errorf("alarmbase: %w", err)
 	}
 	// Notify: became active, became inactive, the new State, the Mask
 	// (AlarmBaseCluster.cpp:75-80).
 	// A server not in the topology (specserver.ErrNotMounted) has no event log
 	// to record in: the state change stands, the event is dropped.
-	if err := s.srv.EmitEvent(dwa.EventNotify, s.v.notify(state&^current, current&^state, state, mask)); !errors.Is(err, specserver.ErrNotMounted) {
+	if err := s.srv.EmitEvent(ctx, dwa.EventNotify, s.v.notify(state&^current, current&^state, state, mask)); !errors.Is(err, specserver.ErrNotMounted) {
 		return err
 	}
 	return nil
@@ -511,7 +521,7 @@ func (s *Server) handleReset(ctx context.Context, fields any) (any, error) {
 		}
 		s.op.Lock()
 		defer s.op.Unlock()
-		return s.resetLatched(contract.OriginCommand, alarms)
+		return s.resetLatched(ctx, contract.OriginCommand, alarms)
 	})
 }
 
@@ -533,7 +543,7 @@ func (s *Server) handleModifyEnabledAlarms(ctx context.Context, fields any) (any
 		}
 		s.op.Lock()
 		defer s.op.Unlock()
-		return s.setMask(nil, contract.OriginCommand, mask)
+		return s.setMask(ctx, nil, contract.OriginCommand, mask)
 	})
 }
 
@@ -566,14 +576,15 @@ func (s *Server) Thresholds() map[datatype.AttributeID]int16 {
 
 // SetThresholds records TemperatureAlarm thresholds the device changed, by
 // attribute id. Every one must be a served threshold and is checked as
-// the definition checks it; nothing is stored when one is refused.
-func (s *Server) SetThresholds(thresholds map[datatype.AttributeID]int16) error {
-	return s.setThresholds(nil, thresholds)
+// the definition checks it; nothing is stored when one is refused. ctx is
+// the host's, entered as [Server.SetMask] enters it.
+func (s *Server) SetThresholds(ctx context.Context, thresholds map[datatype.AttributeID]int16) error {
+	return s.setThresholds(hostcall.Enter(ctx), nil, thresholds)
 }
 
 // setThresholds is [Server.SetThresholds] as a part of the host set tx
 // collects; nil outside one.
-func (s *Server) setThresholds(tx *specserver.Tx, thresholds map[datatype.AttributeID]int16) error {
+func (s *Server) setThresholds(ctx context.Context, tx *specserver.Tx, thresholds map[datatype.AttributeID]int16) error {
 	var patch tma.Patch
 	for id, t := range thresholds {
 		if !slices.Contains(thresholdAttrs, id) || !s.Serves(id) {
@@ -594,7 +605,7 @@ func (s *Server) setThresholds(tx *specserver.Tx, thresholds map[datatype.Attrib
 			patch.CriticalUnderTemperatureThreshold = &t
 		}
 	}
-	if err := setIn(s.srv, tx, contract.OriginHostSet, patch); err != nil {
+	if err := setIn(ctx, s.srv, tx, contract.OriginHostSet, patch); err != nil {
 		return fmt.Errorf("%w: %w", ErrThresholds, err)
 	}
 	return nil
