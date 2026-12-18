@@ -13,7 +13,7 @@ import (
 
 // hostVocabulary names one host's hardware: words that place a host's
 // device knowledge in the module, which stays on the far side of
-// contract/ (CLAUDE.md, "Where the host's obligation begins").
+// contract/ (AGENTS.md, "Where the host's obligation begins").
 var hostVocabulary = regexp.MustCompile(`\b(HM|HmIP|HM-[A-Z]+|CCU|LOWBAT|Homematic)\b`)
 
 // TestNoHostVocabulary holds R2-P6-doc-1465's class for this package: a

@@ -72,7 +72,7 @@ CI on every pull request into `main`. AI assistance does not lower the bar.
 
 In the interest of transparency: go-fabric is partly developed with AI assistance
 (Claude Code), under full review and responsibility of the maintainers — see
-[`CLAUDE.md`](CLAUDE.md) for the guardrails that apply. The maintainers may also use AI-assisted
+[`AGENTS.md`](AGENTS.md) and [`CLAUDE.md`](CLAUDE.md) for the guardrails that apply. The maintainers may also use AI-assisted
 tooling for code review and issue triage; treat such comments like any other review feedback and
 point out when they are wrong.
 

@@ -27,7 +27,7 @@ import (
 // inside the matter.js tree, which must be built already (`npm run build`
 // there).
 
-// matterJSDir is the matter.js checkout CLAUDE.md names.
+// matterJSDir is the matter.js checkout AGENTS.md names.
 func matterJSDir() string {
 	if d := os.Getenv("GOFABRIC_MATTERJS_DIR"); d != "" {
 		return d

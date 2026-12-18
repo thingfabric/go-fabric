@@ -11,7 +11,7 @@ written when the phase is next (see [How a phase is planned](#how-a-phase-is-pla
 ## The goal
 
 **Complete Matter 1.6.1, wherever matter.js implements it.** matter.js is
-the gold standard ([`CLAUDE.md`](https://github.com/thingfabric/go-fabric/blob/main/CLAUDE.md));
+the gold standard ([`AGENTS.md`](https://github.com/thingfabric/go-fabric/blob/main/AGENTS.md));
 the measure of "complete" is therefore its HEAD, not the specification
 text: every cluster, device type, protocol feature and behaviour matter.js
 has, this module has — semantically, with the same defaults, the same

@@ -149,7 +149,7 @@ func shortCommit(c string) string {
 // ../matter.js checkout's element sources and reports every cluster whose
 // revision has increased upstream: the drift the pin would otherwise hide.
 //
-// The snapshot bump is a MANUAL decision (CLAUDE.md, "Regenerate the Matter
+// The snapshot bump is a MANUAL decision (AGENTS.md, "Regenerate the Matter
 // schema"): a revision increment can carry attribute, constraint, or command
 // changes that need review, so this guard only surfaces the drift, it does
 // not perform the bump. Behaviour:

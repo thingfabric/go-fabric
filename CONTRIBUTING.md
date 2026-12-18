@@ -19,7 +19,7 @@ to your work.
 
 ## Before you open a PR
 
-- Read [`CLAUDE.md`](./CLAUDE.md). matter.js HEAD is the gold standard for
+- Read [`AGENTS.md`](./AGENTS.md). matter.js HEAD is the gold standard for
   every Matter-side decision, and the workflow for citing it is written down
   there.
 - Open an issue for any non-trivial change so the shape is agreed before the

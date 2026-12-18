@@ -1,7 +1,7 @@
 # matter.js ↔ go-fabric feature comparison
 
 [matter.js](https://github.com/matter-js/matter.js) is this module's gold
-standard (see [`CLAUDE.md`](../CLAUDE.md)), but it is a *larger* project: a full
+standard (see [`AGENTS.md`](../AGENTS.md)), but it is a *larger* project: a full
 Matter stack with both node roles, several radio transports, a generated
 cluster library, and a set of runtime and tooling packages. `go-fabric` is one
 slice of that — the device side of the wire and, since ADR 0020, a full

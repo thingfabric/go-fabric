@@ -32,8 +32,8 @@ keep it honest, so that a change which merely *looks* right but drifts from
 the reference cannot land unnoticed.
 
 It complements the
-[`matter.js is the gold standard`](../CLAUDE.md) section of this repository's
-`CLAUDE.md`: that one tells you matter.js HEAD is the gold standard and how to
+[`matter.js is the gold standard`](../AGENTS.md) section of this repository's
+`AGENTS.md`: that one tells you matter.js HEAD is the gold standard and how to
 regenerate the schema; this one tells you what *parity* means, why
 **behaviour** parity (not just schema parity) is the bar, and which standing
 guards enforce it. What the ecosystems themselves do with the result is
