@@ -65,11 +65,11 @@ func serveOTA(t *testing.T, b *OTABook, abort bdx.StatusCode) {
 		t.Fatal("enable refused")
 	}
 	closed := make(chan struct{})
-	off := r.OnSessionStarted(func(s *bdx.ServerSession, scope string) {
+	off := r.OnSessionStarted(func(_ context.Context, s *bdx.ServerSession, scope string) {
 		if scope == "ota" {
 			b.Transfer(s)
 		}
-		s.OnClosed(func() { close(closed) })
+		s.OnClosed(func(_ context.Context) { close(closed) })
 	})
 	defer off()
 	a, z := newPipe()

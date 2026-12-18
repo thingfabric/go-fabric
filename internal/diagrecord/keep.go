@@ -41,7 +41,7 @@ type Keeper struct {
 	mu     sync.Mutex
 	byKind map[diagreport.Kind][]*diagreport.Report
 
-	listeners observe.Listeners[diagreport.Summary]
+	listeners observe.Listeners[reportKept]
 
 	srcMu   sync.Mutex
 	sources map[diagreport.Kind][]*diagreport.SectionSource
@@ -138,9 +138,20 @@ func (k *Keeper) AddSource(kind diagreport.Kind, src diagreport.SectionSource) (
 	}
 }
 
-// OnReport registers fn for every report kept from now on.
-func (k *Keeper) OnReport(fn func(diagreport.Summary)) (unsubscribe func()) {
-	return k.listeners.Add(fn)
+// reportKept is a kept report's head with the context Add was given.
+type reportKept struct {
+	ctx context.Context //nolint:containedctx // Add's context, delivered with the head
+	s   diagreport.Summary
+}
+
+// OnReport registers fn for every report kept from now on. ctx is the
+// context [Keeper.Add] was given, without its cancellation: the
+// operation's whose report was kept.
+func (k *Keeper) OnReport(fn func(ctx context.Context, s diagreport.Summary)) (unsubscribe func()) {
+	if fn == nil {
+		return func() {}
+	}
+	return k.listeners.Add(func(r reportKept) { fn(r.ctx, r.s) })
 }
 
 // Load reads the kept reports from the store; one that does not read — a
@@ -204,7 +215,7 @@ func (k *Keeper) Add(ctx context.Context, r *diagreport.Report) {
 		}
 	}
 	k.saveMu.Unlock()
-	k.listeners.Emit(k.log, k.msg+".observer_panic", "diagnostic_report", r.Summary())
+	k.listeners.Emit(k.log, k.msg+".observer_panic", "diagnostic_report", reportKept{ctx: context.WithoutCancel(ctx), s: r.Summary()})
 }
 
 // indexLocked is the ids of every kept report, newest first.

@@ -490,7 +490,7 @@ func TestDclVendorInfoServiceSeedParity(t *testing.T) {
 		s := r.open(t, func(o *VendorInfoOptions) { o.UpdateInterval = -1 })
 		var got []VendorUpdate
 		var mu sync.Mutex
-		stop := s.Observe(func(u VendorUpdate) { mu.Lock(); got = append(got, u); mu.Unlock() })
+		stop := s.Observe(func(_ context.Context, u VendorUpdate) { mu.Lock(); got = append(got, u); mu.Unlock() })
 		_ = s.Update(context.Background())
 		stop()
 		_ = s.Update(context.Background())

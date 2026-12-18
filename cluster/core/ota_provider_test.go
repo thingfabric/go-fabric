@@ -246,11 +246,11 @@ func (f *otaFixture) startDownload(t *testing.T, sessionID datatype.SessionID, u
 	// after the touch.
 	started := make(chan struct{})
 	var once sync.Once
-	off := f.bdx.OnSessionStarted(func(s *bdx.ServerSession, scope string) {
+	off := f.bdx.OnSessionStarted(func(_ context.Context, s *bdx.ServerSession, scope string) {
 		if p := s.Peer(); scope != otaScope || p.SessionID != sessionID || p.NodeID != datatype.NodeID(otaTestPeerNode) {
 			return
 		}
-		s.OnProgress(func(uint64, *uint64) { once.Do(func() { close(started) }) })
+		s.OnProgress(func(context.Context, uint64, *uint64) { once.Do(func() { close(started) }) })
 	})
 	defer off()
 	done = make(chan struct{})

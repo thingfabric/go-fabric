@@ -627,9 +627,11 @@ func (p *OTAProvider) offerBDX(ctx context.Context, peer OTAPeer, img OTAImage, 
 	p.scopeMu.Unlock()
 	defer p.settleScope(peer, attempt)
 	// The transfer's statuses are reported under the values of the query
-	// that enabled its scope, without its cancellation (concept v15 §D).
+	// that enabled its scope, without its cancellation (concept v15 §D) —
+	// the attempt's operation, not the BDX exchange's whose context the
+	// session's observers are handed.
 	armed := context.WithoutCancel(ctx)
-	off := responder.OnSessionStarted(func(s *bdx.ServerSession, scope string) {
+	off := responder.OnSessionStarted(func(_ context.Context, s *bdx.ServerSession, scope string) {
 		sp := s.Peer()
 		if scope != otaScope || sp.FabricIndex != peer.FabricIndex || sp.NodeID != peer.NodeID {
 			return
@@ -638,12 +640,12 @@ func (p *OTAProvider) offerBDX(ctx context.Context, peer OTAPeer, img OTAImage, 
 		// stays until the attempt ends (OP:277-283); a transfer in flight
 		// keeps the attempt alive.
 		p.reportStatus(armed, attempt, OTAUpdateDownloading)
-		s.OnProgress(func(uint64, *uint64) { attempt.Touch() })
-		s.OnFinished(func(uint64) { p.reportStatus(armed, attempt, OTAUpdateWaitForApply) })
-		s.OnCancelled(func() { p.reportStatus(armed, attempt, OTAUpdateCancelled) })
+		s.OnProgress(func(context.Context, uint64, *uint64) { attempt.Touch() })
+		s.OnFinished(func(context.Context, uint64) { p.reportStatus(armed, attempt, OTAUpdateWaitForApply) })
+		s.OnCancelled(func(context.Context) { p.reportStatus(armed, attempt, OTAUpdateCancelled) })
 		// OP:284-293: the closed transfer cancels an attempt not yet
 		// settled; the check and the report are one step of the manager.
-		s.OnClosed(func() {
+		s.OnClosed(func(context.Context) {
 			p.reportStatus(armed, attempt, OTAUpdateCancelled,
 				OTAUpdateWaitForApply, OTAUpdateApplying, OTAUpdateDone, OTAUpdateCancelled)
 		})

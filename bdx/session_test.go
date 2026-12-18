@@ -201,7 +201,7 @@ func TestReceive_ReceiverDrive_DrivingReceivingFlow(t *testing.T) {
 		Sink:                   sink,
 		PreferredDriverModes:   []bdx.DriverMode{bdx.ReceiverDrive},
 		MaxBlockSize:           1024,
-		Progress:               func(n uint64, _ *uint64) { progress = append(progress, n) },
+		Progress:               func(_ context.Context, n uint64, _ *uint64) { progress = append(progress, n) },
 	})
 	if err != nil {
 		t.Fatal(err)

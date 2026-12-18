@@ -4,6 +4,7 @@
 package diagevent
 
 import (
+	"context"
 	"reflect"
 	"slices"
 	"sync"
@@ -27,7 +28,7 @@ func TestTheRingKeepsTheNewestAndDropsTheOldest(t *testing.T) {
 
 	r := NewRing(3)
 	for i := range 5 {
-		r.Record(Event{At: at(i), Kind: KindPairing, Message: string(rune('a' + i))})
+		r.Record(context.Background(), Event{At: at(i), Kind: KindPairing, Message: string(rune('a' + i))})
 	}
 
 	got := r.Snapshot()
@@ -53,7 +54,7 @@ func TestAnUnwiredRingIsSilentRatherThanFatal(t *testing.T) {
 	t.Parallel()
 
 	var r *Ring
-	r.Record(Event{Kind: KindPairing, Message: "ignored"})
+	r.Record(context.Background(), Event{Kind: KindPairing, Message: "ignored"})
 	if got := r.Snapshot(); len(got) != 0 {
 		t.Errorf("a nil ring returned %d events", len(got))
 	}
@@ -75,7 +76,7 @@ func TestRecordingIsSafeUnderConcurrentWireTraffic(t *testing.T) {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			r.Record(Event{At: at(i), Kind: KindSession, Message: "concurrent"})
+			r.Record(context.Background(), Event{At: at(i), Kind: KindSession, Message: "concurrent"})
 			_ = r.Snapshot()
 		}(i)
 	}
@@ -94,7 +95,7 @@ func TestACapacityBelowOneStillProducesAUsableRing(t *testing.T) {
 
 	for _, capacity := range []int{0, -1} {
 		r := NewRing(capacity)
-		r.Record(Event{At: at(0), Kind: KindPairing, Message: "kept"})
+		r.Record(context.Background(), Event{At: at(0), Kind: KindPairing, Message: "kept"})
 		if got := r.Snapshot(); len(got) != 1 {
 			t.Errorf("NewRing(%d) dropped the only event; a misconfigured capacity must not "+
 				"silently switch the diagnostic off", capacity)
@@ -109,7 +110,7 @@ func TestSnapshotIsACopy(t *testing.T) {
 	t.Parallel()
 
 	r := NewRing(4)
-	r.Record(Event{At: at(0), Kind: KindPairing, Message: "original"})
+	r.Record(context.Background(), Event{At: at(0), Kind: KindPairing, Message: "original"})
 	snap := r.Snapshot()
 	snap[0].Message = "mutated"
 
@@ -125,14 +126,14 @@ func TestSetClockStampsUnstampedEvents(t *testing.T) {
 	t.Parallel()
 	r := NewRing(4)
 	r.SetClock(clocktest.New(at(7)))
-	r.Record(Event{})
-	r.Record(Event{At: at(1)})
+	r.Record(context.Background(), Event{})
+	r.Record(context.Background(), Event{At: at(1)})
 	got := r.Snapshot()
 	if len(got) != 2 || !slices.ContainsFunc(got, func(e Event) bool { return e.At.Equal(at(7)) }) || !slices.ContainsFunc(got, func(e Event) bool { return e.At.Equal(at(1)) }) {
 		t.Fatalf("stamps %v", got)
 	}
 	r.SetClock(nil)
-	r.Record(Event{})
+	r.Record(context.Background(), Event{})
 	if !slices.ContainsFunc(r.Snapshot(), func(e Event) bool { return e.At.After(at(59)) }) {
 		t.Fatal("SetClock(nil) did not restore the system clock")
 	}
@@ -146,10 +147,10 @@ func TestSetClockStampsUnstampedEvents(t *testing.T) {
 // Detail is its own; unsubscribe stops it; a nil ring never calls it.
 func TestObserve(t *testing.T) {
 	r := NewRing(4)
-	r.Record(Event{Message: "before"})
+	r.Record(context.Background(), Event{Message: "before"})
 	var order []string
 	var seen []Event
-	stopFirst := r.Observe(func(e Event) {
+	stopFirst := r.Observe(func(_ context.Context, e Event) {
 		order = append(order, "first")
 		seen = append(seen, e)
 		if len(r.Snapshot()) == 0 {
@@ -159,11 +160,11 @@ func TestObserve(t *testing.T) {
 			e.Detail["changed"] = "yes"
 		}
 		if e.Message == "trigger" {
-			r.Record(Event{Message: "nested"})
+			r.Record(context.Background(), Event{Message: "nested"})
 		}
 	})
-	r.Observe(func(Event) { order = append(order, "second") })
-	r.Record(Event{Message: "trigger", Detail: map[string]string{"k": "v"}})
+	r.Observe(func(context.Context, Event) { order = append(order, "second") })
+	r.Record(context.Background(), Event{Message: "trigger", Detail: map[string]string{"k": "v"}})
 	if len(seen) != 2 || seen[0].Message != "trigger" || seen[1].Message != "nested" {
 		t.Fatalf("seen %+v", seen)
 	}
@@ -177,12 +178,12 @@ func TestObserve(t *testing.T) {
 		t.Errorf("order %v", order)
 	}
 	stopFirst()
-	r.Record(Event{Message: "after"})
+	r.Record(context.Background(), Event{Message: "after"})
 	if len(seen) != 2 {
 		t.Errorf("an unsubscribed observer saw %d events", len(seen))
 	}
 	var nilRing *Ring
-	nilRing.Observe(func(Event) { t.Error("a nil ring called its observer") })()
+	nilRing.Observe(func(context.Context, Event) { t.Error("a nil ring called its observer") })()
 	r.Observe(nil)()
 }
 
@@ -194,7 +195,7 @@ func TestRecordKeepsItsOwnDetail(t *testing.T) {
 	t.Parallel()
 	r := NewRing(4)
 	detail := map[string]string{"peer": "fd11::1", "session_id": "7"}
-	r.Record(Event{At: at(1), Kind: KindSession, Message: "opened", Detail: detail})
+	r.Record(context.Background(), Event{At: at(1), Kind: KindSession, Message: "opened", Detail: detail})
 	detail["peer"] = "changed after Record"
 	delete(detail, "session_id")
 	detail["added"] = "after Record"
@@ -216,8 +217,8 @@ func TestRecordKeepsItsOwnDetail(t *testing.T) {
 func TestSnapshotDetailIsACopy(t *testing.T) {
 	t.Parallel()
 	r := NewRing(4)
-	r.Record(Event{Kind: "session.closed", Message: "closed", Detail: map[string]string{"session_id": "7"}})
-	r.Record(Event{Kind: "plain", Message: "no detail"})
+	r.Record(context.Background(), Event{Kind: "session.closed", Message: "closed", Detail: map[string]string{"session_id": "7"}})
+	r.Record(context.Background(), Event{Kind: "plain", Message: "no detail"})
 
 	first := r.Snapshot()
 	if len(first) != 2 {
@@ -259,10 +260,10 @@ func TestDetailKeysAreTheirNames(t *testing.T) {
 func TestForgetFabricRemovesOnlyThatIndex(t *testing.T) {
 	t.Parallel()
 	r := NewRing(4)
-	r.Record(Event{Message: "a", Detail: map[string]string{DetailFabricIndex: "2", DetailPeer: "p-a"}})
-	r.Record(Event{Message: "c", Detail: map[string]string{DetailFabricIndex: "3", DetailPeer: "p-c"}})
-	r.Record(Event{Message: "none", Detail: map[string]string{DetailPeer: "p-pase"}})
-	r.Record(Event{Message: "a2", Detail: map[string]string{DetailFabricIndex: "2"}})
+	r.Record(context.Background(), Event{Message: "a", Detail: map[string]string{DetailFabricIndex: "2", DetailPeer: "p-a"}})
+	r.Record(context.Background(), Event{Message: "c", Detail: map[string]string{DetailFabricIndex: "3", DetailPeer: "p-c"}})
+	r.Record(context.Background(), Event{Message: "none", Detail: map[string]string{DetailPeer: "p-pase"}})
+	r.Record(context.Background(), Event{Message: "a2", Detail: map[string]string{DetailFabricIndex: "2"}})
 	before := r.Snapshot()
 
 	r.ForgetFabric(0)
@@ -301,14 +302,14 @@ func TestForgetFabricRemovesOnlyThatIndex(t *testing.T) {
 func TestForgetFabricUnderConcurrentRecording(t *testing.T) {
 	t.Parallel()
 	r := NewRing(8)
-	r.Observe(func(e Event) { _ = e.Detail[DetailFabricIndex] })
+	r.Observe(func(_ context.Context, e Event) { _ = e.Detail[DetailFabricIndex] })
 	var wg sync.WaitGroup
 	for g := range 4 {
 		wg.Go(func() {
 			for i := range 200 {
 				switch (g + i) % 3 {
 				case 0:
-					r.Record(Event{Message: "x", Detail: map[string]string{DetailFabricIndex: "2"}})
+					r.Record(context.Background(), Event{Message: "x", Detail: map[string]string{DetailFabricIndex: "2"}})
 				case 1:
 					for _, e := range r.Snapshot() {
 						_ = e.Detail[DetailFabricIndex]

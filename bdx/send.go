@@ -47,8 +47,9 @@ type SendOptions struct {
 	// packages/protocol/src/bdx/bdx-session-initiator.ts:128-135 and :167-178.
 	StartOffset *uint64
 	// Progress, when set, is told the bytes transferred and the transfer's
-	// size (flow/Flow.ts:121-147, progressInfo).
-	Progress func(transferred uint64, total *uint64)
+	// size (flow/Flow.ts:121-147, progressInfo). ctx is StartSend's
+	// without its cancellation.
+	Progress func(ctx context.Context, transferred uint64, total *uint64)
 }
 
 // Transfer is an outbound transfer this node initiated whose SendInit the
@@ -103,7 +104,7 @@ func StartSend(ctx context.Context, m *Messenger, opts SendOptions) (*Transfer, 
 	if err != nil {
 		return nil, f.fail(ctx, err)
 	}
-	f.hooks = flowHooks{progress: opts.Progress}
+	f.hooks = newFlowHooks(ctx, opts.Progress, nil, nil)
 	return t, nil
 }
 

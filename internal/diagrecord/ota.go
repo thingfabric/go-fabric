@@ -4,6 +4,7 @@
 package diagrecord
 
 import (
+	"context"
 	"encoding/binary"
 	"fmt"
 	"net/url"
@@ -462,7 +463,7 @@ func (b *OTABook) Transfer(s *bdx.ServerSession) {
 			update(func(time.Time) { t.Status, t.StatusBy = &code, by })
 		}
 	})
-	s.OnProgress(func(transferred uint64, total *uint64) {
+	s.OnProgress(func(_ context.Context, transferred uint64, total *uint64) {
 		update(func(time.Time) {
 			t.Bytes = transferred
 			if total != nil {
@@ -471,17 +472,17 @@ func (b *OTABook) Transfer(s *bdx.ServerSession) {
 			}
 		})
 	})
-	s.OnFinished(func(total uint64) {
+	s.OnFinished(func(_ context.Context, total uint64) {
 		update(func(now time.Time) { t.Bytes, t.Result, t.End = total, diagreport.TransferFinished, now })
 	})
-	s.OnCancelled(func() {
+	s.OnCancelled(func(context.Context) {
 		update(func(now time.Time) {
 			if t.Result == diagreport.TransferRunning {
 				t.Result, t.End = diagreport.TransferCancelled, now
 			}
 		})
 	})
-	s.OnClosed(func() {
+	s.OnClosed(func(context.Context) {
 		update(func(now time.Time) {
 			if t.Result == diagreport.TransferRunning {
 				t.Result, t.End = diagreport.TransferFailed, now
