@@ -476,8 +476,16 @@ func (n *NativeSource) ramp(ctx context.Context, target uint8, duration func(cur
 
 // settleOff settles an owed switch-off, if the level is at the minimum.
 // It runs on the device's notification and at a ramp's deadline, where an
-// error has no caller to reach. ctx is the notification's.
+// error has no caller to reach. ctx is the notification's, its
+// cancellation stripped: a host's ended ctx does not turn the level read
+// into "unknown" and leave the switch-off owed (concept v15 invariant I).
+//
+//nolint:contextcheck // a nil ctx is the background one; any other is inherited, its cancellation stripped
 func (n *NativeSource) settleOff(ctx context.Context) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	ctx = context.WithoutCancel(ctx)
 	n.mu.Lock()
 	p := n.off
 	n.mu.Unlock()
