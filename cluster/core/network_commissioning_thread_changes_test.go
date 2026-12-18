@@ -25,7 +25,7 @@ type heardAttrs struct {
 	attrs []datatype.AttributeID
 }
 
-func (h *heardAttrs) listen(c contract.Change) {
+func (h *heardAttrs) listen(_ context.Context, c contract.Change) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.attrs = append(h.attrs, c.Attributes...)

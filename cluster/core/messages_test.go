@@ -48,7 +48,7 @@ func (d *display) CancelMessage(_ context.Context, id []byte) error {
 // msgEvents records the events of a Messages server.
 type msgEvents struct{ ids []datatype.EventID }
 
-func (e *msgEvents) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
+func (e *msgEvents) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
 	e.ids = append(e.ids, event)
 }
 
@@ -125,7 +125,7 @@ func TestMessagesPerFabric(t *testing.T) {
 	m, d, ev := newMessages(t, 0)
 	before := m.MatterDataVersion()
 	got := []datatype.AttributeID{}
-	stop := m.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; got = append(got, ids...) })
+	stop := m.OnAttributeChange(func(_ context.Context, change contract.Change) { ids := change.Attributes; got = append(got, ids...) })
 	defer stop()
 	if err := decodeAndInvoke(t, m, msgCtx(1, false), messagesdef.CmdPresentMessagesRequest, presentRequest(messageID(1), "one")); err != nil {
 		t.Fatal(err)
@@ -195,7 +195,7 @@ func TestMessagesLifecycle(t *testing.T) {
 	if err := decodeAndInvoke(t, m, ctx, messagesdef.CmdPresentMessagesRequest, presentRequest(id, "hello")); err != nil {
 		t.Fatal(err)
 	}
-	if !m.Presented(id) || m.Presented(id) || m.Presented(messageID(9)) {
+	if !m.Presented(context.Background(), id) || m.Presented(context.Background(), id) || m.Presented(context.Background(), messageID(9)) {
 		t.Fatal("Presented: want true once for a queued id")
 	}
 	if v, _ := m.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), messagesdef.AttrActiveMessageIds); len(v.([][]byte)) != 1 {
@@ -212,10 +212,10 @@ func TestMessagesLifecycle(t *testing.T) {
 	if !slices.Equal(ev.ids, want) {
 		t.Errorf("events %v, want %v", ev.ids, want)
 	}
-	m.Presented(id)
+	m.Presented(context.Background(), id)
 	resp, reply := uint32(1), "ok"
 	pref := messagesdef.FutureMessagePreferenceAllowed
-	if !m.Complete(id, mattercore.MessageOutcome{ResponseID: &resp, Reply: &reply, FutureMessagesPreference: &pref}) || m.Complete(id, mattercore.MessageOutcome{}) {
+	if !m.Complete(context.Background(), id, mattercore.MessageOutcome{ResponseID: &resp, Reply: &reply, FutureMessagesPreference: &pref}) || m.Complete(context.Background(), id, mattercore.MessageOutcome{}) {
 		t.Fatal("Complete: want true once")
 	}
 	if v, _ := m.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), messagesdef.AttrActiveMessageIds); len(v.([][]byte)) != 0 {
@@ -224,7 +224,7 @@ func TestMessagesLifecycle(t *testing.T) {
 	// Cancel: a presented message completes, a queued one is dropped.
 	_ = decodeAndInvoke(t, m, ctx, messagesdef.CmdPresentMessagesRequest, presentRequest(messageID(1), "a"))
 	_ = decodeAndInvoke(t, m, ctx, messagesdef.CmdPresentMessagesRequest, presentRequest(messageID(2), "b"))
-	m.Presented(messageID(1))
+	m.Presented(context.Background(), messageID(1))
 	n := len(ev.ids)
 	if err := decodeAndInvoke(t, m, ctx, messagesdef.CmdCancelMessagesRequest,
 		messagesdef.CancelMessagesRequestRequest{MessageIds: [][]byte{messageID(1), messageID(2), messageID(3)}}); err != nil {

@@ -33,7 +33,7 @@ type eventCount struct {
 	n  int
 }
 
-func (e *eventCount) MatterEmitEvent(datatype.EndpointNumber, datatype.ClusterID, datatype.EventID, any, contract.EventPriority) {
+func (e *eventCount) MatterEmitEvent(context.Context, datatype.EndpointNumber, datatype.ClusterID, datatype.EventID, any, contract.EventPriority) {
 	e.mu.Lock()
 	e.n++
 	e.mu.Unlock()

@@ -241,7 +241,7 @@ func TestNetcomm_WriteInterfaceEnabled_AdvancesDataVersion(t *testing.T) {
 	var mu sync.Mutex
 	var changes []contract.Change
 	if notifier, ok := any(nc).(contract.AttributeChangeNotifier); ok {
-		defer notifier.OnAttributeChange(func(c contract.Change) {
+		defer notifier.OnAttributeChange(func(_ context.Context, c contract.Change) {
 			mu.Lock()
 			changes = append(changes, c)
 			mu.Unlock()

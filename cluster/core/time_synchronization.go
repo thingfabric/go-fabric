@@ -167,7 +167,9 @@ func (t *TimeSynchronization) SetMatterEventEmitter(emitter contract.EventEmitte
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: the
 // features' attributes a command or the host changed.
-func (t *TimeSynchronization) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+//
+// cb gets the context of the change, without its cancellation.
+func (t *TimeSynchronization) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return t.changes.OnAttributeChange(cb)
 }
 

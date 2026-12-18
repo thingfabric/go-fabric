@@ -48,7 +48,7 @@ func TestWiFiExpiryAbandonsTheCommandsJoinBeforeTheRejoin(t *testing.T) {
 			t.Fatalf("the command joined %q, want new", got)
 		}
 		armed.Store(false)
-		w.OnFailSafeExpired()
+		w.OnFailSafeExpired(context.Background())
 		select {
 		case <-answered:
 		case <-time.After(5 * time.Second):

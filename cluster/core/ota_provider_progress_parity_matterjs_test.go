@@ -28,7 +28,7 @@ func TestParityMatterJS_OTAProviderTransferKeepsEntryAlive(t *testing.T) {
 		ctx := context.Background()
 		f := newOTAFixture(t, nil)
 		r := f.query(t, 7, bdxQuery())
-		attempt := f.p.mgr.AttemptFor(otaTestPeer, *r.UpdateToken)
+		attempt := f.p.mgr.AttemptFor(context.Background(), otaTestPeer, *r.UpdateToken)
 		if attempt == nil {
 			t.Fatal("no attempt for the offer")
 		}

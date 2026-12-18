@@ -25,7 +25,7 @@ type aclReadingEmitterP8G struct {
 	reads atomic.Int32
 }
 
-func (e *aclReadingEmitterP8G) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, _ any, _ contract.EventPriority) {
+func (e *aclReadingEmitterP8G) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, _ any, _ contract.EventPriority) {
 	if _, ok := e.a.MatterRead(e.ctx, accessControlAttrACL); ok {
 		e.reads.Add(1)
 	}

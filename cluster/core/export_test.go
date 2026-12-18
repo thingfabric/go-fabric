@@ -42,7 +42,7 @@ func (o *OperationalCredentials) CSRKeyPending() bool {
 	o.mu.RLock()
 	csr := o.pendingCSR != nil
 	o.mu.RUnlock()
-	return csr && o.keystore.HasPending()
+	return csr && o.keystore.HasPending(context.Background())
 }
 
 // CheckGroupKeyMapping exposes checkGroupKeyMapping to the external parity

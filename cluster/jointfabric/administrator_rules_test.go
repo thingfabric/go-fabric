@@ -44,7 +44,7 @@ func ojcw() jfadef.OpenJointCommissioningWindowRequest {
 
 func setAdminIndex(t *testing.T, a *Administrator, idx datatype.FabricIndex) {
 	t.Helper()
-	if err := a.SetAttributes(specbase.Values{jfadef.AttrAdministratorFabricIndex: idx}); err != nil {
+	if err := a.SetAttributes(context.Background(), specbase.Values{jfadef.AttrAdministratorFabricIndex: idx}); err != nil {
 		t.Fatal(err)
 	}
 }

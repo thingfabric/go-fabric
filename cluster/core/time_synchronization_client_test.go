@@ -110,14 +110,14 @@ type tsSignal struct {
 	ch      chan struct{}
 }
 
-func (s *tsSignal) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
+func (s *tsSignal) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
 	s.mu.Lock()
 	s.events = append(s.events, event)
 	s.mu.Unlock()
 	s.ch <- struct{}{}
 }
 
-func (s *tsSignal) changed(c contract.Change) {
+func (s *tsSignal) changed(_ context.Context, c contract.Change) {
 	s.mu.Lock()
 	s.changes = append(s.changes, c.Attributes...)
 	s.mu.Unlock()

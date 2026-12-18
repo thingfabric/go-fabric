@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
@@ -476,8 +477,9 @@ func (w *WiFiNetworkCommissioning) linkChanged(c contract.WiFiLinkChange) {
 	}
 	w.setStatusLocked(netcommdef.NetworkCommissioningStatusEnum(c.Status))
 	w.dataVersion.Bump()
+	life := w.life // the radio's report runs under the lifetime's values (Start)
 	w.mu.Unlock()
-	w.changes.Notify(netcommAttrNetworks, netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue)
+	w.changes.Notify(life, netcommAttrNetworks, netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue)
 }
 
 // armDisconnectLocked takes the radio off its network on the clock, with a
@@ -515,7 +517,7 @@ func (w *WiFiNetworkCommissioning) disconnect() {
 	w.markConnectedLocked()
 	w.dataVersion.Bump()
 	w.mu.Unlock()
-	w.changes.Notify(netcommAttrNetworks)
+	w.changes.Notify(life, netcommAttrNetworks)
 }
 
 // connected runs the OnConnected hook after a successful join.
@@ -552,7 +554,7 @@ func (w *WiFiNetworkCommissioning) joinCommitted(ctx context.Context, target wif
 	w.dataVersion.Bump()
 	if !ok && ctx.Err() != nil {
 		w.mu.Unlock()
-		w.changes.Notify(netcommAttrNetworks)
+		w.changes.Notify(ctx, netcommAttrNetworks)
 		return false
 	}
 	if ok {
@@ -564,7 +566,7 @@ func (w *WiFiNetworkCommissioning) joinCommitted(ctx context.Context, target wif
 	w.lastNetworkID = bytes.Clone(target.ssid)
 	w.setStatusLocked(status)
 	w.mu.Unlock()
-	w.changes.Notify(netcommAttrNetworks, netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue)
+	w.changes.Notify(ctx, netcommAttrNetworks, netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue)
 	return ok
 }
 
@@ -734,7 +736,9 @@ var (
 // OnFailSafeTimerExpired :992-1014, the Set… of OnNetworkingStatusChange
 // :283-307). Found by TC-CNET-4.9, whose subscription cache missed the
 // Networks an ArmFailSafe(0) restored.
-func (w *WiFiNetworkCommissioning) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+//
+// cb gets the context of the change, without its cancellation.
+func (w *WiFiNetworkCommissioning) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return w.changes.OnAttributeChange(cb)
 }
 
@@ -835,15 +839,18 @@ func (w *WiFiNetworkCommissioning) MatterWrite(ctx context.Context, attrID datat
 // carry out — one an earlier version took without switching anything —
 // leaves InterfaceEnabled true, the interface's state, and is returned as
 // the error.
-func (w *WiFiNetworkCommissioning) SetAttributes(patch specserver.Patch) error {
+//
+// ctx is the host's, entered as every host call that changes module state
+// is (internal/hostcall.Enter): not abortable, no module request value;
+// the driver bounds its own wait (contract.WiFiInterfaceSwitcher), and the
+// driver and the listeners see the entered context.
+func (w *WiFiNetworkCommissioning) SetAttributes(ctx context.Context, patch specserver.Patch) error {
 	values := patch.AttributeValues()
 	enabled, set, err := netcommInterfaceEnabledOf(wifiNetcommInst, values)
 	if err != nil || !set {
 		return err
 	}
-	// SetAttributes takes no context; the driver bounds its own wait
-	// (contract.WiFiInterfaceSwitcher).
-	_, err = w.switchInterface(context.Background(), enabled) //nolint:contextcheck // see above
+	_, err = w.switchInterface(hostcall.Enter(ctx), enabled)
 	return err
 }
 
@@ -917,7 +924,7 @@ func (w *WiFiNetworkCommissioning) enableForConnect(ctx context.Context) error {
 		// OnAttributeChange is the route a persister stores such a change
 		// by — without it the earlier write's false is what a restart
 		// restores (R2-C2-store-1001).
-		w.changes.Notify(netcommAttrInterfaceEnabled)
+		w.changes.Notify(ctx, netcommAttrInterfaceEnabled)
 	}
 	return err
 }
@@ -1439,7 +1446,11 @@ func (w *WiFiNetworkCommissioning) OnCommissioningComplete(ctx context.Context) 
 // on when no committed network is left, and when it is on a network the
 // revert removed and the rejoin of the committed network failed
 // (R2-P5-port-10).
-func (w *WiFiNetworkCommissioning) OnFailSafeExpired() {
+//
+// ctx is the expiry's — the fail-safe's timer or the command that ended
+// it —, as [ThreadNetworkCommissioning.OnFailSafeExpired] takes it; the
+// listeners see it.
+func (w *WiFiNetworkCommissioning) OnFailSafeExpired(ctx context.Context) {
 	w.mu.Lock()
 	w.expiries++
 	w.stored = nil
@@ -1475,5 +1486,7 @@ func (w *WiFiNetworkCommissioning) OnFailSafeExpired() {
 	}
 	w.rejoinNowLocked()
 	w.mu.Unlock()
-	w.changes.Notify(netcommAttrNetworks, netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue)
+	w.changes.Notify(ctx, netcommAttrNetworks, netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue)
 }
+
+var _ specserver.AttributeSetter = (*WiFiNetworkCommissioning)(nil)

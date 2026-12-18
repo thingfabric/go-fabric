@@ -22,6 +22,7 @@ import (
 	timesyncdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -59,8 +60,9 @@ type TimeSynchronizationConfig struct {
 	// named, true when it has them; SetTimeZoneResponse then states that
 	// no DSTOffset is required and the offsets are stored. chip's
 	// Delegate::HandleUpdateDSTOffset (TimeSynchronizationCluster.cpp:
-	// 1191-1199); nil knows none.
-	DSTOffsetsFor func(name string) ([]timesyncdef.DSTOffsetStruct, bool)
+	// 1191-1199); nil knows none. ctx is the SetTimeZone command's, with
+	// its cancellation.
+	DSTOffsetsFor func(ctx context.Context, name string) ([]timesyncdef.DSTOffsetStruct, bool)
 	// SupportsDNSResolve is the SupportsDNSResolve attribute (NTPC): the
 	// node resolves a DefaultNTP domain name; without it SetDefaultNTP
 	// refuses a domain (:1259-1265).
@@ -294,27 +296,29 @@ func (t *TimeSynchronization) save(ctx context.Context, key string, v any) error
 // emit emits one of the cluster's events on the root endpoint, as chip's
 // helpers do (kRootEndpointId, :91-168); an event outside the selection's
 // EventList is dropped (the helpers' feature checks).
-func (t *TimeSynchronization) emit(eventID datatype.EventID, data any) {
-	if err := t.events.Emit(t.instance(), 0, eventID, data); err != nil && !errors.Is(err, specserver.ErrNotEmitted) {
+func (t *TimeSynchronization) emit(ctx context.Context, eventID datatype.EventID, data any) {
+	if err := t.events.Emit(ctx, t.instance(), 0, eventID, data); err != nil && !errors.Is(err, specserver.ErrNotEmitted) {
 		t.logger().Warn("matter.timesync.event_failed", slog.String("reason", err.Error()))
 	}
 }
 
 // pending is what a call emits once it let go of the lock.
 type pending struct {
-	events []func()
+	events []func(context.Context)
 	attrs  []datatype.AttributeID
 }
 
-func (p *pending) event(fn func())                 { p.events = append(p.events, fn) }
-func (p *pending) eventFirst(fn func())            { p.events = append([]func(){fn}, p.events...) }
+func (p *pending) event(fn func(context.Context)) { p.events = append(p.events, fn) }
+func (p *pending) eventFirst(fn func(context.Context)) {
+	p.events = append([]func(context.Context){fn}, p.events...)
+}
 func (p *pending) changed(id datatype.AttributeID) { p.attrs = append(p.attrs, id) }
-func (t *TimeSynchronization) flush(origin contract.Origin, p *pending) {
+func (t *TimeSynchronization) flush(ctx context.Context, origin contract.Origin, p *pending) {
 	if len(p.attrs) > 0 {
-		t.changes.NotifyFrom(origin, p.attrs...)
+		t.changes.NotifyFrom(ctx, origin, p.attrs...)
 	}
 	for _, fn := range p.events {
-		fn()
+		fn(ctx)
 	}
 }
 
@@ -410,7 +414,9 @@ func (t *TimeSynchronization) clearDSTOffsetLocked(ctx context.Context, p *pendi
 		return err
 	}
 	p.changed(timesyncdef.AttrDstOffset)
-	p.event(func() { t.emit(timesyncdef.EventDstTableEmpty, timesyncdef.DstTableEmptyEvent{}) })
+	p.event(func(ctx context.Context) {
+		t.emit(ctx, timesyncdef.EventDstTableEmpty, timesyncdef.DstTableEmptyEvent{})
+	})
 	return nil
 }
 
@@ -426,11 +432,13 @@ func (t *TimeSynchronization) timeZoneStatusEventLocked(p *pending) {
 		name := *tz.Name
 		ev.Name = &name
 	}
-	p.event(func() { t.emit(timesyncdef.EventTimeZoneStatus, ev) })
+	p.event(func(ctx context.Context) { t.emit(ctx, timesyncdef.EventTimeZoneStatus, ev) })
 }
 
 func (t *TimeSynchronization) dstStatusEvent(p *pending, active bool) {
-	p.event(func() { t.emit(timesyncdef.EventDstStatus, timesyncdef.DstStatusEvent{DstOffsetActive: active}) })
+	p.event(func(ctx context.Context) {
+		t.emit(ctx, timesyncdef.EventDstStatus, timesyncdef.DstStatusEvent{DstOffsetActive: active})
+	})
 }
 
 // localTime is the LocalTime attribute: chip's GetLocalTime (:874-911)
@@ -636,10 +644,11 @@ func (t *TimeSynchronization) onTransition() {
 		t.mu.Unlock()
 		return
 	}
-	t.settleLocked(t.lifeCtx, &p)
+	ctx := t.lifeCtx
+	t.settleLocked(ctx, &p)
 	t.armTransitionLocked()
 	t.mu.Unlock()
-	t.flush(contract.OriginHostSet, &p)
+	t.flush(ctx, contract.OriginHostSet, &p)
 }
 
 // MatterStart implements [contract.Lifecycle]: the first start loads the
@@ -658,7 +667,7 @@ func (t *TimeSynchronization) MatterStart(ctx context.Context) error {
 	t.settleLocked(ctx, &p)
 	t.armTransitionLocked()
 	t.mu.Unlock()
-	t.flush(contract.OriginHostSet, &p)
+	t.flush(ctx, contract.OriginHostSet, &p)
 	return nil
 }
 
@@ -704,7 +713,9 @@ func (t *TimeSynchronization) runLocked(ctx context.Context, p *pending) {
 	t.life.Start()
 	t.lifeCtx, _ = t.life.Detach(ctx) // life.Close ends it
 	if t.has(timesyncdef.FeatureTimeZone) && len(t.state.dstOffset) == 0 {
-		p.eventFirst(func() { t.emit(timesyncdef.EventDstTableEmpty, timesyncdef.DstTableEmptyEvent{}) })
+		p.eventFirst(func(ctx context.Context) {
+			t.emit(ctx, timesyncdef.EventDstTableEmpty, timesyncdef.DstTableEmptyEvent{})
+		})
 	}
 }
 
@@ -789,7 +800,9 @@ func (t *TimeSynchronization) handleSetTrustedTimeSource(ctx context.Context, fi
 	var p pending
 	var tts *timesyncdef.TrustedTimeSourceStruct
 	if req.TrustedTimeSource.Null {
-		p.event(func() { t.emit(timesyncdef.EventMissingTrustedTimeSource, timesyncdef.MissingTrustedTimeSourceEvent{}) })
+		p.event(func(ctx context.Context) {
+			t.emit(ctx, timesyncdef.EventMissingTrustedTimeSource, timesyncdef.MissingTrustedTimeSourceEvent{})
+		})
 	} else {
 		fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric()
 		tts = &timesyncdef.TrustedTimeSourceStruct{FabricIndex: fabricIndex, NodeId: req.TrustedTimeSource.Value.NodeId, Endpoint: req.TrustedTimeSource.Value.Endpoint}
@@ -801,7 +814,7 @@ func (t *TimeSynchronization) handleSetTrustedTimeSource(ctx context.Context, fi
 	if err != nil {
 		t.logger().WarnContext(ctx, "matter.timesync.store_failed", slog.String("what", "TrustedTimeSource"), slog.String("reason", err.Error()))
 	}
-	t.flush(contract.OriginFrom(ctx), &p)
+	t.flush(ctx, contract.OriginFrom(ctx), &p)
 	t.requestTime() // :584-587
 	return nil
 }
@@ -830,7 +843,7 @@ func (t *TimeSynchronization) MatterDropFabric(ctx context.Context, fabricIndex 
 	if !served {
 		err := t.setTrustedTimeSourceLocked(ctx, t.state.trusted, &p)
 		t.mu.Unlock()
-		t.flush(contract.OriginHostSet, &p)
+		t.flush(ctx, contract.OriginHostSet, &p)
 		if err != nil {
 			return fmt.Errorf("core: TimeSynchronization: store the TrustedTimeSource without fabric %d: %w", fabricIndex, err)
 		}
@@ -842,8 +855,10 @@ func (t *TimeSynchronization) MatterDropFabric(ctx context.Context, fabricIndex 
 		err = fmt.Errorf("core: TimeSynchronization: store the TrustedTimeSource without fabric %d: %w", fabricIndex, err)
 	}
 	t.mu.Unlock()
-	p.event(func() { t.emit(timesyncdef.EventMissingTrustedTimeSource, timesyncdef.MissingTrustedTimeSourceEvent{}) })
-	t.flush(contract.OriginHostSet, &p)
+	p.event(func(ctx context.Context) {
+		t.emit(ctx, timesyncdef.EventMissingTrustedTimeSource, timesyncdef.MissingTrustedTimeSourceEvent{})
+	})
+	t.flush(ctx, contract.OriginHostSet, &p)
 	t.requestTime() // SetTrustedTimeSource, :584-587
 	return err
 }
@@ -957,7 +972,7 @@ func (t *TimeSynchronization) handleSetTimeZone(ctx context.Context, fields any)
 		t.settledAt = 0
 		t.armTransitionLocked()
 		t.mu.Unlock()
-		t.flush(contract.OriginFrom(ctx), &p)
+		t.flush(ctx, contract.OriginFrom(ctx), &p)
 	}()
 	saved := deepcopy.Each(t.state.timeZone)
 	statusChanged, err := t.setTimeZoneLocked(ctx, req.TimeZone, &p)
@@ -973,7 +988,7 @@ func (t *TimeSynchronization) handleSetTimeZone(ctx context.Context, fields any)
 	t.updateTimeZoneStateLocked(ctx)
 	if t.timeZoneDatabase() != timesyncdef.TimeZoneDatabaseNone && len(t.state.timeZone) > 0 && t.cfg.DSTOffsetsFor != nil {
 		if name := t.state.timeZone[0].Name; name != nil {
-			if offsets, ok := t.cfg.DSTOffsetsFor(*name); ok && validDSTOffsets(offsets) == nil && len(offsets) <= dstOffsetListMaxSize {
+			if offsets, ok := t.cfg.DSTOffsetsFor(ctx, *name); ok && validDSTOffsets(offsets) == nil && len(offsets) <= dstOffsetListMaxSize {
 				t.state.dstOffset = slices.Clone(offsets)
 				if err := t.save(ctx, timeSyncKeyDSTOffset, t.state.dstOffset); err != nil {
 					t.logger().WarnContext(ctx, "matter.timesync.store_failed", slog.String("what", "DSTOffset"), slog.String("reason", err.Error()))
@@ -1060,7 +1075,7 @@ func (t *TimeSynchronization) handleSetDSTOffset(ctx context.Context, fields any
 		t.settledAt = 0
 		t.armTransitionLocked()
 		t.mu.Unlock()
-		t.flush(contract.OriginFrom(ctx), &p)
+		t.flush(ctx, contract.OriginFrom(ctx), &p)
 	}()
 	before := t.updateDSTOffsetStateLocked(ctx, &p)
 	if err := t.setDSTOffsetLocked(ctx, req.DstOffset, &p); err != nil {
@@ -1112,7 +1127,7 @@ func (t *TimeSynchronization) handleSetDefaultNTP(ctx context.Context, fields an
 		p.changed(timesyncdef.AttrDefaultNtp)
 	}
 	t.mu.Unlock()
-	t.flush(contract.OriginFrom(ctx), &p)
+	t.flush(ctx, contract.OriginFrom(ctx), &p)
 	if err != nil {
 		return spec.Errorf(contract.StatusFailure, "core: SetDefaultNTP: %w", err)
 	}
@@ -1133,7 +1148,10 @@ func (t *TimeSynchronization) checkDefaultNTP(ntp *string) error {
 }
 
 // SetNTPServerAvailable sets NTPServerAvailable (NTPS) and reports it.
-func (t *TimeSynchronization) SetNTPServerAvailable(available bool) {
+// ctx is the host's, entered as every host call that changes module state
+// is (internal/hostcall.Enter): not abortable, no module request value;
+// the listeners see it.
+func (t *TimeSynchronization) SetNTPServerAvailable(ctx context.Context, available bool) {
 	if !t.has(timesyncdef.FeatureNtpServer) {
 		return
 	}
@@ -1142,7 +1160,7 @@ func (t *TimeSynchronization) SetNTPServerAvailable(available bool) {
 	t.state.ntpServer = available
 	t.mu.Unlock()
 	if changed {
-		t.changes.NotifyFrom(contract.OriginHostSet, timesyncdef.AttrNtpServerAvailable)
+		t.changes.NotifyFrom(hostcall.Enter(ctx), contract.OriginHostSet, timesyncdef.AttrNtpServerAvailable)
 	}
 }
 
@@ -1203,6 +1221,6 @@ func (t *TimeSynchronization) handleSetUTCTime(ctx context.Context, fields any) 
 		}
 	}
 	t.mu.Unlock()
-	t.flush(contract.OriginFrom(ctx), &p)
+	t.flush(ctx, contract.OriginFrom(ctx), &p)
 	return err
 }

@@ -43,7 +43,7 @@ func TestPowerSourceConfigurationSources(t *testing.T) {
 		t.Errorf("empty Sources = %#v, want an empty list", got)
 	}
 	ids := []datatype.EndpointNumber{12}
-	p.SetSourcesProvider(func() []datatype.EndpointNumber { return ids })
+	p.SetSourcesProvider(func(_ context.Context) []datatype.EndpointNumber { return ids })
 	if got := read(p); !slices.Equal(got, []datatype.EndpointNumber{12}) {
 		t.Errorf("provided Sources = %v", got)
 	}
@@ -55,7 +55,7 @@ func TestPowerSourceConfigurationSources(t *testing.T) {
 	if got := read(p); len(got) != 6 || got[0] != 9 {
 		t.Errorf("Sources after the provider is removed = %v", got)
 	}
-	if _, ok := (pscfgSource{p}).MatterAttribute(pscfgdef.AttrSources + 1); ok {
+	if _, ok := (pscfgSource{p}).MatterAttribute(context.Background(), pscfgdef.AttrSources+1); ok {
 		t.Error("the source answered an attribute other than Sources")
 	}
 	if _, err := p.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), pscfgdef.AttrSources, []datatype.EndpointNumber{1}); err == nil {

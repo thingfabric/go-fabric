@@ -26,25 +26,25 @@ type wifiLink struct {
 	resets int
 }
 
-func (w *wifiLink) BSSID() ([]byte, bool) { return w.bssid, w.known }
-func (w *wifiLink) SecurityType() (wifidiagdef.SecurityTypeEnum, bool) {
+func (w *wifiLink) BSSID(context.Context) ([]byte, bool) { return w.bssid, w.known }
+func (w *wifiLink) SecurityType(context.Context) (wifidiagdef.SecurityTypeEnum, bool) {
 	return wifidiagdef.SecurityTypeWpa2, w.known
 }
 
-func (w *wifiLink) WiFiVersion() (wifidiagdef.WiFiVersionEnum, bool) {
+func (w *wifiLink) WiFiVersion(context.Context) (wifidiagdef.WiFiVersionEnum, bool) {
 	return wifidiagdef.WiFiVersionAx, w.known
 }
-func (w *wifiLink) ChannelNumber() (uint16, bool)          { return 36, w.known }
-func (w *wifiLink) RSSI() (int8, bool)                     { return -55, w.known }
-func (w *wifiLink) BeaconLostCount() (uint32, bool)        { return 1, w.known }
-func (w *wifiLink) BeaconRxCount() (uint32, bool)          { return 2, w.known }
-func (w *wifiLink) PacketMulticastRxCount() (uint32, bool) { return 3, w.known }
-func (w *wifiLink) PacketMulticastTxCount() (uint32, bool) { return 4, w.known }
-func (w *wifiLink) PacketUnicastRxCount() (uint32, bool)   { return 5, w.known }
-func (w *wifiLink) PacketUnicastTxCount() (uint32, bool)   { return 6, w.known }
-func (w *wifiLink) CurrentMaxRate() (uint64, bool)         { return 7, w.known }
-func (w *wifiLink) OverrunCount() (uint64, bool)           { return 8, w.known }
-func (w *wifiLink) ResetCounts()                           { w.resets++ }
+func (w *wifiLink) ChannelNumber(context.Context) (uint16, bool)          { return 36, w.known }
+func (w *wifiLink) RSSI(context.Context) (int8, bool)                     { return -55, w.known }
+func (w *wifiLink) BeaconLostCount(context.Context) (uint32, bool)        { return 1, w.known }
+func (w *wifiLink) BeaconRxCount(context.Context) (uint32, bool)          { return 2, w.known }
+func (w *wifiLink) PacketMulticastRxCount(context.Context) (uint32, bool) { return 3, w.known }
+func (w *wifiLink) PacketMulticastTxCount(context.Context) (uint32, bool) { return 4, w.known }
+func (w *wifiLink) PacketUnicastRxCount(context.Context) (uint32, bool)   { return 5, w.known }
+func (w *wifiLink) PacketUnicastTxCount(context.Context) (uint32, bool)   { return 6, w.known }
+func (w *wifiLink) CurrentMaxRate(context.Context) (uint64, bool)         { return 7, w.known }
+func (w *wifiLink) OverrunCount(context.Context) (uint64, bool)           { return 8, w.known }
+func (w *wifiLink) ResetCounts(context.Context)                           { w.resets++ }
 
 var wifiBSSID = []byte{0x02, 0x00, 0x5E, 0x10, 0x00, 0x01}
 
@@ -231,7 +231,7 @@ type wifiEvents struct {
 	prios     []contract.EventPriority
 }
 
-func (e *wifiEvents) MatterEmitEvent(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, eventID datatype.EventID, data any, priority contract.EventPriority) {
+func (e *wifiEvents) MatterEmitEvent(_ context.Context, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, eventID datatype.EventID, data any, priority contract.EventPriority) {
 	if clusterID != wifidiagdef.ClusterID {
 		return
 	}
@@ -254,7 +254,7 @@ func TestParityMatterJS_WiFiNetworkDiagnosticsEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Without an emitter the event is dropped, not an error.
-	if err := srv.OnDisconnectionDetected(1); err != nil {
+	if err := srv.OnDisconnectionDetected(context.Background(), 1); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(srv.MatterDescribe().Events, []datatype.EventID{0, 1, 2}) {
@@ -263,13 +263,13 @@ func TestParityMatterJS_WiFiNetworkDiagnosticsEvents(t *testing.T) {
 	rec := &wifiEvents{}
 	srv.SetMatterEventEmitter(rec)
 	srv.SetEndpoint(0)
-	if err := srv.OnDisconnectionDetected(0x0102); err != nil {
+	if err := srv.OnDisconnectionDetected(context.Background(), 0x0102); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.OnAssociationFailureDetected(wifidiagdef.AssociationFailureCauseAuthenticationFailed, 0x0011); err != nil {
+	if err := srv.OnAssociationFailureDetected(context.Background(), wifidiagdef.AssociationFailureCauseAuthenticationFailed, 0x0011); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.OnConnectionStatusChanged(wifidiagdef.ConnectionStatusNotConnected); err != nil {
+	if err := srv.OnConnectionStatusChanged(context.Background(), wifidiagdef.ConnectionStatusNotConnected); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(rec.ids, []uint32{0, 1, 2}) || !slices.Equal(rec.endpoints, []datatype.EndpointNumber{0, 0, 0}) {

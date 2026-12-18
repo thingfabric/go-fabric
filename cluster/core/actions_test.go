@@ -21,8 +21,9 @@ type actionsStub struct {
 	err     error
 }
 
-func (s *actionsStub) ActionList() []actionsdef.ActionStruct          { return s.actions }
-func (s *actionsStub) EndpointLists() []actionsdef.EndpointListStruct { return s.lists }
+func (s *actionsStub) ActionList(context.Context) []actionsdef.ActionStruct { return s.actions }
+
+func (s *actionsStub) EndpointLists(context.Context) []actionsdef.EndpointListStruct { return s.lists }
 
 func (s *actionsStub) HandleAction(_ context.Context, req ActionRequest) error {
 	s.got = append(s.got, req)
@@ -31,7 +32,7 @@ func (s *actionsStub) HandleAction(_ context.Context, req ActionRequest) error {
 
 type eventLog struct{ events []uint32 }
 
-func (l *eventLog) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, eventID datatype.EventID, _ any, _ contract.EventPriority) {
+func (l *eventLog) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, eventID datatype.EventID, _ any, _ contract.EventPriority) {
 	l.events = append(l.events, uint32(eventID))
 }
 
@@ -67,10 +68,13 @@ func TestActionsListsAreTheHosts(t *testing.T) {
 		t.Errorf("ActionList does not decode: %v", err)
 	}
 	var changed []datatype.AttributeID
-	a.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; changed = append(changed, ids...) })
+	a.OnAttributeChange(func(_ context.Context, change contract.Change) {
+		ids := change.Attributes
+		changed = append(changed, ids...)
+	})
 	before := a.MatterDataVersion()
-	a.ActionListChanged()
-	a.EndpointListsChanged()
+	a.ActionListChanged(context.Background())
+	a.EndpointListsChanged(context.Background())
 	if a.MatterDataVersion() == before || len(changed) != 2 {
 		t.Errorf("changes reported %v, data version %d -> %d", changed, before, a.MatterDataVersion())
 	}
@@ -164,10 +168,10 @@ func TestActionsEvents(t *testing.T) {
 	log := &eventLog{}
 	a.SetMatterEventEmitter(log)
 	a.SetEndpoint(1)
-	if err := a.EmitStateChanged(0x1001, 0, actionsdef.ActionStateActive); err != nil {
+	if err := a.EmitStateChanged(context.Background(), 0x1001, 0, actionsdef.ActionStateActive); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.EmitActionFailed(0x1001, 0, actionsdef.ActionStateInactive, actionsdef.ActionErrorInterrupted); err != nil {
+	if err := a.EmitActionFailed(context.Background(), 0x1001, 0, actionsdef.ActionStateInactive, actionsdef.ActionErrorInterrupted); err != nil {
 		t.Fatal(err)
 	}
 	if len(log.events) != 2 || datatype.EventID(log.events[0]) != actionsdef.EventStateChanged || datatype.EventID(log.events[1]) != actionsdef.EventActionFailed {

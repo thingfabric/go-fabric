@@ -506,7 +506,7 @@ func (g *GeneralCommissioning) writeChanged(ctx context.Context, attrID datatype
 	}
 	g.mu.Unlock()
 	if changed {
-		g.changes.NotifyFrom(contract.OriginFrom(ctx), gencommAttrBreadcrumb)
+		g.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), gencommAttrBreadcrumb)
 	}
 	return changed, nil
 }
@@ -533,7 +533,9 @@ func (g *GeneralCommissioning) MatterWrite(ctx context.Context, attrID datatype.
 // reports every committed change (Datasource.ts:1473-1476). Found by
 // TC-CNET-4.4 and 4.9, whose subscription cache missed the Breadcrumb a
 // ScanNetworks wrote.
-func (g *GeneralCommissioning) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+//
+// cb gets the context of the change, without its cancellation.
+func (g *GeneralCommissioning) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return g.changes.OnAttributeChange(cb)
 }
 
@@ -737,7 +739,7 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 		unlocked = true
 		ended()
 		if termsReverted {
-			g.changes.Notify(gencommTCAttrs...)
+			g.changes.Notify(ctx, gencommTCAttrs...)
 		}
 		if hook != nil {
 			hook(ctx, expiredFabric)
@@ -1039,7 +1041,7 @@ func (g *GeneralCommissioning) expireLocked(fabricIndex datatype.FabricIndex) fu
 	return func(ctx context.Context) {
 		ended()
 		if termsReverted {
-			g.changes.Notify(gencommTCAttrs...)
+			g.changes.Notify(ctx, gencommTCAttrs...)
 		}
 		// The reset is reported like any other change of the attribute:
 		// chip's kFailSafeTimerExpired branch calls SetBreadCrumb(0)
@@ -1048,7 +1050,7 @@ func (g *GeneralCommissioning) expireLocked(fabricIndex datatype.FabricIndex) fu
 		// cluster runs here, so the bridge's invoke comparison cannot
 		// see it.
 		if hadBreadcrumb {
-			g.changes.Notify(gencommAttrBreadcrumb)
+			g.changes.Notify(ctx, gencommAttrBreadcrumb)
 		}
 		if hook != nil {
 			hook(ctx, fabricIndex)
@@ -1338,7 +1340,7 @@ func (g *GeneralCommissioning) armFailSafeFor(ctx context.Context, seconds uint3
 		g.dataVersion.Bump()
 		g.mu.Unlock()
 		if termsReverted {
-			g.changes.Notify(gencommTCAttrs...)
+			g.changes.Notify(ctx, gencommTCAttrs...)
 		}
 		return nil
 	}
@@ -1541,7 +1543,7 @@ func (g *GeneralCommissioning) expireNowLocked(ctx context.Context, cause string
 	g.mu.Unlock()
 	ended()
 	if termsReverted {
-		g.changes.Notify(gencommTCAttrs...)
+		g.changes.Notify(ctx, gencommTCAttrs...)
 	}
 	if hook != nil {
 		hook(ctx, fabric)

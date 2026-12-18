@@ -1308,7 +1308,7 @@ func TestGencomm_ArmFailSafeZeroLeavesTheBreadcrumb(t *testing.T) {
 func TestGeneralCommissioningReportsAWrittenBreadcrumb(t *testing.T) {
 	gc := newGencomm(t, core.GeneralCommissioningConfig{})
 	var got [][]datatype.AttributeID
-	unsub := gc.OnAttributeChange(func(c contract.Change) { got = append(got, c.Attributes) })
+	unsub := gc.OnAttributeChange(func(_ context.Context, c contract.Change) { got = append(got, c.Attributes) })
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, v := range []uint64{6, 6, 0} {
 		if _, err := gc.MatterWrite(ctx, 0x0000, v); err != nil {
@@ -1347,7 +1347,7 @@ func TestGeneralCommissioningReportsTheBreadcrumbResetOnExpiry(t *testing.T) {
 				})
 				var mu sync.Mutex
 				var got [][]datatype.AttributeID
-				unsub := gc.OnAttributeChange(func(c contract.Change) {
+				unsub := gc.OnAttributeChange(func(_ context.Context, c contract.Change) {
 					mu.Lock()
 					defer mu.Unlock()
 					got = append(got, c.Attributes)
@@ -1435,7 +1435,7 @@ func TestGeneralCommissioningExpiresWithoutHooks(t *testing.T) {
 		Clock:                       clk,
 	})
 	reset := make(chan struct{}, 1)
-	defer gc.OnAttributeChange(func(c contract.Change) {
+	defer gc.OnAttributeChange(func(_ context.Context, c contract.Change) {
 		if slices.Contains(c.Attributes, 0x0000) {
 			reset <- struct{}{}
 		}

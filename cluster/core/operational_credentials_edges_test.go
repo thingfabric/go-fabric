@@ -277,7 +277,7 @@ func TestOpcredsUpdateNOCOnALegacyFabricRow(t *testing.T) {
 		t.Fatal("OnMatterValueChanged(nil) returned no unsubscribe")
 	}
 	changed := 0
-	oc.OnMatterValueChanged(func() { changed++ })
+	oc.OnMatterValueChanged(func(_ context.Context) { changed++ })
 
 	fab := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 	noc := mintUpdateNOC(fab, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID)

@@ -92,8 +92,8 @@ func TestOpcredsKeystore_AddNOCExpiryDiscardsTheKey(t *testing.T) {
 		t.Fatal("the key AddNOC activated does not sign for its fabric before CommissioningComplete")
 	}
 	oc.OnFailSafeExpiry(ctx, idx)
-	if ks.HasPending() || ks.Has(ctx, idx) {
-		t.Fatalf("after the fail-safe's end: pending=%v has=%v, want neither", ks.HasPending(), ks.Has(ctx, idx))
+	if ks.HasPending(context.Background()) || ks.Has(ctx, idx) {
+		t.Fatalf("after the fail-safe's end: pending=%v has=%v, want neither", ks.HasPending(context.Background()), ks.Has(ctx, idx))
 	}
 	if _, err := ks.Signer(idx).Sign(rand.Reader, make([]byte, 32), crypto.SHA256); !errors.Is(err, contract.ErrKeystoreFabric) {
 		t.Fatalf("the discarded key's signer = %v, want ErrKeystoreFabric", err)
@@ -166,7 +166,7 @@ func TestOpcredsKeystore_RestartWithAPendingKey(t *testing.T) {
 			}
 			restarted := restartOpcreds(t, st)
 			ks := restarted.Keystore()
-			if ks.HasPending() {
+			if ks.HasPending(context.Background()) {
 				t.Error("a key is pending after the restart")
 			}
 			if !signsWith(t, ks.Signer(committed), oldPub) {
@@ -221,7 +221,7 @@ func TestOpcredsKeystore_DisarmDrawsANewPair(t *testing.T) {
 		t.Fatal("a repeated CSRRequest in the same fail-safe drew another pair")
 	}
 	arm(0) // disarm: the fail-safe's rollback
-	if r.oc.Keystore().HasPending() {
+	if r.oc.Keystore().HasPending(context.Background()) {
 		t.Fatal("the disarm left the key pending")
 	}
 	arm(60)
@@ -270,7 +270,7 @@ type opaqueKey struct {
 	active bool
 }
 
-func (k *opaqueKeystore) HasPending() bool {
+func (k *opaqueKeystore) HasPending(context.Context) bool {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	return k.pending != nil
@@ -568,7 +568,7 @@ func TestOpcredsKeystore_CommitRefusedDeletesTheFabric(t *testing.T) {
 				if _, err := st.GetFabric(ctx, idx); !errors.Is(err, mstore.ErrFabricNotFound) {
 					t.Fatalf("the fabric whose key was refused survived (err=%v)", err)
 				}
-				if ks.Has(ctx, idx) || ks.HasPending() {
+				if ks.Has(ctx, idx) || ks.HasPending(context.Background()) {
 					t.Fatal("the keystore still holds a key of the deleted fabric")
 				}
 				if removed != 1 {
@@ -747,7 +747,7 @@ func TestOpcredsKeystore_KeyCommittedWithItsRow(t *testing.T) {
 			if f, _ := st.GetFabric(ctx, second); f.Pending != mstore.FabricCommitted {
 				t.Fatalf("the fail-safe's row is %v, want committed", f.Pending)
 			}
-			if ks.HasPending() {
+			if ks.HasPending(context.Background()) {
 				t.Fatal("the committed row's key is still pending")
 			}
 			oc.OnFailSafeExpiry(ctx, second)

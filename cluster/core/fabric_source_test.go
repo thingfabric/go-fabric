@@ -43,7 +43,7 @@ func TestBindingRefusesARemovedFabricsWrite(t *testing.T) {
 	b := mustNew(core.NewBinding(core.BindingConfig{}))
 	cfg := st.config()
 	cfg.Fabrics = fabricList{1}
-	if err := b.Persist(cfg); err != nil {
+	if err := b.Persist(context.Background(), cfg); err != nil {
 		t.Fatal(err)
 	}
 	_, err := b.MatterWrite(fabricCtx(2), 0x0000, []bindingdef.TargetStruct{entry})
@@ -58,7 +58,7 @@ func TestBindingRefusesARemovedFabricsWrite(t *testing.T) {
 	}
 
 	closed := mustNew(core.NewBinding(core.BindingConfig{}))
-	if err := closed.Persist(core.BindingConfig{Save: (&bindingStore{}).save}); err != nil {
+	if err := closed.Persist(context.Background(), core.BindingConfig{Save: (&bindingStore{}).save}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := closed.MatterWrite(fabricCtx(1), 0x0000, []bindingdef.TargetStruct{entry}); statusOf(err) != contract.StatusUnsupportedAccess {
@@ -98,7 +98,7 @@ func TestFabricChecksFailClosedWithoutASource(t *testing.T) {
 	t.Parallel()
 	entry := bindingdef.TargetStruct{Node: new(datatype.NodeID(7)), Endpoint: new(datatype.EndpointNumber(1))}
 	withSource := mustNew(core.NewBinding(core.BindingConfig{}))
-	if err := withSource.Persist(core.BindingConfig{Fabrics: fabricList{1}}); err != nil {
+	if err := withSource.Persist(context.Background(), core.BindingConfig{Fabrics: fabricList{1}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := withSource.MatterWrite(fabricCtx(2), 0x0000, []bindingdef.TargetStruct{entry}); statusOf(err) != contract.StatusUnsupportedAccess {
@@ -150,7 +150,7 @@ func TestSetFabricSourceDoesNotWaitForAStore(t *testing.T) {
 	t.Parallel()
 	entered, release := make(chan struct{}), make(chan struct{})
 	b := mustNew(core.NewBinding(core.BindingConfig{}))
-	if err := b.Persist(core.BindingConfig{Fabrics: everyFabric, Save: func([]bindingdef.TargetStruct) error {
+	if err := b.Persist(context.Background(), core.BindingConfig{Fabrics: everyFabric, Save: func(context.Context, []bindingdef.TargetStruct) error {
 		close(entered)
 		<-release
 		return nil

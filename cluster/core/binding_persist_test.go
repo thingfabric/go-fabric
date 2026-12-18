@@ -25,13 +25,13 @@ type bindingStore struct {
 	failing bool
 }
 
-func (s *bindingStore) load() ([]bindingdef.TargetStruct, error) {
+func (s *bindingStore) load(context.Context) ([]bindingdef.TargetStruct, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.list), nil
 }
 
-func (s *bindingStore) save(l []bindingdef.TargetStruct) error {
+func (s *bindingStore) save(_ context.Context, l []bindingdef.TargetStruct) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.failing {
@@ -64,7 +64,7 @@ func TestBindingPersist(t *testing.T) {
 	t.Parallel()
 	st := &bindingStore{}
 	b := sourcedBinding()
-	if err := b.Persist(st.config()); err != nil {
+	if err := b.Persist(context.Background(), st.config()); err != nil {
 		t.Fatal(err)
 	}
 	entries := []bindingdef.TargetStruct{{Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(6))}}
@@ -81,7 +81,7 @@ func TestBindingPersist(t *testing.T) {
 	// The restart: a new server restores the list before an observer
 	// registers (BindingServer.ts:120-126).
 	restarted := sourcedBinding()
-	if err := restarted.Persist(st.config()); err != nil {
+	if err := restarted.Persist(context.Background(), st.config()); err != nil {
 		t.Fatal(err)
 	}
 	if got := coreEntries(restarted); !reflect.DeepEqual(got, st.stored()) {
@@ -108,7 +108,7 @@ func TestBindingPersist(t *testing.T) {
 	if _, err := kept.MatterWrite(fabricCtx(1), 0, entries); err != nil {
 		t.Fatal(err)
 	}
-	if err := kept.Persist(core.BindingConfig{Load: func() ([]bindingdef.TargetStruct, error) { return nil, nil }}); err != nil {
+	if err := kept.Persist(context.Background(), core.BindingConfig{Load: func(_ context.Context) ([]bindingdef.TargetStruct, error) { return nil, nil }}); err != nil {
 		t.Fatal(err)
 	}
 	if len(coreEntries(kept)) != 1 {
@@ -116,7 +116,7 @@ func TestBindingPersist(t *testing.T) {
 	}
 	r := &changeRecorder{}
 	kept.OnChange(r.fn)
-	if err := kept.Persist(core.BindingConfig{Load: func() ([]bindingdef.TargetStruct, error) { return []bindingdef.TargetStruct{}, nil }}); err != nil {
+	if err := kept.Persist(context.Background(), core.BindingConfig{Load: func(_ context.Context) ([]bindingdef.TargetStruct, error) { return []bindingdef.TargetStruct{}, nil }}); err != nil {
 		t.Fatal(err)
 	}
 	if len(coreEntries(kept)) != 0 || len(r.take()) != 1 {
@@ -134,9 +134,12 @@ func TestBindingPersist(t *testing.T) {
 func TestBindingPersistFailures(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
-	if err := b.Persist(core.BindingConfig{
-		Load: func() ([]bindingdef.TargetStruct, error) { return nil, errors.New("corrupt") },
-		Save: func([]bindingdef.TargetStruct) error { t.Error("Save installed by a failed Persist"); return nil },
+	if err := b.Persist(context.Background(), core.BindingConfig{
+		Load: func(_ context.Context) ([]bindingdef.TargetStruct, error) { return nil, errors.New("corrupt") },
+		Save: func(context.Context, []bindingdef.TargetStruct) error {
+			t.Error("Save installed by a failed Persist")
+			return nil
+		},
 	}); err == nil {
 		t.Fatal("a failed Load restored")
 	}
@@ -145,7 +148,7 @@ func TestBindingPersistFailures(t *testing.T) {
 	}
 
 	st := &bindingStore{}
-	if err := b.Persist(core.BindingConfig{Save: st.save}); err != nil {
+	if err := b.Persist(context.Background(), core.BindingConfig{Save: st.save}); err != nil {
 		t.Fatal(err)
 	}
 	st.failing = true

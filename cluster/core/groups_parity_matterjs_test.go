@@ -54,7 +54,7 @@ func newGroupsFixture(t *testing.T, maxGroups uint16) *groupsFixture {
 		t.Fatal(err)
 	}
 	f := &groupsFixture{ctx: contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), store: fs, gkm: gkm, mgr: mgr}
-	if f.ep3, err = core.NewGroups(core.GroupsConfig{Endpoint: 3, Manager: mgr, IdentifyTime: func() uint16 { return f.identify }}); err != nil {
+	if f.ep3, err = core.NewGroups(core.GroupsConfig{Endpoint: 3, Manager: mgr, IdentifyTime: func(_ context.Context) uint16 { return f.identify }}); err != nil {
 		t.Fatal(err)
 	}
 	if f.ep4, err = core.NewGroups(core.GroupsConfig{Endpoint: 4, Manager: mgr}); err != nil {

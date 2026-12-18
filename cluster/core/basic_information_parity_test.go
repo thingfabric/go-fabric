@@ -461,7 +461,7 @@ func TestParityMatterJS_BasicInfoServer_ConfigurationVersionDefaultsToOne(t *tes
 		t.Error("ConfigurationVersion missing from the attribute list")
 	}
 	dv := b.MatterDataVersion()
-	if got := b.IncreaseConfigurationVersion(); got != 2 {
+	if got := b.IncreaseConfigurationVersion(context.Background()); got != 2 {
 		t.Errorf("IncreaseConfigurationVersion = %d, want 2", got)
 	}
 	if v, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0018); v != uint32(2) {

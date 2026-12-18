@@ -100,7 +100,7 @@ func newFake() *fakeBorderRouter {
 	}
 }
 
-func (f *fakeBorderRouter) BorderRouterName() string {
+func (f *fakeBorderRouter) BorderRouterName(context.Context) string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.name
@@ -217,7 +217,7 @@ type dirtyList struct {
 
 func watch(srv contract.AttributeChangeNotifier) *dirtyList {
 	d := &dirtyList{}
-	srv.OnAttributeChange(func(c contract.Change) {
+	srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
 		d.mu.Lock()
 		d.ids = append(d.ids, c.Attributes...)
 		d.mu.Unlock()

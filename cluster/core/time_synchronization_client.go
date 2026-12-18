@@ -330,7 +330,7 @@ func (t *TimeSynchronization) timeFromTrustedNode(ctx context.Context) bool {
 	if err != nil {
 		return false
 	}
-	t.flush(contract.OriginHostSet, &p)
+	t.flush(ctx, contract.OriginHostSet, &p)
 	return true
 }
 
@@ -353,7 +353,7 @@ func timeSyncRootPath(attrID datatype.AttributeID) im.ConcreteAttributePath {
 func (t *TimeSynchronization) fallbackNTP(ctx context.Context) {
 	server, ok := t.DefaultNTP()
 	if !ok || t.cfg.NTPClient == nil {
-		t.emitTimeFailure()
+		t.emitTimeFailure(ctx)
 		return
 	}
 	qctx, cancel := clock.WithTimeout(ctx, t.clock.Load(), TimeSyncAttemptTimeout)
@@ -367,7 +367,7 @@ func (t *TimeSynchronization) fallbackNTP(ctx context.Context) {
 	if err != nil {
 		if ctx.Err() == nil {
 			t.logger().InfoContext(ctx, "matter.timesync.ntp_failed", slog.String("host", server), slog.String("reason", err.Error()))
-			t.emitTimeFailure()
+			t.emitTimeFailure(ctx)
 		}
 		return
 	}
@@ -375,12 +375,12 @@ func (t *TimeSynchronization) fallbackNTP(ctx context.Context) {
 	t.mu.Lock()
 	t.adoptLocked(ctx, at, timesyncdef.GranularityMillisecondsGranularity, timesyncdef.TimeSourceNonMatterSntp, &p)
 	t.mu.Unlock()
-	t.flush(contract.OriginHostSet, &p)
+	t.flush(ctx, contract.OriginHostSet, &p)
 }
 
 // emitTimeFailure is connectedhomeip's EmitTimeFailureEvent
 // (TimeSynchronizationCluster.cpp:143-153 at 6170af84) on the root
 // endpoint.
-func (t *TimeSynchronization) emitTimeFailure() {
-	t.emit(timesyncdef.EventTimeFailure, timesyncdef.TimeFailureEvent{})
+func (t *TimeSynchronization) emitTimeFailure(ctx context.Context) {
+	t.emit(ctx, timesyncdef.EventTimeFailure, timesyncdef.TimeFailureEvent{})
 }
