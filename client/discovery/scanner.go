@@ -17,7 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 )
 
-// Scanner constants. Mirrors matter.js 0ceb202d
+// Scanner constants. Mirrors matter.js db91886c
 // packages/protocol/src/mdns/CommissionableMdnsScanner.ts:69-75.
 const (
 	// speculativeTargetTTL is how long a PTR target that never got its
@@ -35,7 +35,7 @@ const (
 	maxUint8         = 0xFF
 )
 
-// DNS-SD service names. Mirrors matter.js 0ceb202d
+// DNS-SD service names. Mirrors matter.js db91886c
 // packages/protocol/src/mdns/MdnsConsts.ts:11-12.
 const (
 	commissionableServiceQName = "_matterc._udp.local"
@@ -56,7 +56,7 @@ const (
 
 // Identifier selects the commissionable nodes a [Scanner] looks for,
 // matter.js CommissionableDeviceIdentifiers
-// (packages/protocol/src/common/Scanner.ts:237-265). The zero value is
+// (packages/protocol/src/common/Scanner.ts:246-274). The zero value is
 // [AnyCommissionable]. Identifiers compare with ==, which is how
 // [Scanner.Cancel] matches a running search.
 type Identifier struct {
@@ -111,7 +111,7 @@ func AnyCommissionable() Identifier { return Identifier{} }
 // queryQNames are the names a search queries: always
 // `_matterc._udp.local`, plus the instance name or the subtype the
 // identifier selects by — `_CM` for a product and for "any". Mirrors
-// matter.js 0ceb202d CommissionableMdnsScanner.ts:574-593 with the names of
+// matter.js db91886c CommissionableMdnsScanner.ts:574-593 with the names of
 // MdnsConsts.ts:38-45.
 func queryQNames(id Identifier) []string {
 	base := []string{commissionableServiceQName}
@@ -142,7 +142,7 @@ type CommissionedIdentity struct {
 }
 
 // Device is a commissionable node as the scanner reports it, matter.js
-// CommissionableDevice (packages/protocol/src/common/Scanner.ts:203-211).
+// CommissionableDevice (packages/protocol/src/common/Scanner.ts:212-220).
 type Device struct {
 	TXTData
 	// InstanceID is the first label of the node's `_matterc._udp` name.
@@ -160,7 +160,7 @@ type Device struct {
 
 // Identity is d's [CommissionedIdentity]; ok is false without a VP —
 // matter.js derives one only from both D and VP
-// (ControllerCommissioner.ts:328-331).
+// (ControllerCommissioner.ts:348-351).
 func (d Device) Identity() (id CommissionedIdentity, ok bool) {
 	if d.VP == nil {
 		return CommissionedIdentity{}, false
@@ -175,7 +175,7 @@ func (d Device) clone() Device {
 
 // SupportedOverBLE reports whether a BLE scan can select by id: an
 // instance id and a device type are not in a BLE advertisement. Mirrors
-// matter.js 0ceb202d packages/protocol/src/common/BleScanner.ts:476-496
+// matter.js db91886c packages/protocol/src/common/BleScanner.ts:476-496
 // (#buildCommissionableQueryIdentifier, undefined for both).
 func (id Identifier) SupportedOverBLE() bool {
 	return id.kind != identifyInstance && id.kind != identifyDeviceType
@@ -189,7 +189,7 @@ func (id Identifier) MatchesBLE(d *Device) bool {
 	return id.SupportedOverBLE() && id.matches(d)
 }
 
-// matches reports whether d is selected by id. Mirrors matter.js 0ceb202d
+// matches reports whether d is selected by id. Mirrors matter.js db91886c
 // CommissionableMdnsScanner.ts:533-561.
 func (id Identifier) matches(d *Device) bool {
 	vp := func() (vendor, product string, ok bool) {
@@ -237,7 +237,7 @@ func (id Identifier) matches(d *Device) bool {
 
 // buildDevice makes a device of an instance name once its TXT carries a
 // valid D (≤ 0xFFF) and CM (≤ 255); T defaults to no TCP and ICD to 0.
-// Mirrors matter.js 0ceb202d CommissionableMdnsScanner.ts:470-496.
+// Mirrors matter.js db91886c CommissionableMdnsScanner.ts:470-496.
 func buildDevice(nm *Name) (Device, bool) {
 	p := nm.parameters()
 	dv, _ := p.Get("D")
@@ -266,7 +266,7 @@ func buildDevice(nm *Name) (Device, bool) {
 }
 
 // hostnameOf is the single host the name's SRV records agree on, without
-// its domain, or "" while they disagree. Mirrors matter.js 0ceb202d
+// its domain, or "" while they disagree. Mirrors matter.js db91886c
 // CommissionableMdnsScanner.ts:508-516.
 func hostnameOf(nm *Name) string {
 	var hosts []string
@@ -301,7 +301,7 @@ type waiter struct {
 }
 
 // notify delivers a device the waiter has not seen and selects. Mirrors
-// matter.js 0ceb202d CommissionableMdnsScanner.ts:188-194.
+// matter.js db91886c CommissionableMdnsScanner.ts:188-194.
 func (w *waiter) notify(d *Device) {
 	if w.identifier.matches(d) && w.seen.add(d.InstanceID) {
 		w.push(d.clone())
@@ -391,7 +391,7 @@ func NewScanner(names *Names) *Scanner {
 	return s
 }
 
-// start. Mirrors matter.js 0ceb202d CommissionableMdnsScanner.ts:92-115.
+// start. Mirrors matter.js db91886c CommissionableMdnsScanner.ts:92-115.
 func (s *Scanner) start() {
 	s.filter = s.names.addFilter(isCommissionableRecord)
 	s.discoveredObserver = s.names.onDiscovered(s.onDiscovered)
@@ -400,7 +400,7 @@ func (s *Scanner) start() {
 
 // isCommissionableRecord is the scanner's ingress filter: the
 // `_matterc._udp.local` and `_matterd._udp.local` service names and every
-// name under them. Mirrors matter.js 0ceb202d
+// name under them. Mirrors matter.js db91886c
 // CommissionableMdnsScanner.ts:95-103.
 func isCommissionableRecord(r *Record) bool {
 	return isCommissionableName(r.Name)
@@ -482,7 +482,7 @@ func (q *deliveryQueue) drain() []Device {
 // and the identifier's subtype or instance name, retrying at most every
 // [CommissioningRetryInterval]. found runs on the caller's goroutine. The
 // error is [ErrClosed] when the cache closes, nil otherwise. Mirrors
-// matter.js 0ceb202d CommissionableMdnsScanner.ts:165-256
+// matter.js db91886c CommissionableMdnsScanner.ts:165-256
 // (findCommissionableDevicesContinuously). found gets ctx without its
 // cancellation: a notification, which the search's own ctx keeps
 // governing.
@@ -563,7 +563,7 @@ wait:
 }
 
 // Discovered returns the cached nodes id selects that have an address,
-// without querying. Mirrors matter.js 0ceb202d
+// without querying. Mirrors matter.js db91886c
 // CommissionableMdnsScanner.ts:258-262.
 func (s *Scanner) Discovered(id Identifier) []Device {
 	var out []Device
@@ -579,7 +579,7 @@ func (s *Scanner) Discovered(id Identifier) []Device {
 }
 
 // Cancel ends every running search for id; each returns what it found.
-// Mirrors matter.js 0ceb202d CommissionableMdnsScanner.ts:264-270.
+// Mirrors matter.js db91886c CommissionableMdnsScanner.ts:264-270.
 func (s *Scanner) Cancel(id Identifier) {
 	_ = s.names.loop.call(func() {
 		for _, w := range s.waiters {
@@ -592,7 +592,7 @@ func (s *Scanner) Cancel(id Identifier) {
 
 // Close ends every search, stops the speculative queries, withdraws the
 // scanner's ingress filter and releases its services. Mirrors matter.js
-// 0ceb202d CommissionableMdnsScanner.ts:117-138.
+// db91886c CommissionableMdnsScanner.ts:117-138.
 func (s *Scanner) Close() {
 	_ = s.names.loop.call(s.close)
 }
@@ -601,7 +601,7 @@ func (s *Scanner) Close() {
 
 // register adds the waiter after picking up the names discovered before
 // the scanner subscribed, and reports the cached matches; it reports
-// whether any was delivered. Mirrors matter.js 0ceb202d
+// whether any was delivered. Mirrors matter.js db91886c
 // CommissionableMdnsScanner.ts:171-216.
 func (s *Scanner) register(w *waiter) bool {
 	for _, nm := range s.names.discoveredNames() {
@@ -633,7 +633,7 @@ func (s *Scanner) removeWaiter(w *waiter) {
 
 // startDiscovery queries the identifier's names for PTRs with the
 // commissioning retry cap and returns the function that stops it. Mirrors
-// matter.js 0ceb202d CommissionableMdnsScanner.ts:454-467.
+// matter.js db91886c CommissionableMdnsScanner.ts:454-467.
 func (s *Scanner) startDiscovery(id Identifier) func() {
 	qnames := queryQNames(id)
 	cancels := make([]func(), 0, len(qnames))
@@ -688,7 +688,7 @@ func (s *Scanner) close() {
 }
 
 // pruneSpeculativeTargets forgets targets solicited for longer than an
-// hour. Mirrors matter.js 0ceb202d CommissionableMdnsScanner.ts:140-153.
+// hour. Mirrors matter.js db91886c CommissionableMdnsScanner.ts:140-153.
 func (s *Scanner) pruneSpeculativeTargets() {
 	cutoff := s.names.clock.Now().Add(-speculativeTargetTTL)
 	for _, key := range s.speculative.snapshotKeys() {
@@ -716,7 +716,7 @@ func (s *Scanner) clearSpeculativeTarget(key string, nm *Name) {
 
 // onDiscovered follows a service-type name's PTRs to instance names,
 // soliciting a target's missing SRV/TXT, and starts tracking an instance
-// name. Mirrors matter.js 0ceb202d CommissionableMdnsScanner.ts:272-377.
+// name. Mirrors matter.js db91886c CommissionableMdnsScanner.ts:272-377.
 func (s *Scanner) onDiscovered(nm *Name) {
 	if s.closed || !isCommissionableName(nm.qname) {
 		return
@@ -778,7 +778,7 @@ func (s *Scanner) onDiscovered(nm *Name) {
 }
 
 // followPointers solicits the SRV/TXT a PTR target lacks, at most
-// speculativeTargetMax targets at a time. Mirrors matter.js 0ceb202d
+// speculativeTargetMax targets at a time. Mirrors matter.js db91886c
 // CommissionableMdnsScanner.ts:281-339.
 //
 // A target not yet in the cache is created only once it is solicited:
@@ -831,7 +831,7 @@ func (s *Scanner) followPointers(nm *Name) {
 }
 
 // cacheDevice caches a built device and delivers it once it has an
-// address. Mirrors matter.js 0ceb202d CommissionableMdnsScanner.ts:379-405.
+// address. Mirrors matter.js db91886c CommissionableMdnsScanner.ts:379-405.
 func (s *Scanner) cacheDevice(lower string, d Device, svc *Service, nm *Name) {
 	c := &cachedDevice{device: d, service: svc, name: nm}
 	c.observer = &nameObserver{fn: func(ch Changes) {
@@ -911,7 +911,7 @@ func sameTXT(a, b *Device) bool {
 
 // solicitAndArmAddresses asks for the A/AAAA of every SRV target and
 // delivers the device once an address arrives; arming is idempotent.
-// Mirrors matter.js 0ceb202d CommissionableMdnsScanner.ts:414-441.
+// Mirrors matter.js db91886c CommissionableMdnsScanner.ts:414-441.
 func (s *Scanner) solicitAndArmAddresses(c *cachedDevice) {
 	for _, r := range c.name.records.values() {
 		if r.Type != mdns.DNSTypeSRV {
@@ -933,7 +933,7 @@ func (s *Scanner) solicitAndArmAddresses(c *cachedDevice) {
 }
 
 // deliverIfResolved hands the device to every waiter once it has an
-// address. Mirrors matter.js 0ceb202d CommissionableMdnsScanner.ts:443-452.
+// address. Mirrors matter.js db91886c CommissionableMdnsScanner.ts:443-452.
 func (s *Scanner) deliverIfResolved(c *cachedDevice) bool {
 	d := s.refresh(c)
 	if len(d.Addresses) == 0 {
@@ -946,7 +946,7 @@ func (s *Scanner) deliverIfResolved(c *cachedDevice) bool {
 }
 
 // refresh re-reads the addresses and the hostname, which may change after
-// the device was cached. Mirrors matter.js 0ceb202d
+// the device was cached. Mirrors matter.js db91886c
 // CommissionableMdnsScanner.ts:525-531.
 func (s *Scanner) refresh(c *cachedDevice) *Device {
 	c.device.Addresses = c.service.orderedAddresses()

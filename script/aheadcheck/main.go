@@ -6,7 +6,7 @@
 //
 // The *Ahead of matter.js* register at the head of notes/parity/by_design.md
 // lists the behaviour this module implements where matter.js implements none
-// (CLAUDE.md, workflow step 5). Each row names a marker: the matter.js file
+// (AGENTS.md, workflow step 5). Each row names a marker: the matter.js file
 // and a quoted text that holds while the gap exists. When matter.js closes
 // the gap the text goes, and the two implementations are reconciled at the
 // next pin lift (notes/parity/pin-lifts.md, the verdict "caught up"). This

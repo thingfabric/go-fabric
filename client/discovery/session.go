@@ -6,10 +6,10 @@ package discovery
 // The controller's discovery of commissionable devices as matter.js shapes
 // it: a cancelable search over every transport a request allows, in the
 // kinds of packages/node/src/behavior/system/controller/discovery/ at
-// 862ad75f — Discovery.ts (the engine, :37-483), InstanceDiscovery.ts
+// db91886c — Discovery.ts (the engine, :38-486), InstanceDiscovery.ts
 // (:18-46), ContinuousDiscovery.ts (:18-44), ParallelPaseDiscovery.ts
-// (:45-216, the race) with its two subclasses PaseDiscovery.ts (:28-71)
-// and CommissioningDiscovery.ts (:23-91), and DiscoveryError.ts (:12-31).
+// (:46-240, the race) with its two subclasses PaseDiscovery.ts (:28-71)
+// and CommissioningDiscovery.ts (:24-92), and DiscoveryError.ts (:13-30).
 // matter.js's ActiveDiscoveries.ts (the node's registry of running
 // discoveries, closed with the node) and index.ts have no counterpart: a
 // Session ends with the context it was started under.
@@ -38,7 +38,7 @@ const (
 
 // Transport is one way a discovery searches — a matter.js Scanner of the
 // node's ScannerSet, its findCommissionableDevicesContinuously
-// (Discovery.ts:276-286).
+// (Discovery.ts:279-289).
 type Transport interface {
 	// Kind is the transport's kind.
 	Kind() TransportKind
@@ -77,9 +77,9 @@ func CapabilitiesOf(bitmap uint8) Capabilities {
 }
 
 // SelectTransports is the transports of available a discovery with caps
-// runs on — ScannerSet.select (Discovery.ts:272-273): every one for nil
+// runs on — ScannerSet.select (Discovery.ts:275-276): every one for nil
 // caps, else the IP network regardless of its bit and BLE only where caps
-// name it (Discovery.Options.discoveryCapabilities, :496-505).
+// name it (Discovery.Options.discoveryCapabilities, :497-505).
 func SelectTransports(available []Transport, caps *Capabilities) []Transport {
 	if caps == nil {
 		return available
@@ -103,7 +103,7 @@ type Candidate struct {
 }
 
 // SessionOptions configure a discovery — matter.js Discovery.Options and
-// InstanceOptions (Discovery.ts:485-513).
+// InstanceOptions (Discovery.ts:488-516).
 type SessionOptions struct {
 	// Identifier selects the devices; the zero value is any commissionable
 	// device (Discovery.#identifier, :160-195).
@@ -189,7 +189,7 @@ type cancelKind[T any] interface {
 }
 
 // Session is one running discovery — matter.js Discovery, a cancelable
-// promise (Discovery.ts:37-483). [Session.Stop] ends the search with the
+// promise (Discovery.ts:38-486). [Session.Stop] ends the search with the
 // result it has, [Session.Cancel] or the end of the context it was started
 // under interrupt it with a reason, as does the failure of every
 // transport; the failure of only some is logged. An interruption after the

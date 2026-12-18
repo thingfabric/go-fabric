@@ -77,7 +77,7 @@ func TestSetForGetAndUnknownFabric(t *testing.T) {
 // TestAddKnownPeerMergeAndCoalescedSave: the merge table of
 // PeerSet.ts:315-337 — operational address and CATs replace, discovery
 // data fills what the peer lacks, reported parameters only when unknown
-// — and one save per burst of changes (packages/protocol/src/peer/Peer.ts:99-106 at db021da0).
+// — and one save per burst of changes (packages/protocol/src/peer/Peer.ts:99-106 at db91886c).
 func TestAddKnownPeerMergeAndCoalescedSave(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -173,7 +173,7 @@ func TestServiceChangeUpdatesDiscoveryData(t *testing.T) {
 // TestAdoptSessions: a CASE session of our fabric becomes its peer's —
 // operational address and reported parameters follow it, NewestSession is
 // the one last heard from, and a closing session leaves the peer, the last
-// firing Disconnected (PeerSet.ts:95-125, Peer.ts:141-187, :571-601).
+// firing Disconnected (PeerSet.ts:95-125, Peer.ts:141-187, :562-592).
 func TestAdoptSessions(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -215,7 +215,7 @@ func TestAdoptSessions(t *testing.T) {
 }
 
 // TestSessionParametersPreferTheReport: reported values win over the TXT
-// record, which fills only what the report leaves out (Peer.ts:290-303).
+// record, which fills only what the report leaves out (Peer.ts:296-309).
 func TestSessionParametersPreferTheReport(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -233,9 +233,9 @@ func TestSessionParametersPreferTheReport(t *testing.T) {
 }
 
 // TestCloseDeleteAndDisconnect: Close sends CloseSession for each session
-// and leaves the set (Peer.ts:543-565); Delete forgets the resumption
-// record and the stored descriptor (:529-541); Disconnect with a cause
-// gives the sessions up without a word (:504-527).
+// and leaves the set (Peer.ts:534-556); Delete forgets the resumption
+// record and the stored descriptor (:520-532); Disconnect with a cause
+// gives the sessions up without a word (:495-518).
 func TestCloseDeleteAndDisconnect(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -284,7 +284,7 @@ func TestCloseDeleteAndDisconnect(t *testing.T) {
 // requested while the peer already holds a live session — one a process
 // adopted after the caller looked — completes at once and starts no
 // second process (no second CASE handshake). Mirrors matter.js
-// Peer.ts:438-462, which checks newestSession() and starts the process in
+// Peer.ts:429-453, which checks newestSession() and starts the process in
 // one turn of the event loop.
 func TestInitiateConnectionWithLiveSession(t *testing.T) {
 	t.Parallel()
@@ -316,7 +316,7 @@ func isDone(c <-chan struct{}) bool {
 // TestCloseSweepsSessionsAfterWorkers (W4-ctlnet-05): a CASE session an
 // attempt registers while Close runs — after Close's first sweep, before
 // the workers are done — is closed too, not left owned by nobody. Mirrors
-// the close order of matter.js Peer.close (Peer.ts:546-565).
+// the close order of matter.js Peer.close (Peer.ts:537-556).
 func TestCloseSweepsSessionsAfterWorkers(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -339,12 +339,12 @@ func TestCloseSweepsSessionsAfterWorkers(t *testing.T) {
 }
 
 // TestNewestSessionActivityParityMatterJS ports two SessionManagerTest.ts
-// cases of matter.js's maybeSessionFor (862ad75f), whose Go twin is
+// cases of matter.js's maybeSessionFor (db91886c), whose Go twin is
 // Peer.NewestSession: "returns session with most recent activeTimestamp,
-// not timestamp" (:243-281 — a session's own sends move its timestamp,
+// not timestamp" (:267-305 — a session's own sends move its timestamp,
 // only a message from the peer moves the active stamp the order sorts by)
 // and "prefers the session heard from last when the clock stepped back
-// between them" (:844-854 — the order is monotonic, so a backward
+// between them" (:1292-1302 — the order is monotonic, so a backward
 // wall-clock step between two sessions' traffic does not reverse it).
 func TestNewestSessionActivityParityMatterJS(t *testing.T) {
 	t.Parallel()

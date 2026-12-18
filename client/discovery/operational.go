@@ -15,7 +15,7 @@ import (
 
 // OperationalQName is the DNS-SD name of a node's operational instance,
 // `<CFID>-<NODEID>._matter._tcp.local`, both ids as 16 upper-case hex
-// digits, without the trailing dot. Mirrors matter.js 0ceb202d
+// digits, without the trailing dot. Mirrors matter.js db91886c
 // packages/protocol/src/mdns/MdnsConsts.ts:36-37
 // (getOperationalDeviceQname); it is [mdns.OperationalInstanceQName]
 // without the root dot.

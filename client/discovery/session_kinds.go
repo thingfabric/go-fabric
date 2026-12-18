@@ -17,7 +17,7 @@ import (
 
 // FindInstance finds one device and returns it — matter.js InstanceDiscovery
 // (packages/node/src/behavior/system/controller/discovery/InstanceDiscovery.ts:18-46
-// at db021da0): the first device found is the result and stops the
+// at db91886c): the first device found is the result and stops the
 // search (:25-32); once found, a later interruption is ignored (:37-39);
 // none found is [ErrDeviceNotDiscovered] (:41-45).
 func FindInstance(ctx context.Context, transports []Transport, opts SessionOptions) *Session[Candidate] {
@@ -99,10 +99,10 @@ func (k *continuousKind) onStop(*Session[[]Candidate]) {}
 
 // CrossDeviceStagger is the delay between the race's attempts on
 // different devices — matter.js CROSS_DEVICE_STAGGER_DELAY
-// (ParallelPaseDiscovery.ts:30 at b25ed960): the first starts at once,
+// (ParallelPaseDiscovery.ts:30 at db91886c): the first starts at once,
 // each next one a slot after the one before while that one still runs.
 // matter.js counts the slot from every attempt found before, ended or not
-// (ParallelPaseDiscovery.ts:102-103 at b25ed960); here an attempt that has
+// (ParallelPaseDiscovery.ts:111-112 at db91886c); here an attempt that has
 // ended holds no slot, and with none running the next starts at once
 // (review II, R2-P3-ble-01, R2-P3-ctl-lan-06). A start waits at most
 // raceStaggerCeiling, and at most maxRaceAttempts hold a place at once.
@@ -122,7 +122,7 @@ const CrossDeviceStagger = time.Second
 // and the controller's inboundUnsecuredAckWaitLimit
 // (client/exchange/manager.go:1120). matter.js starts every candidate's
 // attempt after its stagger and bounds neither the attempts running nor
-// the stagger (ParallelPaseDiscovery.ts:102-103, :110-116 at b25ed960;
+// the stagger (ParallelPaseDiscovery.ts:111-112, :119-125 at db91886c;
 // review II, owner decision 55, R2-P3-ctl-lan-06, R2-P3-ble-01).
 const maxRaceAttempts = 16
 
@@ -162,7 +162,7 @@ const raceStaggerCeiling = maxRaceAttempts * CrossDeviceStagger
 
 // The default timeouts of the two races: CommissioningDiscovery's 3
 // minutes, the spec's minimum commissioning window
-// (CommissioningDiscovery.ts:40-45), and PaseDiscovery's 60 seconds
+// (CommissioningDiscovery.ts:41-46), and PaseDiscovery's 60 seconds
 // (PaseDiscovery.ts:32-34).
 const (
 	DefaultCommissioningTimeout = 3 * time.Minute
@@ -209,27 +209,29 @@ func AttemptAnswered(ctx context.Context) {
 // oldest attempt that has not called [AttemptAnswered], whose context
 // ends — beside the 16, at most 16 such ended attempts still run until
 // they return. matter.js has neither bound (docs/guides/limits.md). Otherwise it is
-// matter.js ParallelPaseDiscovery (ParallelPaseDiscovery.ts:45-217 at
-// b25ed960):
+// matter.js ParallelPaseDiscovery (ParallelPaseDiscovery.ts:46-240 at
+// db91886c):
 //
 //   - the race is decided on a win, an interruption before one, or the
 //     end of the search without one; from then no attempt starts and win
-//     refuses every attempt (:81-116, :157-174);
-//   - the winner stops the search, the others' contexts end (:88-100);
+//     refuses every attempt (:81-125, :167-172, :191-197 — stop and
+//     onInterrupt; onCancel now sits between them);
+//   - the winner stops the search, the others' contexts end (:88-109:
+//     abortLoser :88-94 ends the others' contexts, winOnPase :96-109);
 //   - the outcome is the winner's result or the winner's own error; with
 //     no winner it is [ErrDeviceNotDiscovered] with no attempt,
 //     an [*AggregateError] of the attempts' own errors (a loser's
-//     cancellation is none), else [ErrDiscoveryIncomplete] (:176-215).
+//     cancellation is none), else [ErrDiscoveryIncomplete] (:199-238).
 //
-// It reports only after every attempt has finished (:187-198).
+// It reports only after every attempt has finished (:210-221).
 func Race[W any](ctx context.Context, transports []Transport, opts SessionOptions, attempt Attempt[W]) *Session[W] {
 	return startRace(ctx, transports, opts, attempt, nil, "No attempt succeeded")
 }
 
 // CommissioningRace is the race of a commissioning — matter.js
-// CommissioningDiscovery (CommissioningDiscovery.ts:23-91): a device
+// CommissioningDiscovery (CommissioningDiscovery.ts:24-92): a device
 // whose advertisement contradicts identity (the payload's vendor and
-// product) is passed over before an attempt starts (:61-90), and the
+// product) is passed over before an attempt starts (:62-91), and the
 // timeout is [DefaultCommissioningTimeout] unless opts sets one.
 func CommissioningRace[W any](ctx context.Context, transports []Transport, opts SessionOptions, identity Identity, attempt Attempt[W]) *Session[W] {
 	if opts.Timeout == 0 {
@@ -548,7 +550,7 @@ func (k *raceKind[W]) ended(s *Session[W], a *raceAttempt) {
 }
 
 // run is one registered attempt (registerAttempt,
-// ParallelPaseDiscovery.ts:81-151 at b25ed960).
+// ParallelPaseDiscovery.ts:81-161 at db91886c).
 func (k *raceKind[W]) run(s *Session[W], c Candidate, a *raceAttempt) {
 	select {
 	case <-a.release:

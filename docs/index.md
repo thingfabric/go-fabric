@@ -29,7 +29,7 @@ Alliance, and nothing built on it may be described as certified.
   types generated.
 - **Transports:** IPv6 (and IPv4) UDP with MRP, TCP for large payloads,
   DNS-SD; an uncommissioned node is commissionable over Bluetooth LE
-  through a host's radio (`node.Network.BLE`), and the commissioner
+  through a host's radio (`node.Network.GATT`), and the commissioner
   commissions over BLE
   ([ADR 0024](adr/0024-ble-commissioning-in-the-controller.md)). No Thread
   radio.

@@ -11,7 +11,7 @@ written when the phase is next (see [How a phase is planned](#how-a-phase-is-pla
 ## The goal
 
 **Complete Matter 1.6.1, wherever matter.js implements it.** matter.js is
-the gold standard ([`CLAUDE.md`](https://github.com/thingfabric/go-fabric/blob/main/CLAUDE.md));
+the gold standard ([`AGENTS.md`](https://github.com/thingfabric/go-fabric/blob/main/AGENTS.md));
 the measure of "complete" is therefore its HEAD, not the specification
 text: every cluster, device type, protocol feature and behaviour matter.js
 has, this module has — semantically, with the same defaults, the same
@@ -30,8 +30,8 @@ a paired, working Matter node. The consumers that set that bar:
 | Consumer | State | What it needs from this module |
 | --- | --- | --- |
 | [OpenCCU-Loom](https://github.com/SukramJ/openccu-loom) | in production; imports 32 packages of this module in its product code (45 with tests) at its `v0.6.0` pin; the target after milestone 4 is the facade plus the cluster packages of the servers it customises ([concept v6](https://github.com/thingfabric/go-fabric/blob/main/docs/history/concept-v6-embedding-layer.md), decision 0.4) | a complete `node/` + `device/` + `contract/` surface so that a bridge needs nothing below it; depth in the clusters HomeMatic devices map to (Switch, Thermostat, DoorLock, WindowCovering) |
-| [go-ha2fabric](https://github.com/SukramJ/go-ha2fabric) (Home Assistant entities as a bridge for Matter controllers) | concept, not started: its `CONCEPT.md` was written 2026-10-24 (wave CF) on the owner's decisions of that day — a thin client between the Home Assistant WebSocket API and `go-fabric-server`, the stand-alone node with a remote protocol planned after milestone 4 | `go-fabric-server` and its protocol; the mapping table of go-hamapping |
-| the `go-*2mqtt` family (daikin, homeconnect, mtec, unifi, zendure) via [go-hamapping](https://github.com/SukramJ/go-hamapping) (`go-hamqtt`'s Home-Assistant vocabulary → the device kit's declarations; lives outside this module, so `contract/` stays stdlib-only) | concept, not started: `CONCEPT.md` written 2026-10-24 (wave CF); go-zendure2mqtt embeds the kit directly in the phase-22 cookbook (wave CE) | the declarative device kit, the in-process test pair; energy and appliance device types, which already exist |
+| [go-ha2fabric](https://github.com/SukramJ/go-ha2fabric) (Home Assistant entities as a bridge for Matter controllers) | released: `v0.14.1` (2026-12-16) on go-fabric `v0.41.1`, read at its commit `b741edf`; a daemon and a Home Assistant add-on that embed this module in process rather than talk to `go-fabric-server` (the owner's decision of the evening of 2026-10-24, after its `CONCEPT.md` of the same day, wave CF); concept v8 wave H2 shipped it as `v0.1.0` (2026-10-25) | the `node` facade and the device kit in process; the node pages of go-fabric-ui; the mapping table of go-hamapping |
+| the `go-*2mqtt` family (daikin, homeconnect, mtec, unifi, zendure) via [go-hamapping](https://github.com/SukramJ/go-hamapping) (`go-hamqtt`'s Home-Assistant vocabulary → the device kit's declarations; lives outside this module, so `contract/` stays stdlib-only) | released: `v0.16.0` (2026-12-15), read at its commit `d2fcceb`; go-ha2fabric imports it; concept v8 wave H1 shipped it as `v0.1.0` (2026-10-25) after its `CONCEPT.md` of 2026-10-24 (wave CF); go-zendure2mqtt embeds the kit directly in the phase-22 cookbook (wave CE) | the declarative device kit, the in-process test pair; energy and appliance device types, which already exist |
 | `examples/reference-controller` and a host acting as commissioner | shipped, controller stages 1–6b | the field features (milestone 1), ICD peers and the rest of OTA push (milestone 5) |
 
 Priority follows from that table: a feature a consumer uses comes before
@@ -46,7 +46,7 @@ one none uses, and both come before completeness for its own sake.
   `device/`, `node/` and `controller/` stays bound to that cut.
 - **Phases** continue the numbering of the concepts (concept v3 ends at
   phase 13). A phase is one to three implementation waves, one pull request
-  per wave ([one PR per wave](https://github.com/thingfabric/go-fabric/blob/main/CLAUDE.md)).
+  per wave ([the working rules in the handover](https://github.com/thingfabric/go-fabric/blob/main/notes/handover.md#4-how-the-work-is-done-rules-that-are-not-in-claudemd)).
 - **Definition of done** is the same three pillars for every milestone, and
   a milestone is not closed while one is missing:
     1. the chip certification families the milestone names run green in
@@ -355,8 +355,8 @@ SC BLE cases run.
 
 **Status 2026-11-12.** Phase 28 in three waves for `v0.22.0` (ADR 0031,
 owner decisions 2026-11-11). Wave 28a (pull request 498): the peripheral
-port `contract.BLEPeripheral`, BTP's peripheral side `btp.Accept`, the
-advertisement on matter.js's schedule, `node.Network.BLE` and `ble/bluez`'s
+port `contract.GATTPeripheral`, BTP's peripheral side `btp.Accept`, the
+advertisement on matter.js's schedule, `node.Network.GATT` and `ble/bluez`'s
 GATT peripheral. Wave 28b (pull request 499): `node.Network.WiFi.Driver`,
 the nested module `wifi/wpasupplicant` and `examples/ble-wifi-light`. Wave
 28c: the second direction of the weekly btvirt job (the example on real

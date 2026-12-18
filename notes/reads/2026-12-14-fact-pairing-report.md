@@ -1,6 +1,6 @@
 # Fact note — pairing report (concept v14), reference read
 
-2026-12-14. Reader: Fable. For `docs/concept-v14-pairing-report.md` §D.2, §D.3, §F
+2026-12-14. Reader: Fable. For `docs/history/concept-v14-pairing-report.md` §D.2, §D.3, §F
 (worktree at 43355a07, v0.39.0).
 
 Pins read:

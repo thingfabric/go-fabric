@@ -12,7 +12,7 @@ import (
 )
 
 // hostWords names one host's devices: "rich model, dumb bridge" keeps that
-// knowledge host-side (CLAUDE.md), so the package's comments and messages
+// knowledge host-side (AGENTS.md), so the package's comments and messages
 // speak of "the host" instead.
 var hostWords = regexp.MustCompile(`\b(CCU|HM|HmIP|Homematic)\b`)
 

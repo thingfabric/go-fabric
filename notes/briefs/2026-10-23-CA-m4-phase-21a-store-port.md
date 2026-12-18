@@ -1,6 +1,6 @@
 # Brief CA — M4 phase 21a: the persistence port and its second implementation
 
-Date 2026-10-23. Concept v7 (`docs/concept-v7-operation-and-packaging.md`
+Date 2026-10-23. Concept v7 (`docs/history/concept-v7-operation-and-packaging.md`
 A.1, A.2, decision 0.1), the read map `notes/briefs/reads/read-m4-phase-21-22.md`
 §2 (every `*store.Store` method with file:line — a map, verify before
 acting), ADR 0026 P7 ("Persistence is one seam"), ADR 0025 P3/P4/P9,

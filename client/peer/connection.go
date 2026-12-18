@@ -33,7 +33,7 @@ import (
 var ErrNotConnectable = errors.New("peer: client networking is not initialized")
 
 // ErrClosed is the error of [Peer.Connect] on a closed peer — matter.js
-// ClosedError("Peer closed") (Peer.ts:551).
+// ClosedError("Peer closed") (Peer.ts:542).
 var ErrClosed = errors.New("peer: closed")
 
 // UnreachableError ends a [Peer.Connect] whose wait for a session ran
@@ -53,7 +53,7 @@ func (e *UnreachableError) Error() string {
 func (e *UnreachableError) Is(target error) bool { return target == exchange.ErrTransient }
 
 // kickOrigin says who kicked the connection process — matter.js KickOrigin
-// (PeerConnection.ts:49-55).
+// (PeerConnection.ts:50-56).
 type kickOrigin int
 
 const (
@@ -69,25 +69,25 @@ func (o kickOrigin) String() string {
 }
 
 // ConnectOptions configures [Peer.Connect] — matter.js Peer.ConnectOptions
-// (Peer.ts:687-752) without the transport, network and MRP-margin options.
+// (Peer.ts:703-768) without the transport, network and MRP-margin options.
 type ConnectOptions struct {
 	// ConnectionTimeout bounds the wait for a session: 0 is the set's
 	// DefaultConnectionTimeout, a negative value waits without bound
 	// (matter.js Forever). Unless Kick is set, the time the peer has
-	// already been offline is deducted (Peer.ts:464-475).
+	// already been offline is deducted (Peer.ts:455-466).
 	ConnectionTimeout time.Duration
-	// Kick kicks a connection process already running (Peer.ts:715-720).
+	// Kick kicks a connection process already running (Peer.ts:731-736).
 	Kick bool
 	// Timing overrides the set's timing for a process this call starts
-	// (Peer.ts:722-731).
+	// (Peer.ts:738-747).
 	Timing *Timing
 	// HandleError replaces the set's error handler for a process this call
-	// starts (Peer.ts:745-751).
+	// starts (Peer.ts:761-767).
 	HandleError ErrorHandler
 	// Network names the network profile whose throttle the connection
 	// process takes a slot of — its connect sub-profile when it has one —
 	// for a process this call starts; "" is the peer's medium profile
-	// (matter.js PeerConnection.ts:112-120 at b25ed960, options.network).
+	// (matter.js PeerConnection.ts:117-125 at db91886c, options.network).
 	// "icdLit" is the unthrottled profile a sustained subscription to a
 	// LIT ICD peer connects on, so its subscribe lands inside the peer's
 	// brief active window (SustainedSubscription.ts:133-149). A name no
@@ -95,26 +95,26 @@ type ConnectOptions struct {
 	Network string
 	// AdditionalMrpDelay, when set, is the MRP margin of the CASE exchange
 	// in place of the medium profile's connect margin
-	// (PeerConnection.ts:111-114).
+	// (PeerConnection.ts:118-121).
 	AdditionalMrpDelay *time.Duration
 	// RequiredTransport is a hard transport constraint for a process this
 	// call starts: TCP or UDP only — "Large Message Quality requires TCP"
-	// (Peer.ts:735 at db021da0); nil for none.
+	// (Peer.ts:750 at db91886c); nil for none.
 	RequiredTransport *route.Transport
 	// PreferredTransport overrides the peer's transport preference for a
-	// process this call starts; nil keeps it (Peer.ts:736-741).
+	// process this call starts; nil keeps it (Peer.ts:752-757).
 	PreferredTransport *route.Transport
 }
 
 // attemptKey is an attempt's (ip, port, transport) — the variant of an
-// address matter.js keys its attempts by (PeerConnection.ts:338-358).
+// address matter.js keys its attempts by (PeerConnection.ts:348-368).
 type attemptKey struct {
 	ap  netip.AddrPort
 	tcp bool
 }
 
 // target is one variant of an address to attempt: over UDP, or over TCP
-// (expandAddresses, PeerConnection.ts:323-336).
+// (expandAddresses, PeerConnection.ts:333-346).
 type target struct {
 	addr discovery.Address
 	tcp  bool
@@ -129,7 +129,7 @@ func (t target) String() string {
 	return t.addr.String()
 }
 
-// attempt is the connection attempt to one address (PeerConnection.ts:863-866).
+// attempt is the connection attempt to one address (PeerConnection.ts:930-933).
 type attempt struct {
 	addr   discovery.Address
 	tcp    bool
@@ -147,19 +147,19 @@ type attempt struct {
 }
 
 // connection is one run of the connection process of a peer — matter.js
-// PeerConnection (packages/protocol/src/peer/PeerConnection.ts:95-775 at
-// b25ed960): an attempt per address and transport variant, over UDP or
-// TCP. Its state (:131-179) is guarded by mu.
+// PeerConnection (packages/protocol/src/peer/PeerConnection.ts:100-822 at
+// db91886c): an attempt per address and transport variant, over UDP or
+// TCP. Its state (:136-187) is guarded by mu.
 type connection struct {
 	p           *Peer
 	timing      Timing
 	handleError ErrorHandler
 	// network and margin are the profile the process holds a slot of and
-	// the CASE exchanges' MRP margin (PeerConnection.ts:110-118).
+	// the CASE exchanges' MRP margin (PeerConnection.ts:117-125).
 	network *NetworkProfile
 	margin  time.Duration
 	// required and preferred are the transport options of the call that
-	// started the process (PeerConnection.ts:101-105).
+	// started the process (PeerConnection.ts:108-112).
 	required, preferred *route.Transport
 	ctx                 context.Context
 	cancel              context.CancelFunc
@@ -222,7 +222,7 @@ type retention struct {
 }
 
 // initiateConnection starts the peer's connection process unless one
-// runs, which it kicks when opts asks (Peer.ts:628-673). It returns the
+// runs, which it kicks when opts asks (Peer.ts:619-666). It returns the
 // running process, nil on a closed peer.
 func (p *Peer) initiateConnection(opts ConnectOptions) *connection {
 	// The network profile reads the peer's medium through the host's hook
@@ -244,7 +244,7 @@ func (p *Peer) initiateConnection(opts ConnectOptions) *connection {
 	// A session that a process adopted since the caller looked — the
 	// process has already ended — answers at once: no second CASE
 	// handshake. matter.js checks newestSession() and starts the process in
-	// one turn of the event loop (Peer.ts:438-462), so no session can
+	// one turn of the event loop (Peer.ts:429-453), so no session can
 	// appear in between; here the check runs under the lock that adopting
 	// a session takes (W4-ctlnet-04).
 	if p.liveSessionLocked(transports) {
@@ -307,7 +307,7 @@ func (p *Peer) initiateConnection(opts ConnectOptions) *connection {
 // fatal error returns it; a timeout is a [*UnreachableError]; a closed
 // peer [ErrClosed]. With a transport list ([Peer.ResolveTransports]) the
 // newest session over its first transport that has one is returned.
-// Mirrors matter.js Peer.connect (Peer.ts:414-491) without the group
+// Mirrors matter.js Peer.connect (Peer.ts:420-482) without the group
 // branch.
 func (p *Peer) Connect(ctx context.Context, opts ConnectOptions) (*exchange.Session, error) {
 	for {
@@ -315,7 +315,7 @@ func (p *Peer) Connect(ctx context.Context, opts ConnectOptions) (*exchange.Sess
 			return s, nil
 		}
 		// The process is shared and outlives this call: it runs on the
-		// peer's context, not ctx (Peer.ts:636, an Abort of the peer's own).
+		// peer's context, not ctx (Peer.ts:629, an Abort of the peer's own).
 		c := p.initiateConnection(opts) //nolint:contextcheck // see above
 		if c == nil {
 			return nil, ErrClosed
@@ -330,7 +330,7 @@ func (p *Peer) Connect(ctx context.Context, opts ConnectOptions) (*exchange.Sess
 }
 
 // waitFor waits for the process c within the connection timeout
-// (Peer.ts:464-489).
+// (Peer.ts:455-480).
 func (p *Peer) waitFor(ctx context.Context, c *connection, opts ConnectOptions) error {
 	timeout := opts.ConnectionTimeout
 	if timeout == 0 {
@@ -365,7 +365,7 @@ func (p *Peer) waitFor(ctx context.Context, c *connection, opts ConnectOptions) 
 
 // Kick kicks the connection process: an attempt whose CASE exchange has
 // retransmitted enough restarts with a fresh backoff, rate-limited
-// (Peer.ts:493-502).
+// (Peer.ts:484-493).
 func (p *Peer) Kick() {
 	p.mu.Lock()
 	c := p.connecting
@@ -376,7 +376,7 @@ func (p *Peer) Kick() {
 }
 
 // TimeOffline is how long the connection process has been trying, 0 when
-// none runs (Peer.ts:334-346). matter.js reads the service status's
+// none runs (Peer.ts:340-352). matter.js reads the service status's
 // connectionInitiatedAt; the peer keeps the same instant on its own clock.
 func (p *Peer) TimeOffline() time.Duration {
 	p.mu.Lock()
@@ -389,7 +389,7 @@ func (p *Peer) TimeOffline() time.Duration {
 }
 
 // stopConnecting aborts the connection process and waits for it
-// (Peer.ts:512-520).
+// (Peer.ts:503-511).
 func (p *Peer) stopConnecting(ctx context.Context) {
 	p.mu.Lock()
 	c := p.connecting
@@ -405,7 +405,7 @@ func (p *Peer) stopConnecting(ctx context.Context) {
 }
 
 // sessionAdded aborts the connection process: a session from any source
-// ends it (Peer.ts:638-639).
+// ends it (Peer.ts:631-632).
 func (p *Peer) sessionAdded() {
 	p.mu.Lock()
 	c := p.connecting
@@ -419,7 +419,7 @@ func (p *Peer) sessionAdded() {
 var closedDone = func() chan struct{} { c := make(chan struct{}); close(c); return c }()
 
 // connectNetwork is the profile a connection process opts start throttles
-// on and the MRP margin of its CASE exchanges — PeerConnection.ts:110-118:
+// on and the MRP margin of its CASE exchanges — PeerConnection.ts:117-125:
 // the profile opts.Network names, else the medium profile, its connect
 // sub-profile when it has one; the margin is opts.AdditionalMrpDelay, else
 // the medium profile's connect margin, else its margin.
@@ -527,7 +527,7 @@ func (c *connection) sleep(ctx context.Context, d time.Duration, wake <-chan str
 
 // scheduleAttempts starts an attempt per pending address, the most
 // desirable first, each at least DelayBeforeNextAddress after the last
-// (PeerConnection.ts:217-262).
+// (PeerConnection.ts:227-272).
 //
 // The proven host's address may be queued after an attempt at another
 // target has started — the service delivers its addresses one at a time
@@ -728,7 +728,7 @@ func hostOwning(discovered []discovery.Address, a *net.UDPAddr) string {
 }
 
 // expand is one variant of a per transport to attempt, or its UDP one
-// without a transport list (PeerConnection.ts:323-336).
+// without a transport list (PeerConnection.ts:333-346).
 func (c *connection) expand(a discovery.Address) []target {
 	transports := c.p.ResolveTransports(c.required, c.preferred)
 	if transports == nil {
@@ -813,7 +813,7 @@ func (c *connection) pendingDeleteLocked(a discovery.Address) {
 
 // retireStaleFallback drops the speculative fallback once discovery
 // settled on addresses without it, so the discovered address starts
-// without the stagger (PeerConnection.ts:264-303).
+// without the stagger (PeerConnection.ts:274-313).
 //
 // It looks again when the service changes and when the process marks the
 // fallback or ends a retention (refall): the process marks the fallback on
@@ -868,7 +868,7 @@ func (c *connection) fallbackSuperseded() bool {
 }
 
 // fallbackSupersededLocked: a fallback is attempted, addresses are known
-// and none is the fallback (PeerConnection.ts:305-320). Ahead of
+// and none is the fallback (PeerConnection.ts:313-328). Ahead of
 // matter.js, a fallback queued because the proven host is absent from the
 // discovered addresses is not superseded by another target's
 // (BD-Matter-ProvenOperationalHost): it stays until a discovered address
@@ -876,7 +876,7 @@ func (c *connection) fallbackSuperseded() bool {
 //
 // Nor is a retained fallback (retainLocked) before its bound. matter.js
 // retires a superseded fallback after addressChangeStabilizationDelay
-// (PeerConnection.ts:277-322 at b25ed960); this module keeps it: another
+// (PeerConnection.ts:285-330 at db91886c); this module keeps it: another
 // target's SRV answering for the node's instance is not evidence that the
 // node's address is stale (issue 507: a border router's SRV to its own
 // host), and the stagger still starts the discovered targets beside it,
@@ -900,7 +900,7 @@ func (c *connection) fallbackSupersededLocked() bool {
 
 // addAddressLocked queues a discovered address unless it is attempted; a
 // fallback that discovery now names is a real address and kicks the
-// process (PeerConnection.ts:338-358).
+// process (PeerConnection.ts:348-368).
 //
 // The address advertised again ends its retention; an address of the
 // proven host ends the retention of the host's others too: its fresh set
@@ -951,7 +951,7 @@ func (c *connection) addAddressLocked(a discovery.Address) {
 
 // maybeAttemptFallbackLocked queues the descriptor's operational address
 // when nothing else is attempted, pending or discovered
-// (PeerConnection.ts:362-382 at b25ed960).
+// (PeerConnection.ts:370-390 at db91886c).
 //
 // Ahead of matter.js (BD-Matter-ProvenOperationalHost), it is queued too
 // when the peer's proven host is known but no discovered address carries
@@ -1007,7 +1007,7 @@ func (c *connection) queuedLocked(a discovery.Address) bool {
 // withdrawnLocked handles discovery's deletion of a: the address is
 // retained when retainLocked keeps it — marked as fallback where
 // matter.js's deleteAddress would have kept it as one — and deleted
-// otherwise (PeerConnection.ts:412-440).
+// otherwise (PeerConnection.ts:422-450).
 func (c *connection) withdrawnLocked(a discovery.Address) {
 	ap := a.AddrPort()
 	a.Host = c.hosts[ap]
@@ -1042,8 +1042,8 @@ func (c *connection) withdrawnLocked(a discovery.Address) {
 // discovery's deletion would have deleted it (expireLocked).
 //
 // Ahead of matter.js, whose deleteAddress keeps the operational address
-// only while no other attempt remains (PeerConnection.ts:419-441 at
-// b25ed960), and of BD-Matter-ProvenOperationalHost, which ranks the
+// only while no other attempt remains (PeerConnection.ts:427-449 at
+// db91886c), and of BD-Matter-ProvenOperationalHost, which ranks the
 // proven host first only while discovery carries it: another responder's
 // cache-flush SRV for the node's instance removes the node's own records
 // for as long as it answers (issue 507: a border router answering a Thread
@@ -1168,7 +1168,7 @@ func (c *connection) anchorLocked() bool {
 // beside the anchor this way yet. The anchor is a guess from the last
 // session, as matter.js treats its fallback — it resets the stagger when
 // it retires the fallback (lastAttemptAt = undefined,
-// PeerConnection.ts:300-303 at b25ed960) — so a genuinely new address the
+// PeerConnection.ts:308-311 at db91886c) — so a genuinely new address the
 // discovery offers does not wait DelayBeforeNextAddress behind it; the
 // addresses after it do. With a proven host the stagger stays: the other
 // targets are foreign ones.
@@ -1244,8 +1244,8 @@ func addressOf(u *net.UDPAddr) discovery.Address {
 }
 
 // initiateAttemptLocked starts the attempt at a unless one runs
-// (PeerConnection.ts:381-410), with the part of connect that runs before
-// the attempt is registered (:469-484): a non-fallback address while the
+// (PeerConnection.ts:391-420), with the part of connect that runs before
+// the attempt is registered (:479-494): a non-fallback address while the
 // fallback is attempted deletes the fallback — which keeps it as fallback
 // when it is the only attempt, and stops marking it either way.
 func (c *connection) initiateAttemptLocked(t target) {
@@ -1280,7 +1280,7 @@ func (c *connection) initiateAttemptLocked(t target) {
 
 // deleteAddressLocked ends the attempt at a and unqueues it; the
 // operational address stays as fallback when it is the last attempt and
-// the deletion is not forced (PeerConnection.ts:412-440).
+// the deletion is not forced (PeerConnection.ts:422-450).
 func (c *connection) deleteAddressLocked(a discovery.Address, why string, force bool) {
 	ap := a.AddrPort()
 	if c.keptAsFallbackLocked(a, force) {
@@ -1302,7 +1302,7 @@ func (c *connection) deleteAddressLocked(a discovery.Address, why string, force 
 
 // keptAsFallbackLocked is the keep-alive guard of deleteAddressLocked: an
 // unforced deletion of the operational address while no attempt at another
-// address remains keeps it as fallback (PeerConnection.ts:419-441).
+// address remains keeps it as fallback (PeerConnection.ts:427-449).
 func (c *connection) keptAsFallbackLocked(a discovery.Address, force bool) bool {
 	ap := a.AddrPort()
 	op := c.p.Descriptor().OperationalAddress
@@ -1317,7 +1317,7 @@ func (c *connection) keptAsFallbackLocked(a discovery.Address, force bool) bool 
 	return true
 }
 
-// kick emits a kick through the throttle (Peer.ts:641-648: at most one
+// kick emits a kick through the throttle (Peer.ts:634-641: at most one
 // per KickThrottleInterval, the others dropped).
 func (c *connection) kick(origin kickOrigin) {
 	c.mu.Lock()
@@ -1338,7 +1338,7 @@ func (c *connection) kickLocked(origin kickOrigin) {
 
 // connect attempts the address until the attempt is aborted, the Sigma1
 // messages of every try on the address's one [initialContactSchedule]
-// (PeerConnection.ts:471-497 at b25ed960).
+// (PeerConnection.ts:479-505 at db91886c).
 func (c *connection) connect(att *attempt) {
 	p := c.p
 	schedule := newInitialContactSchedule(c.timing, func() {
@@ -1354,18 +1354,18 @@ func (c *connection) connect(att *attempt) {
 }
 
 // attemptOnce makes one CASE attempt at the address
-// (PeerConnection.ts:514-673 at db021da0): a fresh unsecured session with
+// (PeerConnection.ts:550-719 at db91886c): a fresh unsecured session with
 // the peer's session parameters, CASE with the Sigma1 send options of the
 // schedule's next attempt, and the exchange's notifiers of createExchange
-// (:847-878) with the attempt observing them. A kick that restarts the
+// (:897-928) with the attempt observing them. A kick that restarts the
 // attempt or an abort returns nil, and so does a Sigma1 the peer never
 // acknowledged: the schedule moves on to a fresh one at once, without the
-// error handling (:639-653).
+// error handling (:685-699).
 func (c *connection) attemptOnce(att *attempt, schedule *initialContactSchedule, attemptNo int) error {
 	p := c.p
 	// The previous try's exchange is not this try's: until the handshake
 	// creates the new one the kick sees none. matter.js registers the kick
-	// only after createExchange (PeerConnection.ts:544, :579 at db021da0),
+	// only after createExchange (PeerConnection.ts:588, :623 at db91886c),
 	// where a fresh exchange reports no restart saving; measured on the
 	// closed exchange of the try before, a refresh attempt would pass the
 	// blocker and be restarted before it sent anything.
@@ -1419,7 +1419,7 @@ func (c *connection) attemptOnce(att *attempt, schedule *initialContactSchedule,
 		c.mu.Unlock()
 	}()
 
-	// A refreshing attempt logs at debug (PeerConnection.ts:549-550).
+	// A refreshing attempt logs at debug (PeerConnection.ts:593-594).
 	logConnecting := p.log.Info
 	if a.isRefresh {
 		logConnecting = p.log.Debug
@@ -1458,7 +1458,7 @@ func (c *connection) attemptOnce(att *attempt, schedule *initialContactSchedule,
 	s, _, err := handshake.CASE(local, p.set.ctx.Exchanges, r, fabric, p.address.NodeID, opts)
 	if err == nil && att.tcp && p.tcpDenied(s.ReportedParameters()) {
 		// The session-parameter validation of a TCP attempt
-		// (PeerConnection.ts:596-621), after the handshake: the peer is
+		// (PeerConnection.ts:651-673), after the handshake: the peer is
 		// marked and the session dropped.
 		p.MarkTCPUnsupported()
 		s.Close()
@@ -1469,8 +1469,8 @@ func (c *connection) attemptOnce(att *attempt, schedule *initialContactSchedule,
 		return nil
 	}
 	if ch != nil {
-		// No session took the connection over (PeerConnection.ts:514-516,
-		// :640-650).
+		// No session took the connection over (PeerConnection.ts:574-576,
+		// :708-718).
 		_ = ch.Close(local)
 	}
 	c.holdBusyAt(att, err)
@@ -1557,7 +1557,7 @@ func (c *connection) adopt(s *exchange.Session) {
 // afterFailure ends the attempt a with its handshake's err: an
 // unacknowledged Sigma1 is the schedule moving on, not a failure, and
 // retries at once without the error handling (nil); anything else is
-// returned for it (PeerConnection.ts:639-653 at b25ed960).
+// returned for it (PeerConnection.ts:685-699 at db91886c).
 func (c *connection) afterFailure(att *attempt, a *contactAttempt, err error) error {
 	log := c.p.log.With(slog.String("address", att.addr.String()))
 	switch a.fail(err) {
@@ -1578,7 +1578,7 @@ func (c *connection) afterFailure(att *attempt, a *contactAttempt, err error) er
 
 // isDelayedFallback reports whether an attempt at att starts at the
 // maximum retry delay: the fallback address once it is not the first
-// address tried (PeerConnection.ts:499-512 at b25ed960).
+// address tried (PeerConnection.ts:507-517 at db91886c).
 func (c *connection) isDelayedFallback(att *attempt) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -1613,8 +1613,8 @@ func (c *connection) attemptRoute(ctx context.Context, att *attempt) (route.Rout
 	return r, ch, nil
 }
 
-// onKickLocked is the kick handler of one attempt (PeerConnection.ts:579-605
-// at b25ed960): it restarts the attempt's exchange when the schedule's
+// onKickLocked is the kick handler of one attempt (PeerConnection.ts:623-649
+// at db91886c): it restarts the attempt's exchange when the schedule's
 // attempt has no blocker — Sigma1 retransmitted enough across the
 // schedule's attempts, the peer not answered yet, a restart saving
 // enough — and the last restart of the process is older than the origin's
@@ -1645,7 +1645,7 @@ func (c *connection) onKickLocked(origin kickOrigin, att *attempt, a *contactAtt
 // handler, shared by every attempt of the process: true, and the restart
 // recorded, when no restart happened yet or the last one is at least the
 // origin's cooldown old, on the connection's timing. Mirrors matter.js
-// packages/protocol/src/peer/PeerConnection.ts:588-597 at b25ed960.
+// packages/protocol/src/peer/PeerConnection.ts:632-641 at db91886c.
 func (c *connection) restartAllowedLocked(origin kickOrigin) bool {
 	threshold := c.timing.KickRestartCooldown.Connect
 	if origin == kickDiscover {
@@ -1671,7 +1671,7 @@ func (c *connection) restartAllowedLocked(origin kickOrigin) bool {
 func (c *connection) handleConnectionError(err error, att *attempt) {
 	p := c.p
 	if errors.Is(err, ErrTCPUnsupported) {
-		// The peer accepted TCP but denies it (PeerConnection.ts:656-672):
+		// The peer accepted TCP but denies it (PeerConnection.ts:724-740):
 		// with TCP required that is fatal; otherwise the process ends, the
 		// peer is flagged, and Connect reconnects over UDP.
 		if c.required != nil && *c.required == route.TransportTCP {
@@ -1745,8 +1745,8 @@ func advancesOnFailure(err error, category string) bool {
 // A deviation from matter.js, which starts the next address
 // delayBeforeNextAddress after the previous attempt started, whatever
 // became of it: its scheduler waits out the rest of the delay
-// (PeerConnection.ts:236-256 at db021da0), and lastAttemptAt is reset only
-// when the fallback is retired (:300-303). connectedhomeip moves to the
+// (PeerConnection.ts:244-264 at db91886c), and lastAttemptAt is reset only
+// when the fallback is retired (:308-311). connectedhomeip moves to the
 // next resolved address at once when CASE fails with a timeout or busy
 // (OperationalSessionSetup::OnSessionEstablishmentError → TryNextResult,
 // src/app/OperationalSessionSetup.cpp:457-480 at connectedhomeip
@@ -1765,11 +1765,11 @@ func (c *connection) advanceAfterFailure() {
 // cause of another error, may mean the address no longer routes, so the
 // service is marked unreachable for DNS-SD to look again; a transient
 // peer error is left to the MRP path. Mirrors matter.js
-// packages/protocol/src/peer/PeerConnection.ts:698-702.
+// packages/protocol/src/peer/PeerConnection.ts:767-771.
 func flagsUnreachable(err error) bool { return errors.Is(err, exchange.ErrNetwork) }
 
 // classifyError is the delay table of handleConnectionError
-// (PeerConnection.ts:674-696): the pause, whether there is one, and the
+// (PeerConnection.ts:742-765): the pause, whether there is one, and the
 // category it logs under. deleteRecord runs only for NoSharedTrustRoots.
 func classifyError(err error, timing Timing, rand func() float64, deleteRecord func() bool) (delay time.Duration, hasDelay bool, category string) {
 	var sre *exchange.StatusReportError

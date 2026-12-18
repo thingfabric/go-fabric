@@ -17,7 +17,7 @@ import (
 )
 
 // Network profiles: matter.js packages/protocol/src/peer/NetworkProfile.ts
-// at 862ad75f. A network profile is a logical segment of nodes that share
+// at db91886c. A network profile is a logical segment of nodes that share
 // rate limits — a throttle (a [Semaphore]) and an MRP margin. matter.js
 // selects a profile by the peer's medium (ForPeer) or by the id an
 // interaction names (Select); a profile may carry a sub-profile for CASE

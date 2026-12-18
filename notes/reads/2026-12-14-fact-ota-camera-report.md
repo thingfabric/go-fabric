@@ -1,6 +1,6 @@
 # Fact note — `ota` and `camera` reports (wave E), reference read
 
-2026-12-14. Reader: Fable. For `docs/concept-v14-pairing-report.md` §H rows `ota` (both roles) and
+2026-12-14. Reader: Fable. For `docs/history/concept-v14-pairing-report.md` §H rows `ota` (both roles) and
 `camera` (controller); frame `diagreport/report.go`, `diagreport/code.go` (worktree at 8e97eb76).
 
 Pins: matter.js `db91886c` (`git show db91886c:packages/<path>`), connectedhomeip `6170af84`

@@ -1,6 +1,6 @@
 # Fact note — `reachability` report (wave C), both roles, reference read
 
-2026-12-14. Reader: Fable. For `docs/concept-v14-pairing-report.md` §H row `reachability`, §I.1
+2026-12-14. Reader: Fable. For `docs/history/concept-v14-pairing-report.md` §H row `reachability`, §I.1
 (fabric lifecycle), §I.4 (probes), §I.5 (ecosystems); frame `diagreport/report.go`, `diagreport/code.go`
 (worktree at 8e97eb76). Builds on `2026-12-14-fact-pairing-report.md` and
 `2026-12-14-fact-pairing-report-node.md`; the fail-safe (node note §1.4) is not repeated.

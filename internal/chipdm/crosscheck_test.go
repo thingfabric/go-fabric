@@ -58,7 +58,7 @@ func makeVar(t *testing.T, name string) string {
 
 // chipRoot is the connectedhomeip checkout: GOFABRIC_CHIP_ROOT (the
 // variable the chip-tool harness reads), else the sibling of the main
-// checkout CLAUDE.md names (../connectedhomeip) — found through git's
+// checkout AGENTS.md names (../connectedhomeip) — found through git's
 // common directory, so a test run from a linked worktree finds it too —
 // else the sibling of this tree.
 func chipRoot() string {

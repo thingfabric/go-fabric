@@ -5,7 +5,7 @@
 // commissionable nodes on the network and follows the operational
 // instance of a commissioned one (ADR 0020, stage 1).
 //
-// It ports the shape of matter.js's discovery stack at 0ceb202d:
+// It ports the shape of matter.js's discovery stack at db91886c:
 //
 //   - [Names] and [Name] are the shared record cache, matter.js
 //     DnssdNames and DnssdName (packages/general/src/net/dns-sd/).

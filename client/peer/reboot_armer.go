@@ -28,7 +28,7 @@ const (
 
 // RebootReturnTimeout is how long an armed device may take to return: the
 // apply delay, at least 0 and at most a day, plus three minutes. Mirrors
-// matter.js RebootResubscribeArmer.ts:102-104 (returnTimeout).
+// matter.js RebootResubscribeArmer.ts:112-114 (returnTimeout).
 func RebootReturnTimeout(applyDelay time.Duration) time.Duration {
 	return min(max(applyDelay, 0), rebootMaxApplyDelay) + rebootExpectedReturn
 }
@@ -104,7 +104,7 @@ type armState struct {
 // registry; the OTA provider path arms a peer when it lets it apply.
 // Safe for concurrent use.
 //
-// Mirrors matter.js packages/protocol/src/peer/RebootResubscribeArmer.ts:58-213.
+// Mirrors matter.js packages/protocol/src/peer/RebootResubscribeArmer.ts:66-234.
 type RebootResubscribeArmer struct {
 	ctx   RebootArmerContext
 	clock clock.Clock
@@ -126,7 +126,7 @@ func NewRebootResubscribeArmer(ctx RebootArmerContext) *RebootResubscribeArmer {
 }
 
 // Arm expects peer to restart within applyDelay and the return timeout,
-// replacing a previous arming of it (RebootResubscribeArmer.ts:76-96).
+// replacing a previous arming of it (RebootResubscribeArmer.ts:85-106).
 func (a *RebootResubscribeArmer) Arm(peer exchange.PeerAddress, applyDelay time.Duration) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -141,7 +141,7 @@ func (a *RebootResubscribeArmer) Arm(peer exchange.PeerAddress, applyDelay time.
 }
 
 // Disarm forgets peer; a no-op for a peer not armed
-// (RebootResubscribeArmer.ts:106-115).
+// (RebootResubscribeArmer.ts:116-125).
 func (a *RebootResubscribeArmer) Disarm(peer exchange.PeerAddress) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -170,7 +170,7 @@ func stopTimers(st *armState) {
 // registered since it are the return's, and the return counts as
 // reported when one of them carried a report before it; a later one joins
 // the return's evidence; one we opened announces nothing. Mirrors matter.js
-// packages/protocol/src/peer/RebootResubscribeArmer.ts:127-131 at b25ed960
+// packages/protocol/src/peer/RebootResubscribeArmer.ts:127-131 at db91886c
 // (#onSessionRegistered) and :133-164 (#onSessionAdded).
 func (a *RebootResubscribeArmer) SessionAdded(s ArmerSession) {
 	peer := s.Peer()
@@ -268,7 +268,7 @@ func (a *RebootResubscribeArmer) ReportStarted(s ArmerSession) {
 }
 
 // graceExpired closes the subscriptions of a peer no post-return report
-// reached (RebootResubscribeArmer.ts:152-163).
+// reached (RebootResubscribeArmer.ts:166-177).
 func (a *RebootResubscribeArmer) graceExpired(peer exchange.PeerAddress, gen uint64) {
 	a.mu.Lock()
 	st := a.armed[peer]
@@ -287,7 +287,7 @@ func (a *RebootResubscribeArmer) graceExpired(peer exchange.PeerAddress, gen uin
 }
 
 // returnTimedOut recovers a peer that did not return: its sessions are
-// given up and its subscriptions closed (RebootResubscribeArmer.ts:174-204).
+// given up and its subscriptions closed (RebootResubscribeArmer.ts:195-225).
 func (a *RebootResubscribeArmer) returnTimedOut(peer exchange.PeerAddress, gen uint64) {
 	a.mu.Lock()
 	st := a.armed[peer]
@@ -307,7 +307,7 @@ func (a *RebootResubscribeArmer) returnTimedOut(peer exchange.PeerAddress, gen u
 	}
 }
 
-// Close disarms every peer (RebootResubscribeArmer.ts:206-213).
+// Close disarms every peer (RebootResubscribeArmer.ts:227-234).
 func (a *RebootResubscribeArmer) Close() {
 	a.mu.Lock()
 	defer a.mu.Unlock()

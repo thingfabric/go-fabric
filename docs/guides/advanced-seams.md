@@ -384,7 +384,7 @@ ctrl, err := controller.New(ctx, cfg)
 // …
 svc := topology.New(ctrl, topology.Config{Clock: cfg.Clock}) // observes ctrl.Registry()
 defer svc.Close()
-svc.OnChanged(func(t topology.Topology) { /* push it */ })
+svc.OnChanged(func(ctx context.Context, t topology.Topology) { /* push it */ })
 ```
 
 A host that answers a client's request for the graph does so with

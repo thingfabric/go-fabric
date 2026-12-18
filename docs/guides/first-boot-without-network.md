@@ -109,6 +109,6 @@ the cases that do commission over BLE are listed under
 [Cases that commission over BLE](../certifiability.md#cases-that-commission-over-ble).
 
 *Source: [`examples/ble-wifi-light/main.go`](https://github.com/thingfabric/go-fabric/blob/main/examples/ble-wifi-light/main.go),
-[`node/config.go`](https://github.com/thingfabric/go-fabric/blob/main/node/config.go) (`Network.BLE`, `WiFi.Driver`),
+[`node/config.go`](https://github.com/thingfabric/go-fabric/blob/main/node/config.go) (`Network.GATT`, `WiFi.Driver`),
 [`mdns/socket.go`](https://github.com/thingfabric/go-fabric/blob/main/mdns/socket.go) (`openSockets`, `joinNew`),
 [`script/ble-virtual-test.sh`](https://github.com/thingfabric/go-fabric/blob/main/script/ble-virtual-test.sh).*

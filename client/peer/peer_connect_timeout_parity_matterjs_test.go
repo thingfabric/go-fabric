@@ -4,9 +4,9 @@
 package peer
 
 // A port of matter.js packages/protocol/test/peer/PeerConnectTimeoutTest.ts at
-// 862ad75f: the timeout Peer.connect resolves from the caller's options.
+// db91886c: the timeout Peer.connect resolves from the caller's options.
 //
-// matter.js tests the isolated expression of Peer.ts:466-475; Go tests the
+// matter.js tests the isolated expression of Peer.ts:457-466; Go tests the
 // same contract through Connect itself. The caller's abort signal is the
 // Go context, Forever is a negative ConnectionTimeout.
 
