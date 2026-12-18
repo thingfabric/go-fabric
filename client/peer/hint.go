@@ -90,7 +90,7 @@ func (p *Peer) HintAddresses(addrs ...netip.AddrPort) int {
 // source of hints this module has, the commissioner's reconnect probe —
 // can hold: at most 8 interfaces, each with at most 8 IPv6 and 4 IPv4
 // addresses (matter.js packages/model/src/standard/elements/
-// general-diagnostics.element.ts:27, :195 and :191 at db021da0, the
+// general-diagnostics.element.ts:27, :195 and :191 at db91886c, the
 // constraints "max 8", "max 8" and "max 4"; this module's copy is the
 // generated cluster/spec/generaldiagnostics definition, and the
 // commissioner's TestReconnectProbeBoundsReportedAddresses holds the

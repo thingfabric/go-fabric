@@ -4,7 +4,7 @@
 package peer
 
 // A port of matter.js packages/protocol/test/peer/PeerConnectionKickTest.ts at
-// 862ad75f: the kick timing parameters, the kick throttle, the per-origin
+// db91886c: the kick timing parameters, the kick throttle, the per-origin
 // restart cooldown, the retransmission gate and the restart of one try.
 //
 // matter.js models the closures in isolation; Go tests the closures of
@@ -86,7 +86,7 @@ func equalStrings(a, b []string) bool {
 }
 
 // TestPeerConnectionKickOrigin is the describe "KickOrigin through
-// QuietObservable": the throttle of Peer.ts:641-648 (3 s,
+// QuietObservable": the throttle of Peer.ts:634-641 (3 s,
 // skipSuppressedEmits).
 func TestPeerConnectionKickOrigin(t *testing.T) {
 	t.Parallel()

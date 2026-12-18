@@ -7,7 +7,7 @@
 // and matter_client_versions, the nodes' own entries in
 // matter_client_entries. It is the place of matter.js's storage contexts
 // under nodes/<id>/endpoints/<ep>/<cluster>/<attr> with the version under
-// "__version__" (packages/node/src/storage/client/ at 0ceb202d).
+// "__version__" (packages/node/src/storage/client/ at db91886c).
 //
 // The schema ships the way store/ ships the device's: [Schema] is the DDL
 // as one idempotent script, [Apply] runs it, [Migrations] are the same
@@ -424,7 +424,7 @@ func closeRows(rows *sql.Rows) error {
 }
 
 // Save implements client.Store in one transaction: each given attribute is
-// written, a nil value deleted (EndpointStore.ts:104-105 deletes an
+// written, a nil value deleted (EndpointStore.ts:86-87 deletes an
 // undefined key); the cluster's version is set to version, NULL for nil,
 // as client.MemoryStore replaces it. A sealed row a write or a delete
 // would touch is refused as writeValue says, and nothing of the Save is

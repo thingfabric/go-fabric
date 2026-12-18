@@ -24,7 +24,7 @@ import (
 // after which the process would wait and retry: it may replace the delay
 // (replace true) or end the connection process with a fatal error (a
 // non-nil fatal). It is matter.js PeerConnection.Context.handleError
-// (PeerConnection.ts:768-775), whose "return a Duration / return nothing /
+// (PeerConnection.ts:836-847), whose "return a Duration / return nothing /
 // throw" becomes the three results.
 type ErrorHandler func(err error) (delay time.Duration, replace bool, fatal error)
 
@@ -41,7 +41,7 @@ type Context struct {
 	// Names is the DNS-SD cache a peer's operational service lives on.
 	Names *discovery.Names
 	// Fabrics returns our side of the fabric of a peer address — matter.js
-	// SessionManager.fabricFor (session/SessionManager.ts:404-409).
+	// SessionManager.fabricFor (session/SessionManager.ts:496-501).
 	Fabrics func(exchange.PeerAddress) (handshake.Fabric, bool)
 	// Resumption keeps the CASE resumption records; nil keeps none.
 	Resumption handshake.ResumptionStore
@@ -128,7 +128,7 @@ func NewSet(c Context) (*Set, error) {
 
 // Initiated reports a session a connection process of the set opened —
 // a CASE session we initiated, not one the peer opened towards us
-// (the armer's session isInitiator, RebootResubscribeArmer.ts:131-134).
+// (the armer's session isInitiator, RebootResubscribeArmer.ts:140-143).
 func (s *Set) Initiated(x *exchange.Session) bool {
 	_, ok := s.initiated.Load(x)
 	return ok

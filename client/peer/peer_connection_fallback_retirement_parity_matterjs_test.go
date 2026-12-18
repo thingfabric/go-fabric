@@ -4,7 +4,7 @@
 package peer
 
 // A port of matter.js packages/protocol/test/peer/PeerConnectionFallbackRetirementTest.ts at
-// 862ad75f: retiring the speculative fallback address once discovery
+// db91886c: retiring the speculative fallback address once discovery
 // settled without it, the supersession decision, the keep-alive guard of
 // deleteAddress and the scheduler stagger.
 //
@@ -65,7 +65,7 @@ func TestPeerConnectionFallbackRetirementAfterStabilization(t *testing.T) {
 		h.clock.Advance(6 * time.Second) // :150
 		h.clock.Yield()
 		// Discovery naming the fallback promotes it to a real address
-		// (PeerConnection.ts:346-352), so Go's flag clears where the mirror's
+		// (PeerConnection.ts:356-362), so Go's flag clears where the mirror's
 		// stays set; the attempt itself is the one that ran before.
 		if got := attemptAt(c, addr9); got != fb || fb.ctx.Err() != nil {
 			t.Fatal("the re-advertised fallback was retired")

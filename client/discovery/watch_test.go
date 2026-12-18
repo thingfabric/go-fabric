@@ -21,7 +21,7 @@ const (
 
 // TestIngress_BorderRouterInstancesEnterTheCache: a _meshcop instance's
 // records enter the cache without a browse or a filter of its own
-// (BorderRouterRegistry.ts:34-37, :121-126 of matter.js at db021da0), and a
+// (BorderRouterRegistry.ts:34-37, :121-126 of matter.js at db91886c), and a
 // browse of Matter's operational type returns the operational instance its
 // PTR names, not the border router's.
 func TestIngress_BorderRouterInstancesEnterTheCache(t *testing.T) {
