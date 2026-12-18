@@ -142,7 +142,7 @@ func TestCommissionWithDCLStore(t *testing.T) {
 	com, fabric := harnessCommissioner(t, store)
 
 	var findings []attestation.Finding
-	err = commission(t, com, fabric, harnessNode(t, nil), attestation.Policy{Decide: func(got []attestation.Finding) (bool, string, error) {
+	err = commission(t, com, fabric, harnessNode(t, nil), attestation.Policy{Decide: func(_ context.Context, got []attestation.Finding) (bool, string, error) {
 		findings = got
 		return true, "", nil
 	}})

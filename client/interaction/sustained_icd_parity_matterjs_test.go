@@ -133,7 +133,7 @@ func (r *icdRig) start(w func() *icd.PeerWakefulness, fed func(func(datatype.Nod
 	r.t.Helper()
 	sub, err := r.c.Subscribe(context.Background(), SubscribeRequest{
 		Attributes: []im.ConcreteAttributePath{{}}, Sustain: true, Wakefulness: w, PeerFed: fed,
-		ActiveChanged: func(v bool) {
+		ActiveChanged: func(_ context.Context, v bool) {
 			r.mu.Lock()
 			r.emissions = append(r.emissions, v)
 			r.mu.Unlock()

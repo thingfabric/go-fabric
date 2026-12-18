@@ -23,7 +23,7 @@ type updateEvents struct {
 
 // add records ev; the statuses the provider reports (UpdateStatus) are
 // left to the cases that count them (otaRig.record).
-func (u *updateEvents) add(ev softwareupdate.UpdateEvent) {
+func (u *updateEvents) add(_ context.Context, ev softwareupdate.UpdateEvent) {
 	if ev.Kind == softwareupdate.UpdateStatus {
 		return
 	}

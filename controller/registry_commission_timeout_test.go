@@ -19,7 +19,7 @@ import (
 // client.Registry.Commission — the path a host takes after its own
 // discovery — with CommissionTimeout set to commissionBound and progress
 // as the commissioner's hook; it returns the node and the error.
-func commissionThroughRegistry(t *testing.T, site *fabrictest.Site, c *controller.Controller, dev *fabrictest.Device, found client.Device, progress func(commissioner.Step)) (*client.Node, error) {
+func commissionThroughRegistry(t *testing.T, site *fabrictest.Site, c *controller.Controller, dev *fabrictest.Device, found client.Device, progress func(context.Context, commissioner.Step)) (*client.Node, error) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -101,9 +101,9 @@ func TestPairDiscoveredCommissionTimeoutPastTheCommit(t *testing.T) {
 // pastTheCommit is a Progress hook that moves the site's clock past
 // commissionBound as step 98.1 (UpdateFabricLabel, the step after
 // CommissioningComplete) starts.
-func pastTheCommit(site *fabrictest.Site) func(commissioner.Step) {
+func pastTheCommit(site *fabrictest.Site) func(context.Context, commissioner.Step) {
 	var once sync.Once
-	return func(s commissioner.Step) {
+	return func(_ context.Context, s commissioner.Step) {
 		if s.Number == 98 && s.Phase == controller.PairingStarted {
 			once.Do(func() { site.Fake().Advance(commissionBound) })
 		}

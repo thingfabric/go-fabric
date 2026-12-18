@@ -405,7 +405,7 @@ func (m *Manager) Attach(endpoint datatype.EndpointNumber, b *mattercore.Binding
 		m.mu.Unlock()
 		return
 	}
-	stop := b.OnChange(func(_ datatype.FabricIndex, added, removed []bindingdef.TargetStruct) {
+	stop := b.OnChange(func(_ context.Context, _ datatype.FabricIndex, added, removed []bindingdef.TargetStruct) {
 		// BindingServer registers the added entries, then unregisters
 		// the removed ones (:136-148).
 		for _, e := range added {

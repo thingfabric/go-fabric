@@ -118,19 +118,19 @@ func serveSenderDrive(ctx context.Context, e *arrivalEnd, data []byte, rec *flow
 			},
 			TransferFileDesignator: bdx.FileDesignator("ota/f"),
 			Open:                   blobOpener(data),
-			Progress: func(n uint64, _ *uint64) {
+			Progress: func(_ context.Context, n uint64, _ *uint64) {
 				rec.add("progress")
 				rec.mu.Lock()
 				rec.total = n
 				rec.mu.Unlock()
 			},
-			Finished: func(uint64) {
+			Finished: func(context.Context, uint64) {
 				rec.mu.Lock()
 				rec.queued = len(e.in)
 				rec.mu.Unlock()
 				rec.add("finished")
 			},
-			Cancelled: func() { rec.add("cancelled") },
+			Cancelled: func(_ context.Context) { rec.add("cancelled") },
 		})
 		done <- err
 	}()
@@ -250,9 +250,9 @@ func TestScopeDisabledDuringTheEOFWaitIsCancelled(t *testing.T) {
 					},
 					TransferFileDesignator: bdx.FileDesignator("ota/f"),
 					Open:                   blobOpener(testData(300)),
-					Progress:               func(uint64, *uint64) { rec.add("progress") },
-					Finished:               func(uint64) { rec.add("finished") },
-					Cancelled:              func() { rec.add("cancelled") },
+					Progress:               func(context.Context, uint64, *uint64) { rec.add("progress") },
+					Finished:               func(context.Context, uint64) { rec.add("finished") },
+					Cancelled:              func(_ context.Context) { rec.add("cancelled") },
 				})
 				done <- err
 			}()
@@ -323,15 +323,15 @@ func TestTransferFinishedAtArrivalIsNoLongerActive(t *testing.T) {
 		}
 		var rec flowEvents
 		closed := make(chan struct{})
-		off := r.OnSessionStarted(func(s *bdx.ServerSession, _ string) {
-			s.OnFinished(func(uint64) {
+		off := r.OnSessionStarted(func(_ context.Context, s *bdx.ServerSession, _ string) {
+			s.OnFinished(func(context.Context, uint64) {
 				if r.SessionFor(testPeer, "ota") != nil {
 					rec.add("active in the finished hook")
 				}
 				rec.add("finished")
 			})
-			s.OnCancelled(func() { rec.add("cancelled") })
-			s.OnClosed(func() { close(closed) })
+			s.OnCancelled(func(_ context.Context) { rec.add("cancelled") })
+			s.OnClosed(func(_ context.Context) { close(closed) })
 		})
 		defer off()
 		e := newArrivalEnd()

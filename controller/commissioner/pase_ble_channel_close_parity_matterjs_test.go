@@ -166,7 +166,7 @@ func commissionOverForwarding(t *testing.T, onInbound func(c *forwardingChannel,
 	defer cancel()
 	_, err := c.Commission(ctx, Options{
 		Fabric: fabric, Passcode: nodePasscode, NodeID: datatype.NodeID(commissionedNode), Channel: ch, Timeout: 20 * time.Second,
-		Progress: func(s Step) {
+		Progress: func(_ context.Context, s Step) {
 			if s.Name == StepPASE && s.Phase != StepStarted {
 				pase.Store(int32(s.Phase))
 			}

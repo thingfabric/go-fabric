@@ -336,7 +336,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 			// bound to its session, which the option does not change.
 			{"requireExistingSession", interaction.InvokeOptions{ClientRequest: interaction.ClientRequest{RequireExistingSession: true}}},
 			// Go only: ResponseArrived has no matter.js counterpart (issue 464).
-			{"responseArrived", interaction.InvokeOptions{ResponseArrived: func(interaction.Result) {}}},
+			{"responseArrived", interaction.InvokeOptions{ResponseArrived: func(context.Context, interaction.Result) {}}},
 			// ClientInvokeTest.ts:553 at db91886c (#5069): omitFalseFlags is a
 			// blocking key of isBatchable (ClientInteraction.ts:204-235, the
 			// key :223).

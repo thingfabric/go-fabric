@@ -82,7 +82,7 @@ func TestIcdClientOperationsParity(t *testing.T) {
 		p.requestRefreshOnNextCheckIn(t)
 		var forgetting atomic.Pointer[started]
 		var once atomic.Bool
-		p.icd().OnCheckIn(func(client.ICDCheckIn) {
+		p.icd().OnCheckIn(func(context.Context, client.ICDCheckIn) {
 			if once.CompareAndSwap(false, true) {
 				forgetting.Store(start(func() error { return p.icd().Forget(parityCtx(t)) }))
 			}

@@ -517,7 +517,7 @@ func TestClientBridgeStructureNestedAggregatorParity(t *testing.T) {
 		var announced, detached []uint16
 		// endpointInstalled(BridgedNodeEndpoint): an endpoint whose
 		// DeviceTypeList names BridgedNode.
-		n.OnEndpointInstalled(func(ep *Endpoint) {
+		n.OnEndpointInstalled(func(_ context.Context, ep *Endpoint) {
 			c := ep.Cluster(descriptor.ClusterID)
 			if c == nil {
 				return

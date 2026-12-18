@@ -65,8 +65,9 @@ type JointFabricOptions struct {
 	// R2-P6-sec-1850, owner decision 190).
 	TrustAnchors jcm.TrustAnchorLookup
 	// Progress hears each trust verification stage's result
-	// (TrustVerificationDelegate::OnProgressUpdate).
-	Progress func(stage jcm.Stage, result jcm.Result)
+	// (TrustVerificationDelegate::OnProgressUpdate). ctx is the Joint
+	// Commissioning's without its cancellation.
+	Progress func(ctx context.Context, stage jcm.Stage, result jcm.Result)
 }
 
 // ErrJointFabric is a Joint Commissioning that failed: the
@@ -306,7 +307,7 @@ func (t *jcmTrust) start(ctx context.Context, completed jcm.Stage) {
 		Progress: func(s jcm.Stage, r jcm.Result) {
 			last = s
 			if t.opts != nil && t.opts.Progress != nil {
-				t.opts.Progress(s, r)
+				t.opts.Progress(context.WithoutCancel(ctx), s, r)
 			}
 		},
 		Complete: func(r jcm.Result) { t.done, t.failure = true, jcm.Failure{Stage: last, Result: r} },

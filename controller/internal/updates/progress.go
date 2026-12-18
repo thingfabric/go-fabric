@@ -4,6 +4,7 @@
 package updates
 
 import (
+	"context"
 	"sync"
 	"time"
 
@@ -38,7 +39,7 @@ type progressFollower struct {
 // follow replaces the responder followed by r, nil for none, and runs set,
 // when given, in the same step, so the responder the manager reads and the
 // one it follows are never two.
-func (f *progressFollower) follow(r *bdx.Responder, fn func(*bdx.ServerSession, string), set func()) {
+func (f *progressFollower) follow(r *bdx.Responder, fn func(context.Context, *bdx.ServerSession, string), set func()) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if set != nil {
@@ -70,7 +71,7 @@ func (f *progressFollower) stop() {
 // negotiates; the provider's own listener reports Downloading there too,
 // so the update's [softwareupdate.UpdateTransferStarted] is queued before
 // any progress of the session.
-func (m *Manager) bdxSessionStarted(s *bdx.ServerSession, scope string) {
+func (m *Manager) bdxSessionStarted(_ context.Context, s *bdx.ServerSession, scope string) {
 	if scope != otaScope {
 		return
 	}
@@ -78,8 +79,8 @@ func (m *Manager) bdxSessionStarted(s *bdx.ServerSession, scope string) {
 	p := exchange.PeerAddress{FabricIndex: sp.FabricIndex, NodeID: sp.NodeID}
 	// Both run on the session's goroutine or on the exchange's receive
 	// goroutine (bdx ServerSession.OnProgress) and must not block.
-	s.OnProgress(func(transferred uint64, _ *uint64) { m.transferProgress(p, s, transferred, false) })
-	s.OnFinished(func(total uint64) { m.transferProgress(p, s, total, true) })
+	s.OnProgress(func(_ context.Context, transferred uint64, _ *uint64) { m.transferProgress(p, s, transferred, false) })
+	s.OnFinished(func(_ context.Context, total uint64) { m.transferProgress(p, s, total, true) })
 }
 
 // transferProgress reports the transfer t of p at transferred bytes as

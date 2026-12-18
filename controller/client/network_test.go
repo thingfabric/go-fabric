@@ -157,28 +157,28 @@ func newHookLog() *hookLog { return &hookLog{state: make(chan client.ConnectionS
 
 // observe registers the log on n.
 func (h *hookLog) observe(n *client.Node) {
-	n.OnConnectionStateChanged(func(s client.ConnectionState) {
+	n.OnConnectionStateChanged(func(_ context.Context, s client.ConnectionState) {
 		h.mu.Lock()
 		h.states = append(h.states, s)
 		h.mu.Unlock()
 		h.state <- s
 	})
-	n.OnEvent(func(e client.RecordedEvent) {
+	n.OnEvent(func(_ context.Context, e client.RecordedEvent) {
 		h.mu.Lock()
 		h.events = append(h.events, e.Decoded)
 		h.mu.Unlock()
 	})
-	n.OnSubscriptionAlive(func() {
+	n.OnSubscriptionAlive(func(_ context.Context) {
 		h.mu.Lock()
 		h.alive++
 		h.mu.Unlock()
 	})
-	n.OnSubscriptionStatusChanged(func(a bool) {
+	n.OnSubscriptionStatusChanged(func(_ context.Context, a bool) {
 		h.mu.Lock()
 		h.status = append(h.status, a)
 		h.mu.Unlock()
 	})
-	n.OnSeeded(func() {
+	n.OnSeeded(func(_ context.Context) {
 		h.mu.Lock()
 		h.seeded++
 		h.mu.Unlock()

@@ -90,11 +90,20 @@ type SubscribeRequest struct {
 	// at db91886c), and
 	// SustainedSubscription.#deliver
 	// (packages/protocol/src/action/client/subscription/SustainedSubscription.ts:339-352).
-	Updated func(r *Report) error
+	//
+	// Every callback of the request that tells the caller something —
+	// Updated, KeepaliveReceived, Closed, ActiveChanged and
+	// MaxEventNumberChanged — gets the registry's handler base as ctx
+	// ([SubscriptionsConfig].BaseContext, without its cancellation): the
+	// values of the host's handler hook, never those of the context
+	// Subscribe was called with, the priming report included, and no
+	// cancellation, so a callback cannot be cut off by the subscriber's
+	// own deadline (concept v15 §D, decision A6).
+	Updated func(ctx context.Context, r *Report) error
 	// KeepaliveReceived is called for an empty report (Subscribe.ts:33-37).
-	KeepaliveReceived func()
+	KeepaliveReceived func(ctx context.Context)
 	// Closed is called when the subscription closed (Subscribe.ts:28-31).
-	Closed func()
+	Closed func(ctx context.Context)
 	// Sustain keeps the subscription alive: when the underlying
 	// subscription is lost it is re-established, the peer's reachability
 	// verified first (ClientSubscribe.ts:14-19, SustainedSubscription.ts).
@@ -115,7 +124,7 @@ type SubscribeRequest struct {
 	BootstrapRead func(ctx context.Context) error
 	// ActiveChanged, for a sustained subscription, is called when it gains
 	// or loses its underlying subscription (SustainedSubscription.ts:83-95).
-	ActiveChanged func(active bool)
+	ActiveChanged func(ctx context.Context, active bool)
 	// RefreshRequest, for a sustained subscription, rewrites the request
 	// before every attempt but the very first and again right after a
 	// successful bootstrap read — matter.js refreshRequest
@@ -130,7 +139,7 @@ type SubscribeRequest struct {
 	// returned and before the report counts as delivered; an error is
 	// logged and the subscription continues. matter.js
 	// maxEventNumberChanged (SustainedSubscription.ts:354-364).
-	MaxEventNumberChanged func(number datatype.EventNumber) error
+	MaxEventNumberChanged func(ctx context.Context, number datatype.EventNumber) error
 	// Wakefulness, for a sustained subscription, returns the peer's ICD
 	// wakefulness, nil while the peer is no registered ICD — matter.js
 	// icdWakefulness (ClientSubscribe.ts:51-56). It is asked again on
@@ -294,10 +303,10 @@ func (c *Interaction) subscribeOnce(ctx context.Context, peer exchange.PeerAddre
 	}
 	a := newAssembler(c.log)
 	a.report.Session = m.x.Session()
-	if err := readDataReports(ctx, c.log, m, nil, nil, func(rd *im.ReportData) error {
+	if err := readDataReports(ctx, c.log, m, nil, nil, func(rd *im.ReportData) error { //nolint:contextcheck // Updated gets the handler base, not the subscribe call's ctx (concept v15 §D, A6)
 		a.add(rd)
 		if !rd.MoreChunkedMessages && req.Updated != nil {
-			return req.Updated(a.report)
+			return req.Updated(c.subs.BaseContext(), a.report)
 		}
 		return nil
 	}); err != nil {

@@ -88,8 +88,8 @@ func TestMethodsAfterClose(t *testing.T) {
 	}
 	// A registration on a closed controller registers nothing; its
 	// unsubscribe is still callable.
-	c.OnDiagnosticEvent(func(diagevent.Event) {})()
-	c.OnCameraSignal(func(controller.CameraSignal) {})()
+	c.OnDiagnosticEvent(func(context.Context, diagevent.Event) {})()
+	c.OnCameraSignal(func(context.Context, controller.CameraSignal) {})()
 }
 
 // TestMethodsDuringClose (review II, R2-P2-stop-01): the methods that
@@ -120,8 +120,8 @@ func TestMethodsDuringClose(t *testing.T) {
 			_ = c.DiagnoseMDNS()
 		},
 		"observers": func() {
-			c.OnDiagnosticEvent(func(diagevent.Event) {})()
-			c.OnCameraSignal(func(controller.CameraSignal) {})()
+			c.OnDiagnosticEvent(func(context.Context, diagevent.Event) {})()
+			c.OnCameraSignal(func(context.Context, controller.CameraSignal) {})()
 		},
 	}
 	stop := make(chan struct{})

@@ -257,7 +257,7 @@ type checkIns struct {
 	got []client.ICDCheckIn
 }
 
-func (c *checkIns) record(in client.ICDCheckIn) {
+func (c *checkIns) record(_ context.Context, in client.ICDCheckIn) {
 	c.mu.Lock()
 	c.got = append(c.got, in)
 	c.mu.Unlock()
@@ -276,8 +276,8 @@ type counter struct {
 	v  int
 }
 
-func (c *counter) inc()     { c.mu.Lock(); c.v++; c.mu.Unlock() }
-func (c *counter) get() int { c.mu.Lock(); defer c.mu.Unlock(); return c.v }
+func (c *counter) inc(context.Context) { c.mu.Lock(); c.v++; c.mu.Unlock() }
+func (c *counter) get() int            { c.mu.Lock(); defer c.mu.Unlock(); return c.v }
 
 func TestIcdClientParity(t *testing.T) {
 	t.Run("auto-installs on a ClientNode when the peer exposes IcdManagement", func(t *testing.T) {
@@ -485,7 +485,7 @@ func TestIcdClientParity(t *testing.T) {
 			pulledBack := p.requestRefreshOnNextCheckIn(t)
 			var mu sync.Mutex
 			var committed *client.ICDRegistration
-			p.icd().OnKeyRefreshed(func() {
+			p.icd().OnKeyRefreshed(func(_ context.Context) {
 				r, _ := p.icd().Registration()
 				mu.Lock()
 				committed = &r

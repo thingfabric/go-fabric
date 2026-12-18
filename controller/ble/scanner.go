@@ -600,8 +600,10 @@ func (s *Scanner) Find(ctx context.Context, id discovery.Identifier, timeout tim
 // whose record the scanner forgot are dropped, and such a peripheral
 // advertising again is reported again — also when it advertised again
 // before the drop: the record's epoch tells it from the one reported
-// (review II, R2-P6-bound-2029).
-func (s *Scanner) FindContinuously(ctx context.Context, id discovery.Identifier, callback func(Device), timeout time.Duration) ([]Device, error) {
+// (review II, R2-P6-bound-2029). callback gets ctx without its
+// cancellation: a notification, which the search's own ctx keeps
+// governing.
+func (s *Scanner) FindContinuously(ctx context.Context, id discovery.Identifier, callback func(ctx context.Context, d Device), timeout time.Duration) ([]Device, error) {
 	if !id.SupportedOverBLE() {
 		return nil, nil
 	}
@@ -613,13 +615,14 @@ func (s *Scanner) FindContinuously(ctx context.Context, id discovery.Identifier,
 		return nil, err
 	}
 	defer s.stopDiscovering(ctx)
+	cctx := context.WithoutCancel(ctx)
 	seen := map[string]uint64{} // address -> epoch of the record reported
 	for {
 		news, w, expired, stop := s.nextRound(ctx, id, end)
 		for _, c := range news {
 			if _, ok := seen[c.device.Peripheral.Address]; !ok {
 				seen[c.device.Peripheral.Address] = c.epoch
-				callback(c.device)
+				callback(cctx, c.device)
 			}
 		}
 		if len(seen) > maxScannerRecords {
@@ -644,7 +647,7 @@ func (s *Scanner) FindContinuously(ctx context.Context, id discovery.Identifier,
 				addr := c.device.Peripheral.Address
 				if epoch, ok := renewed[addr]; ok && epoch == c.epoch {
 					seen[addr] = c.epoch
-					callback(c.device)
+					callback(cctx, c.device)
 				}
 			}
 		}

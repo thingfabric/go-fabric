@@ -49,6 +49,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // DefaultSize is the ring's capacity when [Options.Size] is not positive.
@@ -168,7 +170,7 @@ func (h *Handler) Handle(ctx context.Context, r slog.Record) error {
 		attrs = flatten(attrs, h.prefix, a)
 		return true
 	})
-	h.c.append(Record{Time: r.Time, Level: r.Level, Message: r.Message, Attrs: attrs})
+	h.c.append(ctx, Record{Time: r.Time, Level: r.Level, Message: r.Message, Attrs: attrs})
 	if h.inner.Enabled(ctx, r.Level) {
 		return h.inner.Handle(ctx, r)
 	}
@@ -223,7 +225,11 @@ func flatten(dst []slog.Attr, prefix string, a slog.Attr) []slog.Attr {
 // append stamps rec with the next sequence number, keeps it and queues it
 // to the observers, all under the lock so every observer sees sequence
 // order.
-func (c *core) append(rec Record) {
+func (c *core) append(ctx context.Context, rec Record) {
+	// The record is delivered later, on the observer's goroutine: its
+	// context keeps the logging call's host values, not the module's
+	// request values nor its cancellation (concept v15 §D, A15).
+	ctx = hostcall.Enter(ctx)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	rec.Seq = c.next
@@ -235,7 +241,7 @@ func (c *core) append(rec Record) {
 		c.head = (c.head + 1) % len(c.ring)
 	}
 	for o := range c.observers {
-		c.dropped += o.offer(rec)
+		c.dropped += o.offer(queued{ctx: ctx, rec: rec})
 	}
 }
 
@@ -282,8 +288,14 @@ func (h *Handler) Dropped() uint64 {
 
 // observer is one Observe registration: a bounded queue and the goroutine
 // that serves it.
+// queued is a record with the context it was logged with.
+type queued struct {
+	ctx context.Context //nolint:containedctx // the logging call's entered context, delivered with its record
+	rec Record
+}
+
 type observer struct {
-	queue chan Record
+	queue chan queued
 	stop  chan struct{}
 	done  chan struct{}
 	once  sync.Once
@@ -292,7 +304,7 @@ type observer struct {
 // offer queues rec without blocking. When the queue is full it discards
 // the oldest queued record first; it returns the number discarded. Only
 // core.append calls it, under core.mu, so it is the queue's only sender.
-func (o *observer) offer(rec Record) uint64 {
+func (o *observer) offer(rec queued) uint64 {
 	var lost uint64
 	for {
 		select {
@@ -308,19 +320,19 @@ func (o *observer) offer(rec Record) uint64 {
 	}
 }
 
-func (o *observer) run(fn func(Record)) {
+func (o *observer) run(fn func(context.Context, Record)) {
 	defer close(o.done)
 	for {
 		select {
 		case <-o.stop:
 			return
-		case rec := <-o.queue:
+		case q := <-o.queue:
 			select {
 			case <-o.stop:
 				return
 			default:
 			}
-			fn(rec)
+			fn(q.ctx, q.rec)
 		}
 	}
 }
@@ -335,12 +347,16 @@ func (o *observer) run(fn func(Record)) {
 // unsubscribe stops the observer: no queued record is delivered after it
 // returns, and it waits until a call of fn in progress has returned, so fn
 // must not call it. It is idempotent. A nil fn registers nothing.
-func (h *Handler) Observe(fn func(Record)) (unsubscribe func()) {
+//
+// ctx is the context the record was logged with, without its cancellation
+// and without the module's own request values (internal/hostcall.Enter):
+// the logging call's host values, a trace id among them, reach fn.
+func (h *Handler) Observe(fn func(ctx context.Context, rec Record)) (unsubscribe func()) {
 	if fn == nil {
 		return func() {}
 	}
 	o := &observer{
-		queue: make(chan Record, h.c.obsDepth),
+		queue: make(chan queued, h.c.obsDepth),
 		stop:  make(chan struct{}),
 		done:  make(chan struct{}),
 	}

@@ -132,7 +132,7 @@ func TestServerHandsReportsToItsSubscriptions(t *testing.T) {
 		updates := make(chan *interaction.Report, 4)
 		subscribed(t, s, c, interaction.SubscribeRequest{
 			Attributes: []im.ConcreteAttributePath{onOff},
-			Updated:    func(r *interaction.Report) error { updates <- r; return nil },
+			Updated:    func(_ context.Context, r *interaction.Report) error { updates <- r; return nil },
 		}, 5)
 		<-updates // the priming report
 

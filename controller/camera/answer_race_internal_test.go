@@ -41,8 +41,8 @@ type raceRequestor struct {
 	afterUpsert func(wrdef.WebRTCSessionStruct)
 }
 
-func (r raceRequestor) upsert(s wrdef.WebRTCSessionStruct) error {
-	if err := r.requestor.upsert(s); err != nil {
+func (r raceRequestor) upsert(_ context.Context, s wrdef.WebRTCSessionStruct) error {
+	if err := r.requestor.upsert(context.Background(), s); err != nil {
 		return err
 	}
 	if r.afterUpsert != nil {
@@ -64,7 +64,7 @@ type racePort struct {
 func (p *racePort) Offer(context.Context, wrdef.WebRTCSessionStruct, wrdef.OfferRequest) {}
 
 func (p *racePort) Answer(_ context.Context, s wrdef.WebRTCSessionStruct, sdp string) {
-	p.svc.onSignal(controller.CameraSignal{Kind: controller.CameraSignalAnswer, Session: s, SDP: sdp})
+	p.svc.onSignal(context.Background(), controller.CameraSignal{Kind: controller.CameraSignalAnswer, Session: s, SDP: sdp})
 }
 
 func (p *racePort) IceCandidates(context.Context, wrdef.WebRTCSessionStruct, []wrdef.ICECandidateStruct) {
@@ -311,9 +311,9 @@ func TestCameraRefusalReachesTheObserver(t *testing.T) {
 	sess := &Session{box: newMailbox(t.Context(), nil)}
 	s.sessions[sessionKey{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint), 9}] = sess
 	var observed []controller.CameraSignal
-	s.cfg.Observer.Signal = func(sig controller.CameraSignal) { observed = append(observed, sig) }
+	s.cfg.Observer.Signal = func(_ context.Context, sig controller.CameraSignal) { observed = append(observed, sig) }
 	refused := controller.CameraSignal{Kind: controller.CameraSignalRefused, Refused: wrdef.Signal("answer"), Session: wrdef.WebRTCSessionStruct{Id: 9, PeerNodeId: datatype.NodeID(psCamera), FabricIndex: datatype.FabricIndex(psFabric)}}
-	s.onSignal(refused)
+	s.onSignal(context.Background(), refused)
 	if len(observed) != 1 || observed[0].Kind != controller.CameraSignalRefused || observed[0].Refused != "answer" || observed[0].Session.Id != 9 {
 		t.Fatalf("observed %+v", observed)
 	}

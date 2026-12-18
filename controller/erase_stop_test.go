@@ -55,7 +55,7 @@ func TestEraseWaitsForTheNodesStop(t *testing.T) {
 		// that might run while the hook is held.
 		cfg.Node.FlushInterval = time.Hour
 	}, func(r *client.Registry) {
-		r.OnNodeChanged(func(*client.Node) {
+		r.OnNodeChanged(func(context.Context, *client.Node) {
 			if !armed.Load() {
 				return
 			}
@@ -129,7 +129,7 @@ func TestConcurrentErasesOfAStoppingNode(t *testing.T) {
 		nodes = sqlstore.New(cfg.DB)
 		cfg.Node.FlushInterval = time.Hour
 	}, func(r *client.Registry) {
-		r.OnNodeChanged(func(*client.Node) {
+		r.OnNodeChanged(func(context.Context, *client.Node) {
 			if !armed.Load() {
 				return
 			}
@@ -197,7 +197,7 @@ func TestEraseDuringAnotherClose(t *testing.T) {
 		nodes = sqlstore.New(cfg.DB)
 		cfg.Node.FlushInterval = time.Hour
 	}, func(r *client.Registry) {
-		r.OnNodeChanged(func(*client.Node) {
+		r.OnNodeChanged(func(context.Context, *client.Node) {
 			if !armed.Load() {
 				return
 			}
@@ -271,7 +271,7 @@ func TestSecondCloseWaitsForTheNodesStop(t *testing.T) {
 	site, dev, c, _ := sitePairObserved(t, fabrictest.Topology{}, func(cfg *controller.Config) {
 		cfg.Node.FlushInterval = time.Hour
 	}, func(r *client.Registry) {
-		r.OnNodeChanged(func(*client.Node) {
+		r.OnNodeChanged(func(context.Context, *client.Node) {
 			if !armed.Load() {
 				return
 			}

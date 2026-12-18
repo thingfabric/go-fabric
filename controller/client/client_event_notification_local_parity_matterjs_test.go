@@ -30,7 +30,7 @@ type eventNumbers struct {
 	n  []uint64
 }
 
-func (e *eventNumbers) updated(r *interaction.Report) error {
+func (e *eventNumbers) updated(_ context.Context, r *interaction.Report) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	for i := range r.Events {

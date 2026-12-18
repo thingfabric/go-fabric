@@ -4,6 +4,7 @@
 package client_test
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
@@ -43,7 +44,7 @@ func TestLeaveOfPrimingReportReactedLate(t *testing.T) {
 		}
 	})
 	if err := p.Device.Act(func(n *node.Node) error {
-		n.Root().BasicInformation.EmitLeave(1)
+		n.Root().BasicInformation.EmitLeave(context.Background(), 1)
 		return nil
 	}); err != nil {
 		t.Fatal(err)

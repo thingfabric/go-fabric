@@ -184,7 +184,7 @@ func TestScriptedApplyUpdate(t *testing.T) {
 	if err != nil || got != (provdef.ApplyUpdateResponse{Action: provdef.ApplyUpdateActionProceed, DelayedActionTime: 180}) || s.ownCalls != 1 {
 		t.Fatalf("Proceed: %+v %v, provider asked %d times", got, err, s.ownCalls)
 	}
-	if a := (providerPorts{s.r.m}).AttemptFor(testOTAPeer, req.UpdateToken); a == nil || a.ApplyDelay() != 180*time.Second {
+	if a := (providerPorts{s.r.m}).AttemptFor(context.Background(), testOTAPeer, req.UpdateToken); a == nil || a.ApplyDelay() != 180*time.Second {
 		t.Fatalf("the scripted Proceed's attempt applies with %v, want 180 s", a)
 	}
 	if !s.r.m.HasConsent(testPeer, 2) {

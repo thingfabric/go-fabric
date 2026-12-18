@@ -59,7 +59,7 @@ func newHarness(t *testing.T, cfg Config, imgs ...Image) *harness {
 		cfg.Periodic = 10 * time.Minute // far out, as the harness's 600 s
 	}
 	h.svc = newService(h.list, nil, cfg)
-	h.svc.OnChanged(func(t Topology) {
+	h.svc.OnChanged(func(_ context.Context, t Topology) {
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		h.emitted = append(h.emitted, t)
@@ -481,7 +481,7 @@ func TestServiceClose(t *testing.T) {
 func TestServiceObservers(t *testing.T) {
 	h := newHarness(t, Config{}, router(1, 1024))
 	var n atomic.Int32
-	unsub := h.svc.OnChanged(func(Topology) { n.Add(1) })
+	unsub := h.svc.OnChanged(func(context.Context, Topology) { n.Add(1) })
 	if got := h.svc.Topology(); len(got.Nodes) != 1 || !got.CollectedAt.Equal(h.fake.Now()) {
 		t.Errorf("Topology = %+v", got)
 	}
@@ -513,7 +513,7 @@ func TestWatchNodes(t *testing.T) {
 	h := &harness{t: t, fake: clocktest.New(time.Unix(1735689600, 0))}
 	h.set(router(1, 1024))
 	h.svc = newService(h.list, watch, Config{Clock: h.fake, Debounce: 5 * time.Millisecond, Periodic: 10 * time.Minute})
-	h.svc.OnChanged(func(t Topology) {
+	h.svc.OnChanged(func(_ context.Context, t Topology) {
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		h.emitted = append(h.emitted, t)

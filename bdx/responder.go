@@ -130,7 +130,7 @@ type scopeEntry struct {
 }
 
 type startedListener struct {
-	fn func(*ServerSession, string)
+	fn func(context.Context, *ServerSession, string)
 }
 
 // NewResponder returns a responder with no scope enabled; nil logger is
@@ -294,8 +294,10 @@ func (r *Responder) activeForLocked(key scopeKey) *ServerSession {
 // OnSessionStarted registers fn for every session that starts, before it
 // negotiates, and returns the function that unregisters it
 // (BdxProtocol.ts:32, sessionStarted). fn runs on the session's goroutine
-// and may register the session's own observers.
-func (r *Responder) OnSessionStarted(fn func(s *ServerSession, scope string)) (off func()) {
+// and may register the session's own observers. ctx is HandleExchange's
+// without its cancellation — the context every observer of the session
+// gets ([ServerSession.OnProgress] and its siblings).
+func (r *Responder) OnSessionStarted(fn func(ctx context.Context, s *ServerSession, scope string)) (off func()) {
 	l := &startedListener{fn: fn}
 	r.mu.Lock()
 	r.started = append(r.started, l)
@@ -363,7 +365,7 @@ func (r *Responder) HandleExchange(ctx context.Context, peer Peer, first Message
 	sessCtx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	c := r.sessionClock()
-	s := &ServerSession{peer: peer, scope: scope, file: file, initType: t, init: init, cancel: cancel, lastActivity: c.Now(), clock: c}
+	s := &ServerSession{values: context.WithoutCancel(ctx), peer: peer, scope: scope, file: file, initType: t, init: init, cancel: cancel, lastActivity: c.Now(), clock: c}
 	m := NewMessenger(observedExchange{Exchange: ex, s: s}, entry.cfg.MessageTimeout)
 	opts := ServeOptions{
 		InitType: t, Init: init,
@@ -448,7 +450,7 @@ func (r *Responder) register(s *ServerSession) {
 	listeners := slices.Clone(r.started)
 	r.mu.Unlock()
 	for _, l := range listeners {
-		l.fn(s, s.scope)
+		l.fn(s.values, s, s.scope)
 	}
 }
 
@@ -464,6 +466,9 @@ func (r *Responder) unregister(s *ServerSession) {
 // scope and file, and the observers a listener of
 // [Responder.OnSessionStarted] registers.
 type ServerSession struct {
+	// values is HandleExchange's ctx without its cancellation, the one
+	// every observer of the session gets.
+	values   context.Context //nolint:containedctx // the session's values for its observers
 	peer     Peer
 	scope    string
 	file     string
@@ -484,10 +489,10 @@ type ServerSession struct {
 	lastActivity time.Time
 	clock        clock.Clock
 	isClosed     bool
-	onProgress   []func(uint64, *uint64)
-	onFinished   []func(uint64)
-	onCancelled  []func()
-	onClosed     []func()
+	onProgress   []func(context.Context, uint64, *uint64)
+	onFinished   []func(context.Context, uint64)
+	onCancelled  []func(context.Context)
+	onClosed     []func(context.Context)
 	onMessage    []func(MessageEvent)
 }
 
@@ -615,7 +620,10 @@ func (s *ServerSession) LastActivity() time.Time {
 // acknowledgement of the same exchange manager, which that goroutine
 // delivers — and must not call back into the exchange; work that waits
 // belongs on a goroutine of fn's own.
-func (s *ServerSession) OnProgress(fn func(transferred uint64, total *uint64)) {
+//
+// Every observer of a session gets the session's ctx: HandleExchange's
+// without its cancellation.
+func (s *ServerSession) OnProgress(fn func(ctx context.Context, transferred uint64, total *uint64)) {
 	s.mu.Lock()
 	s.onProgress = append(s.onProgress, fn)
 	s.mu.Unlock()
@@ -627,14 +635,14 @@ func (s *ServerSession) OnProgress(fn func(transferred uint64, total *uint64)) {
 // BlockAckEof arrives over a [ReceiveNotifier] exchange, under the same
 // constraint as a [ServerSession.OnProgress] observer: it must not block
 // or call back into the exchange.
-func (s *ServerSession) OnFinished(fn func(total uint64)) {
+func (s *ServerSession) OnFinished(fn func(ctx context.Context, total uint64)) {
 	s.mu.Lock()
 	s.onFinished = append(s.onFinished, fn)
 	s.mu.Unlock()
 }
 
 // OnCancelled registers fn for progressCancelled (BdxSession.ts:149-151).
-func (s *ServerSession) OnCancelled(fn func()) {
+func (s *ServerSession) OnCancelled(fn func(ctx context.Context)) {
 	s.mu.Lock()
 	s.onCancelled = append(s.onCancelled, fn)
 	s.mu.Unlock()
@@ -642,7 +650,7 @@ func (s *ServerSession) OnCancelled(fn func()) {
 
 // OnClosed registers fn for the session's end, success or not
 // (BdxSession.closed, BdxSession.ts:235-237).
-func (s *ServerSession) OnClosed(fn func()) {
+func (s *ServerSession) OnClosed(fn func(ctx context.Context)) {
 	s.mu.Lock()
 	s.onClosed = append(s.onClosed, fn)
 	s.mu.Unlock()
@@ -654,14 +662,14 @@ func (s *ServerSession) Close(cause error) {
 	s.cancel(cause)
 }
 
-func (s *ServerSession) negotiated(res Result) {
+func (s *ServerSession) negotiated(_ context.Context, res Result) {
 	s.mu.Lock()
 	s.result = &res
 	s.lastActivity = s.clock.Now()
 	s.mu.Unlock()
 }
 
-func (s *ServerSession) progress(transferred uint64, total *uint64) {
+func (s *ServerSession) progress(ctx context.Context, transferred uint64, total *uint64) {
 	s.mu.Lock()
 	s.transferred = transferred
 	s.total = total
@@ -669,7 +677,7 @@ func (s *ServerSession) progress(transferred uint64, total *uint64) {
 	fns := slices.Clone(s.onProgress)
 	s.mu.Unlock()
 	for _, fn := range fns {
-		fn(transferred, total)
+		fn(ctx, transferred, total)
 	}
 }
 
@@ -680,13 +688,13 @@ func (s *ServerSession) progress(transferred uint64, total *uint64) {
 // served on another goroutine as the observers run already finds it
 // ended. No observer in this module reads SessionFor inside the finished
 // hook, so the order is ours to choose.
-func (s *ServerSession) finished(total uint64) {
+func (s *ServerSession) finished(ctx context.Context, total uint64) {
 	s.ended.Store(true)
 	s.mu.Lock()
 	fns := slices.Clone(s.onFinished)
 	s.mu.Unlock()
 	for _, fn := range fns {
-		fn(total)
+		fn(ctx, total)
 	}
 }
 
@@ -697,12 +705,12 @@ func (s *ServerSession) finished(total uint64) {
 // for the peer's running transfer before it triggers the next update
 // (controller/softwareupdate triggerQueuedUpdate). No ApplyUpdateRequest
 // races a cancelled transfer: the provider forces its close.
-func (s *ServerSession) cancelled() {
+func (s *ServerSession) cancelled(ctx context.Context) {
 	s.mu.Lock()
 	fns := slices.Clone(s.onCancelled)
 	s.mu.Unlock()
 	for _, fn := range fns {
-		fn()
+		fn(ctx)
 	}
 	s.ended.Store(true)
 }
@@ -717,6 +725,6 @@ func (s *ServerSession) closed() {
 	fns := slices.Clone(s.onClosed)
 	s.mu.Unlock()
 	for _, fn := range fns {
-		fn()
+		fn(s.values)
 	}
 }

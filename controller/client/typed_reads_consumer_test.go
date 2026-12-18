@@ -89,7 +89,7 @@ func TestTypedReadsConsumer(t *testing.T) {
 				client.ClusterAt(lightEP, onoffdef.ClusterID),
 				client.ClusterAt(lightEP, levelcontroldef.ClusterID),
 			},
-			Updated: func(*client.Report) error {
+			Updated: func(context.Context, *client.Report) error {
 				mu.Lock()
 				reports++
 				mu.Unlock()
@@ -125,8 +125,8 @@ func TestTypedReadsConsumer(t *testing.T) {
 	// The host switches the light off and dims it: both reach the image,
 	// in the generated types.
 	if err := dev.Act(func(*node.Node) error {
-		return errors.Join(light.OnOff().Set(onoffdef.Patch{OnOff: new(false)}),
-			light.LevelControl().Set(levelcontroldef.Patch{CurrentLevel: new(spec.ValueOf(uint8(20)))}))
+		return errors.Join(light.OnOff().Set(context.Background(), onoffdef.Patch{OnOff: new(false)}),
+			light.LevelControl().Set(context.Background(), levelcontroldef.Patch{CurrentLevel: new(spec.ValueOf(uint8(20)))}))
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestTypedReadsConsumer(t *testing.T) {
 	}
 	mu.Unlock()
 	// The device's own typed state and the controller's agree.
-	if got, want := level().CurrentLevel, light.LevelControl().Get().CurrentLevel; got == nil || want == nil || *got != *want {
+	if got, want := level().CurrentLevel, light.LevelControl().Get(context.Background()).CurrentLevel; got == nil || want == nil || *got != *want {
 		t.Errorf("CurrentLevel: controller %v, device %v", got, want)
 	}
 

@@ -278,7 +278,7 @@ func startScan(t *testing.T, s *Scanner) func() {
 	n := s.waiterCount()
 	go func() {
 		defer close(done)
-		_, _ = s.FindContinuously(context.Background(), discovery.ByProduct(1), func(Device) {}, 0)
+		_, _ = s.FindContinuously(context.Background(), discovery.ByProduct(1), func(context.Context, Device) {}, 0)
 	}()
 	settle(t, s, n+1)
 	return func() {
@@ -557,7 +557,7 @@ func TestBleScannerHandsAdvertisementToEveryDiscovery(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, _ = s.FindContinuously(context.Background(), discovery.ByShortDiscriminator(6), func(d Device) {
+			_, _ = s.FindContinuously(context.Background(), discovery.ByShortDiscriminator(6), func(_ context.Context, d Device) {
 				mu.Lock()
 				*sink = append(*sink, d.Peripheral.Address)
 				mu.Unlock()
@@ -582,7 +582,7 @@ func TestBleScannerTimeoutEndsOneDiscovery(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_, _ = s.FindContinuously(context.Background(), discovery.ByShortDiscriminator(6), func(d Device) { found <- d.Peripheral.Address }, 0)
+		_, _ = s.FindContinuously(context.Background(), discovery.ByShortDiscriminator(6), func(_ context.Context, d Device) { found <- d.Peripheral.Address }, 0)
 	}()
 	expiring := make(chan []Device, 1)
 	go func() {
@@ -619,7 +619,7 @@ func TestBleScannerCloseDuringContinuousCallback(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_, _ = s.FindContinuously(context.Background(), discovery.ByShortDiscriminator(6), func(Device) {
+		_, _ = s.FindContinuously(context.Background(), discovery.ByShortDiscriminator(6), func(context.Context, Device) {
 			close(entered)
 			<-release
 		}, 0)
@@ -687,7 +687,7 @@ func TestBleScannerDiscoveriesAskingDifferently(t *testing.T) {
 		if d, err := s.Find(context.Background(), id, time.Second, false); err != nil || d != nil {
 			t.Fatalf("Find(%v) = %v, %v", id, d, err)
 		}
-		if d, err := s.FindContinuously(context.Background(), id, func(Device) {}, time.Second); err != nil || d != nil {
+		if d, err := s.FindContinuously(context.Background(), id, func(context.Context, Device) {}, time.Second); err != nil || d != nil {
 			t.Fatalf("FindContinuously(%v) = %v, %v", id, d, err)
 		}
 	}
@@ -701,7 +701,7 @@ func TestBleScannerCancelEndsOnlyTheCanceled(t *testing.T) {
 	canceled := make(chan struct{})
 	go func() {
 		defer close(canceled)
-		_, _ = s.FindContinuously(ctx, discovery.ByShortDiscriminator(6), func(Device) {}, 0)
+		_, _ = s.FindContinuously(ctx, discovery.ByShortDiscriminator(6), func(context.Context, Device) {}, 0)
 	}()
 	waiting := make(chan []Device, 1)
 	go func() {
@@ -729,7 +729,7 @@ func TestBleScannerCancelEndsEveryDiscoveryForIdentifier(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, _ = s.FindContinuously(context.Background(), discovery.ByShortDiscriminator(6), func(Device) {}, 0)
+			_, _ = s.FindContinuously(context.Background(), discovery.ByShortDiscriminator(6), func(context.Context, Device) {}, 0)
 		}()
 	}
 	settle(t, s, 2)
@@ -773,7 +773,7 @@ func TestBleScannerCloseSettlesContinuousDiscovery(t *testing.T) {
 	s := NewScanner(c, ScannerOptions{Clock: clock})
 	res := make(chan []Device, 1)
 	go func() {
-		d, _ := s.FindContinuously(context.Background(), discovery.ByLongDiscriminator(1737), func(Device) {}, 0)
+		d, _ := s.FindContinuously(context.Background(), discovery.ByLongDiscriminator(1737), func(context.Context, Device) {}, 0)
 		res <- d
 	}()
 	settle(t, s, 1)
@@ -840,7 +840,7 @@ func goFindContinuously(ctx context.Context, s *Scanner, id discovery.Identifier
 	}
 	ch := make(chan findResult, 1)
 	go func() {
-		d, err := s.FindContinuously(ctx, id, cb, timeout)
+		d, err := s.FindContinuously(ctx, id, func(_ context.Context, d Device) { cb(d) }, timeout)
 		ch <- findResult{d, err}
 	}()
 	return ch
@@ -970,7 +970,7 @@ func TestBleScannerDeduplicationAndAging(t *testing.T) {
 		recovered := make(chan any, 1)
 		go func() {
 			defer func() { recovered <- recover() }()
-			_, _ = s.FindContinuously(bg, sd6, func(Device) { panic("callback failed") }, 0)
+			_, _ = s.FindContinuously(bg, sd6, func(context.Context, Device) { panic("callback failed") }, 0)
 		}()
 		if r := recv(t, recovered); r != "callback failed" {
 			t.Fatalf("recovered %v", r)

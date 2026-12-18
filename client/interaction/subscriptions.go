@@ -23,8 +23,10 @@ type SubscriptionsConfig struct {
 	// arriving on one of its subscriptions, with the session it arrived
 	// over; a priming report does not call it, and a panic in it is
 	// logged and contained — matter.js ClientSubscriptions.reportStarted
-	// (ClientSubscriptions.ts:152-158).
-	ReportStarted func(s *exchange.Session)
+	// (ClientSubscriptions.ts:152-158). ctx is the handler base
+	// (BaseContext without its cancellation), as for the callbacks of a
+	// [SubscribeRequest].
+	ReportStarted func(ctx context.Context, s *exchange.Session)
 	// MaxReportBytesPerSession bounds the report chunks a session's
 	// interactions hold while the rest of their chunks arrive, each charged
 	// its payload and decoded elements ([DefaultMaxReportBytesPerSession],
@@ -54,7 +56,7 @@ type SubscriptionsConfig struct {
 type Subscriptions struct {
 	clock         clock.Clock
 	log           *slog.Logger
-	reportStarted func(s *exchange.Session)
+	reportStarted func(ctx context.Context, s *exchange.Session)
 	// maxReport is [SubscriptionsConfig].MaxReportBytesPerSession.
 	maxReport int
 
@@ -71,6 +73,9 @@ type Subscriptions struct {
 	// stop (readingAbortSignal, :65-71).
 	readingCtx    context.Context
 	readingCancel context.CancelFunc
+	// values is the handler base the callbacks of the registry's
+	// subscriptions get: BaseContext without its cancellation.
+	values context.Context
 }
 
 // NewSubscriptions returns an empty registry.
@@ -96,8 +101,22 @@ func NewSubscriptions(cfg SubscriptionsConfig) *Subscriptions {
 	if base == nil {
 		base = context.Background()
 	}
-	r.readingCtx, r.readingCancel = context.WithCancel(context.WithoutCancel(base))
+	r.values = context.WithoutCancel(base)
+	r.readingCtx, r.readingCancel = context.WithCancel(r.values)
 	return r
+}
+
+// BaseContext is the handler base: [SubscriptionsConfig].BaseContext
+// without its cancellation, context.Background() on a nil registry. It is
+// the context every callback of the registry's subscriptions gets
+// ([SubscribeRequest].Updated and its siblings, ReportStarted), and the
+// one a role hands its observers of incoming traffic and of its own
+// lifecycle (concept v15 §D, decision A6).
+func (r *Subscriptions) BaseContext() context.Context {
+	if r == nil || r.values == nil {
+		return context.Background()
+	}
+	return r.values
 }
 
 // MaxReportBytesPerSession is the bound on the report chunks a session's
@@ -477,6 +496,8 @@ func (s *Subscription) isClosedNow() bool {
 // (ClientRequest.ts:60-61): it learns from the InvalidSubscription its
 // next report gets. Mirrors ClientSubscription.close
 // (ClientSubscription.ts:65-97). It is idempotent.
+//
+//nolint:contextcheck // the callbacks get the handler base, not a caller's ctx (concept v15 §D, A6)
 func (s *Subscription) Close() {
 	s.mu.Lock()
 	if s.isClosed {
@@ -491,7 +512,7 @@ func (s *Subscription) Close() {
 	}
 	finish := func() {
 		if s.request.Closed != nil {
-			s.request.Closed()
+			s.request.Closed(s.reg.BaseContext())
 		}
 		close(s.done)
 	}

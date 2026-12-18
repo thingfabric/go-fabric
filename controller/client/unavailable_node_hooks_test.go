@@ -28,7 +28,7 @@ func TestUnavailableNodeTakesItsHooksFromHooksFor(t *testing.T) {
 		seedCommissioned(1)(st)
 		corruptCommissionedAt(t, st, "peer1")
 	}, nil)
-	sr.reg.OnNodeDeleted(func(n *client.Node) {
+	sr.reg.OnNodeDeleted(func(_ context.Context, n *client.Node) {
 		mu.Lock()
 		deleted = append(deleted, n.ID())
 		mu.Unlock()

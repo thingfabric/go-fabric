@@ -50,11 +50,11 @@ func TestResponder_ServesAnEnabledScope(t *testing.T) {
 		closed      bool
 	}
 	got := make(chan seen, 1)
-	off := r.OnSessionStarted(func(s *bdx.ServerSession, scope string) {
+	off := r.OnSessionStarted(func(_ context.Context, s *bdx.ServerSession, scope string) {
 		var sn seen
 		sn.scope, sn.file = scope, s.File()
-		s.OnFinished(func(n uint64) { sn.finished = n })
-		s.OnClosed(func() { sn.closed = true; got <- sn })
+		s.OnFinished(func(_ context.Context, n uint64) { sn.finished = n })
+		s.OnClosed(func(_ context.Context) { sn.closed = true; got <- sn })
 		if r.SessionFor(testPeer, "ota") != s {
 			t.Error("SessionFor does not return the started session")
 		}
@@ -114,7 +114,7 @@ func TestResponder_ScopeRules(t *testing.T) {
 	r.EnablePeerForScope(testPeer, "ota", st, cfg)
 
 	started := make(chan *bdx.ServerSession, 1)
-	r.OnSessionStarted(func(s *bdx.ServerSession, _ string) { started <- s })
+	r.OnSessionStarted(func(_ context.Context, s *bdx.ServerSession, _ string) { started <- s })
 	a, b := newPipe(1178)
 	payload, _ := bdx.Init{TransferControl: bdx.TransferControl{ReceiverDrive: true}, MaxBlockSize: 1024, FileDesignator: []byte("ota/img")}.Encode()
 	handled := make(chan struct{})
@@ -199,7 +199,7 @@ func TestServerSession_OnMessage(t *testing.T) {
 	var mu sync.Mutex
 	var seen []string
 	done := make(chan struct{})
-	r.OnSessionStarted(func(s *bdx.ServerSession, _ string) {
+	r.OnSessionStarted(func(_ context.Context, s *bdx.ServerSession, _ string) {
 		s.OnMessage(func(e bdx.MessageEvent) {
 			dir := "in"
 			if e.Sent {
@@ -220,7 +220,7 @@ func TestServerSession_OnMessage(t *testing.T) {
 			seen = append(seen, fmt.Sprintf("%s %v %s", dir, bdx.MessageType(e.Opcode), n))
 			mu.Unlock()
 		})
-		s.OnClosed(func() { close(done) })
+		s.OnClosed(func(_ context.Context) { close(done) })
 	})
 	a, b := newPipe(1178)
 	init := bdx.Init{TransferControl: bdx.TransferControl{ReceiverDrive: true}, MaxBlockSize: 1024, FileDesignator: []byte("ota/img")}

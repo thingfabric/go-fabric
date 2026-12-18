@@ -479,7 +479,7 @@ func TestInvokeResponseArrived(t *testing.T) {
 		var arrived []interaction.Result
 		var done <-chan invokeResult
 		returnedEarly := false
-		opts := interaction.InvokeOptions{ResponseArrived: func(r interaction.Result) {
+		opts := interaction.InvokeOptions{ResponseArrived: func(_ context.Context, r interaction.Result) {
 			if len(done) != 0 {
 				returnedEarly = true
 			}

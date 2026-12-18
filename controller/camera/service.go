@@ -94,14 +94,19 @@ type Config struct {
 // the node synchronously: a host that waits on the camera from
 // SessionEnded deadlocks that camera's connection.
 type Observer struct {
-	// SessionEnded is every end of a session this controller holds.
-	SessionEnded func(SessionEnd)
-	// StreamEvicted is a stream a request deallocated to make room.
-	StreamEvicted func(StreamEvicted)
+	// SessionEnded is every end of a session this controller holds. ctx
+	// is the service's values (the context [New] was given, without its
+	// cancellation): an end has many causes — a host's stop, a camera's
+	// End, a report, a sweep — and none of them owns it.
+	SessionEnded func(ctx context.Context, end SessionEnd)
+	// StreamEvicted is a stream a request deallocated to make room, with
+	// ctx as for SessionEnded.
+	StreamEvicted func(ctx context.Context, e StreamEvicted)
 	// Signal is a signal of a session no [Session] of this service holds:
 	// one the raw provider route ([Provider]) opened, or a command the
-	// requestor refused ([controller.CameraSignalRefused]).
-	Signal func(controller.CameraSignal)
+	// requestor refused ([controller.CameraSignalRefused]). ctx is the
+	// camera command's ([controller.Controller.OnCameraSignal]).
+	Signal func(ctx context.Context, sig controller.CameraSignal)
 }
 
 // EndCause says why a session ended.
@@ -279,14 +284,14 @@ func newService(ctx context.Context, ctrl *controller.Controller, cfg Config, ob
 	s.localNodeID = func() datatype.NodeID { return ctrl.Fabric().RootNodeID }
 	s.reported = s.reconcile
 	if observe != nil {
-		s.reported = func(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, present map[uint16]bool, restarted bool) {
+		s.reported = func(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, present map[uint16]bool, restarted bool) { //nolint:contextcheck // the service's own work runs under its life and values, not this caller's ctx
 			observe(nodeID, endpointID, present, restarted)
 			s.reconcile(nodeID, endpointID, present, restarted)
 		}
 	}
 	s.w = newSessionWatch(life, serviceWatch{s}, ctrl.Clock(), log)
-	s.ps = &providerSessions{nodes: clientProviderNodes{s.io}, requestor: requestor{ctrl.CameraRequestor()}, fabricIndex: ctrl.Fabric().FabricIndex, watch: s.w, log: log, cleanup: s.m.cleanupContext, offers: map[providerKey]*sentOffer{}}
-	s.wire()
+	s.ps = &providerSessions{nodes: clientProviderNodes{s.io}, requestor: requestor{ctrl.CameraRequestor()}, fabricIndex: ctrl.Fabric().FabricIndex, watch: s.w, log: log, cleanup: s.m.cleanupContext, values: context.WithoutCancel(life), offers: map[providerKey]*sentOffer{}}
+	s.wire() //nolint:contextcheck // the service's own work runs under its life and values, not this caller's ctx
 	s.unsub = ctrl.OnCameraSignal(s.onSignal)
 	s.reports.attach(s, reg)
 	return s, nil
@@ -301,7 +306,7 @@ func (s *Service) wire() {
 	s.m.onEnded = s.sessionEnded
 	s.m.onEvicted = func(e StreamEvicted) {
 		if s.cfg.Observer.StreamEvicted != nil {
-			s.cfg.Observer.StreamEvicted(e)
+			s.cfg.Observer.StreamEvicted(context.WithoutCancel(s.life), e)
 		}
 	}
 	s.m.onVanished = func(ms managedSession, _ sessionEndCause) {
@@ -563,18 +568,18 @@ func (s *Service) sessionEnded(e cameraSessionEnded) {
 		r := e.reason
 		out.Reason = &r
 	}
-	s.cfg.Observer.SessionEnded(out)
+	s.cfg.Observer.SessionEnded(context.WithoutCancel(s.life), out)
 }
 
 // onSignal routes one requestor signal: an Answer narrowed to the offer
 // sent, an End recorded as the peer's, then to the session's Signals or
 // the observer; a refusal goes to the observer alone.
-func (s *Service) onSignal(sig controller.CameraSignal) {
+func (s *Service) onSignal(ctx context.Context, sig controller.CameraSignal) {
 	if sig.Kind == controller.CameraSignalRefused {
 		s.diag.refused(sig)
 		// No session holds it: the requestor knew none of that id.
 		if s.cfg.Observer.Signal != nil {
-			s.cfg.Observer.Signal(sig)
+			s.cfg.Observer.Signal(ctx, sig)
 		}
 		return
 	}
@@ -592,12 +597,12 @@ func (s *Service) onSignal(sig controller.CameraSignal) {
 	switch _, owned := s.m.sessions.signallingOwner(t.nodeID, t.endpointID, sig.Session.Id); {
 	case sess != nil:
 		if sess.box.put(sig) {
-			s.signalsOverflowed(sess, t, sig.Session.Id)
+			s.signalsOverflowed(sess, t, sig.Session.Id) //nolint:contextcheck // the service's own work runs under its life and values, not this caller's ctx
 		}
 	case owned:
 		// A start the host never learned the id of: its signals go with it.
 	case s.cfg.Observer.Signal != nil:
-		s.cfg.Observer.Signal(sig)
+		s.cfg.Observer.Signal(ctx, sig)
 	}
 	if sig.Kind == controller.CameraSignalEnd {
 		s.ps.sessionEnded(s.ps.key(t, sig.Session.Id))

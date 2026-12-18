@@ -156,11 +156,17 @@ func (r *recorder) take() []string {
 
 // observe registers the recorder on n (Config.observe).
 func (r *recorder) observe(n *Node) {
-	n.OnEndpointInstalled(func(ep *Endpoint) { r.add(fmt.Sprintf("endpoint %d", ep.Number())) })
-	n.OnClusterInstalled(func(ep *Endpoint, c *Cluster) { r.add(fmt.Sprintf("cluster %d/%s", ep.Number(), c.Name())) })
-	n.OnClusterReplaced(func(ep *Endpoint, c *Cluster) { r.add(fmt.Sprintf("replaced %d/%s", ep.Number(), c.Name())) })
-	n.OnClusterDeleted(func(ep *Endpoint, c *Cluster) { r.add(fmt.Sprintf("deleted %d/%s", ep.Number(), c.Name())) })
-	n.OnChanged(func() { r.add("changed") })
+	n.OnEndpointInstalled(func(_ context.Context, ep *Endpoint) { r.add(fmt.Sprintf("endpoint %d", ep.Number())) })
+	n.OnClusterInstalled(func(_ context.Context, ep *Endpoint, c *Cluster) {
+		r.add(fmt.Sprintf("cluster %d/%s", ep.Number(), c.Name()))
+	})
+	n.OnClusterReplaced(func(_ context.Context, ep *Endpoint, c *Cluster) {
+		r.add(fmt.Sprintf("replaced %d/%s", ep.Number(), c.Name()))
+	})
+	n.OnClusterDeleted(func(_ context.Context, ep *Endpoint, c *Cluster) {
+		r.add(fmt.Sprintf("deleted %d/%s", ep.Number(), c.Name()))
+	})
+	n.OnChanged(func(_ context.Context) { r.add("changed") })
 }
 
 // logRecorder is a slog handler keeping the messages.
@@ -617,12 +623,12 @@ func TestParityMatterJS_ClientEventNotificationDelayed(t *testing.T) {
 func TestStructureHookPanics(t *testing.T) {
 	t.Parallel()
 	logs := &logRecorder{}
-	boom := func(*Endpoint, *Cluster) { panic("boom") }
+	boom := func(context.Context, *Endpoint, *Cluster) { panic("boom") }
 	n, err := NewNode(context.Background(), NodeConfig{ID: "n", Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	n.OnEndpointInstalled(func(*Endpoint) { panic("boom") })
+	n.OnEndpointInstalled(func(context.Context, *Endpoint) { panic("boom") })
 	n.OnClusterInstalled(boom)
 	n.OnClusterReplaced(boom)
 	n.OnClusterDeleted(boom)

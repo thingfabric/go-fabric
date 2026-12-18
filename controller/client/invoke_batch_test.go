@@ -72,7 +72,7 @@ func TestInvokeBatch(t *testing.T) {
 				t.Fatalf("results %+v, want Success, Success, UnsupportedEndpoint", res)
 			}
 			for i, l := range lights {
-				if !l.OnOff().Get().OnOff {
+				if !l.OnOff().Get(context.Background()).OnOff {
 					t.Errorf("light %d is off", i)
 				}
 			}

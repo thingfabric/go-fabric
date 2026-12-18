@@ -109,7 +109,7 @@ func TestClientInteractionSubscribeClosedWhileProcessingParity(t *testing.T) {
 		go func() {
 			_, err := c.Subscribe(context.Background(), interaction.SubscribeRequest{
 				Attributes: []im.ConcreteAttributePath{onOff},
-				Updated: func(*interaction.Report) error {
+				Updated: func(context.Context, *interaction.Report) error {
 					close(processing)
 					<-proceed
 					return nil

@@ -80,7 +80,7 @@ func (a *rigOTAApplier) ApplyUpdate(_ context.Context, version uint32, file stri
 	if n == nil {
 		return errors.New("rig applier: no node")
 	}
-	if err := n.Root().BasicInformation.SetSoftwareVersion(version, h.SoftwareVersionString); err != nil {
+	if err := n.Root().BasicInformation.SetSoftwareVersion(context.Background(), version, h.SoftwareVersionString); err != nil {
 		return err
 	}
 	a.work.Go(func() { a.restartedWhenIdle(n) })

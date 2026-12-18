@@ -74,7 +74,7 @@ func TestControllerServesTheCameraRequestor(t *testing.T) {
 	}
 
 	signals := make(chan controller.CameraSignal, 4)
-	defer c.OnCameraSignal(func(s controller.CameraSignal) { signals <- s })()
+	defer c.OnCameraSignal(func(_ context.Context, s controller.CameraSignal) { signals <- s })()
 
 	var n *client.Node
 	run(func(ctx context.Context) (err error) {
@@ -144,7 +144,7 @@ func TestControllerServesTheCameraRequestor(t *testing.T) {
 
 	// The camera service (wave C) keeps the requestor's table; here the
 	// test registers the session the camera will answer on.
-	if err := c.CameraRequestor().UpsertSession(wrdef.WebRTCSessionStruct{
+	if err := c.CameraRequestor().UpsertSession(context.Background(), wrdef.WebRTCSessionStruct{
 		Id: session, PeerNodeId: cameraNodeID, PeerEndpointId: ep, StreamUsage: wrdef.StreamUsageEnum(usage), FabricIndex: c.Fabric().FabricIndex,
 		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+", review II R2-P6-par-1304)
 	}); err != nil {

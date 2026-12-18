@@ -49,13 +49,14 @@ type ServeOptions struct {
 	MaxBlockSize uint16
 	// Progress, Finished and Cancelled observe the transfer once it is
 	// negotiated (flow/Flow.ts:21-23: progressInfo, progressFinished,
-	// progressCancelled).
-	Progress  func(transferred uint64, total *uint64)
-	Finished  func(total uint64)
-	Cancelled func()
+	// progressCancelled). Each gets Serve's ctx without its cancellation.
+	Progress  func(ctx context.Context, transferred uint64, total *uint64)
+	Finished  func(ctx context.Context, total uint64)
+	Cancelled func(ctx context.Context)
 	// Negotiated, when set, is told what the transfer settled on before
-	// the first block (BdxSession.transferParameters, BdxSession.ts:141-143).
-	Negotiated func(Result)
+	// the first block (BdxSession.transferParameters, BdxSession.ts:141-143),
+	// with Serve's ctx without its cancellation.
+	Negotiated func(ctx context.Context, r Result)
 }
 
 // Serve runs one transfer the peer initiated with ServeOptions.Init on the
@@ -144,9 +145,9 @@ func serveSender(ctx context.Context, m *Messenger, modes []DriverMode, opts Ser
 		return res, f.fail(ctx, err)
 	}
 	if opts.Negotiated != nil {
-		opts.Negotiated(res)
+		opts.Negotiated(context.WithoutCancel(ctx), res)
 	}
-	f.hooks = flowHooks{progress: opts.Progress, finished: opts.Finished, cancelled: opts.Cancelled}
+	f.hooks = newFlowHooks(ctx, opts.Progress, opts.Finished, opts.Cancelled)
 	if err := f.process(ctx, res.Mode == SenderDrive); err != nil {
 		return res, f.fail(ctx, err)
 	}
@@ -227,9 +228,9 @@ func serveReceiver(ctx context.Context, m *Messenger, modes []DriverMode, opts S
 		return res, f.fail(ctx, err)
 	}
 	if opts.Negotiated != nil {
-		opts.Negotiated(res)
+		opts.Negotiated(context.WithoutCancel(ctx), res)
 	}
-	f.hooks = flowHooks{progress: opts.Progress, finished: opts.Finished, cancelled: opts.Cancelled}
+	f.hooks = newFlowHooks(ctx, opts.Progress, opts.Finished, opts.Cancelled)
 	// :258: the receiver drives exactly when the sender does not.
 	if err := f.process(ctx, res.Mode == ReceiverDrive); err != nil {
 		return res, f.fail(ctx, err)

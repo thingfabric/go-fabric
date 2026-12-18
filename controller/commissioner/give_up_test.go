@@ -31,7 +31,7 @@ func TestCommissionGivenUpBeforeTheFlowFreesThePASESession(t *testing.T) {
 	defer cancel()
 	_, err := c.com.Commission(ctx, Options{
 		Fabric: c.fabric, Passcode: nodePasscode, Addresses: []*net.UDPAddr{addr},
-		ClaimNodeIDAfterPASE: func() (datatype.NodeID, bool) { return 0, false },
+		ClaimNodeIDAfterPASE: func(_ context.Context) (datatype.NodeID, bool) { return 0, false },
 	})
 	if !errors.Is(err, ErrCommissioning) {
 		t.Fatalf("Commission with the claim refused: %v", err)
@@ -56,7 +56,7 @@ func TestEstablishPASERefusedAfterPASEFreesThePASESession(t *testing.T) {
 	defer cancel()
 	_, _, err := c.com.EstablishPASE(ctx, PASEOptions{
 		Addresses: []*net.UDPAddr{addr}, Passcode: nodePasscode,
-		ContinueAfterPASE: func() bool { return false },
+		ContinueAfterPASE: func(_ context.Context) bool { return false },
 	})
 	if !errors.Is(err, ErrCommissioning) {
 		t.Fatalf("EstablishPASE with ContinueAfterPASE refusing: %v", err)

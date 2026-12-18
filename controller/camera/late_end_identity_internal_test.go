@@ -73,7 +73,7 @@ func (x *reuseFixture) start(t *testing.T, key string) *Session {
 	return sess
 }
 
-func (x *reuseFixture) ended(e SessionEnd) {
+func (x *reuseFixture) ended(_ context.Context, e SessionEnd) {
 	x.mu.Lock()
 	x.end = append(x.end, e)
 	x.mu.Unlock()
@@ -130,8 +130,8 @@ func TestLateEndSparesTheSessionThatReusedItsID(t *testing.T) {
 		t.Parallel()
 		x := newReuseFixture(t, 42, 43, 42)
 		entered, release := make(chan struct{}), make(chan struct{})
-		x.s.cfg.Observer.SessionEnded = func(e SessionEnd) {
-			x.ended(e)
+		x.s.cfg.Observer.SessionEnded = func(_ context.Context, e SessionEnd) {
+			x.ended(context.Background(), e)
 			if e.SessionID == 43 {
 				close(entered)
 				<-release
@@ -144,7 +144,7 @@ func TestLateEndSparesTheSessionThatReusedItsID(t *testing.T) {
 			defer close(delivered)
 			// The camera ends 43: this goroutine delivers its end and
 			// holds the delivery in the observer.
-			x.s.onSignal(controller.CameraSignal{Kind: controller.CameraSignalEnd, Session: wrdef.WebRTCSessionStruct{Id: 43, PeerNodeId: datatype.NodeID(tNode), PeerEndpointId: datatype.EndpointNumber(tEndpoint)}})
+			x.s.onSignal(context.Background(), controller.CameraSignal{Kind: controller.CameraSignalEnd, Session: wrdef.WebRTCSessionStruct{Id: 43, PeerNodeId: datatype.NodeID(tNode), PeerEndpointId: datatype.EndpointNumber(tEndpoint)}})
 		}()
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		defer cancel()
@@ -171,8 +171,8 @@ func TestLateEndSparesTheSessionThatReusedItsID(t *testing.T) {
 		t.Parallel()
 		x := newReuseFixture(t, 42, 42)
 		var restarted *Session
-		x.s.cfg.Observer.SessionEnded = func(e SessionEnd) {
-			x.ended(e)
+		x.s.cfg.Observer.SessionEnded = func(_ context.Context, e SessionEnd) {
+			x.ended(context.Background(), e)
 			if e.SessionID == 42 && restarted == nil {
 				restarted = x.start(t, "c")
 			}
@@ -204,7 +204,7 @@ func TestOverflowEndSparesTheSessionThatReusedItsID(t *testing.T) {
 	x.s.cfg.Observer.SessionEnded = x.ended
 	old := x.start(t, "a")
 	// The camera ends 42 and hands it out again.
-	x.s.onSignal(controller.CameraSignal{Kind: controller.CameraSignalEnd, Session: wrdef.WebRTCSessionStruct{Id: 42, PeerNodeId: datatype.NodeID(tNode), PeerEndpointId: datatype.EndpointNumber(tEndpoint)}})
+	x.s.onSignal(context.Background(), controller.CameraSignal{Kind: controller.CameraSignalEnd, Session: wrdef.WebRTCSessionStruct{Id: 42, PeerNodeId: datatype.NodeID(tNode), PeerEndpointId: datatype.EndpointNumber(tEndpoint)}})
 	c := x.start(t, "c")
 	before := len(x.s.m.io.(routedIO).recorded())
 

@@ -57,7 +57,7 @@ func handlerRig(t *testing.T) (*scripted, *interaction.Subscriptions, *interacti
 	t.Helper()
 	s := newScripted(t)
 	started := make(chan *exchange.Session, 8)
-	reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock, ReportStarted: func(x *exchange.Session) { started <- x }})
+	reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock, ReportStarted: func(_ context.Context, x *exchange.Session) { started <- x }})
 	reg.Register(s.mgr)
 	t.Cleanup(func() { s.mgr.SetProtocolHandler(im.InteractionModelProtocolID, nil) })
 	return s, reg, interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{Subscriptions: reg}), started
@@ -85,8 +85,8 @@ func TestInboundReports(t *testing.T) {
 		keepalives := make(chan struct{}, 4)
 		sub := subscribed(t, s, c, interaction.SubscribeRequest{
 			Attributes:        []im.ConcreteAttributePath{onOff},
-			Updated:           func(r *interaction.Report) error { updates <- r; return nil },
-			KeepaliveReceived: func() { keepalives <- struct{}{} },
+			Updated:           func(_ context.Context, r *interaction.Report) error { updates <- r; return nil },
+			KeepaliveReceived: func(_ context.Context) { keepalives <- struct{}{} },
 		}, 5)
 		<-updates // the priming report
 

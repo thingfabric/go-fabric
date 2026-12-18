@@ -109,7 +109,7 @@ func MaxEventNumber(n *Node) datatype.EventNumber {
 }
 
 // DeliverEvent hands e to the node as an event of a report.
-func DeliverEvent(n *Node, e interaction.EventData) { n.deliverEvent(&e) }
+func DeliverEvent(n *Node, e interaction.EventData) { n.deliverEvent(context.Background(), &e) }
 
 // ICDTable is the registry's ICD peer table of a fabric — matter.js
 // FabricManager.for(index).icd in the IcdClient tests.

@@ -261,7 +261,7 @@ func TestClientAttestationBasicInformationVendorIDParity(t *testing.T) {
 	t.Run("reports CertificationDeclarationFieldMismatch, callback rejects", func(t *testing.T) {
 		t.Parallel()
 		var judged []attestation.Finding
-		_, _, err := run(t, trusted(), attestation.Policy{Decide: func(fs []attestation.Finding) (bool, string, error) {
+		_, _, err := run(t, trusted(), attestation.Policy{Decide: func(_ context.Context, fs []attestation.Finding) (bool, string, error) {
 			judged = fs
 			return false, "", nil
 		}})
@@ -281,7 +281,7 @@ func TestClientAttestationBasicInformationVendorIDParity(t *testing.T) {
 	})
 	t.Run("reports CertificationDeclarationFieldMismatch, callback accepts → commissioning proceeds", func(t *testing.T) {
 		t.Parallel()
-		f, _, err := run(t, trusted(), attestation.Policy{Decide: func([]attestation.Finding) (bool, string, error) { return true, "", nil }})
+		f, _, err := run(t, trusted(), attestation.Policy{Decide: func(context.Context, []attestation.Finding) (bool, string, error) { return true, "", nil }})
 		if err != nil {
 			t.Fatalf("deviceAttestation = %v, want it accepted", err)
 		}

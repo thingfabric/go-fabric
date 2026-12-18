@@ -32,7 +32,7 @@ func TestAttestationStorePanicIsAFinding(t *testing.T) {
 	t.Parallel()
 	d := newAttestingDevice(t)
 	var seen []attestation.Finding
-	f := attestingFlow(t, d, attestation.Policy{Decide: func(fs []attestation.Finding) (bool, string, error) {
+	f := attestingFlow(t, d, attestation.Policy{Decide: func(_ context.Context, fs []attestation.Finding) (bool, string, error) {
 		seen = fs
 		return false, "", nil
 	}})

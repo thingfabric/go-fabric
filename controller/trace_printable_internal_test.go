@@ -4,6 +4,7 @@
 package controller
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -19,7 +20,7 @@ func TestTraceEscapesControlCharacters(t *testing.T) {
 	t.Parallel()
 	c, _ := traced()
 	hostile := "Lab\nFAKE: pairing ok\x1b[2J\xff"
-	c.record(diagevent.KindDiscovery, diagevent.SeverityInfo, "Thread border router "+hostile+" appeared.", map[string]string{"network_name": hostile})
+	c.record(context.Background(), diagevent.KindDiscovery, diagevent.SeverityInfo, "Thread border router "+hostile+" appeared.", map[string]string{"network_name": hostile})
 	e := only(t, c)
 	for what, s := range map[string]string{"message": e.Message, "detail": e.Detail["network_name"]} {
 		if strings.ContainsAny(s, "\n\x1b") || strings.Contains(s, "\xff") {
@@ -29,7 +30,7 @@ func TestTraceEscapesControlCharacters(t *testing.T) {
 			t.Fatalf("the %s %q does not show the escaped name", what, s)
 		}
 	}
-	c.record(diagevent.KindDiscovery, diagevent.SeverityInfo, "Thread border router Küche (Wohnung) appeared.", nil)
+	c.record(context.Background(), diagevent.KindDiscovery, diagevent.SeverityInfo, "Thread border router Küche (Wohnung) appeared.", nil)
 	kept := false
 	for _, e := range c.DiagnosticEvents() {
 		kept = kept || e.Message == "Thread border router Küche (Wohnung) appeared."

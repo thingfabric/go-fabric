@@ -131,7 +131,7 @@ func TestControllerPairingFailedInTrace(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	seen := make(chan bool, 64)
-	stop := c.OnDiagnosticEvent(func(e diagevent.Event) {
+	stop := c.OnDiagnosticEvent(func(_ context.Context, e diagevent.Event) {
 		got := c.DiagnosticEvents()
 		seen <- len(got) > 0 && got[0].Message == e.Message
 	})
@@ -267,7 +267,7 @@ func TestControllerPairingRaceStepFailure(t *testing.T) {
 		_, err := c.Pair(ctx, manualCode(t, dev), controller.WithCommissioningEdit(controller.PairOptions{
 			BLE: unscannable{bletest.NewCentral()}, WiFi: &commissioner.WiFiNetwork{SSID: "lab", Credentials: "secret12"},
 			OnAttestationFailure: attestation.Accept(),
-			Progress: func(st controller.PairingStep) {
+			Progress: func(_ context.Context, st controller.PairingStep) {
 				if st.Name == controller.PairingStepDiscoveryBLE && st.Phase == controller.PairingFailed {
 					bleFailedOnce.Do(func() { close(bleFailed) })
 				}
@@ -277,7 +277,7 @@ func TestControllerPairingRaceStepFailure(t *testing.T) {
 			// serialised progress: the PASE success comes right
 			// before the claim that decides the race.
 			attempt := o.Progress
-			o.Progress = func(st commissioner.Step) {
+			o.Progress = func(ctx context.Context, st commissioner.Step) {
 				if st.Name == commissioner.StepPASE && st.Phase == commissioner.StepSucceeded {
 					select {
 					case <-bleFailed:
@@ -285,7 +285,7 @@ func TestControllerPairingRaceStepFailure(t *testing.T) {
 					}
 				}
 				if attempt != nil {
-					attempt(st)
+					attempt(ctx, st)
 				}
 			}
 		}))
@@ -326,7 +326,7 @@ type countingMetrics struct {
 	gauges   map[string]int64
 }
 
-func (m *countingMetrics) Counter(name string, delta int64) {
+func (m *countingMetrics) Counter(_ context.Context, name string, delta int64) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.counters == nil {
@@ -335,7 +335,7 @@ func (m *countingMetrics) Counter(name string, delta int64) {
 	m.counters[name] += delta
 }
 
-func (m *countingMetrics) Gauge(name string, value int64) {
+func (m *countingMetrics) Gauge(_ context.Context, name string, value int64) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.gauges == nil {

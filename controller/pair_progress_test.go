@@ -23,7 +23,7 @@ type progressLog struct {
 	steps []controller.PairingStep
 }
 
-func (l *progressLog) add(s controller.PairingStep) {
+func (l *progressLog) add(_ context.Context, s controller.PairingStep) {
 	l.mu.Lock()
 	l.steps = append(l.steps, s)
 	l.mu.Unlock()
@@ -122,8 +122,8 @@ func TestPairProgressSubscribeFailure(t *testing.T) {
 	defer cancel()
 	l := &progressLog{}
 	addr := dev.Addr().String()
-	progress := func(s controller.PairingStep) {
-		l.add(s)
+	progress := func(ctx context.Context, s controller.PairingStep) {
+		l.add(ctx, s)
 		if s.Name == "Subscribe" && s.Phase == controller.PairingStarted {
 			site.Net().Filter(func(d fabrictest.Datagram) bool { return d.From.String() != addr && d.To.String() != addr })
 		}

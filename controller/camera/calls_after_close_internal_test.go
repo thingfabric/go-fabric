@@ -27,7 +27,7 @@ func TestCallsAfterCloseAreRefused(t *testing.T) {
 	t.Parallel()
 	x := newReuseFixture(t, 42, 43)
 	var ends []SessionEnd
-	x.s.cfg.Observer.SessionEnded = func(e SessionEnd) { ends = append(ends, e) }
+	x.s.cfg.Observer.SessionEnded = func(_ context.Context, e SessionEnd) { ends = append(ends, e) }
 	sess := x.start(t, "a")
 	if err := x.s.Close(t.Context()); err != nil {
 		t.Fatalf("close: %v", err)

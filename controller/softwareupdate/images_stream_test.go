@@ -86,7 +86,7 @@ func (w *countingWriter) Write(p []byte) (int, error) {
 	return w.buf.Write(p)
 }
 
-func (w *countingWriter) Commit() error {
+func (w *countingWriter) Commit(context.Context) error {
 	if w.done {
 		return errors.New("Commit after Commit or Abort")
 	}
@@ -101,7 +101,7 @@ func (w *countingWriter) Commit() error {
 	return w.s.MemoryBlobs.Put(context.Background(), w.name, w.buf.Bytes())
 }
 
-func (w *countingWriter) Abort() error {
+func (w *countingWriter) Abort(context.Context) error {
 	w.s.mu.Lock()
 	w.s.aborts++
 	w.s.mu.Unlock()

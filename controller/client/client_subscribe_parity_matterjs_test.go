@@ -90,7 +90,7 @@ func primingClustersOf(t *testing.T, cp *clientPair, req client.SubscribeRequest
 	req.Attributes = []im.ConcreteAttributePath{rootPath()}
 	var mu sync.Mutex
 	got := map[uint32]uint32{}
-	req.Updated = func(r *interaction.Report) error {
+	req.Updated = func(_ context.Context, r *interaction.Report) error {
 		mu.Lock()
 		clustersOf(r, got)
 		mu.Unlock()
@@ -132,13 +132,13 @@ func resubscribedClustersOf(t *testing.T, req client.SubscribeRequest) map[uint3
 	var mu sync.Mutex
 	got := map[uint32]uint32{}
 	activations := 0
-	req.Updated = func(r *interaction.Report) error {
+	req.Updated = func(_ context.Context, r *interaction.Report) error {
 		mu.Lock()
 		clustersOf(r, got)
 		mu.Unlock()
 		return nil
 	}
-	req.ActiveChanged = func(active bool) {
+	req.ActiveChanged = func(_ context.Context, active bool) {
 		if active {
 			mu.Lock()
 			activations++
@@ -397,7 +397,7 @@ func TestClientSubscribeCacheFabricFilterParity(t *testing.T) {
 				r.NoFabricFilter = false
 				return r
 			},
-			Updated: func(r *interaction.Report) error {
+			Updated: func(_ context.Context, r *interaction.Report) error {
 				for _, a := range r.Attributes {
 					if a.Path.Attribute == onoffdef.AttrOnOff && a.Value.El.Bool {
 						once.Do(func() { close(reported) })
@@ -421,7 +421,7 @@ func TestClientSubscribeCacheFabricFilterParity(t *testing.T) {
 		if v := onOffOf(); v != false {
 			t.Fatalf("OnOff %v before the change, want false", v)
 		}
-		_ = cp.light.OnOff().Set(onoffdef.Patch{OnOff: new(true)})
+		_ = cp.light.OnOff().Set(context.Background(), onoffdef.Patch{OnOff: new(true)})
 		cp.eventually(t, "the report of OnOff true", func() bool {
 			select {
 			case <-reported:

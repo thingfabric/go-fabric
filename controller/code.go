@@ -173,7 +173,7 @@ func (c *Controller) DiscoverWith(ctx context.Context, id DiscoveryIdentifier, t
 	}
 	var mu sync.Mutex
 	found := []client.Device{}
-	s := discovery.FindAll(sctx, transports, so, func(cand discovery.Candidate) {
+	s := discovery.FindAll(sctx, transports, so, func(_ context.Context, cand discovery.Candidate) {
 		mu.Lock()
 		found = append(found, cand.Device)
 		mu.Unlock()

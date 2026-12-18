@@ -791,7 +791,7 @@ func (r *OTASoftwareUpdateRequestor) bdxAttempt(ctx context.Context, sess OtaPro
 		Sink:                   &otaBdxCappedSink{Sink: bdx.NewFileSink(r.downloadPath()), room: r.bdxMaxImageSize},
 		PreferredDriverModes:   []bdx.DriverMode{bdx.ReceiverDrive},
 		MaxBlockSize:           bdxMaxBlockSize(ex),
-		Progress:               func(n uint64, total *uint64) { r.updateProgress(ctx, n, total) },
+		Progress:               func(pctx context.Context, n uint64, total *uint64) { r.updateProgress(pctx, n, total) },
 	})
 	return err
 }

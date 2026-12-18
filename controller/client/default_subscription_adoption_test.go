@@ -50,7 +50,7 @@ func TestDefaultSubscriptionActiveBeforeAdoption(t *testing.T) {
 			if err == nil {
 				created = append(created, s)
 				untilLatched(t, fp.node)
-				r.Closed()
+				r.Closed(context.Background())
 			}
 			return s, err
 		})
@@ -114,7 +114,7 @@ func TestDefaultSubscriptionActiveBeforeAdoption(t *testing.T) {
 			var lockOnce, endOnce sync.Once
 			locking, ended := make(chan struct{}), make(chan struct{})
 			client.OnSubOwnerLocking(fp.node, func() { lockOnce.Do(func() { close(locking) }) })
-			stopEnded := fp.node.OnSubscriptionStatusChanged(func(active bool) {
+			stopEnded := fp.node.OnSubscriptionStatusChanged(func(_ context.Context, active bool) {
 				if !active {
 					endOnce.Do(func() { close(ended) })
 				}

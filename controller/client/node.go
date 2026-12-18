@@ -29,7 +29,9 @@ type Node struct {
 	cfg nodeSpec
 	// on are the node's own observers, all its registry's (observers.go);
 	// owner is that registry, nil for a node no registry holds.
-	on      nodeObservers
+	on nodeObservers
+	// base is the values of the context newNode was given (values).
+	base    context.Context
 	all     *registryObservers
 	owner   *Registry
 	log     *slog.Logger
@@ -166,7 +168,7 @@ type Node struct {
 // db91886c), synchronous; here nothing is installed but the image. An
 // uncommissioned node is built unbound and bound when it is commissioned.
 func newNode(ctx context.Context, cfg nodeSpec) (*Node, error) {
-	n := &Node{cfg: cfg, log: cfg.Logger, clock: cfg.Clock, rand: cfg.Rand, store: cfg.Store, connState: Disconnected, newlyCommissioned: cfg.NewlyCommissioned, warned: map[[2]uint64]bool{}, owner: cfg.owner, all: &noRegistry}
+	n := &Node{base: context.WithoutCancel(ctx), cfg: cfg, log: cfg.Logger, clock: cfg.Clock, rand: cfg.Rand, store: cfg.Store, connState: Disconnected, newlyCommissioned: cfg.NewlyCommissioned, warned: map[[2]uint64]bool{}, owner: cfg.owner, all: &noRegistry}
 	if cfg.owner != nil {
 		n.all = &cfg.owner.on
 	}
@@ -216,8 +218,8 @@ func newNode(ctx context.Context, cfg nodeSpec) (*Node, error) {
 		n.warnUnsaved(n.saveSettingsLocked()) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	}
 	n.s.recordedFabricFiltered = n.settings.cacheFabricFiltered
-	n.deliver(n.s.takeEmissions(), false) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-	n.backfillFabricIndexOnPeer()         //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	n.deliver(n.values(), n.s.takeEmissions(), false) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	n.backfillFabricIndexOnPeer()                     //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	return n, nil
 }
 
@@ -233,8 +235,8 @@ func newNode(ctx context.Context, cfg nodeSpec) (*Node, error) {
 // of the node writes and delivers in the order it changed the image
 // (review II, R2-P2-dr-ctl-02); it does not wait for them, since a hook
 // that runs on the queue may read.
-func (n *Node) applyIn(sc scope, r *Report, emitEvents bool, in *epoch) {
-	n.applyWith(sc, r, emitEvents, false, in)
+func (n *Node) applyIn(ctx context.Context, sc scope, r *Report, emitEvents bool, in *epoch) {
+	n.applyWith(ctx, sc, r, emitEvents, false, in)
 }
 
 // applyDeferred is apply for a subscription report, inside its exchange:
@@ -244,11 +246,11 @@ func (n *Node) applyIn(sc scope, r *Report, emitEvents bool, in *epoch) {
 // ClientStructure.ts:417-439 (the deferred persist/emit queue, bounded at
 // :57, :469-471) and InteractionMessenger.ts:1020-1045 (the status sent
 // once the consumer took the chunk) (W4-ctlim-04).
-func (n *Node) applyDeferred(sc scope, r *Report, emitEvents bool, in *epoch) {
-	n.applyWith(sc, r, emitEvents, true, in)
+func (n *Node) applyDeferred(ctx context.Context, sc scope, r *Report, emitEvents bool, in *epoch) {
+	n.applyWith(ctx, sc, r, emitEvents, true, in)
 }
 
-func (n *Node) applyWith(sc scope, r *Report, emitEvents, deferred bool, in *epoch) {
+func (n *Node) applyWith(ctx context.Context, sc scope, r *Report, emitEvents, deferred bool, in *epoch) {
 	// Whether the report arrived on an established subscription is read
 	// now, as it arrives, not when its hooks run (deliveryLive).
 	live := n.SubscriptionActive()
@@ -257,7 +259,7 @@ func (n *Node) applyWith(sc scope, r *Report, emitEvents, deferred bool, in *epo
 	icdBefore := n.icdModeLocked()
 	var saves []saveJob
 	n.persist.collect = &saves
-	n.s.mutate(sc, r, emitEvents, in)
+	n.s.mutate(sc, r, emitEvents, in) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	n.persist.collect = nil
 	em := n.s.takeEmissions()
 	if !n.frozen {
@@ -266,8 +268,8 @@ func (n *Node) applyWith(sc scope, r *Report, emitEvents, deferred bool, in *epo
 	changed := n.changedConfigurationVersionsLocked(before)
 	icdAfter := n.icdModeLocked()
 	job := func() {
-		n.persist.write(saves)
-		n.deliverApplied(em, live, icdBefore != icdAfter, changed)
+		n.persist.write(saves) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+		n.deliverApplied(ctx, em, live, icdBefore != icdAfter, changed)
 	}
 	// The job takes its place in the queue under the lock, so two applies
 	// that run concurrently write and deliver in the order they changed
@@ -289,15 +291,15 @@ func (n *Node) applyWith(sc scope, r *Report, emitEvents, deferred bool, in *epo
 // deliverApplied runs the hooks of one applied report: the structure's
 // emissions, the ICD operating-mode change and the endpoints whose
 // ConfigurationVersion moved.
-func (n *Node) deliverApplied(em []emission, live, icdChanged bool, changed []*Endpoint) {
-	n.deliver(em, live)
-	n.backfillFabricIndexOnPeer()
+func (n *Node) deliverApplied(ctx context.Context, em []emission, live, icdChanged bool, changed []*Endpoint) {
+	n.deliver(ctx, em, live)
+	n.backfillFabricIndexOnPeer() //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	// IcdManagementClient.operatingMode$Changed (IcdClient.ts:118-123).
 	if n.icd != nil && icdChanged {
 		n.icd.onOperatingModeChanged()
 	}
 	for _, ep := range changed {
-		fire(n, "configuration_version_changed", &n.on.configurationVersionChanged, &n.all.configurationVersionChanged, ep)
+		fire(ctx, n, "configuration_version_changed", &n.on.configurationVersionChanged, &n.all.configurationVersionChanged, ep)
 	}
 }
 
@@ -377,24 +379,24 @@ func (n *Node) IntervalBounds(floor, ceiling *time.Duration) (minFloor, maxCeili
 // is whether the default subscription was active when the report arrived
 // (deliveryLive). A panic in an observer is logged, never raised
 // (ClientStructureEvents.ts:138-144).
-func (n *Node) deliver(em []emission, live bool) {
+func (n *Node) deliver(ctx context.Context, em []emission, live bool) {
 	n.deliveryLive.Store(live)
 	for i := range em {
 		e := &em[i]
 		switch e.kind {
 		case emitEndpointInstalled:
-			fire(n, "endpoint_installed", &n.on.endpointInstalled, &n.all.endpointInstalled, e.ep)
+			fire(ctx, n, "endpoint_installed", &n.on.endpointInstalled, &n.all.endpointInstalled, e.ep)
 		case emitClusterInstalled:
-			fire(n, "cluster_installed", &n.on.clusterInstalled, &n.all.clusterInstalled, clusterChange{ep: e.ep, c: e.c})
+			fire(ctx, n, "cluster_installed", &n.on.clusterInstalled, &n.all.clusterInstalled, clusterChange{ep: e.ep, c: e.c})
 		case emitClusterReplaced:
-			fire(n, "cluster_replaced", &n.on.clusterReplaced, &n.all.clusterReplaced, clusterChange{ep: e.ep, c: e.c})
+			fire(ctx, n, "cluster_replaced", &n.on.clusterReplaced, &n.all.clusterReplaced, clusterChange{ep: e.ep, c: e.c})
 		case emitClusterDeleted:
-			fire(n, "cluster_deleted", &n.on.clusterDeleted, &n.all.clusterDeleted, clusterChange{ep: e.ep, c: e.c})
+			fire(ctx, n, "cluster_deleted", &n.on.clusterDeleted, &n.all.clusterDeleted, clusterChange{ep: e.ep, c: e.c})
 		case emitChanged:
-			fire(n, "changed", &n.on.changed, &n.all.changed, struct{}{})
-			n.evaluateSeeded()
+			fire(ctx, n, "changed", &n.on.changed, &n.all.changed, struct{}{})
+			n.evaluateSeeded(ctx)
 		case emitEvent:
-			n.deliverEvent(&e.event)
+			n.deliverEvent(ctx, &e.event)
 		}
 	}
 }
@@ -489,7 +491,7 @@ func (n *Node) saveSettingsLocked() error {
 func (n *Node) Start(ctx context.Context) error {
 	started, err := n.start(ctx)
 	if started {
-		n.recompute()
+		n.recompute() //nolint:contextcheck // connection state is derived: its observers get the node's values, not this caller's ctx
 	}
 	return err
 }
@@ -612,7 +614,7 @@ func (n *Node) Stop(ctx context.Context) error {
 	// first, so the subscription's own ActiveChanged(false) says nothing and
 	// Stop announces it itself (review II, R2-P6-fsm-2350).
 	if wasActive {
-		n.announceSubscriptionStatus(false, nil) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+		n.announceSubscriptionStatus(ctx, false, nil) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	}
 	owner.unlockAnnounce()
 	// The flush timer stops before anything is waited for: no path out of
@@ -634,11 +636,11 @@ func (n *Node) Stop(ctx context.Context) error {
 	// flush then is the queue's own last job.
 	if werr := n.jobs.waitContext(ctx); werr != nil {
 		n.queueFinalFlush() //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-		n.recompute()
+		n.recompute()       //nolint:contextcheck // connection state is derived: its observers get the node's values, not this caller's ctx
 		return werr
 	}
 	n.persist.stop() //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-	n.recompute()
+	n.recompute()    //nolint:contextcheck // connection state is derived: its observers get the node's values, not this caller's ctx
 	return err
 }
 
@@ -718,7 +720,7 @@ func (n *Node) SetAutoSubscribe(ctx context.Context, on bool) error {
 		return perr
 	}
 	err := n.syncAutoSubscribe(ctx)
-	n.recompute()
+	n.recompute() //nolint:contextcheck // connection state is derived: its observers get the node's values, not this caller's ctx
 	return errors.Join(err, perr)
 }
 
@@ -770,7 +772,7 @@ func (n *Node) Disable(ctx context.Context) error {
 	n.settings.disabled = true
 	perr := n.saveSettingsLocked() //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	n.mu.Unlock()
-	n.recompute()
+	n.recompute() //nolint:contextcheck // connection state is derived: its observers get the node's values, not this caller's ctx
 	return perr
 }
 
@@ -869,6 +871,20 @@ func (n *Node) interaction() (*interaction.Interaction, error) {
 		return nil, ErrNotCommissioned
 	}
 	return n.cfg.Interaction, nil
+}
+
+// values is the context of the node's observers when no host operation
+// caused the event: its registry's handler base (Registry.values), or for
+// a node no registry holds the values of the context [NewNode] was given —
+// never a cancellation.
+func (n *Node) values() context.Context {
+	if n.owner != nil {
+		return n.owner.values()
+	}
+	if n.base != nil {
+		return n.base
+	}
+	return context.Background()
 }
 
 // peer is the node's peer, nil while it has none.

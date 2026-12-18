@@ -4,6 +4,7 @@
 package controller
 
 import (
+	"context"
 	"encoding/hex"
 	"fmt"
 	"maps"
@@ -162,7 +163,13 @@ func (c *Controller) DiagnosticEvents() []DiagnosticEvent {
 // no queued variant: the controller keeps no ordered callback queue (the
 // node's OnDiagnosticEventAsync runs on one). It returns the unsubscribe
 // function; once Close has begun it registers nothing.
-func (c *Controller) OnDiagnosticEvent(fn func(DiagnosticEvent)) (unsubscribe func()) {
+//
+// ctx is the context of the work that recorded the event, without its
+// cancellation: a pairing's for its steps and its outcome, a node
+// observer's for a node's connection state and ICD Check-Ins, the handler
+// base ([Config].HandlerContext) for what the controller's own watches
+// record (sessions, DNS-SD, border routers, update statuses).
+func (c *Controller) OnDiagnosticEvent(fn func(ctx context.Context, e DiagnosticEvent)) (unsubscribe func()) {
 	if _, ok := c.open(); !ok || fn == nil {
 		return func() {}
 	}
@@ -194,11 +201,11 @@ func (c *Controller) startTrace() {
 // control character or an invalid byte in one is escaped here, the one
 // boundary every event passes, so a host's view shows it rather than acts
 // on it (review II, R2-P6-sec-2311).
-func (c *Controller) record(kind diagevent.Kind, severity diagevent.Severity, message string, detail map[string]string) {
+func (c *Controller) record(ctx context.Context, kind diagevent.Kind, severity diagevent.Severity, message string, detail map[string]string) {
 	for k, v := range detail {
 		detail[k] = printable(v)
 	}
-	c.diagRing.Record(DiagnosticEvent{Kind: kind, Severity: severity, Message: printable(message), Detail: detail})
+	c.diagRing.Record(ctx, DiagnosticEvent{Kind: kind, Severity: severity, Message: printable(message), Detail: detail})
 }
 
 // printable is s with each control character and invalid byte escaped
@@ -239,7 +246,7 @@ func errText(err error) string {
 }
 
 // tracePairing is [Controller.traceSteps] for a pairing by the code pc.
-func (c *Controller) tracePairing(pc PairingCode, rec *pairRecorder, host func(PairingStep)) func(PairingStep) {
+func (c *Controller) tracePairing(pc PairingCode, rec *pairRecorder, host func(context.Context, PairingStep)) func(context.Context, PairingStep) {
 	return c.traceSteps(codeStart(pc), rec, host)
 }
 
@@ -270,24 +277,24 @@ func deviceStart(d client.Device) map[string]string {
 // failed step a warning — one discovery transport of a race may fail
 // while another wins, so a failed step is not yet a failed pairing
 // ([Controller.runPairing] records that) — and then host runs.
-func (c *Controller) traceSteps(start map[string]string, rec *pairRecorder, host func(PairingStep)) func(PairingStep) {
+func (c *Controller) traceSteps(start map[string]string, rec *pairRecorder, host func(context.Context, PairingStep)) func(context.Context, PairingStep) {
 	var started sync.Once
-	return func(st PairingStep) {
+	return func(ctx context.Context, st PairingStep) {
 		rec.progress(st)
 		switch st.Phase {
 		case PairingStarted:
 			started.Do(func() {
 				d := maps.Clone(start)
 				d["report"] = rec.id
-				c.record(diagevent.KindPairing, diagevent.SeverityInfo, "Pairing started.", d)
+				c.record(ctx, diagevent.KindPairing, diagevent.SeverityInfo, "Pairing started.", d)
 			})
 		case PairingFailed:
-			c.record(diagevent.KindPairing, diagevent.SeverityWarning, sentence("Pairing step "+st.Name+" failed", st.Err),
+			c.record(ctx, diagevent.KindPairing, diagevent.SeverityWarning, sentence("Pairing step "+st.Name+" failed", st.Err),
 				map[string]string{"step": st.Name, "err": errText(st.Err)})
 		case PairingSucceeded, PairingSkipped:
 		}
 		if host != nil {
-			host(st)
+			host(ctx, st)
 		}
 	}
 }
@@ -295,8 +302,8 @@ func (c *Controller) traceSteps(start map[string]string, rec *pairRecorder, host
 // recordPairFailed records a pairing that returned err: one pair.failures and
 // an error naming the step that failed last, when one did, and the
 // attempt's report when it has one.
-func (c *Controller) recordPairFailed(rec *pairRecorder, err error, reportID string) {
-	c.count(MetricPairFailures)
+func (c *Controller) recordPairFailed(ctx context.Context, rec *pairRecorder, err error, reportID string) {
+	c.count(ctx, MetricPairFailures)
 	detail := map[string]string{"err": errText(err)}
 	if reportID != "" {
 		detail["report"] = reportID
@@ -306,13 +313,13 @@ func (c *Controller) recordPairFailed(rec *pairRecorder, err error, reportID str
 		detail["step"] = step
 		prefix += " at step " + step
 	}
-	c.record(diagevent.KindPairing, diagevent.SeverityError, sentence(prefix, err), detail)
+	c.record(ctx, diagevent.KindPairing, diagevent.SeverityError, sentence(prefix, err), detail)
 }
 
 // recordPaired records a node a pairing commissioned.
-func (c *Controller) recordPaired(n *client.Node) {
+func (c *Controller) recordPaired(ctx context.Context, n *client.Node) {
 	who, detail := nodeDetail(n, n.ID())
-	c.record(diagevent.KindPairing, diagevent.SeverityInfo, who+" was paired.", detail)
+	c.record(ctx, diagevent.KindPairing, diagevent.SeverityInfo, who+" was paired.", detail)
 }
 
 // peerAdded observes a peer that joined the set (peer.Set.OnPeerAdded):
@@ -327,34 +334,34 @@ func (c *Controller) peerAdded(p *peer.Peer) {
 	p.OnSessionAdded(func(s *exchange.Session) {
 		d := sessionDetail(s)
 		d["transport"], d["resumed"] = s.Transport().String(), strconv.FormatBool(s.Resumed())
-		c.record(diagevent.KindSession, diagevent.SeverityInfo, "A secure session with node "+id+" was established.", d)
+		c.record(c.runValues(), diagevent.KindSession, diagevent.SeverityInfo, "A secure session with node "+id+" was established.", d)
 		c.reach.sessionOpened(addr, s)
 		c.gaugeSessions()
 	})
 	p.OnSessionDeleted(func(s *exchange.Session) {
 		if s.IsPeerLost() {
-			c.record(diagevent.KindSession, diagevent.SeverityWarning, "The secure session with node "+id+" was lost; the controller reconnects.", sessionDetail(s))
+			c.record(c.runValues(), diagevent.KindSession, diagevent.SeverityWarning, "The secure session with node "+id+" was lost; the controller reconnects.", sessionDetail(s))
 		} else {
-			c.record(diagevent.KindSession, diagevent.SeverityInfo, "The secure session with node "+id+" was closed.", sessionDetail(s))
+			c.record(c.runValues(), diagevent.KindSession, diagevent.SeverityInfo, "The secure session with node "+id+" was closed.", sessionDetail(s))
 		}
 		c.reach.sessionClosed(addr, s)
 		c.gaugeSessions()
 	})
 	p.OnEstablishmentUnresponsive(func() {
-		c.count(MetricCASEUnresponsive)
-		c.record(diagevent.KindSession, diagevent.SeverityWarning, "CASE with node "+id+" got no answer within the MRP budget.",
+		c.count(c.runValues(), MetricCASEUnresponsive)
+		c.record(c.runValues(), diagevent.KindSession, diagevent.SeverityWarning, "CASE with node "+id+" got no answer within the MRP budget.",
 			map[string]string{"node_id": id, "fabric_index": fabric})
 		c.reach.caseUnresponsive(addr)
 	})
 	p.OnReachabilityVerified(func(r peer.Reachability) {
-		c.count(MetricReachabilityProbes)
+		c.count(c.runValues(), MetricReachabilityProbes)
 		c.reach.probe(addr, r)
 		d := map[string]string{"node_id": id, "fabric_index": fabric, "reason": r.Reason.String(), "address": r.Address}
 		if r.OK {
-			c.record(diagevent.KindReachability, diagevent.SeverityInfo, fmt.Sprintf("Node %s answered a %s probe at %s.", id, r.Reason, r.Address), d)
+			c.record(c.runValues(), diagevent.KindReachability, diagevent.SeverityInfo, fmt.Sprintf("Node %s answered a %s probe at %s.", id, r.Reason, r.Address), d)
 			return
 		}
-		c.record(diagevent.KindReachability, diagevent.SeverityWarning, fmt.Sprintf("Node %s answered no %s probe; the session is given up.", id, r.Reason), d)
+		c.record(c.runValues(), diagevent.KindReachability, diagevent.SeverityWarning, fmt.Sprintf("Node %s answered no %s probe; the session is given up.", id, r.Reason), d)
 	})
 }
 
@@ -368,26 +375,26 @@ func (c *Controller) peerRemoved(*peer.Peer) { c.gaugeSessions() }
 // recorded, a commissioned node's ICD Check-Ins are watched and a
 // decommissioned node's no longer.
 func (c *Controller) observeTrace(r *client.Registry) {
-	r.OnNodeConnectionStateChanged(func(n *client.Node, s client.ConnectionState) {
-		c.connectionStateChanged(n.ID(), s)
-		c.reach.state(n, s)
+	r.OnNodeConnectionStateChanged(func(ctx context.Context, n *client.Node, s client.ConnectionState) {
+		c.connectionStateChanged(ctx, n.ID(), s)
+		c.reach.state(n, s) //nolint:contextcheck // the reachability report runs under the controller's life, not an observer's ctx
 	})
-	r.OnNodeSubscriptionStatusChanged(c.reach.subscription)
-	r.OnNodeEvent(c.reach.event)
-	r.OnNodeCommissioned(func(n *client.Node) {
+	r.OnNodeSubscriptionStatusChanged(func(_ context.Context, n *client.Node, active bool) { c.reach.subscription(n, active) })
+	r.OnNodeEvent(func(_ context.Context, n *client.Node, e client.RecordedEvent) { c.reach.event(n, e) }) //nolint:contextcheck // the reachability report runs under the controller's life, not an observer's ctx
+	r.OnNodeCommissioned(func(_ context.Context, n *client.Node) {
 		c.reach.revive(n)
 		if c.nodeByID(n.ID()) == n {
 			c.watchICD(n)
 		}
 	})
-	r.OnNodeDecommissioned(func(n *client.Node) {
+	r.OnNodeDecommissioned(func(_ context.Context, n *client.Node) {
 		if c.nodeByID(n.ID()) == n {
 			c.unwatchICD(n)
 		}
 		c.reach.forget(n)
 		c.otaRec.forget(n)
 	})
-	r.OnNodeDeleted(func(n *client.Node) {
+	r.OnNodeDeleted(func(_ context.Context, n *client.Node) {
 		c.unwatchDeletedICD(n.ID())
 		c.reach.forget(n)
 		c.otaRec.forget(n)
@@ -420,7 +427,7 @@ func nodeDetail(n *client.Node, id string) (who string, detail map[string]string
 
 // connectionStateChanged records a client node's transition: a lost or
 // waiting connection as a warning, connected and disconnected as info.
-func (c *Controller) connectionStateChanged(id string, s client.ConnectionState) {
+func (c *Controller) connectionStateChanged(ctx context.Context, id string, s client.ConnectionState) {
 	who, detail := nodeDetail(c.nodeByID(id), id)
 	detail["state"] = s.String()
 	severity, message := diagevent.SeverityInfo, who+" is "+s.String()+"."
@@ -434,7 +441,7 @@ func (c *Controller) connectionStateChanged(id string, s client.ConnectionState)
 	case client.WaitingForDeviceDiscovery:
 		severity, message = diagevent.SeverityWarning, who+" looks offline; the controller waits for its operational record in DNS-SD."
 	}
-	c.record(diagevent.KindSession, severity, message, detail)
+	c.record(ctx, diagevent.KindSession, severity, message, detail)
 }
 
 // watchICD records n's ICD Check-Ins and missed Check-Ins, once per node:
@@ -453,17 +460,17 @@ func (c *Controller) watchICD(n *client.Node) {
 	}
 	id := n.ID()
 	stops := []func(){
-		icd.OnCheckIn(func(in client.ICDCheckIn) {
+		icd.OnCheckIn(func(ctx context.Context, in client.ICDCheckIn) {
 			who, detail := nodeDetail(n, id)
 			detail["counter"] = strconv.FormatUint(uint64(in.Counter), 10)
-			c.record(diagevent.KindICD, diagevent.SeverityInfo, fmt.Sprintf("%s checked in (counter %d).", who, in.Counter), detail)
-			c.reach.checkIn(n, false)
+			c.record(ctx, diagevent.KindICD, diagevent.SeverityInfo, fmt.Sprintf("%s checked in (counter %d).", who, in.Counter), detail)
+			c.reach.checkIn(n, false) //nolint:contextcheck // the reachability report runs under the controller's life, not an observer's ctx
 		}),
-		icd.OnCheckInMissed(func() {
-			c.count(MetricICDCheckInsMissed)
+		icd.OnCheckInMissed(func(ctx context.Context) {
+			c.count(ctx, MetricICDCheckInsMissed)
 			who, detail := nodeDetail(n, id)
-			c.record(diagevent.KindICD, diagevent.SeverityWarning, who+" missed its expected check-in.", detail)
-			c.reach.checkIn(n, true)
+			c.record(ctx, diagevent.KindICD, diagevent.SeverityWarning, who+" missed its expected check-in.", detail)
+			c.reach.checkIn(n, true) //nolint:contextcheck // the reachability report runs under the controller's life, not an observer's ctx
 		}),
 	}
 	if c.icdWatched == nil {
@@ -548,11 +555,11 @@ func (c *Controller) watchDiscovery() func() {
 		switch {
 		case st.Discovered && !seen[key]:
 			seen[key] = true
-			c.record(diagevent.KindDiscovery, diagevent.SeverityInfo, "Node "+node+"'s operational record appeared.", detail)
+			c.record(c.runValues(), diagevent.KindDiscovery, diagevent.SeverityInfo, "Node "+node+"'s operational record appeared.", detail)
 			c.reach.record(node, st.QName, true)
 		case !st.Discovered && seen[key]:
 			delete(seen, key)
-			c.record(diagevent.KindDiscovery, diagevent.SeverityInfo, "Node "+node+"'s operational record disappeared.", detail)
+			c.record(c.runValues(), diagevent.KindDiscovery, diagevent.SeverityInfo, "Node "+node+"'s operational record disappeared.", detail)
 			c.reach.record(node, st.QName, false)
 		}
 	})
@@ -564,9 +571,9 @@ func (c *Controller) watchDiscovery() func() {
 		}
 		switch e.Kind {
 		case brdiscovery.EventAdded:
-			c.record(diagevent.KindDiscovery, diagevent.SeverityInfo, "Thread border router "+name+" appeared.", detail)
+			c.record(c.runValues(), diagevent.KindDiscovery, diagevent.SeverityInfo, "Thread border router "+name+" appeared.", detail)
 		case brdiscovery.EventRemoved:
-			c.record(diagevent.KindDiscovery, diagevent.SeverityInfo, "Thread border router "+name+" disappeared.", detail)
+			c.record(c.runValues(), diagevent.KindDiscovery, diagevent.SeverityInfo, "Thread border router "+name+" disappeared.", detail)
 		case brdiscovery.EventUpdated:
 		}
 	})
@@ -580,7 +587,7 @@ func (c *Controller) watchDiscovery() func() {
 // the provider reports enters the trace — Cancelled, an interrupted
 // transfer, as a warning. The controller registers it before any host
 // observes the manager (openOTA).
-func (c *Controller) traceOTAStatus(ev OTAUpdateEvent) {
+func (c *Controller) traceOTAStatus(ctx context.Context, ev OTAUpdateEvent) {
 	if ev.Kind != softwareupdate.UpdateStatus {
 		return
 	}
@@ -590,7 +597,7 @@ func (c *Controller) traceOTAStatus(ev OTAUpdateEvent) {
 		severity = diagevent.SeverityWarning
 	}
 	id := nodeHex(p.NodeID)
-	c.record(diagevent.KindOTA, severity, fmt.Sprintf("Node %s's software update is %s (version %d).", id, status, version),
+	c.record(ctx, diagevent.KindOTA, severity, fmt.Sprintf("Node %s's software update is %s (version %d).", id, status, version),
 		map[string]string{"node_id": id, "fabric_index": strconv.Itoa(int(p.FabricIndex)), "status": status.String(), "version": strconv.FormatUint(uint64(version), 10)})
 }
 

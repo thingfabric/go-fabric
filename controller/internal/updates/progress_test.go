@@ -164,14 +164,14 @@ func TestTransferProgressOrder(t *testing.T) {
 		r.m.transferProgress(testPeer, f, 512, false)
 		r.m.transferProgress(testPeer, f, 1024, true)
 		pp := providerPorts{r.m}
-		pp.ReportAttemptStatus(a, mattercore.OTAUpdateWaitForApply)
+		pp.ReportAttemptStatus(context.Background(), a, mattercore.OTAUpdateWaitForApply)
 		if !pp.ApplyUpdate(context.Background(), testOTAPeer, a.Token(), 2, 0) {
 			t.Fatal("the apply was refused")
 		}
 		r.clock.Advance(time.Minute)
 		r.m.transferProgress(testPeer, f, 2048, false) // after applying
 		r.m.transferProgress(testPeer, f, 2048, true)
-		pp.UpdateApplied(testOTAPeer, a.Token(), 2)
+		pp.UpdateApplied(context.Background(), testOTAPeer, a.Token(), 2)
 		r.m.transferProgress(testPeer, f, 4096, true) // after done
 		evs := settled(t, l, 7)
 		want := []string{"queued", "transfer_started", "transfer_progress", "transfer_progress", "transfer_progress", "applying", "done"}
@@ -199,7 +199,7 @@ func TestTransferProgressRetry(t *testing.T) {
 		r.m.transferProgress(testPeer, f, 0, false)
 		r.clock.Advance(time.Second)
 		r.m.transferProgress(testPeer, f, 2048, false)
-		providerPorts{r.m}.ReportAttemptStatus(first, mattercore.OTAUpdateCancelled)
+		providerPorts{r.m}.ReportAttemptStatus(context.Background(), first, mattercore.OTAUpdateCancelled)
 		r.clock.Advance(time.Second)
 		r.m.transferProgress(testPeer, f, 3072, false) // the cancelled session's late report
 		r.withTransfer(retry)
@@ -437,7 +437,7 @@ func TestTransferProgressConsentWhileTheNodeRetries(t *testing.T) {
 		consentTo(t, r.m, testTarget(2))
 		r.clock.Advance(time.Second)
 		r.m.transferProgress(testPeer, f, 200, false) // the running transfer
-		providerPorts{r.m}.ReportAttemptStatus(retry, mattercore.OTAUpdateCancelled)
+		providerPorts{r.m}.ReportAttemptStatus(context.Background(), retry, mattercore.OTAUpdateCancelled)
 		r.withTransfer(next)
 		reportStatus(t, r, 2, mattercore.OTAUpdateDownloading)
 		r.clock.Advance(time.Second)
@@ -479,7 +479,7 @@ func TestTransferProgressFollowerLetsGo(t *testing.T) {
 				t.Fatal("the scope was not enabled")
 			}
 			var followed atomic.Int32
-			r.m.progress.follow(responder, func(*bdx.ServerSession, string) { followed.Add(1) }, nil)
+			r.m.progress.follow(responder, func(context.Context, *bdx.ServerSession, string) { followed.Add(1) }, nil)
 			fd := bdx.FileDesignator(otaScope + "/image")
 			download(t, responder, 7, fd)
 			if n := followed.Load(); n != 1 {

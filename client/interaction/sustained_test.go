@@ -61,13 +61,13 @@ func TestSustainedSubscription(t *testing.T) {
 				}
 				return nil
 			},
-			ActiveChanged: func(a bool) {
+			ActiveChanged: func(_ context.Context, a bool) {
 				mu.Lock()
 				states = append(states, a)
 				mu.Unlock()
 				active <- a
 			},
-			Closed: func() { closed <- struct{}{} },
+			Closed: func(_ context.Context) { closed <- struct{}{} },
 		})
 		if err != nil || sub.Active() || sub.ID() != interaction.NoSubscription || sub.MaxInterval() != time.Hour {
 			t.Fatalf("sustained subscription %v active %v id %X", err, sub.Active(), sub.ID())
@@ -160,7 +160,7 @@ func TestSustainedRefreshRequest(t *testing.T) {
 		active := make(chan bool, 8)
 		sub, err := c.Subscribe(context.Background(), interaction.SubscribeRequest{
 			Attributes: []im.ConcreteAttributePath{onOff}, Sustain: true,
-			ActiveChanged: func(a bool) { active <- a },
+			ActiveChanged: func(_ context.Context, a bool) { active <- a },
 			RefreshRequest: func(r interaction.SubscribeRequest) interaction.SubscribeRequest {
 				mu.Lock()
 				refreshes++

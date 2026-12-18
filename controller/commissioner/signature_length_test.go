@@ -110,7 +110,7 @@ func TestAttestationSignatureOfAnyLength(t *testing.T) {
 	f, _ := newTestFlow(t, dev)
 	f.data.vendorID, f.data.productID = new(datatype.VendorID(0xFFF1)), new(uint16(0x8000))
 	var judged []attestation.Finding
-	f.opts.OnAttestationFailure = attestation.Policy{Decide: func(fs []attestation.Finding) (bool, string, error) {
+	f.opts.OnAttestationFailure = attestation.Policy{Decide: func(_ context.Context, fs []attestation.Finding) (bool, string, error) {
 		judged = fs
 		return false, "", nil
 	}}

@@ -260,7 +260,7 @@ func TestClientNodeTcpParity(t *testing.T) {
 			tp.run(t, func(ctx context.Context) error {
 				var req client.SubscribeRequest
 				req.Attributes = []client.AttributePath{client.AttributeAt(tp.ep, onoffdef.ClusterID, onoffdef.AttrOnOff)}
-				req.Updated = func(*client.Report) error {
+				req.Updated = func(context.Context, *client.Report) error {
 					select {
 					case got <- struct{}{}:
 					default:

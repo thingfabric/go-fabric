@@ -298,13 +298,13 @@ func (r *Registry) commission(ctx context.Context, n *Node, o CommissionOptions)
 		n.keepPairedCode(o.OnboardingCode, rec.CommissioningMode) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	}
 	r.log.InfoContext(bctx, "matter.controller.client.registry.commissioned", slog.String("node", n.ID()), slog.String("peer", peerAddressString(res.Address)))
-	fire(n, "commissioned", &n.on.commissioned, &n.all.commissioned, struct{}{})
-	commissioner.ReportSubscribe(o.Progress, commissioner.StepStarted, nil)
+	fire(ctx, n, "commissioned", &n.on.commissioned, &n.all.commissioned, struct{}{})
+	commissioner.ReportSubscribe(ctx, o.Progress, commissioner.StepStarted, nil)
 	if err := n.Start(ctx); err != nil {
-		commissioner.ReportSubscribe(o.Progress, commissioner.StepFailed, err)
+		commissioner.ReportSubscribe(ctx, o.Progress, commissioner.StepFailed, err)
 		return errors.Join(err, perr)
 	}
-	commissioner.ReportSubscribe(o.Progress, commissioner.StepSucceeded, nil)
+	commissioner.ReportSubscribe(ctx, o.Progress, commissioner.StepSucceeded, nil)
 	return perr
 }
 
@@ -539,7 +539,7 @@ func (r *Registry) decommission(ctx context.Context, n *Node) (PeerAddress, erro
 	if n.icd != nil {
 		n.icd.onDecommissioned() //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	}
-	fire(n, "decommissioned", &n.on.decommissioned, &n.all.decommissioned, struct{}{})
+	fire(ctx, n, "decommissioned", &n.on.decommissioned, &n.all.decommissioned, struct{}{})
 	return addr, nil
 }
 

@@ -244,7 +244,7 @@ func runBdxTransfer(t *testing.T, c bdxCase) bdxRun {
 	peer := bdx.Peer{FabricIndex: 1, NodeID: 1, SessionID: 1}
 	resp.EnablePeerForScope(peer, "ota", store, bdx.ScopeConfig{PreferredDriverModes: c.serverModes})
 	if c.observe != nil {
-		resp.OnSessionStarted(func(s *bdx.ServerSession, _ string) { c.observe(s) })
+		resp.OnSessionStarted(func(_ context.Context, s *bdx.ServerSession, _ string) { c.observe(s) })
 	}
 	served := make(chan struct{})
 	go func() {

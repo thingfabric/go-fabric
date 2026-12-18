@@ -55,8 +55,9 @@ type ReceiveOptions struct {
 	// Progress, when set, is told the bytes transferred and the transfer's
 	// size (nil while unknown): once when the transfer is negotiated, after
 	// every block but the last, and once more when the last block arrived
-	// (flow/Flow.ts:121-147, progressInfo).
-	Progress func(transferred uint64, total *uint64)
+	// (flow/Flow.ts:121-147, progressInfo). ctx is Receive's without its
+	// cancellation.
+	Progress func(ctx context.Context, transferred uint64, total *uint64)
 }
 
 // Result is what a completed transfer moved.
@@ -101,7 +102,7 @@ func Receive(ctx context.Context, m *Messenger, opts ReceiveOptions) (Result, er
 		modes = []DriverMode{SenderDrive, ReceiverDrive}
 	}
 
-	f := &inboundFlow{m: m, sink: opts.Sink, hooks: flowHooks{progress: opts.Progress}, counter: -1}
+	f := &inboundFlow{m: m, sink: opts.Sink, hooks: newFlowHooks(ctx, opts.Progress, nil, nil), counter: -1}
 	res, err := f.run(ctx, modes, opts)
 	if err != nil {
 		return res, f.fail(ctx, err)
@@ -134,7 +135,7 @@ func (f *inboundFlow) fail(ctx context.Context, err error) error {
 		be.TotalBytesLength = f.dataLength
 	}
 	if f.hooks.cancelled != nil {
-		f.hooks.cancelled()
+		f.hooks.cancelled(f.hooks.ctx) //nolint:contextcheck // the transfer operation's ctx without its cancellation, not the step's
 	}
 	_ = f.sink.Close(err)
 	return err
@@ -229,14 +230,14 @@ func (f *inboundFlow) process(ctx context.Context, isDriver bool) error {
 		return err
 	}
 	if f.hooks.finished != nil {
-		f.hooks.finished(f.transferred)
+		f.hooks.finished(f.hooks.ctx, f.transferred) //nolint:contextcheck // the transfer operation's ctx without its cancellation, not the step's
 	}
 	return nil
 }
 
 func (f *inboundFlow) emit() {
 	if f.hooks.progress != nil {
-		f.hooks.progress(f.transferred, f.dataLength)
+		f.hooks.progress(f.hooks.ctx, f.transferred, f.dataLength)
 	}
 }
 

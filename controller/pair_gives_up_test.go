@@ -78,7 +78,7 @@ func TestPairThatGivesUpLeavesNoPASESession(t *testing.T) {
 		{
 			name: "context cancelled after PASE",
 			first: func(cancel context.CancelFunc) controller.PairOptions {
-				return controller.PairOptions{OnAttestationFailure: attestation.Accept(), Progress: func(s controller.PairingStep) {
+				return controller.PairOptions{OnAttestationFailure: attestation.Accept(), Progress: func(_ context.Context, s controller.PairingStep) {
 					if s.Name == commissioner.StepPASE && s.Phase == controller.PairingSucceeded {
 						cancel()
 					}

@@ -167,7 +167,7 @@ func (w *headWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func (w *headWriter) Commit() error {
+func (w *headWriter) Commit(context.Context) error {
 	w.h.mu.Lock()
 	if w.h.written == nil {
 		w.h.written, w.h.sums = map[string]int64{}, map[string][]byte{}
@@ -177,7 +177,7 @@ func (w *headWriter) Commit() error {
 	return w.h.Put(context.Background(), w.name, w.head)
 }
 
-func (w *headWriter) Abort() error { return nil }
+func (w *headWriter) Abort(context.Context) error { return nil }
 
 // patternReader yields 0xA5 bytes without end.
 type patternReader struct{}

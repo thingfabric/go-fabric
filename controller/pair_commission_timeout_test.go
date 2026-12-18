@@ -23,9 +23,9 @@ const commissionBound = 5 * time.Second
 // silenceAfterPASE is a Progress hook that drops every datagram of site
 // once PASE is established, so the commissioning step after it waits for
 // a device that no longer answers.
-func silenceAfterPASE(site *fabrictest.Site) func(controller.PairingStep) {
+func silenceAfterPASE(site *fabrictest.Site) func(context.Context, controller.PairingStep) {
 	var once sync.Once
-	return func(s controller.PairingStep) {
+	return func(_ context.Context, s controller.PairingStep) {
 		if s.Name == commissioner.StepPASE && s.Phase == controller.PairingSucceeded {
 			once.Do(func() { site.Net().Set(fabrictest.NetOptions{Loss: 1}) })
 		}

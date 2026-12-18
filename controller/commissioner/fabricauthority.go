@@ -43,7 +43,7 @@ type FabricAuthority struct {
 	mu       sync.Mutex
 	rotateMu sync.Mutex
 	rotated  map[datatype.FabricIndex]bool // #rotatedFabricIndices (:57)
-	added    map[int]func(*Fabric)
+	added    map[int]func(context.Context, *Fabric)
 	nextObs  int
 }
 
@@ -52,7 +52,7 @@ func NewFabricAuthority(c *ca.CA, log *slog.Logger) *FabricAuthority {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &FabricAuthority{ca: c, log: log, rotated: map[datatype.FabricIndex]bool{}, added: map[int]func(*Fabric){}}
+	return &FabricAuthority{ca: c, log: log, rotated: map[datatype.FabricIndex]bool{}, added: map[int]func(context.Context, *Fabric){}}
 }
 
 // CA is the authority's certificate authority (:72-75).
@@ -60,8 +60,10 @@ func (a *FabricAuthority) CA() *ca.CA { return a.ca }
 
 // OnFabricAdded calls fn with every fabric [FabricAuthority.CreateFabric]
 // creates, after it was persisted — the fabricAdded observable
-// (:108-110, :170-171) — until the returned function is called.
-func (a *FabricAuthority) OnFabricAdded(fn func(*Fabric)) (unsubscribe func()) {
+// (:108-110, :170-171) — until the returned function is called. ctx is
+// CreateFabric's without its cancellation: the fabric is persisted when fn
+// runs.
+func (a *FabricAuthority) OnFabricAdded(fn func(ctx context.Context, f *Fabric)) (unsubscribe func()) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	id := a.nextObs
@@ -106,13 +108,14 @@ func (a *FabricAuthority) CreateFabric(ctx context.Context, cfg FabricConfig) (*
 	}
 	a.log.DebugContext(ctx, "matter.controller.fabric.created", slog.Int("fabric_index", int(f.FabricIndex)))
 	a.mu.Lock()
-	fns := make([]func(*Fabric), 0, len(a.added))
+	fns := make([]func(context.Context, *Fabric), 0, len(a.added))
 	for _, fn := range a.added {
 		fns = append(fns, fn)
 	}
 	a.mu.Unlock()
+	notifyCtx := context.WithoutCancel(ctx)
 	for _, fn := range fns {
-		fn(f)
+		fn(notifyCtx, f)
 	}
 	return f, nil
 }

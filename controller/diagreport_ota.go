@@ -80,7 +80,7 @@ func (rec *otaRecorder) wire(mgr *updates.Manager, p *otaProvider) {
 	observeOTAProvider(p.server, rec.book.Sink)
 	mgr.SetSignals(rec.book.Sink)
 	stopEvents := mgr.Observe(rec.event)
-	stopBDX := p.bdx.OnSessionStarted(func(s *bdx.ServerSession, scope string) {
+	stopBDX := p.bdx.OnSessionStarted(func(_ context.Context, s *bdx.ServerSession, scope string) {
 		if scope == otaBDXScope {
 			rec.book.Transfer(s)
 		}
@@ -95,7 +95,7 @@ func (rec *otaRecorder) wire(mgr *updates.Manager, p *otaProvider) {
 
 // event records the manager's events of an update; the status of the
 // provider's attempt ends it.
-func (rec *otaRecorder) event(ev softwareupdate.UpdateEvent) {
+func (rec *otaRecorder) event(_ context.Context, ev softwareupdate.UpdateEvent) {
 	k := diagrecord.OTAKey{Fabric: uint8(ev.Peer.FabricIndex), Node: uint64(ev.Peer.NodeID)}
 	e := diagreport.OTAEvent{Version: ev.Target.TargetSoftwareVersion}
 	switch ev.Kind {

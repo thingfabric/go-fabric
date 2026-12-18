@@ -26,7 +26,7 @@ func TestFlowProgress(t *testing.T) {
 	f, _ := newTestFlow(t, dev.handle)
 	var got []string
 	var steps []Step
-	f.opts.Progress = func(s Step) {
+	f.opts.Progress = func(_ context.Context, s Step) {
 		steps = append(steps, s)
 		got = append(got, fmt.Sprintf("%d.%d %s %s %v", s.Number, s.Sub, s.Name, s.Phase, s.Err != nil))
 	}
@@ -56,7 +56,7 @@ func TestFlowProgress(t *testing.T) {
 
 	f, _ = newTestFlow(t, dev.handle)
 	got = nil
-	f.opts.Progress = func(s Step) { got = append(got, fmt.Sprintf("%d.%d %s", s.Number, s.Sub, s.Phase)) }
+	f.opts.Progress = func(_ context.Context, s Step) { got = append(got, fmt.Sprintf("%d.%d %s", s.Number, s.Sub, s.Phase)) }
 	f.steps = []step{{18, 1, "Reconnect", func(context.Context) (stepResult, error) { return stepStop, nil }}}
 	if err := f.execute(context.Background()); err != nil {
 		t.Fatal(err)
@@ -76,8 +76,8 @@ func TestStepPhaseNames(t *testing.T) {
 		}
 	}
 	var got []Step
-	ReportDiscovery(func(s Step) { got = append(got, s) }, StepStarted, nil)
-	ReportDiscovery(nil, StepStarted, nil)
+	ReportDiscovery(context.Background(), func(_ context.Context, s Step) { got = append(got, s) }, StepStarted, nil)
+	ReportDiscovery(context.Background(), nil, StepStarted, nil)
 	if len(got) != 1 || got[0].Number != 2 || got[0].Sub != 1 || got[0].Name != StepDiscovery {
 		t.Fatalf("ReportDiscovery: %+v", got)
 	}

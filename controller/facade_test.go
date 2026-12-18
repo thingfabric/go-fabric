@@ -26,7 +26,7 @@ func TestRegistryObservesEveryNode(t *testing.T) {
 	var mu sync.Mutex
 	alive := map[string]int{}
 	site, _, _, n := sitePairObserved(t, fabrictest.Topology{}, nil, func(r *client.Registry) {
-		r.OnNodeSubscriptionAlive(func(n *client.Node) {
+		r.OnNodeSubscriptionAlive(func(_ context.Context, n *client.Node) {
 			mu.Lock()
 			alive[n.ID()]++
 			mu.Unlock()

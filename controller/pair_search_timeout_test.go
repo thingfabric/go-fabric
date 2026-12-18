@@ -64,7 +64,7 @@ func TestPairSearchTimeoutBoundsTheSearchOnly(t *testing.T) {
 			OnAttestationFailure: attestation.Accept(),
 			SearchTimeout:        searchBound,
 			CommissionTimeout:    3 * searchBound,
-			Progress: func(s controller.PairingStep) {
+			Progress: func(_ context.Context, s controller.PairingStep) {
 				// After CommissioningComplete no fail-safe of the device's
 				// runs out while the search's bound passes.
 				if s.Number == 20 && s.Sub == 1 && s.Phase == controller.PairingSucceeded {
