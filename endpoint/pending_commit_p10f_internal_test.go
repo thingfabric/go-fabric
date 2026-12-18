@@ -38,7 +38,7 @@ func TestCommitClosesDroppedStatesOutsideCommitMu(t *testing.T) {
 	identify := st.identifyServer()
 
 	entered, release, reassembled := make(chan struct{}), make(chan struct{}), make(chan error, 1)
-	identify.OnAttributeChange(func(contract.Change) {
+	identify.OnAttributeChange(func(context.Context, contract.Change) {
 		close(entered)
 		<-release
 		_, err := a.Assemble(ctx, withA) // keeps "a": this Assemble closes nothing

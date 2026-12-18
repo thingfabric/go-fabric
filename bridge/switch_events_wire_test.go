@@ -89,13 +89,13 @@ func TestSwitchPressEventsMatchMatterJSOverTheWire(t *testing.T) {
 			want[id] = f.BytesHex
 			switch f.Element {
 			case "InitialPress":
-				emitter.FireInitialPress(f.Fixture.NewPosition)
+				emitter.FireInitialPress(context.Background(), f.Fixture.NewPosition)
 			case "LongPress":
-				emitter.FireLongPress(f.Fixture.NewPosition)
+				emitter.FireLongPress(context.Background(), f.Fixture.NewPosition)
 			case "ShortRelease":
-				emitter.FireShortRelease(f.Fixture.PreviousPosition)
+				emitter.FireShortRelease(context.Background(), f.Fixture.PreviousPosition)
 			case "LongRelease":
-				emitter.FireLongRelease(f.Fixture.PreviousPosition)
+				emitter.FireLongRelease(context.Background(), f.Fixture.PreviousPosition)
 			}
 		}
 		if len(want) != 4 {

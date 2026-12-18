@@ -55,14 +55,14 @@ func TestEventInThePrimingReportIsNotReportedAgain(t *testing.T) {
 			t.Fatal(err)
 		}
 		// The event fires while the priming data is being collected.
-		b.EmitEvent(0, 0x0028, 0x00, nil, contract.EventPriorityCritical)
+		b.EmitEvent(context.Background(), 0, 0x0028, 0x00, nil, contract.EventPriorityCritical)
 		subCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 		primed, _ := b.buildInitialReport(subCtx, b.Dispatcher(), req)
 		if len(primed.EventReports) != 1 {
 			t.Fatalf("the priming report carries %d events, want the one fired", len(primed.EventReports))
 		}
 		primed.HasSubscription, primed.SubscriptionID = stamp.HasSubscription, stamp.SubscriptionID
-		if err := b.sendSubscribeResponse(src, hdr, proto, req, subID, primed); err != nil {
+		if err := b.sendSubscribeResponse(context.Background(), src, hdr, proto, req, subID, primed); err != nil {
 			t.Fatalf("sendSubscribeResponse: %v", err)
 		}
 		subscriptionseam.Of(mgr).Tick(context.Background(), b.clk().Now().Add(2*time.Second))
@@ -93,7 +93,7 @@ func TestReestablishedSubscriptionEventInThePrimingReportIsNotReportedAgain(t *t
 		srv := &changingOnRead{}
 		// The event fires while the priming report reads the attribute, so
 		// after the restore and before the report reads the event log.
-		srv.onChange = func() { b.EmitEvent(0, 0x0006, 0x00, nil, contract.EventPriorityCritical) }
+		srv.onChange = func() { b.EmitEvent(context.Background(), 0, 0x0006, 0x00, nil, contract.EventPriorityCritical) }
 		acl := &aclStoreFake{entries: []store.ACLEntry{{FabricIndex: fabric, Privilege: datatype.PrivilegeView, AuthMode: datatype.AuthModeCASE}}}
 		ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: acl})
 		if err != nil {

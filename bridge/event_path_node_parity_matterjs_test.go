@@ -61,7 +61,7 @@ func TestPrimingEventPathNamingAnotherNode(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		const local, other = uint64(0x2222), uint64(0x9999)
 		b := newStartedBridge(t)
-		b.EmitEvent(0, 0x0028, 0x00, nil, contract.EventPriorityCritical)
+		b.EmitEvent(context.Background(), 0, 0x0028, 0x00, nil, contract.EventPriorityCritical)
 		d := startUpEventDispatcher()
 		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE, LocalNodeID: datatype.NodeID(local)})
 		startUp := im.ConcreteEventPath{Endpoint: 0, Cluster: 0x0028, Event: 0x00, HasEndpoint: true, HasCluster: true, HasEvent: true}
@@ -153,7 +153,7 @@ func TestReadEventPathNamingAnotherNode(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 		markPASE(b, sessionID)
-		b.EmitEvent(0, 0x0028, 0x00, nil, contract.EventPriorityCritical)
+		b.EmitEvent(context.Background(), 0, 0x0028, 0x00, nil, contract.EventPriorityCritical)
 		d := startUpEventDispatcher()
 
 		req := im.ReadRequest{EventRequests: []im.ConcreteEventPath{

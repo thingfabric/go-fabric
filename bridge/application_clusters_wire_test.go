@@ -170,7 +170,7 @@ type smokeDevice struct {
 	selfTests int
 }
 
-func (d *smokeDevice) SmokeCOState() smokedef.State {
+func (d *smokeDevice) SmokeCOState(context.Context) smokedef.State {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.st
@@ -247,7 +247,7 @@ func TestSmokeCoAlarmOverTheWire(t *testing.T) {
 		dev.st.TestInProgress = false
 		dev.st.SmokeState = smokedef.AlarmStateCritical
 		dev.mu.Unlock()
-		srv.Refresh()
+		srv.Refresh(context.Background())
 		events := h.readEvents(datatype.EndpointNumber(ep), smokedef.ClusterID)
 		var gotSmoke, gotComplete bool
 		for _, ev := range events {
@@ -300,7 +300,7 @@ type fanDevice struct {
 	applied []fandef.Patch
 }
 
-func (d *fanDevice) FanState() fandef.State {
+func (d *fanDevice) FanState(context.Context) fandef.State {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.st
@@ -475,7 +475,7 @@ type pumpDevice struct {
 	st pumpdef.State
 }
 
-func (d *pumpDevice) PumpState() pumpdef.State {
+func (d *pumpDevice) PumpState(context.Context) pumpdef.State {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.st
@@ -548,7 +548,7 @@ func TestPumpOverTheWire(t *testing.T) {
 			t.Errorf("MaxSpeed TLV type 0x%02X value %d, want a one-byte unsigned 0", data.El.Type, data.El.Uint)
 		}
 		// The host raises DryRunning; it reads back as an empty structure.
-		if err := srv.EmitEvent(pumpdef.EventDryRunning, nil); err != nil {
+		if err := srv.EmitEvent(context.Background(), pumpdef.EventDryRunning, nil); err != nil {
 			t.Fatal(err)
 		}
 		events := h.readEvents(datatype.EndpointNumber(ep), pumpdef.ClusterID)

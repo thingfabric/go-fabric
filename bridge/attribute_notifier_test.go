@@ -23,7 +23,7 @@ import (
 // names the attributes that moved.
 type statefulServer struct {
 	mu  sync.Mutex
-	cbs []func(contract.Change)
+	cbs []func(context.Context, contract.Change)
 }
 
 func (*statefulServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
@@ -45,7 +45,7 @@ func (s *statefulServer) MatterDescribe() contract.ClusterDescription {
 	return d
 }
 
-func (s *statefulServer) OnAttributeChange(cb func(contract.Change)) func() {
+func (s *statefulServer) OnAttributeChange(cb func(context.Context, contract.Change)) func() {
 	s.mu.Lock()
 	s.cbs = append(s.cbs, cb)
 	s.mu.Unlock()
@@ -57,7 +57,7 @@ func (s *statefulServer) fire(attrs ...datatype.AttributeID) {
 	cbs := slices.Clone(s.cbs)
 	s.mu.Unlock()
 	for _, cb := range cbs {
-		cb(contract.Change{Attributes: attrs})
+		cb(context.Background(), contract.Change{Attributes: attrs})
 	}
 }
 

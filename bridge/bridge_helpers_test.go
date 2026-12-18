@@ -484,7 +484,7 @@ func TestMatterEmitEvent_IsAliasOfEmitEvent(t *testing.T) {
 		b := newStartedBridge(t)
 		// MatterEmitEvent is an alias of EmitEvent; calling it must not panic.
 		// No subscription manager is wired in tests so the event is only logged.
-		b.MatterEmitEvent(0, 0x0028, 0x00, nil, contract.EventPriorityInfo)
+		b.MatterEmitEvent(context.Background(), 0, 0x0028, 0x00, nil, contract.EventPriorityInfo)
 	})
 }
 
@@ -568,7 +568,7 @@ func TestHandlerContext_AfterStop_IsCancelled(t *testing.T) {
 }
 
 // TestHandlerContext_NilCtx_ReturnsBackground verifies that a bridge
-// with no handlerCtx set returns context.Background().
+// with no serve context set returns context.Background().
 func TestHandlerContext_NilCtx_ReturnsBackground(t *testing.T) {
 	t.Parallel()
 	b := &Bridge{}

@@ -108,7 +108,7 @@ func TestFailedReportRetriesTheSameDataParity(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			r := setup(t, 76)
 			t0 := time.Now()
-			r.b.EmitEvent(1, 0x003B, 0x01, uint8(1), contract.EventPriority(im.EventPriorityInfo))
+			r.b.EmitEvent(context.Background(), 1, 0x003B, 0x01, uint8(1), contract.EventPriority(im.EventPriorityInfo))
 			subscriptionseam.Of(r.m).Tick(context.Background(), t0)
 			subscriptionseam.Of(r.m).Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's (F-db021da0-3)
 			r.mu.Lock()
@@ -128,7 +128,7 @@ func TestFailedReportRetriesTheSameDataParity(t *testing.T) {
 			r := setup(t, 77)
 			t0 := time.Now()
 			r.m.OnAttributeChanged(attrPath)
-			r.b.EmitEvent(1, 0x003B, 0x01, uint8(1), contract.EventPriority(im.EventPriorityInfo))
+			r.b.EmitEvent(context.Background(), 1, 0x003B, 0x01, uint8(1), contract.EventPriority(im.EventPriorityInfo))
 			subscriptionseam.Of(r.m).Tick(context.Background(), t0)
 			// The failed report took the path with its event; both are owed
 			// again and leave together in the retry.

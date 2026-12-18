@@ -18,7 +18,7 @@ type ifaceNotifier struct {
 	meta any
 }
 
-func (ifaceNotifier) OnMatterValueChanged(func()) func() { return func() {} }
+func (ifaceNotifier) OnMatterValueChanged(func(context.Context)) func() { return func() {} }
 
 // TestSameNotifierJudgesTheValue (review II, R4-api-4753, decision 618):
 // a notifier of a comparable type whose value cannot be compared is never

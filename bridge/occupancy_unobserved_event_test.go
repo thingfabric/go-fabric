@@ -22,7 +22,7 @@ import (
 // observation, as a host source does while its device is unreachable.
 type observedOccupancy struct {
 	mu       sync.Mutex
-	cbs      []func()
+	cbs      []func(context.Context)
 	value    bool
 	observed bool
 	// reverse tells the subscribers in the reverse order of their
@@ -34,13 +34,13 @@ func (*observedOccupancy) MatterMeasurementClass() contract.MeasurementClass {
 	return contract.MeasurementOccupancy
 }
 
-func (s *observedOccupancy) MatterBoolValue() (value, observed bool) {
+func (s *observedOccupancy) MatterBoolValue(context.Context) (value, observed bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.value, s.observed
 }
 
-func (s *observedOccupancy) OnMatterValueChanged(cb func()) func() {
+func (s *observedOccupancy) OnMatterValueChanged(cb func(context.Context)) func() {
 	s.mu.Lock()
 	s.cbs = append(s.cbs, cb)
 	s.mu.Unlock()
@@ -50,13 +50,13 @@ func (s *observedOccupancy) OnMatterValueChanged(cb func()) func() {
 func (s *observedOccupancy) set(value, observed bool) {
 	s.mu.Lock()
 	s.value, s.observed = value, observed
-	cbs := append([]func(){}, s.cbs...)
+	cbs := append([]func(context.Context){}, s.cbs...)
 	if s.reverse {
 		slices.Reverse(cbs)
 	}
 	s.mu.Unlock()
 	for _, cb := range cbs {
-		cb()
+		cb(context.Background())
 	}
 }
 

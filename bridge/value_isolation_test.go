@@ -463,10 +463,10 @@ func TestEmitEventWithAPayloadThatCannotBeEncodedW625(t *testing.T) {
 			inBubble(t, func(t *testing.T) {
 				b, logs, _ := newLoggedBridgeW625(t, nil)
 				var numbers []uint64
-				b.SetOnEvent(func(rec im.EventRecord) { numbers = append(numbers, uint64(rec.Number)) })
-				b.EmitEvent(1, 0x003B, 1, failingValueW625{}, contract.EventPriorityInfo)
-				b.EmitEvent(1, 0x003B, 2, failingW625(kind), contract.EventPriorityInfo)
-				b.EmitEvent(1, 0x003B, 1, failingValueW625{}, contract.EventPriorityInfo)
+				b.SetOnEvent(func(_ context.Context, rec im.EventRecord) { numbers = append(numbers, uint64(rec.Number)) })
+				b.EmitEvent(context.Background(), 1, 0x003B, 1, failingValueW625{}, contract.EventPriorityInfo)
+				b.EmitEvent(context.Background(), 1, 0x003B, 2, failingW625(kind), contract.EventPriorityInfo)
+				b.EmitEvent(context.Background(), 1, 0x003B, 1, failingValueW625{}, contract.EventPriorityInfo)
 				if len(numbers) != 2 || numbers[1] != numbers[0]+1 {
 					t.Fatalf("event numbers %v, want two consecutive: the failing event consumed none", numbers)
 				}
@@ -503,8 +503,8 @@ func TestReadEventWhosePayloadFailsAtReportTimeW625(t *testing.T) {
 		b, logs, nw := newLoggedBridgeW625(t, nil)
 		peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 		sent := answerAndDecodeW625(t, b, peerConn)
-		b.EmitEvent(1, 0x003B, 1, failingValueW625{}, contract.EventPriorityInfo)
-		b.EmitEvent(1, 0x003B, 2, laterFailingValueW625{calls: &atomic.Int32{}}, contract.EventPriorityInfo)
+		b.EmitEvent(context.Background(), 1, 0x003B, 1, failingValueW625{}, contract.EventPriorityInfo)
+		b.EmitEvent(context.Background(), 1, 0x003B, 2, laterFailingValueW625{calls: &atomic.Int32{}}, contract.EventPriorityInfo)
 		hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 800}
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: 0x6280, Initiator: true}
 		req := im.ReadRequest{EventRequests: []im.ConcreteEventPath{{Endpoint: 1, HasEndpoint: true, Cluster: 0x003B, HasCluster: true}}}

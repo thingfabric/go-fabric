@@ -22,7 +22,7 @@ import (
 // observation, as a host source does while its device is unreachable.
 type observedContact struct {
 	mu       sync.Mutex
-	cbs      []func()
+	cbs      []func(context.Context)
 	value    bool
 	observed bool
 	// reverse tells the subscribers in the reverse order of their
@@ -34,13 +34,13 @@ func (*observedContact) MatterMeasurementClass() contract.MeasurementClass {
 	return contract.MeasurementContact
 }
 
-func (s *observedContact) MatterBoolValue() (value, observed bool) {
+func (s *observedContact) MatterBoolValue(context.Context) (value, observed bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.value, s.observed
 }
 
-func (s *observedContact) OnMatterValueChanged(cb func()) func() {
+func (s *observedContact) OnMatterValueChanged(cb func(context.Context)) func() {
 	s.mu.Lock()
 	s.cbs = append(s.cbs, cb)
 	s.mu.Unlock()
@@ -50,13 +50,13 @@ func (s *observedContact) OnMatterValueChanged(cb func()) func() {
 func (s *observedContact) set(value, observed bool) {
 	s.mu.Lock()
 	s.value, s.observed = value, observed
-	cbs := append([]func(){}, s.cbs...)
+	cbs := append([]func(context.Context){}, s.cbs...)
 	if s.reverse {
 		slices.Reverse(cbs)
 	}
 	s.mu.Unlock()
 	for _, cb := range cbs {
-		cb()
+		cb(context.Background())
 	}
 }
 

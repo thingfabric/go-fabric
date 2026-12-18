@@ -90,13 +90,13 @@ func TestSetReachable_FiresReachableChanged(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b, ep := newAssembledDeviceBridge(t)
 
-		if ep.SetReachable(true) {
+		if ep.SetReachable(context.Background(), true) {
 			t.Error("SetReachable(true) on a default-reachable device reported a change")
 		}
-		if !ep.SetReachable(false) {
+		if !ep.SetReachable(context.Background(), false) {
 			t.Fatal("SetReachable(false) reported no change")
 		}
-		if ep.SetReachable(false) {
+		if ep.SetReachable(context.Background(), false) {
 			t.Error("a second SetReachable(false) reported a change")
 		}
 
@@ -181,7 +181,7 @@ func TestSetReachable_DirtiesReachableAttribute(t *testing.T) {
 		}
 		attachSpied(b, mgr)
 
-		ep.SetReachable(false)
+		ep.SetReachable(context.Background(), false)
 
 		// Drive the engine synchronously with a wall-clock offset rather than
 		// waiting in real time: Manager.Subscribe stamps lastReport=now at

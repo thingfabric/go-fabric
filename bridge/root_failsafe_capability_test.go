@@ -147,7 +147,7 @@ func TestRootGeneralCommissioningNeedsTheCapability(t *testing.T) {
 	}
 	w := NewDisarmedWindowForTest()
 	b.AttachCommissioningWindow(w)
-	if b.gate.attemptWin() != w || own.port.CommissioningWindowOpen() != w.IsOpen() {
+	if b.gate.attemptWin() != w || own.port.CommissioningWindowOpen() != w.IsOpen(context.Background()) {
 		t.Fatal("the port does not read the window attached after it")
 	}
 }

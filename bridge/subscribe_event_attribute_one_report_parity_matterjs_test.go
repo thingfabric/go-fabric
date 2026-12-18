@@ -130,7 +130,7 @@ func TestEventAndAttributeChangeDueTogetherAreOneReportData(t *testing.T) {
 		sub.TouchLastReport(t0)
 
 		// A critical event and an attribute change, 200 ms after the last report.
-		b.EmitEvent(attrPath.Endpoint, 0x003B, 0x01, uint8(1), contract.EventPriority(im.EventPriorityCritical))
+		b.EmitEvent(context.Background(), attrPath.Endpoint, 0x003B, 0x01, uint8(1), contract.EventPriority(im.EventPriorityCritical))
 		m.OnAttributeChanged(attrPath)
 
 		subscriptionseam.Of(m).Tick(context.Background(), t0.Add(200*time.Millisecond))

@@ -31,11 +31,11 @@ type modeListSource struct {
 	modes []msdef.ModeOptionStruct
 }
 
-func (modeListSource) ModeDescription() string                    { return "test" }
-func (modeListSource) ModeNamespace() (uint8, bool)               { return 0, false }
-func (s modeListSource) SupportedModes() []msdef.ModeOptionStruct { return s.modes }
-func (modeListSource) CurrentMode() uint8                         { return 0 }
-func (modeListSource) ChangeToMode(context.Context, uint8) error  { return nil }
+func (modeListSource) ModeDescription(context.Context) string                    { return "test" }
+func (modeListSource) ModeNamespace(context.Context) (uint8, bool)               { return 0, false }
+func (s modeListSource) SupportedModes(context.Context) []msdef.ModeOptionStruct { return s.modes }
+func (modeListSource) CurrentMode(context.Context) uint8                         { return 0 }
+func (modeListSource) ChangeToMode(context.Context, uint8) error                 { return nil }
 
 // supportedModesValue is the SupportedModes value the ModeSelect server
 // reads for modes — what the bridge hands the writer.

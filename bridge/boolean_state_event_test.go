@@ -19,7 +19,7 @@ import (
 
 type fakeContact struct {
 	mu    sync.Mutex
-	cbs   []func()
+	cbs   []func(context.Context)
 	value bool
 }
 
@@ -27,13 +27,13 @@ func (*fakeContact) MatterMeasurementClass() contract.MeasurementClass {
 	return contract.MeasurementContact
 }
 
-func (s *fakeContact) MatterBoolValue() (value, observed bool) {
+func (s *fakeContact) MatterBoolValue(context.Context) (value, observed bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.value, true
 }
 
-func (s *fakeContact) OnMatterValueChanged(cb func()) func() {
+func (s *fakeContact) OnMatterValueChanged(cb func(context.Context)) func() {
 	s.mu.Lock()
 	s.cbs = append(s.cbs, cb)
 	s.mu.Unlock()
@@ -43,10 +43,10 @@ func (s *fakeContact) OnMatterValueChanged(cb func()) func() {
 func (s *fakeContact) set(v bool) {
 	s.mu.Lock()
 	s.value = v
-	cbs := append([]func(){}, s.cbs...)
+	cbs := append([]func(context.Context){}, s.cbs...)
 	s.mu.Unlock()
 	for _, cb := range cbs {
-		cb()
+		cb(context.Background())
 	}
 }
 

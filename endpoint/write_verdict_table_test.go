@@ -602,13 +602,13 @@ type heldValve struct {
 	duration *uint32
 }
 
-func (*heldValve) CurrentState() (valvedef.ValveStateEnum, bool) {
+func (*heldValve) CurrentState(context.Context) (valvedef.ValveStateEnum, bool) {
 	return valvedef.ValveStateClosed, true
 }
-func (*heldValve) TargetState() (valvedef.ValveStateEnum, bool) { return 0, false }
-func (*heldValve) OpenDuration() (uint32, bool)                 { return 0, false }
-func (*heldValve) RemainingDuration() (uint32, bool)            { return 0, false }
-func (v *heldValve) DefaultOpenDuration() (uint32, bool) {
+func (*heldValve) TargetState(context.Context) (valvedef.ValveStateEnum, bool) { return 0, false }
+func (*heldValve) OpenDuration(context.Context) (uint32, bool)                 { return 0, false }
+func (*heldValve) RemainingDuration(context.Context) (uint32, bool)            { return 0, false }
+func (v *heldValve) DefaultOpenDuration(context.Context) (uint32, bool) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if v.duration == nil {
@@ -632,7 +632,7 @@ type heldFan struct {
 	st fandef.State
 }
 
-func (f *heldFan) FanState() fandef.State {
+func (f *heldFan) FanState(context.Context) fandef.State {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.st
@@ -653,7 +653,7 @@ type heldPump struct {
 	st pumpdef.State
 }
 
-func (p *heldPump) PumpState() pumpdef.State {
+func (p *heldPump) PumpState(context.Context) pumpdef.State {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.st
@@ -674,7 +674,7 @@ type heldAlarm struct {
 	st  smokedef.State
 }
 
-func (a *heldAlarm) SmokeCOState() smokedef.State {
+func (a *heldAlarm) SmokeCOState(context.Context) smokedef.State {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if !a.set {

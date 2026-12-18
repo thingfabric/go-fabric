@@ -48,11 +48,15 @@ type HealthSample struct {
 // HealthRecorder is the slim tracker contract the probe touches. The
 // daemon's health tracker satisfies it through a host-side adapter that
 // translates [HealthSample] into the tracker's own sample type.
+//
+// ctx, a notification's, is the context the caller handed
+// [StartHealthProbe], without its cancellation and deadline: a sample is
+// told whole even when the probe stops meanwhile.
 type HealthRecorder interface {
-	Record(name string, sample HealthSample)
+	Record(ctx context.Context, name string, sample HealthSample)
 	// RecordUnhealthy states an unhealthy condition rather than sampling one,
 	// so it takes effect without the flap-damping Record applies.
-	RecordUnhealthy(name string, sample HealthSample)
+	RecordUnhealthy(ctx context.Context, name string, sample HealthSample)
 }
 
 // StartHealthProbe spawns a goroutine that polls the Matter bridge on
@@ -89,10 +93,11 @@ func StartHealthProbeWithClock(
 		interval = DefaultProbeInterval
 	}
 	pctx, cancel := context.WithCancel(ctx)
+	rctx := context.WithoutCancel(ctx)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		probeOnce(status, tracker)
+		probeOnce(rctx, status, tracker)
 		ticker := c.NewTicker(interval)
 		defer ticker.Stop()
 		for {
@@ -100,7 +105,7 @@ func StartHealthProbeWithClock(
 			case <-pctx.Done():
 				return
 			case <-ticker.C():
-				probeOnce(status, tracker)
+				probeOnce(rctx, status, tracker)
 			}
 		}
 	}()
@@ -110,10 +115,10 @@ func StartHealthProbeWithClock(
 	}
 }
 
-func probeOnce(status Status, tracker HealthRecorder) {
+func probeOnce(ctx context.Context, status Status, tracker HealthRecorder) {
 	addr := status.LocalAddr()
 	if addr != "" {
-		tracker.Record(HealthComponentName, HealthSample{
+		tracker.Record(ctx, HealthComponentName, HealthSample{
 			Healthy: true,
 			Note:    fmt.Sprintf("listening (addr=%s)", addr),
 		})
@@ -124,7 +129,7 @@ func probeOnce(status Status, tracker HealthRecorder) {
 	// A listener that is not bound is a condition, not a sample, so it is
 	// reported rather than probed — this used to record twice with an
 	// invented "(escalated)" note to get past the tracker's flap-damping.
-	tracker.RecordUnhealthy(HealthComponentName, HealthSample{
+	tracker.RecordUnhealthy(ctx, HealthComponentName, HealthSample{
 		Note: "bridge listener not bound",
 	})
 }

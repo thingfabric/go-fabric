@@ -55,10 +55,10 @@ func TestNewInstanceRenewsTheTrackers(t *testing.T) {
 			a := c3Assembler(t)
 			old := assembleInstance(t, a, tc.first)
 			v := old.ClusterDataVersion(instanceCluster)
-			if err := old.SetNodeLabel("written"); err != nil {
+			if err := old.SetNodeLabel(context.Background(), "written"); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := old.IncreaseConfigurationVersion(); err != nil {
+			if _, err := old.IncreaseConfigurationVersion(context.Background()); err != nil {
 				t.Fatal(err)
 			}
 			next := assembleInstance(t, a, tc.next)

@@ -40,14 +40,14 @@ func newBlockedOpenRig(t *testing.T) *blockedOpenRig {
 		t.Fatal(err)
 	}
 	r.w.OnTransition(func() {
-		if !r.w.IsOpen() {
+		if !r.w.IsOpen(context.Background()) {
 			b.AttachPaseHandlerProvider(nil)
 			return
 		}
 		r.enteredOnce.Do(func() { close(r.entered) })
 		<-r.release
 		// As the node's hook: what the window stands at now decides.
-		if r.w.IsOpen() {
+		if r.w.IsOpen(context.Background()) {
 			b.attachSharedPaseHandler(pake3ReplyHandler{})
 		}
 	})
@@ -56,7 +56,7 @@ func newBlockedOpenRig(t *testing.T) *blockedOpenRig {
 	t.Cleanup(r.releaseHook)
 	go func() { r.opened <- r.w.OpenOwnWindow(context.Background(), 0) }()
 	<-r.entered
-	if !r.w.IsOpen() {
+	if !r.w.IsOpen(context.Background()) {
 		t.Fatal("the window does not read as open while its hook runs")
 	}
 	return r

@@ -257,9 +257,7 @@ func (b *Bridge) Start(ctx context.Context) error {
 	// Before the serve goroutines start: the first datagram they hand to
 	// a handler runs under the serve context, not under the fallback
 	// that never ends (review II, W2-conc-09).
-	b.mu.Lock()
-	b.handlerCtx = serveCtx
-	b.mu.Unlock()
+	b.setServeContext(serveCtx)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -606,7 +604,7 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	b.tcpServeDone = nil
 	b.serveCancel = nil
 	b.serveDone = nil
-	// handlerCtx stays: the serve context, cancelled below. A handler
+	// The handler context stays: the serve context, cancelled below. A handler
 	// the ordered pool still dispatches after this point runs under a
 	// cancelled context instead of one that never ends.
 	b.pumpCancel = nil
@@ -870,6 +868,16 @@ func (b *Bridge) handlerBase() (context.Context, error) {
 	return context.WithoutCancel(derived), nil
 }
 
+// setServeContext installs the run's serve context and its values
+// ([serveContexts]).
+func (b *Bridge) setServeContext(serveCtx context.Context) {
+	values := context.WithoutCancel(serveCtx)
+	b.mu.Lock()
+	b.serve.handler = serveCtx
+	b.serve.values.Store(&values)
+	b.mu.Unlock()
+}
+
 // handlerContext returns the context every IM/SC handler call runs
 // under: the serve context of the current run, set before the serve
 // goroutines start and left in place — cancelled — by Stop. Returns
@@ -878,8 +886,8 @@ func (b *Bridge) handlerBase() (context.Context, error) {
 func (b *Bridge) handlerContext() context.Context {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
-	if b.handlerCtx != nil {
-		return b.handlerCtx
+	if b.serve.handler != nil {
+		return b.serve.handler
 	}
 	return context.Background()
 }
@@ -888,7 +896,14 @@ func (b *Bridge) handlerContext() context.Context {
 // (context.WithoutCancel): the host's values ([Config].HandlerContext)
 // for work that runs to its end even once Stop has cancelled the run —
 // a store write, a disconnect, an mDNS withdrawal, a fail-safe rollback.
-// What bounds such work is its own timeout, never the run (#814).
+// What bounds such work is its own timeout, never the run (#814). It
+// takes no lock: a caller may hold b.mu. Before the first Start it is
+// context.Background.
+//
+//nolint:contextcheck // the run's values, never a caller's: before the first Start there is no run, and context.Background stands in for it
 func (b *Bridge) runValues() context.Context {
-	return context.WithoutCancel(b.handlerContext())
+	if v := b.serve.values.Load(); v != nil {
+		return *v
+	}
+	return context.Background()
 }

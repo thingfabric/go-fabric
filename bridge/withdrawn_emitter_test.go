@@ -31,7 +31,7 @@ func TestRemovedServerEmitsIntoNoEventLog(t *testing.T) {
 		defer cancel()
 		logged := func() int { return len(b.eventLog.Query(7, bsdef.ClusterID, bsdef.EventStateChange, 0)) }
 
-		if err := srv.EmitEvent(bsdef.EventStateChange, bsdef.StateChangeEvent{StateValue: true}); err != nil {
+		if err := srv.EmitEvent(context.Background(), bsdef.EventStateChange, bsdef.StateChangeEvent{StateValue: true}); err != nil {
 			t.Fatalf("EmitEvent on the mounted server: %v", err)
 		}
 		if n := logged(); n != 1 {
@@ -42,7 +42,7 @@ func TestRemovedServerEmitsIntoNoEventLog(t *testing.T) {
 		if err := b.Reassemble(ctx); err != nil {
 			t.Fatalf("the Reassemble removing the server: %v", err)
 		}
-		if err := srv.EmitEvent(bsdef.EventStateChange, bsdef.StateChangeEvent{StateValue: false}); !errors.Is(err, specserver.ErrNotMounted) {
+		if err := srv.EmitEvent(context.Background(), bsdef.EventStateChange, bsdef.StateChangeEvent{StateValue: false}); !errors.Is(err, specserver.ErrNotMounted) {
 			t.Fatalf("EmitEvent on the removed server: %v, want ErrNotMounted", err)
 		}
 		if n := logged(); n != 1 {
@@ -53,7 +53,7 @@ func TestRemovedServerEmitsIntoNoEventLog(t *testing.T) {
 		if err := b.Reassemble(ctx); err != nil {
 			t.Fatalf("the Reassemble adding the server back: %v", err)
 		}
-		if err := srv.EmitEvent(bsdef.EventStateChange, bsdef.StateChangeEvent{StateValue: true}); err != nil {
+		if err := srv.EmitEvent(context.Background(), bsdef.EventStateChange, bsdef.StateChangeEvent{StateValue: true}); err != nil {
 			t.Fatal(err)
 		}
 		if n := logged(); n != 2 {

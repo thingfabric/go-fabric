@@ -97,7 +97,7 @@ func (b *Bridge) triggerCommissioningReannounce(datatype.SessionID) {
 	advertiser := b.advertiser
 	svc, instance := b.commissioningService, b.commissioningInstanceName
 	timeout := b.cfg.AdvertiseTimeout
-	base := b.handlerCtx
+	base := b.serve.handler
 	run := started && advertiser != nil && instance != ""
 	if run {
 		b.reannounces.Add(1)

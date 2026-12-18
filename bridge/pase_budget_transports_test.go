@@ -127,7 +127,7 @@ func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 	// The last failure of the budget arrives over UDP and engages the
 	// lockout, which starts the counter over (engagePaseLockout).
 	for b.gate.attempts() < paseMaxErrors-1 {
-		b.recordFailedAttempt(attemptPASEPairing)
+		b.recordFailedAttempt(context.Background(), attemptPASEPairing)
 	}
 	if _, err := udp.WriteToUDP(pbkdfParamRequest(0xA001, 0x104), bridgeAddr); err != nil {
 		t.Fatal(err)

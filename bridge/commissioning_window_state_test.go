@@ -34,16 +34,16 @@ func TestWindowDoesNotOpenWhileBlocked(t *testing.T) {
 			w.SetBlocked(ctx, errors.New("attestation unavailable"))
 			return 0, nil
 		})
-		if err := w.OpenOwnWindow(context.Background(), 0); !errors.Is(err, ErrCommissioningBlocked) || w.IsOpen() {
-			t.Fatalf("OpenOwnWindow: err=%v open=%v, want ErrCommissioningBlocked and closed", err, w.IsOpen())
+		if err := w.OpenOwnWindow(context.Background(), 0); !errors.Is(err, ErrCommissioningBlocked) || w.IsOpen(context.Background()) {
+			t.Fatalf("OpenOwnWindow: err=%v open=%v, want ErrCommissioningBlocked and closed", err, w.IsOpen(context.Background()))
 		}
 	})
 	t.Run("administrator's window", func(t *testing.T) {
 		t.Parallel()
 		w := NewDisarmedWindowForTest()
 		w.SetFailSafeCheckerForTest(blockingFailSafe{w})
-		if err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600}); !errors.Is(err, ErrCommissioningBlocked) || w.IsOpen() {
-			t.Fatalf("OpenWindow: err=%v open=%v, want ErrCommissioningBlocked and closed", err, w.IsOpen())
+		if err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600}); !errors.Is(err, ErrCommissioningBlocked) || w.IsOpen(context.Background()) {
+			t.Fatalf("OpenWindow: err=%v open=%v, want ErrCommissioningBlocked and closed", err, w.IsOpen(context.Background()))
 		}
 	})
 }
@@ -75,8 +75,8 @@ func TestWindowDoesNotOpenAfterAStopDuringTheOpen(t *testing.T) {
 		if err := open(); !errors.Is(err, ErrStopped) || errors.Is(err, ErrCommissioningBlocked) {
 			t.Fatalf("open = %v, want ErrStopped alone", err)
 		}
-		if w.IsOpen() || w.IsOwnWindow() || hooks != 0 {
-			t.Fatalf("after the refused open: open=%v own=%v hooks=%d, want closed and none", w.IsOpen(), w.IsOwnWindow(), hooks)
+		if w.IsOpen(context.Background()) || w.IsOwnWindow() || hooks != 0 {
+			t.Fatalf("after the refused open: open=%v own=%v hooks=%d, want closed and none", w.IsOpen(context.Background()), w.IsOwnWindow(), hooks)
 		}
 	}
 	t.Run("own window", func(t *testing.T) {
@@ -137,8 +137,8 @@ func TestStoppedWindowReadsClosed(t *testing.T) {
 	hooks := 0
 	w.OnTransition(func() { hooks++ })
 	w.stopTimer()
-	if w.IsOpen() || w.IsOwnWindow() {
-		t.Fatalf("after the stop: open=%v own=%v, want closed", w.IsOpen(), w.IsOwnWindow())
+	if w.IsOpen(context.Background()) || w.IsOwnWindow() {
+		t.Fatalf("after the stop: open=%v own=%v, want closed", w.IsOpen(context.Background()), w.IsOwnWindow())
 	}
 	if hooks != 0 {
 		t.Fatalf("the stop ran %d transition hooks, want none", hooks)

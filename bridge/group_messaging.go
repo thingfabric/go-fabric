@@ -253,7 +253,7 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.
 		// db021da0; Datasource.ts:1456-1457, :1319 →
 		// BehaviorBacking.ts:434-437 → ProtocolService.ts:120-130).
 		var outcome im.GroupWriteOutcome
-		b.holdWrite(writeScopeOf(req), func() []im.WriteResult {
+		b.holdWrite(gctx, writeScopeOf(req), func() []im.WriteResult {
 			outcome = im.HandleGroupWrite(gctx, dispatcher, subject, req)
 			return outcome.Results
 		})

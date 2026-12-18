@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"context"
 	"errors"
 	"sync/atomic"
 	"testing"
@@ -54,7 +55,7 @@ func TestReporterUnderWriterPressure(t *testing.T) {
 	t.Parallel()
 	b := newUnstartedBridge(t)
 	var hooked atomic.Int32
-	b.SetOnEvent(func(im.EventRecord) {
+	b.SetOnEvent(func(context.Context, im.EventRecord) {
 		hooked.Add(1)
 		if !b.reports.locksFree() {
 			t.Error("event hook called with a reporter lock held")
@@ -63,7 +64,7 @@ func TestReporterUnderWriterPressure(t *testing.T) {
 	const subID = uint32(7)
 	underWriterPressure(t, b, func() {
 		for range 3 {
-			b.EmitEvent(1, 0x0045, 0, nil, contract.EventPriorityInfo)
+			b.EmitEvent(context.Background(), 1, 0x0045, 0, nil, contract.EventPriorityInfo)
 		}
 		b.reports.storeTarget(subID, subTarget{sessionID: 3, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}})
 		b.noteSubscriptionSendError(subID, "report", errors.New("send"))

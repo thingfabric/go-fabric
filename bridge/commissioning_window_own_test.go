@@ -35,10 +35,10 @@ func TestOwnWindow_OpenReadsNotOpenButIsOpen(t *testing.T) {
 		if err := w.OpenOwnWindow(context.Background(), 0); err != nil {
 			t.Fatal(err)
 		}
-		if !w.IsOpen() || !w.IsOwnWindow() {
-			t.Fatalf("IsOpen=%v IsOwnWindow=%v after OpenOwnWindow", w.IsOpen(), w.IsOwnWindow())
+		if !w.IsOpen(context.Background()) || !w.IsOwnWindow() {
+			t.Fatalf("IsOpen=%v IsOwnWindow=%v after OpenOwnWindow", w.IsOpen(context.Background()), w.IsOwnWindow())
 		}
-		if snap := w.CurrentWindow(); snap.Status != admdef.CommissioningWindowStatusWindowNotOpen || !snap.AdminFabricIsNull || !snap.AdminVendorIsNull {
+		if snap := w.CurrentWindow(context.Background()); snap.Status != admdef.CommissioningWindowStatusWindowNotOpen || !snap.AdminFabricIsNull || !snap.AdminVendorIsNull {
 			t.Fatalf("CurrentWindow = %+v; the node's own window reads WindowNotOpen", snap)
 		}
 		if got := w.RequestedDurationSeconds(); got != 0xFFFF {
@@ -52,7 +52,7 @@ func TestOwnWindow_OpenReadsNotOpenButIsOpen(t *testing.T) {
 			t.Errorf("transitions = %d, want 2", transitions.Load())
 		}
 		w.EndCommissioning()
-		if w.IsOpen() || w.IsOwnWindow() {
+		if w.IsOpen(context.Background()) || w.IsOwnWindow() {
 			t.Fatal("CommissioningComplete must close the node's own window")
 		}
 		if transitions.Load() != 3 {
@@ -81,7 +81,7 @@ func TestOwnWindow_TimerClosesIt(t *testing.T) {
 		w := bridge.NewDisarmedWindowForTest()
 		closed := make(chan struct{}, 2)
 		w.OnTransition(func() {
-			if !w.IsOpen() {
+			if !w.IsOpen(context.Background()) {
 				closed <- struct{}{}
 			}
 		})
@@ -93,7 +93,7 @@ func TestOwnWindow_TimerClosesIt(t *testing.T) {
 		case <-time.After(2 * time.Second):
 			t.Fatal("the node's own window did not close on its timeout")
 		}
-		if w.IsOpen() {
+		if w.IsOpen(context.Background()) {
 			t.Fatal("still open after the timeout")
 		}
 	})
@@ -109,13 +109,13 @@ func TestOwnWindow_AdministratorReplacesIt(t *testing.T) {
 		if err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 180}); err != nil {
 			t.Fatalf("an administrator's window must replace the node's own, got %v", err)
 		}
-		if w.IsOwnWindow() || w.CurrentWindow().Status != admdef.CommissioningWindowStatusEnhancedWindowOpen {
-			t.Fatalf("after replacement: own=%v status=%v", w.IsOwnWindow(), w.CurrentWindow().Status)
+		if w.IsOwnWindow() || w.CurrentWindow(context.Background()).Status != admdef.CommissioningWindowStatusEnhancedWindowOpen {
+			t.Fatalf("after replacement: own=%v status=%v", w.IsOwnWindow(), w.CurrentWindow(context.Background()).Status)
 		}
 		// The replaced window's timer must not close the administrator's.
 		time.Sleep(60 * time.Millisecond) // past the replaced timer, on the bubble's virtual clock
 		synctest.Wait()
-		if !w.IsOpen() {
+		if !w.IsOpen(context.Background()) {
 			t.Fatal("the replaced own window's timer closed the administrator's window")
 		}
 		// The node's own window does not replace an administrator's.
@@ -155,7 +155,7 @@ func TestOwnWindow_RevokeCommissioningClosesIt(t *testing.T) {
 		if _, err := ac.MatterInvoke(caseCtx, revoke, nil); err != nil {
 			t.Fatalf("Revoke of the node's own window = %v, want success", err)
 		}
-		if w.IsOpen() {
+		if w.IsOpen(context.Background()) {
 			t.Fatal("RevokeCommissioning left the node's own window open")
 		}
 	})

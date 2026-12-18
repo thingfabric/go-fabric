@@ -336,7 +336,7 @@ func (b *Bridge) bindEstablishedSession(src net.Addr, h any) {
 	}
 	if sid, ok := rep.establishedSession(); ok && sid != 0 {
 		b.bindSessionRoute(sid, src)
-		b.recordSessionsOpen()
+		b.recordSessionsOpen(b.runValues())
 	}
 }
 
@@ -419,7 +419,7 @@ func (b *Bridge) SessionClosed(sessionID datatype.SessionID) {
 	b.forgetSessionTurns(sessionID)
 	b.purgeSessionState(sessionID)
 	b.unbindSessionRoute(sessionID)
-	b.recordSessionsOpen()
+	b.recordSessionsOpen(b.runValues())
 }
 
 // purgeSessionState drops everything the bridge holds for the secure

@@ -328,7 +328,7 @@ func (s *conditionSink) MatterWriteAttribute(_ context.Context, attrID datatype.
 	}
 	v, _ := s.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepadef.AttrCondition)
 	c, _ := v.(uint8)
-	err := s.srv.Set(hepadef.AttrCondition, c+1)
+	err := s.srv.Set(context.Background(), hepadef.AttrCondition, c+1)
 	if s.after != nil {
 		s.after()
 	}
@@ -568,7 +568,7 @@ func TestWrittenAttributeIsNotReportedBeforeTheWriteAdvances(t *testing.T) {
 		epID := h.endpoints[0x002D]
 		w := watchCluster(t, h, datatype.EndpointNumber(epID), hepadef.ClusterID)
 		var inside int
-		h.bridge.SetOnAttributeChange(func(_ datatype.EndpointNumber, _ datatype.ClusterID, change contract.Change) {
+		h.bridge.SetOnAttributeChange(func(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, change contract.Change) {
 			if change.Origin != contract.OriginControllerWrite {
 				return
 			}
@@ -632,7 +632,7 @@ func TestWrittenAttributeOfAServerWithoutReportViewWaitsForTheAdvance(t *testing
 		epID := h.endpoints[0x002D]
 		w := watchCluster(t, h, datatype.EndpointNumber(epID), hepadef.ClusterID)
 		var told, inside int
-		h.bridge.SetOnAttributeChange(func(_ datatype.EndpointNumber, _ datatype.ClusterID, change contract.Change) {
+		h.bridge.SetOnAttributeChange(func(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, change contract.Change) {
 			if change.Origin != contract.OriginControllerWrite {
 				return
 			}

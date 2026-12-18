@@ -144,14 +144,14 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 			for range paseMaxErrors - 1 {
 				r.abandon(t)
 			}
-			if !r.w.IsOpen() {
+			if !r.w.IsOpen(context.Background()) {
 				t.Fatalf("window closed after %d abandoned attempts, want it open until the twentieth", paseMaxErrors-1)
 			}
 			if got := r.attempts(); got != paseMaxErrors-1 {
 				t.Fatalf("failed attempts = %d, want %d", got, paseMaxErrors-1)
 			}
 			r.abandon(t)
-			if r.w.IsOpen() {
+			if r.w.IsOpen(context.Background()) {
 				t.Fatal("window still open after the twentieth abandoned attempt")
 			}
 			// Fail-safe ends are no PASE failures.
@@ -176,7 +176,7 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 			}
 			r.openOwn(t) // the node restarts its own window
 			r.abandon(t)
-			if !r.w.IsOpen() {
+			if !r.w.IsOpen(context.Background()) {
 				t.Fatal("window closed by the first attempt of a window the node opened anew")
 			}
 			if got := r.attempts(); got != 1 {
@@ -234,7 +234,7 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 			if code := resp.(gencommdef.CommissioningCompleteResponse).ErrorCode; code != gencommdef.CommissioningErrorOk {
 				t.Fatalf("CommissioningComplete = %d, want OK", code)
 			}
-			if r.w.IsOpen() {
+			if r.w.IsOpen(context.Background()) {
 				t.Fatal("window still open after the commissioning completed")
 			}
 			if got := r.attempts(); got != 0 {
@@ -251,13 +251,13 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 			r := newAttemptRig(t, newUnstartedBridge(t))
 			r.openEnhanced(t)
 			for range paseMaxErrors - 1 {
-				r.b.recordFailedAttempt(attemptPASEPairing)
+				r.b.recordFailedAttempt(context.Background(), attemptPASEPairing)
 			}
-			if got := r.w.CurrentWindow().Status; got != admdef.CommissioningWindowStatusEnhancedWindowOpen {
+			if got := r.w.CurrentWindow(context.Background()).Status; got != admdef.CommissioningWindowStatusEnhancedWindowOpen {
 				t.Fatalf("Status after %d failed pairings = %v, want Enhanced", paseMaxErrors-1, got)
 			}
-			r.b.recordFailedAttempt(attemptPASEPairing)
-			if got := r.w.CurrentWindow().Status; got != admdef.CommissioningWindowStatusWindowNotOpen {
+			r.b.recordFailedAttempt(context.Background(), attemptPASEPairing)
+			if got := r.w.CurrentWindow(context.Background()).Status; got != admdef.CommissioningWindowStatusWindowNotOpen {
 				t.Fatalf("Status after the twentieth failed pairing = %v, want Closed", got)
 			}
 		})
@@ -355,7 +355,7 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 				t.Fatal(err)
 			}
 			r.fs.ExpireFailSafe(context.Background())
-			if !r.w.IsOpen() {
+			if !r.w.IsOpen(context.Background()) {
 				t.Fatal("precondition: the window is open at the expiry")
 			}
 			if got := r.attempts(); got != 0 {
@@ -386,7 +386,7 @@ func TestCommissioningAttemptLimitPASEFailureParity(t *testing.T) {
 			if got := r.m.counter(contract.MetricPASEFailures); got != 1 {
 				t.Fatalf("MetricPASEFailures = %d, want 1", got)
 			}
-			if !r.w.IsOpen() {
+			if !r.w.IsOpen(context.Background()) {
 				t.Fatal("window closed by one failed pairing")
 			}
 		})
@@ -407,7 +407,7 @@ func TestAdministratorCommissioningAttemptLimitParity(t *testing.T) {
 			for range paseMaxErrors - 1 {
 				r.abandon(t)
 			}
-			if got := r.w.CurrentWindow().Status; got != admdef.CommissioningWindowStatusEnhancedWindowOpen {
+			if got := r.w.CurrentWindow(context.Background()).Status; got != admdef.CommissioningWindowStatusEnhancedWindowOpen {
 				t.Fatalf("Status after %d attempts = %v, want Enhanced", paseMaxErrors-1, got)
 			}
 			if code := r.arm(paseCtx(), t, 60); code != gencommdef.CommissioningErrorOk {
@@ -419,7 +419,7 @@ func TestAdministratorCommissioningAttemptLimitParity(t *testing.T) {
 				}
 				t.Fatalf("RevokeCommissioning: %v", err)
 			}
-			if got := r.w.CurrentWindow(); got.Status != admdef.CommissioningWindowStatusWindowNotOpen {
+			if got := r.w.CurrentWindow(context.Background()); got.Status != admdef.CommissioningWindowStatusWindowNotOpen {
 				t.Fatalf("Status after the revoke = %v, want Closed", got.Status)
 			}
 			if got := r.attempts(); got != 0 && !r.b.paseLockedOut() {

@@ -135,6 +135,8 @@ func (ep *Endpoint) innerClusterServers() ([]contract.ClusterServer, bool) {
 // bridgedClusterServers is the surface of a bridged endpoint that is no
 // part: Identify, the inner servers, its Descriptor and its
 // BridgedDeviceBasicInformation server.
+//
+//nolint:contextcheck // assembly-time: the availability probe is read and set with no request behind it
 func bridgedClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contract.ClusterServer {
 	// Spec §9.5 + §9.13: every bridged endpoint MUST advertise both
 	// the Descriptor cluster (DeviceTypeList containing BridgedNode +
@@ -181,7 +183,9 @@ func bridgedClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contr
 	bridged := ep.bridgedInfo()
 	if bridged != nil {
 		if ep.Availability != nil {
-			bridged.SetReachable(ep.Availability())
+			// No request: the probe is read at assembly, and a change is
+			// the host's statement ([Endpoint.SetReachable]).
+			bridged.SetReachable(context.Background(), ep.Availability())
 		}
 		// The endpoint id addresses the ReachableChanged event to the
 		// right (endpoint, cluster, event) triple.
@@ -330,7 +334,7 @@ func partClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contract
 // the final, immutable slice, and every ServerList read returns the IDs of
 // the clusters mounted on the endpoint — no duplicates, deterministic order.
 func installServerList(descriptor *mattercore.Descriptor, mounted []contract.ClusterServer) {
-	descriptor.SetServerListProvider(func() []datatype.ClusterID {
+	descriptor.SetServerListProvider(func(context.Context) []datatype.ClusterID {
 		ids := make([]datatype.ClusterID, 0, len(mounted))
 		seen := make(map[datatype.ClusterID]struct{}, len(mounted))
 		for _, srv := range mounted {
@@ -418,8 +422,8 @@ func mountGroups(ep *Endpoint, identify *mattercore.Identify, inner []contract.C
 	if !supplied && !stackClusterWanted(ep, groupsdef.ClusterID) {
 		return inner
 	}
-	srv, err := mattercore.NewGroups(mattercore.GroupsConfig{Endpoint: ep.ID, Manager: ep.groups, IdentifyTime: func() uint16 {
-		v, _ := identify.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000) // IdentifyTime
+	srv, err := mattercore.NewGroups(mattercore.GroupsConfig{Endpoint: ep.ID, Manager: ep.groups, IdentifyTime: func(ctx context.Context) uint16 {
+		v, _ := identify.MatterRead(contract.WithSubject(ctx, contract.InternalSubject()), 0x0000) // IdentifyTime
 		t, _ := v.(uint16)
 		return t
 	}})

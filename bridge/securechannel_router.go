@@ -85,7 +85,7 @@ func (b *Bridge) claimPase(key HandshakeKey) paseClaim {
 				slog.Int("exchange_id", int(expired.ExchangeID)),
 				slog.Duration("timeout", pasePairingTimeout))
 		}
-		b.recordFailedAttempt(attemptPASEPairing)
+		b.recordFailedAttempt(b.runValues(), attemptPASEPairing)
 	}
 	return paseClaimTaken
 }
@@ -123,7 +123,7 @@ func (b *Bridge) endRepeatedPairing(src net.Addr, requestHdr *message.Header, pr
 	if err := b.sendHandshakeFailureReport(src, requestHdr, proto, body, handshakePeerTimingOf(nil, b.clk().Now())); err != nil {
 		b.logger.Debug("matter.rx.sc.pase_request_repeated.status_report_send_failed", slog.Any("err", err))
 	}
-	b.recordFailedAttempt(attemptPASEPairing)
+	b.recordFailedAttempt(b.runValues(), attemptPASEPairing)
 	b.releasePaseInFlight(key)
 	b.releaseHandshake(src, key)
 }

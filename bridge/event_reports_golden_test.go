@@ -54,10 +54,10 @@ func goldenEventRequests() ([]im.ConcreteEventPath, []im.EventMinimumNumber) {
 // emitGoldenEvents fills b's log: StartUp twice, an AccessControl entry
 // change of fabric 1 and one of fabric 2.
 func emitGoldenEvents(b *Bridge) {
-	b.EmitEvent(0, 0x0028, 0x00, nil, contract.EventPriorityCritical)
-	b.EmitEvent(0, 0x001F, 0x00, core.AccessControlEntryChangedEvent{ChangeType: 1, FabricIndex: 1}, contract.EventPriorityInfo)
-	b.EmitEvent(0, 0x001F, 0x00, core.AccessControlEntryChangedEvent{ChangeType: 2, FabricIndex: 2}, contract.EventPriorityInfo)
-	b.EmitEvent(0, 0x0028, 0x00, nil, contract.EventPriorityCritical)
+	b.EmitEvent(context.Background(), 0, 0x0028, 0x00, nil, contract.EventPriorityCritical)
+	b.EmitEvent(context.Background(), 0, 0x001F, 0x00, core.AccessControlEntryChangedEvent{ChangeType: 1, FabricIndex: 1}, contract.EventPriorityInfo)
+	b.EmitEvent(context.Background(), 0, 0x001F, 0x00, core.AccessControlEntryChangedEvent{ChangeType: 2, FabricIndex: 2}, contract.EventPriorityInfo)
+	b.EmitEvent(context.Background(), 0, 0x0028, 0x00, nil, contract.EventPriorityCritical)
 }
 
 // goldenACL is fabric 1 with View, fabric 2 with Administer.

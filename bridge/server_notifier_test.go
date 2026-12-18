@@ -29,13 +29,13 @@ type notifyingServer struct {
 
 	mu     sync.Mutex
 	value  uint8
-	cbs    map[int]func()
+	cbs    map[int]func(context.Context)
 	next   int
 	active int
 }
 
 func newNotifyingServer(id uint32) *notifyingServer {
-	return &notifyingServer{id: id, cbs: map[int]func(){}}
+	return &notifyingServer{id: id, cbs: map[int]func(context.Context){}}
 }
 
 func (s *notifyingServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
@@ -62,7 +62,7 @@ func (s *notifyingServer) MatterDescribe() contract.ClusterDescription {
 	return d
 }
 
-func (s *notifyingServer) OnMatterValueChanged(cb func()) func() {
+func (s *notifyingServer) OnMatterValueChanged(cb func(context.Context)) func() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	k := s.next
@@ -83,13 +83,13 @@ func (s *notifyingServer) OnMatterValueChanged(cb func()) func() {
 func (s *notifyingServer) set(v uint8) {
 	s.mu.Lock()
 	s.value = v
-	cbs := make([]func(), 0, len(s.cbs))
+	cbs := make([]func(context.Context), 0, len(s.cbs))
 	for _, cb := range s.cbs {
 		cbs = append(cbs, cb)
 	}
 	s.mu.Unlock()
 	for _, cb := range cbs {
-		cb()
+		cb(context.Background())
 	}
 }
 

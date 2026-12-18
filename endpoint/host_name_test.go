@@ -4,6 +4,7 @@
 package endpoint
 
 import (
+	"context"
 	"strings"
 	"testing"
 )
@@ -17,21 +18,21 @@ func TestHostName(t *testing.T) {
 	if got := e.NodeLabel(); got != "spec" {
 		t.Fatalf("NodeLabel %q", got)
 	}
-	if !e.SetHostName("host") || e.NodeLabel() != "host" {
+	if !e.SetHostName(context.Background(), "host") || e.NodeLabel() != "host" {
 		t.Errorf("host name not served: %q", e.NodeLabel())
 	}
 	if len(written) != 0 {
 		t.Errorf("a host name was handed to the persist hook: %v", written)
 	}
-	if err := e.SetNodeLabel("written"); err != nil {
+	if err := e.SetNodeLabel(context.Background(), "written"); err != nil {
 		t.Fatalf("SetNodeLabel: %v", err)
 	}
-	if e.SetHostName("later") || e.NodeLabel() != "written" {
+	if e.SetHostName(context.Background(), "later") || e.NodeLabel() != "written" {
 		t.Errorf("a host name won over a written label: %q", e.NodeLabel())
 	}
 	long := strings.Repeat("x", 40)
 	f := &Endpoint{}
-	f.SetHostName(long)
+	f.SetHostName(context.Background(), long)
 	if got := f.NodeLabel(); len(got) != labelMaxBytes {
 		t.Errorf("host name not capped: %d bytes", len(got))
 	}

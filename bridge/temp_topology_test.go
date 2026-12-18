@@ -26,7 +26,7 @@ import (
 // notifier wiring without a device behind it.
 type fakeTempSource struct {
 	mu    sync.Mutex
-	cbs   []func()
+	cbs   []func(context.Context)
 	value float64
 }
 
@@ -40,13 +40,13 @@ func (*fakeTempSource) MatterMeasurementClass() contract.MeasurementClass {
 	return contract.MeasurementTemperature
 }
 
-func (s *fakeTempSource) MatterFloatValue() (float64, bool) {
+func (s *fakeTempSource) MatterFloatValue(context.Context) (float64, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.value, true
 }
 
-func (s *fakeTempSource) OnMatterValueChanged(cb func()) func() {
+func (s *fakeTempSource) OnMatterValueChanged(cb func(context.Context)) func() {
 	if cb == nil {
 		return func() {}
 	}

@@ -446,7 +446,7 @@ func (b *Bridge) kickForLiveness(hdr *message.Header, proto message.ProtocolHead
 	kicked := tracker.kickForLiveness(hdr.SessionID, proto.ExchangeID, !proto.Initiator, hdr.MessageCounter, b.clk().Now(), active, threshold,
 		func(dest net.Addr, datagram []byte) error { return sendVia(listener, dest, datagram) })
 	if kicked {
-		b.count(contract.MetricMRPRetransmits)
+		b.countRun(contract.MetricMRPRetransmits)
 	}
 	return kicked
 }
@@ -703,7 +703,7 @@ func (b *Bridge) tickOutboundReliable(outbound *outboundReliableTracker, now tim
 	for _, r := range results {
 		if r.Err == nil {
 			// A retransmission sent.
-			b.count(contract.MetricMRPRetransmits)
+			b.countRun(contract.MetricMRPRetransmits)
 			if r.SessionID != 0 {
 				fabricIndex := b.resolveSessionFabric(r.SessionID)
 				if fabricIndex != 0 && fabricIndex != endpointpkg.FabricIndexUnresolvable && !slices.Contains(retransmitted, fabricIndex) {

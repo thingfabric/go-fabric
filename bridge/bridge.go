@@ -624,7 +624,7 @@ type Bridge struct {
 	// wiring is the wiring of the host's change notifiers to the
 	// subscriptions ([changeWiring]), a state component.
 	wiring      changeWiring
-	handlerCtx  context.Context // cancelled at Stop so in-flight IM handlers unwind
+	serve       serveContexts // the run's handler context and its values
 	serveCancel context.CancelFunc
 	serveDone   chan struct{}
 	pumpCancel  context.CancelFunc // optional; nil when no AckTracker wired
@@ -717,7 +717,7 @@ type Bridge struct {
 	// successful Reassemble with the bridged-endpoint count (excluding
 	// the root). Wired by the daemon to publish
 	// `matter.endpoint_assembled` over the WebSocket hub. Nil safe.
-	onReassembled func(endpointCount int)
+	onReassembled func(ctx context.Context, endpointCount int)
 
 	// onFabricRemoved, when non-nil, fires after the
 	// OperationalCredentials cluster successfully drops a fabric
@@ -728,11 +728,11 @@ type Bridge struct {
 	// onAttributeChange, when set, hears every change a cluster server's
 	// AttributeChangeNotifier reports (wireAttributeNotifiers).
 	// Atomic: a change fires on its own goroutine, b.mu possibly held.
-	onAttributeChange atomic.Pointer[func(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, change contract.Change)]
+	onAttributeChange atomic.Pointer[func(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, change contract.Change)]
 
 	// onEvent, when set, hears every event EmitEvent recorded
 	// (SetOnEvent). Atomic: an event fires on the emitter's goroutine.
-	onEvent atomic.Pointer[func(im.EventRecord)]
+	onEvent atomic.Pointer[func(ctx context.Context, rec im.EventRecord)]
 
 	// unsecuredCounter generates monotonic MessageCounter values for
 	// SessionID==0 replies (PASE / commissioning chatter pre-CASE).
@@ -1269,9 +1269,9 @@ func (b *Bridge) endpointCount() int {
 // inside dispatch; the handler discards the result so the receive
 // loop never stalls.
 //
-// Cancellation: dispatch runs under [Bridge.handlerCtx] which the
+// Cancellation: dispatch runs under [serveContexts].handler which the
 // serve goroutine derives from its own context at Start. A Stop()
-// cancels handlerCtx so any blocked IM handler unwinds promptly.
+// cancels it so any blocked IM handler unwinds promptly.
 func (b *Bridge) handleDatagram(buf []byte, src *net.UDPAddr) {
 	ctx := b.handlerContext()
 	_ = b.receive(ctx, buf, b.udpConn(src))
@@ -1298,4 +1298,16 @@ func (b *Bridge) ControllerRTT() MRPRTTStats {
 		return MRPRTTStats{}
 	}
 	return b.outboundReliable.RTTStats()
+}
+
+// serveContexts is the context of the current run, a state component
+// (ADR 0005): handler, the serve context every IM/SC handler call runs
+// under — set before the serve goroutines start, guarded by Bridge.mu,
+// cancelled at Stop so in-flight handlers unwind and left in place — and
+// values, handler without its cancellation, stored with it so
+// [Bridge.runValues] reads it without Bridge.mu: a metrics count or a
+// notification under the bridge's lock cannot wait on it.
+type serveContexts struct {
+	handler context.Context
+	values  atomic.Pointer[context.Context]
 }

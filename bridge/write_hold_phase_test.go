@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -56,7 +57,7 @@ func TestHeldChangeAdvancesOncePerAttributeData(t *testing.T) {
 				b.wiring.holdTable().holdPaths(ep, mgr, []im.ConcreteAttributePath{other})
 			}
 			before := ep.ClusterDataVersion(datatype.ClusterID(cluster))
-			b.settleWrite(scope, recordOf(ok))
+			b.settleWrite(context.Background(), scope, recordOf(ok))
 			if got := ep.ClusterDataVersion(datatype.ClusterID(cluster)) - before; got != datatype.DataVersion(tc.want) {
 				t.Errorf("%s: the held change advanced the cluster %d times, want %d", tc.name, got, tc.want)
 			}
@@ -88,13 +89,13 @@ func TestHoldOutsideAnAttributeDataFollowsTheRecord(t *testing.T) {
 		b.wiring.holdTable().begin(scope)
 		n := b.wiring.holdTable().beginAttributeData(written)
 		b.wiring.holdTable().noteAttributeData(n, ok)
-		b.settleWrite(scope, recordOf(ok))
+		b.settleWrite(context.Background(), scope, recordOf(ok))
 
 		// A group write numbers none.
 		b.wiring.holdTable().begin(scope)
 		b.wiring.holdTable().holdPaths(ep, mgr, []im.ConcreteAttributePath{other})
 		before := ep.ClusterDataVersion(datatype.ClusterID(cluster))
-		b.settleWrite(scope, recordOf(ok))
+		b.settleWrite(context.Background(), scope, recordOf(ok))
 		if got := ep.ClusterDataVersion(datatype.ClusterID(cluster)) - before; got != 0 {
 			t.Errorf("a change held outside any attribute data advanced the cluster %d times, want 0 (the record changed it)", got)
 		}
@@ -147,7 +148,7 @@ func TestQuieterHeldInTwoAttributeDataAdvancesOnce(t *testing.T) {
 		r.src.setPower(20) // held again in one that did not
 		r.b.wiring.holdTable().noteAttributeData(second, nil)
 		v0 := r.version()
-		r.b.settleWrite(scope, recordOf(ok))
+		r.b.settleWrite(context.Background(), scope, recordOf(ok))
 		if got := r.version() - v0; got != 1 {
 			t.Fatalf("the quieter change advanced the cluster %d times, want 1", got)
 		}
@@ -225,9 +226,9 @@ func TestUnattributedHeldChangeAdvancesOnce(t *testing.T) {
 		b.wiring.holdTable().holdPaths(ep, mgr, []im.ConcreteAttributePath{other})
 		b.wiring.holdTable().noteAttributeData(pb, ok)
 		b.wiring.holdTable().noteAttributeData(pa, ok)
-		b.settleWrite(scopeB, recordOf(ok))
+		b.settleWrite(context.Background(), scopeB, recordOf(ok))
 		before := ep.ClusterDataVersion(datatype.ClusterID(cluster))
-		b.settleWrite(scopeA, recordOf(ok))
+		b.settleWrite(context.Background(), scopeA, recordOf(ok))
 		if got := ep.ClusterDataVersion(datatype.ClusterID(cluster)) - before; got != 1 {
 			t.Fatalf("the unattributed held change advanced the cluster %d times, want 1", got)
 		}

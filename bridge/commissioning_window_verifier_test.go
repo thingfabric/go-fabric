@@ -200,7 +200,7 @@ func TestCommissioningWindow_InstallError_RevokesAndReturnsError(t *testing.T) {
 		t.Errorf("OpenWindow error = %v, want wrapping %v", err, installErr)
 	}
 
-	if snap := w.CurrentWindow(); snap.Status != admdef.CommissioningWindowStatusWindowNotOpen {
+	if snap := w.CurrentWindow(context.Background()); snap.Status != admdef.CommissioningWindowStatusWindowNotOpen {
 		t.Errorf("Status after install error = %v, want Closed", snap.Status)
 	}
 }

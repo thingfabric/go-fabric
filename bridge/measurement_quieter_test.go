@@ -338,7 +338,7 @@ func TestProjectedElectricalReadingsAreReported(t *testing.T) {
 // fakeLowBat is a battery's LOWBAT reading that notifies its changes.
 type fakeLowBat struct {
 	mu  sync.Mutex
-	cbs []func()
+	cbs []func(context.Context)
 	low bool
 }
 
@@ -346,13 +346,13 @@ func (*fakeLowBat) MatterMeasurementClass() contract.MeasurementClass {
 	return contract.MeasurementBattery
 }
 
-func (f *fakeLowBat) MatterBoolValue() (value, observed bool) {
+func (f *fakeLowBat) MatterBoolValue(context.Context) (value, observed bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.low, true
 }
 
-func (f *fakeLowBat) OnMatterValueChanged(cb func()) func() {
+func (f *fakeLowBat) OnMatterValueChanged(cb func(context.Context)) func() {
 	f.mu.Lock()
 	f.cbs = append(f.cbs, cb)
 	f.mu.Unlock()
@@ -362,10 +362,10 @@ func (f *fakeLowBat) OnMatterValueChanged(cb func()) func() {
 func (f *fakeLowBat) set(low bool) {
 	f.mu.Lock()
 	f.low = low
-	cbs := append([]func(){}, f.cbs...)
+	cbs := append([]func(context.Context){}, f.cbs...)
 	f.mu.Unlock()
 	for _, cb := range cbs {
-		cb()
+		cb(context.Background())
 	}
 }
 
