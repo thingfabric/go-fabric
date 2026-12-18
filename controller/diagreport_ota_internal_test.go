@@ -56,3 +56,31 @@ func TestOTACutOncePerKey(t *testing.T) {
 		t.Errorf("%d cuts after the run ended, want 3", calls)
 	}
 }
+
+// otaLifeKey is a value New's context carries.
+type otaLifeKey struct{}
+
+// TestOTACutUnderControllerLifetime: an update's report the recorder cuts
+// on its own runs under New's values, and a lifetime Close already ended
+// does not end it (issue 814).
+func TestOTACutUnderControllerLifetime(t *testing.T) {
+	t.Parallel()
+	life, end := context.WithCancel(context.WithValue(context.Background(), otaLifeKey{}, "daemon"))
+	end()
+	type cutUnder struct {
+		value string
+		err   error
+	}
+	got := make(chan cutUnder, 1)
+	rec := &otaRecorder{c: &Controller{life: life}, pending: map[diagrecord.OTAKey]bool{}}
+	rec.report = func(ctx context.Context, _ diagrecord.OTAKey) error {
+		v, _ := ctx.Value(otaLifeKey{}).(string)
+		got <- cutUnder{v, ctx.Err()}
+		return nil
+	}
+	rec.cut(diagrecord.OTAKey{Node: 1})
+	rec.wg.Wait()
+	if c := <-got; c.value != "daemon" || c.err != nil {
+		t.Fatalf("cut under value %q, err %v; want New's %q and no end", c.value, c.err, "daemon")
+	}
+}

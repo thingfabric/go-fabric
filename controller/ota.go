@@ -86,6 +86,7 @@ func (c *Controller) openOTA(ctx context.Context, cfg Config) error {
 		images = softwareupdate.NewImages(softwareupdate.ImagesConfig{Logger: c.log})
 	}
 	mgr, err := updates.New(updates.Config{
+		Values:   c.life,
 		Registry: c.reg, Images: images, FabricIndex: c.fabricIndex(), ProviderNodeID: c.fabric.RootNodeID, ProviderEndpoint: OTAProviderEndpoint,
 		VendorID: c.fabric.RootVendorID, Armer: c.armer,
 		SessionID: func(p client.PeerAddress) (datatype.SessionID, bool) {

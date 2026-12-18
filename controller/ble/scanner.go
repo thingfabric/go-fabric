@@ -424,7 +424,7 @@ func (s *Scanner) reconcileScan(ctx context.Context, starting bool) error {
 			s.finishLocked(w, err)
 		}
 	} else {
-		s.log.Warn("matter.ble.scan.stop_failed", slog.Any("err", err))
+		s.log.WarnContext(ctx, "matter.ble.scan.stop_failed", slog.Any("err", err))
 	}
 	if starting {
 		return err

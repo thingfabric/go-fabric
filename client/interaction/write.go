@@ -176,7 +176,7 @@ func (c *Interaction) Write(ctx context.Context, writes []WriteRequest, opts Wri
 			return nil, err
 		}
 	}
-	c.log.Debug("matter.controller.interaction.write", slog.Int("attributes", len(req.Writes)), slog.Bool("timed", req.TimedRequest), slog.Int("chunks", len(chunks)))
+	c.log.DebugContext(ctx, "matter.controller.interaction.write", slog.Int("attributes", len(req.Writes)), slog.Bool("timed", req.TimedRequest), slog.Int("chunks", len(chunks)))
 	if req.SuppressResponse {
 		payload, err := encodeWrite(chunks[0], how)
 		if err != nil {

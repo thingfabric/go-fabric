@@ -52,6 +52,11 @@ func assertTarget(t softwareupdate.Target) error {
 
 // Config configures a [Manager]. The controller builds it (controller.Config.OTA).
 type Config struct {
+	// Values is the parent of the manager's lifetime: only its values
+	// count (context.WithoutCancel), [Manager.Close] ends the lifetime;
+	// nil is context.Background(). The controller passes its own
+	// lifetime, which carries New's values.
+	Values context.Context
 	// Registry holds the nodes the manager updates (required).
 	Registry *client.Registry
 	// Images is the image store and the ledger lookups (required).
@@ -504,7 +509,11 @@ func New(cfg Config) (*Manager, error) {
 		attempts: attempts,
 	}
 	m.deps = liveDeps{m}
-	m.life, m.stopLife = context.WithCancel(context.Background())
+	parent := cfg.Values
+	if parent == nil {
+		parent = context.Background()
+	}
+	m.life, m.stopLife = context.WithCancel(context.WithoutCancel(parent))
 	m.saveCtx = context.WithoutCancel(m.life)
 	if m.rand == nil {
 		m.rand = rand.Float64

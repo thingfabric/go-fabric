@@ -233,7 +233,7 @@ func CommissioningRace[W any](ctx context.Context, transports []Transport, opts 
 		if m == nil {
 			return true
 		}
-		s.log.Info("matter.controller.discovery.passing_over", slog.String("device", c.Device.InstanceID), slog.String("reason", m.Facet),
+		s.log.InfoContext(ctx, "matter.controller.discovery.passing_over", slog.String("device", c.Device.InstanceID), slog.String("reason", m.Facet),
 			slog.Int("offered", int(m.Advertised)), slog.Int("expected", int(m.Payload)))
 		return false
 	}

@@ -262,11 +262,11 @@ func (f *flow) configureNetworkWifi(ctx context.Context) (stepResult, error) {
 	if f.data.networkFeatures != nil && f.data.networkStatus != nil {
 		fm, nets := f.rootNetwork()
 		if fm&uint32(netcomm.FeatureWiFiNetworkInterface) == 0 {
-			f.log.Debug("matter.controller.commissioning.no_wifi_interface")
+			f.log.DebugContext(ctx, "matter.controller.commissioning.no_wifi_interface")
 			return stepSkipped, nil
 		}
 		if len(nets) > 0 && nets[0].Connected {
-			f.log.Debug("matter.controller.commissioning.wifi_already_connected")
+			f.log.DebugContext(ctx, "matter.controller.commissioning.wifi_already_connected")
 			f.data.successfullyConnected = true
 			return stepSkipped, nil
 		}
@@ -300,7 +300,7 @@ func (f *flow) configureNetworkWifi(ctx context.Context) (stepResult, error) {
 			f.noteScan(scan.NetworkingStatus, n, &matched)
 		}
 		if hint != "" {
-			f.log.Warn("matter.controller.commissioning.wifi_scan", slog.String("ssid", wifi.SSID), slog.String("hint", hint))
+			f.log.WarnContext(ctx, "matter.controller.commissioning.wifi_scan", slog.String("ssid", wifi.SSID), slog.String("hint", hint))
 		}
 	}
 	if err := f.ensureFailsafeTimerFor(ctx, f.connectNetworkFailsafeTime(connectMax)); err != nil {
@@ -357,7 +357,7 @@ func (f *flow) configureNetworkWifi(ctx context.Context) (stepResult, error) {
 // AddOrUpdateThreadNetwork, the network read back, ConnectNetwork.
 func (f *flow) configureNetworkThread(ctx context.Context) (stepResult, error) {
 	if f.data.successfullyConnected {
-		f.log.Info("matter.controller.commissioning.thread_skipped_connected")
+		f.log.InfoContext(ctx, "matter.controller.commissioning.thread_skipped_connected")
 		return stepSkipped, nil
 	}
 	tn := f.opts.ThreadNetwork
@@ -367,11 +367,11 @@ func (f *flow) configureNetworkThread(ctx context.Context) (stepResult, error) {
 	if f.data.networkFeatures != nil && f.data.networkStatus != nil {
 		fm, nets := f.rootNetwork()
 		if fm&uint32(netcomm.FeatureThreadNetworkInterface) == 0 {
-			f.log.Debug("matter.controller.commissioning.no_thread_interface")
+			f.log.DebugContext(ctx, "matter.controller.commissioning.no_thread_interface")
 			return stepSkipped, nil
 		}
 		if len(nets) > 0 && nets[0].Connected {
-			f.log.Debug("matter.controller.commissioning.thread_already_connected")
+			f.log.DebugContext(ctx, "matter.controller.commissioning.thread_already_connected")
 			return stepSkipped, nil
 		}
 	}
@@ -433,7 +433,7 @@ func (f *flow) configureNetworkThread(ctx context.Context) (stepResult, error) {
 // network, are a hint.
 func (f *flow) threadScanHint(ctx context.Context, name string, scanMax time.Duration) (string, error) {
 	if name == "" {
-		f.log.Info("matter.controller.commissioning.thread_scan_skipped", slog.String("reason", "no network name"))
+		f.log.InfoContext(ctx, "matter.controller.commissioning.thread_scan_skipped", slog.String("reason", "no network name"))
 		return "", nil
 	}
 	if !f.concurrentNotFalse() {
@@ -473,7 +473,7 @@ func (f *flow) threadScanHint(ctx context.Context, name string, scanMax time.Dur
 		f.noteScan(scan.NetworkingStatus, n, &matched)
 	}
 	if hint != "" {
-		f.log.Warn("matter.controller.commissioning.thread_scan", slog.String("network_name", name), slog.String("hint", hint))
+		f.log.WarnContext(ctx, "matter.controller.commissioning.thread_scan", slog.String("network_name", name), slog.String("hint", hint))
 	}
 	return hint, nil
 }
@@ -775,7 +775,7 @@ func (f *flow) scheduleArm(ctx context.Context, ai *armInterval) {
 		expiry := f.commissioningExpiry
 		f.mu.Unlock()
 		if s := ia.Session(); s != nil && s.IsClosed() {
-			f.log.Debug("matter.controller.commissioning.rearm_skipped", slog.String("reason", "session closed"))
+			f.log.DebugContext(ctx, "matter.controller.commissioning.rearm_skipped", slog.String("reason", "session closed"))
 			f.endArmInterval(ai, exchange.ErrSessionClosed)
 			return
 		}
@@ -788,7 +788,7 @@ func (f *flow) scheduleArm(ctx context.Context, ai *armInterval) {
 			f.endArmInterval(ai, newError(ErrCommissioningTimeout, msg, nil))
 			return
 		}
-		f.log.Debug("matter.controller.commissioning.rearm_periodic", slog.Duration("left", expiry.Sub(now)))
+		f.log.DebugContext(ctx, "matter.controller.commissioning.rearm_periodic", slog.Duration("left", expiry.Sub(now)))
 		// The next period is armed now; the re-arm runs beside the step.
 		f.mu.Lock()
 		if ai.stopped || f.armTimer != ai {
@@ -803,7 +803,7 @@ func (f *flow) scheduleArm(ctx context.Context, ai *armInterval) {
 		ai.active.Add(-1)
 		ai.inflight.Done()
 		if err != nil && ctx.Err() == nil {
-			f.log.Warn("matter.controller.commissioning.rearm_periodic_failed", slog.Any("err", err))
+			f.log.WarnContext(ctx, "matter.controller.commissioning.rearm_periodic_failed", slog.Any("err", err))
 			f.endArmInterval(ai, err)
 		}
 	})

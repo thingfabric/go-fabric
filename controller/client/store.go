@@ -271,11 +271,27 @@ func (m *MemoryStore) EraseEntries(_ context.Context, nodeID string, keys ...sto
 	return nil
 }
 
-// ownStoreIO is the context of store I/O no caller's context reaches: a
+// storeIO is the context of store I/O no caller's context reaches: a
 // write the node makes on its own — a report's flush, a reaction to the
 // peer, a save under the node's lock — which a context that ends would
-// cut off from state the node already holds in memory, and the load of a
-// node an id-only call (ForAddress) creates.
-// A caller's path that reaches such a write carries
-// //nolint:contextcheck naming it.
-func ownStoreIO() context.Context { return context.Background() }
+// cut off from state the node already holds in memory. It carries the
+// values of its registry's lifetime ([NewRegistry]'s context), never its
+// end: the registry's Close waits for the final flush instead.
+// context.Background() for a node no registry holds. A caller's path that
+// reaches such a write carries //nolint:contextcheck naming it.
+func (p *persister) storeIO() context.Context {
+	if p == nil || p.io == nil {
+		return context.Background()
+	}
+	return p.io
+}
+
+// storeIO is the context of the registry's own store I/O no caller's
+// context reaches — the load of a node an id-only call (ForAddress)
+// creates: the registry lifetime's values, never its end.
+func (r *Registry) storeIO() context.Context {
+	if r.ctx == nil {
+		return context.Background()
+	}
+	return context.WithoutCancel(r.ctx)
+}

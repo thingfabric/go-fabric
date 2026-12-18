@@ -156,7 +156,7 @@ func (s *Server) HandleExchange(x *exchange.Exchange, first *exchange.Message) {
 	// reads BlockNewActivity waits for (review II, R2-P1-net-04).
 	done, ok := r.beginReading()
 	if !ok {
-		s.log.Debug("matter.controller.interaction.served_request_blocked", slog.Int("opcode", int(first.Opcode)))
+		s.log.DebugContext(ctx, "matter.controller.interaction.served_request_blocked", slog.Int("opcode", int(first.Opcode)))
 		x.Close()
 		return
 	}
@@ -170,7 +170,7 @@ func (s *Server) HandleExchange(x *exchange.Exchange, first *exchange.Message) {
 	// node, which has no CASE subject either (provider.go's
 	// PeerAddress asks the same).
 	if x.Session().FabricIndex() == 0 || x.Session().PeerNodeID() == 0 {
-		s.log.Debug("matter.controller.interaction.served_request_without_case_subject", slog.Int("opcode", int(first.Opcode)))
+		s.log.DebugContext(ctx, "matter.controller.interaction.served_request_without_case_subject", slog.Int("opcode", int(first.Opcode)))
 		r.sendStatus(ctx, &messenger{x: x, maxReport: r.maxReport}, contract.StatusUnsupportedAccess)
 		x.Close()
 		return
@@ -205,28 +205,28 @@ func (s *Server) serve(ctx context.Context, x *exchange.Exchange, msg *exchange.
 	case im.OpcodeReadRequest:
 		req, err := im.UnmarshalReadRequestTLV(dec)
 		if err != nil {
-			s.log.Debug("matter.controller.interaction.server.read_decode", slog.Any("err", err))
+			s.log.DebugContext(ctx, "matter.controller.interaction.server.read_decode", slog.Any("err", err))
 			return decodeFailure(err)
 		}
 		return s.read(ctx, x, req)
 	case im.OpcodeWriteRequest:
 		req, err := im.UnmarshalWriteRequestTLV(dec, s.cfg.ValueReader)
 		if err != nil {
-			s.log.Debug("matter.controller.interaction.server.write_decode", slog.Any("err", err))
+			s.log.DebugContext(ctx, "matter.controller.interaction.server.write_decode", slog.Any("err", err))
 			return decodeFailureOf(msg.Payload, err)
 		}
 		return s.write(ctx, x, req, timed)
 	case im.OpcodeInvokeRequest:
 		req, err := im.UnmarshalInvokeRequestTLV(dec, s.cfg.FieldsReader)
 		if err != nil {
-			s.log.Debug("matter.controller.interaction.server.invoke_decode", slog.Any("err", err))
+			s.log.DebugContext(ctx, "matter.controller.interaction.server.invoke_decode", slog.Any("err", err))
 			return decodeFailureOf(msg.Payload, err)
 		}
 		return s.invoke(ctx, x, req, timed)
 	case im.OpcodeTimedRequest:
 		req, err := im.UnmarshalTimedRequestTLV(dec)
 		if err != nil {
-			s.log.Debug("matter.controller.interaction.server.timed_decode", slog.Any("err", err))
+			s.log.DebugContext(ctx, "matter.controller.interaction.server.timed_decode", slog.Any("err", err))
 			return decodeFailure(err)
 		}
 		return s.timedInteraction(ctx, x, req)
@@ -336,12 +336,12 @@ func (s *Server) read(ctx context.Context, x *exchange.Exchange, req im.ReadRequ
 			body, err = reportchunk.Encode(chunk, write)
 		}
 		if err != nil {
-			s.log.Debug("matter.controller.interaction.server.report_encode", slog.Any("err", err))
+			s.log.DebugContext(rctx, "matter.controller.interaction.server.report_encode", slog.Any("err", err))
 			return contract.StatusFailure
 		}
 		last := !chunk.MoreChunkedMessages
 		if err := x.Send(ctx, im.OpcodeReportData, body, exchange.SendOptions{ExpectAckOnly: last}); err != nil {
-			s.log.Debug("matter.controller.interaction.server.report_send", slog.Any("err", err))
+			s.log.DebugContext(rctx, "matter.controller.interaction.server.report_send", slog.Any("err", err))
 			return contract.StatusSuccess
 		}
 		if last || !s.awaitChunkStatus(ctx, x) {
@@ -408,7 +408,7 @@ func (s *Server) write(ctx context.Context, x *exchange.Exchange, req im.WriteRe
 		return contract.StatusFailure
 	}
 	if err := x.Send(ctx, im.OpcodeWriteResponse, body, exchange.SendOptions{ExpectAckOnly: true}); err != nil {
-		s.log.Debug("matter.controller.interaction.server.write_send", slog.Any("err", err))
+		s.log.DebugContext(wctx, "matter.controller.interaction.server.write_send", slog.Any("err", err))
 	}
 	return contract.StatusSuccess
 }
@@ -453,11 +453,11 @@ func (s *Server) invoke(ctx context.Context, x *exchange.Exchange, req im.Invoke
 		chunk.MarshalTLV(enc, write)
 		body, err := enc.Bytes()
 		if err != nil {
-			s.log.Debug("matter.controller.interaction.server.invoke_encode", slog.Any("err", err))
+			s.log.DebugContext(ictx, "matter.controller.interaction.server.invoke_encode", slog.Any("err", err))
 			return contract.StatusFailure
 		}
 		if err := x.Send(ctx, im.OpcodeInvokeResponse, body, exchange.SendOptions{ExpectAckOnly: last}); err != nil {
-			s.log.Debug("matter.controller.interaction.server.invoke_send", slog.Any("err", err))
+			s.log.DebugContext(ictx, "matter.controller.interaction.server.invoke_send", slog.Any("err", err))
 			return contract.StatusSuccess
 		}
 		if !last && !s.awaitChunkStatus(ctx, x) {
@@ -516,7 +516,7 @@ func (s *Server) timedInteraction(ctx context.Context, x *exchange.Exchange, req
 	msg, err := x.Next(ctx, exchange.ReceiveOptions{Timeout: window})
 	if err != nil {
 		if !errors.Is(err, context.Canceled) {
-			s.log.Debug("matter.controller.interaction.server.timed_wait", slog.Any("err", err))
+			s.log.DebugContext(ctx, "matter.controller.interaction.server.timed_wait", slog.Any("err", err))
 		}
 		return contract.StatusSuccess
 	}
@@ -538,7 +538,7 @@ func (s *Server) sendStatus(ctx context.Context, x *exchange.Exchange, status co
 		return
 	}
 	if err := x.Send(ctx, im.OpcodeStatusResponse, body, exchange.SendOptions{ExpectAckOnly: true}); err != nil {
-		s.log.Debug("matter.controller.interaction.server.status_send", slog.Any("err", err))
+		s.log.DebugContext(ctx, "matter.controller.interaction.server.status_send", slog.Any("err", err))
 	}
 }
 

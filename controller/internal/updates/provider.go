@@ -309,7 +309,7 @@ func (s providerPorts) ApplyUpdate(ctx context.Context, p mattercore.OTAPeer, to
 	case a != nil:
 		m.reportAttemptStatusLocked(a, mattercore.OTAUpdateCancelled, 0) //nolint:contextcheck // the queue's work runs on the manager's lifetime
 	default:
-		m.log.Info("ota.manager.apply_version_zero_unknown_token", slog.String("node", peerString(peerOf(p))))
+		m.log.InfoContext(ctx, "ota.manager.apply_version_zero_unknown_token", slog.String("node", peerString(peerOf(p))))
 		m.signal(peerOf(p), pairsignal.OTAUnknownTokenVersion0, 0, 0)
 	}
 	return allowed

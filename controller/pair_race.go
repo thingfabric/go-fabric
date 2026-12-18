@@ -170,7 +170,7 @@ func (c *Controller) commissionCandidate(actx, unbounded context.Context, remain
 func (c *Controller) forDevice(ctx context.Context, reg *client.Registry, d client.Device) (*client.Node, error) {
 	n, err := reg.ForDevice(ctx, d, "")
 	if n != nil && errors.Is(err, client.ErrNotPersisted) {
-		c.log.Warn("matter.controller.pair.record_not_saved", slog.String("node", n.ID()), slog.Any("err", err))
+		c.log.WarnContext(ctx, "matter.controller.pair.record_not_saved", slog.String("node", n.ID()), slog.Any("err", err))
 		return n, nil
 	}
 	return n, err

@@ -318,7 +318,7 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, invokes []im.CommandIn
 	}
 	for _, inv := range invokes {
 		path, _ := inv.Path.(im.ConcreteCommandPath)
-		c.log.Debug("matter.controller.interaction.invoke", slog.Uint64("endpoint", uint64(path.Endpoint)), slog.Uint64("cluster", uint64(inv.Path.ClusterID())), slog.Uint64("command", uint64(inv.Path.CommandID())))
+		c.log.DebugContext(ctx, "matter.controller.interaction.invoke", slog.Uint64("endpoint", uint64(path.Endpoint)), slog.Uint64("cluster", uint64(inv.Path.ClusterID())), slog.Uint64("command", uint64(inv.Path.CommandID())))
 	}
 	if opts.SuppressResponse {
 		// A suppressed invoke expects an acknowledgement only; a message in

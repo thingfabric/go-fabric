@@ -176,7 +176,8 @@ func OpenCertificateStore(ctx context.Context, opts CertificateOptions) (*Certif
 		verifyCDSigner: attestation.VerifyCDSignerCertificate, fetching: make(chan struct{}, 1),
 		lookupTimeout: attestationLookupTimeout,
 	}
-	s.periodic, s.cancelPeriodic = context.WithCancel(context.Background())
+	// The periodic update carries ctx's values, not its end: Close ends it.
+	s.periodic, s.cancelPeriodic = context.WithCancel(context.WithoutCancel(ctx))
 	if s.clock == nil {
 		s.clock = clock.System{}
 	}
@@ -195,7 +196,7 @@ func OpenCertificateStore(ctx context.Context, opts CertificateOptions) (*Certif
 			return nil, err
 		}
 	}
-	s.log.Info("dcl.certificates.init",
+	s.log.InfoContext(ctx, "dcl.certificates.init",
 		slog.Bool("offline", s.offline()), slog.Bool("test", opts.FetchTestCertificates),
 		slog.Bool("github", s.github != nil), slog.Bool("accept_test", s.AcceptsTestCertificates()))
 	if err := s.loadIndex(ctx); err != nil {
@@ -439,14 +440,14 @@ func (s *CertificateStore) CertificateDER(ctx context.Context, skid string, o Ge
 		return nil, err
 	}
 	if _, err := parseTrustStoreCertificate(e.DER, e.kind()); err != nil {
-		s.log.Info("dcl.certificates.cached_unparseable", slog.String("skid", id), slog.Any("err", err),
+		s.log.InfoContext(ctx, "dcl.certificates.cached_unparseable", slog.String("skid", id), slog.Any("err", err),
 			slog.String("message", "Cached certificate failed to parse; attempting one re-fetch from DCL to recover"))
 		refetched, ok := s.tryRefetchRootCertificate(ctx, id, e.IsProduction, s.considers(o))
 		if !ok {
 			return e.DER, nil
 		}
 		if _, err := parseTrustStoreCertificate(refetched, e.kind()); err != nil {
-			s.log.Warn("dcl.certificates.refetched_unparseable", slog.String("skid", id), slog.Any("err", err),
+			s.log.WarnContext(ctx, "dcl.certificates.refetched_unparseable", slog.String("skid", id), slog.Any("err", err),
 				slog.String("message", "Re-fetched certificate also failed to parse"))
 			return e.DER, nil
 		}
@@ -490,11 +491,11 @@ func (s *CertificateStore) GetOrFetchCertificate(ctx context.Context, skid strin
 	isProduction := o.IsProduction == nil || *o.IsProduction
 	stored, err := s.fetchAndStoreRootCertificateBySkid(ctx, id, isProduction, false)
 	if err != nil {
-		s.log.Debug("dcl.certificates.fetch_failed", slog.String("skid", id), slog.Any("err", err))
+		s.log.DebugContext(ctx, "dcl.certificates.fetch_failed", slog.String("skid", id), slog.Any("err", err))
 		return CertificateMetadata{}, err
 	}
 	if !stored {
-		s.log.Debug("dcl.certificates.not_in_dcl", slog.String("skid", id), slog.Bool("production", isProduction))
+		s.log.DebugContext(ctx, "dcl.certificates.not_in_dcl", slog.String("skid", id), slog.Bool("production", isProduction))
 		return CertificateMetadata{}, ErrCertificateNotFound
 	}
 	return s.certificate(id, o.GetCertificateOptions)
@@ -518,7 +519,7 @@ func (s *CertificateStore) DeleteCertificate(ctx context.Context, skid string) {
 	delete(s.index, id)
 	s.mu.Unlock()
 	s.saveIndex(ctx)
-	s.log.Debug("dcl.certificates.deleted", slog.String("skid", id))
+	s.log.DebugContext(ctx, "dcl.certificates.deleted", slog.String("skid", id))
 }
 
 // pemEncode is Pem.encode for a certificate: base64 in lines of 64, no
@@ -548,7 +549,7 @@ func (s *CertificateStore) tryRefetchRootCertificate(ctx context.Context, id str
 	defer s.unlockFetch()
 	stored, err := s.fetchAndStoreRootCertificateBySkid(ctx, id, isProduction, true)
 	if err != nil {
-		s.log.Warn("dcl.certificates.refetch_failed", slog.String("skid", id), slog.Any("err", err))
+		s.log.WarnContext(ctx, "dcl.certificates.refetch_failed", slog.String("skid", id), slog.Any("err", err))
 		return nil, false
 	}
 	if !stored {
@@ -619,7 +620,7 @@ func (s *CertificateStore) CDSigner(ctx context.Context, skid []byte) (*ecdsa.Pu
 		if err == nil {
 			return k, true
 		}
-		s.log.Debug("dcl.certificates.cd_signer_unverified", slog.String("skid", id), slog.String("source", "store"), slog.Any("err", err))
+		s.log.DebugContext(ctx, "dcl.certificates.cd_signer_unverified", slog.String("skid", id), slog.String("source", "store"), slog.Any("err", err))
 	}
 	if s.offline() {
 		return nil, false
@@ -628,7 +629,7 @@ func (s *CertificateStore) CDSigner(ctx context.Context, skid []byte) (*ecdsa.Pu
 	certs, err := s.opts.Client.CertificatesBySubjectKeyID(lctx, id)
 	cancel()
 	if err != nil {
-		s.log.Info("dcl.certificates.cd_signer_fetch_failed", slog.String("skid", id), slog.Any("err", err),
+		s.log.InfoContext(lctx, "dcl.certificates.cd_signer_fetch_failed", slog.String("skid", id), slog.Any("err", err),
 			slog.String("message", "Failed to fetch CD signer "+id+" from DCL"))
 		return nil, false
 	}
@@ -639,7 +640,7 @@ func (s *CertificateStore) CDSigner(ctx context.Context, skid []byte) (*ecdsa.Pu
 			k, err = s.verifyCDSigner(der, skid)
 		}
 		if err != nil {
-			s.log.Debug("dcl.certificates.cd_signer_unverified", slog.String("skid", id), slog.String("source", "DCL"), slog.Any("err", err))
+			s.log.DebugContext(lctx, "dcl.certificates.cd_signer_unverified", slog.String("skid", id), slog.String("source", "DCL"), slog.Any("err", err))
 			continue
 		}
 		// A stored CD signer that failed verification is replaced; a PAA
@@ -671,7 +672,7 @@ func (s *CertificateStore) putCDSigner(ctx context.Context, id string, der []byt
 		VID: datatype.VendorID(vidOrZero(c)), IsProduction: true, Kind: KindCDSigner,
 	}, true)
 	s.saveIndex(ctx)
-	s.log.Info("dcl.certificates.added", slog.String("kind", string(KindCDSigner)), slog.String("skid", id), slog.Bool("production", true))
+	s.log.InfoContext(ctx, "dcl.certificates.added", slog.String("kind", string(KindCDSigner)), slog.String("skid", id), slog.Bool("production", true))
 }
 
 // AddCertificate puts a PAA or CD signer into the trust store — matter.js
@@ -705,7 +706,7 @@ func (s *CertificateStore) AddCertificate(ctx context.Context, der []byte, kind 
 		return false, nil
 	}
 	s.saveIndex(ctx)
-	s.log.Info("dcl.certificates.added", slog.String("kind", string(kind)), slog.String("skid", id), slog.Bool("production", production))
+	s.log.InfoContext(ctx, "dcl.certificates.added", slog.String("kind", string(kind)), slog.String("skid", id), slog.Bool("production", production))
 	return true, nil
 }
 
@@ -744,7 +745,7 @@ func (s *CertificateStore) loadIndex(ctx context.Context) error {
 	if err := json.Unmarshal(data, &idx); err != nil {
 		// A cache of ledger answers: read as empty, refetched (review II,
 		// R2-P6-store-1910).
-		s.log.Warn("dcl.certificates.store_unreadable", slog.Any("err", err),
+		s.log.WarnContext(ctx, "dcl.certificates.store_unreadable", slog.Any("err", err),
 			slog.String("message", "The stored trust store does not parse; it is read as empty and refetched"))
 		return nil
 	}
@@ -753,7 +754,7 @@ func (s *CertificateStore) loadIndex(ctx context.Context) error {
 	for i := range idx.Certificates {
 		e := &idx.Certificates[i]
 		if len(e.DER) == 0 || e.SubjectKeyID == "" {
-			s.log.Warn("dcl.certificates.missing_in_storage", slog.String("skid", e.SubjectKeyID),
+			s.log.WarnContext(ctx, "dcl.certificates.missing_in_storage", slog.String("skid", e.SubjectKeyID),
 				slog.String("message", "Certificate referenced in index but not found in storage"))
 			invalid++
 			continue
@@ -762,7 +763,7 @@ func (s *CertificateStore) loadIndex(ctx context.Context) error {
 		valid++
 	}
 	s.mu.Unlock()
-	s.log.Info("dcl.certificates.loaded", slog.Int("count", valid), slog.Int("missing", invalid))
+	s.log.InfoContext(ctx, "dcl.certificates.loaded", slog.Int("count", valid), slog.Int("missing", invalid))
 	return nil
 }
 
@@ -783,7 +784,7 @@ func (s *CertificateStore) saveIndex(ctx context.Context) {
 		err = s.store.Save(ctx, data)
 	}
 	if err != nil {
-		s.log.Warn("dcl.certificates.save_failed", slog.Any("err", err))
+		s.log.WarnContext(ctx, "dcl.certificates.save_failed", slog.Any("err", err))
 	}
 }
 
@@ -833,13 +834,13 @@ func (s *CertificateStore) Update(ctx context.Context, force bool) error {
 		return nil
 	}
 	if err := s.lockFetch(ctx); err != nil {
-		s.log.Info("dcl.certificates.update_failed", slog.Any("err", err), slog.String("message", "Certificate update failed"))
+		s.log.InfoContext(ctx, "dcl.certificates.update_failed", slog.Any("err", err), slog.String("message", "Certificate update failed"))
 		return err
 	}
 	defer s.unlockFetch()
-	s.log.Debug("dcl.certificates.update", slog.Bool("force", force))
+	s.log.DebugContext(ctx, "dcl.certificates.update", slog.Bool("force", force))
 	if err := s.fetchCertificates(ctx, force); err != nil {
-		s.log.Info("dcl.certificates.update_failed", slog.Any("err", err), slog.String("message", "Certificate update failed"))
+		s.log.InfoContext(ctx, "dcl.certificates.update_failed", slog.Any("err", err), slog.String("message", "Certificate update failed"))
 		return err
 	}
 	return nil
@@ -882,7 +883,7 @@ func (s *CertificateStore) fetchCertificates(ctx context.Context, force bool) er
 	s.mu.Lock()
 	total := len(s.index)
 	s.mu.Unlock()
-	s.log.Info("dcl.certificates.updated", slog.Int("new", total-initial), slog.Int("total", total))
+	s.log.InfoContext(ctx, "dcl.certificates.updated", slog.Int("new", total-initial), slog.Int("total", total))
 	return nil
 }
 
@@ -917,9 +918,9 @@ func (s *CertificateStore) fetchDclCertificates(ctx context.Context, isProductio
 	if err != nil {
 		return err
 	}
-	s.log.Debug("dcl.certificates.roots", slog.Bool("production", isProduction), slog.Int("count", len(refs)))
+	s.log.DebugContext(ctx, "dcl.certificates.roots", slog.Bool("production", isProduction), slog.Int("count", len(refs)))
 	if len(refs) > maxRootsPerUpdate {
-		s.log.Warn("dcl.certificates.too_many_roots", slog.Bool("production", isProduction), slog.Int("count", len(refs)),
+		s.log.WarnContext(ctx, "dcl.certificates.too_many_roots", slog.Bool("production", isProduction), slog.Int("count", len(refs)),
 			slog.Int("max", maxRootsPerUpdate))
 		refs = refs[:maxRootsPerUpdate]
 	}
@@ -961,7 +962,7 @@ func (s *CertificateStore) fetchAndStoreCertificate(ctx context.Context, client 
 	}
 	certs, err := client.RootCertificateBySubject(ctx, ref)
 	if err != nil {
-		s.log.Info("dcl.certificates.fetch_failed", slog.String("subject", ref.Subject), slog.String("skid", ref.SubjectKeyID), slog.Any("err", err))
+		s.log.InfoContext(ctx, "dcl.certificates.fetch_failed", slog.String("subject", ref.Subject), slog.String("skid", ref.SubjectKeyID), slog.Any("err", err))
 		return false
 	}
 	// The certificates of the root asked for first, so the bound below
@@ -980,18 +981,18 @@ func (s *CertificateStore) fetchAndStoreCertificate(ctx context.Context, client 
 	for i := range certs {
 		cert := &certs[i]
 		if taken == maxCertificatesPerRootAnswer {
-			s.log.Warn("dcl.certificates.too_many_in_answer", slog.String("subject", ref.Subject), slog.String("skid", ref.SubjectKeyID),
+			s.log.WarnContext(ctx, "dcl.certificates.too_many_in_answer", slog.String("subject", ref.Subject), slog.String("skid", ref.SubjectKeyID),
 				slog.Int("count", len(certs)), slog.Int("max", maxCertificatesPerRootAnswer))
 			break
 		}
 		if cert.SubjectKeyID == "" {
-			s.log.Warn("dcl.certificates.missing_skid", slog.String("subject", cert.Subject))
+			s.log.WarnContext(ctx, "dcl.certificates.missing_skid", slog.String("subject", cert.Subject))
 			continue
 		}
 		id := normalizeKeyID(cert.SubjectKeyID)
 		der, err := pemToDER(cert.PEMCert)
 		if err != nil {
-			s.log.Info("dcl.certificates.unusable", slog.String("skid", id), slog.Any("err", err),
+			s.log.InfoContext(ctx, "dcl.certificates.unusable", slog.String("skid", id), slog.Any("err", err),
 				slog.String("message", "DCL: certificate cannot be used as a PAA, skipped"))
 			continue
 		}
@@ -1141,7 +1142,7 @@ func (s *CertificateStore) fetchGitHubCertificate(ctx context.Context, dir *gith
 		c, err = parseTrustStoreCertificate(der, kind)
 	}
 	if err != nil {
-		s.log.Info("dcl.certificates.github_certificate_failed", slog.String("file", name), slog.Any("err", err))
+		s.log.InfoContext(ctx, "dcl.certificates.github_certificate_failed", slog.String("file", name), slog.Any("err", err))
 		return
 	}
 	id := hexUpper(c.X509.SubjectKeyId)

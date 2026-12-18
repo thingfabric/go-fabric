@@ -743,7 +743,7 @@ func (m *Manager) CloseSession(ctx context.Context, s *Session) {
 				Protocol:   uint16(mrp.SecureChannelStatusCloseSession),
 			}
 			if err := x.Send(ctx, uint8(mrp.SCOpcodeStatusReport), report.Encode(), SendOptions{SuppressAck: true}); err != nil {
-				m.log.Debug("matter.controller.close_session_failed", slog.Int("session_id", int(s.id)), slog.Any("err", err))
+				m.log.DebugContext(ctx, "matter.controller.close_session_failed", slog.Int("session_id", int(s.id)), slog.Any("err", err))
 			}
 			x.Close()
 		}

@@ -268,7 +268,7 @@ func newService(ctx context.Context, ctrl *controller.Controller, cfg Config, ob
 		log = slog.New(slog.DiscardHandler)
 	}
 	life, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	s := &Service{ctrl: ctrl, cfg: cfg, log: log, life: life, cancel: cancel, sessions: map[sessionKey]*Session{}, lastSeen: map[watchKey][]sessionPeer{}, diag: newCamRecorder(ctrl)}
+	s := &Service{ctrl: ctrl, cfg: cfg, log: log, life: life, cancel: cancel, sessions: map[sessionKey]*Session{}, lastSeen: map[watchKey][]sessionPeer{}, diag: newCamRecorder(life, ctrl)}
 	if !claimController(ctrl, s) {
 		cancel()
 		return nil, &argumentError{msg: "a camera Service over this controller is not closed; one Service runs per controller, close that Service first", also: ErrServiceInUse}
@@ -635,7 +635,7 @@ func (s *Service) signalsOverflowed(sess *Session, t target, id uint16) {
 		if !named || err == nil {
 			return
 		}
-		s.log.Warn("camera.session.overflow_end_failed", slog.Uint64("node_id", uint64(t.nodeID)), slog.Int("webrtc_session_id", int(id)), slog.Any("err", err))
+		s.log.WarnContext(ctx, "camera.session.overflow_end_failed", slog.Uint64("node_id", uint64(t.nodeID)), slog.Int("webrtc_session_id", int(id)), slog.Any("err", err))
 		// The sweep is pointed at the id while it still names the
 		// session; a newer session under the id keeps its entry.
 		still := s.m.sessions.names(life, t.nodeID, t.endpointID, id)
@@ -644,7 +644,7 @@ func (s *Service) signalsOverflowed(sess *Session, t target, id uint16) {
 			return
 		}
 		if aerr := s.m.io.abandonSession(ctx, t, id); aerr != nil {
-			s.log.Warn("camera.session.abandon_failed", slog.Int("webrtc_session_id", int(id)), slog.Any("err", aerr))
+			s.log.WarnContext(ctx, "camera.session.abandon_failed", slog.Int("webrtc_session_id", int(id)), slog.Any("err", aerr))
 		}
 	}()
 }

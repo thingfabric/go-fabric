@@ -66,7 +66,7 @@ func newOTARecorder(c *Controller) *otaRecorder {
 	rec.report = func(ctx context.Context, k diagrecord.OTAKey) error {
 		_, err := c.updateReport(ctx, k, nil, diagreport.TriggerUpdateEnded)
 		if err != nil && !errors.Is(err, diagreport.ErrNoRecord) {
-			c.log.Debug(diagReportLogs+".ota", slog.String("node_id", nodeHex(datatype.NodeID(k.Node))), slog.Any("err", err))
+			c.log.DebugContext(ctx, diagReportLogs+".ota", slog.String("node_id", nodeHex(datatype.NodeID(k.Node))), slog.Any("err", err))
 		}
 		return err
 	}
@@ -154,7 +154,7 @@ func (rec *otaRecorder) cut(k diagrecord.OTAKey) {
 	go func() {
 		defer rec.wg.Done()
 		for {
-			ctx, cancel := context.WithTimeout(context.Background(), otaCutLimit)
+			ctx, cancel := context.WithTimeout(rec.c.lifeValues(), otaCutLimit)
 			_ = rec.report(ctx, k)
 			cancel()
 			rec.mu.Lock()

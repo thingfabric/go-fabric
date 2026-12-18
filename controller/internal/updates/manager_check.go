@@ -71,7 +71,7 @@ func (m *Manager) noteAttestedIdentity(p exchange.PeerAddress, rec client.Record
 // (updateExistsFor).
 func (m *Manager) UpdateExistsFor(ctx context.Context, p exchange.PeerAddress, req provdef.QueryImageRequest) (softwareupdate.AvailableDetails, bool) {
 	if !m.validatePeerDetails(p, req.SoftwareVersion, req.VendorId, req.ProductId) {
-		m.log.Info("ota.manager.peer_details_mismatch", slog.String("node", peerString(p)))
+		m.log.InfoContext(ctx, "ota.manager.peer_details_mismatch", slog.String("node", peerString(p)))
 		m.signal(p, pairsignal.OTAPeerMismatch, req.SoftwareVersion, 0)
 		return softwareupdate.AvailableDetails{}, false
 	}
@@ -85,7 +85,7 @@ func (m *Manager) UpdateExistsFor(ctx context.Context, p exchange.PeerAddress, r
 	chosen, required := m.offerOfLocked(p, candidates, req.VendorId, req.ProductId, delegate)
 	m.mu.Unlock()
 	if chosen == nil {
-		m.log.Info("ota.manager.no_candidate", slog.String("node", peerString(p)))
+		m.log.InfoContext(ctx, "ota.manager.no_candidate", slog.String("node", peerString(p)))
 		m.signal(p, pairsignal.OTANoConsent, req.SoftwareVersion, 0)
 		return softwareupdate.AvailableDetails{}, false
 	}
@@ -207,7 +207,7 @@ func (m *Manager) cleanupObsoleteUpdates(ctx context.Context) {
 		}
 		if st.Mode == softwareupdate.ModeTest && purgeTest {
 			if n, err := m.cfg.Images.Delete(ctx, softwareupdate.DeleteOptions{Filename: st.Filename}); err == nil && n > 0 {
-				m.log.Info("ota.manager.cleaned_test_image", slog.String("file", st.Filename))
+				m.log.InfoContext(ctx, "ota.manager.cleaned_test_image", slog.String("file", st.Filename))
 			}
 			continue
 		}
@@ -217,7 +217,7 @@ func (m *Manager) cleanupObsoleteUpdates(ctx context.Context) {
 		}
 		if st.SoftwareVersion <= v {
 			if n, err := m.cfg.Images.Delete(ctx, softwareupdate.DeleteOptions{Filename: st.Filename}); err == nil && n > 0 {
-				m.log.Info("ota.manager.cleaned_obsolete_image", slog.String("file", st.Filename))
+				m.log.InfoContext(ctx, "ota.manager.cleaned_obsolete_image", slog.String("file", st.Filename))
 			}
 		}
 	}
@@ -282,7 +282,7 @@ func (m *Manager) queryUpdates(ctx context.Context, only *client.Node, includeSt
 		g.targets = append(g.targets, d)
 	}
 	if len(groups) == 0 {
-		m.log.Info("ota.manager.no_updatable_nodes")
+		m.log.InfoContext(ctx, "ota.manager.no_updatable_nodes")
 		return nil, true, nil
 	}
 	var out []softwareupdate.PeerUpdate
@@ -293,7 +293,7 @@ func (m *Manager) queryUpdates(ctx context.Context, only *client.Node, includeSt
 		g := groups[k]
 		peers, err := m.checkProductForUpdates(ctx, g.vid, g.pid, g.version, g.targets, includeStored)
 		if err != nil {
-			m.log.Warn("ota.manager.check_failed", slog.Int("vendor_id", int(g.vid)), slog.Int("product_id", int(g.pid)), slog.Any("err", err))
+			m.log.WarnContext(ctx, "ota.manager.check_failed", slog.Int("vendor_id", int(g.vid)), slog.Int("product_id", int(g.pid)), slog.Any("err", err))
 			failed = errors.Join(failed, productCheckFailed(g.vid, g.pid, g.version, g.targets, err))
 			m.productCheckFailedFor(g.vid, g.pid, g.targets, err)
 			continue
@@ -398,7 +398,7 @@ func (m *Manager) checkProductForUpdates(ctx context.Context, vid datatype.Vendo
 		// skipped; a consent for the product queues its version; consent is
 		// asked when there is none or it is below the version found).
 		if !m.peerPresent(t.peer) {
-			m.log.Debug("ota.manager.removed_during_check", slog.String("node", peerString(t.peer)))
+			m.log.DebugContext(ctx, "ota.manager.removed_during_check", slog.String("node", peerString(t.peer)))
 			continue
 		}
 		peers = append(peers, t.peer)

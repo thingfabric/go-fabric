@@ -803,7 +803,7 @@ func (n *Node) saveRecordLocked() error {
 	}
 	values, err := n.record.encode()
 	if err == nil {
-		err = n.store.SaveEntries(ownStoreIO(), n.cfg.ID, map[store.SettingKey]entryFields{entryRecord: values})
+		err = n.store.SaveEntries(n.persist.storeIO(), n.cfg.ID, map[store.SettingKey]entryFields{entryRecord: values})
 	}
 	if err != nil {
 		return fmt.Errorf("%w: record of node %q: %w", ErrNotPersisted, n.cfg.ID, err)

@@ -320,7 +320,7 @@ func (f *flow) execute(ctx context.Context) error {
 	defer f.stopArmInterval()
 	rearmedAfterPrevious := false
 	for _, s := range f.steps {
-		f.log.Info("matter.controller.commissioning.step", slog.String("step", fmt.Sprintf("%d.%d", s.number, s.sub)), slog.String("name", s.name))
+		f.log.InfoContext(ctx, "matter.controller.commissioning.step", slog.String("step", fmt.Sprintf("%d.%d", s.number, s.sub)), slog.String("name", s.name))
 		f.report(s, StepStarted, nil)
 		var err error
 		if f.canceled(ctx) {
@@ -330,7 +330,7 @@ func (f *flow) execute(ctx context.Context) error {
 		// step's bookkeeping just did or the BLE re-arm timer runs
 		// (:414-421).
 		if err == nil && f.reArmBefore[[2]int{s.number, s.sub}] && !rearmedAfterPrevious && !f.armIntervalRunning() {
-			f.log.Debug("matter.controller.commissioning.rearm_before_step", slog.String("name", s.name))
+			f.log.DebugContext(ctx, "matter.controller.commissioning.rearm_before_step", slog.String("name", s.name))
 			_, err = f.reArmFailsafeBetweenSteps(f.requestContext(ctx))
 		}
 		rearmedAfterPrevious = false
@@ -352,20 +352,20 @@ func (f *flow) execute(ctx context.Context) error {
 		}
 		canceledBeforeCleanup := f.canceled(ctx)
 		if ce, ok := err.(*CommissioningError); ok && ce.Kind == errRecoverable && !canceledBeforeCleanup { //nolint:errorlint // instanceof RecoverableCommissioningError (:459)
-			f.log.Warn("matter.controller.commissioning.step_failed_recoverable", slog.String("name", s.name), slog.Any("err", err))
+			f.log.WarnContext(ctx, "matter.controller.commissioning.step_failed_recoverable", slog.String("name", s.name), slog.Any("err", err))
 			f.report(s, StepFailed, err)
 			continue
 		}
 		classed := isCommissioningError(err) || isStatusError(err)
 		if classed && !canceledBeforeCleanup {
-			f.log.Warn("matter.controller.commissioning.step_failed", slog.String("name", s.name), slog.Any("err", err))
+			f.log.WarnContext(ctx, "matter.controller.commissioning.step_failed", slog.String("name", s.name), slog.Any("err", err))
 		}
 		f.expireFailsafe(ctx, err)
 		switch {
 		case f.canceled(ctx):
 			// A cancel that came during the cleanup decides the outcome as
 			// well (:478-487).
-			f.log.Info("matter.controller.commissioning.aborted", slog.String("name", s.name), slog.Any("err", err))
+			f.log.InfoContext(ctx, "matter.controller.commissioning.aborted", slog.String("name", s.name), slog.Any("err", err))
 			err = cancelError(ctx)
 		case classed:
 			// StatusResponseError.accept rethrows anything else as is
@@ -468,7 +468,7 @@ func (f *flow) afterStep(ctx context.Context, s step) (bool, error) {
 		return false, nil
 	}
 	if !expiry.IsZero() && f.now().After(expiry) {
-		f.log.Error("matter.controller.commissioning.too_long", slog.String("name", s.name))
+		f.log.ErrorContext(ctx, "matter.controller.commissioning.too_long", slog.String("name", s.name))
 		msg := "Commissioning time exceeds the maximum timeframe"
 		if i := f.data.basicCommissioningInfo; i != nil && i.MaxCumulativeFailsafeSeconds != 0 {
 			msg += fmt.Sprintf(" of %ds", i.MaxCumulativeFailsafeSeconds)
@@ -476,7 +476,7 @@ func (f *flow) afterStep(ctx context.Context, s step) (bool, error) {
 		return false, newError(ErrCommissioningTimeout, msg, nil)
 	}
 	if left := end.Sub(f.now()); left < f.defaultFailSafe/2 {
-		f.log.Info("matter.controller.commissioning.rearm_failsafe", slog.String("after", s.name), slog.Duration("left", left))
+		f.log.InfoContext(ctx, "matter.controller.commissioning.rearm_failsafe", slog.String("after", s.name), slog.Duration("left", left))
 		return f.reArmFailsafeBetweenSteps(ctx)
 	}
 	return false, nil
@@ -492,7 +492,7 @@ func (f *flow) afterStep(ctx context.Context, s step) (bool, error) {
 // (:409-423) at db021da0.
 func (f *flow) reArmFailsafeBetweenSteps(ctx context.Context) (bool, error) {
 	if s := f.interaction().Session(); s != nil && s.IsClosed() {
-		f.log.Debug("matter.controller.commissioning.rearm_skipped", slog.String("reason", "session closed"))
+		f.log.DebugContext(ctx, "matter.controller.commissioning.rearm_skipped", slog.String("reason", "session closed"))
 		return false, nil
 	}
 	if _, err := f.armFailsafe(ctx, 0); err != nil {
@@ -780,7 +780,7 @@ func (f *flow) getInitialData(ctx context.Context) (stepResult, error) {
 			if err != nil {
 				// A value whose shape does not decode is skipped and the
 				// read goes on (F-db021da0-15, reportedValue).
-				f.log.Warn("matter.controller.commissioning.reported_value_skipped", slog.String("attribute", "NetworkCommissioning Networks"), slog.Int("endpoint", int(a.Path.Endpoint)), slog.Any("err", err))
+				f.log.WarnContext(ctx, "matter.controller.commissioning.reported_value_skipped", slog.String("attribute", "NetworkCommissioning Networks"), slog.Int("endpoint", int(a.Path.Endpoint)), slog.Any("err", err))
 				continue
 			}
 			d.networkStatus = append(d.networkStatus, networkStatus{endpoint: a.Path.Endpoint, networks: nets})
@@ -973,11 +973,11 @@ func (f *flow) ensureFailsafeTimerFor(ctx context.Context, maxProcessingTime tim
 		f.startArmInterval(ctx)
 	}
 	if left := f.failSafeTimeLeft(); left < minFailsafe {
-		f.log.Debug("matter.controller.commissioning.failsafe_short", slog.Duration("left", left), slog.Duration("rearm_for", minFailsafe))
+		f.log.DebugContext(ctx, "matter.controller.commissioning.failsafe_short", slog.Duration("left", left), slog.Duration("rearm_for", minFailsafe))
 		_, err := f.armFailsafe(ctx, max(minFailsafe, f.defaultFailSafe))
 		return err
 	}
-	f.log.Debug("matter.controller.commissioning.failsafe_long_enough", slog.Duration("left", f.failSafeTimeLeft()))
+	f.log.DebugContext(ctx, "matter.controller.commissioning.failsafe_long_enough", slog.Duration("left", f.failSafeTimeLeft()))
 	return nil
 }
 
@@ -1000,7 +1000,7 @@ func (f *flow) sendFailsafeExpiry(ctx context.Context) {
 		}
 	}
 	if err != nil {
-		f.log.Info("matter.controller.commissioning.reset_failsafe_failed", slog.Any("err", err))
+		f.log.InfoContext(ctx, "matter.controller.commissioning.reset_failsafe_failed", slog.Any("err", err))
 		return
 	}
 	f.failsafeEnded()
@@ -1131,7 +1131,7 @@ func (f *flow) validateAttestation(ctx context.Context, actx attestation.Context
 		// stack goes to DEBUG, the value never (P10S-err-7302).
 		defer func() {
 			if r := recover(); r != nil {
-				f.log.Debug("matter.controller.commissioning.attestation_panicked",
+				f.log.DebugContext(ctx, "matter.controller.commissioning.attestation_panicked",
 					slog.String("type", fmt.Sprintf("%T", r)), slog.String("stack", string(debug.Stack())))
 				done <- outcome{err: fmt.Errorf("commissioner: attestation validation panicked (%T)", r)}
 			}
@@ -1181,7 +1181,7 @@ func (f *flow) configureRegulatoryInformation(ctx context.Context) (stepResult, 
 	if location == gencomm.RegulatoryLocationTypeIndoorOutdoor {
 		location = *f.opts.RegulatoryLocation
 	} else {
-		f.log.Debug("matter.controller.commissioning.fixed_regulatory_location", slog.Int("location", int(location)))
+		f.log.DebugContext(ctx, "matter.controller.commissioning.fixed_regulatory_location", slog.Int("location", int(location)))
 	}
 	country := f.opts.RegulatoryCountryCode
 	breadcrumb := f.nextBreadcrumb()
@@ -1196,7 +1196,7 @@ func (f *flow) configureRegulatoryInformation(ctx context.Context) (stepResult, 
 		return 0, err
 	}
 	if resp.ErrorCode == gencomm.CommissioningErrorValueOutsideRange && country != "XX" {
-		f.log.Debug("matter.controller.commissioning.country_code_fallback", slog.String("country", country))
+		f.log.DebugContext(ctx, "matter.controller.commissioning.country_code_fallback", slog.String("country", country))
 		country = "XX"
 		res, err = f.invoke(ctx, gencomm.SetRegulatoryConfigRequest{
 			Breadcrumb: f.breadcrumb(), NewRegulatoryConfig: location, CountryCode: country,
@@ -1350,7 +1350,7 @@ func (f *flow) deviceAttestation(ctx context.Context) (stepResult, error) {
 		// with one log line (attestedPairWithheld); the pair needs both
 		// values reported.
 		if why, withheld := attestedPairWithheld(result); withheld {
-			f.log.Info("matter.controller.commissioning.attested_identity_not_recorded", slog.String("reason", why))
+			f.log.InfoContext(ctx, "matter.controller.commissioning.attested_identity_not_recorded", slog.String("reason", why))
 		} else if f.data.vendorID != nil && f.data.productID != nil {
 			f.attested = &[2]uint16{uint16(*f.data.vendorID), *f.data.productID}
 		}
@@ -1378,9 +1378,9 @@ func (f *flow) deviceAttestation(ctx context.Context) (stepResult, error) {
 			return 0, attestationRejected{baseErr}
 		}
 		evidence.Accepted = true
-		f.log.Info("matter.controller.commissioning.attestation_verified", slog.Int("accepted_findings", len(findings)))
+		f.log.InfoContext(ctx, "matter.controller.commissioning.attestation_verified", slog.Int("accepted_findings", len(findings)))
 	} else {
-		f.log.Info("matter.controller.commissioning.attestation_verified")
+		f.log.InfoContext(ctx, "matter.controller.commissioning.attestation_verified")
 	}
 
 	if f.dacKey == nil {
@@ -1542,10 +1542,10 @@ func (f *flow) certificates(ctx context.Context) (stepResult, error) {
 // (ControllerCommissioningFlow.ts:2029-2046 at db021da0).
 func (f *flow) reconnectWithDevice(ctx context.Context) (stepResult, error) {
 	concurrent := f.data.supportsConcurrentConnection == nil || *f.data.supportsConcurrentConnection
-	f.log.Debug("matter.controller.commissioning.reconnecting", slog.Bool("concurrent", concurrent))
+	f.log.DebugContext(ctx, "matter.controller.commissioning.reconnecting", slog.Bool("concurrent", concurrent))
 	if concurrent {
 		if err := f.ensureFailsafeTimerFor(ctx, CASEReconnectTimeout); err != nil {
-			f.log.Info("matter.controller.commissioning.rearm_before_reconnect_failed", slog.Any("err", err))
+			f.log.InfoContext(ctx, "matter.controller.commissioning.rearm_before_reconnect_failed", slog.Any("err", err))
 		}
 	} else {
 		f.stopArmInterval()
@@ -1574,13 +1574,13 @@ func (f *flow) reconnectWithDevice(ctx context.Context) (stepResult, error) {
 		return 0, newError(ErrOperativeConnectionFailed, msg, err)
 	}
 	if next == nil {
-		f.log.Debug("matter.controller.commissioning.finalized_externally")
+		f.log.DebugContext(ctx, "matter.controller.commissioning.finalized_externally")
 		return stepStop, nil
 	}
 	f.mu.Lock()
 	f.ia = next
 	f.mu.Unlock()
-	f.log.Debug("matter.controller.commissioning.reconnected")
+	f.log.DebugContext(ctx, "matter.controller.commissioning.reconnected")
 	return stepSuccess, nil
 }
 
@@ -1618,7 +1618,7 @@ func (f *flow) completeCommissioning(ctx context.Context) (stepResult, error) {
 // recoverable (:1498-1500).
 func (f *flow) updateFabricLabel(ctx context.Context) (stepResult, error) {
 	if f.data.fabricIndex == 0 {
-		f.log.Error("matter.controller.commissioning.no_fabric_index")
+		f.log.ErrorContext(ctx, "matter.controller.commissioning.no_fabric_index")
 		return stepFailure, nil
 	}
 	res, err := f.invoke(ctx, opcredsdef.UpdateFabricLabelRequest{Label: f.fabric.CurrentLabel()}, false)

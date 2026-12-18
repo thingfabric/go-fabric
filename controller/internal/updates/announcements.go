@@ -214,10 +214,10 @@ func (a *announcements) announceDefaultProvider(ctx context.Context, p exchange.
 		err = statuses.Err()
 	}
 	if err != nil {
-		a.log.Info("ota.announcements.default_provider_failed", slog.String("node", peerString(p)), slog.Any("err", err))
+		a.log.InfoContext(ctx, "ota.announcements.default_provider_failed", slog.String("node", peerString(p)), slog.Any("err", err))
 		return nil
 	}
-	a.log.Debug("ota.announcements.default_provider_written", slog.String("node", peerString(p)), slog.Int("endpoint", int(ota.endpoint)))
+	a.log.DebugContext(ctx, "ota.announcements.default_provider_written", slog.String("node", peerString(p)), slog.Int("endpoint", int(ota.endpoint)))
 	return nil
 }
 

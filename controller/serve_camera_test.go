@@ -53,6 +53,11 @@ func TestControllerServesTheCameraRequestor(t *testing.T) {
 	cfg := site.ControllerConfig(fabrictest.ControllerOptions{})
 	cfg.Camera = &controller.CameraConfig{}
 	cfg.TCP = controller.TCPConfig{Incoming: true, Outgoing: true}
+	// The host's values reach the requests the controller serves (issue
+	// 814): the requestor's refusal below is logged under them.
+	cfg.HandlerContext = stamped
+	logs := newSurfaceLog(cfg.Logger)
+	cfg.Logger = slog.New(logs)
 	run := func(fn func(ctx context.Context) error) {
 		t.Helper()
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
@@ -132,6 +137,9 @@ func TestControllerServesTheCameraRequestor(t *testing.T) {
 	if sig := awaitSignal(t, signals, "the requestor's refusal did not reach the listeners"); sig.Kind != controller.CameraSignalRefused ||
 		sig.Refused != wrdef.SignalAnswer || sig.Session.Id != session || sig.Session.PeerNodeId != cameraNodeID {
 		t.Fatalf("signal %+v", sig)
+	}
+	if got := logs.surfaces("camera.requestor.refused"); len(got) != 1 || got[0] != "matter" {
+		t.Fatalf("the refusal was logged under surfaces %q, want the HandlerContext's %q", got, "matter")
 	}
 
 	// The camera service (wave C) keeps the requestor's table; here the

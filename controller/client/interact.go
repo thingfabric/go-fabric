@@ -74,7 +74,7 @@ func (n *Node) read(ctx context.Context, req ReadRequest, emitEvents bool) (*Rep
 		return nil, err
 	}
 	n.noteICDActive()
-	n.applyIn(sc, rep, emitEvents, in) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
+	n.applyIn(sc, rep, emitEvents, in) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	return rep, nil
 }
 
@@ -170,7 +170,7 @@ func (n *Node) subscribe(ctx context.Context, sr SubscribeRequest, emitEvents fu
 	n.mu.RUnlock()
 	floor, ceiling := n.IntervalBounds(req.MinIntervalFloor, req.MaxIntervalCeiling)
 	r.MinIntervalFloor, r.MaxIntervalCeiling = &floor, &ceiling
-	r.Updated = func(rep *Report) error { //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
+	r.Updated = func(rep *Report) error { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 		sentMu.Lock()
 		sc, in := sent, sentIn
 		sentMu.Unlock()

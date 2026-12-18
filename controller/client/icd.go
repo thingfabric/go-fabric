@@ -631,7 +631,7 @@ func (n *Node) saveICD(values entryFields) error {
 	if n.erased {
 		return nil
 	}
-	return n.store.SaveEntries(ownStoreIO(), n.cfg.ID, splitEntry(values, entryICD, entryICDKeys, icdFieldKey, icdFieldPendingKey))
+	return n.store.SaveEntries(n.persist.storeIO(), n.cfg.ID, splitEntry(values, entryICD, entryICDKeys, icdFieldKey, icdFieldPendingKey))
 }
 
 // Register registers this controller as a Check-In client of the peer: a
@@ -675,7 +675,7 @@ func (c *ICDClient) Register(ctx context.Context, opts ICDRegisterOptions) error
 		}
 		return err
 	}
-	op, err := c.startLocked(icdRegistering, &opts, func(op *icdOperation) error { return c.registerOnPeer(op, opts) }) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
+	op, err := c.startLocked(icdRegistering, &opts, func(op *icdOperation) error { return c.registerOnPeer(op, opts) }) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	c.mu.Unlock()
 	if err != nil {
 		return err
@@ -914,7 +914,7 @@ func (c *ICDClient) Forget(ctx context.Context) error {
 		c.mu.Unlock()
 		return nil
 	}
-	op, err := c.startLocked(icdForgetting, nil, func(op *icdOperation) error { //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
+	op, err := c.startLocked(icdForgetting, nil, func(op *icdOperation) error { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 		if _, ok := c.clearLocal(op); !ok {
 			return fmt.Errorf("%w: ICD forget was abandoned", ErrICDAbandoned)
 		}

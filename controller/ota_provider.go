@@ -268,7 +268,7 @@ func (c *Controller) retireOwnNode(ctx context.Context, st *store.Store, log *sl
 			if err := c.reg.Forget(ctx, n); err != nil {
 				// The record stays, so the next start retires the node
 				// again; the start goes on unless ctx ended (review II).
-				log.Warn("controller.ota.own_node.forget", slog.Any("err", err))
+				log.WarnContext(ctx, "controller.ota.own_node.forget", slog.Any("err", err))
 				return ctx.Err()
 			}
 		}
@@ -284,9 +284,9 @@ func (c *Controller) retireOwnNode(ctx context.Context, st *store.Store, log *sl
 	// opens nothing once the node is gone.
 	if c.sealed {
 		if err := store.Scrub(ctx, c.db); err != nil {
-			log.Warn("controller.ota.own_node.scrub", slog.Any("err", err))
+			log.WarnContext(ctx, "controller.ota.own_node.scrub", slog.Any("err", err))
 		}
 	}
-	log.Info("controller.ota.own_node.retired", slog.String("node", fmt.Sprintf("%016X", rec.NodeID)))
+	log.InfoContext(ctx, "controller.ota.own_node.retired", slog.String("node", fmt.Sprintf("%016X", rec.NodeID)))
 	return nil
 }

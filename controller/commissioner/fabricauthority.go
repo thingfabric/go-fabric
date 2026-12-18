@@ -104,7 +104,7 @@ func (a *FabricAuthority) CreateFabric(ctx context.Context, cfg FabricConfig) (*
 			return nil, fmt.Errorf("commissioner: save fabric: %w", err)
 		}
 	}
-	a.log.Debug("matter.controller.fabric.created", slog.Int("fabric_index", int(f.FabricIndex)))
+	a.log.DebugContext(ctx, "matter.controller.fabric.created", slog.Int("fabric_index", int(f.FabricIndex)))
 	a.mu.Lock()
 	fns := make([]func(*Fabric), 0, len(a.added))
 	for _, fn := range a.added {
@@ -203,7 +203,7 @@ func (a *FabricAuthority) reissueNonCanonicalNOC(ctx context.Context, f *Fabric,
 			return nil, fmt.Errorf("commissioner: save fabric: %w", err)
 		}
 	}
-	a.log.Warn("matter.controller.fabric.noc_reissued",
+	a.log.WarnContext(ctx, "matter.controller.fabric.noc_reissued",
 		slog.Int("fabric_index", int(f.FabricIndex)), slog.String("serial", hex.EncodeToString(noc.SerialNumber)),
 		slog.String("reason", "the NOC's serial is not canonical DER and does not verify on CHIP-SDK nodes"))
 	return reissued, nil
@@ -265,7 +265,7 @@ func (a *FabricAuthority) rotate(ctx context.Context, f *Fabric, cfg FabricConfi
 			return nil, fmt.Errorf("commissioner: save fabric: %w", err)
 		}
 	}
-	a.log.Info("matter.controller.fabric.noc_rotated", slog.Int("fabric_index", int(f.FabricIndex)))
+	a.log.InfoContext(ctx, "matter.controller.fabric.noc_rotated", slog.Int("fabric_index", int(f.FabricIndex)))
 	a.mu.Lock()
 	a.rotated[f.FabricIndex] = true
 	a.mu.Unlock()

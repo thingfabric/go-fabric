@@ -461,13 +461,13 @@ func (c *Interaction) runSustained(outer *Subscription, floor, ceiling time.Dura
 			// A peer that requires awaiting has no timed retry: park for its
 			// next wake (:246-256).
 			if w := wakefulness(); w != nil && w.RequiresAwait() {
-				c.log.Info("matter.controller.interaction.sustain_park",
+				c.log.InfoContext(ctx, "matter.controller.interaction.sustain_park",
 					slog.Uint64("node_id", uint64(outer.peer.NodeID)), slog.Any("err", err))
 				awaitFreshSignal = true
 				break
 			}
 			retry := schedule.next()
-			c.log.Info("matter.controller.interaction.sustain_retry",
+			c.log.InfoContext(ctx, "matter.controller.interaction.sustain_retry",
 				slog.Uint64("node_id", uint64(outer.peer.NodeID)), slog.Duration("retry", retry), slog.Any("err", err))
 			if !c.sleep(ctx, retry) {
 				return
@@ -488,7 +488,7 @@ func (c *Interaction) runSustained(outer *Subscription, floor, ceiling time.Dura
 		}
 		deliberate.Store(true)
 		tearDownForRecreate(outer)
-		c.log.Info("matter.controller.interaction.sustain_recreating", slog.Uint64("node_id", uint64(outer.peer.NodeID)),
+		c.log.InfoContext(ctx, "matter.controller.interaction.sustain_recreating", slog.Uint64("node_id", uint64(outer.peer.NodeID)),
 			slog.String("reason", "ICD operating mode change"))
 		recreatePriority = true
 	}
@@ -512,12 +512,12 @@ func (c *Interaction) afterEstablishment(ctx context.Context, outer *Subscriptio
 		return false, true
 	}
 	outer.setActive(false)
-	c.log.Info("matter.controller.interaction.sustain_replacing", slog.Uint64("node_id", uint64(outer.peer.NodeID)))
+	c.log.InfoContext(ctx, "matter.controller.interaction.sustain_replacing", slog.Uint64("node_id", uint64(outer.peer.NodeID)))
 	if lasted || requiresAwait(outer.wakefulness()) {
 		return true, true
 	}
 	retry := losses.next()
-	c.log.Info("matter.controller.interaction.sustain_retry",
+	c.log.InfoContext(ctx, "matter.controller.interaction.sustain_retry",
 		slog.Uint64("node_id", uint64(outer.peer.NodeID)), slog.Duration("retry", retry), slog.String("reason", "subscription lost early"))
 	return true, c.sleep(ctx, retry)
 }
@@ -605,7 +605,7 @@ func (c *Interaction) sustainGate(ctx context.Context, outer *Subscription, w *i
 	if !trusted {
 		if !c.provider.VerifyReachability(ctx) && ctx.Err() == nil {
 			// Probing failed, so we get a new session anyway.
-			c.log.Info("matter.controller.interaction.sustain_probe_failed", slog.Uint64("node_id", uint64(outer.peer.NodeID)))
+			c.log.InfoContext(ctx, "matter.controller.interaction.sustain_probe_failed", slog.Uint64("node_id", uint64(outer.peer.NodeID)))
 		}
 		if ctx.Err() != nil {
 			return false
