@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	commtr "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -54,8 +55,13 @@ type CommodityMeteringServer struct {
 	*specserver.Server
 
 	// mu serialises the setters that read an attribute before they write
-	// (SetMaximumMeteredQuantities, SetMeteredQuantity), held across the
-	// embedded Server's Set. The server has no field of its own to guard.
+	// (SetMaximumMeteredQuantities, SetMeteredQuantity, SetAttributes):
+	// each stores under mu through a [specserver.Tx] and tells when the Tx
+	// commits, after mu is released (reentry), so an observer may call a
+	// setter back from the change. The store stays in mu's order, so no
+	// setter checks against a value another one is about to replace; only
+	// the telling may be out of order, and a [contract.Change] names
+	// attributes, not values. The server has no field of its own to guard.
 	mu sync.Mutex
 }
 
@@ -84,16 +90,17 @@ func NewCommodityMetering(cfg CommodityMeteringConfig) (*CommodityMeteringServer
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers see it, and the call is not abortable.
 func (s *CommodityMeteringServer) SetMaximumMeteredQuantities(ctx context.Context, maximum *uint16) error {
-	ctx = hostcall.Enter(ctx)
+	tx := s.Begin(ctx)
+	defer tx.Commit() // after mu's release: see mu
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if maximum == nil {
-		return s.Server.Set(ctx, commtr.AttrMaximumMeteredQuantities, nil)
+		return tx.SetAttributes(contract.OriginHostSet, specbase.Values{commtr.AttrMaximumMeteredQuantities: nil})
 	}
 	if *maximum < meteringMaxMeteredQuantitiesMin {
 		return ErrMeteringMaximum
 	}
-	return s.Server.Set(ctx, commtr.AttrMaximumMeteredQuantities, *maximum)
+	return tx.SetAttributes(contract.OriginHostSet, specbase.Values{commtr.AttrMaximumMeteredQuantities: *maximum})
 }
 
 // SetMeteredQuantity records MeteredQuantity
@@ -110,11 +117,12 @@ func (s *CommodityMeteringServer) SetMaximumMeteredQuantities(ctx context.Contex
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers see it, and the call is not abortable.
 func (s *CommodityMeteringServer) SetMeteredQuantity(ctx context.Context, quantities []commtr.MeteredQuantityStruct) error {
-	ctx = hostcall.Enter(ctx)
+	tx := s.Begin(ctx)
+	defer tx.Commit() // after mu's release: see mu
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if quantities == nil {
-		return s.Server.Set(ctx, commtr.AttrMeteredQuantity, nil)
+		return tx.SetAttributes(contract.OriginHostSet, specbase.Values{commtr.AttrMeteredQuantity: nil})
 	}
 	v, _ := s.Value(commtr.AttrMaximumMeteredQuantities)
 	maximum, ok := v.(uint16)
@@ -135,7 +143,7 @@ func (s *CommodityMeteringServer) SetMeteredQuantity(ctx context.Context, quanti
 	if old, _ := s.Value(commtr.AttrMeteredQuantity); reflect.DeepEqual(old, out) {
 		return nil
 	}
-	return s.Server.Set(ctx, commtr.AttrMeteredQuantity, out)
+	return tx.SetAttributes(contract.OriginHostSet, specbase.Values{commtr.AttrMeteredQuantity: out})
 }
 
 // SetMeteredQuantityTimestamp records MeteredQuantityTimestamp, in Matter

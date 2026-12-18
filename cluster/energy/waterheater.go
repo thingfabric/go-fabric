@@ -71,7 +71,17 @@ type WaterHeaterManagementServer struct {
 	op chan struct{}
 	// mu serialises the BoostState transitions and their events; it is
 	// never held across a host call.
+	//
+	// reentry: neither op nor mu is held while a transition is told. A
+	// transition stores BoostState under mu through the operation's
+	// [specserver.Tx] and raises its event into events; both are told
+	// ([WaterHeaterManagementServer.tell]) after op and mu are released,
+	// so an observer or an event hook may call the server back — a host
+	// setter, or a command that takes op. The store keeps mu's order, and
+	// events emits in the order raised, so BoostStarted and BoostEnded
+	// follow the BoostState they belong to.
 	mu       sync.Mutex
+	events   eventQueue
 	endpoint datatype.EndpointNumber
 }
 
@@ -216,32 +226,39 @@ func (s *WaterHeaterManagementServer) BoostState() whm.BoostStateEnum {
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers and the event see it, and the call is not abortable.
 func (s *WaterHeaterManagementServer) EndBoost(ctx context.Context) error {
-	return s.endBoost(hostcall.Enter(ctx), contract.OriginHostSet)
+	ctx = hostcall.Enter(ctx)
+	tx := s.srv.Begin(ctx)
+	defer s.tell(tx) // after mu: see mu
+	return s.endBoost(ctx, tx, contract.OriginHostSet)
 }
 
 // endBoost is [WaterHeaterManagementServer.EndBoost] with the change's
-// origin: the host's own, or a CancelBoost's; told under ctx.
-func (s *WaterHeaterManagementServer) endBoost(ctx context.Context, origin contract.Origin) error {
+// origin: the host's own, or a CancelBoost's; stored in tx, told under
+// ctx when the caller tells tx.
+func (s *WaterHeaterManagementServer) endBoost(ctx context.Context, tx *specserver.Tx, origin contract.Origin) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.BoostState() != whm.BoostStateActive {
 		return nil
 	}
-	return s.transitionLocked(ctx, origin, whm.BoostStateInactive, whm.EventBoostEnded, whm.BoostEndedEvent{})
+	return s.transitionLocked(ctx, tx, origin, whm.BoostStateInactive, whm.EventBoostEnded, whm.BoostEndedEvent{})
 }
 
-// transitionLocked stores state and emits the event that goes with it,
-// under ctx.
-func (s *WaterHeaterManagementServer) transitionLocked(ctx context.Context, origin contract.Origin, state whm.BoostStateEnum, eventID datatype.EventID, data any) error {
-	if err := s.srv.SetAttributesFrom(ctx, origin, specbase.Values{whm.AttrBoostState: state}); err != nil {
+// transitionLocked stores state in tx and raises the event that goes with
+// it, under ctx; both are told when the caller tells tx (see mu).
+func (s *WaterHeaterManagementServer) transitionLocked(ctx context.Context, tx *specserver.Tx, origin contract.Origin, state whm.BoostStateEnum, eventID datatype.EventID, data any) error {
+	if err := tx.SetAttributes(origin, specbase.Values{whm.AttrBoostState: state}); err != nil {
 		return fmt.Errorf("energy: BoostState: %w", err)
 	}
-	// A server not in the topology (specserver.ErrNotMounted) has no event log
-	// to record in: the state change stands, the event is dropped.
-	if err := s.srv.EmitEvent(ctx, eventID, data); err != nil && !errors.Is(err, specserver.ErrNotMounted) {
-		return fmt.Errorf("energy: %w", err)
-	}
-	return nil
+	return s.events.raise(ctx, s.srv, eventID, data)
+}
+
+// tell commits tx and emits the raised events, with no lock of the
+// server's held (see mu). Every operation that opens a Tx defers it before
+// it takes op or mu, so it runs after both are released.
+func (s *WaterHeaterManagementServer) tell(tx *specserver.Tx) {
+	tx.Commit()
+	s.events.emit(s.srv)
 }
 
 // boost carries out Boost. The field rules are chip's
@@ -268,6 +285,8 @@ func (s *WaterHeaterManagementServer) boost(ctx context.Context, fields any) (an
 	if err := s.checkBoost(info); err != nil {
 		return nil, err
 	}
+	tx := s.srv.Begin(ctx)
+	defer s.tell(tx) // after op and mu: see mu
 	s.op <- struct{}{}
 	defer func() { <-s.op }()
 	if err := s.booster.Boost(ctx, info); err != nil {
@@ -275,7 +294,7 @@ func (s *WaterHeaterManagementServer) boost(ctx context.Context, fields any) (an
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return nil, s.transitionLocked(ctx, contract.OriginCommand, whm.BoostStateActive, whm.EventBoostStarted, whm.BoostStartedEvent{BoostInfo: info})
+	return nil, s.transitionLocked(ctx, tx, contract.OriginCommand, whm.BoostStateActive, whm.EventBoostStarted, whm.BoostStartedEvent{BoostInfo: info})
 }
 
 // checkBoost applies chip's HandleBoost field rules
@@ -312,6 +331,8 @@ func (s *WaterHeaterManagementServer) checkBoost(info whm.WaterHeaterBoostInfoSt
 // it; on success BoostState is Inactive and BoostEnded is emitted
 // (:272, :287).
 func (s *WaterHeaterManagementServer) cancelBoost(ctx context.Context, _ any) (any, error) {
+	tx := s.srv.Begin(ctx)
+	defer s.tell(tx) // after op and mu: see mu
 	s.op <- struct{}{}
 	defer func() { <-s.op }()
 	if s.BoostState() != whm.BoostStateActive {
@@ -320,7 +341,7 @@ func (s *WaterHeaterManagementServer) cancelBoost(ctx context.Context, _ any) (a
 	if err := s.booster.CancelBoost(ctx); err != nil {
 		return nil, fmt.Errorf("energy: CancelBoost: %w", err)
 	}
-	return nil, s.endBoost(ctx, contract.OriginCommand)
+	return nil, s.endBoost(ctx, tx, contract.OriginCommand)
 }
 
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge
@@ -411,7 +432,7 @@ func (s *WaterHeaterManagementServer) SetAttributes(ctx context.Context, patch s
 		}
 	}
 	if end {
-		return s.endBoost(ctx, contract.OriginHostSet)
+		return s.EndBoost(ctx)
 	}
 	return nil
 }
