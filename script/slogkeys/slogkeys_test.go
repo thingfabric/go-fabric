@@ -130,6 +130,8 @@ var areaKeys = []string{
 	// controller/camera (phase 37): a camera's WebRTC session and stream ids
 	// and the track of a session start.
 	"stream_id", "track", "webrtc_session_id",
+	// node/tracing/logtrace: the stdlib tracing adapter (concept v16).
+	"span_id", "links",
 	// controller/commissioner (W17): the reconnect probe's report of the
 	// device's network state.
 	"connect_error", "connected", "network_name", "networking_status", "partition_id",

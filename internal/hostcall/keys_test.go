@@ -140,6 +140,7 @@ func TestEveryModuleContextKeyIsMarked(t *testing.T) {
 // package.
 var hostSideKeys = map[string]string{
 	"internal/tracing/tracetest.spanKey": "a test's tracer: the recorded span",
+	"node/tracing/logtrace.spanKey":      "the stdlib reference adapter: the logged span",
 }
 
 // TestKeyGuardReadsTheShapes holds the guard's reading to the shapes it

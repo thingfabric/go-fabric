@@ -103,7 +103,7 @@ An arrow from layer A to layer B: packages of A import packages of B; the number
 ```mermaid
 flowchart TD
   L8["support (61)"]
-  L7["facade (2)"]
+  L7["facade (3)"]
   L6["roles (23)"]
   L5["endpoints (6)"]
   L4["servers (34)"]
@@ -122,13 +122,13 @@ flowchart TD
   L7 -->|3| L6
   L7 -->|4| L5
   L7 -->|7| L4
-  L7 -->|55| L3
+  L7 -->|56| L3
   L7 -->|15| L2
   L7 -->|6| L1
   L7 -->|12| L0
   L6 -->|6| L5
   L6 -->|12| L4
-  L6 -->|253| L3
+  L6 -->|254| L3
   L6 -->|39| L2
   L6 -->|20| L1
   L6 -->|64| L0
@@ -217,12 +217,13 @@ flowchart TD
 
 ### facade
 
-2 packages.
+3 packages.
 
 | Package | Synopsis |
 | --- | --- |
 | `node` | Package node is the facade over the bridge's bring-up: one \[Config\], one \[New\], \[Node.Start\] / \[Node.Stop\] / \[Node.Run\], and an \[Aggregator\] the host adds its bridged endpoints to (ADR 0018 decision 5). |
 | `node/metrics/expvar` | Package expvarmetrics implements the node's metrics port (\[contract.Metrics\], node.Config.Metrics) on the standard library's expvar: each name is an expvar.Int published under prefix + name, so a daemon that serves net/http's /debug/vars (expvar's handler) shows the named set without code of its own and without a dependency beyond the standard library (ADR 0025 principle 12). |
+| `node/tracing/logtrace` | Package logtrace implements the node's tracing port (\[contract.Tracer\], node.Config.Tracer) on the standard library's log/slog: each span ends as one record carrying its name, kind, duration, parent and attributes, each span event is a record of its own. |
 
 ### roles
 
