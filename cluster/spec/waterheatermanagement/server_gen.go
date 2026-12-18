@@ -208,31 +208,23 @@ func (s *Server) HandleCancelBoost(fn func(ctx context.Context, req CancelBoostR
 }
 
 // RecordBoostStarted records the BoostStarted event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordBoostStarted(ctx context.Context, data BoostStartedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventBoostStarted, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventBoostStarted, data)
 }
 
 // RecordBoostEnded records the BoostEnded event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordBoostEnded(ctx context.Context, data BoostEndedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventBoostEnded, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventBoostEnded, data)
 }
 
 // Booster starts and cancels a boost the kit's server admitted;

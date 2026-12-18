@@ -188,45 +188,33 @@ func (s *Server) HandleCancelMessagesRequest(fn func(ctx context.Context, req Ca
 }
 
 // RecordMessageQueued records the MessageQueued event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordMessageQueued(ctx context.Context, data MessageQueuedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventMessageQueued, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventMessageQueued, data)
 }
 
 // RecordMessagePresented records the MessagePresented event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordMessagePresented(ctx context.Context, data MessagePresentedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventMessagePresented, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventMessagePresented, data)
 }
 
 // RecordMessageComplete records the MessageComplete event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordMessageComplete(ctx context.Context, data MessageCompleteEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventMessageComplete, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventMessageComplete, data)
 }
 
 // Commands selects optional commands of the Messages cluster a Declare

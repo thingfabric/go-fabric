@@ -345,73 +345,53 @@ func (s *Server) HandleKeepActive(fn func(ctx context.Context, req KeepActiveReq
 }
 
 // RecordStartUp records the StartUp event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordStartUp(ctx context.Context, data StartUpEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventStartUp, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventStartUp, data)
 }
 
 // RecordShutDown records the ShutDown event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordShutDown(ctx context.Context, data ShutDownEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventShutDown, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventShutDown, data)
 }
 
 // RecordLeave records the Leave event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordLeave(ctx context.Context, data LeaveEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventLeave, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventLeave, data)
 }
 
 // RecordReachableChanged records the ReachableChanged event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordReachableChanged(ctx context.Context, data ReachableChangedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventReachableChanged, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventReachableChanged, data)
 }
 
 // RecordActiveChanged records the ActiveChanged event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordActiveChanged(ctx context.Context, data ActiveChangedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventActiveChanged, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventActiveChanged, data)
 }
 
 // Commands selects optional commands of the BridgedDeviceBasicInformation cluster a Declare

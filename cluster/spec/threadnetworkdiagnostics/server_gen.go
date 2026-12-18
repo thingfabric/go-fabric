@@ -920,31 +920,23 @@ func (s *Server) HandleResetCounts(fn func(ctx context.Context, req ResetCountsR
 }
 
 // RecordConnectionStatus records the ConnectionStatus event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordConnectionStatus(ctx context.Context, data ConnectionStatusEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventConnectionStatus, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventConnectionStatus, data)
 }
 
 // RecordNetworkFaultChange records the NetworkFaultChange event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordNetworkFaultChange(ctx context.Context, data NetworkFaultChangeEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventNetworkFaultChange, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventNetworkFaultChange, data)
 }
 
 // Host is the ThreadNetworkDiagnostics kit server's host methods: the ones Set, Get and

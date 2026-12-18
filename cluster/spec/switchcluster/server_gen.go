@@ -167,101 +167,73 @@ func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID datatyp
 }
 
 // RecordSwitchLatched records the SwitchLatched event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordSwitchLatched(ctx context.Context, data SwitchLatchedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventSwitchLatched, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventSwitchLatched, data)
 }
 
 // RecordInitialPress records the InitialPress event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordInitialPress(ctx context.Context, data InitialPressEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventInitialPress, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventInitialPress, data)
 }
 
 // RecordLongPress records the LongPress event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordLongPress(ctx context.Context, data LongPressEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventLongPress, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventLongPress, data)
 }
 
 // RecordShortRelease records the ShortRelease event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordShortRelease(ctx context.Context, data ShortReleaseEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventShortRelease, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventShortRelease, data)
 }
 
 // RecordLongRelease records the LongRelease event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordLongRelease(ctx context.Context, data LongReleaseEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventLongRelease, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventLongRelease, data)
 }
 
 // RecordMultiPressOngoing records the MultiPressOngoing event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordMultiPressOngoing(ctx context.Context, data MultiPressOngoingEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventMultiPressOngoing, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventMultiPressOngoing, data)
 }
 
 // RecordMultiPressComplete records the MultiPressComplete event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordMultiPressComplete(ctx context.Context, data MultiPressCompleteEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventMultiPressComplete, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventMultiPressComplete, data)
 }
 
 // Host is the Switch kit server's host methods: the ones Set, Get and

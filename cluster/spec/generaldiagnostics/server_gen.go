@@ -286,59 +286,43 @@ func (s *Server) HandlePayloadTestRequest(fn func(ctx context.Context, req Paylo
 }
 
 // RecordHardwareFaultChange records the HardwareFaultChange event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordHardwareFaultChange(ctx context.Context, data HardwareFaultChangeEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventHardwareFaultChange, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventHardwareFaultChange, data)
 }
 
 // RecordRadioFaultChange records the RadioFaultChange event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordRadioFaultChange(ctx context.Context, data RadioFaultChangeEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventRadioFaultChange, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventRadioFaultChange, data)
 }
 
 // RecordNetworkFaultChange records the NetworkFaultChange event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordNetworkFaultChange(ctx context.Context, data NetworkFaultChangeEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventNetworkFaultChange, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventNetworkFaultChange, data)
 }
 
 // RecordBootReason records the BootReason event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordBootReason(ctx context.Context, data BootReasonEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventBootReason, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventBootReason, data)
 }
 
 // Commands selects optional commands of the GeneralDiagnostics cluster a Declare

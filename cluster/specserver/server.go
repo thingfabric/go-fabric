@@ -59,7 +59,10 @@ var (
 // HandlerContext values — ends when the request does, or the bridge
 // stops; a read with no request behind it (a typed server's Get, a
 // change's State, a constraint naming a sibling, the comparison with the
-// held value) has the caller's context with the internal subject. A
+// held value) has the caller's context with the internal subject. A read
+// made inside a host call that changes module state ([Server.Set] and its
+// siblings) has that call's entered context, which carries no
+// cancellation and no deadline: stopping the node does not end it. A
 // cancelled read is the Source's to answer: a value it cannot read is no
 // answer (false), and the stored value is served.
 type Source interface {
@@ -775,7 +778,8 @@ func (s *Server) holds(ctx context.Context, attrID datatype.AttributeID, v any) 
 // data version and is notified; an equal value changes nothing. For an
 // attribute the [Source] answers, the Source wins on read: Set stores and
 // reports a value no read shows — report such an attribute with
-// [Server.MarkChanged] instead.//
+// [Server.MarkChanged] instead.
+//
 // ctx is the host's: the call enters it as every host call that changes
 // module state does (internal/hostcall.Enter) — its cancellation and
 // deadline stripped, every module request value masked, so a context a
@@ -1412,7 +1416,8 @@ func (s *Server) SetEndpoint(endpoint datatype.EndpointNumber) {
 // ([Server.SetEndpoint]) — it is never emitted on endpoint 0 in its place
 // — and while it has no emitter: before mounting, or after the bridge
 // withdrew it from a server that left the topology
-// (SetMatterEventEmitter(nil)).//
+// (SetMatterEventEmitter(nil)).
+//
 // ctx is the host's: the call enters it as every host call that changes
 // module state does (internal/hostcall.Enter) — its cancellation and
 // deadline stripped, every module request value masked, so a context a

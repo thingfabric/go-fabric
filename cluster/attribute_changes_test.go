@@ -229,16 +229,18 @@ type quieterCtxKey struct{}
 
 // TestQuieterReportsUnderTheLatestChangesContext: a report goes out under
 // the context of the latest change it carries — at once, deferred by the
-// timer and by EmitNow — with that change's values and without its
+// timer and by EmitNow — with that change's host values and without its
 // cancellation, so a report deferred past the end of the request that
-// changed the value is not cancelled with it.
+// changed the value is not cancelled with it; a deferred one has the
+// module's request values masked (hostcall.Enter).
 func TestQuieterReportsUnderTheLatestChangesContext(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1000, 0))
 	var got []context.Context
 	q := &cluster.Quieter{Report: func(ctx context.Context) { got = append(got, ctx) }, Clock: clk}
 	change := func(v string, wasNull bool) {
-		ctx, cancel := context.WithCancel(context.WithValue(t.Context(), quieterCtxKey{}, v))
+		ctx := contract.WithOrigin(context.WithValue(t.Context(), quieterCtxKey{}, v), contract.OriginControllerWrite)
+		ctx, cancel := context.WithCancel(ctx)
 		q.Changed(ctx, wasNull, false)
 		cancel()
 	}
@@ -258,6 +260,14 @@ func TestQuieterReportsUnderTheLatestChangesContext(t *testing.T) {
 		}
 		if ctx.Err() != nil {
 			t.Errorf("report %d: context cancelled (%v); a report's context carries no cancellation", i, ctx.Err())
+		}
+		// A module request value: whole at once, masked once deferred.
+		wantOrigin := contract.OriginHostSet
+		if i == 0 {
+			wantOrigin = contract.OriginControllerWrite
+		}
+		if o := contract.OriginFrom(ctx); o != wantOrigin {
+			t.Errorf("report %d: OriginFrom = %v, want %v", i, o, wantOrigin)
 		}
 	}
 	q.Changed(nil, true, false) //nolint:staticcheck // a nil ctx is Background

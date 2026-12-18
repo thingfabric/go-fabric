@@ -292,31 +292,23 @@ func (s *Server) HandleDisableActionWithDuration(fn func(ctx context.Context, re
 }
 
 // RecordStateChanged records the StateChanged event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordStateChanged(ctx context.Context, data StateChangedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventStateChanged, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventStateChanged, data)
 }
 
 // RecordActionFailed records the ActionFailed event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordActionFailed(ctx context.Context, data ActionFailedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventActionFailed, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventActionFailed, data)
 }
 
 // Commands selects optional commands of the Actions cluster a Declare

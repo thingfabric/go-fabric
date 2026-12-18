@@ -520,45 +520,33 @@ func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID datatyp
 }
 
 // RecordWiredFaultChange records the WiredFaultChange event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordWiredFaultChange(ctx context.Context, data WiredFaultChangeEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventWiredFaultChange, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventWiredFaultChange, data)
 }
 
 // RecordBatFaultChange records the BatFaultChange event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordBatFaultChange(ctx context.Context, data BatFaultChangeEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventBatFaultChange, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventBatFaultChange, data)
 }
 
 // RecordBatChargeFaultChange records the BatChargeFaultChange event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordBatChargeFaultChange(ctx context.Context, data BatChargeFaultChangeEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventBatChargeFaultChange, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventBatChargeFaultChange, data)
 }
 
 // Events selects optional events of the PowerSource cluster a Declare emits

@@ -556,87 +556,63 @@ func (s *Server) HandleClearTargets(fn func(ctx context.Context, req ClearTarget
 }
 
 // RecordEvConnected records the EvConnected event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordEvConnected(ctx context.Context, data EvConnectedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventEvConnected, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventEvConnected, data)
 }
 
 // RecordEvNotDetected records the EvNotDetected event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordEvNotDetected(ctx context.Context, data EvNotDetectedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventEvNotDetected, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventEvNotDetected, data)
 }
 
 // RecordEnergyTransferStarted records the EnergyTransferStarted event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordEnergyTransferStarted(ctx context.Context, data EnergyTransferStartedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventEnergyTransferStarted, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventEnergyTransferStarted, data)
 }
 
 // RecordEnergyTransferStopped records the EnergyTransferStopped event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordEnergyTransferStopped(ctx context.Context, data EnergyTransferStoppedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventEnergyTransferStopped, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventEnergyTransferStopped, data)
 }
 
 // RecordFault records the Fault event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordFault(ctx context.Context, data FaultEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventFault, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventFault, data)
 }
 
 // RecordRfid records the Rfid event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordRfid(ctx context.Context, data RfidEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventRfid, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventRfid, data)
 }
 
 // Host is the EnergyEvse kit server's host methods: the ones Set, Get and

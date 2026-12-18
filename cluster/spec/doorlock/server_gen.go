@@ -824,73 +824,53 @@ func (s *Server) HandleClearAliroReaderConfig(fn func(ctx context.Context, req C
 }
 
 // RecordDoorLockAlarm records the DoorLockAlarm event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordDoorLockAlarm(ctx context.Context, data DoorLockAlarmEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventDoorLockAlarm, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventDoorLockAlarm, data)
 }
 
 // RecordDoorStateChange records the DoorStateChange event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordDoorStateChange(ctx context.Context, data DoorStateChangeEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventDoorStateChange, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventDoorStateChange, data)
 }
 
 // RecordLockOperation records the LockOperation event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordLockOperation(ctx context.Context, data LockOperationEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventLockOperation, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventLockOperation, data)
 }
 
 // RecordLockOperationError records the LockOperationError event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordLockOperationError(ctx context.Context, data LockOperationErrorEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventLockOperationError, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventLockOperationError, data)
 }
 
 // RecordLockUserChange records the LockUserChange event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordLockUserChange(ctx context.Context, data LockUserChangeEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventLockUserChange, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventLockUserChange, data)
 }
 
 // Host is the DoorLock kit server's host methods: the ones Set, Get and

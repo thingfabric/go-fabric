@@ -168,17 +168,13 @@ func (s *Server) HandleCommissionNode(fn func(ctx context.Context, req Commissio
 }
 
 // RecordCommissioningRequestResult records the CommissioningRequestResult event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordCommissioningRequestResult(ctx context.Context, data CommissioningRequestResultEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventCommissioningRequestResult, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventCommissioningRequestResult, data)
 }
 
 // Commands selects optional commands of the CommissionerControl cluster a Declare

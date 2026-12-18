@@ -355,73 +355,53 @@ func (s *Server) HandleSetDefaultNtp(fn func(ctx context.Context, req SetDefault
 }
 
 // RecordDstTableEmpty records the DstTableEmpty event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordDstTableEmpty(ctx context.Context, data DstTableEmptyEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventDstTableEmpty, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventDstTableEmpty, data)
 }
 
 // RecordDstStatus records the DstStatus event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordDstStatus(ctx context.Context, data DstStatusEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventDstStatus, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventDstStatus, data)
 }
 
 // RecordTimeZoneStatus records the TimeZoneStatus event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordTimeZoneStatus(ctx context.Context, data TimeZoneStatusEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventTimeZoneStatus, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventTimeZoneStatus, data)
 }
 
 // RecordTimeFailure records the TimeFailure event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordTimeFailure(ctx context.Context, data TimeFailureEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventTimeFailure, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventTimeFailure, data)
 }
 
 // RecordMissingTrustedTimeSource records the MissingTrustedTimeSource event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordMissingTrustedTimeSource(ctx context.Context, data MissingTrustedTimeSourceEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventMissingTrustedTimeSource, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventMissingTrustedTimeSource, data)
 }
 
 // Commands selects optional commands of the TimeSynchronization cluster a Declare

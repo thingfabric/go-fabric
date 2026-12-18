@@ -232,31 +232,23 @@ func (s *Server) HandleFindTransport(fn func(ctx context.Context, req FindTransp
 }
 
 // RecordPushTransportBegin records the PushTransportBegin event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordPushTransportBegin(ctx context.Context, data PushTransportBeginEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventPushTransportBegin, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventPushTransportBegin, data)
 }
 
 // RecordPushTransportEnd records the PushTransportEnd event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordPushTransportEnd(ctx context.Context, data PushTransportEndEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventPushTransportEnd, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventPushTransportEnd, data)
 }
 
 // Host is the PushAvStreamTransport kit server's host methods: the ones Set, Get and

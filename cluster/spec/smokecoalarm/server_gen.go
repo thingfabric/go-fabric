@@ -263,157 +263,113 @@ func (s *Server) HandleSelfTestRequest(fn func(ctx context.Context, req SelfTest
 }
 
 // RecordSmokeAlarm records the SmokeAlarm event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordSmokeAlarm(ctx context.Context, data SmokeAlarmEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventSmokeAlarm, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventSmokeAlarm, data)
 }
 
 // RecordCoAlarm records the CoAlarm event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordCoAlarm(ctx context.Context, data CoAlarmEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventCoAlarm, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventCoAlarm, data)
 }
 
 // RecordLowBattery records the LowBattery event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordLowBattery(ctx context.Context, data LowBatteryEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventLowBattery, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventLowBattery, data)
 }
 
 // RecordHardwareFault records the HardwareFault event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordHardwareFault(ctx context.Context, data HardwareFaultEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventHardwareFault, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventHardwareFault, data)
 }
 
 // RecordEndOfService records the EndOfService event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordEndOfService(ctx context.Context, data EndOfServiceEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventEndOfService, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventEndOfService, data)
 }
 
 // RecordSelfTestComplete records the SelfTestComplete event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordSelfTestComplete(ctx context.Context, data SelfTestCompleteEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventSelfTestComplete, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventSelfTestComplete, data)
 }
 
 // RecordAlarmMuted records the AlarmMuted event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordAlarmMuted(ctx context.Context, data AlarmMutedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventAlarmMuted, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventAlarmMuted, data)
 }
 
 // RecordMuteEnded records the MuteEnded event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordMuteEnded(ctx context.Context, data MuteEndedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventMuteEnded, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventMuteEnded, data)
 }
 
 // RecordInterconnectSmokeAlarm records the InterconnectSmokeAlarm event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordInterconnectSmokeAlarm(ctx context.Context, data InterconnectSmokeAlarmEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventInterconnectSmokeAlarm, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventInterconnectSmokeAlarm, data)
 }
 
 // RecordInterconnectCoAlarm records the InterconnectCoAlarm event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordInterconnectCoAlarm(ctx context.Context, data InterconnectCoAlarmEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventInterconnectCoAlarm, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventInterconnectCoAlarm, data)
 }
 
 // RecordAllClear records the AllClear event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordAllClear(ctx context.Context, data AllClearEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventAllClear, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventAllClear, data)
 }
 
 // Host is the SmokeCoAlarm kit server's host methods: the ones Set, Get and

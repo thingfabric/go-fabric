@@ -338,31 +338,23 @@ func (s *Server) HandleClose(fn func(ctx context.Context, req CloseRequest) (str
 }
 
 // RecordValveStateChanged records the ValveStateChanged event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordValveStateChanged(ctx context.Context, data ValveStateChangedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventValveStateChanged, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventValveStateChanged, data)
 }
 
 // RecordValveFault records the ValveFault event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordValveFault(ctx context.Context, data ValveFaultEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventValveFault, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventValveFault, data)
 }
 
 // StateSource is the valve: the readers report its state, known

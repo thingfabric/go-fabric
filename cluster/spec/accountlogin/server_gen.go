@@ -168,17 +168,13 @@ func (s *Server) HandleLogout(fn func(ctx context.Context, req LogoutRequest) (s
 }
 
 // RecordLoggedOut records the LoggedOut event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordLoggedOut(ctx context.Context, data LoggedOutEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventLoggedOut, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventLoggedOut, data)
 }
 
 // AccountLogin carries out the three fabric-scoped, timed commands;
