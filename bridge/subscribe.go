@@ -252,7 +252,21 @@ func (b *Bridge) AttachSubscriptionManager(m *subscription.Manager) error {
 // ([Bridge.reportSubscription]). It sends a pass whose data is all filtered
 // for the subscriber empty and counts it (owner decision 169), so its
 // outcome is always [subscription.Sent].
+//
+// With a tracer the report is a span of its own
+// ([Bridge.sendSubscriptionReportTraced]).
 func (b *Bridge) sendSubscriptionReport(ctx context.Context, sub *subscription.Subscription, r subscription.Report) subscription.ReportOutcome {
+	if b.obs.tracer.Load() != nil {
+		b.sendSubscriptionReportTraced(ctx, sub, r)
+		return subscription.Sent
+	}
+	b.dispatchSubscriptionReport(ctx, sub, r)
+	return subscription.Sent
+}
+
+// dispatchSubscriptionReport sends r by its kind
+// ([Bridge.sendSubscriptionReport]).
+func (b *Bridge) dispatchSubscriptionReport(ctx context.Context, sub *subscription.Subscription, r subscription.Report) {
 	switch {
 	case r.Flush:
 		b.reportSubscriptionFlush(ctx, sub, r.Events, r.Paths)
@@ -261,7 +275,6 @@ func (b *Bridge) sendSubscriptionReport(ctx context.Context, sub *subscription.S
 	default:
 		b.reportSubscription(ctx, sub, r.Paths)
 	}
-	return subscription.Sent
 }
 
 // releaseSubscriptionRouting drops every bridge-side table entry that
@@ -356,7 +369,7 @@ func (b *Bridge) subscribeWith(
 	// (validateReadPaths, :699). A request refused for naming no path or
 	// an illegal one has cost the peer its subscriptions, as there.
 	if len(req.AttributeRequests)+len(req.EventRequests) > im.MaxReadPaths {
-		return b.rejectSubscribeStatus(src, requestHdr, proto, "path", contract.StatusPathsExhausted)
+		return b.rejectSubscribeStatus(ctx, src, requestHdr, proto, "path", contract.StatusPathsExhausted)
 	}
 
 	// The priming report waits for the peer's answer to each chunk; a
@@ -366,7 +379,7 @@ func (b *Bridge) subscribeWith(
 	// own bound refuses side-effect free, and the controller retries.
 	release, claimed := b.claimChunkWait(ctx, requestHdr.SessionID, true)
 	if !claimed {
-		return b.rejectSubscribeStatus(src, requestHdr, proto, "chunk_waits", contract.StatusBusy)
+		return b.rejectSubscribeStatus(ctx, src, requestHdr, proto, "chunk_waits", contract.StatusBusy)
 	}
 	defer release()
 
@@ -376,7 +389,7 @@ func (b *Bridge) subscribeWith(
 	// InvalidAction — matter.js InteractionServer.ts:672-677 at db91886c ("No
 	// attributes or events requested").
 	if len(req.AttributeRequests) == 0 && len(req.EventRequests) == 0 {
-		return b.rejectSubscribeInvalidAction(src, requestHdr, proto, "empty")
+		return b.rejectSubscribeInvalidAction(ctx, src, requestHdr, proto, "empty")
 	}
 
 	// Reject illegal paths with a top-level InvalidAction StatusResponse
@@ -386,7 +399,7 @@ func (b *Bridge) subscribeWith(
 	// §8.4.3.2; :138, called for a subscribe at :704 at db91886c), which
 	// gates Read and Subscribe through the same check.
 	if status := im.ValidateReadPaths(req.AttributeRequests, req.EventRequests); status != contract.StatusSuccess {
-		return b.rejectSubscribeStatus(src, requestHdr, proto, "path", status)
+		return b.rejectSubscribeStatus(ctx, src, requestHdr, proto, "path", status)
 	}
 
 	// Stamp the FabricFiltered flag + requesting FabricIndex into the
@@ -399,6 +412,7 @@ func (b *Bridge) subscribeWith(
 	// A path naming a node is answered for this node's id on the
 	// session's fabric only (review II, R2-P2-alloc-07).
 	subSubject := b.sessionSubject(requestHdr.SessionID, req.FabricFiltered)
+	b.imTraceOf(ctx).noteSubject(subSubject)
 	b.signalEndpointsNamed(pairsignal.OpSubscribe, requestHdr.SessionID, func() []uint16 { return attributeEndpoints(req.AttributeRequests) })
 	subFabricIndex, subSubjectNodeID := subSubject.Fabric, subSubject.NodeID
 	subCtx := withReadAuthority(contract.WithSubject(ctx, subSubject), dispatcher)
@@ -433,7 +447,7 @@ func (b *Bridge) subscribeWith(
 		// :1341-1350). A subject that may read nothing takes nobody's
 		// place (review II, R2-P3-admin-03, owner decision 53).
 		if !b.primingMatches(subCtx, dispatcher, req) {
-			return b.rejectSubscribeInvalidAction(src, requestHdr, proto, "no_match")
+			return b.rejectSubscribeInvalidAction(ctx, src, requestHdr, proto, "no_match")
 		}
 		stamp = im.ReportData{}
 		subID, regErr = b.registerSubscriptionAt(src, requestHdr, proto, req, &stamp, true)
@@ -444,7 +458,7 @@ func (b *Bridge) subscribeWith(
 		// hear that as a StatusResponse: a SubscribeResponse would tell it
 		// a subscription exists, and it would then wait forever for
 		// reports the bridge never sends.
-		return b.rejectSubscribeStatus(src, requestHdr, proto, "manager", subscribeRejectStatus(regErr))
+		return b.rejectSubscribeStatus(ctx, src, requestHdr, proto, "manager", subscribeRejectStatus(regErr))
 	}
 	// No path leaves the subscription priming: unless its
 	// SubscribeResponse went out, it is closed on the way out — a panic
@@ -469,7 +483,7 @@ func (b *Bridge) subscribeWith(
 	// first chunk, by an expansion that stops at the first match.
 	if !b.primingMatches(subCtx, dispatcher, req) {
 		b.abandonPrimingSubscription(subID)
-		return b.rejectSubscribeInvalidAction(src, requestHdr, proto, "no_match")
+		return b.rejectSubscribeInvalidAction(ctx, src, requestHdr, proto, "no_match")
 	}
 	// The priming report is generated chunk by chunk (review II, decision
 	// 44): attribute reports in request-path order, then the events.
@@ -515,14 +529,16 @@ func (b *Bridge) subscribeWith(
 // StatusResponse(InvalidAction) for a Subscribe that cannot be
 // established (illegal paths, no paths, or zero matching paths) and
 // discharges the owed MRP ack. stage tags the debug log line.
-func (b *Bridge) rejectSubscribeInvalidAction(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, stage string) error {
-	return b.rejectSubscribeStatus(src, requestHdr, proto, stage, contract.StatusInvalidAction)
+func (b *Bridge) rejectSubscribeInvalidAction(ctx context.Context, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, stage string) error {
+	return b.rejectSubscribeStatus(ctx, src, requestHdr, proto, stage, contract.StatusInvalidAction)
 }
 
 // rejectSubscribeStatus ships a top-level StatusResponse carrying status
 // for a Subscribe that cannot be established and discharges the owed MRP
-// ack. stage tags the debug log line.
-func (b *Bridge) rejectSubscribeStatus(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, stage string, status contract.Status) error {
+// ack. stage tags the debug log line. status is the request's outcome on
+// its span (concept v16 §E).
+func (b *Bridge) rejectSubscribeStatus(ctx context.Context, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, stage string, status contract.Status) error {
+	b.imTraceOf(ctx).noteStatus(status)
 	body, err := EncodeStatusResponse(im.StatusResponse{Status: status})
 	if err != nil {
 		debugReplyError(b.logger, "encode_subscribe_reject_"+stage, src, err)

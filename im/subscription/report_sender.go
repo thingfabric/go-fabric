@@ -28,6 +28,11 @@ type Report struct {
 	// leaves ([Manager.FlushFabric], [Manager.FlushSession]): everything it
 	// owes, whatever its intervals; never a keep-alive.
 	Flush bool
+	// Links are the contexts of the changes that marked Paths dirty, at
+	// most eight, the first since the last report: set only for a change
+	// told with its context ([Manager.OnAttributesChangedLinked]), for the
+	// report's span to link to them ([contract.SpanStart.Links]).
+	Links []context.Context
 }
 
 // ReportOutcome is what a [ReportSender] did with a [Report].
