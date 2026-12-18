@@ -295,7 +295,7 @@ func TestProvisionEndpointRules(t *testing.T) {
 	upd.EndpointId = spec.ValueOf[uint16](42)
 	_, err = m.MatterInvoke(ctx, tcldef.CmdProvisionEndpoint, upd) // instance :309-311
 	wantStatus(t, "unknown endpoint", err, contract.StatusNotFound)
-	if err := m.MutateEndpointReferenceCount(datatype.FabricIndex(testFabric), id, 2); err != nil {
+	if err := m.MutateEndpointReferenceCount(context.Background(), datatype.FabricIndex(testFabric), id, 2); err != nil {
 		t.Fatal(err)
 	}
 	_, err = m.MatterInvoke(ctx, tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: id}) // instance :352, owner decision: EndpointInUse
@@ -309,19 +309,19 @@ func TestProvisionEndpointRules(t *testing.T) {
 	if e, _ := m.ProvisionedEndpoint(datatype.FabricIndex(testFabric), id); resp.EndpointId != id || e.ReferenceCount != 0 || e.Port != 8443 {
 		t.Fatalf("update %+v", e)
 	}
-	if err := m.MutateEndpointReferenceCount(datatype.FabricIndex(testFabric), id, -5); err != nil { // instance :426
+	if err := m.MutateEndpointReferenceCount(context.Background(), datatype.FabricIndex(testFabric), id, -5); err != nil { // instance :426
 		t.Fatal(err)
 	}
-	if err := m.MutateEndpointReferenceCount(datatype.FabricIndex(testFabric), id, 127); err != nil {
+	if err := m.MutateEndpointReferenceCount(context.Background(), datatype.FabricIndex(testFabric), id, 127); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.MutateEndpointReferenceCount(datatype.FabricIndex(testFabric), id, 127); err != nil {
+	if err := m.MutateEndpointReferenceCount(context.Background(), datatype.FabricIndex(testFabric), id, 127); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.MutateEndpointReferenceCount(datatype.FabricIndex(testFabric), id, 2); !errors.Is(err, tls.ErrReferenceCount) { // instance :420-421
+	if err := m.MutateEndpointReferenceCount(context.Background(), datatype.FabricIndex(testFabric), id, 2); !errors.Is(err, tls.ErrReferenceCount) { // instance :420-421
 		t.Fatal(err)
 	}
-	if err := m.MutateEndpointReferenceCount(datatype.FabricIndex(testFabric), 99, 1); !errors.Is(err, tls.ErrNoEndpoint) {
+	if err := m.MutateEndpointReferenceCount(context.Background(), datatype.FabricIndex(testFabric), 99, 1); !errors.Is(err, tls.ErrNoEndpoint) {
 		t.Fatal(err)
 	}
 	for i := range 9 {
