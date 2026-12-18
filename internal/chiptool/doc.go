@@ -82,7 +82,7 @@
 // harness image. A green run there is a local loop, not the guard: CI is.
 //
 // `make chiptool-setup` makes a sparse connectedhomeip checkout at
-// ../connectedhomeip — the source CLAUDE.md sends you to when chip-tool or a
+// ../connectedhomeip — the source AGENTS.md sends you to when chip-tool or a
 // CHIP test case behaves unexpectedly.
 //
 // # The families and their PICS
