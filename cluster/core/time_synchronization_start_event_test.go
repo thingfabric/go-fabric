@@ -39,7 +39,7 @@ func tsStarted(t *testing.T, cfg core.TimeSynchronizationConfig, now time.Time) 
 	rec := &tsEvents{}
 	srv.SetMatterEventEmitter(rec)
 	var changes [][]datatype.AttributeID
-	srv.OnAttributeChange(func(c contract.Change) { changes = append(changes, c.Attributes) })
+	srv.OnAttributeChange(func(_ context.Context, c contract.Change) { changes = append(changes, c.Attributes) })
 	if err := srv.MatterStart(t.Context()); err != nil {
 		t.Fatal(err)
 	}

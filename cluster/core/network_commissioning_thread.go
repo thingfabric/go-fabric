@@ -169,7 +169,9 @@ var (
 // ReportNetworksListChanged() after the revert and the three setters, each
 // NotifyAttributeChanged (NetworkCommissioningCluster.cpp:250-281,
 // :992-1014 at 6170af84).
-func (n *ThreadNetworkCommissioning) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+//
+// cb gets the context of the change, without its cancellation.
+func (n *ThreadNetworkCommissioning) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return n.changes.OnAttributeChange(cb)
 }
 
@@ -199,7 +201,7 @@ func (n *ThreadNetworkCommissioning) Refresh(ctx context.Context) {
 	n.mu.Lock()
 	moved := n.setLinkLocked(enabled, connected)
 	n.mu.Unlock()
-	n.changes.Notify(moved...)
+	n.changes.Notify(ctx, moved...)
 }
 
 // setLinkLocked takes what a read of the border router found and answers
@@ -716,7 +718,7 @@ func (n *ThreadNetworkCommissioning) reattachReverted(ctx context.Context, windo
 		moved = n.setLinkLocked(enabled, connected)
 	}
 	n.mu.Unlock()
-	n.changes.Notify(moved...)
+	n.changes.Notify(ctx, moved...)
 }
 
 // OnCommissioningComplete drops the fail-safe's backup
@@ -799,5 +801,5 @@ func (n *ThreadNetworkCommissioning) OnFailSafeExpired(ctx context.Context) {
 	n.enabled, n.connected = enabled, connected
 	n.dataVersion.Bump()
 	n.mu.Unlock()
-	n.changes.Notify(moved...)
+	n.changes.Notify(ctx, moved...)
 }

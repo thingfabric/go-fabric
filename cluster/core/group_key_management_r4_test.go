@@ -71,7 +71,7 @@ func TestGroupKeyManagementFabricDropReportsWhatShrank(t *testing.T) {
 			t.Fatalf("%T implements no contract.AttributeChangeNotifier: a fabric's removal reaches no subscriber", g)
 		}
 		h := &gkmHeard{}
-		t.Cleanup(notifier.OnAttributeChange(func(c contract.Change) {
+		t.Cleanup(notifier.OnAttributeChange(func(_ context.Context, c contract.Change) {
 			h.mu.Lock()
 			h.attrs = append(h.attrs, c.Attributes...)
 			h.mu.Unlock()

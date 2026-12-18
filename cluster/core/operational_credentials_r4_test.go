@@ -27,7 +27,7 @@ func TestFabricRemovalSurfacesNotifyChange(t *testing.T) {
 			}
 		},
 		"NotifyFabricRemoved": func(_ context.Context, _ *testing.T, oc *core.OperationalCredentials, idx uint8) {
-			oc.NotifyFabricRemoved(datatype.FabricIndex(idx))
+			oc.NotifyFabricRemoved(context.Background(), datatype.FabricIndex(idx))
 		},
 	}
 	for sname, remove := range surfaces {
@@ -40,7 +40,7 @@ func TestFabricRemovalSurfacesNotifyChange(t *testing.T) {
 				}
 				_, _, idx := commissionTestFabric(ctx, t, oc)
 				fired := 0
-				oc.OnMatterValueChanged(func() { fired++ })
+				oc.OnMatterValueChanged(func(_ context.Context) { fired++ })
 				v0 := oc.MatterDataVersion()
 				remove(ctx, t, oc, uint8(idx))
 				if fired != 1 {

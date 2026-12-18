@@ -137,7 +137,7 @@ func TestAFailSafeExpiryLeavesARunningRejoinTheDriver(t *testing.T) {
 	advanced := rejoinRunning(t, w, d, clk, &armed)
 
 	armed.Store(true)
-	w.OnFailSafeExpired() // ArmFailSafe(0) while the attempt runs
+	w.OnFailSafeExpired(context.Background()) // ArmFailSafe(0) while the attempt runs
 	answered := make(chan error, 1)
 	go func() {
 		_, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModePASE}), netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("home")})
@@ -241,7 +241,7 @@ func TestADisabledInterfaceStopsTheRejoin(t *testing.T) {
 	if got := clk.Armed(); len(got) != 0 {
 		t.Fatalf("armed %v with the interface disabled, want no attempt", got)
 	}
-	w.OnFailSafeExpired()
+	w.OnFailSafeExpired(context.Background())
 	before := d.joinCount()
 	clk.Advance(time.Hour)
 	if n := d.joinCount() - before; n != 0 {
@@ -309,7 +309,7 @@ func TestAScanEndingLeavesARejoinStartedMeanwhileTheDriver(t *testing.T) {
 		t.Fatal("the scan did not reach the driver")
 	}
 
-	w.OnFailSafeExpired() // a fail-safe expires while the scan runs
+	w.OnFailSafeExpired(context.Background()) // a fail-safe expires while the scan runs
 	advanced := make(chan struct{})
 	go func() {
 		defer close(advanced)

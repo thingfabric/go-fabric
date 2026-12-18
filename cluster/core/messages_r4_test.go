@@ -142,7 +142,7 @@ func testMessagesRemoveFabricTakesItsMessagesDown(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	m.Presented(flightID(1))
+	m.Presented(context.Background(), flightID(1))
 	if err := m.MatterDropFabric(context.Background(), 1); err != nil {
 		t.Fatalf("drop: %v", err)
 	}

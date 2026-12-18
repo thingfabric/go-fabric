@@ -390,7 +390,7 @@ func (d *Datastore) update(ctx context.Context, fn func() error) error {
 	d.version++
 	d.mu.Unlock()
 	if len(ids) > 0 && d.srv != nil {
-		_ = d.srv.MarkChanged(ids...)
+		_ = d.srv.MarkChanged(ctx, ids...)
 	}
 	return err
 }
@@ -576,7 +576,7 @@ func friendlyName(name string) string {
 type datastoreAttrs struct{ d *Datastore }
 
 // MatterAttribute implements [specserver.Source].
-func (a datastoreAttrs) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
+func (a datastoreAttrs) MatterAttribute(_ context.Context, attrID datatype.AttributeID) (any, bool) {
 	d := a.d
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -1116,7 +1116,9 @@ func (d *Datastore) MatterHeldFabrics() []datatype.FabricIndex {
 func (d *Datastore) MatterDataVersion() datatype.DataVersion { return d.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
-func (d *Datastore) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+//
+// cb gets the context of the change, without its cancellation.
+func (d *Datastore) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return d.srv.OnAttributeChange(cb)
 }
 

@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	actionsdef "thingfabric.dev/go-fabric/cluster/spec/actions"
@@ -61,14 +62,16 @@ type ActionRequest struct {
 
 // ActionsHost is the host port of an Actions server, connectedhomeip's
 // Actions::Delegate (src/app/clusters/actions-server/ActionsDelegate.h):
-// the lists, read on every read, and the command handler.
+// the lists, read on every read, and the command handler. ctx of a list
+// read is the read's or the command's, with its cancellation: the host
+// may answer with I/O and give up when the request is gone.
 type ActionsHost interface {
 	// ActionList is the ActionList attribute; entries past the 256th are
 	// not read.
-	ActionList() []actionsdef.ActionStruct
+	ActionList(ctx context.Context) []actionsdef.ActionStruct
 	// EndpointLists is the EndpointLists attribute; entries past the
 	// 256th are not read.
-	EndpointLists() []actionsdef.EndpointListStruct
+	EndpointLists(ctx context.Context) []actionsdef.EndpointListStruct
 	// HandleAction carries out an accepted command. A nil error is
 	// SUCCESS; an error carrying a status (a spec.StatusError) answers
 	// that status, as a delegate's returned Status does
@@ -156,30 +159,38 @@ func (a *Actions) SetEndpoint(endpoint datatype.EndpointNumber) {
 }
 
 // EmitStateChanged emits StateChanged for actionID with the InvokeID the
-// command carried (Matter: 0 when it carried none).
-func (a *Actions) EmitStateChanged(actionID uint16, invokeID uint32, state actionsdef.ActionStateEnum) error {
-	return a.EmitEvent(actionsdef.EventStateChanged, actionsdef.StateChangedEvent{
+// command carried (Matter: 0 when it carried none). ctx is the host's,
+// entered as every host call that changes module state is
+// (internal/hostcall.Enter): not abortable, no module request value; the
+// event emitter sees it.
+func (a *Actions) EmitStateChanged(ctx context.Context, actionID uint16, invokeID uint32, state actionsdef.ActionStateEnum) error {
+	return a.EmitEvent(hostcall.Enter(ctx), actionsdef.EventStateChanged, actionsdef.StateChangedEvent{
 		ActionId: actionID, InvokeId: invokeID, NewState: state,
 	})
 }
 
-// EmitActionFailed emits ActionFailed for actionID.
-func (a *Actions) EmitActionFailed(actionID uint16, invokeID uint32, state actionsdef.ActionStateEnum, cause actionsdef.ActionErrorEnum) error {
-	return a.EmitEvent(actionsdef.EventActionFailed, actionsdef.ActionFailedEvent{
+// EmitActionFailed emits ActionFailed for actionID. ctx is the host's,
+// entered as [Actions.EmitStateChanged] enters it.
+func (a *Actions) EmitActionFailed(ctx context.Context, actionID uint16, invokeID uint32, state actionsdef.ActionStateEnum, cause actionsdef.ActionErrorEnum) error {
+	return a.EmitEvent(hostcall.Enter(ctx), actionsdef.EventActionFailed, actionsdef.ActionFailedEvent{
 		ActionId: actionID, InvokeId: invokeID, NewState: state, Error: cause,
 	})
 }
 
 // ActionListChanged reports that the host's ActionList moved
-// (ActionsCluster.cpp ActionListModified :254-257).
-func (a *Actions) ActionListChanged() { a.changed(actionsdef.AttrActionList) }
+// (ActionsCluster.cpp ActionListModified :254-257). ctx is the host's,
+// entered as [Actions.EmitStateChanged] enters it; the listeners see it.
+func (a *Actions) ActionListChanged(ctx context.Context) { a.changed(ctx, actionsdef.AttrActionList) }
 
 // EndpointListsChanged reports that the host's EndpointLists moved
-// (EndpointListsModified :259-262).
-func (a *Actions) EndpointListsChanged() { a.changed(actionsdef.AttrEndpointLists) }
+// (EndpointListsModified :259-262). ctx is the host's, entered as
+// [Actions.EmitStateChanged] enters it; the listeners see it.
+func (a *Actions) EndpointListsChanged(ctx context.Context) {
+	a.changed(ctx, actionsdef.AttrEndpointLists)
+}
 
-func (a *Actions) changed(attrID datatype.AttributeID) {
-	_ = a.MarkChanged(attrID) // ActionList and EndpointLists are mandatory, computed on read and reportable: no refusal
+func (a *Actions) changed(ctx context.Context, attrID datatype.AttributeID) {
+	_ = a.MarkChanged(hostcall.Enter(ctx), attrID) // ActionList and EndpointLists are mandatory, computed on read and reportable: no refusal
 }
 
 // invoke validates one command as DECODE_AND_VALIDATE does (:152-161) and
@@ -189,7 +200,7 @@ func (a *Actions) invoke(ctx context.Context, cmd datatype.CommandID, fields any
 	if !ok {
 		return spec.Errorf(contract.StatusInvalidCommand, "Actions: command 0x%02X payload %T", cmd, fields)
 	}
-	action, found := a.findAction(req.ActionID)
+	action, found := a.findAction(ctx, req.ActionID)
 	if !found {
 		return spec.Errorf(contract.StatusNotFound, "Actions: no action 0x%04X", req.ActionID)
 	}
@@ -203,8 +214,8 @@ func (a *Actions) invoke(ctx context.Context, cmd datatype.CommandID, fields any
 }
 
 // findAction looks actionID up in the list a read would answer.
-func (a *Actions) findAction(actionID uint16) (actionsdef.ActionStruct, bool) {
-	for _, act := range boundActionList(a.host.ActionList()) {
+func (a *Actions) findAction(ctx context.Context, actionID uint16) (actionsdef.ActionStruct, bool) {
+	for _, act := range boundActionList(a.host.ActionList(ctx)) {
 		if act.ActionId == actionID {
 			return act, true
 		}
@@ -268,12 +279,12 @@ func boundActionList(l []actionsdef.ActionStruct) []actionsdef.ActionStruct {
 type actionsSource struct{ host ActionsHost }
 
 // MatterAttribute implements [specserver.Source].
-func (s actionsSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
+func (s actionsSource) MatterAttribute(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case actionsdef.AttrActionList:
-		return spec.List[actionsdef.ActionStruct](append([]actionsdef.ActionStruct{}, boundActionList(s.host.ActionList())...)), true
+		return spec.List[actionsdef.ActionStruct](append([]actionsdef.ActionStruct{}, boundActionList(s.host.ActionList(ctx))...)), true
 	case actionsdef.AttrEndpointLists:
-		l := s.host.EndpointLists()
+		l := s.host.EndpointLists(ctx)
 		return spec.List[actionsdef.EndpointListStruct](append([]actionsdef.EndpointListStruct{}, deepcopy.Each(l[:min(len(l), actionsMaxListLength)])...)), true
 	}
 	return nil, false

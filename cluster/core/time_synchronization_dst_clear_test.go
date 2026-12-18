@@ -51,7 +51,7 @@ func TestSetDSTOffsetEmptyStoreFailureIsConstraintError(t *testing.T) {
 		t.Fatal(err)
 	}
 	var changes [][]datatype.AttributeID
-	srv.OnAttributeChange(func(c contract.Change) { changes = append(changes, c.Attributes) })
+	srv.OnAttributeChange(func(_ context.Context, c contract.Change) { changes = append(changes, c.Attributes) })
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetDstOffset, tsdef.SetDstOffsetRequest{DstOffset: []tsdef.DSTOffsetStruct{{Offset: 3600, ValidUntil: spec.NullOf[uint64]()}}}); err != nil {
 		t.Fatal(err)
 	}

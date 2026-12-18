@@ -4,6 +4,7 @@
 package core
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"sync"
@@ -38,7 +39,7 @@ type PowerSourceConfiguration struct {
 
 	// mu guards provider.
 	mu       sync.RWMutex
-	provider func() []datatype.EndpointNumber
+	provider func(context.Context) []datatype.EndpointNumber
 }
 
 // PowerSourceConfigurationConfig is a PowerSourceConfiguration server's
@@ -73,8 +74,9 @@ func NewPowerSourceConfiguration(cfg PowerSourceConfigurationConfig) (*PowerSour
 // list given at construction — the way connectedhomeip derives it from
 // the endpoints at read time (:65-90), for a host whose PowerSource
 // endpoints are numbered only once its topology is assembled. A nil fn
-// restores the constructed list.
-func (p *PowerSourceConfiguration) SetSourcesProvider(fn func() []datatype.EndpointNumber) {
+// restores the constructed list. fn gets the read's context, with its
+// cancellation.
+func (p *PowerSourceConfiguration) SetSourcesProvider(fn func(ctx context.Context) []datatype.EndpointNumber) {
 	p.mu.Lock()
 	p.provider = fn
 	p.mu.Unlock()
@@ -96,7 +98,7 @@ func boundSources(sources []datatype.EndpointNumber) []datatype.EndpointNumber {
 type pscfgSource struct{ p *PowerSourceConfiguration }
 
 // MatterAttribute implements [specserver.Source].
-func (s pscfgSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
+func (s pscfgSource) MatterAttribute(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != pscfgdef.AttrSources {
 		return nil, false
 	}
@@ -106,5 +108,5 @@ func (s pscfgSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 	if fn == nil {
 		return nil, false
 	}
-	return boundSources(fn()), true
+	return boundSources(fn(ctx)), true
 }

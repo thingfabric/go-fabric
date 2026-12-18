@@ -29,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
@@ -488,12 +489,12 @@ func (r *OTASoftwareUpdateRequestor) SetMatterEventEmitter(emitter contract.Even
 	r.mu.Unlock()
 }
 
-func (r *OTASoftwareUpdateRequestor) emit(eventID datatype.EventID, data any) {
+func (r *OTASoftwareUpdateRequestor) emit(ctx context.Context, eventID datatype.EventID, data any) {
 	r.mu.Lock()
 	emitter, ep := r.emitter, r.endpoint
 	r.mu.Unlock()
 	if emitter != nil {
-		emitter.MatterEmitEvent(ep, otadef.ClusterID, eventID, data, r.EventPriority(eventID))
+		emitter.MatterEmitEvent(ctx, ep, otadef.ClusterID, eventID, data, r.EventPriority(eventID))
 	}
 }
 
@@ -501,9 +502,9 @@ func (r *OTASoftwareUpdateRequestor) emit(eventID datatype.EventID, data any) {
 func (r *OTASoftwareUpdateRequestor) MatterDataVersion() datatype.DataVersion { return r.dv.Current() }
 
 // changed bumps the data version and notifies the attributes.
-func (r *OTASoftwareUpdateRequestor) changed(attrs ...datatype.AttributeID) {
+func (r *OTASoftwareUpdateRequestor) changed(ctx context.Context, attrs ...datatype.AttributeID) {
 	r.dv.Bump()
-	r.Notify(attrs...)
+	r.Notify(ctx, attrs...)
 }
 
 // readPlain answers a read without a request: every fabric's providers.
@@ -658,7 +659,7 @@ func (r *OTASoftwareUpdateRequestor) MatterWrite(ctx context.Context, attrID dat
 	r.mu.Unlock()
 	r.dv.Bump()
 	r.writeMu.Unlock()
-	r.NotifyFrom(contract.OriginControllerWrite, otadef.AttrDefaultOtaProviders)
+	r.NotifyFrom(ctx, contract.OriginControllerWrite, otadef.AttrDefaultOtaProviders)
 	r.handleUpdatedDefaultOtaProviders(ctx, fabric, entries)
 	return []datatype.AttributeID{attrID}, nil
 }
@@ -888,7 +889,7 @@ func (r *OTASoftwareUpdateRequestor) removeOtaProvider(ctx context.Context, p ot
 				r.logger.WarnContext(ctx, "matter.ota.persist_defaults", slog.Any("err", err))
 			}
 		}
-		r.changed(otadef.AttrDefaultOtaProviders)
+		r.changed(ctx, otadef.AttrDefaultOtaProviders)
 	}
 	r.persist(ctx)
 }
@@ -944,7 +945,7 @@ func (r *OTASoftwareUpdateRequestor) MatterDropFabric(ctx context.Context, fabri
 	owed := r.dropOwed[fabricIndex] || r.saveOwed
 	r.mu.Unlock()
 	if changed {
-		r.changed(otadef.AttrDefaultOtaProviders)
+		r.changed(ctx, otadef.AttrDefaultOtaProviders)
 	}
 	if !activeChanged && !owed {
 		return nil
@@ -975,8 +976,12 @@ func (r *OTASoftwareUpdateRequestor) MatterHeldFabrics() []datatype.FabricIndex 
 }
 
 // SetUpdatePossible changes UpdatePossible, which starts or stops the
-// queries (#enableOrDisableUpdates, :316-336).
-func (r *OTASoftwareUpdateRequestor) SetUpdatePossible(v bool) {
+// queries (#enableOrDisableUpdates, :316-336). ctx is the host's, entered
+// as every host call that changes module state is
+// (internal/hostcall.Enter): not abortable, no module request value; the
+// listeners and the event emitter see it.
+func (r *OTASoftwareUpdateRequestor) SetUpdatePossible(ctx context.Context, v bool) {
+	ctx = hostcall.Enter(ctx)
 	r.mu.Lock()
 	if r.updatePossible == v {
 		r.mu.Unlock()
@@ -984,11 +989,11 @@ func (r *OTASoftwareUpdateRequestor) SetUpdatePossible(v bool) {
 	}
 	r.updatePossible = v
 	r.mu.Unlock()
-	r.changed(otadef.AttrUpdatePossible)
-	r.enableOrDisableUpdates(v)
+	r.changed(ctx, otadef.AttrUpdatePossible)
+	r.enableOrDisableUpdates(ctx, v)
 }
 
-func (r *OTASoftwareUpdateRequestor) enableOrDisableUpdates(v bool) {
+func (r *OTASoftwareUpdateRequestor) enableOrDisableUpdates(ctx context.Context, v bool) {
 	if v {
 		r.mu.Lock()
 		running := r.timer != nil && r.timer.running
@@ -1010,7 +1015,7 @@ func (r *OTASoftwareUpdateRequestor) enableOrDisableUpdates(v bool) {
 	// :331-334: nothing is scheduled any more, so a Busy provider's retry
 	// is no longer awaited.
 	if delayed {
-		r.resetStateToIdle(otadef.ChangeReasonSuccess)
+		r.resetStateToIdle(ctx, otadef.ChangeReasonSuccess)
 	}
 }
 

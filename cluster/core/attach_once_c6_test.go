@@ -50,7 +50,9 @@ func TestAttachWindowControllerIsOnce(t *testing.T) {
 // panic.
 type valueController struct{ f func() }
 
-func (valueController) CurrentWindow() core.WindowStatusSnapshot                { return core.WindowStatusSnapshot{} }
+func (valueController) CurrentWindow(context.Context) core.WindowStatusSnapshot {
+	return core.WindowStatusSnapshot{}
+}
 func (valueController) OpenWindow(context.Context, core.OpenWindowParams) error { return nil }
 func (valueController) RevokeWindow(context.Context) error                      { return nil }
 

@@ -115,7 +115,7 @@ func TestWiFiNetworkCommissioningConnectAfterExpiryIsDropped(t *testing.T) {
 	}()
 	<-d.entered
 	armed = false
-	w.OnFailSafeExpired()
+	w.OnFailSafeExpired(context.Background())
 	close(d.release)
 	<-done
 	// Answered with nothing, as chip (R2-P6-fsm-1001, F-db021da0-10).

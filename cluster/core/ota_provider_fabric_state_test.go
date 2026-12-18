@@ -33,7 +33,7 @@ func TestOTAProviderDropFabricForgetsItsUpdates(t *testing.T) {
 	if err := f.p.MatterDropFabric(context.Background(), datatype.FabricIndex(otaTestFabric)); err != nil {
 		t.Fatal(err)
 	}
-	if a := f.p.mgr.AttemptFor(other, []byte{9}); a == nil || f.attempts() != 1 {
+	if a := f.p.mgr.AttemptFor(context.Background(), other, []byte{9}); a == nil || f.attempts() != 1 {
 		t.Errorf("after the drop: %d attempts, the other fabric's kept %v", f.attempts(), a != nil)
 	}
 	if got := f.p.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{datatype.FabricIndex(otaTestFabric + 1)}) {

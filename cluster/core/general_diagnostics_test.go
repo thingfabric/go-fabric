@@ -340,7 +340,7 @@ func TestGenDiag_EmitBootReason_FiresEvent(t *testing.T) {
 	g.SetMatterEventEmitter(emitter)
 	g.SetEndpoint(0)
 
-	g.EmitBootReason()
+	g.EmitBootReason(context.Background())
 
 	emitter.mu.Lock()
 	got := append([]recordedEvent(nil), emitter.events...)
@@ -379,7 +379,7 @@ func TestGenDiag_EmitBootReason_NoOpWhenEmitterNil(t *testing.T) {
 	var buf bytes.Buffer
 	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot, Logger: slog.New(slog.NewTextHandler(&buf, nil))}))
 	// No emitter wired — must not panic, and says so in the log.
-	g.EmitBootReason()
+	g.EmitBootReason(context.Background())
 	if !strings.Contains(buf.String(), "matter.general_diagnostics.emit_bootreason_skipped") {
 		t.Fatalf("log = %q, want the skipped-emit record", buf.String())
 	}

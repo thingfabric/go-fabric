@@ -181,9 +181,9 @@ func TestEcosystemInformationDirectoryChanged(t *testing.T) {
 	t.Parallel()
 	e := mustNew(NewEcosystemInformation(EcosystemInformationConfig{Directory: &ecoDir{}}))
 	var got []datatype.AttributeID
-	e.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; got = append(got, ids...) })
+	e.OnAttributeChange(func(_ context.Context, change contract.Change) { ids := change.Attributes; got = append(got, ids...) })
 	before := e.MatterDataVersion()
-	e.DirectoryChanged()
+	e.DirectoryChanged(context.Background())
 	if e.MatterDataVersion() == before {
 		t.Error("data version did not move")
 	}

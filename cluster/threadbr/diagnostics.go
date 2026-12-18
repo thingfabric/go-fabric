@@ -102,6 +102,7 @@ var (
 	_ contract.ClusterServer           = (*DiagnosticsServer)(nil)
 	_ contract.ClusterDataVersion      = (*DiagnosticsServer)(nil)
 	_ contract.AttributeChangeNotifier = (*DiagnosticsServer)(nil)
+	_ specserver.AttributeSetter       = (*DiagnosticsServer)(nil)
 )
 
 // NewDiagnostics builds the ThreadNetworkDiagnostics server over
@@ -151,8 +152,8 @@ func NewDiagnostics(ctx context.Context, cfg DiagnosticsConfig) (*DiagnosticsSer
 // resetCounts is ResetCounts (ThreadNetworkDiagnosticsCluster.cpp hands it
 // to the provider, DTNDP :735-738): OverrunCount reads 0 again, which it
 // always does here.
-func (s *DiagnosticsServer) resetCounts(context.Context, any) (any, error) {
-	return nil, s.srv.SetAttributes(specbase.Values{tnd.AttrOverrunCount: uint64(0)})
+func (s *DiagnosticsServer) resetCounts(ctx context.Context, _ any) (any, error) {
+	return nil, s.srv.SetAttributes(ctx, specbase.Values{tnd.AttrOverrunCount: uint64(0)})
 }
 
 // Refresh reads the border router again and reports what moved; a border
@@ -160,7 +161,7 @@ func (s *DiagnosticsServer) resetCounts(context.Context, any) (any, error) {
 // is returned.
 func (s *DiagnosticsServer) Refresh(ctx context.Context) error {
 	values, err := s.read(ctx)
-	if setErr := s.srv.SetAttributes(specbase.Values(values)); setErr != nil {
+	if setErr := s.srv.SetAttributes(ctx, specbase.Values(values)); setErr != nil {
 		return errors.Join(err, setErr)
 	}
 	return err
@@ -444,7 +445,7 @@ func extAddress(b []byte) any {
 // SetAttributes implements [specserver.AttributeSetter]: every attribute is the
 // border router's ([specserver.ErrNotHeld] for a value other than the one
 // served); [DiagnosticsServer.Refresh] reads them again.
-func (s *DiagnosticsServer) SetAttributes(patch specserver.Patch) error {
+func (s *DiagnosticsServer) SetAttributes(_ context.Context, patch specserver.Patch) error {
 	values := patch.AttributeValues()
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		cur, _ := s.srv.Value(id)
@@ -463,7 +464,9 @@ func (s *DiagnosticsServer) MatterDataVersion() datatype.DataVersion {
 }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
-func (s *DiagnosticsServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+//
+// cb gets the context of the change, without its cancellation.
+func (s *DiagnosticsServer) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.srv.OnAttributeChange(cb)
 }
 

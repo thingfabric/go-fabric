@@ -33,7 +33,7 @@ func TestBasicInfo_OtaNodeInformation(t *testing.T) {
 		t.Fatalf("%+v, want %+v", got, want)
 	}
 	before := bi.MatterDataVersion()
-	if err := bi.SetSoftwareVersion(2, "2.0"); err != nil {
+	if err := bi.SetSoftwareVersion(context.Background(), 2, "2.0"); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := bi.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0009); v != uint32(2) {
@@ -45,7 +45,7 @@ func TestBasicInfo_OtaNodeInformation(t *testing.T) {
 	if bi.MatterDataVersion() == before {
 		t.Fatal("data version not bumped")
 	}
-	if err := bi.SetSoftwareVersion(3, ""); err == nil {
+	if err := bi.SetSoftwareVersion(context.Background(), 3, ""); err == nil {
 		t.Fatal("empty version string accepted")
 	}
 }
@@ -66,7 +66,7 @@ func TestSetSoftwareVersionReportsWhatChanged(t *testing.T) {
 	}
 	var mu sync.Mutex
 	var heard []contract.Change
-	bi.OnAttributeChange(func(c contract.Change) {
+	bi.OnAttributeChange(func(_ context.Context, c contract.Change) {
 		mu.Lock()
 		heard = append(heard, c)
 		mu.Unlock()
@@ -77,7 +77,7 @@ func TestSetSoftwareVersionReportsWhatChanged(t *testing.T) {
 		return slices.Clone(heard)
 	}
 	before := bi.MatterDataVersion()
-	if err := bi.SetSoftwareVersion(2, "2.0"); err != nil {
+	if err := bi.SetSoftwareVersion(context.Background(), 2, "2.0"); err != nil {
 		t.Fatal(err)
 	}
 	h := got()
@@ -88,13 +88,13 @@ func TestSetSoftwareVersionReportsWhatChanged(t *testing.T) {
 		t.Errorf("version %d → %d, want one advance", before, bi.MatterDataVersion())
 	}
 	after := bi.MatterDataVersion()
-	if err := bi.SetSoftwareVersion(2, "2.0"); err != nil {
+	if err := bi.SetSoftwareVersion(context.Background(), 2, "2.0"); err != nil {
 		t.Fatal(err)
 	}
 	if len(got()) != 1 || bi.MatterDataVersion() != after {
 		t.Errorf("the values held reported %+v and moved the version %d → %d", got()[1:], after, bi.MatterDataVersion())
 	}
-	if err := bi.SetSoftwareVersion(2, "2.0.1"); err != nil {
+	if err := bi.SetSoftwareVersion(context.Background(), 2, "2.0.1"); err != nil {
 		t.Fatal(err)
 	}
 	if last := got(); len(last) != 2 || !slices.Equal(last[1].Attributes, []datatype.AttributeID{0x000A}) {

@@ -181,7 +181,7 @@ func newStore(t *testing.T, port dsdef.DatastoreSync) *Datastore {
 func nodeListChanges(d *Datastore) (count func() int, unsubscribe func()) {
 	var mu sync.Mutex
 	n := 0
-	unsub := d.OnAttributeChange(func(c contract.Change) {
+	unsub := d.OnAttributeChange(func(_ context.Context, c contract.Change) {
 		if slices.Contains(c.Attributes, dsdef.AttrNodeList) {
 			mu.Lock()
 			n++

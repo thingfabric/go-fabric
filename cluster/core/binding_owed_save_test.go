@@ -27,8 +27,8 @@ type owedBindingStore struct {
 
 func (s *owedBindingStore) config() BindingConfig {
 	return BindingConfig{
-		Load: func() ([]bindingdef.TargetStruct, error) { return s.stored, nil },
-		Save: func(l []bindingdef.TargetStruct) error {
+		Load: func(_ context.Context) ([]bindingdef.TargetStruct, error) { return s.stored, nil },
+		Save: func(_ context.Context, l []bindingdef.TargetStruct) error {
 			s.saves++
 			if s.failNext {
 				s.failNext = false
@@ -43,7 +43,7 @@ func (s *owedBindingStore) config() BindingConfig {
 func persistedBinding(t *testing.T, s *owedBindingStore) *Binding {
 	t.Helper()
 	b := mustNew(NewBinding(BindingConfig{}))
-	if err := b.Persist(s.config()); err != nil {
+	if err := b.Persist(context.Background(), s.config()); err != nil {
 		t.Fatal(err)
 	}
 	return b
@@ -59,7 +59,7 @@ func TestBindingDropOwesAFailedSave(t *testing.T) {
 	ctx := context.Background()
 	s := &owedBindingStore{}
 	b := persistedBinding(t, s)
-	if err := b.SetAttributes(specbase.Values{bindingAttrBinding: []bindingdef.TargetStruct{{Node: new(datatype.NodeID(0x1234)), Endpoint: new(datatype.EndpointNumber(1)), FabricIndex: 3}}}); err != nil {
+	if err := b.SetAttributes(context.Background(), specbase.Values{bindingAttrBinding: []bindingdef.TargetStruct{{Node: new(datatype.NodeID(0x1234)), Endpoint: new(datatype.EndpointNumber(1)), FabricIndex: 3}}}); err != nil {
 		t.Fatal(err)
 	}
 	s.failNext = true
@@ -94,12 +94,12 @@ func TestBindingWriteSettlesAnOwedSave(t *testing.T) {
 	s := &owedBindingStore{}
 	b := persistedBinding(t, s)
 	kept := bindingdef.TargetStruct{Node: new(datatype.NodeID(0x55)), Endpoint: new(datatype.EndpointNumber(1)), FabricIndex: 1}
-	if err := b.SetAttributes(specbase.Values{bindingAttrBinding: []bindingdef.TargetStruct{kept, {Node: new(datatype.NodeID(0x1234)), Endpoint: new(datatype.EndpointNumber(1)), FabricIndex: 3}}}); err != nil {
+	if err := b.SetAttributes(context.Background(), specbase.Values{bindingAttrBinding: []bindingdef.TargetStruct{kept, {Node: new(datatype.NodeID(0x1234)), Endpoint: new(datatype.EndpointNumber(1)), FabricIndex: 3}}}); err != nil {
 		t.Fatal(err)
 	}
 	s.failNext = true
 	_ = b.MatterDropFabric(ctx, 3)
-	if err := b.SetAttributes(specbase.Values{bindingAttrBinding: []bindingdef.TargetStruct{kept}}); err != nil {
+	if err := b.SetAttributes(context.Background(), specbase.Values{bindingAttrBinding: []bindingdef.TargetStruct{kept}}); err != nil {
 		t.Fatal(err)
 	}
 	if held := persistedBinding(t, s).MatterHeldFabrics(); len(held) != 1 || held[0] != 1 {
@@ -128,7 +128,7 @@ func TestBindingUnchangedWritesSettleAnOwedSave(t *testing.T) {
 	kept := bindingdef.TargetStruct{Node: new(datatype.NodeID(0x55)), Endpoint: new(datatype.EndpointNumber(1)), FabricIndex: 1}
 	routes := map[string]func(ctx context.Context, b *Binding) error{
 		"SetAttributes": func(_ context.Context, b *Binding) error {
-			return b.SetAttributes(specbase.Values{bindingAttrBinding: []bindingdef.TargetStruct{kept}})
+			return b.SetAttributes(context.Background(), specbase.Values{bindingAttrBinding: []bindingdef.TargetStruct{kept}})
 		},
 		"local MatterWrite": func(ctx context.Context, b *Binding) error {
 			_, err := b.MatterWrite(ctx, bindingAttrBinding, []bindingdef.TargetStruct{kept})
@@ -147,10 +147,10 @@ func TestBindingUnchangedWritesSettleAnOwedSave(t *testing.T) {
 			cfg := s.config()
 			cfg.Fabrics = owedFabrics{1}
 			b := mustNew(NewBinding(BindingConfig{}))
-			if err := b.Persist(cfg); err != nil {
+			if err := b.Persist(context.Background(), cfg); err != nil {
 				t.Fatal(err)
 			}
-			if err := b.SetAttributes(specbase.Values{bindingAttrBinding: []bindingdef.TargetStruct{kept, {Node: new(datatype.NodeID(0x1234)), Endpoint: new(datatype.EndpointNumber(1)), FabricIndex: 3}}}); err != nil {
+			if err := b.SetAttributes(context.Background(), specbase.Values{bindingAttrBinding: []bindingdef.TargetStruct{kept, {Node: new(datatype.NodeID(0x1234)), Endpoint: new(datatype.EndpointNumber(1)), FabricIndex: 3}}}); err != nil {
 				t.Fatal(err)
 			}
 			s.failNext = true
@@ -186,19 +186,19 @@ func TestBindingIndexReuseAfterTwoFailedDrops(t *testing.T) {
 	fail := 0
 	cfg := s.config()
 	inner := cfg.Save
-	cfg.Save = func(l []bindingdef.TargetStruct) error {
+	cfg.Save = func(_ context.Context, l []bindingdef.TargetStruct) error {
 		if fail > 0 {
 			fail--
 			return errors.New("store down")
 		}
-		return inner(l)
+		return inner(context.Background(), l)
 	}
 	cfg.Fabrics = owedFabrics{3}
 	b := mustNew(NewBinding(BindingConfig{}))
-	if err := b.Persist(cfg); err != nil {
+	if err := b.Persist(context.Background(), cfg); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.SetAttributes(specbase.Values{bindingAttrBinding: []bindingdef.TargetStruct{{Node: new(datatype.NodeID(0x1234)), Endpoint: new(datatype.EndpointNumber(1)), FabricIndex: 3}}}); err != nil {
+	if err := b.SetAttributes(context.Background(), specbase.Values{bindingAttrBinding: []bindingdef.TargetStruct{{Node: new(datatype.NodeID(0x1234)), Endpoint: new(datatype.EndpointNumber(1)), FabricIndex: 3}}}); err != nil {
 		t.Fatal(err)
 	}
 	fail = 2

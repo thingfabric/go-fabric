@@ -5,6 +5,7 @@ package core
 
 import (
 	"bytes"
+	"context"
 	"encoding/hex"
 	"log/slog"
 	"strings"
@@ -35,7 +36,7 @@ func TestOTAProviderNeverLogsTheUpdateToken(t *testing.T) {
 	if !strings.Contains(buf.String(), "token_bytes=") {
 		t.Errorf("the consent line names no token length:\n%s", buf.String())
 	}
-	a := f.p.mgr.AttemptFor(otaTestPeer, *r.UpdateToken)
+	a := f.p.mgr.AttemptFor(context.Background(), otaTestPeer, *r.UpdateToken)
 	if a == nil {
 		t.Fatal("no attempt for the offered token")
 	}

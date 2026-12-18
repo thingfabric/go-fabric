@@ -118,7 +118,7 @@ func TestWiFiConnectNetworkReportsTheSwitchOn(t *testing.T) {
 	}
 	var mu sync.Mutex
 	var reported [][]datatype.AttributeID
-	w.OnAttributeChange(func(c contract.Change) {
+	w.OnAttributeChange(func(_ context.Context, c contract.Change) {
 		mu.Lock()
 		reported = append(reported, slices.Clone(c.Attributes))
 		mu.Unlock()

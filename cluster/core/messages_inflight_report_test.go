@@ -21,13 +21,13 @@ import (
 // once does, then answers err.
 type reportingDisplay struct {
 	srv      *mattercore.Messages
-	report   func(srv *mattercore.Messages, id []byte) bool
+	report   func(srv *mattercore.Messages, ctx context.Context, id []byte) bool
 	err      error
 	reported []bool
 }
 
-func (d *reportingDisplay) PresentMessage(_ context.Context, msg messagesdef.MessageStruct) error {
-	d.reported = append(d.reported, d.report(d.srv, msg.MessageId))
+func (d *reportingDisplay) PresentMessage(ctx context.Context, msg messagesdef.MessageStruct) error {
+	d.reported = append(d.reported, d.report(d.srv, ctx, msg.MessageId))
 	return d.err
 }
 
@@ -77,15 +77,15 @@ func TestMessagesReportFromInsidePresentMessage(t *testing.T) {
 		if !slices.Equal(ev.ids, want) {
 			t.Fatalf("events %v, want %v", ev.ids, want)
 		}
-		if d.srv.Presented(id) {
+		if d.srv.Presented(context.Background(), id) {
 			t.Fatal("a second Presented of the active message answered true")
 		}
 	})
 
 	t.Run("complete", func(t *testing.T) {
 		t.Parallel()
-		d := &reportingDisplay{report: func(m *mattercore.Messages, id []byte) bool {
-			return m.Presented(id) && m.Complete(id, mattercore.MessageOutcome{})
+		d := &reportingDisplay{report: func(m *mattercore.Messages, _ context.Context, id []byte) bool {
+			return m.Presented(context.Background(), id) && m.Complete(context.Background(), id, mattercore.MessageOutcome{})
 		}}
 		ev := newReportingMessages(t, d)
 		if err := decodeAndInvoke(t, d.srv, msgCtx(1, true), messagesdef.CmdPresentMessagesRequest, presentRequest(id, "brief")); err != nil {
@@ -116,7 +116,7 @@ func TestMessagesReportFromInsidePresentMessage(t *testing.T) {
 		if len(ev.ids) != 0 {
 			t.Fatalf("events %v after a refused present, want none", ev.ids)
 		}
-		if d.srv.Presented(id) {
+		if d.srv.Presented(context.Background(), id) {
 			t.Fatal("Presented of a refused message answered true afterwards")
 		}
 	})
@@ -126,18 +126,18 @@ func TestMessagesReportFromInsidePresentMessage(t *testing.T) {
 	for _, complete := range []bool{false, true} {
 		t.Run(map[bool]string{false: "re-present presented", true: "re-present complete"}[complete], func(t *testing.T) {
 			t.Parallel()
-			d := &reportingDisplay{report: func(*mattercore.Messages, []byte) bool { return true }}
+			d := &reportingDisplay{report: func(*mattercore.Messages, context.Context, []byte) bool { return true }}
 			ev := newReportingMessages(t, d)
 			if err := decodeAndInvoke(t, d.srv, msgCtx(1, true), messagesdef.CmdPresentMessagesRequest, presentRequest(id, "old")); err != nil {
 				t.Fatal(err)
 			}
-			if !d.srv.Presented(id) {
+			if !d.srv.Presented(context.Background(), id) {
 				t.Fatal("Presented of the queued message answered false")
 			}
-			d.report = func(m *mattercore.Messages, id []byte) bool {
-				ok := m.Presented(id)
+			d.report = func(m *mattercore.Messages, _ context.Context, id []byte) bool {
+				ok := m.Presented(context.Background(), id)
 				if complete {
-					ok = ok && m.Complete(id, mattercore.MessageOutcome{})
+					ok = ok && m.Complete(context.Background(), id, mattercore.MessageOutcome{})
 				}
 				return ok
 			}
@@ -170,15 +170,17 @@ func TestMessagesReportFromInsidePresentMessage(t *testing.T) {
 	// PresentMessage completes that message rather than being dropped.
 	t.Run("re-present refused, complete of the old", func(t *testing.T) {
 		t.Parallel()
-		d := &reportingDisplay{report: func(*mattercore.Messages, []byte) bool { return true }}
+		d := &reportingDisplay{report: func(*mattercore.Messages, context.Context, []byte) bool { return true }}
 		ev := newReportingMessages(t, d)
 		if err := decodeAndInvoke(t, d.srv, msgCtx(1, true), messagesdef.CmdPresentMessagesRequest, presentRequest(id, "old")); err != nil {
 			t.Fatal(err)
 		}
-		if !d.srv.Presented(id) {
+		if !d.srv.Presented(context.Background(), id) {
 			t.Fatal("Presented of the queued message answered false")
 		}
-		d.report = func(m *mattercore.Messages, id []byte) bool { return m.Complete(id, mattercore.MessageOutcome{}) }
+		d.report = func(m *mattercore.Messages, _ context.Context, id []byte) bool {
+			return m.Complete(context.Background(), id, mattercore.MessageOutcome{})
+		}
 		d.err = errors.New("display busy")
 		n := len(ev.ids)
 		if err := decodeAndInvoke(t, d.srv, msgCtx(1, true), messagesdef.CmdPresentMessagesRequest, presentRequest(id, "new")); err == nil {
@@ -202,7 +204,7 @@ func TestMessagesReportFromInsidePresentMessage(t *testing.T) {
 		t.Parallel()
 		d := &reportingDisplay{report: (*mattercore.Messages).Presented}
 		newReportingMessages(t, d)
-		if d.srv.Presented(id) || d.srv.Complete(id, mattercore.MessageOutcome{}) {
+		if d.srv.Presented(context.Background(), id) || d.srv.Complete(context.Background(), id, mattercore.MessageOutcome{}) {
 			t.Fatal("a report of an id neither queued nor at the presenter answered true")
 		}
 	})

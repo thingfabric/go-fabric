@@ -164,7 +164,9 @@ var (
 // write that changes InterfaceEnabled changes Networks with it (its one
 // entry's Connected), which the bridge, reporting the written attribute,
 // does not know of.
-func (n *NetworkCommissioning) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+//
+// cb gets the context of the change, without its cancellation.
+func (n *NetworkCommissioning) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return n.changes.OnAttributeChange(cb)
 }
 
@@ -232,7 +234,7 @@ func (n *NetworkCommissioning) writeChanged(ctx context.Context, attrID datatype
 	}
 	n.mu.Unlock()
 	if changed {
-		n.changes.NotifyFrom(contract.OriginFrom(ctx), netcommAttrNetworks)
+		n.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), netcommAttrNetworks)
 	}
 	return changed, nil
 }
@@ -259,7 +261,7 @@ func (n *NetworkCommissioning) MatterWrite(ctx context.Context, attrID datatype.
 // (node/nonvolatile.go:583) — not a runtime set. Every other attribute is
 // the interface's ([specserver.ErrNotHeld]); nothing is set unless every
 // value is accepted.
-func (n *NetworkCommissioning) SetAttributes(patch specserver.Patch) error {
+func (n *NetworkCommissioning) SetAttributes(_ context.Context, patch specserver.Patch) error {
 	values := patch.AttributeValues()
 	enabled, set, err := netcommInterfaceEnabledOf(netcommInst, values)
 	if err != nil || !set {
@@ -310,3 +312,5 @@ func (n *NetworkCommissioning) MatterDescribe() contract.ClusterDescription {
 	}
 	return d
 }
+
+var _ specserver.AttributeSetter = (*NetworkCommissioning)(nil)

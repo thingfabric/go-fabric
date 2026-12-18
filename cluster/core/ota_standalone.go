@@ -33,13 +33,18 @@ import (
 // controller/softwareupdate's Manager is the one with a queue. A manager
 // that also implements [contract.FabricScopedState] is handed the
 // provider's fabric removal.
+//
+// ctx of every method is the provider's command's — QueryImage,
+// ApplyUpdateRequest, NotifyUpdateApplied — with its cancellation, or,
+// for a status a transfer reports, the values of the query that offered
+// it.
 type OTAUpdateManager interface {
 	// BeginQuery starts the attempt of a QueryImage that just arrived
 	// (SoftwareUpdateManager.ts:1733-1741).
-	BeginQuery(peer OTAPeer) *OTAUpdateAttempt
+	BeginQuery(ctx context.Context, peer OTAPeer) *OTAUpdateAttempt
 	// EndQuery ends the query: its attempt ends too, unless the provider
 	// answered the query with its offer (:1782-1791).
-	EndQuery(a *OTAUpdateAttempt)
+	EndQuery(ctx context.Context, a *OTAUpdateAttempt)
 	// AdmitQuery decides whether the query that arrived on the session of
 	// sessionID, from a requestor that reports reportedVersion, may get an
 	// offer while the requestor has an attempt with one; false answers
@@ -47,7 +52,7 @@ type OTAUpdateManager interface {
 	AdmitQuery(ctx context.Context, peer OTAPeer, sessionID datatype.SessionID, reportedVersion uint32) bool
 	// MayDelegateConsentTo reports whether the requestor may obtain the
 	// user's consent itself (:631-647).
-	MayDelegateConsentTo(peer OTAPeer, req provdef.QueryImageRequest) bool
+	MayDelegateConsentTo(ctx context.Context, peer OTAPeer, req provdef.QueryImageRequest) bool
 	// ReportAttemptStatus records a status of the attempt, other than
 	// Done (:2006-2019), and reports whether it did: an ended attempt
 	// takes none, and a status in unless leaves the attempt as it is. The
@@ -56,27 +61,27 @@ type OTAUpdateManager interface {
 	// (OtaSoftwareUpdateProviderServer.ts:285-290) and reports through
 	// endpoint.act (:417-419). The provider's [OTAProviderConfig].OnAttemptStatus
 	// learns a status that was recorded.
-	ReportAttemptStatus(a *OTAUpdateAttempt, status OTAUpdateStatus, unless ...OTAUpdateStatus) bool
+	ReportAttemptStatus(ctx context.Context, a *OTAUpdateAttempt, status OTAUpdateStatus, unless ...OTAUpdateStatus) bool
 	// OfferUpdate records the offer of the query, after the provider's
 	// last wait; false when the attempt ended meanwhile, which the
 	// provider answers NotAvailable (:1743-1761).
-	OfferUpdate(a *OTAUpdateAttempt, token []byte, version uint32) bool
+	OfferUpdate(ctx context.Context, a *OTAUpdateAttempt, token []byte, version uint32) bool
 	// OfferAnswered records that the provider answered the query with its
 	// offer (:1763-1780).
-	OfferAnswered(a *OTAUpdateAttempt)
+	OfferAnswered(ctx context.Context, a *OTAUpdateAttempt)
 	// AttemptFor is the requestor's running attempt with an offer under
 	// token, nil when none (:1793-1800).
-	AttemptFor(peer OTAPeer, token []byte) *OTAUpdateAttempt
+	AttemptFor(ctx context.Context, peer OTAPeer, token []byte) *OTAUpdateAttempt
 	// ApplyUpdate decides an ApplyUpdateRequest by the apply table and
 	// records the outcome, Applying with applyDelay or Cancelled; true
 	// answers Proceed, false Discontinue (:1897-1943).
 	ApplyUpdate(ctx context.Context, peer OTAPeer, token []byte, newVersion uint32, applyDelay time.Duration) bool
 	// UpdateApplied records the requestor's NotifyUpdateApplied
 	// (:1958-2004).
-	UpdateApplied(peer OTAPeer, token []byte, softwareVersion uint32)
+	UpdateApplied(ctx context.Context, peer OTAPeer, token []byte, softwareVersion uint32)
 	// BDXTransferOptionsFor is how BDX carries the requestor's image: the
 	// block size and MRP margin of its scope (:1530-1536).
-	BDXTransferOptionsFor(peer OTAPeer) bdx.ScopeConfig
+	BDXTransferOptionsFor(ctx context.Context, peer OTAPeer) bdx.ScopeConfig
 }
 
 // otaStandaloneManager is the [OTAUpdateManager] without a queue.
@@ -190,14 +195,14 @@ func (m *otaStandaloneManager) setStatus(a *OTAUpdateAttempt, status OTAUpdateSt
 }
 
 // BeginQuery implements [OTAUpdateManager].
-func (m *otaStandaloneManager) BeginQuery(peer OTAPeer) *OTAUpdateAttempt {
+func (m *otaStandaloneManager) BeginQuery(_ context.Context, peer OTAPeer) *OTAUpdateAttempt {
 	m.mu.Lock()
 	defer m.unlock(nil)
 	return m.set.Begin(peer)
 }
 
 // EndQuery implements [OTAUpdateManager].
-func (m *otaStandaloneManager) EndQuery(a *OTAUpdateAttempt) {
+func (m *otaStandaloneManager) EndQuery(_ context.Context, a *OTAUpdateAttempt) {
 	m.mu.Lock()
 	defer m.unlock(nil)
 	m.set.EndQuery(a)
@@ -263,12 +268,12 @@ func transferOf(r *bdx.Responder, peer OTAPeer) interface {
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:638-647 at db91886c
 // (mayDelegateConsentTo).
-func (m *otaStandaloneManager) MayDelegateConsentTo(_ OTAPeer, req provdef.QueryImageRequest) bool {
+func (m *otaStandaloneManager) MayDelegateConsentTo(_ context.Context, _ OTAPeer, req provdef.QueryImageRequest) bool {
 	return m.delegate && req.RequestorCanConsent != nil && *req.RequestorCanConsent
 }
 
 // ReportAttemptStatus implements [OTAUpdateManager].
-func (m *otaStandaloneManager) ReportAttemptStatus(a *OTAUpdateAttempt, status OTAUpdateStatus, unless ...OTAUpdateStatus) bool {
+func (m *otaStandaloneManager) ReportAttemptStatus(_ context.Context, a *OTAUpdateAttempt, status OTAUpdateStatus, unless ...OTAUpdateStatus) bool {
 	m.mu.Lock()
 	if a.Ended() || slices.Contains(unless, a.Status()) {
 		m.unlock(nil)
@@ -279,14 +284,14 @@ func (m *otaStandaloneManager) ReportAttemptStatus(a *OTAUpdateAttempt, status O
 }
 
 // OfferUpdate implements [OTAUpdateManager].
-func (m *otaStandaloneManager) OfferUpdate(a *OTAUpdateAttempt, token []byte, version uint32) bool {
+func (m *otaStandaloneManager) OfferUpdate(_ context.Context, a *OTAUpdateAttempt, token []byte, version uint32) bool {
 	m.mu.Lock()
 	defer m.unlock(nil)
 	return m.set.OfferUpdate(a, token, version)
 }
 
 // OfferAnswered implements [OTAUpdateManager].
-func (m *otaStandaloneManager) OfferAnswered(a *OTAUpdateAttempt) {
+func (m *otaStandaloneManager) OfferAnswered(_ context.Context, a *OTAUpdateAttempt) {
 	m.mu.Lock()
 	defer m.unlock(nil)
 	if !a.Ended() {
@@ -295,7 +300,7 @@ func (m *otaStandaloneManager) OfferAnswered(a *OTAUpdateAttempt) {
 }
 
 // AttemptFor implements [OTAUpdateManager].
-func (m *otaStandaloneManager) AttemptFor(peer OTAPeer, token []byte) *OTAUpdateAttempt {
+func (m *otaStandaloneManager) AttemptFor(_ context.Context, peer OTAPeer, token []byte) *OTAUpdateAttempt {
 	m.mu.Lock()
 	defer m.unlock(nil)
 	return m.set.Find(peer, token)
@@ -321,7 +326,7 @@ func (m *otaStandaloneManager) ApplyUpdate(ctx context.Context, peer OTAPeer, to
 // UpdateApplied implements [OTAUpdateManager]: the attempt of the token
 // ends Done. The status observer learns Done with the reported version for
 // every NotifyUpdateApplied, as it did before the attempts.
-func (m *otaStandaloneManager) UpdateApplied(peer OTAPeer, token []byte, softwareVersion uint32) {
+func (m *otaStandaloneManager) UpdateApplied(_ context.Context, peer OTAPeer, token []byte, softwareVersion uint32) {
 	m.mu.Lock()
 	previous := OTAUpdateUnknown
 	if a := m.set.Find(peer, token); a != nil {
@@ -332,7 +337,7 @@ func (m *otaStandaloneManager) UpdateApplied(peer OTAPeer, token []byte, softwar
 }
 
 // BDXTransferOptionsFor implements [OTAUpdateManager].
-func (m *otaStandaloneManager) BDXTransferOptionsFor(peer OTAPeer) bdx.ScopeConfig {
+func (m *otaStandaloneManager) BDXTransferOptionsFor(_ context.Context, _ OTAPeer) bdx.ScopeConfig {
 	return bdx.ScopeConfig{MaxBlockSize: m.maxBlock}
 }
 

@@ -102,9 +102,10 @@ func mustAdmCommInstance(features uint32) *specserver.Elements {
 // [AdministratorCommissioning.MatterRead]. Open / Revoke drive the
 // state transition; both return spec-mapped Status codes (encoded as
 // errors here — the bridge's invoke dispatcher converts them to the
-// Matter wire status).
+// Matter wire status). ctx of CurrentWindow is the read's or the
+// command's, with its cancellation.
 type WindowController interface {
-	CurrentWindow() WindowStatusSnapshot
+	CurrentWindow(ctx context.Context) WindowStatusSnapshot
 	OpenWindow(ctx context.Context, params OpenWindowParams) error
 	RevokeWindow(ctx context.Context) error
 }
@@ -116,8 +117,8 @@ type WindowController interface {
 // it.
 type AnyWindowReporter interface {
 	// IsOpen reports whether any commissioning window is open, the node's
-	// own included.
-	IsOpen() bool
+	// own included. ctx is the command's, with its cancellation.
+	IsOpen(ctx context.Context) bool
 }
 
 // WindowStatusSnapshot captures every attribute the cluster's read
@@ -276,7 +277,8 @@ func (a *AdministratorCommissioning) MatterDataVersion() datatype.DataVersion {
 	a.mu.RUnlock()
 	var snap WindowStatusSnapshot
 	if c != nil {
-		snap = c.CurrentWindow()
+		// No request: contract.ClusterDataVersion takes no context.
+		snap = c.CurrentWindow(context.Background())
 	}
 	rendered := fmt.Sprintf("%+v", snap)
 	a.versionMu.Lock()
@@ -346,7 +348,7 @@ func (a *AdministratorCommissioning) MatterRead(ctx context.Context, attrID data
 
 	var snap WindowStatusSnapshot
 	if c != nil {
-		snap = c.CurrentWindow()
+		snap = c.CurrentWindow(ctx)
 	} else {
 		snap = WindowStatusSnapshot{
 			Status:            admdef.CommissioningWindowStatusWindowNotOpen,
@@ -400,14 +402,14 @@ func (a *AdministratorCommissioning) MatterWrite(_ context.Context, attrID datat
 // lock. A server without a probe — the zero value, which
 // [NewAdministratorCommissioning] never returns — answers Busy: the
 // pre-condition fails closed.
-func assertNoCommissioningInProgress(c WindowController, failSafeCheck func() bool) error {
+func assertNoCommissioningInProgress(ctx context.Context, c WindowController, failSafeCheck func() bool) error {
 	if failSafeCheck == nil || failSafeCheck() {
 		return errAdmCommBusy
 	}
 	if c == nil {
 		return errAdmCommBusy
 	}
-	if c.CurrentWindow().Status != admdef.CommissioningWindowStatusWindowNotOpen {
+	if c.CurrentWindow(ctx).Status != admdef.CommissioningWindowStatusWindowNotOpen {
 		return errAdmCommBusy
 	}
 	return nil
@@ -447,7 +449,7 @@ func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID dat
 		if fabIdx == 0 {
 			return nil, fmt.Errorf("%w: opening a commissioning window requires a session on a fabric", errAdmCommPakeParameter)
 		}
-		if err := assertNoCommissioningInProgress(c, failSafeCheck); err != nil {
+		if err := assertNoCommissioningInProgress(ctx, c, failSafeCheck); err != nil {
 			return nil, err
 		}
 		if n := len(params.PAKEPasscodeVerifier); n != pakeVerifierBytes {
@@ -509,9 +511,9 @@ func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID dat
 		// 9397828d): a controller that reports it through
 		// [AnyWindowReporter] has it closed here, not answered
 		// WindowNotOpen.
-		wasOpen := c.CurrentWindow().Status != admdef.CommissioningWindowStatusWindowNotOpen
+		wasOpen := c.CurrentWindow(ctx).Status != admdef.CommissioningWindowStatusWindowNotOpen
 		if r, ok := c.(AnyWindowReporter); ok {
-			wasOpen = r.IsOpen()
+			wasOpen = r.IsOpen(ctx)
 		}
 		if err := c.RevokeWindow(ctx); err != nil {
 			return nil, err
@@ -554,7 +556,7 @@ func (a *AdministratorCommissioning) openBasicWindow(ctx context.Context, fields
 	if fabIdx == 0 {
 		return nil, fmt.Errorf("%w: opening a commissioning window requires a session on a fabric", errAdmCommPakeParameter)
 	}
-	if err := assertNoCommissioningInProgress(c, failSafeCheck); err != nil {
+	if err := assertNoCommissioningInProgress(ctx, c, failSafeCheck); err != nil {
 		return nil, err
 	}
 	params := OpenWindowParams{
