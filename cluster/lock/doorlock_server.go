@@ -1047,7 +1047,7 @@ func (s *DoorLockServer) scheduleAutoRelockLocked(ctx context.Context, timeoutSe
 	// The action takes op, which a lock operation may hold: it runs in a
 	// goroutine of its own, as matter.js's callback waits for the lock
 	// (:167, `{ lock: true }`).
-	t.t = s.clock.AfterFunc(time.Duration(seconds)*time.Second, func() { s.goTimerAction(t, func(ctx context.Context) { s.runAutoRelock(ctx, t) }) })
+	t.t = s.clock.AfterFunc(time.Duration(seconds)*time.Second, func() { s.goTimerAction(t, func(ctx context.Context) { s.runAutoRelock(ctx, t) }) }) //nolint:contextcheck // the action runs under t.ctx, the arming call's values (timerContext), never cancelled
 	s.autoRelock = t
 }
 

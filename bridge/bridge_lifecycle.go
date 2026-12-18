@@ -21,6 +21,20 @@ import (
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
+// prepareStart is Start's work before it binds: the serve context's parent
+// ([Bridge.handlerBase]) first — a hook that returns nil refuses the run
+// with nothing to undo — then the required ports and the initial assembly.
+func (b *Bridge) prepareStart(ctx context.Context) (context.Context, error) {
+	base, err := b.handlerBase()
+	if err != nil {
+		return nil, err
+	}
+	if err := b.assembleWithRequiredPorts(ctx); err != nil {
+		return nil, err
+	}
+	return base, nil
+}
+
 // assembleWithRequiredPorts is the part of [Bridge.Start] before any
 // socket is bound: the required-port check and the initial topology
 // assembly, which refuses a Groups server without group messaging
@@ -212,16 +226,10 @@ func (b *Bridge) Start(ctx context.Context) error {
 		}
 	}()
 
-	// The host's handler base, before anything is assembled or bound: a
-	// hook that returns nil refuses the run with nothing to undo.
-	base, err := b.handlerBase()
+	// The host's handler base, the required ports and the initial
+	// assembly, before anything is bound.
+	base, err := b.prepareStart(ctx)
 	if err != nil {
-		return err
-	}
-
-	// The required ports and the initial assembly, before anything is
-	// bound.
-	if err := b.assembleWithRequiredPorts(ctx); err != nil {
 		return err
 	}
 

@@ -345,7 +345,7 @@ func (p *publicizer) sectionRef(sec *Section) {
 // apiVersionSegment is a path segment that names an API version — "v"
 // and one to three digits, as api/v1/… — and with it no installation,
 // so the public variant keeps it (issue 810).
-var apiVersionSegment = regexp.MustCompile(`^v[0-9]{1,3}$`)
+var apiVersionSegment = regexp.MustCompile(`^v\d{1,3}$`)
 
 // opaqueReportID is the shape of a random report id: an optional
 // lower-case prefix and a hyphen, then 16 to 64 lower-case hex digits

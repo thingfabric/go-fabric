@@ -333,7 +333,7 @@ func (s *DoorLockServer) armExpiryTimer(ctx context.Context, userIndex uint16, e
 	t := &serverTimer{ctx: timerContext(ctx)}
 	// The action takes op: it runs in a goroutine of its own, as matter.js's
 	// callback waits for the lock (:166, `{ lock: true }`).
-	t.t = s.clock.AfterFunc(delay, func() { s.goTimerAction(t, func(ctx context.Context) { s.runExpireUser(ctx, userIndex, t) }) })
+	t.t = s.clock.AfterFunc(delay, func() { s.goTimerAction(t, func(ctx context.Context) { s.runExpireUser(ctx, userIndex, t) }) }) //nolint:contextcheck // the action runs under t.ctx, the arming call's values (timerContext), never cancelled
 	s.expiryTimers[userIndex] = t
 }
 
