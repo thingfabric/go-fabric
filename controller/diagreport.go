@@ -436,6 +436,22 @@ func (rec *pairRecorder) candidateEnded(i int, won bool, err error) {
 	}
 }
 
+// transport is the discovery transport the attempt reached its device
+// over: the winning candidate's, else the last candidate's, "" when the
+// attempt tried none.
+func (rec *pairRecorder) transport() string {
+	if rec == nil {
+		return ""
+	}
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	disc := &rec.r.Pairing.Discovery
+	if disc.Winner != "" || len(disc.Candidates) == 0 {
+		return disc.Winner
+	}
+	return disc.Candidates[len(disc.Candidates)-1].Transport
+}
+
 // candidateWon marks candidate i the winner.
 func (rec *pairRecorder) candidateWon(i int) {
 	if rec == nil || i < 0 {
