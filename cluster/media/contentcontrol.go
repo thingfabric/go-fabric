@@ -10,6 +10,7 @@ import (
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/contentcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 func contentControlValues(st ccdef.State) map[datatype.AttributeID]any {
@@ -141,14 +142,18 @@ func NewContentControl(cfg ContentControlConfig) (*ContentControlServer, error) 
 
 // EmitRemainingScreenTimeExpired emits RemainingScreenTimeExpired (event
 // 0x00, info, ScreenTime; :75).
-func (s *ContentControlServer) EmitRemainingScreenTimeExpired() error {
-	return s.EmitEvent(ccdef.EventRemainingScreenTimeExpired, ccdef.RemainingScreenTimeExpiredEvent{})
+// ctx is the host's: entered (internal/hostcall.Enter), the event's
+// emitter sees it, and the call is not abortable.
+func (s *ContentControlServer) EmitRemainingScreenTimeExpired(ctx context.Context) error {
+	return s.EmitEvent(hostcall.Enter(ctx), ccdef.EventRemainingScreenTimeExpired, ccdef.RemainingScreenTimeExpiredEvent{})
 }
 
 // EmitEnteringBlockContentTimeWindow emits EnteringBlockContentTimeWindow
 // (event 0x01, info, BlockContentTimeWindow; :76).
-func (s *ContentControlServer) EmitEnteringBlockContentTimeWindow() error {
-	return s.EmitEvent(ccdef.EventEnteringBlockContentTimeWindow, ccdef.EnteringBlockContentTimeWindowEvent{})
+// ctx is the host's: entered (internal/hostcall.Enter), the event's
+// emitter sees it, and the call is not abortable.
+func (s *ContentControlServer) EmitEnteringBlockContentTimeWindow(ctx context.Context) error {
+	return s.EmitEvent(hostcall.Enter(ctx), ccdef.EventEnteringBlockContentTimeWindow, ccdef.EnteringBlockContentTimeWindowEvent{})
 }
 
 // SetEndpoint implements [contract.EndpointReceiver]: the endpoint the

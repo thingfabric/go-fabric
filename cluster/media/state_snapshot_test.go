@@ -4,6 +4,7 @@
 package media_test
 
 import (
+	"context"
 	"sync"
 	"testing"
 
@@ -44,7 +45,7 @@ func TestStateIsOneStore(t *testing.T) {
 			if i%2 == 1 {
 				l, cur = long, uint8(5)
 			}
-			if err := srv.SetAttributes(inputdef.Patch{InputList: &l, CurrentInput: &cur}); err != nil {
+			if err := srv.SetAttributes(context.Background(), inputdef.Patch{InputList: &l, CurrentInput: &cur}); err != nil {
 				t.Error(err)
 				return
 			}
@@ -52,7 +53,7 @@ func TestStateIsOneStore(t *testing.T) {
 	})
 	defer func() { close(stop); wg.Wait() }()
 	for range 20000 {
-		st := srv.State()
+		st := srv.State(context.Background())
 		if int(st.CurrentInput) != len(st.InputList) {
 			t.Fatalf("State() = %d inputs with CurrentInput %d: a state no store left", len(st.InputList), st.CurrentInput)
 		}

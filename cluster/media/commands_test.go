@@ -187,7 +187,7 @@ func TestAccountLogin(t *testing.T) {
 	ev := &emitted{}
 	srv.SetMatterEventEmitter(ev)
 	srv.SetEndpoint(0) // mounted, as the bridge mounts it (EmitEvent needs the endpoint)
-	if err := srv.EmitLoggedOut(logindef.LoggedOutEvent{Node: &node}); err != nil {
+	if err := srv.EmitLoggedOut(context.Background(), logindef.LoggedOutEvent{Node: &node}); err != nil {
 		t.Fatal(err)
 	}
 	if len(ev.events) != 1 || ev.events[0].event != logindef.EventLoggedOut {

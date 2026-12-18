@@ -71,7 +71,7 @@ func TestRefusedCommandLeavesTheCommittedState(t *testing.T) {
 	}
 	check := func(when string) {
 		t.Helper()
-		st := s.State()
+		st := s.State(context.Background())
 		if st.CurrentChannel.MajorNumber != 1 || st.ChannelList[0].MajorNumber != 1 || *st.ChannelList[0].Name != "one" {
 			t.Errorf("%s: State() = %+v / %+v, want the committed channel 1 \"one\"", when, *st.CurrentChannel, st.ChannelList[0])
 		}
@@ -88,7 +88,7 @@ func TestRefusedCommandLeavesTheCommittedState(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("after a successful SkipChannel")
-	got := s.State()
+	got := s.State(context.Background())
 	got.CurrentChannel.MinorNumber = 42
 	*got.ChannelList[0].Name = "host"
 	check("after a host edits a State copy")

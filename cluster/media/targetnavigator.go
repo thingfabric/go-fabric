@@ -10,6 +10,7 @@ import (
 	targetdef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 func targetValues(st targetdef.State) map[datatype.AttributeID]any {
@@ -66,8 +67,10 @@ func NewTargets(cfg TargetsConfig) (*TargetsServer, error) {
 
 // EmitTargetUpdated emits TargetUpdated (event 0x00, info; :31-39), which
 // the server emits when cfg.Events lists it.
-func (s *TargetsServer) EmitTargetUpdated(ev targetdef.TargetUpdatedEvent) error {
-	return s.EmitEvent(targetdef.EventTargetUpdated, ev)
+// ctx is the host's: entered (internal/hostcall.Enter), the event's
+// emitter sees it, and the call is not abortable.
+func (s *TargetsServer) EmitTargetUpdated(ctx context.Context, ev targetdef.TargetUpdatedEvent) error {
+	return s.EmitEvent(hostcall.Enter(ctx), targetdef.EventTargetUpdated, ev)
 }
 
 // SetEndpoint implements [contract.EndpointReceiver]: the endpoint the

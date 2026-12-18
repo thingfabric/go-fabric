@@ -4,6 +4,7 @@
 package media
 
 import (
+	"context"
 	"fmt"
 	"reflect"
 	"slices"
@@ -92,9 +93,9 @@ func NewAppBasic(cfg AppBasicConfig) (*AppBasicServer, error) {
 
 // readAppBasic is the AppBasicState the store holds: its generated State
 // converted field by field ([spec.Convert]; VendorID is VendorId, the
-// Application the struct it points to).
-func readAppBasic(srv *specserver.Server) AppBasicState {
-	c, _ := spec.Convert(specserver.StateOf[basicdef.State](srv), reflect.TypeFor[AppBasicState]())
+// Application the struct it points to), read under ctx.
+func readAppBasic(ctx context.Context, srv *specserver.Server) AppBasicState {
+	c, _ := spec.Convert(specserver.StateOf[basicdef.State](ctx, srv), reflect.TypeFor[AppBasicState]())
 	st, _ := c.Interface().(AppBasicState)
 	return st
 }
