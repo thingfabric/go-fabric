@@ -105,7 +105,7 @@ type flags struct {
 	camera                                         cameraOptions
 	icdIdleSeconds, icdActiveMillis                uint
 	thermostatSchedules, metricsAnyAddress         bool
-	tcRequired, unitTesting                        bool
+	tcRequired, unitTesting, traceLog              bool
 	dumpSurface                                    bool
 	extensions                                     string
 	specLevel                                      string
@@ -141,6 +141,7 @@ func parseFlags() flags {
 	flag.BoolVar(&f.wifiSim, "wifi-sim", false, "TESTING ONLY: NetworkCommissioning with the Wi-Fi feature instead of Ethernet, over a simulated driver that knows the --wifi-sim-ssid networks, connects to one after a short delay and stays on the Ethernet address; see wifisim.go")
 	flag.StringVar(&f.wifiSimSSIDs, "wifi-sim-ssid", defaultWiFiSimSSIDs, "TESTING ONLY, with --wifi-sim: the networks the simulated driver finds and joins, comma-separated ssid:passphrase (an entry without a passphrase takes any); see wifisim.go")
 	flag.StringVar(&f.metricsExpvar, "metrics-expvar", "", "address (\"127.0.0.1:9090\") to serve the node's metrics on as /debug/vars, in expvar's JSON shape and without authentication — a non-loopback address is refused unless --metrics-expvar-any-address; off when empty; see metrics.go")
+	flag.BoolVar(&f.traceLog, "trace-log", false, "write the node's spans (node.Config.Tracer: the requests it serves, the cluster calls under them, its handshakes) to the log as records at debug level, one per ended span with its name, duration, parent and attributes — shown with --log-level debug; see tracing.go")
 	flag.BoolVar(&f.metricsAnyAddress, "metrics-expvar-any-address", false, "serve --metrics-expvar on an address that is not loopback (\":9090\", a LAN address), where anyone who reaches it reads the counters without authentication")
 	flag.BoolVar(&f.thermostatSchedules, "thermostat-schedules", false, "serve MatterScheduleConfiguration (week programs) on the demo thermostat; off by default until a live ecosystem pairing is verified (issue #273); see fleet_climate.go")
 	flag.BoolVar(&f.tcRequired, "tc-required", false, "TESTING ONLY: serve GeneralCommissioning's TermsAndConditions feature with version 1 and acknowledgement bit 1 required — what the CSA's CGEN cases expect as PIXIT.CGEN.TCRevision / RequiredTCAcknowledgements — and enable the extension "+termsAndConditionsRow+"; a commissioner then has to send SetTCAcknowledgements before CommissioningComplete (chip-tool pairing --tc-acknowledgements 1 --tc-acknowledgements-version 1); see surface.go")
@@ -331,6 +332,7 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 	cfg.Health = &node.Health{Interval: node.DefaultProbeInterval}
 	applyTestWiFi(&cfg, f, devices)
 	applyMetrics(&cfg, f.metricsExpvar)
+	applyTracing(&cfg, f.traceLog, logger)
 	if err := applySealKey(&cfg, f, dump); err != nil {
 		return nil, nil, err
 	}
