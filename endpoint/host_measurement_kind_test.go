@@ -90,7 +90,7 @@ func (s *hostFlowServer) MatterRead(ctx context.Context, attrID datatype.Attribu
 	if attrID != hostFlowMeasuredValue {
 		return nil, false
 	}
-	v, observed := s.src.MatterFloatValue()
+	v, observed := s.src.MatterFloatValue(context.Background())
 	if !observed {
 		return nil, false
 	}

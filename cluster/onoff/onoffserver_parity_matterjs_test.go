@@ -193,7 +193,7 @@ func testAsyncObservers(t *testing.T) {
 	var mu sync.Mutex
 	var observed []bool
 	var pending sync.WaitGroup
-	unsubscribe := m.srv.OnAttributeChange(func(change contract.Change) {
+	unsubscribe := m.srv.OnAttributeChange(func(_ context.Context, change contract.Change) {
 		ids := change.Attributes
 		for _, id := range ids {
 			if id != onoffdef.AttrOnOff {

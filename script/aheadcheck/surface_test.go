@@ -248,7 +248,7 @@ type silentBorderRouter struct{}
 
 var errSilent = fmt.Errorf("aheadcheck: no border router: %w", errors.ErrUnsupported)
 
-func (silentBorderRouter) BorderRouterName() string                       { return "aheadcheck" }
+func (silentBorderRouter) BorderRouterName(context.Context) string        { return "aheadcheck" }
 func (silentBorderRouter) BorderAgentID(context.Context) ([]byte, error)  { return nil, errSilent }
 func (silentBorderRouter) ThreadVersion(context.Context) (uint16, error)  { return 0, errSilent }
 func (silentBorderRouter) InterfaceEnabled(context.Context) (bool, error) { return false, errSilent }

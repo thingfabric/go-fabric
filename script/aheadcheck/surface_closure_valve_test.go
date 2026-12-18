@@ -50,11 +50,16 @@ func measureClosure(t *testing.T, row string, with bool) surface.Cluster {
 // measureValveSource is a valve StateSource with a level.
 type measureValveSource struct{}
 
-func (measureValveSource) CurrentState() (valvedef.ValveStateEnum, bool)         { return 0, false }
-func (measureValveSource) TargetState() (valvedef.ValveStateEnum, bool)          { return 0, false }
-func (measureValveSource) OpenDuration() (uint32, bool)                          { return 0, false }
-func (measureValveSource) RemainingDuration() (uint32, bool)                     { return 0, false }
-func (measureValveSource) DefaultOpenDuration() (uint32, bool)                   { return 0, false }
+func (measureValveSource) CurrentState(context.Context) (valvedef.ValveStateEnum, bool) {
+	return 0, false
+}
+
+func (measureValveSource) TargetState(context.Context) (valvedef.ValveStateEnum, bool) {
+	return 0, false
+}
+func (measureValveSource) OpenDuration(context.Context) (uint32, bool)           { return 0, false }
+func (measureValveSource) RemainingDuration(context.Context) (uint32, bool)      { return 0, false }
+func (measureValveSource) DefaultOpenDuration(context.Context) (uint32, bool)    { return 0, false }
 func (measureValveSource) SetDefaultOpenDuration(context.Context, *uint32) error { return nil }
 func (measureValveSource) Open(context.Context, valvedef.OpenRequest) error      { return nil }
 func (measureValveSource) Close(context.Context) error                           { return nil }

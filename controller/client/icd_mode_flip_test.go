@@ -4,6 +4,7 @@
 package client_test
 
 import (
+	"context"
 	"slices"
 	"sync"
 	"testing"
@@ -57,7 +58,7 @@ func TestICDReportDrivenLITFlipKeepsSubscriptionLive(t *testing.T) {
 	mu.Lock()
 	statuses = nil
 	mu.Unlock()
-	if err := p.device().ICD().SetOperatingMode(node.ICDModeLIT); err != nil {
+	if err := p.device().ICD().SetOperatingMode(context.Background(), node.ICDModeLIT); err != nil {
 		t.Fatal(err)
 	}
 	p.eventually(t, "the flip", w.RequiresAwait)

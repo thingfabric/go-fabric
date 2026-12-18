@@ -39,7 +39,10 @@ func TestColorControlSetStartUpMireds(t *testing.T) {
 	t.Parallel()
 	s, srv := fullColorControl(t)
 	var changes [][]datatype.AttributeID
-	defer s.OnChanged(func(_ ccdef.State, change contract.Change) { ids := change.Attributes; changes = append(changes, ids) })()
+	defer s.OnChanged(func(_ context.Context, _ ccdef.State, change contract.Change) {
+		ids := change.Attributes
+		changes = append(changes, ids)
+	})()
 
 	set := func(v any) error {
 		return srv.SetAttributes(context.Background(), specbase.Values{ccdef.AttrStartUpColorTemperatureMireds: v})

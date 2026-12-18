@@ -4,6 +4,7 @@
 package diag_test
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/diag"
@@ -47,7 +48,7 @@ func TestRingDefaultCapacityIsTheDiagnosticsDefault(t *testing.T) {
 	t.Parallel()
 	r := diagevent.NewRing(0)
 	for range diag.DefaultDiagnosticsCapacity + 50 {
-		r.Record(diagevent.Event{Message: "x"})
+		r.Record(context.Background(), diagevent.Event{Message: "x"})
 	}
 	if got := len(r.Snapshot()); got != diag.DefaultDiagnosticsCapacity {
 		t.Fatalf("diagevent.NewRing(0) keeps %d events, want diag.DefaultDiagnosticsCapacity %d", got, diag.DefaultDiagnosticsCapacity)

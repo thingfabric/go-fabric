@@ -49,7 +49,7 @@ func TestICDEndToEnd(t *testing.T) {
 	// Three idle cycles of 30 s; the subscription stands throughout.
 	var mu sync.Mutex
 	wakes := 0
-	defer dev.OnModeChange(func(e node.ICDModeEvent) {
+	defer dev.OnModeChange(func(_ context.Context, e node.ICDModeEvent) {
 		if e == node.ICDActiveModeEntered {
 			mu.Lock()
 			wakes++

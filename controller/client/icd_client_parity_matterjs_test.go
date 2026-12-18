@@ -94,7 +94,7 @@ func newICDPair(t *testing.T, o icdPairOptions) *icdPair {
 		},
 		Prepare: func(n *node.Node) {
 			if o.forceLIT {
-				if err := n.ICD().SetOperatingMode(node.ICDModeLIT); err != nil {
+				if err := n.ICD().SetOperatingMode(context.Background(), node.ICDModeLIT); err != nil {
 					t.Error(err)
 				}
 			}
@@ -404,7 +404,7 @@ func TestIcdClientParity(t *testing.T) {
 			if p.icd().Registered() {
 				t.Fatal("registered before the flip")
 			}
-			if err := p.device().ICD().SetOperatingMode(node.ICDModeLIT); err != nil {
+			if err := p.device().ICD().SetOperatingMode(context.Background(), node.ICDModeLIT); err != nil {
 				t.Fatal(err)
 			}
 			p.eventually(t, "the auto-registration", p.icd().Registered)
@@ -827,7 +827,7 @@ func TestIcdClientParity(t *testing.T) {
 			p.register(t, uncovered)
 			missed := &counter{}
 			p.icd().OnCheckInMissed(missed.inc)
-			if err := p.device().ICD().SetOperatingMode(node.ICDModeLIT); err != nil {
+			if err := p.device().ICD().SetOperatingMode(context.Background(), node.ICDModeLIT); err != nil {
 				t.Fatal(err)
 			}
 			p.eventually(t, "the flip", func() bool { return p.wakefulness(t).RequiresAwait() })
@@ -858,7 +858,7 @@ func TestIcdClientParity(t *testing.T) {
 			if p.wakefulness(t).RequiresAwait() {
 				t.Fatal("awaited before the flip")
 			}
-			if err := p.device().ICD().SetOperatingMode(node.ICDModeLIT); err != nil {
+			if err := p.device().ICD().SetOperatingMode(context.Background(), node.ICDModeLIT); err != nil {
 				t.Fatal(err)
 			}
 			p.eventually(t, "the flip", func() bool { return p.wakefulness(t).RequiresAwait() })
@@ -868,7 +868,7 @@ func TestIcdClientParity(t *testing.T) {
 			forceSIT(t, p)
 			p.register(t, uncovered)
 			w := p.wakefulness(t)
-			if err := p.device().ICD().SetOperatingMode(node.ICDModeLIT); err != nil {
+			if err := p.device().ICD().SetOperatingMode(context.Background(), node.ICDModeLIT); err != nil {
 				t.Fatal(err)
 			}
 			p.eventually(t, "the flip", w.RequiresAwait)
@@ -1016,7 +1016,7 @@ func (p *icdPair) deviceKeyNoT() []byte {
 // report arrives; on the site that report races the assertion.
 func forceSIT(t *testing.T, p *icdPair) {
 	t.Helper()
-	if err := p.device().ICD().SetOperatingMode(node.ICDModeSIT); err != nil {
+	if err := p.device().ICD().SetOperatingMode(context.Background(), node.ICDModeSIT); err != nil {
 		t.Fatal(err)
 	}
 }

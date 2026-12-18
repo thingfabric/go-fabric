@@ -169,13 +169,13 @@ func TestJointCommissioningOverTheWire(t *testing.T) {
 	var stages []jcm.Stage
 	pairA, err := a.Commission(ctx, dev, fabrictest.CommissionOptions{Edit: func(o *commissioner.Options) {
 		o.CATs = []uint32{adminCAT}
-		o.Progress = func(s commissioner.Step) { steps = append(steps, s) }
+		o.Progress = func(_ context.Context, s commissioner.Step) { steps = append(steps, s) }
 		// The site's fabrics are self-minted: the test anchors the
 		// administrator's vendor id at its own root (jcm.SelfAnchored).
 		o.JointFabric = &commissioner.JointFabricOptions{
 			TrustAnchors: jcm.SelfAnchored,
 			Consent:      func(context.Context, jcm.Info) (bool, error) { asked = true; return true, nil },
-			Progress:     func(s jcm.Stage, _ jcm.Result) { stages = append(stages, s) },
+			Progress:     func(_ context.Context, s jcm.Stage, _ jcm.Result) { stages = append(stages, s) },
 		}
 	}})
 	if err != nil {

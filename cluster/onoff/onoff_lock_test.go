@@ -58,14 +58,17 @@ func TestSinkSynchronousEcho(t *testing.T) {
 	t.Parallel()
 	var srv *onoff.Server
 	srv, err := onoff.New(onoff.Config{Sink: funcSink(func(_ context.Context, on bool) error {
-		srv.Set(on)
+		srv.Set(context.Background(), on)
 		return nil
 	})})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
 	var changed []datatype.AttributeID
-	srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; changed = append(changed, ids...) })
+	srv.OnAttributeChange(func(_ context.Context, change contract.Change) {
+		ids := change.Attributes
+		changed = append(changed, ids...)
+	})
 	within(t, "On", func() {
 		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.CmdOn, nil); err != nil {
 			t.Errorf("On: %v", err)
@@ -90,7 +93,7 @@ func TestSinkEchoFromAnotherGoroutine(t *testing.T) {
 		echoed := make(chan struct{})
 		go func() {
 			defer close(echoed)
-			srv.Set(on)
+			srv.Set(context.Background(), on)
 		}()
 		select {
 		case <-echoed:
@@ -123,7 +126,7 @@ func TestHostChangeDuringSinkLosesToTheCommand(t *testing.T) {
 	var srv *onoff.Server
 	srv, err := onoff.New(onoff.Config{Scenes: sc, Sink: funcSink(func(_ context.Context, on bool) error {
 		if !on {
-			srv.Set(true)
+			srv.Set(context.Background(), true)
 		}
 		return nil
 	})})
@@ -153,7 +156,7 @@ func TestSinkEchoInTheTimedOffTick(t *testing.T) {
 	var srv *onoff.Server
 	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, TimeSource: clock, Sink: funcSink(func(_ context.Context, on bool) error {
 		calls = append(calls, on)
-		srv.Set(on)
+		srv.Set(context.Background(), on)
 		return nil
 	})})
 	if err != nil {
@@ -200,13 +203,13 @@ func TestSinkEchoInvalidatesScenes(t *testing.T) {
 			sc := &recScenes{}
 			var srv *onoff.Server
 			srv, err := onoff.New(onoff.Config{Scenes: sc, Sink: funcSink(func(_ context.Context, on bool) error {
-				srv.Set(on) // the host's echo of the change
+				srv.Set(context.Background(), on) // the host's echo of the change
 				return nil
 			})})
 			if err != nil {
 				t.Fatalf("New: %v", err)
 			}
-			srv.Set(c.start)
+			srv.Set(context.Background(), c.start)
 			within(t, c.name, func() {
 				if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), c.cmd, nil); err != nil {
 					t.Errorf("%s: %v", c.name, err)

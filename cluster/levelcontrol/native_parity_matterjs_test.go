@@ -172,7 +172,7 @@ func (d *rampDevice) OnOff() bool {
 }
 
 func (d *rampDevice) SetOnOff(_ context.Context, on bool) error {
-	onLevel, has := d.src.OnLevel()
+	onLevel, has := d.src.OnLevel(context.Background())
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.on = on
@@ -752,7 +752,7 @@ func TestNativeSourceImmediateSwitchOff(t *testing.T) {
 	if d.OnOff() {
 		t.Error("OnOff still true after an immediate MoveToLevelWithOnOff to MinLevel returned")
 	}
-	if lvl, _ := d.Level(); lvl != 100 {
+	if lvl, _ := d.Level(context.Background()); lvl != 100 {
 		t.Fatalf("test device changed its level synchronously (%d)", lvl)
 	}
 }
