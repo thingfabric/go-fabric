@@ -207,8 +207,8 @@ func TestBridgedConfigurationVersionNotEnabledRefusesBeforeTheChange(t *testing.
 		t.Fatal(err)
 	}
 	reported := 0
-	b.OnAttributeChange(func(contract.Change) { reported++ })
-	if _, err := b.IncreaseConfigurationVersion(); !errors.Is(err, core.ErrConfigurationVersionNotEnabled) {
+	b.OnAttributeChange(func(context.Context, contract.Change) { reported++ })
+	if _, err := b.IncreaseConfigurationVersion(context.Background()); !errors.Is(err, core.ErrConfigurationVersionNotEnabled) {
 		t.Fatalf("err = %v, want ErrConfigurationVersionNotEnabled", err)
 	}
 	if b.ConfigurationVersion() != 0 || reported != 0 {
@@ -235,9 +235,9 @@ func TestBridgedConfigurationVersionOverflowsToOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	var reports []contract.Change
-	b.OnAttributeChange(func(c contract.Change) { reports = append(reports, c) })
+	b.OnAttributeChange(func(_ context.Context, c contract.Change) { reports = append(reports, c) })
 	for _, want := range []uint32{0xFFFFFFFF, 1, 2} {
-		got, err := b.IncreaseConfigurationVersion()
+		got, err := b.IncreaseConfigurationVersion(context.Background())
 		if err != nil || got != want {
 			t.Fatalf("increase = %d, %v; want %d", got, err, want)
 		}

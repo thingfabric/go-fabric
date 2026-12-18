@@ -122,7 +122,7 @@ func awaitJoin(t *testing.T, d *linkDriver) string {
 // netcommChanged signals every change the server reports.
 func netcommChanged(w *WiFiNetworkCommissioning) <-chan struct{} {
 	ch := make(chan struct{}, 64)
-	w.OnAttributeChange(func(contract.Change) {
+	w.OnAttributeChange(func(context.Context, contract.Change) {
 		select {
 		case ch <- struct{}{}:
 		default:
@@ -221,7 +221,7 @@ func TestFailSafeExpiryRejoinsTheCommittedNetworkAfterAFailedJoin(t *testing.T) 
 	}
 
 	armed.Store(false)
-	w.OnFailSafeExpired()
+	w.OnFailSafeExpired(context.Background())
 	if list := wifiNetworksOf(t, w); len(list) != 1 || string(list[0].NetworkId) != "home" || (list[0].Connected && d.on() != "home") {
 		t.Fatalf("Networks right after the expiry %+v, want home, connected only once the radio is on it (it is on %q)", list, d.on())
 	}
@@ -252,7 +252,7 @@ func TestFailSafeExpiryLeavesNoUncommittedNetworkJoined(t *testing.T) {
 	}
 
 	armed.Store(false)
-	w.OnFailSafeExpired()
+	w.OnFailSafeExpired(context.Background())
 	if got := awaitJoin(t, d); got != "home" {
 		t.Fatalf("after the fail-safe expired the driver was asked to join %q, want home", got)
 	}

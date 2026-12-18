@@ -23,7 +23,7 @@ import (
 func labelChanges(t *testing.T, notifier contract.AttributeChangeNotifier) *[]contract.Change {
 	t.Helper()
 	var got []contract.Change
-	unsub := notifier.OnAttributeChange(func(c contract.Change) { got = append(got, c) })
+	unsub := notifier.OnAttributeChange(func(_ context.Context, c contract.Change) { got = append(got, c) })
 	t.Cleanup(unsub)
 	return &got
 }
@@ -37,7 +37,10 @@ func TestBasicInfo_HostSetNodeLabel(t *testing.T) {
 	b := newValidBasicInfo(t)
 	changes := labelChanges(t, b)
 	var persisted []string
-	b.SetOnPersistentWrite(func(nodeLabel, _ string) error { persisted = append(persisted, nodeLabel); return nil })
+	b.SetOnPersistentWrite(func(_ context.Context, nodeLabel, _ string) error {
+		persisted = append(persisted, nodeLabel)
+		return nil
+	})
 	before := b.MatterDataVersion()
 
 	if err := b.SetNodeLabel(context.Background(), "Wohnzimmer"); err != nil {
@@ -72,7 +75,7 @@ func TestBasicInfo_HostWriteNodeLabelTooLong(t *testing.T) {
 	b := newValidBasicInfo(t)
 	changes := labelChanges(t, b)
 	var persisted int
-	b.SetOnPersistentWrite(func(string, string) error { persisted++; return nil })
+	b.SetOnPersistentWrite(func(context.Context, string, string) error { persisted++; return nil })
 	before := b.MatterDataVersion()
 	long := strings.Repeat("y", 33)
 
@@ -142,7 +145,7 @@ func TestBasicInfo_UnchangedWriteCommitsNothing(t *testing.T) {
 	b := newValidBasicInfo(t)
 	changes := labelChanges(t, b)
 	var persisted int
-	b.SetOnPersistentWrite(func(string, string) error { persisted++; return nil })
+	b.SetOnPersistentWrite(func(context.Context, string, string) error { persisted++; return nil })
 	ctx := context.Background()
 	controller := contract.WithOrigin(ctx, contract.OriginControllerWrite)
 
@@ -209,7 +212,7 @@ func TestBasicInfo_StoreFailureFailsTheWrite(t *testing.T) {
 	b := newValidBasicInfo(t)
 	changes := labelChanges(t, b)
 	errStore := errors.New("disk full")
-	b.SetOnPersistentWrite(func(string, string) error { return errStore })
+	b.SetOnPersistentWrite(func(context.Context, string, string) error { return errStore })
 	before := b.MatterDataVersion()
 
 	hostErr := b.SetNodeLabel(context.Background(), "Wohnzimmer")
@@ -243,7 +246,7 @@ func TestBasicInfo_RacingWritersKeepStoreAndServedInStep(t *testing.T) {
 		b := newValidBasicInfo(t)
 		var mu sync.Mutex
 		var stored string
-		b.SetOnPersistentWrite(func(nodeLabel, _ string) error {
+		b.SetOnPersistentWrite(func(_ context.Context, nodeLabel, _ string) error {
 			mu.Lock()
 			stored = nodeLabel
 			mu.Unlock()

@@ -194,7 +194,7 @@ func (g *GeneralCommissioning) handleSetTCAcknowledgements(ctx context.Context, 
 	}
 	g.dataVersion.Bump()
 	g.mu.Unlock()
-	g.changes.Notify(gencommdef.AttrTcAcceptedVersion, gencommdef.AttrTcAcknowledgements, gencommdef.AttrTcAcknowledgementsRequired)
+	g.changes.Notify(ctx, gencommdef.AttrTcAcceptedVersion, gencommdef.AttrTcAcknowledgements, gencommdef.AttrTcAcknowledgementsRequired)
 	return gencommdef.SetTcAcknowledgementsResponse{ErrorCode: gencommdef.CommissioningErrorOk}, nil
 }
 
@@ -291,7 +291,7 @@ func (g *GeneralCommissioning) lastFabricRemoved(ctx context.Context) error {
 	g.tcCommitted, g.tcTemporal, g.tcTouched = nil, nil, false
 	g.dataVersion.Bump()
 	g.mu.Unlock()
-	g.changes.Notify(gencommdef.AttrTcAcceptedVersion, gencommdef.AttrTcAcknowledgements, gencommdef.AttrTcAcknowledgementsRequired)
+	g.changes.Notify(ctx, gencommdef.AttrTcAcceptedVersion, gencommdef.AttrTcAcknowledgements, gencommdef.AttrTcAcknowledgementsRequired)
 	return nil
 }
 

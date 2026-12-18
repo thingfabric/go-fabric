@@ -55,7 +55,7 @@ type gcRecordingEmitter struct {
 	events []gcEvent
 }
 
-func (r *gcRecordingEmitter) MatterEmitEvent(_ datatype.EndpointNumber, clusterID datatype.ClusterID, event datatype.EventID, data any, _ contract.EventPriority) {
+func (r *gcRecordingEmitter) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, clusterID datatype.ClusterID, event datatype.EventID, data any, _ contract.EventPriority) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.events = append(r.events, gcEvent{clusterID, event, data})
@@ -616,7 +616,7 @@ func TestGroupcastTestingParityMatterJS(t *testing.T) {
 	f := newGCFixture(t, 2)
 	f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1, Key: new(testKey), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(groups.PolicyPerGroup))})
 	var notified int
-	unsub := f.gc.OnMatterValueChanged(func() { notified++ })
+	unsub := f.gc.OnMatterValueChanged(func(_ context.Context) { notified++ })
 	defer unsub()
 
 	for name, req := range map[string]groupcastdef.GroupcastTestingRequest{
@@ -2035,7 +2035,7 @@ func TestGroupcastDerivedMembershipParityMatterJS(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
 		var fired atomic.Bool
-		unsub := f.gc.OnMatterValueChanged(func() { fired.Store(true) })
+		unsub := f.gc.OnMatterValueChanged(func(_ context.Context) { fired.Store(true) })
 		defer unsub()
 		f.join(admin, t, ianaReq(0x0001, []datatype.EndpointNumber{1}, true))
 		if !fired.Load() {

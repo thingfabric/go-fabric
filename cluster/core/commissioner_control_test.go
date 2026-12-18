@@ -42,7 +42,7 @@ type ccEvents struct {
 
 func newCCEvents() *ccEvents { return &ccEvents{ch: make(chan struct{}, 16)} }
 
-func (e *ccEvents) MatterEmitEvent(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, eventID datatype.EventID, data any, _ contract.EventPriority) {
+func (e *ccEvents) MatterEmitEvent(_ context.Context, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, eventID datatype.EventID, data any, _ contract.EventPriority) {
 	if clusterID != commctrldef.ClusterID || eventID != commctrldef.EventCommissioningRequestResult {
 		return
 	}

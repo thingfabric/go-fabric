@@ -336,35 +336,35 @@ func TestICDManagementOperatingMode(t *testing.T) {
 	feat := icddef.FeatureCheckInProtocolSupport | icddef.FeatureUserActiveModeTrigger | icddef.FeatureLongIdleTimeSupport
 	s := newICDServer(t, core.ICDManagementConfig{Features: feat | icddef.FeatureDynamicSitLitSupport, ActiveModeThreshold: 5000, OperatingMode: icdSit(), Clock: clocktest.New(icdEpoch)})
 	changed := 0
-	s.SetOnOperatingModeChanged(func() { changed++ })
+	s.SetOnOperatingModeChanged(func(_ context.Context) { changed++ })
 	if err := s.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if a := s.Advertisement(); a.Mode != icddef.OperatingModeSit || a.OmitIdleInterval || a.ActiveThreshold != 5*time.Second {
 		t.Fatalf("advertisement %+v", a)
 	}
-	if err := s.SetOperatingMode(icddef.OperatingModeLit); err != nil {
+	if err := s.SetOperatingMode(context.Background(), icddef.OperatingModeLit); err != nil {
 		t.Fatal(err)
 	}
 	if a := s.Advertisement(); a.Mode != icddef.OperatingModeLit || !a.OmitIdleInterval || changed != 1 {
 		t.Fatalf("forced LIT %+v, %d changes", a, changed)
 	}
-	if err := s.WithdrawForcedOperatingMode(); err != nil || s.OperatingMode() != icddef.OperatingModeSit || changed != 2 {
+	if err := s.WithdrawForcedOperatingMode(context.Background()); err != nil || s.OperatingMode() != icddef.OperatingModeSit || changed != 2 {
 		t.Fatalf("withdraw %v, mode %v, %d changes", err, s.OperatingMode(), changed)
 	}
 
 	plain := newICDServer(t, core.ICDManagementConfig{Features: feat, ActiveModeThreshold: 5000, OperatingMode: icdSit()})
-	if err := plain.SetOperatingMode(icddef.OperatingModeLit); !errors.Is(err, core.ErrICDOperatingMode) {
+	if err := plain.SetOperatingMode(context.Background(), icddef.OperatingModeLit); !errors.Is(err, core.ErrICDOperatingMode) {
 		t.Fatalf("non-DSLS force = %v", err)
 	}
-	if err := plain.SetOperatingMode(icddef.OperatingModeSit); err != nil {
+	if err := plain.SetOperatingMode(context.Background(), icddef.OperatingModeSit); err != nil {
 		t.Fatalf("non-DSLS matching mode = %v", err)
 	}
-	if err := plain.WithdrawForcedOperatingMode(); !errors.Is(err, core.ErrICDOperatingMode) {
+	if err := plain.WithdrawForcedOperatingMode(context.Background()); !errors.Is(err, core.ErrICDOperatingMode) {
 		t.Fatalf("non-DSLS withdraw = %v", err)
 	}
 	cip := newICDServer(t, core.ICDManagementConfig{})
-	if err := cip.SetOperatingMode(icddef.OperatingModeLit); !errors.Is(err, core.ErrICDOperatingMode) {
+	if err := cip.SetOperatingMode(context.Background(), icddef.OperatingModeLit); !errors.Is(err, core.ErrICDOperatingMode) {
 		t.Fatalf("CIP-only force = %v", err)
 	}
 }
@@ -375,7 +375,7 @@ func TestICDManagementStayActiveAndEvents(t *testing.T) {
 	s := newICDServer(t, core.ICDManagementConfig{IdleModeDuration: 4, MaximumCheckInBackoff: 4, ActiveModeDuration: 2000, ActiveModeThreshold: 1000, Clock: fake})
 	var mu sync.Mutex
 	var events []string
-	unsubscribe := s.OnModeEvent(func(e core.ICDModeEvent) {
+	unsubscribe := s.OnModeEvent(func(_ context.Context, e core.ICDModeEvent) {
 		mu.Lock()
 		events = append(events, e.String())
 		mu.Unlock()

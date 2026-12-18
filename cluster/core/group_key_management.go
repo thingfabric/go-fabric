@@ -326,7 +326,9 @@ func (g *GroupKeyManagement) markHeld(table bool, fabric datatype.FabricIndex, o
 // advances the DataVersion once and tells the listeners of the attributes
 // that shrank, after its locks are released. A controller's write is
 // reported by the bridge itself (review II, R4-par-4051a, decision 614).
-func (g *GroupKeyManagement) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+//
+// cb gets the context of the change, without its cancellation.
+func (g *GroupKeyManagement) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return g.changes.OnAttributeChange(cb)
 }
 
@@ -366,7 +368,7 @@ func (g *GroupKeyManagement) MatterDropFabric(ctx context.Context, fabricIndex d
 	}
 	g.writeMu.Unlock()
 	if len(moved) > 0 {
-		g.changes.Notify(moved...)
+		g.changes.Notify(ctx, moved...)
 	}
 	return nil
 }

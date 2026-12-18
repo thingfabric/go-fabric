@@ -32,7 +32,7 @@ func TestTypedBindingServer(t *testing.T) {
 	b := sourcedBinding()
 	s := wrapseam.Wrap[bindingdef.Server](b)
 	var changes []string
-	stop := b.OnChange(func(fabric datatype.FabricIndex, added, removed []bindingdef.TargetStruct) {
+	stop := b.OnChange(func(_ context.Context, fabric datatype.FabricIndex, added, removed []bindingdef.TargetStruct) {
 		for _, a := range added {
 			changes = append(changes, "+"+core.BindingKey(a))
 		}
@@ -45,7 +45,7 @@ func TestTypedBindingServer(t *testing.T) {
 	// The host's own change: stored and told, every fabric's entries as
 	// given.
 	set := []bindingdef.TargetStruct{{Node: new(datatype.NodeID(7)), Endpoint: new(datatype.EndpointNumber(1)), FabricIndex: 1}, {Group: new(datatype.GroupID(3)), FabricIndex: 2}}
-	if err := b.SetAttributes(specbase.Values{bindingdef.AttrBinding: set}); err != nil {
+	if err := b.SetAttributes(context.Background(), specbase.Values{bindingdef.AttrBinding: set}); err != nil {
 		t.Fatal(err)
 	}
 	if got := coreEntries(b); !reflect.DeepEqual(got, set) {
@@ -57,23 +57,23 @@ func TestTypedBindingServer(t *testing.T) {
 	// The generated form is checked against the definition: a group 0 is
 	// refused and nothing changes.
 	bad := []bindingdef.TargetStruct{{Group: new(datatype.GroupID(0)), FabricIndex: 1}}
-	if err := b.SetAttributes(specbase.Values{bindingdef.AttrBinding: bad}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := b.SetAttributes(context.Background(), specbase.Values{bindingdef.AttrBinding: bad}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("an invalid list: %v", err)
 	}
 	if got := coreEntries(b); len(got) != 2 {
 		t.Errorf("a refused list changed the entries: %+v", got)
 	}
-	if err := s.Set(bindingdef.Patch{}); err != nil {
+	if err := s.Set(context.Background(), bindingdef.Patch{}); err != nil {
 		t.Errorf("an empty patch: %v", err)
 	}
-	if err := b.SetAttributes(specbase.Values{0xFFFC: uint32(0)}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := b.SetAttributes(context.Background(), specbase.Values{0xFFFC: uint32(0)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("FeatureMap: %v, want ErrNotServed", err)
 	}
 
 	if err := b.Handle(0x00, nil); !errors.Is(err, specserver.ErrNotAccepted) {
 		t.Errorf("Handle: %v, want ErrNotAccepted", err)
 	}
-	if err := b.EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
+	if err := b.EmitEvent(context.Background(), 0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("EmitEvent: %v, want ErrNotEmitted", err)
 	}
 

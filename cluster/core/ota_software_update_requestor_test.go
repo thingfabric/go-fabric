@@ -55,7 +55,7 @@ type eventRecorder struct {
 	events []recordedEvent
 }
 
-func (e *eventRecorder) MatterEmitEvent(_ datatype.EndpointNumber, clusterID datatype.ClusterID, eventID datatype.EventID, data any, _ contract.EventPriority) {
+func (e *eventRecorder) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, clusterID datatype.ClusterID, eventID datatype.EventID, data any, _ contract.EventPriority) {
 	if clusterID != otadef.ClusterID {
 		return
 	}
@@ -511,16 +511,16 @@ func TestOTARequestor_EnableDisable(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, func(c *OTARequestorConfig) { c.Rand = func(int) int { return 7 } })
 	h.addActive(t)
-	h.r.SetUpdatePossible(false)
+	h.r.SetUpdatePossible(context.Background(), false)
 	if len(h.clock.pending()) != 0 {
 		t.Fatal("timer left")
 	}
 	h.r.state = otadef.UpdateStateDelayedOnQuery
-	h.r.SetUpdatePossible(true)
+	h.r.SetUpdatePossible(context.Background(), true)
 	if got := h.clock.pending(); len(got) != 1 || got[0] != 67*time.Second {
 		t.Fatalf("pending %v, want 67s (60 + rand 7)", got)
 	}
-	h.r.SetUpdatePossible(false)
+	h.r.SetUpdatePossible(context.Background(), false)
 	if h.state() != otadef.UpdateStateIdle || len(h.clock.pending()) != 0 {
 		t.Fatalf("DelayedOnQuery not reset: %d", h.state())
 	}
@@ -1086,15 +1086,15 @@ func TestOTARequestor_UpdateStateRules(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
 	v := uint32(7)
-	h.r.updateState(otadef.UpdateStateQuerying, otadef.ChangeReasonSuccess, &v)
-	h.r.updateState(otadef.UpdateStateQuerying, otadef.ChangeReasonSuccess, nil)
+	h.r.updateState(context.Background(), otadef.UpdateStateQuerying, otadef.ChangeReasonSuccess, &v)
+	h.r.updateState(context.Background(), otadef.UpdateStateQuerying, otadef.ChangeReasonSuccess, nil)
 	tr := h.events.transitions()
 	if len(tr) != 1 || !tr[0].TargetSoftwareVersion.Null {
 		t.Fatalf("%+v", tr)
 	}
 	ten := uint8(10)
-	h.r.setProgress(&ten)
-	h.r.updateState(otadef.UpdateStateDownloading, otadef.ChangeReasonSuccess, &v)
+	h.r.setProgress(context.Background(), &ten)
+	h.r.updateState(context.Background(), otadef.UpdateStateDownloading, otadef.ChangeReasonSuccess, &v)
 	if p, _ := h.r.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrUpdateStateProgress); p != uint8(0) {
 		t.Fatalf("progress %v", p)
 	}
@@ -1103,7 +1103,7 @@ func TestOTARequestor_UpdateStateRules(t *testing.T) {
 			t.Fatal("Applying without a target accepted")
 		}
 	}()
-	h.r.updateState(otadef.UpdateStateApplying, otadef.ChangeReasonSuccess, nil)
+	h.r.updateState(context.Background(), otadef.UpdateStateApplying, otadef.ChangeReasonSuccess, nil)
 }
 
 // TestOTARequestor_UpdateProgress: #updateProgress (:1064-1070).
@@ -1111,11 +1111,11 @@ func TestOTARequestor_UpdateProgress(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
 	total := uint64(1000)
-	h.r.updateProgress(500, &total)
+	h.r.updateProgress(context.Background(), 500, &total)
 	if p, _ := h.r.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrUpdateStateProgress); p != uint8(49) {
 		t.Fatalf("%v", p)
 	}
-	h.r.updateProgress(1_000_000, nil)
+	h.r.updateProgress(context.Background(), 1_000_000, nil)
 	if p, _ := h.r.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrUpdateStateProgress); p != uint8(62) {
 		t.Fatalf("%v (99*(1-e^-1) = 62.58)", p)
 	}
@@ -1160,7 +1160,7 @@ func TestOTARequestor_ReadsAndGlobals(t *testing.T) {
 	}
 	h.r.SetEndpoint(0)
 	before := h.r.MatterDataVersion()
-	h.r.SetUpdatePossible(false)
+	h.r.SetUpdatePossible(context.Background(), false)
 	if h.r.MatterDataVersion() == before {
 		t.Fatal("UpdatePossible change did not bump the data version")
 	}
@@ -1188,7 +1188,7 @@ func TestOTARequestor_BusyReportsDelayedOnQuery(t *testing.T) {
 		reported []uint8
 		versions []uint32
 	)
-	unsub := h.r.OnAttributeChange(func(change contract.Change) {
+	unsub := h.r.OnAttributeChange(func(_ context.Context, change contract.Change) {
 		attrs := change.Attributes
 		if !slices.Contains(attrs, otadef.AttrUpdateState) {
 			return
@@ -1295,7 +1295,7 @@ func TestOTARequestor_DefaultProvidersWriteReportsAChange(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
 	var changes []contract.Change
-	h.r.OnAttributeChange(func(c contract.Change) { changes = append(changes, c) })
+	h.r.OnAttributeChange(func(_ context.Context, c contract.Change) { changes = append(changes, c) })
 	list := spec.List[otadef.ProviderLocation]{{ProviderNodeId: datatype.NodeID(testProvider)}}
 	ctx := contract.WithOrigin(fabricCtx(1), contract.OriginControllerWrite)
 	if _, err := h.r.MatterWrite(ctx, otadef.AttrDefaultOtaProviders, list); err != nil {

@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -276,8 +277,8 @@ type ICDManagement struct {
 	started       bool
 	send          func(context.Context, icd.CheckInRequest) (bool, error)
 	subjects      icd.SubscriptionSubjects
-	onModeChanged func()
-	observers     map[uint64]func(ICDModeEvent)
+	onModeChanged func(context.Context)
+	observers     map[uint64]func(context.Context, ICDModeEvent)
 	nextObserver  uint64
 	life          context.Context
 	cancel        context.CancelFunc
@@ -377,8 +378,10 @@ func (s *ICDManagement) SetSubscriptionSubjects(fn icd.SubscriptionSubjects) {
 
 // SetOnOperatingModeChanged sets the callback that re-advertises every
 // fabric when the effective operating mode changes
-// (IcdManagementServer.ts:518-523). It runs outside the server's lock.
-func (s *ICDManagement) SetOnOperatingModeChanged(fn func()) {
+// (IcdManagementServer.ts:518-523). It runs outside the server's lock,
+// with the context of the change without its cancellation: the command's,
+// the fabric removal's, Start's or the host's entered call.
+func (s *ICDManagement) SetOnOperatingModeChanged(fn func(ctx context.Context)) {
 	s.mu.Lock()
 	s.onModeChanged = fn
 	s.mu.Unlock()
@@ -387,12 +390,14 @@ func (s *ICDManagement) SetOnOperatingModeChanged(fn func()) {
 // OnModeEvent registers fn for the three mode events; fn runs inline, on
 // the goroutine of the transition (a command, a host call, the active
 // window's timer), outside the server's lock. It returns the unsubscribe
-// function.
-func (s *ICDManagement) OnModeEvent(fn func(ICDModeEvent)) (unsubscribe func()) {
+// function. fn gets the server's run context — the values [ICDManagement.Start]
+// was given, without its cancellation —, or [context.Background] before
+// the first Start: the mode machine's transitions are its own.
+func (s *ICDManagement) OnModeEvent(fn func(ctx context.Context, e ICDModeEvent)) (unsubscribe func()) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.observers == nil {
-		s.observers = map[uint64]func(ICDModeEvent){}
+		s.observers = map[uint64]func(context.Context, ICDModeEvent){}
 	}
 	id := s.nextObserver
 	s.nextObserver++
@@ -407,9 +412,11 @@ func (s *ICDManagement) OnModeEvent(fn func(ICDModeEvent)) (unsubscribe func()) 
 func (s *ICDManagement) emit(e ICDModeEvent) {
 	s.mu.Lock()
 	obs := slices.Collect(maps.Values(s.observers))
+	ctx := s.life
 	s.mu.Unlock()
+	ctx = committed(ctx) // nil before the first Start: a transition then has no run context
 	for _, fn := range obs {
-		fn(e)
+		fn(ctx, e)
 	}
 }
 
@@ -464,7 +471,7 @@ func (s *ICDManagement) Start(ctx context.Context) error {
 	changed := s.updateOperatingModeLocked()
 	s.mu.Unlock()
 	s.cmdMu.Unlock()
-	s.operatingModeChanged(changed)
+	s.operatingModeChanged(ctx, changed)
 
 	s.mode.Start()
 	return nil
@@ -660,8 +667,12 @@ func (s *ICDManagement) OperatingMode() icddef.OperatingModeEnum {
 // LongIdleTimeSupport; without DynamicSitLitSupport the mode follows the
 // registrations and mode must be that mode, with it the mode is forced
 // until [ICDManagement.WithdrawForcedOperatingMode] or a restart (Core
-// §9.15.1.6.4). Mirrors IcdManagementServer.ts:666-684.
-func (s *ICDManagement) SetOperatingMode(mode icddef.OperatingModeEnum) error {
+// §9.15.1.6.4). Mirrors IcdManagementServer.ts:666-684. ctx is the host's,
+// entered as every host call that changes module state is
+// (internal/hostcall.Enter): not abortable, no module request value; the
+// listeners and the operating-mode callback see it.
+func (s *ICDManagement) SetOperatingMode(ctx context.Context, mode icddef.OperatingModeEnum) error {
+	ctx = hostcall.Enter(ctx)
 	if !s.cfg.has(icddef.FeatureLongIdleTimeSupport) {
 		return fmt.Errorf("%w: setOperatingMode requires the LongIdleTimeSupport feature", ErrICDOperatingMode)
 	}
@@ -676,14 +687,16 @@ func (s *ICDManagement) SetOperatingMode(mode icddef.OperatingModeEnum) error {
 	}
 	changed := s.updateOperatingModeLocked()
 	s.mu.Unlock()
-	s.operatingModeChanged(changed)
+	s.operatingModeChanged(ctx, changed)
 	return nil
 }
 
 // WithdrawForcedOperatingMode reverts a forced mode to the
 // registration-driven one; it needs DynamicSitLitSupport. Mirrors
-// IcdManagementServer.ts:694-700.
-func (s *ICDManagement) WithdrawForcedOperatingMode() error {
+// IcdManagementServer.ts:694-700. ctx is the host's, entered as
+// [ICDManagement.SetOperatingMode] enters it.
+func (s *ICDManagement) WithdrawForcedOperatingMode(ctx context.Context) error {
+	ctx = hostcall.Enter(ctx)
 	if !s.cfg.has(icddef.FeatureDynamicSitLitSupport) {
 		return fmt.Errorf("%w: withdrawForcedOperatingMode requires the DynamicSitLitSupport feature", ErrICDOperatingMode)
 	}
@@ -691,7 +704,7 @@ func (s *ICDManagement) WithdrawForcedOperatingMode() error {
 	s.forced = nil
 	changed := s.updateOperatingModeLocked()
 	s.mu.Unlock()
-	s.operatingModeChanged(changed)
+	s.operatingModeChanged(ctx, changed)
 	return nil
 }
 
@@ -743,16 +756,16 @@ func (s *ICDManagement) updateOperatingModeLocked() bool {
 
 // operatingModeChanged reports a changed OperatingMode and re-advertises
 // (IcdManagementServer.ts:276, :518-523). Called without the lock.
-func (s *ICDManagement) operatingModeChanged(changed bool) {
+func (s *ICDManagement) operatingModeChanged(ctx context.Context, changed bool) {
 	if !changed {
 		return
 	}
-	s.notify(icddef.AttrOperatingMode)
+	s.notify(ctx, icddef.AttrOperatingMode)
 	s.mu.Lock()
 	fn := s.onModeChanged
 	s.mu.Unlock()
 	if fn != nil {
-		fn()
+		fn(committed(ctx))
 	}
 }
 
@@ -906,9 +919,9 @@ func (s *ICDManagement) MatterDropFabric(ctx context.Context, fabricIndex dataty
 		}
 	}
 	if removed {
-		s.notify(icddef.AttrRegisteredClients)
+		s.notify(ctx, icddef.AttrRegisteredClients)
 	}
-	s.operatingModeChanged(changed)
+	s.operatingModeChanged(ctx, changed)
 	return err
 }
 
@@ -1159,8 +1172,8 @@ func (s *ICDManagement) registerClient(ctx context.Context, req icddef.RegisterC
 	counter := s.counter
 	s.mu.Unlock()
 
-	s.notify(icddef.AttrRegisteredClients)
-	s.operatingModeChanged(changed)
+	s.notify(ctx, icddef.AttrRegisteredClients)
+	s.operatingModeChanged(ctx, changed)
 	var value uint32
 	if counter != nil {
 		value = counter.Value()
@@ -1225,8 +1238,8 @@ func (s *ICDManagement) unregisterClient(ctx context.Context, req icddef.Unregis
 	s.mu.Unlock()
 	s.backOff.Forget(icd.ClientKey{FabricIndex: fabric, CheckInNodeID: req.CheckInNodeId})
 
-	s.notify(icddef.AttrRegisteredClients)
-	s.operatingModeChanged(changed)
+	s.notify(ctx, icddef.AttrRegisteredClients)
+	s.operatingModeChanged(ctx, changed)
 	return nil
 }
 
@@ -1288,9 +1301,9 @@ func (s *ICDManagement) MatterDescribe() contract.ClusterDescription {
 }
 
 // notify advances the DataVersion and reports the attributes changed.
-func (s *ICDManagement) notify(attrIDs ...datatype.AttributeID) {
+func (s *ICDManagement) notify(ctx context.Context, attrIDs ...datatype.AttributeID) {
 	s.dataVersion.Bump()
-	s.changes.Notify(attrIDs...)
+	s.changes.Notify(ctx, attrIDs...)
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
@@ -1299,6 +1312,8 @@ func (s *ICDManagement) MatterDataVersion() datatype.DataVersion { return s.data
 // OnAttributeChange implements [contract.AttributeChangeNotifier]:
 // RegisteredClients and OperatingMode changes. The counter's quality "C"
 // keeps its changes out of reports.
-func (s *ICDManagement) OnAttributeChange(fn func(contract.Change)) (unsubscribe func()) {
+//
+// fn gets the context of the change, without its cancellation.
+func (s *ICDManagement) OnAttributeChange(fn func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.changes.OnAttributeChange(fn)
 }

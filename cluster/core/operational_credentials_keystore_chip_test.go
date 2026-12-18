@@ -62,8 +62,8 @@ func TestStoreKeystore_BasicLifeCycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !k.HasPending() || k.Has(ctx, fabric) {
-		t.Fatalf("after New: pending=%v has=%v, want pending only", k.HasPending(), k.Has(ctx, fabric))
+	if !k.HasPending(context.Background()) || k.Has(ctx, fabric) {
+		t.Fatalf("after New: pending=%v has=%v, want pending only", k.HasPending(context.Background()), k.Has(ctx, fabric))
 	}
 	replaced := pendingPublicKey(t, csr)
 
@@ -87,7 +87,7 @@ func TestStoreKeystore_BasicLifeCycle(t *testing.T) {
 		t.Fatalf("New(255) = %v, want ErrKeystoreFabric", err)
 	}
 	// :215-216 — after the errors the earlier key is still pending.
-	if !k.HasPending() {
+	if !k.HasPending(context.Background()) {
 		t.Fatal("a refused New dropped the pending key")
 	}
 
@@ -112,7 +112,7 @@ func TestStoreKeystore_BasicLifeCycle(t *testing.T) {
 	if err := k.Activate(ctx, fabric, pub); err != nil {
 		t.Fatal(err)
 	}
-	if !k.Has(ctx, fabric) || !k.HasPending() {
+	if !k.Has(ctx, fabric) || !k.HasPending(context.Background()) {
 		t.Fatal("after Activate the fabric has no key, or none is pending")
 	}
 	// :248-251 — no signature for another fabric.
@@ -128,14 +128,14 @@ func TestStoreKeystore_BasicLifeCycle(t *testing.T) {
 	if err := k.Commit(ctx, other); !errors.Is(err, contract.ErrKeystoreFabric) {
 		t.Fatalf("Commit for another fabric = %v, want ErrKeystoreFabric", err)
 	}
-	if !k.HasPending() {
+	if !k.HasPending(context.Background()) {
 		t.Fatal("a refused Commit dropped the pending key")
 	}
 	// :272-278 — Commit: nothing pending, the fabric keeps its key.
 	if err := k.Commit(ctx, fabric); err != nil {
 		t.Fatal(err)
 	}
-	if k.HasPending() || !k.Has(ctx, fabric) {
+	if k.HasPending(context.Background()) || !k.Has(ctx, fabric) {
 		t.Fatal("after Commit a key is pending or the fabric has none")
 	}
 	// :288-295 — the committed key is the formerly pending one.
@@ -158,7 +158,7 @@ func TestStoreKeystore_BasicLifeCycle(t *testing.T) {
 	}
 	k.RevertPending(ctx)
 	k.RevertPending(ctx) // a no-op, without an error channel (OperationalKeystore.h:184-186)
-	if k.HasPending() || !keystoreSigns(t, k, fabric, pub) {
+	if k.HasPending(context.Background()) || !keystoreSigns(t, k, fabric, pub) {
 		t.Fatal("after RevertPending the committed key does not sign again")
 	}
 
@@ -166,7 +166,7 @@ func TestStoreKeystore_BasicLifeCycle(t *testing.T) {
 	if err := k.Remove(ctx, fabric); err != nil {
 		t.Fatal(err)
 	}
-	if k.HasPending() || k.Has(ctx, fabric) || keystoreSigns(t, k, fabric, pub) {
+	if k.HasPending(context.Background()) || k.Has(ctx, fabric) || keystoreSigns(t, k, fabric, pub) {
 		t.Fatal("a removed fabric still has a key")
 	}
 	if err := k.Remove(ctx, fabric); !errors.Is(err, contract.ErrKeystoreFabric) {

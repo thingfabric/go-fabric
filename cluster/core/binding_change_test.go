@@ -29,7 +29,7 @@ type changeRecorder struct {
 	got []bindingChange
 }
 
-func (r *changeRecorder) fn(fabric datatype.FabricIndex, added, removed []bindingdef.TargetStruct) {
+func (r *changeRecorder) fn(_ context.Context, fabric datatype.FabricIndex, added, removed []bindingdef.TargetStruct) {
 	keys := func(l []bindingdef.TargetStruct) []string {
 		out := make([]string, 0, len(l))
 		for _, t := range l {
@@ -258,7 +258,7 @@ func TestBindingOrigins(t *testing.T) {
 	b := sourcedBinding()
 	var mu sync.Mutex
 	var got []contract.Change
-	b.OnAttributeChange(func(c contract.Change) {
+	b.OnAttributeChange(func(_ context.Context, c contract.Change) {
 		mu.Lock()
 		got = append(got, c)
 		mu.Unlock()
@@ -289,7 +289,7 @@ func TestBindingOrigins(t *testing.T) {
 		t.Errorf("the same list again: %+v", c)
 	}
 	e2 := bindingdef.TargetStruct{Node: new(datatype.NodeID(3)), Endpoint: new(datatype.EndpointNumber(2)), Cluster: new(datatype.ClusterID(6)), FabricIndex: 2}
-	if err := b.SetAttributes(specbase.Values{bindingdef.AttrBinding: []bindingdef.TargetStruct{{Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(6)), FabricIndex: 1}, e2}}); err != nil {
+	if err := b.SetAttributes(context.Background(), specbase.Values{bindingdef.AttrBinding: []bindingdef.TargetStruct{{Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(6)), FabricIndex: 1}, e2}}); err != nil {
 		t.Fatal(err)
 	}
 	want("host set", contract.OriginHostSet)

@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/secure/mattercert"
@@ -165,7 +166,7 @@ type OperationalCredentials struct {
 
 	// changeListeners receive [OperationalCredentials.OnMatterValueChanged]
 	// notifications.
-	changeListeners    map[uint64]func()
+	changeListeners    map[uint64]func(context.Context)
 	nextChangeListener uint64
 
 	// failSafe is the control of [GeneralCommissioning]'s fail-safe —
@@ -857,7 +858,7 @@ func (o *OperationalCredentials) removeKey(ctx context.Context, fabricIndex data
 // again, now that it is committed.
 func (o *OperationalCredentials) commitKey(ctx context.Context, pendingFabric, fabricIndex datatype.FabricIndex) (ok bool) {
 	ctx = context.WithoutCancel(ctx)
-	if fabricIndex == pendingFabric && o.keystore.HasPending() {
+	if fabricIndex == pendingFabric && o.keystore.HasPending(ctx) {
 		if err := o.keystore.Commit(ctx, fabricIndex); err != nil {
 			o.logger().ErrorContext(ctx, "matter.opcreds.keystore.commit_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
 			return false
@@ -1072,7 +1073,7 @@ func (o *OperationalCredentials) reportRolledBack(ctx context.Context, added, up
 		// subscriptions and, through Bridge.EmitFabricRemoved, the
 		// fabric's group keys, group table and multicast memberships).
 		o.notifyFabricRemoved(f.FabricIndex)
-		o.notifyChanged()
+		o.notifyChanged(ctx)
 		o.deliverOwedFabricEvent(ctx, store.FabricPendingAdd, f.FabricIndex, func(ctx context.Context) {
 			o.fabricRemoved.emit(ctx, o.logger(), "fabric_removed", f.FabricIndex)
 		})
@@ -1183,7 +1184,7 @@ func (o *OperationalCredentials) reportUpdateRolledBack(ctx context.Context, bef
 		withdraw(ctx, before.CompressedID, before.NodeID)
 	}
 	o.dataVersion.Bump()
-	o.notifyChanged()
+	o.notifyChanged(ctx)
 	o.fabricUpdated.emit(ctx, o.logger(), "fabric_updated", before.FabricIndex)
 }
 
@@ -1209,14 +1210,17 @@ func (o *OperationalCredentials) lockNOCForRollback() {
 // [OperationalCredentials.NotifyFabricRemoved]. A command on this cluster
 // is reported by the bridge itself (RemoveFabric fires cb for the command
 // too: the removal does not know who asked); matter.js reports every state change of the behavior
-// (TC-OPCREDS-3.8 step 24 waits for the reverted Fabrics).
-func (o *OperationalCredentials) OnMatterValueChanged(cb func()) (unsubscribe func()) {
+// (TC-OPCREDS-3.8 step 24 waits for the reverted Fabrics). cb gets the
+// context of the change without its cancellation: the ArmFailSafe
+// command's or the fail-safe timer's for a rollback, the caller's for a
+// removal.
+func (o *OperationalCredentials) OnMatterValueChanged(cb func(ctx context.Context)) (unsubscribe func()) {
 	if cb == nil {
 		return func() {}
 	}
 	o.mu.Lock()
 	if o.changeListeners == nil {
-		o.changeListeners = map[uint64]func(){}
+		o.changeListeners = map[uint64]func(context.Context){}
 	}
 	o.nextChangeListener++
 	id := o.nextChangeListener
@@ -1229,15 +1233,16 @@ func (o *OperationalCredentials) OnMatterValueChanged(cb func()) (unsubscribe fu
 	}
 }
 
-func (o *OperationalCredentials) notifyChanged() {
+func (o *OperationalCredentials) notifyChanged(ctx context.Context) {
+	ctx = committed(ctx)
 	o.mu.RLock()
-	fns := make([]func(), 0, len(o.changeListeners))
+	fns := make([]func(context.Context), 0, len(o.changeListeners))
 	for _, fn := range o.changeListeners {
 		fns = append(fns, fn)
 	}
 	o.mu.RUnlock()
 	for _, fn := range fns {
-		fn()
+		fn(ctx)
 	}
 }
 
@@ -3204,7 +3209,7 @@ func (o *OperationalCredentials) RemoveFabric(ctx context.Context, fabricIndex d
 	// CommissionedFabrics for it (review II, R4-par-4052). nocMu is released
 	// here (removeFabricRow), as the lock rule asks of a removal's report.
 	o.notifyFabricRemoved(fabricIndex)
-	o.notifyChanged()
+	o.notifyChanged(ctx)
 
 	o.mu.Lock()
 	withdrawHook := o.onFabricWithdraw
@@ -3335,9 +3340,13 @@ func (o *OperationalCredentials) handleAddTrustedRootCertificate(ctx context.Con
 //     belonged to the removed fabric, mirroring the wire path's own
 //     cleanup so a subsequent CSR/AddNOC does not reuse stale state tied
 //     to a fabric that no longer exists.
-func (o *OperationalCredentials) NotifyFabricRemoved(fabricIndex datatype.FabricIndex) {
+//
+// ctx is the host's, entered as every host call that changes module state
+// is (internal/hostcall.Enter): not abortable, no module request value;
+// the change listeners see it.
+func (o *OperationalCredentials) NotifyFabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	o.notifyFabricRemoved(fabricIndex)
-	o.notifyChanged()
+	o.notifyChanged(hostcall.Enter(ctx))
 }
 
 // notifyFabricRemoved is [OperationalCredentials.NotifyFabricRemoved].

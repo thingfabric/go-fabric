@@ -193,7 +193,7 @@ func (a *Administrator) takeAnchor(ctx context.Context, fabrics FabricTable) {
 		// The anchor is held against the table — its index and identity;
 		// a stale anchor of a reused index is wiped there (checkAnchor).
 		if anchor := d.checkAnchor(ctx, fabrics); anchor != 0 {
-			_ = a.srv.SetAttributes(specbase.Values{jfadef.AttrAdministratorFabricIndex: anchor})
+			_ = a.srv.SetAttributes(ctx, specbase.Values{jfadef.AttrAdministratorFabricIndex: anchor})
 			return
 		}
 		if d.AnchorFabricIndex() != 0 {
@@ -209,7 +209,7 @@ func (a *Administrator) takeAnchor(ctx context.Context, fabrics FabricTable) {
 			return
 		}
 	}
-	_ = a.srv.SetAttributes(specbase.Values{jfadef.AttrAdministratorFabricIndex: f.FabricIndex}) // :107-108
+	_ = a.srv.SetAttributes(ctx, specbase.Values{jfadef.AttrAdministratorFabricIndex: f.FabricIndex}) // :107-108
 }
 
 // anchorFabric is the first fabric whose NOC carries the administrator
@@ -333,7 +333,7 @@ func (a *Administrator) MatterDropFabric(ctx context.Context, fabricIndex dataty
 	a.mu.Unlock()
 	var errs []error
 	if fabricIndex != invalidFabricByte && a.administratorFabricIndex() == fabricIndex {
-		if err := a.srv.SetAttributes(specbase.Values{jfadef.AttrAdministratorFabricIndex: nil}); err != nil {
+		if err := a.srv.SetAttributes(ctx, specbase.Values{jfadef.AttrAdministratorFabricIndex: nil}); err != nil {
 			errs = append(errs, fmt.Errorf("jointfabric: clear AdministratorFabricIndex %d: %w", fabricIndex, err))
 		}
 	}
@@ -428,11 +428,11 @@ func (a *Administrator) node() (FabricTable, core.WindowController, bool) {
 }
 
 // windowOpen reports whether a commissioning window is open.
-func windowOpen(w core.WindowController) bool {
+func windowOpen(ctx context.Context, w core.WindowController) bool {
 	if r, ok := w.(core.AnyWindowReporter); ok {
-		return r.IsOpen()
+		return r.IsOpen(ctx)
 	}
-	return w.CurrentWindow().Status != admdef.CommissioningWindowStatusWindowNotOpen
+	return w.CurrentWindow(ctx).Status != admdef.CommissioningWindowStatusWindowNotOpen
 }
 
 // openJointCommissioningWindow opens the joint commissioning window: the
@@ -468,7 +468,7 @@ func (a *Administrator) openJointCommissioningWindow(ctx context.Context, fields
 		return nil, spec.ClusterErrorf(contract.StatusFailure, uint8(jfadef.ICACCSRResponseStatusCodeBusy), "JointFabricAdministrator: the fail-safe is armed")
 	case window == nil:
 		return nil, statusErr(contract.StatusFailure, "no commissioning window")
-	case windowOpen(window): // :205
+	case windowOpen(ctx, window): // :205
 		return nil, spec.ClusterErrorf(contract.StatusFailure, uint8(jfadef.ICACCSRResponseStatusCodeBusy), "JointFabricAdministrator: a commissioning window is open")
 	case req.Iterations < minIterations || req.Iterations > maxIterations, // :206-207
 		len(req.Salt) < minSaltLength || len(req.Salt) > maxSaltLength,                             // :208-209
@@ -658,16 +658,19 @@ func (a *Administrator) transferAnchorRequest(context.Context, any) (any, error)
 func (a *Administrator) transferAnchorComplete(context.Context, any) (any, error) { return nil, nil }
 
 // SetAttributes implements [specserver.AttributeSetter]: the host's
-// AdministratorFabricIndex.
-func (a *Administrator) SetAttributes(patch specserver.Patch) error {
-	return a.srv.SetAttributes(patch)
+// AdministratorFabricIndex. ctx is the host's, entered as
+// [specserver.Server.SetAttributes] enters it.
+func (a *Administrator) SetAttributes(ctx context.Context, patch specserver.Patch) error {
+	return a.srv.SetAttributes(ctx, patch)
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (a *Administrator) MatterDataVersion() datatype.DataVersion { return a.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
-func (a *Administrator) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+//
+// cb gets the context of the change, without its cancellation.
+func (a *Administrator) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return a.srv.OnAttributeChange(cb)
 }
 

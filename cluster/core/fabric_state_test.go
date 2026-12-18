@@ -25,9 +25,9 @@ func TestBindingDropFabricReportsTheSaveError(t *testing.T) {
 	b := sourcedBinding()
 	stored := []bindingdef.TargetStruct{{Node: new(datatype.NodeID(2)), FabricIndex: 1}, {Node: new(datatype.NodeID(3)), FabricIndex: 2}}
 	refused := errors.New("disk full")
-	if err := b.Persist(core.BindingConfig{
-		Load: func() ([]bindingdef.TargetStruct, error) { return stored, nil },
-		Save: func([]bindingdef.TargetStruct) error { return refused },
+	if err := b.Persist(context.Background(), core.BindingConfig{
+		Load: func(_ context.Context) ([]bindingdef.TargetStruct, error) { return stored, nil },
+		Save: func(context.Context, []bindingdef.TargetStruct) error { return refused },
 	}); err != nil {
 		t.Fatal(err)
 	}

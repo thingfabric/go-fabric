@@ -29,7 +29,7 @@ func TestMessagesRefusesAnotherFabricsID(t *testing.T) {
 	if err := decodeAndInvoke(t, m, msgCtx(1, true), messagesdef.CmdPresentMessagesRequest, presentRequest(id, "from fabric 1")); err != nil {
 		t.Fatal(err)
 	}
-	if !m.Presented(id) {
+	if !m.Presented(context.Background(), id) {
 		t.Fatal("Presented")
 	}
 	shown, events := len(d.shown), len(ev.ids)
@@ -198,7 +198,7 @@ func TestMessagesCancelHoldsTheID(t *testing.T) {
 	if err := decodeAndInvoke(t, m, msgCtx(1, true), messagesdef.CmdPresentMessagesRequest, presentRequest(id, "x")); err != nil {
 		t.Fatal(err)
 	}
-	m.Presented(id)
+	m.Presented(context.Background(), id)
 	g.mu.Lock()
 	g.holdCanc = true
 	g.mu.Unlock()
@@ -207,7 +207,7 @@ func TestMessagesCancelHoldsTheID(t *testing.T) {
 		done <- decodeAndInvoke(t, m, msgCtx(1, true), messagesdef.CmdCancelMessagesRequest, messagesdef.CancelMessagesRequestRequest{MessageIds: [][]byte{id}})
 	}()
 	<-g.entered
-	m.Complete(id, core.MessageOutcome{})
+	m.Complete(context.Background(), id, core.MessageOutcome{})
 	err = decodeAndInvoke(t, m, msgCtx(2, true), messagesdef.CmdPresentMessagesRequest, presentRequest(id, "y"))
 	close(g.release)
 	if err := <-done; err != nil {

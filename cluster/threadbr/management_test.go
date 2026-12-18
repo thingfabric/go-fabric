@@ -230,16 +230,16 @@ func TestManagementAttachFailSafeAndSet(t *testing.T) {
 	if v, _ := bc.get(); v != 3 {
 		t.Errorf("breadcrumb %d", v)
 	}
-	if err := s.SetAttributes(specbase.Values{tbrm.AttrBorderRouterName: "MockBR"}); err != nil {
+	if err := s.SetAttributes(context.Background(), specbase.Values{tbrm.AttrBorderRouterName: "MockBR"}); err != nil {
 		t.Errorf("Set of the served name = %v", err)
 	}
-	if err := s.SetAttributes(specbase.Values{tbrm.AttrBorderRouterName: "Other"}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.SetAttributes(context.Background(), specbase.Values{tbrm.AttrBorderRouterName: "Other"}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set of another name = %v, want ErrNotHeld", err)
 	}
-	if err := s.SetAttributes(specbase.Values{tbrm.AttrBorderAgentId: []byte{1}}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.SetAttributes(context.Background(), specbase.Values{tbrm.AttrBorderAgentId: []byte{1}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set of another agent id = %v, want ErrNotHeld", err)
 	}
-	if err := s.SetAttributes(specbase.Values{tbrm.AttrThreadVersion: []byte{1}}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.SetAttributes(context.Background(), specbase.Values{tbrm.AttrThreadVersion: []byte{1}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set of bytes for a number = %v, want ErrNotHeld", err)
 	}
 	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tbrm.AttrBorderRouterName, "x"); statusOf(err) != contract.StatusUnsupportedWrite {

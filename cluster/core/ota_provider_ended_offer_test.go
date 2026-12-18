@@ -52,7 +52,7 @@ func TestOTAProviderFabricDroppedMidQueryLeavesNoScope(t *testing.T) {
 	var f *otaFixture
 	var once sync.Once
 	f = newOTAFixture(t, func(cfg *OTAProviderConfig) {
-		cfg.OnAttemptStatus = func(_ OTAPeer, status OTAUpdateStatus, _ uint32) {
+		cfg.OnAttemptStatus = func(_ context.Context, _ OTAPeer, status OTAUpdateStatus, _ uint32) {
 			if status == OTAUpdateQuerying {
 				once.Do(func() {
 					if err := f.p.MatterDropFabric(context.Background(), datatype.FabricIndex(otaTestFabric)); err != nil {
@@ -80,7 +80,7 @@ func TestOTAProviderSupersededQueryKeepsTheNewerScope(t *testing.T) {
 	var fired atomic.Bool // not a sync.Once: the second query re-enters the observer
 	var second provdef.QueryImageResponse
 	f = newOTAFixture(t, func(cfg *OTAProviderConfig) {
-		cfg.OnAttemptStatus = func(_ OTAPeer, status OTAUpdateStatus, _ uint32) {
+		cfg.OnAttemptStatus = func(_ context.Context, _ OTAPeer, status OTAUpdateStatus, _ uint32) {
 			if status == OTAUpdateQuerying && fired.CompareAndSwap(false, true) {
 				second = f.query(t, 8, bdxQuery())
 			}

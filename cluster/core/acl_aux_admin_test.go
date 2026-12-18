@@ -52,7 +52,7 @@ type deferAuxEvents struct {
 	got map[uint8]*datatype.NodeID
 }
 
-func (e *deferAuxEvents) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
+func (e *deferAuxEvents) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
 	if ev, ok := data.(core.AuxiliaryAccessUpdatedEvent); ok {
 		e.mu.Lock()
 		e.got[uint8(ev.FabricIndex)] = ev.AdminNodeID

@@ -47,7 +47,7 @@ func TestWiFiNetworkCommandAfterTheWindowExpired(t *testing.T) {
 				FailSafe: func() (datatype.FabricIndex, bool) {
 					if expireNext {
 						expireNext = false
-						w.OnFailSafeExpired()
+						w.OnFailSafeExpired(context.Background())
 					}
 					return 1, true
 				},
