@@ -226,11 +226,14 @@ func TestNodeDiagnosticReportControllerStops(t *testing.T) {
 					if tc.afterCASE {
 						// The controller reaches this step once it read the
 						// Sigma3's Success; the device marks the session
-						// established at that Success's first transmission
-						// (caseEstablishment.complete, node/security.go),
-						// so the controller can read it first, and a stop here could undo
-						// the fabric — the controller disarms — before the
-						// device's record saw CASE, and the report would
+						// established only after that Success's first
+						// transmission went out (bridge/securechannel.go,
+						// completeEstablishment after the send;
+						// caseEstablishment.complete, node/security.go), so
+						// the controller can read it first, and a stop here
+						// could undo the fabric — an invoke after the stop
+						// removes it — before the device's record saw CASE,
+						// and the report would
 						// read controller-never-operational. Wait for the
 						// device's own announcement of the session.
 						select {
