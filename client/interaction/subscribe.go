@@ -191,7 +191,7 @@ func (c *Interaction) Subscribe(ctx context.Context, req SubscribeRequest) (*Sub
 		return nil, fmt.Errorf("%w: a sustained subscription re-establishes its session, so it cannot require an existing session", ErrMalformedRequest)
 	}
 	if paths > c.provider.SubscribePathsSupported() {
-		c.log.Info("matter.controller.interaction.subscribe_paths", slog.Int("paths", paths), slog.Int("supported", c.provider.SubscribePathsSupported()))
+		c.log.InfoContext(ctx, "matter.controller.interaction.subscribe_paths", slog.Int("paths", paths), slog.Int("supported", c.provider.SubscribePathsSupported()))
 	}
 	peer, ok := c.provider.PeerAddress()
 	if !ok {
@@ -227,7 +227,7 @@ func (c *Interaction) Subscribe(ctx context.Context, req SubscribeRequest) (*Sub
 	if req.ReplaceSubscriptions {
 		for _, s := range c.subs.Active() {
 			if s.peer == peer {
-				c.log.Debug("matter.controller.interaction.subscription_replaced", slog.Uint64("subscription_id", uint64(s.ID())))
+				c.log.DebugContext(ctx, "matter.controller.interaction.subscription_replaced", slog.Uint64("subscription_id", uint64(s.ID())))
 				s.Close()
 			}
 		}
@@ -322,7 +322,7 @@ func (c *Interaction) subscribeOnce(ctx context.Context, peer exchange.PeerAddre
 	if err := c.register(sub, add); err != nil {
 		return nil, err
 	}
-	c.log.Info("matter.controller.interaction.subscribed",
+	c.log.InfoContext(ctx, "matter.controller.interaction.subscribed",
 		slog.Uint64("subscription_id", uint64(resp.SubscriptionID)), slog.Int("max_interval", int(resp.MaxInterval)), slog.Duration("timeout", sub.timeout()))
 	return sub, nil
 }
@@ -341,7 +341,7 @@ func (c *Interaction) abandonSubscription(m *messenger, awaitReport bool) {
 		}
 		msg, err := m.x.Next(ctx, exchange.ReceiveOptions{})
 		if err != nil {
-			c.log.Debug("matter.controller.interaction.abandoned_not_terminated", slog.Any("err", err))
+			c.log.DebugContext(ctx, "matter.controller.interaction.abandoned_not_terminated", slog.Any("err", err))
 			return
 		}
 		if msg.ProtocolID != im.InteractionModelProtocolID || msg.Opcode != im.OpcodeReportData {
@@ -356,10 +356,10 @@ func (c *Interaction) abandonSubscription(m *messenger, awaitReport bool) {
 	// its acknowledgement and the retransmissions (ackWaitAbort,
 	// InteractionMessenger.ts:1129, MessageExchange.ts:125-130).
 	if err := m.sendInvalidSubscription(ctx.Done()); err != nil {
-		c.log.Debug("matter.controller.interaction.abandoned_not_terminated", slog.Uint64("subscription_id", uint64(id)), slog.Any("err", err))
+		c.log.DebugContext(ctx, "matter.controller.interaction.abandoned_not_terminated", slog.Uint64("subscription_id", uint64(id)), slog.Any("err", err))
 		return
 	}
-	c.log.Debug("matter.controller.interaction.abandoned_terminated", slog.Uint64("subscription_id", uint64(id)))
+	c.log.DebugContext(ctx, "matter.controller.interaction.abandoned_terminated", slog.Uint64("subscription_id", uint64(id)))
 }
 
 // isStatusError reports a StatusResponse the peer sent in place of the

@@ -241,7 +241,7 @@ func (m *monitor) run(reason ReachabilityReason) bool {
 		if recent {
 			return true
 		}
-		log.Info("matter.controller.peer.address_gone_probing")
+		log.InfoContext(ctx, "matter.controller.peer.address_gone_probing")
 	}
 	mgr := p.set.ctx.Exchanges
 	probeNetwork, margin := probeNetworkOf(p)
@@ -265,7 +265,7 @@ func (m *monitor) run(reason ReachabilityReason) bool {
 	if ctx.Err() != nil {
 		return false
 	}
-	log.Info("matter.controller.peer.all_probes_failed")
+	log.InfoContext(ctx, "matter.controller.peer.all_probes_failed")
 	s.HandlePeerLoss(&exchange.PeerUnresponsiveError{})
 	p.reachabilityVerified(reason, false, "")
 	return false
@@ -294,7 +294,7 @@ func (m *monitor) walkAlternates(s *exchange.Session, current netip.AddrPort, di
 			continue
 		}
 		if probe(ctx, mgr, s, route.UDP(a.AddrPort()), log, probeNetwork, margin) {
-			log.Info("matter.controller.peer.session_migrated", slog.String("to", a.String()))
+			log.InfoContext(ctx, "matter.controller.peer.session_migrated", slog.String("to", a.String()))
 			s.SetRoute(route.UDP(a.AddrPort()))
 			p.followAddress(s)
 			p.set.events.sessionMigrated.Emit(p.set.log, observerPanic, "session_migrated", p.address)

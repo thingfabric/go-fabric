@@ -298,11 +298,11 @@ func (m *manager) settle(ctx context.Context, s *allocationScope, succeeded bool
 	defer cancel()
 	for _, r := range due {
 		if err := r.give(cctx); err != nil {
-			m.log.Warn("camera.cleanup.failed", slog.Any("err", err))
+			m.log.WarnContext(cctx, "camera.cleanup.failed", slog.Any("err", err))
 		}
 	}
 	if cctx.Err() != nil {
-		m.log.Warn("camera.cleanup.cut", slog.Duration("budget", deviceCleanupBudget))
+		m.log.WarnContext(cctx, "camera.cleanup.cut", slog.Duration("budget", deviceCleanupBudget))
 	}
 }
 
@@ -760,7 +760,7 @@ func deallocateCall(t target, kind StreamKind, id uint16) deviceCall {
 // 0bd06f2.
 func (m *manager) deallocate(ctx context.Context, t target, lease *streamLease) error {
 	if _, err := m.io.invoke(ctx, deallocateCall(t, lease.kind, lease.streamID)); err != nil && !statusIs(err, contract.StatusNotFound) {
-		m.log.Warn("camera.giveback.failed", slog.String("kind", string(lease.kind)), slog.Int("stream_id", int(lease.streamID)), slog.Any("err", err))
+		m.log.WarnContext(ctx, "camera.giveback.failed", slog.String("kind", string(lease.kind)), slog.Int("stream_id", int(lease.streamID)), slog.Any("err", err))
 		return nil
 	}
 	m.dropLeaseIfCurrent(t, lease)

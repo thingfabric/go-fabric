@@ -61,7 +61,7 @@ func (r *Subscriptions) HandleExchange(x *exchange.Exchange, first *exchange.Mes
 	m := &messenger{x: x, maxReport: r.maxReport}
 	ctx := r.readingCtx
 	if first.Opcode != im.OpcodeReportData {
-		r.log.Debug("matter.controller.interaction.unsupported_message", slog.Int("opcode", int(first.Opcode)))
+		r.log.DebugContext(ctx, "matter.controller.interaction.unsupported_message", slog.Int("opcode", int(first.Opcode)))
 		r.sendStatus(ctx, m, contract.StatusInvalidAction)
 		return
 	}
@@ -73,10 +73,10 @@ func (r *Subscriptions) HandleExchange(x *exchange.Exchange, first *exchange.Mes
 	defer done()
 	if err := r.handleReport(ctx, m, first); err != nil {
 		if ctx.Err() != nil && errors.Is(err, context.Canceled) {
-			r.log.Debug("matter.controller.interaction.report_aborted")
+			r.log.DebugContext(ctx, "matter.controller.interaction.report_aborted")
 			return
 		}
-		r.log.Info("matter.controller.interaction.report_failed", slog.Any("err", err))
+		r.log.InfoContext(ctx, "matter.controller.interaction.report_failed", slog.Any("err", err))
 	}
 }
 
@@ -85,7 +85,7 @@ func (r *Subscriptions) HandleExchange(x *exchange.Exchange, first *exchange.Mes
 // InvalidAction answer.
 func (r *Subscriptions) sendStatus(ctx context.Context, m *messenger, status contract.Status) {
 	if err := m.sendStatus(context.WithoutCancel(ctx), status); err != nil {
-		r.log.Debug("matter.controller.interaction.status_failed", slog.Any("err", err))
+		r.log.DebugContext(ctx, "matter.controller.interaction.status_failed", slog.Any("err", err))
 	}
 }
 
@@ -104,7 +104,7 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 		return err
 	}
 	if !initial.HasSubscription {
-		r.log.Debug("matter.controller.interaction.report_without_subscription")
+		r.log.DebugContext(ctx, "matter.controller.interaction.report_without_subscription")
 		r.sendStatus(ctx, m, contract.StatusInvalidSubscription)
 		return nil
 	}
@@ -112,7 +112,7 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 	peer := exchange.PeerAddress{FabricIndex: session.FabricIndex(), NodeID: session.PeerNodeID()}
 	sub := r.GetPeer(peer, initial.SubscriptionID)
 	if sub == nil {
-		r.log.Info("matter.controller.interaction.report_for_unknown_subscription", slog.Uint64("subscription_id", uint64(initial.SubscriptionID)))
+		r.log.InfoContext(ctx, "matter.controller.interaction.report_for_unknown_subscription", slog.Uint64("subscription_id", uint64(initial.SubscriptionID)))
 		r.sendStatus(ctx, m, contract.StatusInvalidSubscription)
 		return nil
 	}
@@ -131,7 +131,7 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 		r.ResetTimer()
 		if interruption := m.reportInterruption; interruption != "" {
 			if r.IsBlocked() {
-				r.log.Debug("matter.controller.interaction.report_interrupted_during_shutdown",
+				r.log.DebugContext(ctx, "matter.controller.interaction.report_interrupted_during_shutdown",
 					slog.Uint64("subscription_id", uint64(initial.SubscriptionID)), slog.String("interruption", string(interruption)))
 			} else {
 				sub.reportInterrupted(reportNumber, interruption)
@@ -147,7 +147,7 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 		return readDataReports(ctx, r.log, m, initial, first.Payload, func(*im.ReportData) error {
 			chunk++
 			if chunk > 1 {
-				r.log.Warn("matter.controller.interaction.data_after_keepalive", slog.Uint64("subscription_id", uint64(initial.SubscriptionID)))
+				r.log.WarnContext(ctx, "matter.controller.interaction.data_after_keepalive", slog.Uint64("subscription_id", uint64(initial.SubscriptionID)))
 			}
 			return nil
 		})
@@ -156,7 +156,7 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 	a.report.Session = session
 	return readDataReports(ctx, r.log, m, initial, first.Payload, func(rd *im.ReportData) error {
 		if rd != initial && (!rd.HasSubscription || rd.SubscriptionID != initial.SubscriptionID) {
-			r.log.Debug("matter.controller.interaction.report_for_another_subscription", slog.Uint64("subscription_id", uint64(rd.SubscriptionID)))
+			r.log.DebugContext(ctx, "matter.controller.interaction.report_for_another_subscription", slog.Uint64("subscription_id", uint64(rd.SubscriptionID)))
 			r.sendStatus(ctx, m, contract.StatusInvalidSubscription)
 			return errStopReports
 		}

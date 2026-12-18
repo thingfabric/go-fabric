@@ -263,10 +263,10 @@ func (s *CertificateStore) fetchAndValidateRevocation(ctx context.Context, akid 
 	points, err := client.RevocationPointsByIssuer(ctx, akid)
 	if err != nil {
 		if dcl.IsNotFound(err) {
-			s.log.Debug("dcl.revocation.none", slog.String("akid", akid))
+			s.log.DebugContext(ctx, "dcl.revocation.none", slog.String("akid", akid))
 			return empty, nil
 		}
-		s.log.Warn("dcl.revocation.lookup_failed", slog.String("akid", akid), slog.Any("err", err),
+		s.log.WarnContext(ctx, "dcl.revocation.lookup_failed", slog.String("akid", akid), slog.Any("err", err),
 			slog.String("message", "DCL revocation lookup failed for AKID "+akid+" (will retry on next check)"))
 		return revocationLookup{}, err
 	}
@@ -329,7 +329,7 @@ func (s *CertificateStore) fetchAndValidateRevocation(ctx context.Context, akid 
 		if rej {
 			verb = "Ignoring"
 		}
-		s.log.Warn("dcl.revocation.point_failed", slog.String("akid", crlPoints[i].IssuerSubjectKeyID), slog.String("url", crlPoints[i].DataURL),
+		s.log.WarnContext(ctx, "dcl.revocation.point_failed", slog.String("akid", crlPoints[i].IssuerSubjectKeyID), slog.String("url", crlPoints[i].DataURL),
 			slog.Any("err", r.err), slog.String("message", verb+" revocation point for "+crlPoints[i].IssuerSubjectKeyID+" at "+crlPoints[i].DataURL))
 	}
 	if len(lookup.entries) == 0 && transient > 0 {
@@ -380,7 +380,7 @@ func (s *CertificateStore) processRevocationPoint(ctx context.Context, p dcl.Rev
 				return revocationEntry{}, rejected("CRL digest mismatch: expected %s, got %s", p.DataDigest, actual)
 			}
 		} else {
-			s.log.Info("dcl.revocation.digest_unsupported", slog.Int("type", int(p.DataDigestType)),
+			s.log.InfoContext(ctx, "dcl.revocation.digest_unsupported", slog.Int("type", int(p.DataDigestType)),
 				slog.String("message", fmt.Sprintf("Skipping CRL digest verification: unsupported digest type %d", p.DataDigestType)))
 		}
 	}

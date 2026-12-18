@@ -381,7 +381,7 @@ func (w *sessionWatch) endLeftover(nodeID datatype.NodeID, ep datatype.EndpointN
 		}
 		return err
 	}
-	w.log.Info("camera.sweep.ended", slog.Uint64("node_id", uint64(nodeID)), slog.Int("endpoint", int(ep)), slog.Int("webrtc_session_id", int(id)))
+	w.log.InfoContext(ctx, "camera.sweep.ended", slog.Uint64("node_id", uint64(nodeID)), slog.Int("endpoint", int(ep)), slog.Int("webrtc_session_id", int(id)))
 	return nil
 }
 

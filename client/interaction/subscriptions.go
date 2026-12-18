@@ -33,6 +33,16 @@ type SubscriptionsConfig struct {
 	// [Config].MaxReportBytesPerSession is zero; zero or less is
 	// [DefaultMaxReportBytesPerSession].
 	MaxReportBytesPerSession int
+	// BaseContext is the parent of the context every exchange a peer
+	// opens on the registry runs under — the reports it reads and, with
+	// a [Server] built over the registry, every request the server
+	// serves; nil is context.Background(). Only its values count: the
+	// registry derives its own context from context.WithoutCancel of it
+	// and ends that itself at [Subscriptions.BlockNewActivity], so a
+	// cancellation or a deadline it carries never ends the reading. A
+	// role stamps the host's request-scoped values here (the
+	// controller's [thingfabric.dev/go-fabric/controller.Config].HandlerContext).
+	BaseContext context.Context
 }
 
 // Subscriptions is the controller's subscription registry: the
@@ -82,7 +92,11 @@ func NewSubscriptions(cfg SubscriptionsConfig) *Subscriptions {
 	if r.maxReport <= 0 {
 		r.maxReport = DefaultMaxReportBytesPerSession
 	}
-	r.readingCtx, r.readingCancel = context.WithCancel(context.Background())
+	base := cfg.BaseContext
+	if base == nil {
+		base = context.Background()
+	}
+	r.readingCtx, r.readingCancel = context.WithCancel(context.WithoutCancel(base))
 	return r
 }
 

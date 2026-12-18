@@ -427,3 +427,25 @@ func TestCertificateStoreCloseCancelsPeriodicUpdate(t *testing.T) {
 		t.Fatalf("Close waited %v for the periodic update", took)
 	}
 }
+
+type periodicKey struct{}
+
+// TestCertificateStorePeriodicCarriesOpenValues: the periodic update runs
+// under OpenCertificateStore's values, never its end (issue 814); Close
+// ends it.
+func TestCertificateStorePeriodicCarriesOpenValues(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(context.WithValue(context.Background(), periodicKey{}, "daemon"))
+	s, err := OpenCertificateStore(ctx, CertificateOptions{Clock: newManualClock()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cancel()
+	if v, _ := s.periodic.Value(periodicKey{}).(string); v != "daemon" || s.periodic.Err() != nil {
+		t.Fatalf("periodic: value %q, err %v; want %q, live", v, s.periodic.Err(), "daemon")
+	}
+	s.Close()
+	if s.periodic.Err() == nil {
+		t.Fatal("Close left the periodic update running")
+	}
+}

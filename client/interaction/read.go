@@ -63,7 +63,7 @@ var ErrRequestTooLarge = errors.New("interaction: request does not fit one messa
 // the exchange layer pass through unchanged.
 func (c *Interaction) Read(ctx context.Context, r ReadRequest) (*Report, error) {
 	if n := len(r.Attributes) + len(r.Events); n > c.provider.ReadPathsSupported() {
-		c.log.Info("matter.controller.interaction.read_paths", slog.Int("paths", n), slog.Int("supported", c.provider.ReadPathsSupported()))
+		c.log.InfoContext(ctx, "matter.controller.interaction.read_paths", slog.Int("paths", n), slog.Int("supported", c.provider.ReadPathsSupported()))
 	}
 	m, ctx, err := c.begin(ctx, r.exchangeOptions())
 	if err != nil {

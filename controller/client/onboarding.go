@@ -336,7 +336,7 @@ func (n *Node) ClearOnboardingCode() error {
 	if n.erased {
 		return nil
 	}
-	if err := n.store.EraseEntries(ownStoreIO(), n.cfg.ID, entryOnboarding, entryOnboardingCode); err != nil {
+	if err := n.store.EraseEntries(n.persist.storeIO(), n.cfg.ID, entryOnboarding, entryOnboardingCode); err != nil {
 		return err
 	}
 	n.onboarding = nil
@@ -432,7 +432,7 @@ func (n *Node) storeOnboarding(c OnboardingCode) error {
 	if n.erased {
 		return ErrClosed
 	}
-	if err := n.store.SaveEntries(ownStoreIO(), n.cfg.ID, splitEntry(values, entryOnboarding, entryOnboardingCode, onbCode)); err != nil {
+	if err := n.store.SaveEntries(n.persist.storeIO(), n.cfg.ID, splitEntry(values, entryOnboarding, entryOnboardingCode, onbCode)); err != nil {
 		return err
 	}
 	n.onboarding = &c

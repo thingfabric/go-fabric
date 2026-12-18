@@ -211,7 +211,7 @@ func (io *clientIO) refreshStreamList(ctx context.Context, t target, attr dataty
 		}
 	}
 	if err := read(ctx, t, attr); err != nil {
-		io.log.Warn("camera.read.stream_list_failed", slog.Uint64("node_id", uint64(t.nodeID)), slog.Int("endpoint", int(t.endpointID)), slog.Any("err", err))
+		io.log.WarnContext(ctx, "camera.read.stream_list_failed", slog.Uint64("node_id", uint64(t.nodeID)), slog.Int("endpoint", int(t.endpointID)), slog.Any("err", err))
 	}
 }
 

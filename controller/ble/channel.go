@@ -281,11 +281,11 @@ func segmentSizeFor(ctx context.Context, conn Connection, clk clock.Clock, log *
 		}
 	}
 	if mtu <= 0 {
-		log.Info("matter.ble.att_mtu_unknown", slog.String("address", address), slog.Int("fragment_size", btp.MinimumATTMTU))
+		log.InfoContext(ctx, "matter.ble.att_mtu_unknown", slog.String("address", address), slog.Int("fragment_size", btp.MinimumATTMTU))
 		return btp.MinimumATTMTU, nil
 	}
 	segment := btp.SegmentSizeFromATTMTU(mtu)
-	log.Debug("matter.ble.segment_size", slog.String("address", address), slog.Int("fragment_size", segment), slog.Int("att_mtu", mtu))
+	log.DebugContext(ctx, "matter.ble.segment_size", slog.String("address", address), slog.Int("fragment_size", segment), slog.Int("att_mtu", mtu))
 	return segment, nil
 }
 

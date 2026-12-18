@@ -67,6 +67,9 @@ type camRecorder struct {
 	now  func() time.Time
 	// after arms the signalling timeout (the controller's clock).
 	after func(time.Duration, func()) (stop func() bool)
+	// values is the service's lifetime, whose values a cut report is
+	// kept under (cutContext); nil is context.Background().
+	values context.Context
 
 	mu      sync.Mutex
 	live    map[sessionKey]*camRecord
@@ -94,10 +97,11 @@ type camRecord struct {
 	life *lifecycle
 }
 
-func newCamRecorder(ctrl *controller.Controller) *camRecorder {
+func newCamRecorder(life context.Context, ctrl *controller.Controller) *camRecorder {
 	clk := ctrl.Clock()
 	return &camRecorder{
-		keep: func(ctx context.Context, r *diagreport.Report) { keepReport(ctrl, ctx, r) }, now: clk.Now, live: map[sessionKey]*camRecord{},
+		values: life,
+		keep:   func(ctx context.Context, r *diagreport.Report) { keepReport(ctrl, ctx, r) }, now: clk.Now, live: map[sessionKey]*camRecord{},
 		after: func(d time.Duration, f func()) func() bool { return clk.AfterFunc(d, f).Stop },
 	}
 }
@@ -336,10 +340,20 @@ func (r *camRecorder) cut(rec *camRecord, outcome diagreport.Outcome) {
 	rep.NoteTruncated("camera.signals", dropped)
 	go func() {
 		defer r.wg.Done()
-		ctx, cancel := context.WithTimeout(context.Background(), camCutLimit)
+		ctx, cancel := context.WithTimeout(r.cutContext(), camCutLimit)
 		defer cancel()
 		r.keep(ctx, rep)
 	}()
+}
+
+// cutContext is the parent of a cut report's keep: the service's
+// lifetime values, not its end — stop waits for the keep, which runs
+// after the service's Close cancelled the lifetime.
+func (r *camRecorder) cutContext() context.Context {
+	if r.values == nil {
+		return context.Background()
+	}
+	return context.WithoutCancel(r.values)
 }
 
 // stop ends the recording, disarms the timeouts and waits for the

@@ -188,7 +188,7 @@ func saveCutLabel(ctx context.Context, store ca.FabricStore, rec ca.FabricRecord
 		if log == nil {
 			log = slog.New(slog.DiscardHandler)
 		}
-		log.Warn("matter.controller.fabric.stored_label_save_failed",
+		log.WarnContext(ctx, "matter.controller.fabric.stored_label_save_failed",
 			slog.String("label", label), slog.Any("err", err))
 	}
 }

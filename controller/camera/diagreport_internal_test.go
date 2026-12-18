@@ -202,3 +202,34 @@ func TestCameraRecorderSignalTimeout(t *testing.T) {
 	}
 	r.stop()
 }
+
+// lifeKey is a value the service's lifetime carries.
+type lifeKey struct{}
+
+// TestCameraCutUnderServiceLifetime: a report the recorder cuts on its own
+// is kept under the service's lifetime values, and a lifetime the
+// service's Close already ended does not end the keep (issue 814).
+func TestCameraCutUnderServiceLifetime(t *testing.T) {
+	life, cancel := context.WithCancel(context.WithValue(context.Background(), lifeKey{}, "daemon"))
+	cancel() // Close cancels the lifetime before it stops the recorder.
+	type keptUnder struct {
+		value string
+		err   error
+	}
+	got := make(chan keptUnder, 1)
+	r := &camRecorder{
+		values: life,
+		keep: func(ctx context.Context, _ *diagreport.Report) {
+			v, _ := ctx.Value(lifeKey{}).(string)
+			got <- keptUnder{v, ctx.Err()}
+		},
+		now:   time.Now,
+		after: func(time.Duration, func()) func() bool { return func() bool { return true } },
+		live:  map[sessionKey]*camRecord{},
+	}
+	r.cut(r.begin(StartRequest{}), diagreport.OutcomeFailed)
+	r.wg.Wait()
+	if k := <-got; k.value != "daemon" || k.err != nil {
+		t.Fatalf("kept under value %q, err %v; want the lifetime's %q and no end", k.value, k.err, "daemon")
+	}
+}

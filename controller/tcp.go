@@ -237,7 +237,7 @@ func (c *Controller) serveTCP(ctx context.Context, l *tcp.Listener) {
 		// an error means TCP is not served: the host must see it (review
 		// II, R2-P3-ctl-lan-04).
 		if err := l.Serve(serveCtx, inboundTCPHandler(mgr), nil); err != nil {
-			c.log.Warn("matter.tcp.serve.exit", slog.Any("err", err))
+			c.log.WarnContext(serveCtx, "matter.tcp.serve.exit", slog.Any("err", err))
 		}
 	}()
 	c.tcpAddr = l.Addr()

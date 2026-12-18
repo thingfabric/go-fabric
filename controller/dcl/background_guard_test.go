@@ -23,7 +23,6 @@ import (
 func TestBackgroundContextsAreNamed(t *testing.T) {
 	t.Parallel()
 	allowed := map[string]string{
-		"dcl/certstore.go OpenCertificateStore":     "the root of the periodic context Close cancels",
 		"dcl/certstore.go Close":                    "Close waits for an update in flight after it cancelled the periodic one",
 		"ledger/vendorinfo.go NewVendorInfoService": "the root of the periodic context Close cancels",
 		"updates/manager.go New":                    "the root of the manager's life Close cancels",
