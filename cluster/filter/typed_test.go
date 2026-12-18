@@ -28,18 +28,21 @@ func TestTypedFilterServer(t *testing.T) {
 	srv := full(t, h)
 	s := wrapseam.Wrap[hepa.Server](srv)
 	var changed [][]datatype.AttributeID
-	defer s.OnChanged(func(_ hepa.State, change contract.Change) { ids := change.Attributes; changed = append(changed, ids) })()
+	defer s.OnChanged(func(_ context.Context, _ hepa.State, change contract.Change) {
+		ids := change.Attributes
+		changed = append(changed, ids)
+	})()
 
-	if err := s.Set(hepa.Patch{Condition: ptrOf(uint8(20)), ChangeIndication: ptrOf(hepa.ChangeIndicationCritical)}); err != nil {
+	if err := s.Set(context.Background(), hepa.Patch{Condition: ptrOf(uint8(20)), ChangeIndication: ptrOf(hepa.ChangeIndicationCritical)}); err != nil {
 		t.Fatal(err)
 	}
-	if st := s.Get(); st.Condition != 20 || st.ChangeIndication != hepa.ChangeIndicationCritical || srv.State().Condition != 20 {
+	if st := s.Get(context.Background()); st.Condition != 20 || st.ChangeIndication != hepa.ChangeIndicationCritical || srv.State().Condition != 20 {
 		t.Errorf("state %+v", st)
 	}
 	if len(changed) != 1 {
 		t.Errorf("changes %v", changed)
 	}
-	if err := s.Set(hepa.Patch{DegradationDirection: ptrOf(hepa.DegradationDirectionUp)}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.Set(context.Background(), hepa.Patch{DegradationDirection: ptrOf(hepa.DegradationDirectionUp)}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("DegradationDirection: %v", err)
 	}
 
@@ -53,7 +56,7 @@ func TestTypedFilterServer(t *testing.T) {
 	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.CmdResetCondition, nil); err != nil || host != 1 || h.resets != 0 {
 		t.Errorf("host ResetCondition: %v, host %d, resetter %d", err, host, h.resets)
 	}
-	if err := srv.Emit(1, 0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
+	if err := srv.Emit(context.Background(), 1, 0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("an event the cluster does not define: %v", err)
 	}
 

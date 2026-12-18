@@ -137,7 +137,7 @@ func TestListsAndReads(t *testing.T) {
 	if _, ok := minimal.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrCondition); ok {
 		t.Error("Condition served without CON")
 	}
-	if err := srv.SetState(filter.State{LastChangedTime: u32(7)}); err != nil {
+	if err := srv.SetState(context.Background(), filter.State{LastChangedTime: u32(7)}); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime); v != uint32(7) {
@@ -150,7 +150,7 @@ func TestWrite(t *testing.T) {
 	h := &host{}
 	srv := full(t, h)
 	changes := 0
-	srv.OnAttributeChange(func(contract.Change) { changes++ })
+	srv.OnAttributeChange(func(context.Context, contract.Change) { changes++ })
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	before := srv.MatterDataVersion()
 	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1000)); err != nil {
@@ -281,11 +281,11 @@ func TestSetState(t *testing.T) {
 	t.Parallel()
 	srv := full(t, &host{})
 	var seen [][]datatype.AttributeID
-	srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; seen = append(seen, ids) })
-	if err := srv.SetState(filter.State{Condition: 120}); !errors.Is(err, filter.ErrInvalidValue) {
+	srv.OnAttributeChange(func(_ context.Context, change contract.Change) { ids := change.Attributes; seen = append(seen, ids) })
+	if err := srv.SetState(context.Background(), filter.State{Condition: 120}); !errors.Is(err, filter.ErrInvalidValue) {
 		t.Errorf("Condition 120: %v", err)
 	}
-	if err := srv.SetState(filter.State{Condition: 10, ChangeIndication: hepa.ChangeIndicationCritical, InPlaceIndicator: true}); err != nil {
+	if err := srv.SetState(context.Background(), filter.State{Condition: 10, ChangeIndication: hepa.ChangeIndicationCritical, InPlaceIndicator: true}); err != nil {
 		t.Fatal(err)
 	}
 	if len(seen) != 1 || !slices.Equal(seen[0], []datatype.AttributeID{hepa.AttrCondition, hepa.AttrChangeIndication}) {

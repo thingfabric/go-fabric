@@ -47,7 +47,7 @@ func TestHepaFilterMonitoringServerParityMatterJS(t *testing.T) {
 		}
 		st := srv.State()
 		st.Condition = 50
-		if err := srv.SetState(st); err != nil {
+		if err := srv.SetState(context.Background(), st); err != nil {
 			t.Fatal(err)
 		}
 		if got := srv.State().Condition; got != 50 {

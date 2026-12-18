@@ -4,6 +4,7 @@
 package filter
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"reflect"
@@ -33,7 +34,8 @@ var (
 // [specserver.ErrInvalidValue]), stored and reported; no LastChangedTimeWriter is
 // called. DegradationDirection and ReplacementProductList are the
 // configuration's: a different value is refused ([specserver.ErrNotHeld]).
-func (s *Server) SetAttributes(patch specserver.Patch) error {
+// ctx is the host's, entered as [Server.SetState] enters it.
+func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) error {
 	values := patch.AttributeValues()
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.CheckSet(id, values[id], nil)
@@ -51,7 +53,7 @@ func (s *Server) SetAttributes(patch specserver.Patch) error {
 			}
 		}
 	}
-	return s.srv.SetAttributes(specbase.Values(values))
+	return s.srv.SetAttributes(ctx, specbase.Values(values))
 }
 
 // productsOf is a ReplacementProductList as a host gives it — either
