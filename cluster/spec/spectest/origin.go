@@ -70,7 +70,7 @@ func CheckOrigins(tb testing.TB, srv func(tb testing.TB) contract.ClusterServer,
 			mu   sync.Mutex
 			seen []contract.Change
 		)
-		unsubscribe := n.OnAttributeChange(func(ch contract.Change) {
+		unsubscribe := n.OnAttributeChange(func(_ context.Context, ch contract.Change) {
 			mu.Lock()
 			seen = append(seen, ch)
 			mu.Unlock()

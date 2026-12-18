@@ -154,10 +154,10 @@ func TestTypedServer(t *testing.T) {
 	if s.Host() != nil {
 		t.Error("the generated server has the kit server's host methods")
 	}
-	if err := s.Set(Patch{}); err != nil {
+	if err := s.Set(t.Context(), Patch{}); err != nil {
 		t.Error(err)
 	}
-	_ = s.Get()
+	_ = s.Get(t.Context())
 	full := Patch{
 		LockState:                                new(spec.Nullable[LockStateEnum]),
 		LockType:                                 new(LockTypeEnum),
@@ -295,11 +295,11 @@ func TestTypedServer(t *testing.T) {
 	if len(values) != 45 {
 		t.Errorf("a patch of every field sets %d values, want 45", len(values))
 	}
-	s.OnChanged(func(State, contract.Change) {})()
-	if s.MarkChanged() == nil {
+	s.OnChanged(func(context.Context, State, contract.Change) {})()
+	if s.MarkChanged(t.Context()) == nil {
 		t.Error("MarkChanged without an attribute reported")
 	}
-	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
+	s.OnChangedAsync(func(context.Context, State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
 	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
@@ -380,24 +380,24 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleClearAliroReaderConfig: a command the server does not accept was registered")
 	}
 	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.RecordDoorLockAlarm(DoorLockAlarmEvent{})                      // not in the empty definition's EventList: refused
-	if err := bare.RecordDoorLockAlarm(DoorLockAlarmEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordDoorLockAlarm(t.Context(), DoorLockAlarmEvent{})         // not in the empty definition's EventList: refused
+	if err := bare.RecordDoorLockAlarm(t.Context(), DoorLockAlarmEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordDoorLockAlarm on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordDoorStateChange(DoorStateChangeEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordDoorStateChange(DoorStateChangeEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordDoorStateChange(t.Context(), DoorStateChangeEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordDoorStateChange(t.Context(), DoorStateChangeEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordDoorStateChange on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordLockOperation(LockOperationEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordLockOperation(LockOperationEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordLockOperation(t.Context(), LockOperationEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordLockOperation(t.Context(), LockOperationEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordLockOperation on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordLockOperationError(LockOperationErrorEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordLockOperationError(LockOperationErrorEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordLockOperationError(t.Context(), LockOperationErrorEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordLockOperationError(t.Context(), LockOperationErrorEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordLockOperationError on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordLockUserChange(LockUserChangeEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordLockUserChange(LockUserChangeEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordLockUserChange(t.Context(), LockUserChangeEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordLockUserChange(t.Context(), LockUserChangeEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordLockUserChange on a server without EmitEvent: %v", err)
 	}
 	if decl := (Declare{NoFeatures: true}).ClusterDeclaration(); !decl.HasFeatures || decl.Features != 0 {

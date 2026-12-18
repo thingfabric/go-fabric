@@ -120,10 +120,10 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
 		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
-	if err := s.Set(Patch{}); err != nil {
+	if err := s.Set(t.Context(), Patch{}); err != nil {
 		t.Error(err)
 	}
-	_ = s.Get()
+	_ = s.Get(t.Context())
 	full := Patch{
 		Enabled:                         new(bool),
 		OnDemandRatings:                 new([]RatingNameStruct),
@@ -190,11 +190,11 @@ func TestTypedServer(t *testing.T) {
 	if _, ok := values[AttrBlockContentTimeWindow].(spec.List[TimeWindowStruct]); !ok {
 		t.Errorf("BlockContentTimeWindow is stored as %T, want its spec.List", values[AttrBlockContentTimeWindow])
 	}
-	s.OnChanged(func(State, contract.Change) {})()
-	if s.MarkChanged() == nil {
+	s.OnChanged(func(context.Context, State, contract.Change) {})()
+	if s.MarkChanged(t.Context()) == nil {
 		t.Error("MarkChanged without an attribute reported")
 	}
-	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
+	s.OnChangedAsync(func(context.Context, State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
 	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
@@ -248,13 +248,13 @@ func TestTypedServer(t *testing.T) {
 	if err := s.HandleRemoveBlockContentTimeWindow(func(context.Context, RemoveBlockContentTimeWindowRequest) (struct{}, error) { return struct{}{}, nil }); err == nil {
 		t.Error("HandleRemoveBlockContentTimeWindow: a command the server does not accept was registered")
 	}
-	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv})      // no EmitEvent
-	_ = s.RecordRemainingScreenTimeExpired(RemainingScreenTimeExpiredEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordRemainingScreenTimeExpired(RemainingScreenTimeExpiredEvent{}); err != specserver.ErrNoEvents {
+	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv})                   // no EmitEvent
+	_ = s.RecordRemainingScreenTimeExpired(t.Context(), RemainingScreenTimeExpiredEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordRemainingScreenTimeExpired(t.Context(), RemainingScreenTimeExpiredEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordRemainingScreenTimeExpired on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordEnteringBlockContentTimeWindow(EnteringBlockContentTimeWindowEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordEnteringBlockContentTimeWindow(EnteringBlockContentTimeWindowEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordEnteringBlockContentTimeWindow(t.Context(), EnteringBlockContentTimeWindowEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordEnteringBlockContentTimeWindow(t.Context(), EnteringBlockContentTimeWindowEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordEnteringBlockContentTimeWindow on a server without EmitEvent: %v", err)
 	}
 	if decl := (Declare{NoFeatures: true}).ClusterDeclaration(); !decl.HasFeatures || decl.Features != 0 {

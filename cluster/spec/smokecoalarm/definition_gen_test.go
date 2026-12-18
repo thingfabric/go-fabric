@@ -100,10 +100,10 @@ func TestTypedServer(t *testing.T) {
 	if s.Host() != nil {
 		t.Error("the generated server has the kit server's host methods")
 	}
-	if err := s.Set(Patch{}); err != nil {
+	if err := s.Set(t.Context(), Patch{}); err != nil {
 		t.Error(err)
 	}
-	_ = s.Get()
+	_ = s.Get(t.Context())
 	full := Patch{
 		ExpressedState:         new(ExpressedStateEnum),
 		SmokeState:             new(AlarmStateEnum),
@@ -161,11 +161,11 @@ func TestTypedServer(t *testing.T) {
 	if len(values) != 14 {
 		t.Errorf("a patch of every field sets %d values, want 14", len(values))
 	}
-	s.OnChanged(func(State, contract.Change) {})()
-	if s.MarkChanged() == nil {
+	s.OnChanged(func(context.Context, State, contract.Change) {})()
+	if s.MarkChanged(t.Context()) == nil {
 		t.Error("MarkChanged without an attribute reported")
 	}
-	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
+	s.OnChangedAsync(func(context.Context, State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
 	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
@@ -173,48 +173,48 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleSelfTestRequest: a command the server does not accept was registered")
 	}
 	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.RecordSmokeAlarm(SmokeAlarmEvent{})                            // not in the empty definition's EventList: refused
-	if err := bare.RecordSmokeAlarm(SmokeAlarmEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordSmokeAlarm(t.Context(), SmokeAlarmEvent{})               // not in the empty definition's EventList: refused
+	if err := bare.RecordSmokeAlarm(t.Context(), SmokeAlarmEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordSmokeAlarm on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordCoAlarm(CoAlarmEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordCoAlarm(CoAlarmEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordCoAlarm(t.Context(), CoAlarmEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordCoAlarm(t.Context(), CoAlarmEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordCoAlarm on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordLowBattery(LowBatteryEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordLowBattery(LowBatteryEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordLowBattery(t.Context(), LowBatteryEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordLowBattery(t.Context(), LowBatteryEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordLowBattery on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordHardwareFault(HardwareFaultEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordHardwareFault(HardwareFaultEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordHardwareFault(t.Context(), HardwareFaultEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordHardwareFault(t.Context(), HardwareFaultEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordHardwareFault on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordEndOfService(EndOfServiceEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordEndOfService(EndOfServiceEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordEndOfService(t.Context(), EndOfServiceEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordEndOfService(t.Context(), EndOfServiceEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordEndOfService on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordSelfTestComplete(SelfTestCompleteEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordSelfTestComplete(SelfTestCompleteEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordSelfTestComplete(t.Context(), SelfTestCompleteEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordSelfTestComplete(t.Context(), SelfTestCompleteEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordSelfTestComplete on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordAlarmMuted(AlarmMutedEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordAlarmMuted(AlarmMutedEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordAlarmMuted(t.Context(), AlarmMutedEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordAlarmMuted(t.Context(), AlarmMutedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordAlarmMuted on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordMuteEnded(MuteEndedEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordMuteEnded(MuteEndedEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordMuteEnded(t.Context(), MuteEndedEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordMuteEnded(t.Context(), MuteEndedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordMuteEnded on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordInterconnectSmokeAlarm(InterconnectSmokeAlarmEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordInterconnectSmokeAlarm(InterconnectSmokeAlarmEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordInterconnectSmokeAlarm(t.Context(), InterconnectSmokeAlarmEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordInterconnectSmokeAlarm(t.Context(), InterconnectSmokeAlarmEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordInterconnectSmokeAlarm on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordInterconnectCoAlarm(InterconnectCoAlarmEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordInterconnectCoAlarm(InterconnectCoAlarmEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordInterconnectCoAlarm(t.Context(), InterconnectCoAlarmEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordInterconnectCoAlarm(t.Context(), InterconnectCoAlarmEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordInterconnectCoAlarm on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordAllClear(AllClearEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordAllClear(AllClearEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordAllClear(t.Context(), AllClearEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordAllClear(t.Context(), AllClearEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordAllClear on a server without EmitEvent: %v", err)
 	}
 	if decl := (Declare{NoFeatures: true}).ClusterDeclaration(); !decl.HasFeatures || decl.Features != 0 {

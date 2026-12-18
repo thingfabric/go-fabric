@@ -90,10 +90,10 @@ func TestTypedServer(t *testing.T) {
 	if s.Host() != nil {
 		t.Error("the generated server has the kit server's host methods")
 	}
-	if err := s.Set(Patch{}); err != nil {
+	if err := s.Set(t.Context(), Patch{}); err != nil {
 		t.Error(err)
 	}
-	_ = s.Get()
+	_ = s.Get(t.Context())
 	full := Patch{
 		BorderRouterName:        new(string),
 		BorderAgentId:           new([]byte),
@@ -147,11 +147,11 @@ func TestTypedServer(t *testing.T) {
 	if len(values) != 6 {
 		t.Errorf("a patch of every field sets %d values, want 6", len(values))
 	}
-	s.OnChanged(func(State, contract.Change) {})()
-	if s.MarkChanged() == nil {
+	s.OnChanged(func(context.Context, State, contract.Change) {})()
+	if s.MarkChanged(t.Context()) == nil {
 		t.Error("MarkChanged without an attribute reported")
 	}
-	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
+	s.OnChangedAsync(func(context.Context, State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
 	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}

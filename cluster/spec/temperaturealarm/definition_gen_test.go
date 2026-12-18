@@ -88,10 +88,10 @@ func TestTypedServer(t *testing.T) {
 	if s.Host() != nil {
 		t.Error("the generated server has the kit server's host methods")
 	}
-	if err := s.Set(Patch{}); err != nil {
+	if err := s.Set(t.Context(), Patch{}); err != nil {
 		t.Error(err)
 	}
-	_ = s.Get()
+	_ = s.Get(t.Context())
 	full := Patch{
 		Mask:                              new(AlarmBitmap),
 		Latch:                             new(AlarmBitmap),
@@ -141,11 +141,11 @@ func TestTypedServer(t *testing.T) {
 	if len(values) != 10 {
 		t.Errorf("a patch of every field sets %d values, want 10", len(values))
 	}
-	s.OnChanged(func(State, contract.Change) {})()
-	if s.MarkChanged() == nil {
+	s.OnChanged(func(context.Context, State, contract.Change) {})()
+	if s.MarkChanged(t.Context()) == nil {
 		t.Error("MarkChanged without an attribute reported")
 	}
-	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
+	s.OnChangedAsync(func(context.Context, State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
 	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
@@ -159,8 +159,8 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleSetTemperatureAlarmThresholds: a command the server does not accept was registered")
 	}
 	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.RecordNotify(NotifyEvent{})                                    // not in the empty definition's EventList: refused
-	if err := bare.RecordNotify(NotifyEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordNotify(t.Context(), NotifyEvent{})                       // not in the empty definition's EventList: refused
+	if err := bare.RecordNotify(t.Context(), NotifyEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordNotify on a server without EmitEvent: %v", err)
 	}
 	if decl := (Declare{NoFeatures: true}).ClusterDeclaration(); !decl.HasFeatures || decl.Features != 0 {

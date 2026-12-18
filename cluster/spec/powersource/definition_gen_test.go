@@ -95,10 +95,10 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
 		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
-	if err := s.Set(Patch{}); err != nil {
+	if err := s.Set(t.Context(), Patch{}); err != nil {
 		t.Error(err)
 	}
-	_ = s.Get()
+	_ = s.Get(t.Context())
 	full := Patch{
 		Status:                      new(PowerSourceStatusEnum),
 		Order:                       new(uint8),
@@ -216,25 +216,25 @@ func TestTypedServer(t *testing.T) {
 	if len(values) != 32 {
 		t.Errorf("a patch of every field sets %d values, want 32", len(values))
 	}
-	s.OnChanged(func(State, contract.Change) {})()
-	if s.MarkChanged() == nil {
+	s.OnChanged(func(context.Context, State, contract.Change) {})()
+	if s.MarkChanged(t.Context()) == nil {
 		t.Error("MarkChanged without an attribute reported")
 	}
-	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
+	s.OnChangedAsync(func(context.Context, State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
 	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
 	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.RecordWiredFaultChange(WiredFaultChangeEvent{})                // not in the empty definition's EventList: refused
-	if err := bare.RecordWiredFaultChange(WiredFaultChangeEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordWiredFaultChange(t.Context(), WiredFaultChangeEvent{})   // not in the empty definition's EventList: refused
+	if err := bare.RecordWiredFaultChange(t.Context(), WiredFaultChangeEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordWiredFaultChange on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordBatFaultChange(BatFaultChangeEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordBatFaultChange(BatFaultChangeEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordBatFaultChange(t.Context(), BatFaultChangeEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordBatFaultChange(t.Context(), BatFaultChangeEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordBatFaultChange on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordBatChargeFaultChange(BatChargeFaultChangeEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordBatChargeFaultChange(BatChargeFaultChangeEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordBatChargeFaultChange(t.Context(), BatChargeFaultChangeEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordBatChargeFaultChange(t.Context(), BatChargeFaultChangeEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordBatChargeFaultChange on a server without EmitEvent: %v", err)
 	}
 	if decl := (Declare{NoFeatures: true}).ClusterDeclaration(); !decl.HasFeatures || decl.Features != 0 {

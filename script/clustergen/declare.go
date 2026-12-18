@@ -183,9 +183,9 @@ var ports = map[string]portSet{
 			"change whether or not the getter shows it when the setter returns.",
 		},
 		methods: []string{
-			"CurrentLevel() (level uint8, known bool)",
-			"Options() OptionsBitmap",
-			"OnLevel() (level uint8, known bool)",
+			"CurrentLevel(ctx context.Context) (level uint8, known bool)",
+			"Options(ctx context.Context) OptionsBitmap",
+			"OnLevel(ctx context.Context) (level uint8, known bool)",
 			"SetOptions(ctx context.Context, options OptionsBitmap) error",
 			"SetOnLevel(ctx context.Context, level *uint8) error",
 			"MoveToLevel(ctx context.Context, req MoveToLevelRequest) error",
@@ -230,7 +230,7 @@ var ports = map[string]portSet{
 			"// server's MinLevel (a dimmer whose 0 means off) is reported as it is:",
 			"// the source counts it as at the minimum for an owed switch-off, so a",
 			"// host need not crop it.",
-			"Level() (level uint8, known bool)",
+			"Level(ctx context.Context) (level uint8, known bool)",
 			"// Ramp drives the device to level over d; d == 0 is at once. withOnOff",
 			"// marks a \"with On/Off\" command: the source has already switched the",
 			"// device on before a ramp away from the minimum and switches it off",
@@ -308,7 +308,7 @@ var ports = map[string]portSet{
 			"when the setter returns.",
 		},
 		methods: []string{
-			"FanState() State",
+			"FanState(ctx context.Context) State",
 			"ApplyFanSettings(ctx context.Context, p Patch) error",
 		},
 	}, {
@@ -349,8 +349,8 @@ var ports = map[string]portSet{
 			"inside the operation.",
 		},
 		methods: []string{
-			"IsJammed() bool",
-			"IsLocked() (locked, observed bool)",
+			"IsJammed(ctx context.Context) bool",
+			"IsLocked(ctx context.Context) (locked, observed bool)",
 		},
 		commands: &commandMethods{sig: "(ctx context.Context) error", names: []string{"LockDoor", "UnlockDoor", "UnboltDoor"}},
 	}, {
@@ -476,7 +476,7 @@ var ports = map[string]portSet{
 			"one the generated servers serve both clusters.",
 		},
 		methods: []string{
-			"BorderRouterName() string",
+			"BorderRouterName(ctx context.Context) string",
 			"BorderAgentID(ctx context.Context) ([]byte, error)",
 			"ThreadVersion(ctx context.Context) (uint16, error)",
 			"InterfaceEnabled(ctx context.Context) (bool, error)",
@@ -515,6 +515,11 @@ func (g *generator) declaration(w *writer, cmds []hullCommand) {
 		for _, line := range p.doc {
 			w.p("// %s", line)
 		}
+		w.p("//")
+		w.p("// Every method takes the context of the server's work that calls it,")
+		w.p("// first: a read's or a command's with its cancellation, which ends")
+		w.p("// with the request or the bridge's stop; a timer's with the values of")
+		w.p("// the request that armed it, else the server's run values.")
 		w.p("type %s interface {", p.name)
 		for _, m := range p.methods {
 			w.p("\t%s", g.qualify(m))

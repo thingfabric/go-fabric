@@ -62,7 +62,7 @@ var cameraPorts = map[string]portSet{
 			"connectedhomeip's ChimeDelegate).",
 		},
 		methods: []string{
-			"InstalledChimeSounds() ([]ChimeSoundStruct, error)",
+			"InstalledChimeSounds(ctx context.Context) ([]ChimeSoundStruct, error)",
 			"PlayChimeSound(ctx context.Context, chimeID uint8) error",
 		},
 	}}},
@@ -390,9 +390,9 @@ var cameraPorts = map[string]portSet{
 				"ModifyPushTransport(ctx context.Context, connectionID uint16, options TransportOptionsStruct) error",
 				"SetTransportStatus(ctx context.Context, connectionIDs []uint16, status TransportStatusEnum) error",
 				"ManuallyTriggerTransport(ctx context.Context, connectionID uint16, reason TriggerActivationReasonEnum, timeControl *TransportMotionTriggerTimeControlStruct) error",
-				"TransportBusy(connectionID uint16) bool",
+				"TransportBusy(ctx context.Context, connectionID uint16) bool",
 				"ValidateBandwidthLimit(ctx context.Context, usage StreamUsageEnum, videoStreamID, audioStreamID *uint16) error",
-				"CMAFSessionNumber(connectionID uint16) (sessionNumber uint64, ok bool)",
+				"CMAFSessionNumber(ctx context.Context, connectionID uint16) (sessionNumber uint64, ok bool)",
 			},
 		}, {
 			name: "TLSEndpoints",
