@@ -111,10 +111,10 @@ func New(cfg Config) (*Server, error) {
 type modeSource struct{ s *Server }
 
 // MatterAttribute implements [specserver.Source].
-func (m modeSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
+func (m modeSource) MatterAttribute(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case msdef.AttrDescription, msdef.AttrStandardNamespace, msdef.AttrSupportedModes, msdef.AttrCurrentMode:
-		return m.s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
+		return m.s.MatterRead(contract.WithSubject(ctx, contract.InternalSubject()), attrID)
 	}
 	return nil, false
 }
@@ -122,7 +122,7 @@ func (m modeSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 // SetAttributes implements [specserver.AttributeSetter]: every attribute is the
 // ModeSource's — the host changes the mode there and tells the bridge
 // through the source's contract.ChangeNotifier ([specserver.ErrNotHeld]).
-func (*Server) SetAttributes(patch specserver.Patch) error {
+func (*Server) SetAttributes(_ context.Context, patch specserver.Patch) error {
 	values := patch.AttributeValues()
 	for id := range values {
 		return fmt.Errorf("%w: modeselect: attribute 0x%04X is the ModeSource's", specserver.ErrNotHeld, id)
@@ -136,9 +136,10 @@ func (s *Server) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) 
 }
 
 // EmitEvent implements [specserver.EventEmitting]. ModeSelect defines no event, so
-// every event is refused with [specserver.ErrNotEmitted].
-func (s *Server) EmitEvent(eventID datatype.EventID, data any) error {
-	return s.held.EmitEvent(eventID, data)
+// every event is refused with [specserver.ErrNotEmitted]. ctx is the
+// host's, entered as a host call (internal/hostcall.Enter).
+func (s *Server) EmitEvent(ctx context.Context, eventID datatype.EventID, data any) error {
+	return s.held.EmitEvent(ctx, eventID, data)
 }
 
 // SetBeforeWrite implements [specserver.BeforeWriteSetter] ([specserver.SelfHeld]);
@@ -163,14 +164,16 @@ var (
 // forwarding in cluster/measurement/measurement.go
 // (ElectricalPowerServer.OnMatterValueChanged). Returns a no-op
 // unsubscribe when the port cannot notify.
-func (s *Server) OnMatterValueChanged(cb func()) (unsubscribe func()) {
+//
+// cb gets the context the port's notifier hands its callback.
+func (s *Server) OnMatterValueChanged(cb func(ctx context.Context)) (unsubscribe func()) {
 	n, ok := s.src.(contract.ChangeNotifier)
 	if !ok || n == nil {
 		return func() {}
 	}
-	return n.OnMatterValueChanged(func() {
+	return n.OnMatterValueChanged(func(ctx context.Context) {
 		if cb != nil {
-			cb()
+			cb(ctx)
 		}
 	})
 }
@@ -195,7 +198,7 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (v
 		if s.src == nil {
 			return nil, true
 		}
-		return s.readFromSource(attrID)
+		return s.readFromSource(ctx, attrID)
 	default:
 		return instance.ReadGlobal(attrID)
 	}
@@ -203,16 +206,16 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (v
 
 // readFromSource projects one host-reported value onto the wire types
 // the encoder expects. Only reached with a non-nil port.
-func (s *Server) readFromSource(attrID datatype.AttributeID) (any, bool) {
+func (s *Server) readFromSource(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case msdef.AttrDescription:
 		// BoundedString so the encoder applies the spec's "max 64" at
 		// encode time instead of trusting the host's string length.
-		return tlv.BoundedString{Value: s.src.ModeDescription(), MaxBytes: descriptionMaxBytes}, true
+		return tlv.BoundedString{Value: s.src.ModeDescription(ctx), MaxBytes: descriptionMaxBytes}, true
 	case msdef.AttrStandardNamespace:
 		// Quality "X F", default null (element :29-32). The datatype
 		// `namespace` is enum8 (matter.js namespace.element.ts:13).
-		ns, present := s.src.ModeNamespace()
+		ns, present := s.src.ModeNamespace(ctx)
 		if !present {
 			return nil, true
 		}
@@ -221,9 +224,9 @@ func (s *Server) readFromSource(attrID datatype.AttributeID) (any, bool) {
 		// A spec.List encodes itself through the generated codec
 		// (msdef.ModeOptionStruct.EncodeTLV): smallest-width integers, as
 		// matter.js's TlvOfModel writes them.
-		return spec.List[msdef.ModeOptionStruct](copyModes(s.src.SupportedModes())), true
+		return spec.List[msdef.ModeOptionStruct](copyModes(s.src.SupportedModes(ctx))), true
 	case msdef.AttrCurrentMode:
-		return s.src.CurrentMode(), true
+		return s.src.CurrentMode(ctx), true
 	default:
 		return nil, false
 	}
@@ -279,7 +282,7 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 	if s.src == nil {
 		return nil, errNoSource("ChangeToMode")
 	}
-	if !s.isSupported(req.NewMode) {
+	if !s.isSupported(ctx, req.NewMode) {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "modeselect: mode %d provided in NewMode is not supported", req.NewMode)
 	}
 	if err := s.src.ChangeToMode(ctx, req.NewMode); err != nil {
@@ -300,8 +303,8 @@ func errNoSource(what string) error {
 }
 
 // isSupported reports whether mode is one of the host's SupportedModes.
-func (s *Server) isSupported(mode uint8) bool {
-	for _, opt := range s.src.SupportedModes() {
+func (s *Server) isSupported(ctx context.Context, mode uint8) bool {
+	for _, opt := range s.src.SupportedModes(ctx) {
 		if opt.Mode == mode {
 			return true
 		}

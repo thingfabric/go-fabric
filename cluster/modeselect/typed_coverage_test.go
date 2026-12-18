@@ -27,10 +27,10 @@ func TestSetAttributesRefusesEveryAttribute(t *testing.T) {
 	t.Parallel()
 
 	srv := mustServer(modeselect.New(modeselect.Config{Source: coffeeSource()}))
-	if err := srv.SetAttributes(specbase.Values(nil)); err != nil {
+	if err := srv.SetAttributes(context.Background(), specbase.Values(nil)); err != nil {
 		t.Errorf("SetAttributes(specbase.Values(nil)) = %v, want nil", err)
 	}
-	err := srv.SetAttributes(specbase.Values{msdef.AttrCurrentMode: uint8(1)})
+	err := srv.SetAttributes(context.Background(), specbase.Values{msdef.AttrCurrentMode: uint8(1)})
 	if !errors.Is(err, specserver.ErrNotHeld) {
 		t.Fatalf("SetAttributes(CurrentMode) = %v, want ErrNotHeld", err)
 	}
@@ -80,7 +80,7 @@ func TestEmitRefusesEveryEvent(t *testing.T) {
 	t.Parallel()
 
 	srv := mustServer(modeselect.New(modeselect.Config{Source: coffeeSource()}))
-	if err := srv.EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
+	if err := srv.EmitEvent(context.Background(), 0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("EmitEvent = %v, want ErrNotEmitted", err)
 	}
 }
