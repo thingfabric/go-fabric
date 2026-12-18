@@ -106,7 +106,7 @@ func TestGoControllerCommissionsReferenceBridge(t *testing.T) {
 	local := mustHostAddrs(t)
 	var found *discovery.Device
 	foreign := 0
-	_, err = scanner.FindCommissionable(findCtx, discovery.ByLongDiscriminator(br.info.discriminator), func(d discovery.Device) {
+	_, err = scanner.FindCommissionable(findCtx, discovery.ByLongDiscriminator(br.info.discriminator), func(_ context.Context, d discovery.Device) {
 		if found != nil {
 			return
 		}
@@ -138,7 +138,7 @@ func TestGoControllerCommissionsReferenceBridge(t *testing.T) {
 	defer cancel()
 	res, err := com.Commission(ctx, commissioner.Options{
 		Fabric: fabric, Passcode: br.info.passcode, Addresses: udpAddrsOf(*found), DiscoveryData: found,
-		OnAttestationFailure: attestation.Policy{Decide: func(f []attestation.Finding) (bool, string, error) {
+		OnAttestationFailure: attestation.Policy{Decide: func(_ context.Context, f []attestation.Finding) (bool, string, error) {
 			findings = f
 			for _, x := range f {
 				if x.Level != attestation.LevelInfo {
@@ -347,7 +347,7 @@ func TestGoControllerSubscribesReferenceBridge(t *testing.T) {
 	local := mustHostAddrs(t)
 	var found *discovery.Device
 	foreign := 0
-	_, err = scanner.FindCommissionable(findCtx, discovery.ByLongDiscriminator(br.info.discriminator), func(d discovery.Device) {
+	_, err = scanner.FindCommissionable(findCtx, discovery.ByLongDiscriminator(br.info.discriminator), func(_ context.Context, d discovery.Device) {
 		if found != nil {
 			return
 		}
@@ -387,7 +387,7 @@ func TestGoControllerSubscribesReferenceBridge(t *testing.T) {
 	sub, err := c.Subscribe(ctx, interaction.SubscribeRequest{
 		Attributes: []im.ConcreteAttributePath{onOff}, Sustain: true,
 		MinIntervalFloor: interaction.Interval(0), MaxIntervalCeiling: interaction.Interval(time.Minute),
-		Updated: func(r *interaction.Report) error {
+		Updated: func(_ context.Context, r *interaction.Report) error {
 			if v, ok := r.Value(datatype.EndpointNumber(light), 0x0006, 0x0000); ok {
 				reports <- v.El.Bool
 			}

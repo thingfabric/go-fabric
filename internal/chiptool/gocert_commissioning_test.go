@@ -569,7 +569,11 @@ func noRecordOrNoPase(th *goTH, discriminator uint16, from int) error {
 // with the pairing's progress reported to progress (nil: none).
 func (th *goTH) pairWith(ctx context.Context, c *gocontroller.Controller, code string, progress func(gocontroller.PairingStep)) (*client.Node, error) {
 	off := false
-	return c.Pair(ctx, code, gocontroller.PairOptions{AutoSubscribe: &off, OnAttestationFailure: attestation.Accept(), Progress: progress})
+	opts := gocontroller.PairOptions{AutoSubscribe: &off, OnAttestationFailure: attestation.Accept()}
+	if progress != nil {
+		opts.Progress = func(_ context.Context, step gocontroller.PairingStep) { progress(step) }
+	}
+	return c.Pair(ctx, code, opts)
 }
 
 // --- TC-CADMIN-1.1 / 1.2 ---------------------------------------------------------

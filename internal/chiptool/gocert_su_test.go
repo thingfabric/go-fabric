@@ -149,14 +149,14 @@ func (th *goTH) otaProvider(label string) (*otaTH, error) {
 	o.ctrl = c
 	useOTAScript(c, controllerseam.OTAScript{QueryImage: o.scriptQuery, ApplyUpdate: o.scriptApply, OnExchange: o.record})
 	// The controller starts with no node, so the observer misses none.
-	c.Registry().OnNodeEvent(o.event)
+	c.Registry().OnNodeEvent(func(_ context.Context, n *client.Node, e client.RecordedEvent) { o.event(n, e) })
 	// The provider is the controller itself: RootNodeID at its provider
 	// endpoint (phase 37, one identity).
 	o.nodeID, o.endpoint = c.Fabric().RootNodeID, gocontroller.OTAProviderEndpoint
 	if c.BDX() == nil {
 		return nil, errors.New("the controller serves no OTA provider")
 	}
-	c.BDX().OnSessionStarted(o.sessionStarted)
+	c.BDX().OnSessionStarted(func(_ context.Context, s *bdx.ServerSession, scope string) { o.sessionStarted(s, scope) })
 	return o, nil
 }
 
@@ -301,12 +301,12 @@ func (o *otaTH) sessionStarted(s *bdx.ServerSession, _ string) {
 		t.msgs = append(t.msgs, m)
 		t.mu.Unlock()
 	})
-	s.OnFinished(func(total uint64) {
+	s.OnFinished(func(_ context.Context, total uint64) {
 		t.mu.Lock()
 		t.finished, t.transferred = true, total
 		t.mu.Unlock()
 	})
-	s.OnClosed(func() {
+	s.OnClosed(func(context.Context) {
 		t.mu.Lock()
 		t.closed = true
 		if !t.finished {

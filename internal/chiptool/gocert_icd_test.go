@@ -120,8 +120,8 @@ func (r *icdRun) commission(th *goTH) error {
 	if r.n, err = d.pair(ctx, thQR(th)); err != nil {
 		return fmt.Errorf("DUT commissions TH: %w", err)
 	}
-	r.n.ICD().OnCheckIn(func(c client.ICDCheckIn) { r.push(icdEvent{checkIn: &c}) })
-	r.n.ICD().OnKeyRefreshed(func() {
+	r.n.ICD().OnCheckIn(func(_ context.Context, c client.ICDCheckIn) { r.push(icdEvent{checkIn: &c}) })
+	r.n.ICD().OnKeyRefreshed(func(context.Context) {
 		if reg, ok := r.n.ICD().Registration(); ok {
 			r.push(icdEvent{key: bytes.Clone(reg.Key)})
 		}
