@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"sync"
 	"testing"
-	"time"
 
 	avdef "thingfabric.dev/go-fabric/cluster/spec/cameraavsettingsuserlevelmanagement"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
@@ -50,7 +49,7 @@ func observe(srv contract.AttributeChangeNotifier) *reentry {
 }
 
 // run arms back, runs call and fails when call does not return within
-// the deadline — a lock held across the telling deadlocks it — or when
+// go test's -timeout — a lock held across the telling deadlocks it — or when
 // back did not run or failed.
 func (r *reentry) run(t *testing.T, what string, back func(ctx context.Context) error, call func() error) {
 	t.Helper()
@@ -59,13 +58,11 @@ func (r *reentry) run(t *testing.T, what string, back func(ctx context.Context) 
 	r.mu.Unlock()
 	done := make(chan error, 1)
 	go func() { done <- call() }()
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Fatalf("%s: %v", what, err)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatalf("%s: deadlocked — the observer's call back into the server did not return", what)
+	// No wall-clock guard (clock.TestSleepRatchet): a deadlock leaves this
+	// receive blocked until go test's -timeout, whose goroutine dump names
+	// the lock held across the telling.
+	if err := <-done; err != nil {
+		t.Fatalf("%s: %v", what, err)
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
