@@ -569,14 +569,17 @@ type inCommand struct {
 }
 
 // timerContext is the context a timer armed under ctx runs its sink calls
-// under: ctx's values — the host's handler context among them
+// under: ctx entered (internal/hostcall.Enter, concept v15 A15) — the
+// host's values, the handler context among them
 // (node.Config.HandlerContext, issue 810), so an action a controller's
 // command started does not reach the sink context-less because a timer
-// finished it — without ctx's cancellation and deadline, since the run
-// comes after the request returned, and without the in-command mark,
-// whose state the command has committed by then.
+// finished it; without ctx's cancellation and deadline, since the run
+// comes after the request returned; and without any module request value
+// — the subject, the write transaction, the after-response hook, the
+// in-command mark, whose state the command has committed by then. A timer
+// holds nothing of the request.
 func timerContext(ctx context.Context) context.Context {
-	return context.WithValue(context.WithoutCancel(ctx), inCommandKey{}, (*inCommand)(nil))
+	return hostcall.Enter(ctx)
 }
 
 // MatterApplySceneValues implements cluster/core's SceneValuesApplier:
