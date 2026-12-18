@@ -62,14 +62,14 @@ func setOccupied(t *testing.T, o *sensing.Occupancy, occupied bool) {
 	if occupied {
 		bitmap = occdef.OccupancyOccupied
 	}
-	if err := wrapseam.Wrap[occdef.Server](o).Set(occdef.Patch{Occupancy: &bitmap}); err != nil {
+	if err := wrapseam.Wrap[occdef.Server](o).Set(context.Background(), occdef.Patch{Occupancy: &bitmap}); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func occupied(t *testing.T, o *sensing.Occupancy) bool {
 	t.Helper()
-	return wrapseam.Wrap[occdef.Server](o).Get().Occupancy&occdef.OccupancyOccupied != 0
+	return wrapseam.Wrap[occdef.Server](o).Get(context.Background()).Occupancy&occdef.OccupancyOccupied != 0
 }
 
 func readU16(t *testing.T, o *sensing.Occupancy, id uint32) uint16 {
@@ -83,7 +83,7 @@ func readU16(t *testing.T, o *sensing.Occupancy, id uint32) uint16 {
 }
 
 func setHoldTime(o *sensing.Occupancy, h uint16) error {
-	return wrapseam.Wrap[occdef.Server](o).Set(occdef.Patch{HoldTime: &h})
+	return wrapseam.Wrap[occdef.Server](o).Set(context.Background(), occdef.Patch{HoldTime: &h})
 }
 
 func writeU16(o *sensing.Occupancy, id uint32, v uint16) error {
@@ -157,7 +157,7 @@ func TestOccupancyAliasNotifications(t *testing.T) {
 		HoldTimeLimits: occLimits(10, 200, 100), HoldTime: ptr[uint16](100), Clock: newFake(),
 	})
 	var changed []datatype.AttributeID
-	o.OnAttributeChange(func(c contract.Change) { changed = append(changed, c.Attributes...) })
+	o.OnAttributeChange(func(_ context.Context, c contract.Change) { changed = append(changed, c.Attributes...) })
 	if err := writeU16(o, uint32(occdef.AttrPirOccupiedToUnoccupiedDelay), 150); err != nil {
 		t.Fatal(err)
 	}
@@ -397,7 +397,7 @@ func TestOccupancySensorTypeFromFeatures(t *testing.T) {
 		{occdef.FeatureRadar, occdef.OccupancySensorTypeEnumPir, 0},
 	} {
 		o, _ := newOcc(t, sensing.OccupancyConfig{Features: c.f, Clock: newFake()})
-		st := wrapseam.Wrap[occdef.Server](o).Get()
+		st := wrapseam.Wrap[occdef.Server](o).Get(context.Background())
 		if kind, bitmap := st.OccupancySensorType, st.OccupancySensorTypeBitmap; kind != c.kind || bitmap != c.bitmap {
 			t.Errorf("features 0x%X: type %v bitmap %v, want %v %v", uint32(c.f), kind, bitmap, c.kind, c.bitmap)
 		}

@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -244,7 +245,8 @@ func NewAmbientContext(cfg AmbientContextConfig) (*AmbientContext, error) {
 		}
 		c.st.occ = cfg.ObjectCountConfig.Clone() // the server's own copy, not the host's pointees
 	}
-	if err := srv.SetAttributes(specbase.Values(c.storedValues(c.st))); err != nil {
+	// no request: the constructor's initial store, before any observer.
+	if err := srv.SetAttributes(context.Background(), specbase.Values(c.storedValues(c.st))); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrAmbientContextConfig, err)
 	}
 	return c, nil
@@ -360,7 +362,7 @@ func attr(st *acState, id datatype.AttributeID) any {
 type acSource struct{ c *AmbientContext }
 
 // MatterAttribute implements [specserver.Source].
-func (s acSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
+func (s acSource) MatterAttribute(_ context.Context, attrID datatype.AttributeID) (any, bool) {
 	if !slices.Contains(sourced, attrID) {
 		return nil, false
 	}
@@ -540,15 +542,16 @@ var errStale = errors.New("sensing: stale")
 
 // mutate runs fn on a copy of the state, commits it, re-arms the hold-time
 // timer (chip's UpdateEventTimeout, :649-681) and then reports the
-// attributes that changed and emits the events fn collected, in order.
-func (c *AmbientContext) mutate(fn func(st *acState, events *[]event) error) error {
-	return c.mutateIn(nil, fn)
+// attributes that changed and emits the events fn collected, in order,
+// under ctx — the host call's, or the one the timer was armed under.
+func (c *AmbientContext) mutate(ctx context.Context, fn func(st *acState, events *[]event) error) error {
+	return c.mutateIn(ctx, nil, fn)
 }
 
 // mutateIn is [AmbientContext.mutate] as a part of the host set tx
 // collects: the stores are told when the set closes
 // tx.
-func (c *AmbientContext) mutateIn(tx *specserver.Tx, fn func(st *acState, events *[]event) error) error {
+func (c *AmbientContext) mutateIn(ctx context.Context, tx *specserver.Tx, fn func(st *acState, events *[]event) error) error {
 	c.mu.Lock()
 	before := c.st
 	next := c.st.clone()
@@ -561,7 +564,7 @@ func (c *AmbientContext) mutateIn(tx *specserver.Tx, fn func(st *acState, events
 		return err
 	}
 	c.st = next
-	c.rearmLocked()
+	c.rearmLocked(ctx)
 	var marked []datatype.AttributeID
 	for _, id := range sourced {
 		if c.Serves(id) && !reflect.DeepEqual(attr(&before, id), attr(&next, id)) {
@@ -571,13 +574,13 @@ func (c *AmbientContext) mutateIn(tx *specserver.Tx, fn func(st *acState, events
 	stored := c.storedValues(next)
 	c.mu.Unlock()
 
-	_ = setIn(c.srv, tx, contract.OriginHostSet, attrs(stored)) // equal values report nothing
+	_ = setIn(ctx, c.srv, tx, contract.OriginHostSet, attrs(stored)) // equal values report nothing
 	if len(marked) > 0 {
-		_ = markIn(c.srv, tx, marked...)
+		_ = markIn(ctx, c.srv, tx, marked...)
 	}
 	for _, e := range events {
 		if c.Emits(e.id) {
-			_ = c.srv.EmitEvent(e.id, e.data)
+			_ = c.srv.EmitEvent(ctx, e.id, e.data)
 		}
 	}
 	return nil
@@ -585,8 +588,9 @@ func (c *AmbientContext) mutateIn(tx *specserver.Tx, fn func(st *acState, events
 
 // rearmLocked arms the timer at the earliest end of a detection or of the
 // object count, or stops it when there is none (UpdateEventTimeout,
-// :649-681; FindEarliestEndTimestamp, :822-842).
-func (c *AmbientContext) rearmLocked() {
+// :649-681; FindEarliestEndTimestamp, :822-842). The expiry runs under
+// ctx without its cancellation: the context of the change that armed it.
+func (c *AmbientContext) rearmLocked(ctx context.Context) {
 	c.gen++
 	if c.timer != nil {
 		c.timer.Stop()
@@ -604,15 +608,15 @@ func (c *AmbientContext) rearmLocked() {
 	if earliest.IsZero() {
 		return
 	}
-	gen := c.gen
-	c.timer = c.clock.AfterFunc(max(earliest.Sub(c.clock.Now()), 0), func() { c.timerFired(gen) })
+	gen, armed := c.gen, context.WithoutCancel(ctx)
+	c.timer = c.clock.AfterFunc(max(earliest.Sub(c.clock.Now()), 0), func() { c.timerFired(armed, gen) })
 }
 
 // timerFired removes the expired detections and the expired object count
 // and updates the detection attributes. Mirrors chip TimerFired
 // (.cpp:498-509) and RemoveExpiredItems (:792-820).
-func (c *AmbientContext) timerFired(gen uint64) {
-	_ = c.mutate(func(st *acState, events *[]event) error {
+func (c *AmbientContext) timerFired(ctx context.Context, gen uint64) {
+	_ = c.mutate(ctx, func(st *acState, events *[]event) error {
 		if gen != c.gen || (len(st.detections) == 0 && st.count == 0) { // :500
 			return errStale
 		}
@@ -683,12 +687,16 @@ func sameDetection(a, b def.AmbientContextTypeStruct) bool {
 // SimultaneousDetectionLimit the oldest detections make room. Mirrors chip
 // AddDetection (.cpp:205-301) with IsSupportedEvent (:780-790) and
 // SendDetectStartEvent (:558-564).
-func (c *AmbientContext) AddDetection(d def.AmbientContextTypeStruct) error {
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers and events see it, and the call is not abortable.
+func (c *AmbientContext) AddDetection(ctx context.Context, d def.AmbientContextTypeStruct) error {
+	ctx = hostcall.Enter(ctx)
 	tags := deref(d.AmbientContextSensed)
 	if len(tags) == 0 || len(tags) > maxACSensed { // :208
 		return invalid("a detection of %d tags, want 1..%d", len(tags), maxACSensed)
 	}
-	return c.mutate(func(st *acState, events *[]event) error {
+	return c.mutate(ctx, func(st *acState, events *[]event) error {
 		for _, t := range tags { // :209, :780-790
 			if !slices.ContainsFunc(st.supported, func(s def.Semtag) bool { return s.NamespaceId == t.NamespaceId && s.Tag == t.Tag }) {
 				return fmt.Errorf("%w: tag %d/%d is not in AmbientContextTypeSupported", ErrNotSupported, t.NamespaceId, t.Tag)
@@ -735,14 +743,17 @@ func (c *AmbientContext) AddDetection(d def.AmbientContextTypeStruct) error {
 // threshold, and AmbientContextDetectStarted carries the count; the same
 // count again changes nothing. Mirrors chip SetObjectCount (.cpp:369-385)
 // and SendDetectStartEvent (:566-582).
-func (c *AmbientContext) SetObjectCount(count uint16) error {
+//
+// ctx is the host's, entered as [AmbientContext.AddDetection] enters it.
+func (c *AmbientContext) SetObjectCount(ctx context.Context, count uint16) error {
+	ctx = hostcall.Enter(ctx)
 	if !c.HasFeature(def.FeatureObjectCounting) || !c.HasFeature(def.FeatureObjectIdentification) { // :371
 		return fmt.Errorf("%w: ObjectCount needs OC and OI", ErrNotSupported)
 	}
 	if count < minObjectCount { // :373
 		return invalid("ObjectCount %d below %d", count, minObjectCount)
 	}
-	return c.mutate(func(st *acState, events *[]event) error {
+	return c.mutate(ctx, func(st *acState, events *[]event) error {
 		if st.count == count { // :374
 			return errStale
 		}
@@ -768,8 +779,10 @@ func (c *AmbientContext) SetObjectCount(count uint16) error {
 // newest detections kept (:387-418) and PredictedActivity
 // (:468-478). The detections and the attributes derived from them are the
 // server's ([specserver.ErrNotHeld]); ObjectCount is [AmbientContext.SetObjectCount].
-// All or nothing, in that order.
-func (c *AmbientContext) SetAttributes(patch specserver.Patch) error {
+// All or nothing, in that order. ctx is the host's, entered as
+// [AmbientContext.AddDetection] enters it.
+func (c *AmbientContext) SetAttributes(ctx context.Context, patch specserver.Patch) error {
+	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		if !c.Serves(id) {
@@ -784,9 +797,9 @@ func (c *AmbientContext) SetAttributes(patch specserver.Patch) error {
 	}
 	// One set, one commit: the stores collect in tx, told once when the
 	// set closes it (F-db91886c-10).
-	tx := c.srv.Begin()
+	tx := c.srv.Begin(ctx)
 	defer tx.Commit()
-	return c.mutateIn(tx, func(st *acState, _ *[]event) error {
+	return c.mutateIn(ctx, tx, func(st *acState, _ *[]event) error {
 		for _, id := range []datatype.AttributeID{
 			def.AttrHoldTimeLimits, def.AttrHoldTime, def.AttrAmbientContextTypeSupported,
 			def.AttrObjectCountConfig, def.AttrSimultaneousDetectionLimit, def.AttrPredictedActivity,
@@ -898,8 +911,9 @@ func (c *AmbientContext) ObjectCountConfig() def.ObjectCountConfigStruct {
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (c *AmbientContext) MatterDataVersion() datatype.DataVersion { return c.srv.MatterDataVersion() }
 
-// OnAttributeChange implements [contract.AttributeChangeNotifier].
-func (c *AmbientContext) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+// OnAttributeChange implements [contract.AttributeChangeNotifier]: cb gets
+// the change's context without its cancellation.
+func (c *AmbientContext) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return c.srv.OnAttributeChange(cb)
 }
 

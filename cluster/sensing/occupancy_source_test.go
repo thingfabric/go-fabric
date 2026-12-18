@@ -30,7 +30,7 @@ func (*occupancyReading) MatterMeasurementClass() contract.MeasurementClass {
 	return contract.MeasurementOccupancy
 }
 
-func (r *occupancyReading) MatterBoolValue() (value, observed bool) {
+func (r *occupancyReading) MatterBoolValue(_ context.Context) (value, observed bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.value, r.ok
@@ -58,7 +58,8 @@ func (r *occupancyReading) live() int {
 // notifyingReading is an occupancyReading that notifies.
 type notifyingReading struct{ *occupancyReading }
 
-func (r notifyingReading) OnMatterValueChanged(cb func()) func() {
+func (r notifyingReading) OnMatterValueChanged(notify func(context.Context)) func() {
+	cb := func() { notify(context.Background()) }
 	r.mu.Lock()
 	if r.cbs == nil {
 		r.cbs = map[int]func(){}
@@ -84,7 +85,7 @@ type sourceEvents struct {
 	n  int
 }
 
-func (e *sourceEvents) MatterEmitEvent(datatype.EndpointNumber, datatype.ClusterID, datatype.EventID, any, contract.EventPriority) {
+func (e *sourceEvents) MatterEmitEvent(context.Context, datatype.EndpointNumber, datatype.ClusterID, datatype.EventID, any, contract.EventPriority) {
 	e.mu.Lock()
 	e.n++
 	e.mu.Unlock()
@@ -194,7 +195,7 @@ func TestOccupancySourceNotifiesWhileStoring(t *testing.T) {
 	r := notifyingReading{&occupancyReading{ok: true}}
 	o, _ := sourcedOccupancy(t, r)
 	once := sync.Once{}
-	o.OnAttributeChange(func(contract.Change) {
+	o.OnAttributeChange(func(context.Context, contract.Change) {
 		once.Do(func() { r.set(false, true) }) // the reading moves back while the first store reports
 	})
 	if err := o.MatterStart(context.Background()); err != nil {
@@ -232,7 +233,7 @@ func TestOccupancySourcePanickingStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	panics := true
-	o.OnAttributeChange(func(contract.Change) {
+	o.OnAttributeChange(func(context.Context, contract.Change) {
 		if panics {
 			panics = false
 			panic("listener")
@@ -253,7 +254,8 @@ func TestOccupancySourcePanickingStore(t *testing.T) {
 // unsubscribes asynchronously, still arrives after MatterClose.
 type stickyReading struct{ *occupancyReading }
 
-func (r stickyReading) OnMatterValueChanged(cb func()) func() {
+func (r stickyReading) OnMatterValueChanged(notify func(context.Context)) func() {
+	cb := func() { notify(context.Background()) }
 	r.mu.Lock()
 	if r.cbs == nil {
 		r.cbs = map[int]func(){}

@@ -26,7 +26,7 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 	t.Run("instantiates", func(t *testing.T) {
 		o, _ := newOcc(t, sensing.OccupancyConfig{Features: occdef.FeatureRadar, Clock: newFake()})
 		pir := occdef.OccupancySensorTypeEnumPir
-		if err := wrapseam.Wrap[occdef.Server](o).Set(occdef.Patch{OccupancySensorType: &pir}); err != nil {
+		if err := wrapseam.Wrap[occdef.Server](o).Set(context.Background(), occdef.Patch{OccupancySensorType: &pir}); err != nil {
 			t.Fatal(err)
 		}
 	})
