@@ -98,6 +98,7 @@ nav:
       - Persistence: guides/persistence.md
       - Observability: guides/observability.md
       - Diagnostic reports: guides/diagnostic-reports.md
+      - Troubleshooting: guides/troubleshooting.md
       - Intermittently connected devices: guides/icd.md
       - Limits: guides/limits.md
       - Operations: guides/operations.md
