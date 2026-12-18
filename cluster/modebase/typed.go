@@ -4,6 +4,7 @@
 package modebase
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"slices"
@@ -26,8 +27,9 @@ var (
 // SetAttributes implements [specserver.AttributeSetter]: the host's own change,
 // all or nothing. CurrentMode follows [Server.SetCurrentMode] (a supported
 // mode, [ErrUnsupportedMode] otherwise); SupportedModes is the
-// configuration's ([specserver.ErrNotHeld]).
-func (s *Server) SetAttributes(patch specserver.Patch) error {
+// configuration's ([specserver.ErrNotHeld]). ctx is the host's, entered as
+// [Server.SetCurrentMode] enters it.
+func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) error {
 	values := patch.AttributeValues()
 	var mode uint8
 	set := false
@@ -45,5 +47,5 @@ func (s *Server) SetAttributes(patch specserver.Patch) error {
 	if !set {
 		return nil
 	}
-	return s.SetCurrentMode(mode)
+	return s.SetCurrentMode(ctx, mode)
 }
