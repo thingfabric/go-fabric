@@ -48,12 +48,14 @@ func TestParityMatterJS_WindowCoveringSetNullPosition(t *testing.T) {
 	t.Parallel()
 	s := typedCovering(t)
 	var changes [][]datatype.AttributeID
-	unsubscribe := s.OnChanged(func(_ wcdef.State, change contract.Change) { changes = append(changes, change.Attributes) })
+	unsubscribe := s.OnChanged(func(_ context.Context, _ wcdef.State, change contract.Change) {
+		changes = append(changes, change.Attributes)
+	})
 	defer unsubscribe()
-	if err := s.Set(wcdef.Patch{CurrentPositionLiftPercent100ths: new(spec.NullOf[uint16]())}); err != nil {
+	if err := s.Set(context.Background(), wcdef.Patch{CurrentPositionLiftPercent100ths: new(spec.NullOf[uint16]())}); err != nil {
 		t.Fatalf("a null current position: %v", err)
 	}
-	st := s.Get()
+	st := s.Get(context.Background())
 	if st.CurrentPositionLiftPercent100ths != nil || st.CurrentPositionLiftPercentage != nil {
 		t.Errorf("after null: 100ths %v, percentage %v, want both null", st.CurrentPositionLiftPercent100ths, st.CurrentPositionLiftPercentage)
 	}
@@ -65,7 +67,7 @@ func TestParityMatterJS_WindowCoveringSetNullPosition(t *testing.T) {
 		t.Errorf("changes %v, want [%v]", changes, want)
 	}
 	// Null again changes nothing.
-	if err := s.Set(wcdef.Patch{CurrentPositionLiftPercent100ths: new(spec.NullOf[uint16]())}); err != nil {
+	if err := s.Set(context.Background(), wcdef.Patch{CurrentPositionLiftPercent100ths: new(spec.NullOf[uint16]())}); err != nil {
 		t.Fatal(err)
 	}
 	if len(changes) != 1 {
@@ -112,7 +114,7 @@ func TestParityMatterJS_WindowCoveringUnknownPosition(t *testing.T) {
 			}
 		}
 		lift := uint16(2550)
-		srv.SetCurrentPosition(&lift, nil)
+		srv.SetCurrentPosition(context.Background(), &lift, nil)
 		if c, p, g := readPositions(srv, false); c != uint16(2550) || p != uint8(25) || g != nil {
 			t.Errorf("after the report: current %v, percentage %v, target %v, want 2550, 25, null", c, p, g)
 		}
@@ -120,7 +122,7 @@ func TestParityMatterJS_WindowCoveringUnknownPosition(t *testing.T) {
 			t.Errorf("the tilt axis no report reached: current %v, percentage %v, want null", c, p)
 		}
 		target := uint16(0)
-		srv.SetTargetPosition(nil, &target)
+		srv.SetTargetPosition(context.Background(), nil, &target)
 		if _, _, g := readPositions(srv, true); g != uint16(0) {
 			t.Errorf("a reported tilt target reads %v, want 0", g)
 		}
