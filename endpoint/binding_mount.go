@@ -112,6 +112,8 @@ func mountBinding(ep *Endpoint, inner []contract.ClusterServer) []contract.Clust
 
 // bindingServer returns (lazily creating) the endpoint identity's Binding
 // server, the one [mountBinding] mounts.
+//
+//nolint:contextcheck // assembly-time construction with the zero config: nothing is restored, no request is behind it
 func (s *endpointState) bindingServer() *mattercore.Binding {
 	s.mu.Lock()
 	defer s.mu.Unlock()

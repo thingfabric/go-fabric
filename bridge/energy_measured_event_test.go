@@ -22,7 +22,7 @@ import (
 // fakeMeter is an electrical sensor channel with an energy counter (Wh).
 type fakeMeter struct {
 	mu       sync.Mutex
-	cbs      []func()
+	cbs      []func(context.Context)
 	energy   float64
 	observed bool
 	power    float64
@@ -34,31 +34,33 @@ type fakeMeter struct {
 func (*fakeMeter) MatterMeasurementClass() contract.MeasurementClass {
 	return contract.MeasurementElectrical
 }
-func (*fakeMeter) Current() (float64, bool)   { return 0, false }
-func (*fakeMeter) Frequency() (float64, bool) { return 0, false }
-func (*fakeMeter) HasEnergy() bool            { return true }
+func (*fakeMeter) Current(context.Context) (float64, bool)   { return 0, false }
+func (*fakeMeter) Frequency(context.Context) (float64, bool) { return 0, false }
+func (*fakeMeter) HasEnergy() bool                           { return true }
 
-func (m *fakeMeter) Voltage() (float64, bool) {
+func (m *fakeMeter) Voltage(context.Context) (float64, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.voltage, m.volted
 }
 
-func (m *fakeMeter) Energy() (float64, bool) {
+func (m *fakeMeter) Energy(context.Context) (float64, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.energy, m.observed
 }
 
-func (m *fakeMeter) ActivePower() (float64, bool) {
+func (m *fakeMeter) ActivePower(context.Context) (float64, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.power, m.powered
 }
 
-func (m *fakeMeter) MatterFloatValue() (float64, bool) { return m.ActivePower() }
+func (m *fakeMeter) MatterFloatValue(context.Context) (float64, bool) {
+	return m.ActivePower(context.Background())
+}
 
-func (m *fakeMeter) OnMatterValueChanged(cb func()) func() {
+func (m *fakeMeter) OnMatterValueChanged(cb func(context.Context)) func() {
 	m.mu.Lock()
 	m.cbs = append(m.cbs, cb)
 	m.mu.Unlock()
@@ -88,10 +90,10 @@ func (m *fakeMeter) setVoltage(v float64) {
 
 func (m *fakeMeter) notify() {
 	m.mu.Lock()
-	cbs := append([]func(){}, m.cbs...)
+	cbs := append([]func(context.Context){}, m.cbs...)
 	m.mu.Unlock()
 	for _, cb := range cbs {
-		cb()
+		cb(context.Background())
 	}
 }
 

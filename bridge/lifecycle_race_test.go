@@ -228,7 +228,7 @@ type gatedContact struct {
 	entered, release chan struct{}
 }
 
-func (s *gatedContact) OnMatterValueChanged(fn func()) func() {
+func (s *gatedContact) OnMatterValueChanged(fn func(context.Context)) func() {
 	if s.armed.CompareAndSwap(true, false) {
 		close(s.entered)
 		<-s.release

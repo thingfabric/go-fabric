@@ -176,7 +176,14 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 // only on success (src/app/EventManagement.cpp:468-469, :473-478, :479-483
 // at 6170af84); matter.js encodes at report time instead (#625,
 // notes/parity/by_design.md).
-func (b *Bridge) EmitEvent(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
+//
+// ctx is the context of the work that emits the event
+// ([contract.EventEmitter]). No value of it decides anything here, and
+// the event is encoded, appended to the log and fanned out whatever
+// becomes of it; the [Bridge.SetOnEvent] hook sees it without its
+// cancellation and deadline (a nil ctx as the run's values). The report
+// goes out under the subscription's own context.
+func (b *Bridge) EmitEvent(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
 	if data != nil {
 		if _, err := encodeValueIsolated(im.AttributeValue{Value: data}); err != nil {
 			logEncodeFailure(b.logger, "matter.event.encode_failed", err,
@@ -205,7 +212,7 @@ func (b *Bridge) EmitEvent(endpoint datatype.EndpointNumber, cluster datatype.Cl
 	m := b.subscriptionManagerLocked()
 	rec = b.recordAndFanOut(m, rec)
 	if hook := b.onEvent.Load(); hook != nil {
-		(*hook)(rec)
+		(*hook)(b.hookContext(ctx), rec)
 	}
 }
 
@@ -238,8 +245,8 @@ func (b *Bridge) fanOutLocked(m *subscription.Manager, rec im.EventRecord) im.Ev
 // MatterEmitEvent is an alias of [Bridge.EmitEvent] satisfying
 // [contract.EventEmitter] — the cluster-side hook signature
 // the bridge passes to model-side receivers via SetMatterEventEmitter.
-func (b *Bridge) MatterEmitEvent(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
-	b.EmitEvent(endpoint, cluster, event, data, priority)
+func (b *Bridge) MatterEmitEvent(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
+	b.EmitEvent(ctx, endpoint, cluster, event, data, priority)
 }
 
 // readAuthorizedResults runs dispatcher.Read for path and returns only
@@ -392,7 +399,9 @@ func (e *electricalEnergyEvents) read() (int64, bool) {
 // check emits CumulativeEnergyMeasured when CumulativeEnergyImported
 // changed: read, compare, remember and emit under e.mu. A reading that becomes null emits
 // nothing and is not remembered, as connectedhomeip skips a null snapshot.
-func (e *electricalEnergyEvents) check() {
+// ctx is the notification's: the event is emitted under it; the reading
+// takes nothing from it.
+func (e *electricalEnergyEvents) check(ctx context.Context) {
 	if e == nil {
 		return
 	}
@@ -405,7 +414,7 @@ func (e *electricalEnergyEvents) check() {
 	changed := e.last == nil || *e.last != v
 	e.last = &v
 	if changed {
-		e.b.MatterEmitEvent(e.ep.ID, eemdef.ClusterID, eemdef.EventCumulativeEnergyMeasured,
+		e.b.MatterEmitEvent(ctx, e.ep.ID, eemdef.ClusterID, eemdef.EventCumulativeEnergyMeasured,
 			eemdef.CumulativeEnergyMeasuredEvent{EnergyImported: &eemdef.EnergyMeasurementStruct{Energy: v}}, contract.EventPriorityInfo)
 	}
 }

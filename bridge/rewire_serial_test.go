@@ -28,7 +28,7 @@ type gatedMeter struct {
 	onRegister func()
 }
 
-func (g *gatedMeter) OnMatterValueChanged(cb func()) func() {
+func (g *gatedMeter) OnMatterValueChanged(cb func(context.Context)) func() {
 	g.gmu.Lock()
 	hook := g.onRegister
 	g.onRegister = nil

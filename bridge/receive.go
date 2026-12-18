@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -746,7 +747,7 @@ func (b *Bridge) notifySessionActivity(sessionID datatype.SessionID, rx bool) {
 //     `Bridge.checkTimedGate` per Matter §8.7.
 func (b *Bridge) handleIMOpcode(ctx context.Context, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte) error {
 	b.load.imReceived.Add(1)
-	b.count(contract.MetricIMReceived)
+	b.count(ctx, contract.MetricIMReceived)
 	switch classifyIMOpcode(proto.Opcode, requestHdr.SessionType, requestHdr.SessionID) {
 	case imGateProceed:
 		if b.unsolicitedRequest(src, requestHdr, proto) {
@@ -924,13 +925,15 @@ func (b *Bridge) timedWindowRunning(sessionID datatype.SessionID, exchangeID dat
 // (contract.AttributeChangeNotifier): the bridge advances its DataVersion
 // and marks the attribute for the subscriptions. It reports false when no
 // bridged endpoint has the id; a refused store serves nothing, reports
-// nothing and is returned (R2-P5-apidev-16, decision 226).
-func (b *Bridge) NotifyEndpointNodeLabel(endpointID datatype.EndpointNumber, label string) (bool, error) {
+// nothing and is returned (R2-P5-apidev-16, decision 226). ctx is the
+// host's, entered as every host setter enters it (not abortable, module
+// request values masked); the store and the change's listeners see it.
+func (b *Bridge) NotifyEndpointNodeLabel(ctx context.Context, endpointID datatype.EndpointNumber, label string) (bool, error) {
 	ep := b.bridgedEndpoint(endpointID)
 	if ep == nil {
 		return false, nil
 	}
-	return true, ep.SetNodeLabel(label)
+	return true, ep.SetNodeLabel(ctx, label)
 }
 
 // NotifyEndpointHostName gives the bridged endpoint with id endpointID the
@@ -938,13 +941,14 @@ func (b *Bridge) NotifyEndpointNodeLabel(endpointID datatype.EndpointNumber, lab
 // persisted nowhere, served as the NodeLabel while no label is written.
 // When it is served, the cluster's server reports the change, as for a
 // rename; a written label keeps winning and nothing is reported. It
-// reports false when no bridged endpoint has the id.
-func (b *Bridge) NotifyEndpointHostName(endpointID datatype.EndpointNumber, name string) bool {
+// reports false when no bridged endpoint has the id. ctx is the host's,
+// entered as every host setter enters it; the change's listeners see it.
+func (b *Bridge) NotifyEndpointHostName(ctx context.Context, endpointID datatype.EndpointNumber, name string) bool {
 	ep := b.bridgedEndpoint(endpointID)
 	if ep == nil {
 		return false
 	}
-	ep.SetHostName(name)
+	ep.SetHostName(ctx, name)
 	return true
 }
 
@@ -1112,10 +1116,13 @@ var ErrUnknownDevice = errors.New("bridge: no bridged endpoint has the device ke
 // BridgedDeviceBasicInformationServer.increaseConfigurationVersion called
 // standalone: not enabled is an error before the change
 // (BridgedDeviceBasicInformationServer.ts:65-70 at db91886c), and the
-// bridge's version is raised too (:79-88) — TC-BRBINFO-3.2.
-func (b *Bridge) IncreaseConfigurationVersion(device endpoint.DeviceKey) (ConfigurationVersions, error) {
-	return b.IncreaseNodeConfigurationVersionWith(func(c *ConfigurationChange) error {
-		_, err := c.IncreaseConfigurationVersion(device)
+// bridge's version is raised too (:79-88) — TC-BRBINFO-3.2. ctx is the
+// host's, entered as every host setter enters it (not abortable, module
+// request values masked); the changes' listeners see it.
+func (b *Bridge) IncreaseConfigurationVersion(ctx context.Context, device endpoint.DeviceKey) (ConfigurationVersions, error) {
+	ctx = hostcall.Enter(ctx)
+	return b.IncreaseNodeConfigurationVersionWith(ctx, func(c *ConfigurationChange) error {
+		_, err := c.IncreaseConfigurationVersion(ctx, device)
 		return err
 	})
 }
@@ -1136,8 +1143,10 @@ type ConfigurationChange struct {
 // refuses as [Bridge.IncreaseConfigurationVersion] does, before anything is
 // raised. Mirrors matter.js BridgedDeviceBasicInformationServer.ts:72-79
 // at db91886c (the change first, one increment; no root increment under a
-// shared context).
-func (c *ConfigurationChange) IncreaseConfigurationVersion(device endpoint.DeviceKey) (map[datatype.EndpointNumber]uint32, error) {
+// shared context). ctx is the host's, entered as every host setter
+// enters it; the changes' listeners see it.
+func (c *ConfigurationChange) IncreaseConfigurationVersion(ctx context.Context, device endpoint.DeviceKey) (map[datatype.EndpointNumber]uint32, error) {
+	ctx = hostcall.Enter(ctx)
 	var eps []*endpoint.Endpoint
 	if topo := c.b.Topology(); topo != nil && !device.IsZero() {
 		eps = topo.Device(device)
@@ -1155,7 +1164,7 @@ func (c *ConfigurationChange) IncreaseConfigurationVersion(device endpoint.Devic
 		// The server reports the change: the bridge advances the
 		// cluster's DataVersion and marks the attribute
 		// (wireAttributeNotifiers).
-		v, err := ep.IncreaseConfigurationVersion()
+		v, err := ep.IncreaseConfigurationVersion(ctx)
 		if err != nil {
 			return raised, fmt.Errorf("bridge: endpoint %d: %w", ep.ID, err)
 		}
@@ -1174,8 +1183,12 @@ func (c *ConfigurationChange) IncreaseConfigurationVersion(device endpoint.Devic
 // error. A nil change raises the node's version alone. Mirrors matter.js
 // BasicInformationServer.increaseConfigurationVersion
 // (BasicInformationServer.ts:132-138 at db91886c: the callback first, the
-// increment afterwards).
-func (b *Bridge) IncreaseNodeConfigurationVersionWith(change func(*ConfigurationChange) error) (ConfigurationVersions, error) {
+// increment afterwards). ctx is the host's, entered as every host setter
+// enters it (not abortable, module request values masked): the node's
+// raise and its listeners see it; change raises the devices' versions
+// under the context it hands [ConfigurationChange.IncreaseConfigurationVersion].
+func (b *Bridge) IncreaseNodeConfigurationVersionWith(ctx context.Context, change func(*ConfigurationChange) error) (ConfigurationVersions, error) {
+	ctx = hostcall.Enter(ctx)
 	out := ConfigurationVersions{Bridged: map[datatype.EndpointNumber]uint32{}}
 	if b == nil {
 		return out, nil
@@ -1185,7 +1198,7 @@ func (b *Bridge) IncreaseNodeConfigurationVersionWith(change func(*Configuration
 			return out, err
 		}
 	}
-	out.Node = b.IncreaseNodeConfigurationVersion()
+	out.Node = b.IncreaseNodeConfigurationVersion(ctx)
 	return out, nil
 }
 
@@ -1194,8 +1207,10 @@ func (b *Bridge) IncreaseNodeConfigurationVersionWith(change func(*Configuration
 // way controllers should detect — reports it to subscribers and returns the
 // new value for the host to persist. Zero when no BasicInformation server is
 // attached to the root endpoint. Mirrors matter.js
-// BasicInformationServer.increaseConfigurationVersion.
-func (b *Bridge) IncreaseNodeConfigurationVersion() uint32 {
+// BasicInformationServer.increaseConfigurationVersion. ctx is the host's,
+// entered as every host setter enters it; the change's listeners see it.
+func (b *Bridge) IncreaseNodeConfigurationVersion(ctx context.Context) uint32 {
+	ctx = hostcall.Enter(ctx)
 	if b == nil {
 		return 0
 	}
@@ -1209,7 +1224,7 @@ func (b *Bridge) IncreaseNodeConfigurationVersion() uint32 {
 	}
 	for _, srv := range endpoint.ClusterServers(root) {
 		if bi, ok := srv.(contract.ConfigurationVersionServer); ok && srv.MatterDescribe().ID == bidef.ClusterID {
-			v := bi.IncreaseConfigurationVersion()
+			v := bi.IncreaseConfigurationVersion(ctx)
 			markConfigurationVersionDirty(b.subscriptionManagerLocked(), 0, bidef.ClusterID)
 			return v
 		}

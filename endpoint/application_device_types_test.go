@@ -47,7 +47,7 @@ type flowReading struct{}
 func (flowReading) MatterMeasurementClass() contract.MeasurementClass {
 	return contract.MeasurementFlow
 }
-func (flowReading) MatterFloatValue() (float64, bool) { return 1.5, true }
+func (flowReading) MatterFloatValue(context.Context) (float64, bool) { return 1.5, true }
 
 // applicationDeviceCase is one device type and what the host supplies.
 type applicationDeviceCase struct {
@@ -142,12 +142,12 @@ func assertMandatoryClusterSet(t *testing.T, ep *Endpoint, deviceType datatype.D
 // smokeReading is a host smoke/CO alarm's state port.
 type smokeReading struct{}
 
-func (smokeReading) SmokeCOState() smokedef.State { return smokedef.State{} }
+func (smokeReading) SmokeCOState(context.Context) smokedef.State { return smokedef.State{} }
 
 // fanReading is a host fan's port.
 type fanReading struct{}
 
-func (fanReading) FanState() fandef.State                               { return fandef.State{} }
+func (fanReading) FanState(context.Context) fandef.State                { return fandef.State{} }
 func (fanReading) ApplyFanSettings(context.Context, fandef.Patch) error { return nil }
 
 func fanServer(dt uint16) contract.ClusterServer {
@@ -161,7 +161,7 @@ func fanServer(dt uint16) contract.ClusterServer {
 // pumpReading is a host pump's port.
 type pumpReading struct{}
 
-func (pumpReading) PumpState() pumpdef.State                                          { return pumpdef.State{} }
+func (pumpReading) PumpState(context.Context) pumpdef.State                           { return pumpdef.State{} }
 func (pumpReading) SetOperationMode(context.Context, pumpdef.OperationModeEnum) error { return nil }
 
 // applianceServer is the OperationalState server a washer, dryer or

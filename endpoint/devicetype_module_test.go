@@ -82,17 +82,22 @@ func TestApplicationDeviceTypesMeetTheirDeviceTypeRequirements(t *testing.T) {
 // measurementSource answers every measurement kind's source interfaces.
 type measurementSource struct{ class contract.MeasurementClass }
 
-func (m measurementSource) MatterMeasurementClass() contract.MeasurementClass { return m.class }
-func (measurementSource) MatterFloatValue() (float64, bool)                   { return 1, true }
-func (measurementSource) MatterBoolValue() (value, observed bool)             { return true, true }
-func (measurementSource) ActivePower() (float64, bool)                        { return 1, true }
-func (measurementSource) Voltage() (float64, bool)                            { return 230, true }
-func (measurementSource) Current() (float64, bool)                            { return 1, true }
-func (measurementSource) Frequency() (float64, bool)                          { return 50, true }
-func (measurementSource) Energy() (float64, bool)                             { return 1, true }
-func (measurementSource) HasEnergy() bool                                     { return true }
-func (measurementSource) MatterSwitchPositions() uint8                        { return 2 }
-func (measurementSource) MatterSwitchSupportsLongPress() bool                 { return true }
+func (m measurementSource) MatterMeasurementClass() contract.MeasurementClass    { return m.class }
+func (measurementSource) MatterFloatValue(context.Context) (float64, bool)       { return 1, true }
+func (measurementSource) MatterBoolValue(context.Context) (value, observed bool) { return true, true }
+
+func (measurementSource) ActivePower(context.Context) (float64, bool) { return 1, true }
+
+func (measurementSource) Voltage(context.Context) (float64, bool) { return 230, true }
+
+func (measurementSource) Current(context.Context) (float64, bool) { return 1, true }
+
+func (measurementSource) Frequency(context.Context) (float64, bool) { return 50, true }
+
+func (measurementSource) Energy(context.Context) (float64, bool) { return 1, true }
+func (measurementSource) HasEnergy() bool                        { return true }
+func (measurementSource) MatterSwitchPositions() uint8           { return 2 }
+func (measurementSource) MatterSwitchSupportsLongPress() bool    { return true }
 
 // MatterSoilMoistureLimits makes the source a measurement.SoilMoistureSource:
 // the SoilMoisture kind mounts nothing for a source without limits.

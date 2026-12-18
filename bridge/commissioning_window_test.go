@@ -39,7 +39,7 @@ func (f *fakePaseSessionCloser) ClosePaseSessions(_ context.Context) error {
 func TestCommissioningWindow_NewlyCreated_IsClosed(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()
-	snap := w.CurrentWindow()
+	snap := w.CurrentWindow(context.Background())
 	if snap.Status != admdef.CommissioningWindowStatusWindowNotOpen {
 		t.Errorf("Status = %v, want Closed", snap.Status)
 	}
@@ -60,7 +60,7 @@ func TestCommissioningWindow_OpenWindow_Valid_StatusBecomesEnhanced(t *testing.T
 	if err != nil {
 		t.Fatalf("OpenWindow(600s): unexpected error: %v", err)
 	}
-	snap := w.CurrentWindow()
+	snap := w.CurrentWindow(context.Background())
 	if snap.Status != admdef.CommissioningWindowStatusEnhancedWindowOpen {
 		t.Errorf("Status = %v, want Enhanced after OpenWindow", snap.Status)
 	}
@@ -174,7 +174,7 @@ func TestCommissioningWindow_RevokeWindow_OnClosedWindow_IsIdempotent(t *testing
 		t.Errorf("RevokeWindow on closed window: unexpected error: %v", err)
 	}
 	// Still closed.
-	if snap := w.CurrentWindow(); snap.Status != admdef.CommissioningWindowStatusWindowNotOpen {
+	if snap := w.CurrentWindow(context.Background()); snap.Status != admdef.CommissioningWindowStatusWindowNotOpen {
 		t.Errorf("Status after RevokeWindow on closed = %v, want Closed", snap.Status)
 	}
 }
@@ -190,7 +190,7 @@ func TestCommissioningWindow_RevokeWindow_OnOpenWindow_StatusReturnsToClosed(t *
 	if err := w.RevokeWindow(context.Background()); err != nil {
 		t.Fatalf("RevokeWindow: unexpected error: %v", err)
 	}
-	snap := w.CurrentWindow()
+	snap := w.CurrentWindow(context.Background())
 	if snap.Status != admdef.CommissioningWindowStatusWindowNotOpen {
 		t.Errorf("Status after RevokeWindow = %v, want Closed", snap.Status)
 	}
@@ -439,7 +439,7 @@ func TestCommissioningWindow_PaseSessionCloser_ErrorDoesNotAbortRevoke(t *testin
 	if err := w.RevokeWindow(context.Background()); err != nil {
 		t.Errorf("RevokeWindow: unexpected error %v — session-close failure must not abort revoke", err)
 	}
-	if snap := w.CurrentWindow(); snap.Status != admdef.CommissioningWindowStatusWindowNotOpen {
+	if snap := w.CurrentWindow(context.Background()); snap.Status != admdef.CommissioningWindowStatusWindowNotOpen {
 		t.Errorf("Status after revoke with session-close error = %v, want Closed", snap.Status)
 	}
 }
@@ -458,7 +458,7 @@ func TestCommissioningWindow_IsBasicWindow_StatusBasic(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("OpenWindow: %v", err)
 	}
-	snap := w.CurrentWindow()
+	snap := w.CurrentWindow(context.Background())
 	if snap.Status != admdef.CommissioningWindowStatusBasicWindowOpen {
 		t.Errorf("Status = %v, want CommissioningWindowStatusBasicWindowOpen (2)", snap.Status)
 	}
@@ -476,7 +476,7 @@ func TestCommissioningWindow_IsBasicWindowFalse_StatusEnhanced(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("OpenWindow: %v", err)
 	}
-	snap := w.CurrentWindow()
+	snap := w.CurrentWindow(context.Background())
 	if snap.Status != admdef.CommissioningWindowStatusEnhancedWindowOpen {
 		t.Errorf("Status = %v, want CommissioningWindowStatusEnhancedWindowOpen (1)", snap.Status)
 	}
@@ -497,7 +497,7 @@ func TestCommissioningWindow_IsBasicWindow_ClearedOnRevoke(t *testing.T) {
 	_ = w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
 	})
-	if snap := w.CurrentWindow(); snap.Status != admdef.CommissioningWindowStatusEnhancedWindowOpen {
+	if snap := w.CurrentWindow(context.Background()); snap.Status != admdef.CommissioningWindowStatusEnhancedWindowOpen {
 		t.Errorf("Status after revoke+reopen = %v, want Enhanced", snap.Status)
 	}
 }
@@ -518,7 +518,7 @@ func TestCommissioningWindow_AdminFabric_StoredFromParams(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("OpenWindow: %v", err)
 	}
-	snap := w.CurrentWindow()
+	snap := w.CurrentWindow(context.Background())
 	if snap.AdminFabricIsNull {
 		t.Error("AdminFabricIsNull = true, want false when AdminFabricIndex was provided")
 	}
@@ -546,7 +546,7 @@ func TestCommissioningWindow_AdminFabric_ZeroIsNull(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("OpenWindow: %v", err)
 	}
-	snap := w.CurrentWindow()
+	snap := w.CurrentWindow(context.Background())
 	if !snap.AdminFabricIsNull {
 		t.Errorf("AdminFabricIsNull = false, want true when AdminFabricIndex=0")
 	}
@@ -566,7 +566,7 @@ func TestCommissioningWindow_AdminFabric_ClearedOnRevoke(t *testing.T) {
 		AdminVendorID:               0xABCD,
 	})
 	_ = w.RevokeWindow(context.Background())
-	snap := w.CurrentWindow()
+	snap := w.CurrentWindow(context.Background())
 	if snap.Status != admdef.CommissioningWindowStatusWindowNotOpen {
 		t.Errorf("Status = %v after revoke, want Closed", snap.Status)
 	}
@@ -720,11 +720,11 @@ func TestCommissioningWindow_FabricRemovedClearsTheAdminFabric(t *testing.T) {
 	}
 	before := fired.Load()
 	w.FabricRemoved(3)
-	if snap := w.CurrentWindow(); snap.AdminFabricIsNull || fired.Load() != before {
+	if snap := w.CurrentWindow(context.Background()); snap.AdminFabricIsNull || fired.Load() != before {
 		t.Fatal("another fabric's removal touched the window")
 	}
 	w.FabricRemoved(2)
-	snap := w.CurrentWindow()
+	snap := w.CurrentWindow(context.Background())
 	if !snap.AdminFabricIsNull || snap.Status == admdef.CommissioningWindowStatusWindowNotOpen || snap.AdminVendorIsNull {
 		t.Fatalf("after the admin fabric's removal: %+v, want AdminFabricIndex null, window open, vendor kept", snap)
 	}

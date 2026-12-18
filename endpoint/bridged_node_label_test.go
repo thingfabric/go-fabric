@@ -95,7 +95,7 @@ func TestBridgedNodeLabelWriteSticks(t *testing.T) {
 type labelFlow struct{}
 
 func (labelFlow) MatterMeasurementClass() contract.MeasurementClass { return contract.MeasurementFlow }
-func (labelFlow) MatterFloatValue() (float64, bool)                 { return 1.5, true }
+func (labelFlow) MatterFloatValue(context.Context) (float64, bool)  { return 1.5, true }
 
 // labelPersistence is an [endpoint.Persistence] that hands every saved
 // NodeLabel to save and keeps no scene table.

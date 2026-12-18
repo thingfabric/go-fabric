@@ -31,7 +31,7 @@ func TestIncreaseConfigurationVersionRaisesTheDeviceAndTheNode(t *testing.T) {
 		}
 		mustAttachRoot(t, b, []contract.ClusterServer{bi})
 
-		got, err := b.IncreaseConfigurationVersion(endpoint.DeviceKeyOf("MANYTMP"))
+		got, err := b.IncreaseConfigurationVersion(context.Background(), endpoint.DeviceKeyOf("MANYTMP"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -52,7 +52,7 @@ func TestIncreaseConfigurationVersionRaisesTheDeviceAndTheNode(t *testing.T) {
 		if v, _ := bi.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0018); v != uint32(2) {
 			t.Errorf("BasicInformation.ConfigurationVersion = %v, want 2", v)
 		}
-		none, err := b.IncreaseConfigurationVersion(endpoint.DeviceKeyOf("NO-SUCH-DEVICE"))
+		none, err := b.IncreaseConfigurationVersion(context.Background(), endpoint.DeviceKeyOf("NO-SUCH-DEVICE"))
 		if !errors.Is(err, ErrUnknownDevice) || len(none.Bridged) != 0 || none.Node != 0 {
 			t.Errorf("an unknown device: %+v, %v; want nothing raised and ErrUnknownDevice", none, err)
 		}
@@ -74,11 +74,11 @@ func TestIncreaseNodeConfigurationVersionWithRaisesTheNodeOnce(t *testing.T) {
 		}
 		mustAttachRoot(t, b, []contract.ClusterServer{bi})
 
-		got, err := b.IncreaseNodeConfigurationVersionWith(func(c *ConfigurationChange) error {
-			if raised, err := c.IncreaseConfigurationVersion(endpoint.DeviceKeyOf("MANYTMP")); err != nil || len(raised) != 30 {
+		got, err := b.IncreaseNodeConfigurationVersionWith(context.Background(), func(c *ConfigurationChange) error {
+			if raised, err := c.IncreaseConfigurationVersion(context.Background(), endpoint.DeviceKeyOf("MANYTMP")); err != nil || len(raised) != 30 {
 				t.Errorf("raised %d endpoints (%v), want 30", len(raised), err)
 			}
-			if raised, err := c.IncreaseConfigurationVersion(endpoint.DeviceKeyOf("NO-SUCH-DEVICE")); !errors.Is(err, ErrUnknownDevice) || len(raised) != 0 {
+			if raised, err := c.IncreaseConfigurationVersion(context.Background(), endpoint.DeviceKeyOf("NO-SUCH-DEVICE")); !errors.Is(err, ErrUnknownDevice) || len(raised) != 0 {
 				t.Errorf("an unknown device raised %v (%v)", raised, err)
 			}
 			return nil
@@ -86,11 +86,11 @@ func TestIncreaseNodeConfigurationVersionWithRaisesTheNodeOnce(t *testing.T) {
 		if err != nil || got.Node != 2 || len(got.Bridged) != 30 {
 			t.Errorf("grouped change = node %d, %d bridged, %v; want 2, 30", got.Node, len(got.Bridged), err)
 		}
-		if alone, _ := b.IncreaseNodeConfigurationVersionWith(nil); alone.Node != 3 || len(alone.Bridged) != 0 {
+		if alone, _ := b.IncreaseNodeConfigurationVersionWith(context.Background(), nil); alone.Node != 3 || len(alone.Bridged) != 0 {
 			t.Errorf("nil change = %+v, want node 3 alone", alone)
 		}
 		var nilBridge *Bridge
-		if none, _ := nilBridge.IncreaseNodeConfigurationVersionWith(nil); none.Node != 0 {
+		if none, _ := nilBridge.IncreaseNodeConfigurationVersionWith(context.Background(), nil); none.Node != 0 {
 			t.Errorf("nil bridge raised %+v", none)
 		}
 	})
@@ -124,7 +124,7 @@ func TestIncreaseConfigurationVersionRefusesNotEnabled(t *testing.T) {
 			t.Fatal(err)
 		}
 		mustAttachRoot(t, b, []contract.ClusterServer{bi})
-		got, err := b.IncreaseConfigurationVersion(endpoint.DeviceKeyOf("OFF"))
+		got, err := b.IncreaseConfigurationVersion(context.Background(), endpoint.DeviceKeyOf("OFF"))
 		if !errors.Is(err, mattercore.ErrConfigurationVersionNotEnabled) {
 			t.Fatalf("err = %v, want ErrConfigurationVersionNotEnabled", err)
 		}

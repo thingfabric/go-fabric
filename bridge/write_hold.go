@@ -522,7 +522,7 @@ func (b *Bridge) applyWriteHeld(ctx context.Context, d im.Dispatcher, req im.Wri
 	if td, ok := d.(*endpointpkg.TopologyDispatcher); ok {
 		d = phasedWriter{TopologyDispatcher: td, holds: b.wiring.holds()}
 	}
-	b.holdWrite(writeScopeOf(req), func() []im.WriteResult {
+	b.holdWrite(ctx, writeScopeOf(req), func() []im.WriteResult {
 		out = im.HandleWrite(ctx, d, contract.SubjectOf(ctx), req)
 		return out.Results
 	})
@@ -533,11 +533,13 @@ func (b *Bridge) applyWriteHeld(ctx context.Context, d im.Dispatcher, req im.Wri
 // names held for its duration ([writeHoldTable]), and settles them when it
 // ends against the record of the results run returns
 // ([im.WriteResult.Commit]) — after a panic too, with an empty record, so
-// no hold outlives its write.
-func (b *Bridge) holdWrite(scope writeScope, run func() []im.WriteResult) {
+// no hold outlives its write. ctx is the write's: the quieter paths it
+// settles hand it to their throttles ([quietPath.check]); nothing of the
+// hold or the settle is decided by it.
+func (b *Bridge) holdWrite(ctx context.Context, scope writeScope, run func() []im.WriteResult) {
 	b.wiring.holds().begin(scope)
 	var results []im.WriteResult
-	defer func() { b.settleWrite(scope, recordOf(results)) }()
+	defer func() { b.settleWrite(ctx, scope, recordOf(results)) }()
 	results = run()
 }
 
@@ -570,7 +572,7 @@ func (b *Bridge) holdWrite(scope writeScope, run func() []im.WriteResult) {
 // The rule rests on the record alone: a verdict that did not name a value
 // that moved leaves a notification's change of it to be advanced and
 // reported here.
-func (b *Bridge) settleWrite(scope writeScope, rec writeRecord) {
+func (b *Bridge) settleWrite(ctx context.Context, scope writeScope, rec writeRecord) {
 	held := b.wiring.holds().end(scope, rec)
 	b.wiring.currentSet().rememberWritten(rec.changed)
 	for epID, h := range held {
@@ -610,7 +612,7 @@ func (b *Bridge) settleWrite(scope writeScope, rec writeRecord) {
 		for _, hp := range marks {
 			hp.mgr.OnAttributeChanged(hp.path)
 		}
-		settleQuiet(h, advancedIn)
+		settleQuiet(ctx, h, advancedIn)
 	}
 }
 
@@ -619,7 +621,7 @@ func (b *Bridge) settleWrite(scope writeScope, rec writeRecord) {
 // advance its cluster when there is one, else against the first — a second
 // check could not see the change the first one stored (Fable's read of sub
 // round 2, F56-3). A path the write changed is read again instead.
-func settleQuiet(h *heldWrite, advancedIn func(uint64) map[datatype.ClusterID]struct{}) {
+func settleQuiet(ctx context.Context, h *heldWrite, advancedIn func(uint64) map[datatype.ClusterID]struct{}) {
 	done := make(map[*quietPath]struct{}, len(h.quiet))
 	for _, hq := range h.quiet {
 		if _, ok := done[hq.qp]; ok {
@@ -640,7 +642,7 @@ func settleQuiet(h *heldWrite, advancedIn func(uint64) map[datatype.ClusterID]st
 				break
 			}
 		}
-		hq.qp.check(advancedIn(phase))
+		hq.qp.check(ctx, advancedIn(phase))
 	}
 }
 

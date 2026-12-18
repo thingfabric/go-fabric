@@ -22,7 +22,7 @@ import (
 type liveContact struct {
 	mu    sync.Mutex
 	value bool
-	cbs   map[int]func()
+	cbs   map[int]func(context.Context)
 	next  int
 }
 
@@ -30,17 +30,17 @@ func (*liveContact) MatterMeasurementClass() contract.MeasurementClass {
 	return contract.MeasurementContact
 }
 
-func (s *liveContact) MatterBoolValue() (value, observed bool) {
+func (s *liveContact) MatterBoolValue(context.Context) (value, observed bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.value, true
 }
 
-func (s *liveContact) OnMatterValueChanged(cb func()) func() {
+func (s *liveContact) OnMatterValueChanged(cb func(context.Context)) func() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.cbs == nil {
-		s.cbs = map[int]func(){}
+		s.cbs = map[int]func(context.Context){}
 	}
 	id := s.next
 	s.next++
@@ -61,13 +61,13 @@ func (s *liveContact) live() int {
 func (s *liveContact) set(v bool) {
 	s.mu.Lock()
 	s.value = v
-	cbs := make([]func(), 0, len(s.cbs))
+	cbs := make([]func(context.Context), 0, len(s.cbs))
 	for _, cb := range s.cbs {
 		cbs = append(cbs, cb)
 	}
 	s.mu.Unlock()
 	for _, cb := range cbs {
-		cb()
+		cb(context.Background())
 	}
 }
 

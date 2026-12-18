@@ -68,7 +68,7 @@ func TestAttachedManagerReportsWithoutAFurtherHook(t *testing.T) {
 
 		// The ongoing report: the event and the attribute change in one
 		// ReportData.
-		b.EmitEvent(attrPath.Endpoint, 0x003B, 0x01, uint8(1), contract.EventPriority(im.EventPriorityCritical))
+		b.EmitEvent(context.Background(), attrPath.Endpoint, 0x003B, 0x01, uint8(1), contract.EventPriority(im.EventPriorityCritical))
 		m.OnAttributeChanged(attrPath)
 		ticked := make(chan struct{})
 		go func() {
@@ -86,7 +86,7 @@ func TestAttachedManagerReportsWithoutAFurtherHook(t *testing.T) {
 		}
 
 		// The flush of a fabric that leaves goes out through the same sender.
-		b.EmitEvent(attrPath.Endpoint, 0x003B, 0x01, uint8(2), contract.EventPriority(im.EventPriorityInfo))
+		b.EmitEvent(context.Background(), attrPath.Endpoint, 0x003B, 0x01, uint8(2), contract.EventPriority(im.EventPriorityInfo))
 		flushed := make(chan struct{})
 		go func() {
 			defer close(flushed)

@@ -254,7 +254,7 @@ func (b *Bridge) abortPaseOnStatusReport(src net.Addr, requestHdr *message.Heade
 		slog.Int("exchange_id", int(proto.ExchangeID)),
 		slog.Int("general_code", int(r.General)),
 		slog.Int("protocol_code", int(r.Protocol)))
-	b.recordFailedAttempt(attemptPASEPairing)
+	b.recordFailedAttempt(b.runValues(), attemptPASEPairing)
 	b.releasePaseInFlight(key)
 	b.abandonHandshakeReplies(key)
 	// The report itself is acked by the pump, like any reliable message

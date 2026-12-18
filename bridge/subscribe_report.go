@@ -1324,7 +1324,7 @@ func (b *Bridge) piggybackOwedAck(target subTarget, ourRole bool) subTarget {
 
 func (b *Bridge) sendUnsolicitedIM(target subTarget, opcode uint8, payload []byte) (datatype.MessageCounter, error) {
 	b.load.imSent.Add(1)
-	b.count(contract.MetricIMSent)
+	b.countRun(contract.MetricIMSent)
 	b.mu.RLock()
 	listener := b.listener
 	sessions := b.sessions

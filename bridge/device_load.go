@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"context"
 	"sync/atomic"
 
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
@@ -33,7 +34,10 @@ type deviceLoadCounters struct {
 func (b *Bridge) wireDeviceLoad(servers []contract.ClusterServer) {
 	for _, srv := range servers {
 		if gd, ok := srv.(*mattercore.GeneralDiagnostics); ok {
-			gd.SetDeviceLoadProvider(b.DeviceLoad)
+			// The counts are the bridge's own: the read's ctx is not needed.
+			gd.SetDeviceLoadProvider(func(_ context.Context, fabricIndex datatype.FabricIndex) gendiagdef.DeviceLoadStruct {
+				return b.DeviceLoad(fabricIndex)
+			})
 		}
 	}
 }

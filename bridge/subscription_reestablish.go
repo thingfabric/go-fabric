@@ -280,7 +280,7 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 	if err != nil {
 		return err
 	}
-	b.recordSubscriptionsActive(m)
+	b.recordSubscriptionsActive(ctx, m)
 	target := subTarget{
 		src:           link.addr,
 		sessionID:     link.sessionID,

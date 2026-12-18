@@ -942,7 +942,7 @@ func (b *Bridge) handlePase(
 			// Brute-force protection: a genuine pairing failure (bad Pake1
 			// decode, confirmation mismatch, …). Count it and lock PASE
 			// once too many accumulate.
-			b.recordFailedAttempt(attemptPASEPairing)
+			b.recordFailedAttempt(b.runValues(), attemptPASEPairing)
 		}
 		// The handshake is over: it died before Pake3, so the Pake3
 		// branch's release never runs and the single-active-PASE slot

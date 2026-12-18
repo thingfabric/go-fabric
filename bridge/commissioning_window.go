@@ -411,8 +411,12 @@ func (w *CommissioningWindow) OnTransition(fn func()) (stop func()) {
 // ([CommissioningWindow.OpenOwnWindow]). Mirrors matter.js
 // DeviceCommissioner.windowStatus, which GeneralCommissioningServer's
 // ArmFailSafe guard and AdministratorCommissioningServer.revokeCommissioning
-// consult.
-func (w *CommissioningWindow) IsOpen() bool {
+// consult. It implements [core.AnyWindowReporter]; ctx is not read (the
+// window is the bridge's own state).
+func (w *CommissioningWindow) IsOpen(context.Context) bool { return w.isOpen() }
+
+// isOpen is [CommissioningWindow.IsOpen] for the bridge's own callers.
+func (w *CommissioningWindow) isOpen() bool {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
 	return w.open
@@ -773,10 +777,18 @@ func runClose(hook, restore func()) {
 	}
 }
 
+// The window is the AdministratorCommissioning server's controller and
+// reports a window the node opened itself: a signature drift of either
+// interface would drop the capability without a compile error.
+var (
+	_ core.WindowController  = (*CommissioningWindow)(nil)
+	_ core.AnyWindowReporter = (*CommissioningWindow)(nil)
+)
+
 // CurrentWindow implements [core.WindowController]. Returns the
 // snapshot the AdministratorCommissioning cluster reads attributes
-// from.
-func (w *CommissioningWindow) CurrentWindow() core.WindowStatusSnapshot {
+// from. ctx is not read: the snapshot is the bridge's own state.
+func (w *CommissioningWindow) CurrentWindow(context.Context) core.WindowStatusSnapshot {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
 	return w.currentWindowLocked()

@@ -30,9 +30,9 @@ func (*countingSensor) MatterMeasurementClass() contract.MeasurementClass {
 	return contract.MeasurementTemperature
 }
 
-func (*countingSensor) MatterFloatValue() (float64, bool) { return 20, true }
+func (*countingSensor) MatterFloatValue(context.Context) (float64, bool) { return 20, true }
 
-func (s *countingSensor) OnMatterValueChanged(func()) func() {
+func (s *countingSensor) OnMatterValueChanged(func(context.Context)) func() {
 	s.live.Add(1)
 	var once sync.Once
 	return func() { once.Do(func() { s.live.Add(-1) }) }

@@ -507,7 +507,7 @@ func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *
 	// Bound as every session is bound, its owner recorded, so it never
 	// moves between transports (review II, R2-P6-conc-0314).
 	b.bindSessionRoute(sessionID, addr)
-	b.recordSessionsOpen()
+	b.recordSessionsOpen(ctx)
 	b.logger.InfoContext(ctx, "matter.case.initiator.established",
 		slog.String("peer", addr.String()),
 		slog.Int("session_id", int(sessionID)),

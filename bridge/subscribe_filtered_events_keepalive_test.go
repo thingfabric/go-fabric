@@ -69,7 +69,7 @@ func TestReportWhoseEventsAreAllFilteredGoesOutEmpty(t *testing.T) {
 		b.reports.targetMap().Store(sub.ID, target)
 		t0 = time.Now()
 		sub.TouchLastReport(t0)
-		b.EmitEvent(1, switchCluster, initialPress, uint8(1), contract.EventPriority(im.EventPriorityInfo))
+		b.EmitEvent(context.Background(), 1, switchCluster, initialPress, uint8(1), contract.EventPriority(im.EventPriorityInfo))
 		// The test's premise: the subscriber may not read the event.
 		owed := []im.EventReport{{Path: im.ConcreteEventPath{
 			HasEndpoint: true, HasCluster: true, HasEvent: true, Endpoint: 1, Cluster: switchCluster, Event: initialPress,

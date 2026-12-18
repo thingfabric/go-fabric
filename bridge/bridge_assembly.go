@@ -326,7 +326,9 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 		slog.Int("total_endpoints", len(topology.Endpoints)))
 
 	if hook != nil {
-		hook(count)
+		// The reassembly's context without its cancellation: the
+		// topology is served whatever the hook does with it.
+		hook(context.WithoutCancel(ctx), count)
 	}
 	return nil
 }
@@ -515,7 +517,7 @@ func (b *Bridge) AttachRootClusters(servers []contract.ClusterServer) error {
 	setPartsListProvider(cp, b.rootPartsList)
 	var replaced []contract.ClusterServer
 	running := b.servedTopology != nil
-	runCtx := b.handlerCtx
+	runCtx := b.serve.handler
 	if b.topology != nil {
 		if root := b.topology.FindByID(0); root != nil {
 			replaced = root.AttachedClusterServers()

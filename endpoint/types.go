@@ -819,10 +819,12 @@ func (e *Endpoint) NodeLabel() string {
 // is persisted, and a written label — a controller's, or the host's
 // Rename — keeps winning. served reports whether the served NodeLabel is
 // the new name; a change of it is reported by the cluster's server
-// ([contract.AttributeChangeNotifier]).
-func (e *Endpoint) SetHostName(name string) (served bool) {
+// ([contract.AttributeChangeNotifier]). ctx is the host's: entered as
+// every host setter enters it (not abortable, module request values
+// masked), it is the context the change's listeners see.
+func (e *Endpoint) SetHostName(ctx context.Context, name string) (served bool) {
 	if srv := e.bridgedInfo(); srv != nil {
-		return srv.SetHostName(truncateLabel(name))
+		return srv.SetHostName(ctx, truncateLabel(name))
 	}
 	return false
 }
@@ -834,9 +836,11 @@ func (e *Endpoint) SetHostName(name string) (served bool) {
 // changed reports whether the value changed. Mirrors matter.js, where the
 // host sets the bridged server's reachable state and the server emits the
 // event (BridgedDeviceBasicInformationServer.ts:37, :100-102 at db91886c).
-func (e *Endpoint) SetReachable(reachable bool) (changed bool) {
+// ctx is the host's: entered as every host setter enters it, it is the
+// context the listeners and the event emitter see.
+func (e *Endpoint) SetReachable(ctx context.Context, reachable bool) (changed bool) {
 	if srv := e.bridgedInfo(); srv != nil {
-		return srv.SetReachable(reachable)
+		return srv.SetReachable(ctx, reachable)
 	}
 	return false
 }
@@ -858,13 +862,15 @@ func (e *Endpoint) ConfigurationVersion() uint32 {
 // It does not raise the bridge's version: bridge.Bridge.IncreaseConfigurationVersion
 // is the entry that does (matter.js BridgedDeviceBasicInformationServer.ts:79-88
 // at db91886c). A version not enabled refuses with
-// [mattercore.ErrConfigurationVersionNotEnabled].
-func (e *Endpoint) IncreaseConfigurationVersion() (uint32, error) {
+// [mattercore.ErrConfigurationVersionNotEnabled]. ctx is the host's:
+// entered as every host setter enters it, it is the context the
+// listeners see.
+func (e *Endpoint) IncreaseConfigurationVersion(ctx context.Context) (uint32, error) {
 	srv := e.bridgedInfo()
 	if srv == nil {
 		return 0, mattercore.ErrConfigurationVersionNotEnabled
 	}
-	return srv.IncreaseConfigurationVersion()
+	return srv.IncreaseConfigurationVersion(ctx)
 }
 
 // labelStore returns the store a written NodeLabel goes to before it is
@@ -890,13 +896,16 @@ func labelStoreFor(p Persistence, key SourceKey) func(context.Context, string) e
 // refused store serves nothing and is returned; the store and the set
 // are one step under the server's lock, so concurrent renames and
 // controller writes end served and stored alike (R2-P5-apidev-16,
-// decision 226). A change is reported by the server.
-func (e *Endpoint) SetNodeLabel(label string) error {
+// decision 226). A change is reported by the server. ctx is the host's:
+// entered as every host setter enters it (not abortable, module request
+// values masked), the store gets it with the server's own timeout, and
+// the change's listeners see it.
+func (e *Endpoint) SetNodeLabel(ctx context.Context, label string) error {
 	srv := e.bridgedInfo()
 	if srv == nil {
 		return nil
 	}
-	_, err := srv.SetNodeLabel(context.Background(), truncateLabel(label))
+	_, err := srv.SetNodeLabel(ctx, truncateLabel(label))
 	return err
 }
 
@@ -1078,6 +1087,8 @@ func (e *Endpoint) ForgetFabricScenes(fabricIndex datatype.FabricIndex) {
 // to do so: matter.js's OnOffServer invalidates only when OnOff changes
 // (OnOffServer.ts:97-100, :119-122), its LevelControlServer and
 // ColorControlServer only past the ExecuteIfOff gate.
+//
+//nolint:contextcheck // the scene table's invalidation is a module-to-module seam without a context (core.ScenesState.InvalidateCurrentScene)
 func (e *Endpoint) invalidateSceneOnCommand(srv contract.ClusterServer, clusterID datatype.ClusterID) {
 	if clusterID != 0x0006 && clusterID != 0x0008 && clusterID != 0x0300 {
 		return

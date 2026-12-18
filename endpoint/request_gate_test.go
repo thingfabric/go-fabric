@@ -58,7 +58,7 @@ func (handFormServer) MatterInvoke(context.Context, datatype.CommandID, any) (an
 // fanState is a FanControl host port that holds nothing.
 type fanState struct{}
 
-func (fanState) FanState() fandef.State                               { return fandef.State{} }
+func (fanState) FanState(context.Context) fandef.State                { return fandef.State{} }
 func (fanState) ApplyFanSettings(context.Context, fandef.Patch) error { return nil }
 
 // TestRequestGateReachesEveryServer (decision 339): the one request gate

@@ -27,8 +27,8 @@ import (
 type levelOnOff struct{ srv *onoffsrv.Server }
 
 func (p levelOnOff) OnOff() bool { return p.srv.OnOff() }
-func (p levelOnOff) SetOnOff(_ context.Context, on bool) error {
-	return p.srv.SetAttributes(specbase.Values{onoffdef.AttrOnOff: on})
+func (p levelOnOff) SetOnOff(ctx context.Context, on bool) error {
+	return p.srv.SetAttributes(ctx, specbase.Values{onoffdef.AttrOnOff: on})
 }
 
 // TestScenesMountWiresLevelControlScenesPort pins the LevelControl

@@ -785,6 +785,7 @@ func (b *Bridge) streamPrimingChunks( //nolint:gocognit // per-chunk ack synchro
 // leaves chip-tool's ReliableMessaging still waiting on the StatusResponse
 // counter.
 func (b *Bridge) sendSubscribeResponse(
+	ctx context.Context,
 	src net.Addr,
 	requestHdr *message.Header,
 	proto message.ProtocolHeader,
@@ -834,7 +835,7 @@ func (b *Bridge) sendSubscribeResponse(
 		subRespHdr.MessageCounter = counter
 	}
 	b.load.subscriptionsSucceeded.Add(1)
-	b.recordSubscriptionsActive(b.subscriptionManagerLocked())
+	b.recordSubscriptionsActive(ctx, b.subscriptionManagerLocked())
 	if err := b.sendReplyReliable(src, &subRespHdr, proto, im.OpcodeSubscribeResponse, respBody); err != nil {
 		debugReplyError(b.logger, "send_subscribe_response", src, err)
 		return err

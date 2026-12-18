@@ -30,7 +30,8 @@ type fakeBoolMeasurement struct{}
 func (fakeBoolMeasurement) MatterMeasurementClass() contract.MeasurementClass {
 	return contract.MeasurementOccupancy
 }
-func (fakeBoolMeasurement) MatterBoolValue() (value, observed bool) { return true, true }
+
+func (fakeBoolMeasurement) MatterBoolValue(context.Context) (value, observed bool) { return true, true }
 
 type fakeServer struct{ id uint32 }
 

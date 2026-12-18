@@ -46,7 +46,7 @@ func TestFailedAssemblyLeavesTheLiveStateAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	live := topo.Endpoints[2]
-	live.SetHostName("LiveName")
+	live.SetHostName(context.Background(), "LiveName")
 	beforeLabel, beforeVersion := live.NodeLabel(), live.ConfigurationVersion()
 
 	restored := good

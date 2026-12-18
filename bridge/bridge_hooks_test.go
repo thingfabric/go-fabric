@@ -75,7 +75,7 @@ func TestBridge_SetOnReassembled_CalledAfterReassemble(t *testing.T) {
 		})
 
 		var called atomic.Bool
-		b.SetOnReassembled(func(_ int) { called.Store(true) })
+		b.SetOnReassembled(func(context.Context, int) { called.Store(true) })
 		if err := b.Reassemble(ctx); err != nil {
 			t.Fatalf("Reassemble: %v", err)
 		}
@@ -103,7 +103,7 @@ func TestBridge_SetOnReassembled_NilClearsHook(t *testing.T) {
 		})
 
 		var called atomic.Bool
-		b.SetOnReassembled(func(_ int) { called.Store(true) })
+		b.SetOnReassembled(func(context.Context, int) { called.Store(true) })
 		b.SetOnReassembled(nil) // clear
 		if err := b.Reassemble(ctx); err != nil {
 			t.Fatalf("Reassemble: %v", err)

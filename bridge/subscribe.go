@@ -211,7 +211,7 @@ func (b *Bridge) AttachSubscriptionManager(m *subscription.Manager) error {
 		m.SetOnSubscriptionClosed(func(subID uint32) {
 			b.signalSubscription(pairsignal.SubscriptionClosed, subID, "", 0)
 			b.releaseSubscriptionRouting(subID)
-			b.recordSubscriptionsActive(m)
+			b.recordSubscriptionsActive(b.runValues(), m)
 		})
 		// A terminated subscription is forgotten; one closed with its
 		// session stays recorded for re-establishment after a restart
@@ -498,7 +498,7 @@ func (b *Bridge) subscribeWith(
 	b.logger.DebugContext(ctx, "matter.tx.subscribe.initial_reports",
 		slog.Int("subscription_id", int(subID)),
 		slog.Int("initial_reports", attributes.reports))
-	if err := b.sendSubscribeResponse(src, requestHdr, proto, req, subID, primed); err != nil {
+	if err := b.sendSubscribeResponse(ctx, src, requestHdr, proto, req, subID, primed); err != nil {
 		b.abandonPrimingSubscription(subID)
 		return err
 	}
