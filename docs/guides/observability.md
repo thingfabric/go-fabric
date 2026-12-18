@@ -246,9 +246,9 @@ What the module guarantees:
 | `matter.im.report` | server | a report a peer pushes to the client stack → its handling | `subscription_id`, `attribute_reports`, `event_reports`, `chunks`, `status` |
 | `matter.im.read`, `…write`, `…invoke` | server | a request a peer sends to the client stack's server | `paths`, `timed`, `suppress_response`, `fabric_filtered`, `status` |
 | `matter.mrp.send` | client | a reliable message of the client stack → its acknowledgement or giving up; event `retransmit` per retransmission | `session_id`, `exchange_id`, `message_counter`, `retransmissions` |
-| `matter.controller.pair` | internal | `Controller.Pair` → return | `discovery`, `node_id` |
+| `matter.controller.pair` | internal | `Controller.Pair` → return; PASE over BLE too (`controller/ble.DialOptions.Tracer`) | `discovery`, `node_id` |
 | `matter.commissioning` | internal | the commissioner's `Commission` → return | `fabric_index`, `node_id` |
-| `matter.commissioning.step` | internal | one commissioning step | `step` (`n.sub`), `name` (the step's name, as the diagnostic report's), `result` (`succeeded`, `skipped`, `failed`) |
+| `matter.commissioning.step` | internal | one commissioning step of the commissioner's flow, PASE (2.2) included; discovery (2.1) and the final subscribe (21.1) run outside it | `step` (`n.sub`), `name` (the step's name, as the diagnostic report's), `result` (`succeeded`, `skipped`, `failed`) |
 
 When a span fails (`Span.Fail`, with the module's error value):
 
@@ -261,6 +261,13 @@ When a span fails (`Span.Fail`, with the module's error value):
 - a **client** span on every error the caller gets back;
 - a **handshake** on every handshake not established;
 - a **cluster** span when the handler failed with `FAILURE` or panicked.
+
+Some spans are roots by design: the connection process of the
+controller's peer set (`client/peer`) is shared by every caller that
+waits for the same peer, so its CASE runs under its own context, not
+under one caller's span — and so does a sustained subscription's
+re-subscribe. A backend joins them to the caller's work through
+`matter.node_id` and `matter.session_id`.
 
 Not traced, by decision: one span per attribute of a read (a wildcard
 read is thousands of paths; the read span counts them), the device

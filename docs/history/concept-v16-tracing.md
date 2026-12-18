@@ -381,4 +381,7 @@ als die Welle — B9). Release und Merge bleiben wie immer Sache des Owners.
 | B30 | Report-Links | an jeder Dirty-Markierung · nur am Host-Notify-Pfad | `Manager.OnAttributesChangedLinked` nur aus `reportServerChange` | Commit-Markierungen von Invoke/Write tragen keinen ctx; nichts erfinden | additiv |
 | B31 | Bediente Requests des Client-Stacks | nur `matter.im.invoke` · je Opcode | je Opcode (read/write/invoke) | dieselbe Namensmenge wie die Geräteseite | — |
 | B32 | `matter.session_type` im Client-Stack | ableiten · weglassen | weglassen | die Client-Session trägt kein Typfeld; Ableiten wäre Raten | additiv |
-
+| B33 | CASE des Peer-Verbindungsprozesses (`client/peer`) | unter dem Span des Aufrufers · Wurzel | Wurzel, dokumentiert | der Prozess wird von allen wartenden Aufrufern geteilt; ein Elternteil wäre willkürlich | additiv (Links) |
+| B34 | Schritt-Spans 2.1 und 21.1 | aufnehmen · weglassen | weglassen; 2.2 PASE aufgenommen | 2.1/21.1 laufen außerhalb von `Commission`; 2.2 setzt den Client-PASE unter seinen Schritt | additiv |
+| B35 | Gescheiterter Schritt ohne Fehlerwert | Fehler erfinden · `result=failed` ohne `Fail` | ohne `Fail` | `Fail(nil)` ist verboten, ein erfundener Fehler ist Raten | intern |
+| B36 | Commissioner an den Tracer | neues `commissioner.Context`-Feld · über den Exchange-Manager (`exchangeseam`) | Exchange-Manager | ein Verdrahtungspunkt je Stack (`exchange.Config.Tracer`), kein neues öffentliches Feld; BLE über `ble.DialOptions.Tracer` | additiv |
