@@ -813,7 +813,7 @@ func (p *OTAProvider) reportStatus(ctx context.Context, a *OTAUpdateAttempt, sta
 // observe tells [OTAProviderConfig].OnAttemptStatus of a status.
 func (p *OTAProvider) observe(ctx context.Context, peer OTAPeer, status OTAUpdateStatus, version uint32) {
 	if fn := p.cfg.OnAttemptStatus; fn != nil {
-		fn(context.WithoutCancel(ctx), peer, status, version)
+		fn(committed(ctx), peer, status, version)
 	}
 }
 

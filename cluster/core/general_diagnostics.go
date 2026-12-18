@@ -1302,7 +1302,9 @@ func (g *GeneralDiagnostics) attachFaults(ctx context.Context, src contract.Faul
 	g.mu.Lock()
 	g.activeFaults, g.faultsUnsub, g.faultsWorker = lists, off, w
 	g.mu.Unlock()
-	go g.runFaults(w, gen)
+	// The worker outlives the first read: each re-read runs under the
+	// context the host's notification carried (faultsWorker.notify).
+	go g.runFaults(w, gen) //nolint:contextcheck // each re-read takes its notification's ctx, not the assembly read's
 }
 
 // runFaults is the worker's loop: one re-read per signal until stopped.

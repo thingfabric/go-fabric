@@ -733,7 +733,7 @@ func (b *Binding) OnChange(fn func(ctx context.Context, fabricIndex datatype.Fab
 // observers, then the attribute listeners of a list that changed, from
 // origin.
 func (b *Binding) notify(ctx context.Context, origin contract.Origin, before, after []bindingdef.TargetStruct) {
-	ctx = context.WithoutCancel(ctx) // the change is committed (concept v15, invariant I)
+	ctx = committed(ctx)
 	b.obsMu.Lock()
 	obs := slices.Clone(b.observers)
 	b.obsMu.Unlock()

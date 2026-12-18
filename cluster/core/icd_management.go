@@ -414,10 +414,7 @@ func (s *ICDManagement) emit(e ICDModeEvent) {
 	obs := slices.Collect(maps.Values(s.observers))
 	ctx := s.life
 	s.mu.Unlock()
-	if ctx == nil {
-		ctx = context.Background() // no run yet: a transition before the first Start has no context
-	}
-	ctx = context.WithoutCancel(ctx)
+	ctx = committed(ctx) // nil before the first Start: a transition then has no run context
 	for _, fn := range obs {
 		fn(ctx, e)
 	}
@@ -768,7 +765,7 @@ func (s *ICDManagement) operatingModeChanged(ctx context.Context, changed bool) 
 	fn := s.onModeChanged
 	s.mu.Unlock()
 	if fn != nil {
-		fn(context.WithoutCancel(ctx))
+		fn(committed(ctx))
 	}
 }
 

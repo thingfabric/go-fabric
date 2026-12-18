@@ -1234,7 +1234,7 @@ func (o *OperationalCredentials) OnMatterValueChanged(cb func(ctx context.Contex
 }
 
 func (o *OperationalCredentials) notifyChanged(ctx context.Context) {
-	ctx = context.WithoutCancel(ctx) // the change is committed (concept v15, invariant I)
+	ctx = committed(ctx)
 	o.mu.RLock()
 	fns := make([]func(context.Context), 0, len(o.changeListeners))
 	for _, fn := range o.changeListeners {

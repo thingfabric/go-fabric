@@ -280,7 +280,7 @@ func NewGroupcast(cfg GroupcastConfig) (*Groupcast, error) {
 // changed bumps the DataVersion and tells the subscribers that Membership
 // or a count may have moved.
 func (g *Groupcast) changed(ctx context.Context) {
-	ctx = context.WithoutCancel(ctx) // the change is committed (concept v15, invariant I)
+	ctx = committed(ctx)
 	g.dataVersion.Bump()
 	g.mu.RLock()
 	fns := make([]func(context.Context), 0, len(g.notifiers))

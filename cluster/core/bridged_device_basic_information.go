@@ -801,7 +801,7 @@ func (b *BridgedDeviceBasicInformation) OnAttributeChange(cb func(ctx context.Co
 
 // changed tells every listener that attr moved.
 func (b *BridgedDeviceBasicInformation) changed(ctx context.Context, origin contract.Origin, attr datatype.AttributeID) {
-	ctx = context.WithoutCancel(ctx) // the change is committed: a listener runs whatever becomes of the request (concept v15, invariant I)
+	ctx = committed(ctx) // a listener runs whatever becomes of the request
 	b.listenMu.Lock()
 	ids := slices.Sorted(maps.Keys(b.listeners))
 	cbs := make([]func(context.Context, contract.Change), 0, len(ids))
