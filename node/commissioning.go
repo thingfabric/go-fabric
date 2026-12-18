@@ -214,7 +214,7 @@ func (h *commissioningHost) transition(ctx context.Context, window *bridge.Commi
 			h.announce(ctx, adv, "commissioning.own_window.announce")
 			h.followOnBLE(ctx, adv)
 		}
-		h.logger.Info("commissioning.own_window.open", slog.Int("discriminator", int(adv.Discriminator)))
+		h.logger.InfoContext(ctx, "commissioning.own_window.open", slog.Int("discriminator", int(adv.Discriminator)))
 		return false
 	}
 	if snap.Status == admdef.CommissioningWindowStatusEnhancedWindowOpen && window.HasSuppliedVerifier() {
@@ -234,7 +234,7 @@ func (h *commissioningHost) transition(ctx context.Context, window *bridge.Commi
 			// ServerNetworkRuntime.ts:271-274).
 			h.withdrawBLE(ctx)
 		}
-		h.logger.Info("commissioning.window.open", slog.Int("discriminator", int(adv.Discriminator)))
+		h.logger.InfoContext(ctx, "commissioning.window.open", slog.Int("discriminator", int(adv.Discriminator)))
 		return false
 	}
 	if snap.Status == admdef.CommissioningWindowStatusBasicWindowOpen {
@@ -251,7 +251,7 @@ func (h *commissioningHost) transition(ctx context.Context, window *bridge.Commi
 			h.announce(ctx, h.withRotatingID(ctx, h.advertisement()), "commissioning.basic_window.announce")
 			h.withdrawBLE(ctx)
 		}
-		h.logger.Info("commissioning.basic_window.open", slog.Int("discriminator", int(h.advert.Discriminator)))
+		h.logger.InfoContext(ctx, "commissioning.basic_window.open", slog.Int("discriminator", int(h.advert.Discriminator)))
 		return false
 	}
 	if snap.Status == admdef.CommissioningWindowStatusWindowNotOpen {
@@ -265,7 +265,7 @@ func (h *commissioningHost) transition(ctx context.Context, window *bridge.Commi
 			h.withdrawBLE(ctx)
 			h.setAnnounced(0, 0)
 		}
-		h.logger.Info("commissioning.window.closed")
+		h.logger.InfoContext(ctx, "commissioning.window.closed")
 		return endedBasic && !window.IsOpen()
 	}
 	return false
@@ -379,7 +379,7 @@ func (h *commissioningHost) withRotatingID(ctx context.Context, adv bridge.Commi
 // advertises.
 func (h *commissioningHost) announce(ctx context.Context, adv bridge.CommissioningAdvertisement, event string) {
 	if err := h.br.AnnounceCommissioning(ctx, adv); err != nil {
-		h.logger.Warn(event, slog.Any("err", err))
+		h.logger.WarnContext(ctx, event, slog.Any("err", err))
 		return
 	}
 	h.setAnnounced(adv.CommissioningMode, adv.Discriminator)
@@ -407,7 +407,7 @@ func (h *commissioningHost) followOnBLE(ctx context.Context, adv bridge.Commissi
 		return
 	}
 	if err := h.br.StartBLE(ctx, adv); err != nil {
-		h.logger.Warn("commissioning.ble.start", slog.Any("err", err))
+		h.logger.WarnContext(ctx, "commissioning.ble.start", slog.Any("err", err))
 	}
 }
 
@@ -425,7 +425,7 @@ func (h *commissioningHost) withdrawBLE(ctx context.Context) {
 	stopCtx, cancel := clock.WithTimeout(ctx, h.clk, bleStopTimeout)
 	defer cancel()
 	if err := h.br.WithdrawBLE(stopCtx); err != nil {
-		h.logger.Warn("commissioning.ble.withdraw", slog.Any("err", err))
+		h.logger.WarnContext(ctx, "commissioning.ble.withdraw", slog.Any("err", err))
 	}
 }
 
@@ -538,7 +538,7 @@ func (h *commissioningHost) reopenIfDecommissioned(ctx context.Context, st store
 		return
 	}
 	if err := win.OpenOwnWindow(ctx, 0); err != nil {
-		h.logger.Warn("commissioning.own_window", slog.Any("err", err))
+		h.logger.WarnContext(ctx, "commissioning.own_window", slog.Any("err", err))
 	}
 }
 

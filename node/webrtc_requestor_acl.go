@@ -87,7 +87,7 @@ func (n *Node) ensureRequestorACL(ctx context.Context) {
 		// No entry is written until the next Start, CommissioningComplete
 		// or reassembly: a granted camera refused meanwhile is refused for
 		// this (review II, R2-C2-err-2456, P10-doc-6002).
-		n.logger.Warn("webrtc.requestor.acl_list_failed", slog.Any("err", err))
+		n.logger.WarnContext(ctx, "webrtc.requestor.acl_list_failed", slog.Any("err", err))
 		return
 	}
 	if len(fabrics) == 0 { // :146-149
@@ -111,5 +111,5 @@ func (n *Node) ensureRequestorACLOn(ctx context.Context, fabricIndex datatype.Fa
 	if !n.addLocalOperateEntry(ctx, fabricIndex, epID, webrtctransportrequestor.ClusterID, "webrtc.requestor.acl") {
 		return
 	}
-	n.logger.Info("webrtc.requestor.acl_added", slog.Int("fabric_index", int(fabricIndex)), slog.Int("endpoint", int(epID)))
+	n.logger.InfoContext(ctx, "webrtc.requestor.acl_added", slog.Int("fabric_index", int(fabricIndex)), slog.Int("endpoint", int(epID)))
 }

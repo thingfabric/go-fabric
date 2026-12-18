@@ -141,7 +141,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 	// A unicast frame carrying the P bit is dropped before its header is
 	// read ([refuseUnicastPrivacy]).
 	if err := refuseUnicastPrivacy(buf); err != nil {
-		b.logger.Debug("matter.rx.privacy_unmask",
+		b.logger.DebugContext(ctx, "matter.rx.privacy_unmask",
 			slog.String("src", srcString(src)),
 			slog.Any("err", err))
 		return err
@@ -158,7 +158,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 		// Defensive — UnmarshalHeader should already fail in this
 		// case, but the dispatch loop must never index past the slice.
 		err := fmt.Errorf("bridge: header consumed %d > %d bytes", hdrLen, len(buf))
-		b.logger.Warn("matter.rx.header_overflow", slog.Any("err", err))
+		b.logger.WarnContext(ctx, "matter.rx.header_overflow", slog.Any("err", err))
 		return err
 	}
 	body := buf[hdrLen:]
@@ -262,7 +262,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 	if duplicate {
 		if proto.NeedsAck && b.kickForLiveness(&hdr, proto) {
 			b.dischargeOwedAck(hdr.SessionID, proto.ExchangeID, !proto.Initiator)
-			b.logger.Debug("matter.rx.duplicate_kicked",
+			b.logger.DebugContext(ctx, "matter.rx.duplicate_kicked",
 				slog.String("src", srcString(src)),
 				slog.Int("session_id", int(hdr.SessionID)),
 				slog.Int("exchange_id", int(proto.ExchangeID)),
@@ -271,7 +271,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 		}
 		b.expediteDuplicateAck(hdr.SessionID, proto.ExchangeID, !proto.Initiator)
 		b.runAckPumpOnce(b.clk().Now())
-		b.logger.Debug("matter.rx.duplicate_acked",
+		b.logger.DebugContext(ctx, "matter.rx.duplicate_acked",
 			slog.String("src", srcString(src)),
 			slog.Int("session_id", int(hdr.SessionID)),
 			slog.Int("exchange_id", int(proto.ExchangeID)),
@@ -310,7 +310,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 	bodyOffset := protocolHeaderSize(proto)
 	if bodyOffset > len(plain) {
 		err := fmt.Errorf("bridge: protocol header consumed %d > %d bytes", bodyOffset, len(plain))
-		b.logger.Warn("matter.rx.protocol_overflow", slog.Any("err", err))
+		b.logger.WarnContext(ctx, "matter.rx.protocol_overflow", slog.Any("err", err))
 		return err
 	}
 	payload := plain[bodyOffset:]
@@ -326,7 +326,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 	// rather than feeding a forged frame into the PASE/IM machinery.
 	if proto.HasVendorID && proto.VendorID != 0 {
 		err := fmt.Errorf("%w: vendor=0x%04X protocol=0x%04X", ErrUnknownProtocol, proto.VendorID, proto.ProtocolID)
-		b.logger.Debug("matter.rx.vendor_protocol",
+		b.logger.DebugContext(ctx, "matter.rx.vendor_protocol",
 			slog.String("src", srcString(src)),
 			slog.Int("vendor_id", int(proto.VendorID)),
 			slog.Int("protocol_id", int(proto.ProtocolID)))
@@ -353,7 +353,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 		return b.dispatchSecureChannel(src, &hdr, proto, payload)
 	default:
 		err := fmt.Errorf("%w: 0x%04X", ErrUnknownProtocol, proto.ProtocolID)
-		b.logger.Debug("matter.rx.unknown_protocol",
+		b.logger.DebugContext(ctx, "matter.rx.unknown_protocol",
 			slog.String("src", srcString(src)),
 			slog.Int("protocol_id", int(proto.ProtocolID)),
 			slog.Int("opcode", int(proto.Opcode)),
@@ -766,13 +766,13 @@ func (b *Bridge) handleIMOpcode(ctx context.Context, src net.Addr, requestHdr *m
 		// (packages/protocol/src/interaction/InteractionMessenger.ts
 		// :354-358, :458-460 at db021da0); chip returns without one
 		// (src/app/InteractionModelEngine.cpp:1059-1066 at 6170af84).
-		b.logger.Debug("matter.rx.im.group_reject",
+		b.logger.DebugContext(ctx, "matter.rx.im.group_reject",
 			slog.String("src", srcString(src)),
 			slog.Int("opcode", int(proto.Opcode)))
 		return nil
 	case imGateDropUnsecured:
 		err := fmt.Errorf("%w: opcode=0x%02X", ErrUnsecuredIM, proto.Opcode)
-		b.logger.Debug("matter.rx.im.unsecured",
+		b.logger.DebugContext(ctx, "matter.rx.im.unsecured",
 			slog.String("src", srcString(src)),
 			slog.Int("opcode", int(proto.Opcode)),
 			slog.Any("err", err))
@@ -781,7 +781,7 @@ func (b *Bridge) handleIMOpcode(ctx context.Context, src net.Addr, requestHdr *m
 
 	dispatcher := b.requestDispatcher()
 	if dispatcher == nil {
-		b.logger.Debug("matter.rx.im.no_dispatcher",
+		b.logger.DebugContext(ctx, "matter.rx.im.no_dispatcher",
 			slog.String("src", srcString(src)),
 			slog.Int("opcode", int(proto.Opcode)))
 		return nil
@@ -792,14 +792,14 @@ func (b *Bridge) handleIMOpcode(ctx context.Context, src net.Addr, requestHdr *m
 	case im.OpcodeReadRequest:
 		req, err := im.UnmarshalReadRequestTLV(dec)
 		if err != nil {
-			b.logger.Warn("matter.rx.im.read_decode", slog.Any("err", err))
+			b.logger.WarnContext(ctx, "matter.rx.im.read_decode", slog.Any("err", err))
 			return b.replyDecodeError(src, requestHdr, proto, "read", err)
 		}
 		return b.dispatchReadRequest(ctx, src, requestHdr, proto, dispatcher, req)
 	case im.OpcodeWriteRequest:
 		req, err := im.UnmarshalWriteRequestTLV(dec, attributeValueReader)
 		if err != nil {
-			b.logger.Warn("matter.rx.im.write_decode", slog.Any("err", err))
+			b.logger.WarnContext(ctx, "matter.rx.im.write_decode", slog.Any("err", err))
 			if im.SuppressResponseOf(payload) {
 				b.suppressStatus(src, requestHdr, proto, "write_decode", contract.StatusInvalidAction)
 				return err
@@ -810,7 +810,7 @@ func (b *Bridge) handleIMOpcode(ctx context.Context, src net.Addr, requestHdr *m
 	case im.OpcodeInvokeRequest:
 		req, err := im.UnmarshalInvokeRequestTLV(dec, commandFieldsReader)
 		if err != nil {
-			b.logger.Warn("matter.rx.im.invoke_decode", slog.Any("err", err))
+			b.logger.WarnContext(ctx, "matter.rx.im.invoke_decode", slog.Any("err", err))
 			if im.SuppressResponseOf(payload) {
 				b.suppressStatus(src, requestHdr, proto, "invoke_decode", contract.StatusInvalidAction)
 				return err
@@ -821,14 +821,14 @@ func (b *Bridge) handleIMOpcode(ctx context.Context, src net.Addr, requestHdr *m
 	case im.OpcodeSubscribeRequest:
 		req, err := im.UnmarshalSubscribeRequestTLV(dec)
 		if err != nil {
-			b.logger.Warn("matter.rx.im.subscribe_decode", slog.Any("err", err))
+			b.logger.WarnContext(ctx, "matter.rx.im.subscribe_decode", slog.Any("err", err))
 			return b.replyDecodeError(src, requestHdr, proto, "subscribe", err)
 		}
 		return b.handleSubscribeRequest(ctx, src, requestHdr, proto, req)
 	case im.OpcodeTimedRequest:
 		req, err := im.UnmarshalTimedRequestTLV(dec)
 		if err != nil {
-			b.logger.Warn("matter.rx.im.timed_decode", slog.Any("err", err))
+			b.logger.WarnContext(ctx, "matter.rx.im.timed_decode", slog.Any("err", err))
 			return b.replyDecodeError(src, requestHdr, proto, "timed", err)
 		}
 		return b.dispatchTimedRequest(src, requestHdr, proto, req)

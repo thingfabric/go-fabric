@@ -245,7 +245,7 @@ func (n *Node) wireICD() {
 func (n *Node) reannounceFabrics(ctx context.Context) {
 	fabrics, err := n.st.ListFabrics(ctx)
 	if err != nil {
-		n.logger.Warn("icd.reannounce_list_failed", slog.Any("err", err))
+		n.logger.WarnContext(ctx, "icd.reannounce_list_failed", slog.Any("err", err))
 		return
 	}
 	for i := range fabrics {
@@ -334,7 +334,7 @@ func (i *ICD) OnModeChangeAsync(fn func(ICDModeEvent)) (unsubscribe func()) {
 func (n *Node) startICD(ctx context.Context) error {
 	if srv := n.root.ICDManagement; srv != nil {
 		if err := srv.Start(ctx); err != nil {
-			n.logger.Warn("icd.start_failed", slog.Any("err", err))
+			n.logger.WarnContext(ctx, "icd.start_failed", slog.Any("err", err))
 			return fmt.Errorf("node: ICD start: %w", err)
 		}
 	}

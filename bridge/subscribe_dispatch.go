@@ -718,7 +718,7 @@ func (b *Bridge) streamPrimingChunks( //nolint:gocognit // per-chunk ack synchro
 		}
 		// Diagnose hook: one debug line per Subscribe-initial chunk. A byte
 		// dump of the chunk belongs in a test, not in the library.
-		b.logger.Debug("matter.tx.im.subscribe.chunk",
+		b.logger.DebugContext(ctx, "matter.tx.im.subscribe.chunk",
 			slog.Int("subscription_id", int(subID)),
 			slog.Int("chunk", i),
 			slog.Int("bytes", len(body)),
@@ -756,7 +756,7 @@ func (b *Bridge) streamPrimingChunks( //nolint:gocognit // per-chunk ack synchro
 			return err
 		}
 
-		b.logger.Debug("matter.rx.im.subscribe.chunk",
+		b.logger.DebugContext(ctx, "matter.rx.im.subscribe.chunk",
 			slog.String("src", srcString(src)),
 			slog.Int("chunk", i),
 			slog.Int("bytes", len(body)),

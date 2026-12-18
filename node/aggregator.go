@@ -887,7 +887,7 @@ func (a *Aggregator) finishLeft(ctx context.Context, erase []reservationOp) {
 		err = errors.Join(err, a.cancelForget(ctx, k))
 	}
 	if err != nil {
-		a.n.logger.Warn("node.stop.erasure_left", slog.Any("err", err))
+		a.n.logger.WarnContext(ctx, "node.stop.erasure_left", slog.Any("err", err))
 	}
 }
 

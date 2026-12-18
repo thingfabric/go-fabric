@@ -481,7 +481,7 @@ func (b *Bridge) receive(ctx context.Context, buf []byte, c transport.Conn) erro
 	route := b.routeFor(c)
 	if isConnRoute(route) {
 		if isGroupDatagram(buf) {
-			b.logger.Debug("matter.tcp.rx.group_dropped", slog.String("conn", route.String()))
+			b.logger.DebugContext(ctx, "matter.tcp.rx.group_dropped", slog.String("conn", route.String()))
 			return ErrGroupOverReliable
 		}
 		// An unsecured (PASE / CASE handshake) message is served on the

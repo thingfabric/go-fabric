@@ -143,7 +143,7 @@ func (b *Bridge) reportSubscription(ctx context.Context, sub *subscription.Subsc
 	if !sent {
 		return
 	}
-	b.logger.Debug("matter.tx.subscribe.report",
+	b.logger.DebugContext(ctx, "matter.tx.subscribe.report",
 		slog.Int("subscription_id", int(sub.ID)),
 		slog.Int("paths", len(paths)),
 		slog.Int("reports", len(report.Reports)),
@@ -171,7 +171,7 @@ func (b *Bridge) endIfSubjectReadsNothing(ctx context.Context, dispatcher im.Dis
 		_ = m.Close(sub.ID) // ErrNotFound is fine — racing with peer Close
 	}
 	if b.logger != nil {
-		b.logger.Info("matter.subscribe.subject_reads_nothing",
+		b.logger.InfoContext(ctx, "matter.subscribe.subject_reads_nothing",
 			slog.Int("subscription_id", int(sub.ID)),
 			slog.Int("fabric_index", int(target.subject.Fabric)))
 	}
@@ -552,7 +552,7 @@ func (b *Bridge) reportSubscriptionFlush(ctx context.Context, sub *subscription.
 	b.noteUpdateDelivered(sub.ID, partsListEndpoints(paths), generated)
 	b.rememberReportExchange(sub.ID, target.sessionID, freshExch)
 	b.releaseReportOfClosed(sub)
-	b.logger.Debug("matter.tx.subscribe.flush",
+	b.logger.DebugContext(ctx, "matter.tx.subscribe.flush",
 		slog.Int("subscription_id", int(sub.ID)),
 		slog.Int("events", len(report.EventReports)),
 		slog.Int("reports", len(report.Reports)),
@@ -1290,16 +1290,16 @@ func (b *Bridge) awaitFlushedReport(ctx context.Context, op string, sessionID da
 	case answer, answered = <-wait:
 		b.expediteDuplicateAck(sessionID, exchangeID, true)
 		b.runAckPumpOnce(b.clk().Now())
-		b.logger.Debug("matter.tx."+op+".flush_answered",
+		b.logger.DebugContext(ctx, "matter.tx."+op+".flush_answered",
 			slog.Int("exchange_id", int(exchangeID)),
 			slog.String("status", answer.status.String()),
 			slog.Bool("undecodable", answer.undecodable))
 	case <-ctx.Done():
-		b.logger.Debug("matter.tx."+op+".flush_abandoned",
+		b.logger.DebugContext(ctx, "matter.tx."+op+".flush_abandoned",
 			slog.Int("exchange_id", int(exchangeID)),
 			slog.Any("err", ctx.Err()))
 	case <-timer.C():
-		b.logger.Debug("matter.tx."+op+".flush_unanswered",
+		b.logger.DebugContext(ctx, "matter.tx."+op+".flush_unanswered",
 			slog.Int("exchange_id", int(exchangeID)),
 			slog.String("timeout", timeout.String()))
 	}

@@ -60,7 +60,7 @@ func TestNoResumptionRecordOutlivesAnUpdateAfterTheAdmit(t *testing.T) {
 		install(fx, func() { fx.updateWithRecords(t, st, sessions) })
 		var est *caseEstablishment
 		fx.ids.testEstablishment = func(e *caseEstablishment) { est = e }
-		adapter, err := buildCaseAdapter(sessions, fx.ids, nil, slog.New(slog.DiscardHandler), nil)
+		adapter, err := buildCaseAdapter(context.Background(), sessions, fx.ids, nil, slog.New(slog.DiscardHandler), nil)
 		if err != nil {
 			t.Fatal(err)
 		}

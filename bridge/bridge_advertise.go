@@ -31,7 +31,7 @@ import (
 // observable in traces.
 func (b *Bridge) publishOperationalRecord(ctx context.Context) error { //nolint:unparam // signature reserved for the actual publish path; AnnounceFabric will return non-nil once wired
 	_ = ctx
-	b.logger.Debug("matter.mdns.operational.deferred",
+	b.logger.DebugContext(ctx, "matter.mdns.operational.deferred",
 		slog.String("hint", "no fabric installed yet — skipping `_matter._tcp` publish until AnnounceFabric"))
 	return nil
 }
@@ -92,12 +92,12 @@ func (b *Bridge) AnnounceFabric(ctx context.Context, fabricIndex datatype.Fabric
 	b.setOperationalInstance(fabricIndex, svc.InstanceName)
 	b.signalDNSSD(fabricIndex, "published", svc.InstanceName)
 	if b.advertiserIsNoop() {
-		b.logger.Warn("matter.mdns.fabric_not_advertised",
+		b.logger.WarnContext(ctx, "matter.mdns.fabric_not_advertised",
 			slog.String("instance", svc.InstanceName),
 			slog.String("hint", "mdns_advertise=noop suppresses the operational record — controllers cannot resolve the bridge after commissioning"))
 		return nil
 	}
-	b.logger.Info("matter.mdns.fabric_published",
+	b.logger.InfoContext(ctx, "matter.mdns.fabric_published",
 		slog.String("instance", svc.InstanceName))
 	return nil
 }
@@ -141,7 +141,7 @@ func (b *Bridge) WithdrawFabric(ctx context.Context, fabricIndex datatype.Fabric
 		}
 		return fmt.Errorf("bridge: withdraw fabric %s: %w", svc.InstanceName, err)
 	}
-	b.logger.Info("matter.mdns.fabric_withdrawn",
+	b.logger.InfoContext(ctx, "matter.mdns.fabric_withdrawn",
 		slog.String("instance", svc.InstanceName))
 	return nil
 }
@@ -261,12 +261,12 @@ func (b *Bridge) AnnounceCommissioning(ctx context.Context, params Commissioning
 	// refused, not advertised — matter.js throws in the advertisement's
 	// constructor ([mdns.CommissionableServiceConfig.Validate]).
 	if err := cfg.Validate(); err != nil {
-		b.logger.Warn("matter.mdns.commissioning_invalid", slog.Any("err", err))
+		b.logger.WarnContext(ctx, "matter.mdns.commissioning_invalid", slog.Any("err", err))
 		return fmt.Errorf("matter.mdns.commissioning_publish: %w", err)
 	}
 	svc := mdns.BuildCommissionableService(cfg)
 	if err := b.advertiser.Publish(pubCtx, svc); err != nil {
-		b.logger.Warn("matter.mdns.commissioning_publish_err",
+		b.logger.WarnContext(ctx, "matter.mdns.commissioning_publish_err",
 			slog.String("instance", svc.InstanceName),
 			slog.Any("err", err))
 		return fmt.Errorf("matter.mdns.commissioning_publish: %w", err)
@@ -281,13 +281,13 @@ func (b *Bridge) AnnounceCommissioning(ctx context.Context, params Commissioning
 	// process — commissioners report "device not found" against a QR
 	// code that is perfectly valid. Say what actually happened.
 	if b.advertiserIsNoop() {
-		b.logger.Warn("matter.mdns.commissioning_not_advertised",
+		b.logger.WarnContext(ctx, "matter.mdns.commissioning_not_advertised",
 			slog.String("instance", svc.InstanceName),
 			slog.Int("discriminator", int(params.Discriminator)),
 			slog.String("hint", "mdns_advertise=noop suppresses the commissionable record — commissioners cannot discover the bridge; set the host's mDNS advertiser (node.MDNSAdvertiser or Bridge.New's advertiser) to the mDNS responder (or leave it unset) for pairing"))
 		return nil
 	}
-	b.logger.Info("matter.mdns.commissioning_published",
+	b.logger.InfoContext(ctx, "matter.mdns.commissioning_published",
 		slog.String("instance", svc.InstanceName),
 		slog.String("host", svc.HostName),
 		slog.Int("discriminator", int(params.Discriminator)))
@@ -317,12 +317,12 @@ func (b *Bridge) WithdrawCommissioning(ctx context.Context) {
 	withdrawCtx, cancel := clock.WithTimeout(ctx, b.clk(), b.cfg.AdvertiseTimeout)
 	defer cancel()
 	if err := advertiser.Withdraw(withdrawCtx, instance, mdns.ServiceTypeCommissionable); err != nil {
-		b.logger.Debug("matter.mdns.commissioning_withdraw",
+		b.logger.DebugContext(ctx, "matter.mdns.commissioning_withdraw",
 			slog.String("instance", instance),
 			slog.Any("err", err))
 		return
 	}
-	b.logger.Info("matter.mdns.commissioning_withdrawn",
+	b.logger.InfoContext(ctx, "matter.mdns.commissioning_withdrawn",
 		slog.String("instance", instance))
 }
 

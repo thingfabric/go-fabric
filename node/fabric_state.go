@@ -77,7 +77,7 @@ func (n *Node) dropFabricState(ctx context.Context, fabricIndex datatype.FabricI
 	}
 	for _, s := range n.fabricStateServers(nodeTopology{n}.topology(), served) {
 		if err := s.MatterDropFabric(ctx, fabricIndex); err != nil {
-			n.logger.Warn("fabric.state.drop_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
+			n.logger.WarnContext(ctx, "fabric.state.drop_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
 		}
 	}
 }
@@ -112,7 +112,7 @@ func (n *Node) reconcileFabricState(ctx context.Context, t *endpoint.Topology) {
 	}
 	fabrics, err := n.st.ListFabrics(ctx)
 	if err != nil {
-		n.logger.Warn("fabric.state.reconcile_failed", slog.Any("err", err))
+		n.logger.WarnContext(ctx, "fabric.state.reconcile_failed", slog.Any("err", err))
 		return
 	}
 	live := make(map[datatype.FabricIndex]bool, len(fabrics))
@@ -125,7 +125,7 @@ func (n *Node) reconcileFabricState(ctx context.Context, t *endpoint.Topology) {
 				continue
 			}
 			if err := s.MatterDropFabric(ctx, f); err != nil {
-				n.logger.Warn("fabric.state.drop_failed", slog.Int("fabric_index", int(f)), slog.Any("err", err))
+				n.logger.WarnContext(ctx, "fabric.state.drop_failed", slog.Int("fabric_index", int(f)), slog.Any("err", err))
 			}
 		}
 	}

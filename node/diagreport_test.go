@@ -189,25 +189,55 @@ func TestNodeDiagnosticReportStoppedAfterAttestation(t *testing.T) {
 // CommissioningComplete — leaves the device's fail-safe to its timer.
 func TestNodeDiagnosticReportControllerStops(t *testing.T) {
 	for _, tc := range []struct {
-		step string
-		want diagreport.Code
+		step      string
+		afterCASE bool
+		want      diagreport.Code
 	}{
 		// The commissioner disarms the fail-safe when its flow fails after
 		// AddNOC: a deliberate stop, not "never operational" (fact note §4).
-		{"Reconnect", diagreport.CodeControllerStoppedEarly},
-		{"GeneralCommissioning.Complete", diagreport.CodeCommissioningCompleteMissing},
+		{"Reconnect", false, diagreport.CodeControllerStoppedEarly},
+		{"GeneralCommissioning.Complete", true, diagreport.CodeCommissioningCompleteMissing},
 	} {
 		t.Run(tc.step, func(t *testing.T) {
 			site := fabrictest.NewSite(t, fabrictest.Options{Logger: slog.New(slog.DiscardHandler)})
 			c := site.AddController(fabrictest.ControllerOptions{})
-			dev := site.AddDevice(fabrictest.Topology{})
+			// The device's CASE session, announced once the device
+			// completed its establishment (issue 814).
+			opened := make(chan struct{}, 1)
+			dev := site.AddDevice(fabrictest.Topology{Configure: func(cfg *node.Config) {
+				prev := cfg.Observers.OnSessionOpened
+				cfg.Observers.OnSessionOpened = func(s node.SessionInfo) {
+					if prev != nil {
+						prev(s)
+					}
+					select {
+					case opened <- struct{}{}:
+					default:
+					}
+				}
+			}})
 			ctx, cancel := context.WithCancel(bleCtx(t))
 			defer cancel()
 			if _, err := c.Commission(ctx, dev, fabrictest.CommissionOptions{Edit: func(o *commissioner.Options) {
 				o.Progress = func(s commissioner.Step) {
-					if s.Name == tc.step && s.Phase == commissioner.StepStarted {
-						cancel()
+					if s.Name != tc.step || s.Phase != commissioner.StepStarted {
+						return
 					}
+					if tc.afterCASE {
+						// The controller reaches this step once it read the
+						// Sigma3's Success; the device marks the session
+						// established only after that Success went out
+						// (bridge dispatchCase), so a stop here could undo
+						// the fabric — the controller disarms — before the
+						// device's record saw CASE, and the report would
+						// read controller-never-operational. Wait for the
+						// device's own announcement of the session.
+						select {
+						case <-opened:
+						case <-ctx.Done():
+						}
+					}
+					cancel()
 				}
 			}}); err == nil {
 				t.Fatal("the cancelled commissioning succeeded")

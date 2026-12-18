@@ -135,7 +135,7 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 	if !sent {
 		return
 	}
-	b.logger.Debug("matter.tx.subscribe.event_report",
+	b.logger.DebugContext(ctx, "matter.tx.subscribe.event_report",
 		slog.Int("subscription_id", int(sub.ID)),
 		slog.Int("events", len(events)),
 		slog.Int("reports", len(report.Reports)),

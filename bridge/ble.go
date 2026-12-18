@@ -275,7 +275,7 @@ func (b *Bridge) registerBLELocked(ctx context.Context, p contract.GATTPeriphera
 		return errBLEStoppedWhileRegistering
 	}
 	go b.serveBLE(serveCtx, cancel, done, svc)
-	b.logger.Info("matter.ble.serving")
+	b.logger.InfoContext(ctx, "matter.ble.serving")
 	return nil
 }
 
@@ -330,7 +330,7 @@ func (b *Bridge) WithdrawBLE(ctx context.Context) error {
 		cancel()
 	}
 	if central != nil && !b.connHasSecureSession(conn) {
-		b.logger.Info("matter.ble.central_dropped", slog.String("peer", central.Remote()),
+		b.logger.InfoContext(ctx, "matter.ble.central_dropped", slog.String("peer", central.Remote()),
 			slog.String("reason", "the commissioning window ended before PASE completed"))
 		_ = central.Disconnect(ctx)
 	}
@@ -369,7 +369,7 @@ func (b *Bridge) watchBLEPASE(c contract.BLEConnection, conn *btp.Conn) {
 		}
 		b.logger.Info("matter.ble.central_dropped", slog.String("peer", c.Remote()),
 			slog.String("reason", "no PASE within the handshake bound"))
-		_ = c.Disconnect(context.Background())
+		_ = c.Disconnect(b.runValues())
 	}
 	mu.Lock()
 	timer = clk.AfterFunc(btp.ConnRspTimeout, check)
@@ -430,7 +430,7 @@ func (b *Bridge) StopBLE(ctx context.Context) error {
 	if err := waitBLE(ctx, serveDone); err != nil {
 		return err
 	}
-	b.logger.Info("matter.ble.stopped")
+	b.logger.InfoContext(ctx, "matter.ble.stopped")
 	return nil
 }
 
@@ -473,11 +473,11 @@ func (b *Bridge) advertiseBLE(ctx context.Context, p contract.GATTPeripheral, ad
 		}
 		if err := p.Advertise(ctx, contract.BLEAdvertisement{Data: data, Interval: step.interval}); err != nil {
 			if ctx.Err() == nil {
-				b.logger.Warn("matter.ble.advertise", slog.Any("err", err))
+				b.logger.WarnContext(ctx, "matter.ble.advertise", slog.Any("err", err))
 			}
 			return
 		}
-		b.logger.Debug("matter.ble.advertising",
+		b.logger.DebugContext(ctx, "matter.ble.advertising",
 			slog.Int("discriminator", int(adv.discriminator)),
 			slog.Duration("interval", step.interval))
 		if !clock.Sleep(clk, min(timeout, step.sleep), ctx.Done()) {
@@ -494,7 +494,7 @@ func (b *Bridge) advertiseBLE(ctx context.Context, p contract.GATTPeripheral, ad
 // [Config].AdvertiseTimeout — matter.js's `finally` of
 // BleAdvertisement.run (BleAdvertisement.ts:69-71).
 func (b *Bridge) stopAdvertisingBLE(p contract.GATTPeripheral) {
-	stopCtx, cancel := clock.WithTimeout(context.Background(), b.clk(), b.cfg.AdvertiseTimeout)
+	stopCtx, cancel := clock.WithTimeout(b.runValues(), b.clk(), b.cfg.AdvertiseTimeout)
 	defer cancel()
 	if err := p.StopAdvertising(stopCtx); err != nil {
 		b.logger.Debug("matter.ble.stop_advertising", slog.Any("err", err))
@@ -506,7 +506,7 @@ func (b *Bridge) stopAdvertisingBLE(p contract.GATTPeripheral) {
 func (b *Bridge) stopBLEForShutdown(ctx context.Context) {
 	b.setBLERunning(false)
 	if err := b.StopBLE(ctx); err != nil {
-		b.logger.Warn("matter.ble.stop", slog.Any("err", err))
+		b.logger.WarnContext(ctx, "matter.ble.stop", slog.Any("err", err))
 	}
 }
 
@@ -554,7 +554,7 @@ func (b *Bridge) waitBLEHandlers(ctx context.Context) error {
 	if closedBefore(ctx, done) {
 		return nil
 	}
-	b.logger.Warn("matter.bridge.stop.ble_handlers_timeout", slog.Any("err", ctx.Err()))
+	b.logger.WarnContext(ctx, "matter.bridge.stop.ble_handlers_timeout", slog.Any("err", ctx.Err()))
 	return fmt.Errorf("bridge: BLE handlers: %w", ctx.Err())
 }
 
@@ -565,7 +565,7 @@ func (b *Bridge) acceptBLE(c contract.BLEConnection) {
 	if b.ble.central != nil {
 		b.ble.mu.Unlock()
 		b.logger.Info("matter.ble.central_refused", slog.String("peer", c.Remote()))
-		_ = c.Disconnect(context.Background())
+		_ = c.Disconnect(b.runValues())
 		return
 	}
 	b.ble.central = c
@@ -602,7 +602,7 @@ func (b *Bridge) acceptBLE(c contract.BLEConnection) {
 	}, btp.Options{TimeSource: b.clk(), Logger: b.logger, Observer: btpObserver{b}})
 	if err != nil {
 		b.logger.Warn("matter.ble.accept", slog.Any("err", err))
-		_ = c.Disconnect(context.Background())
+		_ = c.Disconnect(b.runValues())
 	}
 }
 
