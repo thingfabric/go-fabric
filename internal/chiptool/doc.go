@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-//go:build chiptool
-
 // Package chiptool is this module's real-controller guard: it drives the
 // CSA reference commissioner (chip-tool) and the CSA certification test
 // harness (the YAML runner and the Python TC_* cases) against the reference

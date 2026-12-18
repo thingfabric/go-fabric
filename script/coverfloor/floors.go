@@ -240,7 +240,7 @@ var floors = []packageFloor{
 		pkg:          "thingfabric.dev/go-fabric/internal/chiptool",
 		min:          0,
 		unmeasurable: true,
-		why:          "the CHIP certification harness: its untagged files are the family table and the certifiability-document check, test files only, so the package holds no statement; the harness itself runs behind the chiptool build tag",
+		why:          "the CHIP certification harness: its untagged files are the package doc, the family table and the certifiability-document check — the doc declares nothing, the rest are test files — so the package holds no statement; the harness itself runs behind the chiptool build tag",
 	},
 	{pkg: "thingfabric.dev/go-fabric/internal/clockvar", min: 100},
 	{
