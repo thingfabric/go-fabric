@@ -407,45 +407,33 @@ func (s *Server) HandleResetCounts(fn func(ctx context.Context, req ResetCountsR
 }
 
 // RecordDisconnection records the Disconnection event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordDisconnection(ctx context.Context, data DisconnectionEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventDisconnection, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventDisconnection, data)
 }
 
 // RecordAssociationFailure records the AssociationFailure event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordAssociationFailure(ctx context.Context, data AssociationFailureEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventAssociationFailure, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventAssociationFailure, data)
 }
 
 // RecordConnectionStatus records the ConnectionStatus event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordConnectionStatus(ctx context.Context, data ConnectionStatusEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventConnectionStatus, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventConnectionStatus, data)
 }
 
 // Commands selects optional commands of the WiFiNetworkDiagnostics cluster a Declare

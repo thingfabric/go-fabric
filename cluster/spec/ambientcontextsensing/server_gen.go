@@ -270,31 +270,23 @@ func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID datatyp
 }
 
 // RecordAmbientContextDetectStarted records the AmbientContextDetectStarted event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordAmbientContextDetectStarted(ctx context.Context, data AmbientContextDetectStartedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventAmbientContextDetectStarted, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventAmbientContextDetectStarted, data)
 }
 
 // RecordAmbientContextDetectEnded records the AmbientContextDetectEnded event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordAmbientContextDetectEnded(ctx context.Context, data AmbientContextDetectEndedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventAmbientContextDetectEnded, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventAmbientContextDetectEnded, data)
 }
 
 // Host is the AmbientContextSensing kit server's host methods: the ones Set, Get and

@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // AttributeChanges is the listener set behind
@@ -209,11 +210,15 @@ type Quieter struct {
 	// Report is called, outside the throttle's lock, when a report goes
 	// out, with the context of the latest change it reports: the one the
 	// last [Quieter.Changed] before the report was given, its cancellation
-	// stripped ([context.WithoutCancel]) — a deferred report goes out after
-	// the request that changed the value may have ended, under the values it
-	// carried, as matter.js's quiet emit carries the change's ActionContext
-	// (packages/node/src/behavior/state/managed/Datasource.ts:1702-1708 at
-	// db91886c: the change's params are [newval, oldval, session]).
+	// stripped. A report that goes out at once has that change's context
+	// whole, as the change's listeners do. A deferred one — by the timer or
+	// [Quieter.EmitNow] — goes out after the request that changed the value
+	// may have ended: it has the change's context entered
+	// (internal/hostcall.Enter), the host's values kept and the module's
+	// request values masked, so the throttle keeps nothing of a finished
+	// request (its commit, its transaction, its subject) alive. The
+	// change's origin is the reporter's to pass on
+	// ([AttributeChanges.ReportFrom]), not the context's.
 	Report func(ctx context.Context)
 	// Clock is the throttle's time source; nil is [clock.System].
 	Clock clock.Clock
@@ -227,7 +232,7 @@ type Quieter struct {
 
 	// mu guards ctx, gen, lastEmit, pending and timer.
 	mu       sync.Mutex
-	ctx      context.Context // the latest change's, cancellation stripped
+	ctx      context.Context // the latest held-back change's, entered
 	lastEmit time.Time
 	pending  bool
 	timer    func() bool // stops the armed deferred report
@@ -237,10 +242,10 @@ type Quieter struct {
 // Changed reports one change of the attribute from wasNull to isNull (the
 // nullness of the old and new value) under ctx, the change's context; the
 // caller has already stored the new value and calls this only for an
-// actual change. The report that carries the change — at once or deferred —
-// goes out under ctx without its cancellation; a later change held back
-// with it replaces it, as its value replaces the value. A nil ctx is
-// [context.Background].
+// actual change. A report at once goes out under ctx without its
+// cancellation; a deferred one under ctx entered ([Quieter.Report]), and a
+// later change held back with it replaces it, as its value replaces the
+// value. A nil ctx is [context.Background].
 //
 //nolint:contextcheck // a nil ctx is the background one; any other is inherited, its cancellation stripped
 func (q *Quieter) Changed(ctx context.Context, wasNull, isNull bool) {
@@ -249,7 +254,6 @@ func (q *Quieter) Changed(ctx context.Context, wasNull, isNull bool) {
 	}
 	ctx = context.WithoutCancel(ctx)
 	q.mu.Lock()
-	q.ctx = ctx
 	now := q.now()
 	immediate := wasNull || isNull
 	interval := q.interval()
@@ -259,6 +263,7 @@ func (q *Quieter) Changed(ctx context.Context, wasNull, isNull bool) {
 		q.Report(ctx)
 		return
 	}
+	q.ctx = hostcall.Enter(ctx)
 	q.pending = true
 	if q.timer == nil {
 		q.gen++
@@ -323,6 +328,7 @@ func (q *Quieter) Stop() {
 func (q *Quieter) emitLocked(now time.Time) {
 	q.lastEmit = now
 	q.pending = false
+	q.ctx = nil
 	if q.timer != nil {
 		q.timer()
 		q.timer = nil

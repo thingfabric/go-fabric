@@ -55,7 +55,8 @@ func TestEveryModuleContextKeyIsMarked(t *testing.T) {
 		t.Fatalf("walk %s: %v", root, err)
 	}
 
-	var bad []string
+	var bad, valueImpls []string
+	seen := map[string]bool{}
 	keys := 0
 	for _, dir := range slices.Sorted(maps.Keys(pkgs)) {
 		for _, use := range pkgs[dir].uses {
@@ -78,6 +79,22 @@ func TestEveryModuleContextKeyIsMarked(t *testing.T) {
 				bad = append(bad, fmt.Sprintf("%s: key type %s does not declare %s() (hostcall.RequestKey)", where, use.typeName, markerMethod))
 			}
 		}
+		for _, m := range pkgs[dir].malformed {
+			rel, _ := filepath.Rel(root, m)
+			bad = append(bad, rel+": "+markerMethod+" must be a method on a value receiver with no parameters and no results, or a value key does not implement hostcall.RequestKey")
+		}
+		for _, r := range pkgs[dir].hidden {
+			rel, _ := filepath.Rel(root, r)
+			bad = append(bad, rel+": context.WithValue used other than as a direct call, or context dot-imported; the guard cannot see the key")
+		}
+		for _, v := range pkgs[dir].values {
+			rel, _ := filepath.Rel(root, v.file)
+			name := filepath.ToSlash(filepath.Dir(rel)) + "." + v.typeName
+			seen[name] = true
+			if _, ok := contextTypes[name]; !ok {
+				valueImpls = append(valueImpls, fmt.Sprintf("%s:%d %s", rel, v.line, v.typeName))
+			}
+		}
 	}
 	if keys == 0 {
 		t.Fatal("found no context.WithValue call: the walk is broken")
@@ -85,13 +102,112 @@ func TestEveryModuleContextKeyIsMarked(t *testing.T) {
 	if len(bad) > 0 {
 		t.Errorf("%d context key(s) hostcall.Enter cannot mask:\n  %s", len(bad), strings.Join(bad, "\n  "))
 	}
+	// A context type of the module's own with a Value method could answer
+	// module state without context.WithValue, past this guard and past
+	// Enter's mask (Enter masks by key, below it: a Value above the entry
+	// is answered). hostcall's entered is the one such type, and it masks.
+	if len(valueImpls) > 0 {
+		t.Errorf("%d Value(key any) any method(s) besides hostcall's entered; a module context type must hold its values through context.WithValue with a marked key:\n  %s", len(valueImpls), strings.Join(valueImpls, "\n  "))
+	}
+	for _, name := range slices.Sorted(maps.Keys(contextTypes)) {
+		if !seen[name] {
+			t.Errorf("contextTypes lists %s, which declares no Value(any) any any more: drop the entry", name)
+		}
+	}
+}
+
+// TestKeyGuardReadsTheShapes holds the guard's reading to the shapes it
+// must refuse: a marker on a pointer receiver or with another signature
+// (a value key would not implement hostcall.RequestKey), a WithValue the
+// guard cannot follow (a function value, a dot-import), and a context
+// type's own Value method — and to the ones it must accept.
+func TestKeyGuardReadsTheShapes(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	files := map[string]string{
+		"marked.go": `package p
+import "context"
+type ok struct{}
+func (ok) ModuleRequestKey() {}
+type gen[T any] struct{}
+func (gen[T]) ModuleRequestKey() {}
+type ptr struct{}
+func (*ptr) ModuleRequestKey() {}
+type res struct{}
+func (res) ModuleRequestKey() bool { return true }
+type par struct{}
+func (par) ModuleRequestKey(int) {}
+type ctxType struct{ context.Context }
+func (ctxType) Value(any) any { return nil }
+type notCtx struct{}
+func (notCtx) Value(string) int64 { return 0 }
+func f(ctx context.Context) {
+	_ = context.WithValue(ctx, ok{}, 1)
+	wv := context.WithValue
+	_ = wv
+}
+`,
+		"dot.go": "package p\nimport . \"context\"\nvar _ = Background\n",
+	}
+	pkgs := map[string]*pkgInfo{}
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(files[name]), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := addFile(pkgs, dir, path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := pkgs[dir]
+	if !p.marked["ok"] || !p.marked["gen"] || p.marked["ptr"] || p.marked["res"] || p.marked["par"] {
+		t.Errorf("marked = %v; want ok and gen only", p.marked)
+	}
+	if len(p.malformed) != 3 {
+		t.Errorf("malformed = %v; want the pointer, result and parameter markers", p.malformed)
+	}
+	if len(p.hidden) != 2 {
+		t.Errorf("hidden = %v; want the function value and the dot-import", p.hidden)
+	}
+	if len(p.values) != 1 || p.values[0].typeName != "ctxType" {
+		t.Errorf("values = %v; want ctxType's Value(any) any only", p.values)
+	}
+	if len(p.uses) != 1 || p.uses[0].typeName != "ok" {
+		t.Errorf("uses = %v; want the one WithValue call with key ok", p.uses)
+	}
+}
+
+// contextTypes are the module's own context types — the types that
+// declare Value(any) any — and why each cannot answer a module request
+// value past Enter. A new one fails the guard until it is listed here.
+var contextTypes = map[string]string{
+	// The entry itself: masks every RequestKey, answers the rest from its
+	// parent.
+	"internal/hostcall.entered": "masks every module request key",
+	// Answers no value at all (bridge/bridge_assembly.go announceNewEndpoints):
+	// stricter than Enter.
+	"bridge.withoutValues": "answers nil for every key",
+}
+
+// isAny reports whether e is `any` or `interface{}`.
+func isAny(e ast.Expr) bool {
+	switch x := e.(type) {
+	case *ast.Ident:
+		return x.Name == "any"
+	case *ast.InterfaceType:
+		return x.Methods.NumFields() == 0
+	}
+	return false
 }
 
 // pkgInfo is what the guard reads of one directory's non-test files: the
 // key types marked there and the context.WithValue calls made there.
 type pkgInfo struct {
-	marked map[string]bool
-	uses   []keyUse
+	marked    map[string]bool
+	uses      []keyUse
+	malformed []string // file:line of a marker that is not a value-receiver ModuleRequestKey()
+	hidden    []string // file:line of a context.WithValue the guard cannot follow
+	values    []keyUse // every Value(any) any method: its receiver type and place
 }
 
 // keyUse is one context.WithValue call: the key's type, the import path
@@ -126,19 +242,54 @@ func addFile(pkgs map[string]*pkgInfo, dir, path string) error {
 			contextName = name
 		}
 	}
+	where := func(n ast.Node) string { return fmt.Sprintf("%s:%d", path, fset.Position(n.Pos()).Line) }
 	for _, decl := range f.Decls {
 		fd, ok := decl.(*ast.FuncDecl)
-		if !ok || fd.Recv == nil || fd.Name.Name != markerMethod || len(fd.Recv.List) != 1 {
+		if !ok || fd.Recv == nil || len(fd.Recv.List) != 1 {
 			continue
 		}
-		if name := receiverName(fd.Recv.List[0].Type); name != "" {
-			p.marked[name] = true
+		switch fd.Name.Name {
+		case markerMethod:
+			// Only a value receiver puts the method in the method set of the
+			// value key a WithValue call passes (`key{}`), and only the exact
+			// signature implements hostcall.RequestKey.
+			recv := fd.Recv.List[0].Type
+			if _, ptr := recv.(*ast.StarExpr); ptr || fd.Type.Params.NumFields() != 0 || fd.Type.Results.NumFields() != 0 {
+				p.malformed = append(p.malformed, where(fd))
+				continue
+			}
+			if name := receiverName(recv); name != "" {
+				p.marked[name] = true
+			}
+		case "Value":
+			if fd.Type.Params.NumFields() == 1 && fd.Type.Results.NumFields() == 1 &&
+				isAny(fd.Type.Params.List[0].Type) && isAny(fd.Type.Results.List[0].Type) {
+				p.values = append(p.values, keyUse{typeName: receiverName(fd.Recv.List[0].Type), file: path, line: fset.Position(fd.Pos()).Line})
+			}
 		}
+	}
+	if contextName == "." {
+		p.hidden = append(p.hidden, where(f.Name))
+		return nil
 	}
 	if contextName == "" {
 		return nil
 	}
+	direct := map[*ast.SelectorExpr]bool{}
 	ast.Inspect(f, func(n ast.Node) bool {
+		if call, ok := n.(*ast.CallExpr); ok {
+			if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
+				direct[sel] = true
+			}
+		}
+		return true
+	})
+	ast.Inspect(f, func(n ast.Node) bool {
+		if sel, ok := n.(*ast.SelectorExpr); ok && sel.Sel.Name == "WithValue" && !direct[sel] {
+			if id, ok := sel.X.(*ast.Ident); ok && id.Name == contextName {
+				p.hidden = append(p.hidden, where(sel))
+			}
+		}
 		call, ok := n.(*ast.CallExpr)
 		if !ok || len(call.Args) != 3 {
 			return true
@@ -171,10 +322,17 @@ func addFile(pkgs map[string]*pkgInfo, dir, path string) error {
 	return nil
 }
 
-// receiverName is the type name of a method receiver, T or *T.
+// receiverName is the type name of a method receiver, T or *T, T[P]
+// or *T[P].
 func receiverName(e ast.Expr) string {
 	if star, ok := e.(*ast.StarExpr); ok {
 		e = star.X
+	}
+	switch x := e.(type) {
+	case *ast.IndexExpr:
+		e = x.X
+	case *ast.IndexListExpr:
+		e = x.X
 	}
 	if id, ok := e.(*ast.Ident); ok {
 		return id.Name

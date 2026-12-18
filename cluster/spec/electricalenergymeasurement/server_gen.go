@@ -248,31 +248,23 @@ func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID datatyp
 }
 
 // RecordCumulativeEnergyMeasured records the CumulativeEnergyMeasured event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordCumulativeEnergyMeasured(ctx context.Context, data CumulativeEnergyMeasuredEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventCumulativeEnergyMeasured, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventCumulativeEnergyMeasured, data)
 }
 
 // RecordPeriodicEnergyMeasured records the PeriodicEnergyMeasured event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordPeriodicEnergyMeasured(ctx context.Context, data PeriodicEnergyMeasuredEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventPeriodicEnergyMeasured, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventPeriodicEnergyMeasured, data)
 }
 
 // Events selects optional events of the ElectricalEnergyMeasurement cluster a Declare emits

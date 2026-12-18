@@ -422,31 +422,23 @@ func (s *Server) HandleRemoveBlockContentTimeWindow(fn func(ctx context.Context,
 }
 
 // RecordRemainingScreenTimeExpired records the RemainingScreenTimeExpired event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordRemainingScreenTimeExpired(ctx context.Context, data RemainingScreenTimeExpiredEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventRemainingScreenTimeExpired, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventRemainingScreenTimeExpired, data)
 }
 
 // RecordEnteringBlockContentTimeWindow records the EnteringBlockContentTimeWindow event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordEnteringBlockContentTimeWindow(ctx context.Context, data EnteringBlockContentTimeWindowEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventEnteringBlockContentTimeWindow, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventEnteringBlockContentTimeWindow, data)
 }
 
 // ContentControlPIN is a ContentControl that takes UpdatePin and

@@ -191,45 +191,33 @@ func (s *Server) HandleAnnounceOtaProvider(fn func(ctx context.Context, req Anno
 }
 
 // RecordStateTransition records the StateTransition event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordStateTransition(ctx context.Context, data StateTransitionEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventStateTransition, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventStateTransition, data)
 }
 
 // RecordVersionApplied records the VersionApplied event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordVersionApplied(ctx context.Context, data VersionAppliedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventVersionApplied, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventVersionApplied, data)
 }
 
 // RecordDownloadError records the DownloadError event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordDownloadError(ctx context.Context, data DownloadErrorEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventDownloadError, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventDownloadError, data)
 }
 
 // Commands selects optional commands of the OtaSoftwareUpdateRequestor cluster a Declare

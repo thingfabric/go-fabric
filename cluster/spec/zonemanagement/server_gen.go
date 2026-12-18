@@ -263,31 +263,23 @@ func (s *Server) HandleRemoveTrigger(fn func(ctx context.Context, req RemoveTrig
 }
 
 // RecordZoneTriggered records the ZoneTriggered event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordZoneTriggered(ctx context.Context, data ZoneTriggeredEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventZoneTriggered, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventZoneTriggered, data)
 }
 
 // RecordZoneStopped records the ZoneStopped event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordZoneStopped(ctx context.Context, data ZoneStoppedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventZoneStopped, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventZoneStopped, data)
 }
 
 // Host is the ZoneManagement kit server's host methods: the ones Set, Get and

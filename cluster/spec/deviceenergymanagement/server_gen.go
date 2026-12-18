@@ -302,59 +302,43 @@ func (s *Server) HandleCancelRequest(fn func(ctx context.Context, req CancelRequ
 }
 
 // RecordPowerAdjustStart records the PowerAdjustStart event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordPowerAdjustStart(ctx context.Context, data PowerAdjustStartEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventPowerAdjustStart, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventPowerAdjustStart, data)
 }
 
 // RecordPowerAdjustEnd records the PowerAdjustEnd event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordPowerAdjustEnd(ctx context.Context, data PowerAdjustEndEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventPowerAdjustEnd, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventPowerAdjustEnd, data)
 }
 
 // RecordPaused records the Paused event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordPaused(ctx context.Context, data PausedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventPaused, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventPaused, data)
 }
 
 // RecordResumed records the Resumed event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordResumed(ctx context.Context, data ResumedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventResumed, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventResumed, data)
 }
 
 // Host is the DeviceEnergyManagement kit server's host methods: the ones Set, Get and

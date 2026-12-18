@@ -183,17 +183,13 @@ func (s *Server) HandlePlayChimeSound(fn func(ctx context.Context, req PlayChime
 }
 
 // RecordChimeStartedPlaying records the ChimeStartedPlaying event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordChimeStartedPlaying(ctx context.Context, data ChimeStartedPlayingEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventChimeStartedPlaying, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventChimeStartedPlaying, data)
 }
 
 // Host is the Chime kit server's host methods: the ones Set, Get and

@@ -55,7 +55,8 @@ type ChangeMarker interface {
 // :189-200, then datasource.advanceVersion :203 and broadcastChanges
 // :205; Datasource.ts:151 advanceVersion). matter.js also refuses a call
 // before the behavior is initialized (:179-181); a Server exists only
-// constructed, so there is no such state.//
+// constructed, so there is no such state.
+//
 // ctx is the host's: the call enters it as every host call that changes
 // module state does (internal/hostcall.Enter) — its cancellation and
 // deadline stripped, every module request value masked, so a context a
@@ -119,11 +120,13 @@ func (s *Server) markChanged(ctx context.Context, tx *changetx.Tx, attrIDs ...da
 // packages/node/src/behavior/internal/BehaviorBacking.ts:443-447 at
 // db021da0: the base backing's markChanged refuses ("only a server
 // behavior reports changes"), so a backing that does not own its version
-// never advances it. ctx is the host's ([Server.MarkChanged]).
+// never advances it. ctx is the host's, entered here
+// (internal/hostcall.Enter) before srv sees it, so a ChangeMarker that is
+// no [*Server] receives it masked too (owner decision K1).
 func MarkChanged(ctx context.Context, srv contract.ClusterServer, attrIDs ...datatype.AttributeID) error {
 	m, ok := srv.(ChangeMarker)
 	if !ok {
 		return fmt.Errorf("%w: %T", ErrNoMarkChanged, srv)
 	}
-	return m.MarkChanged(ctx, attrIDs...)
+	return m.MarkChanged(hostcall.Enter(ctx), attrIDs...)
 }

@@ -10,9 +10,9 @@ import (
 	"reflect"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
-	"thingfabric.dev/go-fabric/datatype"
-
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // The typed layer: script/clustergen generates, beside each cluster
@@ -108,13 +108,43 @@ type Patch interface {
 // SetPatch sets the attributes a generated Patch sets
 // ([Patch.AttributeValues]) on srv, all or nothing as its
 // SetAttributes sets them; [ErrNotSettable] for a server that is no
-// [AttributeSetter]. ctx is the host's ([AttributeSetter]).
+// [AttributeSetter]. ctx is the host's, entered here
+// (internal/hostcall.Enter) before srv sees it, so an [AttributeSetter]
+// that is no [*Server] — a self-held server — receives it masked too
+// (owner decision K1).
 func SetPatch(ctx context.Context, srv contract.ClusterServer, patch Patch) error {
 	setter, ok := srv.(AttributeSetter)
 	if !ok {
 		return fmt.Errorf("%w: %T", ErrNotSettable, srv)
 	}
-	return setter.SetAttributes(ctx, patch)
+	return setter.SetAttributes(hostcall.Enter(ctx), patch)
+}
+
+// EmitEvent emits eventID with data through srv's [EventEmitting]
+// ([Server.EmitEvent]); [ErrNoEvents] for a server that is none. It is the
+// route of the generated typed server's Record<Event>. ctx is the host's,
+// entered here (internal/hostcall.Enter) before srv sees it, so an
+// [EventEmitting] that is no [*Server] receives it masked too (owner
+// decision K1).
+func EmitEvent(ctx context.Context, srv contract.ClusterServer, eventID datatype.EventID, data any) error {
+	em, ok := srv.(EventEmitting)
+	if !ok {
+		return ErrNoEvents
+	}
+	return em.EmitEvent(hostcall.Enter(ctx), eventID, data)
+}
+
+// RestorePatch takes back the kept values patch carries through srv's
+// [Restorer]; handled is false for a server that is none, which the
+// caller then sets through its [AttributeSetter] ([SetPatch]). ctx is
+// entered here (internal/hostcall.Enter) before srv sees it, as
+// [SetPatch] enters it.
+func RestorePatch(ctx context.Context, srv contract.ClusterServer, patch Patch) (handled bool, err error) {
+	r, ok := srv.(Restorer)
+	if !ok {
+		return false, nil
+	}
+	return true, r.RestoreAttributes(hostcall.Enter(ctx), patch)
 }
 
 // StateOf returns the generated State S of srv: each field the value srv
@@ -233,10 +263,15 @@ func Changes(srv contract.ClusterServer, fn func(ctx context.Context, change con
 // function.
 //
 // fn takes the context captured when the server reported the change,
-// first — without its cancellation, queued with the state and the change
-// (concept v15 §D): the queue owns the delivery, so nothing of the
-// request ends it, and fn sees the values of the request that made the
-// change however much later it runs.
+// first, entered (internal/hostcall.Enter) and queued with the state and
+// the change: the queue owns the delivery, so nothing of the request ends
+// it, and fn sees the host's values of the context that made the change
+// however much later it runs — but none of the module's request values
+// (the accessing subject, the write's commit, its transaction, its session
+// turn), which belong to a request that has ended by then and would
+// otherwise be kept alive by the queue. The change's origin is
+// [contract.Change.Origin]; a fn that needs the accessing subject
+// observes with [OnChanged], inline.
 func OnChangedAsync[S any, P interface {
 	*S
 	spec.StateReader
@@ -246,7 +281,7 @@ func OnChangedAsync[S any, P interface {
 	}
 	q := w.queue
 	return OnChanged[S, P](w.srv, func(ctx context.Context, state S, change contract.Change) {
-		ctx = context.WithoutCancel(ctx)
+		ctx = hostcall.Enter(ctx)
 		q.Enqueue(func() { fn(ctx, state, change) })
 	})
 }

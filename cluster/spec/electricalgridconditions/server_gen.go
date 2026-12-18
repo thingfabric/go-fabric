@@ -198,17 +198,13 @@ func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID datatyp
 }
 
 // RecordCurrentConditionsChanged records the CurrentConditionsChanged event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordCurrentConditionsChanged(ctx context.Context, data CurrentConditionsChangedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventCurrentConditionsChanged, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventCurrentConditionsChanged, data)
 }
 
 // Events selects optional events of the ElectricalGridConditions cluster a Declare emits

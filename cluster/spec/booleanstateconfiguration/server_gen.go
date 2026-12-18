@@ -224,31 +224,23 @@ func (s *Server) HandleEnableDisableAlarm(fn func(ctx context.Context, req Enabl
 }
 
 // RecordAlarmsStateChanged records the AlarmsStateChanged event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordAlarmsStateChanged(ctx context.Context, data AlarmsStateChangedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventAlarmsStateChanged, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventAlarmsStateChanged, data)
 }
 
 // RecordSensorFault records the SensorFault event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordSensorFault(ctx context.Context, data SensorFaultEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventSensorFault, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventSensorFault, data)
 }
 
 // Host is the BooleanStateConfiguration kit server's host methods: the ones Set, Get and

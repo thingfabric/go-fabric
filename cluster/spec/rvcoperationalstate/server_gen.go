@@ -288,31 +288,23 @@ func (s *Server) HandleGoHome(fn func(ctx context.Context, req GoHomeRequest) (O
 }
 
 // RecordOperationalError records the OperationalError event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordOperationalError(ctx context.Context, data OperationalErrorEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventOperationalError, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventOperationalError, data)
 }
 
 // RecordOperationCompletion records the OperationCompletion event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordOperationCompletion(ctx context.Context, data OperationCompletionEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventOperationCompletion, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventOperationCompletion, data)
 }
 
 // CommandHandler performs a command the kit's server accepted and

@@ -260,59 +260,43 @@ func (s *Server) HandleCalibrate(fn func(ctx context.Context, req CalibrateReque
 }
 
 // RecordOperationalError records the OperationalError event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordOperationalError(ctx context.Context, data OperationalErrorEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventOperationalError, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventOperationalError, data)
 }
 
 // RecordMovementCompleted records the MovementCompleted event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordMovementCompleted(ctx context.Context, data MovementCompletedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventMovementCompleted, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventMovementCompleted, data)
 }
 
 // RecordEngageStateChanged records the EngageStateChanged event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordEngageStateChanged(ctx context.Context, data EngageStateChangedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventEngageStateChanged, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventEngageStateChanged, data)
 }
 
 // RecordSecureStateChanged records the SecureStateChanged event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordSecureStateChanged(ctx context.Context, data SecureStateChangedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventSecureStateChanged, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventSecureStateChanged, data)
 }
 
 // Mover drives the closure after the kit's checks: MoveTo to a

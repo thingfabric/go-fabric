@@ -226,17 +226,13 @@ func (s *Server) HandleGetDetailedForecastRequest(fn func(ctx context.Context, r
 }
 
 // RecordPriceChange records the PriceChange event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordPriceChange(ctx context.Context, data PriceChangeEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventPriceChange, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventPriceChange, data)
 }
 
 // Commands selects optional commands of the CommodityPrice cluster a Declare

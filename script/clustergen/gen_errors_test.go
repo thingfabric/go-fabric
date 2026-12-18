@@ -175,7 +175,7 @@ func TestGenerateShapes(t *testing.T) {
 		"// - Scoped (0x0006): fabric-scoped: specserver.New refuses to serve it.",
 		"func (s *Server) HandlePing(fn func(ctx context.Context, req PingRequest) (struct{}, error)) error",
 		"func (s *Server) HandleAsk(fn func(ctx context.Context, req AskRequest) (PairResponseCommand, error)) error",
-		"func (s *Server) RecordEv(ctx context.Context, data EvEvent) error {", "return em.EmitEvent(ctx, EventEv, data)",
+		"func (s *Server) RecordEv(ctx context.Context, data EvEvent) error {", "return specserver.EmitEvent(ctx, s.Underlying(), EventEv, data)",
 		"type Server struct{ specserver.Wrapper }", "func (*Server) ClusterID() datatype.ClusterID { return ClusterID }",
 		"s, err := wrapseam.Of[Server](srv, nil)",
 	} {

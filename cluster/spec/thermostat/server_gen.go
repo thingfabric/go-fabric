@@ -933,115 +933,83 @@ func (s *Server) HandleAtomicRequest(fn func(ctx context.Context, req AtomicRequ
 }
 
 // RecordSystemModeChange records the SystemModeChange event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordSystemModeChange(ctx context.Context, data SystemModeChangeEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventSystemModeChange, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventSystemModeChange, data)
 }
 
 // RecordLocalTemperatureChange records the LocalTemperatureChange event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordLocalTemperatureChange(ctx context.Context, data LocalTemperatureChangeEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventLocalTemperatureChange, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventLocalTemperatureChange, data)
 }
 
 // RecordOccupancyChange records the OccupancyChange event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordOccupancyChange(ctx context.Context, data OccupancyChangeEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventOccupancyChange, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventOccupancyChange, data)
 }
 
 // RecordSetpointChange records the SetpointChange event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordSetpointChange(ctx context.Context, data SetpointChangeEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventSetpointChange, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventSetpointChange, data)
 }
 
 // RecordRunningStateChange records the RunningStateChange event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordRunningStateChange(ctx context.Context, data RunningStateChangeEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventRunningStateChange, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventRunningStateChange, data)
 }
 
 // RecordRunningModeChange records the RunningModeChange event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordRunningModeChange(ctx context.Context, data RunningModeChangeEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventRunningModeChange, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventRunningModeChange, data)
 }
 
 // RecordActiveScheduleChange records the ActiveScheduleChange event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordActiveScheduleChange(ctx context.Context, data ActiveScheduleChangeEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventActiveScheduleChange, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventActiveScheduleChange, data)
 }
 
 // RecordActivePresetChange records the ActivePresetChange event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
 // specserver.ErrNoEvents for a server without EmitEvent. ctx is the
 // host's, entered as Set enters it; the event log and the event's
 // observers see the entered context.
 func (s *Server) RecordActivePresetChange(ctx context.Context, data ActivePresetChangeEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(ctx, EventActivePresetChange, data)
+	return specserver.EmitEvent(ctx, s.Underlying(), EventActivePresetChange, data)
 }
 
 // Host is the Thermostat kit server's host methods: the ones Set, Get and

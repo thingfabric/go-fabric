@@ -1017,9 +1017,11 @@ const (
 // MinIntervalFloor after the last report, as an attribute change. An
 // emitter cannot make an event jump that floor.
 //
-// ctx is the context of the work that emits the event — matter.js hands
-// every event observer the emitter's context
-// (packages/node/src/behavior/cluster/ClusterEvents.ts:149 at db91886c):
+// ctx is the context of the work that emits the event — matter.js
+// declares an event observer's last parameter the emitter's ActionContext
+// (packages/node/src/behavior/cluster/ClusterEvents.ts:149 at db91886c),
+// and a reactor takes it from the emission's last argument and runs in
+// it (packages/node/src/behavior/internal/Reactors.ts:305,312):
 // a controller request's for an event a command or a write raises, the
 // host's as the module's host-call entry left it for one the host
 // records, the arming request's values or the server's run values for
