@@ -58,7 +58,7 @@ func TestScanner_LiveFindsAnAdvertisedNode(t *testing.T) {
 		scanner := discovery.NewScanner(names)
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		var found *discovery.Device
-		_, err = scanner.FindCommissionable(ctx, c.id, func(d discovery.Device) {
+		_, err = scanner.FindCommissionable(ctx, c.id, func(_ context.Context, d discovery.Device) {
 			if d.InstanceID == svc.InstanceName && found == nil {
 				found = &d
 				cancel()

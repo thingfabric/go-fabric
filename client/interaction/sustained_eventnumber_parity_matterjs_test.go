@@ -30,7 +30,7 @@ type ssChanges struct {
 	numbers []uint64
 }
 
-func (c *ssChanges) record(n datatype.EventNumber) error {
+func (c *ssChanges) record(_ context.Context, n datatype.EventNumber) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.numbers = append(c.numbers, uint64(n))
@@ -84,7 +84,7 @@ func ssPushEvents(t *testing.T, r *ssRig, xid datatype.ExchangeID, id uint32, nu
 
 func TestSustainedSubscriptionMaxEventNumberChanged(t *testing.T) {
 	t.Parallel()
-	consume := func(*interaction.Report) error { return nil }
+	consume := func(context.Context, *interaction.Report) error { return nil }
 
 	t.Run("resubscribes for events above the highest one it delivered", func(t *testing.T) {
 		t.Parallel()
@@ -192,7 +192,7 @@ func TestSustainedSubscriptionMaxEventNumberChanged(t *testing.T) {
 		release := make(chan struct{})
 		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{
 			Events: ssAllEvents, Sustain: true, ActiveChanged: states.record, Updated: consume,
-			MaxEventNumberChanged: func(n datatype.EventNumber) error {
+			MaxEventNumberChanged: func(_ context.Context, n datatype.EventNumber) error {
 				entered <- uint64(n)
 				<-release
 				return nil
@@ -231,7 +231,7 @@ func TestSustainedSubscriptionMaxEventNumberChanged(t *testing.T) {
 		states := newSSStates()
 		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{
 			Events: ssAllEvents, Sustain: true, ActiveChanged: states.record, Updated: consume,
-			MaxEventNumberChanged: func(datatype.EventNumber) error { return errors.New("storing the number failed") },
+			MaxEventNumberChanged: func(context.Context, datatype.EventNumber) error { return errors.New("storing the number failed") },
 		})
 		if err != nil {
 			t.Fatal(err)

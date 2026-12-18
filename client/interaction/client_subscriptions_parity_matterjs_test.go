@@ -41,7 +41,7 @@ func TestClientSubscriptionsResetTimer(t *testing.T) {
 			timedOut := make(chan struct{}, 2)
 			sub := subscribed(t, s, c, interaction.SubscribeRequest{
 				Attributes: []im.ConcreteAttributePath{onOff},
-				Closed:     func() { timedOut <- struct{}{} },
+				Closed:     func(_ context.Context) { timedOut <- struct{}{} },
 			}, 1)
 			timeout := 30*time.Second + 2*c.MaximumPeerResponseTime(interaction.SubscriptionProcessingTime, false)
 			s.clock.waitTimer(t, timeout)
@@ -131,7 +131,7 @@ func TestClientSubscriptionsReportStarted(t *testing.T) {
 			// Go has one callback, not a list of observers: a panic in it must
 			// not abort the report being read (ClientSubscriptionsTest.ts:131-133).
 			s := newScripted(t)
-			reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock, ReportStarted: func(*exchange.Session) {
+			reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock, ReportStarted: func(context.Context, *exchange.Session) {
 				panic("observer is broken")
 			}})
 			reg.Register(s.mgr)
@@ -140,7 +140,7 @@ func TestClientSubscriptionsReportStarted(t *testing.T) {
 			updates := make(chan *interaction.Report, 4)
 			subscribed(t, s, c, interaction.SubscribeRequest{
 				Attributes: []im.ConcreteAttributePath{onOff},
-				Updated:    func(r *interaction.Report) error { updates <- r; return nil },
+				Updated:    func(_ context.Context, r *interaction.Report) error { updates <- r; return nil },
 			}, 5)
 			<-updates // the priming report
 			s.push(t, 0x7202, im.OpcodeReportData, pushedReport(t, 5, true, false, false, true))

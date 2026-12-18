@@ -95,7 +95,10 @@ type InvokeOptions struct {
 	// from each exchange's receive path, so concurrently. Go only:
 	// matter.js's runtime finishes a response's continuation before it
 	// decodes the next datagram, so it needs no such hook (issue 464).
-	ResponseArrived func(Result)
+	// ctx is the invoke's context without its cancellation: the response
+	// arrived, so the caller's deadline no longer governs what fn does
+	// with it.
+	ResponseArrived func(ctx context.Context, r Result)
 	// ClientRequest names the invoke exchange's network profile and margin.
 	ClientRequest
 }
@@ -260,6 +263,7 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, invokes []im.CommandIn
 	}
 	defer m.close()
 	if arrived := opts.ResponseArrived; arrived != nil {
+		arrivedCtx := context.WithoutCancel(ctx)
 		m.x.SetQueueNotifier(func(msg *exchange.Message) {
 			if msg.ProtocolID != im.InteractionModelProtocolID || msg.Opcode != im.OpcodeInvokeResponse {
 				return
@@ -269,7 +273,7 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, invokes []im.CommandIn
 				return // the read below reports it
 			}
 			for _, e := range resp.Responses {
-				arrived(resultOf(e))
+				arrived(arrivedCtx, resultOf(e))
 			}
 		})
 		// Runs before m.close: no arrival is heard once Invoke returns,

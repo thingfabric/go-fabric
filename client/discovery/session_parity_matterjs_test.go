@@ -915,7 +915,7 @@ func TestContinuousDiscoveryParity(t *testing.T) {
 			clk := newClock()
 			var seen atomic.Int32
 			opts := discovery.SessionOptions{Timeout: 5 * time.Second, Clock: clk}
-			first := discovery.FindAll(context.Background(), []discovery.Transport{newFixed(deviceA)}, opts, func(discovery.Candidate) { seen.Add(1) })
+			first := discovery.FindAll(context.Background(), []discovery.Transport{newFixed(deviceA)}, opts, func(context.Context, discovery.Candidate) { seen.Add(1) })
 			second := discovery.FindAll(context.Background(), []discovery.Transport{newFixed(deviceA)}, opts, nil)
 			for _, s := range []*discovery.Session[[]discovery.Candidate]{first, second} {
 				if found, err := outcome(t, s, clk); err != nil || len(found) != 1 || found[0].Device.InstanceID != "device-a" {
@@ -932,7 +932,7 @@ func TestContinuousDiscoveryParity(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			clk := newClock()
 			found := make(chan discovery.Candidate, 1)
-			s := discovery.FindAll(context.Background(), []discovery.Transport{newFixed(deviceA)}, discovery.SessionOptions{Clock: clk}, func(c discovery.Candidate) { found <- c })
+			s := discovery.FindAll(context.Background(), []discovery.Transport{newFixed(deviceA)}, discovery.SessionOptions{Clock: clk}, func(_ context.Context, c discovery.Candidate) { found <- c })
 			recv(t, found)
 			s.Stop()
 			if list, err := outcome(t, s, clk); err != nil || len(list) != 0 {

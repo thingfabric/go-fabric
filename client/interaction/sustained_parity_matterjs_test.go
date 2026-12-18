@@ -73,7 +73,7 @@ type ssStates struct {
 
 func newSSStates() *ssStates { return &ssStates{ch: make(chan bool, 16)} }
 
-func (a *ssStates) record(v bool) {
+func (a *ssStates) record(_ context.Context, v bool) {
 	a.mu.Lock()
 	a.values = append(a.values, v)
 	a.mu.Unlock()
@@ -196,8 +196,8 @@ func TestSustainedSubscriptionNonICD(t *testing.T) {
 		var self atomic.Pointer[interaction.Subscription]
 		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{
 			Attributes: []im.ConcreteAttributePath{onOff}, Sustain: true,
-			ActiveChanged: func(a bool) {
-				states.record(a)
+			ActiveChanged: func(_ context.Context, a bool) {
+				states.record(context.Background(), a)
 				if a {
 					self.Load().Close()
 				}
@@ -242,8 +242,8 @@ func TestSustainedSubscriptionNonICD(t *testing.T) {
 		keepalives := make(chan struct{}, 4)
 		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{
 			Attributes: []im.ConcreteAttributePath{onOff}, Sustain: true, ActiveChanged: states.record,
-			Updated:           func(*interaction.Report) error { return nil },
-			KeepaliveReceived: func() { keepalives <- struct{}{} },
+			Updated:           func(context.Context, *interaction.Report) error { return nil },
+			KeepaliveReceived: func(_ context.Context) { keepalives <- struct{}{} },
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -265,7 +265,7 @@ func TestSustainedSubscriptionNonICD(t *testing.T) {
 // (SustainedSubscriptionTest.ts:1196-1520).
 func TestSustainedSubscriptionEventNumbers(t *testing.T) {
 	t.Parallel()
-	consume := func(*interaction.Report) error { return nil }
+	consume := func(context.Context, *interaction.Report) error { return nil }
 
 	t.Run("keeps the caller's event filters until it delivered an event", func(t *testing.T) {
 		t.Parallel()
@@ -305,7 +305,7 @@ func TestSustainedSubscriptionEventNumbers(t *testing.T) {
 		seen := make(chan struct{}, 1)
 		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{
 			Events: ssAllEvents, Sustain: true, ActiveChanged: states.record,
-			Updated: func(*interaction.Report) error {
+			Updated: func(context.Context, *interaction.Report) error {
 				_, ok := self.Load().MaxEventNumber()
 				seenOK.Store(ok)
 				seen <- struct{}{}

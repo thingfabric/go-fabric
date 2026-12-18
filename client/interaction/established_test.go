@@ -34,7 +34,7 @@ func TestInteractionCloseEstablished(t *testing.T) {
 		active := make(chan bool, 4)
 		sustained, err := c.Subscribe(context.Background(), interaction.SubscribeRequest{
 			Attributes: []im.ConcreteAttributePath{onOff}, Sustain: true,
-			ActiveChanged: func(a bool) { active <- a },
+			ActiveChanged: func(_ context.Context, a bool) { active <- a },
 		})
 		if err != nil {
 			t.Fatal(err)

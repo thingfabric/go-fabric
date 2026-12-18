@@ -24,7 +24,9 @@ func TestScanner_ContinuousSearchRetainsBoundedState(t *testing.T) {
 	defer cancel()
 	var got collector
 	done := make(chan error, 1)
-	go func() { done <- IPTransport(s).FindContinuously(ctx, ByLongDiscriminator(3840), got.add) }()
+	go func() {
+		done <- IPTransport(s).FindContinuously(ctx, ByLongDiscriminator(3840), func(d Device) { got.add(context.Background(), d) })
+	}()
 	waitFor(t, func() bool { return len(conn.queries(t)) >= 1 })
 	const total = maxSeenInstances + 64
 	const batch = 64
@@ -68,7 +70,7 @@ func TestScanner_FindWithoutKeepReturnsNothing(t *testing.T) {
 	}
 	done := make(chan res, 1)
 	go func() {
-		d, err := s.find(ctx, ByLongDiscriminator(3840), got.add, false)
+		d, err := s.find(ctx, ByLongDiscriminator(3840), func(d Device) { got.add(context.Background(), d) }, false)
 		done <- res{d, err}
 	}()
 	waitFor(t, func() bool { return len(conn.queries(t)) >= 1 })

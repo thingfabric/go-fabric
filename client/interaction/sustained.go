@@ -170,7 +170,7 @@ type sustainedState struct {
 	hasEvent bool
 	// changed is the request's MaxEventNumberChanged; log and failureLogged
 	// carry #logLocalFailure's warn-once rule.
-	changed       func(datatype.EventNumber) error
+	changed       func(context.Context, datatype.EventNumber) error
 	log           *slog.Logger
 	failureLogged bool
 	// hold releases the wakefulness the established subscription holds
@@ -217,8 +217,8 @@ func (s *Subscription) MaxEventNumber() (datatype.EventNumber, bool) {
 // at db021da0, the maxEventNumberChanged hook included: a failure of the
 // consumer is the subscriber's own, logged by #logLocalFailure's rule
 // (:345-347), and the report's events still count (:348-350).
-func (st *sustainedState) deliver(r *Report, consumer func(*Report) error) error {
-	if err := consumer(r); err != nil {
+func (st *sustainedState) deliver(ctx context.Context, r *Report, consumer func(context.Context, *Report) error) error {
+	if err := consumer(ctx, r); err != nil {
 		st.logLocalFailure("processing a report", err)
 	}
 	st.mu.Lock()
@@ -233,7 +233,7 @@ func (st *sustainedState) deliver(r *Report, consumer func(*Report) error) error
 	if !raised || st.changed == nil {
 		return nil
 	}
-	if err := st.changed(number); err != nil {
+	if err := st.changed(ctx, number); err != nil {
 		st.logLocalFailure("handling the event number of a report", err)
 	}
 	return nil
@@ -261,11 +261,11 @@ func (st *sustainedState) logLocalFailure(what string, err error) {
 
 // delivering is the consumer reached through deliver, nil without one
 // (SustainedSubscription.ts:120-121 at db91886c).
-func (st *sustainedState) delivering(consumer func(*Report) error) func(*Report) error {
+func (st *sustainedState) delivering(consumer func(context.Context, *Report) error) func(context.Context, *Report) error {
 	if consumer == nil {
 		return nil
 	}
-	return func(r *Report) error { return st.deliver(r, consumer) }
+	return func(ctx context.Context, r *Report) error { return st.deliver(ctx, r, consumer) }
 }
 
 // requestNewEvents asks for the events above the highest one delivered,
@@ -330,6 +330,8 @@ func (c *Interaction) sustain(peer exchange.PeerAddress, req SubscribeRequest, f
 }
 
 // setActive is the active/inactive observable pair (:262-263, :312-316).
+//
+//nolint:contextcheck // the callbacks get the handler base, not a caller's ctx (concept v15 §D, A6)
 func (s *Subscription) setActive(active bool) {
 	st := s.sustained
 	st.mu.Lock()
@@ -341,7 +343,7 @@ func (s *Subscription) setActive(active bool) {
 	// again; going not live announces a change only. Mirrors matter.js
 	// SustainedSubscription.ts:395-419 (#setLive) (W4-ctlim-10).
 	if (active || changed) && s.request.ActiveChanged != nil {
-		s.request.ActiveChanged(active)
+		s.request.ActiveChanged(s.reg.BaseContext(), active)
 	}
 }
 
@@ -536,7 +538,7 @@ func (s *Subscription) wakefulness() *icd.PeerWakefulness {
 // the outer request without the sustained fields, its closed callback
 // clearing the inner subscription and closing the returned channel, unless
 // the returned flag marks a teardown of our own (:305-308).
-func innerRequest(outer *Subscription, updated func(*Report) error) (SubscribeRequest, <-chan struct{}, *atomic.Bool) {
+func innerRequest(outer *Subscription, updated func(context.Context, *Report) error) (SubscribeRequest, <-chan struct{}, *atomic.Bool) {
 	st := outer.sustained
 	closed := make(chan struct{})
 	var closeOnce sync.Once
@@ -545,7 +547,7 @@ func innerRequest(outer *Subscription, updated func(*Report) error) (SubscribeRe
 	req.Updated = updated
 	req.Sustain, req.BootstrapRead, req.ActiveChanged = false, nil, nil
 	req.Wakefulness, req.PeerFed = nil, nil
-	req.Closed = func() {
+	req.Closed = func(context.Context) {
 		if deliberate.Load() {
 			return
 		}
