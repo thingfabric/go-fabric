@@ -172,6 +172,7 @@ internal/sessionturn/
 internal/specbase/
 internal/subscriptionseam/
 internal/surfaceseam/
+internal/tracing/
 internal/valueenc/
 internal/valuejson/
 internal/vocabseam/

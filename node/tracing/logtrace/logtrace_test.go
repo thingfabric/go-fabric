@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/node/tracing/logtrace"
 )
@@ -38,9 +39,9 @@ func records(t *testing.T, buf *bytes.Buffer) []map[string]any {
 func TestSpansAsRecords(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
-	clock := time.Unix(0, 0)
+	fake := clocktest.New(time.Unix(0, 0))
 	tr := logtrace.New(slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})), logtrace.Options{
-		Now: func() time.Time { clock = clock.Add(time.Millisecond); return clock },
+		Clock: fake,
 	})
 	ctx, outer := tr.StartSpan(context.Background(), contract.SpanIMInvoke, contract.SpanStart{Kind: contract.SpanServer})
 	if id, ok := logtrace.SpanID(ctx); !ok || id == 0 {
@@ -53,6 +54,7 @@ func TestSpansAsRecords(t *testing.T) {
 	inner.SetAttributes(slog.Int(contract.TraceEndpoint, 1))
 	inner.AddEvent(contract.SpanEventRetransmit, slog.Int(contract.TraceRetransmissions, 1))
 	inner.Fail(errors.New("boom"))
+	fake.Advance(time.Millisecond)
 	inner.End()
 	inner.End() // a second End writes nothing
 	outer.End()
@@ -66,7 +68,7 @@ func TestSpansAsRecords(t *testing.T) {
 	}
 	in := recs[1]
 	if in["name"] != contract.SpanClusterInvoke || in["kind"] != "internal" || in["parent"] != float64(1) ||
-		in["err"] != "boom" || in[contract.TraceEndpoint] != float64(1) || in["took"] == nil {
+		in["err"] != "boom" || in[contract.TraceEndpoint] != float64(1) || in["took"] != float64(time.Millisecond) {
 		t.Errorf("inner record = %v", in)
 	}
 	if links, _ := in["links"].([]any); len(links) != 1 {

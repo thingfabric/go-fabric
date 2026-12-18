@@ -211,7 +211,7 @@ const sendRoundAllocsBefore = 45
 // ratchet, so a later saving lowers sendRoundAllocsBefore.
 func TestSendOffPathAllocs(t *testing.T) {
 	if raceEnabled {
-		t.Skip("allocation counts differ under -race")
+		t.Skip("allocation counts differ under the race detector")
 	}
 	m, err := NewManager(discardConn{}, Config{Clock: newFakeClock(), Rand: func() float64 { return 0.5 }})
 	if err != nil {

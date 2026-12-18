@@ -148,6 +148,10 @@ func (r *traceRun) send(exchange datatype.ExchangeID, opcode uint8, payload []by
 func (r *traceRun) take(n int) [][]byte {
 	r.t.Helper()
 	out := make([][]byte, 0, n)
+	// A failure bound, not a wait: a message the bridge sends arrives at
+	// once; only a broken path runs into it.
+	ctx, cancel := context.WithTimeout(r.t.Context(), 5*time.Second)
+	defer cancel()
 	for range n {
 		select {
 		case m, ok := <-r.got:
@@ -155,7 +159,7 @@ func (r *traceRun) take(n int) [][]byte {
 				r.t.Fatalf("peer closed after %d of %d messages", len(out), n)
 			}
 			out = append(out, m)
-		case <-time.After(5 * time.Second):
+		case <-ctx.Done():
 			r.t.Fatalf("got %d of %d messages", len(out), n)
 		}
 	}

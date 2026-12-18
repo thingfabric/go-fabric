@@ -21,6 +21,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -28,20 +29,21 @@ import (
 type Tracer struct {
 	logger *slog.Logger
 	level  slog.Level
-	now    func() time.Time
+	clock  clock.Clock
 	ids    atomic.Uint64
 }
 
 var _ contract.Tracer = (*Tracer)(nil)
 
-// Options configure a [Tracer]. The zero value logs at Info with the
-// wall clock.
+// Options configure a [Tracer]. The zero value logs at Info and measures
+// with the system clock.
 type Options struct {
 	// Level is the level of the span records; a span is recorded only
 	// when the logger is enabled for it.
 	Level slog.Level
-	// Now is the time source of the durations; nil is time.Now.
-	Now func() time.Time
+	// Clock measures the durations, by its monotonic reading; nil is
+	// [clock.System].
+	Clock clock.Clock
 }
 
 // New returns a tracer writing to logger; a nil logger is slog.Default().
@@ -49,11 +51,11 @@ func New(logger *slog.Logger, opts Options) *Tracer {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	now := opts.Now
-	if now == nil {
-		now = time.Now
+	c := opts.Clock
+	if c == nil {
+		c = clock.System{}
 	}
-	return &Tracer{logger: logger, level: opts.Level, now: now}
+	return &Tracer{logger: logger, level: opts.Level, clock: c}
 }
 
 // spanKey is the context key of the span: a host value, not the module's.
@@ -80,7 +82,7 @@ func (t *Tracer) StartSpan(ctx context.Context, name string, start contract.Span
 		id:        t.ids.Add(1),
 		name:      name,
 		kind:      start.Kind,
-		start:     t.now(),
+		start:     t.clock.Monotonic(),
 		recording: t.logger.Enabled(ctx, t.level),
 	}
 	if p, ok := SpanID(ctx); ok {
@@ -103,7 +105,7 @@ type span struct {
 	parent    uint64
 	name      string
 	kind      contract.SpanKind
-	start     time.Time
+	start     time.Duration
 	links     []int64
 	attrs     []slog.Attr
 	err       error
@@ -140,7 +142,7 @@ func (s *span) End() {
 		slog.String("name", s.name),
 		slog.String("kind", s.kind.String()),
 		slog.Uint64("span_id", s.id),
-		slog.Duration("took", s.t.now().Sub(s.start)),
+		slog.Duration("took", s.t.clock.Monotonic()-s.start),
 	)
 	if s.parent != 0 {
 		rec = append(rec, slog.Uint64("parent", s.parent))
