@@ -319,11 +319,17 @@ type Config struct {
 	// delayed apply), which runs under the arming request's values. A
 	// host stamps request-scoped values here (which surface a write came
 	// from, a logger, a trace root) instead of in every handler it
-	// registers. It is called once per [Node.Start]. Only its values
-	// count: the node derives its own cancellation and deadlines from
-	// context.WithoutCancel of the result, so a hook cannot end serving.
-	// nil keeps context.Background(); a hook that returns nil fails
-	// [Node.Start]. See [thingfabric.dev/go-fabric/bridge.Config].HandlerContext.
+	// registers. It is called once, by [New], before anything is
+	// served; every run of the node and every client stack it builds
+	// (SubscriptionsConfig.BaseContext: a report a peer pushes on the
+	// node's client stack reaches its observer with these values) uses
+	// that one result, as the controller's hook. A host callback no
+	// request caused (an owed fabric event, a re-established session)
+	// gets it too. Only its values count: the node derives its own
+	// cancellation and deadlines from context.WithoutCancel of the
+	// result, so a hook cannot end serving. nil keeps
+	// context.Background(); a hook that returns nil fails New with
+	// [ErrInvalidConfig]. See [thingfabric.dev/go-fabric/bridge.Config].HandlerContext.
 	HandlerContext func(context.Context) context.Context
 }
 

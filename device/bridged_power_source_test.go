@@ -79,7 +79,7 @@ func TestBridgedDeviceDeclaresPowerSource(t *testing.T) {
 	}
 
 	if err := pair.Device.Act(func(*node.Node) error {
-		return light.PowerSource().Set(psdef.Patch{BatPercentRemaining: new(spec.ValueOf(uint8(40)))})
+		return light.PowerSource().Set(context.Background(), psdef.Patch{BatPercentRemaining: new(spec.ValueOf(uint8(40)))})
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +149,8 @@ func (b *notifyingBattery) MatterFloatValue() (float64, bool) {
 	return b.level, true
 }
 
-func (b *notifyingBattery) OnMatterValueChanged(cb func()) func() {
+func (b *notifyingBattery) OnMatterValueChanged(fn func(context.Context)) func() {
+	cb := func() { fn(context.Background()) }
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.cbs = append(b.cbs, cb)
@@ -190,7 +191,7 @@ func TestMeasurementBatteryReportsItsChanges(t *testing.T) {
 	reports := make(chan *client.Report, 16)
 	sub, err := fabrictest.Subscribe(ctx, pair, client.SubscribeRequest{
 		Attributes: []client.AttributePath{client.AttributeAt(ep, psdef.ClusterID, psdef.AttrBatPercentRemaining)},
-		Updated:    func(r *client.Report) error { reports <- r; return nil },
+		Updated:    func(_ context.Context, r *client.Report) error { reports <- r; return nil },
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -45,7 +45,7 @@ func TestNetworkInfrastructureManagerDeclaresTheNetinfraServers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st := d.ThreadNetworkDirectory().Get()
+	st := d.ThreadNetworkDirectory().Get(context.Background())
 	if st.ThreadNetworkTableSize != 2 || len(st.ThreadNetworks) != 1 || st.ThreadNetworks[0].NetworkName != "OpenThread-5938" {
 		t.Errorf("directory state %+v", st)
 	}
@@ -57,10 +57,10 @@ func TestNetworkInfrastructureManagerDeclaresTheNetinfraServers(t *testing.T) {
 	if wifi == nil {
 		t.Fatalf("WiFiNetworkManagement is %T, no Host", d.WiFiNetworkManagement().Underlying())
 	}
-	if err := wifi.SetNetworkCredentials([]byte("home"), []byte("password123")); err != nil {
+	if err := wifi.SetNetworkCredentials(context.Background(), []byte("home"), []byte("password123")); err != nil {
 		t.Fatal(err)
 	}
-	if ssid := d.WiFiNetworkManagement().Get().Ssid; ssid == nil || string(*ssid) != "home" {
+	if ssid := d.WiFiNetworkManagement().Get(context.Background()).Ssid; ssid == nil || string(*ssid) != "home" {
 		t.Errorf("Ssid %v, want home", ssid)
 	}
 

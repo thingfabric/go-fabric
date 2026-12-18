@@ -68,10 +68,10 @@ func TestAmbientContextKit(t *testing.T) {
 	}
 	host := wrapseam.Wrap[acsdef.Server](srv).Host()
 	tags := []acsdef.Semtag{{MfgCode: srv.ObjectCountConfig().CountingObject.MfgCode, NamespaceId: acsdef.NamespaceIdentifiedHumanActivity, Tag: 1}}
-	if err := host.AddDetection(acsdef.AmbientContextTypeStruct{AmbientContextSensed: &tags}); err != nil {
+	if err := host.AddDetection(context.Background(), acsdef.AmbientContextTypeStruct{AmbientContextSensed: &tags}); err != nil {
 		t.Fatal(err)
 	}
-	if !wrapseam.Wrap[acsdef.Server](srv).Get().HumanActivityDetected {
+	if !wrapseam.Wrap[acsdef.Server](srv).Get(context.Background()).HumanActivityDetected {
 		t.Error("not detected")
 	}
 
@@ -118,7 +118,7 @@ func TestOccupancyKit(t *testing.T) {
 			t.Errorf("attribute 0x%04X not served", id)
 		}
 	}
-	st := wrapseam.Wrap[occdef.Server](srv).Get()
+	st := wrapseam.Wrap[occdef.Server](srv).Get(context.Background())
 	if st.HoldTimeLimits != limits || st.PirOccupiedToUnoccupiedDelay != 10 || st.OccupancySensorType != occdef.OccupancySensorTypeEnumPir {
 		t.Errorf("state %+v", st)
 	}

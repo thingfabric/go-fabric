@@ -146,7 +146,7 @@ func (s *Session) Subscribe(ctx context.Context, minInterval, maxInterval uint16
 		ReplaceSubscriptions: true,
 		MinIntervalFloor:     interaction.Interval(time.Duration(minInterval) * time.Second),
 		MaxIntervalCeiling:   interaction.Interval(time.Duration(maxInterval) * time.Second),
-		Updated: func(r *interaction.Report) error {
+		Updated: func(_ context.Context, r *interaction.Report) error {
 			report := fromReport(r)
 			mu.Lock()
 			if !primed {

@@ -4,6 +4,7 @@
 package node_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -38,7 +39,7 @@ func TestSubscribeToEventsOfAClusterWithoutEventsIsRefused(t *testing.T) {
 			Events:             []im.ConcreteEventPath{p},
 			MinIntervalFloor:   interaction.Interval(0),
 			MaxIntervalCeiling: interaction.Interval(10 * time.Second),
-			Updated:            func(*interaction.Report) error { return nil },
+			Updated:            func(context.Context, *interaction.Report) error { return nil },
 		})
 	}
 	for _, tc := range []struct {

@@ -162,13 +162,13 @@ func (refusingSetter) SetAttributes(specserver.Patch) error {
 // a setter's refusal, are errors that name the cluster.
 func TestApplyInitial(t *testing.T) {
 	t.Parallel()
-	if err := applyInitial("X", bareServer{}, nil); err != nil {
+	if err := applyInitial(context.Background(), "X", bareServer{}, nil); err != nil {
 		t.Errorf("no values: %v", err)
 	}
-	if err := applyInitial("X", bareServer{}, map[datatype.AttributeID]any{1: uint8(1)}); !errors.Is(err, specserver.ErrNotSettable) {
+	if err := applyInitial(context.Background(), "X", bareServer{}, map[datatype.AttributeID]any{1: uint8(1)}); !errors.Is(err, specserver.ErrNotSettable) {
 		t.Errorf("no setter: %v", err)
 	}
-	if err := applyInitial("X", refusingSetter{}, map[datatype.AttributeID]any{1: uint8(1)}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := applyInitial(context.Background(), "X", refusingSetter{}, map[datatype.AttributeID]any{1: uint8(1)}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("a refusal: %v", err)
 	}
 }
@@ -186,7 +186,7 @@ func TestOnOffPortOverABareServer(t *testing.T) {
 		t.Errorf("SetOnOff: %v", err)
 	}
 	called := false
-	p.OnAttributeChange(func(contract.Change) { called = true })()
+	p.OnAttributeChange(func(context.Context, contract.Change) { called = true })()
 	if called {
 		t.Error("a bare server notified")
 	}

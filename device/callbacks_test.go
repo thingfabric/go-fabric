@@ -57,9 +57,9 @@ func TestOnChangedReportsTheOrigin(t *testing.T) {
 		t.Fatal(err)
 	}
 	typed, untyped, level := &origins{}, &origins{}, &origins{}
-	light.OnOff().OnChanged(func(_ onoffdef.State, c contract.Change) { typed.add(c) })
-	light.OnChanged(onoffdef.ClusterID, untyped.add)
-	light.LevelControl().OnChanged(func(_ lvldef.State, c contract.Change) { level.add(c) })
+	light.OnOff().OnChanged(func(_ context.Context, _ onoffdef.State, c contract.Change) { typed.add(c) })
+	light.OnChanged(onoffdef.ClusterID, func(_ context.Context, c contract.Change) { untyped.add(c) })
+	light.LevelControl().OnChanged(func(_ context.Context, _ lvldef.State, c contract.Change) { level.add(c) })
 	pair := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Bridged: []node.Endpoint{light}}})
 	ep, _ := light.EndpointNumber()
 
@@ -77,7 +77,9 @@ func TestOnChangedReportsTheOrigin(t *testing.T) {
 	if got := typed.get(); len(got) != 2 {
 		t.Fatalf("after the command returned the callback ran %d times, want twice (inline)", len(got))
 	}
-	if err := pair.Device.Act(func(*node.Node) error { return light.OnOff().Set(onoffdef.Patch{OnOff: new(false)}) }); err != nil {
+	if err := pair.Device.Act(func(*node.Node) error {
+		return light.OnOff().Set(context.Background(), onoffdef.Patch{OnOff: new(false)})
+	}); err != nil {
 		t.Fatal(err)
 	}
 	want := []contract.Origin{contract.OriginControllerWrite, contract.OriginCommand, contract.OriginHostSet}
@@ -92,7 +94,7 @@ func TestOnChangedReportsTheOrigin(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := pair.Device.Act(func(*node.Node) error {
-		return light.LevelControl().Set(lvldef.Patch{OnLevel: new(spec.ValueOf(uint8(20)))})
+		return light.LevelControl().Set(context.Background(), lvldef.Patch{OnLevel: new(spec.ValueOf(uint8(20)))})
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -114,19 +116,19 @@ func TestOnChangedAsyncDrainsAtStop(t *testing.T) {
 	}
 	var mu sync.Mutex
 	var typed, untyped []bool
-	light.OnOff().OnChangedAsync(func(s onoffdef.State, _ contract.Change) {
+	light.OnOff().OnChangedAsync(func(_ context.Context, s onoffdef.State, _ contract.Change) {
 		mu.Lock()
 		typed = append(typed, s.OnOff)
 		mu.Unlock()
 	})
-	light.OnChangedAsync(onoffdef.ClusterID, func(c contract.Change) {
+	light.OnChangedAsync(onoffdef.ClusterID, func(_ context.Context, c contract.Change) {
 		mu.Lock()
 		untyped = append(untyped, c.Origin == contract.OriginHostSet)
 		mu.Unlock()
 	})
 	pair := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Bridged: []node.Endpoint{light}}})
 	for _, on := range []bool{true, false, true} {
-		if err := light.OnOff().Set(onoffdef.Patch{OnOff: new(on)}); err != nil {
+		if err := light.OnOff().Set(context.Background(), onoffdef.Patch{OnOff: new(on)}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -139,10 +141,10 @@ func TestOnChangedAsyncDrainsAtStop(t *testing.T) {
 		t.Errorf("after Stop the queue delivered %v and %v, want every change in order", typed, untyped)
 	}
 	// A server wrapped outside a device has no queue: it delivers nothing.
-	wrapseam.Wrap[onoffdef.Server](light.Server(onoffdef.ClusterID)).OnChangedAsync(func(onoffdef.State, contract.Change) {
+	wrapseam.Wrap[onoffdef.Server](light.Server(onoffdef.ClusterID)).OnChangedAsync(func(context.Context, onoffdef.State, contract.Change) {
 		t.Error("OnChangedAsync without the device's queue delivered")
 	})
-	if err := light.OnOff().Set(onoffdef.Patch{OnOff: new(true)}); err != nil {
+	if err := light.OnOff().Set(context.Background(), onoffdef.Patch{OnOff: new(true)}); err != nil {
 		t.Fatal(err)
 	}
 }

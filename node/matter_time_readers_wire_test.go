@@ -27,13 +27,14 @@ type switchedFaults struct {
 	cbs []func()
 }
 
-func (f *switchedFaults) MatterActiveFaults() contract.Faults {
+func (f *switchedFaults) MatterActiveFaults(context.Context) contract.Faults {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return contract.Faults{Hardware: append([]uint8(nil), f.hw...)}
 }
 
-func (f *switchedFaults) OnMatterValueChanged(cb func()) func() {
+func (f *switchedFaults) OnMatterValueChanged(fn func(context.Context)) func() {
+	cb := func() { fn(context.Background()) }
 	f.mu.Lock()
 	f.cbs = append(f.cbs, cb)
 	f.mu.Unlock()

@@ -4,10 +4,12 @@
 package node
 
 import (
+	"context"
 	"sync"
 	"time"
 
 	"thingfabric.dev/go-fabric/bridge"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // HealthSample is one verdict of the node's health probe
@@ -33,7 +35,7 @@ type Health struct {
 // healthProbe is the node's probe: the last sample and the host's
 // callbacks, behind the bridge's HealthRecorder.
 type healthProbe struct {
-	onSample func(HealthSample)
+	onSample func(context.Context, HealthSample)
 	stop     func()
 
 	// mu guards last and seen.
@@ -43,18 +45,26 @@ type healthProbe struct {
 }
 
 // Record implements bridge.HealthRecorder.
-func (p *healthProbe) Record(_ string, s HealthSample) { p.record(s) }
+func (p *healthProbe) Record(ctx context.Context, _ string, s HealthSample) { p.record(ctx, s) }
 
 // RecordUnhealthy implements bridge.HealthRecorder.
-func (p *healthProbe) RecordUnhealthy(_ string, s HealthSample) { p.record(s) }
+func (p *healthProbe) RecordUnhealthy(ctx context.Context, _ string, s HealthSample) {
+	p.record(ctx, s)
+}
 
-func (p *healthProbe) record(s HealthSample) {
+func (p *healthProbe) record(ctx context.Context, s HealthSample) {
 	p.mu.Lock()
 	p.last, p.seen = s, true
 	p.mu.Unlock()
 	if p.onSample != nil {
-		p.onSample(s)
+		p.onSample(ctx, s)
 	}
+}
+
+// healthEvent is one verdict with the context it is delivered under.
+type healthEvent struct {
+	ctx context.Context //nolint:containedctx // the verdict's delivery context, handed to the listener
+	s   HealthSample
 }
 
 // startHealthProbe begins the probe Config.Health asks for; Start calls
@@ -64,7 +74,9 @@ func (n *Node) startHealthProbe() {
 	if h == nil {
 		return
 	}
-	p := &healthProbe{onSample: func(s HealthSample) { n.healthListeners.Emit(n.logger, observerPanic, "health_sample", s) }}
+	p := &healthProbe{onSample: func(ctx context.Context, s HealthSample) {
+		n.healthListeners.Emit(n.logger, observerPanic, "health_sample", healthEvent{ctx, s})
+	}}
 	p.stop = bridge.StartHealthProbeWithClock(n.life, n.cfg.Clock, n.br, p, h.Interval)
 	n.healthMu.Lock()
 	n.health = p
@@ -89,19 +101,28 @@ func (n *Node) stopHealthProbe() {
 // bridge.HealthRecorder.RecordUnhealthy receives — so a host that damps
 // flapping samples records it at once. fn runs inline on the probe's
 // goroutine and must not block; [Node.OnHealthSampleAsync] queues it
-// instead. It returns the unsubscribe function (ADR 0025 principle 8).
-func (n *Node) OnHealthSample(fn func(HealthSample)) (unsubscribe func()) {
-	return n.healthListeners.Add(fn)
+// instead. fn takes the probe's context, the node's lifetime values
+// without its cancellation. It returns the unsubscribe function (ADR 0025
+// principle 8).
+func (n *Node) OnHealthSample(fn func(ctx context.Context, s HealthSample)) (unsubscribe func()) {
+	if fn == nil {
+		return func() {}
+	}
+	return n.healthListeners.Add(func(e healthEvent) { fn(e.ctx, e.s) })
 }
 
 // OnHealthSampleAsync is [Node.OnHealthSample] with fn queued on the
 // node's callback goroutine, one call after the other, while the node
-// runs; Stop returns once every queued call ran.
-func (n *Node) OnHealthSampleAsync(fn func(HealthSample)) (unsubscribe func()) {
+// runs; Stop returns once every queued call ran. fn takes the probe's
+// context, entered (internal/hostcall.Enter).
+func (n *Node) OnHealthSampleAsync(fn func(ctx context.Context, s HealthSample)) (unsubscribe func()) {
 	if fn == nil {
 		return func() {}
 	}
-	return n.healthListeners.Add(func(s HealthSample) { n.queued("health_sample", func() { fn(s) }) })
+	return n.healthListeners.Add(func(e healthEvent) {
+		ctx := hostcall.Enter(e.ctx)
+		n.queued("health_sample", func() { fn(ctx, e.s) })
+	})
 }
 
 // Health returns the health probe's last verdict; false before the first

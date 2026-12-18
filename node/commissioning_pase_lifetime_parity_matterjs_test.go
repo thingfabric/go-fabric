@@ -16,6 +16,7 @@
 package node_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -47,7 +48,7 @@ func TestCommissioningPaseLifetimeParity(t *testing.T) {
 		claimed := false
 		var during map[uint16]*exchange.Session
 		_, err := u.Controller.Commission(parityCtx(t), u.Device, fabrictest.CommissionOptions{Edit: func(o *commissioner.Options) {
-			o.ClaimNodeIDAfterPASE = func() (datatype.NodeID, bool) {
+			o.ClaimNodeIDAfterPASE = func(context.Context) (datatype.NodeID, bool) {
 				claimed, during = true, openSessions(fabrictestseam.ControllerOf(u.Controller).Exchanges())
 				return 0, false
 			}

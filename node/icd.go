@@ -16,6 +16,7 @@ import (
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -237,7 +238,9 @@ func (n *Node) wireICD() {
 	if cc, err := n.cfg.ICD.coreConfig(); err == nil && n.cfg.ICD.Mode == ICDModeLIT {
 		n.sec.subs.SetICDIdleModeDuration(uint16(max(cc.IdleModeDuration, 1))) //nolint:gosec // G115: at most 64800
 	}
-	srv.SetOnOperatingModeChanged(func() { n.reannounceFabrics(n.life) })
+	// The re-announcement is bounded by the node's lifetime, not by the
+	// change's context.
+	srv.SetOnOperatingModeChanged(func(context.Context) { n.reannounceFabrics(n.life) })
 }
 
 // reannounceFabrics publishes every fabric's operational record again —
@@ -293,38 +296,50 @@ func (i *ICD) Mode() ICDOperatingMode { return ICDOperatingMode(i.srv.OperatingM
 // [ICDConfig].DynamicSITLIT the mode is forced until
 // [ICD.WithdrawForcedOperatingMode] or the node's restart; without it the
 // mode follows the registrations and mode must be that mode
-// (IcdManagementServer.ts:666-684).
-func (i *ICD) SetOperatingMode(mode ICDOperatingMode) error {
-	return i.srv.SetOperatingMode(icddef.OperatingModeEnum(mode))
+// (IcdManagementServer.ts:666-684). ctx is the host's, entered as every
+// host call that changes module state (internal/hostcall.Enter): its
+// cancellation does not abort the switch, and the mode observers see its
+// values.
+func (i *ICD) SetOperatingMode(ctx context.Context, mode ICDOperatingMode) error {
+	return i.srv.SetOperatingMode(ctx, icddef.OperatingModeEnum(mode))
 }
 
 // WithdrawForcedOperatingMode returns a DynamicSITLIT ICD to the
-// registration-driven mode (IcdManagementServer.ts:694-700).
-func (i *ICD) WithdrawForcedOperatingMode() error { return i.srv.WithdrawForcedOperatingMode() }
+// registration-driven mode (IcdManagementServer.ts:694-700). ctx is the
+// host's, entered as [ICD.SetOperatingMode]'s.
+func (i *ICD) WithdrawForcedOperatingMode(ctx context.Context) error {
+	return i.srv.WithdrawForcedOperatingMode(ctx)
+}
 
 // OnModeChange registers fn for every mode event. fn runs inline, on the
 // goroutine of the transition — a command, a host call, the active
 // window's timer — and must not block; [ICD.OnModeChangeAsync] queues it
-// instead. It returns the unsubscribe function.
-func (i *ICD) OnModeChange(fn func(ICDModeEvent)) (unsubscribe func()) {
+// instead. fn takes the context of the transition without its
+// cancellation: the command's or the host call's, else the server's run
+// values. It returns the unsubscribe function.
+func (i *ICD) OnModeChange(fn func(ctx context.Context, e ICDModeEvent)) (unsubscribe func()) {
 	if fn == nil {
 		return func() {}
 	}
-	return i.srv.OnModeEvent(func(e mattercore.ICDModeEvent) { fn(ICDModeEvent(e)) })
+	return i.srv.OnModeEvent(func(ctx context.Context, e mattercore.ICDModeEvent) { fn(ctx, ICDModeEvent(e)) })
 }
 
 // OnModeChangeAsync is [ICD.OnModeChange] with fn queued on the node's
 // callback goroutine: fn runs later, one call after the other, while the
 // node runs (between [Node.Start] and [Node.Stop]). fn must not stop the
-// node.
-func (i *ICD) OnModeChangeAsync(fn func(ICDModeEvent)) (unsubscribe func()) {
+// node. fn takes the transition's context, entered
+// (internal/hostcall.Enter).
+func (i *ICD) OnModeChangeAsync(fn func(ctx context.Context, e ICDModeEvent)) (unsubscribe func()) {
 	if fn == nil {
 		return func() {}
 	}
 	// Through queued, which contains a panic as every queued host
 	// callback's (review II, R2-P6-err-2410).
 	n := i.n
-	return i.srv.OnModeEvent(func(e mattercore.ICDModeEvent) { n.queued("icd_mode_change", func() { fn(ICDModeEvent(e)) }) })
+	return i.srv.OnModeEvent(func(ctx context.Context, e mattercore.ICDModeEvent) {
+		ctx = hostcall.Enter(ctx)
+		n.queued("icd_mode_change", func() { fn(ctx, ICDModeEvent(e)) })
+	})
 }
 
 // startICD enters active mode once the node's fabrics are announced: the

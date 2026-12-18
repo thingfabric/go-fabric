@@ -39,7 +39,7 @@ func TestBaseLabelsByDeclaration(t *testing.T) {
 	var mu sync.Mutex
 	var written [][]userlabeldef.LabelStruct
 	var origins []contract.Origin
-	light.UserLabel().OnChanged(func(s userlabeldef.State, c contract.Change) {
+	light.UserLabel().OnChanged(func(_ context.Context, s userlabeldef.State, c contract.Change) {
 		mu.Lock()
 		written = append(written, s.LabelList)
 		origins = append(origins, c.Origin)
@@ -109,7 +109,7 @@ func TestBridgedUserLabelPersisted(t *testing.T) {
 	}
 	n, light = boot()
 	defer func() { _ = n.Stop(ctx) }()
-	if got := light.UserLabel().Get().LabelList; !slices.Equal(got, []userlabeldef.LabelStruct(want)) {
+	if got := light.UserLabel().Get(context.Background()).LabelList; !slices.Equal(got, []userlabeldef.LabelStruct(want)) {
 		t.Errorf("restored %+v, want %+v", got, want)
 	}
 }

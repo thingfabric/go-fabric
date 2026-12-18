@@ -611,7 +611,7 @@ func (b *Bridge) dispatchSigma3(src net.Addr, requestHdr *message.Header, proto 
 	// operator reading the trace after a controller went quiet needs
 	// the open as much as the close: "it never came back after 14:02"
 	// is only readable when both ends of the session are recorded.
-	b.diagRing().Record(diagevent.Event{
+	b.diagRing().Record(b.runValues(), diagevent.Event{
 		Kind:     diagevent.KindSession,
 		Severity: diagevent.SeverityInfo,
 		Message:  "A controller completed a secure-session handshake with the bridge.",
@@ -709,7 +709,7 @@ func (b *Bridge) dispatchPase(
 				// the host and RetrieveLogs read (R3-bound-3451).
 				return nil
 			}
-			b.diagRing().Record(diagevent.Event{
+			b.diagRing().Record(b.runValues(), diagevent.Event{
 				Kind:     diagevent.KindPairing,
 				Severity: diagevent.SeverityWarning,
 				Message: "A commissioner tried to pair while another pairing was already " +

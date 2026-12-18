@@ -235,7 +235,7 @@ func TestRemoveFabricFromHost(t *testing.T) {
 		removed  []node.FabricInfo
 		recAtObs bool
 	)
-	cfg.Observers.OnFabricRemoved = func(info node.FabricInfo) {
+	cfg.Observers.OnFabricRemoved = func(_ context.Context, info node.FabricInfo) {
 		mu.Lock()
 		defer mu.Unlock()
 		removed = append(removed, info)
@@ -245,7 +245,7 @@ func TestRemoveFabricFromHost(t *testing.T) {
 	if !hasOperationalRecord(adv) {
 		t.Fatal("no operational record after commissioning")
 	}
-	if n.Bridge().CommissioningWindow().IsOpen() {
+	if n.Bridge().CommissioningWindow().IsOpen(context.Background()) {
 		t.Fatal("the window is still open after commissioning")
 	}
 
@@ -262,7 +262,7 @@ func TestRemoveFabricFromHost(t *testing.T) {
 	// The own window reopens once the node is idle (no fail-safe, no
 	// session left), as matter.js #resetWhenIdle waits.
 	waitRecord(t, adv, "own window after the last fabric", func(_, mode uint64, ok bool) bool { return ok && mode == 1 })
-	if !n.Bridge().CommissioningWindow().IsOpen() {
+	if !n.Bridge().CommissioningWindow().IsOpen(context.Background()) {
 		t.Error("the node's own window did not reopen")
 	}
 	mu.Lock()
@@ -449,12 +449,12 @@ func TestLastFabricReopenWaitsForTheFailSafe(t *testing.T) {
 		select {
 		case <-held:
 		case <-wait.Done():
-			if n.Bridge().CommissioningWindow().IsOpen() {
+			if n.Bridge().CommissioningWindow().IsOpen(context.Background()) {
 				t.Fatal("the own window reopened while a fail-safe was armed")
 			}
 			t.Fatal("the pending reopen never checked the node with the fail-safe armed and no session")
 		}
-		if n.Bridge().CommissioningWindow().IsOpen() {
+		if n.Bridge().CommissioningWindow().IsOpen(context.Background()) {
 			t.Fatal("the own window reopened while a fail-safe was armed")
 		}
 	}

@@ -38,7 +38,7 @@ func airQualitySensor(t *testing.T, features aqdef.Feature) *device.AirQualitySe
 }
 
 func setAirQuality(d *device.AirQualitySensor, v aqdef.AirQualityEnum) error {
-	return d.AirQuality().Set(aqdef.Patch{AirQuality: &v})
+	return d.AirQuality().Set(context.Background(), aqdef.Patch{AirQuality: &v})
 }
 
 func airQualityStatus(err error) contract.Status {
@@ -85,7 +85,7 @@ func TestChipAirQualitySetAndGet(t *testing.T) {
 		if err := setAirQuality(d, v); err != nil {
 			t.Fatalf("set %d: %v", v, err)
 		}
-		if got := d.AirQuality().Get().AirQuality; got != v {
+		if got := d.AirQuality().Get(context.Background()).AirQuality; got != v {
 			t.Fatalf("read %d after setting %d", got, v)
 		}
 	}
@@ -103,7 +103,7 @@ func TestChipAirQualityInvalidValueRejected(t *testing.T) {
 	if err := setAirQuality(d, 0xFF); airQualityStatus(err) != contract.StatusConstraintError {
 		t.Fatalf("0xFF: %v, want ConstraintError", err)
 	}
-	if got := d.AirQuality().Get().AirQuality; got != aqdef.AirQualityPoor {
+	if got := d.AirQuality().Get(context.Background()).AirQuality; got != aqdef.AirQualityPoor {
 		t.Errorf("read %d after the refusal, want Poor", got)
 	}
 }
@@ -144,7 +144,7 @@ func TestChipAirQualityFeatureConstrainedValues(t *testing.T) {
 				if err := setAirQuality(d, v); airQualityStatus(err) != contract.StatusConstraintError {
 					t.Errorf("set %d: %v, want ConstraintError", v, err)
 				}
-				if got := d.AirQuality().Get().AirQuality; got != aqdef.AirQualityGood {
+				if got := d.AirQuality().Get(context.Background()).AirQuality; got != aqdef.AirQualityGood {
 					t.Errorf("served %v after refusing %d, want Good", got, v)
 				}
 			}

@@ -4,6 +4,7 @@
 package node
 
 import (
+	"context"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -91,8 +92,8 @@ func TestSessionClosedWhileOpenedRecordsItLeavesNoOpenSession(t *testing.T) {
 	n, clk, id := sessionEventsNode(t)
 	var got sessionEventCounts
 	n.Observe(Observers{
-		OnSessionOpened: func(SessionInfo) { got.add("opened") },
-		OnSessionClosed: func(SessionInfo) { got.add("closed") },
+		OnSessionOpened: func(context.Context, SessionInfo) { got.add("opened") },
+		OnSessionClosed: func(context.Context, SessionInfo) { got.add("closed") },
 	})
 	closeIt := func() {
 		if err := n.sec.sessions.Close(datatype.SessionID(id)); err != nil {
@@ -122,14 +123,14 @@ func TestSessionClosedDuringItsOpenHookReportsOpenBeforeClose(t *testing.T) {
 	t.Parallel()
 	n, _, id := sessionEventsNode(t)
 	var second sessionEventCounts
-	n.Observe(Observers{OnSessionOpened: func(SessionInfo) {
+	n.Observe(Observers{OnSessionOpened: func(context.Context, SessionInfo) {
 		if err := n.sec.sessions.Close(datatype.SessionID(id)); err != nil {
 			t.Error(err)
 		}
 	}})
 	n.Observe(Observers{
-		OnSessionOpened: func(SessionInfo) { second.add("opened") },
-		OnSessionClosed: func(SessionInfo) { second.add("closed") },
+		OnSessionOpened: func(context.Context, SessionInfo) { second.add("opened") },
+		OnSessionClosed: func(context.Context, SessionInfo) { second.add("closed") },
 	})
 	n.sessionEvents.opened(datatype.SessionID(id))
 	if events := second.list(); len(events) != 2 || events[0] != "opened" || events[1] != "closed" {

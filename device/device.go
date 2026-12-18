@@ -343,8 +343,9 @@ type notifyingSource struct {
 	notifier contract.ChangeNotifier
 }
 
-// OnMatterValueChanged implements [contract.ChangeNotifier].
-func (n *notifyingSource) OnMatterValueChanged(cb func()) (unsubscribe func()) {
+// OnMatterValueChanged implements [contract.ChangeNotifier]; cb gets the
+// ctx the host's notifier hands it.
+func (n *notifyingSource) OnMatterValueChanged(cb func(ctx context.Context)) (unsubscribe func()) {
 	return n.notifier.OnMatterValueChanged(cb)
 }
 
@@ -487,7 +488,7 @@ func defaultServer(ctx context.Context, t *Type, r *ClusterRequirement, s *setti
 			err = checkSelection(ctx, r.Name, srv, opts)
 		}
 		if err == nil {
-			err = applyInitial(r.Name, srv, heldInitial)
+			err = applyInitial(ctx, r.Name, srv, heldInitial)
 		}
 		switch {
 		case err == nil:
@@ -653,7 +654,7 @@ type ownEndpointList struct {
 }
 
 // MatterAttribute implements [specserver.Source].
-func (o ownEndpointList) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
+func (o ownEndpointList) MatterAttribute(_ context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != powersourcedef.AttrEndpointList {
 		return nil, false
 	}

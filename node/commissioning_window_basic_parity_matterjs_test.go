@@ -4,6 +4,7 @@
 package node_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -55,7 +56,7 @@ func TestCommissioningWindowLifetime_AdministratorBasicWindow(t *testing.T) {
 	}
 	var cluster core.WindowStatusSnapshot
 	if err := p.Device.Act(func(n *node.Node) error {
-		cluster = n.Bridge().CommissioningWindow().CurrentWindow()
+		cluster = n.Bridge().CommissioningWindow().CurrentWindow(context.Background())
 		return nil
 	}); err != nil {
 		t.Fatal(err)

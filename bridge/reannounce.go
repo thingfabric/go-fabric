@@ -67,7 +67,7 @@ func (b *Bridge) triggerSessionReannounce(fabricIndex datatype.FabricIndex) {
 	// the trace when a controller stopped finding the bridge: the
 	// re-announce says the records went back on the wire, and its
 	// absence says they did not.
-	b.diagRing().Record(diagevent.Event{
+	b.diagRing().Record(b.runValues(), diagevent.Event{
 		Kind:     diagevent.KindDiscovery,
 		Severity: diagevent.SeverityInfo,
 		Message:  "The bridge re-announced itself on the network after a controller's last session or a subscription ended.",

@@ -364,6 +364,9 @@ type boundLightSite struct {
 	paths []im.ConcreteAttributePath
 	// statuses are the subscription's activity changes.
 	statuses []bool
+	// surfaces are the surfaceKey values of the contexts the reports were
+	// delivered under (handler_context_test.go).
+	surfaces []string
 }
 
 // boundLight is matter.js boundLight (:62-174): a switch and a light on one
@@ -371,7 +374,13 @@ type boundLightSite struct {
 // the switch's endpoint bound to the light's.
 func boundLight(t *testing.T) *boundLightSite {
 	t.Helper()
-	b := newBQSwitch(t, bqOptions{client: true})
+	return boundLightWith(t, bqOptions{client: true})
+}
+
+// boundLightWith is boundLight with the switch built from o.
+func boundLightWith(t *testing.T, o bqOptions) *boundLightSite {
+	t.Helper()
+	b := newBQSwitch(t, o)
 	h := observeBindings(b.dev.Node().Bindings())
 	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("light:1"), Name: "light"})
 	if err != nil {
@@ -438,9 +447,10 @@ func (s *boundLightSite) subscribeToOnOff(t *testing.T) *interaction.Subscriptio
 			// :117-129); the Go interaction applies none of its own.
 			MinIntervalFloor:   &floor,
 			MaxIntervalCeiling: &ceiling,
-			Updated: func(r *interaction.Report) error {
+			Updated: func(ctx context.Context, r *interaction.Report) error {
 				s.mu.Lock()
 				defer s.mu.Unlock()
+				s.surfaces = append(s.surfaces, surfaceOf(ctx))
 				for i := range r.Attributes {
 					a := &r.Attributes[i]
 					s.paths = append(s.paths, a.Path)
@@ -450,7 +460,7 @@ func (s *boundLightSite) subscribeToOnOff(t *testing.T) *interaction.Subscriptio
 				}
 				return nil
 			},
-			ActiveChanged: func(active bool) {
+			ActiveChanged: func(_ context.Context, active bool) {
 				s.mu.Lock()
 				s.statuses = append(s.statuses, active)
 				s.mu.Unlock()
@@ -470,7 +480,10 @@ func (s *boundLightSite) subscribeToOnOff(t *testing.T) *interaction.Subscriptio
 // bound endpoint's subscription reports the new value.
 func (s *boundLightSite) switchLight(t *testing.T, on bool) {
 	t.Helper()
-	if err := s.lightDev.Act(func(*node.Node) error { _ = s.light.OnOff().Set(onoffdef.Patch{OnOff: new(on)}); return nil }); err != nil {
+	if err := s.lightDev.Act(func(*node.Node) error {
+		_ = s.light.OnOff().Set(context.Background(), onoffdef.Patch{OnOff: new(on)})
+		return nil
+	}); err != nil {
 		t.Fatal(err)
 	}
 	s.sw.eventually(t, "the subscription reports the light", func() bool {

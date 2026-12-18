@@ -76,7 +76,7 @@ func TestCommissioningRestart(t *testing.T) {
 
 		var status admdef.CommissioningWindowStatusEnum
 		if err := p.Device.Act(func(n *node.Node) error {
-			status = n.Bridge().CommissioningWindow().CurrentWindow().Status
+			status = n.Bridge().CommissioningWindow().CurrentWindow(context.Background()).Status
 			return nil
 		}); err != nil {
 			t.Fatal(err)

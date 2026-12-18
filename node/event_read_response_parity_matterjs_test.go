@@ -28,6 +28,7 @@ package node_test
 
 import (
 	"bytes"
+	"context"
 	"sync"
 	"testing"
 	"time"
@@ -82,7 +83,7 @@ func TestEventReadResponseParity(t *testing.T) {
 			t.Run("reads non-fabric-scoped concrete event with a payload that has a fabricIndex field", func(t *testing.T) {
 				t.Parallel()
 				m := newEventPair(t)
-				m.act(t, func(n *node.Node) { n.Root().BasicInformation.EmitLeave(4) })
+				m.act(t, func(n *node.Node) { n.Root().BasicInformation.EmitLeave(context.Background(), 4) })
 				r := m.read(t, fabricFiltered, nil, biEvent(uint32(basicinfo.EventLeave)))
 				ev := oneEvent(t, r, 0, basicinfo.ClusterID, basicinfo.EventLeave, im.EventPriorityInfo)
 				var got basicinfo.LeaveEvent
@@ -94,7 +95,7 @@ func TestEventReadResponseParity(t *testing.T) {
 			t.Run("reads non-fabric-scoped concrete event without payload", func(t *testing.T) {
 				t.Parallel()
 				m := newEventPair(t)
-				m.act(t, func(n *node.Node) { n.Root().BasicInformation.EmitShutDown() })
+				m.act(t, func(n *node.Node) { n.Root().BasicInformation.EmitShutDown(context.Background()) })
 				r := m.read(t, fabricFiltered, nil, biEvent(uint32(basicinfo.EventShutDown)))
 				ev := oneEvent(t, r, 0, basicinfo.ClusterID, basicinfo.EventShutDown, im.EventPriorityCritical)
 				if len(ev.Value.Children) != 0 {
@@ -177,7 +178,7 @@ func TestEventReadResponseParity(t *testing.T) {
 	t.Run("reads wildcard endpoint & events with extra emitted events", func(t *testing.T) {
 		t.Parallel()
 		m := newEventPair(t)
-		m.act(t, func(n *node.Node) { n.Root().BasicInformation.EmitStartUp() })
+		m.act(t, func(n *node.Node) { n.Root().BasicInformation.EmitStartUp(context.Background()) })
 		if got := countEvents(m.read(t, false, nil, rootBI)); len(got) != 1 || len(got[0]) != 1 || got[0][uint32(basicinfo.ClusterID)] != 2 {
 			t.Fatalf("counts %v, want {0: {40: 2}}", got)
 		}
@@ -186,7 +187,7 @@ func TestEventReadResponseParity(t *testing.T) {
 	t.Run("reads full wildcard", func(t *testing.T) {
 		t.Parallel()
 		m := newEventPair(t)
-		m.act(t, func(n *node.Node) { n.Root().BasicInformation.EmitStartUp() })
+		m.act(t, func(n *node.Node) { n.Root().BasicInformation.EmitStartUp(context.Background()) })
 		got := countEvents(m.read(t, false, nil, im.ConcreteEventPath{}))
 		// matter.js: {0: {40: 2, 51: 1}} — two StartUps and BootReason.
 		// The Go node's log holds what commissioning emitted too: the
@@ -341,7 +342,7 @@ func (s *messagesServer) emitComplete(ep datatype.EndpointNumber, id []byte, fab
 	s.mu.Lock()
 	e := s.emitter
 	s.mu.Unlock()
-	e.MatterEmitEvent(ep, messages.ClusterID, messages.EventMessageComplete, messages.MessageCompleteEvent{
+	e.MatterEmitEvent(context.Background(), ep, messages.ClusterID, messages.EventMessageComplete, messages.MessageCompleteEvent{
 		MessageId: id, FutureMessagesPreference: spec.Nullable[messages.FutureMessagePreferenceEnum]{Value: messages.FutureMessagePreferenceAllowed},
 		FabricIndex: fabricIndex,
 	}, contract.EventPriorityInfo)

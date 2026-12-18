@@ -32,7 +32,7 @@ import (
 // fakeFan is a fan host port in the generated types.
 type fakeFan struct{ applied []fandef.Patch }
 
-func (f *fakeFan) FanState() fandef.State { return fandef.State{} }
+func (f *fakeFan) FanState(context.Context) fandef.State { return fandef.State{} }
 
 func (f *fakeFan) ApplyFanSettings(_ context.Context, p fandef.Patch) error {
 	f.applied = append(f.applied, p)

@@ -64,9 +64,9 @@ func TestSessionEventsParity(t *testing.T) {
 	site := quietSite(t)
 	log := &sessionLog{}
 	p := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Configure: func(cfg *node.Config) {
-		cfg.Observers.OnSessionOpened = func(s node.SessionInfo) { log.add("opened", s) }
-		cfg.Observers.OnSessionClosed = func(s node.SessionInfo) { log.add("closed", s) }
-		cfg.Observers.OnSubscriptionsChanged = func(s node.SessionInfo) { log.add("subscriptions", s) }
+		cfg.Observers.OnSessionOpened = func(_ context.Context, s node.SessionInfo) { log.add("opened", s) }
+		cfg.Observers.OnSessionClosed = func(_ context.Context, s node.SessionInfo) { log.add("closed", s) }
+		cfg.Observers.OnSubscriptionsChanged = func(_ context.Context, s node.SessionInfo) { log.add("subscriptions", s) }
 	}}})
 	ctx := parityCtx(t)
 	if err := site.Eventually(ctx, "a CASE session announced", func() bool { return log.count("opened") > 0 }); err != nil {

@@ -382,13 +382,13 @@ func newGroupDevice(t *testing.T) *groupDevice {
 	g.pair = g.site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{
 		Bridged: []node.Endpoint{light},
 		Configure: func(cfg *node.Config) {
-			cfg.Observers.OnFabricUpdated = func(f node.FabricInfo) {
+			cfg.Observers.OnFabricUpdated = func(_ context.Context, f node.FabricInfo) {
 				gs := groupStateOf(t, dev.Node(), f.FabricIndex, g.ep)
 				g.mu.Lock()
 				g.updated = append(g.updated, gs)
 				g.mu.Unlock()
 			}
-			cfg.Observers.OnFabricRemoved = func(f node.FabricInfo) {
+			cfg.Observers.OnFabricRemoved = func(_ context.Context, f node.FabricInfo) {
 				g.mu.Lock()
 				g.removed = append(g.removed, uint8(f.FabricIndex))
 				g.mu.Unlock()
@@ -603,7 +603,7 @@ func TestOperationalCredentialsFinalFabricChange(t *testing.T) {
 		errLog := &bqLog{}
 		p := quietSite(t).CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Configure: func(cfg *node.Config) {
 			cfg.Logger = slog.New(&bqHandler{log: errLog})
-			cfg.Observers.OnFabricUpdated = func(f node.FabricInfo) {
+			cfg.Observers.OnFabricUpdated = func(_ context.Context, f node.FabricInfo) {
 				mu.Lock()
 				changes = append(changes, uint8(f.FabricIndex))
 				mu.Unlock()

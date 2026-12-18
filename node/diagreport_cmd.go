@@ -426,7 +426,7 @@ func (rec *cmdRecorder) watchLocked(e pairsignal.Event, seq uint64, srv contract
 		}
 	}
 	if n, ok := srv.(contract.AttributeChangeNotifier); ok {
-		w.unsub = n.OnAttributeChange(func(c contract.Change) {
+		w.unsub = n.OnAttributeChange(func(_ context.Context, c contract.Change) {
 			if slices.Contains(c.Attributes, w.attr) {
 				byRequest := c.Origin == contract.OriginCommand || c.Origin == contract.OriginControllerWrite
 				rec.enqueue(func() { rec.observe(w, byRequest) })

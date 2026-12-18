@@ -5,7 +5,11 @@ package node_test
 
 import (
 	"context"
+	"errors"
+	"net"
+	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -196,15 +200,91 @@ func TestNodeHandlerContextCannotCancel(t *testing.T) {
 	wantSurfaces(t, "On, Off", sink.take(), true, false)
 }
 
-// TestNodeHandlerContextNilFailsStart: a hook that returns nil is a
-// programming error Start reports before it serves.
-func TestNodeHandlerContextNilFailsStart(t *testing.T) {
+// TestNodeHandlerContextNilFailsNew: a hook that returns nil is a
+// configuration error New reports before it opens anything (concept v15
+// §D: the hook is called once, by New, as the controller's).
+func TestNodeHandlerContextNilFailsNew(t *testing.T) {
 	cfg := minimalConfig(nil)
 	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 	cfg.HandlerContext = func(context.Context) context.Context { return nil }
+	n, err := node.New(t.Context(), cfg)
+	if err == nil {
+		_ = n.Stop(t.Context())
+		t.Fatal("New built a node under a nil handler context")
+	}
+	if !errors.Is(err, node.ErrInvalidConfig) {
+		t.Fatalf("New: %v, want ErrInvalidConfig", err)
+	}
+}
+
+// TestNodeHandlerContextCalledOnceByNew: the hook runs once per node — in
+// New — however often the node starts: a Start that fails (its port held
+// by another socket) and the Start that then succeeds call it no more, and
+// the served handlers still carry its values (concept v15 §D, A7).
+func TestNodeHandlerContextCalledOnceByNew(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	var calls atomic.Int32
+	held, err := net.ListenPacket("udp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := minimalConfig(nil)
+	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
+	cfg.Network.Listen = held.LocalAddr().String()
+	cfg.HandlerContext = func(ctx context.Context) context.Context {
+		calls.Add(1)
+		return stamped(ctx)
+	}
 	n := newNode(t, cfg)
-	if err := n.Start(t.Context()); err == nil {
-		t.Fatal("Start served under a nil handler context")
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("New called the hook %d times, want 1", got)
+	}
+	if err := n.Start(ctx); err == nil {
+		_ = held.Close()
+		t.Fatal("Start on a held port succeeded")
+	}
+	if err := held.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := n.Start(ctx); err != nil {
+		t.Fatalf("the second Start: %v", err)
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("New, a failed Start and a Start called the hook %d times, want 1", got)
+	}
+}
+
+// TestNodeHandlerContextReachesClientStackReports: a report a peer pushes
+// on a subscription of the node's own client stack (a bound light's
+// sustained subscription, opened through the binding's interaction)
+// reaches the host's Updated under the hook's values — the stack's
+// SubscriptionsConfig.BaseContext is the node's handler base — and the
+// hook still ran once for the node (concept v15 §D, the client-stack gap).
+func TestNodeHandlerContextReachesClientStackReports(t *testing.T) {
+	holdSite(t)
+	var calls atomic.Int32
+	s := boundLightWith(t, bqOptions{client: true, configure: func(cfg *node.Config) {
+		cfg.HandlerContext = func(ctx context.Context) context.Context {
+			calls.Add(1)
+			return stamped(ctx)
+		}
+	}})
+	s.subscribeToOnOff(t)
+	s.switchLight(t, true)
+	s.mu.Lock()
+	surfaces := slices.Clone(s.surfaces)
+	s.mu.Unlock()
+	if len(surfaces) < 2 {
+		t.Fatalf("reports %q, want the priming report and the switch's", surfaces)
+	}
+	for i, got := range surfaces {
+		if got != "matter" {
+			t.Fatalf("report %d delivered under surface %q, want %q (all: %q)", i, got, "matter", surfaces)
+		}
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("the switch's hook ran %d times, want 1 (New)", got)
 	}
 }
 

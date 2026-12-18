@@ -63,7 +63,7 @@ func TestPowerSourceSelectionsParityMatterJS(t *testing.T) {
 			}
 			ps := d.PowerSource()
 			spectest.CheckServer(t, ps.Underlying(), psdef.Definition, uint32(c.features))
-			st := ps.Get()
+			st := ps.Get(context.Background())
 			wired, battery := c.features&psdef.FeatureWired != 0, c.features&psdef.FeatureBattery != 0
 			if c.initial.Status == nil && st.Status != psdef.PowerSourceStatusUnspecified {
 				t.Errorf("Status %v, want Unspecified", st.Status)

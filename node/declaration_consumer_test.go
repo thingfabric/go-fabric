@@ -65,12 +65,12 @@ func newConsumerDevices(onControl func(consumerEvent)) (*consumerDevices, error)
 		return nil, err
 	}
 	// Controller -> device: every change that is not the host's own.
-	d.Light.OnOff().OnChanged(func(s onoffdef.State, c contract.Change) {
+	d.Light.OnOff().OnChanged(func(_ context.Context, s onoffdef.State, c contract.Change) {
 		if c.Origin != contract.OriginHostSet && slices.Contains(c.Attributes, onoffdef.AttrOnOff) {
 			onControl(consumerEvent{Attribute: onoffdef.AttrOnOff, On: s.OnOff})
 		}
 	})
-	d.Light.LevelControl().OnChanged(func(s levelcontroldef.State, c contract.Change) {
+	d.Light.LevelControl().OnChanged(func(_ context.Context, s levelcontroldef.State, c contract.Change) {
 		if c.Origin != contract.OriginHostSet && slices.Contains(c.Attributes, levelcontroldef.AttrCurrentLevel) && s.CurrentLevel != nil {
 			onControl(consumerEvent{Attribute: levelcontroldef.AttrCurrentLevel, Level: *s.CurrentLevel})
 		}
@@ -86,7 +86,7 @@ func (d *consumerDevices) tickLight() error {
 	d.level = d.level%254 + 1
 	lvl := d.level
 	d.mu.Unlock()
-	return d.Light.LevelControl().Set(levelcontroldef.Patch{CurrentLevel: new(spec.ValueOf(lvl))})
+	return d.Light.LevelControl().Set(context.Background(), levelcontroldef.Patch{CurrentLevel: new(spec.ValueOf(lvl))})
 }
 
 // flipSensor toggles the contact.
@@ -95,7 +95,7 @@ func (d *consumerDevices) flipSensor() error {
 	d.contact = !d.contact
 	v := d.contact
 	d.mu.Unlock()
-	return d.Sensor.BooleanState().Set(booleanstatedef.Patch{StateValue: &v})
+	return d.Sensor.BooleanState().Set(context.Background(), booleanstatedef.Patch{StateValue: &v})
 }
 
 // TestDeclarationConsumer is the consumer's own test over fabrictest: the

@@ -274,7 +274,7 @@ func TestLiveCommissionerControl(t *testing.T) {
 			HasEndpoint: true, HasCluster: true, HasEvent: true, IsUrgent: true,
 		}},
 		MaxIntervalCeiling: interaction.Interval(10 * time.Second),
-		Updated: func(r *interaction.Report) error {
+		Updated: func(_ context.Context, r *interaction.Report) error {
 			for _, ev := range r.Events {
 				if !ev.HasValue {
 					continue

@@ -51,7 +51,7 @@ func (r *fakeRamp) seen() []rampCall {
 	return slices.Clone(r.calls)
 }
 
-func (r *fakeRamp) Level() (uint8, bool) {
+func (r *fakeRamp) Level(context.Context) (uint8, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.level, true
@@ -130,7 +130,7 @@ func TestDeclaredRampDimmer(t *testing.T) {
 	pair := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Bridged: []node.Endpoint{light}}})
 	ep, _ := light.EndpointNumber()
 
-	if minLevel := light.LevelControl().Get().MinLevel; minLevel != levelcontroldef.LightingLevelMin {
+	if minLevel := light.LevelControl().Get(context.Background()).MinLevel; minLevel != levelcontroldef.LightingLevelMin {
 		t.Errorf("MinLevel %d under Lighting, want %d", minLevel, levelcontroldef.LightingLevelMin)
 	}
 	if _, err := fabrictest.Invoke(ctx, pair, ep, levelcontroldef.MoveToLevelWithOnOffRequest{Level: 200}); err != nil {
@@ -139,10 +139,10 @@ func TestDeclaredRampDimmer(t *testing.T) {
 	if got := ramp.seen(); !slices.ContainsFunc(got, func(c rampCall) bool { return c.method == "Ramp" && c.level == 200 && c.withOnOff }) {
 		t.Errorf("the ramp saw %+v, want a Ramp to 200 with On/Off", got)
 	}
-	if !light.OnOff().Get().OnOff {
+	if !light.OnOff().Get(context.Background()).OnOff {
 		t.Error("MoveToLevelWithOnOff left the sibling OnOff off")
 	}
-	if got := light.LevelControl().Get().CurrentLevel; got == nil || *got != 200 {
+	if got := light.LevelControl().Get(context.Background()).CurrentLevel; got == nil || *got != 200 {
 		t.Errorf("CurrentLevel %v, want 200 from the ramp", got)
 	}
 }
@@ -165,7 +165,7 @@ func TestDeclaredRampVolume(t *testing.T) {
 	pair := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Bridged: []node.Endpoint{speaker}}})
 	ep, _ := speaker.EndpointNumber()
 
-	if minLevel := speaker.LevelControl().Get().MinLevel; minLevel != levelcontroldef.LevelMin {
+	if minLevel := speaker.LevelControl().Get(context.Background()).MinLevel; minLevel != levelcontroldef.LevelMin {
 		t.Errorf("MinLevel %d without Lighting, want %d", minLevel, levelcontroldef.LevelMin)
 	}
 	if _, err := fabrictest.Invoke(ctx, pair, ep, levelcontroldef.MoveRequest{MoveMode: levelcontroldef.MoveModeUp, Rate: spec.ValueOf(uint8(10)), OptionsMask: 1, OptionsOverride: 1}); err != nil {
@@ -225,7 +225,7 @@ func TestDeclaredRampPersister(t *testing.T) {
 	default:
 		t.Fatal("the write of Options did not reach PersistLevel")
 	}
-	if got := light.LevelControl().Get().Options; got != levelcontroldef.OptionsExecuteIfOff {
+	if got := light.LevelControl().Get(context.Background()).Options; got != levelcontroldef.OptionsExecuteIfOff {
 		t.Errorf("Options %#x after the write, want ExecuteIfOff", got)
 	}
 }
@@ -284,7 +284,7 @@ func TestDeclaredRampWithoutOnOffFeature(t *testing.T) {
 	if _, err := fabrictest.Invoke(ctx, pair, ep, levelcontroldef.MoveToLevelWithOnOffRequest{Level: 120}); err != nil {
 		t.Fatal(err)
 	}
-	if speaker.OnOff().Get().OnOff {
+	if speaker.OnOff().Get(context.Background()).OnOff {
 		t.Error("MoveToLevelWithOnOff switched OnOff on without the OO feature")
 	}
 }

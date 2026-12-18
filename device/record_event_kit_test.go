@@ -17,7 +17,7 @@ import (
 
 type countingEmitter struct{ n int }
 
-func (e *countingEmitter) MatterEmitEvent(datatype.EndpointNumber, datatype.ClusterID, datatype.EventID, any, contract.EventPriority) {
+func (e *countingEmitter) MatterEmitEvent(context.Context, datatype.EndpointNumber, datatype.ClusterID, datatype.EventID, any, contract.EventPriority) {
 	e.n++
 }
 

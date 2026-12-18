@@ -48,7 +48,7 @@ func TestSurfaceObserverReentersAggregator(t *testing.T) {
 		addErr error
 		repErr error
 	)
-	unobserve := run.n.Observe(node.Observers{OnSurfaceChanged: func(c surface.SurfaceChange) {
+	unobserve := run.n.Observe(node.Observers{OnSurfaceChanged: func(_ context.Context, c surface.SurfaceChange) {
 		mu.Lock()
 		events = append(events, "enter "+c.Endpoint)
 		mu.Unlock()
@@ -105,7 +105,7 @@ func TestSurfaceObserverHoldsNoNodeLock(t *testing.T) {
 		mu   sync.Mutex
 		seen []string
 	)
-	unobserve := run.n.Observe(node.Observers{OnSurfaceChanged: func(c surface.SurfaceChange) {
+	unobserve := run.n.Observe(node.Observers{OnSurfaceChanged: func(_ context.Context, c surface.SurfaceChange) {
 		if c.Endpoint == "a" {
 			close(entered)
 			<-release

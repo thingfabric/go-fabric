@@ -73,6 +73,9 @@ type commissioningHost struct {
 	// observers lists the host's observers, Config.Observers first
 	// (Node.observerList); nil: none.
 	observers func() []Observers
+	// runValues is the node's run values (Node.runValues), the context of
+	// an observer of a window transition; nil: context.Background().
+	runValues func() context.Context
 	// life is the node's lifetime (Node.life), the context of a window
 	// PASE session's auto-armed fail-safe.
 	life context.Context
@@ -151,7 +154,7 @@ func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store
 		reopen := h.transition(ctx, window)
 		// The host's observer runs after the facade's handling, the pairing
 		// recorder after it.
-		h.notifyTransition(window)
+		h.notifyTransition(h.observerContext(), window)
 		if st, ok := state.(bridge.WindowState); ok && h.onWindow != nil {
 			h.onWindow(window, st)
 		}
@@ -179,7 +182,7 @@ func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store
 // runs under the cancelled lifetime (review II, R2-P2-stop-04).
 func (h *commissioningHost) transition(ctx context.Context, window *bridge.CommissioningWindow) (reopen bool) {
 	live := ctx.Err() == nil
-	snap := window.CurrentWindow()
+	snap := window.CurrentWindow(ctx)
 	basic := h.currentBasic()
 	endedBasic := false
 	if basic != nil && !window.IsOwnWindow() {
@@ -266,7 +269,7 @@ func (h *commissioningHost) transition(ctx context.Context, window *bridge.Commi
 			h.setAnnounced(0, 0)
 		}
 		h.logger.InfoContext(ctx, "commissioning.window.closed")
-		return endedBasic && !window.IsOpen()
+		return endedBasic && !window.IsOpen(ctx)
 	}
 	return false
 }
@@ -323,7 +326,7 @@ func (h *commissioningHost) openBasic(ctx context.Context, vc *spake2.VerifierCo
 	// one, and the basic window's open then fails without detaching it
 	// (review II, R2-P6-conc-2413).
 	adminOpen := func() error {
-		if window.IsOpen() && !window.IsOwnWindow() {
+		if window.IsOpen(ctx) && !window.IsOwnWindow() {
 			return bridge.ErrAdministratorWindowOpen
 		}
 		return nil
@@ -438,8 +441,9 @@ func (h *commissioningHost) setAnnounced(mode uint8, discriminator uint16) {
 }
 
 // notifyTransition hands the window after a transition to every
-// OnWindowTransition, the configured one first.
-func (h *commissioningHost) notifyTransition(window *bridge.CommissioningWindow) {
+// OnWindowTransition, the configured one first, under ctx: the window's
+// transition hook carries no request, so the node's run values.
+func (h *commissioningHost) notifyTransition(ctx context.Context, window *bridge.CommissioningWindow) {
 	if h.observers == nil {
 		return
 	}
@@ -450,9 +454,18 @@ func (h *commissioningHost) notifyTransition(window *bridge.CommissioningWindow)
 	snap := h.snapshot(window)
 	for _, o := range obs {
 		if fn := o.OnWindowTransition; fn != nil {
-			observe(h.logger, "window_transition", func() { fn(snap) })
+			observe(h.logger, "window_transition", func() { fn(ctx, snap) })
 		}
 	}
+}
+
+// observerContext is the context of a window observer: the node's run
+// values.
+func (h *commissioningHost) observerContext() context.Context {
+	if h.runValues == nil {
+		return context.Background() // no node: a test's bare host
+	}
+	return h.runValues()
 }
 
 // snapshot is the window as the node serves it now: what the window
@@ -531,7 +544,7 @@ func (h *commissioningHost) reopenIfDecommissioned(ctx context.Context, st store
 		return
 	}
 	win := h.br.CommissioningWindow()
-	if win == nil || win.IsOpen() {
+	if win == nil || win.IsOpen(ctx) {
 		return
 	}
 	if recs, err := st.ListFabrics(ctx); err != nil || len(recs) > 0 {
@@ -619,7 +632,7 @@ func (h *commissioningHost) installVerifierContext(vc *spake2.VerifierContext, i
 // verifier is open, nil otherwise.
 func (h *commissioningHost) idleAcceptor() *bridge.PerExchangePaseProvider {
 	w := h.br.CommissioningWindow()
-	if w == nil || !w.IsOpen() || w.HasSuppliedVerifier() {
+	if w == nil || !w.IsOpen(context.Background()) || w.HasSuppliedVerifier() { // no request: the window's own state, ctx not read
 		return nil
 	}
 	return h.baseline

@@ -41,7 +41,7 @@ type floatReading struct {
 }
 
 func (r floatReading) MatterMeasurementClass() contract.MeasurementClass { return r.class }
-func (r floatReading) MatterFloatValue() (float64, bool)                 { return r.value, true }
+func (r floatReading) MatterFloatValue(context.Context) (float64, bool)  { return r.value, true }
 
 type boolReading struct {
 	class contract.MeasurementClass

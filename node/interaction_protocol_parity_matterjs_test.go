@@ -51,7 +51,7 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 	}
 	startUp := func(t *testing.T, m *mockPair) {
 		t.Helper()
-		if err := m.pair.Device.Act(func(n *node.Node) error { n.Root().BasicInformation.EmitStartUp(); return nil }); err != nil {
+		if err := m.pair.Device.Act(func(n *node.Node) error { n.Root().BasicInformation.EmitStartUp(context.Background()); return nil }); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -176,7 +176,7 @@ func TestNodeDiagnosticReportStrayBLE(t *testing.T) {
 func TestNodeDiagnosticReportWindowReplaced(t *testing.T) {
 	_, dev, send := signalDevice(t)
 	win := dev.Node().Bridge().CommissioningWindow()
-	if !win.IsOpen() {
+	if !win.IsOpen(context.Background()) {
 		if err := dev.Node().OpenBasicWindow(context.Background(), randomCredentials(t, 0)); err != nil {
 			t.Fatal(err)
 		}

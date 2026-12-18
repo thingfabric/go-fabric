@@ -16,6 +16,7 @@
 package node_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -73,7 +74,7 @@ func TestServerSubscriptionParity(t *testing.T) {
 		primed := false
 		sub, err := fabrictest.Subscribe(ctx, p, interaction.SubscribeRequest{
 			Attributes: []im.ConcreteAttributePath{nodeLabel, location}, MinIntervalFloor: interaction.Interval(0), MaxIntervalCeiling: interaction.Interval(2 * time.Second),
-			Updated: func(r *interaction.Report) error {
+			Updated: func(_ context.Context, r *interaction.Report) error {
 				if primed {
 					reports <- r
 				}

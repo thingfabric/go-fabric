@@ -152,7 +152,7 @@ func TestNodeReachabilitySubscriptionLost(t *testing.T) {
 	sub, err := fabrictest.Subscribe(ctx, p, interaction.SubscribeRequest{
 		Attributes:       []im.ConcreteAttributePath{attrPath(0, bidef.ClusterID, bidef.AttrNodeLabel)},
 		MinIntervalFloor: interaction.Interval(time.Second), MaxIntervalCeiling: interaction.Interval(60 * time.Second),
-		Updated: func(*interaction.Report) error { return nil },
+		Updated: func(context.Context, *interaction.Report) error { return nil },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -280,7 +280,7 @@ func subscribeNodeLabel(t *testing.T, p *fabrictest.Pair) {
 	sub, err := fabrictest.Subscribe(parityCtx(t), p, interaction.SubscribeRequest{
 		Attributes:       []im.ConcreteAttributePath{attrPath(0, bidef.ClusterID, bidef.AttrNodeLabel)},
 		MinIntervalFloor: interaction.Interval(time.Second), MaxIntervalCeiling: interaction.Interval(60 * time.Second),
-		Updated: func(*interaction.Report) error { return nil },
+		Updated: func(context.Context, *interaction.Report) error { return nil },
 	})
 	if err != nil {
 		t.Fatal(err)

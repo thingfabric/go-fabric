@@ -47,7 +47,7 @@ func TestBridgedUserLabelHostChangeOwedUntilTheStop(t *testing.T) {
 		t.Fatal("no UserLabel server")
 	}
 	st.refuse.Store(true)
-	if err := setter.SetAttributes(specbase.Values{userlabeldef.AttrLabelList: spec.List[userlabeldef.LabelStruct]{{Label: "room", Value: "hall"}}}); err != nil {
+	if err := setter.SetAttributes(context.Background(), specbase.Values{userlabeldef.AttrLabelList: spec.List[userlabeldef.LabelStruct]{{Label: "room", Value: "hall"}}}); err != nil {
 		t.Fatal(err)
 	}
 	served := dispatchRead(t, n, attrPath(ep, userlabeldef.ClusterID, userlabeldef.AttrLabelList))

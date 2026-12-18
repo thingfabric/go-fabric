@@ -595,7 +595,7 @@ func (b *Bridge) evictSession(sid datatype.SessionID, route *connRoute) {
 			slog.Any("err", err))
 		return
 	}
-	b.diagRing().Record(diagevent.Event{
+	b.diagRing().Record(b.runValues(), diagevent.Event{
 		Kind:     diagevent.KindSession,
 		Severity: diagevent.SeverityInfo,
 		Message:  "A TCP connection dropped; the secure session bound to it was closed.",

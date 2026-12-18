@@ -112,7 +112,7 @@ func fillSelectDefaults(ctx context.Context, def *spec.Cluster, srv contract.Clu
 		if !ok {
 			continue
 		}
-		_ = setter.SetAttributes(specbase.Values{id: v})
+		_ = setter.SetAttributes(ctx, specbase.Values{id: v})
 	}
 }
 

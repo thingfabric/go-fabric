@@ -4,6 +4,7 @@
 package node
 
 import (
+	"context"
 	"sync/atomic"
 	"testing"
 
@@ -18,9 +19,9 @@ type closeOrderMetrics struct {
 	record func(string)
 }
 
-func (*closeOrderMetrics) Counter(string, int64) {}
+func (*closeOrderMetrics) Counter(context.Context, string, int64) {}
 
-func (m *closeOrderMetrics) Gauge(name string, _ int64) {
+func (m *closeOrderMetrics) Gauge(_ context.Context, name string, _ int64) {
 	if name == MetricSessionsOpen && m.armed.Load() {
 		m.record("bridge")
 	}
@@ -53,12 +54,12 @@ func TestSessionCloseRunsSubscriptionsThenBridgeThenEvents(t *testing.T) {
 	}
 	closing := atomic.Bool{}
 	n.Observe(Observers{
-		OnSubscriptionsChanged: func(SessionInfo) {
+		OnSubscriptionsChanged: func(context.Context, SessionInfo) {
 			if closing.Load() {
 				got.add("subscriptions")
 			}
 		},
-		OnSessionClosed: func(SessionInfo) { got.add("events") },
+		OnSessionClosed: func(context.Context, SessionInfo) { got.add("events") },
 	})
 	closing.Store(true)
 	metrics.armed.Store(true)

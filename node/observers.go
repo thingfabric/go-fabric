@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	obs "thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -38,12 +39,25 @@ import (
 // are released, possibly on another goroutine's delivery (see its doc) —
 // so an observer that may block registers with [Node.ObserveAsync], which
 // queues it on the node's callback goroutine.
+//
+// Every hook takes a context first (concept v15 §D, issue #811). A hook
+// for a change a request made — a controller's AddNOC, RemoveFabric,
+// write, command or subscription — gets that request's context without
+// its cancellation (context.WithoutCancel): the hook may read the
+// request's values (the accessing subject among them), and nothing it
+// does ends the request's work. A hook for an event no request made — a
+// session the node re-established, a fail-safe expiry, an assembly
+// change, an owed fabric event delivered at Start — gets the node's run
+// values: [Config].HandlerContext's result without its cancellation. A
+// hook registered with [Node.ObserveAsync] gets the context captured when
+// the event happened, entered (internal/hostcall.Enter): the host's
+// values stay, the module's request values do not.
 type Observers struct {
 	// OnFabricAdded runs after an AddNOC installed a fabric and the
 	// facade rebuilt the fabric's CASE identity and announced its
 	// operational record. Mirrors matter.js FabricManager `events.added`
 	// (FabricManager.ts:216 at db021da0; review II, R2-P6-doc-2906).
-	OnFabricAdded func(FabricInfo)
+	OnFabricAdded func(ctx context.Context, info FabricInfo)
 	// OnFabricRemoved runs after RemoveFabric (or the fail-safe rollback
 	// of an AddNOC) deleted a fabric and the facade's cleanup ran — for a
 	// fabric stored when the node started or reported by OnFabricAdded,
@@ -69,7 +83,7 @@ type Observers struct {
 	// before schema v8 that went down inside a fail-safe window owes the
 	// removal of that window's AddNOC in memory only — it reaches the host
 	// only if the first process on the upgraded store starts.
-	OnFabricRemoved func(FabricInfo)
+	OnFabricRemoved func(ctx context.Context, info FabricInfo)
 	// OnFabricUpdated runs after an UpdateNOC (or the fail-safe rollback
 	// of one) changed a fabric's operational identity and the facade
 	// moved the CASE identity and the operational record and closed the
@@ -83,7 +97,7 @@ type Observers struct {
 	// The revert a fail-safe rollback of an UpdateNOC owes is delivered at
 	// least once, as OnFabricRemoved's removal is: a host may hear it
 	// twice after a crash.
-	OnFabricUpdated func(FabricInfo)
+	OnFabricUpdated func(ctx context.Context, info FabricInfo)
 	// OnCommissioningComplete runs after a successful
 	// CommissioningComplete and the facade's own handling of it (pending
 	// OperationalCredentials state cleared, the OTA requestor's query
@@ -91,12 +105,12 @@ type Observers struct {
 	// fires on every CommissioningComplete, whereas matter.js's
 	// `commissioned` event fires when the fabric count crosses zero
 	// (CommissioningServer.ts:143-157 #syncCommissioned).
-	OnCommissioningComplete func(fabricIndex datatype.FabricIndex)
+	OnCommissioningComplete func(ctx context.Context, fabricIndex datatype.FabricIndex)
 	// OnWindowTransition runs on every commissioning-window transition
 	// (open, close, an administrator's AdminFabricIndex cleared), after
 	// the facade switched the PASE acceptor and published or withdrew
 	// the commissionable record.
-	OnWindowTransition func(WindowSnapshot)
+	OnWindowTransition func(ctx context.Context, window WindowSnapshot)
 	// OnSurfaceChanged runs after an assembly changed an endpoint's served
 	// surface against the one persisted for its key — once the node has
 	// raised the ConfigurationVersions, bumped the DataVersions, stored
@@ -116,14 +130,14 @@ type Observers struct {
 	// observer it is in returned. Such a change's observers may therefore
 	// run after the call that caused it returned; with no delivery
 	// running, they run before it returns.
-	OnSurfaceChanged func(SurfaceChange)
+	OnSurfaceChanged func(ctx context.Context, change SurfaceChange)
 	// OnSessionOpened runs after a CASE session was established — by a
 	// controller (the node as responder) or by the node re-establishing a
 	// controller's subscription — with the session as [Node.SessionDiagnostics]
 	// lists it. A PASE session is not reported. Mirrors matter.js
 	// SessionsBehavior's `opened` event (packages/node/src/behavior/system/
 	// sessions/SessionsBehavior.ts:57-64, declared at :124, at db021da0).
-	OnSessionOpened func(SessionInfo)
+	OnSessionOpened func(ctx context.Context, session SessionInfo)
 	// OnSessionClosed runs after a session OnSessionOpened reported closed,
 	// with its last state. Mirrors SessionsBehavior's `closed` event
 	// (SessionsBehavior.ts:66-73, :125 at db021da0).
@@ -134,7 +148,7 @@ type Observers struct {
 	// it must not block on, or take a lock held across, anything that
 	// establishes a CASE session on this node (F-b25ed960-40).
 	// [Node.ObserveAsync] has no such rule.
-	OnSessionClosed func(SessionInfo)
+	OnSessionClosed func(ctx context.Context, session SessionInfo)
 	// OnSubscriptionsChanged runs after a subscription was added to or
 	// closed on a session OnSessionOpened reported, with the session and
 	// its new Subscriptions count. Mirrors SessionsBehavior's
@@ -147,7 +161,7 @@ type Observers struct {
 	// it must not block on, or take a lock held across, anything that
 	// establishes a CASE session on this node (F-b25ed960-40).
 	// [Node.ObserveAsync] has no such rule.
-	OnSubscriptionsChanged func(SessionInfo)
+	OnSubscriptionsChanged func(ctx context.Context, session SessionInfo)
 	// OnAttributeChanged runs after a cluster server on any endpoint —
 	// the root, the Aggregator, a bridged device or a part — reported an
 	// attribute change and the subscriptions marked it for their next
@@ -164,7 +178,7 @@ type Observers struct {
 	// values (packages/node/src/node/integration/ChangeNotificationService.ts:79-94
 	// at db91886c). This hook is its counterpart, for a host that shows
 	// every change.
-	OnAttributeChanged func(AttributeChange)
+	OnAttributeChanged func(ctx context.Context, change AttributeChange)
 	// OnEvent runs after a cluster server on any endpoint emitted an
 	// event and the node's event log recorded it ([Node.Events] holds it)
 	// and the subscriptions were told, with the record: its number,
@@ -174,7 +188,7 @@ type Observers struct {
 	// ChangeNotificationService (packages/node/src/behavior/Events.ts:221,
 	// packages/node/src/node/integration/ChangeNotificationService.ts:97-113
 	// at db91886c) — this hook is that broadcast for a host.
-	OnEvent func(Event)
+	OnEvent func(ctx context.Context, event Event)
 }
 
 // AttributeChange is one change [Observers].OnAttributeChanged reports:
@@ -350,22 +364,25 @@ func (n *Node) observerList() []Observers {
 // attributeChanged runs every observer's OnAttributeChanged for one
 // change the bridge heard (bridge.Bridge.SetOnAttributeChange), on the
 // change's goroutine.
-func (n *Node) attributeChanged(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, change contract.Change) {
+// ctx is the change's, without its cancellation: the bridge's notify
+// seam stripped it.
+func (n *Node) attributeChanged(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, change contract.Change) {
 	ac := AttributeChange{Endpoint: endpoint, Cluster: cluster, Change: change}
 	for _, o := range n.observerList() {
 		if fn := o.OnAttributeChanged; fn != nil {
-			observe(n.logger, "attribute_changed", func() { fn(ac) })
+			observe(n.logger, "attribute_changed", func() { fn(ctx, ac) })
 		}
 	}
 }
 
 // eventEmitted runs every observer's OnEvent for one event the bridge
-// recorded (bridge.Bridge.SetOnEvent), on the emitter's goroutine.
-func (n *Node) eventEmitted(rec im.EventRecord) {
+// recorded (bridge.Bridge.SetOnEvent), on the emitter's goroutine, under
+// the emitter's ctx, which the bridge stripped of its cancellation.
+func (n *Node) eventEmitted(ctx context.Context, rec im.EventRecord) {
 	e := eventOf(rec)
 	for _, o := range n.observerList() {
 		if fn := o.OnEvent; fn != nil {
-			observe(n.logger, "event", func() { fn(e) })
+			observe(n.logger, "event", func() { fn(ctx, e) })
 		}
 	}
 }
@@ -438,12 +455,18 @@ const (
 	eventFabricUpdated = "fabric_updated"
 )
 
-// queuedHook wraps one hook to run on n's callback goroutine; nil stays nil.
-func queuedHook[T any](n *Node, event string, fn func(T)) func(T) {
+// queuedHook wraps one hook to run on n's callback goroutine; nil stays
+// nil. The queued call gets the event's ctx entered
+// (internal/hostcall.Enter, concept v15 A15): the queue owns the
+// delivery, the ended request's module values are not kept alive by it.
+func queuedHook[T any](n *Node, event string, fn func(context.Context, T)) func(context.Context, T) {
 	if fn == nil {
 		return nil
 	}
-	return func(v T) { n.queued(event, func() { fn(v) }) }
+	return func(ctx context.Context, v T) {
+		ctx = hostcall.Enter(ctx)
+		n.queued(event, func() { fn(ctx, v) })
+	}
 }
 
 // fabricInfo reads a fabric's identity from the store; ok is false when
@@ -456,4 +479,46 @@ func (n *Node) fabricInfo(ctx context.Context, fabricIndex datatype.FabricIndex)
 	info := fabricInfoOf(rec)
 	info.FabricIndex = fabricIndex
 	return info, true
+}
+
+// handlerBase is the node's handler base ([Config].HandlerContext):
+// context.Background(), or what hook derives from it with its
+// cancellation and deadline stripped (context.WithoutCancel). New calls
+// it once. A hook that returns nil is [ErrInvalidConfig], as the
+// controller's is its configuration error.
+func handlerBase(hook func(context.Context) context.Context) (context.Context, error) {
+	base := context.Background()
+	if hook == nil {
+		return base, nil
+	}
+	derived := hook(base)
+	if derived == nil {
+		return nil, fmt.Errorf("%w: HandlerContext returned a nil context", ErrInvalidConfig)
+	}
+	return context.WithoutCancel(derived), nil
+}
+
+// handlerHook is the bridge's HandlerContext: the handler base New
+// derived, the same for every run, so the host's hook is called once per
+// node rather than once per Start; nil without a host hook.
+func (n *Node) handlerHook() func(context.Context) context.Context {
+	if n.cfg.HandlerContext == nil {
+		return nil
+	}
+	handlers := n.handlers
+	return func(context.Context) context.Context { return handlers }
+}
+
+// runValues is the context of a host callback no request caused — a
+// session the node re-established, an owed fabric event, an assembly
+// change, a fail-safe expiry: the handler base, the host's values without
+// a cancellation (concept v15 §D). context.Background() on a node New
+// did not finish.
+//
+//nolint:contextcheck // the node's run values, never a caller's: a node New did not finish has none
+func (n *Node) runValues() context.Context {
+	if n == nil || n.handlers == nil {
+		return context.Background()
+	}
+	return n.handlers
 }

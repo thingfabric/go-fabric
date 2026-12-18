@@ -4,6 +4,7 @@
 package node
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,15 +23,15 @@ func TestAsyncDiagnosticCallbackPanicIsContained(t *testing.T) {
 	n, _, _ := commissionedKeeperNode(t, mdns.NewNoop())
 	ran := make(chan struct{}, 1)
 	calls := 0
-	n.OnDiagnosticEventAsync(func(DiagnosticEvent) {
+	n.OnDiagnosticEventAsync(func(context.Context, DiagnosticEvent) {
 		calls++
 		if calls == 1 {
 			panic("host callback")
 		}
 		ran <- struct{}{}
 	})
-	n.diagRing.Record(diagevent.Event{})
-	n.diagRing.Record(diagevent.Event{})
+	n.diagRing.Record(context.Background(), diagevent.Event{})
+	n.diagRing.Record(context.Background(), diagevent.Event{})
 	<-ran
 	if err := n.Stop(t.Context()); err != nil {
 		t.Fatal(err)

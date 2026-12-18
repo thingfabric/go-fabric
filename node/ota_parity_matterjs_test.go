@@ -234,7 +234,9 @@ func newOTASite(t *testing.T, o otaSiteOptions) *otaSite {
 			GrantFabric: func(node.FabricInfo) bool { return true },
 		}
 	}})
-	s.prov.Node().OnOTAProviderStatus(s.statuses.add)
+	s.prov.Node().OnOTAProviderStatus(func(_ context.Context, peer node.OTAPeer, status node.OTAUpdateStatus, version uint32) {
+		s.statuses.add(peer, status, version)
+	})
 	dir := filepath.Join(t.TempDir(), "ota")
 	s.req = s.site.AddDevice(fabrictest.Topology{Configure: func(cfg *node.Config) {
 		v := s.version.Load()
@@ -738,7 +740,7 @@ func TestOtaBusyParityMatterJS(t *testing.T) {
 	t.Run("returns to Idle when updates are disabled while it waits", func(t *testing.T) {
 		s, busy := newBusySite(t)
 		s.eventually(t, "DelayedOnQuery", into(s, otadef.UpdateStateDelayedOnQuery, 1))
-		s.requestor().SetUpdatePossible(false)
+		s.requestor().SetUpdatePossible(context.Background(), false)
 		if err := s.site.Settle(parityCtx(t)); err != nil {
 			t.Fatal(err)
 		}

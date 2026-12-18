@@ -274,7 +274,7 @@ func (b *Bridge) recordFailedAttempt(ctx context.Context, reason failedAttempt) 
 		slog.Duration("lockout", cooldown),
 		slog.String("reason", reason.String()),
 		slog.String("hint", "too many failed commissioning attempts; closing the commissioning window and refusing PASE for the lockout period"))
-	b.diagRing().Record(diagevent.Event{
+	b.diagRing().Record(ctx, diagevent.Event{
 		Kind:     diagevent.KindPairing,
 		Severity: diagevent.SeverityError,
 		Message: "Pairing was locked after too many failed attempts. It unlocks " +

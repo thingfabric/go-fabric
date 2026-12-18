@@ -27,7 +27,7 @@ import (
 // nvChimePort is a chime with one sound.
 type nvChimePort struct{}
 
-func (nvChimePort) InstalledChimeSounds() ([]chimedef.ChimeSoundStruct, error) {
+func (nvChimePort) InstalledChimeSounds(context.Context) ([]chimedef.ChimeSoundStruct, error) {
 	return []chimedef.ChimeSoundStruct{{ChimeId: 0, Name: "Ding"}, {ChimeId: 1, Name: "Dong"}}, nil
 }
 func (nvChimePort) PlayChimeSound(context.Context, uint8) error { return nil }
@@ -119,7 +119,7 @@ func TestNonVolatileUnwritableSurvivesARestart(t *testing.T) {
 			change: func(t *testing.T, n *node.Node, ep datatype.EndpointNumber) {
 				t.Helper()
 				srv := nvServer(t, n, ep, csdef.ClusterID).(specserver.AttributeSetter)
-				if err := srv.SetAttributes(specbase.Values{
+				if err := srv.SetAttributes(context.Background(), specbase.Values{
 					csdef.AttrSupportedStreamUsages: []csdef.StreamUsageEnum{csdef.StreamUsageLiveView, csdef.StreamUsageRecording},
 					csdef.AttrStreamUsagePriorities: []csdef.StreamUsageEnum{csdef.StreamUsageRecording, csdef.StreamUsageLiveView},
 				}); err != nil {
@@ -132,7 +132,7 @@ func TestNonVolatileUnwritableSurvivesARestart(t *testing.T) {
 			change: func(t *testing.T, n *node.Node, ep datatype.EndpointNumber) {
 				t.Helper()
 				srv := nvServer(t, n, ep, csdef.ClusterID).(specserver.Restorer)
-				if err := srv.RestoreAttributes(specbase.Values{csdef.AttrAllocatedAudioStreams: []csdef.AudioStreamStruct{{
+				if err := srv.RestoreAttributes(context.Background(), specbase.Values{csdef.AttrAllocatedAudioStreams: []csdef.AudioStreamStruct{{
 					AudioStreamId: 3, StreamUsage: csdef.StreamUsageLiveView, AudioCodec: csdef.AudioCodecOpus, ChannelCount: 1, SampleRate: 48000, BitRate: 64000, BitDepth: 16,
 				}}}); err != nil {
 					t.Fatal(err)
@@ -145,7 +145,7 @@ func TestNonVolatileUnwritableSurvivesARestart(t *testing.T) {
 			change: func(t *testing.T, n *node.Node, ep datatype.EndpointNumber) {
 				t.Helper()
 				srv := nvServer(t, n, ep, padef.ClusterID).(specserver.Restorer)
-				if err := srv.RestoreAttributes(specbase.Values{padef.AttrCurrentConnections: []padef.TransportConfigurationStruct{nvConnection(7)}}); err != nil {
+				if err := srv.RestoreAttributes(context.Background(), specbase.Values{padef.AttrCurrentConnections: []padef.TransportConfigurationStruct{nvConnection(7)}}); err != nil {
 					t.Fatal(err)
 				}
 			},
@@ -154,7 +154,7 @@ func TestNonVolatileUnwritableSurvivesARestart(t *testing.T) {
 			tc: nvCase{key: "light", build: nvDevice(device.NewOnOffLight), cluster: onoffdef.ClusterID, attr: onoffdef.AttrOnOff},
 			change: func(t *testing.T, n *node.Node, ep datatype.EndpointNumber) {
 				t.Helper()
-				if err := nvServer(t, n, ep, onoffdef.ClusterID).(specserver.AttributeSetter).SetAttributes(specbase.Values{onoffdef.AttrOnOff: true}); err != nil {
+				if err := nvServer(t, n, ep, onoffdef.ClusterID).(specserver.AttributeSetter).SetAttributes(context.Background(), specbase.Values{onoffdef.AttrOnOff: true}); err != nil {
 					t.Fatal(err)
 				}
 			},
@@ -163,7 +163,7 @@ func TestNonVolatileUnwritableSurvivesARestart(t *testing.T) {
 			tc: nvCase{key: "chime", build: chime, cluster: chimedef.ClusterID, attr: chimedef.AttrSelectedChime},
 			change: func(t *testing.T, n *node.Node, ep datatype.EndpointNumber) {
 				t.Helper()
-				if err := nvServer(t, n, ep, chimedef.ClusterID).(specserver.AttributeSetter).SetAttributes(specbase.Values{chimedef.AttrSelectedChime: uint8(1)}); err != nil {
+				if err := nvServer(t, n, ep, chimedef.ClusterID).(specserver.AttributeSetter).SetAttributes(context.Background(), specbase.Values{chimedef.AttrSelectedChime: uint8(1)}); err != nil {
 					t.Fatal(err)
 				}
 			},

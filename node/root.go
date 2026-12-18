@@ -633,8 +633,8 @@ func withHostServers(servers, extra []contract.ClusterServer, where, field strin
 
 // clusterIDsOf returns a provider over the cluster ids of the mounted
 // set, deduplicated and in mount order (wiring.go:348-363 at b4ea1f96^).
-func clusterIDsOf(servers []contract.ClusterServer) func() []datatype.ClusterID {
-	return func() []datatype.ClusterID {
+func clusterIDsOf(servers []contract.ClusterServer) func(context.Context) []datatype.ClusterID {
+	return func(context.Context) []datatype.ClusterID {
 		ids := make([]datatype.ClusterID, 0, len(servers))
 		seen := make(map[datatype.ClusterID]struct{}, len(servers))
 		for _, srv := range servers {
@@ -686,22 +686,25 @@ func (h *runtimeHeap) read() runtime.MemStats {
 }
 
 // CurrentHeapFree implements mattercore.HeapReporter.
-func (h *runtimeHeap) CurrentHeapFree() (uint64, bool) {
+func (h *runtimeHeap) CurrentHeapFree(context.Context) (uint64, bool) {
 	m := h.read()
 	return m.HeapSys - m.HeapReleased - m.HeapAlloc, true
 }
 
 // CurrentHeapUsed implements mattercore.HeapReporter.
-func (h *runtimeHeap) CurrentHeapUsed() (uint64, bool) { return h.read().HeapAlloc, true }
+func (h *runtimeHeap) CurrentHeapUsed(context.Context) (uint64, bool) {
+	return h.read().HeapAlloc, true
+}
 
 // unknownEthernet is an Ethernet reporter that cannot tell anything: the
 // node binds every interface and knows no single link.
 type unknownEthernet struct{}
 
-func (unknownEthernet) PHYRate() (ethdiagdef.PHYRateEnum, bool) { return 0, false }
-func (unknownEthernet) FullDuplex() (duplex, ok bool)           { return false, false }
-func (unknownEthernet) CarrierDetect() (carrier, ok bool)       { return false, false }
-func (unknownEthernet) TimeSinceReset() (uint64, bool)          { return 0, false }
+func (unknownEthernet) PHYRate(context.Context) (ethdiagdef.PHYRateEnum, bool) { return 0, false }
+func (unknownEthernet) FullDuplex(context.Context) (duplex, ok bool) { return false, false }
+
+func (unknownEthernet) CarrierDetect(context.Context) (carrier, ok bool) { return false, false }
+func (unknownEthernet) TimeSinceReset(context.Context) (uint64, bool)    { return 0, false }
 
 // networkCommissioning builds the root's NetworkCommissioning: the Wi-Fi
 // server over the host's driver, whose network list the fail-safe role
@@ -909,7 +912,7 @@ func (r *failSafeRole) FailSafeExpired(ctx context.Context, e mattercore.FailSaf
 		r.participants(ctx, fi)
 	}
 	if r.wifi != nil {
-		r.wifi.OnFailSafeExpired()
+		r.wifi.OnFailSafeExpired(ctx)
 	}
 }
 

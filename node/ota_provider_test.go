@@ -314,7 +314,7 @@ func TestOTAProviderStatusWithAHostManager(t *testing.T) {
 	n := newNode(t, cfg)
 	var mu sync.Mutex
 	var got []mattercore.OTAUpdateStatus
-	n.OnOTAProviderStatus(func(_ node.OTAPeer, s node.OTAUpdateStatus, _ uint32) {
+	n.OnOTAProviderStatus(func(_ context.Context, _ node.OTAPeer, s node.OTAUpdateStatus, _ uint32) {
 		mu.Lock()
 		got = append(got, s)
 		mu.Unlock()
