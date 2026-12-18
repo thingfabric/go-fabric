@@ -138,10 +138,9 @@ func (e *EcosystemInformation) MatterDataVersion() datatype.DataVersion { return
 
 // readPlain answers a read with no Interaction Model request behind it:
 // every fabric's entries in full.
-//
-//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
-func (e *EcosystemInformation) readPlain(attrID datatype.AttributeID) (any, bool) {
-	return e.read(context.Background(), attrID, false, 0, false)
+// ctx carries the directory's I/O only (#814).
+func (e *EcosystemInformation) readPlain(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return e.read(ctx, attrID, false, 0, false)
 }
 
 // readScoped is MatterRead's read by its reader.
@@ -149,7 +148,7 @@ func (e *EcosystemInformation) readScoped(ctx context.Context, attrID datatype.A
 	subject := contract.SubjectOf(ctx)
 	fabric, filtered, request := subject.FabricView()
 	if !request {
-		return e.readPlain(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
+		return e.readPlain(ctx, attrID)
 	}
 	return e.read(ctx, attrID, filtered, fabric, true)
 }
@@ -173,7 +172,7 @@ func (e *EcosystemInformation) MatterRead(ctx context.Context, attrID datatype.A
 	if cluster.ScopedReadFailed(ctx, e.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
-	return e.readPlain(attrID)
+	return e.readPlain(ctx, attrID)
 }
 
 // read projects the directory for one reader. scoped is false for a local

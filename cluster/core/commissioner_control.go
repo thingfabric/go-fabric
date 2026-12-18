@@ -324,14 +324,26 @@ func (c *CommissionerControl) requestCommissioningApproval(ctx context.Context, 
 	c.log.Info("matter.commissioner_control.approval_requested", slog.Uint64("request_id", request.RequestID),
 		slog.Uint64("client_node_id", uint64(request.ClientNodeID)), slog.Int("fabric_index", int(request.FabricIndex)),
 		slog.Int("vendor_id", int(request.VendorID)), slog.Int("product_id", int(request.ProductID)))
-	go c.approve(request) //nolint:contextcheck // the approval outlives the request; the server's own context bounds it
+	actx, release := c.detach(ctx)
+	go c.approve(actx, release, request)
 	return nil, nil
 }
 
-// approve asks the Approver and reports its decision.
-func (c *CommissionerControl) approve(request CommissioningApprovalRequest) {
+// detach is the context of work a command starts that outlives it: the
+// request's values — the host's handler context among them (#814) —
+// without its cancellation, ended by the server's own context (Close).
+// The work calls the returned cancel when it ends.
+func (c *CommissionerControl) detach(req context.Context) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(context.WithoutCancel(req))
+	stop := context.AfterFunc(c.ctx, cancel)
+	return ctx, func() { stop(); cancel() }
+}
+
+// approve asks the Approver and reports its decision; ctx is
+// [CommissionerControl.detach]'s.
+func (c *CommissionerControl) approve(ctx context.Context, release context.CancelFunc, request CommissioningApprovalRequest) {
 	defer c.wg.Done()
-	ctx := c.ctx
+	defer release()
 	if c.cfg.ApprovalTimeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, c.cfg.ApprovalTimeout)
@@ -424,7 +436,8 @@ func (c *CommissionerControl) commissionNode(ctx context.Context, fields any) (a
 	}
 	c.wg.Add(1)
 	c.mu.Unlock()
-	go c.commission(rc) //nolint:contextcheck // the commissioning follows the response; the server's own context bounds it
+	cctx, release := c.detach(ctx)
+	go c.commission(cctx, release, rc)
 	return resp, nil
 }
 
@@ -505,10 +518,11 @@ func (c *CommissionerControl) mintPasscode() (passcode uint32, discriminator uin
 // commission is CCD HandleCommissionNode (:177-204), scheduled after the
 // response (CCC:217-226): the host commissions the client's node; the
 // state is reset whatever the outcome.
-func (c *CommissionerControl) commission(rc ReverseCommissioning) {
+func (c *CommissionerControl) commission(ctx context.Context, release context.CancelFunc, rc ReverseCommissioning) {
 	defer c.wg.Done()
+	defer release()
 	defer c.reset()
-	ctx, cancel := context.WithTimeout(c.ctx, rc.CommissioningTimeout)
+	ctx, cancel := context.WithTimeout(ctx, rc.CommissioningTimeout)
 	defer cancel()
 	if err := c.cfg.Commissioner.CommissionNode(ctx, rc); err != nil {
 		c.log.Warn("matter.commissioner_control.commission_failed", slog.Uint64("request_id", rc.Request.RequestID), slog.Any("err", err),

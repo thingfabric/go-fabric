@@ -890,10 +890,10 @@ func (s *ScenesManagement) MatterHeldFabrics() []datatype.FabricIndex { return s
 
 // readPlain is MatterRead's read with no request behind it, which sees
 // every fabric's entry whole.
-//
-//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
-func (s *ScenesManagement) readPlain(attrID datatype.AttributeID) (any, bool) {
-	return s.readScoped(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
+// The read runs as the node's own (contract.InternalSubject) with ctx's
+// other values (#814).
+func (s *ScenesManagement) readPlain(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.readScoped(contract.WithSubject(ctx, contract.InternalSubject()), attrID)
 }
 
 // readScoped is MatterRead's read by its reader:
@@ -979,7 +979,7 @@ func (s *ScenesManagement) MatterRead(ctx context.Context, attrID datatype.Attri
 	if cluster.ScopedReadFailed(ctx, s.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
-	return s.readPlain(attrID)
+	return s.readPlain(ctx, attrID)
 }
 
 // scenesInst is the definition bound to SN (scene names) and the optional

@@ -685,10 +685,10 @@ const GroupKeyMulticastPolicyPerGroupID uint8 = 0
 //
 // A read without an IM request behind it is a local one: GroupKeyMap and
 // GroupTable cover every fabric (see readFabrics).
-//
-//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
-func (g *GroupKeyManagement) readPlain(attrID datatype.AttributeID) (any, bool) {
-	return g.matterReadWithCtx(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
+// The read runs as the node's own (contract.InternalSubject) with ctx's
+// other values (#814).
+func (g *GroupKeyManagement) readPlain(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return g.matterReadWithCtx(contract.WithSubject(ctx, contract.InternalSubject()), attrID)
 }
 
 // readScoped is the read path for the fabric-scoped GroupKeyMap
@@ -709,7 +709,7 @@ func (g *GroupKeyManagement) MatterRead(ctx context.Context, attrID datatype.Att
 	if cluster.ScopedReadFailed(ctx, g.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
-	return g.readPlain(attrID)
+	return g.readPlain(ctx, attrID)
 }
 
 func (g *GroupKeyManagement) matterReadWithCtx(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
