@@ -71,7 +71,13 @@ markdown_extensions:
       permalink: true
   - pymdownx.details
   - pymdownx.highlight
-  - pymdownx.superfences
+  - pymdownx.superfences:
+      # A ```mermaid fence renders as a diagram (Material's built-in Mermaid
+      # support; no plugin): the layer diagram of reference/software-map.md.
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
 
 nav:
   - Home: index.md
@@ -148,6 +154,7 @@ nav:
       - Glossary: reference/glossary.md
       - Device types: reference/device-types.md
       - Specification levels: reference/spec-levels.md
+      - Software map: reference/software-map.md
       - matter.js comparison: matterjs-comparison.md
       - Parity contract: matter-parity-contract.md
       - Certifiability: certifiability.md

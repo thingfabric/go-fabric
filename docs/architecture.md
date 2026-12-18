@@ -167,19 +167,12 @@ records the decision.
 
 ## Package map
 
-| Area | Packages |
-| --- | --- |
-| Facade and composition | `node`, `bridge`, `device`, `endpoint`, `contract`, `surface` (the served surface and its policies) |
-| Clusters | `cluster/core` (the system set), `cluster/spec` (the model vocabulary and the generated definitions), `cluster/specserver` (the server runtime the generated servers are built on, [ADR 0033](adr/0033-cluster-spec-split-vocabulary-and-server-runtime.md)), `cluster/media`, `cluster/onoff`, `cluster/levelcontrol`, `cluster/light`, `cluster/measurement`, … |
-| Interaction Model | `im`, `im/subscription` |
-| Security | `secure/...` (PASE, CASE, channel, attestation, setup codes, operational sessions), `commissioning` |
-| Transport | `transport/udp`, `transport/tcp`, `transport/mrp`, `transport/message`, `mdns` |
-| Controller | `controller/...` (above) |
-| Group and data | `groups`, `binding`, `bdx`, `bdx/otaimage` |
-| Persistence | `store`, `endpoint/sqlitestore`, `controller/client/sqlstore` |
-| Codec and model | `tlv`, `schema`, `parity` |
-| Time | `clock` (the time port every package reads), `clock/clocktest` (the test clock) |
-| Test support (public API) | `bridge/bridgetest`, `endpoint/endpointtest`, `surface/surfacetest`, `clock/clocktest`, `fabrictest` (in-process devices and controllers on an in-memory network) |
+The [software map](reference/software-map.md) lists every package, by its
+layer, with the synopsis of its package doc and the imports between the
+layers — generated and held to the tree by `script/archcheck` — and
+answers "where is X" by subject: PASE, CASE, MRP, subscriptions, ACL, the
+fail-safe, OTA, BLE, groups, DNS-SD, persistence, diagnostics and the
+roles, each with the package and the symbol to start reading at.
 
 Everything outside `internal/` is public API
 ([README §API stability](https://github.com/thingfabric/go-fabric/blob/main/README.md#api-stability)).
