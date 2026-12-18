@@ -79,7 +79,7 @@ func (p *Provider) EndLostPeer(ctx context.Context, fabricIndex datatype.FabricI
 		if err := p.port.EndSession(ctx, id, reason); err != nil {
 			errs = append(errs, fmt.Errorf("camera: EndSession %d of lost peer %d:%#x: %w", id, fabricIndex, peerNodeID, err))
 		}
-		removed, err := p.removeSessionReport(contract.OriginUnknown, id)
+		removed, err := p.removeSessionReport(ctx, contract.OriginUnknown, id)
 		if err != nil {
 			errs = append(errs, err)
 		}

@@ -22,7 +22,7 @@ func TestProviderDropFabricEndsItsSessions(t *testing.T) {
 	p, m := newProvider(t, nil)
 	video := []uint16{1} // a session names a stream ("O.a+", R2-P6-par-1304)
 	for _, s := range []wpdef.WebRTCSessionStruct{{Id: 1, PeerNodeId: 7, FabricIndex: 1, VideoStreams: &video}, {Id: 2, PeerNodeId: 8, FabricIndex: 2, VideoStreams: &video}} {
-		if err := p.UpsertSession(s); err != nil {
+		if err := p.UpsertSession(context.Background(), s); err != nil {
 			t.Fatal(err)
 		}
 	}

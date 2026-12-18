@@ -24,10 +24,10 @@ import (
 // waiter saw it: false when the listeners ran before the table showed the
 // change — the waiter consumed the only wake-up and read the old table
 // (PR 1 review M1, decision 682).
-func sessionSeenP8R(t *testing.T, onChange func(func(contract.Change)) func(), has func() bool, change func() error) bool {
+func sessionSeenP8R(t *testing.T, onChange func(func(context.Context, contract.Change)) func(), has func() bool, change func() error) bool {
 	t.Helper()
 	changed := make(chan struct{}, 1)
-	unsubWaiter := onChange(func(contract.Change) {
+	unsubWaiter := onChange(func(context.Context, contract.Change) {
 		select {
 		case changed <- struct{}{}:
 		default:
@@ -49,7 +49,7 @@ func sessionSeenP8R(t *testing.T, onChange func(func(contract.Change)) func(), h
 		}
 		close(seen)
 	}()
-	unsubHold := onChange(func(contract.Change) {
+	unsubHold := onChange(func(context.Context, contract.Change) {
 		select {
 		case <-seen:
 		case <-ctx.Done():
@@ -80,7 +80,7 @@ func TestProviderSessionsShowTheChangeBeforeListenersRun(t *testing.T) {
 	has := func() bool {
 		return slices.ContainsFunc(p.Sessions(), func(x wpdef.WebRTCSessionStruct) bool { return x.Id == s.Id })
 	}
-	if !sessionSeenP8R(t, p.OnAttributeChange, has, func() error { return p.UpsertSession(s) }) {
+	if !sessionSeenP8R(t, p.OnAttributeChange, has, func() error { return p.UpsertSession(context.Background(), s) }) {
 		t.Fatal("the woken waiter read CurrentSessions without the upserted session: listeners ran before Sessions() showed the change")
 	}
 }
@@ -94,7 +94,7 @@ func TestRequestorSessionsShowTheChangeBeforeListenersRun(t *testing.T) {
 	has := func() bool {
 		return slices.ContainsFunc(r.Sessions(), func(x wrdef.WebRTCSessionStruct) bool { return x.Id == s.Id })
 	}
-	if !sessionSeenP8R(t, r.OnAttributeChange, has, func() error { return r.UpsertSession(s) }) {
+	if !sessionSeenP8R(t, r.OnAttributeChange, has, func() error { return r.UpsertSession(context.Background(), s) }) {
 		t.Fatal("the woken waiter read CurrentSessions without the upserted session: listeners ran before Sessions() showed the change")
 	}
 }

@@ -30,7 +30,7 @@ func TestAvSettingsPresetsHeldToMaxPresets(t *testing.T) {
 	a := newAvSettings(t, func(c *camera.AvSettingsConfig) { c.MaxPresets = 2 })
 	at := avdef.MPTZStruct{Pan: ptr(int16(0)), Tilt: ptr(int16(0)), Zoom: ptr(uint8(1))}
 	three := []avdef.MPTZPresetStruct{{PresetId: 1, Name: "a", Settings: at}, {PresetId: 2, Name: "b", Settings: at}, {PresetId: 3, Name: "c", Settings: at}}
-	if err := a.SetAttributes(specbase.Values{avdef.AttrMptzPresets: three}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := a.SetAttributes(context.Background(), specbase.Values{avdef.AttrMptzPresets: three}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("3 presets with MaxPresets 2: %v, want ErrInvalidValue", err)
 	}
 	if n := len(a.Presets()); n != 0 {
@@ -41,7 +41,7 @@ func TestAvSettingsPresetsHeldToMaxPresets(t *testing.T) {
 	}
 	// Full is full: with MaxPresets presets held a save under a new id
 	// is RESOURCE_EXHAUSTED.
-	if err := a.SetAttributes(specbase.Values{avdef.AttrMptzPresets: three[:2]}); err != nil {
+	if err := a.SetAttributes(context.Background(), specbase.Values{avdef.AttrMptzPresets: three[:2]}); err != nil {
 		t.Fatal(err)
 	}
 	if err := invokeAv(a, avdef.CmdMptzSavePreset, avdef.MptzSavePresetRequest{Name: "c"}); statusOf(err) != contract.StatusResourceExhausted {
@@ -59,7 +59,7 @@ func TestCameraTablesAreHandedOutAsDeepCopies(t *testing.T) {
 	t.Parallel()
 	p, _ := newProvider(t, nil)
 	video := []uint16{1}
-	if err := p.UpsertSession(wpdef.WebRTCSessionStruct{Id: 1, FabricIndex: 1, VideoStreams: &video}); err != nil {
+	if err := p.UpsertSession(context.Background(), wpdef.WebRTCSessionStruct{Id: 1, FabricIndex: 1, VideoStreams: &video}); err != nil {
 		t.Fatal(err)
 	}
 	video[0] = 9 // the list handed in
@@ -77,7 +77,7 @@ func TestCameraTablesAreHandedOutAsDeepCopies(t *testing.T) {
 
 	a := newAvSettings(t)
 	pan := int16(5)
-	if err := a.SetAttributes(specbase.Values{avdef.AttrMptzPresets: []avdef.MPTZPresetStruct{{PresetId: 1, Name: "a", Settings: avdef.MPTZStruct{Pan: &pan, Tilt: ptr(int16(0)), Zoom: ptr(uint8(1))}}}}); err != nil {
+	if err := a.SetAttributes(context.Background(), specbase.Values{avdef.AttrMptzPresets: []avdef.MPTZPresetStruct{{PresetId: 1, Name: "a", Settings: avdef.MPTZStruct{Pan: &pan, Tilt: ptr(int16(0)), Zoom: ptr(uint8(1))}}}}); err != nil {
 		t.Fatal(err)
 	}
 	pan = 6
@@ -102,7 +102,7 @@ func TestAvSettingsHostChangesAreAllOrNothing(t *testing.T) {
 	a := newAvSettings(t)
 	panMin := readAv[int16](t, a, avdef.AttrPanMin)
 	bad := []avdef.MPTZPresetStruct{{PresetId: 1, Name: "door", Settings: avdef.MPTZStruct{Pan: ptr(int16(5))}}}
-	if err := a.SetAttributes(specbase.Values{avdef.AttrPanMin: int16(-10), avdef.AttrMptzPresets: bad}); err == nil {
+	if err := a.SetAttributes(context.Background(), specbase.Values{avdef.AttrPanMin: int16(-10), avdef.AttrMptzPresets: bad}); err == nil {
 		t.Fatal("a preset without Tilt stored under MTILT")
 	}
 	if got := readAv[int16](t, a, avdef.AttrPanMin); got != panMin {

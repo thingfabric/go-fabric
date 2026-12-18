@@ -4,6 +4,7 @@
 package camera_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -22,10 +23,10 @@ func TestAvStreamRestoresTheAllocatedStreams(t *testing.T) {
 	t.Parallel()
 	a, _ := newChipAvStream(t)
 	stream := csdef.AudioStreamStruct{AudioStreamId: 3, StreamUsage: csdef.StreamUsageLiveView, AudioCodec: csdef.AudioCodecOpus, ChannelCount: 1, SampleRate: 48000, BitRate: 64000, BitDepth: 16, ReferenceCount: 2}
-	if err := a.SetAttributes(specbase.Values{csdef.AttrAllocatedAudioStreams: []csdef.AudioStreamStruct{stream}}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := a.SetAttributes(context.Background(), specbase.Values{csdef.AttrAllocatedAudioStreams: []csdef.AudioStreamStruct{stream}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Fatalf("SetAttributes: %v, want ErrNotHeld", err)
 	}
-	if err := a.RestoreAttributes(specbase.Values{
+	if err := a.RestoreAttributes(context.Background(), specbase.Values{
 		csdef.AttrAllocatedAudioStreams: []csdef.AudioStreamStruct{stream},
 		csdef.AttrStreamUsagePriorities: []csdef.StreamUsageEnum{csdef.StreamUsageLiveView},
 	}); err != nil {
@@ -40,7 +41,7 @@ func TestAvStreamRestoresTheAllocatedStreams(t *testing.T) {
 	}
 	broken := stream
 	broken.ChannelCount = 0
-	if err := a.RestoreAttributes(specbase.Values{csdef.AttrAllocatedAudioStreams: []csdef.AudioStreamStruct{broken}}); err == nil {
+	if err := a.RestoreAttributes(context.Background(), specbase.Values{csdef.AttrAllocatedAudioStreams: []csdef.AudioStreamStruct{broken}}); err == nil {
 		t.Fatal("a stream outside the definition was restored")
 	}
 	if got := a.AudioStreams(); len(got) != 1 || got[0].ChannelCount != 1 {
@@ -55,7 +56,7 @@ func TestPushTransportRestoresItsConnections(t *testing.T) {
 	t.Parallel()
 	p, _ := newPush(t)
 	conn := padef.TransportConfigurationStruct{ConnectionId: 9, TransportStatus: padef.TransportStatusInactive, FabricIndex: 1}
-	if err := p.RestoreAttributes(specbase.Values{padef.AttrCurrentConnections: []padef.TransportConfigurationStruct{conn}}); err != nil {
+	if err := p.RestoreAttributes(context.Background(), specbase.Values{padef.AttrCurrentConnections: []padef.TransportConfigurationStruct{conn}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := p.Connections(); len(got) != 1 || got[0].ConnectionId != 9 {

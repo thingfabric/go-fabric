@@ -67,7 +67,7 @@ func (p *Provider) MatterDropFabric(ctx context.Context, fabricIndex datatype.Fa
 		if err := p.port.EndSession(ctx, id, wpdef.WebRTCEndReasonUnknownReason); err != nil {
 			errs = append(errs, fmt.Errorf("camera: EndSession %d of removed fabric %d: %w", id, fabricIndex, err))
 		}
-		if err := p.removeSession(contract.OriginUnknown, id); err != nil {
+		if err := p.removeSession(ctx, contract.OriginUnknown, id); err != nil {
 			errs = append(errs, err)
 		}
 	}
@@ -97,7 +97,7 @@ func (r *Requestor) MatterDropFabric(ctx context.Context, fabricIndex datatype.F
 	}
 	var gone []wrdef.WebRTCSessionStruct
 	r.deliver.Lock() // after the fabric's signals at the port, as End (P10-conc-6601)
-	err := r.change(contract.OriginUnknown, func(sessions []wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool) {
+	err := r.change(ctx, contract.OriginUnknown, func(sessions []wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool) {
 		kept := slices.DeleteFunc(slices.Clone(sessions), func(s wrdef.WebRTCSessionStruct) bool {
 			if s.FabricIndex == fabricIndex {
 				gone = append(gone, s)
@@ -166,7 +166,7 @@ func (p *PushTransport) MatterDropFabric(ctx context.Context, fabricIndex dataty
 		if err := p.port.DeallocatePushTransport(ctx, id); err != nil {
 			errs = append(errs, fmt.Errorf("camera: DeallocatePushTransport %d of removed fabric %d: %w", id, fabricIndex, err))
 		}
-		if err := p.remove(id); err != nil {
+		if err := p.remove(ctx, id); err != nil {
 			errs = append(errs, err)
 		}
 	}

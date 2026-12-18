@@ -38,7 +38,7 @@ func newMockChime() *mockChime {
 	return &mockChime{sounds: []chimedef.ChimeSoundStruct{{ChimeId: 1, Name: "Ding Dong"}, {ChimeId: 2, Name: "Ring Ring"}}}
 }
 
-func (m *mockChime) InstalledChimeSounds() ([]chimedef.ChimeSoundStruct, error) {
+func (m *mockChime) InstalledChimeSounds(_ context.Context) ([]chimedef.ChimeSoundStruct, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.soundsErr != nil {
@@ -100,7 +100,7 @@ func playChime(c *camera.Chime, id *uint8) error {
 // countChanges counts the attribute changes c reports.
 func countChanges(c *camera.Chime) *int {
 	n := new(int)
-	c.OnAttributeChange(func(contract.Change) { *n++ })
+	c.OnAttributeChange(func(context.Context, contract.Change) { *n++ })
 	return n
 }
 
@@ -297,7 +297,7 @@ type chimeEvent struct {
 
 type chimeEvents struct{ events []chimeEvent }
 
-func (e *chimeEvents) MatterEmitEvent(endpoint datatype.EndpointNumber, _ datatype.ClusterID, id datatype.EventID, data any, _ contract.EventPriority) {
+func (e *chimeEvents) MatterEmitEvent(_ context.Context, endpoint datatype.EndpointNumber, _ datatype.ClusterID, id datatype.EventID, data any, _ contract.EventPriority) {
 	if id == chimedef.EventChimeStartedPlaying {
 		e.events = append(e.events, chimeEvent{endpoint, data})
 	}

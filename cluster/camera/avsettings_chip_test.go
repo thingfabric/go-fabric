@@ -215,7 +215,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 		a := newAvSettings(t)
 		setPosition(t, a)
 		wantMovement(t, a, avdef.PhysicalMovementMoving)
-		a.PhysicalMovementComplete(nil)
+		a.PhysicalMovementComplete(context.Background(), nil)
 		wantPosition(t, a, testPan, testTilt, testZoom)
 		wantMovement(t, a, avdef.PhysicalMovementIdle)
 	})
@@ -227,7 +227,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 			t.Fatal(err)
 		}
 		wantMovement(t, a, avdef.PhysicalMovementMoving)
-		a.PhysicalMovementComplete(nil)
+		a.PhysicalMovementComplete(context.Background(), nil)
 		wantPosition(t, a, *start.Pan+dp, *start.Tilt+dt, *start.Zoom+uint8(dz))
 		wantMovement(t, a, avdef.PhysicalMovementIdle)
 	})
@@ -254,13 +254,13 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 		savePreset(t, a, 2, "DefaultPreset")
 		preset := presetsOf(t, a)[0].Settings
 		setPosition(t, a)
-		a.PhysicalMovementComplete(nil)
+		a.PhysicalMovementComplete(context.Background(), nil)
 		wantPosition(t, a, testPan, testTilt, testZoom)
 		if err := invokeAv(a, avdef.CmdMptzMoveToPreset, move); err != nil {
 			t.Fatal(err)
 		}
 		wantMovement(t, a, avdef.PhysicalMovementMoving)
-		a.PhysicalMovementComplete(nil)
+		a.PhysicalMovementComplete(context.Background(), nil)
 		wantMovement(t, a, avdef.PhysicalMovementIdle)
 		wantPosition(t, a, *preset.Pan, *preset.Tilt, *preset.Zoom)
 	})
@@ -287,7 +287,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 		if got := statusOf(invokeAv(a, avdef.CmdDptzSetViewport, req)); got != contract.StatusNotFound {
 			t.Fatalf("SetViewport without streams: %s", got)
 		}
-		a.AddMoveCapableVideoStream(1, fullHD)
+		a.AddMoveCapableVideoStream(context.Background(), 1, fullHD)
 		if got := streamsOf(t, a); len(got) != 1 || got[0] != (avdef.DPTZStruct{VideoStreamId: 1, Viewport: fullHD}) {
 			t.Fatalf("DPTZStreams %+v", got)
 		}
@@ -307,7 +307,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 		if got := statusOf(invokeAv(a, avdef.CmdDptzRelativeMove, req)); got != contract.StatusNotFound {
 			t.Fatalf("RelativeMove without streams: %s", got)
 		}
-		a.AddMoveCapableVideoStream(1, fullHD)
+		a.AddMoveCapableVideoStream(context.Background(), 1, fullHD)
 		if err := invokeAv(a, avdef.CmdDptzRelativeMove, req); err != nil {
 			t.Fatal(err)
 		}
@@ -319,7 +319,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 	t.Run("ExecuteMPTZPositionPersistenceTest", func(t *testing.T) { // :721-753
 		a := newAvSettings(t)
 		pan, tilt, zoom := testPan, testTilt, testZoom
-		a.SetPosition(&pan, &tilt, &zoom)
+		a.SetPosition(context.Background(), &pan, &tilt, &zoom)
 		wantPosition(t, a, testPan, testTilt, testZoom)
 		wantPosition(t, restart(t, a), testPan, testTilt, testZoom)
 	})
@@ -341,7 +341,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 	})
 	t.Run("ExecuteDPTZStreamsPersistenceTest", func(t *testing.T) { // :825-879
 		a := newAvSettings(t)
-		a.AddMoveCapableVideoStream(1, fullHD)
+		a.AddMoveCapableVideoStream(context.Background(), 1, fullHD)
 		want := []avdef.DPTZStruct{{VideoStreamId: 1, Viewport: fullHD}}
 		if got := streamsOf(t, a); !slices.Equal(got, want) {
 			t.Fatalf("DPTZStreams %+v", got)
@@ -378,7 +378,7 @@ func TestAvSettingsRules(t *testing.T) { //nolint:funlen // one subtest per rule
 		if got := statusOf(invokeAv(a, avdef.CmdMptzSetPosition, avdef.MptzSetPositionRequest{Pan: &pan})); got != contract.StatusBusy {
 			t.Fatalf("while moving: %s", got)
 		}
-		a.PhysicalMovementComplete(spec.Errorf(contract.StatusFailure, "stalled"))
+		a.PhysicalMovementComplete(context.Background(), spec.Errorf(contract.StatusFailure, "stalled"))
 		if p := a.Position(); *p.Pan != camera.DefaultPan || a.MovementState() != avdef.PhysicalMovementIdle {
 			t.Fatalf("after a failed movement: pan %d, state %d", *p.Pan, a.MovementState())
 		}
@@ -392,7 +392,7 @@ func TestAvSettingsRules(t *testing.T) { //nolint:funlen // one subtest per rule
 		if err := invokeAv(a, avdef.CmdMptzRelativeMove, avdef.MptzRelativeMoveRequest{PanDelta: &d}); err != nil {
 			t.Fatal(err)
 		}
-		a.PhysicalMovementComplete(nil)
+		a.PhysicalMovementComplete(context.Background(), nil)
 		if p := a.Position(); *p.Pan != 20 {
 			t.Fatalf("pan %d, want the PanMax 20", *p.Pan)
 		}
@@ -454,28 +454,28 @@ func TestAvSettingsHostSettersReturnTheirRefusal(t *testing.T) {
 	a := newAvSettings(t, func(c *camera.AvSettingsConfig) { c.Features = avdef.FeatureDigitalPtz | avdef.FeatureMechanicalPan })
 	pan, tilt := int16(10), int16(20)
 	before := a.Position()
-	if err := a.SetPosition(&pan, &tilt, nil); !errors.Is(err, specserver.ErrNotServed) {
+	if err := a.SetPosition(context.Background(), &pan, &tilt, nil); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("SetPosition with a tilt without MTILT: %v, want ErrNotServed", err)
 	}
 	if got := a.Position(); !reflect.DeepEqual(got, before) {
 		t.Errorf("a refused SetPosition moved the position to %+v", got)
 	}
-	if err := a.SetPosition(&pan, nil, nil); err != nil {
+	if err := a.SetPosition(context.Background(), &pan, nil, nil); err != nil {
 		t.Errorf("SetPosition with its feature: %v", err)
 	}
-	if err := a.UpdateMoveCapableVideoStream(9, fullHD); !errors.Is(err, camera.ErrStreamNotFound) {
+	if err := a.UpdateMoveCapableVideoStream(context.Background(), 9, fullHD); !errors.Is(err, camera.ErrStreamNotFound) {
 		t.Errorf("UpdateMoveCapableVideoStream of an unknown stream: %v, want ErrStreamNotFound", err)
 	}
-	if err := a.RemoveMoveCapableVideoStream(9); !errors.Is(err, camera.ErrStreamNotFound) {
+	if err := a.RemoveMoveCapableVideoStream(context.Background(), 9); !errors.Is(err, camera.ErrStreamNotFound) {
 		t.Errorf("RemoveMoveCapableVideoStream of an unknown stream: %v, want ErrStreamNotFound", err)
 	}
-	if err := a.AddMoveCapableVideoStream(1, fullHD); err != nil {
+	if err := a.AddMoveCapableVideoStream(context.Background(), 1, fullHD); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.UpdateMoveCapableVideoStream(1, fullHD); err != nil {
+	if err := a.UpdateMoveCapableVideoStream(context.Background(), 1, fullHD); err != nil {
 		t.Errorf("UpdateMoveCapableVideoStream of a known stream: %v", err)
 	}
-	if err := a.RemoveMoveCapableVideoStream(1); err != nil {
+	if err := a.RemoveMoveCapableVideoStream(context.Background(), 1); err != nil {
 		t.Errorf("RemoveMoveCapableVideoStream of a known stream: %v", err)
 	}
 }
@@ -490,13 +490,13 @@ func TestUpdateStreamDecidesFoundInTheEdit(t *testing.T) {
 	t.Parallel()
 	a := newAvSettings(t)
 	for range 200 {
-		if err := a.AddMoveCapableVideoStream(1, fullHD); err != nil {
+		if err := a.AddMoveCapableVideoStream(context.Background(), 1, fullHD); err != nil {
 			t.Fatal(err)
 		}
 		var wg sync.WaitGroup
 		var updateErr error
-		wg.Go(func() { updateErr = a.UpdateMoveCapableVideoStream(1, fullHD) })
-		wg.Go(func() { _ = a.RemoveMoveCapableVideoStream(1) })
+		wg.Go(func() { updateErr = a.UpdateMoveCapableVideoStream(context.Background(), 1, fullHD) })
+		wg.Go(func() { _ = a.RemoveMoveCapableVideoStream(context.Background(), 1) })
 		wg.Wait()
 		if updateErr != nil && !errors.Is(updateErr, camera.ErrStreamNotFound) {
 			t.Fatalf("UpdateMoveCapableVideoStream against a removal: %v", updateErr)

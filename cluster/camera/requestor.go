@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/internal/specbase"
 
@@ -149,7 +150,8 @@ func NewRequestor(cfg RequestorConfig) (*Requestor, error) {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	r.srv, r.Elements, r.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	if err := srv.SetAttributes(specbase.Values{wrdef.AttrCurrentSessions: spec.List[wrdef.WebRTCSessionStruct]{}}); err != nil {
+	// no request: the constructor's initial store, before any observer.
+	if err := srv.SetAttributes(context.Background(), specbase.Values{wrdef.AttrCurrentSessions: spec.List[wrdef.WebRTCSessionStruct]{}}); err != nil {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	return r, nil
@@ -175,11 +177,14 @@ func (r *Requestor) Sessions() []wrdef.WebRTCSessionStruct {
 // WebRtcTransportRequestorServer.ts:193-207.
 //
 // It must not be called from the server's own change notification.
-func (r *Requestor) UpsertSession(session wrdef.WebRTCSessionStruct) error {
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers see it, and the call is not abortable.
+func (r *Requestor) UpsertSession(ctx context.Context, session wrdef.WebRTCSessionStruct) error {
+	ctx = hostcall.Enter(ctx)
 	enriched := session.Clone()
 	enriched.VideoStreamId = firstStream(session.VideoStreams) // :197
 	enriched.AudioStreamId = firstStream(session.AudioStreams) // :198
-	return r.change(contract.OriginHostSet, func(sessions []wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool) {
+	return r.change(ctx, contract.OriginHostSet, func(sessions []wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool) {
 		idx := slices.IndexFunc(sessions, func(s wrdef.WebRTCSessionStruct) bool { return wrdef.KeyOf(s) == wrdef.KeyOf(session) })
 		if idx == -1 { // :202-203
 			return append(sessions, enriched), true
@@ -192,8 +197,10 @@ func (r *Requestor) UpsertSession(session wrdef.WebRTCSessionStruct) error {
 // RemoveSession stops tracking a session, after the host tore its stream
 // down; a key no session has changes nothing. Mirrors matter.js
 // WebRtcTransportRequestorServer.ts:216-222.
-func (r *Requestor) RemoveSession(key wrdef.SessionKey) {
-	_ = r.change(contract.OriginHostSet, func(sessions []wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool) {
+// ctx is the host's, entered as [Requestor.UpsertSession] enters it.
+func (r *Requestor) RemoveSession(ctx context.Context, key wrdef.SessionKey) {
+	ctx = hostcall.Enter(ctx)
+	_ = r.change(ctx, contract.OriginHostSet, func(sessions []wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool) {
 		return removeKey(sessions, key)
 	})
 }
@@ -320,8 +327,8 @@ func firstStream(streams *[]uint16) *spec.Nullable[uint16] {
 // commit2 makes the committed values canonical (:1475-1489, the
 // assignment :1488) before postCommit emits the change events (:1520),
 // and a refused commit's values never become canonical (rollback,
-// :1539-1540).
-func (r *Requestor) change(origin contract.Origin, edit func([]wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool)) error {
+// :1539-1540). The table is published under ctx.
+func (r *Requestor) change(ctx context.Context, origin contract.Origin, edit func([]wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool)) error {
 	r.pub.Lock()
 	defer r.pub.Unlock()
 	next, changed := edit(r.Sessions())
@@ -345,7 +352,7 @@ func (r *Requestor) change(origin contract.Origin, edit func([]wrdef.WebRTCSessi
 		r.recheckLocked()
 		r.mu.Unlock()
 	}
-	if err := r.srv.SetAttributesKept(origin, wrdef.Patch{CurrentSessions: &next}, keep); err != nil {
+	if err := r.srv.SetAttributesKept(ctx, origin, wrdef.Patch{CurrentSessions: &next}, keep); err != nil {
 		return fmt.Errorf("camera: CurrentSessions: %w", err)
 	}
 	return nil
@@ -353,7 +360,9 @@ func (r *Requestor) change(origin contract.Origin, edit func([]wrdef.WebRTCSessi
 
 // SetAttributes implements [specserver.AttributeSetter]: CurrentSessions
 // replaces the table, each session as [Requestor.UpsertSession] stores it.
-func (r *Requestor) SetAttributes(patch specserver.Patch) error {
+// ctx is the host's, entered as [Requestor.UpsertSession] enters it.
+func (r *Requestor) SetAttributes(ctx context.Context, patch specserver.Patch) error {
+	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		if id != wrdef.AttrCurrentSessions {
@@ -379,14 +388,15 @@ func (r *Requestor) SetAttributes(patch specserver.Patch) error {
 		s.AudioStreamId = firstStream(s.AudioStreams)
 		next = append(next, s)
 	}
-	return r.change(contract.OriginHostSet, func([]wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool) { return next, true })
+	return r.change(ctx, contract.OriginHostSet, func([]wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool) { return next, true })
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (r *Requestor) MatterDataVersion() datatype.DataVersion { return r.srv.MatterDataVersion() }
 
-// OnAttributeChange implements [contract.AttributeChangeNotifier].
-func (r *Requestor) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+// OnAttributeChange implements [contract.AttributeChangeNotifier]: cb gets the change\'s context
+// without its cancellation.
+func (r *Requestor) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return r.srv.OnAttributeChange(cb)
 }
 
@@ -552,7 +562,7 @@ func (r *Requestor) end(ctx context.Context, fields any) (any, error) {
 	var session wrdef.WebRTCSessionStruct
 	found := false
 	r.deliver.Lock()
-	err = r.change(contract.OriginCommand, func(sessions []wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool) {
+	err = r.change(ctx, contract.OriginCommand, func(sessions []wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool) {
 		idx := slices.IndexFunc(sessions, func(s wrdef.WebRTCSessionStruct) bool { return wrdef.KeyOf(s) == key })
 		if idx < 0 {
 			return sessions, false

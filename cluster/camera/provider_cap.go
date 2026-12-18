@@ -247,7 +247,7 @@ func (p *Provider) admitNew(ctx context.Context, fabric datatype.FabricIndex) (r
 // (decision 707). Never under mu or pub
 // across a call out.
 func (p *Provider) evict(ctx context.Context, victim wpdef.WebRTCSessionStruct) (removed bool, err error) {
-	removed, err = p.removeSessionReport(contract.OriginCommand, victim.Id)
+	removed, err = p.removeSessionReport(ctx, contract.OriginCommand, victim.Id)
 	if err != nil {
 		return false, spec.Errorf(contract.StatusFailure, "%w", err)
 	}

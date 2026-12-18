@@ -6,6 +6,7 @@
 package camera_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -179,14 +180,14 @@ func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per bl
 		wantCode(t, "Internal audio", st, contract.StatusDynamicConstraintError)
 		_, st = invokeStream(a, csdef.CmdVideoStreamModify, csdef.VideoStreamModifyRequest{VideoStreamId: 8, WatermarkEnabled: bptr(true)})
 		wantCode(t, "Internal video", st, contract.StatusDynamicConstraintError)
-		if err := a.UpdateVideoStreamRefCount(8, true); err != nil {
+		if err := a.UpdateVideoStreamRefCount(context.Background(), 8, true); err != nil {
 			t.Fatal(err)
 		}
 		_, st = invokeStream(a, csdef.CmdVideoStreamDeallocate, csdef.VideoStreamDeallocateRequest{VideoStreamId: 8})
 		wantCode(t, "video in use", st, contract.StatusInvalidInState)
 		_, st = invokeStream(a, csdef.CmdSnapshotStreamAllocate, snapshotAllocate())
 		wantCode(t, "snapshot", st, contract.StatusSuccess)
-		if err := a.UpdateSnapshotStreamRefCount(1, true); err != nil {
+		if err := a.UpdateSnapshotStreamRefCount(context.Background(), 1, true); err != nil {
 			t.Fatal(err)
 		}
 		_, st = invokeStream(a, csdef.CmdSnapshotStreamDeallocate, csdef.SnapshotStreamDeallocateRequest{SnapshotStreamId: 1})
@@ -198,7 +199,7 @@ func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per bl
 		wantCode(t, "allocate", st, contract.StatusSuccess)
 		_, st = invokeStream(a, csdef.CmdSnapshotStreamModify, csdef.SnapshotStreamModifyRequest{SnapshotStreamId: 1, WatermarkEnabled: bptr(true)})
 		wantCode(t, "modify", st, contract.StatusInvalidInState)
-		if err := a.SetAttributes(specbase.Values{csdef.AttrSnapshotCapabilities: spec.List[csdef.SnapshotCapabilitiesStruct]{}}); err != nil {
+		if err := a.SetAttributes(context.Background(), specbase.Values{csdef.AttrSnapshotCapabilities: spec.List[csdef.SnapshotCapabilitiesStruct]{}}); err != nil {
 			t.Fatal(err)
 		}
 		_, st = invokeStream(a, csdef.CmdSnapshotStreamModify, csdef.SnapshotStreamModifyRequest{SnapshotStreamId: 1, WatermarkEnabled: bptr(true)})
@@ -208,7 +209,7 @@ func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per bl
 		a, m := newChipAvStream(t, func(cfg *camera.AvStreamConfig) { cfg.MaxSnapshotSize = 4 })
 		_, st := invokeStream(a, csdef.CmdSnapshotStreamAllocate, snapshotAllocate())
 		wantCode(t, "allocate", st, contract.StatusSuccess)
-		if err := a.SetAttributes(specbase.Values{csdef.AttrSoftLivestreamPrivacyModeEnabled: false, csdef.AttrHardPrivacyModeOn: false}); err != nil {
+		if err := a.SetAttributes(context.Background(), specbase.Values{csdef.AttrSoftLivestreamPrivacyModeEnabled: false, csdef.AttrHardPrivacyModeOn: false}); err != nil {
 			t.Fatal(err)
 		}
 		req := csdef.CaptureSnapshotRequest{SnapshotStreamId: spec.NullOf[uint16](), RequestedResolution: res(640, 480)}
@@ -225,22 +226,22 @@ func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per bl
 
 func TestAvStreamHostRules(t *testing.T) {
 	a, _ := newChipAvStream(t)
-	if err := a.SetAttributes(specbase.Values{csdef.AttrAllocatedVideoStreams: spec.List[csdef.VideoStreamStruct]{}}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := a.SetAttributes(context.Background(), specbase.Values{csdef.AttrAllocatedVideoStreams: spec.List[csdef.VideoStreamStruct]{}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Fatalf("streams set by the host: %v", err)
 	}
 	// The aspect ratio (:1150-1167): 1280x960 is 4:3 on a 16:9 sensor.
 	wantCode(t, "4:3", writeStream(a, csdef.AttrViewport, csdef.ViewportStruct{X2: 1280, Y2: 960}), contract.StatusConstraintError)
-	if err := a.SetAttributes(specbase.Values{csdef.AttrViewport: csdef.ViewportStruct{X2: 1280, Y2: 960}}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := a.SetAttributes(context.Background(), specbase.Values{csdef.AttrViewport: csdef.ViewportStruct{X2: 1280, Y2: 960}}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Fatalf("host 4:3: %v", err)
 	}
 	// A new sensor in the same change is the one the rule reads.
-	if err := a.SetAttributes(specbase.Values{
+	if err := a.SetAttributes(context.Background(), specbase.Values{
 		csdef.AttrVideoSensorParams: csdef.VideoSensorParamsStruct{SensorWidth: 1280, SensorHeight: 960, MaxFps: 30, MaxHdrfps: ptr(uint16(30))}, // MaxHDRFPS is "HDR" (R2-P6-par-1304)
 		csdef.AttrViewport:          csdef.ViewportStruct{X2: 1280, Y2: 960},
 	}); err != nil {
 		t.Fatalf("4:3 sensor: %v", err)
 	}
-	if err := a.SetAttributes(specbase.Values{csdef.AttrStreamUsagePriorities: []csdef.StreamUsageEnum{csdef.StreamUsageRecording}}); err != nil {
+	if err := a.SetAttributes(context.Background(), specbase.Values{csdef.AttrStreamUsagePriorities: []csdef.StreamUsageEnum{csdef.StreamUsageRecording}}); err != nil {
 		t.Fatal(err)
 	}
 	if p := a.StreamUsagePriorities(); len(p) != 1 || p[0] != csdef.StreamUsageRecording {
@@ -255,7 +256,7 @@ func TestAvStreamHostRules(t *testing.T) {
 	if a.ResourceAvailable(248832001, false) {
 		t.Fatal("beyond MaxEncodedPixelRate")
 	}
-	if err := a.UpdateAudioStreamRefCount(1, true); !errors.Is(err, camera.ErrStreamNotFound) {
+	if err := a.UpdateAudioStreamRefCount(context.Background(), 1, true); !errors.Is(err, camera.ErrStreamNotFound) {
 		t.Fatalf("no audio stream: %v", err)
 	}
 }
