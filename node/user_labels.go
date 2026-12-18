@@ -142,11 +142,11 @@ func (n *Node) userLabel(ctx context.Context, key string, srv contract.ClusterSe
 	if ok {
 		var labels []userlabeldef.LabelStruct
 		if uerr := json.Unmarshal([]byte(v), &labels); uerr != nil {
-			p.logger.Warn("label.restore", slog.String("key", key), slog.Any("err", uerr))
+			p.logger.WarnContext(ctx, "label.restore", slog.String("key", key), slog.Any("err", uerr))
 		} else if setter, isSetter := srv.(specserver.AttributeSetter); isSetter {
 			labels = shortenStoredLabels(p.logger, key, labels)
 			if err := setter.SetAttributes(specbase.Values{userlabeldef.AttrLabelList: spec.List[userlabeldef.LabelStruct](labels)}); err != nil {
-				p.logger.Warn("label.restore", slog.String("key", key), slog.Any("err", err))
+				p.logger.WarnContext(ctx, "label.restore", slog.String("key", key), slog.Any("err", err))
 			}
 		}
 	}

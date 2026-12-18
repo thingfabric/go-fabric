@@ -4,7 +4,6 @@
 package bridge
 
 import (
-	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -420,7 +419,7 @@ func (b *Bridge) dispatchSecureChannel(src net.Addr, requestHdr *message.Header,
 			// refusal has to live on the receive path — and has to expire,
 			// or the refusal itself becomes the denial of service
 			// (BD-Matter-PASE-TimedLockout).
-			b.warnPerDatagram(context.Background(), "matter.rx.sc.pase_locked_out",
+			b.warnPerDatagram(b.handlerContext(), "matter.rx.sc.pase_locked_out",
 				slog.String("src", srcString(src)),
 				slog.Int("opcode", int(proto.Opcode)),
 				slog.String("hint", "too many failed pairing attempts; PASE re-enables after the lockout period, or immediately when a new pairing window is opened"))
@@ -911,7 +910,7 @@ func (b *Bridge) handlePase(
 		if isMissing {
 			level = slog.LevelDebug
 		}
-		b.logger.Log(context.Background(), level, "matter.rx.sc.pase_err",
+		b.logger.Log(b.handlerContext(), level, "matter.rx.sc.pase_err",
 			slog.String("stage", stage),
 			slog.String("src", srcString(src)),
 			slog.Any("err", err))
@@ -1038,7 +1037,7 @@ func (b *Bridge) handleCase(
 			isStateReject:
 			level = slog.LevelDebug
 		}
-		b.logger.Log(context.Background(), level, "matter.rx.sc.case_err",
+		b.logger.Log(b.handlerContext(), level, "matter.rx.sc.case_err",
 			slog.String("stage", stage),
 			slog.String("src", srcString(src)),
 			slog.Any("err", err))

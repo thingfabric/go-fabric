@@ -4,7 +4,6 @@
 package bridge
 
 import (
-	"context"
 	"log/slog"
 	"net"
 	"strconv"
@@ -554,5 +553,6 @@ func (b *Bridge) expireFailSafeOnPASEClosed() {
 	if w == nil || w.failSafeExpirer == nil {
 		return
 	}
-	w.failSafeExpirer.ExpireFailSafeOnPASEClosed(context.Background())
+	// The rollback runs to its end under the run's values, Stop or not.
+	w.failSafeExpirer.ExpireFailSafeOnPASEClosed(b.runValues())
 }

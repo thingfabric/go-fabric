@@ -1170,7 +1170,7 @@ func (b *Bridge) dropFabricState(ctx context.Context, ep *endpoint.Endpoint, fab
 	for _, srv := range endpoint.ClusterServers(ep) {
 		if s, ok := srv.(contract.FabricScopedState); ok {
 			if err := s.MatterDropFabric(ctx, fabricIndex); err != nil {
-				b.logger.Warn("matter.fabric.drop_state",
+				b.logger.WarnContext(ctx, "matter.fabric.drop_state",
 					slog.Int("endpoint", int(ep.ID)), slog.Uint64("cluster", uint64(srv.MatterDescribe().ID)),
 					slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
 			}

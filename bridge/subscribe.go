@@ -333,7 +333,7 @@ func (b *Bridge) handleSubscribeRequest(
 	if dispatcher == nil {
 		// Topology not assembled — drop with debug log; commissioner
 		// retries via MRP.
-		b.logger.Debug("matter.rx.im.subscribe.no_dispatcher",
+		b.logger.DebugContext(ctx, "matter.rx.im.subscribe.no_dispatcher",
 			slog.String("src", srcString(src)))
 		return nil
 	}
@@ -495,7 +495,7 @@ func (b *Bridge) subscribeWith(
 		b.abandonPrimingSubscription(subID)
 		return err
 	}
-	b.logger.Debug("matter.tx.subscribe.initial_reports",
+	b.logger.DebugContext(ctx, "matter.tx.subscribe.initial_reports",
 		slog.Int("subscription_id", int(subID)),
 		slog.Int("initial_reports", attributes.reports))
 	if err := b.sendSubscribeResponse(src, requestHdr, proto, req, subID, primed); err != nil {

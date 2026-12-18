@@ -4,6 +4,7 @@
 package node
 
 import (
+	"context"
 	"log/slog"
 	"testing"
 
@@ -37,7 +38,7 @@ func TestAnUnacceptedSigma1ClosesNoLiveSession(t *testing.T) {
 	}
 	ids := newCaseIdentities(slog.New(slog.DiscardHandler), nil)
 	provider := bridge.NewPerExchangeCaseProvider(func() *bridge.CaseAdapter {
-		adapter, err := buildCaseAdapter(sessions, ids, nil, slog.New(slog.DiscardHandler), nil)
+		adapter, err := buildCaseAdapter(context.Background(), sessions, ids, nil, slog.New(slog.DiscardHandler), nil)
 		if err != nil {
 			return nil
 		}

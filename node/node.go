@@ -633,10 +633,13 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 	}
 	// A refused ceiling stays unwritten in the log too, which writes it
 	// again at the next event (im.EventLog.SetCeilingPersistence).
-	n.br.EventLog().SetCeilingPersistence(func(ceiling datatype.EventNumber) error { //nolint:contextcheck // runs per event-number ceiling, for the node's lifetime
-		err := n.st.SetMetadataCounter(context.Background(), store.MetadataKeyEventNumber, uint64(ceiling))
+	n.br.EventLog().SetCeilingPersistence(func(ceiling datatype.EventNumber) error {
+		// The node's values, not its cancellation: a ceiling an event
+		// during Stop raises is still written.
+		life := context.WithoutCancel(n.life)
+		err := n.st.SetMetadataCounter(life, store.MetadataKeyEventNumber, uint64(ceiling))
 		if err != nil {
-			n.logger.Warn("eventlog.persist_ceiling", slog.Any("err", err))
+			n.logger.WarnContext(life, "eventlog.persist_ceiling", slog.Any("err", err))
 		}
 		return err
 	}, 0)
@@ -670,7 +673,7 @@ func (n *Node) blockOnAttestationError(ctx context.Context) {
 	if n.attestationErr == nil {
 		return
 	}
-	n.logger.Error("attestation.files", slog.Any("err", n.attestationErr),
+	n.logger.ErrorContext(ctx, "attestation.files", slog.Any("err", n.attestationErr),
 		slog.String("hint", "new commissioning is refused until the files load; paired controllers keep working"))
 	n.SetCommissioningBlocked(ctx, n.attestationErr)
 }
@@ -714,7 +717,7 @@ func (n *Node) openStores(ctx context.Context) error {
 			// until a later open scrubs it — said once here.
 			if sc.Sealer != nil {
 				if owed, err := st.ScrubOwed(ctx); err != nil || owed {
-					n.logger.Warn("matter.store.seal_scrub_owed",
+					n.logger.WarnContext(ctx, "matter.store.seal_scrub_owed",
 						slog.String("detail", "the sealed values' former bytes may remain in the database file until a later start scrubs it"),
 						slog.Any("err", err))
 				}
@@ -861,12 +864,12 @@ func (r *rotatingDeviceID) next(ctx context.Context) string {
 	defer r.mu.Unlock()
 	uid, err := r.uniqueID(ctx)
 	if err != nil {
-		r.logger.Warn("commissioning.rotating_id", slog.Any("err", err))
+		r.logger.WarnContext(ctx, "commissioning.rotating_id", slog.Any("err", err))
 		return ""
 	}
 	counter, _, err := r.st.GetMetadataCounter(ctx, metadataKeyRotatingLifetimeCounter)
 	if err != nil {
-		r.logger.Warn("commissioning.rotating_id", slog.Any("err", fmt.Errorf("node: read the RI lifetime counter: %w", err)))
+		r.logger.WarnContext(ctx, "commissioning.rotating_id", slog.Any("err", fmt.Errorf("node: read the RI lifetime counter: %w", err)))
 		return ""
 	}
 	counter++
@@ -874,7 +877,7 @@ func (r *rotatingDeviceID) next(ctx context.Context) string {
 		counter = 1
 	}
 	if err := r.st.SetMetadataCounter(ctx, metadataKeyRotatingLifetimeCounter, counter); err != nil {
-		r.logger.Warn("commissioning.rotating_id", slog.Any("err", fmt.Errorf("node: persist the RI lifetime counter: %w", err)))
+		r.logger.WarnContext(ctx, "commissioning.rotating_id", slog.Any("err", fmt.Errorf("node: persist the RI lifetime counter: %w", err)))
 		return ""
 	}
 	return mdns.GenerateRotatingID(uid, uint16(counter)) //nolint:gosec // G115: the identifier carries the counter's low 16 bits
@@ -910,11 +913,11 @@ func (r *rotatingDeviceID) uniqueID(ctx context.Context) ([]byte, error) {
 func (n *Node) fabricInstalled(ctx context.Context, fabricIndex datatype.FabricIndex, _, _ uint64, _ []byte) {
 	n.invalidateFabricCount()
 	if err := n.caseIDs.load(ctx, n.st, fabricIndex); err != nil {
-		n.logger.Warn("case.identity.reload_failed", slog.Any("err", err))
+		n.logger.WarnContext(ctx, "case.identity.reload_failed", slog.Any("err", err))
 		return
 	}
 	if !n.announceInstalled(ctx, fabricIndex) {
-		n.logger.Warn("case.identity.announce_skipped", slog.Int("fabric_index", int(fabricIndex)))
+		n.logger.WarnContext(ctx, "case.identity.announce_skipped", slog.Int("fabric_index", int(fabricIndex)))
 	}
 }
 
@@ -953,7 +956,7 @@ func (n *Node) announceInstalled(ctx context.Context, fabricIndex datatype.Fabri
 // decision WB-2).
 func (n *Node) announceFabric(ctx context.Context, fabricIndex datatype.FabricIndex, compressedID [8]byte, nodeID datatype.NodeID) {
 	if err := n.br.AnnounceFabric(ctx, fabricIndex, compressedID, nodeID); err != nil {
-		n.logger.Warn("matter.mdns.fabric_publish_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
+		n.logger.WarnContext(ctx, "matter.mdns.fabric_publish_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
 	}
 }
 
@@ -962,7 +965,7 @@ func (n *Node) announceFabric(ctx context.Context, fabricIndex datatype.FabricIn
 // [Node.announceFabric] logs a publish.
 func (n *Node) withdrawFabric(ctx context.Context, fabricIndex datatype.FabricIndex, compressedID [8]byte, nodeID datatype.NodeID) {
 	if err := n.br.WithdrawFabric(ctx, fabricIndex, compressedID, nodeID); err != nil {
-		n.logger.Warn("matter.mdns.fabric_withdraw_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
+		n.logger.WarnContext(ctx, "matter.mdns.fabric_withdraw_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
 	}
 }
 
@@ -1021,10 +1024,10 @@ func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricInd
 		n.root.failSafe.FabricRemoved(ctx, fabricIndex)
 		switch fabrics, err := n.st.ListFabrics(ctx); {
 		case err != nil:
-			n.logger.Warn("node.terms.reset", slog.Any("err", err))
+			n.logger.WarnContext(ctx, "node.terms.reset", slog.Any("err", err))
 		case len(fabrics) == 0:
 			if err := n.root.failSafe.LastFabricRemoved(ctx); err != nil {
-				n.logger.Warn("node.terms.reset", slog.Any("err", err))
+				n.logger.WarnContext(ctx, "node.terms.reset", slog.Any("err", err))
 			}
 		}
 	}
@@ -1170,7 +1173,7 @@ func (n *Node) fabricUpdated(ctx context.Context, fabricIndex datatype.FabricInd
 	// CloseFabricSessionsAfterUpdate is where a pending handshake of the
 	// fabric is aborted.
 	if err := n.st.RemoveResumptionsByFabric(ctx, fabricIndex); err != nil {
-		n.logger.Warn("case.resumption.remove_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
+		n.logger.WarnContext(ctx, "case.resumption.remove_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
 	}
 	n.closeClientFabricSessions(ctx, fabricIndex)
 	if loadErr != nil {
@@ -1178,7 +1181,7 @@ func (n *Node) fabricUpdated(ctx context.Context, fabricIndex datatype.FabricInd
 		// gone all the same: the fabric's pending handshakes are aborted
 		// and its sessions end, as on a reload that succeeds. Nothing is
 		// announced under an identity the node does not hold.
-		n.logger.Warn("case.identity.reload_failed", slog.Any("err", loadErr))
+		n.logger.WarnContext(ctx, "case.identity.reload_failed", slog.Any("err", loadErr))
 		n.br.CloseFabricSessionsAfterUpdate(ctx, fabricIndex)
 		return
 	}
@@ -1249,7 +1252,7 @@ func (n *Node) loadStoredFabrics(ctx context.Context, fabrics []store.FabricReco
 	for i := range fabrics {
 		n.setAnnounced(fabrics[i].FabricIndex, true)
 		if err := n.caseIDs.load(ctx, n.st, fabrics[i].FabricIndex); err != nil {
-			n.logger.Warn("case.identity.boot_load_failed", slog.Any("err", err))
+			n.logger.WarnContext(ctx, "case.identity.boot_load_failed", slog.Any("err", err))
 			failed = append(failed, fmt.Errorf("node: the CASE identity of fabric %d did not load: %w", fabrics[i].FabricIndex, err))
 			continue
 		}
@@ -1325,7 +1328,7 @@ func (n *Node) deliverOwedFabricEvents(ctx context.Context) {
 	n.rolledBackReported = true
 	owed, err := n.st.OwedFabricEvents(ctx)
 	if err != nil {
-		n.logger.Warn("fabric.owed_events.list_failed", slog.Any("err", err))
+		n.logger.WarnContext(ctx, "fabric.owed_events.list_failed", slog.Any("err", err))
 	}
 	removed := map[datatype.FabricIndex]bool{}
 	for i := range owed {
@@ -1337,27 +1340,27 @@ func (n *Node) deliverOwedFabricEvents(ctx context.Context) {
 			removed[idx] = true
 			_, err := n.st.GetFabric(ctx, idx)
 			if err == nil {
-				n.logger.Warn("fabric.owed_removal.superseded", slog.Int("fabric_index", int(idx)))
+				n.logger.WarnContext(ctx, "fabric.owed_removal.superseded", slog.Int("fabric_index", int(idx)))
 				break
 			}
 			if !errors.Is(err, store.ErrFabricNotFound) {
 				// The store could not say whether the index is free: the
 				// removal waits, owed, for the next start.
-				n.logger.Warn("fabric.owed_removal.lookup_failed", slog.Int("fabric_index", int(idx)), slog.Any("err", err))
+				n.logger.WarnContext(ctx, "fabric.owed_removal.lookup_failed", slog.Int("fabric_index", int(idx)), slog.Any("err", err))
 				continue
 			}
-			n.logger.Warn("fabric.rolled_back_at_start", slog.Int("fabric_index", int(idx)))
+			n.logger.WarnContext(ctx, "fabric.rolled_back_at_start", slog.Int("fabric_index", int(idx)))
 			n.owedHookCalls(func() { n.fabricRemovedWith(ctx, fabricInfoOf(ev.Fabric)) })
 		case store.FabricPendingUpdate:
-			n.logger.Warn("fabric.update_rolled_back_at_start", slog.Int("fabric_index", int(idx)))
+			n.logger.WarnContext(ctx, "fabric.update_rolled_back_at_start", slog.Int("fabric_index", int(idx)))
 			n.closeClientFabricSessions(ctx, idx)
 			n.owedHookCalls(func() { n.notifyFabricUpdated(ctx, idx) })
 		default:
-			n.logger.Warn("fabric.owed_event.unknown_kind", slog.Int("fabric_index", int(idx)), slog.String("kind", ev.Kind.String()))
+			n.logger.WarnContext(ctx, "fabric.owed_event.unknown_kind", slog.Int("fabric_index", int(idx)), slog.String("kind", ev.Kind.String()))
 		}
 		n.ackBehindQueued(ctx, queued, func(ctx context.Context) {
 			if err := n.st.AckOwedFabricEvent(ctx, ev.ID); err != nil {
-				n.logger.Warn("fabric.owed_event.ack_failed", slog.Int("fabric_index", int(idx)), slog.Any("err", err))
+				n.logger.WarnContext(ctx, "fabric.owed_event.ack_failed", slog.Int("fabric_index", int(idx)), slog.Any("err", err))
 			}
 		})
 	}
@@ -1366,7 +1369,7 @@ func (n *Node) deliverOwedFabricEvents(ctx context.Context) {
 		if removed[recs[i].FabricIndex] {
 			continue
 		}
-		n.logger.Warn("fabric.rolled_back_at_start", slog.Int("fabric_index", int(recs[i].FabricIndex)))
+		n.logger.WarnContext(ctx, "fabric.rolled_back_at_start", slog.Int("fabric_index", int(recs[i].FabricIndex)))
 		n.fabricRemovedWith(ctx, fabricInfoOf(recs[i]))
 	}
 }
@@ -1489,7 +1492,7 @@ func (n *Node) leaveRadioWhenCommissioned() {
 		ctx, cancel := clock.WithTimeout(n.life, clock.Or(n.cfg.Clock), bleStopTimeout)
 		defer cancel()
 		if err := n.br.StopBLE(ctx); err != nil {
-			n.logger.Warn("commissioning.ble.stop", slog.Any("err", err))
+			n.logger.WarnContext(ctx, "commissioning.ble.stop", slog.Any("err", err))
 		}
 	})
 }
@@ -1679,7 +1682,7 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	begun = rec.Now()
 	fabrics, err := n.st.ListFabrics(ctx)
 	if err != nil {
-		n.logger.Warn("fabrics.list_failed", slog.Any("err", err))
+		n.logger.WarnContext(ctx, "fabrics.list_failed", slog.Any("err", err))
 		incomplete = append(incomplete, fmt.Errorf("node: list the stored fabrics: %w; the node is not opened for commissioning", err))
 	}
 	stored := len(fabrics)
@@ -1699,7 +1702,7 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	n.reestablishFormerSubscriptions(ctx, work)
 	if n.root.OTARequestor != nil {
 		if err := n.root.OTARequestor.Start(ctx); err != nil {
-			n.logger.Warn("ota.requestor_start", slog.Any("err", err))
+			n.logger.WarnContext(ctx, "ota.requestor_start", slog.Any("err", err))
 		}
 	}
 	// A fabric removed since its identity loaded is not announced, and
@@ -1735,13 +1738,13 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	switch {
 	case err != nil:
 	case stored == 0 && n.window.onDemand:
-		n.logger.Info("commissioning.window_on_demand", slog.String("hint", "the node has no fabric and opens no window until the host calls OpenOwnWindow"))
+		n.logger.InfoContext(ctx, "commissioning.window_on_demand", slog.String("hint", "the node has no fabric and opens no window until the host calls OpenOwnWindow"))
 	case stored == 0:
 		if err := n.br.CommissioningWindow().OpenOwnWindow(ctx, 0); err != nil {
-			n.logger.Warn("commissioning.own_window", slog.Any("err", err))
+			n.logger.WarnContext(ctx, "commissioning.own_window", slog.Any("err", err))
 		}
 	case len(loaded) == 0:
-		n.logger.Error("commissioning.no_fabric_loaded",
+		n.logger.ErrorContext(ctx, "commissioning.no_fabric_loaded",
 			slog.Int("stored_fabrics", stored),
 			slog.String("hint", "every stored fabric failed to load its CASE identity; the node is not opened for commissioning"))
 		incomplete = append(incomplete, fmt.Errorf("node: none of the %d stored fabrics loaded its CASE identity; the node is not opened for commissioning", stored))
@@ -1912,7 +1915,7 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) error {
 	}
 	if n.started.Load() {
 		if err := storeOperationalTime(ctx, n.st, n.root.GeneralDiagnostics); err != nil {
-			n.logger.Warn("gendiag.operational_hours.persist", slog.Any("err", err))
+			n.logger.WarnContext(ctx, "gendiag.operational_hours.persist", slog.Any("err", err))
 		}
 		n.root.BasicInformation.EmitShutDown()
 	}
@@ -2004,7 +2007,7 @@ func (n *Node) Run(ctx context.Context) error {
 			return errors.Join(err, n.boundedStop(ctx))
 		}
 		// The node runs degraded; the host of Run sees it in the log.
-		n.logger.Warn("node.start_incomplete", slog.Any("err", err))
+		n.logger.WarnContext(ctx, "node.start_incomplete", slog.Any("err", err))
 	}
 	<-ctx.Done()
 	return n.boundedStop(ctx)

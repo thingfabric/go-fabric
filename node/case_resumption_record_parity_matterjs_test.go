@@ -75,7 +75,7 @@ func newRecordRig(t *testing.T) *recordRig {
 
 func (r *recordRig) adapter(t *testing.T) (*bridge.CaseAdapter, *caseEstablishment) {
 	t.Helper()
-	a, err := buildCaseAdapter(r.sessions, r.fx.ids, nil, slog.New(slog.DiscardHandler), nil)
+	a, err := buildCaseAdapter(context.Background(), r.sessions, r.fx.ids, nil, slog.New(slog.DiscardHandler), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

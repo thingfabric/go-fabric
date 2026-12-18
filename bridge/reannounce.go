@@ -114,10 +114,10 @@ func (b *Bridge) triggerCommissioningReannounce(datatype.SessionID) {
 		ctx, cancel := clock.WithTimeout(base, b.clk(), timeout)
 		defer cancel()
 		if err := advertiser.Publish(ctx, svc); err != nil {
-			b.logger.Debug("matter.mdns.commissioning_reannounce",
+			b.logger.DebugContext(ctx, "matter.mdns.commissioning_reannounce",
 				slog.String("instance", instance), slog.Any("err", err))
 			return
 		}
-		b.logger.Info("matter.mdns.commissioning_reannounced", slog.String("instance", instance))
+		b.logger.InfoContext(ctx, "matter.mdns.commissioning_reannounced", slog.String("instance", instance))
 	}()
 }

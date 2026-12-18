@@ -226,7 +226,7 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 	// triples reveals exactly what Apple's iCloud-Heim sync is
 	// reading and rejecting.
 	for _, p := range req.AttributeRequests {
-		b.logger.Debug("matter.rx.im.read_path",
+		b.logger.DebugContext(ctx, "matter.rx.im.read_path",
 			slog.String("src", srcString(src)),
 			slog.Any("endpoint", p.Endpoint),
 			slog.String("endpoint_set", strconv.FormatBool(p.HasEndpoint)),
@@ -311,7 +311,7 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 			evs, allowed := im.NewEventReports(readCtx, b.eventReadAuthorizer(dispatcher, readSubject), b.eventLog, req.EventRequests, req.EventFilters)
 			evs = append(evs, allowed...)
 			if len(evs) > 0 {
-				b.logger.Debug("matter.tx.im.read_event_reports",
+				b.logger.DebugContext(readCtx, "matter.tx.im.read_event_reports",
 					slog.Int("event_reports", len(evs)))
 			}
 			return evs
@@ -347,7 +347,7 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 		}
 	}
 	b.dischargeOwedAck(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator)
-	b.logger.Debug("matter.rx.im.read",
+	b.logger.DebugContext(ctx, "matter.rx.im.read",
 		slog.String("src", srcString(src)),
 		slog.Int("attribute_reports", attributeReports),
 		slog.Int("chunks", chunks))
@@ -391,7 +391,7 @@ func (b *Bridge) sendReadChunk(ctx context.Context, src net.Addr, requestHdr *me
 		}
 		return err
 	}
-	b.logger.Debug("matter.rx.im.read.chunk",
+	b.logger.DebugContext(ctx, "matter.rx.im.read.chunk",
 		slog.String("src", srcString(src)),
 		slog.Int("chunk", i),
 		slog.Int("bytes", len(body)),
@@ -522,7 +522,7 @@ func (b *Bridge) awaitChunkStatusResponseWithin(timeout time.Duration, done, abo
 // dispatcher nil-check are done by the caller (handleIMOpcode).
 func (b *Bridge) dispatchWriteRequest(ctx context.Context, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, dispatcher im.Dispatcher, req im.WriteRequest) error {
 	for _, w := range req.Writes {
-		b.logger.Debug("matter.rx.im.write_path",
+		b.logger.DebugContext(ctx, "matter.rx.im.write_path",
 			slog.String("src", srcString(src)),
 			slog.Any("endpoint", w.Path.Endpoint),
 			slog.Any("cluster", w.Path.Cluster),
@@ -673,7 +673,7 @@ func (b *Bridge) applyWrite(ctx context.Context, src net.Addr, requestHdr *messa
 	// reply carries ([Bridge.ackUnansweredRequest]).
 	if req.SuppressResponse {
 		b.ackUnansweredRequest(requestHdr, proto)
-		b.logger.Debug("matter.rx.im.write.suppressed",
+		b.logger.DebugContext(ctx, "matter.rx.im.write.suppressed",
 			slog.String("src", srcString(src)),
 			slog.Int("attribute_statuses", len(resp.Responses)))
 		return nil
@@ -695,7 +695,7 @@ func (b *Bridge) applyWrite(ctx context.Context, src net.Addr, requestHdr *messa
 		return err
 	}
 	b.dischargeOwedAck(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator)
-	b.logger.Debug("matter.rx.im.write",
+	b.logger.DebugContext(ctx, "matter.rx.im.write",
 		slog.String("src", srcString(src)),
 		slog.Int("attribute_statuses", len(resp.Responses)))
 	// Surface non-Success statuses one-per-line so failed writes
@@ -708,7 +708,7 @@ func (b *Bridge) applyWrite(ctx context.Context, src net.Addr, requestHdr *messa
 		if r.Status.Status.IsSuccess() {
 			continue
 		}
-		b.logger.Warn("matter.tx.im.write_status",
+		b.logger.WarnContext(ctx, "matter.tx.im.write_status",
 			slog.String("src", srcString(src)),
 			slog.Any("endpoint", r.Path.Endpoint),
 			slog.Any("cluster", r.Path.Cluster),
@@ -769,7 +769,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 			return err
 		}
 		b.dischargeOwedAck(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator)
-		b.logger.Debug("matter.rx.im.invoke.batch_reject",
+		b.logger.DebugContext(ctx, "matter.rx.im.invoke.batch_reject",
 			slog.String("src", srcString(src)),
 			slog.Int("invokes", len(req.Invokes)),
 			slog.Any("status_code", uint8(status)))
@@ -869,7 +869,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	// (by_design).
 	if len(resp.Responses) == 0 && len(req.Invokes) > 0 && allConcreteInvokes(req.Invokes) {
 		b.ackUnansweredRequest(requestHdr, proto)
-		b.logger.Debug("matter.rx.im.invoke.no_response",
+		b.logger.DebugContext(ctx, "matter.rx.im.invoke.no_response",
 			slog.String("src", srcString(src)),
 			slog.Int("invokes", len(req.Invokes)))
 		return nil
@@ -890,7 +890,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	// way.
 	if req.SuppressResponse {
 		b.ackUnansweredRequest(requestHdr, proto)
-		b.logger.Debug("matter.rx.im.invoke.suppressed",
+		b.logger.DebugContext(ctx, "matter.rx.im.invoke.suppressed",
 			slog.String("src", srcString(src)),
 			slog.Int("statuses", len(resp.Responses)))
 		return nil
@@ -949,7 +949,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 			respStatuses = append(respStatuses, fmt.Sprintf("cmd_data cmd=0x%X has_response=%v", r.Path.Command, r.HasResponse))
 		}
 	}
-	b.logger.Debug("matter.rx.im.invoke",
+	b.logger.DebugContext(ctx, "matter.rx.im.invoke",
 		slog.String("src", srcString(src)),
 		slog.Int("responses", len(resp.Responses)),
 		slog.Int("session_id", int(requestHdr.SessionID)),

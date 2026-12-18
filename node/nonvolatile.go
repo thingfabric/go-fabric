@@ -367,7 +367,7 @@ func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, s
 	if err != nil {
 		k.store.Unlock()
 		k.write.Unlock()
-		v.n.logger.Warn("nonvolatile.persist", slog.String("key", key), slog.Any("err", err))
+		v.n.logger.WarnContext(ctx, "nonvolatile.persist", slog.String("key", key), slog.Any("err", err))
 		return nil, fmt.Errorf("node: persist %s: %w", key, err)
 	}
 	k.stored, k.known, k.owed = stored, true, false
@@ -403,7 +403,7 @@ func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, s
 			prev = ""
 		}
 		if err := st.SetSetting(ctx, store.Setting(key), prev); err != nil {
-			v.n.logger.Warn("nonvolatile.persist", slog.String("key", key), slog.Any("err", err))
+			v.n.logger.WarnContext(ctx, "nonvolatile.persist", slog.String("key", key), slog.Any("err", err))
 			k.owed = true
 			if k.label {
 				k.labelSrv = srv
@@ -453,7 +453,7 @@ func (v *nonVolatile) storeHeld(ctx context.Context, k *nvKey, key string) {
 		return
 	}
 	if err := v.n.persisted.st.SetSetting(ctx, store.Setting(key), held); err != nil {
-		v.n.logger.Warn("nonvolatile.persist", slog.String("key", key), slog.Any("err", err))
+		v.n.logger.WarnContext(ctx, "nonvolatile.persist", slog.String("key", key), slog.Any("err", err))
 		k.owed = true
 		return
 	}
@@ -497,7 +497,7 @@ func (v *nonVolatile) storeLabel(ctx context.Context, k *nvKey, key string) {
 		err = v.n.persisted.st.SetSetting(ctx, store.Setting(key), string(b))
 	}
 	if err != nil {
-		v.n.logger.Warn("nonvolatile.persist", slog.String("key", key), slog.Any("err", err))
+		v.n.logger.WarnContext(ctx, "nonvolatile.persist", slog.String("key", key), slog.Any("err", err))
 		k.owed = true
 		return
 	}
@@ -621,7 +621,7 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 		}
 		a.k.store.Unlock()
 		if err != nil {
-			v.n.logger.Warn("nonvolatile.restore", slog.String("key", a.key), slog.Any("err", err))
+			v.n.logger.WarnContext(ctx, "nonvolatile.restore", slog.String("key", a.key), slog.Any("err", err))
 			continue
 		}
 		if !found || raw == "" {
@@ -632,11 +632,11 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 			// The value is not logged: the generated model does not carry
 			// matter.js's isSecret, so a secret container cannot be told
 			// apart and redacted as matter.js redacts it (Datasource.ts:156-163).
-			v.n.logger.Warn("nonvolatile.restore", slog.String("key", a.key),
+			v.n.logger.WarnContext(ctx, "nonvolatile.restore", slog.String("key", a.key),
 				slog.String("what", "stored strings shortened to their bound in UTF-8 bytes"), slog.Int("count", cut))
 		}
 		if err != nil {
-			v.n.logger.Warn("nonvolatile.restore", slog.String("key", a.key), slog.Any("err", err))
+			v.n.logger.WarnContext(ctx, "nonvolatile.restore", slog.String("key", a.key), slog.Any("err", err))
 			continue
 		}
 		restored[id] = typedLike(srv, id, val)
@@ -778,7 +778,7 @@ func (v *nonVolatile) erase(ctx context.Context, candidates []string, known map[
 	}()
 	keys := slices.Compact(slices.Sorted(slices.Values(slices.Concat(candidates, held))))
 	if err := v.n.persisted.st.DeleteSettings(ctx, settingKeys(keys)...); err != nil {
-		v.n.logger.Warn("nonvolatile.forget", slog.Int("keys", len(keys)), slog.Any("err", err))
+		v.n.logger.WarnContext(ctx, "nonvolatile.forget", slog.Int("keys", len(keys)), slog.Any("err", err))
 		return err
 	}
 	for _, key := range held {

@@ -811,7 +811,7 @@ func (rec *pairRecorder) keepReport(r *diagreport.Report, wasArmed bool) {
 	rec.keep.Add(ctx, r)
 	if wasArmed && rec.n.st != nil {
 		if err := rec.n.st.DeleteSettings(ctx, store.Setting(runningKey)); err != nil {
-			rec.log.Debug(nodeReportLogs+".marker", slog.Any("err", err))
+			rec.log.DebugContext(ctx, nodeReportLogs+".marker", slog.Any("err", err))
 		}
 	}
 }

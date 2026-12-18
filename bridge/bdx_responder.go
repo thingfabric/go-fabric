@@ -219,7 +219,7 @@ func (b *Bridge) deliverRespondedBDX(ctx context.Context, hdr *message.Header, p
 			case ex.enqueue(msg):
 				ex.turn.await(k, ex.done)
 			case !ex.ended():
-				b.logger.Debug("matter.exchange.bdx.overflow",
+				b.logger.DebugContext(ctx, "matter.exchange.bdx.overflow",
 					slog.Int("session_id", int(hdr.SessionID)), slog.Int("exchange_id", int(proto.ExchangeID)))
 			}
 			return true

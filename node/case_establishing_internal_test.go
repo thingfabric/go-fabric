@@ -40,7 +40,7 @@ func newEstablishingRigLogged(t *testing.T, logger *slog.Logger) *establishingRi
 	fx := newCaseFabricFixture(t)
 	r := &establishingRig{sessions: operational.NewManager(testStore(t)), peer: uint64(fx.peer.NodeID)}
 	fx.ids.testEstablishment = func(e *caseEstablishment) { r.est = e }
-	adapter, err := buildCaseAdapter(r.sessions, fx.ids, nil, logger, func(id datatype.SessionID) {
+	adapter, err := buildCaseAdapter(context.Background(), r.sessions, fx.ids, nil, logger, func(id datatype.SessionID) {
 		r.mu.Lock()
 		r.opened = append(r.opened, uint16(id))
 		r.mu.Unlock()

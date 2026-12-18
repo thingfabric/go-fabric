@@ -321,7 +321,7 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	// `matter.endpoint_assembled` payload, so an off-by-one shows up as
 	// a bridged device that does not exist.
 	count := len(topology.Bridged())
-	b.logger.Info("matter.bridge.reassembled",
+	b.logger.InfoContext(ctx, "matter.bridge.reassembled",
 		slog.Int("bridged_endpoints", count),
 		slog.Int("total_endpoints", len(topology.Endpoints)))
 
