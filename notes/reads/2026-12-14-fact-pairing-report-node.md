@@ -1,6 +1,6 @@
 # Fact note — pairing report, commissionee side (PR-B), reference read
 
-2026-12-14. Reader: Fable. For `docs/concept-v14-pairing-report.md` §D.2 "Geräteseite", §H, §I.2
+2026-12-14. Reader: Fable. For `docs/history/concept-v14-pairing-report.md` §D.2 "Geräteseite", §H, §I.2
 (worktree `feat/pairing-report` at efad3980). Builds on
 `notes/reads/2026-12-14-fact-pairing-report.md` §2.2 and §3; nothing from there is repeated, two
 statements of it are corrected (§6).

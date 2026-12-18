@@ -1,6 +1,6 @@
 # Brief CE — M4 phase 22: the cookbook "Embed in a daemon" against go-zendure2mqtt, and the operations page
 
-Date 2026-10-24. Concept v7 (`docs/concept-v7-operation-and-packaging.md`
+Date 2026-10-24. Concept v7 (`docs/history/concept-v7-operation-and-packaging.md`
 B.3, decisions 0.3 and 0.9; B.2 is **not** done here — decision 0.9 moved
 the image, the systemd unit and the release matrix to the planned
 `go-fabric-server`), the read map `notes/briefs/reads/read-m4-phase-21-22.md`

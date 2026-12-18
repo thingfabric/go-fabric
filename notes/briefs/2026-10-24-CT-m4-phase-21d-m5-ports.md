@@ -1,6 +1,6 @@
 # Brief CT — M4 phase 21d: the eight test ports whose subject exists in part, and the validator hooks they need
 
-Date 2026-10-24. Owner decision 0.8 (`docs/concept-v7-operation-and-packaging.md`,
+Date 2026-10-24. Owner decision 0.8 (`docs/history/concept-v7-operation-and-packaging.md`,
 2026-10-23, BV-b question 2): the eight matter.js test files moved to
 `until: M5` in BV-b (`notes/briefs/reports/BV-b.md:56-58`) whose subject
 exists in part are ported **in milestone 4**, as this wave, after CC and

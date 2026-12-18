@@ -19,18 +19,11 @@ validation:
   links:
     anchors: warn
 
-# history/ holds the finished planning records; the active concept is a
-# German working paper. Neither is published.
+# history/ holds the finished planning records; a concept still in docs/
+# is a German working paper not yet shown executed. Neither is published.
 exclude_docs: |
   history/
-  concept-v6-*.md
-  concept-v7-*.md
-  concept-v8-*.md
-  concept-v9-*.md
-  concept-v10-*.md
-  concept-v11-*.md
-  concept-v12-*.md
-  concept-v13-*.md
+  concept-v*.md
   requirements.txt
 
 theme:

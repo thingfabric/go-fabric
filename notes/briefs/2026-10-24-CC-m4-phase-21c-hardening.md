@@ -1,6 +1,6 @@
 # Brief CC — M4 phase 21c: the limits page, `node.Config.Limits`, fuzz targets for the controller's decoders
 
-Date 2026-10-24. Concept v7 (`docs/concept-v7-operation-and-packaging.md`
+Date 2026-10-24. Concept v7 (`docs/history/concept-v7-operation-and-packaging.md`
 A.4, A.5 row CC), the read map `notes/briefs/reads/read-m4-phase-21-22.md`
 §3 (3.1 every limit with constant and file:line, 3.2/3.3 PASE handling
 here and in matter.js, 3.4 the 24 fuzz targets and the decoders without

@@ -1,6 +1,6 @@
 # Fact note — `composition` and `command` reports (wave D), device role, reference read
 
-2026-12-14. Reader: Fable. For `docs/concept-v14-pairing-report.md` §H rows `composition` and
+2026-12-14. Reader: Fable. For `docs/history/concept-v14-pairing-report.md` §H rows `composition` and
 `command`, §I.3 (host sections); frame `diagreport/report.go`, `diagreport/code.go` (worktree at
 8e97eb76). Builds on `2026-12-14-fact-reachability-report.md` (subscriptions, MRP, sessions are not
 repeated).
