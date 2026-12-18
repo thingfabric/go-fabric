@@ -451,8 +451,8 @@ func TestInitialContactScheduleParity(t *testing.T) {
 // count passes the retransmission threshold (it counts the earlier
 // attempts), so the saving decides: the try's exchange is cleared at the
 // start of a try, and a fresh exchange reports no saving; matter.js
-// registers the kick only after createExchange (PeerConnection.ts:544,
-// :579 at db021da0).
+// registers the kick only after createExchange (PeerConnection.ts:588,
+// :623 at db91886c).
 func TestInitialContactRefreshKickBeforeSend(t *testing.T) {
 	t.Parallel()
 	t.Run("a fresh exchange reports no saving", func(t *testing.T) {

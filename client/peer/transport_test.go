@@ -13,8 +13,8 @@ import (
 )
 
 // TestPeerTransportFlags: the transport preference, the TCP-unsupported
-// flag (Peer.ts:346-353) and the TCP validation of a session's reported
-// parameters (PeerConnection.ts:596-621).
+// flag (Peer.ts:352-359) and the TCP validation of a session's reported
+// parameters (PeerConnection.ts:651-673).
 func TestPeerTransportFlags(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

@@ -18,13 +18,13 @@ import (
 // that cannot succeed, at the cadence of an unhandled error.
 //
 // matter.js's PeerSet.disconnect clears its exchange manager
-// (packages/protocol/src/peer/PeerSet.ts:248-256 at db021da0), after which
+// (packages/protocol/src/peer/PeerSet.ts:248-256 at db91886c), after which
 // the peer context's exchanges accessor throws (:83-86). An attempt reads
 // it when it creates its exchange
-// (packages/protocol/src/peer/PeerConnection.ts:544). An error that is
+// (packages/protocol/src/peer/PeerConnection.ts:588). An error that is
 // neither a status response nor a TransientPeerCommunicationError gets
-// timing.delayAfterUnhandledError and the category "general" (:715-717), a
-// warning (:762-764) and another attempt.
+// timing.delayAfterUnhandledError and the category "general" (:762-764), a
+// warning (:809-811) and another attempt.
 //
 // TestUnhandledErrorAndDisconnectedSet holds the first pause and the
 // timeout; this test holds the repetition: every round fails with

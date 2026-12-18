@@ -12,8 +12,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// Bounds of the numeric TXT keys. Mirrors matter.js 0ceb202d
-// packages/protocol/src/common/Scanner.ts:84-140 (UINT16_MAX, UINT32_MAX,
+// Bounds of the numeric TXT keys. Mirrors matter.js db91886c
+// packages/protocol/src/common/Scanner.ts:93-149 (UINT16_MAX, UINT32_MAX,
 // the 3 600 000 ms interval maximum).
 const (
 	maxUint16            = 0xFFFF
@@ -22,7 +22,7 @@ const (
 )
 
 // SupportedTransports is the `T` TXT key decoded: bit 1 TCP client, bit 2
-// TCP server, bit 0 reserved. Mirrors matter.js 0ceb202d
+// TCP server, bit 0 reserved. Mirrors matter.js db91886c
 // packages/protocol/src/common/SupportedTransportsBitmap.ts:9-23.
 type SupportedTransports struct {
 	TCPClient bool
@@ -68,8 +68,8 @@ type TXTData struct {
 
 // ParseTxtDecimal parses a numeric TXT value: a decimal integer without
 // leading zeros (/^(0|[1-9]\d*)$/) no greater than limit; anything else is
-// absent. Mirrors matter.js 0ceb202d
-// packages/protocol/src/common/Scanner.ts:153-159 (parseTxtDecimal).
+// absent. Mirrors matter.js db91886c
+// packages/protocol/src/common/Scanner.ts:162-168 (parseTxtDecimal).
 func ParseTxtDecimal(value string, limit uint64) (uint64, bool) {
 	if value == "" || (value[0] == '0' && len(value) > 1) {
 		return 0, false
@@ -99,7 +99,7 @@ func parseTxtDecimalPtr(p Parameters, key string, limit uint64) (uint64, bool) {
 // parsed on its own and dropped alone; DT ≤ 2³²−1; PH ≤ 2³²−1 and not 0;
 // ICD 0 or 1; T ≤ 65535 as the transports bitmap; SII and SAI ≤ 3 600 000
 // ms; SAT 1..65535 ms. A value matter.js rejects is absent. Mirrors
-// matter.js 0ceb202d packages/protocol/src/common/Scanner.ts:71-145.
+// matter.js db91886c packages/protocol/src/common/Scanner.ts:77-154.
 func ParseTXTData(p Parameters) TXTData {
 	var dd TXTData
 	str := func(key string) *string {

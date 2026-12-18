@@ -46,7 +46,7 @@ func (s NameState) SRVTarget() string {
 // Mirrors the observers matter.js's border-router registry keeps on the
 // cache: one on names.discovered and one per instance name
 // (packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:133-135,
-// :235-237, :269-304 at db021da0).
+// :235-237, :269-304 at db91886c).
 func (n *Names) Watch(suffixes []string, fn func(NameState)) (stop func()) {
 	lower := make([]string, len(suffixes))
 	for i, s := range suffixes {

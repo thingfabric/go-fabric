@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11829,
+  "entry_points": 11834,
   "initializers": 405,
   "entry_packages": [
     ".",
@@ -324,9 +324,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29112,
-    "reachable": 22492,
-    "whitelisted": 6601,
+    "total_exported": 29130,
+    "reachable": 22505,
+    "whitelisted": 6606,
     "unreachable": 19
   },
   "by_package": [
@@ -10360,7 +10360,7 @@
       "identifier": "TestParityDiscovery_AddressOrder",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 207
+      "line": 209
     },
     {
       "package": "client/discovery",
@@ -10374,35 +10374,35 @@
       "identifier": "TestParityDiscovery_CommissionableDevice",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 554
+      "line": 556
     },
     {
       "package": "client/discovery",
       "identifier": "TestParityDiscovery_IdentifierMatches",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 503
+      "line": 505
     },
     {
       "package": "client/discovery",
       "identifier": "TestParityDiscovery_IngressFilter",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 178
+      "line": 180
     },
     {
       "package": "client/discovery",
       "identifier": "TestParityDiscovery_OperationalQName",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 636
+      "line": 638
     },
     {
       "package": "client/discovery",
       "identifier": "TestParityDiscovery_QueryNames",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 478
+      "line": 480
     },
     {
       "package": "client/discovery",
@@ -10416,28 +10416,28 @@
       "identifier": "TestParityDiscovery_ResolutionQueries",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 651
+      "line": 653
     },
     {
       "package": "client/discovery",
       "identifier": "TestParityDiscovery_RetrySchedule",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 308
+      "line": 310
     },
     {
       "package": "client/discovery",
       "identifier": "TestParityDiscovery_ScannerFilter",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 616
+      "line": 618
     },
     {
       "package": "client/discovery",
       "identifier": "TestParityDiscovery_ServiceAddressShape",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 265
+      "line": 267
     },
     {
       "package": "client/discovery",
@@ -10451,14 +10451,14 @@
       "identifier": "TestParityDiscovery_TXTData",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 372
+      "line": 374
     },
     {
       "package": "client/discovery",
       "identifier": "TestParityDiscovery_TXTParameters",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 146
+      "line": 148
     },
     {
       "package": "client/discovery",
@@ -12152,7 +12152,7 @@
       "identifier": "TestDiscoverKick",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/connection_test.go",
-      "line": 429
+      "line": 432
     },
     {
       "package": "client/peer",
@@ -12166,7 +12166,7 @@
       "identifier": "TestEstablishmentUnresponsive",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/connection_test.go",
-      "line": 464
+      "line": 469
     },
     {
       "package": "client/peer",
@@ -12411,7 +12411,7 @@
       "identifier": "TestKickRestartsTheExchange",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/connection_test.go",
-      "line": 379
+      "line": 382
     },
     {
       "package": "client/peer",
@@ -33520,6 +33520,34 @@
     },
     {
       "package": "fabrictest",
+      "identifier": "TestProgramClose",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "fabrictest/tb_test.go",
+      "line": 18
+    },
+    {
+      "package": "fabrictest",
+      "identifier": "TestProgramFatal",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "fabrictest/tb_test.go",
+      "line": 60
+    },
+    {
+      "package": "fabrictest",
+      "identifier": "TestProgramHoldsLoopbackSlot",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "fabrictest/tb_test.go",
+      "line": 129
+    },
+    {
+      "package": "fabrictest",
+      "identifier": "TestProgramLogf",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "fabrictest/tb_test.go",
+      "line": 89
+    },
+    {
+      "package": "fabrictest",
       "identifier": "TestR2P6Sec3320Concurrent",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "fabrictest/resume_replay_internal_test.go",
@@ -33545,6 +33573,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "fabrictest/wall_internal_test.go",
       "line": 31
+    },
+    {
+      "package": "fabrictest",
+      "identifier": "TestSlotKey",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "fabrictest/tb_test.go",
+      "line": 111
     },
     {
       "package": "fabrictest",

@@ -56,7 +56,7 @@ const (
 
 // TestConnectDiscoveredAddress: with no operational address the process
 // waits for discovery (resolving actively), then attempts the discovered
-// address (PeerConnection.ts:186-200, :341-358).
+// address (PeerConnection.ts:196-210, :351-368).
 func TestConnectDiscoveredAddress(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -89,8 +89,8 @@ func TestConnectDiscoveredAddress(t *testing.T) {
 // TestFallbackOnlyAndNotFirst: the operational address is the fallback
 // when nothing is discovered; a fallback attempted as the first address
 // uses the normal backoff, one attempted after another address adds
-// MaxDelayBetweenInitialContactRetries to each backoff (PeerConnection.ts:360-379,
-// :519-520, :597-603). The second half runs without the retention
+// MaxDelayBetweenInitialContactRetries to each backoff (PeerConnection.ts:370-389,
+// :555-556, :641-647). The second half runs without the retention
 // (withoutRetention): with it, the operational address no discovered
 // address carries is anchored and tried first (anchorLocked, issue 507).
 func TestFallbackOnlyAndNotFirst(t *testing.T) {
@@ -124,7 +124,7 @@ func TestFallbackOnlyAndNotFirst(t *testing.T) {
 // TestFallbackRetiredAfterStabilization: discovery that names other
 // addresses retires the fallback after AddressChangeStabilizationDelay and
 // the discovered address starts at once, without the stagger
-// (PeerConnection.ts:264-303) — matter.js's behaviour, without the
+// (PeerConnection.ts:274-313) — matter.js's behaviour, without the
 // retention (withoutRetention; with it, TestRetainedFallbackNotRetired).
 func TestFallbackRetiredAfterStabilization(t *testing.T) {
 	t.Parallel()
@@ -151,7 +151,7 @@ func TestFallbackRetiredAfterStabilization(t *testing.T) {
 }
 
 // TestTwoAddressesStaggered: two discovered addresses start
-// DelayBeforeNextAddress apart (PeerConnection.ts:233-260).
+// DelayBeforeNextAddress apart (PeerConnection.ts:243-270).
 func TestTwoAddressesStaggered(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -172,7 +172,7 @@ func TestTwoAddressesStaggered(t *testing.T) {
 
 // TestOperationalAddressStaysAsFallback: when every discovered address
 // expires, the operational address's attempt goes on as the fallback
-// (PeerConnection.ts:422-429).
+// (PeerConnection.ts:432-439).
 func TestOperationalAddressStaysAsFallback(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -199,7 +199,7 @@ func TestOperationalAddressStaysAsFallback(t *testing.T) {
 }
 
 // TestConnectionErrorDelays: the pause after each kind of failure
-// (PeerConnection.ts:674-696, :745-751).
+// (PeerConnection.ts:742-765, :814-820).
 func TestConnectionErrorDelays(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -255,7 +255,7 @@ func caseResponseTimeout() time.Duration {
 }
 
 // TestNoSharedTrustRootsDeletesTheRecordAndRetries: the record goes and
-// the next attempt starts at once (PeerConnection.ts:681-685).
+// the next attempt starts at once (PeerConnection.ts:750-754).
 func TestNoSharedTrustRootsDeletesTheRecordAndRetries(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -273,7 +273,7 @@ func TestNoSharedTrustRootsDeletesTheRecordAndRetries(t *testing.T) {
 
 // TestHandleErrorOverrideAndFatal: the handler replaces the delay; an
 // error it returns ends the process and Connect with it
-// (PeerConnection.ts:704-717).
+// (PeerConnection.ts:773-786).
 func TestHandleErrorOverrideAndFatal(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -330,7 +330,7 @@ func TestUnhandledErrorAndDisconnectedSet(t *testing.T) {
 // once; concurrent Connects share one process; the wait is the timeout
 // less the time the peer has been offline, and ends in
 // UnreachableError; a session added from elsewhere ends the process
-// and Connect returns it (Peer.ts:414-491, :628-673).
+// and Connect returns it (Peer.ts:420-482, :619-666).
 func TestConnectReuseSharedProcessAndTimeout(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -375,7 +375,10 @@ func TestConnectReuseSharedProcessAndTimeout(t *testing.T) {
 
 // TestKickRestartsTheExchange: a kick is ignored below
 // KickMinRetransmissions or KickMinRestartSaving and within the cooldown;
-// otherwise the attempt opens a fresh exchange (PeerConnection.ts:568-594).
+// otherwise the attempt opens a fresh exchange (PeerConnection.ts:623-649,
+// InitialContactSchedule.ts:112-126: the retransmission and saving checks
+// are the schedule's kickBlocker at the pin; the cooldown stays in
+// PeerConnection).
 func TestKickRestartsTheExchange(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -425,7 +428,7 @@ func TestKickRestartsTheExchange(t *testing.T) {
 
 // TestDiscoverKick: a fallback that discovery names becomes a real
 // address and kicks the process with origin discover, which restarts an
-// exchange that has retransmitted enough (PeerConnection.ts:346-352).
+// exchange that has retransmitted enough (PeerConnection.ts:356-362).
 func TestDiscoverKick(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -459,8 +462,10 @@ func TestDiscoverKick(t *testing.T) {
 }
 
 // TestEstablishmentUnresponsive: retransmitting Sigma1 past the MRP
-// budget fires the hook once (PeerConnection.ts:536, :815-826) and marks
-// the service unreachable on the first retransmission (:847-855).
+// budget fires the hook once (PeerConnection.ts:496,
+// InitialContactSchedule.ts:171-176: establishmentUnresponsiveDetector is
+// gone, the schedule's #retransmitted signals once) and marks the service
+// unreachable on the first retransmission (PeerConnection.ts:913-921).
 func TestEstablishmentUnresponsive(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

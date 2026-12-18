@@ -15,7 +15,7 @@ import (
 // ErrSemaphoreClosed is a slot request of a closed or cleared
 // [Semaphore] — matter.js's ClosedError("Queue is closed") and ("Queue
 // cleared") (packages/general/src/util/Semaphore.ts:73, :227, :252 at
-// db021da0).
+// db91886c).
 var ErrSemaphoreClosed = errors.New("peer: semaphore closed")
 
 // Semaphore limits concurrent work by slots: a caller obtains a [Slot],

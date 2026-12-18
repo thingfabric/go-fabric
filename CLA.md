@@ -40,7 +40,7 @@ contribution and every later one.
    identified that work, its licence and its origin in the Contribution.
 5. **Behaviour facts stay attributed.** A Contribution that mirrors
    matter.js or connectedhomeip behaviour names the upstream file and
-   function it mirrors, as `CLAUDE.md` requires; the upstream's Apache
+   function it mirrors, as `AGENTS.md` requires; the upstream's Apache
    License 2.0 and NOTICE continue to apply to what is mirrored.
 6. **No obligation.** The Owner is not required to use your Contribution.
 7. **No warranty.** Unless required by law or agreed in writing, you

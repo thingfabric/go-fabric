@@ -22,8 +22,8 @@ import (
 
 // Peer is a node on one of our fabrics: its descriptor, its sessions, its
 // operational DNS-SD service and the work that keeps a session to it. It
-// is matter.js Peer (packages/protocol/src/peer/Peer.ts:64-675 at
-// db021da0) without the BasicInformation input and the client
+// is matter.js Peer (packages/protocol/src/peer/Peer.ts:64-690 at
+// db91886c) without the BasicInformation input and the client
 // interaction (stages 3 and 4); of its physical properties it takes the
 // medium ([Peer.SetMedium]) its network profile is selected by. It is
 // safe for concurrent use.
@@ -167,7 +167,7 @@ func (p *Peer) medium() *Medium {
 func (p *Peer) Networks() *NetworkProfiles { return p.set.networks }
 
 // Network is the profile of the peer's medium — matter.js Peer.network
-// (Peer.ts:330-332), NetworkProfiles.forPeer.
+// (Peer.ts:336-338), NetworkProfiles.forPeer.
 func (p *Peer) Network() *NetworkProfile { return p.set.networks.ForPeer(p) }
 
 // LITMinIdleInterval is the idle interval a LIT ICD peer is assumed to
@@ -177,7 +177,7 @@ const LITMinIdleInterval = 5 * time.Second
 
 // SetLongIdleTimeOperating sets the report of the peer's physical property
 // isLongIdleTimeOperating — a LIT ICD operating as LIT — which
-// [Peer.SessionParameters] reads (Peer.ts:305-315). nil removes it.
+// [Peer.SessionParameters] reads (Peer.ts:311-321). nil removes it.
 func (p *Peer) SetLongIdleTimeOperating(fn func() bool) {
 	if fn == nil {
 		p.litOperating.Store(nil)
@@ -324,7 +324,7 @@ func overlayTXT(base, over discovery.TXTData) discovery.TXTData {
 }
 
 // sameTXT compares two discovery data sets by value (isDeepEqual,
-// PeerDescriptor.ts:133-140).
+// PeerDescriptor.ts:127-134).
 func sameTXT(a, b discovery.TXTData) bool {
 	return eqPtr(a.VP, b.VP) && eqPtr(a.DN, b.DN) && eqPtr(a.RI, b.RI) && eqPtr(a.PI, b.PI) &&
 		eqPtr(a.DT, b.DT) && eqPtr(a.PH, b.PH) && eqPtr(a.SII, b.SII) && eqPtr(a.SAI, b.SAI) &&
@@ -376,7 +376,7 @@ func (p *Peer) mergeKnown(d Descriptor) {
 
 // changedLocked records a descriptor change: one save runs for every
 // burst of changes made before it takes its copy — matter.js's #isSaving
-// guard (packages/protocol/src/peer/Peer.ts:99-106 at db021da0: a change
+// guard (packages/protocol/src/peer/Peer.ts:99-106 at db91886c: a change
 // while #isSaving is set starts no save) around #save (:576-580: it clears
 // #isSaving, then awaits #updated.emit). A change made after the copy is
 // saved again by the same worker, not by a second one. This module's
@@ -457,7 +457,7 @@ func (p *Peer) addSession(s *exchange.Session) {
 	// node opened from another address — carries the operational address
 	// with it: matter.js Peer.ts:161-163 observes
 	// MessageChannel.networkAddressChanged, which the socket swap of
-	// ExchangeManager.ts:484-486 at db021da0 emits (W4-ctlnet-02;
+	// ExchangeManager.ts:478-480 at db91886c emits (W4-ctlnet-02;
 	// R2-P6-doc-2906).
 	stopFollow := s.OnRouteChanged(func(route.Route) { p.followAddress(s) })
 	// Only a known medium pads the session's exchanges: the unknown
@@ -545,7 +545,7 @@ func (p *Peer) sessionAnnounced(s *exchange.Session, stopFollow func()) {
 //
 // With the address it learns the proven host, ahead of matter.js
 // (learnHostLocked). matter.js follows the address only, at the same two
-// sites (Peer.ts:142-144 and :161-163 at db021da0).
+// sites (Peer.ts:142-144 and :161-163 at db91886c).
 //
 // addrs are the service's discovered addresses, read by the caller before
 // it took the lock (addSession).
@@ -623,7 +623,7 @@ func (p *Peer) removeSession(s *exchange.Session) {
 
 // Exchanges is the exchange manager the peer's sessions live on — the
 // one of its set (matter.js PeerConnection.Context.exchanges, read by
-// PeerExchangeProvider.ts:127-135).
+// PeerExchangeProvider.ts:125-129).
 func (p *Peer) Exchanges() *exchange.Manager { return p.set.ctx.Exchanges }
 
 // Address is the peer's address.
@@ -654,12 +654,12 @@ func (p *Peer) Sessions() []*exchange.Session {
 func (p *Peer) Service() *discovery.Service { return p.service }
 
 // HasSession reports whether the peer has a session that is neither
-// closing nor lost (Peer.ts:571-573).
+// closing nor lost (Peer.ts:562-564).
 func (p *Peer) HasSession() bool { return p.NewestSession() != nil }
 
 // NewestSession is the live session the peer was last heard from on — the
 // highest [exchange.Session.ActiveTimestamp], the first of equals — nil
-// when none (Peer.ts:581-601).
+// when none (Peer.ts:572-592).
 //
 // A session this node responds to joins the peer once its handshake
 // established it, while the messages the initiator sends on it are served
@@ -674,14 +674,14 @@ func (p *Peer) HasSession() bool { return p.NewestSession() != nil }
 func (p *Peer) NewestSession() *exchange.Session { return p.newestOn(nil) }
 
 // NewestSessionOn is [Peer.NewestSession] among the sessions over t —
-// Peer.newestSession(type) (Peer.ts:582-602 at db021da0).
+// Peer.newestSession(type) (Peer.ts:572-592 at db91886c).
 func (p *Peer) NewestSessionOn(t route.Transport) *exchange.Session { return p.newestOn(&t) }
 
 // SessionFor is the newest session over the first transport
 // [Peer.ResolveTransports] lists for required and preferred that has one,
 // the newest of all without a list — Peer.connect's lookup
-// (Peer.ts:438-447), which PeerExchangeProvider repeats for each exchange
-// (PeerExchangeProvider.ts:104-115).
+// (Peer.ts:429-438), which PeerExchangeProvider repeats for each exchange
+// (PeerExchangeProvider.ts:102-113).
 func (p *Peer) SessionFor(required, preferred *route.Transport) *exchange.Session {
 	return p.sessionFor(p.ResolveTransports(required, preferred))
 }
@@ -716,13 +716,13 @@ func (p *Peer) newestOn(t *route.Transport) *exchange.Session {
 	// The order is the monotonic reading of the last message heard
 	// (exchange.Session.ActiveMonotonic), so a wall-clock step between
 	// two sessions' traffic does not reverse it — matter.js keeps
-	// activeTimestamp on Time.nowUs (Session.ts:142-152 at db021da0).
+	// activeTimestamp on Time.nowUs (Session.ts:142-152 at db91886c).
 	var found *exchange.Session
 	var at time.Duration
 	for _, s := range p.Sessions() {
 		// A closing session — closed, lost, or wound down at counter
-		// rollover until its exchanges end — is not chosen (Peer.ts:587-590
-		// at db021da0); the Closing watcher (addSession) removes it soon
+		// rollover until its exchanges end — is not chosen (Peer.ts:577-580
+		// at db91886c); the Closing watcher (addSession) removes it soon
 		// after.
 		if s.IsClosing() {
 			continue
@@ -740,9 +740,9 @@ func (p *Peer) newestOn(t *route.Transport) *exchange.Session {
 // SessionParameters is the best guess of the peer's session parameters:
 // what its last session reported, the intervals it does not report taken
 // from its TXT record, the fallbacks for the rest. Mirrors matter.js
-// Peer.sessionParameters (Peer.ts:281-317) without the BasicInformation
+// Peer.sessionParameters (Peer.ts:287-323) without the BasicInformation
 // input; a peer marked TCP-unsupported has the TCP server role cleared. With no SII from either source, a LIT-operating peer's
-// idle interval is [LITMinIdleInterval] (:305-315).
+// idle interval is [LITMinIdleInterval] (:311-321).
 func (p *Peer) SessionParameters() sessionparams.Parameters {
 	p.mu.Lock()
 	var r sessionparams.Parameters
@@ -770,7 +770,7 @@ func (p *Peer) SessionParameters() sessionparams.Parameters {
 	out := exchange.PeerParameters(&r)
 	if unsupported {
 		// A TCP-unsupported peer keeps its client role and loses the server
-		// one (Peer.ts:290-293).
+		// one (Peer.ts:296-299).
 		out.SupportedTransports &^= sessionparams.TransportTCPServer
 	}
 	return out
@@ -780,9 +780,9 @@ func (p *Peer) SessionParameters() sessionparams.Parameters {
 // a cause it also gives up every session with the peer, as one known
 // unreachable (we removed our fabric from it, say), without the
 // CloseSession of a graceful close. Without a cause the sessions stay.
-// Mirrors matter.js Peer.disconnect (Peer.ts:504-527), whose
-// initiateForceClose marks each session lost (NodeSession.ts:379-381 at
-// db021da0; R2-P6-doc-2906).
+// Mirrors matter.js Peer.disconnect (Peer.ts:495-518), whose
+// initiateForceClose marks each session lost (NodeSession.ts:450-452 at
+// db91886c; R2-P6-doc-2906).
 func (p *Peer) Disconnect(ctx context.Context, cause error) {
 	p.stopConnecting(ctx)
 	if cause != nil {
@@ -793,7 +793,7 @@ func (p *Peer) Disconnect(ctx context.Context, cause error) {
 // Close closes the peer without removing what is stored of it: it stops
 // observing, aborts its work, waits for the address monitor's run, closes each of its sessions gracefully
 // (CloseSession on the wire), waits for its workers, closes its service
-// and leaves the set. Mirrors matter.js Peer.close (Peer.ts:543-565).
+// and leaves the set. Mirrors matter.js Peer.close (Peer.ts:534-556).
 func (p *Peer) Close(ctx context.Context) {
 	p.mu.Lock()
 	if p.closed {
@@ -816,8 +816,8 @@ func (p *Peer) Close(ctx context.Context) {
 	// handshake returned as the context ended) is owned by nobody — the
 	// closed peer declined to adopt it — so the sweep runs again once the
 	// workers are done (W4-ctlnet-05). matter.js Peer.close has the same
-	// order (Peer.ts:546-565: initiateClose at :556-558 before awaiting
-	// the workers at :560); its single thread narrows the window that Go's
+	// order (Peer.ts:537-556: initiateClose at :547-549 before awaiting
+	// the workers at :551); its single thread narrows the window that Go's
 	// goroutines widen.
 	for _, s := range mgr.SessionsFor(p.address) {
 		mgr.CloseSession(ctx, s)
@@ -827,7 +827,7 @@ func (p *Peer) Close(ctx context.Context) {
 }
 
 // Delete closes the peer and forgets it: its resumption record and its
-// stored descriptor go. Mirrors matter.js Peer.delete (Peer.ts:529-541);
+// stored descriptor go. Mirrors matter.js Peer.delete (Peer.ts:520-532);
 // the descriptor's removal is the node layer's there.
 //
 // The record and the descriptor go also when ctx is done: they run on
@@ -851,7 +851,7 @@ func (p *Peer) Delete(ctx context.Context) {
 
 // sameUDPAddr reports whether a and b are the same address, nil equal to
 // nil — matter.js compares an operational address deeply before it
-// replaces it (PeerDescriptor.ts:120-127).
+// replaces it (PeerDescriptor.ts:114-121).
 func sameUDPAddr(a, b *net.UDPAddr) bool {
 	if a == nil || b == nil {
 		return a == b
