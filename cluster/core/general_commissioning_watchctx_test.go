@@ -82,3 +82,35 @@ func TestGencomm_FailSafeExpiresAfterArmContextEnds(t *testing.T) {
 		})
 	}
 }
+
+// TestGencomm_CloseEndsWatchAfterArmContextEnds pins the end that replaced
+// the watcher's ctx.Done branch (#814): with the arm's context cancelled,
+// only Close ends the watch, and after Close the deadline runs no expiry.
+func TestGencomm_CloseEndsWatchAfterArmContextEnds(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		fired := make(chan struct{}, 1)
+		gc := newGencomm(t, core.GeneralCommissioningConfig{
+			LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
+			FailSafeExpiryLengthSeconds: 600,
+			FailSafeContext: core.ExpiringFailSafe(func(context.Context, datatype.FabricIndex) {
+				fired <- struct{}{}
+			}),
+		})
+		ctx, cancel := context.WithCancel(context.Background())
+		if err := gc.Ctl().ArmFailSafeFor(ctx, 2, 3); err != nil {
+			t.Fatalf("arm: %v", err)
+		}
+		cancel()
+		if err := gc.Ctl().Close(context.Background()); err != nil {
+			t.Fatalf("Close: %v", err)
+		}
+		time.Sleep(3 * time.Second)
+		synctest.Wait()
+		select {
+		case <-fired:
+			t.Fatal("the expiry hook ran after Close")
+		default:
+		}
+	})
+}
