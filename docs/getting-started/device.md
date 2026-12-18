@@ -160,6 +160,16 @@ the light's changes arrive typed through `OnOff().OnChanged`.
 
 *Source: `examples/quickstart-device/main.go`, `examples/quickstart-device/main_test.go`, `node/mdns.go` (`defaultAdvertiser`), `node/store_path.go`.*
 
+The same program runs as package examples on pkg.go.dev, each with the
+output it prints: the [`node` example](https://pkg.go.dev/thingfabric.dev/go-fabric/node#example-package)
+builds this bridge on in-memory stores and prints its QR and manual code,
+the [`device` example](https://pkg.go.dev/thingfabric.dev/go-fabric/device#example-package) shows the light's
+`OnChanged` hook with the origin of a change, and the
+[`contract` example](https://pkg.go.dev/thingfabric.dev/go-fabric/contract#example-package) mounts a cluster
+server of the host's own with `device.HostServer`.
+
+*Source: `node/example_test.go`, `device/example_test.go`, `contract/example_test.go`.*
+
 ## Configuration
 
 `node.New` calls `Config.Validate` first and refuses the whole configuration

@@ -60,6 +60,14 @@ the test ends.
 `fabrictest/guide_test.go` (this test, as it runs), `fabrictest/site_test.go`,
 `fabrictest/clock_test.go`.*
 
+The test is also the [`fabrictest` package example](https://pkg.go.dev/thingfabric.dev/go-fabric/fabrictest#example-package)
+on pkg.go.dev. A site needs the test's `testing.TB` — it closes every
+host when the test ends and fails the test on a host that does not
+build — and an `Example` has none, so the example is compiled and not
+run; `TestPlugToggles` runs it.
+
+*Source: `fabrictest/example_test.go`, `fabrictest/site.go` (`NewSite`).*
+
 ## What a site runs
 
 | Part | What it is | Accessors |
