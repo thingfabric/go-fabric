@@ -30,54 +30,54 @@ side and a controller side, each has its row.
 <!-- BEGIN topic index: checked by script/archcheck TestSoftwareMapTopics -->
 | Topic | Package | Entry | matter.js counterpart |
 | --- | --- | --- | --- |
-| TLV codec | `tlv` | `Encoder`, `Decoder` | TBD-fable |
-| Interaction Model messages | `im` | `ReadRequest`, `WriteRequest`, `InvokeRequest`, `SubscribeRequest` | TBD-fable |
-| Interaction Model dispatch (path, ACL, privilege) | `endpoint` | `TopologyDispatcher`, `endpoint/dispatcher.go` | TBD-fable |
-| Interaction Model client (controller) | `client/interaction` | `Interaction`, `Interaction.Subscribe` | TBD-fable |
-| PASE: SPAKE2+ and its messages | `secure/spake2` | `Verifier`, `Prover`, `PBKDF` | TBD-fable |
-| PASE responder (device side) | `bridge` | `NewPaseAdapter`, `bridge/pase_provider.go` | TBD-fable |
-| PASE initiator (controller) | `client/handshake` | `PASE` | TBD-fable |
-| CASE: the Sigma handshake | `secure/sigma` | `Responder`, `Initiator`, `Sigma2Resume` | TBD-fable |
-| CASE sessions | `secure/operational` | `Manager` | TBD-fable |
-| CASE initiator (controller) | `client/handshake` | `CASE`, `CASEServer` | TBD-fable |
-| Secure channel (session encryption) | `secure/channel` | `Session` | TBD-fable |
-| MRP | `transport/mrp` | `AckTracker`, `BackoffDuration`, `Window` | TBD-fable |
-| Exchanges and MRP (controller) | `client/exchange` | `Manager` | TBD-fable |
-| UDP transport | `transport/udp` | `Listener` | TBD-fable |
-| Subscriptions (device side) | `im/subscription` | `Manager`, `NewManager`, `Subscription` | TBD-fable |
-| Subscriptions (controller) | `client/interaction` | `Interaction.Subscribe` | TBD-fable |
-| ACL: the AccessControl cluster | `cluster/core` | `AccessControl`, `NewAccessControl` | TBD-fable |
-| ACL: the check on every request | `endpoint` | `TopologyDispatcher.CheckACL`, `ACLLister` | TBD-fable |
-| Fail-safe | `cluster/core` | `FailSafeContext`, `GeneralCommissioning`, `cluster/core/failsafe_context.go` | TBD-fable |
-| Commissioning window (device side) | `bridge` | `NewCommissioningWindow`, `bridge/commissioning_window.go` | TBD-fable |
-| OTA provider (cluster server) | `cluster/core` | `OTAProvider`, `NewOTAProvider` | TBD-fable |
-| OTA provider (controller's update manager) | `controller/softwareupdate` | `Images`, `UpdateEvent` | TBD-fable |
-| OTA requestor | `cluster/core` | `OTASoftwareUpdateRequestor`, `NewOTASoftwareUpdateRequestor` | TBD-fable |
-| OTA image transfer (BDX) | `bdx` | `Messenger` | TBD-fable |
-| BLE (device side): the host port | `contract` | `GATTPeripheral`, `BLEConnection` | TBD-fable |
-| BLE (device side): serving the GATT service | `bridge` | `Bridge.StartBLE`, `bridge/ble.go` | TBD-fable |
-| BLE transport protocol (BTP) | `transport/btp` | `Accept`, `Conn` | TBD-fable |
-| BLE (commissioner) | `controller/ble` | `Scanner`, `Central`, `Transport` | TBD-fable |
-| Groups: keys and group messaging | `groups` | `Manager`, `OperationalKey` | TBD-fable |
-| Groups: the cluster servers | `cluster/core` | `Groups`, `GroupKeyManagement`, `Groupcast` | TBD-fable |
-| DNS-SD (device side) | `mdns` | `Responder`, `Advertiser` | TBD-fable |
-| DNS-SD (controller) | `client/discovery` | `Discovery` | TBD-fable |
-| Cluster servers: the contract | `contract` | `ClusterServer` | TBD-fable |
-| Cluster servers: the system set | `cluster/core` | `cluster/core/general_commissioning.go`, `NewOperationalCredentials` | TBD-fable |
-| Cluster servers: the generated runtime | `cluster/specserver` | `Server`, `New` | TBD-fable |
-| Persistence (device side) | `store` | `Port`, `Store` | TBD-fable |
-| Persistence of endpoints | `endpoint/sqlitestore` | `Store` | TBD-fable |
-| Persistence (controller) | `controller/client/sqlstore` | `Store` | TBD-fable |
-| Diagnostics: the report | `diagreport` | `Report`, `Diagnosis` | TBD-fable |
-| Diagnostics: the event trace | `diagevent` | `Ring`, `Event` | TBD-fable |
-| Diagnostics (node facade) | `node` | `Node.DiagnoseCommand`, `Node.DiagnosticReports` | TBD-fable |
-| Controller role | `controller` | `New`, `Controller.Pair`, `Controller.SoftwareUpdates` | TBD-fable |
-| Commissioner | `controller/commissioner` | `Commissioner` | TBD-fable |
-| Peers of a controller | `client/peer` | `Set` | TBD-fable |
-| Bridge composition | `bridge` | `New`, `Bridge.Start`, `bridge/bridge.go` | TBD-fable |
-| Endpoint assembly | `endpoint` | `Assembler` | TBD-fable |
-| Device layer | `device` | `New`, `Device` | TBD-fable |
-| Node facade | `node` | `New`, `Config`, `Node.Start` | TBD-fable |
+| TLV codec | `tlv` | `Encoder`, `Decoder` | `TlvCodec` (`packages/types/src/tlv/TlvCodec.ts:116`), `TlvSchema` (`packages/types/src/tlv/TlvSchema.ts:36`) |
+| Interaction Model messages | `im` | `ReadRequest`, `WriteRequest`, `InvokeRequest`, `SubscribeRequest` | `TlvReadRequest` (`packages/types/src/protocol/messages/TlvReadRequest.ts:19`), `TlvWriteRequest` (`packages/types/src/protocol/messages/TlvWriteRequest.ts:16`), `TlvInvokeRequest` (`packages/types/src/protocol/messages/TlvInvokeRequest.ts:17`) |
+| Interaction Model dispatch (path, ACL, privilege) | `endpoint` | `TopologyDispatcher`, `endpoint/dispatcher.go` | `ServerInteraction` (`packages/protocol/src/action/server/ServerInteraction.ts:33`), `AccessControl` (`packages/protocol/src/action/server/AccessControl.ts:92`), `ProtocolService` (`packages/node/src/node/integration/ProtocolService.ts:91`) |
+| Interaction Model client (controller) | `client/interaction` | `Interaction`, `Interaction.Subscribe` | `ClientInteraction` (`packages/protocol/src/action/client/ClientInteraction.ts:240`), `InteractionClientMessenger` (`packages/protocol/src/interaction/InteractionMessenger.ts:1138`) |
+| PASE: SPAKE2+ and its messages | `secure/spake2` | `Verifier`, `Prover`, `PBKDF` | `Spake2p` (`packages/general/src/crypto/Spake2p.ts:34`), `PbkdfParameters` (`packages/general/src/crypto/Spake2p.ts:29`), `TlvPasePake1` (`packages/protocol/src/session/pase/PaseMessages.ts:104`) |
+| PASE responder (device side) | `bridge` | `NewPaseAdapter`, `bridge/pase_provider.go` | `PaseServer` (`packages/protocol/src/session/pase/PaseServer.ts:35`) |
+| PASE initiator (controller) | `client/handshake` | `PASE` | `PaseClient` (`packages/protocol/src/session/pase/PaseClient.ts:43`) |
+| CASE: the Sigma handshake | `secure/sigma` | `Responder`, `Initiator`, `Sigma2Resume` | `CaseServer` (`packages/protocol/src/session/case/CaseServer.ts:50`), `CaseClient` (`packages/protocol/src/session/case/CaseClient.ts:47`), `TlvCaseSigma2Resume` (`packages/protocol/src/session/case/CaseMessages.ts:51`) |
+| CASE sessions | `secure/operational` | `Manager` | `SessionManager` (`packages/protocol/src/session/SessionManager.ts:255`), `SessionManager.getNextAvailableSessionId` (`packages/protocol/src/session/SessionManager.ts:627`) |
+| CASE initiator (controller) | `client/handshake` | `CASE`, `CASEServer` | `CaseClient` (`packages/protocol/src/session/case/CaseClient.ts:47`), `CaseServer` (`packages/protocol/src/session/case/CaseServer.ts:50`) |
+| Secure channel (session encryption) | `secure/channel` | `Session` | `NodeSession` (`packages/protocol/src/session/NodeSession.ts:50`), `SecureSession` (`packages/protocol/src/session/SecureSession.ts:20`) |
+| MRP | `transport/mrp` | `AckTracker`, `BackoffDuration`, `Window` | `MRP` (`packages/protocol/src/protocol/MRP.ts:11`), `MessageExchange` (`packages/protocol/src/protocol/MessageExchange.ts:217`), `MessageReceptionState` (`packages/protocol/src/protocol/MessageReceptionState.ts:18`) |
+| Exchanges and MRP (controller) | `client/exchange` | `Manager` | `ExchangeManager` (`packages/protocol/src/protocol/ExchangeManager.ts:90`), `MessageExchange` (`packages/protocol/src/protocol/MessageExchange.ts:217`) |
+| UDP transport | `transport/udp` | `Listener` | `UdpTransport` (`packages/general/src/net/udp/UdpTransport.ts:15`), `UdpSocket` (`packages/general/src/net/udp/UdpSocket.ts:61`), `NodeJsUdpSocket` (`packages/nodejs/src/net/NodeJsUdpSocket.ts:85`) |
+| Subscriptions (device side) | `im/subscription` | `Manager`, `NewManager`, `Subscription` | `ServerSubscription` (`packages/node/src/node/server/ServerSubscription.ts:129`), `SubscriptionsServer` (`packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts:47`), `InteractionServer.handleSubscribeRequest` (`packages/node/src/node/server/InteractionServer.ts:608`) |
+| Subscriptions (controller) | `client/interaction` | `Interaction.Subscribe` | `ClientSubscriptions` (`packages/protocol/src/action/client/subscription/ClientSubscriptions.ts:34`), `SustainedSubscription` (`packages/protocol/src/action/client/subscription/SustainedSubscription.ts:58`), `PeerSubscription` (`packages/protocol/src/action/client/subscription/PeerSubscription.ts:16`) |
+| ACL: the AccessControl cluster | `cluster/core` | `AccessControl`, `NewAccessControl` | `AccessControlServer` (`packages/node/src/behaviors/access-control/AccessControlServer.ts:51`) |
+| ACL: the check on every request | `endpoint` | `TopologyDispatcher.CheckACL`, `ACLLister` | `FabricAccessControl` (`packages/protocol/src/interaction/FabricAccessControl.ts:69`), `authorityAt` (`packages/node/src/behavior/context/server/RemoteActorContext.ts:219`) |
+| Fail-safe | `cluster/core` | `FailSafeContext`, `GeneralCommissioning`, `cluster/core/failsafe_context.go` | `FailsafeContext` (`packages/protocol/src/common/FailsafeContext.ts:39`), `FailsafeTimer` (`packages/protocol/src/common/FailsafeTimer.ts:19`), `GeneralCommissioningServer.armFailSafe` (`packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:135`) |
+| Commissioning window (device side) | `bridge` | `NewCommissioningWindow`, `bridge/commissioning_window.go` | `DeviceCommissioner` (`packages/protocol/src/protocol/DeviceCommissioner.ts:70`), `AdministratorCommissioningServer` (`packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:61`) |
+| OTA provider (cluster server) | `cluster/core` | `OTAProvider`, `NewOTAProvider` | `OtaSoftwareUpdateProviderServer` (`packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:74`) |
+| OTA provider (controller's update manager) | `controller/softwareupdate` | `Images`, `UpdateEvent` | `SoftwareUpdateManager` (`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:239`), `OtaAnnouncements` (`packages/node/src/behavior/system/software-update/OtaAnnouncements.ts:22`), `DclOtaUpdateService` (`packages/protocol/src/dcl/DclOtaUpdateService.ts:85`) |
+| OTA requestor | `cluster/core` | `OTASoftwareUpdateRequestor`, `NewOTASoftwareUpdateRequestor` | `OtaSoftwareUpdateRequestorServer` (`packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:165`) |
+| OTA image transfer (BDX) | `bdx` | `Messenger` | `BdxMessenger` (`packages/protocol/src/bdx/BdxMessenger.ts:40`), `BdxSession` (`packages/protocol/src/bdx/BdxSession.ts:35`), `BdxProtocol` (`packages/protocol/src/bdx/BdxProtocol.ts:27`) |
+| BLE (device side): the host port | `contract` | `GATTPeripheral`, `BLEConnection` | `BlePeripheralInterface` (`packages/protocol/src/ble/Ble.ts:31`), `Ble` (`packages/protocol/src/ble/Ble.ts:25`), `BleChannel` (`packages/protocol/src/ble/Ble.ts:36`) |
+| BLE (device side): serving the GATT service | `bridge` | `Bridge.StartBLE`, `bridge/ble.go` | `BlenoBleServer` (`packages/nodejs-ble/src/BlenoBleServer.ts:135`), `BlenoPeripheralInterface` (`packages/nodejs-ble/src/BlenoPeripheralInterface.ts:11`), `BleAdvertiser` (`packages/protocol/src/advertisement/ble/BleAdvertiser.ts:17`) |
+| BLE transport protocol (BTP) | `transport/btp` | `Accept`, `Conn` | `BtpSessionHandler` (`packages/protocol/src/ble/BtpSessionHandler.ts:31`), `BtpCodec` (`packages/protocol/src/codec/BtpCodec.ts:71`) |
+| BLE (commissioner) | `controller/ble` | `Scanner`, `Central`, `Transport` | `BleScanner` (`packages/protocol/src/common/BleScanner.ts:124`), `NobleBleCentralInterface` (`packages/nodejs-ble/src/NobleBleChannel.ts:91`), `NobleBleChannel` (`packages/nodejs-ble/src/NobleBleChannel.ts:672`) |
+| Groups: keys and group messaging | `groups` | `Manager`, `OperationalKey` | `Groups` (`packages/protocol/src/groups/Groups.ts:19`), `KeySets` (`packages/protocol/src/groups/KeySets.ts:13`), `GroupSession` (`packages/protocol/src/session/GroupSession.ts:107`) |
+| Groups: the cluster servers | `cluster/core` | `Groups`, `GroupKeyManagement`, `Groupcast` | `GroupsServer` (`packages/node/src/behaviors/groups/GroupsServer.ts:58`), `GroupKeyManagementServer` (`packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:74`), `GroupcastServer` (`packages/node/src/behaviors/groupcast/GroupcastServer.ts:114`) |
+| DNS-SD (device side) | `mdns` | `Responder`, `Advertiser` | `MdnsServer` (`packages/protocol/src/mdns/MdnsServer.ts:47`), `MdnsAdvertiser` (`packages/protocol/src/advertisement/mdns/MdnsAdvertiser.ts:32`) |
+| DNS-SD (controller) | `client/discovery` | `Discovery` | `DnssdNames` (`packages/general/src/net/dns-sd/DnssdNames.ts:34`), `DnssdSolicitor` (`packages/general/src/net/dns-sd/DnssdSolicitor.ts:24`), `CommissionableMdnsScanner` (`packages/protocol/src/mdns/CommissionableMdnsScanner.ts:77`) |
+| Cluster servers: the contract | `contract` | `ClusterServer` | `ClusterBehavior` (`packages/node/src/behavior/cluster/ClusterBehavior.ts:38`), `Behavior` (`packages/node/src/behavior/Behavior.ts:57`) |
+| Cluster servers: the system set | `cluster/core` | `cluster/core/general_commissioning.go`, `NewOperationalCredentials` | `GeneralCommissioningServer` (`packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:32`), `OperationalCredentialsServer` (`packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:82`) |
+| Cluster servers: the generated runtime | `cluster/specserver` | `Server`, `New` | `ValidatedElements` (`packages/node/src/behavior/cluster/ValidatedElements.ts:60`), `ValueValidator` (`packages/node/src/behavior/state/validation/ValueValidator.ts:56`), `ClusterBehavior` (`packages/node/src/behavior/cluster/ClusterBehavior.ts:38`) |
+| Persistence (device side) | `store` | `Port`, `Store` | `ServerNodeStore` (`packages/node/src/storage/server/ServerNodeStore.ts:36`), `StorageService` (`packages/general/src/storage/StorageService.ts:37`) |
+| Persistence of endpoints | `endpoint/sqlitestore` | `Store` | `ServerEndpointStores.assignNumber` (`packages/node/src/storage/server/ServerEndpointStores.ts:109`) |
+| Persistence (controller) | `controller/client/sqlstore` | `Store` | `ClientNodeStores` (`packages/node/src/storage/client/ClientNodeStores.ts:28`), `ClientNodeStore` (`packages/node/src/storage/client/ClientNodeStore.ts:22`), `ClientEndpointStore` (`packages/node/src/storage/client/ClientEndpointStore.ts:14`) |
+| Diagnostics: the report | `diagreport` | `Report`, `Diagnosis` | none at pin (searched exported declarations named `*DiagnosticReport*`, `*Diagnosis*`, `*PairingReport*`, `*ReachabilityReport*` across `packages/`) |
+| Diagnostics: the event trace | `diagevent` | `Ring`, `Event` | none at pin (searched exported declarations named `*EventTrace*`, `*TraceRing*`, `*RingBuffer*`, `*EventRing*` across `packages/`) |
+| Diagnostics (node facade) | `node` | `Node.DiagnoseCommand`, `Node.DiagnosticReports` | none at pin (searched as for the report) |
+| Controller role | `controller` | `New`, `Controller.Pair`, `Controller.SoftwareUpdates` | `ControllerBehavior` (`packages/node/src/behavior/system/controller/ControllerBehavior.ts:50`), `ClientNode` (`packages/node/src/node/ClientNode.ts:59`), `Peers` (`packages/node/src/node/client/Peers.ts:99`) |
+| Commissioner | `controller/commissioner` | `Commissioner` | `ControllerCommissioner` (`packages/protocol/src/peer/ControllerCommissioner.ts:237`), `ControllerCommissioningFlow` (`packages/protocol/src/peer/ControllerCommissioningFlow.ts:334`) |
+| Peers of a controller | `client/peer` | `Set` | `PeerSet` (`packages/protocol/src/peer/PeerSet.ts:56`), `Peer` (`packages/protocol/src/peer/Peer.ts:64`) |
+| Bridge composition | `bridge` | `New`, `Bridge.Start`, `bridge/bridge.go` | `ServerNetworkRuntime` (`packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:68`) |
+| Endpoint assembly | `endpoint` | `Assembler` | `AggregatorEndpointDefinition` (`packages/node/src/endpoints/aggregator.ts:122`), `BridgedNodeEndpointDefinition` (`packages/node/src/endpoints/bridged-node.ts:134`), `Endpoint` (`packages/node/src/endpoint/Endpoint.ts:65`) |
+| Device layer | `device` | `New`, `Device` | `MutableEndpoint` (`packages/node/src/endpoint/type/MutableEndpoint.ts:50`), `OnOffLightDeviceDefinition` (`packages/node/src/devices/on-off-light.ts:120`) |
+| Node facade | `node` | `New`, `Config`, `Node.Start` | `ServerNode` (`packages/node/src/node/ServerNode.ts:63`), `Node` (`packages/node/src/node/Node.ts:43`) |
 <!-- END topic index -->
 
 ## Packages by layer

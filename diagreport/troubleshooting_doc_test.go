@@ -246,7 +246,7 @@ func renderTroubleshooting(kinds []declaredConst, declared map[Code]declaredCons
 			fmt.Fprintf(&b, "- Constant: `%s` ([`diagreport/%s`](../../diagreport/%s))\n", dc.name, dc.file, dc.file)
 			var where []string
 			for _, ik := range in[c] {
-				where = append(where, fmt.Sprintf("[`%s`](#kind-%s) (%s)", ik, ik, role(ik, c)))
+				where = append(where, fmt.Sprintf("[%#q](#kind-%s) (%s)", ik, ik, role(ik, c)))
 			}
 			fmt.Fprintf(&b, "- Reported in: %s\n", strings.Join(where, "; "))
 			resp := "`" + string(d.Responsibility) + "`"
