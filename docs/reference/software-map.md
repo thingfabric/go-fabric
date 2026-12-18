@@ -25,7 +25,9 @@ then every package by its layer. Both parts are held to the tree by tests in
 A package is named by its path in the repository (`cluster/core` is
 `thingfabric.dev/go-fabric/cluster/core`). An entry `Type.Method` is a
 method; an entry ending in `.go` is a file. Where a subject has a device
-side and a controller side, each has its row.
+side and a controller side, each has its row. The matter.js counterpart is
+a declaration line at the matter.js commit `parity/schema.json` records as
+`matter.sourceCommit`; "none at pin" means a search of that commit found none.
 
 <!-- BEGIN topic index: checked by script/archcheck TestSoftwareMapTopics -->
 | Topic | Package | Entry | matter.js counterpart |

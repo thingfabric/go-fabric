@@ -50,7 +50,8 @@ The chip-tool guard needs Linux; CI runs it in
 `code touched` and the gate `chip-families-gate`.
 Locally, without exports, `make chiptool-test` (the reference daemon
 commissioned for real, the suite run) and `make chiptool-families` (the CSA
-certification families) run in matter.js's CHIP image, pinned by digest;
+certification families) run in the module's CHIP image (matter.js's CHIP image plus the
+module's additions, `CHIP_TEST_IMAGE` in the Makefile, pinned by digest);
 `internal/chiptool/doc.go` has the prerequisites and the host chip-tool
 fallbacks, and `make chiptool-setup` checks out `../connectedhomeip`.
 
@@ -223,8 +224,8 @@ enforces.
    parity cases; schema values still come verbatim. Each such implementation
    is a row in the *Ahead of matter.js* register at the head of
    `by_design.md`: the **matter.js marker** (the line at the pin that shows
-   the gap, e.g. `ThermostatServer.ts:82`, "MatterScheduleConfiguration:
-   This feature is not implemented yet"), the source followed, the entry.
+   the gap, e.g. `BooleanStateConfigurationServer.ts:14`, the empty
+   subclass), the source followed, the entry.
    Every pin lift re-reads each marker. One that no longer holds is the
    verdict **caught up** in `notes/parity/pin-lifts.md`, and the
    implementations are reconciled: read matter.js's, compare, adopt its
