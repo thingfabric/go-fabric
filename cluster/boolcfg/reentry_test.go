@@ -70,11 +70,14 @@ func newSetterServer(t *testing.T, d *setterDelegate) *boolcfg.Server {
 func TestDelegateSetterListenerCommandCompletes(t *testing.T) {
 	t.Parallel()
 	setters := map[string]func(*boolcfg.Server) error{
-		"SetAlarmsActive": func(s *boolcfg.Server) error { return s.SetAlarmsActive(def.AlarmModeVisual) },
-		"ClearAllAlarms":  func(s *boolcfg.Server) error { s.ClearAllAlarms(); return nil },
-		"SetSensorFault":  func(s *boolcfg.Server) error { s.SetSensorFault(def.SensorFaultGeneralFault); return nil },
+		"SetAlarmsActive": func(s *boolcfg.Server) error { return s.SetAlarmsActive(context.Background(), def.AlarmModeVisual) },
+		"ClearAllAlarms":  func(s *boolcfg.Server) error { s.ClearAllAlarms(context.Background()); return nil },
+		"SetSensorFault": func(s *boolcfg.Server) error {
+			s.SetSensorFault(context.Background(), def.SensorFaultGeneralFault)
+			return nil
+		},
 		"SetCurrentSensitivityLevel": func(s *boolcfg.Server) error {
-			return s.SetCurrentSensitivityLevel(2)
+			return s.SetCurrentSensitivityLevel(context.Background(), 2)
 		},
 	}
 	for name, setter := range setters {
@@ -84,14 +87,14 @@ func TestDelegateSetterListenerCommandCompletes(t *testing.T) {
 				d := &setterDelegate{}
 				srv := newSetterServer(t, d)
 				if name == "ClearAllAlarms" {
-					if err := srv.SetAlarmsActive(def.AlarmModeVisual); err != nil {
+					if err := srv.SetAlarmsActive(context.Background(), def.AlarmModeVisual); err != nil {
 						t.Fatal(err)
 					}
 				}
 				d.setter = func() error { return setter(srv) }
 				fired := false
 				var inner error
-				srv.OnAttributeChange(func(contract.Change) {
+				srv.OnAttributeChange(func(context.Context, contract.Change) {
 					if fired {
 						return
 					}
@@ -134,7 +137,7 @@ func TestSuppressAlarmOutsideSupportedAnswersWhileACommandRuns(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := &setterDelegate{entered: make(chan struct{}), release: make(chan struct{})}
 		srv := newSetterServer(t, d)
-		if err := srv.SetAlarmsActive(def.AlarmModeVisual); err != nil {
+		if err := srv.SetAlarmsActive(context.Background(), def.AlarmModeVisual); err != nil {
 			t.Fatal(err)
 		}
 		doneA := make(chan error, 1)

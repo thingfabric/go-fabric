@@ -120,7 +120,7 @@ func TestWaitingAlarmCommandEndsWithItsContext(t *testing.T) {
 			t.Error("an EnableDisableAlarm whose context ended while it waited was carried out")
 		}
 		again := true
-		srv.OnAttributeChange(func(contract.Change) {
+		srv.OnAttributeChange(func(context.Context, contract.Change) {
 			if again {
 				again = false
 				done := make(chan error, 1)

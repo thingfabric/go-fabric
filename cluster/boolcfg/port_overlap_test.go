@@ -39,7 +39,7 @@ func (d clearingDelegate) AlarmsSuppressedChanged(context.Context, def.AlarmMode
 
 func (d clearingDelegate) clear(port string) error {
 	if port == d.on {
-		return d.srv.SetAlarmsActive(0)
+		return d.srv.SetAlarmsActive(context.Background(), 0)
 	}
 	return nil
 }
@@ -57,7 +57,7 @@ func overlapServer(t *testing.T, on string) *boolcfg.Server {
 		t.Fatal(err)
 	}
 	d.srv = srv
-	if err := srv.SetAlarmsActive(def.AlarmModeVisual | def.AlarmModeAudible); err != nil {
+	if err := srv.SetAlarmsActive(context.Background(), def.AlarmModeVisual|def.AlarmModeAudible); err != nil {
 		t.Fatal(err)
 	}
 	return srv
