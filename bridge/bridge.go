@@ -241,6 +241,8 @@
 //   - AttachMetrics — silent. Without a port the named counters and
 //     gauges (contract.MetricNames) are recorded nowhere; the bridge's own
 //     readers (DeviceLoad, RecoveredPanics) count on.
+//   - AttachTracer — silent. Without a tracer no span is begun
+//     (contract.SpanNames); with one the bridge's behaviour is unchanged.
 //   - SetSubscriptionPersistence — on by default. Off on purpose, nothing
 //     is recorded or loaded and ReestablishFormerSubscriptions does
 //     nothing; controllers recover through their liveness timeout.
@@ -292,6 +294,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/sessionturn"
+	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -611,6 +614,9 @@ type Bridge struct {
 	// diagEvents.
 	metrics      atomic.Pointer[metricsPort]
 	sessionCount atomic.Pointer[sessionCounterRef]
+	// tracer is the attached tracing port ([Bridge.AttachTracer]); nil
+	// traces nothing. Atomic for the same reason as diagEvents.
+	tracer atomic.Pointer[tracing.Port]
 
 	subManager *subscription.Manager // optional; when set Subscribe is fully wired
 
