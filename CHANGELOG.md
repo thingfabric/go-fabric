@@ -13,12 +13,19 @@ pseudo-version of `main`.
 ### Added
 
 - `node`: `Config.HandlerContext func(context.Context) context.Context`, and `bridge`: `Config.HandlerContext`, the `net/http` `Server.BaseContext` of Matter (issue 810). The hook derives, once per `Start`, the context every handler runs under from `context.Background()`; every Invoke and Write reaches its cluster server and the host's sink with the values it added. Only its values count: the module derives its serve context from `context.WithoutCancel` of the result, so a hook cannot cancel serving or set a deadline. A hook that returns nil fails `Start`. nil keeps today's behaviour.
+- `controller`: `Config.HandlerContext`, the controller's twin of node's hook (issue 814). Called once by `controller.New`; the requests the controller serves under its own identity (the camera requestor, the OTA provider) and every report a node pushes on a subscription are handled under its values. Only its values count; a hook that returns nil fails `New` with `ErrConfiguration`. `client/interaction`: `SubscriptionsConfig.BaseContext` carries those values to the served requests.
 
 ### Changed
 
 - `cluster/onoff`, `cluster/levelcontrol`, `cluster/light`, `cluster/core` (Identify), `cluster/lock`, `cluster/thermo`: a host sink call a timer makes for a command runs under the values of the request that armed the timer, without its cancellation, instead of `context.Background()` (issue 810): the OnWithTimedOff expiry and a scene's delayed OnOff, a level or colour transition's steps, Identify's stop at zero, the door lock's auto-relock and a user's expiry, and a thermostat suggestion's re-evaluation a command armed. A timer a host's own call or a restore armed keeps the context that call had.
 - `node`: the command report's automatic cut on a host failure and the OTA reports run their host section sources under the node's lifetime (`node.New`'s context, without its cancellation), as the pair, reachability and startup reports do, instead of `context.Background()` (issue 810).
+- `bridge`, `node`, `controller`, `client`, `cluster/core`: the lifecycle ports that ran under `context.Background()` carry the values of the owner's lifetime, without its cancellation (issue 814): the bridge's subscription persistence, group membership, BLE and mDNS withdraw calls under the values of `Config.HandlerContext`; node's event-number ceiling and its session-resumption store calls under `node.New`'s context; the controller's report auto-cuts (reachability, OTA, camera), the client registry's store I/O, the update manager and the DCL certificate store's periodic update under `controller.New`'s context; Operational Credentials' and the OTA requestor's store I/O and CommissionerControl's ports under the caller's context.
+- `bridge`, `node`, `controller`, `client`, `cluster/…`: a log call with a context in scope uses the `slog` `…Context` variant, so a host's `slog.Handler` sees the values of `HandlerContext` and of the request (issue 814).
 - `diagreport`: the public variant keeps a `SectionRef.Path` segment that names an API version (`v` and one to three digits, such as `api/v1/…`); it was hashed as a segment with a digit (issue 810).
+
+### Fixed
+
+- `cluster/core`: General Commissioning's fail-safe watch no longer ends with the context of the call that armed it (issue 814). An ArmFailSafe whose request context, or a host's `ArmFailSafeFor` whose context, ended before the deadline left the fail-safe armed without its expiry; the watch now ends only by its timer, a re-arm, a disarm or `Close`, and the expiry still runs under the arming call's values.
 
 ## [0.43.0] — 2026-12-18
 
