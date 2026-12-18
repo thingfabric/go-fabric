@@ -351,7 +351,7 @@ func (s *ColorControlServer) startTransition(ctx context.Context, t transition.T
 // [transition.Engine.StartAll]. The steps write to the host under ctx's
 // values ([ColorControlServer.stepContext]).
 func (s *ColorControlServer) startTransitions(ctx context.Context, ts ...transition.Transition) error {
-	s.stepCtx.Store(&armedContext{ctx: deferredContext(ctx)})
+	s.stepCtx.Store(&armedContext{ctx: hostcall.Enter(ctx)})
 	for _, t := range ts {
 		switch t.Name {
 		case propHue:
@@ -383,7 +383,7 @@ func (s *ColorControlServer) stopAllColorMovement() {
 // clears is not ported, BD-Matter-LevelControl-NativeRamp.) The
 // RemainingTime the cancel reports is told under ctx, the command's.
 func (s *ColorControlServer) endTransitions(ctx context.Context) {
-	s.stepCtx.Store(&armedContext{ctx: deferredContext(ctx)})
+	s.stepCtx.Store(&armedContext{ctx: hostcall.Enter(ctx)})
 	s.engine.CancelAll()
 }
 
@@ -428,7 +428,7 @@ type armedContext struct{ ctx context.Context }
 // the values of the call that started the transitions last — the host's
 // handler context among them (node.Config.HandlerContext, issue 810), so
 // a step a controller's command started does not reach the host
-// context-less — entered with its origin kept (deferredContext), since
+// context-less — entered (hostcall.Enter, concept v15 A15; the changes it reports name OriginCommand themselves), since
 // the steps outlive it.
 // context.Background() before any transition started: no request has
 // armed one. The engine applies
@@ -439,14 +439,4 @@ func (s *ColorControlServer) stepContext() context.Context {
 		return a.ctx
 	}
 	return context.Background()
-}
-
-// deferredContext is the context deferred work — a timer, a step — runs
-// under: ctx entered as a host call (concept v15 A15), so the work keeps
-// the arming call's host values and none of its request's module values,
-// with the request's origin put back: a change the work reports keeps the
-// origin of the request that armed it, which a host reads to tell a
-// controller's change from its own (#811 fix2).
-func deferredContext(ctx context.Context) context.Context {
-	return contract.WithOrigin(hostcall.Enter(ctx), contract.OriginFrom(ctx))
 }

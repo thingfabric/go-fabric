@@ -325,14 +325,15 @@ type serverTimer struct {
 // without ctx's cancellation and deadline: the action is never cancelled
 // (goTimerAction).
 //
-// Unlike the module's other timers it keeps the request's values, not
-// hostcall.Enter's (concept v15 A15): the actions' events name their
-// source by the subject — emitLockOperationLocked and
-// emitLockUserChangeLocked read its fabric and node — and whether an auto
-// relock or a user's expiry reports the arming controller there or none
-// is a reference question not settled in #811 (left open for a Fable read).
+// It is entered (hostcall.Enter, concept v15 A15): the arming call's host
+// values, none of its request's module values. The timer's events name no
+// source: matter.js emits the auto relock and the expiry with fabricIndex
+// and sourceNode null (DoorLockServer.ts:984-1010, :1273-1284 at
+// db91886c), chip locks with kAuto and null defaults
+// (CodegenIntegration.cpp:4371-4381 at 6170af84), and emitAuto /
+// disableUserLocked pass nulls.
 func timerContext(ctx context.Context) context.Context {
-	return context.WithoutCancel(ctx)
+	return hostcall.Enter(ctx)
 }
 
 // stop stops the timer; the caller holds the server's mu.

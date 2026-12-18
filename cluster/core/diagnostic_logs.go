@@ -497,7 +497,9 @@ func (d *DiagnosticLogs) logRequestForBdx(ctx context.Context, intent uint8, des
 	// quiesce at any point after it reaches the collector's start
 	// (review II, R4-conc-4155). It keeps the request's values rather than
 	// entering (concept v15 A15): the transfer runs on the command's session
-	// to the requesting peer.
+	// to the requesting peer, and OpenSessionExchange hands the session turn
+	// on through sessionturn.Leave(ctx) (bridge/bdx_responder.go:391), a
+	// module key Enter masks.
 	tctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	d.stopTransfer = cancel
 	logger := d.logger
