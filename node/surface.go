@@ -328,7 +328,7 @@ func duplicateKey(entries []surfaceEntry) (string, bool) {
 // parts — is refused with [ErrDuplicateKey]: its assembly, and every
 // later one, would fail on two Specs under one key, as matter.js refuses
 // an inserted tree whose endpoints claim one number
-// (packages/node/src/endpoint/properties/Parts.ts:195-203 at b25ed960,
+// (packages/node/src/endpoint/properties/Parts.ts:195-203 at db91886c,
 // #validateInsertion; on a ready owner, :54-57) (review II,
 // R4-api-4790, decision 617). An entry whose key renders empty — a nil
 // part key, or a key whose String is "" — is refused first with

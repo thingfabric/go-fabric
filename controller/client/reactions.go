@@ -34,7 +34,7 @@ import (
 // onEvent dispatches a root BasicInformation event: StartUp, ShutDown,
 // Leave (basicinformation.EventStartUp 0, EventShutDown 1, EventLeave 2).
 // A Leave first reaches a decommission's latch
-// (CommissioningClient.ts:426-437 at b25ed960). live is whether the
+// (CommissioningClient.ts:426-437 at db91886c). live is whether the
 // default subscription was active when the report carrying the event
 // arrived (Node.deliveryLive).
 func (r *Registry) onEvent(n *Node, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, value any, live bool) {
@@ -119,7 +119,7 @@ func (r *Registry) fabricForDescriptor(f fabricDescriptor) *commissioner.Fabric 
 	return nil
 }
 
-// onLeave is Peers.#onLeave (Peers.ts:842-892 at b25ed960): under the
+// onLeave is Peers.#onLeave (Peers.ts:842-892 at db91886c): under the
 // mutex a closing node, or one under decommission, is left alone
 // (:843-850); the peer's fabric entry of the event's index (:852-856), the
 // node's peer address (:858-861) and our fabric for that entry, of the
@@ -203,7 +203,7 @@ func (r *Registry) onShutdown(n *Node, live bool) {
 	}
 }
 
-// onStartUp is Peers.#onStartUp (Peers.ts:921-948 at b25ed960): with the
+// onStartUp is Peers.#onStartUp (Peers.ts:921-948 at db91886c): with the
 // same guards and a peer address, the sessions registered before the
 // peer's most recently active one are given up — that one and every
 // session registered after it are kept, whatever their creation times

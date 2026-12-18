@@ -183,7 +183,7 @@ func TestOpcreds_AttestationRequest_BadNonce(t *testing.T) {
 		AttestationNonce: make([]byte, 16), // wrong length
 
 	})
-	// matter.js OperationalCredentialsServer.ts:98-99 (db021da0):
+	// matter.js OperationalCredentialsServer.ts:99-100 (db91886c):
 	// InvalidCommand (review II, W6-test-17) — the handler's status, which
 	// this test calls. Over the wire matter.js answers CONSTRAINT_ERROR
 	// before the handler: the request schema bounds the nonce to 32 bytes
@@ -230,7 +230,7 @@ func TestOpcreds_CertChainRequest_InvalidType(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
 	_, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x02, opcredsdef.CertificateChainRequestRequest{CertificateType: opcredsdef.CertificateChainTypeEnum(99)})
-	// matter.js OperationalCredentialsServer.ts:155-163 (db021da0):
+	// matter.js OperationalCredentialsServer.ts:156-164 (db91886c):
 	// InvalidCommand (review II, W6-test-17).
 	if got := statusOf(err); got != contract.StatusInvalidCommand {
 		t.Fatalf("invalid cert chain type: %v (status 0x%02X), want INVALID_COMMAND", err, got)
@@ -244,7 +244,7 @@ func TestOpcreds_CSRRequest_BadNonce(t *testing.T) {
 		CsrNonce: make([]byte, 16), // wrong length
 
 	})
-	// matter.js OperationalCredentialsServer.ts:121-122 (db021da0):
+	// matter.js OperationalCredentialsServer.ts:122-123 (db91886c):
 	// InvalidCommand (review II, W6-test-17) — the handler's status, which
 	// this test calls. Over the wire matter.js answers CONSTRAINT_ERROR
 	// before the handler: the request schema bounds the nonce to 32 bytes
@@ -282,7 +282,7 @@ func TestOpcreds_CSRRequest_SetsPendingKey(t *testing.T) {
 
 // newOpcredsWithRoot is newOpcreds with a trusted root added in the
 // fail-safe: AddNOC answers a missing root before it looks at the CSR
-// (matter.js OperationalCredentialsServer.ts:233-245 at db021da0).
+// (matter.js OperationalCredentialsServer.ts:234-246 at db91886c).
 func newOpcredsWithRoot(t *testing.T) *core.OperationalCredentials {
 	t.Helper()
 	oc := newOpcreds(t)
@@ -336,7 +336,7 @@ func TestOpcreds_AddNOC_BadIPK(t *testing.T) {
 
 	// An IPK of the wrong length is CONSTRAINT_ERROR at the IM level, as
 	// matter.js's schema ("octstr, M, 16", operational-credentials.element.ts:98
-	// at db021da0) refuses it before addNoc runs; chip answers
+	// at db91886c) refuses it before addNoc runs; chip answers
 	// INVALID_COMMAND (OperationalCredentialsCluster.cpp:469 at 6170af84).
 	// The server used to answer in-band InvalidNOC (W3-clusec-07).
 	_, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x06, opcredsdef.AddNocRequest{
@@ -352,7 +352,7 @@ func TestOpcreds_AddNOC_BadIPK(t *testing.T) {
 // TestOpcreds_AddNOC_CSRSessionBindsEvenWhenAddNOCNamesNoSession: a CSR
 // issued on a named session is consumed by that session alone, as
 // matter.js compares csrSessionId with the request's session strictly
-// (OperationalCredentialsServer.ts:240-245 at db021da0); the server used to
+// (OperationalCredentialsServer.ts:241-246 at db91886c); the server used to
 // skip the comparison when the AddNOC context named no session
 // (W3-clusec-04).
 func TestOpcreds_AddNOC_CSRSessionBindsEvenWhenAddNOCNamesNoSession(t *testing.T) {
@@ -440,8 +440,8 @@ func TestOpcreds_CSRBindsToTheSessionIdentity(t *testing.T) {
 // session is consumed by UpdateNOC on another session of the fail-safe's
 // fabric, whichever stack holds it; a session of another fabric is still
 // refused by the fail-safe check (ConstraintError). matter.js updateNoc
-// reads no csrSessionId (OperationalCredentialsServer.ts:317-388 at
-// db021da0; the fabric check at :355; review II, Fable R3-1).
+// reads no csrSessionId (OperationalCredentialsServer.ts:318-389 at
+// db91886c; the fabric check at :355; review II, Fable R3-1).
 func TestOpcreds_UpdateNOCConsumesTheCSRFromAnySessionOfTheFabric(t *testing.T) {
 	t.Parallel()
 	type clientSession struct{ n int }
@@ -585,8 +585,8 @@ func TestOpcreds_AddTrustedRoot_Accepts(t *testing.T) {
 }
 
 // TestOpcreds_AddNOC_NeedsRootThenCSR exercises the commissioning
-// state machine in matter.js's order (OperationalCredentialsServer.ts:233-245
-// at db021da0) — AddNOC without a trusted root fails fast with
+// state machine in matter.js's order (OperationalCredentialsServer.ts:234-246
+// at db91886c) — AddNOC without a trusted root fails fast with
 // NodeOperationalCertStatusInvalidNoc, CSR or not; with the root but without a prior
 // CSRRequest it fails with NodeOperationalCertStatusMissingCsr. Both signal via
 // NOCResponse.StatusCode, not via the error channel.
@@ -634,7 +634,7 @@ func TestOpcreds_AddNOC_NeedsRootThenCSR(t *testing.T) {
 // as a Matter Certificate TLV — it isn't one, so Apple silently
 // discarded the entire Subscribe-Initial ReportData stream.
 //
-// matter.js reference at db021da0: OperationalCredentialsServer.ts:471-473
+// matter.js reference at db91886c: OperationalCredentialsServer.ts:472-474
 // (`fabrics.map(fabric => fabric.rootCert)`) — each entry is the full
 // Matter Certificate TLV envelope received via AddTrustedRootCertificate
 // (Fabric.ts:70 `readonly rootCert: Bytes`).
@@ -718,7 +718,7 @@ func TestAddNOC_InstallsIPKInGroupKeyManagement(t *testing.T) {
 // TestAddNOC_RejectsMismatchedCSRSession verifies that AddNOC from a
 // different session than the one that issued CSRRequest is rejected with
 // MissingCsr per Matter §11.18.7.5.5 and matter.js
-// OperationalCredentialsServer.ts:240-245 at db021da0.
+// OperationalCredentialsServer.ts:241-246 at db91886c.
 func TestAddNOC_RejectsMismatchedCSRSession(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
@@ -1366,7 +1366,7 @@ func TestOpcreds_UpdateFabricLabelInvalidArgType(t *testing.T) {
 
 // TestOpcreds_UpdateFabricLabelLabelTooLong verifies UpdateFabricLabel (0x09)
 // with label > 32 bytes returns IM-ConstraintError (0x87): the field's
-// "max 32" (matter.js db021da0 packages/model/src/standard/elements/
+// "max 32" (matter.js db91886c packages/model/src/standard/elements/
 // operational-credentials.element.ts:124) is refused by the request
 // validation before the handler runs (packages/protocol/src/action/server/
 // CommandInvokeResponse.ts:484-486; ValidationError's status,
@@ -1404,7 +1404,7 @@ type opcredsStatusCoder interface{ MatterStatusCode() contract.Status }
 // status, which this test calls; over the wire matter.js refuses a nonce
 // of another length before the handler, CONSTRAINT_ERROR from the request
 // schema (operational-credentials.element.ts:62, :85;
-// CommandInvokeResponse.ts:486 at db021da0).
+// CommandInvokeResponse.ts:486 at db91886c).
 func TestOpcreds_MalformedArgsReturnInvalidCommand(t *testing.T) {
 	t.Parallel()
 
@@ -1473,7 +1473,7 @@ func TestOpcreds_CSRForAddNOCRejectedByUpdateNOC(t *testing.T) {
 // TestOpcreds_CSRRequestRequiresArmedFailSafe pins that CSRRequest is rejected
 // with Status::FailsafeRequired (0xCA) when no FailSafe window is armed — the
 // generated CSR is FailSafe-scoped ephemeral state. Mirrors matter.js
-// OperationalCredentialsServer.ts:131-132 at db021da0
+// OperationalCredentialsServer.ts:132-133 at db91886c
 // (`commissioner.failsafeContext` getter → assertFailsafeArmed →
 // Status.FailsafeRequired).
 func TestOpcreds_CSRRequestRequiresArmedFailSafe(t *testing.T) {

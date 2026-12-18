@@ -799,10 +799,10 @@ func (s *Server) changed(ctx context.Context, tx *changetx.Tx, attrs ...datatype
 // change listeners were told, when the change happened
 // ([Server.SetCountdownTime]): CountdownTime is ordinary state in
 // matter.js, whose commit advances the version
-// (packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 at
-// db021da0), and the quiet emit adds an advance only for a dynamic
-// property (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:258-261
-// calls advanceVersionFor, Datasource.ts:679-688), which
+// (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
+// db91886c), and the quiet emit adds an advance only for a dynamic
+// property (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:263-266
+// calls advanceVersionFor, Datasource.ts:845-854), which
 // OperationalStateServer declares none of. ctx is the reported change's
 // ([cluster.Quieter.Report]).
 func (s *Server) reported(ctx context.Context, attrs ...datatype.AttributeID) {

@@ -51,13 +51,13 @@ const peerConnectTimeout = 90 * time.Second
 // exchangeMaxPayloadSize is what one message on a UDP session carries:
 // matter.js MAX_UDP_MESSAGE_SIZE (packages/general/src/net/udp/
 // UdpSocket.ts:12, 1280 - 48) minus MATTER_MESSAGE_OVERHEAD
-// (packages/protocol/src/protocol/MessageExchange.ts:182, 26 + 12 + the
+// (packages/protocol/src/protocol/MessageExchange.ts:189, 26 + 12 + the
 // 16-byte MIC), as MessageExchange.maxPayloadSize computes it (:465-469),
-// at db021da0.
+// at db91886c.
 const exchangeMaxPayloadSize = (1280 - 48) - matterMessageOverhead
 
 // matterMessageOverhead is matter.js MATTER_MESSAGE_OVERHEAD
-// (MessageExchange.ts:182 at db021da0, 26 + 12 + the 16-byte MIC).
+// (MessageExchange.ts:189 at db91886c, 26 + 12 + the 16-byte MIC).
 const matterMessageOverhead = 26 + 12 + 16
 
 // ErrExchangeClosed is a send or receive on an exchange already closed.
@@ -84,7 +84,7 @@ type PeerSessionRequirement struct {
 	// bound to a TCP connection — for a command with the Large Message
 	// quality (schema.CommandLargeMessage). A required transport is the
 	// only one a session is taken from (matter.js
-	// packages/protocol/src/peer/Peer.ts:369-376, :440-448 at db021da0).
+	// packages/protocol/src/peer/Peer.ts:374-381, :440-448 at db91886c).
 	LargeMessage bool
 }
 
@@ -93,8 +93,8 @@ type PeerSessionRequirement struct {
 // peer's — the one the peer sent on last; false when there is none. It
 // never starts a handshake: a node establishes a missing session on its
 // client stack (docs/adr/0032). Mirrors matter.js Peer.connect's reuse of
-// newestSession (packages/protocol/src/peer/Peer.ts:440-460, :582-602 at
-// db021da0), whose peer holds every session of the fabric whoever opened it
+// newestSession (packages/protocol/src/peer/Peer.ts:430-450, :582-602 at
+// db91886c), whose peer holds every session of the fabric whoever opened it
 // (packages/protocol/src/peer/PeerSet.ts:104, :108-110, :116-125).
 func (b *Bridge) LivePeerSession(fabricIndex datatype.FabricIndex, nodeID datatype.NodeID, req PeerSessionRequirement) (*PeerSession, bool) {
 	link, ok := b.livePeerLink(fabricIndex, nodeID, req)
@@ -545,7 +545,7 @@ type PeerLossOrder interface {
 // enough — was reachable, and its give-up closes no session (the
 // exchange's received count, [Bridge.noteInitiatedReceived]). Mirrors
 // matter.js packages/protocol/src/protocol/MessageExchange.ts:656-666 at
-// b25ed960 (send: a peer communication error → context.peerLost, only
+// db91886c (send: a peer communication error → context.peerLost, only
 // when #reportsPeerLoss) and :670-681 (#reportsPeerLoss: only while
 // #messageReceivedCounter === 0, "Only if we never heard from it on this
 // exchange") → ExchangeManager.ts:630-652 (a commissioned peer:
@@ -588,7 +588,7 @@ func (b *Bridge) handleInitiatedPeerLoss(sessionID datatype.SessionID, exchangeI
 // rules refuse count too, as matter.js increments the counter before its
 // protocol check and its ack rules
 // (packages/protocol/src/protocol/MessageExchange.ts:490, :505-509,
-// :534-548 at b25ed960). A message on an exchange whose session was
+// :534-548 at db91886c). A message on an exchange whose session was
 // replaced under the same id is not counted: boundTo fails that stale
 // exchange here with errExchangeSessionGone, as any other path that
 // finds it would.
@@ -723,8 +723,8 @@ func (e *initiatedSecureExchange) Reliable() bool {
 // of the previous message ends the send unsent with
 // [mrp.ErrMaxRetransmissionsReached] (or the ended exchange's error), and so
 // do the exchange's end and ctx's. Mirrors matter.js
-// packages/protocol/src/protocol/MessageExchange.ts:786 and :822-830 at
-// db021da0 (send sets #sentMessageToAck and does not return before its
+// packages/protocol/src/protocol/MessageExchange.ts:800 and :822-830 at
+// db91886c (send sets #sentMessageToAck and does not return before its
 // acknowledgement; a send while one is set throws, :701-705, which the
 // tracker's refusal keeps for a concurrent send —
 // [outboundReliableTracker.trackKickable]; the give-up rejects the
@@ -821,7 +821,7 @@ func (e *initiatedSecureExchange) Send(ctx context.Context, protocolID uint16, o
 			// transport's "retransmissions exhausted": the peer is lost
 			// on that session when the exchange never heard from it, as
 			// matter.js's send reports peerLost on a failed send
-			// (MessageExchange.ts:656-666, :674-681 at b25ed960) — the
+			// (MessageExchange.ts:656-666, :674-681 at db91886c) — the
 			// next connection to the peer runs a fresh CASE.
 			b.handleInitiatedPeerLoss(e.sessionID, e.exchangeID)
 		}
@@ -915,8 +915,8 @@ func (b *Bridge) receiveTimedOut(ex *initiatedSecureExchange) {
 
 // MaxPayloadSize implements [bdx.Exchange]: the channel's maximum less the
 // message overhead, as matter.js MessageExchange.maxPayloadSize computes
-// it (packages/protocol/src/protocol/MessageExchange.ts:465-469 at
-// db021da0) — over UDP [exchangeMaxPayloadSize], over a TCP connection the
+// it (packages/protocol/src/protocol/MessageExchange.ts:478-482 at
+// db91886c) — over UDP [exchangeMaxPayloadSize], over a TCP connection the
 // connection's largest message (tcp.Conn.MaxMessageSize,
 // MAX_TCP_MESSAGE_SIZE without the length prefix, TcpChannel.ts:37-41)
 // capped at the MaxTcpMessageSize the session's peer stated, less the same
@@ -934,8 +934,8 @@ func (e *initiatedSecureExchange) MaxPayloadSize() int {
 // ([initiatedSecureExchange.MaxPayloadSize]): the route's message limit
 // ([Bridge.connMessageLimit] — over TCP the connection's maximum bounded
 // by the peer's, matter.js MessageChannel.maxPayloadSize) less
-// MATTER_MESSAGE_OVERHEAD (packages/protocol/src/protocol/MessageExchange.ts:465-469
-// at db021da0), and [exchangeMaxPayloadSize] over UDP; never below that.
+// MATTER_MESSAGE_OVERHEAD (packages/protocol/src/protocol/MessageExchange.ts:478-482
+// at db91886c), and [exchangeMaxPayloadSize] over UDP; never below that.
 func (b *Bridge) invokeMaxPayloadSize(route net.Addr, sessionID datatype.SessionID) int {
 	size, ok := b.connMessageLimit(route, sessionID)
 	if !ok {

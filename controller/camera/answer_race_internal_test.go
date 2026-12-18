@@ -28,7 +28,7 @@ import (
 // is out, on the same CASE session, and the controller's served requestor
 // answers NOT_FOUND to an Answer for a session it does not hold yet
 // (cluster/camera Requestor.findSessionStrict, matter.js
-// WebRtcTransportRequestorServer.ts:170-182 at db021da0). These cases run
+// WebRtcTransportRequestorServer.ts:321-337 at db91886c). These cases run
 // the real requestor behind the session layer: the Answer is invoked on it
 // with the camera's CASE subject at the points of newSession the issue
 // names.

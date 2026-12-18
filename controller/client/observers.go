@@ -249,16 +249,16 @@ func (n *Node) OnDecommissioned(fn func(ctx context.Context)) (stop func()) {
 // cull of an expired commissionable node, or a
 // [Registry.CompleteCommissioning] that failed after the node was created
 // — once it closed; the registry no longer holds it. matter.js's Peers
-// carries a deleted observable of its own (node/client/Peers.ts:112 at
-// db021da0). It can run inside the registry's fabric operation (Erase, a
+// carries a deleted observable of its own (node/client/Peers.ts:118 at
+// db91886c). It can run inside the registry's fabric operation (Erase, a
 // leave): fn must not start a fabric operation of the same registry.
 func (n *Node) OnDeleted(fn func(ctx context.Context)) (stop func()) {
 	return ownSignal(&n.on.deleted, fn)
 }
 
 // OnCommissioned registers fn for the node's commissioning by the
-// registry — matter.js lifecycle.commissioned (CommissioningClient.ts:359
-// at db021da0), emitted after the record and settings are saved and
+// registry — matter.js lifecycle.commissioned (CommissioningClient.ts:373
+// at db91886c), emitted after the record and settings are saved and
 // before the node starts.
 func (n *Node) OnCommissioned(fn func(ctx context.Context)) (stop func()) {
 	return ownSignal(&n.on.commissioned, fn)
@@ -277,8 +277,8 @@ func (n *Node) OnConfigurationVersionChanged(fn func(ctx context.Context, ep *En
 // same name for every node the registry holds, ctx first and the node
 // second, now and later, with the
 // node first — what a host composes per node id (matter.js gives each
-// paired node its own events, packages/matter.js/src/device/PairedNode.ts:277-290
-// at db021da0). A node's own observers run before these.
+// paired node its own events, packages/matter.js/src/device/PairedNode.ts:279-292
+// at db91886c). A node's own observers run before these.
 
 // OnNodeEndpointInstalled is [Node.OnEndpointInstalled] for every node.
 func (r *Registry) OnNodeEndpointInstalled(fn func(ctx context.Context, n *Node, ep *Endpoint)) (stop func()) {

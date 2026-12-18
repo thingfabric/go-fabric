@@ -13,11 +13,11 @@
 // typed reads of the generated <cluster>def.StateFrom).
 //
 // It mirrors matter.js's CommissioningController
-// (packages/matter.js/src/CommissioningController.ts at 862ad75f): one
-// object owns one fabric and the nodes paired into it (:312), start brings
-// the stack up and connects the commissioned nodes (:847-866),
+// (packages/matter.js/src/CommissioningController.ts at db91886c): one
+// object owns one fabric and the nodes paired into it (:315), start brings
+// the stack up and connects the commissioned nodes (:859-878),
 // commissionNode discovers a node by its setup identifier and commissions
-// it with its passcode (:462-500), close tears it down (:803). matter.js
+// it with its passcode (:465-503), close tears it down (:815). matter.js
 // marks that class as the legacy surface of its controller, whose new
 // form is a ServerNode with the controller behaviour; the Go root keeps
 // the role's parts reachable ([Controller.Registry],
@@ -93,7 +93,7 @@ const DefaultVendorID datatype.VendorID = 0xFFF1
 // device that was found — that has the commissioner's own budgets
 // (commissioner.DefaultPASETimeout, commissioner.DefaultCASEConnectionTimeout
 // and the fail-safe), as matter.js's has: its commissionNode sets no
-// overall deadline (CommissioningController.ts:465-511 at db021da0), only
+// overall deadline (CommissioningController.ts:465-511 at db91886c), only
 // the discovery's timeout, three minutes unless the caller sets one — the
 // specification's minimum commissioning window, as a device that comes
 // from a factory reset or moves from BLE onto Wi-Fi or Thread may take
@@ -123,8 +123,8 @@ type Config struct {
 	// BLE scanner (controller/ble.Scanner) still holding its commissioning
 	// advertisement, say: matter.js's ScannerSet, which the commissioner
 	// walks after the commissioning steps succeeded
-	// (packages/protocol/src/peer/ControllerCommissioner.ts:321-341,
-	// :721-723 at db021da0). nil is none.
+	// (packages/protocol/src/peer/ControllerCommissioner.ts:339-359,
+	// :721-723 at db91886c). nil is none.
 	Scanners []CommissionedScanner
 	// Listen is the UDP address to listen on; "" is "[::]:0".
 	Listen string
@@ -160,7 +160,7 @@ type Config struct {
 	Node client.Config
 	// ManualStart leaves the commissioned nodes stopped when New returns;
 	// false starts each, as matter.js's start connects them unless
-	// autoConnect is false (CommissioningController.ts:878-880 at db021da0). A
+	// autoConnect is false (CommissioningController.ts:878-880 at db91886c). A
 	// program that only pairs, or reads once, sets it; so does one that
 	// observes its nodes from their start: it registers its observers on
 	// [Controller.Registry] (client.Registry.OnNode…) and then starts the
@@ -225,7 +225,7 @@ type Config struct {
 	// from the database. nil keeps the root key in the database.
 	// matter.js has no such seam: its CertificateAuthority keeps the key
 	// pair in its storage (packages/protocol/src/certificate/
-	// CertificateAuthority.ts:53, :169 at db021da0).
+	// CertificateAuthority.ts:53, :169 at db91886c).
 	CAKey crypto.Signer
 	// Advertise, when set, publishes our commissioner record
 	// (`_matterd._udp`) on the controller's UDP port until Close
@@ -236,7 +236,7 @@ type Config struct {
 	// throttles and MRP margins the peers' connections and exchanges use
 	// (client/peer NetworkProfiles; matter.js NetworkServer.State.profiles,
 	// packages/node/src/behavior/system/network/NetworkServer.ts:162-183,
-	// :254 at db021da0). nil keeps the defaults.
+	// :254 at db91886c). nil keeps the defaults.
 	Networks *NetworkProfiles
 	// OwnNetworkProfile is the profile of our own network, whose margin
 	// pads every exchange's sends: matter.js ownNetworkProfileId
@@ -606,7 +606,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	}
 	// One resumption record per peer, kept in the database: a controller
 	// restarted resumes with a node instead of a full CASE (review II,
-	// R2-P5-port-06, F-db021da0-19). The records hang on the controller's
+	// R2-P5-port-06, F-db91886c-19). The records hang on the controller's
 	// own fabric row, which ensureFabricRow settled above, before the
 	// socket opened and before the peer set and the CASE responder below
 	// read the table.
@@ -888,7 +888,7 @@ func (c *Controller) openNetwork(ctx context.Context, listen string, l *UDPListe
 	mgr := c.mgr // bound here: Close clears c.mgr while Serve runs
 	// A secure session's datagrams are handled in arrival order
 	// (message.SessionOrderKey), as the node's are: matter.js runs one
-	// unawaited chain per datagram (ExchangeManager.ts:661 at db021da0) and
+	// unawaited chain per datagram (ExchangeManager.ts:670 at db91886c) and
 	// its runtime finishes the earlier datagram's non-I/O continuation
 	// before the next I/O callback (a runtime property); chip dispatches
 	// run-to-completion on its one thread (ExchangeMgr.cpp:295-302 at
@@ -1179,7 +1179,7 @@ func (c *Controller) BorderRouters() *BorderRouterRegistry {
 // Registry is the registry of the paired nodes: Commissioned lists them,
 // Get finds one by id, and its OnNode… registrations observe every node's
 // events (matter.js gives each paired node its own events,
-// packages/matter.js/src/device/PairedNode.ts:277-290 at db021da0,
+// packages/matter.js/src/device/PairedNode.ts:279-292 at db91886c,
 // attributeChanged and eventTriggered among them). A registration sees
 // the events from the moment it is made; [Config].ManualStart says how to
 // see a node's from its start. A seam of the role
@@ -1237,7 +1237,7 @@ func (c *Controller) Fabric() *Fabric { return c.fabric }
 // registry (its own node on a known address, say) adds it here
 // (peer.Set.AddKnownPeer) and reaches it with
 // Commissioner().Interaction. A seam of the role — matter.js's node
-// peers (packages/node/src/node/client/Peers.ts:93 at db021da0).
+// peers (packages/node/src/node/client/Peers.ts:99 at db91886c).
 // Nil once Close has begun.
 func (c *Controller) Peers() *PeerSet {
 	st, _ := c.open()
@@ -1289,8 +1289,8 @@ type PairOptions struct {
 	// supplies the passcode; its discriminator is not checked. Mirrors
 	// matter.js MatterController.commission, which commissions a
 	// discovery's knownAddress through Peers.forDescriptor({addresses})
-	// without a scan (packages/matter.js/src/MatterController.ts:539-565 at
-	// db021da0; the option is CommissioningController.ts:292). Address
+	// without a scan (packages/matter.js/src/MatterController.ts:539-566 at
+	// db91886c; the option is CommissioningController.ts:292). Address
 	// and BLE together are [ErrConfiguration].
 	Address *net.UDPAddr
 	// WiFi and Thread are the operational network the commissioning
@@ -1405,8 +1405,8 @@ type PairOptions struct {
 
 // PairingStep is one report of [PairOptions].Progress: the step's
 // number, sub-step and name — matter.js's step names verbatim
-// (packages/protocol/src/peer/ControllerCommissioningFlow.ts:536-656 at
-// db021da0), so a UI can show them, "Discovery" 2.1 and "PASE" 2.2,
+// (packages/protocol/src/peer/ControllerCommissioningFlow.ts:565-685 at
+// db91886c), so a UI can show them, "Discovery" 2.1 and "PASE" 2.2,
 // this module's names for the steps before matter.js's flow, and
 // "Subscribe" 21.1, its name for the node's start after it (the initial
 // read and the default subscription) — its
@@ -1438,7 +1438,7 @@ const (
 // [PairOptions].SearchTimeout replaces the search's bound. With [PairOptions].BLE the device is found over BLE and
 // commissioned over BTP; with [PairOptions].Address it is dialled at that
 // address without discovery. Mirrors CommissioningController.commissionNode
-// (CommissioningController.ts:465-511 at db021da0), whose discovery takes
+// (CommissioningController.ts:465-511 at db91886c), whose discovery takes
 // BLE when the options name a BLE capability (discoveryCapabilities,
 // :283-286).
 //
@@ -1678,7 +1678,7 @@ func (c *Controller) pairOptions(passcode uint32, channel commissioner.Channel, 
 // Peers.forDescriptor does for a descriptor of addresses only
 // (RemoteDescriptor.is matches nothing on an absent identifier,
 // packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts:37-50
-// at db021da0) — and what [PairOptions].Address pairs. An address without
+// at db91886c) — and what [PairOptions].Address pairs. An address without
 // an IP or a port is [ErrConfiguration].
 func DeviceAt(addr *net.UDPAddr) (client.Device, error) {
 	if addr == nil {

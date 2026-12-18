@@ -33,7 +33,7 @@ import (
 // or the one a [DefinitionFormer] gives.
 //
 // Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:717-733
-// at b25ed960 (completeResponse in invokeCommand, the same function that
+// at db91886c (completeResponse in invokeCommand, the same function that
 // holds the request, :671-705; the response validated as `data ?? {}`,
 // :624-625; a failure a FailureError).
 func CheckResponse(ctx context.Context, def *spec.Cluster, features uint32, cmdID datatype.CommandID, request, response any, peers Siblings) error {

@@ -242,7 +242,7 @@ func (c *Controller) initiated(s *exchange.Session) bool {
 
 // armerObserver sees the report sessions the reboot armer is fed — a test
 // seam (export_ota_test.go), as matter.js's OtaTest listens on
-// ClientSubscriptions.reportStarted (OtaTest.ts:919-921 at db021da0). It
+// ClientSubscriptions.reportStarted (OtaTest.ts:1091-1093 at db91886c). It
 // observes only; nil in production.
 type armerObserver struct {
 	ReportStarted func(s peer.ArmerSession)
@@ -257,7 +257,7 @@ func (c *Controller) sessionAdded(s *exchange.Session) {
 }
 
 // reportStarted feeds a report's session to the armer
-// (RebootResubscribeArmer.ts:77, :179-193 at b25ed960).
+// (RebootResubscribeArmer.ts:77, :179-193 at db91886c).
 func (c *Controller) reportStarted(_ context.Context, s *exchange.Session) {
 	if c.armer != nil {
 		as := armerSession{s: s, c: c}

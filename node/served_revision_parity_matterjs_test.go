@@ -47,7 +47,7 @@ import (
 // (contract.ClusterServer.MatterWrite, review II owner decision 78): a server
 // without it advances its cluster's DataVersion and reports the written
 // attribute after every successful write, an unchanged one included,
-// where matter.js changes nothing (Datasource.ts:1456-1457 at db021da0).
+// where matter.js changes nothing (Datasource.ts:1672-1673 at db91886c).
 // OperationalCredentials is the one exception: every write to it is
 // refused, so no verdict is ever asked for.
 func TestServedClusterRevisionAndFeatureMap(t *testing.T) {

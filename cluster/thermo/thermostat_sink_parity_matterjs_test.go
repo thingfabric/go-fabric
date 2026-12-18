@@ -82,7 +82,7 @@ func sinkStatus(t *testing.T, err error) contract.Status {
 // TestSinkRefusalKeepsTheStoredSetpoint: a refused occupied-setpoint write
 // answers FAILURE and stores nothing — matter.js refuses in
 // occupied*Setpoint$Changing, before the state changes
-// (ThermostatServer.ts:594-601 at db021da0).
+// (ThermostatServer.ts:1076-1083 at db91886c).
 func TestSinkRefusalKeepsTheStoredSetpoint(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{err: errors.New("radio timeout")}
@@ -177,8 +177,8 @@ func TestSinkNotCalledForLimitsOrRefusedWrites(t *testing.T) {
 
 // TestSetpointRaiseLowerGoesThroughTheSink: Both on a HEAT+COOL thermostat
 // is one Sink call — the cooling setpoint as the primary, the heating
-// setpoint its companion (matter.js ThermostatServer.ts:219-220 at
-// db021da0 assigns cooling first); a single-mode command is one call with
+// setpoint its companion (matter.js ThermostatServer.ts:440-441 at
+// db91886c assigns cooling first); a single-mode command is one call with
 // no companions; a refusal stores neither.
 func TestSetpointRaiseLowerGoesThroughTheSink(t *testing.T) {
 	t.Parallel()
@@ -223,9 +223,9 @@ func TestSetpointRaiseLowerGoesThroughTheSink(t *testing.T) {
 
 // TestUnchangedValueDoesNotCallTheSink: a write of the stored SystemMode
 // or setpoint, and a SetpointRaiseLower that moves nothing, answer SUCCESS
-// without the Sink — matter.js Datasource.ts:1476-1481 notes no change for
+// without the Sink — matter.js Datasource.ts:1692-1697 notes no change for
 // an equal value on commit and :1203-1213 with :1405-1408 fires $Changing
-// only for changed fields (db021da0).
+// only for changed fields (db91886c).
 // A cooling-only Both moves one setpoint, which travels alone.
 func TestUnchangedValueDoesNotCallTheSink(t *testing.T) {
 	t.Parallel()
@@ -323,8 +323,8 @@ func TestInboundSystemModeTheSelectionCannotServe(t *testing.T) {
 // TestSetpointRaiseLowerKeepsTheDeadband: Heat or Cool on an AUTO
 // thermostat moves the other setpoint along when the deadband would be
 // violated — one Sink call, cooling primary, heating companion — and
-// leaves it alone otherwise. Mirrors matter.js ThermostatServer.ts:229-269
-// (0ceb202d).
+// leaves it alone otherwise. Mirrors matter.js ThermostatServer.ts:450-490
+// (db91886c).
 func TestSetpointRaiseLowerKeepsTheDeadband(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{}

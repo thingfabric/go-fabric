@@ -3,9 +3,9 @@
 
 package interaction_test
 
-// Ports of matter.js at db021da0, by meaning, of the cases about the
+// Ports of matter.js at db91886c, by meaning, of the cases about the
 // batcher of single commands (ClientInteraction.#invokeWithBatching,
-// packages/protocol/src/action/client/ClientInteraction.ts:744-1005):
+// packages/protocol/src/action/client/ClientInteraction.ts:753-1014):
 // packages/node/test/node/ClientInvokeTest.ts (the batcher, its bypasses,
 // per-request options, lanes per network, close and abort) and
 // packages/protocol/test/action/client/ClientInteractionInvokeTest.ts (the
@@ -332,7 +332,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 			{"batchDuration false", interaction.InvokeOptions{NoBatch: true, ExpectedProcessingTime: 90 * time.Second}},
 			{"interactionModelRevision", interaction.InvokeOptions{InteractionModelRevision: im.MatterInteractionModelRevision - 1}},
 			{"delayReportData", interaction.InvokeOptions{DelayReportData: &im.DelayReportData{}}},
-			// ClientInvokeTest.ts:558 at b25ed960 (#4928); the rig's provider is
+			// ClientInvokeTest.ts:559 at db91886c (#4928); the rig's provider is
 			// bound to its session, which the option does not change.
 			{"requireExistingSession", interaction.InvokeOptions{ClientRequest: interaction.ClientRequest{RequireExistingSession: true}}},
 			// Go only: ResponseArrived has no matter.js counterpart (issue 464).
@@ -741,7 +741,7 @@ func TestInvokeBatcherCloseParity(t *testing.T) {
 }
 
 // TestInvokeNetworkParity covers ClientInvokeTest.ts's network propagation
-// cases (:417-541 at 862ad75f): the network of an invoke reaches the
+// cases (:417-541 at db91886c): the network of an invoke reaches the
 // exchange on the direct, the batched and the split path. matter.js spies
 // NetworkProfiles.select (:421-436); the provider here records the network
 // of every exchange it initiates (interaction.RecordNetworks), the

@@ -13,8 +13,8 @@ import (
 // TestCpMaxParity: a string constraint with a codepoint bound ("max
 // 128{32}", Actions ActionStruct.Name) refuses more codepoints than it
 // states after the length check, as matter.js
-// packages/node/src/behavior/state/validation/constraint.ts:213-232 at
-// db021da0 does (W3-clugen-02).
+// packages/node/src/behavior/state/validation/constraint.ts:217-236 at
+// db91886c does (W3-clugen-02).
 func TestCpMaxParity(t *testing.T) {
 	t.Parallel()
 	inst := &Elements{def: &spec.Cluster{Name: "T"}}

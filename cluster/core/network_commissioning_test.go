@@ -232,7 +232,7 @@ func TestNetcomm_WriteInterfaceEnabled_False(t *testing.T) {
 // changes InterfaceEnabled advances the cluster's DataVersion once and
 // reports Networks, whose Connected follows it; an unchanged write does
 // neither. Mirrors matter.js packages/node/src/behavior/state/managed/
-// Datasource.ts:1446-1457 at db021da0 (a commit that changed a value calls
+// Datasource.ts:1662-1673 at db91886c (a commit that changed a value calls
 // advanceVersion), the server being the generated class
 // (NetworkCommissioningServer.ts:18).
 func TestNetcomm_WriteInterfaceEnabled_AdvancesDataVersion(t *testing.T) {

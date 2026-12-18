@@ -211,10 +211,10 @@ func (s *ColorControlServer) write(ctx context.Context, ct ccdef.ColorTemperatur
 // attributes that differ between prev and next, from origin. The change
 // listeners see all of them at once, as matter.js's change observers do
 // — the Datasource queues each committed change's notification with its
-// session (Datasource.ts:1486-1492 at db021da0), and a QuietEvent's own
+// session (Datasource.ts:1702-1708 at db91886c), and a QuietEvent's own
 // observers are not throttled (Events.ts:269-296, the throttle is its
 // `online` view); on the wire the "Q" attributes follow their quieter
-// rules (ServerBehaviorBacking.ts:253-261) — a quieter report it defers
+// rules (ServerBehaviorBacking.ts:258-266) — a quieter report it defers
 // carries the origin of the last change before it — and the rest go at
 // once. tx is the host set the change is a part of (internal/changetx),
 // nil outside one: inside one it is told when the set closes tx, the

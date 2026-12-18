@@ -95,7 +95,7 @@ type ReadRequest struct {
 // MarshalTLV encodes r at the top level (always anonymous tag) as a
 // client sends it. Mirrors matter.js
 // packages/types/src/protocol/messages/TlvReadRequest.ts:19-35 at
-// b25ed960 with the request action/request/Read.ts:40-89 builds: the
+// db91886c with the request action/request/Read.ts:40-89 builds: the
 // optional lists — AttributeRequests (0), EventRequests (1), EventFilters
 // (2) — when the request has them, IsFabricFiltered (3) always,
 // DataVersionFilters (4) when it has them, and InteractionModelRevision
@@ -292,7 +292,7 @@ func readAttributePathFields(dec *tlv.Decoder) (ConcreteAttributePath, error) {
 // member of any other tag refuses the path ([contextMember]): the path is
 // a TlvTaggedList (TlvAttributePath.ts:19), the same ObjectSchema as
 // TlvObject (packages/types/src/tlv/TlvObject.ts:381-382), whose decoder
-// refuses a profile and an anonymous tag (:205-214 at db021da0; review
+// refuses a profile and an anonymous tag (:205-214 at db91886c; review
 // II, R2-P6-wire-0504, Fable's read of sub round 1, H-5).
 func readAttributePathField(dec *tlv.Decoder, el tlv.Element, p *ConcreteAttributePath) error {
 	if err := contextMember(el); err != nil {
@@ -437,8 +437,8 @@ func (r ReportData) MarshalTLV(enc *tlv.Encoder, valueWriter AttributeValueWrite
 	// Each report array is written only when it has an entry: a
 	// keep-alive, an event-only report and an empty read response carry no
 	// attributeReports field. Mirrors matter.js
-	// packages/protocol/src/interaction/InteractionMessenger.ts:490-491 at
-	// db021da0 (`attributeReports: undefined, eventReports: undefined`),
+	// packages/protocol/src/interaction/InteractionMessenger.ts:491-492 at
+	// db91886c (`attributeReports: undefined, eventReports: undefined`),
 	// :764-767 and :782-785 (an array is created with its first entry) and
 	// :512-513 (both deleted once a chunk went out) — for every message
 	// sendDataReport sends, the read response, the priming report and the
@@ -467,8 +467,8 @@ func (r ReportData) MarshalTLV(enc *tlv.Encoder, valueWriter AttributeValueWrite
 	// declares this as a TlvOptionalField that ServerSubscription always
 	// fills with a concrete value: `false` for every ongoing report, the
 	// keep-alive included
-	// (packages/node/src/node/server/ServerSubscription.ts:914, :928 at
-	// db021da0). Apple Home's IM layer treats an absent SuppressResponse
+	// (packages/node/src/node/server/ServerSubscription.ts:952, :928 at
+	// db91886c). Apple Home's IM layer treats an absent SuppressResponse
 	// differently from an explicit `false` — without the
 	// field the controller answers with only a Standalone MRP-ACK and never
 	// emits the StatusResponse the spec §10.6.4.1 mandates for
@@ -606,7 +606,7 @@ func HandleReadRequest(ctx context.Context, d Dispatcher, subject contract.Subje
 	// A plain (non-subscribe) Read's ReportData carries SuppressResponse=true:
 	// the controller answers the final chunk with only a Standalone MRP-Ack, not
 	// an IM StatusResponse. Mirrors matter.js
-	// packages/node/src/node/server/InteractionServer.ts:358-363, :383-389 at db021da0
+	// packages/node/src/node/server/InteractionServer.ts:358-363, :383-389 at db91886c
 	// (handleReadRequest returns `dataReport: { suppressResponse: true }`) and
 	// chip src/app/ReadHandler.cpp:333 at 6170af84 (`responseExpected = IsType(Subscribe) ||
 	// aMoreChunks` → false on a read's final chunk). The chunker propagates this
@@ -751,7 +751,7 @@ func buildEventReports(paths []ConcreteEventPath, log *EventLog, filters []Event
 // the result directly ([ConcreteEventPath.Matches] does not look at the
 // node). Mirrors matter.js
 // packages/protocol/src/action/server/EventReadResponse.ts:138-140 and
-// :159-162 at db021da0 (#addWildcard / #addConcrete: a path naming
+// :159-162 at db91886c (#addWildcard / #addConcrete: a path naming
 // another node registers nothing), the node id per DataResponse.ts:57-62;
 // the attribute paths' twin is [AttributeExpansion] (review II,
 // R2-P4-imread-07).
@@ -907,7 +907,7 @@ func (a EventReadAuthorizer) allowsAt(ctx context.Context, endpoint datatype.End
 //	record whose fabric cannot be positively matched to the accessing fabric
 //	is never disclosed. Mirrors matter.js
 //	packages/protocol/src/action/server/EventReadResponse.ts:79, :331 and
-//	:344-352 at db021da0 — #accessingFabricIndex = session.fabric ??
+//	:344-352 at db91886c — #accessingFabricIndex = session.fabric ??
 //	NO_FABRIC, and for an event whose limits are fabric-sensitive
 //	#readAllowedEvents skips a record whose payload.fabricIndex differs; the
 //	file has no auth-mode exception.
@@ -991,7 +991,7 @@ func eventPayloadFabricIndex(payload any) (datatype.FabricIndex, bool) {
 // MaxReadPaths is the hard acceptance ceiling for paths (attribute and
 // event paths counted together) in a single Read or Subscribe
 // interaction. Mirrors matter.js
-// packages/node/src/node/server/InteractionServer.ts:90-94 at db021da0
+// packages/node/src/node/server/InteractionServer.ts:90-94 at db91886c
 // (MAX_READ_PATHS / MAX_SUBSCRIBE_PATHS = 10 000, the upper bound of the
 // CapabilityMinimaStruct field constraints); a request beyond it is
 // answered with PathsExhausted (:375-381, :635-641).
@@ -1012,7 +1012,7 @@ func isGlobalAttributeID(attrID datatype.AttributeID) bool {
 // Returns StatusInvalidAction on the first offending path, StatusPathsExhausted
 // when the request names more than [MaxReadPaths] paths in total, else
 // StatusSuccess. Mirrors a Read's order in matter.js
-// packages/node/src/node/server/InteractionServer.ts at db021da0:
+// packages/node/src/node/server/InteractionServer.ts at db91886c:
 // validateReadPaths (:138-141, over validateReadAttributesPath :118-128 and
 // validateReadEventPath :130-136; #3926) at :373, then the path-count
 // ceiling (:375-381). The read dispatcher runs this before building any

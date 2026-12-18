@@ -171,7 +171,7 @@ func NewDescriptor(cfg DescriptorConfig) (*Descriptor, error) {
 
 // dedupeDeviceTypes returns a copy of deviceTypes in which every device
 // type ID appears once, in the order of its first entry and at that
-// entry's revision. Mirrors matter.js 0ceb202d packages/node/src/behaviors/
+// entry's revision. Mirrors matter.js db91886c packages/node/src/behaviors/
 // descriptor/DescriptorServer.ts:91-111 (addDeviceTypes: `if
 // (existingDeviceType.deviceType === newDeviceType.deviceType) continue
 // nextInput` at :104-108 — "A device type that is already listed keeps its

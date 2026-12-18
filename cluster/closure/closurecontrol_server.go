@@ -876,7 +876,7 @@ func nullablePtr[T any](v *T) *spec.Nullable[T] {
 var errorListMax = int(closuredef.Definition.Attribute(closuredef.AttrCurrentErrorList).Constraint.Max.Int)
 
 // secureLocked derives SecureState (matter.js closure-control.element.ts:135-138
-// at b25ed960) by the rules of closure-control.resource.ts:483-501 (Position
+// at db91886c) by the rules of closure-control.resource.ts:483-501 (Position
 // FullyClosed with Positioning, :488-489; Latch true with MotionLatching,
 // :491; true, false and null, :495-501):
 // unknown while the position is, false away from FullyClosed, and at

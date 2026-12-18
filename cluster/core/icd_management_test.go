@@ -431,7 +431,7 @@ func TestICDManagementRefusals(t *testing.T) {
 // "16" constraint on RegisterClient and UnregisterClient so that "a
 // malformed key fails #assertMayModify's byte comparison rather than being
 // rejected with ConstraintError before the handler runs"
-// (IcdManagementServer.ts:59-74 at db021da0): an Administrator's key is
+// (IcdManagementServer.ts:59-74 at db91886c): an Administrator's key is
 // ignored, a Manage caller's mismatch is FAILURE (:756-763). The generated
 // decoder used to answer CONSTRAINT_ERROR for both (W3-clusec-06); the
 // stored Key keeps its bound.
@@ -470,7 +470,7 @@ func TestICDVerificationKeyLengthIsTheHandlersToJudge(t *testing.T) {
 // UserActiveModeTrigger feature, UserActiveModeTriggerInstruction is in
 // AttributeList and readable only when the host gave an instruction.
 // Mirrors matter.js packages/model/src/standard/elements/
-// icd-management.element.ts:62-65 at db021da0 (conformance "desc", no
+// icd-management.element.ts:62-65 at db91886c (conformance "desc", no
 // default) and packages/node/src/behavior/cluster/ValidatedElements.ts:
 // 247-279 (an attribute whose state holds no value, :252, is not an element
 // of the endpoint).
@@ -500,10 +500,10 @@ func TestICDManagementInstructionServedOnlyWhenSet(t *testing.T) {
 // CONSTRAINT_ERROR and registers nothing, an existing entry included.
 // matter.js does not refuse the value in the request (its request schema
 // holds an enum to its type only, packages/types/src/tlv/TlvOfModel.ts:221-223
-// at db021da0); the refusal comes when the entry enters the
+// at db91886c); the refusal comes when the entry enters the
 // RegisteredClients state (IcdManagementServer.ts:572-583,
-// ListManager.ts:379-386 and :428-432, the enum validator
-// packages/node/src/behavior/state/validation/ValueValidator.ts:167-179:
+// ListManager.ts:367-374 and :428-432, the enum validator
+// packages/node/src/behavior/state/validation/ValueValidator.ts:162-183:
 // Status.ConstraintError).
 func TestICDRegisterClientHoldsClientTypeToItsEnum(t *testing.T) {
 	t.Parallel()

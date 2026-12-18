@@ -42,7 +42,7 @@ type Snapshot struct {
 	// (packages/node/src/storage/server/ServerEndpointStores.ts:33-45
 	// load, :109-130 assignNumber;
 	// packages/node/src/node/server/ServerEndpointInitializer.ts:59-65
-	// eraseDescendant, :67-69 deactivateDescendant at db021da0). The
+	// eraseDescendant, :67-69 deactivateDescendant at db91886c). The
 	// owner erases a number with [Store.RemoveEndpoint].
 	Endpoints []Spec
 }
@@ -260,7 +260,7 @@ type Endpoint struct {
 	// DataVersion trackers and keeps the key's controller-written state
 	// ([keyState]). Mirrors matter.js
 	// packages/node/src/behavior/state/managed/Datasource.ts:763 at
-	// b25ed960 (version sampled once per Datasource, bound to the
+	// db91886c (version sampled once per Datasource, bound to the
 	// behavior's lifetime) / :1672-1673 (increment per committed change,
 	// advanceVersion :856-865). The root and
 	// the Aggregator an [Assembler] builds carry its own root and
@@ -758,7 +758,7 @@ func (e *Endpoint) ClusterDataVersion(clusterID datatype.ClusterID) datatype.Dat
 // BumpClusterDataVersion advances the per-(endpoint, cluster)
 // DataVersion after a state change so DataVersionFilters miss and
 // subscribers receive the fresh value. Mirrors matter.js
-// Datasource.ts:690-699 at db021da0 (advanceVersion), which a commit that
+// Datasource.ts:856-865 at db91886c (advanceVersion), which a commit that
 // changed a property calls once (:1456-1457); past 0xFFFF_FFFF it wraps to
 // 0 there (:696-698), and so does the tracker
 // ([contract.DataVersionTracker.Bump]).

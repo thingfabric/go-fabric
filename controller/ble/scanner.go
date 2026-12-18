@@ -25,7 +25,7 @@ import (
 // Timing of the scanner. Mirrors matter.js
 // packages/protocol/src/common/BleScanner.ts:92-115 (STALE_ENTRY_AGE,
 // RECORD_MAX_AGE) and the default discovery timeout of
-// findCommissionableDevices (:543-546) at db021da0.
+// findCommissionableDevices (:543-546) at db91886c.
 const (
 	// StaleEntryAge is the silence after which a record is dropped once
 	// its service data arrives from another address, and after which it

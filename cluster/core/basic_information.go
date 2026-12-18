@@ -928,7 +928,7 @@ func (b *BasicInformation) RestoreNodeLabel(s string) error {
 // shortenStored cuts a stored string attribute's value to its numeric
 // maximum in UTF-8 bytes, between two runes, and warns when it cut — as
 // matter.js's datasource does with a stored value at load
-// (Datasource.ts:149-165 at b25ed960; a bound that is not a numeric
+// (Datasource.ts:149-165 at db91886c; a bound that is not a numeric
 // maximum leaves the value, :150-153). NodeLabel and Location are not
 // secret in the model, so the warning shows both values, as matter.js's
 // does for a value outside a secret container.

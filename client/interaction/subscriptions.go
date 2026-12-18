@@ -51,8 +51,8 @@ type SubscriptionsConfig struct {
 // user-facing subscriptions, the peer subscriptions by (peer,
 // subscription id) the inbound reports are routed by, and the liveness
 // timer. One serves a controller (one exchange manager). It is matter.js
-// ClientSubscriptions (packages/protocol/src/action/client/subscription/ClientSubscriptions.ts:34-278
-// at db021da0). It is safe for concurrent use.
+// ClientSubscriptions (packages/protocol/src/action/client/subscription/ClientSubscriptions.ts:34-281
+// at db91886c). It is safe for concurrent use.
 type Subscriptions struct {
 	clock         clock.Clock
 	log           *slog.Logger
@@ -184,7 +184,7 @@ func (r *Subscriptions) addActive(s *Subscription) {
 // A subscription the peer granted an id another one of ours still holds
 // displaces it, and the displaced one is closed — a sustained one then
 // re-establishes. Ahead of matter.js, which replaces the entry silently
-// (ClientSubscriptions.ts:140 at db021da0) and so leaves the displaced
+// (ClientSubscriptions.ts:140 at db91886c) and so leaves the displaced
 // one outside the liveness timer, where neither a report nor a timeout
 // reaches it; connectedhomeip arms a liveness timer per subscription, so
 // one that loses its id to a newer one still ends
@@ -238,7 +238,7 @@ func (r *Subscriptions) CloseForPeer(addr exchange.PeerAddress) {
 
 // Delete unregisters a subscription; the liveness timer stops once no
 // peer subscription remains. Mirrors matter.js ClientSubscriptions.delete
-// (ClientSubscriptions.ts:173-187 at b25ed960, the stop :184-186).
+// (ClientSubscriptions.ts:173-187 at db91886c, the stop :184-186).
 func (r *Subscriptions) Delete(s *Subscription) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -374,7 +374,7 @@ type Subscription struct {
 	timeoutAt           time.Time
 	isClosed            bool
 	// compactPriming is PeerSubscription's #compactPriming
-	// (PeerSubscription.ts:20, :30, :40 at b25ed960): the subscribe
+	// (PeerSubscription.ts:20, :30, :40 at db91886c): the subscribe
 	// request is estimated to prime with little data ([primesCompactly]),
 	// standing in for the request that would replace the subscription.
 	compactPriming bool

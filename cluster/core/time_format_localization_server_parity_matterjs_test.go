@@ -330,7 +330,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 
 	// Go's own (decision 358, BD-Matter-Localization-ConfiguredStartValueRefused):
 	// matter.js takes its detected hour format for an unset one
-	// (TimeFormatLocalizationServer.ts:18-20 at b25ed960) and its detected
+	// (TimeFormatLocalizationServer.ts:18-20 at db91886c) and its detected
 	// calendar for an unset one with an empty list (:24-28); detection is
 	// the host's, so both are refused.
 	t.Run("refuses an unset HourFormat", func(t *testing.T) {

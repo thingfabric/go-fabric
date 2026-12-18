@@ -96,7 +96,7 @@ type Subscription struct {
 	pendingDirty  map[im.ConcreteAttributePath]struct{}
 	// owedPaths are the attribute paths of a failed update
 	// ([Subscription.RequeueAttributes]): owed to the next report, which
-	// they do not ask for (review II, F-db021da0-3).
+	// they do not ask for (review II, F-db91886c-3).
 	owedPaths map[im.ConcreteAttributePath]struct{}
 	// failedUpdates counts the requeues of failed updates: a flush that
 	// waited for a report in flight sees whether it failed. An aborted
@@ -180,7 +180,7 @@ func (s *Subscription) markDirty(path im.ConcreteAttributePath) {
 // Caller must hold s.mu.
 //
 // Mirrors matter.js's `#determineSendingIntervals` formula in
-// `packages/node/src/node/server/ServerSubscription.ts:270-292` at db021da0
+// `packages/node/src/node/server/ServerSubscription.ts:273-295` at db91886c
 //
 //	sendInterval = maxInterval / 2           // ideally half
 //	if sendInterval < 60 s:
@@ -201,8 +201,8 @@ func (s *Subscription) markDirty(path im.ConcreteAttributePath) {
 // Randomisation window (by-design):
 // matter.js adds `subscriptionRandomizationWindow * Math.random()` to
 // the max interval the send interval is taken from
-// (`packages/node/src/node/server/ServerSubscription.ts:326-343` at
-// db021da0, the term at :338; the send interval at :278) to
+// (`packages/node/src/node/server/ServerSubscription.ts:329-346` at
+// db91886c, the term at :338; the send interval at :278) to
 // distribute heartbeat traffic across a fleet of subscriptions that
 // share the same JS event loop. chip (`src/app/ReadHandler.cpp:769`)
 // does NOT apply any randomisation — it uses the negotiated
@@ -250,7 +250,7 @@ func (s *Subscription) sendIntervalLocked() time.Duration {
 	}
 	// Final clamp: never below the requested MinIntervalFloor
 	// (commissioner-side rate limit) and never below matter.js's minimum
-	// interval of 2 s (ServerSubscription.ts:285-290 at db021da0,
+	// interval of 2 s (ServerSubscription.ts:288-293 at db91886c,
 	// #determineSendingIntervals; review II, R2-P4-imread-11).
 	floor := time.Duration(s.MinIntervalFloor) * time.Second
 	if send < floor {
@@ -264,7 +264,7 @@ func (s *Subscription) sendIntervalLocked() time.Duration {
 
 // minGrantedIntervalSeconds is the shortest MaxInterval a subscription is
 // granted and the shortest interval its reports are sent at: matter.js
-// packages/node/src/node/server/ServerSubscription.ts:73 at db021da0,
+// packages/node/src/node/server/ServerSubscription.ts:72 at db91886c,
 // MIN_INTERVAL = Seconds(2).
 const minGrantedIntervalSeconds = 2
 
@@ -347,7 +347,7 @@ func (s *Subscription) touchLastReport(now time.Time) {
 // it is reportable only from then (:120-125), a dirty handler inside the
 // floor is scheduled for its end (ReportSchedulerImpl.cpp:190-204), and an
 // urgent event waits too (reporting/Engine.cpp:1234). Owner decision 144
-// keeps chip's floor (review II, F-db021da0-4, R2-P6-par-0779).
+// keeps chip's floor (review II, F-db91886c-4, R2-P6-par-0779).
 func (s *Subscription) EndPriming(now time.Time) {
 	s.mu.Lock()
 	s.priming = false
@@ -363,7 +363,7 @@ func (s *Subscription) EndPriming(now time.Time) {
 // fired while the subscription was priming and was read into that report
 // is not owed again: what is owed starts after latest, and nothing is
 // owed when no later event fired. Mirrors matter.js
-// packages/node/src/node/server/ServerSubscription.ts:431-437 at db021da0
+// packages/node/src/node/server/ServerSubscription.ts:435-441 at db91886c
 // (activate: the outstanding number corrected to the latest seeded one
 // plus one, or cleared — "We already sent out the latest event number").
 // A priming report that carried no event does not call it. Review II,
@@ -426,7 +426,7 @@ type dueWork struct {
 // event.
 //
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts at
-// db021da0:
+// db91886c:
 //
 //   - A report is asked for by an attribute change (:380-382) or by an
 //     event an urgent path of the subscriber covers (:396-398); an event
@@ -511,7 +511,7 @@ func (s *Subscription) drainLocked(now time.Time, src EventSource, flush, resend
 // deferral's end lets through.
 //
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts
-// :569-577 at b25ed960 (sentOn !== this.session: #requeueUpdate,
+// :569-577 at db91886c (sentOn !== this.session: #requeueUpdate,
 // #keepAliveOwed ||= !onlyWithData, #sendNextUpdateImmediately, no error
 // count) and :612-624 (the loop sends the next update at once unless
 // #deferredUntil holds it, onlyWithData = !#keepAliveOwed).
@@ -558,8 +558,8 @@ func (s *Subscription) moveTo(sessionID datatype.SessionID) {
 //
 // matter.js builds every update by running the subscription's request
 // through AttributeSubscriptionResponse with the changed paths as a filter
-// (packages/node/src/node/server/ServerSubscription.ts:860-868 at
-// db021da0): the request's paths in order
+// (packages/node/src/node/server/ServerSubscription.ts:898-906 at
+// db91886c): the request's paths in order
 // (packages/protocol/src/action/server/AttributeReadResponse.ts:88-100),
 // each walked as the priming report walks it — a deterministic order, the
 // priming report's (review II, R2-P4-imread-10).
@@ -614,7 +614,7 @@ func (s *Subscription) requestPathIndex(p im.ConcreteAttributePath) int {
 // queueEvent records that the event numbered number is owed to the
 // subscriber: it lowers the watermark to number and, when urgent — an
 // urgent path of the subscriber covers the event — asks for a report.
-// Mirrors matter.js ServerSubscription.ts:385-399 at db021da0
+// Mirrors matter.js ServerSubscription.ts:388-402 at db91886c
 // (#handleAddedEvents: the number is kept for every event, :392-394, and
 // #prepareDataUpdate runs only for an urgent one, :396-398); the minimum
 // rather than the first number keeps a firing that lost a race to a later
@@ -642,7 +642,7 @@ func (s *Subscription) queueEvent(number datatype.EventNumber, urgent bool) {
 
 // eventUrgency reports whether one of the subscription's event paths
 // covers path, and whether one that does is urgent. Mirrors matter.js
-// ServerSubscription.ts:401-409 at db021da0 (#sendEventUrgently: some
+// ServerSubscription.ts:404-412 at db91886c (#sendEventUrgently: some
 // request path with isUrgent whose endpoint, cluster and event are each
 // absent or equal to the event's); the event's priority is not read.
 func (s *Subscription) eventUrgency(path im.ConcreteEventPath) (selected, urgent bool) {
@@ -663,14 +663,14 @@ func (s *Subscription) eventUrgency(path im.ConcreteEventPath) (selected, urgent
 // them could not be sent. The events are owed, not due: they leave with
 // the next report another cause starts — a change, an urgent event, the
 // send interval — as [Subscription.RequeueAttributes]'s paths do.
-// Mirrors matter.js at db021da0: after a failed update it puts the
+// Mirrors matter.js at db91886c: after a failed update it puts the
 // attribute filter back through #addOutstandingAttributes, which only
-// fills the set (packages/node/src/node/server/ServerSubscription.ts:571-581,
+// fills the set (packages/node/src/node/server/ServerSubscription.ts:630-640,
 // :346-357), sets the event number back (:582-584) and schedules nothing
 // — #prepareDataUpdate is called by the change handler (:380-382), an
 // urgent event (:396-398) and the send-interval timer (:480-484), not
 // there. It reported the retry once MinIntervalFloor had elapsed since the
-// failed report (review II, F-db021da0-3).
+// failed report (review II, F-db91886c-3).
 //
 // It counts one failed update: a flush that waited for the report sends
 // nothing more ([Manager.FlushFabric]). A report that was aborted, not
@@ -727,7 +727,7 @@ func (s *Subscription) failedUpdateCount() uint64 {
 // RequeueAttributes owes paths to the next report again: the reporter
 // calls it when a report carrying them could not be sent. They do not ask
 // for a report — the next one another cause starts takes them
-// ([Subscription.RequeueEvents]; review II, F-db021da0-3).
+// ([Subscription.RequeueEvents]; review II, F-db91886c-3).
 //
 // It counts one failed update: a flush that waited for the report sends
 // nothing more ([Manager.FlushFabric]). A report that was aborted, not
@@ -772,7 +772,7 @@ func (s *Subscription) requeueAttributesLocked(paths []im.ConcreteAttributePath)
 // takeEventsLocked hands out the events the subscription owes: it takes
 // the watermark and reads the subscription's events from src. Number
 // order and timestamps are the log's, the same as a Read answers
-// (matter.js ServerSubscription.ts:874-887 at db021da0 reads the
+// (matter.js ServerSubscription.ts:912-925 at db91886c reads the
 // occurrences from the events' minimum number on). Caller must hold s.mu.
 func (s *Subscription) takeEventsLocked(src EventSource) []im.EventReport {
 	if !s.eventsPending {

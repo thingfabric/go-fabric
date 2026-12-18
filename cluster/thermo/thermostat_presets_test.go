@@ -340,8 +340,8 @@ func TestPresetConfigurationRefused(t *testing.T) {
 // user setpoint limit write — a controller's or the application's — whose
 // reconcile moves a setpoint in effect keeps the active preset, while the
 // application's direct write of that setpoint ends it. Mirrors matter.js
-// packages/node/src/behaviors/thermostat/ThermostatServer.ts:764-789 at
-// b25ed960 (#leavePresetOnSetpointWrite skips the value
+// packages/node/src/behaviors/thermostat/ThermostatServer.ts:756-781 at
+// db91886c (#leavePresetOnSetpointWrite skips the value
 // #noteReconciledSetpoints recorded, :1447-1482); #4993 changed it.
 func TestLimitWriteThatMovesTheSetpointInEffectKeepsThePreset(t *testing.T) {
 	t.Parallel()

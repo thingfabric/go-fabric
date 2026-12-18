@@ -17,13 +17,13 @@ import "thingfabric.dev/go-fabric/datatype"
 // to an attribute that is not writable is answered before any behaviour
 // runs, before the write privilege and before the DataVersion
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts at
-// db021da0):
-//   - a concrete path → UNSUPPORTED_WRITE (:231-234, `if (!limits.writable)
+// db91886c):
+//   - a concrete path → UNSUPPORTED_WRITE (:238-241, `if (!limits.writable)
 //     … return this.#asStatus(path, Status.UnsupportedWrite)`), after the
-//     View pass (:215) and the existence statuses (:221-229), ahead of the
-//     write privilege (:236-241) and the DataVersion (:254-257);
+//     View pass (:222) and the existence statuses (:228-236), ahead of the
+//     write privilege (:243-248) and the DataVersion (:261-264);
 //   - a wildcard path → the attribute is skipped without a status
-//     (:331-333, `if (!attribute.limits.writable) return;`).
+//     (:338-340, `if (!attribute.limits.writable) return;`).
 //
 // connectedhomeip answers the same status at the same place
 // (src/app/WriteHandler.cpp:790-791 at 6170af84, between the View pass :777
@@ -65,8 +65,8 @@ const (
 // !writable.
 //
 // Mirrors matter.js limits.writable
-// (packages/protocol/src/action/server/AccessControl.ts:523 at db021da0) as
-// AttributeWriteResponse.ts:231 (concrete write) and :331 (wildcard write)
+// (packages/protocol/src/action/server/AccessControl.ts:523 at db91886c) as
+// AttributeWriteResponse.ts:238 (concrete write) and :331 (wildcard write)
 // consume it.
 func AttributeWritable(clusterID datatype.ClusterID, attrID datatype.AttributeID) (writable, known bool) {
 	if attrID >= globalAttributeFirst && attrID <= globalAttributeLast {
@@ -96,7 +96,7 @@ func AttributeWritePrivilege(clusterID datatype.ClusterID, attrID datatype.Attri
 // into attributeReadPrivileges), View when it names none higher. Mirrors
 // AccessControl(attribute).limits.readLevel, which matter.js authorizes
 // every read against (packages/protocol/src/action/server/AttributeReadResponse.ts:272,
-// :410 at db021da0).
+// :410 at db91886c).
 func AttributeReadPrivilege(clusterID datatype.ClusterID, attrID datatype.AttributeID) datatype.Privilege {
 	if p, ok := attributeReadPrivileges[clusterID][attrID]; ok {
 		return p
@@ -119,7 +119,7 @@ func AttributeChangesOmitted(clusterID datatype.ClusterID, attrID datatype.Attri
 // cluster carries the "C" quality — the set matter.js's client structure
 // enumerates on the ClusterModel when it decides whether a read may skip a
 // cluster's DataVersion filter (packages/node/src/node/client/ClientStructure.ts
-// hasChangesOmittedAttribute, :1674-1692 at 0ceb202d). The model knows every
+// hasChangesOmittedAttribute, :1970-1988 at db91886c). The model knows every
 // snapshot cluster, so the answer does not depend on a generated definition.
 func ClusterHasChangesOmittedAttribute(clusterID datatype.ClusterID) bool {
 	return len(changesOmittedAttributes[clusterID]) > 0

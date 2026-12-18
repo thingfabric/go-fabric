@@ -507,7 +507,7 @@ func (b *Bridge) handleTCPMessage(c *tcp.Conn, msg []byte, release func()) {
 }
 
 // handleTCPClose evicts every session bound to a dropped connection —
-// the Go translation of matter.js ExchangeManager.ts:724-740 at b25ed960
+// the Go translation of matter.js ExchangeManager.ts:724-740 at db91886c
 // #onConnectionDisconnect, subscribed to the transport's disconnect event
 // at :674-683.
 //
@@ -560,7 +560,7 @@ func (b *Bridge) evictConn(c transport.Conn) []datatype.SessionID {
 // first its exchanges, then the session itself without a CloseSession
 // farewell (the peer is lost), which cascades to its subscriptions
 // through the registry's close hook. Mirrors matter.js
-// ExchangeManager.ts:731-738 at b25ed960 (close every exchange, then
+// ExchangeManager.ts:731-738 at db91886c (close every exchange, then
 // Session.initiateForceClose, Session.ts:331-344, which closes the
 // subscriptions and does not notify the peer — NodeSession.ts:450-453
 // marks it lost, and :490 sends no farewell to a lost peer).

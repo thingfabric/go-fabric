@@ -351,7 +351,7 @@ func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, s
 	// changes nothing stored (review II, R2-P5-write-04). Nor is one the
 	// server holds under a key never stored: a write of the held value
 	// changes nothing, which matter.js neither notes nor stores
-	// (Datasource.ts:1446-1452, :1476-1481 at db021da0; F-db021da0-47) —
+	// (Datasource.ts:1662-1668, :1476-1481 at db91886c; F-db91886c-47) —
 	// a restart serves the same value from the declaration. An owed key
 	// is not skipped: the server holds a change the store refused, which
 	// a restart would not serve (review II, R2-C2-store-2402).
@@ -726,7 +726,7 @@ func (v *nonVolatile) restored(ctx context.Context, keys map[datatype.AttributeI
 // device Added under such a key afterwards starts as a new one would —
 // from its declaration's Initial, label and lists. matter.js erases the
 // persisted data of an endpoint it deletes
-// (packages/node/src/endpoint/Endpoint.ts:984-992 at db021da0). A write
+// (packages/node/src/endpoint/Endpoint.ts:958-966 at db91886c). A write
 // that reaches a released server is not stored. A removed endpoint
 // ([Aggregator.Remove]) is not forgotten: its servers keep their state,
 // subscription and stored values for the Add that brings it back. The

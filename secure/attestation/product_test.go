@@ -42,7 +42,7 @@ func TestValidateProductRefusesWhatItCannotRead(t *testing.T) {
 
 // productIDsOf reads the Matter OIDs first; the `Mvid:`/`Mpid:` fallback
 // of the commonName applies only when the DN carries neither
-// (Certificate.ts:341-351, :377-381 at db021da0).
+// (Certificate.ts:341-351, :377-381 at db91886c).
 func TestProductIDsOfReadsTheOIDsElseTheCommonName(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

@@ -37,10 +37,10 @@ import (
 )
 
 // Timing of the flow. Mirrors matter.js
-// packages/protocol/src/peer/ControllerCommissioningFlow.ts:290
+// packages/protocol/src/peer/ControllerCommissioningFlow.ts:305
 // (DEFAULT_FAILSAFE_TIME = 1 min), :296 (CASE_RECONNECT_TIMEOUT = 5 min),
 // :299 (FAILSAFE_PROCESSING_MARGIN = 10 s) and :302
-// (FAILSAFE_MAX_SEND_TIME = 10 s) at db021da0.
+// (FAILSAFE_MAX_SEND_TIME = 10 s) at db91886c.
 const (
 	DefaultFailSafeTime      = time.Minute
 	CASEReconnectTimeout     = 5 * time.Minute
@@ -62,7 +62,7 @@ const canceledExpiryWait = 2 * time.Second
 const rootEndpoint datatype.EndpointNumber = 0
 
 // initialBreadcrumb is the breadcrumb a flow starts with, lastBreadcrumb's
-// initial value (ControllerCommissioningFlow.ts:328 at db021da0).
+// initial value (ControllerCommissioningFlow.ts:349 at db91886c).
 const initialBreadcrumb uint64 = 1
 
 // attestationNonceSize and csrNonceSize are the 32 random bytes of the
@@ -82,7 +82,7 @@ var errUnexpectedResponse = errors.New("commissioner: unexpected response from t
 
 // errNoDACKey is the CSRResponse step reached without the DAC key the
 // attestation step keeps — matter.js's InternalError
-// (ControllerCommissioningFlow.ts:1450-1452 at b25ed960), a defect of the
+// (ControllerCommissioningFlow.ts:1522-1524 at db91886c), a defect of the
 // flow and not a CommissioningError. No path of this flow reaches it: the
 // attestation step (10.1) runs before the CSR step (11.1), and it sets the
 // key or fails the flow.
@@ -226,14 +226,14 @@ func newFlow(c *Commissioner, ia *interaction.Interaction, opts Options, address
 		lastBreadcrumb:  initialBreadcrumb,
 		// The flow starts on the PASE session, and the device armed its
 		// fail-safe when that session was established (matter.js
-		// packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:55-65
-		// at db021da0, "As required by Commissioning Flows any new PASE
+		// packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:56-66
+		// at db91886c, "As required by Commissioning Flows any new PASE
 		// session needs to arm the failsafe for 60s"; connectedhomeip
 		// src/app/server/CommissioningWindowManager.cpp:226-236 at
 		// 6170af84, OnSessionEstablished): from here a commissioning that
 		// gives up owes the device a disarm, and the disarm ends the PASE
 		// session on the device, which accepts no new PASE exchange while
-		// it exists (PaseServer.ts:80-82 at db021da0).
+		// it exists (PaseServer.ts:84-86 at db91886c).
 		armStarted: true,
 	}
 	f.initializeSteps()
@@ -486,10 +486,10 @@ func (f *flow) afterStep(ctx context.Context, s step) (bool, error) {
 // reports whether it did. It skips the re-arm once the commissioning
 // session is closed — for example after the device left BLE for its
 // operational network, the Reconnect step then continuing over CASE.
-// Mirrors matter.js ControllerCommissioningFlow.ts:835-849
+// Mirrors matter.js ControllerCommissioningFlow.ts:868-882
 // (#reArmFailsafeBetweenSteps), called before a step with reArmFailsafe
 // (:385-393) and after a step that left less than half the failsafe
-// (:409-423) at db021da0.
+// (:409-423) at db91886c.
 func (f *flow) reArmFailsafeBetweenSteps(ctx context.Context) (bool, error) {
 	if s := f.interaction().Session(); s != nil && s.IsClosed() {
 		f.log.DebugContext(ctx, "matter.controller.commissioning.rearm_skipped", slog.String("reason", "session closed"))
@@ -534,7 +534,7 @@ func (f *flow) failsafeMayBeArmed() bool {
 
 // failsafeEnded records that the device confirmed the fail-safe's end,
 // by CommissioningComplete or by a zero expiry. matter.js then holds no
-// end time (ControllerCommissioningFlow.ts:2093 and :1104 at db021da0),
+// end time (ControllerCommissioningFlow.ts:2192 and :1104 at db91886c),
 // and a failure or a cancel owes no expiry.
 func (f *flow) failsafeEnded() {
 	f.mu.Lock()
@@ -586,8 +586,8 @@ func (f *flow) invokeWith(ctx context.Context, req spec.RequestPayload, opts int
 // exchange.ErrSessionClosed alone, and the flow reads the cause as a
 // commissioning-channel drop (isChannelDrop). matter.js force-closes the
 // PASE session with a BleChannelClosedError so that its pending exchanges
-// reject with it (packages/protocol/src/peer/ControllerCommissioner.ts:523-558
-// at b25ed960, #closeOnBleLoss); an exchange that starts after the close
+// reject with it (packages/protocol/src/peer/ControllerCommissioner.ts:528-563
+// at db91886c, #closeOnBleLoss); an exchange that starts after the close
 // is this module's addition — what matter.js reports there was not
 // established. Interactions over another manager — the CASE session after the
 // Reconnect step — are left as they are.
@@ -779,7 +779,7 @@ func (f *flow) getInitialData(ctx context.Context) (stepResult, error) {
 			nets, err := decodeNetworks(a.Value)
 			if err != nil {
 				// A value whose shape does not decode is skipped and the
-				// read goes on (F-db021da0-15, reportedValue).
+				// read goes on (F-db91886c-15, reportedValue).
 				f.log.WarnContext(ctx, "matter.controller.commissioning.reported_value_skipped", slog.String("attribute", "NetworkCommissioning Networks"), slog.Int("endpoint", int(a.Path.Endpoint)), slog.Any("err", err))
 				continue
 			}
@@ -812,8 +812,8 @@ func (f *flow) checkFabricCapacity(supportedValue, commissionedValue spec.Node) 
 // second read of step 0.1: nil without the root GeneralCommissioning's
 // TC feature, whose attributes a device without it does not serve.
 // Neither matter.js nor connectedhomeip reads these: matter.js's flow
-// leaves the consent a TODO (ControllerCommissioningFlow.ts:570 at
-// db021da0), and connectedhomeip's kReadCommissioningInfo reads
+// leaves the consent a TODO (ControllerCommissioningFlow.ts:599 at
+// db91886c), and connectedhomeip's kReadCommissioningInfo reads
 // GeneralCommissioning's SupportsConcurrentConnection, Breadcrumb,
 // BasicCommissioningInfo, RegulatoryConfig, LocationCapability and
 // IsCommissioningWithoutPower and no TC attribute
@@ -891,7 +891,7 @@ func (f *flow) armFailsafe(ctx context.Context, d time.Duration) (stepResult, er
 		if err != nil {
 			return 0, err
 		}
-		// By shape, a malformed value absent (F-db021da0-15, reportedValue).
+		// By shape, a malformed value absent (F-db91886c-15, reportedValue).
 		def := gencomm.BasicCommissioningInfoDef
 		var fields map[uint32]any
 		if ok[0] {
@@ -903,7 +903,7 @@ func (f *flow) armFailsafe(ctx context.Context, d time.Duration) (stepResult, er
 		var info gencomm.BasicCommissioningInfo
 		var has bool
 		// A value without FailSafeExpiryLengthSeconds is refused: this
-		// module's rule — the flow cannot arm without it (F-db021da0-15).
+		// module's rule — the flow cannot arm without it (F-db91886c-15).
 		if info.FailSafeExpiryLengthSeconds, has = fieldUint[uint16](def, fields, "FailSafeExpiryLengthSeconds"); !has {
 			return 0, fmt.Errorf("%w: no BasicCommissioningInfo FailSafeExpiryLengthSeconds", errUnexpectedResponse)
 		}
@@ -1095,7 +1095,7 @@ func (f *flow) expiryOwed(failure error) bool {
 }
 
 // deviceStoppedResponding is #deviceStoppedResponding
-// (ControllerCommissioningFlow.ts:996-1003 at b25ed960): the failure is a
+// (ControllerCommissioningFlow.ts:1049-1056 at db91886c): the failure is a
 // commissioning-channel drop (isChannelDrop), so a further command would
 // only wait for its own timeout — but not a failed operational reconnect,
 // which reports that CASE could not be established while the
@@ -1169,7 +1169,7 @@ func (f *flow) configureRegulatoryInformation(ctx context.Context) (stepResult, 
 	}
 	var capability uint8
 	if ok[0] {
-		// By shape, a malformed value absent (F-db021da0-15, reportedValue).
+		// By shape, a malformed value absent (F-db91886c-15, reportedValue).
 		var isNull bool
 		capability, isNull, ok[0] = reportedUint[uint8](f.log, "LocationCapability", 8, v[0])
 		ok[0] = ok[0] && !isNull
@@ -1271,14 +1271,14 @@ func (f *flow) random(n int) ([]byte, error) {
 
 // deviceAttestation is step 10.1: the DAC and the PAI
 // (CertificateChainRequest), the AttestationRequest with a 32-byte nonce,
-// attestation.Validate; the policy decides (:1347-1364 at b25ed960); the
+// attestation.Validate; the policy decides (:1347-1364 at db91886c); the
 // DAC key kept, parsed from the DAC when the policy accepted a failed
-// validation (:1366-1380 at b25ed960). A hard failure hands the policy the findings collected
+// validation (:1366-1380 at db91886c). A hard failure hands the policy the findings collected
 // before it and then its own error finding, the failure last; any other
 // validation error is one ValidationError finding; a rejection without a
 // failure names every error finding. Mirrors matter.js
-// packages/protocol/src/peer/ControllerCommissioningFlow.ts:1257-1386 at
-// b25ed960 (#deviceAttestation).
+// packages/protocol/src/peer/ControllerCommissioningFlow.ts:1325-1458 at
+// db91886c (#deviceAttestation).
 func (f *flow) deviceAttestation(ctx context.Context) (stepResult, error) {
 	// An earlier run's pair never outlives this run: a run that fails or
 	// withholds the pair leaves none (review II, R2-P6-fsm-1811).
@@ -1329,7 +1329,7 @@ func (f *flow) deviceAttestation(ctx context.Context) (stepResult, error) {
 		var ae *attestation.Error
 		if errors.As(err, &ae) {
 			// The findings collected before the failure, then the failure
-			// (ControllerCommissioningFlow.ts:1332-1336 at b25ed960).
+			// (ControllerCommissioningFlow.ts:1404-1408 at db91886c).
 			findings = append(slices.Clone(ae.PrecedingFindings), attestation.Finding{Level: attestation.LevelError, Check: ae.Check, Message: ae.Message})
 		} else {
 			findings = []attestation.Finding{{Level: attestation.LevelError, Check: attestation.ValidationError, Message: err.Error()}}
@@ -1369,7 +1369,7 @@ func (f *flow) deviceAttestation(ctx context.Context) (stepResult, error) {
 		if !proceed {
 			if baseErr == nil {
 				// The rejection names every error finding
-				// (ControllerCommissioningFlow.ts:1350-1355 at b25ed960).
+				// (ControllerCommissioningFlow.ts:1422-1427 at db91886c).
 				baseErr = newError(ErrCommissioning, rejectedByPolicy(findings), nil)
 			}
 			if reason != "" {
@@ -1394,7 +1394,7 @@ func (f *flow) deviceAttestation(ctx context.Context) (stepResult, error) {
 }
 
 // rejectedByPolicy is the message of a rejection of collected findings
-// (ControllerCommissioningFlow.ts:1350-1355 at b25ed960): the error
+// (ControllerCommissioningFlow.ts:1422-1427 at db91886c): the error
 // findings' messages, else the number of findings.
 func rejectedByPolicy(findings []attestation.Finding) string {
 	var msgs []string
@@ -1461,9 +1461,9 @@ func dacKeyOf(der []byte) (*ecdsa.PublicKey, error) {
 // error, which no attestation policy accepts; AddTrustedRootCertificate,
 // its answer unused (:1463-1475); the NOC (:1477-1481); AddNOC
 // (:1483-1499) checked (:1501); the fabric index kept (:1503-1504), lines
-// at b25ed960. Mirrors matter.js
-// packages/protocol/src/peer/ControllerCommissioningFlow.ts:1436-1510 at
-// b25ed960 (#certificates).
+// at db91886c. Mirrors matter.js
+// packages/protocol/src/peer/ControllerCommissioningFlow.ts:1508-1582 at
+// db91886c (#certificates).
 func (f *flow) certificates(ctx context.Context) (stepResult, error) {
 	nonce, err := f.random(csrNonceSize)
 	if err != nil {
@@ -1482,7 +1482,7 @@ func (f *flow) certificates(ctx context.Context) (stepResult, error) {
 	}
 	// The DAC key is required: the attestation step sets it or fails, so
 	// its absence is a defect of the flow, not of the device's data
-	// (ControllerCommissioningFlow.ts:1450-1452 at b25ed960, an
+	// (ControllerCommissioningFlow.ts:1522-1524 at db91886c, an
 	// InternalError).
 	if f.dacKey == nil {
 		return 0, errNoDACKey
@@ -1539,7 +1539,7 @@ func (f *flow) certificates(ctx context.Context) (stepResult, error) {
 // its routable addresses handed to the operational connection, and a
 // failure naming its last report — ahead of matter.js, whose step goes
 // from the re-arm straight to transitionToCase
-// (ControllerCommissioningFlow.ts:2029-2046 at db021da0).
+// (ControllerCommissioningFlow.ts:2125-2142 at db91886c).
 func (f *flow) reconnectWithDevice(ctx context.Context) (stepResult, error) {
 	concurrent := f.data.supportsConcurrentConnection == nil || *f.data.supportsConcurrentConnection
 	f.log.DebugContext(ctx, "matter.controller.commissioning.reconnecting", slog.Bool("concurrent", concurrent))

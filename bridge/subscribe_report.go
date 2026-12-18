@@ -473,7 +473,7 @@ func (b *Bridge) subscriptionAttributeReports(ctx context.Context, dispatcher im
 // are — in one ReportData on a fresh exchange, and waits for the peer's
 // answer ([Bridge.awaitFlushedReport]) so the CloseSession that follows
 // cannot overtake it. Mirrors matter.js
-// packages/node/src/node/server/ServerSubscription.ts:773-783 at b25ed960
+// packages/node/src/node/server/ServerSubscription.ts:773-783 at db91886c
 // (#flush: one #triggerSendUpdate), :538-556 (#sendUpdate takes the
 // attribute filter and the events' minimum number together) and :931-975
 // (#sendUpdateMessage: one DataReport carrying both, suppressed when
@@ -485,9 +485,9 @@ func (b *Bridge) subscriptionAttributeReports(ctx context.Context, dispatcher im
 // An error status the peer answers to any chunk of the flush report
 // terminates the subscription — its persisted record forgotten — also
 // during the shutdown flush ([Bridge.closeRefusedFlush]): matter.js
-// ServerSubscription.ts:976-989 at b25ed960 ("The peer refused the report,
+// ServerSubscription.ts:976-989 at db91886c ("The peer refused the report,
 // which ends the subscription even during a shutdown close"), every
-// chunk's answer awaited (InteractionMessenger.ts:509-510, :794-796). A
+// chunk's answer awaited (InteractionMessenger.ts:510-511, :794-796). A
 // flush report left unanswered for [flushStatusResponseTimeout] ends
 // nothing (ServerSubscription.ts:980, :564-567).
 func (b *Bridge) reportSubscriptionFlush(ctx context.Context, sub *subscription.Subscription, events []im.EventReport, paths []im.ConcreteAttributePath) {
@@ -572,7 +572,7 @@ func (b *Bridge) reportSubscriptionFlush(ctx context.Context, sub *subscription.
 // persisted record is forgotten — but starts no re-announce: a flush runs
 // while its session closes, and matter.js drops the subscriptionsChanged
 // emit of a closing session (packages/protocol/src/session/SessionManager.ts
-// :316-319 at b25ed960); at shutdown the advertiser's close is started
+// :316-319 at db91886c); at shutdown the advertiser's close is started
 // before the sessions are flushed
 // (packages/node/src/behavior/system/network/ServerNetworkRuntime.ts
 // :449-459), and a closing advertiser advertises nothing
@@ -1264,10 +1264,10 @@ func (b *Bridge) sendInitiatedReportArmed(target subTarget, report im.ReportData
 // whole. matter.js's flushing subscription is already closed
 // (ServerSubscription.ts:796-808 #close: :837-846 #markClosed sets
 // #isClosed, then :853-873 #cancel flushes), so its DataReport goes out
-// with `waitForAck: !this.#isClosed` = false (:957, :972 at b25ed960),
+// with `waitForAck: !this.#isClosed` = false (:957, :972 at db91886c),
 // and sendDataReportMessage then waits `Millis(500)` for the Success
-// instead of the MRP-derived bound (InteractionMessenger.ts:799-846, the
-// timeout at :844 at b25ed960). The bound does not depend on the transport, as
+// instead of the MRP-derived bound (InteractionMessenger.ts:800-847, the
+// timeout at :844 at db91886c). The bound does not depend on the transport, as
 // matter.js's does not.
 const flushStatusResponseTimeout = 500 * time.Millisecond
 
@@ -1277,9 +1277,9 @@ const flushStatusResponseTimeout = 500 * time.Millisecond
 // CloseSession follows it: a CloseSession overtaking the report leaves
 // the report on a session the peer no longer knows, and the Leave in it
 // never arrives. matter.js's flush awaits the update it triggered
-// (ServerSubscription.ts:773-783 at b25ed960, #flush awaits
+// (ServerSubscription.ts:773-783 at db91886c, #flush awaits
 // #currentUpdatePromise) and the update awaits the answer to each
-// DataReport (InteractionMessenger.ts:799-846, sendDataReportMessage
+// DataReport (InteractionMessenger.ts:800-847, sendDataReportMessage
 // ends in waitForSuccess). The wait ends with the answer, with ctx, or
 // after [flushStatusResponseTimeout]; the answer's standalone ack goes
 // out at once, as for a StatusResponse no chunk loop waited for

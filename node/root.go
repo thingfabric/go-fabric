@@ -460,7 +460,7 @@ func withAttestation(cfg *Config, opcredsCfg *mattercore.OpcredsConfig) error {
 // the product description, as resolveAttestation holds the one
 // AttestationFromFiles loads: matter.js validates every certification against the product,
 // whether configured or supplied by a function (DeviceCertification.ts:45,
-// :76-77 at db021da0). A nil chain is the test chain built for the
+// :76-77 at db91886c). A nil chain is the test chain built for the
 // product, and a product description without ids checks nothing.
 func checkProduct(cfg *Config, chain *attestation.Chain) error {
 	pd := cfg.ProductDescription
@@ -757,7 +757,7 @@ func (d rootDeps) networkCommissioning(ctx context.Context, cfg *Config, r *Root
 // (wiring.go:118-128 at b4ea1f96^). NetworkInterfaces types every entry
 // with the root's network — matter.js's fallback for an interface the
 // platform gives no type (GeneralDiagnosticsServer.ts:527, :477-494 at
-// db021da0), which every entry takes here because the module has no
+// db91886c), which every entry takes here because the module has no
 // platform mapping; matter.js's Node.js platform types every interface
 // Ethernet unless configured (cluster/core enumerateNetworkInterfaces) —
 // and calls the interfaces the node's own advertiser is restricted to the

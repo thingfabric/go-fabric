@@ -41,7 +41,7 @@ import (
 const (
 	// goodbyeRetryFirst is the first wait before a goodbye that did not
 	// leave is sent again: matter.js doubles MULTICAST_INTERVAL / 2
-	// (InterfaceResponder.ts:34-35, :523-526 at db021da0).
+	// (InterfaceResponder.ts:34-35, :523-526 at db91886c).
 	goodbyeRetryFirst = time.Second
 	// goodbyeRetryMax is the longest wait between two attempts,
 	// GOODBYE_RETRY_MAXIMUM_INTERVAL (InterfaceResponder.ts:46-47 at
@@ -50,8 +50,8 @@ const (
 )
 
 // reach is how far a send reached — the combined result of matter.js's
-// MdnsSocket.send (packages/general/src/net/dns-sd/MdnsSocket.ts:102-127 at
-// db021da0).
+// MdnsSocket.send (packages/general/src/net/dns-sd/MdnsSocket.ts:121-147 at
+// db91886c).
 type reach int
 
 const (
@@ -236,7 +236,7 @@ func (r *Responder) goodbyesLocked(st *linkState, lr *linkRecords, now time.Time
 
 // publishLocked is one publication on ifIndex — matter.js
 // InterfaceResponder.publish (:271-302 and #sendPublication :445-490 at
-// db021da0): in one message, the goodbyes for the records that left and
+// db91886c): in one message, the goodbyes for the records that left and
 // the announcement of the services named (all of them when all is set),
 // plus every service whose unique record replaces a record that gets a
 // goodbye while the interface is listed. Nothing is sent when there is
@@ -392,7 +392,7 @@ func (r *Responder) knownLinksLocked(ls []link) []link {
 // multicast is more than a second ago, and drops the state of an
 // interface peers cache nothing on, with nothing deferred, no goodbye
 // retry waiting and unused for recordCacheLifetime
-// (InterfaceResponder.prune, :142-160 at db021da0). Caller holds r.mu.
+// (InterfaceResponder.prune, :142-160 at db91886c). Caller holds r.mu.
 func (r *Responder) pruneLinkStatesLocked() {
 	now := r.clock.Load().Now()
 	for i, st := range r.linkStates {
@@ -420,7 +420,7 @@ func (r *Responder) stopAllGoodbyeRetriesLocked() {
 
 // isUniqueType reports a record type whose set the cache-flush bit may
 // claim: SRV, TXT, A and AAAA (matter.js DnsRecordType.isUnique, used at
-// InterfaceResponder.ts:456, :506 at db021da0).
+// InterfaceResponder.ts:456, :506 at db91886c).
 func isUniqueType(t uint16) bool {
 	switch t {
 	case dns.TypeSRV, dns.TypeTXT, dns.TypeA, dns.TypeAAAA:

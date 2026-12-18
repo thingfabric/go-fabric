@@ -32,8 +32,8 @@ type sessionRoutes struct {
 	// the equivalent association on the session itself via its
 	// MessageChannel (packages/protocol/src/session/Session.ts,
 	// `get channel()`) and refreshes it from a non-duplicate initiator
-	// message that opens a new exchange (ExchangeManager.ts:480-486 at
-	// db021da0; by_design BD-chip-SessionRouteByNewCounter).
+	// message that opens a new exchange (ExchangeManager.ts:474-480 at
+	// db91886c; by_design BD-chip-SessionRouteByNewCounter).
 	// Entries are dropped on an inbound CloseSession and on every
 	// graceful close the operational manager notifies. Teardown paths
 	// that skip that notifier (fabric removal, NOC rotation, manager
@@ -164,7 +164,7 @@ func (s *sessionRoutes) bind(sid datatype.SessionID, dst net.Addr, sess *channel
 // unbind forgets the route of secure session sid, which is
 // closing or closed. When the route is a connection and sid was the last
 // session bound to it, the connection is closed — the Go translation of
-// matter.js ExchangeManager.ts:748-755 at b25ed960
+// matter.js ExchangeManager.ts:748-755 at db91886c
 // #closeTcpChannelIfLastSession, scheduled from :770-788 #deleteSession
 // for every session whose transport channel is TCP. matter.js recounts the
 // live sessions on the channel (#sessionsOnChannel, :708-722); the bridge
@@ -190,7 +190,7 @@ func (s *sessionRoutes) unbind(sid datatype.SessionID, now time.Time) (closeConn
 // otherwise. The caller holds s.mu.
 //
 // matter.js counts the unsecured sessions on the channel with the secure
-// ones (ExchangeManager.ts:708-722 at b25ed960 #sessionsOnChannel, both
+// ones (ExchangeManager.ts:708-722 at db91886c #sessionsOnChannel, both
 // loops at :718-719), so #closeTcpChannelIfLastSession (:748-755) keeps a
 // connection that carries a handshake. A handshake's own end closes
 // nothing: only a secure session's removal schedules the check

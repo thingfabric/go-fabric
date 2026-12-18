@@ -108,7 +108,7 @@ func TestUnsolicitedMessageWithoutAckIsDropped(t *testing.T) {
 
 // TestSendWaitsForAckAndPiggybacksOwedAck: Send returns once the peer
 // acknowledged; the acknowledgement owed for a received message rides on
-// the next send (MessageExchange.ts:711-716 at db021da0) and no standalone
+// the next send (MessageExchange.ts:725-730 at db91886c) and no standalone
 // ack goes out.
 func TestSendWaitsForAckAndPiggybacksOwedAck(t *testing.T) {
 	t.Parallel()
@@ -698,8 +698,8 @@ func TestPeerLostHook(t *testing.T) {
 
 // TestCloseSessionSendsCloseSession: a secure session is closed with an
 // unacknowledged StatusReport (Success, CloseSession) on a fresh exchange
-// (ExchangeManager.ts:781-791, SecureChannelMessenger.ts:193-195 at
-// db021da0), its
+// (ExchangeManager.ts:790-800, SecureChannelMessenger.ts:199-204 at
+// db91886c), its
 // exchanges end with ErrSessionClosed and it leaves the table.
 func TestCloseSessionSendsCloseSession(t *testing.T) {
 	t.Parallel()

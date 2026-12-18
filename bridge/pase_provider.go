@@ -45,7 +45,7 @@ type paseEntry struct {
 	// Resolve-time. Fires Forget(key) when the PASE exchange does
 	// not complete within 60 s per Matter §4.13.1.7.
 	// Mirrors matter.js packages/protocol/src/session/pase/PaseServer.ts:33
-	// `PASE_PAIRING_TIMEOUT = Seconds(60)` at db021da0.
+	// `PASE_PAIRING_TIMEOUT = Seconds(60)` at db91886c.
 	expireTimer clock.Timer
 }
 

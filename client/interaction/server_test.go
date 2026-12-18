@@ -280,7 +280,7 @@ func TestServeRead(t *testing.T) {
 // controller's node id on the session's fabric, so a concrete path that
 // names another node is answered UnsupportedNode and read for nothing, as
 // the device side answers it (matter.js AttributeReadResponse.ts:205-208
-// at db021da0); a path that names the controller is read.
+// at db91886c); a path that names the controller is read.
 func TestServeReadAnswersForItsOwnNodeOnly(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -452,7 +452,7 @@ func TestServeWrite(t *testing.T) {
 // nothing of it reaches the dispatcher, so the list stays as it was rather
 // than at its first chunk. The server answers one WriteRequest per
 // exchange until ADR 0032's single session layer (review II,
-// F-db021da0-51).
+// F-db91886c-51).
 func TestServeChunkedWriteRefusedWhole(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -478,10 +478,10 @@ func TestServeChunkedWriteRefusedWhole(t *testing.T) {
 // answered with that status in a StatusResponse, the element before it
 // written, nothing after it; a suppressed one with nothing. matter.js
 // throws the StatusResponseError out of AttributeWriteResponse.process
-// (packages/protocol/src/action/server/AttributeWriteResponse.ts:59-66 at
-// db021da0) and the messenger answers it as a StatusResponse unless the
-// request suppressed its response (InteractionMessenger.ts:458-460,
-// :317-322 at db021da0), as the device side does
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:66-73 at
+// db91886c) and the messenger answers it as a StatusResponse unless the
+// request suppressed its response (InteractionMessenger.ts:459-461,
+// :317-322 at db91886c), as the device side does
 // ([im.WriteResponse.Status]).
 func TestServeWriteEndedAtAnElement(t *testing.T) {
 	t.Parallel()
@@ -754,7 +754,7 @@ func (d *lazyDispatcher) AttributePathStatus(_ context.Context, subject contract
 // behind it are read, the next only after the peer's StatusResponse — and
 // each path is read once. matter.js fills a message from the read
 // response's generator and awaits the chunk's send before it pulls
-// further (InteractionMessenger.ts:470-510, :555 at db021da0).
+// further (InteractionMessenger.ts:471-511, :555 at db91886c).
 func TestServeReadGeneratesChunkByChunk(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

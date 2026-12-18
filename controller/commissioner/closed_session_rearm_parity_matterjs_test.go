@@ -4,8 +4,8 @@
 package commissioner
 
 // A port of matter.js packages/node/test/node/CommissioningClosedSessionReArmTest.ts
-// at db021da0: the failsafe re-arm between commissioning steps is skipped
-// once the commissioning session is closed (ControllerCommissioningFlow.ts:835-849).
+// at db91886c: the failsafe re-arm between commissioning steps is skipped
+// once the commissioning session is closed (ControllerCommissioningFlow.ts:868-882).
 //
 // matter.js subclasses the flow and keeps GetInitialData and the
 // ArmFailsafe step, then appends a step 16.9 that advances the mock clock

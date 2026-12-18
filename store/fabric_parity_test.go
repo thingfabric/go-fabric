@@ -334,8 +334,8 @@ func TestParityChip_AddFabric_ChipStagedCommit_NotApplicable(t *testing.T) {
 // TestPersistence (line 1490) which verifies full serialisation of the root
 // certificate field alongside other fabric fields. The RCAC-blob invariant
 // maps directly to matter.js Fabric.ts:70 `rootCert` field and
-// OperationalCredentialsServer.ts:470-472 verbatim-serve requirement at
-// db021da0.
+// OperationalCredentialsServer.ts:471-473 verbatim-serve requirement at
+// db91886c.
 func TestParityChip_TrustedRootCerts_FullRCACTLV_RoundTrip(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

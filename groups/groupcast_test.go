@@ -368,7 +368,7 @@ func TestGroupMessageListeners(t *testing.T) {
 }
 
 // TestDecodeNeverTriesAnUnmappedKeySet pins matter.js
-// GroupSession.decodeWithCandidateKeys at db021da0 (GroupSession.ts:371-374,
+// GroupSession.decodeWithCandidateKeys at db91886c (GroupSession.ts:372-375,
 // :454-461): a key set that GroupKeyMap maps no group to is never tried,
 // even when its key would open the message — the message has no
 // candidate, names no fabric, and behind privacy reveals no group; a plain

@@ -59,7 +59,7 @@ type OTAProviderConfig struct {
 	// fabric may then invoke the provider. nil writes it into no fabric.
 	// matter.js writes it only into the first fabric its node's own
 	// controller administers, by root certificate
-	// (OtaSoftwareUpdateProviderServer.ts:116-158 at db021da0;
+	// (OtaSoftwareUpdateProviderServer.ts:99-141 at db91886c;
 	// FabricAuthority.ts:112-114, :126-128), and a [Node] has no controller
 	// of its own, so no fabric gets it unasked: the fabric's administrator
 	// grants the access, or the host returns true here for the fabrics it
@@ -192,7 +192,7 @@ func (n *Node) OnOTAProviderStatusAsync(fn func(ctx context.Context, peer OTAPee
 // defaultOTAManagerConfig is the configuration of the default manager the
 // node builds when cfg names none. The node builds it itself: the manager
 // compares a transfer's session with a query's by the peer's last activity
-// on each (review II, F-db021da0-27), which only the node knows.
+// on each (review II, F-db91886c-27), which only the node knows.
 func (n *Node) defaultOTAManagerConfig(cfg *OTAProviderConfig) mattercore.OTAStandaloneManagerConfig {
 	return mattercore.OTAStandaloneManagerConfig{
 		BDX: n.bdx, BDXMaxBlockSize: cfg.BDXMaxBlockSize,
@@ -220,7 +220,7 @@ func (n *Node) OTAProviderEndpoint() (datatype.EndpointNumber, bool) {
 // BDX is the BDX responder the provider serves its images through — the
 // transfers a controller's update manager reads the liveness of and
 // closes (matter.js SoftwareUpdateManager.#bdxSessionFor,
-// SoftwareUpdateManager.ts:322-328 at db021da0); nil without a provider.
+// SoftwareUpdateManager.ts:432-438 at db91886c); nil without a provider.
 func (n *Node) BDX() *BDXResponder { return n.bdx }
 
 // placeOTAProvider turns the provider's assembled endpoint from a bridged
@@ -260,7 +260,7 @@ func (n *Node) otaProviderEndpointID() (datatype.EndpointNumber, bool) {
 // and cluster — added once to each fabric [OTAProviderConfig].GrantFabric
 // grants whose ACL has none, and to no fabric without GrantFabric.
 // matter.js adds it to the first fabric its own controller administers
-// (OtaSoftwareUpdateProviderServer.ts:116-158 at db021da0,
+// (OtaSoftwareUpdateProviderServer.ts:99-141 at db91886c,
 // fabricAuthority.fabrics[0]; FabricAuthority.ts:112-114, :126-128: the
 // fabrics whose root certificate is its CA's), which a [Node] does not
 // have. The facade calls it at Start and after each CommissioningComplete.

@@ -4,11 +4,11 @@
 package im
 
 // The Large Message gate of the invoke path (review II, R2-P4-imwrite-01 =
-// F-db021da0-29): a command with the Large Message quality ("L") on a
+// F-db91886c-29): a command with the Large Message quality ("L") on a
 // session that carries no large messages answers InvalidTransportType for
 // its concrete path and is left out of a wildcard path's targets — matter.js
 // packages/protocol/src/action/server/CommandInvokeResponse.ts:281-285 and
-// :378-386 at db021da0, connectedhomeip CheckCommandFlags
+// :378-386 at db91886c, connectedhomeip CheckCommandFlags
 // (src/app/InteractionModelEngine.cpp:1875-1884 at 6170af84). No matter.js
 // unit test of the server gate exists at the pin; the table is this
 // module's.
@@ -145,7 +145,7 @@ func TestInvokeLargeMessageGate(t *testing.T) {
 // TestInvokeLargeMessageGateOrder pins where the gate sits among the other
 // checks of a concrete path: after the existence check (UnsupportedCommand)
 // and the command's privilege (UnsupportedAccess), before the timed quality
-// (NeedsTimedInteraction) — CommandInvokeResponse.ts:263-295 at db021da0.
+// (NeedsTimedInteraction) — CommandInvokeResponse.ts:263-295 at db91886c.
 // The fabric-scope check sits between the gate and the timed one there
 // (:287-290); no command of the snapshot is both Large Message and
 // fabric-scoped, so that pair is not observable and not tested.
@@ -183,7 +183,7 @@ func TestInvokeLargeMessageGateOrder(t *testing.T) {
 // member endpoint, after the authority check; a command without the
 // quality runs on every member (review II, Fable P-1; matter.js runs a
 // group invoke through the wildcard expansion, CommandInvokeResponse.ts
-// :136-160 at db021da0, and #wildcardTargetOf leaves it out, :384-386).
+// :136-160 at db91886c, and #wildcardTargetOf leaves it out, :384-386).
 func TestGroupInvokeLeavesALargeMessageCommandOut(t *testing.T) {
 	t.Parallel()
 	d := &lmGateDispatcher{}

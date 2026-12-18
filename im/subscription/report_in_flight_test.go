@@ -20,8 +20,8 @@ import (
 // that change meanwhile, one of them twice, leave together in one next
 // report once the reporter returned. matter.js keeps one outstanding
 // attribute set while an update is in flight and sends it whole as the
-// next report (packages/node/src/node/server/ServerSubscription.ts:346-357,
-// :520-529, :537-543 at db021da0).
+// next report (packages/node/src/node/server/ServerSubscription.ts:349-360,
+// :520-529, :537-543 at db91886c).
 func TestChangesDuringAReportInFlightLeaveInOneNextReport(t *testing.T) {
 	t.Parallel()
 	entered := make(chan []im.ConcreteAttributePath, 4)

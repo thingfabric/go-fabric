@@ -28,9 +28,9 @@ import (
 //
 // The name follows matter.js, whose node events are Observables that
 // observers attach to (packages/protocol/src/fabric/
-// FabricManager.ts:44-51 `#events`); a failing observer is logged and the
-// remaining observers still run (FabricManager.ts:405-411 `unhandled` at
-// db021da0, "Log unhandled errors but do not abort deletion").
+// FabricManager.ts:61-68 `#events`); a failing observer is logged and the
+// remaining observers still run (FabricManager.ts:434-440 `unhandled` at
+// db91886c, "Log unhandled errors but do not abort deletion").
 //
 // They follow the node's one callback rule (ADR 0025 principle 8):
 // [Config].Observers and [Node.Observe] run on the goroutine of the event
@@ -56,7 +56,7 @@ type Observers struct {
 	// OnFabricAdded runs after an AddNOC installed a fabric and the
 	// facade rebuilt the fabric's CASE identity and announced its
 	// operational record. Mirrors matter.js FabricManager `events.added`
-	// (FabricManager.ts:216 at db021da0; review II, R2-P6-doc-2906).
+	// (FabricManager.ts:245 at db91886c; review II, R2-P6-doc-2906).
 	OnFabricAdded func(ctx context.Context, info FabricInfo)
 	// OnFabricRemoved runs after RemoveFabric (or the fail-safe rollback
 	// of an AddNOC) deleted a fabric and the facade's cleanup ran — for a
@@ -68,8 +68,8 @@ type Observers struct {
 	// the last fabric the node's own window reopens afterwards, once the
 	// node is idle — no fail-safe armed and no session left (matter.js
 	// #resetWhenIdle); OnWindowTransition reports that. Mirrors
-	// matter.js FabricManager `events.deleted` (FabricManager.ts:272 at
-	// db021da0).
+	// matter.js FabricManager `events.deleted` (FabricManager.ts:301 at
+	// db91886c).
 	// The removal a fail-safe rollback owes is kept in the store until it
 	// ran (store.OwedFabricEvent), so it reaches the host at least once:
 	// after a crash between the rollback and this hook — or in the
@@ -90,10 +90,10 @@ type Observers struct {
 	// fabric's other sessions, and after an UpdateFabricLabel or a
 	// SetVIDVerificationStatement changed a fabric under the same
 	// identity (nothing for the facade to move). Mirrors matter.js
-	// FabricManager `events.replaced` (FabricManager.ts:236-249, :401),
+	// FabricManager `events.replaced` (FabricManager.ts:265-278, :401),
 	// which a fabric's persist emits too, and CommissioningServer's
 	// fabricsChanged(index, "updated") (CommissioningServer.ts:118-141 at
-	// db021da0).
+	// db91886c).
 	// The revert a fail-safe rollback of an UpdateNOC owes is delivered at
 	// least once, as OnFabricRemoved's removal is: a host may hear it
 	// twice after a crash.
@@ -136,11 +136,11 @@ type Observers struct {
 	// controller's subscription — with the session as [Node.SessionDiagnostics]
 	// lists it. A PASE session is not reported. Mirrors matter.js
 	// SessionsBehavior's `opened` event (packages/node/src/behavior/system/
-	// sessions/SessionsBehavior.ts:57-64, declared at :124, at db021da0).
+	// sessions/SessionsBehavior.ts:58-65, declared at :124, at db91886c).
 	OnSessionOpened func(ctx context.Context, session SessionInfo)
 	// OnSessionClosed runs after a session OnSessionOpened reported closed,
 	// with its last state. Mirrors SessionsBehavior's `closed` event
-	// (SessionsBehavior.ts:66-73, :125 at db021da0).
+	// (SessionsBehavior.ts:67-74, :125 at db91886c).
 	//
 	// Given in [Config] or through [Node.Observe], the hook runs on the
 	// goroutine of the event; for a session replaced under its id by a new one, that is inside the session table's
@@ -236,8 +236,8 @@ func fabricInfoOf(rec store.FabricRecord) FabricInfo {
 // OnWindowTransition receives after a transition and [Node.Window] returns
 // at any time. matter.js keeps the same state in DeviceCommissioner's
 // window — its status, byAdministrator and its timer
-// (packages/protocol/src/protocol/DeviceCommissioner.ts:344-350,
-// :236-266 #openWindow at db021da0) — and the advertised discriminator
+// (packages/protocol/src/protocol/DeviceCommissioner.ts:378-384,
+// :236-266 #openWindow at db91886c) — and the advertised discriminator
 // (`discriminator ?? commissioningConfig.discriminator`, :252).
 type WindowSnapshot struct {
 	// Open reports whether a window is open, whoever opened it.
@@ -294,7 +294,7 @@ const (
 	// ([Config].Commissioning): the one an uncommissioned node opens, or
 	// one the host opened through CommissioningWindow().OpenOwnWindow —
 	// matter.js's window with byAdministrator false
-	// (DeviceCommissioner.ts:236-266 at db021da0).
+	// (DeviceCommissioner.ts:269-301 at db91886c).
 	WindowOwn
 	// WindowBasic is the node's own window [Node.OpenBasicWindow] opened
 	// with the host's credentials (a host extension; see there).

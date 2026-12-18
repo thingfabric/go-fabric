@@ -55,8 +55,8 @@ var (
 // window expired is rejected with TIMEOUT (0x94), one whose Timed flag
 // disagrees with the window (set without one, clear within one) with
 // TIMED_REQUEST_MISMATCH (0xC9), as matter.js answers
-// (packages/node/src/node/server/InteractionServer.ts:426-436 write,
-// :994-1004 invoke at db021da0).
+// (packages/node/src/node/server/InteractionServer.ts:431-441 write,
+// :994-1004 invoke at db91886c).
 type TimedRequest struct {
 	// TimeoutMs is the maximum number of milliseconds the bridge
 	// must wait between this TimedRequest and the follow-up
@@ -132,8 +132,8 @@ type StatusResponse struct {
 
 // UnmarshalStatusResponseTLV parses a StatusResponseMessage TLV
 // payload. Mirrors matter.js TlvStatusResponse decoding in
-// packages/protocol/src/interaction/InteractionMessenger.ts:259-272 at
-// db021da0 (throwIfErrorStatusMessage), which reads the status of
+// packages/protocol/src/interaction/InteractionMessenger.ts:260-273 at
+// db91886c (throwIfErrorStatusMessage), which reads the status of
 // every inbound StatusResponse before deciding whether the exchange
 // goes on.
 func UnmarshalStatusResponseTLV(dec *tlv.Decoder) (StatusResponse, error) {
@@ -166,7 +166,7 @@ func UnmarshalStatusResponseTLV(dec *tlv.Decoder) (StatusResponse, error) {
 			// An unsigned integer, as the StatusIB's status
 			// ([statusIBField]): matter.js decodes the field as a
 			// TlvEnum, a TlvUInt32, which throws on another TLV type
-			// (packages/types/src/tlv/TlvNumber.ts:289, :124-131 at db021da0);
+			// (packages/types/src/tlv/TlvNumber.ts:289, :124-131 at db91886c);
 			// a signed integer or a boolean used to read as Success
 			// (review II, R2-P6-wire-0503).
 			if el.IsContainer {

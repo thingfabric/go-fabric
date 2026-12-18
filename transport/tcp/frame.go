@@ -18,10 +18,10 @@ const FramingHeaderSize = 4
 // DefaultMaxPayloadSize is the default MAX_TCP_MESSAGE_SIZE: the largest
 // Matter message carried over TCP, the 4-byte length prefix not counted.
 // Mirrors matter.js packages/general/src/net/tcp/TcpConnection.ts:10-15 at
-// db021da0 (DEFAULT_MAX_TCP_MESSAGE_SIZE = 64_000), which TcpChannel.ts:69
+// db91886c (DEFAULT_MAX_TCP_MESSAGE_SIZE = 64_000), which TcpChannel.ts:69
 // takes as its default maxPayloadSize — "the maximum message size
 // excluding the 4-byte length header, as MAX_TCP_MESSAGE_SIZE defines it"
-// (:37-41). Until the db021da0 lift (matter.js #4793) the prefix counted
+// (:37-41). Until the db91886c lift (matter.js #4793) the prefix counted
 // against it, and a message of 63997 to 64000 bytes was refused.
 const DefaultMaxPayloadSize = 64_000
 
@@ -78,7 +78,7 @@ func (a *assembler) push(chunk []byte) ([][]byte, error) {
 	// limit closes the connection, which bounds an incomplete message, and
 	// several complete frames in one read are all taken (TcpChannel.ts:204
 	// at db91886c; the cap of twice the limit closed such a connection
-	// until the db021da0 lift).
+	// until the db91886c lift).
 	a.buf = append(a.buf, chunk...)
 	var out [][]byte
 	for len(a.buf) >= FramingHeaderSize {

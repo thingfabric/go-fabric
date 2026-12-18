@@ -4,7 +4,7 @@
 package ble
 
 // A port of matter.js packages/protocol/test/common/BleScannerTest.ts at
-// 862ad75f: the parser vectors (SERVICE_DATA_A/B, :12-13) and the cases
+// db91886c: the parser vectors (SERVICE_DATA_A/B, :12-13) and the cases
 // of the record store and of the discoveries — deduplication and aging,
 // forgetCommissionedDevice, reachability, overlapping discoveries,
 // discoveries for one identifier, close. Each case names its matter.js
@@ -799,7 +799,7 @@ func TestBleScannerIgnoresNonMatterServiceData(t *testing.T) {
 	}
 }
 
-// --- the cases ported at 862ad75f, one test per describe group ---
+// --- the cases ported at db91886c, one test per describe group ---
 
 // collector gathers the addresses a continuous discovery's callback
 // receives.

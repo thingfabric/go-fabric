@@ -19,8 +19,8 @@ import (
 
 // TestThermostatDeclaresSuggestions: ThermostatSuggestions is served
 // without a register row — matter.js serves the feature
-// (packages/node/src/behaviors/thermostat/ThermostatServer.ts:2261-2293 at
-// b25ed960, #setupSuggestions), so it is no longer ahead of it (owner
+// (packages/node/src/behaviors/thermostat/ThermostatServer.ts:2253-2285 at
+// db91886c, #setupSuggestions), so it is no longer ahead of it (owner
 // decision 336); the declaration's Initial gives MaxThermostatSuggestions,
 // and the server
 // reads the node's Matter time, which the node hands it as the device

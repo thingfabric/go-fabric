@@ -206,7 +206,7 @@ func TestClientAttestationTrustStoreParity(t *testing.T) {
 	t.Run("emits TrustedAsTestCertificate for the test PAA and the test CD signer, callback rejects", func(t *testing.T) {
 		t.Parallel()
 		r := runAttestation(t, testOnly(), attestation.Policy{Decide: reject})
-		// ClientAttestationTest.ts:519-530 at b25ed960: the message names the
+		// ClientAttestationTest.ts:558-569 at db91886c: the message names the
 		// error finding (P2-D, #4939, :524); two TrustedAsTestCertificate
 		// findings, both errors (:526-527), one naming the test CD signer
 		// (:528).

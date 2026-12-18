@@ -3,12 +3,12 @@
 
 package exchange
 
-// The MRP margin cases of matter.js at 862ad75f:
+// The MRP margin cases of matter.js at db91886c:
 // packages/protocol/test/protocol/MRPTest.ts (marginFor, the padded
 // retransmission interval, its maximum, the padded return leg) and
 // packages/protocol/test/protocol/MessageExchangeTest.ts ("MRP backoff
-// margin" :685-841, the padded BDX cap :404-496, the closing notification
-// :562-575). matter.js captures the additionalDelay the exchange hands the
+// margin" :723-884, the padded BDX cap :420-512, the closing notification
+// :578-591). matter.js captures the additionalDelay the exchange hands the
 // channel; Go reads the exchange's own sendAdditionalDelay, the same value.
 
 import (
@@ -188,8 +188,8 @@ func TestMessageExchangeMRPBackoffMargin(t *testing.T) {
 	})
 	// W4-ctlnet-01: from transmission ~52 on mrp.BackoffDuration saturates;
 	// the pads added after it must not wrap the wait negative. matter.js
-	// grows to Infinity and caps (MRP.ts:182-189, MessageExchange.ts:1288-1296
-	// at db021da0).
+	// grows to Infinity and caps (MRP.ts:182-189, MessageExchange.ts:1310-1318
+	// at db91886c).
 	t.Run("caps a saturated backoff plus initialRetransmissionTime instead of wrapping", func(t *testing.T) {
 		t.Parallel()
 		x := marginExchange(t, 0, nil, nil, false, mrp.SecureChannelProtocolID)

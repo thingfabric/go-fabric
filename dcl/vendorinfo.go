@@ -17,7 +17,7 @@ import (
 )
 
 // VendorInfo is one vendor — matter.js VendorInfo
-// (packages/protocol/src/dcl/DclVendorInfoService.ts:41-48 at db021da0):
+// (packages/protocol/src/dcl/DclVendorInfoService.ts:41-48 at db91886c):
 // the ledger's vendor record normalised, an unset preferred name or
 // landing page "" (#normalizeDclVendor, :391-403).
 type VendorInfo struct {

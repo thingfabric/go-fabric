@@ -23,8 +23,8 @@ import (
 // fabric hears the Leave event — and the command's turn on that session is
 // handed on before, so the answer to the flushed report is not queued
 // behind the command. matter.js's leave closes every session's
-// subscriptions with a flush, the invoking one included (Fabric.ts:447-457
-// at db021da0: one session after another, :450-454, each one's shutdown
+// subscriptions with a flush, the invoking one included (Fabric.ts:456-466
+// at db91886c: one session after another, :450-454, each one's shutdown
 // logic awaited at Session.ts:313).
 func TestFabricLeavingFlushesTheInvokingSession(t *testing.T) {
 	t.Parallel()

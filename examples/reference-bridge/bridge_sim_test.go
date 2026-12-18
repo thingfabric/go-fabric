@@ -21,7 +21,7 @@ import (
 )
 
 // bridgeSimCommands are the five backchannel names
-// (packages/testing/src/device/backchannel.ts:145-152 at db021da0).
+// (packages/testing/src/device/backchannel.ts:154-161 at db91886c).
 var bridgeSimCommands = []string{
 	"toggleBridgedLights", "warmBridgedTemperatureSensors", "renameBridgedLights", "addBridgedLight", "removeBridgedLight",
 }

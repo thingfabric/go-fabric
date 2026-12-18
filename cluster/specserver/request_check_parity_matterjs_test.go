@@ -47,7 +47,7 @@ func decodeRequest(t *testing.T, clusterID datatype.ClusterID, cmdID datatype.Co
 // at db91886c), and a server that departs from it says so in the
 // relaxation table (script/clustergen/relaxed.go) — DoorLock answers
 // INVALID_COMMAND for fifteen commands (onValidationError,
-// DoorLockServer.ts:1494-1516 at b25ed960) and leaves the get*Schedule
+// DoorLockServer.ts:1494-1516 at db91886c) and leaves the get*Schedule
 // indexes to the handler (constraint = false, :1518-1526); its other
 // commands are held to the schema as every command is.
 func TestRequestCheckParityMatterJS(t *testing.T) {
@@ -71,7 +71,7 @@ func TestRequestCheckParityMatterJS(t *testing.T) {
 	}
 	// DoorLock, a command without configuration: the schema holds it, a
 	// SigningKey of 31 bytes against "32" is CONSTRAINT_ERROR (the
-	// cluster-wide skip of db021da0 is gone at b25ed960).
+	// cluster-wide skip of db91886c is gone at db91886c).
 	if _, err := decodeRequest(t, lockdef.ClusterID, lockdef.CmdSetAliroReaderConfig, lockdef.SetAliroReaderConfigRequest{
 		SigningKey: make([]byte, 31), VerificationKey: make([]byte, 65), GroupIdentifier: make([]byte, 16),
 	}); status(err) != contract.StatusConstraintError {
@@ -161,13 +161,13 @@ func userRequest(mod func(*lockdef.SetUserRequest)) lockdef.SetUserRequest {
 	return r
 }
 
-// TestDoorLockRefusalKindsParityMatterJS (F-db021da0-20): DoorLock's
+// TestDoorLockRefusalKindsParityMatterJS (F-db91886c-20): DoorLock's
 // refusal commands answer INVALID_COMMAND for a value over its bound and a
 // missing mandatory field, as matter.js answers the ten's validation
 // errors with StatusResponseError("Invalid field value",
 // Status.InvalidCommand)
-// (packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1511 at
-// db021da0). Compared kind by kind with matter.js's validator; a
+// (packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at
+// db91886c). Compared kind by kind with matter.js's validator; a
 // per-field run against matter.js was not made.
 func TestDoorLockRefusalKindsParityMatterJS(t *testing.T) {
 	t.Parallel()
@@ -193,18 +193,18 @@ func TestDoorLockRefusalKindsParityMatterJS(t *testing.T) {
 	})
 }
 
-// TestDoorLockRequestGateRefusalKindsParityMatterJS (F-db021da0-20): the
+// TestDoorLockRequestGateRefusalKindsParityMatterJS (F-db91886c-20): the
 // three kinds matter.js's model validator refuses before the handler — an
 // enum value that is no member
-// (packages/node/src/behavior/state/validation/ValueValidator.ts:176-180),
+// (packages/node/src/behavior/state/validation/ValueValidator.ts:174-181),
 // a member outside the field's member list (OperationType "add, modify",
 // door-lock-cluster.element.ts:428; the names become member ids,
 // EncodedConstraint.ts:205-212, :236-241, and a list constraint fails when
 // every part fails, Constraint.ts:172-191, :207-209), and a bit no member
 // defines
-// (packages/node/src/behavior/state/validation/ValueValidator.ts:209-225, :307-311;
+// (packages/node/src/behavior/state/validation/ValueValidator.ts:210-226, :307-311;
 // DaysMaskBitmap, door-lock-cluster.element.ts:581-588) — answer INVALID_COMMAND for the
-// ten refusal commands (DoorLockServer.ts:1494-1511 at db021da0). The
+// ten refusal commands (DoorLockServer.ts:1494-1516 at db91886c). The
 // decoder passes them (decision 64's split: types and constraints at the
 // decoder, conformance and enums at the gate); the server's request gate
 // (Elements.CheckRequest, answered with the command's stated Refusal)

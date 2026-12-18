@@ -442,7 +442,7 @@ func TestScenesRecallThroughTheServersApplier(t *testing.T) {
 
 // TestScenesGroupZeroIsRefusedInAGroupSession holds every scene command to
 // matter.js packages/node/src/behaviors/scenes-management/
-// ScenesManagementServer.ts:225-234 at db021da0
+// ScenesManagementServer.ts:234-243 at db91886c
 // (#assertSceneCommandParameter, which all eight commands call): a group
 // message whose GroupID is 0 fails with INVALID_COMMAND and changes
 // nothing — CopyScene for either of its groups (:491-499); a unicast

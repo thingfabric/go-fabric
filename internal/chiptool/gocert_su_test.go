@@ -82,7 +82,7 @@ func otaTestPayload(size int) []byte {
 // serving the provider, the answers a case scripts per requestor, and the
 // record of what the provider answered and what its BDX transfers carried
 // — matter.js's RecordingOtaProviderServer and OtaExchangeRecording
-// (InProcessControllerAdapter.ts:610-916 at db021da0).
+// (InProcessControllerAdapter.ts:632-942 at db91886c).
 type otaTH struct {
 	th       *goTH
 	ctrl     *gocontroller.Controller
@@ -399,8 +399,8 @@ func (o *otaTH) identity(n *client.Node) (otaIdentity, error) {
 // update manager push it (forceUpdate: the consent and the announcement)
 // and waits for the transfer, the apply decision and the notification —
 // serveOtaUpdate and #serveStagedImage (InProcessControllerAdapter.ts:
-// 2038-2146), stageOtaImage (:1018-1056) and #runOtaTransfer (:2178-2245
-// at db021da0).
+// 2038-2146), stageOtaImage (:1044-1082) and #runOtaTransfer (:2204-2289
+// at db91886c).
 func (o *otaTH) serve(n *client.Node, p exchange.PeerAddress, opts serveOpts) (*otaServed, error) {
 	id, err := o.identity(n)
 	if err != nil {
@@ -449,7 +449,7 @@ func (o *otaTH) serve(n *client.Node, p exchange.PeerAddress, opts serveOpts) (*
 	})
 	if !done || t == nil {
 		// Anything but a completed transfer leaves the update queued
-		// (:2221-2243 at db021da0): the consent goes.
+		// (:2221-2243 at db91886c): the consent goes.
 		mgr.RemoveConsent(p, version)
 		if t == nil {
 			return nil, fmt.Errorf("node %d did not take the offered OTA image within %s — it opened no BDX transfer at all", p.NodeID, budget)

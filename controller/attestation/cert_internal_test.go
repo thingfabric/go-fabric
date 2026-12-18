@@ -62,7 +62,7 @@ func selfSigned(t *testing.T, tmpl *x509.Certificate, curve elliptic.Curve) *x50
 }
 
 // TestCertificateRules: the required extensions (Certificate.ts:385-388,
-// :589-593 at db021da0), the CN fallback when no OID is present, the non-well-defined
+// :589-593 at db91886c), the CN fallback when no OID is present, the non-well-defined
 // notAfter as 0, and the P-256 key rule.
 func TestCertificateRules(t *testing.T) {
 	t.Parallel()

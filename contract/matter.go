@@ -135,8 +135,8 @@ type ClusterServer interface {
 	// port (a Sink) the host is told writes through was called. Such a write
 	// advances no DataVersion and is reported to no subscriber, as matter.js
 	// advances a datasource's version only for a commit that changed a value
-	// (packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 at
-	// db021da0), tells no one of a commit that changed none (postCommit,
+	// (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
+	// db91886c), tells no one of a commit that changed none (postCommit,
 	// :1287-1289), holds an equal value as no change (:1479, oldval ===
 	// newval or isDeepEqual) and notes a property in a commit's change list
 	// only when its value differs (:1476-1484). A list written as the list
@@ -807,8 +807,8 @@ type ConcentrationReadingsSource interface {
 //
 // Mirrors matter.js's reactor-style observation of
 // `events.<attr>$Changed` (see matter.js
-// packages/node/src/behaviors/thermostat/ThermostatServer.ts:480-483 at
-// db021da0 for the canonical `reactTo(...measuredValue$Changed, handler)` pattern).
+// packages/node/src/behaviors/thermostat/ThermostatServer.ts:962-965 at
+// db91886c for the canonical `reactTo(...measuredValue$Changed, handler)` pattern).
 // Without this push path the Subscribe engine emits only empty
 // heartbeats and Apple Home shows bridged sensors as "not responding"
 // shortly after the initial ReportData expires.
@@ -850,8 +850,8 @@ type ChangeNotifier interface {
 // and therefore knows exactly which of its attributes moved. It reports
 // every change at once, whoever made it, as the matter.js Datasource
 // queues a notification for each committed change
-// (packages/node/src/behavior/state/managed/Datasource.ts:1487-1492 at
-// db021da0; review II, R2-P6-doc-2906):
+// (packages/node/src/behavior/state/managed/Datasource.ts:1703-1708 at
+// db91886c; review II, R2-P6-doc-2906):
 // the host's OnChanged is subscribed here. The bridge subscribes to it at
 // reassembly for every bridged endpoint — to [AttributeReportNotifier]
 // instead when the server implements that — and on a fire it advances
@@ -929,8 +929,8 @@ type AttributeChangeNotifier interface {
 // server implements it, and advances the cluster's DataVersion from
 // [AttributeChangeNotifier.OnAttributeChange], when the change happens, as
 // matter.js advances it at the commit
-// (packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 at
-// db021da0). Mirrors matter.js's OnlineEvent.online — the observable "that
+// (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
+// db91886c). Mirrors matter.js's OnlineEvent.online — the observable "that
 // emits only those events conveyed between nodes", the event itself
 // normally and its QuietObservable for a server-side quieter element
 // (packages/node/src/behavior/Events.ts:231-239, :269-300;

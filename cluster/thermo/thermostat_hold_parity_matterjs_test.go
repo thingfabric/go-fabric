@@ -3,10 +3,10 @@
 
 // TemperatureSetpointHold, TemperatureSetpointHoldDuration and
 // ThermostatRunningState, the optional attributes a week-program
-// thermostat serves (issue #273, brief CO PR 1). matter.js at db021da0
+// thermostat serves (issue #273, brief CO PR 1). matter.js at db91886c
 // serves them as plain state: #setupThermostatLogic initialises
 // temperatureSetpointHoldDuration to null when temperatureSetpointHold is
-// present (packages/node/src/behaviors/thermostat/ThermostatServer.ts:365-369),
+// present (packages/node/src/behaviors/thermostat/ThermostatServer.ts:859-863),
 // leaves setpointHoldExpiryTimestamp unset (:372-379) and does not react to
 // a hold change (:381, the reactor commented out). connectedhomeip gives
 // the three no behaviour either (src/app/clusters/thermostat-server/
@@ -148,7 +148,7 @@ func TestNewRefusesAnInitialHoldOutsideItsType(t *testing.T) {
 // TestTemperatureSetpointHoldWriteGoesThroughTheSink: a controller's hold
 // write reaches the Sink before it is stored and is reported as the
 // controller's write; the same value again is no change and does not call
-// the Sink (Datasource.ts:1476-1481 at db021da0). matter.js stores the hold
+// the Sink (Datasource.ts:1692-1697 at db91886c). matter.js stores the hold
 // only (ThermostatServer.ts:381) — the Sink call is this module's port.
 func TestTemperatureSetpointHoldWriteGoesThroughTheSink(t *testing.T) {
 	t.Parallel()

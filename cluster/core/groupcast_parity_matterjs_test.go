@@ -1761,7 +1761,7 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// The cases of GroupcastServerTest.ts:1914-2150 at db021da0 on two
+	// The cases of GroupcastServerTest.ts:1914-2150 at db91886c on two
 	// fabrics, testing enabled for the first (twoFabricTestingNode,
 	// :1869-1895). A message no candidate key passed names no fabric and
 	// is reported on the fabric under test, with the result

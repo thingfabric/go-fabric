@@ -911,9 +911,9 @@ func writeAccessFile(clusters []snapshotCluster) error {
 	}
 	buf.WriteString("}\n\n")
 	// fabricScopedWritePaths: matter.js's limits.fabricScoped
-	// (packages/protocol/src/action/server/AccessControl.ts:524 at db021da0,
+	// (packages/protocol/src/action/server/AccessControl.ts:524 at db91886c,
 	// fabric "F" or "S") on an attribute that is writable — the attributes
-	// AttributeWriteResponse.ts:248-251 refuses without an accessing fabric.
+	// AttributeWriteResponse.ts:255-258 refuses without an accessing fabric.
 	buf.WriteString("// fabricScopedWritePaths lists every writable attribute whose effective\n")
 	buf.WriteString("// access in parity/schema.json is fabric-scoped (\"F\") or\n")
 	buf.WriteString("// fabric-sensitive (\"S\"): a write to it needs an accessing fabric.\n")

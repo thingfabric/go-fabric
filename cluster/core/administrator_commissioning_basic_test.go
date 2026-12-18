@@ -20,7 +20,7 @@ import (
 // The Basic feature (BC): served only behind the switch of
 // core.AdministratorCommissioningConfig. matter.js serves it only through
 // AdministratorCommissioningServer.with("Basic")
-// (AdministratorCommissioningServer.ts:59-61 at db021da0). With it,
+// (AdministratorCommissioningServer.ts:59-61 at db91886c). With it,
 // OpenBasicCommissioningWindow (:115-127) opens the controller's window as
 // a basic one with the command's timeout and the admin fabric, and without
 // a PAKE verifier (DeviceCommissioner.allowBasicCommissioning builds the
@@ -72,7 +72,7 @@ func TestAdmComm_Basic_OpenBasicWindow_GatesLikeTheEnhancedCommand(t *testing.T)
 		t.Errorf("over PASE: %v, want ErrAdmCommPakeParameter", err)
 	}
 	// An administrator's open enhanced window: Busy
-	// (AdministratorCommissioningServerTest.ts:457-463 at db021da0).
+	// (AdministratorCommissioningServerTest.ts:458-464 at db91886c).
 	ac = newBasicAdmComm()
 	ac.SetControllerForTest(&fakeWindowController{snapshot: core.WindowStatusSnapshot{Status: admdef.CommissioningWindowStatusEnhancedWindowOpen, AdminFabricIndex: 2}})
 	if _, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), admCommCmdOpenBasicWindow, req); !errors.Is(err, core.ErrAdmCommBusy) {

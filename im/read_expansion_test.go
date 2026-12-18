@@ -191,10 +191,10 @@ func TestAttributeExpansionLeavesTheDispatchersSlice(t *testing.T) {
 // R2-P4-imread-02, -03): whatever a dispatcher answers, the expansion hands
 // out a status only for a fully concrete request path; a path with a
 // wildcard yields its successful results alone. Mirrors matter.js
-// packages/protocol/src/action/server/AttributeReadResponse.ts at db021da0:
-// addStatus (:489) is reached from addConcrete and #authorize only, a
-// wildcard path (:88-94) skips what does not exist (:190-191, :341,
-// :386-387). A listed attribute whose read fails (FAILURE, decision A34) is
+// packages/protocol/src/action/server/AttributeReadResponse.ts at db91886c:
+// addStatus (:490) is reached from addConcrete and #authorize only, a
+// wildcard path (:88-94) skips what does not exist (:190-191, :342,
+// :387-388). A listed attribute whose read fails (FAILURE, decision A34) is
 // left out of every wildcard path too, a named endpoint's included — matter.js
 // at db91886c treats a path missing an endpoint, cluster or attribute as a
 // wildcard (AttributeReadResponse.ts:89-90, :192-198) and skips an attribute
@@ -274,10 +274,10 @@ func (statusOrderDispatcher) CheckACL(_ context.Context, subject contract.Subjec
 // of a read's concrete paths — an existence status and an access denial —
 // precede every value, in request order; the values follow in the
 // request's path order. Mirrors matter.js
-// packages/protocol/src/action/server/AttributeReadResponse.ts at db021da0:
+// packages/protocol/src/action/server/AttributeReadResponse.ts at db91886c:
 // process registers every path first (:88-94), addConcrete adds a failing
-// path's status to the chunk at once (:202-274, addStatus :489-501) while a
-// resolving path only installs a producer (:283-308), and the producers run
+// path's status to the chunk at once (:202-274, addStatus :490-502) while a
+// resolving path only installs a producer (:283-309), and the producers run
 // afterwards (:96-100).
 func TestReadReportsStatusesFirst(t *testing.T) {
 	t.Parallel()
@@ -349,7 +349,7 @@ func (*checkingStatusOrderDispatcher) AttributePathStatus(_ context.Context, sub
 // than once — a path whose status the checker or the access gate decides
 // is not read at all. matter.js decides a concrete path's status from the
 // model and access (AttributeReadResponse.ts:250, :255-270, :272 at
-// db021da0) and reads its value once, in the producer (:283-308).
+// db91886c) and reads its value once, in the producer (:283-308).
 func TestReadReportsStatusesFirstReadsEachPathOnce(t *testing.T) {
 	t.Parallel()
 	at := func(cluster datatype.ClusterID, attr datatype.AttributeID) ConcreteAttributePath {

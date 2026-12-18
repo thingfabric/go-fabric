@@ -4,8 +4,8 @@
 package node_test
 
 // Shared support of the ports of matter.js packages/node/test/node at
-// db021da0: the Go counterparts of MockServerNode.createOnline
-// (packages/node/src/testing/mock-server-node.ts:195-240) and of
+// db91886c: the Go counterparts of MockServerNode.createOnline
+// (packages/node/src/testing/mock-server-node.ts:203-267) and of
 // read-helpers.ts countAttrs, on fabrictest.
 
 import (

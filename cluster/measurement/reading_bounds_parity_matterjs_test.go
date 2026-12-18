@@ -124,7 +124,7 @@ func (electricalReading) HasEnergy() bool                          { return fals
 // reads as its bound: "-2^62 to 2^62" for Voltage, ActiveCurrent and
 // ActivePower, "0 to 1000000" for Frequency
 // (electrical-power-measurement.element.ts:54-55, :58-59, :70-71, :94-95 at
-// db021da0). The definition this server is built from carries the same
+// db91886c). The definition this server is built from carries the same
 // texts.
 func TestElectricalPowerReadingBoundsParity(t *testing.T) {
 	t.Parallel()

@@ -350,8 +350,8 @@ func TestNegativeWriteParity(t *testing.T) {
 			wantStatus: contract.StatusConstraintError,
 		},
 		{
-			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:594-601
-			// (0ceb202d): a host refusing in occupiedHeatingSetpoint$Changing
+			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:1076-1083
+			// (db91886c): a host refusing in occupiedHeatingSetpoint$Changing
 			// fails the write; thermo.Sink is its Go form, a plain error → Failure.
 			name: "Thermostat/OccupiedHeatingSetpoint refused by the host Sink → Failure",
 			build: func() interface {
@@ -364,8 +364,8 @@ func TestNegativeWriteParity(t *testing.T) {
 			wantStatus: contract.StatusFailure,
 		},
 		{
-			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:614
-			// (0ceb202d): a host refusing in systemMode$Changing fails the write.
+			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:1096
+			// (db91886c): a host refusing in systemMode$Changing fails the write.
 			name: "Thermostat/SystemMode refused by the host Sink → Failure",
 			build: func() interface {
 				MatterWrite(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error)
@@ -408,7 +408,7 @@ func TestNegativeWriteParity(t *testing.T) {
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:172-175
-			// (0ceb202d): #handleModeChanging refuses CalibrationMode without
+			// (db91886c): #handleModeChanging refuses CalibrationMode without
 			// supportsCalibration (default false, :620).
 			name: "WindowCovering/Mode CalibrationMode without calibration → ConstraintError",
 			build: func() interface {
@@ -694,8 +694,8 @@ func TestNegativeInvokeParity(t *testing.T) {
 			wantStatus: contract.StatusInvalidCommand,
 		},
 		{
-			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:188-220
-			// (0ceb202d): setpointRaiseLower assigns the setpoints, which pass
+			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:409-441
+			// (db91886c): setpointRaiseLower assigns the setpoints, which pass
 			// occupied*Setpoint$Changing (:594-601) where a host refuses.
 			name: "Thermostat/SetpointRaiseLower refused by the host Sink → Failure",
 			build: func() interface {
@@ -722,7 +722,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:289-292
-			// (0ceb202d): #assertMotionLockStatus answers Busy in MaintenanceMode.
+			// (db91886c): #assertMotionLockStatus answers Busy in MaintenanceMode.
 			name: "WindowCovering/DownOrClose in MaintenanceMode → Busy",
 			build: func() interface {
 				MatterInvoke(context.Context, datatype.CommandID, any) (any, error)
@@ -739,7 +739,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:338
-			// (0ceb202d): a host's handleMovement that throws fails the command;
+			// (db91886c): a host's handleMovement that throws fails the command;
 			// cover.Mover is its Go form, an error → Failure.
 			name: "WindowCovering/UpOrOpen refused by the host Mover → Failure",
 			build: func() interface {
@@ -957,14 +957,14 @@ func TestPositiveInvokeControl(t *testing.T) {
 }
 
 // TestEnumManufacturerRangeParity holds the manufacturer ranges the
-// snapshot carries as enum range members (matter.js 9892fa39:
+// snapshot carries as enum range members (matter.js db91886c:
 // mode-base.element.ts ModeChangeStatus MfgCodes 128..191 and ModeTag
 // MfgTags 32768..49151, operational-state.element.ts OperationalStateEnum
 // ManufacturerStates and ErrorStateEnum ManufacturerError 128..191,
 // closure-control.element.ts ClosureErrorEnum ManufacturerError 128..191)
 // to matter.js's enum validator: a value inside a range is valid, the first
 // value past it is ConstraintError
-// (packages/node/src/behavior/state/validation/ValueValidator.ts:172-178).
+// (packages/node/src/behavior/state/validation/ValueValidator.ts:167-180).
 //
 // No enum of these backs a writable attribute (every one is read-only or
 // sits inside a read-only struct), so the rows go against

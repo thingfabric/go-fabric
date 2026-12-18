@@ -141,7 +141,7 @@ func (r *unsecuredRig) wantOnlyTheStatusReport(t *testing.T, exchangeID datatype
 // handshake ends — it times out, its responder is reaped, it moves on —
 // and the StatusReport that ends the handshake stays. A handshake that
 // fails on a message drops nothing: an unacknowledged reply goes on being
-// retransmitted and no report is sent (F-db021da0-7, owner decision 173). connectedhomeip drops an exchange's
+// retransmitted and no report is sent (F-db91886c-7, owner decision 173). connectedhomeip drops an exchange's
 // retransmission entry when the exchange is aborted
 // (src/messaging/ExchangeContext.cpp:241-246 and :277-287 at 6170af84,
 // `DoClose(true)` → `ClearRetransTable(this)`), and releasing a pairing
@@ -150,13 +150,13 @@ func (r *unsecuredRig) wantOnlyTheStatusReport(t *testing.T, exchangeID datatype
 // (src/protocols/secure_channel/PairingSession.cpp:285-290), which is the
 // StatusReport's case. matter.js sends the report as a reliable message and
 // waits for its acknowledgement
-// (packages/protocol/src/securechannel/SecureChannelMessenger.ts:209-232,
-// packages/protocol/src/protocol/MessageExchange.ts:692, :785-790 and
-// :821-828 at db021da0). Before review II an entry stayed until its retries
+// (packages/protocol/src/securechannel/SecureChannelMessenger.ts:218-245,
+// packages/protocol/src/protocol/MessageExchange.ts:706, :785-790 and
+// :821-828 at db91886c). Before review II an entry stayed until its retries
 // were spent — with the intervals of parkedPeer, for months
 // (R2-P0-bound-A06); then the failure report went out without the R flag
 // and the success report after Sigma3 was dropped right after it was
-// tracked (R2-P0-rv-A04, F-db021da0-5).
+// tracked (R2-P0-rv-A04, F-db91886c-5).
 func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 	t.Parallel()
 	reply := func(opcode uint8) func([]byte) (mrp.HandshakeReply, error) {
@@ -184,7 +184,7 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 			}
 			// Pake1 did not acknowledge the PBKDFParamResponse: no failure
 			// report, and the response goes on being retransmitted
-			// (F-db021da0-7, decision 173; the acknowledged case is
+			// (F-db91886c-7, decision 173; the acknowledged case is
 			// TestHandshakeFailureUnreportedWhileAReplyIsUnacknowledged).
 			r.wantUnreportedRetransmitting(t, scKey(0x5001), mrp.SCOpcodePBKDFParamResponse)
 		})
@@ -202,7 +202,7 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 				t.Fatal("handleCase accepted a refused Sigma3")
 			}
 			// Sigma3 did not acknowledge Sigma2: no failure report, and Sigma2
-			// goes on being retransmitted (F-db021da0-7, decision 173).
+			// goes on being retransmitted (F-db91886c-7, decision 173).
 			r.wantUnreportedRetransmitting(t, scKey(0x5002), mrp.SCOpcodeSigma2)
 		})
 	})
@@ -241,7 +241,7 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 				t.Fatalf("Sigma3: %v", err)
 			}
 			// Sigma3 did not acknowledge Sigma2: unreported, Sigma2 retransmitted
-			// (F-db021da0-7, decision 173).
+			// (F-db91886c-7, decision 173).
 			r.wantUnreportedRetransmitting(t, scKey(0x5008), mrp.SCOpcodeSigma2)
 		})
 	})
@@ -503,7 +503,7 @@ func TestInitiatedHandshakeIsTrackedAtAFullTable(t *testing.T) {
 // acknowledged: what the handshake sent before is dropped first, the report
 // stays. matter.js CaseClient sends it through the same `sendError` as the
 // responder (packages/protocol/src/securechannel/SecureChannelMessenger.ts:170-172
-// and :209-232 at db021da0). Before review II the handshake's end dropped
+// and :209-232 at db91886c). Before review II the handshake's end dropped
 // every entry of the exchange, the report it had just tracked included.
 func TestInitiatedHandshakeKeepsItsFailureReportTracked(t *testing.T) {
 	t.Parallel()

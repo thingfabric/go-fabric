@@ -190,7 +190,7 @@ func caseRefusedAtSigma3(t *testing.T, r *unsecuredRig, x uint16, acked bool) {
 // rule: since review II, phase 7 (decision 277) such a message is refused
 // on receive over UDP, and the guard is the second line for the residue
 // (owner decision 282, [Bridge.endHandshakeUnreported]). Once that reply is acknowledged, the same
-// failure is reported, reliably (review II, F-db021da0-7; the register row
+// failure is reported, reliably (review II, F-db91886c-7; the register row
 // in notes/parity/matter_behaviour_findings.md). Before, the reply was
 // dropped and the report sent reliably in both cases. One case per role and per
 // way a failure leaves the handler: an error, and a failure report as the
@@ -238,10 +238,10 @@ func TestHandshakeFailureUnreportedWhileAReplyIsUnacknowledged(t *testing.T) {
 // not acknowledge the Sigma1. The message is refused on receive — not
 // acknowledged, never reaching the handshake — so no StatusReport is sent,
 // the handshake goes on waiting, and the Sigma1 goes on being
-// retransmitted until it is acknowledged (review II, F-db021da0-7, owner
+// retransmitted until it is acknowledged (review II, F-db91886c-7, owner
 // decision 173; phase 7, decision 277). matter.js throws "Previous message
 // ack is missing" for such a message
-// (packages/protocol/src/protocol/MessageExchange.ts:521-525 at db021da0).
+// (packages/protocol/src/protocol/MessageExchange.ts:534-538 at db91886c).
 // The acknowledged case is
 // TestInitiatedHandshakeKeepsItsFailureReportTracked.
 func TestInitiatedHandshakeFailureUnreportedWhileSigma1IsUnacknowledged(t *testing.T) {

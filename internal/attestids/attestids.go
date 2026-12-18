@@ -218,7 +218,7 @@ func fromAttributes(attrs []attribute, acceptMalformed bool) (vid *datatype.Vend
 const maxFallbackCommonNameBytes = 64
 
 // fallbackIDs is fallbackVidPid (DistinguishedName.ts:354-374 at
-// db021da0): the first commonName whose first 64 bytes carry a VendorID
+// db91886c): the first commonName whose first 64 bytes carry a VendorID
 // or ProductID supplies both, the VendorID read first (:367-368); a later
 // one is not read, an earlier one with a malformed prefix refuses the DN.
 func fallbackIDs(commonNames []string) (vid *datatype.VendorID, pid *uint16, err error) {

@@ -219,7 +219,7 @@ func (a *PaseAdapter) SetOnSessionEstablished(cb PaseSessionEstablished) {
 // Forget, Reset) without a session established under that id, so the host
 // returns the id it staked for the handshake (operational
 // Manager.ReleaseStake). matter.js reserves no id ahead of the session
-// (packages/protocol/src/session/SessionManager.ts:581-598 at db021da0);
+// (packages/protocol/src/session/SessionManager.ts:627-644 at db91886c);
 // an id staked for the PBKDFParamResponse goes back as soon as the
 // handshake can no longer finish. Pass nil to clear.
 func (a *PaseAdapter) SetOnUnfinished(fn func(sessionID datatype.SessionID)) {
@@ -520,7 +520,7 @@ func (a *PaseAdapter) establishedSession() (datatype.SessionID, bool) {
 // confirmation included — as a failed attempt of the window; swallowing the
 // error here let an attacker guess passcodes without ever tripping the cap.
 // Mirrors matter.js packages/protocol/src/session/pase/PaseServer.ts:180
-// at b25ed960 (throw UnexpectedDataError on incorrect key confirmation) →
+// at db91886c (throw UnexpectedDataError on incorrect key confirmation) →
 // :100-106 (catch, cancelPairing) → :116-118 (pairingFailed, counted by
 // packages/protocol/src/protocol/DeviceCommissioner.ts:251).
 func (a *PaseAdapter) ProcessPake3(payload []byte) (reply mrp.HandshakeReply, err error) {
@@ -736,7 +736,7 @@ func (a *CaseAdapter) SetOnEstablishmentCompletion(fn func(sessionID datatype.Se
 // while establishing, or the handshake failed. Without a host hook the
 // session was installed established, and the report is completed.
 // Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:204-210
-// and :329-344 at b25ed960 (completeEstablishmentOf, and the force close of
+// and :329-344 at db91886c (completeEstablishmentOf, and the force close of
 // a session whose handshake failed while it was establishing).
 func (a *CaseAdapter) completeEstablishment(sessionID datatype.SessionID, completed bool) bool {
 	a.mu.RLock()
@@ -820,8 +820,8 @@ func (a *CaseAdapter) takeAwaitedResume(key HandshakeKey) (datatype.SessionID, b
 // handshake no Sigma3 completed ([CaseAdapter.endHandshake]), or the
 // provider dropping the adapter (the reaper, Forget, Reset) — so the host returns the id it
 // staked for the handshake (operational Manager.ReleaseStake). matter.js
-// reserves no id ahead of the session (packages/protocol/src/session/SessionManager.ts:581-598
-// at db021da0). A failed adapter leaves its provider at once, so the id
+// reserves no id ahead of the session (packages/protocol/src/session/SessionManager.ts:627-644
+// at db91886c). A failed adapter leaves its provider at once, so the id
 // it returned is never announced again. Pass nil to clear.
 func (a *CaseAdapter) SetOnUnfinished(fn func(sessionID datatype.SessionID)) {
 	a.mu.Lock()
@@ -1224,7 +1224,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, t
 		// its id. A host that installs establishing (node) installs the
 		// session establishing, as matter.js creates it before its
 		// Sigma2_Resume (packages/protocol/src/session/case/CaseServer.ts:177-190
-		// at b25ed960); it is established once the initiator's Success
+		// at db91886c); it is established once the initiator's Success
 		// arrives (:204-206, [Bridge.settleAwaitedResume]) and closed when
 		// the initiator reports a failure instead (:207-210). matter.js
 		// saves the record after that Success (:216-217); the host saves it
@@ -1600,7 +1600,7 @@ type SessionResolvers struct {
 // size its retransmission backoff to the peer's advertised MRP
 // session parameters (active/idle interval selected by peer
 // activity — matter.js MRP.ts:181 in retransmissionIntervalOf,
-// :162-190 at db021da0). Sessions
+// :162-190 at db91886c). Sessions
 // the resolver does not know (session 0 / PASE) return (_, false)
 // and the tracker falls back to the spec idle default.
 type SessionRetransmitIntervalResolver interface {
@@ -1679,7 +1679,7 @@ func (l *OperationalSessionLookup) TransportParametersFor(sessionID datatype.Ses
 // [operational.Entry.PeerMRPSchedule]). The bound of a chunk's
 // StatusResponse wait sums the peer's retransmissions on it, switching
 // from the active to the idle interval past the threshold, as matter.js's
-// maxResponseTimeOf does (review II, F-db021da0-13). Sessions the
+// maxResponseTimeOf does (review II, F-db91886c-13). Sessions the
 // resolver does not know answer ok false; the bound then sums one base
 // interval ([SessionRetransmitIntervalResolver]).
 type SessionPeerScheduleResolver interface {

@@ -119,8 +119,8 @@ func interleave(t *testing.T, gate *storeGate, held, other func() (bool, error))
 // last advance of the version was taken for. The read, the comparison and
 // the store of one write are one step, as matter.js holds the datasource
 // across the change and the commit's comparison
-// (packages/node/src/behavior/state/managed/Datasource.ts:1345-1350,
-// :1446-1457, :1476-1492 at db021da0, #noteIfChanged).
+// (packages/node/src/behavior/state/managed/Datasource.ts:1554-1559,
+// :1446-1457, :1476-1492 at db91886c, #noteIfChanged).
 func TestACLWriteVerdictIsTheWritesOwnUnderAConcurrentWrite(t *testing.T) {
 	t.Parallel()
 	a := []acldef.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{112233}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1}}
@@ -174,7 +174,7 @@ func TestACLWriteVerdictIsTheWritesOwnUnderAConcurrentWrite(t *testing.T) {
 // both, and that a write of the held list stores nothing and answers
 // unchanged while a concurrent write of another list is the change the
 // DataVersion records — the read, the comparison and the store of one
-// write are one step (Datasource.ts:1446-1457, :1476-1492 at db021da0).
+// write are one step (Datasource.ts:1662-1673, :1476-1492 at db91886c).
 func TestGroupKeyMapWritesAreSerialised(t *testing.T) {
 	t.Parallel()
 	held := []gkmdef.GroupKeyMapStruct{{GroupId: 0x0100, GroupKeySetId: 1}}
@@ -302,7 +302,7 @@ func providers(node datatype.NodeID) spec.List[otadef.ProviderLocation] {
 // nothing and answers unchanged, wherever its entries sit in the list:
 // matter.js reacts to defaultOtaProviders$Changed
 // (OtaSoftwareUpdateRequestorServer.ts:188), which a commit emits only for
-// a changed value (Datasource.ts:1476-1492 at db021da0, #noteIfChanged).
+// a changed value (Datasource.ts:1692-1708 at db91886c, #noteIfChanged).
 func TestOTADefaultProvidersWriteOfTheHeldEntriesStoresNothing(t *testing.T) {
 	t.Parallel()
 	r, st := newGatedOtaRequestor(t)
@@ -363,7 +363,7 @@ func TestOTADefaultProvidersWritesAreSerialised(t *testing.T) {
 // TestBridgedNodeLabelStoreHearsTheStoredChangesInOrder pins that
 // SaveNodeLabel hears a controller's NodeLabel write only when the label
 // differs from the one held (matter.js observes no equal field,
-// Datasource.ts:1406-1407 and :1479 at db021da0), and hears the labels in
+// Datasource.ts:1615-1616 and :1479 at db91886c), and hears the labels in
 // the order the server holds them: a write that stores after another
 // reaches the store after it, so the host keeps the label the server holds.
 func TestBridgedNodeLabelStoreHearsTheStoredChangesInOrder(t *testing.T) {

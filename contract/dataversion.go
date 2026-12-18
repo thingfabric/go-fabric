@@ -31,7 +31,7 @@ import (
 //
 // Mirrors matter.js's per-cluster datasource version
 // (packages/node/src/behavior/state/managed/Datasource.ts:763,
-// `entropy.randomUint32`, advanced at :856-865, at b25ed960). The
+// `entropy.randomUint32`, advanced at :856-865, at db91886c). The
 // initial value is a uniformly random uint32, 0 included, chosen at first
 // access — matter.js samples observed in the field carry values like
 // 3408898508 / 3191265986 / 2061169561 (per-cluster initial randoms).
@@ -66,10 +66,10 @@ type DataVersionTracker struct {
 	// v packs the version (the low 32 bits) and whether one is installed
 	// ([installedVersion]): 0 is an ordinary version, not the "none
 	// installed yet" state (owner decision 146, review II,
-	// F-db021da0-17). matter.js's datasource version starts at a random
+	// F-db91886c-17). matter.js's datasource version starts at a random
 	// uint32 and wraps to 0, and is compared by `!== undefined`, never by
-	// truthiness (packages/node/src/behavior/state/managed/Datasource.ts:597,
-	// :690-699 at db021da0; AttributeWriteResponse.ts:254-257,
+	// truthiness (packages/node/src/behavior/state/managed/Datasource.ts:763,
+	// :690-699 at db91886c; AttributeWriteResponse.ts:261-264,
 	// AttributeReadResponse.ts:276-281).
 	v atomic.Uint64
 }
@@ -115,7 +115,7 @@ func (d *DataVersionTracker) Current() datatype.DataVersion {
 // Wrap-around past 0xFFFFFFFF to 0 is intentional and fine — the IM
 // filter comparison uses == so any increment signals "cluster changed",
 // and 0 is a version like any other (matter.js advanceVersion wraps to
-// 0, Datasource.ts:690-699 at db021da0; owner decision 146).
+// 0, Datasource.ts:856-865 at db91886c; owner decision 146).
 func (d *DataVersionTracker) Bump() datatype.DataVersion {
 	// Ensure the random initial value is installed before incrementing.
 	_ = d.Current()

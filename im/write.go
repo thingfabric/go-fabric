@@ -56,7 +56,7 @@ type WriteRequest struct {
 	// MoreChunkedMessages signals that further WriteRequest chunks
 	// follow on the same exchange (Matter §10.6.5 tag 3). Each chunk
 	// is answered with its own WriteResponse — matter.js
-	// InteractionServer.ts:563-575 at db021da0 sends a per-chunk
+	// InteractionServer.ts:568-580 at db91886c sends a per-chunk
 	// WriteResponse and then reads the next chunk. The flag is invalid in
 	// combination with SuppressResponse or a timed interaction
 	// (InteractionServer.ts:410-415, :419-424 → InvalidAction).
@@ -128,7 +128,7 @@ func UnmarshalWriteRequestTLV(dec *tlv.Decoder, valueReader AttributeValueReader
 			// TlvOptionalField(0, TlvBoolean): a SuppressResponse of another
 			// type fails the decode, and the request is answered
 			// (packages/types/src/protocol/messages/TlvWriteRequest.ts:22
-			// at db91886c; SuppressResponseTest.ts:399-403 at db021da0).
+			// at db91886c; SuppressResponseTest.ts:399-403 at db91886c).
 			if req.SuppressResponse, err = requestBoolField(el, "SuppressResponse"); err != nil {
 				return WriteRequest{}, fmt.Errorf("%w: %w", ErrInvalidWriteRequest, err)
 			}
@@ -198,7 +198,7 @@ func readAttributeWrites(dec *tlv.Decoder, valueReader AttributeValueReader) ([]
 // matter.js takes the fields by id and keeps the Data as raw TLV, decoded
 // later with the path (packages/types/src/tlv/TlvObject.ts:215-233,
 // packages/types/src/protocol/types/TlvAttributeData.ts:19 TlvAny,
-// packages/protocol/src/action/server/AttributeWriteResponse.ts:429 at db021da0). The
+// packages/protocol/src/action/server/AttributeWriteResponse.ts:436 at db91886c). The
 // Data member is replayed from a copy of the decoder taken before it —
 // a [tlv.Decoder] is its buffer and a read position.
 func readAttributeData(dec *tlv.Decoder, valueReader AttributeValueReader) (AttributeWrite, error) {
@@ -290,8 +290,8 @@ type WriteResponse struct {
 	// were not, and the server answers a StatusResponse with Status in
 	// place of the WriteResponse. matter.js throws a StatusResponseError out
 	// of AttributeWriteResponse.process there
-	// (packages/protocol/src/action/server/AttributeWriteResponse.ts:59-66
-	// at db021da0), which the messenger answers as a StatusResponse. It is
+	// (packages/protocol/src/action/server/AttributeWriteResponse.ts:66-73
+	// at db91886c), which the messenger answers as a StatusResponse. It is
 	// not part of the wire message.
 	Status contract.Status
 }
@@ -335,8 +335,8 @@ type WriteOutcome struct {
 // returns the assembled WriteResponse in a [WriteOutcome].
 //
 // DataVersion mismatch check: mirrors matter.js
-// packages/protocol/src/action/server/AttributeWriteResponse.ts:254-257 at
-// db021da0 (the DataVersion check before the value is written), and chip
+// packages/protocol/src/action/server/AttributeWriteResponse.ts:261-264 at
+// db91886c (the DataVersion check before the value is written), and chip
 // src/app/WriteHandler.cpp
 // AttributeAccessInterface DataVersion verification. When the caller
 // supplies a DataVersion in an AttributeDataIB (0 included) and d implements
@@ -344,9 +344,9 @@ type WriteOutcome struct {
 // returns StatusDataVersionMismatch (0x92) instead of dispatching the write.
 //
 // ACL gate: mirrors matter.js's access passes of a write,
-// packages/protocol/src/action/server/AttributeWriteResponse.ts:215-218 (the
+// packages/protocol/src/action/server/AttributeWriteResponse.ts:222-225 (the
 // View pass before existence) and :236-241 (the write privilege) at
-// db021da0, and chip src/app/WriteHandler.cpp:770 at 6170af84 "Execute the
+// db91886c, and chip src/app/WriteHandler.cpp:770 at 6170af84 "Execute the
 // ACL Access Granting Algorithm before existence checks". When
 // d implements [ACLChecker], the requesting fabric's privilege is verified
 // before each write path is dispatched, at the location the path resolves
@@ -511,11 +511,11 @@ func (h *writeHandler) interactionGate(w AttributeWrite) elementStep {
 	// WildcardPathFlags belong to Read and Subscribe only: a write path
 	// that carries them ends the interaction with InvalidAction when it
 	// is reached, the elements before it written. Mirrors matter.js
-	// packages/protocol/src/action/server/AttributeWriteResponse.ts:59-66
-	// at db021da0 ("WildcardPathFlags are not allowed in write
+	// packages/protocol/src/action/server/AttributeWriteResponse.ts:66-73
+	// at db91886c ("WildcardPathFlags are not allowed in write
 	// interactions"), the first check of each element of process(),
 	// which runs after the interaction's BUSY checks
-	// (packages/node/src/node/server/InteractionServer.ts:505-531).
+	// (packages/node/src/node/server/InteractionServer.ts:510-536).
 	if w.Path.WildcardPathFlags != 0 {
 		h.wr.Status = contract.StatusInvalidAction
 		pairsignal.MarkEnd(h.ctx, pairsignal.OriginMessage)
@@ -524,8 +524,8 @@ func (h *writeHandler) interactionGate(w AttributeWrite) elementStep {
 	// A path that names another node is not written. A wildcard path
 	// — one without its endpoint, cluster or attribute — is dropped
 	// without a status (matter.js
-	// packages/protocol/src/action/server/AttributeWriteResponse.ts:121-123
-	// at db021da0, #processWildcard); a concrete one answers
+	// packages/protocol/src/action/server/AttributeWriteResponse.ts:128-130
+	// at db91886c, #processWildcard); a concrete one answers
 	// UnsupportedNode below, once the interaction has accepted it.
 	// The node is this node's id on the session's fabric
 	// ([contract.Subject.LocalNodeID]; DataResponse.ts:54-63).
@@ -549,7 +549,7 @@ func (h *writeHandler) interactionGate(w AttributeWrite) elementStep {
 	}
 	// A concrete path this interaction accepts becomes the marker a
 	// following ADD is checked against (matter.js
-	// InteractionServer.ts:533-537 at db021da0); it is held only once
+	// InteractionServer.ts:538-542 at db91886c); it is held only once
 	// the access checks below have granted the write ([WriteTransaction.hold]).
 	h.tx.accept(w.Path, h.fabricIndex)
 	// A concrete path naming another node: UnsupportedNode, the first
@@ -584,12 +584,12 @@ func (h *writeHandler) accessGate(w AttributeWrite) elementStep {
 	// the write is refused here, before a cluster server sees it — after
 	// the existence, writability, privilege and timed answers, before
 	// the DataVersion. Mirrors matter.js
-	// packages/protocol/src/action/server/AttributeWriteResponse.ts:248-251
-	// at db021da0 (`limits.fabricScoped && !this.session.fabric` →
+	// packages/protocol/src/action/server/AttributeWriteResponse.ts:255-258
+	// at db91886c (`limits.fabricScoped && !this.session.fabric` →
 	// Status.UnsupportedAccess); chip src/app/WriteHandler.cpp:804-812
 	// at 6170af84 answers the same status, for a fabric-scoped list.
 	// A PASE session has no fabric until the commissioning gives it one
-	// (OperationalCredentialsServer.ts:280-282 at db021da0, `session.fabric
+	// (OperationalCredentialsServer.ts:281-283 at db91886c, `session.fabric
 	// = fabric`; chip OperationalCredentialsCluster.cpp:543-546
 	// AdoptFabricIndex), so the implicit Administer of the commissioning
 	// channel does not pass this gate. matter.js's wildcard path
@@ -609,7 +609,7 @@ func (h *writeHandler) accessGate(w AttributeWrite) elementStep {
 	// access to write the path is granted and before the write is
 	// applied: a path the ACL or the accessing-fabric gate refuses
 	// holds nothing. matter.js takes the hold before the batch that
-	// checks access (InteractionServer.ts:536-543, :548 at db021da0);
+	// checks access (InteractionServer.ts:541-548, :548 at db91886c);
 	// this order departs from it (review II, owner decision 52;
 	// BD-chip-ChunkedWritesBounded). Another interaction that took the
 	// hold since busyBefore makes the path BUSY.
@@ -620,8 +620,8 @@ func (h *writeHandler) accessGate(w AttributeWrite) elementStep {
 	// §8.9.2.8.1 forbids a client to send one (the controller refuses
 	// to, client/interaction/write.go formulateWrite), and the
 	// server stays lenient — matter.js writes a wildcard path without
-	// looking at the version (packages/protocol/src/action/server/AttributeWriteResponse.ts:67-71
-	// at db021da0, "dataVersion silently ignored for Wildcard";
+	// looking at the version (packages/protocol/src/action/server/AttributeWriteResponse.ts:74-78
+	// at db91886c, "dataVersion silently ignored for Wildcard";
 	// AttributeWriteResponseTest.ts "writes version mismatch wildcard
 	// attribute where mismatch got ignored"). It used to be refused with
 	// InvalidAction, after the client-side guard.
@@ -698,8 +698,8 @@ func (h *writeHandler) record(w AttributeWrite, results []WriteResult) {
 		// When a cluster-specific status is conveyed, the outer global
 		// status MUST be FAILURE (not a more specific global code).
 		// Mirrors matter.js
-		// packages/protocol/src/action/server/AttributeWriteResponse.ts:387-390
-		// at db021da0 (#3988, Matter §7.10.7).
+		// packages/protocol/src/action/server/AttributeWriteResponse.ts:394-397
+		// at db91886c (#3988, Matter §7.10.7).
 		if res.HasClusterStatus && res.Status != contract.StatusSuccess {
 			res.Status = contract.StatusFailure
 		}
@@ -720,8 +720,8 @@ func (h *writeHandler) record(w AttributeWrite, results []WriteResult) {
 //     DataVersion checks and outside the try that turns errors into a path
 //     status, so the interaction ends with StatusResponse(InvalidAction)
 //     and nothing is written for the path
-//     (packages/protocol/src/action/server/AttributeWriteResponse.ts:419-424
-//     at db021da0, "Unsupported Write path provided: listIndex"); on a
+//     (packages/protocol/src/action/server/AttributeWriteResponse.ts:426-431
+//     at db91886c, "Unsupported Write path provided: listIndex"); on a
 //     wildcard or group path the first endpoint that reaches writeValue
 //     ends it (:360);
 //   - an [UndecodableValue], which ends it with FAILURE (R2-P6-wire-0442,
@@ -908,8 +908,8 @@ func (tx *WriteTransaction) heldByOther(fabricIndex datatype.FabricIndex, endpoi
 // busyBefore reports whether the write element p is answered BUSY before
 // anything else is checked, the writability and the ACL included:
 //   - a concrete attribute another interaction's chunked write holds
-//     (matter.js packages/node/src/node/server/InteractionServer.ts:505-508
-//     at db021da0, #isHeldByOther → Status.Busy);
+//     (matter.js packages/node/src/node/server/InteractionServer.ts:510-513
+//     at db91886c, #isHeldByOther → Status.Busy);
 //   - a list ADD (null list index) that does not follow a write path of
 //     the same attribute in this interaction — across its chunks —
 //     whatever that write's outcome, as chip answers it; a lone ADD to a
@@ -925,7 +925,7 @@ func (tx *WriteTransaction) busyBefore(p ConcreteAttributePath, fabricIndex data
 
 // accept records a concrete attribute as the interaction's last accepted
 // one — matter.js's previousProcessedAttributePath
-// (InteractionServer.ts:533-537 at db021da0, a concrete path only). The
+// (InteractionServer.ts:538-542 at db91886c, a concrete path only). The
 // hold is taken apart from it, by [WriteTransaction.hold] once the write's
 // access is granted.
 func (tx *WriteTransaction) accept(p ConcreteAttributePath, fabricIndex datatype.FabricIndex) {
@@ -938,7 +938,7 @@ func (tx *WriteTransaction) accept(p ConcreteAttributePath, fabricIndex datatype
 
 // followsLastQueued reports whether p names the attribute the
 // interaction accepted last, the condition of a list ADD
-// (InteractionServer.ts:513-517 at db021da0); a path without an endpoint
+// (InteractionServer.ts:518-522 at db91886c); a path without an endpoint
 // never does.
 func (tx *WriteTransaction) followsLastQueued(p ConcreteAttributePath, fabricIndex datatype.FabricIndex) bool {
 	return tx.lastQueued != nil && p.HasEndpoint &&

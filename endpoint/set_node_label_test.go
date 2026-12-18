@@ -99,14 +99,14 @@ func labelEndpoint(p Persistence) *Endpoint {
 	}
 }
 
-// TestNodeLabelWritesOnTwoServerInstances (F-db021da0-43): two server
+// TestNodeLabelWritesOnTwoServerInstances (F-db91886c-43): two server
 // instances of one endpoint — built per dispatch — compare a controller's
 // NodeLabel write with the label the endpoint serves under its lock, not
 // with the label each instance was built with: a second write of the same
 // label changes nothing and stores nothing, and a write back to the label
 // both were built with changes it. Mirrors matter.js, whose write locks
 // the endpoint's datasource and compares with the held values
-// (Datasource.ts:1345-1350, :1446-1457, :1476-1481 at db021da0).
+// (Datasource.ts:1554-1559, :1446-1457, :1476-1481 at db91886c).
 func TestNodeLabelWritesOnTwoServerInstances(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

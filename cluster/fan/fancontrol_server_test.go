@@ -518,8 +518,8 @@ func TestDataVersionMovesOnWrites(t *testing.T) {
 // as it was — at the top without Wrap, or a host stepper that changed
 // nothing — leaves the DataVersion; one that moved the fan advances it
 // once. Mirrors matter.js
-// packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 and
-// :1476-1480 at db021da0 (#noteIfChanged returns for an equal value; the
+// packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 and
+// :1476-1480 at db91886c (#noteIfChanged returns for an equal value; the
 // version advances only when the commit changed something).
 func TestStepAdvancesTheDataVersionOnlyOnAChange(t *testing.T) {
 	t.Parallel()
@@ -560,8 +560,8 @@ func TestStepAdvancesTheDataVersionOnlyOnAChange(t *testing.T) {
 // PercentSetting or SpeedSetting, which "shall NOT change" the value —
 // leaves the DataVersion; a write that changed the fan advances it once,
 // as Step does. Mirrors matter.js
-// packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 and
-// :1476-1481 at db021da0 (#noteIfChanged returns for an equal value; the
+// packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 and
+// :1476-1481 at db91886c (#noteIfChanged returns for an equal value; the
 // version advances only when the commit changed something).
 func TestWriteAdvancesTheDataVersionOnlyOnAChange(t *testing.T) {
 	t.Parallel()

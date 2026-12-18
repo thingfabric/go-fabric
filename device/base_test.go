@@ -21,7 +21,7 @@ import (
 
 // TestBaseOptionalServers: the Base device type's plain optional server
 // clusters are FixedLabel and UserLabel — matter.js
-// packages/model/src/standard/elements/base.element.ts:46-47 at db021da0 —
+// packages/model/src/standard/elements/base.element.ts:46-47 at db91886c —
 // read from the snapshot; Binding (:45, `Simple & Client`) is not among
 // them.
 func TestBaseOptionalServers(t *testing.T) {

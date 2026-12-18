@@ -28,7 +28,7 @@ func TestStartDuringDisableIsRefused(t *testing.T) {
 // starting it, and the node ends disabled — as matter.js, whose disable
 // flips isDisabled only after the cancel and whose enable returns while
 // isDisabled is false (packages/node/src/node/ClientNode.ts:274-288,
-// :295-302 at b25ed960).
+// :295-302 at db91886c).
 func TestEnableDuringDisableIsANoOp(t *testing.T) {
 	t.Parallel()
 	testDuringDisable(t, (*client.Node).Enable, nil)

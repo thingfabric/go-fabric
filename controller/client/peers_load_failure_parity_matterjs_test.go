@@ -22,7 +22,7 @@ import (
 // (packages/node/test/node/client/PeersLoadFailureTest.ts at 862ad75f):
 // a stored node whose peer names a fabric the controller does not have —
 // a peer store and a fabric store restored from different backups — is
-// kept, unavailable with the cause (Peers.ts:144-161 at db021da0), the
+// kept, unavailable with the cause (Peers.ts:150-167 at db91886c), the
 // warning logged once and naming it; the fabric's other node loads and is
 // the one commissioned node.
 func TestPeersLoadFailureParity(t *testing.T) {
@@ -160,7 +160,7 @@ func expectFailedNodeKept(t *testing.T, sr *scriptedRegistry, broken *client.Nod
 
 // TestCompleteCommissioningOnNodeThatFailedToLoad: CompleteCommissioning
 // on the address of a stored node that failed to load fails with its load
-// error and erases nothing. Mirrors matter.js at b25ed960, read, not a
+// error and erases nothing. Mirrors matter.js at db91886c, read, not a
 // ported case: the already-commissioned check passes (Peers.ts:269-272,
 // lifecycle.isCommissioned false), forAddress returns the failed node
 // through its stored peerAddress (:278, :468-470), and runCommissioning
@@ -182,7 +182,7 @@ func TestCompleteCommissioningOnNodeThatFailedToLoad(t *testing.T) {
 
 // TestDecommissionOfNodeThatFailedToLoad: Decommission of a node that
 // failed to load fails with its load error and erases nothing — matter.js
-// ClientNode.decommission (ClientNode.ts:200-210 at b25ed960) rejects in
+// ClientNode.decommission (ClientNode.ts:200-210 at db91886c) rejects in
 // its #peers getter (:175-178, assertNotGone) before runDecommissioning,
 // and runDecommissioning itself asserts the same (Peers.ts:619-621,
 // :641). Forget stays the way to drop it.

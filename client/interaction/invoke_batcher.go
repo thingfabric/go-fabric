@@ -17,7 +17,7 @@ import (
 
 // maxCommandRef is the highest command reference the batcher hands out
 // before it wraps to 1 — matter.js MAX_COMMAND_REF
-// (packages/protocol/src/action/client/ClientInteraction.ts:98 at db021da0).
+// (packages/protocol/src/action/client/ClientInteraction.ts:117 at db91886c).
 const maxCommandRef = 0xffff
 
 // maxPathsPerInvoke is the provider's MaxPathsPerInvoke, at least 1 —
@@ -36,8 +36,8 @@ func (c *Interaction) maxPathsPerInvoke() int {
 // processing time, the extended fail-safe timeout, an MRP delay, the
 // Large Message quality, an interaction model revision other than the
 // default (:196-198), a DelayReportData (:203), an address override
-// (:209), an existing session required (ClientInteraction.ts:229 at
-// b25ed960), OmitFalseFlags (omitFalseFlags, ClientInteraction.ts:223 at
+// (:209), an existing session required (ClientInteraction.ts:230 at
+// db91886c), OmitFalseFlags (omitFalseFlags, ClientInteraction.ts:223 at
 // db91886c) — goes on its own. Network does not block (:191): it picks the
 // batch's lane (:765). beforeDispatch, the remaining field isBatchable
 // classifies (:211), is "Server only" (Invoke.ts:52-55) and has no Go
@@ -105,7 +105,7 @@ func (p *pendingCommand) finish(res Result, answered bool, err error) {
 
 // invokeBatched queues one command for the batch of its lane and waits for
 // its answer — matter.js ClientInteraction.#invokeWithBatching
-// (ClientInteraction.ts:744-818 at db021da0):
+// (ClientInteraction.ts:753-827 at db91886c):
 //
 //   - a closed interaction refuses, and an already-aborted ctx fails
 //     before anything is queued (:745-751);

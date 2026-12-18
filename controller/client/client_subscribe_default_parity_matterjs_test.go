@@ -27,9 +27,9 @@ import (
 )
 
 // A port of matter.js packages/node/test/node/ClientSubscribeTest.ts at
-// 862ad75f, describe "cache fabric filter" (:347-1114) and the two cases
+// db91886c, describe "cache fabric filter" (:347-1114) and the two cases
 // of "cancelled while being established" whose updated callback fails
-// (:1275-1331): the default subscription changed at run time
+// (:1276-1332): the default subscription changed at run time
 // (Node.SetDefaultSubscription, NetworkClient.#handleDefaultSubscriptionChange),
 // the cache's recorded fabric filter adopted from it
 // (ClientStructure.adoptFabricFilter), and the reactions serialised against

@@ -102,8 +102,8 @@ func TestInvokeClientResponseRoundTrip(t *testing.T) {
 // carries a DelayReportData under tag 3, both its fields written, ahead of
 // the InteractionModelRevision, and the revision the request names — the
 // field order of matter.js TlvInvokeRequest
-// (packages/types/src/protocol/messages/TlvInvokeRequest.ts:17-31 at
-// b25ed960) and TlvDelayReportData's two TlvFields. A request without a
+// (packages/types/src/protocol/messages/TlvInvokeRequest.ts:17-39 at
+// db91886c) and TlvDelayReportData's two TlvFields. A request without a
 // revision carries [MatterInteractionModelRevision]; the decoder reads
 // back what the encoder wrote.
 func TestInvokeClientRequestOptionsParityMatterJS(t *testing.T) {

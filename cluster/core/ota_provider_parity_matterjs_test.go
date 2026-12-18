@@ -206,7 +206,7 @@ func TestParityMatterJS_OTAProviderApplyTable(t *testing.T) {
 		}
 	})
 
-	// The C-24 regression of F-b25ed960-57: the removal of the consent of
+	// The C-24 regression of F-db91886c-57: the removal of the consent of
 	// an applying update no longer stops it (:1951).
 	t.Run("lets an applying update apply again once its consent is removed, which hasConsent() no longer reports", func(t *testing.T) {
 		t.Parallel()
@@ -367,7 +367,7 @@ func TestParityMatterJS_OTAProviderAdmission(t *testing.T) {
 }
 
 // TestParityMatterJS_OTAProviderConsentWhileQuerying ports OtaTest.ts
-// :4733, :5547 and :6290 at b25ed960: a query whose attempt ends while the
+// :4733, :5547 and :6290 at db91886c: a query whose attempt ends while the
 // consent is asked for answers NotAvailable without a status of its own
 // (offerUpdate false, SoftwareUpdateManager.ts:1754-1761), and one whose
 // consent is granted reports Querying for its offer.
@@ -419,7 +419,7 @@ func TestParityMatterJS_OTAProviderConsentWhileQuerying(t *testing.T) {
 	})
 
 	// Delegation is off by default (SoftwareUpdateManager.ts:2171 at
-	// b25ed960, mayDelegateConsentTo :638-647). Off, an image that needs a
+	// db91886c, mayDelegateConsentTo :638-647). Off, an image that needs a
 	// consent is not delegated to a requestor that can consent: the
 	// provider asks its consent port, which without one declines —
 	// NotAvailable (OtaSoftwareUpdateProviderServer.ts:201-231, the default

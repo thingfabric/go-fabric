@@ -108,7 +108,7 @@ const base38Alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-."
 // §5.7. Errors out when p fails Validate, and refuses what matter.js's
 // encoder refuses: a version other than 0 and an invalid passcode
 // (QrPairingCodeSchema.validate, PairingCodeSchema.ts:279-286 at
-// db021da0, INVALID_PASSCODES :160-162). The vendor/product identity rules
+// db91886c, INVALID_PASSCODES :160-162). The vendor/product identity rules
 // bind a code being read only (validateDecoded, :288-293): [DecodeQRCode]
 // applies them, the encoder does not.
 func QRCode(p Payload) (string, error) {

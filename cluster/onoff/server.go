@@ -116,7 +116,7 @@ type Config struct {
 	Initial onoffdef.Patch
 	// BootReason optionally returns the node's GeneralDiagnostics
 	// BootReason; StartUpOnOff is not applied after a software update
-	// (OnOffServer.ts:36, #getBootReason :324-329, at db021da0). nil
+	// (OnOffServer.ts:36, #getBootReason :324-329, at db91886c). nil
 	// applies it.
 	BootReason func() gddef.BootReasonEnum
 	// TimeSource paces the OnTime / OffWaitTime countdown and the scene
@@ -150,7 +150,7 @@ var ErrInvalidConfig = errors.New("onoff: configuration outside the cluster's mo
 // GlobalSceneControl is true (:159-165), OnWithRecallGlobalScene recalls
 // it (:175-184), and a scene's OnOff value is applied by the server itself
 // — at once without a transition time, after it otherwise
-// ([Server.MatterApplySceneValues], :267-308 at db021da0).
+// ([Server.MatterApplySceneValues], :267-308 at db91886c).
 //
 // Two locks. Every operation the server starts itself — a command, a
 // write, a timer tick, a scene apply — runs in one queue (op), as
@@ -583,7 +583,7 @@ func timerContext(ctx context.Context) context.Context {
 }
 
 // MatterApplySceneValues implements cluster/core's SceneValuesApplier:
-// matter.js #applySceneValues (OnOffServer.ts:267-289 at db021da0), registered with
+// matter.js #applySceneValues (OnOffServer.ts:267-289 at db91886c), registered with
 // ScenesManagementServer.implementScenes (:60-63). A pending delayed apply
 // is dropped; a value that is not a boolean (0 / 1) or equals OnOff is
 // ignored; with transition time 0 the server turns on or off at once,
@@ -641,7 +641,7 @@ func (s *Server) applySceneValues(ctx context.Context, st *state, values map[dat
 	return false, nil
 }
 
-// clearSceneApply is #clearDelayedSceneApplyData (:291-295 at db021da0). The caller
+// clearSceneApply is #clearDelayedSceneApplyData (:291-295 at db91886c). The caller
 // holds s.mu.
 func (s *Server) clearSceneApply() {
 	if !s.sceneApply.pending {
@@ -655,7 +655,7 @@ func (s *Server) clearSceneApply() {
 	}
 }
 
-// applyDelayedSceneOnOffValue is #applyDelayedSceneOnOffValue (:297-308 at db021da0):
+// applyDelayedSceneOnOffValue is #applyDelayedSceneOnOffValue (:297-308 at db91886c):
 // the pending value, if still pending, turns the server on or off, under
 // the values of the call that armed it (ctx, [timerContext]).
 func (s *Server) applyDelayedSceneOnOffValue(ctx context.Context, gen uint64) {

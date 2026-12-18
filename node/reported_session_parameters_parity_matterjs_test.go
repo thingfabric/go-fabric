@@ -4,7 +4,7 @@
 package node_test
 
 // A port of matter.js packages/node/test/node/ReportedSessionParametersTest.ts
-// at 862ad75f: both ends keep what the peer sent in PASE and CASE
+// at db91886c: both ends keep what the peer sent in PASE and CASE
 // establishment (:46-54) and in a resumed CASE session (:56-76). The
 // controller's record is client/exchange.Session.ReportedParameters, the
 // device's is node.SessionInfo.PeerIdleInterval (secure/operational.Entry

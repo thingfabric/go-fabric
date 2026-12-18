@@ -29,7 +29,7 @@ import (
 const respMax = 900
 
 // cdFormatVersion is CD_FORMAT_VERSION, Matter Core §6.3.1
-// (DeviceAttestationValidator.ts:29-30 at db021da0).
+// (DeviceAttestationValidator.ts:29-30 at db91886c).
 const cdFormatVersion = 1
 
 // Context is what [Validate] works with — matter.js
@@ -128,7 +128,7 @@ func Validate(ctx context.Context, vc Context, data Data) (Result, error) {
 // the non-fatal findings, also those raised before a hard failure.
 func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]Finding) (Result, error) {
 	// Step 1: parse the PAI, then the DAC, as the CHIP SDK checks the PAI
-	// format first (DeviceAttestationValidator.ts:262-264 at db021da0).
+	// format first (DeviceAttestationValidator.ts:302-304 at db91886c).
 	pai, err := parsePeerCertificate(kindPAI, data.PAI)
 	if err != nil {
 		return Result{}, err
@@ -138,7 +138,7 @@ func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]
 		return Result{}, err
 	}
 	// parseAttCert admits only an EC P-256 DAC key (the Dac constructor,
-	// kinds/AttestationCertificates.ts:235-247 at db021da0).
+	// kinds/AttestationCertificates.ts:235-247 at db91886c).
 	dacPublicKey, err := P256Key(dac.x509)
 	if err != nil {
 		return Result{}, err
@@ -209,7 +209,7 @@ func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]
 
 	// Step 8: the Certification Declaration parses, a broken encoding rule
 	// apart from a CD that cannot be decoded (DeviceAttestationValidator.ts
-	// :138-158, :457 at db021da0).
+	// :153-173, :457 at db91886c).
 	cd, err := parseDeclaration(elements.declaration)
 	if err != nil {
 		var fe *cdFormatError
@@ -243,8 +243,8 @@ func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]
 		})
 	}
 
-	// Step 9: the CD's fields (DeviceAttestationValidator.ts:488-634 at
-	// db021da0).
+	// Step 9: the CD's fields (DeviceAttestationValidator.ts:535-683 at
+	// db91886c).
 	if err := checkDeclaration(cd.content, signer.IsTestSigner, data, dac, pai, paa, findings); err != nil {
 		return Result{}, err
 	}
@@ -394,13 +394,13 @@ func checkChain(ctx context.Context, store PAAStore, dac, pai *attCert, findings
 }
 
 // checkDeclaration is Step 9, the CD's fields (DeviceAttestationValidator.ts
-// :488-634 at db021da0).
+// :535-683 at db91886c).
 func checkDeclaration(cd cdContent, testSigner bool, data Data, dac, pai, paa *attCert, findings *[]Finding) error {
 	// format_version is 1 (Matter Core §6.3.1); a reserved
 	// certification_type is refused as CHIP does, though the specification
 	// only marks it reserved; an official CD is not the test signer's —
 	// §6.3.1 allows a test-signed CD of type test, CHIP also provisional
-	// (DeviceAttestationValidator.ts:491-513 at db021da0).
+	// (DeviceAttestationValidator.ts:538-560 at db91886c).
 	if cd.formatVersion != cdFormatVersion {
 		return fail(CertificationDeclarationFormatInvalid, fmt.Sprintf("CD format_version %d is not %d", cd.formatVersion, cdFormatVersion))
 	}
@@ -412,7 +412,7 @@ func checkDeclaration(cd cdContent, testSigner bool, data Data, dac, pai, paa *a
 	}
 
 	// certification_type: provisional is a warning, test an info
-	// (DeviceAttestationValidator.ts:515-527 at db021da0).
+	// (DeviceAttestationValidator.ts:562-574 at db91886c).
 	switch cd.certificationType {
 	case CertificationProvisional:
 		*findings = append(*findings, Finding{Level: LevelWarning, Check: CertificationTypeProvisional, Message: "Certification Declaration has certification_type=1 (provisional)"})
@@ -486,8 +486,8 @@ func checkDeclaration(cd cdContent, testSigner bool, data Data, dac, pai, paa *a
 	return nil
 }
 
-// parsePeerCertificate is DeviceAttestationValidator.ts:160-194 at
-// db021da0: an empty certificate, or one that does not parse, is
+// parsePeerCertificate is DeviceAttestationValidator.ts:175-209 at
+// db91886c: an empty certificate, or one that does not parse, is
 // CertificateUnparseable; one that parses but breaks its profile is
 // DacFormatInvalid or PaiFormatInvalid.
 func parsePeerCertificate(kind certKind, der []byte) (*attCert, error) {

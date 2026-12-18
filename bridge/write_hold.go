@@ -106,11 +106,11 @@ func merged(rs []writeRecord) writeRecord {
 // neither advanced nor marked dirty; [Bridge.settleWrite] settles them when
 // the last write that holds the endpoint ends, against the records of
 // every write that ended while the hold was open. matter.js writes each attribute data in a transaction of
-// its own (packages/protocol/src/action/server/AttributeWriteResponse.ts:426-435
-// at db021da0, openForWrite then commit), and a commit advances the
+// its own (packages/protocol/src/action/server/AttributeWriteResponse.ts:433-445
+// at db91886c, openForWrite then commit), and a commit advances the
 // version once for whatever it changed
-// (packages/node/src/behavior/state/managed/Datasource.ts:1446-1457 at
-// db021da0).
+// (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
+// db91886c).
 type writeHoldTable struct {
 	mu sync.Mutex
 	// running counts the writes being applied per endpoint they name;
@@ -558,14 +558,14 @@ func (b *Bridge) holdWrite(ctx context.Context, scope writeScope, run func() []i
 //     for the attribute data it arrived in, unless that attribute data
 //     changed the cluster and the dispatcher advanced it already: matter.js
 //     commits each attribute data on its own
-//     (packages/protocol/src/action/server/AttributeWriteResponse.ts:426-435,
-//     :444-450 at db021da0), and a commit advances the version once if it
+//     (packages/protocol/src/action/server/AttributeWriteResponse.ts:433-445,
+//     :444-450 at db91886c), and a commit advances the version once if it
 //     changed anything and not otherwise
-//     (packages/node/src/behavior/state/managed/Datasource.ts:1446-1457,
+//     (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673,
 //     :1476-1481). A change held while no attribute data was open (a
 //     dispatcher that does not number them, a group write, or between two)
 //     is settled against the whole record, once per cluster (review II,
-//     F-db021da0-56, owner decision 146; F56-1); one held while the
+//     F-db91886c-56, owner decision 146; F56-1); one held while the
 //     attribute data of several writes were open, none of them its own,
 //     advances its cluster once ([phaseUnattributed], R2-P7-req-02).
 //

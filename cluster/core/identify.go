@@ -685,7 +685,7 @@ func (i *Identify) tick(r *identifyRun) (over, zero bool) {
 // define is handed over as received, an EffectVariant it does not define
 // becomes Default. Mirrors matter.js
 // packages/node/src/behaviors/identify/IdentifyServer.ts:134-139
-// (triggerEffect) and :162-166 (validate = false) at b25ed960.
+// (triggerEffect) and :162-166 (validate = false) at db91886c.
 func triggerEffectOf(v any) (effect, variant uint8) {
 	switch x := v.(type) {
 	case identifydef.TriggerEffectRequest:

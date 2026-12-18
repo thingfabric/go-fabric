@@ -19,9 +19,9 @@ import (
 
 // The ClientInteraction.close and abandoned-subscribe cases of matter.js's
 // ClientInteractionSubscribeTest (packages/protocol/test/action/client/ClientInteractionSubscribeTest.ts
-// at db021da0) on the scripted peer: Close (ClientInteraction.ts:264-297),
+// at db91886c) on the scripted peer: Close (ClientInteraction.ts:286-315),
 // the in-flight set it drains, and the abandoned establishment
-// (:1084-1097, InteractionMessenger.ts:1116-1137).
+// (:1084-1097, InteractionMessenger.ts:1158-1179).
 
 // protoOn is a reliable message of the peer on to's exchange.
 func protoOn(to msg, opcode uint8) message.ProtocolHeader {
@@ -179,7 +179,7 @@ func closesOnUnacknowledgedFinalStatus(t *testing.T, req interaction.SubscribeRe
 var onOffCluster = im.ConcreteAttributePath{Endpoint: 1, Cluster: 0x0006, HasEndpoint: true, HasCluster: true}
 
 // TestClientInteractionSubscribeCompactPrimingParity ports the "compact
-// priming" group (ClientInteractionSubscribeTest.ts:387-422 at b25ed960,
+// priming" group (ClientInteractionSubscribeTest.ts:387-422 at db91886c,
 // #4943): the estimate primesCompactly (ClientInteraction.ts:82-99) makes
 // of the subscribe request, seen through whether an unacknowledged final
 // report status closes the subscription.

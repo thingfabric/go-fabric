@@ -17,8 +17,8 @@ import (
 // answer a command as a certification case needs, and reads back what it
 // answered. matter.js keeps both in its cert harness, as the provider
 // behavior it installs on the controller's node
-// (support/chip-testing/src/cert/InProcessControllerAdapter.ts:628-814 at
-// b25ed960, RecordingOtaProviderServer); a Go controller cannot subclass
+// (support/chip-testing/src/cert/InProcessControllerAdapter.ts:632-818 at
+// db91886c, RecordingOtaProviderServer); a Go controller cannot subclass
 // its provider, so the seam is the test seam
 // internal/controllerseam.UseOTAScript, which sets the manager's script
 // ([Manager.SetScript]). [Manager.ProviderConfig] hands the controller its
@@ -61,7 +61,7 @@ func (m *Manager) record(s *controllerseam.OTAScript, x controllerseam.ProviderE
 }
 
 // scriptedQueryImage is RecordingOtaProviderServer.queryImage
-// (InProcessControllerAdapter.ts:676-719 at b25ed960).
+// (InProcessControllerAdapter.ts:680-723 at db91886c).
 func (m *Manager) scriptedQueryImage(ctx context.Context, op mattercore.OTAPeer, req provdef.QueryImageRequest, own func(context.Context) (provdef.QueryImageResponse, error)) (provdef.QueryImageResponse, error) {
 	sc := m.script.Load()
 	if sc == nil {
@@ -92,7 +92,7 @@ func (m *Manager) scriptedQueryImage(ctx context.Context, op mattercore.OTAPeer,
 }
 
 // scriptedApplyUpdate is RecordingOtaProviderServer.applyUpdateRequest
-// (InProcessControllerAdapter.ts:747-799 at b25ed960).
+// (InProcessControllerAdapter.ts:751-803 at db91886c).
 func (m *Manager) scriptedApplyUpdate(ctx context.Context, op mattercore.OTAPeer, req provdef.ApplyUpdateRequestRequest, own func(context.Context) (provdef.ApplyUpdateResponse, error)) (provdef.ApplyUpdateResponse, error) {
 	sc := m.script.Load()
 	if sc == nil {
@@ -115,9 +115,9 @@ func (m *Manager) scriptedApplyUpdate(ctx context.Context, op mattercore.OTAPeer
 	default:
 		// A scripted Discontinue removes the consent of the version the
 		// token applies, when it names one, and the provider answers by its
-		// apply table (F-b25ed960-C3).
+		// apply table (F-db91886c-C3).
 		//
-		// Mirrors matter.js support/chip-testing/src/cert/InProcessControllerAdapter.ts:765-772 at b25ed960
+		// Mirrors matter.js support/chip-testing/src/cert/InProcessControllerAdapter.ts:769-776 at db91886c
 		// (applyUpdateRequest, the scripted Discontinue).
 		if scripted && script.Action == provdef.ApplyUpdateActionDiscontinue {
 			m.mu.Lock()
@@ -138,7 +138,7 @@ func (m *Manager) scriptedApplyUpdate(ctx context.Context, op mattercore.OTAPeer
 		// The provider answers with its own apply delay; a scripted
 		// Proceed's delay, which the manager recorded with Applying,
 		// replaces it (the scripted state.applyDelay,
-		// InProcessControllerAdapter.ts:775-789 at b25ed960).
+		// InProcessControllerAdapter.ts:779-793 at db91886c).
 		if scripted && script.Action == provdef.ApplyUpdateActionProceed && script.DelayedActionTime != nil &&
 			resp.Action == provdef.ApplyUpdateActionProceed {
 			resp.DelayedActionTime = min(*script.DelayedActionTime, uint32(maxApplyDelay/time.Second))
@@ -149,7 +149,7 @@ func (m *Manager) scriptedApplyUpdate(ctx context.Context, op mattercore.OTAPeer
 }
 
 // observedNotifyApplied is RecordingOtaProviderServer.notifyUpdateApplied
-// (InProcessControllerAdapter.ts:801-813 at b25ed960).
+// (InProcessControllerAdapter.ts:805-817 at db91886c).
 func (m *Manager) observedNotifyApplied(ctx context.Context, op mattercore.OTAPeer, req provdef.NotifyUpdateAppliedRequest, own func(context.Context) error) error {
 	sc := m.script.Load()
 	if sc == nil {
@@ -167,7 +167,7 @@ func (m *Manager) observedNotifyApplied(ctx context.Context, op mattercore.OTAPe
 // applyOverride is what a scripted ApplyUpdateRequest asks of the
 // manager's apply ([providerPorts.ApplyUpdate]): a delay in place of
 // [Config].ApplyDelay (the scripted Proceed's state.applyDelay,
-// InProcessControllerAdapter.ts:775-789 at b25ed960).
+// InProcessControllerAdapter.ts:779-793 at db91886c).
 type applyOverride struct {
 	delay time.Duration
 	set   bool

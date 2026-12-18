@@ -64,7 +64,7 @@ const (
 	// groupcastLeaveMaxEndpoints is LeaveGroup.Endpoints' "1 to 20".
 	groupcastLeaveMaxEndpoints = 20
 	// groupcastJoinMaxEndpoints is JoinGroup.Endpoints' "desc" constraint
-	// (groupcast.element.ts:66 at db021da0), which matter.js does not model;
+	// (groupcast.element.ts:66 at db91886c), which matter.js does not model;
 	// chip enforces kMaxCommandEndpoints, 20 (GroupcastCluster.cpp:428-440
 	// at the harness pin: more than 20 is ConstraintError before the key
 	// set is looked up — TC-GC-2.2 step 12).
@@ -997,7 +997,7 @@ func (g *Groupcast) setFabricUnderTest(ctx context.Context, fabric datatype.Fabr
 // otherwise — also for a fabric that is gone. Mirrors matter.js
 // GroupcastServer #onGroupMessage and #arrivalAddress
 // (packages/node/src/behaviors/groupcast/GroupcastServer.ts:457-488,
-// :514-520 at db021da0).
+// :514-520 at db91886c).
 func (g *Groupcast) onGroupMessage(ev groups.GroupMessageEvent) {
 	g.mu.RLock()
 	fut, emitter, endpoint := g.fabricUnderTest, g.emitter, g.endpoint

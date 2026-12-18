@@ -62,7 +62,7 @@ func writeNode(enc *tlv.Encoder, tag tlv.Tag, n Node) {
 // ListElements encodes v and reports whether it is a list (a TLV array),
 // with its elements — the value side of matter.js's
 // `Array.isArray(value) && tlv instanceof ArraySchema`
-// (packages/protocol/src/action/request/Write.ts:160-161 at db021da0), which
+// (packages/protocol/src/action/request/Write.ts:167-168 at db91886c), which
 // decides whether a write is list-chunked.
 func ListElements(v Encodable) (elements []Node, isList bool, err error) {
 	enc := tlv.NewEncoder()

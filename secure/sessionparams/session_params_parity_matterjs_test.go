@@ -42,12 +42,12 @@ func contextFields(t *testing.T, b []byte) map[uint32]uint64 {
 // states carry the fields matter.js's do, for a node with each TCP role —
 // SUPPORTED_TRANSPORTS (tag 8) always, 0 for a node without TCP, and
 // MAX_TCP_MESSAGE_SIZE (tag 9) only with a TCP role. The bytes are
-// matter.js's own encoder's at db021da0
+// matter.js's own encoder's at db91886c
 // (notes/parity/matter/generate-session-params-fixtures.ts), for the object
 // SessionManager hands its PASE and CASE servers
-// (packages/protocol/src/session/SessionManager.ts:391-400,
+// (packages/protocol/src/session/SessionManager.ts:437-446,
 // packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:204-210
-// at db021da0). Review II, R2-P6-par-2905.
+// at db91886c). Review II, R2-P6-par-2905.
 func TestSessionParametersParityMatterJS(t *testing.T) {
 	t.Parallel()
 	raw, err := os.ReadFile("testdata/session-params-fixtures.json")

@@ -76,7 +76,7 @@ func TestConformanceRevisionParityMatterJS(t *testing.T) {
 }
 
 // TestConformancePrecedenceParityMatterJS mirrors
-// packages/model/test/aspects/ConformanceTest.ts:339-398 at db021da0
+// packages/model/test/aspects/ConformanceTest.ts:339-398 at db91886c
 // (describe "operator precedence") and :180-182 ("Z.Foo" a qualified
 // name): == binds tighter than |, a comparison tighter than ==, and a
 // range check is the & of two comparisons.

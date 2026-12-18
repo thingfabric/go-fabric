@@ -128,8 +128,8 @@ type Subscription struct {
 // Only a CASE session subscribes: on a PASE session Subscribe fails with
 // an error wrapping [interaction.ErrUncommissioned], as matter.js's client
 // subscribes only to a peer with a peer address
-// (packages/protocol/src/action/client/ClientInteraction.ts:1024-1027 at
-// db021da0).
+// (packages/protocol/src/action/client/ClientInteraction.ts:1038-1041 at
+// db91886c).
 func (s *Session) Subscribe(ctx context.Context, minInterval, maxInterval uint16, paths ...im.ConcreteAttributePath) (*Subscription, error) {
 	if s.closed() {
 		return nil, ErrSessionClosed

@@ -13,15 +13,15 @@ import (
 	"thingfabric.dev/go-fabric/im/subscription"
 )
 
-// TestHeldChangeAdvancesOncePerAttributeData (review II, F-db021da0-56,
+// TestHeldChangeAdvancesOncePerAttributeData (review II, F-db91886c-56,
 // owner decision 146): a host's change held while a write message is
 // applied advances its cluster once for the attribute data it arrived
 // in — not at all when that attribute data changed the cluster itself, as
 // the dispatcher advanced it then, and once more when only another
 // attribute data of the message did. matter.js commits each attribute
-// data on its own (packages/protocol/src/action/server/AttributeWriteResponse.ts:426-435,
-// :444-450 at db021da0) and a commit advances the version once if it
-// changed anything (packages/node/src/behavior/state/managed/Datasource.ts:1446-1457,
+// data on its own (packages/protocol/src/action/server/AttributeWriteResponse.ts:433-445,
+// :444-450 at db91886c) and a commit advances the version once if it
+// changed anything (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673,
 // :1476-1481).
 func TestHeldChangeAdvancesOncePerAttributeData(t *testing.T) {
 	t.Parallel()

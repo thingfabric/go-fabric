@@ -9,7 +9,7 @@ package exchange
 // adopts. The subject is the controller's Manager; matter.js's session
 // subscriptions have no Go counterpart, so "conveys the failing exchange" is
 // held as the session sparing that exchange and closing once it ends. At
-// b25ed960 the peer loss an exchange reports spares the sessions registered
+// db91886c the peer loss an exchange reports spares the sessions registered
 // after the exchange started.
 
 import (
@@ -69,7 +69,7 @@ func TestExchangeManagerPeerLoss(t *testing.T) {
 	t.Run("keeps a session of the peer registered after the failing exchange started", func(t *testing.T) {
 		t.Parallel()
 		// The cutoff is the registration count the exchange took at its
-		// creation (ExchangeManager.ts:623, :650 at b25ed960), not a time.
+		// creation (ExchangeManager.ts:623, :650 at db91886c), not a time.
 		m, s, _, _ := emFailingPeer(t, false)
 		x, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
 		newer, err := m.NewSecureSession(SecureSessionConfig{

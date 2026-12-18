@@ -170,7 +170,7 @@ type CommandInvocation struct {
 	// [HandleInvokeRequest] answers the command with that status instead
 	// of invoking it — the per-command outcome matter.js produces when
 	// requestTlv.validate throws (packages/protocol/src/action/server/
-	// CommandInvokeResponse.ts:484-487 at db021da0, the failure the
+	// CommandInvokeResponse.ts:484-487 at db91886c, the failure the
 	// command's status :509-546).
 	DecodeStatus contract.Status
 	// fieldsNotStructure records that CommandFields was no structure —
@@ -266,7 +266,7 @@ func UnmarshalInvokeRequestTLV(dec *tlv.Decoder, fieldsReader CommandFieldsReade
 			// TlvOptionalField(0, TlvBoolean): a SuppressResponse of another
 			// type fails the decode, and the request is answered
 			// (packages/types/src/protocol/messages/TlvInvokeRequest.ts:23
-			// at db91886c; SuppressResponseTest.ts:337-343 at db021da0).
+			// at db91886c; SuppressResponseTest.ts:337-343 at db91886c).
 			if req.SuppressResponse, err = requestBoolField(el, "SuppressResponse"); err != nil {
 				return InvokeRequest{}, fmt.Errorf("%w: %w", ErrInvalidInvokeRequest, err)
 			}
@@ -455,7 +455,7 @@ func readCommandFields(dec *tlv.Decoder, el tlv.Element, fieldsReader CommandFie
 	// is the command's INVALID_COMMAND, the rest of the batch
 	// unaffected. Mirrors matter.js
 	// packages/protocol/src/action/server/CommandInvokeResponse.ts:555-563
-	// at db021da0 (#decodeWithSchema: InvalidCommandError); the
+	// at db91886c (#decodeWithSchema: InvalidCommandError); the
 	// reader read past it and the request failed as a whole.
 	if notStruct, err := skipNonStructFields(dec, el); notStruct || err != nil {
 		if err != nil {
@@ -500,7 +500,7 @@ var emptyFields = []byte{0x15, 0x18}
 // definition). Absent and empty CommandFields thus take one decode path
 // (notes/parity/by_design.md, decision 334). matter.js reads an absent
 // request as {} in its model check (packages/node/src/node/integration/ProtocolService.ts:624-625
-// at b25ed960) and answers an explicit {} that lacks a mandatory field
+// at db91886c) and answers an explicit {} that lacks a mandatory field
 // INVALID_COMMAND (packages/types/src/tlv/TlvObject.ts:253-261,
 // packages/types/src/common/ValidationError.ts:45-47,
 // packages/protocol/src/action/server/CommandInvokeResponse.ts:529-535); its
@@ -617,7 +617,7 @@ type InvokeResponseEntry struct {
 // InvokeRequest. Returns StatusInvalidAction on the first offending command,
 // else StatusSuccess. A single-command invoke always passes. Mirrors matter.js
 // packages/protocol/src/action/server/CommandInvokeResponse.ts:68-99 at
-// db021da0 (CommandInvokeResponse.process) and :196-212 (the duplicate
+// db91886c (CommandInvokeResponse.process) and :196-212 (the duplicate
 // checks of #processConcrete):
 //   - the batch must not exceed [DefaultMaxPathsPerInvoke] paths, checked
 //     before any per-command validation or dispatch (matter.js
@@ -746,7 +746,7 @@ func pathStatusEntry(inv CommandInvocation, p ConcreteCommandPath, status contra
 // ACL gate: mirrors matter.js's access passes of an invoke,
 // packages/protocol/src/action/server/CommandInvokeResponse.ts:257-260 (the
 // Operate pass before existence) and :273-279 (the command's privilege) at
-// db021da0, and connectedhomeip's order,
+// db91886c, and connectedhomeip's order,
 // src/app/InteractionModelEngine.cpp:1810-1851 at 6170af84
 // (ValidateCommandCanBeDispatched).
 // When d implements [ACLChecker], the requesting fabric's privilege is
@@ -782,11 +782,11 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 
 	var ir InvokeResponse
 	// The InvokeResponseMessage.SuppressResponse field is deprecated and matter.js
-	// always emits it as false (packages/node/src/node/server/InteractionServer.ts:1114 at b25ed960
+	// always emits it as false (packages/node/src/node/server/InteractionServer.ts:1119 at db91886c
 	// `emptyInvokeResponse.suppressResponse: false`). The controller's suppress-response
 	// intent governs whether the bridge sends the InvokeResponse at all (handled at the
 	// dispatch layer: a suppressed invoke is never answered, matter.js
-	// InteractionServer.ts:1104-1109 at b25ed960), not the
+	// InteractionServer.ts:1109-1114 at db91886c), not the
 	// value of this wire field — so it stays at its zero value here.
 	for i, inv := range req.Invokes {
 		pairsignal.Enter(ctx, i)
@@ -798,7 +798,7 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 		// (#processWildcard), :330-361 (#processEndpointForWildcard) and
 		// :367-398 (#wildcardTargetOf: the command's privilege :380, its
 		// Large Message quality :384-386, its fabric scope :388-390, its
-		// timed quality :392-394) at db021da0. It answered
+		// timed quality :392-394) at db91886c. It answered
 		// UNSUPPORTED_ENDPOINT.
 		wp, isWildcard := inv.Path.(WildcardCommandPath)
 		if wild, ok := d.(AuthorizingInvoker); ok && isWildcard {
@@ -861,7 +861,7 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 // the decode status for an admitted endpoint, which the dispatcher treats as
 // "do not invoke", as the group path does ([HandleGroupInvoke]). Mirrors
 // matter.js packages/protocol/src/action/server/CommandInvokeResponse.ts:330-361
-// at db021da0 (#processEndpointForWildcard selects the endpoints first) and
+// at db91886c (#processEndpointForWildcard selects the endpoints first) and
 // :484-487, :509-546 (#invokeCommand validates per endpoint and adds the
 // failure as that endpoint's status); no target, no status.
 func undecodedWildcardEntries(ctx context.Context, wild AuthorizingInvoker, g *invokeGate, inv CommandInvocation, path WildcardCommandPath) []InvokeResponseEntry {
@@ -883,7 +883,7 @@ func undecodedWildcardEntries(ctx context.Context, wild AuthorizingInvoker, g *i
 // fails a check contributes nothing, and nothing runs. It is matter.js's
 // dispatch-endpoint set, collected in CommandInvokeResponse's validation
 // pass (packages/protocol/src/action/server/CommandInvokeResponse.ts:159-165
-// and :298 at db021da0) and handed to its dispatch hook before any command
+// and :298 at db91886c) and handed to its dispatch hook before any command
 // runs (:101-103), the endpoints a DelayReportData defers.
 func DispatchEndpoints(ctx context.Context, d Dispatcher, subject contract.Subject, req InvokeRequest) map[datatype.EndpointNumber]bool {
 	g := newInvokeGate(ctx, d, subject)
@@ -985,7 +985,7 @@ func (g *invokeGate) concrete(at ConcreteCommandPath) contract.Status {
 	// UnsupportedCluster / UnsupportedCommand right after the Operate pass
 	// and before the command privilege, the fabric scope and the timed
 	// quality (packages/protocol/src/action/server/CommandInvokeResponse.ts:263-271
-	// at db021da0; connectedhomeip the same,
+	// at db91886c; connectedhomeip the same,
 	// src/app/InteractionModelEngine.cpp:1846-1851 at 6170af84,
 	// ValidateCommandCanBeDispatched returns the existence status before
 	// CheckCommandFlags). The access check above uses the
@@ -1002,7 +1002,7 @@ func (g *invokeGate) concrete(at ConcreteCommandPath) contract.Status {
 	// existence checks and the command's privilege and before the fabric
 	// scope and the timed quality — matter.js
 	// packages/protocol/src/action/server/CommandInvokeResponse.ts:281-285
-	// at db021da0 (existence :263-271, privilege :273-279, fabric scope
+	// at db91886c (existence :263-271, privilege :273-279, fabric scope
 	// :287-290, timed :292); connectedhomeip CheckCommandFlags
 	// (src/app/InteractionModelEngine.cpp:1875-1884 at 6170af84).
 	if g.refusesLargeMessage(at.Cluster, at.Command) {
@@ -1013,7 +1013,7 @@ func (g *invokeGate) concrete(at ConcreteCommandPath) contract.Status {
 	// the caller could not resolve ([HasAccessingFabric]) — it answers
 	// UnsupportedAccess. Mirrors matter.js
 	// packages/protocol/src/action/server/CommandInvokeResponse.ts:287-290
-	// at db021da0 (`limits.fabricScoped && !this.session.fabric`). Found by
+	// at db91886c (`limits.fabricScoped && !this.session.fabric`). Found by
 	// the CHIP Python harness: TC-IDM-1.2 step 5 sends KeySetRead over PASE.
 	if !HasAccessingFabric(g.fabricIndex) && schema.IsFabricScopedInvoke(at.Cluster, at.Command) {
 		return g.refuse(at, contract.StatusUnsupportedAccess, pairsignal.OriginMessage)
@@ -1038,7 +1038,7 @@ func (g *invokeGate) refuse(at ConcreteCommandPath, status contract.Status, orig
 // wildcardTarget is the [CommandAuthorizer] of a wildcard path's
 // endpoints: the command's privilege, its Large Message quality against the
 // session, its fabric scope and its timed quality at the endpoint (#wildcardTargetOf,
-// CommandInvokeResponse.ts:367-398 at db021da0).
+// CommandInvokeResponse.ts:367-398 at db91886c).
 func (g *invokeGate) wildcardTarget(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID) contract.Status {
 	at := ConcreteCommandPath{Endpoint: endpoint, Cluster: clusterID, Command: commandID}
 	if !g.pase {
@@ -1048,11 +1048,11 @@ func (g *invokeGate) wildcardTarget(endpoint datatype.EndpointNumber, clusterID 
 	}
 	// A Large Message command on a session without large-message support
 	// is left out of the targets, after the authority check —
-	// CommandInvokeResponse.ts:378-386 at db021da0.
+	// CommandInvokeResponse.ts:378-386 at db91886c.
 	if g.refusesLargeMessage(clusterID, commandID) {
 		return contract.StatusInvalidTransportType
 	}
-	// CommandInvokeResponse.ts:388 at db021da0, the same check at a
+	// CommandInvokeResponse.ts:388 at db91886c, the same check at a
 	// wildcard path's endpoint.
 	if !HasAccessingFabric(g.fabricIndex) && schema.IsFabricScopedInvoke(clusterID, commandID) {
 		return contract.StatusUnsupportedAccess
@@ -1067,7 +1067,7 @@ func (g *invokeGate) wildcardTarget(endpoint datatype.EndpointNumber, clusterID 
 // result: its response, or its status. A cluster-specific status goes out
 // under an outer FAILURE whatever the handler named — Matter §7.10.7,
 // matter.js packages/protocol/src/action/server/CommandInvokeResponse.ts:448-451
-// at db021da0 (#addStatus); it went out under the handler's status.
+// at db91886c (#addStatus); it went out under the handler's status.
 func resultEntry(inv CommandInvocation, res InvokeResult) InvokeResponseEntry {
 	ent := InvokeResponseEntry{
 		Path:          res.Path,

@@ -12,7 +12,7 @@ import (
 )
 
 // Announcements, the broadcast schedule and goodbyes. matter.js claims the
-// names without probing first (MdnsAdvertisement.ts:179-180 at db021da0),
+// names without probing first (MdnsAdvertisement.ts:180-181 at db91886c),
 // and chip does not probe either; the responder announces at once.
 
 // broadcastEvent is what started a broadcast run, matter.js
@@ -59,7 +59,7 @@ var defaultBroadcastSchedule = broadcastSchedule{
 }
 
 // scheduleFor is matter.js MdnsAdvertiser #scheduleFor (MdnsAdvertiser.ts:129-149
-// at db021da0) over its built-in list: the retransmit schedule for a
+// at db91886c) over its built-in list: the retransmit schedule for a
 // retransmission — the default merged with maximumCount 1 (:109-119,
 // RetrySchedule.Configuration) — and the default for every other event.
 func scheduleFor(event broadcastEvent) broadcastSchedule {
@@ -120,7 +120,7 @@ func (s *retrySchedule) next() (time.Duration, bool) {
 }
 
 // broadcastRun is one running schedule of a service — matter.js
-// MdnsAdvertisement.run (MdnsAdvertisement.ts:65-81 at db021da0) over its
+// MdnsAdvertisement.run (MdnsAdvertisement.ts:66-82 at db91886c) over its
 // activity.
 type broadcastRun struct {
 	sched *retrySchedule
@@ -225,7 +225,7 @@ func (r *Responder) announceLocked(keys []string, all bool) {
 
 // sendAnnouncementLocked publishes the pending announcement on every
 // listed interface (#sendAnnouncement and #publishOnListedInterfaces,
-// :236-275 at db021da0); nothing after Close. Caller holds r.mu.
+// :236-275 at db91886c); nothing after Close. Caller holds r.mu.
 func (r *Responder) sendAnnouncementLocked(p *pendingAnnouncement) {
 	if r.pending == p {
 		r.pending = nil

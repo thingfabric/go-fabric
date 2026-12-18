@@ -652,7 +652,7 @@ const (
 // caseSWTCH32 mirrors TC-SWTCH-3.2: the TH observes the daemon's momentary
 // switch by reads and events while the switch is operated through the
 // app pipe — matter.js's backchannel (packages/testing/src/device/
-// backchannel.ts:10-28 at db021da0) is the daemon's --app-pipe here.
+// backchannel.ts:10-29 at db91886c) is the daemon's --app-pipe here.
 func caseSWTCH32() goCertCase {
 	var (
 		n  *client.Node

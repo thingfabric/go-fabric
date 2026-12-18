@@ -35,7 +35,7 @@ import (
 // counts (owner decision 2 of ADR 0027), and PacketCounts and ErrorCounts
 // as connectedhomeip serves them (phase 34, owner decision 2026-11-04):
 // no element of the cluster conforms to PacketCounts
-// (thread-network-diagnostics.element.ts:25 at matter.js 862ad75f), and
+// (thread-network-diagnostics.element.ts:25 at matter.js db91886c), and
 // ErrorCounts' OverrunCount is the constant 0 chip's provider reads
 // (DTNDP :178-182, the overrun count is not tracked) — a border router's
 // REST record carries none either — with ResetCounts resetting it
@@ -59,7 +59,7 @@ var mleCountAttrs = []datatype.AttributeID{
 // sent and received (DTNDP :379-390, :481-492 read mTxUnicast,
 // mTxBroadcast, mRxUnicast, mRxBroadcast; the record's ifOutUcastPkts,
 // ifOutBroadcastPkts, ifInUcastPkts, ifInBroadcastPkts,
-// tlv/diag/MacCounters.ts:17-27 at matter.js 862ad75f). The other
+// tlv/diag/MacCounters.ts:17-27 at matter.js db91886c). The other
 // MacCounts attributes are optional under the feature ("[MACCNT]") and
 // have no counterpart in the record; they are not served.
 var macCountAttrs = []datatype.AttributeID{

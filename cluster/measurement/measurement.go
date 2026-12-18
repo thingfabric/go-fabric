@@ -849,7 +849,7 @@ func (s *ElectricalPowerServer) MatterInvoke(_ context.Context, cmdID datatype.C
 // Power Measurement cluster reports on change: every reading it serves —
 // Voltage, ActiveCurrent, ActivePower and Frequency, each of the quieter
 // quality (packages/model/src/standard/elements/electrical-power-measurement.element.ts:54-55,
-// :58-59, :70-71, :94-95 at db021da0), which the bridge reports through
+// :58-59, :70-71, :94-95 at db91886c), which the bridge reports through
 // its throttle. A reading the source does not carry reads null and never
 // changes.
 func (s *ElectricalPowerServer) MatterDescribe() contract.ClusterDescription {
@@ -895,7 +895,7 @@ func elPwrAccuracyOf(t epmdef.MeasurementTypeEnum, lo, hi int64) AccuracyStruct 
 // "-2^62 to 2^62" for Voltage, ActiveCurrent and ActivePower, "0 to
 // 1000000" for Frequency (matter.js packages/model/src/standard/elements/
 // electrical-power-measurement.element.ts:54-55, :58-59, :70-71, :94-95 at
-// db021da0).
+// db91886c).
 const (
 	elPwrReadingBound int64 = 1 << 62
 	elPwrFrequencyMax int64 = 1_000_000
@@ -1408,7 +1408,7 @@ func NewPM10Concentration(cfg ConcentrationConfig) (*PM10ConcentrationServer, er
 // battery reading; its current type and its Description "Mains power" are
 // matter.js PowerSourceServer.initialize's defaults for WIRED
 // (packages/node/src/behaviors/power-source/PowerSourceServer.ts:40-46,
-// :57-61 at db021da0).
+// :57-61 at db91886c).
 //
 // PowerSourceServer keeps its own [contract.DataVersionTracker] and implements
 // [contract.ClusterDataVersion]. See TemperatureServer for the
@@ -1509,8 +1509,8 @@ func NewPowerSource(cfg PowerSourceConfig) (*PowerSourceServer, error) {
 // changes and a subscribed controller sees BatPercentRemaining or
 // BatReplacementNeeded only on a read. matter.js reports every change of a
 // behavior's state through its own Datasource
-// (packages/node/src/behavior/state/managed/Datasource.ts:268-270 at
-// db021da0, the onChange callback). Returns a no-op unsubscribe when the
+// (packages/node/src/behavior/state/managed/Datasource.ts:369-371 at
+// db91886c, the onChange callback). Returns a no-op unsubscribe when the
 // source cannot notify.
 // cb gets the context the source notifies under.
 func (s *PowerSourceServer) OnMatterValueChanged(cb func(ctx context.Context)) func() {

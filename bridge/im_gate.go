@@ -31,7 +31,7 @@ const (
 // without a reply.
 //
 // Mirrors matter.js packages/protocol/src/interaction/
-// InteractionMessenger.ts:354-358, :383-387, :401-405 at db021da0 —
+// InteractionMessenger.ts:355-359, :383-387, :401-405 at db91886c —
 // ReadRequest / SubscribeRequest / TimedRequest each throw a
 // StatusResponseError(InvalidAction, "<op> is not supported in
 // group sessions"), and the status is sent only
@@ -45,10 +45,10 @@ const (
 // the MRP standalone ack. Mirrors matter.js
 // packages/node/src/node/server/InteractionServer.ts:161
 // (`requiresSecureSession = true`) and
-// packages/protocol/src/protocol/ExchangeManager.ts at db021da0, which
+// packages/protocol/src/protocol/ExchangeManager.ts at db91886c, which
 // logs "Ignore … not matching the security requirements" for a handler
-// whose requiresSecureSession differs from session.isSecure (:448-457)
-// and opens no exchange for it (:462-467).
+// whose requiresSecureSession differs from session.isSecure (:442-451)
+// and opens no exchange for it (:456-461).
 func classifyIMOpcode(opcode uint8, sessionType message.SessionType, sessionID datatype.SessionID) imGateAction {
 	if sessionType == message.SessionUnicast && sessionID == 0 {
 		return imGateDropUnsecured

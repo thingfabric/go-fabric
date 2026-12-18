@@ -18,8 +18,8 @@ import (
 // endpoint at a time instead of in one Read: a read or a priming report
 // then holds one endpoint's results while it waits for the peer, not the
 // whole node's. Mirrors the unit matter.js generates a wildcard read in —
-// packages/protocol/src/action/server/AttributeReadResponse.ts:312-332 at
-// db021da0 (readEndpointForWildcard: "our chunk size is one endpoint worth
+// packages/protocol/src/action/server/AttributeReadResponse.ts:313-333 at
+// db91886c (readEndpointForWildcard: "our chunk size is one endpoint worth
 // of data").
 type EndpointExpander interface {
 	// ExpansionEndpoints returns the endpoints Read visits for path, a
@@ -44,11 +44,11 @@ type EndpointExpander interface {
 // [CommandPathChecker] and [EventPathChecker].
 //
 // Mirrors matter.js packages/protocol/src/action/server/
-// AttributeReadResponse.ts at db021da0: addConcrete decides
+// AttributeReadResponse.ts at db91886c: addConcrete decides
 // UnsupportedEndpoint, UnsupportedCluster, UnsupportedAttribute and
 // UnsupportedRead from the model (:255-270) and access in two passes
 // (:250, :272), without a value; the producer reads the value once
-// (:283-308), after every path is registered (:87-94, :96-100).
+// (:283-309), after every path is registered (:87-94, :96-100).
 type AttributePathChecker interface {
 	AttributePathStatus(ctx context.Context, subject contract.Subject, path ConcreteAttributePath) contract.Status
 }
@@ -73,18 +73,18 @@ type AttributePathChecker interface {
 // wildcard yields what exists and nothing else (review II,
 // R2-P4-imread-02, -03). Mirrors matter.js
 // packages/protocol/src/action/server/AttributeReadResponse.ts at
-// db021da0: a path missing an endpoint, cluster or attribute goes to
+// db91886c: a path missing an endpoint, cluster or attribute goes to
 // addWildcard (:88-94), which installs nothing for a named endpoint the
-// node lacks (:190-191) and skips a named cluster (:341) or attribute
-// (:386-387) that is absent; addStatus (:489) is reached from addConcrete
+// node lacks (:190-191) and skips a named cluster (:342) or attribute
+// (:387-388) that is absent; addStatus (:490) is reached from addConcrete
 // and #authorize only.
 //
 // Mirrors matter.js packages/protocol/src/action/server/
-// AttributeReadResponse.ts at db021da0: *process (:64) registers one
+// AttributeReadResponse.ts at db91886c: *process (:64) registers one
 // producer per request path (:88-94) and runs them in request order
 // (:96-100) as a generator; a wildcard path's producer walks the node's
 // endpoints (:181-185) and a chunk is yielded whenever the endpoint
-// changes (:284-290, :326-332), so nothing is generated before the
+// changes (:284-290, :327-333), so nothing is generated before the
 // consumer pulls it.
 type AttributeExpansion struct {
 	ctx       context.Context
@@ -155,10 +155,10 @@ func (e *AttributeExpansion) Ascending() *AttributeExpansion {
 // it before the first [AttributeExpansion.Next].
 //
 // Mirrors matter.js packages/protocol/src/action/server/
-// AttributeReadResponse.ts at db021da0: process registers every request
+// AttributeReadResponse.ts at db91886c: process registers every request
 // path first (:88-94); addConcrete adds a failing path's status to the
-// chunk at once (:202-274, addStatus :489-501) while a resolving path only
-// installs a producer (:283-308); the producers run afterwards (:96-100),
+// chunk at once (:202-274, addStatus :490-502) while a resolving path only
+// installs a producer (:283-309); the producers run afterwards (:96-100),
 // so every status of the request precedes every value (review II,
 // R2-P4-imread-06).
 func (e *AttributeExpansion) StatusesFirst(isStatus func(requested ConcreteAttributePath, result ReadResult) bool) *AttributeExpansion {
@@ -292,7 +292,7 @@ func (e *AttributeExpansion) fill() bool {
 			// UnsupportedNode before any access check, a wildcard one
 			// selects nothing here. Mirrors matter.js
 			// AttributeReadResponse.ts:205-208 (addConcrete) and
-			// :160-162 (addWildcard) at db021da0.
+			// :160-162 (addWildcard) at db91886c.
 			if e.path.HasEndpoint && e.path.HasCluster && e.path.HasAttribute {
 				e.flags = 0
 				e.setBatch([]ReadResult{{Path: e.path, Status: contract.StatusUnsupportedNode}})
@@ -355,9 +355,9 @@ func compareReadResultPaths(a, b ReadResult) int {
 // cluster model's members ([schema.AttributeOrder]) — ClusterRevision,
 // FeatureMap, the cluster's own attributes as the model defines them, then
 // AttributeList, AcceptedCommandList and GeneratedCommandList for OnOff.
-// Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:449-522
-// at db021da0 — clusterTypeProtocolOf builds a cluster's attribute list in
-// Scope.membersOf order — and AttributeReadResponse.ts:378-380, which walks
+// Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:457-531
+// at db91886c — clusterTypeProtocolOf builds a cluster's attribute list in
+// Scope.membersOf order — and AttributeReadResponse.ts:379-381, which walks
 // that list as built (review II, R2-P4-imread-12).
 //
 // An attribute that order does not list comes before the listed ones,

@@ -20,9 +20,9 @@ import (
 // booleanFieldPayload encodes a minimal Read, Subscribe, Write or Invoke
 // request whose boolean fields are booleans, except the one named bad,
 // which carries an unsigned integer; bad "" is the well-formed request.
-// Tags: TlvInvokeRequest.ts:19-25, TlvWriteRequest.ts:18-25,
+// Tags: TlvInvokeRequest.ts:23-33, TlvWriteRequest.ts:22-33,
 // TlvReadRequest.ts:21-30, TlvSubscribeRequest.ts:21-39,
-// TlvAttributePath.ts:21-23, TlvEventPath.ts:19, :22 at db021da0.
+// TlvAttributePath.ts:21-23, TlvEventPath.ts:19, :22 at db91886c.
 func booleanFieldPayload(t *testing.T, opcode uint8, bad string) []byte {
 	t.Helper()
 	enc := tlv.NewEncoder()
@@ -91,9 +91,9 @@ func booleanFieldPayload(t *testing.T, opcode uint8, bad string) []byte {
 // path, a Read, Subscribe, Write or Invoke whose boolean field carries
 // another TLV type is answered with a StatusResponse FAILURE and not
 // processed — a TimedRequest of another type no longer runs the request as
-// untimed. Mirrors matter.js at db021da0: TlvBoolean.ts:22-24 throws
+// untimed. Mirrors matter.js at db91886c: TlvBoolean.ts:22-24 throws
 // UnexpectedDataError, InteractionMessenger.handleRequest
-// (packages/protocol/src/interaction/InteractionMessenger.ts:344) decodes
+// (packages/protocol/src/interaction/InteractionMessenger.ts:345) decodes
 // each request inside its try (:360, :377, :389, :395) and answers an error that carries no status with
 // Status.Failure (:425-460), as SuppressResponseTest.ts:395 asserts for a
 // statusless error. The well-formed request is the control: it passes the

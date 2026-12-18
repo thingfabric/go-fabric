@@ -462,7 +462,7 @@ func newWindowCoveringServer(b defaultBuild) (contract.ClusterServer, error) {
 	// Type and EndProductType are the configuration's; the position the
 	// covering starts at is the current and the target position. Without
 	// one the position is unknown and reads null, matter.js's default
-	// (window-covering-cluster.element.ts:71-72, :75-76 at db021da0).
+	// (window-covering-cluster.element.ts:71-72, :75-76 at db91886c).
 	fillCoverConfig(&cfg, b.initial)
 	if v, ok := consumeMax(b.initial, wcdef.AttrCurrentPositionLiftPercent100ths, math.MaxUint16); ok {
 		cfg.InitialPositionPercent100ths = uint16(v) //nolint:gosec // consumeMax held it to 0xFFFF

@@ -44,9 +44,9 @@ func newFabricGroupSender(t *testing.T, epochKey []byte, compressed [8]byte) *gr
 
 // TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest holds the
 // receive path of a group message that no candidate key passes to
-// matter.js at db021da0: the candidates are the keys of mapped key sets
+// matter.js at db91886c: the candidates are the keys of mapped key sets
 // with the message's session id (packages/protocol/src/session/
-// GroupSession.ts:366-376); one that decrypts names the owning group and
+// GroupSession.ts:367-377); one that decrypts names the owning group and
 // fabric and still fails when GroupKeyMap does not map the group to its
 // key (:425-433); the rejection carries the candidate fabrics and that
 // group (:454-461) and is reported on the fabric under test — FailedAuth

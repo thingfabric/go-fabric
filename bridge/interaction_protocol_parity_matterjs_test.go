@@ -195,7 +195,7 @@ func invokeResponses(t *testing.T, payload []byte) []tlvNode {
 func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 	t.Parallel()
 
-	// InteractionProtocolTest.ts:2135-2147 at db021da0: a CommandDataIB
+	// InteractionProtocolTest.ts:2195-2207 at db91886c: a CommandDataIB
 	// without CommandFields runs the command.
 	t.Run("invoke command with no args", func(t *testing.T) {
 		t.Parallel()
@@ -212,7 +212,7 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// InteractionProtocolTest.ts:2313-2330 at b25ed960: under
+	// InteractionProtocolTest.ts:2386-2403 at db91886c: under
 	// SuppressResponse a command that fails sends nothing and changes
 	// nothing.
 	t.Run("sends no response under SuppressResponse when a command throws", func(t *testing.T) {
@@ -228,7 +228,7 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// InteractionProtocolTest.ts:2332-2345 at b25ed960: a command that
+	// InteractionProtocolTest.ts:2405-2418 at db91886c: a command that
 	// answers with a status only runs and sends nothing.
 	t.Run("sends no response under SuppressResponse when only a status is generated", func(t *testing.T) {
 		t.Parallel()
@@ -243,10 +243,10 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// InteractionProtocolTest.ts:2347-2361 at b25ed960 (#5011, matter.js
+	// InteractionProtocolTest.ts:2420-2434 at db91886c (#5011, matter.js
 	// 8addfb158): a batch of a status-only command (ref 0) and one that
 	// generates a CommandDataIB (ref 1) runs both and sends nothing. It
-	// replaces db021da0's two cases that held the response for the
+	// replaces db91886c's two cases that held the response for the
 	// CommandDataIB.
 	t.Run("sends no response under SuppressResponse when a CommandDataIB is generated", func(t *testing.T) {
 		t.Parallel()
@@ -301,8 +301,8 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 }
 
 // TestChunkedWriteAcrossMessagesParityMatterJS ports matter.js
-// packages/node/test/endpoint/server/InteractionProtocolTest.ts:1490-1612
-// at db021da0 ("write chunked array values across multiple messages"): the
+// packages/node/test/endpoint/server/InteractionProtocolTest.ts:1491-1613
+// at db91886c ("write chunked array values across multiple messages"): the
 // REPLACE-ALL of an empty ACL in the first WriteRequest (MoreChunkedMessages)
 // and two appends (ListIndex null) in the second, on one exchange, are
 // answered by one WriteResponse each — one status, then two — and leave

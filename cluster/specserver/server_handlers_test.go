@@ -43,7 +43,7 @@ func TestNewServer_MandatoryCommandWithoutHandler(t *testing.T) {
 // Behavior.unimplemented under non-strict validation — the server
 // constructs, the commands stay out of AcceptedCommandList and their
 // responses out of GeneratedCommandList (ValidatedElements.ts:341-343,
-// :361-368; ServerBehaviorBacking.ts:119-136 at db021da0) until a handler
+// :361-368; ServerBehaviorBacking.ts:124-141 at db91886c) until a handler
 // is registered.
 func TestNewServer_UnimplementedStub(t *testing.T) {
 	t.Parallel()

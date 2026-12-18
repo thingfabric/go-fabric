@@ -152,7 +152,7 @@ func TestValidateRCACRefusesARootThatIsNotACAParityMatterJS(t *testing.T) {
 // or CATs is refused: both references refuse them (connectedhomeip
 // src/credentials/CHIPCert.cpp:1129, ChipDN::GetCertType :606-687 at
 // 6170af84; matter.js packages/protocol/src/certificate/kinds/Rcac.ts:69-71,
-// :74-76, :84-86 at b25ed960). A firmware-signing-id stays admitted, as
+// :74-76, :84-86 at db91886c). A firmware-signing-id stays admitted, as
 // matter.js admits it, and so does a fabric id other than 0.
 // R2-C2-par-0150, decision 516.
 func TestValidateRCACRefusesARootSubjectOfAnotherKindParityMatterJS(t *testing.T) {

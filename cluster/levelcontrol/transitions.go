@@ -111,9 +111,9 @@ func (s *Server) initEngine(cfg Transitions, manage bool) {
 		// Each change of RemainingTime is reported once; the bridge
 		// advances the cluster's DataVersion for the report (bridge
 		// quieterChanged), as matter.js
-		// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:258-261
-		// at db021da0 (the quiet observer runs advanceVersionFor before it
-		// broadcasts), Datasource.ts:679-688 (advanceVersionFor advances
+		// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:263-266
+		// at db91886c (the quiet observer runs advanceVersionFor before it
+		// broadcasts), Datasource.ts:845-854 (advanceVersionFor advances
 		// for a dynamic property) and
 		// packages/node/src/behaviors/level-control/LevelControlServer.ts:806-822
 		// (remainingTime is served from Val.properties, a dynamic property,
@@ -188,8 +188,8 @@ func (s *Server) applyLevel(changes []transition.Change) error {
 // host's notifier, and on the hand-off path what the host's port moved.
 // The change listeners see it at once, from origin, as every observer of
 // matter.js's currentLevel$Changed does (#noteIfChanged queues it for a
-// state write that changed the value, Datasource.ts:1486-1492, and
-// postCommit emits it, :1302-1317, at db021da0; Events.ts:269-296
+// state write that changed the value, Datasource.ts:1702-1708, and
+// postCommit emits it, :1302-1317, at db91886c; Events.ts:269-296
 // QuietEvent is an
 // OnlineEvent whose own observers are not throttled). Under the engine
 // the wire report follows the quieter rules of the "Q" quality (matter.js
@@ -440,7 +440,7 @@ func (s *Server) runStop(ctx context.Context, req lvldef.StopRequest, withOnOff 
 // transitionAndInvalidate is [Server.transition] for a command past its
 // ExecuteIfOff gate, which then ends the current scene. matter.js
 // invalidates before the logic runs (LevelControlServer.ts:276, :293,
-// :359, :373, :426, :442 at db021da0), inside the command's transaction,
+// :359, :373, :426, :442 at db91886c), inside the command's transaction,
 // which a failing command rolls back
 // (packages/protocol/src/action/server/CommandInvokeResponse.ts:509-516):
 // the scene ends when the command succeeds.
@@ -470,7 +470,7 @@ func (s *Server) transition(ctx context.Context, target, rate float64, rateFrom 
 		// The level is read for its error only where the rate is derived
 		// from it. Mirrors matter.js
 		// packages/node/src/behaviors/level-control/LevelControlServer.ts:536-538
-		// at db021da0 (transition: `if (typeof changePerS === "function")
+		// at db91886c (transition: `if (typeof changePerS === "function")
 		// changePerS = changePerS(this.currentLevel)`, the getter that
 		// fails a null level, :103-111) — a function only moveToLevelLogic
 		// passes (:336-338); moveLogic hands a number (:388-404), so a
@@ -518,7 +518,7 @@ var errOffEndedTransition = errors.New("levelcontrol: the device was switched of
 // (src/app/clusters/level-control/LevelControlCluster.cpp:342-345,
 // :742-826, :829-889, :351 at 6170af84; R2-P6-fsm-1401). matter.js
 // couples on every step (LevelControlServer.ts:545-547) and lets the fade
-// run on after an Off (:664 at db021da0). Until a step has read the
+// run on after an Off (:664 at db91886c). Until a step has read the
 // device on, a step reads nothing into an Off: an On/Off port whose
 // OnOff() lags its SetOnOff(true) keeps its fade. chip's Off effect itself
 // — the fade to MinLevel over OffTransitionTime — is not adopted.

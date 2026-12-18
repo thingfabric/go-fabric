@@ -72,9 +72,9 @@ const NoJitter float64 = -1
 // its Retries merged field by field over defaultSustainRetries, a zero
 // field taking the default's — matter.js
 // "RetrySchedule.Configuration(SustainedSubscription.DefaultRetrySchedule,
-// sustainRetries)" (packages/protocol/src/action/client/ClientInteraction.ts:266-269),
+// sustainRetries)" (packages/protocol/src/action/client/ClientInteraction.ts:267-270),
 // "{ ...defaults, ...config }" (packages/general/src/net/RetrySchedule.ts:114-119)
-// at b25ed960. matter.js sets that configuration per ClientInteraction
+// at db91886c. matter.js sets that configuration per ClientInteraction
 // (ClientInteraction.ts:178, :1175), this module per request (review II,
 // R3-api-3580, owner decision 566).
 func sustainRetries(req SubscribeRequest) RetrySchedule {
@@ -214,7 +214,7 @@ func (s *Subscription) MaxEventNumber() (datatype.EventNumber, bool) {
 // returned. Mirrors matter.js SustainedSubscription.#deliver and
 // #raiseMaxEventNumber
 // (packages/protocol/src/action/client/subscription/SustainedSubscription.ts:339-364)
-// at db021da0, the maxEventNumberChanged hook included: a failure of the
+// at db91886c, the maxEventNumberChanged hook included: a failure of the
 // consumer is the subscriber's own, logged by #logLocalFailure's rule
 // (:345-347), and the report's events still count (:348-350).
 func (st *sustainedState) deliver(ctx context.Context, r *Report, consumer func(context.Context, *Report) error) error {
@@ -354,7 +354,7 @@ func (s *Subscription) setActive(active bool) {
 const SITRetryInterval = 15 * time.Second
 
 // runSustained is SustainedSubscription.#run (SustainedSubscription.ts:116-337
-// at db021da0): the session is trusted at first; after a loss the
+// at db91886c): the session is trusted at first; after a loss the
 // provider's reachability is verified, a failed probe meaning a new
 // session anyway (:185-199); the attempts run on the retry schedule — the
 // bootstrap read hook first while it has not succeeded (:209-223), then
@@ -403,7 +403,7 @@ func (c *Interaction) runSustained(outer *Subscription, floor, ceiling time.Dura
 	recreatePriority := false
 	// Two schedules. The attempts of one establishment follow matter.js:
 	// their schedule starts over with each establishment loop
-	// (SustainedSubscription.ts:203 inside the loop of :139 at db021da0;
+	// (SustainedSubscription.ts:203 inside the loop of :139 at db91886c;
 	// connectedhomeip resets its count at every SubscribeResponse,
 	// src/app/ReadClient.cpp:1139 at 6170af84). losses spans
 	// establishments and paces consecutive short-lived subscriptions only:
@@ -441,7 +441,7 @@ func (c *Interaction) runSustained(outer *Subscription, floor, ceiling time.Dura
 			if err == nil {
 				// One read decides both the hold and what the wait watches. matter.js
 				// takes the hold on the wakefulness present at establishment
-				// (SustainedSubscription.ts:228 at db021da0) and reads it again for the
+				// (SustainedSubscription.ts:228 at db91886c) and reads it again for the
 				// wait (:460) one `await` later (:282); here the two reads were apart by
 				// whatever another goroutine did in between, and a registration fed
 				// between them left the subscription waiting for a mode flip of a
@@ -601,7 +601,7 @@ func (c *Interaction) sustainGate(ctx context.Context, outer *Subscription, w *i
 	st.mu.Unlock()
 	if s := c.provider.Session(); s != nil && s.Transport() == route.TransportTCP {
 		// TCP evicts the session when its connection drops: no liveness
-		// probe (ClientInteraction.ts:1155-1159 at db021da0).
+		// probe (ClientInteraction.ts:1178-1182 at db91886c).
 		trusted = true
 	}
 	if !trusted {

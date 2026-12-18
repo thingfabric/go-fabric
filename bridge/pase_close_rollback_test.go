@@ -198,10 +198,10 @@ type paseProbe struct {
 // packages/protocol/src/common/FailsafeContext.ts:283 at db91886c) and
 // the force close defers only for an exchange of the PASE session itself
 // (packages/protocol/src/session/Session.ts:336-339, :315-317 at
-// b25ed960): over CASE the PASE session is closed inside the handler,
+// db91886c): over CASE the PASE session is closed inside the handler,
 // before the response; over the PASE session it closes once the response
 // is out. The bridge deferred the close past the response for every
-// interaction (F-b25ed960-54).
+// interaction (F-db91886c-54).
 func TestArmFailSafeZeroClosesThePASESessionByTheExchangeItArrivedOn(t *testing.T) {
 	t.Parallel()
 	// probeAfterResponse arms the rig so that, when the rollback runs, a

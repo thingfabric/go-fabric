@@ -47,10 +47,10 @@ type GroupKeyManagement struct {
 	// concurrent write's change is never undone under it, and two writes
 	// never leave a mixture of both lists (matter.js holds the datasource
 	// across a write's change and the commit's comparison,
-	// packages/node/src/behavior/state/managed/Datasource.ts:1345-1350 and
-	// :1446-1457 at db021da0). Groupcast's binding changes take it too
+	// packages/node/src/behavior/state/managed/Datasource.ts:1554-1559 and
+	// :1446-1457 at db91886c). Groupcast's binding changes take it too
 	// (setGroupKeyMapping, removeGroupKeyMapping; review II,
-	// F-db021da0-42). It is taken before mu, never under it, and the store
+	// F-db91886c-42). It is taken before mu, never under it, and the store
 	// is called under it.
 	writeMu sync.Mutex
 	// keySetMu makes a key set's budget check and its store one step —
@@ -401,7 +401,7 @@ func (g *GroupKeyManagement) MatterHeldFabrics() []datatype.FabricIndex {
 // be served, and every list append of its fabric, judged with the
 // fabric's whole list, would fail on it. matter.js holds a behavior's
 // stored state to the model as it initialises (packages/node/src/behavior/
-// internal/ServerBehaviorBacking.ts:60-63 at db021da0) and so never serves
+// internal/ServerBehaviorBacking.ts:65-68 at db91886c) and so never serves
 // such an entry. The node removes a removed fabric's state at start the
 // same way (node/fabric_state.go, reconcileFabricState). Best-effort: a
 // store error is logged, and the entry stays for the next start.
@@ -835,8 +835,8 @@ type fabricLister interface {
 // A read with no request behind it — [GroupKeyManagement.readPlain], or
 // the node facade's read through MatterRead — is a local actor's
 // and covers every fabric. Mirrors matter.js
-// packages/node/src/behavior/state/managed/values/ListManager.ts:609-616
-// at db021da0 (createProxy filters a fabric-scoped list only for a remote
+// packages/node/src/behavior/state/managed/values/ListManager.ts:608-618
+// at db91886c (createProxy filters a fabric-scoped list only for a remote
 // actor). A fabric-filtered request from a session that has no fabric yet
 // (PASE before AddNOC, FabricIndex 0) covers no fabric at all: matter.js
 // ListManager's FabricFilteredListProxyHandler shows a fabric-filtered
@@ -904,7 +904,7 @@ func (g *GroupKeyManagement) writeFabric(ctx context.Context) (datatype.FabricIn
 // It names the written attribute when it stored the
 // list — the fabric's bindings differed from the written ones. Bindings
 // equal to the held ones are not stored and leave the server's own
-// version (matter.js Datasource.ts:1456-1457, :1476-1492 at db021da0: an
+// version (matter.js Datasource.ts:1672-1673, :1476-1492 at db91886c: an
 // equal value is no change); the read, the comparison and the store hold
 // writeMu. The written order counts: the same bindings in another order
 // are a change (sameGroupKeyMap).
@@ -932,9 +932,9 @@ func (g *GroupKeyManagement) MatterWrite(ctx context.Context, attrID datatype.At
 	// way AccessControl.MatterWrite stamps ACL entries. matter.js injects
 	// the session's fabric into every fabric-scoped struct before the
 	// behaviour sees it (packages/protocol/src/action/server/
-	// AttributeWriteResponse.ts:466-472, overwriting via
+	// AttributeWriteResponse.ts:477-483, overwriting via
 	// packages/types/src/tlv/TlvObject.ts:309-313), and
-	// GroupKeyManagementServer.ts:170-226 at db021da0 #validateGroupKeyMap never
+	// GroupKeyManagementServer.ts:170-226 at db91886c #validateGroupKeyMap never
 	// compares an entry's fabricIndex with the session — so a controller
 	// that omits the field (decoded as 0) or echoes a stale value gets
 	// its write applied, not refused.
@@ -1023,8 +1023,8 @@ func checkMappedKeySet(id uint16) error {
 // is "1 to 65535", so key set 0 (the IPK) cannot be mapped
 // (ConstraintError). Mirrors matter.js
 // packages/model/src/standard/elements/group-key-management.element.ts:109
-// at db021da0, enforced per entry as the list accepts it
-// (packages/node/src/behavior/state/managed/values/ListManager.ts:379-386,
+// at db91886c, enforced per entry as the list accepts it
+// (packages/node/src/behavior/state/managed/values/ListManager.ts:367-374,
 // #acceptEntry), before the groupKeyMap$Changing reactor
 // (GroupKeyManagementServer.ts:96); connectedhomeip 6170af84 refuses it
 // the same way, src/app/clusters/group-key-mgmt-server/GroupKeyManagementCluster.cpp:199-200.
@@ -1603,13 +1603,13 @@ func (g *GroupKeyManagement) checkGroupKeyMapping(ctx context.Context, fabric da
 // It writes the GroupKeyMap under writeMu, as a controller's write of the
 // attribute does: matter.js's Groupcast helpers assign the GroupKeyMap
 // state (packages/node/src/behaviors/groupcast/GroupcastServer.ts:777-793
-// at db021da0), and a managed write adds that state's datasource to its
+// at db91886c), and a managed write adds that state's datasource to its
 // transaction as a resource
-// (packages/node/src/behavior/state/managed/Datasource.ts:1345-1350), the
+// (packages/node/src/behavior/state/managed/Datasource.ts:1554-1559), the
 // same resource a controller's write of the attribute takes: one writer
 // of the map at a time, whichever cluster the write comes through. The
 // check is repeated under the lock, where it binds; the caller's earlier
-// one only answers before anything moved (review II, F-db021da0-42).
+// one only answers before anything moved (review II, F-db91886c-42).
 // Lock order: Groupcast.cmdMu, then writeMu.
 func (g *GroupKeyManagement) setGroupKeyMapping(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID, keySetID uint16) error {
 	g.writeMu.Lock()
@@ -1628,7 +1628,7 @@ func (g *GroupKeyManagement) setGroupKeyMapping(ctx context.Context, fabric data
 
 // removeGroupKeyMapping drops the fabric's binding of groupID. Mirrors
 // matter.js GroupcastServer #removeGroupKeyMappings. Under writeMu, as
-// [GroupKeyManagement.setGroupKeyMapping] (review II, F-db021da0-42).
+// [GroupKeyManagement.setGroupKeyMapping] (review II, F-db91886c-42).
 func (g *GroupKeyManagement) removeGroupKeyMapping(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID) error {
 	g.writeMu.Lock()
 	defer g.writeMu.Unlock()

@@ -19,7 +19,7 @@ import (
 // exchange id — is ignored before a handler is resolved: it neither counts
 // toward the brute-force cap nor ends the pairing. matter.js ignores every
 // new exchange while a pairing is in progress
-// (packages/protocol/src/session/pase/PaseServer.ts:80-86 at db021da0) and
+// (packages/protocol/src/session/pase/PaseServer.ts:84-90 at db91886c) and
 // counts only errors of the pairing it accepted (:94-95); review II,
 // R2-P3-lan-dev-03.
 func TestPASEMessagesOfOtherHandshakesLeaveAPairingInProgressAlone(t *testing.T) {

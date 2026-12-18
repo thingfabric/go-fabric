@@ -382,7 +382,7 @@ func newPortServer(cfg PortConfig) (*Server, error) {
 		// feature a "with On/Off" command switches nothing and no command
 		// is gated on the On/Off state. Mirrors matter.js
 		// packages/node/src/behaviors/level-control/LevelControlServer.ts:558
-		// at db021da0 (`const coupleOnOff = this.features.onOff && withOnOff && …`)
+		// at db91886c (`const coupleOnOff = this.features.onOff && withOnOff && …`)
 		// and :729-736 (`#optionsAllowExecution`).
 		if features&lvldef.FeatureOnOff == 0 {
 			t.OnOff = nil
@@ -641,7 +641,7 @@ func (s *Server) writeChanged(ctx context.Context, attrID datatype.AttributeID, 
 		held := equalLevel(s.startUp, next)
 		s.mu.Unlock()
 		// A write of the value in effect changes nothing and leaves the
-		// DataVersion (Datasource.ts:1456-1457, :1476-1480 at db021da0
+		// DataVersion (Datasource.ts:1672-1673, :1476-1480 at db91886c
 		// #noteIfChanged).
 		if held {
 			return false, nil
@@ -724,8 +724,8 @@ func (s *Server) writeOptions(ctx context.Context, options uint8) (changed bool,
 	// The value in effect, written again, reaches no setter and changes
 	// nothing; another reaches the setter, advances the DataVersion and is
 	// reported to the server's listeners, whatever the host's state reads
-	// when the setter returns (Datasource.ts:1456-1457, :1476-1492 at
-	// db021da0 #noteIfChanged; LevelControlServer.ts:253-255 reacts to no
+	// when the setter returns (Datasource.ts:1672-1673, :1476-1492 at
+	// db91886c #noteIfChanged; LevelControlServer.ts:253-255 reacts to no
 	// Options write).
 	if s.src.Options(ctx) == options {
 		return false, nil

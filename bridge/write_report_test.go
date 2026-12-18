@@ -83,8 +83,8 @@ func (s labelSource) MatterClusterServers() []contract.ClusterServer {
 // changed nothing (contract.ClusterServer.MatterWrite) is not reported to a
 // subscriber; a write that changed the value is. matter.js broadcasts only
 // the properties a commit changed
-// (packages/node/src/behavior/state/managed/Datasource.ts:1319 at
-// db021da0, onChange with the change list :1484 fills; an equal value no
+// (packages/node/src/behavior/state/managed/Datasource.ts:1527 at
+// db91886c, onChange with the change list :1484 fills; an equal value no
 // change at :1479).
 func TestUnchangedWrittenAttributeIsNotReported(t *testing.T) {
 	t.Parallel()
@@ -142,9 +142,9 @@ func TestUnchangedWrittenAttributeIsNotReported(t *testing.T) {
 // reported once — the write's result (im.WriteResult.Commit) carries the
 // server's verdict from the dispatcher to the report. matter.js advances the version only for a
 // commit that changed a value and broadcasts only the changed properties
-// (packages/node/src/behavior/state/managed/Datasource.ts:1446-1457, the
+// (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673, the
 // changed names noted at :1484 and handed on at :1319, an equal value no
-// change at :1479, at db021da0).
+// change at :1479, at db91886c).
 func TestUnchangedWriteOverTheWireIsNotReported(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -288,8 +288,8 @@ func (s *siblingMovingOnOff) MatterDescribe() contract.ClusterDescription {
 // server names (contract.ClusterServer.MatterWrite, im.WriteResult.Commit), not
 // the written path. matter.js notes a name in a commit's change list only
 // when its value differs and hands the list on
-// (packages/node/src/behavior/state/managed/Datasource.ts:1476-1484 and
-// :1319 at db021da0), and advances the version once for a commit that
+// (packages/node/src/behavior/state/managed/Datasource.ts:1692-1700 and
+// :1319 at db91886c), and advances the version once for a commit that
 // changed something (:1456-1457) (review II, R2-P5-write-02).
 func TestWriteReportsTheAttributesItsCommitNames(t *testing.T) {
 	t.Parallel()
@@ -340,8 +340,8 @@ func (s *conditionSink) MatterWriteAttribute(_ context.Context, attrID datatype.
 // origin through the server's change notifier, is held with the write: the
 // cluster's DataVersion advances once — the write's commit — and the
 // written attribute and the sibling are each reported once (review II,
-// R2-P5-write-03, F-db021da0-45). matter.js advances a datasource's
-// version once per commit (Datasource.ts:1456-1457 at db021da0).
+// R2-P5-write-03, F-db91886c-45). matter.js advances a datasource's
+// version once per commit (Datasource.ts:1672-1673 at db91886c).
 func TestHostChangeInsideAWriteAdvancesOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -428,7 +428,7 @@ func (*rootNotifyingServer) MatterInvoke(context.Context, datatype.CommandID, an
 // TestRootNotifierInsideAWriteAdvancesOnce: a host's root server whose
 // change notifier fires from inside a controller's write is held with the
 // write: the cluster's DataVersion advances once and each attribute is
-// reported once (review II, R2-P5-write-03, F-db021da0-45).
+// reported once (review II, R2-P5-write-03, F-db91886c-45).
 func TestRootNotifierInsideAWriteAdvancesOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -477,8 +477,8 @@ func TestRootNotifierInsideAWriteAdvancesOnce(t *testing.T) {
 // its version advances once per write, and each attribute is reported
 // once (review II, Fable read 5b-write F1). matter.js advances a
 // datasource's version once per transaction for every field it noted and
-// hands the list on (Datasource.ts:1456-1457, :1476-1484, :1319 at
-// db021da0).
+// hands the list on (Datasource.ts:1672-1673, :1476-1484, :1319 at
+// db91886c).
 func TestHostChangeInsideARootWriteAdvancesOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -606,7 +606,7 @@ type noReportViewServer struct {
 func (noReportViewServer) OnAttributeReport() {}
 
 // TestWrittenAttributeOfAServerWithoutReportViewWaitsForTheAdvance
-// (F-db021da0-59): the sibling of
+// (F-db91886c-59): the sibling of
 // TestWrittenAttributeIsNotReportedBeforeTheWriteAdvances for a server
 // wired on its change view alone. The write's own change is not marked
 // while the server tells it — before the dispatcher advanced the version —

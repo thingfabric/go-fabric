@@ -80,7 +80,7 @@ var (
 	// answer it with NOCResponse InvalidNodeOpId instead of InvalidNOC.
 	// Mirrors matter.js
 	// packages/protocol/src/certificate/kinds/Noc.ts:20 (OperationalNodeIdError
-	// extends CertificateError) thrown at :86-88, at db021da0.
+	// extends CertificateError) thrown at :86-88, at db91886c.
 	ErrNonOperationalNodeID = errors.New("mattercert: NOC node id is not an operational node id")
 	// ErrUnsupportedAlgorithm is returned for non-ECDSA signatures or
 	// non-P-256 keys.
@@ -386,7 +386,7 @@ func assignField(cert *Certificate, el tlv.Element, d *tlv.Decoder) error {
 		// (encode.go); a structure, an array or a scalar is malformed,
 		// not descended into as if it were one (R2-P6-wire-0103). Mirrors
 		// matter.js: a TlvTaggedListPreservingOrder (operational.ts:37,
-		// :150 at db021da0) is of type List (TlvObject.ts:392-393) and
+		// :150 at db91886c) is of type List (TlvObject.ts:392-393) and
 		// refuses another type (:205-207).
 		if el.Type != tlv.TypeList {
 			return fmt.Errorf("%w: extensions are not a TLV list (type 0x%02X)", ErrMalformed, el.Type)
@@ -443,7 +443,7 @@ func decodeDN(d *tlv.Decoder) (DistinguishedName, error) {
 	// A single-valued Matter attribute occurs at most once in a DN —
 	// matter.js's DN decoder refuses a Matter attribute that repeats
 	// ("Distinguished name contains … more than once",
-	// DistinguishedName.ts:261-283 at db021da0; the rule :242-246), where
+	// DistinguishedName.ts:261-283 at db91886c; the rule :242-246), where
 	// the decoder used to keep the last value.
 	seen := make(map[uint8]bool, 6)
 	once := func(tag uint8) error {
@@ -491,7 +491,7 @@ func decodeDN(d *tlv.Decoder) (DistinguishedName, error) {
 				// A standard X.520 attribute, kept with its place in the
 				// order for the TBS DER. Mirrors matter.js
 				// packages/protocol/src/certificate/kinds/definitions/operational.ts:71-112
-				// at db021da0 (TlvString fields, :74-109, of a
+				// at db91886c (TlvString fields, :74-109, of a
 				// TlvDistinguishedName, :111); they used to be skipped, so
 				// a chain whose DNs carry them failed to verify.
 				if el.Type < tlv.TypeUTF8Str1 || el.Type > tlv.TypeUTF8Str8 {
@@ -542,7 +542,7 @@ func isStandardDNTag(tag uint8) bool {
 // masked to the width or read as 0 (R2-P6-wire-0103). The encoding's own
 // width is free; only the value is bounded. Mirrors matter.js's number
 // schemas, which refuse another type (packages/types/src/tlv/TlvNumber.ts:124-131
-// at db021da0) and validate the bounds (:151-155) of the certificate's
+// at db91886c) and validate the bounds (:151-155) of the certificate's
 // integer members (packages/protocol/src/certificate/kinds/definitions/operational.ts:129-151;
 // the DN's Matter ids :58-64).
 func uintField(el tlv.Element, bits uint, name string) (uint64, error) {
@@ -559,8 +559,8 @@ func uintField(el tlv.Element, bits uint, name string) (uint64, error) {
 
 // octetsField is an octet-string member's value; an element of another
 // TLV type is refused rather than read as empty (R2-P6-wire-0103), as
-// matter.js refuses it (packages/types/src/tlv/TlvString.ts:58 at
-// db021da0).
+// matter.js refuses it (packages/types/src/tlv/TlvString.ts:67 at
+// db91886c).
 func octetsField(el tlv.Element, name string) ([]byte, error) {
 	if el.Type < tlv.TypeOctetStr1 || el.Type > tlv.TypeOctetStr8 {
 		return nil, fmt.Errorf("%w: %s: TLV type 0x%02X, want an octet string", ErrMalformed, name, uint8(el.Type))
@@ -624,7 +624,7 @@ func validateMandatory(c *Certificate) error {
 	// verifier of its kind would check later. Mirrors matter.js's schema
 	// (packages/protocol/src/certificate/kinds/definitions/operational.ts:150
 	// `extensions: TlvField(10, …)`, :38, :45, :47, :48 TlvField at
-	// db021da0), which refuses a missing mandatory field at decode
+	// db91886c), which refuses a missing mandatory field at decode
 	// (packages/types/src/tlv/TlvObject.ts:257-261).
 	if ext := c.Extensions; !ext.HasBasicConstraints || !ext.HasKeyUsage || !ext.HasSubjectKeyID || !ext.HasAuthorityKeyID {
 		return fmt.Errorf("%w: a mandatory extension is missing (basicConstraints=%t, keyUsage=%t, subjectKeyId=%t, authorityKeyId=%t)",
@@ -669,7 +669,7 @@ const (
 // strings — and every extension but a future one occurs at most once
 // (R2-P6-wire-0103). Mirrors matter.js's extensions schema
 // (packages/protocol/src/certificate/kinds/definitions/operational.ts:37-50
-// at db021da0): basic constraints a TlvObject (:38-44), isCA a TlvBoolean
+// at db91886c): basic constraints a TlvObject (:38-44), isCA a TlvBoolean
 // (:41; packages/types/src/tlv/TlvBoolean.ts:22-23), the extended key
 // usage a TlvArray(TlvUInt8) (:46; TlvArray.ts:73-74), a member given
 // twice refused in an order-preserving list (TlvObject.ts:230-232), the

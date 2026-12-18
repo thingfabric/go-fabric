@@ -26,7 +26,7 @@ func (d *statusDispatcher) Read(_ context.Context, subject contract.Subject, p C
 
 // TestReachesWriteGates: a write's DataVersion is judged on an attribute
 // the node serves and writes, and left to the dispatcher's own answer
-// otherwise (matter.js AttributeWriteResponse.ts:221-257 at db021da0).
+// otherwise (matter.js AttributeWriteResponse.ts:228-264 at db91886c).
 func TestReachesWriteGates(t *testing.T) {
 	t.Parallel()
 	const basicInformation = 0x0028
@@ -56,7 +56,7 @@ func TestReachesWriteGates(t *testing.T) {
 }
 
 // TestWriteTransactionRelease: Release ends every hold of an abandoned
-// chunked write (InteractionServer.ts:469 at db021da0).
+// chunked write (InteractionServer.ts:474 at db91886c).
 func TestWriteTransactionRelease(t *testing.T) {
 	t.Parallel()
 	holds := &WriteHolds{}
@@ -96,7 +96,7 @@ func TestWriteRequestSuppressResponseType(t *testing.T) {
 }
 
 // TestWriteRequestDecodeRefusals: the WriteRequest decoder refuses what
-// TlvWriteRequest.ts:16-24 at b25ed960 does not describe — a top level that
+// TlvWriteRequest.ts:16-32 at db91886c does not describe — a top level that
 // is no struct, a WriteRequests that is no array, an AttributeDataIB that
 // is no struct, a message cut short — and skips a field it does not know.
 func TestWriteRequestDecodeRefusals(t *testing.T) {

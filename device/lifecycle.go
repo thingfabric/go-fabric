@@ -347,10 +347,10 @@ type HostStatement struct {
 // (R2-P6-api-2503).
 //
 // matter.js has no such split: every change of a persistent attribute is
-// stored, whoever made it (packages/node/src/behavior/state/managed/Datasource.ts:1442-1453
-// at db021da0; NodeLabel is nonvolatile, basic-information.element.ts:36-37),
+// stored, whoever made it (packages/node/src/behavior/state/managed/Datasource.ts:1658-1669
+// at db91886c; NodeLabel is nonvolatile, basic-information.element.ts:36-37),
 // and the stored value replaces the endpoint's configured state when the
-// node restarts (Datasource.ts:580-583). The host's statement is the
+// node restarts (Datasource.ts:746-749). The host's statement is the
 // configured state here — changed without becoming the stored one.
 func (d *Device) Update(ctx context.Context, fn func(*HostStatement)) error {
 	if fn == nil {
@@ -387,9 +387,9 @@ func (d *Device) Update(ctx context.Context, fn func(*HostStatement)) error {
 func ComposeNodeLabel(base, suffix string) string { return endpoint.ComposeNodeLabel(base, suffix) }
 
 // OnChanged calls fn with every change of the device's clusterID server —
-// matter.js's `events.<cluster>.<attribute>$Changed` (endpoint/Endpoint.ts:457)
-// with the origin of the change (contract.Change; Datasource.ts:1486-1492
-// at db021da0 hands the observer the session that made it) — delivered
+// matter.js's `events.<cluster>.<attribute>$Changed` (endpoint/Endpoint.ts:461)
+// with the origin of the change (contract.Change; Datasource.ts:1702-1708
+// at db91886c hands the observer the session that made it) — delivered
 // through the
 // server's [contract.AttributeChangeNotifier], or through its
 // [contract.ChangeNotifier] with every attribute it reports. fn runs

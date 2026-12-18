@@ -332,8 +332,8 @@ func (o *OTAVersions) IsApplicable(v SoftwareVersion, current uint32) bool {
 // at the bound, and one longer than its announced size at that size. All
 // three are an OTAError that names the bound and wraps
 // [ErrOTAImageTooLarge]. The bound is this module's, as the CRL
-// download's is (maxCRLSize): matter.js at db021da0 has none —
-// packages/protocol/src/dcl/DclOtaUpdateService.ts:690-693 fetches with a
+// download's is (maxCRLSize): matter.js at db91886c has none —
+// packages/protocol/src/dcl/DclOtaUpdateService.ts:711-714 fetches with a
 // timeout only, :703 hands the body to store, :571 writes the stream to
 // storage — where this module's callers hold the image in memory
 // (controller/softwareupdate, Images.DownloadUpdate and UpdateInfoFromURL).

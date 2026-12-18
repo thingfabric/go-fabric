@@ -40,7 +40,7 @@ func buildNeedsAckProto(exchangeID datatype.ExchangeID, msgCounter datatype.Mess
 
 // buildMsgHdr builds a minimal unsecured message.Header with the given
 // counter and the initiator's source node id (an unsecured message carries
-// exactly one node id, matter.js MessageCodec.ts:234-239 at db021da0).
+// exactly one node id, matter.js MessageCodec.ts:236-241 at db91886c).
 func buildMsgHdr(counter datatype.MessageCounter) *message.Header {
 	return &message.Header{SessionID: 0, MessageCounter: counter, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
 }
@@ -203,7 +203,7 @@ func TestAckPump_EchoesPeerSourceNodeID(t *testing.T) {
 // bridge by node id without naming a source — the responder of a CASE the
 // bridge initiated — gets its StandaloneAck from that node id as the
 // source, so the unsecured acknowledgement carries exactly one node id
-// (matter.js MessageCodec.ts:234-239 at db021da0, "Unsecured message must
+// (matter.js MessageCodec.ts:236-241 at db91886c, "Unsecured message must
 // have either a source or a destination node id"; the bridge's own parser
 // refuses the other shapes with ErrUnsecuredNodeIDs).
 func TestAckPump_SourceFromTheInboundDestination(t *testing.T) {
@@ -473,7 +473,7 @@ func TestAckPump_MultipleExchanges(t *testing.T) {
 // runAckPumpOnce but no UDP datagram is sent. The pump sends from
 // runAckPumpOnce itself, so the bridge's own socket has written nothing
 // when it returns; before review II, phase 5 a peer socket on a shared
-// loopback waited 50 ms for a datagram (F-db021da0-37).
+// loopback waited 50 ms for a datagram (F-db91886c-37).
 func TestAckPump_NoSrcDropsObligation(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -545,7 +545,7 @@ func TestTickOutboundReliable_NilListener(t *testing.T) {
 // [mrp.DefaultStandaloneAckDelay] (not 0) so the negative control is
 // meaningful: a zero-delay fixture would make every obligation immediately
 // due regardless of expediting, masking a regression of the underlying fix.
-// Mirrors matter.js MessageExchange.ts:501-511 at db021da0 (duplicate +
+// Mirrors matter.js MessageExchange.ts:514-524 at db91886c (duplicate +
 // requiresAck → sendStandaloneAckForMessage immediately).
 func TestAckPump_ExpediteDuplicateAck(t *testing.T) {
 	t.Parallel()

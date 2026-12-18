@@ -14,10 +14,10 @@ import (
 )
 
 // TestParityMatterJS_MeasuredTemperatureIsCalibrated (R2-P5-apidev-06,
-// F-db021da0-21): the measured input adds LocalTemperatureCalibration × 10
+// F-db91886c-21): the measured input adds LocalTemperatureCalibration × 10
 // to a non-null value; the direct setter stores as given; a null measurement
 // sets the attribute null; with LTNE the attribute stays null — matter.js
-// ThermostatServer.ts:511-527 at db021da0: the calibration :512-514, the
+// ThermostatServer.ts:993-1009 at db91886c: the calibration :512-514, the
 // write unless LTNE :516-519 (the guard :517), a null measurement setting
 // the attribute null :518 and leaving the internal value :523; the handler
 // of the external measurement :497-501.

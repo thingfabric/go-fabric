@@ -16,7 +16,7 @@ import (
 
 // The Interaction Model face of a [Sender]: the requests a group can carry.
 // Mirrors matter.js ClientGroupInteraction
-// (packages/node/src/node/client/ClientGroupInteraction.ts at 0ceb202d):
+// (packages/node/src/node/client/ClientGroupInteraction.ts at db91886c):
 // a group message names no endpoint, nobody answers it, and reads,
 // subscriptions and timed requests are refused — so the Sender offers
 // Invoke and Write only, each without a response.
@@ -30,7 +30,7 @@ type RequestOptions struct {
 	// DisableListChunking writes a list value as one AttributeDataIB; by
 	// default a group write lists a list value REPLACE-ALL with the empty
 	// list and one append per element, as a unicast write does (matter.js
-	// Write.ts chunkLists = true, :59, :149-171 at 0ceb202d).
+	// Write.ts chunkLists = true, :67, :162-184 at db91886c).
 	DisableListChunking bool
 	// OmitFalseFlags leaves the false TimedRequest out of the request (the
 	// SuppressResponse a group request carries is true and stays). Without
@@ -80,7 +80,7 @@ func groupRequestEncoding(opts RequestOptions) im.RequestEncoding {
 
 // logInvoke logs a group invoke as it leaves, naming the group and the
 // multicast address it goes to. Mirrors matter.js packages/protocol/src/
-// action/client/ClientInteraction.ts:495-508 at db021da0, which logs every
+// action/client/ClientInteraction.ts:513-526 at db91886c, which logs every
 // invoke at info, and peerAddressDiagnostic (:86-95), which adds the group
 // and the destination for a group session; the path has no endpoint
 // (matter.js prints "*.onOff.on") and suppressResponse is set.
@@ -103,8 +103,8 @@ func (s *Sender) logInvoke(path im.WildcardCommandPath) {
 // one append per element — unless the attribute is AccessControl's ACL or
 // Extension or opts.DisableListChunking is set: ClientGroupInteraction.write
 // hands the request to ClientInteraction.write
-// (ClientGroupInteraction.ts:44-68 at db021da0), whose Write() builder
-// chunks a list as a unicast write does (Write.ts:155-177). The encoding is
+// (ClientGroupInteraction.ts:44-68 at db91886c), whose Write() builder
+// chunks a list as a unicast write does (Write.ts:162-184). The encoding is
 // im.WriteRequest.MarshalTLV's.
 func (s *Sender) Write(ctx context.Context, path im.ConcreteAttributePath, value spec.Encodable, opts RequestOptions) error {
 	if opts.Timed {

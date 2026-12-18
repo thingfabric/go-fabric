@@ -56,8 +56,8 @@ func (p *refusingPorts) CommitSchedules(_ context.Context, schedules []tdef.Sche
 // attribute: the attribute already committed is restored — its previous
 // value stored and handed to its port again — and the refusal's status
 // stands for every attribute. Mirrors matter.js
-// packages/node/src/behaviors/thermostat/AtomicWriteHandler.ts:314-326 at
-// db021da0 and AtomicWriteHandlerTest.ts:491-517 ("discards a valid
+// packages/node/src/behaviors/thermostat/AtomicWriteHandler.ts:322-334 at
+// db91886c and AtomicWriteHandlerTest.ts:515-541 ("discards a valid
 // Presets write when the Schedules write fails"), the failure here
 // raised by this module's host ports (W3-clua1-02).
 func TestParityMatterJS_AtomicCommitIsOneUnit(t *testing.T) {

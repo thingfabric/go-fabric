@@ -339,7 +339,7 @@ func TestOccupancyHoldTimeChangeWithActiveTimer(t *testing.T) {
 // TestConstructorClampsInitialHoldTime (:980-1005) as matter.js decides
 // it: chip clamps a configured HoldTime outside the limits, matter.js
 // refuses to initialize with it (DotQualifiedConstraintTest.ts:189 at
-// db021da0), so construction fails with CONSTRAINT_ERROR; no HoldTime
+// db91886c), so construction fails with CONSTRAINT_ERROR; no HoldTime
 // starts at HoldTimeDefault.
 func TestOccupancyConstructorHoldsHoldTimeToTheLimits(t *testing.T) {
 	for _, h := range []uint16{5, 25} {

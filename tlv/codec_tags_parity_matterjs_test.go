@@ -100,7 +100,7 @@ func TestTlvCodecTagsParityMatterJS(t *testing.T) {
 }
 
 // TestTlvStringByteSizeParityMatterJS mirrors
-// packages/types/test/tlv/TlvStringTest.ts:73-83 at db021da0: "test"
+// packages/types/test/tlv/TlvStringTest.ts:105-115 at db91886c: "test"
 // encodes in 6 bytes, "testè" (è is two UTF-8 bytes) in 8.
 func TestTlvStringByteSizeParityMatterJS(t *testing.T) {
 	t.Parallel()

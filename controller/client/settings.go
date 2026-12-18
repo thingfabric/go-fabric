@@ -26,7 +26,7 @@ const (
 	// settingCacheFabricFiltered is the cache's recorded fabric filter —
 	// ClientNodeStore's "fabricFiltered" key of its cache context
 	// (packages/node/src/storage/client/ClientNodeStore.ts:17, :88-97 at
-	// db021da0). It is written on its own ([Node.adoptFabricFilter]),
+	// db91886c). It is written on its own ([Node.adoptFabricFilter]),
 	// never with the other settings.
 	settingCacheFabricFiltered uint32 = 4
 )

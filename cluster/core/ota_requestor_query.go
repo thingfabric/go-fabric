@@ -552,7 +552,7 @@ func (e *otaDownloadError) Error() string {
 func (e *otaDownloadError) Unwrap() error { return e.cause }
 
 // handleDownload mirrors matter.js #handleDownload
-// (OtaSoftwareUpdateRequestorServer.ts:1072-1115 at db021da0): a bdx:// or
+// (OtaSoftwareUpdateRequestorServer.ts:1072-1115 at db91886c): a bdx:// or
 // https:// URI whose protocol the requestor announces moves to
 // Downloading and is fetched, any other URI — http:// among them — is
 // refused (:1106); the file is then validated against the offered version
@@ -647,7 +647,7 @@ func (t *otaIdleTimer) halt() {
 }
 
 // handleHTTPSDownload mirrors matter.js #handleHttpsDownload
-// (OtaSoftwareUpdateRequestorServer.ts:1008-1062 at db021da0): a GET of the
+// (OtaSoftwareUpdateRequestorServer.ts:1008-1062 at db91886c): a GET of the
 // URI; a status outside 2xx is an OtaDownloadError carrying it
 // (:1010-1012); the body streams into the download location with progress
 // from Content-Length (:1013-1049); a failure while streaming is an
@@ -752,7 +752,7 @@ func (w *otaHTTPSWriter) Write(p []byte) (int, error) {
 // handleBdxDownload mirrors #handleBdxDownload (:959-1006): up to three
 // attempts of a receiver-driven transfer into the download location, in
 // 8192-byte blocks over TCP and 1024-byte blocks otherwise (:975-976 at
-// db021da0, [bdxMaxBlockSize]); the last failure becomes an
+// db91886c, [bdxMaxBlockSize]); the last failure becomes an
 // otaDownloadError with the BDX status code, or UpdateState Unknown's value
 // (0) for any other error.
 // Beyond matter.js, a transfer that passes the size cap

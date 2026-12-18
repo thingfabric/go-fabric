@@ -17,7 +17,7 @@ var ErrInvalidVVSC = errors.New("mattercert: VVSC profile violated")
 // profile ([ValidateVVSC]). Decoding refuses what [Decode] refuses, a
 // repeated Matter DN attribute among it. Mirrors matter.js Vvsc.fromTlv
 // with the profile check of Vvsc.verify (Vvsc.ts:19-22, :45-80 at
-// db021da0).
+// db91886c).
 func DecodeVVSC(raw []byte) (*Certificate, error) {
 	c, err := Decode(raw)
 	if err != nil {

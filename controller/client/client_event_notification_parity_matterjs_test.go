@@ -277,7 +277,7 @@ func TestClientEventNotificationEventNumbersParity(t *testing.T) {
 		}
 	})
 
-	// ClientEventNotificationTest.ts:1004-1032 at b25ed960: the
+	// ClientEventNotificationTest.ts:1004-1032 at db91886c: the
 	// device drops the subscription, its sessions stay, and the two events
 	// are not delivered again. That the replacement asks above the stored
 	// event number is the Go client's mechanism; matter.js's is not read.

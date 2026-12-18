@@ -91,9 +91,9 @@ func (v AddGroupRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *AddGroupRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AddGroup",
-		// GroupId: the constraint "min 1" is the server's to judge (matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at db021da0).
+		// GroupId: the constraint "min 1" is the server's to judge (matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at db91886c).
 		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
-		// GroupName: the constraint "max 16" is the server's to judge (matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at db021da0).
+		// GroupName: the constraint "max 16" is the server's to judge (matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at db91886c).
 		spec.Bind(1, "GroupName", true, &v.GroupName, spec.DecodeString),
 	)
 }
@@ -354,9 +354,9 @@ func (v AddGroupIfIdentifyingRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *AddGroupIfIdentifyingRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AddGroupIfIdentifying",
-		// GroupId: the constraint "min 1" is the server's to judge (matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at db021da0).
+		// GroupId: the constraint "min 1" is the server's to judge (matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at db91886c).
 		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
-		// GroupName: the constraint "max 16" is the server's to judge (matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at db021da0).
+		// GroupName: the constraint "max 16" is the server's to judge (matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at db91886c).
 		spec.Bind(1, "GroupName", true, &v.GroupName, spec.DecodeString),
 	)
 }
@@ -423,8 +423,8 @@ var Definition = &spec.Cluster{
 			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "GroupId", Type: spec.Type{Name: "group-id", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}, Relaxed: "matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at db021da0"},
-				{ID: 1, Name: "GroupName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 16", Max: &spec.Bound{Int: 16}}, Relaxed: "matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at db021da0"},
+				{ID: 0, Name: "GroupId", Type: spec.Type{Name: "group-id", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}, Relaxed: "matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at db91886c"},
+				{ID: 1, Name: "GroupName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 16", Max: &spec.Bound{Int: 16}}, Relaxed: "matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at db91886c"},
 			},
 			Decode: decodeAddGroupRequest,
 		},
@@ -512,8 +512,8 @@ var Definition = &spec.Cluster{
 			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "GroupId", Type: spec.Type{Name: "group-id", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}, Relaxed: "matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at db021da0"},
-				{ID: 1, Name: "GroupName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 16", Max: &spec.Bound{Int: 16}}, Relaxed: "matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at db021da0"},
+				{ID: 0, Name: "GroupId", Type: spec.Type{Name: "group-id", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}, Relaxed: "matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at db91886c"},
+				{ID: 1, Name: "GroupName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 16", Max: &spec.Bound{Int: 16}}, Relaxed: "matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at db91886c"},
 			},
 			Decode: decodeAddGroupIfIdentifyingRequest,
 		},

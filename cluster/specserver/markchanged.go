@@ -49,11 +49,11 @@ type ChangeMarker interface {
 // ([Server.MarkQuietChanged]) rather than directly ([ErrNotReportable]).
 //
 // Mirrors matter.js
-// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:174-206 at
-// db021da0 (markChanged: the empty list :175-177, an attribute not among
+// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:179-211 at
+// db91886c (markChanged: the empty list :175-177, an attribute not among
 // the supported ones :184-186, the changesOmitted and quieter refusals
 // :189-200, then datasource.advanceVersion :203 and broadcastChanges
-// :205; Datasource.ts:151 advanceVersion). matter.js also refuses a call
+// :205; Datasource.ts:251 advanceVersion). matter.js also refuses a call
 // before the behavior is initialized (:179-181); a Server exists only
 // constructed, so there is no such state.
 //
@@ -117,8 +117,8 @@ func (s *Server) markChanged(ctx context.Context, tx *changetx.Tx, attrIDs ...da
 // MarkChanged.
 //
 // Mirrors matter.js
-// packages/node/src/behavior/internal/BehaviorBacking.ts:443-447 at
-// db021da0: the base backing's markChanged refuses ("only a server
+// packages/node/src/behavior/internal/BehaviorBacking.ts:448-452 at
+// db91886c: the base backing's markChanged refuses ("only a server
 // behavior reports changes"), so a backing that does not own its version
 // never advances it. ctx is the host's, entered here
 // (internal/hostcall.Enter) before srv sees it, so a ChangeMarker that is

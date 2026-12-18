@@ -54,8 +54,8 @@ func TestBasicInfo_OtaNodeInformation(t *testing.T) {
 // SetSoftwareVersion reports SoftwareVersion and SoftwareVersionString to
 // the change listeners with the host's origin, each only when it differs,
 // and advances the version once; the values held report nothing and leave
-// the version. Mirrors matter.js ServerBehaviorBacking.ts:163-168 and
-// Datasource.ts:1456-1457, :1476-1481 at db021da0.
+// the version. Mirrors matter.js ServerBehaviorBacking.ts:168-173 and
+// Datasource.ts:1672-1673, :1476-1481 at db91886c.
 func TestSetSoftwareVersionReportsWhatChanged(t *testing.T) {
 	t.Parallel()
 	bi, err := core.NewBasicInformation(core.BasicInformationConfig{

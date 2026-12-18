@@ -77,8 +77,8 @@ func namesOf(svc Service, host string) serviceNames {
 // recordSet is the full record set of one published service on one
 // interface — what an announcement carries and what a query is answered
 // from. Mirrors matter.js
-// packages/protocol/src/advertisement/mdns/MdnsAdvertisement.ts:154-184
-// (#recordsFor) at db021da0: the PTR records, the SRV record (priority 0,
+// packages/protocol/src/advertisement/mdns/MdnsAdvertisement.ts:155-185
+// (#recordsFor) at db91886c: the PTR records, the SRV record (priority 0,
 // weight 0, the port, the host as target), the TXT record and one A or
 // AAAA record per address of the interface, IPv6 before IPv4 and then in
 // selection-preference order (:166-177). The unique types — SRV, TXT, A,
@@ -127,7 +127,7 @@ func recordSet(svc Service, names serviceNames, txt []string, addrs []net.IP) []
 
 // addressRecords are the A/AAAA records of host for addrs: IPv6 first,
 // then IPv4, stably sorted by [SelectionPreference]
-// (MdnsAdvertisement.ts:166-177 at db021da0), each with the cache-flush bit.
+// (MdnsAdvertisement.ts:167-178 at db91886c), each with the cache-flush bit.
 func addressRecords(host string, addrs []net.IP) []dns.RR {
 	v6 := make([]netip.Addr, 0, len(addrs))
 	var v4 []netip.Addr

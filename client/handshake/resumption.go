@@ -31,7 +31,7 @@ type ResumptionRecord struct {
 	SessionParameters sessionparams.Parameters
 	// CaseAuthenticatedTags are the peer's CATs, lifted from its NOC at
 	// the full handshake on either side (CaseClient.ts:360-366,
-	// CaseServer.ts at db021da0; matter.js #4884); a resumed session
+	// CaseServer.ts at db91886c; matter.js #4884); a resumed session
 	// carries them forward as its own.
 	CaseAuthenticatedTags []uint32
 	// Initiator is the role that saved the record: true when the CASE

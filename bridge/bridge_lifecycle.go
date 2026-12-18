@@ -560,9 +560,9 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	// Session farewell FIRST, while the listener can still ship the
 	// CloseSession StatusReports — without it controllers keep stale
 	// CASE sessions and show the bridge unresponsive for minutes after
-	// a restart. The order is matter.js's at db021da0: the runtime's
+	// a restart. The order is matter.js's at db91886c: the runtime's
 	// stop() (ServerNetworkRuntime.ts:427-498) ends the sessions
-	// (:456-459 prepareRuntimeShutdown → SessionManager.ts:1097-1113
+	// (:456-459 prepareRuntimeShutdown → SessionManager.ts:1189-1205
 	// closeAllSessions) before the exchanges and the transports close
 	// (:475-490). The CloseSession is this module's: closeAllSessions
 	// force-closes each session without one (the comment of
@@ -751,11 +751,11 @@ func (b *Bridge) closeAdvertiser() {
 // on a bridge that is not started, nothing is sent (review II,
 // R2-P2-sess-03).
 //
-// Mirrors the flush of matter.js's shutdown at db021da0:
-// ServerNode.ts:152-155 prepareRuntimeShutdown → SessionManager.ts:1097-1113
+// Mirrors the flush of matter.js's shutdown at db91886c:
+// ServerNode.ts:152-155 prepareRuntimeShutdown → SessionManager.ts:1189-1205
 // closeAllSessions, which runs each session's closeSubscriptionsForShutdown
-// (NodeSession.ts:326-329, a flush through the session; the subscription
-// is closed without being terminated, ServerSubscription.ts:772-774) before
+// (NodeSession.ts:397-400, a flush through the session; the subscription
+// is closed without being terminated, ServerSubscription.ts:792-794) before
 // the session ends.
 func (b *Bridge) flushSubscriptionsForShutdown(ctx context.Context) {
 	b.mu.RLock()

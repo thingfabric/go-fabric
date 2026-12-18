@@ -20,8 +20,8 @@ import (
 // phase 7, V3): a message on an exchange where this node's previous
 // reliable message still waits for its acknowledgement, and which carries
 // no acknowledgement itself, is refused on receive — never processed — as
-// matter.js refuses it (packages/protocol/src/protocol/MessageExchange.ts:521-525
-// at db021da0, "Previous message ack is missing", thrown before the message
+// matter.js refuses it (packages/protocol/src/protocol/MessageExchange.ts:534-538
+// at db91886c, "Previous message ack is missing", thrown before the message
 // reaches the exchange's queue). Before, the Write took effect and only its
 // WriteResponse was refused at the send (TrackOnExchange).
 func TestRequestWithoutAckOfAnOutstandingReplyIsNotProcessed(t *testing.T) {

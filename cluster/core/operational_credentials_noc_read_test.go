@@ -21,7 +21,7 @@ import (
 // when the fabric list cannot be read — rather than SUCCESS with a list
 // that lacks the requester's own NOC. matter.js derives every fabric's
 // NOCStruct from the fabric it holds (OperationalCredentialsServer.ts
-// #updateFabrics, :540-545 at db021da0), so its list always carries the
+// #updateFabrics, :541-546 at db91886c), so its list always carries the
 // requester's entry.
 func TestFabricFilteredNOCsReadFailsWithoutTheFabricsIdentity(t *testing.T) {
 	t.Parallel()

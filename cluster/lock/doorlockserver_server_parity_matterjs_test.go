@@ -2,10 +2,10 @@
 // Copyright (C) 2026 SukramJ.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
-// at db021da0: the `it` cases directly in describe("DoorLockServer")
-// (:311-816) — SetCredential's statuses, the next credential index, the
+// at db91886c: the `it` cases directly in describe("DoorLockServer")
+// (:340-845) — SetCredential's statuses, the next credential index, the
 // use cases of § 5.2.10.20 and the programming PIN — on createLock
-// (DoorLockServerTest.ts:92-96). matter.js invokes on the lock's local
+// (DoorLockServerTest.ts:96-100). matter.js invokes on the lock's local
 // agent of MockServerNode.online (:362-363); the port invokes over the
 // wire of a commissioned pair (doorlockserver_harness_test.go).
 
@@ -31,7 +31,7 @@ const (
 )
 
 func TestDoorLockServerParity(t *testing.T) {
-	// :315-338 at b25ed960: ClearCredential's onValidationError
+	// :315-338 at db91886c: ClearCredential's onValidationError
 	// (DoorLockServer.ts:1512) answers a CredentialType the enum does not
 	// define, nested in the Credential struct, with INVALID_COMMAND.
 	t.Run("answers ClearCredential with a CredentialType the enum does not define with INVALID_COMMAND", func(t *testing.T) {
@@ -278,7 +278,7 @@ func TestDoorLockServerParity(t *testing.T) {
 		// matter.js calls the local agent, whose request skips the command's
 		// constraint, and refuses the user type 99 where the user is stored
 		// (packages/node/test/behaviors/door-lock/DoorLockServerTest.ts:823-845
-		// at b25ed960, its comment :829, the message :843).
+		// at db91886c, its comment :829, the message :843).
 		req := addPin(1, "1234", noUser)
 		req.UserType = spec.ValueOf(lockdef.UserTypeEnum(99))
 		_, err := f.srv.MatterInvoke(withPairFabric(), lockdef.CmdSetCredential, req)

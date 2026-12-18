@@ -98,7 +98,7 @@ func decodeSignedElements(n spec.Node, what string) (signedElements, error) {
 // ElementsTooLong). Mirrors matter.js, which hands the decoded response to
 // NocsrValidator.validate as a Partial<CsrResponse>
 // (packages/protocol/src/certificate/NocsrValidator.ts:63-64, :82-98 at
-// b25ed960).
+// db91886c).
 func decodeCSRResponse(n spec.Node) (attestation.NOCSRResponse, error) {
 	var elements, signature *[]byte
 	err := spec.DecodeFields(n, "CsrResponse",

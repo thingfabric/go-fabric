@@ -180,9 +180,9 @@ func (r *attemptRig) entryStatus() (*mattercore.OTAUpdateStatus, bool) {
 	return q[0].LastProgressStatus, true
 }
 
-// TestManagerConsentRemovalEndsTheApplyRightParity is F-b25ed960-57 (C-24):
+// TestManagerConsentRemovalEndsTheApplyRightParity is F-db91886c-57 (C-24):
 // removeConsent takes the apply right of the offers of the peer
-// (SoftwareUpdateManager.ts:1670-1692 at b25ed960), so the apply under the
+// (SoftwareUpdateManager.ts:1670-1692 at db91886c), so the apply under the
 // token is refused (:1951-1955 → :1936-1938) — unless the attempt already
 // applies (:1951).
 func TestManagerConsentRemovalEndsTheApplyRightParity(t *testing.T) {
@@ -223,7 +223,7 @@ func TestManagerConsentRemovalEndsTheApplyRightParity(t *testing.T) {
 // a query without a transfer from a requestor whose answered attempt,
 // linked to its queued update, is Applying, reporting a version below the
 // update's target, fails the update (SoftwareUpdateManager.ts:1836-1850
-// at b25ed960); a stale Applying attempt — past its apply delay and the
+// at db91886c); a stale Applying attempt — past its apply delay and the
 // progress timeout — only ends and resets it (row 0, :1823-1829). Either
 // way the admitted query's offer of the target is answered and links the
 // update again: a failed update keeps its consent and entry, and is listed
@@ -309,7 +309,7 @@ func TestManagerRestartQuerySuppressesOnlyAQueuedUpdateParity(t *testing.T) {
 }
 
 // TestManagerUpdateAppliedBranchesParity ports the three branches of
-// #updateApplied (SoftwareUpdateManager.ts:1984-2003 at b25ed960; OtaTest.ts
+// #updateApplied (SoftwareUpdateManager.ts:1984-2003 at db91886c; OtaTest.ts
 // :1682, :4357, :4542): at or above the target the update is done; below
 // it, the update linked to the notifying attempt is retried and any other
 // is left as it is.
@@ -405,7 +405,7 @@ func TestManagerAttemptsUnderTheManagerLock(t *testing.T) {
 	wg.Wait()
 }
 
-// TestManagerQueueRunWithAnUpdateInProgress (F-b25ed960-C1): the queue run
+// TestManagerQueueRunWithAnUpdateInProgress (F-db91886c-C1): the queue run
 // reads the transfer of an entry in progress with m.mu held, so it reads
 // the BDX responder without taking m.mu again. Before, it called
 // bdxResponder, which locks m.mu whether or not SetBDX ran (5aaabb82
@@ -458,7 +458,7 @@ func otaPeerOfTest() mattercore.OTAPeer {
 // at db91886c) on the attempt: the startUp below the target fails the
 // update before anything resets it, so #failUpdate reaches the attempt it
 // follows — Cancelled, as it applied, and ended (SoftwareUpdateManager.ts:1063-1069,
-// :1152-1157 at b25ed960).
+// :1152-1157 at db91886c).
 func TestManagerStartUpBelowTargetFailsTheAppliedAttemptParity(t *testing.T) {
 	t.Parallel()
 	t.Run("Apply failure detected when startUp fires after Applying state", func(t *testing.T) {
@@ -482,7 +482,7 @@ func TestManagerStartUpBelowTargetFailsTheAppliedAttemptParity(t *testing.T) {
 		}
 	})
 	// C-31: only an attempt that applies fails at a startUp below the
-	// target (SoftwareUpdateManager.ts:1063 at b25ed960); one that waits for
+	// target (SoftwareUpdateManager.ts:1063 at db91886c); one that waits for
 	// its apply takes the reset path — the entry unlinked and kept queued,
 	// the attempt left running, no updateFailed (:1082-1087).
 	t.Run("keeps an update whose attempt waits for its apply at a startUp below the target", func(t *testing.T) {
@@ -533,7 +533,7 @@ func TestManagerConsentRemovalKeepsAnApplyingUpdate(t *testing.T) {
 
 // TestManagerDelegatesConsentOnlyWhenOnParity ports "offers a requestor
 // that can consent the newest image without a consent only while
-// delegation is on" (OtaTest.ts:4666 at b25ed960): the delegation is off by
+// delegation is on" (OtaTest.ts:4666 at db91886c): the delegation is off by
 // default (SoftwareUpdateManager.ts:2171), so a node that can consent and
 // holds no consent is offered nothing (:698-705); with it on, the newest
 // candidate, consent-required (:700, :713). A consented version is offered

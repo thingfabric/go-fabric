@@ -197,8 +197,8 @@ func TestTopologyDispatcher_MinWritePrivilege(t *testing.T) {
 		{"AccessControl.Extension requires Administer", 0, datatype.ClusterID(accessControlID), datatype.AttributeID(accessControlExt), 5},
 		// A read-only attribute needs View only: both references answer
 		// UNSUPPORTED_WRITE between the View pass and the write-privilege
-		// pass (AttributeWriteResponse.ts:215, :231-234, :236-241 at
-		// db021da0; chip src/app/WriteHandler.cpp:777, :790-791, :794-795
+		// pass (AttributeWriteResponse.ts:222, :231-234, :236-241 at
+		// db91886c; chip src/app/WriteHandler.cpp:777, :790-791, :794-795
 		// at 6170af84). These three rows read Operate before review II,
 		// W3-clugen-05, and a View subject was answered UNSUPPORTED_ACCESS.
 		{"AccessControl read-only attribute needs View", 0, datatype.ClusterID(accessControlID), datatype.AttributeID(accessControlCap), 1},
@@ -214,8 +214,8 @@ func TestTopologyDispatcher_MinWritePrivilege(t *testing.T) {
 		// A path that does not resolve needs View only: the View pass
 		// precedes the existence checks, the write privilege applies to
 		// an attribute that exists (matter.js
-		// packages/protocol/src/action/server/AttributeWriteResponse.ts:200-241
-		// at db021da0; chip src/app/WriteHandler.cpp CheckWriteAllowed).
+		// packages/protocol/src/action/server/AttributeWriteResponse.ts:207-248
+		// at db91886c; chip src/app/WriteHandler.cpp CheckWriteAllowed).
 		{"unmounted cluster on a real endpoint needs View", 0, 0x9999, 0x0000, 1},
 		{"unmounted endpoint needs View", 42, datatype.ClusterID(accessControlID), datatype.AttributeID(accessControlACL), 1},
 		{"unmounted endpoint needs View for BridgedDeviceBasicInformation.NodeLabel", 42, 0x0039, 0x0005, 1},
@@ -269,7 +269,7 @@ func TestTopologyDispatcher_MinInvokePrivilege(t *testing.T) {
 		// resolves the model's limits for it, but the Operate pass and the
 		// existence checks come first, so the model's privilege is never
 		// reached (packages/protocol/src/action/server/CommandInvokeResponse.ts:241-278
-		// at db021da0).
+		// at db91886c).
 		{"unmounted endpoint needs Operate", 42, datatype.ClusterID(opCredsID), datatype.CommandID(opCredsRemoveFab), 3},
 		{"unmounted endpoint needs Operate for Identify.Identify", 42, 0x0003, 0x00, 3},
 	}
@@ -311,8 +311,8 @@ func privilegeEnforcementCtx() context.Context {
 // fabric whose only ACL entry grants Operate is rejected with
 // StatusUnsupportedAccess — the write dispatcher no longer applies a flat
 // Operate gate. Mirrors matter.js
-// packages/protocol/src/action/server/AttributeWriteResponse.ts:236-241 at
-// db021da0 (the access pass at the attribute's write privilege) and chip
+// packages/protocol/src/action/server/AttributeWriteResponse.ts:243-248 at
+// db91886c (the access pass at the attribute's write privilege) and chip
 // src/app/WriteHandler.cpp:793-795 at 6170af84.
 func TestHandleWriteRequest_EnforcesElevatedWritePrivilege(t *testing.T) {
 	t.Parallel()
@@ -339,7 +339,7 @@ func TestHandleWriteRequest_EnforcesElevatedWritePrivilege(t *testing.T) {
 // fabric must be rejected with StatusUnsupportedAccess before the command
 // ever reaches the cluster server. Mirrors matter.js
 // packages/protocol/src/action/server/CommandInvokeResponse.ts:273-279 at
-// db021da0 (the access pass at the command's privilege) and chip
+// db91886c (the access pass at the command's privilege) and chip
 // src/app/InteractionModelEngine.cpp:1832-1842 at 6170af84 (the command's
 // invoke privilege, checked before it is dispatched).
 func TestHandleInvokeRequest_EnforcesElevatedInvokePrivilege(t *testing.T) {
@@ -549,7 +549,7 @@ func TestHandleWriteRequest_WildcardEndpointAuthorizesEveryResolvedEndpoint(t *t
 // attribute its cluster does not list included, so a View subject is told
 // that it is absent (matter.js
 // packages/protocol/src/action/server/AttributeReadResponse.ts:250-274 at
-// db021da0: the View pass, the existence statuses, then readLevel).
+// db91886c: the View pass, the existence statuses, then readLevel).
 func TestTopologyDispatcher_MinReadPrivilege(t *testing.T) {
 	t.Parallel()
 	d := NewTopologyDispatcher(privilegeTestTopology(t))

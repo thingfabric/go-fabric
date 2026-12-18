@@ -73,7 +73,7 @@ func TestClientRequireExistingSession(t *testing.T) {
 		lv := newLive(t)
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		// ImplementationError (ClientInteraction.ts:1026-1030 at b25ed960) is
+		// ImplementationError (ClientInteraction.ts:1027-1031 at db91886c) is
 		// ErrMalformedRequest, as the subscription's other request checks.
 		sub, err := lv.c.Subscribe(ctx, interaction.SubscribeRequest{
 			Attributes:    []im.ConcreteAttributePath{{Endpoint: 0, HasEndpoint: true}},

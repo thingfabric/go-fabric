@@ -1344,7 +1344,7 @@ func TestOTARequestor_BDXDownloadIsCapped(t *testing.T) {
 // TestOTAUpdateApplied: the persisted record of an update in progress names
 // the version that now runs — #handlePreviousUpdateOnStart's condition for
 // VersionApplied (OtaSoftwareUpdateRequestorServer.ts:258, :280 at
-// db021da0); no record, another version or an unreadable record is not.
+// db91886c); no record, another version or an unreadable record is not.
 func TestOTAUpdateApplied(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {

@@ -32,7 +32,7 @@ const MaxConnectionsPerPeerIP = 3
 // connections a device can simultaneously have", the pool of the server's
 // and the controller's transport, src/app/server/Server.h:100,
 // src/controller/CHIPDeviceControllerSystemState.h:74). matter.js caps per
-// peer address only (TcpTransport.ts:27-28, :81 at db021da0). At the cap
+// peer address only (TcpTransport.ts:27-28, :81 at db91886c). At the cap
 // a new connection takes the place of the one that has been idle longest
 // — no message received or sent for the longest time, measured from its
 // accept when it carried none — among those that carried no traffic

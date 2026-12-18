@@ -83,7 +83,7 @@ func TestEventInThePrimingReportIsNotReportedAgain(t *testing.T) {
 // priming report read the log goes out in the priming report and is not
 // reported again by the engine afterwards. matter.js runs the same
 // activation on this path (establishFormerSubscription,
-// InteractionServer.ts:851 at db021da0: :906 sendInitialReport, then :911
+// InteractionServer.ts:852 at db91886c: :906 sendInitialReport, then :911
 // subscription.activate()).
 func TestReestablishedSubscriptionEventInThePrimingReportIsNotReportedAgain(t *testing.T) {
 	t.Parallel()

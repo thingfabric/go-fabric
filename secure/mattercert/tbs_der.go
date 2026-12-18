@@ -169,7 +169,7 @@ func standardDNAttribute(tag uint8) (oid asn1.ObjectIdentifier, asn1Tag int, ok 
 // X.520 attributes go out in their arrival position with their own string
 // type ([standardDNAttribute]) — matter.js
 // packages/protocol/src/certificate/kinds/DistinguishedName.ts:489-583 at
-// db021da0 (distinguishedNameToAsn1, the arrival order by encodedRdnsOf,
+// db91886c (distinguishedNameToAsn1, the arrival order by encodedRdnsOf,
 // :494); they used to be left out, which
 // failed every chain whose DNs carry them (Google's roots).
 func buildDN(dn DistinguishedName) []asn1.RawValue {

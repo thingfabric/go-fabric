@@ -141,8 +141,8 @@ func uintList(v bridgetest.TLV) []uint64 {
 // holds a subscription over the CASE session that reports an Aggregator
 // change (the subscription manager, Reassemble). The subscription rides
 // CASE because a controller subscribes only to a commissioned peer
-// (matter.js packages/protocol/src/action/client/ClientInteraction.ts:1024-1027
-// at db021da0).
+// (matter.js packages/protocol/src/action/client/ClientInteraction.ts:1038-1041
+// at db91886c).
 func TestNodeServesPASEReadAndSubscription(t *testing.T) {
 	t.Parallel()
 	n := newNode(t, minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db"))))
@@ -566,7 +566,7 @@ func TestOTARequestorMounted(t *testing.T) {
 // running node's set keeps its number, however many assemblies run
 // without it, as matter.js keeps every stored number until the store is
 // erased (packages/node/src/storage/server/ServerEndpointStores.ts:33-45
-// load, :109-130 assignNumber at db021da0). It replaces TestMarkComplete:
+// load, :109-130 assignNumber at db91886c). It replaces TestMarkComplete:
 // v0.13.0 removed Aggregator.MarkComplete and the collection it enabled.
 func TestStoredNumbersSurviveAbsence(t *testing.T) {
 	t.Parallel()
@@ -605,7 +605,7 @@ func TestStoredNumbersSurviveAbsence(t *testing.T) {
 
 // TestBootReason: the node reports the configured BootReason, Unspecified
 // when unset as matter.js's (GeneralDiagnosticsServer.ts:417-420 at
-// db021da0); a start into the version the node's OTA requestor recorded as
+// db91886c); a start into the version the node's OTA requestor recorded as
 // the update in progress is SoftwareUpdateCompleted, which keeps a lighting
 // OnOff server from applying StartUpOnOff (OnOffServer.ts:33-37, :324-329).
 func TestBootReason(t *testing.T) {
@@ -824,7 +824,7 @@ func TestAggregatorAfterStop(t *testing.T) {
 // GeneralDiagnostics NetworkInterfaces carries the root's network type —
 // Ethernet, WiFi for a Wi-Fi node: matter.js's fallback for an interface
 // the platform gives no type (GeneralDiagnosticsServer.ts:527, :477-494 at
-// db021da0), which every entry takes here, the module having no platform
+// db91886c), which every entry takes here, the module having no platform
 // mapping (matter.js's Node.js platform types every interface Ethernet
 // unless configured, NodeJsNetwork.ts:195-202) — and IsOperational holds
 // for the interfaces the node's advertiser is restricted to, every

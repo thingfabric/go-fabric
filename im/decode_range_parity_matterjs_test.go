@@ -10,8 +10,8 @@ package im
 // another TLV type, a signed integer included, is a Failure, as matter.js
 // throws UnexpectedDataError for it (TlvNumber.ts:124-131), which carries
 // no status, and the request's catch answers that with Status.Failure
-// (packages/protocol/src/interaction/InteractionMessenger.ts:425-460 at
-// db021da0).
+// (packages/protocol/src/interaction/InteractionMessenger.ts:426-461 at
+// db91886c).
 
 import (
 	"errors"

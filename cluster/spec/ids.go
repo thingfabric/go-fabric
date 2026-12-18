@@ -95,7 +95,7 @@ func idError(why string) error {
 // ValidatedElements #validateSchema, which records a fatal error per
 // illegal id and reports them together
 // (packages/node/src/behavior/cluster/ValidatedElements.ts:185-225, report
-// :154-177 at db021da0).
+// :154-177 at db91886c).
 func checkElementIDs(def *Cluster) error {
 	var errs []error
 	named := func(element string, err error) {

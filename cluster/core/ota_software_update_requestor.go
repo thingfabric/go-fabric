@@ -79,7 +79,7 @@ type OTASoftwareUpdateRequestor struct {
 	// nothing and the stores land in the order the writes commit (matter.js
 	// holds the datasource across a write's change and the commit's
 	// comparison, packages/node/src/behavior/state/managed/
-	// Datasource.ts:1345-1350 and :1446-1457 at db021da0). It is taken
+	// Datasource.ts:1554-1559 and :1446-1457 at db91886c). It is taken
 	// before mu, never under it, and the store is called under it.
 	writeMu sync.Mutex
 	// mu guards the emitter, the endpoint, the attribute state, the
@@ -622,8 +622,8 @@ func (r *OTASoftwareUpdateRequestor) MatterWrite(ctx context.Context, attrID dat
 	// The fabric's entries as they are: nothing is stored, nothing
 	// reported and nothing scheduled — matter.js reacts to
 	// defaultOtaProviders$Changed (OtaSoftwareUpdateRequestorServer.ts:188),
-	// which a commit emits only for a changed value (Datasource.ts:1476-1492
-	// at db021da0, #noteIfChanged).
+	// which a commit emits only for a changed value (Datasource.ts:1692-1708
+	// at db91886c, #noteIfChanged).
 	if slices.Equal(held, entries) {
 		r.writeMu.Unlock()
 		return nil, nil
@@ -709,7 +709,7 @@ func (r *OTASoftwareUpdateRequestor) MatterInvoke(ctx context.Context, cmdID dat
 	// after the query because the announcement's state change
 	// (#addActiveOtaProvider) waits for the transaction the running query
 	// holds (OtaSoftwareUpdateRequestorServer.ts:376-420, :568-582 at
-	// db021da0; OtaTest.ts "handles an announcement only after a running
+	// db91886c; OtaTest.ts "handles an announcement only after a running
 	// query, so no second query overlaps it"); the Go requestor answers the
 	// command at once and defers the handling, rather than holding the
 	// answer for as long as a query runs.
@@ -727,7 +727,7 @@ func (r *OTASoftwareUpdateRequestor) MatterInvoke(ctx context.Context, cmdID dat
 // otaActiveProvidersPerFabric is the share of the active provider list one
 // fabric's announcements hold, and of the announcements deferred behind a
 // query. matter.js bounds the list nowhere (#addActiveOtaProvider pushes,
-// OtaSoftwareUpdateRequestorServer.ts:423-438 at db021da0) and handles an
+// OtaSoftwareUpdateRequestorServer.ts:423-438 at db91886c) and handles an
 // announcement inline (:376-420); one fabric's Administer subject could
 // grow the list —
 // and the state stored with each announcement — for every fabric. The

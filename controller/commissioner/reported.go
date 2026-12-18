@@ -26,16 +26,16 @@ var (
 // leaves out a struct field the value does not carry. A value whose shape
 // does not decode is logged and reported absent (false), and the read goes
 // on. Mirrors matter.js packages/protocol/src/action/client/InputChunk.ts:
-// 299-303 at db021da0 (decodeAttributeValueWithSchema with
+// 299-303 at db91886c (decodeAttributeValueWithSchema with
 // DATA_REPORT_DECODE_OPTIONS, ending in the schema's decodeTlv, which does
 // not validate: AttributeDataDecoder.ts:311-335, TlvSchema.ts:64-66;
 // the other signedness under relaxNumberTypeChecks, TlvNumber.ts:124-141)
 // and :312-320 (an UnexpectedDataError is a warning and the entry is
 // skipped). An absent value the flow cannot do without is then its "no …"
 // refusal, where both references fail too (matter.js
-// ControllerCommissioningFlow.ts:861-872 at db021da0; connectedhomeip
+// ControllerCommissioningFlow.ts:894-905 at db91886c; connectedhomeip
 // src/controller/CHIPDeviceController.cpp:2781-2790 at 6170af84). Review
-// II, F-db021da0-15.
+// II, F-db91886c-15.
 func reportedValue(log *slog.Logger, what string, t spec.Type, n spec.Node) (any, bool) {
 	v, err := spec.DecodeValue(t, n)
 	if err != nil {

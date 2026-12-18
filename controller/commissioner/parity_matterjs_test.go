@@ -19,9 +19,9 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestParityConstants: matter.js packages/protocol/src/peer/ at db021da0 —
-// ControllerCommissioningFlow.ts:290-302, ControllerCommissioner.ts:123,
-// :264, :603-604, :706 and CommissioningConnection.ts:35.
+// TestParityConstants: matter.js packages/protocol/src/peer/ at db91886c —
+// ControllerCommissioningFlow.ts:305-317, ControllerCommissioner.ts:125,
+// :264, :603-604, :706 and CommissioningConnection.ts:36.
 func TestParityConstants(t *testing.T) {
 	t.Parallel()
 	rows := []struct {

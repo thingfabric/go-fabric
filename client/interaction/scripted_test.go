@@ -517,7 +517,7 @@ func TestInvokeResponseArrived(t *testing.T) {
 // so the caller can tell; the entry is neither compared nor discarded.
 // connectedhomeip hands the response's path to the caller
 // (src/app/CommandSender.cpp:509-513 at 6170af84), and matter.js copies it
-// into its result (ClientInteraction.ts:574-578 at db021da0) (review II,
+// into its result (ClientInteraction.ts:595-599 at db91886c) (review II,
 // R2-P6-wire-2153).
 func TestInvokeResultCarriesTheResponsePath(t *testing.T) {
 	t.Parallel()

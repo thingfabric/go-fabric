@@ -20,8 +20,8 @@ import (
 // [Bridge.sendChunk] is the one arm → send → wait they share; matter.js
 // sends every chunk through sendDataReportMessage, which waits for the
 // peer's Success before the next is sent
-// (packages/protocol/src/interaction/InteractionMessenger.ts:799-844 at
-// db021da0).
+// (packages/protocol/src/interaction/InteractionMessenger.ts:800-845 at
+// db91886c).
 type chunkLeg struct {
 	// op names the leg in the log ("read", "subscribe", "invoke", …).
 	op  string

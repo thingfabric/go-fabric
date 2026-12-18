@@ -579,8 +579,8 @@ func (s *Server) admit(attrID datatype.AttributeID, v uint8) uint8 {
 // reads when the setter returns. A host's setter is therefore called only
 // for a level that differs from what its state read. matter.js notes a
 // change, and runs a reactor, only for a value that differs from the held
-// one (packages/node/src/behavior/state/managed/Datasource.ts:1476-1492 at
-// db021da0, #noteIfChanged); its SmokeCoAlarmServer adds no behaviour to
+// one (packages/node/src/behavior/state/managed/Datasource.ts:1692-1708 at
+// db91886c, #noteIfChanged); its SmokeCoAlarmServer adds no behaviour to
 // a write (packages/node/src/behaviors/smoke-co-alarm/
 // SmokeCoAlarmServer.ts:18-42).
 func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {

@@ -333,8 +333,8 @@ func (n *notifyingSource) OnMatterValueChanged(cb func(context.Context)) func() 
 // new mode. The bridge's before/after comparison of the command then
 // advances the endpoint's DataVersion only for the second. Mirrors
 // matter.js packages/node/src/behaviors/mode-select/ModeSelectServer.ts:66-70
-// at db021da0 (changeToMode writes state.currentMode) under
-// packages/node/src/behavior/state/managed/Datasource.ts:1476-1480
+// at db91886c (changeToMode writes state.currentMode) under
+// packages/node/src/behavior/state/managed/Datasource.ts:1692-1696
 // (#noteIfChanged returns for an equal value).
 func TestChangeToModeOfTheCurrentModeChangesNothing(t *testing.T) {
 	t.Parallel()
@@ -375,7 +375,7 @@ func (n notifyingInCommand) ChangeToMode(ctx context.Context, mode uint8) error 
 // while the command runs, not at all when it stays silent; the server adds
 // no report of its own. Mirrors matter.js
 // packages/node/src/behaviors/mode-select/ModeSelectServer.ts:66-70 at
-// db021da0 (changeToMode assigns state.currentMode once).
+// db91886c (changeToMode assigns state.currentMode once).
 func TestChangeToModeServesTheNewModeWithTheHostsNotification(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

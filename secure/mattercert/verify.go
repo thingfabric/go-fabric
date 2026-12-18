@@ -478,7 +478,7 @@ func checkDNLimits(c *Certificate, kind string) error {
 // verification of a NOC runs it too; a caller that judges a NOC before
 // its chain — AddNOC and UpdateNOC, before the public key — runs it
 // right after [Decode]. Mirrors matter.js
-// packages/protocol/src/fabric/Fabric.ts:610-612 at db021da0
+// packages/protocol/src/fabric/Fabric.ts:619-621 at db91886c
 // (#verifyOperationalCert: CaseAuthenticatedTag.validateNocTagList,
 // packages/types/src/datatype/CaseAuthenticatedTag.ts:96-105, after
 // Noc.fromTlv, whose decode already refuses a fourth tag and a tag of
@@ -510,7 +510,7 @@ func (c *Certificate) CheckCASEAuthTags() error {
 // a non-zero version, keyUsage digitalSignature, extendedKeyUsage carrying
 // serverAuth (Noc.ts:148-154 at db91886c: "CHIP requires only serverAuth
 // and accepts other purposes", so clientAuth alone is refused — until the
-// db021da0 lift either purpose passed here), and a 20-byte
+// db91886c lift either purpose passed here), and a 20-byte
 // subjectKeyIdentifier. Every one of them is what keeps a
 // cryptographically valid certificate from standing in for an identity it
 // does not name.

@@ -10,9 +10,9 @@ import (
 
 // Policy decides whether commissioning proceeds on attestation findings —
 // matter.js DeviceAttestationValidator.OnAttestationFailure (DAV:252-266
-// at b25ed960) as ControllerCommissioningFlow applies it
+// at db91886c) as ControllerCommissioningFlow applies it
 // (ControllerCommissioningFlow.ts:
-// 129-151, #resolveAttestationFindings :1341-1368 at 0ceb202d). The
+// 129-151, #resolveAttestationFindings :1461-1488 at db91886c). The
 // commissioner applies it; [Validate] does not.
 //
 // The zero Policy is matter.js's undefined: every finding is accepted with
@@ -40,7 +40,7 @@ func Reject() Policy { f := false; return Policy{OnFailure: &f} }
 
 // Resolve applies the policy to findings — matter.js
 // ControllerCommissioningFlow.#resolveAttestationFindings
-// (ControllerCommissioningFlow.ts:1359-1386 at db021da0): the function form
+// (ControllerCommissioningFlow.ts:1461-1488 at db91886c): the function form
 // decides alone (:1362-1368); otherwise each finding is logged — a warning
 // under the undefined policy, info under true and false — and the
 // commissioning proceeds unless the policy is false (:1370-1385). err is

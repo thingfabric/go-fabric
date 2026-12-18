@@ -52,7 +52,7 @@ type CommissionerServiceConfig struct {
 // BuildCommissionerService is the `_matterd._udp` record a commissioner
 // advertises, Matter §4.3.3. It mirrors matter.js's
 // CommissionerMdnsAdvertisement (packages/protocol/src/advertisement/
-// mdns/CommissionerMdnsAdvertisement.ts at db021da0): the instance
+// mdns/CommissionerMdnsAdvertisement.ts at db91886c): the instance
 // `<id>._matterd._udp.local` (:24-30, MdnsConsts.ts:46), the `_V<vendor>`
 // subtype unless privacy masked (:41-45), the `_T<deviceType>` subtype when
 // a device type is given (:47-52), and the TXT keys DN, DT and — unless

@@ -248,8 +248,8 @@ func (b *Bridge) beginInitiation(ctx context.Context, fabricIndex datatype.Fabri
 // (src/protocols/secure_channel/CASESession.cpp:476, :529, the abort
 // :423-433 at 6170af84); matter.js's initiator has no such abort: the
 // fabric is read once per attempt and the handshake's only abort is the
-// caller's signal (packages/protocol/src/peer/PeerConnection.ts:568,
-// packages/protocol/src/session/case/CaseClient.ts:67 at db021da0). The
+// caller's signal (packages/protocol/src/peer/PeerConnection.ts:612,
+// packages/protocol/src/session/case/CaseClient.ts:67 at db91886c). The
 // session admission's identity compare stays the backstop for a handshake
 // that completes before its abort is seen. Returns how many it ended.
 // Review II, R2-P6-sec-2412, owner decision 233.
@@ -292,7 +292,7 @@ func (b *Bridge) existingPeerSession(fabricIndex datatype.FabricIndex, peerNodeI
 // whose route is known, the one the peer sent on last — matter.js
 // newestSession, the highest activeTimestamp among the sessions neither
 // closing nor peer-lost, optionally of one channel type
-// (packages/protocol/src/peer/Peer.ts:582-602 at db021da0), the
+// (packages/protocol/src/peer/Peer.ts:572-592 at db91886c), the
 // requirement being that channel type: a required transport is the only
 // one considered (:369-376, :440-448). A registry without the activity
 // order falls back to the highest live id.
@@ -365,7 +365,7 @@ type initiatedExchange struct {
 // initiator is not this handshake's — matter.js finds the unsecured session
 // of a response by that destination node id ("Responses include our
 // ephemeral initiator nodeId as destNodeId",
-// packages/protocol/src/protocol/ExchangeManager.ts:306-312 at db021da0) and
+// packages/protocol/src/protocol/ExchangeManager.ts:305-311 at db91886c) and
 // the exchange inside it (:398-401), as the responder side does here.
 func (b *Bridge) deliverInitiatedSecureChannel(hdr *message.Header, proto message.ProtocolHeader, payload []byte) bool {
 	op := mrp.SCOpcode(proto.Opcode)
@@ -641,7 +641,7 @@ func statusReportSuccessOr(payload []byte, failure error) error {
 // matter.js CaseClient.pair sends StatusReport(InvalidParam) unless the
 // failure was a transport one. The report is tracked like the rest. Nothing is
 // sent when sigma1Unacked: the Sigma1 still waits for its acknowledgement,
-// and the handshake ends unreported (review II, F-db021da0-7;
+// and the handshake ends unreported (review II, F-db91886c-7;
 // [Bridge.endHandshakeUnreported] on the responder side, which also says
 // where the guard is still reached since decision 277: a reply that does
 // not acknowledge the Sigma1 is refused on receive).

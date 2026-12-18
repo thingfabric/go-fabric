@@ -28,7 +28,7 @@ import (
 // [OTAUpdateAttempts] it came from, which its owner, the [OTAUpdateManager],
 // calls under its own lock. The provider holds the attempt of its query and
 // calls only Touch, OnEnd and the getters, as matter.js's provider does
-// (OtaSoftwareUpdateProviderServer.ts:281, :286-289, :296 at b25ed960); a
+// (OtaSoftwareUpdateProviderServer.ts:281, :286-289, :296 at db91886c); a
 // small lock of the attempt's own keeps those calls, which arrive on BDX
 // goroutines, from racing the owner's.
 //

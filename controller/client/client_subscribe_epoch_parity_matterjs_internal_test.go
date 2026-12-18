@@ -11,7 +11,7 @@ import (
 )
 
 // A port of matter.js packages/node/test/node/ClientSubscribeTest.ts at
-// 862ad75f, the "cache fabric filter" cases that feed
+// db91886c, the "cache fabric filter" cases that feed
 // clientStructureOf(peer).mutate a report across a switch of the cache's
 // fabric filter (:553-629, :681-723). matter.js's mutate takes the
 // interaction's epoch when it starts; here Node.applyIn takes the epoch

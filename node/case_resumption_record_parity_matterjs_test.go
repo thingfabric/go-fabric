@@ -4,7 +4,7 @@
 package node
 
 // The CASE responder's resumption record is saved for a session that
-// became established, never for one that did not (F-b25ed960-37). Ports by
+// became established, never for one that did not (F-db91886c-37). Ports by
 // meaning — the record half — of matter.js
 // packages/node/test/node/ServerSubscriptionSessionTest.ts at db91886c,
 // :340-383, :423-464, :466-495 and :497-532; the bridge's report of the
@@ -12,7 +12,7 @@ package node
 // saves after the initiator's Success on a resume and after the Success's
 // send on a full handshake, only for an established session
 // (packages/protocol/src/session/case/CaseServer.ts:204-217, :329-357 at
-// b25ed960).
+// db91886c).
 
 import (
 	"bytes"
@@ -299,7 +299,7 @@ func TestCASEResumeRecordReplacedOnlyOnceConfirmed(t *testing.T) {
 	})
 }
 
-// TestCASEPendingUnitReplacedUnderItsIDReleasesItsClaim (F-b25ed960-58): a
+// TestCASEPendingUnitReplacedUnderItsIDReleasesItsClaim (F-db91886c-58): a
 // session installed establishing whose id is handed out again before its
 // handshake's completion — closed meanwhile, its id re-used — leaves its
 // pending unit to the newer one under that id. The replaced unit ends as a

@@ -4,9 +4,9 @@
 package bridge
 
 // Ports matter.js packages/node/test/node/ServerSubscriptionTest.ts
-// describe("keep-alive status") at db021da0 by meaning: a keep-alive — an
+// describe("keep-alive status") at db91886c by meaning: a keep-alive — an
 // ongoing report without data — asks the peer for its status
-// (suppressResponse false, ServerSubscription.ts:909-920, :913-914), and
+// (suppressResponse false, ServerSubscription.ts:947-958, :913-914), and
 // the peer's INVALID_SUBSCRIPTION answer ends the subscription
 // (:938-950), while a SUCCESS answer keeps it.
 
@@ -27,7 +27,7 @@ import (
 // the subscription on INVALID_SUBSCRIPTION", and "waits for the status and
 // keeps the subscription when the peer answers SUCCESS" — the keep-alive's
 // reporter returns only once the peer answered it
-// ([Bridge.deliverOngoingReport]; F-db021da0-36), and the subscription
+// ([Bridge.deliverOngoingReport]; F-db91886c-36), and the subscription
 // stays.
 func TestKeepAliveStatusParity(t *testing.T) {
 	t.Parallel()

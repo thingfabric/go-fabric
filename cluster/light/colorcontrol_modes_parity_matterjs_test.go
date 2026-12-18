@@ -474,7 +474,7 @@ func TestColorLoopSet(t *testing.T) {
 // connectedhomeip guards the zero ("loopTimeSec = (timeSec == 0) ? 1u :
 // timeSec", ColorControlCluster.cpp:913 at 6170af84); the attribute keeps
 // reading 0. matter.js divides by `colorLoopTime`
-// (ColorControlServer.ts:1208 at db021da0), with ColorLoopActive set
+// (ColorControlServer.ts:1208 at db91886c), with ColorLoopActive set
 // Active before it (:1156), over a hue that does not move — the
 // divergence this test pins.
 func TestColorLoopTimeZeroTurnsOnceASecond(t *testing.T) {

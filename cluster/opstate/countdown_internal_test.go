@@ -22,10 +22,10 @@ import (
 // at most once a second with the latest value — and the deferred report
 // advances nothing more. CountdownTime is ordinary state in matter.js: the
 // commit that changed it advances the version
-// (packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 at
-// db021da0), and the quiet emit adds an advance only for a dynamic
-// property (ServerBehaviorBacking.ts:258-261 calls advanceVersionFor,
-// Datasource.ts:679-688), which OperationalStateServer declares none of.
+// (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
+// db91886c), and the quiet emit adds an advance only for a dynamic
+// property (ServerBehaviorBacking.ts:263-266 calls advanceVersionFor,
+// Datasource.ts:845-854), which OperationalStateServer declares none of.
 func TestCountdownTimeIsReportedAsAQuieterAttribute(t *testing.T) {
 	t.Parallel()
 	srv, err := NewOperationalState(Config{States: []StateEntry{{ID: StateStopped}, {ID: StateError}}, Attributes: []datatype.AttributeID{opdef.AttrCountdownTime}})

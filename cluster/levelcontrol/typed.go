@@ -84,8 +84,8 @@ func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) erro
 	// One set is one commit: an attribute counts as changed only when it
 	// differs from before, as the controller's write does
 	// ([Server.MatterWrite]). Mirrors matter.js
-	// packages/node/src/behavior/state/managed/Datasource.ts:1476-1481 at
-	// db021da0 (#noteIfChanged notes nothing for an equal value).
+	// packages/node/src/behavior/state/managed/Datasource.ts:1692-1697 at
+	// db91886c (#noteIfChanged notes nothing for an equal value).
 	changed, err := s.setOnPort(ctx, checked)
 	if err != nil {
 		return err

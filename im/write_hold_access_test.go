@@ -69,7 +69,7 @@ func newFabricHoldNode() (d *aclLabelDispatcher, exchange func(fabric datatype.F
 // attribute whose write is fabric-scoped is held for the accessing fabric
 // alone (review II, owner decision 52; notes/parity/by_design.md
 // BD-chip-ChunkedWritesBounded). Any other attribute is held node-wide, as
-// matter.js keys it (InteractionServer.ts:86-88 writePathKey at db021da0).
+// matter.js keys it (InteractionServer.ts:86-88 writePathKey at db91886c).
 func TestChunkedWriteHoldsOnlyWhatTheSubjectMayWrite(t *testing.T) {
 	t.Parallel()
 	nodeLabel := holdAttr(datatype.AttributeID(holdNodeLabel))

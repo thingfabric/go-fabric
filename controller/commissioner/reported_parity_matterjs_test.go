@@ -27,8 +27,8 @@ import (
 // going on. matter.js decodes a data report's attribute with
 // decodeAttributeValueWithSchema, whose decodeTlv does not validate, and
 // skips an entry that does not decode (InputChunk.ts:299-303, :312-320;
-// AttributeDataDecoder.ts:311-335; TlvSchema.ts:64-66 at db021da0).
-// Review II, F-db021da0-15.
+// AttributeDataDecoder.ts:311-335; TlvSchema.ts:64-66 at db91886c).
+// Review II, F-db91886c-15.
 func TestReportedValueDecodedByShapeParityMatterjs(t *testing.T) {
 	t.Parallel()
 	log := slog.New(slog.DiscardHandler)
@@ -177,8 +177,8 @@ func TestReportedValueDecodedByShapeParityMatterjs(t *testing.T) {
 // commissioning expiry left undefined), and refuses one whose shape does
 // not decode as no BasicCommissioningInfo — matter.js dereferences the
 // value it could not decode and fails there too
-// (ControllerCommissioningFlow.ts:861-872 at db021da0). Review II,
-// F-db021da0-15.
+// (ControllerCommissioningFlow.ts:894-905 at db91886c). Review II,
+// F-db91886c-15.
 func TestArmFailsafeTakesBasicCommissioningInfoByShape(t *testing.T) {
 	t.Parallel()
 	device := func(value spec.Encodable) func(imRequest) (uint8, []byte, bool) {

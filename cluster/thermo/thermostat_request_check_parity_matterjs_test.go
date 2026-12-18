@@ -2,8 +2,8 @@
 // Copyright (C) 2026 SukramJ.
 
 // A port of matter.js packages/node/test/behaviors/thermostat/ThermostatBehaviorTest.ts
-// at b25ed960: describe("SetpointRaiseLower through the interaction
-// layer") (:490-530) — the request gate before the handler
+// at db91886c: describe("SetpointRaiseLower through the interaction
+// layer") (:511-551) — the request gate before the handler
 // (packages/node/src/node/integration/ProtocolService.ts:671-704 at
 // db91886c): a member its conformance disallows only gets a warning and
 // the handler refuses it, a value the enum does not define is refused

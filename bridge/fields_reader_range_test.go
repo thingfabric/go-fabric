@@ -22,7 +22,7 @@ import (
 // TestCommandFieldDecoders_RejectOverWideIntegers pins that every
 // narrow integer field is validated against its schema width. matter.js
 // validates each command against its TlvSchema before the invoker runs
-// (packages/protocol/src/action/server/CommandInvokeResponse.ts:484-487 at db021da0
+// (packages/protocol/src/action/server/CommandInvokeResponse.ts:484-487 at db91886c
 // requestTlv.validate; TlvNumber.ts:151-156 validateBoundaries throws
 // ValidationOutOfBoundsError, a ValidationError carrying
 // Status.ConstraintError). Truncating instead executes a value the
@@ -80,7 +80,7 @@ func TestCommandFieldDecoders_RejectOverWideIntegers(t *testing.T) {
 // the value decodes (packages/types/src/tlv/TlvOfModel.ts:221-224 at
 // db91886c); the command is model-validated, so the TLV check is skipped
 // (packages/protocol/src/action/server/CommandInvokeResponse.ts:317, :359,
-// :485-487 at b25ed960); the model rejects the undefined member
+// :485-487 at db91886c); the model rejects the undefined member
 // (packages/node/src/behavior/state/validation/ValueValidator.ts:176-181
 // at db91886c) and the server's onValidationError answers INVALID_COMMAND
 // (packages/node/src/behaviors/operational-credentials/

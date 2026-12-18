@@ -64,7 +64,7 @@ func eventReport(event, number uint64) im.EventReport {
 
 // TestReactionsNeedSubscription: a leave, shutDown or startUp delivered
 // without an active default subscription may be stale and is ignored
-// (Peers.ts:869-881, :899-908, :929-938 at b25ed960). The events come from the
+// (Peers.ts:869-881, :899-908, :929-938 at db91886c). The events come from the
 // newly-commissioned read, which emits them (NetworkClient.ts:304-309 at db91886c)
 // with no default subscription active; a host read would not emit them
 // at all (W4-ctlim-01).
@@ -146,7 +146,7 @@ func TestReactionsOfReportBeforeSubscriptionHeldLate(t *testing.T) {
 
 // TestLeaveLatchNeedsLiveReport: a decommission's leave latch counts a
 // Leave only when the subscription was active when its report arrived
-// (CommissioningClient.ts:430-436 at b25ed960, whose listener runs inside
+// (CommissioningClient.ts:430-436 at db91886c, whose listener runs inside
 // the report's awaited emit) — a Leave of a report from before the
 // subscription does not confirm the removal, although the subscription is
 // active when the listener runs.

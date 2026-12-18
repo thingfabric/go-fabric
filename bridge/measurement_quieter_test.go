@@ -112,12 +112,12 @@ func (r *quietMeterRig) step(t *testing.T, when string, v0, advance uint32, repo
 // TestProjectedQuieterAttributeIsThrottled: a measurement-projected
 // attribute of quality Q — ElectricalPowerMeasurement.ActivePower
 // (packages/model/src/standard/elements/electrical-power-measurement.element.ts:70-71
-// at db021da0) — is reported as matter.js reports it: each change advances
+// at db91886c) — is reported as matter.js reports it: each change advances
 // the cluster's DataVersion at once, as the commit that changed the value
-// does (packages/node/src/behavior/state/managed/Datasource.ts:1446-1457,
+// does (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673,
 // #noteIfChanged :1476-1493, no exception for a quieter property), and
 // the attribute is reported only when its QuietEvent emits
-// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:224-263):
+// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:229-268):
 // at once when the last report is older than a second, else once with the
 // latest value when the second is up (packages/general/src/util/Observable.ts:1238-1253,
 // the default interval :1383-1387). A change from or to null is reported
@@ -155,7 +155,7 @@ func TestProjectedQuieterAttributeIsThrottled(t *testing.T) {
 // The emitters are disposed in Behaviors.close alone
 // (packages/node/src/endpoint/properties/Behaviors.ts:471-474), which the
 // endpoint's own reset and destructor call
-// (packages/node/src/endpoint/Endpoint.ts:934, :1013) — at b25ed9604f. The
+// (packages/node/src/endpoint/Endpoint.ts:934, :1013) — at db91886c. The
 // re-wiring restarts no interval: the change after it is still held.
 // Review II, R2-P4-dr-sub-01. "alone" rests on the two callers of
 // Behaviors.close in packages/node/src at the pin
@@ -190,8 +190,8 @@ func TestHeldQuieterChangeSurvivesReassemble(t *testing.T) {
 // path was parked between two wirings — is compared when the next wiring
 // takes the path up: the DataVersion advances and the throttle is told,
 // as the change's commit would have done (matter.js
-// packages/node/src/behavior/state/managed/Datasource.ts:1446-1457 at
-// db021da0), without waiting for the source's next notification. Review
+// packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
+// db91886c), without waiting for the source's next notification. Review
 // II, R2-P4-rr-im-04.
 func TestQuieterChangeInTheRewiringGapIsReportedAtAttach(t *testing.T) {
 	t.Parallel()
@@ -225,8 +225,8 @@ func TestQuieterChangeInTheRewiringGapIsReportedAtAttach(t *testing.T) {
 // next wiring takes them up, as one notification of both does and as one
 // matter.js commit advances a cluster's version once, for all the
 // properties it changed
-// (packages/node/src/behavior/state/managed/Datasource.ts:1446-1457 at
-// db021da0). Review II, R2-P4-fr-im-04.
+// (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
+// db91886c). Review II, R2-P4-fr-im-04.
 func TestQuieterChangesInTheRewiringGapAdvanceTheirClusterOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -305,9 +305,9 @@ func TestPowerSourceBatteryQuietInterval(t *testing.T) {
 // ElectricalPowerMeasurement reports Voltage, ActiveCurrent and Frequency
 // on change as it serves them, and as each has the quieter quality
 // (packages/model/src/standard/elements/electrical-power-measurement.element.ts:54-55,
-// :58-59, :94-95 at db021da0) through its throttle, as matter.js
+// :58-59, :94-95 at db91886c) through its throttle, as matter.js
 // broadcasts every conformant quieter property when its QuietEvent emits
-// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:230-262):
+// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:235-267):
 // a change from null at once,
 // changes within the second held and reported once. One change advances
 // the cluster's DataVersion once, though the endpoint's source and the
@@ -375,8 +375,8 @@ func (f *fakeLowBat) set(low bool) {
 // reading — and the change is still one commit: BatChargeLevel, which has
 // no quieter quality, advances PowerSource's DataVersion once, as one
 // matter.js commit advances a cluster's version once
-// (packages/node/src/behavior/state/managed/Datasource.ts:1446-1457 at
-// db021da0, advanceVersion in the commit's first phase).
+// (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
+// db91886c, advanceVersion in the commit's first phase).
 func TestProjectedChangeAdvancesItsVersionOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

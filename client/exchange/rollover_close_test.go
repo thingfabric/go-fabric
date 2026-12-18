@@ -103,10 +103,10 @@ func rolloverSession(t *testing.T, m *Manager, initial uint32) (*Session, *secur
 // declines an exchange the peer opens, but the exchange in flight, the one
 // that sent, still takes its response. The CloseSession goes out, and the
 // session closes, once that exchange ended. Mirrors matter.js
-// packages/protocol/src/session/NodeSession.ts:367-376 (initiateClose
+// packages/protocol/src/session/NodeSession.ts:438-447 (initiateClose
 // defers the close while exchanges are active), :384-391 (the last
 // exchange's end closes it) and :419-424 (close emits the graceful close),
-// with Session.ts:304-320 at db021da0 (review II, R2-P2-rr-ctl-02).
+// with Session.ts:304-320 at db91886c (review II, R2-P2-rr-ctl-02).
 func TestRolloverCloseWaitsForTheExchangesInFlight(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

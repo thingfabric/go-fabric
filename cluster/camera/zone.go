@@ -38,7 +38,7 @@ type ZonesConfig struct {
 	// MaxUserDefinedZones (USERDEFINED) is at least 5 and at most
 	// MaxZones; MaxZones is at least 1; SensitivityMax is 2 to 10 — the
 	// model's constraints (matter.js zone-management.element.ts:32-33,
-	// :35, :54-55 at b25ed960), checked as chip's ValidateConfiguration
+	// :35, :54-55 at db91886c), checked as chip's ValidateConfiguration
 	// does (ZoneManagementCluster.cpp:85-106 at 6170af84).
 	MaxUserDefinedZones uint8
 	MaxZones            uint8
@@ -77,7 +77,7 @@ type ZonesConfig struct {
 // rules are matter.js's ZoneManagementServer.ts and
 // TwoDCartesianGeometry.ts at db91886c; the configuration limits and the
 // Sensitivity write are the model's constraints
-// (zone-management.element.ts:32-33, :35, :54-55, :58-59 at b25ed960),
+// (zone-management.element.ts:32-33, :35, :54-55, :58-59 at db91886c),
 // checked as connectedhomeip's ValidateConfiguration and WriteAttribute
 // do (ZoneManagementCluster.cpp at 6170af84).
 type Zones struct {

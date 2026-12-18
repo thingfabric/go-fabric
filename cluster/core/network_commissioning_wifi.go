@@ -659,8 +659,8 @@ func (w *WiFiNetworkCommissioning) disarmRejoinLocked() {
 // attempt and cancels a running one, true again starts the rejoin at once
 // when the link is on no committed network (review II, R2-P3-dr-net-07).
 // Only a change advances the DataVersion, as the Ethernet server's write.
-// Mirrors matter.js packages/node/src/behavior/state/managed/Datasource.ts:1456-1457
-// and :1476-1480 at db021da0 (#noteIfChanged returns for an equal value;
+// Mirrors matter.js packages/node/src/behavior/state/managed/Datasource.ts:1672-1673
+// and :1476-1480 at db91886c (#noteIfChanged returns for an equal value;
 // advanceVersion runs only when the commit changed something). w.mu is held.
 func (w *WiFiNetworkCommissioning) setInterfaceEnabledLocked(v bool) (changed bool) {
 	was := w.interfaceEnabled
@@ -964,8 +964,8 @@ func netcommStatus(code contract.Status, format string, args ...any) error {
 // the command waits for it to end, then takes its turn: neither
 // reference's commissioner retries a failed command at the network step —
 // matter.js's flow terminates commissioning on a StatusResponseError
-// (packages/protocol/src/peer/ControllerCommissioningFlow.ts:437-462 at
-// db021da0), connectedhomeip completes the AddOrUpdateWiFiNetwork stage
+// (packages/protocol/src/peer/ControllerCommissioningFlow.ts:468-492 at
+// db91886c), connectedhomeip completes the AddOrUpdateWiFiNetwork stage
 // with the failure (OnBasicFailure, src/controller/CHIPDeviceController.cpp:2157-2162,
 // :4287 at 6170af84) and AutoCommissioner goes to kCleanup on any error
 // (src/controller/AutoCommissioner.cpp:465-468) — so a Busy from the
@@ -1370,7 +1370,7 @@ func (w *WiFiNetworkCommissioning) connect(ctx context.Context, req netcommdef.C
 		// ran, and OnFailSafeExpired reverted the networks: the result
 		// touches neither the reverted state nor the Breadcrumb, and the
 		// command is answered with nothing ([im.NoResponse]; review II,
-		// R2-P1-core-06, R2-P6-fsm-1001, F-db021da0-10).
+		// R2-P1-core-06, R2-P6-fsm-1001, F-db91886c-10).
 		// Follows connectedhomeip
 		// src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp
 		// at 6170af84: the fail-safe expiry reverts the driver and releases

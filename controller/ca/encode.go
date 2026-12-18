@@ -5,8 +5,8 @@ package ca
 
 // The Matter TLV certificate encoder: the layout of matter.js
 // packages/protocol/src/certificate/kinds/definitions/operational.ts
-// (BaseMatterCertificate :123-153, TlvCertificateExtension :36-49) at
-// 0ceb202d, which secure/mattercert decodes (decode.go, the tags of
+// (BaseMatterCertificate :124-154, TlvCertificateExtension :37-50) at
+// db91886c, which secure/mattercert decodes (decode.go, the tags of
 // Matter §6.5.1.1 and §6.5.6.1). Ported from the test CA
 // bridge/bridgetest carried until brief AJ, which now mints through this
 // package.
@@ -133,7 +133,7 @@ func serialBytes(id uint64) []byte {
 // the DN lists are a TlvDistinguishedName (operational.ts:111) and the
 // extension list a TlvTaggedListPreservingOrder (operational.ts:37); the
 // DN list's DistinguishedNameSchema keeps the order
-// (kinds/DistinguishedName.ts:613-630, :460-482 at db021da0).
+// (kinds/DistinguishedName.ts:613-630, :460-482 at db91886c).
 func encodeCert(f *certFields, sig []byte) ([]byte, error) {
 	e := tlv.NewEncoder()
 	e.StartStruct(tlv.AnonymousTag())

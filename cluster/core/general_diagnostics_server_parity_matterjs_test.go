@@ -239,7 +239,7 @@ func TestGeneralDiagnosticsServerTestEventTriggersEnabled(t *testing.T) {
 
 // TestGeneralDiagnosticsServerPayloadTestRequest is the describe
 // "PayloadTestRequest" (GeneralDiagnosticsServer.ts payloadTestRequest
-// :253-298 at db021da0).
+// :253-298 at db91886c).
 func TestGeneralDiagnosticsServerPayloadTestRequest(t *testing.T) {
 	t.Parallel()
 	g, _ := gdDevice(t, gdEnableKey)
@@ -274,7 +274,7 @@ func TestGeneralDiagnosticsServerPayloadTestRequest(t *testing.T) {
 // TestGeneralDiagnosticsServerPayloadTestRequestFitsTheExchange: the bound
 // of the response is the request's exchange, as matter.js compares the
 // encoded one-command InvokeResponse with `exchange.maxPayloadSize`
-// (GeneralDiagnosticsServer.ts:262-292 at db021da0; MessageExchange.ts:465-469,
+// (GeneralDiagnosticsServer.ts:262-292 at db91886c; MessageExchange.ts:478-482,
 // 1232 - 54 = 1178 over UDP). A context the transport stamped nothing on
 // keeps the module's own bound of 1100 bytes.
 func TestGeneralDiagnosticsServerPayloadTestRequestFitsTheExchange(t *testing.T) {
@@ -314,7 +314,7 @@ func TestGeneralDiagnosticsServerPayloadTestRequestFitsTheExchange(t *testing.T)
 // TestGeneralDiagnosticsServerTimeSnapshot is the describe "TimeSnapshot":
 // PosixTimeMs only with a TimeSynchronization UTC time, and SystemTimeMs
 // on the System Time UpTime reads (GeneralDiagnosticsServer.ts systemTime
-// :61-85, timeSnapshot :235-251 at db021da0) — also across a suspend, which
+// :61-85, timeSnapshot :235-251 at db91886c) — also across a suspend, which
 // advances the wall clock but not the monotonic one.
 func TestGeneralDiagnosticsServerTimeSnapshot(t *testing.T) {
 	t.Parallel()

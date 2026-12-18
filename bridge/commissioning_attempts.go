@@ -158,7 +158,7 @@ const (
 )
 
 // String is the reason matter.js logs for the attempt
-// (DeviceCommissioner.ts:171, :251 at b25ed960).
+// (DeviceCommissioner.ts:171, :251 at db91886c).
 func (a failedAttempt) String() string {
 	if a == attemptFailSafeEnded {
 		return "fail-safe ended without commissioning"
@@ -205,7 +205,7 @@ type PASESessionIDLister interface {
 // bridge has scheduled ([Bridge.paseSessionsCloser]) is closing from that
 // moment, as a matter.js session is from initiateClose on
 // (packages/protocol/src/session/Session.ts:190-192 `isClosing`, :304-311
-// at b25ed960), though it stays in the table until the response its close
+// at db91886c), though it stays in the table until the response its close
 // follows is out. A registry
 // without the capability reports none.
 func (b *Bridge) paseSessionExists() bool {

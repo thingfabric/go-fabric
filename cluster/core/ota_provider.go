@@ -196,7 +196,7 @@ type OTAProviderConfig struct {
 	// the apply delay the manager records with Applying, in whole seconds
 	// rounded up and at most a day. Zero applies at once.
 	//
-	// Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:426-435 at b25ed960
+	// Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:426-435 at db91886c
 	// (State.applyDelay, default 0; rounded at :346-351).
 	ApplyDelay time.Duration
 	// DelegateConsentToRequestor lets the default manager delegate the

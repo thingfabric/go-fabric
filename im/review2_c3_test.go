@@ -101,7 +101,7 @@ func TestInvokeResponseFieldsThatDoNotDecodeFailTheResponse(t *testing.T) {
 // the client's fields reader for a structure CommandFields fails the
 // decode with the reader's error, as matter.js's invoke throws from the
 // response's decodeTlv (packages/protocol/src/action/client/
-// ClientInteraction.ts:578 at b25ed960, no catch in #invokeSingle) — never
+// ClientInteraction.ts:579 at db91886c, no catch in #invokeSingle) — never
 // an entry that reads as a Success without fields, never a per-command
 // status. It fails every command of the response, the ones that decoded
 // included (#executeBatch rejects them all, :1005-1010).
@@ -176,8 +176,8 @@ func (missingFieldReject) FieldsContainerConsumed() bool     { return true }
 // field — is discarded, not read as a Success without fields: matter.js
 // logs "Discarding invoke response without mandated payload" and skips the
 // entry when commandFields is undefined and the response schema is not
-// TlvVoid (packages/protocol/src/action/client/ClientInteraction.ts:571-576
-// at b25ed960); the command then has no response, which the client reports
+// TlvVoid (packages/protocol/src/action/client/ClientInteraction.ts:572-577
+// at db91886c); the command then has no response, which the client reports
 // as NoCommandResponse (:636-664). The other entries stand; a reader that
 // takes {} keeps the entry, as before.
 func TestInvokeResponseWithoutMandatedFieldsIsDiscarded(t *testing.T) {

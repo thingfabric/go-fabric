@@ -19,9 +19,9 @@ import (
 )
 
 // The write-chunking cases of matter.js's InteractionClientMessengerTest
-// "writes" group (packages/protocol/test/interaction/InteractionClientMessengerTest.ts:593-801
-// at db021da0) through Interaction.Write against the scripted peer:
-// sendWriteCommand and #chunkWriteRequest (InteractionMessenger.ts:1269-1450).
+// "writes" group (packages/protocol/test/interaction/InteractionClientMessengerTest.ts:626-834
+// at db91886c) through Interaction.Write against the scripted peer:
+// sendWriteCommand and #chunkWriteRequest (InteractionMessenger.ts:1326-1498).
 
 // chunkedWrite is one WriteRequest message the peer received.
 type chunkedWrite struct {

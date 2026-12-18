@@ -39,8 +39,8 @@ func newTestManager(t *testing.T) (*Manager, *memStore) {
 // decodeOrRefused decodes datagram and returns the message when its key
 // passed, or nil when a candidate key opened it but GroupKeyMap does not
 // map its group to a key set holding that key — the *DecodeError then
-// names the group's owner (matter.js GroupSession.ts:429-433 at
-// db021da0). Any other outcome fails t.
+// names the group's owner (matter.js GroupSession.ts:430-434 at
+// db91886c). Any other outcome fails t.
 func decodeOrRefused(t *testing.T, m *Manager, datagram []byte) *Message {
 	t.Helper()
 	msg, err := m.Decode(context.Background(), datagram)
@@ -307,7 +307,7 @@ func TestDecodeRejections(t *testing.T) {
 }
 
 // TestDecodeReportsAnInvalidMapping pins matter.js GroupSession
-// .decodeWithCandidateKeys at db021da0 (GroupSession.ts:429-433, :458-461):
+// .decodeWithCandidateKeys at db91886c (GroupSession.ts:430-434, :458-461):
 // a candidate whose key opens the message fails when GroupKeyMap maps the
 // message's group to a key set without that key; with no other candidate
 // the message is refused, naming the candidate's fabric and the group it

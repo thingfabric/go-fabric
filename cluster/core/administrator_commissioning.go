@@ -636,7 +636,7 @@ var (
 	// errAdmCommBusy is FAILURE with the cluster-specific Busy (0x02), as
 	// matter.js throws AdministratorCommissioning.BusyError in
 	// #assertNoCommissioningInProgress (AdministratorCommissioningServer.ts:216-224
-	// at b25ed960: :218 with a fail-safe armed, :222 with an administrator
+	// at db91886c: :218 with a fail-safe armed, :222 with an administrator
 	// window open) — not the IM-level BUSY.
 	// TC-CADMIN-1.5 step 14 reads the cluster status from the error.
 	errAdmCommBusy               = spec.ClusterErrorf(contract.StatusFailure, 0x02, "core: AdministratorCommissioning busy (no controller wired)")

@@ -219,7 +219,7 @@ func createLock(t *testing.T, edit func(*lock.Config)) *lockFixture {
 
 // scheduledUser is DoorLockServerTest.ts:166-179. A record of matter.js's
 // state is one a fabric made — its fabric indexes are not nullable
-// (LockAuth.ts:67-71, :97-101 at db021da0) — so the fixture's records are
+// (LockAuth.ts:67-71, :97-101 at db91886c) — so the fixture's records are
 // made through Matter.
 func scheduledUser(userType lockdef.UserTypeEnum, expiresAt *int64) store.DoorLockUser {
 	return store.DoorLockUser{

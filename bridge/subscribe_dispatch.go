@@ -24,7 +24,7 @@ import (
 // [Bridge.primingEvents]. Returns the assembled report with
 // HasSubscription=false plus the count of matched attribute/event paths —
 // taken BEFORE DataVersionFilter suppression, so a caller can reject a
-// zero-matching Subscribe (ServerSubscription.ts:707-711 at db021da0) without
+// zero-matching Subscribe (ServerSubscription.ts:727-731 at db91886c) without
 // misfiring on an all-cached re-subscribe. The Subscribe and the
 // re-establishment stream the same reports chunk by chunk instead
 // (review II, decision 44).
@@ -64,18 +64,18 @@ func (b *Bridge) buildInitialReport(
 // otherwise `_attributeValueDictionaryForAttributePath` reports "PartsList
 // absent from cache" and HAP-Build aborts with HAPErrorDomain Code=14 ~5s
 // after Subscribe-Initial. The ascending endpoint and cluster order is not
-// read from matter.js, which sorts nothing in a read at db021da0: a
+// read from matter.js, which sorts nothing in a read at db91886c: a
 // wildcard walks the node's endpoints, an endpoint's clusters and a
 // cluster's attributes
 // (packages/protocol/src/action/server/
 // AttributeReadResponse.ts:183-185, :337-339, :378-380) in the order each
 // was added to its Set or list (packages/node/src/node/integration/
-// ProtocolService.ts:153, :177, :206; :227, :248, :279; :432-434, :522).
+// ProtocolService.ts:162, :177, :206; :227, :248, :279; :432-434, :522).
 // matter.js emits the request's paths one after the other, a producer each
-// (AttributeReadResponse.ts:88-100 at db021da0) — so two paths are no longer
+// (AttributeReadResponse.ts:88-100 at db91886c) — so two paths are no longer
 // merged into one sorted run: the second path's reports follow the first's.
 //
-// Mirrors matter.js ServerSubscription.ts:629-722 at db021da0
+// Mirrors matter.js ServerSubscription.ts:649-742 at db91886c
 // (#processAttributesAndEventsReport: the attributes, then the events) for
 // the Subscribe path, generated as it pulls AttributeReadResponse.process
 // (:644-645).
@@ -108,7 +108,7 @@ type primingSource struct {
 func (b *Bridge) newPrimingSource(subCtx context.Context, dispatcher im.Dispatcher, req im.SubscribeRequest) *primingSource {
 	p := b.primingSourceInPathOrder(subCtx, dispatcher, req)
 	// Every status of a concrete path precedes the first value, as in a
-	// read: matter.js ServerSubscription.ts:643-671 at db021da0 emits
+	// read: matter.js ServerSubscription.ts:663-691 at db91886c emits
 	// AttributeReadResponse's reports, statuses first, and holds them back
 	// until the first value (review II, R2-P4-imread-06). The predicate
 	// sees fully concrete paths only, so a result the subject may not read
@@ -153,7 +153,7 @@ func (b *Bridge) primingSourceInPathOrder(subCtx context.Context, dispatcher im.
 // denied concrete path with #authorize's status at its View pass and at
 // its read-level pass
 // (packages/protocol/src/action/server/AttributeReadResponse.ts:250-252,
-// :272-274, :462-484 at db021da0), as [im.ReadReports] answers it on a
+// :272-274, :462-484 at db91886c), as [im.ReadReports] answers it on a
 // Read (review II, R2-P4-nv-02).
 func readDenialStatus(ctx context.Context, dispatcher im.Dispatcher, rr im.ReadResult) contract.Status {
 	subject := contract.SubjectOf(ctx)
@@ -185,7 +185,7 @@ func (p *primingSource) result() (im.ReadResult, bool) {
 			return im.ReadResult{}, false
 		}
 		// A path naming another node is refused before any access check
-		// (AttributeReadResponse.ts:205-208 at db021da0). A result the
+		// (AttributeReadResponse.ts:205-208 at db91886c). A result the
 		// subject may not read is its concrete path's denial status, and
 		// left out of a wildcard's (AttributeReadResponse.ts:250-252,
 		// :272-274; review II, R2-P4-nv-02).
@@ -229,7 +229,7 @@ func (p *primingSource) next() (im.AttributeReport, bool) {
 		// DataVersion matches the controller's cached version.
 		// Matter §10.6.5 — the controller infers "no change since
 		// cached" from the absence of reports for that cluster.
-		// Mirrors matter.js AttributeReadResponse.ts:69-85 at db021da0
+		// Mirrors matter.js AttributeReadResponse.ts:69-85 at db91886c
 		// (the filters indexed) and :276-281, :366-385 (a cluster at its
 		// filter's version skipped). Only a result that has a version is
 		// compared (ReadResult.HasDataVersion); every value, 0 and 1
@@ -308,15 +308,15 @@ func (b *Bridge) primingEventPaths(subCtx context.Context, dispatcher im.Dispatc
 // fabric of the subject ctx carries ([contract.Subject.LocalNodeID]).
 // matter.js registers no path naming another node
 // (packages/protocol/src/action/server/EventReadResponse.ts:138-140,
-// :159-162 at db021da0), so it selects no event and counts as no existent
+// :159-162 at db91886c), so it selects no event and counts as no existent
 // path (:104-110; review II, R2-P4-imread-07).
 func eventPathsForThisNode(ctx context.Context, paths []im.ConcreteEventPath) []im.ConcreteEventPath {
 	return im.EventPathsForNode(paths, contract.SubjectOf(ctx).LocalNodeID)
 }
 
 // primingEvents returns the EventReports of a priming report.
-// EventRequests handling — matter.js's ServerSubscription.ts:677-705 at
-// db021da0 (#processAttributesAndEventsReport, mirrored here) runs the
+// EventRequests handling — matter.js's ServerSubscription.ts:697-725 at
+// db91886c (#processAttributesAndEventsReport, mirrored here) runs the
 // request through EventReadResponse and emits its reports. Apple
 // Home's MTRDevice (`MTRDevice_Concrete`) transitions from
 // `Subscribing` to `InitialSubscriptionEstablished` only AFTER
@@ -340,8 +340,8 @@ func eventPathsForThisNode(ctx context.Context, paths []im.ConcreteEventPath) []
 // suppressStatuses leaves the concrete event paths' statuses out, as a
 // re-established subscription's priming report leaves its attribute
 // statuses out ([primingSource.suppressStatuses]): matter.js suppresses
-// both with one flag (ServerSubscription.ts:681-684 beside :647-650 at
-// db021da0; review II, R2-P6-wire-0510, N-rw3req-2).
+// both with one flag (ServerSubscription.ts:701-704 beside :647-650 at
+// db91886c; review II, R2-P6-wire-0510, N-rw3req-2).
 //
 // One EventFilterIB applies, the first for this node (matter.js
 // EventReadResponse.ts:68-77; review 2026-11 W2-wire-05);
@@ -357,7 +357,7 @@ func (b *Bridge) primingEvents(subCtx context.Context, dispatcher im.Dispatcher,
 
 // primingMatches reports whether req establishes a subscription: one of
 // its event paths or attribute paths matches what the subject may read
-// (matter.js ServerSubscription.ts:707-711 at db021da0 rejects "no attributes or
+// (matter.js ServerSubscription.ts:727-731 at db91886c rejects "no attributes or
 // events are matching the query"). The attribute half runs an expansion
 // of its own that stops at the first match and keeps nothing.
 func (b *Bridge) primingMatches(subCtx context.Context, dispatcher im.Dispatcher, req im.SubscribeRequest) bool {
@@ -456,7 +456,7 @@ func (b *Bridge) registerSubscriptionAt(
 			// Applied only for CASE sessions (fabricIndex != 0): on a
 			// PASE session a KeepSubscriptions=false request replaces
 			// nothing, as matter.js tears nothing down without a fabric
-			// (InteractionServer.ts:647 at db021da0); the header's
+			// (InteractionServer.ts:652 at db91886c); the header's
 			// source node id has no say (R2-P1-req2-02).
 			//
 			// Gated on !req.KeepSubscriptions: a peer that sets
@@ -468,7 +468,7 @@ func (b *Bridge) registerSubscriptionAt(
 			// gate every second SubscribeRequest on a session silently
 			// tore down the first one regardless of the flag, contradicting
 			// the KeepSubscriptions=false teardown matter.js performs at
-			// packages/node/src/node/server/InteractionServer.ts:647 at db021da0
+			// packages/node/src/node/server/InteractionServer.ts:652 at db91886c
 			// (`if (fabric !== undefined && !keepSubscriptions)`).
 			ReplaceSessionDuplicate: !req.KeepSubscriptions && fabricIndex != 0,
 			EvictAtQuota:            evictAtQuota,
@@ -520,8 +520,8 @@ func (b *Bridge) releaseTargetOfClosed(m *subscription.Manager, subID uint32) bo
 // teardownForSubscribe runs the KeepSubscriptions=false teardown of a
 // SubscribeRequest: before the request is checked any further, so a
 // request refused afterwards (no path, an illegal path) has cancelled the
-// peer's subscriptions too, as matter.js InteractionServer.ts:647-665 at
-// db021da0 runs it before those refusals (F-db021da0-14, review II
+// peer's subscriptions too, as matter.js InteractionServer.ts:652-670 at
+// db91886c runs it before those refusals (F-db91886c-14, review II
 // R2-P2-sess-04). A no-op when the request keeps its subscriptions, its
 // session has no fabric (PASE), or no manager is attached.
 func (b *Bridge) teardownForSubscribe(src net.Addr, requestHdr *message.Header, req im.SubscribeRequest) {
@@ -538,7 +538,7 @@ func (b *Bridge) teardownForSubscribe(src net.Addr, requestHdr *message.Header, 
 	// admitting the new one.
 	//
 	// Mirrors matter.js packages/node/src/node/server/
-	// InteractionServer.ts:647-665 at db021da0: only on a session
+	// InteractionServer.ts:652-670 at db91886c: only on a session
 	// with a fabric (`fabric !== undefined && !keepSubscriptions`,
 	// :647), matching on the peer address, (fabric, peerNodeID) (the
 	// walk at :648-658). On a session without a fabric (PASE) nothing
@@ -604,9 +604,9 @@ func latestEventNumber(reports []im.EventReport) (datatype.EventNumber, bool) {
 // the session (the nonce is built from the session's peer), so it never
 // names the peer there; only a frame of the unsecured session, which has
 // no subject, is attributed to its header's source node id. matter.js
-// takes the session's identity, never the header: InteractionServer.ts:647,
+// takes the session's identity, never the header: InteractionServer.ts:652,
 // :651 (PeerAddress.is(sess.peerAddress, session.peerAddress)) and :723 at
-// db021da0. Review II, R2-P1-req2-02.
+// db91886c. Review II, R2-P1-req2-02.
 func subscriptionPeerNodeID(requestHdr *message.Header, subjectNodeID datatype.NodeID) datatype.NodeID {
 	if requestHdr.SessionID == 0 && requestHdr.HasSourceNodeID {
 		return datatype.NodeID(requestHdr.SourceNodeID)
@@ -618,7 +618,7 @@ func subscriptionPeerNodeID(requestHdr *message.Header, subjectNodeID datatype.N
 // status the controller gets back.
 //
 // Cadence violations are InvalidAction: matter.js
-// packages/node/src/node/server/InteractionServer.ts:701-718 at db021da0 raises
+// packages/node/src/node/server/InteractionServer.ts:706-723 at db91886c raises
 // StatusResponseError(..., Status.InvalidAction) for every
 // minIntervalFloor / maxIntervalCeiling constraint it checks. A quota
 // rejection is ResourceExhausted — the request is well-formed, the
@@ -744,8 +744,8 @@ func (b *Bridge) streamPrimingChunks( //nolint:gocognit // per-chunk ack synchro
 		//
 		// An error status or a missing answer aborts the Subscribe: the
 		// peer is not consuming the priming report, and matter.js's
-		// waitForSuccess throws in both cases (InteractionMessenger.ts:844,
-		// MessageExchange.ts:888-895 at db021da0).
+		// waitForSuccess throws in both cases (InteractionMessenger.ts:845,
+		// MessageExchange.ts:910-917 at db91886c).
 		if _, err := b.sendChunk(leg, i, body, chunk, chunkWaitHere); err != nil {
 			if errors.Is(err, errChunkAnswerUndecodable) {
 				// The peer's answer carried no status: the interaction
@@ -933,12 +933,12 @@ func (b *Bridge) allowedEventPaths(ctx context.Context, dispatcher im.Dispatcher
 // on the resolved cluster, for a path naming none, whether the cluster has
 // an event, as the dispatcher's [im.EventPathChecker] answers it (a
 // dispatcher without one takes every event to exist). Mirrors matter.js
-// packages/protocol/src/action/server/EventReadResponse.ts at db021da0:
+// packages/protocol/src/action/server/EventReadResponse.ts at db91886c:
 // #addConcrete answers UnsupportedEvent before it registers the path
 // (:216-218, :235), a wildcard endpoint or cluster registers a named event
 // only where the cluster has it (:286-291) and a wildcard event one path
 // per event of the cluster (:277-284), and only a registered path counts
-// as existent (:104-110) for ServerSubscription.ts:707-711 (review II,
+// as existent (:104-110) for ServerSubscription.ts:727-731 (review II,
 // R2-P4-imread-08).
 func eventPathAllowed(ctx context.Context, dispatcher im.Dispatcher, auth im.EventReadAuthorizer, p im.ConcreteEventPath) bool {
 	if dispatcher == nil {

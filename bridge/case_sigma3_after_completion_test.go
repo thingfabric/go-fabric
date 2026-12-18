@@ -214,8 +214,8 @@ func (c *completedCase) expectNoReply(t *testing.T, pendingBefore int, what stri
 // owed for it and the replies waiting for the peer's acknowledgement are
 // the ones that waited before it. matter.js throws for such a message
 // before it registers its acknowledgement or delivers it
-// (packages/protocol/src/protocol/MessageExchange.ts:521-534, :553-562 at
-// db021da0); review II, phase 7, decisions 276, 277.
+// (packages/protocol/src/protocol/MessageExchange.ts:534-547, :553-562 at
+// db91886c); review II, phase 7, decisions 276, 277.
 func (c *completedCase) expectRefused(t *testing.T, err, want error, pendingBefore int, what string) {
 	t.Helper()
 	if !errors.Is(err, want) {
@@ -310,9 +310,9 @@ func TestSigma3AfterCompletionChangesNothingAboutTheSession(t *testing.T) {
 // Neither reference answers it: in matter.js it is a duplicate on the
 // handshake's live exchange, an error that is only logged, or an opening
 // message SecureChannel does not take (packages/protocol/src/protocol/
-// MessageExchange.ts:501-511 and :522-534, ExchangeManager.ts:435-437 and
+// MessageExchange.ts:514-524 and :522-534, ExchangeManager.ts:429-431 and
 // :491-494, packages/protocol/src/securechannel/
-// SecureChannelProtocol.ts:152-153 at db021da0); connectedhomeip takes only
+// SecureChannelProtocol.ts:138-139 at db91886c); connectedhomeip takes only
 // Sigma1 unsolicited (src/protocols/secure_channel/CASEServer.cpp:54-55 at
 // 6170af84) and acknowledges the rest (src/messaging/ExchangeMgr.cpp:437).
 func TestSigma3OfACompletedHandshakeIsAcknowledgedOnly(t *testing.T) {
@@ -418,9 +418,9 @@ func pendingDestsOnUnsecuredExchange(b *Bridge, exchangeID datatype.ExchangeID) 
 // (review II, phase 7, decision 277). In matter.js a new
 // message on the exchange while the report is unacknowledged throws before
 // the retransmission timer is touched; only the matching acknowledgement
-// stops it (packages/protocol/src/protocol/MessageExchange.ts:521-538 at
-// db021da0); a Sigma2_Resume opening an exchange is not taken
-// (packages/protocol/src/securechannel/SecureChannelProtocol.ts:146-153).
+// stops it (packages/protocol/src/protocol/MessageExchange.ts:534-551 at
+// db91886c); a Sigma2_Resume opening an exchange is not taken
+// (packages/protocol/src/securechannel/SecureChannelProtocol.ts:132-139).
 func TestSigma3AfterCompletionKeepsTheSuccessReportPending(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -473,9 +473,9 @@ func TestSigma3AfterCompletionKeepsTheSuccessReportPending(t *testing.T) {
 // (review II, R2-P4-rr-sec-04; l1 item 3). In matter.js a message on the
 // handshake's live exchange that does not acknowledge the pending report
 // fails before the retransmission timer is touched
-// (packages/protocol/src/protocol/MessageExchange.ts:521-534 at db021da0),
+// (packages/protocol/src/protocol/MessageExchange.ts:534-547 at db91886c),
 // and nothing is sent for it: the exchange manager catches the error and
-// logs it (ExchangeManager.ts:435-438, :538-549).
+// logs it (ExchangeManager.ts:429-432, :538-549).
 func TestSigma1ThatBeginsNothingKeepsACompletedHandshake(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -555,9 +555,9 @@ func expectNoHandshakeState(t *testing.T, b *Bridge, when string) {
 // the handshake (review II, R2-P4-fr-sec-01). matter.js never sends the
 // first Sigma2 again: on the handshake's live exchange the message is a
 // duplicate or a flow error
-// (packages/protocol/src/protocol/MessageExchange.ts:501-511, :521-534 at
-// db021da0); once the exchange is gone (CaseServer.ts:95-98) the CASE
-// server begins afresh with a new random and key pair (CaseServer.ts:61-63,
+// (packages/protocol/src/protocol/MessageExchange.ts:514-524, :521-534 at
+// db91886c); once the exchange is gone (CaseServer.ts:97-100) the CASE
+// server begins afresh with a new random and key pair (CaseServer.ts:62-64,
 // :102-146, :236, :241).
 func TestSigma1AgainAfterCompletionBeginsAfresh(t *testing.T) {
 	t.Parallel()

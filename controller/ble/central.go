@@ -53,8 +53,8 @@ type ListeningClock interface {
 
 // MTUExchange is a [Connection] whose platform reports the ATT_MTU
 // exchange after the connection opens — noble leaves the MTU unknown
-// until its "mtu" event (matter.js NobleBleChannel.ts:520-526 at
-// b25ed960). ATTMTUExchanged is closed once the exchange landed and
+// until its "mtu" event (matter.js NobleBleChannel.ts:522-528 at
+// db91886c). ATTMTUExchanged is closed once the exchange landed and
 // [Connection.ATTMTU] reports it; [Dial] waits for it up to
 // [ATTMTUSettleTimeout] instead of sizing the BTP segment at the minimum.
 // A Connection without it that reports 0 gets the minimum at once.

@@ -232,7 +232,7 @@ func (b *Bridge) notifySessionsClosing(ids []datatype.SessionID) {
 // reads for "Commissioning channel … is terminated" (TC-DD-3.5 step 15),
 // where matter.js logs "Session ended" for the PASE session and chip
 // "Released - Type:1 LSID" (matter.js
-// support/chip-testing/test/cert/TC-DD-3.5.test.ts:71-74 at db021da0).
+// support/chip-testing/test/cert/TC-DD-3.5.test.ts:72-75 at db91886c).
 func (b *Bridge) closePASESessionsOnCommissioningComplete() {
 	closeNow, ids := b.paseSessionsCloser()
 	if closeNow == nil {

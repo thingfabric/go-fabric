@@ -606,7 +606,7 @@ func (m *Manager) scheduleCheck() {
 }
 
 // Close takes the manager offline — #nodeGoingOffline and the disposal
-// (SoftwareUpdateManager.ts:296-310, :2127-2138 at b25ed960): no update
+// (SoftwareUpdateManager.ts:296-310, :2127-2138 at db91886c): no update
 // work starts any more; the timers stop; every running announcement is
 // aborted and waited for (#stopAnnouncements,
 // SoftwareUpdateManager.ts:1446-1453 at db91886c), so an entry

@@ -126,7 +126,7 @@ func TestAddRemovesExpiredSuggestionsAfterTheFullCheck(t *testing.T) {
 
 // TestSuggestionUniqueIDs pins the unique ids after the last one issued,
 // modulo 256 and skipping the ids held — matter.js
-// ThermostatServer.ts:2532-2540 at b25ed960 (#nextSuggestionUniqueId) —
+// ThermostatServer.ts:2524-2532 at db91886c (#nextSuggestionUniqueId) —
 // on the ids this server issued itself: ThermostatSuggestionsTest.ts's
 // "wraps after 255 and skips values in use" starts from stored entries,
 // which the server does not hold (see the register entry).
@@ -157,8 +157,8 @@ func TestSuggestionUniqueIDs(t *testing.T) {
 
 // TestSuggestionUniqueIDSkipsAnExpiredEntryNotYetRemoved pins the next id
 // taken against the list as stored, expired entries included, before the
-// Add removes them — matter.js ThermostatServer.ts:624, :637 at
-// b25ed960 (addThermostatSuggestion), which prunes only in the
+// Add removes them — matter.js ThermostatServer.ts:616, :637 at
+// db91886c (addThermostatSuggestion), which prunes only in the
 // re-evaluation (:2429-2432): after the wrap, id 1 is still held by an
 // expired entry and is skipped.
 func TestSuggestionUniqueIDSkipsAnExpiredEntryNotYetRemoved(t *testing.T) {
@@ -192,8 +192,8 @@ func TestSuggestionUniqueIDSkipsAnExpiredEntryNotYetRemoved(t *testing.T) {
 
 // TestSetpointOfTheOtherOccupancyIsNoOverride pins that only a setpoint of
 // the occupancy in effect, written in the change that ends the hold, makes
-// the current suggestion an override — matter.js ThermostatServer.ts:803-808
-// at b25ed960 (#setpointChangedInTransaction): with the thermostat occupied,
+// the current suggestion an override — matter.js ThermostatServer.ts:795-800
+// at db91886c (#setpointChangedInTransaction): with the thermostat occupied,
 // an UnoccupiedHeatingSetpoint written as the hold ends is followed past,
 // and an OccupiedHeatingSetpoint is the override.
 func TestSetpointOfTheOtherOccupancyIsNoOverride(t *testing.T) {

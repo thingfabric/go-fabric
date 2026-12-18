@@ -148,8 +148,8 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 	}
 	// One resumption record per peer for both roles: the store's, which
 	// the CASE responder reads and writes (review II, R2-P5-port-06,
-	// F-db021da0-19; matter.js SessionManager.ts:261, :896-908 at
-	// db021da0). A node restarted resumes with a bound peer.
+	// F-db91886c-19; matter.js SessionManager.ts:263, :896-908 at
+	// db91886c). A node restarted resumes with a bound peer.
 	cs.resumption = handshake.NewStoreResumption(n.st)
 	pctx := peer.Context{
 		Exchanges: cs.exchanges, Names: cs.names, Fabrics: n.clientFabric,
@@ -192,7 +192,7 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 // path: events are not reported in a read, a SubscribeRequest answers
 // InvalidAction, a chunked write (MoreChunkedMessages) is refused whole
 // with FAILURE before any of it is applied until ADR 0032's single session
-// layer (client/interaction, F-db021da0-51, decision 242), and a write or
+// layer (client/interaction, F-db91886c-51, decision 242), and a write or
 // invoke reaches the bridge's subscriptions through the servers' own change
 // notifications only.
 func (n *Node) clientServerConfig() interaction.ServerConfig {
@@ -448,10 +448,10 @@ func (n *Node) clientFabric(addr exchange.PeerAddress) (handshake.Fabric, bool) 
 // forgetClientPeers deletes every client-stack peer of a removed fabric:
 // its sessions close, its resumption record and its descriptor go
 // (peer.Peer.Delete). Mirrors matter.js, where every NodeSession
-// registers with its fabric whatever its role (NodeSession.ts:153-156),
-// the fabric's deletion force-closes them all (Fabric.ts:478-488) and
+// registers with its fabric whatever its role (NodeSession.ts:163-166),
+// the fabric's deletion force-closes them all (Fabric.ts:487-497) and
 // SessionManager deletes the fabric's resumption records
-// (SessionManager.ts:308-310, :537-552 at db021da0).
+// (SessionManager.ts:310-312, :537-552 at db91886c).
 //
 // A RemoveFabric invoked on one of the peer's own client-stack sessions
 // gets its response first: that peer is deleted once the response is out
@@ -488,13 +488,13 @@ func invokingClientSession(ctx context.Context) *exchange.Session {
 // UpdateNOC replaced, and forgets their resumption records, so no session
 // or resumption made under the old NOC outlives it — it runs after the
 // identity moved (Node.fabricUpdated); the peers stay and connect again under the new
-// one. Mirrors matter.js FailsafeContext.ts:167-170 (replaceFabric →
+// one. Mirrors matter.js FailsafeContext.ts:171-174 (replaceFabric →
 // SessionManager.deleteResumptionRecordsForFabric) with the fabric's
-// sessions, which every role registers with it (NodeSession.ts:153-156);
+// sessions, which every role registers with it (NodeSession.ts:163-166);
 // the sessions are closed by the command itself, "close all sessions found
 // to the old fabric and just leave the one with this exchange open"
-// (packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:372-373
-// at db021da0; review II, R2-P6-doc-2910).
+// (packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:373-374
+// at db91886c; review II, R2-P6-doc-2910).
 func (n *Node) closeClientFabricSessions(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	invoking := invokingClientSession(ctx)
 	for _, cs := range n.clientStacks() {

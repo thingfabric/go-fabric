@@ -25,7 +25,7 @@ import (
 // commands the TS's DUT sends and reads what it reads, and the daemon
 // answers as the TS's TH device does.
 //
-// These ports were read at [goCertReadAt], the snapshot pin b25ed960:
+// These ports were read at [goCertReadAt], the snapshot pin db91886c:
 // every TS line cited below is that commit's.
 //
 // What the TS checks on the TH's side — its log showing the command's
@@ -248,7 +248,7 @@ func caseCC54() goCertCase {
 // (tc-cc-support.ts:35-36), whose ColorControl declares every feature —
 // HueSaturation, EnhancedHue, ColorLoop, XY and ColorTemperature in
 // matter.js's all-clusters TH (support/chip-testing/src/AllClustersTestInstance.ts:467-473
-// at b25ed960), FeatureMap 0x1F in chip's (all-clusters-app.matter:8886 at
+// at db91886c), FeatureMap 0x1F in chip's (all-clusters-app.matter:8886 at
 // 6170af84) — the light every other CC port lands on.
 func caseCC64() goCertCase {
 	c := &ccClient{}

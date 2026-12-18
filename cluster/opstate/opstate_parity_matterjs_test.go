@@ -302,9 +302,9 @@ func TestParityMatterJS_OperationalStateEnumValues(t *testing.T) {
 // TestParityMatterJS_OperationalStateManufacturerRanges pins the host
 // setters to the manufacturer ranges the snapshot carries as enum range
 // members (OperationalStateEnum ManufacturerStates and ErrorStateEnum
-// ManufacturerError, 128..191; matter.js 9892fa39): a value inside is
+// ManufacturerError, 128..191; matter.js db91886c): a value inside is
 // accepted, as matter.js packages/node/src/behavior/state/validation/
-// ValueValidator.ts:172-178 accepts it, and the first value past the range
+// ValueValidator.ts:167-180 accepts it, and the first value past the range
 // stays refused.
 func TestParityMatterJS_OperationalStateManufacturerRanges(t *testing.T) {
 	t.Parallel()

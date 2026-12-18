@@ -18,10 +18,10 @@ import (
 )
 
 // Subscription defaults. Mirrors matter.js
-// packages/protocol/src/action/client/ClientInteraction.ts:101
+// packages/protocol/src/action/client/ClientInteraction.ts:120
 // (SUBSCRIPTION_PROCESSING_TIME = 10 s), :165 (DEFAULT_MIN_INTERVAL_FLOOR =
 // 1 s) and :173 (SUBSCRIPTION_MAX_INTERVAL_PUBLISHER_LIMIT = 60 min) at
-// db021da0.
+// db91886c.
 const (
 	SubscriptionProcessingTime            = 10 * time.Second
 	DefaultMinIntervalFloor               = time.Second
@@ -162,8 +162,8 @@ func Interval(d time.Duration) *time.Duration { return &d }
 
 // Subscribe subscribes on a fresh exchange. Mirrors matter.js
 // ClientInteraction.subscribe
-// (packages/protocol/src/action/client/ClientInteraction.ts:1011-1170 at
-// db021da0; review II, R2-P6-doc-2906):
+// (packages/protocol/src/action/client/ClientInteraction.ts:1020-1194 at
+// db91886c; review II, R2-P6-doc-2906):
 //
 //   - a request without paths is refused, more paths than the provider's
 //     subscribePathsSupported only logged (:1014-1022);
@@ -172,17 +172,17 @@ func Interval(d time.Duration) *time.Duration { return &d }
 //     (:1029-1041);
 //   - the intervals default to 1 s and 60 min, the ceiling may not be below
 //     the floor (:1043-1054), and each is at most 65535 s (Subscribe.ts:46-60
-//     at 0ceb202d);
+//     at db91886c);
 //   - the attempt (:1056-1125): the request with the intervals in seconds
-//     (:1074-1081), encoded to fit one message (InteractionMessenger.ts:1052-1055
-//     at 0ceb202d); the priming report's chunks read and acknowledged
-//     (:1083, InteractionMessenger.ts:938-972 at 0ceb202d) and handed to
+//     (:1074-1081), encoded to fit one message (InteractionMessenger.ts:1249-1256
+//     at db91886c); the priming report's chunks read and acknowledged
+//     (:1083, InteractionMessenger.ts:1025-1062 at db91886c) and handed to
 //     Updated; the SubscribeResponse (:1086); an attempt that fails abandons
 //     the subscription, waiting for the peer's report unless the peer or
 //     the session ended the interaction (:1087-1098); the subscription
 //     registered by (peer, id), with the maximum peer response time for the
 //     subscription processing time (:1101-1110) — its liveness timeout the
-//     maximum interval plus twice that time, as at 0ceb202d (:1054-1063
+//     maximum interval plus twice that time, as at db91886c (:1054-1063
 //     there).
 //
 // ctx bounds the establishment of a plain subscription. A sustained one
@@ -193,8 +193,8 @@ func (c *Interaction) Subscribe(ctx context.Context, req SubscribeRequest) (*Sub
 	if paths == 0 {
 		return nil, fmt.Errorf("%w: when subscribing to attributes and events, at least one must be specified", ErrMalformedRequest)
 	}
-	// Mirrors matter.js packages/protocol/src/action/client/ClientInteraction.ts:1026-1030
-	// at b25ed960 (subscribe): a sustained subscription re-establishes its
+	// Mirrors matter.js packages/protocol/src/action/client/ClientInteraction.ts:1027-1031
+	// at db91886c (subscribe): a sustained subscription re-establishes its
 	// session, so it cannot require an existing one.
 	if req.Sustain && req.RequireExistingSession {
 		return nil, fmt.Errorf("%w: a sustained subscription re-establishes its session, so it cannot require an existing session", ErrMalformedRequest)
@@ -210,8 +210,8 @@ func (c *Interaction) Subscribe(ctx context.Context, req SubscribeRequest) (*Sub
 		return nil, ErrNoSubscriptions
 	}
 	// A closed interaction establishes nothing: a sustained subscription
-	// would otherwise retry for ever against it (ClientInteraction.ts:293-298
-	// at b25ed960 closes only what it established before).
+	// would otherwise retry for ever against it (ClientInteraction.ts:294-299
+	// at db91886c closes only what it established before).
 	c.closeMu.Lock()
 	closed := c.closed
 	c.closeMu.Unlock()
@@ -283,8 +283,8 @@ func (c *Interaction) subscribeOnce(ctx context.Context, peer exchange.PeerAddre
 	}
 	// A failed establishment is abandoned, not dropped: the request may
 	// have reached the peer, which may hold the subscription and send its
-	// report — unless the peer or the session ended it (ClientInteraction.ts:1084-1097
-	// at db021da0).
+	// report — unless the peer or the session ended it (ClientInteraction.ts:1099-1112
+	// at db91886c).
 	fail := func(err error) (*Subscription, error) {
 		awaitReport := !errors.Is(err, exchange.ErrTransient) && !errors.Is(err, exchange.ErrNetwork) &&
 			!errors.Is(err, exchange.ErrRetransmissionLimit) && !errors.Is(err, exchange.ErrSessionClosed) && !isStatusError(err)
@@ -326,7 +326,7 @@ func (c *Interaction) subscribeOnce(ctx context.Context, peer exchange.PeerAddre
 	sub := c.subs.newSubscription(peer, req, c.log)
 	sub.id, sub.maxInterval = resp.SubscriptionID, resp.MaxInterval
 	sub.maxPeerResponseTime = c.provider.MaximumPeerResponseTime(SubscriptionProcessingTime, false)
-	// Mirrors matter.js ClientInteraction.ts:1086-1095, :1126 at b25ed960.
+	// Mirrors matter.js ClientInteraction.ts:1087-1096, :1126 at db91886c.
 	sub.compactPriming = primesCompactly(req, allFiltersSent)
 	if err := c.register(sub, add); err != nil {
 		return nil, err
@@ -337,8 +337,8 @@ func (c *Interaction) subscribeOnce(ctx context.Context, peer exchange.PeerAddre
 }
 
 // abandonSubscription ends an abandoned establishment on the peer —
-// InteractionMessenger.abandonSubscription (InteractionMessenger.ts:1116-1137
-// at db021da0) under the interaction's closing: a report whose status is
+// InteractionMessenger.abandonSubscription (InteractionMessenger.ts:1158-1179
+// at db91886c) under the interaction's closing: a report whose status is
 // owed is answered INVALID_SUBSCRIPTION; otherwise, with awaitReport, the
 // next report is awaited and answered so. A failure is logged only.
 func (c *Interaction) abandonSubscription(m *messenger, awaitReport bool) {
@@ -385,7 +385,7 @@ func isStatusError(err error) bool {
 // The estimate ignores attribute sizes and which clusters the filters
 // cover. Mirrors matter.js primesCompactly
 // (packages/protocol/src/action/client/ClientInteraction.ts:82-99 at
-// b25ed960).
+// db91886c).
 func primesCompactly(req SubscribeRequest, allFiltersSent bool) bool {
 	attributesCompact := true
 	for _, p := range req.Attributes {

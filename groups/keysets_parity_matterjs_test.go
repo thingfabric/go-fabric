@@ -260,7 +260,7 @@ func TestKeySetsContainsOperationalKey(t *testing.T) {
 	// contains decodes a message to group gid sealed under the operational
 	// key of epoch and reports whether gid's mapped key set carries it —
 	// Decode refuses the message when it does not (matter.js
-	// GroupSession.ts:431-433 at db021da0).
+	// GroupSession.ts:432-434 at db91886c).
 	contains := func(t *testing.T, m *Manager, gid uint16, epoch []byte) bool {
 		t.Helper()
 		op := keySetsOpKey(t, epoch)

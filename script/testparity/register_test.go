@@ -42,7 +42,7 @@ import (
 // node/test/behaviors share. Phase 33 widened the roots to
 // packages/general/test, packages/model/test, packages/nodejs/test and
 // packages/types/test (192 files) and decided every one of them in the
-// same pull request, so the count stays 2. The db021da0 lift planned 18
+// same pull request, so the count stays 2. The db91886c lift planned 18
 // new files on its waves P1–P4 (20); wave P1 ported its four
 // (AdministratorCommissioningServerTest, CaseSessionCatsTest,
 // DistinguishedNameTest, OperationalCertificateVerifyTest) as partial: 16.
@@ -134,7 +134,7 @@ const testparityPlannedRatchet = 3
 // Phase 39: packages/nodejs-ble/test joins the roots for the BTP
 // renegotiation; NobleBleChannelTest.ts ported (its 18 stall and ATT_MTU
 // cases), ScanControlTest.ts excluded: 158 ported.
-// Pin lift db021da0 wave P1: four planned files become partial with 53
+// Pin lift db91886c wave P1: four planned files become partial with 53
 // missing cases named (the DNS-SD advertisement reads of an
 // administrator's window, the VVSC kind and issuer-DN cases of the
 // certificate tests, the vendor-id DN attributes, the DER round trips):
@@ -301,7 +301,7 @@ const (
 // retries, interview and abort handling (js-runtime-only, the platform's
 // behind the ble.Central seam) and the unsubscribe after a handshake
 // timeout (by-design, BD-Matter-BTP-RenegotiationAfterStall): 593.
-// Pin lift db021da0 wave P1 adds the twelve js-runtime-only rows of the
+// Pin lift db91886c wave P1 adds the twelve js-runtime-only rows of the
 // certificate tests' object-view API (DistinguishedName.rdnsOf, frozen
 // objects, spread copies, an undefined property): 604.
 // Pin lift wave P2 (#431) leaves two DclCertificateServiceTest.ts lookups
@@ -314,7 +314,7 @@ const (
 // GeneralDiagnosticsServerTest.ts and the lone-ADD skip (findings T3-P3-1),
 // merged with waves P1 and P2: 619.
 // Issue 438 (wave W7) closes the lone-ADD skip: im/write.go answers it
-// BUSY as matter.js does (InteractionServer.ts:511-531 at db021da0): 618.
+// BUSY as matter.js does (InteractionServer.ts:516-536 at db91886c): 618.
 // Wave W8 (#461) leaves twelve BorderRouterRegistryTest.ts cases — the
 // addresses, ports and MeshCoP version fields thread/brdiscovery does not
 // keep (device-ble-thread, ADR 0027 decision 5) and the JS start/stop,

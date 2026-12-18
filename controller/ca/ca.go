@@ -27,7 +27,7 @@ import (
 
 // Certificate ids. Mirrors matter.js
 // packages/protocol/src/certificate/CertificateAuthority.ts:52
-// (#rootCertId = 0) and :56 (#nextCertificateId = 1) at db021da0.
+// (#rootCertId = 0) and :56 (#nextCertificateId = 1) at db91886c.
 const (
 	RootCertID         uint64 = 0
 	FirstCertificateID uint64 = 1
@@ -681,7 +681,7 @@ func (c *CA) Verifier() *mattercert.Verifier { return c.verifier }
 // GenerateNOC issues a NOC for the subject key pub (65-byte uncompressed
 // P-256), on fabricID for nodeID with the CASE Authenticated Tags cats.
 // Mirrors matter.js CertificateAuthority.ts:287-320 (generateNoc) at
-// db021da0: the next certificate id; issuer and signer the ICAC when there
+// db91886c: the next certificate id; issuer and signer the ICAC when there
 // is one, else the root (#getSigningParameters :411-429); subject
 // {fabricId, nodeId, caseAuthenticatedTags} in that order (the DN list
 // keeps the caller's order: kinds/definitions/operational.ts:111 makes it
@@ -763,7 +763,7 @@ func KeyIdentifier(pub []byte) []byte {
 // "CompressedFabric" as info, 8 bytes. Mirrors matter.js
 // packages/types/src/datatype/GlobalFabricId.ts:11, :36-47
 // (GlobalFabricId.compute; DataWriter is big-endian by default,
-// general/src/util/DataWriter.ts:12-19) at db021da0.
+// general/src/util/DataWriter.ts:12-19) at db91886c.
 func CompressedFabricID(rootPub []byte, fabricID datatype.FabricID) ([8]byte, error) {
 	var id [8]byte
 	if len(rootPub) != 65 || rootPub[0] != 0x04 {

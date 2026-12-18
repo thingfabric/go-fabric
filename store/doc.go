@@ -87,8 +87,8 @@
 // with the change: the store write comes first, and a refused store
 // answers FAILURE and applies nothing, so nothing a controller was told
 // failed is served or comes back after a restart. matter.js hands a change
-// to its store in the commit's first phase (Datasource.ts:1224-1262 at
-// db021da0); the rollback on a refused store is the entry
+// to its store in the commit's first phase (Datasource.ts:1420-1470 at
+// db91886c); the rollback on a refused store is the entry
 // BD-Matter-NonVolatileWrite-StoredBeforeApplied of
 // notes/parity/by_design.md. The internal consequences of a change — the
 // OTA requestor's progress, what a removal takes along (a removed group's

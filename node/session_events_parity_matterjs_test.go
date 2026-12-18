@@ -55,9 +55,9 @@ func (l *sessionLog) lastOf(kind string) node.SessionInfo {
 
 // TestSessionEventsParity ports the emission points of matter.js
 // SessionsBehavior (packages/node/src/behavior/system/sessions/
-// SessionsBehavior.ts at 862ad75f): `opened` for an established session
-// but not a PASE one (:57-64), `subscriptionsChanged` when a subscription
-// is added to it (:75-93), and `closed` for an announced session (:66-73)
+// SessionsBehavior.ts at db91886c): `opened` for an established session
+// but not a PASE one (:58-65), `subscriptionsChanged` when a subscription
+// is added to it (:76-95), and `closed` for an announced session (:67-74)
 // — here when the fabric is removed and its sessions go (W5-api-19).
 func TestSessionEventsParity(t *testing.T) {
 	t.Parallel()

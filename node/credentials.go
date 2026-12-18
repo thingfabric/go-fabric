@@ -55,11 +55,11 @@ func NewCommissioningCredentials() (Commissioning, error) {
 //
 // Mirrors matter.js PaseClient.generateRandomPasscode and
 // generateRandomDiscriminator (packages/protocol/src/session/pase/
-// PaseClient.ts:55-71 at db021da0; the rule is PairingCodeSchema.ts:
+// PaseClient.ts:55-71 at db91886c; the rule is PairingCodeSchema.ts:
 // 171-178 isValidPasscode) and the random 32-byte salt and 1000
 // iterations of CommissioningClient.openEnhancedCommissioningWindow
 // (packages/node/src/behavior/system/commissioning/
-// CommissioningClient.ts:522-525), which draws the same for a window it opens
+// CommissioningClient.ts:615-618), which draws the same for a window it opens
 // on a peer.
 func NewWindowCredentials(timeout time.Duration) (WindowCredentials, error) {
 	c, err := NewCommissioningCredentials()
@@ -97,12 +97,12 @@ func (n *Node) PairingCodesFor(creds WindowCredentials) (qr, manual string, err 
 // and the manual code. The QR code's discovery capabilities are on-network
 // and, for a node with a BLE radio, BLE — matter.js's
 // discoveryCapabilities, whose `ble` follows `network.ble` and whose
-// `onIpNetwork` defaults to true (NetworkServer.ts:36-51 at b25ed960),
+// `onIpNetwork` defaults to true (NetworkServer.ts:36-51 at db91886c),
 // encoded into every QR code (CommissioningServer.ts:430-443). The manual
 // code carries none. The flow ([Commissioning].Flow) goes into the QR
 // code, and a flow other than Standard takes the long manual code with
 // the vendor and product id (CommissioningServer.ts:438, :446-454 at
-// db021da0).
+// db91886c).
 func pairingCodes(pd ProductDescription, discriminator uint16, passcode uint32, ble bool, flow CommissioningFlow) (qr, manual string, err error) {
 	caps := setup.DiscoveryOnIP
 	if ble {

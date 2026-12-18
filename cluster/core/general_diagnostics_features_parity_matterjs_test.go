@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SukramJ.
 
 // A port of matter.js packages/node/test/behaviors/general-diagnostics/GeneralDiagnosticsFeaturesTest.ts
-// at db021da0: a GeneralDiagnostics server with a feature selection of its
+// at db91886c: a GeneralDiagnostics server with a feature selection of its
 // own, and the DataModelTest feature held against the node's
 // maxPathsPerInvoke (GeneralDiagnosticsServer.ts:52-53 the default
 // selection, #assertDataModelTest :186-204, run from #online :415). The

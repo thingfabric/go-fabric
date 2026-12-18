@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SukramJ.
 
 // A port of matter.js packages/node/test/behaviors/descriptor/DescriptorServerTest.ts
-// at 862ad75f: the cases the cluster/core Descriptor parity tests do not
+// at db91886c: the cases the cluster/core Descriptor parity tests do not
 // cover — a removed part, the TagList edits, full-family composition, the
 // hierarchy orders, membership changes that keep the count and the PartsList
 // order (DescriptorServer.ts addTags :122-147, #updatePartsList :213-225,

@@ -138,7 +138,7 @@ func TestIdentify_CloseDoesNotWaitForTheHostsHandler(t *testing.T) {
 		}
 		// The tick that waited gave up with the Close: nothing counted
 		// the new time down. The countdown Close ended is reported once
-		// as a stop, after the request's handler (F-db021da0-9).
+		// as a stop, after the request's handler (F-db91886c-9).
 		if v, _ := id.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); v != uint16(10) {
 			t.Errorf("IdentifyTime %v after the request, want 10", v)
 		}
@@ -255,12 +255,12 @@ func (r *identifyRecorder) handled() []uint16 {
 	return slices.Clone(r.calls)
 }
 
-// TestIdentify_CloseReportsARunningCountdownsStop (F-db021da0-9): an
+// TestIdentify_CloseReportsARunningCountdownsStop (F-db91886c-9): an
 // endpoint removed while it identifies tells the host to stop — its
 // handler hears 0 once — and leaves IdentifyTime and the version alone;
 // a Close with no countdown running, and a second Close, tell nothing.
-// Mirrors matter.js IdentifyServer.ts:116-119 → #stopIdentifying
-// (:100-106, only while the timer runs) at db021da0.
+// Mirrors matter.js IdentifyServer.ts:117-120 → #stopIdentifying
+// (:100-106, only while the timer runs) at db91886c.
 func TestIdentify_CloseReportsARunningCountdownsStop(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)

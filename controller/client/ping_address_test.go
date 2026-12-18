@@ -40,8 +40,8 @@ func (cp *clientPair) ping(t *testing.T, n *client.Node, addr netip.AddrPort) (t
 // in-memory network nobody listens on fails naming it — and neither moves
 // the session's address, the record's addresses or the peer's liveness
 // (matter.js ClientInteraction.probe with addressOverride,
-// packages/protocol/src/action/client/ClientInteraction.ts:352-412 at
-// db021da0).
+// packages/protocol/src/action/client/ClientInteraction.ts:370-430 at
+// db91886c).
 func TestPingAddress(t *testing.T) {
 	t.Parallel()
 	cp := newClientPair(t, clientPairOptions{rootOnly: true})

@@ -272,7 +272,7 @@ func (s *Server) dispatcher() im.Dispatcher {
 // session's fabric, so a path that names another node is answered as the
 // device side answers it (UnsupportedNode for a concrete path, nothing for
 // a wildcard; review II, R2-P3-ctl-dev-03; matter.js
-// AttributeReadResponse.ts:160-162 and :205-208 at db021da0); the
+// AttributeReadResponse.ts:160-162 and :205-208 at db91886c); the
 // session's largest payload; whether the session carries Large Messages —
 // exactly when it is bound to a TCP channel; and the request's
 // FabricFiltered flag and timed interaction.
@@ -381,7 +381,7 @@ func (s *Server) awaitChunkStatus(ctx context.Context, x *exchange.Exchange) boo
 // exchange and would apply the first chunk alone — an ACL replace would
 // leave the list at its first chunk. It fails closed until ADR 0032's
 // single session layer serves these sessions with the bridge's server
-// (review II, F-db021da0-51).
+// (review II, F-db91886c-51).
 func (s *Server) write(ctx context.Context, x *exchange.Exchange, req im.WriteRequest, timed bool) contract.Status {
 	if req.TimedRequest != timed {
 		return contract.StatusTimedRequestMismatch

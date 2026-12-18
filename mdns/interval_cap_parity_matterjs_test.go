@@ -20,7 +20,7 @@ func txtValue(svc mdns.Service, key string) string {
 }
 
 // TestParityMatterJS_AdvertisedIntervalsAreCapped mirrors matter.js
-// 0ceb202d packages/protocol/src/session/SessionIntervals.ts:69-91
+// db91886c packages/protocol/src/session/SessionIntervals.ts:69-91
 // (forAdvertisement) on both records: SII and SAI above one hour
 // (maxAdvertisedInterval, :57) are advertised as 3600000, SAT above 65535
 // (maxActiveThreshold, :63) as 65535; a value at its bound is kept and

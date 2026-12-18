@@ -28,8 +28,8 @@ import (
 // answer, or 500 ms on the bridge's clock, ends it. A flush that fits one
 // chunk waits for that chunk the same way. matter.js waits for the
 // Success to every chunk sendDataReportMessage sends, 500 ms for a closed
-// subscription's report (InteractionMessenger.ts:799-844, :844 at
-// db021da0) (issue 473, review M1 of #474).
+// subscription's report (InteractionMessenger.ts:800-845, :844 at
+// db91886c) (issue 473, review M1 of #474).
 func TestChunkedFlushAwaitsTheLastChunk(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

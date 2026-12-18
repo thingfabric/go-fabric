@@ -47,7 +47,7 @@ var listAppendCluster = func() *spec.Cluster {
 // []any and every append answered CONSTRAINT_ERROR (P2b-F, TC-IDM-3.1
 // step 13). Mirrors matter.js
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:446-460 at
-// b25ed960 (an ADD decoded with the list schema's elementSchema, :455).
+// db91886c (an ADD decoded with the list schema's elementSchema, :455).
 func TestAttributeValueReader_ListAppendOfAScalarEntry(t *testing.T) {
 	t.Parallel()
 	spec.Register(listAppendCluster)

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SukramJ.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
-// at 862ad75f: describe("lock operation events") (:1685-1702) — UnboltDoor
+// at db91886c: describe("lock operation events") (:1776-1793) — UnboltDoor
 // reports an Unlock, on setUpScheduledLock (doorlockserver_harness_test.go).
 
 package lock_test

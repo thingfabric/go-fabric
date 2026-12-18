@@ -15,11 +15,11 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestWindowCoveringWriteCommitNamesConfigStatus (F-db021da0-57): a Mode
+// TestWindowCoveringWriteCommitNamesConfigStatus (F-db91886c-57): a Mode
 // write names what it changed — Mode, and ConfigStatus when the Mode moved
 // it — and the Mode in effect names nothing. Mirrors matter.js: a commit
-// names a property only when its value differs (Datasource.ts:1476-1481,
-// :1319 at db021da0).
+// names a property only when its value differs (Datasource.ts:1692-1697,
+// :1319 at db91886c).
 func TestWindowCoveringWriteCommitNamesConfigStatus(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

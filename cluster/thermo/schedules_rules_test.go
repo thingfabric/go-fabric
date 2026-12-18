@@ -5,8 +5,8 @@
 // names, each against the rule it holds the Go server to:
 // #validateScheduleWriteRequest and #validateScheduleTransitions in
 // matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts at
-// b25ed960 (:2693-2807, :2825-3002), the presets getter a peer reads
-// (:3196-3222), and AtomicWriteHandler.ts:433-458 (another peer's staged
+// db91886c (:2685-2799, :2817-2994), the presets getter a peer reads
+// (:3188-3214), and AtomicWriteHandler.ts:433-458 (another peer's staged
 // value is never seen). The fixtures are schedule-helpers' (the port in
 // schedule_helpers_parity_matterjs_test.go).
 package thermo_test
@@ -108,8 +108,8 @@ func TestScheduleWriteRules(t *testing.T) {
 
 // TestScheduleStagedAsWritten holds the staged Schedules to the value as
 // written: matter.js keeps a written value pending unchanged
-// (AtomicWriteHandler.ts:272 at b25ed960), checks it "not normalized"
-// (ThermostatServer.ts:3004-3007) and resolves a null BuiltIn only when
+// (AtomicWriteHandler.ts:272 at db91886c), checks it "not normalized"
+// (ThermostatServer.ts:2996-2999) and resolves a null BuiltIn only when
 // it stores the value (#normalizeSchedules, :3041-3047); the holder's
 // read of its pending list returns the staged value (the schedules
 // getter, :3249-3261).

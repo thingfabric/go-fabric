@@ -21,8 +21,8 @@ import (
 // told to the change listeners, and is left out of the report listeners'
 // broadcast; a plain attribute changed with it is reported. matter.js
 // filters the suppressed names out before broadcastChanges
-// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:163-168 at
-// db021da0).
+// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:168-173 at
+// db91886c).
 func TestChangesOmittedIsNotReported(t *testing.T) {
 	t.Parallel()
 	srv, err := specserver.New(eth.Definition, specserver.Selection{

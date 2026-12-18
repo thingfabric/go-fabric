@@ -4,8 +4,8 @@
 package ble_test
 
 // A port of matter.js packages/nodejs-ble/test/NobleBleChannelTest.ts at
-// 862ad75f: the cases of the ATT_MTU settle wait (:635-671, :1099-1136)
-// and of the BTP renegotiation after a stall (:673-1045). MockTime is a
+// db91886c: the cases of the ATT_MTU settle wait (:647-683, :1111-1148)
+// and of the BTP renegotiation after a stall (:685-1057). MockTime is a
 // clocktest.Fake inside a synctest bubble, whose Wait stands for
 // MockTime.resolve; FakePeripheral and handshakeOnlyMatterService
 // (:208-346) are a bletest.Peripheral with Stall and Faults; a send

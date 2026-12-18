@@ -56,7 +56,7 @@ import (
 //
 // The host's A/AAAA records are published for the host name the module
 // owns — the MAC-derived default, matter.js's name on every platform
-// (MdnsServer.ts:80 `hostnameFor`, :608-610 `hostnameForMac` at db021da0).
+// (MdnsServer.ts:80 `hostnameFor`, :608-610 `hostnameForMac` at db91886c).
 // A host name the OS responder owns is left to the OS: its address records
 // are not published or answered here. That is the [Responder.HostName]
 // override, always — with it nothing is looked up — and on macOS the OS
@@ -67,7 +67,7 @@ import (
 // interface change, when a moved host name is published on every
 // interface with the goodbyes of the old one, as matter.js chooses its
 // host name again on every interface change (MdnsServer.ts:40-43,
-// #publishChange :321-339 at db021da0). When mDNSResponder serves a
+// #publishChange :321-339 at db91886c). When mDNSResponder serves a
 // different Bonjour name, the MAC-derived name and its own records apply.
 type Responder struct {
 	// InterfaceFilter decides which host interfaces are kept out of the
@@ -439,7 +439,7 @@ func (r *Responder) TriggerReannounce(context.Context) {
 // ServiceConnected tells the responder that a client connection to the
 // service is established: its broadcast run ends, as matter.js's
 // DefaultBroadcastSchedule has broadcastAfterConnection Instant
-// (MdnsAdvertisement.ts:118-131, MdnsAdvertiser.ts:230-231 at db021da0).
+// (MdnsAdvertisement.ts:119-132, MdnsAdvertiser.ts:230-231 at db91886c).
 // The service keeps answering queries. The node calls it for a fabric's
 // operational service when a CASE session opens (DeviceAdvertiser.ts:114-129).
 func (r *Responder) ServiceConnected(instanceName, serviceType string) {
@@ -453,7 +453,7 @@ func (r *Responder) ServiceConnected(instanceName, serviceType string) {
 // ServiceDisconnected tells the responder that no client connection to the
 // service is left: the broadcast schedule runs again unless it runs
 // already — matter.js serviceDisconnected starts the "reconnect" event
-// (MdnsAdvertisement.ts:133-135, DeviceAdvertiser.ts:131-150 at db021da0).
+// (MdnsAdvertisement.ts:134-136, DeviceAdvertiser.ts:131-150 at db91886c).
 func (r *Responder) ServiceDisconnected(instanceName, serviceType string) {
 	r.mu.Lock()
 	defer r.unlock()
@@ -465,7 +465,7 @@ func (r *Responder) ServiceDisconnected(instanceName, serviceType string) {
 // ServiceRetransmission tells the responder that a message to a client of
 // the service was retransmitted: one broadcast, unless a run is under way —
 // matter.js's "retransmit" event and its RetransmissionBroadcastSchedule
-// (DeviceAdvertiser.ts:164-172, MdnsAdvertiser.ts:234-242 at db021da0).
+// (DeviceAdvertiser.ts:164-172, MdnsAdvertiser.ts:234-242 at db91886c).
 func (r *Responder) ServiceRetransmission(instanceName, serviceType string) {
 	r.mu.Lock()
 	defer r.unlock()

@@ -36,7 +36,7 @@ var (
 // TargetPosition…Percent100ths (null is an unknown position or target,
 // which reads null until a value is set — matter.js's state takes null,
 // the attributes are "X", window-covering-cluster.element.ts:59-64,
-// :71-76 at db021da0), OperationalStatus and Mode (stored as given;
+// :71-76 at db91886c), OperationalStatus and Mode (stored as given;
 // ConfigStatus follows it). A position set while a simulated
 // travel runs does not stop it: its next step overwrites the value, as
 // matter.js's next step overwrites a state write

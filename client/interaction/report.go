@@ -81,7 +81,7 @@ type Report struct {
 	// report: the first chunk's — matter.js hands each chunk's DataReport,
 	// subscriptionId included, to InputChunk (action/client/InputChunk.ts:166-169)
 	// and the handler reads the id off the initial report
-	// (ClientSubscriptionHandler.ts:77) at db021da0.
+	// (ClientSubscriptionHandler.ts:77) at db91886c.
 	SubscriptionID uint32
 	// Session is the session the report arrived over — the exchange's
 	// session matter.js takes the peer from and hands to reportStarted
@@ -143,9 +143,9 @@ type resolvedPath struct {
 }
 
 // assembler is InputChunk (action/client/InputChunk.ts:166-489 at
-// db021da0) with the leftover list one read or report keeps across its
-// chunks (ClientInteraction.ts:331-337, :1387-1393;
-// ClientSubscriptionHandler.ts:160-187).
+// db91886c) with the leftover list one read or report keeps across its
+// chunks (ClientInteraction.ts:349-355, :1387-1393;
+// ClientSubscriptionHandler.ts:175-202).
 type assembler struct {
 	report   *Report
 	leftover []im.AttributeReport
@@ -392,7 +392,7 @@ func bestDuplicate(entries []*im.AttributeReport) (*im.AttributeReport, bool) {
 }
 
 // emitEvents is InputChunk.ts:337-356 with decodeEventValue (:408-469)
-// and buildEventStatus (:471) at db021da0: an entry without a complete path is
+// and buildEventStatus (:471) at db91886c: an entry without a complete path is
 // skipped. The timestamps of one ReportData message form one chain
 // (:341, :345): an event's timestamps are resolved before its path is
 // checked, so an entry with an invalid path keeps the chain as matter.js's
@@ -577,8 +577,8 @@ var ErrReportTooLarge = errors.New("interaction: report too large")
 // spec.Node. This module's own rule (review II, R2-P2-alloc-05;
 // owner decision 45). matter.js's messenger does not collect a read's
 // chunks — it hands each report on as it arrives
-// (packages/protocol/src/interaction/InteractionMessenger.ts:1012-1053 at
-// db021da0) — and accumulates only the chunks of an invoke response,
+// (packages/protocol/src/interaction/InteractionMessenger.ts:1025-1062 at
+// db91886c) — and accumulates only the chunks of an invoke response,
 // without a bound (:1224-1247). connectedhomeip's ReadClient does not
 // collect a read's chunks either: each ReportData is processed as it
 // arrives and each AttributeReportIB handed to the callback

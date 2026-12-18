@@ -4,7 +4,7 @@
 // The device type of the commissionable advertisement (the DT key and the
 // _T<id> subtype) when the host states none: inferred from the endpoints
 // the node serves, as matter.js's ProductDescriptionServer infers it at
-// db021da0 (packages/node/src/behavior/system/product-description/
+// db91886c (packages/node/src/behavior/system/product-description/
 // ProductDescriptionServer.ts:43-63, :93-126) and
 // CommissionableMdnsAdvertisement.ts sends it (:48, :87). matter.js has no
 // test of the inference; these cases state the lines they hold.

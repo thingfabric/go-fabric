@@ -11,10 +11,10 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestUnparsablePayloadFailsItsCandidate (F-db021da0-35): a group message
+// TestUnparsablePayloadFailsItsCandidate (F-db91886c-35): a group message
 // that authenticates under a mapped key but whose payload's protocol
 // header does not parse fails that candidate, as matter.js
-// GroupSession.ts:435-442 at db021da0. With no other candidate it ends as
+// GroupSession.ts:436-443 at db91886c. With no other candidate it ends as
 // a [*DecodeError] naming the group and its fabric, and the reception
 // window never took its counter: the same sender's parsable message under
 // that counter is fresh, not a duplicate.

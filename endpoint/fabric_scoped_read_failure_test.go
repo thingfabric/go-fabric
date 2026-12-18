@@ -9,8 +9,8 @@ package endpoint
 // second read to fall back to: a read that throws ends the interaction in
 // InteractionServerMessenger.handleRequest, whose catch answers
 // Status.Failure for any error that is not a StatusResponseError
-// (packages/protocol/src/interaction/InteractionMessenger.ts:425-459 at
-// db021da0).
+// (packages/protocol/src/interaction/InteractionMessenger.ts:426-460 at
+// db91886c).
 
 import (
 	"context"

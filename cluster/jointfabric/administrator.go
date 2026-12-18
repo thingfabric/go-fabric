@@ -593,7 +593,7 @@ func (a *Administrator) icacCSRRequest(ctx context.Context, _ any) (any, error) 
 // optional :13176-13178), and an absent response of a command whose
 // response has a mandatory field is FAILURE (matter.js
 // packages/node/src/node/integration/ProtocolService.ts:624-625, :717-733 at
-// b25ed960; decision 340, notes/parity/by_design.md). connectedhomeip keeps nothing of the ICAC; neither does the
+// db91886c; decision 340, notes/parity/by_design.md). connectedhomeip keeps nothing of the ICAC; neither does the
 // server — the host's application installs it.
 func (a *Administrator) addICAC(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[jfadef.AddIcacRequest](fields)

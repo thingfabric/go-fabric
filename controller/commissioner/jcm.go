@@ -29,7 +29,7 @@ import (
 // consent. A port of connectedhomeip src/controller/jcm
 // (DeviceCommissioner.cpp, AutoCommissioner.{h,cpp}) at 6170af84;
 // matter.js's commissioning flow has no such step
-// (ControllerCommissioningFlow.ts:536-656 at db021da0). The trust
+// (ControllerCommissioningFlow.ts:565-685 at db91886c). The trust
 // verification's stage machine and the Vendor ID Verification are
 // client/jcm's.
 
@@ -155,7 +155,7 @@ func (t *jcmTrust) logger() *slog.Logger {
 
 // parse is ParseExtraCommissioningInfo's JCM half (:343-362). Every
 // reported value is decoded by its shape, one that does not decode absent
-// (F-db021da0-15, reportedValue); a value the trust cannot do without is
+// (F-db91886c-15, reportedValue); a value the trust cannot do without is
 // then the parse's own "no …" refusal.
 func (t *jcmTrust) parse(r *interaction.Report) error {
 	if err := t.parseAdminFabricIndexAndEndpointID(r); err != nil {

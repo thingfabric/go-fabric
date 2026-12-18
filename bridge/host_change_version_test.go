@@ -43,7 +43,7 @@ func (p *movingLevelPort) move(level uint8) func() {
 // [contract.ChangeNotifier] — advances its cluster's DataVersion once and
 // is reported once. matter.js advances the version once per commit that
 // changed a value (packages/node/src/behavior/state/managed/
-// Datasource.ts:1456-1457 at db021da0); a notification that moved nothing
+// Datasource.ts:1672-1673 at db91886c); a notification that moved nothing
 // advances nothing.
 func TestHostChangeAdvancesOnceOnAHandOffServer(t *testing.T) {
 	t.Parallel()
@@ -66,7 +66,7 @@ func TestHostChangeAdvancesOnceOnAHandOffServer(t *testing.T) {
 		})
 	})
 
-	// F-db021da0-44: the port is the server's Source and its notifier is
+	// F-db91886c-44: the port is the server's Source and its notifier is
 	// the endpoint source's too, so one host notification reaches the
 	// server's forward and the bridge's own subscription; the notifier's
 	// callbacks run in map order, both orders over repeated runs.

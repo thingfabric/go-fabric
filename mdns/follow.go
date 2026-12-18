@@ -15,7 +15,7 @@ import (
 // responder compares the advertised addresses of every interface at the
 // interface check interval — matter.js MdnsServer observes
 // Network.interfacesChanged while services are registered (#followInterfaces,
-// MdnsServer.ts:291-304 at db021da0), and the Network checks every 60 s
+// MdnsServer.ts:291-304 at db91886c), and the Network checks every 60 s
 // while observed (Network.ts:91-95, :142-172). On a change the records of
 // the changed interfaces are built again and published there: the
 // publication says goodbye to the addresses an interface lost and

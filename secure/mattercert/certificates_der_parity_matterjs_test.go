@@ -187,7 +187,7 @@ func certificatesWithExtension(t *testing.T, der, extension []byte) []byte {
 // TestCertificatesExtensionEdgesParityMatterJS ports "rejects a certificate
 // whose recognized extension has no value octet string" and "parses a
 // certificate whose unrecognized extension holds bytes that are not DER"
-// (CertificatesTest.ts:284-312 at db021da0) and "rejects a DER operational
+// (CertificatesTest.ts:284-312 at db91886c) and "rejects a DER operational
 // certificate larger than 600 bytes before parsing" (:731-736).
 func TestCertificatesExtensionEdgesParityMatterJS(t *testing.T) {
 	t.Parallel()

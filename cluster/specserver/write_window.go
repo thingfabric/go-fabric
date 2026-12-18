@@ -27,7 +27,7 @@ func (commitKey) ModuleRequestKey() {}
 // once the window is released. Its stores advance no version on their own;
 // the write's own store advances it once, as matter.js advances a
 // datasource's version once per transaction for every field it noted
-// (Datasource.ts:1456-1457, :1476-1484 at db021da0) and hands the whole
+// (Datasource.ts:1672-1673, :1476-1484 at db91886c) and hands the whole
 // list on (:1319). A Set another goroutine makes while the window is open
 // is folded into the commit too: the server cannot tell it from one its
 // Sink makes.
@@ -35,11 +35,11 @@ func (commitKey) ModuleRequestKey() {}
 // One window is open per server at a time: a second controller write of
 // the server waits for the first's veto, Sink and store — as matter.js
 // serialises a controller's writes to a datasource: a Datasource is a
-// transaction resource (Datasource.ts:134), each attribute data's write
+// transaction resource (Datasource.ts:234), each attribute data's write
 // adds it to the session's transaction and begins it
-// (ProtocolService.ts:395-401), and acquiring its lock waits until no
+// (ProtocolService.ts:403-409), and acquiring its lock waits until no
 // other transaction holds it (general/src/transaction/ResourceSet.ts:51-75)
-// and then locks it to the one transaction (:102-104) — all at db021da0; there the synchronous writer does not wait but throws
+// and then locks it to the one transaction (:102-104) — all at db91886c; there the synchronous writer does not wait but throws
 // (ResourceSet.ts:82-99), as a Set here neither waits nor fails. The wait
 // ends with the write's ctx. A write whose ctx carries the server's open
 // commit anywhere in its chain — the veto or Sink of that write, directly

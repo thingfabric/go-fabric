@@ -17,10 +17,10 @@ import (
 // a session teardown left a peer of that fabric with zero live sessions,
 // so the controller rediscovers the bridge and re-establishes CASE
 // instead of showing it unresponsive. Mirrors matter.js
-// packages/protocol/src/protocol/DeviceAdvertiser.ts:131-150 at db021da0
+// packages/protocol/src/protocol/DeviceAdvertiser.ts:131-150 at db91886c
 // (sessions.deleted → advertisementForFabric(fabric).serviceDisconnected(),
 // Advertiser.ts:69-75, which starts the "reconnect" broadcast event,
-// MdnsAdvertisement.ts:133-135; a running schedule is not reset,
+// MdnsAdvertisement.ts:134-136; a running schedule is not reset,
 // Advertisement.ts:78-91): the advertiser's ServiceDisconnected
 // (mdns.Responder) runs the broadcast schedule again for that fabric's
 // operational service only; mdns.Noop's is empty, and a fabric without an
@@ -80,7 +80,7 @@ func (b *Bridge) triggerSessionReannounce(fabricIndex datatype.FabricIndex) {
 // a revoked window, a commissioner that gave up — finds a fresh round
 // instead of a record announced once at the window's open. Mirrors
 // matter.js packages/protocol/src/protocol/DeviceAdvertiser.ts:152-161 at
-// db021da0 (sessions.deleted → session.isPase →
+// db91886c (sessions.deleted → session.isPase →
 // #startCommissioningAdvertisement, which returns without a commissioning
 // service — after exitCommissioningMode — or while closing) and
 // FailsafeCommissioningTest.ts:106-196, :198-303: exactly one round in the

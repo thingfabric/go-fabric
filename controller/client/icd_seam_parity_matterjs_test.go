@@ -28,7 +28,7 @@ var observeICDRegistrations = coreseam.ObserveICDRegistrations.(func(*core.ICDMa
 // icdCommands counts the RegisterClient and UnregisterClient commands the
 // device's ICDManagement server receives and refuses RegisterClient while
 // refuse is set — matter.js's CountingIcdServer and RefusingIcdServer
-// (IcdClientTest.ts:265-274, :298-312 at db021da0), installed through
+// (IcdClientTest.ts:265-274, :298-312 at db91886c), installed through
 // internal/coreseam.ObserveICDRegistrations.
 type icdCommands struct {
 	mu                             sync.Mutex

@@ -59,7 +59,7 @@ const (
 // committed slices (generated from the default composition) cannot state:
 // matter.js's declarations for its cert light switch, a binding client
 // that sends OnOff On and Off (LIGHT_SWITCH_PICS,
-// support/chip-testing/src/cert/index.ts:331-338 at db021da0), and
+// support/chip-testing/src/cert/index.ts:335-342 at db91886c), and
 // GRPKEY.C, which TC-BIND-2.3 gates on and matter.js takes from CHIP's
 // shared PICS file (:327-330 there; ci-pics-values:655 at 6170af84 answers 1): the switch has no
 // GroupKeyManagement client of its own, TH1 provisions it.

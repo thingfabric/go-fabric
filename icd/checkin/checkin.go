@@ -7,7 +7,7 @@
 // client decrypts with the key it registered.
 //
 // It mirrors matter.js packages/protocol/src/icd/CheckInMessage.ts at
-// 862ad75f, the class CheckInMessage (:30-143) and its namespace types
+// db91886c, the class CheckInMessage (:30-143) and its namespace types
 // (:145-180): the static methods become package functions, the crypto
 // port is crypto/hmac + crypto/sha256 for the nonce and the module's
 // AES-CCM-128 (secure/aesccm) for the AEAD, and matter.js's

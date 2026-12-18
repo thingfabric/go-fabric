@@ -35,7 +35,7 @@ func originColorControl(tb testing.TB) contract.ClusterServer {
 // server (brief BY-1 §1 and §2): the host's Set, a command and a
 // controller's write of each writable attribute reach the change
 // listeners — the host's OnChanged — at once, with their origin and the
-// attribute that moved (Datasource.ts:1486-1492 at db021da0).
+// attribute that moved (Datasource.ts:1702-1708 at db91886c).
 func TestColorControlOrigins(t *testing.T) {
 	t.Parallel()
 	spectest.CheckOrigins(t, originColorControl,

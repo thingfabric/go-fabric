@@ -91,7 +91,7 @@ func TestFailedReportRetriesTheSameDataParity(t *testing.T) {
 			t0 := time.Now()
 			r.m.OnAttributeChanged(attrPath)
 			subscriptionseam.Of(r.m).Tick(context.Background(), t0)
-			subscriptionseam.Of(r.m).Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's (F-db021da0-3)
+			subscriptionseam.Of(r.m).Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's (F-db91886c-3)
 			r.mu.Lock()
 			defer r.mu.Unlock()
 			if len(r.paths) != 2 {
@@ -110,7 +110,7 @@ func TestFailedReportRetriesTheSameDataParity(t *testing.T) {
 			t0 := time.Now()
 			r.b.EmitEvent(context.Background(), 1, 0x003B, 0x01, uint8(1), contract.EventPriority(im.EventPriorityInfo))
 			subscriptionseam.Of(r.m).Tick(context.Background(), t0)
-			subscriptionseam.Of(r.m).Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's (F-db021da0-3)
+			subscriptionseam.Of(r.m).Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's (F-db91886c-3)
 			r.mu.Lock()
 			defer r.mu.Unlock()
 			if len(r.events) != 2 {
@@ -132,7 +132,7 @@ func TestFailedReportRetriesTheSameDataParity(t *testing.T) {
 			subscriptionseam.Of(r.m).Tick(context.Background(), t0)
 			// The failed report took the path with its event; both are owed
 			// again and leave together in the retry.
-			subscriptionseam.Of(r.m).Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's (F-db021da0-3)
+			subscriptionseam.Of(r.m).Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's (F-db91886c-3)
 			// What the failed retry owes again, read through a flush.
 			var owedEvents []im.EventReport
 			var owedPaths []im.ConcreteAttributePath
@@ -324,9 +324,9 @@ func (r *undeliveredReportRig) sessionsKept(t *testing.T, when string) {
 // TestUndeliveredReportIsOneFailedUpdateParity ports matter.js
 // packages/node/test/node/ServerSubscriptionTest.ts "abandons the
 // subscription after repeated MRP exhaustion, leaving the session alone"
-// at db021da0: a report whose message runs out of retransmissions is one
+// at db91886c: a report whose message runs out of retransmissions is one
 // failed update — its data is owed again, and the subscription ends after
-// the third (ServerSubscription.ts:563-603). It is no peer loss: report
+// the third (ServerSubscription.ts:563-604). It is no peer loss: report
 // exchanges are opened with suppressPeerLoss (InteractionServer.ts:96-97,
 // :785-797), so every session of the subscriber stays and no CloseSession
 // is sent.
@@ -338,7 +338,7 @@ func TestUndeliveredReportIsOneFailedUpdateParity(t *testing.T) {
 		for failed := 1; failed <= 3; failed++ {
 			if failed > 1 {
 				// The failed update's data is owed, not due: a change starts
-				// the next update, which carries it (F-db021da0-3).
+				// the next update, which carries it (F-db91886c-3).
 				r.dev.subs.OnAttributeChanged(undeliveredReportPath)
 			}
 			r.pending(t)
@@ -357,12 +357,12 @@ func TestUndeliveredReportIsOneFailedUpdateParity(t *testing.T) {
 
 // TestDeliveredReportRestartsTheFailedUpdateCount: a report the peer
 // answers with a Success StatusResponse is a delivered update, and the
-// count of failed ones starts again. matter.js ServerSubscription.ts:555-557
-// at db021da0 resets #sendUpdateErrorCounter when #sendUpdateMessage
+// count of failed ones starts again. matter.js ServerSubscription.ts:560-562
+// at db91886c resets #sendUpdateErrorCounter when #sendUpdateMessage
 // returns, which is after the peer's StatusResponse to the report
-// (packages/protocol/src/interaction/InteractionMessenger.ts:838-845,
+// (packages/protocol/src/interaction/InteractionMessenger.ts:839-846,
 // waitForSuccess at :844). The report's acknowledgement alone delivers
-// nothing (F-db021da0-36).
+// nothing (F-db91886c-36).
 func TestDeliveredReportRestartsTheFailedUpdateCount(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -372,7 +372,7 @@ func TestDeliveredReportRestartsTheFailedUpdateCount(t *testing.T) {
 			r.pending(t)
 			r.exhaust()
 			// The failed update's data is owed, not due: a change starts
-			// the next update (F-db021da0-3).
+			// the next update (F-db91886c-3).
 			r.dev.subs.OnAttributeChanged(undeliveredReportPath)
 		}
 		counter := r.pending(t)
@@ -421,11 +421,11 @@ func (r *undeliveredReportRig) inFlight() int {
 // report in flight until the peer's StatusResponse settles it — an
 // acknowledged report still waits — and the changes made meanwhile leave
 // in one next report once it is answered. matter.js sends no update while
-// one is in flight (packages/node/src/node/server/ServerSubscription.ts:520-529
-// at db021da0), an update lasts until sendDataReport's waitForSuccess
-// (packages/protocol/src/interaction/InteractionMessenger.ts:838-845), and
+// one is in flight (packages/node/src/node/server/ServerSubscription.ts:524-533
+// at db91886c), an update lasts until sendDataReport's waitForSuccess
+// (packages/protocol/src/interaction/InteractionMessenger.ts:839-846), and
 // what changed meanwhile is sent as one next report (ServerSubscription.ts
-// :346-357, :537-543, :610-622).
+// :349-360, :537-543, :610-622).
 func TestOneReportInFlightUntilItsStatusResponseParity(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -463,8 +463,8 @@ func TestOneReportInFlightUntilItsStatusResponseParity(t *testing.T) {
 
 // TestRefusedReportEndsTheSubscriptionParity: a report the peer answers
 // with an error status ends the subscription at once, without a retry,
-// and leaves its sessions. matter.js ServerSubscription.ts:938-950 at
-// db021da0: every error status marks the subscription terminated and
+// and leaves its sessions. matter.js ServerSubscription.ts:976-988 at
+// db91886c: every error status marks the subscription terminated and
 // #closeFromUpdate cancels it.
 func TestRefusedReportEndsTheSubscriptionParity(t *testing.T) {
 	t.Parallel()
@@ -492,9 +492,9 @@ func TestRefusedReportEndsTheSubscriptionParity(t *testing.T) {
 // TestKeepAliveWaitsForItsStatusResponseParity: the keep-alive, an empty
 // report, waits for the peer's StatusResponse as a report with data does
 // — its reporter returns only once it is answered. matter.js sends it with
-// `suppressResponse: false` (ServerSubscription.ts:913-914 at db021da0)
+// `suppressResponse: false` (ServerSubscription.ts:951-952 at db91886c)
 // through the same sendDataReport and its waitForSuccess
-// (InteractionMessenger.ts:838-845).
+// (InteractionMessenger.ts:839-846).
 func TestKeepAliveWaitsForItsStatusResponseParity(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

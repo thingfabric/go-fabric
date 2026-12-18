@@ -33,10 +33,10 @@ import (
 // definition's checks, the server's own rule and the comparison with the
 // held value, and before the store, an error refusing the write; a write
 // of the held value never reaches it.
-// Mirrors matter.js packages/node/src/behavior/state/managed/Datasource.ts:1185-1222
+// Mirrors matter.js packages/node/src/behavior/state/managed/Datasource.ts:1381-1418
 // (preCommit, which emits `$Changing` with the new and old value before a
 // change commits; only for a returned change, :1209-1212, and a deep-equal
-// value is none, :1406-1408, at db021da0) and
+// value is none, :1406-1408, at db91886c) and
 // packages/general/src/transaction/Participant.ts:16-23
 // (a preCommit failure rolls the transaction back). matter.js fires
 // `$Changing` for every change in the transaction; the hull vetoes the

@@ -174,7 +174,7 @@ func awaitDone(t *testing.T, done <-chan error) error {
 // the delivery queue Receive reads (chip TransferFacilitator.cpp:61 at
 // 6170af84, the state step on receive) — after the final progress, as
 // matter.js's processTransfer orders them (flow/Flow.ts:135, :139-141 at
-// db021da0). The flow then takes the queued ack and returns; finished
+// db91886c). The flow then takes the queued ack and returns; finished
 // fires once.
 func TestBlockAckEOFFinishesAtArrival(t *testing.T) {
 	t.Parallel()

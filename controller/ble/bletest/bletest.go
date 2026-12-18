@@ -522,7 +522,7 @@ func (c *connection) ATTMTUExchanged() <-chan struct{} {
 
 // isHandshakeRequest tells a handshake request from a BTP data packet by
 // its decoding, as the fake service of NobleBleChannelTest.ts does by the
-// header bytes (:238 at 862ad75f).
+// header bytes (:238 at db91886c).
 func isHandshakeRequest(data []byte) bool {
 	_, err := btp.DecodeHandshakeRequest(data)
 	return err == nil

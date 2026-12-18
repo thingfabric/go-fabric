@@ -706,7 +706,7 @@ type connection struct {
 // come) or the peer's true maximum — so it waits for the exchange signal
 // (handle) or the 2 s settle timeout, where the minimum is right anyway,
 // as matter.js waits for noble's "mtu" event (attMtuOf,
-// NobleBleChannel.ts:526-567 at db021da0). No property, a BlueZ before
+// NobleBleChannel.ts:528-569 at db91886c). No property, a BlueZ before
 // 5.62, reports no exchange ever: settled at 0, the BTP minimum.
 func (k *connection) takeMTU(props map[string]dbus.Variant) {
 	mtu, ok := variantAs[uint16](props["MTU"], hasKey(props, "MTU"))
@@ -740,7 +740,7 @@ func (k *connection) mtuSettled() bool {
 // ATTMTU implements ble.Connection: C1's MTU property once settled, 0
 // before and where BlueZ has none — 0 with the exchange pending makes
 // controller/ble wait for ATTMTUExchanged, 0 settled selects the BTP
-// minimum (NobleBleChannel.ts:679-681 at b25ed960).
+// minimum (NobleBleChannel.ts:681-683 at db91886c).
 func (k *connection) ATTMTU() int { return int(k.mtu.Load()) }
 
 // ATTMTUExchanged implements ble.MTUExchange: closed once the ATT_MTU is

@@ -40,7 +40,7 @@ type CompleteOptions struct {
 // CompleteCommissioning finishes, on this registry, a commissioning
 // another commissioner ran up to its operational hand-off (PASE, the NOC,
 // commissioner.Options.FinalizeCommissioning) — Peers.completeCommissioning
-// (packages/node/src/node/client/Peers.ts:236-359 at db021da0): the node
+// (packages/node/src/node/client/Peers.ts:242-365 at db91886c): the node
 // of nodeID on the shared fabric, unless it is commissioned already
 // ([ErrAlreadyCommissioned], :258-266), is created, its peer seeded with
 // the discovery data and session parameters (:278-287), set up as a
@@ -50,7 +50,7 @@ type CompleteOptions struct {
 // (:316-340). Any failure up to an Ok deletes the node, so none is left
 // behind (:341-353). On the address of a node that failed to load the
 // fabric operation is refused with its load error and nothing is erased
-// (Peers.ts:278, :282, :641 at b25ed960; [Registry.Forget] drops it). A
+// (Peers.ts:278, :282, :641 at db91886c; [Registry.Forget] drops it). A
 // save that fails is no failure of the commissioning: the node is
 // completed, kept and returned with [ErrNotPersisted].
 func (r *Registry) CompleteCommissioning(ctx context.Context, nodeID datatype.NodeID, o CompleteOptions) (*Node, error) {
@@ -92,7 +92,7 @@ func (r *Registry) completeOperation(ctx context.Context, n *Node, addr PeerAddr
 		// only by a commissioning whose device-side flow succeeded. A module rule (review II,
 		// R2-P6-fsm-2310; Fable fact note fable-6b-w2 G1): matter.js checks
 		// before its forAddress only (packages/node/src/node/client/
-		// Peers.ts:263-266 at db021da0).
+		// Peers.ts:269-272 at db91886c).
 		if !n.Record().CommissionedAt.IsZero() {
 			return fmt.Errorf("%w: %s", ErrAlreadyCommissioned, n.ID())
 		}

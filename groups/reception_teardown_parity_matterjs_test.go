@@ -4,7 +4,7 @@
 package groups
 
 // A port of matter.js packages/protocol/test/session/SessionManagerTest.ts
-// at db021da0, the reception-state cases of a key set's removal: matter.js
+// at db91886c, the reception-state cases of a key set's removal: matter.js
 // keys the replay window on the operational key
 // (packages/protocol/src/groups/MessagingState.ts:80-90) and forgets it when
 // the last key set deriving that key goes

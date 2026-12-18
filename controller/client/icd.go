@@ -808,7 +808,7 @@ func (c *ICDClient) registerOnPeer(op *icdOperation, opts ICDRegisterOptions) er
 	// registration stays committed in memory (review II, R2-C2-store-2350;
 	// matter.js: #commitIfOwned on failure follows the committed
 	// registration again and rethrows, and register awaits it,
-	// IcdClient.ts:356-372, :576-591 at b25ed960).
+	// IcdClient.ts:356-372, :576-591 at db91886c).
 	return stored
 }
 
@@ -994,7 +994,7 @@ func (c *ICDClient) feed(table *icd.PeerTable, addr PeerAddress, reg *ICDRegistr
 	}
 	w.SetTimings(c.n.icdImage().timings)
 	// The flip and the seed of activity in one step, as matter.js's two
-	// synchronous statements (F-b25ed960-C6).
+	// synchronous statements (F-db91886c-C6).
 	w.SetOperatingMode(c.litOperating(), seed)
 	c.unwatchAll()
 	unAvail := w.OnAvailableChanged(c.onAvailableChanged)
@@ -1161,7 +1161,7 @@ func (c *ICDClient) offerKey(op *icdOperation) error {
 		entry.PendingKey = key
 		// A pending key the store refused is not offered: the refresh
 		// fails, the key stays pending in memory and the next Check-In
-		// retries (IcdClient.ts:882-901, :860-869 at db021da0; the commit
+		// retries (IcdClient.ts:882-901, :860-869 at db91886c; the commit
 		// that persists it rejects).
 		if err := c.persist(&ICDRegistration{
 			Key: entry.Key, PendingKey: key, CounterStart: entry.CounterStart, LastOffset: entry.LastOffset,
@@ -1224,7 +1224,7 @@ func (c *ICDClient) onSubscriptionActive(active bool) {
 // automatic registration. The flip and the activity are one step
 // (SetOperatingMode): matter.js runs them with no await between, so a
 // sustained subscription's recreate, woken by the flip, finds the peer
-// awake and keeps the subscription live (F-b25ed960-C6).
+// awake and keeps the subscription live (F-db91886c-C6).
 // Mirrors matter.js packages/node/src/behavior/system/icd/IcdClient.ts:166-178 at db91886c (#onOperatingModeChanged).
 func (c *ICDClient) onOperatingModeChanged() {
 	if w := c.Wakefulness(); w != nil {
@@ -1398,7 +1398,7 @@ func (c *ICDClient) onDecommissioned() {
 // R2-P6-store-2354; Fable fact note fable-6b-w2 G1): matter.js removes
 // the peer on decommission only
 // (packages/node/src/behavior/system/icd/IcdClient.ts:104, :426-437 at
-// db021da0), and its dispose removes nothing (:930-934).
+// db91886c), and its dispose removes nothing (:930-934).
 func (c *ICDClient) onDeleted() {
 	c.mu.Lock()
 	// Closed at once: until close runs inside the node's Close — after its

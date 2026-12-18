@@ -16,9 +16,9 @@ import (
 // the exchange it names — and no other: a message counter acknowledged by
 // another initiator, or on another exchange, leaves the message waiting for
 // its own acknowledgement. matter.js acts on an acknowledgement inside the
-// exchange the message belongs to (packages/protocol/src/protocol/MessageExchange.ts:521-537
-// at db021da0), found in the unsecured session of the initiator the message
-// names (ExchangeManager.ts:306-312 and :398-401).
+// exchange the message belongs to (packages/protocol/src/protocol/MessageExchange.ts:534-550
+// at db91886c), found in the unsecured session of the initiator the message
+// names (ExchangeManager.ts:305-311 and :398-401).
 func TestUnsecuredAckReachesItsOwnHandshakeOnly(t *testing.T) {
 	t.Parallel()
 	const exchange = uint16(0x0505)

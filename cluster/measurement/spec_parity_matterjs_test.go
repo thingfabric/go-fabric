@@ -190,7 +190,7 @@ func (unobservedReadings) HasEnergy() bool                                      
 // element: an attribute reads null only when the element gives it quality
 // X. A non-nullable attribute reads its default instead — matter.js's
 // default of a non-nullable member is never null (packages/model/src/
-// logic/SelectDefaultValue.ts:155-157 at b25ed960, null only
+// logic/SelectDefaultValue.ts:164-166 at db91886c, null only
 // `if (member.nullable)`).
 func TestUnobservedReadsAreNullOnlyWhereTheDefinitionAllows(t *testing.T) {
 	t.Parallel()
@@ -249,8 +249,8 @@ func TestUnobservedReadsAreNullOnlyWhereTheDefinitionAllows(t *testing.T) {
 // ElectricalPowerMeasurement serves is change-reported. matter.js
 // broadcasts the changes of a behavior's state, a quieter property's when
 // its QuietEvent emits and a changes-omitted one's never
-// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:163-168,
-// :230-262 at db021da0); Voltage, ActiveCurrent, ActivePower and
+// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:168-173,
+// :230-262 at db91886c); Voltage, ActiveCurrent, ActivePower and
 // Frequency are all of
 // the quieter quality (packages/model/src/standard/elements/
 // electrical-power-measurement.element.ts:54-55, :58-59, :70-71, :94-95).

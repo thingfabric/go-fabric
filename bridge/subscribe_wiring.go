@@ -365,7 +365,7 @@ func (b *Bridge) wireRootNotifiers(set *listenerSet, mgr *subscription.Manager, 
 // [contract.AttributeReportNotifier] has its attributes marked dirty
 // through its report view — a quieter attribute by its throttle, as
 // matter.js's ServerBehaviorBacking subscribes a QuietEvent's `quiet`
-// observable (ServerBehaviorBacking.ts:253-261 at db021da0) — and the version
+// observable (ServerBehaviorBacking.ts:258-266 at db91886c) — and the version
 // advanced through OnAttributeChange, which tells of every change at once
 // ([quieterVersion]); any other server is subscribed through
 // OnAttributeChange alone. It takes no lock of b's; the rewire calls it
@@ -414,7 +414,7 @@ func (b *Bridge) wireAttributeNotifiers(set *listenerSet, mgr *subscription.Mana
 // held there. A controller's write is one commit with one advance, the
 // dispatcher's (endpoint/dispatcher.go WriteAuthorized), so the change the
 // write itself reports does not advance it again (matter.js
-// Datasource.ts:1446-1457 at db021da0, advanceVersion once per commit),
+// Datasource.ts:1662-1673 at db91886c, advanceVersion once per commit),
 // and a change with another origin made while a write to the endpoint is
 // applied is held and settled against the write's record when it ends
 // ([Bridge.holdWritten]).
@@ -435,9 +435,9 @@ func (b *Bridge) reportServerChange(ctx context.Context, mgr *subscription.Manag
 	// dispatcher's advance (Fable read 5b-write R3). A write's own change
 	// told by a server without a report view waits the same way: matter.js
 	// advances the version before the commit's changes are handed on
-	// (packages/node/src/behavior/state/managed/Datasource.ts:1456-1457,
-	// :1319 at db021da0), so no report carries the written value under the
-	// version from before the write (review II, F-db021da0-59).
+	// (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673,
+	// :1319 at db91886c), so no report carries the written value under the
+	// version from before the write (review II, F-db91886c-59).
 	if change.Origin != contract.OriginControllerWrite && (b.wiring.invokeCommits.hold(ep.ID, clusterID, attrIDs) || b.holdWritten(mgr, ep, clusterID, attrIDs, !advance)) ||
 		change.Origin == contract.OriginControllerWrite && b.holdWritten(mgr, ep, clusterID, attrIDs, true) {
 		if hook := b.onAttributeChange.Load(); hook != nil {
@@ -601,7 +601,7 @@ func (t *invokeCommitTable) advanceAtEnd(endpoint datatype.EndpointNumber, clust
 // advances the touched clusters' endpoint-hosted DataVersion BEFORE dirty-
 // marking (so the shipped report carries the post-change version and a
 // controller's DataVersionFilter misses on the next read — mirrors matter.js
-// Datasource.ts:1456-1457 at db021da0, where a commit advances the version in
+// Datasource.ts:1672-1673 at db91886c, where a commit advances the version in
 // its first phase, ahead of the change notifications of postCommit,
 // :1286-1326), then marks every path dirty on the Subscribe manager. The
 // unsubscribe is tracked so a reassemble tears every listener down.
@@ -612,12 +612,12 @@ func (t *invokeCommitTable) advanceAtEnd(endpoint datatype.EndpointNumber, clust
 // of the same notification as one commit, and only the dirty-marking waits
 // for the throttle. matter.js advances the version at the commit that
 // changed a value, a quieter property's included
-// (packages/node/src/behavior/state/managed/Datasource.ts:1446-1457 at
-// db021da0, #noteIfChanged :1476-1493), and broadcasts a quieter property
+// (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
+// db91886c, #noteIfChanged :1476-1493), and broadcasts a quieter property
 // only when its QuietEvent emits
-// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:251-262),
+// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:256-267),
 // whose advanceVersionFor adds an advance for a dynamic property alone
-// (Datasource.ts:679-688). Review II, R2-P4-nv-05b, R2-P4-dr-sub-03.
+// (Datasource.ts:845-854). Review II, R2-P4-nv-05b, R2-P4-dr-sub-03.
 func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Manager, ep *endpointpkg.Endpoint, notifier contract.ChangeNotifier, pathSet []im.ConcreteAttributePath) {
 	epID := ep.ID
 	energy := newElectricalEnergyEvents(b, ep, notifier)
@@ -753,7 +753,7 @@ func quietIntervalOf(clusterID datatype.ClusterID, attrID datatype.AttributeID) 
 // packages/node/src/endpoint/properties/Behaviors.ts:56-57, :781-803), so its
 // first quieter change is emitted at once (Observable.ts:1238-1246) and a
 // change the old instance held back is dropped with it (Observable.ts:1276-1280,
-// Behaviors.ts:471-474) — at b25ed9604f.
+// Behaviors.ts:471-474) — at db91886c.
 //
 // Parked, it reads nothing and reports nothing: a notification that still reaches it
 // is left to the next wiring, which compares the value with the last one
@@ -1073,8 +1073,8 @@ type pathValues struct {
 // cluster server that forwards its notifier are told of one change twice,
 // and the first to read it reports it — one change, one DataVersion
 // advance, as one matter.js commit advances a cluster's version once
-// (packages/node/src/behavior/state/managed/Datasource.ts:1446-1457 at
-// db021da0).
+// (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
+// db91886c).
 type pathMemory struct {
 	// ep is the endpoint whose paths the memory holds.
 	ep *endpointpkg.Endpoint

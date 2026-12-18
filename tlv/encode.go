@@ -252,7 +252,7 @@ func (e *Encoder) PutFloat64(tag Tag, v float64) {
 // validUTF8 returns s with every ill-formed byte sequence replaced by
 // U+FFFD, so a character-string element never carries ill-formed UTF-8 and
 // the trim loops below stop on a rune boundary of a valid string. Mirrors
-// matter.js packages/general/src/util/Bytes.ts:125-131 at db021da0
+// matter.js packages/general/src/util/Bytes.ts:125-131 at db91886c
 // (Bytes.fromString is `new TextEncoder().encode(string)`, which cannot
 // emit ill-formed UTF-8; TlvString encodes through it). The replacement is
 // the decoder's ([decodeUTF8]: one U+FFFD per maximal subpart), so what is
@@ -363,7 +363,7 @@ func (e *Encoder) EndContainer() error {
 // comes from a [BoundedString] any cluster server — a host's behind
 // contract/ included — may return, and a negative one must not panic the
 // encoder. matter.js refuses a negative maxLength once, at schema
-// construction (TlvString.ts:45 at db021da0), never per encode.
+// construction (TlvString.ts:54 at db91886c), never per encode.
 func (e *Encoder) PutUTF8Bounded(tag Tag, s string, maxBytes int) {
 	b := []byte(validUTF8(s))
 	if maxBytes <= 0 || len(b) <= maxBytes {

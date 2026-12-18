@@ -11,7 +11,7 @@ import (
 // GATTPeripheral is the host port of a node commissioned over Bluetooth
 // LE: the radio's peripheral role, which the module cannot open itself —
 // matter.js BlePeripheralInterface (packages/protocol/src/ble/Ble.ts:31-34
-// at db021da0) and the GATT server of its BLE transport
+// at db91886c) and the GATT server of its BLE transport
 // (packages/nodejs-ble/src/BlenoBleServer.ts).
 // What goes on the air stays in the module — the advertisement's bytes and
 // its schedule, the BTP session over the GATT characteristics

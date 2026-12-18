@@ -651,7 +651,7 @@ var (
 // handleTestEventTrigger: a trigger whose endpoint bits name another
 // endpoint is not this endpoint's; the three EnergyReporting codes stop,
 // start the load or start the generator; any other code is not handled.
-// Mirrors matter.js FakeElectricalReadingsHandler.ts:67-87 at b25ed960
+// Mirrors matter.js FakeElectricalReadingsHandler.ts:67-87 at db91886c
 // (handleTestEventTrigger), the codes :16-19. Endpoint bits of 0 reach
 // both of the meter's measurement endpoints — a divergence, see the branch.
 func (m *demoElectricalMeter) fakeReadingsTrigger(ctx context.Context, trigger uint64) bool {

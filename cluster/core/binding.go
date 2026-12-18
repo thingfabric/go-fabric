@@ -347,8 +347,8 @@ func (b *Binding) entries() []bindingdef.TargetStruct {
 // the ones the accessing fabric holds, in their order (the whole list for
 // a local writer) — then nothing is committed or told, as matter.js
 // commits and stores nothing for an equal value
-// (packages/node/src/behavior/state/managed/Datasource.ts:1446-1457,
-// :1479 at db021da0); only a save a fabric's drop still owes is made
+// (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673,
+// :1479 at db91886c); only a save a fabric's drop still owes is made
 // (R4-store-4001).
 func (b *Binding) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	if attrID != bindingAttrBinding {

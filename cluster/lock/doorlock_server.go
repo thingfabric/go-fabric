@@ -4,7 +4,7 @@
 // Package lock contains the DoorLock cluster server (0x0101): a semantic
 // port of matter.js DoorLockBaseServer (packages/node/src/behaviors/
 // door-lock/DoorLockServer.ts, LockAuth.ts and LockSchedule.ts at
-// db021da0).
+// db91886c).
 //
 // The cluster's identity is the generated definition (cluster/spec/
 // doorlock, ADR 0013): ids, revision, the enums, the attribute, command
@@ -813,8 +813,8 @@ func (s *DoorLockServer) SetLockState(ctx context.Context, state lockdef.LockSta
 // when they are served. Mirrors matter.js DoorLockServer.ts:1345-1361
 // (#handleDoorStateChange, the doorState$Changed reactor :179). A state
 // equal to the stored one is no change: matter.js's $Changed does not
-// fire for it (packages/node/src/behavior/state/managed/Datasource.ts:1476-1481
-// at db021da0, #noteIfChanged: an equal value notes no change), so
+// fire for it (packages/node/src/behavior/state/managed/Datasource.ts:1692-1697
+// at db91886c, #noteIfChanged: an equal value notes no change), so
 // nothing is emitted or counted (W3-clua2-03).
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
@@ -866,7 +866,7 @@ func (s *DoorLockServer) lockCommand(actuation Actuation) specserver.CommandHand
 		// The PINCode is authorized whatever the features, although its
 		// conformance is "[COTA & PIN]": matter.js passes request.pinCode
 		// to #actuate and #authorize identifies it without a feature test
-		// (DoorLockServer.ts:198-201, :1049-1080 at db021da0).
+		// (DoorLockServer.ts:198-201, :1049-1080 at db91886c).
 		s.op.Lock()
 		defer s.op.Unlock()
 		err = s.actuate(ctx, actuation, pinCode)
@@ -893,10 +893,10 @@ func (s *DoorLockServer) lockCommand(actuation Actuation) specserver.CommandHand
 // state is the hardware's — and the auto-relock follows the lock. The
 // command answers FAILURE, as matter.js answers a commit that fails after
 // the hardware moved: it moves the hardware inside the command
-// (DoorLockServer.ts:1033-1041 at db021da0), saves at the transaction
+// (DoorLockServer.ts:1033-1041 at db91886c), saves at the transaction
 // commit after it (CommandInvokeResponse.ts:493) and answers a failed
 // commit FAILURE (:509-520) with the state rolled back
-// (Datasource.ts:1331-1341), where go-fabric keeps it (R2-P6-err-1504).
+// (Datasource.ts:1539-1550), where go-fabric keeps it (R2-P6-err-1504).
 var errRecordsNotSaved = errors.New("lock: save records")
 
 // lockRequest reads the PINCode and the UnlockWithTimeout timeout of a

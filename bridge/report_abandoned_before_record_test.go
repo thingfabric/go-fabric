@@ -17,8 +17,8 @@ import (
 // is one failed update all the same — its data is owed again and the
 // failure is counted, as for a report abandoned after the store. matter.js
 // awaits the report's delivery inside the update and requeues on failure
-// (packages/node/src/node/server/ServerSubscription.ts:553-603 at
-// db021da0), so the order of the two steps is no question there (review
+// (packages/node/src/node/server/ServerSubscription.ts:558-610 at
+// db91886c), so the order of the two steps is no question there (review
 // II, R2-P4-nv-07).
 func TestReportAbandonedBeforeItsRecordIsAFailedUpdate(t *testing.T) {
 	t.Parallel()
@@ -61,7 +61,7 @@ func TestReportAbandonedBeforeItsRecordIsAFailedUpdate(t *testing.T) {
 			t.Fatalf("failed updates = %v (counted %v), want 1: a report abandoned before its record is a failed update", failures, counted)
 		}
 		// What it carried is owed again, and the next update carries it — a
-		// change starts it (F-db021da0-3).
+		// change starts it (F-db91886c-3).
 		r.dev.subs.OnAttributeChanged(undeliveredReportPath)
 		r.pending(t)
 		r.sessionsKept(t, "after the failed update")

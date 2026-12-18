@@ -138,7 +138,7 @@ func TestBasicInfo_RestoreNodeLabelIsSilent(t *testing.T) {
 // TestBasicInfo_UnchangedWriteCommitsNothing (issue 414): writing the value
 // a label already has succeeds and commits nothing — no DataVersion
 // advance, no persistence, no report — as matter.js's #noteIfChanged
-// skips an unchanged property (Datasource.ts:1477-1495 at db021da0); the
+// skips an unchanged property (Datasource.ts:1693-1711 at db91886c); the
 // host's write and a controller's alike, NodeLabel and Location alike.
 func TestBasicInfo_UnchangedWriteCommitsNothing(t *testing.T) {
 	t.Parallel()
@@ -203,8 +203,8 @@ func TestBasicInfo_RestoresUseTheDefinition(t *testing.T) {
 // TestBasicInfo_StoreFailureFailsTheWrite (issue 414, review L2): when the
 // store refuses the value, the write fails and nothing served changes — no
 // value, no DataVersion advance, no report — as matter.js rolls the
-// transaction back when its store write fails (Datasource.ts:1227-1261,
-// :1329-1340 at db021da0). The host gets the store's error; a controller's
+// transaction back when its store write fails (Datasource.ts:1424-1469,
+// :1329-1340 at db91886c). The host gets the store's error; a controller's
 // write gets an error with no IM status, which the dispatcher answers
 // FAILURE.
 func TestBasicInfo_StoreFailureFailsTheWrite(t *testing.T) {

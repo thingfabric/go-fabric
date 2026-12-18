@@ -22,7 +22,7 @@ import (
 // that holds its level itself ([New]). It is the device layer's default for
 // LevelControl. matter.js's server keeps its attributes in its behavior
 // state (packages/node/src/behaviors/level-control/LevelControlServer.ts:783-824
-// at db021da0, the State class with managedTransitionTimeHandling, :791).
+// at db91886c, the State class with managedTransitionTimeHandling, :791).
 type HeldConfig struct {
 	// Features is the FeatureMap: [lvldef.FeatureOnOff] and [lvldef.FeatureLighting],
 	// each optional (matter.js's LevelControlServer without features is a

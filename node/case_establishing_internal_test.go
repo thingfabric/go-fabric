@@ -86,11 +86,11 @@ func (r *establishingRig) openedIDs() []uint16 {
 }
 
 // TestCASEResponderSessionEstablishingOnTheDevice: the node's CASE responder
-// installs its session establishing (findings F-b25ed960-23): before the
+// installs its session establishing (findings F-db91886c-23): before the
 // Success is sent it routes (Get) but no picker returns it, it is not
 // listed and the host has not been told; the bridge's completion
 // establishes it, its failure closes it. matter.js CaseServer.ts:314-344,
-// SessionManager.ts:683-705, :1145-1149, :1266-1284 at b25ed960.
+// SessionManager.ts:683-705, :1145-1149, :1266-1284 at db91886c.
 func TestCASEResponderSessionEstablishingOnTheDevice(t *testing.T) {
 	t.Parallel()
 	t.Run("no picker returns the session before its Success is sent", func(t *testing.T) {

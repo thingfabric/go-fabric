@@ -16,13 +16,13 @@ import (
 // a Read's wildcard expansion, a priming report, a change report — is
 // matter.js's (review II, R2-P4-imread-12): a matter.js server walks a
 // cluster's attributes in the order Scope.membersOf yields its model's
-// members (packages/node/src/node/integration/ProtocolService.ts:449-522
-// at db021da0, clusterTypeProtocolOf; the read response walks that list
-// as built, packages/protocol/src/action/server/AttributeReadResponse.ts:378-380).
+// members (packages/node/src/node/integration/ProtocolService.ts:457-531
+// at db91886c, clusterTypeProtocolOf; the read response walks that list
+// as built, packages/protocol/src/action/server/AttributeReadResponse.ts:379-381).
 // The snapshot carries that order per cluster (attributeOrder in
 // parity/schema.json, script/extract-from-matter-js.ts "Order layer").
 // matter.js has no test that pins an order; the cases below hold the
-// snapshot's, and the OnOff case the order a matter.js node at db021da0
+// snapshot's, and the OnOff case the order a matter.js node at db91886c
 // served for a wildcard read of OnOff on a Dimmable Light endpoint.
 
 // sortedByCluster returns ids sorted with [CompareAttributeIDs] for cluster.
@@ -37,7 +37,7 @@ func sortedByCluster(cluster datatype.ClusterID, ids []uint32) []uint32 {
 // TestCompareAttributeIDsOnOffIsMatterJSsOrder pins one cluster's order:
 // ClusterRevision, FeatureMap, the cluster's own attributes as the model
 // defines them, then AttributeList, AcceptedCommandList and
-// GeneratedCommandList — the ten paths a matter.js node at db021da0
+// GeneratedCommandList — the ten paths a matter.js node at db91886c
 // answered a wildcard read of OnOff with (EventList, conformance "D",
 // is not served there and is not here).
 func TestCompareAttributeIDsOnOffIsMatterJSsOrder(t *testing.T) {

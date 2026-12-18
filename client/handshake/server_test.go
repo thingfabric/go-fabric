@@ -118,7 +118,7 @@ func (r *responderRig) open(ctx context.Context, fabric handshake.Fabric) (*exch
 // accepted returns the next session the responder handed over, once its
 // record is saved too: the responder hands a session over as it is
 // established and saves its record after (CaseServer.ts:331, :357 at
-// b25ed960), so a test that resumes next waits for both.
+// db91886c), so a test that resumes next waits for both.
 func (r *responderRig) accepted(t *testing.T) *exchange.Session {
 	t.Helper()
 	var s *exchange.Session
@@ -487,8 +487,8 @@ func TestCASEServerClose(t *testing.T) {
 // TestCASEServerHoldsAtMostFiveSessionsPerPeer: the sessions one peer
 // establishes with the responder are capped at five, the least recently
 // used closed without a CloseSession on the wire — matter.js
-// SessionManager.ts:205 MAX_SESSIONS_PER_PEER and :697-725
-// #evictExcessSessionsFor at db021da0. The newest session survives.
+// SessionManager.ts:206 MAX_SESSIONS_PER_PEER and :697-725
+// #evictExcessSessionsFor at db91886c. The newest session survives.
 func TestCASEServerHoldsAtMostFiveSessionsPerPeer(t *testing.T) {
 	t.Parallel()
 	r := newResponderRig(t)
@@ -513,7 +513,7 @@ func TestCASEServerHoldsAtMostFiveSessionsPerPeer(t *testing.T) {
 	}
 }
 
-// TestCASEServerHandsTheSessionOverAsItIsEstablished (F-b25ed960-44, cut
+// TestCASEServerHandsTheSessionOverAsItIsEstablished (F-db91886c-44, cut
 // C): the responder hands a session over ([handshake.CASEServerConfig]
 // OnSession) inside its establishment, before what the establishment sets
 // off — the per-peer cap's eviction of the peer's least recently used
@@ -522,7 +522,7 @@ func TestCASEServerHoldsAtMostFiveSessionsPerPeer(t *testing.T) {
 // session yet. matter.js adopts the session on the established set's
 // added event and queues the eviction
 // (packages/protocol/src/session/SessionManager.ts:764-768, :1266-1284,
-// packages/protocol/src/peer/PeerSet.ts:104 at b25ed960).
+// packages/protocol/src/peer/PeerSet.ts:104 at db91886c).
 func TestCASEServerHandsTheSessionOverAsItIsEstablished(t *testing.T) {
 	t.Parallel()
 	for _, resumed := range []bool{true, false} {

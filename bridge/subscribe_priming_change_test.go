@@ -60,8 +60,8 @@ func changingPath() im.ConcreteAttributePath {
 // data is collected reaches the subscriber in its first report after the
 // SubscribeResponse. matter.js attaches the subscription's change
 // handlers before it reads the initial report
-// (packages/node/src/node/server/ServerSubscription.ts:731-739 at
-// db021da0); a bridge that read first and admitted after lost the change
+// (packages/node/src/node/server/ServerSubscription.ts:751-759 at
+// db91886c); a bridge that read first and admitted after lost the change
 // (the controller-side CI flake "flips requiresAwait when a registered
 // DSLS peer switches SIT→LIT at runtime": the device's OperatingMode
 // flipped inside the recreated subscription's priming read).

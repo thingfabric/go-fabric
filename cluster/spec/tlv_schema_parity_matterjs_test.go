@@ -90,9 +90,9 @@ func TestTlvAnyGenericDecodingParityMatterJS(t *testing.T) {
 }
 
 // TestTlvBoundsParityMatterJS mirrors the bounded schemas of
-// packages/types/test/tlv at db021da0: TlvNumberTest.ts:112-126
+// packages/types/test/tlv at db91886c: TlvNumberTest.ts:112-126
 // (TlvUInt32.bound({ min: 5, max: 10 }): 6 passes, 1 and 12 are refused),
-// TlvStringTest.ts:85-99 and :125-139 (a string and a byte string bound
+// TlvStringTest.ts:117-131 and :125-139 (a string and a byte string bound
 // to 4..6: 5 passes, 1 and 8 are refused) and TlvArrayTest.ts:119-150
 // (TlvArray(TlvString) bound to 2..4: 2 entries pass, 1 and 5 are
 // refused, a number among the strings is refused naming its index).
@@ -229,7 +229,7 @@ func TestTlvNumberRelaxParityMatterJS(t *testing.T) {
 }
 
 // TestTlvObjectParityMatterJS mirrors
-// packages/types/test/tlv/TlvObjectTest.ts:117-122 at db021da0 ("ignores
+// packages/types/test/tlv/TlvObjectTest.ts:117-122 at db91886c ("ignores
 // unknown fields": a schema without field 1 decodes a structure carrying
 // it) and :145-185 ("encode/decodes with fabricIndex", "encode/decodes
 // with ignoring fabricIndex for write interaction": a fabric-scoped

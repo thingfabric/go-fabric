@@ -24,7 +24,7 @@ import (
 // is not counted and is resent at once on newerID.
 //
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts
-// :819-834 at b25ed960 (#follow: the session changes, the subscription
+// :819-834 at db91886c (#follow: the session changes, the subscription
 // joins the newer session, #sendUpdateErrorCounter = 0 — "Failures on the
 // former session say nothing about the new one") and :569-577 (a failure on
 // the session it left is no error count, the update is resent at once).

@@ -76,7 +76,7 @@ type Source interface {
 // was, and answers the write with the IM status it carries, FAILURE when
 // it carries none. A write of the held value reaches no Sink and
 // answers unchanged (matter.js observes no field whose value is equal,
-// Datasource.ts:1406-1407 and :1479 at db021da0).
+// Datasource.ts:1615-1616 and :1479 at db91886c).
 //
 // value is the stored form described on [Server] — the Go type of the
 // attribute's width (a uint32 for an epoch-s, a uint8 for an enum8), nil
@@ -132,7 +132,7 @@ type Config struct {
 	// one, and the command stays out of AcceptedCommandList (and its
 	// response out of GeneratedCommandList) until [Server.Handle]
 	// registers it — matter.js's non-strict validation
-	// (ValidatedElements.ts:106-108, :341-343, :361-368 at db021da0). The
+	// (ValidatedElements.ts:106-108, :341-343, :361-368 at db91886c). The
 	// device layer's generated default server is such a stub.
 	Unimplemented bool
 	// AroundStore, optional, is the server's own reaction to its stores:
@@ -357,7 +357,7 @@ func New(def *spec.Cluster, opts Selection, cfg Config) (*Server, error) {
 	// Every mandatory command without a handler is named, not the first
 	// alone: matter.js records a fatal error per command and reports them
 	// together (ValidatedElements.ts:357-372 #validateRequiredCommands,
-	// report :154-180 at db021da0). An optional command the selection
+	// report :154-180 at db91886c). An optional command the selection
 	// names without a handler is refused too, unless the server is the
 	// generated behavior (Unimplemented): it would be left out of
 	// AcceptedCommandList, so the selection would have no effect and
@@ -550,8 +550,8 @@ func (s *Server) peersIn(ctx context.Context) Siblings {
 // It names the attributes it changed — attrID when the
 // stored value moved, and every attribute a [Server.Set] changed while the
 // write's veto and Sink ran (a sibling the Sink moves); none for a write
-// of the value the server holds (matter.js Datasource.ts:1476-1484 at
-// db021da0: a name is noted only when its value differs). The version
+// of the value the server holds (matter.js Datasource.ts:1692-1700 at
+// db91886c: a name is noted only when its value differs). The version
 // advances once for the whole list ([writeCommit]).
 //
 // The write runs through the server's [Config.AroundStore], when set
@@ -633,7 +633,7 @@ func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, v
 // carries: the definition's checks, the author's rule and the comparison
 // with the held value — asked here, after the window was entered, so the
 // second of two writes of one value finds it held (matter.js notes no
-// field whose value is equal, Datasource.ts:1476-1481 at db021da0) — then
+// field whose value is equal, Datasource.ts:1692-1697 at db91886c) — then
 // the host's veto and the Sink, and the store. wrote is false when the
 // write stored nothing of its own (refused, or the held value). own is the
 // commit of the window this write entered, nil for a write that joined an
@@ -647,8 +647,8 @@ func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value
 	}
 	// The author's rule judges every write, the held value included:
 	// matter.js runs a property's schema validator on the assigned value
-	// with no comparison to the previous one (StructManager.ts:273 assign,
-	// :279-298 validate, :294-297 undo on failure, at db021da0).
+	// with no comparison to the previous one (StructManager.ts:272 assign,
+	// :279-298 validate, :294-297 undo on failure, at db91886c).
 	if s.rule != nil {
 		if err := s.rule(ctx, attrID, v); err != nil {
 			// As given: its IM status when it carries one, FAILURE
@@ -658,8 +658,8 @@ func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value
 	}
 	// The value the server holds reaches no veto and no Sink and stores
 	// nothing: matter.js emits `$Changing` only for a returned change, and
-	// a deep-equal value is none (Datasource.ts:1209-1212, :1406-1408 at
-	// db021da0), and notes no field, advances no version and emits no
+	// a deep-equal value is none (Datasource.ts:1405-1408, :1406-1408 at
+	// db91886c), and notes no field, advances no version and emits no
 	// `$Changed` for it (:1476-1481, :1456-1457, :1486-1492). The store's
 	// comparison below, under the lock that stores, stays the deciding
 	// one: this check skips only when every answer the server gives equals
@@ -1135,11 +1135,11 @@ func (s *Server) told(notify func()) {
 // once. Inside an open commit ([writeCommit]) it advances nothing and adds
 // its changes to that commit. A changes-omitted attribute ("C") is told to
 // the change listeners and not to the report listeners: matter.js leaves
-// the suppressed names out of the broadcast (ServerBehaviorBacking.ts:163-168
-// at db021da0). Any change advances the data version once,
+// the suppressed names out of the broadcast (ServerBehaviorBacking.ts:168-173
+// at db91886c). Any change advances the data version once,
 // now — a quieter attribute's too, as matter.js advances the version at
-// the commit for every noted property (Datasource.ts:1446-1457 at
-// db021da0). A change of a quieter attribute goes to the change listeners
+// the commit for every noted property (Datasource.ts:1662-1673 at
+// db91886c). A change of a quieter attribute goes to the change listeners
 // at once and to the report listeners when its throttle emits
 // ([Server.quietReport]); every other change is reported at once.
 //
@@ -1309,7 +1309,7 @@ func (s *Server) Handles(cmdID datatype.CommandID) bool {
 // lists until [Server.Handle] registers it, as matter.js lists the
 // commands a behavior implements
 // (packages/node/src/behavior/cluster/ValidatedElements.ts:341-343,
-// behavior/internal/ServerBehaviorBacking.ts:122-136 at db021da0).
+// behavior/internal/ServerBehaviorBacking.ts:127-141 at db91886c).
 func (s *Server) unimplementedLocked(cmdID datatype.CommandID) bool {
 	return s.handlers[cmdID] == nil
 }
@@ -1345,9 +1345,9 @@ func (s *Server) Accepts(cmdID datatype.CommandID) bool {
 
 // MatterDescribe implements [contract.ClusterServer]: the instance's
 // description ([Elements.MatterDescribe]) with the accepted commands that
-// have a handler (ServerBehaviorBacking.ts:119-135 at db021da0 lists the
+// have a handler (ServerBehaviorBacking.ts:124-140 at db91886c lists the
 // implemented commands only) and the responses of those
-// (ServerBehaviorBacking.ts:137-148). A command a host installs a handler
+// (ServerBehaviorBacking.ts:142-153). A command a host installs a handler
 // for later ([Server.Handle]) is listed from then on.
 func (s *Server) MatterDescribe() contract.ClusterDescription {
 	d := s.Elements.MatterDescribe()

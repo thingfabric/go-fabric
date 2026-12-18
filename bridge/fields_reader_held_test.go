@@ -52,7 +52,7 @@ func readHeld(t *testing.T, cluster datatype.ClusterID, cmd datatype.CommandID, 
 // decodes by hand is held to its definition's request check first, as
 // matter.js validates every request against its schema before the server
 // runs (packages/protocol/src/action/server/CommandInvokeResponse.ts:474-487
-// at db021da0) — with the server's relaxations the definition carries
+// at db91886c) — with the server's relaxations the definition carries
 // (script/clustergen/relaxed.go) — and the outer decoder resumes after the
 // fields container either way.
 func TestHandDecodedRequestsAreHeldByTheirDefinition(t *testing.T) {

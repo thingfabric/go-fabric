@@ -198,8 +198,8 @@ func pendingCounterOfExchange(b *Bridge, sessionID datatype.SessionID, exchangeI
 // priming report gets no SubscribeResponse and the subscription is not
 // established. A message that does not acknowledge the exchange's
 // outstanding reliable message is refused on receive, never processed
-// (matter.js packages/protocol/src/protocol/MessageExchange.ts:521-525 at
-// db021da0). The peer's answer here is such a message, so the priming
+// (matter.js packages/protocol/src/protocol/MessageExchange.ts:534-538 at
+// db91886c). The peer's answer here is such a message, so the priming
 // report's chunk wait runs out; were it processed, the reply would be
 // refused at the send (:701-705).
 func TestSubscribeResponseWaitsForThePrimingReportsAck(t *testing.T) {

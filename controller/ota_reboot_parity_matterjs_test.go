@@ -48,11 +48,11 @@ func (l *reportLog) reports() []*exchange.Session {
 	return slices.Clone(l.sessions)
 }
 
-// TestOTAReportAnnouncesItsSessionParity ports OtaTest.ts:892-952: each
+// TestOTAReportAnnouncesItsSessionParity ports OtaTest.ts:1064-1124: each
 // report the device pushes over the sustained subscription announces to
 // the armer the session it arrived over — the peer's one live session
 // (ClientSubscriptions.reportStarted, which the armer observes at
-// RebootResubscribeArmer.ts:68 at db021da0; the Go controller's
+// RebootResubscribeArmer.ts:77 at db91886c; the Go controller's
 // reportStarted).
 func TestOTAReportAnnouncesItsSessionParity(t *testing.T) {
 	t.Parallel()

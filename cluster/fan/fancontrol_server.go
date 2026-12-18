@@ -348,10 +348,10 @@ func nullableCapped(v *uint8, ceiling uint8) (any, bool) {
 // differs from the one the host's state held before the write; none for
 // the held value. The version advances once for the whole list. Mirrors
 // matter.js: a commit names a property only when its value differs and
-// advances once (packages/node/src/behavior/state/managed/Datasource.ts:1476-1481,
-// :1456-1457, the list handed on at :1319, at db021da0); the sibling
+// advances once (packages/node/src/behavior/state/managed/Datasource.ts:1692-1697,
+// :1456-1457, the list handed on at :1319, at db91886c); the sibling
 // movement itself is connectedhomeip's (percentSettings, speedSettings;
-// F-db021da0-57).
+// F-db91886c-57).
 func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	before := s.src.FanState(ctx)
 	var (
@@ -679,8 +679,8 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 // bumpIfChanged advances the DataVersion when the fan the host reports
 // differs from before: a Step that left the fan as it was changes no
 // attribute. Mirrors matter.js
-// packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 and
-// :1476-1481 at db021da0 (#noteIfChanged returns for an equal value; the
+// packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 and
+// :1476-1481 at db91886c (#noteIfChanged returns for an equal value; the
 // version advances only when the commit changed something).
 func (s *Server) bumpIfChanged(ctx context.Context, before fanState) {
 	if sameFanState(before, s.src.FanState(ctx)) {

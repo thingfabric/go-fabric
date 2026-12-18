@@ -94,7 +94,7 @@ var (
 // run has not added yet, or never will — keeps its number too: nothing is
 // collected because it is absent, as matter.js keeps every stored number
 // until its store is erased (packages/node/src/storage/server/
-// ServerEndpointStores.ts:33-45 load, :109-130 assignNumber at db021da0).
+// ServerEndpointStores.ts:33-45 load, :109-130 assignNumber at db91886c).
 // A host that knows a device is gone for good calls Forget.
 //
 // The set is partitioned for a host whose devices come from several
@@ -409,7 +409,7 @@ func (a *Aggregator) RetirePartition(ctx context.Context, name string) error {
 }
 
 // Add adds ep under the Aggregator — matter.js `aggregator.add(endpoint)`
-// (endpoint/Endpoint.ts:755-770, the insertion :774, at b25ed960) — and
+// (endpoint/Endpoint.ts:755-770, the insertion :774, at db91886c) — and
 // binds a device to the node; a running node reassembles. A device another node holds is refused
 // ([device.ErrAddedElsewhere]), and so is one whose key, or a part's, an
 // endpoint of any partition already serves ([ErrDuplicateKey]). It adds

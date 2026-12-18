@@ -173,7 +173,7 @@ var assemblerMounted = map[datatype.ClusterID]string{
 //
 // Mirrors matter.js's construction of an Endpoint from its generated
 // MutableEndpoint type (packages/node/src/devices/dimmable-light.ts:103-116,
-// packages/node/src/endpoint/Endpoint.ts:596-637 at db021da0).
+// packages/node/src/endpoint/Endpoint.ts:600-641 at db91886c).
 func New(ctx context.Context, t *Type, opts Options, decls ...Declaration) (*Device, error) {
 	if t == nil {
 		return nil, fmt.Errorf("%w: no device type", ErrConfiguration)
@@ -512,7 +512,7 @@ func defaultServer(ctx context.Context, t *Type, r *ClusterRequirement, s *setti
 	}
 	// The generated default is matter.js's generated behavior: its
 	// commands are unimplemented until the host registers handlers
-	// (ValidatedElements.ts:341-343, :361-368 at db021da0). Its state
+	// (ValidatedElements.ts:341-343, :361-368 at db91886c). Its state
 	// starts where matter.js's does: the default server's initialize
 	// values, then SelectDefaultValue for what is still unset
 	// (defaults_fallback.go).
@@ -669,8 +669,8 @@ func (o ownEndpointList) MatterAttribute(_ context.Context, attrID datatype.Attr
 // conformance mandates: BooleanStateServer enables ChangeEvent, so
 // StateChange is served and emitted as it was before Matter 1.6 gated it
 // behind the feature (packages/node/src/behaviors/boolean-state/
-// BooleanStateServer.ts:11-13 at db021da0; the INTENTIONALLY_ENABLED
-// table of packages/node/test/behavior/cluster/ClusterBehaviorFeaturesTest.ts:27-37).
+// BooleanStateServer.ts:11-13 at db91886c; the INTENTIONALLY_ENABLED
+// table of packages/node/test/behavior/cluster/ClusterBehaviorFeaturesTest.ts:28-38).
 // They join the default selection only: a host's selection replaces it.
 var serverEnabledFeatures = map[datatype.ClusterID]uint32{
 	booleanstatedef.ClusterID: uint32(booleanstatedef.FeatureChangeEvent),
@@ -776,8 +776,8 @@ func (d *Device) MatterClusterServers() []contract.ClusterServer { return d.Serv
 // not started — and is bound with d to d's node, or waits unbound until d
 // is added. The bookkeeping mirrors matter.js's owner setter, which
 // removes the endpoint from its former owner's container before it adds
-// it to the new one (packages/node/src/endpoint/Endpoint.ts:706-725 at
-// db021da0); matter.js completes that move only while the endpoint is not
+// it to the new one (packages/node/src/endpoint/Endpoint.ts:710-729 at
+// db91886c); matter.js completes that move only while the endpoint is not
 // initialised. A part bound to a running node is refused with
 // [ErrComposition] and stays with its former owner, nothing moved: matter.js
 // refuses the move of a live endpoint too — the add starts its

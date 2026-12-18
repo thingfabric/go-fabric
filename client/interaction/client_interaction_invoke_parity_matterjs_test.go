@@ -237,9 +237,9 @@ func TestClientInteractionInvokeCommandRefWireHandling(t *testing.T) {
 }
 
 // TestClientInteractionInvokeLargeMessageInference ports the inference case
-// (ClientInteractionInvokeTest.ts:633-661 at db021da0): an invoke of
+// (ClientInteractionInvokeTest.ts:673-701 at db91886c): an invoke of
 // WebRtcTransportProvider.ProvideOffer, a command with the "L" quality,
-// infers LargeMessage on a copy (ClientInteraction.ts:716-719) — the
+// infers LargeMessage on a copy (ClientInteraction.ts:725-728) — the
 // caller's options keep their nil. The session-bound rig ignores the
 // required transport (ClientRequest.ts:81-84), so the request goes out.
 func TestClientInteractionInvokeLargeMessageInference(t *testing.T) {

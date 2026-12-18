@@ -23,10 +23,10 @@ import (
 // TestOpcredsSignaturesNeedTheSessionChallenge pins the one source of the
 // attestation challenge the three signing commands have: the session the
 // invoke arrived on. matter.js signs with the session and nothing else —
-// packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:113
+// packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:114
 // and :148 (`certification.sign(session, …)`), :491
 // (`this.context.session.attestationChallengeKey`) and
-// packages/protocol/src/certificate/DeviceCertification.ts:149 at db021da0;
+// packages/protocol/src/certificate/DeviceCertification.ts:149 at db91886c;
 // a context without a secure session throws (`NodeSession.assert`, :105,
 // :126, :482). Without a stamped challenge AttestationRequest, CSRRequest
 // and SignVIDVerificationRequest fail; with one they verify against it.

@@ -74,8 +74,8 @@ func (n *Node) opCreds() *Cluster {
 // the node is loaded and after each report, until the field is filled.
 // Mirrors matter.js CommissioningClient.#backfillFabricIndexOnPeer and its
 // currentFabricIndex$Changed reaction
-// (packages/node/src/behavior/system/commissioning/CommissioningClient.ts:605-630
-// at db021da0).
+// (packages/node/src/behavior/system/commissioning/CommissioningClient.ts:698-723
+// at db91886c).
 func (n *Node) backfillFabricIndexOnPeer() {
 	n.mu.RLock()
 	missing := n.record.PeerAddress != nil && n.record.FabricIndexOnPeer == 0 && !n.erased

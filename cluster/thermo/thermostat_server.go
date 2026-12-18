@@ -156,14 +156,14 @@ type ThermostatConfig struct {
 	// MinHeatSetpointLimit, MaxHeatSetpointLimit, MinCoolSetpointLimit and
 	// MaxCoolSetpointLimit are the initial user setpoint limits; nil takes
 	// the absolute limit (matter.js #userLimit: an unset user limit is its
-	// absolute bound, ThermostatServer.ts:1379-1383 at b25ed960). [NewThermostat] reconciles them
+	// absolute bound, ThermostatServer.ts:1371-1375 at db91886c). [NewThermostat] reconciles them
 	// with the rest.
 	MinHeatSetpointLimit, MaxHeatSetpointLimit *int16
 	MinCoolSetpointLimit, MaxCoolSetpointLimit *int16
 	// MinSetpointDeadBand is the AUTO deadband in 0.1 °C (0 to 127); nil is
 	// the default, 20 (2.0 °C). A negative one is refused, as matter.js's
-	// initialize refuses one below 0 (ThermostatServer.ts:285-287 at
-	// b25ed960); matter.js also resets one above 127 to 20 (:282-284),
+	// initialize refuses one below 0 (ThermostatServer.ts:277-279 at
+	// db91886c); matter.js also resets one above 127 to 20 (:282-284),
 	// which an int8 cannot hold.
 	MinSetpointDeadBand *int8
 	// InitialUnoccupiedHeatingSetpoint and InitialUnoccupiedCoolingSetpoint
@@ -172,8 +172,8 @@ type ThermostatConfig struct {
 	// default celsius 20 and 26).
 	InitialUnoccupiedHeatingSetpoint, InitialUnoccupiedCoolingSetpoint *int16
 	// Occupied is the initial occupancy with OCC — matter.js's
-	// externallyMeasuredOccupancy (ThermostatServer.ts:1023-1060 at
-	// b25ed960, the default :1027, the warning :1050-1053); nil is
+	// externallyMeasuredOccupancy (ThermostatServer.ts:1015-1052 at
+	// db91886c, the default :1027, the warning :1050-1053); nil is
 	// occupied, with the warning matter.js logs. The host reports changes
 	// through [ThermostatServer.SetOccupied].
 	Occupied *bool
@@ -183,8 +183,8 @@ type ThermostatConfig struct {
 	// the active preset's handle (nil for none). The configured presets are
 	// the stored ones on the first start — a preset without a handle gets
 	// one, a null BuiltIn is false — and a [tdef.PresetStore] that holds presets
-	// replaces them (ThermostatServer.ts:294-305, the normalisation
-	// #normalizePresets :2001-2025, at b25ed960).
+	// replaces them (ThermostatServer.ts:286-297, the normalisation
+	// #normalizePresets :2001-2025, at db91886c).
 	NumberOfPresets    uint8
 	PresetTypes        []tdef.PresetTypeStruct
 	Presets            []tdef.PresetStruct
@@ -197,7 +197,7 @@ type ThermostatConfig struct {
 	// schedule, 1 SetpointHoldOn — hold the setpoint) starting at the value
 	// given; nil does not serve it. With it the server also serves
 	// TemperatureSetpointHoldDuration, null, as matter.js initialises it
-	// (ThermostatServer.ts:365-369 at db021da0) — stored as written, with no
+	// (ThermostatServer.ts:859-863 at db91886c) — stored as written, with no
 	// hold timer. SetpointHoldExpiryTimestamp is not served (matter.js
 	// leaves it unset, :372-379). A controller's write of the hold reaches
 	// the [Sink]; the device's own change comes back through
@@ -268,14 +268,14 @@ type ThermostatConfig struct {
 // nothing is stored. It is the Go form of a matter.js host refusing by
 // throwing in occupied*Setpoint$Changing / systemMode$Changing: the
 // validation runs before the state changes
-// (packages/node/src/behaviors/thermostat/ThermostatServer.ts:594-603,
-// :614 at db021da0). For comparison, onoff's Sink answers every
+// (packages/node/src/behaviors/thermostat/ThermostatServer.ts:1076-1085,
+// :614 at db91886c). For comparison, onoff's Sink answers every
 // error, a status error included, with FAILURE.
 //
 // With [ThermostatConfig.TemperatureSetpointHold] a write of
 // TemperatureSetpointHold reaches the Sink the same way, as
 // SetTemperatureSetpointHold. matter.js stores the hold only (its
-// reaction is commented out, ThermostatServer.ts:381 at db021da0);
+// reaction is commented out, ThermostatServer.ts:875 at db91886c);
 // connectedhomeip hands the write to its hold delegate, whose status
 // answers it
 // (src/app/clusters/thermostat-server/ThermostatClusterHold.cpp:76-93 at
@@ -320,15 +320,15 @@ type Sink interface {
 	// wrote — and the companions are what the reconcile moves besides it. A SetpointRaiseLower makes one call: in Both
 	// mode on a HEAT+COOL thermostat the cooling setpoint is the primary
 	// and the heating setpoint its companion (matter.js assigns cooling
-	// first, ThermostatServer.ts:448-449 at b25ed960); when only one of them moves it
+	// first, ThermostatServer.ts:440-441 at db91886c); when only one of them moves it
 	// travels alone, and a single-mode command moves one with no
 	// companions.
 	//
 	// A value equal to the stored one is no change: the write or command
 	// answers SUCCESS without calling the Sink (matter.js Datasource.ts
-	// notes no change for an equal value on commit, :1476-1481, and fires
-	// $Changing only for fields that changed, :1203-1213 with
-	// #computePreCommitChange :1405-1408, at db021da0).
+	// notes no change for an equal value on commit, :1692-1697, and fires
+	// $Changing only for fields that changed, :1399-1409 with
+	// #computePreCommitChange :1614-1617, at db91886c).
 	SetSetpoint(ctx context.Context, attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange) error
 	// SetTemperatureSetpointHold is a TemperatureSetpointHold write the
 	// definition admitted (0 SetpointHoldOff, 1 SetpointHoldOn), on a
@@ -505,8 +505,8 @@ func resolveFeatures(features tdef.Feature) (tdef.Feature, error) {
 // pulled back only where the other would leave its absolute limits. New
 // logs matter.thermostat.initial_setpoints_adjusted with the violation and
 // every adjustment, and refuses with [ErrSetpoints] only when a violation
-// remains. Mirrors matter.js db021da0 packages/node/src/behaviors/
-// thermostat/ThermostatServer.ts:1015-1042 (#reconcileInitialSetpoints,
+// remains. Mirrors matter.js db91886c packages/node/src/behaviors/
+// thermostat/ThermostatServer.ts:1482-1509 (#reconcileInitialSetpoints,
 // run from #setupValidations at :582-583, after the deadband is captured
 // at :154-164); here the deadband is [ThermostatConfig.MinSetpointDeadBand]
 // (the default without it), set before the reconcile.
@@ -534,7 +534,7 @@ func NewThermostat(cfg ThermostatConfig) (*ThermostatServer, error) {
 	if err := s.initLocalTemperatureChange(cfg.LocalTemperatureChangeThreshold); err != nil {
 		return nil, err
 	}
-	// Mirrors matter.js ThermostatServer.ts:154-160 at db021da0: a deadband
+	// Mirrors matter.js ThermostatServer.ts:273-279 at db91886c: a deadband
 	// above 127 is reset to the default, one below 0 refused.
 	if d := cfg.MinSetpointDeadBand; d != nil {
 		if *d < 0 {
@@ -616,13 +616,13 @@ func NewThermostat(cfg ThermostatConfig) (*ThermostatServer, error) {
 // effect the initial reconcile moved clears the active preset: the
 // reconcile's write is a direct change of that setpoint, whose $Changing
 // reaction runs when the initialization pre-commits and leaves the preset
-// (ThermostatServer.ts:1213-1220 at b25ed960,
-// ThermostatServer.ts:769-789 at b25ed960; asserted by
-// packages/node/test/behaviors/thermostat/ThermostatBehaviorTest.ts:134-149 at b25ed960,
+// (ThermostatServer.ts:1205-1212 at db91886c,
+// ThermostatServer.ts:761-781 at db91886c; asserted by
+// packages/node/test/behaviors/thermostat/ThermostatBehaviorTest.ts:152-167 at db91886c,
 // "clears the active preset when it adjusts a setpoint"). The clear is a
 // change of the handle at the start, so its ActivePresetChange is queued
 // with the start's other events — inferred from the
-// activePresetHandle$Changed reaction (ThermostatServer.ts:2126-2134 at b25ed960);
+// activePresetHandle$Changed reaction (ThermostatServer.ts:2118-2126 at db91886c);
 // no matter.js test asserts that event.
 func (s *ThermostatServer) clearPresetMovedByReconcile(before, st setpointState) error {
 	unocc := !s.occupied
@@ -666,7 +666,7 @@ func servedOptionalFor(cfg ThermostatConfig, features tdef.Feature) []datatype.A
 }
 
 // initOccupancy is matter.js #setupOccupancyIntegration
-// (ThermostatServer.ts:559-570 at db021da0) for a thermostat without an
+// (ThermostatServer.ts:1041-1052 at db91886c) for a thermostat without an
 // OccupancySensing endpoint: externallyMeasuredOccupancy, else occupied.
 func (s *ThermostatServer) initOccupancy(occupied *bool) {
 	if s.features&tdef.FeatureOccupancy == 0 {
@@ -685,7 +685,7 @@ func (s *ThermostatServer) initOccupancy(occupied *bool) {
 // (TemperatureSetpointHoldEnum, RelayStateBitmap). The hold's duration
 // starts null: matter.js's #setupThermostatLogic initialises
 // temperatureSetpointHoldDuration to null when temperatureSetpointHold is
-// present (ThermostatServer.ts:365-369 at db021da0), which makes it a
+// present (ThermostatServer.ts:859-863 at db91886c), which makes it a
 // served attribute (packages/node/src/behavior/cluster/ValidatedElements.ts:252:
 // an attribute is implemented when its state is not undefined).
 func (s *ThermostatServer) initOptional(cfg ThermostatConfig) error {
@@ -727,7 +727,7 @@ func servedOptional(features tdef.Feature) []datatype.AttributeID {
 // SetLocalTemperature updates the LocalTemperature attribute (quality X —
 // nullable). Pass nil to set null (sensor unavailable). With LTNE the
 // value is kept for the server's own use and the attribute reads null
-// (ThermostatServer.ts:516-519 at db021da0). The value is
+// (ThermostatServer.ts:998-1001 at db91886c). The value is
 // stored as given — no calibration, no range check, no log — and not
 // announced through the change notifier: LocalTemperature is in
 // [ThermostatServer.MatterDescribe]. With TEVT a changed value emits
@@ -761,7 +761,7 @@ func (s *ThermostatServer) SetLocalTemperature(ctx context.Context, t *int16) er
 //
 // Mirrors matter.js ThermostatServer's external measurement input
 // (externalMeasuredIndoorTemperature, packages/node/src/behaviors/
-// thermostat/ThermostatServer.ts:497-501 at db021da0) and its handler
+// thermostat/ThermostatServer.ts:979-983 at db91886c) and its handler
 // #handleMeasuredTemperatureChange (:511-527): the calibration added to a
 // non-null value (:512-514), the attribute written unless
 // LocalTemperatureNotExposed (:516-519; the guard :517), a null
@@ -935,7 +935,7 @@ func (s *ThermostatServer) setInboundSetpoint(ctx context.Context, heat bool, v 
 	}
 	s.changes.NotifyFrom(ctx, contract.OriginHostSet, changed...)
 	// A local change of an occupied setpoint is a direct one: it ends the
-	// active preset (ThermostatServer.ts:764-789, :1203-1220 at b25ed960);
+	// active preset (ThermostatServer.ts:756-781, :1203-1220 at db91886c);
 	// changed is empty unless the written setpoint itself moved, so a
 	// companion the reconcile moved never ends it on its own.
 	if len(changed) > 0 && s.clearActivePresetOnDirectWrite(ctx, nil, false) {
@@ -980,8 +980,8 @@ func (s *ThermostatServer) readLocked(attrID datatype.AttributeID) (any, bool) {
 			// nullable quality X: null value, attribute present. With
 			// LTNE the attribute stays null whatever the host reports.
 			// Mirrors matter.js
-			// packages/node/src/behaviors/thermostat/ThermostatServer.ts:516-519
-			// at db021da0 (W3-clua1-03).
+			// packages/node/src/behaviors/thermostat/ThermostatServer.ts:998-1001
+			// at db91886c (W3-clua1-03).
 			return nil, true
 		}
 		return *s.localTemp, true
@@ -1086,8 +1086,8 @@ func (s *ThermostatServer) readOptionalLocked(attrID datatype.AttributeID) (any,
 // readScoped is MatterRead's read by its reader for the two
 // attributes whose value depends on the reader: Presets and Schedules,
 // which the peer holding an atomic write of them reads as it staged them —
-// matter.js's Presets and Schedules getters (ThermostatServer.ts:3196-3222,
-// :3244-3270 at b25ed960). Every other attribute falls through to
+// matter.js's Presets and Schedules getters (ThermostatServer.ts:3188-3214,
+// :3244-3270 at db91886c). Every other attribute falls through to
 // [ThermostatServer.MatterRead].
 func (s *ThermostatServer) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if (attrID != tdef.AttrPresets && attrID != tdef.AttrSchedules) || !s.inst.Serves(attrID) {
@@ -1168,8 +1168,8 @@ func (s *ThermostatServer) writeChanged(ctx context.Context, attrID datatype.Att
 		// The written attribute and what the reconcile moved besides it
 		// reach the listeners from the write, as matter.js emits each
 		// <setpoint>$Changed on the commit of the write's transaction
-		// (queued with the write's session, Datasource.ts:1486-1492,
-		// emitted by postCommit, :1302-1317, at db021da0). The
+		// (queued with the write's session, Datasource.ts:1702-1708,
+		// emitted by postCommit, :1302-1317, at db91886c). The
 		// subscriber's report of the written attribute is the write
 		// path's as well; a subscription reports it once.
 		slices.Sort(changed)
@@ -1205,8 +1205,8 @@ func (s *ThermostatServer) writeChanged(ctx context.Context, attrID datatype.Att
 		return s.writeHold(ctx, uint8(n)) //nolint:gosec // an enum8 per ValidateWrite
 	case thermoAttrTemperatureSetpointHoldDur:
 		// "RW VM", plain state in matter.js, with no hold timer (its
-		// reaction is commented out, ThermostatServer.ts:381-386 at
-		// db021da0); the definition checked "max 1440" and null.
+		// reaction is commented out, ThermostatServer.ts:875-880 at
+		// db91886c); the definition checked "max 1440" and null.
 		var d *uint16
 		if n, ok := v.(uint64); ok {
 			m := uint16(n) //nolint:gosec // a uint16 per ValidateWrite
@@ -1247,8 +1247,8 @@ func (s *ThermostatServer) MatterWrite(ctx context.Context, attrID datatype.Attr
 
 // writePresets is a controller's write of Presets: outside the local
 // actor and a command, the Presets setter hands it to the atomic write
-// that holds the attribute (matter.js ThermostatServer.ts:1687-1702 at
-// db021da0, AtomicWriteHandler.writeAttribute), which validates it against
+// that holds the attribute (matter.js ThermostatServer.ts:3216-3231 at
+// db91886c, AtomicWriteHandler.writeAttribute), which validates it against
 // the stored presets — presets$AtomicChanging, #validatePresetWriteRequest
 // (:1289-1291) — and stages it. A list arrives element by element (the
 // REPLACE-ALL, then one append each): every step is validated and staged,
@@ -1279,16 +1279,16 @@ func (s *ThermostatServer) writePresets(ctx context.Context, v any) error {
 // derives or which forbid nothing the enum allows.
 //
 // With a [Sink] the mode goes to the host first (matter.js
-// systemMode$Changing, ThermostatServer.ts:1104 at b25ed960, runs before
+// systemMode$Changing, ThermostatServer.ts:1096 at db91886c, runs before
 // the state changes); a refusal stores nothing. The Sink runs without
 // s.mu; once it consented the mode is stored over whatever
 // [ThermostatServer.SetSystemMode] stored meanwhile. The caller holds
 // s.op.
 func (s *ThermostatServer) writeSystemMode(ctx context.Context, v uint8) (changed bool, err error) {
-	// Mirrors matter.js packages/node/src/behavior/state/managed/Datasource.ts:1476-1481
+	// Mirrors matter.js packages/node/src/behavior/state/managed/Datasource.ts:1692-1697
 	// (#noteIfChanged: isDeepEqual notes no change for an unchanged value
 	// on commit) and :1203-1213 with :1405-1408 ($Changing only for
-	// changed fields) at db021da0: an unchanged mode is no change, and
+	// changed fields) at db91886c: an unchanged mode is no change, and
 	// the Sink is not called.
 	s.mu.RLock()
 	same := s.systemMode == v
@@ -1310,7 +1310,7 @@ func (s *ThermostatServer) writeSystemMode(ctx context.Context, v uint8) (change
 	s.changes.NotifyFrom(ctx, contract.OriginControllerWrite, thermoAttrSystemMode)
 	if running {
 		// matter.js sets it as a local actor (asLocalActor,
-		// ThermostatServer.ts:1671 at b25ed960).
+		// ThermostatServer.ts:1663 at db91886c).
 		s.changes.NotifyFrom(ctx, contract.OriginHostSet, tdef.AttrThermostatRunningMode)
 	}
 	s.emitChanges(ctx, before, after)
@@ -1320,8 +1320,8 @@ func (s *ThermostatServer) writeSystemMode(ctx context.Context, v uint8) (change
 // writeHold applies a TemperatureSetpointHold the definition admitted. With
 // a [Sink] the hold goes to the host first; a refusal stores nothing and
 // answers as [Sink] describes. An unchanged hold is no change and does not
-// call the Sink (Datasource.ts:1476-1481 at db021da0, as for SystemMode).
-// matter.js stores the value only (ThermostatServer.ts:381 at db021da0);
+// call the Sink (Datasource.ts:1692-1697 at db91886c, as for SystemMode).
+// matter.js stores the value only (ThermostatServer.ts:875 at db91886c);
 // the Sink call is this module's. The caller holds s.op.
 func (s *ThermostatServer) writeHold(ctx context.Context, v uint8) (changed bool, err error) {
 	s.mu.RLock()
@@ -1362,8 +1362,8 @@ func equalDuration(a, b *uint16) bool {
 //
 // An occupied setpoint goes to the [Sink] after the assert and the
 // reconcile, with what the reconcile would move, and before anything is
-// stored (matter.js occupied*Setpoint$Changing, ThermostatServer.ts:594-601
-// at db021da0: the assert and the reconcile run before the state
+// stored (matter.js occupied*Setpoint$Changing, ThermostatServer.ts:1076-1083
+// at db91886c: the assert and the reconcile run before the state
 // changes). A limit does not: limits are configuration. The Sink runs
 // without s.mu; afterwards the value goes onto the state as it is then
 // and the reconcile runs on that ([Sink] describes the rule). The caller
@@ -1387,8 +1387,8 @@ func (s *ThermostatServer) writeSetpoint(ctx context.Context, attrID datatype.At
 	s.mu.Lock()
 	// Served only with its feature, per ValidateWrite.
 	cur := s.setpointState()
-	// Mirrors matter.js packages/node/src/behavior/state/managed/Datasource.ts:1203-1213
-	// with :1405-1408, and :1476-1481, at db021da0: an occupied setpoint
+	// Mirrors matter.js packages/node/src/behavior/state/managed/Datasource.ts:1399-1409
+	// with :1405-1408, and :1476-1481, at db91886c: an occupied setpoint
 	// equal to the stored one is no change — no $Changing, so neither the
 	// assert nor the Sink.
 	if !t.limit && v == cur.value(attrID) {
@@ -1422,7 +1422,7 @@ func (s *ThermostatServer) writeSetpoint(ctx context.Context, attrID datatype.At
 		// A setpoint the limit's reconcile moved keeps the active preset:
 		// it only moved to keep the limits or the deadband. Mirrors
 		// matter.js packages/node/src/behaviors/thermostat/
-		// ThermostatServer.ts:764-789 at b25ed960
+		// ThermostatServer.ts:756-781 at db91886c
 		// (#leavePresetOnSetpointWrite skips a value
 		// #noteReconciledSetpoints recorded, :1447-1482).
 		return changed, nil
@@ -1523,7 +1523,7 @@ func (s *ThermostatServer) OnAttributeChange(cb func(ctx context.Context, change
 // SetActiveScheduleRequest, with TSUGGEST AddThermostatSuggestion and
 // RemoveThermostatSuggestion. Without PRES and without
 // MatterScheduleConfiguration AtomicRequest is unsupported (matter.js
-// ThermostatServer.ts:277-279 at b25ed960).
+// ThermostatServer.ts:269-271 at db91886c).
 func (s *ThermostatServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if resp, handled, err := s.host.Invoke(ctx, cmdID, fields); handled {
 		return resp, err
@@ -1570,7 +1570,7 @@ func absInt(x int) int {
 // The new setpoints are computed first; with a [Sink] what moves goes to
 // it in one call before anything is stored (cooling primary, heating its
 // companion, for Both on a HEAT+COOL thermostat — matter.js's assignment
-// order, ThermostatServer.ts:219-220 at db021da0); in matter.js those
+// order, ThermostatServer.ts:440-441 at db91886c); in matter.js those
 // assignments pass occupied*Setpoint$Changing (:594-601), where a host
 // refuses. A refusal answers the command and stores neither setpoint.
 //
@@ -1604,7 +1604,7 @@ func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields 
 	s.mu.RLock()
 	// The setpoints in effect: the unoccupied pair while the thermostat is
 	// unoccupied (matter.js heatingSetpoint / coolingSetpoint,
-	// ThermostatServer.ts:327-361 at db021da0).
+	// ThermostatServer.ts:821-855 at db91886c).
 	unoccupied := !s.occupiedLocked()
 	occupHeat, occupCool := s.occupHeat, s.occupCool
 	if unoccupied {
@@ -1619,7 +1619,7 @@ func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields 
 	// amount is in 0.1°C steps in the command; setpoints are in 0.01°C units.
 	// matter.js ThermostatServer.ts:200: amount *= 10. The sums run in int
 	// and are narrowed after the clamp, as matter.js computes in numbers
-	// and crops (cropValueRange, :875-885 at db021da0): an int16 sum near
+	// and crops (cropValueRange, :875-885 at db91886c): an int16 sum near
 	// the top wrapped and the clamp then snapped it to the minimum
 	// (W3-clua1-04).
 	delta := int(amount) * 10
@@ -1681,7 +1681,7 @@ func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields 
 		occupHeat = clampHeat(int(occupHeat) + delta)
 		// On an AUTO thermostat the cooling setpoint follows to keep the
 		// deadband, or the command is refused. Mirrors matter.js
-		// ThermostatServer.ts:251-269 (db021da0). Under the AUTO limit
+		// ThermostatServer.ts:472-490 (db91886c). Under the AUTO limit
 		// invariants (maxCool - maxHeat ≥ deadband, setpoints.go violation)
 		// the companion always fits; the refusal is matter.js's guard.
 		if auto && int(occupCool)-int(occupHeat) < deadband {
@@ -1694,7 +1694,7 @@ func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields 
 	case tdef.SetpointRaiseLowerModeCool:
 		occupCool = clampCool(int(occupCool) + delta)
 		// The heating setpoint follows the same way. Mirrors matter.js
-		// ThermostatServer.ts:229-249 (db021da0).
+		// ThermostatServer.ts:450-470 (db91886c).
 		if auto && int(occupCool)-int(occupHeat) < deadband {
 			companion := int(occupCool) - deadband
 			if companion < int(minHeat) || companion > int(maxHeat) {
@@ -1710,10 +1710,10 @@ func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields 
 
 // applyRaiseLower hands what SetpointRaiseLower moves to the Sink in one
 // call — the cooling setpoint as the primary and the heating setpoint as
-// its companion when both move, matter.js's order (ThermostatServer.ts:219-220,
-// :222, :224, :247, :269 at db021da0), the one that moves alone otherwise —
+// its companion when both move, matter.js's order (ThermostatServer.ts:440-441,
+// :222, :224, :247, :269 at db91886c), the one that moves alone otherwise —
 // and stores once the call succeeded. A setpoint that does not move is no
-// change (Datasource.ts:1476-1481, :1203-1213 at db021da0): when neither moves, the Sink is
+// change (Datasource.ts:1692-1697, :1203-1213 at db91886c): when neither moves, the Sink is
 // not called. prevHeat / prevCool are the setpoints the command read.
 //
 // The Sink runs without s.mu. Once it consented, what the command moved is
@@ -1762,8 +1762,8 @@ func (s *ThermostatServer) applyRaiseLower(ctx context.Context, unoccupied bool,
 	s.mu.Unlock()
 	s.flushSetpointEvents(ctx)
 	// What the command moved reaches the listeners from the command, as
-	// applyCommandSetpoints reports it (Datasource.ts:1486-1492 at
-	// db021da0).
+	// applyCommandSetpoints reports it (Datasource.ts:1702-1708 at
+	// db91886c).
 	slices.Sort(changed)
 	s.changes.NotifyFrom(ctx, contract.OriginCommand, changed...)
 	return nil
@@ -1772,7 +1772,7 @@ func (s *ThermostatServer) applyRaiseLower(ctx context.Context, unoccupied bool,
 // applyCommandSetpoints stores the setpoints a command moved (next against
 // cur): what moves goes to the [Sink] in one call first — the heating
 // setpoint as the primary, matter.js's assignment order for
-// setActivePresetRequest (ThermostatServer.ts:309-314 at db021da0) — and a
+// setActivePresetRequest (ThermostatServer.ts:553-558 at db91886c) — and a
 // refusal stores nothing. The caller holds s.op.
 //
 // The Sink runs without s.mu. Once it consented, the server stores on the
@@ -1839,16 +1839,16 @@ func setpointOrder(attrID datatype.AttributeID) int {
 	return 2
 }
 
-// occupiedLocked is matter.js `occupied` (ThermostatServer.ts:327-329 at
-// db021da0): the occupancy with OCC, occupied otherwise. The caller holds
+// occupiedLocked is matter.js `occupied` (ThermostatServer.ts:821-823 at
+// db91886c): the occupancy with OCC, occupied otherwise. The caller holds
 // s.mu.
 func (s *ThermostatServer) occupiedLocked() bool {
 	return s.features&tdef.FeatureOccupancy == 0 || s.occupied
 }
 
 // SetOccupied records the occupancy the host measured — matter.js's
-// externallyMeasuredOccupancy (ThermostatServer.ts:1058 at b25ed960; the
-// handler #handleExternalOccupancyChange, ThermostatServer.ts:1063-1065 at b25ed960):
+// externallyMeasuredOccupancy (ThermostatServer.ts:1050 at db91886c; the
+// handler #handleExternalOccupancyChange, ThermostatServer.ts:1055-1057 at db91886c):
 // Occupancy follows and is announced, and the setpoints in
 // effect for SetpointRaiseLower and SetActivePresetRequest become the
 // occupied or the unoccupied pair. With TEVT a change emits
@@ -1878,7 +1878,7 @@ func (s *ThermostatServer) SetOccupied(ctx context.Context, occupied bool) error
 // (AbsMin/AbsMax Heat/Cool SetpointLimit) as the device's own change: the
 // user limits must stay within it, or the change is refused with
 // CONSTRAINT_ERROR — matter.js #assertUserSetpointLimits
-// (ThermostatServer.ts:830-853 at db021da0), which the absolute limits'
+// (ThermostatServer.ts:1274-1297 at db91886c), which the absolute limits'
 // change reactors run. The attributes are read-only to a controller.
 // ctx is the host's, entered as [ThermostatServer.SetLocalTemperature]
 // enters it.
@@ -1977,10 +1977,10 @@ func (s *ThermostatServer) MatterDescribe() contract.ClusterDescription {
 // suggestion activates a preset on the host's Sink or reports a change
 // afterwards, and it closes every atomic write in progress with its
 // timeout, as matter.js's [Symbol.asyncDispose] closes the
-// AtomicWriteHandler (ThermostatServer.ts:3088-3091 at b25ed960; its close,
+// AtomicWriteHandler (ThermostatServer.ts:3080-3083 at db91886c; its close,
 // AtomicWriteHandler.ts:92-97 at db91886c). A LocalTemperatureChange
 // waiting for the end of its window is dropped, as a closed node runs no
-// timer (ThermostatEventsTest.ts:795-812 at b25ed960, "generates no event
+// timer (ThermostatEventsTest.ts:795-812 at db91886c, "generates no event
 // after the node closed"). The server stays usable: the
 // next
 // command or MatterTimeChanged arms the suggestion timer again, and so

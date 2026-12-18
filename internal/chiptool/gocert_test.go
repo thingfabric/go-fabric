@@ -753,8 +753,8 @@ func (th *goTH) undeclared(expr string) []string {
 // and BDX sender and responder, the administrator that announces a
 // provider, the commissioner that scans a QR code or reads a manual code,
 // the ICD client — after matter.js's declarations for its own controller
-// (support/chip-testing/src/cert/InProcessControllerAdapter.ts:179-462 at
-// db021da0, MATTERJS_CONTROLLER_PICS), each with the line matter.js
+// (support/chip-testing/src/cert/InProcessControllerAdapter.ts:185-484 at
+// db91886c, MATTERJS_CONTROLLER_PICS), each with the line matter.js
 // declares it at there.
 // A code matter.js leaves to the CHIP PICS file its runs load
 // (src/app/tests/suites/certification/ci-pics-values at connectedhomeip

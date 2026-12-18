@@ -25,7 +25,7 @@ type Faults struct {
 // GeneralDiagnosticsServer's registerHardwareFault / clearHardwareFault
 // and their radio and network siblings do
 // (packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts:296-411
-// at db021da0). A node without a FaultSource serves neither the lists nor
+// at db91886c). A node without a FaultSource serves neither the lists nor
 // the events.
 //
 // MatterActiveFaults returns the faults detected now; the source fires

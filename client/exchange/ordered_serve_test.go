@@ -21,8 +21,8 @@ import (
 // keyed by message.SessionOrderKey, as controller.New serves its socket)
 // takes a session's messages in the order they arrived, so a later message
 // never overtakes an earlier one on the receive path — matter.js handles
-// each datagram's non-I/O continuation before the next (ExchangeManager.ts:661
-// at db021da0, a runtime property), chip on its one thread
+// each datagram's non-I/O continuation before the next (ExchangeManager.ts:670
+// at db91886c, a runtime property), chip on its one thread
 // (ExchangeMgr.cpp:295-302 at 6170af84). Without the order the listener
 // gives every datagram a goroutine of its own and a burst arrives shuffled.
 func TestOrderedServeKeepsASessionsDatagramsInOrder(t *testing.T) {

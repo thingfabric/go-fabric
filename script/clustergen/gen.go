@@ -1842,8 +1842,8 @@ func constraintLiteral(c *constraint, typeName, metatype string) string {
 // percentage stated with its unit restated in the encoding units of the
 // carrying type — matter.js restates a constraint before it validates
 // (packages/model/src/logic/EncodedConstraint.ts:30-32, convertValue
-// :252-258 → EncodedValue at db021da0, applied at
-// packages/node/src/behavior/state/validation/constraint.ts:82) — and any
+// :252-258 → EncodedValue at db91886c, applied at
+// packages/node/src/behavior/state/validation/constraint.ts:83) — and any
 // other expression as its JSON tree, which the runtime computes
 // (cluster/specserver/bound_expr.go). A unit the type does not scale stays an
 // expression and admits every value, as matter.js's unscaled bound does

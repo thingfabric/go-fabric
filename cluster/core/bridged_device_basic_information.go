@@ -72,7 +72,7 @@ type BridgedDeviceBasicInformation struct {
 	// writeMu serialises the NodeLabel's writes — a controller's and the
 	// host's — from the comparison through the store and the set, so the
 	// label served is the label stored last (R2-P5-apidev-16, decision
-	// 226, F-db021da0-43). Taken before mu.
+	// 226, F-db91886c-43). Taken before mu.
 	writeMu sync.Mutex
 
 	vendorName        string
@@ -201,7 +201,7 @@ type BridgedConfig struct {
 	// label included. NodeLabel is served when the label served is not
 	// empty or the host stated it; otherwise the attribute is not served —
 	// not listed, not read, a write answers UNSUPPORTED_ATTRIBUTE (review
-	// II, F-db021da0-28, decision 143).
+	// II, F-db91886c-28, decision 143).
 	NodeLabelStated bool
 	Reachable       bool
 	// ConfigurationVersion enables the attribute with this value; zero
@@ -568,8 +568,8 @@ func (b *BridgedDeviceBasicInformation) MatterRead(ctx context.Context, attrID d
 //
 // It names the written attribute when the NodeLabel differs from the one
 // served — the comparison, made under the lock that stores it, that
-// advances the server's own version (matter.js Datasource.ts:1456-1457,
-// :1479 at db021da0) — and reports it to the change listeners with the
+// advances the server's own version (matter.js Datasource.ts:1672-1673,
+// :1479 at db91886c) — and reports it to the change listeners with the
 // request's origin. A label equal to the one served is not stored and
 // reaches no listener (matter.js observes no equal field,
 // Datasource.ts:1406-1407 and :1479).
@@ -593,8 +593,8 @@ func (b *BridgedDeviceBasicInformation) MatterWrite(ctx context.Context, attrID 
 	// 32" (basic-information.element.ts:36); a longer label is refused
 	// with CONSTRAINT_ERROR as the root cluster's checkLabelWrite refuses
 	// it. Mirrors matter.js
-	// packages/node/src/behavior/state/validation/constraint.ts:200-211 at
-	// db021da0 (ConstraintError, "String length of … is not within
+	// packages/node/src/behavior/state/validation/constraint.ts:204-215 at
+	// db91886c (ConstraintError, "String length of … is not within
 	// bounds"); the refusal used to surface as FAILURE.
 	if _, err := b.inst().CheckValue(attrID, s, nil); err != nil {
 		return nil, refusedWrite(fmt.Errorf("core: BridgedDeviceBasicInformation NodeLabel write of %d bytes", len(s)), err)

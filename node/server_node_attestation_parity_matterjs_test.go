@@ -13,11 +13,11 @@ import (
 )
 
 // TestServerNodeAttestationProviderParityMatterJS ports matter.js
-// packages/node/test/node/ServerNodeTest.ts:409-459 at db021da0
+// packages/node/test/node/ServerNodeTest.ts:409-459 at db91886c
 // ("commissions with delayed provided certificates"): the certification
 // provider is called neither when the node is created nor when it starts,
 // only when the commissioner asks for the attestation material — matter.js
-// OperationalCredentialsServer.ts:560-572 builds the DeviceCertification on
+// OperationalCredentialsServer.ts:561-573 builds the DeviceCertification on
 // first use. matter.js arms the fail-safe and sets the regulatory config
 // before the CertificateChainRequest that calls it; the port commissions
 // over the wire, whose flow asks the same way, and holds that the provider

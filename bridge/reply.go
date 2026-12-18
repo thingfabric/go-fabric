@@ -410,7 +410,7 @@ func unicastReplyHeader(requestHdr *message.Header) message.Header {
 	// that addressed us by node id without a source (the responder of a
 	// CASE the bridge initiated, bridge/case_initiator.go) gets that id
 	// back as our source: an unsecured message carries exactly one of
-	// the two node ids (matter.js MessageCodec.ts:234-239 at db021da0).
+	// the two node ids (matter.js MessageCodec.ts:236-241 at db91886c).
 	if requestHdr.SessionID == 0 && !requestHdr.HasSourceNodeID && requestHdr.DestSize == message.DestNodeID {
 		respHdr.HasSourceNodeID = true
 		respHdr.SourceNodeID = requestHdr.DestNodeID
@@ -474,7 +474,7 @@ const reportChunkHardCap = udp.MaxDatagramSize - 200
 // 200-byte margin for the headers and the AES-CCM tag, as for
 // [reportChunkHardCap]: matter.js sizes report chunks by the exchange's
 // maxPayloadSize, the channel's less MATTER_MESSAGE_OVERHEAD
-// (MessageExchange.ts:465-468 at db021da0).
+// (MessageExchange.ts:478-481 at db91886c).
 type chunkLimits struct {
 	budget, hardCap int
 }
@@ -519,7 +519,7 @@ const maxUDPMessageSize = 1280 - 48
 // channel's maximum otherwise (packages/protocol/src/protocol/MessageChannel.ts:86-92),
 // and peerMaxTcpMessageSize is max(maxTcpMessageSize ?? 64000,
 // MAX_UDP_MESSAGE_SIZE) (packages/protocol/src/session/Session.ts:237-239,
-// SessionParameters.ts:187) at db021da0. The peer's size is the one its
+// SessionParameters.ts:187) at db91886c. The peer's size is the one its
 // session states ([SessionTransportResolver]); a session that states none
 // takes the 64000 fallback.
 func (b *Bridge) connMessageLimit(route net.Addr, sessionID datatype.SessionID) (int, bool) {

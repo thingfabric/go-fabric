@@ -342,10 +342,10 @@ func TestGKM_WriteGroupKeyMap(t *testing.T) {
 //
 // matter.js injects the accessing fabric into every fabric-scoped struct
 // before the behaviour sees it
-// (packages/protocol/src/action/server/AttributeWriteResponse.ts:466-472
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:477-483
 // "We always inject the current fabricIndex for writes", overwriting via
 // packages/types/src/tlv/TlvObject.ts:309-313), and
-// GroupKeyManagementServer.ts:170-226 at db021da0 #validateGroupKeyMap never
+// GroupKeyManagementServer.ts:170-226 at db91886c #validateGroupKeyMap never
 // compares an entry's fabricIndex with the session. AccessControl in this
 // package stamps the writer's fabric for the same reason
 // (access_control.go MatterWrite). A chip-derived controller omits the
@@ -925,11 +925,11 @@ func TestGKM_WriteGroupKeyMapRemovesDroppedBindings(t *testing.T) {
 
 // TestGKM_StoredMappingToKeySet0_DroppedAtConstruction: a GroupKeyMap entry
 // that maps a group to key set 0 — the fabric's IPK, outside the entry's
-// "1 to 65535" (group-key-management.element.ts:109 at db021da0) — that
+// "1 to 65535" (group-key-management.element.ts:109 at db91886c) — that
 // the store holds when the server is constructed is removed and logged:
 // it is not served, and an appended entry is judged with the fabric's
 // valid entries only. matter.js validates a behavior's state as it
-// initialises (ServerBehaviorBacking.ts:60-63 at db021da0), so it serves
+// initialises (ServerBehaviorBacking.ts:65-68 at db91886c), so it serves
 // no such entry either.
 func TestGKM_StoredMappingToKeySet0_DroppedAtConstruction(t *testing.T) {
 	t.Parallel()

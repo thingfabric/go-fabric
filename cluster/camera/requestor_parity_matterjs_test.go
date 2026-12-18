@@ -489,7 +489,7 @@ func cameraPairOn(t *testing.T, r *camera.Requestor, clk clock.Clock) (*fabricte
 				cfg.Network.TCP = node.TCPConfig{Incoming: true, Outgoing: true}
 				// matter.js's test creates its fabric through the node's own
 				// FabricAuthority (WebRtcTransportRequestorServerTest.ts
-				// :561-568 at db021da0), the fabric the requestor's ACL
+				// :1459-1466 at db91886c), the fabric the requestor's ACL
 				// entry goes into; the site's one fabric stands for it,
 				// opened to the requestor explicitly.
 				cfg.WebRTCRequestor = &node.WebRTCRequestorConfig{GrantFabric: func(node.FabricInfo) bool { return true }}

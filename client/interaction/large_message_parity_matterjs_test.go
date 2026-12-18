@@ -3,12 +3,12 @@
 
 package interaction
 
-// Ports of matter.js at db021da0:
+// Ports of matter.js at db91886c:
 // packages/protocol/test/action/client/LargeMessageTransportTest.ts (the
-// largeMessage flag of a read requires TCP; ClientInteraction.ts:1235) and
+// largeMessage flag of a read requires TCP; ClientInteraction.ts:1259) and
 // the explicit-flag cases of packages/protocol/test/action/InvokeLargeMessageTest.ts
 // (an invoke's flag defaults off, reaches its exchange and every part a
-// split sends, ClientInteraction.ts:716-737) and its inference cases (an
+// split sends, ClientInteraction.ts:725-746) and its inference cases (an
 // undecided invoke of a command with the "L" quality carries the flag,
 // :111-127, :716-719). A recording provider stands
 // in for matter.js's: it records each exchange's options and refuses the
@@ -150,9 +150,9 @@ func TestInvokeLargeMessageParity(t *testing.T) {
 }
 
 // The inference cases of InvokeLargeMessageTest.ts ("inferLargeMessage",
-// "ClientInteraction.invoke inference policy") at db021da0: an invoke the
+// "ClientInteraction.invoke inference policy") at db91886c: an invoke the
 // caller left undecided carries LargeMessage when any of its commands has
-// the "L" quality in the snapshot (ClientInteraction.ts:111-127,
+// the "L" quality in the snapshot (ClientInteraction.ts:130-146,
 // :716-719), and the inferred flag requires TCP on the exchange and on
 // every part of a split.
 func TestInferLargeMessageParity(t *testing.T) {

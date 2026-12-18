@@ -52,8 +52,8 @@ type bdxRouting struct {
 // that this node opened or answers as a BDX responder — the exchanges the
 // bridge keeps a table of ([Bridge.boundSessionExchanges]); past it the
 // least recently active one ends. matter.js keeps at most 30 non-closed
-// exchanges per secure session (packages/protocol/src/protocol/ExchangeManager.ts:63,
-// :578-595 at db021da0); the retransmit table keeps the same bound per
+// exchanges per secure session (packages/protocol/src/protocol/ExchangeManager.ts:62,
+// :578-595 at db91886c); the retransmit table keeps the same bound per
 // session ([secureExchangeLimit]). Review II, R2-P6-bound-0307.
 const maxExchangesPerSession = 30
 
@@ -174,8 +174,8 @@ func (b *Bridge) waitBDXResponders(ctx context.Context) bool {
 // open — an OTA requestor's ReceiveInit, say, for the provider's image.
 // Without one the bridge refuses them as it refuses any protocol it has no
 // handler for: the message is acknowledged when it asks for it and dropped
-// with [ErrUnknownProtocol], matter.js ExchangeManager.ts:496-517 at
-// db021da0 for a protocol without a handler (a message that requires an
+// with [ErrUnknownProtocol], matter.js ExchangeManager.ts:490-510 at
+// db91886c for a protocol without a handler (a message that requires an
 // acknowledgement is acknowledged and its exchange closed, :496-507; any
 // other is logged as "message for an unsupported protocol" and dropped,
 // :509-516). nil

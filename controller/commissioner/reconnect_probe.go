@@ -405,7 +405,7 @@ func (f *flow) probePaths() []im.ConcreteAttributePath {
 // maxProbedInterfaces is how many interfaces the probe takes from one
 // report: the list bound of GeneralDiagnostics NetworkInterfaces, read from
 // the generated definition ("max 8"; matter.js packages/model/src/standard/
-// elements/general-diagnostics.element.ts:27 at db021da0). Without a bound
+// elements/general-diagnostics.element.ts:27 at db91886c). Without a bound
 // in the definition it takes none.
 func maxProbedInterfaces() int {
 	a := gendiag.Definition.Attribute(gendiag.AttrNetworkInterfaces)

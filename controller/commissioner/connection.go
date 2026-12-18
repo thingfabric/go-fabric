@@ -19,8 +19,8 @@ import (
 
 // DelayBeforeNextAddress is how long the latest PASE attempt runs before
 // the next candidate address gets one, unless it settles first. Mirrors
-// matter.js packages/protocol/src/peer/CommissioningConnection.ts:35
-// (DELAY_BEFORE_NEXT_ADDRESS = 10 s) at db021da0.
+// matter.js packages/protocol/src/peer/CommissioningConnection.ts:36
+// (DELAY_BEFORE_NEXT_ADDRESS = 10 s) at db91886c.
 const DelayBeforeNextAddress = 10 * time.Second
 
 // errBudget is the cause the connection's own timeout aborts with —
@@ -50,13 +50,13 @@ type connectionConfig struct {
 	timeout time.Duration
 	// delay is delayBeforeNextAddress: nil is DelayBeforeNextAddress, and
 	// zero launches every address at once. Mirrors matter.js
-	// packages/protocol/src/peer/CommissioningConnection.ts:64 at db021da0
+	// packages/protocol/src/peer/CommissioningConnection.ts:65 at db91886c
 	// (options.delayBeforeNextAddress ?? DELAY_BEFORE_NEXT_ADDRESS).
 	delay     *time.Duration
 	establish establishFunc
 	// giveUp ends a session established after the run was decided, where
-	// matter.js force-closes it (CommissioningConnection.ts:140-157 at
-	// db021da0); the commissioner disarms it first. nil force-closes it
+	// matter.js force-closes it (CommissioningConnection.ts:141-159 at
+	// db91886c); the commissioner disarms it first. nil force-closes it
 	// with the cause.
 	giveUp func(s *exchange.Session, cause error)
 	clock  clock.Clock
@@ -107,8 +107,8 @@ type connection struct {
 
 // connectPASE attempts PASE with the candidates and returns the first
 // session established. Mirrors matter.js
-// packages/protocol/src/peer/CommissioningConnection.ts:60-250 at
-// db021da0:
+// packages/protocol/src/peer/CommissioningConnection.ts:61-255 at
+// db91886c:
 //
 //   - one Abort holds the budget (cfg.timeout) and the caller's ctx (:63);
 //   - the candidates are the devices' addresses in order (:86); one
@@ -136,7 +136,7 @@ type connection struct {
 // when no address is left, as connectedhomeip's SetUpCodePairer tries the
 // next address after any PASE failure (src/controller/SetUpCodePairer.cpp
 // :959-967 at 6170af84). matter.js drops every address of the device
-// (CommissioningConnection.ts:167-170 at db021da0), so a responder at any
+// (CommissioningConnection.ts:169-172 at db91886c), so a responder at any
 // address of the device — one a party on the link added to its host
 // record — decided for all of them. And an attempt that holds its
 // responder stops the scheduler for at most the delay; after it the next
@@ -178,7 +178,7 @@ func connectPASE(ctx context.Context, cfg connectionConfig) (connectionResult, e
 	// so a look at the winner before and at the abort after that instant
 	// read the winner's own abort as the run's failure (the errWon flake,
 	// brief CG §3) — matter.js reads both in one turn of its event loop
-	// (CommissioningConnection.ts:208-212 at db021da0).
+	// (CommissioningConnection.ts:212-216 at db91886c).
 	for {
 		c.mu.Lock()
 		winner, pending, aborted := c.winner, c.pending, abortCtx.Err() != nil

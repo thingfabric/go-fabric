@@ -115,8 +115,8 @@ func sendBDXAck(peer *fakeController, exchangeID datatype.ExchangeID, initiator 
 // ReceiveAccept the peer did not acknowledge is retransmitted; before, the
 // Block took the ReceiveAccept's place in the retransmit table and a lost
 // ReceiveAccept was never sent again. matter.js's send does not return
-// before its acknowledgement (packages/protocol/src/protocol/MessageExchange.ts:786,
-// :822-830 at db021da0), and its sender-drive responder sends the first
+// before its acknowledgement (packages/protocol/src/protocol/MessageExchange.ts:800,
+// :822-830 at db91886c), and its sender-drive responder sends the first
 // Block after the ReceiveAccept's send completed
 // (bdx/bdx-session-initiator.ts:100, bdx/flow/DrivenSendingFlow.ts:33).
 // On the transfer's exchange the receive rules hold as on any other: a
@@ -231,8 +231,8 @@ func TestBDXBlockWaitsForTheAcceptsAck(t *testing.T) {
 // acknowledge it — no acknowledgement, or another counter — is refused on
 // receive and never reaches the exchange; the answer that acknowledges it
 // does, and frees the waiting Send. Mirrors matter.js
-// packages/protocol/src/protocol/MessageExchange.ts:822-830 (the send
-// returns with its acknowledgement) and :521-534 at db021da0.
+// packages/protocol/src/protocol/MessageExchange.ts:844-852 (the send
+// returns with its acknowledgement) and :521-534 at db91886c.
 func TestBDXInitiatedExchangeWaitsAndRefuses(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -307,8 +307,8 @@ func TestBDXInitiatedExchangeWaitsAndRefuses(t *testing.T) {
 // whose exchange ends ends with errExchangeEnded — the slot freed in the
 // same instant included. matter.js's give-up rejects the ack wait and
 // leaves #sentMessageToAck set, so no further message goes out
-// (packages/protocol/src/protocol/MessageExchange.ts:973-978, :701-705 at
-// db021da0).
+// (packages/protocol/src/protocol/MessageExchange.ts:995-1000, :701-705 at
+// db91886c).
 func TestWaitExchangeFreeEndsOnGiveUpAndExchangeEnd(t *testing.T) {
 	t.Parallel()
 	now := time.Unix(1_700_000_000, 0)
@@ -442,8 +442,8 @@ func TestBDXSendAfterAGiveUpSendsNothing(t *testing.T) {
 // mrp.ErrMaxRetransmissionsReached and puts nothing on the wire, as
 // matter.js's exchange, whose #sentMessageToAck stays set after the
 // give-up, throws on a further send
-// (packages/protocol/src/protocol/MessageExchange.ts:973-978, :701-705 at
-// db021da0).
+// (packages/protocol/src/protocol/MessageExchange.ts:995-1000, :701-705 at
+// db91886c).
 func TestBDXSendAfterAGiveUpBeforeTheExchangeEndsSendsNothing(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

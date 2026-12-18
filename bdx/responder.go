@@ -91,7 +91,7 @@ type ScopeConfig struct {
 // MrpDelayExchange is an [Exchange] whose MRP retransmissions take an
 // additional delay: the margin joins the peer's base interval before the
 // backoff amplifies it. Mirrors matter.js MessageExchange's
-// peerAdditionalMrpDelay setter (MessageExchange.ts:377-379 at db021da0).
+// peerAdditionalMrpDelay setter (MessageExchange.ts:390-392 at db91886c).
 // A [Responder] sets it on the exchange of every session it accepts when
 // the session has a delay; an exchange without the method keeps its own.
 type MrpDelayExchange interface {
@@ -275,7 +275,7 @@ func (r *Responder) SessionFor(peer Peer, scope string) *ServerSession {
 // activeForLocked is the running transfer of key: a session whose transfer
 // ended — finished or cancelled — no longer counts, as matter.js's
 // BdxSession closes in processTransfer's finally right after its flow
-// emits the end (BdxSession.ts:185, :197-198 at db021da0) and the close
+// emits the end (BdxSession.ts:185, :197-198 at db91886c) and the close
 // removes it from the active sessions (BdxProtocol.ts:187-189) before
 // anything else is dispatched. A transfer finished at its BlockAckEof's
 // arrival is thus not active for the ApplyUpdateRequest that follows.
@@ -684,7 +684,7 @@ func (s *ServerSession) progress(ctx context.Context, transferred uint64, total 
 // finished marks the session ended, then tells its observers. matter.js
 // emits progressFinished while its session is still active and drops the
 // session only in processTransfer's finally (BdxSession.ts:185, :197-198
-// at db021da0); here the session ends first, so an ApplyUpdateRequest
+// at db91886c); here the session ends first, so an ApplyUpdateRequest
 // served on another goroutine as the observers run already finds it
 // ended. No observer in this module reads SessionFor inside the finished
 // hook, so the order is ours to choose.
@@ -700,7 +700,7 @@ func (s *ServerSession) finished(ctx context.Context, total uint64) {
 
 // cancelled tells the observers of a cancelled transfer, then marks the
 // session ended — matter.js's order (BdxSession.ts:183, :197-198 at
-// db021da0), kept here because an observer reads SessionFor inside this
+// db91886c), kept here because an observer reads SessionFor inside this
 // hook: the controller's update manager, on the Cancelled status, looks
 // for the peer's running transfer before it triggers the next update
 // (controller/softwareupdate triggerQueuedUpdate). No ApplyUpdateRequest

@@ -119,7 +119,7 @@ func (n *Node) syncAutoSubscribe(ctx context.Context) error {
 }
 
 // syncAutoSubscribeLocked is NetworkClient.#syncAutoSubscribe
-// (NetworkClient.ts:131-238 at db021da0): a newly commissioned node reads
+// (NetworkClient.ts:131-238 at db91886c): a newly commissioned node reads
 // the default subscription's paths once (:143-153, unless NoInitialRead);
 // then, when a subscription is desired and none is held, the default
 // subscription is established, sustained, with the event minimum past the
@@ -180,7 +180,7 @@ func (n *Node) syncAutoSubscribeLocked(ctx context.Context, desire *bool) error 
 // keeps a default subscription, the new one is established — matter.js
 // NetworkClient.#handleDefaultSubscriptionChange
 // (packages/node/src/behavior/system/network/NetworkClient.ts:118-129 at
-// db021da0), a reaction to the defaultSubscription state that runs one at
+// db91886c), a reaction to the defaultSubscription state that runs one at
 // a time with Start and [Node.SetAutoSubscribe] (:114-116, :93-98). An
 // unchanged request is nothing.
 //
@@ -201,7 +201,7 @@ func (n *Node) syncAutoSubscribeLocked(ctx context.Context, desire *bool) error 
 // the cache keeps its filter. Every error therefore means "not
 // replaced". matter.js runs the same steps in the same order as a state
 // reaction with no caller to tell (NetworkClient.ts:118-128, :131-162 at
-// db021da0); the uniform error contract is this method's own.
+// db91886c); the uniform error contract is this method's own.
 func (n *Node) SetDefaultSubscription(ctx context.Context, o *SubscribeOptions) error {
 	n.subSync.Lock()
 	defer n.subSync.Unlock()
@@ -313,7 +313,7 @@ func (n *Node) adoptDefaultFabricFilter(ctx context.Context) error {
 // before it records no data version. A failed store write is returned and
 // the old record stays — written last, so the next attempt forgets the
 // versions again. Mirrors matter.js ClientStructure.adoptFabricFilter
-// (packages/node/src/node/client/ClientStructure.ts:343-390 at db021da0).
+// (packages/node/src/node/client/ClientStructure.ts:357-404 at db91886c).
 //
 // The drain it starts with ends with ctx, and it is the adoption's first
 // step: when ctx ends while jobs are still queued (a hook that blocks),
@@ -492,8 +492,8 @@ func (n *Node) announceSubscriptionStatus(ctx context.Context, active bool, owne
 	}
 	if active {
 		// matter.js goes live only once the priming report's updated has
-		// drained (ClientInteraction.ts:1173-1174, SustainedSubscription.ts:224,
-		// :282 at db021da0), and emits alive after that, unconditionally
+		// drained (ClientInteraction.ts:1197-1198, SustainedSubscription.ts:224,
+		// :282 at db91886c), and emits alive after that, unconditionally
 		// (NetworkClient.ts:226-236 at db91886c); here the priming report's
 		// hooks may still be queued, so the alive queues behind them. It
 		// needs no subscription id, and it is the only alive of a
@@ -512,7 +512,7 @@ func (n *Node) announceSubscriptionStatus(ctx context.Context, active bool, owne
 // updated iterates the whole mutate — its drained queue, the structural
 // announcements, the delayed events — before it emits subscriptionAlive
 // (packages/node/src/behavior/system/network/NetworkClient.ts:179-190,
-// packages/node/src/node/client/ClientStructure.ts:482-497 at db021da0),
+// packages/node/src/node/client/ClientStructure.ts:496-511 at db91886c),
 // so a consumer's batch end follows every change and event of the batch.
 // Called inline, it ran before the report's EndpointInstalled and Event
 // hooks, and the camera service's sweep missed an endpoint the batch added
@@ -520,8 +520,8 @@ func (n *Node) announceSubscriptionStatus(ctx context.Context, active bool, owne
 //
 // matter.js gates a report's alive on the subscription id
 // (NetworkClient.ts:179-191 at db91886c), and the id is assigned only after
-// the priming report's updated returned (ClientInteraction.ts:1083 before
-// :1086, SustainedSubscription.ts:224 before :226 at db021da0): the
+// the priming report's updated returned (ClientInteraction.ts:1098 before
+// :1086, SustainedSubscription.ts:224 before :226 at db91886c): the
 // priming report emits no alive, and a subscription going live emits
 // exactly one, the going-live one. Here the report's hooks drain later, on
 // the job queue, by when the SubscribeResponse has usually set the id, so
@@ -712,7 +712,7 @@ func hasAnyAddress(p *peer.Peer) bool {
 
 // recompute sets the connection state from the liveness signals —
 // NetworkClient.#recomputeConnectionState (NetworkClient.ts:374-398 at
-// db021da0): an active subscription with a session of the peer is
+// db91886c): an active subscription with a session of the peer is
 // Connected (:383-385), a disabled or stopped node Disconnected
 // (:386-389), the latch or a peer without any address to try
 // WaitingForDeviceDiscovery (:390-392), anything else Reconnecting; a
@@ -834,7 +834,7 @@ func (n *Node) deliverEvent(ctx context.Context, e *EventData) {
 // recorded. A module rule (review II, R2-P6-bound-2357, owner decision
 // 223; Fable fact note fable-6b-w2 G1): matter.js's set has no bound
 // (packages/node/src/node/client/ClientEventEmitter.ts:38, :145-147,
-// :155-157 at db021da0), and a peer that reports events under ever new
+// :155-157 at db91886c), and a peer that reports events under ever new
 // ids grew it for the node's life, charged to no quota. Event handling
 // is not touched, only the logging.
 const maxUnknownWarned = 256
@@ -875,8 +875,8 @@ func (n *Node) noteUnknown(cluster datatype.ClusterID, event datatype.EventID, i
 }
 
 // evaluateSeeded marks the node seeded once its structure is known.
-// Mirrors matter.js packages/node/src/node/client/Peers.ts:760-798
-// (#evaluateSeeded at db021da0): BasicInformation is present and every
+// Mirrors matter.js packages/node/src/node/client/Peers.ts:778-816
+// (#evaluateSeeded at db91886c): BasicInformation is present and every
 // endpoint the root's reported PartsList names (the valid endpoint
 // numbers) is installed — an empty PartsList is a node of its root only;
 // a node whose PartsList was not reported needs an endpoint beyond the

@@ -195,7 +195,7 @@ func Verify(ctx context.Context, info *Info, clientChallenge, attestationChallen
 // a trust anchor of the vendor — lookup for the vendor id and the VVSC's
 // AuthorityKeyID — signed the VVSC. Mirrors matter.js
 // VendorIdVerification.verifyData (VendorIdVerification.ts:177-293 at
-// db021da0, the statement part :230-293) with three differences, each failing closed where matter.js
+// db91886c, the statement part :230-293) with three differences, each failing closed where matter.js
 // does not: a statement without a VVSC fails (matter.js returns true,
 // "TODO Fail if not available!", :263-271); the VVSC's issuer is checked
 // against a trust anchor (a TODO at :232-240); and the statement signature
@@ -292,7 +292,7 @@ func verifyRaw(pub *ecdsa.PublicKey, msg, sig []byte) bool {
 // public key: the operational certificate checks and the signatures up to
 // the root — chip's ValidateCert with kDigitalSignature and kClientAuth
 // (VendorIdVerificationClient.cpp:28-49). mattercert's NOC check requires
-// serverAuth since the db021da0 lift, as matter.js's VendorIdVerification
+// serverAuth since the db91886c lift, as matter.js's VendorIdVerification
 // verifies through Noc.verify (VendorIdVerification.ts:228, Noc.ts:148-154
 // at db91886c, which notes chip's clientAuth there).
 func verifyChain(noc, icac, rootPublicKey []byte) error {

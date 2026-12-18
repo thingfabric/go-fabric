@@ -54,9 +54,9 @@ var ErrRequestTooLarge = errors.New("interaction: request does not fit one messa
 
 // Read reads attributes and events on a fresh exchange and returns the
 // report, its chunks merged. Mirrors matter.js ClientInteraction.read
-// (ClientInteraction.ts:314-350) at db021da0: more paths than the
+// (ClientInteraction.ts:332-368) at db91886c: more paths than the
 // provider's readPathsSupported is only logged (:315-320); the request is
-// encoded to fit one message (InteractionMessenger.ts:1139-1195); the
+// encoded to fit one message (InteractionMessenger.ts:1181-1243); the
 // reports are read as readDataReports does (:1012-1053) and each chunk
 // goes through InputChunk (action/client/InputChunk.ts) — a list continued
 // in the next chunk is reassembled, a malformed entry skipped. Errors of
@@ -137,7 +137,7 @@ func encodeFitting(r readingRequest, maxPayload int) ([]byte, error) {
 // encodeFittingAll is [encodeFitting] that also tells whether the request
 // carries all its DataVersionFilters, none dropped — the
 // allDataVersionFiltersSent of #encodeReadingRequest
-// (InteractionMessenger.ts:1168-1198 at b25ed960).
+// (InteractionMessenger.ts:1186-1216 at db91886c).
 func encodeFittingAll(r readingRequest, maxPayload int) (b []byte, allSent bool, err error) {
 	b, err = r.encode(r.filters())
 	if err != nil || len(b) <= maxPayload {

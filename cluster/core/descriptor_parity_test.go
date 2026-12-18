@@ -402,7 +402,7 @@ func TestParityMatterJS_DescriptorServer_TagListGatedByFeatureMap(t *testing.T) 
 // verifies that a device type listed twice appears once in DeviceTypeList,
 // at the revision of its first entry, in first-entry order.
 //
-// Mirrors matter.js 0ceb202d packages/node/test/behaviors/descriptor/
+// Mirrors matter.js db91886c packages/node/test/behaviors/descriptor/
 // DescriptorServerTest.ts:166-182 (case "keeps a listed device type at its
 // listed revision") over packages/node/src/behaviors/descriptor/
 // DescriptorServer.ts:104-108 (addDeviceTypes skips a listed device type).

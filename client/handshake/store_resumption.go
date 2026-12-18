@@ -19,18 +19,18 @@ import (
 // resumption takes the unsecured session's parameters for it — what is
 // assumed of the peer for the handshake's exchange (case.go, the resume
 // branch) — overlaid by the record's and then by those the peer states in
-// Sigma2Resume (matter.js CaseClient.ts:184-188 at db021da0). Each save
+// Sigma2Resume (matter.js CaseClient.ts:184-188 at db91886c). Each save
 // replaces the peer's record, whichever role made it, and stores the role
 // of the save ([ResumptionRecord].Initiator): the store caps each role per
 // fabric on its own (16 responder records, 1024 client records), so the
 // responder's records never evict the client's, nor the reverse.
 //
 // matter.js keeps one resumption record per peer address for both roles:
-// packages/protocol/src/session/SessionManager.ts:261 at db021da0, read by
+// packages/protocol/src/session/SessionManager.ts:263 at db91886c, read by
 // the CASE client by address (session/case/CaseClient.ts:128) and by the
-// responder by id (CaseServer.ts:115), saved by both (CaseClient.ts:379;
-// CaseServer.ts:219, :344) through saveResumptionRecord
-// (SessionManager.ts:896-908).
+// responder by id (CaseServer.ts:117), saved by both (CaseClient.ts:379;
+// CaseServer.ts:217, :344) through saveResumptionRecord
+// (SessionManager.ts:988-1000).
 //
 // Each call runs on the caller's context. A lookup's
 // [store.ErrResumptionNotFound] is no record; any other store error is

@@ -59,9 +59,9 @@ func (s *heldStub) MatterInvoke(context.Context, datatype.CommandID, any) (any, 
 // bounds answer CONSTRAINT_ERROR and the server is not called (the only
 // writable lists with a count constraint, Thermostat Presets and
 // Schedules, are the server's to judge: script/clustergen/relaxed.go) — as matter.js validates the value entering the behavior's state
-// (packages/node/src/behavior/state/managed/Datasource.ts:667-676 at
-// db021da0; the enum validator
-// packages/node/src/behavior/state/validation/ValueValidator.ts:167-179,
+// (packages/node/src/behavior/state/managed/Datasource.ts:833-842 at
+// db91886c; the enum validator
+// packages/node/src/behavior/state/validation/ValueValidator.ts:162-185,
 // the constraint validator's ConstraintError). A hand-written server takes
 // the generated write form, read by the generated names (review finding #39).
 func TestWrittenValueIsHeldByTheDefinition(t *testing.T) {

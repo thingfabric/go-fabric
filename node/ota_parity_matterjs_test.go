@@ -230,7 +230,7 @@ func newOTASite(t *testing.T, o otaSiteOptions) *otaSite {
 			ImageSource: s.src, Consent: s.consent,
 			// matter.js's provider sits on the controller, whose own fabric
 			// gets the provider's ACL entry (OtaSoftwareUpdateProviderServer.ts
-			// :116-158 at db021da0); the site's one fabric stands for it.
+			// :99-141 at db91886c); the site's one fabric stands for it.
 			GrantFabric: func(node.FabricInfo) bool { return true },
 		}
 	}})

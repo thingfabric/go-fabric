@@ -241,7 +241,7 @@ func TestSubscribeRefused(t *testing.T) {
 // timeout would reach it. connectedhomeip's subscription that loses its id
 // still ends at its own liveness timeout (src/app/ReadClient.cpp:976-993
 // at 6170af84); matter.js replaces the entry silently
-// (ClientSubscriptions.ts:140 at db021da0) (review II, R2-P6-fsm-2105).
+// (ClientSubscriptions.ts:140 at db91886c) (review II, R2-P6-fsm-2105).
 func TestSubscriptionDisplacedByTheSameIDCloses(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

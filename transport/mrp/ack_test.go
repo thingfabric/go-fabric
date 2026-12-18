@@ -103,7 +103,7 @@ func TestAckTrackerDueRemovesEntries(t *testing.T) {
 // as a standalone ack, and the new counter becomes the pending one — in
 // either counter order. Mirrors chip ReliableMessageContext.cpp:158-171 at
 // 6170af84 ("forcing tx of solitary ack") and matter.js
-// MessageExchange.ts:555-559 at db021da0 (sendStandaloneAckForMessage for
+// MessageExchange.ts:568-572 at db91886c (sendStandaloneAckForMessage for
 // the old one before taking the new one).
 func TestAckTrackerOweFlushesTheDisplacedObligation(t *testing.T) {
 	const delay = 50 * time.Millisecond

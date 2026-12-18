@@ -119,7 +119,7 @@ func TestSetNodeLabelReportedPersistedParity(t *testing.T) {
 	}
 
 	// The same label again commits nothing: no second report, no second
-	// observation (Datasource.ts:1477-1495 at db021da0, #noteIfChanged).
+	// observation (Datasource.ts:1693-1711 at db91886c, #noteIfChanged).
 	if err := p.Device.Act(func(n *node.Node) error { return n.SetNodeLabel(ctx, "Wohnzimmer") }); err != nil {
 		t.Fatalf("SetNodeLabel again: %v", err)
 	}

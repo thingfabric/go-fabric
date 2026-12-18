@@ -18,8 +18,8 @@ import (
 
 // ErrNoCommands is an [Interaction.InvokeBatch] of no command — matter.js
 // Invoke's MalformedRequestError "Invocation requires at least one
-// command" (packages/protocol/src/action/request/Invoke.ts:116-118 at
-// db021da0).
+// command" (packages/protocol/src/action/request/Invoke.ts:120-122 at
+// db91886c).
 var ErrNoCommands = errors.New("interaction: an invoke needs at least one command")
 
 // CommandRequest is one command of an [Interaction.InvokeBatch]: the
@@ -54,8 +54,8 @@ func (r CommandRequest) Path() im.ConcreteCommandPath {
 // The commands go in batches of at most maxPaths (the peer's
 // MaxPathsPerInvoke; at least 1), each on an exchange of its own, the
 // batches in parallel — matter.js ClientInteraction.invoke and
-// #invokeWithSplitting (packages/protocol/src/action/client/ClientInteraction.ts:654-737
-// at db021da0; a batch size below one is an error, :662-664). A batch of
+// #invokeWithSplitting (packages/protocol/src/action/client/ClientInteraction.ts:675-746
+// at db91886c; a batch size below one is an error, :662-664). A batch of
 // several commands numbers them with a CommandRef and matches the
 // responses by it; a batch of one sends no CommandRef and takes the
 // responses by position (:510-517); a response for no command of the batch

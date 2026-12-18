@@ -62,7 +62,7 @@ const (
 // rest are not used and the lookup counts as incomplete — not cached (so
 // each lookup costs the bound's downloads again), logged once (review II,
 // R2-P6-bound-1905; an Ahead-of-matter.js row: matter.js downloads every
-// point, DclCertificateService.ts:1575-1579, :1587-1596 at db021da0). The
+// point, DclCertificateService.ts:1575-1579, :1587-1596 at db91886c). The
 // value 64 is this module's judgement, not a measured figure: an issuer may
 // partition its revocations over several CRLs (§6.2.6.1), and 64 is meant
 // to sit above any such partition.
@@ -406,7 +406,7 @@ const maxCRLSize = 1 << 20
 // matter.js fetches it without a scheme check (:1639-1641), and the
 // schema text it carries reads "All URLs SHALL use either the http or
 // https scheme" (packages/types/src/dcl/device-attestation-revocation.ts:98-101
-// at db021da0); either way the destination is guarded
+// at db91886c); either way the destination is guarded
 // ([dcl.Client].AllowPrivateDestinations) and the CRL is authenticated by its
 // signature. The body is read up to the point's DataFileSize plus one
 // byte — a longer body then fails processRevocationPoint's size check —

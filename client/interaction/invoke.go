@@ -59,8 +59,8 @@ type InvokeOptions struct {
 	OmitFalseFlags bool
 	// BatchDuration is how long a single command waits for others to
 	// share its InvokeRequest — matter.js Invoke.batchDuration
-	// (packages/protocol/src/action/request/Invoke.ts:50 at db021da0);
-	// 0 is matter.js's default, Instant (ClientInteraction.ts:796): the
+	// (packages/protocol/src/action/request/Invoke.ts:51 at db91886c);
+	// 0 is matter.js's default, Instant (ClientInteraction.ts:805): the
 	// commands invoked concurrently. A queued batch flushes at the
 	// earliest deadline of its commands. Only [Interaction.Invoke] batches.
 	BatchDuration time.Duration
@@ -69,8 +69,8 @@ type InvokeOptions struct {
 	NoBatch bool
 	// InteractionModelRevision is the InvokeRequest's
 	// InteractionModelRevision — matter.js Invoke.Definition
-	// .interactionModelRevision (packages/protocol/src/action/request/Invoke.ts:189
-	// at db021da0); 0 is this module's [im.MatterInteractionModelRevision].
+	// .interactionModelRevision (packages/protocol/src/action/request/Invoke.ts:181
+	// at db91886c); 0 is this module's [im.MatterInteractionModelRevision].
 	// Any other revision sends the command on its own, as the batch
 	// request carries the default (ClientInteraction.ts:196-198).
 	InteractionModelRevision uint8
@@ -142,9 +142,9 @@ type Result struct {
 // ([CommandRequest.Path]), so path and payload cannot disagree. A nil req
 // is [ErrNoCommands].
 // Mirrors matter.js ClientInteraction.#invokeSingle
-// (ClientInteraction.ts:487-527) with InteractionClientMessenger
-// .sendInvokeCommand (interaction/InteractionMessenger.ts:1206-1253) at
-// db021da0:
+// (ClientInteraction.ts:505-545) with InteractionClientMessenger
+// .sendInvokeCommand (interaction/InteractionMessenger.ts:1262-1310) at
+// db91886c:
 //
 //   - a timed invoke first sends a TimedRequest and waits for its Success
 //     StatusResponse (:491-493, InteractionMessenger.ts:1440-1452);
@@ -208,8 +208,8 @@ func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, re
 // LargeMessage pointer is never written through, so the caller's options
 // stay as they were.
 //
-// Mirrors matter.js ClientInteraction.invoke (ClientInteraction.ts:716-719
-// at db021da0: "Copy instead of mutating the caller-owned request") with
+// Mirrors matter.js ClientInteraction.invoke (ClientInteraction.ts:725-728
+// at db91886c: "Copy instead of mutating the caller-owned request") with
 // inferLargeMessage (:111-127), which probes each command's schema for
 // effectiveQuality.largeMessage. matter.js skips a legacy command request,
 // which carries no model; here every command is named by its path, and a
@@ -254,8 +254,8 @@ func (o InvokeOptions) timedFor(invokes ...im.CommandInvocation) bool {
 // payload) — and returns the entries of every InvokeResponse chunk, none
 // for a suppressed response. It is the exchange of [Interaction.Invoke]
 // and of each batch of [Interaction.InvokeBatch]: matter.js
-// ClientInteraction.#invokeSingle (ClientInteraction.ts:487-649 at
-// db021da0) up to the decoding of its entries.
+// ClientInteraction.#invokeSingle (ClientInteraction.ts:505-670 at
+// db91886c) up to the decoding of its entries.
 func (c *Interaction) exchangeInvoke(ctx context.Context, invokes []im.CommandInvocation, opts InvokeOptions) ([]im.InvokeResponseEntry, error) {
 	m, ctx, err := c.begin(ctx, opts.exchangeOptions())
 	if err != nil {

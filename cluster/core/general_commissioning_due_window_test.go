@@ -141,11 +141,11 @@ func TestGencomm_CommissioningCompleteOnADueWindowCommitsNothing(t *testing.T) {
 // every new PASE session arms the fail-safe for 60 s — a fresh one when
 // none is armed, and the one a PASE session armed is re-armed to 60 s from
 // now (matter.js GeneralCommissioningServer.ts #handleAddedPaseSessions →
-// #armFailSafe → failsafeContext.extend at db021da0) — while a fail-safe
+// #armFailSafe → failsafeContext.extend at db91886c) — while a fail-safe
 // an administrator armed over CASE is left as it is (extend refuses
 // another fabric). Check and arm are one step. The re-arm keeps the
 // Breadcrumb, as matter.js re-arms with the current one
-// (GeneralCommissioningServer.ts:65, :117-119 at db021da0).
+// (GeneralCommissioningServer.ts:66, :117-119 at db91886c).
 func TestGencomm_PASEAutoArmReArmsThePASEFailSafe(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

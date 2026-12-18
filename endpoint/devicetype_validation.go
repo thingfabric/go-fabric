@@ -391,7 +391,7 @@ type DeviceTypeVerdict struct {
 	// apart from Fresh: what matter.js logs at debug level as "does not
 	// meet requirements that device types of its node assert at the Root"
 	// and never refuses (DeviceTypeConformanceService.ts:401, :433-442 at
-	// db021da0).
+	// db91886c).
 	FreshAssertedAtRoot []DeviceTypeViolation
 }
 
@@ -445,7 +445,7 @@ func (v *DeviceTypeValidator) Mode() DeviceTypeValidationMode { return v.mode }
 // A violation flagged [DeviceTypeViolation].AssertedAtRoot is never
 // refused and is reported apart, in FreshAssertedAtRoot; once it binds it
 // is fresh again (DeviceTypeConformanceService.ts:401, :433-442, :479-494
-// at db021da0).
+// at db91886c).
 //
 // A refusal returns a *DeviceTypeConformanceError with the refused
 // endpoints' new violations and records nothing, so the next validation
@@ -455,7 +455,7 @@ func (v *DeviceTypeValidator) Mode() DeviceTypeValidationMode { return v.mode }
 // unimplemented is still reported, once.
 //
 // Mirrors packages/node/src/node/server/DeviceTypeConformanceService.ts at
-// 862ad75f: #validate (:384-454, refusal only where refuse holds, atomic for
+// db91886c: #validate (:384-454, refusal only where refuse holds, atomic for
 // a construction pass), constructed (:159-173, an addition judged with
 // refusal over #affectedBy :525-619), the runtime triggers judged with
 // `{ refuse: false }` (:295, :335-338). matter.js logs a singleton a
@@ -508,7 +508,7 @@ func (v *DeviceTypeValidator) judge(all []DeviceTypeViolation, shape treeShape) 
 		// A mandatory command left unimplemented is reported whatever the
 		// mode: matter.js warns of it when it constructs the behavior,
 		// which the device-type validation mode does not switch off
-		// (ValidatedElements.ts:154-180 report, :357-372 at db021da0).
+		// (ValidatedElements.ts:154-180 report, :357-372 at db91886c).
 		var verdict DeviceTypeVerdict
 		reported := map[datatype.EndpointNumber]map[string]bool{}
 		for i := range all {

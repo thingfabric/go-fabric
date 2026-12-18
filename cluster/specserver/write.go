@@ -127,8 +127,8 @@ func (i *Elements) CheckValue(attrID datatype.AttributeID, value any, peers Sibl
 		return nil, spec.Errorf(contract.StatusUnsupportedAttribute, "%s: attribute 0x%04X is not defined", i.def.Name, attrID)
 	}
 	// The bits of a feature map are the feature selection itself, which a
-	// bit's conformance is judged against (state/validation/ValueValidator.ts:227-231 at
-	// db021da0).
+	// bit's conformance is judged against (state/validation/ValueValidator.ts:228-232 at
+	// db91886c).
 	scope := nameScope{peers: peers, bits: attrID != featureMapAttributeID}
 	return i.checkValueIn(a.Name, a.Type, a.Quality.Nullable, a.Constraint, specbase.Underlying(value), peers, scope)
 }
@@ -262,10 +262,10 @@ func enumUndefined(e *spec.Enum, v uint64) bool {
 // conformance says whether it may be set, never that it must be. The
 // refusal is CONSTRAINT_ERROR ([ErrConformance]), matter.js's
 // ConformanceError. Mirrors matter.js
-// packages/node/src/behavior/state/validation/ValueValidator.ts:198-305
+// packages/node/src/behavior/state/validation/ValueValidator.ts:199-304
 // (createBitmapValidator, the per-member conformance from
 // astToFunction(field, supervisor, { refusalOnly: true })) and
-// conformance-compiler.ts:74-185 (refusalOnly) at db021da0.
+// conformance-compiler.ts:73-184 (refusalOnly) at db91886c.
 func (i *Elements) checkBitConformance(name string, b *spec.Bitmap, n uint64) error {
 	c := &confCompiler{inst: i}
 	for mi := range b.Members {
@@ -365,7 +365,7 @@ func (i *Elements) checkList(name string, t spec.Type, c spec.Constraint, value 
 		// The list's own constraint, then its entries: each error to
 		// scope.reject (matter.js
 		// packages/node/src/behavior/state/validation/ValueValidator.ts:500-508,
-		// the entries :481-493, at b25ed960).
+		// the entries :481-493, at db91886c).
 		if err := scope.reject(spec.Errorf(contract.StatusConstraintError, "%s: %s length %d violates %q", i.def.Name, name, rv.Len(), c.Text)); err != nil {
 			return err
 		}
@@ -636,7 +636,7 @@ func (i *Elements) resolveName(ref string, peers Siblings) (any, bool) {
 	// attribute by its first segment and a field of its value by each
 	// further one. Mirrors matter.js
 	// packages/node/src/behavior/state/managed/NameResolver.ts:107-131 at
-	// db021da0 (resolveQualifiedName); an unresolved field admits every
+	// db91886c (resolveQualifiedName); an unresolved field admits every
 	// value, as an unresolved bound does. Such a bound was never resolved.
 	segments := strings.Split(ref, ".")
 	a := i.def.AttributeByName(segments[0])

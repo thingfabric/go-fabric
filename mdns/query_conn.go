@@ -125,7 +125,7 @@ type DNSMessage struct {
 // dropped and the others kept; the message fails when its header, a
 // question or a record's name, fixed fields or length do not parse.
 // Mirrors matter.js packages/general/src/codec/DnsCodec.ts:265-289 at
-// db021da0 (decodeRecord: the reader stands after the record before its
+// db91886c (decodeRecord: the reader stands after the record before its
 // value is decoded, so "a record we cannot read costs only itself") and
 // :216-253 (decode, undefined on any other failure).
 func ParseDNSMessage(msg []byte) (DNSMessage, error) {
@@ -229,7 +229,7 @@ const MaxMessageSize = 1232
 // and answers past the limit spill into follow-up messages without the
 // questions, every message but the last flagged truncated (RFC 6762
 // §7.2). Mirrors matter.js
-// packages/general/src/net/dns-sd/MdnsSocket.ts:121-229 at db021da0 (send)
+// packages/general/src/net/dns-sd/MdnsSocket.ts:140-249 at db91886c (send)
 // and :235-265 (#splitQueries).
 func PackDNSQueries(questions []DNSQuestion, knownAnswers []DNSRecord) ([][]byte, error) {
 	msgOf := func(qs []dns.Question, rrs []dns.RR, truncated bool) *dns.Msg {

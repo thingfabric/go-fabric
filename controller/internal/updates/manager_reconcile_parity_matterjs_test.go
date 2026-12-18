@@ -33,7 +33,7 @@ import (
 )
 
 // The queue, consent and offer rules of matter.js's SoftwareUpdateManager
-// at b25ed960 (decision 292, wave P5-A) — OtaTest
+// at db91886c (decision 292, wave P5-A) — OtaTest
 // (packages/node/test/behaviors/ota/OtaTest.ts at db91886c), ported by
 // meaning on the manager rig, whose node seam is OtaTest's device
 // (initSiteWithoutTestImages: the test product at version 0).
@@ -109,7 +109,7 @@ func testTarget(version uint32) softwareupdate.Target {
 }
 
 // TestManagerOfferParity ports the offer rows of updateExistsFor
-// (SoftwareUpdateManager.ts:657-715 at b25ed960): the consented version
+// (SoftwareUpdateManager.ts:657-715 at db91886c): the consented version
 // exactly (:698-699), else the newest candidate when the consent may be
 // delegated (:700, mayDelegateConsentTo :638-647), else nothing.
 func TestManagerOfferParity(t *testing.T) {
@@ -149,7 +149,7 @@ func TestManagerOfferParity(t *testing.T) {
 			t.Fatalf("offer %+v %v, want version 1", d, ok)
 		}
 	})
-	// DclOtaUpdateService.ts:59, :394-407 at b25ed960: on equal versions
+	// DclOtaUpdateService.ts:59, :394-407 at db91886c: on equal versions
 	// local, then test, then prod.
 	t.Run("offers a stored local image before a prod image of the same version", func(t *testing.T) {
 		t.Parallel()
@@ -389,7 +389,7 @@ func TestManagerFailedUpdateParity(t *testing.T) {
 
 // TestManagerQueueEndsParity ports how entries leave the queue: the node
 // gone (#dequeueIfGone, #forgetPeer, SoftwareUpdateManager.ts:312-342,
-// :1342-1353 at b25ed960) and an update done while a consent for a higher
+// :1342-1353 at db91886c) and an update done while a consent for a higher
 // version waits (#completeUpdate :1120-1140).
 func TestManagerQueueEndsParity(t *testing.T) {
 	t.Parallel()
@@ -434,10 +434,10 @@ func TestManagerQueueEndsParity(t *testing.T) {
 	})
 }
 
-// TestManagerScriptedDiscontinueParity is F-b25ed960-C3: a scripted
+// TestManagerScriptedDiscontinueParity is F-db91886c-C3: a scripted
 // Discontinue removes the consent of the version the token applies
 // (appliedVersionOf) only when there is one, and the provider answers by
-// its apply table (InProcessControllerAdapter.ts:759-772 at b25ed960).
+// its apply table (InProcessControllerAdapter.ts:763-776 at db91886c).
 func TestManagerScriptedDiscontinueParity(t *testing.T) {
 	t.Parallel()
 	t.Run("proceeds with a scripted Discontinue under an unknown token for a version above 0", func(t *testing.T) {
@@ -472,7 +472,7 @@ func TestManagerScriptedDiscontinueParity(t *testing.T) {
 }
 
 // TestManagerCloseAbortsTheAnnouncement ports #stopAnnouncements
-// (SoftwareUpdateManager.ts:1446-1453 at b25ed960, called by
+// (SoftwareUpdateManager.ts:1446-1453 at db91886c, called by
 // #nodeGoingOffline :296-310): an announcement the node never answers is
 // aborted when the manager goes offline, so Close does not wait for it.
 func TestManagerCloseAbortsTheAnnouncement(t *testing.T) {
@@ -742,7 +742,7 @@ func TestManagerApplyOfTheTokenParity(t *testing.T) {
 }
 
 // TestManagerQueuePhasesParity ports OtaTest's cases of the queue's phases
-// (OtaTest.ts at b25ed960; SoftwareUpdateManager.ts:87-145, :1295-1415).
+// (OtaTest.ts at db91886c; SoftwareUpdateManager.ts:87-145, :1295-1415).
 func TestManagerQueuePhasesParity(t *testing.T) {
 	t.Parallel()
 	// OtaTest.ts:1610
@@ -938,7 +938,7 @@ func TestManagerQueuePhasesParity(t *testing.T) {
 	})
 	// Go-titled: a failed update is not announced again (#failUpdate,
 	// #triggerQueuedUpdate; SoftwareUpdateManager.ts:1142-1174, :1332-1334 at
-	// b25ed960), and an announcement that fails waits as queued and is
+	// db91886c), and an announcement that fails waits as queued and is
 	// announced again by the periodic queue run (:1404-1414, :1296-1300).
 	t.Run("does not announce a failed update again", func(t *testing.T) {
 		t.Parallel()
@@ -977,7 +977,7 @@ func TestManagerQueuePhasesParity(t *testing.T) {
 	})
 	// Go-titled: an announcement the node does not answer is aborted after
 	// OTA_PROGRESS_TIMEOUT and the entry waits as queued
-	// (SoftwareUpdateManager.ts:1389-1391, :1404-1414 at b25ed960).
+	// (SoftwareUpdateManager.ts:1389-1391, :1404-1414 at db91886c).
 	t.Run("aborts an announcement the node does not answer within the progress timeout", func(t *testing.T) {
 		t.Parallel()
 		r := newManagerRig(t, nil)
@@ -1163,7 +1163,7 @@ func TestManagerBDXCancelOfRemovedConsentsParity(t *testing.T) {
 
 // TestManagerRemovedConsentDisarmsParity ports "stops the fast
 // resubscription of a node whose update underway is cancelled by removing
-// its consent" (OtaTest.ts:6187 at b25ed960; removeConsent :1707): the
+// its consent" (OtaTest.ts:6187 at db91886c; removeConsent :1707): the
 // node's reboot arming is lifted, so its return deadline gives nothing up.
 func TestManagerRemovedConsentDisarmsParity(t *testing.T) {
 	t.Parallel()
@@ -1491,7 +1491,7 @@ func TestManagerForceRunsTheQueueFirstParity(t *testing.T) {
 
 // TestManagerErrNoNodeIsNotApplicable (F3; C-24): matter.js throws one
 // OtaUpdateError for an address no node has and for a node not applicable
-// (SoftwareUpdateManager.ts:1486-1489, :1574-1578 at b25ed960).
+// (SoftwareUpdateManager.ts:1486-1489, :1574-1578 at db91886c).
 func TestManagerErrNoNodeIsNotApplicable(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)

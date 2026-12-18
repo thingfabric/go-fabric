@@ -1041,8 +1041,8 @@ type Host interface {
 	// setpoints reach the Sink before they are stored, so the Sink must
 	// not call back into the server. Set of ActivePresetHandle sets the
 	// handle alone. The activation is matter.js's setActivePresetRequest
-	// called by the application, ThermostatServer.ts:551-553 with :523-538
-	// and :556-567 at b25ed960; the refusal without the feature and the
+	// called by the application, ThermostatServer.ts:543-545 with :523-538
+	// and :556-567 at db91886c; the refusal without the feature and the
 	// Sink order are this module's.
 	ActivatePreset(ctx context.Context, handle []byte) error
 	// SetLocalTemperatureChangeThreshold changes the smallest change of
@@ -1051,8 +1051,8 @@ type Host interface {
 	// LTNE) a value of 0 or below is refused and the threshold kept; a
 	// change waiting for the end of the 60 s window is judged against
 	// the new threshold. matter.js's localTemperatureChangeThreshold
-	// state, checked on every change, ThermostatServer.ts:2195-2196 and
-	// :2202-2208 at b25ed960.
+	// state, checked on every change, ThermostatServer.ts:2187-2188 and
+	// :2202-2208 at db91886c.
 	SetLocalTemperatureChangeThreshold(threshold int16) error
 }
 

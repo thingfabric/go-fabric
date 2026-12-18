@@ -26,7 +26,7 @@ type FabricResolver interface {
 	// FabricForDestination returns the first fabric one of whose
 	// candidate destination ids equals destinationID for initiatorRandom,
 	// false for none — matter.js FabricManager.findFabricFromDestinationId
-	// (packages/protocol/src/fabric/FabricManager.ts:325-353 at db021da0).
+	// (packages/protocol/src/fabric/FabricManager.ts:354-382 at db91886c).
 	// A fabric being deleted is not returned: matter.js throws
 	// FabricNotFoundError for it (:331-333) as for no match (:352).
 	FabricForDestination(destinationID [32]byte, initiatorRandom [sigma.RandomSize]byte) (Fabric, bool)
@@ -78,7 +78,7 @@ type CASEServerConfig struct {
 	// OnSession is called with every session the responder established
 	// and its fabric index, as its establishment completes — matter.js's
 	// session joins SessionManager.sessions on its established event
-	// (SessionManager.ts:1274-1280 at b25ed960; CaseServer no longer adds
+	// (SessionManager.ts:1274-1280 at db91886c; CaseServer no longer adds
 	// it), the establishment completed at CaseServer.ts:206 (resumed, once
 	// the initiator's Success arrived) or :331 (full, at the first
 	// transmission of our Success, before its acknowledgement is awaited)
@@ -86,7 +86,7 @@ type CASEServerConfig struct {
 	// (packages/protocol/src/peer/PeerSet.ts:104-110). It runs inside the
 	// establishment, before the per-peer cap's eviction the establishment
 	// sets off, so no effect of an establishment is observable before the
-	// session is handed over (F-b25ed960-44); it must not block on the
+	// session is handed over (F-db91886c-44); it must not block on the
 	// session's own handshake. It runs before the record is saved, as
 	// matter.js saves it after (:216-217, :356-357). Nil ignores it.
 	OnSession func(s *exchange.Session, fabricIndex datatype.FabricIndex)
@@ -161,7 +161,7 @@ func NewCASEServer(mgr *exchange.Manager, cfg CASEServerConfig) (*CASEServer, er
 // claim takes random for a Sigma1 about to be checked, false when a Sigma1
 // with it is being checked or started a handshake within
 // [seenSigma1Lifetime]. A Sigma1 is fresh for its initiator: each
-// handshake draws a new random (matter.js CaseClient.ts:120 at db021da0,
+// handshake draws a new random (matter.js CaseClient.ts:120 at db91886c,
 // connectedhomeip CASESession.cpp:750-752 at 6170af84), and a retransmission
 // rides the session it came on, whose duplicate detection answers it. So
 // a repeat under another source node id is a copy, and the work of a
@@ -263,7 +263,7 @@ func (c *CASEServer) Close() {
 
 // Serve answers the CASE handshake the peer opened on x with first, its
 // Sigma1. It is the responder's exchange.ProtocolHandler. Mirrors matter.js
-// CaseServer.onNewExchange (CaseServer.ts:62-102 at b25ed960): the handshake; on an
+// CaseServer.onNewExchange (CaseServer.ts:62-102 at db91886c): the handshake; on an
 // error a StatusReport unless the exchange counts as closed or a message
 // we sent is unacknowledged (:84-88) — NoSharedTrustRoots when no fabric
 // matched (:90-92), nothing when the peer reported the failure itself or
@@ -448,7 +448,7 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 }
 
 // resume is CaseServer.#resume after the MIC check (CaseServer.ts:150-220
-// at b25ed960): the session from the record, registered establishing
+// at db91886c): the session from the record, registered establishing
 // (:174-190); Sigma2_Resume with a fresh resumption id, our session id and
 // parameters (:192-202); the initiator's Success awaited and the session's
 // establishment completed then (:204-206) — a session closed during the
@@ -500,7 +500,7 @@ func (c *CASEServer) resume(ctx context.Context, x *exchange.Exchange, fabrics *
 		s.Close()
 		return err
 	}
-	// Handed over inside the establishment (F-b25ed960-44).
+	// Handed over inside the establishment (F-db91886c-44).
 	if err := c.completeEstablishmentOf(s, fabric); err != nil {
 		s.Close()
 		return err
@@ -511,7 +511,7 @@ func (c *CASEServer) resume(ctx context.Context, x *exchange.Exchange, fabrics *
 	return nil
 }
 
-// full is CaseServer.#generateSigma2 (CaseServer.ts:222-360 at b25ed960)
+// full is CaseServer.#generateSigma2 (CaseServer.ts:222-360 at db91886c)
 // around secure/sigma's crypto: Sigma2 sent, Sigma3 read and verified (a
 // fabric id mismatch is UnexpectedData, :303-305, an InvalidParam), the
 // session registered establishing (:309-327), Success sent with the
@@ -605,7 +605,7 @@ func (c *CASEServer) full(ctx context.Context, x *exchange.Exchange, responder *
 var errClosedBeforeEstablished = fmt.Errorf("%w before its establishment completed", exchange.ErrSessionClosed)
 
 // newEstablishingSession registers the responder session establishing
-// (CaseServer.ts:177-190, :314-327 at b25ed960, establishing: true).
+// (CaseServer.ts:177-190, :314-327 at db91886c, establishing: true).
 func (c *CASEServer) newEstablishingSession(cfg exchange.SecureSessionConfig) (*exchange.Session, error) {
 	return newEstablishingSecureSession(c.mgr, cfg)
 }
@@ -614,7 +614,7 @@ func (c *CASEServer) newEstablishingSession(cfg exchange.SecureSessionConfig) (*
 // that closed during its handshake, and hands s over in the call that
 // establishes it ([CASEServer.handOver]) — before the per-peer cap's
 // eviction the establishment sets off, so the peer holds every established
-// session (F-b25ed960-44); a session established already was handed over
+// session (F-db91886c-44); a session established already was handed over
 // then. Mirrors matter.js CaseServer.ts:367-376 at db91886c
 // (completeEstablishmentOf).
 func (c *CASEServer) completeEstablishmentOf(s *exchange.Session, fabric Fabric) error {
@@ -635,7 +635,7 @@ func (c *CASEServer) handOver(s *exchange.Session, fabric Fabric) {
 }
 
 // established logs the session and saves its record — the save of
-// CaseServer.ts:217 and :357 at b25ed960, a failure only logged as the CASE
+// CaseServer.ts:217 and :357 at db91886c, a failure only logged as the CASE
 // client logs it (CaseClient.ts:369-381). The session was handed over
 // already ([CASEServer.handOver]).
 func (c *CASEServer) established(ctx context.Context, s *exchange.Session, fabric Fabric, rec ResumptionRecord) {

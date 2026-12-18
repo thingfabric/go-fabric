@@ -5,7 +5,7 @@ package bridge
 
 // An attribute change and an event that are due together reach the
 // subscriber in one ReportData: matter.js
-// packages/node/src/node/server/ServerSubscription.ts:539-555 at db021da0
+// packages/node/src/node/server/ServerSubscription.ts:543-560 at db91886c
 // (#sendUpdate takes the attribute filter and the events' minimum number
 // in one pass and calls #sendUpdateMessage once) and :860-887, :926-936
 // (#iterateDataUpdate yields the attributes, then the events, into one

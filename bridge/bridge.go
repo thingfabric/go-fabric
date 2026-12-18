@@ -923,7 +923,7 @@ func isNilPort(port any) bool {
 // after another and excepts none, the invoking one included —
 // Fabric.ts:459-463 at db91886c, each one's shutdown logic awaited at
 // packages/protocol/src/session/Session.ts:313). Mirrors matter.js
-// packages/protocol/src/fabric/Fabric.ts:456-466 at b25ed960 `leave`: the
+// packages/protocol/src/fabric/Fabric.ts:456-466 at db91886c `leave`: the
 // leaving event (BasicInformationServer's Leave, BasicInformationServer.ts:175,
 // :186-188), then every session of the fabric runs closeSubscriptions
 // with a flush (NodeSession.ts:383-395, closeSubscriptions). The fabric's
@@ -933,7 +933,7 @@ func isNilPort(port any) bool {
 // waits for the peer's StatusResponse before the flush returns, as the
 // matter.js flush awaits its update (ServerSubscription.ts:773-783,
 // #flush) — within 500 ms, as matter.js's closed subscription waits
-// (InteractionMessenger.ts:844 at b25ed960) — so the CloseSession that
+// (InteractionMessenger.ts:845 at db91886c) — so the CloseSession that
 // follows cannot overtake the report. A refused flush report terminates
 // the subscription ([Bridge.closeRefusedFlush]).
 // Needs the subscription manager attached; without it there is nothing
@@ -972,7 +972,7 @@ func (b *Bridge) EmitFabricLeavingContext(ctx context.Context, fabricIndex datat
 // `initiateClose` — a session without active exchanges closes at once and
 // its close emits gracefulClose (NodeSession.ts:438-448, :485-496 at db91886c), which the
 // ExchangeManager answers with a CloseSession on a fresh exchange
-// (ExchangeManager.ts:767, :790-800 at b25ed960 #sendCloseSession); a session
+// (ExchangeManager.ts:767, :790-800 at db91886c #sendCloseSession); a session
 // with active exchanges — the invoking one among them — defers its close
 // until they end (NodeSession.ts:443-446, :455-463; Session.ts:315-317 at db91886c).
 // `delete` → `#closeSessions` (Fabric.ts:473-497) then force-closes what is
@@ -1017,7 +1017,7 @@ func (b *Bridge) EmitFabricRemoved(ctx context.Context, fabricIndex datatype.Fab
 // db91886c `replaced(currentExchange)` (OperationalCredentialsServer.ts:374):
 // each session of the fabric runs `initiateClose`, whose close emits
 // gracefulClose and so a CloseSession (NodeSession.ts:438-448, :485-496 at db91886c;
-// ExchangeManager.ts:767, :790-800 at b25ed960), before `initiateForceClose`. The
+// ExchangeManager.ts:767, :790-800 at db91886c), before `initiateForceClose`. The
 // invoking session is kept open here, where matter.js closes it after its
 // exchange without a CloseSession (the force close marks it peer-lost,
 // NodeSession.ts:450-453 at db91886c, and spares the invoking exchange,

@@ -18,7 +18,7 @@ import (
 // TestPin_AddNOC_LengthCap pins that AddNOC refuses NOC and ICAC payloads
 // larger than 400 bytes with the IM status ConstraintError, before the TLV
 // decoder sees them: NocValue and IcacValue carry "max 400" in the model
-// (matter.js db021da0 packages/model/src/standard/elements/
+// (matter.js db91886c packages/model/src/standard/elements/
 // operational-credentials.element.ts:96-97), which matter.js's request
 // validation enforces before addNoc runs
 // (packages/protocol/src/action/server/CommandInvokeResponse.ts:484-486).
@@ -94,12 +94,12 @@ func TestPin_AddNOC_LengthCap(t *testing.T) {
 
 // TestAddNOCRequestLengthsAreJudgedBeforeTheHandler holds that AddNOC's
 // length constraints (IpkValue "16", NocValue and IcacValue "max 400",
-// operational-credentials.element.ts:96-98 at db021da0) are judged before
+// operational-credentials.element.ts:96-98 at db91886c) are judged before
 // the handler's own checks: matter.js validates the request against its
 // schema before the invoker runs (packages/protocol/src/action/server/
-// CommandInvokeResponse.ts:484-487 at db021da0), so a request that also
+// CommandInvokeResponse.ts:484-487 at db91886c), so a request that also
 // names a reserved AdminVendorId (the handler's first check,
-// OperationalCredentialsServer.ts:217-222) or arrives without an armed
+// OperationalCredentialsServer.ts:218-223) or arrives without an armed
 // fail-safe answers CONSTRAINT_ERROR.
 func TestAddNOCRequestLengthsAreJudgedBeforeTheHandler(t *testing.T) {
 	t.Parallel()

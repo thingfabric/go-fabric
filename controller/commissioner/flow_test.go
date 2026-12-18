@@ -215,8 +215,8 @@ func TestFlowCumulativeTimeout(t *testing.T) {
 
 // TestFlowErrorClasses: a CommissioningError disarms and is returned as
 // is; an IM status error disarms and is repacked as a CommissioningError;
-// any other error disarms and is returned as is (ControllerCommissioningFlow.ts:439-454
-// at b25ed960, #4928); a recoverable error is logged and the next step
+// any other error disarms and is returned as is (ControllerCommissioningFlow.ts:468-493
+// at db91886c, #4928); a recoverable error is logged and the next step
 // runs (:430-437); Stop ends the loop (:425-427).
 func TestFlowErrorClasses(t *testing.T) {
 	t.Parallel()
@@ -480,8 +480,8 @@ func armRequest(req imRequest) (uint16, bool) {
 // src/controller/AutoCommissioner.cpp:465-468); here nothing is sent
 // before the first ArmFailSafe is started. A device without a fail-safe
 // answers ArmFailSafe(0) with success and no effect (matter.js
-// packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:96-98
-// at db021da0).
+// packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:97-99
+// at db91886c).
 func TestFlowDisarmsFailsafeStartedNotAnswered(t *testing.T) {
 	t.Parallel()
 	info := gencomm.BasicCommissioningInfo{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 900}

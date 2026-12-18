@@ -143,8 +143,8 @@ func TestWiFiNetworkCommissioningAttributes(t *testing.T) {
 // TestWiFiInterfaceEnabledDataVersionAdvancesOnlyOnAChange: a write or a
 // restore of InterfaceEnabled that leaves the value as it is leaves the
 // DataVersion; one that changes it advances it once. Mirrors matter.js
-// packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 and
-// :1476-1480 at db021da0 (#noteIfChanged returns for an equal value; the
+// packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 and
+// :1476-1480 at db91886c (#noteIfChanged returns for an equal value; the
 // version advances only when the commit changed something), as the
 // Ethernet server does.
 func TestWiFiInterfaceEnabledDataVersionAdvancesOnlyOnAChange(t *testing.T) {

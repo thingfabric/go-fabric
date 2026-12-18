@@ -17,7 +17,7 @@ import (
 )
 
 // A port of matter.js packages/node/test/behavior/system/icd/IcdClientTest.ts
-// at 862ad75f, the operation cases whose outcome a Go test observes
+// at db91886c, the operation cases whose outcome a Go test observes
 // without matter.js's transaction model: a forget begun by a Check-In
 // listener (:1285-1304), unregister() over a key refresh waiting for its
 // response (:1404-1429), the registration operations joined, refused and
