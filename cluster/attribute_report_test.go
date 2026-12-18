@@ -54,10 +54,10 @@ func TestQuieterReportsAtOnceWhenTheClockMovedBack(t *testing.T) {
 	earlier := clocktest.New(time.Unix(1000, 0))
 	clk := &switchable{Fake: later}
 	reports := 0
-	q := &cluster.Quieter{Report: func() { reports++ }, Clock: clk}
-	q.Changed(false, false) // the first: at once, at 2000 s
-	clk.Fake = earlier      // the clock moves back by 1000 s
-	q.Changed(false, false)
+	q := &cluster.Quieter{Report: func(context.Context) { reports++ }, Clock: clk}
+	q.Changed(context.Background(), false, false) // the first: at once, at 2000 s
+	clk.Fake = earlier                            // the clock moves back by 1000 s
+	q.Changed(context.Background(), false, false)
 	if reports != 2 {
 		t.Errorf("%d reports, want 2: the change after the clock moved back at once", reports)
 	}

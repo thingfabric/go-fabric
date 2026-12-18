@@ -531,12 +531,18 @@ func builtinMeasurementKinds() map[MeasurementClass]MeasurementKind {
 //
 // Units are the ones the host reports, converted at the cluster boundary:
 // watts, volts, milliamperes, hertz, watt-hours.
+//
+// The five readings are provider reads: the cluster server calls them while
+// it answers a read, under the request's ctx with its cancellation and the
+// reading subject (an [InternalSubject] for a local read), so a host that
+// answers with I/O stops when the reader has gone. HasEnergy is read at
+// assembly and takes none.
 type ElectricalReadings interface {
-	ActivePower() (value float64, observed bool)
-	Voltage() (value float64, observed bool)
-	Current() (value float64, observed bool)
-	Frequency() (value float64, observed bool)
-	Energy() (value float64, observed bool)
+	ActivePower(ctx context.Context) (value float64, observed bool)
+	Voltage(ctx context.Context) (value float64, observed bool)
+	Current(ctx context.Context) (value float64, observed bool)
+	Frequency(ctx context.Context) (value float64, observed bool)
+	Energy(ctx context.Context) (value float64, observed bool)
 
 	// HasEnergy reports whether the source carries an energy counter at all.
 	// The cluster layer decides the endpoint's ServerList from this, never
@@ -585,9 +591,13 @@ type MeasurementSource interface {
 //
 // Unit conversion to the Matter wire scale is done by the cluster
 // server, not the model — the model's unit is the canonical one.
+//
+// MatterFloatValue is a provider read: the cluster server calls it while it
+// answers a read, under the request's ctx with its cancellation and the
+// reading subject (an [InternalSubject] for a local read).
 type FloatMeasurementSource interface {
 	MeasurementSource
-	MatterFloatValue() (value float64, observed bool)
+	MatterFloatValue(ctx context.Context) (value float64, observed bool)
 }
 
 // BoolMeasurementSource is the typed read surface for boolean
@@ -603,9 +613,13 @@ type FloatMeasurementSource interface {
 // on the host side chose the parameter set so
 // the boolean polarity matches Matter's expectation; cluster servers
 // therefore pass the value through verbatim.
+//
+// MatterBoolValue is a provider read, as [FloatMeasurementSource]'s
+// MatterFloatValue is: under the request's ctx with its cancellation and
+// the reading subject.
 type BoolMeasurementSource interface {
 	MeasurementSource
-	MatterBoolValue() (value, observed bool)
+	MatterBoolValue(ctx context.Context) (value, observed bool)
 }
 
 // OccupancyDetector is a sensing technology of an occupancy sensor, one
@@ -776,8 +790,12 @@ type ConcentrationReadings struct {
 // [ConcentrationSelectionSource] that supplies its [ConcentrationReadings].
 // A source that selects Level, Peak or Average without it reads Unknown
 // and null.
+//
+// MatterConcentrationReadings is a provider read, as
+// [FloatMeasurementSource]'s MatterFloatValue is: under the request's ctx
+// with its cancellation and the reading subject.
 type ConcentrationReadingsSource interface {
-	MatterConcentrationReadings() ConcentrationReadings
+	MatterConcentrationReadings(ctx context.Context) ConcentrationReadings
 }
 
 // ChangeNotifier is the push-side complement to the read-side

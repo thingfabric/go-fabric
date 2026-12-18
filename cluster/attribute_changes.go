@@ -127,6 +127,8 @@ func (c *AttributeChanges) ReportFrom(ctx context.Context, origin contract.Origi
 // when reports, outside the lock, in registration order, under ctx
 // without its cancellation and deadline — the one place the module strips
 // them for a change's listeners (concept v15 §D).
+//
+//nolint:contextcheck // a nil ctx is the background one; any other is inherited, its cancellation stripped
 func (c *AttributeChanges) notify(ctx context.Context, origin contract.Origin, attrIDs []datatype.AttributeID, changes, reports bool) {
 	if len(attrIDs) == 0 {
 		return
@@ -205,8 +207,14 @@ const QuietMinimumInterval = time.Second
 // the two clocks.
 type Quieter struct {
 	// Report is called, outside the throttle's lock, when a report goes
-	// out.
-	Report func()
+	// out, with the context of the latest change it reports: the one the
+	// last [Quieter.Changed] before the report was given, its cancellation
+	// stripped ([context.WithoutCancel]) — a deferred report goes out after
+	// the request that changed the value may have ended, under the values it
+	// carried, as matter.js's quiet emit carries the change's ActionContext
+	// (packages/node/src/behavior/state/managed/Datasource.ts:1702-1708 at
+	// db91886c: the change's params are [newval, oldval, session]).
+	Report func(ctx context.Context)
 	// Clock is the throttle's time source; nil is [clock.System].
 	Clock clock.Clock
 	// Interval is the minimum time between two reports; zero is
@@ -217,8 +225,9 @@ type Quieter struct {
 	// at db91886c). Set before the first change.
 	Interval time.Duration
 
-	// mu guards gen, lastEmit, pending and timer.
+	// mu guards ctx, gen, lastEmit, pending and timer.
 	mu       sync.Mutex
+	ctx      context.Context // the latest change's, cancellation stripped
 	lastEmit time.Time
 	pending  bool
 	timer    func() bool // stops the armed deferred report
@@ -226,17 +235,28 @@ type Quieter struct {
 }
 
 // Changed reports one change of the attribute from wasNull to isNull (the
-// nullness of the old and new value); the caller has already stored the
-// new value and calls this only for an actual change.
-func (q *Quieter) Changed(wasNull, isNull bool) {
+// nullness of the old and new value) under ctx, the change's context; the
+// caller has already stored the new value and calls this only for an
+// actual change. The report that carries the change — at once or deferred —
+// goes out under ctx without its cancellation; a later change held back
+// with it replaces it, as its value replaces the value. A nil ctx is
+// [context.Background].
+//
+//nolint:contextcheck // a nil ctx is the background one; any other is inherited, its cancellation stripped
+func (q *Quieter) Changed(ctx context.Context, wasNull, isNull bool) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	ctx = context.WithoutCancel(ctx)
 	q.mu.Lock()
+	q.ctx = ctx
 	now := q.now()
 	immediate := wasNull || isNull
 	interval := q.interval()
 	if immediate || q.lastEmit.IsZero() || q.lastEmit.Add(interval).Before(now) || now.Before(q.lastEmit) {
 		q.emitLocked(now)
 		q.mu.Unlock()
-		q.Report()
+		q.Report(ctx)
 		return
 	}
 	q.pending = true
@@ -251,16 +271,18 @@ func (q *Quieter) Changed(wasNull, isNull bool) {
 // EmitNow sends a report held back by the throttle at once, and nothing
 // when none is pending — matter.js QuietObservable.emitNow, which a
 // transition calls when it ends so the final value is reported without
-// waiting out the interval (Transitions.ts finish / cancel).
+// waiting out the interval (Transitions.ts finish / cancel). The report
+// goes out under the held-back change's context ([Quieter.Changed]).
 func (q *Quieter) EmitNow() {
 	q.mu.Lock()
 	if !q.pending {
 		q.mu.Unlock()
 		return
 	}
+	ctx := q.ctx
 	q.emitLocked(q.now())
 	q.mu.Unlock()
-	q.Report()
+	q.Report(ctx)
 }
 
 // flush sends the deferred report of timer gen, if that timer is still
@@ -276,9 +298,10 @@ func (q *Quieter) flush(gen uint64) {
 		q.mu.Unlock()
 		return
 	}
+	ctx := q.ctx
 	q.emitLocked(q.now())
 	q.mu.Unlock()
-	q.Report()
+	q.Report(ctx)
 }
 
 // Stop disarms a deferred report and drops the change it held back,
@@ -290,6 +313,7 @@ func (q *Quieter) Stop() {
 	defer q.mu.Unlock()
 	q.gen++
 	q.pending = false
+	q.ctx = nil
 	if q.timer != nil {
 		q.timer()
 		q.timer = nil

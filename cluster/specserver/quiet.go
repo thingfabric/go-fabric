@@ -18,11 +18,10 @@ import (
 // quietAttr is the report throttle of one quieter ("Q") attribute a
 // [Server] serves.
 type quietAttr struct {
+	// q carries the context of the change it reports next: the deferred
+	// report a timer sends goes out under it ([cluster.Quieter.Changed]),
+	// as the change's listeners were told under it.
 	q *cluster.Quieter
-	// ctx is the context of the change the throttle reports next — the
-	// deferred report a timer sends goes out under it, as the change's
-	// listeners were told under it; under Server.mu.
-	ctx context.Context
 	// origin is the origin of the change the throttle reports next, null
 	// whether the last value it saw was null, and computed whether that
 	// change is a Source-computed one ([Server.MarkQuietChanged]), whose
@@ -44,7 +43,7 @@ func (s *Server) initQuiet(clk clock.Clock) {
 			s.quiet = map[datatype.AttributeID]*quietAttr{}
 		}
 		qa := &quietAttr{}
-		qa.q = &cluster.Quieter{Clock: clk, Interval: a.QuietInterval, Report: func() { s.quietReport(id, qa) }}
+		qa.q = &cluster.Quieter{Clock: clk, Interval: a.QuietInterval, Report: func(ctx context.Context) { s.quietReport(ctx, id, qa) }}
 		s.quiet[id] = qa
 	}
 }
@@ -60,9 +59,9 @@ func (s *Server) initQuiet(clk clock.Clock) {
 // only (behavior/state/managed/Datasource.ts:679-688, :705-713); a stored
 // property's change advanced it at the commit, whatever its quality
 // (Datasource.ts:1446-1457).
-func (s *Server) quietReport(attrID datatype.AttributeID, qa *quietAttr) {
+func (s *Server) quietReport(ctx context.Context, attrID datatype.AttributeID, qa *quietAttr) {
 	s.mu.Lock()
-	origin, computed, ctx := qa.origin, qa.computed, qa.ctx
+	origin, computed := qa.origin, qa.computed
 	qa.computed = false
 	s.mu.Unlock()
 	if computed {
@@ -103,10 +102,10 @@ func (s *Server) markQuietChanged(ctx context.Context, tx *changetx.Tx, attrID d
 	v, _ := s.MatterRead(contract.WithSubject(ctx, contract.InternalSubject()), attrID)
 	s.mu.Lock()
 	wasNull := qa.null
-	qa.null, qa.origin, qa.computed, qa.ctx = v == nil, contract.OriginHostSet, true, ctx
+	qa.null, qa.origin, qa.computed = v == nil, contract.OriginHostSet, true
 	notify := func() {
 		s.changes.ChangedFrom(ctx, contract.OriginHostSet, attrID)
-		qa.q.Changed(wasNull, v == nil)
+		qa.q.Changed(ctx, wasNull, v == nil)
 	}
 	// Inside an open commit the change listeners learn of it once the
 	// write left its window, as of a Set there ([Server.MarkChanged]); its
@@ -119,7 +118,7 @@ func (s *Server) markQuietChanged(ctx context.Context, tx *changetx.Tx, attrID d
 	s.mu.Unlock()
 	if tx.Collects(&s.changes) {
 		tx.ChangedFrom(ctx, contract.OriginHostSet, attrID)
-		tx.After(func() { qa.q.Changed(wasNull, v == nil) })
+		tx.After(func() { qa.q.Changed(ctx, wasNull, v == nil) })
 		return nil
 	}
 	notify()

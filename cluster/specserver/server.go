@@ -1192,7 +1192,7 @@ func (s *Server) storeWith(ctx context.Context, tx *changetx.Tx, origin contract
 		changed = append(changed, id)
 		if qa := s.quiet[id]; qa != nil {
 			quiets[id] = quietChange{qa, !ok || old == nil, v == nil}
-			qa.null, qa.origin, qa.computed, qa.ctx = v == nil, origin, false, ctx
+			qa.null, qa.origin, qa.computed = v == nil, origin, false
 			continue
 		}
 		if a := s.def.Attribute(id); a != nil && a.Quality.ChangesOmitted {
@@ -1222,7 +1222,7 @@ func (s *Server) storeWith(ctx context.Context, tx *changetx.Tx, origin contract
 			}
 			for _, id := range changed {
 				if c, ok := quiets[id]; ok {
-					after(func() { c.qa.q.Changed(c.wasNull, c.isNull) })
+					after(func() { c.qa.q.Changed(ctx, c.wasNull, c.isNull) })
 				}
 			}
 		}

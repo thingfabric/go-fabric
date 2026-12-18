@@ -3,6 +3,8 @@
 
 package contract
 
+import "context"
+
 // Faults are the faults a node currently detects, as the root
 // GeneralDiagnostics cluster serves them: ActiveHardwareFaults,
 // ActiveRadioFaults and ActiveNetworkFaults, each a list of the cluster's
@@ -33,7 +35,12 @@ type Faults struct {
 // MatterActiveFaults takes, or synchronously while the node subscribes. A
 // notification that changes nothing emits nothing. The node detaches the
 // callback when it stops.
+//
+// MatterActiveFaults is a provider read: ctx is the module's — the node's
+// own context for the reads it makes after a notification and when it
+// attaches the source — and carries its cancellation, so a host that
+// answers with I/O stops when the node does.
 type FaultSource interface {
-	MatterActiveFaults() Faults
+	MatterActiveFaults(ctx context.Context) Faults
 	ChangeNotifier
 }

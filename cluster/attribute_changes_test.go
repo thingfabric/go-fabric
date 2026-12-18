@@ -85,15 +85,15 @@ func TestQuieterMirrorsMatterJSQuietEvent(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1000, 0))
 	reports := 0
-	q := &cluster.Quieter{Report: func() { reports++ }, Clock: clk}
+	q := &cluster.Quieter{Report: func(context.Context) { reports++ }, Clock: clk}
 
-	q.Changed(true, false) // null → 60: now
+	q.Changed(context.Background(), true, false) // null → 60: now
 	if reports != 1 {
 		t.Fatalf("null → value: %d reports, want 1", reports)
 	}
 	clk.Advance(100 * time.Millisecond)
-	q.Changed(false, false) // 60 → 59 within the second: held
-	q.Changed(false, false) // 59 → 58: still held, one timer
+	q.Changed(context.Background(), false, false) // 60 → 59 within the second: held
+	q.Changed(context.Background(), false, false) // 59 → 58: still held, one timer
 	if armed := clk.Armed(); reports != 1 || len(armed) != 1 || armed[0] != 900*time.Millisecond {
 		t.Fatalf("held changes: %d reports, timers %v", reports, armed)
 	}
@@ -105,13 +105,13 @@ func TestQuieterMirrorsMatterJSQuietEvent(t *testing.T) {
 		t.Fatalf("%d timers armed after the held report", n)
 	}
 	clk.Advance(1001 * time.Millisecond)
-	q.Changed(false, false) // more than a second later: now
+	q.Changed(context.Background(), false, false) // more than a second later: now
 	if reports != 3 {
 		t.Fatalf("after a quiet second: %d reports, want 3", reports)
 	}
 	clk.Advance(10 * time.Millisecond)
-	q.Changed(false, false) // held …
-	q.Changed(false, true)  // … then to null: now, and the held one is dropped
+	q.Changed(context.Background(), false, false) // held …
+	q.Changed(context.Background(), false, true)  // … then to null: now, and the held one is dropped
 	if reports != 4 {
 		t.Fatalf("value → null: %d reports, want 4", reports)
 	}
@@ -131,10 +131,10 @@ func TestQuieterTakesItsInterval(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1000, 0))
 	reports := 0
-	q := &cluster.Quieter{Report: func() { reports++ }, Clock: clk, Interval: 10 * time.Second}
-	q.Changed(false, false) // the first report: now
+	q := &cluster.Quieter{Report: func(context.Context) { reports++ }, Clock: clk, Interval: 10 * time.Second}
+	q.Changed(context.Background(), false, false) // the first report: now
 	clk.Advance(2 * time.Second)
-	q.Changed(false, false) // within ten seconds: held, though past one
+	q.Changed(context.Background(), false, false) // within ten seconds: held, though past one
 	if armed := clk.Armed(); reports != 1 || len(armed) != 1 || armed[0] != 8*time.Second {
 		t.Fatalf("held change: %d reports, timers %v, want 1 and one at 8s", reports, armed)
 	}
@@ -143,7 +143,7 @@ func TestQuieterTakesItsInterval(t *testing.T) {
 		t.Fatalf("after the interval: %d reports, want 2", reports)
 	}
 	clk.Advance(10*time.Second + time.Millisecond)
-	q.Changed(false, false) // more than ten seconds later: now
+	q.Changed(context.Background(), false, false) // more than ten seconds later: now
 	if reports != 3 {
 		t.Fatalf("after a quiet interval: %d reports, want 3", reports)
 	}
@@ -154,10 +154,10 @@ func TestQuieterTakesItsInterval(t *testing.T) {
 func TestQuieterDefaultsToTheWallClock(t *testing.T) {
 	t.Parallel()
 	done := make(chan struct{}, 2)
-	q := &cluster.Quieter{Report: func() { done <- struct{}{} }}
-	q.Changed(false, false)
+	q := &cluster.Quieter{Report: func(context.Context) { done <- struct{}{} }}
+	q.Changed(context.Background(), false, false)
 	<-done
-	q.Changed(false, false)
+	q.Changed(context.Background(), false, false)
 	select {
 	case <-done:
 	case <-time.After(3 * time.Second):
@@ -172,15 +172,15 @@ func TestQuieterEmitNow(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1000, 0))
 	reports := 0
-	q := &cluster.Quieter{Report: func() { reports++ }, Clock: clk}
+	q := &cluster.Quieter{Report: func(context.Context) { reports++ }, Clock: clk}
 
 	q.EmitNow()
 	if reports != 0 {
 		t.Fatalf("EmitNow with nothing held: %d reports", reports)
 	}
-	q.Changed(false, false) // first change: now
+	q.Changed(context.Background(), false, false) // first change: now
 	clk.Advance(200 * time.Millisecond)
-	q.Changed(false, false) // held
+	q.Changed(context.Background(), false, false) // held
 	q.EmitNow()
 	if reports != 2 {
 		t.Fatalf("EmitNow with a held change: %d reports, want 2", reports)
@@ -193,7 +193,7 @@ func TestQuieterEmitNow(t *testing.T) {
 		t.Fatalf("the superseded timer or a second EmitNow reported: %d", reports)
 	}
 	clk.Advance(300 * time.Millisecond)
-	q.Changed(false, false) // within a second of the EmitNow report: held
+	q.Changed(context.Background(), false, false) // within a second of the EmitNow report: held
 	if reports != 2 {
 		t.Fatalf("EmitNow did not count as the last report: %d", reports)
 	}
@@ -206,10 +206,10 @@ func TestQuieterStop(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1000, 0))
 	reports := 0
-	q := &cluster.Quieter{Report: func() { reports++ }, Clock: clk}
+	q := &cluster.Quieter{Report: func(context.Context) { reports++ }, Clock: clk}
 	q.Stop() // nothing armed: a no-op
-	q.Changed(true, false)
-	q.Changed(false, false) // held
+	q.Changed(context.Background(), true, false)
+	q.Changed(context.Background(), false, false) // held
 	if n := clk.Pending(); n != 1 || reports != 1 {
 		t.Fatalf("held change: %d timers, %d reports", n, reports)
 	}
@@ -218,8 +218,50 @@ func TestQuieterStop(t *testing.T) {
 	if n := clk.Pending(); n != 0 || reports != 1 {
 		t.Fatalf("after Stop: %d timers, %d reports; want 0 and 1", n, reports)
 	}
-	q.Changed(false, false) // usable again: a minute later it reports at once
+	q.Changed(context.Background(), false, false) // usable again: a minute later it reports at once
 	if reports != 2 {
 		t.Fatalf("after Stop the next change: %d reports, want 2", reports)
+	}
+}
+
+// quieterCtxKey marks the change a [cluster.Quieter] report carries.
+type quieterCtxKey struct{}
+
+// TestQuieterReportsUnderTheLatestChangesContext: a report goes out under
+// the context of the latest change it carries — at once, deferred by the
+// timer and by EmitNow — with that change's values and without its
+// cancellation, so a report deferred past the end of the request that
+// changed the value is not cancelled with it.
+func TestQuieterReportsUnderTheLatestChangesContext(t *testing.T) {
+	t.Parallel()
+	clk := clocktest.New(time.Unix(1000, 0))
+	var got []context.Context
+	q := &cluster.Quieter{Report: func(ctx context.Context) { got = append(got, ctx) }, Clock: clk}
+	change := func(v string, wasNull bool) {
+		ctx, cancel := context.WithCancel(context.WithValue(t.Context(), quieterCtxKey{}, v))
+		q.Changed(ctx, wasNull, false)
+		cancel()
+	}
+	change("first", true) // at once
+	change("held", false) // held …
+	change("latest", false)
+	clk.Advance(time.Second) // … the timer reports the latest
+	change("emitted", false) // held again …
+	q.EmitNow()              // … EmitNow reports it
+	want := []string{"first", "latest", "emitted"}
+	if len(got) != len(want) {
+		t.Fatalf("got %d reports, want %d", len(got), len(want))
+	}
+	for i, ctx := range got {
+		if v := ctx.Value(quieterCtxKey{}); v != want[i] {
+			t.Errorf("report %d carries %v, want %s", i, v, want[i])
+		}
+		if ctx.Err() != nil {
+			t.Errorf("report %d: context cancelled (%v); a report's context carries no cancellation", i, ctx.Err())
+		}
+	}
+	q.Changed(nil, true, false) //nolint:staticcheck // a nil ctx is Background
+	if len(got) != 4 || got[3] == nil {
+		t.Fatalf("a nil ctx: %d reports, last %v; want a fourth under Background", len(got), got[len(got)-1])
 	}
 }
