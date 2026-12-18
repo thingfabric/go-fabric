@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 
 	commtr "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -79,16 +80,20 @@ func NewCommodityMetering(cfg CommodityMeteringConfig) (*CommodityMeteringServer
 // SetMaximumMeteredQuantities records MaximumMeteredQuantities; nil is
 // null, a value below 1 [ErrMeteringMaximum]
 // (commodity-metering-server.cpp:290-315).
-func (s *CommodityMeteringServer) SetMaximumMeteredQuantities(maximum *uint16) error {
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers see it, and the call is not abortable.
+func (s *CommodityMeteringServer) SetMaximumMeteredQuantities(ctx context.Context, maximum *uint16) error {
+	ctx = hostcall.Enter(ctx)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if maximum == nil {
-		return s.Server.Set(commtr.AttrMaximumMeteredQuantities, nil)
+		return s.Server.Set(ctx, commtr.AttrMaximumMeteredQuantities, nil)
 	}
 	if *maximum < meteringMaxMeteredQuantitiesMin {
 		return ErrMeteringMaximum
 	}
-	return s.Server.Set(commtr.AttrMaximumMeteredQuantities, *maximum)
+	return s.Server.Set(ctx, commtr.AttrMaximumMeteredQuantities, *maximum)
 }
 
 // SetMeteredQuantity records MeteredQuantity
@@ -101,11 +106,15 @@ func (s *CommodityMeteringServer) SetMaximumMeteredQuantities(maximum *uint16) e
 // chip frees the stored list before it checks the new one (:183-186), so
 // a refused list leaves the attribute's storage empty; this server leaves
 // the attribute as it was.
-func (s *CommodityMeteringServer) SetMeteredQuantity(quantities []commtr.MeteredQuantityStruct) error {
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers see it, and the call is not abortable.
+func (s *CommodityMeteringServer) SetMeteredQuantity(ctx context.Context, quantities []commtr.MeteredQuantityStruct) error {
+	ctx = hostcall.Enter(ctx)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if quantities == nil {
-		return s.Server.Set(commtr.AttrMeteredQuantity, nil)
+		return s.Server.Set(ctx, commtr.AttrMeteredQuantity, nil)
 	}
 	v, _ := s.Value(commtr.AttrMaximumMeteredQuantities)
 	maximum, ok := v.(uint16)
@@ -126,28 +135,36 @@ func (s *CommodityMeteringServer) SetMeteredQuantity(quantities []commtr.Metered
 	if old, _ := s.Value(commtr.AttrMeteredQuantity); reflect.DeepEqual(old, out) {
 		return nil
 	}
-	return s.Server.Set(commtr.AttrMeteredQuantity, out)
+	return s.Server.Set(ctx, commtr.AttrMeteredQuantity, out)
 }
 
 // SetMeteredQuantityTimestamp records MeteredQuantityTimestamp, in Matter
 // epoch seconds; nil is null (commodity-metering-server.cpp:241-262).
-func (s *CommodityMeteringServer) SetMeteredQuantityTimestamp(epochS *uint32) error {
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers see it, and the call is not abortable.
+func (s *CommodityMeteringServer) SetMeteredQuantityTimestamp(ctx context.Context, epochS *uint32) error {
+	ctx = hostcall.Enter(ctx)
 	if epochS == nil {
-		return s.Server.Set(commtr.AttrMeteredQuantityTimestamp, nil)
+		return s.Server.Set(ctx, commtr.AttrMeteredQuantityTimestamp, nil)
 	}
-	return s.Server.Set(commtr.AttrMeteredQuantityTimestamp, *epochS)
+	return s.Server.Set(ctx, commtr.AttrMeteredQuantityTimestamp, *epochS)
 }
 
 // SetTariffUnit records TariffUnit; nil is null, a value outside the
 // enum CONSTRAINT_ERROR (commodity-metering-server.cpp:264-288).
-func (s *CommodityMeteringServer) SetTariffUnit(unit *commtr.TariffUnitEnum) error {
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers see it, and the call is not abortable.
+func (s *CommodityMeteringServer) SetTariffUnit(ctx context.Context, unit *commtr.TariffUnitEnum) error {
+	ctx = hostcall.Enter(ctx)
 	if unit == nil {
-		return s.Server.Set(commtr.AttrTariffUnit, nil)
+		return s.Server.Set(ctx, commtr.AttrTariffUnit, nil)
 	}
 	if *unit > commtr.TariffUnitKVAh {
 		return spec.Errorf(contract.StatusConstraintError, "energy: CommodityMetering: TariffUnit outside the enum")
 	}
-	return s.Server.Set(commtr.AttrTariffUnit, *unit)
+	return s.Server.Set(ctx, commtr.AttrTariffUnit, *unit)
 }
 
 // MaximumMeteredQuantities returns MaximumMeteredQuantities; nil while

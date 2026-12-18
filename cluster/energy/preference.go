@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -117,7 +118,11 @@ func NewEnergyPreference(cfg PreferenceConfig) (*PreferenceServer, error) {
 // nothing — an index into its list, CONSTRAINT_ERROR otherwise, as a
 // controller's write ([ErrIndex]). The lists are the configuration's
 // ([specserver.ErrNotHeld]). No PreferenceChanger is asked.
-func (s *PreferenceServer) SetAttributes(patch specserver.Patch) error {
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers see it, and the call is not abortable.
+func (s *PreferenceServer) SetAttributes(ctx context.Context, patch specserver.Patch) error {
+	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
 	for id, v := range values {
 		n, ok := s.lengths[id]
@@ -132,7 +137,7 @@ func (s *PreferenceServer) SetAttributes(patch specserver.Patch) error {
 			return fmt.Errorf("%w: attribute 0x%04X index %d, list of %d", ErrIndex, id, index, n)
 		}
 	}
-	return s.srv.SetAttributes(specbase.Values(values))
+	return s.srv.SetAttributes(ctx, specbase.Values(values))
 }
 
 // preferenceSink applies the index rule to a controller's write and tells
@@ -173,8 +178,9 @@ func (s *PreferenceServer) CurrentLowPowerModeSensitivity() (uint8, bool) {
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (s *PreferenceServer) MatterDataVersion() datatype.DataVersion { return s.srv.MatterDataVersion() }
 
-// OnAttributeChange implements [contract.AttributeChangeNotifier].
-func (s *PreferenceServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+// OnAttributeChange implements [contract.AttributeChangeNotifier]: cb gets
+// the change's context without its cancellation.
+func (s *PreferenceServer) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.srv.OnAttributeChange(cb)
 }
 

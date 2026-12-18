@@ -21,7 +21,7 @@ type settingDemHost struct {
 }
 
 func (h *settingDemHost) PowerAdjust(ctx context.Context, p int64, d uint32, c dem.AdjustmentCauseEnum) error {
-	if err := h.srv.SetEsaState(dem.ESAStateOnline); err != nil {
+	if err := h.srv.SetEsaState(context.Background(), dem.ESAStateOnline); err != nil {
 		return err
 	}
 	return h.demHost.PowerAdjust(ctx, p, d, c)
@@ -42,7 +42,7 @@ func TestDEMHookMayCallTheSetters(t *testing.T) {
 	}
 	t.Cleanup(srv.Close)
 	host.srv = srv
-	if err := srv.SetPowerAdjustmentCapability(triggerCapability()); err != nil {
+	if err := srv.SetPowerAdjustmentCapability(context.Background(), triggerCapability()); err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)

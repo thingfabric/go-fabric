@@ -4,6 +4,7 @@
 package energy
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -66,7 +67,7 @@ func TestEnergyServersWithoutTheNodesTime(t *testing.T) {
 		t.Fatal(err)
 	}
 	tariff.AttachMatterTime(null)
-	if err := tariff.SyncTime(); !errors.Is(err, ErrNoTime) {
+	if err := tariff.SyncTime(context.Background()); !errors.Is(err, ErrNoTime) {
 		t.Fatalf("SyncTime without a time: %v, want ErrNoTime", err)
 	}
 }

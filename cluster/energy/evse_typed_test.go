@@ -27,15 +27,15 @@ func TestTypedEvseServer(t *testing.T) {
 	basicFunctionality(t, srv)
 	s := wrapseam.Wrap[evsedef.Server](srv)
 	changes := 0
-	defer s.OnChanged(func(evsedef.State, contract.Change) { changes++ })()
+	defer s.OnChanged(func(context.Context, evsedef.State, contract.Change) { changes++ })()
 
-	if err := s.Set(evsedef.Patch{CircuitCapacity: typedPtr(int64(16000)), StateOfCharge: typedPtr(spec.ValueOf(uint8(40)))}); err != nil {
+	if err := s.Set(context.Background(), evsedef.Patch{CircuitCapacity: typedPtr(int64(16000)), StateOfCharge: typedPtr(spec.ValueOf(uint8(40)))}); err != nil {
 		t.Fatal(err)
 	}
-	if st := s.Get(); st.CircuitCapacity != 16000 || st.StateOfCharge == nil || *st.StateOfCharge != 40 || changes == 0 {
+	if st := s.Get(context.Background()); st.CircuitCapacity != 16000 || st.StateOfCharge == nil || *st.StateOfCharge != 40 || changes == 0 {
 		t.Errorf("state %+v, %d changes", st, changes)
 	}
-	if err := s.Set(evsedef.Patch{MaximumChargeCurrent: typedPtr(int64(1))}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.Set(context.Background(), evsedef.Patch{MaximumChargeCurrent: typedPtr(int64(1))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("MaximumChargeCurrent: %v", err)
 	}
 
@@ -49,7 +49,7 @@ func TestTypedEvseServer(t *testing.T) {
 	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), evsedef.CmdDisable, nil); err != nil || disabled != 1 {
 		t.Errorf("host Disable: %v, %d", err, disabled)
 	}
-	if err := s.RecordRfid(evsedef.RfidEvent{Uid: []byte{1}}); err == nil {
+	if err := s.RecordRfid(context.Background(), evsedef.RfidEvent{Uid: []byte{1}}); err == nil {
 		t.Error("an Rfid event without the RFID feature went out")
 	}
 

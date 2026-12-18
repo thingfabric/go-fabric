@@ -19,6 +19,7 @@
 package energy_test
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/energy"
@@ -62,7 +63,7 @@ func TestCommodityTariffServerParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := srv.UpdateTariff(smallestTariff(ct.DayEntryStruct{DayEntryId: 1, StartTime: 0})); err != nil {
+		if err := srv.UpdateTariff(context.Background(), smallestTariff(ct.DayEntryStruct{DayEntryId: 1, StartTime: 0})); err != nil {
 			t.Fatalf("the update: %v", err)
 		}
 		entries, ok := read(t, srv, ct.AttrDayEntries).(spec.List[ct.DayEntryStruct])

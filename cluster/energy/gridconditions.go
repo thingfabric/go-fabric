@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // ElectricalGridConditions (0x00A0). Its chip rules are in
@@ -76,18 +77,22 @@ func NewElectricalGridConditions(cfg GridConditionsConfig) (*GridConditionsServe
 
 // SetLocalGenerationAvailable records LocalGenerationAvailable; nil is
 // null (electrical-grid-conditions-server.cpp:93-115).
-func (s *GridConditionsServer) SetLocalGenerationAvailable(available *bool) error {
-	return s.setLocalGenerationAvailable(nil, available)
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers and events see it, and the call is not abortable.
+func (s *GridConditionsServer) SetLocalGenerationAvailable(ctx context.Context, available *bool) error {
+	ctx = hostcall.Enter(ctx)
+	return s.setLocalGenerationAvailable(ctx, nil, available)
 }
 
 // setLocalGenerationAvailable is
 // [GridConditionsServer.SetLocalGenerationAvailable] as a part of the host
 // set tx collects; nil outside one.
-func (s *GridConditionsServer) setLocalGenerationAvailable(tx *specserver.Tx, available *bool) error {
+func (s *GridConditionsServer) setLocalGenerationAvailable(ctx context.Context, tx *specserver.Tx, available *bool) error {
 	if available == nil {
-		return s.set(tx, egc.AttrLocalGenerationAvailable, nil)
+		return s.set(ctx, tx, egc.AttrLocalGenerationAvailable, nil)
 	}
-	return s.set(tx, egc.AttrLocalGenerationAvailable, *available)
+	return s.set(ctx, tx, egc.AttrLocalGenerationAvailable, *available)
 }
 
 // validGridConditions holds a conditions entry to chip's checks: both
@@ -107,13 +112,17 @@ func validGridConditions(c egc.ElectricalGridConditionsStruct) error {
 // emits CurrentConditionsChanged carrying them
 // (electrical-grid-conditions-server.cpp:117-163). Conditions chip's
 // checks refuse leave the attribute as it was.
-func (s *GridConditionsServer) SetCurrentConditions(c *egc.ElectricalGridConditionsStruct) error {
-	return s.setCurrentConditions(nil, c)
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers and events see it, and the call is not abortable.
+func (s *GridConditionsServer) SetCurrentConditions(ctx context.Context, c *egc.ElectricalGridConditionsStruct) error {
+	ctx = hostcall.Enter(ctx)
+	return s.setCurrentConditions(ctx, nil, c)
 }
 
 // setCurrentConditions is [GridConditionsServer.SetCurrentConditions] as a
 // part of the host set tx collects; nil outside one.
-func (s *GridConditionsServer) setCurrentConditions(tx *specserver.Tx, c *egc.ElectricalGridConditionsStruct) error {
+func (s *GridConditionsServer) setCurrentConditions(ctx context.Context, tx *specserver.Tx, c *egc.ElectricalGridConditionsStruct) error {
 	event := egc.CurrentConditionsChangedEvent{CurrentConditions: spec.NullOf[egc.ElectricalGridConditionsStruct]()}
 	var stored any
 	if c != nil {
@@ -125,12 +134,12 @@ func (s *GridConditionsServer) setCurrentConditions(tx *specserver.Tx, c *egc.El
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := s.set(tx, egc.AttrCurrentConditions, stored); err != nil {
+	if err := s.set(ctx, tx, egc.AttrCurrentConditions, stored); err != nil {
 		return err
 	}
 	// A server not in the topology (specserver.ErrNotMounted) has no event log
 	// to record in: the state change stands, the event is dropped.
-	if err := s.srv.EmitEvent(egc.EventCurrentConditionsChanged, event); !errors.Is(err, specserver.ErrNotMounted) {
+	if err := s.srv.EmitEvent(ctx, egc.EventCurrentConditionsChanged, event); !errors.Is(err, specserver.ErrNotMounted) {
 		return err
 	}
 	return nil
@@ -144,17 +153,21 @@ func (s *GridConditionsServer) setCurrentConditions(tx *specserver.Tx, c *egc.El
 // SetCurrentConditions' period rule: an entry whose PeriodEnd is not after
 // its PeriodStart, and entries out of order, are stored (review II,
 // R2-P6-wire-1613, kept as chip's).
-func (s *GridConditionsServer) SetForecastConditions(forecast []egc.ElectricalGridConditionsStruct) error {
-	return s.setForecastConditions(nil, forecast)
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers and events see it, and the call is not abortable.
+func (s *GridConditionsServer) SetForecastConditions(ctx context.Context, forecast []egc.ElectricalGridConditionsStruct) error {
+	ctx = hostcall.Enter(ctx)
+	return s.setForecastConditions(ctx, nil, forecast)
 }
 
 // setForecastConditions is [GridConditionsServer.SetForecastConditions] as
 // a part of the host set tx collects; nil outside one.
-func (s *GridConditionsServer) setForecastConditions(tx *specserver.Tx, forecast []egc.ElectricalGridConditionsStruct) error {
+func (s *GridConditionsServer) setForecastConditions(ctx context.Context, tx *specserver.Tx, forecast []egc.ElectricalGridConditionsStruct) error {
 	if !s.HasFeature(egc.FeatureForecasting) {
 		return errors.New("energy: ElectricalGridConditions: ForecastConditions needs the Forecasting feature")
 	}
-	return s.set(tx, egc.AttrForecastConditions, append([]egc.ElectricalGridConditionsStruct{}, forecast...))
+	return s.set(ctx, tx, egc.AttrForecastConditions, append([]egc.ElectricalGridConditionsStruct{}, forecast...))
 }
 
 // --- plumbing -------------------------------------------------------------
@@ -178,8 +191,9 @@ func (s *GridConditionsServer) MatterDataVersion() datatype.DataVersion {
 	return s.srv.MatterDataVersion()
 }
 
-// OnAttributeChange implements [contract.AttributeChangeNotifier].
-func (s *GridConditionsServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+// OnAttributeChange implements [contract.AttributeChangeNotifier]: cb gets
+// the change's context without its cancellation.
+func (s *GridConditionsServer) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.srv.OnAttributeChange(cb)
 }
 
@@ -204,8 +218,8 @@ func (s *GridConditionsServer) MatterInvoke(ctx context.Context, cmdID datatype.
 
 // set stores v for attrID as the host's, as a part of the host set tx
 // collects; nil outside one.
-func (s *GridConditionsServer) set(tx *specserver.Tx, attrID datatype.AttributeID, v any) error {
-	return setIn(s.srv, tx, contract.OriginHostSet, attrs(map[datatype.AttributeID]any{attrID: v}))
+func (s *GridConditionsServer) set(ctx context.Context, tx *specserver.Tx, attrID datatype.AttributeID, v any) error {
+	return setIn(ctx, s.srv, tx, contract.OriginHostSet, attrs(map[datatype.AttributeID]any{attrID: v}))
 }
 
 // MatterStart implements [contract.Lifecycle]: it starts the

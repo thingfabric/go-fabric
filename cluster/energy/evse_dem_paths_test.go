@@ -30,7 +30,7 @@ func TestDEMRefusals(t *testing.T) {
 		t.Error("data version not started")
 	}
 	changed := 0
-	unsub := srv.OnAttributeChange(func(contract.Change) { changed++ })
+	unsub := srv.OnAttributeChange(func(context.Context, contract.Change) { changed++ })
 	defer unsub()
 	demWantStatus(t, "write", func() error {
 		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), dem.AttrEsaState, uint64(1))
@@ -50,13 +50,13 @@ func TestDEMRefusals(t *testing.T) {
 	// R2-P6-par-1304).
 	f := triggerForecast(now)
 	f.EarliestStartTime, f.LatestEndTime = nil, nil
-	if err := srv.SetForecast(f); !errors.Is(err, specserver.ErrConformance) {
+	if err := srv.SetForecast(context.Background(), f); !errors.Is(err, specserver.ErrConformance) {
 		t.Fatalf("a forecast without its STA fields: %v, want ErrConformance", err)
 	}
 	// A null EarliestStartTime means now (Cluster.cpp:446-456).
 	null, latest := spec.NullOf[uint32](), f.EndTime+600
 	f.EarliestStartTime, f.LatestEndTime = &null, &latest
-	if err := srv.SetForecast(f); err != nil {
+	if err := srv.SetForecast(context.Background(), f); err != nil {
 		t.Fatal(err)
 	}
 	demWantStatus(t, "start time, before now", demInvoke(srv, dem.CmdStartTimeAdjustRequest, dem.StartTimeAdjustRequestRequest{RequestedStartTime: now - 100}), contract.StatusConstraintError)
@@ -79,14 +79,14 @@ func TestDEMRefusals(t *testing.T) {
 	if err := demInvoke(srv, dem.CmdRequestConstraintBasedForecast, dem.RequestConstraintBasedForecastRequest{Cause: dem.AdjustmentCauseGridOptimization}); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetOptOutState(dem.OptOutStateGridOptOut); err != nil {
+	if err := srv.SetOptOutState(context.Background(), dem.OptOutStateGridOptOut); err != nil {
 		t.Fatal(err)
 	}
 	if srv.Forecast().ForecastUpdateReason != dem.ForecastUpdateReasonInternalOptimization {
 		t.Error("the grid opt-out left the forecast's Grid reason")
 	}
 	demWantStatus(t, "grid opted out", demInvoke(srv, dem.CmdPauseRequest, dem.PauseRequestRequest{Duration: 20, Cause: dem.AdjustmentCauseGridOptimization}), contract.StatusConstraintError)
-	if err := srv.SetOptOutState(dem.OptOutStateNoOptOut); err != nil {
+	if err := srv.SetOptOutState(context.Background(), dem.OptOutStateNoOptOut); err != nil {
 		t.Fatal(err)
 	}
 
@@ -95,43 +95,43 @@ func TestDEMRefusals(t *testing.T) {
 		t.Fatal(err)
 	}
 	ev.take()
-	if err := srv.SetOptOutState(dem.OptOutStateLocalOptOut); err != nil {
+	if err := srv.SetOptOutState(context.Background(), dem.OptOutStateLocalOptOut); err != nil {
 		t.Fatal(err)
 	}
 	evs := ev.take()
 	if len(evs) != 1 || evs[0].data.(dem.ResumedEvent).Cause != dem.CauseUserOptOut {
 		t.Errorf("events %+v, want Resumed(UserOptOut)", evs)
 	}
-	if err := srv.SetOptOutState(dem.OptOutStateNoOptOut); err != nil {
+	if err := srv.SetOptOutState(context.Background(), dem.OptOutStateNoOptOut); err != nil {
 		t.Fatal(err)
 	}
 
 	// Pause preconditions.
 	g := srv.Forecast()
 	g.ActiveSlotNumber = spec.NullOf[uint16]()
-	_ = srv.SetForecast(g)
+	_ = srv.SetForecast(context.Background(), g)
 	demWantStatus(t, "pause, no active slot", demInvoke(srv, dem.CmdPauseRequest, dem.PauseRequestRequest{Duration: 20}), contract.StatusFailure)
 	g.ActiveSlotNumber = spec.ValueOf(uint16(7))
-	_ = srv.SetForecast(g)
+	_ = srv.SetForecast(context.Background(), g)
 	demWantStatus(t, "pause, active slot beyond", demInvoke(srv, dem.CmdPauseRequest, dem.PauseRequestRequest{Duration: 20}), contract.StatusFailure)
 	g.ActiveSlotNumber = spec.ValueOf(uint16(0))
 	// A slot without SlotIsPausable, chip's "pause fields" refusal
 	// (Cluster.cpp:562-578), cannot be stored under PAU, whose field it is
 	// (review II, R2-P6-par-1304).
 	g.Slots[0].SlotIsPausable = nil
-	if err := srv.SetForecast(g); !errors.Is(err, specserver.ErrConformance) {
+	if err := srv.SetForecast(context.Background(), g); !errors.Is(err, specserver.ErrConformance) {
 		t.Fatalf("a slot without SlotIsPausable under PAU: %v, want ErrConformance", err)
 	}
-	if err := srv.SetEsaState(dem.ESAStateFault); err != nil {
+	if err := srv.SetEsaState(context.Background(), dem.ESAStateFault); err != nil {
 		t.Fatal(err)
 	}
 	demWantStatus(t, "pause, faulted", demInvoke(srv, dem.CmdPauseRequest, dem.PauseRequestRequest{Duration: 20}), contract.StatusConstraintError)
 	demWantStatus(t, "resume, not paused", demInvoke(srv, dem.CmdResumeRequest, nil), contract.StatusInvalidInState)
-	if err := srv.SetEsaState(dem.ESAStatePaused); err != nil {
+	if err := srv.SetEsaState(context.Background(), dem.ESAStatePaused); err != nil {
 		t.Fatal(err)
 	}
 	demWantStatus(t, "resume, no pause running", demInvoke(srv, dem.CmdResumeRequest, nil), contract.StatusFailure)
-	if err := srv.SetEsaState(dem.ESAStateOnline); err != nil {
+	if err := srv.SetEsaState(context.Background(), dem.ESAStateOnline); err != nil {
 		t.Fatal(err)
 	}
 
@@ -145,8 +145,8 @@ func TestDEMRefusals(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer srv3.Close()
-	_ = srv3.SetForecast(triggerForecast(now))
-	_ = srv3.SetPowerAdjustmentCapability(triggerCapability())
+	_ = srv3.SetForecast(context.Background(), triggerForecast(now))
+	_ = srv3.SetPowerAdjustmentCapability(context.Background(), triggerCapability())
 	if err := demInvoke(srv3, dem.CmdRequestConstraintBasedForecast, dem.RequestConstraintBasedForecastRequest{Cause: dem.AdjustmentCauseLocalOptimization}); err != nil {
 		t.Fatal(err)
 	}
@@ -163,8 +163,10 @@ func TestDEMRefusals(t *testing.T) {
 // failingCancel refuses the cancel hooks.
 type failingCancel struct{ energy.NopDemManager }
 
-func (failingCancel) CancelRequest(context.Context) error   { return errors.New("refused") }
-func (failingCancel) CancelPowerAdjust(dem.CauseEnum) error { return errors.New("refused") }
+func (failingCancel) CancelRequest(context.Context) error { return errors.New("refused") }
+func (failingCancel) CancelPowerAdjust(context.Context, dem.CauseEnum) error {
+	return errors.New("refused")
+}
 
 // TestEvseTransitions covers the state machine's remaining transitions
 // (EnergyEvseDelegateImpl.cpp:605-1160) and the enabled-until expiry of
@@ -176,14 +178,14 @@ func TestEvseTransitions(t *testing.T) {
 		if srv.MatterDataVersion() == 0 {
 			t.Error("data version not started")
 		}
-		unsub := srv.OnAttributeChange(func(contract.Change) {})
+		unsub := srv.OnAttributeChange(func(context.Context, contract.Change) {})
 		defer unsub()
 		if srv.IsPluggedIn() || srv.BatteryCapacity() != nil || srv.StateOfCharge() != nil {
 			t.Error("initial readings")
 		}
 		basicFunctionality(t, srv)
 		// Plug-in and demand at once: EVConnected, then PluggedInDemand.
-		if err := srv.SetHardwareState(evse.StatePluggedInDemand); err != nil {
+		if err := srv.SetHardwareState(context.Background(), evse.StatePluggedInDemand); err != nil {
 			t.Fatal(err)
 		}
 		wantEvse(t, "demand", srv, evse.StatePluggedInDemand, evse.SupplyStateDisabled)
@@ -196,10 +198,10 @@ func TestEvseTransitions(t *testing.T) {
 		}
 		wantEvse(t, "discharging", srv, evse.StatePluggedInDemand, evse.SupplyStateDischargingEnabled)
 		// Demand again with DischargingEnabled: PluggedInDischarging.
-		if err := srv.SetHardwareState(evse.StatePluggedInNoDemand); err != nil {
+		if err := srv.SetHardwareState(context.Background(), evse.StatePluggedInNoDemand); err != nil {
 			t.Fatal(err)
 		}
-		if err := srv.SetHardwareState(evse.StatePluggedInDemand); err != nil {
+		if err := srv.SetHardwareState(context.Background(), evse.StatePluggedInDemand); err != nil {
 			t.Fatal(err)
 		}
 		wantEvse(t, "discharging demand", srv, evse.StatePluggedInDischarging, evse.SupplyStateDischargingEnabled)
@@ -240,16 +242,16 @@ func TestEvseTransitions(t *testing.T) {
 		if err := demInvoke(srv, evse.CmdEnableDischarging, evse.EnableDischargingRequest{DischargingEnabledUntil: spec.NullOf[uint32](), MaximumDischargeCurrent: 16000}); err != nil {
 			t.Fatal(err)
 		}
-		if err := srv.SetHardwareState(evse.StatePluggedInNoDemand); err != nil {
+		if err := srv.SetHardwareState(context.Background(), evse.StatePluggedInNoDemand); err != nil {
 			t.Fatal(err)
 		}
-		if err := srv.SetHardwareState(evse.StatePluggedInDemand); err != nil {
+		if err := srv.SetHardwareState(context.Background(), evse.StatePluggedInDemand); err != nil {
 			t.Fatal(err)
 		}
 		wantEvse(t, "enabled demand", srv, evse.StatePluggedInCharging, evse.SupplyStateEnabled)
 		// Unplugging while charging stops the transfer with Other.
 		ev.take()
-		if err := srv.SetHardwareState(evse.StateNotPluggedIn); err != nil {
+		if err := srv.SetHardwareState(context.Background(), evse.StateNotPluggedIn); err != nil {
 			t.Fatal(err)
 		}
 		evs = ev.take()
@@ -258,7 +260,7 @@ func TestEvseTransitions(t *testing.T) {
 		}
 		// Repeated inputs change nothing.
 		for _, st := range []evse.StateEnum{evse.StateNotPluggedIn, evse.StatePluggedInNoDemand, evse.StatePluggedInNoDemand, evse.StatePluggedInDemand, evse.StatePluggedInDemand} {
-			if err := srv.SetHardwareState(st); err != nil {
+			if err := srv.SetHardwareState(context.Background(), st); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -280,7 +282,7 @@ func TestEvseTransitions(t *testing.T) {
 		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), evse.AttrUserMaximumChargeCurrent, int64(32000)); err != nil {
 			t.Error(err)
 		}
-		if err := srv.SetUserMaximumChargeCurrent(32000); err != nil {
+		if err := srv.SetUserMaximumChargeCurrent(context.Background(), 32000); err != nil {
 			t.Error(err)
 		}
 	})

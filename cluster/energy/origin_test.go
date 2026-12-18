@@ -36,7 +36,7 @@ func TestWaterHeaterManagementOrigins(t *testing.T) {
 	},
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if err := wrapseam.Wrap[whm.Server](srv).Set(whm.Patch{TankPercentage: typedPtr(uint8(80))}); err != nil {
+			if err := wrapseam.Wrap[whm.Server](srv).Set(context.Background(), whm.Patch{TankPercentage: typedPtr(uint8(80))}); err != nil {
 				tb.Fatal(err)
 			}
 		}},
@@ -71,7 +71,7 @@ func TestCommodityTariffOrigins(t *testing.T) {
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			tariff := sample2()
-			err := wrapseam.Wrap[ct.Server](srv).Set(ct.Patch{
+			err := wrapseam.Wrap[ct.Server](srv).Set(context.Background(), ct.Patch{
 				TariffInfo:                 new(spec.NullableOf(tariff.TariffInfo)),
 				TariffUnit:                 new(spec.NullableOf(tariff.TariffUnit)),
 				StartDate:                  new(spec.NullableOf(tariff.StartDate)),
@@ -107,14 +107,14 @@ func TestDeviceEnergyManagementOrigins(t *testing.T) {
 		tb.Helper()
 
 		srv, _ := newDEM(t, demPFRSet, &demHost{})
-		if err := srv.SetPowerAdjustmentCapability(triggerCapability()); err != nil {
+		if err := srv.SetPowerAdjustmentCapability(context.Background(), triggerCapability()); err != nil {
 			tb.Fatal(err)
 		}
 		return srv
 	},
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if err := wrapseam.Wrap[dem.Server](srv).Set(dem.Patch{AbsMaxPower: typedPtr(int64(9000000))}); err != nil {
+			if err := wrapseam.Wrap[dem.Server](srv).Set(context.Background(), dem.Patch{AbsMaxPower: typedPtr(int64(9000000))}); err != nil {
 				tb.Fatal(err)
 			}
 		}},
@@ -151,7 +151,7 @@ func TestEnergyPreferenceOrigins(t *testing.T) {
 	},
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if err := wrapseam.Wrap[ep.Server](srv).Set(ep.Patch{CurrentEnergyBalance: typedPtr(uint8(1))}); err != nil {
+			if err := wrapseam.Wrap[ep.Server](srv).Set(context.Background(), ep.Patch{CurrentEnergyBalance: typedPtr(uint8(1))}); err != nil {
 				tb.Fatal(err)
 			}
 		}},
@@ -177,7 +177,7 @@ func TestEvseOrigins(t *testing.T) {
 	},
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Attributes: []datatype.AttributeID{evse.AttrMaximumChargeCurrent}, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if err := srv.(*energy.EvseServer).SetCircuitCapacity(10000); err != nil {
+			if err := srv.(*energy.EvseServer).SetCircuitCapacity(context.Background(), 10000); err != nil {
 				tb.Fatal(err)
 			}
 		}},
@@ -199,14 +199,14 @@ func TestEvseOrigins(t *testing.T) {
 func TestDeviceEnergyManagementOriginUnderConcurrency(t *testing.T) {
 	t.Parallel()
 	srv, _ := newDEM(t, demPFRSet, &demHost{})
-	if err := srv.SetPowerAdjustmentCapability(triggerCapability()); err != nil {
+	if err := srv.SetPowerAdjustmentCapability(context.Background(), triggerCapability()); err != nil {
 		t.Fatal(err)
 	}
 	var (
 		mu   sync.Mutex
 		errs []string
 	)
-	unsubscribe := srv.OnAttributeChange(func(ch contract.Change) {
+	unsubscribe := srv.OnAttributeChange(func(_ context.Context, ch contract.Change) {
 		var want contract.Origin
 		switch {
 		case slices.Contains(ch.Attributes, dem.AttrAbsMaxPower):
@@ -226,7 +226,7 @@ func TestDeviceEnergyManagementOriginUnderConcurrency(t *testing.T) {
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		for i := range 200 {
-			if err := srv.SetAbsMaxPower(int64(7600000 + i + 1)); err != nil {
+			if err := srv.SetAbsMaxPower(context.Background(), int64(7600000+i+1)); err != nil {
 				t.Error(err)
 				return
 			}

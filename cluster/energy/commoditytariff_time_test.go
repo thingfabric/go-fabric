@@ -4,6 +4,7 @@
 package energy_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -47,7 +48,7 @@ func TestCommodityTariffDeclaredClock(t *testing.T) {
 			t.Fatal(err)
 		}
 		srv.AttachMatterTime(nodeTime)
-		if err := srv.UpdateTariff(tariff); err != nil {
+		if err := srv.UpdateTariff(context.Background(), tariff); err != nil {
 			t.Fatalf("declared %v: the update: %v", declared, err)
 		}
 		wantDate := map[bool]uint32{true: dayS, false: nodeS - 3600}[declared]
@@ -55,7 +56,7 @@ func TestCommodityTariffDeclaredClock(t *testing.T) {
 			t.Errorf("declared %v: CurrentDayEntryDate %v, want %d", declared, got, wantDate)
 		}
 		fake.Advance(4 * time.Hour)
-		if err := srv.SyncTime(); err != nil {
+		if err := srv.SyncTime(context.Background()); err != nil {
 			t.Fatal(err)
 		}
 		wantDate = map[bool]uint32{true: dayS + 240*60, false: nodeS - 3600}[declared]
