@@ -11,9 +11,11 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -188,7 +190,14 @@ func Interval(d time.Duration) *time.Duration { return &d }
 // ctx bounds the establishment of a plain subscription. A sustained one
 // (Sustain) is returned at once and establishes itself on its own until
 // closed (:1159-1185).
-func (c *Interaction) Subscribe(ctx context.Context, req SubscribeRequest) (*Subscription, error) {
+//
+// With a tracer the call is a matter.im.subscribe client span; a
+// sustained subscription's span ends with the call, and each of its
+// attempts is a span of its own (concept v16 §E).
+func (c *Interaction) Subscribe(ctx context.Context, req SubscribeRequest) (sub *Subscription, err error) {
+	ctx, sp := c.trace().Start(ctx, contract.SpanIMSubscribe, contract.SpanClient)
+	defer func() { endSubscribe(sp, sub, err) }()
+	traceSubscribeRequest(sp, req)
 	paths := len(req.Attributes) + len(req.Events)
 	if paths == 0 {
 		return nil, fmt.Errorf("%w: when subscribing to attributes and events, at least one must be specified", ErrMalformedRequest)
@@ -247,19 +256,52 @@ func (c *Interaction) Subscribe(ctx context.Context, req SubscribeRequest) (*Sub
 	// The subscription joins the peer index and the active set in one
 	// registration, so no Close falls between the two and leaves a closed
 	// subscription in the active set (review II, R2-C2-conc-2101).
-	return c.subscribeOnce(ctx, peer, req, floor, ceiling, req.exchangeOptions(), func(s *Subscription) {
+	return c.subscribeOnce(ctx, sp, peer, req, floor, ceiling, req.exchangeOptions(), func(s *Subscription) {
 		c.subs.AddPeer(s)
 		c.subs.addActive(s)
 	})
 }
 
+// traceSubscribeRequest sets a subscribe span's request attributes.
+func traceSubscribeRequest(sp tracing.Span, req SubscribeRequest) {
+	if !sp.Recording() {
+		return
+	}
+	sp.SetAttributes(
+		slog.Int(contract.TracePaths, len(req.Attributes)),
+		slog.Int(contract.TraceEventPaths, len(req.Events)),
+		slog.Bool(contract.TraceFabricFiltered, !req.NoFabricFilter),
+	)
+	if len(req.Attributes) == 1 && len(req.Events) == 0 {
+		traceAttributePath(sp, req.Attributes[0])
+	}
+}
+
+// endSubscribe ends a subscribe span: the established subscription's id
+// and negotiated maximum interval — none for a sustained subscription,
+// whose attempts' spans carry them — or the client rule's failure.
+func endSubscribe(sp tracing.Span, sub *Subscription, err error) {
+	if sub != nil && sub.sustained == nil && sp.Recording() {
+		sp.SetAttributes(
+			slog.Uint64(contract.TraceSubscriptionID, uint64(sub.ID())),
+			slog.Int(contract.TraceMaxInterval, int(sub.MaxInterval()/time.Second)),
+		)
+	}
+	endClient(sp, err)
+}
+
 // subscribeOnce is the attempt of CI:1023-1078; add registers the
-// established subscription (see register).
-func (c *Interaction) subscribeOnce(ctx context.Context, peer exchange.PeerAddress, req SubscribeRequest, floor, ceiling time.Duration, opts ExchangeOptions, add func(*Subscription)) (*Subscription, error) {
+// established subscription (see register). sp is the attempt's span,
+// which takes the exchange's attributes and the interval floor.
+func (c *Interaction) subscribeOnce(ctx context.Context, sp tracing.Span, peer exchange.PeerAddress, req SubscribeRequest, floor, ceiling time.Duration, opts ExchangeOptions, add func(*Subscription)) (*Subscription, error) {
+	if sp.Recording() {
+		sp.SetAttributes(slog.Int(contract.TraceMinInterval, int(floor/time.Second)))
+	}
 	m, ctx, err := c.begin(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
+	traceExchange(sp, m.x)
 	abandoned := false
 	defer func() {
 		if !abandoned {

@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -168,13 +169,26 @@ type Result struct {
 // then differ from the call order (ClientInteraction.ts:712-723).
 //
 // Errors of the exchange layer pass through unchanged.
-func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, req spec.RequestPayload, opts InvokeOptions) (Result, error) {
+//
+// With a tracer the invoke is a matter.im.invoke client span; a batched
+// one leaves the exchange's attributes off, as its exchange carries other
+// callers' commands too (concept v16 §E).
+func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, req spec.RequestPayload, opts InvokeOptions) (_ Result, err error) {
+	ctx, sp := c.trace().Start(ctx, contract.SpanIMInvoke, contract.SpanClient)
+	defer func() { endClient(sp, err) }()
 	if req == nil {
 		return Result{}, ErrNoCommands
 	}
 	cmd := CommandRequest{Endpoint: ep, Request: req}
 	path := cmd.Path()
 	opts = opts.inferLargeMessage(path)
+	if sp.Recording() {
+		sp.SetAttributes(
+			slog.Int(contract.TracePaths, 1),
+			slog.Bool(contract.TraceSuppressResponse, opts.SuppressResponse),
+		)
+		traceCommandPath(sp, path)
+	}
 	// Batching buys nothing when the peer takes one path per invoke
 	// (ClientInteraction.ts:723-730).
 	if c.maxPathsPerInvoke() > 1 && batchable(path, opts) {
@@ -189,7 +203,7 @@ func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, re
 		}
 		return res, nil
 	}
-	entries, err := c.exchangeInvoke(ctx, []im.CommandInvocation{{Path: path, Fields: req}}, opts)
+	entries, err := c.exchangeInvoke(ctx, sp, []im.CommandInvocation{{Path: path, Fields: req}}, opts)
 	if err != nil || opts.SuppressResponse {
 		return Result{}, err
 	}
@@ -258,12 +272,17 @@ func (o InvokeOptions) timedFor(invokes ...im.CommandInvocation) bool {
 // and of each batch of [Interaction.InvokeBatch]: matter.js
 // ClientInteraction.#invokeSingle (ClientInteraction.ts:505-670 at
 // db91886c) up to the decoding of its entries.
-func (c *Interaction) exchangeInvoke(ctx context.Context, invokes []im.CommandInvocation, opts InvokeOptions) ([]im.InvokeResponseEntry, error) {
+//
+// sp is the span of the request the exchange serves alone, which takes
+// the exchange's attributes and the timed flag; the zero Span for an
+// exchange shared or one of several.
+func (c *Interaction) exchangeInvoke(ctx context.Context, sp tracing.Span, invokes []im.CommandInvocation, opts InvokeOptions) ([]im.InvokeResponseEntry, error) {
 	m, ctx, err := c.begin(ctx, opts.exchangeOptions())
 	if err != nil {
 		return nil, err
 	}
 	defer m.close()
+	traceExchange(sp, m.x)
 	if arrived := opts.ResponseArrived; arrived != nil {
 		arrivedCtx := context.WithoutCancel(ctx)
 		m.x.SetQueueNotifier(func(msg *exchange.Message) {
@@ -289,6 +308,9 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, invokes []im.CommandIn
 	// (timedRequest ||= !!cmdData.timed, cmdData.timed from
 	// effectiveAccess.timed, :237) (W4-ctlim-02).
 	timed := opts.timedFor(invokes...)
+	if sp.Recording() {
+		sp.SetAttributes(slog.Bool(contract.TraceTimed, timed))
+	}
 	if timed {
 		timeout := opts.TimedTimeout
 		if timeout == 0 {

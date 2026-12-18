@@ -147,12 +147,18 @@ func unsecuredMessage(d []byte) (opcode mrp.SCOpcode, payload []byte, ok bool) {
 // newManager opens a controller socket on loopback and its manager.
 func newManager(t *testing.T) (*exchange.Manager, *recorder) {
 	t.Helper()
+	return newManagerWith(t, exchange.Config{})
+}
+
+// newManagerWith is newManager with the manager's configuration cfg.
+func newManagerWith(t *testing.T, cfg exchange.Config) (*exchange.Manager, *recorder) {
+	t.Helper()
 	l, err := udp.New(udp.Config{LocalAddr: "127.0.0.1:0", PreferIPv4: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	rec := &recorder{l: l}
-	m, err := exchange.NewManager(rec, exchange.Config{})
+	m, err := exchange.NewManager(rec, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

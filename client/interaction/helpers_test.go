@@ -16,6 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
@@ -126,9 +127,15 @@ func newScriptedOn(t *testing.T, reported *sessionparams.Parameters, fabricIndex
 // 0 for a session that names no peer node.
 func newScriptedFor(t *testing.T, reported *sessionparams.Parameters, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) *scripted {
 	t.Helper()
+	return newScriptedTraced(t, reported, fabricIndex, peerNodeID, nil)
+}
+
+// newScriptedTraced is newScriptedFor with the manager's tracer.
+func newScriptedTraced(t *testing.T, reported *sessionparams.Parameters, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, tracer contract.Tracer) *scripted {
+	t.Helper()
 	conn := &fakeConn{ch: make(chan []byte, 1024)}
 	clock := newFakeClock()
-	m, err := exchange.NewManager(conn, exchange.Config{Clock: clock, Rand: func() float64 { return 0.5 }})
+	m, err := exchange.NewManager(conn, exchange.Config{Clock: clock, Rand: func() float64 { return 0.5 }, Tracer: tracer})
 	if err != nil {
 		t.Fatal(err)
 	}

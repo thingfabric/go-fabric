@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/mattercert"
@@ -107,7 +108,23 @@ type CASEOptions struct {
 // On an error InvalidParam is sent unless ctx was cancelled, our last
 // message is unacknowledged, or the error is a network, transient or
 // retransmission-limit one (:85-101).
-func CASE(ctx context.Context, mgr *exchange.Manager, r route.Route, fabric Fabric, peerNodeID datatype.NodeID, opts CASEOptions) (*exchange.Session, bool, error) {
+//
+// With a tracer on mgr the handshake is a matter.case span, failed when
+// no session results (concept v16 §E).
+func CASE(ctx context.Context, mgr *exchange.Manager, r route.Route, fabric Fabric, peerNodeID datatype.NodeID, opts CASEOptions) (s *exchange.Session, resumed bool, err error) {
+	ctx, sp := managerTracer(mgr).Start(ctx, contract.SpanCASE, contract.SpanClient)
+	defer func() {
+		if sp.Recording() {
+			sp.SetAttributes(slog.Uint64(contract.TraceNodeID, uint64(peerNodeID)))
+			if fabric.Identity != nil {
+				sp.SetAttributes(slog.Int(contract.TraceFabricIndex, int(fabric.Identity.FabricIndex)))
+			}
+			if s != nil {
+				sp.SetAttributes(slog.Bool(contract.TraceResumed, resumed))
+			}
+		}
+		endHandshake(sp, s, err)
+	}()
 	log := opts.Logger
 	if log == nil {
 		log = slog.Default()

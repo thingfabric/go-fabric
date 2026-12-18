@@ -13,10 +13,12 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/internal/exchangeseam"
 	"thingfabric.dev/go-fabric/internal/inflight"
+	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 	"thingfabric.dev/go-fabric/transport/route"
@@ -186,10 +188,16 @@ type pending struct {
 	ackCounter datatype.MessageCounter
 	// event is the message's observer event, nil without an observer:
 	// a retransmission reports it again (observe.go).
-	event    *exchangeseam.MessageEvent
-	started  time.Time
-	done     chan sendResult
-	resolved bool
+	event *exchangeseam.MessageEvent
+	// span is the send's matter.mrp.send span, the zero Span untraced;
+	// retransmissions counts what [Exchange.retransmit] sent again of it.
+	// Both under the exchange's lock, which keeps a retransmit event from
+	// following the span's end.
+	span            tracing.Span
+	retransmissions int
+	started         time.Time
+	done            chan sendResult
+	resolved        bool
 }
 
 type sendResult struct {
@@ -504,7 +512,17 @@ func (x *Exchange) notifySentLocked() {
 //
 // [SendOptions.OnTransmitted] runs after the first transmission, before
 // the acknowledgement wait.
-func (x *Exchange) Send(ctx context.Context, opcode uint8, payload []byte, opts SendOptions) error {
+//
+// A reliable send with a tracer is a matter.mrp.send span, from the call
+// to the acknowledgement or the give-up, a retransmit event per
+// retransmission (concept v16 §E, B10).
+func (x *Exchange) Send(ctx context.Context, opcode uint8, payload []byte, opts SendOptions) (err error) {
+	var sp tracing.Span
+	var traced *pending
+	if x.m.trace.Enabled() && !opts.SuppressAck && !opts.DisableMRP && x.session.UsesMRP() {
+		ctx, sp = x.m.trace.Start(ctx, contract.SpanMRPSend, contract.SpanClient)
+		defer func() { x.endSendSpan(sp, traced, err) }()
+	}
 	x.mu.Lock()
 	x.releaseHeldLocked()
 	if x.closed {
@@ -519,6 +537,9 @@ func (x *Exchange) Send(ctx context.Context, opcode uint8, payload []byte, opts 
 	x.sendOpts = opts
 	x.retransCount = 0
 	p, err := x.transmitLocked(opcode, payload, nil)
+	if p != nil && sp.Active() {
+		p.span, traced = sp, p
+	}
 	if err == nil && p != nil && isClosed(opts.AckWaitAbort) {
 		// The ack wait was ended before the transmission completed
 		// (MessageExchange.ts:794-797).
@@ -538,6 +559,32 @@ func (x *Exchange) Send(ctx context.Context, opcode uint8, payload []byte, opts 
 		x.m.exchangePeerLost(x, err)
 	}
 	return err
+}
+
+// endSendSpan ends the matter.mrp.send span sp of the send that left p
+// pending (nil when nothing went out reliably): detached from p under the
+// lock, so no retransmit event follows, then its attributes, its failure
+// — every error the send returns — and its end.
+func (x *Exchange) endSendSpan(sp tracing.Span, p *pending, err error) {
+	retransmissions := 0
+	if p != nil {
+		x.mu.Lock()
+		retransmissions = p.retransmissions
+		p.span = tracing.Span{}
+		x.mu.Unlock()
+	}
+	if sp.Recording() {
+		sp.SetAttributes(
+			slog.Int(contract.TraceSessionID, int(x.session.ID())),
+			slog.Int(contract.TraceExchangeID, int(x.id)),
+			slog.Int(contract.TraceRetransmissions, retransmissions),
+		)
+		if p != nil {
+			sp.SetAttributes(slog.Uint64(contract.TraceMessageCounter, uint64(p.counter)))
+		}
+	}
+	sp.Fail(err)
+	sp.End()
 }
 
 // closedError is the error of a call on a closed exchange.
@@ -866,6 +913,14 @@ func (x *Exchange) retransmit(p *pending, expectedProcessingTime time.Duration) 
 	backoff := x.backoffLocked(x.retransCount)
 	count := x.retransCount
 	onSend := x.onSend
+	if p.span.Active() {
+		// Under the lock, which the span's end takes too
+		// ([Exchange.endSendSpan]).
+		p.retransmissions++
+		if p.span.Recording() {
+			p.span.AddEvent(contract.SpanEventRetransmit, slog.Int(contract.TraceRetransmissions, count))
+		}
+	}
 	x.mu.Unlock()
 	if onSend != nil {
 		onSend(count)
