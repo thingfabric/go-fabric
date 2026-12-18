@@ -281,7 +281,9 @@ cfg.Tracer = logtrace.New(logger, logtrace.Options{Level: slog.LevelDebug})
 ```
 
 `logtrace.SpanID(ctx)` returns the id of the span a host callback runs
-under. The adapter shows the port's shape; it exports nothing.
+under. The adapter shows the port's shape; it exports nothing. The
+reference bridge's `--trace-log` sets it at Debug, so its spans show with
+`--log-level debug`.
 
 ### An OpenTelemetry adapter
 
