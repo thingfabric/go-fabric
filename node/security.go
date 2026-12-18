@@ -1576,7 +1576,7 @@ func (s *caseEstablishment) complete(sessionID datatype.SessionID, completed boo
 		if entry.Session() != nil {
 			peer = entry.Session().PeerNodeID()
 		}
-		s.logger.Info("case.session_established",
+		s.logger.InfoContext(s.ctx, "case.session_established",
 			slog.Int("session_id", int(entry.SessionID())),
 			slog.Int("fabric_index", int(entry.FabricIndex())),
 			slog.Uint64("node_id", uint64(peer)))

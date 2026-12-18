@@ -907,6 +907,13 @@ type failSafeWatch struct {
 // under a timeout, a request context that ends with its exchange) still
 // expires and rolls back (#814). The watcher ends only by its timer,
 // by stopFailSafeWatchLocked (re-arm, disarm, expiry) and by close.
+//
+// Mirrors matter.js packages/protocol/src/common/FailsafeTimer.ts:#startFailsafeTimer
+// (:96-100): the timer belongs to the FailsafeTimer, not to the arming
+// exchange, and ends by expire, complete, reArm or close (:38-94);
+// GeneralCommissioningServer.ts:armFailSafe (:101-113) hands it the
+// session, not the exchange. Handing the arm's values to the expiry hook
+// has no matter.js counterpart.
 // Caller holds g.mu.
 func (g *GeneralCommissioning) startFailSafeWatchLocked(ctx context.Context, fabricIndex datatype.FabricIndex, expiresAt time.Time) {
 	g.stopFailSafeWatchLocked()
