@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -1720,8 +1721,10 @@ func (a *AccessControl) NotifyAdminEntryInstalled(entry contract.ACLEntry) {
 	v := aclEntryStruct(storeACLEntry(entry))
 	zero := uint16(0)
 	// No request reaches here: contract.AdminEntryReporter is a
-	// module-to-module seam without a context (concept v15 §C, B-int).
-	emitter.MatterEmitEvent(context.Background(), endpoint, accessControlClusterID, accessControlEventEntryChanged,
+	// module-to-module seam without a context (concept v15 §C, B-int);
+	// the bridge's hook gives the host the run's values for it
+	// (hostcall.NoRequest).
+	emitter.MatterEmitEvent(hostcall.NoRequest(), endpoint, accessControlClusterID, accessControlEventEntryChanged,
 		AccessControlEntryChangedEvent{
 			AdminPasscodeID: &zero,
 			ChangeType:      acldef.ChangeTypeAdded,

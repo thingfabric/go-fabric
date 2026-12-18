@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // ScenesManagement (0x0062) — a port of matter.js
@@ -714,8 +715,9 @@ func (st *ScenesState) Fabrics() []datatype.FabricIndex {
 func (st *ScenesState) InvalidateCurrentScene() {
 	// No request reaches here: the scenes port of the OnOff, LevelControl
 	// and ColorControl servers is a module-to-module seam without a
-	// context (concept v15 §C, B-int).
-	ctx := context.Background()
+	// context (concept v15 §C, B-int); the bridge's hook gives the host
+	// the run's values for it (hostcall.NoRequest).
+	ctx := hostcall.NoRequest()
 	defer st.reportIfChanged(ctx, st.snapshot())
 	st.mu.Lock()
 	defer st.mu.Unlock()

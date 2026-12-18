@@ -353,6 +353,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	// nor any non-ICD test app). A controller reads its presence as "this
 	// node sleeps" (NodePhysicalProperties isIntermittentlyConnected).
 	if cfg.ICD != nil {
+		//nolint:contextcheck // assembly: the ICD mode machine's events run under the server's own run context (committed(s.life)), not the build's
 		if r.ICDManagement, err = buildICDManagement(cfg, d.st, d.logger); err != nil {
 			return nil, fmt.Errorf("root icd management: %w", err)
 		}
@@ -786,7 +787,7 @@ func (d rootDeps) generalDiagnostics(ctx context.Context, cfg *Config, bootReaso
 	if ts != nil {
 		gc.UTCClock = ts.UTC
 	}
-	return mattercore.NewGeneralDiagnostics(gc)
+	return mattercore.NewGeneralDiagnostics(gc) //nolint:contextcheck // assembly: the interface watcher's changes carry hostcall.NoRequest
 }
 
 // timeSynchronization builds the root TimeSynchronization: without

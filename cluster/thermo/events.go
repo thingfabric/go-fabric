@@ -292,8 +292,9 @@ func (s *ThermostatServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 	s.mu.Unlock()
 	// No request: SetEndpoint is the bridge's assembly-time stamp; the
 	// start's events and the re-evaluation of a server that comes back
-	// run under the background context.
-	ctx := context.Background()
+	// run under the no-request context, for which the bridge's hook gives
+	// the host the run's values.
+	ctx := hostcall.NoRequest()
 	for _, e := range startup {
 		s.emit(ctx, e.id, e.data)
 	}

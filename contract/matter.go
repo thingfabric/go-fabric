@@ -881,16 +881,25 @@ type ChangeNotifier interface {
 // emits `$Changed` post-commit (Datasource.ts:1512-1533). Which context
 // (concept v15 §D):
 //
-//   - a change a controller's request made (a write, a command, and what
-//     the server does inline for them): the request's context without its
-//     cancellation and deadline ([context.WithoutCancel]) — the host's
-//     HandlerContext values, the accessing subject, the origin;
+//   - a change a controller's write made, and one a command made on a
+//     server that reports under the request's context (the hand-written
+//     core servers — Operational Credentials, Access Control, General
+//     Commissioning): the request's context without its cancellation and
+//     deadline ([context.WithoutCancel]) — the host's HandlerContext
+//     values, the accessing subject, the origin;
+//   - a change a command made on a server that stores through specserver
+//     (SetAttributesFrom, Begin, EmitEvent — every generated and kit
+//     server): the request's context as the module's host-call entry left
+//     it — the host's HandlerContext values, no accessing subject; the
+//     origin is in [Change].Origin;
 //   - a host's change (a typed server's Set, MarkChanged, a kit server's
 //     host method): the context the host passed, as the module's host-call
 //     entry left it — cancel-free, with no module request value;
 //   - a change no request made (a timer, a transition's step): the values
-//     of the request that armed it, cancel-free, and otherwise the server's
-//     run values.
+//     of the request that armed it, cancel-free; a change with no request
+//     at all (an interface watcher's poll, an assembly-time stamp) carries
+//     no values at the server, and the bridge's hook — so the node's and
+//     the controller's observers — gets the run's values for it.
 //
 // The cancellation is stripped once, where the module tells its
 // listeners, before any listener runs. Unlike matter.js's, the context
@@ -1022,10 +1031,15 @@ const (
 // (packages/node/src/behavior/cluster/ClusterEvents.ts:149 at db91886c),
 // and a reactor takes it from the emission's last argument and runs in
 // it (packages/node/src/behavior/internal/Reactors.ts:305,312):
-// a controller request's for an event a command or a write raises, the
-// host's as the module's host-call entry left it for one the host
-// records, the arming request's values or the server's run values for
-// one a timer raises. The emitter strips its cancellation and deadline
+// a controller request's for an event a write raises or a command raises
+// on a server that emits under the request's context (the hand-written
+// core servers), the request's as the module's host-call entry left it
+// (host values, no accessing subject) for one a command raises through
+// specserver's EmitEvent, the host's as that entry left it for one the
+// host records, the arming request's values for one a timer raises; an
+// event with no request at all carries no values at the server, and the
+// bridge's hook — so the node's observers — gets the run's values for
+// it. The emitter strips its cancellation and deadline
 // before it records the event ([context.WithoutCancel]): an event is
 // recorded whatever becomes of the request (concept v15 §B, invariant I).
 // The event log and every event observer behind the emitter see it; the

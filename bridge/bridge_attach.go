@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // SetOnReassembled wires the post-Reassemble hook. The bridge calls
@@ -62,10 +63,11 @@ func (b *Bridge) SetOnEvent(fn func(ctx context.Context, rec im.EventRecord)) {
 }
 
 // hookContext is the context a host hook of a change or an event gets:
-// ctx without its cancellation and deadline, a nil one as the run's
-// values. The module's own work beside the hook never reads it.
+// ctx without its cancellation and deadline; a nil one, and the context
+// of a change no request caused (internal/hostcall.NoRequest), as the
+// run's values. The module's own work beside the hook never reads it.
 func (b *Bridge) hookContext(ctx context.Context) context.Context {
-	if ctx == nil {
+	if ctx == nil || hostcall.IsNoRequest(ctx) {
 		return b.runValues()
 	}
 	return context.WithoutCancel(ctx)
