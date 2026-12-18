@@ -22,7 +22,8 @@ import "context"
 //
 // [Enter] and the no-request test see through the wrapper: a span begun
 // on an entered context, or on [NoRequest], leaves it entered, or the
-// module's own no-request context.
+// module's own no-request context — whatever values the tracer added: they
+// are observation, and the mark means no subject, not the host's call.
 func WithHostValues(module, host context.Context) context.Context {
 	if module == nil {
 		module = context.Background()
@@ -30,7 +31,11 @@ func WithHostValues(module, host context.Context) context.Context {
 	if host == nil {
 		return module
 	}
-	return hostValues{Context: module, host: host}
+	// The host's context is detached: its cancel state does not answer
+	// the standard library's own lookup (context.Cause reads the nearest
+	// cancelCtx through Value), so a host can no more replace the
+	// module's cancellation cause than its cancellation (review Fable F1).
+	return hostValues{Context: module, host: context.WithoutCancel(host)}
 }
 
 // hostValues is the module's context with a host's values over it: the

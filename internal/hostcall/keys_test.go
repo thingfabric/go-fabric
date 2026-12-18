@@ -72,6 +72,9 @@ func TestEveryModuleContextKeyIsMarked(t *testing.T) {
 				name := filepath.ToSlash(relDir) + "." + use.typeName
 				if _, ok := hostSideKeys[name]; ok {
 					seenHost[name] = true
+					if pkgs[dir].marked[use.typeName] {
+						bad = append(bad, fmt.Sprintf("%s: host-side key type %s declares %s(); a host value is not the module's", where, use.typeName, markerMethod))
+					}
 					continue
 				}
 			}

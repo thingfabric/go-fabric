@@ -5,6 +5,7 @@ package hostcall_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -126,5 +127,70 @@ func TestEnterSeesThroughHostValues(t *testing.T) {
 	over := span(context.WithValue(entered, moduleKey{}, "commit"))
 	if v := hostcall.Enter(over).Value(moduleKey{}); v != nil {
 		t.Errorf("module value over the entry, through a span: %v, want masked", v)
+	}
+}
+
+// TestWithHostValuesKeepsTheModulesCause (review Fable F1): the host's
+// cancel state answers neither Cause of the wrapped context nor of one
+// derived from it.
+func TestWithHostValuesKeepsTheModulesCause(t *testing.T) {
+	t.Parallel()
+	moduleCause := errors.New("module cause")
+	hostCause := errors.New("host cause")
+	for name, mk := range map[string]func(module context.Context) context.Context{
+		"own cancel": func(context.Context) context.Context {
+			h, cancel := context.WithCancel(context.WithValue(context.Background(), spanKey{}, "span"))
+			cancel()
+			return h
+		},
+		"child cancelled with a cause": func(module context.Context) context.Context {
+			h, cancel := context.WithCancelCause(context.WithValue(module, spanKey{}, "span"))
+			cancel(hostCause)
+			return h
+		},
+	} {
+		module, cancel := context.WithCancelCause(context.Background())
+		wrapped := hostcall.WithHostValues(module, mk(module))
+		derived, cancelDerived := context.WithCancel(wrapped)
+		if wrapped.Err() != nil || derived.Err() != nil {
+			t.Errorf("%s: the host's cancellation reached the module's work", name)
+		}
+		cancel(moduleCause)
+		if got := context.Cause(wrapped); !errors.Is(got, moduleCause) {
+			t.Errorf("%s: Cause = %v, want the module's", name, got)
+		}
+		if got := context.Cause(derived); !errors.Is(got, moduleCause) {
+			t.Errorf("%s: Cause of a derived context = %v, want the module's", name, got)
+		}
+		if wrapped.Value(spanKey{}) != "span" {
+			t.Errorf("%s: span lost", name)
+		}
+		cancelDerived()
+	}
+}
+
+// TestEnterOverASpanOnARequest: entering a traced request masks the
+// module value, keeps the span and strips the cancellation.
+func TestEnterOverASpanOnARequest(t *testing.T) {
+	t.Parallel()
+	request, cancel := context.WithTimeout(context.WithValue(context.Background(), moduleKey{}, "subject"), time.Hour)
+	traced := hostcall.WithHostValues(request, context.WithValue(request, spanKey{}, "span"))
+	got := hostcall.Enter(traced)
+	cancel()
+	if got.Value(moduleKey{}) != nil || got.Value(spanKey{}) != "span" || got.Err() != nil || got.Done() != nil {
+		t.Errorf("entered traced request: module %v span %v err %v", got.Value(moduleKey{}), got.Value(spanKey{}), got.Err())
+	}
+	// A forged module value on a span over an entered context stays masked.
+	entered := hostcall.Enter(context.WithValue(context.Background(), moduleKey{}, "subject"))
+	forged := hostcall.WithHostValues(entered, context.WithValue(entered, moduleKey{}, "forged"))
+	if v := forged.Value(moduleKey{}); v != nil {
+		t.Errorf("forged module value over an entered context = %v, want nil", v)
+	}
+	// Tracer values beyond the span over NoRequest leave it the module's
+	// no-request context (review Fable F2).
+	nr := hostcall.NoRequest()
+	more := hostcall.WithHostValues(nr, context.WithValue(context.WithValue(nr, spanKey{}, "span"), hostKey{}, "baggage"))
+	if hostcall.Enter(more) != more || !hostcall.IsNoRequest(more) {
+		t.Error("tracer values over NoRequest made it the host's call")
 	}
 }
